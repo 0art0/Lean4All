@@ -888,6 +888,14 @@ Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
     (params : list term) (x : term) : term :=
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
 
+(** [up_shape a b]: [b] is [a], or [a] under one explicit lift.  It relates
+    the arguments of the two nodes of [conv_up_Ind] (TO_REVIEW note 118). *)
+Inductive up_shape : term -> term -> Type :=
+| up_shape_id : forall a, up_shape a a
+| up_shape_up : forall s s' a, up_shape a (tUp s s' a)
+| up_shape_upA : forall T s' a, up_shape a (tUpA T s' a).
+Derive Signature for up_shape.
+
 (** * Typed conversion
 
     [convSpec0 typing Σ Γ t u A] compares two terms at the common type [A].
@@ -1573,6 +1581,25 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     Σ ;;; Γ ⊢ tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a
         =s up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a}
 
+(* A lift on an inductive type of a block with a variance goes into the
+   node: the instance may move at the irrelevant positions, and each
+   argument may gain a lift (TO_REVIEW note 118).  Both nodes are typed by
+   the premises; the rule does not fire for a block without a variance. *)
+| conv_up_Ind : forall i u u' args args' mdecl idecl v s',
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    declared_inductive Σ i mdecl idecl ->
+    mdecl.(ind_variance) = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+    ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+    ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+    All2 up_shape args args' ->
+    wf_sort Σ s' ->
+    leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
+    eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
+    Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args) =s tInd i u' args' : tSort s'
+
 where " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : type_scope.
 Derive Signature for convSpec0.
 
@@ -2115,13 +2142,29 @@ Section ConvSpec0IndAll.
         P Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
           (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})) ->
 
+    (* 43. conv_up_Ind *)
+    (forall Γ i u u' args args' mdecl idecl v s',
+        All_local_env (lift_typing1 (typing Σ)) Γ ->
+        declared_inductive Σ i mdecl idecl ->
+        mdecl.(ind_variance) = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+        ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+        All2 up_shape args args' ->
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
+        eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
+        P Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s')) ->
+
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
     intros Xtrans Xsym Xrefl Xconversion Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd.
     (* [fix aux 5] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 5.
@@ -2194,6 +2237,7 @@ Section ConvSpec0IndAll.
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
+      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2397,6 +2441,7 @@ Section ConvSpec0IndAll.
     (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu
                         (HT , aux _ _ _ _ HT) Hs (Hf , aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
+    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He).
   Defined.
 
 End ConvSpec0IndAll.
@@ -2953,13 +2998,30 @@ Section ConvSpec0Rect.
         (Hr : typing Σ Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})),
         P _ _ _ _ (@conv_upA_beta cf gc typing Σ Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr)) ->
 
+    (* 43. conv_up_Ind *)
+    (forall Γ i u u' args args' mdecl idecl v s'
+        (Hw : All_local_env (lift_typing1 (typing Σ)) Γ)
+        (Hd : declared_inductive Σ i mdecl idecl)
+        (Hv : mdecl.(ind_variance) = Some v)
+        (Hu : consistent_instance_ext Σ mdecl.(ind_universes) u)
+        (Hu' : consistent_instance_ext Σ mdecl.(ind_universes) u')
+        (Hc : cmp_universe_instance_variance (eq_universe Σ) v u u')
+        (Ha : ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)))
+        (Ha' : ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')))
+        (Hs : All2 up_shape args args')
+        (Hws : wf_sort Σ s')
+        (Hle : leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s')
+        (He : eq_sort Σ (idecl.(ind_sort)@[u']) s'),
+        P _ _ _ _ (@conv_up_Ind cf gc typing Σ Γ i u u' args args' mdecl idecl v s'
+                     Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He)) ->
+
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
     intros Xtrans Xsym Xrefl Xconversion Xind Xconstruct Xsort Xconst Xapp Xlambda
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd.
     fix aux 5.
     intros Γ  t u A Xlast.
     move aux at top.
@@ -3025,6 +3087,7 @@ Section ConvSpec0Rect.
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
+      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3221,6 +3284,7 @@ Section ConvSpec0Rect.
     (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu HT Hs Hf
                         (aux _ _ _ _ HT) (aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
+    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He).
   Defined.
 
 End ConvSpec0Rect.

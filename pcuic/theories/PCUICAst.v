@@ -1019,25 +1019,15 @@ Lemma irrelevant_variance_ok_arities_bodies irr own params l :
   forallb (fun b => irrelevant_variance_ok_body irr own params (arities_body b)) l = true.
 Proof. by elim: l => //= b l ->. Qed.
 
-(** At a declaration's arities stage only the shape of the variance list is
-    constrained. *)
+(** A declaration's arities stage declares no variance. *)
 Lemma pcuic_inductive_variance_ok_arities kn mdecl :
-  pcuic_inductive_variance_ok kn (arities_decl mdecl) = variance_universes_ok mdecl.
-Proof.
-  rw /pcuic_inductive_variance_ok /variance_universes_ok /irrelevant_variance_ok /arities_decl /=.
-  case: (ind_variance mdecl) => [v|]; rw ?forallb_map ?irrelevant_variance_ok_arities_bodies;
-    now rw ?andb_true_r.
-Qed.
+  pcuic_inductive_variance_ok kn (arities_decl mdecl) = true.
+Proof. reflexivity. Qed.
 
 Lemma pcuic_inductive_variance_ok_arities_decl kn mdecl :
   pcuic_inductive_variance_ok kn mdecl = true ->
   pcuic_inductive_variance_ok kn (arities_decl mdecl) = true.
-Proof.
-  rw pcuic_inductive_variance_ok_arities /pcuic_inductive_variance_ok.
-  now move/andP => [].
-Qed.
-
-
+Proof. intros _. reflexivity. Qed.
 
 Module PCUICTermUtils <: TermUtils PCUICTerm PCUICEnvironment.
 

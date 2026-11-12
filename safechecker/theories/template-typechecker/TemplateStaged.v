@@ -59,6 +59,16 @@ Definition completed_mutual_signature (d : Ast.Env.mutual_inductive_body) :=
      signature_universes := d.(Ast.Env.ind_universes);
      signature_variance := d.(Ast.Env.ind_variance) |}.
 
+(** A block is not cumulative inside its own declaration: the signature
+    exposed while its constructors are checked declares no variance. *)
+Definition signature_no_variance (s : template_mutual_signature) :=
+  {| signature_finite := s.(signature_finite);
+     signature_npars := s.(signature_npars); signature_npars_rec := s.(signature_npars_rec);
+     signature_params := s.(signature_params);
+     signature_bodies := s.(signature_bodies);
+     signature_universes := s.(signature_universes);
+     signature_variance := None |}.
+
 Inductive template_staged_decl :=
 | template_completed : Ast.Env.global_decl -> template_staged_decl
 | template_pending : template_mutual_signature -> template_staged_decl.
@@ -157,9 +167,10 @@ Definition trans_mutual_signature (d : mutual_inductive_body) :=
      signature_universes := d.(ind_universes);
      signature_variance := d.(ind_variance) |}.
 
-Lemma trans_arities_signature d : trans_mutual_signature (arities_decl d) = trans_mutual_signature d.
+Lemma trans_arities_signature d :
+  trans_mutual_signature (arities_decl d) = signature_no_variance (trans_mutual_signature d).
 Proof.
-  unfold trans_mutual_signature. cbn [arities_decl ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance].
+  unfold signature_no_variance, trans_mutual_signature. cbn [arities_decl ind_finite ind_npars ind_params ind_bodies ind_universes ind_variance].
   rw map_map. reflexivity.
 Qed.
 Lemma completed_signature_trans kn n p u d raw :
@@ -192,7 +203,7 @@ Inductive staged_decl_translation kn : global_decl -> template_staged_decl -> Pr
     staged_decl_translation kn d (template_completed raw)
 | staged_translate_pending d :
     staged_decl_translation kn (InductiveDecl (arities_decl d))
-      (template_pending (trans_mutual_signature d)).
+      (template_pending (signature_no_variance (trans_mutual_signature d))).
 Definition staged_declarations_translation (ds : global_declarations) (raw : template_staged_declarations) :=
   All2 (fun kd rd => kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2) ds raw.
 
@@ -212,7 +223,7 @@ Qed.
 Lemma staged_translation_arities ds raw kn d :
   staged_declarations_translation ds raw ->
   staged_declarations_translation ((kn, InductiveDecl (arities_decl d)) :: ds)
-    ((kn, template_pending (trans_mutual_signature d)) :: raw).
+    ((kn, template_pending (signature_no_variance (trans_mutual_signature d))) :: raw).
 Proof. intro translated. constructor; [split; [reflexivity|constructor]|exact translated]. Qed.
 
 Lemma staged_lookup_translation ds raw kn :
@@ -344,7 +355,7 @@ Qed.
     exposes only the new block's signature. Validity of the signature is a
     proof obligation, discharged by the arity checks before this stage. *)
 Definition stage_arities raw kn signature : template_staged_declarations :=
-  (kn, template_pending signature) :: stage_completed raw.
+  (kn, template_pending (signature_no_variance signature)) :: stage_completed raw.
 
 Lemma stage_arities_translation Σ raw kn md :
   trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw ->

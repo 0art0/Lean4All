@@ -1450,7 +1450,9 @@ Derive NoConfusion EqDec for quot_kind.
        ind_params := mdecl.(ind_params);
        ind_bodies := map arities_body mdecl.(ind_bodies);
        ind_universes := mdecl.(ind_universes);
-       ind_variance := mdecl.(ind_variance) |}.
+       (* A block is not cumulative inside its own declaration: its
+          constructors are typed before its variance is established. *)
+       ind_variance := None |}.
 
   Lemma arities_decl_bodies_length mdecl :
     #|(arities_decl mdecl).(ind_bodies)| = #|mdecl.(ind_bodies)|.
@@ -1741,7 +1743,7 @@ Module Type TermUtils (T: Term) (E: EnvironmentSig T).
   Parameter Inline inductive_variance_ok : kername -> mutual_inductive_body -> bool.
 
   (** The arities-only copy of a block, in which its constructors are typed,
-      keeps a well-formed variance declaration. *)
+      declares no variance, and that is well formed. *)
   Parameter inductive_variance_ok_arities_decl : forall kn mdecl,
     inductive_variance_ok kn mdecl = true -> inductive_variance_ok kn (arities_decl mdecl) = true.
 

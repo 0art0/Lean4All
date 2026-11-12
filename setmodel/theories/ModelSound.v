@@ -3065,6 +3065,98 @@ Section Sound.
       + intros a ha. exact (product_cod_incl v _ _ _ (arity_up_sort_nonprop B2 s') (fstS (sndS hU a ha))).
   Qed.
 
+  (** The parameters of a typed occurrence fit the block's telescope, as
+      in [ind_mem]. *)
+  Lemma ind_pars_fit ind u args mdecl idecl v γ :
+    declared_inductive Σ ind mdecl idecl ->
+    #|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u)) ->
+    tsat g v (List.rev (ind_telescope mdecl idecl u)) γ (map (interp g v γ) args) ->
+    pars_fit g mdecl (subst_instance_valuation u v) (map (interp g v γ) args).
+  Proof.
+    intros hd hlen hs. have hcl := hclosed _ _ _ hd.
+    set (av := map (interp g v γ) args) in *.
+    destruct (ind_telescope_split v u mdecl idecl γ av (ic_npars _ _ _ hcl) hs) as [hp _].
+    have hlen' : mdecl.(ind_npars) <= #|av|.
+    { unfold av. rw length_map hlen (ic_npars _ _ _ hcl).
+      unfold ind_telescope. rw context_assumptions_rev context_assumptions_subst_instance.
+      rw context_assumptions_app. lia. }
+    split; [|exact (params_fit _ mdecl γ _ (ic_params _ _ _ hcl) hp)].
+    destruct (Nat.leb_spec mdecl.(ind_npars) #|av|); [exact ttS|lia].
+  Qed.
+
+
+  (** ** The commutation of a lift with a variance block (note 118)
+
+      The model reading of the rule [conv_up_Ind] planned in note 118:
+      a lift is the identity, so the rule says that two instances of
+      a block which agree outside its irrelevant positions denote the
+      same set at the same arguments.  The hypothesis [hvar] is the
+      field [em_var] of the environment models. *)
+
+  Context (hvar : forall ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
+       mdecl.(ind_variance) = Some vr ->
+       consistent_instance_ext Σ mdecl.(ind_universes) u ->
+       consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+       satisfies v (global_ext_constraints Σ) ->
+       irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+       pars_fit g mdecl (subst_instance_valuation u v) args ->
+       pars_fit g mdecl (subst_instance_valuation u' v) args ->
+       g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args).
+
+
+  Lemma irr_agree_cmp_variance v vr (u u' : Instance.t) :
+    satisfies v (global_ext_constraints Σ) ->
+    cmp_universe_instance_variance (eq_universe Σ) vr u u' ->
+    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v).
+  Proof.
+    intros hv h. split; [reflexivity|]. cbn.
+    induction h as [|x y z vr0 u0 u0' hxyz h IH]; intros n hn.
+    - now destruct n.
+    - destruct n as [|n]; cbn.
+      + unfold irrelevant_positions in hn. cbn in hn.
+        destruct x; cbn in hxyz; [discriminate| |]; exact (hxyz v hv).
+      + exact (IH n hn).
+  Qed.
+
+  Lemma up_ind_sem
+    Γ i u u' args args' mdecl idecl vr s' :
+    declared_inductive Σ i mdecl idecl ->
+    mdecl.(ind_variance) = Some vr ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance_variance (eq_universe Σ) vr u u' ->
+    #|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u)) ->
+    #|args'| = context_assumptions (List.rev (ind_telescope mdecl idecl u')) ->
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+      tsat g v (List.rev (ind_telescope mdecl idecl u)) γ (map (interp g v γ) args)) ->
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+      tsat g v (List.rev (ind_telescope mdecl idecl u')) γ (map (interp g v γ) args')) ->
+    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
+      map (interp g v γ) args ≡ map (interp g v γ) args') ->
+    leq_sort (global_ext_constraints Σ) (subst_instance_sort u idecl.(ind_sort)) s' ->
+    Pcm Γ (tUp (subst_instance_sort u idecl.(ind_sort)) s' (tInd i u args)) (tInd i u' args') (tSort s').
+  Proof.
+    intros hd hvr hu hu' hc hl hl' [hs] [hs'] [he] hle.
+    destruct (ind_mem Γ i u args mdecl idecl hd hu hl (box hs)) as [hm].
+    constructor. intros v γ hv hγ. split.
+    - cbn [interp]. exact (interp_sort_leq _ v _ s' _ hv hle (hm v γ hv hγ)).
+    - cbn [interp].
+      have hp := ind_pars_fit i u args mdecl idecl v γ hd hl (hs v γ hv hγ).
+      have hp' := ind_pars_fit i u' args' mdecl idecl v γ hd hl' (hs' v γ hv hγ).
+      have hp'' := transpS (fun l => pars_fit g mdecl (subst_instance_valuation u' v) l)
+                     (sym (he v γ hv hγ)) hp'.
+      refine (trans (hvar i mdecl idecl vr u u' v _ hd hvr hu hu' hv
+                       (irr_agree_cmp_variance v vr u u' hv hc) hp hp'') _).
+      exact (fequal (g.(g_ind) i u' v) (he v γ hv hγ)).
+  Qed.
+
+  Lemma up_shape_interp v γ args args' :
+    All2 up_shape args args' -> map (interp g v γ) args ≡ map (interp g v γ) args'.
+  Proof.
+    induction 1 as [|a a' l l' hs _ IH]; cbn; [reflexivity|].
+    refine (fequal2 (fun x y => x :: y) _ IH). destruct hs; reflexivity.
+  Qed.
+
   (** ** Soundness *)
 
   Theorem model_sound :
@@ -3674,6 +3766,13 @@ Section Sound.
       split.
       + exact (transpS (fun X => X ∈ _) (sym e) hrv).
       + refine (trans e _). rw interp_up_at. cbn [interp]. rw hs'. reflexivity.
+    - (* conv_up_Ind: [up_ind_sem] *)
+      intros Γ i u u' args args' mdecl idecl vr s' _ hd hvr hu hu' hc ha ha' hsh _ hle _.
+      have hl := ctx_inst_length ha. have hl' := ctx_inst_length ha'.
+      destruct (ctx_inst_sem _ _ _ (ctx_inst_tp ha)) as [_ hs].
+      destruct (ctx_inst_sem _ _ _ (ctx_inst_tp ha')) as [_ hs'].
+      exact (up_ind_sem Γ i u u' args args' mdecl idecl vr s' hd hvr hu hu' hc hl hl' hs hs'
+               (box (fun v γ _ _ => up_shape_interp v γ args args' hsh)) hle).
   Qed.
 
   Corollary model_sound_pty :
@@ -3802,25 +3901,6 @@ Section Sound.
       induction h as [|t args [ht] _ IH]; cbn; [reflexivity|].
       cbn in hf. apply andb_prop in hf. destruct hf as [hft hfa].
       exact (fequal2 (fun x y => x :: y) (ht w w' γ ha hw hw' hft hγ hγ') (IH hfa)).
-    Qed.
-
-    (** The parameters of a typed occurrence fit the block's telescope, as
-        in [ind_mem]. *)
-    Lemma ind_pars_fit ind u args mdecl idecl v γ :
-      declared_inductive Σ ind mdecl idecl ->
-      #|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u)) ->
-      tsat g v (List.rev (ind_telescope mdecl idecl u)) γ (map (interp g v γ) args) ->
-      pars_fit g mdecl (subst_instance_valuation u v) (map (interp g v γ) args).
-    Proof.
-      intros hd hlen hs. have hcl := hclosed _ _ _ hd.
-      set (av := map (interp g v γ) args) in *.
-      destruct (ind_telescope_split v u mdecl idecl γ av (ic_npars _ _ _ hcl) hs) as [hp _].
-      have hlen' : mdecl.(ind_npars) <= #|av|.
-      { unfold av. rw length_map hlen (ic_npars _ _ _ hcl).
-        unfold ind_telescope. rw context_assumptions_rev context_assumptions_subst_instance.
-        rw context_assumptions_app. lia. }
-      split; [|exact (params_fit _ mdecl γ _ (ic_params _ _ _ hcl) hp)].
-      destruct (Nat.leb_spec mdecl.(ind_npars) #|av|); [exact ttS|lia].
     Qed.
 
     Theorem irr_parametric_aux :
@@ -4052,69 +4132,6 @@ Section Sound.
     Theorem irr_parametric : par_stmt Σ g irr own.
     Proof. intros Γ t T w w' γ h. destruct (irr_parametric_aux.1 Γ t T h) as [hp]. exact (hp w w' γ). Qed.
   End Parametric.
-
-  (** ** The commutation of a lift with a variance block (note 118)
-
-      The model reading of the rule [conv_up_Ind] planned in note 118:
-      a lift is the identity, so the rule says that two instances of
-      a block which agree outside its irrelevant positions denote the
-      same set at the same arguments.  The hypothesis [hvar] is the
-      field [em_var] of the environment models. *)
-
-  Lemma irr_agree_cmp_variance v vr (u u' : Instance.t) :
-    satisfies v (global_ext_constraints Σ) ->
-    cmp_universe_instance_variance (eq_universe Σ) vr u u' ->
-    irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v).
-  Proof.
-    intros hv h. split; [reflexivity|]. cbn.
-    induction h as [|x y z vr0 u0 u0' hxyz h IH]; intros n hn.
-    - now destruct n.
-    - destruct n as [|n]; cbn.
-      + unfold irrelevant_positions in hn. cbn in hn.
-        destruct x; cbn in hxyz; [discriminate| |]; exact (hxyz v hv).
-      + exact (IH n hn).
-  Qed.
-
-  Lemma up_ind_sem
-    (hvar : forall ind mdecl idecl vr u u' v args, declared_inductive Σ ind mdecl idecl ->
-       mdecl.(ind_variance) = Some vr ->
-       consistent_instance_ext Σ mdecl.(ind_universes) u ->
-       consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-       satisfies v (global_ext_constraints Σ) ->
-       irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
-       pars_fit g mdecl (subst_instance_valuation u v) args ->
-       pars_fit g mdecl (subst_instance_valuation u' v) args ->
-       g.(g_ind) ind u v args ≡ g.(g_ind) ind u' v args)
-    Γ i u u' args args' mdecl idecl vr s' :
-    declared_inductive Σ i mdecl idecl ->
-    mdecl.(ind_variance) = Some vr ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-    cmp_universe_instance_variance (eq_universe Σ) vr u u' ->
-    #|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u)) ->
-    #|args'| = context_assumptions (List.rev (ind_telescope mdecl idecl u')) ->
-    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
-      tsat g v (List.rev (ind_telescope mdecl idecl u)) γ (map (interp g v γ) args)) ->
-    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
-      tsat g v (List.rev (ind_telescope mdecl idecl u')) γ (map (interp g v γ) args')) ->
-    Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
-      map (interp g v γ) args ≡ map (interp g v γ) args') ->
-    leq_sort (global_ext_constraints Σ) (subst_instance_sort u idecl.(ind_sort)) s' ->
-    Pcm Γ (tUp (subst_instance_sort u idecl.(ind_sort)) s' (tInd i u args)) (tInd i u' args') (tSort s').
-  Proof.
-    intros hd hvr hu hu' hc hl hl' [hs] [hs'] [he] hle.
-    destruct (ind_mem Γ i u args mdecl idecl hd hu hl (box hs)) as [hm].
-    constructor. intros v γ hv hγ. split.
-    - cbn [interp]. exact (interp_sort_leq _ v _ s' _ hv hle (hm v γ hv hγ)).
-    - cbn [interp].
-      have hp := ind_pars_fit i u args mdecl idecl v γ hd hl (hs v γ hv hγ).
-      have hp' := ind_pars_fit i u' args' mdecl idecl v γ hd hl' (hs' v γ hv hγ).
-      have hp'' := transpS (fun l => pars_fit g mdecl (subst_instance_valuation u' v) l)
-                     (sym (he v γ hv hγ)) hp'.
-      refine (trans (hvar i mdecl idecl vr u u' v _ hd hvr hu hu' hv
-                       (irr_agree_cmp_variance v vr u u' hv hc) hp hp'') _).
-      exact (fequal (g.(g_ind) i u' v) (he v γ hv hγ)).
-  Qed.
 
   (** Soundness and parametricity together, for the places that establish
       the hypotheses of this section once. *)

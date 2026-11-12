@@ -2103,6 +2103,30 @@ Proof.
     + rw rename_arity_concl. exact hc.
     + exact ihh'.
     + exact ihr'.
+  (* C43. conv_up_Ind.  Both nodes are saturated, so the two walks are renamed
+     as in [type_Ind]; a renaming commutes with the lifts of [up_shape]. *)
+  - intros Γ i u u' args args' mdecl idecl v s' wfΓ hdecl hv cu cu' hcmp ha ha'
+      hsh hws hle heq P Δ f hf hΓ.
+    cbn. eapply conv_up_Ind; tea.
+    + apply hf.
+    + revert ha. rw /ind_telescope.
+      rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+      { pose proof (declared_inductive_closed_pars_indices hdecl).
+        now rw closedn_subst_instance_context. }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                        eq_refl (rename_telescope_cons f)
+                        (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+    + revert ha'. rw /ind_telescope.
+      rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
+      { pose proof (declared_inductive_closed_pars_indices hdecl).
+        now rw closedn_subst_instance_context. }
+      rw rename_context_telescope rename_telescope_shiftn0.
+      intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                        eq_refl (rename_telescope_cons f)
+                        (fun a Ξ => rename_subst_telescope f [a] Ξ)).
+    + apply All2_map. eapply All2_impl; [exact hsh|].
+      intros x y []; cbn; constructor.
   Unshelve. all: exact wfΣ.
 Qed.
 

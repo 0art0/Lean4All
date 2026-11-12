@@ -247,8 +247,7 @@ Proof.
       * exact wfparams.
       * exact parameters.
       * apply (fun h : pcuic_inductive_variance_ok _ _ = true => h).
-        rw pcuic_inductive_variance_ok_arities.
-        now rw -(template_variance_universes_ok_spec raw).
+        exact (pcuic_inductive_variance_ok_arities _ _).
       * exact recursive_bound.
 Qed.
 End Correctness.

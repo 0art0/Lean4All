@@ -1027,6 +1027,7 @@ Proof using All.
   - intros; exact tt.
   (* C41-C42. the arity lift *)
   - intros; exact tt.
+  - intros; exact tt.  (* C43. conv_up_Ind *)
   - intros; exact tt.
 Qed.
 

@@ -932,6 +932,20 @@ Proof.
     cbn [nested_map_names map] in hB, ha, hh, hr |- *.
     eapply conv_upA_beta; [exact (lt_rn _ _ hA)|exact hB|exact ha
       |rewrite (nested_map_names_arity_concl f); exact hc|exact hh|exact hr].
+  - (* up_Ind *) intros Γ i u u' args args' m b v s' wf hd hv hc hc' hcu hi hi' hsh hws hle heq. rnsimpl.
+    destruct (rename_declared_inductive_sig _ _ _ hd) as [m' [hd' a]].
+    eapply (conv_up_Ind _ _ _ _ _ _ _ _ m' (rename_oib f b) v);
+      [exact (wfl_rn _ wf)|exact hd'| | | | | | | | | |].
+    + rewrite (rma_variance _ _ _ a). exact hv.
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + exact (cmp_universe_instance_variance_impl _ _ v cuniv_rn cuniv_rn _ _ hcu).
+    + rewrite -(rename_ind_telescope _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hi).
+    + rewrite -(rename_ind_telescope _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hi').
+    + apply All2_map. eapply All2_impl; [exact hsh|]. intros x y []; cbn; constructor.
+    + now apply wfsort_rn.
+    + exact (lsort_rn _ _ hle).
+    + exact (csort_rn _ _ heq).
 Qed.
 
 Corollary typing_rename_inductives Γ t T :

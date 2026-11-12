@@ -461,7 +461,7 @@ Proof.
   - rewrite /mvp_params List.length_rev length_map. now rewrite hr.
   - rewrite mvp_params_context. exact (eq_sym mvp_params_fixed).
   - reflexivity.
-  - now rewrite hv.
+  - reflexivity.
   - intros i b. rewrite nth_error_map. destruct (nth_error (ind_bodies md) i) as [b0|] eqn:hb; [|discriminate].
     intros [= <-]. rewrite nth_error_map.
     have hc := mvp_compile_original_body (declarations Σ0) kn target md _ _ hb.

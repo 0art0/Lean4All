@@ -608,6 +608,14 @@ Section Helpers.
     apply cmp_universe_instance_impl. now eapply subrel_lookup_agree_eq_universe.
   Qed.
 
+  Lemma cuiv_wk v u u' :
+    cmp_universe_instance_variance (eq_universe Σ ) v u u' ->
+    cmp_universe_instance_variance (eq_universe Σx ) v u u'.
+  Proof using cf Σ0 φ Σ' ext.
+    apply cmp_universe_instance_variance_impl.
+    all: now eapply subrel_lookup_agree_eq_universe.
+  Qed.
+
   Lemma cindu_wk  i napp u u' :
     conv_Ind_univ Σ  i napp u u' -> conv_Ind_univ Σx  i napp u u'.
   Proof using cf Σ0 φ Σ' ext.
@@ -668,7 +676,7 @@ Create HintDb wk.
 #[local] Hint Resolve lt_wk wfl_wk odt_wk odb_wk ctxi_wk csc_wk cbt_wk
   prim_wk isrel_wk isirrel_wk all3_wk conv_ctx_inst_wk
   conv_predicate_wk conv_branches_wk conv_mfixpoint_wk conv_mfixpoint_up_wk conv_prims_wk
-  wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cindu_wk cctru_wk
+  wfsort_wk wfuniv_wk cie_wk csort_wk lsort_wk cui_wk cuiv_wk cindu_wk cctru_wk
  wffix_wk    wfcofix_wk fixg_wk cofixg_wk  obs_wk
   dconst_wk dind_wk dctor_wk dproj_wk primc_wk : wk.
 
@@ -755,6 +763,7 @@ Proof using Type.
   - eapply conv_cofix_up; eauto with wk.
   - eapply conv_UpA; eauto with wk.
   - eapply conv_upA_beta; eauto with wk.
+  - eapply conv_up_Ind; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

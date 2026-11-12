@@ -30,7 +30,10 @@ Lemma completes_inductive Σ Σ' ind md id : completes Σ Σ' ->
     id.(ind_indices) = id'.(ind_indices) × id.(ind_sort) = id'.(ind_sort) ×
     (* [arities_body] copies the declared relevance across, so a rule that
        reads it, [conv_iota_rel], keeps it here. *)
-    id.(ind_relevance) = id'.(ind_relevance).
+    id.(ind_relevance) = id'.(ind_relevance) ×
+    (* [arities_decl] declares no variance, so a variance read by
+       [conv_up_Ind] is the completed block's. *)
+    (forall v, md.(ind_variance) = Some v -> md'.(ind_variance) = Some v).
 Proof.
   intros [Σ0 kn md0 hm hl hn unique] [hd hi].
   (* Compare names, not complete declarations: the latter's equality test
@@ -43,20 +46,23 @@ Proof.
       md.(ind_universes) = md0.(ind_universes) /\
       id.(ind_indices) = body.(ind_indices) /\
       id.(ind_sort) = body.(ind_sort) /\
-      id.(ind_relevance) = body.(ind_relevance)).
+      id.(ind_relevance) = body.(ind_relevance) /\
+      (forall v, md.(ind_variance) = Some v -> md0.(ind_variance) = Some v)).
     { destruct hd as [same|present].
       - injection same as same. subst md. cbn in hi. rw nth_error_map in hi.
         destruct (nth_error md0.(ind_bodies) ind.(inductive_ind)) as [body|] eqn:found;
           cbn in hi; [|discriminate]. injection hi as <-.
-        exists body. repeat split; assumption || reflexivity.
+        exists body. do 6 (split; [assumption || reflexivity|]).
+        intros v hv. discriminate hv.
       - specialize (unique md present). subst md.
-        exists id. repeat split; assumption || reflexivity. }
+        exists id. do 6 (split; [assumption || reflexivity|]).
+        intros v hv. exact hv. }
     destruct (nth_error md0.(ind_bodies) ind.(inductive_ind)) as [body|] eqn:found.
     + exists md0, body. repeat split; try assumption.
       all: destruct details as [body' [found' facts]];
         injection found' as <-; tauto.
     + exfalso. destruct details as [body [found' _]]. discriminate.
-  - exists md, id. repeat split; try reflexivity; [|exact hi].
+  - exists md, id. repeat split; try reflexivity; try (intros v hv; exact hv); [|exact hi].
     destruct hd as [same|present]; [|exact present].
     injection same as same _. contradiction.
 
@@ -359,6 +365,11 @@ Section Helpers.
     - eapply All2_impl; tea. now intros ? ? [_ IH].
   Qed.
 
+  Lemma cuiv_cp v u u' :
+    cmp_universe_instance_variance (eq_universe Σ ) v u u' ->
+    cmp_universe_instance_variance (eq_universe Σx ) v u u'.
+  Proof using cf Σ0 φ Σ' ext. destruct ext; trivial. Qed.
+
   Lemma cui_cp u u' :
     cmp_universe_instance (eq_universe Σ ) u u' ->
     cmp_universe_instance (eq_universe Σx ) u u'.
@@ -418,7 +429,7 @@ Create HintDb cp.
 #[local] Hint Resolve lt_cp wfl_cp odt_cp odb_cp ctxi_cp csc_cp cbt_cp
   prim_cp isrel_cp isirrel_cp all3_cp conv_ctx_inst_cp
   conv_predicate_cp conv_branches_cp conv_mfixpoint_cp conv_mfixpoint_up_cp conv_prims_cp
-  wfsort_cp wfuniv_cp cie_cp csort_cp lsort_cp cui_cp
+  wfsort_cp wfuniv_cp cie_cp csort_cp lsort_cp cui_cp cuiv_cp
   wffix_cp wfcofix_cp fixg_cp   cofixg_cp obs_cp
   dcase_cp dconst_cp dctor_cp dproj_cp primc_cp : cp.
 
@@ -519,6 +530,18 @@ Proof.
   - eapply conv_cofix_up; eauto with cp.
   - eapply conv_UpA; eauto with cp.
   - eapply conv_upA_beta; eauto with cp.
+  - match goal with
+    | hd : declared_inductive _ _ _ _ |- _ =>
+      destruct (completes_inductive _ _ _ _ _ ltac:(eassumption) hd)
+        as [md' [id' [hd' [hp [hu [hi [hs [hrel hvr]]]]]]]]
+    end.
+    rw hs. eapply conv_up_Ind; eauto with cp.
+    + rw -hu. eauto with cp.
+    + rw -hu. eauto with cp.
+    + unfold ind_telescope. rw -hp -hi. eauto with cp.
+    + unfold ind_telescope. rw -hp -hi. eauto with cp.
+    + rw -hs. eauto with cp.
+    + rw -hs. eauto with cp.
 Qed.
 
 

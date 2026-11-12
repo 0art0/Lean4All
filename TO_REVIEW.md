@@ -7284,6 +7284,145 @@ premises of 118.4 by one relation
 This is a change to the text planned in 118.4 only; nothing of it is
 in the tree.
 
+## 121. The series for the commutation rule: S1 (rule and model) then S2 (injectivity case, constructors, normal forms); what S2 needs (decided, to review, 2026-11-12)
+
+Note 119.3 called the rule, the new case of `deep_type_ctor_agree`, the relaxed
+iota and the comparator one indivisible unit. It is split here into a series on
+this branch, each commit green, **not mergeable in between**.
+
+**S1** (rule and model): `up_shape` and `conv_up_Ind` (text of note 118.1) as the
+last constructor of `convSpec0`, its case in both induction principles, in the
+size, in `typing_convSpec0_ind`, in every induction over the rules (pcuic
+`Typing/*`, `Conversion/PCUICOnFreeVarsSpec.v`, setmodel
+`NestedInductiveRenamingTyping.v`), and its case in `model_sound`, read through
+ONE new hypothesis `hvar` of `Section Sound` of `ModelSound.v` (the text of
+`em_var` unboxed). `hvar` is discharged by `em_var`, `rm_var` at the
+environment models. At the stage environment in which a block's constructors
+are typed (`arities_rec_sound_source`) the block itself declares no variance
+(note 122), so the rule cannot fire on it there and the case is closed by the
+induction hypothesis on the older declarations. No root gains a hypothesis:
+the check is the Print Assumptions comparison.
+
+**With S1 alone the open assumption `DeepTypeCtorInjStatement` is false** on
+environments with a variance block: `tUp 0 1 (list@{0} nat)` and
+`list@{1} (tUp 0 1 nat)` are two whnf types, convertible by the new rule, and no
+case of `deep_type_ctor_agree` relates them. S1 must never be merged without
+S2. Blocks with `ind_variance = None` are untouched by S1.
+
+**S2**, what was found while starting it (the start is parked as a patch, it is
+not in the tree):
+
+1. *The case.* `dtca_Ind_irr` with `lift_pair` (note 120.3) compiles, and the
+   inversion lemmas `deep_ind_agreement_left`, `type_ctor_inj_ind_left`,
+   `type_ctor_inj_ind_injective` then conclude a SUM (old conclusion, or the
+   variance conclusion). 44 call sites in 21 files consume them (8 files of
+   `pcuic/theories/Conversion`, 13 of safechecker).
+2. *The argument relation must be an equivalence.* `PCUICChainCollapse.v`
+   (`lagree`) composes agreements, and `args_up_conv` (one conversion with a
+   lift allowed on each side) is not transitive. Planned text: replace it in
+   `dtca_Ind_irr` by `All2 (uchain Σ Γ)`, where `uchain` is the equivalence
+   closure of "convertible at some type" and `up_shape` in both directions.
+   This changes the planned text of 118.4 and 120.3 only, nothing landed.
+3. *The constructor rule is needed*, contrary to 118.2. Evidence, internal
+   rather than from an example: `converted_constructor_results` and
+   `typed_constructor_inductive_instances`
+   (`Conversion/PCUICNormalValueInjectivity.v`) derive from type injectivity
+   that two convertible constructors, or a constructor and its stored type,
+   have EQUAL instances; with the new case they only agree up to irrelevant
+   positions, so `cons@{0} nat 0 nil` and `cons@{1} (tUp 0 1 nat) 0 nil` are two
+   normal values at one type that nothing identifies and nothing separates.
+   The comparator's completeness for constructors would then need a new
+   assumption. The rule `conv_Construct_irr` of 116.3 removes the gap (sound in
+   the model: `ctor_val` does not read the instance). The user's "only if
+   needed" is met by this, to be confirmed by the user.
+4. *Normal forms.* A form is the output of a typed derivation, and the form of
+   a node of a variance block must be canonical: instance erased at irrelevant
+   positions, arguments with a head lift stripped, the same form for the bare
+   node and for the node under its stuck lift (the judgment carries the sort).
+   "Equal forms imply equal sorts" then fails for these nodes and its users
+   must take the sort from the judgment.
+5. *Comparator soundness needs a common instance.* Two nodes with equal
+   canonical forms are joined through the node at the pointwise supremum of the
+   irrelevant positions, and that instance must satisfy the block's
+   constraints. Fine for the 14 blocks of the acceptance target (no constraint
+   on an irrelevant level); open for a cumulative block with a constraint
+   between an irrelevant level and another one. Candidate restriction: the
+   check refuses `Irrelevant` at a level that occurs in the block's
+   constraints.
+6. *Field retyping* (note 120) for the relaxed iota and projections.
+
+Order inside S2: 2 and 3 as text, then the case with all users, then forms,
+then iota.
+
+## 122. A block is not cumulative inside its own declaration: `arities_decl` declares no variance (decided, to review, 2026-11-12)
+
+**Decided by the agent, to review.** A change to a definition of `common`.
+
+Old text (`common/theories/Environment.v`, `arities_decl`):
+
+```coq
+       ind_universes := mdecl.(ind_universes);
+       ind_variance := mdecl.(ind_variance) |}.
+```
+
+New text:
+
+```coq
+       ind_universes := mdecl.(ind_universes);
+       ind_variance := None |}.
+```
+
+`arities_decl mdecl` is the copy of a block, without constructors, in whose
+environment the constructors of `mdecl` are typed (`on_constructor`). With the
+old text the commutation rule `conv_up_Ind` of note 118 could fire on the
+block's own type while its constructors were being typed.
+
+**Why.** The set model proves soundness at a stage environment for a
+*candidate family* `X` standing for the block (`arities_rec_sound_source`). If
+the rule can fire on the block there, soundness needs the fibres of `X`
+unchanged when an irrelevant level moves. That holds for the least fixed point
+(`fib_lfp_irr`), for the trivial family and for a family inside the fixed
+point induction, and I wired it that way first (patch kept at
+`/tmp/claude-1004/r77/wip_s1_hxv.patch`). It is NOT available where the nested
+positivity development re-derives constructor typing at an arbitrary invariant
+family below the fixed point of a *container* that has a variance, such as
+`list` (`supported_uniform_specialization_exact` in
+`ModelNestedSupportedSlices.v`, through the callback `local` of
+`invariant_region_exact`). Restricting those results to containers without a
+variance would have weakened roots, so that route was abandoned.
+
+**What it means.** Inside its own declaration a block is used at its abstract
+instance only (already forced by `own_occurrence` in the irrelevance check of
+note 116.2), so nothing typable is lost in the fragment the checker accepts.
+This is also Rocq's order: the variance of a block is established after its
+constructors are typed. Blocks with `ind_variance = None` are unchanged.
+
+**Statements that changed with it.**
+
+- `pcuic/theories/PCUICAst.v`, `pcuic_inductive_variance_ok_arities`: old
+  `pcuic_inductive_variance_ok kn (arities_decl mdecl) = variance_universes_ok mdecl`,
+  new `pcuic_inductive_variance_ok kn (arities_decl mdecl) = true`.
+  `inductive_variance_ok_arities_decl` keeps its statement.
+- `pcuic/theories/Typing/PCUICCompletion.v`, `completes_inductive` gains a last
+  component (it had none about the variance before this branch):
+  `forall v, md.(ind_variance) = Some v -> md'.(ind_variance) = Some v`.
+- `safechecker/theories/template-typechecker/TemplateStaged.v`: new
+  `signature_no_variance s` (the signature with `signature_variance := None`);
+  `trans_arities_signature d`: old
+  `trans_mutual_signature (arities_decl d) = trans_mutual_signature d`, new
+  `trans_mutual_signature (arities_decl d) = signature_no_variance (trans_mutual_signature d)`;
+  `stage_arities raw kn signature`: old
+  `(kn, template_pending signature) :: stage_completed raw`, new
+  `(kn, template_pending (signature_no_variance signature)) :: stage_completed raw`;
+  `staged_translate_pending` and `staged_translation_arities` follow. The
+  completed block still gets its variance from the signature passed to the
+  finishing function (`direct_finished_block`), so no declared variance is lost.
+
+**Alternative for the reviewer.** Keep the variance at the stage and carry the
+invariance of the candidate family through the nested positivity development
+(a stronger notion of invariant family in `ModelNestedInvariantFixedPoint.v`
+and its clients).
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

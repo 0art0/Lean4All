@@ -256,6 +256,8 @@ Proof.
       exact h.
   - exact (rm_uniq _ _ hm).
   - exact (rm_prim_free _ _ hm).
+  - intros ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+    destruct (rm_var _ _ hm φ ind mdecl idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf') as [h]. exact h.
 Qed.
 
 Lemma realized_sound_in_fix {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :

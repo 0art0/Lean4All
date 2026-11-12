@@ -174,6 +174,24 @@ Proof.
   - apply type_Up; [apply type_Prod; assumption|exact w2|exact (sort_of_product_mono_dom _ _ _ _ l)].
 Qed.
 
+Lemma conv_boundary_up_Ind {Γ i u u' args args' mdecl idecl s'} :
+  wf_local Σ Γ ->
+  declared_inductive Σ i mdecl idecl ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+  ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
+  ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+  wf_sort Σ s' ->
+  leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
+  eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
+  conv_boundary (Σ := Σ) Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s').
+Proof.
+  intros wfΓ hd hu hu' ha ha' ws' l e. split.
+  - apply type_Up; [eapply type_Ind; eassumption|exact ws'|exact l].
+  - apply (conv_boundary_sort_retype (a := idecl.(ind_sort)@[u'])); [|exact ws'|exact e].
+    eapply type_Ind; eassumption.
+Qed.
+
 Theorem conv_typing Γ  t u A :
   @convSpec0 cf gc typing Σ Γ  t u A ->
   conv_boundary (Σ := Σ) Γ t u A.
@@ -187,7 +205,8 @@ Proof.
       conv_boundary_rel, conv_boundary_fix, conv_boundary_delta, conv_boundary_quot, conv_boundary_PI, conv_boundary_η_fun,
       conv_boundary_η_record, conv_boundary_Proj, iota_rel_conv_boundary, iota_irrel_conv_boundary,
       conv_boundary_Raise, conv_boundary_Lower, conv_boundary_Up, conv_boundary_up_refl,
-      conv_boundary_up_up, conv_boundary_up_Prod, conv_boundary_up_dom.
+      conv_boundary_up_up, conv_boundary_up_Prod, conv_boundary_up_dom,
+      conv_boundary_up_Ind.
   (* the arity lift: the congruence carries both typings, and the beta rule
      types its redex by [type_App] and carries its reduct's typing *)
   all: try solve [ split; assumption

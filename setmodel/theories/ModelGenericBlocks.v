@@ -1134,6 +1134,20 @@ Proof.
                   (penv_agree _ _ _ _ _ _ (fstS ha)) h).
   - exact (rm_uniq _ _ hma).
   - exact (rm_prim_free _ _ hma).
+  - intros ind m idecl vr u u' v args hd hvr hu hu' hv hag hpf hpf'.
+    destruct (hcases ind m idecl hd) as [[em ->]|[hne hd']].
+    + discriminate hvr.
+    + rw (hgi ind u v args hne). rw (hgi ind u' v args hne).
+      have ha := hagr ind m idecl (subst_instance_valuation u v) hd'.
+      have ha' := hagr ind m idecl (subst_instance_valuation u' v) hd'.
+      assert (hq : pars_fit g m (subst_instance_valuation u v) args).
+      { destruct hpf as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha)) (fun _ => eqS_refl _) hp). }
+      assert (hq' : pars_fit g m (subst_instance_valuation u' v) args).
+      { destruct hpf' as [hle hp]. split; [exact hle|].
+        exact (tsat_agree _ _ _ _ _ _ _ _ (tagree_sym _ _ _ _ _ (fstS ha')) (fun _ => eqS_refl _) hp). }
+      destruct (rm_var _ _ IH φ ind m idecl vr u u' v args hd' hvr hu hu' hv hag hq hq') as [h].
+      exact h.
 Qed.
 
 Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs retro kn mdecl rest φ (X : vfam) :

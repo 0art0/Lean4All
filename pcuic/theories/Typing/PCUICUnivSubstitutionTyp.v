@@ -112,6 +112,20 @@ Proof using All.
   - constructor. now apply relevance_subst.
 Qed.
 
+(** The comparison of two instances up to a variance is stable under an
+    instance, position by position. *)
+Lemma cuiv_su {v ui ui' u univs} :
+  cmp_universe_instance_variance (eq_universe Σ) v ui ui' ->
+  consistent_instance_ext (Σ.1, univs) Σ.2 u ->
+  cmp_universe_instance_variance (eq_universe (global_ext_constraints (Σ.1, univs))) v ui@[u] ui'@[u].
+Proof using All.
+  intros hcmp cu. unfold cmp_universe_instance_variance in *.
+  induction hcmp; cbn; constructor; [|assumption].
+  match goal with H : cmp_universe_variance _ ?vx _ _ |- _ => destruct vx; cbn in *; [exact I|..] end.
+  all: eapply eq_universe_subst_instance; [|eassumption].
+  all: now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2).
+Qed.
+
 (** A walk along a telescope, transported.  [PCUICCumulSize.ctx_inst_conj_map]
     cannot serve here: its [hcons] hypothesis asks that the context map send a
     cons to [map_decl h], the map that rebuilds a declaration from a map on
@@ -1338,6 +1352,35 @@ Proof using All.
     + exact (subst_instance_arity_concl u B' s hc).
     + exact ihh.
     + exact ihr.
+  (* C43. conv_up_Ind.  Both nodes are saturated; the two instances compose
+     with the substituted one as in [conv_Ind], position by position. *)
+  - intros Γ i ui ui' args args' mdecl idecl v s' wfΓ hdecl hv cup cup' hcmp
+      ha ha' hsh hws hle heq u univs cu.
+    cbn. rw subst_instance_univ_two.
+    eapply conv_up_Ind.
+    + exact (wfl_su wfΓ cu).
+    + exact hdecl.
+    + exact hv.
+    + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
+    + destruct Σ as [Σ0 φ]; cbn in *. eapply (consistent_ext_trans Σ0 φ univs); tea.
+    + exact (cuiv_su hcmp cu).
+    + pose proof (c := ctx_inst_su ha cu).
+      rw -rev_subst_instance subst_instance_ind_telescope in c. exact c.
+    + pose proof (c := ctx_inst_su ha' cu).
+      rw -rev_subst_instance subst_instance_ind_telescope in c. exact c.
+    + apply All2_map. eapply All2_impl; [exact hsh|].
+      intros x y []; cbn; constructor.
+    + eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1.
+    + assert (h : leq_sort (global_ext_constraints (Σ.1, univs))
+                    ((ind_sort idecl)@[ui])@[u] s'@[u]).
+      { refine (leq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]. }
+      change (((ind_sort idecl)@[ui])@[u]) with (subst_instance_sort u (subst_instance_sort ui (ind_sort idecl))) in h.
+      rw subst_instance_univ_two in h. exact h.
+    + assert (h : eq_sort (global_ext_constraints (Σ.1, univs))
+                    ((ind_sort idecl)@[ui'])@[u] s'@[u]).
+      { refine (eq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]. }
+      change (((ind_sort idecl)@[ui'])@[u]) with (subst_instance_sort u (subst_instance_sort ui' (ind_sort idecl))) in h.
+      rw subst_instance_univ_two in h. exact h.
 Qed.
 
 (** ** The convenient corollaries *)
