@@ -947,6 +947,21 @@ Proof.
     + now apply wfsort_rn.
     + exact (lsort_rn _ _ hle).
     + exact (csort_rn _ _ heq).
+  - (* Construct_irr *)
+    intros Γ i k u u' pars pars' fields m b c v wf hd hv hc hc' hcu hl hl' _ ht hi.
+    rewrite /rename_cu /rename_ty in ht |- *.
+    destruct (rename_declared_constructor_sig _ _ _ _ _ hd) as [m' [hd' a]].
+    rewrite (rename_cstr_node_type _ _ _ _ _ _ _ a) in ht |- *.
+    cbn [nested_map_names] in ht |- *. rewrite !map_app in ht |- *.
+    eapply (conv_Construct_irr _ _ _ _ _ _ _ _ _ _ m' (rename_oib f b));
+      [exact (wfl_rn _ wf)|exact hd'| | | | | | |exact ht|].
+    + rewrite (rma_variance _ _ _ a). exact hv.
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + rewrite (rma_universes _ _ _ a). now apply cie_rn.
+    + exact (cmp_universe_instance_variance_impl _ _ v cuniv_rn cuniv_rn _ _ hcu).
+    + rewrite length_map hl (rma_npars _ _ _ a) //.
+    + rewrite length_map hl' (rma_npars _ _ _ a) //.
+    + rewrite -map_app -(rename_cstr_telescope _ _ _ _ _ _ a). exact (ctxi_rev_rn _ _ _ hi).
 Qed.
 
 Corollary typing_rename_inductives Γ t T :

@@ -3773,6 +3773,15 @@ Section Sound.
       destruct (ctx_inst_sem _ _ _ (ctx_inst_tp ha')) as [_ hs'].
       exact (up_ind_sem Γ i u u' args args' mdecl idecl vr s' hd hvr hu hu' hc hl hl' hs hs'
                (box (fun v γ _ _ => up_shape_interp v γ args args' hsh)) hle).
+    - (* conv_Construct_irr: the value of a constructor reads neither the
+         instance nor the parameters *)
+      intros Γ i k u u' pars pars' fields mdecl idecl cdecl vr _ hd _ _ _ _ hl hl' _ Xt _.
+      pose proof Xt as [[_ [ht]] _].
+      apply pcm_intro; [exact (box ht)|]. constructor. intros v γ hv hγ. cbn [interp].
+      destruct hd as [hd _].
+      refine (trans (hctor _ k _ _ u v _ hd) (trans _ (sym (hctor _ k _ _ u' v _ hd)))).
+      unfold ctor_sem. rw !map_app.
+      rw skipn_all_app_eq; [now len|]. rw skipn_all_app_eq; [now len|]. reflexivity.
   Qed.
 
   Corollary model_sound_pty :
