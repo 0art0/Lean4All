@@ -365,7 +365,7 @@ Lemma raise_args_ind_to Γ i u uJ args mdecl idecl :
   let tel := List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)) in
   wf_local Σ Γ ->
   declared_inductive Σ i mdecl idecl ->
-  ind_movable mdecl idecl = true ->
+  ind_movable i mdecl idecl = true ->
   (forall l : sort, leq_sort Σ l@[u] l@[uJ]) ->
   consistent_instance_ext Σ mdecl.(ind_universes) uJ ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
@@ -377,7 +377,7 @@ Proof.
   rewrite rev_subst_instance in ha. rewrite rev_subst_instance.
   rewrite -(subst_telescope_empty 0 (subst_instance u _)) in ha.
   rewrite -(subst_telescope_empty 0 (subst_instance uJ _)).
-  exact (movable_ctx_inst u uJ hleq Γ tel [] [] [] args hm wfΓ hwf (raise_inv_nil u uJ Γ) ha).
+  exact (movable_ctx_inst u uJ hleq Γ tel [] [] [] args (ind_movable_tel _ _ _ hm) wfΓ hwf (raise_inv_nil u uJ Γ) ha).
 Qed.
 
 (** The same, to the join of two instances. *)
@@ -386,7 +386,7 @@ Lemma raise_args_ind Γ i u u' args mdecl idecl :
   let uJ := join_instance u u' in
   wf_local Σ Γ ->
   declared_inductive Σ i mdecl idecl ->
-  ind_movable mdecl idecl = true ->
+  ind_movable i mdecl idecl = true ->
   #|u| = #|u'| ->
   consistent_instance_ext Σ mdecl.(ind_universes) uJ ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
@@ -435,7 +435,7 @@ Lemma conv_Ind_irr_upper Γ i u u' args args' mdecl idecl v U :
   wf_local Σ Γ ->
   declared_inductive Σ i mdecl idecl ->
   mdecl.(ind_variance) = Some v ->
-  ind_movable mdecl idecl = true ->
+  ind_movable i mdecl idecl = true ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
   cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -476,12 +476,12 @@ Proof.
   { rewrite (ctx_inst_length_args _ _ _ ha) context_assumptions_rev.
     unfold ind_telescope. rewrite context_assumptions_subst_instance.
     rewrite -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
-    exact (movable_tel_assumptions _ _ hm). }
+    exact (movable_tel_assumptions _ _ (ind_movable_tel _ _ _ hm)). }
   assert (hlenA' : #|args'| = #|tel|).
   { rewrite (ctx_inst_length_args _ _ _ ha') context_assumptions_rev.
     unfold ind_telescope. rewrite context_assumptions_subst_instance.
     rewrite -(context_assumptions_rev (ind_params mdecl ,,, ind_indices idecl)).
-    exact (movable_tel_assumptions _ _ hm). }
+    exact (movable_tel_assumptions _ _ (ind_movable_tel _ _ _ hm)). }
   assert (c1 : convSpec0 typing Σ Γ (tUp idecl.(ind_sort)@[u] sJ (tInd i u args))
       (tInd i uJ (raise_args u uJ tel args)) (tSort sJ)).
   { exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu huJ

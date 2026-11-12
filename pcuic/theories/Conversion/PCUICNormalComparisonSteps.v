@@ -16,7 +16,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalSound PCUICNormalRenaming PCUICNormalFormEquality
   PCUICNormalComplete PCUICNormalInjectivity PCUICNormalStructuralComplete
-  PCUICNormalReductionComplete PCUICNormalValueInjectivity PCUICConstructorObserver PCUICAlphaCase PCUICChainCollapse.
+  PCUICNormalReductionComplete PCUICNormalValueInjectivity PCUICConstructorObserver PCUICAlphaCase PCUICChainCollapse PCUICIndMovable.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool Lia.
 
@@ -402,6 +402,386 @@ Qed.
 (** The inductive-type step allows arbitrary argument forms and an
     unrestricted target form. Constructor agreement recovers the target
     head; the argument comparisons use the smaller-form hypothesis. *)
+(** ** The node of a movable cumulative block
+
+    Two such nodes related by a chain have equal masked instances and
+    arguments that agree entry by entry along the declared telescope
+    (TO_REVIEW notes 128 and 133). *)
+
+Lemma masked_instance_cmp_eqb v u u' :
+  cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+  normal_form_eqb Σ (masked_instance v u) (masked_instance v u') = true.
+Proof.
+  unfold cmp_universe_instance_variance. intro h.
+  induction h as [|x l l' v u u' hx h ih]; [reflexivity|].
+  destruct x; cbn in hx; cbn [masked_instance normal_form_eqb andb].
+  - exact ih.
+  - apply andb_true_iff; split; [now apply normal_universe_eqb_spec|exact ih].
+  - apply andb_true_iff; split; [now apply normal_universe_eqb_spec|exact ih].
+Qed.
+
+Lemma chain_bridge {Γ Δ X Z} :
+  normal_ctx_bridge Σ Γ Δ -> Chain Σ Δ X Z -> Chain Σ Γ X Z.
+Proof.
+  intros bridge ch.
+  induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH].
+  - apply chain_nil.
+  - eapply chain_cons; [|exact IH]. exists s.
+    exact (normal_ctx_bridge_conv wfΣ bridge st).
+  - exact (chain_raise (normal_ctx_bridge_typing wfΣ bridge h) w l IH).
+  - exact (chain_lower (normal_ctx_bridge_typing wfΣ bridge h) w l IH).
+Qed.
+
+Lemma args_chain_cons_inv {Γ u u' s s' d tel a a' args args'} :
+  args_chain Σ Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ->
+  entry_chain Σ Γ u u' s s' d.(decl_type) a a' ×
+  args_chain Σ Γ u u' (a :: s) (a' :: s') tel args args'.
+Proof. intro h. depelim h. split; assumption. Qed.
+
+Lemma args_chain_bridge {Γ Δ u u' s s' tel args args'} :
+  normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
+  args_chain Σ Δ u u' s s' tel args args' ->
+  args_chain Σ Γ u u' s s' tel args args'.
+Proof.
+  intros bridge wfΔ h.
+  induction h as [s s'|s s' d tel a a' args args' he h ih]; constructor; [|exact ih].
+  revert he. unfold entry_chain.
+  repeat match goal with |- context [match ?t with _ => _ end] => destruct t end.
+  all: intro he.
+  all: first
+    [ exact (chain_bridge bridge he)
+    | intros T hT;
+      exact (normal_ctx_bridge_conv wfΣ bridge
+        (he T (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ hT)))
+    | intros x hx;
+      exact (chain_bridge bridge
+        (he x (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ hx))) ].
+Qed.
+
+(** Two applications of convertible arities to one argument. *)
+Lemma app_head_chain {Γ na sA sB A l f g y} :
+  convSpec0 typing Σ Γ f g (tProd na sA sB A (tSort l)) ->
+  typing Σ Γ y A ->
+  Chain Σ Γ (tApp na sA sB A (tSort l) f y) (tApp na sA sB A (tSort l) g y).
+Proof.
+  intros c hy.
+  pose proof (conv_typing wfΣ _ _ _ _ c).1 as hf.
+  destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary hf) as [sP hP].
+  destruct (PCUICAlphaAdmissible.inversion_tProd hP) as [hj hB].
+  pose proof (unlift_TypUniv hj) as tA.
+  eapply chain_cons; [|apply chain_nil].
+  exists l.
+  match goal with |- convSpec0 _ _ _ ?a ?b _ =>
+    change (convSpec0 typing Σ Γ a b ((tSort l) {0 := y})) end.
+  eapply conv_App.
+  - reflexivity.
+  - reflexivity.
+  - exact (typing_wf_sort wfΣ tA).
+  - reflexivity.
+  - exact (typing_wf_sort wfΣ hB).
+  - exact hj.
+  - exact (conv_Refl typing Σ Γ _ _ tA).
+  - exact (conv_Refl typing Σ _ _ _ hB).
+  - exact c.
+  - exact (conv_Refl typing Σ Γ _ _ hy).
+Qed.
+
+(** The arguments of two chain related nodes have equal forms.  The chain
+    of an arity entry is used at the variable of the binder its form was
+    read under, hence the second, weakened, family of chains. *)
+Lemma indV_args_comparison {k} u u' (tel : context) :
+  el_comparison_below Σ k -> term_comparison_below Σ k ->
+  forall pre s s' Γ Δ args args' n m,
+    normal_ctx_bridge Σ Γ Δ ->
+    movable_tel pre tel = true ->
+    (forall j l, nth_error pre j = Some (tSort l) ->
+       ∑ x x', (nth_error s j = Some x) × (nth_error s' j = Some x') ×
+         Chain Σ Γ x x') ->
+    args_chain Σ Γ u u' s s' tel args args' ->
+    (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+       args_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') tel
+         (map (lift0 1) args) (map (lift0 1) args')) ->
+    deep_args Σ Γ args (subst_telescope s 0 (subst_instance u tel)) n ->
+    deep_args Σ Δ args' (subst_telescope s' 0 (subst_instance u' tel)) m ->
+    nf_size (el_args u tel n) < k ->
+    normal_form_eqb Σ (el_args u tel n) (el_args u' tel m) = true.
+Proof.
+  intros elC termC.
+  induction tel as [|d tel0 ih];
+    intros pre s s' Γ Δ args args' n m hbr hm hinv hch hlift ha hb size.
+  - cbn in ha, hb. unfold deep_args in ha, hb. depelim ha. depelim hb. reflexivity.
+  - cbn [movable_tel] in hm. apply andb_true_iff in hm as [hd hm].
+    destruct d as [na [b|] ty sd]; cbn in hd; [discriminate|].
+    apply andb_true_iff in hd as [hd hso].
+    destruct (deep_args_tel_cons_inv _ _ _ _ _ _ _ _ _ ha)
+      as (a & rest & nh & nr & nA & -> & -> & ha2 & ha3).
+    destruct (deep_args_tel_cons_inv _ _ _ _ _ _ _ _ _ hb)
+      as (a' & rest' & mh & mr & mA & -> & -> & hb2 & hb3).
+    destruct (args_chain_cons_inv hch) as [ea hch0]. cbn [decl_type] in ea.
+    assert (hlift0 : forall na0 so X, wf_local Σ (Γ ,, vass na0 so X) ->
+      args_chain Σ (Γ ,, vass na0 so X) u u' (map (lift0 1) (a :: s))
+        (map (lift0 1) (a' :: s')) tel0 (map (lift0 1) rest) (map (lift0 1) rest')).
+    { intros na0 so X wfX. exact (args_chain_cons_inv (hlift na0 so X wfX)).2. }
+    cbn [el_args decl_type] in size |- *.
+    cbn [normal_form_eqb]. apply andb_true_iff.
+    pose proof (normal_derivation_typing Σ _ ha2) as tya. cbn [normalization_typing] in tya.
+    destruct (entry_movable_inv _ _ hd)
+      as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] [hra hns]]].
+    + (* a sort *)
+      cbn [el_arg] in size |- *. cbn [entry_chain] in ea.
+      change (deep_normal Σ Γ a nh (tSort (subst_instance_sort u l)) nA
+        (subst_instance_sort u sd)) in ha2.
+      change (deep_normal Σ Δ a' mh (tSort (subst_instance_sort u' l)) mA
+        (subst_instance_sort u' sd)) in hb2.
+      pose proof (sort_typed_normal_is_type ha2) as hta.
+      pose proof (sort_typed_normal_is_type hb2) as htb.
+      cbn [nf_size] in size.
+      split.
+      * cbn [normal_form_eqb].
+        refine (elC nh _ Γ Δ a a' mh _ _ hbr hta htb ea). lia.
+      * refine (ih (tSort l :: pre) (a :: s) (a' :: s') Γ Δ rest rest' nr mr
+          hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
+        intros [|j0] l0 e0; cbn in e0 |- *.
+        -- exists a, a'. repeat split. exact ea.
+        -- exact (hinv j0 l0 e0).
+    + (* an earlier variable *)
+      cbn [el_arg] in size |- *. cbn [entry_chain] in ea.
+      cbn [nf_size] in size.
+      split.
+      * refine (termC nh _ Γ Δ a a' _ _ mh _ _ _ _ _ hbr ha2 hb2 (ea _ tya)). lia.
+      * refine (ih (tRel j :: pre) (a :: s) (a' :: s') Γ Δ rest rest' nr mr
+          hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
+        intros [|j0] l0 e0; cbn in e0 |- *; [discriminate e0|exact (hinv j0 l0 e0)].
+    + (* an arity over an earlier sort entry *)
+      destruct (hinv j lA hj) as (x & x' & hx & hx' & chx).
+      change (deep_normal Σ Γ a nh (tProd na' (subst_instance_sort u lA)
+        (subst_instance_sort u (Sort.super l)) (subst0 s (tRel j))
+        (tSort (subst_instance_sort u l))) nA (subst_instance_sort u sd)) in ha2.
+      rewrite (subst0_rel_nth _ _ _ hx) in ha2.
+      change (deep_normal Σ Δ a' mh (tProd na' (subst_instance_sort u' lA)
+        (subst_instance_sort u' (Sort.super l)) (subst0 s' (tRel j))
+        (tSort (subst_instance_sort u' l))) mA (subst_instance_sort u' sd)) in hb2.
+      rewrite (subst0_rel_nth _ _ _ hx') in hb2.
+      assert (hsd : forall w0, Sort.is_sprop (subst_instance_sort w0 sd) = false).
+      { intro w0. cbn in hso. destruct sd; cbn in hso |- *; first [reflexivity|discriminate]. }
+      destruct (deep_normal_at_prod_inv _ _ _ _ _ _ _ _ _ _ ha2 (hsd u))
+        as (f1 & r & nD & nC & nb & -> & cg & hbody & hg).
+      destruct (deep_normal_at_prod_inv _ _ _ _ _ _ _ _ _ _ hb2 (hsd u'))
+        as (f1' & r' & mD & mC & mb & -> & cg' & hbody' & hg').
+      cbn [el_arg] in size |- *. cbn [nf_size] in size.
+      pose proof (sort_typed_normal_is_type hbody) as htL.
+      pose proof (sort_typed_normal_is_type hbody') as htR.
+      pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ htL)) as wfL.
+      pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ htR)) as wfR.
+      pose proof (normal_ctx_bridge_vass_chain wfΣ hbr wfL wfR chx) as hbr1.
+      pose proof (args_chain_cons_inv (hlift _ _ _ wfL)).1 as eL.
+      cbn [decl_type entry_chain] in eL.
+      rewrite (nth_error_nth _ _ _ (map_nth_error (lift0 1) _ _ hx))
+        (nth_error_nth _ _ _ (map_nth_error (lift0 1) _ _ hx')) in eL.
+      assert (hRel : typing Σ (Γ ,, vass na' (subst_instance_sort u lA) x) (tRel 0) (lift0 1 x))
+        by exact (type_Rel Σ _ 0 (vass na' (subst_instance_sort u lA) x) wfL eq_refl).
+      pose proof (eL _ hRel) as chMid.
+      assert (cgL : convSpec0 typing Σ (Γ ,, vass na' (subst_instance_sort u lA) x)
+        (lift0 1 a) (lift0 1 f1)
+        (tProd na' (subst_instance_sort u lA) (subst_instance_sort u (Sort.super l))
+           (lift0 1 x) (tSort (subst_instance_sort u l))))
+        by exact (weakening_convSpec0 (wfΣ := wfΣ) (Γ := Γ) (Γ' := [])
+          (Γ'' := [vass na' (subst_instance_sort u lA) x]) wfL
+          (typing_closed_context hg) cg).
+      assert (cgR : convSpec0 typing Σ (Γ ,, vass na' (subst_instance_sort u lA) x)
+        (lift0 1 a') (lift0 1 f1')
+        (tProd na' (subst_instance_sort u' lA) (subst_instance_sort u' (Sort.super l))
+           (lift0 1 x') (tSort (subst_instance_sort u' l))))
+        by exact (weakening_convSpec0 (wfΣ := wfΣ) (Γ := Γ) (Γ' := [])
+          (Γ'' := [vass na' (subst_instance_sort u lA) x]) wfL
+          (typing_closed_context hg) (normal_ctx_bridge_conv wfΣ hbr cg')).
+      assert (hRel' : typing Σ (Γ ,, vass na' (subst_instance_sort u lA) x) (tRel 0) (lift0 1 x'))
+        by exact (chain_retype wfΣ
+          (chain_weakening_0 wfΣ (Γ' := [vass na' (subst_instance_sort u lA) x]) wfL chx) hRel).
+      pose proof (chain_trans
+        (app_head_chain (conv_Sym typing Σ _ _ _ _ cgL) hRel)
+        (chain_trans chMid (app_head_chain cgR hRel'))) as full.
+      split.
+      * cbn [normal_form_eqb].
+        refine (elC nb _ _ _ _ _ mb _ _ hbr1 htL htR full). lia.
+      * refine (ih (tProd na' lA (Sort.super l) (tRel j) (tSort l) :: pre)
+          (a :: s) (a' :: s') Γ Δ rest rest' _ mr
+          hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
+        intros [|j0] l0 e0; cbn in e0 |- *; [discriminate e0|exact (hinv j0 l0 e0)].
+    + (* a type with no variable and no universe variable *)
+      rewrite !(closed_el_arg _ _ _ hcl hns) in size |- *.
+      cbn [nf_size] in size.
+      assert (ea' : forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T).
+      { destruct ty; try exact ea.
+        - exfalso. eapply hns. reflexivity.
+        - destruct ty1; try exact ea. cbn in hcl. discriminate hcl. }
+      split.
+      * refine (termC nh _ Γ Δ a a' _ _ mh _ _ _ _ _ hbr ha2 hb2 (ea' _ tya)). lia.
+      * refine (ih (ty :: pre) (a :: s) (a' :: s') Γ Δ rest rest' nr mr
+          hbr hm _ hch0 hlift0 ha3 hb3 _); [|lia].
+        intros [|j0] l0 e0; cbn in e0 |- *; [|exact (hinv j0 l0 e0)].
+        injection e0 as ->. destruct (hns _ eq_refl).
+Qed.
+
+(** A chain from a node of a movable cumulative block to a weak head
+    normal type reaches a node of the same block. *)
+Lemma ind_chain_core_right (normalizes : DeepNormalizationIn Σ)
+    (injective : DeepTypeCtorInjStatement Σ) {Δ i u args md id v T S S'} :
+  typing Σ Δ (tInd i u args) (tSort S) ->
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  typing Σ Δ T (tSort S') -> whnf Σ Δ T -> Chain Σ Δ (tInd i u args) T ->
+  ∑ u' args', (lift_core T = tInd i u' args') ×
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+    ind_args_chain Σ Δ md id u u' args args'.
+Proof.
+  intros tX hd hv tT wT ch.
+  destruct (chain_core_right wfΣ normalizes injective tX (dn_whnf_ind Σ Δ i u args)
+    eq_refl eq_refl tT wT ch)
+    as [(r & R & tC & wC & cv)
+       |(i0 & u0 & u' & a0 & args' & md' & id' & v' & e & e' & d' & hv' & cmp & ach)].
+  - pose proof (injective Δ _ _ S R r (dn_whnf_ind Σ Δ i u args) wC tX tC cv) as ag.
+    destruct (deep_ind_agreement_left ag)
+      as [(u' & args' & md' & id' & node' & d' & inst & inst' & instances & convertedArgs)
+         |(u' & args' & md' & id' & v' & d' & hv' & inst & inst' & cmp & ach & shape)].
+    + pose proof hd as hdg. pose proof d' as hdg'.
+      unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+      destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst md' id'.
+      exists u', args'. split; [exact node'|].
+      exact (ind_chain_of_ctx_inst wfΣ (typing_wf_local tX) hd hv
+        inst inst' instances convertedArgs).
+    + pose proof hd as hdg. pose proof d' as hdg'.
+      unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+      destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst md' id'.
+      assert (v' = v) as -> by congruence.
+      exists u', args'. split; [|split; assumption].
+      destruct shape as [node|(sb & s1 & node)]; [exact node|].
+      exfalso. pose proof (whnf_lift_core wT).2 as nu.
+      rewrite node in nu. discriminate nu.
+  - injection e as <- <- <-.
+    pose proof hd as hdg. pose proof d' as hdg'.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst md' id'.
+    assert (v' = v) as -> by congruence.
+    exists u', args'. split; [exact e'|split; assumption].
+Qed.
+
+Lemma deep_type_whnf_indV_parts {Γ i u args m S} md id v :
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  deep_type_whnf Σ Γ (tInd i u args) m S ->
+  ∑ nargs sx,
+    (m = nfIndV i sx (masked_instance v u)
+       (el_args u (ind_declared_telescope md id) nargs)) ×
+    deep_args Σ Γ args (List.rev (ind_telescope md id u)) nargs.
+Proof.
+  intros hd0 hv0 cert. unfold deep_type_whnf in cert. depelim cert.
+  - exfalso.
+    match goal with hd : declared_inductive _ _ ?md1 ?id1 |- _ =>
+      lazymatch md1 with md => fail | _ =>
+      pose proof hd0 as hdg; pose proof hd as hdg' end end.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst. congruence.
+  - match goal with H : ind_var _ _ _ = Some ?w |- _ =>
+      lazymatch w with v => fail | _ => rename H into hv1 end end.
+    match goal with hd : declared_inductive _ _ ?md1 ?id1 |- _ =>
+      lazymatch md1 with md => fail | _ =>
+      pose proof hd0 as hdg; pose proof hd as hdg' end end.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst.
+    rewrite hv0 in hv1. injection hv1 as e. subst.
+    eexists _, _. split; [reflexivity|eassumption].
+  - exfalso. eapply deep_whne_not_ind; eassumption.
+Qed.
+
+Lemma deep_type_whnf_core_indV {Γ B m S i u args} md id v :
+  lift_core B = tInd i u args ->
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  deep_type_whnf Σ Γ B m S ->
+  ∑ nargs sx,
+    (nf_strip_up m = nfIndV i sx (masked_instance v u)
+       (el_args u (ind_declared_telescope md id) nargs)) ×
+    deep_args Σ Γ args (List.rev (ind_telescope md id u)) nargs.
+Proof.
+  intros core hd hv cert.
+  destruct B; cbn [lift_core] in core; try discriminate core.
+  all: first
+    [ injection core as -> -> ->;
+      destruct (deep_type_whnf_indV_parts md id v hd hv cert) as (nargs & sx & -> & hargs);
+      exists nargs, sx; split; [reflexivity|exact hargs]
+    | subst;
+      destruct (deep_type_whnf_up_parts cert) as [nA [e hA]];
+      destruct (deep_type_whnf_indV_parts md id v hd hv hA) as (nargs & sx & -> & hargs);
+      subst m; exists nargs; eexists; split; [reflexivity|exact hargs] ].
+Qed.
+
+(** The chain comparison at a node of a movable cumulative block
+    (TO_REVIEW note 133). *)
+Theorem indV_el_comparison_step (normalizes : DeepNormalizationIn Σ)
+    (injective : DeepTypeCtorInjStatement Σ) {i s0 mi ma} :
+  el_comparison_below Σ (nf_size (nfIndV i s0 mi ma)) ->
+  term_comparison_below Σ (nf_size (nfIndV i s0 mi ma)) ->
+  forall Γ Δ A B m s s',
+    normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ -> whnf Σ Δ B ->
+    deep_type_whnf Σ Γ A (nfIndV i s0 mi ma) s -> deep_type_whnf Σ Δ B m s' ->
+    Chain Σ Γ A B ->
+    normal_type_el_eqb Σ s (nfIndV i s0 mi ma) s' m = true.
+Proof.
+  intros elC termC Γ Δ A B m s s' bridge wfΔ whB hA hB ch.
+  destruct (certified_indV_inv wfΣ _ hA i s0 mi ma eq_refl)
+    as (u & args & md & id & v & nargs & sl & hd & hv & em & ea & hargs & tI
+        & esl & wS & lsl & es & c).
+  subst mi ma.
+  assert (chL : Chain Σ Γ (tInd i u args) A).
+  { refine (chain_raise tI wS lsl (chain_cons _ (chain_nil _ _ _))).
+    exists s. exact (conv_Sym typing Σ Γ _ _ _ c). }
+  pose proof (chain_bridge_reverse wfΣ bridge wfΔ (chain_trans chL ch)) as chΔ.
+  pose proof (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ tI) as tIΔ.
+  pose proof (normal_derivation_type_sorting Σ _ hB) as tB.
+  cbn [normalization_type_sorting] in tB.
+  destruct (ind_chain_core_right normalizes injective tIΔ hd hv tB whB chΔ)
+    as (u' & args' & core & cmp & achΔ).
+  destruct (deep_type_whnf_core_indV md id v core hd hv hB)
+    as (nargs' & sx & strip & hargs').
+  eapply el_gen_indV_intro; [exact strip|exact (masked_instance_cmp_eqb _ _ _ cmp)|].
+  assert (coreB : (∑ S1, typing Σ Δ (tInd i u' args') (tSort S1)) ×
+    Chain Σ Δ (tInd i u args) (tInd i u' args')).
+  { destruct B; cbn [lift_core] in core; try discriminate core.
+    all: first
+      [ injection core as -> -> ->; split; [eexists; exact tB|exact chΔ]
+      | subst;
+        destruct (PCUICConversionBoundary.inversion_tUp tB) as [hA' [w' l']];
+        split; [eexists; exact hA'|];
+        exact (chain_trans chΔ (chain_lower hA' w' l' (chain_nil _ _ _))) ]. }
+  destruct coreB as [[S1 tC] chC].
+  pose proof (chain_bridge bridge chC) as chΓ.
+  pose proof (normal_ctx_bridge_typing wfΣ bridge tC) as tCΓ.
+  assert (hlift : forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+    ind_args_chain Σ (Γ ,, vass na so X) md id u u'
+      (map (lift0 1) args) (map (lift0 1) args')).
+  { intros na so X wfX.
+    assert (tIW : typing Σ (Γ ,, vass na so X) (tInd i u (map (lift0 1) args)) (tSort sl))
+      by exact (weakening Σ Γ [vass na so X] _ _ wfΣ wfX tI).
+    assert (tCW : typing Σ (Γ ,, vass na so X) (tInd i u' (map (lift0 1) args')) (tSort S1))
+      by exact (weakening Σ Γ [vass na so X] _ _ wfΣ wfX tCΓ).
+    assert (chW : Chain Σ (Γ ,, vass na so X) (tInd i u (map (lift0 1) args))
+      (tInd i u' (map (lift0 1) args')))
+      by exact (chain_weakening_0 wfΣ (Γ' := [vass na so X]) wfX chΓ).
+    destruct (ind_chain_core_right normalizes injective tIW hd hv tCW
+      (dn_whnf_ind Σ _ i u' (map (lift0 1) args')) chW)
+      as (u2 & args2 & core2 & _ & ach2).
+    cbn [lift_core] in core2. injection core2 as <- <-. exact ach2. }
+  pose proof (args_chain_bridge bridge wfΔ achΔ) as achΓ.
+  destruct (ind_var_some _ _ _ _ hv) as [hmov _].
+  refine (indV_args_comparison u u' (ind_declared_telescope md id) elC termC
+    [] [] [] Γ Δ args args' nargs nargs' bridge (ind_movable_tel _ _ _ hmov) _
+    achΓ hlift _ _ _).
+  - intros j l e. destruct j; discriminate e.
+  - unfold ind_telescope in hargs. rewrite PCUICUnivSubst.rev_subst_instance in hargs.
+    rewrite -(subst_telescope_empty 0 (subst_instance u _)) in hargs. exact hargs.
+  - unfold ind_telescope in hargs'. rewrite PCUICUnivSubst.rev_subst_instance in hargs'.
+    rewrite -(subst_telescope_empty 0 (subst_instance u' _)) in hargs'. exact hargs'.
+  - cbn [nf_size]. lia.
+Qed.
+
 Theorem type_ind_declarative_comparison_step
     (injective : DeepTypeCtorInjStatement Σ) {k Γ Δ A B i u nargs m S S' R} :
   term_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
@@ -427,10 +807,16 @@ Proof.
     (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ sorted)
     (normal_derivation_type_sorting Σ _ headRight)
     (normal_ctx_bridge_conv_reverse wfΣ bridge wfΔ headConv)) as agreement.
+  destruct (deep_type_whnf_ind_var headLeft) as (mdL & idL & declaredL & varianceL).
   destruct (deep_ind_agreement_left agreement)
-    as (u' & args' & md' & id' & node' & declared' & inst & inst' & instances & convertedArgs).
+    as [(u' & args' & md' & id' & node' & declared' & inst & inst' & instances & convertedArgs)
+       |(u' & args' & md' & id' & v & declared' & variance' & _)].
+  2:{ exfalso. pose proof declaredL as hdg. pose proof declared' as hdg'.
+      unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+      destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst.
+      cbn in varianceL. congruence. }
   subst B0.
-  destruct (deep_type_whnf_ind_parts headRight)
+  destruct (deep_type_whnf_ind_parts wfΣ _ _ declaredL varianceL headRight)
     as (margs & md0 & id0 & shape & argumentForms).
   subst m.
   pose proof (conv_ctx_inst_All2 convertedArgs) as pairs.
@@ -792,6 +1178,8 @@ Inductive canonical_type_head : normal_form -> Type :=
 | cth_sort R : canonical_type_head (nfSort R)
 | cth_product r sa sb nD nC : canonical_type_head (nfProd r sa sb nD nC)
 | cth_inductive i u args : canonical_type_head (nfInd i (normal_instance u) args)
+(* A node of a movable cumulative block (TO_REVIEW notes 127, 134). *)
+| cth_inductiveV i s m a : canonical_type_head (nfIndV i s m a)
 (* A stuck lift read as a term of its sort (TO_REVIEW 1.12, note 23). *)
 | cth_up s s' n : canonical_type_head (nfUp s s' n).
 Derive Signature for canonical_type_head.
@@ -808,7 +1196,7 @@ Proof.
   unfold deep_normal_whnf in cert.
   depelim cert.
   all: try (eexists; split;
-    [exact (deep_normal_whnf_sort_type wfΣ cert0)|intros v hv; exact hv]).
+    [exact (deep_normal_whnf_sort_type wfΣ cert0)|intros member hv; exact hv]).
   all: try (exfalso; match goal with
     H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf Σ _ H) as neutral;
@@ -832,7 +1220,7 @@ Proof.
     HW : certified_derivation _ (nj_whnf _ (tUp _ _ (tUp _ _ _))) |- _ =>
       discriminate (certified_whnf_up_body Σ _ _ _ _ HW).2 end).
   all: eexists; split; [exact (deep_normal_whnf_sort_type wfΣ inner)|].
-  all: intros v hv.
+  all: intros member hv.
   all: match goal with HT : Σ ;;; _ |- tUp _ _ (tSort _) : tSort _ |- _ =>
     destruct (PCUICConversionBoundary.inversion_tUp HT) as [hBody [wTarget lTarget]];
     exact (type_Lower _ _ _ _ _ _ hv hBody wTarget lTarget) end.
@@ -887,6 +1275,37 @@ Proof.
   exact (el_eqb_strict_at_sort left right sorts el).
 Qed.
 
+(** A node of a movable cumulative block compares through the chain
+    comparison of its instance mask and arguments, made strict at the
+    agreeing sorts (TO_REVIEW note 134). *)
+Theorem type_indV_declarative_comparison_step
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
+    {k Γ Δ A B i s0 mi ma m s s' R} :
+  el_comparison_below Σ k -> term_comparison_below Σ k ->
+  normal_ctx_bridge Σ Γ Δ ->
+  deep_type Σ Γ A (nfIndV i s0 mi ma) s -> deep_type Σ Δ B m s' ->
+  convSpec0 typing Σ Γ  A B (tSort R) -> nf_size (nfIndV i s0 mi ma) <= k ->
+  normal_form_eqb Σ (nfIndV i s0 mi ma) m = true.
+Proof.
+  intros elComplete termsComplete bridge left right converted smaller.
+  destruct (deep_type_reduction_certificate Σ Γ A _ s left)
+    as [A0 [redLeft headLeft]].
+  destruct (deep_type_reduction_certificate Σ Δ B _ s' right)
+    as [B0 [redRight headRight]].
+  pose proof (deep_type_reduct_conversion wfΣ bridge redLeft redRight converted) as headConv.
+  pose proof (typing_wf_local (deep_type_has_type Σ _ _ _ _ right)) as wfΔ.
+  assert (el : normal_type_el_eqb Σ s (nfIndV i s0 mi ma) s' m = true).
+  { refine (indV_el_comparison_step normalizes injective _ _ Γ Δ A0 B0 m s s' bridge wfΔ
+      (deep_type_red_whnf redRight) headLeft headRight
+      (chain_cons (existT _ s headConv) (chain_nil _ _ _))).
+    - intros n' small. exact (elComplete n' ltac:(lia)).
+    - intros n' small. exact (termsComplete n' ltac:(lia)). }
+  pose proof (conv_sorts_agree wfΣ normalizes injective (deep_type_has_type Σ _ _ _ _ left)
+    (normal_ctx_bridge_typing wfΣ bridge (deep_type_has_type Σ _ _ _ _ right)) converted)
+    as sorts.
+  exact (el_eqb_strict_at_sort left right sorts el).
+Qed.
+
 (** Reading a type-valued normal form as a type avoids comparing it twice.
     The sort, product, saturated inductive, and stuck lift cases then use
     their own steps. *)
@@ -916,6 +1335,8 @@ Proof.
       typesComplete elComplete bridge leftType rightType convertedAtSort smaller).
   - exact (type_ind_declarative_comparison_step injective termsComplete
       bridge leftType rightType convertedAtSort smaller).
+  - exact (type_indV_declarative_comparison_step normalizes injective elComplete
+      termsComplete bridge leftType rightType convertedAtSort smaller).
   - exact (type_up_declarative_comparison_step normalizes injective elComplete
       bridge leftType rightType convertedAtSort smaller).
 Qed.
@@ -1000,7 +1421,13 @@ Proof.
     sortedLeft sortedRight (dn_whnf_ind Σ Γ ind u params) (dn_whnf_ind Σ Γ ind v params')
     eq_refl eq_refl eq_refl) as types.
   destruct (deep_ind_agreement_left types)
-    as (v0 & params0 & md0 & id0 & node & declaration & consistent & consistent' & instances & parameters).
+    as [(v0 & params0 & md0 & id0 & node & declaration & consistent & consistent' & instances & parameters)
+       |(v0 & params0 & md0 & id0 & vr & declaration & variance & _)].
+  2:{ exfalso. pose proof (proj1 declared) as di. pose proof declaration as di0.
+      unshelve eapply declared_inductive_to_gen in di, di0; tea.
+      destruct (declared_inductive_inj di di0) as [<- <-].
+      destruct (ind_var_movable _ _ _ _ variance) as [movable _].
+      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   noconf node.
   pose proof (proj1 declared) as di. pose proof declaration as di0.
   unshelve eapply declared_inductive_to_gen in di, di0; tea.
@@ -1037,6 +1464,10 @@ Proof.
     | H : prim_type _ _ = _ |- _ => simp prim_type in H; discriminate H
     | H : _ = prim_type _ _ |- _ => simp prim_type in H; discriminate H
     end).
+  - exfalso.
+    pose proof (proj1 declared) as di. pose proof (proj1 d) as di0.
+    unshelve eapply declared_inductive_to_gen in di, di0; tea.
+    destruct (declared_inductive_inj di di0) as [_ ->]. congruence.
   - exfalso.
     pose proof (proj1 declared) as di. pose proof (proj1 d) as di0.
     unshelve eapply declared_inductive_to_gen in di, di0; tea.
@@ -1118,17 +1549,127 @@ Proof.
     (dn_whnf_ind Σ Δ ind u params) eq_refl eq_refl rightSorted
     (deep_type_red_whnf typeRedRight)
     (chain_bridge_reverse wfΣ bridge wfΔ (raises_chain raisedL headTypes)))
-    as (r & R & coreSorted & coreWhnf & coreConv).
+    as [(r & R & coreSorted & coreWhnf & coreConv)|lifted].
+  2:{ exfalso.
+      destruct lifted as (i0 & u0 & u0' & a0 & a0' & md0 & id0 & vr & e0 & _ & declaration
+        & variance & _).
+      noconf e0. pose proof (proj1 declared) as di. pose proof declaration as di0.
+      unshelve eapply declared_inductive_to_gen in di, di0; tea.
+      destruct (declared_inductive_inj di di0) as [<- <-].
+      destruct (ind_var_movable _ _ _ _ variance) as [movable _].
+      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   pose proof (injective Δ  _ (lift_core TR) sIL R r
     (dn_whnf_ind Σ Δ ind u params) coreWhnf
     (normal_ctx_bridge_typing_reverse wfΣ bridge wfΔ leftSorted) coreSorted coreConv)
     as agreement.
   destruct (deep_ind_agreement_left agreement)
-    as (v & params' & md0 & id0 & node & rest).
+    as [(v & params' & md0 & id0 & node & rest)
+       |(v0 & params0 & md0 & id0 & vr & declaration & variance & _)].
+  2:{ exfalso. pose proof (proj1 declared) as di. pose proof declaration as di0.
+      unshelve eapply declared_inductive_to_gen in di, di0; tea.
+      destruct (declared_inductive_inj di di0) as [<- <-].
+      destruct (ind_var_movable _ _ _ _ variance) as [movable _].
+      rewrite (ind_movable_no_eta _ _ _ movable) in record. discriminate record. }
   destruct (normal_whnf_record_form_core declared record node headRight) as (margs & shape).
   subst m.
   exact (record_normal_forms_declarative_comparison_step normalizes injective termsComplete bridge
     declared record left right converted smaller).
+Qed.
+
+(** A constructor form with a plain instance belongs to a block that is not
+    compared up to its variance: the masked form is the other rule's. *)
+Lemma deep_normal_whnf_construct_plain_no_variance Γ t A nA s i k u nargs md id cd :
+  declared_constructor Σ (i, k) md id cd ->
+  eta_record id = false ->
+  deep_normal_whnf Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
+  ind_var i md id = None.
+Proof.
+  intros hd hp h0.
+  destruct (deep_normal_whnf_peel Σ _ _ _ _ _ _ h0 I)
+    as (Ar & nAr & sr & hr & h & hup). clear h0 hr.
+  unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
+  all: try match goal with hu : is_up (tUp _ _ _) = false |- _ => discriminate hu end.
+  all: try ctor_mask_absurd.
+  - injection H as hi hki hu hnargs. subst i k.
+    pose proof hd as hdg. pose proof d as hdg'.
+    unshelve eapply declared_constructor_to_gen in hdg, hdg'; tea.
+    destruct (declared_constructor_inj hdg hdg') as [-> [-> _]].
+    assumption.
+  - injection H as hi hki hu hnargs. subst i k.
+    exfalso.
+    pose proof hd as hdg. pose proof d as hdg'.
+    unshelve eapply declared_constructor_to_gen in hdg, hdg'; tea.
+    destruct (declared_constructor_inj hdg hdg') as [_ [hid _]].
+    rw -hid in hp. rw e in hp. discriminate hp.
+  - pose proof (normal_derivation_neutral_nf Σ _ h2) as hf.
+    discriminate hf.
+Qed.
+
+Lemma deep_normal_construct_plain_no_variance {Γ t A nA s i k u nargs md id cd} :
+  declared_constructor Σ (i, k) md id cd ->
+  eta_record id = false ->
+  deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
+  ind_var i md id = None.
+Proof.
+  intros hd hp h. unfold deep_normal in h. depelim h; try discriminate; try nf_up_absurd.
+  exact (deep_normal_whnf_construct_plain_no_variance _ _ _ _ _ _ _ _ _ _ _ _ hd hp h3).
+Qed.
+
+(** A constructor form carries either the instance of its node or, in a
+    block compared up to its variance, the masked instance (note 132.4). *)
+Lemma deep_normal_construct_form_cases {Γ t A nA s i k X Y} :
+  deep_normal Σ Γ t (nfConstruct i k X Y) A nA s ->
+  (∑ u, X = normal_instance u) + (∑ X', X = nfCons nfNil X').
+Proof.
+  intro h. unfold deep_normal in h. depelim h; try discriminate; try nf_up_absurd.
+  destruct (deep_normal_whnf_peel Σ _ _ _ _ _ _ h3 I)
+    as (Ar & nAr & sr & hr & h' & hup). clear h3 hr.
+  unfold deep_normal_whnf in h'. dependent destruction h'; try discriminate; try nf_up_absurd.
+  all: try match goal with hu : is_up (tUp _ _ _) = false |- _ => discriminate hu end.
+  all: try match goal with H : nfConstruct _ _ _ _ = nfConstruct _ _ _ _ |- _ =>
+    injection H; intros; subst end.
+  all: try solve [left; eexists; reflexivity].
+  all: try solve [right; unfold ctor_mask; eexists; reflexivity].
+  match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+    pose proof (normal_derivation_neutral_nf Σ _ H) as hf; discriminate hf end.
+Qed.
+
+(** Both constructor forms of a block without eta reduce to a typed
+    constructor node; the no confusion steps need nothing more. *)
+Lemma deep_normal_construct_head_certificate {Γ t A nA s i k X Y md id cd} :
+  declared_constructor Σ (i, k) md id cd -> eta_record id = false ->
+  deep_normal Σ Γ t (nfConstruct i k X Y) A nA s ->
+  ∑ u args md' id' cd' T,
+    deep_red_term Σ Γ t (tConstruct i k u args) T s ×
+    declared_constructor Σ (i, k) md' id' cd' ×
+    typing Σ Γ (tConstruct i k u args) T.
+Proof.
+  intros hd hp h.
+  destruct (deep_normal_construct_form_cases h) as [[u ->]|[X' ->]].
+  - destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s i k u Y md id cd hd hp h)
+      as (args & md' & id' & cd' & T & red & hd' & _ & ty).
+    exists u, args, md', id', cd', T. exact (red, (hd', ty)).
+  - destruct (deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ h)
+      as (u & args & md' & id' & cd' & vr & nargs & nT & sT & T & red & ty & hd' & _).
+    exists u, args, md', id', cd', T. exact (red, (hd', ty)).
+Qed.
+
+(** Constructors of a block that is not compared up to its variance convert
+    only at equal instances. *)
+Lemma plain_constructor_instances
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
+    {Γ i k k' u u' args args' md id cd T} :
+  declared_constructor Σ (i, k) md id cd -> ind_var i md id = None ->
+  convSpec0 typing Σ Γ
+    (tConstruct i k u args) (tConstruct i k' u' args') T ->
+  cmp_universe_instance (eq_universe Σ) u u'.
+Proof.
+  intros declaration plain converted.
+  destruct (converted_constructor_instances wfΣ injective normalizes converted)
+    as [instances|(mdV & idV & vr & declaredV & variance & _)]; [exact instances|].
+  exfalso. pose proof (proj1 declaration) as di. pose proof declaredV as di0.
+  unshelve eapply declared_inductive_to_gen in di, di0; tea.
+  destruct (declared_inductive_inj di di0) as [<- <-]. congruence.
 Qed.
 
 (** For non-record constructors, the argument certificates use the declared
@@ -1151,7 +1692,13 @@ Theorem construct_nonrecord_field_comparison_step
 Proof.
   intros termsComplete bridge declaration nonrecord converted agreement
     left right smaller.
-  pose proof (converted_constructor_instances wfΣ injective normalizes converted) as instances.
+  pose proof (deep_normal_whnf_construct_plain_no_variance _ _ _ _ _ _ _ _ _ _ _ _
+    declaration nonrecord left) as plain.
+  destruct (converted_constructor_instances wfΣ injective normalizes converted)
+    as [instances|(mdV & idV & vr & declaredV & variance & _)].
+  2:{ exfalso. pose proof (proj1 declaration) as di. pose proof declaredV as di0.
+      unshelve eapply declared_inductive_to_gen in di, di0; tea.
+      destruct (declared_inductive_inj di di0) as [<- <-]. congruence. }
   destruct (deep_normal_whnf_construct_nonrecord_shape wfΣ Γ _ A nA s
     i ctor u n md id cd declaration nonrecord left)
     as (ar & mdL & idL & cdL & node & declaredL & formsL).
@@ -1275,13 +1822,14 @@ Lemma nonrecord_ind_type_positive {Γ i u args md id n s} :
 Proof.
   intros declared nonrecord relevant cert. unfold deep_type_whnf in cert. depelim cert.
   all: try solve [exfalso; now eapply deep_whne_not_ind].
-  pose proof declared as dg. pose proof d as dg'.
-  unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
-  destruct (declared_inductive_inj dg dg') as [<- <-].
-  eapply dpt_ind; [exact declared|exact nonrecord|].
-  apply normal_sort_eqb_spec in e.
-  pose proof (compare_sort_relevance  _ _ e) as sorts.
-  rewrite <- sorts. destruct s; cbn in relevant; try discriminate; reflexivity.
+  all: pose proof declared as dg; pose proof d as dg';
+    unshelve eapply declared_inductive_to_gen in dg, dg'; tea;
+    destruct (declared_inductive_inj dg dg') as [<- <-];
+    (eapply dpt_ind; [exact declared|exact nonrecord|]);
+    match goal with e : normal_sort_eqb _ _ _ = true |- _ =>
+      apply normal_sort_eqb_spec in e;
+      pose proof (compare_sort_relevance  _ _ e) as sorts end;
+    rewrite <- sorts; destruct s; cbn in relevant; try discriminate; reflexivity.
 Qed.
 
 (** A source term converted to a reduct inherits every type of the reduct. *)
@@ -1299,6 +1847,7 @@ Qed.
 Ltac whnf_inductive_type_of_head :=
   let cert := fresh "cert" in
   intro cert; unfold deep_normal_whnf in cert; depelim cert; try discriminate;
+  try nf_up_absurd;
   try (match goal with
     | H : certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf Σ _ H) as impossible;
@@ -1309,7 +1858,7 @@ Ltac whnf_inductive_type_of_head :=
   | H : certified_derivation Σ (nj_normal_whnf _ _ _ _ _ _),
     HW : certified_derivation Σ (nj_whnf _ (tUp _ _ _)) |- _ =>
       let inner := fresh "inner" in
-      pose proof H as inner; depelim H; try discriminate;
+      pose proof H as inner; depelim H; try discriminate; try nf_up_absurd;
       try (match goal with
         | H' : certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
           pose proof (normal_derivation_neutral_nf Σ _ H') as impossible;
@@ -1344,11 +1893,14 @@ Proof.
     rightAtSort sortedInd
     (dn_whnf_ind Σ Γ i v args) (dn_whnf_sort Σ Γ R)) as agreement.
   depelim agreement.
+  all: try solve [cbn [lift_core] in *; congruence].
   match goal with hc : convSpec0 _ _ _  (lift_core _) (lift_core _) (tSort _) |- _ =>
     cbn [lift_core] in hc;
     destruct (deep_ind_agreement_left (typeInjective Γ  _ _ _ _ _
       (dn_whnf_ind Σ Γ i v args) (dn_whnf_sort Σ Γ R) sortedInd sortedSort hc))
-      as (v' & args' & md & id & impossible & rest);
+      as [(v' & args' & md & id & impossible & rest)
+         |(v' & args' & md & id & vr & _ & _ & _ & _ & _ & _
+           & [impossible|(sb & s1 & impossible)])];
     discriminate impossible
   end.
 Qed.
@@ -1414,7 +1966,7 @@ Lemma cofix_whnf_positive_type {Γ t idx nds nargs A nA s} :
   Sort.is_sprop s = false ->
   ∑ A0, typing Σ Γ t A0 × declarative_positive_type Σ Γ A0.
 Proof.
-  intros cert relevant. unfold deep_normal_whnf in cert. depelim cert; try discriminate.
+  intros cert relevant. unfold deep_normal_whnf in cert. depelim cert; try discriminate; try nf_up_absurd.
   - eexists; split; [eassumption|eapply nonrecord_ind_type_positive; eassumption].
   - match goal with
     | H : certified_derivation Σ (nj_neutral _ _ (nfCoFix _ _ _) _ _) |- _ =>
@@ -1429,7 +1981,7 @@ Proof.
         pose proof (normal_sort_eqb_relevance _ _ _ HS) as rel;
         apply relevance_is_sprop in rel;
         pose proof (leq_sort_is_sprop HL) as rel';
-        depelim H; try discriminate
+        depelim H; try discriminate; try nf_up_absurd
     end.
     + eexists; split; [exact (normal_derivation_typing Σ _ inner)|].
       eapply nonrecord_ind_type_positive; [eassumption|eassumption| |eassumption].
@@ -1450,7 +2002,7 @@ Lemma cofix_positive_reduct {Γ t idx nds nargs A nA s} :
   ∑ t' A' A0, deep_red_term Σ Γ t t' A' s × typing Σ Γ t' A0 × typing Σ Γ t A0 ×
     declarative_positive_type Σ Γ A0.
 Proof.
-  intro cert. unfold deep_normal in cert. depelim cert; try discriminate.
+  intro cert. unfold deep_normal in cert. depelim cert; try discriminate; try nf_up_absurd.
   destruct (cofix_whnf_positive_type cert3 e) as (A0 & typed & positive).
   destruct (normal_derivation_atom_sound wfΣ _ cert2) as [_ reduction].
   exists t', A', A0. split; [exact cert2|]. split; [exact typed|].
@@ -1699,6 +2251,7 @@ Theorem indexed_constructor_normal_forms_comparison_step
 Proof.
   intros termsComplete bridge declared declared' relevant noParameters indices fields finite noEta
     allowed left right converted smaller.
+  pose proof (deep_normal_construct_plain_no_variance declared noEta left) as plain.
   destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
     i k u nargs md id cd declared noEta left)
     as (args & mdL & idL & cdL & TL & reduced & declaredL & formsL & typedL).
@@ -1718,7 +2271,7 @@ Proof.
     indices fields finite noEta fieldElimination headsConverted) as agreement.
   pose proof (args_declarative_comparison_step termsComplete bridge agreement formsL formsR
     ltac:(cbn [nf_size] in smaller; lia)) as argumentsEqual.
-  pose proof (converted_constructor_instances wfΣ injective normalizes headsConverted) as instances.
+  pose proof (plain_constructor_instances normalizes injective declared plain headsConverted) as instances.
   cbn [normal_form_eqb]. rw !eqb_refl argumentsEqual andb_true_r.
   now apply normal_instance_eqb_spec.
 Qed.
@@ -1993,7 +2546,7 @@ Proof.
     typedHandler head ordinary plain neutral converted).
 Qed.
 
-Theorem parameterized_constructor_arguments_convert_with_lets
+Theorem parameterized_constructor_fields_convert_with_lets
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
@@ -2001,7 +2554,8 @@ Theorem parameterized_constructor_arguments_convert_with_lets
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+    (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
@@ -2069,7 +2623,25 @@ Proof.
     rw (simpl_subst_k [constant] a 0 1 eq_refl)
       (simpl_subst_k [constant] b 0 1 eq_refl) in substituted.
     eexists. exact substituted. }
-  pose proof (constructor_parameters_convert injective normalizes declared declared converted) as parameterConversions.
+  exact fieldConversions.
+Qed.
+
+Theorem parameterized_constructor_arguments_convert_with_lets
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    {Γ ind ctor md id cd u u' args args' U} :
+  declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  ind_var ind md id = None ->
+  is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
+  convSpec0 typing Σ Γ
+    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+Proof.
+  intros declared relevant finite noEta plain allowed converted.
+  pose proof (parameterized_constructor_fields_convert_with_lets normalizes injective
+    headInjective declared relevant finite noEta allowed converted) as fieldConversions.
+  destruct (constructor_parameters_convert injective normalizes declared declared converted)
+    as [parameterConversions|[vr variance]]; [|congruence].
   pose proof (All2_app _ _ _ _ _ _ _ parameterConversions fieldConversions) as arguments.
   now rw !firstn_skipn in arguments.
 Qed.
@@ -2082,18 +2654,19 @@ Theorem parameterized_constructor_arguments_convert
   (forall k branchDecl, nth_error id.(ind_ctors) k = Some branchDecl ->
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  ind_var ind md id = None ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
   All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
 Proof.
-  intros declared relevant _ _ finite noEta allowed converted.
+  intros declared relevant _ _ finite noEta plain allowed converted.
   exact (parameterized_constructor_arguments_convert_with_lets normalizes injective headInjective
-    declared relevant finite noEta allowed converted).
+    declared relevant finite noEta plain allowed converted).
 Qed.
 
 
-Theorem parameterized_constructor_arguments_convert_at_prop_variable_with_lets
+Theorem parameterized_constructor_fields_convert_at_prop_variable_with_lets
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U proposition fallback} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
@@ -2104,7 +2677,8 @@ Theorem parameterized_constructor_arguments_convert_at_prop_variable_with_lets
   typing Σ Γ fallback (tRel proposition) ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+    (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed propositionAssumption typedProposition typedFallback converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
@@ -2184,14 +2758,12 @@ Proof.
     rw (simpl_subst_k [constant] a 0 1 eq_refl)
       (simpl_subst_k [constant] b 0 1 eq_refl) in substituted.
     eexists. exact substituted. }
-  pose proof (constructor_parameters_convert injective normalizes declared declared converted) as parameterConversions.
-  pose proof (All2_app _ _ _ _ _ _ _ parameterConversions fieldConversions) as arguments.
-  now rw !firstn_skipn in arguments.
+  exact fieldConversions.
 Qed.
 
 (** Restricted elimination observes fields in Prop. Fresh variables keep the
     result proposition neutral; an inhabited proposition removes them again. *)
-Theorem parameterized_constructor_arguments_convert_prop_with_lets
+Theorem parameterized_constructor_fields_convert_prop_with_lets
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U P p} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
@@ -2200,7 +2772,8 @@ Theorem parameterized_constructor_arguments_convert_prop_with_lets
   typing Σ Γ P (tSort sProp) -> typing Σ Γ p P ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+    (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed typedP typedp converted.
   destruct (fresh_observer_proposition typedP typedp)
@@ -2213,10 +2786,11 @@ Proof.
   change (convSpec0 typing Σ (Γ ,,, declarations)
     (tConstruct ind ctor u (map (lift0 2) args))
     (tConstruct ind ctor u' (map (lift0 2) args')) (lift0 2 U)) in liftedConversion.
-  pose proof (parameterized_constructor_arguments_convert_at_prop_variable_with_lets normalizes
+  pose proof (parameterized_constructor_fields_convert_at_prop_variable_with_lets normalizes
     (Γ := Γ ,,, declarations) (proposition := 1)
     injective headInjective declared relevant finite noEta allowed
     eq_refl typedVariableP typedVariablep liftedConversion) as observations.
+  rw -!map_skipn in observations.
   apply All2_map_inv in observations.
   eapply All2_impl; [exact observations|].
   intros a b [T compared].
@@ -2227,7 +2801,7 @@ Proof.
   eexists. exact substituted.
 Qed.
 
-Theorem prop_constructor_arguments_convert_with_lets
+Theorem prop_constructor_fields_convert_with_lets
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ ind ctor md id cd u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
@@ -2236,7 +2810,8 @@ Theorem prop_constructor_arguments_convert_with_lets
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+    (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant prop finite noEta allowed converted.
   pose proof (conv_typing wfΣ _  _ _ _ converted).1 as typed.
@@ -2248,8 +2823,29 @@ Proof.
   pose proof (PCUICConversionBoundary.conv_boundary_cstr_type_sorting
     (typing_wf_local typed) declared consistent walk) as sorted.
   rw prop in sorted.
-  exact (parameterized_constructor_arguments_convert_prop_with_lets normalizes injective headInjective
+  exact (parameterized_constructor_fields_convert_prop_with_lets normalizes injective headInjective
     declared relevant finite noEta allowed sorted principal converted).
+Qed.
+
+Theorem prop_constructor_arguments_convert_with_lets
+    (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ) (headInjective : DeclarativeNeutralInjectivity Σ)
+    {Γ ind ctor md id cd u u' args args' U} :
+  declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
+  id.(ind_sort) = sProp ->
+  isCoFinite md.(ind_finite) = false -> eta_record id = false ->
+  ind_var ind md id = None ->
+  is_allowed_ind_elimination id.(ind_kelim) sProp ->
+  convSpec0 typing Σ Γ
+    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+Proof.
+  intros declared relevant prop finite noEta plain allowed converted.
+  pose proof (prop_constructor_fields_convert_with_lets normalizes injective headInjective
+    declared relevant prop finite noEta allowed converted) as fieldConversions.
+  destruct (constructor_parameters_convert injective normalizes declared declared converted)
+    as [parameterConversions|[vr variance]]; [|congruence].
+  pose proof (All2_app _ _ _ _ _ _ _ parameterConversions fieldConversions) as arguments.
+  now rw !firstn_skipn in arguments.
 Qed.
 
 Theorem parameterized_construct_nonrecord_declarative_comparison_step
@@ -2278,8 +2874,10 @@ Proof.
   pose proof (parameterized_constructor_tags_equal injective normalizes declaration relevant
     indexAssumptions fields finite nonrecord allowed converted) as tags.
   subst ctor'.
+  pose proof (deep_normal_whnf_construct_plain_no_variance _ _ _ _ _ _ _ _ _ _ _ _
+    declaration nonrecord left) as plain.
   pose proof (parameterized_constructor_arguments_convert normalizes injective headInjective declaration relevant
-    indexAssumptions fields finite nonrecord allowed converted) as agreement.
+    indexAssumptions fields finite nonrecord plain allowed converted) as agreement.
   exact (construct_nonrecord_field_comparison_step normalizes injective termsComplete bridge
     declaration nonrecord converted agreement left right smaller).
 Qed.
@@ -2302,6 +2900,7 @@ Theorem parameterized_constructor_normal_forms_comparison_step_with_lets
 Proof.
   intros termsComplete bridge declared declared' relevant finite noEta
     allowed left right converted smaller.
+  pose proof (deep_normal_construct_plain_no_variance declared noEta left) as plain.
   destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
     i k u nargs md id cd declared noEta left)
     as (args & mdL & idL & cdL & TL & reduced & declaredL & formsL & typedL).
@@ -2313,10 +2912,10 @@ Proof.
     finite noEta allowed headsConverted) as tags.
   subst k'.
   pose proof (parameterized_constructor_arguments_convert_with_lets normalizes injective headInjective declared relevant
-    finite noEta allowed headsConverted) as agreement.
+    finite noEta plain allowed headsConverted) as agreement.
   pose proof (args_declarative_comparison_step termsComplete bridge agreement formsL formsR
     ltac:(cbn [nf_size] in smaller; lia)) as argumentsEqual.
-  pose proof (converted_constructor_instances wfΣ injective normalizes headsConverted) as instances.
+  pose proof (plain_constructor_instances normalizes injective declared plain headsConverted) as instances.
   cbn [normal_form_eqb]. rw !eqb_refl argumentsEqual andb_true_r.
   now apply normal_instance_eqb_spec.
 Qed.
@@ -2342,6 +2941,7 @@ Theorem parameterized_constructor_normal_forms_comparison_step
 Proof.
   intros termsComplete bridge declared declared' relevant indices fields finite noEta
     allowed left right converted smaller.
+  pose proof (deep_normal_construct_plain_no_variance declared noEta left) as plain.
   destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
     i k u nargs md id cd declared noEta left)
     as (args & mdL & idL & cdL & TL & reduced & declaredL & formsL & typedL).
@@ -2353,10 +2953,10 @@ Proof.
     indices fields finite noEta allowed headsConverted) as tags.
   subst k'.
   pose proof (parameterized_constructor_arguments_convert normalizes injective headInjective declared relevant
-    indices fields finite noEta allowed headsConverted) as agreement.
+    indices fields finite noEta plain allowed headsConverted) as agreement.
   pose proof (args_declarative_comparison_step termsComplete bridge agreement formsL formsR
     ltac:(cbn [nf_size] in smaller; lia)) as argumentsEqual.
-  pose proof (converted_constructor_instances wfΣ injective normalizes headsConverted) as instances.
+  pose proof (plain_constructor_instances normalizes injective declared plain headsConverted) as instances.
   cbn [normal_form_eqb]. rw !eqb_refl argumentsEqual andb_true_r.
   now apply normal_instance_eqb_spec.
 Qed.
@@ -2384,6 +2984,7 @@ Theorem parameter_only_constructor_normal_forms_comparison_step
 Proof.
   intros termsComplete bridge declared noFields declared' noFields' relevant indices fields
     finite noEta allowed left right converted smaller.
+  pose proof (deep_normal_construct_plain_no_variance declared noEta left) as plain.
   destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
     i k u nargs md id cd declared noEta left)
     as (args & mdL & idL & cdL & TL & reduced & declaredL & formsL & typedL).
@@ -2393,11 +2994,11 @@ Proof.
   pose proof (normal_reduct_conversion bridge reduced reduced' converted) as headsConverted.
   pose proof (parameterized_constructor_tags_equal injective normalizes declared relevant indices
     fields finite noEta allowed headsConverted) as tags.
-  pose proof (constructor_parameter_only_arguments_convert injective normalizes declared noFields
-    declared' noFields' headsConverted) as agreement.
+  destruct (constructor_parameter_only_arguments_convert injective normalizes declared noFields
+    declared' noFields' headsConverted) as [agreement|[vr variance]]; [|congruence].
   pose proof (args_declarative_comparison_step termsComplete bridge agreement formsL formsR
     ltac:(cbn [nf_size] in smaller; lia)) as argumentsEqual.
-  pose proof (converted_constructor_instances wfΣ injective normalizes headsConverted) as instances.
+  pose proof (plain_constructor_instances normalizes injective declared plain headsConverted) as instances.
   subst k'. cbn [normal_form_eqb]. rw !eqb_refl argumentsEqual andb_true_r.
   now apply normal_instance_eqb_spec.
 Qed.
@@ -2424,6 +3025,7 @@ Theorem indexed_nullary_constructor_normal_forms_comparison
 Proof.
   intros bridge declared declared' relevant noParameters indices noFields finite noEta
     allowed left right converted.
+  pose proof (deep_normal_construct_plain_no_variance declared noEta left) as plain.
   destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
     i k u nargs md id cd declared noEta left)
     as (args & mdL & idL & cdL & TL & reduced & declaredL & formsL & typedL).
@@ -2451,7 +3053,7 @@ Proof.
   subst args args' k'.
   pose proof (deep_args_nil_form Σ Γ _ nargs formsL) as ->.
   pose proof (deep_args_nil_form Σ Δ _ margs formsR) as ->.
-  pose proof (converted_constructor_instances wfΣ injective normalizes headsConverted) as instances.
+  pose proof (plain_constructor_instances normalizes injective declared plain headsConverted) as instances.
   cbn [normal_form_eqb]. rw !eqb_refl andb_true_r.
   now apply normal_instance_eqb_spec.
 Qed.
@@ -2460,7 +3062,7 @@ Qed.
     family admits the generated discriminator. *)
 Theorem parameterized_constructor_neutral_normal_forms_no_confusion
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
-    {Γ t v i k u nargs m md id cd A B nA mA s s' T} :
+    {Γ t v i k X nargs m md id cd A B nA mA s s' T} :
   declared_constructor Σ (i, k) md id cd ->
   id.(ind_relevance) = Relevant ->
   assumption_context id.(ind_indices) ->
@@ -2468,15 +3070,13 @@ Theorem parameterized_constructor_neutral_normal_forms_no_confusion
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
+  deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   neutral_nf m = true -> deep_normal Σ Γ v m B mA s' ->
   convSpec0 typing Σ Γ  t v T -> False.
 Proof.
   intros declared relevant indices fields finite noEta allowed
     left neutralForm right converted.
-  destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
-    i k u nargs md id cd declared noEta left)
-    as (args & mdL & idL & cdL & TL & reduced & rest).
+  destruct (deep_normal_construct_head_certificate declared noEta left) as (uC & args & mdL & idL & cdL & TL & reduced & rest).
   destruct (deep_normal_neutral_reduction_certificate Σ _ _ _ _ _ _ neutralForm right)
     as (v' & T' & B' & mA' & sr & reduced' & neutral & rest').
   pose proof (normal_reduct_conversion
@@ -2491,7 +3091,7 @@ Qed.
     family admits the generated discriminator. *)
 Theorem indexed_constructor_neutral_normal_forms_no_confusion
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
-    {Γ t v i k u nargs m md id cd A B nA mA s s' T} :
+    {Γ t v i k X nargs m md id cd A B nA mA s s' T} :
   declared_constructor Σ (i, k) md id cd ->
   id.(ind_relevance) = Relevant ->
   md.(ind_params) = [] -> assumption_context id.(ind_indices) ->
@@ -2499,7 +3099,7 @@ Theorem indexed_constructor_neutral_normal_forms_no_confusion
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
+  deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   neutral_nf m = true -> deep_normal Σ Γ v m B mA s' ->
   convSpec0 typing Σ Γ  t v T -> False.
 Proof.
@@ -2513,18 +3113,16 @@ Qed.
     a case observer or an elimination-sort restriction. *)
 Theorem finite_constructor_cofix_normal_forms_no_confusion
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
-    {Γ Δ t v i k u nargs idx nds margs md id cd A B nA mA s s' T} :
+    {Γ Δ t v i k X nargs idx nds margs md id cd A B nA mA s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, k) md id cd ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
-  deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
+  deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   deep_normal Σ Δ v (nfCoFix idx nds margs) B mA s' ->
   convSpec0 typing Σ Γ  t v T -> False.
 Proof.
   intros bridge declared finite noEta left right converted.
-  destruct (deep_normal_construct_nonrecord_certificate wfΣ Γ t A nA s
-    i k u nargs md id cd declared noEta left)
-    as (args & mdL & idL & cdL & TL & reduced & rest).
+  destruct (deep_normal_construct_head_certificate declared noEta left) as (uC & args & mdL & idL & cdL & TL & reduced & rest).
   destruct (deep_normal_cofix_certificate right)
     as (defs & decl & args' & R & TR & reduced' & rest').
   pose proof (normal_reduct_conversion bridge reduced reduced' converted) as headsConverted.
@@ -2622,6 +3220,8 @@ Proof.
   all: try solve [exfalso; match goal with h : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
     pose proof (normal_derivation_neutral_nf Σ _ h) as hf; cbn in hf;
     destruct n; cbn in hf, shape; discriminate end].
+  all: try solve [exfalso; match goal with H : prim_nf (nf_up _ _ ?n0) = true |- _ =>
+    destruct n0; discriminate H end].
   all: try subst t'.
   all: pose proof (hT := normal_derivation_typing Σ _ cert3'); cbn [normalization_typing] in hT.
   all: destruct (inversion_tPrim hT) as (c' & cd & _ & hc & hd & hinv & hyps).
@@ -2655,11 +3255,11 @@ Lemma proof_form_type_irrelevant {Γ t p A nA s} :
   deep_normal Σ Γ t (nfProof p) A nA s -> is_irrelevant typing Σ Γ A.
 Proof.
   intro cert. unfold deep_normal in cert. depelim cert.
-  - unfold deep_normal_whnf in cert3. depelim cert3; try discriminate.
+  - unfold deep_normal_whnf in cert3. depelim cert3; try discriminate; try nf_up_absurd.
     all: try (match goal with
       | H : certified_derivation Σ (nj_normal_whnf _ _ _ _ _ _),
         HW : certified_derivation Σ (nj_whnf _ (tUp _ _ _)) |- _ =>
-          depelim H; try discriminate;
+          depelim H; try discriminate; try nf_up_absurd;
           try (exfalso; discriminate (certified_whnf_up_body Σ _ _ _ _ HW).2)
       end).
     all: match goal with
@@ -2985,8 +3585,8 @@ Proof.
       apply (normal_sort_eqb_trans _ _ _ _ (normal_sort_eqb_sym _ _ _ ea));
       apply (normal_sort_eqb_trans _ _ _ _ hs); exact eb.
   - destruct x0; cbn in core; try discriminate core;
-      [|exfalso; eapply nx; reflexivity].
-    destruct y0; try (exfalso; eapply ny; reflexivity); cbn in h |- *; exact h.
+      try (exfalso; eapply nx; reflexivity).
+    all: destruct y0; try (exfalso; eapply ny; reflexivity); cbn in h |- *; exact h.
 Qed.
 
 Theorem branches_declarative_comparison_step
@@ -3381,14 +3981,15 @@ Lemma relevant_ind_type_sort {Γ i u args md id n s} :
 Proof.
   intros declared relevant cert. unfold deep_type_whnf in cert. depelim cert.
   all: try solve [exfalso; now eapply deep_whne_not_ind].
-  pose proof declared as dg. pose proof d as dg'.
-  unshelve eapply declared_inductive_to_gen in dg, dg'; tea.
-  destruct (declared_inductive_inj dg dg') as [<- <-].
-  apply normal_sort_eqb_spec in e.
-  pose proof (compare_sort_relevance  _ _ e) as sorts.
-  pose proof (ind_relevance_compat (on_declared_inductive declared).2) as rel.
-  rw relevant in rel.
-  destruct s, idecl.(ind_sort); cbn in *; try discriminate; reflexivity.
+  all: pose proof declared as dg; pose proof d as dg';
+    unshelve eapply declared_inductive_to_gen in dg, dg'; tea;
+    destruct (declared_inductive_inj dg dg') as [<- <-];
+    match goal with e : normal_sort_eqb _ _ _ = true |- _ =>
+      apply normal_sort_eqb_spec in e;
+      pose proof (compare_sort_relevance  _ _ e) as sorts end;
+    pose proof (ind_relevance_compat (on_declared_inductive declared).2) as rel;
+    rw relevant in rel;
+    destruct s, idecl.(ind_sort); cbn in *; try discriminate; reflexivity.
 Qed.
 
 Lemma relevant_ind_neutral_normal_certificate

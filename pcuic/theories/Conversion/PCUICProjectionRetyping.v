@@ -78,10 +78,15 @@ Proof.
     as [-> [-> [-> ->]]].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) old) as [sold old_head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) exposed) as [snew new_head].
-  pose proof (heads := chain_ind_collapse wfΣ hNorm hInj old_head
-    (typing_unique wfΣ Γ c _ _ old exposed)).
+  destruct (chain_ind_collapse wfΣ hNorm hInj old_head
+    (typing_unique wfΣ Γ c _ _ old exposed)) as [heads|lifted];
+    [|exfalso; exact (var_nodes_projection_absurd wfΣ declared' lifted)].
   destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
-    as [md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]].
+    as [[md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]]
+       |[md0 [id0 [v0 [declared0 [variance [_ [_ [instances arguments]]]]]]]]].
+  2:{ exfalso. eapply (var_nodes_projection_absurd wfΣ declared').
+      exists p.(proj_ind), u, v, pars, args, md0, id0, v0.
+      exact (eq_refl, (eq_refl, (declared0, (variance, (instances, arguments))))). }
   assert (same : md0 = md' /\ id0 = id').
   { exact (declared_inductive_inj
       (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 (proj1 declared')))

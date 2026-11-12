@@ -241,8 +241,8 @@ Proof.
     wfΣ hNorm hInj hHeads dB s0' tB) as [tB' cB].
   pose proof (normal_ctx_move_sym (typing_wf_local tA) mv) as mv'.
   destruct (joint_comparison_induction wfΣ hNorm hInj headInjectivity (S (PCUICNormalRenaming.nf_size n)))
-    as [types _].
-  refine (el_comparison_below_of_type wfΣ hNorm hInj _ types n ltac:(lia)
+    as [types [terms _]].
+  refine (el_comparison_below_of_type wfΣ hNorm hInj _ types terms n ltac:(lia)
     Γ Γ' A B m s s' _ cA cB ch).
   exists Γ'. exact (mv', (normal_ctx_data_eq_refl, typing_wf_local tB)).
 Qed.
@@ -527,7 +527,7 @@ Lemma type_whnf_peel_base {Γ' B m s' s0'} :
   ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ;;; Γ' |- B0 : tSort s0) ×
     normal_derivation Σ (nj_type_whnf Γ' B0 m0 s0) ×
     not_up B0 ×
-    (forall eqf phi sx x, el_gen eqf phi sx x s' m = el_gen eqf phi sx x s0 m0).
+    (forall phi sx x, normal_type_el_eqb phi sx x s' m = normal_type_el_eqb phi sx x s0 m0).
 Proof.
   intros nu tB dB. exists B, m, s'. split; [reflexivity|].
   split; [exact (fst (ComputationalCertification.computational_derivation_certification
@@ -544,7 +544,7 @@ Lemma type_whnf_peel {Γ' B m s' s0'} :
   ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ;;; Γ' |- B0 : tSort s0) ×
     normal_derivation Σ (nj_type_whnf Γ' B0 m0 s0) ×
     not_up B0 ×
-    (forall eqf phi sx x, el_gen eqf phi sx x s' m = el_gen eqf phi sx x s0 m0).
+    (forall phi sx x, normal_type_el_eqb phi sx x s' m = normal_type_el_eqb phi sx x s0 m0).
 Proof.
   induction B in m, s', s0' |- *; intros tB dB.
   all: try solve [refine (type_whnf_peel_base _ tB dB); exact I].
@@ -554,7 +554,7 @@ Proof.
   pose proof (up_code_typing tB) as tA.
   destruct (IHB _ _ _ tA dB) as [B0 [m0 [s0 [eB [t0 [d0 [nu el]]]]]]].
   exists B0, m0, s0. split; [exact eB|]. split; [exact t0|]. split; [exact d0|].
-  split; [exact nu|]. intros eqf phi sx x. rw el_gen_up_r. exact (el eqf phi sx x).
+  split; [exact nu|]. intros phi sx x. rw el_gen_nf_up_r. exact (el phi sx x).
 Qed.
 
 (** * Lifts in function position and the peeling of steps under lifts *)
@@ -574,7 +574,7 @@ Proof.
   pose proof (type_Sort _ _ _ (typing_wf_local hs) (typing_wf_sort wfΣ hs)) as hS.
   pose proof (chain_lagree wfΣ hNorm hInj hS (TypingCertificates.dn_whnf_sort _ _ _)
     (TypingCertificates.dn_whnf_prod _ _ _ _ _ _ _) ch) as la.
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 (** An application whose spine has a lift in function position (an arity
@@ -2808,6 +2808,7 @@ Proof.
   - apply dn_whnf_sort.
   - apply dn_whnf_prod.
   - apply dn_whnf_ind.
+  - apply dn_whnf_ind.
   - apply dn_whnf_ne. assumption.
   - destruct nu.
 Qed.
@@ -2832,7 +2833,7 @@ Proof.
     pose proof (ihr Γ' B0 B0 sB0 s0 sB0 em e0 hA tB0
       (dn_red_type Σ Γ' B0 B0 sB0 (dn_red_refl Σ Γ' B0) wB0)) as eA.
     pose proof (ihw Γ' B0 m0 sB0 s0 sB0 em eA hA' tB0 (inr d0)) as h.
-    rw (el (normal_form_eqb Σ) Σ s nA). exact h.
+    rw (el Σ s nA). exact h.
 Qed.
 
 (** * Weak head normal type forms *)
@@ -2917,7 +2918,7 @@ Proof.
     normal_derivation Σ (nj_type_whnf Γ' B1 m1 s1) -> normal_type_el_eqb Σ s n s1 m1 = true).
   { intros B1 m1 s1 s01 e1 hB1 d1.
     destruct (type_whnf_peel hB1 d1) as [B0 [m0 [sB0 [eB0 [tB0 [d0 [nu el]]]]]]].
-    rw (el (normal_form_eqb Σ) Σ s n).
+    rw (el Σ s n).
     refine (core Γ' B0 m0 sB0 s0 sB0 em _ hA tB0 d0 nu (type_whnf_not_up_whnf d0 nu)).
     rw eB0. exact e1. }
   destruct d' as [d'|d']; [|exact (inr_case _ _ _ _ e hB d')].
@@ -2950,9 +2951,9 @@ Lemma type_up_erasure {Γ s s' A nA S} :
   wf_sort Σ S -> wf_sort Σ s' -> normal_sort_eqb Σ S s' = true ->
   normal_sort_eqb Σ s s' = false -> leq_sort (global_ext_constraints Σ) s s' ->
   normal_derivation Σ (nj_type_whnf Γ A nA s) -> erasure_property (nj_type_whnf Γ A nA s) ->
-  erasure_property (nj_type_whnf Γ (tUp s s' A) (nfUp s s' nA) S).
+  erasure_property (nj_type_whnf Γ (tUp s s' A) (nf_up s s' nA) S).
 Proof.
-  intros _ _ _ _ _ _ ih Γ' B m s1 s0 s0' em e hA hB d'.
+  intros _ _ _ _ _ _ ih Γ' B m s1 s0 s0' em e hA hB d'. rw el_gen_nf_up_l.
   exact (ih Γ' B m s1 s s0' em e (up_code_typing hA) hB d').
 Qed.
 
@@ -2985,25 +2986,27 @@ Qed.
 
 Lemma type_ind_erasure {Γ i u args md id S nargs} :
   declared_inductive Σ i md id ->
+  ind_var i md id = None ->
   consistent_instance_ext Σ md.(ind_universes) u -> wf_sort Σ S ->
   normal_sort_eqb Σ S id.(ind_sort)@[u] = true ->
   normal_derivation Σ (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
   erasure_property (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
   erasure_property (nj_type_whnf Γ (tInd i u args) (nfInd i (normal_instance u) nargs) S).
 Proof.
-  intros hd cu wS eS da iha.
+  intros hd hv0 cu wS eS da iha.
   refine (type_whnf_of_core (whnf_value_erasure (t := tInd i u args) eq_refl) _).
   intros Γ' B m s' s0 s0' em e hA hB d' nu wB.
   pose proof d' as d''. depelim d''.
   all: try solve [cbn in e; discriminate e | destruct nu].
-  2: { exfalso. pose proof (whne_value_former_erase _ _ d''2) as hv. rw -e in hv.
-       discriminate hv. }
-  cbn in e. injection e as <- <- eargs.
-  assert (mdecl = md × idecl = id) as [-> ->].
-  { pose proof hd as hg. pose proof d as hg'.
-    unshelve eapply declared_inductive_to_gen in hg; tea.
-    unshelve eapply declared_inductive_to_gen in hg'; tea.
-    destruct (declared_inductive_inj hg' hg) as [-> ->]. now split. }
+  all: try solve [exfalso; match goal with hn : normal_derivation _ (nj_whne _ _) |- _ =>
+    pose proof (whne_value_former_erase _ _ hn) as hv end; rw -e in hv; discriminate hv].
+  all: cbn in e; injection e as <- <- eargs.
+  all: assert (mdecl = md × idecl = id) as [-> ->] by
+    (pose proof hd as hg; pose proof d as hg';
+     unshelve eapply declared_inductive_to_gen in hg; tea;
+     unshelve eapply declared_inductive_to_gen in hg'; tea;
+     destruct (declared_inductive_inj hg' hg) as [-> ->]; now split).
+  2: { exfalso. congruence. }
   pose proof (wfΓ := typing_wf_local hA).
   destruct (conv_boundary_ind_telescope wfΓ hd cu) as [hwtel _].
   assert (etel : tel_rel Γ Γ' (List.rev (ind_telescope md id u))
@@ -3015,8 +3018,49 @@ Proof.
     (ComputationalCertification.certification_ind_args wfΣ hd hA)
     (ComputationalCertification.certification_ind_args wfΣ hd hB) etel d'') as en.
   refine (type_core_finish em hA hB (dn_whnf_ind Σ Γ i u args) wB
-    (dn_type_ind Σ Γ i u args md id S nargs hd cu wS eS da) d' eq_refl eq_refl _).
+    (dn_type_ind Σ Γ i u args md id S nargs hd hv0 cu wS eS da) d' eq_refl eq_refl _).
   cbn [normal_form_eqb]. rw eqb_refl normal_form_eqb_refl en. reflexivity.
+Qed.
+
+Lemma type_indV_erasure {Γ i u args md id v S nargs} :
+  declared_inductive Σ i md id ->
+  ind_var i md id = Some v ->
+  consistent_instance_ext Σ md.(ind_universes) u -> wf_sort Σ S ->
+  normal_sort_eqb Σ S id.(ind_sort)@[u] = true ->
+  normal_derivation Σ (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
+  erasure_property (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
+  erasure_property (nj_type_whnf Γ (tInd i u args) 
+    (nfIndV i id.(ind_sort)@[u] (masked_instance v u)
+      (el_args u (ind_declared_telescope md id) nargs)) S).
+Proof.
+  intros hd hv0 cu wS eS da iha.
+  refine (type_whnf_of_core (whnf_value_erasure (t := tInd i u args) eq_refl) _).
+  intros Γ' B m s' s0 s0' em e hA hB d' nu wB.
+  pose proof d' as d''. depelim d''.
+  all: try solve [cbn in e; discriminate e | destruct nu].
+  all: try solve [exfalso; match goal with hn : normal_derivation _ (nj_whne _ _) |- _ =>
+    pose proof (whne_value_former_erase _ _ hn) as hv end; rw -e in hv; discriminate hv].
+  all: cbn in e; injection e as <- <- eargs.
+  all: assert (mdecl = md × idecl = id) as [-> ->] by
+    (pose proof hd as hg; pose proof d as hg';
+     unshelve eapply declared_inductive_to_gen in hg; tea;
+     unshelve eapply declared_inductive_to_gen in hg'; tea;
+     destruct (declared_inductive_inj hg' hg) as [-> ->]; now split).
+  1: { exfalso. congruence. }
+  pose proof (wfΓ := typing_wf_local hA).
+  destruct (conv_boundary_ind_telescope wfΓ hd cu) as [hwtel _].
+  assert (etel : tel_rel Γ Γ' (List.rev (ind_telescope md id u))
+                   (List.rev (ind_telescope md id u))).
+  { pose proof (tel_rel_conv_subslet em.1 (List.rev (ind_telescope md id u)) [] [] [])
+      as h. rw !subst_telescope_empty in h. apply h; [|constructor].
+    rw List.rev_involutive. exact hwtel. }
+  pose proof (iha Γ' args0 _ nargs0 em (args_agree_of_erase eargs)
+    (ComputationalCertification.certification_ind_args wfΣ hd hA)
+    (ComputationalCertification.certification_ind_args wfΣ hd hB) etel d'') as en.
+  assert (v0 = v) as -> by congruence.
+  eapply el_gen_indV_intro; [cbn [nf_strip_up]; reflexivity| |].
+  - apply normal_form_eqb_refl.
+  - exact (el_args_eqb _ _ _ _ _ en).
 Qed.
 
 Lemma prod_parts_typing {Γ na sA sB A B T} :
@@ -3241,6 +3285,7 @@ Proof.
   depelim ag.
   - exists s'. reflexivity.
   - exfalso. exact (certified_whne_not_sort w).
+  - exfalso. match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 Lemma neutral_erase_not_value {Γ t n A s} :
@@ -3289,6 +3334,7 @@ Qed.
 
 Lemma normal_ind_erasure {Γ i u args md id S U nargs} :
   declared_inductive Σ i md id ->
+  ind_var i md id = None ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   normal_derivation Σ (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
   normal_sort_eqb Σ S id.(ind_sort)@[u] = true ->
@@ -3297,7 +3343,7 @@ Lemma normal_ind_erasure {Γ i u args md id S U nargs} :
   erasure_property (nj_normal_whnf Γ (tInd i u args) (nfInd i (normal_instance u) nargs)
     (tSort S) (nfSort S) U).
 Proof.
-  intros hd cu dS eS da iha.
+  intros hd hv0 cu dS eS da iha.
   refine (normal_whnf_of_core (whnf_value_erasure (t := tInd i u args) eq_refl) _).
   intros Γ' u' m B mB s' em e tA tB tt tu ch d' hs' nu.
   pose proof (mvs := normal_ctx_move_sym (typing_wf_local tA) em.1).
@@ -3313,12 +3359,13 @@ Proof.
   all: try solve [up_side_clash].
   all: try solve [exfalso; match goal with hn : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (neutral_erase_not_value hn) as hv end; rw -e in hv; discriminate hv].
-  cbn in e. injection e as <- <- eargs.
-  assert (mdecl = md × idecl = id) as [-> ->].
-  { pose proof hd as hg. pose proof d as hg'.
-    unshelve eapply declared_inductive_to_gen in hg; tea.
-    unshelve eapply declared_inductive_to_gen in hg'; tea.
-    destruct (declared_inductive_inj hg' hg) as [-> ->]. now split. }
+  all: cbn in e; injection e as <- <- eargs.
+  all: assert (mdecl = md × idecl = id) as [-> ->] by
+    (pose proof hd as hg; pose proof d as hg';
+     unshelve eapply declared_inductive_to_gen in hg; tea;
+     unshelve eapply declared_inductive_to_gen in hg'; tea;
+     destruct (declared_inductive_inj hg' hg) as [-> ->]; now split).
+  2: { exfalso. congruence. }
   pose proof (wfΓ := typing_wf_local tA).
   destruct (conv_boundary_ind_telescope wfΓ hd cu) as [hwtel _].
   assert (etel : tel_rel Γ Γ' (List.rev (ind_telescope md id u))
@@ -3330,6 +3377,57 @@ Proof.
     (ComputationalCertification.certification_ind_args wfΣ hd tt)
     (ComputationalCertification.certification_ind_args wfΣ hd tu) etel d''2) as en.
   cbn [normal_form_eqb]. rw eqb_refl normal_form_eqb_refl en. reflexivity.
+Qed.
+
+Lemma normal_indV_erasure {Γ i u args md id v S U nargs} :
+  declared_inductive Σ i md id ->
+  ind_var i md id = Some v ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  normal_derivation Σ (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
+  normal_sort_eqb Σ S id.(ind_sort)@[u] = true ->
+  normal_derivation Σ (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
+  erasure_property (nj_args Γ args (List.rev (ind_telescope md id u)) nargs) ->
+  erasure_property (nj_normal_whnf Γ (tInd i u args) 
+    (nfIndV i id.(ind_sort)@[u] (masked_instance v u)
+      (el_args u (ind_declared_telescope md id) nargs))
+    (tSort S) (nfSort S) U).
+Proof.
+  intros hd hv0 cu dS eS da iha.
+  refine (normal_whnf_of_core (whnf_value_erasure (t := tInd i u args) eq_refl) _).
+  intros Γ' u' m B mB s' em e tA tB tt tu ch d' hs' nu.
+  pose proof (mvs := normal_ctx_move_sym (typing_wf_local tA) em.1).
+  pose proof (hS := type_Sort _ _ _ (typing_wf_local tA) (typing_wf_sort wfΣ tt)).
+  assert (shape : TypingCertificates.whnf Σ Γ B -> ∑ S2, B = tSort S2).
+  { intro wB. exact (sort_chain_sort hS (normal_ctx_move_typing wfΣ mvs tB) wB nu ch). }
+  pose proof d' as d''. depelim d''.
+  all: try solve [cbn in e; discriminate e | destruct nu].
+  all: try solve [exfalso; destruct (shape (TypingCertificates.dn_whnf_prod _ _ _ _ _ _ _)) as [? ex];
+    discriminate ex].
+  all: try solve [exfalso; destruct (shape (TypingCertificates.dn_whnf_ind _ _ _ _ _)) as [? ex];
+    discriminate ex].
+  all: try solve [up_side_clash].
+  all: try solve [exfalso; match goal with hn : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (neutral_erase_not_value hn) as hv end; rw -e in hv; discriminate hv].
+  all: cbn in e; injection e as <- <- eargs.
+  all: assert (mdecl = md × idecl = id) as [-> ->] by
+    (pose proof hd as hg; pose proof d as hg';
+     unshelve eapply declared_inductive_to_gen in hg; tea;
+     unshelve eapply declared_inductive_to_gen in hg'; tea;
+     destruct (declared_inductive_inj hg' hg) as [-> ->]; now split).
+  1: { exfalso. congruence. }
+  pose proof (wfΓ := typing_wf_local tA).
+  destruct (conv_boundary_ind_telescope wfΓ hd cu) as [hwtel _].
+  assert (etel : tel_rel Γ Γ' (List.rev (ind_telescope md id u))
+                   (List.rev (ind_telescope md id u))).
+  { pose proof (tel_rel_conv_subslet em.1 (List.rev (ind_telescope md id u)) [] [] [])
+      as h. rw !subst_telescope_empty in h. apply h; [|constructor].
+    rw List.rev_involutive. exact hwtel. }
+  pose proof (iha Γ' args0 _ nargs0 em (args_agree_of_erase eargs)
+    (ComputationalCertification.certification_ind_args wfΣ hd tt)
+    (ComputationalCertification.certification_ind_args wfΣ hd tu) etel d''2) as en.
+  assert (v0 = v) as -> by congruence.
+  cbn [normal_form_eqb]. rw eqb_refl normal_sort_eqb_refl normal_form_eqb_refl.
+  cbn [andb]. exact (el_args_eqb _ _ _ _ _ en).
 Qed.
 
 Lemma normal_prod_erasure {Γ na sA sB A B S U nA nB} :
@@ -3387,14 +3485,19 @@ Qed.
 
 (** The form of a weak head normal type that is neither a product nor a lift
     is compared exactly. *)
-Lemma type_whnf_core_form {Γ A n s} :
+Lemma type_whnf_form_cases {Γ A n s} :
   normal_derivation Σ (nj_type_whnf Γ A n s) ->
-  (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) -> nf_el_core n = true.
+  (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
+  (nf_el_core n = true) + (∑ i s0 m a, n = nfIndV i s0 m a).
 Proof.
-  intros d h. depelim d; try contradiction; try reflexivity.
-  match goal with hn : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
-    exact (neutral_el_core _ (nd_neutral_nf hn)) end.
+  intros d h. depelim d; try contradiction.
+  all: first [left; reflexivity|right; do 4 eexists; reflexivity|
+    left; match goal with hn : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      exact (neutral_el_core _ (nd_neutral_nf hn)) end].
 Qed.
+
+Lemma nf_up_core s s' n : nf_el_core n = true -> nf_up s s' n = nfUp s s' n.
+Proof. destruct n; cbn; try discriminate; reflexivity. Qed.
 
 (** The code of a stuck lift is weak head neutral, an inductive or a sort. *)
 Lemma whnf_up_inv {Γ s s' A} : normal_derivation Σ (PCUICDeepNormal.nj_whnf Γ (tUp s s' A)) ->
@@ -3446,7 +3549,11 @@ Proof.
     exact (normal_sort_eqb_trans _ _ _ _ (normal_sort_eqb_sym _ _ _ eU) e1). }
   pose proof (dt := dn_type_neutral Σ Γ' u m S2 A' nA' s'' (typing_wf_sort wfΣ tu) dA' dne dn el').
   pose proof (ihA Γ' u m S2 s S2 em e tA tu (inr dt)) as h.
-  rw (el_gen_generic (normal_form_eqb Σ) Σ s nA S2 m (type_whnf_core_form dA shA)) in h.
+  destruct (type_whnf_form_cases dA shA) as [core|[i0 [s1 [m1 [a1 ->]]]]].
+  2:{ exfalso. destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ h) as [s2 [m2 [a2 [es _]]]].
+      pose proof (nd_neutral_nf dn) as hn. cbn in hn.
+      destruct m; cbn in hn, es; discriminate. }
+  rw (el_gen_generic (normal_form_eqb Σ) Σ s nA S2 m core) in h.
   destruct (nf_el_core_strip m S2 (neutral_el_core _ (nd_neutral_nf dn))) as [_ hc].
   rw hc in h. apply andb_true_iff in h as [h _]. exact h.
 Qed.
@@ -3458,7 +3565,7 @@ Lemma normal_up_erasure {Γ s s' A nA S U} :
   normal_derivation Σ (PCUICDeepNormal.nj_whnf Γ (tUp s s' A)) ->
   erasure_property (PCUICDeepNormal.nj_whnf Γ (tUp s s' A)) ->
   normal_derivation Σ (nj_type_whnf Γ A nA s) -> erasure_property (nj_type_whnf Γ A nA s) ->
-  erasure_property (nj_normal_whnf Γ (tUp s s' A) (nfUp s s' nA) (tSort S) (nfSort S) U).
+  erasure_property (nj_normal_whnf Γ (tUp s s' A) (nf_up s s' nA) (tSort S) (nfSort S) U).
 Proof.
   intros wS dS eS ne le dw ihw dA ihA.
   refine (normal_whnf_of_core ihw _).
@@ -3500,14 +3607,25 @@ Proof.
   - rename d''2 into hw0, d''3 into dA0, e0 into eS0.
     cbn in e.
     pose proof (ihA Γ' A0 nA0 s0 s s0 em e tA0 (up_code_typing tu) (inr dA0)) as h.
-    rw (el_gen_generic (normal_form_eqb Σ) Σ s nA s0 nA0 (type_whnf_core_form dA shA)) in h.
-    destruct (nf_el_core_strip nA0 s0 (type_whnf_core_form dA0 (whnf_up_code_shape hw0)))
-      as [h1 h2].
-    rw h1 h2 in h. apply andb_true_iff in h as [hs hn].
     assert (eSS : normal_sort_eqb Σ S S0 = true) by (apply normal_sort_eqb_spec; exact (cS0 _ ch)).
     pose proof (normal_sort_eqb_trans _ _ _ _ (normal_sort_eqb_sym _ _ _ eS)
       (normal_sort_eqb_trans _ _ _ _ eSS eS0)) as hs2.
-    cbn [normal_form_eqb]. rw hs hs2 hn. reflexivity.
+    destruct (type_whnf_form_cases dA shA) as [core|[iL [sL [mL [aL ->]]]]];
+      destruct (type_whnf_form_cases dA0 (whnf_up_code_shape hw0))
+        as [core0|[iR [sR [mR [aR ->]]]]].
+    + rw (el_gen_generic (normal_form_eqb Σ) Σ s nA s0 nA0 core) in h.
+      destruct (nf_el_core_strip nA0 s0 core0) as [h1 h2].
+      rw h1 h2 in h. apply andb_true_iff in h as [hs hn].
+      rw (nf_up_core _ _ _ core) (nf_up_core _ _ _ core0).
+      cbn [normal_form_eqb]. rw hs hs2 hn. reflexivity.
+    + exfalso. rw (el_gen_generic (normal_form_eqb Σ) Σ s nA s0 _ core) in h.
+      cbn [nf_strip_up] in h. apply andb_true_iff in h as [_ hn].
+      destruct nA; cbn in core, hn; first [discriminate core|discriminate hn].
+    + exfalso. destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ h) as [sR [mR [aR [es _]]]].
+      rw (nf_el_core_strip nA0 s0 core0).1 in es. subst nA0. discriminate core0.
+    + destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ h) as [sR' [mR' [aR' [es [emask eargs]]]]].
+      cbn [nf_strip_up] in es. injection es as <- <- <- <-.
+      cbn [nf_up normal_form_eqb]. rw eqb_refl hs2 emask eargs. reflexivity.
 Qed.
 
 (** ** Constructor classes of weak-head normal types
@@ -3552,6 +3670,8 @@ Lemma dtca_class {Δ X Y} : deep_type_ctor_agree Σ Δ  X Y ->
   not_up X -> not_up Y -> core_class X = core_class Y.
 Proof.
   intros ag nX nY. destruct ag; cbn; try reflexivity; try contradiction.
+  all: try solve [match goal with l : lift_pair _ _ _ _ |- _ =>
+    destruct l; cbn in *; first [reflexivity|contradiction] end].
   all: destruct A; try reflexivity; try contradiction.
   all: try solve [exfalso; exact (certified_whne_not_sort w)].
   all: try solve [exfalso; eapply certified_whne_not_prod; exact w].
@@ -3567,12 +3687,14 @@ Lemma chain_type_class {Δ X Y sX} :
   Chain Σ Δ X Y -> type_class X = type_class Y.
 Proof.
   intros h wX wY ch.
-  destruct (chain_lagree wfΣ hNorm hInj h wX wY ch) as [|T U r pT pU c].
+  destruct (chain_lagree wfΣ hNorm hInj h wX wY ch)
+    as [|T U r pT pU c|T U i u u' args args' md id v eT eU hdV hvV hcV hargsV].
   - reflexivity.
   - destruct (whnf_lift_core wX) as [wT nT]. destruct (whnf_lift_core wY) as [wU nU].
     pose proof (conv_typing wfΣ _  _ _ _ c) as [tT tU].
     exact (dtca_class (hInj Δ  _ _ r r r wT wU tT tU c)
       (not_up_of_type (X := lift_core T) nT tT) (not_up_of_type (X := lift_core U) nU tU)).
+  - unfold type_class. rw eT eU. reflexivity.
 Qed.
 
 
@@ -3648,12 +3770,13 @@ Lemma normal_construct_erasure {Γ i k u args md id cd v params nI s nargs} :
   declared_constructor Σ (i, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   eta_record id = false ->
+  ind_var i md id = None ->
   normal_derivation Σ (nj_args Γ args (List.rev (cstr_telescope i md cd u)) nargs) ->
   erasure_property (nj_args Γ args (List.rev (cstr_telescope i md cd u)) nargs) ->
   erasure_property (nj_normal_whnf Γ (tConstruct i k u args)
     (nfConstruct i k (normal_instance u) nargs) (tInd i v params) nI s).
 Proof.
-  intros hd cu er da iha.
+  intros hd cu er hv0 da iha.
   refine (normal_whnf_of_core (whnf_value_erasure (t := tConstruct i k u args) eq_refl) _).
   intros Γ' u' m B mB s' em e tA tB tt tu ch d' hs' nu.
   pose proof (mvs := normal_ctx_move_sym (typing_wf_local tA) em.1).
@@ -3685,6 +3808,81 @@ Proof.
       (ComputationalCertification.certification_args_typing_of_ctx_inst wfΣ hwtel'
         (ComputationalSoundness.constructor_telescope_typing wfΣ hd tu)) etel d''2) as en.
     cbn [normal_form_eqb]. rw !eqb_refl normal_form_eqb_refl en. reflexivity. }
+  1: { exfalso. cbn in e. injection e as <- <- <- eargs.
+    pose proof hd as hg. pose proof d as hg'.
+    unshelve eapply declared_constructor_to_gen in hg, hg'; tea.
+    destruct (declared_constructor_inj hg hg') as [-> [-> <-]]. congruence. }
+  1: { exfalso. cbn in cls. injection cls as ei. subst ind.
+    assert (hg : declared_inductive_gen (lookup_env Σ) i md id).
+    { pose proof (proj1 hd) as hg. unshelve eapply declared_inductive_to_gen in hg; tea. }
+    assert (hg' : declared_inductive_gen (lookup_env Σ) i mdecl idecl).
+    { pose proof (proj1 d) as hg'. unshelve eapply declared_inductive_to_gen in hg'; tea. }
+    destruct (declared_inductive_inj hg hg') as [_ eid]. congruence. }
+  exfalso. rw erase_mkApps in e. induction args0 using rev_ind; cbn in e; [discriminate e|].
+  rw map_app mkApps_app in e. cbn in e. discriminate e.
+Qed.
+
+Lemma normal_constructV_erasure {Γ i k u args md id cd vr v params nI s nargs nT sT} :
+  declared_constructor Σ (i, k) md id cd ->
+  consistent_instance_ext Σ md.(ind_universes) u ->
+  eta_record id = false ->
+  ind_var i md id = Some vr ->
+  normal_derivation Σ (nj_type Γ (cstr_node_type i md cd u args) nT sT) ->
+  normal_derivation Σ (nj_args Γ args (List.rev (cstr_telescope i md cd u)) nargs) ->
+  erasure_property (nj_args Γ args (List.rev (cstr_telescope i md cd u)) nargs) ->
+  erasure_property (nj_normal_whnf Γ (tConstruct i k u args)
+
+    (nfConstruct i k (ctor_mask vr u)
+      (nfCons (nfEl sT nT) (nf_skipn md.(ind_npars) nargs))) (tInd i v params) nI s).
+Proof.
+  intros hd cu er hv0 dNT da iha.
+  refine (normal_whnf_of_core (whnf_value_erasure (t := tConstruct i k u args) eq_refl) _).
+  intros Γ' u' m B mB s' em e tA tB tt tu ch d' hs' nu.
+  pose proof (mvs := normal_ctx_move_sym (typing_wf_local tA) em.1).
+  assert (cls : type_class (tInd i v params) = type_class B).
+  { exact (chain_type_class (normal_ctx_move_typing wfΣ em.1 tA)
+      (TypingCertificates.dn_whnf_ind _ _ _ _ _) (normal_whnf_type_cert d' nu tB)
+      (chain_move em.1 ch)). }
+  pose proof d' as d''. depelim d''.
+  all: try solve [cbn in e; discriminate e | destruct nu].
+  all: try solve [cbn in cls; discriminate cls].
+  all: try solve [exfalso; match goal with hn : normal_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (neutral_erase_not_value hn) as hv end; rw -e in hv; discriminate hv].
+  1: { exfalso. cbn in e. injection e as <- <- <- eargs.
+    pose proof hd as hg. pose proof d as hg'.
+    unshelve eapply declared_constructor_to_gen in hg, hg'; tea.
+    destruct (declared_constructor_inj hg hg') as [-> [-> <-]]. congruence. }
+  1: { cbn in e. injection e as <- <- <- eargs.
+    assert (hg : declared_constructor_gen (lookup_env Σ) (i, k) md id cd).
+    { pose proof hd as hg. unshelve eapply declared_constructor_to_gen in hg; tea. }
+    assert (hg' : declared_constructor_gen (lookup_env Σ) (i, k) mdecl idecl cdecl).
+    { pose proof d as hg'. unshelve eapply declared_constructor_to_gen in hg'; tea. }
+    destruct (declared_constructor_inj hg hg') as [-> [-> <-]].
+    pose proof (hwtel := conv_boundary_cstr_telescope (typing_wf_local tA) hd cu).
+    pose proof (hwtel' := conv_boundary_cstr_telescope (typing_wf_local tB) hd cu).
+    assert (etel : tel_rel Γ Γ' (List.rev (cstr_telescope i md cd u))
+                     (List.rev (cstr_telescope i md cd u))).
+    { pose proof (tel_rel_conv_subslet em.1 (List.rev (cstr_telescope i md cd u)) [] [] [])
+        as h. rw !subst_telescope_empty in h. apply h; [|constructor].
+      rw List.rev_involutive. exact hwtel. }
+    pose proof (iha Γ' args0 _ nargs0 em (args_agree_of_erase eargs)
+      (ComputationalCertification.certification_args_typing_of_ctx_inst wfΣ hwtel
+        (ComputationalSoundness.constructor_telescope_typing wfΣ hd tt))
+      (ComputationalCertification.certification_args_typing_of_ctx_inst wfΣ hwtel'
+        (ComputationalSoundness.constructor_telescope_typing wfΣ hd tu)) etel d''2) as en.
+    assert (vr0 = vr) as -> by congruence.
+    pose proof (ca := ComputationalSoundness.constructor_telescope_typing wfΣ hd tt).
+    pose proof (cb := ComputationalSoundness.constructor_telescope_typing wfΣ hd tu).
+    pose proof (tL := type_Construct Σ Γ i k u args md id cd (typing_wf_local tA) hd cu ca).
+    pose proof (tR := type_Construct Σ Γ' i k u args0 md id cd (typing_wf_local tB) hd cu cb).
+    destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary tL) as [sL hL].
+    destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary tR) as [sR hR].
+    pose proof (chN := chain_trans (typing_unique wfΣ _ _ _ _ tL tt)
+      (chain_trans ch (chain_move mvs (typing_unique wfΣ _ _ _ _ tu tR)))).
+    pose proof (elN := chain_computational_type_el em.1 hL hR dNT d''3 chN).
+    cbn [normal_form_eqb]. rw !eqb_refl. cbn [andb].
+    repeat (apply andb_true_iff; split);
+      first [exact elN|exact (nf_skipn_eqb _ _ _ _ en)|apply normal_form_eqb_refl|reflexivity]. }
   1: { exfalso. cbn in cls. injection cls as ei. subst ind.
     assert (hg : declared_inductive_gen (lookup_env Σ) i md id).
     { pose proof (proj1 hd) as hg. unshelve eapply declared_inductive_to_gen in hg; tea. }
@@ -3750,6 +3948,9 @@ Proof.
   1: { exfalso. cbn in cls. injection cls as ei. subst.
     pose proof (proj1 d) as hg. unshelve eapply declared_inductive_to_gen in hg; tea.
     destruct (declared_inductive_inj hgi hg) as [_ eid]. congruence. }
+  1: { exfalso. cbn in cls. injection cls as ei. subst.
+    pose proof (proj1 d) as hg. unshelve eapply declared_inductive_to_gen in hg; tea.
+    destruct (declared_inductive_inj hgi hg) as [_ eid]. congruence. }
   2: { exfalso. cbn in cls. injection cls as ei. subst.
     pose proof d as hg. unshelve eapply declared_inductive_to_gen in hg; tea.
     destruct (declared_inductive_inj hgi hg) as [_ eid]. congruence. }
@@ -3763,9 +3964,13 @@ Proof.
     by (pose proof hd as hg; unshelve eapply declared_constructor_to_gen in hg; tea).
   destruct (declared_constructor_inj hg hg') as [ee1 [ee2 ee3]]. subst mdecl idecl cdecl.
   pose proof (normal_ctx_move_typing wfΣ mvs tB) as tBΓ.
-  pose proof (chain_ind_collapse wfΣ hNorm hInj tA ch) as ccmp.
-  destruct (type_ctor_inj_ind_injective hInj Γ _ _ _ _ _ _ _ _ tA tBΓ ccmp)
-    as [md1 [id1 [hd1 [cu [cu' [hcmp cw]]]]]].
+  destruct (ComputationalSoundness.chain_ind_agree wfΣ hNorm hInj tA tBΓ ch)
+    as [[md1 [id1 [hd1 [cu [cu' [hcmp cw]]]]]]|(md1 & id1 & v1 & hd1 & hv1 & _)].
+  2: { exfalso.
+    assert (hg1 : declared_inductive_gen (lookup_env Σ) ind md1 id1)
+      by (pose proof hd1 as hg1; unshelve eapply declared_inductive_to_gen in hg1; tea).
+    destruct (declared_inductive_inj hgi hg1) as [ee4 ee5]. subst md1 id1.
+    pose proof (ind_movable_no_eta _ _ _ (ind_var_movable _ _ _ _ hv1).1). congruence. }
   assert (hg1 : declared_inductive_gen (lookup_env Σ) ind md1 id1)
     by (pose proof hd1 as hg1; unshelve eapply declared_inductive_to_gen in hg1; tea).
   destruct (declared_inductive_inj hgi hg1) as [ee4 ee5]. subst md1 id1.
@@ -4094,7 +4299,7 @@ Proof.
   destruct (whnf_up_inv hw0) as [[wA0|[? [? [? ->]]]]|[? ->]];
     [|cbn in hv; discriminate hv|cbn in hv; discriminate hv].
   depelim dA0.
-  1-3: exfalso; pose proof (PCUICDeepNormalDeterminism.whne_not_value_former _ _ wA0) as hv0;
+  1-4: exfalso; pose proof (PCUICDeepNormalDeterminism.whne_not_value_former _ _ wA0) as hv0;
        discriminate hv0.
   2: exfalso; exact (PCUICDeepNormalDeterminism.whne_not_up _ _ _ _ wA0).
   rename dA0_1 into dA'', dA0_3 into dn0, e0 into el0.
@@ -4129,7 +4334,7 @@ Lemma normal_at_up_erasure {Γ t n s s' A nA S} :
   wf_sort Σ S -> wf_sort Σ s' -> normal_sort_eqb Σ S s' = true ->
   leq_sort (global_ext_constraints Σ) s s' ->
   erasure_property (nj_normal_whnf Γ t n A nA s) ->
-  erasure_property (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S).
+  erasure_property (nj_normal_whnf Γ t n (tUp s s' A) (nf_up s s' nA) S).
 Proof.
   intros wS ws' eS l ih hs Γ' u m B mB s'' em e tA tB tt tu ch d'.
   pose proof (tA0 := up_code_typing tA).
@@ -4512,11 +4717,17 @@ Proof.
   destruct (annotated_typing_boundary hc) as [sI hI].
   pose proof (hc0Γ := normal_ctx_move_typing wfΣ mvs hc0).
   destruct (annotated_typing_boundary hc0Γ) as [sI0 hI0].
-  pose proof (ccmp := chain_ind_collapse wfΣ hNorm hInj hI chI).
-  destruct (type_ctor_inj_ind_injective hInj Γ _ _ _ _ _ _ _ _ hI hI0 ccmp)
-    as [md1 [id1 [hd1' [cuu [cuu1 [hcmp cw]]]]]].
   assert (hgi : declared_inductive_gen (lookup_env Σ) (proj_ind p) mdecl idecl)
     by (pose proof (proj1 (proj1 hd)) as hgi; unshelve eapply declared_inductive_to_gen in hgi; tea).
+  destruct (ComputationalSoundness.chain_ind_agree wfΣ hNorm hInj hI hI0 chI)
+    as [[md1 [id1 [hd1' [cuu [cuu1 [hcmp cw]]]]]]|(md1 & id1 & v1 & hd1' & hv1 & _)].
+  2: { exfalso.
+    assert (hgi1 : declared_inductive_gen (lookup_env Σ) (proj_ind p) md1 id1)
+      by (pose proof hd1' as hgi1; unshelve eapply declared_inductive_to_gen in hgi1; tea).
+    destruct (declared_inductive_inj hgi hgi1) as [ee5 ee6]. subst md1 id1.
+    pose proof (proj1 (proj2 hd)) as hn.
+    rw (ind_movable_no_projs _ _ _ (ind_var_movable _ _ _ _ hv1).1) in hn.
+    destruct (proj_arg p); discriminate hn. }
   assert (hgi1 : declared_inductive_gen (lookup_env Σ) (proj_ind p) md1 id1)
     by (pose proof hd1' as hgi1; unshelve eapply declared_inductive_to_gen in hgi1; tea).
   destruct (declared_inductive_inj hgi hgi1) as [ee5 ee6]. subst md1 id1.
@@ -4833,17 +5044,28 @@ Proof.
   pose proof (ComputationalCertification.certification_irrelevant_ind_sort wfΣ hd hirr hI0) as hIs0.
   set (A := tInd ci (puinst p) (pparams p ++ pindices p)) in *.
   set (A0 := tInd ci (puinst p0) (pparams p0 ++ pindices p0)) in *.
-  pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
-    (dn_whnf_ind Σ Γ ci _ _))
-    (dn_type_ind Σ Γ ci _ _ _ _ _ nparams hd cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
-  pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
-    (dn_whnf_ind Σ Γ' ci _ _))
-    (dn_type_ind Σ Γ' ci _ _ _ _ _ nparams0 hd cu0 wfS0 (normal_sort_eqb_refl _ _) d'3)) as dA0.
   assert (chI : Chain Σ Γ A A0).
-  { refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
-    rw -eu. apply normal_form_eqb_el; [|apply normal_sort_eqb_refl].
-    cbn [normal_form_eqb]. rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))) hpar.
-    reflexivity. }
+  { destruct (ind_var ci (ic_mdecl d) (ic_idecl d)) as [vI|] eqn:hvI.
+    - pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
+        (dn_whnf_ind Σ Γ ci _ _))
+        (dn_type_indV Σ Γ ci _ _ _ _ _ _ nparams hd hvI cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
+      pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
+        (dn_whnf_ind Σ Γ' ci _ _))
+        (dn_type_indV Σ Γ' ci _ _ _ _ _ _ nparams0 hd hvI cu0 wfS0 (normal_sort_eqb_refl _ _) d'3)) as dA0.
+      refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
+      rw -eu. eapply el_gen_indV_intro; [cbn [nf_strip_up]; reflexivity| |].
+      + apply normal_form_eqb_refl.
+      + exact (el_args_eqb _ _ _ _ _ hpar).
+    - pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
+        (dn_whnf_ind Σ Γ ci _ _))
+        (dn_type_ind Σ Γ ci _ _ _ _ _ nparams hd hvI cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
+      pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
+        (dn_whnf_ind Σ Γ' ci _ _))
+        (dn_type_ind Σ Γ' ci _ _ _ _ _ nparams0 hd hvI cu0 wfS0 (normal_sort_eqb_refl _ _) d'3)) as dA0.
+      refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
+      rw -eu. apply normal_form_eqb_el; [|apply normal_sort_eqb_refl].
+      cbn [normal_form_eqb]. rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))) hpar.
+      reflexivity. }
   pose proof (hscr := ihc Γ' c0 nc0 A0 nI0 sSProp em ec hIs hIs0 hc hc0 chI (inl d'7)).
   pose proof (ncc_relevance _ _ _ _ _ _ ncc) as er.
   pose proof (ncc_relevance _ _ _ _ _ _ ncc0) as er0.
@@ -4949,17 +5171,28 @@ Proof.
   pose proof (ComputationalCertification.certification_irrelevant_ind_sort wfΣ hd hirr hI0) as hIs0.
   set (A := tInd ci (puinst p) (pparams p ++ pindices p)) in *.
   set (A0 := tInd ci (puinst p0) (pparams p0 ++ pindices p0)) in *.
-  pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
-    (dn_whnf_ind Σ Γ ci _ _))
-    (dn_type_ind Σ Γ ci _ _ _ _ _ nparams hd cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
-  pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
-    (dn_whnf_ind Σ Γ' ci _ _))
-    (dn_type_ind Σ Γ' ci _ _ _ _ _ nparams0 hd cu0 wfS0 (normal_sort_eqb_refl _ _) d'1)) as dA0.
   assert (chI : Chain Σ Γ A A0).
-  { refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
-    rw -eu. apply normal_form_eqb_el; [|apply normal_sort_eqb_refl].
-    cbn [normal_form_eqb]. rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))) hpar.
-    reflexivity. }
+  { destruct (ind_var ci mdecl idecl) as [vI|] eqn:hvI.
+    - pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
+        (dn_whnf_ind Σ Γ ci _ _))
+        (dn_type_indV Σ Γ ci _ _ _ _ _ _ nparams hd hvI cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
+      pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
+        (dn_whnf_ind Σ Γ' ci _ _))
+        (dn_type_indV Σ Γ' ci _ _ _ _ _ _ nparams0 hd hvI cu0 wfS0 (normal_sort_eqb_refl _ _) d'1)) as dA0.
+      refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
+      rw -eu. eapply el_gen_indV_intro; [cbn [nf_strip_up]; reflexivity| |].
+      + apply normal_form_eqb_refl.
+      + exact (el_args_eqb _ _ _ _ _ hpar).
+    - pose proof (dn_type_red Σ Γ A A _ _ (dn_red_type Σ Γ A A _ (dn_red_refl Σ Γ A)
+        (dn_whnf_ind Σ Γ ci _ _))
+        (dn_type_ind Σ Γ ci _ _ _ _ _ nparams hd hvI cu wfS (normal_sort_eqb_refl _ _) dpar)) as dA.
+      pose proof (dn_type_red Σ Γ' A0 A0 _ _ (dn_red_type Σ Γ' A0 A0 _ (dn_red_refl Σ Γ' A0)
+        (dn_whnf_ind Σ Γ' ci _ _))
+        (dn_type_ind Σ Γ' ci _ _ _ _ _ nparams0 hd hvI cu0 wfS0 (normal_sort_eqb_refl _ _) d'1)) as dA0.
+      refine (computational_type_el_chain em.1 hIs hIs0 dA dA0 _).
+      rw -eu. apply normal_form_eqb_el; [|apply normal_sort_eqb_refl].
+      cbn [normal_form_eqb]. rw !eqb_refl (normal_form_eqb_refl _ (normal_instance (puinst p))) hpar.
+      reflexivity. }
   pose proof (hscr := ihc Γ' c0 nc0 A0 nI0 sSProp em ec hIs hIs0 hc hc0 chI (inl d'4)).
   pose proof (ncc_relevance _ _ _ _ _ _ ncc) as er.
   pose proof (ncc_relevance _ _ _ _ _ _ ncc0) as er0.
@@ -5134,7 +5367,7 @@ Qed.
 Theorem erasure_normal_determinism j (h : normal_derivation Σ j) : erasure_property j.
 Proof.
   induction h.
-  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply upA_beta_keeps; eassumption] | solve [eapply step_upA_keeps; eassumption] | solve [eapply whnf_upA_erasure; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_lower_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
+  all: try first [ solve [eapply args_nil_erasure; eassumption] | solve [eapply args_ass_erasure; eassumption] | solve [eapply args_def_erasure; eassumption] | solve [eapply context_nil_erasure; eassumption] | solve [eapply context_assum_erasure; eassumption] | solve [eapply context_def_erasure; eassumption] | solve [eapply prims_nil_erasure; eassumption] | solve [eapply prims_cons_erasure; eassumption] | solve [eapply branches_nil_erasure; eassumption] | solve [eapply branches_cons_erasure; eassumption] | solve [eapply mfix_nil_erasure; eassumption] | solve [eapply mfix_cons_erasure; eassumption] | solve [eapply whnf_ne_erasure; eassumption] | solve [eapply whnf_up_ne_erasure; eassumption] | solve [eapply whnf_value_erasure; eassumption] | solve [eapply whnf_cofix_app_erasure; eassumption] | solve [eapply red_refl_erasure; eassumption] | solve [eapply red_step_erasure; eassumption] | solve [eapply red_whnf_erasure; eassumption] | solve [eapply red_type_erasure; eassumption] | solve [eapply red_term_erasure; eassumption] | solve [eapply beta_keeps; eassumption] | solve [eapply zeta_keeps; eassumption] | solve [eapply rel_keeps; eassumption] | solve [eapply delta_keeps; eassumption] | solve [eapply up_refl_keeps; eassumption] | solve [eapply up_up_keeps; eassumption] | solve [eapply up_prod_keeps; eassumption] | solve [eapply step_up_keeps; eassumption] | solve [eapply step_app_keeps; eassumption] | solve [eapply upA_beta_keeps; eassumption] | solve [eapply step_upA_keeps; eassumption] | solve [eapply whnf_upA_erasure; eassumption] | solve [eapply cofix_proj_keeps; eassumption] | solve [eapply proj_keeps; eassumption] | solve [eapply step_proj_keeps; eassumption] | solve [eapply iota_keeps; eassumption] | solve [eapply step_case_keeps; eassumption] | solve [eapply fix_keeps; eassumption] | solve [eapply fix_arg_keeps; eassumption] | solve [eapply quot_lift_keeps; eassumption] | solve [eapply quot_lift_arg_keeps; eassumption] | solve [eapply quot_ind_keeps; eassumption] | solve [eapply iota_irrel_keeps; eassumption] | solve [eapply rel_whne_erasure; eassumption] | solve [eapply const_whne_erasure; eassumption] | solve [eapply app_whne_erasure; eassumption] | solve [eapply case_whne_erasure; eassumption] | solve [eapply case_irrel_whne_erasure; eassumption] | solve [eapply case_empty_whne_erasure; eassumption] | solve [eapply proj_whne_erasure; eassumption] | solve [eapply fix_undef_whne_erasure; eassumption] | solve [eapply fix_short_whne_erasure; eassumption] | solve [eapply fix_stuck_whne_erasure; eassumption] | solve [eapply fix_irrel_whne_erasure; eassumption] | solve [eapply quot_lift_stuck_whne_erasure; eassumption] | solve [eapply quot_lift_irrel_whne_erasure; eassumption] | solve [eapply quot_ind_whne_erasure; eassumption] | solve [eapply type_red_erasure; eassumption] | solve [eapply type_sort_erasure; eassumption] | solve [eapply type_up_erasure; eassumption] | solve [eapply type_neutral_erasure; eassumption] | solve [eapply type_ind_erasure; eassumption] | solve [eapply type_indV_erasure; eassumption] | solve [eapply normal_indV_erasure; eassumption] | solve [eapply normal_constructV_erasure; eassumption] | solve [eapply type_prod_erasure; eassumption] | solve [eapply normal_sort_erasure; eassumption] | solve [eapply normal_ind_erasure; eassumption] | solve [eapply normal_prod_erasure; eassumption] | solve [eapply normal_up_erasure; eassumption] | solve [eapply normal_fun_erasure; eassumption] | solve [eapply normal_construct_erasure; eassumption] | solve [eapply normal_record_erasure; eassumption] | solve [eapply normal_prim_int_erasure; eassumption] | solve [eapply normal_prim_float_erasure; eassumption] | solve [eapply normal_prim_string_erasure; eassumption] | solve [eapply normal_prim_array_erasure; eassumption] | solve [eapply normal_cofix_erasure; eassumption] | solve [eapply normal_neutral_erasure; eassumption] | solve [eapply normal_at_up_erasure; eassumption] | solve [eapply normal_red_erasure; eassumption] | solve [eapply normal_proof_erasure; eassumption] | solve [eapply neutral_rel_erasure; eassumption] | solve [eapply neutral_const_erasure; eassumption] | solve [eapply neutral_red_erasure; eassumption] | solve [eapply neutral_lower_erasure; eassumption] | solve [eapply neutral_app_erasure; eassumption] | solve [eapply neutral_proj_erasure; eassumption] | solve [eapply neutral_case_erasure; eassumption] | solve [eapply neutral_case_irrel_erasure; eassumption] | solve [eapply neutral_case_empty_erasure; eassumption] | solve [eapply neutral_fix_erasure; eassumption] | solve [eapply spine_nil_erasure; eassumption] | solve [eapply spine_cons_erasure; eassumption] ].
   all: try solve [apply whnf_value_erasure; reflexivity].
   all: first [ solve [eapply neutral_case_empty_erasure; try eassumption; econstructor; eassumption]
     | solve [first [eapply neutral_proj_erasure | eapply neutral_case_erasure

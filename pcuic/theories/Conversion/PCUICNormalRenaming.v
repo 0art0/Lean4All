@@ -876,6 +876,13 @@ Proof.
   cbn [rename_nf el_args]. rewrite IHtel. rewrite rename_nf_el_arg. reflexivity.
 Qed.
 
+Lemma rename_nf_nf_skipn f k n :
+  rename_nf f (nf_skipn k n) = nf_skipn k (rename_nf f n).
+Proof.
+  induction k in n |- *; cbn [nf_skipn]; [destruct n; reflexivity|].
+  destruct n; try reflexivity. cbn [rename_nf nf_skipn]. apply IHk.
+Qed.
+
 Lemma rename_nf_nf_up f s s' n :
   rename_nf f (nf_up s s' n) = nf_up s s' (rename_nf f n).
 Proof. destruct n; reflexivity. Qed.

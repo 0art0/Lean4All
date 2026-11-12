@@ -276,9 +276,11 @@ Section ConversionSize.
     (* 43 *) | conv_up_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ ha ha' _ _ _ _ =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (ctx_inst_size _ tsize ha) (ctx_inst_size _ tsize ha')))
-    (* 44 *) | conv_Construct_irr _ _ _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ _ ht ha =>
+    (* 44 *) | conv_Construct_irr _ _ _ _ _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ _ ht ht' ha =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
-                    (mx (tsize _ _ _ _ ht) (ctx_inst_size _ tsize ha)))
+                    (mx (tsize _ _ _ _ ht) (mx (tsize _ _ _ _ ht')
+                       (conv_ctx_inst_size
+                          (fun _ _ _ _ c => convSpec0_size c) ha))))
     end.
 
 End ConversionSize.
@@ -1985,7 +1987,7 @@ Section CombinedInd.
         wflP Γ ->
         declared_inductive Σ i mdecl idecl ->
         mdecl.(ind_variance) = Some v ->
-        ind_movable mdecl idecl = true ->
+        ind_movable i mdecl idecl = true ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -1998,7 +2000,7 @@ Section CombinedInd.
         Pconversion Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s')) ->
 
     (* C44. conv_Construct_irr *)
-    (forall Γ i k u u' pars pars' fields mdecl idecl cdecl v,
+    (forall Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T,
         wflP Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         mdecl.(ind_variance) = Some v ->
@@ -2006,15 +2008,14 @@ Section CombinedInd.
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
         #|pars| = mdecl.(ind_npars) -> #|pars'| = mdecl.(ind_npars) ->
-        Σ ;;; Γ |- tConstruct i k u (pars ++ fields)
-          : cstr_node_type i mdecl cdecl u' (pars' ++ fields) ->
-        Ptyping Γ (tConstruct i k u (pars ++ fields))
-          (cstr_node_type i mdecl cdecl u' (pars' ++ fields)) ->
-        ctx_inst (TPΣ Σ) Γ (pars' ++ fields)
-          (List.rev (cstr_telescope i mdecl cdecl u')) ->
+        Σ ;;; Γ |- tConstruct i k u (pars ++ fields) : T ->
+        Ptyping Γ (tConstruct i k u (pars ++ fields)) T ->
+        Σ ;;; Γ |- tConstruct i k u' (pars' ++ fields') : T ->
+        Ptyping Γ (tConstruct i k u' (pars' ++ fields')) T ->
+        conv_ctx_inst (convP ) Γ (pars ++ fields) (pars ++ fields')
+          (List.rev (cstr_telescope i mdecl cdecl u)) ->
         Pconversion Γ (tConstruct i k u (pars ++ fields))
-          (tConstruct i k u' (pars' ++ fields))
-          (cstr_node_type i mdecl cdecl u' (pars' ++ fields))) ->
+          (tConstruct i k u' (pars' ++ fields')) T) ->
 
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).

@@ -285,7 +285,7 @@ Proof.
   intros wΓ wa ch.
   pose proof (chain_lagree wfΣ hNorm hInj (type_Sort Σ Γ a wΓ wa)
     ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) ch) as la.
-  depelim la. cbn [lift_core] in *.
+  depelim la; try (cbn in *; discriminate). cbn [lift_core] in *.
   destruct (whnf_conv_sort wfΣ hInj ltac:(apply dn_whnf_sort) c) as [sx [ex cmp]].
   injection ex as ->. exact cmp.
 Qed.
@@ -296,7 +296,7 @@ Proof.
   intros wΓ ws ch.
   pose proof (chain_lagree wfΣ hNorm hInj (type_Sort Σ Γ s wΓ ws)
     ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_prod) (chain_sym ch)) as la.
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 (** A raise into a sort starts from a lower sort. *)
@@ -354,16 +354,16 @@ Proof.
     subst P Q.
   - pose proof (chain_lagree wfΣ hNorm hInj h
       ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) c) as la.
-    depelim la; [|cbn in *; discriminate]. split; [exact (chain_sym c0)|].
+    depelim la; [|cbn in *; discriminate..]. split; [exact (chain_sym c0)|].
     intros a ha. apply raise_chain. apply c1. exact (chain_retype wfΣ (chain_sym c0) ha).
   - exfalso. exact (chain_prod_sort_absurd (typing_wf_local h) w (chain_sym c')).
   - pose proof (chain_lagree wfΣ hNorm hInj h
       ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) c) as la1.
-    depelim la1; [|cbn in *; discriminate].
+    depelim la1; [|cbn in *; discriminate..].
     destruct (chain_target_sorted_any wfΣ (chain_sym c') s' h') as [s1 h1].
     pose proof (chain_lagree wfΣ hNorm hInj h1
       ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) c') as la2.
-    depelim la2; [|cbn in *; discriminate].
+    depelim la2; [|cbn in *; discriminate..].
     split; [exact (chain_trans (chain_sym c2) (chain_trans cd (chain_sym c0)))|].
     intros a ha.
     pose proof (chain_retype wfΣ (chain_sym c2) ha) as hE'.
@@ -409,10 +409,10 @@ Proof.
   intros h hw r. remember (tProd na sa sb A B) as Q eqn:eQ.
   destruct r as [P Q c|P Q a b c c' w l|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst Q.
   - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) c) as la.
-    depelim la; [now repeat eexists|cbn in *; discriminate].
+    depelim la; [now repeat eexists|cbn in *; discriminate..].
   - exfalso. exact (chain_prod_sort_absurd wfΣ hNorm hInj (typing_wf_local h) w (chain_sym c')).
   - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) c) as la.
-    depelim la; [now repeat eexists|cbn in *; discriminate].
+    depelim la; [now repeat eexists|cbn in *; discriminate..].
 Qed.
 
 (** Two sorts raised into the same type are below a common sort. *)
@@ -439,12 +439,12 @@ Proof.
   intros hp h hw r. remember (tProd na sa sb A B) as Q eqn:eQ.
   destruct r as [P Q c|P Q a b c c' w l|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst P.
   - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) (chain_sym c)) as la.
-    depelim la; [now repeat eexists|cbn in *; discriminate].
+    depelim la; [now repeat eexists|cbn in *; discriminate..].
   - exfalso. pose proof (chain_lagree wfΣ hNorm hInj hp ltac:(apply dn_whnf_prod)
       ltac:(apply dn_whnf_sort) c) as la.
-    depelim la. cbn in *. discriminate.
+    depelim la; cbn in *; discriminate.
   - pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_prod) (chain_sym c')) as la.
-    depelim la; [now repeat eexists|cbn in *; discriminate].
+    depelim la; [now repeat eexists|cbn in *; discriminate..].
 Qed.
 
 (** A raise into an inductive type is a chain. *)
@@ -458,7 +458,7 @@ Proof.
   - exfalso.
     pose proof (chain_lagree wfΣ hNorm hInj (type_Sort Σ Γ b (typing_wf_local h) w)
       ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_ind) c') as la.
-    depelim la. cbn [lift_core] in *.
+    depelim la; try (cbn in *; discriminate). cbn [lift_core] in *.
     destruct (whnf_conv_sort wfΣ hInj ltac:(apply dn_whnf_ind) c0) as [sx [ex _]].
     discriminate ex.
   - exfalso.

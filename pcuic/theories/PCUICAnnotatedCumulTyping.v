@@ -192,21 +192,6 @@ Proof.
     eapply type_Ind; eassumption.
 Qed.
 
-Lemma conv_boundary_Construct_irr {Γ i k u u' pars pars' fields mdecl idecl cdecl} :
-  wf_local Σ Γ ->
-  declared_constructor Σ (i, k) mdecl idecl cdecl ->
-  consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-  Σ ;;; Γ |- tConstruct i k u (pars ++ fields)
-    : cstr_node_type i mdecl cdecl u' (pars' ++ fields) ->
-  ctx_inst (typing Σ) Γ (pars' ++ fields) (List.rev (cstr_telescope i mdecl cdecl u')) ->
-  conv_boundary (Σ := Σ) Γ (tConstruct i k u (pars ++ fields))
-    (tConstruct i k u' (pars' ++ fields))
-    (cstr_node_type i mdecl cdecl u' (pars' ++ fields)).
-Proof.
-  intros wfΓ hd hu' ht ha. split; [exact ht|].
-  eapply type_Construct; eassumption.
-Qed.
-
 Theorem conv_typing Γ  t u A :
   @convSpec0 cf gc typing Σ Γ  t u A ->
   conv_boundary (Σ := Σ) Γ t u A.
@@ -221,7 +206,7 @@ Proof.
       conv_boundary_η_record, conv_boundary_Proj, iota_rel_conv_boundary, iota_irrel_conv_boundary,
       conv_boundary_Raise, conv_boundary_Lower, conv_boundary_Up, conv_boundary_up_refl,
       conv_boundary_up_up, conv_boundary_up_Prod, conv_boundary_up_dom,
-      conv_boundary_up_Ind, conv_boundary_Construct_irr.
+      conv_boundary_up_Ind.
   (* the arity lift: the congruence carries both typings, and the beta rule
      types its redex by [type_App] and carries its reduct's typing *)
   all: try solve [ split; assumption

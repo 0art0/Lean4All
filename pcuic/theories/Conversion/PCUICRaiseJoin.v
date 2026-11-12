@@ -119,7 +119,10 @@ Lemma chain_to_sort_head {Γ H s a} :
 Proof.
   intros h hw nu ch.
   pose proof (chain_lagree wfΣ hNorm hInj h hw ltac:(apply dn_whnf_sort) ch) as la.
-  depelim la. cbn [lift_core] in c. rewrite (not_up_core nu) in c.
+  depelim la.
+  2:{ match goal with e : lift_core (tSort _) = tInd _ _ _ |- _ =>
+        cbn [lift_core] in e; discriminate e end. }
+  cbn [lift_core] in c. rewrite (not_up_core nu) in c.
   destruct (whnf_conv_sort wfΣ hInj hw (conv_Sym _ _ _  _ _ _ c)) as [sx [-> _]].
   reflexivity.
 Qed.

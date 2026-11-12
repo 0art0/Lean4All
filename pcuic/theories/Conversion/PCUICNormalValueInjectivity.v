@@ -103,9 +103,39 @@ Lemma converted_core_types_agree {Γ t u T A B s s'} :
 Proof.
   intros converted left right sortedLeft sortedRight normalLeft normalRight
     notProd coreA coreB.
-  exact (injective Γ  A B s s' s normalLeft normalRight sortedLeft sortedRight
-    (chain_core_collapse wfΣ hNorm injective sortedLeft normalLeft normalRight
-      notProd coreA coreB (converted_types_chain converted left right))).
+  destruct (chain_core_collapse wfΣ hNorm injective sortedLeft normalLeft normalRight
+      notProd coreA coreB (converted_types_chain converted left right))
+    as [heads|lifted].
+  - exact (injective Γ  A B s s' s normalLeft normalRight sortedLeft sortedRight heads).
+  - destruct lifted as (i & v & v' & a & a' & md & id & vr & -> & -> & hd & hv & hc & hch).
+    destruct (PCUICAlphaAdmissible.inversion_tInd sortedLeft)
+      as (md1 & id1 & _ & hd1 & cu1 & _).
+    destruct (PCUICAlphaAdmissible.inversion_tInd sortedRight)
+      as (md2 & id2 & _ & hd2 & cu2 & _).
+    destruct (declared_inductive_inj
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd)
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd1)) as [<- <-].
+    destruct (declared_inductive_inj
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd)
+      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd2)) as [<- <-].
+    exact (dtca_Ind_irr _ _ _ _ _ _ _ _ _ _ _ _ hd hv cu1 cu2 hc hch
+      (lift_pair_here _ _)).
+Qed.
+
+(** The head of what an applied inductive agrees with, when the other side
+    is not under a lift. *)
+Lemma deep_ind_agreement_head {Γ i u args Y} :
+  deep_type_ctor_agree Σ Γ (tInd i u args) Y -> lift_core Y = Y ->
+  ∑ v params, Y = tInd i v params.
+Proof.
+  intros agreement core.
+  destruct (deep_ind_agreement_left agreement) as [same|irr].
+  - destruct same as (v & params & md & id & same & _).
+    exists v, params. exact same.
+  - destruct irr as (v & params & md & id & vr & _ & _ & _ & _ & _ & _ & shape).
+    destruct shape as [same|[sb [s' same]]].
+    + exists v, params. exact same.
+    + exfalso. subst Y. cbn in core. discriminate core.
 Qed.
 
 (** A positive comparison type stays separate from the types at which
@@ -137,8 +167,10 @@ Proof.
   pose proof (converted_types_agree (@conv_Refl cf gc typing Σ Γ  t A atPositive)
     atProduct atPositive sortedProduct
     (dn_whnf_prod Σ Γ na sa sb X Y) (positive_type_whnf positive)) as agreement.
-  depelim agreement; [|discriminate].
-  depelim positive. now eapply deep_whne_not_product.
+  depelim agreement; [|discriminate|].
+  - depelim positive. now eapply deep_whne_not_product.
+  - match goal with h : lift_core (tProd _ _ _ _ _) = tInd _ _ _ |- _ =>
+      cbn in h; discriminate h end.
 Qed.
 
 Lemma positive_type_not_eta_record {Γ t A i u args md id} :
@@ -153,8 +185,8 @@ Proof.
     atRecord atPositive sortedRecord sortedPositive
     (dn_whnf_ind Σ Γ i u args) (positive_type_whnf positive)
     eq_refl eq_refl (positive_type_core positive)) as agreement.
-  destruct (deep_ind_agreement_left agreement)
-    as [v [params [md0 [id0 [same rest]]]]].
+  destruct (deep_ind_agreement_head agreement (positive_type_core positive))
+    as [v [params same]].
   destruct positive as [s0|j v' params' md' id' declared' noeta relevant|
     A0 s0 neutral sorted relevant].
   - discriminate same.
@@ -228,8 +260,8 @@ Proof.
     typed scrutinee sorted sorted'
     (dn_whnf_ind Σ Γ i u args) (dn_whnf_ind Σ Γ p.(proj_ind) v pars)
     eq_refl eq_refl eq_refl) as agreement.
-  destruct (deep_ind_agreement_left agreement)
-    as [v' [pars' [md0 [id0 [same rest0]]]]].
+  destruct (deep_ind_agreement_head agreement eq_refl)
+    as [v' [pars' same]].
   injection same as sameInd sameInstance sameArgs.
   pose proof (declared_constructor_inductive' (declared_projection_constructor' declared'))
     as declaredInd'.
@@ -271,8 +303,8 @@ Proof.
     (dn_whnf_ind Σ Γ i u args)
     (dn_whnf_ind Σ Γ ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
     eq_refl eq_refl eq_refl) as agreement.
-  destruct (deep_ind_agreement_left agreement)
-    as [v [params [md0 [id0 [same rest]]]]].
+  destruct (deep_ind_agreement_head agreement eq_refl)
+    as [v [params same]].
   injection same as sameInd sameInstance sameArgs.
   rw sameInd in declared'.
   assert (notCoFinite : isCoFinite md'.(ind_finite) = false)
@@ -325,11 +357,16 @@ Theorem converted_constructor_results {Γ i i' k k' u u' args args' T} :
     (i = i') ×
     declared_constructor Σ (i, k) md id cd ×
     declared_constructor Σ (i', k') md id cd' ×
-    cmp_universe_instance (eq_universe Σ ) u u' ×
-    conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
-      Γ (constructor_result_arguments i md cd u args)
-      (constructor_result_arguments i' md cd' u' args')
-      (List.rev (ind_telescope md id u)).
+    ((cmp_universe_instance (eq_universe Σ ) u u' ×
+      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
+        Γ (constructor_result_arguments i md cd u args)
+        (constructor_result_arguments i' md cd' u' args')
+        (List.rev (ind_telescope md id u))) +
+     (∑ v, (ind_var i md id = Some v) ×
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+        ind_args_chain Σ Γ md id u u'
+          (constructor_result_arguments i md cd u args)
+          (constructor_result_arguments i' md cd' u' args'))).
 Proof.
   intro converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [left right].
@@ -345,20 +382,35 @@ Proof.
     (dn_whnf_ind Σ Γ i' u' (constructor_result_arguments i' md' cd' u' args'))
     eq_refl eq_refl eq_refl)
     as agreement.
-  destruct (deep_ind_agreement_left agreement)
-    as [v [resultArgs [md0 [id0 [same [declared0 [instance [instance' [instances arguments]]]]]]]]].
-  unfold cstr_node_type in same.
-  injection same as sameInd sameInstance sameArgs.
-  subst i' v resultArgs.
   pose proof (declared_constructor_inductive' declared) as declaredInd.
   pose proof (declared_constructor_inductive' declared') as declaredInd'.
   unshelve eapply declared_inductive_to_gen in declaredInd; tea.
-  unshelve eapply declared_inductive_to_gen in declaredInd'; tea.
-  unshelve eapply declared_inductive_to_gen in declared0; tea.
-  destruct (declared_inductive_inj declaredInd declaredInd') as [<- <-].
-  destruct (declared_inductive_inj declaredInd declared0) as [<- <-].
-  exists md0, id0, cd, cd'.
-  exact (eq_refl, (declared, (declared', (instances, arguments)))).
+  destruct (deep_ind_agreement_left agreement) as [eq|irr].
+  - destruct eq
+      as [v [resultArgs [md0 [id0 [same [declared0 [instance [instance' [instances arguments]]]]]]]]].
+    unfold cstr_node_type in same.
+    injection same as sameInd sameInstance sameArgs.
+    subst i' v resultArgs.
+    unshelve eapply declared_inductive_to_gen in declaredInd'; tea.
+    unshelve eapply declared_inductive_to_gen in declared0; tea.
+    destruct (declared_inductive_inj declaredInd declaredInd') as [<- <-].
+    destruct (declared_inductive_inj declaredInd declared0) as [<- <-].
+    exists md0, id0, cd, cd'.
+    exact (eq_refl, (declared, (declared', inl (instances, arguments)))).
+  - destruct irr
+      as (v & resultArgs & md0 & id0 & vr & declared0 & variance & instance & instance'
+        & instances & arguments & shape).
+    destruct shape as [same|[sb [sb' same]]]; [|discriminate same].
+    unfold cstr_node_type in same.
+    injection same as sameInd sameInstance sameArgs.
+    subst i' v resultArgs.
+    unshelve eapply declared_inductive_to_gen in declaredInd'; tea.
+    unshelve eapply declared_inductive_to_gen in declared0; tea.
+    destruct (declared_inductive_inj declaredInd declaredInd') as [<- <-].
+    destruct (declared_inductive_inj declaredInd declared0) as [<- <-].
+    exists md0, id0, cd, cd'.
+    refine (eq_refl, (declared, (declared', inr _))).
+    exists vr. exact (variance, (instances, arguments)).
 Qed.
 
 Corollary converted_constructor_inductives {Γ i i' k k' u u' args args' T} :
@@ -374,12 +426,17 @@ Qed.
 Corollary converted_constructor_instances {Γ i i' k k' u u' args args' T} :
   convSpec0 typing Σ Γ
     (tConstruct i k u args) (tConstruct i' k' u' args') T ->
-  cmp_universe_instance (eq_universe Σ ) u u'.
+  cmp_universe_instance (eq_universe Σ ) u u' +
+  (∑ md id v, declared_inductive Σ i md id × (ind_var i md id = Some v) ×
+     cmp_universe_instance_variance (eq_universe Σ) v u u').
 Proof.
   intro converted.
   destruct (converted_constructor_results converted)
-    as [md [id [cd [cd' [same [declared [declared' [instances arguments]]]]]]]].
-  exact instances.
+    as [md [id [cd [cd' [same [declared [declared' [[instances arguments]|irr]]]]]]]].
+  - left. exact instances.
+  - right. destruct irr as [v [variance [instances _]]].
+    exists md, id, v.
+    exact (declared_constructor_inductive' declared, (variance, instances)).
 Qed.
 
 (** A cofixpoint application can inhabit only a coinductive family. This
@@ -474,26 +531,6 @@ Proof.
   discriminate finite.
 Qed.
 
-(** Typing a constructor at an inductive instance compares that instance
-    with the constructor's own instance. This supplies the universe check
-    needed by iota from declarative type injectivity. *)
-Lemma typed_constructor_inductive_instances {Γ i k u args v params} :
-  typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
-  cmp_universe_instance (eq_universe Σ ) u v.
-Proof.
-  intro typed.
-  destruct (constructor_principal_type typed)
-    as (md & id & cd & declared & principal & path).
-  destruct (annotated_typing_boundary principal) as [s sorted].
-  destruct (annotated_typing_boundary typed) as [r sorted'].
-  unfold cstr_node_type in sorted, path.
-  pose proof (chain_ind_collapse wfΣ hNorm injective sorted path) as converted.
-  destruct (type_ctor_inj_ind_injective injective Γ i u v _ _ s r s
-    sorted sorted' converted)
-    as (md' & id' & declaration & consistent & consistent' & instances & arguments).
-  exact instances.
-Qed.
-
 (** Iota's universe check is recovered from typing; it is not an extra
     premise of the eliminator argument. *)
 Lemma constructor_case_iota {Γ ci p k u args brs br md id T} :
@@ -508,10 +545,9 @@ Proof.
   intros declared relevant selected arity typed.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
     as (ps & md' & id' & declared' & motive & scrutinee & side & branches).
-  pose proof (typed_constructor_inductive_instances scrutinee) as instances.
   eapply PCUICComputationalNormalSound.ComputationalSoundness.iota_step_comparison_injective;
     [exact wfΣ|exact hNorm|exact injective|exact declared|exact relevant|exact selected|exact arity
-    |now apply normal_instance_eqb_spec|exact typed].
+    |exact typed].
 Qed.
 
 (** Pattern matching preserves conversion of constructor scrutinees.
@@ -597,7 +633,8 @@ Proof.
     (dn_whnf_sort Σ Γ Q) (dn_whnf_prod Σ Γ na sa sb A B)
     sorted sorted' results) as agreement.
   dependent destruction agreement.
-  now eapply deep_whne_not_sort.
+  - now eapply deep_whne_not_sort.
+  - match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 (** On a constructor the discriminator computes to a sort; on a neutral
@@ -635,7 +672,8 @@ Proof.
   pose proof (injective Γ  _ _ R R R
     (dn_whnf_sort Σ Γ Q) (dn_whnf_ne Σ Γ _ stuck) sorted sorted' results) as agreement.
   dependent destruction agreement.
-  now eapply deep_whne_not_sort.
+  - now eapply deep_whne_not_sort.
+  - match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 End ValueInjectivity.

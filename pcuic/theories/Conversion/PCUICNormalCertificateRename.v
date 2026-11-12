@@ -944,7 +944,7 @@ Qed.
     the instance the form records is untouched. *)
 Lemma ren_type_ind {i u args md id S nargs} :
   declared_inductive Σ i md id ->
-  ind_var md id = None ->
+  ind_var i md id = None ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -960,7 +960,7 @@ Defined.
 
 Lemma ren_normal_ind {i u args md id S U nargs} :
   declared_inductive Σ i md id ->
-  ind_var md id = None ->
+  ind_var i md id = None ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
@@ -980,7 +980,7 @@ Defined.
 
 Lemma ren_type_indV {i u args md id v S nargs} :
   declared_inductive Σ i md id ->
-  ind_var md id = Some v ->
+  ind_var i md id = Some v ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -997,7 +997,7 @@ Defined.
 
 Lemma ren_normal_indV {i u args md id v S U nargs} :
   declared_inductive Σ i md id ->
-  ind_var md id = Some v ->
+  ind_var i md id = Some v ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
@@ -1022,6 +1022,7 @@ Defined.
 Lemma ren_normal_construct {i k u args md id cd v params nI s nargs nT sT} :
   declared_constructor Σ (i, k) md id cd ->
   eta_record id = false ->
+  ind_var i md id = None ->
   typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i v params))
     (rename_nf g nI) s) ->
@@ -1035,7 +1036,7 @@ Lemma ren_normal_construct {i k u args md id cd v params nI s nargs nT sT} :
     (rename_nf g (nfConstruct i k (normal_instance u) nargs))
     (rename g (tInd i v params)) (rename_nf g nI) s).
 Proof.
-  intros hd heta ht hI hargs hT hnf hss. cbn [rename rename_nf] in *.
+  intros hd heta hvar ht hI hargs hT hnf hss. cbn [rename rename_nf] in *.
   rw rename_nf_normal_instance.
   rw (rename_cstr_telescope g hd) in hargs.
   assert (hlen : #|args| = context_assumptions (cstr_telescope i md cd u)).
@@ -1043,10 +1044,41 @@ Proof.
     rw length_map context_assumptions_rev in hl. exact hl. }
   rw (rename_cstr_node_type g hd hlen) in hT.
   eapply dn_normal_construct;
-    [exact hd|exact heta| |exact hI|exact hargs|exact hT| |exact hss].
+    [exact hd|exact heta|exact hvar| |exact hI|exact hargs|exact hT| |exact hss].
   - pose proof (h := nren_typing hr ht). cbn in h. exact h.
   - unfold normal_case_guard in *. cbn [rename_case_data].
     rw (rename_nf_eqb (global_ext_constraints Σ) g nI nT (fst (snd hr))).
+    exact hnf.
+Defined.
+
+Lemma ren_normal_constructV {i k u args md id cd vr v params nI s nargs nT sT} :
+  declared_constructor Σ (i, k) md id cd ->
+  eta_record id = false ->
+  ind_var i md id = Some vr ->
+  typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i v params))
+    (rename_nf g nI) s) ->
+  certified_derivation Σ (nj_args Δ (map (rename g) args)
+    (rename_telescope g (List.rev (cstr_telescope i md cd u))) (rename_nf g nargs)) ->
+  certified_derivation Σ (nj_type Δ (rename g (cstr_node_type i md cd u args))
+    (rename_nf g nT) sT) ->
+  normal_type_el_eqb Σ s nI sT nT = true ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tConstruct i k u args))
+    (rename_nf g (nfConstruct i k (ctor_mask vr u)
+      (nfCons (nfEl sT nT) (nf_skipn md.(ind_npars) nargs))))
+    (rename g (tInd i v params)) (rename_nf g nI) s).
+Proof.
+  intros hd heta hvar ht hI hargs hT hnf. unfold ctor_mask. cbn [rename rename_nf] in *.
+  rw rename_nf_masked_instance rename_nf_nf_skipn.
+  rw (rename_cstr_telescope g hd) in hargs.
+  assert (hlen : #|args| = context_assumptions (cstr_telescope i md cd u)).
+  { pose proof (hl := nj_args_length hargs).
+    rw length_map context_assumptions_rev in hl. exact hl. }
+  rw (rename_cstr_node_type g hd hlen) in hT.
+  eapply dn_normal_constructV;
+    [exact hd|exact heta|exact hvar| |exact hI|exact hargs|exact hT|].
+  - pose proof (h := nren_typing hr ht). cbn in h. exact h.
+  - rw (rename_normal_type_el_eqb (global_ext_constraints Σ) g _ nI _ nT (fst (snd hr))).
     exact hnf.
 Defined.
 
@@ -2531,6 +2563,7 @@ Create HintDb certrename.
   ren_type_indV
   ren_normal_indV
   ren_normal_construct
+  ren_normal_constructV
   ren_neutral_proj
   ren_type_prod
   ren_normal_prod
@@ -2647,6 +2680,7 @@ Proof.
   all: try solve [eapply (ren_normal_ind hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_indV hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_construct hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_constructV hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_record hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_cofix hr); eauto 6 with certnren].
   all: try solve [eapply (ren_neutral_rel hr); eauto 6 with certnren].

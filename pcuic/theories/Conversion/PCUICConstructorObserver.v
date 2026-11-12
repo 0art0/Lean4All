@@ -3066,7 +3066,9 @@ Proof.
     (dn_whnf_sort Σ Γ Sort.type0)
     (dn_whnf_prod Σ Γ observer_tag_name observer_tag_sort observer_tag_sort (tSort Sort.type0) (tSort Sort.type0))
     sorted sorted' results) as agreement.
-  dependent destruction agreement. now eapply deep_whne_not_sort.
+  dependent destruction agreement.
+  - now eapply deep_whne_not_sort.
+  - match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 Theorem constructor_neutral_distinct_from_case (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
@@ -3108,7 +3110,9 @@ Proof.
   destruct (conv_typing wfΣ _  _ _ _ results) as [sorted sorted'].
   pose proof (injective Γ  _ _ observer_tag_sort observer_tag_sort observer_tag_sort
     (dn_whnf_sort Σ Γ Sort.type0) (dn_whnf_ne Σ Γ _ stuck) sorted sorted' results) as agreement.
-  dependent destruction agreement. now eapply deep_whne_not_sort.
+  dependent destruction agreement.
+  - now eapply deep_whne_not_sort.
+  - match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 (** The declared conclusion exposes constructor parameters through type
@@ -3120,7 +3124,8 @@ Theorem constructor_parameters_convert (injective : DeepTypeCtorInjStatement Σ)
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
   All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
-    (firstn md.(ind_npars) args) (firstn md.(ind_npars) args').
+    (firstn md.(ind_npars) args) (firstn md.(ind_npars) args') +
+  (∑ v, ind_var ind md id = Some v).
 Proof.
   intros declared declared' converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
@@ -3131,11 +3136,16 @@ Proof.
   pose proof (converted_core_types_agree wfΣ injective hNorm converted principal principal' sorted sorted'
     (dn_whnf_ind Σ Γ ind u _) (dn_whnf_ind Σ Γ ind u' _) eq_refl eq_refl eq_refl) as agreement.
   dependent destruction agreement.
-  - pose proof (conv_ctx_inst_All2 c2) as arguments.
+  - left. pose proof (conv_ctx_inst_All2 c2) as arguments.
     pose proof (All2_firstn _ _ _ _ _ md.(ind_npars) arguments) as parameters.
     now rw (firstn_app_left _ _ _ (eq_sym count))
       (firstn_app_left _ _ _ (eq_sym count')) in parameters.
   - exfalso. now eapply deep_whne_not_ind.
+  - right. exists v.
+    match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
+    pose proof (proj1 declared) as dg. pose proof d as dg0.
+    unshelve eapply declared_inductive_to_gen in dg, dg0; tea.
+    destruct (declared_inductive_inj dg dg0) as [<- <-]. assumption.
 Qed.
 
 Lemma constructor_parameter_only_spine {Γ ind ctor md id cd u args T} :
@@ -3159,11 +3169,13 @@ Theorem constructor_parameter_only_arguments_convert (injective : DeepTypeCtorIn
   declared_constructor Σ (ind, ctor') md id cd' -> cd'.(cstr_args) = [] ->
   convSpec0 typing Σ Γ
     (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args' +
+  (∑ v, ind_var ind md id = Some v).
 Proof.
   intros declared noFields declared' noFields' converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
-  pose proof (constructor_parameters_convert injective hNorm declared declared' converted) as parameters.
+  destruct (constructor_parameters_convert injective hNorm declared declared' converted)
+    as [parameters|lifted]; [left|right; exact lifted].
   now rw (constructor_parameter_only_spine declared noFields typed)
     (constructor_parameter_only_spine declared' noFields' typed') in parameters.
 Qed.

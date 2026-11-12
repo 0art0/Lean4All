@@ -56,6 +56,9 @@ Proof.
       pose proof (normal_derivation_neutral_nf Σ _ h) as impossible;
       discriminate impossible
     end.
+  all: try match goal with
+    h : nfProof _ = nf_up _ _ ?n |- _ => destruct n; discriminate h
+    end.
   all: eapply IHA; eassumption.
 Qed.
 
@@ -213,6 +216,7 @@ Proof.
   subst A'. unfold deep_type_whnf in cert2. depelim cert2.
   - exfalso. exact (deep_whne_not_sort Σ Γ _ neutral).
   - exfalso. exact (deep_whne_not_product Σ Γ _ _ _ _ _ neutral).
+  - exfalso. exact (deep_whne_not_ind Σ Γ _ _ _ neutral).
   - exfalso. exact (deep_whne_not_ind Σ Γ _ _ _ neutral).
   - eexists. eexists. eassumption.
   - exfalso. exact (deep_whne_not_up Σ Γ _ _ _ neutral).
@@ -635,6 +639,12 @@ Proof.
   - exfalso. now eapply deep_whne_not_ind.
   - assumption.
   - exfalso. now eapply deep_whne_not_up.
+  - exfalso.
+    match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
+    + now eapply deep_whne_not_ind.
+    + now eapply deep_whne_not_up.
+    + now eapply deep_whne_not_ind.
+    + now eapply deep_whne_not_up.
 Qed.
 
 Lemma deep_type_whnf_whne_certificate {Γ A n S} :
@@ -644,6 +654,7 @@ Proof.
   intros neutral cert. unfold deep_type_whnf in cert. depelim cert.
   - exfalso. now eapply deep_whne_not_sort.
   - exfalso. now eapply deep_whne_not_product.
+  - exfalso. now eapply deep_whne_not_ind.
   - exfalso. now eapply deep_whne_not_ind.
   - eexists. eexists. eassumption.
   - exfalso. now eapply deep_whne_not_up.

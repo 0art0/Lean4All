@@ -327,11 +327,11 @@ Lemma lift_pair_cores i u args i' u' args' A B :
   (lift_core A = tInd i u args) × (lift_core B = tInd i' u' args').
 Proof. intro h; destruct h; split; reflexivity. Qed.
 
-Lemma ind_var_movable mdecl idecl v :
-  ind_var mdecl idecl = Some v ->
-  (ind_movable mdecl idecl = true) × (mdecl.(ind_variance) = Some v).
+Lemma ind_var_movable i mdecl idecl v :
+  ind_var i mdecl idecl = Some v ->
+  (ind_movable i mdecl idecl = true) × (mdecl.(ind_variance) = Some v).
 Proof.
-  unfold ind_var. destruct (ind_movable mdecl idecl); [|discriminate].
+  unfold ind_var. destruct (ind_movable i mdecl idecl); [|discriminate].
   intro h. split; [reflexivity|exact h].
 Qed.
 
@@ -353,7 +353,7 @@ Local Ltac merge_decl :=
 
 Lemma ind_chain_of_ctx_inst {Γ i u u' args args' mdecl idecl v} :
   wf_local Σ Γ ->
-  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) u' ->
   cmp_universe_instance (eq_universe Σ) u u' ->
@@ -363,13 +363,13 @@ Lemma ind_chain_of_ctx_inst {Γ i u u' args args' mdecl idecl v} :
   ind_args_chain Σ Γ mdecl idecl u u' args args'.
 Proof.
   intros wfΓ hd hv cu cu' hu hc.
-  destruct (ind_var_movable _ _ _ hv) as [hm hvar].
+  destruct (ind_var_movable _ _ _ _ hv) as [hm hvar].
   split.
   - apply cmp_variance_of_eq; [|exact hu].
     eapply declared_variance_length; eassumption.
   - unfold ind_args_chain.
     eapply (args_chain_of_conv u u' _ [] [] []);
-      [exact hm|reflexivity|reflexivity| | | |].
+      [exact (ind_movable_tel _ _ _ hm)|reflexivity|reflexivity| | | |].
     + intro l. exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ l u u' hu).
     + eapply ind_tel_sort_entries; eassumption.
     + intros j l hj. destruct j; discriminate hj.
@@ -382,7 +382,7 @@ Qed.
 Lemma var_step_left {Γ A B S i u args mdecl idecl v} :
   whnf Σ Γ A -> whnf Σ Γ B -> conv Γ A B (tSort S) ->
   A = tInd i u args ->
-  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
   ∑ u' args', (lift_core B = tInd i u' args') ×
     cmp_universe_instance_variance (eq_universe Σ) v u u' ×
     ind_args_chain Σ Γ mdecl idecl u u' args args'.
@@ -398,7 +398,7 @@ Proof.
   - exfalso. subst. eapply deep_whne_not_ind. eassumption.
   - match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eA.
     all: injection eA as e1 e2 e3; subst; merge_decl.
-    all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+    all: match goal with h1 : ind_var ?i ?m ?d = Some ?a, h2 : ind_var ?i ?m ?d = Some ?b |- _ =>
            assert (a = b) by congruence; subst end.
     all: eexists _, _; split; [reflexivity|split; assumption].
 Qed.
@@ -406,7 +406,7 @@ Qed.
 Lemma var_step_right {Γ A B S i u' args' mdecl idecl v} :
   whnf Σ Γ A -> whnf Σ Γ B -> conv Γ A B (tSort S) -> is_up A = false ->
   B = tInd i u' args' ->
-  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
   ∑ u args, (A = tInd i u args) ×
     cmp_universe_instance_variance (eq_universe Σ) v u u' ×
     ind_args_chain Σ Γ mdecl idecl u u' args args'.
@@ -423,7 +423,7 @@ Proof.
   - match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eB;
       try discriminate hup.
     all: injection eB as e1 e2 e3; subst; merge_decl.
-    all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+    all: match goal with h1 : ind_var ?i ?m ?d = Some ?a, h2 : ind_var ?i ?m ?d = Some ?b |- _ =>
            assert (a = b) by congruence; subst end.
     all: eexists _, _; split; [reflexivity|split; assumption].
 Qed.
@@ -431,7 +431,7 @@ Qed.
 Lemma var_step {Γ T T' S i u args mdecl idecl v} :
   whnf Σ Γ T -> whnf Σ Γ T' -> conv Γ T T' (tSort S) ->
   lift_core T = tInd i u args ->
-  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
   ∑ u' args', (lift_core T' = tInd i u' args') ×
     cmp_universe_instance_variance (eq_universe Σ) v u u' ×
     ind_args_chain Σ Γ mdecl idecl u u' args args'.
@@ -454,7 +454,7 @@ Proof.
       destruct A'; cbn in e', upA' |- *; try discriminate; exact e'.
     + match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eA.
       all: injection eA as e1 e2 e3; subst; merge_decl.
-      all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+      all: match goal with h1 : ind_var ?i ?m ?d = Some ?a, h2 : ind_var ?i ?m ?d = Some ?b |- _ =>
              assert (a = b) by congruence; subst end.
       all: eexists _, _; split; [reflexivity|split; assumption].
 Qed.
@@ -474,7 +474,7 @@ Inductive lagree (Γ : context) : term -> term -> Type :=
    they need not convert at one sort (TO_REVIEW note 128). *)
 | lagree_var T U i u u' args args' mdecl idecl v :
     lift_core T = tInd i u args -> lift_core U = tInd i u' args' ->
-    declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+    declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
     ind_args_chain Σ Γ mdecl idecl u u' args args' ->
     lagree Γ T U.
@@ -531,15 +531,15 @@ Proof.
   intros hW0 la hT hT' hc.
   assert (hvar : forall i u0 u args0 args mdecl idecl v,
     lift_core W0 = tInd i u0 args0 -> lift_core T = tInd i u args ->
-    declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+    declared_inductive Σ i mdecl idecl -> ind_var i mdecl idecl = Some v ->
     cmp_universe_instance_variance (eq_universe Σ) v u0 u ->
     ind_args_chain Σ Γ mdecl idecl u0 u args0 args -> lagree Γ W0 T').
   { intros i u0 u args0 args mdecl idecl v e0 e hd hv hcmp hch.
     destruct (var_step hT hT' hc e hd hv) as (u' & args' & e' & hcmp' & hch').
     eapply lagree_var; [exact e0|exact e'|exact hd|exact hv
       |exact (cmp_variance_trans _ _ _ _ hcmp hcmp')|].
-    destruct (ind_var_movable _ _ _ hv) as [hm _].
-    eapply (args_chain_trans _ _ _ _ [] [] [] []); [exact hm| |exact hch|exact hch'].
+    destruct (ind_var_movable _ _ _ _ hv) as [hm _].
+    eapply (args_chain_trans _ _ _ _ [] [] [] []); [exact (ind_movable_tel _ _ _ hm)| |exact hch|exact hch'].
     intros j l hj. destruct j; discriminate hj. }
   pose proof (conv_typing wfΣ Γ  _ _ _ hc) as [tT tT'].
   pose proof (hInj Γ  T T' S S S hT hT' tT tT' hc) as ag.
@@ -584,7 +584,7 @@ Proof.
       rewrite eT in cc.
       destruct (whnf_lift_core hW0) as [w0 up0].
       destruct (whnf_lift_core hT) as [wI _]. rewrite eT in wI.
-      match goal with hd : declared_inductive _ _ _ _, hv : ind_var _ _ = Some _ |- _ =>
+      match goal with hd : declared_inductive _ _ _ _, hv : ind_var _ _ _ = Some _ |- _ =>
         destruct (var_step_right w0 wI cc up0 eq_refl hd hv) as (uW & argsW & eW & hcmpW & hchW);
         exact (hvar _ _ _ _ _ _ _ _ eW eT hd hv hcmpW hchW) end.
 Qed.
@@ -808,9 +808,25 @@ Qed.
 Definition var_nodes (Γ : context) (X Y : term) : Type :=
   ∑ i u u' args args' mdecl idecl v,
     (X = tInd i u args) × (Y = tInd i u' args') ×
-    declared_inductive Σ i mdecl idecl × (ind_var mdecl idecl = Some v) ×
+    declared_inductive Σ i mdecl idecl × (ind_var i mdecl idecl = Some v) ×
     cmp_universe_instance_variance (eq_universe Σ) v u u' ×
     ind_args_chain Σ Γ mdecl idecl u u' args args'.
+
+(** A body with primitive projections is not movable, so two of its nodes
+    are never in the second case (TO_REVIEW note 131). *)
+Lemma var_nodes_projection_absurd {Γ p md id cd pd u v a a'} :
+  declared_projection Σ p md id cd pd ->
+  var_nodes Γ (tInd p.(proj_ind) u a) (tInd p.(proj_ind) v a') -> False.
+Proof.
+  intros [[hd _] [hn _]] (i0 & u1 & u1' & b & b' & md0 & id0 & v0 & e & e' & hd0 & hv & _).
+  noconf e.
+  destruct (declared_inductive_inj
+    (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd)
+    (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) hd0)) as [-> ->].
+  destruct (ind_var_movable _ _ _ _ hv) as [hm _].
+  rewrite (ind_movable_no_projs _ _ _ hm) in hn.
+  destruct (proj_arg p); discriminate hn.
+Qed.
 
 (** Weak-head normal types that are neither products nor lifts, related by a
     chain, convert at the sort of the first, or are two nodes of a movable

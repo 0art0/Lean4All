@@ -111,7 +111,7 @@ Qed.
 Lemma deep_type_whnf_sort_source {Γ T s S} :
   deep_type_whnf Σ Γ T (nfSort s) S -> T = tSort s.
 Proof.
-  intro cert. unfold deep_type_whnf in cert. depelim cert; try discriminate; try congruence.
+  intro cert. unfold deep_type_whnf in cert. depelim cert; try discriminate; try congruence; try nf_up_absurd.
   exfalso. pose proof (normal_derivation_neutral_nf Σ _ cert2) as neutral.
   discriminate neutral.
 Qed.
@@ -158,6 +158,7 @@ Proof.
   intro agreement. depelim agreement.
   - exists s'. split; [reflexivity|assumption].
   - exfalso. eapply deep_whne_not_sort; eassumption.
+  - match goal with h : lift_pair _ _ _ _ |- _ => depelim h end.
 Qed.
 
 Definition args_nil_source (j : normalization_judgment) : Type :=
@@ -172,13 +173,52 @@ Proof.
   - exact IHcert.
 Qed.
 
-Lemma deep_type_whnf_ind_parts {Γ i u args m S} :
+(** A node whose form is a core form is not a node of a movable cumulative
+    block. *)
+Lemma deep_type_whnf_core_not_var {Γ Δ A n S Y} :
+  nf_el_core n = true -> deep_type_whnf Σ Γ A n S -> var_nodes (Σ := Σ) Δ A Y -> False.
+Proof using wfΣ.
+  intros core cert (i & u & u' & args & args' & md & id & v & e & _ & hd & hv & _).
+  subst A. unfold deep_type_whnf in cert. depelim cert.
+  - match goal with hd' : declared_inductive _ _ ?md' ?id' |- _ =>
+      lazymatch md' with md => fail | _ =>
+      pose proof hd as hdg; pose proof hd' as hdg' end end.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst. congruence.
+  - discriminate core.
+  - eapply deep_whne_not_ind; eassumption.
+Qed.
+
+(** The variance status of the block a node form was read from. *)
+Lemma deep_type_whnf_ind_var {Γ i u args m S} :
+  deep_type_whnf Σ Γ (tInd i u args) m S ->
+  ∑ md id, declared_inductive Σ i md id ×
+    match m with
+    | nfInd _ _ _ => ind_var i md id = None
+    | nfIndV _ _ _ _ => ∑ v, ind_var i md id = Some v
+    | _ => False
+    end.
+Proof.
+  intro cert. unfold deep_type_whnf in cert. depelim cert.
+  - eexists. eexists. split; [eassumption|assumption].
+  - eexists. eexists. split; [eassumption|]. eexists. eassumption.
+  - exfalso. eapply deep_whne_not_ind; eassumption.
+Qed.
+
+Lemma deep_type_whnf_ind_parts {Γ i u args m S} md0 id0 :
+  declared_inductive Σ i md0 id0 -> ind_var i md0 id0 = None ->
   deep_type_whnf Σ Γ (tInd i u args) m S ->
   ∑ nargs md id, m = nfInd i (normal_instance u) nargs ×
     deep_args Σ Γ args (List.rev (ind_telescope md id u)) nargs.
 Proof.
-  intro cert. unfold deep_type_whnf in cert. depelim cert.
+  intros hd0 hv0 cert. unfold deep_type_whnf in cert. depelim cert.
   - eexists. eexists. eexists. split; [reflexivity|eassumption].
+  - exfalso.
+    match goal with hd : declared_inductive _ _ ?md ?id |- _ =>
+      lazymatch md with md0 => fail | _ =>
+      pose proof hd0 as hdg; pose proof hd as hdg' end end.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst. congruence.
   - exfalso. eapply deep_whne_not_ind; eassumption.
 Qed.
 
@@ -229,11 +269,17 @@ Proof.
     subst u0 A0.
     destruct rest as [declared [sorted [sortEq arguments]]].
     pose proof (certified_args_nil_source _ arguments eq_refl) as ->.
+    destruct (deep_type_whnf_ind_var headLeft) as (mdL & idL & declaredL & varianceL).
     destruct (deep_ind_agreement_left agreement)
-      as (u' & args' & md' & id' & node' & declared' & inst & inst' & instances & arguments').
+      as [(u' & args' & md' & id' & node' & declared' & inst & inst' & instances & arguments')
+         |(u' & args' & md' & id' & v & declared' & variance' & _)].
+    2:{ exfalso. pose proof declaredL as hdg. pose proof declared' as hdg'.
+        unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+        destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst.
+        cbn in varianceL. congruence. }
     pose proof (conv_ctx_inst_nil_inv arguments' eq_refl) as ->.
     subst B0.
-    destruct (deep_type_whnf_ind_parts headRight)
+    destruct (deep_type_whnf_ind_parts _ _ declaredL varianceL headRight)
       as (nargs & md0 & id0 & shape' & argumentForms).
     subst m. pose proof (deep_args_nil_form Σ _ _ _ argumentForms) as ->.
     cbn [normal_form_eqb]. rw eqb_refl /= andb_true_r.
@@ -281,7 +327,9 @@ Proof.
   pose proof (chain_lagree wfΣ hNorm hInj
     (normal_ctx_bridge_typing_reverse bridge wfΔ sorted)
     (dn_whnf_prod _ _ _ _ _ _ _) wT (chain_bridge_reverse bridge wfΔ ch)) as la.
-  depelim la; [do 5 eexists; reflexivity|discriminate].
+  depelim la; [do 5 eexists; reflexivity|discriminate|].
+  match goal with h : lift_core (tProd _ _ _ _ _) = tInd _ _ _ |- _ =>
+    cbn in h; discriminate h end.
 Qed.
 
 (** Raising a type is a chain of lift steps. *)
@@ -294,16 +342,22 @@ Qed.
 
 (** A chain from a lift-free non-product type to a weak head normal form
     converts the source to the lift core of the target, which is itself a
-    sorted weak head normal form. *)
+    sorted weak head normal form, or the two are nodes of a movable
+    cumulative block (TO_REVIEW note 128). *)
 Lemma chain_core_right {Δ X T S S'} :
   typing Σ Δ X (tSort S) -> whnf Σ Δ X -> is_prod X = false -> lift_core X = X ->
   typing Σ Δ T (tSort S') -> whnf Σ Δ T -> Chain Σ Δ X T ->
-  ∑ r R, typing Σ Δ (lift_core T) (tSort R) × whnf Σ Δ (lift_core T) ×
-    convSpec0 typing Σ Δ  X (lift_core T) (tSort r).
+  (∑ r R, typing Σ Δ (lift_core T) (tSort R) × whnf Σ Δ (lift_core T) ×
+    convSpec0 typing Σ Δ  X (lift_core T) (tSort r)) +
+  var_nodes (Σ := Σ) Δ X (lift_core T).
 Proof.
   intros tX wX notProd coreX tT wT ch.
   pose proof (chain_lagree wfΣ hNorm hInj tX wX wT ch) as la.
-  depelim la; [cbn in notProd; discriminate notProd|].
+  depelim la; [cbn in notProd; discriminate notProd| |].
+  2:{ right. rw coreX in e.
+      exists i, u, u', args, args', mdecl, idecl, v.
+      exact (e, (e0, (d, (e1, (c, i0))))). }
+  left.
   match goal with hc : convSpec0 _ _ _  (lift_core _) _ (tSort _) |- _ =>
     rw coreX in hc; rename hc into coreConv end.
   match goal with |- context [lift_core ?V] => destruct V end;
@@ -332,12 +386,41 @@ Proof.
 Qed.
 
 Lemma deep_type_whnf_not_up {Γ A n S} :
-  (forall s0 s1 n', n <> nfUp s0 s1 n') -> deep_type_whnf Σ Γ A n S ->
+  (forall s0 s1 n', n <> nfUp s0 s1 n') -> nf_is_indV n = false ->
+  deep_type_whnf Σ Γ A n S ->
   lift_core A = A.
 Proof.
-  intros notUp cert. unfold deep_type_whnf in cert. depelim cert; try reflexivity.
+  intros notUp notV cert. unfold deep_type_whnf in cert. depelim cert; try reflexivity.
   - destruct A; try reflexivity. exfalso. eapply certified_whne_not_up; eassumption.
-  - exfalso. eapply notUp. reflexivity.
+  - exfalso. destruct nA; cbn in notV; try discriminate notV.
+    all: eapply notUp; reflexivity.
+Qed.
+
+Lemma deep_type_whnf_up_parts {Γ s s' A m S} :
+  deep_type_whnf Σ Γ (tUp s s' A) m S ->
+  ∑ nA, (m = nf_up s s' nA) × deep_type_whnf Σ Γ A nA s.
+Proof.
+  intros cert. unfold deep_type_whnf in cert. depelim cert.
+  all: try (exfalso; eapply certified_whne_not_up; eassumption).
+  eexists. split; [reflexivity|eassumption].
+Qed.
+
+(** A type whose form is that of a node of a movable cumulative block is
+    such a node, possibly under one stuck lift. *)
+Lemma deep_type_whnf_indV_node {Γ B i s mi ma S} :
+  deep_type_whnf Σ Γ B (nfIndV i s mi ma) S ->
+  (forall s0 s1 A, B <> tUp s0 s1 A) ->
+  ∑ u args md id v, (B = tInd i u args) × declared_inductive Σ i md id ×
+    (ind_var i md id = Some v).
+Proof.
+  intros cert notUp. unfold deep_type_whnf in cert.
+  remember (nfIndV i s mi ma) as m eqn:em. depelim cert; try discriminate em.
+  all: try (exfalso; eapply notUp; reflexivity).
+  - injection em as -> _ _ _. do 5 eexists. split; [reflexivity|]. split; eassumption.
+  - exfalso.
+    match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (normal_derivation_neutral_nf _ _ H) as hf end.
+    rewrite em in hf. cbn in hf. discriminate hf.
 Qed.
 
 Lemma normal_form_up_cases (m : normal_form) :
@@ -350,15 +433,22 @@ Proof.
 Qed.
 
 (** The core of a weak-head normal type carries the stripped form at the
-    core sort. *)
+    core sort, unless it is a node of a movable cumulative block, whose
+    form does not record the sort it was read at. *)
+Definition var_node (T : term) : Type :=
+  ∑ i u args md id v, (T = tInd i u args) × declared_inductive Σ i md id ×
+    (ind_var i md id = Some v).
+
 Lemma deep_type_whnf_lift_core {Γ B m S} :
   whnf Σ Γ B -> deep_type_whnf Σ Γ B m S ->
-  whnf Σ Γ (lift_core B) ×
-  deep_type_whnf Σ Γ (lift_core B) (nf_strip_up m) (nf_core_sort S m).
+  (whnf Σ Γ (lift_core B) ×
+   deep_type_whnf Σ Γ (lift_core B) (nf_strip_up m) (nf_core_sort S m)) +
+  var_node (lift_core B).
 Proof.
   intros wh cert.
   destruct (normal_form_up_cases m) as [[s0 [s1 [m' ->]]]|[notUp [strip core]]].
-  - destruct (deep_type_whnf_up_inv Σ Γ B s0 s1 m' S cert)
+  - left.
+    destruct (deep_type_whnf_up_inv Σ Γ B s0 s1 m' S cert)
       as [A [-> [_ [_ [_ [_ hA]]]]]].
     destruct (certified_whnf_up_body Σ Γ s0 s1 A wh) as [whA notUpA].
     cbn [lift_core nf_strip_up nf_core_sort].
@@ -366,17 +456,65 @@ Proof.
     + destruct (deep_type_whnf_up_inv Σ Γ A t0 t1 m'' s0 hA) as [A' [-> _]].
       cbn in notUpA. discriminate notUpA.
     + rw strip core. split; assumption.
-  - rw strip core (deep_type_whnf_not_up notUp cert). split; assumption.
+  - destruct (nf_is_indV m) eqn:isV.
+    + right. destruct m; try discriminate isV.
+      assert (plain : (forall s0 s1 A, B <> tUp s0 s1 A) -> var_node B)
+        by (intro notUpB;
+            destruct (deep_type_whnf_indV_node cert notUpB) as (u0 & a0 & md0 & id0 & v0 & h0);
+            exists name, u0, a0, md0, id0, v0; exact h0).
+      destruct B.
+      all: try (cbn [lift_core]; apply plain; intros ? ? ? e; discriminate e).
+      clear plain.
+      destruct (deep_type_whnf_up_parts cert) as [nA [e hA]].
+      symmetry in e. destruct (nf_up_indV_inv _ _ _ _ _ _ _ e) as [s2 [-> _]].
+      destruct (certified_whnf_up_body Σ Γ _ _ _ wh) as [whA notUpA].
+      cbn [lift_core].
+      assert (notUpB : forall t0 t1 A, B <> tUp t0 t1 A)
+        by (intros ? ? ? ->; cbn in notUpA; discriminate notUpA).
+      destruct (deep_type_whnf_indV_node hA notUpB) as (u0 & a0 & md0 & id0 & v0 & h0).
+      exists name, u0, a0, md0, id0, v0. exact h0.
+    + left. rw strip core (deep_type_whnf_not_up notUp isV cert). split; assumption.
+Qed.
+
+(** A core form never converts with a node of a movable cumulative block. *)
+Lemma core_conv_var_node_absurd {Γ Δ A n S T sA sT r} :
+  nf_el_core n = true -> deep_type_whnf Σ Γ A n S ->
+  whnf Σ Δ A -> whnf Σ Δ T ->
+  typing Σ Δ A (tSort sA) -> typing Σ Δ T (tSort sT) ->
+  convSpec0 typing Σ Δ A T (tSort r) ->
+  var_node T -> False.
+Proof.
+  intros core cert whA whT tA tT conv (i & u & args & md & id & v & -> & hd & hv).
+  pose proof (hInj Δ _ _ _ _ _ whT whA tT tA (conv_Sym _ _ _ _ _ _ conv)) as agree.
+  assert (same : forall md' id', declared_inductive Σ i md' id' ->
+    ind_var i md' id' = None -> False).
+  { intros md' id' hd' hv'. pose proof hd as hdg. pose proof hd' as hdg'.
+    unshelve eapply declared_inductive_to_gen in hdg, hdg'; tea.
+    destruct (PCUICGlobalEnv.declared_inductive_inj hdg hdg') as [hmd hid]. subst.
+    congruence. }
+  assert (node : forall u' args', A = tInd i u' args' -> False).
+  { intros u' args' ->.
+    destruct (deep_type_whnf_ind_var cert) as [md' [id' [hd' hf]]].
+    destruct n; try discriminate core; try contradiction.
+    exact (same _ _ hd' hf). }
+  destruct (deep_ind_agreement_left agree)
+    as [(u' & args' & ? & ? & e & _)|(u' & args' & ? & ? & ? & _ & _ & _ & _ & _ & _ & [e|[sb [s' e]]])].
+  - exact (node _ _ e).
+  - exact (node _ _ e).
+  - subst A. destruct (deep_type_whnf_up_parts cert) as [nA [-> _]].
+    destruct nA; discriminate core.
 Qed.
 
 Lemma deep_type_whnf_up_sorts {Γ T s s' nA S} :
   deep_type_whnf Σ Γ T (nfUp s s' nA) S -> normal_sort_eqb Σ s s' = false.
 Proof.
-  intro h. unfold deep_type_whnf in h. depelim h; try discriminate.
+  intro h. unfold deep_type_whnf in h. depelim h; try discriminate; try nf_up_absurd.
   all: try (exfalso; match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
     pose proof (normal_derivation_neutral_nf _ _ H) as hf;
     cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
   repeat match goal with H : nfUp _ _ _ = nfUp _ _ _ |- _ => injection H as ? ? ?; subst end.
+  repeat match goal with H : nfUp _ _ _ = nf_up _ _ _ |- _ =>
+    symmetry in H; destruct (nf_up_nfUp_inv _ _ _ _ _ _ H) as [[? [? ?]] _]; subst end.
   assumption.
 Qed.
 
@@ -396,6 +534,24 @@ Proof.
     cbn in noIntro. contradiction.
   - destruct (deep_type_whnf_up_inv Σ Γ A _ _ _ _ hA) as [A' [-> _]].
     cbn in noIntro. contradiction.
+  - destruct (deep_type_whnf_up_parts cert) as [nA' [e _]].
+    destruct (nf_up_nfUp_inv _ _ _ _ _ _ (eq_sym e)) as [[_ [_ ->]] hf].
+    discriminate hf.
+Qed.
+
+(** The form of a node of a movable cumulative block stores the sort the
+    type is read at. *)
+Lemma deep_type_whnf_indV_sort {Γ A i s0 mi ma S} :
+  deep_type_whnf Σ Γ A (nfIndV i s0 mi ma) S -> normal_sort_eqb Σ S s0 = true.
+Proof.
+  intro cert. unfold deep_type_whnf in cert.
+  remember (nfIndV i s0 mi ma) as m eqn:em. depelim cert; try discriminate em.
+  all: try (exfalso;
+    match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
+      pose proof (normal_derivation_neutral_nf _ _ H) as hf end;
+    rewrite em in hf; cbn in hf; discriminate hf).
+  - injection em as _ <- _ _. assumption.
+  - destruct (nf_up_indV_inv _ _ _ _ _ _ _ em) as [? [_ <-]]. assumption.
 Qed.
 
 Lemma nf_el_core_strip m : nf_el_core m = true ->
@@ -440,10 +596,13 @@ Proof.
               (normal_sort_eqb_trans _ _ _ _ hs hs'd)) in hcd.
         discriminate hcd.
       * destruct n; cbn in coreN'; try discriminate;
-          [|exfalso; eapply notUpN; reflexivity].
-        destruct (el_gen_prod_inv _ _ _ _ _ _ _ _ _ _ e)
-          as (sa' & sb' & a' & b' & em & _).
-        rw stripM' in em. subst m'. cbn in coreM'. discriminate coreM'.
+          try (exfalso; eapply notUpN; reflexivity).
+        -- destruct (el_gen_prod_inv _ _ _ _ _ _ _ _ _ _ e)
+             as (sa' & sb' & a' & b' & em & _).
+           rw stripM' in em. subst m'. cbn in coreM'. discriminate coreM'.
+        -- destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ e) as (sv & mv & av & em & _).
+           cbn [nf_strip_up] in em.
+           rw stripM' in em. subst m'. cbn in coreM'. discriminate coreM'.
   - destruct (normal_form_up_cases n) as [[a [b [n' ->]]]|[notUpN [stripN coreN]]].
     + destruct (deep_type_whnf_up_core whA hA0) as [coreN' [hab hsb]].
       cbn [el_gen] in e.
@@ -457,7 +616,14 @@ Proof.
       * rw (el_gen_generic _ _ _ _ _ _ coreN') stripM (coreM s') in e.
         apply andb_true_iff in e as [_ e]. exact e.
       * destruct n; cbn in coreN'; try discriminate;
-          [|exfalso; eapply notUpN; reflexivity].
+          try (exfalso; eapply notUpN; reflexivity);
+          [|destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ e) as (sv & mv & av & em & e1 & e2);
+            rw stripM in em; subst m; cbn [normal_form_eqb];
+            rw eqb_refl e1 e2;
+            rw (normal_sort_eqb_trans _ _ _ _
+                  (normal_sort_eqb_sym _ _ _ (deep_type_whnf_indV_sort hA0))
+                  (normal_sort_eqb_trans _ _ _ _ hs (deep_type_whnf_indV_sort hB0)));
+            reflexivity].
         destruct (el_gen_prod_inv _ _ _ _ _ _ _ _ _ _ e)
           as (sa' & sb' & a' & b' & em & _).
         rw stripM in em. subst m.
@@ -493,7 +659,19 @@ Theorem chain_el_comparison_complete_in (P : normal_form -> Type)
     deep_type_whnf Σ Γ A n s -> whnf Σ Δ A)
   (compP : forall Γ Δ A B n m s s' R, P n -> nf_el_core n = true ->
     normal_ctx_bridge Σ Γ Δ -> deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
-    convSpec0 typing Σ Γ  A B (tSort R) -> normal_form_eqb Σ n m = true) :
+    convSpec0 typing Σ Γ  A B (tSort R) -> normal_form_eqb Σ n m = true)
+  (* A node of a movable cumulative block: the oracle compares its
+     arguments, with the comparison at the smaller forms in hand. *)
+  (varP : forall i s0 mi ma, P (nfIndV i s0 mi ma) ->
+    (forall n', nf_size n' < nf_size (nfIndV i s0 mi ma) -> P n' ->
+      forall Γ Δ A B m s s',
+      normal_ctx_bridge Σ Γ Δ -> deep_type Σ Γ A n' s -> deep_type Σ Δ B m s' ->
+      Chain Σ Γ A B -> normal_type_el_eqb Σ s n' s' m = true) ->
+    forall Γ Δ A B m s s',
+      normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ -> whnf Σ Γ A -> whnf Σ Δ B ->
+      deep_type_whnf Σ Γ A (nfIndV i s0 mi ma) s -> deep_type_whnf Σ Δ B m s' ->
+      Chain Σ Γ A B ->
+      normal_type_el_eqb Σ s (nfIndV i s0 mi ma) s' m = true) :
   forall n, P n -> forall Γ Δ A B m s s',
     normal_ctx_bridge Σ Γ Δ -> deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
     Chain Σ Γ A B -> normal_type_el_eqb Σ s n s' m = true.
@@ -519,11 +697,14 @@ Proof.
     pose proof (deep_type_whnf_core_not_prod core hA0) as notProd.
     assert (notUp : forall s0 s1 n', n <> nfUp s0 s1 n').
     { intros s0 s1 n' e. subst n. discriminate core. }
-    pose proof (deep_type_whnf_not_up notUp hA0) as coreA0.
+    assert (notV : nf_is_indV n = false) by (destruct n; try discriminate core; reflexivity).
+    pose proof (deep_type_whnf_not_up notUp notV hA0) as coreA0.
     destruct (chain_core_right tyA0Δ whA0Δ notProd coreA0
       (deep_type_has_type Σ _ _ _ _ tB0) whB0 chΔ)
-      as [r [R [_ [_ conv]]]].
-    destruct (deep_type_whnf_lift_core whB0 hB0) as [whCore hCore].
+      as [[r [R [tC [wC conv]]]]|lifted];
+      [|exfalso; exact (deep_type_whnf_core_not_var core hA0 lifted)].
+    destruct (deep_type_whnf_lift_core whB0 hB0) as [[whCore hCore]|lifted];
+      [|exfalso; exact (core_conv_var_node_absurd core hA0 whA0Δ wC tyA0Δ tC conv lifted)].
     pose proof (deep_type_whnf_to_type Σ _ _ _ _ whCore hCore) as tCore.
     pose proof (normal_ctx_bridge_conv wfΣ bridge conv) as convΓ.
     pose proof (compP Γ Δ A0 (lift_core B0) n (nf_strip_up m) s
@@ -583,6 +764,11 @@ Proof.
       eapply (IH (nf_size _)); [|
         exact (P_up _ _ _ pn)|reflexivity|exact bridge|exact tA1|exact tB0|exact ch1].
       rw size; cbn [nf_size]; lia.
+    + (* A node of a movable cumulative block. *)
+      refine (varP _ _ _ _ pn _ Γ Δ A0 B0 m s s' bridge wfΔ whA0 whB0 hA0 hB0 ch0).
+      intros n' small pn' Γ' Δ' A' B' m' t t' bridge' hA' hB' ch'.
+      exact (IH (nf_size n') ltac:(rw size; exact small) n' pn' eq_refl
+        _ _ _ _ _ _ _ bridge' hA' hB' ch').
 Qed.
 
 (** The structural fragment closes the oracles by itself: its forms are
@@ -594,13 +780,14 @@ Theorem structural_chain_el_comparison_complete n :
     normal_ctx_bridge Σ Γ Δ -> deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
     Chain Σ Γ A B -> normal_type_el_eqb Σ s n s' m = true.
 Proof.
-  refine (chain_el_comparison_complete_in structural_type_form _ _ _ _ n).
+  refine (chain_el_comparison_complete_in structural_type_form _ _ _ _ _ n).
   - intros s s' n0 h. exfalso. inversion h.
   - intros r sa sb nA nB h. inversion h; subst. now split.
   - intros Γ Δ A n0 s h _ bridge _ cert.
     exact (deep_type_whnf_structural_head h cert Δ).
   - intros Γ Δ A B n0 m s s' R h core bridge hA hB conv.
     exact (structural_core_comparison_complete n0 h core Γ Δ A B m s s' R bridge hA hB conv).
+  - intros i s0 mi ma h. exfalso. inversion h.
 Qed.
 
 (** Strict comparison of a structural form along a conversion: the chain

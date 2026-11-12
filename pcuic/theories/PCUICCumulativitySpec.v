@@ -933,14 +933,165 @@ Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
     end && movable_tel (d.(decl_type) :: pre) tel
   end.
 
-Definition ind_movable (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
-  movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))).
+(** [is_rels k n args]: [args] are the [n] variables above the [k] most
+    recent ones, the outermost first. *)
+Fixpoint is_rels (k n : nat) (args : list term) : bool :=
+  match args, n with
+  | [], 0 => true
+  | tRel j :: args, S n => Nat.eqb j (k + n) && is_rels k n args
+  | _, _ => false
+  end.
+
+(** The block's own type at its parameters, under [k] fields. *)
+Definition own_occurrence (i : inductive) (mdecl : mutual_inductive_body) (k : nat)
+    (ty : term) : bool :=
+  match ty with
+  | tInd j uj args =>
+    eqb j i
+    && eqb uj (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))
+    && is_rels k #|mdecl.(ind_params)| args
+  | _ => false
+  end.
+
+(** A field whose type is an arity parameter applied to a term built from
+    earlier fields only, as the second field of a dependent pair: the
+    annotations of the application are those of the declared type of the
+    parameter (TO_REVIEW note 137). *)
+Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
+  match ty with
+  | tApp na sA sB (tRel jA) (tSort l) (tRel jP) x =>
+    closedn k x && closedu 0 x && Nat.leb k jP &&
+    match nth_error mdecl.(ind_params) (jP - k) with
+    | Some d =>
+      match d.(decl_type) with
+      | tProd na' sA' sB' (tRel j) (tSort l') =>
+        eqb na na' && eqb sA sA' && eqb sB sB' && eqb l l'
+        && Nat.eqb jA (k + ((jP - k) + 1 + j))
+        && Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+      | _ => false
+      end
+    | None => false
+    end
+  | _ => false
+  end.
+
+(** The type of a field that follows [k] fields.  [own] tells whether the
+    block's own type may occur: it may when the body has no index. *)
+Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (ty : term) : bool :=
+  (closedn k ty && closedu 0 ty)
+  || arity_field_ok mdecl k ty
+  || match ty with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => match d.(decl_type) with tSort _ => true | _ => false end
+       | None => false
+       end
+     | _ => own && own_occurrence i mdecl k ty
+     end.
+
+Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => field_ok own i mdecl k d.(decl_type)
+    | Some _ => false
+    end && fields_ok own i mdecl (S k) tel
+  end.
+
+(** An entry that [entry_chain] relates by a conversion. *)
+Definition other_entry (ty : term) : bool :=
+  match ty with
+  | tSort _ => false
+  | tProd _ _ _ (tRel _) (tSort _) => false
+  | _ => true
+  end.
+
+(** An index of a constructor's conclusion, under [k] fields: a term that
+    mentions neither a parameter nor a universe of the block, or a parameter
+    whose entry is related by a conversion. *)
+Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
+  (closedn k t && closedu 0 t)
+  || match t with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => other_entry d.(decl_type)
+       | None => false
+       end
+     | _ => false
+     end.
+
+(** A constructor whose fields and conclusion can be read at another node
+    of the block (TO_REVIEW note 130). *)
+Definition ctor_movable (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (cdecl : constructor_body) : bool :=
+  fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args))
+  && forallb (index_ok mdecl #|cdecl.(cstr_args)|) cdecl.(cstr_indices).
+
+(** The telescope is movable, every index is compared by a conversion, and
+    every constructor is movable.  The block's own type may be a field type
+    when the body has no index.  A body with primitive projections is not
+    movable: its projection nodes store an instance and parameters, and no
+    rule compares two such nodes across instances (TO_REVIEW note 131).  A
+    coinductive block is not movable: the constructor rule relates two
+    constructors whose parameters are not convertible, which the
+    injectivity assumed for coinductive constructors excludes (TO_REVIEW
+    note 134). *)
+Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) : bool :=
+  if eta_record idecl then false else
+  if isCoFinite mdecl.(ind_finite) then false else
+  match idecl.(ind_projs) with
+  | [] =>
+    movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
+    && forallb (fun d => other_entry d.(decl_type)) idecl.(ind_indices)
+    && forallb (ctor_movable (match idecl.(ind_indices) with [] => true | _ => false end)
+         i mdecl) idecl.(ind_ctors)
+  | _ :: _ => false
+  end.
+
+Lemma ind_movable_no_projs i mdecl idecl : ind_movable i mdecl idecl = true ->
+  idecl.(ind_projs) = [].
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|].
+  destruct (ind_projs idecl); [reflexivity|discriminate].
+Qed.
+
+(** A record with eta is not movable either: with no projection declared,
+    that is the block with one constructor, no index and no field, whose
+    values are compared by eta (TO_REVIEW note 131). *)
+Lemma ind_movable_no_eta i mdecl idecl : ind_movable i mdecl idecl = true ->
+  eta_record idecl = false.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|reflexivity].
+Qed.
+
+Lemma ind_movable_finite i mdecl idecl : ind_movable i mdecl idecl = true ->
+  isCoFinite mdecl.(ind_finite) = false.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|reflexivity].
+Qed.
+
+Lemma ind_movable_tel i mdecl idecl : ind_movable i mdecl idecl = true ->
+  movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) = true.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|].
+  destruct (ind_projs idecl); [|discriminate].
+  destruct (movable_tel _ _); [reflexivity|discriminate].
+Qed.
 
 (** The variance the conversion rules use: the declared one when the
-    telescope is movable, none otherwise. *)
-Definition ind_var (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    block is movable, none otherwise. *)
+Definition ind_var (i : inductive) (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
     : option (list Variance.t) :=
-  if ind_movable mdecl idecl then mdecl.(ind_variance) else None.
+  if ind_movable i mdecl idecl then mdecl.(ind_variance) else None.
 
 (** [up_shape a b]: [b] is [a], or [a] under one explicit lift.  It relates
     the arguments of the two nodes of [conv_up_Ind] (TO_REVIEW note 118). *)
@@ -1644,7 +1795,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
-    ind_movable mdecl idecl = true ->
+    ind_movable i mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -1656,11 +1807,12 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
     Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args) =s tInd i u' args' : tSort s'
 
-(* Two constructor nodes of a block with a variance, with the same fields:
-   the instance may move at the irrelevant positions and the parameters
-   are not compared (TO_REVIEW note 129).  Both nodes are typed by the
-   premises; the rule does not fire for a block without a variance. *)
-| conv_Construct_irr : forall i k u u' pars pars' fields mdecl idecl cdecl v,
+(* Two constructor nodes of a block with a variance: the instance may move
+   at the irrelevant positions and the parameters are not compared; the
+   fields are compared along the left node's telescope (TO_REVIEW notes 129
+   and 132).  Both nodes are typed at the type the rule concludes at; the
+   rule does not fire for a block without a variance. *)
+| conv_Construct_irr : forall i k u u' pars pars' fields fields' mdecl idecl cdecl v T,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
     mdecl.(ind_variance) = Some v ->
@@ -1669,12 +1821,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
     #|pars| = mdecl.(ind_npars) ->
     #|pars'| = mdecl.(ind_npars) ->
-    typing Σ Γ (tConstruct i k u (pars ++ fields))
-      (cstr_node_type i mdecl cdecl u' (pars' ++ fields)) ->
-    ctx_inst (typing Σ) Γ (pars' ++ fields)
-      (List.rev (cstr_telescope i mdecl cdecl u')) ->
-    Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields)
-        : cstr_node_type i mdecl cdecl u' (pars' ++ fields)
+    typing Σ Γ (tConstruct i k u (pars ++ fields)) T ->
+    typing Σ Γ (tConstruct i k u' (pars' ++ fields')) T ->
+    conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ
+      (pars ++ fields) (pars ++ fields')
+      (List.rev (cstr_telescope i mdecl cdecl u)) ->
+    Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields')
+        : T
 
 where " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : type_scope.
 Derive Signature for convSpec0.
@@ -2223,7 +2376,7 @@ Section ConvSpec0IndAll.
         All_local_env (lift_typing1 (typing Σ)) Γ ->
         declared_inductive Σ i mdecl idecl ->
         mdecl.(ind_variance) = Some v ->
-        ind_movable mdecl idecl = true ->
+        ind_movable i mdecl idecl = true ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -2236,7 +2389,7 @@ Section ConvSpec0IndAll.
         P Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s')) ->
 
     (* 44. conv_Construct_irr *)
-    (forall Γ i k u u' pars pars' fields mdecl idecl cdecl v,
+    (forall Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T,
         All_local_env (lift_typing1 (typing Σ)) Γ ->
         declared_constructor Σ (i, k) mdecl idecl cdecl ->
         mdecl.(ind_variance) = Some v ->
@@ -2245,12 +2398,12 @@ Section ConvSpec0IndAll.
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
         #|pars| = mdecl.(ind_npars) ->
         #|pars'| = mdecl.(ind_npars) ->
-        typing Σ Γ (tConstruct i k u (pars ++ fields))
-          (cstr_node_type i mdecl cdecl u' (pars' ++ fields)) ->
-        ctx_inst (typing Σ) Γ (pars' ++ fields)
-          (List.rev (cstr_telescope i mdecl cdecl u')) ->
-        P Γ (tConstruct i k u (pars ++ fields)) (tConstruct i k u' (pars' ++ fields))
-          (cstr_node_type i mdecl cdecl u' (pars' ++ fields))) ->
+        typing Σ Γ (tConstruct i k u (pars ++ fields)) T ->
+        typing Σ Γ (tConstruct i k u' (pars' ++ fields')) T ->
+        conv_ctx_inst (convP ) Γ (pars ++ fields) (pars ++ fields')
+          (List.rev (cstr_telescope i mdecl cdecl u)) ->
+        P Γ (tConstruct i k u (pars ++ fields)) (tConstruct i k u' (pars' ++ fields'))
+          T) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
@@ -2332,7 +2485,7 @@ Section ConvSpec0IndAll.
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
-      | i k u u' pars pars' fields mdecl idecl cdecl v Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ha (* 44 Construct_irr *)
+      | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2537,7 +2690,19 @@ Section ConvSpec0IndAll.
                         (HT , aux _ _ _ _ HT) Hs (Hf , aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
     (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He).
-    (* 44 *) - exact (XConstructIrr Γ i k u u' pars pars' fields mdecl idecl cdecl v Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ha).
+    (* 44 *) - refine (XConstructIrr Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
+                        Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' _).
+               { clear -Ha aux. revert Ha.
+                 generalize (pars ++ fields), (pars ++ fields'),
+                   (List.rev (cstr_telescope i mdecl cdecl u)).
+                 fix aux' 4. intros ? ? ? Hargs.
+                 destruct Hargs as [|na sd ty a a' inst inst' Δ r cc
+                                   |na sd b ty inst inst' Δ cc].
+                 { exact (conv_ctx_inst_nil _ _). }
+                 { exact (conv_ctx_inst_ass _ _ na sd ty a a' inst inst' _
+                            (r, aux _ _ _ _ r) (aux' _ _ _ cc)). }
+                 { exact (conv_ctx_inst_def _ _ na sd b ty inst inst' _
+                            (aux' _ _ _ cc)). } }
   Defined.
 
 End ConvSpec0IndAll.
@@ -3099,7 +3264,7 @@ Section ConvSpec0Rect.
         (Hw : All_local_env (lift_typing1 (typing Σ)) Γ)
         (Hd : declared_inductive Σ i mdecl idecl)
         (Hv : mdecl.(ind_variance) = Some v)
-        (Hm : ind_movable mdecl idecl = true)
+        (Hm : ind_movable i mdecl idecl = true)
         (Hu : consistent_instance_ext Σ mdecl.(ind_universes) u)
         (Hu' : consistent_instance_ext Σ mdecl.(ind_universes) u')
         (Hc : cmp_universe_instance_variance (eq_universe Σ) v u u')
@@ -3113,7 +3278,7 @@ Section ConvSpec0Rect.
                      Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He)) ->
 
     (* 44. conv_Construct_irr *)
-    (forall Γ i k u u' pars pars' fields mdecl idecl cdecl v
+    (forall Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
         (Hw : All_local_env (lift_typing1 (typing Σ)) Γ)
         (Hd : declared_constructor Σ (i, k) mdecl idecl cdecl)
         (Hv : mdecl.(ind_variance) = Some v)
@@ -3122,12 +3287,14 @@ Section ConvSpec0Rect.
         (Hc : cmp_universe_instance_variance (eq_universe Σ) v u u')
         (Hl : #|pars| = mdecl.(ind_npars))
         (Hl' : #|pars'| = mdecl.(ind_npars))
-        (Ht : typing Σ Γ (tConstruct i k u (pars ++ fields))
-          (cstr_node_type i mdecl cdecl u' (pars' ++ fields)))
-        (Ha : ctx_inst (typing Σ) Γ (pars' ++ fields)
-          (List.rev (cstr_telescope i mdecl cdecl u'))),
-        P _ _ _ _ (@conv_Construct_irr cf gc typing Σ Γ i k u u' pars pars' fields mdecl idecl cdecl v
-                     Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ha)) ->
+        (Ht : typing Σ Γ (tConstruct i k u (pars ++ fields)) T)
+        (Ht' : typing Σ Γ (tConstruct i k u' (pars' ++ fields')) T)
+        (Ha : conv_ctx_inst (fun Δ t u A => convS Δ  t u A) Γ
+                (pars ++ fields) (pars ++ fields')
+                (List.rev (cstr_telescope i mdecl cdecl u))),
+        conv_ctx_inst_dep PConv _ _ _ Ha ->
+        P _ _ _ _ (@conv_Construct_irr cf gc typing Σ Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
+                     Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha)) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
@@ -3202,7 +3369,7 @@ Section ConvSpec0Rect.
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
-      | i k u u' pars pars' fields mdecl idecl cdecl v Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ha (* 44 Construct_irr *)
+      | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3400,7 +3567,19 @@ Section ConvSpec0Rect.
                         (aux _ _ _ _ HT) (aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
     (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He).
-    (* 44 *) - exact (XConstructIrr Γ i k u u' pars pars' fields mdecl idecl cdecl v Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ha).
+    (* 44 *) - refine (XConstructIrr Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
+                        Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha _).
+               { clear -Ha aux. revert Ha.
+                 generalize (pars ++ fields), (pars ++ fields'),
+                   (List.rev (cstr_telescope i mdecl cdecl u)).
+                 fix aux' 4. intros ? ? ? Hargs.
+                 destruct Hargs as [|na sd ty a a' inst inst' Δ r cc
+                                   |na sd b ty inst inst' Δ cc].
+                 { exact (conv_ctx_inst_dep_nil _). }
+                 { exact (conv_ctx_inst_dep_ass _ na sd ty a a' inst inst' _
+                            r cc (aux _ _ _ _ r) (aux' _ _ _ cc)). }
+                 { exact (conv_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
+                            (aux' _ _ _ cc)). } }
   Defined.
 
 End ConvSpec0Rect.

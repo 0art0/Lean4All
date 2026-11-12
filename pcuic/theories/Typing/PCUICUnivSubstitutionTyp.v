@@ -1382,17 +1382,16 @@ Proof using All.
       { refine (eq_sort_subst_instance _ _ u _ _ _ _); [now eapply consistent_instance_valid_constraints with (Σ := Σ.1) (φ := Σ.2)|eassumption]. }
       change (((ind_sort idecl)@[ui'])@[u]) with (subst_instance_sort u (subst_instance_sort ui' (ind_sort idecl))) in h.
       rw subst_instance_univ_two in h. exact h.
-  (* C44. conv_Construct_irr.  As [type_Construct] on the right node. *)
-  - intros Γ i k ui ui' pars pars' fields mdecl idecl cdecl v wfΓ hdecl hv cup cup'
-      hcmp hl hl' ht iht ha u univs cu.
-    have iht' := iht _ _ cu.
-    rw subst_instance_cstr_node_type in iht'.
-    rw subst_instance_cstr_node_type.
+  (* C44. conv_Construct_irr.  The two typings by induction, the walk as
+     for [conv_Construct]. *)
+  - intros Γ i k ui ui' pars pars' fields fields' mdecl idecl cdecl v T wfΓ hdecl hv
+      cup cup' hcmp hl hl' ht iht ht' iht' ha u univs cu.
+    have ih1 := iht _ _ cu. have ih2 := iht' _ _ cu.
     change ((tConstruct i k ui (pars ++ fields))@[u])
       with (tConstruct i k ui@[u] (map (subst_instance u) (pars ++ fields))) in *.
-    change ((tConstruct i k ui' (pars' ++ fields))@[u])
-      with (tConstruct i k ui'@[u] (map (subst_instance u) (pars' ++ fields))).
-    rw !map_app in iht' |- *.
+    change ((tConstruct i k ui' (pars' ++ fields'))@[u])
+      with (tConstruct i k ui'@[u] (map (subst_instance u) (pars' ++ fields'))) in *.
+    rw !map_app in ih1, ih2 |- *.
     eapply conv_Construct_irr.
     + exact (wfl_su wfΓ cu).
     + exact hdecl.
@@ -1402,9 +1401,10 @@ Proof using All.
     + exact (cuiv_su hcmp cu).
     + now len.
     + now len.
-    + exact iht'.
-    + pose proof (c := ctx_inst_su ha cu).
-      rw -rev_subst_instance subst_instance_cstr_telescope map_app in c. exact c.
+    + exact ih1.
+    + exact ih2.
+    + pose proof (c := conv_ctx_inst_su ha cu).
+      rw -rev_subst_instance subst_instance_cstr_telescope !map_app in c. exact c.
 Qed.
 
 (** ** The convenient corollaries *)

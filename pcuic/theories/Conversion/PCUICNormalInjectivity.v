@@ -126,7 +126,7 @@ Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : gl
     one stuck lift ([conv_up_Ind]).  Blocks with no variance have [dtca_Ind] only. *)
 | dtca_Ind_irr i u u' args args' mdecl idecl v A B :
     declared_inductive Σ i mdecl idecl ->
-    ind_var mdecl idecl = Some v ->
+    ind_var i mdecl idecl = Some v ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -601,7 +601,7 @@ Definition ind_agreement_irr {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) Γ i u args Y : Type :=
   ∑ u' args' mdecl idecl v,
     declared_inductive Σ i mdecl idecl ×
-      (ind_var mdecl idecl = Some v) ×
+      (ind_var i mdecl idecl = Some v) ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
       consistent_instance_ext Σ mdecl.(ind_universes) u' ×
       cmp_universe_instance_variance (eq_universe Σ) v u u' ×
@@ -708,7 +708,7 @@ Definition ind_injective_eq Γ i u u' args args' : Type :=
 Definition ind_injective_irr Γ i u u' args args' : Type :=
   ∑ mdecl idecl v,
     declared_inductive Σ i mdecl idecl ×
-      (ind_var mdecl idecl = Some v) ×
+      (ind_var i mdecl idecl = Some v) ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
       consistent_instance_ext Σ mdecl.(ind_universes) u' ×
       cmp_universe_instance_variance (eq_universe Σ) v u u' ×

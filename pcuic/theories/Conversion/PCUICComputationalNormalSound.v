@@ -15,8 +15,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICAstUtils PCUICCas
   PCUICProjectionConversion PCUICSubstitution PCUICWeakeningTyp PCUICSigmaCalculus PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv
   PCUICDeepNormal PCUICNormalFormEquality PCUICNormalSound
-  PCUICNormalInjectivity PCUICQuotReductRetyping PCUICChainCollapse.
+  PCUICNormalInjectivity PCUICQuotReductRetyping PCUICChainCollapse PCUICFieldRetyping.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
+From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -55,15 +56,32 @@ Qed.
 (** Two types of one term that are applied inductives convert at the first
     one's sort: the chain [typing_unique] gives collapses
     ([chain_ind_collapse]). *)
-Lemma typing_ind_types_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+Lemma chain_ind_agree {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
-    {Γ t i u l i' u' l' s} :
-  typing Σ Γ t (tInd i u l) -> typing Σ Γ t (tInd i' u' l') ->
-  typing Σ Γ (tInd i u l) (tSort s) ->
-  convSpec0 typing Σ Γ  (tInd i u l) (tInd i' u' l') (tSort s).
+    {Γ i u u' l l' s s'} :
+  typing Σ Γ (tInd i u l) (tSort s) -> typing Σ Γ (tInd i u' l') (tSort s') ->
+  Chain Σ Γ (tInd i u l) (tInd i u' l') ->
+  ind_injective_eq (Σ := Σ) Γ i u u' l l' + ind_injective_irr (Σ := Σ) Γ i u u' l l'.
 Proof.
-  intros ht ht' hA.
-  exact (chain_ind_collapse wfΣ hNorm hInj hA (typing_unique wfΣ _ _ _ _ ht ht')).
+  intros hA hB ch.
+  destruct (chain_ind_collapse wfΣ hNorm hInj hA ch) as [c|vn].
+  - exact (type_ctor_inj_ind_injective hInj Γ i u u' l l' s s' s hA hB c).
+  - right.
+    destruct vn as (i0 & u0 & u0' & a & a' & md & id & v & e & e' & hd & hv & hc & hch).
+    noconf e. noconf e'.
+    destruct (PCUICAlphaAdmissible.inversion_tInd hA) as (md1 & id1 & _ & hd1 & cu1 & _).
+    destruct (PCUICAlphaAdmissible.inversion_tInd hB) as (md2 & id2 & _ & hd2 & cu2 & _).
+    assert (md1 = md /\ id1 = id) as [-> ->].
+    { pose proof hd1 as hg'. pose proof hd as hg.
+      unshelve eapply declared_inductive_to_gen in hg; tea.
+      unshelve eapply declared_inductive_to_gen in hg'; tea.
+      pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+    assert (md2 = md /\ id2 = id) as [-> ->].
+    { pose proof hd2 as hg'. pose proof hd as hg.
+      unshelve eapply declared_inductive_to_gen in hg; tea.
+      unshelve eapply declared_inductive_to_gen in hg'; tea.
+      pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+    exists md, id, v. exact (hd, (hv, (cu1, (cu2, (hc, hch))))).
 Qed.
 
 Definition atomic_whnf_origin (j : normalization_judgment) : Type :=
@@ -80,6 +98,7 @@ Proof.
     try exact tt; try (intros atom ea; discriminate ea);
     try (intros atom ea; inversion ea; reflexivity); try assumption.
   all: try (rw read_normal_instance_encode; intros a ea; now inversion ea).
+  all: intros atom ea; destruct nA; discriminate ea.
 Qed.
 
 Theorem deep_normal_whnf_atomic_comparison_sound {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -773,6 +792,137 @@ Proof.
   reflexivity.
 Qed.
 
+(** ** The constructor of a redex, seen at the node its observer names
+
+    A constructor typed at a node [tInd i u' (pars' ++ idx')] was built at a
+    node of its own, [tInd i u (firstn n args ++ _)], and the two agree
+    ([chain_ind_agree]).  Where they agree up to conversion the parameters
+    convert and [conv_Construct] aligns the constructor; in a cumulative block
+    they agree up to the chain of TO_REVIEW 128, and the alignment is
+    [conv_Construct_irr] over the retyped fields ([ctor_align_parts]). *)
+Lemma ctor_node_align {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+    {Σ : global_env_ext} (wfΣ : wf Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
+    {Γ i k u args mdecl idecl cdecl u' pars' idx'} :
+  declared_constructor Σ (i, k) mdecl idecl cdecl ->
+  #|pars'| = context_assumptions mdecl.(ind_params) ->
+  context_assumptions mdecl.(ind_params) <= #|args| ->
+  typing Σ Γ (tConstruct i k u args) (tInd i u' (pars' ++ idx')) ->
+  let n := context_assumptions mdecl.(ind_params) in
+  let nidx := cstr_node_indices i mdecl cdecl u' (pars' ++ List.skipn n args) in
+  convSpec0 typing Σ Γ (tConstruct i k u args)
+    (tConstruct i k u' (pars' ++ List.skipn n args)) (tInd i u' (pars' ++ idx'))
+  × typing Σ Γ (tConstruct i k u' (pars' ++ List.skipn n args))
+      (tInd i u' (pars' ++ nidx))
+  × All2 (retypable_conv Σ Γ) (pars' ++ idx') (pars' ++ nidx).
+Proof.
+  intros hdc hnp hnargs hc n nidx. subst nidx.
+  pose proof (proj1 hdc) as hd.
+  destruct (typing_principal hc) as [A [hhead [hA ch]]].
+  assert (eA : A = cstr_node_type i mdecl cdecl u args)
+    by exact (head_type_unique wfΣ hhead
+      (head_Construct Σ Γ i k u args mdecl idecl cdecl hdc)).
+  rw eA in hA. rw eA in ch. clear eA hhead.
+  pose proof (annotated_typing_boundary hA) as [rA hAs].
+  pose proof (annotated_typing_boundary hc) as [rI hI].
+  change (cstr_node_type i mdecl cdecl u args)
+    with (tInd i u (List.firstn n args ++ cstr_node_indices i mdecl cdecl u args))
+    in hAs, ch.
+  destruct (PCUICAlphaAdmissible.inversion_tInd hI) as (md2 & id2 & hw & hd2 & cup & hwI).
+  assert (md2 = mdecl /\ id2 = idecl) as [-> ->].
+  { pose proof hd2 as hg'. pose proof hd as hg.
+    unshelve eapply declared_inductive_to_gen in hg; tea.
+    unshelve eapply declared_inductive_to_gen in hg'; tea.
+    pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+  destruct (PCUICAlphaAdmissible.inversion_tInd hAs) as (md1 & id1 & _ & hd1 & cu0 & hwA).
+  assert (md1 = mdecl /\ id1 = idecl) as [-> ->].
+  { pose proof hd1 as hg'. pose proof hd as hg.
+    unshelve eapply declared_inductive_to_gen in hg; tea.
+    unshelve eapply declared_inductive_to_gen in hg'; tea.
+    pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+  clear hd1 hd2.
+  assert (hfn : #|List.firstn n args| = n) by (rw length_firstn; lia).
+  pose proof (constructor_telescope_typing wfΣ hdc hc) as htel.
+  destruct (chain_ind_agree wfΣ hNorm hInj hAs hI ch) as [ag|ag].
+  - destruct ag as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
+    pose proof (conv_ctx_inst_All2_retypable wfΣ cw) as ha0.
+    assert (heqp : #|List.firstn n args| = #|pars'|) by lia.
+    destruct (All2_app_inv _ _ _ _ _ _ _ heqp ha0) as [hapar haidx].
+    pose proof (All2_app _ _ _ _ _ _ _ hapar
+      (All2_retypable_refl (Σ := Σ) (Γ := Γ) (List.skipn n args))) as ha'.
+    rw firstn_skipn in ha'.
+    pose proof (conv_ctx_inst_of_All2 htel ha') as hcw.
+    assert (hal : convSpec0 typing Σ Γ (tConstruct i k u args)
+        (tConstruct i k u' (pars' ++ List.skipn n args))
+        (tInd i u' (pars' ++ idx'))).
+    { eapply conversion_retype; [exact wfΣ| |exact hc].
+      eapply conv_Construct;
+        [exact hw|exact hdc|exact cu0|exact cup|exact ce|exact hcw]. }
+    pose proof (conv_typing wfΣ _ _ _ _ hal).2 as hc'.
+    destruct (typing_principal hc') as [A2 [hhead2 [hA2 ch2]]].
+    assert (eA2 : A2 = cstr_node_type i mdecl cdecl u' (pars' ++ List.skipn n args))
+      by exact (head_type_unique wfΣ hhead2
+        (head_Construct Σ Γ i k u' (pars' ++ List.skipn n args) mdecl idecl cdecl hdc)).
+    rw eA2 in hA2.
+    rw (cstr_node_type_aligned i mdecl cdecl u' pars' (List.skipn n args) hnp) in hA2.
+    pose proof (annotated_typing_boundary hA2) as [rB hBs].
+    split; [exact hal|]. split; [exact hA2|].
+    apply All2_app; [apply All2_retypable_refl|].
+    destruct (chain_ind_agree wfΣ hNorm hInj hI hBs
+      (typing_unique wfΣ _ _ _ _ hc' hA2)) as [ag2|ag2].
+    + destruct ag2 as [md3 [id3 [hd3 [_ [_ [_ cw2]]]]]].
+      pose proof (conv_ctx_inst_All2_retypable wfΣ cw2) as ha2.
+      exact (All2_app_inv _ _ _ _ _ _ _ eq_refl ha2).2.
+    + destruct ag2 as (md3 & id3 & v & hd3 & hv & _ & _ & _ & hch).
+      assert (md3 = mdecl /\ id3 = idecl) as [-> ->].
+      { pose proof hd3 as hg'. pose proof hd as hg.
+        unshelve eapply declared_inductive_to_gen in hg; tea.
+        unshelve eapply declared_inductive_to_gen in hg'; tea.
+        pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+      pose proof (ind_var_no_let wfΣ _ _ _ _ hv) as hnl.
+      assert (hl' : #|pars'| = #|mdecl.(ind_params)|) by lia.
+      exact (node_indices_conv hl' hl' hch (ind_var_other_indices wfΣ _ _ _ _ hv)).
+  - destruct ag as (md1 & id1 & v & hd1 & hv & _ & _ & hcv & hch).
+    assert (md1 = mdecl /\ id1 = idecl) as [-> ->].
+    { pose proof hd1 as hg'. pose proof hd as hg.
+      unshelve eapply declared_inductive_to_gen in hg; tea.
+      unshelve eapply declared_inductive_to_gen in hg'; tea.
+      pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+    pose proof (ind_var_no_let wfΣ _ _ _ _ hv) as hnl.
+    pose proof (firstn_skipn n args) as ea.
+    set (pars := List.firstn n args) in *. set (fields := List.skipn n args) in *.
+    assert (hl : #|pars| = #|mdecl.(ind_params)|) by lia.
+    assert (hl' : #|pars'| = #|mdecl.(ind_params)|) by lia.
+    rewrite -ea in htel, hch, ch, hwA, hc |- *.
+    assert (hp : ctx_inst (typing Σ) Γ pars'
+        (List.rev (subst_instance u' mdecl.(ind_params)))).
+    { pose proof hwI as h0.
+      rewrite /ind_telescope subst_instance_app_ctx /app_context rev_app_distr in h0.
+      destruct (PCUICCtxInst.ctx_inst_app_inv h0) as [dom _].
+      rewrite context_assumptions_rev context_assumptions_subst_instance in dom.
+      rewrite firstn_app_left in dom; [lia|]. exact dom. }
+    pose proof (All_app (ctx_inst_All hwA)).2 as hty.
+    destruct (ctor_align_parts wfΣ hw hdc hv cu0 cup hl hl' hch ch hp htel hty)
+      as [hwalk [hA2 hidx]].
+    assert (hall : All2 (retypable_conv Σ Γ) (pars' ++ idx')
+        (pars' ++ cstr_node_indices i mdecl cdecl u' (pars' ++ fields)))
+      by (apply All2_app; [apply All2_retypable_refl|exact hidx]).
+    split; [|split; [exact hA2|exact hall]].
+    assert (hcI : convSpec0 typing Σ Γ (tInd i u' (pars' ++ idx'))
+        (tInd i u' (pars' ++ cstr_node_indices i mdecl cdecl u' (pars' ++ fields)))
+        (tSort (idecl.(ind_sort)@[u']))).
+    { eapply conv_Ind; [exact hw|exact hd|exact cup|exact cup|reflexivity
+        |exact (conv_ctx_inst_of_All2 hwI hall)]. }
+    assert (hvar : mdecl.(ind_variance) = Some v).
+    { unfold ind_var in hv. destruct (ind_movable i mdecl idecl); [exact hv|discriminate]. }
+    pose proof (on_declared_inductive hd) as [oi _].
+    eapply conv_Construct_irr with (v := v);
+      [exact hw|exact hdc|exact hvar|exact cu0|exact cup|exact hcv
+      |rw -(onNpars oi); lia|rw -(onNpars oi); lia|exact hc| |].
+    + eapply type_Conv; [exact hA2|exact (conv_typing wfΣ _ _ _ _ hcI).1|].
+      apply conv_Sym. exact hcI.
+    + exact (conv_ctx_inst_of_All2 htel (All2_retypable_refl (Σ := Σ) (Γ := Γ) _)).
+Qed.
+
 (** Projection of a constructor whose parameters are only CONVERTIBLE to the
     node's, which is all a well-typed redex gives: the general case of
     [proj_step_comparison_sound].  The constructor's parameters are aligned with
@@ -797,42 +947,22 @@ Proof.
   pose proof (declared_projection_constructor' hd) as hdc.
   pose proof (constructor_instance_consistent hdc hc) as cu'.
   set (n := context_assumptions md.(ind_params)).
-  (* the constructor's own node type, read off its principal typing *)
-  destruct (typing_principal hc) as [A [hhead [hA ch]]].
-  assert (eA : A = tInd p.(proj_ind) u' (List.firstn n args)).
-  { rw (head_type_unique wfΣ hhead
-      (head_Construct Σ Γ p.(proj_ind) 0 u' args md id cd hdc)).
-    rw /cstr_node_type /cstr_node_indices (record_cstr_indices_nil wfΣ hd) /=
-      app_nil_r. reflexivity. }
-  rw eA in hA. rw eA in ch.
-  pose proof (annotated_typing_boundary hA) as [rA hAs].
-  pose proof (annotated_typing_boundary hc) as [rI hI].
-  pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [DeepTypeCtorInjStatement] compares the two argument lists along the declared telescope *)
-  destruct (type_ctor_inj_ind_injective hInj Γ p.(proj_ind) u' u
-    (List.firstn n args) pars rA rI rA hAs hI ccmp)
-    as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
-  pose proof (conv_ctx_inst_All2_retypable wfΣ cw) as ha.
-  pose proof (All2_app _ _ _ _ _ _ _ ha
-    (All2_retypable_refl (Σ := Σ) (Γ := Γ) (List.skipn n args))) as ha'.
-  rw firstn_skipn in ha'.
-  pose proof (conv_ctx_inst_of_All2 (constructor_telescope_typing wfΣ hdc hc)
-    ha') as hcw.
-  assert (hal : convSpec0 typing Σ Γ  (tConstruct p.(proj_ind) 0 u' args)
-      (tConstruct p.(proj_ind) 0 u (pars ++ List.skipn n args))
-      (tInd p.(proj_ind) u pars)).
-  { eapply conversion_retype; [exact wfΣ| |exact hc].
-    eapply conv_Construct;
-      [exact (typing_wf_local hc)|exact hdc|exact cu'|exact cu| |exact hcw].
-    apply (normal_instance_eqb_spec Σ). exact (normal_form_eqb_sym Σ _ _ eu). }
-  pose proof (projection_scrutinee_comparison_sound wfΣ ht
-    (fun B hB => conversion_retype wfΣ hal hB)) as hscr.
-  (* the aligned redex satisfies the equation, and reduces to the same term *)
   assert (enpars : #|pars| = p.(proj_npars))
     by (rw hlen; exact (proj2 (proj2 hd))).
   assert (en : n = p.(proj_npars)).
   { pose proof (on_declared_inductive (proj1 hdc)) as [oi _].
     rw /n (onNpars oi). exact (proj2 (proj2 hd)). }
+  assert (hnargs : n <= #|args|).
+  { pose proof (nth_error_Some_length e). lia. }
+  (* align the constructor with the node the projection names *)
+  assert (hc0 : typing Σ Γ (tConstruct p.(proj_ind) 0 u' args)
+      (tInd p.(proj_ind) u (pars ++ []))) by (rw app_nil_r; exact hc).
+  destruct (ctor_node_align wfΣ hNorm hInj hdc (eq_trans enpars (eq_sym en))
+    hnargs hc0) as [hal _].
+  fold n in hal. rw app_nil_r in hal.
+  pose proof (projection_scrutinee_comparison_sound wfΣ ht
+    (fun B hB => conversion_retype wfΣ hal hB)) as hscr.
+  (* the aligned redex satisfies the equation, and reduces to the same term *)
   assert (e' : nth_error (pars ++ List.skipn n args)
       (p.(proj_npars) + p.(proj_arg)) = Some arg).
   { rw en (nth_error_parameters_free p.(proj_npars) p.(proj_arg) pars args enpars).
@@ -863,12 +993,11 @@ Theorem iota_step_comparison_injective {cf : checker_flags} {gc : GuardChecker} 
   idecl.(ind_relevance) = Relevant ->
   nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true ->
   typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
   convSpec0 typing Σ Γ  (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br) T.
 Proof.
-  intros hd hrel hbr hlen eu ht.
+  intros hd hrel hbr hlen ht.
   destruct (annotated_case_parts ht) as [ps [md [id [hdi [hp [hc [hs hb]]]]]]].
   assert (md = mdecl /\ id = idecl) as [-> ->].
   { pose proof hdi as hg'. pose proof hd as hg.
@@ -882,25 +1011,6 @@ Proof.
     unshelve eapply declared_inductive_to_gen in hg'; tea.
     pose proof (declared_inductive_inj hg' hg). intuition congruence. }
   set (n := context_assumptions mdecl.(ind_params)).
-  (* the constructor's own node type, read off its principal typing *)
-  destruct (typing_principal hc) as [A [hhead [hA ch]]].
-  assert (eA : A = cstr_node_type ci.(ci_ind) mdecl cdecl u args)
-    by exact (head_type_unique wfΣ hhead
-      (head_Construct Σ Γ ci.(ci_ind) k u args mdecl idecl cdecl hdc)).
-  rw eA in hA. rw eA in ch.
-  pose proof (annotated_typing_boundary hA) as [rA hAs].
-  pose proof (annotated_typing_boundary hc) as [rI hI].
-  assert (eC : cstr_node_type ci.(ci_ind) mdecl cdecl u args
-    = tInd ci.(ci_ind) u (List.firstn n args
-        ++ cstr_node_indices ci.(ci_ind) mdecl cdecl u args)) by reflexivity.
-  rw eC in hAs. rw eC in ch.
-  pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [DeepTypeCtorInjStatement] compares the constructor's parameters with the predicate's *)
-  destruct (type_ctor_inj_ind_injective hInj Γ ci.(ci_ind) u p.(puinst)
-    (List.firstn n args ++ cstr_node_indices ci.(ci_ind) mdecl cdecl u args)
-    (p.(pparams) ++ p.(pindices)) rA rI rA hAs hI ccmp)
-    as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
-  pose proof (conv_ctx_inst_All2_retypable wfΣ cw) as ha0.
   assert (hnp : #|p.(pparams)| = n).
   { destruct hs as [enpars wfpr _ _ _ _ _ _ _ _ _ _].
     pose proof (on_declared_inductive hd) as [oi _].
@@ -909,53 +1019,17 @@ Proof.
   { pose proof hs as hs0. destruct hs0 as [enpars _ _ _ _ _ _ _ _ _ _ _].
     pose proof (on_declared_inductive hd) as [oi _].
     rw /n (onNpars oi) enpars. lia. }
-  assert (hfn : #|List.firstn n args| = n) by (rw length_firstn; lia).
-  assert (heqp : #|List.firstn n args| = #|p.(pparams)|)
-    by (rw hfn hnp; reflexivity).
-  destruct (All2_app_inv _ _ _ _ _ _ _ heqp ha0) as [hapar haidx].
   assert (cup : consistent_instance_ext Σ mdecl.(ind_universes) p.(puinst))
     by (destruct hs; assumption).
-  (* align the constructor's parameters with the predicate's *)
-  pose proof (All2_app _ _ _ _ _ _ _ hapar
-    (All2_retypable_refl (Σ := Σ) (Γ := Γ) (List.skipn n args))) as ha'.
-  rw firstn_skipn in ha'.
-  pose proof (conv_ctx_inst_of_All2
-    (constructor_telescope_typing wfΣ hdc hc) ha') as hcw.
-  assert (hal : convSpec0 typing Σ Γ  (tConstruct ci.(ci_ind) k u args)
-      (tConstruct ci.(ci_ind) k p.(puinst) (p.(pparams) ++ List.skipn n args))
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))).
-  { eapply conversion_retype; [exact wfΣ| |exact hc].
-    eapply conv_Construct;
-      [exact (typing_wf_local hc)|exact hdc|exact cu0|exact cup|exact ce
-      |exact hcw]. }
+  (* align the constructor with the predicate's node *)
+  destruct (ctor_node_align wfΣ hNorm hInj hdc hnp hnargs hc) as [hal [hA2 ha2]].
+  fold n in hal, hA2, ha2.
+  pose proof (annotated_typing_boundary hc) as [rI hI].
   pose proof (conv_typing wfΣ _  _ _ _ hal).2 as hc'.
-  destruct (typing_principal hc') as [A2 [hhead2 [hA2 ch2]]].
-  assert (eA2 : A2 = cstr_node_type ci.(ci_ind) mdecl cdecl p.(puinst)
-      (p.(pparams) ++ List.skipn n args))
-    by exact (head_type_unique wfΣ hhead2
-      (head_Construct Σ Γ ci.(ci_ind) k p.(puinst)
-        (p.(pparams) ++ List.skipn n args) mdecl idecl cdecl hdc)).
-  rw eA2 in hA2.
-  rw (cstr_node_type_aligned ci.(ci_ind) mdecl cdecl p.(puinst) p.(pparams)
-    (List.skipn n args) hnp) in hA2.
   pose proof (annotated_typing_boundary hA2) as [rB hBs].
-  pose proof (typing_ind_types_comparison wfΣ hNorm hInj hc' hA2 hI) as ccmp2.
-  clear hhead eA ch hA eC hAs ccmp cw ha0 heqp hapar ha' hcw hhead2 ch2 eA2
-    hfn hnargs.
-  clear A A2 md1 id1 hd1 cu1 cu2 rA.
-  (* the predicate's indices, aligned with the ones the aligned node computes *)
   set (nidx := cstr_node_indices ci.(ci_ind) mdecl cdecl p.(puinst)
-    (p.(pparams) ++ List.skipn n args)).
-  destruct (type_ctor_inj_ind_injective hInj Γ ci.(ci_ind) p.(puinst) p.(puinst)
-    (p.(pparams) ++ p.(pindices)) (p.(pparams) ++ nidx) rI rB rI hI hBs ccmp2)
-    as [md2 [id2 [hd2 [cu3 [cu4 [ce2 cw2]]]]]].
-  assert (md2 = mdecl /\ id2 = idecl) as [-> ->].
-  { pose proof hd2 as hg'. pose proof hd as hg.
-    unshelve eapply declared_inductive_to_gen in hg; tea.
-    unshelve eapply declared_inductive_to_gen in hg'; tea.
-    pose proof (declared_inductive_inj hg' hg). intuition congruence. }
+    (p.(pparams) ++ List.skipn n args)) in *.
   pose proof (typing_wf_local hc) as hw.
-  pose proof (conv_ctx_inst_All2_retypable wfΣ cw2) as ha2.
   destruct (All2_app_inv _ _ _ _ _ _ _
     (eq_refl : #|p.(pparams)| = #|p.(pparams)|) ha2) as [hapar2 haidx2].
   pose proof hs as hs0.
@@ -966,7 +1040,7 @@ Proof.
     rw /n (onNpars oi). exact enpars. }
   pose proof (conv_ctx_inst_subslet (conv_boundary_ind_telescope hw hd cup).1
     (conv_ctx_inst_typed_of_All2 wfΣ indinst ha2)) as [indinst' _].
-  clear haidx hdi eqindices cu3 cu4 hd2 ce2 ha2 hapar2 ccmp2 cw2.
+  clear hdi eqindices ha2 hapar2.
   (* only [pindices] changes, so the predicate context and the motive stay *)
   set (p' := mk_predicate p.(pparams) nidx p.(psort) p.(puinst) p.(pcontext)
     p.(preturn)).
@@ -1382,10 +1456,14 @@ Lemma arity_concl_ind_head {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
   j.(inductive_mind) = kn.
 Proof.
   induction n as [|n ih]; intros Γ A' j u l r r' ha hA hI ch; depelim ha.
-  - pose proof (chain_ind_collapse wfΣ hNorm hInj hI ch) as hc.
-    rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
-  - pose proof (chain_ind_collapse wfΣ hNorm hInj hI ch) as hc.
-    rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
+  - destruct (chain_ind_collapse wfΣ hNorm hInj hI ch) as [hc|vn].
+    + rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
+    + destruct vn as (i0 & u1 & u1' & a & a' & md & id & v & ev & ev' & _).
+      noconf ev. noconf ev'. eassumption.
+  - destruct (chain_ind_collapse wfΣ hNorm hInj hI ch) as [hc|vn].
+    + rw (type_ctor_inj_ind_same hInj Γ j _ u _ l _ r' r r' hI hA hc). eassumption.
+    + destruct vn as (i0 & u1 & u1' & a & a' & md & id & v & ev & ev' & _).
+      noconf ev. noconf ev'. eassumption.
   - exfalso. exact (chain_ind_prod_absurd wfΣ hNorm hInj hI ch).
   - match goal with
     | hd : arity_concl _ _ _, hl : typing _ _ (tLetIn _ _ ?b _ _ _) _ |- _ =>
@@ -1633,7 +1711,8 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   | dn_type_sort _ _ _ _ _ _ => unit
   | dn_type_prod _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 =>
       comp_residuals h4 × comp_residuals h5
-  | dn_type_ind _ _ _ _ _ _ _ _ _ _ _ _ h5 => comp_residuals h5
+  | dn_type_ind _ _ _ _ _ _ _ _ _ _ _ _ _ h5 => comp_residuals h5
+  | dn_type_indV _ _ _ _ _ _ _ _ _ _ _ _ _ _ h5 => comp_residuals h5
   | dn_type_neutral _ _ _ _ _ _ _ _ hT h3 h4 _ =>
       comp_residuals hT × comp_residuals h3 × comp_residuals h4
   | dn_normal_red _ _ _ _ _ _ _ _ h1 h2 h3 _ =>
@@ -1644,9 +1723,13 @@ Fixpoint comp_residuals {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
       comp_residuals h2 × comp_residuals h4 × comp_residuals h5
   | dn_normal_fun _ _ _ _ _ _ _ _ _ _ _ h1 _ _ _ h5 h6 h7 =>
       comp_residuals h1 × comp_residuals h5 × comp_residuals h6 × comp_residuals h7
-  | dn_normal_ind _ _ _ _ _ _ _ _ _ _ _ h3 _ h5 =>
+  | dn_normal_ind _ _ _ _ _ _ _ _ _ _ _ _ h3 _ h5 =>
       comp_residuals h3 × comp_residuals h5
-  | dn_normal_construct _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 h6 _ _ =>
+  | dn_normal_indV _ _ _ _ _ _ _ _ _ _ _ _ _ h3 _ h5 =>
+      comp_residuals h3 × comp_residuals h5
+  | dn_normal_construct _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 h6 _ _ =>
+      comp_residuals h4 × comp_residuals h5 × comp_residuals h6
+  | dn_normal_constructV _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h4 h5 h6 _ =>
       comp_residuals h4 × comp_residuals h5 × comp_residuals h6
   | dn_normal_record _ _ _ _ _ _ _ _ _ _ _ _ h2 _ h4 h5 =>
       comp_residuals h2 × comp_residuals h4 × comp_residuals h5
@@ -2017,34 +2100,19 @@ Proof.
   pose proof (declared_projection_constructor' hd) as hdc.
   pose proof (constructor_instance_consistent hdc hc) as cu'.
   set (n := context_assumptions md.(ind_params)).
-  (* the constructor's own node type, read off its principal typing *)
-  destruct (typing_principal hc) as [A [hhead [hA ch]]].
-  assert (eA : A = tInd p.(proj_ind) u' (List.firstn n args)).
-  { rw (head_type_unique wfΣ hhead
-      (head_Construct Σ Γ p.(proj_ind) 0 u' args md id cd hdc)).
-    rw /cstr_node_type /cstr_node_indices (record_cstr_indices_nil wfΣ hd) /=
-      app_nil_r. reflexivity. }
-  rw eA in hA. rw eA in ch.
-  pose proof (annotated_typing_boundary hA) as [rA hAs].
-  pose proof (annotated_typing_boundary hc) as [rI hI].
-  pose proof (chain_ind_collapse wfΣ hNorm hInj hAs ch) as ccmp.
-  (* [DeepTypeCtorInjStatement] compares the two argument lists along the declared telescope *)
-  destruct (type_ctor_inj_ind_injective hInj Γ p.(proj_ind) u' u
-    (List.firstn n args) pars rA rI rA hAs hI ccmp)
-    as [md1 [id1 [hd1 [cu1 [cu2 [ce cw]]]]]].
-  pose proof (conv_ctx_inst_All2_retypable wfΣ cw) as ha.
-  pose proof (All2_app _ _ _ _ _ _ _ ha
-    (All2_retypable_refl (Σ := Σ) (Γ := Γ) (List.skipn n args))) as ha'.
-  rw firstn_skipn in ha'.
-  pose proof (conv_ctx_inst_of_All2 (constructor_telescope_typing wfΣ hdc hc)
-    ha') as hcw.
-  assert (hal : convSpec0 typing Σ Γ  (tConstruct p.(proj_ind) 0 u' args)
-      (tConstruct p.(proj_ind) 0 u (pars ++ List.skipn n args))
-      (tInd p.(proj_ind) u pars)).
-  { eapply conversion_retype; [exact wfΣ| |exact hc].
-    eapply conv_Construct;
-      [exact (typing_wf_local hc)|exact hdc|exact cu'|exact cu| |exact hcw].
-    apply (normal_instance_eqb_spec Σ). exact (normal_form_eqb_sym Σ _ _ eu). }
+  assert (en : n = md.(ind_npars)).
+  { pose proof (on_declared_inductive (proj1 hdc)) as [oi _].
+    rw /n (onNpars oi). reflexivity. }
+  assert (ep : p.(proj_npars) = md.(ind_npars))
+    by exact (eq_sym (proj2 (proj2 hd))).
+  assert (hnargs : n <= #|args|).
+  { pose proof (nth_error_Some_length e). lia. }
+  (* align the constructor with the node the projection names *)
+  assert (hc0 : typing Σ Γ (tConstruct p.(proj_ind) 0 u' args)
+      (tInd p.(proj_ind) u (pars ++ []))) by (rw app_nil_r; exact hc).
+  destruct (ctor_node_align wfΣ hNorm hInj hdc (eq_trans hlen (eq_sym en))
+    hnargs hc0) as [hal _].
+  fold n in hal. rw app_nil_r in hal.
   (* the aligned redex, at the same type as the original *)
   pose proof (projection_scrutinee_comparison_sound wfΣ ht
     (fun B hB => conversion_retype wfΣ hal hB)) as hscr.
@@ -2055,14 +2123,9 @@ Proof.
   destruct (annotated_projection_unique hd2 hd) as [-> [-> [-> ->]]].
   (* the data the field lemma wants, all of it about the aligned redex *)
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
-  assert (en : n = md.(ind_npars)).
-  { pose proof (on_declared_inductive (proj1 hdc)) as [oi _].
-    rw /n (onNpars oi). reflexivity. }
   assert (hargpars :
     List.firstn md.(ind_npars) (pars ++ List.skipn n args) = pars).
   { rw -hlen firstn_app Nat.sub_diag firstn_all /=. now rw app_nil_r. }
-  assert (ep : p.(proj_npars) = md.(ind_npars))
-    by exact (eq_sym (proj2 (proj2 hd))).
   assert (e' : nth_error (pars ++ List.skipn n args)
       (md.(ind_npars) + p.(proj_arg)) = Some arg).
   { rw en (nth_error_parameters_free md.(ind_npars) p.(proj_arg) pars args

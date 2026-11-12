@@ -31,7 +31,7 @@ Section IndCommutation.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
-    ind_movable mdecl idecl = true ->
+    ind_movable i mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -57,7 +57,7 @@ Section IndCommutation.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
-    ind_movable mdecl idecl = true ->
+    ind_movable i mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u0 ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
@@ -259,7 +259,7 @@ Section IndJoin.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
-    ind_movable mdecl idecl = true ->
+    ind_movable i mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->

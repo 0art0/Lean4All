@@ -597,12 +597,28 @@ Proof.
     eapply C.dn_normal_construct.
     - exact d.
     - exact e.
+    - exact e0.
     - exact ht.
     - exact (IHh1 _ hA).2.
     - exact (IHh2 (certification_args_typing_of_ctx_inst
         (conv_boundary_cstr_telescope (typing_wf_local ht) d c) hc)).
     - exact (IHh3 _ hT).2.
+    - exact e1.
+    - exact e2. }
+  1:{ intros hA ht.
+    pose proof (constructor_telescope_typing wfΣ d ht) as hc.
+    pose proof (type_Construct Σ Γ i k u args mdecl idecl cdecl
+      (typing_wf_local ht) d c hc) as hcanonical.
+    destruct (annotated_typing_boundary hcanonical) as [s0 hT].
+    eapply C.dn_normal_constructV.
+    - exact d.
+    - exact e.
     - exact e0.
+    - exact ht.
+    - exact (IHh1 _ hA).2.
+    - exact (IHh2 (certification_args_typing_of_ctx_inst
+        (conv_boundary_cstr_telescope (typing_wf_local ht) d c) hc)).
+    - exact (IHh3 _ hT).2.
     - exact e1. }
   1:{ intros hA ht. eapply C.dn_normal_prim_int; [exact e|exact ht|exact (IHh _ hA).2]. }
   1:{ intros hA ht. eapply C.dn_normal_prim_float; [exact e|exact ht|exact (IHh _ hA).2]. }
@@ -731,8 +747,9 @@ Proof.
     - exact (IHh1 _ ht).
     - exact (IHh2 _ hI).2.
     - exact (IHh3 (certification_args_typing_of_ctx_inst hwP hip)).
-    - apply conv_Sym. exact (chain_ind_collapse wfΣ hNorm hInj (IHh2 _ hI).1
-        (typing_unique wfΣ Γ c _ _ hc hcTc)).
+    - apply conv_Sym. destruct (chain_ind_collapse wfΣ hNorm hInj (IHh2 _ hI).1
+        (typing_unique wfΣ Γ c _ _ hc hcTc)) as [heads|lifted]; [exact heads|].
+      exfalso. exact (var_nodes_projection_absurd wfΣ d lifted).
     - exact hn.
     - exact (IHh6 _ hs).2.
     - exact heq.

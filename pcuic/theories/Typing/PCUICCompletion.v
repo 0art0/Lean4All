@@ -80,6 +80,15 @@ Proof.
   - split; assumption.
 Qed.
 
+Lemma completes_inductive_variance Σ Σ' ind md id v : completes Σ Σ' ->
+  declared_inductive Σ ind md id -> md.(ind_variance) = Some v ->
+  declared_inductive Σ' ind md id.
+Proof.
+  intros [Σ0 kn md0 hm hl hne unique] [[he|hd] hi] hv.
+  - injection he as he he'. subst kn md. cbn in hv. discriminate hv.
+  - split; assumption.
+Qed.
+
 Lemma completes_constructor Σ Σ' ref md id cd : completes Σ Σ' ->
   declared_constructor Σ ref md id cd -> declared_constructor Σ' ref md id cd.
 Proof.
@@ -530,19 +539,8 @@ Proof.
   - eapply conv_cofix_up; eauto with cp.
   - eapply conv_UpA; eauto with cp.
   - eapply conv_upA_beta; eauto with cp.
-  - match goal with
-    | hd : declared_inductive _ _ _ _ |- _ =>
-      destruct (completes_inductive _ _ _ _ _ ltac:(eassumption) hd)
-        as [md' [id' [hd' [hp [hu [hi [hs [hrel hvr]]]]]]]]
-    end.
-    rw hs. eapply conv_up_Ind; eauto with cp.
-    + unfold ind_movable. rw -hp -hi. eauto with cp.
-    + rw -hu. eauto with cp.
-    + rw -hu. eauto with cp.
-    + unfold ind_telescope. rw -hp -hi. eauto with cp.
-    + unfold ind_telescope. rw -hp -hi. eauto with cp.
-    + rw -hs. eauto with cp.
-    + rw -hs. eauto with cp.
+  - eapply conv_up_Ind; eauto with cp.
+    eapply completes_inductive_variance; eassumption.
   - eapply conv_Construct_irr; eauto with cp.
 Qed.
 

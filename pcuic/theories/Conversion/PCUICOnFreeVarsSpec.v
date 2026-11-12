@@ -936,13 +936,12 @@ Proof.
     + apply All_forallb. eapply All_impl; [exact (ctx_inst_typed_ofv ha')|].
       intros x [T hx]. exact (fst (Hty _ _ _ hΓ hx)).
   (* --- 44. conv_Construct_irr ------------------------------------------- *)
-  (* The left node is typed at the common type; the right node's arguments
-     are typed by the walk. *)
-  - intros Γ i k u u' pars pars' fields mdecl idecl cdecl v _ _ _ _ _ _ _ _ ht ha hΓ.
+  (* Both nodes are typed at the common type. *)
+  - intros Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
+      _ _ _ _ _ _ _ _ ht ht' _ hΓ.
     destruct (Hty _ _ _ hΓ ht) as [hto hA].
+    destruct (Hty _ _ _ hΓ ht') as [hto' _].
     repeat split => //=.
-    apply All_forallb. eapply All_impl; [exact (ctx_inst_typed_ofv ha)|].
-    intros x [T hx]. exact (fst (Hty _ _ _ hΓ hx)).
 Qed.
 
 (* [convSpec0] is parameterised by the [typing] relation and the notation of

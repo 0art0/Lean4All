@@ -1756,20 +1756,15 @@ Proof.
                         (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
     + apply All2_map. eapply All2_impl; [exact hsh|].
       intros x y []; cbn; constructor.
-  (* C44. conv_Construct_irr.  As [type_Construct] on the right node; the
-     left node's typing is a premise. *)
-  - intros Γ i k u u' pars pars' fields mdecl idecl cdecl v wfΓ hdecl hv cu cu' hcmp
-      hl hl' ht iht ha Δ σ hΔ hσ hΓ.
-    assert (hlen : #|pars' ++ fields|
-                   = context_assumptions (cstr_telescope i mdecl cdecl u')).
-    { rw (ctx_inst_length ha). now rw context_assumptions_rev. }
-    have iht' := iht _ _ hΔ hσ.
-    rw (inst_cstr_node_type σ hdecl hlen) in iht'. cbn [inst] in iht'.
-    rw !map_app in iht'.
-    rw (inst_cstr_node_type σ hdecl hlen). cbn. rw !map_app.
+  (* C44. conv_Construct_irr.  The two typings by induction, the walk as
+     for [conv_Construct]. *)
+  - intros Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T wfΓ hdecl hv
+      cu cu' hcmp hl hl' ht iht ht' iht' ha Δ σ hΔ hσ hΓ.
+    have ih1 := iht _ _ hΔ hσ. have ih2 := iht' _ _ hΔ hσ.
+    cbn [inst] in ih1, ih2 |- *. rw !map_app in ih1, ih2 |- *.
     eapply conv_Construct_irr; [exact hΔ|exact hdecl|exact hv|exact cu|exact cu'
-      |exact hcmp|now len|now len|exact iht'|].
-    rw -map_app. revert ha.
+      |exact hcmp|now len|now len|exact ih1|exact ih2|].
+    rw -!map_app. revert ha.
     rw -{2}[cstr_telescope _ _ _ _](inst_closedn_ctx σ 0).
     { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
       - rw closedn_subst_instance_context.
@@ -1777,7 +1772,9 @@ Proof.
       - rw closedn_subst_instance_context. len.
         exact (declared_constructor_closed_args hdecl). }
     rw inst_context_telescope inst_telescope_upn0.
-    intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ hΔ hσ)
+    intro c. exact (conv_ctx_inst_conj_map Σ _ (Δ := Δ)
+                      (Q := fun Δ' => convSpec0 typing Σ Δ' )
+                      c (fun t u0 A _ hc => hc _ _ hΔ hσ hΓ)
                       eq_refl (inst_telescope_cons σ)
                       (fun a Ξ => inst_subst_telescope σ [a] Ξ)).
   Unshelve. all: exact wfΣ.

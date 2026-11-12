@@ -939,11 +939,12 @@ Proof using wfΣ gc gcc positivity_stable.
                         |exact (ctx_inst_cc ha h w)|exact (ctx_inst_cc ha' h w)
                         |exact hsh|exact hws|exact hle|exact heq].
   (* C44. conv_Construct_irr *)
-  - intros Γ i k u u' pars pars' fields mdecl idecl cdecl v wfΓ hdecl hv cu cu' hcmp
-      hl hl' ht iht ha Γ' h w.
+  - intros Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T wfΓ hdecl hv
+      cu cu' hcmp hl hl' ht iht ht' iht' ha Γ' h w.
     eapply conv_Construct_irr; [exact w|exact hdecl|exact hv|exact cu|exact cu'
                                |exact hcmp|exact hl|exact hl'|exact (iht _ h w)
-                               |exact (ctx_inst_cc ha h w)].
+                               |exact (iht' _ h w)
+                               |exact (conv_ctx_inst_cc ha h w)].
 Qed.
 
 (** ** The convenient corollaries *)

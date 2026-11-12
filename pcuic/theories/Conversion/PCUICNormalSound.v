@@ -2110,7 +2110,9 @@ Proof.
   pose proof h as hw.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   injection H as hrel hsa hsb hnDom hnCod.
   subst. do 5 eexists. split; [reflexivity|].
   split; [eassumption|]. split; [reflexivity|]. exact hw.
@@ -2151,7 +2153,9 @@ Proof.
   pose proof h as hw.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   injection H as hi hu' hnargs.
   apply normal_instance_injective in hu'.
   subst. do 3 eexists. split; [reflexivity|]. split; [eassumption|]. exact hw.
@@ -2171,7 +2175,9 @@ Proof.
     as (Ar & nAr & sr & hr & h & hu). clear h0 hr.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   - injection H as hi hki hu' hnargs.
     apply normal_instance_injective in hu'. subst.
     do 4 eexists. split; [reflexivity|]. split; eassumption.
@@ -2438,6 +2444,7 @@ Proof.
     as (Ar & nAr & sr & hr & h & hup). clear h0 hr.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   - injection H as hi hki hu hnargs.
     apply normal_instance_injective in hu. subst.
     exists args, mdecl, idecl, cdecl.
@@ -2557,6 +2564,7 @@ Proof.
     as (Ar & nAr & sr & hr & h & hup). clear h0.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   - (* the plain constructor rule asks for the inductive not to be a record *)
     exfalso.
     injection H as hi hki hu hnargs. subst i k.
@@ -3201,7 +3209,9 @@ Lemma deep_normal_whnf_lambda_type_prod {cf : checker_flags} {gc : GuardChecker}
 Proof.
   intros h hu. unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   injection H as hr hsa hsb hnDom hnCod hnBody. subst.
   do 3 eexists; reflexivity.
 Qed.
@@ -8032,7 +8042,9 @@ Proof.
   pose proof h as hw.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   nf_up_inj.
   do 3 eexists. split; [reflexivity|]. split; [eassumption|]. exact hw.
 Qed.
@@ -8044,6 +8056,7 @@ Lemma deep_normal_whnf_up_as_type {cf : checker_flags} {gc : GuardChecker}
 Proof.
   intro h. unfold deep_normal_whnf in h. depelim h; try discriminate; try nf_up_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   all: try (exfalso; match goal with H : certified_derivation _ (nj_neutral _ _ _ _ _) |- _ =>
     pose proof (normal_derivation_neutral_nf _ _ H) as hf;
     cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
@@ -8337,7 +8350,7 @@ Definition indV_inv_property (j : normalization_judgment) : Type :=
       forall i s m a, n = nfIndV i s m a ->
       ∑ u args mdecl idecl v nargs sl,
         declared_inductive Σ i mdecl idecl ×
-        (ind_var mdecl idecl = Some v) ×
+        (ind_var i mdecl idecl = Some v) ×
         (m = masked_instance v u) ×
         (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
         deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ×
@@ -8627,11 +8640,11 @@ Proof.
   - exists Sort.type0. split; cbn; intros w hw; cbn; apply val_zero_exprs.
 Qed.
 
-Lemma ind_var_some mdecl idecl v :
-  ind_var mdecl idecl = Some v ->
-  ind_movable mdecl idecl = true /\ mdecl.(ind_variance) = Some v.
+Lemma ind_var_some i mdecl idecl v :
+  ind_var i mdecl idecl = Some v ->
+  ind_movable i mdecl idecl = true /\ mdecl.(ind_variance) = Some v.
 Proof.
-  unfold ind_var. destruct (ind_movable mdecl idecl); [|discriminate].
+  unfold ind_var. destruct (ind_movable i mdecl idecl); [|discriminate].
   intro h. split; [reflexivity|exact h].
 Qed.
 
@@ -8652,7 +8665,7 @@ Qed.
     normalization derivation, so both soundness proofs use it. *)
 Lemma indV_upper_core Γ i u u' args args' mdecl idecl v sl sl' U :
   declared_inductive Σ i mdecl idecl ->
-  ind_var mdecl idecl = Some v ->
+  ind_var i mdecl idecl = Some v ->
   typing Σ Γ (tInd i u args) (tSort sl) ->
   typing Σ Γ (tInd i u' args') (tSort sl') ->
   normal_form_eqb Σ (masked_instance v u) (masked_instance v u') = true ->
@@ -8671,7 +8684,7 @@ Lemma indV_upper_core Γ i u u' args args' mdecl idecl v sl sl' U :
     (tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args')) (tSort U).
 Proof.
   intros hd hv tI tI' em hwalk wU lU lU'.
-  destruct (ind_var_some _ _ _ hv) as [hmov hvar].
+  destruct (ind_var_some _ _ _ _ hv) as [hmov hvar].
   pose proof (typing_wf_local tI) as wfΓ.
   pose proof (ind_typing_consistent _ _ _ _ _ _ _ hd tI) as hu.
   pose proof (ind_typing_consistent _ _ _ _ _ _ _ hd tI') as hu'.
@@ -8739,7 +8752,7 @@ Qed.
 Lemma indV_upper Γ Δ i u u' args args' mdecl idecl v nargs nargs' sl sl' U :
   normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ i mdecl idecl ->
-  ind_var mdecl idecl = Some v ->
+  ind_var i mdecl idecl = Some v ->
   typing Σ Γ (tInd i u args) (tSort sl) ->
   typing Σ Δ (tInd i u' args') (tSort sl') ->
   deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ->
@@ -8755,7 +8768,7 @@ Lemma indV_upper Γ Δ i u u' args args' mdecl idecl v nargs nargs' sl sl' U :
     (tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args')) (tSort U).
 Proof.
   intros hbr hd hv tI tI' ha ha' em ea hV wU lU lU'.
-  destruct (ind_var_some _ _ _ hv) as [hmov hvar].
+  destruct (ind_var_some _ _ _ _ hv) as [hmov hvar].
   pose proof (typing_wf_local tI) as wfΓ.
   pose proof (ind_typing_consistent _ _ _ _ _ _ _ hd tI) as hu.
   pose proof (ind_typing_consistent _ _ _ _ _ _ _ hd tI') as hu'.
@@ -8782,7 +8795,7 @@ Proof.
     rewrite -(subst_telescope_empty 0 (subst_instance u _)) in ha.
     rewrite -(subst_telescope_empty 0 (subst_instance u' _)) in ha'.
     exact (indV_args_walk u u' uJ hleq hleq' _ [] [] [] [] [] Γ Δ args args' nargs nargs'
-      hbr hmov hwf (walk_inv_nil u u' uJ Γ Δ) ha ha' ea hV).
+      hbr (ind_movable_tel _ _ _ hmov) hwf (walk_inv_nil u u' uJ Γ Δ) ha ha' ea hV).
 Qed.
 
 (** One node form, read under any lift. *)
@@ -8790,7 +8803,7 @@ Lemma deep_type_indV_side Γ A i s m a S0 :
   deep_type Σ Γ A (nfIndV i s m a) S0 ->
   ∑ u args mdecl idecl v nargs sl,
     declared_inductive Σ i mdecl idecl ×
-    (ind_var mdecl idecl = Some v) ×
+    (ind_var i mdecl idecl = Some v) ×
     (m = masked_instance v u) ×
     (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
     deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ×
@@ -8938,7 +8951,9 @@ Proof.
   pose proof h as hw.
   unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
   all: try peel_absurd.
+  all: try ctor_mask_absurd.
   all: try neutral_intro_absurd.
+  all: try ctor_mask_absurd.
   all: do 2 eexists; split; [eassumption|exact hw].
 Qed.
 
@@ -9012,6 +9027,203 @@ Ltac argsV_from_args :=
       pose proof (certified_argsV _ H) as hh; cbn [argsV_of_property] in hh;
       apply hh; assumption
   end.
+
+(** A constructor of a cumulative block (TO_REVIEW note 132).  Its form holds
+    the tagged masked instance, the form of its node type compared up to
+    lifts, and the forms of its fields. *)
+Lemma args_comparison_sound_skipn k n :
+  args_comparison_sound Σ n -> args_comparison_sound Σ (nf_skipn k n).
+Proof.
+  induction k in n |- *; cbn [nf_skipn]; [exact id|].
+  destruct n; try exact id.
+  cbn [args_comparison_sound]. intros [_ h]. exact (IHk _ h).
+Qed.
+
+Lemma deep_args_skipn Γ k : forall args Ξ n,
+  deep_args Σ Γ args Ξ n ->
+  ∑ Ξ', deep_args Σ Γ (skipn k args) Ξ' (nf_skipn k n).
+Proof.
+  induction k; intros args Ξ n h.
+  - exists Ξ. exact h.
+  - destruct args as [|a rest].
+    + pose proof (deep_args_nil_form Σ Γ Ξ n h) as ->. exists Ξ. exact h.
+    + destruct (deep_args_cons_inv Σ Γ a rest Ξ n h)
+        as [na [nrest [A [nA [sa [Θ [-> [_ [_ hrest]]]]]]]]].
+      cbn [nf_skipn skipn]. exact (IHk _ _ _ hrest).
+Qed.
+
+Lemma nf_eqb_nil_shape phi y : normal_form_eqb phi nfNil y = true -> y = nfNil.
+Proof. destruct y; try discriminate; reflexivity. Qed.
+
+Lemma nf_eqb_cons_nil_shape phi X m :
+  normal_form_eqb phi (nfCons nfNil X) m = true ->
+  ∑ X', (m = nfCons nfNil X') × (normal_form_eqb phi X X' = true).
+Proof.
+  destruct m; try discriminate. cbn [normal_form_eqb]. intro h.
+  apply andb_true_iff in h as [h1 h2].
+  destruct m1; try discriminate h1. eexists; split; [reflexivity|exact h2].
+Qed.
+
+Lemma nf_eqb_el_shape phi s n y :
+  normal_form_eqb phi (nfEl s n) y = true ->
+  ∑ s' n', (y = nfEl s' n') × (normal_type_el_eqb phi s n s' n' = true).
+Proof.
+  destruct y; try discriminate. cbn [normal_form_eqb]. intro h.
+  do 2 eexists; split; [reflexivity|exact h].
+Qed.
+
+Lemma nf_eqb_cons_el_shape phi s n f m :
+  normal_form_eqb phi (nfCons (nfEl s n) f) m = true ->
+  ∑ s' n' f', (m = nfCons (nfEl s' n') f') ×
+    (normal_type_el_eqb phi s n s' n' = true) × (normal_form_eqb phi f f' = true).
+Proof.
+  destruct m; try discriminate. cbn [normal_form_eqb]. intro h.
+  apply andb_true_iff in h as [h1 h2].
+  destruct (nf_eqb_el_shape _ _ _ _ h1) as [s' [n' [-> h1']]].
+  do 3 eexists; split; [reflexivity|split; assumption].
+Qed.
+
+Lemma deep_normal_whnf_constructV_shape Γ t A nA s i k X Y :
+  deep_normal_whnf Σ Γ t (nfConstruct i k (nfCons nfNil X) Y) A nA s ->
+  ∑ u args mdecl idecl cdecl vr nargs nT sT,
+    (t = tConstruct i k u args) ×
+    declared_constructor Σ (i, k) mdecl idecl cdecl ×
+    (ind_var i mdecl idecl = Some vr) ×
+    (X = masked_instance vr u) ×
+    (Y = nfCons (nfEl sT nT) (nf_skipn mdecl.(ind_npars) nargs)) ×
+    deep_args Σ Γ args (List.rev (cstr_telescope i mdecl cdecl u)) nargs ×
+    deep_type Σ Γ (cstr_node_type i mdecl cdecl u args) nT sT.
+Proof.
+  intro h0.
+  destruct (deep_normal_whnf_peel Σ _ _ _ _ _ _ h0 I)
+    as (Ar & nAr & sr & hr & h & hu). clear h0 hr.
+  unfold deep_normal_whnf in h. dependent destruction h; try discriminate; try nf_up_absurd.
+  all: try peel_absurd.
+  all: try neutral_intro_absurd.
+  all: try (exfalso; match goal with
+    | H : nfConstruct _ _ (normal_instance ?u) _ = _ |- _ => destruct u; discriminate H
+    | H : _ = nfConstruct _ _ (normal_instance ?u) _ |- _ => destruct u; discriminate H
+    end).
+  unfold ctor_mask in *.
+  match goal with H : nfConstruct _ _ _ _ = nfConstruct _ _ _ _ |- _ =>
+    injection H; intros; subst end.
+  do 9 eexists.
+  refine (eq_refl, (_, (_, (eq_refl, (eq_refl, (_, _)))))); eassumption.
+Qed.
+
+Lemma deep_normal_constructV_certificate Γ t A nA s i k X Y :
+  deep_normal Σ Γ t (nfConstruct i k (nfCons nfNil X) Y) A nA s ->
+  ∑ u args mdecl idecl cdecl vr nargs nT sT T,
+    deep_red_term Σ Γ t (tConstruct i k u args) T s ×
+    typing Σ Γ (tConstruct i k u args) T ×
+    declared_constructor Σ (i, k) mdecl idecl cdecl ×
+    (ind_var i mdecl idecl = Some vr) ×
+    (X = masked_instance vr u) ×
+    (Y = nfCons (nfEl sT nT) (nf_skipn mdecl.(ind_npars) nargs)) ×
+    deep_args Σ Γ args (List.rev (cstr_telescope i mdecl cdecl u)) nargs ×
+    deep_type Σ Γ (cstr_node_type i mdecl cdecl u args) nT sT.
+Proof.
+  intro h. unfold deep_normal in h. depelim h; try discriminate; try nf_up_absurd.
+  destruct (deep_normal_whnf_constructV_shape Γ t' A' nA s i k X Y h3)
+    as (u & args & md & id & cd & vr & nargs & nT & sT & et & hd & hv & eX & eY & ha & hN).
+  subst t'. exists u, args, md, id, cd, vr, nargs, nT, sT, A'.
+  exact (h2, (normal_derivation_typing Σ _ h3, (hd, (hv, (eX, (eY, (ha, hN))))))).
+Qed.
+
+Lemma constructor_args_npars Γ i k u args md id cd :
+  declared_constructor Σ (i, k) md id cd ->
+  ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope i md cd u)) ->
+  md.(ind_npars) <= #|args|.
+Proof.
+  intros hd ca.
+  pose proof (ctx_inst_length ca) as hl.
+  rewrite context_assumptions_rev in hl. unfold cstr_telescope in hl.
+  rewrite context_assumptions_app !context_assumptions_subst_instance in hl.
+  destruct hd as [[hdm _] _].
+  pose proof (onNpars (PCUICWeakeningEnvTyp.on_declared_minductive wfΣ hdm)) as hn.
+  lia.
+Qed.
+
+Theorem deep_normal_constructV_context_comparison i k X sT nT nf :
+  DeepTypeElUpperAt Σ nT ->
+  args_comparison_sound Σ nf ->
+  DeepNormalContextComparisonAt Σ
+    (nfConstruct i k (nfCons nfNil X) (nfCons (nfEl sT nT) nf)).
+Proof.
+  intros hEl hat Γ Δ t w A B m nA mA s s' T hm ht hw e hT.
+  destruct m; cbn [normal_form_eqb] in e; try discriminate.
+  apply andb_true_iff in e as [e0 eArgs].
+  apply andb_true_iff in e0 as [e1 eInst].
+  apply andb_true_iff in e1 as [ei ek].
+  apply eqb_eq in ei. apply Nat.eqb_eq in ek. subst name constructor.
+  destruct (nf_eqb_cons_nil_shape _ _ _ eInst) as [X' [-> eMask]].
+  destruct (nf_eqb_cons_el_shape _ _ _ _ _ eArgs) as [sT' [nT' [nf' [-> [eEl eF]]]]].
+  destruct (deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ ht)
+    as (u & args & md & id & cd & vr & nargs & nT0 & sT0 & TL & hrT & htL & hd & hv
+        & eX & eY & ha & hN).
+  destruct (deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ hw)
+    as (u' & args' & md' & id' & cd' & vr' & nargs' & nT0' & sT0' & TR & hrW & htR & hd' & hv'
+        & eX' & eY' & hb & hN').
+  injection eY as eY1 eY2 eY3. injection eY' as eY1' eY2' eY3'.
+  subst sT0 nT0 nf sT0' nT0' nf' X X'.
+  pose proof hd as hdg. pose proof hd' as hdg'.
+  unshelve eapply declared_constructor_to_gen in hdg, hdg'; tea.
+  destruct (declared_constructor_inj hdg hdg') as [eMd [eId eCd]].
+  subst md' id' cd'. clear hdg hdg'.
+  assert (vr' = vr) as -> by congruence.
+  destruct (ind_var_some _ _ _ _ hv) as [hmov hvar].
+  destruct (typing_construct_origin htL i k u args eq_refl) as [md1 [id1 [cd1 [hd1 cu]]]].
+  destruct (typing_construct_origin htR i k u' args' eq_refl) as [md2 [id2 [cd2 [hd2 cu']]]].
+  pose proof hd as hdg. pose proof hd1 as hdg1. pose proof hd2 as hdg2.
+  unshelve eapply declared_constructor_to_gen in hdg, hdg1, hdg2; tea.
+  destruct (declared_constructor_inj hdg hdg1) as [eMd [eId eCd]]. subst md1 id1 cd1.
+  destruct (declared_constructor_inj hdg hdg2) as [eMd [eId eCd]]. subst md2 id2 cd2.
+  clear hdg hdg1 hdg2.
+  pose proof (declared_variance_length i u vr md id (proj1 hd) hvar cu) as hlv.
+  pose proof (masked_instance_eqb_cmp vr u u' hlv eMask) as hc.
+  pose proof (deep_type_el_upper_chain wfΣ nT hEl Γ Δ _ _ nT' sT sT' hm hN hN' eEl) as ch.
+  pose proof (normal_derivation_typing Σ _ ha) as ca. cbn in ca.
+  pose proof (normal_derivation_typing Σ _ hb) as cb0. cbn in cb0.
+  pose proof (normal_ctx_bridge_ctx_inst wfΣ hm cb0) as cb.
+  pose proof (typing_wf_local htL) as wfΓ.
+  pose proof (type_Construct Σ Γ i k u args md id cd wfΓ hd cu ca) as tL.
+  pose proof (type_Construct Σ Γ i k u' args' md id cd wfΓ hd cu' cb) as tR.
+  pose proof (type_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) _ tL) as tLR.
+  destruct (deep_args_skipn Γ md.(ind_npars) _ _ _ ha) as [Ξ1 ha1].
+  destruct (deep_args_skipn Δ md.(ind_npars) _ _ _ hb) as [Ξ2 hb1].
+  pose proof (deep_args_sound_pairwise Σ Γ Δ _ _ _ _ _ _ ha1 hb1 eF hat) as hp.
+  assert (hp' : All2 (fun a b => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a b T)
+    (skipn md.(ind_npars) args) (skipn md.(ind_npars) args')).
+  { eapply All2_impl; [exact hp|].
+    intros a b p T0 h. exact (normal_sound_arg_pair_sound Γ Δ a b T0 hm p h). }
+  pose proof (constructor_args_npars _ _ _ _ _ _ _ _ hd ca) as hlen.
+  pose proof (constructor_args_npars _ _ _ _ _ _ _ _ hd cb) as hlen'.
+  assert (hc0 : convSpec0 typing Σ Γ (tConstruct i k u args) (tConstruct i k u' args')
+    (cstr_node_type i md cd u' args')).
+  { clear -wfΣ wfΓ hd hvar cu cu' hc tLR tR ca hp' hlen hlen'.
+    revert tLR tR. generalize (cstr_node_type i md cd u' args') as N. intros N tLR tR.
+    pose proof (firstn_skipn md.(ind_npars) args) as ea.
+    pose proof (firstn_skipn md.(ind_npars) args') as ea'.
+    assert (hl : #|firstn md.(ind_npars) args| = md.(ind_npars))
+      by (rewrite firstn_length_le; [exact hlen|reflexivity]).
+    assert (hl' : #|firstn md.(ind_npars) args'| = md.(ind_npars))
+      by (rewrite firstn_length_le; [exact hlen'|reflexivity]).
+    revert hp' hl hl' ea ea'.
+    generalize (firstn md.(ind_npars) args) as pars, (skipn md.(ind_npars) args) as fields,
+      (firstn md.(ind_npars) args') as pars', (skipn md.(ind_npars) args') as fields'.
+    intros pars fields pars' fields' hp' hl hl' ea ea'. subst args args'.
+    eapply conv_Construct_irr;
+      [exact wfΓ|exact hd|exact hvar|exact cu|exact cu'|exact hc|exact hl|exact hl'
+      |exact tLR|exact tR|].
+    eapply conv_ctx_inst_of_pairs_plain; [exact ca|].
+    apply All2_app; [|exact hp'].
+    apply All2_same. intros x T0 h. exact (conv_Refl typing Σ Γ x T0 h). }
+  pose proof (conversion_along_conv_path Γ _ _ _ TL
+    (typing_unique_path wfΣ Γ _ _ TL tLR htL) hc0) as hcL.
+  exact (deep_normal_context_conversion_of_reducts wfΣ Γ Δ t w
+    (tConstruct i k u args) (tConstruct i k u' args') TL TR T s s'
+    hm hrT hrW hcL hT).
+Qed.
 
 Ltac full_extra :=
   first
@@ -9092,6 +9304,8 @@ Proof.
     end.
   all: try solve [eapply deep_type_indV_both; argsV_from_args].
   all: try solve [eapply deep_normal_indV_context_comparison; argsV_from_args].
+  all: try solve [unfold ctor_mask; eapply deep_normal_constructV_context_comparison;
+    [assumption|apply args_comparison_sound_skipn; assumption]].
   all: try match goal with
     | |- DeepTypeBothAt _ (nf_up _ _ ?n) =>
         solve [destruct n; cbn [nf_up indV_args_sound] in *;

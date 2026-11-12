@@ -81,6 +81,36 @@ Fixpoint masked_instance (v : list Variance.t) (u : Instance.t) : normal_form :=
       end
   end.
 
+(** The instance of a constructor of a variance block.  The leading [nfNil]
+    keeps this form apart from [normal_instance u] whatever the variance, so
+    a constructor form tells which of the two constructor rules made it
+    (TO_REVIEW note 132). *)
+Definition ctor_mask (v : list Variance.t) (u : Instance.t) : normal_form :=
+  nfCons nfNil (masked_instance v u).
+
+Lemma normal_instance_not_ctor_mask u v u' : normal_instance u <> ctor_mask v u'.
+Proof. destruct u; discriminate. Qed.
+
+(** Refutes an equation between a constructor form at a plain instance and
+    one at the tagged instance of a cumulative block. *)
+Ltac ctor_mask_absurd :=
+  exfalso;
+  match goal with
+  | H : nfConstruct _ _ _ _ = nfConstruct _ _ (ctor_mask _ _) _ |- _ =>
+      injection H; intros; eapply normal_instance_not_ctor_mask; eassumption
+  | H : nfConstruct _ _ (ctor_mask _ _) _ = nfConstruct _ _ _ _ |- _ =>
+      injection H; intros; eapply normal_instance_not_ctor_mask;
+      symmetry; eassumption
+  end.
+
+(** The forms of the fields of a constructor: the first [k] components of
+    the forms of its arguments, those of the parameters, are dropped. *)
+Fixpoint nf_skipn (k : nat) (n : normal_form) : normal_form :=
+  match k, n with
+  | S k, nfCons _ n => nf_skipn k n
+  | _, _ => n
+  end.
+
 (** The arguments of a node of a variance block: the form of the argument of
     a sort entry [tSort l] of the declared telescope is wrapped in [nfEl] at
     the entry's sort (TO_REVIEW note 127).  A movable telescope has no let
@@ -639,6 +669,15 @@ Proof.
   intro h. apply andb_true_iff in h as [h1 h2].
   apply andb_true_iff; split; [|exact (IHtel _ _ h2)].
   exact (el_arg_eqb _ _ _ _ _ h1).
+Qed.
+
+Lemma nf_skipn_eqb phi k n m :
+  normal_form_eqb phi n m = true ->
+  normal_form_eqb phi (nf_skipn k n) (nf_skipn k m) = true.
+Proof.
+  induction k in n, m |- *; cbn [nf_skipn]; [exact id|].
+  destruct n, m; cbn [normal_form_eqb]; try exact id; try discriminate.
+  intro h. apply andb_true_iff in h as [_ h2]. exact (IHk _ _ h2).
 Qed.
 
 Lemma nf_up_eqb phi s s' n m :

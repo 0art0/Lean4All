@@ -117,13 +117,16 @@ Proof.
   assert (core : nf_el_core n = true) by (destruct shape; reflexivity).
   assert (notUp : forall s0 s1 n', n <> nfUp s0 s1 n')
     by (intros ? ? ? e; destruct shape; discriminate e).
-  pose proof (deep_type_whnf_not_up notUp hA0) as coreA.
+  assert (notV : nf_is_indV n = false) by (destruct shape; reflexivity).
+  pose proof (deep_type_whnf_not_up notUp notV hA0) as coreA.
   pose proof (deep_type_whnf_core_not_prod core hA0) as notProd.
   pose proof (normal_derivation_type_sorting Σ _ hA0) as tA0.
   pose proof (normal_derivation_type_sorting Σ _ hB0) as tB0.
   destruct (chain_core_right wfΣ hNorm hInj tA0 whA notProd coreA tB0 whB ch0)
-    as [r [R [tC [wC conv]]]].
-  destruct (deep_type_whnf_lift_core whB hB0) as [_ hC].
+    as [[r [R [tC [wC conv]]]]|lifted];
+    [|exfalso; exact (deep_type_whnf_core_not_var wfΣ core hA0 lifted)].
+  destruct (deep_type_whnf_lift_core whB hB0) as [[_ hC]|lifted];
+    [|exfalso; exact (core_conv_var_node_absurd wfΣ hInj core hA0 whA wC tA0 tC conv lifted)].
   pose proof (normal_derivation_type_sorting Σ _ hC) as tC'.
   destruct (deep_type_whnf_neutral_inv Γ A0 n S
     (structural_neutral_form_neutral n shape) hA0) as [sA [UA neLeft]].
