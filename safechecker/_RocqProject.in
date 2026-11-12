@@ -29,6 +29,7 @@ theories/pcuic-typechecker/PCUICSafeConversionAttemptTotal.v
 theories/pcuic-typechecker/PCUICSafeConversionCaseProgress.v
 theories/pcuic-typechecker/PCUICSafeConversionComplete.v
 theories/pcuic-typechecker/PCUICSafeConversionElChains.v
+theories/pcuic-typechecker/PCUICSafeConversionNodeWalk.v
 theories/pcuic-typechecker/PCUICSafeConversionHeadComparison.v
 theories/pcuic-typechecker/PCUICSafeConversionHeadProgress.v
 theories/pcuic-typechecker/PCUICSafeConversionView.v
