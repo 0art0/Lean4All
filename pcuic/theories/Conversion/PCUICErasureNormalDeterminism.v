@@ -2464,7 +2464,7 @@ Lemma iota_keeps {Γ ci k u args p brs br mdecl idecl} :
   idecl.(ind_relevance) = Relevant ->
   nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true ->
+  iota_instance_eqb Σ ci.(ci_ind) mdecl idecl u p.(puinst) = true ->
   erasure_property (nj_step Γ
       (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
       (iota_red ci.(ci_npar) p args br)).

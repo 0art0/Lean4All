@@ -13,7 +13,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICAnnotatedSpine PCUICTelescopeWf PCUICContextSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalCertificate
   PCUICNormalSound PCUICNormalComplete PCUICChainCollapse PCUICIndMovable
-  PCUICNormalComparisonInduction PCUICNormalInjectivity PCUICNormalStructuralComplete.
+  PCUICNormalComparisonInduction PCUICNormalInjectivity PCUICNormalStructuralComplete
+  PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICWeakeningTyp PCUICContextConversionTyp.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
 From Stdlib Require Import Lia.
@@ -813,6 +814,291 @@ Proof.
   refine (PCUICNormalSound.conversion_retype w (typing_types_conv_at_sort hA hB pA pB _) sA).
   apply normal_sort_eqb_spec.
   exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ _ u u' hu).
+Qed.
+
+(** Two nodes of a movable block with related instances whose arguments
+    agree entry by entry, here and under any one binder, are related by a
+    chain: the argument forms agree by the completeness of the comparison,
+    and equal forms give convertible lifts at a common upper sort
+    (TO_REVIEW notes 140.2, item 2, and 143). *)
+Lemma ind_nodes_chain {Γ i u u' args args' md id v s s'} :
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+  ind_args_chain Σ Γ md id u u' args args' ->
+  (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+     ind_args_chain Σ (Γ ,, vass na so X) md id u u'
+       (map (lift0 1) args) (map (lift0 1) args')) ->
+  Chain Σ Γ (tInd i u args) (tInd i u' args').
+Proof.
+  intros hd hv tL tR cmp ach hlift.
+  pose proof (ComputationalSoundness.annotated_ind_node_sort w hd tL) as tL0.
+  pose proof (ComputationalSoundness.annotated_ind_node_sort w hd tR) as tR0.
+  destruct (comparison_ind_args_normalization w norm hd tL) as [n hn].
+  destruct (comparison_ind_args_normalization w norm hd tR) as [m hm].
+  pose proof (normal_ctx_bridge_refl (Σ := Σ) (typing_wf_local tL)) as bridge.
+  destruct (PCUICNormalSound.ind_var_some _ _ _ _ hv) as [hmov _].
+  destruct (joint_comparison_induction w norm inj hComp
+    (S (PCUICNormalRenaming.nf_size (el_args u (ind_declared_telescope md id) n))))
+    as [types [terms _]].
+  pose proof (el_comparison_below_of_type w norm inj _ types terms) as els.
+  assert (eargs : normal_form_eqb Σ (el_args u (ind_declared_telescope md id) n)
+    (el_args u' (ind_declared_telescope md id) m) = true).
+  { refine (PCUICNormalComparisonSteps.indV_args_comparison w u u'
+      (ind_declared_telescope md id) els terms
+      [] [] [] Γ Γ args args' n m bridge (ind_movable_tel _ _ _ hmov) _
+      ach hlift _ _ _).
+    - intros j l e. destruct j; discriminate e.
+    - unfold ind_telescope in hn. rewrite PCUICUnivSubst.rev_subst_instance in hn.
+      rewrite <- (subst_telescope_empty 0 (subst_instance u _)) in hn. exact hn.
+    - unfold ind_telescope in hm. rewrite PCUICUnivSubst.rev_subst_instance in hm.
+      rewrite <- (subst_telescope_empty 0 (subst_instance u' _)) in hm. exact hm.
+    - lia. }
+  pose proof (normal_derivation_comparison_sound_full w _ hn) as full.
+  cbn [normal_comparison_full_property] in full.
+  pose proof (certified_argsV _ hn) as hV. cbn [argsV_of_property] in hV.
+  specialize (hV u (ind_declared_telescope md id) full.1 full.2).
+  pose proof (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ cmp) as masks.
+  pose proof (typing_wf_sort w tL0) as wL. pose proof (typing_wf_sort w tR0) as wR.
+  assert (upper : ∑ U, wf_sort Σ U ×
+    leq_sort (global_ext_constraints Σ) (subst_instance_sort u id.(ind_sort)) U ×
+    leq_sort (global_ext_constraints Σ) (subst_instance_sort u' id.(ind_sort)) U).
+  { change (wf_sort Σ (subst_instance_sort u id.(ind_sort))) in wL.
+    change (wf_sort Σ (subst_instance_sort u' id.(ind_sort))) in wR.
+    destruct (ind_sort id) as [| |l]; cbn [subst_instance_sort] in *.
+    - exists sSProp. split; [exact wL|split; reflexivity].
+    - exists sProp. split; [exact wL|split; reflexivity].
+    - eexists (Sort.sup (sType _) (sType _)). split; [exact (wf_sort_sup wL wR)|].
+      split; [apply leq_sort_sup_l|apply leq_sort_sup_r]. }
+  destruct upper as [U [wU [lU lU']]].
+  pose proof (indV_upper w Γ Γ i u u' args args' md id v n m _ _ U bridge hd hv tL tR
+    hn hm masks eargs hV wU lU lU') as cv.
+  apply (chain_raise tL0 wU lU).
+  apply (chain_cons (existT _ U cv)).
+  apply (chain_lower tR0 wU lU').
+  apply chain_nil.
+Qed.
+
+
+(** ** The argument facts of two nodes of a movable block
+
+    The executable comparison of two nodes of a movable block decides, entry
+    by entry, facts that hold here and under any one binder: the weakened
+    family is what the arity entries of a later comparison of forms read
+    (TO_REVIEW note 143). *)
+Definition entry_goal Γ u u' s s' ty a a' : Type :=
+  entry_chain Σ Γ u u' s s' ty a a' ×
+  (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+     entry_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') ty
+       (lift0 1 a) (lift0 1 a')).
+
+Definition args_goal Γ u u' s s' tel args args' : Type :=
+  args_chain Σ Γ u u' s s' tel args args' ×
+  (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+     args_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') tel
+       (map (lift0 1) args) (map (lift0 1) args')).
+
+Lemma args_goal_nil Γ u u' s s' : args_goal Γ u u' s s' [] [] [].
+Proof. split; [constructor|intros; constructor]. Qed.
+
+Lemma args_goal_cons {Γ u u' s s' d tel a a' args args'} :
+  entry_goal Γ u u' s s' d.(decl_type) a a' ->
+  args_goal Γ u u' (a :: s) (a' :: s') tel args args' ->
+  args_goal Γ u u' s s' (d :: tel) (a :: args) (a' :: args').
+Proof.
+  intros [e el] [t tl]. split; [constructor; assumption|].
+  intros na so X wfX. cbn [map].
+  constructor; [exact (el na so X wfX)|exact (tl na so X wfX)].
+Qed.
+
+Lemma args_goal_cons_inv {Γ u u' s s' d tel a a' args args'} :
+  args_goal Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ->
+  entry_goal Γ u u' s s' d.(decl_type) a a' ×
+  args_goal Γ u u' (a :: s) (a' :: s') tel args args'.
+Proof.
+  intros [t tl].
+  destruct (PCUICNormalComparisonSteps.args_chain_cons_inv t) as [e t0].
+  split; split; [exact e| |exact t0|].
+  - intros na so X wfX.
+    exact (fst (PCUICNormalComparisonSteps.args_chain_cons_inv (tl na so X wfX))).
+  - intros na so X wfX.
+    exact (snd (PCUICNormalComparisonSteps.args_chain_cons_inv (tl na so X wfX))).
+Qed.
+
+Lemma args_goal_lengths {Γ u u' s s' tel args args'} :
+  args_goal Γ u u' s s' tel args args' -> #|args| = #|tel| /\ #|args'| = #|tel|.
+Proof.
+  intros [t _]. induction t as [|? ? ? ? ? ? ? ? _ _ [ih ih']]; cbn; [split; reflexivity|].
+  split; congruence.
+Qed.
+
+Lemma entry_goal_sort {Γ u u' s s' l a a'} :
+  Chain Σ Γ a a' -> entry_goal Γ u u' s s' (tSort l) a a'.
+Proof.
+  intro ch. split; [exact ch|]. intros na so X wfX.
+  exact (chain_weakening_0 w (Γ' := [vass na so X]) wfX ch).
+Qed.
+
+Lemma entry_goal_other {Γ u u' s s' ty a a' T} :
+  other_entry ty = true -> typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T ->
+  entry_goal Γ u u' s s' ty a a'.
+Proof.
+  intros ho ha cv.
+  assert (here : forall T', typing Σ Γ a T' -> convSpec0 typing Σ Γ a a' T')
+    by (intros T' ha'; exact (conversion_retype w cv ha')).
+  assert (there : forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+    forall T', typing Σ (Γ ,, vass na so X) (lift0 1 a) T' ->
+      convSpec0 typing Σ (Γ ,, vass na so X) (lift0 1 a) (lift0 1 a') T').
+  { intros na so X wfX T' ha'.
+    refine (conversion_retype w _ ha').
+    exact (weakening_convSpec0 (wfΣ := w) (Γ := Γ) (Γ' := []) (Γ'' := [vass na so X])
+      wfX (wf_local_closed_context (typing_wf_local ha)) cv). }
+  split.
+  - destruct ty; cbn in ho; try discriminate; try exact here.
+    destruct ty1; try exact here. destruct ty2; try exact here. discriminate.
+  - intros na so X wfX.
+    destruct ty; cbn in ho; try discriminate; try exact (there na so X wfX).
+    destruct ty1; try exact (there na so X wfX).
+    destruct ty2; try exact (there na so X wfX). discriminate.
+Qed.
+
+Lemma entry_goal_other_inv {Γ u u' s s' ty a a' T} :
+  other_entry ty = true -> entry_goal Γ u u' s s' ty a a' -> typing Σ Γ a T ->
+  convSpec0 typing Σ Γ a a' T.
+Proof.
+  intros ho [h _] ha. revert T ha.
+  destruct ty; cbn in ho; try discriminate; try exact h.
+  destruct ty1; try exact h. destruct ty2; try exact h. discriminate.
+Qed.
+
+(** A chain of two nodes gives the facts of their arguments: the chain
+    weakens, and the weakened chain is inverted again. *)
+Lemma ind_nodes_goal {Γ i u u' args args' md id v s s'} :
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  Chain Σ Γ (tInd i u args) (tInd i u' args') ->
+  PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+  args_goal Γ u u' [] [] (ind_declared_telescope md id) args args'.
+Proof.
+  intros hd hv tL tR ch.
+  destruct (PCUICNormalComparisonSteps.ind_chain_core_right w norm inj tL hd hv tR
+    (C.dn_whnf_ind Σ Γ i u' args') ch) as (u2 & args2 & core2 & cmp & ach).
+  cbn [lift_core] in core2. injection core2 as <- <-.
+  split; [exact cmp|]. split; [exact ach|].
+  intros na so X wfX.
+  assert (tLW : typing Σ (Γ ,, vass na so X) (tInd i u (map (lift0 1) args)) (tSort s))
+    by exact (weakening Σ Γ [vass na so X] _ _ w wfX tL).
+  assert (tRW : typing Σ (Γ ,, vass na so X) (tInd i u' (map (lift0 1) args')) (tSort s'))
+    by exact (weakening Σ Γ [vass na so X] _ _ w wfX tR).
+  assert (chW : Chain Σ (Γ ,, vass na so X) (tInd i u (map (lift0 1) args))
+    (tInd i u' (map (lift0 1) args')))
+    by exact (chain_weakening_0 w (Γ' := [vass na so X]) wfX ch).
+  destruct (PCUICNormalComparisonSteps.ind_chain_core_right w norm inj tLW hd hv tRW
+    (C.dn_whnf_ind Σ _ i u' (map (lift0 1) args')) chW)
+    as (u3 & args3 & core3 & _ & ach3).
+  cbn [lift_core] in core3. injection core3 as <- <-. exact ach3.
+Qed.
+
+Lemma ind_nodes_goal_chain {Γ i u u' args args' md id v s s'} :
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+  args_goal Γ u u' [] [] (ind_declared_telescope md id) args args' ->
+  Chain Σ Γ (tInd i u args) (tInd i u' args').
+Proof.
+  intros hd hv tL tR cmp [ach hlift].
+  exact (ind_nodes_chain hd hv tL tR cmp ach hlift).
+Qed.
+
+(** The cores of two chain related types are chain related. *)
+Lemma chain_of_cores {Γ W Z S S'} :
+  typing Σ Γ W (tSort S) -> typing Σ Γ Z (tSort S') -> Chain Σ Γ W Z ->
+  Chain Σ Γ (lift_core W) (lift_core Z).
+Proof.
+  intros hW hZ ch.
+  eapply chain_trans; [exact (chain_sym (chain_core_left hW (chain_nil _ _ _)))|].
+  eapply chain_trans; [exact ch|].
+  exact (chain_core_left hZ (chain_nil _ _ _)).
+Qed.
+
+(** An arity entry is decided under its binder, at the variable. *)
+Definition arity_body Γ u u' (s s' : list term) na sA sB j l a a' : Type :=
+  Chain Σ (Γ ,, vass na (subst_instance_sort u sA) (nth j s (tRel 0)))
+    (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+       (lift0 1 (nth j s (tRel 0))) (tSort (subst_instance_sort u l)) (lift0 1 a) (tRel 0))
+    (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+       (lift0 1 (nth j s' (tRel 0))) (tSort (subst_instance_sort u' l)) (lift0 1 a') (tRel 0)).
+
+Lemma nth_map_lift j (s : list term) :
+  j < #|s| -> nth j (map (lift0 1) s) (tRel 0) = lift0 1 (nth j s (tRel 0)).
+Proof.
+  intro h. rewrite (nth_indep _ (tRel 0) (lift0 1 (tRel 0))); [now rewrite length_map|].
+  apply map_nth.
+Qed.
+
+Lemma arity_body_here {Γ u u' s s' na sA sB j l a a'} :
+  arity_body Γ u u' s s' na sA sB j l a a' ->
+  forall x, typing Σ Γ x (nth j s (tRel 0)) ->
+    Chain Σ Γ
+      (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+         (nth j s (tRel 0)) (tSort (subst_instance_sort u l)) a x)
+      (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+         (nth j s' (tRel 0)) (tSort (subst_instance_sort u' l)) a' x).
+Proof.
+  intros body x hx.
+  pose proof (chain_substitution_0 w hx body) as ch.
+  cbn in ch. rewrite !PCUICLiftSubst.simpl_subst_k in ch; try reflexivity.
+  change (0 - 0) with 0 in ch. cbn [nth_error] in ch. rewrite ?PCUICLiftSubst.lift0_id in ch. exact ch.
+Qed.
+
+Lemma arity_body_weakening {Γ u u' s s' na sA sB j l a a'} na0 so X :
+  j < #|s| -> j < #|s'| ->
+  wf_local Σ (Γ ,, vass na0 so X) ->
+  wf_local Σ (Γ ,, vass na0 so X ,,
+    vass na (subst_instance_sort u sA) (lift0 1 (nth j s (tRel 0)))) ->
+  arity_body Γ u u' s s' na sA sB j l a a' ->
+  arity_body (Γ ,, vass na0 so X) u u' (map (lift0 1) s) (map (lift0 1) s') na sA sB j l
+    (lift0 1 a) (lift0 1 a').
+Proof.
+  intros hj hj' wfX wfXA body. unfold arity_body in *.
+  rewrite !nth_map_lift; try assumption.
+  pose proof (chain_weakening w (Γ := Γ)
+    (Γ' := [vass na (subst_instance_sort u sA) (nth j s (tRel 0))])
+    (Γ'' := [vass na0 so X]) wfX body) as ch.
+  cbn in ch.
+  rewrite !(PCUICLiftSubst.simpl_lift _ 1 0 1 1) in ch; try lia.
+  rewrite <- !(PCUICLiftSubst.simpl_lift _ 1 0 1 0) in ch; try lia.
+  exact ch.
+Qed.
+
+Lemma entry_goal_arity {Γ u u' s s' na sA sB j l a a'} :
+  j < #|s| -> j < #|s'| ->
+  wf_local Σ (Γ ,, vass na (subst_instance_sort u sA) (nth j s (tRel 0))) ->
+  arity_body Γ u u' s s' na sA sB j l a a' ->
+  entry_goal Γ u u' s s' (tProd na sA sB (tRel j) (tSort l)) a a'.
+Proof.
+  intros hj hj' wfA body. split.
+  - exact (arity_body_here body).
+  - intros na0 so X wfX. cbn [entry_chain].
+    assert (wfXA : wf_local Σ (Γ ,, vass na0 so X ,,
+      vass na (subst_instance_sort u sA) (lift0 1 (nth j s (tRel 0))))).
+    { exact (PCUICWeakeningTyp.weakening_wf_local (wfΣ := w) (Γ := Γ)
+        (Γ' := [vass na (subst_instance_sort u sA) (nth j s (tRel 0))])
+        (Γ'' := [vass na0 so X]) wfA wfX). }
+    exact (arity_body_here (arity_body_weakening na0 so X hj hj' wfX wfXA body)).
+Qed.
+
+Lemma entry_goal_arity_inv {Γ u u' s s' na sA sB j l a a'} :
+  j < #|s| -> j < #|s'| ->
+  wf_local Σ (Γ ,, vass na (subst_instance_sort u sA) (nth j s (tRel 0))) ->
+  entry_goal Γ u u' s s' (tProd na sA sB (tRel j) (tSort l)) a a' ->
+  arity_body Γ u u' s s' na sA sB j l a a'.
+Proof.
+  intros hj hj' wfA [_ there].
+  specialize (there na _ _ wfA (tRel 0)). cbn [entry_chain] in there.
+  rewrite !nth_map_lift in there; try assumption.
+  apply there.
+  exact (type_Rel Σ _ 0 (vass na (subst_instance_sort u sA) (nth j s (tRel 0))) wfA eq_refl).
 Qed.
 
 End ElChains.

@@ -103,6 +103,35 @@ End IrrelevantCase.
     shared judgment syntax, including its eliminators and discrimination laws. *)
 Include PCUICNormalSyntax.NormalizationJudgments.
 
+(** The instance comparison of [dn_iota]: the scrutinee's instance against
+    the predicate's.  A block without a movable variance compares the whole
+    instances, as before; a block with [ind_var = Some v] compares them up
+    to its irrelevant levels (TO_REVIEW note 141). *)
+Definition iota_instance_eqb {cf : checker_flags} (Σ : global_env_ext)
+    (i : inductive) (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    (u u' : Instance.t) : bool :=
+  match ind_var i mdecl idecl with
+  | Some v => normal_form_eqb Σ (masked_instance v u) (masked_instance v u')
+  | None => normal_form_eqb Σ (normal_instance u) (normal_instance u')
+  end.
+
+Lemma masked_instance_eqb_of_normal {cf : checker_flags} (Σ : global_env_ext) v u u' :
+  normal_form_eqb Σ (normal_instance u) (normal_instance u') = true ->
+  normal_form_eqb Σ (masked_instance v u) (masked_instance v u') = true.
+Proof.
+  induction u as [|l u ih] in v, u' |- *; destruct u' as [|l' u']; cbn;
+    try discriminate; [reflexivity|].
+  intro h. apply andb_true_iff in h as [hl hu].
+  destruct v as [|[] v]; cbn; rewrite ?hl; cbn; now apply ih.
+Qed.
+
+Lemma iota_instance_eqb_of_normal {cf : checker_flags} (Σ : global_env_ext) i mdecl idecl u u' :
+  normal_form_eqb Σ (normal_instance u) (normal_instance u') = true ->
+  iota_instance_eqb Σ i mdecl idecl u u' = true.
+Proof.
+  unfold iota_instance_eqb. destruct ind_var; [apply masked_instance_eqb_of_normal|trivial].
+Qed.
+
 Section Derivations.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 
@@ -136,8 +165,11 @@ Inductive normal_derivation : normalization_judgment -> Type :=
        the two COMPARABLE, never identical, and the reduct is typable at the
        node's type only because they are: see
        [PCUICComputationalReductionTyping.iota_reduct_typing_checked_instance],
-       whose hypothesis this is. *)
-    normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true ->
+       whose hypothesis this is.  For a block with [ind_var = Some v] the
+       two are compared up to the irrelevant levels, since the scrutinee
+       may have been built at another instance of the block (TO_REVIEW
+       notes 132.5 and 141). *)
+    iota_instance_eqb Σ ci.(ci_ind) mdecl idecl u p.(puinst) = true ->
     normal_derivation (nj_step Γ
       (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
       (iota_red ci.(ci_npar) p args br))

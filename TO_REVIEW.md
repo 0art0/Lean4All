@@ -10111,6 +10111,247 @@ re-established yet.
 - Making the view compare the arguments of two nodes at one sort directly
   by conversion: false, as the counterexample shows.
 
+## 141. The instance premise of `dn_iota` is masked on a movable block (decided, to review, 2026-11-12)
+
+This is the relaxation announced in notes 129.3 and 132.5. It changes one
+premise of one declarative rule; no root statement and no open assumption
+changes.
+
+### 141.1 What changed and why
+
+A match whose scrutinee is a constructor built at a lower instance of a
+movable block (`ind_var = Some v`) is well typed: the scrutinee
+`tConstruct i k u args` stands at `tInd i p.(puinst) ..` by
+`conv_up_Ind`, where `u` and `p.(puinst)` differ at irrelevant levels
+only. The old premise demanded equal instances, so such a match had no
+normal derivation, and the normalization assumption would have been
+false on it.
+
+Old premise of `dn_iota` (`pcuic/theories/Conversion/PCUICDeepNormal.v`):
+
+    normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true
+
+New premise:
+
+    iota_instance_eqb Σ ci.(ci_ind) mdecl idecl u p.(puinst) = true
+
+with the new definition, in the same file:
+
+    Definition iota_instance_eqb {cf} (Σ : global_env_ext) (i : inductive)
+        mdecl idecl (u u' : Instance.t) : bool :=
+      match ind_var i mdecl idecl with
+      | Some v => normal_form_eqb Σ (masked_instance v u) (masked_instance v u')
+      | None => normal_form_eqb Σ (normal_instance u) (normal_instance u')
+      end.
+
+For a block with `ind_variance = None` (all Lean blocks), and for any
+block that is not movable, `ind_var` is `None` and the premise is the old
+one, unchanged. The old premise implies the new one
+(`iota_instance_eqb_of_normal`), so every derivation built before is
+still built.
+
+Soundness of the certified rule does not use this premise: `C.dn_iota`
+carries the typing of the scrutinee and of the match, and
+`iota_step_comparison_injective` reads the instances off the typing
+(note 132.6).
+
+### 141.2 Not changed
+
+`dn_proj` keeps the unmasked comparison. A block with primitive
+projections is never movable (note 131), so the two comparisons coincide
+on it and no relaxation is needed.
+
+### 141.3 Rejected
+
+- Dropping the premise: it would change the rule on a block with no
+  variance, and such blocks must behave exactly as before.
+- Masking by `ind_variance` in place of `ind_var`: this would relax the
+  rule on coinductive blocks and records, which note 134 keeps rigid.
+
+## 142. The instance tests of the conversion view are masked on a movable block (decided, to review, 2026-11-12)
+
+This note implements items 1 and 5 of note 140.2 and the executable side
+of note 141. Nothing changes for a block with `ind_var = None`.
+
+### 142.1 The test
+
+New definition in `PCUICSafeConversionView.v`:
+
+```coq
+Definition node_instance_eqb (i : inductive) (inst inst' : Instance.t) : bool :=
+  match lookup_inductive Σ i with
+  | Some (md, id) => iota_instance_eqb Σ i md id inst inst'
+  | None => normal_form_eqb Σ (normal_instance inst) (normal_instance inst')
+  end.
+```
+
+with `node_instance_eqb_of_normal` (the full test implies it) and
+`node_instance_eqb_declared` (on a declared block it is
+`iota_instance_eqb`, note 141).
+
+### 142.2 Statements changed
+
+`constructor_instance_at_family`, conclusion. Old (false on a movable
+block, note 140.1):
+
+```coq
+normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true
+```
+
+New:
+
+```coq
+node_instance_eqb ind inst inst' = true
+```
+
+The proof goes through `EC.chain_cores`: its conversion summand gives the
+agreement of the type formers (equal instances, or equal masks), its
+`var_nodes` summand gives equal masks.
+
+`type_formers_disagree`, case of two nodes. Old:
+
+```coq
+negb (eqb i j && normal_form_eqb Σ (normal_instance inst) (normal_instance inst'))
+```
+
+New:
+
+```coq
+negb (eqb i j && node_instance_eqb i inst inst')
+```
+
+`disagreeing_type_formers_refuted` keeps its statement and gains the case
+`dtca_Ind_irr`, closed by `masked_instance_cmp_eqb`.
+
+`direct_iota_progress` (`PCUICSafeConversionHeadProgress.v`) and
+`iota_keeps` (`PCUICErasureNormalDeterminism.v`), hypothesis on the
+instances. Old:
+
+```coq
+normal_form_eqb Σ (normal_instance inst) (normal_instance p.(puinst)) = true
+```
+
+New:
+
+```coq
+iota_instance_eqb Σ ci.(ci_ind) md id inst p.(puinst) = true
+```
+
+`direct_eliminator_step` tests the same boolean before it fires iota.
+The projection step is unchanged (note 141.2).
+
+### 142.3 The chain comparison represents a side by either kind of certificate
+
+`el_represents` asked for a `C.deep_type` certificate of each side. An
+argument of a node of a movable block that sits at a sort entry is
+certified as a term at a sort (`nj_args`), so the walk of note 140.2
+item 2 needs the other kind. Old:
+
+```coq
+Definition el_represents (st : el_state) certs : Prop :=
+  exists nl nr (l : C.deep_type Σ st.(el_context) st.(el_left) nl st.(el_left_sort))
+    (r : C.deep_type Σ st.(el_own) st.(el_right) nr st.(el_right_sort)),
+    certs = [pack_comparison_certificate l; pack_comparison_certificate r].
+```
+
+New:
+
+```coq
+Definition el_side_represents Γ t s (cert : comparison_certificate) : Prop :=
+  (exists n (d : C.deep_type Σ Γ t n s), cert = pack_comparison_certificate d) \/
+  (exists n nA U (d : C.deep_normal Σ Γ t n (tSort s) nA U),
+     Sort.is_sprop U = false /\ cert = pack_comparison_certificate d).
+
+Definition el_represents (st : el_state) certs : Prop :=
+  exists l r, certs = [l; r] /\
+    el_side_represents st.(el_context) st.(el_left) st.(el_left_sort) l /\
+    el_side_represents st.(el_own) st.(el_right) st.(el_right_sort) r.
+```
+
+This is internal to the termination measure; no root mentions it.
+
+### 142.4 Rejected
+
+- Keeping the full test in `type_formers_disagree`: it refutes the pair
+  of note 140.1, which converts.
+- Converting a term certificate at a sort into a type certificate of no
+  larger size: fails at a neutral, whose head certificate would be
+  counted twice.
+
+## 143. Two nodes of a movable block are compared by a walk of their arguments (decided, to review, 2026-11-12)
+
+This note records the lemmas that carry item 2 of note 140.2 and the shape of the walk
+of the conversion view. The lemmas are proved (`PCUICSafeConversionElChains.v`); the walk
+of the view is not written yet.
+
+### 143.1 Finding: the argument chain of note 127 does not give back the chain of the nodes
+
+`ind_args_chain Σ Γ md id u u' args args'` states an arity entry at every argument `x`
+typed in `Γ`. That clause is not stable under a binder, and the comparison of the forms
+(`indV_args_comparison`) needs the argument chain in `Γ` and in every one binder
+extension of `Γ`. So the walk decides the pair, for each entry:
+
+```coq
+Definition entry_goal Γ u u' s s' ty a a' : Type :=
+  entry_chain Σ Γ u u' s s' ty a a' ×
+  (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
+     entry_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') ty
+       (lift0 1 a) (lift0 1 a')).
+```
+
+and `args_goal` is the same pair for `args_chain`. No statement of pcuic changes.
+
+### 143.2 New lemmas (all new, no statement replaced)
+
+- `ind_nodes_chain`: declared block, `ind_var = Some v`, both nodes sorted, the variance
+  comparison of the instances, `ind_args_chain` in `Γ` and under every one binder
+  extension, give `Chain Σ Γ (tInd i u args) (tInd i u' args')`. Proof: normalize both
+  argument lists, `indV_args_comparison` at the bound of `joint_comparison_induction`,
+  `indV_upper` at the sup of the two declared sorts, then the chain through the two lifts.
+- `ind_nodes_goal` (a chain of two nodes gives the variance comparison and the
+  `args_goal`; the weakened half by weakening the chain and inverting it again with
+  `ind_chain_core_right`) and `ind_nodes_goal_chain` (the converse, by `ind_nodes_chain`).
+- `args_goal_nil`, `args_goal_cons`, `args_goal_cons_inv`, `args_goal_lengths`.
+- Entries: `entry_goal_sort` (from `Chain Σ Γ a a'`), `entry_goal_other` and
+  `entry_goal_other_inv` (an entry that is neither a sort nor an arity is a conversion
+  at any type of the left argument), `entry_goal_arity` and `entry_goal_arity_inv`:
+  an arity entry `tProd na sA sB (tRel j) (tSort l)` is equivalent to
+
+```coq
+Definition arity_body Γ u u' s s' na sA sB j l a a' : Type :=
+  Chain Σ (Γ ,, vass na sA@[u] (nth j s (tRel 0)))
+    (tApp na sA@[u] sB@[u] (lift0 1 (nth j s (tRel 0))) (tSort l@[u]) (lift0 1 a) (tRel 0))
+    (tApp na sA@[u'] sB@[u'] (lift0 1 (nth j s' (tRel 0))) (tSort l@[u']) (lift0 1 a') (tRel 0)).
+```
+
+  that is, the chain of the two functions applied to the variable, under the binder of
+  the left domain (with `j < #|s|`, `j < #|s'|` and the extended context well formed).
+- `chain_of_cores`: a chain of two sorted types gives the chain of their cores.
+
+### 143.3 The walk of the view (designed, not implemented)
+
+In `el_cores`, before the test of the core sorts: when both cores are nodes of the same
+block with `ind_var = Some v`, test `masked_instance v`, then walk
+`ind_declared_telescope md id` with the certificates of the arguments (below the node
+certificate, `retained_type_ind_args`): a sort entry recurses in the chain comparison
+(the side is represented by its term certificate at the sort, note 142.3); an entry
+that is neither a sort nor an arity is an ordinary request at the left type; an arity
+entry weak head normalizes both functions (a new loop on the certificate, by
+`retained_term_residual`), takes the body certificates of `retained_function_body`
+under the binder and recurses in the chain comparison on `arity_body`. Success is
+`ind_nodes_goal_chain`, a refutation is `ind_nodes_goal` then the inverse lemma of the
+entry. The same walk decides two nodes compared at a sort (item 3).
+
+### 143.4 Rejected alternatives
+
+- A second inductive for a strong argument chain in pcuic: the pair of 143.1 states the
+  same thing with the existing `args_chain` and changes no pcuic file.
+- Deciding the arity entry at the two functions without the binder (ordinary conversion
+  at the left product type): false in general, the two functions have product types at
+  different levels and are related only through a chain of their bodies.
+- Wrapping the two nodes in lifts to the sup sort and sending an ordinary request: there
+  is no certificate for the lifted terms below the certificate of the request.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.
