@@ -543,6 +543,7 @@ Proof.
     + unfold ind_telescope. rw -hp -hi. eauto with cp.
     + rw -hs. eauto with cp.
     + rw -hs. eauto with cp.
+  - eapply conv_Construct_irr; eauto with cp.
 Qed.
 
 

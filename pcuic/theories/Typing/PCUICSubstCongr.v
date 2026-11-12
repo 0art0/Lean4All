@@ -1029,6 +1029,7 @@ Proof using All.
   - intros; exact tt.
   - intros; exact tt.  (* C43. conv_up_Ind *)
   - intros; exact tt.
+  - intros; exact tt.  (* C44. conv_Construct_irr *)
 Qed.
 
 (** The congruence itself, as it will be used: a term typed in [Γ] is

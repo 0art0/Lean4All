@@ -276,6 +276,9 @@ Section ConversionSize.
     (* 43 *) | conv_up_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ ha ha' _ _ _ _ =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (ctx_inst_size _ tsize ha) (ctx_inst_size _ tsize ha')))
+    (* 44 *) | conv_Construct_irr _ _ _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ _ ht ha =>
+                 S (mx (All_local_env_size (tsize Σ) _ w)
+                    (mx (tsize _ _ _ _ ht) (ctx_inst_size _ tsize ha)))
     end.
 
 End ConversionSize.
@@ -1994,6 +1997,25 @@ Section CombinedInd.
         eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
         Pconversion Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s')) ->
 
+    (* C44. conv_Construct_irr *)
+    (forall Γ i k u u' pars pars' fields mdecl idecl cdecl v,
+        wflP Γ ->
+        declared_constructor Σ (i, k) mdecl idecl cdecl ->
+        mdecl.(ind_variance) = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        #|pars| = mdecl.(ind_npars) -> #|pars'| = mdecl.(ind_npars) ->
+        Σ ;;; Γ |- tConstruct i k u (pars ++ fields)
+          : cstr_node_type i mdecl cdecl u' (pars' ++ fields) ->
+        Ptyping Γ (tConstruct i k u (pars ++ fields))
+          (cstr_node_type i mdecl cdecl u' (pars' ++ fields)) ->
+        ctx_inst (TPΣ Σ) Γ (pars' ++ fields)
+          (List.rev (cstr_telescope i mdecl cdecl u')) ->
+        Pconversion Γ (tConstruct i k u (pars ++ fields))
+          (tConstruct i k u' (pars' ++ fields))
+          (cstr_node_type i mdecl cdecl u' (pars' ++ fields))) ->
+
     (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).
   Proof.
@@ -2001,7 +2023,7 @@ Section CombinedInd.
            XFix XCoFix XPrim XConv XUp XRaise XLower XUpA.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37
-           C38 C39 C40 C41 C42 C43.
+           C38 C39 C40 C41 C42 C43 C44.
     apply typing_convSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -2026,7 +2048,7 @@ Section CombinedInd.
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
         | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36
         | eapply C37 | eapply C38 | eapply C39 | eapply C40 | eapply C41
-        | eapply C42 | eapply C43 ];
+        | eapply C42 | eapply C43 | eapply C44 ];
         try solve [ fin IHt IHc ].
   Qed.
 

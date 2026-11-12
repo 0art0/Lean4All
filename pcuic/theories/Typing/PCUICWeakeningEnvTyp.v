@@ -764,6 +764,7 @@ Proof using Type.
   - eapply conv_UpA; eauto with wk.
   - eapply conv_upA_beta; eauto with wk.
   - eapply conv_up_Ind; eauto with wk.
+  - eapply conv_Construct_irr; eauto with wk.
 Qed.
 
 (** ** The two judgements, packaged for a general [Σ : global_env_ext]. *)

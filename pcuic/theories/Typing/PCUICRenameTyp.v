@@ -2127,6 +2127,30 @@ Proof.
                         (fun a Ξ => rename_subst_telescope f [a] Ξ)).
     + apply All2_map. eapply All2_impl; [exact hsh|].
       intros x y []; cbn; constructor.
+  (* C44. conv_Construct_irr.  As [type_Construct] on the right node; the
+     left node's typing is a premise. *)
+  - intros Γ i k u u' pars pars' fields mdecl idecl cdecl v wfΓ hdecl hv cu cu' hcmp
+      hl hl' ht iht ha P Δ f hf hΓ.
+    assert (hlen : #|pars' ++ fields|
+                   = context_assumptions (cstr_telescope i mdecl cdecl u')).
+    { rw (ctx_inst_length ha). now rw context_assumptions_rev. }
+    have iht' := iht _ _ _ hf.
+    rw (rename_cstr_node_type f hdecl hlen) in iht'. cbn [rename] in iht'.
+    rw !map_app in iht'.
+    rw (rename_cstr_node_type f hdecl hlen). cbn. rw !map_app.
+    eapply conv_Construct_irr; [apply hf|exact hdecl|exact hv|exact cu|exact cu'
+      |exact hcmp|now len|now len|exact iht'|].
+    rw -map_app. revert ha.
+    rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
+    { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
+      - rw closedn_subst_instance_context.
+        exact (declared_inductive_closed_params hdecl).
+      - rw closedn_subst_instance_context. len.
+        exact (declared_constructor_closed_args hdecl). }
+    rw rename_context_telescope rename_telescope_shiftn0.
+    intro c. exact (ctx_inst_conj_map Σ _ (Δ := Δ) c (fun t T _ ht => ht _ _ _ hf)
+                      eq_refl (rename_telescope_cons f)
+                      (fun a Ξ => rename_subst_telescope f [a] Ξ)).
   Unshelve. all: exact wfΣ.
 Qed.
 
