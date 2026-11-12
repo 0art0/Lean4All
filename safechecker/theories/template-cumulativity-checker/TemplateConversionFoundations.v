@@ -1187,10 +1187,15 @@ Proof.
   rw shape in principal, chain.
   destruct (annotated_typing_boundary principal) as [sleft sorted_left].
   destruct (annotated_typing_boundary scrutinee) as [sright sorted_right].
-  pose proof (converted := chain_ind_collapse wfΣ hNorm hInj sorted_left chain).
+  destruct (chain_ind_collapse wfΣ hNorm hInj sorted_left chain) as [converted|lifted];
+    [|exfalso; exact (PCUICChainCollapse.var_nodes_projection_absurd wfΣ declared lifted)].
   destruct (type_ctor_inj_ind_injective hInj Γ p.(proj_ind) inst u
     (List.firstn (context_assumptions md.(ind_params)) args) pars sleft sright sleft
-    sorted_left sorted_right converted) as [md' [id' [declared' [cu [cu' [instances arguments]]]]]].
+    sorted_left sorted_right converted) as [[md' [id' [declared' [cu [cu' [instances arguments]]]]]]
+      |[md' [id' [v0 [declared' [variance [_ [_ [instances arguments]]]]]]]]].
+  2:{ exfalso. eapply (PCUICChainCollapse.var_nodes_projection_absurd wfΣ declared).
+      eexists _, _, _, _, _, md', id', v0.
+      exact (eq_refl, (eq_refl, (declared', (variance, (instances, arguments))))). }
   apply normal_form_eqb_sym. apply (normal_instance_eqb_spec Σ). exact instances.
 Qed.
 

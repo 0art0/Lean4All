@@ -37,6 +37,7 @@ theories/PCUICFixObligation.v
 theories/PCUICInductiveRenaming.v
 theories/PCUICInductiveRenamingFacts.v
 theories/PCUICGuard.v
+theories/PCUICEraseAnnotations.v
 theories/PCUICCumulativitySpec.v
 theories/PCUICPositivityReduction.v
 theories/PCUICTyping.v
@@ -46,6 +47,7 @@ theories/PCUICNestedPositivityTests.v
 theories/PCUICNestedPositivityIndexedTests.v
 theories/PCUICIndexedSingletonTests.v
 theories/PCUICConversionChain.v
+theories/PCUICLiftTower.v
 theories/PCUICCumulSize.v
 
 theories/PCUICWeakeningEnv.v
@@ -120,6 +122,7 @@ theories/Conversion/PCUICIndMovable.v
 theories/Conversion/PCUICArityRaise.v
 theories/Conversion/PCUICRaiseJoin.v
 theories/Conversion/PCUICQuotReductRetyping.v
+theories/Conversion/PCUICErasedMovable.v
 theories/Conversion/PCUICComputationalNormalSound.v
 theories/Conversion/PCUICComputationalReductionTyping.v
 theories/Conversion/PCUICComputationalNormalComparison.v

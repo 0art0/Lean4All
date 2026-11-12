@@ -3738,7 +3738,7 @@ Proof.
    exact (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym chL)
      (PCUICConversionChain.chain_trans (erased_type_chain eH sH sH') chR)). }
  destruct t; try contradiction; destruct u; cbn [template_stuck_shape] in stuck;
-   try discriminate stuck; cbn [PCUICErasureSimulation.erase_annotations] in erased;
+   try discriminate stuck; cbn [PCUICEraseAnnotations.erase_annotations] in erased;
    try discriminate erased.
  - injection erased as ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).
  - injection erased as -> ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).

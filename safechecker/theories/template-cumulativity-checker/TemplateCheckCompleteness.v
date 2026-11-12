@@ -283,12 +283,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma reconstructed_inductive_conversion {Γ t t' i u l i' u' l'}
     (subjects : convSpec0 typing Σ Γ  t t' (tInd i u l))
     (assigned : typing Σ Γ t' (tInd i' u' l')) :
-  {s & convSpec0 typing Σ Γ  (tInd i u l) (tInd i' u' l') (tSort s)}.
+  {s & convSpec0 typing Σ Γ  (tInd i u l) (tInd i' u' l') (tSort s)} +
+  var_nodes (Σ := Σ) Γ (tInd i u l) (tInd i' u' l').
 Proof.
   pose proof (endpoints := conv_typing wfΣ Γ  t t' _ subjects).
   destruct (annotated_typing_boundary (wfΣ := wfΣ) endpoints.1) as [s sorted].
-  exists s. exact (chain_ind_collapse wfΣ hNorm hInj sorted
-    (typing_unique wfΣ Γ t' _ _ endpoints.2 assigned)).
+  destruct (chain_ind_collapse wfΣ hNorm hInj sorted
+    (typing_unique wfΣ Γ t' _ _ endpoints.2 assigned)) as [converted|nodes].
+  - left. exists s. exact converted.
+  - right. exact nodes.
 Qed.
 
 (** Product injectivity recovers every cache comparison needed by application

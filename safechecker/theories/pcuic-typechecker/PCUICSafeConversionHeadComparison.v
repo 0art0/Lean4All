@@ -55,11 +55,14 @@ Lemma try_origin_head_rejection_total (guards : typed_view_attempt (Σ := Σ)) (
  (leftGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_left))
  (rightGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right))
  (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
+ (distinct : var_pair (Σ := Σ) (lift_core parent.(origin_request).(problem_left))
+    (lift_core parent.(origin_request).(problem_right)) -> False)
  (ownTypeGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type)) :
  try_origin_head_rejection wfΣ hInj hHeads hNorm hComparison guards parent nonproof <> None.
 Proof.
  unfold try_origin_head_rejection.
  eapply boolean_false_check_progress; [exact different|intro tagEvidence].
+ destruct (var_pair_test _ _ _) as [pair|distinct']; [exfalso; exact (distinct pair)|].
  destruct (decide_positive_type_typed_using wfΣ hInj hHeads hNorm hComparison guards parent.(origin_request).(problem_type_sorted)) eqn:leftType.
  2: { exfalso. destruct positive as [positive]. exact (decide_positive_type_using_total wfΣ hInj hHeads hNorm hComparison guards typeGuards parent.(origin_request).(problem_type_sorted) positive leftType). }
  destruct (decide_positive_type_typed_using wfΣ hInj hHeads hNorm hComparison guards parent.(request_origin).(origin_type_sorted)) eqn:rightType.
@@ -86,6 +89,7 @@ Lemma try_origin_lifts_optional_total (guards : typed_view_attempt (Σ := Σ)) (
  (head : ∥ TypingCertificates.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
  (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
  (leftGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_left))
+ (distinct : var_pair (Σ := Σ) X Y -> False)
  (rightGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)) :
  try_origin_lifts_optional wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later <> None.
 Proof.
@@ -98,6 +102,8 @@ Proof.
  2: { exfalso. destruct head as [head]. exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards leftGuards ht head leftHead). }
  destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards _ _ own) eqn:rightHead.
  2: { exfalso. destruct ownHead as [ownHeadWitness]. exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards rightGuards own ownHeadWitness rightHead). }
+ cbv beta iota zeta.
+ destruct (var_pair_test _ X Y) as [pair|ordinary]; [exfalso; exact (distinct pair)|].
  cbv beta iota zeta.
  eapply boolean_cases_progress; [intro agree|intro agree; discriminate].
  cbv beta iota zeta.
@@ -489,8 +495,15 @@ Proof.
  - contradiction.
  - apply sq. eapply dpt_ind; [exact d|eapply nonrecord; reflexivity || exact d|].
    apply relevance_of_nonproof.
-   pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
-     (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance.
+   match goal with e : normal_sort_eqb _ _ _ = true |- _ =>
+     pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
+       (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance end.
+   rewrite <- relevance. exact nonproof.
+ - apply sq. eapply dpt_ind; [exact d|eapply nonrecord; reflexivity || exact d|].
+   apply relevance_of_nonproof.
+   match goal with e : normal_sort_eqb _ _ _ = true |- _ =>
+     pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
+       (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance end.
    rewrite <- relevance. exact nonproof.
  - apply sq. eapply dpt_neutral; [eassumption|eassumption|apply relevance_of_nonproof; exact nonproof].
  - contradiction.
@@ -529,7 +542,8 @@ Lemma origin_positive_own (parent : origin_view_problem (Σ := Σ))
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (agreement : ∥ deep_type_ctor_agree Σ parent.(origin_request).(problem_context)
    parent.(origin_request).(problem_type) parent.(request_origin).(origin_type) ∥)
- (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥) :
+ (positive : ∥ declarative_positive_type Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) ∥)
+ (ownCore : lift_core parent.(request_origin).(origin_type) = parent.(request_origin).(origin_type)) :
  ∥ declarative_positive_type Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) ∥.
 Proof.
  assert (ownNonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
@@ -541,14 +555,24 @@ Proof.
  - depelim agreement.
    + exact (sq (dpt_sort Σ Δ _)).
    + exfalso. eapply deep_whne_not_sort; eassumption.
+   + exfalso. match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
  - depelim agreement.
    + apply sq. eapply dpt_ind; [exact declared|exact nonrecord|].
      rewrite relevance_subst_eq. rewrite relevance_subst_eq in relevant. exact relevant.
    + exfalso. eapply deep_whne_not_ind; eassumption.
+   + (* a node of a movable block: the own type is not a lift *)
+     match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
+     * apply sq. eapply dpt_ind; [exact declared|exact nonrecord|].
+       rewrite relevance_subst_eq. rewrite relevance_subst_eq in relevant. exact relevant.
+     * exfalso. cbn in ownCore. discriminate ownCore.
  - depelim agreement.
    all: try solve [pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutralHead) as impossible; discriminate impossible].
    eapply (neutral_type_positive_in_context Γ Δ _ sr); [exact commonSorted|exact ownSort|constructor; eassumption|exact ownNonproof|exact contexts].
- all: exfalso; exact (PCUICNormalSound.certified_whne_not_up _ _ _ _ _ neutralHead).
+ all: exfalso.
+ all: try solve [exact (PCUICNormalSound.certified_whne_not_up _ _ _ _ _ neutralHead)].
+ all: match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
+ all: try solve [exact (PCUICNormalSound.certified_whne_not_up _ _ _ _ _ neutralHead)].
+ all: eapply deep_whne_not_ind; eassumption.
 Qed.
 
 
@@ -735,7 +759,8 @@ Lemma try_origin_constructor_optional_total (parent : origin_view_problem (Σ :=
     (own_shape : parent.(request_origin).(origin_type) = tInd ind own_inst own_params)
     (declared : declared_constructor Σ (ind,k) md id cd)
     (nonrecord : eta_record id = false)
-    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
+    (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst' \/
+      exists v, ind_var ind md id = Some v)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent)
@@ -756,7 +781,13 @@ Proof.
  eapply option_check_progress; [exact (proj2 declared)|intro ctor].
  eapply boolean_false_check_progress; [exact nonrecord|intro etaRecord].
  destruct (instance_agree (Σ := Σ) inst inst') as [related|] eqn:checked.
- 2: { exfalso. exact (instance_agree_total inst inst' instances checked). }
+ 2: { destruct instances as [instances|[v movable]].
+      { exfalso. exact (instance_agree_total inst inst' instances checked). }
+      rewrite movable.
+      lazymatch goal with
+      | |- try_compare_origin_constructor_var ?w ?inj ?quot ?norm ?comp ?p ?ind ?k ?inst ?args ?inst' ?args' ?md ?id ?cd ?result_inst ?params ?own_inst ?own_params ?shape ?right ?type_shape ?own_shape ?decl ?nr ?mode ?np ?sup ?next <> None =>
+        exact (try_compare_origin_constructor_var_total w inj quot norm comp p ind k inst args inst' args' md id cd result_inst params own_inst own_params shape right type_shape own_shape decl nr mode np sup next later_total)
+      end. }
  lazymatch goal with
  | |- try_compare_origin_constructor ?w ?inj ?quot ?norm ?comp ?p ?ind ?k ?inst ?args ?inst' ?args' ?md ?id ?cd ?result_inst ?params ?own_inst ?own_params ?shape ?right ?type_shape ?own_shape ?decl ?nr ?instances ?mode ?np ?sup ?next <> None =>
    exact (try_compare_origin_constructor_total w inj quot norm comp p ind k inst args inst' args' md id cd result_inst params own_inst own_params shape right type_shape own_shape decl nr instances mode np sup next later_total)
@@ -775,7 +806,7 @@ Lemma head_shapes_disagreeing_types_total Γ t u S s
  (hs : ∥ typing Σ Γ (tSort S) (tSort s) ∥) (different : type_formers_disagree (Σ := Σ) t u = true) :
  try_head_shapes wfΣ hInj hHeads hNorm hComparison Γ t u (tSort S) s ht hu hs <> None.
 Proof.
- assert (rejected : reject_disagreeing_types hInj ht hu <> None).
+ assert (rejected : reject_disagreeing_types wfΣ hInj ht hu <> None).
  { unfold reject_disagreeing_types. cbn beta iota zeta.
    eapply boolean_check_progress; [exact different|intros; discriminate]. }
  unfold try_head_shapes.
@@ -783,7 +814,7 @@ Proof.
  destruct (reject_distinct_constructors _ _ _ _ _ ht hu hs) as [[error no]|]; [discriminate|].
  unfold reject_incompatible_heads.
  destruct (reject_distinct_neutral_shapes _ _ _ _ _ ht hu hs) as [[error no]|]; [discriminate|].
- destruct (reject_disagreeing_types hInj ht hu) as [[error no]|]; [discriminate|exfalso; apply rejected; reflexivity].
+ destruct (reject_disagreeing_types wfΣ hInj ht hu) as [[error no]|]; [discriminate|exfalso; apply rejected; reflexivity].
 Qed.
 Lemma typed_constructor_family Γ ind k inst args target result_inst params
  (typed : ∥ typing Σ Γ (tConstruct ind k inst args) (tInd target result_inst params) ∥) :
@@ -794,14 +825,22 @@ Proof.
  depelim head. cbn [cstr_node_type] in principal, chain.
  destruct (annotated_typing_boundary (wfΣ := w) principal) as [r sorted].
  destruct (annotated_typing_boundary (wfΣ := w) typed) as [r' sortedTarget].
- destruct (type_ctor_inj_ind_left inj Γ  ind inst _ (tInd target result_inst params) r r' r
-   (TypingCertificates.dn_whnf_ind Σ Γ _ _ _) (TypingCertificates.dn_whnf_ind Σ Γ _ _ _)
-   sorted sortedTarget
-   (snd (PCUICSafeConversionElChains.chain_cores w norm inj sorted
+ destruct (PCUICSafeConversionElChains.chain_cores w norm inj sorted
      (TypingCertificates.dn_whnf_ind Σ Γ _ _ _) (TypingCertificates.dn_whnf_ind Σ Γ _ _ _)
-     eq_refl sorted sortedTarget chain)))
-   as [inst0 [params0 [md0 [id0 [same rest]]]]].
- split; [congruence|]. eexists _,_,_. eassumption.
+     eq_refl sorted sortedTarget chain) as [both|nodes].
+ - pose proof (snd both) as cores. destruct (type_ctor_inj_ind_left inj Γ  ind inst _ (tInd target result_inst params) r r' r
+     (TypingCertificates.dn_whnf_ind Σ Γ _ _ _) (TypingCertificates.dn_whnf_ind Σ Γ _ _ _)
+     sorted sortedTarget cores)
+     as [[inst0 [params0 [md0 [id0 [same rest]]]]]
+        |[inst0 [params0 [md0 [id0 [v0 [hd0 [hv0 [cu0 [cu0' [ce0 [ca0 [same|[sb [sb' same]]]]]]]]]]]]]]].
+   + split; [congruence|]. eexists _,_,_. eassumption.
+   + split; [congruence|]. eexists _,_,_. eassumption.
+   + discriminate same.
+ - (* two nodes of one movable block (TO_REVIEW note 145) *)
+   destruct nodes as [i [ul [ur [al [ar [md0 [id0 [v0 [el [er rest]]]]]]]]]].
+   unfold cstr_node_type in el. cbn [lift_core] in el, er.
+   injection el as -> _ _. injection er as -> _ _.
+   split; [reflexivity|]. eexists _,_,_. eassumption.
 Qed.
 Lemma head_shapes_distinct_constructors_total Γ ind k k' inst inst' args args' result_inst params s md id cd cd'
  (declared : declared_constructor Σ (ind,k) md id cd)
@@ -877,13 +916,15 @@ Lemma failed_head_tags_agree (guards : typed_view_attempt (Σ := Σ)) (parent : 
  (rightGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right))
  (typeGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_type))
  (ownTypeGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(request_origin).(origin_type))
+ (distinct : var_pair (Σ := Σ) (lift_core parent.(origin_request).(problem_left))
+    (lift_core parent.(origin_request).(problem_right)) -> False)
  (failed : try_origin_head_rejection wfΣ hInj hHeads hNorm hComparison guards parent nonproof = None) :
  source_head_tag parent.(origin_request).(problem_left) = source_head_tag parent.(origin_request).(problem_right).
 Proof.
  destruct (eqb (source_head_tag parent.(origin_request).(problem_left)) (source_head_tag parent.(origin_request).(problem_right))) eqn:equal.
  - now apply eqb_eq.
  - exfalso. exact (try_origin_head_rejection_total wfΣ hInj hHeads hNorm hComparison guards parent nonproof equal
-     positive ownPositive head ownHead leftGuards rightGuards typeGuards ownTypeGuards failed).
+     positive ownPositive head ownHead leftGuards rightGuards typeGuards distinct ownTypeGuards failed).
 Qed.
 
 Lemma failed_head_formers_agree Γ t u S s
@@ -898,8 +939,9 @@ Qed.
 Lemma sort_agreement_right Γ S R
  (agreement : ∥ deep_type_ctor_agree Σ Γ  (tSort S) R ∥) : exists S', R = tSort S'.
 Proof.
- destruct agreement as [agreement]. depelim agreement; [eexists; reflexivity|].
- exfalso. eapply deep_whne_not_sort; eassumption.
+ destruct agreement as [agreement]. depelim agreement; [eexists; reflexivity| |].
+ - exfalso. eapply deep_whne_not_sort; eassumption.
+ - exfalso. match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
 Qed.
 Lemma product_annotation_sorts_wf Γ na sa sb dom cod S
  (typed : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥) : wf_sort Σ sa /\ wf_sort Σ sb.
@@ -985,8 +1027,14 @@ Proof.
  - subst k'. pose proof ht as [typedL]. pose proof hu as [typedR].
    pose proof (constructor_instance_at_family wfΣ hInj hNorm Γ ind k inst args result_inst params typedL) as instL.
    pose proof (constructor_instance_at_family wfΣ hInj hNorm Γ ind k inst' args' result_inst params typedR) as instR.
-   assert (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst').
-   { apply normal_instance_eqb_spec. eapply normal_form_eqb_trans; [exact instL|].
+   assert (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst' \/
+     exists v, ind_var ind md id = Some v).
+   { rewrite (node_instance_eqb_declared wfΣ _ _ (proj1 declared)) in instL.
+     rewrite (node_instance_eqb_declared wfΣ _ _ (proj1 declared)) in instR.
+     unfold PCUICDeepNormal.iota_instance_eqb in instL, instR.
+     cbn [fst] in instL, instR.
+     destruct (ind_var ind md id) as [v|]; [right; now exists v|left].
+     apply normal_instance_eqb_spec. eapply normal_form_eqb_trans; [exact instL|].
      now apply normal_form_eqb_sym. }
    lazymatch type of no_constructor with
    | try_origin_constructor_optional ?w ?inj ?quot ?norm ?comp ?p ?mode ?np ?sup ?next = None =>
@@ -1078,9 +1126,101 @@ Local Ltac el_progress recurse recurse_total :=
      [|exfalso; exact (recurse_total s m computed)] end
  | lazymatch goal with |- context [match ?answer with _ => _ end] => destruct answer end ]).
 
+Local Ltac head_of t := lazymatch t with ?f _ => head_of f | _ => t end.
+
+Lemma hn_guards_coverage st below :
+ neutral_guard_queries_total (hn_guards wfΣ hInj hNorm guards parent supported later st below)
+   st.(hn_context) st.(hn_term).
+Proof. unfold hn_guards. apply el_discover_coverage. Qed.
+
+Lemma hn_normalize_total st below accessible s
+ (sorted : ∥ typing Σ st.(hn_context) st.(hn_type) (tSort s) ∥) (nonproof : Sort.is_sprop s = false) :
+ hn_normalize wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None.
+Proof.
+ revert st below accessible sorted. fix IH 3. intros st below [lower] sorted. cbn [hn_normalize].
+ destruct (guarded_head_step_using wfΣ hInj hHeads hNorm hComparison
+   (hn_guards wfΣ hInj hNorm guards parent supported later st below)
+   st.(hn_context) st.(hn_term) _ st.(hn_typed)) as [[u [step both]]|] eqn:stepL.
+ { cbv beta iota zeta.
+   lazymatch goal with |- context [hn_normalize _ _ _ _ _ _ _ _ _ ?s ?b ?a] =>
+     destruct (hn_normalize wfΣ hInj hHeads hNorm hComparison guards parent supported later s b a)
+       as [[f [[r h] c]]|] eqn:computed; [discriminate|exfalso; exact (IH s b a sorted computed)] end. }
+ pose proof (guarded_head_failure_whnf wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ _
+   sorted nonproof (hn_guards_coverage st below) stepL) as [wl].
+ destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison _ st.(hn_context) st.(hn_term) st.(hn_typed))
+   as [wX|] eqn:whnfL.
+ 2: { exfalso. exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison _
+        (hn_guards_coverage st below) _ wl whnfL). }
+ discriminate.
+Qed.
+
+Section VarWalkTotal.
+Context (Γ Δ : context) (u u' : Instance.t) (moves : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+  (B : nat -> nat -> Prop)
+  (bound : forall certs, origin_forest_represents parent certs ->
+    exists bl br, B bl br /\ bl + br <= comparison_forest_size certs)
+  (small : el_state (Σ := Σ) -> Type)
+  (rec : forall st', small st' -> option (el_result st'))
+  (cover_small : forall st',
+    (forall bl br, B bl br -> exists certs', el_represents st' certs' /\
+      comparison_forest_size certs' < bl + br) -> small st')
+  (rec_total : forall st' sm, rec st' sm <> None).
+
+Lemma vw_sort_total l U U' a a' c :
+ vw_sort wfΣ hInj hNorm parent supported Γ Δ u u' moves B bound small rec cover_small l U U' a a' c <> None.
+Proof. unfold vw_sort. cbv beta zeta. match goal with |- rec ?s ?m <> None => exact (rec_total s m) end. Qed.
+
+Lemma vw_other_total T T' U U' a a' c t r :
+ vw_other parent supported later Γ Δ moves B bound T T' U U' a a' c t r <> None.
+Proof.
+ unfold vw_other. cbv beta zeta.
+ lazymatch goal with |- context [later ?child ?lower] =>
+   destruct (later child lower) as [result|] eqn:computed;
+   [|exfalso; exact (later_total child lower computed)] end.
+ discriminate.
+Qed.
+
+Lemma vw_arity_total na sA sB l x x' U U' a a' chx c np np' :
+ vw_arity wfΣ hInj hHeads hNorm hComparison guards parent supported later Γ Δ u u' moves B bound small rec cover_small na sA sB l x x' U U' a a' chx c np np' <> None.
+Proof.
+ unfold vw_arity.
+ repeat match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in first [constr_eq h (@vw_left_typed)|constr_eq h (@vw_right_typed)];
+   destruct x as [? ?] end.
+ cbv beta zeta.
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@hn_normalize);
+   destruct x as [[f [[redL headL] convL]]|] eqn:eL end.
+ 2: { exfalso. revert eL. eapply hn_normalize_total; [eassumption|exact np]. }
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@hn_normalize);
+   destruct x as [[f' [[redR headR] convR]]|] eqn:eR end.
+ 2: { exfalso. revert eR. eapply hn_normalize_total; [eassumption|exact np']. }
+ cbv beta zeta.
+ match goal with |- context [rec ?s ?m] =>
+   destruct (rec s m) as [[yes|e no]|] eqn:computed;
+   [discriminate|discriminate|exfalso; exact (rec_total s m computed)] end.
+Qed.
+
+Lemma vw_nodes_total i args args' md id v s s' declared hv hl hr cover :
+ @vw_nodes _ _ _ _ _ Σ wfΣ hInj hHeads hNorm hComparison guards parent supported later Γ Δ u u' moves B bound small rec cover_small
+   i args args' md id v s s' declared hv hl hr cover <> None.
+Proof.
+ unfold vw_nodes.
+ apply bool_check_progress; intro masks; [|discriminate]. cbv beta zeta.
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@NW.walk);
+   destruct x as [[yes|e no]|] eqn:computed end; try discriminate.
+ exfalso. revert computed. apply NW.walk_total.
+ - intros. apply vw_sort_total.
+ - intros. apply vw_other_total.
+ - intros. apply vw_arity_total.
+Qed.
+End VarWalkTotal.
+
 Lemma el_dispatch_total st below wX wY recurse
  (recurse_total : forall st' smaller, recurse st' smaller <> None) :
- el_dispatch wfΣ hInj hHeads hNorm hComparison parent supported later st below wX wY recurse <> None.
+ el_dispatch wfΣ hInj hHeads hNorm hComparison guards parent supported later st below wX wY recurse <> None.
 Proof.
  destruct st as [Γ Δ X Y sX sY hX hYo contexts].
  unfold el_dispatch. cbn [el_context el_own el_left el_right el_left_sort el_right_sort] in *.
@@ -1089,7 +1229,13 @@ Proof.
    unfold el_products. el_progress recurse recurse_total.
  - discriminate.
  - discriminate.
- - unfold el_cores. el_progress recurse recurse_total.
+ - unfold el_cores. destruct (var_pair_test _ _ _) as [pair|ordinary].
+   + destruct pair as (i&u&u'&args&args'&md&id&v&eX&eY&declared&hv). cbv beta zeta.
+     match goal with |- context [match ?x with _ => _ end] =>
+       let h := head_of x in constr_eq h (@vw_nodes);
+       destruct x as [[yes|e no]|] eqn:computed end; try discriminate.
+     exfalso. revert computed. apply vw_nodes_total. exact recurse_total.
+   + el_progress recurse recurse_total.
 Qed.
 
 Theorem el_compare_total st below accessible :
@@ -1125,7 +1271,52 @@ Proof.
         (el_state_guards_right st below) _ wr whnfR). }
  apply el_dispatch_total. intros st' smaller. apply IH.
 Qed.
+
 End ElTotality.
+
+Section VarCoresTotality.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
+ (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
+ (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
+
+Local Ltac head_of t := lazymatch t with ?f _ => head_of f | _ => t end.
+
+(** Two nodes of one movable block at a sort get an answer. *)
+Lemma try_origin_var_cores_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
+ S S'
+ (type_shape : parent.(origin_request).(problem_type) = tSort S)
+ (own_shape : parent.(request_origin).(origin_type) = tSort S')
+ (value : parent.(origin_request).(problem_kind) = CompareValue)
+ (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
+ (supported : origin_forest_supported parent)
+ (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request)))
+ (later_total : forall child lower, later child lower <> None)
+ (pair : var_pair (Σ := Σ) (lift_core parent.(origin_request).(problem_left))
+    (lift_core parent.(origin_request).(problem_right)))
+ (head : ∥ TypingCertificates.whnf Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) ∥)
+ (ownHead : ∥ TypingCertificates.whnf Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) ∥)
+ (leftGuards : neutral_guard_queries_total guards parent.(origin_request).(problem_context) parent.(origin_request).(problem_left))
+ (rightGuards : neutral_guard_queries_total guards parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)) :
+ try_origin_var_cores wfΣ hInj hHeads hNorm hComparison guards parent value nonproof supported later <> None.
+Proof.
+ destruct parent as [[Γ l r A sp kind ht hu hs] [Δ R sr own ownSort contexts osorts]]. cbn in *. subst A R kind.
+ unfold try_origin_var_cores.
+ cbn [origin_request request_origin problem_context problem_left problem_right problem_type problem_sort problem_kind
+   problem_left_typed problem_right_typed problem_type_sorted origin_context origin_type origin_sort
+   origin_right_typed origin_type_sorted origin_contexts origin_sorts].
+ destruct (var_pair_test _ _ _) as [pair'|no]; [|exfalso; exact (no pair)].
+ destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards _ _ ht) eqn:leftHead.
+ 2: { exfalso. destruct head as [head]. exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards leftGuards ht head leftHead). }
+ destruct (guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards _ _ own) eqn:rightHead.
+ 2: { exfalso. destruct ownHead as [ownHeadWitness]. exact (guarded_whnf_head_total wfΣ hInj hHeads hNorm hComparison guards rightGuards own ownHeadWitness rightHead). }
+ destruct pair' as (i&u&u'&args&args'&md&id&v&eX&eY&declared&hv). cbv beta zeta.
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@vw_nodes);
+   destruct x as [[yes|e no]|] eqn:computed end; try discriminate.
+ exfalso. revert computed. apply vw_nodes_total; [exact later_total|].
+ intros st' below. apply el_compare_total. exact later_total.
+Qed.
+End VarCoresTotality.
 
 Section NeutralChainedApplication.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)

@@ -74,6 +74,7 @@ Ruling (user, 2026-11-11): "For 117, you need to do similar to the tUpA work"
 The ruling was relayed by the coordinating agent. Not implemented yet: option
 B (the explicit coercion node) comes after phase 1 (note 116) is green, as its
 own series, with its design written first as a new note (decided, to review).
+The design note is note 148 (2026-11-12); no phase 2 code exists.
 
 The irrelevant fragment itself is designed (note 116) but not implemented
 yet beyond its declaration check; see the state paragraph at the top of
@@ -6284,12 +6285,11 @@ coordinating agent and not by you, so it is yours to overrule.
 implement it with the lift commuting with inductive type constructor using a
 conversion rule for cumulative inductive type". This rules the SHAPE of the
 rules of 116.1 and 116.3 only; the note as a whole stays decided, to review.
-Sections 116.1, 116.3, 116.5 and 116.6 below still hold the two sided design
-written before this ruling (a lift over an inductive type stays stuck and two
-lifted nodes are compared); they are to be rewritten to the commuting shape
-before any rule is written, with the two sided design kept as a rejected
-alternative. Section 116.4 (the model lemma) is the same lemma for both
-shapes and is not affected.
+Sections 116.1, 116.3, 116.5 and 116.6 below were rewritten on 2026-11-12 to
+the commuting shape, as it stands in the tree; the two sided design written
+before this ruling (two lifted nodes compared at a common sort) is kept in
+each of them as a rejected alternative. Section 116.4 (the model lemma) is
+the same lemma for both shapes and is not affected.
 
 **Second ruling, on the instance to instance rule (user, 2026-11-11, relayed):**
 asked whether to keep, next to the commutation rule, a rule relating two
@@ -6326,96 +6326,97 @@ declaration by declaration, sorted by cause, is recorded in note 119.
 
 ### 116.1 A change to the CONTENT of an open assumption is forced (needs your eye first)
 
-**See note 118: the rule is now one commutation rule; the case below is kept
-(118.4), the reading of the pairs is replaced by 118.2.**
+**Rewritten 2026-11-12 to the commutation design (notes 118, 126, 128). The
+two sided design is at the end, as a rejected alternative.**
 
 The task says the open assumptions keep their text. For
-`DeepTypeCtorInjStatement` that is impossible once the type equation exists,
-whatever its orientation. The statement itself keeps its text; the relation
-it concludes, `deep_type_ctor_agree`, must gain a case.
+`DeepTypeCtorInjStatement` the statement keeps its text; the relation it
+concludes, `deep_type_ctor_agree`, gains ONE case. That is a change of the
+content of an open assumption, and it is forced by the commutation rule
+`conv_up_Ind` (116.3), whatever else is decided.
 
-Old text (`pcuic/theories/Conversion/PCUICNormalInjectivity.v`), the two cases
-concerned:
+Counterexamples to the old relation once `conv_up_Ind` exists. Each pair is
+weak head normal on both sides, typed, convertible, and related by no old
+case:
 
-    | dtca_Ind i u u' args args' mdecl idecl :
-        declared_inductive Σ i mdecl idecl ->
-        consistent_instance_ext Σ mdecl.(ind_universes) u ->
-        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
-        cmp_universe_instance (eq_universe Σ) u u' ->
-        conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ t v A) Γ args args'
-          (List.rev (ind_telescope mdecl idecl u)) ->
-        deep_type_ctor_agree Σ Γ (tInd i u args) (tInd i u' args')
-    | dtca_Up s s' t t' A A' :
-        eq_sort Σ s t -> wf_sort Σ t -> eq_sort Σ s' t' -> wf_sort Σ t' ->
-        sconv Σ Γ A A' s ->
-        deep_type_ctor_agree Σ Γ (tUp s s' A) (tUp t t' A')
-
-Counterexamples to the old text under the new equation. All four pairs are
-weak head normal on both sides, typed, and convertible, and no old case
-relates them:
-
-1. `prod@{1,0} (tUp 0 1 nat) nat` and `prod@{0,1} nat (tUp 0 1 nat)`: two
-   `tInd` nodes at `Type@{1}` with different instances. Both are equal to
-   `tUp 0 1 (prod@{0,0} nat nat)`. `dtca_Ind` wants equal instances.
-2. For a `Prop` sorted block with an irrelevant level, say a polymorphic
-   `eq@{u} (A : Type@{u}) (x : A) : A -> Prop` declared `[Irrelevant]`:
-   `eq@{0} nat 0 0` and `eq@{1} (tUp 0 1 nat) 0 0` are both in `Prop`, so
-   there is no top lift at all to orient a reduction by.
+1. `tUp 0 1 (list@{0} nat)` and `list@{1} (tUp 0 1 nat)` at `Type@{1}`: this
+   is the conclusion of the rule itself. A stuck lift against a node; there
+   was no mixed case.
+2. `prod@{1,0} (tUp 0 1 nat) nat` and `prod@{0,1} nat (tUp 0 1 nat)`: two
+   nodes at `Type@{1}` with different instances, both convertible to
+   `tUp 0 1 (prod@{0,0} nat nat)` by the rule, hence to each other by
+   symmetry and transitivity. `dtca_Ind` wants equal instances.
 3. `tUp 0 2 (list@{0} nat)` and `tUp 1 2 (list@{1} (tUp 0 1 nat))`: two stuck
-   lifts with different source sorts. `dtca_Up` wants equal source sorts.
-4. `tUp 0 1 (list@{0} nat)` and `list@{1} (tUp 0 1 nat)`: a stuck lift and an
-   inductive type. There is no mixed case.
+   lifts with different source sorts (the rule on the left, the rule under
+   `conv_up_up` on the right). `dtca_Up` wants equal source sorts.
 
-Why no orientation removes the problem (the three I tried):
+The lift over a node stays weak head normal: the rule is a conversion rule
+and not a reduction step (ruling; note 118.3 gives the reason it cannot be a
+step in this tree: the target instance is not a function of the lift, for
+`prod@{u,v}` at `Type@{max(u,v)}` the lift from 0 to 1 has the targets
+`{1,0}`, `{0,1}` and `{1,1}`).
 
-- push the lift in, `tUp s s' (tInd i u args)` reduces to `tInd i u' args'`:
-  `u'` is not a function of `(s, s', u)`. For `prod@{u,v}` at
-  `Type@{max(u,v)}` the lift from 0 to 1 has three targets, `{1,0}`, `{0,1}`,
-  `{1,1}`, and pair 2 has no lift to push.
-- pull the lift out, `tInd i u' args'` reduces to a lift of a minimal
-  instance: the weak head normal form of an inductive type would depend on
-  the deep normal forms of its arguments, and a minimal instance exists only
-  when every irrelevant level is pinned by an argument. A phantom level, or a
-  level under a constraint, has none.
-- normalize instances to a join: it does not exist for a pair of nodes that
-  disagree on which argument carries the lift (pair 1) without rewriting the
-  arguments, which is the second option again.
+The added case, as it is in `pcuic/theories/Conversion/PCUICNormalInjectivity.v`
+(note 128; `dtca_Ind` and `dtca_Up` keep their text and remain the only
+cases for a block whose `ind_var` is `None`, in particular every block
+without a variance):
 
-So both forms stay weak head normal and the agreement relation compares the
-instances outside the irrelevant positions and the arguments up to lifts.
-This is the same move as note 37 made for products (`dtca_Prod` compares
-domains and codomains by `Chain`), for the same reason: Timany and Sozeau's
-conversion is not injective on instances, by design.
-
-New text (planned), one added case; `dtca_Ind` and `dtca_Up` keep their text
-and stay the only cases for a block with `ind_variance = None`, so nothing
-changes for a Lean block:
-
-    Inductive under_lift : term -> term -> Type :=
-    | under_lift_here X : under_lift X X
-    | under_lift_up s s' X : under_lift X (tUp s s' X).
+    Inductive lift_pair (X Y : term) : term -> term -> Type :=
+    | lift_pair_here : lift_pair X Y X Y
+    | lift_pair_left sa s' : lift_pair X Y (tUp sa s' X) Y
+    | lift_pair_right sb s' : lift_pair X Y X (tUp sb s' Y)
+    | lift_pair_both sa s' sb s'' : lift_pair X Y (tUp sa s' X) (tUp sb s'' Y).
 
     | dtca_Ind_irr i u u' args args' mdecl idecl v A B :
         declared_inductive Σ i mdecl idecl ->
-        ind_variance mdecl = Some v ->
+        ind_var i mdecl idecl = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        ind_args_chain Σ Γ mdecl idecl u u' args args' ->
+        lift_pair (tInd i u args) (tInd i u' args') A B ->
+        deep_type_ctor_agree Σ Γ A B.
+
+`ind_var i mdecl idecl` is the variance of a MOVABLE block and `None`
+otherwise (note 126, extended to arity entries by note 127, to the
+constructors by note 130, narrowed by notes 131 and 134). `ind_args_chain`
+walks the declared telescope: two arguments at a sort entry are related by
+`Chain`, at an arity entry by `Chain` at every argument, at any other entry
+by a conversion (note 128).
+
+Until this case existed the old relation was refutable in any environment
+declaring a movable block and inhabiting two of its instances, so the rule
+and the case landed in one series (note 121).
+
+`DeclarativeNeutralInjectivity` and `DeepNormalizationIn` keep text and
+content. `DeclarativeComparisonInjectivity` keeps its text; its field
+`coinductive_constructor_arguments` is the reason coinductive blocks are not
+movable (note 134).
+
+**Rejected alternative: the two sided design (written before the ruling).**
+No oriented rule; one rule `conv_Ind_irr` relating
+`tUp s S (tInd i u args)` and `tUp s' S (tInd i u' args')` at a sort `S`
+above both, with a premise `args_up_conv` relating the arguments up to one
+lift on either side, and the case
+
+    | dtca_Ind_irr i u u' args args' mdecl idecl v A B :
+        declared_inductive Σ i mdecl idecl -> ind_variance mdecl = Some v ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
         args_up_conv (fun Δ x y T => convSpec0 typing Σ Δ x y T) Γ args args' ->
-        under_lift (tInd i u args) A ->
-        under_lift (tInd i u' args') B ->
+        under_lift (tInd i u args) A -> under_lift (tInd i u' args') B ->
         deep_type_ctor_agree Σ Γ A B
 
-`args_up_conv` is the premise of the rule in 116.3. Until this case is added
-the old text is refutable on any environment that declares a block with an
-irrelevant level and inhabits two of its instances; on such an environment
-every root that takes `DeepTypeCtorInjStatement` would be vacuous. For that
-reason the spec rules of 116.3 are NOT committed alone: they land together
-with this case, the matching cases of the normal form judgment and the
-comparator (116.6), or not at all.
-
-`DeclarativeNeutralInjectivity`, `DeclarativeComparisonInjectivity` and
-`DeepNormalizationIn` keep text and content: see 116.5 for the stuck match.
+Rejected by the ruling ("the lift commuting with inductive type constructor
+using a conversion rule"). Its technical weaknesses, found later: the
+premise relates the arguments with no reference to the declared telescope,
+so nothing said at which type two arguments are compared (the present case
+walks the telescope); and it fired on every block with a variance, including
+those whose arguments cannot be raised (a let in the telescope, an entry
+whose type reads an irrelevant level in a way no lift follows), for which
+the two nodes are not typed at a common sort by any derivation
+(note 126).
 
 ### 116.2 The irrelevance condition is too weak: let bound parameters (done)
 
@@ -6536,9 +6537,11 @@ Both hold for a declaration that is well typed at every valuation of its
 constraints, so neither is a counterexample. They decide how the model lemma
 is proved (116.4).
 
-### 116.3 The rules (planned)
+### 116.3 The rules
 
-**Superseded where it differs by note 118 (commutation rule only, by ruling).**
+**Rewritten 2026-11-12 to the rules as they are in
+`pcuic/theories/PCUICCumulativitySpec.v`. The two sided rules are at the
+end, as a rejected alternative.**
 
 Instances are compared by the existing
 `cmp_universe_instance_variance (eq_universe Σ) v u u'`
@@ -6546,46 +6549,95 @@ Instances are compared by the existing
 position, `eq_universe` at an `Invariant` or `Covariant` one. A `Covariant`
 position is therefore treated as `Invariant` in phase 1.
 
-Arguments are compared up to one lift on either side, at any type both
-sides have:
+The commutation rule (ruling; notes 118 and 126). A lift on a node of a
+movable block goes into the node: the instance may move at the irrelevant
+positions and each argument is itself or itself under one lift.
 
     Inductive up_shape : term -> term -> Type :=
-    | up_shape_id a : up_shape a a
-    | up_shape_up s s' a : up_shape a (tUp s s' a)
-    | up_shape_upA T s' a : up_shape a (tUpA T s' a).
+    | up_shape_id : forall a, up_shape a a
+    | up_shape_up : forall s s' a, up_shape a (tUp s s' a)
+    | up_shape_upA : forall T s' a, up_shape a (tUpA T s' a).
 
-    Inductive args_up_conv (conv_relation : context -> term -> term -> term -> Type)
-        (Γ : context) : list term -> list term -> Type :=
-    | args_up_conv_nil : args_up_conv conv_relation Γ [] []
-    | args_up_conv_cons a a' x y T l l' :
-        up_shape a x -> up_shape a' y ->
-        conv_relation Γ x y T ->
-        args_up_conv conv_relation Γ l l' ->
-        args_up_conv conv_relation Γ (a :: l) (a' :: l').
-
-A type parameter `A : Type@{u}` at the lower node and `A' : Type@{u'}` at
-the higher one are related by `tUp u u' A =s A' : Type@{u'}`; a family
-parameter by `tUpA T s' F =s F' : arity_up T s'`; a term parameter or an
-index by `a =s a' : T` with no lift, `T` being reached on the lower side by
-`type_Raise`. The relation is two sided because neither node is the higher
-one in general (pair 1 of 116.1). A parameter whose type mentions the level
-contravariantly, `G : Type@{u} -> Set`, has no lift shape that changes its
-domain, so the premise is never met and the rule does not fire: such a block
-behaves as if the level were invariant, which is what Timany and Sozeau's
-side condition on the parameters gives.
-
-The type rule. It mirrors `type_Ind` twice and `type_Up` twice, and
-concludes at a sort both nodes are lifted to:
-
-    | conv_Ind_irr : forall i u u' args args' mdecl idecl v S,
+    | conv_up_Ind : forall i u u' args args' mdecl idecl v s',
         All_local_env (lift_typing1 (typing Σ)) Γ ->
         declared_inductive Σ i mdecl idecl ->
         mdecl.(ind_variance) = Some v ->
+        ind_movable i mdecl idecl = true ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
         ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
         ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
+        All2 up_shape args args' ->
+        wf_sort Σ s' ->
+        leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
+        eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
+        Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args) =s tInd i u' args' : tSort s'
+
+Both nodes are typed by the premises (the two `ctx_inst`), and the
+conclusion type is the sort of the right node, stated by `eq_sort` and not
+read off a side. Typed instance: `i = list`, `u = [0]`, `u' = [1]`,
+`args = [nat]`, `args' = [tUp 0 1 nat]`, `s' = Type@{1}`:
+`tUp 0 1 (list@{0} nat) =s list@{1} (tUp 0 1 nat) : Type@{1}`. This is the
+equation the accepted example needs: `l : list@{0} nat` is moved by
+`type_Raise` to `tUp 0 1 (list@{0} nat)` and then by conversion to the
+domain of `f`.
+
+No rule relates two nodes at two instances directly ("only if needed for
+now"). Two nodes at one sort are related through a common lower node by the
+rule, symmetry and transitivity when such a node exists; the pairs that are
+not derivable are recorded in notes 118.2 and 124 (the common instance is
+the join).
+
+The rule does not fire on a block that is not movable (`ind_movable`,
+notes 126, 127, 130, 131, 134): a telescope entry that cannot be raised, a
+let, an eta record, a body with primitive projections, a coinductive block.
+Such a block behaves as if every level were invariant.
+
+The constructor rule (notes 129 and 132), as it is in the tree:
+
+    | conv_Construct_irr : forall i k u u' pars pars' fields fields' mdecl idecl cdecl v T,
+        All_local_env (lift_typing1 (typing Σ)) Γ ->
+        declared_constructor Σ (i, k) mdecl idecl cdecl ->
+        mdecl.(ind_variance) = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+        #|pars| = mdecl.(ind_npars) ->
+        #|pars'| = mdecl.(ind_npars) ->
+        typing Σ Γ (tConstruct i k u (pars ++ fields)) T ->
+        typing Σ Γ (tConstruct i k u' (pars' ++ fields')) T ->
+        conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ
+          (pars ++ fields) (pars ++ fields')
+          (List.rev (cstr_telescope i mdecl cdecl u)) ->
+        Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields') : T
+
+Both nodes are typed at the type `T` the rule concludes at; the parameters
+are not compared (they are determined by `T` up to lifts), the fields are
+compared along the LEFT node's telescope. Typed instance:
+`cons@{0} nat a l` and `cons@{1} (tUp 0 1 nat) a l` at
+`T = list@{1} (tUp 0 1 nat)`. The rule is guarded by the variance and not by
+movability; note 134.5 says why that is harmless on a block that is not
+movable.
+
+No rule fires on a block with `ind_variance = None`, and `conv_Ind`,
+`conv_Construct` keep their text.
+
+Iota and projections need no new declarative conversion rule: a match at
+`puinst` on a constructor built at another instance is first rewritten by
+`conv_Construct_irr` under the scrutinee congruence, then `conv_iota_rel`,
+`conv_iota_irrel` or `conv_proj` fires with its present text (note 129;
+field retyping is note 120). The normal form judgment follows by one
+relaxed premise of `dn_iota` (note 141).
+
+Unicity of typing up to `Chain` is untouched: no typing rule is added, terms
+still move only by `type_Raise`, `type_Lower` and conversion, and a
+conversion step is a `Chain` step.
+
+**Rejected alternative: the two sided rules (written before the ruling).**
+
+    | conv_Ind_irr : forall i u u' args args' mdecl idecl v S,
+        ... (* both nodes typed, as above *) ->
         args_up_conv (fun Γ x y T => Σ ;;; Γ ⊢ x =s y : T) Γ args args' ->
         wf_sort Σ S ->
         leq_sort Σ (idecl.(ind_sort)@[u]) S ->
@@ -6593,46 +6645,17 @@ concludes at a sort both nodes are lifted to:
         Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) S (tInd i u args)
               =s tUp (idecl.(ind_sort)@[u']) S (tInd i u' args') : tSort S
 
-Typed instance: `i = list`, `u = [0]`, `u' = [1]`, `args = [nat]`,
-`args' = [tUp 0 1 nat]`, `S = Type@{1}`, the argument premise by
-`up_shape_up 0 1 nat`, `up_shape_id` and reflexivity. With `conv_up_refl`
-on the right this is the oriented equation
-`tUp 0 1 (list@{0} nat) =s list@{1} (tUp 0 1 nat) : Type@{1}`, which is the
-one the accepted example needs: `l : list@{0} nat` is moved by `type_Raise`
-to `tUp 0 1 (list@{0} nat)` and then by conversion to the domain of `f`.
-
-The constructor rule. Both nodes are typed at one type, in the style of
-`conv_case_up`; the type is not read off either side:
-
-    | conv_Construct_irr : forall i k u u' args args' mdecl idecl cdecl v T,
-        declared_constructor Σ (i, k) mdecl idecl cdecl ->
-        mdecl.(ind_variance) = Some v ->
-        cmp_universe_instance_variance (eq_universe Σ) v u u' ->
-        typing Σ Γ (tConstruct i k u args) T ->
-        typing Σ Γ (tConstruct i k u' args') T ->
-        args_up_conv (fun Γ x y T => Σ ;;; Γ ⊢ x =s y : T) Γ args args' ->
-        Σ ;;; Γ ⊢ tConstruct i k u args =s tConstruct i k u' args' : T
-
-Typed instance: `cons@{0} nat a l` and `cons@{1} (tUp 0 1 nat) a l` at
-`T = list@{1} (tUp 0 1 nat)`; the left node has that type by `type_Raise` and
-the type rule, the fields `a` and `l` fit the right telescope by `type_Raise`
-and the type rule again.
-
-No rule fires on a block with `ind_variance = None`, so Lean blocks are
-untouched, and `conv_Ind`, `conv_Construct` keep their text.
-
-Iota and projections need NO new declarative rule. A match at `puinst` on a
-constructor built at a lower instance is first rewritten by
-`conv_Construct_irr` (under `conv_Case`'s scrutinee congruence) to the
-constructor at `puinst` with the case's parameters, and then `conv_iota_rel`,
-`conv_iota_irrel` or `conv_proj` fires with its present text. What this
-needs is that the fields fit the telescope at the case's instance and
-parameters; that is the syntactic counterpart of 116.4 and is the content of
-the extension of `dn_iota` in 116.6.
-
-Unicity of typing up to `Chain` is untouched: no typing rule is added, terms
-still move only by `type_Raise`, `type_Lower` and conversion, and a
-conversion step is a `Chain` step.
+with `args_up_conv` relating each pair of arguments up to one lift (`tUp`
+or `tUpA`) on either side at any type both sides have, and a constructor
+rule with the same premise on all arguments. The oriented equation was the
+instance `S := sort of the right node` followed by `conv_up_refl`. Rejected
+by the ruling. What it had that the present rules lack: it related two
+nodes that disagree on which argument carries the lift
+(`prod@{1,0} (tUp 0 1 nat) nat` and `prod@{0,1} nat (tUp 0 1 nat)`) in one
+step, where the commutation rule goes through the common lower node. What
+it lacked: the premise did not follow the declared telescope, and the
+constructor rule compared parameters that the typing of the two nodes at
+`T` already determines.
 
 ### 116.4 The set model (planned, not started; what the proof needs)
 
@@ -6707,50 +6730,63 @@ model, that is a stop condition and is reported as such.
 
 ### 116.5 What phase 1 does not identify
 
-**Superseded where it differs by note 118 (commutation rule only, by ruling).**
+**Rewritten 2026-11-12. Not re-verified against the tree in this pass: the
+first item is the text of 2026-11-11 carried over.**
 
-Two STUCK matches (or projections) that differ only at irrelevant positions
-of their instance stay distinct: `conv_Case` and `conv_Proj` keep comparing
-`puinst` by equality and the parameters without lifts. Rocq identifies them.
-This is sound and keeps `DeclarativeNeutralInjectivity` (`dna_case`,
-`dna_proj`) true as written; it is incomplete with respect to Rocq only for
-a conversion problem between two neutral matches at different template
-instances, which elaboration by lift does not produce (it raises the
-scrutinee to the instance of the match it elaborates). If a test shows the
-readback of a real Rocq term needs it, it becomes a note.
+1. Two STUCK matches (or projections) that differ only at irrelevant
+   positions of their instance stay distinct: `conv_Case` and `conv_Proj`
+   compare the instance and the parameters as before. Rocq identifies them.
+   This keeps `DeclarativeNeutralInjectivity` (`dna_case`, `dna_proj`) true
+   as written; it is incomplete with respect to Rocq only for a conversion
+   problem between two neutral matches at different instances, which
+   elaboration by lift does not produce (it raises the scrutinee to the
+   instance of the match it elaborates).
+2. Two nodes of a block that is not movable, at two instances (116.3):
+   never related, whatever the variance says.
+3. Two nodes of a movable block at one sort that have no common lower node
+   under the constraints in force (notes 118.2 and 124).
+4. A `Covariant` position: compared by `eq_universe`. A lift into a strictly
+   covariant position (`Box@{u} := box : Type@{u} -> Box`) is phase 2,
+   note 117.
 
-### 116.6 Normal forms and the checker (planned)
+**Rejected alternative (two sided design).** With the rule between two
+lifted nodes, item 3 would not exist: the two nodes are compared directly at
+a sort above both. The ruling "only if needed for now" leaves item 3 as a
+known incompleteness until an example of the task needs it.
 
-**Superseded where it differs by note 118 (commutation rule only, by ruling).**
+### 116.6 Normal forms and the checker
 
-Which side is normal: both. `tUp s s' (tInd i u args)` with `s <> s'` stays
-a weak head normal form (`dn_whnf_up_ind`) and so does `tInd i u args`
-(`dn_whnf_ind`); no step is added, so step determinism (note 95) is not
-touched. What changes is the comparison of two normal types, in the same
-place and manner as note 37 did for products:
+**Rewritten 2026-11-12 to what is in the tree, with pointers to the notes
+that give the statements. The two sided plan is at the end, as a rejected
+alternative. State: pcuic and the `pcuic-typechecker` group are built; the
+Template and untyped checkers are NOT (notes 146 and 147).**
 
-- `normal_form_eqb` takes only the constraints, not the environment, so the
-  FORM carries the variance: `dn_type_ind`, `dn_normal_ind` and
-  `dn_normal_construct` record, for a block with a variance, the instance
-  with its irrelevant positions erased, and the arguments in `el` form (top
-  lifts stripped, the carried sorts dropped at parameter positions whose
-  telescope type is a sort or an arity). For a block with no variance the
-  form is unchanged.
-- `el_gen` at two `nfInd` cores of a variance block does not compare the
-  carried core sorts (they differ exactly when the instances do).
-- `dn_normal_construct` compares the stored type and the node type by the
-  comparison above instead of exact equality, and `dn_iota`, `dn_proj`
-  compare the constructor instance with `puinst` up to irrelevant positions.
-  Soundness of these two is the syntactic irrelevance lemma: for an
-  `irr_free` field type, the instances at `(u, params)` and
-  `(u', params')` with `args_up_conv params params'` are related by `Chain`.
-- Template side: the comparison of two fully applied inductive heads ignores
-  irrelevant positions in Conv as well as in Cumul; elaboration (`raise_lift`,
-  `up_at`, the inference followed by Cumul comparison of note 105) inserts
-  `tUp` on a type parameter and `tUpA` on a family parameter when the
-  instances differ at an irrelevant position. Positivity, guard, nested
-  positivity, uniform parameters and the annotation skeleton read the new
-  arguments as lifts, which they already read through.
+Which side is normal: both. `tUp s s' (tInd i u args)` stays weak head
+normal and so does `tInd i u args`; no reduction step is added, so step
+determinism (note 95) is not touched. What changes is the FORM recorded for
+a node of a movable block, and the comparison of two such forms:
+
+- Deep normal forms (`pcuic/theories/Conversion/PCUICDeepNormal.v`): a node
+  of a block with `ind_var = Some v` has the masked form
+  `nfIndV i (ind_sort@[u]) (masked_instance v u) args`, and a constructor of
+  such a block a masked constructor form (notes 127, 132, 135). A block with
+  `ind_var = None` keeps the plain form, unchanged.
+- The instance premise of `dn_iota` is masked on a movable block (note 141).
+- Completeness of the comparison of two masked forms goes through the chain
+  comparison at a node (notes 133 to 135) and the canonical forms of
+  note 127.
+- The PCUIC conversion view (`safechecker/theories/pcuic-typechecker`):
+  instance tests masked (note 142); two nodes of a movable block are
+  compared by a walk of the declared telescope, a sort entry by the chain
+  comparison, an arity entry under its binder, any other entry by an
+  ordinary request (notes 143 and 145.1); the head tags separate a lifted
+  node from a plain one (notes 144, 145.2); two constructors of a
+  cumulative block are compared by their fields (note 145.3).
+- Template and untyped checkers: the same masked comparison is needed at
+  `tInd` and `tConstruct` heads and at the iota test (note 140). The mask is
+  `ind_var`, which is NOT a function of the erased declaration (note 146.2),
+  and the environment checker has no annotated declaration to read it from
+  (note 147). Not implemented; work stopped there.
 
 What a Rocq inductive looks like after quoting (found, not changed): a
 template polymorphic block becomes a polymorphic block with one level per
@@ -6759,6 +6795,17 @@ in a constructor argument, index or projection type; each occurrence carries
 the instance Rocq computed (`list nat` is `tInd list [0] [nat]`,
 `list (list A)` under a binder is `list@{max(0,s)} (list@{s} A)`); a Prop
 lowered occurrence is a copy of the block; `nat` has no variance.
+
+**Rejected alternative: the plan of the two sided design.** The form of a
+node of ANY block with a variance recorded the instance with its irrelevant
+positions erased and the arguments in `el` form (top lifts stripped, the
+carried sorts dropped at parameter positions whose telescope type is a sort
+or an arity); `el_gen` at two such cores did not compare the carried core
+sorts; the Template comparison of two inductive heads ignored irrelevant
+positions in Conv as well as in Cumul, decided from `ind_variance` alone.
+Rejected with the two sided rules; and wrong as planned on a block that is
+not movable, where the mask must not apply (note 146.2 gives a block with
+the variance `[Irrelevant]` whose two instances are not convertible).
 
 ### 116.7 Alternatives rejected
 
@@ -9595,6 +9642,65 @@ The constructor dispatch (`certified_comparison_constructor_shape`,
 `term_comparison_below_successor`) for the masked constructor form, and the
 rest of pcuic after the change of `ind_movable`, are not yet compiled.
 
+### 134.5 The constructor rule on a block with a variance that is not movable (added 2026-11-12)
+
+`conv_Construct_irr` is guarded by `mdecl.(ind_variance) = Some v`, not by
+`ind_var`. Question: on a block with a variance that is NOT movable (a
+coinductive block after 134.2, a record, a telescope with a let, ...), can
+the rule relate two constructors whose parameters are not convertible, and
+so contradict `coinductive_constructor_arguments` again?
+
+Answer: no, under the injectivity and normalization assumptions that the
+roots using `coinductive_constructor_arguments` already have. The argument
+is a theorem of the tree, compiled with pcuic
+(`Conversion/PCUICConstructorObserver.v`):
+
+```coq
+Theorem constructor_parameters_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
+    {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
+  declared_constructor Σ (ind, ctor) md id cd ->
+  declared_constructor Σ (ind, ctor') md id cd' ->
+  convSpec0 typing Σ Γ (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
+  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ a b T)
+    (firstn md.(ind_npars) args) (firstn md.(ind_npars) args') +
+  (∑ v, ind_var ind md id = Some v).
+```
+
+Reading: the two constructors are typed at `U` (premises of the rule, or
+`conv_typing`), each has its principal type `tInd ind u (pars ++ idx)`,
+`tInd ind u' (pars' ++ idx')`, and typing is unique up to `Chain`, so the two
+nodes are related by a chain. `DeepTypeCtorInjStatement` then gives one of
+two agreements: `dtca_Ind` (instances equal for `eq_universe`, arguments
+convertible, hence the parameters), or `dtca_Ind_irr`, whose premise is
+`ind_var i mdecl idecl = Some v`. On a block that is not movable `ind_var`
+is `None`, the second summand is empty, and the parameters are convertible.
+On such a block the rule therefore only relates constructors that
+`conv_Construct` relates up to the irrelevant levels of the instance, and
+whose parameters are convertible; the conclusion of
+`coinductive_constructor_arguments` (all arguments convertible) is not
+contradicted: the fields are convertible by the last premise of the rule.
+
+What this is NOT: a proof without assumptions. Without
+`DeepTypeCtorInjStatement` nothing in the tree excludes a chain between two
+nodes of a non movable block at different instances; that is the content of
+the assumption, as for every other type former. So the consistency of
+`coinductive_constructor_arguments` with the rule rests on the injectivity
+assumption, next to which it is used (I did not check every
+user of `DeclarativeComparisonInjectivity` for a `DeepTypeCtorInjStatement`
+hypothesis in scope; the argument above is by reading
+`constructor_parameters_convert`, which is compiled, not by a new proof).
+
+Decision: the premise `ind_movable i mdecl idecl = true` is NOT added to
+`conv_Construct_irr`. Reasons: it is not needed for the point above; the
+rule takes no `ind_movable` test today, and its users (the pcuic metatheory
+files, `Conversion/PCUICFieldRetyping.v`, the set model case of
+`ModelSound.v`, the renaming case of `NestedInductiveRenamingTyping.v`) build
+or consume it at `ind_variance = Some v`.
+If the reviewer prefers the rule to be visibly dead on non movable blocks,
+the premise can be added at the cost of threading `ind_var` through those
+users; with it the rule would still have typed instances (any movable
+block).
+
 ## 135. Completeness of the masked constructor form: field theorems, form generalization, dispatch (decided, to review, 2026-11-12)
 
 Amends note 133.1 and completes note 134.4. Files:
@@ -10328,7 +10434,12 @@ Definition arity_body Γ u u' s s' na sA sB j l a a' : Type :=
   the left domain (with `j < #|s|`, `j < #|s'|` and the extended context well formed).
 - `chain_of_cores`: a chain of two sorted types gives the chain of their cores.
 
-### 143.3 The walk of the view (designed, not implemented)
+### 143.3 The walk of the view (superseded by note 145.1, which is implemented)
+
+**Superseded 2026-11-12.** The walk is implemented and compiled in the
+`pcuic-typechecker` group as described in note 145.1; where the text below
+differs from 145.1, 145.1 is what the tree does. The text is kept as the
+design it started from.
 
 In `el_cores`, before the test of the core sorts: when both cores are nodes of the same
 block with `ind_var = Some v`, test `masked_instance v`, then walk
@@ -10351,6 +10462,1744 @@ entry. The same walk decides two nodes compared at a sort (item 3).
   different levels and are related only through a chain of their bodies.
 - Wrapping the two nodes in lifts to the sup sort and sending an ordinary request: there
   is no certificate for the lifted terms below the certificate of the request.
+
+## 144. The head tags of the conversion view do not separate a lifted node of a movable block from a plain one (decided, to review, 2026-11-12)
+
+Status: finding, and the repair planned for the head rejection stage of
+`PCUICSafeConversionView.v`. No root statement and no open assumption
+changes. Nothing changes for a block with `ind_var = None`.
+
+### 144.1 Finding
+
+The view rejects two weak head normal values whose heads have different
+shapes (`try_origin_head_rejection`). The test compares
+`source_head_tag` of the two sides, and its soundness rests on
+
+```coq
+Lemma positive_normal_head_tag Γ t n A nA s
+  (normal : TypingCertificates.deep_normal_whnf Σ Γ t n A nA s)
+  (positive : ∥ declarative_positive_type Σ Γ A ∥) :
+  source_head_tag t = form_head_tag n.
+
+Lemma positive_head_tags_agree Γ t u A s ... 
+  (head : ∥ whnf Σ Γ t ∥) (head' : ∥ whnf Σ Γ u ∥)
+  (converted : ∥ convSpec0 typing Σ Γ t u A ∥) :
+  source_head_tag t = source_head_tag u.
+```
+
+Both statements are false once `conv_up_Ind` is a rule.
+
+Counterexample (reasoned, not run). Take a movable block
+`T@{u} (A : Type@{u}) : Type@{max(u,5)}` with `u` irrelevant, and
+`A : Type@{0}`. Let `s` be the sort of `T@{0} A` and `s'` a strictly
+higher sort, the sort of `T@{7} (tUp 0 7 A)`. Then
+
+- `t := tUp s s' (tInd T [0] [A])` is weak head normal: the lift over a
+  node of a variance block is stuck (note 118). Its source tag is 8
+  (`tUp`), and its normal form is `nfIndV T s' m a` (`nf_up` rewrites the
+  recorded sort of a masked node and adds no lift, note 127), whose form
+  tag is 3. So `source_head_tag t <> form_head_tag n`, at the type
+  `tSort s'`, which is positive (`dpt_sort`).
+- `u := tInd T [7] [tUp 0 7 A]` is weak head normal with source tag 3, and
+  `t` converts with `u` at `tSort s'` by `conv_up_Ind`. So the second
+  statement fails as well: tags 8 and 3 on a convertible pair.
+
+Consequence: the head rejection stage would answer `ConvError` on the
+convertible pair `(t, u)`, which is unsound for the refutation it
+carries. The stage is therefore not kept as it is.
+
+Users of `positive_head_tags_agree`: the head rejection stage of the
+view, and `TemplateConversionSplitValues.v` at two sites where one side
+is a constructor (tag 4).
+
+### 144.2 Repair (decided)
+
+1. The tag lemma is weakened to what holds. Old conclusion:
+
+   ```coq
+   source_head_tag t = form_head_tag n
+   ```
+
+   New conclusion:
+
+   ```coq
+   source_head_tag t = form_head_tag n \/
+   (source_head_tag t = 8 /\ form_head_tag n = 3 /\
+    exists i u args md id v, lift_core t = tInd i u args /\
+      declared_inductive Σ i md id /\ ind_var i md id = Some v)
+   ```
+
+2. `positive_head_tags_agree` gains the hypothesis that the cores of the
+   two sides are not two nodes of one movable block,
+   `var_pair (lift_core t) (lift_core u) -> False`. With it the proof
+   goes: if one side is in the second disjunct, the two forms are equal,
+   so the other side has form tag 3 as well, hence is a node or a lifted
+   node, of the same block by the comparison of the forms, and the pair
+   of cores is a `var_pair`. The two users where one side is a
+   constructor discharge the hypothesis by `lift_core (tConstruct ..) =
+   tConstruct ..`.
+3. A new stage `try_origin_var_cores` runs before the neutral rejection
+   and the head rejection. It fires when the request and its origin are
+   at sorts, both sides are weak head normal, and the cores of the two
+   sides are a `var_pair`. It tests the masks of the two instances, then
+   walks the arguments (`PCUICSafeConversionNodeWalk.walk`, note 143) and
+   concludes by `ind_nodes_goal_chain`, `chain_core_left`,
+   `chain_core_right` and `chain_conversion_at_sort`; a refutation goes
+   through `chain_of_cores` and `ind_nodes_goal`. This is item 3 of note
+   140.2, and it subsumes the case of two lifted nodes in
+   `try_origin_lifts_optional`.
+4. The head rejection stage keeps its tag test, and runs only when the
+   cores are not a `var_pair` (decided by `var_pair_test`, whose right
+   summand becomes `var_pair X Y -> False`).
+
+For a block with no variance `var_pair` never holds, the new stage never
+fires, and the head rejection rejects exactly the pairs it rejected
+before.
+
+### 144.3 Rejected
+
+- Giving a lifted node of a movable block the source tag 3: the tag is
+  read off the head constructor of the term, and a lift over any other
+  stuck type must keep tag 8 to be told apart from a node. The tag would
+  need the environment and the weak head status of the core.
+- Dropping the head rejection: the completeness proof of the view uses
+  it to close the pairs of different shapes.
+
+## 145. The view walks the declared telescope of a cumulative block, and compares two of its constructors by their fields (decided, to review, 2026-11-12)
+
+Implements note 143.3 (the walk of the view, until now "designed, not
+implemented"), the repair of note 144, and item 4 of note 140.2. No rule of
+`cumulSpec0`, no rule of `normal_derivation`, no root statement and no open
+assumption text changes in this note. Everything below is in the safechecker,
+group `pcuic-typechecker`.
+
+### 145.1 The walk of the view
+
+`PCUICSafeConversionNodeWalk.v`:
+
+- `other_decider` gained one hypothesis. Old text:
+  `forall T T' U U' a a', entry_cover a a' T T' U U' -> ∥typing Σ Γ a' T∥ -> option (conversion_result (∥convSpec0 typing Σ Γ a a' T∥))`.
+  New text: the same with `relevance_of_sort U = relevance_of_sort U' ->`
+  inserted before the result. The walk discharges it by the new lemma
+  `instance_sort_relevance v v' l : relevance_of_sort (subst_instance_sort v l) = relevance_of_sort (subst_instance_sort v' l)`.
+  Reason: the view compares an ordinary entry through an origin request, and
+  an origin stores exactly this equation (`origin_sorts`).
+- The section variable `w : wf Σ` became `sw : ∥ wf Σ ∥` (the walk is a
+  computation of the view, which only holds the squashed proof).
+
+`PCUICSafeConversionView.v`, Section `ElCompare`:
+
+- `hn_normalize` returns one more component. Old result type:
+  `option ({ f : term & (∥C.whred Σ ctx term f∥) * (∥C.whnf Σ ctx f∥) })`.
+  New: `option ({ f : term & ((∥C.whred Σ ctx term f∥) * (∥C.whnf Σ ctx f∥)) * (∥convSpec0 typing Σ ctx term f type∥) })`.
+  The conversion is composed from the conversions of the head steps; there is
+  no general lemma from `C.whred` to a conversion.
+- New Section `VarWalk` (parameters `Γ Δ u u' moves B bound small rec cover_small`):
+  the three deciders `vw_sort` (a sort entry: the chain comparison `rec` on
+  the two arguments), `vw_other` (an ordinary entry: an origin request to
+  `later`), `vw_arity` (a product entry: both functions are head normalized by
+  `hn_normalize`, then the chain comparison runs under the binder on the eta
+  bodies), and `vw_nodes`, which tests the masks
+  `normal_form_eqb Σ (masked_instance v u) (masked_instance v u')` and then
+  runs `NW.walk` over `ind_declared_telescope md id`. Success is
+  `EC.ind_nodes_goal_chain`, refutation is `EC.ind_nodes_goal`.
+- `el_cores` gained a last argument
+  `recurse : forall st', el_lt st' st -> option (el_result st')`, and its
+  branch on a pair of nodes of one movable block (a stub returning `None` in
+  the handoff commit) now calls `vw_nodes`.
+- New helper lemmas `sort_sorted_nonproof`, `hn_well_founded`,
+  `el_side_node_walk`, `value_side_represents`.
+
+### 145.2 The head rejection (repair of note 144)
+
+- `var_pair_test`. Old: `var_pair X Y + (forall Γ, var_nodes Γ X Y -> False)`.
+  New: `var_pair X Y + (var_pair X Y -> False)`; new lemma
+  `var_nodes_pair : var_nodes Γ X Y -> var_pair X Y`.
+- `positive_normal_head_tag`. Old conclusion: `source_head_tag t = form_head_tag n`
+  (false, note 144). New conclusion:
+  `source_head_tag t = form_head_tag n \/ (source_head_tag t = 8 /\ exists i sx m a, n = nfIndV i sx m a)`.
+- `positive_head_tags_agree` gained the hypothesis
+  `distinct : var_pair (lift_core t) (lift_core u) -> False`; conclusion
+  unchanged.
+- New: `strip_lifts`, `whnf_strip_lifts` (a weak head normal lift has no
+  nested lift, so `strip_lifts t = lift_core t`), `var_core`,
+  `var_core_of_form` (a certificate whose form is `nfIndV i ..` has a node of
+  a movable block `i` under its lifts).
+- `try_origin_head_rejection` returns `None` when the two lift cores are a
+  `var_pair` (it rejected them in the handoff commit whenever one side was
+  lifted). Blocks with `ind_variance = None` never form a `var_pair`, so the
+  stage is unchanged on them.
+- New stage `try_origin_var_cores`, placed in `try_origin_value_heads` after
+  `try_head_shapes` and before `try_origin_neutral_rejection`: when the
+  problem type and the own type are sorts, both sides are weak head normal
+  and the lift cores are a `var_pair`, it runs `vw_nodes` on the cores and
+  concludes by `EC.chain_core_left`, `EC.chain_core_right` and
+  `chain_conversion_at_sort` (success) or `EC.chain_of_cores` (refutation).
+  The branch of `try_origin_lifts_optional` on two lifted nodes of a movable
+  block (the second stub) calls it.
+- Totality statements that gained the same hypothesis `distinct`
+  (`PCUICSafeConversionHeadComparison.v`): `try_origin_head_rejection_total`,
+  `failed_head_tags_agree`, `try_origin_lifts_optional_total`. New totality
+  lemmas: `hn_normalize_total`, `vw_sort_total`, `vw_other_total`,
+  `vw_arity_total`, `vw_nodes_total`, `try_origin_var_cores_total`.
+- `origin_positive_own` gained the hypothesis
+  `ownCore : lift_core origin_type = origin_type`. It is needed: with
+  `dtca_Ind_irr` a positive type `tInd i u args` agrees with
+  `tUp s s' (tInd i u' args')`, which is not positive. Both callers hold the
+  hypothesis already (the stage that peels a lift from the own type has
+  stopped).
+
+### 145.3 Two constructors of a cumulative block (item 4 of note 140.2)
+
+Finding. Before this note the view returned `None` (no answer) on
+`tConstruct i k u args` against `tConstruct i k u' args'` when `u` and `u'`
+agree only up to the mask: `try_origin_constructor_optional` requires
+`instance_agree u u'`. With `constructor_instance_at_family` restated up to
+the mask (note 142) the totality lemma `constructor_pair_not_stopped` could
+not be proved.
+
+Decision. Not the direct use of `conv_Construct_irr` planned in 140.2, but an
+alignment, which needs no new comparison of parameters:
+
+1. New lemma `construct_field_alignment` (`PCUICConstructorComparison.v`),
+   from `ctor_node_align` (note 129) and unicity of typing: if
+   `tConstruct i k u args : A` and `tConstruct i k u' args' : A` then
+   `tConstruct i k u' args'` converts at `A` with
+   `tConstruct i k u (firstn npars args ++ skipn npars args')`, and the latter
+   has type `A`. The statement has no variance hypothesis.
+2. New `try_compare_origin_constructor_var`: it compares
+   `tConstruct i k u args` with the aligned right constructor by the ordinary
+   walk of the telescope at the ONE instance `u`
+   (`try_supported_telescope_result`, `construct_conversion`,
+   `construct_arguments_conversion_inverse`, all with the reflexive instance
+   comparison), and transports the answer along the alignment
+   (`construct_alignment_forward`, `construct_alignment_backward`).
+3. The comparator of that walk is new, `try_origin_field_comparator`. It
+   differs from `try_origin_prefix_comparator` in two points. An argument
+   equal on both sides (`eqb a a'`, which is every parameter after the
+   alignment) succeeds by `conv_Refl`. The own certificate of a right field is
+   looked up in the right telescope at `u'` by
+   `find_retained_field` whose test is
+   `eqb a target && eqb (relevance_of_sort wanted) (relevance_of_sort sd)`
+   where the old lookup tested `normal_sort_eqb Σ wanted sd`: the stored sort
+   of a field depends on the instance, and an origin needs the relevance only.
+4. `try_origin_constructor_optional`: when `instance_agree inst inst'`
+   succeeds the old route runs, unchanged. When it fails and
+   `ind_var ind md id = Some v` the new route runs. Otherwise `None`, as
+   before. So a block with `ind_variance = None`, and a variance block that is
+   not movable, behave exactly as before.
+
+Statements changed for totality:
+
+- `try_origin_constructor_optional_total`: the hypothesis
+  `instances : cmp_universe_instance (compare_universe Σ Conv) inst inst'`
+  became
+  `instances : cmp_universe_instance (compare_universe Σ Conv) inst inst' \/ exists v, ind_var ind md id = Some v`.
+- New: `telescope_arg_pairs`, `telescope_relevance_related`,
+  `telescope_field_pairs`, `telescope_relevance_instances`, `mixed_arguments`,
+  `find_retained_field_prefix_total`, `find_retained_field_total`,
+  `try_supported_prefix_result_total_paired`,
+  `try_supported_telescope_result_total_paired`,
+  `try_origin_field_comparator_total`, `try_origin_field_telescope_total`,
+  `try_compare_origin_constructor_var_total`.
+
+To review. (a) The alignment route is sound on every block, and would also
+answer on a block without variance whose two instances differ; it is
+restricted to `ind_var = Some v` only to keep the old behaviour elsewhere
+(there the instances are equal anyway when both constructors have one type,
+by the unmasked `constructor_instance_at_family`). (b) The rule
+`conv_Construct_irr` is not used by the view; it stays in the specification
+and is used by the normalizer side (`deep_normal_constructV_context_comparison`).
+
+## 146. The template and untyped checkers cannot recompute movability from the erased declaration (decided, to review, 2026-11-12)
+
+### 146.1 What was done
+
+Certificates built in checker proofs now split on `ind_var` (item 6 of note
+140.2), in `safechecker/theories/template-cumulativity-checker`:
+
+- `PCUICNormalization.v`: `normalize_term_sort` (node read as a term of a
+  sort) builds `dn_normal_indV` when `ind_var ind md id = Some v` and
+  `dn_normal_ind` otherwise; `normalize_term_ind` builds
+  `dn_normal_constructV` on a movable block (the node type is normalized at
+  its own sort `ind_sort@[v]`, test `normal_type_el_eqb`) and
+  `dn_normal_construct` otherwise; `normalize_term_head_certificate` has a
+  case for `dn_type_indV`.
+- `PCUICNormalizationCompleteness.v`: the cases for the var node are added;
+  `computational_lift_ind_type` returns the form `nf_up s s' nI` (it was
+  `nfUp s s' nI`, which is not the form of a lifted var node).
+- `PCUICCertifiedHeadComputation.v`. Old statement, FALSE on a movable block
+  (a constructor at instance `u` is typed at the node at `v` as soon as the
+  masks agree):
+
+      Lemma certified_constructor_instance Γ ind k u args v indices :
+        typing Σ Γ (tConstruct ind k u args) (tInd ind v indices) ->
+        normal_form_eqb Σ (normal_instance u) (normal_instance v) = true.
+
+  New statement, with a new lemma `chain_nodes_iota_instance` (two nodes of
+  one block related by a chain pass the test of `dn_iota`):
+
+      Lemma certified_constructor_instance Γ ind k u args v indices md id :
+        declared_inductive Σ ind md id ->
+        typing Σ Γ (tConstruct ind k u args) (tInd ind v indices) ->
+        PCUICDeepNormal.iota_instance_eqb Σ ind md id u v = true.
+
+- `TemplateCheckCompleteness.v`: `reconstructed_inductive_conversion` now
+  concludes `{s & convSpec0 .. (tInd i u l) (tInd i' u' l') (tSort s)} +
+  var_nodes Γ (tInd i u l) (tInd i' u' l')` (it was the first summand alone);
+  its only user, the projection case of `TemplateConversionSimulations.v`,
+  refutes the second summand with `var_nodes_projection_absurd` (a block with
+  projections is never movable).
+- `TemplateConversionFoundations.v`: `template_projection_instance_agreement`
+  keeps its statement (same refutation).
+
+### 146.2 Finding: where the safechecker stops
+
+`template_iota_instance_agreement` (`TemplateConversionFoundations.v`) is
+FALSE with cumulative inductives:
+
+    (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
+    (template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true
+
+Counterexample: `T@{u} (A : Type@{u}) : Type@{max(u,5)} := c`, variance
+`[Irrelevant]`, movable. `match c@{0} A return P with ..` whose predicate is
+at instance `[1]` (parameters `tUp 0 1 A`) is well typed, since the scrutinee
+`c@{0} A` is typed at `T@{1} (tUp 0 1 A)` by `conv_up_Ind`; the template test
+compares `[0]` with `[1]` unmasked and answers `Some false`. The iota step of
+the template reducer (`TemplateConversionPartial.v`, the `Relevant` branch)
+then refuses to reduce, so the template checker is INCOMPLETE on such a
+match, and likewise `neutral_step` (`TemplateConversionTwoContexts.v`) and
+the untyped checker (`UntypedConversion.v`) answer `Some false` on two nodes
+or two constructors of a movable block with different irrelevant levels.
+The roots `isconv_template_split_total`, `isconv_template_iff` and the
+untyped roots are therefore not provable until the algorithms compare
+MASKED instances. No root was weakened: the files from
+`TemplateConversionFoundations.v` on do not compile at this commit.
+
+The masked comparison needs `ind_var` at each such comparison, and
+`ind_var` CANNOT be recomputed from the erased Template declaration:
+
+- `ind_movable` reads annotations that the erasure `PCUICToTemplate.trans`
+  drops. `entry_movable` accepts a closed entry by `closedn 0 ty && closedu 0
+  ty`, and `closedu k (tUp s s' A) = closedu_sort k s && closedu_sort k s' &&
+  closedu k A`, while `trans (tUp _ _ A) = trans A`.
+- Counterexample: the two blocks `T1@{u} (A : Type@{u}) (x : tUp Set
+  Type@{0} nat)` and `T2@{u} (A : Type@{u}) (x : tUp Set Type@{u} nat)`,
+  both with variance `[Irrelevant]`. Their erasures are equal up to the
+  name. The telescope of `T1` is movable; the entry of `x` in `T2` has a
+  universe variable, so `T2` is not movable, `ind_var` is `None`, and no rule
+  relates `T2@{0} A x` and `T2@{1} A' x'`. A checker reading only the erased
+  declaration answers the same on both, so it is unsound on `T2` or
+  incomplete on `T1`.
+
+The same holds for the product annotations `sA sB` compared by
+`entry_movable` and `arity_field_ok`, and for `entry_sort_ok` (which could be
+read from the binder relevance, but the two others cannot).
+
+### 146.3 Decision (to review), not implemented
+
+The mask is DATA handed to the algorithms, as the universe comparison
+already is (parameters, not recomputation):
+
+1. `template_universe_comparison` gains a field
+   `template_instance_mask : inductive -> option (list Variance.t)`;
+   `neutral_step` (heads `tInd` and `tConstruct`), the iota test of
+   `TemplateConversionPartial.v` and their untyped copies compare
+   `masked` instances when the field answers `Some v`, and the whole
+   instances otherwise. Constant heads (`tConst`) stay unmasked.
+2. `template_universes Σ` (the instance the PCUIC facing roots use) sets it
+   to `fun i => match lookup_inductive Σ i with Some (md, id) => ind_var i md
+   id | None => None end`; `template_exact_universes` sets it to `fun _ =>
+   None`.
+3. The arguments of two nodes of a movable block erase to terms that the
+   existing argument walk already compares with their own inferred types
+   on each side (`arguments Γ Δ A B xs ys`), and lifts are erased, so no
+   walk of the declared telescope is expected on the Template side. This is
+   REASONED, not checked by a proof.
+4. Open point for the reviewer: the environment checker
+   (`check_template_kernel_environment_*`) starts from a Template
+   environment (`template_environment_universes constraints retro quots`)
+   and has no PCUIC declaration to read `ind_var` from. Either the mask of
+   each block is computed where the block is annotated and checked (the
+   annotation search produces the PCUIC declaration, on which `ind_movable`
+   is a boolean), and stored next to the constraints, or the erased
+   declaration keeps `ind_variance` only when the block is movable. The
+   second changes `PCUICToTemplate` and the roundtrip roots, so the first is
+   preferred. Nothing of items 1 to 4 is implemented.
+
+Rejected: a Template side copy of `ind_movable` (146.2 shows that it cannot
+agree with the PCUIC test); restricting the rule `conv_up_Ind` to blocks
+whose erasure determines movability (it would change the specification for
+the sake of one checker).
+
+### 146.4 Decision (coordinator, 2026-11-12)
+
+Not a user ruling; the note stays "decided, to review".
+
+- 146.3 is taken as written: the mask is DATA given to the algorithms through
+  a new field `template_instance_mask : inductive -> option (list Variance.t)`
+  of `template_universe_comparison`. Explicit argument passing only.
+- For item 4 (environment checker): the mask of each block is to be computed
+  where the block is elaborated and checked, from `ind_var` of the annotated
+  PCUIC declaration the checker produces for that block, and carried in the
+  checked environment state. It must not be an input trusted from the user
+  and must not be recomputed from the erased declaration. The roots
+  `check_template_kernel_environment_sound/complete` keep their statements.
+  If that is impossible without changing a root statement: stop with a note.
+
+The second point could NOT be carried out: see note 147. Nothing of 146.3 is
+implemented at this commit.
+
+Decision (coordinator, 2026-11-12): route B of note 147. The coordinator lifted the clause "must not be recomputed from the erased declaration" of this section; it was the coordinator's own clause, not a user ruling, and note 147 shows it rested on a wrong picture of the environment checker. What stays: the mask is never a trusted input, and no root statement changes. This note stays "decided, to review".
+
+
+## 147. The environment checker never computes an annotated declaration, so it has no `ind_var` to read; work stopped (decided, to review, 2026-11-12)
+
+Status: STOP note. No code. The safechecker is in the state of the handoff
+commit `4badf45e0` (only the `pcuic-typechecker` group compiles).
+
+### 147.1 Finding (read in the code)
+
+The decision 146.4 assumes that the environment checker produces an
+annotated PCUIC declaration for each block. It does not.
+
+- The inductive worker has the type
+  `direct_inductive_worker := Ast.Env.global_env_ext -> kername ->
+  Ast.Env.mutual_inductive_body -> partial (option Ast.Env.mutual_inductive_body)`
+  (`template-typechecker/TemplateDirectEnvCheck.v`, line 82).
+  `direct_inductive` (`TemplateDirectInductive.v`, line 1083) runs the arity
+  stage, the bodies stage and `template_variance_okb`, all on Template
+  syntax, and returns the Template block `direct_finished_block signature
+  bodies`. `direct_global_declaration` (`TemplateDirectEnvCheck.v`, line 230)
+  stores that Template block in the checked prefix and nothing else.
+- The PCUIC declaration exists only in the correctness statement, squashed
+  and existentially quantified (`direct_inductive_correct`, same file, line
+  296):
+
+      | Some checked => ∥ ∑ m,
+          on_inductive (lift_typing typing) Σ kn m *
+          (trans_minductive_body kn m = Some checked) * (m.(ind_universes) = Σ.2) *
+          mutual_inductive_adaptation template_adaptation raw checked * inductive_surface m ∥
+
+  A boolean of the checker cannot be read out of a squashed witness, and the
+  state of the checker (`Ast.Env.global_declarations`) has no place for it.
+- Every later check runs the conversion at
+  `template_prepared_universes prepared retro (template_quot_names_of decls)`
+  (line 246 of the same file, and the other callers of `template_prepared_universes` and `template_environment_universes`), a value built from the
+  constraints, the retroknowledge and the Template declarations only.
+
+So the mask of 146.3 has exactly three possible sources in the environment
+checker: an input, a recomputation from the Template block, or nothing. The
+decision 146.4 forbids the first two.
+
+### 147.2 Why this cannot be repaired inside the proofs
+
+With the field `template_instance_mask`, the lemmas of the conversion layer
+are stated at `template_universes Σ`, whose mask is `ind_var` read in the
+PCUIC environment `Σ`. The environment checker meets them in two ways:
+
+- soundness: the checker runs with some mask `M`, a function of the
+  Template prefix; the proof CHOOSES the witness `Σ`; it needs
+  `M i = Some v -> ind_var i md id = Some v` in the witness, or the masked
+  comparison accepts two nodes that no rule relates;
+- completeness: `Σ` is GIVEN, with `trans_global_env Σ = Some raw`; the
+  proof needs `ind_var i md id = Some v -> M i = Some v`, or the checker
+  rejects a use of `conv_up_Ind`.
+
+The two blocks of note 146.2, `T1@{u} (A : Type@{u}) (x : tUp Set Type@{0}
+nat)` and `T2@{u} (A : Type@{u}) (x : tUp Set Type@{u} nat)`, variance
+`[Irrelevant]`, have the same erasure up to the name. Both pass
+`on_inductive` (reasoned, not run: `type_Up` asks `leq_sort Set Type@{u}`,
+true at every `u`; `irr_free` does not read the two sorts of a `tUp`, read in
+`PCUICAst.v` line 938). `ind_var` is `Some [Irrelevant]` on `T1` and `None`
+on `T2` (`entry_movable` falls to `closedn 0 ty && closedu 0 ty`, and
+`closedu` reads the sorts of the lift, `PCUICAst.v` line 691). Hence:
+
+- NO function `M` of the Template prefix is equal to `ind_var` in every well
+  formed `Σ` that erases to that prefix. A proof of completeness that uses
+  the equality `M = ind_var` is impossible, whatever computes `M`.
+- The roots themselves are not contradictory. The environment `T1; c` where
+  `c` uses `conv_up_Ind` on `T1` forces the checker to mask on the erased
+  block (completeness at `Σ1`), and soundness is then met by the witness
+  `Σ1`. What the roots force is a checker that masks a block as soon as SOME
+  annotation of it is movable, and a soundness proof whose witness carries a
+  movable annotation of that block.
+
+### 147.3 What would have to change (exact statements)
+
+Route A, the decision 146.4 taken literally (mask read from a PCUIC
+declaration). The checker has none, so the mask becomes an argument, and
+both roots change. Current statements
+(`environment-checker/TemplateDirectKernelEnvironment.v` 288,
+`TemplateDirectKernelCompleteness.v` 386):
+
+    Theorem check_template_kernel_environment_sound {gc} {tgc} sprop raw certificate checked :
+      check_template_kernel_environment sprop raw certificate = Some checked ->
+      ∥ ∑ (cf : checker_flags) Σ,
+        @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ *
+        (trans_global_env Σ = Some checked) ∥.
+
+    Theorem check_template_kernel_environment_complete ... Σ raw (valid : wf Σ) ...
+        (erased : trans_global_env Σ = Some raw) ... :
+      check_template_kernel_environment use_sprop raw certificate = Some raw.
+
+They would become (with `masks : inductive -> option (list Variance.t)` a new
+argument of `check_template_kernel_environment`, and `masks_of Σ i` the
+value `ind_var i md id` of the block looked up in `Σ`):
+
+      check_template_kernel_environment sprop masks raw certificate = Some checked ->
+      ∥ ∑ cf Σ, wf Σ * (trans_global_env Σ = Some checked)
+                * (forall i v, masks i = Some v -> masks_of Σ i = Some v) ∥
+
+      check_template_kernel_environment use_sprop (masks_of Σ) raw certificate = Some raw
+
+The first has a new conclusion, the second a new argument, and `masks` is an
+input that the checker must still CHECK to prove the first: this is route B
+again. Route A is therefore rejected here; it is listed because the decision
+asks for the statement that would change.
+
+Route B, no root changes, against the letter of 146.4: a boolean
+`template_movableb` on the checked Template block (the Template reading of
+`ind_movable`: no let entry, entry types that are a sort, a variable bound to
+a sort entry, an arity over such a variable, or a closed type without
+universe variables; the constructor tests of note 130; not a record, not
+coinductive), stored with the block or recomputed by lookup, and two new
+internal theorems:
+
+- (B1, easy direction) `trans_minductive_body kn m = Some checked ->
+  ind_movable i m id = true -> template_movableb checked k = true`: the
+  erasure of a term closed for universes is closed for universes, and the
+  shapes are kept.
+- (B2, hard direction) `direct_inductive_correct` strengthened: when
+  `template_movableb checked k = true`, the witness `m` has `ind_movable i m
+  id = true`. This asks that the annotation built by the correctness proof
+  of the arity stage and of the bodies stage is the canonical one (`x : nat`
+  annotated without a lift, an arity entry stored at exactly `sA = lA`, `sB =
+  super l`, a declared sort that is not `SProp`). NOT examined; it may fail
+  for the annotation the present proofs build, and then the witness has to
+  be changed.
+- Completeness at a `Σ` whose block is annotated like `T2` (not movable,
+  erasure movable) no longer follows from an equality of masks. It needs the
+  conversion completeness lemmas restated with a mask that is only ABOVE
+  `ind_var`: `ind_var i md id = Some v -> M i = Some v`. This is enough for
+  them (two nodes related at `ind_var = None` have equal instances, and
+  equal instances have equal masks under any `v`), but every completeness
+  lemma of the template and untyped layers that mentions `template_universes
+  Σ` would be restated over a pair `(universes, above)`. Old and new text of
+  those lemmas would go in a later note.
+
+Route C, change the specification so that `ind_var` is a function of the
+erasure: `entry_movable` and `arity_field_ok` would read no stored
+annotation and no sort of a lift. Rejected in note 146 for changing the
+rule for the sake of a checker; it also touches notes 126, 127, 130 and 137
+and the proofs `PCUICIndMovable.movable_ctx_inst` and field retyping, where
+`closedu 0 ty` is what makes an entry invariant under the instance.
+
+Route D, the erased declaration keeps `ind_variance` only when the block is
+movable (146.3 item 4, second alternative): changes `trans_minductive_body`
+and the roundtrip roots, and the checker must still decide (B2) to accept a
+block declared with a variance. No gain over route B.
+
+### 147.4 Recommendation
+
+Route B, if the reviewer lifts the clause "must not be recomputed from the
+erased declaration" of 146.4. What that clause protects against (a
+Template test that disagrees with `ind_var`, note 146.2) is handled by B2
+on the soundness side and by the "above" form on the completeness side, not
+by an equality. B2 must be examined before any code is written: if the
+canonical annotation of a universe closed entry is not universe closed, the
+route fails and only A or C remain.
+
+Not started because of this stop: all of task 1 (the field, the masked
+tests, the restated lemmas, the untyped checker), and what depends on a
+green safechecker (tests, the `typing` target, the gate).
+
+### 147.5 Decision (coordinator, 2026-11-12): route B
+
+Route B is taken, with the order: examine B2 first, before any checker code; if the present witness is not canonical, change the witness and not the specification; if B2 cannot hold even with a changed witness, stop with the exact entry shape that fails, without falling to route A, C or D. This note stays "decided, to review". The examination of B2 is note 149.
+
+## 148. Phase 2 design (note 117, option B): strict covariance by an explicit coercion node `tUpI`, in the manner of `tUpA` (decided, to review, 2026-11-12)
+
+Ruling carried out (user, 2026-11-11, section 1.0): "For 117, you need to do
+similar to the tUpA work". This note is the design asked for before any
+phase 2 code. NOTHING below is implemented, and nothing below is verified by
+a proof or a compile: every claim is by reasoning on the rules as they are
+in the tree, and the points I could not settle by reading are listed in
+148.9. Phase 2 code must not start before note 147 is resolved (148.8).
+
+### 148.1 The problem, restated on the tree
+
+    Inductive Box@{u} : Type@{u+1} := box (A : Type@{u}).     (* u Covariant *)
+
+`Box@{0}` and `Box@{1}` have different elements; in phase 1 the position is
+compared by `eq_universe` and `b : Box@{0}` is rejected where `Box@{1}` is
+expected. No equation between the two types, lifted or not, holds in the set
+model (`tUp 1 2 Box@{0}` is still the smaller set), so `conv_up_Ind` cannot
+be widened to `Covariant` positions. What holds is an inclusion, and by the
+ruling an inclusion is carried by a term former, as the inclusion of an
+arity into a raised arity is carried by `tUpA`.
+
+### 148.2 The node
+
+    tUpI (i : inductive) (u u' : Instance.t) (args : list term) (t : term)
+
+The node carries what its typing rule speaks about and nothing it can
+compute: the block, the source instance, the target instance, the arguments
+of the SOURCE node, the coerced term. The arguments of the target node are
+computed, as `arity_up T s'` is computed for `tUpA T s' f`:
+
+    ind_up_args mdecl idecl u u' args : list term
+
+walks `List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))` and raises
+each argument by its entry: at a sort entry `tSort l`, the argument `a`
+becomes `tUp l@[u] l@[u'] a` when the two sorts differ and stays `a`
+otherwise; at an arity entry it becomes `tUpA T@[u] s' a` likewise; at any
+other entry it is unchanged. This is the function behind the relation
+`All2 up_shape` of `conv_up_Ind`, and it is defined exactly on the
+telescopes phase 1 calls movable.
+
+Why the source arguments are stored and the target ones computed, and not
+the reverse: the typing rule has the premise `t : tInd i u args`, and the
+conclusion type must be a function of the node (unicity of typing). The
+stored `args` are COMPARED with the arguments of the type of `t` by the
+congruence rule, never forced equal by a side condition, as the stored arity
+of `tUpA` is.
+
+### 148.3 Which blocks: `ind_cov`
+
+A new boolean, next to `ind_movable`, and a new reading of the variance:
+
+    ind_cov i mdecl idecl : option (list Variance.t)
+
+`Some v` when the block has `ind_variance = Some v`, is movable in the sense
+of phase 1 for its parameters and indices (so that `ind_up_args` is
+defined), is finite, has no primitive projection and is not an eta record
+(the exclusions of notes 131 and 134, for the same reasons), and every
+constructor field type, read along the constructor telescope, is in the
+grammar below. First series, deliberately small:
+
+1. a type in which no `Covariant` level occurs: the field is unchanged;
+2. `tSort l`: the field `A` becomes `tUp l@[u] l@[u'] A` (this is the `Box`
+   case; a sort expression is monotone in every level, so
+   `leq_sort l@[u] l@[u']` follows from the instance comparison);
+3. a node of the block itself at the block's own levels,
+   `tInd i' [levels] args0` with `i'` in the mutual block: the field `x`
+   becomes `tUpI i' u u' args0@[u] x`.
+
+Left out of the first series and recorded as known incompleteness until an
+example asks for them ("only if needed for now"): a field that is a function
+into one of the three shapes (its coercion is an eta expansion
+`fun x => coerce (f x)`, which needs the codomain rule first); a field that
+is a node of ANOTHER covariant block at an instance reading the covariant
+levels (`Box2@{u} := box2 (b : Box@{u})`); a field whose type mentions a
+covariant level under a lift.
+
+A level occurring in the domain of a function field (contravariantly) is in
+none of the shapes, so the block has `ind_cov = None` and is compared as in
+phase 1. Whether the existing declaration check of the variance already
+rejects a declaration claiming `Covariant` for such a level was not checked
+for this note; `ind_cov` does not rely on it.
+
+### 148.4 The typing rule
+
+    | type_UpI : forall Σ Γ i u u' args t mdecl idecl v s,
+        declared_inductive Σ i mdecl idecl ->
+        ind_cov i mdecl idecl = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+        cmp_universe_instance_variance_le Σ v u u' ->
+        Σ ;;; Γ |- t : tInd i u args ->
+        Σ ;;; Γ |- tInd i u' (ind_up_args mdecl idecl u u' args) : tSort s ->
+        Σ ;;; Γ |- tUpI i u u' args t : tInd i u' (ind_up_args mdecl idecl u u' args)
+
+`cmp_universe_instance_variance_le` is the directed comparison: any two
+levels at an `Irrelevant` position, `eq_universe` at an `Invariant` one,
+`leq_universe` (left below right) at a `Covariant` one. The last premise
+plays the part of the premise `arity_up T s' : tSort sU` of `type_UpA`: the
+target type is typed in the rule, not derived from a lemma.
+
+Typed instance: `i = Box`, `u = [0]`, `u' = [1]`, `args = []`,
+`t = box@{0} nat` : `tUpI Box [0] [1] [] (box@{0} nat) : Box@{1}`.
+
+Unicity of typing up to `Chain` is kept as stated: the term changes when
+the type does, and the type of the node is a function of the node and of
+the declaration. `Chain`, `chain_sym`, `type_Raise` and `type_Lower` are not
+touched. `type_Lower` does not cross the node: there is no rule taking
+`tUpI .. t` back to `Box@{0}`.
+
+### 148.5 The conversion rules
+
+In the family of `conv_UpA` and `conv_upA_beta`. Each mirrors the typing
+rule on both sides.
+
+1. Congruence, at the left node's type:
+
+       | conv_UpI : forall i u u' v v' args args' t t' T,
+           typing Σ Γ (tUpI i u u' args t) T ->
+           typing Σ Γ (tUpI i v v' args' t') T ->
+           (instances compared pairwise by eq_universe) ->
+           conv_ctx_inst (...) Γ args args' (List.rev (ind_telescope mdecl idecl u)) ->
+           Σ ;;; Γ ⊢ t =s t' : tInd i u args ->
+           Σ ;;; Γ ⊢ tUpI i u u' args t =s tUpI i v v' args' t' : T
+
+2. Computation on a constructor. This is the rule that makes Rocq's
+   `box@{0} A` and `box@{1} A` convertible after elaboration:
+
+       | conv_upI_construct : forall i k u u' args pars fields mdecl idecl cdecl,
+           (premises of type_UpI at t := tConstruct i k u (pars ++ fields)) ->
+           typing Σ Γ (tConstruct i k u' (ind_up_pars .. pars ++ ctor_up_fields .. fields))
+             (tInd i u' (ind_up_args mdecl idecl u u' args)) ->
+           Σ ;;; Γ ⊢ tUpI i u u' args (tConstruct i k u (pars ++ fields))
+               =s tConstruct i k u' (ind_up_pars .. pars ++ ctor_up_fields .. fields)
+               : tInd i u' (ind_up_args mdecl idecl u u' args)
+
+   `ctor_up_fields` is the function of 148.3 (unchanged, `tUp`, or `tUpI`
+   on a recursive field). The reduct is typed by a premise, as in
+   `conv_beta` and `conv_upA_beta`. Typed instance:
+   `tUpI Box [0] [1] [] (box@{0} nat) =s box@{1} (tUp 0 1 nat) : Box@{1}`.
+
+   Unlike `conv_up_Ind`, this rule CAN be a reduction step and I propose it
+   is one: the reduct is a function of the redex (the target instance is
+   stored in the node), so the reason of note 118.3 does not apply. Then a
+   weak head normal form of a type `tInd i u' ..` is a constructor at `u'`
+   or a neutral, and the canonical forms lemma for constructors keeps its
+   shape.
+
+3. Computation at a match, the analogue of `conv_upA_beta` (an applied
+   arity lift is pushed into the application; a matched coercion is pushed
+   into the match). For `tUpA` the tree has no neutral case: I checked that
+   `declarative_neutral_agree` has the cases `dna_rel`, `dna_const`,
+   `dna_app`, `dna_case`, `dna_proj`, `dna_fix`, `dna_cofix`, `dna_prim`
+   and none for an arity lift, and that the normal form judgment has
+   `nj_whnf Γ (tUpA T s' f)`: an arity lift is a weak head normal VALUE of
+   its product type, and it computes when it is applied. The same choice
+   here: `tUpI i u u' args n` over a neutral `n` is a weak head normal
+   value of the node type, and
+
+       | conv_upI_case : forall ci p c brs p0 brs0 ...,
+           typing Σ Γ (tCase ci p (tUpI ci u u' args c) brs) T ->
+           typing Σ Γ (tCase ci p0 c brs0) T ->
+           p0 = case_down_predicate mdecl idecl u u' args p ->
+           brs0 = case_down_branches mdecl idecl u u' brs ->
+           Σ ;;; Γ ⊢ tCase ci p (tUpI ci u u' args c) brs =s tCase ci p0 c brs0 : T
+
+   where `case_down_predicate` is the predicate at instance `u` and at the
+   source parameters, its return type being that of `p` with the scrutinee
+   variable replaced by its coercion, and `case_down_branches` substitutes,
+   in each branch body, each field variable by its coercion
+   (`ctor_up_fields` on variables). Both sides are typed by premises. The
+   exact form of the two functions is the main work of series T1 and is NOT
+   written out here; it is where this design can fail (148.9 (2)).
+   A step, like `conv_upA_beta`.
+
+4. Agreement with phase 1 and composition, NOT in the first series ("only
+   if needed for now"). When `u` and `u'` differ at irrelevant positions
+   only, `t` already inhabits the target node by `conv_up_Ind` and
+   `type_Conv`, and `tUpI i u u' args t =s t` would be the natural equation
+   (with `u = u'`, the analogue of `conv_up_refl`); likewise
+   `tUpI i u' u'' args' (tUpI i u u' args t) =s tUpI i u u'' args t` (the
+   analogue of `conv_up_up`). On constructors both follow from rule 2. On
+   neutrals they are not derivable; they are left out until a test shows
+   that elaboration produces both sides for one Rocq term. Elaboration is to
+   insert the node only where the phase 1 route fails, and one node per
+   move, so that it does not produce them.
+
+### 148.6 What changes in the assumptions and the normal forms
+
+- `DeepTypeCtorInjStatement`: text and CONTENT unchanged. No new equation
+  between types is added; `Box@{0}` and `Box@{1}` stay distinct types.
+- `DeclarativeNeutralInjectivity`: text and content unchanged, PROVIDED
+  rule 3 is taken: a match on a coerced neutral is not a neutral, it steps
+  to a match on the neutral itself, and a coercion that is not matched is a
+  value. Without rule 3 the relation would need a new case (a match whose
+  scrutinee is a coercion), which is a change of the content of an open
+  assumption; that is the reason for rule 3.
+- Canonical forms: a closed weak head normal term of a node type is a
+  constructor (rule 2 leaves no coercion over a constructor). An open one is
+  a constructor, a neutral, or a coercion over a neutral. The lemmas that
+  invert a weak head normal term of an inductive type gain that third case,
+  as those for a product type have the arity lift next to the lambda.
+- `DeclarativeComparisonInjectivity`: text unchanged. Coinductive blocks are
+  excluded from `ind_cov` so that `coinductive_constructor_arguments` is not
+  contradicted by rule 2 (the argument of note 134.1 applies verbatim with
+  `tUpI` in place of the conversion).
+- `DeepNormalizationIn`: text unchanged; the normal form judgment gains the
+  steps of rules 2 and 3, the congruence step under the node, and the value
+  form. Step determinism (note 95): rule 2 fires at a node over a
+  constructor, the congruence step when the body is not weak head normal,
+  rule 3 at a match over a node whose body is weak head normal and not a
+  constructor; when the body is a constructor the match first sees rule 2
+  under the scrutinee. The cases are disjoint as far as I can see. Reasoned,
+  not checked. Normalization with the new steps is covered by the
+  assumption as before, whose text does not change but whose content
+  (the step relation it speaks about) grows, as it did for `tUpA`.
+- A block with `ind_cov = None`, in particular every block with
+  `ind_variance = None`, has no typed `tUpI` node: nothing changes for it.
+
+### 148.7 The set model
+
+The node is read as its body, as `tUp` and `tUpA` are:
+`interp g v γ (tUpI i u u' args t) = interp g v γ t`. The case of
+`type_UpI` in `model_sound` is then the inclusion
+
+    interp (tInd i u args) ⊆ interp (tInd i u' (ind_up_args .. args))
+
+Note 118.6 says the lemma behind `bo_var` (`fib_lfp_irr`) is stated for any
+transitive relation on valuations, so that a directed relation gives the
+inclusion instead of the equality. I have NOT re-read that lemma for this
+note. Two things the proof needs and that can fail, in the manner of
+note 112:
+
+1. the fibre operator must be MONOTONE in the valuation for the fields of
+   the grammar of 148.3: shape 1 is constant, shape 2 is a universe set and
+   is monotone in the level, shape 3 is the recursive occurrence. This is
+   where the grammar comes from, and why function fields are left out of the
+   first series (monotone in the codomain only).
+2. the reading of the block's sort must not change kind between `u` and
+   `u'`: a block is read as a proposition or as a set by
+   `Sort.is_propositional` of its sort, and an instance substitutes levels
+   into a sort without changing its family, so the two readings agree.
+   Reasoned from the definition of `subst_instance_sort`; not proved.
+
+Rule 2 is then the identity in the model provided the constructor encoding
+does not record the instance; if the encoding of a constructor records its
+parameters, rule 2 needs the parameters to be read equally, which holds
+because a lift is read as its body. Rule 3 is the identity provided a match
+is read through the encoding of the scrutinee only, and the coerced fields
+are read as the fields. Neither was checked against `ModelSound.v`.
+
+No new hypothesis on the set model is expected. If item 1 or 2 fails, STOP
+with a note, as for note 112.
+
+### 148.8 Template side, checkers, elaboration
+
+- Erasure: `tUpI i u u' args t` erases to the erasure of `t`, as the two
+  lifts do. The Template term then has type `Box@{0}` where `Box@{1}` is
+  expected, so the Template comparison in `Cumul` mode must accept two heads
+  of a covariant block with `leq` at `Covariant` positions, and two
+  constructors likewise in both modes (Rocq's behaviour for a fully applied
+  constructor of a cumulative block). Elaboration (`raise_lift`, `up_at`,
+  the inference followed by the Cumul comparison of note 105) inserts the
+  node at the one place where "raise then commute" fails today.
+- This is the SAME obstruction as notes 146 and 147, one level up: the
+  Template checker must know `ind_cov` of the annotated block, and `ind_cov`
+  reads the annotated field types. Phase 2 therefore DEPENDS on the
+  resolution of note 147; whatever route is taken there (147.3) must carry a
+  second mask, or one mask with three values per position. No phase 2 code
+  before that.
+- Readers that read through lifts (positivity, nested positivity, guard,
+  uniform parameters, annotation skeleton, the nested rank) read through the
+  node. The guard must see `tUpI .. x` as a subterm of whatever `x` is a
+  subterm of; rule 2 keeps the recursive fields under a `tUpI`, so the
+  structural order on a coerced constructor's fields needs this reading.
+- PCUIC conversion view: a new head tag for the value form, and the steps
+  of rules 2 and 3.
+
+### 148.9 Open points for the reviewer
+
+1. The node shape of 148.2 (source arguments stored, target computed). The
+   alternative is to store the target arguments too and compare them in the
+   typing rule; rejected here because it duplicates data that the telescope
+   determines, which the spine convention of this project avoids.
+2. Rule 3 (the match pushed through the node). It is what keeps the content
+   of `DeclarativeNeutralInjectivity` unchanged and what mirrors
+   `conv_upA_beta`, but its two functions are not written out, and the
+   return type of the pushed predicate must be typed at the lower instance.
+   If they cannot be defined so that both sides are typed, the fallback is
+   a stuck match over a coercion with a new case in the neutral relation,
+   which changes the content of an open assumption and must come back to
+   you first. Projections need no rule: a body with primitive projections
+   has `ind_cov = None`.
+3. The first series' grammar (148.3) and what it leaves out.
+4. Whether the acceptance target needs phase 2 at all: note 119 found no
+   `Covariant` position in the closure of `typing` as far as the probes
+   went; that classification was to be redone by task 5 and was NOT redone
+   (note 147).
+
+### 148.10 Series and cost
+
+`tUpA` is mentioned in 211 `.v` files of pcuic, safechecker, setmodel,
+template and common; a new term former touches the same places. Proposed
+order, each series green on its own package before the next:
+
+- T1 (pcuic): the node, `ind_up_args`, `ctor_up_fields`, `ind_cov`,
+  `type_UpI`, the rules of 148.5 (1, 2, 3), the generic metatheory
+  (renaming, substitution, instances, weakening, closedness, sizes), unicity
+  of typing, the normal forms and their soundness and completeness cases.
+- T2 (setmodel): the monotonicity lemma and the three cases of
+  `model_sound`. This is the semantic check of T1 and should be done before
+  the checkers, as the port of the set model was for `tUpA` (note 112).
+- T3 (safechecker): view, Template erasure and elaboration, masks (after
+  note 147), the readers of 148.8, the roots.
+- T4: tests. Accepted: `b : Box@{0}` at `Box@{1}`; `box@{0} A` against
+  `box@{1} A`; a match at `Box@{1}` on a coerced constructor; a recursive
+  covariant block. Rejected: the reverse direction; a contravariant
+  occurrence declared covariant; a coercion at an `Invariant` position.
+  The phase 1 test "covariant `Box` rejected" changes sides in this series
+  and must be moved, with a note.
+
+### 148.11 Rejected alternatives
+
+- Option A of section 1.0 (a silent one way raise): unicity up to `Chain`
+  fails as stated.
+- A directed `Chain`: every use of `chain_sym` in the unicity proof and in
+  the checker's comparison would be revisited; the ruling chose the node.
+- A type equation `tUp s s' (I@{u} args) =s I@{u'} args'` at covariant
+  positions: false in the set model (148.1).
+- Computing at the eliminator only (rule 3 and no rule on constructors):
+  `tUpI .. (box@{0} A)` and `box@{1} (tUp 0 1 A)` would be distinct closed
+  normal forms of one type, and Rocq identifies them. The rule on
+  constructors is the one that mirrors Rocq.
+- Computing on constructors only (rule 2 and no rule at a match): a match
+  on a coerced neutral is then a new neutral, and the content of
+  `DeclarativeNeutralInjectivity` changes (148.6).
+
+## 149. Route B, point B2: the witness of the declaration checker is not canonical, and one clause of `ind_movable` cannot be reached by a local change of witness; work stopped before any checker code (decided, to review, 2026-11-12)
+
+Status: examination by reading the code, nothing compiled, no `.v` file changed. Every claim below is reasoned from the texts cited, not machine checked.
+
+### 149.1 The question
+
+B2 of note 147.3: when the Template test `template_movableb` accepts the erased block, the soundness root must exhibit a well formed annotated environment whose block has `ind_movable = true`, because the checker then masks instances and a masked comparison is a conversion only on a movable block (`conv_up_Ind`). The "above" form of completeness forces the other inclusion: for EVERY well formed annotated block, `ind_movable = true` must imply that the test accepts its erasure. So the test must accept the erasure of every clause of `ind_movable`, and B2 must then hold for every clause.
+
+### 149.2 The present witness is not canonical
+
+The witness is existential at every level and nothing in its construction controls annotations:
+
+1. `direct_inference_spec` (TemplateDirectCheck.v:399) is `∥ ∑ t T, typing Σ Γ t T * (trans t = raw) * (trans T = A) ∥`. Only the erasure of `t` is known.
+2. In `direct_apply_correct` (TemplateDirectCheck.v:734) the witness is `tApp na sa sb A B f a` where `tProd na sa sb A B` is the surface core of a head `H` given by `direct_product_view_total`, which only states `typing Σ Γ H (tSort s)`, a conversion from the inferred type, and the erasure of `H`. `H` comes from the conversion model contract, which rests on `DeepNormalizationIn` (PCUICNormalCertificate.v:1108), an assumption that returns some normal form certificate. The annotations `sa sb A B` of the application are therefore fixed only up to conversion, and its sorts only up to `eq_sort Σ`.
+3. In `direct_check_correct` (TemplateDirectCheck.v:462) the witness is the output of `PCUICRaiseLift.raise_lift`, a term or a lift of it, whose stored sorts come from `annotated_typing_boundary` (an existential sort).
+4. Telescopes go through `direct_surface_context_correct` (TemplateDirectDeclarationCheck.v:356), which strips the outer lift of each entry type (`source_surface_core`) and stores an existential `decl_sort`. This gives `not_up` on parameter and index types (`inductive_surface`), and nothing below the head.
+
+A sort fixed only up to `eq_sort Σ` matters as soon as the block's constraints equate a universe variable with a closed universe (for example a constraint `u <= Set`): a witness may then store `Type@{u}` where the canonical annotation stores `Set`, and `closedu 0` or a syntactic `eqb` of sorts fails on it.
+
+### 149.3 Clause by clause
+
+For each clause of `ind_movable` (PCUICCumulativitySpec.v:1044), whether the erasure forces the annotated shape (so that ANY witness has it), or whether a changed witness can be obtained by replacing one type by a convertible one and transporting the rest of the declaration by context conversion.
+
+| Clause | Erased shape | Forced by the erasure | Local change of witness |
+|---|---|---|---|
+| `entry_movable`, sort entry | `tSort s` | yes, by `trans_sort_inv` and `not_up` | not needed |
+| `entry_movable`, variable entry | `tRel j` | yes, by `trans_rel_inv` and `not_up` | not needed |
+| `entry_movable`, arity entry `tProd _ sA sB (tRel j) (tSort l)` with `sA` the sort of entry `j` and `sB = Sort.super l`, syntactically | `tProd na (tRel j) (tSort l)` | no: the domain may be `tUp lA s' (tRel j)`, the codomain a lift of `tSort l`, and `sA`, `sB` are fixed up to `eq_sort Σ` only | not by a conversion: `forall _ : tUp lA s' X, Type l` and `forall _ : X, Type l` are not convertible (the variable `P` they declare has two different domains), so the later entries and the fields `P x` must be elaborated again |
+| `entry_sort_ok` | product entry | yes: a product whose codomain is a sort is typed at a sort that is not `SProp` (reasoned, lemma not written) | not needed |
+| `entry_movable`, last clause `closedn 0 ty && closedu 0 ty` | closed term without universe variable | only for `tInd j []` without argument; no for any type with an application, a lift, a binder or an argument, by 149.2 | needs statement S of 149.4 |
+| `field_ok`, variable field | `tRel j` | yes if `not_up` is established for field types (today `inductive_surface` gives it for parameters and indices only) | easy |
+| `field_ok`, own occurrence, arguments syntactically `tRel` | `mkApps (tInd i u) rels` | no: an argument may be `tUp s s' (tRel j)` with `eq_sort Σ s s'` | yes: `conv_up_refl` gives a conversion to the unlifted argument at the same sort, then congruence of `tInd` and context conversion for the later fields |
+| `arity_field_ok`, `tApp na sA sB (tRel jA) (tSort l) (tRel jP) x` with the four annotations equal to those of the declared entry, `x` closed without universe variable | `mkApps (tRel jP) [x]` | no (149.2 item 2), and `x` falls under the generic clause | annotations: yes, by conversion once the arity entry is canonical; `x`: needs S |
+| `field_ok`, first clause `closedn k ty && closedu 0 ty` | term over the earlier fields without universe variable | no | needs S |
+| `index_ok`, first clause | same | no | needs S |
+| `index_ok`, parameter | `tRel j` | yes given `not_up` on the index | easy |
+| `eta_record`, `isCoFinite`, `ind_projs = []`, `other_entry`, no let entry | read from data the erasure keeps | yes | not needed |
+
+The variance condition of `on_inductive` is not an obstacle to a change of witness: `pcuic_inductive_variance_ok` (PCUICAst.v:1014) goes through `irr_free`, which reads no annotation of `tUp`, `tUpA`, `tApp`, `tProd` or `tLambda` and no `decl_sort`, so it has the same value on two annotated declarations with the same erasure (reasoned from the text of `irr_free`, PCUICAst.v about line 925).
+
+### 149.4 The statement that B2 needs
+
+Three clauses (closed entry, closed field, closed index) and the argument of an arity field accept ARBITRARY terms. For them B2 is exactly:
+
+S. If `Σ ;;; Γ |- t : T`, the erasure `trans t` has no universe variable, and the variables free in `t` have types without universe variable, then there is `t'` with `closedu 0 t' = true`, `trans t' = trans t` and `Σ ;;; Γ |- t =s t' : T`.
+
+and, for the arity entry, a second elaboration of everything that mentions the entry.
+
+I could not derive S from what the tree proves, and I do not claim it false. What I found:
+
+1. S is not a property of the present witness (149.2), and it is not a consequence of statements about erasure alone: with a block constraint that equates `u` and `Set`, `tUp Set Type@{u} nat` and `tUp Set Set nat` have the same erasure, the same type up to conversion, and only one is `closedu`.
+2. A proof of S by induction on the typing of `t` is an elaboration: at `tUp s s' A` the target `s'` is not visible in the erasure of the node, it is fixed by the place where the node stands, so the induction needs a checking mode and an inference mode; at an application it needs a product head of a `closedu` type that is itself `closedu`, that is, a head obtained by a reduction that preserves `closedu`. The tree's source of heads is `DeepNormalizationIn`, whose text gives a normal form certificate and a conversion, with no control of the sorts stored in the normal form. The text of an open assumption may not change (hard rule), so S would have to be proved without it, by a canonical elaboration with its own argument of termination, or the correctness of the whole term checker (TemplateDirectCheck.v, TemplateDirectCheckEliminations.v, TemplateDirectCheckApplication.v, TemplateDirectConstructorCheck.v, the conversion model contract of TemplateDirectConversionModel.v, about 6000 lines) would have to be restated with an invariant "the witness of a term without universe variable is `closedu`", which meets the same normalization step in `direct_product_view_total`.
+3. A substitution of the universe variables by closed universes proves S when the block's constraints have a closed solution over the global levels, and such a solution need not exist: with global levels `g1 < g2` and block constraints `g1 < u < g2` no closed universe expression is provably strictly between `g1` and `g2`.
+
+So the exact shapes at which B2 stops are:
+
+- a parameter or index entry `x : ty`, a field `x : ty` and a constructor index `t` accepted by the clause `closedn _ _ && closedu 0 _` whenever the term has at least one hidden annotation (any application, lift, product or abstraction, any inductive with an argument): smallest instance, the entry `x : list@{Set} nat`, whose witness argument is a lift of `nat` whose stored sorts are known up to `eq_sort Σ` only;
+- the arity entry `P : forall _ : X, Type l`, whose witness domain may be a lift and whose replacement is not a conversion.
+
+The first is not shown impossible; it is shown to need S, which is a theorem of the size of a second correctness proof of the elaborator and whose provability from the assumptions as stated is in doubt at the normalization step. Under the coordinator's instruction ("if B2 cannot hold even with a changed witness, stop with the exact entry shape") I stop here rather than start that development unannounced, and I do not fall to another route.
+
+### 149.5 The remark on `conv_up_up` (not implemented, possible later extension)
+
+Checked on the rule texts only. The entry `x : tUp Set Type@{u} nat` of block T2 (note 146.2) is excluded by `closedu 0`. It does look raisable: by `conv_up_up` (PCUICCumulativitySpec.v:1705), `tUp Type@{u} Type@{u'} (tUp Set Type@{u} nat)` is convertible to `tUp Set Type@{u'} nat` at `tSort Type@{u'}`, which is the entry of T2 at `u'`. So an argument `a` of the entry at `u` would be related to an argument at `u'` through a lift of its TYPE, which is the situation of a sort entry one level down: the argument walks need a third relation "the same term up to a lift of its type" next to "equal" and "lifted", and `up_shape` has no such case for a term that is not a type. So the exclusion is a limit of the grammar and not an obstruction of principle, as the coordinator supposed, but lifting it is a change of `entry_chain`, `up_shape` and `movable_ctx_inst`, not of `entry_movable` alone.
+
+### 149.6 What this suggests (for the coordinator, nothing taken)
+
+The clauses that block B2 are exactly those where `ind_movable` reads a hidden annotation: `closedu 0` on an arbitrary term, and the syntactic `eqb` of stored sorts in the arity entry and the arity field. Two ways out exist and neither is mine to take:
+
+- E (specification, a narrowing of route C of note 147): make these clauses read the erasure only, that is, replace `closedu 0 ty` by "no universe variable in the instances and sorts that the erasure keeps" and compare the stored sorts of the arity entry by `eq_sort Σ` or not at all. Then `ind_var` is a function of the erasure, B1 and B2 are both immediate, and the cost moves to pcuic: `PCUICIndMovable.movable_ctx_inst` and the walks use `closedu 0 ty` to get `ty@[u] = ty` syntactically, and would have to work with `ty@[u]` convertible to `ty@[u']` up to lifts, which is the extension of 149.5 applied to every closed entry. This changes notes 126, 127, 130 and 137 and the rule guard of `conv_up_Ind`.
+- F (proof): prove S. Before any estimate, the first thing to settle is whether a `closedu` product head can be obtained without `DeepNormalizationIn`.
+
+A narrower Template test alone is not a way out: by 149.1 the "above" form of completeness needs the test to accept the erasure of every movable block, so the test cannot drop a clause that `ind_movable` keeps.
+
+### 149.7 Consequences
+
+Nothing of task 1 is implemented: no field `template_instance_mask`, no masked test, no restated lemma. The safechecker is as at the handoff commit `4badf45e0`: only the group `pcuic-typechecker` compiles, `TemplateConversionFoundations.v` stops at `template_iota_instance_agreement`. The two set model renaming files, `UntypedFixCompleteness.v`, the tests, the `typing` target and the gate depend on a green safechecker and are not started.
+
+### 149.8 Decision (coordinator, 2026-11-12): option E
+
+Decision (coordinator, 2026-11-12): option E. `ind_movable` reads the
+erasure only: it is a function of `trans` of the declaration (no stored sort
+of a lift, no stored binder sort, no `closedu` on a hidden annotation), so
+`ind_var` agrees on any two well formed annotations of one Template block and
+the Template test is the same function. This is not a user ruling. The user's
+rulings stay as they are (commutation as a conversion rule; arity entries and
+arity fields movable). This note stays "decided, to review". The design is
+note 150; nothing of it is implemented.
+
+## 150. Movability read on the erasure: design, obligations, search for a counterexample (decided, to review, 2026-11-12)
+
+Status: DESIGN ONLY. No `.v` file was changed for this note and nothing in it
+was compiled. Each claim below is marked "read" (read in the code) or
+"reasoned" (argued here, not proved).
+
+### 150.1 Where the test is stated
+
+`erase_annotations` (abbreviation `ea`,
+`pcuic/theories/Conversion/PCUICErasureSimulation.v:38`, read) is a function
+on syntax alone: it removes `tUp _ _ A` and `tUpA _ _ f`, and replaces by
+fixed placeholders the binder sorts of `tProd`, `tLambda`, `tLetIn`, the five
+annotations of `tApp`, `psort`, the context sorts of a match, and the
+annotations of `tProj`. It keeps `tSort s`, and the instances of `tConst`,
+`tInd`, `tConstruct` and `puinst`. The new test is the old one applied to
+`ea` of each declared type, with every comparison of a stored sort removed.
+`erase_annotations` and its context form move to a file that
+`PCUICCumulativitySpec.v` can import (it needs `PCUICAst` only).
+
+Invariance lemma, to prove first (structural, no typing):
+
+```coq
+Lemma ind_movable_ea i mdecl mdecl' idecl idecl' :
+  ea_mutual_inductive_body mdecl = ea_mutual_inductive_body mdecl' ->
+  ea_one_inductive_body idecl = ea_one_inductive_body idecl' ->
+  ind_movable i mdecl idecl = ind_movable i mdecl' idecl'.
+```
+
+and on the Template side, by induction on the annotated syntax:
+
+```coq
+Lemma template_movableb_trans i mdecl idecl :
+  template_movableb i (trans_minductive_body mdecl) (trans_one_ind_body idecl)
+  = ind_movable i mdecl idecl.
+```
+
+With the second lemma B1 and B2 of note 147 are both the equality
+`template_instance_mask = ind_var`, so the completeness lemmas can be stated
+with EQUALITY of masks and the "above" form of note 147 is not needed.
+Risks, not checked: `eta_record`, `ind_finite` and `ind_projs`, which
+`ind_movable` reads first, must be preserved by `trans_one_ind_body` (`eta_record`,
+read at `PCUICCumulativitySpec.v:670`, counts `ind_projs` against the
+assumptions of the single constructor, both kept by the erasure; the
+translation of bodies itself was not read); a Template application
+is n-ary and `trans` flattens nested `tApp` and the arguments of `tInd` and
+`tConstruct` into one spine, so `template_movableb` has to view spines.
+
+### 150.2 Old and new text
+
+Old text: `pcuic/theories/PCUICCumulativitySpec.v` lines 899 to 1050 at
+`c7cbdf127` (the clauses are listed in note 149.3). New text:
+
+```coq
+(* [pre] lists the ERASED declared types of the entries already walked. *)
+Definition entry_movable (pre : list term) (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tRel j =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | tProd _ _ _ (tRel j) (tSort _) =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | e => first_order 0 e
+  end.
+
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable pre d.(decl_type)
+    | Some _ => false
+    end && movable_tel (ea d.(decl_type) :: pre) tel
+  end.
+```
+
+`entry_sort_ok` is REMOVED from the test (it read `decl_sort`). Its content
+becomes a lemma from typing: an entry whose erasure is
+`tProd _ _ _ (tRel j) (tSort l)` has a sort that is not `SProp`, because the
+sort of the product is `sort_of_product sA sB` with `sB` equal by `eq_sort`
+to `Sort.super l`, a `Type`, and a lift only goes up from there (reasoned).
+For a product entry of the old closed clause the same fact has no proof from
+typing (`forall x : nat, sUnit` lives in `SProp`); such entries leave the
+test with the restriction below.
+
+```coq
+(* The closed clause, restricted: inductive types and constructors at
+   universe closed instances, applied to such terms, and variables below [k].
+   No product, abstraction, application, let, match, projection, fixpoint,
+   constant or primitive. *)
+Fixpoint first_order (k : nat) (e : term) : bool :=
+  match e with
+  | tRel j => Nat.ltb j k
+  | tInd _ uj args | tConstruct _ _ uj args =>
+    closedu_instance 0 uj && forallb (first_order k) args
+  | _ => false
+  end.
+
+Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
+  match ea ty with
+  | tApp _ _ _ _ _ (tRel jP) x =>
+    first_order k x && Nat.leb k jP &&
+    match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (jP - k)) with
+    | Some (tProd _ _ _ (tRel j) (tSort _)) =>
+      Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (ty : term) : bool :=
+  first_order k (ea ty)
+  || arity_field_ok mdecl k ty
+  || match ea ty with
+     | tRel j =>
+       Nat.leb k j &&
+       match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (j - k)) with
+       | Some (tSort _) => true
+       | _ => false
+       end
+     | e => own && own_occurrence i mdecl k e
+     end.
+
+Definition other_entry (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => false
+  | tProd _ _ _ (tRel _) (tSort _) => false
+  | _ => true
+  end.
+
+Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
+  first_order k (ea t)
+  || match ea t with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => other_entry d.(decl_type)
+       | None => false
+       end
+     | _ => false
+     end.
+```
+
+`own_occurrence`, `is_rels`, `fields_ok`, `ctor_movable` keep their text and
+are applied to erased types. `ind_movable` keeps its text (three early
+exits, then `movable_tel [] (List.rev (ind_params ,,, ind_indices))`,
+`forallb other_entry` on the indices, `forallb ctor_movable` on the
+constructors) over the new functions. `ind_var` keeps its text.
+
+What the new test no longer compares (each was a comparison of a hidden
+annotation): `eqb sA lA && eqb sB (Sort.super l)` in the arity entry;
+`eqb na na' && eqb sA sA' && eqb sB sB' && eqb l l'` and
+`Nat.eqb jA (k + ((jP - k) + 1 + j))` in the arity field (the annotations
+`sA sB A B` of the application); `closedu 0` on annotated terms.
+
+What the new test EXCLUDES that the old one accepted, and why: every closed
+entry, closed field, closed constructor index and arity field argument whose
+erasure is not `first_order`. The old clause `closedn _ t && closedu 0 t`
+was sound because the term did not change under the instance. Read on the
+erasure, the term does change in its hidden annotations, and what replaces
+syntactic invariance is a coherence statement (150.4, obligation R). In
+full generality R is the coherence theorem of the calculus, which the tree
+has only as `erasure_coherence`
+(`safechecker/.../PCUICCertifiedNormalComputation.v`), under the four
+assumptions and DOWNSTREAM of the pcuic walks that would need it. For
+`first_order` erasures R has a direct proof plan. Wider classes can be
+added later, each with its own proof of R.
+
+What the new test accepts that the old one rejected: every annotation of an
+accepted erasure, among them block T2 of note 146.2 (`x : tUp Set Type@{u}
+nat`) and any entry or field under a tower of lifts. The grammar limit of
+note 149.5 goes away.
+
+Effect on the blocks of the `typing` target that have a variance (note 119),
+reasoned from their declarations, not run: `list`, `option`, `prod`, `sigT`,
+`ex`, `sig`, `eq`, `sigma` use variable, own, arity entries and arity fields
+with a variable argument only. `PExpr`, `Pol`, `VarMap.t` have closed
+fields of type `positive` or `N`, which are `first_order`. A field whose
+type is a CONSTANT (an alias of an inductive type) is excluded by the
+restriction; whether one occurs in the 14 blocks was not checked.
+
+### 150.3 The annotated shapes behind one erasure
+
+For a well typed entry `ty` (reasoned from `type_Up`, which only asks
+`leq_sort s s'`, and from `tSort l : tSort (Sort.super l)`):
+
+| `ea ty`                               | annotated `ty`                                                        |
+|---------------------------------------|-----------------------------------------------------------------------|
+| `tSort l`                             | a tower of `tUp` over `tSort l`                                       |
+| `tRel j`                              | a tower of `tUp` over `tRel j`                                        |
+| `tProd _ _ _ (tRel j) (tSort l)`      | a tower over `tProd na sA sB D C`, `D` a tower over `tRel j`, `C` a tower over `tSort l`, `sA` and `sB` only equal by `eq_sort` to the sorts of `D` and `C` |
+| `first_order`                         | at each type node a tower over `tInd j uj args`; a term node is `tConstruct` or a variable with no hidden annotation |
+
+So under E an argument of a sort entry need not be a type syntactically
+(`A : tUp (super l) s' (tSort l)` makes `A` a term that `type_Lower` turns
+into a type), and the function at an arity entry may have a lifted domain or
+a lifted codomain. Every walk written by matching the annotated shape
+(`entry_chain`, `raise_arg`, the walk of the view, `entry_movable_inv`) no
+longer applies as written.
+
+### 150.4 What the pcuic walks need: one canonicalization lemma, no new shape relation
+
+Proposal: keep `up_shape` and `conv_up_Ind` as they are and bring every
+entry to its canonical shape by CONVERSION, once.
+
+Lemma K (to prove; uses `conv_up_up`, `conv_up_refl`, `conv_up_Prod`,
+`conv_up_dom`, `conv_Prod` whose binder sorts are compared by `eq_sort`,
+and inversion of the typing of a tower):
+
+```coq
+(* [canon pre e]: the annotated type the old test accepted for the erasure
+   [e], rebuilt from the erased types [pre] of the earlier entries. *)
+Lemma entry_canonical Γ pre ty s :
+  entry_movable pre ty = true -> Σ ;;; Γ |- ty : tSort s ->
+  ∑ s0, (Σ ;;; Γ |- canon pre (ea ty) : tSort s0) ×
+        leq_sort Σ s0 s ×
+        (Σ ;;; Γ ⊢ ty =s tUp s0 s (canon pre (ea ty)) : tSort s).
+```
+
+With K, an argument `a : ty` is an argument at the canonical type
+(`type_Conv` then `type_Lower`) and back (`type_Raise` then `type_Conv`),
+with the SAME term. Consequences, per proof that used `closedu 0 ty` or a
+syntactic shape:
+
+- `movable_ctx_inst`, `raise_args_ind`, `raise_args_ind_to`
+  (`PCUICIndMovable.v`): `raise_arg` dispatches on `ea ty`; sort, variable
+  and arity entries go through K to the present proof; a `first_order`
+  entry uses R below in place of
+  `closedu_subst_instance u ty` (lines 282 and 291).
+- `entry_chain` (`PCUICNormalInjectivity.v:45`): dispatch on `ea ty`. The
+  arity case mentions `sA sB l` of the declared type in the annotations of
+  the application; under E these are the stored annotations of the core of
+  the tower, read through a function `arity_core ty` (strip the towers), and
+  the applications are typed through K. The third relation asked for in
+  note 149.5 ("a term whose type is lifted") is not needed, because
+  `type_Raise` and `type_Lower` move the same term (reasoned).
+- `fields_retype`, `indices_agree` (`PCUICFieldRetyping.v`, 15 uses of the
+  old tests): closed fields use R; the arity field case loses the syntactic
+  equalities `sA = sA'`, `sB = sB'`, `l = l'`, `jA = ...` and must recover
+  them up to conversion from the typing of the application against the
+  declared type of the parameter (inversion of `type_App`, then
+  `conv_Prod` inversion, which is where injectivity of products enters;
+  whether that file has product injectivity in scope without the
+  assumptions was NOT checked, and this is the main open risk of 150.4).
+- `ind_nodes_chain`, `var_nodes` (`PCUICChainCollapse.v`, under
+  `DeepNormalizationIn` and `DeepTypeCtorInjStatement` already): as
+  `entry_chain`.
+- the walk of the view and its three deciders
+  (`PCUICSafeConversionNodeWalk.v` lines 189 and 191): the decider reads
+  `ea ty`; the two rewrites by `closedu_subst_instance` become R.
+- `up_shape`, `conv_up_Ind`, `conv_Construct_irr`: unchanged. Both rules
+  already carry the typing of both sides as premises.
+
+Obligation R (to prove, by mutual induction on `first_order` erasures; not
+proved):
+
+```coq
+Lemma first_order_instance Γ ty u u' s s' :
+  first_order 0 (ea ty) = true ->
+  Σ ;;; Γ |- ty@[u] : tSort s -> Σ ;;; Γ |- ty@[u'] : tSort s' ->
+  Chain Σ Γ ty@[u] ty@[u'].
+```
+
+Plan: a type node is a tower over `tInd j uj args` with `uj` universe
+closed, so both sides walk the SAME telescope of `j`; an argument that is a
+type has on both sides a sort equal by `eq_sort` to the entry's, and two
+towers over convertible cores between the same end sorts are convertible by
+`conv_up_up` and `conv_up_refl`; an argument that is a term is a
+constructor node, by `conv_Construct` and induction. The lemma is stated
+for a general `k` with a substitution of the earlier fields.
+
+### 150.5 The set model
+
+Read: `interp` (`setmodel/theories/ModelInterp.v:111`) ignores `tUp` and
+`tUpA`; it reads stored sorts in two ways only: the CLASS
+`Sort.is_propositional` (of `s2` in `tProd` and `tLambda`, `sB` in `tApp`,
+`psort`, the sort of `tProj`), and the LEVEL `lvl v (sort_of_product s1 s2)`
+in a non propositional `tProd`, where
+`setPi n A B := { f ϵ A ⇒ 𝕍 n ∣ ∀ a ∈ A, f a ∈ B a }`
+(`ZFLibrary.v:766`).
+
+- `up_ind_sem`, `irr_parametric` used `interp_closedu_instance` (equal
+  valuations on a `closedu` term). Replacement for a `first_order` entry: a
+  syntactic lemma, since no `tProd` occurs in it and `interp` of
+  `tInd j uj args` reads `uj`, which is closed:
+  `first_order k (ea t) -> interp g v γ t@[u] = interp g v γ t@[u']`.
+  For this to be an equality `interp` must not read a hidden annotation of a
+  `first_order` term: it reads none in `tInd`, `tConstruct`, `tRel`, `tUp`
+  (read). No hypothesis is added to the model.
+- Arity entry: the stored `sA sB` are no longer syntactically the canonical
+  sorts. The class of `sB` is that of `Sort.super l` because `eq_sort`
+  preserves the class (reasoned), and `lvl v` agrees on sorts equal by
+  `eq_sort` for a valuation that satisfies the constraints; whether every
+  valuation in scope of `up_ind_sem` satisfies them was NOT checked. If it
+  does not, the model lemma needs `setPi n A B ≡ setPi m A B` when every
+  `B a` is included in both `𝕍 n` and `𝕍 m`, which is true in ZF but is
+  then a semantic fact to prove from the typing of the codomain.
+- The class of a stored sort does not change under an instance:
+  `subst_instance_sort` keeps the constructor of `Sort.t`, a universe
+  variable is never instantiated by `Prop` or `SProp` (reasoned).
+
+### 150.6 Search for a counterexample
+
+Looked for an erasure accepted by the new test with one annotation that is
+not raisable or not valid in the model. None found. Cases examined, all
+reasoned:
+
+1. Hidden sort at an IRRELEVANT variable, `x : tUp Set Type@{u} nat`
+   (block T2). The two instances give two types of the same term by
+   `type_Lower` then `type_Raise`; in the model both are `interp nat`.
+2. Hidden sort at a variable that is NOT irrelevant, block `T@{u w}` with
+   variance `[Irrelevant; Invariant]` and `x : tUp Set Type@{w} nat`. The
+   masked comparison still compares `w`, so the two instances agree on it;
+   and were they to differ the term would still move by `type_Lower` and
+   `type_Raise`. No constraint on hidden variables is needed for soundness.
+3. `irr_free` does not look under the sorts of `tUp` (note 149), so a
+   variable declared irrelevant may occur hidden. Harmless for the same
+   reason as 1.
+4. Stored `Prop` or `SProp` (note 112). `x : tUp Prop Type@{u} True` and
+   `x : True` have the same erasure and different `decl_sort`; each is sound
+   alone and the mask does not depend on the class. An arity entry cannot
+   be stored at `SProp` (150.2). A closed entry of product type could
+   (`forall x : nat, sUnit`), and is excluded by `first_order`.
+5. Sort entry under a lift, `A : tUp Type@{u+1} s' (tSort Type@{u})`. The
+   argument is raised by `type_Lower`, `tUp`, `type_Raise`; the last step
+   needs `u'+1 <= s'[u']`, given by the typing of the telescope at the
+   target instance, a premise of `conv_up_Ind`.
+6. Hidden tower through a variable with an upper bound, constraint
+   `u <= k`, argument `tUp Type@{u} Type@{k} (tUp Set Type@{u} nat)` of a
+   closed inductive type. The two instances are convertible by `conv_up_up`
+   to `tUp Set Type@{k} nat`. This is the case that makes R a conversion
+   and not a syntactic equality.
+7. Lifted domain or codomain of an arity entry (150.3): brought to the
+   canonical arity by `conv_up_dom` and `conv_up_Prod`.
+
+Not examined: blocks with several bodies; let entries are rejected as
+before; the interaction of the new arity field clause with a parameter
+function wrapped in `tUpA` at its use.
+
+### 150.7 Order of implementation and size
+
+1. Move `erase_annotations`; new definitions; `ind_movable_ea`. pcuic then
+   breaks in `PCUICIndMovable.v`, `PCUICFieldRetyping.v`,
+   `PCUICChainCollapse.v`, `PCUICNormalInjectivity.v`,
+   `PCUICNormalSound.v`, `PCUICNormalComparisonSteps.v`,
+   `PCUICComputationalNormalComparison.v`.
+2. Tower lemmas and K; R.
+3. The seven files above; then the pcuic-typechecker group
+   (`PCUICSafeConversionNodeWalk.v`, `PCUICSafeConversionElChains.v`).
+4. Set model lemmas of 150.5.
+5. Template side: `template_movableb`, `template_movableb_trans`, the
+   field `template_instance_mask`, the masked tests, completeness with
+   equality of masks.
+
+Steps 1 to 4 change no rule and no root statement. They restate internal
+lemmas (`entry_movable_inv`, `entry_chain`, the hypotheses of the walks),
+whose old and new texts go in a note with the commit that changes them.
+The size is that of notes 126 to 145 again for the entry and field clauses:
+the work of several sessions. Nothing of it is started.
+
+### 150.8 If R or K fails
+
+If K fails for the arity entry (for example no inversion of a product
+conversion is available without the assumptions in `PCUICFieldRetyping.v`),
+the alternative inside option E is to drop the arity clauses from the
+erasure test, which contradicts the user's ruling "126 should be extended to
+arity"; in that case the work stops with a note and that question goes to
+the user. If R fails for `first_order`, closed entries leave the test
+entirely and `PExpr`, `Pol`, `VarMap.t` stop being movable.
+
+### 150.9 The main open risk of 150.4, looked at after the note (read, 2026-11-12)
+
+Read: `fields_retype`, `ctor_walk_retype`, `indices_agree`, `ctor_align_parts`
+(`pcuic/theories/Conversion/PCUICFieldRetyping.v`) have `wf Σ` in scope and
+NO assumption; their one user is `PCUICComputationalNormalSound.v:904`
+(soundness of normal forms, also without assumption). Injectivity of products
+exists only as `type_ctor_inj_product_injective`
+(`PCUICNormalInjectivity.v:676`), under `DeepTypeCtorInjStatement`. So the
+risk is real: the arity field case cannot recover the annotations
+`sA sB A B` of the field's application from the declared type of the
+parameter by inverting a conversion of products, unless the soundness of
+normal forms gains that assumption, which it must not.
+
+Way around it, reasoned only: state the arity case of `entry_chain` with the
+annotations of the application QUANTIFIED instead of read from the declared
+type:
+
+```coq
+| tProd _ _ _ (tRel j) (tSort _) (* on [ea ty] *) =>
+    forall na sA sB A B na' sA' sB' A' B' x T T',
+      typing Σ Γ (tApp na sA sB A B a x) T ->
+      typing Σ Γ (tApp na' sA' sB' A' B' a' x) T' ->
+      Chain Σ Γ (tApp na sA sB A B a x) (tApp na' sA' sB' A' B' a' x)
+```
+
+The field case then applies the chain to the annotations the field carries,
+whatever they are. The cost moves to the producers of `entry_chain` (the
+raise by `tUpA` through `conv_upA_beta`, the collapse of
+`PCUICChainCollapse.v`, the walk of the view), which must prove the chain for
+every typed pair of annotations; `conv_upA_beta` already has independent
+annotation variables on its two sides (read in its binder list, its premises
+were not read). If the producers cannot, option E stops for arity FIELDS, and
+by 150.8 that question goes to the user.
+
+### 150.10 The three cheap risks, settled or not (2026-11-12)
+
+(a) Arity field case of `fields_retype` (150.9). READ, not compiled.
+`ctor_align_parts` has one user, `ctor_node_align`
+(`pcuic/theories/Conversion/PCUICComputationalNormalSound.v:803`), which
+already takes `hNorm : DeepNormalizationIn Σ` and
+`hInj : DeepTypeCtorInjStatement Σ`. So `fields_retype`, `ctor_walk_retype`
+and `ctor_align_parts` may take the same two arguments: internal lemmas, no
+root gains a hypothesis. The quantified form proposed in 150.9 is WITHDRAWN:
+its producer at a raised argument is `conv_upA_beta`, whose inner application
+carries the annotations stored in the `tUpA` node, not free ones, so the
+chain cannot be proved for every typed pair of annotations there. What is
+needed instead is lemma A1, NOT proved:
+
+```coq
+Lemma app_annotations_chain Γ na sA sB A B na' sA' sB' A' B' f a s s' :
+  Σ ;;; Γ |- tApp na sA sB A B f a : tSort s ->
+  Σ ;;; Γ |- tApp na' sA' sB' A' B' f a : tSort s' ->
+  Chain Σ Γ (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f a).
+```
+
+Tools read: `inversion_App_parts` (`PCUICNormalSound.v:2255`, gives
+`f : tProd na sA sB A B` exactly), `typing_unique` and
+`chain_lagree wfΣ hNorm hInj` (as used in
+`PCUICNormalAppInjectivity.v:231`: the two products are related, domains
+convert, codomains are related by chains), `conv_App` (asks `eq_sort` of the
+stored sorts and a CONVERSION of the codomains). A1 follows where the
+codomains convert. Where they differ by a lift (`B = tSort l` against
+`B' = tUp _ _ (tSort l)`), `conv_App` does not apply; a route through
+`conv_η_fun` and `conv_beta` (whose redex and abstraction have independent
+annotations) was sketched and not checked. Status: not failed, not proved.
+This is the first thing to prove in step 2; if A1 is false at a lifted
+codomain, arity fields stop and the question goes to the user.
+
+(b) Valuations in `up_ind_sem` (150.5). READ: the hypotheses of `up_ind_sem`
+(`setmodel/theories/ModelSound.v:3121`) are boxed statements quantified over
+`v` and `γ` under `satisfies v (global_ext_constraints Σ)`. Every valuation in
+scope satisfies the constraints, so `lvl v` agrees on two stored sorts equal
+by `eq_sort` (the lemma itself is to prove). The fallback on `setPi` is not
+needed.
+
+(c) MEASURED. Probe `/tmp/claude-1004/r77/pt/Q12.v` (output `Q12.out`,
+compiled, exit 0): on the quoted closure of `typing`, for each of the 14
+blocks with a variance, every entry, field, arity field argument and
+constructor index is classified as accepted by a structural clause, accepted
+by both `closedn && closedu` and `first_order`, accepted by the closed clause
+only (LOST under option E), or rejected by both. Result: NO item is lost.
+Closed items found, all `first_order`: fields `positive` (`PExpr.PEX`,
+`Pol.Pinj`, `Pol.PX`), `N` (`PExpr.PEpow`), `Op2` (`Formula`), parameter
+`nat` (`Params`), and the variable argument of the arity fields of `sigma`,
+`sig`, `sigT`, `ex`. `list`, `option`, `prod`, `eq`, `VarMap.t` have
+structural clauses only. Rejected by both tests, as before:
+`DefaultRelation` (parameter `relation A`, a constant applied to a variable)
+and `Formula` (fields `PExpr@{u} T`, not universe closed; variance
+Invariant). `sigma` has two projections and is not movable under either
+test. The probe is a Template approximation of the test, not the test: it
+does not model the early exits of `ind_movable` nor the own occurrence check
+in full. Standard library blocks outside this closure were not quoted.
+
+Accepted loss, stated plainly: a closed entry or field whose erasure
+contains a constant, a product, an application of a non constructor, a
+match and so on makes its block lose cumulativity under option E where the
+present test kept it. Concrete example:
+
+```coq
+Definition N' := nat.
+Polymorphic Cumulative Inductive Tagged@{u} (A : Type@{u}) : Type@{u} :=
+| tag : N' -> A -> Tagged A.
+```
+
+`Tagged` is movable today (the field `N'` is `closedn` and `closedu`) and is
+not under option E (`tConst N'` is not `first_order`); the same block with
+`nat` written in place of `N'` stays movable. The same holds for a field
+`nat -> nat`.
+
+### 150.11 Old text of the definitions of 150.2 (quoted from `PCUICCumulativitySpec.v` at `c7cbdf127`, comments and lemmas omitted)
+
+```coq
+Definition entry_movable (pre : list term) (ty : term) : bool :=
+  match ty with
+  | tSort _ => true
+  | tRel j =>
+    match nth_error pre j with
+    | Some (tSort _) => true
+    | _ => false
+    end
+  | tProd _ sA sB (tRel j) (tSort l) =>
+    match nth_error pre j with
+    | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
+    | _ => false
+    end
+  | _ => closedn 0 ty && closedu 0 ty
+  end.
+
+Definition entry_sort_ok (d : context_decl) : bool :=
+  match d.(decl_type) with
+  | tProd _ _ _ _ _ => negb (Sort.is_sprop d.(decl_sort))
+  | _ => true
+  end.
+
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable pre d.(decl_type) && entry_sort_ok d
+    | Some _ => false
+    end && movable_tel (d.(decl_type) :: pre) tel
+  end.
+
+Fixpoint is_rels (k n : nat) (args : list term) : bool :=
+  match args, n with
+  | [], 0 => true
+  | tRel j :: args, S n => Nat.eqb j (k + n) && is_rels k n args
+  | _, _ => false
+  end.
+
+Definition own_occurrence (i : inductive) (mdecl : mutual_inductive_body) (k : nat)
+    (ty : term) : bool :=
+  match ty with
+  | tInd j uj args =>
+    eqb j i
+    && eqb uj (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))
+    && is_rels k #|mdecl.(ind_params)| args
+  | _ => false
+  end.
+
+Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
+  match ty with
+  | tApp na sA sB (tRel jA) (tSort l) (tRel jP) x =>
+    closedn k x && closedu 0 x && Nat.leb k jP &&
+    match nth_error mdecl.(ind_params) (jP - k) with
+    | Some d =>
+      match d.(decl_type) with
+      | tProd na' sA' sB' (tRel j) (tSort l') =>
+        eqb na na' && eqb sA sA' && eqb sB sB' && eqb l l'
+        && Nat.eqb jA (k + ((jP - k) + 1 + j))
+        && Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+      | _ => false
+      end
+    | None => false
+    end
+  | _ => false
+  end.
+
+Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (ty : term) : bool :=
+  (closedn k ty && closedu 0 ty)
+  || arity_field_ok mdecl k ty
+  || match ty with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => match d.(decl_type) with tSort _ => true | _ => false end
+       | None => false
+       end
+     | _ => own && own_occurrence i mdecl k ty
+     end.
+
+Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => field_ok own i mdecl k d.(decl_type)
+    | Some _ => false
+    end && fields_ok own i mdecl (S k) tel
+  end.
+
+Definition other_entry (ty : term) : bool :=
+  match ty with
+  | tSort _ => false
+  | tProd _ _ _ (tRel _) (tSort _) => false
+  | _ => true
+  end.
+
+Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
+  (closedn k t && closedu 0 t)
+  || match t with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => other_entry d.(decl_type)
+       | None => false
+       end
+     | _ => false
+     end.
+
+Definition ctor_movable (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (cdecl : constructor_body) : bool :=
+  fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args))
+  && forallb (index_ok mdecl #|cdecl.(cstr_args)|) cdecl.(cstr_indices).
+
+Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) : bool :=
+  if eta_record idecl then false else
+  if isCoFinite mdecl.(ind_finite) then false else
+  match idecl.(ind_projs) with
+  | [] =>
+    movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
+    && forallb (fun d => other_entry d.(decl_type)) idecl.(ind_indices)
+    && forallb (ctor_movable (match idecl.(ind_indices) with [] => true | _ => false end)
+         i mdecl) idecl.(ind_ctors)
+  | _ :: _ => false
+  end.
+
+Definition ind_var (i : inductive) (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    : option (list Variance.t) :=
+  if ind_movable i mdecl idecl then mdecl.(ind_variance) else None.
+```
+
+## 151. Obligations of note 150: A1 is proved; K and R meet a dependency cycle at the telescope entries (decided, to review, 2026-11-13)
+
+### 151.1 A1 is true
+
+`pcuic/theories/Conversion/PCUICErasedMovable.v` (new file) proves, under the two open assumptions
+`DeepNormalizationIn Σ` and `DeepTypeCtorInjStatement Σ` taken as section arguments (note 150.10 (a)):
+
+```coq
+Lemma app_annotations_chain Γ na sA sB A B na' sA' sB' A' B' f a s s' :
+  Σ ;;; Γ |- tApp na sA sB A B f a : tSort s ->
+  Σ ;;; Γ |- tApp na' sA' sB' A' B' f a : tSort s' ->
+  Chain Σ Γ (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f a).
+```
+
+The proof is `conv_app_step` (`PCUICQuotReductRetyping.v`, already in the tree) at the two types of `f`,
+which unicity of typing relates by a chain. So arity fields are not sent back: the case where the two
+codomains differ by a lift is covered.
+
+### 151.2 K and R are not false, but they are not local lemmas
+
+Once `entry_movable` reads the erasure only, every fact of the form "the stored annotation is the one
+typing forces" is a fact of sort unicity. This already holds with no tower of lifts at all. For an arity
+entry `f : tProd na sA sB (tRel j) (tSort l)` the old test read
+
+```coq
+  | tProd _ sA sB (tRel j) (tSort l) =>
+    match nth_error pre j with
+    | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
+```
+
+and the raise of the argument (`tUpA`, then `conv_up_dom`) used these two syntactic equalities. With the
+test of 150.2 typing gives only `tRel j : tSort sA` and `tRel j : tSort lA`, and `tSort l : tSort sB` and
+`tSort l : tSort (Sort.super l)`. The equalities `eq_sort sA lA` and `eq_sort sB (Sort.super l)` are then
+instances of `sort_of_type_compare` (`PCUICChainCollapse.v`), which rests on `chain_collapse` and on the two
+open assumptions. The same holds for a tower in the codomain (`type_UpA` wants a syntactic arity, and
+`conv_up_Prod`, `conv_up_up` match the middle sort syntactically) and for excluding a root `tUpA` over an
+entry whose erasure is a sort (`chain_prod_sort_absurd`).
+
+The cycle: `movable_ctx_inst` (`PCUICIndMovable.v`) is used by `indV_upper_core` and `indV_upper` in
+`PCUICNormalSound.v`, and `PCUICNormalSound.v` is imported by `PCUICChainCollapse.v`, where
+`sort_of_type_compare` is proved. So K cannot be used where its consumer stands today.
+
+Consequences for the texts of 150.4:
+1. `canon` is not a function of `(pre, ea ty)`: the binder sorts of the canonical arity are stored sorts.
+   It is a function of the annotated type.
+2. K as a conversion, and R for a `first_order` type that has arguments, need the two open assumptions.
+   Only the movement of a TERM through a tower of lifts is free of them (`type_Lower` with
+   `inversion_tUp`, back by `type_Raise`), and R for an erasure `tInd j uj []`.
+
+### 151.3 Decision: split `PCUICNormalSound.v`, let the entry lemmas take the two assumptions
+
+Measured: `PCUICChainCollapse.v` uses no name of `PCUICNormalSound.v` defined after line 8651
+(`ind_typing_consistent`), and `indV_upper_core` starts at line 8666. So the cycle is broken by a split:
+
+1. `PCUICNormalSound.v` keeps its first part, statements unchanged, free of assumptions.
+2. `movable_ctx_inst`, `raise_args_ind_to`, `raise_args_ind`, `conv_Ind_irr_upper` move after
+   `PCUICChainCollapse.v` and take the two assumptions.
+3. A new file holds `indV_upper_core` to `deep_normal_comparison_sound`, in a section with the two
+   assumptions.
+
+Statements that change (old text: no assumption; new text: the same conclusion with
+`(hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)` added):
+`normal_derivation_comparison_sound`, `deep_normal_comparison_sound`, and the four lemmas of item 2.
+Every file that uses them already holds both assumptions in a section, and
+`comp_deep_normal_comparison_sound` already takes them. No root theorem of the safechecker may gain a
+hypothesis from this: to be checked at the gate on the statement of each root, not on its axioms only.
+
+The alternative, keeping the entry lemmas free of assumptions, admits no arity entry at all, hence drops
+`sigT` and `ex`, against the ruling that note 126 extends to arities.
+
+### 151.4 Telescope entries inside `PCUICChainCollapse.v`
+
+`args_chain_trans` and `args_chain_of_conv` stand before `chain_collapse`, so they cannot use sort
+unicity. They are to be redone on the erased shapes with the free movement of terms through towers and
+`conversion_retype`. If a `first_order` entry with arguments cannot be handled there, telescope ENTRIES
+are restricted to closed nodes without arguments (`tInd j uj []`), and the full `first_order` class is
+kept for FIELDS. Measured on the 14 variance blocks (150.10 (c)): no block is lost by that restriction.
+This item is open until the proofs are written.
+
+## 152. The entry relation under the erased test: clauses guarded by typing; the meaning of the injectivity assumption (decided, to review, 2026-11-13)
+
+### 152.1 Two files added, no statement changed
+
+`pcuic/theories/PCUICLiftTower.v`: `up_core` strips the lifts `tUp` at the root of a type. Free of every
+assumption: `tower_lower` (`T : tSort s -> t : T -> t : up_core T`), `tower_raise`, `chain_to_core`,
+`chain_from_core`, `chain_same_core`.
+
+`pcuic/theories/PCUICEraseAnnotations.v`: `erase_annotations` (`ea`), `erase_context`, `erase_def`,
+`erase_lift`, `erase_subst`, `erase_subst_instance`, moved verbatim out of
+`Conversion/PCUICErasureSimulation.v` (which now exports the new file), so that
+`PCUICCumulativitySpec.v` can read the erasure (note 150.1).
+
+### 152.2 `entry_chain` has to change, and it sits inside an open assumption
+
+`entry_chain` (`Conversion/PCUICNormalInjectivity.v`) matches the annotated entry type:
+
+```coq
+  match ty with
+  | tSort _ => Chain Σ Γ a a'
+  | tProd na sA sB (tRel j) (tSort l) => forall x, typing Σ Γ x (nth j s (tRel 0)) -> Chain Σ Γ (tApp ...) (tApp ...)
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end
+```
+
+It is reached from the conclusion of the open assumption `DeepTypeCtorInjStatement` (through
+`ind_args_chain`). Under the erased test of note 150 an entry `tUp s s' (tSort l)` is movable, falls in the
+last clause, and the assumption would then claim that an argument and its lift convert: false. So the
+definition must follow the test. The TEXT of the assumption does not change; what it unfolds to does.
+This is to be reviewed as a change of an assumption.
+
+### 152.3 Planned text (not yet in the tree)
+
+A lift `tUpA` at the root of an entry is erased by `ea`, cannot be excluded before `chain_collapse`
+(that needs `chain_prod_sort_absurd`), and no rule lowers a term through it. So the clauses are guarded by
+typing instead of resting on the test:
+
+```coq
+  match ea ty with
+  | tSort _ => forall S, typing Σ Γ a (tSort S) -> Chain Σ Γ a a'
+  | tProd _ _ _ (tRel j) (tSort _) =>
+      match up_core ty with
+      | tProd na sA sB D C =>
+          forall x S,
+            typing Σ Γ (tApp na sA@[u] sB@[u] (subst0 s D@[u]) (subst s 1 C@[u]) a x) (tSort S) ->
+            Chain Σ Γ (tApp na sA@[u] sB@[u] (subst0 s D@[u]) (subst s 1 C@[u]) a x)
+                      (tApp na sA@[u'] sB@[u'] (subst0 s' D@[u']) (subst s' 1 C@[u']) a' x)
+      | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+      end
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end
+```
+
+With the guards, transitivity of the relation needs no movability hypothesis (the middle typing is the
+target of a chain from a typed source), and the relation is produced from a conversion of arguments by
+`conversion_retype` and `tower_lower`. Reasoned, not yet proved.
+
+### 152.4 Order of work
+
+The erased machinery is developed additively, under new names in new files, with pcuic green at each
+commit; the definitions of `PCUICCumulativitySpec.v` are switched and `PCUICNormalSound.v` is split
+(note 151.3) in one step once the new lemmas are proved.
 
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 

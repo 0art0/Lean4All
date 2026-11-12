@@ -239,8 +239,11 @@ Proof.
     destruct (instance_dec (Σ := Σ) md.(ind_universes) u) as [instance|bad]; [|exact None].
     refine (when_verified (normal_sort_eqb Σ S id.(ind_sort)@[u]) _). intro sorts.
     destruct (rec (task_args Γ args (List.rev (ind_telescope md id u)))) as [[nargs hargs]|]; [|exact None].
-    exact (Some (existT _ (nfInd ind (normal_instance u) nargs)
-      (dn_normal_ind Σ Γ ind u args md id S U nargs declared instance hType sorts hargs))).
+    destruct (ind_var ind md id) as [v|] eqn:var.
+    + exact (Some (existT _ _
+        (dn_normal_indV Σ Γ ind u args md id v S U nargs declared var instance hType sorts hargs))).
+    + exact (Some (existT _ (nfInd ind (normal_instance u) nargs)
+        (dn_normal_ind Σ Γ ind u args md id S U nargs declared var instance hType sorts hargs))).
 Defined.
 
 Definition normalize_term_function (rec : normalization_worker) Γ f na sa sb A B S nA nB
@@ -313,11 +316,19 @@ Proof.
     destruct (instance_dec (Σ := Σ) md'.(ind_universes) v) as [instance|bad]; [|exact None].
     refine (when_verified (negb (eta_record id')) _). intro noteta. apply negb_true_iff in noteta.
     destruct (rec (task_args Γ args (List.rev (cstr_telescope j md' cd v)))) as [[nargs hargs]|]; [|exact None].
-    destruct (rec (task_type Γ (cstr_node_type j md' cd v args) s)) as [[nT hT]|]; [|exact None].
-    refine (when_verified (normal_form_eqb Σ nI nT) _). intro types.
-    refine (Some (existT _ (nfConstruct j k (normal_instance v) nargs) _)).
-    subst i. exact (dn_normal_construct Σ Γ j k v args md' id' cd u params nI s nargs nT s
-      constructor instance noteta hI hargs hT types (normal_sort_eqb_refl Σ s)).
+    destruct (ind_var j md' id') as [vr|] eqn:var.
+    + (* A cumulative block: the computed node type stands at its own sort and
+         is compared with the stored one up to lifts (TO_REVIEW note 132). *)
+      destruct (rec (task_type Γ (cstr_node_type j md' cd v args) id'.(ind_sort)@[v])) as [[nT hT]|]; [|exact None].
+      refine (when_verified (normal_type_el_eqb Σ s nI id'.(ind_sort)@[v] nT) _). intro types.
+      refine (Some (existT _ _ _)).
+      subst i. exact (dn_normal_constructV Σ Γ j k v args md' id' cd vr u params nI s nargs nT _
+        constructor instance noteta var hI hargs hT types).
+    + destruct (rec (task_type Γ (cstr_node_type j md' cd v args) s)) as [[nT hT]|]; [|exact None].
+      refine (when_verified (normal_form_eqb Σ nI nT) _). intro types.
+      refine (Some (existT _ (nfConstruct j k (normal_instance v) nargs) _)).
+      subst i. exact (dn_normal_construct Σ Γ j k v args md' id' cd u params nI s nargs nT s
+        constructor instance noteta var hI hargs hT types (normal_sort_eqb_refl Σ s)).
 Defined.
 
 Definition term_head_statement j : Type :=
@@ -333,9 +344,12 @@ Definition normalize_term_head_certificate (rec : normalization_worker) j (h : n
       normalize_term_sort rec Γ t r sr (dn_type_sort Σ Γ r sr hr hS equal)
   | dn_type_prod Γ na sa sb A B sr nA nB sorted rel sorts hA hB => fun t normal =>
       normalize_term_function rec Γ t na sa sb A B sr nA nB normal sorted rel sorts hA hB
-  | dn_type_ind Γ i u params md id s nargs declared instance sorted sorts hargs => fun t normal =>
+  | dn_type_ind Γ i u params md id s nargs declared var instance sorted sorts hargs => fun t normal =>
       normalize_term_ind rec Γ t i u params md id (nfInd i (normal_instance u) nargs) s declared
-        (dn_type_ind Σ Γ i u params md id s nargs declared instance sorted sorts hargs) normal
+        (dn_type_ind Σ Γ i u params md id s nargs declared var instance sorted sorts hargs) normal
+  | dn_type_indV Γ i u params md id v s nargs declared var instance sorted sorts hargs => fun t normal =>
+      normalize_term_ind rec Γ t i u params md id _ s declared
+        (dn_type_indV Σ Γ i u params md id v s nargs declared var instance sorted sorts hargs) normal
   | dn_type_neutral Γ A nA s A' nA' Sa sorted hA' neutral hA equal => fun t normal =>
       normalize_term_neutral rec Γ t A nA s (dn_type_neutral Σ Γ A nA s A' nA' Sa sorted hA' neutral hA equal)
   (* TODO(lift completeness): a term at a stuck lift is not normalized yet. *)

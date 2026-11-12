@@ -80,20 +80,50 @@ Proof.
   exact (All2i_nth_error branches ctor branch).1.
 Defined.
 
-Lemma certified_constructor_instance Γ ind k u args v indices :
-  typing Σ Γ (tConstruct ind k u args) (tInd ind v indices) ->
-  normal_form_eqb Σ (normal_instance u) (normal_instance v) = true.
+(** Two nodes of one block related by a chain pass the instance test of
+    [dn_iota]: equal instances, or equal up to the irrelevant levels of a
+    movable block (TO_REVIEW notes 141 and 146). *)
+Lemma chain_nodes_iota_instance Γ ind u v args args' r r' md id :
+  declared_inductive Σ ind md id ->
+  typing Σ Γ (tInd ind u args) (tSort r) ->
+  typing Σ Γ (tInd ind v args') (tSort r') ->
+  PCUICConversionChain.Chain Σ Γ (tInd ind u args) (tInd ind v args') ->
+  PCUICDeepNormal.iota_instance_eqb Σ ind md id u v = true.
 Proof.
-  intro typed.
+  intros declared sorted sortedTarget chain.
+  assert (same : forall md0 id0, declared_inductive Σ ind md0 id0 -> md0 = md /\ id0 = id).
+  { intros md0 id0 d0. pose proof declared as hg. pose proof d0 as hg'.
+    unshelve eapply declared_inductive_to_gen in hg; tea.
+    unshelve eapply declared_inductive_to_gen in hg'; tea.
+    pose proof (declared_inductive_inj hg hg'); intuition congruence. }
+  destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chain) as [converted|nodes].
+  - destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted sortedTarget converted)
+      as [[md0 [id0 [declared0 [leftInstance [rightInstance [equal arguments]]]]]]
+         |[md0 [id0 [v0 [declared0 [variance [_ [_ [instances arguments]]]]]]]]].
+    + apply PCUICDeepNormal.iota_instance_eqb_of_normal.
+      apply normal_instance_eqb_spec. exact equal.
+    + destruct (same _ _ declared0) as [-> ->].
+      unfold PCUICDeepNormal.iota_instance_eqb. rewrite variance.
+      exact (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ instances).
+  - destruct nodes as [i0 [ul [ur [al [ar [md0 [id0 [v0 [el [er [declared0 [variance [instances _]]]]]]]]]]]]].
+    injection el as <- <- _. injection er as <- _.
+    destruct (same _ _ declared0) as [-> ->].
+    unfold PCUICDeepNormal.iota_instance_eqb. rewrite variance.
+    exact (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ instances).
+Qed.
+
+Lemma certified_constructor_instance Γ ind k u args v indices md id :
+  declared_inductive Σ ind md id ->
+  typing Σ Γ (tConstruct ind k u args) (tInd ind v indices) ->
+  PCUICDeepNormal.iota_instance_eqb Σ ind md id u v = true.
+Proof.
+  intros declared typed.
   destruct (typing_principal typed) as [A [head [principal chain]]].
   depelim head.
   cbn [cstr_node_type] in principal, chain.
   destruct (annotated_typing_boundary principal) as [r sorted].
   destruct (annotated_typing_boundary typed) as [r' sortedTarget].
-  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted sortedTarget
-    (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chain))
-    as [md [id [declared [leftInstance [rightInstance [equal arguments]]]]]].
-  apply normal_instance_eqb_spec. exact equal.
+  exact (chain_nodes_iota_instance _ _ _ _ _ _ _ _ _ _ declared sorted sortedTarget chain).
 Qed.
 
 Definition certified_head_computation (j : C.normalization_judgment) : Type :=
@@ -121,7 +151,7 @@ Proof.
   all: try solve [intros; econstructor; eauto].
   all: try (intros resultType source).
   - eapply dn_iota; try eassumption.
-    exact (certified_constructor_instance _ _ _ _ _ _ _ t).
+    eapply certified_constructor_instance; eassumption.
   - set (data := computational_case_data _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
     change (whred1 Σ Γ (tCase ci p c brs) (ic_reduct data)).

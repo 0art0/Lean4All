@@ -145,7 +145,7 @@ Proof.
     end).
   all: try (intro normal).
   - eapply dn_iota; try eassumption.
-    exact (certified_constructor_instance wfΣ hNorm hInj _ _ _ _ _ _ _ t).
+    eapply (certified_constructor_instance wfΣ hNorm hInj); eassumption.
   - set (data := computational_case_data wfΣ _ _ _ _ _ d).
     pose proof (certification_case_data_typing_from_source wfΣ data d.(C.ic_case_typing)) as sorted.
     change (whred1 Σ Γ (tCase ci p c brs) (ic_reduct data)).
@@ -233,7 +233,10 @@ Proof.
   - eapply dn_type_sort; [exact (typing_sort_wf wfΣ t)|exact (typing_wf_sort wfΣ t)|exact e].
   - eapply dn_type_prod; [exact (typing_wf_sort wfΣ t)| |exact e|exact IHcert1|exact IHcert2].
     exact (computational_lift_relevance (prod_binder_judgement t)).
-  - eapply dn_type_ind; [exact d|exact (annotated_ind_instance d t)|exact (typing_wf_sort wfΣ t)|exact e|].
+  - eapply dn_type_ind; [exact d|eassumption|exact (annotated_ind_instance d t)|exact (typing_wf_sort wfΣ t)|eassumption|].
+    apply IHcert. apply All_rev.
+    exact (computational_context_relevances (conv_boundary_ind_telescope (typing_wf_local t) d (annotated_ind_instance d t)).1).
+  - eapply dn_type_indV; [exact d|eassumption|exact (annotated_ind_instance d t)|exact (typing_wf_sort wfΣ t)|eassumption|].
     apply IHcert. apply All_rev.
     exact (computational_context_relevances (conv_boundary_ind_telescope (typing_wf_local t) d (annotated_ind_instance d t)).1).
   - eapply dn_type_neutral; [exact (typing_wf_sort wfΣ t)|exact IHcert3| | |exact e].
@@ -250,10 +253,17 @@ Proof.
     exact (computational_lift_relevance (prod_binder_judgement t)).
   - eapply dn_normal_fun; [exact normal|exact (typing_wf_sort wfΣ t0)| |exact e|exact IHcert1|exact IHcert2|exact IHcert3].
     exact (computational_lift_relevance (prod_binder_judgement t0)).
-  - eapply dn_normal_ind; [exact d|exact (annotated_ind_instance d t)|exact IHcert1|exact e|].
+  - eapply dn_normal_ind; [exact d|eassumption|exact (annotated_ind_instance d t)|exact IHcert1|eassumption|].
+    apply IHcert2. apply All_rev.
+    exact (computational_context_relevances (conv_boundary_ind_telescope (typing_wf_local t) d (annotated_ind_instance d t)).1).
+  - eapply dn_normal_indV; [exact d|eassumption|exact (annotated_ind_instance d t)|exact IHcert1|eassumption|].
     apply IHcert2. apply All_rev.
     exact (computational_context_relevances (conv_boundary_ind_telescope (typing_wf_local t) d (annotated_ind_instance d t)).1).
   - eapply dn_normal_construct; try eassumption.
+    + exact (constructor_instance_consistent d t).
+    + apply IHcert2. apply All_rev.
+      exact (computational_context_relevances (conv_boundary_cstr_telescope (typing_wf_local t) d (constructor_instance_consistent d t))).
+  - eapply dn_normal_constructV; try eassumption.
     + exact (constructor_instance_consistent d t).
     + apply IHcert2. apply All_rev.
       exact (computational_context_relevances (conv_boundary_cstr_telescope (typing_wf_local t) d (constructor_instance_consistent d t))).

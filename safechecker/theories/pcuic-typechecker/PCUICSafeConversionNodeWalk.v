@@ -44,7 +44,7 @@ Defined.
 Section NodeWalk.
 Context {pc : PositivityCriterion} {pst : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
-  {Σ : global_env_ext} (w : wf Σ).
+  {Σ : global_env_ext} (sw : ∥ wf Σ ∥).
 Context (norm : C.DeepNormalizationIn Σ) (inj : DeepTypeCtorInjStatement Σ).
 Context (hComp : DeclarativeComparisonInjectivity Σ).
 
@@ -173,7 +173,7 @@ Lemma other_retype {pre s s' ty a'} :
   entry_movable pre ty = true -> other_entry ty = true -> walk_inv pre s s' ->
   ∥ typing Σ Δ a' (subst0 s' (subst_instance u' ty)) ∥ ->
   ∥ typing Σ Γ a' (subst0 s (subst_instance u ty)) ∥.
-Proof.
+Proof. destruct sw as [w].
   intros mov other inv [typed]. destruct moves as [mv].
   pose proof (ctx_moves_typing w mv typed) as typed'.
   destruct (entry_movable_inv _ _ mov)
@@ -239,7 +239,7 @@ Proof.
   - apply nth_error_Some. congruence.
 Qed.
 
-Lemma arity_goal_of {s s' na sA sB j l x x' a a' U} :
+Lemma arity_goal_of (w : wf Σ) {s s' na sA sB j l x x' a a' U} :
   nth_error s j = Some x -> nth_error s' j = Some x' ->
   typing Σ Γ (arity_type u na sA sB l x) (tSort U) ->
   arity_chain na sA sB l x x' a a' ->
@@ -281,6 +281,10 @@ Proof.
   - intro v. apply negb_true_iff in hs. destruct (decl_sort d); cbn in *; congruence.
 Qed.
 
+Lemma instance_sort_relevance (v v' : Instance.t) (l : sort) :
+  relevance_of_sort (subst_instance_sort v l) = relevance_of_sort (subst_instance_sort v' l).
+Proof. destruct l; reflexivity. Qed.
+
 (** The three comparisons of the entries. *)
 Definition sort_decider : Type :=
   forall l U U' a a',
@@ -289,6 +293,7 @@ Definition sort_decider : Type :=
 
 Definition other_decider : Type :=
   forall T T' U U' a a', entry_cover a a' T T' U U' -> ∥ typing Σ Γ a' T ∥ ->
+    relevance_of_sort U = relevance_of_sort U' ->
     option (conversion_result (∥ convSpec0 typing Σ Γ a a' T ∥)).
 
 Definition arity_decider : Type :=
@@ -332,13 +337,13 @@ Qed.
 Lemma walk_sort_goal {s s' } {d : context_decl} {l a a'} :
   d.(decl_type) = tSort l -> ∥ Chain Σ Γ a a' ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
-Proof. intros -> [ch]. apply sq. exact (entry_goal_sort w ch). Qed.
+Proof. destruct sw as [w]. intros -> [ch]. apply sq. exact (entry_goal_sort w ch). Qed.
 
 Lemma walk_other_goal {s s' } {d : context_decl} {a a' T T' U U'} :
   other_entry d.(decl_type) = true -> entry_cover a a' T T' U U' ->
   ∥ convSpec0 typing Σ Γ a a' T ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
-Proof.
+Proof. destruct sw as [w].
   intros other cover [cv]. destruct (entry_cover_left_typed cover) as [[typed _]].
   apply sq. exact (entry_goal_other w other typed cv).
 Qed.
@@ -361,7 +366,7 @@ Lemma walk_arity_goal {s s' } {d : context_decl} {na sA sB j l x x' a a' T' U U'
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
 Proof.
   intros -> e e' cover [body]. destruct (entry_cover_left_typed cover) as [[_ typed]].
-  apply sq. exact (arity_goal_of e e' typed body).
+  destruct sw as [w]. apply sq. exact (arity_goal_of w e e' typed body).
 Qed.
 
 Lemma walk_arity_refuted {s s' } {d : context_decl} {tel na sA sB j l x x' a a' args args' T' U U'} :
@@ -484,7 +489,8 @@ Proof.
     + exact (Some (ConvError e0 (walk_tail_refuted no))).
     + exact None.
   - destruct (dec_other _ _ _ _ a a' ecover
-      (other_retype hm other inv (entry_cover_right_typed ecover))) as [[yes|e0 no]|].
+      (other_retype hm other inv (entry_cover_right_typed ecover))
+      (instance_sort_relevance u u' d.(decl_sort))) as [[yes|e0 no]|].
     3:{ exact None. }
     2:{ exact (Some (ConvError e0 (walk_other_refuted other ecover no))). }
     assert (inv' : walk_inv (d.(decl_type) :: pre) (a :: s) (a' :: s')).
@@ -503,7 +509,7 @@ Fixpoint walk (tel : context) : walk_at tel :=
 
 Section WalkTotal.
 Context (sort_total : forall l U U' a a' c, dec_sort l U U' a a' c <> None).
-Context (other_total : forall T T' U U' a a' c t, dec_other T T' U U' a a' c t <> None).
+Context (other_total : forall T T' U U' a a' c t r, dec_other T T' U U' a a' c t r <> None).
 Context (arity_total : forall na sA sB l x x' U U' a a' ch c np np',
   dec_arity na sA sB l x x' U U' a a' ch c np np' <> None).
 
@@ -533,9 +539,9 @@ Proof.
       pose proof (rec_total p s s' a a' m i c) as t1;
       destruct (rec p s s' a a' m i c) as [[rest|e1 no]|];
         [discriminate|discriminate|contradiction] end.
-  - match goal with |- context [dec_other ?T ?T' ?U ?U' ?a ?a' ?c ?t] =>
-      pose proof (other_total T T' U U' a a' c t) as t0;
-      destruct (dec_other T T' U U' a a' c t) as [[yes|e0 no]|];
+  - match goal with |- context [dec_other ?T ?T' ?U ?U' ?a ?a' ?c ?t ?r] =>
+      pose proof (other_total T T' U U' a a' c t r) as t0;
+      destruct (dec_other T T' U U' a a' c t r) as [[yes|e0 no]|];
         [|discriminate|contradiction] end.
     match goal with |- context [rec ?p ?s ?s' ?a ?a' ?m ?i ?c] =>
       pose proof (rec_total p s s' a a' m i c) as t1;

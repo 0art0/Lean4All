@@ -87,7 +87,7 @@ Lemma direct_iota_progress Γ ci k inst args p brs br md id
  (declared : declared_inductive Σ ci.(ci_ind) md id) (relevant : id.(ind_relevance) = Relevant)
  (selected : nth_error brs k = Some br)
  (lengths : #|args| = ci.(ci_npar) + context_assumptions br.(bcontext))
- (instances : normal_form_eqb Σ (normal_instance inst) (normal_instance p.(puinst)) = true) :
+ (instances : PCUICDeepNormal.iota_instance_eqb Σ ci.(ci_ind) md id inst p.(puinst) = true) :
  direct_eliminator_step (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) <> None.
 Proof.
  cbn [direct_eliminator_step].
@@ -587,6 +587,7 @@ Proof.
  - exfalso. eapply ordinary_body_direct; [eapply direct_rel_progress; eassumption|exact ordinaryNone].
  - exfalso. eapply ordinary_body_direct; [eapply direct_delta_progress; eassumption|exact ordinaryNone].
  - exfalso. eapply ordinary_body_eliminator; [eapply direct_iota_progress; try eassumption|exact ordinaryNone].
+   erewrite <- (node_instance_eqb_declared wfΣ); [|eassumption].
    eapply (constructor_instance_at_family wfΣ hInj hNorm); eassumption.
  - apply guarded_body_singleton. eapply singleton_step_progress; [|eassumption|exact coverage].
    econstructor; eassumption.

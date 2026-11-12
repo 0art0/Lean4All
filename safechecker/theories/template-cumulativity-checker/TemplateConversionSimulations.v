@@ -1469,9 +1469,14 @@ Proof.
   destruct (scrutinees _ _ hc hc') as [converted_scrutinees].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc) as [r head].
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [r' head'].
-  destruct (reconstructed_inductive_conversion wfΣ hInj hNorm converted_scrutinees hc') as [q compared_types].
+  destruct (reconstructed_inductive_conversion wfΣ hInj hNorm converted_scrutinees hc') as [[q compared_types]|lifted];
+    [|exfalso; exact (PCUICChainCollapse.var_nodes_projection_absurd wfΣ declared' lifted)].
   destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ head head' compared_types)
-    as [md0 [id0 [declared0 [instance [instance' [instances arguments]]]]]].
+    as [[md0 [id0 [declared0 [instance [instance' [instances arguments]]]]]]
+       |[md0 [id0 [v0 [declared0 [variance [_ [_ [instances arguments]]]]]]]]].
+  2:{ exfalso. eapply (PCUICChainCollapse.var_nodes_projection_absurd wfΣ declared').
+      eexists _, _, _, _, _, md0, id0, v0.
+      exact (eq_refl, (eq_refl, (declared0, (variance, (instances, arguments))))). }
   assert (same : md0 = md' /\ id0 = id').
   { exact (declared_inductive_inj
       (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 (proj1 declared')))

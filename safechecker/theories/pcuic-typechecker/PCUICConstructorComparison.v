@@ -102,4 +102,56 @@ Proof.
   - eapply All2_impl; [exact pairs|].
     intros a b [T ab] B typed. exact (conversion_retype wellformed ab typed).
 Qed.
+
+(** A constructor of a cumulative block, read at the parameters and the
+    instance of another one of the same type ([ctor_node_align], TO_REVIEW
+    notes 129 and 145): the right constructor converts with the constructor
+    at the left instance and the left parameters, over its own fields. *)
+Lemma construct_field_alignment
+    {Γ ind k inst inst' args args' md id cd A}
+    (declared : declared_constructor Σ (ind, k) md id cd)
+    (hl : ∥ typing Σ Γ (tConstruct ind k inst args) A ∥)
+    (hr : ∥ typing Σ Γ (tConstruct ind k inst' args') A ∥) :
+    ∥ convSpec0 typing Σ Γ (tConstruct ind k inst' args')
+        (tConstruct ind k inst (firstn md.(ind_npars) args ++ skipn md.(ind_npars) args')) A
+      × typing Σ Γ
+        (tConstruct ind k inst (firstn md.(ind_npars) args ++ skipn md.(ind_npars) args')) A ∥.
+Proof.
+  destruct wfΣ as [wellformed]. destruct hInj as [injective]. destruct hNorm as [normalizes].
+  destruct hl as [hl]. destruct hr as [hr].
+  destruct (constructor_at_parameterized_family (wfΣ := wellformed) declared hl)
+    as [consistent [count principal]].
+  destruct (constructor_at_parameterized_family (wfΣ := wellformed) declared hr)
+    as [consistent' [count' principal']].
+  pose proof (PCUICAnnotatedTypingUnique.typing_unique wellformed Γ _ _ _ hl principal) as chain.
+  pose proof (PCUICConversionChain.type_chain_with_sortings chain
+    (PCUICAnnotatedTypingUnique.chain_target_sortings_of wellformed chain) _ hr) as hrN.
+  pose proof (onNpars (PCUICWeakeningEnvTyp.on_declared_inductive (proj1 declared)).1) as npars.
+  assert (bound : context_assumptions md.(ind_params) <= #|args'|).
+  { rewrite npars. rewrite <- count'. rewrite length_firstn. lia. }
+  destruct (ComputationalSoundness.ctor_node_align wellformed normalizes injective declared
+    (eq_trans count (eq_sym npars)) bound hrN) as [aligned [typed _]].
+  rewrite npars in aligned.
+  pose proof (conversion_retype wellformed aligned hr) as alignedA.
+  apply sq. split; [exact alignedA|].
+  exact (PCUICAnnotatedCumulTyping.conv_typing wellformed _ _ _ _ alignedA).2.
+Qed.
+
+Lemma construct_alignment_forward {Γ t u v A}
+    (aligned : ∥ convSpec0 typing Σ Γ u v A ∥) :
+    ∥ convSpec0 typing Σ Γ t v A ∥ -> ∥ convSpec0 typing Σ Γ t u A ∥.
+Proof.
+  destruct wfΣ as [wellformed]. destruct aligned as [aligned]. intros [c]. apply sq.
+  eapply conv_Trans; [|exact c|exact (conv_Sym typing Σ Γ _ _ _ aligned)].
+  exact (PCUICClosedTyp.typing_closed_context (wfΣ := wellformed) (PCUICAnnotatedCumulTyping.conv_typing wellformed _ _ _ _ c).1).
+Qed.
+
+Lemma construct_alignment_backward {Γ t u v A}
+    (aligned : ∥ convSpec0 typing Σ Γ u v A ∥) :
+    ∥ convSpec0 typing Σ Γ t u A ∥ -> ∥ convSpec0 typing Σ Γ t v A ∥.
+Proof.
+  destruct wfΣ as [wellformed]. destruct aligned as [aligned]. intros [c]. apply sq.
+  eapply conv_Trans; [|exact c|exact aligned].
+  exact (PCUICClosedTyp.typing_closed_context (wfΣ := wellformed) (PCUICAnnotatedCumulTyping.conv_typing wellformed _ _ _ _ c).1).
+Qed.
 End ConstructorComparison.

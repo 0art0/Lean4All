@@ -492,7 +492,7 @@ Lemma nested_up_of_other p w : up_of p w -> p <> w ->
 Proof. intros h ne. destruct h; [congruence|left; eauto|right; eauto]. Qed.
 (** Root lifts, of sorts and of arities, are erased (TO_REVIEW.md, 106). *)
 Lemma nested_up_of_erased p w :
- up_of p w -> PCUICErasureSimulation.erase_annotations w = PCUICErasureSimulation.erase_annotations p.
+ up_of p w -> PCUICEraseAnnotations.erase_annotations w = PCUICEraseAnnotations.erase_annotations p.
 Proof. induction 1; cbn; congruence. Qed.
 
 (** Note 59: a chain of lifts over [p] collapses to one lift. *)

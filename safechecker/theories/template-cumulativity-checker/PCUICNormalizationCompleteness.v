@@ -179,15 +179,15 @@ Proof.
   intros nonproduct nonrecord.
   destruct A; cbn [non_eta_type] in *; try contradiction; try discriminate.
   depelim hA.
-  - assert (lookup : lookup_inductive Σ ind = Some (mdecl, idecl)).
-    { apply declared_inductive_lookup_gen.
-      exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d). }
-    observe_not_none (lookup_inductive Σ ind) (Some (mdecl, idecl));
+  1,2: assert (lookup : lookup_inductive Σ ind = Some (mdecl, idecl))
+    by (apply declared_inductive_lookup_gen;
+      exact (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)).
+  1,2: observe_not_none (lookup_inductive Σ ind) (Some (mdecl, idecl));
       [exact lookup|intro lookupEvidence].
-    cbn.
-    apply verified_not_none.
-    + apply negb_true_iff. exact (nonrecord ind ui args mdecl idecl eq_refl d).
-    + intro witness. discriminate.
+  1,2: cbn.
+  1,2: apply verified_not_none;
+    [apply negb_true_iff; exact (nonrecord ind ui args mdecl idecl eq_refl d)
+    |intro witness; discriminate].
   - exfalso.
     match goal with neutral : normal_derivation _ (nj_whne _ (tInd _ _ _)) |- _ =>
       pose proof (PCUICDeepNormalDeterminism.whne_not_value_former _ _ neutral) as invalid;
@@ -276,7 +276,41 @@ Proof.
     all: cbn beta iota zeta.
     all: apply (@transport_option_not_none term
       (fun t0 => {n : normal_form & deep_normal_whnf Σ Γ t0 n
-        (tInd i u args) (nfInd i (normal_instance u) nargs) s}) _ _ same).
+        (tInd i u args) _ s}) _ _ same).
+    all: destruct head.
+    all: cbn [fst snd] in decomposition |- *.
+    all: try solve [lazymatch type of decomposition with
+      | ?term = mkApps (tCoFix ?ds ?idx) ?args =>
+        assert (impossible : whne Σ Γ (mkApps (tCoFix ds idx) args))
+          by (rewrite <- decomposition; exact neutral);
+        exact (False_rect _ (PCUICDeepNormalDeterminism.whne_not_mkApps_cofix
+          Γ ds idx args impossible))
+      end].
+    all: rewrite <- decomposition.
+    all: eapply normalize_term_neutral_typed_success; eauto.
+  - cbn [normalize_term_head normalize_term_head_certificate normalize_term_ind].
+    unfold normalize_term_ind.
+    observe_not_none (eta_record idecl) false;
+      [exact (nonrecord i u args mdecl idecl eq_refl d)|intro eta].
+    cbn.
+    destruct t; try discriminate notvalue.
+    all: cbn beta iota zeta.
+    all: try solve [unfold normalize_term_ind_other;
+      cbn [decompose_app decompose_app_rec computational_decomposition
+        computational_decomposition_rec];
+      eapply normalize_term_neutral_typed_success; eauto].
+    all: lazymatch type of neutral with whne _ _ ?term =>
+      pose proof (computational_decomposition term) as decomposition;
+      destruct (decompose_app term) as [head arguments] eqn:parts;
+      cbn in decomposition;
+      unfold normalize_term_ind_other;
+      observe_not_none (decompose_app term) ((head, arguments));
+        [exact parts|intro same]
+        end.
+    all: cbn beta iota zeta.
+    all: apply (@transport_option_not_none term
+      (fun t0 => {n : normal_form & deep_normal_whnf Σ Γ t0 n
+        (tInd i u args) _ s}) _ _ same).
     all: destruct head.
     all: cbn [fst snd] in decomposition |- *.
     all: try solve [lazymatch type of decomposition with
@@ -310,7 +344,10 @@ Proof.
   - eapply dn_type_prod; try eassumption.
     eapply (normal_sort_eqb_trans Σ requested s _);
       [apply normal_sort_eqb_sym; exact equal|eassumption].
-  - eapply dn_type_ind; [exact d|exact c|exact valid| |exact cert].
+  - eapply dn_type_ind; [exact d|eassumption|exact c|exact valid| |exact cert].
+    eapply (normal_sort_eqb_trans Σ requested s _);
+      [apply normal_sort_eqb_sym; exact equal|eassumption].
+  - eapply dn_type_indV; [exact d|eassumption|exact c|exact valid| |exact cert].
     eapply (normal_sort_eqb_trans Σ requested s _);
       [apply normal_sort_eqb_sym; exact equal|eassumption].
   - eapply dn_type_neutral; [exact valid|eassumption|eassumption|eassumption|].
@@ -351,7 +388,7 @@ Proof.
     + eapply dn_red_type; [|exact cert1_2].
       eapply dn_red_step; [apply dn_up_refl; exact e|apply dn_red_refl].
     + exact (computational_type_whnf_at_sort _ _ _ _ cert2 s' valid e).
-  - exists (nfUp s s' nI). eapply dn_type_red.
+  - exists (nf_up s s' nI). eapply dn_type_red.
     + eapply dn_red_type; [apply dn_red_refl|apply dn_whnf_up_ind; exact e].
     + eapply dn_type_up; [exact valid|exact valid|apply normal_sort_eqb_refl|
         exact e|exact le|exact cert2].
