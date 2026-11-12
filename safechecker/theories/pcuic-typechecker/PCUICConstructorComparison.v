@@ -30,6 +30,7 @@ Lemma construct_arguments_conversion_inverse
     (family : ind' = ind) (index : k' = k)
     (declared : declared_constructor Σ (ind, k) md id cd)
     (nonrecord : eta_record id = false) (nonproof : Sort.is_sprop s = false)
+    (instances : PCUICEquality.cmp_universe_instance (eq_universe Σ) inst inst')
     (hl : ∥ typing Σ Γ (tConstruct ind k inst args) A ∥)
     (hr : ∥ typing Σ Γ (tConstruct ind' k' inst' args') A ∥)
     (sorted : ∥ typing Σ Γ A (tSort s) ∥)
@@ -64,12 +65,38 @@ Proof.
       exact source_relevant.
     - pose proof (declared_finite_relevant_constructor_observer_ready wellformed
         declared relevant finite) as ready.
-      destruct (constructor_observer_ready_spec md id ready) as [_ [_ [allowed|prop]]].
-      + exact (parameterized_constructor_arguments_convert_with_lets wellformed normalizes injective
-          (comparison_neutral_injectivity comparison) declared relevant finite nonrecord allowed converted).
-      + exact (prop_constructor_arguments_convert_with_lets wellformed normalizes injective
-          (comparison_neutral_injectivity comparison) declared relevant prop finite nonrecord
-          (declared_prop_constructor_elimination wellformed declared prop) converted). }
+      destruct (constructor_observer_ready_spec md id ready) as [_ [_ allowed]].
+      (* fields by the observers; parameters by the two declared conclusions,
+         whose instances agree (TO_REVIEW note 139) *)
+      assert (fields : All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+        (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args')).
+      { destruct allowed as [allowed|prop].
+        - exact (parameterized_constructor_fields_convert_with_lets wellformed normalizes injective
+            (comparison_neutral_injectivity comparison) declared relevant finite nonrecord allowed converted).
+        - exact (prop_constructor_fields_convert_with_lets wellformed normalizes injective
+            (comparison_neutral_injectivity comparison) declared relevant prop finite nonrecord
+            (declared_prop_constructor_elimination wellformed declared prop) converted). }
+      destruct (constructor_at_parameterized_family (wfΣ := wellformed) declared hl)
+        as [consistent [count principal]].
+      destruct (constructor_at_parameterized_family (wfΣ := wellformed) declared hr)
+        as [consistent' [count' principal']].
+      destruct (annotated_typing_boundary (wfΣ := wellformed) principal) as [sp sorted0].
+      destruct (annotated_typing_boundary (wfΣ := wellformed) principal') as [sp' sorted0'].
+      pose proof (ComputationalSoundness.annotated_ind_node_sort wellformed (proj1 declared) sorted0) as nodeL.
+      pose proof (ComputationalSoundness.annotated_ind_node_sort wellformed (proj1 declared) sorted0') as nodeR.
+      pose proof (PCUICConversionChain.chain_trans
+        (PCUICAnnotatedTypingUnique.typing_unique wellformed Γ _ _ _ principal hl)
+        (PCUICAnnotatedTypingUnique.typing_unique wellformed Γ _ _ _ hr principal')) as chain.
+      pose proof (chain_conversion_at_sort wellformed normalizes injective comparison chain nodeL nodeR
+        (proj2 (normal_sort_eqb_spec Σ _ _)
+          (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ _ inst inst' instances))) as nodes.
+      pose proof (conv_ctx_inst_All2 (PCUICSafeConversionElChains.ind_nodes_eq_walk wellformed normalizes injective
+        comparison (proj1 declared) instances nodeL nodeR nodes)) as arguments.
+      pose proof (All2_firstn _ _ _ _ _ md.(ind_npars) arguments) as parameters.
+      rewrite (firstn_app_left _ _ _ (eq_sym count)),
+        (firstn_app_left _ _ _ (eq_sym count')) in parameters.
+      rewrite <- (firstn_skipn md.(ind_npars) args), <- (firstn_skipn md.(ind_npars) args').
+      apply All2_app; [exact parameters|exact fields]. }
   apply sq. eapply conv_ctx_inst_of_conv_pairs; [exact wellformed| |].
   - exact (ComputationalSoundness.constructor_telescope_typing wellformed declared hl).
   - eapply All2_impl; [exact pairs|].

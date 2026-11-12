@@ -916,6 +916,7 @@ Proof.
   - match goal with neutral : C.whne Σ Γ (tSort _) |- _ =>
       pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as invalid end.
     discriminate invalid.
+  - exfalso. match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
 Qed.
 
 Definition compare_sort_conversion {Γ sl sr A}
@@ -1703,7 +1704,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hHeads hNorm einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hNorm hComparison einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [bodies|e no].
@@ -4780,6 +4781,10 @@ Proof.
     hA hB converted) as agreement.
   depelim agreement; cbn in not_former; try discriminate not_former.
   all: try solve [exfalso; exact (PCUICNormalComplete.whne_not_up _ _ _ _ neutral)].
+  all: try solve [exfalso; match goal with l : lift_pair _ _ _ _ |- _ => depelim l end;
+    first [discriminate not_former
+          |exact (PCUICNormalComplete.whne_not_up _ _ _ _ neutral)
+          |pose proof (PCUICNormalComplete.whne_not_value_former _ _ neutral) as nf0; discriminate nf0]].
   match goal with
   | left_neutral : C.whne Σ Γ A |- _ =>
       pose proof (PCUICNormalComplete.whne_not_value_former _ _ left_neutral) as invalid
@@ -6114,7 +6119,7 @@ Proof.
         (map_squash snd (ind_node_data wfΣ declared ht))
         (ind_right_arguments wfΣ family declared instances ht hu)) as [walk|e no];
         [|refine (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e) _);
-          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj hHeads family declared
+          intro converted; exact (no (ind_node_arguments_moved wfΣ hInj hNorm hComparison family declared instances
             ht hu converted))
          ].
       exact (ConvSuccess
@@ -6139,7 +6144,7 @@ Proof.
         (tConstruct ind k inst args) (tConstruct ind' k' inst' args') e) _).
       intro converted. apply no.
       exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
-        family index declared nonrecord nonproof ht hu hAs converted).
+        family index declared nonrecord nonproof instances ht hu hAs converted).
   - (* congruence: the two lets' definitions, rather than a step that would
        copy them into every occurrence of the bound variable *)
     subst t u.
@@ -8729,7 +8734,7 @@ Proof.
       (tConstruct v_ind' v_k' v_inst' v_args') e) _).
     intro converted. apply no.
     exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
-      v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
+      v_family v_index v_declared nonrecord nonproof v_instances hl hr hAs converted).
 Defined.
 
 Lemma retained_normal_endpoint Γ t t' A ns n nA
@@ -9197,7 +9202,7 @@ Proof.
               former agreement IS the walk over the arguments *)
            refine (ConvError (original_error (tInd ind inst args)
              (tInd ind' inst' args') e) _); intro converted;
-           exact (no (ind_node_arguments_moved wfΣ hInj hHeads family declared
+           exact (no (ind_node_arguments_moved wfΣ hInj hNorm hComparison family declared instances
              ht' hu' converted))
          ].
       exact (ConvSuccess (ind_conversion wfΣ family declared ht' hu' instances
@@ -11447,7 +11452,7 @@ Proof.
     pose proof (hsort := (branch_body_typing hjudge).2.1).
     pose proof (hcontext := (branch_body_typing hjudge).2.2).
     destruct (compare n cdecl ctors br brs br' covered hbody
-      (branch_body_moved_dep wfΣ hInj hHeads hNorm einst esorts hdecl ht hu indices returns
+      (branch_body_moved_dep wfΣ hInj hNorm hComparison einst esorts hdecl ht hu indices returns
         hjudge (all2i_head_squash hright).1
         (branch_body_typing (all2i_head_squash hright).1).1)
       hsort) as [attempt_component_0|]; [|exact None].
@@ -12280,7 +12285,7 @@ Proof.
       (tConstruct v_ind' v_k' v_inst' v_args') e) _)).
     intro converted. apply no.
     exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison
-      v_family v_index v_declared nonrecord nonproof hl hr hAs converted).
+      v_family v_index v_declared nonrecord nonproof v_instances hl hr hAs converted).
 Defined.
 
 
@@ -12469,7 +12474,7 @@ Proof.
   - exact (Some (ConvSuccess (ind_conversion wfΣ family declared hl hr instances
       (map_squash (fun w => conv_ctx_inst_impl w (fun _ _ _ d => d.1)) walk)))).
   - exact (Some (ConvError (original_error (tInd ind inst args) (tInd ind' inst' args') e)
-      (fun converted => no (ind_node_arguments_moved wfΣ hInj hHeads family declared hl hr converted)))).
+      (fun converted => no (ind_node_arguments_moved wfΣ hInj hNorm hComparison family declared instances hl hr converted)))).
 Defined.
 
 Definition try_compare_retained_left_step (parent : view_problem)
@@ -13404,7 +13409,7 @@ Proof.
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
    exact (construct_arguments_conversion_inverse wfΣ hInj hHeads hNorm hComparison eq_refl eq_refl
-     declared nonrecord nonproof ht hu parent.(origin_request).(problem_type_sorted) converted).
+     declared nonrecord nonproof instances ht hu parent.(origin_request).(problem_type_sorted) converted).
 Defined.
 
 Definition try_origin_constructor_optional (parent : origin_view_problem)
@@ -13499,7 +13504,7 @@ Proof.
  - refine (Some (ConvError (original_error parent.(origin_request).(problem_left)
      parent.(origin_request).(problem_right) error) _)).
    intro converted. apply no. rewrite shape, right_shape in converted.
-   exact (ind_node_arguments_moved wfΣ hInj hHeads eq_refl declared ht hu converted).
+   exact (ind_node_arguments_moved wfΣ hInj hNorm hComparison eq_refl declared instances ht hu converted).
 Defined.
 
 Definition try_origin_inductive_optional (parent : origin_view_problem)
@@ -13586,9 +13591,10 @@ Proof.
    pose proof parent.(origin_request).(problem_right_typed) as [right]. rewrite shape in right.
    destruct commonOwn as [commonOwn'].
    pose proof hNorm as [normalizes]. pose proof hInj as [injective]. destruct wfΣ as [w].
-   pose proof (ComputationalSoundness.typing_ind_types_comparison w normalizes injective
+   pose proof hComparison as [comparison].
+   pose proof (EC.ind_types_conv w normalizes injective comparison (proj1 declared) instances
      right commonOwn' sorted) as converted.
-   exact (ind_node_conv_walk_at hInj hHeads w (proj1 declared) sorted
+   exact (ind_node_conv_walk_at hInj hNorm hComparison w (proj1 declared) instances sorted
      (conv_typing w _  _ _ _ converted).2 converted). }
  pose (annotations := record_eta_annotations wfΣ declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk wfΣ declared record hu).
@@ -15109,7 +15115,7 @@ Proof.
  pose (raised := case_raised_returns_of_chain chain (case_return wfΣ declared ht) (el_right_common st)).
  pose (returns := fst raised). pose (common := snd raised).
  destruct (try_origin_case_branches parent ci md id p p' c c' brs brs' instances relevances ht hu indices
-   (fun i cd br br' d jL jR h => branch_body_moved_raised wfΣ hInj hHeads hNorm instances d ht hu indices returns common jL jR h)
+   (fun i cd br br' d jL jR h => branch_body_moved_raised wfΣ hInj hNorm hComparison instances d ht hu indices returns common jL jR h)
    supported later 0 id.(ind_ctors) brs brs' lengths
    (case_branches_declared declared (case_right_branches wfΣ eq_refl declared ht))
    (case_right_branches wfΣ eq_refl declared hu) (case_right_branches wfΣ eq_refl declared own)

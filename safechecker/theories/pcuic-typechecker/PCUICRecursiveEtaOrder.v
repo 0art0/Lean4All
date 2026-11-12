@@ -74,6 +74,7 @@ Proof.
     intros na' sa' sb' D B' same. injection same as e1 e2 e3 e4 e5.
     subst. exact IHcert2.
   - intros _. apply eta_type_whnf_accessible; [apply EC.dn_whnf_ind|]. intros; discriminate.
+  - intros _. apply eta_type_whnf_accessible; [apply EC.dn_whnf_ind|]. intros; discriminate.
   - intros _. apply eta_type_whnf_accessible; [now apply EC.dn_whnf_ne|].
     intros na sa sb D B same. subst A. exfalso. now eapply deep_whne_not_product.
   - (* A stuck lift is a weak-head normal form by its own certificate. *)

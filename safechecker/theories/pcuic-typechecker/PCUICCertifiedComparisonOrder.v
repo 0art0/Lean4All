@@ -277,7 +277,12 @@ Proof.
   - unshelve refine (ex_intro _ (CC.dn_type_prod Σ Γ _ _ _ _ _ target_sort _ _ target _ normal1 normal2) _).
     + eapply normal_sort_eqb_trans; [apply normal_sort_eqb_sym; exact equal|eassumption].
     + reflexivity.
-  - unshelve refine (ex_intro _ (CC.dn_type_ind Σ Γ _ _ _ _ _ target_sort _ d target _ normal) _).
+  - unshelve refine (ex_intro _ (CC.dn_type_ind Σ Γ _ _ _ _ _ target_sort _ d _ target _ normal) _).
+    all: try eassumption.
+    + eapply normal_sort_eqb_trans; [apply normal_sort_eqb_sym; exact equal|eassumption].
+    + reflexivity.
+  - unshelve refine (ex_intro _ (CC.dn_type_indV Σ Γ _ _ _ _ _ _ target_sort _ d _ target _ normal) _).
+    all: try eassumption.
     + eapply normal_sort_eqb_trans; [apply normal_sort_eqb_sym; exact equal|eassumption].
     + reflexivity.
   - unshelve refine (ex_intro _ (CC.dn_type_neutral Σ Γ _ _ target_sort _ _ _ target normal1 normal2 normal3 _) _).

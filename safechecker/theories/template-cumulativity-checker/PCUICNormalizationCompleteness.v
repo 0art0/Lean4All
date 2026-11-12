@@ -48,8 +48,8 @@ Lemma certified_type_chain_agreement Γ A B (chain : Chain Σ Γ A B) :
 Proof.
   intros n m s s' left right.
   destruct (PCUICNormalComparisonInduction.joint_comparison_induction wfΣ hNorm hInj
-    hComparison (S (PCUICNormalRenaming.nf_size n))) as [types _].
-  exact (PCUICNormalComparisonInduction.el_comparison_below_of_type wfΣ hNorm hInj _ types n
+    hComparison (S (PCUICNormalRenaming.nf_size n))) as [types [terms _]].
+  exact (PCUICNormalComparisonInduction.el_comparison_below_of_type wfΣ hNorm hInj _ types terms n
     ltac:(lia) Γ Γ A B m s s'
     (normal_ctx_bridge_refl (typing_wf_local (TypingCertificates.deep_type_has_type Σ _ _ _ _ left)))
     left right chain).

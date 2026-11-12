@@ -9890,6 +9890,227 @@ only admits arities of one argument (note 126).
 iterated arities, and everything listed in notes 130 and 131 (primitive and eta records)
 and 134 (coinductive blocks).
 
+### 138. First safechecker and set model ports for the cumulative rules (decided, to review, 2026-11-12)
+
+Status: partial. The safechecker does NOT build as a whole yet (see 138.4).
+
+**138.1 Set model, `conv_Construct_irr` (restated rule of note 132).** The case of
+`model_sound` (`setmodel/theories/ModelSound.v`) is rewritten for the restated rule. The
+interpretation of a constructor reads only the arguments after the parameters
+(`ctor_sem mdecl idecl k u v args := ctor_val idecl k (skipn mdecl.(ind_npars) args)`), so the
+case takes the semantic equality of `pars ++ fields` and `pars ++ fields'` given by
+`conv_ctx_inst_sem`, applies `skipn mdecl.(ind_npars)` to both sides, and concludes by
+congruence. No model hypothesis is added; the statement of `model_sound` is unchanged.
+Verified: `ModelSound.vo` compiles.
+
+**138.2 Statements changed in `safechecker/theories/pcuic-typechecker/PCUICSafeConversionElChains.v`.**
+Two chain related weak head normal types need no longer have convertible cores: the cores
+may be two nodes of a movable block (`lagree_var`, note 128).
+
+- `chain_cores`. Old conclusion:
+  `normal_sort_eqb Σ c c' = true × conv Γ (lift_core W) (lift_core Z) (tSort c)`.
+  New conclusion:
+  `(normal_sort_eqb Σ c c' = true × conv Γ (lift_core W) (lift_core Z) (tSort c)) + var_nodes Γ (lift_core W) (lift_core Z)`.
+- `stuck_lifts_conversion`. Old conclusion:
+  `(normal_sort_eqb Σ s t = true × normal_sort_eqb Σ s' t' = true) × conv Γ X Y (tSort s)`.
+  New conclusion: the same, `+ var_nodes Γ X Y`.
+- `chain_prod_core_absurd`: statement unchanged, proof covers the new case.
+
+Counterexample to the old texts: `T@{u} (A : Type@{u}) : Type@{u}` movable with `u`
+irrelevant; `tUp 0 2 (T@{0} A)` and `tUp 1 2 (T@{1} (tUp 0 1 A))` are stuck lifts convertible
+at `Type@{2}` (`conv_up_Ind` twice), with different inner sorts and bodies that live at
+different sorts.
+
+Rejected: keeping the old conclusions under a hypothesis `ind_var = None` on the cores;
+the callers do not know the head of the core before the case analysis, a sum reads better.
+
+**138.3 Smaller ports (statements unchanged).** `PCUICRecursiveEtaOrder.v`
+(`certified_type_eta_accessible`, one more bullet), `PCUICCertifiedComparisonOrder.v`
+(`deep_type_whnf_reindex_sort`, bullet for `dn_type_indV`), `PCUICNormalCoreSize.v`
+(`el_gen_core`), and the four users of `el_comparison_below_of_type`, which now pass the term
+oracle of `joint_comparison_induction` (note 134.3): `UntypedFixCompleteness.v`,
+`PCUICNormalCoreSize.v`, `PCUICNormalizationCompleteness.v`, `PCUICSafeConversionElChains.v`.
+
+**138.4 Not done, not verified.** Everything in the safechecker from
+`PCUICConversionCongruence.v` on. The node walk lemmas `ind_node_conv_walk_at`,
+`ind_node_arguments_moved`, `ind_node_conv_walk` conclude that the arguments of two
+convertible nodes convert pairwise; that is false for a movable block when the instances
+differ on an irrelevant level (`T@{0} A` and `T@{1} (tUp 0 1 A)` at a common sort). The
+checkers compare two nodes by instance equality and a pairwise walk, and two stuck lifts by
+their sorts and bodies; both are incomplete for movable blocks, so the ALGORITHMS of the three
+checkers must change at such nodes (compare by variance, then walk the declared telescope
+comparing sort entries through their lifts to a common sort) before the completeness roots
+can be re proved. `ComputationalSoundness.typing_ind_types_comparison` (deleted, note 132.6)
+still has five users. The set model renaming files
+(`NestedInductiveRenaming.v`, `NestedInductiveRenamingTyping.v`) import safechecker files that
+sit behind `PCUICConversionCongruence.v`; `rename_ind_movable` is rewritten as an implication
+with the inductive name but is NOT compiled and NOT committed.
+
+## 139. Node arguments at equal instances in the checker lemmas (decided, to review, 2026-11-12)
+
+Status: partial. The files named below compile; the safechecker as a whole
+does not yet (first failure `pcuic-typechecker/PCUICSafeConversionView.v`,
+line 919).
+
+### 139.1 What changed and why
+
+With `conv_up_Ind` two nodes of a movable block can convert at one sort with
+arguments that do not convert (note 138.2). The checker lemmas that read a
+conversion of two nodes back into a conversion of their arguments are
+therefore false as they stood. The view only reaches its node and
+constructor cases after it has decided that the two instances are equal
+(otherwise it returns `ViewDeep`), and at equal instances the statements
+hold again, for every block. They are restated with that hypothesis.
+
+`safechecker/theories/pcuic-typechecker/PCUICConversionCongruence.v`:
+
+- the section gains the context variable
+  `hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥`. Every root of the
+  safechecker already carries this assumption, so no root gains a
+  hypothesis (to be confirmed by the Print Assumptions gate).
+- `ind_node_conv_walk_at`. OLD (at `90a1d5f1e`):
+  `(w : wf Σ) (hd : declared_inductive Σ ind md id)
+   (hL : typing Σ Γ (tInd ind u args) (tSort s))
+   (hR : typing Σ Γ (tInd ind u' args') (tSort s'))
+   (hconv : convSpec0 typing Σ Γ (tInd ind u args) (tInd ind u' args') (tSort s)) :
+   ∥ conv_ctx_inst .. Γ args args' (List.rev (ind_telescope md id u)) ∥`.
+  NEW: the same with one more hypothesis after `hd`,
+  `(einst : PCUICEquality.cmp_universe_instance (eq_universe Σ) u u')`.
+- `ind_node_arguments_moved`: same extra hypothesis `einst` after `hd`.
+- `ind_node_conv_walk` (one instance on both sides): statement unchanged.
+- the two uses of the deleted `typing_ind_types_comparison` (note 132.6)
+  are replaced by `ind_types_conv` below.
+
+`safechecker/theories/pcuic-typechecker/PCUICConstructorComparison.v`:
+
+- `construct_arguments_conversion_inverse` gains, after `nonproof`,
+  `(instances : PCUICEquality.cmp_universe_instance (eq_universe Σ) inst inst')`.
+  The fields come from the observers as before; the parameters now come
+  from the two declared conclusions, which are chain related through the
+  common type and convert at equal instances.
+
+### 139.2 New statements (`PCUICSafeConversionElChains.v`, section with the comparison assumption)
+
+- `app_annot_conv`: one `conv_App` step changing the annotations of an
+  application of an arity.
+- `args_chain_eq_conv u u' tel`: from `forall l, eq_sort Σ l@[u] l@[u']`, a
+  movable telescope, an `args_chain` in `Γ` and in every one variable
+  extension of `Γ`, and the two `ctx_inst` typings, concludes
+  `conv_ctx_inst` of the two argument lists. Sort entries collapse by
+  `chain_conversion_at_sort`; an arity entry is compared by `conv_η_fun`,
+  using the chain of the extended context at the fresh variable.
+- `ind_nodes_args_chain`: two convertible nodes of a block with a variance
+  have chain related arguments, whichever constructor of the agreement
+  the injectivity assumption returns.
+- `ind_nodes_eq_walk`: two convertible nodes at equal instances have
+  `conv_ctx_inst` arguments (every block).
+- `typing_types_conv_at_sort`: two types of one term whose sorts agree
+  convert (unicity up to a chain, collapsed).
+- `ind_types_conv`: two node types of one term at equal instances convert.
+  This is what replaces `typing_ind_types_comparison`, whose old statement
+  (no hypothesis on the instances) is false now.
+
+### 139.3 Rejected
+
+- A hypothesis `ind_var ind md id = None` on the walk lemmas (tried first):
+  the callers cannot discharge it for a movable block at equal instances,
+  which is the common case (`list nat` against `list nat`).
+- Keeping `PCUICConversionCongruence.v` free of the comparison assumption:
+  a chain between two types of one sort is a conversion only through
+  completeness of the normal form comparison.
+
+### 139.4 Not done
+
+The comparison of two nodes of a movable block at instances that differ
+on an irrelevant level is not implemented in any checker: the view falls
+to `ViewDeep` there, and whether its completeness proofs survive is not
+known yet. The callers in `PCUICSafeConversionView.v`,
+`TemplateConversionSplitTypes.v`, `TemplateConversionSimulations.v` are not
+ported.
+
+## 140. The checkers must compare nodes of movable blocks up to irrelevant levels: finding and design (decided, to review, 2026-11-12)
+
+Status: finding and design only. Nothing of this note is implemented. The
+safechecker does not compile past
+`pcuic-typechecker/PCUICSafeConversionView.v` line 919.
+
+### 140.1 Finding
+
+The executable conversion (`PCUICSafeConversionView.v`, and its twins in
+the template and untyped checkers) decides two nodes `tInd i u args`,
+`tInd i u' args'`, and two constructors, only at equal instances:
+
+- `type_formers_disagree` (View, about line 4681) REJECTS two nodes whose
+  instances differ: `negb (eqb i j && normal_form_eqb Σ (normal_instance
+  inst) (normal_instance inst'))`, with the refutation
+  `disagreeing_type_formers_refuted`.
+- `congruence_ind` and `congruence_construct` (View, about lines 587 and
+  600) return `ViewDeep` when `instance_agree` fails.
+- `constructor_instance_at_family` (View, about line 2385) states that a
+  constructor typed at `tInd ind inst' indices` has its own instance equal
+  to `inst'`; used in `PCUICSafeConversionHeadComparison.v` 986,
+  `PCUICSafeConversionHeadProgress.v` 590,
+  `TemplateConversionSplitTypes.v` 1305.
+
+All three are wrong for a movable block once `conv_up_Ind` is a rule.
+Counterexample (reasoned, not run): `T@{u} (A : Type@{u}) : Type@{max(u,5)}`
+with `u` irrelevant. `T@{0} A` and `T@{1} (tUp 0 1 A)` both live in
+`Type@{5}` and convert there (`conv_up_Ind`, then `conv_up_refl` since the
+two sorts of the lift agree). The first function rejects the pair, the
+second gives up, and `c@{0} A` is typed at `T@{1} (tUp 0 1 A)` by
+`type_Conv`, which refutes the third statement. So the completeness roots
+of the checkers (`isconv_term_iff`, `isconv_template_iff`,
+`isconv_template_split_total`) cannot be re-proved without changing the
+ALGORITHM. No root is weakened by this note; the roots are simply not
+re-established yet.
+
+### 140.2 Design (to implement)
+
+1. `type_formers_disagree` on two nodes of one block: look the block up;
+   with `ind_var i md id = Some v` compare `masked_instance v inst` and
+   `masked_instance v inst'` instead of the full instances. Refutation:
+   the injectivity assumption gives equal instances or
+   `cmp_universe_instance_variance`, and both give equal masks
+   (`masked_instance_cmp_eqb`, note 133).
+2. The chain comparison `el_cores` (View, about line 14700) is the place
+   where two cores are compared up to lifts. New branch when both cores
+   are nodes of one block with `ind_var = Some v`: decide the masks, then
+   walk the declared telescope `List.rev (ind_params ,,, ind_indices)`:
+   a sort entry recurses in the chain comparison (`el_compare`) on the two
+   arguments; an arity entry recurses under one binder on the two
+   applications to the fresh variable; any other entry is an ordinary
+   conversion request at the left type, the right argument retyped by
+   `chain_retype`. Success builds `ind_args_chain` and then the chain by
+   `conv_up_Ind` through the join instance (`indV_upper`, note 127).
+   Refutation: `chain_cores` now returns `var_nodes` (note 138.2), whose
+   `ind_args_chain` gives each entry back. Termination: the certificates
+   of the arguments are below the certificate of the node, because the
+   masked form `nfIndV i s m (el_args u tel nargs)` contains the argument
+   forms (`indV_args_comparison` of note 133 walks exactly this).
+3. A comparison of two nodes AT ONE SORT whose masks agree but whose
+   instances differ (`congruence_ind` falling to `ViewDeep`): route it to
+   the chain comparison of 2 and close by `chain_conversion_at_sort`.
+4. Two constructors of a movable block with equal masks: compare the
+   FIELDS only (`skipn ind_npars`), conclude by `conv_Construct_irr`
+   (both sides are typed at the common type the request carries).
+   Refutation by the field theorems of note 135.1.
+5. `constructor_instance_at_family`: restate with the mask for a block
+   with a variance, and adapt its three users.
+6. Certificates built inside checker proofs with `dn_type_ind`,
+   `dn_normal_ind`, `dn_normal_construct` need the split on `ind_var`
+   (`PCUICCertifiedNormalComputation.v` 236, 253, 256;
+   `PCUICNormalization.v` 243, 319, 336;
+   `PCUICNormalizationCompleteness.v` 313;
+   `UntypedGlobalCompleteness.v` 516).
+
+### 140.3 Rejected
+
+- Leaving the checker incomplete on movable blocks: the completeness
+  roots would need a hypothesis "no block has a variance", which weakens
+  them.
+- Making the view compare the arguments of two nodes at one sort directly
+  by conversion: false, as the counterexample shows.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

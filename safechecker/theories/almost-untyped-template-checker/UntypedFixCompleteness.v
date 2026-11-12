@@ -254,8 +254,8 @@ Proof.
   cbn [nj_rename_goal nj_rename nj_ctx] in ra, rb.
   rewrite <- !lift_rename in ra, rb.
   destruct (joint_comparison_induction wfΣ hNorm hInj hComparison (S (nf_size (rename_nf (lift_renaming #|Δ| #|Ξ|) nA))))
-    as [typesBelow _].
-  pose proof (el := el_comparison_below_of_type wfΣ hNorm hInj _ typesBelow _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _
+    as [typesBelow [termsBelow _]].
+  pose proof (el := el_comparison_below_of_type wfΣ hNorm hInj _ typesBelow termsBelow _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _
     (normal_ctx_bridge_refl wfExtended) ra rb lifted).
   assert (inj : injective (lift_renaming #|Δ| #|Ξ|)).
   { intros i j same. unfold lift_renaming in same.

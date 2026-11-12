@@ -63,6 +63,7 @@ Proof.
     try discriminate; split_true; unfold is_true in *.
   all: try (cbn [nf_core_size]; now eapply IHy).
   all: try (eapply hyp; [exact small|eassumption]).
+  all: try (cbn [nf_core_size]; reflexivity).
   cbn [nf_size] in small. cbn [nf_core_size].
   match goal with
   | h1 : el_gen eqf phi _ x1 _ ?a = true, h2 : el_gen eqf phi _ x2 _ ?b = true |- _ =>
@@ -147,8 +148,8 @@ Lemma nested_chain_core_size {cf:checker_flags} {gc:GuardChecker}{pc:PositivityC
  (hA:TypingCertificates.deep_type Σ Γ A n s)(hB:TypingCertificates.deep_type Σ Γ B m s')(ch:Chain Σ Γ A B) :
  nf_core_size n = nf_core_size m.
 Proof.
- destruct(joint_comparison_induction wfΣ hNorm hInj hCompare (S (nf_size n))) as [types _].
- pose proof(el_comparison_below_of_type wfΣ hNorm hInj _ types n ltac:(lia) Γ Γ A B m s s'
+ destruct(joint_comparison_induction wfΣ hNorm hInj hCompare (S (nf_size n))) as [types [terms _]].
+ pose proof(el_comparison_below_of_type wfΣ hNorm hInj _ types terms n ltac:(lia) Γ Γ A B m s s'
    (normal_ctx_bridge_refl (typing_wf_local (TypingCertificates.deep_type_has_type Σ _ _ _ _ hA))) hA hB ch) as e.
  exact(el_gen_core (normal_form_eqb Σ) Σ (nf_size n) n ltac:(lia)
    (fun z w small e => normal_form_eqb_core Σ (nf_size n) z w small e) s s' m e).

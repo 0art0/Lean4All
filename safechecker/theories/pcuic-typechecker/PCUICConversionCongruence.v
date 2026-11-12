@@ -18,7 +18,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICOnFreeVars PCUICSigmaCalculus PCUICAnnotatedTypingUnique
   PCUICCaseInstantiation PCUICAnnotatedCumulTyping
   PCUICEquality.
-From MetaRocq.SafeChecker Require Import PCUICCaseParameters.
+From MetaRocq.SafeChecker Require Import PCUICCaseParameters PCUICSafeConversionElChains.
 From MetaRocq.PCUIC.Typing Require Import PCUICContextConversionTyp PCUICWeakeningEnvTyp
   PCUICClosedTyp
   PCUICSubstCongr
@@ -39,7 +39,8 @@ Local Open Scope type_scope.
 Section Congruence.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
   (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
-  (hNorm : ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ ∥).
+  (hNorm : ∥ PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ ∥)
+  (hComparison : ∥ PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ ∥).
 
 (** The two decisions the application view needs.  [decide_reflected] of the
     search layer is downstream of the view, so they are taken here. *)
@@ -1823,6 +1824,7 @@ Qed.
     the pair of nodes. *)
 Definition ind_node_conv_walk_at (w : wf Σ) {Γ ind u u' args args' md id s s'}
     (hd : declared_inductive Σ ind md id)
+    (einst : PCUICEquality.cmp_universe_instance (eq_universe Σ) u u')
     (hL : typing Σ Γ (tInd ind u args) (tSort s))
     (hR : typing Σ Γ (tInd ind u' args') (tSort s'))
     (hconv : convSpec0 typing Σ Γ
@@ -1830,23 +1832,15 @@ Definition ind_node_conv_walk_at (w : wf Σ) {Γ ind u u' args args' md id s s'}
     ∥ conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
-  destruct hInj as [inj]. destruct hHeads as [quot].
-  pose proof (agreement := inj Γ (tInd ind u args) (tInd ind u' args')
-    s s' s (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args)
-    (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u' args') hL hR hconv).
-  apply sq. depelim agreement.
-  - assert (he : mdecl = md /\ idecl = id).
-    { pose proof hd as h1. pose proof d as h2.
-      unshelve eapply declared_inductive_to_gen in h1; tea.
-      unshelve eapply declared_inductive_to_gen in h2; tea.
-      destruct (declared_inductive_inj h2 h1) as [-> ->]. now split. }
-    destruct he as [-> ->]. exact c2.
-  - exfalso. now eapply deep_whne_not_ind.
+  destruct hInj as [inj]. destruct hNorm as [norm]. destruct hComparison as [comp].
+  apply sq.
+  exact (ind_nodes_eq_walk w norm inj comp hd einst hL hR hconv).
 Qed.
 
 Definition ind_node_arguments_moved {Γ ind ind' u u' args args' md id A}
     (family : ind' = ind)
     (hd : declared_inductive Σ ind md id)
+    (einst : PCUICEquality.cmp_universe_instance (eq_universe Σ) u u')
     (hL : ∥ typing Σ Γ (tInd ind u args) A ∥)
     (hR : ∥ typing Σ Γ (tInd ind' u' args') A ∥)
     (hconv : ∥ convSpec0 typing Σ Γ
@@ -1859,7 +1853,7 @@ Proof.
   destruct hL as [hL0]. destruct hR as [hR0]. destruct hconv as [conv].
   pose proof (ComputationalSoundness.annotated_ind_node_sort w hd hL0) as principalL.
   pose proof (ComputationalSoundness.annotated_ind_node_sort w hd hR0) as principalR.
-  destruct (ind_node_conv_walk_at w hd principalL principalR
+  destruct (ind_node_conv_walk_at w hd einst principalL principalR
     (conversion_retype w conv principalL)) as [plain].
   apply sq.
   exact (conv_ctx_inst_impl (conv_relation' := typed_conv (Σ := Σ)) plain
@@ -1875,18 +1869,8 @@ Definition ind_node_conv_walk (w : wf Σ) {Γ ind u args args' md id s s'}
     ∥ conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
-  destruct hInj as [inj]. destruct hHeads as [quot].
-  pose proof (agreement := inj Γ (tInd ind u args) (tInd ind u args')
-    s s' s (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args)
-    (PCUICNormalCertificate.TypingCertificates.dn_whnf_ind Σ Γ ind u args') hL hR hconv).
-  apply sq. depelim agreement.
-  - assert (he : mdecl = md /\ idecl = id).
-    { pose proof hd as h1. pose proof d as h2.
-      unshelve eapply declared_inductive_to_gen in h1; tea.
-      unshelve eapply declared_inductive_to_gen in h2; tea.
-      destruct (declared_inductive_inj h2 h1) as [-> ->]. now split. }
-    destruct he as [-> ->]. exact c2.
-  - exfalso. now eapply deep_whne_not_ind.
+  refine (ind_node_conv_walk_at w hd _ hL hR hconv).
+  reflexivity.
 Qed.
 
 
@@ -2940,7 +2924,7 @@ Proof.
     - exact (to_extended_list_typed _ cd.(cstr_args) (eq_sym elenb) wL). }
   pose proof (walkL := typed_constructor_arguments w hd hnodeL).
   pose proof (walk2 := ctx_inst_cmp_at_typed (wfΣ := w) walkL known hcmp).
-  destruct hInj as [inj]. destruct hNorm as [norm].
+  destruct hInj as [inj]. destruct hNorm as [norm]. destruct hComparison as [comp].
   apply sq.
   eapply conv_Conv.
   - eapply conv_Construct;
@@ -2949,9 +2933,10 @@ Proof.
     eapply conv_ctx_inst_impl; [exact walk2|]. intros a a' A0 cc. exact cc.1.
   - exact hIndL.
   - apply conv_Sym.
-    exact (ComputationalSoundness.typing_ind_types_comparison w norm inj hnodeL
+    refine (ind_types_conv w norm inj comp (proj1 hd) _ hnodeL
       (type_Construct Σ _ ci.(ci_ind) k p.(puinst) _ md id cd wL hd cu walkL)
       hIndL).
+    reflexivity.
 Qed.
 
 (** And the two spines, related, with the RETURN left free. Everything the
@@ -3055,9 +3040,10 @@ Proof.
      Type uniqueness relates that conclusion to its own declared conclusion. *)
   pose proof (leftConclusion := (conv_typing w _  _ _ _ nodeConv).2).
   pose proof hInj as inj0. destruct inj0 as [inj]. pose proof hNorm as norm0. destruct norm0 as [norm].
-  pose proof (hconv := ComputationalSoundness.typing_ind_types_comparison w norm inj
+  pose proof hComparison as comp0. destruct comp0 as [comp].
+  pose proof (hconv := ind_types_conv w norm inj comp (proj1 hd) euinst
     leftConclusion nodeR' hIndL).
-  destruct (ind_node_conv_walk_at w (proj1 hd) hIndL hIndR' hconv) as [hplain].
+  destruct (ind_node_conv_walk_at w (proj1 hd) euinst hIndL hIndR' hconv) as [hplain].
   pose proof (hargs2 := conv_ctx_inst_impl
     (conv_relation' := typed_conv (Σ := Σ)) hplain
     (fun a a' A0 cc => (cc, conv_typing w _  a a' A0 cc))).
