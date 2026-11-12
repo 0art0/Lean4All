@@ -7423,6 +7423,240 @@ invariance of the candidate family through the nested positivity development
 (a stronger notion of invariant family in `ModelNestedInvariantFixedPoint.v`
 and its clients).
 
+## 123. S2 after S1: what was established by reasoning, and the order of the work (decided, to review, 2026-11-12)
+
+**Decided by the agent, to review.** Nothing here is mechanized except the two
+lemmas named in the last paragraph. State of the branch: S1 is committed and
+gated (rule, model, note 122); S2 is not started in the tree. With S1 alone
+`DeepTypeCtorInjStatement` is false on an environment with a variance block,
+so the branch must not be merged before S2.
+
+**1. The commutation rule alone is enough; the ruling "commutation only" need
+not be reversed.** Two nodes `I@{u} args` and `I@{u'} args'` that the model
+identifies at a common sort are both images of a common lower node: strip the
+head lift of every argument that has one, and put at each irrelevant position
+the least level above the principal levels of the stripped arguments and the
+lower bounds of the block's constraints. That instance satisfies the
+constraints because the pointwise lower of two satisfying instances that
+agree elsewhere does. The conversion then follows from the rule used twice
+(`conv_Ind_irr_common`), with `conv_Ind` and `conv_up_up` when an argument is
+lifted in two stages. Proving the existence of the lower instance in general
+is heavy. Candidate simplification for phase 1 (not applied): refuse
+`Irrelevant` at a level that occurs in the block's constraints, so that the
+lower instance is read off the arguments. The 13 irrelevant blocks of the
+closure of `typing` come from the quoter and have no constraints.
+
+**2. Field retyping is a congruence of `Chain`.** `type_Raise` and
+`type_Lower` do not change the term, so retyping the fields of
+`c@{u} pars fields` at `(u', pars')` needs, for each field type `T` in the
+grammar of note 120.2, that `T` at `(u, pars)` and at `(u', pars')` are
+related by `Chain`. Parameter: by hypothesis. No moving variable: congruence
+of universe instances (`PCUICUnivInstanceCongr.v`), since an `irr_free` type
+does not mention the irrelevant levels. Product: `conv_up_Prod`,
+`conv_up_dom`. Own occurrence: `Chain` related arguments give convertible
+nodes at a common sort, through `chain_collapse` (lift cores) and point 1.
+
+**3. Normal forms.** Forms are compared by `normal_form_eqb` modulo the
+constraints. For a block with a variance the form of a type node must be
+canonical: irrelevant instance positions masked, the head `nfUp` or `nfUpA`
+of each argument form stripped, and a stuck lift over the node given the form
+of the node (the judgment carries the sort). Soundness of equal forms is
+point 1. Constructor forms need the same masking, and then the constructor
+rule of note 116.3 (note 121, point 3). 77 files mention `normal_instance`;
+each executable checker computes forms and proves them sound and complete, so
+this is the bulk of S2.
+
+**Order.** (a) point 1 for blocks without constraints on irrelevant levels,
+as a lemma from stripped arguments; (b) point 2; (c) `dtca_Ind_irr` with the
+relation of note 120.3 and an equivalence on arguments, with its inversion
+lemmas (patch kept at `/tmp/claude-1004/r77/wip_dtca_case.patch`); (d) the
+canonical forms in `PCUICDeepNormal.v` and the twin certificate, then
+determinism, soundness and completeness; (e) relaxed iota and projection;
+(f) checkers, Template comparison, elaboration by lift; (g) tests and the
+acceptance target.
+
+**Mechanized so far for S2** (`pcuic/theories/Conversion/PCUICIndCommutation.v`):
+`conv_Ind_irr_sort` (two nodes whose sorts agree, one carrying the arguments
+of the other under lifts, are convertible; this is the case measured on
+`p7 bool true` in note 119.5) and `conv_Ind_irr_common` (two images of one
+lower node are convertible).
+
+**Correction to note 121, point 3 (2026-11-12).** The evidence given there
+for the constructor rule was wrong as stated. Without a constructor rule no
+lemma of the tree becomes false: `converted_constructor_instances` stays true
+(no rule relates `cons@{0} nat 0 nil` and `cons@{1} (tUp 0 1 nat) 0 nil`),
+and constructor forms that keep their instance stay sound and complete. What
+does become false, with S1 and independently of any constructor rule, is
+`typed_constructor_inductive_instances`
+(`Conversion/PCUICNormalValueInjectivity.v`): `cons@{0} nat 0 nil` has the type
+`list@{1} (tUp 0 1 nat)` by `type_Raise` and `conv_up_Ind`, with instances
+`[0]` and `[1]`. That is the iota question of note 119, to be repaired by the
+relaxed instance premise. The real case for the constructor rule is a Rocq
+one, reasoned and not yet measured: a monomorphic lemma over a template
+polymorphic type, such as `app_nil_r : forall A (l : list A), l ++ [] = l`,
+used at `nat` gives `nil@{g} (tUp 0 g nat)` where the user's statement has
+`nil@{Set} nat`, and the two must be convertible at `list@{g} (tUp 0 g nat)`.
+The coordinating agent allows the rule on real evidence, under the user's
+"only if needed for now"; it is to be added when a declaration of the closure
+of `typing` is measured to need it, with the two terms written out.
+
+## 124. No restriction on the constraints of a cumulative block: the common instance is the JOIN (decided, to review, 2026-11-12)
+
+**Decided by the agent, to review. It does not take a decision of the
+coordinating agent (not a user ruling).** The coordinating agent decided to
+take the simplification of note 123.1 (refuse `Irrelevant` at a level that
+occurs in the block's constraints), on condition that none of the 13
+irrelevant blocks of the closure of `typing` is lost.
+
+**Measured** (`/tmp/claude-1004/r77/pt/Q10.v`): 13 of the 14 variance blocks
+of the closure have no constraint. One would be lost:
+`Corelib.Classes.SetoidTactics.DefaultRelation`, variance `[Irrelevant]`, one
+level, constraint `lvar 0 <= Corelib.Relations.Relation_Definitions.21`. So
+the condition fails and the simplification is not taken.
+
+**No check is needed at all.** Note 123.1 looked for a common LOWER instance
+of two nodes `tInd i u args` and `tInd i u' args'`, and a lower instance can
+violate a lower bound. Take the common UPPER instance instead: `u ⊔ u'`,
+the pointwise supremum at the irrelevant positions (the two agree elsewhere),
+with each argument raised by a lift. Reasoned, not yet mechanized:
+
+- consistency: a universe expression is a supremum of `level + n`, and that
+  commutes with the pointwise maximum of two valuations. So for a constraint
+  `l <= r` (or `l = r`) valid at `u` and at `u'`, the value of `l` at
+  `u ⊔ u'` is the maximum of its two values, and the same for `r`; the
+  constraint holds. Any constraint set is preserved, including lower bounds
+  and equations;
+- arguments: raising is always typable (`type_Up` on a type argument,
+  `tUpA` on a family, `type_Raise` on a term), whereas lowering needs the
+  stripped argument typed at the lower sort;
+- the two nodes are then related through the join `J`: `tUp s s' A =s J` and
+  `tUp t s' B =s J` by `conv_up_Ind`, so `A` and `B` are related by `Chain`
+  (`chain_raise`, then `chain_lower`), and convertible when their sorts are
+  equal (`conv_up_refl`, as in pair 2 of 116.1).
+
+`variance_universes_ok` and `template_variance_universes_ok` keep their text.
+A first version of this note restricted lower bounds and equations on
+irrelevant levels (definition `irr_lower_free`); it was withdrawn before any
+build, the join making it unnecessary.
+
+**Next step:** the join lemma in `Conversion/PCUICIndCommutation.v`
+(`consistent_instance_ext` of the pointwise supremum of two consistent
+instances that agree outside the irrelevant positions; the raised argument
+list and its `ctx_inst`), replacing the lower instance of note 123 order
+item (a).
+
+## 125. Raising the arguments of a node to the join: what is proved, and what the parameters must allow (open, 2026-11-12)
+
+**State.** Proved (`pcuic/theories/Conversion/PCUICIndCommutation.v`): the
+join of two consistent instances is consistent for any constraint set
+(`consistent_instance_ext_join`), each instance is related to the join by
+the variance (`cmp_variance_join_l`, `cmp_variance_join_r`), sorts grow to
+the join (`leq_sort_join_l`, `leq_sort_join_r`), and two nodes whose
+arguments both lift to one argument list typed at the join are equal once
+lifted to the sort of the join node (`conv_Ind_irr_join`).
+
+**What is missing** is the argument list at the join. Given `tInd i u args`
+typed, the list `argsJ` with `All2 up_shape args argsJ` typed at
+`ind_telescope mdecl idecl (join_instance u u')` has to be built, parameter
+by parameter. For a parameter of type `T`:
+
+- `T` a sort: the argument becomes `tUp s sJ a` (`type_Up`);
+- `T` an arity: `tUpA T sJ a` (`type_UpA`);
+- otherwise the argument is kept, and its type must move:
+  `T@[u] σ` to `T@[uJ] σJ` by a `Chain` (`type_Raise`, then conversion).
+  This holds for a product (`conv_up_Prod`, `conv_up_dom`), for a node of a
+  cumulative block (`conv_up_Ind`), for a transparent constant whose body
+  moves (delta), and for a type with no moving variable and no irrelevant
+  level.
+
+**It does not hold for an arbitrary parameter type.** Example:
+`Axiom F@{i} : Type@{i} -> Type@{i}` and a block
+`I@{i} (A : Type@{i}) (y : F@{i} A)` with `i` irrelevant (the check
+`irrelevant_variance_ok` reads constructor arguments, indices and let bodies
+of parameters, not parameter types). `F@{0} nat` and `F@{1} (tUp 0 1 nat)`
+are related by no rule. This is not unsound: no rule equates the two nodes
+either, and the canonical forms of note 121 must then not equate them.
+
+**Options.**
+
+1. A declaration check: each parameter type lies in the grammar above
+   (sort, arity, product, cumulative block node, transparent constant with a
+   body in the grammar, no moving variable). Needed for the closure of
+   `typing`: `DefaultRelation (A : Type) (R : relation A)` needs the delta
+   case. A level whose parameters fall outside is not irrelevant.
+2. The general statement restricted to nodes that are typed at both
+   instances with the same stripped arguments, by inversion of `Chain` on
+   the parameter types (unicity of typing up to `Chain` gives the relation
+   between the two types of an unchanged argument; what is needed is its
+   extension to the join). Research size.
+3. The comparison computes the join node and checks its arguments (the
+   checker can; the pure comparison of normal forms cannot).
+
+**Not decided.** The coordinating agent's decision 3 (grammar as a check only
+if the general proof fails, then list which of the 14 blocks pass) points to
+option 1 with a measured list. Next step: print the parameter telescopes of
+the 14 blocks and fix the grammar on them.
+
+### 125.1 Measured parameter telescopes, and the direction taken (decided, to review, 2026-11-12)
+
+Measured (probe `Q11.v` on the quoted closure of `typing`, Template side, so
+without lifts). The parameters of the 14 blocks with a variance are:
+
+    sigma  (A : Type@{0}) (B : A -> Type@{0})        sig   (A : Type@{0}) (P : A -> Prop)
+    sigT   (A : Type@{0}) (P : A -> Type@{1})        ex    (A : Type@{0}) (P : A -> Prop)
+    prod   (A : Type@{0}) (B : Type@{1})             eq    (A : Type@{0}) (x : A)
+    list, option, PExpr, Pol, VarMap.t, Formula : one parameter of type Type@{0}
+    Params (A : Type@{0}) (from : A) (arity : nat)
+    DefaultRelation (A : Type@{0}) (R : relation A)
+
+No parameter is a let. Every parameter type is a sort, an arity over a
+variable, a variable, a closed type, or (one case) the monomorphic constant
+`relation` applied to the type parameter.
+
+Observation that removes the need for delta (reasoned from the typing rules,
+not measured on an elaborated term). In the annotated syntax a type
+variable `A : Type@{i}` can be passed to a consumer expecting another sort only
+through a lift: the parameter of `DefaultRelation` is `relation (tUp i g A)`
+with `g` the global level of `relation`, which is where the measured constraint
+`i <= g` of note 124 comes from. A consumer at the sort `Type@{i}` itself would
+have to mention `i` in an instance or a sort node, which `irr_free` refuses.
+And for such an occurrence the move to another instance is a CONVERSION, by
+`conv_up_up`:
+
+    tUp i' g (tUp i i' a)  =s  tUp i g a.
+
+So raising the parameters to the join and retyping the fields (note 120) are
+ONE lemma, on one grammar of telescope entries, "movable" entries:
+
+1. a sort `Type@{l}`; the argument moves by `tUp`;
+2. an arity over stable or variable domains ending in a sort; the argument
+   moves by `tUpA`, after its domain is moved by `type_Raise` and `conv_up_dom`;
+3. a moving type variable applied to variables (`A`, `P x`); the argument is
+   kept and retyped by `type_Raise` (with `conv_upA_beta` for `P x`);
+4. a STABLE type: every moving variable occurs only as `tUp s g x` with `g`
+   free of irrelevant levels, and no irrelevant level occurs anywhere else,
+   annotations included; its two instances are convertible, by
+   `typing_subst_congr_list` (`PCUICSubstCongr.v`) applied to the type
+   abstracted over its lifted occurrences, and `typing_univ_instance_congr`
+   (`PCUICUnivInstanceCongr.v`); the argument is kept;
+5. for fields only: an own occurrence at its parameters, and a product of
+   movable types.
+
+Decision: the declaration check for `Irrelevant` (pcuic and Template twin)
+will require the parameters and the constructor arguments to be movable, in
+addition to `irr_free`. Old text: `irrelevant_variance_ok_body` as in note
+116.2. New text: not written yet; it is written with the lemma, so that the
+check is exactly what the proof uses. By the measurement above all 13
+irrelevant blocks of the closure have movable parameters; their constructor
+arguments are still to be measured on the PCUIC side (the Template side does
+not show the lifts). Not implemented. The counterexample of this note
+(`y : F@{i} A`) is refused by `irr_free` already, since the instance of `F`
+mentions `i`; with a monomorphic axiom `F` the parameter is `F (tUp i g A)`,
+which is stable. I found no parameter type that is `irr_free`, well typed and
+not movable except through a term former that computes on the moving variable
+below a binder (a match or a fixpoint on a value of type `A`), which is the
+open case of note 120.1.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.
