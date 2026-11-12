@@ -273,7 +273,7 @@ Section ConversionSize.
                  S (mx (lift_typing_size (tsize Σ Γ) _ lt)
                     (mx (tsize _ _ _ _ hB) (mx (tsize _ _ _ _ ha)
                      (mx (tsize _ _ _ _ hh) (tsize _ _ _ _ hr)))))
-    (* 43 *) | conv_up_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ _ ha ha' _ _ _ _ =>
+    (* 43 *) | conv_up_Ind _ _ _ _ _ _ _ _ _ w _ _ _ _ _ _ ha ha' _ _ _ _ =>
                  S (mx (All_local_env_size (tsize Σ) _ w)
                     (mx (ctx_inst_size _ tsize ha) (ctx_inst_size _ tsize ha')))
     end.
@@ -1982,6 +1982,7 @@ Section CombinedInd.
         wflP Γ ->
         declared_inductive Σ i mdecl idecl ->
         mdecl.(ind_variance) = Some v ->
+        ind_movable mdecl idecl = true ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->

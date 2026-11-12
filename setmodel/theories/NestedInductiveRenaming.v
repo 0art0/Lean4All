@@ -112,6 +112,14 @@ Proof.
   rewrite (rma_params _ _ agree) /=. f_equal. apply rename_context_app.
 Qed.
 
+Lemma rename_ind_movable m m' b : rename_mib_agree m m' ->
+  ind_movable m' (rename_oib b) = ind_movable m b.
+Proof.
+  intros agree. rewrite /ind_movable (rma_params _ _ agree) /=.
+  rewrite -(movable_tel_rename f 0 (List.rev (ind_params m ,,, ind_indices b))).
+  rewrite /nested_map_context /map_context /app_context -map_app map_rev //.
+Qed.
+
 Lemma rename_cstr_telescope ind m m' c u : rename_mib_agree m m' ->
   rename_context (cstr_telescope ind m c u) = cstr_telescope (nested_map_inductive f ind) m' (rename_cstr c) u.
 Proof.

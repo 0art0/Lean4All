@@ -8,7 +8,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
-  PCUICUnivSubst PCUICClosed PCUICAnnotationSkeleton PCUICInductiveRenaming.
+  PCUICUnivSubst PCUICClosed PCUICAnnotationSkeleton PCUICInductiveRenaming
+  PCUICCumulativitySpec.
 
 Lemma nested_map_names_context_closed f (Γ : context)
  (ready : onctx (fun t => forall k, closedn k (nested_map_names f t) = closedn k t) Γ) k :
@@ -26,6 +27,45 @@ Proof.
  autorewrite with map; unfold test_def, map_def, test_predicate_k, test_branch_k, test_decl, map_decl in *;
  cbn in *; autorewrite with map; solve_all; try easy;
  repeat progress (first [apply nested_map_names_context_closed; assumption | f_equal; solve_all]).
+Qed.
+
+Lemma nested_map_names_context_closedu f (Γ : context)
+ (ready : onctx (fun t => forall k, closedu k (nested_map_names f t) = closedu k t) Γ) k :
+ test_context (closedu k) (map (map_decl (nested_map_names f)) Γ) = test_context (closedu k) Γ.
+Proof.
+ induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
+ destruct ready as [ht hb]; cbn in ht, hb;
+ unfold map_decl, test_decl; cbn;
+ unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity].
+Qed.
+
+Lemma nested_map_names_closedu f t k : closedu k (nested_map_names f t) = closedu k t.
+Proof.
+ induction t in k |- * using term_forall_list_ind; cbn in *;
+ autorewrite with map; unfold test_def, map_def, test_predicate_ku, test_branch, test_decl, map_decl in *;
+ cbn in *; autorewrite with map; solve_all; try easy.
+ all: try solve [repeat progress (first [apply nested_map_names_context_closedu; assumption | f_equal; solve_all])].
+ destruct p as [? []]; cbn in X |- *; try reflexivity.
+ destruct X as [hd [ht hv]]. cbn in *.
+ rewrite hd, ht, forallb_map. do 2 f_equal.
+ solve_all.
+Qed.
+
+(** Movability of a telescope ([PCUICCumulativitySpec.movable_tel]) does not
+    read the names of the inductives. *)
+Lemma entry_movable_rename f k ty :
+ PCUICCumulativitySpec.entry_movable k (nested_map_names f ty) = PCUICCumulativitySpec.entry_movable k ty.
+Proof.
+ destruct ty; try reflexivity;
+ exact (f_equal2 andb (nested_map_names_closed f _ 0) (nested_map_names_closedu f _ 0)).
+Qed.
+
+Lemma movable_tel_rename f k (Γ : context) :
+ PCUICCumulativitySpec.movable_tel k (nested_map_context f Γ) = PCUICCumulativitySpec.movable_tel k Γ.
+Proof.
+ induction Γ as [|[na [b|] s ty] Γ ih] in k |- *; cbn; [reflexivity| |].
+ - reflexivity.
+ - now rewrite entry_movable_rename, ih.
 Qed.
 
 Lemma nested_map_names_lift f t n k :

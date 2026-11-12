@@ -3767,7 +3767,7 @@ Section Sound.
       + exact (transpS (fun X => X ∈ _) (sym e) hrv).
       + refine (trans e _). rw interp_up_at. cbn [interp]. rw hs'. reflexivity.
     - (* conv_up_Ind: [up_ind_sem] *)
-      intros Γ i u u' args args' mdecl idecl vr s' _ hd hvr hu hu' hc ha ha' hsh _ hle _.
+      intros Γ i u u' args args' mdecl idecl vr s' _ hd hvr _ hu hu' hc ha ha' hsh _ hle _.
       have hl := ctx_inst_length ha. have hl' := ctx_inst_length ha'.
       destruct (ctx_inst_sem _ _ _ (ctx_inst_tp ha)) as [_ hs].
       destruct (ctx_inst_sem _ _ _ (ctx_inst_tp ha')) as [_ hs'].

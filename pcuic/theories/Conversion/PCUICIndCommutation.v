@@ -31,6 +31,7 @@ Section IndCommutation.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
+    ind_movable mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -41,7 +42,7 @@ Section IndCommutation.
     eq_sort Σ (idecl.(ind_sort)@[u]) (idecl.(ind_sort)@[u']) ->
     convSpec0 typing Σ Γ (tInd i u args) (tInd i u' args') (tSort (idecl.(ind_sort)@[u'])).
   Proof.
-    intros wfΓ hd hv hu hu' hc ha ha' hsh hws he.
+    intros wfΓ hd hv hm hu hu' hc ha ha' hsh hws he.
     assert (hty : Σ ;;; Γ |- tInd i u args : tSort (idecl.(ind_sort)@[u]))
       by (eapply type_Ind; tea).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
@@ -56,6 +57,7 @@ Section IndCommutation.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
+    ind_movable mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u0 ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
@@ -72,13 +74,13 @@ Section IndCommutation.
     eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
     convSpec0 typing Σ Γ (tInd i u args) (tInd i u' args') (tSort s').
   Proof.
-    intros wfΓ hd hv hu0 hu hu' hc hc' ha0 ha ha' hsh hsh' hws hle he he'.
+    intros wfΓ hd hv hm hu0 hu hu' hc hc' ha0 ha ha' hsh hsh' hws hle he he'.
     assert (hty : Σ ;;; Γ |- tInd i u0 args0 : tSort (idecl.(ind_sort)@[u0]))
       by (eapply type_Ind; tea).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
     - apply conv_Sym.
-      exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hu0 hu hc ha0 ha hsh hws hle he).
-    - exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hu0 hu' hc' ha0 ha' hsh' hws hle he').
+      exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu0 hu hc ha0 ha hsh hws hle he).
+    - exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu0 hu' hc' ha0 ha' hsh' hws hle he').
   Qed.
 End IndCommutation.
 
@@ -257,6 +259,7 @@ Section IndJoin.
     wf_local Σ Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
+    ind_movable mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -271,18 +274,18 @@ Section IndJoin.
       (tUp (idecl.(ind_sort)@[u']) sJ (tInd i u' args'))
       (tSort sJ).
   Proof.
-    intros uJ sJ wfΓ hd hv hu hu' hc ha ha' haJ hsh hsh' hws.
+    intros uJ sJ wfΓ hd hv hm hu hu' hc ha ha' haJ hsh hsh' hws.
     pose proof (cmp_variance_length _ _ _ _ hc) as hlen.
     assert (huJ : consistent_instance_ext Σ mdecl.(ind_universes) uJ)
       by now apply consistent_instance_ext_join.
     assert (hty : Σ ;;; Γ |- tInd i uJ argsJ : tSort sJ)
       by (eapply type_Ind; tea).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
-    - exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hu huJ
+    - exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu huJ
                (cmp_variance_join_l _ _ _ _ hc) ha haJ hsh hws
                (leq_sort_join_l _ _ _ _ hlen) ltac:(reflexivity)).
     - apply conv_Sym.
-      exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hu' huJ
+      exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu' huJ
                (cmp_variance_join_r _ _ _ _ hc) ha' haJ hsh' hws
                (leq_sort_join_r _ _ _ _ hlen) ltac:(reflexivity)).
   Qed.

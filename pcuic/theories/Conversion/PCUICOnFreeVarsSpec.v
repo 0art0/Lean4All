@@ -929,7 +929,7 @@ Proof.
     repeat split => //=.
     cbn in hho. now rw hA hB hho hao.  (* --- 43. conv_up_Ind -------------------------------------------------- *)
   (* Both sides are saturated nodes whose arguments the two walks type. *)
-  - intros Γ i u u' args args' mdecl idecl v s' _ _ _ _ _ _ ha ha' _ _ _ _ hΓ.
+  - intros Γ i u u' args args' mdecl idecl v s' _ _ _ _ _ _ _ ha ha' _ _ _ _ hΓ.
     repeat split => //=.
     + apply All_forallb. eapply All_impl; [exact (ctx_inst_typed_ofv ha)|].
       intros x [T hx]. exact (fst (Hty _ _ _ hΓ hx)).

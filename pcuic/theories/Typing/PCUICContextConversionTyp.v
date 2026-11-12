@@ -933,9 +933,9 @@ Proof using wfΣ gc gcc positivity_stable.
     + exact (ihh _ h w).
     + exact (ihr _ h w).
   (* C43. conv_up_Ind: both nodes are saturated, so both walks move *)
-  - intros Γ i u u' args args' mdecl idecl v s' wfΓ hdecl hv cu cu' hcmp ha ha'
+  - intros Γ i u u' args args' mdecl idecl v s' wfΓ hdecl hv hm cu cu' hcmp ha ha'
       hsh hws hle heq Γ' h w.
-    eapply conv_up_Ind; [exact w|exact hdecl|exact hv|exact cu|exact cu'|exact hcmp
+    eapply conv_up_Ind; [exact w|exact hdecl|exact hv|exact hm|exact cu|exact cu'|exact hcmp
                         |exact (ctx_inst_cc ha h w)|exact (ctx_inst_cc ha' h w)
                         |exact hsh|exact hws|exact hle|exact heq].
 Qed.

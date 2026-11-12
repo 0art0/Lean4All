@@ -536,6 +536,7 @@ Proof.
         as [md' [id' [hd' [hp [hu [hi [hs [hrel hvr]]]]]]]]
     end.
     rw hs. eapply conv_up_Ind; eauto with cp.
+    + unfold ind_movable. rw -hp -hi. eauto with cp.
     + rw -hu. eauto with cp.
     + rw -hu. eauto with cp.
     + unfold ind_telescope. rw -hp -hi. eauto with cp.

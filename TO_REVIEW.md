@@ -7657,6 +7657,90 @@ not movable except through a term former that computes on the moving variable
 below a binder (a match or a fixpoint on a value of type `A`), which is the
 open case of note 120.1.
 
+## 126. Movable telescopes: the commutation rule fires only for a block whose arguments can be raised (decided, to review, 2026-11-12)
+
+**Amends 125.1.** Note 125.1 planned to make movability of the parameters a
+part of the Irrelevant declaration check. It is a premise of the rule instead.
+
+**Why a condition is needed at all.** `conv_up_Ind` relates a node to a node at
+a larger instance. Two nodes `I@{u} args` and `I@{u'} args'` neither of which
+is above the other are related only through a third node above both, at the
+join of the instances (note 124), and that node exists only if the arguments
+can be RAISED: retyped along the telescope at the join. For an arbitrary
+telescope they cannot (an entry whose type mentions a moving level under a
+constant is not reached by any lift), and then the classes of convertible nodes
+are zigzags with no canonical representative, so `DeepTypeCtorInjStatement`
+has no usable case for them.
+
+**Definition** (`PCUICCumulativitySpec.v`, next to `up_shape`).
+
+```
+Definition entry_movable (k : nat) (ty : term) : bool :=
+  match ty with
+  | tSort _ => true
+  | tRel j => j <? k
+  | _ => closedn 0 ty && closedu 0 ty
+  end.
+
+Fixpoint movable_tel (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable k d.(decl_type)
+    | Some _ => false
+    end && movable_tel (S k) tel
+  end.
+
+Definition ind_movable mdecl idecl : bool :=
+  movable_tel 0 (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))).
+```
+
+An entry is a sort, an earlier variable, or a type with no variable and no
+universe variable; no let entry.
+
+**Rule, old text** (note 118.1): premises `wf_local`, `declared_inductive`,
+`ind_variance = Some v`, the two `consistent_instance_ext`,
+`cmp_universe_instance_variance (eq_universe Σ) v u u'`, the two `ctx_inst`,
+`All2 up_shape args args'`, `wf_sort s'`, `leq_sort ind_sort@[u] s'`,
+`eq_sort ind_sort@[u'] s'`.
+
+**Rule, new text:** the same with one more premise, after the variance:
+
+```
+    mdecl.(ind_variance) = Some v ->
+    ind_movable mdecl idecl = true ->
+```
+
+The rule is strictly weaker than the gated S1 rule, so its set model case is
+unchanged (the premise is not used). A block with `ind_variance = None`
+behaves as before; a block with a variance and a telescope that is not movable
+is accepted at declaration and behaves as an invariant block in conversion.
+
+**Lemma** (`Conversion/PCUICIndMovable.v`): `movable_ctx_inst`, and for a
+declared block `raise_args_ind`: arguments typed along the telescope at `u`
+are raised to `raise_args u uJ tel args` typed along the telescope at the join
+`uJ`; the raised argument of a sort entry `l` is `tUp l@[u] l@[uJ] a`, every
+other argument is the same term, retyped by `type_Raise` (a lift of a type
+does not change its terms).
+
+**Rejected alternatives.**
+- Declaration check (125.1): it rejects at declaration every block of the
+  acceptance target outside the classes (`DefaultRelation`, whose parameter
+  `R : relation A` mentions the moving level under a constant; `sigma` and
+  `sigT` until an arity class exists), and it needs a Template twin with its
+  readback. As a premise nothing is rejected and no twin is needed.
+- No condition: `DeepTypeCtorInjStatement` is then false or unusable on the
+  blocks that are not movable (above).
+
+**Known limits, measured on the target's 14 variance blocks.** Movable today:
+`list`, `option`, `prod`, `eq`, `PExpr`, `Pol`, `VarMap.t`, `Formula`,
+`Params`. Not movable today: `sigma`, `sigT` (second parameter is an arity
+`A -> Type`), `sig`, `ex` (`P : A -> Prop`: the entry type is a product whose
+domain is a variable), `DefaultRelation`. They get no commutation until the
+classes are extended (arity entry: the argument gains `tUpA`; stable entry);
+an extension changes the three definitions and the lemma, not the rule.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

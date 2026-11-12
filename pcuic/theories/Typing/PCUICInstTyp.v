@@ -1735,7 +1735,7 @@ Proof.
   (* C43. conv_up_Ind.  Both nodes are saturated, so the two walks are
      instantiated as in [type_Ind]; a substitution commutes with the lifts of
      [up_shape]. *)
-  - intros Γ i u u' args args' mdecl idecl v s' wfΓ hdecl hv cu cu' hcmp ha ha'
+  - intros Γ i u u' args args' mdecl idecl v s' wfΓ hdecl hv hm cu cu' hcmp ha ha'
       hsh hws hle heq Δ σ hΔ hσ hΓ.
     cbn. eapply conv_up_Ind; tea.
     + revert ha. rw /ind_telescope.

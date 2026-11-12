@@ -888,6 +888,38 @@ Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
     (params : list term) (x : term) : term :=
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
 
+(** A telescope is MOVABLE when it has no let entry and each entry's type is
+    a sort, an earlier variable, or a type with neither variables nor universe
+    variables.  Arguments walking such a telescope at one instance can be
+    raised to arguments walking it at a larger instance
+    ([PCUICIndMovable.movable_ctx_inst]); [conv_up_Ind] fires only for a block
+    whose telescope is movable (TO_REVIEW note 126). *)
+Definition entry_movable (k : nat) (ty : term) : bool :=
+  match ty with
+  | tSort _ => true
+  | tRel j => j <? k
+  | _ => closedn 0 ty && closedu 0 ty
+  end.
+
+Fixpoint movable_tel (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable k d.(decl_type)
+    | Some _ => false
+    end && movable_tel (S k) tel
+  end.
+
+Definition ind_movable (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
+  movable_tel 0 (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))).
+
+(** The variance the conversion rules use: the declared one when the
+    telescope is movable, none otherwise. *)
+Definition ind_var (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    : option (list Variance.t) :=
+  if ind_movable mdecl idecl then mdecl.(ind_variance) else None.
+
 (** [up_shape a b]: [b] is [a], or [a] under one explicit lift.  It relates
     the arguments of the two nodes of [conv_up_Ind] (TO_REVIEW note 118). *)
 Inductive up_shape : term -> term -> Type :=
@@ -1584,11 +1616,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
 (* A lift on an inductive type of a block with a variance goes into the
    node: the instance may move at the irrelevant positions, and each
    argument may gain a lift (TO_REVIEW note 118).  Both nodes are typed by
-   the premises; the rule does not fire for a block without a variance. *)
+   the premises; the rule does not fire for a block without a variance, nor
+   for one whose telescope is not movable (TO_REVIEW note 126). *)
 | conv_up_Ind : forall i u u' args args' mdecl idecl v s',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     declared_inductive Σ i mdecl idecl ->
     mdecl.(ind_variance) = Some v ->
+    ind_movable mdecl idecl = true ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -2147,6 +2181,7 @@ Section ConvSpec0IndAll.
         All_local_env (lift_typing1 (typing Σ)) Γ ->
         declared_inductive Σ i mdecl idecl ->
         mdecl.(ind_variance) = Some v ->
+        ind_movable mdecl idecl = true ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
@@ -2237,7 +2272,7 @@ Section ConvSpec0IndAll.
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
-      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
+      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2441,7 +2476,7 @@ Section ConvSpec0IndAll.
     (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu
                         (HT , aux _ _ _ _ HT) Hs (Hf , aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
-    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He).
+    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He).
   Defined.
 
 End ConvSpec0IndAll.
@@ -3003,6 +3038,7 @@ Section ConvSpec0Rect.
         (Hw : All_local_env (lift_typing1 (typing Σ)) Γ)
         (Hd : declared_inductive Σ i mdecl idecl)
         (Hv : mdecl.(ind_variance) = Some v)
+        (Hm : ind_movable mdecl idecl = true)
         (Hu : consistent_instance_ext Σ mdecl.(ind_universes) u)
         (Hu' : consistent_instance_ext Σ mdecl.(ind_universes) u')
         (Hc : cmp_universe_instance_variance (eq_universe Σ) v u u')
@@ -3013,7 +3049,7 @@ Section ConvSpec0Rect.
         (Hle : leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s')
         (He : eq_sort Σ (idecl.(ind_sort)@[u']) s'),
         P _ _ _ _ (@conv_up_Ind cf gc typing Σ Γ i u u' args args' mdecl idecl v s'
-                     Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He)) ->
+                     Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He)) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
@@ -3087,7 +3123,7 @@ Section ConvSpec0Rect.
       | mfix mfix' idx T Ht Hu Hmfix                            (* 40 cofix_up *)
       | T T' s' t' f f' sU Ht Hu HT Hs Hf                       (* 41 UpA *)
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
-      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
+      | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3284,7 +3320,7 @@ Section ConvSpec0Rect.
     (* 41 *) - exact (XUpA Γ T T' s' t' f f' sU Ht Hu HT Hs Hf
                         (aux _ _ _ _ HT) (aux _ _ _ _ Hf)).
     (* 42 *) - exact (XupAbeta Γ na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr).
-    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hu Hu' Hc Ha Ha' Hs Hws Hle He).
+    (* 43 *) - exact (XupInd Γ i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He).
   Defined.
 
 End ConvSpec0Rect.
