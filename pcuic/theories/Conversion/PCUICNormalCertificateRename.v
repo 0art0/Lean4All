@@ -944,6 +944,7 @@ Qed.
     the instance the form records is untouched. *)
 Lemma ren_type_ind {i u args md id S nargs} :
   declared_inductive Σ i md id ->
+  ind_var md id = None ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -951,14 +952,15 @@ Lemma ren_type_ind {i u args md id S nargs} :
   certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i u args))
     (rename_nf g (nfInd i (normal_instance u) nargs)) S).
 Proof.
-  intros hd ht hs hargs. cbn [rename rename_nf]. rw rename_nf_normal_instance.
+  intros hd hv ht hs hargs. cbn [rename rename_nf]. rw rename_nf_normal_instance.
   rw (rename_ind_telescope g hd) in hargs.
-  eapply dn_type_ind; [exact hd| |exact hs|exact hargs].
+  eapply dn_type_ind; [exact hd|exact hv| |exact hs|exact hargs].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
 Defined.
 
 Lemma ren_normal_ind {i u args md id S U nargs} :
   declared_inductive Σ i md id ->
+  ind_var md id = None ->
   typing Σ Γ (tInd i u args) (tSort S) ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
@@ -969,10 +971,48 @@ Lemma ren_normal_ind {i u args md id S U nargs} :
     (rename_nf g (nfInd i (normal_instance u) nargs))
     (rename g (tSort S)) (rename_nf g (nfSort S)) U).
 Proof.
-  intros hd ht hS hs hargs. cbn [rename rename_nf] in *.
+  intros hd hv ht hS hs hargs. cbn [rename rename_nf] in *.
   rw rename_nf_normal_instance.
   rw (rename_ind_telescope g hd) in hargs.
-  eapply dn_normal_ind; [exact hd| |exact hS|exact hs|exact hargs].
+  eapply dn_normal_ind; [exact hd|exact hv| |exact hS|exact hs|exact hargs].
+  pose proof (h := nren_typing hr ht). cbn in h. exact h.
+Defined.
+
+Lemma ren_type_indV {i u args md id v S nargs} :
+  declared_inductive Σ i md id ->
+  ind_var md id = Some v ->
+  typing Σ Γ (tInd i u args) (tSort S) ->
+  normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
+  certified_derivation Σ (nj_args Δ (map (rename g) args)
+    (rename_telescope g (List.rev (ind_telescope md id u))) (rename_nf g nargs)) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i u args))
+    (rename_nf g (nfIndV i id.(ind_sort)@[u] (masked_instance v u)
+      (el_args u (ind_declared_telescope md id) nargs))) S).
+Proof.
+  intros hd hv ht hs hargs. cbn [rename rename_nf]. rw rename_nf_masked_instance rename_nf_el_args.
+  rw (rename_ind_telescope g hd) in hargs.
+  eapply dn_type_indV; [exact hd|exact hv| |exact hs|exact hargs].
+  pose proof (h := nren_typing hr ht). cbn in h. exact h.
+Defined.
+
+Lemma ren_normal_indV {i u args md id v S U nargs} :
+  declared_inductive Σ i md id ->
+  ind_var md id = Some v ->
+  typing Σ Γ (tInd i u args) (tSort S) ->
+  certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
+    (rename_nf g (nfSort S)) U) ->
+  normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
+  certified_derivation Σ (nj_args Δ (map (rename g) args)
+    (rename_telescope g (List.rev (ind_telescope md id u))) (rename_nf g nargs)) ->
+  certified_derivation Σ (nj_normal_whnf Δ (rename g (tInd i u args))
+    (rename_nf g (nfIndV i id.(ind_sort)@[u] (masked_instance v u)
+      (el_args u (ind_declared_telescope md id) nargs)))
+    (rename g (tSort S)) (rename_nf g (nfSort S)) U).
+Proof.
+  intros hd hv ht hS hs hargs. cbn [rename rename_nf] in *.
+  rw rename_nf_masked_instance rename_nf_el_args.
+  rw (rename_ind_telescope g hd) in hargs.
+  eapply dn_normal_indV; [exact hd|exact hv| |exact hS|exact hs|exact hargs].
   pose proof (h := nren_typing hr ht). cbn in h. exact h.
 Defined.
 
@@ -2488,6 +2528,8 @@ Create HintDb certrename.
   ren_whne_fix_irrel
   ren_type_ind
   ren_normal_ind
+  ren_type_indV
+  ren_normal_indV
   ren_normal_construct
   ren_neutral_proj
   ren_type_prod
@@ -2551,6 +2593,7 @@ Theorem certified_derivation_rename {j} (h : certified_derivation Σ j) :
 Proof.
   induction h; intros Θ ff hr;
     cbn [nj_ctx nj_rename nj_rename_goal] in *.
+  all: rw ?rename_nf_nf_up.
   (* dn_step_up, before the generic attempt shelves its step premise *)
   all: try solve [match goal with
     |- certified_derivation _ (nj_step _ (rename _ (tUp _ _ ?A)) (rename _ (tUp _ _ _))) =>
@@ -2597,10 +2640,12 @@ Proof.
   all: try solve [eapply (ren_whne_quot_ind_irrel hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_prod hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_ind hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_type_indV hr); eauto 6 with certnren].
   all: try solve [eapply (ren_type_neutral hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_prod hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_fun hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_ind hr); eauto 6 with certnren].
+  all: try solve [eapply (ren_normal_indV hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_construct hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_record hr); eauto 6 with certnren].
   all: try solve [eapply (ren_normal_cofix hr); eauto 6 with certnren].

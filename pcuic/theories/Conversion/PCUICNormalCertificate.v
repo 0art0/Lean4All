@@ -362,12 +362,26 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (nfProd na.(binder_relevance) sA sB nA nB) S)
 | dn_type_ind Γ i u args mdecl idecl S nargs :
     declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = None ->
     typing Σ Γ (tInd i u args) (tSort S) ->
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
     certified_derivation (nj_args Γ args
       (List.rev (ind_telescope mdecl idecl u)) nargs) ->
     certified_derivation (nj_type_whnf Γ (tInd i u args)
       (nfInd i (normal_instance u) nargs) S)
+(* A node of a variance block with movable arguments: irrelevant instance
+   positions are masked and a sort argument is recorded as a type
+   (TO_REVIEW note 127). *)
+| dn_type_indV Γ i u args mdecl idecl v S nargs :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    typing Σ Γ (tInd i u args) (tSort S) ->
+    normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
+    certified_derivation (nj_args Γ args
+      (List.rev (ind_telescope mdecl idecl u)) nargs) ->
+    certified_derivation (nj_type_whnf Γ (tInd i u args)
+      (nfIndV i idecl.(ind_sort)@[u] (masked_instance v u)
+        (el_args u (ind_declared_telescope mdecl idecl) nargs)) S)
 | dn_type_neutral Γ A nA s A' nA' S :
     typing Σ Γ A (tSort s) -> certified_derivation (nj_whne Γ A) ->
     (* The neutral stands at an inferred type [A'] of sort [S] whose normal
@@ -416,6 +430,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (nfProd na.(binder_relevance) sA sB nA nB) S)
 | dn_normal_ind Γ i u args mdecl idecl S U nargs :
     declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = None ->
     typing Σ Γ (tInd i u args) (tSort S) ->
     certified_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
@@ -423,6 +438,20 @@ Inductive certified_derivation : normalization_judgment -> Type :=
       (List.rev (ind_telescope mdecl idecl u)) nargs) ->
     certified_derivation (nj_normal_whnf Γ (tInd i u args)
       (nfInd i (normal_instance u) nargs) (tSort S) (nfSort S) U)
+(* A node of a variance block with movable arguments: irrelevant instance
+   positions are masked and a sort argument is recorded as a type
+   (TO_REVIEW note 127). *)
+| dn_normal_indV Γ i u args mdecl idecl v S U nargs :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    typing Σ Γ (tInd i u args) (tSort S) ->
+    certified_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
+    normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
+    certified_derivation (nj_args Γ args
+      (List.rev (ind_telescope mdecl idecl u)) nargs) ->
+    certified_derivation (nj_normal_whnf Γ (tInd i u args)
+      (nfIndV i idecl.(ind_sort)@[u] (masked_instance v u)
+        (el_args u (ind_declared_telescope mdecl idecl) nargs)) (tSort S) (nfSort S) U)
 | dn_normal_construct Γ i k u args mdecl idecl cdecl v params
     nI s nargs nT sT :
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
@@ -847,7 +876,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     normal_sort_eqb Σ s s' = false ->
     leq_sort (global_ext_constraints Σ) s s' ->
     certified_derivation (nj_type_whnf Γ A nA s) ->
-    certified_derivation (nj_type_whnf Γ (tUp s s' A) (nfUp s s' nA) S)
+    certified_derivation (nj_type_whnf Γ (tUp s s' A) (nf_up s s' nA) S)
 (* A stuck lift read as a term of a sort, as [dn_normal_ind]. *)
 | dn_normal_up Γ s s' A nA S U :
     typing Σ Γ (tUp s s' A) (tSort S) ->
@@ -859,7 +888,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
        through its reduct. *)
     certified_derivation (nj_whnf Γ (tUp s s' A)) ->
     certified_derivation (nj_type_whnf Γ A nA s) ->
-    certified_derivation (nj_normal_whnf Γ (tUp s s' A) (nfUp s s' nA)
+    certified_derivation (nj_normal_whnf Γ (tUp s s' A) (nf_up s s' nA)
       (tSort S) (nfSort S) U)
 (* A term at a stuck lift is normalized at the lifted type. *)
 | dn_normal_at_up Γ t n s s' A nA S :
@@ -871,7 +900,7 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     (* The lifted type is stuck (a whnf), so no redex hides under it. *)
     certified_derivation (nj_whnf Γ (tUp s s' A)) ->
     certified_derivation (nj_normal_whnf Γ t n A nA s) ->
-    certified_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S)
+    certified_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nf_up s s' nA) S)
 (** The arity lift (TO_REVIEW notes 87 to 89, and 94 for the lazy push).
     The lift and the application are ordinary evaluation frames: the lifted
     function reduces in place, under the lift ([dn_step_upA]) and under the
@@ -961,7 +990,7 @@ Lemma normal_derivation_boundary {cf : checker_flags} {gc : GuardChecker} Σ j
 Proof.
   induction h; cbn [normalization_boundary] in *; try exact tt;
     unfold deep_type, deep_type_whnf in *;
-    eauto using dn_type_red, dn_type_sort, dn_type_prod, dn_type_ind, dn_type_up.
+    eauto using dn_type_red, dn_type_sort, dn_type_prod, dn_type_ind, dn_type_indV, dn_type_up.
 Qed.
 
 Lemma deep_normal_boundary {cf : checker_flags} {gc : GuardChecker} Σ Γ t n A nA s :

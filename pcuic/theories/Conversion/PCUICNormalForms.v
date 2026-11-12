@@ -47,13 +47,103 @@ Inductive normal_form : Type :=
 | nfCons (head tail : normal_form)
 (** A stuck explicit lift [tUp s s' code]: [code] is a neutral, an inductive
     type or a sort, and [s] and [s'] differ. *)
-| nfUp (s s' : sort) (code : normal_form).
+| nfUp (s s' : sort) (code : normal_form)
+(** A node of an inductive block with a variance and a movable telescope
+    (TO_REVIEW note 127), possibly under a stuck lift: [s] is the sort the
+    node, or its lift, is typed at; the instance is masked at the irrelevant
+    positions; the argument of a sort entry of the declared telescope is
+    wrapped in [nfEl]. *)
+| nfIndV (name : inductive) (s : sort) (instance arguments : normal_form)
+(** The argument of a sort entry of a variance block: a type at sort [s],
+    compared as a type of the same elements. *)
+| nfEl (s : sort) (code : normal_form)
+(* A family of types over a variable, as an argument of a node of a cumulative
+   block: the form of the family applied to the variable, compared up to
+   lifts (TO_REVIEW note 127). *)
+| nfElFam (s : sort) (body : normal_form).
 
 Fixpoint normal_instance (u : Instance.t) : normal_form :=
   match u with
   | [] => nfNil
   | l :: u => nfCons (nfUniverse l) (normal_instance u)
   end.
+
+(** The instance of a node of a variance block: the irrelevant positions
+    are masked, so two instances that differ there have one form. *)
+Fixpoint masked_instance (v : list Variance.t) (u : Instance.t) : normal_form :=
+  match u with
+  | [] => nfNil
+  | l :: u =>
+      match v with
+      | Variance.Irrelevant :: v => nfCons nfNil (masked_instance v u)
+      | _ :: v => nfCons (nfUniverse l) (masked_instance v u)
+      | [] => nfCons (nfUniverse l) (masked_instance [] u)
+      end
+  end.
+
+(** The arguments of a node of a variance block: the form of the argument of
+    a sort entry [tSort l] of the declared telescope is wrapped in [nfEl] at
+    the entry's sort (TO_REVIEW note 127).  A movable telescope has no let
+    entry, so forms and entries are aligned. *)
+(** The form of an argument of a node of a cumulative block, by the declared
+    type of its entry: a sort entry is compared up to lifts, an arity entry
+    through the body of its eta long form, any other entry strictly. *)
+Definition el_arg (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
+  match ty with
+  | tSort l => nfEl (subst_instance_sort u l) a
+  | tProd _ _ _ (tRel _) (tSort l) =>
+    match a with
+    | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+    | _ => a
+    end
+  | _ => a
+  end.
+
+Fixpoint el_args (u : Instance.t) (tel : context) (n : normal_form) : normal_form :=
+  match tel, n with
+  | d :: tel, nfCons a n =>
+      nfCons (el_arg u d.(decl_type) a) (el_args u tel n)
+  | _, _ => n
+  end.
+
+Definition ind_declared_telescope (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) : context :=
+  List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)).
+
+(** The form of a stuck lift.  A lift over a node of a variance block is the
+    node at the upper sort ([conv_up_Ind]), so it keeps the node's form at
+    the target sort; any other stuck lift is recorded as a lift. *)
+Definition nf_up (s s' : sort) (n : normal_form) : normal_form :=
+  match n with
+  | nfIndV i _ m a => nfIndV i s' m a
+  | n => nfUp s s' n
+  end.
+
+Ltac nf_up_absurd :=
+  match goal with
+  | H : nf_up _ _ ?n = _ |- _ => destruct n; discriminate H
+  | H : _ = nf_up _ _ ?n |- _ => destruct n; discriminate H
+  end.
+
+Lemma nf_up_indV_inv s s' n i S m a :
+  nf_up s s' n = nfIndV i S m a -> ∑ s0, n = nfIndV i s0 m a /\ s' = S.
+Proof.
+  destruct n; cbn [nf_up]; intro h; try discriminate h.
+  injection h as -> -> -> ->. eexists; split; reflexivity.
+Qed.
+
+Definition nf_is_indV_pre (n : normal_form) : bool :=
+  match n with nfIndV _ _ _ _ => true | _ => false end.
+
+Lemma nf_up_nfUp_inv s s' n t t' m :
+  nf_up s s' n = nfUp t t' m -> (s = t /\ s' = t' /\ n = m) /\ nf_is_indV_pre n = false.
+Proof.
+  destruct n; cbn [nf_up]; intro h; try discriminate h.
+  all: injection h as -> -> <-; repeat split; reflexivity.
+Qed.
+
+Definition nf_is_indV (n : normal_form) : bool :=
+  match n with nfIndV _ _ _ _ => true | _ => false end.
 
 (** Universe expressions are compared modulo the ambient constraints, not
     as raw syntax. Otherwise even two equal universe expressions, or two
@@ -106,6 +196,16 @@ Fixpoint el_gen (eqf : normal_form -> normal_form -> bool)
             eqb r r' && eqb (relevance_of_sort sa) (relevance_of_sort sa')
               && eqb (relevance_of_sort sb) (relevance_of_sort sb')
               && el_gen eqf phi sa a sa' a' && el_gen eqf phi sb b sb' b'
+        | _ => false
+        end
+  | nfIndV i _ m a =>
+      (* Two nodes of a variance block with equal masked instances and
+         arguments are types of the same elements at any two sorts
+         ([conv_up_Ind], TO_REVIEW note 127). *)
+      fix go sy y :=
+        match y with
+        | nfUp s _ y' => go s y'
+        | nfIndV i' _ m' a' => eqb i i' && eqf m m' && eqf a a'
         | _ => false
         end
   | x =>
@@ -265,6 +365,11 @@ Fixpoint normal_form_eqb (phi : UnivConstraintSet.t) (x y : normal_form) : bool 
   | nfCons a b, nfCons a' b' => normal_form_eqb phi a a' && normal_form_eqb phi b b'
   | nfUp s s' a, nfUp t t' b =>
       normal_sort_eqb phi s t && normal_sort_eqb phi s' t' && normal_form_eqb phi a b
+  | nfIndV i s u a, nfIndV i' s' u' a' =>
+      eqb i i' && normal_sort_eqb phi s s' && normal_form_eqb phi u u'
+        && normal_form_eqb phi a a'
+  | nfEl s a, nfEl s' a' => el_gen (normal_form_eqb phi) phi s a s' a'
+  | nfElFam s a, nfElFam s' a' => el_gen (normal_form_eqb phi) phi s a s' a'
   | _, _ => false
   end.
 
@@ -323,7 +428,10 @@ Fixpoint nf_core_sort (s : sort) (n : normal_form) : sort :=
 (** The forms [el_gen] compares with [eqf] after erasing the lifts of the
     other side: neither a lift nor a product. *)
 Definition nf_el_core (x : normal_form) : bool :=
-  match x with nfUp _ _ _ | nfProd _ _ _ _ _ => false | _ => true end.
+  match x with
+  | nfUp _ _ _ | nfProd _ _ _ _ _ | nfIndV _ _ _ _ => false
+  | _ => true
+  end.
 
 Lemma nf_strip_up_not_up n s s' m : nf_strip_up n <> nfUp s s' m.
 Proof. induction n; cbn; try discriminate. exact IHn. Qed.
@@ -331,6 +439,12 @@ Proof. induction n; cbn; try discriminate. exact IHn. Qed.
 Lemma el_gen_up_r eqf phi sx x sy s s' y :
   el_gen eqf phi sx x sy (nfUp s s' y) = el_gen eqf phi sx x s y.
 Proof. induction x in sx, y |- *; cbn; try reflexivity. apply IHx. Qed.
+
+(** The form of a stuck lift is read by [el_gen] as its body at the inner
+    sort, on either side. *)
+Lemma el_gen_nf_up_l eqf phi sx s s' x :
+  el_gen eqf phi sx (nf_up s s' x) = el_gen eqf phi s x.
+Proof. destruct x; reflexivity. Qed.
 
 Lemma el_gen_strip_r eqf phi sx x sy y :
   el_gen eqf phi sx x sy y = el_gen eqf phi sx x (nf_core_sort sy y) (nf_strip_up y).
@@ -381,7 +495,36 @@ Proof.
   rw eqb_refl h1 h2 h3 h4. reflexivity.
 Qed.
 
+Lemma el_gen_indV_inv eqf phi sx i s m a sy y :
+  el_gen eqf phi sx (nfIndV i s m a) sy y = true ->
+  ∑ s' m' a', (nf_strip_up y = nfIndV i s' m' a') ×
+    (eqf m m' = true) × (eqf a a' = true).
+Proof.
+  induction y in sy |- *; cbn [el_gen nf_strip_up]; intro h; try discriminate.
+  - exact (IHy _ h).
+  - repeat match goal with h : (_ && _) = true |- _ =>
+      apply andb_true_iff in h; destruct h end.
+    match goal with h : eqb i _ = true |- _ => apply eqb_eq in h; subst end.
+    eexists _, _, _. repeat split; eassumption.
+Qed.
+
+Lemma el_gen_indV_intro eqf phi sx i s m a sy y s' m' a' :
+  nf_strip_up y = nfIndV i s' m' a' ->
+  eqf m m' = true -> eqf a a' = true ->
+  el_gen eqf phi sx (nfIndV i s m a) sy y = true.
+Proof.
+  intros e h1 h2. rw el_gen_strip_r e. cbn [el_gen].
+  rw eqb_refl h1 h2. reflexivity.
+Qed.
+
 (** Strictly equal forms at equal sorts compare equal up to lifts. *)
+Lemma el_gen_nf_up_r phi sx x sy s s' y :
+  normal_type_el_eqb phi sx x sy (nf_up s s' y) = normal_type_el_eqb phi sx x s y.
+Proof.
+  destruct y; cbn [nf_up]; try apply el_gen_up_r.
+  induction x in sx |- *; cbn; rewrite ?andb_false_r; try reflexivity. apply IHx.
+Qed.
+
 Lemma normal_form_eqb_el phi x : forall y sx sy,
   normal_form_eqb phi x y = true -> normal_sort_eqb phi sx sy = true ->
   normal_type_el_eqb phi sx x sy y = true.
@@ -402,6 +545,11 @@ Proof.
     apply andb_true_iff in h1; destruct h1 as [h1 _].
     cbn [el_gen]. rw el_gen_up_r.
     exact (IHx _ _ _ h2 h1).
+  - (* a variance node: the el comparison drops the sort *)
+    apply andb_true_iff in h; destruct h as [h e4].
+    apply andb_true_iff in h; destruct h as [h e3].
+    apply andb_true_iff in h; destruct h as [e1 _].
+    cbn [el_gen]. rw e1 e3 e4. reflexivity.
 Qed.
 
 Lemma branches_el_gen_of_eqb phi x : forall y sx sy,
@@ -466,6 +614,44 @@ Qed.
 
 Lemma normal_form_eqb_refl phi x : normal_form_eqb phi x x = true.
 Proof. exact (fst (normal_form_eqb_refl_both phi x)). Qed.
+
+(** Wrapping the sort entries keeps equal argument forms equal. *)
+Lemma el_arg_eqb phi u ty a b :
+  normal_form_eqb phi a b = true ->
+  normal_form_eqb phi (el_arg u ty a) (el_arg u ty b) = true.
+Proof.
+  intro h. destruct ty; try exact h.
+  - cbn [el_arg normal_form_eqb].
+    exact (normal_form_eqb_el _ _ _ _ _ h (normal_sort_eqb_refl _ _)).
+  - cbn [el_arg]. destruct ty1; try exact h. destruct ty2; try exact h.
+    destruct a, b; try exact h; try discriminate h.
+    cbn [normal_form_eqb] in h |- *.
+    repeat (apply andb_true_iff in h as [h ?]).
+    apply (normal_form_eqb_el _ _ _ _ _); [assumption|apply normal_sort_eqb_refl].
+Qed.
+
+Lemma el_args_eqb phi u tel n m :
+  normal_form_eqb phi n m = true ->
+  normal_form_eqb phi (el_args u tel n) (el_args u tel m) = true.
+Proof.
+  induction tel in n, m |- *; cbn [el_args]; [exact id|].
+  destruct n, m; cbn [normal_form_eqb]; try exact id; try discriminate.
+  intro h. apply andb_true_iff in h as [h1 h2].
+  apply andb_true_iff; split; [|exact (IHtel _ _ h2)].
+  exact (el_arg_eqb _ _ _ _ _ h1).
+Qed.
+
+Lemma nf_up_eqb phi s s' n m :
+  normal_form_eqb phi n m = true ->
+  normal_form_eqb phi (nf_up s s' n) (nf_up s s' m) = true.
+Proof.
+  intro h.
+  destruct n, m; cbn [nf_up normal_form_eqb] in h |- *; try discriminate h;
+    rewrite ?normal_sort_eqb_refl; cbn [andb]; try exact h.
+  repeat match goal with h : (_ && _) = true |- _ =>
+    apply andb_true_iff in h; destruct h end.
+  repeat (apply andb_true_iff; split); try assumption; try reflexivity.
+Qed.
 
 Lemma normal_type_el_eqb_up_r phi sx x sy s s' y :
   normal_type_el_eqb phi sx x sy (nfUp s s' y) = normal_type_el_eqb phi sx x s y.

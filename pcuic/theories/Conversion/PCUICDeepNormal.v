@@ -346,12 +346,26 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (nfProd na.(binder_relevance) sA sB nA nB) S)
 | dn_type_ind Γ i u args mdecl idecl S nargs :
     declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = None ->
     consistent_instance_ext Σ mdecl.(ind_universes) u -> wf_sort Σ S ->
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
     normal_derivation (nj_args Γ args
       (List.rev (ind_telescope mdecl idecl u)) nargs) ->
     normal_derivation (nj_type_whnf Γ (tInd i u args)
       (nfInd i (normal_instance u) nargs) S)
+(* A node of a variance block with movable arguments: irrelevant instance
+   positions are masked and a sort argument is recorded as a type
+   (TO_REVIEW note 127). *)
+| dn_type_indV Γ i u args mdecl idecl v S nargs :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u -> wf_sort Σ S ->
+    normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
+    normal_derivation (nj_args Γ args
+      (List.rev (ind_telescope mdecl idecl u)) nargs) ->
+    normal_derivation (nj_type_whnf Γ (tInd i u args)
+      (nfIndV i idecl.(ind_sort)@[u] (masked_instance v u)
+        (el_args u (ind_declared_telescope mdecl idecl) nargs)) S)
 | dn_type_neutral Γ A nA s A' nA' S :
     wf_sort Σ s ->
     (* The neutral stands at an inferred type [A'] of sort [S] whose normal
@@ -400,6 +414,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (nfProd na.(binder_relevance) sA sB nA nB) S)
 | dn_normal_ind Γ i u args mdecl idecl S U nargs :
     declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = None ->
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     normal_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
@@ -407,6 +422,20 @@ Inductive normal_derivation : normalization_judgment -> Type :=
       (List.rev (ind_telescope mdecl idecl u)) nargs) ->
     normal_derivation (nj_normal_whnf Γ (tInd i u args)
       (nfInd i (normal_instance u) nargs) (tSort S) (nfSort S) U)
+(* A node of a variance block with movable arguments: irrelevant instance
+   positions are masked and a sort argument is recorded as a type
+   (TO_REVIEW note 127). *)
+| dn_normal_indV Γ i u args mdecl idecl v S U nargs :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    normal_derivation (nj_type_whnf Γ (tSort S) (nfSort S) U) ->
+    normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
+    normal_derivation (nj_args Γ args
+      (List.rev (ind_telescope mdecl idecl u)) nargs) ->
+    normal_derivation (nj_normal_whnf Γ (tInd i u args)
+      (nfIndV i idecl.(ind_sort)@[u] (masked_instance v u)
+        (el_args u (ind_declared_telescope mdecl idecl) nargs)) (tSort S) (nfSort S) U)
 | dn_normal_construct Γ i k u args mdecl idecl cdecl v params
     nI s nargs nT sT :
     declared_constructor Σ (i, k) mdecl idecl cdecl ->
@@ -780,7 +809,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     normal_sort_eqb Σ s s' = false ->
     leq_sort (global_ext_constraints Σ) s s' ->
     normal_derivation (nj_type_whnf Γ A nA s) ->
-    normal_derivation (nj_type_whnf Γ (tUp s s' A) (nfUp s s' nA) S)
+    normal_derivation (nj_type_whnf Γ (tUp s s' A) (nf_up s s' nA) S)
 (* A stuck lift read as a term of a sort, as [dn_normal_ind]. *)
 | dn_normal_up Γ s s' A nA S U :
     wf_sort Σ S ->
@@ -791,7 +820,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     (* The lift is stuck, as for [dn_normal_at_up]. *)
     normal_derivation (nj_whnf Γ (tUp s s' A)) ->
     normal_derivation (nj_type_whnf Γ A nA s) ->
-    normal_derivation (nj_normal_whnf Γ (tUp s s' A) (nfUp s s' nA)
+    normal_derivation (nj_normal_whnf Γ (tUp s s' A) (nf_up s s' nA)
       (tSort S) (nfSort S) U)
 (* A term at a stuck lift is normalized at the lifted type. *)
 | dn_normal_at_up Γ t n s s' A nA S :
@@ -801,7 +830,7 @@ Inductive normal_derivation : normalization_judgment -> Type :=
     (* The lifted type is stuck (a whnf), so no redex hides under it. *)
     normal_derivation (nj_whnf Γ (tUp s s' A)) ->
     normal_derivation (nj_normal_whnf Γ t n A nA s) ->
-    normal_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nfUp s s' nA) S)
+    normal_derivation (nj_normal_whnf Γ t n (tUp s s' A) (nf_up s s' nA) S)
 (** The arity lift (TO_REVIEW notes 87 to 89, and 94 for the lazy push).
     The lift and the application are ordinary evaluation frames: the lifted
     function reduces in place, under the lift ([dn_step_upA]) and under the

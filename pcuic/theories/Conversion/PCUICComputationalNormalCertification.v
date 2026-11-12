@@ -328,11 +328,14 @@ Proof.
   all: depelim h; try (cbn in hel; discriminate hel);
     try match goal with H : _ = _ |- _ => discriminate H end;
     try match goal with H : nfSort _ = nfSort _ |- _ => injection H; intros; subst end;
-    try match goal with H : nfUp _ _ _ = nfUp _ _ _ |- _ => injection H; intros; subst end.
+    try match goal with H : nfUp _ _ _ = nf_up _ _ _ |- _ => symmetry in H end;
+    try match goal with H : nf_up _ _ _ = nfUp _ _ _ |- _ =>
+      destruct (nf_up_nfUp_inv _ _ _ _ _ _ H) as [[? [? ?]] _]; clear H; subst end.
   all: try (match goal with
     | H : C.certified_derivation Σ (nj_neutral _ _ _ _ _) |- _ =>
       pose proof (normal_derivation_neutral_nf _ _ H) as hf;
       cbn [neutral_nf_property neutral_nf] in hf; discriminate hf end).
+  all: try nf_up_absurd.
   all: try (cbn in hel; rw andb_false_r in hel; discriminate hel).
   - cbn in hel. apply andb_true_iff in hel. destruct hel as [_ hel].
     exact (typing_retype_sort_eqb wfΣ ws hel ht).
@@ -514,11 +517,20 @@ Proof.
     - exact (IHh1 _ (unlift_TypUniv hj)).2.
     - exact (IHh2 _ hB).2. }
   1:{ intros s0 ht.
-    pose proof (typing_retype_sort_eqb wfΣ w e (annotated_ind_node_sort wfΣ d ht)) as hS.
+    pose proof (typing_retype_sort_eqb wfΣ w e0 (annotated_ind_node_sort wfΣ d ht)) as hS.
     split; [exact hS|]. eapply C.dn_type_ind.
     - exact d.
-    - exact hS.
     - exact e.
+    - exact hS.
+    - exact e0.
+    - exact (IHh (certification_ind_args d ht)). }
+  1:{ intros s0 ht.
+    pose proof (typing_retype_sort_eqb wfΣ w e0 (annotated_ind_node_sort wfΣ d ht)) as hS.
+    split; [exact hS|]. eapply C.dn_type_indV.
+    - exact d.
+    - exact e.
+    - exact hS.
+    - exact e0.
     - exact (IHh (certification_ind_args d ht)). }
   1:{ intros s0 ht.
     destruct (IHh3 _ ht) as [htA' [hA'S hcert]].
@@ -564,9 +576,18 @@ Proof.
   1:{ intros hA ht.
     eapply C.dn_normal_ind.
     - exact d.
+    - exact e.
     - exact ht.
     - exact (IHh1 _ hA).2.
+    - exact e0.
+    - exact (IHh2 (certification_ind_args d ht)). }
+  1:{ intros hA ht.
+    eapply C.dn_normal_indV.
+    - exact d.
     - exact e.
+    - exact ht.
+    - exact (IHh1 _ hA).2.
+    - exact e0.
     - exact (IHh2 (certification_ind_args d ht)). }
   1:{ intros hA ht.
     pose proof (constructor_telescope_typing wfΣ d ht) as hc.

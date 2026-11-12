@@ -128,6 +128,9 @@ Fixpoint rename_nf (f : nat -> nat) (n : normal_form) {struct n} : normal_form :
         (rename_nf f a)
   | nfMfix r k rs t b => nfMfix r k rs (rename_nf f t) (rename_nf f b)
   | nfUp s s' a => nfUp s s' (rename_nf f a)
+  | nfIndV i s u a => nfIndV i s (rename_nf f u) (rename_nf f a)
+  | nfEl s a => nfEl s (rename_nf f a)
+  | nfElFam s a => nfElFam s (rename_nf (shiftn 1 f) a)
   | nfBranch ctx t b =>
       nfBranch
         ((fix rctx (l : normal_form) : normal_form :=
@@ -229,6 +232,9 @@ Fixpoint nf_size (n : normal_form) : nat :=
   | nfArg _ _ _ a b t => S (nf_size a + nf_size b + nf_size t)
   | nfCons a b => S (nf_size a + nf_size b)
   | nfUp _ _ a => S (nf_size a)
+  | nfIndV _ _ u a => S (nf_size u + nf_size a)
+  | nfEl _ a => S (nf_size a)
+  | nfElFam _ a => S (nf_size a)
   | _ => 1
   end.
 
@@ -562,7 +568,7 @@ Proof.
     all: try reflexivity.
     all: rw ?andb_false_l ?andb_false_r //. }
   split; [exact (main m)|split].
-  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity|idtac]; exact (main _)).
+  - destruct n; try (destruct m; [..|rw rename_nf_ctx_cons; cbn; reflexivity|idtac|idtac|idtac|idtac]; exact (main _)).
     destruct m; try (rw rename_nf_ctx_cons; cbn; reflexivity).
     rw !rename_nf_ctx_cons. cbn [normal_form_eqb nf_size] in hn |- *.
     destruct (Nat.eq_dec (nf_len n2) (nf_len m2)) as [e|ne].
@@ -601,9 +607,20 @@ Proof.
             reflexivity.
           * exfalso. exact (hnu _ _ _ eq_refl).
         + cbn [rename_nf el_gen nf_size] in hn |- *.
-          exact (snd (snd (snd (IH n ltac:(lia) f m hf))) _ _). }
+          exact (snd (snd (snd (IH n ltac:(lia) f m hf))) _ _).
+        + rw (el_gen_strip_r _ phi sn _ sm m) (el_gen_strip_r _ phi sn _ sm (rename_nf f m)).
+          rw -rename_nf_strip_up rename_nf_core_sort.
+          pose proof (nf_strip_up_not_up m) as hnu.
+          destruct (nf_strip_up m); cbn [rename_nf el_gen]; try reflexivity.
+          * exfalso. exact (hnu _ _ _ eq_refl).
+          * cbn [nf_size] in hn.
+            repeat match goal with
+            | |- context [normal_form_eqb ?ph (rename_nf ?g ?x) (rename_nf ?g ?y)] =>
+                rw (fst (IH x ltac:(lia) g y ltac:(auto)))
+            end.
+            reflexivity. }
     intro j.
-    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity|idtac]; exact (main _)).
+    destruct n; try (destruct m; [..|rw rename_nf_mfix_cons; cbn; reflexivity|idtac|idtac|idtac|idtac]; exact (main _)).
     destruct m; try (rw rename_nf_mfix_cons; cbn; reflexivity).
     rw !rename_nf_mfix_cons. cbn [normal_form_eqb nf_size] in hn |- *.
     rw (fst (snd (snd (IH n2 ltac:(lia) f m2 hf))) j). f_equal.
@@ -835,6 +852,33 @@ End RenamingHypothesis.
 Lemma rename_nf_normal_instance f u :
   rename_nf f (normal_instance u) = normal_instance u.
 Proof. induction u; cbn; congruence. Qed.
+
+Lemma rename_nf_masked_instance f v u :
+  rename_nf f (masked_instance v u) = masked_instance v u.
+Proof.
+  induction u in v |- *; cbn; [reflexivity|].
+  destruct v as [|[] v]; cbn; now rewrite IHu.
+Qed.
+
+Lemma rename_nf_el_arg f u ty a :
+  rename_nf f (el_arg u ty a) = el_arg u ty (rename_nf f a).
+Proof.
+  destruct ty; try reflexivity. cbn [el_arg].
+  destruct ty1; try reflexivity. destruct ty2; try reflexivity.
+  destruct a; cbn [rename_nf]; reflexivity.
+Qed.
+
+Lemma rename_nf_el_args f u tel n :
+  rename_nf f (el_args u tel n) = el_args u tel (rename_nf f n).
+Proof.
+  induction tel in n |- *; cbn [el_args]; [destruct n; reflexivity|].
+  destruct n; try reflexivity.
+  cbn [rename_nf el_args]. rewrite IHtel. rewrite rename_nf_el_arg. reflexivity.
+Qed.
+
+Lemma rename_nf_nf_up f s s' n :
+  rename_nf f (nf_up s s' n) = nf_up s s' (rename_nf f n).
+Proof. destruct n; reflexivity. Qed.
 
 End AbstractPositivity.
 

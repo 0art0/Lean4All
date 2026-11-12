@@ -23,7 +23,9 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
   PCUICAnnotatedTypingBoundary PCUICSubstitution PCUICSubslet PCUICTelescopeWf PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalForms PCUICNormalSyntax PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalSound.
+  PCUICNormalInjectivity PCUICNormalSound PCUICIndCommutation PCUICIndMovable.
+From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
+From MetaRocq.PCUIC Require Import PCUICContextSubst PCUICCtxInst.
 From Stdlib Require Import ssreflect ssrbool.
 
 Import TypingCertificates.
@@ -168,6 +170,295 @@ Proof.
   - apply dn_whnf_up_sort; assumption.
 Qed.
 
+Lemma chain_retype {Γ X Y t} : Chain Σ Γ X Y -> typing Σ Γ t X -> typing Σ Γ t Y.
+Proof. intros ch h. exact (type_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) t h). Qed.
+
+(** ** Agreement of the arguments of two nodes of a cumulative block
+
+    [args_chain] (TO_REVIEW note 128) is transitive, and the conversion of
+    two argument lists along the telescope at one instance gives it. *)
+Lemma cmp_variance_trans v u u' u'' :
+  cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+  cmp_universe_instance_variance (eq_universe Σ) v u' u'' ->
+  cmp_universe_instance_variance (eq_universe Σ) v u u''.
+Proof.
+  unfold cmp_universe_instance_variance.
+  intro h. induction h in u'' |- *; intro h'; depelim h'; constructor; [|eauto].
+  match goal with |- cmp_universe_variance _ ?x _ _ => destruct x end;
+    cbn in *; auto; etransitivity; eassumption.
+Qed.
+
+Lemma cmp_variance_of_eq v u u' :
+  #|v| = #|u| -> cmp_universe_instance (eq_universe Σ) u u' ->
+  cmp_universe_instance_variance (eq_universe Σ) v u u'.
+Proof.
+  unfold cmp_universe_instance, cmp_universe_instance_variance.
+  intros hl h. induction h in v, hl |- *; destruct v; cbn in hl; try discriminate;
+    constructor.
+  - match goal with |- cmp_universe_variance _ ?x _ _ => destruct x end; cbn; auto.
+  - apply IHh. lia.
+Qed.
+
+Lemma entry_chain_closed Γ u u' s s' ty a a' :
+  closedn 0 ty -> (forall l, ty <> tSort l) ->
+  entry_chain Σ Γ u u' s s' ty a a' =
+  (forall T, typing Σ Γ a T -> conv Γ a a' T).
+Proof.
+  intros hc hn. destruct ty; try reflexivity.
+  - exfalso. eapply hn. reflexivity.
+  - destruct ty1; try reflexivity. cbn in hc. discriminate hc.
+Qed.
+
+Lemma args_chain_trans {Γ} u u' u'' tel : forall pre s s' s'' args args' args'',
+  movable_tel pre tel = true ->
+  (forall j l, nth_error pre j = Some (tSort l) ->
+     Chain Σ Γ (nth j s (tRel 0)) (nth j s' (tRel 0))) ->
+  args_chain Σ Γ u u' s s' tel args args' ->
+  args_chain Σ Γ u' u'' s' s'' tel args' args'' ->
+  args_chain Σ Γ u u'' s s'' tel args args''.
+Proof.
+  induction tel as [|d tel ih]; intros pre s s' s'' args args' args'' hm hinv h1 h2.
+  - depelim h1. depelim h2. constructor.
+  - destruct d as [na [b|] ty sd]; cbn in hm; [discriminate|].
+    apply andb_true_iff in hm as [hd hm]. apply andb_true_iff in hd as [hd hso].
+    depelim h1. depelim h2.
+    match goal with
+    | e1 : entry_chain _ _ u u' _ _ _ _ _, e2 : entry_chain _ _ u' u'' _ _ _ _ _ |- _ =>
+        rename e1 into ea; rename e2 into eb end.
+    cbn [decl_type] in ea, eb.
+    constructor.
+    + cbn [decl_type].
+      destruct (entry_movable_inv _ _ hd)
+        as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] [hra hns]]].
+      * cbn in ea, eb |- *. exact (chain_trans ea eb).
+      * cbn in ea, eb |- *. intros T hT.
+        refine (conv_trans (ea T hT) (eb T _)).
+        exact (conv_typing wfΣ _ _ _ _ (ea T hT)).2.
+      * cbn in ea, eb |- *. intros x hx.
+        refine (chain_trans (ea x hx) (eb x _)).
+        exact (chain_retype (hinv j lA hj) hx).
+      * rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns) in ea.
+        rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns) in eb.
+        rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns).
+        intros T hT.
+        refine (conv_trans (ea T hT) (eb T _)).
+        exact (conv_typing wfΣ _ _ _ _ (ea T hT)).2.
+    + eapply (ih (ty :: pre)); [exact hm| |eassumption|eassumption].
+      intros [|j] l hj; cbn in hj |- *.
+      * injection hj as ->. exact ea.
+      * exact (hinv j l hj).
+Qed.
+
+Lemma args_chain_of_conv {Γ} u u' tel : forall pre s s' args args',
+  movable_tel pre tel = true ->
+  #|s| = #|pre| -> #|s'| = #|pre| ->
+  (forall l : sort, eq_sort Σ (subst_instance_sort u l) (subst_instance_sort u' l)) ->
+  All (fun d => forall l, PCUICAst.arity_concl (decl_type d) = Some l ->
+    wf_sort Σ (subst_instance_sort u' l)) tel ->
+  (forall j l, nth_error pre j = Some (tSort l) ->
+     wf_sort Σ (subst_instance_sort u' l) ×
+     conv Γ (nth j s (tRel 0)) (nth j s' (tRel 0)) (tSort (subst_instance_sort u l))) ->
+  conv_ctx_inst (fun Δ t w T => conv Δ t w T) Γ args args'
+    (subst_telescope s 0 (subst_instance u tel)) ->
+  args_chain Σ Γ u u' s s' tel args args'.
+Proof.
+  induction tel as [|d tel ih]; intros pre s s' args args' hm hl hl' heq hwf hinv hc.
+  - cbn in hc. depelim hc. constructor.
+  - destruct d as [na [b|] ty sd]; cbn in hm; [discriminate|].
+    apply andb_true_iff in hm as [hd hm]. apply andb_true_iff in hd as [hd hso].
+    depelim hwf.
+    match goal with H : forall l0, PCUICAst.arity_concl _ = Some l0 -> _ |- _ =>
+      rename H into hw0 end.
+    cbn [decl_type] in hw0.
+    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hc. cbn in hc.
+    depelim hc.
+    rewrite -(subst_app_telescope [_] s 0) in hc.
+    match goal with c : convSpec0 _ _ _ _ _ _ |- _ => rename c into ce end.
+    constructor.
+    + cbn [decl_type].
+      destruct (entry_movable_inv _ _ hd)
+        as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] [hra hns]]].
+      * cbn. eapply chain_cons; [|apply chain_nil]. eexists. exact ce.
+      * cbn. intros T hT. exact (conversion_retype wfΣ ce hT).
+      * destruct (hinv j lA hj) as [wA cX].
+        assert (hx : nth_error s j = Some (nth j s (tRel 0))).
+        { apply nth_error_nth'. rewrite hl. exact (nth_error_Some_length hj). }
+        pose proof ce as ce'.
+        change (conv Γ i i' (tProd na' (subst_instance_sort u lA)
+          (subst_instance_sort u (Sort.super l)) (subst0 s (tRel j))
+          (tSort (subst_instance_sort u l)))) in ce'.
+        rewrite (subst0_rel_nth _ _ _ hx) in ce'.
+        cbn. intros x hxT.
+        pose proof (conv_typing wfΣ _ _ _ _ ce').1 as hi.
+        destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary hi) as [sP hP].
+        destruct (PCUICAlphaAdmissible.inversion_tProd hP) as [hj1 hB].
+        pose proof (hw0 l eq_refl) as wl.
+        eapply chain_cons; [|apply chain_nil].
+        exists (subst_instance_sort u l).
+        match goal with |- convSpec0 _ _ _ ?a ?b _ =>
+          change (conv Γ a b ((tSort (subst_instance_sort u l)) {0 := x})) end.
+        eapply conv_App.
+        -- reflexivity.
+        -- apply heq.
+        -- exact wA.
+        -- apply heq.
+        -- rewrite subst_instance_sort_super. apply wf_sort_super. exact wl.
+        -- exact hj1.
+        -- exact cX.
+        -- rewrite !subst_instance_sort_super.
+           eapply conv_Sym. eapply conv_Sort.
+           ++ exact (typing_wf_local hB).
+           ++ exact wl.
+           ++ exact (sort_typing_wf_sort _ _ _ hB).
+           ++ symmetry. apply heq.
+        -- exact ce'.
+        -- exact (conv_Refl typing Σ Γ _ _ hxT).
+      * rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns).
+        intros T hT. exact (conversion_retype wfΣ ce hT).
+    + apply (ih (ty :: pre) (i :: s) (i' :: s') _ _ hm);
+        [cbn; lia|cbn; lia|exact heq|assumption| |exact hc].
+      intros [|j] l hj; cbn in hj |- *.
+      * injection hj as ->. split; [exact (hw0 l eq_refl)|exact ce].
+      * exact (hinv j l hj).
+Qed.
+
+Lemma lift_pair_cores i u args i' u' args' A B :
+  lift_pair (tInd i u args) (tInd i' u' args') A B ->
+  (lift_core A = tInd i u args) × (lift_core B = tInd i' u' args').
+Proof. intro h; destruct h; split; reflexivity. Qed.
+
+Lemma ind_var_movable mdecl idecl v :
+  ind_var mdecl idecl = Some v ->
+  (ind_movable mdecl idecl = true) × (mdecl.(ind_variance) = Some v).
+Proof.
+  unfold ind_var. destruct (ind_movable mdecl idecl); [|discriminate].
+  intro h. split; [reflexivity|exact h].
+Qed.
+
+Lemma whnf_lift_core {Γ W} :
+  whnf Σ Γ W -> whnf Σ Γ (lift_core W) × (is_up (lift_core W) = false).
+Proof.
+  destruct W; cbn [lift_core]; intro h; try (split; [exact h|reflexivity]).
+  exact (certified_whnf_up_body Σ Γ _ _ _ h).
+Qed.
+
+Local Ltac merge_decl :=
+  match goal with
+  | h1 : declared_inductive _ ?i ?m ?d, h2 : declared_inductive _ ?i ?m' ?d' |- _ =>
+      let a := fresh in let b := fresh in
+      pose proof h1 as a; pose proof h2 as b;
+      unshelve eapply declared_inductive_to_gen in a, b; tea;
+      destruct (PCUICGlobalEnv.declared_inductive_inj a b) as [? ?]; subst; clear a b
+  end.
+
+Lemma ind_chain_of_ctx_inst {Γ i u u' args args' mdecl idecl v} :
+  wf_local Σ Γ ->
+  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u ->
+  consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+  cmp_universe_instance (eq_universe Σ) u u' ->
+  conv_ctx_inst (fun Δ t w T => conv Δ t w T) Γ args args'
+    (List.rev (ind_telescope mdecl idecl u)) ->
+  cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+  ind_args_chain Σ Γ mdecl idecl u u' args args'.
+Proof.
+  intros wfΓ hd hv cu cu' hu hc.
+  destruct (ind_var_movable _ _ _ hv) as [hm hvar].
+  split.
+  - apply cmp_variance_of_eq; [|exact hu].
+    eapply declared_variance_length; eassumption.
+  - unfold ind_args_chain.
+    eapply (args_chain_of_conv u u' _ [] [] []);
+      [exact hm|reflexivity|reflexivity| | | |].
+    + intro l. exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ l u u' hu).
+    + eapply ind_tel_sort_entries; eassumption.
+    + intros j l hj. destruct j; discriminate hj.
+    + unfold ind_telescope in hc.
+      rewrite PCUICUnivSubst.rev_subst_instance in hc.
+      rewrite subst_telescope_empty. exact hc.
+Unshelve. all: exact wfΣ.
+Qed.
+
+Lemma var_step_left {Γ A B S i u args mdecl idecl v} :
+  whnf Σ Γ A -> whnf Σ Γ B -> conv Γ A B (tSort S) ->
+  A = tInd i u args ->
+  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  ∑ u' args', (lift_core B = tInd i u' args') ×
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+    ind_args_chain Σ Γ mdecl idecl u u' args args'.
+Proof.
+  intros hA hB hc eA hd hv.
+  pose proof (conv_typing wfΣ Γ _ _ _ hc) as [tA tB].
+  pose proof (hInj Γ _ _ S S S hA hB tA tB hc) as ag.
+  destruct ag; try discriminate eA.
+  - injection eA as e1 e2 e3; subst. merge_decl.
+    eexists _, _. split; [reflexivity|].
+    eapply ind_chain_of_ctx_inst; try eassumption.
+    exact (typing_wf_local tA).
+  - exfalso. subst. eapply deep_whne_not_ind. eassumption.
+  - match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eA.
+    all: injection eA as e1 e2 e3; subst; merge_decl.
+    all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+           assert (a = b) by congruence; subst end.
+    all: eexists _, _; split; [reflexivity|split; assumption].
+Qed.
+
+Lemma var_step_right {Γ A B S i u' args' mdecl idecl v} :
+  whnf Σ Γ A -> whnf Σ Γ B -> conv Γ A B (tSort S) -> is_up A = false ->
+  B = tInd i u' args' ->
+  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  ∑ u args, (A = tInd i u args) ×
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+    ind_args_chain Σ Γ mdecl idecl u u' args args'.
+Proof.
+  intros hA hB hc hup eB hd hv.
+  pose proof (conv_typing wfΣ Γ _ _ _ hc) as [tA tB].
+  pose proof (hInj Γ _ _ S S S hA hB tA tB hc) as ag.
+  destruct ag; try discriminate eB.
+  - injection eB as e1 e2 e3; subst. merge_decl.
+    eexists _, _. split; [reflexivity|].
+    eapply ind_chain_of_ctx_inst; try eassumption.
+    exact (typing_wf_local tA).
+  - exfalso. subst. eapply deep_whne_not_ind. eassumption.
+  - match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eB;
+      try discriminate hup.
+    all: injection eB as e1 e2 e3; subst; merge_decl.
+    all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+           assert (a = b) by congruence; subst end.
+    all: eexists _, _; split; [reflexivity|split; assumption].
+Qed.
+
+Lemma var_step {Γ T T' S i u args mdecl idecl v} :
+  whnf Σ Γ T -> whnf Σ Γ T' -> conv Γ T T' (tSort S) ->
+  lift_core T = tInd i u args ->
+  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+  ∑ u' args', (lift_core T' = tInd i u' args') ×
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+    ind_args_chain Σ Γ mdecl idecl u u' args args'.
+Proof.
+  intros hT hT' hc e hd hv.
+  destruct T; cbn [lift_core] in e; try discriminate e.
+  2: exact (var_step_left hT hT' hc e hd hv).
+  - subst T.
+    pose proof (conv_typing wfΣ Γ _ _ _ hc) as [tT tT'].
+    pose proof (hInj Γ _ _ S S S hT hT' tT tT' hc) as ag.
+    remember (tUp s s' (tInd i u args)) as A eqn:eA.
+    destruct ag; try discriminate eA.
+    + exfalso. subst. eapply certified_whne_not_up. eassumption.
+    + injection eA as e1 e2 e3; subst.
+      match goal with H : sconv _ _ _ _ _ |- _ => destruct H as [tA [tA' cA]] end.
+      destruct (certified_whnf_up_body Σ Γ _ _ _ hT) as [wA _].
+      destruct (certified_whnf_up_body Σ Γ _ _ _ hT') as [wA' upA'].
+      destruct (var_step_left wA wA' cA eq_refl hd hv) as (u' & args' & e' & r).
+      exists u', args'. split; [|exact r]. cbn [lift_core].
+      destruct A'; cbn in e', upA' |- *; try discriminate; exact e'.
+    + match goal with l : lift_pair _ _ _ _ |- _ => destruct l end; try discriminate eA.
+      all: injection eA as e1 e2 e3; subst; merge_decl.
+      all: match goal with h1 : ind_var ?m ?d = Some ?a, h2 : ind_var ?m ?d = Some ?b |- _ =>
+             assert (a = b) by congruence; subst end.
+      all: eexists _, _; split; [reflexivity|split; assumption].
+Qed.
+
 (** ** Agreement up to lifts *)
 Inductive lagree (Γ : context) : term -> term -> Type :=
 | lagree_prod na sA sB A B na' sA' sB' A' B' :
@@ -178,10 +469,15 @@ Inductive lagree (Γ : context) : term -> term -> Type :=
 | lagree_core T U r :
     is_prod T = false -> is_prod U = false ->
     conv Γ (lift_core T) (lift_core U) (tSort r) ->
+    lagree Γ T U
+(* Two nodes of a movable cumulative block, each possibly under a lift:
+   they need not convert at one sort (TO_REVIEW note 128). *)
+| lagree_var T U i u u' args args' mdecl idecl v :
+    lift_core T = tInd i u args -> lift_core U = tInd i u' args' ->
+    declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+    ind_args_chain Σ Γ mdecl idecl u u' args args' ->
     lagree Γ T U.
-
-Lemma chain_retype {Γ X Y t} : Chain Σ Γ X Y -> typing Σ Γ t X -> typing Σ Γ t Y.
-Proof. intros ch h. exact (type_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) t h). Qed.
 
 Lemma lagree_refl {Γ W s} : typing Σ Γ W (tSort s) -> lagree Γ W W.
 Proof.
@@ -201,9 +497,10 @@ Lemma lagree_same_core {Γ W0 W V} :
   is_prod W = false -> is_prod V = false -> lift_core W = lift_core V ->
   lagree Γ W0 W -> lagree Γ W0 V.
 Proof.
-  intros pW pV e la. depelim la; [discriminate|].
-  eapply lagree_core with (r := r); [assumption|assumption|].
-  rewrite <- e. assumption.
+  intros pW pV e la. depelim la; [discriminate| |].
+  - eapply lagree_core with (r := r); [assumption|assumption|].
+    rewrite <- e. assumption.
+  - eapply lagree_var; [eassumption|rewrite <- e; eassumption|eassumption..].
 Qed.
 
 (** A chain under a binder substitutes along a term of the binder's type. *)
@@ -227,18 +524,31 @@ Qed.
 (** (E1) Agreement moves along one conversion between weak-head normal
     forms.  This is the only use of Property 1. *)
 Lemma lagree_conv {Γ W0 T T' S} :
+  whnf Σ Γ W0 ->
   lagree Γ W0 T -> whnf Σ Γ T -> whnf Σ Γ T' -> conv Γ T T' (tSort S) ->
   lagree Γ W0 T'.
 Proof.
-  intros la hT hT' hc.
+  intros hW0 la hT hT' hc.
+  assert (hvar : forall i u0 u args0 args mdecl idecl v,
+    lift_core W0 = tInd i u0 args0 -> lift_core T = tInd i u args ->
+    declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+    cmp_universe_instance_variance (eq_universe Σ) v u0 u ->
+    ind_args_chain Σ Γ mdecl idecl u0 u args0 args -> lagree Γ W0 T').
+  { intros i u0 u args0 args mdecl idecl v e0 e hd hv hcmp hch.
+    destruct (var_step hT hT' hc e hd hv) as (u' & args' & e' & hcmp' & hch').
+    eapply lagree_var; [exact e0|exact e'|exact hd|exact hv
+      |exact (cmp_variance_trans _ _ _ _ hcmp hcmp')|].
+    destruct (ind_var_movable _ _ _ hv) as [hm _].
+    eapply (args_chain_trans _ _ _ _ [] [] [] []); [exact hm| |exact hch|exact hch'].
+    intros j l hj. destruct j; discriminate hj. }
   pose proof (conv_typing wfΣ Γ  _ _ _ hc) as [tT tT'].
   pose proof (hInj Γ  T T' S S S hT hT' tT tT' hc) as ag.
   Ltac core_close hc :=
     eapply lagree_core; [assumption|reflexivity|];
     match goal with H : conv _ (lift_core _) _ _ |- _ => exact (conv_comp H hc) end.
   depelim ag.
-  - depelim la. core_close hc.
-  - depelim la; [|discriminate].
+  - depelim la; try solve [eapply hvar; eassumption]. core_close hc.
+  - depelim la; try solve [eapply hvar; eassumption]; [|discriminate].
     match goal with
     | H : Chain  _ _ _ _ |- _ => pose proof (H) as cB
     end.
@@ -252,8 +562,8 @@ Proof.
       pose proof (chain_retype hd ha) as haA;
       exact (chain_trans (hcod a ha) (chain_substitution_0 haA cB))
     end.
-  - depelim la. core_close hc.
-  - depelim la.
+  - depelim la; try solve [eapply hvar; eassumption]. core_close hc.
+  - depelim la; try solve [eapply hvar; eassumption].
     + exfalso. eapply certified_whne_not_prod. eassumption.
     + match goal with
       | w : whne _ _ ?X, w' : whne _ _ ?Y, H : conv _ (lift_core _) (lift_core ?X) _ |- lagree _ _ ?Y =>
@@ -262,9 +572,21 @@ Proof.
         exact (conv_comp H hc)
       end.
   - match goal with H : sconv _ _ _ _ _ |- _ => destruct H as [_ [_ cA]] end.
-    depelim la.
+    depelim la; try solve [eapply hvar; eassumption].
     eapply lagree_core; [assumption|reflexivity|].
     match goal with H : conv _ (lift_core _) _ _ |- _ => exact (conv_comp H cA) end.
+  - (* two nodes of a cumulative block *)
+    match goal with l : lift_pair _ _ _ _ |- _ =>
+      destruct (lift_pair_cores _ _ _ _ _ _ _ _ l) as [eT eT'] end.
+    depelim la; try solve [eapply hvar; eassumption].
+    + cbn in eT. discriminate eT.
+    + match goal with H : conv _ (lift_core _) (lift_core _) _ |- _ => rename H into cc end.
+      rewrite eT in cc.
+      destruct (whnf_lift_core hW0) as [w0 up0].
+      destruct (whnf_lift_core hT) as [wI _]. rewrite eT in wI.
+      match goal with hd : declared_inductive _ _ _ _, hv : ind_var _ _ = Some _ |- _ =>
+        destruct (var_step_right w0 wI cc up0 eq_refl hd hv) as (uW & argsW & eW & hcmpW & hchW);
+        exact (hvar _ _ _ _ _ _ _ _ eW eT hd hv hcmpW hchW) end.
 Qed.
 
 Lemma conv_refl_sort {Γ W s} : typing Σ Γ W (tSort s) -> conv Γ W W (tSort s).
@@ -291,61 +613,20 @@ Proof.
     refine (conv_trans up _).
     exact (conv_up_refl typing Σ Γ  _ _ _ hW ws'
       (proj1 (normal_sort_eqb_spec _ _ _) e)). }
-  pose proof (hInj Γ  W W s1 s1 s1 hw hw hW hW (conv_refl_sort hW)) as ag.
-  depelim ag.
-  - (* sort *)
-    exists (tUp s1 s' (tSort s)).
-    refine (dn_whnf_up_sort _ _ _ _ _ e, (up, (_, _))).
-    all: intros W0 la; refine (lagree_same_core _ _ _ la); reflexivity.
-  - (* product *)
-    cbn in idx.
-    pose proof (proj1 (normal_sort_eqb_spec _ _ _) idx) as eqp.
-    assert (lp : leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s').
-    { etransitivity; [|exact l]. apply eq_leq_sort. symmetry. exact eqp. }
-    pose proof (fst (sort_of_product_up _ _ _ _ lp)) as lB.
-    pose proof (inversion_Prod_codom hW) as hB.
-    pose proof (annotated_prod_decl hW) as hdA.
-    pose proof (conv_boundary_vass_typ hdA) as hA.
-    assert (wp : wf_sort Σ (Sort.sort_of_product sA sB)).
-    { exact (wf_sort_product (typing_wf_sort wfΣ hA) (typing_wf_sort wfΣ hB)). }
-    exists (tProd na sA s' A (tUp sB s' B)).
-    refine (dn_whnf_prod _ _ _ _ _ _ _, (_, (_, _))).
-    + refine (conv_trans up (conv_trans _ _)).
-      * exact (conv_Up typing Σ Γ  _ _ _ _ _ _ ws1 ws' wp ws'
-          eqp ltac:(reflexivity) l lp (conv_refl_sort hW)).
-      * exact (conv_up_Prod typing Σ Γ  _ _ _ _ _ _ hdA hB ws' lp).
-    + intros W0 la. depelim la; [|discriminate].
-      match goal with
-      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
-        eapply lagree_prod; [assumption|exact hd|];
-        intros a ha;
-        pose proof (chain_retype hd ha) as haA;
-        pose proof (substitution0 hB haA) as hBa; cbn in hBa;
-        refine (chain_trans (hcod a ha) (chain_raise hBa ws' lB _)); constructor
-      end.
-    + intros W0 la. depelim la; [|discriminate].
-      match goal with
-      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
-        eapply lagree_prod; [assumption|exact hd|];
-        intros a ha;
-        pose proof (chain_retype hd ha) as haA;
-        pose proof (substitution0 hB haA) as hBa; cbn in hBa;
-        refine (chain_trans (hcod a ha) (chain_lower hBa ws' lB _)); constructor
-      end.
-  - (* inductive *)
+  assert (indcase : forall i u args, W = tInd i u args ->
+    ∑ V, whnf Σ Γ V × conv Γ (tUp s1 s' Z) V (tSort s') ×
+      (forall W0, lagree Γ W0 W -> lagree Γ W0 V) ×
+      (forall W0, lagree Γ W0 V -> lagree Γ W0 W)).
+  { intros i u args ->.
     exists (tUp s1 s' (tInd i u args)).
     refine (dn_whnf_up_ind _ _ _ _ _ _ _ e, (up, (_, _))).
     all: intros W0 la; refine (lagree_same_core _ _ _ la); reflexivity.
-  - (* neutral *)
-    lazymatch goal with hw : whnf _ _ ?W, w : whne _ _ ?W |- _ =>
-      exists (tUp s1 s' W); rename w into wne end.
-    refine (dn_whnf_up_ne _ _ _ _ _ e wne, (up, (_, _))).
-    + intros W0 la. refine (lagree_same_core (whne_not_prod wne) _ _ la);
-      [reflexivity|exact (whne_core wne)].
-    + intros W0 la. refine (lagree_same_core _ (whne_not_prod wne) _ la);
-      [reflexivity|exact (eq_sym (whne_core wne))].
-  - (* lift *)
-    rename s into a, s'0 into b, A into R.
+  }
+  assert (upcase : forall a b R, W = tUp a b R ->
+    ∑ V, whnf Σ Γ V × conv Γ (tUp s1 s' Z) V (tSort s') ×
+      (forall W0, lagree Γ W0 W -> lagree Γ W0 V) ×
+      (forall W0, lagree Γ W0 V -> lagree Γ W0 W)).
+  { intros a b R ->.
     cbn in idx.
     pose proof (proj1 (normal_sort_eqb_spec _ _ _) idx) as eq1b.
     destruct (inversion_tUp hW) as [hR [wb lab]].
@@ -369,6 +650,64 @@ Proof.
       * intros W0 la. refine (lagree_same_core pR _ _ la); [reflexivity|exact cR].
     + exists (tUp a s' R). refine (whnf_up_retarget hw e2, (c1, (_, _))).
       all: intros W0 la; refine (lagree_same_core _ _ _ la); reflexivity.
+  }
+  pose proof (hInj Γ  W W s1 s1 s1 hw hw hW hW (conv_refl_sort hW)) as ag.
+  depelim ag.
+  - (* sort *)
+    exists (tUp s1 s' (tSort s)).
+    refine (dn_whnf_up_sort _ _ _ _ _ e, (up, (_, _))).
+    all: intros W0 la; refine (lagree_same_core _ _ _ la); reflexivity.
+  - (* product *)
+    cbn in idx.
+    pose proof (proj1 (normal_sort_eqb_spec _ _ _) idx) as eqp.
+    assert (lp : leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s').
+    { etransitivity; [|exact l]. apply eq_leq_sort. symmetry. exact eqp. }
+    pose proof (fst (sort_of_product_up _ _ _ _ lp)) as lB.
+    pose proof (inversion_Prod_codom hW) as hB.
+    pose proof (annotated_prod_decl hW) as hdA.
+    pose proof (conv_boundary_vass_typ hdA) as hA.
+    assert (wp : wf_sort Σ (Sort.sort_of_product sA sB)).
+    { exact (wf_sort_product (typing_wf_sort wfΣ hA) (typing_wf_sort wfΣ hB)). }
+    exists (tProd na sA s' A (tUp sB s' B)).
+    refine (dn_whnf_prod _ _ _ _ _ _ _, (_, (_, _))).
+    + refine (conv_trans up (conv_trans _ _)).
+      * exact (conv_Up typing Σ Γ  _ _ _ _ _ _ ws1 ws' wp ws'
+          eqp ltac:(reflexivity) l lp (conv_refl_sort hW)).
+      * exact (conv_up_Prod typing Σ Γ  _ _ _ _ _ _ hdA hB ws' lp).
+    + intros W0 la. depelim la; [|discriminate|discriminate].
+      match goal with
+      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
+        eapply lagree_prod; [assumption|exact hd|];
+        intros a ha;
+        pose proof (chain_retype hd ha) as haA;
+        pose proof (substitution0 hB haA) as hBa; cbn in hBa;
+        refine (chain_trans (hcod a ha) (chain_raise hBa ws' lB _)); constructor
+      end.
+    + intros W0 la. depelim la; [|discriminate|discriminate].
+      match goal with
+      | hd : Chain _ _ _ _, hcod : forall a, _ -> Chain _ _ _ _ |- _ =>
+        eapply lagree_prod; [assumption|exact hd|];
+        intros a ha;
+        pose proof (chain_retype hd ha) as haA;
+        pose proof (substitution0 hB haA) as hBa; cbn in hBa;
+        refine (chain_trans (hcod a ha) (chain_lower hBa ws' lB _)); constructor
+      end.
+  - (* inductive *)
+    exact (indcase _ _ _ eq_refl).
+  - (* neutral *)
+    lazymatch goal with hw : whnf _ _ ?W, w : whne _ _ ?W |- _ =>
+      exists (tUp s1 s' W); rename w into wne end.
+    refine (dn_whnf_up_ne _ _ _ _ _ e wne, (up, (_, _))).
+    + intros W0 la. refine (lagree_same_core (whne_not_prod wne) _ _ la);
+      [reflexivity|exact (whne_core wne)].
+    + intros W0 la. refine (lagree_same_core _ (whne_not_prod wne) _ la);
+      [reflexivity|exact (eq_sym (whne_core wne))].
+  - (* lift *)
+    exact (upcase _ _ _ eq_refl).
+  - (* two nodes of a cumulative block *)
+    match goal with l : lift_pair _ _ _ _ |- _ => inversion l; subst end.
+    + exact (indcase _ _ _ eq_refl).
+    + exact (upcase _ _ _ eq_refl).
 Qed.
 
 (** ** The collapse
@@ -378,22 +717,23 @@ Qed.
     lower step reads the lift through [lift_whnf] and moves the agreement
     once through [lagree_conv]. *)
 Theorem chain_collapse {Γ X Z} (ch : Chain Σ Γ X Z) :
-  forall W0 T0 r0, whnf Σ Γ T0 -> conv Γ X T0 (tSort r0) -> lagree Γ W0 T0 ->
+  forall W0 T0 r0, whnf Σ Γ W0 ->
+  whnf Σ Γ T0 -> conv Γ X T0 (tSort r0) -> lagree Γ W0 T0 ->
   ∑ T r, whnf Σ Γ T × conv Γ Z T (tSort r) × lagree Γ W0 T.
 Proof.
   induction ch as [X|X Y Z st ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH];
-    intros W0 T0 r0 hT0 hXT la.
+    intros W0 T0 r0 hW0 hT0 hXT la.
   - exists T0, r0. exact (hT0, (hXT, la)).
   - destruct st as [s h].
-    exact (IH W0 T0 r0 hT0 (conv_comp (conv_sym h) hXT) la).
+    exact (IH W0 T0 r0 hW0 hT0 (conv_comp (conv_sym h) hXT) la).
   - destruct (whnf_at_sort h) as [W [[hW hXW] idx]].
-    pose proof (lagree_conv la hT0 hW (conv_comp (conv_sym hXT) hXW)) as laW.
+    pose proof (lagree_conv hW0 la hT0 hW (conv_comp (conv_sym hXT) hXW)) as laW.
     destruct (lift_whnf h w l hW hXW idx) as [V [hV [hUV [fwd _]]]].
-    exact (IH W0 V s' hV hUV (fwd _ laW)).
+    exact (IH W0 V s' hW0 hV hUV (fwd _ laW)).
   - destruct (whnf_at_sort h) as [W [[hW hXW] idx]].
     destruct (lift_whnf h w l hW hXW idx) as [V [hV [hUV [_ bwd]]]].
-    pose proof (lagree_conv la hT0 hV (conv_comp (conv_sym hXT) hUV)) as laV.
-    exact (IH W0 W s hW hXW (bwd _ laV)).
+    pose proof (lagree_conv hW0 la hT0 hV (conv_comp (conv_sym hXT) hUV)) as laV.
+    exact (IH W0 W s hW0 hW hXW (bwd _ laV)).
 Qed.
 
 (** The two weak-head normal ends of a chain agree. *)
@@ -402,9 +742,9 @@ Corollary chain_lagree {Γ W0 Z s0} :
   Chain Σ Γ W0 Z -> lagree Γ W0 Z.
 Proof.
   intros h hW0 hZ ch.
-  destruct (chain_collapse ch W0 W0 s0 hW0 (conv_refl_sort h) (lagree_refl h))
+  destruct (chain_collapse ch W0 W0 s0 hW0 hW0 (conv_refl_sort h) (lagree_refl h))
     as [T [r [hT [hZT la]]]].
-  exact (lagree_conv la hT hZ (conv_sym hZT)).
+  exact (lagree_conv hW0 la hT hZ (conv_sym hZT)).
 Qed.
 
 (** Products related by a chain: the domains convert and the codomains are
@@ -417,7 +757,7 @@ Corollary chain_product_collapse {Γ na sA sB A B na' sA' sB' A' B' s0} :
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) ch) as la.
-  depelim la; [|discriminate].
+  depelim la; [|discriminate|discriminate].
   split; assumption.
 Qed.
 
@@ -428,10 +768,13 @@ Corollary chain_neutral_collapse {Γ Q1 Q2 s0} :
 Proof.
   intros h w1 w2 ch.
   pose proof (chain_lagree h (dn_whnf_ne _ _ _ w1) (dn_whnf_ne _ _ _ w2) ch) as la.
-  revert w1 w2. destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c];
+  revert w1 w2. destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c
+    |T U i u u' args args' mdecl idecl v e1 e2 hd hv hcmp hch];
     intros w1 w2.
   - exfalso. exact (certified_whne_not_prod Σ Γ _ _ _ _ _ w1).
   - rewrite (whne_core w1) (whne_core w2) in c. exists r. exact c.
+  - exfalso. rewrite (whne_core w1) in e1. rewrite e1 in w1.
+    exact (deep_whne_not_ind _ _ _ _ _ w1).
 Qed.
 
 Lemma certified_whne_not_sort {Γ s} : whne Σ Γ (tSort s) -> False.
@@ -450,31 +793,48 @@ Proof.
   intros wfΓ ws ch.
   pose proof (type_Sort _ _ _ wfΓ ws) as h.
   pose proof (chain_lagree h ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) ch) as la.
-  depelim la. cbn in c.
+  depelim la; [|cbn in *; discriminate]. cbn in c.
   pose proof (conv_typing wfΣ Γ  _ _ _ c) as [t0 t1].
   pose proof (hInj Γ  _ _ r r r ltac:(apply dn_whnf_sort) ltac:(apply dn_whnf_sort) t0 t1 c)
     as ag.
-  depelim ag; [assumption|].
-  exfalso. exact (certified_whne_not_sort w).
+  depelim ag; [assumption| |].
+  - exfalso. exact (certified_whne_not_sort w).
+  - exfalso. match goal with l : lift_pair _ _ _ _ |- _ => inversion l end.
 Qed.
 
+(** Two nodes of one movable cumulative block whose instances agree outside
+    the irrelevant positions and whose arguments agree up to lifts
+    (TO_REVIEW note 128). *)
+Definition var_nodes (Γ : context) (X Y : term) : Type :=
+  ∑ i u u' args args' mdecl idecl v,
+    (X = tInd i u args) × (Y = tInd i u' args') ×
+    declared_inductive Σ i mdecl idecl × (ind_var mdecl idecl = Some v) ×
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+    ind_args_chain Σ Γ mdecl idecl u u' args args'.
+
 (** Weak-head normal types that are neither products nor lifts, related by a
-    chain, convert at the sort of the first. *)
+    chain, convert at the sort of the first, or are two nodes of a movable
+    cumulative block. *)
 Corollary chain_core_collapse {Γ X Y s0} :
   typing Σ Γ X (tSort s0) -> whnf Σ Γ X -> whnf Σ Γ Y ->
   is_prod X = false -> lift_core X = X -> lift_core Y = Y ->
-  Chain Σ Γ X Y -> conv Γ X Y (tSort s0).
+  Chain Σ Γ X Y -> conv Γ X Y (tSort s0) + var_nodes Γ X Y.
 Proof.
   intros h wX wY pX cX cY ch.
   pose proof (chain_lagree h wX wY ch) as la.
-  destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c].
+  destruct la as [na sA sB A B na' sA' sB' A' B' hd hcod|T U r pT pU c
+    |T U i u u' args args' mdecl idecl v e1 e2 hd hv hcmp hch].
   - discriminate pX.
-  - rewrite cX cY in c. exact (conversion_retype wfΣ c h).
+  - left. rewrite cX cY in c. exact (conversion_retype wfΣ c h).
+  - right. rewrite cX in e1. rewrite cY in e2.
+    exists i, u, u', args, args', mdecl, idecl, v.
+    exact (e1, (e2, (hd, (hv, (hcmp, hch))))).
 Qed.
 
 Corollary chain_ind_collapse {Γ i u l i' u' l' s0} :
   typing Σ Γ (tInd i u l) (tSort s0) -> Chain Σ Γ (tInd i u l) (tInd i' u' l') ->
-  conv Γ (tInd i u l) (tInd i' u' l') (tSort s0).
+  conv Γ (tInd i u l) (tInd i' u' l') (tSort s0) +
+  var_nodes Γ (tInd i u l) (tInd i' u' l').
 Proof.
   intros h ch.
   exact (chain_core_collapse h ltac:(apply dn_whnf_ind) ltac:(apply dn_whnf_ind)
@@ -487,7 +847,7 @@ Lemma chain_ind_prod_absurd {Γ i u l na sA sB A B s0} :
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_ind) ltac:(apply dn_whnf_prod) ch) as la.
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 Lemma chain_prod_ind_absurd {Γ i u l na sA sB A B s0} :
@@ -496,7 +856,7 @@ Lemma chain_prod_ind_absurd {Γ i u l na sA sB A B s0} :
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_ind) ch) as la.
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 (** Sorts of one type compare. *)
@@ -508,7 +868,7 @@ Lemma chain_prod_sort_absurd {Γ na sA sB A B s s0} :
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_sort) ch) as la.
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 Lemma sort_of_type_compare {Γ X s s'} :
@@ -626,7 +986,8 @@ Proof.
   intros hX hY wX wY cX cY ch.
   pose proof (chain_lagree hX wX wY ch) as la.
   revert hX hY wX wY cX cY ch.
-  destruct la as [na sA sB A B na' sA' sB' A' B' an hd hcod|T U r pT pU c];
+  destruct la as [na sA sB A B na' sA' sB' A' B' an hd hcod|T U r pT pU c
+    |T U i u u' args args' mdecl idecl v e1 e2 hd hv hcmp hch];
     intros hX hY wX wY cX cY ch.
   - pose proof (conv_boundary_vass_typ (annotated_prod_decl hX)) as hA.
     pose proof (conv_boundary_vass_typ (annotated_prod_decl hY)) as hA'.
@@ -651,6 +1012,10 @@ Proof.
   - rewrite cX cY in c.
     pose proof (conv_typing wfΣ Γ  _ _ _ c) as [tT tU].
     exact (hInj Γ  T U r r r wX wY tT tU c).
+  - rewrite cX in e1. rewrite cY in e2. subst T U.
+    eapply dtca_Ind_irr; [exact hd|exact hv| | |exact hcmp|exact hch|constructor].
+    + exact (ind_typing_consistent wfΣ _ _ _ _ _ _ _ hd hX).
+    + exact (ind_typing_consistent wfΣ _ _ _ _ _ _ _ hd hY).
 Qed.
 
 End ChainCollapse.

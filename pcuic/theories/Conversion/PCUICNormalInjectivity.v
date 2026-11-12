@@ -16,7 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICEquality PCUICGlobalEnv PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal.
 
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICIndCommutation PCUICIndMovable.
 Import TypingCertificates.
 
 Set Default Goal Selector "!".
@@ -36,6 +36,49 @@ Definition sconv_right {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
 Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
     (h : sconv Σ Γ  A B s) :
     convSpec0 typing Σ Γ  A B (tSort s) := h.2.2.
+
+(** Arguments of two nodes of a movable cumulative block agree entry by
+    entry along the DECLARED telescope (TO_REVIEW note 128): a sort entry by
+    a chain, an arity entry by a chain at every argument, any other entry
+    by a conversion.  [s] and [s'] are the earlier arguments of the two
+    sides, most recent first. *)
+Definition entry_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+    (u u' : Instance.t) (s s' : list term) (ty : term) (a a' : term) : Type :=
+  match ty with
+  | tSort _ => Chain Σ Γ a a'
+  | tProd na sA sB (tRel j) (tSort l) =>
+      forall x, typing Σ Γ x (nth j s (tRel 0)) ->
+        Chain Σ Γ
+          (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+             (nth j s (tRel 0)) (tSort (subst_instance_sort u l)) a x)
+          (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+             (nth j s' (tRel 0)) (tSort (subst_instance_sort u' l)) a' x)
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end.
+
+Inductive args_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+    (u u' : Instance.t) : list term -> list term -> context -> list term -> list term -> Type :=
+| args_chain_nil s s' : args_chain Σ Γ u u' s s' [] [] []
+| args_chain_cons s s' d tel a a' args args' :
+    entry_chain Σ Γ u u' s s' d.(decl_type) a a' ->
+    args_chain Σ Γ u u' (a :: s) (a' :: s') tel args args' ->
+    args_chain Σ Γ u u' s s' (d :: tel) (a :: args) (a' :: args').
+Derive Signature for args_chain.
+
+Definition ind_args_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+    mdecl idecl u u' (args args' : list term) : Type :=
+  args_chain Σ Γ u u' [] []
+    (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) args args'.
+
+(** The two compared types are the two nodes, each possibly under one
+    stuck lift.  No sort is recorded: where the two types convert, their
+    sorts agree by [conv_sorts_agree], and two nodes related by a chain
+    only may lie at different sorts. *)
+Inductive lift_pair (X Y : term) : term -> term -> Type :=
+| lift_pair_here : lift_pair X Y X Y
+| lift_pair_left sa s' : lift_pair X Y (tUp sa s' X) Y
+| lift_pair_right sb s' : lift_pair X Y X (tUp sb s' Y)
+| lift_pair_both sa s' sb s'' : lift_pair X Y (tUp sa s' X) (tUp sb s'' Y).
 
 (** Constructor agreement for sorts, products, inductives, neutrals and
     stuck lifts.
@@ -76,7 +119,20 @@ Inductive deep_type_ctor_agree {cf : checker_flags} {gc : GuardChecker} (Σ : gl
     eq_sort Σ  s t -> wf_sort Σ t ->
     eq_sort Σ  s' t' -> wf_sort Σ t' ->
     sconv Σ Γ A A' s ->
-    deep_type_ctor_agree Σ Γ  (tUp s s' A) (tUp t t' A').
+    deep_type_ctor_agree Σ Γ  (tUp s s' A) (tUp t t' A')
+(** Two instances of a block with a variance (TO_REVIEW notes 116.1, 118.4
+    and 120.3): the instances agree outside the irrelevant positions, the
+    arguments agree up to lifts ([args_chain]), and each side may sit under
+    one stuck lift ([conv_up_Ind]).  Blocks with no variance have [dtca_Ind] only. *)
+| dtca_Ind_irr i u u' args args' mdecl idecl v A B :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+    ind_args_chain Σ Γ mdecl idecl u u' args args' ->
+    lift_pair (tInd i u args) (tInd i u' args') A B ->
+    deep_type_ctor_agree Σ Γ A B.
 Derive Signature for deep_type_ctor_agree.
 
 (** Related sorted weak-head normal types have constructor agreement. *)
@@ -492,6 +548,7 @@ Proof.
   intro h. dependent destruction h.
   - assumption.
   - exfalso. now eapply deep_whne_not_sort.
+  - match goal with H : lift_pair _ _ _ _ |- _ => dependent destruction H end.
 Qed.
 
 Lemma deep_product_agreement {cf : checker_flags} {gc : GuardChecker}
@@ -507,6 +564,7 @@ Proof.
   intro h. dependent destruction h.
   - repeat first [assumption | split].
   - exfalso. now eapply deep_whne_not_product.
+  - match goal with H : lift_pair _ _ _ _ |- _ => dependent destruction H end.
 Qed.
 
 Lemma deep_product_agreement_left {cf : checker_flags} {gc : GuardChecker}
@@ -523,11 +581,14 @@ Proof.
   - exists na', sA', sB', A', B'.
     repeat first [assumption | split; try reflexivity].
   - exfalso. now eapply deep_whne_not_product.
+  - match goal with H : lift_pair _ _ _ _ |- _ => dependent destruction H end.
 Qed.
 
-Lemma deep_ind_agreement_left {cf : checker_flags} {gc : GuardChecker}
-    {Σ Γ  i u args Y} :
-  deep_type_ctor_agree Σ Γ  (tInd i u args) Y ->
+(** What an applied inductive agrees with: either the node of [dtca_Ind],
+    or, for a block with a variance, a node at another instance, possibly
+    under one stuck lift ([dtca_Ind_irr]). *)
+Definition ind_agreement_eq {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) Γ i u args Y : Type :=
   ∑ u' args' mdecl idecl,
     (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
@@ -535,11 +596,34 @@ Lemma deep_ind_agreement_left {cf : checker_flags} {gc : GuardChecker}
       cmp_universe_instance (eq_universe Σ ) u u' ×
       conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
+
+Definition ind_agreement_irr {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) Γ i u args Y : Type :=
+  ∑ u' args' mdecl idecl v,
+    declared_inductive Σ i mdecl idecl ×
+      (ind_var mdecl idecl = Some v) ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u' ×
+      cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+      ind_args_chain Σ Γ mdecl idecl u u' args args' ×
+      ((Y = tInd i u' args') +
+       (∑ sb s', Y = tUp sb s' (tInd i u' args'))).
+
+Lemma deep_ind_agreement_left {cf : checker_flags} {gc : GuardChecker}
+    {Σ Γ  i u args Y} :
+  deep_type_ctor_agree Σ Γ  (tInd i u args) Y ->
+  ind_agreement_eq Σ Γ i u args Y + ind_agreement_irr Σ Γ i u args Y.
 Proof.
   intro h. dependent destruction h.
-  - exists u', args', mdecl, idecl.
+  - left. exists u', args', mdecl, idecl.
     exact (eq_refl, (d, (c, (c0, (c1, c2))))).
   - exfalso. now eapply deep_whne_not_ind.
+  - right. dependent destruction l.
+    + exists u', args', mdecl, idecl, v.
+      refine (_, (_, (_, (_, (_, (_, inl eq_refl)))))); assumption.
+    + exists u', args', mdecl, idecl, v.
+      refine (_, (_, (_, (_, (_, (_, inr _)))))); try assumption.
+      exists sb, s'. reflexivity.
 Qed.
 
 Section TypeCtorInjectivityConsequences.
@@ -579,13 +663,7 @@ Lemma type_ctor_inj_ind_left Γ  i u args Y r r' S :
   typing Σ Γ (tInd i u args) (tSort r) ->
   typing Σ Γ Y (tSort r') ->
   convSpec0 typing Σ Γ  (tInd i u args) Y (tSort S) ->
-  ∑ u' args' mdecl idecl,
-    (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
-      consistent_instance_ext Σ mdecl.(ind_universes) u ×
-      consistent_instance_ext Σ mdecl.(ind_universes) u' ×
-      cmp_universe_instance (eq_universe Σ ) u u' ×
-      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
-        Γ args args' (List.rev (ind_telescope mdecl idecl u)).
+  ind_agreement_eq Σ Γ i u args Y + ind_agreement_irr Σ Γ i u args Y.
 Proof.
   intros w w' ht ht' hc.
   exact (deep_ind_agreement_left
@@ -616,11 +694,9 @@ Proof.
 Qed.
 
 (** Inductive injectivity compares universe instances and argument lists
-    along the declared telescope. *)
-Lemma type_ctor_inj_ind_injective Γ i u u' args args' r r' S :
-  typing Σ Γ (tInd i u args) (tSort r) ->
-  typing Σ Γ (tInd i u' args') (tSort r') ->
-  convSpec0 typing Σ Γ  (tInd i u args) (tInd i u' args') (tSort S) ->
+    along the declared telescope; for a block with a variance the instances
+    may differ at the irrelevant positions and the arguments by lifts. *)
+Definition ind_injective_eq Γ i u u' args args' : Type :=
   ∑ mdecl idecl,
     declared_inductive Σ i mdecl idecl ×
       consistent_instance_ext Σ mdecl.(ind_universes) u ×
@@ -628,13 +704,32 @@ Lemma type_ctor_inj_ind_injective Γ i u u' args args' r r' S :
       cmp_universe_instance (eq_universe Σ ) u u' ×
       conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
         Γ args args' (List.rev (ind_telescope mdecl idecl u)).
+
+Definition ind_injective_irr Γ i u u' args args' : Type :=
+  ∑ mdecl idecl v,
+    declared_inductive Σ i mdecl idecl ×
+      (ind_var mdecl idecl = Some v) ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u ×
+      consistent_instance_ext Σ mdecl.(ind_universes) u' ×
+      cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+      ind_args_chain Σ Γ mdecl idecl u u' args args'.
+
+Lemma type_ctor_inj_ind_injective Γ i u u' args args' r r' S :
+  typing Σ Γ (tInd i u args) (tSort r) ->
+  typing Σ Γ (tInd i u' args') (tSort r') ->
+  convSpec0 typing Σ Γ  (tInd i u args) (tInd i u' args') (tSort S) ->
+  ind_injective_eq Γ i u u' args args' + ind_injective_irr Γ i u u' args args'.
 Proof.
   intros ht ht' hc.
   destruct (type_ctor_inj_ind_left Γ i    u args (tInd i u' args') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
-    as [u0 [args0 [md [id [e [hd [cu [cu' [ce cw]]]]]]]]].
-  injection e as e1 e2. subst u0 args0.
-  exists md, id. exact (hd, (cu, (cu', (ce, cw)))).
+    as [[u0 [args0 [md [id [e [hd [cu [cu' [ce cw]]]]]]]]]
+       |[u0 [args0 [md [id [v [hd [hv [cu [cu' [ce [ca [e|[sb [s' e]]]]]]]]]]]]]]].
+  - injection e as e1 e2. subst u0 args0.
+    left. exists md, id. exact (hd, (cu, (cu', (ce, cw)))).
+  - injection e as e1 e2. subst u0 args0.
+    right. exists md, id, v. exact (hd, (hv, (cu, (cu', (ce, ca))))).
+  - discriminate e.
 Qed.
 
 (** [DeepTypeCtorInjStatement] separates products from applied inductives in both
@@ -661,8 +756,9 @@ Proof.
   intros ht ht' hc.
   destruct (type_ctor_inj_ind_left Γ i    u l (tProd na sA sB A B) r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_prod _ _ _ _ _ _ _) ht ht' hc)
-    as [u' [l' [md [id [e _]]]]].
-  discriminate e.
+    as [[u' [l' [md [id [e _]]]]]
+       |[u' [l' [md [id [v [_ [_ [_ [_ [_ [_ [e|[sb [s' e]]]]]]]]]]]]]]];
+    discriminate e.
 Qed.
 
 (** Convertible applied inductives have the same inductive identifier. *)
@@ -675,8 +771,11 @@ Proof.
   intros ht ht' hc.
   destruct (type_ctor_inj_ind_left Γ i    u l (tInd j u' l') r r' S
     (dn_whnf_ind _ _ _ _ _) (dn_whnf_ind _ _ _ _ _) ht ht' hc)
-    as [u0 [l0 [md [id [e _]]]]].
-  now injection e as e1 e2.
+    as [[u0 [l0 [md [id [e _]]]]]
+       |[u0 [l0 [md [id [v [_ [_ [_ [_ [_ [_ [e|[sb [s' e]]]]]]]]]]]]]]].
+  - now injection e as e1 e2.
+  - now injection e as e1 e2.
+  - discriminate e.
 Qed.
 
 End TypeCtorInjectivityConsequences.

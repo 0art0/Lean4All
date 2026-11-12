@@ -209,6 +209,10 @@ Proof.
           exact (IHl _ _ _ _ _ e3 f3) end
       | match goal with IHl : forall y z sx sy sz, el_gen _ _ sx _ sy y = true -> _ |- _ =>
           exact (IHl _ _ _ _ _ e4 f4) end ]
+    | destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ h) as (s1 & m1 & a1 & ey & e1 & e2);
+      rw el_gen_strip_l ey in h';
+      destruct (el_gen_indV_inv _ _ _ _ _ _ _ _ _ h') as (s2 & m2 & a2 & ez & f1 & f2);
+      eapply el_gen_indV_intro; [ exact ez | eauto | eauto ]
     | match goal with |- el_gen _ _ _ ?x _ _ = true =>
         pose proof (el_gen_generic (normal_form_eqb phi) phi sx x sy y0 eq_refl) as gy;
         pose proof (el_gen_generic (normal_form_eqb phi) phi sx x sz z0 eq_refl) as gz end;

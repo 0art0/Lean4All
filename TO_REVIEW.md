@@ -7849,6 +7849,314 @@ lie).
 - Lift inversions (`type_whnf_up_inv`, `normal_whnf_up_inv`,
   `normal_whnf_at_up_inv`) state the form as `nf_up s s' nA'`.
 
+## 128. The injectivity case `dtca_Ind_irr`, as written; statements changed in S2 so far (decided, to review, 2026-11-12)
+
+Status: everything quoted here compiles and is committed (`5f69bf586`,
+`c7089fc4c`). The tree is NOT green: the first failing file is
+`Conversion/PCUICComputationalNormalSound.v` (see note 129). The text of
+`DeepTypeCtorInjStatement` is unchanged; its content grows by the one
+constructor below and by nothing else.
+
+### 128.1 The case (`Conversion/PCUICNormalInjectivity.v`)
+
+```
+Definition entry_chain Σ Γ (u u' : Instance.t) (s s' : list term) (ty a a' : term) : Type :=
+  match ty with
+  | tSort _ => Chain Σ Γ a a'
+  | tProd na sA sB (tRel j) (tSort l) =>
+      forall x, typing Σ Γ x (nth j s (tRel 0)) ->
+        Chain Σ Γ
+          (tApp na sA@[u] sB@[u] (nth j s (tRel 0)) (tSort l@[u]) a x)
+          (tApp na sA@[u'] sB@[u'] (nth j s' (tRel 0)) (tSort l@[u']) a' x)
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end.
+
+Inductive args_chain Σ Γ (u u' : Instance.t)
+  : list term -> list term -> context -> list term -> list term -> Type :=
+| args_chain_nil s s' : args_chain Σ Γ u u' s s' [] [] []
+| args_chain_cons s s' d tel a a' args args' :
+    entry_chain Σ Γ u u' s s' d.(decl_type) a a' ->
+    args_chain Σ Γ u u' (a :: s) (a' :: s') tel args args' ->
+    args_chain Σ Γ u u' s s' (d :: tel) (a :: args) (a' :: args').
+
+Definition ind_args_chain Σ Γ mdecl idecl u u' args args' : Type :=
+  args_chain Σ Γ u u' [] [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) args args'.
+
+Inductive lift_pair (X Y : term) : term -> term -> Type :=
+| lift_pair_here : lift_pair X Y X Y
+| lift_pair_left sa s' : lift_pair X Y (tUp sa s' X) Y
+| lift_pair_right sb s' : lift_pair X Y X (tUp sb s' Y)
+| lift_pair_both sa s' sb s'' : lift_pair X Y (tUp sa s' X) (tUp sb s'' Y).
+
+| dtca_Ind_irr i u u' args args' mdecl idecl v A B :
+    declared_inductive Σ i mdecl idecl ->
+    ind_var mdecl idecl = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+    ind_args_chain Σ Γ mdecl idecl u u' args args' ->
+    lift_pair (tInd i u args) (tInd i u' args') A B ->
+    deep_type_ctor_agree Σ Γ A B.
+```
+
+`ind_var mdecl idecl` is `ind_variance` when `ind_movable mdecl idecl`
+holds and `None` otherwise (note 127), so the case never applies to a
+block with no variance, nor to a block whose telescope is not movable.
+`dtca_Ind` is unchanged and still the only case for those.
+
+The arguments are walked along the DECLARED telescope (no instance, no
+substitution): an entry is classified by its declared type, exactly as
+`entry_movable` classifies it. A sort entry is related by a chain; an
+arity entry by a chain of the two applications at every argument of the
+left domain (the substitution form already used by `dtca_Prod` users); any
+other entry by a conversion at every type of the left argument.
+
+### 128.2 Deviations from the drafts of notes 118.4, 120.3 and 121
+
+1. **No `eq_sort` in the lifted cases.** Note 120.3 planned
+   `lift_pair` with a sort fact in each constructor (`eq_sort Σ s' s''`
+   when both sides are lifted, and the node sort against the lift target
+   otherwise). They are dropped, for two reasons. (a) Where the two types
+   are convertible the fact is provable and need not be assumed:
+   `conv_sorts_agree` (`PCUICChainCollapse.v`) gives equal sorts for two
+   convertible sorted types. (b) The agreement is also PRODUCED from a
+   chain, not from a conversion (`chain_ctor_agree`, used by
+   `PCUICErasureNormalDeterminism.v` and two safechecker files): two bare
+   nodes `list@{0} nat` and `list@{1} (tUp 0 1 nat)` are related by a chain
+   and lie at different sorts, so in the `lift_pair_here` case the planned
+   fact (same sort) is false for a chain origin.
+2. **The argument relation is `args_chain`, not a conversion of raised
+   arguments at the join.** Note 121 point 2 asked for an equivalence.
+   The first attempt (`raise_args` of both sides convertible along the
+   telescope at the join instance) is what soundness produces, but it is
+   not transitive without injectivity of lifts, and `lagree_conv`
+   composes agreements along a chain. `Chain` is transitive and symmetric
+   by construction. Cost: a consumer that needs a CONVERSION of two
+   related sort arguments does not get one from this case (see note 129).
+3. **`lagree` (`PCUICChainCollapse.v`) has a third constructor**
+   `lagree_var T U i u u' args args' mdecl idecl v` with the same data
+   (`lift_core T = tInd i u args`, `lift_core U = tInd i u' args'`,
+   declaration, `ind_var`, variance comparison, `ind_args_chain`): two
+   nodes of a movable cumulative block need not convert at one sort.
+
+### 128.3 Statements changed (old text at `af037a9b2`, new text at `c7089fc4c`)
+
+`dn_type_ind`, `dn_normal_ind` (`PCUICDeepNormal.v`, twin in
+`PCUICNormalCertificate.v`): one more premise after the declaration,
+
+    old:  declared_inductive Σ i mdecl idecl -> consistent_instance_ext Σ mdecl.(ind_universes) u -> ...
+    new:  declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = None ->
+          consistent_instance_ext Σ mdecl.(ind_universes) u -> ...
+
+New rules for the other case (text for the type judgment; `dn_normal_indV`
+is the same over `nj_normal_whnf .. (tSort S) (nfSort S) U`):
+
+    | dn_type_indV Γ i u args mdecl idecl v S nargs :
+        declared_inductive Σ i mdecl idecl -> ind_var mdecl idecl = Some v ->
+        consistent_instance_ext Σ mdecl.(ind_universes) u -> wf_sort Σ S ->
+        normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
+        normal_derivation (nj_args Γ args (List.rev (ind_telescope mdecl idecl u)) nargs) ->
+        normal_derivation (nj_type_whnf Γ (tInd i u args)
+          (nfIndV i idecl.(ind_sort)@[u] (masked_instance v u)
+            (el_args u (ind_declared_telescope mdecl idecl) nargs)) S)
+
+`dn_type_up` and the two other lift rules: the form in the conclusion,
+
+    old:  normal_derivation (nj_type_whnf Γ (tUp s s' A) (nfUp s s' nA) S)
+    new:  normal_derivation (nj_type_whnf Γ (tUp s s' A) (nf_up s s' nA) S)
+
+`lagree_conv`, `chain_collapse` (`PCUICChainCollapse.v`): one more
+hypothesis `whnf Σ Γ W0`,
+
+    old:  lagree Γ W0 T -> whnf Σ Γ T -> whnf Σ Γ T' -> conv Γ T T' (tSort S) -> lagree Γ W0 T'
+    new:  whnf Σ Γ W0 -> lagree Γ W0 T -> whnf Σ Γ T -> whnf Σ Γ T' -> conv Γ T T' (tSort S) -> lagree Γ W0 T'
+    old:  forall W0 T0 r0, whnf Σ Γ T0 -> conv Γ X T0 (tSort r0) -> lagree Γ W0 T0 -> ∑ T r, ...
+    new:  forall W0 T0 r0, whnf Σ Γ W0 -> whnf Σ Γ T0 -> conv Γ X T0 (tSort r0) -> lagree Γ W0 T0 -> ∑ T r, ...
+
+`chain_core_collapse`, `chain_ind_collapse`: the conclusion is a sum,
+
+    old:  ... Chain Σ Γ X Y -> conv Γ X Y (tSort s0)
+    new:  ... Chain Σ Γ X Y -> conv Γ X Y (tSort s0) + var_nodes Γ X Y
+    old:  typing Σ Γ (tInd i u l) (tSort s0) -> Chain Σ Γ (tInd i u l) (tInd i' u' l') ->
+          conv Γ (tInd i u l) (tInd i' u' l') (tSort s0)
+    new:  the same hypotheses ->
+          conv Γ (tInd i u l) (tInd i' u' l') (tSort s0) + var_nodes Γ (tInd i u l) (tInd i' u' l')
+
+    var_nodes Γ X Y := ∑ i u u' args args' mdecl idecl v,
+      (X = tInd i u args) × (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
+      (ind_var mdecl idecl = Some v) × cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+      ind_args_chain Σ Γ mdecl idecl u u' args args'.
+
+The old conclusions are FALSE for a movable cumulative block: one term has
+the two types `list@{0} nat` and `list@{1} (tUp 0 1 nat)` (`type_Raise`,
+then `type_Conv` along `conv_up_Ind`), and they do not convert at one sort.
+
+`deep_ind_agreement_left`, `type_ctor_inj_ind_left`,
+`type_ctor_inj_ind_injective` (`PCUICNormalInjectivity.v`): the old
+conclusion becomes the left summand,
+
+    old:  ∑ u' args' mdecl idecl, (Y = tInd i u' args') × declared_inductive Σ i mdecl idecl ×
+            consistent u × consistent u' × cmp_universe_instance (eq_universe Σ) u u' ×
+            conv_ctx_inst .. Γ args args' (List.rev (ind_telescope mdecl idecl u))
+    new:  ind_agreement_eq Σ Γ i u args Y + ind_agreement_irr Σ Γ i u args Y
+
+    ind_agreement_eq  := the old conclusion
+    ind_agreement_irr := ∑ u' args' mdecl idecl v, declared_inductive Σ i mdecl idecl ×
+        (ind_var mdecl idecl = Some v) × consistent u × consistent u' ×
+        cmp_universe_instance_variance (eq_universe Σ) v u u' ×
+        ind_args_chain Σ Γ mdecl idecl u u' args args' ×
+        ((Y = tInd i u' args') + (∑ sb s', Y = tUp sb s' (tInd i u' args')))
+
+and likewise `ind_injective_eq + ind_injective_irr` for
+`type_ctor_inj_ind_injective` (`ind_injective_irr` is `ind_agreement_irr`
+without the shape of `Y`).
+
+`deep_type_whnf_ind_parts` (`PCUICNormalStructuralComplete.v`, not yet
+compiled) takes `declared_inductive Σ i md0 id0` and
+`ind_var md0 id0 = None`; `comp_deep_normal_whnf_ind_inv`
+(`PCUICComputationalNormalComparison.v`) also returns `ind_var = None`
+(note 127.3).
+
+No root theorem is touched by any of this.
+
+### 128.4 Rejected alternatives
+
+- `lift_pair` with sort facts (128.2, point 1).
+- Conversion of raised arguments at the join as the argument relation
+  (128.2, point 2).
+- Keeping the collapse lemmas with a hypothesis "the block has no
+  variance": a fragment hypothesis that every caller would have to
+  discharge by the same case split; the sum conclusion states the truth
+  once.
+
+## 129. The variance branch at a match or a projection needs the constructor rule and field retyping (decided, to review, 2026-11-12)
+
+**Needs your eye first.** Status: analysis and decision; NOTHING of this
+note is implemented. It explains why `pcuic` cannot be made green by
+proof repairs alone after note 128, and what is added to the
+specification. It uses the user ruling "instance to instance or
+constructor rule only if needed for now": the need is established below
+by an argument on subject reduction, not by a run of the checker.
+
+### 129.1 What fails
+
+`chain_ind_collapse` now concludes a sum (note 128.3). Its users are the
+soundness proofs of the iota and projection steps
+(`iota_step_comparison_injective`, `proj_step_comparison_injective`, the
+cofixpoint and field retyping sites of
+`Conversion/PCUICComputationalNormalSound.v`, 13 sites in pcuic and 15 in
+safechecker). In the old branch they ALIGN the redex: the constructor's
+parameters are replaced by the predicate's with `conv_Construct`, which
+asks for convertible parameters, and then `conv_iota_rel` fires on the
+aligned redex. In the new branch the parameters of the two nodes are
+related by `args_chain` only: for
+
+    tCase {puinst := [1]; pparams := [tUp 0 1 nat]} (tConstruct list cons [0] [nat; x; l]) ..
+
+the parameters are `nat` and `tUp 0 1 nat`, not convertible at any type.
+Even at equal instances a chain between two sort arguments of one sort is
+not known to be a conversion at this point: the proof of that fact is the
+size induction of the el comparison completeness
+(`structural_chain_el_comparison_complete`), which itself uses the
+soundness of reduction steps proved in this file.
+
+### 129.2 The constructor rule is needed
+
+The redex above is well typed (note 119.1) and must reduce (a stuck closed
+match falsifies `DeepNormalizationIn`). With a dependent motive `P`, the
+redex has type `P (cons@{0} nat x l)` and the reduct, typed through its
+branch, has type `P (cons@{1} (tUp 0 1 nat) x l)`. The step is a conversion
+at ONE type, so the two constructor nodes must be convertible at
+`list@{1} (tUp 0 1 nat)`. No rule of `convSpec0` relates them
+(`conv_Construct` asks for equal instances and convertible arguments;
+`conv_up_Ind` relates types). So the constructor rule of note 116.3 is
+needed for the accepted test "a match on a scrutinee built at the lower
+instance", independently of any Rocq declaration.
+
+### 129.3 Rule added (planned text)
+
+```
+| conv_Construct_irr : forall i k u u' pars pars' fields mdecl idecl cdecl v,
+    All_local_env (lift_typing1 (typing Σ)) Γ ->
+    declared_constructor Σ (i, k) mdecl idecl cdecl ->
+    mdecl.(ind_variance) = Some v ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u ->
+    consistent_instance_ext Σ mdecl.(ind_universes) u' ->
+    cmp_universe_instance_variance (eq_universe Σ) v u u' ->
+    #|pars| = mdecl.(ind_npars) -> #|pars'| = mdecl.(ind_npars) ->
+    typing Σ Γ (tConstruct i k u (pars ++ fields))
+      (cstr_node_type i mdecl cdecl u' (pars' ++ fields)) ->
+    ctx_inst (typing Σ) Γ (pars' ++ fields) (List.rev (cstr_telescope i mdecl cdecl u')) ->
+    Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields)
+         : cstr_node_type i mdecl cdecl u' (pars' ++ fields)
+```
+
+Both nodes are typed in the premises (the left one at the right one's
+type, which `type_Raise` and `conv_up_Ind` provide; the right one by the
+walk of `type_Construct`), the fields are the SAME terms, and the
+parameters are not compared: two lists of parameters under which the same
+fields are typed at one type of the block. The rule cannot fire on a block
+with `ind_variance = None`.
+
+Typed instance: `cons@{0} nat x l =s cons@{1} (tUp 0 1 nat) x l : list@{1} (tUp 0 1 nat)`.
+
+Model: `ctor_sem mdecl idecl k u v args = ctor_val idecl k (skipn mdecl.(ind_npars) args)`
+(`setmodel/theories/ModelInductive.v`) reads neither the instance nor the
+parameters, so the two sides denote the same set. To be proved; if the
+case needs more than the length premises the note will be amended.
+
+`conv_iota_rel`, `conv_proj` keep their text (this replaces the plan of
+note 119.2 to relax the instance premise of `conv_iota_rel`): the step
+soundness aligns the redex with the new rule where it used
+`conv_Construct`, and the old reduction rule fires on the aligned redex.
+Only the side condition of the normal form rules `dn_iota` and `dn_proj`
+is relaxed, for a block with `ind_var = Some v`, to the comparison of
+masked instances.
+
+### 129.4 Field retyping, on a grammar checked by `ind_movable`
+
+To use the rule the step soundness must type the fields along the
+constructor telescope at the predicate's instance and parameters. This is
+the field retyping of notes 119.2 and 120, with `args_chain` related
+parameters. Decision, following 120.2: prove it on a grammar of field
+types and make the block not movable otherwise (so `conv_up_Ind` does not
+fire on it and the block behaves as an invariant block). Planned grammar,
+first version:
+
+    field type ::= a variable bound to a sort entry of the parameters
+                 | an arity parameter applied to an earlier field variable   (sigT, ex, sig, sigma)
+                 | the block itself at its own parameters, for a block with
+                   one body and no index                                      (list, Pol, PExpr, VarMap.t)
+                 | a type with no variable and no universe variable           (positive, nat)
+
+The third line is restricted to blocks with no index because the chain
+between the two own occurrences is then the chain between the two types of
+the scrutinee, which unicity of typing gives; with indices it would need
+the el completeness (129.1). Products and nested occurrences are outside
+the first version. Old and new text of `ind_movable` will be recorded
+when it is written.
+
+### 129.5 Constructor forms
+
+`converted_constructor_instances` and its relatives
+(`Conversion/PCUICNormalValueInjectivity.v`) become false for a movable
+cumulative block. The form of a constructor of such a block masks the
+irrelevant instance positions and drops the parameters (the rule does not
+compare them); soundness of equal forms is the rule itself. Blocks with
+no variance keep today's forms.
+
+### 129.6 Rejected alternatives
+
+- A stronger argument relation in `dtca_Ind_irr` (a conversion when the
+  sorts agree): not preserved by composition along a chain.
+- Injectivity of lifts as a lemma: its proof is the same size induction
+  as the el completeness.
+- Moving the iota soundness after completeness: completeness uses it.
+- Relaxing `conv_iota_rel` itself (note 119.2): its conclusion would
+  still need the two constructor nodes convertible (129.2), so the
+  constructor rule is needed either way, and with it the old iota rule
+  suffices.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.
