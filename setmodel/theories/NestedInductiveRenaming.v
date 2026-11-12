@@ -116,7 +116,7 @@ Lemma rename_ind_movable m m' b : rename_mib_agree m m' ->
   ind_movable m' (rename_oib b) = ind_movable m b.
 Proof.
   intros agree. rewrite /ind_movable (rma_params _ _ agree) /=.
-  rewrite -(movable_tel_rename f 0 (List.rev (ind_params m ,,, ind_indices b))).
+  rewrite -(movable_tel_rename f [] (List.rev (ind_params m ,,, ind_indices b))).
   rewrite /nested_map_context /map_context /app_context -map_app map_rev //.
 Qed.
 

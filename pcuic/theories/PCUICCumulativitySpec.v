@@ -889,30 +889,52 @@ Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
 
 (** A telescope is MOVABLE when it has no let entry and each entry's type is
-    a sort, an earlier variable, or a type with neither variables nor universe
-    variables.  Arguments walking such a telescope at one instance can be
+    a sort, a variable bound to an earlier sort entry, an arity over such a
+    variable ([forall _ : X, Type l], stored annotations compared), or a type
+    with neither variables nor universe variables; a product typed entry must
+    not be stored at [SProp] ([entry_sort_ok]).  Arguments walking such a telescope at one instance can be
     raised to arguments walking it at a larger instance
     ([PCUICIndMovable.movable_ctx_inst]); [conv_up_Ind] fires only for a block
-    whose telescope is movable (TO_REVIEW note 126). *)
-Definition entry_movable (k : nat) (ty : term) : bool :=
+    whose telescope is movable (TO_REVIEW notes 126 and 127). *)
+Definition entry_movable (pre : list term) (ty : term) : bool :=
   match ty with
   | tSort _ => true
-  | tRel j => j <? k
+  | tRel j =>
+    match nth_error pre j with
+    | Some (tSort _) => true
+    | _ => false
+    end
+  | tProd _ sA sB (tRel j) (tSort l) =>
+    match nth_error pre j with
+    | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
+    | _ => false
+    end
   | _ => closedn 0 ty && closedu 0 ty
   end.
 
-Fixpoint movable_tel (k : nat) (tel : context) : bool :=
+(** An entry whose declared type is a product stores a sort that is not
+    [SProp]: a family of types lives in a [Type].  The stored annotation is
+    compared, never forced (TO_REVIEW note 127). *)
+Definition entry_sort_ok (d : context_decl) : bool :=
+  match d.(decl_type) with
+  | tProd _ _ _ _ _ => negb (Sort.is_sprop d.(decl_sort))
+  | _ => true
+  end.
+
+(** [pre] lists the declared types of the entries already walked, the most
+    recent first. *)
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
   match tel with
   | [] => true
   | d :: tel =>
     match d.(decl_body) with
-    | None => entry_movable k d.(decl_type)
+    | None => entry_movable pre d.(decl_type) && entry_sort_ok d
     | Some _ => false
-    end && movable_tel (S k) tel
+    end && movable_tel (d.(decl_type) :: pre) tel
   end.
 
 Definition ind_movable (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
-  movable_tel 0 (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))).
+  movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))).
 
 (** The variance the conversion rules use: the declared one when the
     telescope is movable, none otherwise. *)

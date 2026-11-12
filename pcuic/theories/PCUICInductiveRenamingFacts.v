@@ -53,19 +53,33 @@ Qed.
 
 (** Movability of a telescope ([PCUICCumulativitySpec.movable_tel]) does not
     read the names of the inductives. *)
-Lemma entry_movable_rename f k ty :
- PCUICCumulativitySpec.entry_movable k (nested_map_names f ty) = PCUICCumulativitySpec.entry_movable k ty.
+Lemma entry_movable_rename f pre ty :
+ PCUICCumulativitySpec.entry_movable (map (nested_map_names f) pre) (nested_map_names f ty)
+ = PCUICCumulativitySpec.entry_movable pre ty.
 Proof.
- destruct ty; try reflexivity;
- exact (f_equal2 andb (nested_map_names_closed f _ 0) (nested_map_names_closedu f _ 0)).
+ assert (hn : forall j, match nth_error (map (nested_map_names f) pre) j with
+     | Some (tSort l) => Some l | _ => None end
+   = match nth_error pre j with Some (tSort l) => Some l | _ => None end).
+ { intro j. rewrite nth_error_map. destruct (nth_error pre j) as [[]|]; reflexivity. }
+ assert (hc : forall t, closedn 0 (nested_map_names f t) && closedu 0 (nested_map_names f t)
+   = closedn 0 t && closedu 0 t).
+ { intro t. exact (f_equal2 andb (nested_map_names_closed f t 0) (nested_map_names_closedu f t 0)). }
+ destruct ty; try reflexivity; try exact (hc _).
+ - cbn. rewrite nth_error_map.
+   destruct (nth_error pre n) as [[]|]; reflexivity.
+ - destruct ty1; try exact (hc _).
+   destruct ty2; try exact (hc _).
+   cbn [nested_map_names PCUICCumulativitySpec.entry_movable]. rewrite nth_error_map.
+   destruct (nth_error pre n) as [[]|]; reflexivity.
 Qed.
 
-Lemma movable_tel_rename f k (Γ : context) :
- PCUICCumulativitySpec.movable_tel k (nested_map_context f Γ) = PCUICCumulativitySpec.movable_tel k Γ.
+Lemma movable_tel_rename f pre (Γ : context) :
+ PCUICCumulativitySpec.movable_tel (map (nested_map_names f) pre) (nested_map_context f Γ)
+ = PCUICCumulativitySpec.movable_tel pre Γ.
 Proof.
- induction Γ as [|[na [b|] s ty] Γ ih] in k |- *; cbn; [reflexivity| |].
+ induction Γ as [|[na [b|] ty s] Γ ih] in pre |- *; cbn; [reflexivity| |].
  - reflexivity.
- - now rewrite entry_movable_rename, ih.
+ - rewrite entry_movable_rename. f_equal; [f_equal; destruct ty; reflexivity|]. change (nested_map_names f ty :: map (nested_map_names f) pre) with (map (nested_map_names f) (ty :: pre)). apply ih.
 Qed.
 
 Lemma nested_map_names_lift f t n k :

@@ -7659,6 +7659,8 @@ open case of note 120.1.
 
 ## 126. Movable telescopes: the commutation rule fires only for a block whose arguments can be raised (decided, to review, 2026-11-12)
 
+User ruling on this note, verbatim (2026-11-12): "126 should be extended to arity". The ruling asks for an extension (arity entries, a product chain ending in a sort, become movable); it does not approve the rest of the note, which stays to review. The extension is recorded in its own note once implemented.
+
 **Amends 125.1.** Note 125.1 planned to make movability of the parameters a
 part of the Irrelevant declaration check. It is a premise of the rule instead.
 
@@ -7740,6 +7742,112 @@ does not change its terms).
 domain is a variable), `DefaultRelation`. They get no commutation until the
 classes are extended (arity entry: the argument gains `tUpA`; stable entry);
 an extension changes the three definitions and the lemma, not the rule.
+
+## 127. Arity entries are movable; canonical forms of a cumulative node (decided, to review, 2026-11-12)
+
+Follows the user ruling recorded at the head of note 126 ("126 should be
+extended to arity"). Status: the definitions, the typing lemmas and BOTH
+soundness proofs (certified, `PCUICNormalSound.v`; computational,
+`PCUICComputationalNormalComparison.v`) compile. Completeness and the
+injectivity case (`dtca_Ind_irr`) are not done; the tree is not green and
+nothing of this note is committed yet.
+
+### 127.1 Movable entries (extends 126)
+
+Old text (note 126):
+
+    entry_movable k ty := match ty with
+      | tSort _ => true | tRel j => j <? k
+      | _ => closedn 0 ty && closedu 0 ty end
+    movable_tel k tel   (* false on a let entry *)
+    ind_movable mdecl idecl := movable_tel 0 (List.rev (ind_params ,,, ind_indices))
+
+New text (`PCUICCumulativitySpec.v`); `pre` is the list of the declared
+types of the earlier entries, most recent first:
+
+    entry_movable pre ty := match ty with
+      | tSort _ => true
+      | tRel j => match nth_error pre j with Some (tSort _) => true | _ => false end
+      | tProd _ sA sB (tRel j) (tSort l) =>
+          match nth_error pre j with
+          | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
+          | _ => false end
+      | _ => closedn 0 ty && closedu 0 ty end
+    entry_sort_ok d := match d.(decl_type) with
+      | tProd _ _ _ _ _ => negb (Sort.is_sprop d.(decl_sort)) | _ => true end
+    movable_tel pre tel   (* false on a let entry; each entry:
+                             entry_movable pre ty && entry_sort_ok d *)
+    ind_movable mdecl idecl := movable_tel [] (List.rev (ind_params ,,, ind_indices))
+
+Changes against 126: (a) the new class "arity over an earlier sort entry"
+(`B : A -> Type@{l}`, one product, domain a variable bound to a sort entry,
+stored annotations compared, never forced); (b) a variable entry `x : A`
+must now point at a SORT entry (it could point at any earlier entry
+before; the stronger test is what the walk invariant carries); (c)
+`entry_sort_ok` compares the stored sort of a product typed entry, so that
+its argument is normalized at a sort that is not `SProp` and has a lambda
+form (without it the proof form `nfProof` could not be excluded inside the
+soundness file, where sort unicity is not available without the
+injectivity assumption). The rule `conv_up_Ind` keeps its text: its
+premise is still `ind_movable mdecl idecl = true`.
+
+Raised arguments (`PCUICIndMovable.v`), `sJ` the raised earlier arguments:
+
+    raise_arg u uJ sJ ty a := match ty with
+      | tSort l => tUp l@[u] l@[uJ] a
+      | tProd na sA sB (tRel j) (tSort l) =>
+          tUpA (tProd na sA@[uJ] sB@[u] (nth j sJ (tRel 0)) (tSort l@[u])) l@[uJ] a
+      | _ => a end
+
+typed by `type_Raise`, `conv_up_dom` (domain raised first) and `type_UpA`
+(lemma `arity_raise_typing`); `movable_ctx_inst`, `raise_args_ind_to`,
+`conv_Ind_irr_upper` keep their statements up to the `arity_concl` form of
+the well formed sort hypothesis.
+
+Known limits, measured on the 14 variance blocks of the acceptance target
+(by reading their telescopes, the blocks have not been run yet): expected
+movable now: list, option, prod, eq, PExpr, Pol, VarMap.t, Formula,
+Params, sigma, sigT (if their stored annotations are the syntactic
+`lA` and `super l`; to be measured); `sig`, `ex` (`P : A -> Prop`:
+`sB = super Prop`, the class applies with `l = Prop`, to be measured);
+not movable: DefaultRelation (`R : relation A`, a constant applied to a
+variable).
+
+### 127.2 Canonical forms
+
+New `normal_form` constructors: `nfIndV i s m a` (a node of a block with
+`ind_var mdecl idecl = Some v`, where `ind_var` is `ind_variance` when the
+block is movable and `None` otherwise; `s` the sort the node is read at,
+`m = masked_instance v u`: `nfNil` at Irrelevant positions), `nfEl s n`
+(a sort entry argument, compared up to lifts with `el_gen`) and
+`nfElFam s body` (an arity entry argument: the body of its lambda form,
+compared up to lifts; the domain is the earlier sort entry). `el_args`
+post-processes the unchanged `nj_args` forms along the DECLARED telescope.
+A stuck lift over a node form is not a new shape: `nf_up s s' n` is
+`nfIndV i s' m a` on `nfIndV i _ m a` and `nfUp s s' n` otherwise, and the
+three lift rules conclude with `nf_up`. Rules: `dn_type_ind` /
+`dn_normal_ind` gain the premise `ind_var mdecl idecl = None`; new
+`dn_type_indV` / `dn_normal_indV` (both twins). Blocks with no variance
+(all Lean blocks) keep `nfInd` and today's derivations.
+
+Rejected: a separate judgment for variance arguments (cost in every file
+that matches on judgments); el comparison of every sort typed argument of
+every block (changes the forms of Lean blocks); wrapping the lambda body
+in `nfEl` (renaming binds one more variable under the body, hence
+`nfElFam`); encoding a node as `nfUp` over `nfInd` (lift inversions would
+lie).
+
+### 127.3 Statements that changed
+
+- `normal_derivation_comparison_sound` and
+  `normal_derivation_comp_comparison_sound`: same names and statements,
+  now wrappers over `..._full` versions whose property is stronger
+  (el and lambda body components).
+- `deep_type_whnf_ind_parts` (`PCUICNormalStructuralComplete.v`) takes
+  `declared_inductive` and `ind_var = None`.
+- `comp_deep_normal_whnf_ind_inv` also returns `ind_var = None`.
+- Lift inversions (`type_whnf_up_inv`, `normal_whnf_up_inv`,
+  `normal_whnf_at_up_inv`) state the form as `nf_up s s' nA'`.
 
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
