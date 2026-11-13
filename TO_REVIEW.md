@@ -14642,3 +14642,1016 @@ invariance lemmas therefore accompany the full rank rather than borrowing the
 conversion measure. Movable telescope bounds track the preceding sort entries;
 an arity parameter's domain refers to one of those retained entries. This keeps
 annotation traversal accounted for despite the compressed `nfElFam` encoding.
+
+### 166 Statements changed by the cumulative completeness work, old and new text (decided, to review, 2026-11-13)
+
+Context. Note 165 describes the movable node completeness work (`f848b55d5`,
+first written as `a79a92f83` on `1ae99bc88`) in prose only. Its reconciliation
+with recursive conversion (`c63a55430`) changed further statements and has no
+note. This note quotes the old and the new text of every statement the two
+commits changed. Statements only added (helper lemmas, new modules) are
+named, not quoted; their text is new.
+
+Decision. Record the changes below for review. None of them is a root
+statement or an open assumption: `cmpst.py 754c84ae3` reports no difference in
+the roots, and the shared statements file is unchanged.
+
+#### 166.1 `f848b55d5`: completeness of the untyped checker on movable nodes
+
+Old text is from `1ae99bc88` (equal to `9ad43b88f`, its rebased copy, except
+for the `backend engine` arguments of `task_progress`, which `9ad43b88f`
+already has and which are not changes of this work).
+
+Reason, for the first five items. Two nodes of a movable block can be
+convertible with distinct universe instances, and a constructor of a movable
+block can be typed at the instance of its type after a lift. The head and
+constructor obligations therefore conclude from a relation that admits these
+pairs (`head_comparison`, `construct_positive`) instead of the exact instance
+comparison, and the constructor case takes one common type so that its
+parameters agree by typing. The old conclusions were strictly stronger
+premises of `answer = true`, so the new ones prove more acceptances.
+
+The new definitions (UntypedCompletenessSteps.v and UntypedGlobalCompleteness.v):
+
+```coq
+Definition movable_head_related Γ t u : Type :=
+  PCUICChainCollapse.var_nodes (Σ := Σ) Γ t u × ∥ PCUICConversionChain.Chain Σ Γ t u ∥.
+Definition head_comparison Γ t u A : Type :=
+  (∥ convSpec0 typing Σ Γ t u A ∥ +
+   (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) +
+  movable_head_related Γ t u.
+Definition construct_positive Γ i k ui args Y (md : mutual_inductive_body) (id : one_inductive_body) :=
+  ∑ ui' args', (Y = tConstruct i k ui' args') ×
+  (template_masked_compare universes i ui ui' = Some true) ×
+  match ind_var i md id with
+  | None => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A) args args'
+  | Some _ => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A)
+      (skipn md.(ind_npars) args) (skipn md.(ind_npars) args')
+  end.
+```
+
+`template_masked_compare` (TemplateConversion.v) compares the instances
+exactly when the block has no mask and blends the irrelevant positions of the
+right instance into the left one when it has.
+
+`construct_complete` (UntypedGlobalCompleteness.v). Old:
+
+```coq
+Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+  Γ i k ui args Y TX TY :
+  typing Σ Γ (tConstruct i k ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tConstruct i k ui args)) (trans Y)) (Some answer) /\
+    ((∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
+       All2 (fun x y => ∑ A, convSpec0 typing Σ Γ  x y A) args args') -> answer = true).
+```
+
+New:
+
+```coq
+Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
+  Γ i k ui args Y mdecl idecl cdecl A s :
+  declared_constructor Σ (i,k) mdecl idecl cdecl ->
+  typing Σ Γ (tConstruct i k ui args) A -> typing Σ Γ Y A ->
+  typing Σ Γ A (tSort s) -> Sort.is_sprop s = false -> C.whnf Σ Γ Y ->
+  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
+  exists answer,
+    exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tConstruct i k ui args)) (trans Y)) (Some answer) /\
+    (construct_positive Γ i k ui args Y mdecl idecl -> answer = true).
+```
+
+`obligation_head` (field of `untyped_head_obligations`, UntypedCompletenessSteps.v). Old:
+
+```coq
+Record untyped_head_obligations := {
+ obligation_head : forall Γ t0 t u A A2 s s' n n' A' A'' nA nA'
+   (cert0 : C.deep_normal Σ Γ t0 n A nA s)
+   (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
+   (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
+   convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> unlifted t -> unlifted u ->
+   (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations child) ->
+   typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
+   lazy_delta_base_types Σ Γ A A2 -> Sort.is_sprop s = false ->
+   exists answer,
+     exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+     ((∥ convSpec0 typing Σ Γ  t u A ∥ +
+       (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) -> answer = true) }.
+```
+
+New:
+
+```coq
+Record untyped_head_obligations := {
+ obligation_head : forall Γ t0 t u A A2 s s' n n' A' A'' nA nA'
+   (cert0 : C.deep_normal Σ Γ t0 n A nA s)
+   (certT : C.certified_derivation Σ (C.nj_normal_whnf Γ t n A' nA s))
+   (certU : C.certified_derivation Σ (C.nj_normal_whnf Γ u n' A'' nA' s')),
+   convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> unlifted t -> unlifted u ->
+   (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations backend engine child) ->
+   typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
+   lazy_delta_base_types Σ Γ A A2 -> Sort.is_sprop s = false ->
+   exists answer,
+     exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
+     (head_comparison Γ t u A -> answer = true) }.
+```
+
+`head_answer_full` (UntypedHeadCompleteness.v). Old:
+
+```coq
+Definition head_answer_full (i : head_input) (tree : Untyped.action bool) : Prop :=
+ exists answer, exec tree (Some answer) /\
+   ((∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ +
+     (is_prod i.(hi_t) = true × is_prod i.(hi_u) = true ×
+      ∥ PCUICConversionChain.Chain Σ i.(hi_Γ) i.(hi_t) i.(hi_u) ∥)) -> answer = true).
+```
+
+New:
+
+```coq
+Definition head_answer_full (i : head_input) (tree : Untyped.action bool) : Prop :=
+ exists answer, exec tree (Some answer) /\
+   (head_comparison (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) i.(hi_A) -> answer = true).
+```
+
+`head_answer_full_of` (UntypedHeadCompleteness.v). Old:
+
+```coq
+Lemma head_answer_full_of i tree :
+ ast_shape_prod (trans i.(hi_t)) && ast_shape_prod (trans i.(hi_u)) = false ->
+ head_answer i tree -> head_answer_full i tree.
+```
+
+New:
+
+```coq
+Lemma head_answer_full_of i tree :
+ ast_shape_prod (trans i.(hi_t)) && ast_shape_prod (trans i.(hi_u)) = false ->
+ (movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) -> exec tree (Some true)) ->
+ head_answer i tree -> head_answer_full i tree.
+```
+
+`neutral_answer_sound` (UntypedNeutralCompleteness.v). Old:
+
+```coq
+Lemma neutral_answer_sound Γ t u :
+  graph body (untyped_neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
+  unlifted t -> unlifted u ->
+  UntypedSpineNormal.plain t -> UntypedSpineNormal.plain u ->
+  template_heterogeneous_conversion Σ Γ t u.
+```
+
+New:
+
+```coq
+Lemma neutral_answer_sound Γ t u :
+  graph body (untyped_neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
+  unlifted t -> unlifted u ->
+  UntypedSpineNormal.plain t -> UntypedSpineNormal.plain u ->
+  neutral_convertible (Σ := Σ) Γ t u.
+```
+
+`neutral_convertible` (UntypedConversionSoundness.v, already present) gives
+`untyped_convertible` at an inductive head, `untyped_convertible` together with
+`template_heterogeneous_conversion` at a constructor of a block without a
+variance and only `untyped_convertible` at a constructor of a block with one,
+and `template_heterogeneous_conversion` otherwise. Reason: two neutral nodes of
+a movable block accepted at distinct instances are convertible up to lifts,
+not heterogeneously convertible in the template sense.
+
+`untyped_head_case_obligations` (record `untyped_head_case_obligations`, new field `case_movable`, UntypedHeadCompleteness.v). Old:
+
+```coq
+Record untyped_head_case_obligations := {
+ 
+ case_record : forall i ind inst args mdecl idecl rmd rid count npars instance,
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)) ->
+   declared_inductive Σ ind mdecl idecl -> eta_record idecl = true ->
+   trans_minductive_body ind.(inductive_mind) mdecl = Some rmd ->
+   trans_one_ind_body ind.(inductive_mind) count npars instance idecl = Some rid ->
+   head_answer i (Untyped.all_conv (trans_local i.(hi_Γ))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_t)))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_u))));
+ 
+ case_neutral : forall i H,
+   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
+     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
+```
+
+New:
+
+```coq
+Record untyped_head_case_obligations := {
+ 
+ case_record : forall i ind inst args mdecl idecl rmd rid count npars instance,
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)) ->
+   declared_inductive Σ ind mdecl idecl -> eta_record idecl = true ->
+   trans_minductive_body ind.(inductive_mind) mdecl = Some rmd ->
+   trans_one_ind_body ind.(inductive_mind) count npars instance idecl = Some rid ->
+   head_answer i (Untyped.all_conv (trans_local i.(hi_Γ))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_t)))
+     (template_record_projections ind rmd.(Ast.Env.ind_npars) rid.(Ast.Env.ind_projs) (trans i.(hi_u))));
+ 
+ case_neutral : forall i H,
+   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
+     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u)));
+ 
+ case_movable : forall i,
+   movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+   exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+     (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
+```
+
+`untyped_neutral_top_obligations` (record `untyped_neutral_top_obligations`, new field `top_movable`, UntypedNeutralCompleteness.v). Old:
+
+```coq
+Record untyped_neutral_top_obligations := {
+  top_ind : forall i H ind ui args, i.(hi_t) = tInd ind ui args -> neutral_case_goal i H;
+  top_construct : forall i H ind k ui args, i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal i H;
+  top_cofix : forall i H mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args -> neutral_case_goal i H;
+  top_prim : forall i H p, i.(hi_t) = tPrim p -> neutral_case_goal i H }.
+```
+
+New:
+
+```coq
+Record untyped_neutral_top_obligations := {
+  top_ind : forall i H ind ui args, i.(hi_t) = tInd ind ui args -> neutral_case_goal i H;
+  top_construct : forall i H ind k ui args, i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal i H;
+  top_cofix : forall i H mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args -> neutral_case_goal i H;
+  top_prim : forall i H p, i.(hi_t) = tPrim p -> neutral_case_goal i H;
+  top_movable : forall (i : head_input (Σ := Σ) (declarations := declarations)),
+    movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+    exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+      (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
+```
+
+`untyped_neutral_case_obligations` (record `untyped_neutral_case_obligations`, new field `neutral_movable`, UntypedRecordCompleteness.v). Old:
+
+```coq
+Record untyped_neutral_case_obligations := {
+ neutral_case : forall (i : head_input (Σ := Σ) (declarations := declarations)) H,
+   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
+     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
+```
+
+New:
+
+```coq
+Record untyped_neutral_case_obligations := {
+ neutral_case : forall (i : head_input (Σ := Σ) (declarations := declarations)) H,
+   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
+   convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
+   typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+   (forall na sA sB A B, H <> tProd na sA sB A B) ->
+   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
+     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u)));
+ neutral_movable : forall (i : head_input (Σ := Σ) (declarations := declarations)),
+   movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+   exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+     (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
+```
+
+`neutral_obligations_from` (UntypedNeutralCompleteness.v). Old:
+
+```coq
+Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
+  (tops : untyped_neutral_top_obligations) :
+  untyped_neutral_case_obligations (Σ := Σ) (declarations := declarations) :=
+  {| neutral_case := fun i H => neutral_case_complete shapes tops i H |}.
+```
+
+New:
+
+```coq
+Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
+  (tops : untyped_neutral_top_obligations) :
+  untyped_neutral_case_obligations (Σ := Σ) (declarations := declarations) :=
+  {| neutral_case := fun i H => neutral_case_complete shapes tops i H;
+     neutral_movable := tops.(top_movable) |}.
+```
+
+`head_cases_from_neutral` (UntypedRecordCompleteness.v). Old:
+
+```coq
+Definition head_cases_from_neutral (no : untyped_neutral_case_obligations) :
+ untyped_head_case_obligations (Σ := Σ) (declarations := declarations) :=
+ {| case_record := fun i ind inst args mdecl idecl rmd rid count npars instance =>
+      record_complete i ind inst args mdecl idecl rmd rid count npars instance;
+    case_neutral := no.(neutral_case) |}.
+```
+
+New:
+
+```coq
+Definition head_cases_from_neutral (no : untyped_neutral_case_obligations) :
+ untyped_head_case_obligations (Σ := Σ) (declarations := declarations) :=
+ {| case_record := fun i ind inst args mdecl idecl rmd rid count npars instance =>
+      record_complete i ind inst args mdecl idecl rmd rid count npars instance;
+    case_neutral := no.(neutral_case);
+    case_movable := no.(neutral_movable) |}.
+```
+
+`tops_complete` (UntypedGlobalCompleteness.v). Old:
+
+```coq
+Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
+  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete;
+     top_prim := top_prim_complete |}.
+```
+
+New:
+
+```coq
+Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
+  {| top_ind := top_ind_complete; top_movable := top_movable_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete;
+     top_prim := top_prim_complete |}.
+```
+
+Reason for the three fields: the head step accepts two movable nodes
+related by `movable_head_related`; each obligation record carries the proof of
+that case down to the place it is discharged (`top_movable_complete`).
+
+`nf_core_size` (safechecker/theories/nested-checker/PCUICNormalCoreSize.v at
+`f848b55d5`; the pcuic copy changed in `c63a55430`, 166.2). Old, the changed
+cases:
+
+```coq
+  | nfLambda _ _ _ a b t => S (nf_core_size a + nf_core_size b + nf_core_size t)
+  | nfInd _ u a => S (nf_core_size u + nf_core_size a)
+```
+
+New:
+
+```coq
+  | nfLambda _ _ _ _ _ t => S (nf_core_size t)
+  | nfInd _ u a | nfIndV _ _ u a => S (nf_core_size u + nf_core_size a)
+  ...
+  | nfEl _ a | nfElFam _ a => S (nf_core_size a)
+```
+
+(the old function sent `nfIndV`, `nfEl` and `nfElFam` to the default `1`).
+Reason: lambda and eta comparison never visit the annotations of a lambda, and
+the arguments of an `El` node must be smaller than the node for the movable
+comparisons to recurse on them. The positivity traversal does visit lambda
+annotations, so it keeps the old shape under a new name, `nested_positive_size`
+(new file PCUICNestedPositivityCoreSize.v; it adds the `nfIndV`, `nfEl` and
+`nfElFam` cases). In PCUICNestedPositivityNormalization.v the following 35
+statements changed only by replacing `nf_core_size` with
+`nested_positive_size` (checked mechanically): `nested_actual_parameter_rank`, `nested_arity_up_type_core`, `nested_fresh_application_rank`, `nested_function_core_parts`, `nested_inductive_normal_children`, `nested_inductive_term_children`, `nested_lambda_body_context_rank`, `nested_lambda_domain_rank`, `nested_lambda_nonproof_children`, `nested_lambda_normal_children`, `nested_lambda_proof_children`, `nested_lambda_whnf_children`, `nested_nf_rename_core_size`, `nested_nf_rename_core_sizes`, `nested_normal_args_smaller`, `nested_normal_core_conv`, `nested_normal_core_retype`, `nested_normal_rank_conversion`, `nested_normal_rank_retype`, `nested_original_parameter_descent`, `nested_parameter_application_frontier_rank`, `nested_product_normal_children`, `nested_product_normal_parts`, `nested_product_term_children`, `nested_sort_normal_core`, `nested_source_descent_rank`, `nested_source_exact_context_rank`, `nested_term_below`, `nested_type_as_normal_rank`, `nested_type_reduct_rank`, `nested_typed_actual_parameter_rank`, `nested_typed_higher_order_parameter_rank`, `nested_upA_child`, `nested_upA_core_size`, `nested_up_child`. The same file's first
+`Section Rank` gained the context variable `(hCompare : DeclarativeComparisonInjectivity Σ)`.
+This variable is used: `nested_inductive_normal_children` closes its
+`nfIndV` case with `nested_positive_ind_args_bounds`
+(PCUICNestedPositivityMovableWalkRanks.v), whose section assumes
+`DeclarativeComparisonInjectivity Σ`, and the call site in the second
+section passes it explicitly. It was therefore kept, although a review of
+`a79a92f83` listed it as unused.
+
+`test_environments` (pipeline/Inputs.v). Old entry and comment:
+
+```coq
+(** A Stdlib arithmetic closure used as a rejection regression. The manifest
+    below records the expected result for the complete environment. *)
+   ...
+   (* Rejected Stdlib closure and malformed environments *)
+   ("stdlib_nat", prop, REJECT, quoted_stdlib_nat.1);
+```
+
+New:
+
+```coq
+(** A Stdlib arithmetic closure covering equality at irrelevant universe
+    instances. Its [f_equal_nat] declaration requires masked comparison of
+    [eq]; exact instance comparison rejects this valid closure. *)
+   ...
+   (* Stdlib equality across irrelevant universe instances. *)
+   ("stdlib_nat", prop, ACCEPT, quoted_stdlib_nat.1);
+   (* Malformed environments *)
+```
+
+Reason: the closure is valid Rocq. `f_equal_nat` uses `eq` at the instance of
+its own parameter sort and at `Set`; `eq` is a block with an Irrelevant level,
+so these instances are convertible and the checker now accepts. The old
+REJECT recorded the incompleteness, not a property of the input.
+
+Added only (named, not quoted): in UntypedGlobalCompleteness.v
+`construct_positive`, `ind_exact_masked`, `ind_head_bounds`,
+`ind_movable_accepted`, `top_movable_complete`; in UntypedHeadCompleteness.v
+`comparable_product_base`, `ind_agreement_not_up`; the new modules
+UntypedMovableArityJoin, UntypedMovableCompleteness, UntypedMovableConstructors,
+UntypedMovableEntries, UntypedMovableInductives, PCUICNestedPositivityCoreSize,
+PCUICNestedPositivityMovableRanks, PCUICNestedPositivityMovableWalkRanks,
+TemplateMovableMaskTests; `direct_projection_no_variance` in
+TemplateDirectCheckCompleteness.v; `own_entry_rename`, `own_params_rename` in
+setmodel NestedInductiveRenaming.v; the `nf_core_size_*` lemmas `el_arg_le`,
+`el_args_le`, `el_child_lt`, `el_family_child_lt`, `lambda_annotations`,
+`movable_arguments_lt`.
+
+#### 166.2 `c63a55430`: reconciliation with recursive conversion
+
+Old text is from `f848b55d5`.
+
+`nf_core_size` moved: the safechecker copy
+(theories/nested-checker/PCUICNormalCoreSize.v) was deleted and dropped from
+safechecker/_RocqProject.in; the pcuic copy
+(pcuic/theories/Conversion/PCUICNormalCoreSize.v), which still had the old
+lambda case, now has the new definition of 166.1 together with the lemmas of
+the deleted file (`core_respecting`, `el_gen_core`, `list_el_gen_core`,
+`branches_el_gen_core`, `normal_form_eqb_core`, `nested_nf_eqb_core_size`,
+`nested_chain_core_size` and the `nf_core_size_*` lemmas). The old pcuic text
+of the changed cases is the old text quoted in 166.1. Reason: one measure, in
+the library both checkers import.
+
+Uniform changes (checked mechanically: the substitution is the only
+difference in the statement).
+
+- The type relation of the recursive and lazy delta layers became the base
+  relation `lazy_delta_base_types` (note 163.9 made it a parameter): every
+  `comparable_types (Σ:=Σ) Γ A B` (also spelled `(Σ := Σ)`, and with `A'` in
+  `execution_enter`) became `lazy_delta_base_types Σ Γ A B`, in
+  `untyped_execution_correct` (field `execution_enter`, UntypedCompleteness.v),
+  `public_defined`, `recursive_defined_with`, `recursive_probe_defined`,
+  `reference_accepts_join`, `untyped_recursive_base_defined`,
+  `untyped_structural_argument_defined` (UntypedRecursiveCompleteness.v),
+  `structural_arguments_defined` (UntypedStructuralArguments.v),
+  `focus_argument_ready` (TemplateConversionDeltaFocusCorrectness.v) and
+  `source_typed_total` (TemplateConversionLazyHeadTotality.v), and in the
+  section premises `argument_ready` (TemplateConversionLazyHeadTotality.v,
+  UntypedRecursiveCompleteness.v) and `reference_defined`
+  (UntypedStructuralArguments.v).
+- `@task_progress cf gc pc pst Σ declarations child` became
+  `@task_progress cf gc pc pst Σ declarations backend engine child` in the
+  `ih` premise of `movable_final_raised_compare`,
+  `movable_construct_arguments_complete`, `movable_other_entry_compare`,
+  `movable_sort_entry_compare`, `untyped_movable_entry` and
+  `movable_ind_arguments_complete`, whose sections replace
+  `(translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)`
+  by `(translated : untyped_source_contract Σ declarations backend)` and add
+  `{engine : untyped_execution declarations universes} {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}`,
+  as the other completeness sections already did.
+- The section of TemplateConversionDeltaFocusCorrectness.v gained
+  `(related : context -> term -> term -> Type) (related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B)`.
+
+Removed: `join_prefix` (TemplateConversionLazyHeadSoundness.v). Old:
+
+```coq
+Lemma join_prefix Γ t u t' u' A B
+ (left:convSpec0 typing Σ Γ t t' A)(right:convSpec0 typing Σ Γ u u' B):
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t' u'->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+```
+
+Its role is taken by the new `comparison_prefix`, stated for
+`comparable_join`.
+
+The other changed statements:
+
+`delta_focus_common` (TemplateConversionDeltaFocusCorrectness.v). Old:
+
+```coq
+Lemma delta_focus_common
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  comparable_types (Σ := Σ) Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ (ordinary : forall Γ t u A s, typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥))
+ Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+   (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+```
+
+New:
+
+```coq
+Lemma delta_focus_common
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  related Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ (ordinary : forall Γ t u A s, typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥))
+ Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+   (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+```
+
+`delta_focus_progress` (TemplateConversionDeltaFocusCorrectness.v). Old:
+
+```coq
+Lemma delta_focus_progress
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  comparable_types (Σ := Σ) Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ Γ t u A B s r (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (related : comparable_types (Σ := Σ) Γ A B) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+```
+
+New:
+
+```coq
+Lemma delta_focus_progress
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  related Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ Γ t u A B s r (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (relatedAB : related Γ A B) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer.
+```
+
+`delta_focus_types` (TemplateConversionDeltaFocusCorrectness.v). Old:
+
+```coq
+Lemma delta_focus_types
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  comparable_types (Σ := Σ) Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ (types : forall Γ X Y a b, typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+  exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥))
+ Γ t u a b (left : typing Σ Γ t (tSort a)) (right : typing Σ Γ u (tSort b)) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+   (answer = true <-> ∥ Chain Σ Γ t u ∥).
+```
+
+New:
+
+```coq
+Lemma delta_focus_types
+ (ready : forall Γ t u A B s r,
+  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  related Γ A B ->
+  exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
+ (types : forall Γ X Y a b, typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+  exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+    (answer = true <-> ∥ Chain Σ Γ X Y ∥))
+ Γ t u a b (left : typing Σ Γ t (tSort a)) (right : typing Σ Γ u (tSort b)) :
+ exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+   (answer = true <-> ∥ Chain Σ Γ t u ∥).
+```
+
+`context` (TemplateConversionDeltaFocusSoundness.v). Old:
+
+```coq
+Inductive context :=
+| hole
+| function_context (na : aname) (sa sb : sort) (A B : term)
+    (inside : context) (argument : term)
+| argument_context (na : aname) (sa sb : sort) (A B function : term)
+    (inside : context)
+| projection_context (p : projection) (u : Instance.t) (pars : list term)
+    (s : sort) (inside : context)
+| case_context (ci : case_info) (p : predicate term) (inside : context)
+    (branches : list (branch term))
+| lift_context (s s' : sort) (inside : context).
+```
+
+New:
+
+```coq
+Inductive context :=
+| hole
+| function_context (na : aname) (sa sb : sort) (A B : term)
+    (inside : context) (argument : term)
+| argument_context (na : aname) (sa sb : sort) (A B function : term)
+    (inside : context)
+| projection_context (p : projection) (u : Instance.t) (pars : list term)
+    (s : sort) (inside : context)
+| case_context (ci : case_info) (p : predicate term) (inside : context)
+    (branches : list (branch term))
+| lift_context (s s' : sort) (inside : context)
+| arity_lift_context (stored_type : term) (s : sort) (inside : context).
+```
+
+`erase` (TemplateConversionDeltaFocusSoundness.v). Old:
+
+```coq
+Fixpoint erase (inside : context) : TemplateDeltaFocus.delta_context :=
+ match inside with
+ | hole => TemplateDeltaFocus.dc_hole
+ | function_context _ _ _ _ _ inside a =>
+   TemplateDeltaFocus.dc_application (erase inside) [trans a]
+ | argument_context _ _ _ _ _ f inside =>
+   TemplateDeltaFocus.dc_argument (trans f) [] (erase inside) []
+ | projection_context p _ _ _ inside => TemplateDeltaFocus.dc_projection p (erase inside)
+ | case_context ci p inside brs =>
+   TemplateDeltaFocus.dc_case ci
+    {| Ast.puinst := p.(puinst); Ast.pparams := map trans p.(pparams);
+       Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn);
+       Ast.pinvert := Some (map trans p.(pindices)) |} (erase inside)
+    (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext);
+                     Ast.bbody := trans b.(bbody) |}) brs)
+ | lift_context _ _ inside => erase inside
+ end.
+```
+
+New:
+
+```coq
+Fixpoint erase (inside : context) : TemplateDeltaFocus.delta_context :=
+ match inside with
+ | hole => TemplateDeltaFocus.dc_hole
+ | function_context _ _ _ _ _ inside a =>
+   TemplateDeltaFocus.dc_application (erase inside) [trans a]
+ | argument_context _ _ _ _ _ f inside =>
+   TemplateDeltaFocus.dc_argument (trans f) [] (erase inside) []
+ | projection_context p _ _ _ inside => TemplateDeltaFocus.dc_projection p (erase inside)
+ | case_context ci p inside brs =>
+   TemplateDeltaFocus.dc_case ci
+    {| Ast.puinst := p.(puinst); Ast.pparams := map trans p.(pparams);
+       Ast.pcontext := map decl_name p.(pcontext); Ast.preturn := trans p.(preturn);
+       Ast.pinvert := Some (map trans p.(pindices)) |} (erase inside)
+    (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext);
+                     Ast.bbody := trans b.(bbody) |}) brs)
+ | lift_context _ _ inside => erase inside
+ | arity_lift_context _ _ inside => erase inside
+ end.
+```
+
+`fill` (TemplateConversionDeltaFocusSoundness.v). Old:
+
+```coq
+Fixpoint fill (inside : context) (subject : term) : term :=
+ match inside with
+ | hole => subject
+ | function_context na sa sb A B inside a => tApp na sa sb A B (fill inside subject) a
+ | argument_context na sa sb A B f inside => tApp na sa sb A B f (fill inside subject)
+ | projection_context p u pars s inside => tProj p u pars s (fill inside subject)
+ | case_context ci p inside brs => tCase ci p (fill inside subject) brs
+ | lift_context s s' inside => tUp s s' (fill inside subject)
+ end.
+```
+
+New:
+
+```coq
+Fixpoint fill (inside : context) (subject : term) : term :=
+ match inside with
+ | hole => subject
+ | function_context na sa sb A B inside a => tApp na sa sb A B (fill inside subject) a
+ | argument_context na sa sb A B f inside => tApp na sa sb A B f (fill inside subject)
+ | projection_context p u pars s inside => tProj p u pars s (fill inside subject)
+ | case_context ci p inside brs => tCase ci p (fill inside subject) brs
+ | lift_context s s' inside => tUp s s' (fill inside subject)
+ | arity_lift_context T s inside => tUpA T s (fill inside subject)
+ end.
+```
+
+`focused_quot_universes` (TemplateConversionDeltaFocusTests.v). Old:
+
+```coq
+Definition focused_quot_universes : template_universe_comparison :=
+ {| template_sort_compare := template_exact_universes.(template_sort_compare);
+    template_sort_leq := template_exact_universes.(template_sort_leq);
+    template_instance_compare := template_exact_universes.(template_instance_compare);
+    template_retroknowledge := template_exact_universes.(template_retroknowledge);
+    template_quot_names := [dh_name "Quot.lift";dh_name "Quot.ind"] |}.
+```
+
+New:
+
+```coq
+Definition focused_quot_universes : template_universe_comparison :=
+ {| template_sort_compare := template_exact_universes.(template_sort_compare);
+    template_sort_leq := template_exact_universes.(template_sort_leq);
+    template_instance_compare := template_exact_universes.(template_instance_compare);
+    template_instance_mask := fun _ => None;
+    template_retroknowledge := template_exact_universes.(template_retroknowledge);
+    template_quot_names := [dh_name "Quot.lift";dh_name "Quot.ind"] |}.
+```
+
+`constant_spine_unlifted` (TemplateConversionDeltaFreeQuotSoundness.v). Old:
+
+```coq
+Lemma constant_spine_unlifted Γ t T name instance raw_arguments
+ (typed : typing Σ Γ t T) (unlifted : strip_up t = t)
+ (erased : trans t = Ast.tApp (Ast.tConst name instance) raw_arguments) :
+ ∑ arguments, t = mkApps (tConst name instance) arguments ×
+   map (fun a => trans a.(aa_arg)) arguments = raw_arguments.
+```
+
+New:
+
+```coq
+Lemma constant_spine_unlifted Γ t T name instance raw_arguments
+ (typed : typing Σ Γ t T) (unlifted : strip_up t = t)
+ (plain : UntypedSpineNormal.spine_plain t)
+ (erased : trans t = Ast.tApp (Ast.tConst name instance) raw_arguments) :
+ ∑ arguments, t = mkApps (tConst name instance) arguments ×
+   map (fun a => trans a.(aa_arg)) arguments = raw_arguments.
+```
+
+`ordinary_spine_origin` (TemplateConversionDeltaFreeSoundness.v). Old:
+
+```coq
+Lemma ordinary_spine_origin Γ source A raw_head raw_arguments
+ (typed : typing Σ Γ source A)
+ (unlifted : match source with tUp _ _ _ => False | _ => True end)
+ (ordinary : TemplateConversionSpine.template_global_head raw_head = false)
+ (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
+ ∑ head arguments,
+   (source = mkApps head arguments) *
+   ((trans head = raw_head) *
+     (map (fun a => trans a.(aa_arg)) arguments = raw_arguments)).
+```
+
+New:
+
+```coq
+Lemma ordinary_spine_origin Γ source A raw_head raw_arguments
+ (typed : typing Σ Γ source A)
+ (unlifted : match source with tUp _ _ _ => False | _ => True end)
+ (head_unraised : match (decompose_app source).1 with
+                  | tUpA _ _ _ => False | _ => True end)
+ (ordinary : TemplateConversionSpine.template_global_head raw_head = false)
+ (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
+ ∑ head arguments,
+   (source = mkApps head arguments) *
+   ((trans head = raw_head) *
+     (map (fun a => trans a.(aa_arg)) arguments = raw_arguments)).
+```
+
+`arguments_only_ready` (TemplateConversionLazyHeadArguments.v). Old:
+
+```coq
+Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain(Σ:=Σ)Γ t u):
+ exists answer,TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u↦answer.
+```
+
+New:
+
+```coq
+Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)Γ t u):
+ exists answer,TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u↦answer.
+```
+
+`probe_ready` (TemplateConversionLazyHeadArguments.v). Old:
+
+```coq
+Theorem probe_ready state t u(ready:lazy_delta_domain(Σ:=Σ)(fst state)t u):
+ exists answer,TemplateLazyDelta.compare reference(TemplateLazyDeltaBackend.same_constant universes)head argument
+   t state u↦answer.
+```
+
+New:
+
+```coq
+Theorem probe_ready state t u(ready:lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)(fst state)t u):
+ exists answer,TemplateLazyDelta.compare reference(TemplateLazyDeltaBackend.same_constant universes)head argument
+   t state u↦answer.
+```
+
+`domain` (TemplateConversionLazyHeadDomain.v). Old:
+
+```coq
+Inductive domain(Γraw:Ast.Env.context)(left right:Ast.term):Prop:=
+| domain_intro Γ t u A B:
+ Γraw=trans_local Γ->left=trans t->right=trans u->typing Σ Γ t A->typing Σ Γ u B->
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->comparable_types(Σ:=Σ)Γ A B->domain Γraw left right.
+```
+
+New:
+
+```coq
+Inductive domain(Γraw:Ast.Env.context)(left right:Ast.term):Prop:=
+| domain_intro Γ t u A B:
+ Γraw=trans_local Γ->left=trans t->right=trans u->typing Σ Γ t A->typing Σ Γ u B->
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->lazy_delta_base_types Σ Γ A B->domain Γraw left right.
+```
+
+`domain_arguments` (TemplateConversionLazyHeadDomain.v). Old:
+
+```coq
+Lemma domain_arguments Γ t u:domain Γ t u->lazy_delta_domain(Σ:=Σ)Γ t u.
+```
+
+New:
+
+```coq
+Lemma domain_arguments Γ t u:domain Γ t u->lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)Γ t u.
+```
+
+`domain_initial` (TemplateConversionLazyHeadDomain.v). Old:
+
+```coq
+Lemma domain_initial Γ t u A B:
+ typing Σ Γ t A->typing Σ Γ u B->is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
+ comparable_types(Σ:=Σ)Γ A B->domain(trans_local Γ)(trans t)(trans u).
+```
+
+New:
+
+```coq
+Lemma domain_initial Γ t u A B:
+ typing Σ Γ t A->typing Σ Γ u B->is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
+ lazy_delta_base_types Σ Γ A B->domain(trans_local Γ)(trans t)(trans u).
+```
+
+`comparison` (TemplateConversionLazyHeadSoundness.v). Old:
+
+```coq
+Definition comparison Γraw left right:=
+ forall Γ t u,Γraw=trans_local Γ->left=trans t->right=trans u->
+ forall A B,typing Σ Γ t A->typing Σ Γ u B->
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->comparable_types(Σ:=Σ)Γ A B->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+```
+
+New:
+
+```coq
+Definition comparison Γraw left right:=
+ forall Γ t u,Γraw=trans_local Γ->left=trans t->right=trans u->
+ forall A B,typing Σ Γ t A->typing Σ Γ u B->
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
+ forall related:comparable_types(Σ:=Σ)Γ A B,
+ comparable_join(Σ:=Σ)Γ t u A B related.
+```
+
+`run_sound` (TemplateConversionLazyHeadSoundness.v). Old:
+
+```coq
+Theorem run_sound Γ t u A B
+ (left:typing Σ Γ t A)(right:typing Σ Γ u B)
+ (relevantL:is_relevant typing Σ Γ A)(relevantR:is_relevant typing Σ Γ B)
+ (comparable:comparable_types(Σ:=Σ)Γ A B):
+ @TemplateLazyHead.run declarations universes backend argument_compare(trans_local Γ)(trans t)(trans u)↦Some true->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+```
+
+New:
+
+```coq
+Theorem run_sound Γ t u A B
+ (left:typing Σ Γ t A)(right:typing Σ Γ u B)
+ (relevantL:is_relevant typing Σ Γ A)(relevantR:is_relevant typing Σ Γ B)
+ (comparable:comparable_types(Σ:=Σ)Γ A B):
+ @TemplateLazyHead.run declarations universes backend argument_compare(trans_local Γ)(trans t)(trans u)↦Some true->
+ comparable_join(Σ:=Σ)Γ t u A B comparable.
+```
+
+`direct_check` (TemplateDirectCheck.v). Old:
+
+```coq
+Definition direct_check declarations universes
+    `{backend : template_split_backend declarations universes} Γ
+    (inferred : partial (option T.term)) A : partial (option unit) :=
+  let* B := inferred in
+  let* plan := TemplateConversionCumul.template_backend_cumul declarations universes Γ B A in
+  p_ret (match plan with Some _ => Some tt | None => None end).
+```
+
+New:
+
+```coq
+Definition direct_check declarations universes
+    `{backend : template_split_backend declarations universes} Γ
+    (inferred : partial (option T.term)) A : partial (option unit) :=
+  let* B := inferred in
+  let* plan := direct_backend_cumul declarations universes Γ B A in
+  p_ret (match plan with Some _ => Some tt | None => None end).
+```
+
+`completeness_from_neutral` (UntypedRecordCompleteness.v). Old:
+
+```coq
+Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
+ untyped_completeness_obligations (Σ := Σ) (declarations := declarations) :=
+ {| obligation_values := fun Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable =>
+      values_complete wfΣ hInj hHeads hNorm hComparison translated
+        (head_step_complete wfΣ hInj hHeads hNorm hComparison translated (head_cases_from_neutral no))
+        Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable |}.
+```
+
+New:
+
+```coq
+Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
+ untyped_completeness_obligations (Σ := Σ) (declarations := declarations) :=
+ {| obligation_values := fun Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable =>
+      values_complete wfΣ hInj hHeads hNorm hComparison translated
+        (head_step_complete wfΣ hInj hNorm hComparison translated (head_cases_from_neutral no))
+        Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable |}.
+```
+
+`recursive_probe_with_defined` (UntypedRecursiveCompleteness.v). Old:
+
+```coq
+Lemma recursive_probe_with_defined Γ t u A B s r
+ (left:typing Σ Γ t A)(right:typing Σ Γ u B)
+ (sortedL:typing Σ Γ A(tSort s))(sortedR:typing Σ Γ B(tSort r))
+ (related:comparable_types(Σ:=Σ)Γ A B):
+ exists observed,UntypedRecursive.probe_with declarations universes argument_compare(trans_local Γ)(trans t)(trans u)↦observed.
+```
+
+New:
+
+```coq
+Lemma recursive_probe_with_defined Γ t u A B s r
+ (left:typing Σ Γ t A)(right:typing Σ Γ u B)
+ (sortedL:typing Σ Γ A(tSort s))(sortedR:typing Σ Γ B(tSort r))
+ (related:lazy_delta_base_types Σ Γ A B):
+ exists observed,UntypedRecursive.probe_with declarations universes argument_compare(trans_local Γ)(trans t)(trans u)↦observed.
+```
+
+`recursive_values_complete_with` (UntypedRecursiveCompleteness.v). Old:
+
+```coq
+Lemma recursive_values_complete_with Γ t u A B s r
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (related : comparable_types (Σ:=Σ) Γ A B) :
+ exists answer,
+  untyped_recursive_conversion_with declarations universes argument_compare
+   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+  (answer=true -> TemplateConversionJoin.template_erased_join Σ Γ Γ t u) /\
+  (untyped_related (Σ:=Σ) Γ t u -> answer=true).
+```
+
+New:
+
+```coq
+Lemma recursive_values_complete_with Γ t u A B s r
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (related : lazy_delta_base_types Σ Γ A B) :
+ exists answer,
+  untyped_recursive_conversion_with declarations universes argument_compare
+   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
+  (answer=true -> untyped_convertible (Σ:=Σ) Γ t u) /\
+  (untyped_related (Σ:=Σ) Γ t u -> answer=true).
+```
+
+`structural_lambda_domain` (UntypedStructuralArguments.v). Old:
+
+```coq
+Lemma structural_lambda_domain Γ na A b nb A' b' :
+  lazy_delta_domain (Σ := Σ) Γ (Ast.tLambda na A b) (Ast.tLambda nb A' b') ->
+  lazy_delta_domain (Σ := Σ) (Ast.Env.vass na A :: Γ) b b'.
+```
+
+New:
+
+```coq
+Lemma structural_lambda_domain Γ na A b nb A' b' :
+  lazy_delta_domain (Σ := Σ) (related := lazy_delta_base_types Σ)
+    Γ (Ast.tLambda na A b) (Ast.tLambda nb A' b') ->
+  lazy_delta_domain (Σ := Σ) (related := lazy_delta_base_types Σ)
+    (Ast.Env.vass na A :: Γ) b b'.
+```
+
+Reason for the statement changes of 166.2 (the commit message states the
+intent: keep the cumulative masks and arity lifts while using the generic
+recursive, structural argument first engine). The soundness conclusions of the
+lazy head layer become `comparable_join`, defined by cases on the
+`comparable_types` evidence: `template_erased_join` in the first case, a
+`Chain` in the second and `arity_body` in the arity case, so a comparison of
+two arities (which the movable cases produce) is no longer forced into a
+template join; `recursive_values_complete_with` concludes
+`untyped_convertible` (`comparable_join` at every typing) for the same reason.
+The focus context gains `arity_lift_context` so that a focus may pass under an
+arity lift. The spine lemmas gain the premises `plain` and `head_unraised`, which exclude
+a lifted head in a spine; the commit does not state why, and the likely reason,
+that of note 99 (an arity lift inside a spine changes the type of the
+application), was not checked here.
+Added only: `converted_base_related`, `structural_comparable_product_base`,
+`arity_not_neutral`, `quot_typed_spine_plain`, `under_iota_values_typed`,
+`application_dispatch_plain`, `application_source_plain`, `decompose_app_head`,
+`result_strip_lifts`, `comparison_prefix`.
+
+#### 166.3 Pipeline tests of the cumulative blocks
+
+`test_environments` (pipeline/Inputs.v) gains four entries run by
+`checker.exe` through `make -C pipeline test`: `cumulative_list` (`list nat`
+at the level of a template definition, used where `list@{Set} nat` is
+expected), `cumulative_eq` (`cumulative_refl bool true : true = true`, `eq` at
+two instances), `cumulative_block` (a two-constructor template block at two
+unrelated levels with a common lower level), all ACCEPT, and
+`cumulative_invariant` (the same comparison at a block whose level occurs in a
+constructor argument, so its variance is `Invariant`), REJECT.

@@ -159,6 +159,47 @@ MetaRocq Quote Recursively Definition quoted_stdlib_nat :=
   (Peano.le_n_S, Peano.le_S_n, Peano.plus_n_O, PeanoNat.Nat.lt_irrefl,
    PeanoNat.Nat.le_trans).
 
+(** Cumulative template inductives compared at two universe instances.
+    The quoter presents a template inductive as a cumulative block with one
+    variable per template level, [Irrelevant] when the level only bounds the
+    parameter, [Invariant] when it also occurs in a constructor argument. *)
+
+(** [list] at its own level and at [Set]. *)
+Definition cumulative_id_list (A : Type) (l : list A) : list A := l.
+Definition cumulative_list_nat : list nat := cumulative_id_list nat (@nil nat).
+MetaRocq Quote Recursively Definition quoted_cumulative_list := cumulative_list_nat.
+
+(** [eq] at the level of [cumulative_refl] and at [Set]. *)
+Definition cumulative_refl (A : Type) (x : A) : x = x := eq_refl.
+Definition cumulative_refl_bool : true = true := cumulative_refl bool true.
+MetaRocq Quote Recursively Definition quoted_cumulative_eq := cumulative_refl_bool.
+
+(** A two-constructor block (not an eta record) at two unrelated levels
+    [cumulative_c] and [cumulative_d] with a common lower level. *)
+#[universes(template)] Inductive cumulative_tree (A : Type) : Type :=
+| cumulative_leaf : cumulative_tree A
+| cumulative_node : A -> cumulative_tree A.
+Universe cumulative_c cumulative_d cumulative_e.
+Constraint cumulative_e <= cumulative_c.
+Constraint cumulative_e <= cumulative_d.
+Definition cumulative_at_c (X : Type@{cumulative_c}) (y : cumulative_tree X) : cumulative_tree X := y.
+Definition cumulative_at_d (X : Type@{cumulative_d}) (y : cumulative_tree X) : cumulative_tree X := y.
+Definition cumulative_c_d (X : Type@{cumulative_e}) (y : cumulative_tree X) : cumulative_tree X :=
+  cumulative_at_d X (cumulative_at_c X y).
+MetaRocq Quote Recursively Definition quoted_cumulative_block := cumulative_c_d.
+
+(** The same comparison at an [Invariant] block, whose level occurs in a
+    constructor argument: the instances [cumulative_c] and [cumulative_d]
+    are unrelated, so this is rejected. *)
+#[universes(template)] Inductive cumulative_wrap (A : Type) : Type :=
+| cumulative_empty : cumulative_wrap A
+| cumulative_full : cumulative_tree A -> cumulative_wrap A.
+Definition cumulative_wrap_c (X : Type@{cumulative_c}) (y : cumulative_wrap X) : cumulative_wrap X := y.
+Definition cumulative_wrap_d (X : Type@{cumulative_d}) (y : cumulative_wrap X) : cumulative_wrap X := y.
+Definition cumulative_invariant_c_d (X : Type@{cumulative_e}) (y : cumulative_wrap X) : cumulative_wrap X :=
+  cumulative_wrap_d X (cumulative_wrap_c X y).
+MetaRocq Quote Recursively Definition quoted_cumulative_invariant := cumulative_invariant_c_d.
+
 (** Bare and under-applied inductive types and constructors, which the
     checker eta-expands over their telescope; they are in constant bodies
     only, so the input is plain ([TemplateKernelViewErase.types_plain]). *)
@@ -288,6 +329,11 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    ("logic_with_sprop", sprop, REJECT, quoted_logic.1);
    (* Stdlib equality across irrelevant universe instances. *)
    ("stdlib_nat", prop, ACCEPT, quoted_stdlib_nat.1);
+   (* Cumulative template inductives at two instances *)
+   ("cumulative_list", prop, ACCEPT, quoted_cumulative_list.1);
+   ("cumulative_eq", prop, ACCEPT, quoted_cumulative_eq.1);
+   ("cumulative_block", prop, ACCEPT, quoted_cumulative_block.1);
+   ("cumulative_invariant", prop, REJECT, quoted_cumulative_invariant.1);
    (* Malformed environments *)
    ("bad_ill_typed", sprop, REJECT, env_ill_typed);
    ("bad_unbound", sprop, REJECT, env_unbound);
