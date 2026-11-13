@@ -49,6 +49,6 @@ Proof.
     ds translated valid_sort sorts guard sound_guard complete_guard).
   destruct (direct_block_constructors_complete settings kn ninds i u params indices s cds wfindices ready)
     as [datas [computed erased]].
-  exists datas. split; [|exact erased]. try unfold check_template_staged_block_constructors; try (match goal with |- value _ ?d = _ => generalize d end); try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_quot_names_translated _ _ translated); try intro hdom. exact (proj1 (hasdef_equiv _ _ _) computed).
+  exists datas. split; [|exact erased]. try unfold check_template_staged_block_constructors; try (match goal with |- value _ ?d = _ => generalize d end); try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_summary_translated _ _ translated); try intro hdom. exact (proj1 (hasdef_equiv _ _ _) computed).
 Qed.
 End Completeness.

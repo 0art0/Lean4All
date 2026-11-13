@@ -159,6 +159,6 @@ Theorem check_template_direct_arities_complete {pc : PositivityCriterion} {pst :
 Proof.
   apply (proj1 (hasdef_equiv _ _ _)). unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
   pose proof (complete := direct_arities_complete settings translated kn md raw typed fresh udecl erased).
-  revert complete. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro complete.
+  revert complete. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). intro complete.
   rw valid_instance in complete. exact complete.
 Qed.

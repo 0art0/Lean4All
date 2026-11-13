@@ -932,13 +932,13 @@ Inductive staged_direct_certificate {gc : GuardChecker} {pc : PositivityCriterio
 
 Definition staged_direct_domain {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) :
-    defined (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_quot_names_of ds))
+    defined (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_summary_of ds))
       valid_sort (direct_instanceb levels constraints) guard raw Γ).
 Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
-  try rw (staged_quot_names_translated _ _ translated).
+  try rw (staged_summary_translated _ _ translated).
   exact (template_direct_model_infer_terms_total
     (staged_direct_check_model wfΣ hInj hHeads hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
@@ -947,7 +947,7 @@ Qed.
 
 Definition infer_template_direct_staged {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard raw Γ
     (certificate : staged_direct_certificate ds levels constraints retro valid_sort guard Γ) : option Ast.term :=
-  value (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_quot_names_of ds))
+  value (template_direct_infer_staged ds (template_environment_universes constraints retro (staged_summary_of ds))
     valid_sort (direct_instanceb levels constraints) guard raw Γ)
     (staged_direct_domain ds levels constraints retro valid_sort guard raw Γ certificate).
 
@@ -961,7 +961,7 @@ Proof.
   destruct certificate as [cf gcc Σ [wfΣ] [hInj] [hHeads] [hretroW] [hNorm] [hComparison] [translated]
     lvs agrees retroEq sorts guarded [context]].
   destruct context as [Δ [wfΔ erased]]. subst Γ levels constraints retro.
-  revert computed. try rw (staged_quot_names_translated _ _ translated). intro computed.
+  revert computed. try rw (staged_summary_translated _ _ translated). intro computed.
   destruct (template_direct_model_infer_terms_sound
     (staged_direct_check_model wfΣ hInj hHeads hNorm hComparison ds translated)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts
@@ -986,8 +986,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition staged_prepared_named_constructor ds levels prepared retro valid_sort guard kn i u params indices raw :=
-  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared retro (staged_quot_names_of ds))
-    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro (staged_quot_names_of ds)))
+  @direct_named_constructor (staged_completed_view ds) (template_prepared_universes prepared retro (staged_summary_of ds))
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro (staged_summary_of ds)))
     valid_sort (direct_prepared_instanceb levels prepared) guard kn i u params indices raw.
 
 Definition staged_named_constructor ds levels constraints retro valid_sort guard kn i u params indices raw :=
@@ -1029,7 +1029,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u] raw parameters_wf context)
     as [result [computed sound]].
-  try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated).
+  try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_summary_translated _ _ translated).
   destruct computed as [domain computed]. exact domain.
 Qed.
 
@@ -1068,7 +1068,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn i u md.(ind_params)@[u] id.(ind_indices)@[u] id.(ind_sort)@[u] raw parameters_wf context)
     as [result [execution sound]].
-  try unfold staged_named_constructor in computed; try unfold staged_prepared_named_constructor in computed; try rw (staged_quot_names_translated _ _ translated) in computed. try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated). assert (result = Some data) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
+  try unfold staged_named_constructor in computed; try unfold staged_prepared_named_constructor in computed; try rw (staged_summary_translated _ _ translated) in computed. try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_summary_translated _ _ translated). assert (result = Some data) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
   subst result.
   destruct (direct_named_constructor_formation wfΣ kn i u _ _ md id raw data declared consistent eq_refl eq_refl sound)
     as [[cd [[[[[[[shape arity] wfargs] inst] typed] erased] args_sorts] adapted]]].
@@ -1093,8 +1093,8 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition staged_prepared_block_constructors ds levels prepared retro valid_sort guard kn ninds i u params indices raws :=
-  @direct_block_constructors (staged_completed_view ds) (template_prepared_universes prepared retro (staged_quot_names_of ds))
-    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro (staged_quot_names_of ds)))
+  @direct_block_constructors (staged_completed_view ds) (template_prepared_universes prepared retro (staged_summary_of ds))
+    (staged_direct_signatures ds) (staged_split_backend ds (template_prepared_universes prepared retro (staged_summary_of ds)))
     valid_sort (direct_prepared_instanceb levels prepared) guard kn ninds i u params indices raws.
 
 Definition staged_block_constructors ds levels constraints retro valid_sort guard kn ninds i u params indices raws :=
@@ -1119,7 +1119,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn ninds i u md.(ind_params)@[u] id.(ind_indices)@[u] md id raws
     declared consistent eq_refl eq_refl parameters_wf context) as [result [computed sound]].
-  try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_quot_names_translated _ _ translated). destruct computed as [domain computed]. exact domain.
+  try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_summary_translated _ _ translated). destruct computed as [domain computed]. exact domain.
 Qed.
 
 Definition check_template_staged_block_constructors {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} ds levels constraints retro valid_sort guard kn ninds i u params indices raws
@@ -1151,7 +1151,7 @@ Proof.
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) sorts (direct_instanceb_spec _ _)
     guard guarded kn ninds i u md.(ind_params)@[u] id.(ind_indices)@[u] md id raws
     declared consistent eq_refl eq_refl parameters_wf context) as [result [execution sound]].
-  try unfold staged_block_constructors in computed; try unfold staged_prepared_block_constructors in computed; try rw (staged_quot_names_translated _ _ translated) in computed. try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_quot_names_translated _ _ translated). assert (result = Some datas) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
+  try unfold staged_block_constructors in computed; try unfold staged_prepared_block_constructors in computed; try rw (staged_summary_translated _ _ translated) in computed. try unfold staged_block_constructors; try unfold staged_prepared_block_constructors; try rw (staged_summary_translated _ _ translated). assert (result = Some datas) by (eapply direct_hasdef_unique; [exact execution|exact computed]).
   subst result. destruct sound as [sound]. apply sq. exists cf, Σ, md, id.
   repeat first [assumption | reflexivity | split].
 Qed.

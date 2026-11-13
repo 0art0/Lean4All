@@ -48,7 +48,7 @@ Theorem infer_template_direct_staged_complete Γ t A certificate (typed : typing
 Proof.
   destruct (template_direct_infer_staged_complete _ _ _ typed) as [T [s [computed inferred]]].
   exists T, s. split; [|exact inferred].
-  unfold infer_template_direct_staged. match goal with |- value _ ?d = _ => generalize d end. rw (staged_quot_names_translated _ _ translated). intro h.
+  unfold infer_template_direct_staged. match goal with |- value _ ?d = _ => generalize d end. rw (staged_summary_translated _ _ translated). intro h.
   exact (proj1 (hasdef_equiv _ _ _) computed).
 Qed.
 End Completeness.

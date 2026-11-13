@@ -48,6 +48,6 @@ Proof.
     ds translated valid_sort sorts guard sound_guard complete_guard).
   destruct (direct_named_constructor_complete settings kn i u params indices args xs s r raw
     wfargs wfindices inst typed rawargs rawindices rawtype rawarity) as [ss computed].
-  exists ss. try unfold check_template_staged_named_constructor; try (match goal with |- value _ ?d = _ => generalize d end); try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_quot_names_translated _ _ translated); try intro hdom. exact (proj1 (hasdef_equiv _ _ _) computed).
+  exists ss. try unfold check_template_staged_named_constructor; try (match goal with |- value _ ?d = _ => generalize d end); try unfold staged_named_constructor; try unfold staged_prepared_named_constructor; try rw (staged_summary_translated _ _ translated); try intro hdom. exact (proj1 (hasdef_equiv _ _ _) computed).
 Qed.
 End Completeness.

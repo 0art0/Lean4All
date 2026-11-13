@@ -190,7 +190,7 @@ Proof.
     + rw (eq_context_upto_names_context_assumptions _ _ alpha) cstr_branch_context_assumptions.
       exact e3.
     + pose proof (template_iota_instance_agreement wfΣ hInj hNorm typed) as instances.
-      rw template_universes_instance_eqb in instances. now injection instances.
+      rw (template_universes_masked_eqb wfΣ _ _ _ _ _ declared) in instances. now injection instances.
   - eapply D.dn_cofix_proj; eassumption.
   - eapply D.dn_proj; [exact e|].
     exact (template_projection_instance_agreement wfΣ hInj hNorm typed).

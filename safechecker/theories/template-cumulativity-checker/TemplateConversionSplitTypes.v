@@ -3579,7 +3579,7 @@ Local Abbreviation universes := (template_universes Σ).
     normalized and the erasure determinism of their type forms gives a
     strict agreement, which the computational comparison turns into a Chain. *)
 Lemma erased_type_chain {Γ X Y sX sY} :
- PCUICErasureSimulation.ea X = PCUICErasureSimulation.ea Y ->
+ PCUICEraseAnnotations.erase_annotations X = PCUICEraseAnnotations.erase_annotations Y ->
  Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
 Proof.
  intros erased tX tY.
@@ -3718,12 +3718,12 @@ Qed.
     which has equal erasures, and are compared by erasure in that context. *)
 Lemma template_stuck_head_types_chain {Γ t u T U} :
  match t with tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => True | _ => False end ->
- template_stuck_shape u = true -> PCUICErasureSimulation.ea t = PCUICErasureSimulation.ea u ->
+ template_stuck_shape u = true -> PCUICEraseAnnotations.erase_annotations t = PCUICEraseAnnotations.erase_annotations u ->
  Σ ;;; Γ |- t : T -> Σ ;;; Γ |- u : U -> PCUICConversionChain.Chain Σ Γ T U.
 Proof.
  intros head stuck erased left right.
  assert (heads : forall H H', PCUICAnnotatedTypingUnique.head_type Σ Γ t H ->
-   PCUICAnnotatedTypingUnique.head_type Σ Γ u H' -> PCUICErasureSimulation.ea H = PCUICErasureSimulation.ea H' ->
+   PCUICAnnotatedTypingUnique.head_type Σ Γ u H' -> PCUICEraseAnnotations.erase_annotations H = PCUICEraseAnnotations.erase_annotations H' ->
    PCUICConversionChain.Chain Σ Γ T U).
  { intros H H' hH hH' eH.
    destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [H0 [hH0 chL]].
@@ -3742,12 +3742,12 @@ Proof.
    try discriminate erased.
  - injection erased as ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).
  - injection erased as -> ->. exact (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left right).
- - change (PCUICErasureSimulation.ea (tCase indn p t brs) = PCUICErasureSimulation.ea (tCase indn0 p0 u brs0)) in erased.
+ - change (PCUICEraseAnnotations.erase_annotations (tCase indn p t brs) = PCUICEraseAnnotations.erase_annotations (tCase indn0 p0 u brs0)) in erased.
    rw !PCUICErasureSimulation.erase_case in erased.
    assert (eci : indn = indn0) by (injection erased; intros; assumption). subst indn0.
    assert (ep : PCUICErasureSimulation.erase_predicate p = PCUICErasureSimulation.erase_predicate p0)
      by (injection erased; intros; unfold PCUICErasureSimulation.erase_predicate; congruence).
-   assert (ec : PCUICErasureSimulation.ea t = PCUICErasureSimulation.ea u)
+   assert (ec : PCUICEraseAnnotations.erase_annotations t = PCUICEraseAnnotations.erase_annotations u)
      by (injection erased; intros; assumption).
    destruct (PCUICAnnotatedTypingUnique.typing_head_chain left) as [Hl [hH _]].
    destruct (PCUICAnnotatedTypingUnique.typing_head_chain right) as [Hr [hH' _]].

@@ -24,6 +24,7 @@ translation/PCUICToTemplate.v
 translation/PCUICToTemplateOccurrence.v
 translation/PCUICToTemplateTests.v
 translation/PCUICToTemplateVariance.v
+translation/PCUICToTemplateMovable.v
 translation/PCUICToTemplateVarianceTests.v
 
 # Template syntax and PCUIC environment adapters.

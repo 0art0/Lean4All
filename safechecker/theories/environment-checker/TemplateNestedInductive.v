@@ -227,7 +227,7 @@ Proof.
    md.(ind_params) body.(ind_indices) (arities_decl md) (arities_body body) raw.(Ast.Env.ind_ctors)
    declared consistent params_identity indices_identity wfparams wfindices) as [result [computed sound]].
  unfold staged_block_constructors, staged_prepared_block_constructors in typed.
- rw (staged_quot_names_translated _ _ translated) in typed.
+ rw (staged_summary_translated _ _ translated) in typed.
  pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
  pose (repaired := direct_staged_projection_metadata ds
@@ -365,7 +365,7 @@ Proof.
    (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
    (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
    as [result [computed accepted]].
- rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated) in arities.
+ rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated) in arities.
  pose proof(direct_hasdef_unique _ _ _ computed arities) as same_result. subst result.
  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
@@ -531,7 +531,7 @@ Proof.
      signature_bodies signature_params signature_universes signature_indices].
     rw length_map rawctors.
     unfold staged_block_constructors, staged_prepared_block_constructors.
-    rw (staged_quot_names_translated _ _ translated). exact checked. }
+    rw (staged_summary_translated _ _ translated). exact checked. }
   pose proof(nested_direct_bind_known_some _ _ datas result first execution)as finished.
   rw (direct_staged_projection_metadata_complete Σ kn md i body raw datas valid erased same) in finished.
   pose proof (fixfree i body selected) as free.
@@ -602,7 +602,7 @@ Proof.
   cbv zeta in execution.
  cbn in execution.
   unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw direct_arities_with_prepared_universes in execution. rw rawown in execution.
-  rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated) in execution.
+  rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated) in execution.
   pose proof(nested_direct_bind_known_some _ _ (trans_mutual_signature md) result arity execution)as rest.
   unfold direct_bind in rest. apply nested_partial_bind_inv in rest as[bodies[checked returned]].
  rw nested_prepared_inductive_bodies_prepare in checked.
@@ -717,7 +717,7 @@ Proof.
    md.(ind_params) body.(ind_indices) (arities_decl md) (arities_body body) raw.(Ast.Env.ind_ctors)
    declared consistent params_identity indices_identity wfparams wfindices) as [result [computed sound]].
  unfold staged_prepared_block_constructors in typed.
- rw (staged_quot_names_translated _ _ translated) in typed.
+ rw (staged_summary_translated _ _ translated) in typed.
  pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
  destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
  unfold nested_inductive_body. eapply direct_bind_some; [exact original_typed|].
@@ -800,7 +800,7 @@ Proof.
    (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
    (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
    as [result [computed accepted]].
- rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated) in arities.
+ rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated) in arities.
  pose proof(direct_hasdef_unique _ _ _ computed arities) as same_result. subst result.
  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
@@ -815,7 +815,7 @@ Proof.
   cbv zeta.
  cbn.
  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
- rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+ rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
  eapply direct_bind_some; [exact arities|].
  rw nested_prepared_inductive_bodies_prepare.
  eapply direct_bind_some.

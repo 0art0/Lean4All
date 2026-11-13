@@ -523,25 +523,25 @@ Qed.
 (** The quotient constants of a staged environment, in declaration order and
     without the shadowing filter of the completed view, so that the list agrees
     with the one read off the PCUIC declarations. *)
-Fixpoint staged_quot_names_of (ds : template_staged_declarations) : list kername :=
+Fixpoint staged_quots_of (ds : template_staged_declarations) : list kername :=
   match ds with
   | [] => []
   | (kn, template_completed (Ast.Env.ConstantDecl cb)) :: ds =>
       match cb.(Ast.Env.cst_quot) with
-      | Some _ => kn :: staged_quot_names_of ds
-      | None => staged_quot_names_of ds
+      | Some _ => kn :: staged_quots_of ds
+      | None => staged_quots_of ds
       end
-  | _ :: ds => staged_quot_names_of ds
+  | _ :: ds => staged_quots_of ds
   end.
 
-Lemma staged_quot_names_translated ds raw :
+Lemma staged_quots_translated ds raw :
   staged_declarations_translation ds raw ->
-  staged_quot_names_of raw = pcuic_quot_names_of ds.
+  staged_quots_of raw = pcuic_quots_of ds.
 Proof.
   intros h.
   induction h as [|[kn d] [kn' rd] ds raw [same rel] _ ih]; [reflexivity|].
   cbn in same, rel. subst kn'.
-  unfold pcuic_quot_names_of in ih |- *. cbn [filter snd fst].
+  unfold pcuic_quots_of in ih |- *. cbn [filter snd fst].
   destruct rel as [d0 raw' erased|m0].
   - destruct d0 as [cb|m]; cbn [trans_global_decl] in erased.
     + injection erased as e; subst raw'. cbn.
@@ -549,6 +549,47 @@ Proof.
     + destruct (trans_minductive_body kn m); [|discriminate].
       injection erased as e; subst raw'. cbn. exact ih.
   - cbn. exact ih.
+Qed.
+
+(** The variance masks of a staged environment: those of its completed
+    blocks. A pending block is not cumulative inside its own declaration
+    (its PCUIC side is [arities_decl], which declares no variance), so it
+    contributes no entry (TO_REVIEW note 160). *)
+Fixpoint staged_masks_of (ds : template_staged_declarations) : PCUICToTemplateMovable.mask_entries :=
+  match ds with
+  | [] => []
+  | (kn, template_completed (Ast.Env.InductiveDecl md)) :: ds =>
+      PCUICToTemplateMovable.template_block_masks kn md ++ staged_masks_of ds
+  | _ :: ds => staged_masks_of ds
+  end.
+
+Lemma staged_masks_translated ds raw :
+  staged_declarations_translation ds raw ->
+  staged_masks_of raw = pcuic_masks_of ds.
+Proof.
+  intros h.
+  induction h as [|[kn d] [kn' rd] ds raw [same rel] _ ih]; [reflexivity|].
+  cbn in same, rel. subst kn'.
+  destruct rel as [d0 raw' erased|m0].
+  - destruct d0 as [cb|m]; cbn [trans_global_decl] in erased.
+    + injection erased as e; subst raw'. cbn. exact ih.
+    + destruct (trans_minductive_body kn m) as [m'|] eqn:block; [|discriminate].
+      injection erased as e; subst raw'. cbn [staged_masks_of pcuic_masks_of].
+      rw (PCUICToTemplateMovable.template_block_masks_trans _ _ _ block). now rw ih.
+  - cbn [staged_masks_of pcuic_masks_of fst snd].
+    change (PCUICToTemplateMovable.pcuic_block_masks kn (arities_decl m0))
+      with (@nil (inductive * list Variance.t)). exact ih.
+Qed.
+
+Definition staged_summary_of (ds : template_staged_declarations) : template_env_summary :=
+  {| summary_quots := staged_quots_of ds; summary_masks := staged_masks_of ds |}.
+
+Lemma staged_summary_translated ds raw :
+  staged_declarations_translation ds raw ->
+  staged_summary_of raw = pcuic_summary_of ds.
+Proof.
+  intros h. unfold staged_summary_of, pcuic_summary_of.
+  rw (staged_quots_translated _ _ h). now rw (staged_masks_translated _ _ h).
 Qed.
 
 (** * TemplateStagedConversion *)
@@ -1170,7 +1211,7 @@ Lemma staged_iota Γ ci p c brs md id cd br k inst args result
  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
- (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (exposed : template_local_call (request_whnf (trans_local Γ) (trans c))
    (Some (trans (tConstruct ci.(ci_ind) k inst args))))
  (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
@@ -1199,7 +1240,7 @@ Theorem staged_typed_iota
  (branch : nth_error brs k = Some br)
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
- (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
  template_local_call (request_whnf (trans_local Γ)
    (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs))) result.
@@ -1415,7 +1456,7 @@ Proof.
   destruct d as [d|m]; cbn [trans_global_decl] in erased; [|destruct (trans_minductive_body kn m); discriminate].
   injection erased as <-.
   unfold template_quot_registered.
-  change (template_quot_names universes) with (pcuic_quot_names_of Σ.1.(PCUICEnvironment.declarations)).
+  change (template_quot_names universes) with (pcuic_quots_of Σ.1.(PCUICEnvironment.declarations)).
   apply (pcuic_quot_registered_of_lookup _ _ _ look).
   cbn [trans_constant_body Ast.Env.cst_quot] in quot. exact quot.
 Qed.

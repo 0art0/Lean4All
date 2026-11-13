@@ -76,7 +76,7 @@ Definition declaration_uniform_signature_universes declarations environment kn
  template_environment_universes
    (UnivConstraintSet.union (constraints_of_udecl signature.(signature_universes))
      environment.(nested_global_constraints)) environment.(nested_retroknowledge)
-   (staged_quot_names_of (stage_arities declarations kn signature)).
+   (staged_summary_of (stage_arities declarations kn signature)).
 
 (** [declaration_uniform_constructor], read from a block signature, with the
     universes of the block already prepared. *)
@@ -237,7 +237,7 @@ Proof.
    signature_npars signature_npars_rec].
  fold (abstract_ind_instance md).
  rw length_map nested_typed_parameter_context_trans firstn_map.
- rw (staged_quot_names_translated _ _ (stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix)).
+ rw (staged_summary_translated _ _ (stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix)).
  reflexivity.
 Qed.
 

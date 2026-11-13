@@ -376,6 +376,7 @@ From MetaRocq.PCUIC Require PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComplete.
 From MetaRocq.SafeChecker Require TemplateCheckCompleteness.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound.
+From MetaRocq.SafeChecker Require TemplateInstanceMasks PCUICCertifiedHeadComputation.
 From Equations.Prop Require DepElim.
 Module TemplateConversionInferenceSoundness.
 Arguments existT [A]%_type_scope P%_function_scope x _.
@@ -690,9 +691,9 @@ Qed.
 (** Quotient constants survive translation by name, so the names registered
     by [template_universes] cover every Template declaration carrying a
     quotient kind. *)
-Lemma template_quot_names_translated ds raw :
+Lemma template_quots_translated ds raw :
   trans_global_decls ds = Some raw ->
-  template_quot_names_of raw = pcuic_quot_names_of ds.
+  template_quots_of raw = pcuic_quots_of ds.
 Proof.
   induction ds as [|[name d] ds ih] in raw |- *.
   - cbn. intros same. inversion same. reflexivity.
@@ -701,8 +702,8 @@ Proof.
       cbn [option_map]; [|discriminate].
     destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
     intros same. inversion same; subst raw.
-    unfold template_quot_names_of, pcuic_quot_names_of. cbn [filter snd].
-    specialize (ih rest tail). unfold template_quot_names_of, pcuic_quot_names_of in ih.
+    unfold template_quots_of, pcuic_quots_of. cbn [filter snd].
+    specialize (ih rest tail). unfold template_quots_of, pcuic_quots_of in ih.
     destruct d as [cb|md]; cbn [trans_global_decl] in decl.
     + injection decl as <-. cbn [trans_constant_body Ast.Env.cst_quot].
       destruct (cst_quot cb); cbn [map fst]; now rw ih.
@@ -710,33 +711,63 @@ Proof.
       injection decl as <-. exact ih.
 Qed.
 
+(** The masks survive translation: the Template test on a translated block
+    is, by definition, the test [pcuic_masks_of] runs (TO_REVIEW note 160). *)
+Lemma template_masks_translated ds raw :
+  trans_global_decls ds = Some raw ->
+  template_masks_of raw = pcuic_masks_of ds.
+Proof.
+  induction ds as [|[name d] ds ih] in raw |- *.
+  - cbn. intros same. inversion same. reflexivity.
+  - unfold trans_global_decls. cbn [map map_option_out option_map fst snd].
+    destruct (trans_global_decl name d) as [rd|] eqn:decl;
+      cbn [option_map]; [|discriminate].
+    destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
+    intros same. inversion same; subst raw.
+    specialize (ih rest tail).
+    destruct d as [cb|md]; cbn [trans_global_decl] in decl.
+    + injection decl as <-. cbn [template_masks_of pcuic_masks_of]. exact ih.
+    + destruct (trans_minductive_body name md) as [md'|] eqn:block; cbn [option_map] in decl; [|discriminate].
+      injection decl as <-. cbn [template_masks_of pcuic_masks_of].
+      rw (PCUICToTemplateMovable.template_block_masks_trans _ _ _ block). now rw ih.
+Qed.
+
+Lemma template_summary_translated ds raw :
+  trans_global_decls ds = Some raw ->
+  template_summary_of raw = pcuic_summary_of ds.
+Proof.
+  intros translated. unfold template_summary_of, pcuic_summary_of.
+  rw (template_quots_translated _ _ translated).
+  now rw (template_masks_translated _ _ translated).
+Qed.
+
 Lemma template_quot_registered_of_names ds kn cb :
   template_lookup ds kn = Some (Ast.Env.ConstantDecl cb) -> cb.(Ast.Env.cst_quot) <> None ->
-  existsb (fun c => eqb c kn) (template_quot_names_of ds) = true.
+  existsb (fun c => eqb c kn) (template_quots_of ds) = true.
 Proof.
   induction ds as [|[name d] ds ih]; cbn [template_lookup]; [discriminate|].
-  unfold template_quot_names_of. cbn [filter snd].
+  unfold template_quots_of. cbn [filter snd].
   destruct (eqb name kn) eqn:test.
   - apply ReflectEq.eqb_eq in test. subst name. intros found quot. injection found as ->.
     destruct (Ast.Env.cst_quot cb); [|contradiction]. cbn [map fst existsb].
     apply Bool.orb_true_iff. left. apply ReflectEq.eqb_refl.
   - intros found quot. specialize (ih found quot).
-    unfold template_quot_names_of in ih.
+    unfold template_quots_of in ih.
     destruct d as [cb'|]; [destruct (Ast.Env.cst_quot cb')|]; cbn in ih |- *; try exact ih.
     rw ih. apply Bool.orb_true_r.
 Qed.
 
 Lemma pcuic_quot_registered_of_lookup ds kn d :
   lookup_global ds kn = Some (PCUICEnvironment.ConstantDecl d) -> d.(cst_quot) <> None ->
-  existsb (fun c => eqb c kn) (pcuic_quot_names_of ds) = true.
+  existsb (fun c => eqb c kn) (pcuic_quots_of ds) = true.
 Proof.
   induction ds as [|[name decl] ds ih]; cbn [lookup_global fst snd]; [discriminate|].
-  unfold pcuic_quot_names_of. cbn [filter snd].
+  unfold pcuic_quots_of. cbn [filter snd].
   destruct (eqb kn name) eqn:test.
   - apply ReflectEq.eqb_eq in test. subst name. intros found quot. injection found as ->.
     destruct (cst_quot d); [|contradiction]. cbn [map fst existsb].
     apply Bool.orb_true_iff. left. apply ReflectEq.eqb_refl.
-  - intros found quot. specialize (ih found quot). unfold pcuic_quot_names_of in ih.
+  - intros found quot. specialize (ih found quot). unfold pcuic_quots_of in ih.
     destruct decl as [d'|]; [destruct (cst_quot d')|]; cbn in ih |- *; try exact ih.
     rw ih. apply Bool.orb_true_r.
 Qed.
@@ -751,8 +782,8 @@ Lemma template_universes_quot_complete {cf : checker_flags} (Σ : global_env_ext
 Proof.
   intros translated kn cb found quot. unfold template_quot_registered.
   change (template_quot_names (template_universes Σ))
-    with (pcuic_quot_names_of Σ.1.(PCUICEnvironment.declarations)).
-  rw -(template_quot_names_translated _ _ translated). exact (template_quot_registered_of_names _ _ _ found quot).
+    with (pcuic_quots_of Σ.1.(PCUICEnvironment.declarations)).
+  rw -(template_quots_translated _ _ translated). exact (template_quot_registered_of_names _ _ _ found quot).
 Qed.
 
 Lemma template_lookup_translated_some ds raw kn d :
@@ -1578,27 +1609,37 @@ Lemma template_universes_instance_eqb {cf : checker_flags} (Σ : global_env_ext)
   Some (normal_form_eqb Σ (normal_instance inst) (normal_instance inst')).
 Proof. apply template_constraint_instance_eqb. Qed.
 
+(** The instance test at an inductive head, a constructor head or an iota
+    redex is the masked test of the conversion rules (TO_REVIEW note 160). *)
+Lemma template_universes_masked_eqb {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+  (wfΣ : wf Σ) ind md id inst inst' :
+  declared_inductive Σ ind md id ->
+  template_masked_compare (template_universes Σ) ind inst inst' =
+  Some (PCUICDeepNormal.iota_instance_eqb Σ ind md id inst inst').
+Proof.
+  intro declared. unfold template_masked_compare.
+  change (template_instance_mask (template_universes Σ) ind)
+    with (PCUICToTemplateMovable.mask_lookup (pcuic_masks_of Σ.1.(declarations)) ind).
+  rw (TemplateInstanceMasks.pcuic_masks_lookup Σ wfΣ ind md id declared).
+  unfold PCUICDeepNormal.iota_instance_eqb.
+  destruct (PCUICCumulativitySpec.ind_var ind md id) as [v|].
+  - change (Some (forallb2 (normal_universe_eqb Σ) inst (template_blend_instance v inst inst')) =
+      Some (normal_form_eqb Σ (masked_instance v inst) (masked_instance v inst'))).
+    f_equal. apply TemplateInstanceMasks.template_blend_masked.
+  - apply template_universes_instance_eqb.
+Qed.
+
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
 Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) {Γ ci p brs k inst args T}
   (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
-  (template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true.
+  template_masked_compare (template_universes Σ) ci.(ci_ind) inst p.(puinst) = Some true.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
     as [ps [md [id [declared [returned [scrutinee [side branches]]]]]]].
-  destruct (inversion_tConstruct_decl scrutinee) as [md' [id' [cd [constructor consistent]]]].
-  destruct (ComputationalSoundness.typing_principal scrutinee) as [A [head [principal chain]]].
-  pose proof (shape := head_type_unique wfΣ head
-    (head_Construct Σ Γ ci.(ci_ind) k inst args md' id' cd constructor)).
-  rw shape /cstr_node_type in principal, chain.
-  destruct (annotated_typing_boundary principal) as [sleft sorted_left].
-  destruct (annotated_typing_boundary scrutinee) as [sright sorted_right].
-  pose proof (converted := chain_ind_collapse wfΣ hNorm hInj sorted_left chain).
-  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted_left sorted_right converted)
-    as [md0 [id0 [declared0 [cu [cu' [instances arguments]]]]]].
-  change (Some (forallb2 (normal_universe_eqb Σ) inst p.(puinst)) = Some true). f_equal.
-  clear -instances. induction instances; cbn; [reflexivity|].
-  apply andb_true_iff. split; [now apply normal_universe_eqb_spec|exact IHinstances].
+  rw (template_universes_masked_eqb wfΣ _ _ _ inst p.(puinst) declared). f_equal.
+  exact (PCUICCertifiedHeadComputation.certified_constructor_instance wfΣ hNorm hInj
+    _ _ _ _ _ _ _ _ _ declared scrutinee).
 Qed.
 
 (** The declared type of a branch, as the runtime computes it: the

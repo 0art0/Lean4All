@@ -159,7 +159,7 @@ Proof.
     destruct (direct_uniform_inductive_sound ds decls wfds translated hretro kn rawm fresh udecl)
       as [[checked|] [computed sound]].
     + exists (Some (Ast.Env.InductiveDecl checked)). split.
-      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
         eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[m [[[[typed erased] equal] surfaceM] certificates]]]. apply sq. exists (InductiveDecl m).
         split; [split; [split|]|].
@@ -170,7 +170,7 @@ Proof.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl _ e. discriminate e.
         -- split; [exact certificates|].
            apply surface_inductives_cons; [exact surface|now intros ? [= <-]].
-    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
       exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
@@ -192,12 +192,12 @@ Proof.
     split; [split; [split; [constructor|reflexivity]|apply retroknowledge_wellformed_nil]|].
     split; [exact I|]. intros kn' m. discriminate.
   - destruct ih as [[decls|] [computed sound]].
-    all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
+    all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). 2: { exists None. split; [now apply direct_bind_none|exact I]. }
     destruct sound as [[ds [[[wfds translated] hretro] [certificates surface]]]].
     destruct (direct_kernel_declaration_correct ds decls wfds translated hretro surface kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
-      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact accepted|apply hasdef_ret].
       * destruct sound as [[d [[[typed erased] hretro'] [certificate surface']]]]. apply sq. exists ((kn, d) :: ds).
         split; [split; [split|exact hretro']|split; [|exact surface']].
         -- constructor; assumption.

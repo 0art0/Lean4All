@@ -13234,6 +13234,356 @@ have to replicate and keep in step with the stepper.
 Roots and open assumption texts compared by text against the tip before the switch
 (`754c84ae3`) with `/tmp/claude-1004/r77/bin/cmpst.py`: no difference.
 
+## 160. The variance mask on the Template side: data in the universe comparison (decided, to review, 2026-11-13)
+
+This note implements route B of notes 149 and 150 and corrects one claim made
+there.
+
+**160.1 What the Template checker reads.** The record
+`template_universe_comparison` (TemplateConversion.v) has the field
+
+```
+template_instance_mask : inductive -> option (list Variance.t)
+```
+
+and the test used at an inductive head, a constructor head and an iota redex is
+
+```
+Definition template_masked_compare universes ind u u' :=
+  match universes.(template_instance_mask) ind with
+  | Some v => universes.(template_instance_compare) u (template_blend_instance v u u')
+  | None => universes.(template_instance_compare) u u'
+  end.
+```
+
+`template_blend_instance v u u'` is `u'` with the positions `v` declares
+`Irrelevant` replaced by those of `u`; the lengths are still compared. A body
+with no mask is tested exactly as before, so a block with `ind_variance = None`
+behaves as before. Constants, the instance pair of two `tCase` predicates and
+array universes stay unmasked: the PCUIC normal form of a case keeps
+`normal_instance p.(puinst)`.
+
+**160.2 How the mask is carried.** As the quotient names were. The carrier of
+the quotient names (`list kername`) becomes a record
+
+```
+Record template_env_summary := {
+  summary_quots : list kername;
+  summary_masks : PCUICToTemplateMovable.mask_entries }.   (* list (inductive * list Variance.t) *)
+```
+
+`template_prepared_universes prepared retro summary` and
+`template_environment_universes constraints retro summary` take it where they
+took the quotient names, and set `template_instance_mask := mask_lookup
+summary.(summary_masks)`. The mask is a LIST, so two summaries are compared by
+plain equality and no function extensionality is needed. Renamed, shape kept:
+
+| old | new |
+|---|---|
+| `template_quot_names_of ds` | `template_summary_of ds` (fields `template_quots_of ds`, `template_masks_of ds`) |
+| `pcuic_quot_names_of ds` | `pcuic_summary_of ds` (fields `pcuic_quots_of ds`, `pcuic_masks_of ds`) |
+| `staged_quot_names_of ds` | `staged_summary_of ds` (fields `staged_quots_of ds`, `staged_masks_of ds`) |
+| `template_quot_names_translated : trans_global_decls ds = Some raw -> template_quot_names_of raw = pcuic_quot_names_of ds` | `template_summary_translated : trans_global_decls ds = Some raw -> template_summary_of raw = pcuic_summary_of ds` |
+| `staged_quot_names_translated : staged_declarations_translation ds raw -> staged_quot_names_of raw = pcuic_quot_names_of ds` | `staged_summary_translated : staged_declarations_translation ds raw -> staged_summary_of raw = pcuic_summary_of ds` |
+
+Both translation lemmas stay free of well formedness, as before. A pending
+block of the staged checker (a signature without variance, against the PCUIC
+`arities_decl`, whose `ind_variance` is `None`) contributes no entry on either
+side. `template_constraint_universes` and `template_exact_universes` carry the
+empty mask.
+
+The mask is never a trusted input: every caller computes it from declarations
+it holds (`template_summary_of decls` in the environment checker, on the
+Template blocks it has checked or is checking).
+
+**160.3 The Template test.** `template_block_masks kn md` (new file
+template/translation/PCUICToTemplateMovable.v) gives, for a Template block
+with `ind_variance = Some v`, one entry `(mkInd kn i, v)` per body `i` that
+passes `template_movable_parts`; a block without variance gives no entry. The
+test mirrors `ind_movable` of note 158 clause by clause, including
+`first_order`, `own_params`, `own_occurrence`, `arity_field_ok`, the eta record
+and coinductive exclusions and the absence of projections. It is written once,
+on "shapes" (`mv_shape`: sort, variable, arity over a variable, inductive node
+with its arguments, constructor node, variable applied to one argument, other),
+as `sh_ind_movable`; `p_ind_movable` proves `ind_movable i mdecl idecl` EQUAL
+to `sh_ind_movable` on the shapes of the erased PCUIC types, and the Template
+test is `sh_ind_movable` on the shapes read off the Template parts, where the
+reading undoes the abstraction of the block (`abstract_inductive_block` turns
+the own block at its own instance into a variable; the reading turns that
+variable back).
+
+**160.4 Correction of notes 149 and 150.** Those notes say that option E makes
+`template_movableb (trans ..) = ind_movable ..` a syntactic equality. It is
+not: `erase_annotations` keeps `tApp` binary and keeps the argument list of
+`tInd`, while `trans` flattens both, so `tInd i u [x]` and
+`tApp (tInd i u []) x` have different erasures and the same translation. The
+tests differ on exactly one shape: an application chain standing on a node of
+the OWN block with exactly `#|ind_params|` arguments in total (`own_bad`), which
+the erased test reads as "other" and the Template test reads as an own
+occurrence. What is proved:
+
+```
+Theorem template_movable_parts_trans mdecl i idecl :
+  (own_params mdecl idecl = true -> forall cd, In cd idecl.(ind_ctors) ->
+     forall d, In d cd.(cstr_args) ->
+     own_bad (mkInd kn i) #|mdecl.(ind_params)| (decl_type d) = false) ->
+  template_movable_parts kn ninds (p_u0 mdecl) mdecl.(ind_finite)
+    (trans_local mdecl.(ind_params)) i (trans_local idecl.(ind_indices))
+    (map (trans_constructor_body kn ninds #|mdecl.(ind_params)| (p_u0 mdecl)) idecl.(ind_ctors))
+    #|idecl.(ind_projs)| = ind_movable (mkInd kn i) mdecl idecl.
+```
+
+and the hypothesis is discharged for every declared block of a well formed
+environment, WITHOUT any injectivity or normalization assumption
+(TemplateInstanceMasks.v, `declared_fields_not_own_bad`): a typed `tInd` node
+is fully applied, so a typed chain standing on a node of the own block has
+strictly more arguments than the block has parameters when `own_params` holds
+(no let among the parameters, no index).
+
+**160.5 The PCUIC side list and the bridge.** `pcuic_masks_of ds` is DEFINED as
+the Template test run on the translated parts of each PCUIC block
+(`pcuic_block_masks`), so that
+`template_block_masks_trans : trans_minductive_body kn md = Some md' ->
+template_block_masks kn md' = pcuic_block_masks kn md` needs no typing, and
+`template_universes Σ` uses `pcuic_summary_of Σ.1.declarations`. The one
+semantic lemma is
+
+```
+Theorem pcuic_masks_lookup Σ (wfΣ : wf Σ) ind mdecl idecl :
+  declared_inductive Σ ind mdecl idecl ->
+  mask_lookup (pcuic_masks_of Σ.1.(declarations)) ind = ind_var ind mdecl idecl.
+
+Lemma template_universes_masked_eqb (wfΣ : wf Σ) ind md id inst inst' :
+  declared_inductive Σ ind md id ->
+  template_masked_compare (template_universes Σ) ind inst inst' =
+  Some (PCUICDeepNormal.iota_instance_eqb Σ ind md id inst inst').
+```
+
+**160.6 Restated lemma.** `template_iota_instance_agreement`
+(TemplateConversionFoundations.v), same hypotheses, conclusion
+
+old:
+```
+(template_universes Σ).(template_instance_compare) inst p.(puinst) = Some true
+```
+new:
+```
+template_masked_compare (template_universes Σ) ci.(ci_ind) inst p.(puinst) = Some true
+```
+
+The old text is false on a movable block (note 159: `T@{u} (A : Type@{u}) :
+Type@{max(u,5)} := c`, variance `[Irrelevant]`, a match on `c@{0} A` with the
+predicate at instance `[1]`). The new proof is `certified_constructor_instance`
+(note 159) through the bridge.
+
+**160.7 Checker tests changed** (old text has
+`universes.(template_instance_compare) inst inst'` where the new one has
+`template_masked_compare universes ind inst inst'`):
+TemplateConversionPartial.v, the iota step of `reduce` at a relevant case
+(`template_masked_compare universes ind inst p.(T.puinst)`);
+TemplateConversionTwoContexts.v, `neutral_step` at `tInd`/`tInd` and
+`tConstruct`/`tConstruct`; UntypedConversion.v, `global_heads` and
+`neutral_step` at the same two head pairs.
+
+**160.8 The environment checker.** It already passed
+`template_quot_names_of decls` for the declarations it holds; it now passes
+`template_summary_of decls`, which computes the masks from those same Template
+blocks. Nothing is trusted and no root statement mentions the summary.
+
+To judge: (a) the carrier record instead of a second argument; (b) the PCUIC
+side list defined through the translation rather than by `ind_var`; (c) the
+correction 160.4.
+
+### 160.9 Further statements changed while porting (2026-11-13)
+
+Removed, `TemplateConversionSimulations.v`: the theorem
+`template_case_heterogeneous_conversion`. Old text:
+
+```coq
+Theorem template_case_heterogeneous_conversion {Γ ci p p' c c' brs brs'}
+  (scrutinees : template_heterogeneous_conversion Σ Γ c c')
+  (returns : forall Δ, template_heterogeneous_conversion Σ Δ p.(preturn) p'.(preturn))
+  (branches : All2 (fun br br' => forall Δ,
+    template_heterogeneous_conversion Σ Δ br.(bbody) br'.(bbody)) brs brs') :
+  template_heterogeneous_conversion Σ Γ (tCase ci p c brs) (tCase ci p' c' brs').
+```
+
+It derived the equality of the two predicate instances from the conversion
+of the scrutinees. On a movable block two scrutinee types may differ at an
+irrelevant level, the case normal form keeps the whole predicate instance
+(`nfCase` with `normal_instance p.(puinst)`), and no rule relates the two
+case nodes, so the statement is false there. It had no user in any package
+(checked by grep over all `.v` files). Its two helper lemmas
+`template_case_branch_heterogeneous` and
+`template_case_branches_heterogeneous` take the instances as a hypothesis
+and are kept unchanged. To judge: delete the two helpers as well, or keep a
+version of the theorem with the instance hypothesis.
+
+Restated, same change in four places (`template_partial_iota` and
+`template_partial_typed_iota` in `TemplateConversionPartialProofs.v`, and
+their two twins in `TemplateStaged.v`): the hypothesis
+
+```coq
+(instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+```
+
+is now
+
+```coq
+(instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
+```
+
+which is the test the evaluator runs at iota (160.7). These lemmas are
+generic in `universes`; their callers discharge the hypothesis by
+`template_iota_instance_agreement` (160.6).
+
+`positivity_step_computational` (`PCUICNestedPositivitySpec.v`) keeps its
+statement; its iota case now reads the masked test through
+`template_universes_masked_eqb`.
+
+Proof only changes: `template_projection_retyping` now is the first
+component of `PCUICProjectionRetyping.projection_retyping_full`; the
+lemmas of `TemplateConversionSimulations.v` and
+`TemplateConversionPrincipalReaders.v` that split a `lagree` discharge its
+third case (`lagree_var`) by computation, since a sort or a product is not
+an inductive node.
+
+### 160.10 Open: the argument walk of the Template checker on a movable block (not implemented)
+
+State at the handoff commit: the safechecker compiles up to
+`TemplateConversionPrincipalReaders.v` and stops in
+`TemplateConversionSplitNeutrals.v` at `template_split_global_head_agreement`
+(line 735). Nothing below is implemented; no root statement was touched.
+
+The lemma relates the head test of the checker to
+
+```coq
+Definition template_global_head_agree (Σ : global_env_ext) h g : Prop :=
+ match h,g with
+ | Ast.tInd i u, Ast.tInd j v => i = j /\ cmp_universe_instance (compare_universe Σ Conv) u v
+ | Ast.tConstruct i k u, Ast.tConstruct j l v =>
+     i = j /\ k = l /\ cmp_universe_instance (compare_universe Σ Conv) u v
+ | _,_ => False
+ end.
+```
+
+which is the whole instance relation, while the test is now masked (160.7).
+Changing the definition to the masked relation is easy, but it is not the
+whole work. Its users, `template_split_inductive_node_agreement`,
+`template_split_constructor_node_agreement`,
+`template_split_inductive_conversion_iff` and
+`template_split_type_inductives_agreement` (`TemplateConversionSplitTypes.v`),
+all pair the head relation with
+
+```coq
+∥ conv_ctx_inst conversion Γ args args' (List.rev (ind_telescope md id inst)) ∥
+```
+
+and obtain it from `template_split_declared_arguments_from_shared_order`
+(`TemplateConversionSplitNeutrals.v`), whose hypothesis
+`common : ctx_inst (typing Σ) Γ args' tel` says that the right arguments are
+typed in the LEFT telescope. On a movable block with instances that differ
+at an irrelevant level this hypothesis is false (a sort argument of the
+right node lives at another level), and the specification side relates the
+arguments by `ind_args_chain` (`entry_chain` per entry: a chain of types at
+a sort entry, a chain of the applied bodies at an arity entry, a conversion
+elsewhere), not by `conv_ctx_inst`.
+
+So the Template checker needs what note 159 gave the PCUIC checker: a
+second argument walk agreement, stated against `args_chain`, with
+
+1. a prefix invariant relating the two substitutions by entry chains instead
+   of `conv_subslet2 Γ values values' Ξ Ξ`;
+2. per entry, an agreement of `split_compare` at two DIFFERENT types: at a
+   sort entry the answer must be equivalent to `∥ Chain Σ Γ a a' ∥` (the
+   present induction hypothesis `earlier` only covers `CompareValue`
+   children and concludes a conversion at the left type), at an arity entry
+   to the chain of the eta bodies;
+3. the node lemmas restated with the masked head relation and, in the
+   variance case, `ind_args_chain` (inductive nodes) or the premises of
+   `conv_Construct_irr` (constructor nodes: parameters are not compared by
+   the normal form, see `dn_normal_constructV`, while the Template checker
+   walks every argument of the erased node, so its acceptance of the
+   parameters has to be derived from the agreement of the two node types);
+4. the same for the heads of the almost untyped checker
+   (`UntypedGlobalCompleteness.v`, `UntypedNeutralSoundness.v`,
+   `UntypedNeutralCompleteness.v`).
+
+Blocks with `ind_variance = None`, and blocks that are not movable, have
+mask `None`; for them `template_masked_compare` is the old test by
+computation and the existing lemmas apply unchanged. The proposed shape is
+therefore a case split on `template_instance_mask universes ind` at each
+node lemma, the `None` branch being the present proof.
+
+Risk to judge before the work: whether the roots stay provable as stated.
+The checker compares erased terms; a sort argument compared "as a value at
+a sort" must be accepted exactly when the two types are related by a chain.
+If the evaluator of `split_compare` at a sort type is not already the type
+comparison, the checker itself (not only its proof) needs a typed walk of
+the arguments of a masked node, as the PCUIC checker got in note 159.
+
+### 160.11 The nested positivity certificate of `typing`
+
+`PCUICNativeTypingPositivityTests.v`: the quoted conversion declaration has
+one more constructor (`conv_Construct_irr`, number 44). Added
+`native_conv_Construct_irr_constructor_positive` and the entry in the list
+of `native_conversion_all_constructors_positive`. Compiled.
+
+## 161. Cumulative blocks that are not movable, shape by shape (decided, to review, 2026-11-13)
+
+Task 3 of the handoff. Every line below is read off the text of
+`ind_movable` (note 158.3). None of them has been run through the checker
+yet: the rejection tests of task 4 are not written. A block that is not
+movable keeps its variance field in the declaration, but `ind_var` is
+`None` on it, so no lift moves through it and its instances are compared
+whole, as before this work.
+
+All examples are universe polymorphic with one level `u` and a declared
+variance; `T` is the block.
+
+Whole block:
+
+1. Coinductive. `CoInductive stream@{u} (A : Type@{u}) := scons : A -> stream A -> stream A.`
+2. Primitive record (projections declared). `Record box@{u} (A : Type@{u}) := mk { unbox : A }.` with primitive projections.
+3. Eta record: one constructor, no index, as many projections as fields. By the text of `eta_record` this includes EVERY body with one constructor, no index and no field (zero projections, zero fields), for instance `Inductive T@{u} (A : Type@{u}) := c.` Hence in the examples below that end in `:= c.`, read a second constructor `| c'` so that the named shape is the only obstacle. To judge: whether a fieldless single constructor block should be movable (it is eta for unit, note on record eta).
+4. Mutual bodies that mention each other. `Inductive tree@{u} (A : Type@{u}) := node : A -> forest A -> tree A with forest@{u} (A : Type@{u}) := fnil | fcons : tree A -> forest A -> forest A.` The occurrence of `forest` in `tree` is neither first order (its instance is not closed and it has arguments) nor the own body.
+
+Parameters and indices (`movable_tel`):
+
+5. A let entry. `Inductive T@{u} (A : Type@{u}) (B := A) := c : B -> T A.`
+6. A parameter whose type is an applied inductive. `Inductive T@{u} (A : Type@{u}) (l : list nat) := c.`
+7. A parameter whose type is a constant, even one that unfolds to a closed inductive. `Definition N' := nat. Inductive T@{u} (A : Type@{u}) (n : N') := c.` (No unfolding is done by the test.)
+8. A parameter whose type is a polymorphic inductive at a non closed instance. `Inductive T@{u} (A : Type@{u}) (x : punit@{u}) := c.`
+9. A function parameter that is not an arity over a parameter variable. `Inductive T@{u} (A : Type@{u}) (f : nat -> nat) := c.` and `Inductive T@{u} (P : nat -> Type@{u}) := c.` (the domain must be a variable).
+10. A parameter of a type given by an applied parameter. `Inductive T@{u} (A : Type@{u}) (P : A -> Type@{u}) (a : A) (p : P a) := c.` (the type `P a` of a telescope entry is an application; applications are accepted in fields only).
+11. An index that is a sort or an arity. `Inductive T@{u} : Type@{u} -> Type@{u+1} := c : forall A, T A.` (indices must be `other_entry`).
+
+Fields (`fields_ok`):
+
+12. A let among the fields. `c : forall (a : A), let b := a in T A`.
+13. A function field. `Inductive T@{u} (A : Type@{u}) := c : (nat -> A) -> T A.` This excludes `Acc`, W types and every infinitely branching type.
+14. A sort field. `Inductive T@{u} := c : Type@{u} -> T.`
+15. A nested occurrence, of the block or of anything else. `Inductive rose@{u} (A : Type@{u}) := node : A -> list (rose A) -> rose A.` and `c : list A -> T A`, `c : A * A -> T A`.
+16. A field whose type is a parameter variable that is not a type, or an application `P x` where `P` is not an arity parameter over a parameter variable or `x` is not first order. `Inductive T@{u} (A : Type@{u}) (P : nat -> Type@{u}) := c : P 0 -> T A P | c'.` (the domain of `P` is not a variable, and this block already fails at item 9).
+17. The own occurrence under indices. `Inductive vec@{u} (A : Type@{u}) : nat -> Type@{u} := vnil : vec A 0 | vcons : A -> forall n, vec A n -> vec A (S n).` (`own_params` requires no index.)
+18. The own occurrence under parameters that are not plain (a sort, or a closed inductive without arguments). `Inductive dlist@{u} (A : Type@{u}) (P : A -> Type@{u}) := dnil | dcons : forall a, P a -> dlist A P -> dlist A P.` and `Inductive t@{u} (A : Type@{u}) (a : A) := c : t A a -> t A a.` (note 157).
+19. The own occurrence at other arguments than the parameters in order (non uniform recursion). `Inductive nest@{u} (A : Type@{u}) := nnil | ncons : A -> nest (A * A) -> nest A.` (already nested, and the argument list is not the parameter variables).
+20. The own occurrence at another instance than the abstract one.
+
+Constructor indices (`index_ok`):
+
+21. An index of the conclusion that is neither first order (a field variable, a closed inductive or constructor without arguments) nor a parameter variable of a non sort, non arity type. `Inductive T@{u} (A : Type@{u}) : option nat -> Type@{u} := c : T A (Some 0).` (an applied constructor) and `Inductive T@{u} (A : Type@{u}) : nat -> Type@{u} := c : T A (S O)`.
+
+Accepted, for contrast: `list`, `option`, `prod`, `sum`, `sigT`, `ex`,
+`eq` (the index is the parameter variable `x`, whose type `A` is a
+variable), a block with parameters `(A : Type) (n : nat) (b : bool)` and
+first order fields.
+
+To judge: items 7 (no unfolding of aliases), 13 (function fields), 17
+(indexed families such as `vec`) are the ones most likely to be wanted
+later; each needs a rule for moving a lift through the corresponding
+field shape and is phase 2 material.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

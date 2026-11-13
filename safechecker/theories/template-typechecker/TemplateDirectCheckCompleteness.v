@@ -1705,7 +1705,7 @@ Proof.
   destruct (template_direct_infer_terms_complete_conversion public_direct_settings typed)
     as [T [s [computed spec]]].
   exists T, s. split; [|exact spec].
-  unfold infer_template_direct_guarded. match goal with |- value _ ?d = _ => generalize d end. rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). intro h.
+  unfold infer_template_direct_guarded. match goal with |- value _ ?d = _ => generalize d end. rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). intro h.
   exact (proj1 (hasdef_equiv _ _ _) computed).
 Qed.
 End PublicCompleteness.

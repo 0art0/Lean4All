@@ -95,7 +95,7 @@ Definition nested_positivity_environment_of (Σ : PCUICEnvironment.global_env) :
 Definition nested_typed_container_reader declarations environment(md:Ast.Env.mutual_inductive_body):=
  let universes:=template_environment_universes(UnivConstraintSet.union
    (constraints_of_udecl md.(Ast.Env.ind_universes)) environment.(nested_global_constraints))
-   environment.(nested_retroknowledge) (template_quot_names_of declarations) in
+   environment.(nested_retroknowledge) (template_summary_of declarations) in
  @nested_backend_reader declarations universes(template_completed_backend declarations universes).
 
 (** [nested_memo f] is [f]. Extraction realises it as a pure memoisation of
@@ -114,7 +114,7 @@ Extract Constant nested_memo =>
 Definition nested_typed_udecl_universes declarations environment(udecl:universes_decl):=
  template_environment_universes(UnivConstraintSet.union
    (constraints_of_udecl udecl) environment.(nested_global_constraints))
-   environment.(nested_retroknowledge) (template_quot_names_of declarations).
+   environment.(nested_retroknowledge) (template_summary_of declarations).
 Fixpoint nested_typed_polymorphic_udecls(declarations:Ast.Env.global_declarations):list universes_decl:=
  match declarations with
  | []=>[]

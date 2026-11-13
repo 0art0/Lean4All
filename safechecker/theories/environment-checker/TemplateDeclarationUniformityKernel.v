@@ -803,7 +803,7 @@ Proof.
  rw (completed_mutual_signature_trans _ _ _ block) recursive_count count params instance members universes
    nested_typed_parameter_context_trans firstn_map
    (declaration_uniform_source_trans kn md i body cd raw block).
- rw (staged_quot_names_translated _ _ (stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix)).
+ rw (staged_summary_translated _ _ (stage_arities_translation (Σ,md.(ind_universes)) declarations kn md prefix)).
  reflexivity.
 Qed.
 

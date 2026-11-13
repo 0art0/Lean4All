@@ -21,7 +21,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars PCUICLiftSubst PCUICCa
 From MetaRocq.PCUIC Require Import PCUICAstUtils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
-  PCUICNormalCertificateRename PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonSteps
+  PCUICNormalCertificateRename PCUICNormalSound PCUICNormalSoundVariance PCUICComputationalNormalSound PCUICNormalComparisonSteps
   PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalReductionComplete PCUICWeakeningConv PCUICRenameConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr PCUICWeakeningTyp
   PCUICRenameTyp PCUICWeakeningEnvTyp.
@@ -552,7 +552,7 @@ Proof.
   [ match goal with |- cmp_universe_instance _ ?w ?v => change (cmp_universe_instance (eq_universe Σ) w v) end;
     exact (proj1 (normal_instance_eqb_spec _ _ _) eqbInst) |].
   all: pose proof (pairs := deep_args_sound_pairwise Σ _ _ _ _ _ _ _ _ certArgsL certArgsR eqbArgs
-    (normal_derivation_comparison_sound wfΣ _ certArgsL)).
+    (normal_derivation_comparison_sound wfΣ hNorm hInj _ certArgsL)).
   all: destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [? [? [? [_ [_ [_ walkL]]]]]].
   all: pose proof (typed := ctx_inst_typed _ _ _ walkL).
   all: eapply All2_impl; [exact (All2_All_mix_left typed pairs)|].

@@ -25,7 +25,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICAstUtils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
-  PCUICNormalCertificateRename PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonSteps
+  PCUICNormalCertificateRename PCUICNormalSound PCUICNormalSoundVariance PCUICComputationalNormalSound PCUICNormalComparisonSteps
   PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalReductionComplete PCUICWeakeningConv PCUICRenameConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr PCUICWeakeningTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -247,7 +247,7 @@ Proof.
   rewrite rename_nf_eqb in agree.
   2:{ intros i j same. unfold lift_renaming in same.
       destruct (Nat.leb_spec #|Ξ| i); destruct (Nat.leb_spec #|Ξ| j); lia. }
-  exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ certa certb agree).
+  exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ certa certb agree).
 Qed.
 
 (** ** Graph plumbing for neutral requests *)

@@ -831,7 +831,7 @@ Lemma nested_typed_container_reader_environment declarations (Σ:global_env) md
  nested_completed_reader declarations(template_universes(Σ,md.(Ast.Env.ind_universes))).
 Proof.
  unfold nested_typed_container_reader, nested_positivity_environment_of, template_universes.
- now rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+ now rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
 Qed.
 Definition nested_typed_constructor_search_shared declarations global_constraints shared:nested_constructor_search:=
  fun ind marker md nrec formal source check=>

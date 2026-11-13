@@ -250,7 +250,7 @@ Definition declaration_uniform_constructor declarations environment kn md i cd :
  let universes := template_environment_universes
    (UnivConstraintSet.union (constraints_of_udecl md.(Ast.Env.ind_universes))
      environment.(nested_global_constraints)) environment.(nested_retroknowledge)
-     (staged_quot_names_of staged) in
+     (staged_summary_of staged) in
  let run := nested_staged_reader staged universes in
  let parameters := firstn nrec (map Ast.tRel (List.rev (seq 0 md.(Ast.Env.ind_npars)))) in
  p_bind (declaration_uniform_abstraction source_declarations run (mkInd kn i) (mkInd kn i)

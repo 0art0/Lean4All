@@ -242,7 +242,7 @@ Definition p_case_step
      match head with
      | T.tConstruct ind k inst =>
        if eqb ind ci.(ci_ind) then
-       let* same := universes.(template_instance_compare) inst p.(T.puinst) in
+       let* same := template_masked_compare universes ind inst p.(T.puinst) in
        if same then
        let* br := nth_error brs k in
        let* cd := nth_error id.(E.ind_ctors) k in

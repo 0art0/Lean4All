@@ -2802,7 +2802,7 @@ Lemma template_partial_iota Γ ci p c brs md id cd br k inst args result
  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
- (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (exposed : template_local_call (request_whnf (trans_local Γ) (trans c))
    (Some (trans (tConstruct ci.(ci_ind) k inst args))))
  (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
@@ -2831,7 +2831,7 @@ Theorem template_partial_typed_iota
  (branch : nth_error brs k = Some br)
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
- (instances : universes.(template_instance_compare) inst p.(puinst) = Some true)
+ (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
  template_local_call (request_whnf (trans_local Γ)
    (trans (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs))) result.

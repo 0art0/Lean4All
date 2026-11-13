@@ -68,7 +68,7 @@ Proof.
  assert (close : forall a b, convSpec0 typing Σ Γ  t a A -> convSpec0 typing Σ Γ'  u b B ->
    trans a = trans b ->
    ∥ ∑ t' u', convSpec0 typing Σ Γ  t t' A × convSpec0 typing Σ Γ'  u u' B ×
-     (PCUICErasureSimulation.ea t' = PCUICErasureSimulation.ea u') ∥).
+     (PCUICEraseAnnotations.erase_annotations t' = PCUICEraseAnnotations.erase_annotations u') ∥).
  { intros a b ca cb same. apply sq. exists a, b. split; [exact ca|split; [exact cb|]].
    exact (template_erasure_agreement wfΣ hInj hNorm a b Γ Γ' A B same
      (conv_typing wfΣ _  _ _ _ ca).2 (conv_typing wfΣ _  _ _ _ cb).2). }

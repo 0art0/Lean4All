@@ -214,6 +214,8 @@ Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+From MetaRocq.PCUIC.Conversion Require PCUICProjectionRetyping.
+
 Lemma template_translated_projections kn count npars inst id raw :
   trans_one_ind_body kn count npars inst id = Some raw ->
   raw.(Ast.Env.ind_projs) = map trans_projection_body id.(ind_projs).
@@ -234,44 +236,7 @@ Lemma template_projection_retyping {Γ p u pars s c T md id cd pd v args}
   (#|args| = md.(ind_npars)) *
   typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]).
 Proof.
-  destruct (annotated_projection_inversion typed)
-    as [md' [id' [cd' [pd' [declared' [cu [old [count [walk [sorted [sorts rest]]]]]]]]]]].
-  destruct (annotated_projection_unique (wfΣ := wfΣ) declared declared')
-    as [-> [-> [-> ->]]].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) old) as [sold old_head].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) exposed) as [snew new_head].
-  pose proof (heads := ComputationalSoundness.typing_ind_types_comparison wfΣ hNorm hInj
-    old exposed old_head).
-  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ old_head new_head heads)
-    as [md0 [id0 [declared0 [old_instance [new_instance [instances arguments]]]]]].
-  assert (same : md0 = md' /\ id0 = id').
-  { exact (declared_inductive_inj
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 (proj1 declared')))
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)). }
-  destruct same as [-> ->].
-  pose proof (sizes := All2_length (conv_ctx_inst_All2 arguments)).
-  assert (count' : #|args| = md'.(ind_npars)) by lia.
-  pose proof (new_walk := TemplateAnnotationSearch.typed_inductive_arguments wfΣ
-    (proj1 (proj1 declared')) new_head).
-  rw (projection_parameter_telescope wfΣ declared' v) in new_walk.
-  rw (projection_parameter_telescope wfΣ declared' u) in arguments.
-  pose proof (new_sorted := declared_projection_sorting (wfΣ := wfΣ) declared' exposed count' new_walk).
-  assert (sorts' : compare_sort Σ Conv s pd'.(proj_sort)@[v]).
-  { eapply compare_sort_trans; [symmetry; exact sorts|].
-    apply (eq_sort_SubstUnivPreserving _ ). exact instances. }
-  assert (compared : convSpec0 typing Σ Γ
-    (tProj p u pars s c) (tProj p v args pd'.(proj_sort)@[v] c)
-    (subst0 (c :: List.rev pars) pd'.(proj_type)@[u])).
-  { eapply conv_Proj; try eassumption.
-    - exact (typing_wf_sort wfΣ new_sorted).
-    - exact (conv_Refl typing Σ Γ  c _ old). }
-  pose proof (right_old := (conv_typing wfΣ _  _ _ _ compared).2).
-  pose proof (right_new := declared_projection_typing (wfΣ := wfΣ) declared' exposed count' new_walk).
-  split; [exact count'|].
-  eapply typing_along_conv_path.
-  - exact (typing_unique_path wfΣ _ _ _ _ right_old right_new).
-  - eapply template_source_head_typing; [exact wfΣ|exact typed|].
-    now econstructor.
+  exact (PCUICProjectionRetyping.projection_retyping_full wfΣ hNorm hInj typed declared exposed).1.
 Qed.
 End SourceTyping.
 
@@ -1566,47 +1531,10 @@ Proof.
   exact (walk _ _ _ _ judges judges' bodies).
 Qed.
 
-Theorem template_case_heterogeneous_conversion {Γ ci p p' c c' brs brs'}
-  (scrutinees : template_heterogeneous_conversion Σ Γ c c')
-  (returns : forall Δ, template_heterogeneous_conversion Σ Δ p.(preturn) p'.(preturn))
-  (branches : All2 (fun br br' => forall Δ,
-    template_heterogeneous_conversion Σ Δ br.(bbody) br'.(bbody)) brs brs') :
-  template_heterogeneous_conversion Σ Γ (tCase ci p c brs) (tCase ci p' c' brs').
-Proof.
-  intros T U left right.
-  destruct (inversion_tCase (wfΣ := wfΣ) left)
-    as [md [id [indices [ps [declared rest]]]]].
-  destruct (case_node_data (sq wfΣ) declared (sq left)) as [[hret [hc [side hbr]]]].
-  destruct (case_node_data (sq wfΣ) declared (sq right)) as [[hret' [hc' [side' hbr']]]].
-  destruct (scrutinees _ _ hc hc') as [converted_scrutinees].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hc) as [r head].
-  destruct (annotated_typing_boundary (wfΣ := wfΣ) hc') as [r' head'].
-  pose proof (compared_types := ComputationalSoundness.typing_ind_types_comparison wfΣ hNorm hInj
-    (conv_typing wfΣ _  _ _ _ converted_scrutinees).2 hc' head).
-  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ head head' compared_types)
-    as [md0 [id0 [declared0 [instance [instance' [instances arguments]]]]]].
-  assert (same : md0 = md /\ id0 = id).
-  { exact (declared_inductive_inj
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
-      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)). }
-  destruct same as [-> ->].
-  assert (typed_arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
-    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
-    (List.rev (ind_telescope md id p.(puinst)))).
-  { eapply conv_ctx_inst_impl; [exact arguments|]. intros a b A compared.
-    exact (compared, conv_typing wfΣ _  _ _ _ compared). }
-  destruct (case_predicate_ctx_conv (sq wfΣ) instances declared
-    (sq left) (sq right) (sq typed_arguments)) as [contexts].
-  pose proof (right_return := context_conversion_typing (wfΣ := wfΣ)
-    contexts (typing_wf_local hret) hret').
-  destruct (returns _ _ _ hret right_return) as [converted_returns].
-  pose proof (sorts := sort_of_type_unique wfΣ hNorm hInj
-    (conv_typing wfΣ _  _ _ _ converted_returns).2 right_return).
-  pose proof (converted_branches := template_case_branches_heterogeneous
-    left right instances typed_arguments declared branches).
-  exact (case_frame_conversion (sq wfΣ) instances sorts declared (sq left) (sq right)
-    (sq typed_arguments) (sq converted_scrutinees) (sq converted_returns) converted_branches).
-Qed.
+(** The congruence for whole case nodes from convertible scrutinees alone was
+    removed: on a movable block the two predicate instances may differ at an
+    irrelevant level, and no rule relates the two nodes (TO_REVIEW note
+    160.9).  It had no user. *)
 End CaseSoundness.
 
 Section RecursiveSoundness.
@@ -1908,12 +1836,13 @@ Proof.
   pose proof (type_Sort _ _ _ wfΓ ws) as h.
   pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
     ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
-  depelim la. cbn in c.
+  depelim la; [|match goal with e : _ = tInd _ _ _ |- _ => discriminate e end]. cbn in c.
   pose proof (conv_typing wfΣ Γ  _ _ _ c) as [t0 t1].
   pose proof (hInj Γ _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
     as ag.
   depelim ag.
-  all: exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+  all: try (exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption).
+  match goal with l : lift_pair _ _ (tSort _) _ |- _ => depelim l end.
 Qed.
 
 Lemma chain_sort_product_absurd {Γ s na sa sb A B} :
@@ -1923,7 +1852,7 @@ Proof.
   pose proof (type_Sort _ _ _ wfΓ ws) as h.
   pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
     ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_prod) ch) as la.
-  depelim la. discriminate.
+  depelim la; discriminate.
 Qed.
 
 (** A lift is a type, so it neither inhabits an inductive type nor is applied. *)
@@ -1990,7 +1919,7 @@ Proof.
       pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hX
         ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_prod)
         (chain_sym ch)) as la.
-      depelim la. discriminate.
+      depelim la; discriminate.
     + cbn [arity_concl] in hc.
       destruct (PCUICChainCollapse.chain_product_collapse wfΣ hNorm hInj
         (type_Prod _ _ _ _ _ _ _ hj hB) ch) as [chA hcod].
@@ -2006,15 +1935,16 @@ Proof.
   intros hY hc ch. destruct Y; try discriminate hc.
   - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
       ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
-    depelim la. cbn in c.
+    depelim la; [|match goal with e : _ = tInd _ _ _ |- _ => discriminate e end]. cbn in c.
     pose proof (conv_typing wfΣ Γ _ _ _ c) as [t0 t1].
     pose proof (hInj Γ _ _ r r r ltac:(apply TypingCertificates.dn_whnf_sort) ltac:(apply TypingCertificates.dn_whnf_ind) t0 t1 c)
       as ag.
     depelim ag.
-    all: exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+    all: try (exfalso; eapply PCUICChainCollapse.certified_whne_not_sort; eassumption).
+    match goal with l : lift_pair _ _ (tSort _) _ |- _ => depelim l end.
   - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
       ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_ind) ch) as la.
-    depelim la. discriminate.
+    depelim la; discriminate.
 Qed.
 
 (** A spine over an arity lift never inhabits an inductive type. *)

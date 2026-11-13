@@ -511,7 +511,7 @@ Lemma template_lagree_product_shape Γ na sa sb A B H :
  PCUICChainCollapse.lagree (Σ := Σ) Γ (tProd na sa sb A B) H ->
  {nb : aname & {sc : sort & {sd : sort & {D : term & {E : term & H = tProd nb sc sd D E}}}}}.
 Proof.
- intro agree. depelim agree; [do 5 eexists; reflexivity|discriminate].
+ intro agree. depelim agree; [do 5 eexists; reflexivity|discriminate|discriminate].
 Qed.
 
 (** Two types of one term are related by a [Chain] only, so the product

@@ -16,7 +16,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars PCUICLiftSubst.
 From MetaRocq.PCUIC Require Import PCUICAstUtils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSyntax.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
-  PCUICNormalCertificateRename PCUICNormalSound PCUICComputationalNormalSound PCUICNormalComparisonSteps
+  PCUICNormalCertificateRename PCUICNormalSound PCUICNormalSoundVariance PCUICComputationalNormalSound PCUICNormalComparisonSteps
   PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalReductionComplete PCUICWeakeningConv PCUICRenameConv.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp PCUICSubstCongr PCUICWeakeningTyp.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
@@ -261,7 +261,7 @@ Proof.
   { intros i j same. unfold lift_renaming in same.
     destruct (Nat.leb_spec #|Ξ| i); destruct (Nat.leb_spec #|Ξ| j); lia. }
   rewrite ((rename_nf_eqb_gen Σ (S (nf_size nA)) nA (Nat.lt_succ_diag_r _) _ nB inj).2.2.2) in el.
-  pose proof (normal_derivation_comparison_sound wfΣ _ ta) as [_ up].
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ ta) as [_ up].
   exact (deep_type_el_upper_chain wfΣ nA up (Γ ,,, Ξ) (Γ ,,, Ξ) A B nB s s' (normal_ctx_bridge_refl (typing_wf_local typedA)) ta tb el).
 Qed.
 

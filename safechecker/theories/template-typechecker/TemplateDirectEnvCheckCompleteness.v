@@ -83,7 +83,7 @@ Proof.
     exists rd. split; [exact erased|exact found]. }
   destruct (direct_constant_declaration_complete settings forward kn c typed)
     as [view [s computed]].
-  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|].
+  try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
   change (p_ret (Some (Ast.Env.ConstantDecl
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦
     Some (Ast.Env.ConstantDecl (trans_constant_body c))).

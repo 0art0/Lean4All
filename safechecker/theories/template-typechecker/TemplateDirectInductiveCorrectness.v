@@ -90,7 +90,7 @@ Proof.
     (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
     (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
     as [[signature|] [computed accepted]].
-  all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+  all: try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
   2: { exists None. split; [now apply direct_bind_none|exact I]. }
   destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
@@ -224,7 +224,7 @@ Proof.
       (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
-      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
+      * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
       * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
@@ -237,7 +237,7 @@ Proof.
         -- apply (retroknowledge_wellformed_cons _ _ _ _ _ hretro). intros tag' cdecl hc _. exfalso.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc. exact hc.
-    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
+    + try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 End ConstantCorrectness.
 
@@ -455,7 +455,7 @@ Proof.
   cbv beta iota zeta delta [TemplateDirectInductive.ninds TemplateDirectInductive.u
     TemplateDirectInductive.params trans_mutual_signature trans_inductive_signature
     signature_bodies signature_params signature_universes signature_indices].
-  try unfold TemplateDirectConstructorCheck.staged_prepared_block_constructors. try rw (staged_quot_names_translated _ _ translated). rw length_map rawctors. exact checked.
+  try unfold TemplateDirectConstructorCheck.staged_prepared_block_constructors. try rw (staged_summary_translated _ _ translated). rw length_map rawctors. exact checked.
 Qed.
 
 Theorem direct_inductive_bodies_complete i bodies raws
@@ -522,7 +522,7 @@ Proof.
     _ guardPending completePending 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
     (direct_all_bodies_selected md.(ind_bodies)) (onInductives valid) ordinary (direct_translated_bodies kn md raw erased)).
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn.
-  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw rawown. try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated).
   eapply direct_bind_some; [exact arity|]. eapply direct_bind_some; [exact bodies|].
   cbv beta. rw -signature.
   have finished : direct_finished_block (completed_mutual_signature raw) raw.(Ast.Env.ind_bodies) = raw
