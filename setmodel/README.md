@@ -872,6 +872,13 @@ conjunct `mvp_key_args_ok` (old || kx && some key mentions the block && the rest
 (container universe instances in the captures). Rulings 1 (nonuniform data parameter: set-equality transport
 obstruction) and 2 (container-zeta: large refactor) stopped for a decision. mkall green, PA10 60 names,
 `fullchain_g7.sh r21` all stages 0 (nothing rebuilt; tnp pre-existing failure). Handoff: "run 21".
+Run 22 (2026-11-13): rebased on fully-annotated-syntax `e8145d01c` (cumulative inductives, `tUpA`); adaptation
+commit `6d472289b` (tUpA branches, `cst_height`, `arities_decl` variance None, `ni_var` via `ind_variance = None`
+section hypotheses, moved modules, re-pinned measurements). mkall 362/362, full chain all stages 0, tnp/tus 0
+(sharing fails in FAS itself), PA10 60 names (27 Z + 33 primitive). Real block unchanged (same failing fields and
+conjuncts). Under FAS rules class (c) type side is derivable (`type_Raise` + `conv_up_Ind`; list/option/prod/...
+are Irrelevant and movable), the ι side needs `conv_Construct_irr` then ι, the arity lift needs `tUpA` +
+`conv_upA_beta`; gate/elaborator extensions awaiting a decision. Handoff: "run 22".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

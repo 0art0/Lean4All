@@ -147,13 +147,14 @@ Example el_typing_pin :
 Proof. vm_compute. reflexivity. Qed.
 
 (** The lifts emitted (the candidate pairs of the oracle): none before,
-    517 in the block and 2515 in the environment after, none from a sort
+    522 in the block and 2765 in the environment after (517 and 2515 before
+    the rebase on cumulative inductives), none from a sort
     to itself. *)
 Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 517, 0, 2515, 0).
+  = (0, 0, 522, 0, 2765, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Idempotence on the real block and environment. *)
@@ -201,16 +202,17 @@ Example el_cb_facts :
   = (true, 0, 1, 0, true, true, false).
 Proof. vm_compute. reflexivity. Qed.
 
-(** The same on the environment of the native typing block: 891
-    declarations, 768 constants with a body; 7808 lifts with the bodies
-    (2515 in the types), none from a sort to itself. *)
+(** The same on the environment of the native typing block: 9250 lifts
+    with the bodies (2765 in the types), none from a sort to itself (7808
+    and 2515 before the rebase on cumulative inductives, on 891
+    declarations, 768 constants with a body). *)
 Definition el_rest_b : global_declarations := mvp_elab_env_b el_rest0.
 Example el_typing_bodies :
   (mvp_pin_envb el_rest_b el_rest0,
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, true, 2515, 7808, 0, true).
+  = (true, true, 2765, 9250, 0, true).
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The gate on elaborated blocks *)

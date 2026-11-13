@@ -10107,7 +10107,75 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
-**RESUME HERE (run 21: open block-free container key arguments behind `mvp_kx`; rulings 1 and 2 stopped on design, 2026-11-11).**
+**RESUME HERE (run 22: rebase on fully-annotated-syntax `e8145d01c` (cumulative inductives, arity lift `tUpA`); build green; class (c) and arity-lift re-analysed under FAS rules; no gate change yet, 2026-11-13).**
+Branch `setmodel-m6` (worktree `wt-setmodel-m6`): the 148 run-1..21 commits replayed by `git rebase
+origin/fully-annotated-syntax` (old base `74c0c6d30`), then one adaptation commit `6d472289b`, then this docs commit.
+- Rebase conflicts (4 commits, `setmodel/` only): G6 (A) layer 3 (NestedMvpCtorTyping import: FAS moved
+  `PCUICAbstractUniverseIdentity` to `MetaRocq.PCUIC`; merged by hand), G6b S1 (NestedMvpCtorTyping,
+  NestedMvpTarget: our side), commit 15 (ModelNestedEnv: our side), G7a B8 (NestedMvpTarget: our side). The FAS
+  hunks lost by taking our side (extra destruct bar for `tUpA`, the `ind_variance = None` argument of
+  `nested_env_model_cons`) are re-applied in `6d472289b`. Intermediate commits are not individually compiled.
+- Adaptations to FAS APIs (`6d472289b`, 21 files):
+  - `term` has an 18th constructor `tUpA T s' f`: 76 `destruct ... as [...]` patterns got one more branch
+    (75 found by a 16-bar scan, NestedMvpNorm:189 by hand); `tUpA` cases added where a Fixpoint/induction needs
+    them: `mvp_nocase` (`tUpA _ _ f => mvp_nocase kn f`, the model reads `tUpA` as `f`, ModelInterp), `zs_nocase_box`,
+    `decompose_prods_wfm_head`, `mvp_decompose_subst`, `zs_rec_transport` (new section hypotheses `FupA`, `PupA`,
+    new lemma `mvp_zt_upA`; callers pass them).
+  - `constant_body.cst_height`: copied in NestedMvpReannot/NestedMvpElab rebuilds, `0` in test fixtures.
+  - `arities_decl` now sets `ind_variance := None`: the variance rewrite dropped in NestedMvpNormPass,
+    NestedMvpZeta, NestedMvpStripPass.
+  - `new_ind_model` has a field `ni_var` (block variance, FAS `ni_var_new`): new section hypothesis
+    `hnov : md.(ind_variance) = None` in ModelNestedTauNewInd (`tau_ni_var`), ModelNestedNormBlock and
+    ModelNestedZetaBlock (third refine bullet); `nb_env_model_cons_tele` takes it; ModelNestedEnv gets
+    `mvp_nested_cap_okb_novar` (from `mvp_block_okb`, which already asked `ind_variance = None`) and transports it
+    along `mvp_norm_block_inv`/`mvp_zeta_block_inv`. No gate acceptance changes: the supported fragment already
+    refused variance blocks.
+  - Moved modules: `PCUICTelescopeType`, `PCUICAbstractUniverseIdentity` now `MetaRocq.PCUIC`.
+  - Re-pinned measurements (the quoted `typing` block grew with FAS): `el_typing_ups` (…,517,…,2515,…) ->
+    (…,522,…,2765,…); `el_typing_bodies` 2515/7808 -> 2765/9250; `ra_typing_defects` (734,2) -> (764,2);
+    `ra_env_defects` (4502,3) -> (5038,7).
+- Checked: FAS alone builds green (all 8 directories; setmodel 362 files). Rebased tree: `mkall` exit 0 (362/362),
+  full chain `r22` all 8 stages 0, tnp 0 (FAS fixed the stale constructor count, typing now has 19 constructors),
+  tus 0; sharing fails as at the FAS baseline (`SharingExtraction.v`: `template_quot_names_of` not found, not
+  setmodel). PA10 (17 public theorems): 60 names = 27 `Z.*` + 33 primitive (unchanged). NestedEnvConsistency.v
+  identical to run 21. No Admitted/admit/Axiom/Parameter/fuel added.
+- Real block under FAS (probes `r22/H*.v`, kx on): keys All_local_env, ctx_inst, case_side_conditions,
+  case_branch_typing, primitive_typing_hyps; failing fields Prod 7, Lam 8, LetIn 9, App 9, Fix 8/9/11, CoFix 8/9,
+  Conv 8 (identical to run 21: the new constructors `type_Raise`, `type_Lower`, `type_UpA` add no failing field);
+  ten conjuncts md' `[T;T;T;F;F;F;T;F;T;F]` (230 s), md `[F;T;T;F;F;F;T;F;F;F]` (249 s), unchanged.
+- What FAS changes per class (measured, design only):
+  - Containers in the environment with a variance: list, option, prod, sig, sigT, ex, eq; all `Irrelevant`,
+    all `ind_movable = true`; the `typing` block itself has none. So `conv_up_Ind` and `conv_Construct_irr` apply
+    to every class (c) container.
+  - class (c), type side (`Some term x : option@{s} term` used at `option@{400} (tUp term)`, captures
+    `list@{..} term`, ctx_inst keys): now DERIVABLE: `type_Raise` to `tUp s 400 (option@{s} term)` then
+    `type_Conv` with `conv_up_Ind` (argument `term` vs `tUp term` is `up_shape_up`; Irrelevant positions free;
+    `leq_sort s List.400` holds, measured run E2). Needs a gate conversion case (NestedMvpConv `mvp_xcv`:
+    `tInd i u args` vs `tInd i u' args'`, decidable premises: variance, movable, consistent instances (oracle),
+    variance comparison, `up_shape` by syntax, `leq` via `mvp_upb`, `eq_sort` syntactic, ctx_inst via
+    `mvp_inst_check_app`). No elaborator change: the instance stays, `tUp` on the parameter is already inserted.
+  - class (c), ι side (Prod 7, Lam 8, LetIn 9, App 9): after 3 certified steps the field is
+    `(λ P. lift_sorting ..) @ .. @ judgment_@{..} Up(term) Up(term) None (#3) (Some term #1) (Some relevance ..)`;
+    ι on `Some@{s} term #1` against a match at `puinst = List.400`, `pparams = [tUp term]`. `conv_iota_rel` still
+    requires `cmp_universe_instance u puinst` (FAS did not relax it), so the route is a new certified step:
+    `conv_Construct_irr` (instance move + parameter replacement, both nodes typed at the common type, the left
+    one via `type_Raise`+`conv_up_Ind`) followed by ι.
+  - arity lift (Fix 8/9/11, CoFix 8/9): the mismatch is an argument of arity `Π context. Π judgment. Set` used at
+    `Π context. Π judgment. Type@{EnvironmentTyping.470}` (Fix 9/CoFix 9: 476; Fix 11: `PCUICFixObligation.77`).
+    `leq Set _` is trivial, so FAS's `type_UpA` types `tUpA (Π.. Set) 470 a` at `arity_up`, and the later
+    application `P Γ j` reduces by `conv_upA_beta` (to `up_at`, i.e. finally `tUp Set 470 (a Γ j)`), then plain β.
+    Needs: elaborator inserts `tUpA` (pin erases it, like `tUp`), a certified normalizer step for
+    `conv_upA_beta`, and `mvp_iocc`/conv accepting the resulting double lift (`conv_up_up`).
+  - Conv 8: unchanged (nonuniform parameter + let-in container fields), ON HOLD.
+  - All_local_env key / Case 15/16 / ctx_inst / Prim 9: sit behind the same two mechanisms (arity lift first,
+    then class (c)), plus the old key-argument gaps (constants `lift_typing0`, `context` in keys).
+- Stopped here (green). Decisions needed: (1) approve adding to the trusted-proof gate the three new certified
+  steps above (type-side `conv_up_Ind` conversion case; `conv_Construct_irr`-then-ι normalizer step;
+  `conv_upA_beta` normalizer step) behind `_x`/`_n` flags, with universe premises answered by the lift oracle
+  (`leq` queries cost 6-15 s each on the real environment, run E2); (2) approve the elaborator inserting `tUpA`
+  (arity lifts) besides `tUp`. Each is decidable; none changes typing or adds fuel.
+
+Previous **RESUME HERE (run 21: open block-free container key arguments behind `mvp_kx`; rulings 1 and 2 stopped on design, 2026-11-11).**
 Commit `3bac4099f` (ruling 3), plus the docs commit. Rulings 1 (nonuniform data parameter) and 2 (container-zeta) are
 NOT implemented: both need a decision (below). Ruling 3 is done, synthetic milestone and real-block re-measure.
 - Flag. `mvp_hxf` moved from NestedMvpCompile to NestedMvpIContainer and is now `{ mvp_hx : bool ; mvp_kx : bool }`.

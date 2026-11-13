@@ -34,7 +34,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICPositivityDefault PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require PCUICContextConversionTyp.
-From MetaRocq.SafeChecker Require PCUICTelescopeType.
+From MetaRocq.PCUIC Require PCUICTelescopeType.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNorm.
@@ -330,7 +330,7 @@ Lemma mvp_norm_arities lk ncs kn md md' : mvp_norm_block lk ncs kn md = Some md'
   arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_norm_block_inv _ _ _ _ _ h) as [[e1 e2 e3 e4] [e5 e6 e7 _ _]].
-  unfold arities_decl. rewrite e1 e2 e3 e4 e5 e6. f_equal.
+  unfold arities_decl. rewrite e1 e2 e3 e4 e5. f_equal.
   refine (mvp_omapi_map _ arities_body arities_body _ _ _ _ e7).
   intros i x y hy. destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hy) as [cs' [_ [_ ->]]]. reflexivity.
 Qed.

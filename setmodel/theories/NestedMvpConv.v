@@ -681,7 +681,7 @@ Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_app lk oki Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_app lk oki _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_app lk oki _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
     rewrite (IHt2 _ _ e2). exact.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_app lk oki Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
@@ -760,7 +760,7 @@ Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cv cv1 Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_cv cv1 _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_cv cv1 _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
     rewrite (IHt2 _ _ e2). exact.
   - destruct (_ && _); [|discriminate].
     destruct (mvp_infer_cv cv1 Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
@@ -823,7 +823,7 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
 Lemma mvp_delta_head_sound Γ Ty T T' : mvp_delta_head Ty T = Some T' -> wf_local Σ Γ -> wf_universes Σ T ->
   convSpec0 typing Σ Γ T T' Ty × wf_universes Σ T'.
 Proof.
-  destruct T as [| | | | | | | | |kc u| | | | | | |]; cbn; try discriminate.
+  destruct T as [| | | | | | | | |kc u| | | | | | | |]; cbn; try discriminate.
   destruct (lk kc) as [[cb|]|] eqn:hl; try discriminate.
   destruct (cst_body cb) as [b|] eqn:hb; [|discriminate].
   destruct (oki _ _) eqn:ho; [|discriminate]. cbn.
@@ -889,8 +889,8 @@ Proof.
     destruct (IH Γ Ty T B' h hw hu hb') as [->|c2]; right; [exact c1'|].
     exact (conv_Trans typing Σ Γ _ _ _ _ (wf_local_closed_context hw) c2 c1').
   - rewrite /mvp_conv_trb. cbn [mvp_conv_trb_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_conv_stepb].
-    destruct T as [| | | | | | | | | |ind u args| | | | | |]; try discriminate.
-    destruct B as [| | | | | | | | | |ind' u' args'| | | | | |]; try discriminate.
+    destruct T as [| | | | | | | | | |ind u args| | | | | | |]; try discriminate.
+    destruct B as [| | | | | | | | | |ind' u' args'| | | | | | |]; try discriminate.
     move=> /andP [/andP [ei eu]]. apply eqb_eq in ei. apply eqb_eq in eu. subst ind' u'.
     destruct (lk (inductive_mind ind)) as [[|mdecl]|] eqn:hl; try discriminate.
     destruct (nth_error (ind_bodies mdecl) (inductive_ind ind)) as [idecl|] eqn:hb; [|discriminate].
@@ -904,8 +904,8 @@ Proof.
     + reflexivity.
     + exact (mvp_conv_args_sound Γ hw trs IHs _ _ _ hargs hua hua').
   - rewrite /mvp_conv_trb. cbn [mvp_conv_trb_gen]. destruct tr; [|discriminate]. cbn [is_nil andb mvp_conv_stepb].
-    destruct T as [| | | | | | | |na sA sB A Bc f a| | | | | | | |]; try discriminate.
-    destruct B as [| | | | | | | |na' sA' sB' A' Bc' f' a'| | | | | | | |]; try discriminate.
+    destruct T as [| | | | | | | |na sA sB A Bc f a| | | | | | | | |]; try discriminate.
+    destruct B as [| | | | | | | |na' sA' sB' A' Bc' f' a'| | | | | | | | |]; try discriminate.
     cbv zeta.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [en esA] esB] er] hcA] hA] hB] hf] ha] eT] hw hu hu'.
     apply eqb_eq in en. apply eqb_eq in esA. apply eqb_eq in esB. apply eqb_eq in er. apply eqb_eq in eT.
@@ -1091,10 +1091,10 @@ Qed.
 Lemma mvp_dbeta_head_sound Γ Ty B B' : mvp_dbeta_head Γ Ty B = Some B' -> wf_local Σ Γ -> wf_universes Σ B ->
   convSpec0 typing Σ Γ B B' Ty × wf_universes Σ B'.
 Proof.
-  destruct B as [| | | | | | | |na sA sB A Bc f a| | | | | | | |]; cbn [mvp_dbeta_head]; try discriminate.
-  destruct f as [| | | | | | | | |c u| | | | | | |]; try discriminate.
+  destruct B as [| | | | | | | |na sA sB A Bc f a| | | | | | | | |]; cbn [mvp_dbeta_head]; try discriminate.
+  destruct f as [| | | | | | | | |c u| | | | | | | |]; try discriminate.
   destruct (mvp_delta_head _ _) as [L|] eqn:hd; [|discriminate].
-  destruct L as [| | | | | |na' sA' sB' A' B'0 t| | | | | | | | | |]; try discriminate.
+  destruct L as [| | | | | |na' sA' sB' A' B'0 t| | | | | | | | | | |]; try discriminate.
   lazymatch goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   intros [= <-] hw hu.
   move/andP: hc => [/andP [/andP [/andP [/andP [/andP [en esA] esB] eA] eB] ha] eT].
@@ -1171,7 +1171,7 @@ Proof.
     (destruct (_ == mvp_dbeta_red Γ Ty B) eqn:e1; [intros _; left; now apply eqb_eq in e1|]); cbn [orb];
     try discriminate.
   - (* lambda, by [conv_Lambda]; the type is moved to [Ty] by [conv_Prod] *)
-    destruct (mvp_dbeta_red Γ Ty B) as [| | | | | |na' s1' s2' A' Bc' t'| | | | | | | | | |]; try discriminate.
+    destruct (mvp_dbeta_red Γ Ty B) as [| | | | | |na' s1' s2' A' Bc' t'| | | | | | | | | | |]; try discriminate.
     cbv zeta.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [er es1] es2] eA] eB] erel] hcA] hcB] hne] hx] hTy].
     apply eqb_eq in er. apply eqb_eq in es1. apply eqb_eq in es2. apply eqb_eq in eA. apply eqb_eq in eB.
@@ -1192,7 +1192,7 @@ Proof.
       - reflexivity.
       - now apply/wf_sort_reflect. }
     right.
-    destruct Ty as [| | | | |na0 s10 s20 A0 B0| | | | | | | | | | |]; try discriminate.
+    destruct Ty as [| | | | |na0 s10 s20 A0 B0| | | | | | | | | | | |]; try discriminate.
     move/andP: hTy => [/andP [/andP [/andP [/andP [er0 e1'] e2'] e3'] e4'] hcB0].
     apply eqb_eq in er0. apply eqb_eq in e1'. apply eqb_eq in e2'. apply eqb_eq in e3'. apply eqb_eq in e4'.
     subst s10 s20 A0 B0.
@@ -1212,7 +1212,7 @@ Proof.
       - now apply/wf_sort_reflect. }
     exact (conv_Conv typing Σ Γ _ _ _ _ _ cl tTy cP).
   - (* inductive at one universe instance, by [conv_Ind] *)
-    destruct (mvp_dbeta_red Γ Ty B) as [| | | | | | | | | |ind' u' args'| | | | | |]; try discriminate.
+    destruct (mvp_dbeta_red Γ Ty B) as [| | | | | | | | | |ind' u' args'| | | | | | |]; try discriminate.
     move=> /andP [/andP [ei eu]]. apply eqb_eq in ei. apply eqb_eq in eu. subst ind' u'.
     destruct (lk (inductive_mind i)) as [[|mdecl]|] eqn:hl; try discriminate.
     destruct (nth_error (ind_bodies mdecl) (inductive_ind i)) as [idecl|] eqn:hbd; [|discriminate].
@@ -1226,8 +1226,8 @@ Proof.
     + reflexivity.
     + exact (mvp_xconv_args_sound Γ hw args X _ _ hargs hua hua').
   - (* stacked lift, by [conv_up_up] *)
-    destruct (mvp_dbeta_red Γ Ty B) as [| | | |s1 s3 Y| | | | | | | | | | | |]; try discriminate.
-    destruct Y as [| | | |s0 s0' A'| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_dbeta_red Γ Ty B) as [| | | |s1 s3 Y| | | | | | | | | | | | |]; try discriminate.
+    destruct Y as [| | | |s0 s0' A'| | | | | | | | | | | | |]; try discriminate.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [e_0 e_1] e_2] e_3] hu1] hu2] hcA] eT].
     apply eqb_eq in e_0. apply eqb_eq in e_1. apply eqb_eq in e_2. apply eqb_eq in e_3. apply eqb_eq in eT.
     subst s0 s0' s3 A'.
@@ -1515,7 +1515,7 @@ Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cv lk oki (orc := o1) cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
-    destruct (mvp_infer_cv lk oki (orc := o1) cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_cv lk oki (orc := o1) cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
     rewrite (IHt2 _ _ e2). exact.
   - destruct (@mvp_extb o1) eqn:ex; [|discriminate]. rewrite (proj2 hle ex). cbn [andb].
     destruct (_ == _); [|discriminate].

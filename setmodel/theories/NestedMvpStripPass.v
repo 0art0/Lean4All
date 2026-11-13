@@ -31,7 +31,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICPositivityDefault PCUICConversionBoundary PCUICAnnotatedCumulTyping PCUICSigmaCalculus PCUICInstDef.
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICTelescopeWf.
 From MetaRocq.PCUIC.Typing Require PCUICInstTyp PCUICWeakeningTyp.
-From MetaRocq.SafeChecker Require Import PCUICTelescopeType.
+From MetaRocq.PCUIC Require Import PCUICTelescopeType.
 From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass.
 Set Default Goal Selector "!".
@@ -408,7 +408,7 @@ Qed.
 Lemma mvp_strip_arities kn md md' : mvp_strip_block kn md = Some md' -> arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_strip_block_inv _ _ _ h) as [[e1 e2 e3 e4] [e5 e6 e7 _ _]].
-  unfold arities_decl. rewrite e1 e2 e3 e4 e5 e6. f_equal.
+  unfold arities_decl. rewrite e1 e2 e3 e4 e5. f_equal.
   exact (mvp_omapi_map _ arities_body arities_body _ (fun i x y hy => mvp_strip_body_arity _ _ _ _ _ hy) _ _ e7).
 Qed.
 

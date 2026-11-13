@@ -301,6 +301,7 @@ Proof.
     + apply nth_map_fun_ext. eapply All_impl; [exact (All_mix X ha)|]. intros d [[_ [h]] hd]. constructor.
       intros vals. rtoProp. exact (h _ ltac:(assumption)).
   - destruct IHt as [IHt]. exact (IHt γ ht).
+  - destruct IHt2 as [IHt2]. exact (IHt2 γ ht).
 Qed.
 
 
@@ -312,9 +313,11 @@ Context (E1 E2 : nat -> ZFSet).
 Context (Fprod : forall j na sA sB A B, F j (tProd na sA sB A B) = tProd na sA sB (F j A) (F (S j) B)).
 Context (Fup : forall j s s' A, F j (tUp s s' A) = tUp s s' (F j A)).
 Context (Find : forall j ind u args, F j (tInd ind u args) = tInd ind u (map (F j) args)).
+Context (FupA : forall j T s' f, F j (tUpA T s' f) = tUpA (F j T) s' (F j f)).
 Context (Pprod : forall na sA sB A B, Pt (tProd na sA sB A B) -> Pt A /\ Pt B).
 Context (Pup : forall s s' A, Pt (tUp s s' A) -> Pt A).
 Context (Pind : forall ind u args, Pt (tInd ind u args) -> forallb Pt args).
+Context (PupA : forall T s' f, Pt (tUpA T s' f) -> Pt f).
 Context (hsem : forall j t Ea Eb, (forall i, i < j -> Ea i ≡ Eb i) ->
   (forall i, Ea (j + i) ≡ E1 i) -> (forall i, Eb (j + i) ≡ E2 i) -> Pt t ->
   interp g1 w Ea (F j t) ≡ interp g2 w Eb t).
@@ -368,6 +371,12 @@ Proof.
     have hP' := Pind _ _ _ hP. clear -hP' hat hsem.
     induction args' as [|t l IH]; cbn; [reflexivity|]. cbn in hP'. apply andb_prop in hP'. destruct hP' as [ht hl].
     exact (fequal2 (fun x y => x :: y) (hsem j t Ea Eb (fstS hat) (fstS (sndS hat)) (sndS (sndS hat)) ht) (IH hl)).
+  - (* tUpA: [decompose_prods] reads through it; [dsetp] and [uncn] stop on
+       both sides alike *)
+    rw FupA. destruct (IHT2 _ _ _ _ _ _ h (PupA _ _ _ hP) j Ea Eb hat) as [h1 [h2 h3]].
+    split; [|split; [|exact h3]].
+    + destruct #|Δ|; reflexivity.
+    + intros f e. destruct #|Δ|; reflexivity.
 Qed.
 
 End ZetaRec.
@@ -567,6 +576,7 @@ Context (modeled0 : realized_env_model Σr g0) (modeled : realized_env_model Σn
 Context (agree : genv_agree (fun c => negb (kn == c)) g g0).
 Context (hud : on_udecl univs md.(ind_universes)) (mono : md.(ind_universes) = Monomorphic_ctx).
 Context (hz : mvp_zeta_block kn md = Some md') (hnc : mvp_nocase_block kn md).
+Context (hnov : md.(ind_variance) = None).
 Context (clo : forall i b, nth_error md.(ind_bodies) i = Some b -> ind_closed (declared_name Σc) md b).
 
 Let hg : genv_ok g := rm_ok _ _ modeled.
@@ -954,8 +964,8 @@ Proof.
   (* step 1: from gz to g *)
   destruct (zs_rec_transport gz g w (fun _ t => t) (mvp_nocase kn) A0 B0
     (fun _ _ _ _ _ _ => eq_refl) (fun _ _ _ _ => eq_refl)
-    (fun _ ind0 u0 a0 => eq_sym (f_equal (tInd ind0 u0) (map_id a0)))
-    (fun _ _ _ _ _ h0 => andb_prop _ _ h0) (fun _ _ _ h0 => h0) (fun _ _ _ h0 => h0)
+    (fun _ ind0 u0 a0 => eq_sym (f_equal (tInd ind0 u0) (map_id a0))) (fun _ _ _ _ => eq_refl)
+    (fun _ _ _ _ _ h0 => andb_prop _ _ h0) (fun _ _ _ h0 => h0) (fun _ _ _ h0 => h0) (fun _ _ _ h0 => h0)
     (fun j t Ea Eb hlo ha hb0 ht =>
        trans (zeta_interp g kn md w Ea t ht)
              (interp_ext g w t Ea Eb (zs_env_agree j B0 Ea Eb hlo (fun n => trans (ha n) (fab n)) hb0)))
@@ -965,8 +975,9 @@ Proof.
   (* step 2: from the zeta'd telescope *)
   destruct (zs_rec_transport g g w (fun j t => mvp_zt j l2 t) (fun _ => true) Bz B0
     (fun j na sA sB A B => mvp_zt_prod l2 j na sA sB A B) (fun j s0 s1 A => mvp_zt_up l2 j s0 s1 A)
-    (fun j ind0 u0 a0 => mvp_zt_ind l2 j ind0 u0 a0)
+    (fun j ind0 u0 a0 => mvp_zt_ind l2 j ind0 u0 a0) (fun j T0 s0 f0 => mvp_zt_upA l2 j T0 s0 f0)
     (fun _ _ _ _ _ _ => conj eq_refl eq_refl) (fun _ _ _ _ => eq_refl) (fun _ _ a0 _ => zs_forallb_true a0)
+    (fun _ _ _ _ => eq_refl)
     (fun j t Ea Eb h1 h2 h3 _ => zs_zt_shift g w l2 (penv g w md' pv) bs j t Ea Eb h1 h2 h3)
     _ _ _ _ _ _ _ hdec eq_refl 0 (fun n => tenv g w (ctel (mvp_zeta_ctor kn md i b c)) (penv g w md' pv) bs (S #|pre| + n)) B0)
     as [d2 [u2 m2]].
@@ -1027,7 +1038,9 @@ Proof.
   - intros [m i] mdecl b hd hm hp. destruct (zb_decl _ _ _ hd hm) as [-> hb]. elim hp.
     destruct (zt_body_at _ _ _ hz _ _ hb) as [b' [_ hzb]]. exact (zt_projs _ _ _ _ _ hzb).
   - intros [m i] mdecl b c v pv bs hd hm hp. destruct (zb_decl _ _ _ hd hm) as [-> hb]. elim hp.
-    destruct (zt_body_at _ _ _ hz _ _ hb) as [b' [_ hzb]]. exact (zt_projs _ _ _ _ _ hzb).
+    destruct (zt_body_at _ _ _ hz _ _ hb) as [b' [_ hzb]]. exact (zt_projs _ _ _ _ _ hzb).  - (* no variance on a nested block ([mvp_block_okb]) *)
+    intros φ [m i] mdecl b vr u u' v args hd hm hvr. destruct (zb_decl _ _ _ hd hm) as [-> _].
+    rewrite hnov in hvr. discriminate.
 Defined.
 
 (** The model of the zeta'd block, with the branches of the declared

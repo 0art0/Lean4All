@@ -137,7 +137,8 @@ Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok 
   (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
   (hnp : md.(ind_npars) = #|md.(ind_params)|)
   (cls : closedu_mindb md) (clt : closedu_mindb mt) (nop : no_projsb md)
-  (udecl : on_udecl univs md.(ind_universes)).
+  (udecl : on_udecl univs md.(ind_universes))
+  (hnov : md.(ind_variance) = None).
 
 Let ne : kn <> tg := fun e => mvp_target_name_neq rest kn (eq_sym e).
 Let ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
@@ -877,6 +878,23 @@ Proof.
     injection e as _ e2 _. rw e2. reflexivity.
 Qed.
 
+(** A nested block carries no variance ([mvp_block_okb]), so the statement
+    about irrelevant levels is vacuous for it (as [ni_var_new]). *)
+Lemma tau_ni_var : forall φ ind mdecl idecl vr u u' v args, declared_inductive Σc ind mdecl idecl ->
+  ind.(inductive_mind) = kn ->
+  mdecl.(ind_variance) = Some vr ->
+  consistent_instance_ext (Σc, φ) mdecl.(ind_universes) u ->
+  consistent_instance_ext (Σc, φ) mdecl.(ind_universes) u' ->
+  satisfies v (global_ext_constraints (Σc, φ)) ->
+  irr_agree (irrelevant_positions vr) (subst_instance_valuation u v) (subst_instance_valuation u' v) ->
+  pars_fit gs mdecl (subst_instance_valuation u v) args ->
+  pars_fit gs mdecl (subst_instance_valuation u' v) args ->
+  Box (gs.(g_ind) ind u v args ≡ gs.(g_ind) ind u' v args).
+Proof.
+  intros φ ind mdecl idecl vr u u' v args hd hm hvr.
+  destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> _]. rewrite hnov in hvr. discriminate.
+Qed.
+
 (** ** The new block's model and the environment step, through the value
     translation *)
 Definition tau_new_ind_model (clo : mvp_closedb (declared_name Σc) md) : new_ind_model Σc gs kn :=
@@ -885,7 +903,7 @@ Definition tau_new_ind_model (clo : mvp_closedb (declared_name Σc) md) : new_in
      ni_udecl := tau_ni_udecl; ni_small := tau_ni_small; ni_single_ctors := tau_ni_single_ctors;
      ni_single_args := tau_ni_single_args; ni_irr := tau_ni_irr; ni_proj_rec := tau_ni_proj_rec;
      ni_field_prop := tau_ni_field_prop; ni_rec := tau_ni_rec; ni_recarg := tau_ni_recarg;
-     ni_idxcl := tau_ni_idxcl clo; ni_cidx := tau_ni_cidx |}.
+     ni_idxcl := tau_ni_idxcl clo; ni_cidx := tau_ni_cidx; ni_var := tau_ni_var |}.
 
 Theorem tau_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :
   realized_env_model Σc gs.

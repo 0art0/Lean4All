@@ -743,6 +743,7 @@ Proof.
   - intros ht. destruct (PCUICInductiveRenaming.decompose_prods t2 sB) as [[Δ' T'] s''] eqn:e. intros h.
     injection h as <- -> _. apply andb_prop in ht as [_ hB]. exact (IHt2 _ _ _ _ hB e).
   - intros ht h. injection h as <- <- <- <- _. apply andb_prop in ht as [h _]. exact h.
+  - intros ht h. apply andb_prop in ht as [_ hf]. exact (IHt2 _ _ _ _ hf h).
 Qed.
 
 Section TContainer.
@@ -1995,7 +1996,7 @@ Proof.
       * intros pp B hB. rewrite nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
         injection hB as <-.
         destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rewrite nth_error_map hcp; reflexivity|].
-        destruct x as [r| | | | | | | | | | | | | | | |]; try discriminate.
+        destruct x as [r| | | | | | | | | | | | | | | | |]; try discriminate.
         move: hf. rewrite /mvp_ccap_typeb. move=> /andP [hr hc].
         destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
         exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
@@ -2027,7 +2028,7 @@ Proof.
       * intros pp B0' hB. rewrite nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
         injection hB as <-.
         destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rewrite nth_error_map hcp; reflexivity|].
-        destruct x as [[|r]| | | | | | | | | | | | | | | |]; try discriminate.
+        destruct x as [[|r]| | | | | | | | | | | | | | | | |]; try discriminate.
         move: hf. rewrite /mvp_lccap_typeb /mvp_ccap_typeb. move=> /andP [hr hc].
         destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
         exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].

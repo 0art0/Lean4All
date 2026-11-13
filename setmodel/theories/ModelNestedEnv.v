@@ -245,6 +245,15 @@ Definition mvp_nested_cap_okb (rest : global_declarations) (kn : kername) (md : 
   mvp_nested_cap_checksb rest kn md && mvp_nested_transfer_okb rest kn tg md &&
   closedu_mindb md && closedu_mindb mt && no_projsb md && tau_block_okb tg mt.
 
+(** A block accepted by the capture gate carries no variance ([mvp_block_okb]). *)
+Lemma mvp_nested_cap_okb_novar rest kn md : mvp_nested_cap_okb rest kn md -> md.(ind_variance) = None.
+Proof.
+  rw /mvp_nested_cap_okb /mvp_nested_cap_checksb.
+  move=> /andP [/andP [/andP [/andP [/andP [hchk _] _] _] _] _].
+  move: hchk => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [_ hblk] _] _] _] _] _] _] _] _] _].
+  exact (proj1 (proj2 (proj1 (mvp_block_okb_spec md) hblk))).
+Qed.
+
 (** Item 6 (index contexts over the container parameters, scoped).  The
     capture gate as it was before item 6: the index contexts of every
     container closed and checked alone ([mvp_copy_g7e2_capb]), and the
@@ -742,7 +751,8 @@ Proof.
   exact (nested_env_model_cons univs retro rest kn md g hftnil wft modeled (rm_ok _ _ IH) hfresh
     (fun sel => nested_compiled_target_iblock_shape _ _ _ _ _ sel
                   (mvp_compile_itargetb rest kn (mvp_target_name rest kn) md hsrc hdeps hfo (mvp_copy_okb_capb _ _ _ _ hcopy hdeps)))
-    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud clo IH).
+    htr hcopy hkc hsrc hdeps hfo hbd hind hpn hpa hnp cls clt nop hud
+    (proj1 (proj2 (proj1 (mvp_block_okb_spec md) hblk))) clo IH).
 Qed.
 
 (** ** G6b: one capture-mode nested step *)
@@ -903,7 +913,7 @@ Proof.
   exact (tau_env_model_cons univs retro rest kn md g (block_step g tg (mvp_compile rest kn tg md)) (mvp_caps_fn rest kn tg md)
     modeled (rm_ok _ _ IH) (block_step_ok g tg _ (rm_ok _ _ IH)) (block_step_target_of g tg _) wfr IH hfresh
     (hsh (fun _ => true)) mono hcopy hkc hkl blk certs capsc (mvp_caps_fn_original rest kn tg md)
-    hsrc hdeps hfo hbd hcaps hind hpn hpa hnp cls clt nop hud inoc clo).
+    hsrc hdeps hfo hbd hcaps hind hpn hpa hnp cls clt nop hud (proj1 (proj2 (proj1 (mvp_block_okb_spec md) hblk))) inoc clo).
 Qed.
 
 Theorem nested_tau_cons_checked {cf : checker_flags} univs retro rest kn md (g : genv)
@@ -1378,7 +1388,8 @@ Proof.
   move=> /andP [/andP [/andP [/andP [/andP [_ /andP [hmono _]] cls'] _] _] _].
   have mono : ind_universes md = Monomorphic_ctx by (rw -huni; apply/mvp_monomorphicb_spec).
   apply (nb_env_model_cons_tele univs retro rest kn md md' g _ wfr hfresh IH modeled'
-           (nested_tau_step_agree _ _ _ _ _ _) hud mono (mvp_norm_nb_block _ _ _ _ _ hn) clu cls').
+           (nested_tau_step_agree _ _ _ _ _ _) hud mono (mvp_norm_nb_block _ _ _ _ _ hn)
+           (eq_trans (eq_sym hvar) (mvp_nested_cap_okb_novar _ _ _ hck)) clu cls').
   - intros i b hi.
     eapply ind_closed_impl; [|exact (G.ind_closed_typed (g:=g) univs retro kn md rest wfr hfresh IH hud hon i b hi)].
     intros c h. exact h.
@@ -1426,8 +1437,11 @@ Proof.
   { apply (nested_tau_cons_checked_gen (pc := mvp_triv_pc) (pst := mvp_triv_pst) (orc := orc) (ft := ft) (hxf := hxf) (hup := hup)
              univs retro rest kn md' g wfr mvp_triv_accepts hfresh IH hud'); [|exact clo|exact htbl|exact hck].
     rw huni. exact oi'. }
+  have hnov : md.(ind_variance) = None.
+  { destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [_ [_ [_ [_ [e6 _]]]]]]. rw -e6.
+    exact (mvp_nested_cap_okb_novar _ _ _ hck). }
   refine (zb_env_model_cons univs retro rest kn md md' g _ hfresh IH modeled'
-            (nested_tau_step_agree _ _ _ _ _ _) hud hz hnc _).
+            (nested_tau_step_agree _ _ _ _ _ _) hud hz hnc hnov _).
   intros i b hi.
   eapply ind_closed_impl; [|exact (G.ind_closed_typed (g:=g) univs retro kn md rest wfr hfresh IH hud hon i b hi)].
   intros c h. exact h.
@@ -1522,7 +1536,8 @@ Proof.
   have mono : ind_universes md = Monomorphic_ctx by (rw -huni -huni2; apply/mvp_monomorphicb_spec).
   have nbb : nb_block kn md md2 := nb_block_trans _ _ _ _ (mvp_norm_nb_block _ _ _ _ _ hn) (mvp_strip_nb_block _ _ _ hs).
   apply (nb_env_model_cons_tele univs retro rest kn md md2 g _ wfr hfresh IH modeled'
-           (nested_tau_step_agree _ _ _ _ _ _) hud mono nbb clu cls').
+           (nested_tau_step_agree _ _ _ _ _ _) hud mono nbb
+           (eq_trans (eq_sym hvar) (eq_trans (eq_sym hvar2) (mvp_nested_cap_okb_novar _ _ _ hck))) clu cls').
   - intros i b hi.
     eapply ind_closed_impl; [|exact (G.ind_closed_typed (g:=g) univs retro kn md rest wfr hfresh IH hud hon i b hi)].
     intros c h. exact h.

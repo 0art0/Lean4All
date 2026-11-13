@@ -124,7 +124,7 @@ Lemma mvp_zeta_arities kn md md' : mvp_zeta_block kn md = Some md' ->
   arities_decl md' = arities_decl md.
 Proof.
   intros h. destruct (mvp_zeta_block_inv _ _ _ h) as [e1 [e2 [e3 [e4 [e5 [e6 [_ [_ e7]]]]]]]].
-  unfold arities_decl. rw e1 e2 e3 e4 e5 e6. f_equal.
+  unfold arities_decl. rw e1 e2 e3 e4 e5. f_equal.
   refine (mvp_omapi_map _ arities_body arities_body _ _ _ _ e7).
   intros i x y hy. destruct (mvp_zeta_body_inv _ _ _ _ _ hy) as [_ [_ ->]]. reflexivity.
 Qed.
@@ -160,6 +160,11 @@ Qed.
 Lemma mvp_zt_up Γ : forall n s l A, mvp_zt n Γ (tUp s l A) = tUp s l (mvp_zt n Γ A).
 Proof.
   induction Γ as [|[na' [b|] ty s'] Γ IH]; intros n s l A; cbn; [reflexivity| |]; now rw IH.
+Qed.
+
+Lemma mvp_zt_upA Γ : forall n T l f, mvp_zt n Γ (tUpA T l f) = tUpA (mvp_zt n Γ T) l (mvp_zt n Γ f).
+Proof.
+  induction Γ as [|[na' [b|] ty s'] Γ IH]; intros n T l f; cbn; [reflexivity| |]; now rw IH.
 Qed.
 
 Lemma mvp_zt_ind Γ : forall n ind u args, mvp_zt n Γ (tInd ind u args) = tInd ind u (map (mvp_zt n Γ) args).
@@ -216,6 +221,7 @@ Proof.
     + replace (k0 + #|Δ2 ++ _|) with (S k0 + #|Δ2|) by (rw length_app /=; lia). reflexivity.
     + rw !length_app hl. reflexivity.
   - injection h as <- <- <- <- <-. exists []. rw Nat.add_0_r. split; reflexivity.
+  - exact (IHT2 k0 _ Δ ind' u' args' s'' h).
 Qed.
 
 Lemma mvp_decompose_zt Γ : forall n T s Δ ind u args s',
@@ -250,6 +256,7 @@ Fixpoint mvp_nocase (kn : kername) (t : term) : bool :=
   | tProj _ _ _ _ c => mvp_nocase kn c
   | tFix mfix _ => forallb (fun d => mvp_nocase kn d.(dtype) && mvp_nocase kn d.(dbody)) mfix
   | tUp _ _ A => mvp_nocase kn A
+  | tUpA _ _ f => mvp_nocase kn f (* the set model reads an arity lift as its body *)
   | _ => true
   end.
 

@@ -129,9 +129,9 @@ Proof. vm_compute. reflexivity. Qed.
     ([UnivSubst sort]), not syntactically a product. *)
 Example ra_typing_defects :
   (mvp_block_defects (lookup_global ra_rest0) ra_kn typing_block,
-   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (734, 2).
+   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (764, 2).
 Proof. vm_compute. reflexivity. Qed.
-Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (4502, 3).
+Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (5038, 7).
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Gate conjuncts whose value depends on the annotations

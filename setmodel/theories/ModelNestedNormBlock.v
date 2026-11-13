@@ -272,6 +272,7 @@ Context (modeled0 : realized_env_model Σr g0) (modeled : realized_env_model Σn
 Context (agree : genv_agree (fun c => negb (kn == c)) g g0).
 Context (hud : on_udecl univs md.(ind_universes)) (mono : md.(ind_universes) = Monomorphic_ctx).
 Context (rel : nb_block kn md md').
+Context (hnov : md.(ind_variance) = None).
 Context (cls : closedu_mindb md) (cls' : closedu_mindb md').
 Context (clo : forall i b, nth_error md.(ind_bodies) i = Some b -> ind_closed (declared_name Σc) md b).
 (** The semantic hypothesis: the constructor telescopes of the two blocks
@@ -693,7 +694,9 @@ Proof.
             ni_single_args := nb_ni_single_args; ni_irr := nb_ni_irr; ni_rec := nb_ni_rec;
             ni_recarg := nb_ni_recarg; ni_idxcl := nb_ni_idxcl; ni_cidx := nb_ni_cidx |}.
   - intros [m i] mdecl b hd hm hp. destruct (nb_decl _ _ _ hd hm) as [-> hb]. elim hp. exact (nb_projs_nil _ _ hb).
-  - intros [m i] mdecl b c v pv bs hd hm hp. destruct (nb_decl _ _ _ hd hm) as [-> hb]. elim hp. exact (nb_projs_nil _ _ hb).
+  - intros [m i] mdecl b c v pv bs hd hm hp. destruct (nb_decl _ _ _ hd hm) as [-> hb]. elim hp. exact (nb_projs_nil _ _ hb).  - (* no variance on a nested block ([mvp_block_okb]) *)
+    intros φ [m i] mdecl b vr u u' v args hd hm hvr. destruct (nb_decl _ _ _ hd hm) as [-> _].
+    rewrite hnov in hvr. discriminate.
 Defined.
 
 (** The model of the normalized block is a model of the declared one. *)
@@ -739,7 +742,7 @@ Theorem nb_env_model_cons_tele {cf : checker_flags} univs retro rest kn md md' (
   realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro) g ->
   genv_agree (fun c => negb (kn == c)) g g0 ->
   on_udecl univs md.(ind_universes) -> md.(ind_universes) = Monomorphic_ctx ->
-  nb_block kn md md' -> closedu_mindb md -> closedu_mindb md' ->
+  nb_block kn md md' -> md.(ind_variance) = None -> closedu_mindb md -> closedu_mindb md' ->
   (forall i b, nth_error md.(ind_bodies) i = Some b ->
      ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md) :: rest) retro)) md b) ->
   Forall (fun d => d.(decl_body) = None) md.(ind_params) ->
@@ -752,8 +755,8 @@ Theorem nb_env_model_cons_tele {cf : checker_flags} univs retro rest kn md md' (
      tele_ceqv g w md.(ind_params) (ctel c) (ctel c')) ->
   realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: rest) retro) g.
 Proof.
-  intros wfr fkn m0 m agree hud mono rel cls cls' clo hpa hca htele.
-  refine (nb_env_model_cons univs retro rest kn md md' g0 g wfr fkn m0 m agree hud mono rel cls cls' clo _).
+  intros wfr fkn m0 m agree hud mono rel hnov cls cls' clo hpa hca htele.
+  refine (nb_env_model_cons univs retro rest kn md md' g0 g wfr fkn m0 m agree hud mono rel hnov cls cls' clo _).
   intros w pv i b b' k c c' hw hpv hb hb' hc hc'.
   apply (tele_ceqv_teqv g w _ _ md.(ind_params)).
   - apply Forall_rev. exact (hca i b k c hb hc).

@@ -53,7 +53,7 @@ Proof. reflexivity. Qed.
 Example tn_delta_unknown : mvp_nred tn_lk0 nc_delta (tConst (MPfile [], "c") []) = None.
 Proof. reflexivity. Qed.
 Definition tn_lk1 (body : option term) : kername -> option global_decl := fun _ =>
-  Some (ConstantDecl {| cst_type := tRel 0; cst_body := body; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None |}).
+  Some (ConstantDecl {| cst_type := tRel 0; cst_body := body; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}).
 Example tn_delta_accepted : mvp_nred (tn_lk1 (Some (tRel 1))) nc_delta (tConst (MPfile [], "c") []) = Some (tRel 1).
 Proof. reflexivity. Qed.
 Example tn_delta_axiom_refused : mvp_nred (tn_lk1 None) nc_delta (tConst (MPfile [], "c") []) = None.

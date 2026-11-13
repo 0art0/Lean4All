@@ -16,7 +16,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICClosedTyp PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICWfUniverses
   PCUICPositivityDefault PCUICSigmaCalculus PCUICSubslet PCUICContextSubst PCUICSubstitution.
 From MetaRocq.PCUIC Require PCUICTelescopeWf PCUICAnnotatedSmash PCUICCtxInst.
-From MetaRocq.SafeChecker Require Import PCUICTelescopeType.
+From MetaRocq.PCUIC Require Import PCUICTelescopeType.
 From MetaRocq.SetModel Require SupportedNestedSpec.
 From MetaRocq.SetModel Require Import NestedMvpNormPass NestedMvpZeta.
 

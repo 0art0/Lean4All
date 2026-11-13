@@ -78,7 +78,8 @@ Definition annot_erase_gdecl (d : global_decl) : global_decl :=
   match d with
   | ConstantDecl cb => ConstantDecl
     {| cst_type := annot_erase cb.(cst_type); cst_body := option_map annot_erase cb.(cst_body);
-       cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot) |}
+       cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
+       cst_height := cb.(cst_height) |}
   | InductiveDecl md => InductiveDecl (annot_erase_block md)
   end.
 
@@ -275,7 +276,8 @@ Definition mvp_reannot_gdecl (lk : kername -> option global_decl) (deep : bool) 
   | ConstantDecl cb => ConstantDecl
     {| cst_type := (mvp_reannot_tm lk [] cb.(cst_type)).1;
        cst_body := if deep then option_map (fun b => (mvp_reannot_tm lk [] b).1) cb.(cst_body) else cb.(cst_body);
-       cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot) |}
+       cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
+       cst_height := cb.(cst_height) |}
   | InductiveDecl md => InductiveDecl (mvp_reannot_block lk kn md)
   end.
 
