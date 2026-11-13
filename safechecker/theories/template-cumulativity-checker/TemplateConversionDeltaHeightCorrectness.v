@@ -84,7 +84,7 @@ Proof.
   destruct (ready Γ t u A B s r left right sortedL sortedR relatedAB) as [original original_run].
   unfold TemplateDeltaHeights.compare.
   destruct (TemplateDeltaHeights.schedule declarations (trans t,trans u)) as [q|] eqn:scheduled.
-  - destruct (schedule_sound wfΣ hNorm hInj constants t u Γ A B left right _ scheduled)
+  - destruct (schedule_sound wfΣ hNorm hInj hHeads constants t u Γ A B left right _ scheduled)
       as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
     destruct (ready Γ t' u' A B s r tt tu sortedL sortedR relatedAB) as [answer executed].
     rewrite et, eu in executed. destruct answer.
@@ -111,7 +111,7 @@ Proof.
   - intro accepted. subst answer. destruct (delta_height_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
     + destruct (ordinary Γ t u A s left right sorted) as [b [run correct]].
       apply correct. pose proof (same := hasdef_unique _ _ _ run original). now injection same.
-    + destruct (schedule_sound wfΣ hNorm hInj constants t u Γ A A left right _ scheduled)
+    + destruct (schedule_sound wfΣ hNorm hInj hHeads constants t u Γ A A left right _ scheduled)
         as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
       rewrite <- et, <- eu in probe.
       destruct (ordinary Γ t' u' A s tt tu sorted) as [b [run correct]].
@@ -144,7 +144,7 @@ Proof.
   - intro accepted. subst answer. destruct (delta_height_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
     + destruct (types Γ t u a b left right) as [c [run correct]].
       apply correct. pose proof (same := hasdef_unique _ _ _ run original). now injection same.
-    + destruct (schedule_sound wfΣ hNorm hInj constants t u Γ _ _ left right _ scheduled)
+    + destruct (schedule_sound wfΣ hNorm hInj hHeads constants t u Γ _ _ left right _ scheduled)
         as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
       rewrite <- et, <- eu in probe.
       destruct (types Γ t' u' a b tt tu) as [c [run correct]].
@@ -168,7 +168,7 @@ Proof.
   intro computed. destruct (delta_height_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
   - now apply sound.
   - intros A B left right relatedAB.
-    destruct (schedule_sound wfΣ hNorm hInj constants t u Γ A B left right _ scheduled)
+    destruct (schedule_sound wfΣ hNorm hInj hHeads constants t u Γ A B left right _ scheduled)
       as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
     rewrite <- et, <- eu in probe.
     pose proof (joined := sound Γ t' u' probe A B tt tu relatedAB).
@@ -214,7 +214,7 @@ Theorem delta_height_inferred_common Γ t u A s
     TemplateDeltaHeights.compare argument_reference declarations (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
-  eapply delta_height_common; [exact wfΣ|exact hInj|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
+  eapply delta_height_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
     exact left|exact right|exact sorted].
   - exact height_argument_ready.
   - eapply lazy_delta_inferred_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|
@@ -226,7 +226,7 @@ Theorem delta_height_inferred_types Γ X Y a b
     TemplateDeltaHeights.compare argument_reference declarations (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
-  eapply delta_height_types; [exact wfΣ|exact hInj|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
+  eapply delta_height_types; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
     exact left|exact right].
   - exact height_argument_ready.
   - eapply lazy_delta_inferred_types; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|

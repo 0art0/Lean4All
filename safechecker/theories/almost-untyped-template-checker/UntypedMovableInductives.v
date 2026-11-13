@@ -9,9 +9,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalComparisonInduction PCUICIndMovable PCUICChainCollapse.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionElChains PCUICSafeConversionNodeWalk
-  PCUICNormalCoreSize TemplateConversion TemplateConversionPartial.
+  TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCoreSize.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedCompleteness UntypedMovableCompleteness UntypedMovableEntries.
+  UntypedSource UntypedCompleteness UntypedMovableCompleteness UntypedMovableEntries.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -27,11 +28,16 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}.
-Local Abbreviation body := (Untyped.step declarations (template_universes Σ)).
+Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_ind_arguments_complete bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ ind u u' args args' md id v s s' n n'
  (declared : declared_inductive Σ ind md id)
  (variance : ind_var ind md id = Some v)

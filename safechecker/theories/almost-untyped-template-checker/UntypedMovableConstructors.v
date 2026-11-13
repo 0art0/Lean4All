@@ -11,9 +11,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICIndMov
   PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICChainCollapse.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionNodeWalk PCUICSafeConversionElChains
-  PCUICNormalCoreSize TemplateConversion TemplateConversionPartial.
+  TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCoreSize.
 From MetaRocq.UntypedSafeChecker Require Import UntypedMovableEntries UntypedMovableCompleteness
-  UntypedConversion UntypedConversionGraph UntypedCompleteness.
+  UntypedConversion UntypedConversionGraph UntypedSource UntypedCompleteness.
 From Stdlib Require Import Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -75,7 +76,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
  {declarations : Ast.Env.global_declarations}.
-Local Abbreviation body := (Untyped.step declarations (template_universes Σ)).
+Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_all_conv_append Γ' xs : forall ys zs zs' answer,
@@ -96,7 +102,7 @@ Qed.
 (** Common result typing relates the movable parameters by a chain. The
     fields can then be compared in the telescope at the left parameters. *)
 Lemma movable_construct_arguments_complete bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ ind k u u' args args' md id cd v A n n'
  (declared : declared_constructor Σ (ind,k) md id cd)
  (variance : ind_var ind md id = Some v)
@@ -203,6 +209,20 @@ Proof.
    eapply All2_impl; [exact pairs|]. intros x y [T converted].
    exists T. cbn [List.length]. rw !lift0_id. exact converted.
 Qed.
+
+End Constructors.
+
+(** These certificates are independent of the execution policy. Keeping
+    their context separate also keeps policy assumptions out of dependent
+    induction on a typing derivation. *)
+Section ConstructorCertificates.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
+ {pst : PositivityStable} {gcc : GuardCheckerCorrect} {Σ : global_env_ext}
+ (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ)
+ (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ)
+ {declarations : Ast.Env.global_declarations}.
+Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_ind_type_args_bounds Γ ind u args n s
  (normal : C.deep_type Σ Γ (tInd ind u args) n s) :
@@ -399,4 +419,4 @@ Proof.
    exact (normal_sound_arg_pair_sound _ _ _ _ _ (normal_ctx_bridge_refl (typing_wf_local typedR)) pair typed).
 Qed.
 
-End Constructors.
+End ConstructorCertificates.

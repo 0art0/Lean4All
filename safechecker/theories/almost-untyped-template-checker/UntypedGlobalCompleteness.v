@@ -41,7 +41,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICN
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
-From MetaRocq.SafeChecker Require TemplateRecursiveWellformed TemplateConversionSplitMovable.
+From MetaRocq.SafeChecker Require TemplateConversionSplitMovable.
 
 Set Default Goal Selector "!".
 
@@ -565,10 +565,10 @@ Proof.
  rewrite et, eu in related.
  pose proof (neutralRun := ind_movable_accepted (nf_core_size i.(hi_n)) i.(hi_ih)
    _ ind u u' args args' md id v sL sR declared variance sortedL sortedR bounded related).
- destruct (infer_total wfΣ hInj hHeads hNorm hComparison translated _ _ _ sortedL)
+ destruct (infer_total translated _ _ _ sortedL)
    as [t1 [X [[[_ typedX] raisedX] inferG]]].
  destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
- destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated _ X sX sortedX)
+ destruct (type_head_total translated _ X sX sortedX)
    as [H [[convXH whnfH] whnfG]].
  destruct (conv_typing wfΣ _ _ _ _ convXH) as [_ sortedH].
  set (Hc := PCUICChainCollapse.lift_core H).

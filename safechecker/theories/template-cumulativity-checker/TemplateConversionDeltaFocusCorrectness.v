@@ -13,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
+From MetaRocq.UntypedSafeChecker Require UntypedConversionStepSoundness.
 From MetaRocq.PCUIC Require PCUICWfUniverses.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionBoundary PCUICCtxInst.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
@@ -47,7 +48,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (constants : template_constants_translated Σ declarations)
-  (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)).
+  (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool))
+  (related : context -> term -> term -> Type)
+  (related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B).
 Local Notation run := (TemplateDeltaFocus.compare reference declarations).
 Lemma delta_focus_result_inv Γ t u answer : run Γ t u ↦ answer ->
   answer = Some true \/ reference Γ t u ↦ answer.
@@ -71,19 +74,19 @@ Qed.
 Lemma delta_focus_progress
  (ready : forall Γ t u A B s r,
   typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-  comparable_types (Σ := Σ) Γ A B ->
+  related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
  Γ t u A B s r (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ := Σ) Γ A B) :
+ (relatedAB : related Γ A B) :
  exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
-  destruct (ready Γ t u A B s r left right sortedL sortedR related) as [original original_run].
+  destruct (ready Γ t u A B s r left right sortedL sortedR relatedAB) as [original original_run].
   unfold TemplateDeltaFocus.compare.
   destruct (TemplateDeltaFocus.schedule declarations (trans t,trans u)) as [q|] eqn:scheduled.
   - destruct (TemplateDeltaFocusSource.schedule_sound wfΣ hNorm hInj hHeads constants t u Γ A B left right _ scheduled)
       as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
-    destruct (ready Γ t' u' A B s r tt tu sortedL sortedR related) as [answer executed].
+    destruct (ready Γ t' u' A B s r tt tu sortedL sortedR relatedAB) as [answer executed].
     rewrite et, eu in executed. destruct answer.
     + exists true. now apply TemplateLazyDelta.positive_or_else_accept.
     + exists original. eapply TemplateLazyDelta.positive_or_else_reject with (answer := Some false);
@@ -94,7 +97,7 @@ Qed.
 Lemma delta_focus_common
  (ready : forall Γ t u A B s r,
   typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-  comparable_types (Σ := Σ) Γ A B ->
+  related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
  (ordinary : forall Γ t u A s, typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
    exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
@@ -103,7 +106,8 @@ Lemma delta_focus_common
  exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
-  destruct (delta_focus_progress ready Γ t u A A s s left right sorted sorted (inl (chain_nil _ _ _)))
+  destruct (delta_focus_progress ready Γ t u A A s s left right sorted sorted
+    (related_base _ _ _ (inl (chain_nil _ _ _))))
     as [answer computed]. exists answer. split; [exact computed|]. split.
   - intro accepted. subst answer. destruct (delta_focus_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
     + destruct (ordinary Γ t u A s left right sorted) as [b [run correct]].
@@ -124,7 +128,7 @@ Qed.
 Lemma delta_focus_types
  (ready : forall Γ t u A B s r,
   typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-  comparable_types (Σ := Σ) Γ A B ->
+  related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
  (types : forall Γ X Y a b, typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
   exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
@@ -136,7 +140,7 @@ Proof.
   pose proof (type_Sort Σ Γ a (typing_wf_local left) (PCUICWfUniverses.typing_wf_sort wfΣ left)) as sortedL.
   pose proof (type_Sort Σ Γ b (typing_wf_local right) (PCUICWfUniverses.typing_wf_sort wfΣ right)) as sortedR.
   destruct (delta_focus_progress ready Γ t u _ _ _ _ left right sortedL sortedR
-    (inr (a; b; (eq_refl,eq_refl)))) as [answer computed].
+    (related_base _ _ _ (inr (a; b; (eq_refl,eq_refl))))) as [answer computed].
   exists answer. split; [exact computed|]. split.
   - intro accepted. subst answer. destruct (delta_focus_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
     + destruct (types Γ t u a b left right) as [c [run correct]].
@@ -146,11 +150,11 @@ Proof.
       rewrite <- et, <- eu in probe.
       destruct (types Γ t' u' a b tt tu) as [c [run correct]].
       assert (c = true) by (pose proof (hasdef_unique _ _ _ run probe) as same; now injection same).
-      destruct (proj1 correct H) as [related]. constructor.
+      destruct (proj1 correct H) as [chainAB]. constructor.
       eapply chain_trans; [exact (chain_cons (a; dt) (chain_nil _ _ _))|].
-      eapply chain_trans; [exact related|].
+      eapply chain_trans; [exact chainAB|].
       apply chain_sym. exact (chain_cons (b; du) (chain_nil _ _ _)).
-  - intro related. destruct (types Γ t u a b left right) as [c [run correct]].
+  - intro chainAB. destruct (types Γ t u a b left right) as [c [run correct]].
     assert (c = true) by now apply correct. subst c.
     destruct answer; [reflexivity|]. destruct (delta_focus_result_inv _ _ _ _ computed) as [bad|fallback];
       [discriminate|pose proof (hasdef_unique _ _ _ run fallback); discriminate].
@@ -164,19 +168,13 @@ Lemma delta_focus_sound
 Proof.
   intro computed. destruct (delta_focus_accept_inv _ _ _ computed) as [original|[q [scheduled probe]]].
   - now apply sound.
-  - intros A B left right related.
+  - intros A B left right relatedAB.
     destruct (TemplateDeltaFocusSource.schedule_sound wfΣ hNorm hInj hHeads constants t u Γ A B left right _ scheduled)
       as [[t' [et [tt dt]]] [u' [eu [tu du]]]].
     rewrite <- et, <- eu in probe.
-    pose proof (joined := sound Γ t' u' probe A B tt tu related).
-    intros X Y hx hy.
-    pose proof (dx := PCUICNormalSound.conversion_retype wfΣ dt hx).
-    pose proof (dy := PCUICNormalSound.conversion_retype wfΣ du hy).
-    destruct (joined X Y (snd (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ dx)) (snd (PCUICAnnotatedCumulTyping.conv_typing wfΣ _ _ _ _ dy)))
-      as [[x [y [cx [cy erased]]]]].
-    apply sq. exists x,y. split.
-    + eapply conv_Trans; [exact (typing_closed_context hx)|exact dx|exact cx].
-    + split; [|exact erased]. eapply conv_Trans; [exact (typing_closed_context hy)|exact dy|exact cy].
+    pose proof (joined := sound Γ t' u' probe A B tt tu relatedAB).
+    exact (UntypedConversionStepSoundness.comparable_join_conversions
+      wfΣ hInj hNorm relatedAB left right dt du joined).
 Qed.
 End FocusCorrectness.
 
@@ -204,13 +202,13 @@ Local Abbreviation argument_reference := (TemplateLazyDeltaBackend.compare refer
 Lemma focus_argument_ready Γ t u A B s r
     (left : typing Σ Γ t A) (right : typing Σ Γ u B)
     (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
-    (related : comparable_types (Σ := Σ) Γ A B) :
+    (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, argument_reference (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
-  eapply lazy_delta_defined; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | |
-    exact left|exact right|exact sortedL|exact sortedR|exact related].
-  - eapply lazy_delta_inferred_reference_sound; [exact wfΣ|exact ordinary_complete].
-  - eapply lazy_delta_inferred_reference_defined; [exact wfΣ|exact ordinary_complete|exact types_complete].
+  exact (lazy_delta_defined (related_base := fun _ _ _ x => x) wfΣ hInj hHeads hNorm hComparison _
+    (lazy_delta_inferred_reference_sound wfΣ _ ordinary_complete)
+    (lazy_delta_inferred_reference_defined wfΣ _ ordinary_complete types_complete)
+    Γ t u A B s r left right sortedL sortedR related).
 Qed.
 Theorem delta_focus_inferred_common Γ t u A s
     (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
@@ -218,7 +216,7 @@ Theorem delta_focus_inferred_common Γ t u A s
     TemplateDeltaFocus.compare argument_reference declarations (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
-  eapply delta_focus_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants| | |
+  eapply delta_focus_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
     exact left|exact right|exact sorted].
   - exact focus_argument_ready.
   - eapply lazy_delta_inferred_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|
@@ -230,7 +228,7 @@ Theorem delta_focus_inferred_types Γ X Y a b
     TemplateDeltaFocus.compare argument_reference declarations (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof.
-  eapply delta_focus_types; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants| | |
+  eapply delta_focus_types; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
     exact left|exact right].
   - exact focus_argument_ready.
   - eapply lazy_delta_inferred_types; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|

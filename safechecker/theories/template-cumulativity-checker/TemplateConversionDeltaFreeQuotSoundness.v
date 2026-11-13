@@ -4,7 +4,7 @@
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
-  PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection PCUICAnnotatedSpine PCUICConversionBoundary PCUICWfUniverses PCUICClosedTyp.
+  PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection PCUICAnnotatedSpine PCUICConversionBoundary PCUICConversionChain PCUICWfUniverses PCUICClosedTyp.
 From MetaRocq.PCUIC Require Import PCUICBranchInstantiation PCUICGlobalEnv PCUICWeakeningEnvTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalSound
   PCUICComputationalNormalSound PCUICNormalCertificate PCUICNormalInjectivity
@@ -44,15 +44,20 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
 
 Lemma constant_spine_unlifted Γ t T name instance raw_arguments
  (typed : typing Σ Γ t T) (unlifted : strip_up t = t)
+ (plain : UntypedSpineNormal.spine_plain t)
  (erased : trans t = Ast.tApp (Ast.tConst name instance) raw_arguments) :
  ∑ arguments, t = mkApps (tConst name instance) arguments ×
    map (fun a => trans a.(aa_arg)) arguments = raw_arguments.
 Proof.
- destruct (ordinary_application_origin wfΣ hInj hNorm typed erased eq_refl)
+ destruct (ordinary_application_origin wfΣ hInj hNorm typed plain erased eq_refl)
    as [nonempty [head arguments]].
  rewrite unlifted in nonempty, head, arguments.
  pose proof (no_head_lift := spine_head_unlifted wfΣ hInj hNorm typed nonempty).
- pose proof (head_source := trans_const_inv _ _ _ head).
+ assert (head_plain : UntypedSpineNormal.spine_plain (spine t).1).
+ { unfold UntypedSpineNormal.spine_plain. rw no_head_lift spine_app_head.
+   apply plain_app_head. unfold UntypedSpineNormal.spine_plain in plain.
+   rw unlifted in plain. exact plain. }
+ pose proof (head_source := trans_const_inv _ _ _ head_plain head).
  rewrite no_head_lift in head_source.
  exists (spine t).2. split; [|exact arguments].
  rewrite <- (spine_mkApps t) at 1. rewrite head_source. reflexivity.
@@ -71,6 +76,7 @@ Proof.
  pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sorted
    (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) (TypingCertificates.dn_whnf_sort Σ Γ s') chain).
  depelim agree.
+ 2: { cbn in *. discriminate. }
  assert (core : lift_core (mkApps (tConst quot instance) arguments) =
                 mkApps (tConst quot instance) arguments).
  { induction arguments using rev_ind; [reflexivity|].
@@ -83,6 +89,53 @@ Proof.
  depelim shape.
  - rewrite H in neutral. eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
  - eapply PCUICChainCollapse.certified_whne_not_sort; eassumption.
+ - match goal with l : lift_pair _ _ _ (tSort _) |- _ => depelim l end.
+Qed.
+
+Lemma arity_not_neutral Γ Y T sY s
+ (sorted : typing Σ Γ Y (tSort sY)) (arity : PCUICAst.arity_concl Y = Some s)
+ (neutral : TypingCertificates.whne Σ Γ T) (related : Chain Σ Γ Y T) : False.
+Proof.
+ destruct Y; try discriminate arity.
+ - pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sorted
+     (TypingCertificates.dn_whnf_sort Σ Γ _) (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) related).
+   depelim agree; [|cbn in *; discriminate].
+   rw (PCUICChainCollapse.whne_core neutral) in c. cbn in c.
+   destruct (conv_typing wfΣ Γ _ _ _ c) as [left right].
+   pose proof (shape := hInj Γ _ _ _ _ _
+     (TypingCertificates.dn_whnf_sort Σ Γ _) (TypingCertificates.dn_whnf_ne Σ Γ _ neutral)
+     left right c).
+   depelim shape.
+   all: try solve [eapply PCUICChainCollapse.certified_whne_not_sort; eassumption].
+   match goal with l : lift_pair _ _ (tSort _) _ |- _ => depelim l end.
+ - pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sorted
+     (TypingCertificates.dn_whnf_prod Σ Γ _ _ _ _ _)
+     (TypingCertificates.dn_whnf_ne Σ Γ _ neutral) related).
+   depelim agree; try discriminate.
+   exact (PCUICNormalSound.certified_whne_not_prod Σ Γ _ _ _ _ _ neutral).
+Qed.
+
+Lemma quot_typed_spine_plain Γ t quot instance decl arguments
+ (declared : declared_constant Σ quot decl) (kind : decl.(cst_quot) = Some QuotType)
+ (typed : typing Σ Γ t (mkApps (tConst quot instance) arguments)) :
+ UntypedSpineNormal.spine_plain t.
+Proof.
+ assert (unlifted : strip_up t = t).
+ { destruct t; try reflexivity. exfalso. eapply up_not_quot; eassumption. }
+ unfold UntypedSpineNormal.spine_plain. rw unlifted.
+ unfold UntypedSpineNormal.plain. rw -spine_app_head.
+ rw -(spine_mkApps t) in typed.
+ destruct (spine t).1; try exact I.
+ destruct (annotated_mkApps_head typed) as [U head].
+ destruct (ComputationalSoundness.inversion_tUpA_parts head)
+   as (na & sA & sB & A & B & s1 & sT & sU & -> & hf & hT & hc & hws & hle & hU).
+ pose proof (principal := type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf hT hc
+   (PCUICTyping.typing_tUpA_relevant head) hws hle hU).
+ destruct (TemplateConversionSimulation.arity_spine_type wfΣ hInj hNorm
+   _ _ _ _ _ _ principal hU (TemplateConversionSimulation.arity_concl_arity_up _ _) typed)
+   as (Y & sY & s2 & hY & hcY & chY).
+ exact (arity_not_neutral Γ Y _ sY s2 hY hcY
+   (quot_type_spine_whne wfΣ Γ quot instance decl arguments declared kind) chY).
 Qed.
 
 Lemma raw_mk_spine_inverse declarations raw value
@@ -222,7 +275,9 @@ Proof.
  cbn[replacement]in principal_target.
  assert(unlifted:strip_up target=target).
  { destruct target;try reflexivity. exfalso. eapply up_not_quot;eassumption. }
- destruct(constant_spine_unlifted Γ target _ mk inst _ principal_target unlifted raw_shape)
+ pose proof (quot_typed_spine_plain Γ target quot qinstance declq qargs
+   declared_q kind_q principal_target) as plain_target.
+ destruct(constant_spine_unlifted Γ target _ mk inst _ principal_target unlifted plain_target raw_shape)
    as[mkargs[target_shape erased_mkargs]].
  destruct mkargs as[|m1[|m2[|m3[|extra rest]]]];cbn in erased_mkargs;try discriminate.
  injection erased_mkargs as erased1 erased2 erased_payload.

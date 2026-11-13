@@ -28,6 +28,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations
 Import TemplateConversionFoundations.TemplateConversionTranslation.
 Import TemplateConversionFoundations.TemplateConversionContexts.
 Import TemplateDeltaFreeSource ComputationalSoundness.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSpineNormal.
+Import TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.
 
 Module TemplateDeltaFreeSteps.
 Section Source.
@@ -50,9 +52,56 @@ Variable constant_dispatch : forall Γ name instance arguments A raw,
    (map (fun a => trans a.(aa_arg)) arguments)) (Some raw) ->
  result (Σ:=Σ) Γ (mkApps (tConst name instance) arguments) A (Some raw).
 
-Lemma application_dispatch Γ source A raw_head raw_arguments raw
+Lemma decompose_app_head source : (decompose_app source).1 = app_head source.
+Proof.
+ unfold decompose_app. generalize (@nil app_annot).
+ induction source; intro suffix; try reflexivity. apply IHsource3.
+Qed.
+
+Lemma result_strip_lifts Γ source A raw:
+ typing Σ Γ source A -> is_relevant typing Σ Γ A ->
+ (forall B, typing Σ Γ (strip_lifts source) B ->
+   is_relevant typing Σ Γ B -> result (Σ:=Σ) Γ (strip_lifts source) B (Some raw)) ->
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof.
+ assert (retype : forall Γ source A B answer, typing Σ Γ source B ->
+   result (Σ:=Σ) Γ source A answer -> result (Σ:=Σ) Γ source B answer).
+ { intros Γ0 source0 A0 B answer typed0 [[target [erased [checked converted]]]].
+   pose proof (conversion_retype wfΣ converted typed0) as retyped.
+   apply sq. exists target. split; [exact erased|]. split; [|exact retyped].
+   exact (snd (conv_typing wfΣ _ _ _ _ retyped)). }
+ induction source in Γ, A, raw |- *; intros typed relevant next;
+   try solve [exact (next A typed relevant)].
+ - pose proof (fst (inversion_tUp typed)) as code.
+   pose proof (IHsource Γ (tSort s) raw code
+     (PCUICErasureNormalDeterminism.sort_relevant wfΣ code) next) as prefix.
+   change (result (Σ:=Σ) Γ (TemplateDeltaFocusSource.fill
+     (TemplateDeltaFocusSource.lift_context s s' TemplateDeltaFocusSource.hole) source) A (Some raw)).
+   eapply (result_context wfΣ
+     (TemplateDeltaFocusSource.lift_context s s' TemplateDeltaFocusSource.hole) Γ source A raw);
+     [exact typed|]. intros B checked.
+   exact (retype _ _ _ _ _ checked prefix).
+ - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sa & sb & D & E & k & sT & sU & stored & inside & sorted & concl & rest).
+   assert (arity : PCUICAst.arity_concl source1 = Some k).
+   { rewrite stored. exact concl. }
+   assert (relevant_inner : is_relevant typing Σ Γ source1).
+   { eapply (TemplateConversionPartialEndpoint.template_arity_relevant wfΣ); eassumption. }
+   pose proof (IHsource2 Γ source1 raw inside relevant_inner next) as prefix.
+   change (result (Σ:=Σ) Γ (TemplateDeltaFocusSource.fill
+     (TemplateDeltaFocusSource.arity_lift_context source1 s' TemplateDeltaFocusSource.hole)
+     source2) A (Some raw)).
+   eapply (result_context wfΣ
+     (TemplateDeltaFocusSource.arity_lift_context source1 s' TemplateDeltaFocusSource.hole)
+     Γ source2 A raw); [exact typed|].
+   intros B checked. exact (retype _ _ _ _ _ checked prefix).
+Qed.
+
+Lemma application_dispatch_plain Γ source A raw_head raw_arguments raw
  (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
  (unlifted : match source with tUp _ _ _ => False | _ => True end)
+ (head_unraised : match (decompose_app source).1 with
+                  | tUpA _ _ _ => False | _ => True end)
  (ordinary : template_global_head raw_head = false)
  (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
  under invariant (TemplateDeltaFree.application_step declarations universes
@@ -63,6 +112,7 @@ Proof.
  destruct (decompose_app source) as [head arguments] eqn:source_spine.
  pose proof (rebuilt := decompose_app_inv source_spine).
  pose proof (not_app := decompose_app_notApp _ _ _ source_spine).
+ cbn in head_unraised.
  assert (head_unlifted : match head with tUp _ _ _ => False | _ => True end).
  { destruct arguments as [|argument rest].
    - cbn in rebuilt. subst source. exact unlifted.
@@ -96,6 +146,32 @@ Proof.
  cbn [TemplateDeltaFree.application_step TemplatePartial.p_application_step trans] in execution;
  depelim execution; apply TemplateDeltaFreeApplications.result_spine_refl; exact typed.
 Qed.
+(** Pushing applied arity lifts exposes the annotated spine while preserving
+    its translation. The caller therefore needs no plain-spine hypothesis. *)
+Lemma application_dispatch Γ source A raw_head raw_arguments raw
+ (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (unlifted : match source with tUp _ _ _ => False | _ => True end)
+ (ordinary : template_global_head raw_head = false)
+ (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
+ under invariant (TemplateDeltaFree.application_step declarations universes
+   (trans_local Γ) raw_head raw_arguments) (Some raw) ->
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof.
+ intro execution.
+ destruct (spine_normal wfΣ hNorm hInj source Γ A typed)
+   as [normal [erased [converted plain]]].
+ pose proof (snd (conv_typing wfΣ _ _ _ _ converted)) as checked_normal.
+ eapply (result_conversion wfΣ); [exact converted|].
+ eapply result_strip_lifts; [exact checked_normal|exact relevant|].
+ intros B checked relevant_inner.
+ eapply application_dispatch_plain;
+   [exact checked|exact relevant_inner| | |exact ordinary| |exact execution].
+ - pose proof (strip_lifts_unlifted normal) as no_lift.
+   destruct (strip_lifts normal); try exact I; contradiction.
+ - rewrite decompose_app_head. exact plain.
+ - rewrite trans_strip_lifts erased. exact decomposed.
+Qed.
+
 Lemma source_spine_is_app head arguments : arguments <> [] -> isApp (mkApps head arguments) = true.
 Proof.
  revert head. induction arguments as [|a arguments ih]; intros head nonempty; [contradiction|].
@@ -145,9 +221,11 @@ Proof.
  destruct (mkApps target arguments); cbn [isApp] in source_shape; try discriminate; exact I.
 Qed.
 
-Lemma application_source Γ source A raw
+Lemma application_source_plain Γ source A raw
  (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
- (application : isApp source = true) :
+ (application : isApp source = true)
+ (head_unraised : match (decompose_app source).1 with
+                  | tUpA _ _ _ => False | _ => True end) :
  under invariant (TemplateDeltaFree.step declarations universes
    (request_whnf (trans_local Γ) (trans source))) (Some raw) ->
  result (Σ:=Σ) Γ source A (Some raw).
@@ -155,13 +233,42 @@ Proof.
  intro execution. destruct (decompose_app source) as [head arguments] eqn:decomposed.
  pose proof (rebuilt := decompose_app_inv decomposed).
  pose proof (not_app := decompose_app_notApp _ _ _ decomposed).
+ cbn in head_unraised.
  assert (nonempty : arguments <> []).
  { intro empty. subst arguments. cbn in rebuilt. subst source. congruence. }
  rewrite rebuilt in typed |- *.
- pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed).
+ pose proof (no_prefix := template_application_spine_no_prefix wfΣ hInj hNorm nonempty typed head_unraised).
  rewrite rebuilt (template_trans_application_spine head arguments not_app no_prefix nonempty) in execution.
  exact (application_head _ _ _ _ _ typed relevant nonempty execution).
 Qed.
+
+Lemma application_source Γ source A raw
+ (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (application : isApp source = true) :
+ under invariant (TemplateDeltaFree.step declarations universes
+   (request_whnf (trans_local Γ) (trans source))) (Some raw) ->
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof.
+ intro execution.
+ assert (origin : template_ordinary_application (trans source) = true).
+ { rewrite (template_source_application_origin wfΣ hInj hNorm typed).
+   destruct source; cbn [isApp] in application; try discriminate; exact application. }
+ destruct (spine_normal wfΣ hNorm hInj source Γ A typed)
+   as [normal [erased [converted plain]]].
+ pose proof (snd (conv_typing wfΣ _ _ _ _ converted)) as checked_normal.
+ eapply (result_conversion wfΣ); [exact converted|].
+ eapply result_strip_lifts; [exact checked_normal|exact relevant|].
+ intros B checked relevant_inner.
+ eapply application_source_plain; [exact checked|exact relevant_inner| | |].
+ - pose proof (template_source_application_origin wfΣ hInj hNorm checked) as origin_inner.
+   assert (core : source_surface_core (strip_lifts normal) = strip_lifts normal).
+   { pose proof (strip_lifts_unlifted normal) as no_lift.
+     destruct (strip_lifts normal); try reflexivity; contradiction. }
+   rewrite core trans_strip_lifts erased origin in origin_inner. symmetry. exact origin_inner.
+ - rewrite decompose_app_head. exact plain.
+ - rewrite trans_strip_lifts erased. exact execution.
+Qed.
+
 Lemma under_self_call raw_context raw_head answer
  (self : graph (TemplateDeltaFree.step declarations universes)
    (request_whnf raw_context raw_head) (Some raw_head)) :
@@ -264,7 +371,20 @@ Proof.
  - destruct prim as [tag value]. destruct value;
    cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution;
    depelim execution; apply result_refl; exact typed.
-
+ - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sa & sb & D & E & k & sT & sU & stored & inside & sorted & concl & rest).
+   assert (arity : PCUICAst.arity_concl source1 = Some k).
+   { rewrite stored. exact concl. }
+   assert (relevant_inner : is_relevant typing Σ Γ source1).
+   { eapply (TemplateConversionPartialEndpoint.template_arity_relevant wfΣ); eassumption. }
+   pose proof (IHsource2 Γ source1 inside relevant_inner execution) as prefix.
+   change (result (Σ:=Σ) Γ (TemplateDeltaFocusSource.fill
+     (TemplateDeltaFocusSource.arity_lift_context source1 s' TemplateDeltaFocusSource.hole)
+     source2) A (Some raw)).
+   eapply (result_context wfΣ
+     (TemplateDeltaFocusSource.arity_lift_context source1 s' TemplateDeltaFocusSource.hole)
+     Γ source2 A raw); [exact typed|].
+   intros B checked. exact (result_retype _ _ _ _ _ checked prefix).
 Qed.
 
 Lemma step_invariant q answer :

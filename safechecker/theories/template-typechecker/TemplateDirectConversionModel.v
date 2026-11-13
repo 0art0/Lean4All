@@ -96,7 +96,10 @@ Proof.
  pose proof (chain_cons (s; conv0) (chain_nil Σ Γ H0)) as ch0.
  destruct (lift_core_typing h0) as [s1 h1].
  destruct (whnf_lift_core wh0) as [wh1 nu1].
- apply sq. exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact nu1|]]]].
+ assert (unlifted : not_up (lift_core H0)).
+ { eapply PCUICErasureNormalDeterminism.not_up_of_type; try eassumption.
+   destruct (lift_core H0); cbn in nu1 |- *; try exact I; discriminate. }
+ apply sq. exists (lift_core H0), s1. split; [|split; [exact h1|split; [exact wh1|split; [exact unlifted|]]]].
  - rewrite trans_lift_core. exact computed.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.

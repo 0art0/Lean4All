@@ -84,20 +84,36 @@ Qed.
 Lemma public_defined Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ := Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists answer, untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
- exact (lazy_delta_defined wfΣ hInj hHeads hNorm hComparison
+ exact (@lazy_delta_defined cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison declarations
    (untyped_height_conversion declarations universes)
    (untyped_height_reference_sound wfΣ hInj hHeads hNorm hComparison translated)
+   (lazy_delta_base_types Σ) (fun Γ A B related=>related)
    (untyped_height_defined wfΣ hInj hHeads hNorm hComparison translated)
    Γ t u A B s r left right sortedL sortedR related).
+Qed.
+
+(** Acceptance at a base comparison is either an erased join or a Chain
+    between type codes; the latter need not have a downward erased join. *)
+Lemma converted_base_related Γ t u A B
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (related : lazy_delta_base_types Σ Γ A B)
+ (converted : untyped_convertible (Σ:=Σ) Γ t u) :
+ untyped_related (Σ:=Σ) Γ t u.
+Proof.
+ destruct related as [chain | [s [r [-> ->]]]].
+ - left. exact (converted A B left right (inl (inl chain))).
+ - right. exists s,r. split; [exact left|]. split; [exact right|].
+   exact (converted (tSort s) (tSort r) left right
+     (inl (inr (s;r;(eq_refl,eq_refl))))).
 Qed.
 
 Lemma reference_accepts_join Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ := Σ) Γ A B)
+ (related : lazy_delta_base_types Σ Γ A B)
  (joined : TemplateConversionJoin.template_erased_join Σ Γ Γ t u) :
  untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true.
 Proof.
@@ -127,7 +143,7 @@ Context (argument_compare : Ast.Env.context -> Ast.term -> Ast.term -> partial (
   lazy_delta_comparison_sound (Σ:=Σ) Γ t u)
  (argument_ready : forall Γ t u A B s r,
   typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-  comparable_types (Σ:=Σ) Γ A B ->
+  lazy_delta_base_types Σ Γ A B ->
   exists answer, argument_compare (trans_local Γ) (trans t) (trans u) ↦ Some answer).
 
 Lemma recursive_request_sound_with q v :
@@ -152,7 +168,7 @@ Qed.
 Lemma recursive_probe_with_defined Γ t u A B s r
  (left:typing Σ Γ t A)(right:typing Σ Γ u B)
  (sortedL:typing Σ Γ A(tSort s))(sortedR:typing Σ Γ B(tSort r))
- (related:comparable_types(Σ:=Σ)Γ A B):
+ (related:lazy_delta_base_types Σ Γ A B):
  exists observed,UntypedRecursive.probe_with declarations universes argument_compare(trans_local Γ)(trans t)(trans u)↦observed.
 Proof.
  unfold UntypedRecursive.probe_with.
@@ -176,8 +192,8 @@ Proof.
  destruct(recursive_probe_with_defined Γ t u A B s r left right sortedL sortedR related)as[observed probed].
  destruct observed as[[|]|].
  - pose proof(recursive_probe_with_sound wfΣ hInj hHeads hNorm hComparison translated argument_compare argument_sound _ _ _ probed
-     eq_refl Γ t u eq_refl eq_refl eq_refl A B left right related)as joined.
-   pose proof(complete(inl joined))as yes. subst answer.
+     eq_refl Γ t u eq_refl eq_refl eq_refl)as converted.
+   pose proof(complete(converted_base_related Γ t u A B left right related converted))as yes. subst answer.
    eapply recursive_enter_with;[exact probed|reflexivity].
  - eapply recursive_enter_with;[exact probed|exact execution].
  - eapply recursive_enter_with;[exact probed|exact execution].
@@ -212,11 +228,11 @@ Qed.
 Lemma recursive_values_complete_with Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ:=Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists answer,
   untyped_recursive_conversion_with declarations universes argument_compare
    (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-  (answer=true -> TemplateConversionJoin.template_erased_join Σ Γ Γ t u) /\
+  (answer=true -> untyped_convertible (Σ:=Σ) Γ t u) /\
   (untyped_related (Σ:=Σ) Γ t u -> answer=true).
 Proof.
  pose (obligations := completeness_from_neutral (pst:=pst)
@@ -248,7 +264,7 @@ Qed.
 Lemma recursive_defined_with Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ:=Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists answer, untyped_recursive_conversion_with declarations universes argument_compare
   (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -267,8 +283,8 @@ Proof.
   (Sort.super s) (Sort.super r) left right sortedL sortedR (inr (s;r;(eq_refl,eq_refl))))
   as [answer [computed [sound accepted]]].
  exists answer. split; [exact computed|]. split.
- - intro yes. exact (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-    wfΣ hInj hHeads hNorm hComparison (sound yes) left right).
+ - intro yes. exact (sound yes (tSort s) (tSort r) left right
+    (inl (inr (s;r;(eq_refl,eq_refl))))).
  - intro related. apply accepted. right. exists s,r. split; [exact left|]. split; assumption.
 Qed.
 End ArgumentOracle.
@@ -282,7 +298,7 @@ Definition recursive_base_correct :
 Lemma untyped_recursive_base_defined Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ:=Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists answer, untyped_recursive_base_conversion declarations universes
   (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -314,7 +330,7 @@ Qed.
 Lemma untyped_structural_argument_defined Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ:=Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists answer, untyped_structural_argument_conversion declarations universes
   (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -352,7 +368,7 @@ Qed.
 Lemma recursive_probe_defined Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
- (related : comparable_types (Σ:=Σ) Γ A B) :
+ (related : lazy_delta_base_types Σ Γ A B) :
  exists observed, UntypedRecursive.probe declarations universes
   (trans_local Γ) (trans t) (trans u) ↦ observed.
 Proof.

@@ -133,7 +133,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
    lazy_delta_comparison_sound (Σ:=Σ) Γ t u)
  (argument_ready : forall Γ t u A B s r,
    typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-   comparable_types (Σ:=Σ) Γ A B ->
+   lazy_delta_base_types Σ Γ A B ->
    exists answer : bool, argument_compare (trans_local Γ) (trans t) (trans u) ↦ Some answer).
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation source_domain := (TemplateLazyHeadDomain.domain (Σ:=Σ)).
@@ -163,7 +163,7 @@ Qed.
 
 Theorem source_typed_total Γ t u A B :
  typing Σ Γ t A -> typing Σ Γ u B -> is_relevant typing Σ Γ A -> is_relevant typing Σ Γ B ->
- comparable_types (Σ:=Σ) Γ A B ->
+ lazy_delta_base_types Σ Γ A B ->
  exists answer, @TemplateLazyHead.run declarations universes backend argument_compare
    (trans_local Γ) (trans t) (trans u) ↦ answer.
 Proof.

@@ -159,7 +159,7 @@ Proof.
  destruct (case_constructor_branch typed declared branch) as [cd [selected [shape arity]]].
  rw template_universes_instance_eqb in instances. injection instances as instances.
  pose proof (ComputationalSoundness.iota_step_comparison_injective wfΣ hNorm hInj
-   declared relevant branch arity instances typed) as converted.
+   declared relevant branch arity typed) as converted.
  apply sq. exists (iota_red ci.(ci_npar) p args br).
  split; [reflexivity|]. split; [exact (snd (conv_typing wfΣ _ _ _ _ converted))|exact converted].
 Qed.
@@ -182,7 +182,7 @@ Proof.
  destruct (case_constructor_branch typed declared branch) as [cd [selected [shape arity]]].
  rw template_universes_instance_eqb in instances. injection instances as instances.
  pose proof (ComputationalSoundness.iota_step_comparison_injective wfΣ hNorm hInj
-   declared relevant branch arity instances typed) as converted.
+   declared relevant branch arity typed) as converted.
  eapply (TemplateDeltaFreeSource.result_conversion wfΣ); [exact converted|].
  apply (TemplateDeltaFreeSource.under_head_call declarations).
  - exact (snd (conv_typing wfΣ _ _ _ _ converted)).
@@ -215,6 +215,41 @@ Proof.
     computed_fields computed_values) as erased.
  rw erased in execution.
  exact (under_iota_reduct typed relevant_result declared relevant branch instances execution).
+Qed.
+
+(** Typing already supplies the agreement needed by the iota conversion.
+    This form also covers the runtime's masked instance guard. *)
+Lemma under_iota_values_typed {Γ ci p k inst args brs A md id cd br rawmd fields values raw}
+ (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (relevant_result : is_relevant typing Σ Γ A)
+ (declared : declared_inductive Σ ci.(ci_ind) md id)
+ (relevant : id.(ind_relevance) = Relevant)
+ (constructor : nth_error id.(ind_ctors) k = Some cd)
+ (branch : nth_error brs k = Some br)
+ (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd) :
+ let rawcd := trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)|
+   #|md.(ind_params)| (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd in
+ template_fields_context ci.(ci_ind) p.(puinst) rawmd rawcd (map trans p.(pparams))
+   (map decl_name br.(bcontext)) = Some fields ->
+ template_context_values fields (skipn ci.(ci_npar) (map trans args)) = Some values ->
+ TemplateDeltaFreeSource.under (TemplateDeltaFreeSource.call_invariant declarations)
+  (TemplatePartial.call_whnf (trans_local Γ) (Ast.subst0 values (trans br.(bbody)))) (Some raw) ->
+ TemplateDeltaFreeSource.result (Σ := Σ) Γ
+  (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A (Some raw).
+Proof.
+ intros rawcd computed_fields computed_values execution.
+ pose proof (iota_raw_substitution typed declared constructor branch block
+   computed_fields computed_values) as erased.
+ rw erased in execution.
+ destruct (case_constructor_branch typed declared branch) as [cd' [selected [shape arity]]].
+ pose proof (ComputationalSoundness.iota_step_comparison_injective wfΣ hNorm hInj
+   declared relevant branch arity typed) as converted.
+ eapply (TemplateDeltaFreeSource.result_conversion wfΣ); [exact converted|].
+ apply (TemplateDeltaFreeSource.under_head_call declarations).
+ - exact (snd (conv_typing wfΣ _ _ _ _ converted)).
+ - exact relevant_result.
+ - discriminate.
+ - exact execution.
 Qed.
 
 Lemma under_singleton_finish {Γ ci p c brs A raw}
@@ -362,8 +397,8 @@ Proof.
   [subst ind|cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind option_map] in continued; depelim continued].
  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind option_map] in continued.
  lazymatch type of continued with
- | context[template_instance_compare ?univ ?left ?right] =>
-   destruct (template_instance_compare univ left right) as [[|]|] eqn:instances
+ | context[template_masked_compare ?univ ?ind ?left ?right] =>
+   destruct (template_masked_compare univ ind left right) as [[|]|] eqn:instances
  end;
  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind option_map] in continued;
  try solve [depelim continued].
@@ -390,8 +425,8 @@ Proof.
  end;
  cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind option_map] in continued;
  [|depelim continued].
- exact (under_iota_values typed_target relevant_result declared relevant constructor branch block
-   instances computed_fields computed_values continued).
+ exact (under_iota_values_typed typed_target relevant_result declared relevant constructor branch block
+   computed_fields computed_values continued).
 Qed.
 
 Lemma under_case {Γ ci p c brs A raw}

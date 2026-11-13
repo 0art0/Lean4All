@@ -11,9 +11,10 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICIndMovable PCUICChainCollapse.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionElChains PCUICSafeConversionNodeWalk
-  PCUICNormalCoreSize TemplateConversion TemplateConversionPartial TemplateConversionSimulations.
+  TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSimulations.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCoreSize.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness UntypedCompleteness UntypedMovableCompleteness UntypedMovableArityJoin.
+  UntypedConversionSoundness UntypedSource UntypedCompleteness UntypedMovableCompleteness UntypedMovableArityJoin.
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -28,13 +29,17 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ)
  (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ)
- {declarations : Ast.Env.global_declarations}
- (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation body := (Untyped.step declarations (template_universes Σ)).
+ {declarations : Ast.Env.global_declarations}.
+Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_sort_entry_compare bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ f g T T' U U' k k' n nT
  (normal : C.deep_normal Σ Γ f n T nT U)
  (typedR : typing Σ Γ g T') (sortedR : typing Σ Γ T' (tSort U'))
@@ -66,7 +71,7 @@ Proof.
 Qed.
 
 Lemma movable_other_entry_compare bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ f g T U n nT
  (normal : C.deep_normal Σ Γ f n T nT U)
  (typedR : typing Σ Γ g T) (lower : nf_core_size n < bound) :
@@ -83,7 +88,7 @@ Qed.
 (** The declaration determines the comparison used for an entry. Only
     sort entries extend the invariant with a new chain of argument types. *)
 Lemma untyped_movable_entry bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ pre s s' u u' (d : context_decl) tel f g n nT n' nT'
  (hm : entry_movable pre (decl_type d) = true)
  (mov : movable_tel pre (d :: tel) = true)

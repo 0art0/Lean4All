@@ -72,6 +72,7 @@ Definition focused_quot_universes : template_universe_comparison :=
  {| template_sort_compare := template_exact_universes.(template_sort_compare);
     template_sort_leq := template_exact_universes.(template_sort_leq);
     template_instance_compare := template_exact_universes.(template_instance_compare);
+    template_instance_mask := fun _ => None;
     template_retroknowledge := template_exact_universes.(template_retroknowledge);
     template_quot_names := [dh_name "Quot.lift";dh_name "Quot.ind"] |}.
 Definition blocked_quot_lift c := tApp (dh_const "Quot.lift") (repeat dh_value 5 ++ [c]).

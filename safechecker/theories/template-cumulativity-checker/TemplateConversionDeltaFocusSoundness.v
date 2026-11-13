@@ -27,7 +27,8 @@ Inductive context :=
     (s : sort) (inside : context)
 | case_context (ci : case_info) (p : predicate term) (inside : context)
     (branches : list (branch term))
-| lift_context (s s' : sort) (inside : context).
+| lift_context (s s' : sort) (inside : context)
+| arity_lift_context (stored_type : term) (s : sort) (inside : context).
 
 Fixpoint fill (inside : context) (subject : term) : term :=
  match inside with
@@ -37,6 +38,7 @@ Fixpoint fill (inside : context) (subject : term) : term :=
  | projection_context p u pars s inside => tProj p u pars s (fill inside subject)
  | case_context ci p inside brs => tCase ci p (fill inside subject) brs
  | lift_context s s' inside => tUp s s' (fill inside subject)
+ | arity_lift_context T s inside => tUpA T s (fill inside subject)
  end.
 
 Fixpoint erase (inside : context) : TemplateDeltaFocus.delta_context :=
@@ -55,6 +57,7 @@ Fixpoint erase (inside : context) : TemplateDeltaFocus.delta_context :=
     (map (fun b => {| Ast.bcontext := map decl_name b.(bcontext);
                      Ast.bbody := trans b.(bbody) |}) brs)
  | lift_context _ _ inside => erase inside
+ | arity_lift_context _ _ inside => erase inside
  end.
 
 Lemma erase_fill inside subject :
@@ -82,6 +85,9 @@ Proof.
    exact (IHinside _ _ _ checked).
  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [checked rest].
    exact (IHinside _ _ _ checked).
+ - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na & sa & sb & D & C & k & sT & sU & shape & checked & rest).
+   exact (IHinside _ _ _ checked).
 Qed.
 
 Lemma fill_conversion inside Γ subject replacement :
@@ -105,6 +111,8 @@ Proof.
    exact (conv_Up typing Σ Γ _ _ s s' s s' ws ws' ws ws'
      (Universes.eq_sort_refl _) (Universes.eq_sort_refl _) leq leq
      (IHinside _ checked)).
+ - apply (ComputationalSoundness.upA_step_comparison_sound wfΣ typed).
+   exact IHinside.
 Qed.
 
 (** The raw focus and the annotated context agree after spine flattening.
@@ -158,6 +166,12 @@ Proof.
    intro raw. cbn [erase TemplateDeltaFocus.plug]. now rewrite compatible.
  - destruct prim as [tag payload]. destruct tag; destruct payload;
      cbn [trans trans_prim TemplateDeltaFocus.focus] in computed; discriminate.
+ - destruct (IHsource2 _ _ computed) as [annotated [subject [[rebuild erased] compatible]]].
+   match goal with
+   | |- origin (tUpA _ ?target _) _ _ =>
+       exists (arity_lift_context source1 target annotated), subject
+   end.
+   split; [split; [cbn [fill]; now rewrite rebuild|exact erased]|exact compatible].
 Qed.
 
 Lemma unfold_origin_sound {declarations}

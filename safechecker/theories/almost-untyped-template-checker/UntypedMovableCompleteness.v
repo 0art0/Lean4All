@@ -10,7 +10,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound PCUICNormalComparisonSteps PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalReductionComplete PCUICTowerNormal.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICCertifiedComparisonOrder
-  PCUICNormalCoreSize PCUICCertifiedNormalComputation.
+  PCUICCertifiedNormalComputation.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCoreSize.
 From MetaRocq.PCUIC.Conversion Require Import PCUICErasureNormalDeterminism.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool Lia.
@@ -232,7 +233,8 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICProductChains PCUICChainColla
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionElChains PCUICSafeConversionNodeWalk.
 From MetaRocq.PCUIC Require Import PCUICLiftTower PCUICWfUniverses.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSimulations.
+From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 
@@ -242,9 +244,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ)
   (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ)
-  {declarations : Ast.Env.global_declarations}
-  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations).
-Local Abbreviation body := (Untyped.step declarations (template_universes Σ)).
+  {declarations : Ast.Env.global_declarations}.
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_sort_boundary {Γ k T} :
@@ -330,11 +330,18 @@ Proof.
  eapply chain_trans; [exact bodies|exact (chain_cons (existT k' right') (chain_nil _ _ _))].
 Qed.
 
+Local Abbreviation universes := (template_universes Σ).
+Context `{backend : template_split_backend declarations universes}.
+Context (translated : untyped_source_contract Σ declarations backend).
+Context {engine : untyped_execution declarations universes}
+ {engine_correct : untyped_execution_correct (Σ := Σ) (declarations := declarations)}.
+Local Abbreviation body := (@execution_step declarations universes backend engine).
+
 (** An arity entry is compared by the existing value induction after raising
     its two concluding sorts.  Raising erases, while the preceding lemmas
     ensure that it does not increase the left induction measure. *)
 Lemma movable_final_raised_compare bound
- (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations child)
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ f g na a a' k k' D D' K n nT s
  (normal : C.deep_normal Σ Γ f n (tProd na a (Sort.super k) D (tSort k)) nT s)
  (nonproof : Sort.is_sprop s = false)

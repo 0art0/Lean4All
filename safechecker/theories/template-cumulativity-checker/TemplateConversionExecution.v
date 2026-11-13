@@ -4,7 +4,7 @@
     are dispatched directly to the chosen machine's split requests. *)
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
- TemplateConversionTwoContexts TemplateConversionVerdicts.
+ TemplateConversionTwoContexts TemplateConversionVerdicts TemplateConversionBackend.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -98,6 +98,49 @@ Proof.
    all: first [pose proof (tree := orec_graph_returns body _ _ _ execution);
        rewrite (local_step _ local) in tree; exact tree
      | apply (orec_returns_graph body _); rewrite (local_step _ local); exact execution].
+ - intros X G k h y execution. cbn [template_split_import]. econstructor. exact execution.
+ - intros X G k y execution. cbn [template_split_import] in execution.
+   exact (orec_returns_guard_inv body G _ y execution).
+ - intros P local foreign q result ready.
+   (* Split comparisons and staged inductive readers are foreign calls. *)
+   pose (Q := fun (a : template_split_request) =>
+     match a return template_split_response a -> Prop with
+     | split_local request => fun value => template_local_request request = true -> P request value
+     | _ => fun _ => True
+     end).
+   assert (import : forall X (tree : orec template_request template_response X) value,
+     orec_returns_with body Q (template_split_import tree) value ->
+     template_exec_with template_execution_call P tree value).
+   { intros X tree value.
+     induction tree as [x | G next ih | request next ih]; cbn [template_split_import]; intro below.
+     - rewrite -(orec_returns_with_ret_inv body Q _ _ below). constructor.
+     - destruct (orec_returns_with_guard_inv body Q _ _ _ below) as [h rest].
+       econstructor. apply (ih h). exact rest.
+     - destruct request; cbn [template_split_import] in below.
+       all: destruct (orec_returns_with_call_inv body Q _ _ _ below) as [x [called [holds rest]]].
+       all: eapply template_exec_with_rec; [| |apply ih; exact rest].
+       all: first [exact called
+         | cbn [Q] in holds; apply holds; reflexivity
+         | eapply foreign; [reflexivity|exact called]
+         | cbn [Q] in holds;
+           lazymatch type of holds with
+           | ?test = true -> _ => destruct test eqn:kind;
+             [apply holds; reflexivity|eapply foreign; [exact kind|exact called]]
+           end]. }
+   assert (all_local : forall request value,
+     graph body (split_local request) value -> template_local_request request = true -> P request value).
+   { intros request value execution. change (Q (split_local request) value).
+     refine (graph_strong_ind body Q _ (split_local request) value execution).
+     clear request value execution.
+     intros a value execution below. destruct a as [request| |]; [|exact I|exact I].
+     cbn [Q]. intro kind.
+     assert (called : template_execution_call request value).
+     { destruct request; try discriminate kind; exact execution. }
+     apply (local request value kind called).
+     rewrite (local_step request kind) in below. exact (import _ _ _ below). }
+   destruct (template_local_request q) eqn:kind.
+   + apply all_local; [|exact kind]. destruct q; try discriminate kind; exact ready.
+   + exact (foreign q result kind ready).
  - intros q witness. destruct q; exact (computational_pfix_graph body _ witness).
  - intros q result ready. destruct q;
      lazymatch type of ready with template_execution_call ?query _ =>

@@ -49,14 +49,14 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Inductive domain(Γraw:Ast.Env.context)(left right:Ast.term):Prop:=
 | domain_intro Γ t u A B:
  Γraw=trans_local Γ->left=trans t->right=trans u->typing Σ Γ t A->typing Σ Γ u B->
- is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->comparable_types(Σ:=Σ)Γ A B->domain Γraw left right.
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->lazy_delta_base_types Σ Γ A B->domain Γraw left right.
 
 Lemma domain_initial Γ t u A B:
  typing Σ Γ t A->typing Σ Γ u B->is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
- comparable_types(Σ:=Σ)Γ A B->domain(trans_local Γ)(trans t)(trans u).
+ lazy_delta_base_types Σ Γ A B->domain(trans_local Γ)(trans t)(trans u).
 Proof. intros. econstructor;eassumption||reflexivity. Qed.
 
-Lemma domain_arguments Γ t u:domain Γ t u->lazy_delta_domain(Σ:=Σ)Γ t u.
+Lemma domain_arguments Γ t u:domain Γ t u->lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)Γ t u.
 Proof.
  intros[Δ a b A B context_eq left_eq right_eq left right relevantL relevantR comparable].
  destruct relevantL as[s[sortedL _]]. destruct relevantR as[r[sortedR _]].

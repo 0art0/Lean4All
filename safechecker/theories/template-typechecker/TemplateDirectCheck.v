@@ -110,7 +110,7 @@ Definition direct_check declarations universes
     `{backend : template_split_backend declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
-  let* plan := TemplateConversionCumul.template_backend_cumul declarations universes Γ B A in
+  let* plan := direct_backend_cumul declarations universes Γ B A in
   p_ret (match plan with Some _ => Some tt | None => None end).
 
 Definition direct_product declarations universes

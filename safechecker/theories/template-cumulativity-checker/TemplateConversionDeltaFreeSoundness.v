@@ -162,12 +162,16 @@ Proof.
  exact (result_conversion Γ source middle A answer converted continued).
 Qed.
 
-(** A non-global raw head has an annotated source spine. Saturated source
-    globals are excluded by the raw head, and typing excludes erased lifts
-    in the function position. *)
+(** A non-global raw head has an annotated source spine when the annotated
+    head contains no arity lift. Such a lift can erase an additional argument
+    prefix, so this shape lemma records the head condition explicitly.
+    Saturated source globals are excluded by the raw head, and typing excludes
+    ordinary universe lifts in the function position. *)
 Lemma ordinary_spine_origin Γ source A raw_head raw_arguments
  (typed : typing Σ Γ source A)
  (unlifted : match source with tUp _ _ _ => False | _ => True end)
+ (head_unraised : match (decompose_app source).1 with
+                  | tUpA _ _ _ => False | _ => True end)
  (ordinary : TemplateConversionSpine.template_global_head raw_head = false)
  (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
  ∑ head arguments,
@@ -178,6 +182,7 @@ Proof.
  destruct (decompose_app source) as [head arguments] eqn:source_spine.
  pose proof (rebuilt := decompose_app_inv source_spine).
  pose proof (not_app := decompose_app_notApp _ _ _ source_spine).
+ cbn in head_unraised.
  assert (head_unlifted : match head with tUp _ _ _ => False | _ => True end).
  { destruct arguments as [|argument rest].
    - cbn in rebuilt. subst source. exact unlifted.

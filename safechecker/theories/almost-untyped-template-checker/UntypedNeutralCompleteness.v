@@ -281,8 +281,9 @@ Proof.
   assert (et : strip_up t = t) by (destruct t; first [contradiction|reflexivity]).
   assert (eu : strip_up u = u) by (destruct u; first [contradiction|reflexivity]).
   rewrite <- et, <- eu.
-  exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl)
-    ltac:(unfold UntypedSpineNormal.spine_plain; rewrite et; exact pt) ltac:(unfold UntypedSpineNormal.spine_plain; rewrite eu; exact pu).
+  exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl
+    ltac:(unfold UntypedSpineNormal.spine_plain; rewrite et; exact pt)
+    ltac:(unfold UntypedSpineNormal.spine_plain; rewrite eu; exact pu)).
 Qed.
 
 (** ** Neutral terms applied to variables *)

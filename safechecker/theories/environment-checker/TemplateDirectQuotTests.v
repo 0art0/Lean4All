@@ -153,6 +153,7 @@ Ltac quot_force_arg e k :=
   end.
 
 Ltac quot_step :=
+  cbv beta iota zeta delta [template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step quot_step | test_lazy_delta_step quot_step |
   lazymatch goal with
   | |- p_ret _ ↦ _ => first [apply hasdef_ret_eq; vm_compute; reflexivity | apply hasdef_ret]
@@ -162,6 +163,10 @@ Ltac quot_step :=
   | |- template_split_run _ _ _ ↦ _ => apply template_split_graph_value; solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ => apply template_backend_graph_value; solve_partial_graph
   | |- direct_positivity _ _ _ _ _ ↦ _ => apply direct_positivity_graph_value; solve_partial_graph
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; quot_step
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; quot_step
@@ -172,7 +177,7 @@ Ltac quot_step :=
       eapply returns_call; [unfold graph; apply orec_returns_graph; quot_step|cbv beta iota; quot_step]
   | |- orec_returns _ _ _ =>
       first
-        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
         | match goal with
           | |- context [if ?b then _ else _] =>
               let reduced := eval vm_compute in b in change b with reduced; cbv beta iota

@@ -68,7 +68,7 @@ Proof.
    unfold TemplateLazyHead.probe_head in headed.
    apply lazy_delta_head_state in headed. subst current.
    eapply lazy_delta_neutral_comparison;[exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|].
-   exact(lazy_delta_application_congruence wfΣ hInj hNorm _ _ _ _ _ same pairs).
+   exact(lazy_delta_application_congruence wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ same pairs).
 Qed.
 
 Theorem arguments_only_sound Γ t u:
@@ -88,7 +88,7 @@ Proof.
  apply hasdef_bind_inv in computed as[initial[headed tail]].
  destruct initial as[current|];[|discriminate(hasdef_ret_inv _ _ tail)].
  unfold TemplateLazyHead.probe_head in headed. apply lazy_delta_head_state in headed. cbn in headed. subst current.
- eapply lazy_delta_application_congruence;[exact wfΣ|exact hInj|exact hNorm|exact same|].
+ eapply lazy_delta_application_congruence;[exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|exact same|].
  eapply TemplateLazyDeltaCorrectness.arguments_sound with(argument_state:=argument)
    (accepted:=fun state t u=>accepted state t u)(spine_accepted:=fun Γ xs ys=>spine_accepted Γ xs ys).
  - intro. constructor.
@@ -101,9 +101,9 @@ Qed.
 
 Context(argument_ready:forall Γ t u A B s r,
  typing Σ Γ t A->typing Σ Γ u B->typing Σ Γ A(tSort s)->typing Σ Γ B(tSort r)->
- comparable_types(Σ:=Σ)Γ A B->exists answer:bool,argument_compare(trans_local Γ)(trans t)(trans u)↦Some answer).
+ lazy_delta_base_types Σ Γ A B->exists answer:bool,argument_compare(trans_local Γ)(trans t)(trans u)↦Some answer).
 
-Theorem probe_ready state t u(ready:lazy_delta_domain(Σ:=Σ)(fst state)t u):
+Theorem probe_ready state t u(ready:lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)(fst state)t u):
  exists answer,TemplateLazyDelta.compare reference(TemplateLazyDeltaBackend.same_constant universes)head argument
    t state u↦answer.
 Proof.
@@ -112,7 +112,7 @@ Proof.
   (reference state t u↦Some true->answer=Some true)).
  {intros[answer[computed _]]. now exists answer. }
  eapply TemplateLazyDeltaCorrectness.compare_progress with
-  (domain:=fun state t u=>lazy_delta_domain(Σ:=Σ)(fst state)t u)
+  (domain:=fun state t u=>lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)(fst state)t u)
   (accepted:=fun state t u=>accepted state t u)(spine_domain:=lazy_delta_spine_domain(Σ:=Σ))
   (spine_accepted:=fun Γ xs ys=>spine_accepted Γ xs ys).
  - intros[Γ flag]a b domain. destruct flag.
@@ -123,13 +123,15 @@ Proof.
      intro yes. injection yes as ->. exact(argument_sound _ _ _ computed).
    + exists None. split;[apply hasdef_ret|discriminate].
  - intros current_state f g x xs y ys domain same.
-   pose proof(lazy_delta_initial_spine wfΣ hInj hNorm _ _ _ _ _ _ _ domain same)as spine.
+   pose proof(lazy_delta_initial_spine wfΣ hInj hHeads hNorm hComparison
+     (related:=lazy_delta_base_types Σ) _ _ _ _ _ _ _ domain same)as spine.
    unfold TemplateLazyHead.probe_head,TemplateLazyDeltaBackend.head_state.
    destruct(TemplateLazyDeltaBackend.head_relevance declarations f)as[[|]|].
    all:eexists;split.
    all:first[apply hasdef_ret|intros current equal;try discriminate;injection equal as <-;exact spine].
  - intros current a xs b ys domain.
-   destruct(lazy_delta_arguments_ready wfΣ hInj hNorm current a xs b ys domain)
+   destruct(lazy_delta_arguments_ready wfΣ hInj hNorm
+     (related:=lazy_delta_base_types Σ) (related_base:=fun Γ A B related=>related) current a xs b ys domain)
      as[prepared[computed suitable]].
    apply hasdef_ret_inv in computed. subst prepared.
    exists(Some((current,true),current)). split;[apply hasdef_ret|].
@@ -141,11 +143,11 @@ Proof.
  - intros current_state f g x xs y ys current _ same headed pairs.
    unfold TemplateLazyHead.probe_head in headed. apply lazy_delta_head_state in headed. subst current.
    eapply lazy_delta_neutral_comparison;[exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|].
-   exact(lazy_delta_application_congruence wfΣ hInj hNorm _ _ _ _ _ same pairs).
+   exact(lazy_delta_application_congruence wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ same pairs).
  - exact ready.
 Qed.
 
-Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain(Σ:=Σ)Γ t u):
+Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)Γ t u):
  exists answer,TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u↦answer.
 Proof. exact(probe_ready(Γ,false)t u ready). Qed.
 End Arguments.

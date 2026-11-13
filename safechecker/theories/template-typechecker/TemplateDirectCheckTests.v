@@ -76,7 +76,7 @@ Ltac direct_test_exec :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort direct_test_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
-    direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
   first [test_recursive_delta_step direct_test_exec | test_lazy_delta_step direct_test_exec |
   lazymatch goal with
@@ -104,6 +104,10 @@ Ltac direct_test_exec :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; direct_test_exec
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; direct_test_exec
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; direct_test_exec
@@ -114,7 +118,7 @@ Ltac direct_test_exec :=
       eapply returns_call; [unfold graph; apply orec_returns_graph; direct_test_exec|cbv beta iota; direct_test_exec]
   | |- orec_returns _ _ _ =>
       first
-        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
         | match goal with
           | |- context [if ?b then _ else _] =>
               let reduced := eval compute in b in change b with reduced; cbv beta iota
@@ -671,7 +675,7 @@ Ltac heads_step :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
-    direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step heads_step | test_lazy_delta_step heads_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
@@ -717,6 +721,10 @@ Ltac heads_step :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; heads_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; heads_step
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; heads_step
@@ -727,7 +735,7 @@ Ltac heads_step :=
       eapply returns_call; [unfold graph; apply orec_returns_graph; heads_step|cbv beta iota; heads_step]
   | |- orec_returns _ _ _ =>
       first
-        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
         | match goal with
           | |- context [if ?b then _ else _] =>
               let reduced := eval compute in b in change b with reduced; cbv beta iota
@@ -975,7 +983,7 @@ Definition cases_type := Ast.mkApps (Ast.tLambda heads_name (Ast.tInd cases_bool
 Ltac cases_step :=
   cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
@@ -1033,6 +1041,10 @@ Ltac cases_step :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; cases_step
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; cases_step
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cases_step
@@ -1043,7 +1055,7 @@ Ltac cases_step :=
       eapply returns_call; [unfold graph; apply orec_returns_graph; cases_step|cbv beta iota; cases_step]
   | |- orec_returns _ _ _ =>
       first
-        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
         | match goal with
           | |- context [if ?b then _ else _] =>
               let reduced := eval compute in b in change b with reduced; cbv beta iota
@@ -1392,7 +1404,7 @@ Ltac hs :=
   cbv beta iota zeta delta [Ast.isApp map option_map nth_error List.rev app eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
-    direct_check_with direct_redex_head direct_product_view template_cumul_conv]; 
+    direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step hs | test_lazy_delta_step hs |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
@@ -1439,6 +1451,10 @@ Ltac hs :=
       unfold infer_template_backend_conversion_reference, infer_template_conversion_with; hs
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ => 
       unfold infer_template_conversion_split, infer_template_conversion_with; hs
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      unfold graph; apply orec_returns_graph; hs
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; hs
@@ -1449,7 +1465,7 @@ Ltac hs :=
       eapply returns_call; [unfold graph; apply orec_returns_graph; hs|cbv beta iota; hs]
   | |- orec_returns _ _ _ =>
       first
-        [ progress cbn [template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
+        [ progress cbn [template_cumul_policy_step template_cumul_step template_cumul_heads cumul_accept cumul_prod_plan]
         | match goal with
           | |- context [if ?b then _ else _] =>
               let reduced := eval compute in b in change b with reduced; cbv beta iota

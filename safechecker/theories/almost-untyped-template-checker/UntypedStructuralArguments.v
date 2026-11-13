@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAlphaAdmissible PCUICAnnotatedCumulTyping PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction.
+From MetaRocq.PCUIC Require PCUICAnnotatedTypingUnique PCUICChainCollapse.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionStructuralArguments
   TemplateConversionLazyDeltaBackend TemplateConversionLazyDeltaCorrectness
@@ -66,11 +67,11 @@ Proof.
     (x :: xs) (y :: ys)).
   { eapply Forall2_impl; [exact pairs|].
     exact (structural_comparison_lazy Γ). }
-  pose proof (neutral := lazy_delta_application_congruence wfΣ hInj hNorm
+  pose proof (neutral := lazy_delta_application_congruence wfΣ hInj hHeads hNorm hComparison
     _ _ _ _ _ same pairs').
-  intros _ Δ t u context_eq left_eq right_eq A B left right related.
-  exact (heterogeneous_join wfΣ
-    (neutral eq_refl Δ t u context_eq left_eq right_eq)).
+  intros _ Δ t u context_eq left_eq right_eq.
+  exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison
+    neutral eq_refl Δ t u context_eq left_eq right_eq).
 Qed.
 
 Theorem structural_arguments_sound Γ t u :
@@ -86,46 +87,76 @@ Proof.
   - exact structural_application_sound.
 Qed.
 
+Lemma structural_comparable_product_base Γ na sa sb C B X Y s x y
+ (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
+ (atProduct : typing Σ Γ x (tProd na sa sb C B)) (left : typing Σ Γ x X)
+ (right : typing Σ Γ y Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
+ typing Σ Γ y (tProd na sa sb C B).
+Proof.
+ destruct comparable as [ch|(s0 & s0' & [-> ->])].
+ - pose proof (toP := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left atProduct).
+   exact (PCUICChainCollapse.chain_retype wfΣ
+     (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch) toP) right).
+ - exfalso.
+   pose proof (toP := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left atProduct).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [ss sortS].
+   pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortS
+     ltac:(apply TypingCertificates.dn_whnf_sort)
+     ltac:(apply TypingCertificates.dn_whnf_prod) toP).
+   inversion la; cbn in *; discriminate.
+Qed.
+
 Lemma structural_lambda_domain Γ na A b nb A' b' :
-  lazy_delta_domain (Σ := Σ) Γ (Ast.tLambda na A b) (Ast.tLambda nb A' b') ->
-  lazy_delta_domain (Σ := Σ) (Ast.Env.vass na A :: Γ) b b'.
+  lazy_delta_domain (Σ := Σ) (related := lazy_delta_base_types Σ)
+    Γ (Ast.tLambda na A b) (Ast.tLambda nb A' b') ->
+  lazy_delta_domain (Σ := Σ) (related := lazy_delta_base_types Σ)
+    (Ast.Env.vass na A :: Γ) b b'.
 Proof.
   intros [[Δ t u X Y s r context_eq left_eq right_eq left right sl sr related]].
   subst Γ.
-  destruct (trans_lambda_inv wfΣ hInj hNorm _ _ _ _ _ _ left (eq_sym left_eq))
-    as (sa & sb & C & D & body & [-> [domain_eq body_eq]]).
-  subst A b.
-  destruct (inversion_tLambda (wfΣ := wfΣ) left) as [domain [codomain body_typed]].
-  pose proof (at_product := type_Lambda Σ Δ na C body D sa sb domain codomain body_typed).
+  destruct (lambda_source wfΣ hInj hNorm _ _ _ _ _ _ left (eq_sym left_eq))
+    as (sa & C & na1 & s1 & s2 & C1 & B1 & domain_eq & local & domains & at_product).
+  subst A.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) at_product) as [sp product].
-  pose proof (right_product := comparable_product wfΣ hInj hNorm
-    Δ na sa sb C D X Y sp _ _ product at_product left right related).
+  pose proof (right_product := structural_comparable_product_base
+    Δ na1 s1 s2 C1 B1 X Y sp _ _ product at_product left right related).
+  pose proof (eta_left := eta_body_conversion wfΣ hInj hNorm
+    Δ na1 s1 s2 C1 B1 sp t product at_product).
   pose proof (eta_right := eta_body_conversion wfΣ hInj hNorm
-    Δ na sa sb C D sp u product right_product).
-  pose proof (right_body := (conv_typing wfΣ _ _ _ _ eta_right).2).
-  assert (right_eq' : trans (eta_body na sa sb C D u) = b').
-  { rewrite (eta_body_trans wfΣ hInj hNorm Δ _ na sa sb C D u right), <- right_eq.
+    Δ na1 s1 s2 C1 B1 sp u product right_product).
+  pose proof (left_body := normal_swap_typing wfΣ (Θ := []) local domains
+    (conv_typing wfΣ _ _ _ _ eta_left).2).
+  pose proof (right_body := normal_swap_typing wfΣ (Θ := []) local domains
+    (conv_typing wfΣ _ _ _ _ eta_right).2).
+  destruct (inversion_tProd product) as [_ codomain].
+  pose proof (codomain' := normal_swap_typing wfΣ (Θ := []) local domains codomain).
+  assert (left_eq' : trans (eta_body na1 s1 s2 C1 B1 t) = b).
+  { rewrite (eta_body_trans wfΣ hInj hNorm Δ _ na1 s1 s2 C1 B1 t left), <- left_eq.
+    reflexivity. }
+  assert (right_eq' : trans (eta_body na1 s1 s2 C1 B1 u) = b').
+  { rewrite (eta_body_trans wfΣ hInj hNorm Δ _ na1 s1 s2 C1 B1 u right), <- right_eq.
     reflexivity. }
   apply sq. refine {| pair_context := Δ ,, vass na sa C;
-    pair_left := body; pair_right := eta_body na sa sb C D u;
-    pair_left_type := D; pair_right_type := D;
-    pair_left_sort := sb; pair_right_sort := sb;
-    pair_context_eq := eq_refl; pair_left_eq := eq_refl;
-    pair_right_eq := eq_sym right_eq'; pair_left_typed := body_typed;
-    pair_right_typed := right_body; pair_left_sorted := codomain;
-    pair_right_sorted := codomain; pair_types := inl (PCUICConversionChain.chain_nil _ _ _) |}.
+    pair_left := eta_body na1 s1 s2 C1 B1 t;
+    pair_right := eta_body na1 s1 s2 C1 B1 u;
+    pair_left_type := B1; pair_right_type := B1;
+    pair_left_sort := s2; pair_right_sort := s2;
+    pair_context_eq := eq_refl; pair_left_eq := eq_sym left_eq';
+    pair_right_eq := eq_sym right_eq'; pair_left_typed := left_body;
+    pair_right_typed := right_body; pair_left_sorted := codomain';
+    pair_right_sorted := codomain'; pair_types := inl (PCUICConversionChain.chain_nil _ _ _) |}.
 Qed.
 
 Context (reference_defined : forall Γ t u A B s r,
   typing Σ Γ t A -> typing Σ Γ u B ->
   typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-  comparable_types (Σ := Σ) Γ A B ->
+  lazy_delta_base_types Σ Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer).
 
 Theorem structural_arguments_defined Γ t u A B s r
     (left : typing Σ Γ t A) (right : typing Σ Γ u B)
     (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
-    (related : comparable_types (Σ := Σ) Γ A B) :
+    (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool,
     TemplateStructuralArguments.run declarations universes reference
       (trans_local Γ) (trans t) (trans u) ↦ Some answer.
@@ -133,7 +164,7 @@ Proof.
   unfold TemplateStructuralArguments.run.
   eapply TemplateStructuralArguments.compare_defined with
     (accepted := accepted) (spine_accepted := spine_accepted)
-    (domain := lazy_delta_domain (Σ := Σ))
+    (domain := lazy_delta_domain (Σ := Σ) (related := lazy_delta_base_types Σ))
     (spine_domain := lazy_delta_spine_domain (Σ := Σ)).
   - exact reference_sound.
   - exact structural_lambda_sound.
@@ -144,15 +175,17 @@ Proof.
     subst Δ a b. exact (reference_defined _ _ _ _ _ _ _ hx hy sx sy related').
   - exact structural_lambda_domain.
   - intros Δ f g x xs y ys ready same.
-    pose proof (spine := lazy_delta_initial_spine wfΣ hInj hNorm
-      _ _ _ _ _ _ _ ready same).
+    pose proof (spine := lazy_delta_initial_spine wfΣ hInj hHeads hNorm hComparison
+      (related := lazy_delta_base_types Σ) _ _ _ _ _ _ _ ready same).
     unfold TemplateLazyDeltaBackend.head_state.
     destruct (TemplateLazyDeltaBackend.head_relevance declarations f) as [[|]|].
     all: eexists; split.
     all: first [apply hasdef_ret | intros current equal; try discriminate;
       injection equal as <-; exact spine].
   - intros Δ a xs b ys ready.
-    destruct (lazy_delta_arguments_ready wfΣ hInj hNorm _ _ _ _ _ ready)
+    destruct (lazy_delta_arguments_ready wfΣ hInj hNorm
+      (related := lazy_delta_base_types Σ) (related_base := fun _ _ _ x => x)
+      _ _ _ _ _ ready)
       as [prepared [computed suitable]].
     apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in computed.
     subst prepared. destruct (suitable Δ Δ eq_refl) as [child tail].

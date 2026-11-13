@@ -300,7 +300,7 @@ Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
  untyped_completeness_obligations (Σ := Σ) (declarations := declarations) :=
  {| obligation_values := fun Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable =>
       values_complete wfΣ hInj hHeads hNorm hComparison translated
-        (head_step_complete wfΣ hInj hHeads hNorm hComparison translated (head_cases_from_neutral no))
+        (head_step_complete wfΣ hInj hNorm hComparison translated (head_cases_from_neutral no))
         Γ t u A A' s s' n nA certL earlier left right sorted sorted' comparable |}.
 
 (** Completeness of the checker, up to the neutral head case. *)

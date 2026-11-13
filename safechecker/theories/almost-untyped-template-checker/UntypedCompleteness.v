@@ -169,7 +169,7 @@ Class untyped_execution_correct := {
   execution_sound : forall q v, graph body q v ->
     sound_request (Σ := Σ) (declarations := declarations) q v;
   execution_enter : forall Γ t u A A' answer,
-    typing Σ Γ t A -> typing Σ Γ u A' -> comparable_types (Σ := Σ) Γ A A' ->
+    typing Σ Γ t A -> typing Σ Γ u A' -> lazy_delta_base_types Σ Γ A A' ->
     orec_returns body (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
     (untyped_related Γ t u -> answer = true) ->
     graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer)

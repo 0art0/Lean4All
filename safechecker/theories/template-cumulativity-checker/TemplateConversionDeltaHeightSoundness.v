@@ -231,8 +231,23 @@ Proof.
  destruct (nth_error args (p.(proj_npars) + p.(proj_arg))) as [arg|] eqn:selected;
    cbn in field; [|discriminate]. injection field as <-.
  assert (instances : normal_form_eqb Σ (normal_instance u) (normal_instance v) = true).
- { apply normal_instance_eqb_spec. symmetry.
-   exact (typed_constructor_inductive_instances wfΣ hInj hNorm scrutinee). }
+ { apply normal_instance_eqb_spec.
+   destruct (constructor_principal_type scrutinee)
+     as [md0 [id0 [cd0 [constructor [principal path]]]]].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) principal) as [s0 sortedPrincipal].
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) scrutinee) as [s1 sortedScrutinee].
+   destruct (chain_ind_collapse wfΣ hNorm hInj sortedScrutinee (PCUICConversionChain.chain_sym path))
+     as [converted|movable].
+   2:{ exfalso. exact (var_nodes_projection_absurd wfΣ decl movable). }
+   destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _
+     sortedScrutinee sortedPrincipal converted)
+     as [[md1 [id1 [declared1 [_ [_ [compared arguments]]]]]]
+        |[md1 [id1 [variance [declared1 [movable [_ [_ [compared arguments]]]]]]]]].
+   - exact compared.
+   - exfalso. eapply (var_nodes_projection_absurd wfΣ decl).
+     exists p.(proj_ind), u, v, pars,
+       (constructor_result_arguments p.(proj_ind) md0 cd0 v args), md1, id1, variance.
+     exact (eq_refl, (eq_refl, (declared1, (movable, (compared, arguments))))). }
  assert (step : PCUICDeepNormal.whred1 Σ Γ
    (tProj p u pars s (tConstruct p.(proj_ind) 0 v args)) arg).
  { apply PCUICDeepNormal.dn_proj; assumption. }
@@ -287,6 +302,14 @@ Proof.
    exact (projection_source_sound typed decomposed found).
  - exists (tPrim prim). split; [|split; [exact typed|now apply conv_Refl]].
    destruct prim as [tag payload]; destruct tag; destruct payload; reflexivity.
+ - destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na0 & sA0 & sB0 & A0 & B0 & s0 & sT & sU & eT & inside & _).
+   destruct (IHt2 _ _ inside) as [next [erased [checked converted]]].
+   pose proof (ComputationalSoundness.upA_step_comparison_sound wfΣ typed
+     (fun U hU => conversion_retype wfΣ converted hU)) as whole.
+   match type of typed with typing _ _ (tUpA ?T ?l _) _ => exists (tUpA T l next) end.
+   split; [exact erased|].
+   split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
 Lemma prepare_head_sound t Γ A : typing Σ Γ t A ->
  ∑ u, trans u = prepare_head (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.

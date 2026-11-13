@@ -11,7 +11,8 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
+  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness
+  UntypedConversionStepSoundness.
 From MetaRocq.PCUIC Require PCUICWfUniverses.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionBoundary PCUICCtxInst.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
@@ -81,25 +82,20 @@ Qed.
 Definition comparison Γraw left right:=
  forall Γ t u,Γraw=trans_local Γ->left=trans t->right=trans u->
  forall A B,typing Σ Γ t A->typing Σ Γ u B->
- is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->comparable_types(Σ:=Σ)Γ A B->
- TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+ is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
+ forall related:comparable_types(Σ:=Σ)Γ A B,
+ comparable_join(Σ:=Σ)Γ t u A B related.
 Definition invariant(q:TemplateLazyHead.query)(answer:option bool):Prop:=
  answer=Some true->comparison q.1 q.2.1 q.2.2.
 
-Lemma join_prefix Γ t u t' u' A B
+Lemma comparison_prefix Γ t u t' u' A B
+ (related:comparable_types(Σ:=Σ)Γ A B)
+ (typedL:typing Σ Γ t A)(typedR:typing Σ Γ u B)
  (left:convSpec0 typing Σ Γ t t' A)(right:convSpec0 typing Σ Γ u u' B):
- TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t' u'->
- TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+ comparable_join(Σ:=Σ)Γ t' u' A B related->
+ comparable_join(Σ:=Σ)Γ t u A B related.
 Proof.
- intros joined C D checkedL checkedR.
- pose proof(conversion_retype wfΣ left checkedL)as prefixL.
- pose proof(conversion_retype wfΣ right checkedR)as prefixR.
- destruct(joined C D(snd(conv_typing wfΣ _ _ _ _ prefixL))(snd(conv_typing wfΣ _ _ _ _ prefixR)))
-  as[[x[y[convertedL[convertedR erased]]]]].
- apply sq. exists x,y. split;[|split].
- - eapply conv_Trans;[exact(typing_closed_context checkedL)|exact prefixL|exact convertedL].
- - eapply conv_Trans;[exact(typing_closed_context checkedR)|exact prefixR|exact convertedR].
- - exact erased.
+ intro joined. eapply comparable_join_conversions; eassumption.
 Qed.
 
 Lemma step_sound q answer:under invariant(body q)answer->invariant q answer.
@@ -119,23 +115,24 @@ Proof.
  destruct(TemplateDeltaFreeCorrectness.expose_sound wfΣ hNorm hInj hHeads hComparison source
    Γ u B r typedR relevantR exposedR)as[[u'[erasedR[checkedR convertedR]]]].
  injection erasedL as erasedL. injection erasedR as erasedR. subst l r.
- eapply join_prefix;[exact convertedL|exact convertedR|].
+ eapply comparison_prefix;[exact typedL|exact typedR|exact convertedL|exact convertedR|].
  destruct(template_partial_shortcut(trans t')(trans u'))eqn:shortcut.
- - exact(shortcut_sound wfΣ hInj hNorm _ _ _ shortcut eq_refl Γ t' u' eq_refl eq_refl eq_refl
+ - exact(shortcut_sound wfΣ hInj hHeads hNorm hComparison _ _ _ shortcut eq_refl Γ t' u' eq_refl eq_refl eq_refl
     A B checkedL checkedR comparable).
  - apply bind_inv in continuation. destruct continuation as[probed[compared continuation]].
    apply observe_inv in compared.
    destruct probed as[[|]|].
-   { exact(heterogeneous_join wfΣ
+   { exact(neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison
        (TemplateLazyHeadArguments.arguments_only_sound wfΣ hInj hHeads hNorm hComparison
-          argument_compare argument_sound _ _ _ compared eq_refl Γ t' u' eq_refl eq_refl eq_refl)). }
+          argument_compare argument_sound _ _ _ compared) eq_refl Γ t' u' eq_refl eq_refl eq_refl
+       A B checkedL checkedR comparable). }
    all:destruct(TemplateDeltaStrictNext.next_after_probe declarations universes(trans t',trans u'))as[next|]eqn:scheduled;
      [|depelim continuation].
    all:destruct(TemplateDeltaStrictNextSource.next_sound wfΣ(source_constants Σ declarations backend source)
      universes t' u' Γ A B checkedL checkedR next scheduled)as[nextL nextR].
    all:destruct nextL as[tl[el[cl vl]]];destruct nextR as[ur[er[cr vr]]].
    all:depelim continuation;depelim continuation.
-   all:eapply join_prefix;[exact vl|exact vr|].
+   all:eapply comparison_prefix;[exact checkedL|exact checkedR|exact vl|exact vr|].
    all:exact(H eq_refl Γ tl ur eq_refl(eq_sym el)(eq_sym er)A B cl cr relevantL relevantR comparable).
 Qed.
 
@@ -155,7 +152,7 @@ Theorem run_sound Γ t u A B
  (relevantL:is_relevant typing Σ Γ A)(relevantR:is_relevant typing Σ Γ B)
  (comparable:comparable_types(Σ:=Σ)Γ A B):
  @TemplateLazyHead.run declarations universes backend argument_compare(trans_local Γ)(trans t)(trans u)↦Some true->
- TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+ comparable_join(Σ:=Σ)Γ t u A B comparable.
 Proof.
  intro computed. pose proof(graph_sound _ _(proj2(computational_pfix_graph_iff body _ _)computed))as sound.
  exact(sound eq_refl Γ t u eq_refl eq_refl eq_refl A B left right relevantL relevantR comparable).
