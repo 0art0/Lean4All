@@ -31,6 +31,14 @@ From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICConstructorObserv
 Import TemplateConversionSimulations.TemplateConversionSpine.
 Set Default Goal Selector "!".
 
+(** The pairs of types at which the lazy delta comparison is run: [Chain]
+    related types, or two sorts (TO_REVIEW note 163.9).  Each checker passes
+    a relation containing them: the Template checker this one, the almost
+    untyped checker its [comparable_types]. *)
+Definition lazy_delta_base_types {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A B : Type :=
+  PCUICConversionChain.Chain Σ Γ A B + ∑ s s', A = tSort s × B = tSort s'.
+
+
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)

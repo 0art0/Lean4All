@@ -27,7 +27,7 @@ Import TemplateDirectConversionModel TemplateStaged.
 Import Util Partial.
 Import Equations.
 Import ssreflect ssrbool.
-From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICRaiseJoin PCUICArityRaise PCUICErasureNormalDeterminism.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations.
 From MetaRocq.SafeChecker Require TemplateConversionSplitInferred.
@@ -421,7 +421,7 @@ From MetaRocq.SafeChecker Require PCUICSafeConversionElChains.
 From MetaRocq.PCUIC Require PCUICSubstitution PCUICSubslet PCUICAnnotatedProjection.
 From MetaRocq.SafeChecker Require Import TemplateConversionSimulations.
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise.
-From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique.
+From MetaRocq.PCUIC Require Import PCUICAnnotatedTypingUnique PCUICGlobalEnv.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalStructuralComplete PCUICNormalSound.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICProjectionRetyping.
@@ -634,6 +634,24 @@ Proof using All.
     eapply direct_bind_some; [exact (accepteda _ _ typeda' typedA')|apply hasdef_ret].
 Qed.
 
+(** A primitive projection fixes a nonmovable family, so its head cannot
+    use the variance branch of agreement up to lifts. *)
+Lemma direct_projection_no_variance p md id cd pd md' id'
+    (declared : declared_projection Σ p md id cd pd)
+    (family : declared_inductive Σ p.(proj_ind) md' id') :
+  ind_var p.(proj_ind) md' id' = None.
+Proof using All.
+  destruct declared as [[original _] [at_projection _]].
+  destruct (declared_inductive_inj
+    (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) original)
+    (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) family)) as [same_md same_id].
+  subst md' id'.
+  destruct (ind_var p.(proj_ind) md id) as [v|] eqn:variance; [|reflexivity].
+  rewrite (PCUICCumulativitySpec.ind_movable_no_projs _ _ _
+    (PCUICChainCollapse.ind_var_movable _ _ _ _ variance).1) in at_projection.
+  destruct (proj_arg p); discriminate at_projection.
+Qed.
+
 Lemma direct_projection_accepts Γ p u args s c md id cd pd inferred
     (declared : declared_projection Σ p md id cd pd)
     (typedc : typing Σ Γ c (tInd p.(proj_ind) u args))
@@ -658,6 +676,10 @@ Proof using All.
   pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC cIC).
   depelim la.
+  2:{ exfalso.
+      match goal with e : PCUICChainCollapse.lift_core (tInd _ _ _) = tInd _ _ _ |- _ =>
+        cbn [PCUICChainCollapse.lift_core] in e; injection e as <- <- <- end.
+      pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared d); congruence. }
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
   rewrite (PCUICErasureNormalDeterminism.not_up_core
@@ -665,7 +687,10 @@ Proof using All.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
-    as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
+    as [ordinary|movable].
+  2:{ exfalso. destruct movable as (v & bs & md' & id' & variance & family & mask & _).
+      pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared family). congruence. }
+  destruct ordinary as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
   rewrite shape in exposedc.
   destruct (PCUICProjectionRetyping.projection_retyping_sorted wfΣ hNorm hInj typed sorted declared exposedc)
@@ -714,6 +739,10 @@ Proof using All.
   pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC cIC).
   depelim la.
+  2:{ exfalso.
+      match goal with e : PCUICChainCollapse.lift_core (tInd _ _ _) = tInd _ _ _ |- _ =>
+        cbn [PCUICChainCollapse.lift_core] in e; injection e as <- <- <- end.
+      pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared d); congruence. }
   lazymatch goal with h : context [PCUICChainCollapse.lift_core (PCUICChainCollapse.lift_core H)] |- _ =>
     rename h into convIC end.
   rewrite (PCUICErasureNormalDeterminism.not_up_core
@@ -721,7 +750,10 @@ Proof using All.
   cbn [PCUICChainCollapse.lift_core] in convIC.
   destruct (type_ctor_inj_ind_left hInj Γ  p.(proj_ind) u args _ si sc _
     (TypingCertificates.dn_whnf_ind Σ Γ p.(proj_ind) u args) whC sortedI typedC convIC)
-    as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
+    as [ordinary|movable].
+  2:{ exfalso. destruct movable as (v & bs & md' & id' & variance & family & mask & _).
+      pose proof (@direct_projection_no_variance _ _ _ _ _ _ _ declared family). congruence. }
+  destruct ordinary as [v [bs [md' [id' [shape [declared' [cons [cons' [instances arguments]]]]]]]]].
   pose proof (exposedc := PCUICChainCollapse.chain_retype wfΣ cIC typedc).
   rewrite shape in exposedc.
   destruct (PCUICProjectionRetyping.projection_retyping_sorted wfΣ hNorm hInj typed sorted declared exposedc)

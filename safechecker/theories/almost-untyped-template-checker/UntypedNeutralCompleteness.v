@@ -275,7 +275,7 @@ Lemma neutral_answer_sound Γ t u :
   graph body (untyped_neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
   unlifted t -> unlifted u ->
   UntypedSpineNormal.plain t -> UntypedSpineNormal.plain u ->
-  template_heterogeneous_conversion Σ Γ t u.
+  neutral_convertible (Σ := Σ) Γ t u.
 Proof.
   intros derivation nt nu pt pu.
   assert (et : strip_up t = t) by (destruct t; first [contradiction|reflexivity]).
@@ -610,7 +610,7 @@ Proof.
     { cbn [task_size]. lia. }
     destruct (ih _ smaller ha hb sortedA sortedA' (inl domains)) as [answer [graphC [soundC completeC]]].
     destruct answer.
-    + destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+    + destruct (untyped_convertible_conversion
         wfΣ hInj hHeads hNorm hComparison (soundC eq_refl) ha hb domains) as [argsConv].
       pose proof (newHeads := reconstructed_application_conversion wfΣ hInj hNorm headsProd argsConv hW).
       destruct (IH bargs _ _ _ _ typedZ typedW certsRest ltac:(lia) (_; newHeads)) as [answer [graphRest correctRest]].
@@ -1041,11 +1041,13 @@ Proof.
       destruct (IHk nZ ltac:(lia) Γ Δ Z W [] TZ SZ wfExtended (_; typedZ) (_; typedW) neutralZ normalW certZ' ltac:(lia))
         as [b [execHead correctHead]].
       destruct b.
-      * destruct (neutral_answer_sound Γ Z W (neutral_exec_graph _ _ _ _ execHead)
+      * pose proof (headsRelated := neutral_answer_sound Γ Z W (neutral_exec_graph _ _ _ _ execHead)
           ltac:(destruct Z; try contradiction; exact I)
           ltac:(destruct bargs as [|b bs]; [cbn in len; lia|exact (spine_head_not_up _ _ _ _ _ typedY')])
           ltac:(destruct Z; try contradiction; exact I)
-          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
+          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)).
+        destruct (neutral_ordinary_head wfΣ hInj hNorm typedX' ltac:(discriminate)
+          ltac:(destruct Z; try contradiction; exact I) (ordinary_head_global _ shape) headsRelated
           _ _ typedZ typedW) as [headsConv].
         destruct (All_app argCerts) as [certs _].
         destruct (spine_walk bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
@@ -1552,6 +1554,10 @@ Proof.
   - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
       [exfalso; exact (deep_whne_not_ind _ _ _ _ _ neutralX)|rewrite eT in eX; refute_lifted_cofix_spine eX].
   - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; exact (deep_whne_not_ind _ _ _ _ _ neutralX)|rewrite eT in eX; refute_lifted_cofix_spine eX].
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
+      [exfalso; pose proof (shape := whne_shape _ _ neutralX); discriminate shape|rewrite eT in eX; refute_lifted_cofix_spine eX].
+  - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
       [exfalso; pose proof (shape := whne_shape _ _ neutralX); discriminate shape|rewrite eT in eX; refute_lifted_cofix_spine eX].
   (* Primitive values are neither neutral nor cofixpoint spines. *)
   - destruct opaqueX as [neutralX|(mfixC & idxC & argsC & eT)];
@@ -1706,7 +1712,11 @@ Record untyped_neutral_top_obligations := {
   top_ind : forall i H ind ui args, i.(hi_t) = tInd ind ui args -> neutral_case_goal i H;
   top_construct : forall i H ind k ui args, i.(hi_t) = tConstruct ind k ui args -> neutral_case_goal i H;
   top_cofix : forall i H mfix idx args, i.(hi_t) = mkApps (tCoFix mfix idx) args -> neutral_case_goal i H;
-  top_prim : forall i H p, i.(hi_t) = tPrim p -> neutral_case_goal i H }.
+  top_prim : forall i H p, i.(hi_t) = tPrim p -> neutral_case_goal i H;
+  top_movable : forall (i : head_input (Σ := Σ) (declarations := declarations)),
+    movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+    exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+      (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
 
 Lemma neutral_case_complete (shapes : untyped_neutral_shape_obligations)
   (tops : untyped_neutral_top_obligations) i H : neutral_case_goal i H.
@@ -1779,7 +1789,8 @@ Qed.
 Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
   (tops : untyped_neutral_top_obligations) :
   untyped_neutral_case_obligations (Σ := Σ) (declarations := declarations) :=
-  {| neutral_case := fun i H => neutral_case_complete shapes tops i H |}.
+  {| neutral_case := fun i H => neutral_case_complete shapes tops i H;
+     neutral_movable := tops.(top_movable) |}.
 
 (** Completeness of the checker, up to the shape obligations (cases and
     fixpoints inside neutrals) and the global-head obligations. *)

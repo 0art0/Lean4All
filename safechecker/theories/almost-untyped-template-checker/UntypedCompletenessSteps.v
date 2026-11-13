@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICGuardSpecification
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICEquality PCUICCumulativitySpec PCUICGuardSpecification
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
@@ -112,7 +112,7 @@ Proof. exact (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj). Qed.
 
 (** An answer that is complete is correct, by soundness. *)
 Lemma progress_of_answer Γ t u A A' answer
- (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : comparable_types (Σ := Σ) Γ A A') :
+ (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : lazy_delta_base_types Σ Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
  (@untyped_related cf gc pc pst Σ Γ t u -> answer = true) ->
  @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
@@ -120,8 +120,7 @@ Proof.
  intros execution complete.
  pose proof (derivation := execution_enter Γ t u A A' answer left right comparable execution complete).
  exists answer. split; [exact derivation|]. split; [|exact complete].
- intros ->. exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl
-   A A' left right comparable).
+ intros ->. exact (execution_sound _ _ derivation eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 
 (** ** Lifted heads *)
@@ -197,7 +196,7 @@ Qed.
 
 (** When one operand of a comparable pair is a type, so is the other. *)
 Lemma comparable_types_sorted Γ t u A A' :
- typing Σ Γ t A -> typing Σ Γ u A' -> comparable_types (Σ := Σ) Γ A A' ->
+ typing Σ Γ t A -> typing Σ Γ u A' -> lazy_delta_base_types Σ Γ A A' ->
  (∑ k, typing Σ Γ t (tSort k)) + (∑ k, typing Σ Γ u (tSort k)) ->
  ∑ k k', typing Σ Γ t (tSort k) × typing Σ Γ u (tSort k').
 Proof.
@@ -242,6 +241,32 @@ Qed.
 
 (** ** The weak head normal forms *)
 
+(** Retain the actual node chain as well as its masked-head shape.  The
+    chain supplies argument agreement after weakening under an arity binder;
+    agreement only on arguments in the original context would be vacuous for
+    an uninhabited domain. *)
+Definition movable_head_related Γ t u : Type :=
+  PCUICChainCollapse.var_nodes (Σ := Σ) Γ t u × ∥ PCUICConversionChain.Chain Σ Γ t u ∥.
+
+Definition head_comparison Γ t u A : Type :=
+  (∥ convSpec0 typing Σ Γ t u A ∥ +
+    (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) +
+  movable_head_related Γ t u.
+
+Lemma movable_head_related_cores Γ t u i u0 u1 args args' md id v :
+  PCUICChainCollapse.lift_core t = tInd i u0 args ->
+  PCUICChainCollapse.lift_core u = tInd i u1 args' ->
+  declared_inductive Σ i md id -> ind_var i md id = Some v ->
+  cmp_universe_instance_variance (eq_universe Σ) v u0 u1 ->
+  ind_args_chain Σ Γ md id u0 u1 args args' ->
+  ∥ PCUICConversionChain.Chain Σ Γ (PCUICChainCollapse.lift_core t) (PCUICChainCollapse.lift_core u) ∥ ->
+  movable_head_related Γ (PCUICChainCollapse.lift_core t) (PCUICChainCollapse.lift_core u).
+Proof.
+  intros eL eR declared variance instances arguments chain.
+  split; [|exact chain].
+  exists i, u0, u1, args, args', md, id, v. repeat first [assumption | split].
+Qed.
+
 Record untyped_head_obligations := {
  obligation_head : forall Γ t0 t u A A2 s s' n n' A' A'' nA nA'
    (cert0 : C.deep_normal Σ Γ t0 n A nA s)
@@ -250,11 +275,10 @@ Record untyped_head_obligations := {
    convSpec0 typing Σ Γ  t0 t A -> C.whnf Σ Γ t -> C.whnf Σ Γ u -> unlifted t -> unlifted u ->
    (forall child, task_size child < nf_core_size n -> @task_progress cf gc pc pst Σ declarations backend engine child) ->
    typing Σ Γ t A -> typing Σ Γ u A2 -> typing Σ Γ A (tSort s) -> typing Σ Γ A2 (tSort s') ->
-   comparable_types (Σ := Σ) Γ A A2 -> Sort.is_sprop s = false ->
+   lazy_delta_base_types Σ Γ A A2 -> Sort.is_sprop s = false ->
    exists answer,
      exec (Untyped.head_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-     ((∥ convSpec0 typing Σ Γ  t u A ∥ +
-       (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) -> answer = true) }.
+     (head_comparison Γ t u A -> answer = true) }.
 
 (** ** The value step *)
 
@@ -263,7 +287,7 @@ Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
    @task_progress cf gc pc pst Σ declarations backend engine child)
  (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
- (sorted' : typing Σ Γ A' (tSort s')) (comparable : comparable_types (Σ := Σ) Γ A A') :
+ (sorted' : typing Σ Γ A' (tSort s')) (comparable : lazy_delta_base_types Σ Γ A A') :
  @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
 Proof.
  assert (leftIH : forall child, task_size child < nf_core_size n ->
@@ -378,7 +402,7 @@ Proof.
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'.
      rewrite <- (trans_lift_core t'), <- (trans_lift_core t'0). exact headG.
-   - intro rel. apply complete. left.
+   - intro rel.
      assert (ch : ∥ PCUICConversionChain.Chain Σ Γ t' t'0 ∥).
      { destruct (related rel) as [[conv|(k1 & k1' & tk1 & uk1 & ch)]]; constructor; [|exact ch].
        exact (PCUICConversionChain.chain_cons (k; conversion_retype wfΣ conv tk)
@@ -387,7 +411,11 @@ Proof.
      pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj tk certL2_2 certR2_2 ch).
      depelim la.
      + exfalso. destruct lifted as [up|up]; exact (up I).
-     + exact (sq (conversion_retype wfΣ c1 hX)). }
+     + apply complete. left. left. exact (sq (conversion_retype wfΣ c1 hX)).
+     + apply complete. right. eapply movable_head_related_cores; try eassumption.
+       constructor. exact (PCUICConversionChain.chain_trans
+         (PCUICConversionChain.chain_sym (PCUICRaiseJoin.lift_core_chain tk))
+         (PCUICConversionChain.chain_trans ch (PCUICRaiseJoin.lift_core_chain uk))). }
  destruct (unlifted_dec t') as [nuT|upT]; [destruct (unlifted_dec t'0) as [nuU|upU]|].
  - (* Neither head is lifted. *)
    destruct (ho.(obligation_head) Γ t t' t'0 A A' s s' _ _ _ _ _ _ cert0 certL3 certR3
@@ -399,12 +427,18 @@ Proof.
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. exact headG.
    + intro rel.
-     destruct (related rel) as [[conv|(k & k' & tk & uk & ch)]]; apply complete; [left; exact (sq conv)|].
+     destruct (related rel) as [[conv|(k & k' & tk & uk & ch)]].
+     { apply complete. left. left. exact (sq conv). }
      pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj tk certL2_2 certR2_2 ch).
      depelim la.
-     * right. split; [reflexivity|split; [reflexivity|exact (sq ch)]].
-     * left. rewrite (lift_core_unlifted _ nuT), (lift_core_unlifted _ nuU) in c1.
+     * apply complete. left. right. split; [reflexivity|split; [reflexivity|exact (sq ch)]].
+     * apply complete. left. left.
+       rewrite (lift_core_unlifted _ nuT), (lift_core_unlifted _ nuU) in c1.
        exact (sq (conversion_retype wfΣ c1 left')).
+     * apply complete. right.
+       rewrite <- (lift_core_unlifted _ nuT), <- (lift_core_unlifted _ nuU).
+       eapply movable_head_related_cores; try eassumption.
+       constructor. now rewrite (lift_core_unlifted _ nuT), (lift_core_unlifted _ nuU).
  - exact (lifted_case (inr upU)).
  - exact (lifted_case (inl upT)).
 Qed.

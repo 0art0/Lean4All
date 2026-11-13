@@ -26,26 +26,41 @@ Local Lemma conversion_case_total {P A} (result : conversion_result P)
  (forall answer, option_success (yes answer)) -> (forall error rejected, option_success (no error rejected)) ->
  option_success (match result with ConvSuccess answer => yes answer | ConvError error rejected => no error rejected end).
 Proof. destruct result; auto. Qed.
-(** Name local computations rather than duplicating them by zeta reduction. *)
+(** Retain proof and data lets with [pose] to preserve their dependent
+    definitions. Substitute result lets with beta reduction only: [unfold]
+    also zeta-reduces the continuation and duplicates its certificate forest.
+    These syntactic changes defer conversion to the final kernel check. *)
 Local Ltac retain_case_lets :=
  repeat first
  [ lazymatch goal with
    | |- option_success (let x := ?v in @?k x) =>
-     let name := fresh x in pose (name := v);
-     let target := eval cbv beta in (k name) in change (option_success target);
-     lazymatch type of name with
-     | option _ => unfold name
-     | conversion_result _ => unfold name
-     | _ => idtac
+     let ty := type of v in
+     lazymatch ty with
+     | option _ =>
+       let target := eval cbv beta in (k v) in
+       change_no_check (option_success target)
+     | conversion_result _ =>
+       let target := eval cbv beta in (k v) in
+       change_no_check (option_success target)
+     | _ =>
+       let name := fresh x in
+       pose (name := v);
+       let target := eval cbv beta in (k name) in
+       change_no_check (option_success target)
      end
    end
- | progress cbn beta iota ].
+ | progress cbv beta iota ].
 
 Section CaseCore.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
+(* These computations are consumed through their totality contracts below.
+   Keeping them opaque prevents unification from expanding the retained
+   certificate forest while checking the telescope call. *)
+Local Opaque retained_case_components retained_telescope_support
+  try_origin_prefix_comparator case_telescope_wf case_parameters case_right_parameters.
 Lemma try_compare_origin_cases_total (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ)) ci p c brs p' c' brs' md id
     (shape : parent.(origin_request).(problem_left) = tCase ci p c brs)
     (right_shape : parent.(origin_request).(problem_right) = tCase ci p' c' brs')
@@ -76,7 +91,10 @@ Proof.
  | |- context [try_supported_telescope_result ?w ?g ?support
      (try_origin_prefix_comparator ?w0 ?p ?ownTel ?ownArgs ?ownWf ?ownTyped ?ownCover ?sup ?next)
      ?tel ?leftArgs ?rightArgs ?local ?hl ?hr ?cover] =>
-   eapply option_case_total;
+   eapply (option_case_total
+     (try_supported_telescope_result w g support
+       (try_origin_prefix_comparator w0 p ownTel ownArgs ownWf ownTyped ownCover sup next)
+       tel leftArgs rightArgs local hl hr cover));
    [apply option_success_complete; exact (try_origin_telescope_total w0 p ownTel ownArgs ownWf ownTyped ownCover sup next later_total
       tel leftArgs rightArgs local hl hr cover ltac:(telescope_sorts_aligned instances) eq_refl)
    |intros [indices|error no]; [|exact I]]
@@ -94,7 +112,7 @@ Proof.
      [apply option_success_complete; exact (el_total_plain st b acc)|intro result; destruct result] end
  | lazymatch goal with |- context [later ?child ?lower] =>
      let answer := fresh "answer" in
-     eapply option_case_total;
+     eapply (option_case_total (later child lower));
      [apply option_success_complete; exact (later_total child lower)|intro answer] end
  | lazymatch goal with |- context [finish_origin_retained_result ?w ?inj ?quot ?norm ?comp ?parent ?np ?pos ?op ?sup ?answer] =>
      let yes := fresh "success" in let err := fresh "error" in let no := fresh "rejected" in

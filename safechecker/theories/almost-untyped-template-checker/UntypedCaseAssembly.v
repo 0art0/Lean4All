@@ -104,10 +104,11 @@ Record untyped_case_obligations := {
 Theorem case_facts_sound (co : untyped_case_obligations) :
  untyped_case_soundness (Σ := Σ) (declarations := declarations).
 Proof.
- intros Γ' ci p p' c c' brs brs' rmd rid facts _ Γ t u -> et eu plT plU A B left right.
+ intros Γ' ci p p' c c' brs brs' rmd rid facts _ Γ t u -> et eu plT plU.
  destruct (trans_case_inv _ _ _ _ _ plT (eq_sym et)) as (p0 & c0 & brs0 & e0 & -> & -> & ->).
  destruct (trans_case_inv _ _ _ _ _ plU (eq_sym eu)) as (p1 & c1 & brs1 & e1 & -> & -> & ->).
- rewrite e0 in left |- *. rewrite e1 in right |- *. clear e0 e1 et eu.
+ rewrite e0, e1. apply (heterogeneous_neutral wfΣ hInj hHeads hNorm hComparison).
+ intros A B left right. clear e0 e1 et eu.
  destruct facts as [found instance params indices scrutinee relevances [predctx [predicate returns]] branches].
  cbn [Ast.pparams Ast.pinvert Ast.puinst Ast.pcontext Ast.preturn template_erased_predicate] in *.
  destruct (inversion_tCase (wfΣ := wfΣ) left) as (md & id & indL & ps & declared & hret & hc & side & hbr & hcase).
@@ -242,7 +243,7 @@ Proof.
    (typing_wf_local hret) wL (eq_sym (case_branch_length (p := p) cache))).
  pose proof (wptelR := weakening_wf_local_eq (wfΣ := wfΣ) (Γ' := case_predicate_context ci.(ci_ind) md id p')
    (typing_wf_local hret') wR (eq_sym (case_branch_length (p := p') cache'))).
- destruct (case_branch_spine_params (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) wfΣ instances hd (sq ht) (sq hu) (sq walk) (sq cache) (sq cache')
+ destruct (case_branch_spine_params (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) wfΣ instances hd (sq ht) (sq hu) (sq walk) (sq cache) (sq cache')
    (sq wL) (sq wR) (sq wptelL) (sq wptelR) (sq sortL) (sq sortR)) as [[ccp hsub]].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq ht)) as [elenL].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq hu)) as [elenR].

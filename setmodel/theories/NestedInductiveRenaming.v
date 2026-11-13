@@ -22,7 +22,8 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
-  PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnivSubst.
+  PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnivSubst
+  PCUICEraseAnnotations.
 From MetaRocq.PCUIC Require Export PCUICInductiveRenaming PCUICInductiveRenamingFacts.
 From MetaRocq.SafeChecker Require Export PCUICNestedRenamingCases.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
@@ -123,20 +124,25 @@ Qed.
 
 Lemma other_entry_rename ty : other_entry (rn ty) = other_entry ty.
 Proof.
-  destruct ty; try reflexivity. cbn. destruct ty1; try reflexivity.
-  destruct ty2; reflexivity.
+  unfold other_entry. rw nested_map_names_erase.
+  generalize (ea ty). intro e. destruct e; try reflexivity.
+  destruct e1; try reflexivity. destruct e2; reflexivity.
 Qed.
 
 Lemma arity_field_ok_rename m m' k ty : rename_mib_agree m m' ->
   arity_field_ok m' k (rn ty) = arity_field_ok m k ty.
 Proof.
-  intros agree. destruct ty; try reflexivity.
-  destruct ty1; try reflexivity. destruct ty2; try reflexivity.
-  destruct ty3; try reflexivity. cbn.
-  rewrite nested_map_names_closed nested_map_names_closedu (rma_params _ _ agree)
+  intros agree. unfold arity_field_ok. rw nested_map_names_erase.
+  generalize (ea ty). intro e. destruct e; try reflexivity.
+  destruct e3; try reflexivity. cbn [nested_map_names].
+  rw first_order_rename (rma_params _ _ agree)
     /nested_map_context /map_context nth_error_map length_map.
-  destruct (nth_error (ind_params m) (n0 - k)) as [d|]; cbn; [|reflexivity].
-  destruct (decl_type d); try reflexivity. cbn.
+  match goal with
+  | |- context [nth_error (ind_params m) ?j] =>
+    destruct (nth_error (ind_params m) j) as [d|]
+  end; cbn; [|reflexivity].
+  rw nested_map_names_erase.
+  destruct (ea (decl_type d)); try reflexivity. cbn.
   destruct t1; try reflexivity. destruct t2; reflexivity.
 Qed.
 
@@ -156,13 +162,14 @@ Lemma field_ok_rename own i m m' k ty : rename_mib_agree m m' ->
   field_ok own (nested_map_inductive f i) m' k (rn ty) = true.
 Proof.
   intros agree. unfold field_ok.
-  rewrite nested_map_names_closed nested_map_names_closedu (arity_field_ok_rename _ _ _ _ agree).
-  destruct (closedn k ty && closedu 0 ty); [reflexivity|].
+  rw nested_map_names_erase first_order_rename (arity_field_ok_rename _ _ _ _ agree).
+  destruct (first_order k (ea ty)); [reflexivity|].
   destruct (arity_field_ok m k ty); [reflexivity|]. cbn [orb].
-  destruct ty.
+  generalize (ea ty). intro e. destruct e.
   1:{ cbn. rewrite (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
       destruct (nth_error (ind_params m) (n - k)) as [d|]; cbn; [|exact (fun h => h)].
-      destruct (decl_type d); exact (fun h => h). }
+      rw nested_map_names_erase.
+      destruct (ea (decl_type d)); exact (fun h => h). }
   all: intro h; destruct own; [|discriminate h];
     exact (own_occurrence_rename i m m' k _ agree h).
 Qed.
@@ -181,8 +188,8 @@ Lemma index_ok_rename m m' k t : rename_mib_agree m m' ->
   index_ok m' k (rn t) = index_ok m k t.
 Proof.
   intros agree. unfold index_ok.
-  rewrite nested_map_names_closed nested_map_names_closedu. f_equal.
-  destruct t; try reflexivity. cbn.
+  rw nested_map_names_erase first_order_rename. f_equal.
+  generalize (ea t). intro e. destruct e; try reflexivity. cbn.
   rewrite (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.
   destruct (nth_error (ind_params m) (n - k)) as [d|]; cbn; [|reflexivity].
   f_equal. apply other_entry_rename.
@@ -207,6 +214,25 @@ Proof.
   rewrite length_map rename_context_assumptions. reflexivity.
 Qed.
 
+Lemma own_entry_rename ty : own_entry (rn ty) = own_entry ty.
+Proof.
+  unfold own_entry. rw nested_map_names_erase.
+  destruct (ea ty); try reflexivity. cbn.
+  match goal with
+  | |- context [map (nested_map_names _) ?args] => destruct args; reflexivity
+  end.
+Qed.
+
+Lemma own_params_rename m m' b : rename_mib_agree m m' ->
+  own_params m' (rename_oib b) = own_params m b.
+Proof.
+  intro agree. unfold own_params. cbn.
+  destruct (ind_indices b); [|reflexivity].
+  rw (rma_params _ _ agree) /nested_map_context /map_context forallb_map.
+  apply forallb_ext. intros [na body ty s]. cbn.
+  destruct body; [reflexivity|apply own_entry_rename].
+Qed.
+
 Lemma rename_ind_movable i m m' b : rename_mib_agree m m' ->
   ind_movable i m b = true ->
   ind_movable (nested_map_inductive f i) m' (rename_oib b) = true.
@@ -223,10 +249,8 @@ Proof.
     rewrite /nested_map_context /map_context /app_context -map_app map_rev //.
   - rewrite /nested_map_context /map_context forallb_map -h2. apply forallb_ext.
     intro d. cbn. apply other_entry_rename.
-  - assert (eo : match nested_map_context f (ind_indices b) with [] => true | _ => false end
-        = match ind_indices b with [] => true | _ => false end)
-      by (destruct (ind_indices b); reflexivity).
-    rewrite eo. revert h3. generalize (ind_ctors b). intro l.
+  - rw (own_params_rename _ _ _ agree).
+    revert h3. generalize (ind_ctors b). intro l.
     induction l as [|c l ih]; cbn; [reflexivity|]. intro h.
     apply andb_true_iff in h as [hc hl].
     rewrite (ctor_movable_rename _ _ _ _ _ agree hc) (ih hl). reflexivity.

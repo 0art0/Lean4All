@@ -43,9 +43,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations}
   (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool))
   (reference_sound : forall Γ t u, reference Γ t u ↦ Some true -> lazy_delta_comparison_sound (Σ := Σ) Γ t u)
+  {related : context -> term -> term -> Type}
+  {related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B}
   (reference_defined : forall Γ t u A B s r,
     typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
-    comparable_types (Σ := Σ) Γ A B ->
+    related Γ A B ->
     exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
   (reference_complete : forall Γ t u A s,
     typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
@@ -69,7 +71,7 @@ Record lazy_delta_pair (Γ' : Ast.Env.context) (t' u' : Ast.term) := {
   pair_right_typed : typing Σ pair_context pair_right pair_right_type;
   pair_left_sorted : typing Σ pair_context pair_left_type (tSort pair_left_sort);
   pair_right_sorted : typing Σ pair_context pair_right_type (tSort pair_right_sort);
-  pair_types : comparable_types (Σ := Σ) pair_context pair_left_type pair_right_type
+  pair_types : related pair_context pair_left_type pair_right_type
 }.
 Definition lazy_delta_domain Γ' t' u' := ∥ lazy_delta_pair Γ' t' u' ∥.
 
@@ -154,7 +156,10 @@ Proof.
     assert (plR : UntypedSpineNormal.spine_plain (spine u).1).
     { unfold UntypedSpineNormal.spine_plain. rewrite uR, spine_app_head. exact (plain_app_head _ pu). }
     rewrite <- uL, <- uR.
-    exact (lazy_delta_constant_heads wfΣ _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
+    pose proof (h := lazy_delta_constant_heads wfΣ hInj hHeads hNorm hComparison _ _ _ same eq_refl Γ _ _ eq_refl
+      (eq_sym headL) (eq_sym headR) plL plR).
+    destruct f; cbn [TemplateLazyDeltaBackend.same_constant] in same; try discriminate.
+    rewrite (trans_const_inv _ _ _ plL headL) in h |- *. exact h.
   - now rewrite spine_mkApps.
   - now rewrite spine_mkApps.
 Qed.
@@ -196,13 +201,13 @@ Proof.
       pair_context_eq := eq_refl; pair_left_eq := eq_refl; pair_right_eq := eq_refl;
       pair_left_typed := argL; pair_right_typed := argR;
       pair_left_sorted := sortedL; pair_right_sorted := sortedR;
-      pair_types := inl domains |}.
+      pair_types := related_base _ _ _ (inl domains) |}.
   - intro accepted.
     pose proof (pair := accepted Γ arg.(aa_arg) arg'.(aa_arg) eq_refl eq_refl eq_refl).
     assert (next_heads : template_heterogeneous_conversion Σ Γ (mkApp arg h) (mkApp arg' k)).
     { change (template_heterogeneous_conversion Σ Γ (mkApps h [arg]) (mkApps k [arg'])).
       eapply application_spine_conversion_with; [exact wfΣ|exact hInj|exact hNorm| |exact heads|].
-      { intros a b related argA argB typedArgL typedArgR chain. exact (related argA argB typedArgL typedArgR chain). }
+      { intros a b relatedAB argA argB typedArgL typedArgR chain. exact (relatedAB argA argB typedArgL typedArgR chain). }
       constructor; [exact pair|constructor]. }
     apply sq. refine {| spine_context := Γ; spine_left := mkApp arg h; spine_right := mkApp arg' k;
       spine_left_arguments := args; spine_right_arguments := bs;
@@ -243,18 +248,18 @@ Proof.
   - intros state f g x xs y ys current _ same headed pairs.
     apply lazy_delta_head_state in headed. subst current.
     apply lazy_delta_neutral_comparison; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison|].
-    exact (lazy_delta_application_congruence wfΣ hInj hNorm _ _ _ _ _ same pairs).
+    exact (lazy_delta_application_congruence wfΣ hInj hHeads hNorm hComparison _ _ _ _ _ same pairs).
   - exact ready.
 Qed.
 
 Theorem lazy_delta_defined Γ t u A B s r
     (left : typing Σ Γ t A) (right : typing Σ Γ u B)
     (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
-    (related : comparable_types (Σ := Σ) Γ A B) :
+    (related_types : related Γ A B) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
-  destruct (reference_defined Γ t u A B s r left right sortedL sortedR related) as [original original_run].
+  destruct (reference_defined Γ t u A B s r left right sortedL sortedR related_types) as [original original_run].
   unfold TemplateLazyDeltaBackend.compare.
   destruct (template_partial_shortcut (trans t) (trans u)); [now exists original|].
   assert (ready : lazy_delta_domain (trans_local Γ) (trans t) (trans u)).
@@ -263,7 +268,7 @@ Proof.
       pair_context_eq := eq_refl; pair_left_eq := eq_refl; pair_right_eq := eq_refl;
       pair_left_typed := left; pair_right_typed := right;
       pair_left_sorted := sortedL; pair_right_sorted := sortedR;
-      pair_types := related |}. }
+      pair_types := related_types |}. }
   destruct (lazy_delta_probe_progress _ _ _ ready) as [result [computed _]].
   assert (nonempty : exists answer : bool, result = Some answer).
   { destruct (compare_result_inv _ _ _ _ _ _ _ _ computed) as [yes|fallback].
@@ -287,7 +292,7 @@ Proof.
       pair_context_eq := eq_refl; pair_left_eq := eq_refl; pair_right_eq := eq_refl;
       pair_left_typed := left; pair_right_typed := right;
       pair_left_sorted := sorted; pair_right_sorted := sorted;
-      pair_types := inl (PCUICConversionChain.chain_nil _ _ _) |}. }
+      pair_types := related_base _ _ _ (inl (PCUICConversionChain.chain_nil _ _ _)) |}. }
   destruct (lazy_delta_probe_progress _ _ _ ready) as [result [computed [sound preserves]]].
   assert (nonempty : exists answer : bool, result = Some answer).
   { destruct (compare_result_inv _ _ _ _ _ _ _ _ computed) as [yes|fallback].
@@ -321,7 +326,7 @@ Proof.
       pair_context_eq := eq_refl; pair_left_eq := eq_refl; pair_right_eq := eq_refl;
       pair_left_typed := left; pair_right_typed := right;
       pair_left_sorted := sortedL; pair_right_sorted := sortedR;
-      pair_types := inr (a; b; (eq_refl, eq_refl)) |}. }
+      pair_types := related_base _ _ _ (inr (a; b; (eq_refl, eq_refl))) |}. }
   destruct (lazy_delta_probe_progress _ _ _ ready) as [result [computed [_ preserves]]].
   assert (nonempty : exists answer : bool, result = Some answer).
   { destruct (compare_result_inv _ _ _ _ _ _ _ _ computed) as [yes|fallback].
@@ -336,9 +341,8 @@ Proof.
     destruct (lazy_delta_acceptance_origin wfΣ hInj hHeads hNorm hComparison reference reference_sound
       _ _ _ run) as [fallback|neutral].
     + apply complete. pose proof (same := hasdef_unique _ _ _ original_run fallback). now injection same.
-    + exact (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-        wfΣ hInj hHeads hNorm hComparison
-        (neutral_join wfΣ hInj hNorm neutral eq_refl Γ X Y eq_refl eq_refl eq_refl) left right).
+    + exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison neutral eq_refl Γ X Y eq_refl eq_refl eq_refl
+        _ _ left right (inl (inr (a; b; (eq_refl, eq_refl))))).
   - intro converted. assert (original = true) by (now apply complete). subst original.
     pose proof (same := preserves original_run). now injection same.
 Qed.

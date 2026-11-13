@@ -9,22 +9,25 @@
 
 From Equations Require Import Equations.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec PCUICWfUniverses.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICEraseAnnotations PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec PCUICWfUniverses.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity PCUICNormalSound.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonSteps PCUICNormalComparisonInduction.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
-(** The size of a normal form ignoring its lifts: [el_gen] compares forms up
-    to [nfUp] layers, so equal forms have equal core sizes. *)
+(** Comparison weight, ignoring lifts and lambda annotations. The untyped
+    lambda and eta comparisons descend into bodies, rather than comparing the
+    stored domain and codomain annotations. Giving [nfLambda] the same weight
+    as its [nfElFam] encoding preserves the argument bound at movable arity
+    entries. Products and the other compared annotation fields still count. *)
 Fixpoint nf_core_size (n : normal_form) : nat :=
   match n with
   | nfProof a => S (nf_core_size a)
   | nfProd _ _ _ a b => S (nf_core_size a + nf_core_size b)
-  | nfLambda _ _ _ a b t => S (nf_core_size a + nf_core_size b + nf_core_size t)
+  | nfLambda _ _ _ _ _ t => S (nf_core_size t)
   | nfConst _ u => S (nf_core_size u)
-  | nfInd _ u a => S (nf_core_size u + nf_core_size a)
+  | nfInd _ u a | nfIndV _ _ u a => S (nf_core_size u + nf_core_size a)
   | nfConstruct _ _ u a => S (nf_core_size u + nf_core_size a)
   | nfPrimArray u a d v => S (nf_core_size u + nf_core_size a + nf_core_size d + nf_core_size v)
   | nfApp _ _ _ g a b t => S (nf_core_size g + nf_core_size a + nf_core_size b + nf_core_size t)
@@ -40,8 +43,47 @@ Fixpoint nf_core_size (n : normal_form) : nat :=
   | nfArg _ _ _ a b t => S (nf_core_size a + nf_core_size b + nf_core_size t)
   | nfCons a b => S (nf_core_size a + nf_core_size b)
   | nfUp _ _ a => nf_core_size a
+  | nfEl _ a | nfElFam _ a => S (nf_core_size a)
   | _ => 1
   end.
+
+(** Encoding movable arguments never decreases their comparison weight. *)
+Lemma nf_core_size_el_arg_le u ty n :
+  nf_core_size n <= nf_core_size (el_arg u ty n).
+Proof.
+  unfold el_arg. destruct (up_core ty); try reflexivity.
+  - cbn [nf_core_size]; lia.
+  - destruct (up_core t1); try reflexivity.
+    destruct (up_core t2); try reflexivity.
+    destruct n; cbn [nf_core_size]; lia.
+Qed.
+
+Lemma nf_core_size_el_args_le u tel n :
+  nf_core_size n <= nf_core_size (el_args u tel n).
+Proof.
+  induction tel as [|d tel ih] in n |- *; [reflexivity|].
+  destruct n; try reflexivity.
+  cbn [el_args nf_core_size].
+  pose proof (nf_core_size_el_arg_le u d.(decl_type) n1).
+  pose proof (ih n2). lia.
+Qed.
+
+Example nf_core_size_movable_arguments_lt i s inst args :
+  nf_core_size args < nf_core_size (nfIndV i s inst args).
+Proof. cbn [nf_core_size]; lia. Qed.
+
+Example nf_core_size_el_child_lt s code :
+  nf_core_size code < nf_core_size (nfEl s code).
+Proof. cbn [nf_core_size]; lia. Qed.
+
+Example nf_core_size_el_family_child_lt s body :
+  nf_core_size body < nf_core_size (nfElFam s body).
+Proof. cbn [nf_core_size]; lia. Qed.
+
+Example nf_core_size_lambda_annotations r sa sb a b a' b' body :
+  nf_core_size (nfLambda r sa sb a b body) =
+  nf_core_size (nfLambda r sa sb a' b' body).
+Proof. reflexivity. Qed.
 
 Definition core_respecting (eqf : normal_form -> normal_form -> bool) (bound : nat) :=
   forall z w, nf_size z <= bound -> eqf z w = true -> nf_core_size z = nf_core_size w.
@@ -64,10 +106,13 @@ Proof.
   all: try (cbn [nf_core_size]; now eapply IHy).
   all: try (eapply hyp; [exact small|eassumption]).
   all: try (cbn [nf_core_size]; reflexivity).
-  cbn [nf_size] in small. cbn [nf_core_size].
-  match goal with
-  | h1 : el_gen eqf phi _ x1 _ ?a = true, h2 : el_gen eqf phi _ x2 _ ?b = true |- _ =>
+  all: cbn [nf_size] in small; cbn [nf_core_size].
+  all: match goal with
+  | h1 : el_gen _ _ _ ?x1 _ ?a = true, h2 : el_gen _ _ _ ?x2 _ ?b = true |- _ =>
       rw (IHx1 ltac:(lia) _ _ _ h1) (IHx2 ltac:(lia) _ _ _ h2); reflexivity
+  | respect : core_respecting ?eq ?bound,
+    h1 : ?eq ?a ?a' = true, h2 : ?eq ?b ?b' = true |- _ =>
+      rw (respect a a' ltac:(lia) h1) (respect b b' ltac:(lia) h2); reflexivity
   end.
 Qed.
 

@@ -76,7 +76,7 @@ Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** The data of a head comparison: the two heads, their certificates, the
     induction hypothesis on the left certificate, and the typings. *)
-Lemma comparable_sym Γ X Y : comparable_types (Σ := Σ) Γ X Y -> comparable_types (Σ := Σ) Γ Y X.
+Lemma comparable_sym Γ X Y : lazy_delta_base_types Σ Γ X Y -> lazy_delta_base_types Σ Γ Y X.
 Proof.
  intros [ch|(s0 & s0' & [-> ->])].
  - left. exact (PCUICConversionChain.chain_sym ch).
@@ -100,7 +100,7 @@ Record head_input := {
  hi_ih : forall child, task_size child < nf_core_size hi_n -> @task_progress cf gc pc pst Σ declarations backend engine child;
  hi_left : typing Σ hi_Γ hi_t hi_A; hi_right : typing Σ hi_Γ hi_u hi_A2;
  hi_sorted : typing Σ hi_Γ hi_A (tSort hi_s); hi_sorted' : typing Σ hi_Γ hi_A2 (tSort hi_s');
- hi_comparable : comparable_types (Σ := Σ) hi_Γ hi_A hi_A2;
+ hi_comparable : lazy_delta_base_types Σ hi_Γ hi_A hi_A2;
  hi_sprop : Sort.is_sprop hi_s = false;
  hi_nu : unlifted hi_t; hi_nu' : unlifted hi_u }.
 
@@ -146,7 +146,13 @@ Record untyped_head_case_obligations := {
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
-   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u)));
+ (* A movable node may agree through its mask without conversion at the
+    assigned sort. Its dedicated walk supplies the accepting execution. *)
+ case_movable : forall i,
+   movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+   exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+     (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
 
 (** Two sorts are compared by the universe comparison. *)
 (** A neutral certificate is never on a product: every neutral rule has a
@@ -179,6 +185,19 @@ Proof.
  depelim la; cbn in *; discriminate.
 Qed.
 
+Lemma ind_agreement_not_up Γ ind inst args Y :
+ not_up Y ->
+ (ind_agreement_eq Σ Γ ind inst args Y + ind_agreement_irr Σ Γ ind inst args Y) ->
+ ∑ inst' args', Y = tInd ind inst' args'.
+Proof.
+ intros nu [(inst' & args' & md & id & shape & _) |
+   (inst' & args' & md & id & v & declared & variance & c0 & c1 & instances & arguments & shape)].
+ - exists inst', args'. exact shape.
+ - destruct shape as [shape|(lo & hi & shape)].
+   + exists inst', args'. exact shape.
+   + subst Y. contradiction.
+Qed.
+
 Lemma sorted_not_at_ind Γ t r i u args :
  typing Σ Γ t (tSort r) -> typing Σ Γ t (tInd i u args) -> False.
 Proof.
@@ -187,9 +206,12 @@ Proof.
  pose proof (k := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj hrI
    ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl
    (typing_unique wfΣ _ _ _ _ hI hr)).
- destruct (type_ctor_inj_ind_left hInj Γ  _ _ _ _ _ _ _
-   ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) hrI
-   (conv_typing wfΣ _  _ _ _ k).2 k) as (? & ? & ? & ? & [absurd _]).
+ destruct k as [k|(j & u0 & u1 & xs & ys & md & id & v & shapeL & shapeR & _)].
+ 2:{ discriminate shapeR. }
+ destruct (ind_agreement_not_up Γ i u args (tSort r) I
+   (type_ctor_inj_ind_left hInj Γ _ _ _ _ _ _ _
+     ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) hrI
+     (conv_typing wfΣ _ _ _ _ k).2 k)) as (inst' & args' & absurd).
  discriminate absurd.
 Qed.
 
@@ -238,9 +260,7 @@ Qed.
     left type, and for two products related as types by a chain. *)
 Definition head_answer_full (i : head_input) (tree : Untyped.action bool) : Prop :=
  exists answer, exec tree (Some answer) /\
-   ((∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ +
-     (is_prod i.(hi_t) = true × is_prod i.(hi_u) = true ×
-      ∥ PCUICConversionChain.Chain Σ i.(hi_Γ) i.(hi_t) i.(hi_u) ∥)) -> answer = true).
+   (head_comparison (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) i.(hi_A) -> answer = true).
 
 Definition shape_sort (t : term) : bool := match t with tSort _ => true | _ => false end.
 Definition shape_prod (t : term) : bool := match t with tProd _ _ _ _ _ => true | _ => false end.
@@ -340,11 +360,11 @@ Proof.
  pose proof (prodL := type_Prod _ _ _ _ _ _ _ domain codomain).
  pose proof (prodR := type_Prod _ _ _ _ _ _ _ domain' codomain').
  (* Related products are chained. *)
- assert (chained : (∥ convSpec0 typing Σ Γ  (tProd na sa sb C D) (tProd nb sa' sb' C' D') A0 ∥ +
-     (is_prod (tProd na sa sb C D) = true × is_prod (tProd nb sa' sb' C' D') = true ×
-      ∥ PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) (tProd nb sa' sb' C' D') ∥)) ->
+ assert (chained : head_comparison (Σ := Σ) Γ
+     (tProd na sa sb C D) (tProd nb sa' sb' C' D') A0 ->
    ∥ PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) (tProd nb sa' sb' C' D') ∥).
- { intros [[converted]|(_ & _ & ch)]; [|exact ch].
+ { intros [[[converted]|(_ & _ & ch)]|[(ind & u0 & u1 & xs & ys & md & id & v & shape & _) _]];
+     [|exact ch|discriminate shape].
    constructor. exact (PCUICConversionChain.chain_cons (_; conversion_retype wfΣ converted prodL)
      (PCUICConversionChain.chain_nil _ _ _)). }
  (* The products' certificates expose the components' certificates. *)
@@ -378,8 +398,8 @@ Proof.
        destruct (PCUICSafeConversionElChains.chain_products_domains wfΣ hNorm hInj prodL prodR ch) as (_ & _ & chC).
        discriminate (completeC (inr (sa; sa'; (typedC, (typedC', sq chC))))). }
  (* The right codomain in the left binder's context. *)
- destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-   wfΣ hInj hHeads hNorm hComparison (soundC eq_refl) typedC typedC') as [chC].
+ destruct (soundC eq_refl (tSort sa) (tSort sa') typedC typedC'
+   (inl (inr (sa; sa'; (eq_refl, eq_refl))))) as [chC].
  destruct (normal_ctx_transport_vass_chain wfΣ (na' := nb) (s' := sa') (typing_wf_local codomain) chC)
    as [_ [toL _]].
  pose proof (codomain'C := toL [] _ _ codomain').
@@ -522,6 +542,24 @@ Qed.
 
 (** The three lambda branches of the head step: the binder is the left
     lambda's when there is one, else the right lambda's. *)
+Lemma comparable_product_base Γ na sa sb C B X Y s x y
+ (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
+ (atProduct : typing Σ Γ x (tProd na sa sb C B)) (left : typing Σ Γ x X)
+ (right : typing Σ Γ y Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
+ typing Σ Γ y (tProd na sa sb C B).
+Proof.
+ destruct comparable as [ch|(s0 & s0' & [-> ->])].
+ - pose proof (toP := typing_unique wfΣ _ _ _ _ left atProduct).
+   exact (PCUICChainCollapse.chain_retype wfΣ
+     (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym ch) toP) right).
+ - exfalso.
+   pose proof (toP := typing_unique wfΣ _ _ _ _ left atProduct).
+   destruct (annotated_typing_boundary (wfΣ := wfΣ) left) as [ss sortS].
+   pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortS
+     ltac:(apply C.dn_whnf_sort) ltac:(apply C.dn_whnf_prod) toP).
+   inversion la; cbn in *; discriminate.
+Qed.
+
 Lemma lambda_complete i (lambda : Ast.isLambda (trans i.(hi_t)) || Ast.isLambda (trans i.(hi_u)) = true) :
  head_answer i (Untyped.head_step declarations universes (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))).
 Proof.
@@ -530,7 +568,7 @@ Proof.
    destruct (lambda_source wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_left) et)
      as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct). subst A'.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
-   pose proof (rightP := comparable_product wfΣ hInj hNorm _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_left) i.(hi_right)
+   pose proof (rightP := comparable_product_base _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_left) i.(hi_right)
      i.(hi_comparable)).
    destruct (eta_complete_at i na1 s1 s2 C1 B1 sp nb sa C hw (PCUICConversionChain.chain_sym ch) product atProduct rightP)
      as [answer [graph correct]].
@@ -541,7 +579,7 @@ Proof.
    destruct (lambda_source wfΣ hInj hNorm _ _ _ _ _ _ i.(hi_right) eu)
      as (sa & C & na1 & s1 & s2 & C1 & B1 & eC & hw & ch & atProduct). subst A'.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atProduct) as [sp product].
-   pose proof (leftP := comparable_product wfΣ hInj hNorm _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_right) i.(hi_left)
+   pose proof (leftP := comparable_product_base _ na1 s1 s2 C1 B1 _ _ sp _ _ product atProduct i.(hi_right) i.(hi_left)
      (comparable_sym _ _ _ i.(hi_comparable))).
    destruct (eta_complete_at i na1 s1 s2 C1 B1 sp nb sa C hw (PCUICConversionChain.chain_sym ch) product leftP atProduct)
      as [answer [graph correct]].
@@ -560,11 +598,24 @@ Qed.
 
 Lemma head_answer_full_of i tree :
  ast_shape_prod (trans i.(hi_t)) && ast_shape_prod (trans i.(hi_u)) = false ->
+ (movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) -> exec tree (Some true)) ->
  head_answer i tree -> head_answer_full i tree.
 Proof.
- intros shapes [answer [g complete]]. exists answer. split; [exact g|].
- intros [conv|(pt & pu & _)]; [exact (complete conv)|].
- rewrite (typed_is_prod_trans _ _ _ i.(hi_left) i.(hi_nu)) in pt. rewrite (typed_is_prod_trans _ _ _ i.(hi_right) i.(hi_nu')) in pu. rewrite pt, pu in shapes. discriminate shapes.
+ intros shapes movable [answer [g complete]]. exists answer. split; [exact g|].
+ intros [[converted|(pt & pu & _)]|nodes].
+ - exact (complete converted).
+ - rewrite (typed_is_prod_trans _ _ _ i.(hi_left) i.(hi_nu)) in pt.
+   rewrite (typed_is_prod_trans _ _ _ i.(hi_right) i.(hi_nu')) in pu.
+   rewrite pt, pu in shapes. discriminate shapes.
+ - pose proof (yes := movable nodes).
+   pose proof (@orec_graph_functional untyped_request untyped_response body
+     (untyped_conv (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) tree
+     (Some answer) (Some true)
+     (orec_returns_graph body
+       (untyped_conv (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) tree (Some answer) g)
+     (orec_returns_graph body
+       (untyped_conv (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) tree (Some true) yes)) as same.
+   now injection same.
 Qed.
 
 
@@ -625,6 +676,8 @@ Proof.
      destruct (neutral_form_plain _ h _ _ _ _ _ eq_refl) as [-> ->];
      destruct tx; try (split; reflexivity); exfalso;
      [exact (neutral_not_sort _ h _ _ _ _ _ eq_refl)|exact (neutral_not_product _ h _ _ _ _ _ _ _ _ _ eq_refl)] end.
+ - (* A lifted movable node keeps its node form in the smart lift. *)
+   destruct nA; split; reflexivity.
 Qed.
 
 (** The default head case infers and reduces the left operand's type and
@@ -665,13 +718,18 @@ Proof.
  cbn in cls.
  pose proof (chI := PCUICRaiseJoin.raise_core_chain wfΣ hNorm hInj h w nu cls rI).
  pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h w wI chI).
- depelim la; try (destruct Hc; cbn in *; discriminate).
  assert (eC : PCUICChainCollapse.lift_core Hc = Hc)
    by (destruct Hc; cbn in *; first [reflexivity|contradiction]).
- cbn [PCUICChainCollapse.lift_core] in c. rewrite eC in c.
- destruct (PCUICNormalInjectivity.type_ctor_inj_ind_left hInj _  _ _ _ _ _ _ _ wI w hI h
-   (conv_Sym _ _ _  _ _ _ c)) as (inst' & args' & _ & _ & eInd & _).
- exists inst', args'. exact eInd.
+ depelim la; try (destruct Hc; cbn in *; discriminate).
+ - cbn [PCUICChainCollapse.lift_core] in c. rewrite eC in c.
+   exact (ind_agreement_not_up _ _ _ _ _ nu
+     (PCUICNormalInjectivity.type_ctor_inj_ind_left hInj _ _ _ _ _ _ _ _ wI w hI h
+       (conv_Sym _ _ _ _ _ _ c))).
+ - cbn [PCUICChainCollapse.lift_core] in *.
+   match goal with
+   | e : tInd _ _ _ = tInd _ _ _ |- _ => injection e; intros; subst
+   end.
+   eexists _, _. rewrite <- eC. eassumption.
 Qed.
 
 Lemma default_complete (ho : untyped_head_case_obligations) i x y
@@ -730,7 +788,7 @@ Proof.
    destruct (raise_prod_split wfΣ hInj hNorm sortedHc raisedHc) as (na' & sa' & sb' & D' & B & chA & chCD).
    pose proof (leftP := PCUICChainCollapse.chain_retype wfΣ chA left).
    destruct (PCUICArityRaise.chain_target_sorted_any wfΣ chA _ sorted) as [sP product].
-   pose proof (rightP := comparable_product wfΣ hInj hNorm Γ na' sa' sb' D' B A _ sP t u product leftP left right comparable).
+   pose proof (rightP := comparable_product_base Γ na' sa' sb' D' B A _ sP t u product leftP left right comparable).
    destruct (inversion_tProd sortedHc) as [_ codomainH].
    destruct (eta_complete_at i na' sa' sb' D' B sP na sa C (typing_wf_local codomainH)
      (PCUICConversionChain.chain_sym chCD) product leftP rightP) as [answer [graph correct]].
@@ -805,7 +863,7 @@ Proof.
    pose proof (sizeK := normal_form_eqb_size _ _ _
      (terms _ (Nat.lt_succ_diag_r _) _ _ _ _ _ _ _ _ _ _ _ _
        (normal_ctx_bridge_refl (typing_wf_local left)) i.(hi_cert0) certK i.(hi_red))).
-   assert (compK : comparable_types (Σ := Σ) Γ (tInd ind inst args) i.(hi_A2)).
+   assert (compK : lazy_delta_base_types Σ Γ (tInd ind inst args) i.(hi_A2)).
    { destruct comparable as [ch|(a & a' & eA & _)].
      - left. exact (PCUICConversionChain.chain_trans (PCUICConversionChain.chain_sym chAK) ch).
      - exfalso. rewrite eA in chAK.
@@ -871,7 +929,7 @@ Proof.
  { (* Two products: the only branch where the operands may merely be chained types. *)
    destruct (trans t) eqn:et; try discriminate shape; destruct (trans u) eqn:eu; try discriminate shape.
    exact (prods_complete i _ _ _ _ _ _ et eu). }
- apply (head_answer_full_of i _ shape).
+ apply (head_answer_full_of i _ shape (ho.(case_movable) i)).
  change (head_answer i (Untyped.head_step declarations universes (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u)))).
  destruct (Ast.isLambda (trans t) || Ast.isLambda (trans u)) eqn:lambda;
    [exact (lambda_complete i lambda)|].

@@ -67,7 +67,7 @@ Qed.
 Lemma lazy_delta_inferred_reference_defined Γ t u A B s r
     (left : typing Σ Γ t A) (right : typing Σ Γ u B)
     (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
-    (comparable : comparable_types (Σ := Σ) Γ A B) :
+    (comparable : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
   destruct comparable as [chain|[a [b [-> ->]]]].
@@ -83,8 +83,9 @@ Theorem lazy_delta_inferred_common Γ t u A s
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
-  exact (lazy_delta_complete wfΣ hInj hHeads hNorm hComparison reference
-    lazy_delta_inferred_reference_sound lazy_delta_inferred_reference_defined ordinary_complete
+  exact (lazy_delta_complete (related_base := fun _ _ _ x => x) wfΣ hInj hHeads hNorm hComparison reference
+    lazy_delta_inferred_reference_sound
+    lazy_delta_inferred_reference_defined ordinary_complete
     Γ t u A s left right sorted).
 Qed.
 
@@ -94,8 +95,9 @@ Theorem lazy_delta_inferred_types Γ X Y a b
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
 Proof.
-  exact (lazy_delta_types_complete wfΣ hInj hHeads hNorm hComparison reference
-    lazy_delta_inferred_reference_sound lazy_delta_inferred_reference_defined types_complete
+  exact (lazy_delta_types_complete (related_base := fun _ _ _ x => x) wfΣ hInj hHeads hNorm hComparison reference
+    lazy_delta_inferred_reference_sound
+    lazy_delta_inferred_reference_defined types_complete
     Γ X Y a b left right).
 Qed.
 End Inferred.

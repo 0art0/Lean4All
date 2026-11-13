@@ -71,7 +71,7 @@ Proof.
   apply template_constraint_instance_accepts in instances.
   intros _ Γ sourceL sourceR -> et eu plL plR.
   rewrite (trans_const_inv _ _ _ plL (eq_sym et)), (trans_const_inv _ _ _ plR (eq_sym eu)).
-  intros A B left right.
+  apply (heterogeneous_neutral wfΣ hInj hHeads hNorm hComparison). intros A B left right.
   destruct (inversion_tConst (wfΣ := wfΣ) left) as [decl [local [declared consistent]]].
   destruct (const_node_data (sq wfΣ) declared (sq right)) as [[_ consistent']].
   apply sq. eapply (conversion_retype wfΣ); [|exact left].
@@ -84,7 +84,7 @@ Lemma lazy_delta_application_congruence Γ' f g xs ys
   neutral_sound (Σ := Σ) Γ' (Ast.tApp f xs) (Ast.tApp g ys) (Some true).
 Proof.
   intros _ Γ t u -> et eu plT plU.
-  intros A B left right.
+  apply (heterogeneous_neutral wfΣ hInj hHeads hNorm hComparison). intros A B left right.
   assert (global : template_global_head f = false /\ template_global_head g = false).
   { destruct f; destruct g; cbn [TemplateLazyDeltaBackend.same_constant] in same;
       try discriminate; split; reflexivity. }
@@ -106,7 +106,9 @@ Proof.
     assert (plR : UntypedSpineNormal.spine_plain (spine (strip_up u)).1).
     { unfold UntypedSpineNormal.spine_plain. rewrite uR, spine_app_head. exact (plain_app_head _ plU). }
     rewrite <- uL, <- uR.
-    exact (lazy_delta_constant_heads _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
+    pose proof (h := lazy_delta_constant_heads _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
+    destruct f; cbn [TemplateLazyDeltaBackend.same_constant] in same; try discriminate.
+    rewrite (trans_const_inv _ _ _ plL headL) in h |- *. exact h.
   - apply Forall2_All2. rewrite <- argsL, <- argsR in pairs.
     apply Forall2_map_inv in pairs. eapply Forall2_impl; [exact pairs|].
     cbn. intros a b sound. exact (sound Γ _ _ eq_refl eq_refl eq_refl).
@@ -126,9 +128,8 @@ Lemma lazy_delta_neutral_comparison Γ' t' u' :
 Proof.
   intros neutral Γ t u context_eq et eu A B left right chain.
   (* Both sources are first normalised to plain spines (TO_REVIEW note 99). *)
-  pose proof (joined := neutral_join wfΣ hInj hNorm neutral eq_refl Γ t u context_eq et eu).
-  exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
-    wfΣ hInj hHeads hNorm hComparison joined left right chain).
+  pose proof (joined := neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison neutral eq_refl Γ t u context_eq et eu).
+  exact (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison joined left right chain).
 Qed.
 
 Lemma lazy_delta_probe_sound Γ' t' u' :

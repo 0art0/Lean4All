@@ -458,7 +458,7 @@ Proof.
    destruct (ih (utask_values Γ x y A (subst0 σ' T) s sd m nA cert) lt typedA ty sortedA rightType
      (inl chA)) as [answer [graphC correct]].
    destruct answer.
-   + destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+   + destruct (untyped_convertible_conversion
        wfΣ hInj hHeads hNorm hComparison (proj1 correct eq_refl) typedA ty chA) as [convA].
      pose proof (convT := conversion_retype wfΣ convA tx).
      assert (extended : conv_subslet2 (Σ := Σ) Γ (x :: σ) (y :: σ') (Δ ,, vass na sd T) (Δ ,, vass na sd T))
@@ -552,7 +552,7 @@ Proof.
    (typing_wf_local hret) wL (eq_sym (case_branch_length (p := p) cache))).
  pose proof (wptelR := weakening_wf_local_eq (wfΣ := wfΣ) (Γ' := case_predicate_context ci.(ci_ind) md id p')
    (typing_wf_local hret') wR (eq_sym (case_branch_length (p := p') cache'))).
- destruct (case_branch_spine_params (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) wfΣ instances hd (sq ht) (sq hu) (sq walk) (sq cache) (sq cache')
+ destruct (case_branch_spine_params (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) wfΣ instances hd (sq ht) (sq hu) (sq walk) (sq cache) (sq cache')
    (sq wL) (sq wR) (sq wptelL) (sq wptelR) (sq sortL) (sq sortR)) as [[ccp hsub]].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq ht)) as [elenL].
  destruct (case_predicate_length (sq wfΣ) (proj1 hd) (sq hu)) as [elenR].
@@ -883,8 +883,8 @@ Proof.
       intro agree. destruct (agreeInv agree) as [_ [_ [_ [_ [_ [ret _]]]]]].
       pose proof (unlifted := chain_strengthening wfΣ hInj hNorm hComparison Γ Δ _ _ _ _ _ wfLift hret hretL ret).
       discriminate (proj2 correctR (inr (_; _; (hret, (hretL, sq unlifted))))). }
-  destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-    wfΣ hInj hHeads hNorm hComparison (proj1 correctR eq_refl) hret hretL) as [chRet].
+  destruct (proj1 correctR eq_refl (tSort p.(psort)) (tSort p1.(psort)) hret hretL
+    (inl (inr (_; _; (eq_refl, eq_refl))))) as [chRet].
   (* the branches *)
   destruct hbr as [wfbrs brsty]. destruct hbr' as [wfbrs' brsty'].
   destruct (branches_walk bound ih Γ Δ wfExtended ci md id p p1 c c1 brs brs1 TX TY rmd' rid' declared typedX typedY
@@ -1025,11 +1025,14 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound Γ Z W
+      * pose proof (headsRelated := neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) (not_up_unlifted _ nuZ)
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           ltac:(revert nuZ nonappZ; generalize Z; intros z0 nu0 na0; unfold UntypedSpineNormal.plain; destruct z0; first [discriminate na0|exact nu0|exact I])
           ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
+          ).
+        destruct (neutral_ordinary_head wfΣ hInj hNorm typedX' ltac:(discriminate)
+          ltac:(destruct Z; try contradiction; exact I) globalZ headsRelated
           _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hHeads hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))

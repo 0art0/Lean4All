@@ -12,7 +12,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification 
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder
   TemplateNestedPositivityReflection.
-From MetaRocq.SafeChecker Require Export PCUICNormalCoreSize.
+From MetaRocq.SafeChecker Require Export PCUICNestedPositivityCoreSize.
+From MetaRocq.SafeChecker Require Import PCUICNestedPositivityMovableWalkRanks.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalRenaming PCUICNormalCertificate PCUICNormalComplete PCUICNormalInjectivity PCUICNormalSound.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
@@ -29,7 +30,8 @@ Module C := TypingCertificates.
 Local Open Scope type_scope.
 Section Rank.
 Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc:PCUICGuardSpecification.GuardCheckerCorrect}
- {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ).
+ {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ)
+ (hCompare:DeclarativeComparisonInjectivity Σ).
 Lemma nested_normal_reduct Γ t u n A nA s
  (cert:C.deep_normal Σ Γ t n A nA s)(step:positivity_step Σ Γ t u) :
  C.deep_normal Σ Γ u n A nA s.
@@ -54,27 +56,27 @@ Proof.
 Qed.
 Lemma nested_normal_args_smaller Γ args Δ nargs
  (cert:C.deep_args Σ Γ args Δ nargs) :
- All(fun arg=>∑ n A nA s, C.deep_normal Σ Γ arg n A nA s * (nf_core_size n<nf_core_size nargs)) args.
+ All(fun arg=>∑ n A nA s, C.deep_normal Σ Γ arg n A nA s * (nested_positive_size n<nested_positive_size nargs)) args.
 Proof.
  induction args as [|a args ih] in Δ,nargs,cert |- *; [constructor|].
  destruct(deep_args_cons_inv Σ Γ a args Δ nargs cert)
    as [na [nrest [A [nA [s [Ξ [shape [dom [head tail]]]]]]]]]. subst nargs.
  constructor.
- - exists na,A,nA,s. split; [exact head|cbn[nf_core_size];lia].
+ - exists na,A,nA,s. split; [exact head|cbn[nested_positive_size];lia].
  - eapply All_impl; [exact(ih _ _ tail)|].
    intros arg [n [B [nB [sb [normal smaller]]]]].
-   exists n,B,nB,sb. split; [exact normal|cbn[nf_core_size];lia].
+   exists n,B,nB,sb. split; [exact normal|cbn[nested_positive_size];lia].
 Qed.
 
 Lemma nested_type_as_normal_rank Γ t n s
  (cert:C.deep_type Σ Γ t n s) :
- ∑ m nS, C.deep_normal Σ Γ t m (tSort s) nS (Sort.super s) * (nf_core_size m=nf_core_size n).
+ ∑ m nS, C.deep_normal Σ Γ t m (tSort s) nS (Sort.super s) * (nested_positive_size m=nested_positive_size n).
 Proof.
  pose proof(C.deep_type_has_type Σ _ _ _ _ cert) as typed.
  pose proof(type_Sort Σ Γ s (typing_wf_local typed) (typing_wf_sort wfΣ typed)) as sorted.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nS [m normal]].
  exists m,nS. split; [exact normal|].
- apply(nested_nf_eqb_core_size Σ).
+ apply(nested_positive_nf_eqb_core_size Σ).
  exact(PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj
    (PCUICNormalComplete.deep_normal_sort_type wfΣ normal) cert).1.
 Qed.
@@ -82,7 +84,7 @@ Lemma nested_product_normal_parts Γ na sa sb A B n s
  (cert:C.deep_type Σ Γ (tProd na sa sb A B) n s) :
  ∑ nA nB (dom:C.deep_type Σ Γ A nA sa)
  (cod:C.deep_type Σ (vass na sa A::Γ) B nB sb),
- nf_core_size n=S(nf_core_size nA+nf_core_size nB).
+ nested_positive_size n=S(nested_positive_size nA+nested_positive_size nB).
 Proof.
  unfold C.deep_type in cert. depelim cert.
  rename cert1 into reducing. rename cert2 into normal.
@@ -99,13 +101,13 @@ Lemma nested_product_normal_children Γ na sa sb A B n s
  (cert:C.deep_type Σ Γ (tProd na sa sb A B) n s) :
  ∑ nA nB (dom:C.deep_type Σ Γ A nA sa)
  (cod:C.deep_type Σ (vass na sa A::Γ) B nB sb),
- (nf_core_size nA<nf_core_size n) * (nf_core_size nB<nf_core_size n).
+ (nested_positive_size nA<nested_positive_size n) * (nested_positive_size nB<nested_positive_size n).
 Proof.
  destruct(nested_product_normal_parts _ _ _ _ _ _ _ _ cert) as [nA[nB[dom[cod size]]]].
  exists nA,nB,dom,cod. split;lia.
 Qed.
 Lemma nested_sort_normal_core Γ s0 n s
- (cert:C.deep_type Σ Γ (tSort s0) n s) : nf_core_size n=1.
+ (cert:C.deep_type Σ Γ (tSort s0) n s) : nested_positive_size n=1.
 Proof.
  unfold C.deep_type in cert. depelim cert.
  rename cert1 into reducing. rename cert2 into normal.
@@ -120,7 +122,7 @@ Proof.
 Qed.
 Lemma nested_inductive_normal_children Γ ind u args n s
  (cert:C.deep_type Σ Γ (tInd ind u args) n s) :
- All(fun arg=>∑ na A nA sa, C.deep_normal Σ Γ arg na A nA sa * (nf_core_size na<nf_core_size n)) args.
+ All(fun arg=>∑ na A nA sa, C.deep_normal Σ Γ arg na A nA sa * (nested_positive_size na<nested_positive_size n)) args.
 Proof.
  unfold C.deep_type in cert. depelim cert.
  rename cert1 into reducing. rename cert2 into normal.
@@ -129,7 +131,10 @@ Proof.
  - unfold C.deep_type_whnf in normal. depelim normal.
    + eapply All_impl; [eapply nested_normal_args_smaller; exact normal|].
      intros arg [na [A [nA [sa [cert smaller]]]]]. exists na,A,nA,sa.
-     split; [exact cert|cbn[nf_core_size];lia].
+     split; [exact cert|cbn[nested_positive_size];lia].
+   + eapply All_impl; [eapply nested_positive_ind_args_bounds; eassumption|].
+     intros arg [na [A [nA [sa [cert smaller]]]]]. exists na,A,nA,sa.
+     split; [exact cert|cbn[nested_positive_size] in smaller |- *;lia].
    + exfalso. now eapply deep_whne_not_ind.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
    + apply C.dn_whnf_ind.
@@ -183,7 +188,7 @@ Lemma nested_lambda_domain_rank Γ na sa sb A B b na' sa' sb' A' B' s nA
  (typed:typing Σ Γ (tLambda na sa sb A B b) (tProd na' sa' sb' A' B'))
  (sorted:typing Σ Γ (tProd na' sa' sb' A' B') (tSort s))
  (normal:C.deep_type Σ Γ A' nA sa') :
- ∑ n nS, C.deep_normal Σ Γ A n (tSort sa) nS (Sort.super sa) * (nf_core_size n=nf_core_size nA).
+ ∑ n nS, C.deep_normal Σ Γ A n (tSort sa) nS (Sort.super sa) * (nested_positive_size n=nested_positive_size nA).
 Proof.
  destruct(ComputationalSoundness.annotated_lambda_parts typed) as [dom [cod body]].
  pose proof(ComputationalSoundness.annotated_lambda_principal_typing typed) as principal.
@@ -195,12 +200,12 @@ Proof.
  pose proof(type_Sort Σ Γ sa (typing_wf_local dom_typed) (typing_wf_sort wfΣ dom_typed)) as dom_sorted.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ dom_typed dom_sorted) as [nS [n norm]].
  exists n,nS. split; [exact norm|].
- exact(nested_chain_core_size wfΣ hInj hNorm hCompare Γ A A' n nA sa sa'
+ exact(nested_positive_chain_core_size wfΣ hInj hNorm hCompare Γ A A' n nA sa sa'
    (PCUICNormalComplete.deep_normal_sort_type wfΣ norm) normal domains).
 Qed.
 
 Definition nested_term_below Γ t bound :=
- ∑ n A nA s, C.deep_normal Σ Γ t n A nA s * (nf_core_size n<bound).
+ ∑ n A nA s, C.deep_normal Σ Γ t n A nA s * (nested_positive_size n<bound).
 Lemma nested_lambda_not_ind Γ na sa sb A B b ind u args
  (typed:typing Σ Γ (tLambda na sa sb A B b) (tInd ind u args)) : False.
 Proof.
@@ -216,8 +221,8 @@ Qed.
 Lemma nested_lambda_proof_children Γ na sa sb A B b T nT
  (typed:typing Σ Γ(tLambda na sa sb A B b)T)
  (normal:C.deep_type Σ Γ T nT sSProp):
- nested_term_below Γ A(nf_core_size(nfProof nT)) *
- (∑ Δ,nested_term_below Δ b(nf_core_size(nfProof nT))).
+ nested_term_below Γ A(nested_positive_size(nfProof nT)) *
+ (∑ Δ,nested_term_below Δ b(nested_positive_size(nfProof nT))).
 Proof.
  destruct(ComputationalSoundness.annotated_lambda_parts typed)as[dom[cod body]].
  pose proof(ComputationalSoundness.annotated_lambda_principal_typing typed)as principal.
@@ -230,8 +235,8 @@ Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ principal_sorted sort_sorted)
    as[nSort[nProd principal_normal]].
  pose proof(PCUICNormalComplete.deep_normal_sort_type wfΣ principal_normal)as product_normal.
- assert(size:nf_core_size nT=nf_core_size nProd).
- { exact(nested_chain_core_size wfΣ hInj hNorm hCompare Γ _ _ nT nProd _ _ normal product_normal types). }
+ assert(size:nested_positive_size nT=nested_positive_size nProd).
+ { exact(nested_positive_chain_core_size wfΣ hInj hNorm hCompare Γ _ _ nT nProd _ _ normal product_normal types). }
  pose proof(PCUICNormalComplete.chain_sort_indices wfΣ hNorm hInj types sorted principal_sorted) as relevance.
  assert(proof_sort:sb=sSProp) by (destruct sa,sb;cbv [Sort.sort_of_product Sort.sort_of_product_ Sort.sup_ relevance_of_sort] in relevance;first[reflexivity|discriminate|idtac relevance;fail]).
  subst sb.
@@ -244,10 +249,10 @@ Proof.
        as[m[nS[domain rank]]].
      split.
      * exists m,(tSort sa),nS,(Sort.super sa). split;[exact domain|].
-       cbn[nf_core_size]in size|-*;lia.
+       cbn[nested_positive_size]in size|-*;lia.
      * exists(vass na sa A::Γ),(nfProof nB),B,nB,sSProp. split.
        -- apply C.dn_normal_proof;assumption.
-       -- cbn[nf_core_size]in size|-*;lia.
+       -- cbn[nested_positive_size]in size|-*;lia.
    + exfalso. now eapply deep_whne_not_product.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
    + apply C.dn_whnf_prod.
@@ -260,7 +265,7 @@ Fixpoint nested_up_depth t := match t with tUp _ _ X => S(nested_up_depth X) | _
 Lemma nested_lambda_whnf_children Γ na sa sb A B b n : forall T nT s,
  C.certified_derivation Σ (C.nj_normal_whnf Γ (tLambda na sa sb A B b) n T nT s) ->
  Sort.is_sprop s=false ->
- nested_term_below Γ A (nf_core_size n) * (∑ Δ, nested_term_below Δ b (nf_core_size n)).
+ nested_term_below Γ A (nested_positive_size n) * (∑ Δ, nested_term_below Δ b (nested_positive_size n)).
 Proof.
  intros T. induction T as [T IH] using (well_founded_induction_type (Wf_nat.well_founded_ltof _ nested_up_depth)).
  intros nT s normal nonproof.
@@ -268,7 +273,7 @@ Proof.
  + split.
    * destruct(nested_lambda_domain_rank Γ na sa sb A B b na0 sA sB A0 B0 s nA ltac:(eassumption) ltac:(eassumption) normal1)
        as [n [nS [dom rank]]].
-     exists n,(tSort sa),nS,(Sort.super sa). split; [exact dom|cbn[nf_core_size];lia].
+     exists n,(tSort sa),nS,(Sort.super sa). split; [exact dom|cbn[nested_positive_size];lia].
    * assert(contracted:positivity_step Σ (vass na0 sA A0::Γ)
        (tApp na0 sA sB (lift0 1 A0) (lift 1 1 B0)
          (lift0 1(tLambda na sa sb A B b)) (tRel 0))
@@ -276,7 +281,7 @@ Proof.
      rw (subst_reli_lift_id 0 0 b (Nat.le_refl 0)) lift0_id in contracted.
      exists(vass na0 sA A0::Γ),nf,B0,nB,sB. split.
      -- exact(nested_normal_reduct wfΣ hInj hHeads hNorm _ _ _ _ _ _ _ normal3 contracted).
-     -- cbn[nf_core_size];lia.
+     -- cbn[nested_positive_size];lia.
  + exfalso. eapply nested_lambda_not_ind; eassumption.
  + exfalso. match goal with H:C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
      pose proof(PCUICNormalComplete.neutral_not_value_former wfΣ _ _ _ _ _ H) as impossible end.
@@ -290,7 +295,7 @@ Qed.
 Lemma nested_lambda_nonproof_children Γ na sa sb A B b n T nT s
  (cert:C.deep_normal Σ Γ (tLambda na sa sb A B b) n T nT s)
  (nonproof:Sort.is_sprop s=false) :
- nested_term_below Γ A (nf_core_size n) * (∑ Δ, nested_term_below Δ b (nf_core_size n)).
+ nested_term_below Γ A (nested_positive_size n) * (∑ Δ, nested_term_below Δ b (nested_positive_size n)).
 Proof.
  unfold C.deep_normal in cert. depelim cert; [|discriminate].
  rename cert2 into reducing. rename cert3 into normal.
@@ -304,7 +309,7 @@ Qed.
 
 Lemma nested_lambda_normal_children Γ na sa sb A B b n T nT s
  (cert:C.deep_normal Σ Γ(tLambda na sa sb A B b)n T nT s):
- nested_term_below Γ A(nf_core_size n) * (∑ Δ,nested_term_below Δ b(nf_core_size n)).
+ nested_term_below Γ A(nested_positive_size n) * (∑ Δ,nested_term_below Δ b(nested_positive_size n)).
 Proof.
  destruct(Sort.is_sprop s)eqn:proof_sort.
  - unfold C.deep_normal in cert. depelim cert;[congruence|].
@@ -330,7 +335,7 @@ Qed.
 
 Lemma nested_product_term_children Γ na sa sb A B n T nT s
  (cert:C.deep_normal Σ Γ (tProd na sa sb A B) n T nT s) :
- nested_term_below Γ A (nf_core_size n) * nested_term_below (vass na sa A::Γ) B (nf_core_size n).
+ nested_term_below Γ A (nested_positive_size n) * nested_term_below (vass na sa A::Γ) B (nested_positive_size n).
 Proof.
  pose proof(C.normal_derivation_typing Σ _ cert) as typed.
  destruct(PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert
@@ -345,16 +350,16 @@ Proof.
 Qed.
 Lemma nested_inductive_term_children Γ ind u args n T nT s
  (cert:C.deep_normal Σ Γ (tInd ind u args) n T nT s) :
- All(fun arg=>nested_term_below Γ arg(nf_core_size n)) args.
+ All(fun arg=>nested_term_below Γ arg(nested_positive_size n)) args.
 Proof.
  pose proof(C.normal_derivation_typing Σ _ cert) as typed.
  destruct(nested_inductive_sorted _ _ _ _ _ typed) as [S sorted].
  destruct(PCUICNormalComplete.deep_normal_typed_at_sort wfΣ hNorm hInj cert sorted) as [U normal].
- exact(nested_inductive_normal_children wfΣ hInj hNorm _ _ _ _ _ _ normal).
+ exact(nested_inductive_normal_children wfΣ hInj hNorm hCompare _ _ _ _ _ _ normal).
 Qed.
 Lemma nested_up_child Γ s s' A n T nT s0
  (cert:C.deep_normal Σ Γ (tUp s s' A) n T nT s0) :
- ∑ m nS, C.deep_normal Σ Γ A m (tSort s) nS (Sort.super s) * (nf_core_size m=nf_core_size n).
+ ∑ m nS, C.deep_normal Σ Γ A m (tSort s) nS (Sort.super s) * (nested_positive_size m=nested_positive_size n).
 Proof.
  pose proof(C.normal_derivation_typing Σ _ cert) as typed. cbn in typed.
  destruct(PCUICConversionBoundary.inversion_tUp typed) as [A_typed [wf_target order]].
@@ -363,7 +368,7 @@ Proof.
  pose proof(type_Sort Σ Γ s (typing_wf_local A_typed) (typing_wf_sort wfΣ A_typed)) as A_sorted.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ A_typed A_sorted) as [nS [m normal]].
  exists m,nS. split; [exact normal|].
- exact(nested_chain_core_size wfΣ hInj hNorm hCompare Γ A (tUp s s' A) m n s R
+ exact(nested_positive_chain_core_size wfΣ hInj hNorm hCompare Γ A (tUp s s' A) m n s R
    (PCUICNormalComplete.deep_normal_sort_type wfΣ normal) up_type
    (chain_raise A_typed wf_target order (chain_nil _ _ _))).
 Qed.
@@ -371,16 +376,16 @@ Qed.
 (** Certificates of convertible terms have forms of one lift free size. *)
 Lemma nested_normal_core_conv Γ t u n A nA s m B mB s' T0
  (one:C.deep_normal Σ Γ t n A nA s)(two:C.deep_normal Σ Γ u m B mB s')
- (conv:convSpec0 typing Σ Γ t u T0) : nf_core_size n=nf_core_size m.
+ (conv:convSpec0 typing Σ Γ t u T0) : nested_positive_size n=nested_positive_size m.
 Proof.
  destruct(joint_comparison_induction wfΣ hNorm hInj hCompare(S(nf_size n))) as [_ [terms _]].
- apply(nested_nf_eqb_core_size Σ).
+ apply(nested_positive_nf_eqb_core_size Σ).
  exact(terms n ltac:(lia) Γ Γ t u A B m nA mB s s' T0
    (normal_ctx_bridge_refl(typing_wf_local(C.deep_normal_soundness Σ _ _ _ _ _ _ one))) one two conv).
 Qed.
 Lemma nested_normal_core_retype Γ f n T nT s U su
  (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U)(sorted:typing Σ Γ U (tSort su)) :
- ∑ m nU, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
+ ∑ m nU, C.deep_normal Σ Γ f m U nU su * (nested_positive_size m=nested_positive_size n).
 Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nU [m retyped]].
  exists m,nU. split;[exact retyped|].
@@ -394,7 +399,7 @@ Lemma nested_function_core_parts Γ f na sa sb A B n nT s
  (normal:C.deep_normal Σ Γ f n(tProd na sa sb A B)nT s)(relevant:Sort.is_sprop sb=false) :
  ∑ nA nB m mB, C.deep_type Σ Γ A nA sa * C.deep_type Σ (Γ,,vass na sa A) B nB sb *
    C.deep_normal Σ (Γ,,vass na sa A)(tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0)) m B mB sb *
-   (nf_core_size n=S(nf_core_size nA+nf_core_size nB+nf_core_size m)).
+   (nested_positive_size n=S(nested_positive_size nA+nested_positive_size nB+nested_positive_size m)).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
@@ -423,9 +428,9 @@ Proof.
    pose proof(PCUICNormalComplete.deep_normal_comparison_complete wfΣ hNorm hInj
      (joint_steps_certified_neutral_app wfΣ hNorm hInj hCompare)
      _ _ _ _ _ _ _ _ _ _ application head3 converted)as equal.
-   pose proof(nested_nf_eqb_core_size Σ _ _ equal)as size.
+   pose proof(nested_positive_nf_eqb_core_size Σ _ _ equal)as size.
    do 2 eexists. exists m,mB. repeat split;[exact head1|exact head2|exact application|].
-   cbn[nf_core_size];lia.
+   cbn[nested_positive_size];lia.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep wfΣ hNorm hInj).
    + apply C.dn_whnf_prod.
    + exact type_reduces1_1.
@@ -436,7 +441,7 @@ Fixpoint nested_arity_depth(T:term):nat:=
 Lemma nested_arity_up_type_core k : forall B Γ s s' nB nB' sb sb',
  nested_arity_depth B<k -> arity_concl B=Some s ->
  C.deep_type Σ Γ B nB sb -> C.deep_type Σ Γ (arity_up B s') nB' sb' ->
- nf_core_size nB=nf_core_size nB'.
+ nested_positive_size nB=nested_positive_size nB'.
 Proof.
  induction k as [|k ih];intros B Γ s s' nB nB' sb sb' depth concl cert cert';[lia|].
  destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[arity_up] in cert'.
@@ -444,7 +449,7 @@ Proof.
      (nested_sort_normal_core wfΣ hInj hNorm _ _ _ _ cert'). reflexivity.
  - destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert) as [nA1[nB1[dom1[cod1 size1]]]].
    destruct(nested_product_normal_parts wfΣ hInj hNorm _ _ _ _ _ _ _ _ cert') as [nA2[nB2[dom2[cod2 size2]]]].
-   pose proof(nested_nf_eqb_core_size Σ _ _
+   pose proof(nested_positive_nf_eqb_core_size Σ _ _
      (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj dom1 dom2).1) as domains.
    match type of cod1 with C.deep_type _ _ ?X _ _ =>
      assert(smaller:nested_arity_depth X<k) by(cbn[nested_arity_depth] in depth;lia) end.
@@ -457,7 +462,7 @@ Qed.
 Lemma nested_upA_core_size k : forall T Γ s' f n X nX s0 m U nU su,
  nested_arity_depth T<k ->
  C.deep_normal Σ Γ (tUpA T s' f) n X nX s0 -> C.deep_normal Σ Γ f m U nU su ->
- nf_core_size n=nf_core_size m.
+ nested_positive_size n=nested_positive_size m.
 Proof.
  induction k as [|k ih];intros T Γ s' f n X nX s0 m U nU su depth lifted body;[lia|].
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ lifted) as typed.
@@ -476,7 +481,7 @@ Proof.
    as [nA1[nB1[p1[pB1[[[dom1 cod1] app1] size1]]]]].
  destruct(nested_function_core_parts _ _ _ _ _ _ _ _ _ _ body1 B_relevant)
    as [nA2[nB2[p2[pB2[[[dom2 cod2] app2] size2]]]]].
- pose proof(nested_nf_eqb_core_size Σ _ _
+ pose proof(nested_positive_nf_eqb_core_size Σ _ _
    (PCUICNormalComplete.deep_type_unique wfΣ hNorm hInj dom1 dom2).1) as domains.
  pose proof(nested_arity_up_type_core(S(nested_arity_depth B)) B _ _ s' _ _ _ _
    (Nat.lt_succ_diag_r _) concl cod2 cod1) as codomains.
@@ -489,7 +494,7 @@ Proof.
  pose proof(conv_typing wfΣ _ _ _ _ converted).2 as pushed_typed.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ pushed_typed B_up_sorted) as [qT[q pushed]].
  pose proof(nested_normal_core_conv _ _ _ _ _ _ _ _ _ _ _ _ app1 pushed converted) as push_size.
- assert(inner:nf_core_size q=nf_core_size p2).
+ assert(inner:nested_positive_size q=nested_positive_size p2).
  { destruct B;cbn[arity_concl] in concl;try discriminate concl;cbn[up_at] in pushed.
    - destruct(nested_up_child _ _ _ _ _ _ _ _ pushed) as [r[rS[r_normal size_r]]].
      rewrite -size_r. eapply nested_normal_core_conv;[exact r_normal|exact app2|].
@@ -501,7 +506,7 @@ Proof.
 Qed.
 Lemma nested_upA_child Γ T s' f n X nX s0
  (cert:C.deep_normal Σ Γ (tUpA T s' f) n X nX s0) :
- ∑ m U nU su, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
+ ∑ m U nU su, C.deep_normal Σ Γ f m U nU su * (nested_positive_size m=nested_positive_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ cert) as typed.
  destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
@@ -548,9 +553,9 @@ Qed.
 Lemma nested_source_descent_rank Γ t Δ child n T nT s
  (cert:C.deep_normal Σ Γ t n T nT s)
  (edge:nested_source_descent Σ (Δ,child)(Γ,t)) :
- ∥ positivity_step Σ Γ t child + (∑ Ξ, nested_term_below Ξ child(nf_core_size n))
+ ∥ positivity_step Σ Γ t child + (∑ Ξ, nested_term_below Ξ child(nested_positive_size n))
    + ((Δ = Γ) * (source_surface_core child = source_surface_core t) * (nested_root_lifts child < nested_root_lifts t)
-      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
+      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nested_positive_size m = nested_positive_size n)) ∥.
 Proof.
  depelim edge.
  - apply sq;left;right. eexists. exact(nested_product_term_children _ _ _ _ _ _ _ _ _ _ cert).1.
@@ -572,7 +577,7 @@ Theorem nested_source_normal_accessible (prop_mode:use_sprop=false) Γ t n T nT 
  (cert:C.deep_normal Σ Γ t n T nT s) :
  Acc(nested_source_descent Σ)(Γ,t).
 Proof.
- remember(nf_core_size n) as bound eqn:rank.
+ remember(nested_positive_size n) as bound eqn:rank.
  revert Γ t n T nT s cert rank.
  induction bound using lt_wf_ind. intros Γ t n T nT s cert rank.
  assert(head:Acc(nested_head_descent Σ Γ) t).
@@ -583,7 +588,7 @@ Proof.
    pose proof(typing_wf_sort wfΣ sorted) as valid_sort.
    destruct s'; cbn in *; congruence. }
  enough(general:forall x, Acc(nested_head_descent Σ Γ) x -> forall t n T nT s,
-   C.deep_normal Σ Γ t n T nT s -> bound = nf_core_size n ->
+   C.deep_normal Σ Γ t n T nT s -> bound = nested_positive_size n ->
    source_surface_core t = source_surface_core x -> Acc(nested_source_descent Σ)(Γ,t)).
  { exact(general t head t n T nT s cert rank eq_refl). }
  clear t n T nT s cert rank head.
@@ -605,7 +610,7 @@ Proof.
      exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct rank
        (eq_trans core_eq core_same) eq_refl).
  - eapply nested_source_accessibility_context.
-   exact(H (nf_core_size m) (ltac:(lia)) Ξ child m U nU su next eq_refl).
+   exact(H (nested_positive_size m) (ltac:(lia)) Ξ child m U nU su next eq_refl).
  - subst Δ.
    exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next ltac:(lia)
      (eq_trans core_child core_same) eq_refl).
@@ -1106,44 +1111,44 @@ Proof.
    all:reflexivity.
 Qed.
 Lemma nested_nf_rename_core_sizes n : forall f,
- (nf_core_size(rename_nf f n)=nf_core_size n) *
- ((nf_core_size(rename_nf_ctx f n)=nf_core_size n) *
- (forall k,nf_core_size(rename_nf_mfix k f n)=nf_core_size n)).
+ (nested_positive_size(rename_nf f n)=nested_positive_size n) *
+ ((nested_positive_size(rename_nf_ctx f n)=nested_positive_size n) *
+ (forall k,nested_positive_size(rename_nf_mfix k f n)=nested_positive_size n)).
 Proof.
  induction n using(well_founded_induction_type(well_founded_ltof _ nf_size)).
  rename H into ih. intro f.
- assert(main:nf_core_size(rename_nf f n)=nf_core_size n).
+ assert(main:nested_positive_size(rename_nf f n)=nested_positive_size n).
  { destruct n;rw ?rename_nf_case ?rename_nf_branch ?rename_nf_fix ?rename_nf_cofix;
-     cbn[rename_nf nf_core_size];try reflexivity.
+     cbn[rename_nf nested_positive_size];try reflexivity.
    all:repeat match goal with
-   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))
-   | |- context[nf_core_size(rename_nf_ctx ?g ?x)] => rw (fst(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)))
-   | |- context[nf_core_size(rename_nf_mfix ?k ?g ?x)] => rw (snd(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))k)
+   | |- context[nested_positive_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))
+   | |- context[nested_positive_size(rename_nf_ctx ?g ?x)] => rw (fst(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)))
+   | |- context[nested_positive_size(rename_nf_mfix ?k ?g ?x)] => rw (snd(snd(ih x ltac:(unfold ltof;cbn[nf_size];lia) g))k)
    end.
    all:reflexivity. }
  split;[exact main|split].
  - destruct n;try exact main.
-   rw rename_nf_ctx_cons. cbn[nf_core_size].
+   rw rename_nf_ctx_cons. cbn[nested_positive_size].
    rw (fst(snd(ih n2 ltac:(unfold ltof;cbn[nf_size];lia) f))). f_equal. f_equal.
    destruct n1;cbn[rename_nf_decl];
-     try match goal with |- nf_core_size(rename_nf ?g ?x)=_ =>
+     try match goal with |- nested_positive_size(rename_nf ?g ?x)=_ =>
        exact(fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
-   all:cbn[nf_core_size].
+   all:cbn[nested_positive_size].
    all:repeat match goal with
-   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   | |- context[nested_positive_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
    all:reflexivity.
  - intro k. destruct n;try exact main.
-   rw rename_nf_mfix_cons. cbn[nf_core_size].
+   rw rename_nf_mfix_cons. cbn[nested_positive_size].
    rw (snd(snd(ih n2 ltac:(unfold ltof;cbn[nf_size];lia) f))k). f_equal. f_equal.
    destruct n1;cbn[rename_nf_def];
-     try match goal with |- nf_core_size(rename_nf ?g ?x)=_ =>
+     try match goal with |- nested_positive_size(rename_nf ?g ?x)=_ =>
        exact(fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
-   all:cbn[nf_core_size].
+   all:cbn[nested_positive_size].
    all:repeat match goal with
-   | |- context[nf_core_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
+   | |- context[nested_positive_size(rename_nf ?g ?x)] => rw (fst(ih x ltac:(unfold ltof;cbn[nf_size];lia) g)) end.
    all:reflexivity.
 Qed.
-Lemma nested_nf_rename_core_size f n : nf_core_size(rename_nf f n)=nf_core_size n.
+Lemma nested_nf_rename_core_size f n : nested_positive_size(rename_nf f n)=nested_positive_size n.
 Proof. exact(fst(nested_nf_rename_core_sizes n f)). Qed.
 Lemma nested_nf_rename_size f n : nf_size(rename_nf f n)=nf_size n.
 Proof. exact(fst(nested_nf_rename_sizes n f)). Qed.
@@ -1185,7 +1190,7 @@ Theorem nested_actual_parameter_rank Γ Ξ ind u args n T nT s count index param
  (normal:C.deep_normal Σ Γ(tInd ind u args)n T nT s)
  (selected:nth_error(List.rev(firstn count args))index=Some parameter)
  (local:wf_local Σ(Γ,,,Ξ)):
- nested_term_below (Σ:=Σ)(Γ,,,Ξ)(lift0 #|Ξ| parameter)(nf_core_size n).
+ nested_term_below (Σ:=Σ)(Γ,,,Ξ)(lift0 #|Ξ| parameter)(nested_positive_size n).
 Proof.
  apply nested_term_below_lift;[exact local|].
  pose proof(nested_inductive_term_children valid injectivity neutral_heads normalization comparison
@@ -1300,7 +1305,7 @@ Theorem nested_original_parameter_descent marker u nrec parameters Γ source out
  positivity_reduction completed(rootΓ,,,Ξ)
    (subst(List.rev(firstn count actual))#|Ξ|(subst_instance instance output))
    (lift0 #|Ξ| parameter) *
- nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nf_core_size n).
+ nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nested_positive_size n).
 Proof.
  split.
  - eapply(nested_original_parameter_reduction valid name md fresh staged injectivity neutral_heads
@@ -1321,7 +1326,7 @@ Theorem nested_typed_actual_parameter_rank
  (local:wf_local Σ(Γ,,,Ξ)):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
    (forall target, positivity_reduction Σ(Γ,,,Ξ)(lift0 #|Ξ| parameter)target ->
-    nested_term_below(Σ:=Σ)(Γ,,,Ξ)target(nf_core_size n))∥.
+    nested_term_below(Σ:=Σ)(Γ,,,Ξ)target(nested_positive_size n))∥.
 Proof.
  destruct(kernel_injectivity assumptions Σ valid)as[injectivity].
  destruct(kernel_normalization assumptions Σ valid)as[normalization].
@@ -1366,7 +1371,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_normal_rank_retype Γ f n T nT s U
  (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U):
- ∑ m nU su, C.deep_normal Σ Γ f m U nU su * (nf_core_size m=nf_core_size n).
+ ∑ m nU su, C.deep_normal Σ Γ f m U nU su * (nested_positive_size m=nested_positive_size n).
 Proof.
  destruct(annotated_typing_boundary(wfΣ:=valid)typed)as[su sorted].
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ typed sorted)
@@ -1376,7 +1381,7 @@ Proof.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as original_sorted.
  destruct(joint_comparison_induction valid normalization injectivity comparison(S(nf_size n)))
    as[_[terms _]].
- symmetry. apply(nested_nf_eqb_core_size Σ).
+ symmetry. apply(nested_positive_nf_eqb_core_size Σ).
  exact(terms n ltac:(lia) Γ Γ f f T U m nT nU s su T
    (normal_ctx_bridge_refl(typing_wf_local typed)) normal retyped ltac:(apply conv_Refl; exact original)).
 Qed.
@@ -1387,7 +1392,7 @@ Qed.
 Lemma nested_normal_rank_conversion Γ f g T n A nA s
  (normal:C.deep_normal Σ Γ f n A nA s)
  (converted:convSpec0 typing Σ Γ  f g T):
- ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nf_core_size m=nf_core_size n).
+ ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nested_positive_size m=nested_positive_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
@@ -1396,7 +1401,7 @@ Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ normalization _ _ _ _ target_typed sorted)
    as[nB[m target_normal]].
  exists m,nB. split;[exact target_normal|].
- symmetry. apply(nested_nf_eqb_core_size Σ).
+ symmetry. apply(nested_positive_nf_eqb_core_size Σ).
  exact(PCUICNormalComplete.deep_normal_comparison_complete valid normalization injectivity
    (joint_steps_certified_neutral_app valid normalization injectivity comparison)
    _ _ _ _ _ _ _ _ _ _ normal target_normal retyped).
@@ -1415,7 +1420,7 @@ Qed.
 Lemma nested_fresh_application_rank Γ f na sa sb A B n nT s
  (normal:C.deep_normal Σ Γ f n(tProd na sa sb A B)nT s):
  nested_term_below(Σ:=Σ)(Γ,,vass na sa A)
-   (tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0))(nf_core_size n).
+   (tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0))(nested_positive_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal))as sorted.
@@ -1433,7 +1438,7 @@ Proof.
          assert(proof_sort:sb=sSProp)by(destruct sa,sb;cbn in e;congruence).
          subst sb. exists(nfProof nB),B,nB,sSProp. split.
          * apply C.dn_normal_proof;assumption.
-         * cbn[nf_core_size];lia.
+         * cbn[nested_positive_size];lia.
        + exfalso. now eapply deep_whne_not_product.
      - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep valid normalization injectivity).
        + apply C.dn_whnf_prod.
@@ -1448,7 +1453,7 @@ Proof.
      (joint_steps_certified_neutral_app valid normalization injectivity comparison)
      _ _ _ _ _ _ _ _ _ _ application head3 converted)as equal.
    exists m,B,mB,sb. split;[exact application|].
-   pose proof(nested_nf_eqb_core_size Σ _ _ equal)as size. cbn[nf_core_size];lia.
+   pose proof(nested_positive_nf_eqb_core_size Σ _ _ equal)as size. cbn[nested_positive_size];lia.
  - exfalso. eapply(PCUICNormalComplete.deep_whnf_nostep valid normalization injectivity).
    + apply C.dn_whnf_prod.
    + exact type_reduces1_1.
@@ -1570,10 +1575,10 @@ Qed.
 Lemma nested_parameter_application_frontier_rank Γ f Δ target n T nT s
  (normal:C.deep_normal Σ Γ f n T nT s)
  (frontier:nested_parameter_application_frontier Σ(Δ,target)(Γ,f)):
- nested_term_below(Σ:=Σ)Δ target(nf_core_size n).
+ nested_term_below(Σ:=Σ)Δ target(nested_positive_size n).
 Proof.
  depelim frontier.
- assert(below:nested_term_below(Σ:=Σ)Γ f(S(nf_core_size n))).
+ assert(below:nested_term_below(Σ:=Σ)Γ f(S(nested_positive_size n))).
  { exists n,T,nT,s. split;[exact normal|lia]. }
  pose proof(nested_parameter_residual_below _ _ _ _ _ n0 below)as before.
  destruct before as[m[U[nU[su[certificate smaller]]]]].
@@ -1589,7 +1594,7 @@ Theorem nested_parameter_application_frontier_accessible Γ f n T nT s
  (normal:C.deep_normal Σ Γ f n T nT s):
  Acc(fun child parent=>∥nested_parameter_application_frontier Σ child parent∥)(Γ,f).
 Proof.
- remember(nf_core_size n)as rank eqn:size.
+ remember(nested_positive_size n)as rank eqn:size.
  revert Γ f n T nT s normal size.
  induction rank using lt_wf_ind.
  intros Γ f n T nT s normal size. constructor. intros[Δ target][frontier].
@@ -1607,7 +1612,7 @@ Theorem nested_typed_higher_order_parameter_rank
  (selected:nth_error(List.rev(firstn count args))index=Some parameter):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
    (forall Δ target,nested_parameter_residual Σ Γ parameter Δ target ->
-    nested_term_below(Σ:=Σ)Δ target(nf_core_size n))∥.
+    nested_term_below(Σ:=Σ)Δ target(nested_positive_size n))∥.
 Proof.
  destruct(kernel_injectivity assumptions Σ valid)as[injectivity].
  destruct(kernel_normalization assumptions Σ valid)as[normalization].
@@ -1662,7 +1667,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_lambda_body_context_rank Γ na sa sb A B b n T nT s
  (normal:C.deep_normal Σ Γ(tLambda na sa sb A B b)n T nT s):
- nested_term_below(Σ:=Σ)(Γ,,vass na sa A)b(nf_core_size n).
+ nested_term_below(Σ:=Σ)(Γ,,vass na sa A)b(nested_positive_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
  pose proof(ComputationalSoundness.annotated_lambda_principal_typing typed)as principal.
@@ -1682,9 +1687,9 @@ Qed.
 Lemma nested_source_exact_context_rank Γ t Δ child n T nT s
  (normal:C.deep_normal Σ Γ t n T nT s)
  (edge:nested_source_descent Σ (Δ,child)(Γ,t)):
- ∥ ((Δ=Γ)*positivity_step Σ Γ t child) + nested_term_below(Σ:=Σ)Δ child(nf_core_size n)
+ ∥ ((Δ=Γ)*positivity_step Σ Γ t child) + nested_term_below(Σ:=Σ)Δ child(nested_positive_size n)
    + ((Δ = Γ) * (source_surface_core child = source_surface_core t) * (nested_root_lifts child < nested_root_lifts t)
-      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nf_core_size m = nf_core_size n)) ∥.
+      * ∑ m U nU su, C.deep_normal Σ Γ child m U nU su * (nested_positive_size m = nested_positive_size n)) ∥.
 Proof.
  depelim edge.
  - apply sq;left;right. exact(nested_product_term_children valid injectivity (comparison_neutral_injectivity comparison) normalization comparison _ _ _ _ _ _ _ _ _ _ normal).1.
@@ -1714,7 +1719,7 @@ Theorem nested_typed_source_normal_accessible Γ t n T nT s
  (normal:C.deep_normal Σ Γ t n T nT s):
  Acc(nested_typed_source_descent Σ)(Γ,t).
 Proof.
- remember(nf_core_size n)as bound eqn:rank. revert Γ t n T nT s normal rank.
+ remember(nested_positive_size n)as bound eqn:rank. revert Γ t n T nT s normal rank.
  induction bound using lt_wf_ind. intros Γ t n T nT s normal rank.
  destruct(Sort.is_sprop s)eqn:proof_sort.
  { constructor. intros child[edge[nonproof]].
@@ -1725,7 +1730,7 @@ Proof.
    - exact(C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
    - exact(C.deep_type_has_type Σ _ _ _ _(C.deep_normal_boundary Σ _ _ _ _ _ _ normal)). }
  enough(general:forall x, Acc(nested_head_descent Σ Γ) x -> forall t n T nT s,
-   C.deep_normal Σ Γ t n T nT s -> Sort.is_sprop s = false -> bound = nf_core_size n ->
+   C.deep_normal Σ Γ t n T nT s -> Sort.is_sprop s = false -> bound = nested_positive_size n ->
    source_surface_core t = source_surface_core x -> Acc(nested_typed_source_descent Σ)(Γ,t)).
  { exact(general t head t n T nT s normal proof_sort rank eq_refl). }
  clear t n T nT s normal rank head proof_sort.
@@ -1744,7 +1749,7 @@ Proof.
      unfold nested_head_descent. rewrite -core_same. exact(sq core_step).
    + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child n T nT s reduct proof_sort rank
        (eq_trans core_eq core_same) eq_refl).
- - exact(H (nf_core_size m) (ltac:(lia)) Δ child m U nU su next eq_refl).
+ - exact(H (nested_positive_size m) (ltac:(lia)) Δ child m U nU su next eq_refl).
  - subst Δ.
    destruct(Sort.is_sprop su) eqn:child_sort.
    + constructor. intros grand [_ [nonproof]].
@@ -1808,7 +1813,7 @@ Proof.
 Qed.
 Lemma nested_type_reduct_rank Γ t n s result
  (normal:C.deep_type Σ Γ t n s)(step:positivity_step Σ Γ t result):
- ∑ m,C.deep_type Σ Γ result m s * (nf_core_size m=nf_core_size n).
+ ∑ m,C.deep_type Σ Γ result m s * (nested_positive_size m=nested_positive_size n).
 Proof.
  destruct(nested_type_as_normal_rank valid injectivity normalization _ _ _ _ normal)
    as[m[nS[term_normal size]]].

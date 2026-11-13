@@ -65,7 +65,7 @@ Proof.
     (untyped_reference_conversion declarations universes) untyped_lazy_delta_reference_sound
     _ _ _ computed) as [fallback|neutral].
   - exact (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u fallback).
-  - intros A B left right related. exact (neutral_join wfΣ hInj hNorm neutral
+  - exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison neutral
       eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 Theorem untyped_height_checker_sound Γ t u :
@@ -93,7 +93,7 @@ Proof.
     (untyped_height_conversion declarations universes) untyped_height_reference_sound
     _ _ _ computed) as [fallback|neutral].
   - exact (untyped_height_checker_sound Γ t u fallback).
-  - intros A B left right related. exact (neutral_join wfΣ hInj hNorm neutral
+  - exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison neutral
       eq_refl Γ t u eq_refl eq_refl eq_refl).
 Qed.
 End Soundness.

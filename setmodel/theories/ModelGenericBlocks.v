@@ -1818,7 +1818,7 @@ Proof.
     (block_step g kn mdecl).(g_ind) (mkInd kn i) u' v' args).
   { intros vr i idecl u u' v v' args hvr hn hw hw' ha hf hf'.
     set (irr := irrelevant_positions vr) in *.
-    set (own := own_occurrence kn #|ind_bodies mdecl|
+    set (own := PCUICAst.own_occurrence kn #|ind_bodies mdecl|
                   (Instance.of_level_instance (abstract_instance (ind_universes mdecl)))).
     have hvok := onVariance hoi.
     apply andb_prop in hvok as [_ hvok]. unfold irrelevant_variance_ok in hvok. rw hvr in hvok.

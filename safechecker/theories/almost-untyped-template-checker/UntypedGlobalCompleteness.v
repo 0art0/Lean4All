@@ -34,14 +34,14 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
   UntypedConversionSoundness UntypedConversionStepSoundness UntypedCaseSoundness UntypedCaseAssembly UntypedRecordSoundness
   UntypedLocalSoundness UntypedNeutralSoundness UntypedCompleteness UntypedCompletenessSteps
   UntypedHeadCompleteness UntypedRecordCompleteness UntypedNeutralCompleteness UntypedFixCompleteness
-  UntypedCaseCompleteness.
+  UntypedCaseCompleteness UntypedMovableCompleteness UntypedMovableInductives UntypedMovableConstructors.
 
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalValueInjectivity PCUICNormalStructuralComplete.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCoreSize.
-From MetaRocq.SafeChecker Require TemplateRecursiveWellformed.
+From MetaRocq.SafeChecker Require TemplateRecursiveWellformed TemplateConversionSplitMovable.
 
 Set Default Goal Selector "!".
 
@@ -112,6 +112,58 @@ Qed.
 
 (** ** Inductive nodes *)
 
+Lemma ind_exact_masked ind md id u u'
+ (declared : declared_inductive Σ ind md id)
+ (consistent : consistent_instance_ext Σ md.(ind_universes) u)
+ (cmp : cmp_universe_instance (eq_universe Σ) u u') :
+ template_masked_compare universes ind u u' = Some true.
+Proof.
+ destruct (ind_var ind md id) as [v|] eqn:variance.
+ - apply (proj2 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_some
+     wfΣ ind md id v u u' declared variance)).
+   apply masked_instance_cmp_eqb. apply PCUICChainCollapse.cmp_variance_of_eq; [|exact cmp].
+   exact (@PCUICIndMovable.declared_variance_length pc pst cf gc gcc Σ wfΣ
+     ind u v md id declared (PCUICChainCollapse.ind_var_movable _ _ _ _ variance).2 consistent).
+ - apply (proj2 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_none
+     wfΣ ind md id u u' declared variance)). exact cmp.
+Qed.
+
+Lemma ind_movable_accepted bound
+ (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
+ Γ ind u u' args args' md id v s s'
+ (declared : declared_inductive Σ ind md id) (variance : ind_var ind md id = Some v)
+ (typedL : typing Σ Γ (tInd ind u args) (tSort s))
+ (typedR : typing Σ Γ (tInd ind u' args') (tSort s'))
+ (bounds : All (fun x => ∑ A nA so m, C.deep_normal Σ Γ x m A nA so × nf_core_size m < bound) args)
+ (related : PCUICConversionChain.Chain Σ Γ (tInd ind u args) (tInd ind u' args')) :
+ exec (Untyped.neutral_step declarations universes (trans_local Γ)
+   (trans (tInd ind u args)) (trans (tInd ind u' args'))) (Some true).
+Proof.
+ destruct (comparison_ind_args_normalization wfΣ hNorm declared typedL) as [nL deepL].
+ destruct (comparison_ind_args_normalization wfΣ hNorm declared typedR) as [nR deepR].
+ destruct (movable_ind_arguments_complete wfΣ hInj hHeads hNorm hComparison bound ih
+   Γ ind u u' args args' md id v s s' nL nR declared variance typedL typedR deepL deepR bounds)
+   as [answer [run complete]].
+ specialize (complete (sq related)). subst answer.
+ destruct (PCUICSafeConversionElChains.ind_nodes_goal wfΣ hNorm hInj declared variance typedL typedR related)
+   as [cmp goal].
+ destruct (PCUICSafeConversionElChains.args_goal_lengths goal) as [lenL lenR].
+ assert (masked : template_masked_compare universes ind u u' = Some true).
+ { apply (proj2 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_some
+     wfΣ ind md id v u u' declared variance)). exact (masked_instance_cmp_eqb _ _ _ cmp). }
+ unfold Untyped.neutral_step.
+ destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _);
+   [apply returns_ret|].
+ rewrite !trans_ind_shape. destruct args as [|a args], args' as [|b args'];
+   try (cbn in lenL, lenR; lia).
+ - cbn [map T.mkApps]. rewrite ReflectEq.eqb_refl, masked. apply returns_ret.
+ - cbn [map T.mkApps Untyped.global_heads].
+   rewrite ReflectEq.eqb_refl, masked.
+   assert (len : #|trans a :: map trans args| = #|trans b :: map trans args'|)
+     by (cbn; rewrite !length_map; cbn in lenL, lenR; lia).
+   rewrite (proj2 (Nat.eqb_eq _ _) len). exact run.
+Qed.
+
 Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ ind ui args Y TX TY mdecl idecl :
   declared_inductive Σ ind mdecl idecl ->
@@ -159,14 +211,14 @@ Proof.
       destruct args'; [cbn in e; congruence|cbn in len; discriminate len]).
     match type of eY with _ = T.tInd ?a ?b => rename a into ind'; rename b into ui' end.
     destruct (eqb_spec ind ind') as [<-|neq]; cbv beta iota.
-    + destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst.
+    + destruct (template_masked_compare universes ind ui ui') as [[|]|] eqn:inst.
       * exists true. split; [unfold Untyped.pure; apply returns_ret|reflexivity].
       * exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & cmp & _). exfalso.
         destruct args'; [|cbn in len; discriminate len]. cbn in e.
         assert (e' : ui' = ui2) by congruence. subst ui2.
-        rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-      * rewrite template_universes_instance_eqb in inst. discriminate inst.
+        rewrite (ind_exact_masked ind mdecl idecl ui ui' declared consistent cmp) in inst. discriminate inst.
+      * destruct (TemplateConversionGlobalPositive.template_masked_compare_some (Σ := Σ) ind ui ui') as [ans h]; rewrite h in inst; discriminate inst.
     + exists false. split; [unfold Untyped.pure; apply returns_ret|].
       intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & _). exfalso.
       destruct args'; [|cbn in len; discriminate len]. cbn in e. apply neq. congruence.
@@ -195,17 +247,16 @@ Proof.
     all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
       intro premise; destruct (shapeG premise) as (ui' & args' & _ & e & _); discriminate e).
     match goal with |- context [eqb ind ?b] => rename b into ind' end.
-    match goal with |- context [template_instance_compare _ ui ?b] => rename b into ui' end.
+    match goal with |- context [template_masked_compare _ ind ui ?b] => rename b into ui' end.
     destruct (eqb_spec ind ind') as [<-|neq]; cbv beta iota.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). injection e as e _. exact (False_ind _ (neq (eq_sym e))). }
-    destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
+    destruct (template_masked_compare universes ind ui ui') as [[|]|] eqn:inst; cbv beta iota.
+    3:{ destruct (TemplateConversionGlobalPositive.template_masked_compare_some (Σ := Σ) ind ui ui') as [ans h]; rewrite h in inst; discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _). injection e as <-.
-        rewrite (instance_complete _ _ cmp) in inst. discriminate inst. }
-    (* Same inductive and instance: the arguments are compared as values. *)
-    apply template_constraint_instance_accepts in inst.
+        rewrite (ind_exact_masked ind mdecl idecl ui ui' declared consistent cmp) in inst. discriminate inst. }
+    (* The mask selects either the ordinary telescope or the movable walk. *)
     destruct (template_trans_inductive_inv wfΣ hInj hNorm typedY ltac:(rewrite eY; reflexivity)) as [args' [eSY eargs]].
     rewrite (surface_core_strip_up _ (whnf_spine_plain _ _ normalY nuY rootY)) in eSY.
     destruct (PCUICNormalCoreSize.strip_up_typed (Σ := Σ) typedY) as [TY0 typedY0].
@@ -213,6 +264,22 @@ Proof.
     destruct (inversion_tInd typedY0) as [mdecl2 [idecl2 [_ [declared2 [consistent' walkR]]]]].
     destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared2)
       (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
+    destruct (ind_var ind mdecl idecl) as [v|] eqn:variance.
+    { destruct (ind_sorted typedX) as [sL sortedL].
+      destruct (ind_sorted typedY0) as [sR sortedR].
+      destruct (comparison_ind_args_normalization wfΣ hNorm declared sortedL) as [nL deepL].
+      destruct (comparison_ind_args_normalization wfΣ hNorm declared sortedR) as [nR deepR].
+      destruct (movable_ind_arguments_complete wfΣ hInj hHeads hNorm hComparison bound ih
+        Γ ind ui ui' (a :: args) args' mdecl idecl v sL sR nL nR
+        declared variance sortedL sortedR deepL deepR certs) as [answer [run complete]].
+      exists answer. rewrite <- eargs. split; [exact run|].
+      intro premise. destruct premise as (ui2 & args2 & e & cmp & walk).
+      subst Y. cbn [strip_up] in eSY. injection eSY as insteq argseq.
+      subst ui2 args2. apply complete. constructor.
+      eapply PCUICConversionChain.chain_cons; [|apply PCUICConversionChain.chain_nil].
+      exists (idecl.(ind_sort)@[ui]). eapply conv_Ind; eassumption. }
+    apply (proj1 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_none
+      wfΣ ind mdecl idecl ui ui' declared variance)) in inst.
     pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
     pose proof (walkR' := ctx_inst_instances (wfΣ := wfΣ) look consistent' consistent
       (cmp_instance_sym _ _ inst) wfΓ (conv_boundary_ind_telescope_decl (wfΣ := wfΣ) declared) walkR).
@@ -230,33 +297,65 @@ Qed.
 
 (** ** Constructor nodes *)
 
+(** The runtime constructor comparison uses full argument agreement for an
+    ordinary block, and field agreement for a movable block. Common result
+    typing supplies the movable parameter agreement. *)
+Definition construct_positive Γ i k ui args Y
+  (md : mutual_inductive_body) (id : one_inductive_body) :=
+  ∑ ui' args', (Y = tConstruct i k ui' args') ×
+    (template_masked_compare universes i ui ui' = Some true) ×
+    match ind_var i md id with
+    | None => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A) args args'
+    | Some _ => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A)
+        (skipn md.(ind_npars) args) (skipn md.(ind_npars) args')
+    end.
+
 Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
-  Γ i k ui args Y TX TY :
-  typing Σ Γ (tConstruct i k ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Γ i k ui args Y mdecl idecl cdecl A s :
+  declared_constructor Σ (i,k) mdecl idecl cdecl ->
+  typing Σ Γ (tConstruct i k ui args) A -> typing Σ Γ Y A ->
+  typing Σ Γ A (tSort s) -> Sort.is_sprop s = false -> C.whnf Σ Γ Y ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tConstruct i k ui args)) (trans Y)) (Some answer) /\
-    ((∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-       All2 (fun x y => ∑ A, convSpec0 typing Σ Γ  x y A) args args') -> answer = true).
+    (construct_positive Γ i k ui args Y mdecl idecl -> answer = true).
 Proof.
-  intros typedX typedY normalY certs.
+  intros declared typedX typedY sortedA nonproof normalY certs.
   pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
-  destruct (inversion_tConstruct (wfΣ := wfΣ) typedX) as [mdecl [idecl [cdecl [wfΓ [declared [consistent walkL]]]]]].
-  assert (shapeY : (∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-      All2 (fun x y => ∑ A, convSpec0 typing Σ Γ  x y A) args args') ->
-    ∑ ui' args', (Y = tConstruct i k ui' args') × (trans Y = T.mkApps (T.tConstruct i k ui') (map trans args')) ×
-      (#|args| = #|args'|) × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-      All2 (fun x y => ∑ A, convSpec0 typing Σ (Γ ,,, [])  (lift0 #|@nil context_decl| x) (lift0 #|@nil context_decl| y) A)
-        args args').
-  { intros (ui' & args' & -> & inst & pairs). exists ui', args'. split; [reflexivity|]. split; [reflexivity|].
-    split; [exact (All2_length pairs)|split; [exact inst|]].
-    eapply All2_impl; [exact pairs|]. intros x y [A c]. exists A. cbn [List.length]. rewrite !lift0_id. exact c. }
-  unfold Untyped.neutral_step. destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
+  destruct (inversion_tConstruct (wfΣ := wfΣ) typedX) as [mdecl0 [idecl0 [cdecl0 [wfΓ [declared0 [consistent walkL]]]]]].
+  destruct (declared_constructor_inj (declared_constructor_to_gen (wfΣ := wfΣ) declared0)
+    (declared_constructor_to_gen (wfΣ := wfΣ) declared)) as [sameMD [sameID sameCD]].
+  subst mdecl0 idecl0 cdecl0.
+  assert (lengthCtor : forall w xs, typing Σ Γ (tConstruct i k w xs) A -> #|args| = #|xs|).
+  { intros w xs typed.
+    destruct (inversion_tConstruct (wfΣ := wfΣ) typed) as [md [id [cd [_ [hd [_ walk]]]]]].
+    destruct (declared_constructor_inj (declared_constructor_to_gen (wfΣ := wfΣ) hd)
+      (declared_constructor_to_gen (wfΣ := wfΣ) declared)) as [sameMD [sameID sameCD]].
+    subst md id cd.
+    pose proof (leftLength := ctx_inst_length walkL).
+    pose proof (rightLength := ctx_inst_length walk).
+    unfold cstr_telescope, app_context in leftLength, rightLength.
+    rewrite !context_assumptions_rev, !context_assumptions_app,
+      !context_assumptions_subst_instance in leftLength, rightLength.
+    congruence. }
+  assert (shapeY : construct_positive Γ i k ui args Y mdecl idecl ->
+    ∑ ui' args', (Y = tConstruct i k ui' args') ×
+      (trans Y = T.mkApps (T.tConstruct i k ui') (map trans args')) ×
+      (#|args| = #|args'|) × (template_masked_compare universes i ui ui' = Some true) ×
+      match ind_var i mdecl idecl with
+      | None => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A) args args'
+      | Some _ => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A)
+          (skipn mdecl.(ind_npars) args) (skipn mdecl.(ind_npars) args')
+      end).
+  { intros (ui' & args' & -> & inst & pairs). exists ui', args'.
+    split; [reflexivity|]. split; [reflexivity|]. split; [exact (lengthCtor _ _ typedY)|].
+    split; assumption. }
+  unfold Untyped.neutral_step.
+  destruct (template_partial_shortcut _ _ && Untyped.untyped_stuck _ && Untyped.untyped_stuck _); cbv beta iota.
   { exists true. split; [apply returns_ret|reflexivity]. }
   rewrite trans_construct_shape.
   destruct args as [|a args]; cbn [map T.mkApps].
-  - (* A bare constructor. *)
-    destruct (trans Y) eqn:eY; cbv beta iota.
+  - destruct (trans Y) eqn:eY; cbv beta iota.
     all: try (cbn in plainY; discriminate plainY).
     all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
       intro premise; destruct (shapeY premise) as (ui' & args' & _ & e & len & _); exfalso;
@@ -270,27 +369,28 @@ Proof.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & _). exfalso.
         destruct args'; [|cbn in len; discriminate len]. cbn in e. apply neq. congruence. }
-    destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst.
+    destruct (template_masked_compare universes i ui ui') as [[|]|] eqn:inst.
     + exists true. split; [unfold Untyped.pure; apply returns_ret|reflexivity].
     + exists false. split; [unfold Untyped.pure; apply returns_ret|].
-      intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & cmp & _). exfalso.
+      intro premise. destruct (shapeY premise) as (ui2 & args' & _ & e & len & cmp & _).
       destruct args'; [|cbn in len; discriminate len]. cbn in e.
-      assert (e' : ui' = ui2) by congruence. subst ui2.
-      rewrite (instance_complete _ _ cmp) in inst. discriminate inst.
-    + rewrite template_universes_instance_eqb in inst. discriminate inst.
-  - (* An applied constructor. *)
-    destruct (trans Y) eqn:eY; cbv beta iota.
+      assert (e' : ui' = ui2) by congruence. subst ui2. congruence.
+    + destruct (TemplateConversionGlobalPositive.template_masked_compare_some (Σ := Σ) i ui ui') as [b accepted].
+      rewrite accepted in inst. discriminate inst.
+  - destruct (trans Y) eqn:eY; cbv beta iota.
     all: try (cbn in plainY; discriminate plainY).
     all: try (exists false; split; [unfold Untyped.pure; apply returns_ret|];
       intro premise; destruct (shapeY premise) as (ui' & args' & _ & e & len & _); exfalso;
       destruct args'; [cbn in len; discriminate len|cbn in e; congruence]).
     match type of eY with _ = T.tApp ?h ?l => rename h into g; rename l into ys end.
-    assert (shapeG : (∑ ui' args', (Y = tConstruct i k ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-        All2 (fun x y => ∑ A, convSpec0 typing Σ Γ  x y A) (a :: args) args') ->
+    assert (shapeG : construct_positive Γ i k ui (a :: args) Y mdecl idecl ->
       ∑ ui' args', (Y = tConstruct i k ui' args') × (g = T.tConstruct i k ui') × (ys = map trans args') ×
-        (#|a :: args| = #|args'|) × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-        All2 (fun x y => ∑ A, convSpec0 typing Σ (Γ ,,, [])  (lift0 #|@nil context_decl| x) (lift0 #|@nil context_decl| y) A)
-          (a :: args) args').
+        (#|a :: args| = #|args'|) × (template_masked_compare universes i ui ui' = Some true) ×
+        match ind_var i mdecl idecl with
+        | None => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A) (a :: args) args'
+        | Some _ => All2 (fun x y => ∑ A, convSpec0 typing Σ Γ x y A)
+            (skipn mdecl.(ind_npars) (a :: args)) (skipn mdecl.(ind_npars) args')
+        end).
     { intro premise. destruct (shapeY premise) as (ui' & args' & eYc & e & len & cmp & pairs).
       assert (eY' : T.mkApps (T.tConstruct i k ui') (map trans args') = T.tApp g ys) by congruence.
       destruct (template_mkApps_construct_inv _ _ _ _ _ _ eY') as [-> [-> _]].
@@ -304,24 +404,41 @@ Proof.
       intro premise; destruct (shapeG premise) as (ui' & args' & _ & e & _); discriminate e).
     match goal with |- context [eqb i ?b] => rename b into ind' end.
     match goal with |- context [Nat.eqb k ?b] => rename b into k' end.
-    match goal with |- context [template_instance_compare _ ui ?b] => rename b into ui' end.
+    match goal with |- context [template_masked_compare _ _ ui ?b] => rename b into ui' end.
     destruct (eqb_spec i ind') as [<-|neq]; cbv beta iota.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). exfalso. apply neq. congruence. }
     destruct (Nat.eqb_spec k k') as [<-|neq]; cbv beta iota.
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _). exfalso. apply neq. congruence. }
-    destruct (universes.(template_instance_compare) ui ui') as [[|]|] eqn:inst; cbv beta iota.
-    3:{ rewrite template_universes_instance_eqb in inst. discriminate inst. }
+    destruct (template_masked_compare universes i ui ui') as [[|]|] eqn:inst; cbv beta iota.
+    3:{ destruct (TemplateConversionGlobalPositive.template_masked_compare_some (Σ := Σ) i ui ui') as [b accepted].
+        rewrite accepted in inst. discriminate inst. }
     2:{ exists false. split; [unfold Untyped.pure; apply returns_ret|].
         intro premise. destruct (shapeG premise) as (ui2 & args' & _ & e & _ & _ & cmp & _).
-        assert (e' : ui' = ui2) by congruence. subst ui2.
-        rewrite (instance_complete _ _ cmp) in inst. discriminate inst. }
-    apply template_constraint_instance_accepts in inst.
+        assert (e' : ui' = ui2) by congruence. subst ui2. congruence. }
     destruct (template_trans_constructor_inv wfΣ hInj hNorm typedY ltac:(rewrite eY; reflexivity)) as [args' [-> eargs]].
     destruct (inversion_tConstruct (wfΣ := wfΣ) typedY) as [mdecl2 [idecl2 [cdecl2 [_ [declared2 [consistent' walkR]]]]]].
     destruct (declared_constructor_inj (declared_constructor_to_gen (wfΣ := wfΣ) declared2)
-      (declared_constructor_to_gen (wfΣ := wfΣ) declared)) as [<- [<- ->]].
+      (declared_constructor_to_gen (wfΣ := wfΣ) declared)) as [sameMD [sameID sameCD]].
+    subst mdecl2 idecl2 cdecl2.
+    destruct (ind_var i mdecl idecl) as [v|] eqn:variance.
+    { pose proof (nonrecord := ind_movable_no_eta _ _ _ (PCUICChainCollapse.ind_var_movable _ _ _ _ variance).1).
+      destruct (movable_construct_args_normalization wfΣ hInj hHeads hNorm hComparison
+        (declarations := declarations) Γ i k ui (a :: args)
+        mdecl idecl cdecl A s declared nonrecord typedX sortedA nonproof) as [[nL deepL]].
+      destruct (movable_construct_args_normalization wfΣ hInj hHeads hNorm hComparison
+        (declarations := declarations) Γ i k ui' args'
+        mdecl idecl cdecl A s declared nonrecord typedY sortedA nonproof) as [[nR deepR]].
+      destruct (movable_construct_arguments_complete wfΣ hInj hHeads hNorm hComparison bound ih
+        Γ i k ui ui' (a :: args) args' mdecl idecl cdecl v A nL nR
+        declared variance consistent consistent' typedX typedY deepL deepR certs)
+        as [answer [run complete]].
+      exists answer. rewrite <- eargs. split; [exact run|].
+      intro premise. destruct (shapeG premise) as (ui2 & args2 & e & _ & _ & _ & _ & pairs).
+      injection e as <- <-. exact (complete pairs). }
+    apply (proj1 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_none
+      wfΣ i mdecl idecl ui ui' (proj1 declared) variance)) in inst.
     pose proof (look := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 (proj1 declared))).
     unfold cstr_telescope in walkR. rewrite <- subst_instance_app_ctx in walkR.
     pose proof (walkR' := ctx_inst_instances (wfΣ := wfΣ) look consistent' consistent
@@ -336,9 +453,10 @@ Proof.
       as [answer [walk correct]].
     exists answer. rewrite <- eargs. split; [exact walk|].
     intro premise. destruct (shapeG premise) as (ui2 & args2 & e & _ & _ & _ & _ & pairs).
-    injection e as _ <-. exact (correct pairs).
+    injection e as <- <-. apply correct.
+    eapply All2_impl; [exact pairs|]. intros x y [T converted].
+    exists T. cbn [List.length]. rewrite !lift0_id. exact converted.
 Qed.
-
 (** A cofixpoint spine is never a syntactic inductive or constructor node. *)
 Ltac refute_cofix_spine :=
   exfalso;
@@ -391,14 +509,13 @@ Proof.
   intros e c. exists answer. split; [exact (exec_neutral _ _ _ _ (neutral_graph _ _ _ _ e))|exact c].
 Qed.
 
-Lemma top_ind_complete i H ind ui args : i.(hi_t) = tInd ind ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
+Lemma ind_head_bounds (i : head_input (Σ := Σ) (declarations := declarations)) ind ui args
+ (et : i.(hi_t) = tInd ind ui args) :
+ All (fun x => ∑ A nA s0 m, C.deep_normal Σ i.(hi_Γ) x m A nA s0 ×
+   nf_core_size m < nf_core_size i.(hi_n)) args.
 Proof.
-  intros et plain convH sortedH normalH notProd nonrecord.
-  pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). pose proof (stop' := i.(hi_whnf')).
-  pose proof (ih := i.(hi_ih)).
-  destruct (top_node i H convH sortedH normalH) as (n & nH & s & node & sizes & relevant).
-  rewrite et in left, node |- *.
-  destruct (ind_sorted left) as [r sortedT].
+ pose proof (left := i.(hi_left)). pose proof (node := i.(hi_certT)).
+ rewrite et in left, node. destruct (ind_sorted left) as [r sortedT].
   unfold C.deep_normal_whnf in node. depelim node.
   all: try refute_prim_type_node.
   all: try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
@@ -427,20 +544,94 @@ Proof.
   match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ =>
     pose proof (certs := args_certificates _ h _ _ _ _ eq_refl) end;
   match goal with h : declared_inductive _ _ _ _ |- _ => rename h into declared end;
-  cbn [nf_core_size] in sizes;
-  assert (bounded : All (fun x => ∑ A nA s0 m, C.deep_normal Σ i.(hi_Γ) x m A nA s0 × nf_core_size m < nf_core_size i.(hi_n)) args)
-    by (eapply All_impl; [exact certs|]; intros x (A0 & nA0 & s1 & m & cx & lt); exists A0, nA0, s1, m; split; [exact cx|lia]);
-  destruct (ind_complete (nf_core_size i.(hi_n)) ih _ ind ui args _ _ _ _ _ declared left right stop' bounded)
-    as [answer [execI correct]];
-  rewrite <- et; apply (head_answer_of_step i answer); [rewrite et; exact execI|];
-  intros [converted]; rewrite et in converted; apply correct;
-  pose proof (convS := conversion_retype wfΣ converted sortedT);
-  destruct (conv_typing wfΣ _  _ _ _ convS) as [_ typedU];
-  destruct (type_ctor_inj_ind_left hInj _  ind ui args _ r r r (C.dn_whnf_ind _ _ _ _ _) stop' sortedT typedU convS)
-    as (ui' & args' & mdecl' & idecl' & -> & declared' & _ & _ & cmp & walk);
-  destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
-    (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-];
-  exists ui', args'; split; [reflexivity|split; [exact cmp|exact walk]]).
+  eapply All_impl; [exact certs|]; intros x (A0 & nA0 & s1 & m & cx & lt);
+  exists A0, nA0, s1, m; split; [exact cx|];
+  match goal with e : hi_n ?input = _ |- _ => rewrite e end;
+  cbn [nf_core_size PCUICNormalForms.nf_up];
+  try match goal with |- context [el_args ?u ?tel ?n] =>
+    pose proof (PCUICNormalCoreSize.nf_core_size_el_args_le u tel n) end;
+  lia).
+Qed.
+
+Lemma top_movable_complete (i : head_input (Σ := Σ) (declarations := declarations)) :
+ movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+ exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+   (trans i.(hi_t)) (trans i.(hi_u))) (Some true).
+Proof.
+ intros [(ind & u & u' & args & args' & md & id & v & et & eu & declared & variance & cmp & walk) [related]].
+ pose proof (bounded := ind_head_bounds i ind u args et).
+ pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)). rewrite et in left. rewrite eu in right.
+ destruct (ind_sorted left) as [sL sortedL]. destruct (ind_sorted right) as [sR sortedR].
+ rewrite et, eu in related.
+ pose proof (neutralRun := ind_movable_accepted (nf_core_size i.(hi_n)) i.(hi_ih)
+   _ ind u u' args args' md id v sL sR declared variance sortedL sortedR bounded related).
+ destruct (infer_total wfΣ hInj hHeads hNorm hComparison translated _ _ _ sortedL)
+   as [t1 [X [[[_ typedX] raisedX] inferG]]].
+ destruct (annotated_typing_boundary (wfΣ := wfΣ) typedX) as [sX sortedX].
+ destruct (type_head_total wfΣ hInj hHeads hNorm hComparison translated _ X sX sortedX)
+   as [H [[convXH whnfH] whnfG]].
+ destruct (conv_typing wfΣ _ _ _ _ convXH) as [_ sortedH].
+ set (Hc := PCUICChainCollapse.lift_core H).
+ destruct (lift_core_whnf _ H whnfH (sorted_not_upA wfΣ hInj hNorm _ _ _ sortedH)) as [whnfHc nuHc].
+ fold Hc in whnfHc, nuHc.
+ destruct (PCUICRaiseJoin.lift_core_typing sortedH) as [sHc sortedHc]. fold Hc in sortedHc.
+ assert (eHc : trans Hc = trans H) by (unfold Hc; destruct H; reflexivity).
+ pose proof (chHX := PCUICConversionChain.chain_cons (sX; conv_Sym _ _ _ _ _ _ convXH)
+   (PCUICConversionChain.chain_nil _ _ _)).
+ destruct (PCUICArityRaise.raise_to_sort wfΣ hNorm hInj (typing_wf_local sortedL)
+   (typing_wf_sort wfΣ sortedL) raisedX) as [a [chXS below]].
+ pose proof (chHS := PCUICConversionChain.chain_trans
+   (PCUICConversionChain.chain_sym (PCUICRaiseJoin.lift_core_chain sortedH))
+   (PCUICConversionChain.chain_trans chHX chXS)).
+ fold Hc in chHS.
+ pose proof (shape := PCUICRaiseJoin.chain_to_sort_head wfΣ hNorm hInj sortedHc whnfHc nuHc chHS).
+ assert (isSort : exists k, Hc = tSort k).
+ { clearbody Hc. destruct Hc; cbn in shape; try discriminate shape; eauto. }
+ destruct isSort as [k eSort].
+ assert (defaultRun : exec (Untyped.head_default declarations (trans_local i.(hi_Γ))
+   (trans (tInd ind u args)) (trans (tInd ind u' args'))) (Some true)).
+ { unfold Untyped.head_default.
+   eapply graph_bind; [exact (graph_infer _ _ _ inferG)|]. cbn beta.
+   eapply graph_bind; [exact (graph_whnf _ _ _ whnfG)|]. cbn beta.
+   rewrite <- eHc, eSort. cbn [trans Untyped.record_projections_of AstUtils.decompose_app].
+   exact (exec_neutral _ _ _ _ (neutral_graph _ _ _ _ neutralRun)). }
+ rewrite et, eu. rewrite !trans_ind_shape in defaultRun |- *.
+ destruct args, args'; cbn [map T.mkApps Untyped.head_step]; exact defaultRun.
+Qed.
+
+Lemma top_ind_complete i H ind ui args : i.(hi_t) = tInd ind ui args -> neutral_case_goal (Σ := Σ) (declarations := declarations) i H.
+Proof.
+ intros et plain convH sortedH normalH notProd nonrecord.
+ pose proof (left := i.(hi_left)). pose proof (right := i.(hi_right)).
+ rewrite et in left. destruct (ind_sorted left) as [r sortedT].
+ destruct (inversion_tInd left) as [md [id [_ [declared _]]]].
+ pose proof (bounded := ind_head_bounds i ind ui args et).
+ destruct (ind_complete (nf_core_size i.(hi_n)) i.(hi_ih) _ ind ui args _ _ _ _ _
+   declared left right i.(hi_whnf') bounded) as [answer [execI correct]].
+ apply (head_answer_of_step i answer); [rewrite et; exact execI|].
+ intros [converted]. rewrite et in converted.
+ pose proof (convS := conversion_retype wfΣ converted sortedT).
+ destruct (conv_typing wfΣ _ _ _ _ convS) as [_ typedU].
+ destruct (type_ctor_inj_ind_left hInj _ _ _ _ _ _ _ _
+   ltac:(apply C.dn_whnf_ind) i.(hi_whnf') sortedT typedU convS)
+   as [exactNode|movableNode].
+ - destruct exactNode as (ui' & args' & md' & id' & shape & declared' & _ & _ & cmp & walk).
+   destruct (declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) declared')
+     (declared_inductive_to_gen (wfΣ := wfΣ) declared)) as [<- <-].
+   apply correct. exists ui', args'. repeat split; assumption.
+ - destruct movableNode as (ui' & args' & md' & id' & v & declared' & variance & _ & _ & cmp & walk & shape).
+   destruct shape as [shape|(sb & sb' & shape)].
+   + rewrite shape in typedU, convS, execI.
+     pose proof (accepted := ind_movable_accepted (nf_core_size i.(hi_n)) i.(hi_ih) _ ind ui ui'
+       args args' md' id' v r r declared' variance sortedT typedU bounded
+       (PCUICConversionChain.chain_cons (r; convS) (PCUICConversionChain.chain_nil _ _ _))).
+     assert (same : Some answer = Some true) by
+       (eapply (@orec_graph_functional untyped_request untyped_response body
+          (untyped_neutral (trans_local i.(hi_Γ)) (trans (tInd ind ui args))
+            (trans (tInd ind ui' args'))) _ _ _);
+        [eapply orec_returns_graph; exact execI|eapply orec_returns_graph; exact accepted]).
+     congruence.
+   + pose proof (notLift := i.(hi_nu')). rewrite shape in notLift. exact (False_rect _ notLift).
 Qed.
 
 Lemma top_construct_complete i H ind k ui args :
@@ -501,16 +692,53 @@ Proof.
   all: match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ => rename h into certArgsL end.
   all: match goal with h : declared_constructor _ _ _ _ _ |- _ => rename h into declared end.
   all: match goal with h : typing _ _ (tConstruct _ _ _ _) (tInd _ _ _) |- _ => rename h into atIndL end.
-  all: pose proof (certs := args_certificates _ certArgsL _ _ _ _ eq_refl).
+  all: try (match type of atIndL with typing _ _ (tConstruct ?I _ _ _) _ => rename I into ind end).
+  all: match type of atIndL with typing _ _ _ ?A =>
+    match goal with hT : C.certified_derivation _ (C.nj_type_whnf _ A _ _) |- _ =>
+      pose proof (sortedNode := C.deep_type_has_type Σ _ _ _ _
+        (deep_type_whnf_to_type Σ _ _ _ _ normalH hT)) end end.
+  all: clear sortedH; rename sortedNode into sortedH.
+  all: first [
+    match goal with
+    | hv : ind_var ?I ?md ?id = Some ?vr,
+      hT : C.certified_derivation _ (C.nj_type ?Γ (cstr_node_type ?I ?md ?cd ?U ?Args) ?nT ?sT),
+      hd : declared_constructor _ (?I, ?K) ?md ?id ?cd |- _ =>
+      pose proof (certs := movable_constructV_args_bounds wfΣ hInj hNorm Γ I K U Args md id cd vr _ nT sT
+        declared hv certArgsL hT)
+    end
+    | pose proof (certs := args_certificates _ certArgsL _ _ _ _ eq_refl)].
   all: cbn [nf_core_size] in sizes.
   all: assert (bounded : All (fun x => ∑ A nA s0 m, C.deep_normal Σ i.(hi_Γ) x m A nA s0 × nf_core_size m < nf_core_size i.(hi_n)) args)
-    by (eapply All_impl; [exact certs|]; intros x (A0 & nA0 & s1 & m & cx & lt); exists A0, nA0, s1, m; split; [exact cx|lia]).
-  all: destruct (construct_complete (nf_core_size i.(hi_n)) ih _ ind k ui args _ _ _ left right stop' bounded)
+    by (eapply All_impl; [exact certs|]; intros x (A0 & nA0 & s1 & m & cx & lt); exists A0, nA0, s1, m; split; [exact cx|cbn [nf_core_size] in lt; lia]).
+  all: destruct (construct_complete (nf_core_size i.(hi_n)) ih _ ind k ui args i.(hi_u)
+    _ _ _ _ _ declared atIndL typedU sortedH relevant stop' bounded)
     as [answer [execC correct]].
   all: rewrite <- et; apply (head_answer_of_step i answer); [rewrite et; exact execC|].
-  all: intros [converted]; rewrite et in converted; apply correct.
+  all: intros [converted]; rewrite et in converted; apply correct; unfold construct_positive.
   all: pose proof (convH' := conversion_retype wfΣ converted atIndL).
   (* The left node as a normal certificate, compared with a fresh certificate of the right operand. *)
+  all: lazymatch goal with hv : ind_var ?I ?md ?id = Some ?vr,
+    hType : C.certified_derivation _ (C.nj_type _ (cstr_node_type ?I ?md ?cd ?U ?Args) ?nT ?sT) |- _ =>
+    lazymatch type of sortedH with typing _ _ ?H _ =>
+    lazymatch type of certArgsL with C.certified_derivation _ (C.nj_args _ _ _ ?na) =>
+    lazymatch goal with hT : C.certified_derivation _ (C.nj_type_whnf _ H ?nI ?sI) |- _ =>
+    pose proof (sortedS := C.deep_type_has_type Σ _ _ _ _ (deep_type_whnf_to_type Σ _ _ _ _ normalH hT));
+    assert (certL : C.deep_normal Σ i.(hi_Γ) (tConstruct ind k ui args)
+      (nfConstruct ind k (ctor_mask vr ui) (nfCons (nfEl sT nT) (nf_skipn md.(ind_npars) na))) H nI sI)
+    by (unfold C.deep_normal; eapply C.dn_normal_red with (t' := tConstruct ind k ui args) (A' := H);
+      [eapply C.dn_red_type; [exact sortedS|apply C.dn_red_refl|exact normalH|exact (conv_Refl _ _ _ _ _ sortedS)]
+      |eapply C.dn_red_term; [exact sortedS|exact atIndL|apply C.dn_red_refl|apply C.dn_whnf_construct|
+        exact (conv_Refl _ _ _ _ _ atIndL)]
+      |eapply C.dn_normal_constructV; eassumption
+      |exact relevant]);
+    destruct (movable_constructV_positive wfΣ hInj hNorm hComparison i.(hi_Γ) ind k ui args md id cd vr na nT sT H nI sI i.(hi_u)
+      declared hv certArgsL certL typedU sortedH relevant stop' convH') as (uR & argsR & shapeR & cmpR & fieldsR);
+    exists uR, argsR; split; [exact shapeR|]; split;
+    [apply (proj2 (TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries.template_masked_some
+       wfΣ ind md id vr ui uR (proj1 declared) hv)); exact (masked_instance_cmp_eqb _ _ _ cmpR)
+    |rewrite hv; exact fieldsR]
+    end end end
+  | _ => idtac end.
   all: idtac; match type of sortedH with typing _ _ ?H _ =>
     match type of certArgsL with C.certified_derivation _ (C.nj_args _ _ _ ?na) =>
     match goal with hT : C.certified_derivation _ (C.nj_type_whnf _ H ?nI ?sI) |- _ =>
@@ -547,10 +775,21 @@ Proof.
   all: idtac; match goal with h : C.certified_derivation _ (C.nj_args _ _ _ _) |- _ => rename h into certArgsR end.
   all: idtac; match goal with h : nfConstruct _ _ _ _ = nfConstruct _ _ _ _ |- _ => injection h as ek eInst eArgs end.
   all: subst.
+  all: try (exfalso; match goal with
+    hn : ind_var ?I ?mdL ?idL = None,
+    hs : ind_var ?I ?mdR ?idR = Some _,
+    dl : declared_constructor _ (?I, ?K) ?mdL ?idL ?cdL,
+    dr : declared_constructor _ (?I, ?K) ?mdR ?idR ?cdR |- _ =>
+    destruct (declared_constructor_inj
+      (declared_constructor_to_gen (wfΣ := wfΣ) dl)
+      (declared_constructor_to_gen (wfΣ := wfΣ) dr)) as [em [ei ec]];
+    subst; congruence end).
   all: idtac; match goal with h : _ = tConstruct _ _ ?u ?a |- _ => exists u, a; split; [exact h|] end.
   all: split;
-  [ match goal with |- cmp_universe_instance _ ?w ?v => change (cmp_universe_instance (eq_universe Σ) w v) end;
-    exact (proj1 (normal_instance_eqb_spec _ _ _) eqbInst) |].
+  [ eapply ind_exact_masked; [exact (proj1 declared)|
+      exact (PCUICBranchInstantiation.constructor_instance_consistent (wfΣ := wfΣ) declared atIndL)|
+      exact (proj1 (normal_instance_eqb_spec _ _ _) eqbInst)] |].
+  all: match goal with hv : ind_var _ _ _ = None |- _ => rewrite hv end.
   all: pose proof (pairs := deep_args_sound_pairwise Σ _ _ _ _ _ _ _ _ certArgsL certArgsR eqbArgs
     (normal_derivation_comparison_sound wfΣ hNorm hInj _ certArgsL)).
   all: destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [? [? [? [_ [_ [_ walkL]]]]]].
@@ -825,8 +1064,8 @@ Proof.
       - unfold Untyped.and_then. eapply graph_bind; [exact (exec_conv _ _ _ _ graphT)|]. cbv beta iota.
         unfold Untyped.pure. apply returns_ret.
       - intro h. destruct (premise h) as [_ [cT _]]. discriminate (proj2 correctT (inl (conversion_join wfΣ cT))). }
-  destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-    wfΣ hInj hHeads hNorm hComparison (proj1 correctT eq_refl) hty hty0) as [chT].
+  destruct (proj1 correctT eq_refl _ _ hty hty0
+    (inl (inr (_; _; (eq_refl, eq_refl))))) as [chT].
   destruct (ih (utask_values Γ a.(array_default) a'.(array_default) a.(array_type) a'.(array_type)
       (sType a.(array_universe)) (sType a'.(array_universe)) mD nD certD) ltD hdef hdef0 hty hty0
       (inl chT)) as [bD [graphD correctD]].
@@ -971,7 +1210,7 @@ Proof.
 Qed.
 
 Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations) :=
-  {| top_ind := top_ind_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete;
+  {| top_ind := top_ind_complete; top_movable := top_movable_complete; top_construct := top_construct_complete; top_cofix := top_cofix_complete;
      top_prim := top_prim_complete |}.
 
 (** Completeness of the untyped checker. *)

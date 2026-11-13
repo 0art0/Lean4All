@@ -152,8 +152,9 @@ Definition inverted_set (n : nat) (e : seq_set 0 n) : nat :=
 Unset Definitional UIP.
 MetaRocq Quote Recursively Definition quoted_inverted_set := inverted_set.
 
-(** A Stdlib arithmetic closure used as a rejection regression. The
-    manifest below records the expected result for the complete environment. *)
+(** A Stdlib arithmetic closure covering equality at irrelevant universe
+    instances. Its [f_equal_nat] declaration requires masked comparison of
+    [eq]; exact instance comparison rejects this valid closure. *)
 MetaRocq Quote Recursively Definition quoted_stdlib_nat :=
   (Peano.le_n_S, Peano.le_S_n, Peano.plus_n_O, PeanoNat.Nat.lt_irrefl,
    PeanoNat.Nat.le_trans).
@@ -285,8 +286,9 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
    (* The other flags: no SProp, respectively no Prop *)
    ("inverted_with_prop", prop, REJECT, quoted_inverted_set.1);
    ("logic_with_sprop", sprop, REJECT, quoted_logic.1);
-   (* Rejected Stdlib closure and malformed environments *)
-   ("stdlib_nat", prop, REJECT, quoted_stdlib_nat.1);
+   (* Stdlib equality across irrelevant universe instances. *)
+   ("stdlib_nat", prop, ACCEPT, quoted_stdlib_nat.1);
+   (* Malformed environments *)
    ("bad_ill_typed", sprop, REJECT, env_ill_typed);
    ("bad_unbound", sprop, REJECT, env_unbound);
    ("nested_container", prop, ACCEPT, nested_env_positive);

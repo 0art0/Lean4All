@@ -183,14 +183,14 @@ Definition task_progress (x : untyped_task) : Prop :=
  match x with
  | utask_values Γ t u A A' s s' _ _ _ =>
    typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
-   comparable_types (Σ := Σ) Γ A A' -> value_progress Γ t u A
+   lazy_delta_base_types Σ Γ A A' -> value_progress Γ t u A
  end.
 
 Record untyped_completeness_obligations := {
  obligation_values : forall Γ t u A A' s s' n nA (certL : C.deep_normal Σ Γ t n A nA s),
    (forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) -> task_progress child) ->
    typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
-   comparable_types (Σ := Σ) Γ A A' -> value_progress Γ t u A }.
+   lazy_delta_base_types Σ Γ A A' -> value_progress Γ t u A }.
 
 Theorem untyped_progress (co : untyped_completeness_obligations) : forall x, task_progress x.
 Proof.
@@ -208,7 +208,7 @@ Theorem untyped_engine_complete (co : untyped_completeness_obligations) Γ t u A
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)
-   left right sorted sorted (inl (inl (PCUICConversionChain.chain_nil _ _ _)))) as [answer [derivation [sound complete]]].
+   left right sorted sorted (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [derivation [sound complete]]].
  exists answer. split; [exact (proj1 (computational_pfix_graph_iff body _ _) derivation)|split].
  - intro yes. exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
      wfΣ hInj hHeads hNorm hComparison

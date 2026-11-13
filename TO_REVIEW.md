@@ -14352,6 +14352,127 @@ products (domains and codomains compared as sorts give chains through the
 `inl (inr _)` case) and concludes through `type_chain_convertible`;
 `sort_head_sound` concludes through `convertible_of_joins`.
 
+### 163.9 The lazy delta and delta height layers take the type relation as a parameter (decided, to review, 2026-11-13)
+
+Context. The generic lazy delta files (`TemplateConversionLazyDeltaCompleteness.v`,
+`TemplateConversionDeltaHeightCorrectness.v`) are shared by the typed Template checker and the
+almost untyped checker. They required the pairs of types of compared operands to be
+`comparable_types`. With 163.5 to 163.6 that relation has a third case (arities with Chain
+related domains). The typed Template reference (`TemplateConversionLazyDeltaInferred.v`) only
+compares at a common type or at two sorts, so it cannot be defined in the arity case.
+
+Decision. Both sections take the relation as a parameter, with a map from a base relation:
+
+```
+Definition lazy_delta_base_types {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A B : Type :=
+  PCUICConversionChain.Chain Σ Γ A B + ∑ s s', A = tSort s × B = tSort s'.
+Context ... {related : context -> term -> term -> Type}
+  {related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B}.   (* LazyDeltaCompleteness *)
+Context ... (related : context -> term -> term -> Type)
+  (related_base : forall Γ A B, lazy_delta_base_types Σ Γ A B -> related Γ A B).   (* HeightCorrectness *)
+```
+
+The typed Template side instantiates `related := lazy_delta_base_types Σ`, `related_base := id`
+(its old relation, the two case `comparable_types` before 163.5, written out); the untyped side
+instantiates `related := comparable_types`, `related_base := fun _ _ _ x => inl x`.
+
+Changed statements (old, then new; every occurrence of the type relation premise):
+
+```
+(* LazyDeltaCompleteness, Context reference_defined, and lazy_delta_defined's last premise *)
+old:  comparable_types (Σ := Σ) Γ A B ->        (related : comparable_types (Σ := Σ) Γ A B) :
+new:  related Γ A B ->                          (related_types : related Γ A B) :
+(* record field *)
+old:  pair_types : comparable_types (Σ := Σ) pair_context pair_left_type pair_right_type
+new:  pair_types : related pair_context pair_left_type pair_right_type
+(* HeightCorrectness: the `ready` premise of delta_height_progress, delta_height_common,
+   delta_height_types, and delta_height_progress's last premise *)
+old:  comparable_types (Σ := Σ) Γ A B ->        (related : comparable_types (Σ := Σ) Γ A B) :
+new:  related Γ A B ->                          (relatedAB : related Γ A B) :
+(* LazyDeltaInferred.lazy_delta_inferred_reference_defined, HeightInferred.height_argument_ready *)
+old:  (comparable : comparable_types (Σ := Σ) Γ A B) :     (related : comparable_types (Σ := Σ) Γ A B) :
+new:  (comparable : lazy_delta_base_types Σ Γ A B) :       (related : lazy_delta_base_types Σ Γ A B) :
+```
+
+`delta_height_sound` keeps its text (`untyped_convertible` premise and conclusion); its proof now
+moves the comparable join along the scheduled reductions with
+`UntypedConversionStepSoundness.comparable_join_conversions` (163.8), so the file requires
+`UntypedConversionStepSoundness`. The conclusions of the typed roots
+(`lazy_delta_inferred_common`, `lazy_delta_inferred_types`, `delta_height_inferred_*`,
+`height_lazy_inferred_*`) are unchanged.
+
+Reason. Option 4 (162.7) only moves the untyped checker's guarantee; the typed Template checker
+keeps its old contract, so the shared layer must not force the arity case on it.
+Alternative rejected: proving the typed reference defined at arities (would need a common upper
+arity through `type_UpA`, a new obligation on the typed checker).
+
+### 164 The almost untyped checker's completeness keeps the two case type relation (decided, to review, 2026-11-13)
+
+Context. Option 4 of 162.7 gave `comparable_types` a third (arity) case for
+soundness (163.5, 163.6). The completeness side (`task_progress`,
+`untyped_completeness_obligations`, `progress_of_answer`,
+`comparable_types_sorted`, `obligation_head`, the lazy delta definedness
+lemmas) used `comparable_types` as its precondition. In the arity case a
+completeness statement would have to show `answer = true` from
+`untyped_related`, and the callers (task children, the lazy delta height
+argument, 163.9) only ever produce the two old cases.
+
+Decision. Completeness and definedness keep the relation of `754c84ae3`,
+under the name `lazy_delta_base_types` (the definition of 163.9, moved from
+TemplateConversionLazyDeltaCompleteness.v to UntypedConversionSoundness.v so
+both checkers import it; its body is the old body of `comparable_types`).
+Soundness keeps the three case `comparable_types`; a base pair enters it by
+`inl`.
+
+Old text (UntypedCompleteness.v, `task_progress` and `obligation_values`,
+same change in both):
+```
+   comparable_types (Σ := Σ) Γ A A' -> value_progress Γ t u A
+```
+New text:
+```
+   lazy_delta_base_types Σ Γ A A' -> value_progress Γ t u A
+```
+with
+```
+Definition lazy_delta_base_types {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ A B : Type :=
+  PCUICConversionChain.Chain Σ Γ A B + ∑ s s', A = tSort s × B = tSort s'.
+```
+which is word for word the body `comparable_types` had at `754c84ae3`, so
+these statements are unchanged in meaning against that base. The same
+renaming is applied (not yet compiled, see 164.1) in UntypedCompletenessSteps
+(`progress_of_answer`, `comparable_types_sorted`, `obligation_head`),
+UntypedHeadCompleteness (`comparable_sym`, `hi_comparable`) and
+UntypedLazyDeltaCompleteness (instantiating `related := lazy_delta_base_types Σ`
+and `related_base := fun _ _ _ x => x`).
+
+Reason. The arity case is produced only by the soundness of the join at
+two arity types; no completeness task is created at such a pair.
+
+### 164.1 Open: the untyped completeness has no case for two nodes of a movable block (decided, to review, 2026-11-13)
+
+Not a decision, a record of the blocker met. `chain_lagree` has a third
+constructor `lagree_var` since note 128. In UntypedCompletenessSteps
+`values_complete` (lifted heads, line ~355 and ~371) the case is open: the
+cores are `tInd i u args` and `tInd i u' args'` with
+`cmp_universe_instance_variance` and `ind_args_chain`, and
+`obligation_head`'s completeness premise accepts only
+`∥convSpec0 t u A∥` or two products in a Chain. The same case is missing in
+UntypedHeadCompleteness (169, 201, 659: `chain_lagree`; 182, 664:
+`type_ctor_inj_ind_left`, which returns a sum), UntypedRecordCompleteness 214
+and UntypedGlobalCompleteness 432. Needed: the untyped mirror of the
+Template movable walk (note 162, TemplateConversionSplitMovable.v), with a
+third disjunct in `obligation_head`'s premise for two variance related
+inductive nodes. Proposed text of the premise:
+```
+     ((∥ convSpec0 typing Σ Γ  t u A ∥ +
+       (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥) +
+       (∑ i u0 u1 args args' mdecl idecl v, t = tInd i u0 args × u = tInd i u1 args' ×
+          declared_inductive Σ i mdecl idecl × ind_var i mdecl idecl = Some v ×
+          cmp_universe_instance_variance (eq_universe Σ) v u0 u1 ×
+          ind_args_chain Σ Γ mdecl idecl u0 u1 args args')) -> answer = true)
+```
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.
@@ -14479,3 +14600,45 @@ uniformity comparison.
   Unrestricted speculative reduction remains open under the present
   normalization assumptions (see old plan step 4 above).
 - General nested set-model completion unfinished.
+
+## 165. Untyped movable-node completeness: proof architecture
+
+The public soundness contract keeps the three cases introduced in 163.6;
+ordinary completeness and definedness continue to use `lazy_delta_base_types`.
+Movable arity arguments are compared using final-sort-raised witnesses with the
+same Template erasure. Their assigned products are related by a domain Chain,
+and their pointwise argument goal supplies conversion of the raised witnesses.
+This reduces the new argument task to the existing completeness hypothesis.
+
+The private movable-head witness retains an actual node Chain alongside
+`var_nodes`. The Chain supplies agreement after weakening under a fresh binder.
+Bare argument agreement in the original context would be insufficient: its
+arity clause can be vacuous when the domain has no inhabitants in that context.
+
+`nf_core_size` now descends through `nfIndV`, `nfEl` and `nfElFam`. Lambda cost
+counts the body; the lambda and eta comparison cases do not visit its annotation
+normal forms. Consequently `el_arg` and `el_args` do not decrease this measure,
+and the argument bounds retained in movable node certificates suffice for the
+raised-witness comparisons. Existing comparison and Chain size-invariance
+statements are preserved. This changes the termination proof without adding a
+normalization hypothesis.
+
+Movable constructor comparison obtains its parameter agreement from common
+result typing. Its positive premise requires conversions of the remaining
+fields. V certificates retain the normalized result family and the remaining
+fields, so parameter bounds are recovered through the encoded result family.
+Nonmovable constructors continue to use full instance and argument comparison.
+
+The helper modules separate arity joins, normalization/measure facts, entry
+comparison, inductive walks and constructor fields. `TemplateMovableMaskTests`
+checks 44 metadata and comparison-dispatch examples, including pending arity
+mask suppression. These declaration-data tests do not establish end-to-end
+acceptance of the fixtures by the environment checker. Four additional CoreSize
+regressions cover the termination-measure boundaries.
+
+The positivity traversal uses a separate full rank, `nested_positive_size`: it
+visits lambda annotations that conversion ignores. Its comparison and Chain
+invariance lemmas therefore accompany the full rank rather than borrowing the
+conversion measure. Movable telescope bounds track the preceding sort entries;
+an arity parameter's domain refers to one of those retained entries. This keeps
+annotation traversal accounted for despite the compressed `nfElFam` encoding.

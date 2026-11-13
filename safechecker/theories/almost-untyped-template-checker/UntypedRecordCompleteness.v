@@ -139,7 +139,7 @@ Proof.
      destruct (ih (utask_values Γ x y A (subst0 σ' T) s sd m nA cert) lt typedA ty sortedA rightType
        (inl chA)) as [answer [graphC [sound complete']]].
      destruct answer.
-     * destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+     * destruct (untyped_convertible_conversion
          wfΣ hInj hHeads hNorm hComparison (sound eq_refl) typedA ty chA) as [convA].
        pose proof (convT := conversion_retype wfΣ convA tx).
        pose proof (retyped := type_Conv _ _ _ _ _ _ ty leftType (conv_Sym typing Σ _  _ _ _ types)).
@@ -220,8 +220,10 @@ Proof.
    - exfalso. subst A A2.
      destruct (type_ctor_inj_ind_left hInj Γ  ind inst args (tSort s0) s s s
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI sorted
-       (conv_Sym _ _ _  _ _ _ convI)) as (? & ? & ? & ? & shape & _).
-     discriminate shape. }
+       (conv_Sym _ _ _  _ _ _ convI)) as [agreement|agreement].
+     + destruct agreement as (? & ? & ? & ? & shape & _). discriminate shape.
+     + destruct agreement as (? & ? & ? & ? & ? & _ & _ & _ & _ & _ & _ & [shape|(? & ? & shape)]);
+         discriminate shape. }
  (* The reduced left operand, normalised at the inductive. *)
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t _ s leftI sortedI) as [nI [n2 certF]].
  pose proof (happ := joint_steps_certified_neutral_app wfΣ hNorm hInj hComparison).
@@ -281,13 +283,18 @@ Record untyped_neutral_case_obligations := {
    (forall na sA sB A B, H <> tProd na sA sB A B) ->
    (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
      declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
-   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) }.
+   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u)));
+ neutral_movable : forall (i : head_input (Σ := Σ) (declarations := declarations)),
+   movable_head_related (Σ := Σ) i.(hi_Γ) i.(hi_t) i.(hi_u) ->
+   exec (Untyped.head_step declarations universes (trans_local i.(hi_Γ))
+     (trans i.(hi_t)) (trans i.(hi_u))) (Some true) }.
 
 Definition head_cases_from_neutral (no : untyped_neutral_case_obligations) :
  untyped_head_case_obligations (Σ := Σ) (declarations := declarations) :=
  {| case_record := fun i ind inst args mdecl idecl rmd rid count npars instance =>
       record_complete i ind inst args mdecl idecl rmd rid count npars instance;
-    case_neutral := no.(neutral_case) |}.
+    case_neutral := no.(neutral_case);
+    case_movable := no.(neutral_movable) |}.
 
 Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
  untyped_completeness_obligations (Σ := Σ) (declarations := declarations) :=

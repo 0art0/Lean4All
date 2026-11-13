@@ -366,7 +366,8 @@ Proof.
       destruct (ih _ smaller typeL typeR sortL sortR (inr (_; _; (eq_refl, eq_refl)))) as [answer [graphC correct]].
       destruct answer.
       * pose proof (join := proj1 correct eq_refl).
-        destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain wfΣ hInj hHeads hNorm hComparison join typeL typeR) as [ch].
+        destruct (join _ _ typeL typeR
+          (inl (inr (_; _; (eq_refl, eq_refl))))) as [ch].
         destruct (IH es typedL typedR certs) as [answer [graphRest [soundRest correctRest]]].
         exists answer. split; [|split].
         -- unfold Untyped.and_then. exact (graph_bind _ _ _ _ (exec_conv _ _ _ _ graphC) graphRest).
@@ -642,11 +643,13 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound Γ Z W
+      * pose proof (headsRelated := neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) (not_up_unlifted _ nuZ)
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           ltac:(revert nuZ nonappZ; generalize Z; intros z0 nu0 na0; unfold UntypedSpineNormal.plain; destruct z0; first [discriminate na0|exact nu0|exact I])
-          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
+          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)).
+        destruct (neutral_ordinary_head wfΣ hInj hNorm typedX' ltac:(discriminate)
+          ltac:(destruct Z; first [exact nuZ|exact I]) globalZ headsRelated
           _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hHeads hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           (All_impl certs (fun x => spine_certificate_weaken _ _ _ x small)) len (_; headsConv))
@@ -693,6 +696,7 @@ Proof.
         [exact (spine_arg_certificates _ hs _ _ _ _ _ _ eq_refl)|exact (mfix_certificates _ hm _ _ _ _ eq_refl)]] end.
   Local Ltac cofix_node_refute :=
     try discriminate;
+    try nf_up_absurd;
     try refute_prim_type_node;
     try (exfalso; match goal with h : C.certified_derivation _ (C.nj_neutral _ _ _ _ _) |- _ =>
       pose proof (q := normal_derivation_neutral_nf Σ _ h); cbn in q; discriminate q end).
@@ -842,11 +846,13 @@ Proof.
       as [len|len]; cbv beta iota.
     + rewrite !length_map in len.
       destruct b.
-      * destruct (neutral_answer_sound Γ Z W
+      * pose proof (headsRelated := neutral_answer_sound Γ Z W
           (neutral_graph _ _ _ _ execHead) (not_up_unlifted _ nuZ)
           ltac:(destruct bargs as [|b0 bs0]; [cbn in len; lia|exact (spine_head_not_up wfΣ hInj hNorm _ _ _ _ _ typedY')])
           ltac:(revert nuZ nonappZ; generalize Z; intros z0 nu0 na0; unfold UntypedSpineNormal.plain; destruct z0; first [discriminate na0|exact nu0|exact I])
-          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)
+          ltac:(pose proof (pw := spine_head_plain _ spY eY0); rewrite spineY in pw; exact pw)).
+        destruct (neutral_ordinary_head wfΣ hInj hNorm typedX' ltac:(discriminate)
+          ltac:(destruct Z; first [exact nuZ|exact I]) globalZ headsRelated
           _ _ typedZ typedW) as [headsConv].
         destruct (spine_walk wfΣ hInj hHeads hNorm hComparison bound ih Γ Δ wfExtended (a :: args) bargs Z W _ _ typedX' typedY'
           certs len (_; headsConv))

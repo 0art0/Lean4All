@@ -256,6 +256,7 @@ Proof.
    + apply conv_Refl. exact(loop_P _ localenv_nil).
  - apply C.dn_type_ind with(mdecl:=cycle_block cycle_P_body)(idecl:=cycle_P_body).
    + split;[left;reflexivity|reflexivity].
+   + unfold ind_var. destruct (ind_movable cycle_P (cycle_block cycle_P_body) cycle_P_body);reflexivity.
    + exact(loop_P _ localenv_nil).
    + reflexivity.
    + constructor.
