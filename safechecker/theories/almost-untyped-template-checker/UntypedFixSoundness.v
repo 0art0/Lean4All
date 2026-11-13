@@ -103,8 +103,7 @@ Proof.
    cbn [andb] in check. apply under_conv_true in check. cbn [sound_request] in check.
    apply Nat.eqb_eq in rargs. apply ReflectEq.eqb_eq in names.
    destruct (def_type_typing (sq onTypeL)) as [typeL]. destruct (def_type_typing (sq onTypeR)) as [typeR].
-   pose proof (join := check eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ typeL typeR (inr (_; _; (eq_refl, eq_refl)))).
-   destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain wfΣ hInj hHeads hNorm hComparison join typeL typeR) as [ch].
+   destruct (check eq_refl Γ _ _ eq_refl eq_refl eq_refl _ _ typeL typeR (inl (inr (_; _; (eq_refl, eq_refl))))) as [ch].
    apply sq. constructor; [|exact tail].
    exact (rargs, (ch, (names, PCUICChainCollapse.chain_sort_relevance wfΣ hNorm hInj ch typeL typeR))).
 Qed.

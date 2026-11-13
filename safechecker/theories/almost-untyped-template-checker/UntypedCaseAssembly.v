@@ -153,9 +153,7 @@ Proof.
  { refine (returns eq_refl _ _ _ _ eq_refl eq_refl). unfold trans_local, app_context. symmetry. apply map_app. }
  (* the returns are chain related, hence convertible once raised to the
     supremum of their sorts (as in [PCUICComputationalNormalComparison]) *)
- pose proof (joinRet := returnsConv _ _ hret hretL (inr (_; _; (eq_refl, eq_refl)))).
- destruct (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain
-   wfΣ hInj hHeads hNorm hComparison joinRet hret hretL) as [chRet].
+ destruct (returnsConv _ _ hret hretL (inl (inr (_; _; (eq_refl, eq_refl))))) as [chRet].
  destruct (PCUICSafeConversionElChains.chain_upper_conversion wfΣ hNorm hInj hComparison chRet hret hretL)
    as [[cmin [lcL lcR]] hupper].
  set (U := Sort.sup p0.(psort) p1.(psort)).

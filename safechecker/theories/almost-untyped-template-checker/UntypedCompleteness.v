@@ -177,7 +177,7 @@ Class untyped_execution_correct := {
 
 Definition value_progress Γ t u (A : term) : Prop :=
  exists answer, graph body (untyped_conv (trans_local Γ) (trans t) (trans u)) (Some answer) /\
-   (answer = true -> TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u) /\ (untyped_related Γ t u -> answer = true).
+   (answer = true -> untyped_convertible (Σ := Σ) Γ t u) /\ (untyped_related Γ t u -> answer = true).
 
 Definition task_progress (x : untyped_task) : Prop :=
  match x with
@@ -208,10 +208,11 @@ Theorem untyped_engine_complete (co : untyped_completeness_obligations) Γ t u A
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)
-   left right sorted sorted (inl (PCUICConversionChain.chain_nil _ _ _))) as [answer [derivation [sound complete]]].
+   left right sorted sorted (inl (inl (PCUICConversionChain.chain_nil _ _ _)))) as [answer [derivation [sound complete]]].
  exists answer. split; [exact (proj1 (computational_pfix_graph_iff body _ _) derivation)|split].
  - intro yes. exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
-     wfΣ hInj hHeads hNorm hComparison (sound yes) left right (PCUICConversionChain.chain_nil _ _ _)).
+     wfΣ hInj hHeads hNorm hComparison
+     (sound yes A A left right (inl (inl (PCUICConversionChain.chain_nil _ _ _)))) left right (PCUICConversionChain.chain_nil _ _ _)).
  - intros [conv]. apply complete. left. exact (conversion_join wfΣ conv).
 Qed.
 End Completeness.

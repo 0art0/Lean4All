@@ -13831,6 +13831,440 @@ both premises.  The reason: the computed head may be another node of a
 movable block under a lift, at which the scrutinee is not typed; a block
 with projections is never movable, so the case does not arise.
 
+### 162.7 STOP: the almost untyped checker at a movable node (decided, to review, 2026-11-13) (RULED 2026-11-13: option 4)
+
+Ruling (user, 2026-11-13): "go with option 4"
+
+Work on the almost untyped checker stopped here; nothing below is
+implemented. Status: `UntypedRecordSoundness.v` is repaired (commit
+`5020a37a1`); `UntypedNeutralSoundness.v` is repaired up to `up_not_ind`
+(uncommitted, the file does not compile) and fails at
+`global_application_sound` (line 456), the inductive head case.
+
+The handoff commit `d82ad43aa` made the head test of this checker masked
+(`global_heads` and `neutral_step` in `UntypedConversion.v` call
+`template_masked_compare`), as in the split checker. Its soundness roots
+(`untyped_reference_checker_sound`, `untyped_checker_sound`, and through
+the obligations `untyped_sound`) conclude `untyped_convertible Γ t u`: for
+ANY two typings `t : A`, `u : B` with `A`, `B` both sorts or chained, an
+erased join `t =s t' : A`, `u =s u' : B`, `ea t' = ea u'`. Two nodes of a
+movable block at instances that differ at an irrelevant level have types
+`tSort ind_sort@[u]` and `tSort ind_sort@[u']`. A join can only be built
+through a common LOWER node `tInd i w a` (`conv_up_Ind` lowers, a conversion
+at a fixed type cannot raise, and `ea` keeps instances): `w` must satisfy
+`ind_sort@[w] <= ind_sort@[u]`, `ind_sort@[w] <= ind_sort@[u']`, and the
+stripped arguments must be typed at `w`. The PCUIC side never needed this:
+its soundness goes UP to `join_instance u u'` (`conv_Ind_irr_upper`,
+`PCUICErasedRaise.v`), and the split checker compares at one type.
+
+Reasoned counterexample to the soundness root with the masked test (not
+checked by Rocq): block `T@{i} (X : Type@{i}) : Type@{i}` with variance
+`[Irrelevant]`, no constraints, movable; levels `a < c`, `a < d`, `c` and `d`
+unrelated. `T@{c} (tUp (a+1) c (tSort a))` and `T@{d} (tUp (a+1) d (tSort a))`
+erase to the same Template term up to the instance, the masked test accepts
+them, and a join needs a level expression `w` with `a+1 <= w <= c` and
+`w <= d`, which the constraints do not give. With the old, unmasked test the
+completeness root `untyped_reference_complete` fails instead: for `eq`
+(`Prop` sorted, irrelevant level), `eq@{0} nat 0 0` and
+`eq@{1} (tUp 0 1 nat) 0 0` are convertible at `Prop` by `conv_up_refl` and
+`conv_up_Ind`, and the unmasked test rejects them.
+
+So no change of the head test alone keeps both roots: soundness at two types
+needs a common lower instance read off the stripped arguments (the lemma
+planned as item (a) of the S2 analysis, never written, and doubted in
+general for constrained or phantom levels, NOTES 1222), plus a lowering of
+the arguments the checker accepted only up to joins; for constructor nodes
+at two types also a term lift (`tUpA`) of a constructor node. Options, for
+your decision:
+
+1. restrict the soundness root of this checker to a type relation that
+   excludes two different sorts (for example `Chain` only, dropping the
+   "both sorts" disjunct of `comparable_types`): a change of a root
+   statement, so not done;
+2. a typed step in this checker at a masked node (infer the two node sorts,
+   accept masked instances only when the sorts are equal and one instance is
+   below the other at every irrelevant position): sound with the lower node
+   as the join, but incomplete for incomparable instances at one sort
+   (`T@{c}` and `T@{d}` over a stripped argument at `a`, at `Prop`);
+3. prove the common lower instance lemma in general (large, truth open).
+
+Consequence: the rest of the safechecker cannot be made green past this
+point. The lazy delta checkers of the Template side
+(`TemplateConversionLazyDeltaSoundness.v`, `...LazyDeltaCompleteness.v`,
+`...LazyDeltaInferred.v`, `...DeltaHeightCorrectness.v`) import
+`UntypedNeutralSoundness`, and the template typechecker, environment and
+nested checkers sit above them (a build of `TemplateDirectCheck.vo` stops on
+`UntypedNeutralSoundness.v:456`). Option 2 keeps the soundness root but
+breaks `untyped_reference_complete` (at `Prop`, `T@{c} (tUp a c A)` and
+`T@{d} (tUp a d A)` are convertible through the node at `a`, with `c`, `d`
+unrelated); option 1 changes a root; so the work stops for your decision.
+
+## 163. The join of the almost untyped checker goes up at two sorts (decided, to review, 2026-11-13)
+
+Implements the ruling on 162.7 (option 4, proposed by the coordinator: restate
+the join so it goes UP instead of down when the two types are sorts, as the
+PCUIC side does with `conv_Ind_irr_upper` and `join_instance` in
+`PCUICErasedRaise.v`).
+
+163.1 Definitions changed (`UntypedConversionSoundness.v`). Old text:
+
+```
+Definition untyped_convertible Γ t u : Prop :=
+ forall A B, typing Σ Γ t A -> typing Σ Γ u B -> comparable_types Γ A B ->
+ TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
+```
+
+New text:
+
+```
+Definition upper_join Γ t u s s' : Prop :=
+ forall U, wf_sort Σ U ->
+ leq_sort (global_ext_constraints Σ) s U -> leq_sort (global_ext_constraints Σ) s' U ->
+ ∥ ∑ t' u', convSpec0 typing Σ Γ (tUp s U t) t' (tSort U) ×
+   convSpec0 typing Σ Γ (tUp s' U u) u' (tSort U) × (ea t' = ea u') ∥.
+
+Definition comparable_join Γ t u A B (c : comparable_types Γ A B) : Prop :=
+ match c with
+ | inl _ => TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u
+ | inr (s; s'; _) => upper_join Γ t u s s'
+ end.
+
+Definition untyped_convertible Γ t u : Prop :=
+ forall A B (left : typing Σ Γ t A) (right : typing Σ Γ u B) (c : comparable_types Γ A B),
+ comparable_join Γ t u A B c.
+```
+
+`comparable_types` itself is unchanged (`Chain Σ Γ A B + ∑ s s', A = tSort s × B = tSort s'`).
+In the `Chain` case the conclusion is word for word the old one. In the
+"both sorts" case the old conclusion implies the new one (wrap both sides of
+the old join in `tUp s U` and `tUp s' U` by `conv_Up`; `ea` erases `tUp`), so
+the new definition is weaker, and only there. The upper join is asked at EVERY
+sort `U` above both (not at one chosen sort): this is what `conv_Ind_irr_upper`
+gives, and at `U = s` with `s` and `s'` equal it gives back the downward join
+(`conv_up_refl`), which the product case needs when two products sit at one
+sort over domains at two sorts (for example `Π (x : T@{c} X), P` and
+`Π (x : T@{d} Y), P` at `Prop`).
+
+The property of the neutral requests changes for inductive nodes only. Old text:
+
+```
+Definition neutral_sound Γ' t' u' (r : option bool) : Prop :=
+ r = Some true -> forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
+ spine_plain t -> spine_plain u ->
+ template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u).
+```
+
+New text: the last line becomes `neutral_convertible Γ (strip_up t) (strip_up u)` with
+
+```
+Definition neutral_convertible Γ t u : Prop :=
+ match t with
+ | tInd _ _ _ => untyped_convertible Γ t u
+ | _ => template_heterogeneous_conversion Σ Γ t u
+ end.
+```
+
+Reason: `template_heterogeneous_conversion` (a conversion at the left type for
+ANY two typings) is false for two inductive nodes at instances differing at an
+irrelevant level, whose types `tSort ind_sort@[u]` and `tSort ind_sort@[u']`
+need not be chain related (the counterexample of 162.7); a rigid head that
+is not an inductive node still fixes the type, so nothing changes there.
+Constructor nodes keep the heterogeneous conversion: their parameters are
+compared, so their two types are chain related, and the movable constructor
+rule concludes at the higher type, which retypes along the chain.
+
+The intermediate `value_progress` of the completeness proof (`UntypedCompleteness.v`)
+changes its soundness half from `answer = true -> template_erased_join Σ Γ Γ t u`
+to `answer = true -> untyped_convertible Γ t u`, so that a task at two sorts
+carries the upper join; the `Chain` tasks read the old join back through the `inl` case.
+
+163.2 Roots. No root statement TEXT changes: `untyped_reference_checker_sound`,
+`untyped_checker_sound` (and the non root `untyped_argument_checker_sound`,
+`untyped_height_checker_sound`) still conclude `untyped_convertible (Σ := Σ) Γ t u`,
+and `untyped_sound` still concludes it from `untyped_soundness_obligations`;
+their MEANING changes through 163.1, in the "both sorts" case only. The
+completeness roots (`untyped_reference_complete` in `UntypedCompleteness.v`
+and `UntypedGlobalCompleteness.v`, `untyped_complete`) keep text and meaning.
+
+163.3 Callers. Every use of these roots and definitions outside the
+untyped checker's own proofs reads the `Chain` case only:
+- `untyped_convertible_conversion` (same file) applies the join at `inl ch`
+  and turns it into a conversion at the left type; unchanged.
+- The lazy delta layer of this checker (`UntypedLazyDeltaSoundness.v`) passes
+  joins along (`delta_height_sound` of `TemplateConversionDeltaHeightCorrectness.v`
+  is generic in `untyped_convertible`) and turns them into
+  `lazy_delta_comparison_sound` through `untyped_convertible_conversion`, whose
+  property `lazy_delta_convertible` is a conversion at `Chain` related types.
+- The Template side's lazy delta files (`TemplateConversionLazyDeltaSoundness.v`,
+  `...LazyDeltaCompleteness.v`, `...LazyDeltaInferred.v`) import
+  `UntypedNeutralSoundness` for `neutral_sound` and `neutral_join`; they produce
+  `neutral_sound` only for constant heads (`lazy_delta_constant_heads`,
+  `lazy_delta_application_congruence`), where `neutral_convertible` is the old
+  heterogeneous conversion (a constant application is not an inductive node),
+  and they consume `neutral_join` / `lazy_delta_convertible` at `Chain` types.
+- `TemplateDirectCheck`, the environment and nested checkers, the pipeline and
+  the roundtrip and kernel roots (`check_template_kernel_environment_sound`,
+  `check_template_kernel_environment_complete`, `isconv_template_iff`) reach
+  the untyped checker only through the lazy delta conversion properties above
+  (a conversion at the left type of `Chain` related types); none mentions
+  `untyped_convertible`, `comparable_types` or `neutral_sound` (checked by
+  grep: the only files outside `almost-untyped-template-checker/` naming
+  `untyped_convertible` are `TemplateConversionDeltaHeightCorrectness.v`,
+  generic, and the three Template lazy delta files, `neutral_sound`/`neutral_join` only).
+- Inside the checker the "both sorts" case is consumed at four places, all
+  comparing TYPES: the domain and the codomain of two products
+  (`product_head_sound`, `UntypedConversionStepSoundness.v`), the return types
+  of two matches (`UntypedCaseAssembly.v`), the types of two fixpoints
+  (`UntypedFixSoundness.v`). Each needs a `Chain` between the two types, which
+  the upper join gives (`chain_of_upper`, after
+  `template_erased_join_conversion` at the common upper sort), and the product
+  case rebuilds its own upper join with `conv_up_Prod` and `prod_domain_swap`
+  as `deep_type_el_prod_upper` does on the PCUIC side. No caller needs the
+  downward join at two different sorts.
+
+163.4 The counterexample of 162.7 under the new form (reasoned, not checked by
+Rocq). `T@{c} (tUp (a+1) c (tSort a))` and `T@{d} (tUp (a+1) d (tSort a))`,
+at `tSort c` and `tSort d`: the two types are not chain related (`c`, `d`
+unrelated), so only the "both sorts" case applies, and it asks for every `U`
+with `c <= U`, `d <= U` an erased join of the two lifted nodes at `tSort U`.
+`conv_Ind_irr_upper` gives it with the common node at `join_instance c d = c ⊔ d`:
+the raised arguments are `tUp (a+1) (c ⊔ d) (tSort a)` on both sides, up to
+`conv_up_up`, so they are convertible at the telescope at `c ⊔ d`, and both
+lifted nodes convert to the same term. The old form asked for a node below
+both, at some `w` with `a+1 <= w <= c` and `w <= d`, which does not exist.
+
+163.5 Amendments found while implementing (decided, to review, 2026-11-13).
+These replace the "both sorts" join of 163.1 and add one case to
+`comparable_types`; the roots of 163.2 still keep their TEXT, and their
+meaning changes only in the cases named here.
+
+(a) The "both sorts" join is a chain between the two terms, not an upper join
+asked at every common upper sort. New text of the two definitions (replacing
+the `upper_join` and `comparable_join` of 163.1):
+
+```
+Definition comparable_join Γ t u A B (c : comparable_types Γ A B) : Prop :=
+ match c with
+ | inl (inl _) => TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u
+ | inl (inr _) => ∥ Chain Σ Γ t u ∥
+ | inr (na; sA; sB; D; C; na'; sA'; sB'; D'; C'; _) =>
+     ∥ arity_body Γ na sA sB D C na' sA' sB' D' C' t u ∥
+ end.
+```
+
+Reason: the upper join "for every `U` above `s` and `s'`" is vacuous when no
+sort lies above both (an `SProp` type against a `Type` one), while the four
+consumers of 163.3 need a `Chain` between the two types in every case. Where a
+common upper sort exists the two forms are equivalent: a chain gives the upper
+join at each such `U` (`chain_raise`/`chain_lower` to a chain at `tSort U`, then
+`chain_conversion_at_sort`), and the upper join gives a chain (`chain_of_upper`).
+At equal sorts a chain is the old downward join (`chain_conversion_at_sort`
+one way, `erased_type_chain` the other), so the statement says the same as
+today there. The counterexample of 162.7 is covered: the two nodes are chain
+related through `T@{c ⊔ d}` (`chain_raise`, the step of `conv_Ind_irr_upper`,
+`chain_lower`), as `ind_nodes_goal_chain` (`PCUICSafeConversionElChains.v`) states.
+
+(b) A third comparable case: two arities. Old text:
+
+```
+Definition comparable_types Γ A B : Type :=
+ PCUICConversionChain.Chain Σ Γ A B
+ + (∑ s s', (A = tSort s) * (B = tSort s')).
+```
+
+New text:
+
+```
+Definition comparable_types Γ A B : Type :=
+ (PCUICConversionChain.Chain Σ Γ A B
+  + (∑ s s', (A = tSort s) * (B = tSort s')))
+ + (∑ na sA sB D C na' sA' sB' D' C' l l',
+    (up_core A = tProd na sA sB D C) * (up_core C = tSort l) *
+    (up_core B = tProd na' sA' sB' D' C') * (up_core C' = tSort l') *
+    PCUICConversionChain.Chain Σ Γ D D').
+```
+
+with `arity_body` the definition of `PCUICSafeConversionElChains.v` (a chain of
+the two terms applied to the bound variable, under the left binder). Reason:
+the masked head test lets two nodes of a movable block differ at an irrelevant
+level that occurs in the codomain sort of an ARITY entry of the telescope
+(`T@{i} (A : Type@{i}) (P : A -> Type@{i})`): the two arguments `P` and `P'` then
+have the types `A -> Type@{c}` and `A' -> Type@{d}`, which are neither chain
+related nor sorts, and the old statement says nothing about them, so the node
+case of soundness cannot be proved from it. The new case is exactly the arity
+entry fact `entry_goal_arity` of the PCUIC walk asks. It is a new case, so the
+roots' conclusions get stronger (more pairs of typings are covered), never weaker;
+every producer of `untyped_convertible` must now also cover it (abstractions:
+the bodies are compared under the left binder at two sorts; every other step
+through its conversion at the left type, applied to the variable).
+
+(c) `neutral_convertible` of 163.1 is kept.
+
+(d) Open points of (b), found before implementing it (2026-11-13, not yet
+decided, to settle when the arity case is implemented):
+- [SUPERSEDED by 163.6 (d) point 1 and the review remark of 2026-11-13 below:
+  the sentence is wrong, a `Chain` already suffices to retype the variable,
+  no conversion of the domains is required anywhere.]
+  The right side of `arity_body` applies `u` at the annotation `D'` to the
+  variable of the LEFT binder `D`; by `type_App` and the typed endpoints of a
+  nontrivial `Chain`, it can hold only when `D` and `D'` are convertible. The
+  condition `Chain Σ Γ D D'` of (b) is then too weak and should read
+  `convSpec0 typing Σ Γ D D' (tSort sA)`; this is what a movable telescope
+  gives if the domain variable of an arity entry always refers to an entry at
+  a level the mask keeps (to check against `entry_movable` / `movable_tel`).
+- (b) reads `A` and `B` through `up_core`; a value typed at an outer tower
+  `tUp s s' (tProd ...)` is not typed at the bare product (`conv_up_Prod` moves
+  the tower to the codomain), so either the case asks `A`, `B` to be products
+  literally, or the join reads the tower as the PCUIC walk does
+  (`tower_head`, `tower_arity_bridge` in `PCUICSafeConversionView.v`).
+
+163.6 Decision (coordinator, 2026-11-13) on 163.5 (decided, to review, 2026-11-13).
+(a) to (c) of 163.5 stand: `Chain` join at two sorts, a third (arity) case in
+`comparable_types`, `neutral_convertible`, no root text change.
+(d) point 1: the arity case keeps `PCUICConversionChain.Chain Σ Γ D D'` and
+does NOT require conversion. Reason: by `entry_movable` (PCUICCumulativitySpec.v)
+the domain of an arity entry is `tRel j` with `pre[j]` a SORT entry, and the
+two arguments of a sort entry in two nodes are only chain related (for example
+`nat` against `tUp 0 1 nat`). `arity_body` stays as it is: its right
+application is typed under `vass na' sA' D'`, and the comparison moves it to
+the left context `vass na sA D` with `ctx_moves_vass_chain` (a `Chain` between
+the binder types suffices), as the PCUIC node walk does
+(`template_split_arity_bridge`). The obstacle stated in 163.5 (d) (a `Chain`
+between applications at `D` and `D'` would need `D ≡ D'`) does not arise,
+because each `Chain` lives in its own context and the right one is transported.
+(d) point 2: `A`, `B` are read through `up_core`, as the PCUIC walk does: a
+value typed at a tower is typed at its core product (`PCUICLiftTower.tower_lower`),
+and `tower_arity_bridge` is applied with `T :=` the core product.
+Implemented (compiled) in `UntypedConversionSoundness.v`, final text:
+```
+Definition comparable_types Γ A B : Type :=
+ (PCUICConversionChain.Chain Σ Γ A B
+  + (∑ s s', (A = tSort s) * (B = tSort s')))
+ + (∑ na sA sB D C na' sA' sB' D' C' l l',
+    (up_core A = tProd na sA sB D C) * (up_core C = tSort l) *
+    (up_core B = tProd na' sA' sB' D' C') * (up_core C' = tSort l') *
+    PCUICConversionChain.Chain Σ Γ D D').
+Definition comparable_join Γ t u A B (c : comparable_types Γ A B) : Prop :=
+ match c with
+ | inl (inl _) => template_erased_join Σ Γ Γ t u
+ | inl (inr _) => ∥ Chain Σ Γ t u ∥
+ | inr (na; sA; sB; D; C; na'; sA'; sB'; D'; C'; _) =>
+     ∥ arity_body Γ na sA sB D C na' sA' sB' D' C' t u ∥
+ end.
+Definition untyped_convertible Γ t u : Prop :=
+ forall A B, typing Σ Γ t A -> typing Σ Γ u B -> forall c : comparable_types Γ A B,
+ comparable_join Γ t u A B c.
+Definition neutral_convertible Γ t u : Prop :=
+ match t with
+ | tInd _ _ _ => untyped_convertible Γ t u
+ | _ => template_heterogeneous_conversion Σ Γ t u
+ end.
+```
+Old `untyped_convertible`: `forall A B, typing Σ Γ t A -> typing Σ Γ u B ->
+comparable_types Γ A B -> template_erased_join Σ Γ Γ t u`. Old last line of
+`neutral_sound`: `template_heterogeneous_conversion Σ Γ (strip_up t) (strip_up u)`;
+new: `neutral_convertible Γ (strip_up t) (strip_up u)`.
+Changed lemma statements: `neutral_join` (conclusion `join Γ Γ t u`) is
+replaced by `neutral_convertible_sound` (same hypotheses, conclusion
+`untyped_convertible Γ t u`, extra hypothesis `hComparison`);
+`shortcut_sound` keeps its text and now also takes `hComparison` (section
+`Comparable`). New lemmas: `convertible_of_joins` (join at all typings gives
+`untyped_convertible`), `type_chain_convertible` (a `Chain` of two terms typed
+at sorts gives `untyped_convertible`), `chain_up_core`,
+`arity_chain_sort_absurd`, `ind_under_lifts_sorted`, `lifts_at_sort`,
+`neutral_cases`. None of them changes a root or adds a hypothesis to a root.
+
+Review remark (2026-11-13), from the user's review agent on `db4859c53`:
+[P1] the masked head comparison of `UntypedConversion.v` (`global_heads`,
+`neutral_step`, `template_masked_compare`) accepts instances for which the old
+downward join is unsound, and `UntypedNeutralSoundness.v` still expected the
+unmasked comparator. Answer: this is what the option 4 contract of 162.7 and
+163 replaces; the masked node cases of `UntypedNeutralSoundness.v` are proved
+against the NEW contract (`neutral_convertible`, `untyped_convertible` with
+`comparable_join`) with the masked test, see 163.7. [P2] 163.5 (d) point 1
+claimed that applying the right function to the left variable needs
+convertible domains. That is wrong: a `Chain` between the domains suffices to
+retype the variable (`PCUICSafeConversionElChains.v`, around line 709, transports
+the typing along the chain). Answer: `Chain D D'` is kept (163.6), the typing
+of the variable is transported along the chain by that code, conversion is
+required nowhere; the old sentence of 163.5 (d) is marked superseded.
+
+### 163.7 Constructor nodes in `neutral_convertible`; masked node cases proved (decided, to review, 2026-11-13)
+
+Context: 162.7 option 4 and 163.6. The masked inductive and constructor node
+cases of `global_application_sound` (UntypedNeutralSoundness.v) are now proved
+against the new contract, so the replacement contract of 163.6 is implemented
+for the neutral step.
+
+Decision 1 (statement change, not a root). In
+`UntypedConversionSoundness.v`, `neutral_convertible` also treats constructor
+nodes specially.
+
+Old text:
+```
+Definition neutral_convertible Γ t u : Prop :=
+ match t with
+ | tInd _ _ _ => untyped_convertible Γ t u
+ | _ => template_heterogeneous_conversion Σ Γ t u
+ end.
+```
+New text:
+```
+Definition neutral_convertible Γ t u : Prop :=
+ match t with
+ | tInd _ _ _ => untyped_convertible Γ t u
+ | tConstruct i _ _ _ => untyped_convertible Γ t u ×
+     (forall md id, declared_inductive Σ i md id -> ind_var i md id = None ->
+      template_heterogeneous_conversion Σ Γ t u)
+ | _ => template_heterogeneous_conversion Σ Γ t u
+ end.
+```
+Reason: two constructor nodes compared by the almost untyped checker can sit at
+unrelated types (two instances `v`, `v'` of a block with a variance give types
+`tInd i v ..` and `tInd i v' ..` with no chain between them in general), and
+`conv_Construct_irr` needs a common type, so the heterogeneous conversion is
+not provable for masked constructor nodes. `untyped_convertible` supplies a
+`comparable_types` witness, which for a constructor can only be a `Chain` of
+the two types (`construct_comparable`); the right node is then retyped at the
+left type and aligned (`ctor_node_align`, then `constructor_nodes_conversion`
+at the same instance). The second component keeps the old heterogeneous
+conversion for blocks without variance, so those behave exactly as before; it
+is what projections need: the subject of a projection is typed at a record,
+and a record has no variance (`ind_movable_no_projs`), so
+`neutral_projection_subject` recovers the heterogeneous conversion of the
+subjects.
+
+`neutral_cases`, old text:
+```
+Lemma neutral_cases {Γ x y} : neutral_convertible Γ x y ->
+ template_heterogeneous_conversion Σ Γ x y \/ exists i v args, x = tInd i v args /\ untyped_convertible Γ x y.
+```
+New text:
+```
+Lemma neutral_cases {Γ x y} : neutral_convertible Γ x y ->
+ template_heterogeneous_conversion Σ Γ x y \/ (exists i v args, x = tInd i v args /\ untyped_convertible Γ x y)
+ \/ (exists i k v args, x = tConstruct i k v args /\ untyped_convertible Γ x y).
+```
+`neutral_convertible_sound` keeps its statement; its proof has a third case
+for constructors (`construct_under_lifts`, `construct_comparable`,
+`construct_family`, `lifts_at_ind`).
+
+Decision 2 (proof structure). `global_application_sound` keeps its statement.
+Its node cases now read the masked comparison (`template_masked_compare`) and
+no longer go through `template_constraint_instance_accepts`. New lemmas in
+UntypedNeutralSoundness.v: `heterogeneous_neutral`, `untyped_movable_walk`
+(the untyped analogue of the movable telescope walk, giving `EC.args_goal`),
+`neutral_of_typed_head`, `constructor_nodes_convertible`,
+`inductive_nodes_convertible` (mask `Some`: `masked_instance_eqb_cmp`, the
+walk, `ind_nodes_goal_chain`, `type_chain_convertible`; mask `None`: the old
+`inductive_nodes_conversion`), `constructor_neutral_of_typed_right`,
+`constructor_nodes_neutral`, `neutral_ordinary_head` (an ordinary application
+head is not a node: an applied node has no prefix, a bare one is a global
+head), `neutral_projection_subject`. New lemmas in
+UntypedConversionSoundness.v: `construct_family`, `lifts_at_ind`,
+`construct_under_lifts`, `construct_comparable`. No root and no assumption
+text changes.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

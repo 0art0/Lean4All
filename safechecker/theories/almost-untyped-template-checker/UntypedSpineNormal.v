@@ -94,7 +94,7 @@ Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [r hr].
   pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hr
     ltac:(apply TypingCertificates.dn_whnf_prod) ltac:(apply TypingCertificates.dn_whnf_sort) ch).
-  depelim la. cbn in *. discriminate.
+  depelim la; cbn in *; discriminate.
 Qed.
 
 (** An application of a function whose core is plain is convertible to a

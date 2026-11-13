@@ -47,7 +47,8 @@ Local Abbreviation under := (returns_under declarations universes (sound_request
 
 Lemma untyped_convertible_refl Γ a : untyped_convertible (Σ := Σ) Γ a a.
 Proof.
- intros A B _ _ _ A' B' left right. apply sq. exists a, a.
+ apply (convertible_of_joins wfΣ hInj hHeads hNorm hComparison).
+ intros A' B' left right. apply sq. exists a, a.
  split; [|split]; [exact (conv_Refl typing Σ _  _ _ left)|exact (conv_Refl typing Σ _  _ _ right)|reflexivity].
 Qed.
 
@@ -161,7 +162,7 @@ Proof.
    inversion la; cbn in *; discriminate.
  - pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj h
      ltac:(apply C.dn_whnf_prod) ltac:(apply C.dn_whnf_prod) c).
-   depelim la; [|cbn in *; discriminate].
+   depelim la; [|cbn in *; discriminate|cbn in *; discriminate].
    match goal with hd : PCUICConversionChain.Chain Σ Γ C E |- _ =>
      exists nb', sE', sB, E', B';
      exact (PCUICConversionChain.chain_sym c', PCUICConversionChain.chain_trans hd (PCUICConversionChain.chain_sym cd)) end.
@@ -176,12 +177,13 @@ Proof.
  destruct r as [P Q c|P Q a b c c' w l'|P Q nb sE sY E Y nb' sE' sB E' B' c cd c' r]; subst P.
  - exact c.
  - exfalso.
-   pose proof (k := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj h
-     ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl c).
+   destruct (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj h
+     ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl c) as [k|nodes].
+   2: { destruct nodes as (? & ? & ? & ? & ? & ? & ? & ? & _ & eY & _). discriminate eY. }
    destruct (type_ctor_inj_ind_left hInj Γ  i ui l (tSort a) s s s
      ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) h
-     (conv_typing wfΣ _  _ _ _ k).2 k) as (? & ? & ? & ? & [absurd _]).
-   discriminate absurd.
+     (conv_typing wfΣ _  _ _ _ k).2 k) as [(? & ? & ? & ? & [absurd _])|(? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & [absurd|(? & ? & absurd)])].
+   all: discriminate absurd.
  - exfalso. exact (PCUICChainCollapse.chain_ind_prod_absurd wfΣ hNorm hInj h c).
 Qed.
 
@@ -226,9 +228,13 @@ Proof.
  intros execution same Γ t u eΓ et eu X Y left right comparable. subst r.
  specialize (productSound Γ t u X Y). subst Γ' t' u'.
  assert (viaNeutral : under (Untyped.neutral (trans_local Γ) (trans t) (trans u)) (Some true) ->
-   TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u).
+   comparable_join (Σ := Σ) Γ t u X Y comparable).
  { intro ex. apply under_neutral_true in ex. cbn [sound_request] in ex.
-   exact (neutral_join wfΣ hInj hNorm ex eq_refl Γ t u eq_refl eq_refl eq_refl). }
+   exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison ex eq_refl Γ t u eq_refl eq_refl eq_refl
+     X Y left right comparable). }
+ assert (ofJoin : TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u ->
+   comparable_join (Σ := Σ) Γ t u X Y comparable)
+   by (intro j; exact (convertible_of_joins wfΣ hInj hHeads hNorm hComparison j X Y left right comparable)).
  unfold Untyped.head_default in execution.
  apply under_bind_inv in execution as [[_ absurd]|[A [inferred rest]]]; [discriminate absurd|].
  apply under_infer in inferred. cbn [sound_request] in inferred. destruct inferred as [_ inferred].
@@ -253,7 +259,7 @@ Proof.
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atP) as [sQ sortedQ].
    pose proof (hw := typing_wf_local (PCUICTelescopeWf.inversion_Prod_codom sortedP)).
    destruct (productSound sQ na sa C na' sa' sb' D' B eq_refl eq_refl eq_refl lambda left right comparable
-     hw chCD atP sortedQ continued') as [c]. exact (conversion_join wfΣ c). }
+     hw chCD atP sortedQ continued') as [c]. exact (ofJoin (conversion_join wfΣ c)). }
  rewrite (match_not_product (trans A0) _ _ notProd) in continued'.
  unfold Untyped.record_projections_of in continued'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.
@@ -273,17 +279,22 @@ Proof.
  pose proof (ht := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chIX) left).
  assert (closed : is_closed_context Γ) by exact (wf_local_closed_context (typing_wf_local left)).
  assert (hu : typing Σ Γ u (tInd ind ui args)).
- { destruct comparable as [ch|(s0 & s0' & -> & ->)].
+ { pose proof (comp := comparable).
+   destruct comp as [[ch|(s0 & s0' & -> & ->)]|arity].
+   3: { exfalso. destruct arity as (na1 & sA1 & sB1 & D1 & C1 & na1' & sA1' & sB1' & D1' & C1' & l1 & l1' & arity).
+        destruct arity as [[[[eX _] _] _] _]. destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ) left) as [sX sortedX].
+        exact (ind_chain_arity_absurd wfΣ hInj hNorm sortedI sortedX eX chIX). }
    - pose proof (uX := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) right).
      exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chIX) uX).
    - exfalso.
      pose proof (ch := chIX).
-     pose proof (c := PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj sortedI
-       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl ch).
+     destruct (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj sortedI
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl ch) as [c|nodes].
+     2: { destruct nodes as (? & ? & ? & ? & ? & ? & ? & ? & _ & eY & _). discriminate eY. }
      destruct (type_ctor_inj_ind_left hInj Γ  ind ui args (tSort s0) sI sI sI
        ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) sortedI
-       (conv_typing wfΣ _  _ _ _ c).2 c) as (? & ? & ? & ? & [absurd _]).
-     discriminate absurd. }
+       (conv_typing wfΣ _  _ _ _ c).2 c) as [(? & ? & ? & ? & [absurd _])|(? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & [absurd|(? & ? & absurd)])].
+     all: discriminate absurd. }
  (* the declaration behind the Template data *)
  destruct (inversion_tInd sortedI) as [mdecl [idecl [_ [declared _]]]].
  pose proof (lookup := declared_minductive_to_gen (wfΣ := wfΣ) (proj1 declared)).
@@ -314,6 +325,6 @@ Proof.
    ltac:(rewrite subst_telescope_empty; exact walkU) (All2_app _ _ _ _ _ _ _ (all2_untyped_refl Γ args) pairs)) as [walk].
  rewrite subst_telescope_empty in walk.
  destruct (record_eta_conversion_walk (sq wfΣ) hd heta (sq ht) (sq hu) (sq walk)) as [done].
- exact (conversion_join wfΣ (conversion_retype wfΣ done left)).
+ exact (ofJoin (conversion_join wfΣ (conversion_retype wfΣ done left))).
 Qed.
 End Record.
