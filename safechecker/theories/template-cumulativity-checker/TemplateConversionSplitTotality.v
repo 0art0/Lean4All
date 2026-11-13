@@ -136,7 +136,13 @@ Proof.
          eq_refl eq_refl names sortsA wsA wsA' sortsB wsB wsB' functions) end.
    - destruct (eta_record idecl) eqn:record.
      + exfalso. destruct agreement as [agreement].
-       destruct (deep_ind_agreement_left agreement) as [inst' [args' [md' [id' [shape rest]]]]]. subst R.
+       destruct (deep_ind_agreement_left agreement)
+         as [[inst' [args' [md' [id' [shape rest]]]]]|[inst' [args' [md' [id' [v' [declared' [hv' _]]]]]]]].
+       2: { destruct (declared_inductive_inj (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
+              (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared')) as [e1 e2]. subst md' id'.
+            destruct (PCUICChainCollapse.ind_var_movable _ _ _ _ hv') as [hm _].
+            unfold ind_movable in hm. rw record in hm. discriminate hm. }
+       subst R.
        destruct (eta_record_inv record) as [cd [ctors [indices fields]]].
        assert (declared : declared_constructor Σ (i,0) mdecl idecl cd).
        { split; [exact d|]. cbn. now rw ctors. }
@@ -146,17 +152,38 @@ Proof.
      + split; [|intros targetSort impossible; discriminate impossible]. apply sq. eapply dpt_ind; [exact d|exact record|].
        apply relevance_of_nonproof.
        pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
-         (proj1 (normal_sort_eqb_spec Σ _ _) e)) as relevance.
+         (proj1 (normal_sort_eqb_spec Σ _ _) ltac:(match goal with h : normal_sort_eqb _ _ _ = true |- _ => exact h end))) as relevance.
+       rw -relevance. exact nonproof.
+   - destruct (eta_record idecl) eqn:record.
+     + exfalso. destruct agreement as [agreement].
+       destruct (deep_ind_agreement_left agreement)
+         as [[inst' [args' [md' [id' [shape rest]]]]]|[inst' [args' [md' [id' [v' [declared' [hv' _]]]]]]]].
+       2: { destruct (declared_inductive_inj (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
+              (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared')) as [e1 e2]. subst md' id'.
+            destruct (PCUICChainCollapse.ind_var_movable _ _ _ _ hv') as [hm _].
+            unfold ind_movable in hm. rw record in hm. discriminate hm. }
+       subst R.
+       destruct (eta_record_inv record) as [cd [ctors [indices fields]]].
+       assert (declared : declared_constructor Σ (i,0) mdecl idecl cd).
+       { split; [exact d|]. cbn. now rw ctors. }
+       lazymatch type of records with template_split_record_view ?p = None =>
+         exact (template_split_record_view_present wfΣ p i u0 args inst' args' mdecl idecl cd
+           eq_refl eq_refl declared record records) end.
+     + split; [|intros targetSort impossible; discriminate impossible]. apply sq. eapply dpt_ind; [exact d|exact record|].
+       apply relevance_of_nonproof.
+       pose proof (PCUICNormalComplete.compare_sort_is_prop (Σ := Σ)  _ _
+         (proj1 (normal_sort_eqb_spec Σ _ _) ltac:(match goal with h : normal_sort_eqb _ _ _ = true |- _ => exact h end))) as relevance.
        rw -relevance. exact nonproof.
    - split.
      + apply sq. eapply dpt_neutral; [eassumption|eassumption|apply relevance_of_nonproof; exact nonproof].
      + intros targetSort shape. subst A. eapply deep_whne_not_sort; eassumption. }
  destruct positive as [positive notSort]. split; [exact positive|]. split.
- - exact (origin_positive_own (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent nonproof agreement positive).
+ - exact (origin_positive_own (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent nonproof agreement positive ownCore).
  - split; [exact notSort|]. intros s shape. destruct agreement as [agreement]. rw shape in agreement.
    depelim agreement.
    + eapply notSort. exact H.
    + eapply deep_whne_not_sort; eassumption.
+   + match goal with l : PCUICNormalInjectivity.lift_pair _ _ _ _ |- _ => depelim l end.
 Qed.
 
 (** Logical certificates classify heads only; recursive calls continue to
@@ -180,6 +207,8 @@ Proof.
  - exfalso. apply (notSort S). reflexivity.
  - contradiction.
  - exfalso. apply (notSort S). reflexivity.
+ - exfalso. apply (notSort S). reflexivity.
+ - left. do 9 eexists. split; [reflexivity|]. split; [reflexivity|]. split; eassumption.
  - left. do 9 eexists. split; [reflexivity|]. split; [reflexivity|]. split; eassumption.
  - right. right. right. eexists. reflexivity.
  - right. right. right. eexists. reflexivity.
@@ -443,8 +472,14 @@ Proof.
    |[[es [idx' [ys rightShape]]]|[rightNeutral|[p' rightShape]]]].
  - pose proof (origin_type_head_agreement (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent typeL typeR core ownCore) as [agreement].
    rw typeShape ownShape in agreement.
-   destruct (deep_ind_agreement_left agreement) as [ownInst [ownParams [md0 [id0 [same rest]]]]].
-   injection same as family. subst j.
+   assert (family : j = i).
+   { destruct (deep_ind_agreement_left agreement)
+       as [[ownInst [ownParams [md0 [id0 [same rest]]]]]
+          |[ownInst [ownParams [md0 [id0 [v0 [d0 [hv0 [c1 [c2 [cmp [chain [same|[sb [s' same]]]]]]]]]]]]]]].
+     - injection same as family. exact family.
+     - injection same as family. exact family.
+     - discriminate same. }
+   subst j.
    destruct (declared_inductive_inj
      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 declared))
      (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) (proj1 declared'))) as [sameMD sameID]. subst md' id'.
@@ -728,7 +763,7 @@ Proof.
  destruct (template_split_exposed_type_heads p.(types_left).(problem_left)
    p.(types_right).(problem_left)) eqn:heads.
  { exact (template_split_exposed_types_agreement wfΣ hInj hHeads hNorm hComparison translated
-     p heads evidence represented earlier_types earlier_values). }
+     p heads evidence represented earlier_heads earlier_types earlier_values). }
  destruct (template_split_neutral_type_view wfΣ hInj hHeads hNorm hComparison p)
    as [[left_head right_head]|] eqn:neutral.
  { exact (template_split_neutral_types_agreement wfΣ hInj hHeads hNorm hComparison declarations
@@ -979,10 +1014,17 @@ Proof.
                         destruct (template_split_constructor_view p) as [constructor_frame|] eqn:constructors.
                         { apply (template_split_constructor_frame_agreement wfΣ hInj hHeads hNorm hComparison translated
                             p value proof_sort constructor_frame evidence represented).
-                          intros child residual kind selected smaller.
-                          apply (template_split_joint_value child kind).
-                          exact (earlier (principal_core (partial_comparison (simulation_value child)))
-                            residual selected smaller). }
+                          - intros Γ t query smaller T typed.
+                            exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
+                              (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query))
+                              eq_refl smaller T typed).
+                          - intros child residual selected smaller.
+                            exact (earlier (principal_core (partial_comparison (simulation_types child)))
+                              residual selected smaller).
+                          - intros child residual kind selected smaller.
+                            apply (template_split_joint_value child kind).
+                            exact (earlier (principal_core (partial_comparison (simulation_value child)))
+                              residual selected smaller). }
                         destruct (template_split_constructor_mismatch_view wfΣ hInj hHeads hNorm hComparison p)
                           as [constructor_mismatch_frame|] eqn:constructor_mismatch.
                         { apply (template_split_constructor_mismatch_frame_agreement wfΣ hInj hHeads hNorm hComparison translated
@@ -1469,6 +1511,7 @@ Proof.
    (PCUICConversionChain.chain_cons (sx; converted) (PCUICConversionChain.chain_nil _ _ _))).
  pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hS ltac:(apply C.dn_whnf_sort) normal chain).
  depelim agree.
+ 2: { exfalso. match goal with e : PCUICChainCollapse.lift_core (tSort _) = _ |- _ => discriminate e end. }
  match goal with c : convSpec0 _ _ _  _ _ _ |- _ => rename c into core end.
  cbn [PCUICChainCollapse.lift_core] in core.
  assert (target : {k : sort & (trans H = Ast.tSort k) * convSpec0 typing Σ Γ  (tSort a) (tSort k) (tSort r)}).
@@ -1529,7 +1572,8 @@ Proof.
  - split; [split; [exact toH|exact raised]|exact interp].
 Qed.
 
-Lemma template_backend_reader_inductive {Γ c ind u args}
+Lemma template_backend_reader_inductive {Γ c ind u args md id}
+ (declared : declared_inductive Σ ind md id) (projections : id.(ind_projs) <> [])
  (typed : typing Σ Γ c (tInd ind u args))
  (reader : template_backend_reader_complete Γ c (tInd ind u args)) :
  {X : term & {v : Instance.t & {bs : list term &
@@ -1549,6 +1593,12 @@ Proof.
  pose proof (agree := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj sortedI
    (C.dn_whnf_ind Σ Γ ind u args) normal chain).
  depelim agree.
+ 2: { exfalso. match goal with e : PCUICChainCollapse.lift_core (tInd _ _ _) = tInd _ _ _ |- _ => cbn in e; injection e as e' _ _; subst end.
+      match goal with hv : @eq (option (list Variance.t)) _ (Some _) |- _ => rename hv into hvar end.
+      match goal with d0 : declared_inductive _ _ mdecl idecl |- _ => rename d0 into dvar end.
+      destruct (declared_inductive_inj (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
+        (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) dvar)) as [e1 e2]. subst.
+      exact (projections (ind_movable_no_projs _ _ _ (PCUICChainCollapse.ind_var_movable _ _ _ _ hvar).1)). }
  match goal with c : convSpec0 _ _ _  _ _ _ |- _ => rename c into core end.
  cbn [PCUICChainCollapse.lift_core] in core.
  (* The weak head normal type of [c] is an inductive, possibly under one
@@ -1566,7 +1616,12 @@ Proof.
      assert (wR : C.whnf Σ Γ R) by first
        [ assumption | eapply C.dn_whnf_ne; eassumption | apply C.dn_whnf_ind | apply C.dn_whnf_sort ] end.
    all: destruct (type_ctor_inj_ind_left hInj Γ  ind u args _ si r r (C.dn_whnf_ind _ _ _ _ _) wR sortedI
-          (conv_typing wfΣ _  _ _ _ core).2 core) as [v [bs [md [id [shape rest]]]]].
+          (conv_typing wfΣ _  _ _ _ core).2 core)
+     as [[v [bs [md1 [id1 [shape rest]]]]]|[v1 [bs1 [md1 [id1 [v2 [dvar [hvar _]]]]]]]].
+   all: try solve [exfalso;
+     destruct (declared_inductive_inj (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
+       (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) dvar)) as [emd eid]; subst md1 id1;
+     exact (projections (ind_movable_no_projs _ _ _ (PCUICChainCollapse.ind_var_movable _ _ _ _ hvar).1))].
    all: try discriminate shape.
    all: try (injection shape; intros; subst).
    all: subst.
@@ -1770,7 +1825,9 @@ Proof.
  - exact (template_backend_reader_leaf _ _ _ typed I).
  - exact (template_backend_reader_leaf _ _ _ typed I).
  - destruct (inversion_tProj typed) as [md [id [cd [pd [declared [cu [scrutinee rest]]]]]]].
-   destruct (template_backend_reader_inductive scrutinee (template_backend_reader_forget (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee)))
+   assert (projections : id.(ind_projs) <> []).
+   { intro none. pose proof (proj1 (proj2 declared)) as nth. rw none in nth. destruct (proj_arg _); discriminate nth. }
+   destruct (template_backend_reader_inductive (proj1 (proj1 declared)) projections scrutinee (template_backend_reader_forget (ih c ltac:(unfold ltof; cbn; lia) Γ _ scrutinee)))
      as [X [v [args [[newScrutinee read] exposed]]]].
    destruct (template_projection_retyping wfΣ hInj hNorm typed declared newScrutinee) as [count inferred].
    apply (template_backend_reader_same typed inferred).

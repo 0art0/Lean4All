@@ -452,11 +452,14 @@ Import TemplateConversionSimulations.TemplateConversionSimulation TemplateConver
 
 Import TemplateConversionArgumentTypes TemplateConversionPositive TemplateConversionSimulations.TemplateConversionReadiness.
 
+(** The head relation of two global nodes is the instance test of the
+    checker itself: masked when the block has a mask (TO_REVIEW note 162). *)
 Definition template_global_head_agree {cf : checker_flags} (Σ : global_env_ext) h g : Prop :=
  match h,g with
- | Ast.tInd i u, Ast.tInd j v => i = j /\ cmp_universe_instance (compare_universe Σ Conv) u v
+ | Ast.tInd i u, Ast.tInd j v =>
+     i = j /\ template_masked_compare (template_universes Σ) i u v = Some true
  | Ast.tConstruct i k u, Ast.tConstruct j l v =>
-     i = j /\ k = l /\ cmp_universe_instance (compare_universe Σ Conv) u v
+     i = j /\ k = l /\ template_masked_compare (template_universes Σ) i u v = Some true
  | _,_ => False
  end.
 
@@ -470,11 +473,34 @@ Proof.
  injection computed as accepted. now apply normal_instance_eqb_spec in accepted.
 Qed.
 
+Lemma template_blend_instance_refl v u : template_blend_instance v u u = u.
+Proof.
+ induction u as [|l u ih] in v |- *; [now destruct v as [|[] v]|].
+ destruct v as [|[] v]; cbn; try reflexivity; now rw ih.
+Qed.
+
+Lemma template_masked_compare_some ind u v :
+ exists answer, template_masked_compare (template_universes Σ) ind u v = Some answer.
+Proof.
+ unfold template_masked_compare.
+ destruct (template_instance_mask (template_universes Σ) ind);
+   rw template_universes_instance_eqb; eexists; reflexivity.
+Qed.
+
+Lemma template_masked_compare_refl ind u :
+ template_masked_compare (template_universes Σ) ind u u = Some true.
+Proof.
+ unfold template_masked_compare.
+ destruct (template_instance_mask (template_universes Σ) ind);
+   rw ?template_blend_instance_refl template_universes_instance_eqb; f_equal;
+   apply normal_instance_eqb_spec, cmp_universe_instance_refl; intro z; reflexivity.
+Qed.
+
 Lemma template_global_head_agree_refl h (global : template_global_head h = true) :
  template_global_head_agree Σ h h.
 Proof.
  destruct h; try discriminate global; cbn [template_global_head_agree];
-   repeat split; try reflexivity; apply cmp_universe_instance_refl; intro z; reflexivity.
+   repeat split; try reflexivity; apply template_masked_compare_refl.
 Qed.
 
 End GlobalMetadata.

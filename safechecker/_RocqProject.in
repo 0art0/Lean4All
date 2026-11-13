@@ -93,6 +93,7 @@ theories/template-cumulativity-checker/TemplateConversionPrincipalReaders.v
 theories/template-cumulativity-checker/TemplateConversionSimulations.v
 theories/template-cumulativity-checker/TemplateConversionSplitInferred.v
 theories/template-cumulativity-checker/TemplateConversionSplitNeutrals.v
+theories/template-cumulativity-checker/TemplateConversionSplitMovable.v
 theories/template-cumulativity-checker/TemplateConversionSplitTests.v
 theories/template-cumulativity-checker/TemplateConversionSplitTotality.v
 theories/template-cumulativity-checker/TemplateConversionSplitTypes.v

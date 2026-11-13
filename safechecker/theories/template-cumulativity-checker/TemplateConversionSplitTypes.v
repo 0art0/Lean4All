@@ -19,6 +19,7 @@ From MetaRocq.PCUIC.Conversion Require PCUICErasureNormalDeterminism PCUICNormal
 From MetaRocq.SafeChecker Require PCUICCertifiedNormalComputation TemplateConversionVerdicts TemplateConversionSimulations.
 From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionOrigins TemplateConversionPrincipalReaders TemplateConversionPartialProofs TemplateConversionAgreements TemplateConversionFoundations PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionSplitNeutrals.
+From MetaRocq.SafeChecker Require TemplateConversionSplitMovable.
 From MetaRocq.Utils Require PartialFixpoint.
 From Partial Require Partial PFix.
 From Equations Require Equations.
@@ -449,7 +450,7 @@ Definition template_split_case_branches Γ Δ ci md id (p p' : Ast.predicate Ast
 
 Section Branches.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
- (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
+ (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ) (hComparison : DeclarativeComparisonInjectivity Σ)
  (declarations : Ast.Env.global_declarations)
  (Γ Δ : context) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (ci : case_info) (md : mutual_inductive_body) (id : one_inductive_body)
@@ -518,7 +519,7 @@ Proof.
      pose proof (branch_context_wf judgeL) as [localL].
      pose proof (branch_context_wf judgeR) as [localR]. apply sq.
      exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv wfΣ localL localR branches) extended). }
-   pose proof (common := branch_body_moved_raised (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) instances hd typedL typedR indices returns raised_common
+   pose proof (common := branch_body_moved_raised (sq wfΣ) (sq hInj) (sq hNorm) (sq hComparison) instances hd typedL typedR indices returns raised_common
      judgeL judgeR (branch_body_typing judgeR).1).
    depelim left. depelim right.
    assert (smaller : csize left3 + csize right3 < comparison_forest_size evidence.1).
@@ -614,7 +615,7 @@ Import PCUICContextConversionTyp.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICSafeConversionView PCUICCertifiedComparisonOrder PCUICConversionCongruence TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsDeclaredArguments TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsGlobalHeads PartialFixpoint.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICSafeConversionView PCUICCertifiedComparisonOrder PCUICConversionCongruence TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsDeclaredArguments TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsGlobalHeads TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -643,6 +644,7 @@ Variable earlier : forall child residual,
 
 Theorem template_split_inductive_node_agreement ind inst args md id n T
  (declared : declared_inductive Σ ind md id)
+ (hv : ind_var ind md id = None)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
  (typed : typing Σ Γ (tInd ind inst args) T)
  (left : C.deep_args Σ Γ args (List.rev (ind_telescope md id inst)) n)
@@ -660,6 +662,7 @@ Theorem template_split_inductive_node_agreement ind inst args md id n T
 Proof.
  apply template_split_global_node_agreement; [reflexivity|reflexivity|].
  intros [family instances]. subst ind'.
+ apply (template_masked_none wfΣ ind md id inst inst' declared hv) in instances.
  assert (common_typed : ∥ typing Σ Γ (tInd ind inst' args') U ∥).
  { destruct contexts as [related]. apply sq.
    exact (EC.ctx_moves_typing wfΣ related own). }
@@ -686,6 +689,7 @@ Qed.
 
 Theorem template_split_constructor_node_agreement ind k inst args md id cd n T
  (declared : declared_constructor Σ (ind,k) md id cd)
+ (hv : ind_var ind md id = None)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
  (typed : typing Σ Γ (tConstruct ind k inst args) T)
  (left : C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd inst)) n)
@@ -704,6 +708,7 @@ Theorem template_split_constructor_node_agreement ind k inst args md id cd n T
 Proof.
  apply template_split_global_node_agreement; [reflexivity|reflexivity|].
  intros [family [index instances]]. subst ind' k'.
+ apply (template_masked_none wfΣ ind md id inst inst' (proj1 declared) hv) in instances.
  destruct (construct_right_arguments (sq wfΣ) eq_refl eq_refl declared instances (sq typed) (sq common_typed)) as [common].
  pose proof (localL := conv_boundary_cstr_telescope (wfΣ := wfΣ) (typing_wf_local typed) declared consistent).
  pose proof (localR := conv_boundary_cstr_telescope (wfΣ := wfΣ) (typing_wf_local own) declared' consistent').
@@ -1186,7 +1191,7 @@ Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUI
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope TemplateConversionPartialProofs.TemplateConversionPartialSimulation PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence PCUICConstructorComparison TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsNeutralValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement PartialFixpoint.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope TemplateConversionPartialProofs.TemplateConversionPartialSimulation PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence PCUICConstructorComparison TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsNeutralValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
 Import Partial PFix.
 Import ssreflect Lia.
 Set Default Goal Selector "!".
@@ -1251,6 +1256,17 @@ Theorem template_split_constructor_agreement (parent : origin_view_problem (Σ :
  (value : parent.(origin_request).(problem_kind) = CompareValue)
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   graph (@template_split_body declarations (template_universes Σ) backend)
+     (split_local (request_whnf (trans_local Γ) (trans t)))
+     (Some (trans query.(head_task_end))))
+ (earlier_types : forall child residual,
+   template_partial_represents (partial_comparison (simulation_types child)) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child)
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
@@ -1276,43 +1292,97 @@ Proof.
      comparison_certificate_size certL + (comparison_certificate_size certR + 0)).
    change (certified_derivation_size _ argsL < comparison_certificate_size certL) in smallerL.
    change (certified_derivation_size _ argsR < comparison_certificate_size certR) in smallerR. lia. }
- destruct (template_split_constructor_node_agreement wfΣ hInj hNorm translated
-   parent.(origin_request).(problem_context) parent.(request_origin).(origin_context)
-   parent.(request_origin).(origin_contexts) evidence earlier
-   ind k inst args md id cd n _ declared consistent left argsL
-   ind k' inst' args' md id cd' m _ declared' consistent' common own argsR bounded)
-   as [answer [computed correct]].
- exists answer. split.
- - rw shape right_shape type_shape own_shape.
-   exact (template_split_constructor_value_graph _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-     (proj1 declared) nonrecord nonproof computed).
- - split.
-   + intro accepted. destruct (proj1 correct accepted) as [[family [index instances]] walk].
-     cbn in index, instances. subst k'. rw shape right_shape.
-     exact (construct_conversion (sq wfΣ) eq_refl eq_refl declared (sq left) (sq common) instances walk).
-   + intro converted.
-     assert (index : k = k').
-     { destruct (Nat.eq_dec k k') as [same|different]; [exact same|]. exfalso.
-       pose proof parent.(origin_request).(problem_type_sorted) as sorted.
-       rw type_shape in left, common, sorted, converted.
-       rw shape right_shape in converted.
-       exact (distinct_constructors_refuted (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
-         eq_refl eq_refl declared declared' nonrecord different nonproof (sq left) (sq common) sorted converted). }
-     subst k'.
-     assert (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst').
-     { pose proof left as left_at_family. pose proof common as right_at_family.
-       rw type_shape in left_at_family, right_at_family.
-       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ left_at_family) as left_instances.
-       pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ right_at_family) as right_instances.
-       apply normal_instance_eqb_spec in left_instances. apply normal_instance_eqb_spec in right_instances.
-       transitivity result_inst; [exact left_instances|now symmetry]. }
-     apply (proj2 correct). split.
-     * exact (conj eq_refl (conj eq_refl instances)).
-     * rw shape right_shape in converted.
-       destruct (construct_arguments_conversion_inverse (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
-         eq_refl eq_refl declared nonrecord nonproof (sq left) (sq common)
-         parent.(origin_request).(problem_type_sorted) converted) as [walk].
-       apply sq. exact (conv_ctx_inst_impl walk (fun _ _ _ d => d.1)).
+ destruct (ind_var ind md id) as [v|] eqn:hv.
+ - destruct (template_split_movable_constructor_node_agreement wfΣ hInj hHeads hNorm hComparison
+     declarations evidence earlier_heads earlier_types earlier translated
+     parent.(origin_request).(problem_context) parent.(request_origin).(origin_context)
+     parent.(request_origin).(origin_contexts)
+     ind k inst args md id cd v n _ declared hv consistent left argsL
+     ind k' inst' args' md id cd' m _ declared' consistent' common own argsR bounded)
+     as [answer [computed correct]].
+   exists answer. split.
+   + rw shape right_shape type_shape own_shape.
+     exact (template_split_constructor_value_graph _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+       (proj1 declared) nonrecord nonproof computed).
+   + split.
+     * intro accepted. destruct (proj1 correct accepted) as [[family [index instances]] walk].
+       cbn in index, instances. subst k'. rw shape right_shape.
+       destruct (construct_field_alignment (sq wfΣ) (sq hInj) (sq hNorm) declared (sq left) (sq common))
+         as [[moved alignedT]].
+       refine (construct_alignment_forward (sq wfΣ) (sq moved) _).
+       exact (construct_conversion (sq wfΣ) eq_refl eq_refl declared (sq left) (sq alignedT)
+         (instance_comparison_refl eq_refl) walk).
+     * intro converted.
+       assert (index : k = k').
+       { destruct (Nat.eq_dec k k') as [same|different]; [exact same|]. exfalso.
+         pose proof parent.(origin_request).(problem_type_sorted) as sorted.
+         rw type_shape in left, common, sorted, converted.
+         rw shape right_shape in converted.
+         exact (distinct_constructors_refuted (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+           eq_refl eq_refl declared declared' nonrecord different nonproof (sq left) (sq common) sorted converted). }
+       subst k'.
+       assert (instances : template_masked_compare universes ind inst inst' = Some true).
+       { pose proof left as left_at_family. pose proof common as right_at_family.
+         rw type_shape in left_at_family, right_at_family.
+         pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ left_at_family) as left_instances.
+         pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ right_at_family) as right_instances.
+         rw (node_instance_eqb_declared (sq wfΣ) _ _ (proj1 declared)) in left_instances.
+         rw (node_instance_eqb_declared (sq wfΣ) _ _ (proj1 declared)) in right_instances.
+         unfold PCUICDeepNormal.iota_instance_eqb in left_instances, right_instances. rw hv in left_instances, right_instances.
+         apply (template_masked_some wfΣ ind md id v inst inst' (proj1 declared) hv).
+         eapply PCUICNormalFormEquality.normal_form_eqb_trans; [exact left_instances|].
+         apply PCUICNormalFormEquality.normal_form_eqb_sym. exact right_instances. }
+       apply (proj2 correct). split.
+       -- exact (conj eq_refl (conj eq_refl instances)).
+       -- rw shape right_shape in converted.
+          destruct (construct_field_alignment (sq wfΣ) (sq hInj) (sq hNorm) declared (sq left) (sq common))
+            as [[moved alignedT]].
+          pose proof (construct_alignment_backward (sq wfΣ) (sq moved) converted) as [converted'].
+          destruct (construct_arguments_conversion_inverse (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+            eq_refl eq_refl declared nonrecord nonproof (instance_comparison_refl eq_refl) (sq left) (sq alignedT)
+            parent.(origin_request).(problem_type_sorted) (sq converted')) as [walk].
+          apply sq. exact (conv_ctx_inst_impl walk (fun _ _ _ d => d.1)).
+ - destruct (template_split_constructor_node_agreement wfΣ hInj hNorm translated
+     parent.(origin_request).(problem_context) parent.(request_origin).(origin_context)
+     parent.(request_origin).(origin_contexts) evidence earlier
+     ind k inst args md id cd n _ declared hv consistent left argsL
+     ind k' inst' args' md id cd' m _ declared' consistent' common own argsR bounded)
+     as [answer [computed correct]].
+   exists answer. split.
+   + rw shape right_shape type_shape own_shape.
+     exact (template_split_constructor_value_graph _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+       (proj1 declared) nonrecord nonproof computed).
+   + split.
+     * intro accepted. destruct (proj1 correct accepted) as [[family [index instances]] walk].
+       cbn in index, instances. subst k'. rw shape right_shape.
+       exact (construct_conversion (sq wfΣ) eq_refl eq_refl declared (sq left) (sq common)
+         (proj1 (template_masked_none wfΣ ind md id inst inst' (proj1 declared) hv) instances) walk).
+     * intro converted.
+       assert (index : k = k').
+       { destruct (Nat.eq_dec k k') as [same|different]; [exact same|]. exfalso.
+         pose proof parent.(origin_request).(problem_type_sorted) as sorted.
+         rw type_shape in left, common, sorted, converted.
+         rw shape right_shape in converted.
+         exact (distinct_constructors_refuted (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+           eq_refl eq_refl declared declared' nonrecord different nonproof (sq left) (sq common) sorted converted). }
+       subst k'.
+       assert (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst').
+       { pose proof left as left_at_family. pose proof common as right_at_family.
+         rw type_shape in left_at_family, right_at_family.
+         pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ left_at_family) as left_instances.
+         pose proof (constructor_instance_at_family (sq wfΣ) (sq hInj) (sq hNorm) _ _ _ _ _ _ _ right_at_family) as right_instances.
+         rw (node_instance_eqb_declared (sq wfΣ) _ _ (proj1 declared)) in left_instances.
+         rw (node_instance_eqb_declared (sq wfΣ) _ _ (proj1 declared)) in right_instances.
+         unfold PCUICDeepNormal.iota_instance_eqb in left_instances, right_instances. rw hv in left_instances, right_instances.
+         apply normal_instance_eqb_spec in left_instances. apply normal_instance_eqb_spec in right_instances.
+         transitivity result_inst; [exact left_instances|now symmetry]. }
+       apply (proj2 correct). split.
+       -- exact (conj eq_refl (conj eq_refl (proj2 (template_masked_none wfΣ ind md id inst inst' (proj1 declared) hv) instances))).
+       -- rw shape right_shape in converted.
+         destruct (construct_arguments_conversion_inverse (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
+           eq_refl eq_refl declared nonrecord nonproof instances (sq left) (sq common)
+           parent.(origin_request).(problem_type_sorted) converted) as [walk].
+         apply sq. exact (conv_ctx_inst_impl walk (fun _ _ _ d => d.1)).
 Qed.
 End Constructors.
 
@@ -1398,12 +1468,23 @@ Theorem template_split_constructor_frame_agreement {cf : checker_flags} {gc : Gu
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (frame : template_split_constructor_frame parent)
  evidence (represented : template_partial_represents (partial_comparison (simulation_value parent)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   graph (@template_split_body declarations (template_universes Σ) backend)
+     (split_local (request_whnf (trans_local Γ) (trans t)))
+     (Some (trans query.(head_task_end))))
+ (earlier_types : forall child residual,
+   template_partial_represents (partial_comparison (simulation_types child)) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child)
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
    template_partial_evidence_lt residual evidence -> template_split_value_agreement declarations child) :
  template_split_value_agreement declarations parent.
 Proof.
- destruct frame. eapply template_split_constructor_agreement; eassumption.
+ destruct frame. eapply template_split_constructor_agreement; [eassumption..|exact earlier_heads|exact earlier_types|exact earlier].
 Qed.
 End TemplateConversionTwoContextsConstructors.
 
@@ -1796,12 +1877,13 @@ Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUI
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateSyntaxEquality TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionTwoContextsLocalModel TemplateConversionPartialProofs.TemplateConversionPartialSimulation TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress PartialFixpoint.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateSyntaxEquality TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionTwoContextsLocalModel TemplateConversionPartialProofs.TemplateConversionPartialSimulation TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
+Module EC := PCUICSafeConversionElChains.
 
 Section Graphs.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison).
@@ -1877,6 +1959,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma template_split_inductive_conversion_iff Γ ind inst args ind' inst' args' md id s r
  (declared : declared_inductive Σ ind md id)
+ (hv : ind_var ind md id = None)
  (left : typing Σ Γ (tInd ind inst args) (tSort s))
  (right : typing Σ Γ (tInd ind' inst' args') (tSort r)) :
  ∥ convSpec0 typing Σ Γ  (tInd ind inst args) (tInd ind' inst' args') (tSort s) ∥ <->
@@ -1888,11 +1971,22 @@ Proof.
  - intros [converted].
    destruct (type_ctor_inj_ind_left hInj Γ  ind inst args (tInd ind' inst' args') s r s
      (C.dn_whnf_ind Σ Γ ind inst args) (C.dn_whnf_ind Σ Γ ind' inst' args') left right converted)
-     as [inst0 [args0 [md0 [id0 [shape [declared0 [consistent [consistent' [instances walk]]]]]]]]].
-   injection shape as family same_inst same_args. subst ind' inst0 args0.
-   split; [exact (conj eq_refl instances)|].
-   exact (ind_node_conv_walk_at (sq hInj) (sq hHeads) wfΣ declared left right converted).
+     as [[inst0 [args0 [md0 [id0 [shape [declared0 [consistent [consistent' [instances walk]]]]]]]]]|
+         [inst0 [args0 [md0 [id0 [v0 [declared0 [hv0 _]]]]]]]].
+   + injection shape as family same_inst same_args. subst ind' inst0 args0.
+     destruct (PCUICGlobalEnv.declared_inductive_inj
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)) as [em ei].
+     subst md0 id0.
+     split; [|exact (sq walk)].
+     split; [reflexivity|].
+     exact (proj2 (template_masked_none wfΣ ind md id inst inst' declared hv) instances).
+   + destruct (PCUICGlobalEnv.declared_inductive_inj
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)) as [em ei].
+     subst md0 id0. rw hv in hv0. discriminate hv0.
  - intros [[family instances] [walk]]. subst ind'.
+   apply (template_masked_none wfΣ ind md id inst inst' declared hv) in instances.
    destruct (ind_node_data (sq wfΣ) declared (sq left)) as [[consistent _]].
    destruct (ind_node_data (sq wfΣ) declared (sq right)) as [[consistent' _]].
    apply sq. eapply (conversion_retype wfΣ); [|exact left].
@@ -1914,6 +2008,17 @@ Theorem template_split_type_inductives_agreement (parent : template_type_origin 
  (left_shape : parent.(types_left).(problem_left) = tInd ind inst args)
  (right_shape : parent.(types_right).(problem_left) = tInd ind' inst' args')
  evidence (represented : template_partial_represents (partial_comparison (simulation_types parent)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   graph (@template_split_body declarations (template_universes Σ) backend)
+     (split_local (request_whnf (trans_local Γ) (trans t)))
+     (Some (trans query.(head_task_end))))
+ (earlier_types : forall child residual,
+   template_partial_represents (partial_comparison (simulation_types child)) residual ->
+   template_partial_evidence_lt residual evidence ->
+   template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations child)
  (earlier : forall child residual,
    child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
@@ -1948,19 +2053,61 @@ Proof.
    unfold comparison_certificate_size. change (certified_derivation_size _ argsL < comparison_certificate_size certL) in smallerL.
    change (certified_derivation_size _ argsR < comparison_certificate_size certR) in smallerR.
    unfold comparison_certificate_size in smallerL, smallerR. lia. }
- destruct (template_split_inductive_node_agreement wfΣ hInj hNorm translated
-   parent.(types_left).(problem_context) parent.(types_right).(problem_context)
-   parent.(types_contexts) evidence earlier
-   ind inst args md id n _ declared consistent left argsL
-   ind' inst' args' md' id' m _ declared' consistent' right argsR bounded)
-   as [answer [computed correct]].
- pose proof (parts := template_split_inductive_conversion_iff wfΣ hInj hHeads _ _ _ _ _ _ _ _ _ _ _ declared left common).
  unfold template_split_type_agreement. rw left_shape right_shape.
- exists answer. split; [apply template_split_compare_inductive_types; exact computed|]. split.
- - intro yes. destruct (proj2 parts (proj1 correct yes)) as [converted]. apply sq.
-   exact (PCUICConversionChain.chain_cons (_; converted) (PCUICConversionChain.chain_nil _ _ _)).
- - intros [chain]. apply (proj2 correct), (proj1 parts). apply sq.
-   exact (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj left chain).
+ destruct (ind_var ind md id) as [v|] eqn:hv.
+ - destruct (template_split_movable_inductive_node_agreement wfΣ hInj hHeads hNorm hComparison
+     declarations evidence earlier_heads earlier_types earlier translated
+     parent.(types_left).(problem_context) parent.(types_right).(problem_context)
+     parent.(types_contexts)
+     ind inst args md id v n _ declared hv consistent left argsL
+     ind' inst' args' md' id' m _ declared' consistent' right argsR bounded)
+     as [answer [computed correct]].
+   exists answer. split; [apply template_split_compare_inductive_types; exact computed|]. split.
+   + intro yes. destruct (proj1 correct yes) as [[family masks] [goal]]. subst ind'.
+     apply (template_masked_some wfΣ ind md id v inst inst' declared hv) in masks.
+     apply sq.
+     eapply (EC.ind_nodes_goal_chain wfΣ hNorm hInj hComparison declared hv left common); [|exact goal].
+     apply PCUICNormalSound.masked_instance_eqb_cmp; [|exact masks].
+     exact (PCUICIndMovable.declared_variance_length (wfΣ := wfΣ) _ _ _ _ _ declared
+       (PCUICChainCollapse.ind_var_movable _ _ _ _ hv).2 consistent).
+   + intros [chain]. apply (proj2 correct).
+     assert (family : ind' = ind).
+     { destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj left chain) as [converted|nodes].
+       - destruct (type_ctor_inj_ind_left hInj _ ind inst args (tInd ind' inst' args') _ _ _
+           (C.dn_whnf_ind Σ _ ind inst args) (C.dn_whnf_ind Σ _ ind' inst' args') left common converted)
+           as [[inst0 [args0 [md0 [id0 [shape _]]]]]|
+               [inst0 [args0 [md0 [id0 [v0 [_ [_ [_ [_ [_ [_ [shape|[sb [s' shape]]]]]]]]]]]]]]].
+         + now injection shape.
+         + now injection shape.
+         + discriminate shape.
+       - destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eX [eY _]]]]]]]]]].
+         injection eX as -> _ _. now injection eY. }
+     subst ind'.
+     destruct (EC.ind_nodes_goal wfΣ hNorm hInj declared hv left common chain) as [cmp goal].
+     split; [|exact (sq goal)].
+     split; [reflexivity|].
+     apply (template_masked_some wfΣ ind md id v inst inst' declared hv).
+     exact (PCUICNormalComparisonSteps.masked_instance_cmp_eqb _ _ _ cmp).
+ - destruct (template_split_inductive_node_agreement wfΣ hInj hNorm translated
+     parent.(types_left).(problem_context) parent.(types_right).(problem_context)
+     parent.(types_contexts) evidence earlier
+     ind inst args md id n _ declared hv consistent left argsL
+     ind' inst' args' md' id' m _ declared' consistent' right argsR bounded)
+     as [answer [computed correct]].
+   pose proof (parts := template_split_inductive_conversion_iff wfΣ hInj _ _ _ _ _ _ _ _ _ _ _ declared hv left common).
+   exists answer. split; [apply template_split_compare_inductive_types; exact computed|]. split.
+   + intro yes. destruct (proj2 parts (proj1 correct yes)) as [converted]. apply sq.
+     exact (PCUICConversionChain.chain_cons (_; converted) (PCUICConversionChain.chain_nil _ _ _)).
+   + intros [chain]. apply (proj2 correct), (proj1 parts).
+     destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj left chain) as [converted|nodes];
+       [exact (sq converted)|].
+     exfalso.
+     destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eX [eY [declared0 [hv0 _]]]]]]]]]]]].
+     injection eX as <- _ _.
+     destruct (PCUICGlobalEnv.declared_inductive_inj
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared)
+       (PCUICTyping.declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) declared0)) as [em ei].
+     subst md0 id0. rw hv in hv0. discriminate hv0.
 Qed.
 End InductiveTypes.
 
@@ -1987,12 +2134,14 @@ Proof.
    PCUICConversionChain.Chain Σ parent.(types_left).(problem_context) (tInd ind inst args) other -> False).
  { intros s0 typed chain. destruct other; try discriminate other_shape.
    - pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typed
-       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl chain) as converted.
+       ltac:(apply C.dn_whnf_ind) ltac:(apply C.dn_whnf_sort) eq_refl eq_refl eq_refl chain) as [converted|nodes];
+       [|destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eX [eY _]]]]]]]]]]; discriminate eY].
      pose proof (sorted := (conv_typing wfΣ _  _ _ _ converted).2).
      destruct (type_ctor_inj_ind_left hInj _  ind inst args _ _ _ _
        (C.dn_whnf_ind Σ _ _ _ _) ltac:(apply C.dn_whnf_sort) typed sorted converted)
-       as [inst0 [args0 [md [id [same _]]]]].
-     discriminate same.
+       as [[inst0 [args0 [md [id [same _]]]]]|
+           [inst0 [args0 [md [id [v0 [_ [_ [_ [_ [_ [_ [same|[sb [s' same]]]]]]]]]]]]]]];
+       discriminate same.
    - exact (PCUICChainCollapse.chain_ind_prod_absurd wfΣ hNorm hInj typed chain). }
  unfold template_split_type_agreement. rw left_shape right_shape.
  exists false. split; [apply template_split_compare_inductive_other; exact other_shape|].
@@ -2015,7 +2164,7 @@ Import PCUICAst PCUICTyping PCUICCumulativitySpec.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 
 Import PCUICToTemplate.
-Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsInductiveTypes PartialFixpoint.
+Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsInductiveTypes TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
 Import Util Partial PFix.
 Import ssreflect.
 Set Default Goal Selector "!".
@@ -2090,6 +2239,13 @@ Theorem template_split_exposed_types_agreement (parent : template_type_origin (�
  (heads : template_split_exposed_type_heads parent.(types_left).(problem_left)
    parent.(types_right).(problem_left) = true)
  evidence (represented : template_partial_represents (partial_comparison (simulation_types parent)) evidence)
+ (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
+   template_partial_evidence_lt
+     (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
+   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   graph (@template_split_body declarations (template_universes Σ) backend)
+     (split_local (request_whnf (trans_local Γ) (trans t)))
+     (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
    template_partial_evidence_lt residual evidence ->
@@ -2119,7 +2275,7 @@ Proof.
      wfΣ hInj hHeads hNorm hComparison declarations parent _ _ _ _ true);
      [|exact left_shape|exact right_shape]; reflexivity].
    exact (template_split_type_inductives_agreement wfΣ hInj hHeads hNorm hComparison translated
-     parent _ _ _ _ _ _ left_shape right_shape evidence represented earlier_values).
+     parent _ _ _ _ _ _ left_shape right_shape evidence represented earlier_heads earlier_types earlier_values).
 Qed.
 End ExposedTypes.
 
@@ -2299,11 +2455,14 @@ Proof.
 Qed.
 
 Lemma template_split_type_ctor_canonical_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} Γ t u
- (agreement : deep_type_ctor_agree Σ Γ  t u) :
- template_split_canonical_type t = template_split_canonical_type u.
+ (agreement : deep_type_ctor_agree Σ Γ  t u) (neutral : C.whne Σ Γ t) :
+ template_split_canonical_type u = false.
 Proof.
- destruct agreement; try reflexivity.
- now rw (template_split_neutral_not_canonical _ _ w) (template_split_neutral_not_canonical _ _ w0).
+ pose proof (template_split_neutral_not_canonical _ _ neutral) as not_canonical.
+ destruct agreement; try reflexivity; try discriminate not_canonical.
+ - exact (template_split_neutral_not_canonical _ _ w0).
+ - destruct l; try reflexivity; try discriminate not_canonical.
+   all: exfalso; exact (PCUICNormalSound.certified_whne_not_up _ _ _ _ _ neutral).
 Qed.
 
 Record template_split_mixed_type_frame {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
@@ -2335,11 +2494,12 @@ Proof.
  assert (coreX : PCUICChainCollapse.lift_core X = X) by (destruct X; try discriminate canonical; reflexivity).
  pose proof (PCUICChainCollapse.chain_core_collapse wfΣ hNorm hInj typedY headY headX
    ltac:(eapply PCUICChainCollapse.whne_not_prod; eassumption)
-   ltac:(eapply PCUICChainCollapse.whne_core; eassumption) coreX chain) as converted.
+   ltac:(eapply PCUICChainCollapse.whne_core; eassumption) coreX chain) as [converted|nodes].
+ 2: { destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eY [eX _]]]]]]]]]]. subst Y. pose proof (template_split_neutral_not_canonical _ _ neutral) as nc. discriminate nc. }
  pose proof (typedX := (conv_typing wfΣ _  _ _ _ converted).2).
  pose proof (hInj _ _ _ _ _ _ headY headX typedY typedX converted) as agrees.
- pose proof (template_split_type_ctor_canonical_agreement _ _ _ agrees) as same.
- rw (template_split_neutral_not_canonical _ _ neutral) canonical in same. discriminate same.
+ pose proof (template_split_type_ctor_canonical_agreement _ _ _ agrees neutral) as same.
+ rw canonical in same. discriminate same.
 Qed.
 
 Theorem template_split_mixed_types_agreement (p : template_type_origin (Σ := Σ))
@@ -3312,6 +3472,19 @@ Proof.
  exact walk.
 Qed.
 
+(** A record with eta is never movable, so its nodes never meet through
+    [conv_up_Ind] (TO_REVIEW note 162). *)
+Lemma template_split_record_var_absurd {ind md id md0 id0 v} :
+ declared_inductive Σ ind md id -> declared_inductive Σ ind md0 id0 ->
+ eta_record id = true -> ind_var ind md0 id0 = Some v -> False.
+Proof.
+ intros d d0 r hv.
+ destruct (declared_inductive_inj (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d)
+   (declared_inductive_to_gen (P := lift_typing typing) (wfΣ := wfΣ) d0)) as [e1 e2]. subst md0 id0.
+ destruct (PCUICChainCollapse.ind_var_movable _ _ _ _ hv) as [hm _].
+ unfold ind_movable in hm. rw r in hm. discriminate hm.
+Qed.
+
 Theorem template_split_record_walk_agreement (parent : origin_view_problem (Σ := Σ))
  ind inst args inst' args' md id cd
  (shape : parent.(origin_request).(problem_type) = tInd ind inst args)
@@ -3342,10 +3515,13 @@ Proof.
  pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
  pose proof (origin_assigned_type_chain (sq wfΣ) parent.(request_origin)) as [chained].
  rw shape own_shape in chained.
- pose proof (converted := PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained).
+ destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained) as [converted|nodes].
+ 2: { exfalso. destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eX [eY [declared0 [hv0 _]]]]]]]]]]]].
+      injection eX as -> _ _. exact (template_split_record_var_absurd (proj1 declared) declared0 record hv0). }
  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted ownSorted converted)
-   as [md' [id' [declared' [ci [ci' [instances parameters']]]]]].
- pose (parameters := ind_node_conv_walk_at (sq hInj) (sq hHeads) wfΣ (proj1 declared) sorted ownSorted converted).
+   as [[md' [id' [declared' [ci [ci' [instances parameters']]]]]]|[md0 [id0 [v0 [declared0 [hv0 _]]]]]].
+ 2: { exfalso. exact (template_split_record_var_absurd (proj1 declared) declared0 record hv0). }
+ pose (parameters := ind_node_conv_walk_at (sq hInj) (sq hNorm) (sq hComparison) wfΣ (proj1 declared) instances sorted ownSorted converted).
  pose (annotations := record_eta_annotations (sq wfΣ) declared record hu commonOwn instances parameters).
  pose (commonWalk := record_eta_walk (sq wfΣ) declared record hu).
  pose (ownCommonWalk := telescope_change_right (sq wfΣ) _ _ _ _ _
@@ -3465,9 +3641,12 @@ Proof.
  pose proof (origin_sorted_common (sq wfΣ) parent.(request_origin)) as [ownSorted]. rw own_shape in ownSorted.
  pose proof (origin_assigned_type_chain (sq wfΣ) parent.(request_origin)) as [chained].
  rw shape own_shape in chained.
- pose proof (converted := PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained).
+ destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj sorted chained) as [converted|nodes].
+ 2: { exfalso. destruct nodes as [i0 [u0 [u0' [a0 [a0' [md0 [id0 [v0 [eX [eY [declared0 [hv0 _]]]]]]]]]]]].
+      injection eX as -> _ _. exact (template_split_record_var_absurd (proj1 declared) declared0 record hv0). }
  destruct (type_ctor_inj_ind_injective hInj _ _ _ _ _ _ _ _ _ sorted ownSorted converted)
-   as [md' [id' [declared' [ci [ci' [instances parameters]]]]]].
+   as [[md' [id' [declared' [ci [ci' [instances parameters]]]]]]|[md0 [id0 [v0 [declared0 [hv0 _]]]]]].
+ 2: { exfalso. exact (template_split_record_var_absurd (proj1 declared) declared0 record hv0). }
  exists answer. split.
  - rw shape in sourceL. rw own_shape in sourceR. rw shape own_shape.
    exact (template_split_record_graph _ _ ind inst args inst' args'

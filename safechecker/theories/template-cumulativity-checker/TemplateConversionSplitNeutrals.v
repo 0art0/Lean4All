@@ -724,19 +724,19 @@ Proof.
    apply template_global_head_agree_refl. exact right.
  - destruct h; try discriminate left; destruct g; try discriminate right.
    + destruct (eqb ind ind0) eqn:family.
-     * exists (normal_form_eqb Σ (normal_instance u) (normal_instance u0)).
-       split.
+     * destruct (template_masked_compare_some (Σ := Σ) ind u u0) as [masked computed].
+       exists masked. split.
        -- apply orec_returns_graph; try template_split_unfold backend.
           try template_split_unfold backend;
           match goal with |- orec_returns _ _ ?answer => change (orec_returns body
             (TemplateSplit.neutral_step declarations universes Γ Δ
               (Ast.tInd ind u) (Ast.tInd ind0 u0)) answer) end.
           unfold TemplateSplit.neutral_step. rw shortcut family.
-          rw template_universes_instance_eqb. constructor.
+          fold universes. change (template_universes Σ) with universes in computed. rw computed. constructor.
        -- cbn [template_global_head_agree].
           apply ReflectEq.eqb_eq in family. subst ind0.
-          split; [intro same; split; [reflexivity|now apply normal_instance_eqb_spec]|].
-          intros [_ same]. now apply normal_instance_eqb_spec.
+          rw computed. split; [intros ->; split; reflexivity|].
+          intros [_ same]. now injection same.
      * exists false. split.
        -- apply orec_returns_graph; try template_split_unfold backend.
           try template_split_unfold backend;
@@ -763,20 +763,20 @@ Proof.
        unfold TemplateSplit.neutral_step. rw shortcut. constructor.
      * split; [discriminate|contradiction].
    + destruct (eqb ind ind0 && Nat.eqb idx idx0) eqn:metadata.
-     * exists (normal_form_eqb Σ (normal_instance u) (normal_instance u0)).
-       split.
+     * destruct (template_masked_compare_some (Σ := Σ) ind u u0) as [masked computed].
+       exists masked. split.
        -- apply orec_returns_graph; try template_split_unfold backend.
           try template_split_unfold backend;
           match goal with |- orec_returns _ _ ?answer => change (orec_returns body
             (TemplateSplit.neutral_step declarations universes Γ Δ
               (Ast.tConstruct ind idx u) (Ast.tConstruct ind0 idx0 u0)) answer) end.
           unfold TemplateSplit.neutral_step. rw shortcut metadata.
-          rw template_universes_instance_eqb. constructor.
+          fold universes. change (template_universes Σ) with universes in computed. rw computed. constructor.
        -- cbn [template_global_head_agree].
           apply andb_true_iff in metadata as [family index].
           apply ReflectEq.eqb_eq in family. apply Nat.eqb_eq in index. subst ind0 idx0.
-          split; [intro same; split; [reflexivity|split; [reflexivity|now apply normal_instance_eqb_spec]]|].
-          intros [_ [_ same]]. now apply normal_instance_eqb_spec.
+          rw computed. split; [intros ->; repeat split; reflexivity|].
+          intros [_ [_ same]]. now injection same.
      * exists false. split.
        -- apply orec_returns_graph; try template_split_unfold backend.
           try template_split_unfold backend;

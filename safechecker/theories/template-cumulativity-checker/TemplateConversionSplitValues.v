@@ -439,7 +439,7 @@ Proof.
  pose (returns := fst raised). pose (raised_common := snd raised).
  assert (branchesBound : csize branchesL + csize branchesR <= comparison_forest_size evidence.1).
  { change (csize branchesL < csize left) in sizeBranchesL. change (csize branchesR < csize right) in sizeBranchesR. lia. }
- destruct (template_split_case_branches_agreement wfΣ hInj hHeads hNorm declarations Γ Δ contexts ci md id
+ destruct (template_split_case_branches_agreement wfΣ hInj hNorm hComparison declarations Γ Δ contexts ci md id
    p p' c c' brs brs' A B instances typedL typedR own declared typedIndices returns raised_common rawmd rawid block one
    evidence earlier_values brs brs' 0 id.(ind_ctors) nbranches mbranches branchesL branchesR
    (case_branches_declared declared (case_right_branches (sq wfΣ) eq_refl declared typedL))
@@ -1714,9 +1714,11 @@ Proof.
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
    pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
+   assert (distinct : PCUICSafeConversionView.var_pair (Σ := Σ) (PCUICChainCollapse.lift_core parent.(origin_request).(problem_left)) (PCUICChainCollapse.lift_core parent.(origin_request).(problem_right)) -> False).
+   { rw shape. intros (?&?&?&?&?&?&?&?&eL&?). discriminate eL. }
    pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
-     parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
+     parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR distinct converted).
    rw shape in tags. change (4 = source_head_tag parent.(origin_request).(problem_right)) in tags.
    destruct (template_split_opaque_source_tag _ _ opaque) as [other|[other|other]]; rw other in tags; discriminate.
  - destruct (template_split_opaque_shape _ _ opaque) as [headL shapeL].
@@ -1733,9 +1735,11 @@ Proof.
      positive own_positive headL headR shapeL shapeR computed); [|exact earlier_heads].
    intro converted.
    pose proof (commonR := origin_whnf_common (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) parent nonproof own_positive headR).
+   assert (distinct : PCUICSafeConversionView.var_pair (Σ := Σ) (PCUICChainCollapse.lift_core parent.(origin_request).(problem_left)) (PCUICChainCollapse.lift_core parent.(origin_request).(problem_right)) -> False).
+   { rw shape. intros (?&?&?&?&?&?&?&?&?&eR&?). discriminate eR. }
    pose proof (tags := positive_head_tags_agree (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison)
      _ _ _ _ _ parent.(origin_request).(problem_left_typed) parent.(origin_request).(problem_right_typed)
-     parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR converted).
+     parent.(origin_request).(problem_type_sorted) nonproof positive headL commonR distinct converted).
    rw shape in tags. change (source_head_tag parent.(origin_request).(problem_left) = 4) in tags.
    destruct (template_split_opaque_source_tag _ _ opaque) as [other|[other|other]]; rw other in tags; discriminate.
 Qed.
@@ -2574,6 +2578,18 @@ Proof.
    apply Bool.andb_true_iff. split; eapply template_split_neutral_type_noneta; eassumption.
  - exfalso. cbn [PCUICChainCollapse.lift_core] in core.
    apply (f_equal PCUICSize.size) in core. cbn [PCUICSize.size] in core. lia.
+ - (* two nodes of a movable block: a movable block is never an eta record *)
+   match goal with h : ind_var _ _ _ = Some _ |- _ =>
+     destruct (PCUICChainCollapse.ind_var_movable _ _ _ _ h) as [movable _] end.
+   assert (record : eta_record idecl = false).
+   { unfold ind_movable in movable. destruct (eta_record idecl); [discriminate movable|reflexivity]. }
+   match goal with l : PCUICNormalInjectivity.lift_pair _ _ _ _ |- _ => depelim l end.
+   2,3,4: exfalso; cbn [PCUICChainCollapse.lift_core] in core, ownCore;
+     first [discriminate core | discriminate ownCore].
+   right; right. unfold template_split_noneta_assigned_types.
+   apply Bool.andb_true_iff. split; apply template_split_noneta_type_complete.
+   all: try exact (template_split_nonrecord_inductive wfΣ translated _ _ _ _ _ d record).
+   all: cbn [problem_type origin_type origin_request request_origin]; match goal with |- template_split_not_product (trans (tInd _ _ ?a)) => destruct a; exact I end.
 Qed.
 
 Theorem template_split_residual_subjects_stopped (parent : origin_view_problem (Σ := Σ))
