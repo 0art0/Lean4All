@@ -3,7 +3,7 @@ From MetaRocq.Utils Require utils.
 From Equations.Prop Require DepElim.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICLiftSubst PCUICGlobalEnv PCUICCases PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICConversionChain PCUICCumulativitySpec PCUICBranchInstantiation PCUICConversionBoundary PCUICContextSubst PCUICEquality.
-From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal PCUICNormalFormEquality PCUICDeepNormalDeterminism PCUICNormalComparisonInduction PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICComputationalNormalCertification PCUICNormalComplete.
+From MetaRocq.PCUIC.Conversion Require PCUICDeepNormal PCUICNormalFormEquality PCUICDeepNormalDeterminism PCUICNormalComparisonInduction PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalSoundVariance PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICComputationalNormalCertification PCUICNormalComplete.
 From MetaRocq.SafeChecker Require PCUICNormalization PCUICNormalizationCompleteness PCUICSafeConversionView TemplateAnnotationSearch PCUICCertifiedHeadComputation PCUICNormalizationCertificateTypes.
 From Stdlib Require ssreflect ssrbool Eqdep_dec Lia.
 
@@ -50,7 +50,7 @@ Import DepElim.
 Import utils.
 Import config BasicAst Universes.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICGlobalEnv PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICAnnotatedTypingBoundary PCUICAnnotatedTypingUnique PCUICWfUniverses PCUICConversionChain PCUICCumulativitySpec PCUICLiftSubst PCUICBranchInstantiation PCUICConversionBoundary PCUICContextSubst PCUICEquality.
-Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICNormalFormEquality PCUICComputationalNormalCertification.
+Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalSoundVariance PCUICComputationalNormalSound PCUICComputationalNormalComparison PCUICNormalFormEquality PCUICComputationalNormalCertification.
 Import PCUICCertifiedHeadComputation PCUICNormalizationCertificateTypes PCUICNormalizationCompleteness.
 Import ssreflect ssrbool Lia.
 From MetaRocq.PCUIC.Conversion Require Import PCUICErasureSimulation PCUICErasureNormalDeterminism.
@@ -484,7 +484,7 @@ Proof.
   cbn in P.
   pose proof (P Γ u m A mA s (normal_ctx_move_refl (typing_wf_local tt), eq_refl)
     e hA hA tt tuA (chain_nil Σ Γ A) (inl du)) as eqb.
-  exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s ct cu eqb).
+  exact (deep_normal_comparison_sound wfΣ hNorm hInj Γ t u A n m nA mA s s ct cu eqb).
 Qed.
 
 End DeepComputation.

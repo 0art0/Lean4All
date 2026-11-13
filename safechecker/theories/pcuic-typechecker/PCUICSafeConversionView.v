@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICSize PCUICPositio
 From MetaRocq.PCUIC Require PCUICAnnotatedProjection.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr
   PCUICContextConversionTyp PCUICWeakeningEnvTyp.
-From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalSound
+From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal PCUICNormalCertificate PCUICNormalSound PCUICNormalSoundVariance
   PCUICNormalInjectivity PCUICNormalValueInjectivity PCUICComputationalNormalSound PCUICComputationalNormalComparison
   PCUICDeepNormalDeterminism PCUICNormalComplete PCUICComputationalNormalCertification
   PCUICNormalComparisonEquivalence.
@@ -30,6 +30,9 @@ From MetaRocq.SafeChecker Require Import PCUICConversionCongruence PCUICConstruc
 From MetaRocq.SafeChecker Require Export PCUICCertifiedComparisonOrder.
 From MetaRocq.SafeChecker Require PCUICSafeConversionElChains.
 From MetaRocq.SafeChecker Require PCUICSafeConversionNodeWalk.
+From MetaRocq.PCUIC Require PCUICEraseAnnotations PCUICLiftTower.
+From MetaRocq.PCUIC.Conversion Require PCUICTowerNormal PCUICErasedMovable PCUICErasedRaise PCUICQuotReductRetyping.
+From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
 From Stdlib Require Import Init.Wf Arith.Wf_nat Logic.Eqdep_dec.
 
@@ -1049,7 +1052,7 @@ Proof.
       (proj2 (normal_sort_eqb_spec _ _ _) sortsB) codomains_el).
   pose proof (bridge := normal_ctx_bridge_vass_chain w (normal_ctx_bridge_refl (typing_wf_local ht))
     (typing_wf_local left.2) (typing_wf_local right.2) domains).
-  exact ((normal_derivation_comparison_sound w _ hB).1 _ _ _ _ _ _ _ bridge hB hB' codomains).
+  exact ((normal_derivation_comparison_sound w normalizes inj _ hB).1 _ _ _ _ _ _ _ bridge hB hB' codomains).
 Qed.
 
 Lemma certified_weak_head_accessible_sq {Γ t A s}
@@ -9055,6 +9058,62 @@ Proof.
   lia.
 Qed.
 
+(** Reading a value at the weak-head normal form of its type costs nothing:
+    the certificate already holds the reduction of the type. *)
+Lemma retained_type_whnf_residual Γ t A n nA ns
+    (normal : C.deep_normal Σ Γ t n A nA ns)
+    (nonproof : Sort.is_sprop ns = false) :
+  exists A' (residual : C.deep_normal Σ Γ t n A' nA ns),
+    ∥ C.whred Σ Γ A A' ∥ /\ ∥ C.whnf Σ Γ A' ∥ /\
+    comparison_certificate_size (pack_comparison_certificate residual) <=
+      comparison_certificate_size (pack_comparison_certificate normal).
+Proof.
+  pose proof wfΣ as wellformed. destruct wellformed as [wellformed].
+  unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
+  depelim normal1.
+  pose (target := (conv_typing wellformed _ _ _ _ c).2).
+  exists A'.
+  exists (C.dn_normal_red Σ Γ t t' A' A' n nA ns
+    (C.dn_red_type Σ Γ A' A' ns target (C.dn_red_refl Σ Γ A') normal1_2
+       (conv_Refl typing Σ Γ A' (tSort ns) target))
+    normal2 normal3 e).
+  split; [exact (sq normal1_1)|]. split; [exact (sq normal1_2)|].
+  pose proof (comparison_certificate_size_positive (pack_comparison_certificate normal1_1)) as positive.
+  cbv beta iota zeta delta [pack_comparison_certificate comparison_certificate_size
+    certified_derivation_size C.certified_derivation_rec projT1 projT2] in positive |- *. lia.
+Qed.
+
+(** A value at a tower of lifts over a sort is a value at that sort, at no
+    cost (TO_REVIEW note 159). *)
+Lemma retained_tower_sort_residual k : forall Γ t T n nA ns l
+    (normal : C.deep_normal Σ Γ t n T nA ns),
+  comparison_certificate_size (pack_comparison_certificate normal) <= k ->
+  Sort.is_sprop ns = false ->
+  PCUICEraseAnnotations.up_core T = tSort l ->
+  exists nA' ns' (residual : C.deep_normal Σ Γ t n (tSort l) nA' ns'),
+    Sort.is_sprop ns' = false /\
+    comparison_certificate_size (pack_comparison_certificate residual) <=
+      comparison_certificate_size (pack_comparison_certificate normal).
+Proof.
+  pose proof wfΣ as wellformed. destruct wellformed as [wellformed].
+  pose proof hNorm as normalizes. destruct normalizes as [normalizes].
+  pose proof hInj as injective. destruct injective as [injective].
+  induction k as [|k ih]; intros Γ t T n nA ns l normal bounded nonproof core.
+  all: destruct (retained_type_whnf_residual Γ t T n nA ns normal nonproof)
+    as [A' [r1 [[red] [[stuck] le1]]]].
+  all: pose proof (PCUICTowerNormal.tower_sort_red _ _ _ _ red core) as core'.
+  all: destruct A'; cbn in core'; try discriminate core'.
+  1,3: injection core' as ->; exists nA, ns, r1; split; [exact nonproof|exact le1].
+  all: destruct (retained_lift_peel_residual _ _ _ _ _ _ _ _ r1 nonproof stuck)
+    as [nA2 [r2 [rel smaller]]].
+  all: unfold comparison_certificate_lt in smaller.
+  - exfalso. lia.
+  - assert (nonproof2 : Sort.is_sprop s = false).
+    { rewrite <- (sort_relevance_sprop rel). exact nonproof. }
+    destruct (ih _ _ _ _ _ _ _ r2 ltac:(lia) nonproof2 core') as [nA3 [ns3 [r3 [np3 le3]]]].
+    exists nA3, ns3, r3. split; [exact np3|lia].
+Qed.
+
 Definition expose_retained_problem_type_with_guards
     (compare_guard : typed_view_attempt) (p : view_problem)
     (later : forall q, view_problem_retained_lt q p -> view_problem_result q)
@@ -15210,6 +15269,122 @@ Defined.
     three comparisons of the entries are given here once, for a bound [B] on
     the sizes of the two argument walks and a recursion [rec] on the states
     below that bound. *)
+(** ** The weak-head normal form of a tower type
+
+    An argument of a movable block at an arity entry is typed at a tower of
+    lifts over a product. The walk needs the product the tower reduces to AS
+    DATA, since the certificate of the argument's eta body is a certificate
+    of the application annotated by that product. The head stepper computes
+    it; the certificate at the tower reads at each reduct at no cost
+    (TO_REVIEW note 159). *)
+Lemma tower_head_refl {Γ T U} (typed : ∥ typing Σ Γ T (tSort U) ∥) :
+  ∥ typing Σ Γ T (tSort U) * convSpec0 typing Σ Γ T T (tSort U) ∥.
+Proof. destruct typed as [h]. apply sq. split; [exact h|]. exact (conv_Refl typing Σ Γ T (tSort U) h). Qed.
+
+Lemma tower_head_trans {Γ T X W U}
+    (first : ∥ typing Σ Γ X (tSort U) * convSpec0 typing Σ Γ T X (tSort U) ∥)
+    (rest : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ X W (tSort U) ∥) :
+  ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥.
+Proof.
+  destruct first as [[hX c]], rest as [[hW c']]. pose proof wfΣ as [w]. apply sq. split; [exact hW|].
+  eapply conv_Trans; [exact (typing_closed_context (wfΣ := w) hW)|exact c|exact c'].
+Qed.
+
+Fixpoint tower_head (k : nat) Γ T U (typed : ∥ typing Σ Γ T (tSort U) ∥) {struct k} :
+    { W : term & ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥ } :=
+  match k with
+  | 0 => existT _ T (tower_head_refl typed)
+  | S k =>
+    match guarded_head_step_using empty_guards Γ T (tSort U) typed with
+    | Some (existT X (step, both)) =>
+      let r := tower_head k Γ X U (map_squash fst both) in
+      existT _ (projT1 r) (tower_head_trans both (projT2 r))
+    | None => existT _ T (tower_head_refl typed)
+    end
+  end.
+
+Lemma tower_head_red k : forall Γ T U typed,
+  ∥ C.whred Σ Γ T (projT1 (tower_head k Γ T U typed)) ∥.
+Proof.
+  induction k as [|k ih]; intros Γ T U typed; cbn [tower_head].
+  - exact (sq (C.dn_red_refl Σ Γ T)).
+  - destruct (guarded_head_step_using empty_guards Γ T (tSort U) typed) as [[X [step both]]|]; cbn [projT1].
+    + destruct step as [step]. destruct (ih Γ X U (map_squash fst both)) as [rest].
+      exact (sq (C.dn_red_step Σ Γ _ _ _ step rest)).
+    + exact (sq (C.dn_red_refl Σ Γ T)).
+Qed.
+
+Lemma tower_head_residual k : forall Γ T U typed a n nA ns
+    (normal : C.deep_normal Σ Γ a n T nA ns),
+  Sort.is_sprop ns = false ->
+  exists residual : C.deep_normal Σ Γ a n (projT1 (tower_head k Γ T U typed)) nA ns,
+    comparison_certificate_size (pack_comparison_certificate residual) <=
+      comparison_certificate_size (pack_comparison_certificate normal).
+Proof.
+  induction k as [|k ih]; intros Γ T U typed a n nA ns normal nonproof; cbn [tower_head].
+  - exists normal. apply le_n.
+  - destruct (guarded_head_step_using empty_guards Γ T (tSort U) typed) as [[X [step both]]|]; cbn [projT1].
+    + pose proof step as [step0]. pose proof both as [[tX cX]]. pose proof typed as [hT].
+      destruct (retained_type_residual Γ a T X ns U n nA normal nonproof step0 hT tX cX) as [r1 lt].
+      destruct (ih Γ X U (map_squash fst both) a n nA ns r1 nonproof) as [r2 le].
+      exists r2. unfold comparison_certificate_lt in lt. lia.
+    + exists normal. apply le_n.
+Qed.
+
+Lemma tower_head_prod {k Γ T U typed na sA sB D C l naW sAW sBW DW CW hW} :
+  tower_head k Γ T U typed = existT _ (tProd naW sAW sBW DW CW) hW ->
+  PCUICEraseAnnotations.up_core T = tProd na sA sB D C ->
+  PCUICEraseAnnotations.up_core C = tSort l ->
+  naW = na /\ sAW = sA /\ DW = D /\ PCUICEraseAnnotations.up_core CW = tSort l.
+Proof.
+  intros e eT eC.
+  pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
+  pose proof (tower_head_red k Γ T U typed) as [red]. rewrite e in red. cbn [projT1] in red.
+  destruct (PCUICTowerNormal.tower_prod_red _ _ _ _ _ _ _ _ red eT) as [b' [C' [eW eC']]].
+  cbn in eW. injection eW as -> -> _ -> ->. repeat split. rewrite eC'. exact eC.
+Qed.
+
+Lemma tower_head_typed {Γ T W U a}
+    (both : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥) :
+  ∥ typing Σ Γ a T ∥ -> ∥ typing Σ Γ a W ∥.
+Proof.
+  intros [ha]. destruct both as [[hW c]]. pose proof wfΣ as [w]. apply sq.
+  exact (chain_retype w (PCUICQuotReductRetyping.chain_of_conv c) ha).
+Qed.
+
+(** The eta body of an argument at the tower's core product and the eta body
+    of its weak-head normal form at the product the tower reduces to. *)
+Lemma tower_arity_bridge {Θ T U na sA sB D C l sBW CW a f} :
+  ∥ typing Σ Θ T (tSort U) ∥ -> ∥ typing Σ Θ a T ∥ ->
+  PCUICEraseAnnotations.up_core T = tProd na sA sB D C ->
+  PCUICEraseAnnotations.up_core C = tSort l ->
+  ∥ typing Σ Θ (tProd na sA sBW D CW) (tSort U) *
+    convSpec0 typing Σ Θ T (tProd na sA sBW D CW) (tSort U) ∥ ->
+  PCUICEraseAnnotations.up_core CW = tSort l ->
+  ∥ convSpec0 typing Σ Θ a f (tProd na sA sBW D CW) ∥ ->
+  ∥ convSpec0 typing Σ (Θ ,, vass na sA D)
+      (tApp na sA sB (lift0 1 D) (lift 1 1 C) (lift0 1 a) (tRel 0))
+      (tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0)) (tSort l) ∥.
+Proof.
+  intros [hT] [ha] eT eC [[hW cW]] eCW [cf0].
+  pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
+  destruct (PCUICLiftTower.up_core_typed hT) as [s0 hcore]. rewrite eT in hcore.
+  pose proof (PCUICLiftTower.tower_lower hT ha) as hacore. rewrite eT in hacore.
+  destruct (PCUICAlphaAdmissible.inversion_tProd hcore) as [_ hC].
+  pose proof (normal_eta_body_typing w Θ na sA sB D C a hC hacore) as hb1.
+  pose proof (PCUICLiftTower.tower_lower hC hb1) as hb1s. rewrite eC in hb1s.
+  assert (haW : typing Σ Θ a (tProd na sA sBW D CW))
+    by exact (chain_retype w (PCUICQuotReductRetyping.chain_of_conv cW) ha).
+  destruct (PCUICAlphaAdmissible.inversion_tProd hW) as [_ hCW].
+  pose proof (normal_eta_body_typing w Θ na sA sBW D CW a hCW haW) as hb2.
+  pose proof (PCUICLiftTower.tower_lower hCW hb2) as hb2s. rewrite eCW in hb2s.
+  pose proof (PCUICErasedMovable.app_annotations_conv w norm inj _ _ _ _ _ _ _ _ _ _ _ _ _ _ hb1s hb2s) as c1.
+  pose proof (eta_fun_conversion_inverse wfΣ (sq hW) (sq haW)
+    (sq (conv_typing w _ _ _ _ cf0).2) (sq cf0)) as [c2].
+  pose proof (conversion_retype w c2 hb2s) as c2s.
+  apply sq. eapply conv_Trans; [exact (typing_closed_context (wfΣ := w) hb1s)|exact c1|exact c2s].
+Qed.
+
 Section VarWalk.
 Context (Γ Δ : context) (u u' : Instance.t) (moves : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
   (B : nat -> nat -> Prop)
@@ -15245,21 +15420,42 @@ Proof.
   - exact (C.deep_type_has_type Σ _ _ _ _ ty).
 Qed.
 
-Definition vw_sort : NW.sort_decider (Σ := Σ) Γ Δ u u' B.
+Lemma vw_tower_sorted {Θ a T U l} :
+  ∥ typing Σ Θ a T ∥ -> ∥ typing Σ Θ T (tSort U) ∥ ->
+  PCUICEraseAnnotations.up_core T = tSort l -> ∥ typing Σ Θ a (tSort l) ∥.
 Proof.
-  intros l U U' a a' cover.
-  pose (st' := Build_el_state Γ Δ a a' (subst_instance_sort u l) (subst_instance_sort u' l)
-    (proj1 (vw_left_typed cover)) (proj1 (vw_right_typed cover)) moves).
+  intros [ha] [hT] e. apply sq. rewrite <- e. exact (PCUICLiftTower.tower_lower hT ha).
+Qed.
+
+Lemma vw_tower_side {Θ a T U l n nA} (d : C.deep_normal Σ Θ a n T nA U) :
+  ∥ typing Σ Θ T (tSort U) ∥ ->
+  PCUICEraseAnnotations.up_core T = tSort l ->
+  exists cert, el_side_represents Θ a l cert /\
+    comparison_certificate_size cert <=
+      comparison_certificate_size (pack_comparison_certificate d).
+Proof.
+  intros [hT] e.
+  pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
+  pose proof (PCUICTowerNormal.tower_sort_not_sprop w norm inj _ _ _ _ hT e) as np.
+  destruct (retained_tower_sort_residual _ _ _ _ _ _ _ _ d (le_n _) np e)
+    as [nA' [ns' [r [np' le]]]].
+  exists (pack_comparison_certificate r). split; [|exact le].
+  right. exists n, nA', ns', r. split; [exact np'|reflexivity].
+Qed.
+
+Definition vw_sort : NW.sort_decider (Σ := Σ) Γ Δ B.
+Proof.
+  intros T T' l l' U U' a a' eT eT' cover.
+  pose (st' := Build_el_state Γ Δ a a' l l'
+    (vw_tower_sorted (proj1 (vw_left_typed cover)) (proj2 (vw_left_typed cover)) eT)
+    (vw_tower_sorted (proj1 (vw_right_typed cover)) (proj2 (vw_right_typed cover)) eT')
+    moves).
   refine (rec st' (cover_small st' _)).
-  intros bl br b.
-  destruct (cover bl br b) as [[nh [nA [ty [d sd]]]] [nh' [nA' [ty' [d' sd']]]]].
-  exists [pack_comparison_certificate d; pack_comparison_certificate d']. split.
-  - exists (pack_comparison_certificate d), (pack_comparison_certificate d').
-    split; [reflexivity|]. split; right.
-    + exists nh, nA, U, d. split; [|reflexivity].
-      exact (sort_sorted_nonproof _ _ _ (proj2 (vw_left_typed cover))).
-    + exists nh', nA', U', d'. split; [|reflexivity].
-      exact (sort_sorted_nonproof _ _ _ (proj2 (vw_right_typed cover))).
+  intros bl br b. destruct (cover bl br b) as [[nh [nA [ty [d sd]]]] [nh' [nA' [ty' [d' sd']]]]].
+  destruct (vw_tower_side d (proj2 (vw_left_typed cover)) eT) as [cl [hl sl]].
+  destruct (vw_tower_side d' (proj2 (vw_right_typed cover)) eT') as [cr [hr sr]].
+  exists [cl; cr]. split.
+  - exists cl, cr. split; [reflexivity|]. split; [exact hl|exact hr].
   - unfold NW.csize in *. cbn [comparison_forest_size]. lia.
 Defined.
 
@@ -15286,83 +15482,137 @@ Proof.
   exact (option_map (retained_value_decision q eq_refl) (later child lower)).
 Defined.
 
-Definition vw_arity : NW.arity_decider (Σ := Σ) Γ Δ u u' B.
+(** The weak head form of a term, viewed as a product. *)
+Definition prod_view (W : term) :
+    option (∑ na sA sB D C, W = tProd na sA sB D C) :=
+  match W with
+  | tProd na sA sB D C =>
+    Some (existT _ na (existT _ sA (existT _ sB (existT _ D (existT _ C eq_refl)))))
+  | _ => None
+  end.
+
+Lemma tower_head_prod_eq {k Γ0 T U typed na sA sB D C l naW sAW sBW DW CW} :
+  projT1 (tower_head k Γ0 T U typed) = tProd naW sAW sBW DW CW ->
+  PCUICEraseAnnotations.up_core T = tProd na sA sB D C ->
+  PCUICEraseAnnotations.up_core C = tSort l ->
+  naW = na /\ sAW = sA /\ DW = D /\ PCUICEraseAnnotations.up_core CW = tSort l.
 Proof.
-  intros na sA sB l x x' U U' a a' chx cover np np'.
-  unfold NW.arity_type in cover.
-  pose proof (vw_left_typed cover) as [ha hT]. pose proof (vw_right_typed cover) as [ha' hT'].
-  pose (stL := Build_hn_state Γ a _ ha). pose (stR := Build_hn_state Δ a' _ ha').
+  destruct (tower_head k Γ0 T U typed) as [W hW] eqn:e. cbn [projT1]. intros ->.
+  exact (tower_head_prod e).
+Qed.
+
+(** The arity entry once both tower types are known to head reduce to
+    products [W], [W'] (TO_REVIEW note 159). *)
+Definition vw_arity_at T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+    (ha : ∥ typing Σ Γ a T ∥) (hT : ∥ typing Σ Γ T (tSort U) ∥)
+    (ha' : ∥ typing Σ Δ a' T' ∥) (hT' : ∥ typing Σ Δ T' (tSort U') ∥)
+    (eT : PCUICEraseAnnotations.up_core T = tProd na sA sB D C)
+    (eC : PCUICEraseAnnotations.up_core C = tSort l)
+    (eT' : PCUICEraseAnnotations.up_core T' = tProd na' sA' sB' D' C')
+    (eC' : PCUICEraseAnnotations.up_core C' = tSort l')
+    (chD : ∥ Chain Σ Γ D D' ∥)
+    (cover : NW.entry_cover (Σ := Σ) Γ Δ B a a' T T' U U')
+    (np : Sort.is_sprop U = false) (np' : Sort.is_sprop U' = false)
+    W naW sAW sBW DW CW
+    (hW : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥)
+    (eW : W = tProd naW sAW sBW DW CW)
+    (pW : naW = na /\ sAW = sA /\ DW = D /\ PCUICEraseAnnotations.up_core CW = tSort l)
+    (resL : forall nh nA (d : C.deep_normal Σ Γ a nh T nA U),
+      exists r : C.deep_normal Σ Γ a nh W nA U,
+        comparison_certificate_size (pack_comparison_certificate r) <=
+          comparison_certificate_size (pack_comparison_certificate d))
+    W' naW' sAW' sBW' DW' CW'
+    (hW' : ∥ typing Σ Δ W' (tSort U') * convSpec0 typing Σ Δ T' W' (tSort U') ∥)
+    (eW' : W' = tProd naW' sAW' sBW' DW' CW')
+    (pW' : naW' = na' /\ sAW' = sA' /\ DW' = D' /\ PCUICEraseAnnotations.up_core CW' = tSort l')
+    (resR : forall nh nA (d : C.deep_normal Σ Δ a' nh T' nA U'),
+      exists r : C.deep_normal Σ Δ a' nh W' nA U',
+        comparison_certificate_size (pack_comparison_certificate r) <=
+          comparison_certificate_size (pack_comparison_certificate d)) :
+    option (conversion_result (∥ EC.arity_body (Σ := Σ) Γ na sA sB D C na' sA' sB' D' C' a a' ∥)).
+Proof.
+  subst W W'. destruct pW as [-> [-> [-> eCW]]]. destruct pW' as [-> [-> [-> eCW']]].
+  pose (hWt := map_squash fst hW). pose (hWt' := map_squash fst hW').
+  pose (haW := tower_head_typed hW ha). pose (haW' := tower_head_typed hW' ha').
+  pose (stL := Build_hn_state Γ a _ haW). pose (stR := Build_hn_state Δ a' _ haW').
   assert (belowL : hn_below stL parent).
   { intros certs represented. destruct (bound certs represented) as [bl [br [b le]]].
     destruct (cover bl br b) as [[nh [nA [ty [d sd]]]] _].
-    exists [pack_comparison_certificate d]. split.
-    - exists nh, nA, U, d. split; [exact np|reflexivity].
+    destruct (resL nh nA d) as [r ler].
+    exists [pack_comparison_certificate r]. split.
+    - exists nh, nA, U, r. split; [exact np|reflexivity].
     - unfold comparison_forest_lt, NW.csize in *. cbn [comparison_forest_size]. lia. }
   assert (belowR : hn_below stR parent).
   { intros certs represented. destruct (bound certs represented) as [bl [br [b le]]].
     destruct (cover bl br b) as [_ [nh [nA [ty [d sd]]]]].
-    exists [pack_comparison_certificate d]. split.
-    - exists nh, nA, U', d. split; [exact np'|reflexivity].
+    destruct (resR nh nA d) as [r ler].
+    exists [pack_comparison_certificate r]. split.
+    - exists nh, nA, U', r. split; [exact np'|reflexivity].
     - unfold comparison_forest_lt, NW.csize in *. cbn [comparison_forest_size]. lia. }
   destruct (hn_normalize stL belowL (Acc_intro_generator 1000 hn_well_founded stL))
     as [[f [[redL headL] convL]]|]; [|exact None].
   destruct (hn_normalize stR belowR (Acc_intro_generator 1000 hn_well_founded stR))
     as [[f' [[redR headR] convR]]|]; [|exact None].
   cbn [stL stR hn_context hn_term hn_type] in redL, headL, convL, redR, headR, convR.
-  assert (hf : ∥ typing Σ Γ f (tProd na (subst_instance_sort u sA) (subst_instance_sort u sB) x
-    (tSort (subst_instance_sort u l))) ∥).
+  assert (hf : ∥ typing Σ Γ f (tProd na sA sBW D CW) ∥).
   { pose proof convL as [c]. destruct wfΣ as [w]. exact (sq (conv_typing w _ _ _ _ c).2). }
-  assert (hf' : ∥ typing Σ Δ f' (tProd na (subst_instance_sort u' sA) (subst_instance_sort u' sB) x'
-    (tSort (subst_instance_sort u' l))) ∥).
+  assert (hf' : ∥ typing Σ Δ f' (tProd na' sA' sBW' D' CW') ∥).
   { pose proof convR as [c]. destruct wfΣ as [w]. exact (sq (conv_typing w _ _ _ _ c).2). }
   pose (st' := Build_el_state
-    (Γ ,, vass na (subst_instance_sort u sA) x) (Δ ,, vass na (subst_instance_sort u' sA) x')
-    (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB) (lift0 1 x)
-      (lift 1 1 (tSort (subst_instance_sort u l))) (lift0 1 f) (tRel 0))
-    (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB) (lift0 1 x')
-      (lift 1 1 (tSort (subst_instance_sort u' l))) (lift0 1 f') (tRel 0))
-    (subst_instance_sort u l) (subst_instance_sort u' l)
-    (eta_expansion_typing wfΣ hT hf) (eta_expansion_typing wfΣ hT' hf')
-    (origin_contexts_vass Γ Δ na na _ _ x x' moves
-      (typing_context (eta_codomain wfΣ hT)) (typing_context (eta_codomain wfΣ hT')) chx)).
+    (Γ ,, vass na sA D) (Δ ,, vass na' sA' D')
+    (tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0))
+    (tApp na' sA' sBW' (lift0 1 D') (lift 1 1 CW') (lift0 1 f') (tRel 0))
+    l l'
+    (vw_tower_sorted (eta_expansion_typing wfΣ hWt hf) (eta_codomain wfΣ hWt) eCW)
+    (vw_tower_sorted (eta_expansion_typing wfΣ hWt' hf') (eta_codomain wfΣ hWt') eCW')
+    (origin_contexts_vass Γ Δ na na' _ _ D D' moves
+      (typing_context (eta_codomain wfΣ hWt)) (typing_context (eta_codomain wfΣ hWt')) chD)).
   assert (sm : small st').
   { apply cover_small. intros bl br b.
     destruct (cover bl br b) as [[nh [nA [ty [d sd]]]] [nh' [nA' [ty' [d' sd']]]]].
-    destruct (retained_function_body Γ a f na _ _ x _ U nh nA d np redL headL)
+    destruct (resL nh nA d) as [r ler].
+    destruct (resR nh' nA' d') as [r' ler'].
+    destruct (retained_function_body Γ a f na _ _ D _ U nh nA r np redL headL)
       as [nf [nB [body lt]]].
-    destruct (retained_function_body Δ a' f' na _ _ x' _ U' nh' nA' d' np' redR headR)
+    destruct (retained_function_body Δ a' f' na' _ _ D' _ U' nh' nA' r' np' redR headR)
       as [nf' [nB' [body' lt']]].
-    exists [pack_comparison_certificate body; pack_comparison_certificate body']. split.
-    - exists (pack_comparison_certificate body), (pack_comparison_certificate body').
-      split; [reflexivity|]. split; right.
-      + exists nf, nB, (subst_instance_sort u sB), body. split; [|reflexivity].
-        exact (sort_sorted_nonproof _ _ _ (eta_codomain wfΣ hT)).
-      + exists nf', nB', (subst_instance_sort u' sB), body'. split; [|reflexivity].
-        exact (sort_sorted_nonproof _ _ _ (eta_codomain wfΣ hT')).
+    destruct (vw_tower_side body (eta_codomain wfΣ hWt) eCW) as [cl [hl sl]].
+    destruct (vw_tower_side body' (eta_codomain wfΣ hWt') eCW') as [cr [hr sr]].
+    exists [cl; cr]. split.
+    - exists cl, cr. split; [reflexivity|]. split; [exact hl|exact hr].
     - unfold comparison_certificate_lt, NW.csize in *. cbn [comparison_forest_size]. lia. }
-  assert (cl : ∥ convSpec0 typing Σ (Γ ,, vass na (subst_instance_sort u sA) x)
-    (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB) (lift0 1 x)
-      (tSort (subst_instance_sort u l)) (lift0 1 a) (tRel 0))
-    (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB) (lift0 1 x)
-      (tSort (subst_instance_sort u l)) (lift0 1 f) (tRel 0))
-    (tSort (subst_instance_sort u l)) ∥)
-    by exact (eta_fun_conversion_inverse wfΣ hT ha hf convL).
-  assert (cr : ∥ convSpec0 typing Σ (Γ ,, vass na (subst_instance_sort u sA) x)
-    (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB) (lift0 1 x')
-      (tSort (subst_instance_sort u' l)) (lift0 1 f') (tRel 0))
-    (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB) (lift0 1 x')
-      (tSort (subst_instance_sort u' l)) (lift0 1 a') (tRel 0))
-    (tSort (subst_instance_sort u' l)) ∥).
+  pose proof (tower_arity_bridge hT ha eT eC hW eCW convL) as cl.
+  assert (cr : ∥ convSpec0 typing Σ (Γ ,, vass na sA D)
+    (tApp na' sA' sBW' (lift0 1 D') (lift 1 1 CW') (lift0 1 f') (tRel 0))
+    (tApp na' sA' sB' (lift0 1 D') (lift 1 1 C') (lift0 1 a') (tRel 0)) (tSort l') ∥).
   { apply (el_own_conversion st').
-    pose proof (eta_fun_conversion_inverse wfΣ hT' ha' hf' convR) as [c].
+    pose proof (tower_arity_bridge hT' ha' eT' eC' hW' eCW' convR) as [c].
     exact (sq (conv_Sym typing Σ _ _ _ _ c)). }
   destruct (rec st' sm) as [[yes|e no]|]; [| |exact None].
   - apply Some, ConvSuccess. destruct yes as [yes], cl as [cl], cr as [cr]. apply sq.
-    unfold NW.arity_chain.
+    unfold EC.arity_body.
     exact (EC.chain_step_left cl (EC.chain_step_right (conv_Sym typing Σ _ _ _ _ cr) yes)).
   - apply Some, (ConvError e). intros [ch]. apply no.
-    destruct cl as [cl], cr as [cr]. apply sq. unfold NW.arity_chain in ch.
+    destruct cl as [cl], cr as [cr]. apply sq. unfold EC.arity_body in ch.
     exact (EC.chain_step_left (conv_Sym typing Σ _ _ _ _ cl) (EC.chain_step_right cr ch)).
+Defined.
+
+Definition vw_arity : NW.arity_decider (Σ := Σ) Γ Δ B.
+Proof.
+  intros T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a' eT eC eT' eC' chD cover np np'.
+  pose proof (vw_left_typed cover) as [ha hT]. pose proof (vw_right_typed cover) as [ha' hT'].
+  destruct (prod_view (projT1 (tower_head (S (size T)) Γ T U hT)))
+    as [[naW [sAW [sBW [DW [CW eW]]]]]|]; [|exact None].
+  destruct (prod_view (projT1 (tower_head (S (size T')) Δ T' U' hT')))
+    as [[naW' [sAW' [sBW' [DW' [CW' eW']]]]]|]; [|exact None].
+  exact (vw_arity_at T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+    ha hT ha' hT' eT eC eT' eC' chD cover np np'
+    _ naW sAW sBW DW CW (projT2 (tower_head (S (size T)) Γ T U hT)) eW
+    (tower_head_prod_eq eW eT eC)
+    (fun nh nA d => tower_head_residual (S (size T)) Γ T U hT a nh nA U d np)
+    _ naW' sAW' sBW' DW' CW' (projT2 (tower_head (S (size T')) Δ T' U' hT')) eW'
+    (tower_head_prod_eq eW' eT' eC')
+    (fun nh nA d => tower_head_residual (S (size T')) Δ T' U' hT' a' nh nA U' d np')).
 Defined.
 
 (** Two nodes of one movable block: the masks of the instances, then the
@@ -15386,7 +15636,7 @@ Proof.
   { apply (ind_movable_tel i). exact (ind_var_movable _ _ _ _ hv).1. }
   assert (inv : NW.walk_inv (Σ := Σ) Γ [] [] []).
   { intros j l e. destruct j; discriminate e. }
-  destruct (NW.walk wfΣ Γ Δ u u' moves B vw_inhab
+  destruct (NW.walk wfΣ hNorm hInj Γ Δ u u' moves B vw_inhab
     (shape_rejection_error (tInd i u args) (tInd i u' args'))
     vw_sort vw_other vw_arity _ [] [] [] args args' mov inv cover) as [[yes|e no]|];
     [| |exact None].

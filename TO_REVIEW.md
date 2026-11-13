@@ -13130,6 +13130,110 @@ texts of `DeepTypeCtorInjStatement`, `DeclarativeNeutralInjectivity`,
 `ind_var`: no difference. What is NOT covered by a comparison of texts is
 158.5.
 
+## 159. The checker walks entries whose declared types are towers of lifts (decided, to review, 2026-11-13)
+
+Follows note 158. Internal to `safechecker/theories/pcuic-typechecker`; no root statement
+changes (compared by text, see 159.5).
+
+### 159.1 Why
+
+After the switch, an entry of a movable telescope is classified on the erasure of its declared
+type, so the declared type itself may be a tower of lifts `tUp .. (tUp .. X)` whose core
+(`up_core`) is a sort, or a product from an earlier sort variable to a sort. The walk of
+`PCUICSafeConversionNodeWalk.v` matched the literal shapes `tSort l` and
+`tProd na sA sB (tRel j) (tSort l)`. It now classifies on `up_core`, exactly as `entry_chain`
+of the specification side does (note 158.4).
+
+### 159.2 Decider types, old and new
+
+Old (`PCUICSafeConversionNodeWalk.v`):
+
+```coq
+Definition sort_decider : Type :=
+  forall l U U' a a',
+    entry_cover a a' (tSort (subst_instance_sort u l)) (tSort (subst_instance_sort u' l)) U U' ->
+    option (conversion_result (∥ Chain Σ Γ a a' ∥)).
+
+Definition arity_decider : Type :=
+  forall na sA sB l x x' U U' a a', ∥ Chain Σ Γ x x' ∥ ->
+    entry_cover a a' (arity_type u na sA sB l x) (arity_type u' na sA sB l x') U U' ->
+    Sort.is_sprop U = false -> Sort.is_sprop U' = false ->
+    option (conversion_result (∥ arity_chain na sA sB l x x' a a' ∥)).
+```
+
+New (`uc` is `up_core`):
+
+```coq
+Definition sort_decider : Type :=
+  forall T T' l l' U U' a a', uc T = tSort l -> uc T' = tSort l' ->
+    entry_cover a a' T T' U U' ->
+    option (conversion_result (∥ Chain Σ Γ a a' ∥)).
+
+Definition arity_decider : Type :=
+  forall T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a',
+    uc T = tProd na sA sB D C -> uc C = tSort l ->
+    uc T' = tProd na' sA' sB' D' C' -> uc C' = tSort l' ->
+    ∥ Chain Σ Γ D D' ∥ -> entry_cover a a' T T' U U' ->
+    Sort.is_sprop U = false -> Sort.is_sprop U' = false ->
+    option (conversion_result
+      (∥ arity_body (Σ := Σ) Γ na sA sB D C na' sA' sB' D' C' a a' ∥)).
+```
+
+`other_decider` keeps its text. `arity_body` (`PCUICSafeConversionElChains.v`) is now stated
+for arbitrary annotations, domains and codomains on the two sides:
+
+```coq
+Definition arity_body Γ na sA sB D C na' sA' sB' D' C' a a' : Type :=
+  Chain Σ (Γ ,, vass na sA D)
+    (tApp na sA sB (lift0 1 D) (lift 1 1 C) (lift0 1 a) (tRel 0))
+    (tApp na' sA' sB' (lift0 1 D') (lift 1 1 C') (lift0 1 a') (tRel 0)).
+```
+
+(old text: the same chain with domain `nth j s (tRel 0)` and codomain `tSort l@[u]`, one
+name and one pair of annotations for both sides). `arity_chain`, `arity_type` and their
+lemmas are removed. `entry_kind` returns one of: `up_core ty = tSort l`; `up_core ty =
+tProd na sA sB D C` with `up_core D = tRel j` and `up_core C = tSort l`; or the new
+proposition `entry_other ty` (the negation of the two, by computation on `up_core`). The
+test `entry_sort_ok` being gone (note 150), the non proof facts the arity decider needs come
+from `PCUICTowerNormal.tower_arity_not_sprop`. The section variables `norm`, `inj` of the
+walk are now squashed, since the walk is called from a section holding squashed assumptions.
+
+### 159.3 The sort decider
+
+The comparison state is at the core sorts `l`, `l'`. The term is typed there by
+`tower_lower`. Its certificate at the tower type is turned into one at `tSort l`, of size
+not larger, by the new `retained_tower_sort_residual` (`PCUICSafeConversionView.v`), which
+iterates the existing `retained_type_residual` (the type steps) and
+`retained_lift_peel_residual` (the lift is stuck).
+
+### 159.4 The arity decider
+
+Certificates speak of exact terms, and the body compared under the binder must carry the
+annotations of an actual product. So the decider first computes the weak head form of the
+tower type as a type: `tower_head k Γ T U typed`, by fuel `k = S (size T)`, iterating the
+guard free head stepper `guarded_head_step_using empty_guards`. A view `prod_view` reads the
+result as a product `W`; the decider answers `None` otherwise. Then `vw_arity_at` runs the
+former code at `W`: the function is normalized at `W`, its eta body is compared in the
+extended contexts at the core sorts, and `tower_arity_bridge` (through
+`app_annotations_conv`) converts between the body annotated by `W` and the body annotated by
+the core product that the goal `arity_body` mentions.
+
+Totality (`PCUICSafeConversionHeadComparison.v`): `tower_head_total` shows the result is a
+product when `up_core T` is one. A tower over a product holds no guard
+(`tower_prod_no_guard`), so a failure of the stepper gives a weak head normal form, which is
+then the product itself (`tower_prod_whnf`); and each step of a tower either lands on a
+product or lowers the size, so the fuel suffices.
+
+Decision to judge: the fuel. The alternative was a structural function computing the head
+product from the syntax of the tower; it was rejected because the head rules for lifts have
+side conditions on sorts (`dn_up_refl`, `dn_up_up`, `dn_up_prod`) that such a function would
+have to replicate and keep in step with the stepper.
+
+### 159.5 Statements
+
+Roots and open assumption texts compared by text against the tip before the switch
+(`754c84ae3`) with `/tmp/claude-1004/r77/bin/cmpst.py`: no difference.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

@@ -10,6 +10,8 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView PCUICSafeConver
 From MetaRocq.PCUIC Require Import PCUICIndProjCheck.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse.
+From MetaRocq.PCUIC Require PCUICEraseAnnotations.
+From MetaRocq.PCUIC.Conversion Require PCUICTowerNormal.
 Section OptionalHeads.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : ∥ wf Σ ∥)
  (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
@@ -1154,6 +1156,49 @@ Proof.
  discriminate.
 Qed.
 
+(* A tower over a product holds no guard, and its head search ends on a
+   product (TO_REVIEW note 159). *)
+Lemma tower_prod_no_guard Γ T : forall na sA sB D C,
+ PCUICEraseAnnotations.up_core T = tProd na sA sB D C -> ~ has_singleton_guard (Σ := Σ) Γ T.
+Proof.
+ induction T; intros na0 sA0 sB0 D0 C0 e [q [position singleton]]; cbn in e; try discriminate e.
+ all: try solve [eapply IHT; [exact e|]; exists q; split; [|exact singleton];
+   eapply PCUICSafeConversionAttemptProperties.guard_position_up; exact position].
+ depelim position.
+ match goal with h : decompose_app _ = _ |- _ => cbn in h; discriminate h end.
+Qed.
+
+Lemma tower_head_total k : forall Γ T U typed na sA sB D C,
+ PCUICEraseAnnotations.up_core T = tProd na sA sB D C ->
+ (exists na1 sA1 sB1 D1 C1, T = tProd na1 sA1 sB1 D1 C1) \/ PCUICSize.size T <= k ->
+ exists naW sAW sBW DW CW,
+   projT1 (tower_head wfΣ hInj hHeads hNorm hComparison k Γ T U typed) = tProd naW sAW sBW DW CW.
+Proof.
+ induction k as [|k ih]; intros Γ T U typed na sA sB D C e bound; cbn [tower_head].
+ - cbn [projT1]. destruct bound as [shape|small]; [exact shape|].
+   exfalso. destruct T; cbn in e; try discriminate e; cbn in small; lia.
+ - destruct (guarded_head_step_using wfΣ hInj hHeads hNorm hComparison empty_guards Γ T (tSort U) typed)
+     as [[X [step both]]|] eqn:stepped; cbn [projT1].
+   + pose proof step as [step0].
+     destruct (PCUICTowerNormal.tower_prod_step T Γ X _ _ _ _ _ step0 e) as [b' [C' [eX _]]].
+     apply (ih Γ X U _ _ _ _ _ _ eX).
+     destruct T; cbn in e; try discriminate e.
+     all: try solve [exfalso; pose proof (PCUICNormalSound.certified_step_not_value_former _ _ _ step0) as v;
+       cbn in v; discriminate v].
+     destruct bound as [[? [? [? [? [? shape]]]]]|small]; [discriminate shape|].
+     cbn in small. clear -step0 small e.
+     depelim step0.
+     all: try solve [exfalso; eapply PCUICTowerNormal.mkApps_not_up; [|eassumption]; exact I].
+     all: try solve [left; do 5 eexists; reflexivity].
+     all: try solve [right; cbn in *; lia].
+     exfalso. destruct T; cbn in e; try discriminate e; try contradiction.
+     pose proof (PCUICNormalSound.certified_step_not_value_former _ _ _ step0) as v.
+     cbn in v. discriminate v.
+   + pose proof (guard_free_head_failure_whnf wfΣ hInj hHeads hNorm hComparison Γ T (tSort U) _ typed
+       (sorted_sort wfΣ typed) (successor_sort_nonproof _) stepped (tower_prod_no_guard Γ T _ _ _ _ _ e)) as [head].
+     rewrite (PCUICTowerNormal.tower_prod_whnf T Γ _ _ _ _ _ head e). do 5 eexists. reflexivity.
+Qed.
+
 Section VarWalkTotal.
 Context (Γ Δ : context) (u u' : Instance.t) (moves : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
   (B : nat -> nat -> Prop)
@@ -1166,8 +1211,8 @@ Context (Γ Δ : context) (u u' : Instance.t) (moves : ∥ EC.ctx_moves (Σ := �
       comparison_forest_size certs' < bl + br) -> small st')
   (rec_total : forall st' sm, rec st' sm <> None).
 
-Lemma vw_sort_total l U U' a a' c :
- vw_sort wfΣ hInj hNorm parent supported Γ Δ u u' moves B bound small rec cover_small l U U' a a' c <> None.
+Lemma vw_sort_total T T' l l' U U' a a' e e' c :
+ vw_sort wfΣ hInj hNorm parent supported Γ Δ moves B bound small rec cover_small T T' l l' U U' a a' e e' c <> None.
 Proof. unfold vw_sort. cbv beta zeta. match goal with |- rec ?s ?m <> None => exact (rec_total s m) end. Qed.
 
 Lemma vw_other_total T T' U U' a a' c t r :
@@ -1180,26 +1225,56 @@ Proof.
  discriminate.
 Qed.
 
-Lemma vw_arity_total na sA sB l x x' U U' a a' chx c np np' :
- vw_arity wfΣ hInj hHeads hNorm hComparison guards parent supported later Γ Δ u u' moves B bound small rec cover_small na sA sB l x x' U U' a a' chx c np np' <> None.
+Lemma vw_arity_at_total T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+ ha hT ha' hT' eT eC eT' eC' chD cover np np' W naW sAW sBW DW CW hW eW pW resL
+ W' naW' sAW' sBW' DW' CW' hW' eW' pW' resR :
+ vw_arity_at wfΣ hInj hHeads hNorm hComparison guards parent supported later Γ Δ moves B bound small rec cover_small
+   T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+   ha hT ha' hT' eT eC eT' eC' chD cover np np' W naW sAW sBW DW CW hW eW pW resL
+   W' naW' sAW' sBW' DW' CW' hW' eW' pW' resR <> None.
+Proof.
+ unfold vw_arity_at. subst W W'.
+ destruct pW as [-> [-> [-> eCW]]]. destruct pW' as [-> [-> [-> eCW']]].
+ cbv beta iota zeta delta [eq_rect_r eq_rect eq_sym].
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@hn_normalize);
+   destruct x as [[f [[redL headL] convL]]|] eqn:eL end.
+ 2: { exfalso. revert eL. eapply hn_normalize_total; [exact (map_squash fst hW)|exact np]. }
+ match goal with |- context [match ?x with _ => _ end] =>
+   let h := head_of x in constr_eq h (@hn_normalize);
+   destruct x as [[f' [[redR headR] convR]]|] eqn:eR end.
+ 2: { exfalso. revert eR. eapply hn_normalize_total; [exact (map_squash fst hW')|exact np']. }
+ cbv beta zeta.
+ match goal with |- context [rec ?s ?m] =>
+   destruct (rec s m) as [[yes|e no]|] eqn:computed;
+   [discriminate|discriminate|exfalso; exact (rec_total s m computed)] end.
+Qed.
+
+Lemma prod_view_prod na sA sB D C : prod_view (tProd na sA sB D C) <> None.
+Proof. discriminate. Qed.
+
+Lemma vw_arity_total T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a' eT eC eT' eC' chD c np np' :
+ vw_arity wfΣ hInj hHeads hNorm hComparison guards parent supported later Γ Δ moves B bound small rec cover_small
+   T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a' eT eC eT' eC' chD c np np' <> None.
 Proof.
  unfold vw_arity.
  repeat match goal with |- context [match ?x with _ => _ end] =>
    let h := head_of x in first [constr_eq h (@vw_left_typed)|constr_eq h (@vw_right_typed)];
    destruct x as [? ?] end.
  cbv beta zeta.
- match goal with |- context [match ?x with _ => _ end] =>
-   let h := head_of x in constr_eq h (@hn_normalize);
-   destruct x as [[f [[redL headL] convL]]|] eqn:eL end.
- 2: { exfalso. revert eL. eapply hn_normalize_total; [eassumption|exact np]. }
- match goal with |- context [match ?x with _ => _ end] =>
-   let h := head_of x in constr_eq h (@hn_normalize);
-   destruct x as [[f' [[redR headR] convR]]|] eqn:eR end.
- 2: { exfalso. revert eR. eapply hn_normalize_total; [eassumption|exact np']. }
- cbv beta zeta.
- match goal with |- context [rec ?s ?m] =>
-   destruct (rec s m) as [[yes|e no]|] eqn:computed;
-   [discriminate|discriminate|exfalso; exact (rec_total s m computed)] end.
+ match goal with |- context [prod_view (projT1 (tower_head _ _ _ _ _ ?k Γ ?T0 ?U0 ?h))] =>
+   destruct (tower_head_total k Γ T0 U0 h _ _ _ _ _ eT (or_intror (le_S _ _ (le_n _))))
+     as [? [? [? [? [? eqW]]]]];
+   destruct (prod_view (projT1 (tower_head wfΣ hInj hHeads hNorm hComparison k Γ T0 U0 h)))
+     as [[naW [sAW [sBW [DW [CW eW]]]]]|] eqn:pv end.
+ 2: { exfalso. rewrite eqW in pv. discriminate pv. }
+ match goal with |- context [prod_view (projT1 (tower_head _ _ _ _ _ ?k Δ ?T0 ?U0 ?h))] =>
+   destruct (tower_head_total k Δ T0 U0 h _ _ _ _ _ eT' (or_intror (le_S _ _ (le_n _))))
+     as [? [? [? [? [? eqW']]]]];
+   destruct (prod_view (projT1 (tower_head wfΣ hInj hHeads hNorm hComparison k Δ T0 U0 h)))
+     as [[naW' [sAW' [sBW' [DW' [CW' eW']]]]]|] eqn:pv' end.
+ 2: { exfalso. rewrite eqW' in pv'. discriminate pv'. }
+ apply vw_arity_at_total.
 Qed.
 
 Lemma vw_nodes_total i args args' md id v s s' declared hv hl hr cover :

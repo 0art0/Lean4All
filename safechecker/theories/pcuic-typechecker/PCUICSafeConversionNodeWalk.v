@@ -6,7 +6,8 @@
     143). The walk follows the declared telescope: an entry that is a sort
     is compared up to lifts, an entry that is an arity over an earlier sort
     entry is compared under one binder, and any other entry is compared by
-    ordinary conversion. The three comparisons are parameters here, so that
+    ordinary conversion. The kind of an entry is read off its declared type
+    under its lifts, as [entry_chain] reads it (TO_REVIEW notes 150 and 159). The three comparisons are parameters here, so that
     the conversion view supplies them from its own recursion; this file
     holds the bookkeeping, which is the telescope recursion, the coverage of
     each argument by the certificate of its node, and the assembly and the
@@ -23,29 +24,50 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms PCUICNormalCertif
   PCUICNormalComparisonInduction PCUICNormalInjectivity PCUICNormalStructuralComplete
   PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICWeakeningTyp PCUICContextConversionTyp.
+From MetaRocq.PCUIC.Conversion Require Import PCUICErasedEntryChain PCUICErasedRaise.
+From MetaRocq.PCUIC.Conversion Require PCUICTowerNormal PCUICErasedMovable PCUICProductChains.
+From MetaRocq.PCUIC Require PCUICEraseAnnotations PCUICLiftTower PCUICAlphaAdmissible.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder PCUICSafeConversion
   PCUICSafeConversionElChains.
 From Stdlib Require Import Lia.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-(** The three kinds of entry, read off the declared type. *)
+Local Notation uc := PCUICEraseAnnotations.up_core.
+Local Notation era := PCUICEraseAnnotations.erase_annotations.
+
+(** The three kinds of entry, read off the declared type under its lifts. *)
 Definition entry_kind (ty : term) :
-  (∑ l, ty = tSort l) + (∑ na sA sB j l, ty = tProd na sA sB (tRel j) (tSort l)) +
-  (other_entry ty = true).
+  (∑ l, uc ty = tSort l) +
+  (∑ na sA sB D C j l, (uc ty = tProd na sA sB D C) × (uc D = tRel j) × (uc C = tSort l)) +
+  entry_other ty.
 Proof.
-  destruct ty; try (right; reflexivity).
+  unfold entry_other.
+  destruct (uc ty) as [| | | | | na sA sB D C | | | | | | | | | | | |];
+    try (right; exact I).
   - left. left. eexists. reflexivity.
-  - destruct ty1; try (right; reflexivity).
-    destruct ty2; try (right; reflexivity).
-    left. right. do 5 eexists. reflexivity.
+  - destruct (uc D) eqn:eD; try (right; exact I).
+    destruct (uc C) eqn:eC; try (right; exact I).
+    left. right. do 7 eexists. split; [reflexivity|]. split; [exact eD|exact eC].
 Defined.
+
+Lemma kind_sort_erased {ty l} : uc ty = tSort l -> era ty = tSort l.
+Proof. intro e. rewrite <- (PCUICErasedMovable.ea_up_core ty), e. reflexivity. Qed.
+
+Lemma kind_arity_erased {ty na sA sB D C j l} :
+  uc ty = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
+  ∑ n a b, era ty = tProd n a b (tRel j) (tSort l).
+Proof.
+  intros e eD eC. rewrite <- (PCUICErasedMovable.ea_up_core ty), e. cbn.
+  rewrite <- (PCUICErasedMovable.ea_up_core D), eD.
+  rewrite <- (PCUICErasedMovable.ea_up_core C), eC. cbn. do 3 eexists. reflexivity.
+Qed.
 
 Section NodeWalk.
 Context {pc : PositivityCriterion} {pst : PositivityStable}.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (sw : ∥ wf Σ ∥).
-Context (norm : C.DeepNormalizationIn Σ) (inj : DeepTypeCtorInjStatement Σ).
+Context (norm : ∥ C.DeepNormalizationIn Σ ∥) (inj : ∥ DeepTypeCtorInjStatement Σ ∥).
 Context (hComp : DeclarativeComparisonInjectivity Σ).
 
 Definition csize {j} (d : C.certified_derivation Σ j) : nat :=
@@ -141,11 +163,10 @@ Qed.
 Lemma movable_cons_inv {pre d tel} :
   movable_tel pre (d :: tel) = true ->
   (d.(decl_body) = None) * (entry_movable pre d.(decl_type) = true) *
-  (entry_sort_ok d = true) * (movable_tel (d.(decl_type) :: pre) tel = true).
+  (movable_tel (era d.(decl_type) :: pre) tel = true).
 Proof.
   cbn [movable_tel]. destruct (decl_body d); [discriminate|].
-  intro h. apply andb_true_iff in h as [h h2]. apply andb_true_iff in h as [h0 h1].
-  exact (eq_refl, h0, h1, h2).
+  intro h. apply andb_true_iff in h as [h h2]. exact (eq_refl, h, h2).
 Qed.
 
 Lemma walk_inv_sort {pre s s' l a a'} :
@@ -165,36 +186,6 @@ Proof.
   - exact (inv j l0 e).
 Qed.
 
-Lemma other_entry_not_sort {ty} : other_entry ty = true -> forall l, ty <> tSort l.
-Proof. intros h l ->. discriminate h. Qed.
-
-(** The right argument of an ordinary entry has the type of the left one. *)
-Lemma other_retype {pre s s' ty a'} :
-  entry_movable pre ty = true -> other_entry ty = true -> walk_inv pre s s' ->
-  ∥ typing Σ Δ a' (subst0 s' (subst_instance u' ty)) ∥ ->
-  ∥ typing Σ Γ a' (subst0 s (subst_instance u ty)) ∥.
-Proof. destruct sw as [w].
-  intros mov other inv [typed]. destruct moves as [mv].
-  pose proof (ctx_moves_typing w mv typed) as typed'.
-  destruct (entry_movable_inv _ _ mov)
-    as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] _]].
-  - discriminate other.
-  - destruct (inv j lA hj) as [x [x' [ex [ex' [ch]]]]].
-    change (subst_instance u (tRel j)) with (tRel j).
-    change (subst_instance u' (tRel j)) with (tRel j) in typed'.
-    rewrite (subst0_rel_nth _ _ _ ex). rewrite (subst0_rel_nth _ _ _ ex') in typed'.
-    apply sq. exact (chain_retype w (chain_sym ch) typed').
-  - discriminate other.
-  - assert (eu : subst_instance u ty = ty)
-      by exact (PCUICUnivSubst.closedu_subst_instance u ty hcu).
-    assert (eu' : subst_instance u' ty = ty)
-      by exact (PCUICUnivSubst.closedu_subst_instance u' ty hcu).
-    rewrite eu. rewrite eu' in typed'.
-    rewrite (PCUICClosed.subst_closedn s 0 ty hcl).
-    rewrite (PCUICClosed.subst_closedn s' 0 ty hcl) in typed'.
-    apply sq. exact typed'.
-Qed.
-
 Lemma entry_cover_left_typed {a a' T T' U U'} :
   entry_cover a a' T T' U U' -> ∥ typing Σ Γ a T × typing Σ Γ T (tSort U) ∥.
 Proof.
@@ -204,6 +195,10 @@ Proof.
   - exact (C.deep_type_has_type Σ _ _ _ _ ty).
 Qed.
 
+Lemma entry_cover_left_sorted {a a' T T' U U'} :
+  entry_cover a a' T T' U U' -> ∥ typing Σ Γ T (tSort U) ∥.
+Proof. intro cover. destruct (entry_cover_left_typed cover) as [[_ h]]. exact (sq h). Qed.
+
 Lemma entry_cover_right_typed {a a' T T' U U'} :
   entry_cover a a' T T' U U' -> ∥ typing Σ Δ a' T' ∥.
 Proof.
@@ -212,83 +207,137 @@ Proof.
   exact (C.normal_derivation_typing Σ _ d).
 Qed.
 
-Definition arity_chain na sA sB l x x' a a' : Type :=
-  Chain Σ (Γ ,, vass na (subst_instance_sort u sA) x)
-    (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
-       (lift0 1 x) (tSort (subst_instance_sort u l)) (lift0 1 a) (tRel 0))
-    (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-       (lift0 1 x') (tSort (subst_instance_sort u' l)) (lift0 1 a') (tRel 0)).
-
-Definition arity_type (v : Instance.t) na sA sB l x : term :=
-  tProd na (subst_instance_sort v sA) (subst_instance_sort v sB) x
-    (tSort (subst_instance_sort v l)).
-
-Lemma arity_type_eq (v : Instance.t) (s : list term) na sA sB j l x :
-  nth_error s j = Some x ->
-  subst0 s (subst_instance v (tProd na sA sB (tRel j) (tSort l))) = arity_type v na sA sB l x.
+Lemma entry_cover_right_sorted {a a' T T' U U'} :
+  entry_cover a a' T T' U U' -> ∥ typing Σ Δ T' (tSort U') ∥.
 Proof.
-  intro e. pose proof (subst0_rel_nth s j x e) as e0.
-  unfold arity_type. cbn in e0 |- *. rewrite e0. reflexivity.
+  intro cover. destruct inhab as [bl [br b]].
+  destruct (cover bl br b) as [_ [nh [nA [ty [d _]]]]]. apply sq.
+  exact (C.deep_type_has_type Σ _ _ _ _ ty).
 Qed.
 
-Lemma nth_error_nth_rel (s : list term) j x :
-  nth_error s j = Some x -> nth j s (tRel 0) = x /\ j < #|s|.
-Proof.
-  intro e. split.
-  - exact (nth_error_nth _ _ _ e).
-  - apply nth_error_Some. congruence.
+(** An ordinary entry is not a sort entry, and its right argument has the
+    type of the left one. *)
+Lemma other_not_sort {s ty U} :
+  entry_other ty -> ∥ typing Σ Γ (subst0 s (subst_instance u ty)) (tSort U) ∥ ->
+  forall l, era ty <> tSort l.
+Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
+  intros other [hT] l e. pose proof (shape_sort w nm ij hT l e) as ec.
+  unfold entry_other in other. rewrite ec in other. exact other.
 Qed.
 
-Lemma arity_goal_of (w : wf Σ) {s s' na sA sB j l x x' a a' U} :
-  nth_error s j = Some x -> nth_error s' j = Some x' ->
-  typing Σ Γ (arity_type u na sA sB l x) (tSort U) ->
-  arity_chain na sA sB l x x' a a' ->
-  entry_goal (Σ := Σ) Γ u u' s s' (tProd na sA sB (tRel j) (tSort l)) a a'.
-Proof.
-  intros e e' typed body.
-  destruct (nth_error_nth_rel _ _ _ e) as [ex hj].
-  destruct (nth_error_nth_rel _ _ _ e') as [ex' hj'].
-  apply (entry_goal_arity w hj hj').
-  - rewrite ex. exact (typing_wf_local (inversion_Prod_codom typed)).
-  - unfold arity_body. rewrite ex, ex'. exact body.
+Lemma other_retype {pre s s' ty a' U U'} :
+  entry_movable pre ty = true -> entry_other ty -> walk_inv pre s s' ->
+  ∥ typing Σ Γ (subst0 s (subst_instance u ty)) (tSort U) ∥ ->
+  ∥ typing Σ Δ (subst0 s' (subst_instance u' ty)) (tSort U') ∥ ->
+  ∥ typing Σ Δ a' (subst0 s' (subst_instance u' ty)) ∥ ->
+  ∥ typing Σ Γ a' (subst0 s (subst_instance u ty)) ∥.
+Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
+  intros mov other inv [hT] [hT'0] [typed]. destruct moves as [mv].
+  pose proof (ctx_moves_typing w mv typed) as typed'.
+  pose proof (ctx_moves_typing w mv hT'0) as hT'.
+  pose proof (along_lower ty _ _ _ _ _ _ hT' typed') as low.
+  destruct (entry_movable_inv _ _ mov)
+    as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+  - exfalso. pose proof (shape_sort w nm ij hT l e) as ec.
+    unfold entry_other in other. rewrite ec in other. exact other.
+  - pose proof (shape_rel w nm ij hT j e) as ec.
+    destruct (inv j lA hj) as [x [x' [ex [ex' [ch]]]]].
+    apply sq. apply (along_raise ty _ _ _ _ _ _ hT).
+    rewrite ec. rewrite ec in low.
+    change (subst_instance u (tRel j)) with (tRel j).
+    change (subst_instance u' (tRel j)) with (tRel j) in low.
+    rewrite (subst0_rel_nth _ _ _ ex). rewrite (subst0_rel_nth _ _ _ ex') in low.
+    exact (chain_retype w (chain_sym ch) low).
+  - exfalso.
+    destruct (shape_prod w nm ij hT _ _ _ _ _ e) as [na0 [sA [sB [D [C [ec [eD eC]]]]]]].
+    destruct (along_typed ty _ _ _ _ _ hT) as [Pu hPu].
+    rewrite ec, subst_inst_prod in hPu.
+    destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjD hC].
+    pose proof (PCUICProductChains.vass_s_sorted hjD) as tD.
+    pose proof (shape_rel w nm ij tD j eD) as cD.
+    pose proof (shape_sort w nm ij hC l eC) as cC.
+    unfold entry_other in other. rewrite ec, cD, cC in other. exact other.
+  - pose proof (shape_atom w nm ij hT hfo) as hat.
+    apply sq. apply (along_raise ty _ _ _ _ _ _ hT).
+    rewrite hat. rewrite hat in low. exact low.
 Qed.
 
-Lemma arity_goal_inv {s s' na sA sB j l x x' a a' U} :
-  nth_error s j = Some x -> nth_error s' j = Some x' ->
-  typing Σ Γ (arity_type u na sA sB l x) (tSort U) ->
-  entry_goal (Σ := Σ) Γ u u' s s' (tProd na sA sB (tRel j) (tSort l)) a a' ->
-  arity_chain na sA sB l x x' a a'.
-Proof.
-  intros e e' typed goal.
-  destruct (nth_error_nth_rel _ _ _ e) as [ex hj].
-  destruct (nth_error_nth_rel _ _ _ e') as [ex' hj'].
-  assert (wfA : wf_local Σ (Γ ,, vass na (subst_instance_sort u sA) (nth j s (tRel 0)))).
-  { rewrite ex. exact (typing_wf_local (inversion_Prod_codom typed)). }
-  pose proof (entry_goal_arity_inv hj hj' wfA goal) as body.
-  unfold arity_body in body. rewrite ex, ex' in body. exact body.
-Qed.
-
-Lemma arity_entry_facts {pre d tel na sA sB j l} :
+(** The earlier entry that an arity entry ranges over is a sort entry, so
+    the two domains are related, and an arity entry is not a proof. *)
+Lemma arity_entry_bound {pre} {d : context_decl} {tel na sA sB D C j l} :
   movable_tel pre (d :: tel) = true ->
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  (exists lA, nth_error pre j = Some (tSort lA)) /\
-  (forall v, Sort.is_sprop (subst_instance_sort v d.(decl_sort)) = false).
+  uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
+  exists lA, nth_error pre j = Some (tSort lA).
 Proof.
-  intros mov e. destruct (movable_cons_inv mov) as [[[_ hm] hs] _].
-  rewrite e in hm. unfold entry_sort_ok in hs. rewrite e in hs. split.
-  - cbn in hm. destruct (nth_error pre j) as [[]|]; try discriminate hm.
-    eexists. reflexivity.
-  - intro v. apply negb_true_iff in hs. destruct (decl_sort d); cbn in *; congruence.
+  intros mov e eD eC. pose proof (snd (fst (movable_cons_inv mov))) as hm.
+  destruct (kind_arity_erased e eD eC) as [n [a [b ee]]].
+  unfold entry_movable in hm. rewrite ee in hm.
+  destruct (nth_error pre j) as [[]|]; try discriminate hm. eexists. reflexivity.
+Qed.
+
+Lemma arity_entry_nonproof {Θ : context} {ty na sA sB D C l} (s0 : list term) v U :
+  uc ty = tProd na sA sB D C -> uc C = tSort l ->
+  ∥ typing Σ Θ (subst0 s0 (subst_instance v ty)) (tSort U) ∥ -> Sort.is_sprop U = false.
+Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
+  intros e eC [h].
+  exact (PCUICTowerNormal.tower_arity_not_sprop w nm ij _ _ _ _ _ _ _ _ _ h
+    (PCUICTowerNormal.up_core_subst_inst_prod _ _ _ _ _ _ _ _ _ e)
+    (PCUICTowerNormal.up_core_subst_inst_sort _ _ _ _ _ eC)).
+Qed.
+
+Lemma tower_domain_chain {Θ : context} {D j} (s0 : list term) v x S :
+  uc D = tRel j -> nth_error s0 j = Some x ->
+  typing Σ Θ (subst0 s0 (subst_instance v D)) (tSort S) ->
+  Chain Σ Θ (subst0 s0 (subst_instance v D)) x.
+Proof.
+  intros eD ex h. pose proof (along_chain_to D _ _ _ _ _ h) as c. rewrite eD in c.
+  change (subst_instance v (tRel j)) with (tRel j) in c.
+  rewrite (subst0_rel_nth _ _ _ ex) in c. exact c.
+Qed.
+
+Lemma tower_product_domain {Θ : context} {ty na sA sB D C} (s0 : list term) v U :
+  uc ty = tProd na sA sB D C ->
+  typing Σ Θ (subst0 s0 (subst_instance v ty)) (tSort U) ->
+  typing Σ Θ (subst0 s0 (subst_instance v D)) (tSort (subst_instance_sort v sA)).
+Proof.
+  intros e h. destruct (along_typed ty _ _ _ _ _ h) as [Pu hPu].
+  rewrite e, subst_inst_prod in hPu.
+  destruct (PCUICAlphaAdmissible.inversion_tProd hPu) as [hjD _].
+  exact (PCUICProductChains.vass_s_sorted hjD).
+Qed.
+
+Lemma walk_arity_domains {pre s s'} {d : context_decl} {tel na sA sB D C j l a a' U U'} :
+  movable_tel pre (d :: tel) = true -> walk_inv pre s s' ->
+  uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
+  entry_cover a a' (subst0 s (subst_instance u d.(decl_type)))
+    (subst0 s' (subst_instance u' d.(decl_type))) U U' ->
+  ∥ Chain Σ Γ (subst0 s (subst_instance u D)) (subst0 s' (subst_instance u' D)) ∥ /\
+  j < #|s| /\ j < #|s'|.
+Proof. destruct sw as [w].
+  intros mov inv e eD eC cover.
+  destruct (arity_entry_bound mov e eD eC) as [lA hj].
+  destruct (inv j lA hj) as [x [x' [ex [ex' [ch]]]]].
+  destruct (entry_cover_left_sorted cover) as [hT].
+  destruct (entry_cover_right_sorted cover) as [hT'0]. destruct moves as [mv].
+  pose proof (ctx_moves_typing w mv hT'0) as hT'.
+  pose proof (tower_domain_chain s u x _ eD ex (tower_product_domain s u _ e hT)) as c.
+  pose proof (tower_domain_chain s' u' x' _ eD ex' (tower_product_domain s' u' _ e hT')) as c'.
+  split; [|split].
+  - apply sq. exact (chain_trans c (chain_trans ch (chain_sym c'))).
+  - apply nth_error_Some. congruence.
+  - apply nth_error_Some. congruence.
 Qed.
 
 Lemma instance_sort_relevance (v v' : Instance.t) (l : sort) :
   relevance_of_sort (subst_instance_sort v l) = relevance_of_sort (subst_instance_sort v' l).
 Proof. destruct l; reflexivity. Qed.
 
-(** The three comparisons of the entries. *)
+(** The three comparisons of the entries. The types of a sort entry are
+    towers of lifts over a sort, and those of an arity entry are towers over
+    a product whose codomain is a tower over a sort. *)
 Definition sort_decider : Type :=
-  forall l U U' a a',
-    entry_cover a a' (tSort (subst_instance_sort u l)) (tSort (subst_instance_sort u' l)) U U' ->
+  forall T T' l l' U U' a a', uc T = tSort l -> uc T' = tSort l' ->
+    entry_cover a a' T T' U U' ->
     option (conversion_result (∥ Chain Σ Γ a a' ∥)).
 
 Definition other_decider : Type :=
@@ -297,10 +346,13 @@ Definition other_decider : Type :=
     option (conversion_result (∥ convSpec0 typing Σ Γ a a' T ∥)).
 
 Definition arity_decider : Type :=
-  forall na sA sB l x x' U U' a a', ∥ Chain Σ Γ x x' ∥ ->
-    entry_cover a a' (arity_type u na sA sB l x) (arity_type u' na sA sB l x') U U' ->
+  forall T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a',
+    uc T = tProd na sA sB D C -> uc C = tSort l ->
+    uc T' = tProd na' sA' sB' D' C' -> uc C' = tSort l' ->
+    ∥ Chain Σ Γ D D' ∥ -> entry_cover a a' T T' U U' ->
     Sort.is_sprop U = false -> Sort.is_sprop U' = false ->
-    option (conversion_result (∥ arity_chain na sA sB l x x' a a' ∥)).
+    option (conversion_result
+      (∥ arity_body (Σ := Σ) Γ na sA sB D C na' sA' sB' D' C' a a' ∥)).
 
 Context (dec_sort : sort_decider) (dec_other : other_decider) (dec_arity : arity_decider).
 
@@ -326,21 +378,25 @@ Lemma walk_cons {s s' } {d : context_decl} {tel a a' args args'} :
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥.
 Proof. intros [e] [t]. apply sq. exact (args_goal_cons e t). Qed.
 
-Lemma walk_sort_refuted {s s' } {d : context_decl} {tel l a a' args args'} :
-  d.(decl_type) = tSort l -> (∥ Chain Σ Γ a a' ∥ -> False) ->
+Lemma walk_sort_refuted {s s' } {d : context_decl} {tel l a a' args args' T' U U'} :
+  uc d.(decl_type) = tSort l ->
+  entry_cover a a' (subst0 s (subst_instance u d.(decl_type))) T' U U' ->
+  (∥ Chain Σ Γ a a' ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
-  intros e no [goal]. apply no. apply sq.
-  pose proof (fst (fst (args_goal_cons_inv goal))) as ch. rewrite e in ch. exact ch.
+  intros e cover no [goal]. apply no. destruct (entry_cover_left_typed cover) as [[ha hT]].
+  apply sq.
+  pose proof (along_lower _ _ _ _ _ _ _ hT ha) as ha0. rewrite e, subst_inst_sort in ha0.
+  exact (entry_goal_sort_inv e (fst (args_goal_cons_inv goal)) ha0).
 Qed.
 
 Lemma walk_sort_goal {s s' } {d : context_decl} {l a a'} :
-  d.(decl_type) = tSort l -> ∥ Chain Σ Γ a a' ∥ ->
+  uc d.(decl_type) = tSort l -> ∥ Chain Σ Γ a a' ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
-Proof. destruct sw as [w]. intros -> [ch]. apply sq. exact (entry_goal_sort w ch). Qed.
+Proof. destruct sw as [w]. intros e [ch]. apply sq. exact (entry_goal_sort w e ch). Qed.
 
 Lemma walk_other_goal {s s' } {d : context_decl} {a a' T T' U U'} :
-  other_entry d.(decl_type) = true -> entry_cover a a' T T' U U' ->
+  entry_other d.(decl_type) -> entry_cover a a' T T' U U' ->
   ∥ convSpec0 typing Σ Γ a a' T ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
 Proof. destruct sw as [w].
@@ -349,7 +405,7 @@ Proof. destruct sw as [w].
 Qed.
 
 Lemma walk_other_refuted {s s' } {d : context_decl} {tel a a' args args' T T' U U'} :
-  other_entry d.(decl_type) = true -> entry_cover a a' T T' U U' ->
+  entry_other d.(decl_type) -> entry_cover a a' T T' U U' ->
   (∥ convSpec0 typing Σ Γ a a' T ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
@@ -358,84 +414,40 @@ Proof.
   exact (entry_goal_other_inv other (fst (args_goal_cons_inv goal)) typed).
 Qed.
 
-Lemma walk_arity_goal {s s' } {d : context_decl} {na sA sB j l x x' a a' T' U U'} :
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  nth_error s j = Some x -> nth_error s' j = Some x' ->
-  entry_cover a a' (arity_type u na sA sB l x) T' U U' ->
-  ∥ arity_chain na sA sB l x x' a a' ∥ ->
+Lemma walk_arity_goal {s s' } {d : context_decl} {na sA sB D C j l a a'} :
+  uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
+  j < #|s| -> j < #|s'| ->
+  ∥ arity_body (Σ := Σ) Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
+      (subst0 s (subst_instance u D)) (subst s 1 (subst_instance u C))
+      na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+      (subst0 s' (subst_instance u' D)) (subst s' 1 (subst_instance u' C)) a a' ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
 Proof.
-  intros -> e e' cover [body]. destruct (entry_cover_left_typed cover) as [[_ typed]].
-  destruct sw as [w]. apply sq. exact (arity_goal_of w e e' typed body).
+  destruct sw as [w]. intros e eD eC hj hj' [body]. apply sq.
+  rewrite !(tower_sort_subst C l _ _ _ eC) in body.
+  exact (entry_goal_arity w e eD eC hj hj' body).
 Qed.
 
-Lemma walk_arity_refuted {s s' } {d : context_decl} {tel na sA sB j l x x' a a' args args' T' U U'} :
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  nth_error s j = Some x -> nth_error s' j = Some x' ->
-  entry_cover a a' (arity_type u na sA sB l x) T' U U' ->
-  (∥ arity_chain na sA sB l x x' a a' ∥ -> False) ->
+Lemma walk_arity_refuted {s s' } {d : context_decl} {tel na sA sB D C j l a a' args args' T' U U'} :
+  uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
+  j < #|s| -> j < #|s'| ->
+  entry_cover a a' (subst0 s (subst_instance u d.(decl_type))) T' U U' ->
+  (∥ arity_body (Σ := Σ) Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
+      (subst0 s (subst_instance u D)) (subst s 1 (subst_instance u C))
+      na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+      (subst0 s' (subst_instance u' D)) (subst s' 1 (subst_instance u' C)) a a' ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
-  intros e ex ex' cover no [goal]. destruct (entry_cover_left_typed cover) as [[_ typed]].
+  destruct sw as [w].
+  intros e eD eC hj hj' cover no [goal]. destruct (entry_cover_left_typed cover) as [[ha hT]].
   apply no. apply sq.
-  pose proof (fst (args_goal_cons_inv goal)) as eg. rewrite e in eg.
-  exact (arity_goal_inv ex ex' typed eg).
-Qed.
-
-Lemma walk_arity_unbound {pre s s' } {d : context_decl} {tel na sA sB j l} :
-  movable_tel pre (d :: tel) = true -> walk_inv pre s s' ->
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  (nth_error s j = None) + (nth_error s' j = None) -> False.
-Proof.
-  intros mov inv e bad. destruct (arity_entry_facts mov e) as [[lA hj] _].
-  destruct (inv j lA hj) as [x [x' [ex [ex' _]]]].
-  destruct bad as [n|n]; congruence.
-Qed.
-
-Lemma walk_arity_chain {pre s s' } {d : context_decl} {tel na sA sB j l x x'} :
-  movable_tel pre (d :: tel) = true -> walk_inv pre s s' ->
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  nth_error s j = Some x -> nth_error s' j = Some x' -> ∥ Chain Σ Γ x x' ∥.
-Proof.
-  intros mov inv e ex ex'. destruct (arity_entry_facts mov e) as [[lA hj] _].
-  destruct (inv j lA hj) as [y [y' [ey [ey' ch]]]].
-  rewrite ex in ey. rewrite ex' in ey'. injection ey as <-. injection ey' as <-. exact ch.
-Qed.
-
-Lemma walk_arity_cover {s s' } {d : context_decl} {na sA sB j l x x' a a'} :
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  nth_error s j = Some x -> nth_error s' j = Some x' ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type)))
-    (subst0 s' (subst_instance u' d.(decl_type)))
-    (subst_instance_sort u d.(decl_sort)) (subst_instance_sort u' d.(decl_sort)) ->
-  entry_cover a a' (arity_type u na sA sB l x) (arity_type u' na sA sB l x')
-    (subst_instance_sort u d.(decl_sort)) (subst_instance_sort u' d.(decl_sort)).
-Proof.
-  intros e ex ex'. rewrite e.
-  rewrite (arity_type_eq u s na sA sB j l x ex), (arity_type_eq u' s' na sA sB j l x' ex').
-  exact (fun c => c).
-Qed.
-
-Lemma walk_sort_cover {s s' } {d : context_decl} {l a a'} :
-  d.(decl_type) = tSort l ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type)))
-    (subst0 s' (subst_instance u' d.(decl_type)))
-    (subst_instance_sort u d.(decl_sort)) (subst_instance_sort u' d.(decl_sort)) ->
-  entry_cover a a' (tSort (subst_instance_sort u l)) (tSort (subst_instance_sort u' l))
-    (subst_instance_sort u d.(decl_sort)) (subst_instance_sort u' d.(decl_sort)).
-Proof. intros e. rewrite e. exact (fun c => c). Qed.
-
-Lemma walk_arity_lookup {pre s s'} {d : context_decl} {tel na sA sB j l} :
-  movable_tel pre (d :: tel) = true -> walk_inv pre s s' ->
-  d.(decl_type) = tProd na sA sB (tRel j) (tSort l) ->
-  ∑ x x', (nth_error s j = Some x) × (nth_error s' j = Some x').
-Proof.
-  intros mov inv e.
-  destruct (nth_error s j) as [x|] eqn:ex.
-  2:{ exact (False_rect _ (walk_arity_unbound mov inv e (inl ex))). }
-  destruct (nth_error s' j) as [x'|] eqn:ex'.
-  2:{ exact (False_rect _ (walk_arity_unbound mov inv e (inr ex'))). }
-  exists x, x'. split; reflexivity.
+  pose proof (fst (args_goal_cons_inv goal)) as eg.
+  destruct (along_typed _ _ _ _ _ _ hT) as [Pu hPu].
+  pose proof (along_lower _ _ _ _ _ _ _ hT ha) as ha0.
+  rewrite e, subst_inst_prod in hPu. rewrite e, subst_inst_prod in ha0.
+  rewrite !(tower_sort_subst C l _ _ _ eC). rewrite (tower_sort_subst C l _ _ _ eC) in hPu.
+  rewrite (tower_sort_subst C l _ _ _ eC) in ha0.
+  exact (entry_goal_arity_inv w e eD eC hj hj' hPu ha0 eg).
 Qed.
 
 Definition walk_at (tel : context) : Type :=
@@ -460,41 +472,53 @@ Proof.
   { refine (Some (ConvError err (walk_lengths_refuted (inl _)))). discriminate. }
   destruct args' as [|a' args'].
   { refine (Some (ConvError err (walk_lengths_refuted (inr _)))). discriminate. }
-  pose proof (fst (fst (fst (movable_cons_inv mov)))) as nolet.
-  pose proof (snd (fst (fst (movable_cons_inv mov)))) as hm.
+  pose proof (fst (fst (movable_cons_inv mov))) as nolet.
+  pose proof (snd (fst (movable_cons_inv mov))) as hm.
   pose proof (snd (movable_cons_inv mov)) as mov'.
   pose proof (args_cover_head nolet cover) as ecover.
   pose proof (args_cover_tail nolet cover) as cover'.
-  destruct (entry_kind d.(decl_type)) as [[[l e]|[na [sA [sB [j [l e]]]]]]|other].
-  - destruct (dec_sort l _ _ a a' (walk_sort_cover e ecover)) as [[yes|e0 no]|].
+  destruct (entry_kind d.(decl_type))
+    as [[[l e]|[na [sA [sB [D [C [j [l [e [eD eC]]]]]]]]]]|other].
+  - destruct (dec_sort _ _ _ _ _ _ a a'
+      (PCUICTowerNormal.up_core_subst_inst_sort _ s 0 u _ e)
+      (PCUICTowerNormal.up_core_subst_inst_sort _ s' 0 u' _ e) ecover) as [[yes|e0 no]|].
     3:{ exact None. }
-    2:{ exact (Some (ConvError e0 (walk_sort_refuted e no))). }
-    assert (inv' : walk_inv (d.(decl_type) :: pre) (a :: s) (a' :: s')).
-    { rewrite e. exact (walk_inv_sort inv yes). }
+    2:{ exact (Some (ConvError e0 (walk_sort_refuted e ecover no))). }
+    assert (inv' : walk_inv (era d.(decl_type) :: pre) (a :: s) (a' :: s')).
+    { rewrite (kind_sort_erased e). exact (walk_inv_sort inv yes). }
     destruct (rec _ _ _ args args' mov' inv' cover') as [[rest|e0 no]|].
     + exact (Some (ConvSuccess (walk_cons (walk_sort_goal e yes) rest))).
     + exact (Some (ConvError e0 (walk_tail_refuted no))).
     + exact None.
-  - destruct (walk_arity_lookup mov inv e) as [x [x' [ex ex']]].
-    pose proof (walk_arity_cover e ex ex' ecover) as acover.
-    destruct (dec_arity na sA sB l x x' _ _ a a' (walk_arity_chain mov inv e ex ex') acover
-      (proj2 (arity_entry_facts mov e) u) (proj2 (arity_entry_facts mov e) u'))
+  - pose proof (walk_arity_domains mov inv e eD eC ecover) as dom.
+    destruct (dec_arity _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ a a'
+      (PCUICTowerNormal.up_core_subst_inst_prod _ s 0 u _ _ _ _ _ e)
+      (PCUICTowerNormal.up_core_subst_inst_sort _ s 1 u _ eC)
+      (PCUICTowerNormal.up_core_subst_inst_prod _ s' 0 u' _ _ _ _ _ e)
+      (PCUICTowerNormal.up_core_subst_inst_sort _ s' 1 u' _ eC)
+      (proj1 dom) ecover
+      (arity_entry_nonproof s u _ e eC (entry_cover_left_sorted ecover))
+      (arity_entry_nonproof s' u' _ e eC (entry_cover_right_sorted ecover)))
       as [[yes|e0 no]|].
     3:{ exact None. }
-    2:{ exact (Some (ConvError e0 (walk_arity_refuted e ex ex' acover no))). }
-    assert (inv' : walk_inv (d.(decl_type) :: pre) (a :: s) (a' :: s')).
-    { apply walk_inv_other; [|exact inv]. rewrite e. discriminate. }
+    2:{ exact (Some (ConvError e0
+          (walk_arity_refuted e eD eC (proj1 (proj2 dom)) (proj2 (proj2 dom)) ecover no))). }
+    assert (inv' : walk_inv (era d.(decl_type) :: pre) (a :: s) (a' :: s')).
+    { apply walk_inv_other; [|exact inv].
+      destruct (kind_arity_erased e eD eC) as [n0 [a0 [b0 ee]]]. rewrite ee. discriminate. }
     destruct (rec _ _ _ args args' mov' inv' cover') as [[rest|e0 no]|].
-    + exact (Some (ConvSuccess (walk_cons (walk_arity_goal e ex ex' acover yes) rest))).
+    + exact (Some (ConvSuccess (walk_cons
+        (walk_arity_goal e eD eC (proj1 (proj2 dom)) (proj2 (proj2 dom)) yes) rest))).
     + exact (Some (ConvError e0 (walk_tail_refuted no))).
     + exact None.
   - destruct (dec_other _ _ _ _ a a' ecover
-      (other_retype hm other inv (entry_cover_right_typed ecover))
+      (other_retype hm other inv (entry_cover_left_sorted ecover)
+        (entry_cover_right_sorted ecover) (entry_cover_right_typed ecover))
       (instance_sort_relevance u u' d.(decl_sort))) as [[yes|e0 no]|].
     3:{ exact None. }
     2:{ exact (Some (ConvError e0 (walk_other_refuted other ecover no))). }
-    assert (inv' : walk_inv (d.(decl_type) :: pre) (a :: s) (a' :: s')).
-    { exact (walk_inv_other (other_entry_not_sort other) inv). }
+    assert (inv' : walk_inv (era d.(decl_type) :: pre) (a :: s) (a' :: s')).
+    { exact (walk_inv_other (other_not_sort other (entry_cover_left_sorted ecover)) inv). }
     destruct (rec _ _ _ args args' mov' inv' cover') as [[rest|e0 no]|].
     + exact (Some (ConvSuccess (walk_cons (walk_other_goal other ecover yes) rest))).
     + exact (Some (ConvError e0 (walk_tail_refuted no))).
@@ -508,10 +532,12 @@ Fixpoint walk (tel : context) : walk_at tel :=
   end.
 
 Section WalkTotal.
-Context (sort_total : forall l U U' a a' c, dec_sort l U U' a a' c <> None).
+Context (sort_total : forall T T' l l' U U' a a' e e' c,
+  dec_sort T T' l l' U U' a a' e e' c <> None).
 Context (other_total : forall T T' U U' a a' c t r, dec_other T T' U U' a a' c t r <> None).
-Context (arity_total : forall na sA sB l x x' U U' a a' ch c np np',
-  dec_arity na sA sB l x x' U U' a a' ch c np np' <> None).
+Context (arity_total : forall T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+    eT eC eT' eC' ch c np np',
+  dec_arity T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a' eT eC eT' eC' ch c np np' <> None).
 
 Lemma walk_step_total d tel (rec : walk_at tel)
     (rec_total : forall pre s s' args args' mov inv cover,
@@ -522,18 +548,22 @@ Proof.
   intros pre s s' args args' mov inv cover. unfold walk_step.
   destruct args as [|a args]; [discriminate|].
   destruct args' as [|a' args']; [discriminate|].
-  destruct (entry_kind d.(decl_type)) as [[[l e]|[na [sA [sB [j [l e]]]]]]|other].
-  - match goal with |- context [dec_sort ?l ?U ?U' ?a ?a' ?c] =>
-      pose proof (sort_total l U U' a a' c) as t0;
-      destruct (dec_sort l U U' a a' c) as [[yes|e0 no]|]; [|discriminate|contradiction] end.
+  destruct (entry_kind d.(decl_type))
+    as [[[l e]|[na [sA [sB [D [C [j [l [e [eD eC]]]]]]]]]]|other].
+  - match goal with |- context [dec_sort ?T ?T' ?l ?l' ?U ?U' ?a ?a' ?e ?e' ?c] =>
+      pose proof (sort_total T T' l l' U U' a a' e e' c) as t0;
+      destruct (dec_sort T T' l l' U U' a a' e e' c) as [[yes|e0 no]|];
+        [|discriminate|contradiction] end.
     match goal with |- context [rec ?p ?s ?s' ?a ?a' ?m ?i ?c] =>
       pose proof (rec_total p s s' a a' m i c) as t1;
       destruct (rec p s s' a a' m i c) as [[rest|e1 no]|];
         [discriminate|discriminate|contradiction] end.
-  - destruct (walk_arity_lookup mov inv e) as [x [x' [ex ex']]].
-    match goal with |- context [dec_arity ?na ?sA ?sB ?l ?x ?x' ?U ?U' ?a ?a' ?ch ?c ?np ?np'] =>
-      pose proof (arity_total na sA sB l x x' U U' a a' ch c np np') as t0;
-      destruct (dec_arity na sA sB l x x' U U' a a' ch c np np') as [[yes|e0 no]|];
+  - match goal with |- context [dec_arity ?T ?T' ?na ?sA ?sB ?D ?C ?l ?na' ?sA' ?sB' ?D' ?C' ?l'
+        ?U ?U' ?a ?a' ?eT ?eC ?eT' ?eC' ?ch ?c ?np ?np'] =>
+      pose proof (arity_total T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+        eT eC eT' eC' ch c np np') as t0;
+      destruct (dec_arity T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
+        eT eC eT' eC' ch c np np') as [[yes|e0 no]|];
         [|discriminate|contradiction] end.
     match goal with |- context [rec ?p ?s ?s' ?a ?a' ?m ?i ?c] =>
       pose proof (rec_total p s s' a a' m i c) as t1;
