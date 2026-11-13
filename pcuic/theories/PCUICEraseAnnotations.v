@@ -62,6 +62,13 @@ Definition erase_context (Γ : context) : context := erase_context_with ea Γ.
 Definition erase_def : def sort term -> def sort term :=
   map_def_su (fun _ => er_sort) ea ea.
 
+(** The core of a tower of lifts [tUp]: what the tower stands on. *)
+Fixpoint up_core (T : term) : term :=
+  match T with
+  | tUp _ _ A => up_core A
+  | _ => T
+  end.
+
 Lemma erase_lift t n k : ea (lift n k t) = lift n k (ea t).
 Proof.
   induction t in n, k |- * using term_forall_list_ind; cbn in *;

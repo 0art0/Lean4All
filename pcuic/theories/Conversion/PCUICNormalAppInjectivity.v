@@ -14,7 +14,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumul
   PCUICAnnotatedCumulTyping PCUICAnnotatedTypingUnique PCUICConversionChain
   PCUICWfUniverses PCUICAlphaAdmissible PCUICGlobalEnv.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalSound PCUICNormalComplete
+  PCUICNormalInjectivity PCUICNormalSound PCUICNormalSoundVariance PCUICNormalComplete
   PCUICNormalFormEquality PCUICNormalStructuralComplete PCUICChainCollapse.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From Stdlib Require Import ssreflect ssrbool.
@@ -703,7 +703,7 @@ Corollary structural_neutral_type_comparison_iff
 Proof.
   intros shape left right. split.
   - intro equal.
-    exact ((normal_derivation_comparison_sound wfΣ _ left).1
+    exact ((normal_derivation_comparison_sound wfΣ hNorm hInj _ left).1
       Γ Γ A B m S S'
       (normal_ctx_bridge_refl (typing_wf_local (deep_type_has_type Σ _ _ _ _ left)))
       left right equal).

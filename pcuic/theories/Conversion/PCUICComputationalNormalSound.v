@@ -15,7 +15,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality PCUICAstUtils PCUICCas
   PCUICProjectionConversion PCUICSubstitution PCUICWeakeningTyp PCUICSigmaCalculus PCUICTelescopeWf.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv
   PCUICDeepNormal PCUICNormalFormEquality PCUICNormalSound
-  PCUICNormalInjectivity PCUICQuotReductRetyping PCUICChainCollapse PCUICFieldRetyping.
+  PCUICNormalInjectivity PCUICQuotReductRetyping PCUICChainCollapse PCUICFieldRetyping PCUICErasedFieldRetyping.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From Stdlib Require Import ssreflect ssrbool.
@@ -901,7 +901,7 @@ Proof.
       rewrite context_assumptions_rev context_assumptions_subst_instance in dom.
       rewrite firstn_app_left in dom; [lia|]. exact dom. }
     pose proof (All_app (ctx_inst_All hwA)).2 as hty.
-    destruct (ctor_align_parts wfΣ hw hdc hv cu0 cup hl hl' hch ch hp htel hty)
+    destruct (ctor_align_parts wfΣ hNorm hInj hw hdc (ind_var_movable _ _ _ _ hv).1 cu0 cup hl hl' hch ch hp htel hty)
       as [hwalk [hA2 hidx]].
     assert (hall : All2 (retypable_conv Σ Γ) (pars' ++ idx')
         (pars' ++ cstr_node_indices i mdecl cdecl u' (pars' ++ fields)))

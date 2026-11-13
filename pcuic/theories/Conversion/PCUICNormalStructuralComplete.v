@@ -11,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec
   PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICContextConversionTyp
   PCUICAnnotatedTypingUnique PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalSound PCUICNormalFormEquality.
+  PCUICNormalInjectivity PCUICNormalSound PCUICNormalSoundVariance PCUICNormalFormEquality.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalSound.
 From MetaRocq.PCUIC.Conversion Require Import PCUICChainCollapse PCUICNormalRenaming.
 From Stdlib Require Import ssreflect ssrbool Lia Arith.Wf_nat.
@@ -816,7 +816,7 @@ Corollary structural_type_comparison_iff {Γ Δ A B n m S S'} :
 Proof.
   intros shape bridge left right. split.
   - intro equal.
-    exact ((normal_derivation_comparison_sound wfΣ _ left).1
+    exact ((normal_derivation_comparison_sound wfΣ hNorm hInj _ left).1
       Γ Δ A B m S S' bridge left right equal).
   - intro converted.
     exact (structural_type_comparison_complete _ shape _ _ _ _ _ _ _ _

@@ -9,7 +9,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICUnivSubst PCUICClosed PCUICAnnotationSkeleton PCUICInductiveRenaming
-  PCUICCumulativitySpec.
+  PCUICEraseAnnotations PCUICCumulativitySpec.
 
 Lemma nested_map_names_context_closed f (Γ : context)
  (ready : onctx (fun t => forall k, closedn k (nested_map_names f t) = closedn k t) Γ) k :
@@ -51,26 +51,58 @@ Proof.
  solve_all.
 Qed.
 
+(** Renaming the inductives commutes with the erasure of annotations. *)
+Lemma nested_map_names_erase_ctx f (Γ : context) :
+ onctx (fun t => ea (nested_map_names f t) = nested_map_names f (ea t)) Γ ->
+ erase_context_with ea (map (map_decl (nested_map_names f)) Γ)
+ = map (map_decl (nested_map_names f)) (erase_context_with ea Γ).
+Proof.
+ induction 1 as [|[na [b|] A s] Γ [hb hA] _ ih]; cbn in *; [reflexivity| |];
+ unfold erase_context_with, map_context_su in ih; rewrite ih;
+ unfold map_decl_su, map_decl; cbn; rewrite hA; [rewrite hb|]; reflexivity.
+Qed.
+
+Lemma nested_map_names_erase f t :
+ ea (nested_map_names f t) = nested_map_names f (ea t).
+Proof.
+ induction t using term_forall_list_ind; cbn in *;
+ try solve [ match goal with |- tCase _ _ _ _ = _ => idtac end;
+   destruct X as [hp [hi [hc hr]]]; cbn in *;
+   pose proof (nested_map_names_erase_ctx f _ hc) as ec;
+   unfold erase_context_with, map_context_su in ec |- *;
+   rewrite ec, hr, IHt, !map_map_compose;
+   f_equal; [f_equal; solve_all|];
+   apply All_map_eq; eapply All_impl; [exact X0|];
+   intros [bc bb] [hbc hbb]; cbn in *;
+   pose proof (nested_map_names_erase_ctx f bc hbc) as eb;
+   unfold erase_context_with, map_context_su in eb |- *; rewrite eb, hbb; reflexivity ];
+ autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch in *;
+ cbn in *; autorewrite with map; cbn; solve_all; try easy;
+ try (repeat progress (f_equal; solve_all)).
+Qed.
+
+Lemma first_order_rename f k e :
+ PCUICCumulativitySpec.first_order k (nested_map_names f e) = PCUICCumulativitySpec.first_order k e.
+Proof.
+ destruct e; try reflexivity; cbn.
+ all: match goal with |- context [map _ ?l] => destruct l; reflexivity end.
+Qed.
+
 (** Movability of a telescope ([PCUICCumulativitySpec.movable_tel]) does not
     read the names of the inductives. *)
 Lemma entry_movable_rename f pre ty :
  PCUICCumulativitySpec.entry_movable (map (nested_map_names f) pre) (nested_map_names f ty)
  = PCUICCumulativitySpec.entry_movable pre ty.
 Proof.
- assert (hn : forall j, match nth_error (map (nested_map_names f) pre) j with
-     | Some (tSort l) => Some l | _ => None end
-   = match nth_error pre j with Some (tSort l) => Some l | _ => None end).
- { intro j. rewrite nth_error_map. destruct (nth_error pre j) as [[]|]; reflexivity. }
- assert (hc : forall t, closedn 0 (nested_map_names f t) && closedu 0 (nested_map_names f t)
-   = closedn 0 t && closedu 0 t).
- { intro t. exact (f_equal2 andb (nested_map_names_closed f t 0) (nested_map_names_closedu f t 0)). }
- destruct ty; try reflexivity; try exact (hc _).
- - cbn. rewrite nth_error_map.
-   destruct (nth_error pre n) as [[]|]; reflexivity.
- - destruct ty1; try exact (hc _).
-   destruct ty2; try exact (hc _).
-   cbn [nested_map_names PCUICCumulativitySpec.entry_movable]. rewrite nth_error_map.
-   destruct (nth_error pre n) as [[]|]; reflexivity.
+ unfold PCUICCumulativitySpec.entry_movable. rewrite nested_map_names_erase.
+ destruct (ea ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |] eqn:E; cbn [nested_map_names];
+   try reflexivity; try exact (first_order_rename f 0 _).
+ - rewrite nth_error_map. destruct (nth_error pre _) as [[]|]; reflexivity.
+ - destruct D; try reflexivity. destruct C; try reflexivity.
+   cbn [nested_map_names]. rewrite nth_error_map.
+   destruct (nth_error pre _) as [[]|]; reflexivity.
+ - exact (first_order_rename f 0 (tInd _ _ _)).
+ - exact (first_order_rename f 0 (tConstruct _ _ _ _)).
 Qed.
 
 Lemma movable_tel_rename f pre (Γ : context) :
@@ -79,7 +111,8 @@ Lemma movable_tel_rename f pre (Γ : context) :
 Proof.
  induction Γ as [|[na [b|] ty s] Γ ih] in pre |- *; cbn; [reflexivity| |].
  - reflexivity.
- - rewrite entry_movable_rename. f_equal; [f_equal; destruct ty; reflexivity|]. change (nested_map_names f ty :: map (nested_map_names f) pre) with (map (nested_map_names f) (ty :: pre)). apply ih.
+ - rewrite entry_movable_rename. f_equal. rewrite nested_map_names_erase.
+   change (nested_map_names f (ea ty) :: map (nested_map_names f) pre) with (map (nested_map_names f) (ea ty :: pre)). apply ih.
 Qed.
 
 Lemma nested_map_names_lift f t n k :

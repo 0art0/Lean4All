@@ -16,7 +16,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICEquality PCUICGlobalEnv PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal.
 
-From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICIndCommutation PCUICIndMovable.
+From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICIndCommutation PCUICIndMovable
+  PCUICErasedEntryChain.
 Import TypingCertificates.
 
 Set Default Goal Selector "!".
@@ -38,33 +39,9 @@ Definition sconv_conv {cf : checker_flags} {gc : GuardChecker} {Σ Γ  A B s}
     convSpec0 typing Σ Γ  A B (tSort s) := h.2.2.
 
 (** Arguments of two nodes of a movable cumulative block agree entry by
-    entry along the DECLARED telescope (TO_REVIEW note 128): a sort entry by
-    a chain, an arity entry by a chain at every argument, any other entry
-    by a conversion.  [s] and [s'] are the earlier arguments of the two
-    sides, most recent first. *)
-Definition entry_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
-    (u u' : Instance.t) (s s' : list term) (ty : term) (a a' : term) : Type :=
-  match ty with
-  | tSort _ => Chain Σ Γ a a'
-  | tProd na sA sB (tRel j) (tSort l) =>
-      forall x, typing Σ Γ x (nth j s (tRel 0)) ->
-        Chain Σ Γ
-          (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
-             (nth j s (tRel 0)) (tSort (subst_instance_sort u l)) a x)
-          (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-             (nth j s' (tRel 0)) (tSort (subst_instance_sort u' l)) a' x)
-  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
-  end.
-
-Inductive args_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
-    (u u' : Instance.t) : list term -> list term -> context -> list term -> list term -> Type :=
-| args_chain_nil s s' : args_chain Σ Γ u u' s s' [] [] []
-| args_chain_cons s s' d tel a a' args args' :
-    entry_chain Σ Γ u u' s s' d.(decl_type) a a' ->
-    args_chain Σ Γ u u' (a :: s) (a' :: s') tel args args' ->
-    args_chain Σ Γ u u' s s' (d :: tel) (a :: args) (a' :: args').
-Derive Signature for args_chain.
-
+    entry along the DECLARED telescope, read through the lift core of each
+    declared type: [entry_chain] and [args_chain] of
+    [PCUICErasedEntryChain] (TO_REVIEW notes 128, 152 and 158). *)
 Definition ind_args_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
     mdecl idecl u u' (args args' : list term) : Type :=
   args_chain Σ Γ u u' [] []

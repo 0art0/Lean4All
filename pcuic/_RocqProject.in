@@ -123,6 +123,13 @@ theories/Conversion/PCUICArityRaise.v
 theories/Conversion/PCUICRaiseJoin.v
 theories/Conversion/PCUICQuotReductRetyping.v
 theories/Conversion/PCUICErasedMovable.v
+theories/Conversion/PCUICErasedEntryChain.v
+theories/Conversion/PCUICProductChains.v
+theories/Conversion/PCUICErasedRaise.v
+theories/Conversion/PCUICErasedArgsChain.v
+theories/Conversion/PCUICTowerNormal.v
+theories/Conversion/PCUICNormalSoundVariance.v
+theories/Conversion/PCUICErasedFieldRetyping.v
 theories/Conversion/PCUICComputationalNormalSound.v
 theories/Conversion/PCUICComputationalReductionTyping.v
 theories/Conversion/PCUICComputationalNormalComparison.v

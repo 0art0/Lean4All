@@ -12,7 +12,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary 
   PCUICSubslet PCUICLiftSubst PCUICRenameDef PCUICSigmaCalculus PCUICAnnotatedSpine PCUICClosed PCUICClosedTyp PCUICGlobalEnv
   PCUICWeakeningEnvTyp PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
-  PCUICNormalSound PCUICNormalComplete PCUICNormalInjectivity
+  PCUICNormalSound PCUICNormalSoundVariance PCUICNormalComplete PCUICNormalInjectivity
   PCUICNormalRenaming PCUICNormalFormEquality PCUICNormalComparisonSteps
   PCUICNormalStructuralComplete PCUICNormalValueInjectivity PCUICConstructorObserver
   PCUICNormalCertificateRename PCUICWeakeningConv PCUICRenameConv PCUICChainCollapse.
@@ -3297,7 +3297,7 @@ Proof.
   pose proof (deep_normal_construct_plain_no_variance wfΣ declared nonrecord left) as plain.
   destruct (deep_normal_construct_head_certificate wfΣ declared nonrecord left)
     as (u1 & xs & mdL & idL & cdL & TL & redLeft & _).
-  destruct (PCUICNormalSound.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ right)
+  destruct (PCUICNormalSoundVariance.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ right)
     as (u2 & ys & mdR & idR & cdR & vr & nargs & nT & sT & TR & redRight & _ & declaredR
         & variance & _).
   pose proof (normal_reduct_conversion wfΣ bridge redLeft redRight converted) as atHeads.
@@ -3319,7 +3319,7 @@ Proof.
   pose proof (deep_normal_construct_plain_no_variance wfΣ declared nonrecord right) as plain.
   destruct (deep_normal_construct_head_certificate wfΣ declared nonrecord right)
     as (u1 & xs & mdR & idR & cdR & TR & redRight & _).
-  destruct (PCUICNormalSound.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ left)
+  destruct (PCUICNormalSoundVariance.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ left)
     as (u2 & ys & mdL & idL & cdL & vr & nargs & nT & sT & TL & redLeft & _ & declaredL
         & variance & _).
   pose proof (normal_reduct_conversion wfΣ bridge redLeft redRight converted) as atHeads.
@@ -3349,10 +3349,10 @@ Theorem masked_constructor_normal_forms_comparison_step
 Proof.
   intros els terms bridge declared nonrecord left right converted smaller.
   pose proof (constructor_normal_relevance declared nonrecord left) as relevant.
-  destruct (PCUICNormalSound.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ left)
+  destruct (PCUICNormalSoundVariance.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ left)
     as (u & args & mdL & idL & cdL & vr & nargs & nT & sT & TL & redLeft & typedL & declaredL
         & variance & eX & eY & formsL & nodeL).
-  destruct (PCUICNormalSound.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ right)
+  destruct (PCUICNormalSoundVariance.deep_normal_constructV_certificate _ _ _ _ _ _ _ _ _ right)
     as (u' & args' & mdR & idR & cdR & vr' & nargs' & nT' & sT' & TR & redRight & typedR
         & declaredR & variance' & eX' & eY' & formsR & nodeR).
   subst X Y X' Y'.
@@ -3416,8 +3416,8 @@ Proof.
     (chain_sym (typing_unique wfΣ _ _ _ _ tR atR))) as nodes.
   assert (sizeT : nf_size nT < bound) by (cbn [nf_size] in smaller; lia).
   pose proof (els nT sizeT Γ Δ _ _ nT' sT sT' bridge nodeL nodeR nodes) as nodeForms.
-  destruct (PCUICNormalSound.deep_args_skipn Γ md.(ind_npars) _ _ _ formsL) as [Ξ1 ha1].
-  destruct (PCUICNormalSound.deep_args_skipn Δ md.(ind_npars) _ _ _ formsR) as [Ξ2 hb1].
+  destruct (PCUICNormalSoundVariance.deep_args_skipn Γ md.(ind_npars) _ _ _ formsL) as [Ξ1 ha1].
+  destruct (PCUICNormalSoundVariance.deep_args_skipn Δ md.(ind_npars) _ _ _ formsR) as [Ξ2 hb1].
   assert (sizeF : nf_size (nf_skipn md.(ind_npars) nargs) <= bound)
     by (cbn [nf_size] in smaller; lia).
   pose proof (args_declarative_comparison_step terms bridge fields ha1 hb1 sizeF)
@@ -3780,7 +3780,7 @@ Proof.
   pose proof (el_comparison_below_of_type _ types terms nA ltac:(lia) Γ Γ A B nB s s'
     bridge left' right' chain) as el.
   pose proof (el_eqb_strict_at_sort left' right' sorts el) as equal.
-  exact ((normal_derivation_comparison_sound wfΣ _ left').1
+  exact ((normal_derivation_comparison_sound wfΣ normalizes injective _ left').1
     Γ Γ A B nB s s' bridge left' right' equal).
 Qed.
 

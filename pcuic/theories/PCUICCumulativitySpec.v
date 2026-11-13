@@ -3,7 +3,7 @@ From Stdlib Require Import CRelationClasses.
 From Equations.Type Require Import Relation Relation_Properties.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Reflect.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICOnOne PCUICAstUtils PCUICEquality
+From MetaRocq.PCUIC Require Import PCUICAst PCUICEraseAnnotations PCUICOnOne PCUICAstUtils PCUICEquality
      PCUICLiftSubst PCUICUnivSubst PCUICCases PCUICOnFreeVars.
 
 From MetaRocq.PCUIC Require Export PCUICGuard.
@@ -888,51 +888,13 @@ Definition record_eta ind mdecl idecl (cdecl : constructor_body) u
     (params : list term) (x : term) : term :=
   tConstruct ind 0 u (params ++ record_projections ind mdecl idecl u params x).
 
-(** A telescope is MOVABLE when it has no let entry and each entry's type is
-    a sort, a variable bound to an earlier sort entry, an arity over such a
-    variable ([forall _ : X, Type l], stored annotations compared), or a type
-    with neither variables nor universe variables; a product typed entry must
-    not be stored at [SProp] ([entry_sort_ok]).  Arguments walking such a telescope at one instance can be
-    raised to arguments walking it at a larger instance
-    ([PCUICIndMovable.movable_ctx_inst]); [conv_up_Ind] fires only for a block
+(** The movability test reads the erasure of annotations [ea] of each
+    declared type, so that it is a function of what the translation to
+    Template keeps (TO_REVIEW notes 150, 154, 157 and 158).  A telescope is
+    MOVABLE when it has no let entry and each entry erases to a sort, a
+    variable bound to an earlier sort entry, an arity over such a variable,
+    or a closed node without argument.  [conv_up_Ind] fires only for a block
     whose telescope is movable (TO_REVIEW notes 126 and 127). *)
-Definition entry_movable (pre : list term) (ty : term) : bool :=
-  match ty with
-  | tSort _ => true
-  | tRel j =>
-    match nth_error pre j with
-    | Some (tSort _) => true
-    | _ => false
-    end
-  | tProd _ sA sB (tRel j) (tSort l) =>
-    match nth_error pre j with
-    | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
-    | _ => false
-    end
-  | _ => closedn 0 ty && closedu 0 ty
-  end.
-
-(** An entry whose declared type is a product stores a sort that is not
-    [SProp]: a family of types lives in a [Type].  The stored annotation is
-    compared, never forced (TO_REVIEW note 127). *)
-Definition entry_sort_ok (d : context_decl) : bool :=
-  match d.(decl_type) with
-  | tProd _ _ _ _ _ => negb (Sort.is_sprop d.(decl_sort))
-  | _ => true
-  end.
-
-(** [pre] lists the declared types of the entries already walked, the most
-    recent first. *)
-Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
-  match tel with
-  | [] => true
-  | d :: tel =>
-    match d.(decl_body) with
-    | None => entry_movable pre d.(decl_type) && entry_sort_ok d
-    | Some _ => false
-    end && movable_tel (d.(decl_type) :: pre) tel
-  end.
-
 (** [is_rels k n args]: [args] are the [n] variables above the [k] most
     recent ones, the outermost first. *)
 Fixpoint is_rels (k n : nat) (args : list term) : bool :=
@@ -953,42 +915,60 @@ Definition own_occurrence (i : inductive) (mdecl : mutual_inductive_body) (k : n
   | _ => false
   end.
 
-(** A field whose type is an arity parameter applied to a term built from
-    earlier fields only, as the second field of a dependent pair: the
-    annotations of the application are those of the declared type of the
-    parameter (TO_REVIEW note 137). *)
+(** Inductive types and constructors at universe closed instances, applied
+    to such terms, and variables below [k]. *)
+Definition first_order (k : nat) (e : term) : bool :=
+  match e with
+  | tRel j => Nat.ltb j k
+  | tInd _ uj [] | tConstruct _ _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+
+(** [pre] lists the ERASED declared types of the entries already walked. *)
+Definition entry_movable (pre : list term) (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tRel j =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | tProd _ _ _ (tRel j) (tSort _) =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | e => first_order 0 e
+  end.
+
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable pre d.(decl_type)
+    | Some _ => false
+    end && movable_tel (ea d.(decl_type) :: pre) tel
+  end.
+
 Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
-  match ty with
-  | tApp na sA sB (tRel jA) (tSort l) (tRel jP) x =>
-    closedn k x && closedu 0 x && Nat.leb k jP &&
-    match nth_error mdecl.(ind_params) (jP - k) with
-    | Some d =>
-      match d.(decl_type) with
-      | tProd na' sA' sB' (tRel j) (tSort l') =>
-        eqb na na' && eqb sA sA' && eqb sB sB' && eqb l l'
-        && Nat.eqb jA (k + ((jP - k) + 1 + j))
-        && Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
-      | _ => false
-      end
-    | None => false
+  match ea ty with
+  | tApp _ _ _ _ _ (tRel jP) x =>
+    first_order k x && Nat.leb k jP &&
+    match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (jP - k)) with
+    | Some (tProd _ _ _ (tRel j) (tSort _)) =>
+      Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+    | _ => false
     end
   | _ => false
   end.
 
-(** The type of a field that follows [k] fields.  [own] tells whether the
-    block's own type may occur: it may when the body has no index. *)
 Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
     (k : nat) (ty : term) : bool :=
-  (closedn k ty && closedu 0 ty)
+  first_order k (ea ty)
   || arity_field_ok mdecl k ty
-  || match ty with
+  || match ea ty with
      | tRel j =>
        Nat.leb k j &&
-       match nth_error mdecl.(ind_params) (j - k) with
-       | Some d => match d.(decl_type) with tSort _ => true | _ => false end
-       | None => false
+       match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (j - k)) with
+       | Some (tSort _) => true
+       | _ => false
        end
-     | _ => own && own_occurrence i mdecl k ty
+     | e => own && own_occurrence i mdecl k e
      end.
 
 Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
@@ -1002,20 +982,16 @@ Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
     end && fields_ok own i mdecl (S k) tel
   end.
 
-(** An entry that [entry_chain] relates by a conversion. *)
 Definition other_entry (ty : term) : bool :=
-  match ty with
+  match ea ty with
   | tSort _ => false
   | tProd _ _ _ (tRel _) (tSort _) => false
   | _ => true
   end.
 
-(** An index of a constructor's conclusion, under [k] fields: a term that
-    mentions neither a parameter nor a universe of the block, or a parameter
-    whose entry is related by a conversion. *)
 Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
-  (closedn k t && closedu 0 t)
-  || match t with
+  first_order k (ea t)
+  || match ea t with
      | tRel j =>
        Nat.leb k j &&
        match nth_error mdecl.(ind_params) (j - k) with
@@ -1025,22 +1001,27 @@ Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool 
      | _ => false
      end.
 
-(** A constructor whose fields and conclusion can be read at another node
-    of the block (TO_REVIEW note 130). *)
 Definition ctor_movable (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
     (cdecl : constructor_body) : bool :=
   fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args))
   && forallb (index_ok mdecl #|cdecl.(cstr_args)|) cdecl.(cstr_indices).
 
-(** The telescope is movable, every index is compared by a conversion, and
-    every constructor is movable.  The block's own type may be a field type
-    when the body has no index.  A body with primitive projections is not
-    movable: its projection nodes store an instance and parameters, and no
-    rule compares two such nodes across instances (TO_REVIEW note 131).  A
-    coinductive block is not movable: the constructor rule relates two
-    constructors whose parameters are not convertible, which the
-    injectivity assumed for coinductive constructors excludes (TO_REVIEW
-    note 134). *)
+(** A parameter entry under which the block's own occurrence is accepted:
+    its erased type is a sort or a closed node without argument. *)
+Definition own_entry (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tInd _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+
+Definition own_params (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
+  match idecl.(ind_indices) with
+  | [] => forallb (fun d => match d.(decl_body) with Some _ => false | None => own_entry d.(decl_type) end)
+            mdecl.(ind_params)
+  | _ :: _ => false
+  end.
+
 Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
     (idecl : one_inductive_body) : bool :=
   if eta_record idecl then false else
@@ -1049,10 +1030,41 @@ Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
   | [] =>
     movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
     && forallb (fun d => other_entry d.(decl_type)) idecl.(ind_indices)
-    && forallb (ctor_movable (match idecl.(ind_indices) with [] => true | _ => false end)
-         i mdecl) idecl.(ind_ctors)
+    && forallb (ctor_movable (own_params mdecl idecl) i mdecl) idecl.(ind_ctors)
   | _ :: _ => false
   end.
+
+(** The test is a function of the erasure of the declared types. *)
+Lemma entry_movable_ea pre ty ty' : ea ty = ea ty' -> entry_movable pre ty = entry_movable pre ty'.
+Proof. unfold entry_movable. intros ->. reflexivity. Qed.
+
+(** An accepted closed erasure does not change under an instance. *)
+Lemma first_order_subst_instance u k e : first_order k e = true -> e@[u] = e.
+Proof.
+  destruct e; try discriminate; cbn; [reflexivity| |].
+  all: match goal with |- context [match ?l with _ => _ end] => destruct l end; try discriminate.
+  all: intro h; cbn; f_equal; apply closedu_subst_instance_instance; exact h.
+Qed.
+
+Lemma entry_movable_inv pre ty : entry_movable pre ty = true ->
+  (∑ l, ea ty = tSort l)
+  + (∑ j lA, (ea ty = tRel j) × (nth_error pre j = Some (tSort lA)))
+  + (∑ n a b j l lA, (ea ty = tProd n a b (tRel j) (tSort l)) × (nth_error pre j = Some (tSort lA)))
+  + ((first_order 0 (ea ty) = true) × (forall l, ea ty <> tSort l)).
+Proof.
+  unfold entry_movable.
+  destruct (ea ty) eqn:E; intro h; try discriminate h.
+  all: try solve [right; split; [exact h|intros l0 e0; discriminate e0]].
+  - left; left; right.
+    destruct (nth_error pre n) as [[]|] eqn:hn; try discriminate h. eexists _, _. split; [reflexivity|exact hn].
+  - left; left; left. eexists; reflexivity.
+  - match goal with |- context [tProd _ _ _ ?D ?C] =>
+      destruct D; try discriminate h; destruct C; try discriminate h end.
+    left; right.
+    match goal with H : context [nth_error pre ?n] |- _ =>
+      destruct (nth_error pre n) as [[]|] eqn:hn; try discriminate h end.
+    eexists _, _, _, _, _, _. split; [reflexivity|exact hn].
+Qed.
 
 Lemma ind_movable_no_projs i mdecl idecl : ind_movable i mdecl idecl = true ->
   idecl.(ind_projs) = [].
@@ -1062,9 +1074,6 @@ Proof.
   destruct (ind_projs idecl); [reflexivity|discriminate].
 Qed.
 
-(** A record with eta is not movable either: with no projection declared,
-    that is the block with one constructor, no index and no field, whose
-    values are compared by eta (TO_REVIEW note 131). *)
 Lemma ind_movable_no_eta i mdecl idecl : ind_movable i mdecl idecl = true ->
   eta_record idecl = false.
 Proof.

@@ -12201,6 +12201,935 @@ The erased machinery is developed additively, under new names in new files, with
 commit; the definitions of `PCUICCumulativitySpec.v` are switched and `PCUICNormalSound.v` is split
 (note 151.3) in one step once the new lemmas are proved.
 
+### 152.5 Text as implemented: the classification reads the lift cores, not the erasure
+
+Compiled in `pcuic/theories/Conversion/PCUICErasedEntryChain.v` (the planned text of 152.3 is superseded):
+
+```coq
+  match up_core ty with
+  | tSort _ => forall S, typing Σ Γ a (tSort S) -> Chain Σ Γ a a'
+  | tProd na sA sB D C =>
+      match up_core D with
+      | tRel _ =>
+          match up_core C with
+          | tSort _ => forall x S, typing Σ Γ (tApp na sA@[u] sB@[u] (subst0 s D@[u]) (subst s 1 C@[u]) a x) (tSort S) ->
+                       Chain Σ Γ (tApp ... u ... s ... a x) (tApp ... u' ... s' ... a' x)
+          | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+          end
+      | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+      end
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end
+```
+
+Reason: `ea` also erases `tUpA`. A `tUpA` over a sort or at the root of an arity entry is ill typed, but
+showing so needs `chain_prod_sort_absurd`, which comes after the collapse of chains. `up_core` strips `tUp`
+only, so on such a ghost entry the relation falls back to the conversion clause, which is always derivable
+from a conversion of arguments and is vacuous on a typed declaration. On every typed entry the two
+classifications agree (to be proved after the collapse, with the movability test, which does read `ea`).
+The relation no longer mentions the earlier entries `pre`: the domain `D` of an arity entry is a tower over
+any variable, and the conversion of the two instances of the tower is proved from the conversion of the
+earlier arguments.
+
+Proved, with `wf Σ` only and no movability hypothesis:
+`entry_chain_e_trans`, `args_chain_e_trans` (`PCUICErasedEntryChain.v`);
+`tower_inst_conv`, `entry_chain_e_of_conv`, `args_chain_e_of_conv` (`PCUICErasedArgsChain.v`), the last
+under `forall l, eq_sort Σ l@[u] l@[u']`, `forall l, wf_sort Σ l@[u] -> wf_sort Σ l@[u']`, and a telescope
+without let entries.
+
+## 153. The erased test as a module beside the current one; shape lemmas after the collapse (decided, to review, 2026-11-13)
+
+### 153.1 `Er`: the text of note 150.2, not yet the definition the rules use
+
+`pcuic/theories/PCUICErasedMovableTest.v` holds, in a module `Er`, the definitions of note 150.2 verbatim
+(`first_order`, `entry_movable`, `movable_tel`, `arity_field_ok`, `field_ok`, `fields_ok`, `other_entry`,
+`index_ok`, `ctor_movable`, `ind_movable`), with `Er.entry_movable_ea` and `Er.first_order_subst_instance`
+(`first_order k e = true -> e@[u] = e`). `conv_up_Ind` and `conv_Construct_irr` still read the OLD
+`ind_movable` of `PCUICCumulativitySpec.v`: no rule and no statement changed in this commit. The lemmas
+over the new test are proved against `Er` first, with pcuic green, and the switch (replace the text in the
+spec, drop the module) is one later step.
+
+### 153.2 Shape lemmas (under the normalization and injectivity assumptions)
+
+`pcuic/theories/Conversion/PCUICErasedMovable.v`, section with `hNorm` and `hInj`:
+`upA_not_sorted` (`tUpA T s' f : tSort s -> False`), `sorted_ea_sort`
+(`T : tSort s -> ea T = tSort l -> up_core T = tSort l`), `sorted_ea_rel`, `sorted_ea_arity`
+(`ea T = tProd n a b (tRel j) (tSort l)` gives `up_core T = tProd na sA sB D C` with
+`up_core D = tRel j` and `up_core C = tSort l`). They are what makes the classification of
+`entry_chain_e` (on `up_core`, note 152.5) agree with the classification of `Er.entry_movable` (on `ea`)
+on a typed telescope. They need the two assumptions because excluding an arity lift at a type position
+goes through `chain_prod_sort_absurd`.
+
+Consequence for the order of files (note 151.3 stands): every lemma that reads the erased test on a typed
+entry comes after `PCUICChainCollapse.v`.
+
+## 154. The closed clause accepts argument free nodes only; obligation K becomes a chain (decided, to review, 2026-11-13)
+
+### 154.1 `first_order`, old and new text
+
+Old text (note 150.2):
+
+```coq
+Fixpoint first_order (k : nat) (e : term) : bool :=
+  match e with
+  | tRel j => Nat.ltb j k
+  | tInd _ uj args | tConstruct _ _ uj args =>
+    closedu_instance 0 uj && forallb (first_order k) args
+  | _ => false
+  end.
+```
+
+New text (`Er.first_order`, `pcuic/theories/PCUICErasedMovableTest.v`):
+
+```coq
+Definition first_order (k : nat) (e : term) : bool :=
+  match e with
+  | tRel j => Nat.ltb j k
+  | tInd _ uj [] | tConstruct _ _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+```
+
+Reason. Obligation R of note 150.4 is not false for a node with arguments, but its proof is a
+congruence over nested argument lists: `conv_Ind` and `conv_Construct` along the telescopes of
+arbitrary blocks, with lifts and arity lifts hidden inside the arguments, each stored sort compared by
+unicity of sorts. For an argument free node the two instances of the type have the SAME core under
+their lifts, and R is `chain_same_core` (`PCUICLiftTower.v`). Note 150.2 already says that wider
+classes come later, each with its own proof of R.
+
+Loss, beyond note 150.10: a closed entry, field, index or arity field argument whose erasure is an
+inductive type or a constructor WITH arguments (`list nat`, `S O`, `@nil nat`). The closed items
+measured on the 14 variance blocks of the `typing` target (PROGRESS 256: `positive`, `N`, `Op2`,
+`nat`) are all argument free.
+
+### 154.2 K is not proved as stated; the raise goes through chains
+
+The text of K in note 150.4 asks for a canonical type `canon pre (ea ty)` and a CONVERSION
+`ty =s tUp s0 s (canon ..)`. The canonical arity cannot be a function of the erasure (its binder sorts
+are stored annotations), and the conversion collapses a tower of lifts, which needs unicity of sorts.
+What the consumers need is weaker and is what is proved: the argument of an entry at instance `u`
+is retyped at the entry at the upper instance through a CHAIN of types
+(`chain_retype`), built from `along_chain_to` / `along_chain_from` (lifts of a declared type, at an
+instance and a substitution), `prod_cod_chain_of` and `prod_dom_chain_of`
+(`pcuic/theories/Conversion/PCUICProductChains.v`: a chain of codomains, or of domains under a sort
+codomain, gives a chain of products). These two lemmas use the normalization and injectivity
+assumptions (unicity of sorts).
+
+### 154.3 The raised argument
+
+`raise_arg_e` (`pcuic/theories/Conversion/PCUICErasedRaise.v`) reads the declared type through
+`up_core`: a sort entry gives `tUp l@u l@uJ a`; an arity entry `tProd na sA sB D C` (cores `tRel _`
+and `tSort l`) gives `tUpA (tProd na sA@uJ (super l@u) (subst0 sJ D@[uJ]) (tSort l@u)) l@uJ a`;
+otherwise `a`. One lift at most, so `up_shape` in `conv_up_Ind` keeps its text.
+
+### 154.4 Open: terms with an accepted erasure
+
+A constructor index or the argument of an arity field is a TERM; its erasure hides lifts that, after
+instantiation, are not excludable (`eq Type nat nat`). The plan is to exclude them in the generic
+context of the declaration (`on_cindices`), by the absurdity of a chain from a sort or a product to a
+type whose core is a variable or an inductive type. Not proved yet.
+
+## 155. The normal form layer read through the towers of lifts (decided, to review, 2026-11-13)
+
+### 155.1 What is added
+
+New file `pcuic/theories/Conversion/PCUICTowerNormal.v`, beside the old walk
+of `PCUICNormalSound.v` (the specification still uses the old test; the
+switch of note 150.7 is not in this commit). Nothing existing is changed.
+
+The reader of the declared type of an argument, old text
+(`PCUICNormalForms.v`):
+
+```coq
+Definition el_arg (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
+  match ty with
+  | tSort l => nfEl (subst_instance_sort u l) a
+  | tProd _ _ _ (tRel _) (tSort l) =>
+    match a with
+    | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+    | _ => a
+    end
+  | _ => a
+  end.
+```
+
+New text, beside it:
+
+```coq
+Definition el_arg_e (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
+  match up_core ty with
+  | tSort l => nfEl (subst_instance_sort u l) a
+  | tProd _ _ _ D C =>
+    match up_core D, up_core C with
+    | tRel _, tSort l =>
+      match a with
+      | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+      | _ => a
+      end
+    | _, _ => a
+    end
+  | _ => a
+  end.
+```
+
+`up_core` strips the lifts at the root of a type. On a declared type with
+no lift the two readers agree.
+
+### 155.2 Consequence for an open assumption, to judge
+
+`el_args` occurs in the rules `dn_type_indV` and `dn_normal_indV` of the
+normalization judgment. At the switch `el_arg` takes the body of
+`el_arg_e`, so the UNFOLDED content of `DeepNormalizationIn` changes while
+its text does not, exactly as note 152.2 says for
+`DeepTypeCtorInjStatement` through `entry_chain`. The change concerns only
+blocks with `ind_variance = Some _` whose declared telescope has an entry
+written with a lift at its root (or at the root of the domain or codomain
+of an arity entry); on every other block the two readers compute the same
+form.
+
+### 155.3 Statements proved (assumptions: `wf Σ`, `DeepNormalizationIn Σ`, `DeepTypeCtorInjStatement Σ`)
+
+- `tower_sort_step`, `tower_sort_red`: a weak head reduction of a tower over
+  a sort keeps the sort at the core.
+- `tower_prod_step`, `tower_prod_red`, `tower_prod_whnf`: a tower over a
+  product reduces to towers over products with the same binder, domain sort
+  and domain, and its weak head normal form IS that product.
+- `tower_sort_normal_is_type`: a term normalized at a tower over a sort has
+  the form its normalization as a type gives.
+- `deep_normal_at_tower_prod_inv`: a term normalized at a tower over an
+  arity is a lambda form. The old `deep_normal_at_prod_inv` asked
+  `Sort.is_sprop sA = false`, which the old test supplied by
+  `entry_sort_ok`; the new one asks `up_core C = tSort l` and refutes the
+  `SProp` case by typing (`tower_arity_not_sprop`), so `entry_sort_ok` is
+  not needed (note 150.2).
+- `arity_raise_conv_e`, `arity_walk_conv`: the raised forms of two arity
+  arguments are convertible. The old `arity_raise_conv_red` is not reused:
+  its domain is the canonical `tUp a J X`, while the erased raise annotates
+  with the declared domain at the upper instance, which is a tower.
+- `indV_args_walk_e`: the walk. Old hypothesis removed:
+  `All (fun d => forall l, arity_concl (decl_type d) = Some l -> wf_sort Σ l@uJ) tel`.
+  New hypotheses: the two raised argument lists are typed against the
+  declared telescope at the upper instance (`ctx_inst`, both in the left
+  context). The caller gets them from `movable_ctx_inst_e`.
+
+## 156. Open point 154.4: a term with an accepted erasure, at the type of an index or of an arity argument, carries no lift (decided, to review, 2026-11-13)
+
+### 156.1 Decision
+
+Point 154.4 is settled by a PROOF, not by a change of the test. The test
+reads the erasure only, so it cannot see a lift; no text of the test
+changes.
+
+### 156.2 Statements proved (`pcuic/theories/Conversion/PCUICErasedFieldRetyping.v`; assumptions `wf Σ`, `DeepNormalizationIn Σ`, `DeepTypeCtorInjStatement Σ`)
+
+```coq
+Definition atom (X : term) : bool :=
+  match X with tRel _ | tInd _ _ _ => true | _ => false end.
+
+Lemma chain_former_atom_absurd {Γ W X s0} :
+  (match W with tSort _ | tProd _ _ _ _ _ => True | _ => False end) ->
+  typing Σ Γ W (tSort s0) -> atom X = true -> whnf Σ Γ X -> Chain Σ Γ W X -> False.
+
+Lemma no_lift_at_atom {Γ t T X k} :
+  typing Σ Γ t T -> Chain Σ Γ T X -> atom X = true -> whnf Σ Γ X ->
+  Er.first_order k (ea t) = true -> ea t = t.
+```
+
+A lift `tUp s s' A` has a sort for type and an arity lift `tUpA P K f` has a
+product for type; neither is related by a chain to a variable that is not a
+let or to a node of an inductive type. So a term whose erasure is a
+variable or an argument free node, typed at such a type, is its own
+erasure.
+
+### 156.3 Where it applies
+
+The context in which the parameters and the fields are variables is
+`Γ ,,, cstr_telescope i mdecl cdecl u`, well formed IN `Σ` by
+`conv_boundary_cstr_telescope`; no change of global environment is needed,
+so the two assumptions on `Σ` apply. There:
+
+- a constructor index is typed at the declared type of its index entry,
+  whose erasure the test restricts (`other_entry` and `entry_movable`) to a
+  variable or an argument free node;
+- the argument `x` of an arity field `P x` is typed at the domain of the
+  type of `P`, related by a chain to the domain of the declared type of the
+  parameter, whose erasure is a variable.
+
+### 156.4 What the lemma does not cover (not a loss of the test, work left)
+
+- The HEAD of an arity field may carry arity lifts: `tApp (tUpA P K (tRel jP)) x`
+  is typable and erases to `tApp (tRel jP) x`. It is not excluded; it is
+  related by a chain to the application of the core
+  (`conv_upA_beta` then a lowering).
+- The arguments of an occurrence of the block itself in a field (clause
+  `own_occurrence`) erase to the parameters; an argument at a sort
+  parameter may be a tower of lifts over the variable (for instance the
+  trivial lift `tUp l l A`). The two nodes are then related through the
+  entry relation of their arguments (`args_chain_e`), not literally equal
+  to the nodes over the parameters. Not proved yet.
+
+## 157. The block's own occurrence in a field is accepted only under plain parameters (decided, to review, 2026-11-13)
+
+**157.1 What changes.** In the erased test (module `Er` of
+`pcuic/theories/PCUICErasedMovableTest.v`, not yet the test of the
+specification) the flag `own`, which allows a field whose type is the block
+itself at its parameters, was "the block has no index". Old text, inside
+`Er.ind_movable`:
+
+```
+&& forallb (ctor_movable (match idecl.(ind_indices) with [] => true | _ => false end)
+     i mdecl) idecl.(ind_ctors)
+```
+
+New text:
+
+```
+Definition own_entry (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tInd _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+
+Definition own_params (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
+  match idecl.(ind_indices) with
+  | [] => forallb (fun d => match d.(decl_body) with Some _ => false | None => own_entry d.(decl_type) end)
+            mdecl.(ind_params)
+  | _ :: _ => false
+  end.
+
+... && forallb (ctor_movable (own_params mdecl idecl) i mdecl) idecl.(ind_ctors)
+```
+
+**157.2 Why.** The test reads the erasure of the field type, so the field
+`tInd i X args0` is only known to have arguments that ERASE to the parameter
+variables. Each argument may carry lifts: at a sort parameter a trivial tower
+`tUp l l' A` with `l` and `l'` equal sorts, at an arity parameter a `tUpA`.
+The retyping of the fields needs the node at these arguments to be convertible
+to the node at the parameter values. This is proved
+(`own_core_conv` in `Conversion/PCUICErasedFieldRetyping.v`) when every
+parameter entry is a sort (the tower is trivial by sort unicity and antisymmetry,
+`tower_var_conv`, rule `conv_up_refl`) or a closed node without argument (a lift
+at such a type is absurd, `atom_var_literal`). It is not proved at an arity
+parameter (it would need an eta argument for a trivial arity lift) nor at a
+parameter whose type is an earlier parameter (the instantiated type is then an
+arbitrary type of the ambient context, where a lift cannot be refuted).
+
+**157.3 What is lost in phase 1.** A block with a recursive field is not
+movable as soon as one of its parameters is an arity or has a variable type.
+Concrete blocks:
+
+```
+Inductive dlist (A : Type) (P : A -> Type) :=
+| dnil | dcons : forall a : A, P a -> dlist A P -> dlist A P.
+
+Inductive t (A : Type) (a : A) := c : t A a -> t A a.
+```
+
+`list`, `option`, `prod`, `sigT`, `ex` and a `vector` like block without index
+are unaffected (`sigT` and `ex` have an arity parameter and no recursive
+field). The Template test must mirror the flag.
+
+**157.4 Statements proved** (section with `wfΣ`, `hNorm`, `hInj`):
+
+```
+Lemma tower_var_leq t : forall Γ σ k u j s r,
+  ea t = tRel j ->
+  typing Σ Γ (subst σ k t@[u]) (tSort s) -> typing Σ Γ (subst σ k (tRel j)) (tSort r) ->
+  leq_sort Σ r s.
+Lemma tower_var_conv t : forall Γ σ k u j s r,
+  ea t = tRel j ->
+  typing Σ Γ (subst σ k t@[u]) (tSort s) -> typing Σ Γ (subst σ k (tRel j)) (tSort r) ->
+  eq_sort Σ r s ->
+  conv Γ (subst σ k t@[u]) (subst σ k (tRel j)) (tSort s).
+Lemma own_core_conv {Γ i mdecl idecl u} {fs ps : list term} {args0 S} :
+  declared_inductive Σ i mdecl idecl ->
+  Er.own_params mdecl idecl = true ->
+  #|ps| = #|mdecl.(ind_params)| ->
+  is_rels #|fs| #|mdecl.(ind_params)| (map ea args0) = true ->
+  ctx_inst (typing Σ) Γ (List.rev ps) (List.rev (subst_instance u mdecl.(ind_params))) ->
+  typing Σ Γ (tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0)) (tSort S) ->
+  convSpec0 typing Σ Γ (tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0))
+    (tInd i u (List.rev ps)) (tSort S).
+```
+
+## 158. The switch: the specification tests movability on the erased declaration (decided, to review, 2026-11-13)
+
+This note records the switch planned in note 150.7 (option E). It is written
+with the commit that implements it.
+
+### 158.1 Decision
+
+The test `ind_movable` of `pcuic/theories/PCUICCumulativitySpec.v`, the guard
+of the rule `conv_up_Ind` and the test behind `ind_var`, now reads only
+`erase_annotations` (`ea`) of the declared types. The old test, which matched
+the annotated declared types, is removed, with the duplicate module `Er` and
+its file `PCUICErasedMovableTest.v`. The texts of `ind_var`, `up_shape`,
+`conv_up_Ind` and `conv_Construct_irr` are unchanged. A block with
+`ind_variance = None` is not concerned: `ind_var` returns `None` for it before
+and after, and `conv_up_Ind` has the premise `ind_variance = Some v`.
+
+### 158.2 The test, old text (removed)
+
+```coq
+
+(** A telescope is MOVABLE when it has no let entry and each entry's type is
+    a sort, a variable bound to an earlier sort entry, an arity over such a
+    variable ([forall _ : X, Type l], stored annotations compared), or a type
+    with neither variables nor universe variables; a product typed entry must
+    not be stored at [SProp] ([entry_sort_ok]).  Arguments walking such a telescope at one instance can be
+    raised to arguments walking it at a larger instance
+    ([PCUICIndMovable.movable_ctx_inst]); [conv_up_Ind] fires only for a block
+    whose telescope is movable (TO_REVIEW notes 126 and 127). *)
+Definition entry_movable (pre : list term) (ty : term) : bool :=
+  match ty with
+  | tSort _ => true
+  | tRel j =>
+    match nth_error pre j with
+    | Some (tSort _) => true
+    | _ => false
+    end
+  | tProd _ sA sB (tRel j) (tSort l) =>
+    match nth_error pre j with
+    | Some (tSort lA) => eqb sA lA && eqb sB (Sort.super l)
+    | _ => false
+    end
+  | _ => closedn 0 ty && closedu 0 ty
+  end.
+
+(** An entry whose declared type is a product stores a sort that is not
+    [SProp]: a family of types lives in a [Type].  The stored annotation is
+    compared, never forced (TO_REVIEW note 127). *)
+Definition entry_sort_ok (d : context_decl) : bool :=
+  match d.(decl_type) with
+  | tProd _ _ _ _ _ => negb (Sort.is_sprop d.(decl_sort))
+  | _ => true
+  end.
+
+(** [pre] lists the declared types of the entries already walked, the most
+    recent first. *)
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable pre d.(decl_type) && entry_sort_ok d
+    | Some _ => false
+    end && movable_tel (d.(decl_type) :: pre) tel
+  end.
+
+(** [is_rels k n args]: [args] are the [n] variables above the [k] most
+    recent ones, the outermost first. *)
+Fixpoint is_rels (k n : nat) (args : list term) : bool :=
+  match args, n with
+  | [], 0 => true
+  | tRel j :: args, S n => Nat.eqb j (k + n) && is_rels k n args
+  | _, _ => false
+  end.
+
+(** The block's own type at its parameters, under [k] fields. *)
+Definition own_occurrence (i : inductive) (mdecl : mutual_inductive_body) (k : nat)
+    (ty : term) : bool :=
+  match ty with
+  | tInd j uj args =>
+    eqb j i
+    && eqb uj (Instance.of_level_instance (abstract_instance mdecl.(ind_universes)))
+    && is_rels k #|mdecl.(ind_params)| args
+  | _ => false
+  end.
+
+(** A field whose type is an arity parameter applied to a term built from
+    earlier fields only, as the second field of a dependent pair: the
+    annotations of the application are those of the declared type of the
+    parameter (TO_REVIEW note 137). *)
+Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
+  match ty with
+  | tApp na sA sB (tRel jA) (tSort l) (tRel jP) x =>
+    closedn k x && closedu 0 x && Nat.leb k jP &&
+    match nth_error mdecl.(ind_params) (jP - k) with
+    | Some d =>
+      match d.(decl_type) with
+      | tProd na' sA' sB' (tRel j) (tSort l') =>
+        eqb na na' && eqb sA sA' && eqb sB sB' && eqb l l'
+        && Nat.eqb jA (k + ((jP - k) + 1 + j))
+        && Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+      | _ => false
+      end
+    | None => false
+    end
+  | _ => false
+  end.
+
+(** The type of a field that follows [k] fields.  [own] tells whether the
+    block's own type may occur: it may when the body has no index. *)
+Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (ty : term) : bool :=
+  (closedn k ty && closedu 0 ty)
+  || arity_field_ok mdecl k ty
+  || match ty with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => match d.(decl_type) with tSort _ => true | _ => false end
+       | None => false
+       end
+     | _ => own && own_occurrence i mdecl k ty
+     end.
+
+Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => field_ok own i mdecl k d.(decl_type)
+    | Some _ => false
+    end && fields_ok own i mdecl (S k) tel
+  end.
+
+(** An entry that [entry_chain] relates by a conversion. *)
+Definition other_entry (ty : term) : bool :=
+  match ty with
+  | tSort _ => false
+  | tProd _ _ _ (tRel _) (tSort _) => false
+  | _ => true
+  end.
+
+(** An index of a constructor's conclusion, under [k] fields: a term that
+    mentions neither a parameter nor a universe of the block, or a parameter
+    whose entry is related by a conversion. *)
+Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
+  (closedn k t && closedu 0 t)
+  || match t with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => other_entry d.(decl_type)
+       | None => false
+       end
+     | _ => false
+     end.
+
+(** A constructor whose fields and conclusion can be read at another node
+    of the block (TO_REVIEW note 130). *)
+Definition ctor_movable (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (cdecl : constructor_body) : bool :=
+  fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args))
+  && forallb (index_ok mdecl #|cdecl.(cstr_args)|) cdecl.(cstr_indices).
+
+(** The telescope is movable, every index is compared by a conversion, and
+    every constructor is movable.  The block's own type may be a field type
+    when the body has no index.  A body with primitive projections is not
+    movable: its projection nodes store an instance and parameters, and no
+    rule compares two such nodes across instances (TO_REVIEW note 131).  A
+    coinductive block is not movable: the constructor rule relates two
+    constructors whose parameters are not convertible, which the
+    injectivity assumed for coinductive constructors excludes (TO_REVIEW
+    note 134). *)
+Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) : bool :=
+  if eta_record idecl then false else
+  if isCoFinite mdecl.(ind_finite) then false else
+  match idecl.(ind_projs) with
+  | [] =>
+    movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
+    && forallb (fun d => other_entry d.(decl_type)) idecl.(ind_indices)
+    && forallb (ctor_movable (match idecl.(ind_indices) with [] => true | _ => false end)
+         i mdecl) idecl.(ind_ctors)
+  | _ :: _ => false
+  end.
+
+Lemma ind_movable_no_projs i mdecl idecl : ind_movable i mdecl idecl = true ->
+  idecl.(ind_projs) = [].
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|].
+  destruct (ind_projs idecl); [reflexivity|discriminate].
+Qed.
+
+(** A record with eta is not movable either: with no projection declared,
+    that is the block with one constructor, no index and no field, whose
+    values are compared by eta (TO_REVIEW note 131). *)
+Lemma ind_movable_no_eta i mdecl idecl : ind_movable i mdecl idecl = true ->
+  eta_record idecl = false.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|reflexivity].
+Qed.
+
+Lemma ind_movable_finite i mdecl idecl : ind_movable i mdecl idecl = true ->
+  isCoFinite mdecl.(ind_finite) = false.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|reflexivity].
+Qed.
+
+Lemma ind_movable_tel i mdecl idecl : ind_movable i mdecl idecl = true ->
+  movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) = true.
+Proof.
+  unfold ind_movable. destruct (eta_record idecl); [discriminate|].
+  destruct (isCoFinite _); [discriminate|].
+  destruct (ind_projs idecl); [|discriminate].
+  destruct (movable_tel _ _); [reflexivity|discriminate].
+Qed.
+
+(** The variance the conversion rules use: the declared one when the
+    block is movable, none otherwise. *)
+Definition ind_var (i : inductive) (mdecl : mutual_inductive_body) (idecl : one_inductive_body)
+    : option (list Variance.t) :=
+  if ind_movable i mdecl idecl then mdecl.(ind_variance) else None.
+```
+
+### 158.3 The test, new text
+
+`is_rels` and `own_occurrence` are kept as they were. The rest is:
+
+```coq
+  end.
+
+(** Inductive types and constructors at universe closed instances, applied
+    to such terms, and variables below [k]. *)
+Definition first_order (k : nat) (e : term) : bool :=
+  match e with
+  | tRel j => Nat.ltb j k
+  | tInd _ uj [] | tConstruct _ _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+
+(** [pre] lists the ERASED declared types of the entries already walked. *)
+Definition entry_movable (pre : list term) (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tRel j =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | tProd _ _ _ (tRel j) (tSort _) =>
+    match nth_error pre j with Some (tSort _) => true | _ => false end
+  | e => first_order 0 e
+  end.
+
+Fixpoint movable_tel (pre : list term) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => entry_movable pre d.(decl_type)
+    | Some _ => false
+    end && movable_tel (ea d.(decl_type) :: pre) tel
+  end.
+
+Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) : bool :=
+  match ea ty with
+  | tApp _ _ _ _ _ (tRel jP) x =>
+    first_order k x && Nat.leb k jP &&
+    match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (jP - k)) with
+    | Some (tProd _ _ _ (tRel j) (tSort _)) =>
+      Nat.ltb ((jP - k) + 1 + j) #|mdecl.(ind_params)|
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (ty : term) : bool :=
+  first_order k (ea ty)
+  || arity_field_ok mdecl k ty
+  || match ea ty with
+     | tRel j =>
+       Nat.leb k j &&
+       match option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (j - k)) with
+       | Some (tSort _) => true
+       | _ => false
+       end
+     | e => own && own_occurrence i mdecl k e
+     end.
+
+Fixpoint fields_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (k : nat) (tel : context) : bool :=
+  match tel with
+  | [] => true
+  | d :: tel =>
+    match d.(decl_body) with
+    | None => field_ok own i mdecl k d.(decl_type)
+    | Some _ => false
+    end && fields_ok own i mdecl (S k) tel
+  end.
+
+Definition other_entry (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => false
+  | tProd _ _ _ (tRel _) (tSort _) => false
+  | _ => true
+  end.
+
+Definition index_ok (mdecl : mutual_inductive_body) (k : nat) (t : term) : bool :=
+  first_order k (ea t)
+  || match ea t with
+     | tRel j =>
+       Nat.leb k j &&
+       match nth_error mdecl.(ind_params) (j - k) with
+       | Some d => other_entry d.(decl_type)
+       | None => false
+       end
+     | _ => false
+     end.
+
+Definition ctor_movable (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
+    (cdecl : constructor_body) : bool :=
+  fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args))
+  && forallb (index_ok mdecl #|cdecl.(cstr_args)|) cdecl.(cstr_indices).
+
+(** A parameter entry under which the block's own occurrence is accepted:
+    its erased type is a sort or a closed node without argument. *)
+Definition own_entry (ty : term) : bool :=
+  match ea ty with
+  | tSort _ => true
+  | tInd _ uj [] => closedu_instance 0 uj
+  | _ => false
+  end.
+
+Definition own_params (mdecl : mutual_inductive_body) (idecl : one_inductive_body) : bool :=
+  match idecl.(ind_indices) with
+  | [] => forallb (fun d => match d.(decl_body) with Some _ => false | None => own_entry d.(decl_type) end)
+            mdecl.(ind_params)
+  | _ :: _ => false
+  end.
+
+Definition ind_movable (i : inductive) (mdecl : mutual_inductive_body)
+    (idecl : one_inductive_body) : bool :=
+  if eta_record idecl then false else
+  if isCoFinite mdecl.(ind_finite) then false else
+  match idecl.(ind_projs) with
+  | [] =>
+    movable_tel [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
+    && forallb (fun d => other_entry d.(decl_type)) idecl.(ind_indices)
+    && forallb (ctor_movable (own_params mdecl idecl) i mdecl) idecl.(ind_ctors)
+  | _ :: _ => false
+  end.
+```
+
+Differences in what is accepted, already recorded: `entry_sort_ok` is gone
+(note 150), a closed entry or field must be `first_order` (note 154.1: a
+variable, or an inductive type or constructor without argument at a universe
+closed instance), the block's own occurrence needs `own_params` (note 157).
+
+### 158.4 Definitions that follow the test, old and new
+
+These three definitions matched the annotated declared type; they now read
+its core under the stuck lifts (`up_core`, moved from `PCUICLiftTower.v` to
+`PCUICEraseAnnotations.v`, text unchanged).
+
+`el_arg` (`Conversion/PCUICNormalForms.v`), old:
+
+```coq
+Definition el_arg (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
+  match ty with
+  | tSort l => nfEl (subst_instance_sort u l) a
+  | tProd _ _ _ (tRel _) (tSort l) =>
+    match a with
+    | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+    | _ => a
+    end
+  | _ => a
+  end.
+```
+
+new:
+
+```coq
+Definition el_arg (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
+  match up_core ty with
+  | tSort l => nfEl (subst_instance_sort u l) a
+  | tProd _ _ _ D C =>
+    match up_core D, up_core C with
+    | tRel _, tSort l =>
+      match a with
+      | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+      | _ => a
+      end
+    | _, _ => a
+    end
+  | _ => a
+  end.
+```
+
+`raise_arg` (`Conversion/PCUICIndMovable.v`), old:
+
+```coq
+Definition raise_arg (u uJ : Instance.t) (sJ : list term) (ty a : term) : term :=
+  match ty with
+  | tSort l => tUp (subst_instance_sort u l) (subst_instance_sort uJ l) a
+  | tProd na sA sB (tRel j) (tSort l) =>
+    tUpA (tProd na (subst_instance_sort uJ sA) (subst_instance_sort u sB)
+            (nth j sJ (tRel 0)) (tSort (subst_instance_sort u l)))
+      (subst_instance_sort uJ l) a
+  | _ => a
+  end.
+```
+
+new:
+
+```coq
+Definition raise_arg (u uJ : Instance.t) (sJ : list term) (ty a : term) : term :=
+  match up_core ty with
+  | tSort l => tUp (subst_instance_sort u l) (subst_instance_sort uJ l) a
+  | tProd na sA sB D C =>
+    match up_core D, up_core C with
+    | tRel _, tSort l =>
+      tUpA (tProd na (subst_instance_sort uJ sA) (Sort.super (subst_instance_sort u l))
+              (subst0 sJ D@[uJ]) (tSort (subst_instance_sort u l)))
+        (subst_instance_sort uJ l) a
+    | _, _ => a
+    end
+  | _ => a
+  end.
+```
+
+`entry_chain` (was in `Conversion/PCUICNormalInjectivity.v`, now the one of
+`Conversion/PCUICErasedEntryChain.v`, notes 152 and 155), old:
+
+```coq
+Definition entry_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+    (u u' : Instance.t) (s s' : list term) (ty : term) (a a' : term) : Type :=
+  match ty with
+  | tSort _ => Chain Σ Γ a a'
+  | tProd na sA sB (tRel j) (tSort l) =>
+      forall x, typing Σ Γ x (nth j s (tRel 0)) ->
+        Chain Σ Γ
+          (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+             (nth j s (tRel 0)) (tSort (subst_instance_sort u l)) a x)
+          (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+             (nth j s' (tRel 0)) (tSort (subst_instance_sort u' l)) a' x)
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end.
+```
+
+new:
+
+```coq
+Definition entry_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
+    (u u' : Instance.t) (s s' : list term) (ty : term) (a a' : term) : Type :=
+  match up_core ty with
+  | tSort _ => forall S, typing Σ Γ a (tSort S) -> Chain Σ Γ a a'
+  | tProd na sA sB D C =>
+      match up_core D with
+      | tRel _ =>
+          match up_core C with
+          | tSort _ =>
+              forall x S,
+                typing Σ Γ
+                  (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+                     (subst0 s D@[u]) (subst s 1 C@[u]) a x) (tSort S) ->
+                Chain Σ Γ
+                  (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+                     (subst0 s D@[u]) (subst s 1 C@[u]) a x)
+                  (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
+                     (subst0 s' D@[u']) (subst s' 1 C@[u']) a' x)
+          | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+          end
+      | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+      end
+  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  end.
+```
+
+`args_chain` and `ind_args_chain` keep their texts, over the new
+`entry_chain`.
+
+### 158.5 TO JUDGE: two open assumptions keep their text but unfold differently
+
+This was announced in notes 152.2 and 155.2 and happens with this commit.
+
+- `DeepTypeCtorInjStatement`: its conclusion mentions `ind_args_chain`, hence
+  `entry_chain`. Its text is unchanged; what it unfolds to is the new
+  `entry_chain` of 158.4. For a sort entry and for an arity entry the new
+  conclusion is WEAKER in one respect (the chain is given only for an
+  argument typed at a sort, respectively for an application typed at a sort)
+  and reads the entry through `up_core` instead of the annotated type.
+- `DeepNormalizationIn`: the rules `dn_type_indV` and `dn_normal_indV` of the
+  normalization judgment mention `el_args`, hence `el_arg`. Its text is
+  unchanged; it unfolds to the new `el_arg` of 158.4.
+
+Both changes concern only blocks with `ind_variance = Some _` that pass the
+test; for every other block `ind_var` is `None` and neither definition is
+reached. I did not STOP on this, because the texts are unchanged and the
+point was already put to review in notes 152.2 and 155.2; it is nevertheless
+a change of what two assumptions say and must be reviewed as such.
+
+### 158.6 Statements changed in pcuic
+
+`normal_derivation_comparison_sound` and `deep_normal_comparison_sound`
+(moved from `Conversion/PCUICNormalSound.v` to the new file
+`Conversion/PCUICNormalSoundVariance.v`, the split of note 151.3) gain the
+two assumptions. Old:
+
+```coq
+Theorem normal_derivation_comparison_sound {Σ} (wfΣ : wf Σ) j (h : certified_derivation Σ j) :
+  normal_comparison_property Σ j.
+Theorem deep_normal_comparison_sound {Σ} (wfΣ : wf Σ) Γ t u A n m nA mA s s' :
+  deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m A mA s' ->
+  normal_form_eqb Σ n m = true -> convSpec0 typing Σ Γ t u A.
+```
+
+New: the same with `(hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)`
+after `wfΣ`. Reason: comparing two nodes of a cumulative block raises both
+argument lists to a common instance, and typing the raised lists now goes
+through the collapse of chains (`raise_args_ind_to`), which uses both
+assumptions. Every caller already had both assumptions in scope; no root
+gains a hypothesis (158.7). `PCUICNormalSound.v` keeps its first part, up to
+`ind_typing_consistent`, free of assumptions.
+
+Other statements:
+
+- `indV_args_walk` (now in `Conversion/PCUICTowerNormal.v`) and its twin
+  `comp_indV_args_walk` (`Conversion/PCUICComputationalNormalComparison.v`):
+  the hypothesis
+  `All (fun d => forall l, arity_concl (decl_type d) = Some l -> wf_sort Σ l@[uJ]) tel`
+  is replaced by the two hypotheses
+  `ctx_inst (typing Σ) Γ (raise_args_from u uJ sJ tel args) (subst_telescope sJ 0 (subst_instance uJ tel))`
+  and the same for `u'`, `sJ'`, `args'`. Both are in sections with the two
+  assumptions.
+- `indV_upper_core` (`PCUICNormalSoundVariance.v`): its continuation
+  hypothesis receives the two typings
+  `ctx_inst (typing Σ) Γ (raise_args u uJ tel args) (List.rev (ind_telescope mdecl idecl uJ))`
+  (and for `u'`, `args'`) in place of the same `All .. wf_sort ..` fact.
+- `indV_args_comparison` (`Conversion/PCUICNormalComparisonSteps.v`) gains
+  `(hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)` as
+  first hypotheses; its caller `indV_el_comparison_step` had both.
+- `movable_ctx_inst`, `raise_args_ind_to`, `raise_args_ind`,
+  `conv_Ind_irr_upper` now live in `Conversion/PCUICErasedRaise.v`, in a
+  section with both assumptions (statements otherwise as before).
+- `ctor_align_parts` (`Conversion/PCUICErasedFieldRetyping.v`): premise
+  `ind_var i mdecl idecl = Some v` replaced by `ind_movable i mdecl idecl = true`,
+  and `ind_args_chain Σ Γ mdecl idecl u u' ..` written unfolded as
+  `args_chain Σ Γ u u' [] [] (List.rev (ind_params ,,, ind_indices)) ..`;
+  same conclusion; it takes both assumptions. Its only user `ctor_node_align`
+  keeps its statement.
+- Removed, false or without user after the switch: `closed_el_arg`
+  (`closedn 0 ty -> (forall l, ty <> tSort l) -> el_arg u ty a = a`, false for
+  a closed arity now that `el_arg` reads cores; replaced by
+  `el_arg_atom : first_order 0 (ea ty) = true -> el_arg u ty a = a`), the old
+  `entry_movable_inv`, `entry_chain_closed`, `app_head_chain`, the old field
+  lemmas of `PCUICFieldRetyping.v` (their erased versions in
+  `PCUICErasedFieldRetyping.v` take their names, the suffix `_e` is dropped
+  everywhere).
+- New small lemmas: `nested_map_names_erase`, `first_order_rename`
+  (`PCUICInductiveRenamingFacts.v`; `entry_movable_rename` and
+  `movable_tel_rename` keep their statements), `movable_tel_no_let`,
+  `wf_sort_instance_transport` (`PCUICChainCollapse.v`), the plain tower
+  lemmas `comp_tower_sort_normal_is_type`, `comp_tower_prod_normal` and their
+  helpers (`PCUICComputationalNormalComparison.v`).
+
+### 158.7 Roots and assumption texts
+
+Compared by script (`/tmp/claude-1004/r77/bin/cmpst.py`) between the commit
+before the switch and this one: the statement text of the 63 roots of the
+Print Assumptions files (among them `isconv_template_split_total`,
+`isconv_template_iff`, `check_template_kernel_environment_sound` and
+`_complete`, the nested and untyped roots, the roundtrip theorems) and the
+texts of `DeepTypeCtorInjStatement`, `DeclarativeNeutralInjectivity`,
+`DeepNormalizationIn`, `DeclarativeComparisonInjectivity`, `ind_args_chain`,
+`ind_var`: no difference. What is NOT covered by a comparison of texts is
+158.5.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.

@@ -36,6 +36,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst
   PCUICCases PCUICSigmaCalculus PCUICRenameDef PCUICTyping PCUICCumulativitySpec
   PCUICGlobalEnv PCUICOnFreeVars PCUICClosed PCUICClosedTyp PCUICEquality.
+From MetaRocq.PCUIC Require PCUICEraseAnnotations.
 From MetaRocq.PCUIC.Conversion Require Import PCUICRenameConv PCUICWeakeningConv
   PCUICNormalForms.
 From MetaRocq.PCUIC.Typing Require Import PCUICRenameTyp.
@@ -863,8 +864,9 @@ Qed.
 Lemma rename_nf_el_arg f u ty a :
   rename_nf f (el_arg u ty a) = el_arg u ty (rename_nf f a).
 Proof.
-  destruct ty; try reflexivity. cbn [el_arg].
-  destruct ty1; try reflexivity. destruct ty2; try reflexivity.
+  unfold el_arg. destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+    try reflexivity.
+  destruct (PCUICEraseAnnotations.up_core D); try reflexivity. destruct (PCUICEraseAnnotations.up_core C); try reflexivity.
   destruct a; cbn [rename_nf]; reflexivity.
 Qed.
 

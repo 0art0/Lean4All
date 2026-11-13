@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
   PCUICAnnotatedTypingUnique PCUICConversionChain PCUICAnnotatedSpine
   PCUICAnnotatedTypingBoundary PCUICTelescopeWf PCUICSubstitution.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
-  PCUICDeepNormalDeterminism PCUICNormalSyntax PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICChainCollapse PCUICQuotReductRetyping
+  PCUICDeepNormalDeterminism PCUICNormalSyntax PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalSoundVariance PCUICChainCollapse PCUICQuotReductRetyping
   PCUICNormalComparisonInduction PCUICErasureSimulation PCUICErasureDeterminism PCUICFixArgumentRelevance
   PCUICNormalForms PCUICNormalComplete PCUICComputationalNormalSound PCUICComputationalNormalComparison
   PCUICComputationalNormalCertification PCUICErasureMismatch PCUICNormalStructuralComplete
@@ -220,7 +220,7 @@ Proof.
     wfΣ hNorm hInj hHeads dA s0 tA) as [tA' cA].
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads dB s0' tB) as [tB' cB].
-  pose proof (normal_derivation_comparison_sound wfΣ _ cA) as [_ up].
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ cA) as [_ up].
   pose proof (normal_ctx_move_sym (typing_wf_local tA) mv) as mv'.
   refine (deep_type_el_upper_chain wfΣ n up Γ Γ' A B m s s' _ cA cB e).
   exists Γ'. exact (mv', (normal_ctx_data_eq_refl, typing_wf_local tB)).
@@ -1253,7 +1253,7 @@ Proof.
     wfΣ hNorm hInj hHeads da tA ha) as ca.
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads da' tA' ha') as ca'.
-  pose proof (normal_derivation_comparison_sound wfΣ _ ca) as cmp. cbn in cmp.
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ ca) as cmp. cbn in cmp.
   pose proof (normal_ctx_move_sym (typing_wf_local ha) mv) as mv'.
   refine (cmp Γ Γ' a a' A A' m nA nA' s s' A _ ca ca' e ha).
   exists Γ'. exact (mv', (normal_ctx_data_eq_refl, typing_wf_local ha')).
@@ -1273,7 +1273,7 @@ Proof.
     wfΣ hNorm hInj hHeads dt _ ht) as [_ [_ ct]].
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads du _ hu) as [_ [_ cu]].
-  pose proof (normal_derivation_comparison_sound wfΣ _ ct) as cmp. cbn in cmp.
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ ct) as cmp. cbn in cmp.
   pose proof (normal_ctx_move_sym (typing_wf_local ht) mv) as mv'.
   refine (cmp Γ Γ' t u A B s s' m _ ct cu e).
   exists Γ'. exact (mv', (normal_ctx_data_eq_refl, typing_wf_local hu)).
@@ -1561,7 +1561,7 @@ Proof.
     wfΣ hNorm hInj hHeads hargs cti) as ca.
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads hargs' cti') as ca'.
-  pose proof (normal_derivation_comparison_sound wfΣ _ ca) as cmp. cbn in cmp.
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ ca) as cmp. cbn in cmp.
   pose proof (deep_args_sound_pairwise Σ Γ Γ' _ _ _ _ np np' ca ca' enp cmp) as hpairs.
   pose proof (mvs := normal_ctx_move_sym wfΓ em.1).
   assert (hbr : normal_ctx_bridge Σ Γ Γ')
@@ -1689,7 +1689,7 @@ Proof.
     wfΣ hNorm hInj hHeads d s tA) as [_ cA].
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads d' s tA') as [_ cA'].
-  exact ((normal_derivation_comparison_sound wfΣ _ cA').1 _ _ _ _ _ _ _
+  exact ((normal_derivation_comparison_sound wfΣ hNorm hInj _ cA').1 _ _ _ _ _ _ _
     (bridge_of_move mv w) cA' cA (normal_form_eqb_sym _ _ _ e)).
 Qed.
 
@@ -1707,7 +1707,7 @@ Proof.
     wfΣ hNorm hInj hHeads d tA tb) as cb.
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads d' tA' tb') as cb'.
-  exact ((normal_derivation_comparison_sound wfΣ _ cb') _ _ _ _ _ _ _ _ _ _ _ _
+  exact ((normal_derivation_comparison_sound wfΣ hNorm hInj _ cb') _ _ _ _ _ _ _ _ _ _ _ _
     (bridge_of_move mv w) cb' cb (normal_form_eqb_sym _ _ _ e) tb').
 Qed.
 
@@ -2858,7 +2858,7 @@ Proof.
     wfΣ hNorm hInj hHeads dA s0 tA) as [tA' cA].
   pose proof (ComputationalCertification.computational_derivation_certification
     wfΣ hNorm hInj hHeads dB s0' tB) as [tB' cB].
-  pose proof (normal_derivation_comparison_sound wfΣ _ cA) as [cmp _].
+  pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ cA) as [cmp _].
   pose proof (mv' := normal_ctx_move_sym (typing_wf_local tA) em.1).
   pose proof (cmp Γ Γ' A B m s s' ltac:(exists Γ'; exact (mv', (normal_ctx_data_eq_refl, typing_wf_local tB)))
     cA cB e) as cv.

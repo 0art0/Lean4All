@@ -37,7 +37,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGloba
   PCUICCumulativitySpec PCUICAnnotatedProjection PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalCertificate PCUICNormalFormEquality PCUICNormalInjectivity
-  PCUICNormalSound PCUICNormalComplete PCUICNormalAppInjectivity PCUICNormalCaseComplete
+  PCUICNormalSound PCUICNormalSoundVariance PCUICNormalComplete PCUICNormalAppInjectivity PCUICNormalCaseComplete
   PCUICNormalStructuralComplete PCUICNormalReductionComplete PCUICNormalCongruenceComplete
   PCUICNormalFixCongruenceComplete
   PCUICComputationalNormalSound
@@ -80,7 +80,7 @@ Theorem certified_normal_comparison_iff
   convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s' ht hu).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj Γ t u A n m nA mA s s' ht hu).
   - exact (deep_normal_comparison_complete wfΣ hNorm hInj hApp
       Γ t u A n m nA mA s s' ht hu).
 Qed.
@@ -214,7 +214,7 @@ Proof.
       _ _ _ _ _ _ ht hAs hn) as left.
     pose proof (computational_normal_certification wfΣ hNorm hInj hHeads
       _ _ _ _ _ _ hu hBs hm) as right.
-    exact (normal_derivation_comparison_sound wfΣ _ left
+    exact (normal_derivation_comparison_sound wfΣ hNorm hInj _ left
       Γ Γ t u A B m nA mA s s' A
       (normal_ctx_bridge_refl (typing_wf_local ht)) left right equal ht).
   - intros _. exact (normal_derivation_joinable_comparison terms types ht hu hAs hBs hn hm).1.
@@ -270,7 +270,7 @@ Proof.
     _ _ _ _ _ _ hu hBs hm) as right.
   split.
   - intro equal.
-    exact (normal_derivation_comparison_sound wfΣ _ left
+    exact (normal_derivation_comparison_sound wfΣ hNorm hInj _ left
       Γ Γ t u A B m nA mA s s' A
       (normal_ctx_bridge_refl (typing_wf_local ht)) left right equal ht).
   - intros _.
@@ -304,7 +304,7 @@ Proof.
     _ _ _ _ _ _ hu hBs hm) as right.
   split.
   - intro equal.
-    exact (normal_derivation_comparison_sound wfΣ _ left
+    exact (normal_derivation_comparison_sound wfΣ hNorm hInj _ left
       Γ Γ _ _ A B _ nA mA s s' A
       (normal_ctx_bridge_refl (typing_wf_local ht)) left right equal ht).
   - intros _.
@@ -350,7 +350,7 @@ Theorem certified_structural_type_valued_comparison_iff
   convSpec0 typing Σ Γ  t u A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ Γ t u A n m nA mA s s' left right).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj Γ t u A n m nA mA s s' left right).
   - intro converted. destruct shape as [n canonical|n neutral].
     + exact (deep_normal_structural_comparison wfΣ hNorm hInj
         canonical left right converted).
@@ -409,7 +409,7 @@ Theorem certified_structural_proof_comparison_iff
 Proof.
   split.
   - intro equal.
-    exact (normal_derivation_comparison_sound wfΣ _ left
+    exact (normal_derivation_comparison_sound wfΣ hNorm hInj _ left
       Γ Γ t u A B m nA mA s s' A
       (normal_ctx_bridge_refl (typing_wf_local
         (TypingCertificates.deep_normal_soundness Σ _ _ _ _ _ _ left)))
@@ -490,7 +490,7 @@ Theorem certified_empty_case_comparison_iff
   convSpec0 typing Σ Γ  (tCase ci p c []) (tCase ci p c' []) A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
   - intro converted.
     pose proof (conversion_retype wfΣ converted sorted) as convertedAtSort.
     exact (deep_normal_empty_case_proof_scrutinees_comparison wfΣ hNorm hInj
@@ -539,7 +539,7 @@ Theorem certified_empty_case_return_comparison_iff
     (tCase ci (predicate_with_return p r') c' []) A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
   - intro converted.
     pose proof (conversion_retype wfΣ converted sorted) as convertedAtSort.
     destruct (deep_normal_empty_case_neutral wfΣ hNorm hInj
@@ -612,7 +612,7 @@ Theorem certified_relevant_case_comparison_iff
   convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs) A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
   - intro converted.
     pose proof (conversion_retype wfΣ converted sorted) as convertedAtSort.
     destruct (deep_normal_relevant_case_neutral wfΣ hNorm hInj
@@ -679,7 +679,7 @@ Theorem certified_relevant_case_branches_comparison_iff
   convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs') A.
 Proof.
   split.
-  - exact (deep_normal_comparison_sound wfΣ _ _ _ _ _ _ _ _ _ _ left right).
+  - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
   - intro converted.
     pose proof (conversion_retype wfΣ converted sorted) as convertedAtSort.
     destruct (deep_normal_relevant_case_neutral wfΣ hNorm hInj

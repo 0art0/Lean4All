@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import UniversesDec.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICEquality.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICEraseAnnotations PCUICEquality.
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require PString.
 
@@ -115,16 +115,19 @@ Fixpoint nf_skipn (k : nat) (n : normal_form) : normal_form :=
     a sort entry [tSort l] of the declared telescope is wrapped in [nfEl] at
     the entry's sort (TO_REVIEW note 127).  A movable telescope has no let
     entry, so forms and entries are aligned. *)
-(** The form of an argument of a node of a cumulative block, by the declared
-    type of its entry: a sort entry is compared up to lifts, an arity entry
-    through the body of its eta long form, any other entry strictly. *)
+(** The form of an argument of a node of a cumulative block, by the lift
+    core of the declared type of its entry. *)
 Definition el_arg (u : Instance.t) (ty : term) (a : normal_form) : normal_form :=
-  match ty with
+  match up_core ty with
   | tSort l => nfEl (subst_instance_sort u l) a
-  | tProd _ _ _ (tRel _) (tSort l) =>
-    match a with
-    | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
-    | _ => a
+  | tProd _ _ _ D C =>
+    match up_core D, up_core C with
+    | tRel _, tSort l =>
+      match a with
+      | nfLambda _ _ _ _ _ body => nfElFam (subst_instance_sort u l) body
+      | _ => a
+      end
+    | _, _ => a
     end
   | _ => a
   end.
@@ -650,10 +653,10 @@ Lemma el_arg_eqb phi u ty a b :
   normal_form_eqb phi a b = true ->
   normal_form_eqb phi (el_arg u ty a) (el_arg u ty b) = true.
 Proof.
-  intro h. destruct ty; try exact h.
-  - cbn [el_arg normal_form_eqb].
+  intro h. unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |]; try exact h.
+  - cbn [normal_form_eqb].
     exact (normal_form_eqb_el _ _ _ _ _ h (normal_sort_eqb_refl _ _)).
-  - cbn [el_arg]. destruct ty1; try exact h. destruct ty2; try exact h.
+  - destruct (up_core D); try exact h. destruct (up_core C); try exact h.
     destruct a, b; try exact h; try discriminate h.
     cbn [normal_form_eqb] in h |- *.
     repeat (apply andb_true_iff in h as [h ?]).

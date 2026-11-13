@@ -23,7 +23,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
   PCUICAnnotatedTypingBoundary PCUICSubstitution PCUICSubslet PCUICTelescopeWf PCUICWeakeningTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICNormalForms PCUICNormalSyntax PCUICNormalCertificate
-  PCUICNormalInjectivity PCUICNormalSound PCUICIndCommutation PCUICIndMovable.
+  PCUICNormalInjectivity PCUICNormalSound PCUICIndCommutation PCUICIndMovable
+  PCUICErasedEntryChain PCUICErasedArgsChain.
 From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From MetaRocq.PCUIC Require Import PCUICContextSubst PCUICCtxInst.
 From Stdlib Require Import ssreflect ssrbool.
@@ -199,127 +200,33 @@ Proof.
   - apply IHh. lia.
 Qed.
 
-Lemma entry_chain_closed Γ u u' s s' ty a a' :
-  closedn 0 ty -> (forall l, ty <> tSort l) ->
-  entry_chain Σ Γ u u' s s' ty a a' =
-  (forall T, typing Σ Γ a T -> conv Γ a a' T).
+Lemma movable_tel_no_let pre (tel : context) :
+  movable_tel pre tel = true -> All (fun d => decl_body d = None) tel.
 Proof.
-  intros hc hn. destruct ty; try reflexivity.
-  - exfalso. eapply hn. reflexivity.
-  - destruct ty1; try reflexivity. cbn in hc. discriminate hc.
+  induction tel as [|[na [b|] ty sd] tel ih] in pre |- *; cbn.
+  - constructor.
+  - discriminate.
+  - intro h. apply andb_true_iff in h as [_ h]. constructor; [reflexivity|exact (ih _ h)].
 Qed.
 
-Lemma args_chain_trans {Γ} u u' u'' tel : forall pre s s' s'' args args' args'',
-  movable_tel pre tel = true ->
-  (forall j l, nth_error pre j = Some (tSort l) ->
-     Chain Σ Γ (nth j s (tRel 0)) (nth j s' (tRel 0))) ->
-  args_chain Σ Γ u u' s s' tel args args' ->
-  args_chain Σ Γ u' u'' s' s'' tel args' args'' ->
-  args_chain Σ Γ u u'' s s'' tel args args''.
+(** A sort well formed at one instance is well formed at any well formed
+    instance. *)
+Lemma wf_sort_instance_transport u u' (l : sort) :
+  PCUICWfUniverses.wf_instance Σ u' ->
+  wf_sort Σ (subst_instance_sort u l) -> wf_sort Σ (subst_instance_sort u' l).
 Proof.
-  induction tel as [|d tel ih]; intros pre s s' s'' args args' args'' hm hinv h1 h2.
-  - depelim h1. depelim h2. constructor.
-  - destruct d as [na [b|] ty sd]; cbn in hm; [discriminate|].
-    apply andb_true_iff in hm as [hd hm]. apply andb_true_iff in hd as [hd hso].
-    depelim h1. depelim h2.
-    match goal with
-    | e1 : entry_chain _ _ u u' _ _ _ _ _, e2 : entry_chain _ _ u' u'' _ _ _ _ _ |- _ =>
-        rename e1 into ea; rename e2 into eb end.
-    cbn [decl_type] in ea, eb.
-    constructor.
-    + cbn [decl_type].
-      destruct (entry_movable_inv _ _ hd)
-        as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] [hra hns]]].
-      * cbn in ea, eb |- *. exact (chain_trans ea eb).
-      * cbn in ea, eb |- *. intros T hT.
-        refine (conv_trans (ea T hT) (eb T _)).
-        exact (conv_typing wfΣ _ _ _ _ (ea T hT)).2.
-      * cbn in ea, eb |- *. intros x hx.
-        refine (chain_trans (ea x hx) (eb x _)).
-        exact (chain_retype (hinv j lA hj) hx).
-      * rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns) in ea.
-        rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns) in eb.
-        rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns).
-        intros T hT.
-        refine (conv_trans (ea T hT) (eb T _)).
-        exact (conv_typing wfΣ _ _ _ _ (ea T hT)).2.
-    + eapply (ih (ty :: pre)); [exact hm| |eassumption|eassumption].
-      intros [|j] l hj; cbn in hj |- *.
-      * injection hj as ->. exact ea.
-      * exact (hinv j l hj).
-Qed.
-
-Lemma args_chain_of_conv {Γ} u u' tel : forall pre s s' args args',
-  movable_tel pre tel = true ->
-  #|s| = #|pre| -> #|s'| = #|pre| ->
-  (forall l : sort, eq_sort Σ (subst_instance_sort u l) (subst_instance_sort u' l)) ->
-  All (fun d => forall l, PCUICAst.arity_concl (decl_type d) = Some l ->
-    wf_sort Σ (subst_instance_sort u' l)) tel ->
-  (forall j l, nth_error pre j = Some (tSort l) ->
-     wf_sort Σ (subst_instance_sort u' l) ×
-     conv Γ (nth j s (tRel 0)) (nth j s' (tRel 0)) (tSort (subst_instance_sort u l))) ->
-  conv_ctx_inst (fun Δ t w T => conv Δ t w T) Γ args args'
-    (subst_telescope s 0 (subst_instance u tel)) ->
-  args_chain Σ Γ u u' s s' tel args args'.
-Proof.
-  induction tel as [|d tel ih]; intros pre s s' args args' hm hl hl' heq hwf hinv hc.
-  - cbn in hc. depelim hc. constructor.
-  - destruct d as [na [b|] ty sd]; cbn in hm; [discriminate|].
-    apply andb_true_iff in hm as [hd hm]. apply andb_true_iff in hd as [hd hso].
-    depelim hwf.
-    match goal with H : forall l0, PCUICAst.arity_concl _ = Some l0 -> _ |- _ =>
-      rename H into hw0 end.
-    cbn [decl_type] in hw0.
-    rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hc. cbn in hc.
-    depelim hc.
-    rewrite -(subst_app_telescope [_] s 0) in hc.
-    match goal with c : convSpec0 _ _ _ _ _ _ |- _ => rename c into ce end.
-    constructor.
-    + cbn [decl_type].
-      destruct (entry_movable_inv _ _ hd)
-        as [[[[l ->]|[j [lA [-> hj]]]]|[na' [lA [l [j [-> hj]]]]]]|[[hcl hcu] [hra hns]]].
-      * cbn. eapply chain_cons; [|apply chain_nil]. eexists. exact ce.
-      * cbn. intros T hT. exact (conversion_retype wfΣ ce hT).
-      * destruct (hinv j lA hj) as [wA cX].
-        assert (hx : nth_error s j = Some (nth j s (tRel 0))).
-        { apply nth_error_nth'. rewrite hl. exact (nth_error_Some_length hj). }
-        pose proof ce as ce'.
-        change (conv Γ i i' (tProd na' (subst_instance_sort u lA)
-          (subst_instance_sort u (Sort.super l)) (subst0 s (tRel j))
-          (tSort (subst_instance_sort u l)))) in ce'.
-        rewrite (subst0_rel_nth _ _ _ hx) in ce'.
-        cbn. intros x hxT.
-        pose proof (conv_typing wfΣ _ _ _ _ ce').1 as hi.
-        destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary hi) as [sP hP].
-        destruct (PCUICAlphaAdmissible.inversion_tProd hP) as [hj1 hB].
-        pose proof (hw0 l eq_refl) as wl.
-        eapply chain_cons; [|apply chain_nil].
-        exists (subst_instance_sort u l).
-        match goal with |- convSpec0 _ _ _ ?a ?b _ =>
-          change (conv Γ a b ((tSort (subst_instance_sort u l)) {0 := x})) end.
-        eapply conv_App.
-        -- reflexivity.
-        -- apply heq.
-        -- exact wA.
-        -- apply heq.
-        -- rewrite subst_instance_sort_super. apply wf_sort_super. exact wl.
-        -- exact hj1.
-        -- exact cX.
-        -- rewrite !subst_instance_sort_super.
-           eapply conv_Sym. eapply conv_Sort.
-           ++ exact (typing_wf_local hB).
-           ++ exact wl.
-           ++ exact (sort_typing_wf_sort _ _ _ hB).
-           ++ symmetry. apply heq.
-        -- exact ce'.
-        -- exact (conv_Refl typing Σ Γ _ _ hxT).
-      * rewrite (entry_chain_closed _ _ _ _ _ _ _ _ hcl hns).
-        intros T hT. exact (conversion_retype wfΣ ce hT).
-    + apply (ih (ty :: pre) (i :: s) (i' :: s') _ _ hm);
-        [cbn; lia|cbn; lia|exact heq|assumption| |exact hc].
-      intros [|j] l hj; cbn in hj |- *.
-      * injection hj as ->. split; [exact (hw0 l eq_refl)|exact ce].
-      * exact (hinv j l hj).
+  destruct l as [| |l]; cbn; auto.
+  intros hu' Hl e [[lv n] [inl eq]]%PCUICWfUniverses.In_subst_instance.
+  apply PCUICUnivSubstitutionConv.subst_instance_level_expr_spec in eq
+    as [[nvar ->]|[n' [k [heq hnth]]]].
+  - apply (Hl (lv, n)). apply PCUICWfUniverses.In_subst_instance.
+    exists (lv, n). split; [exact inl|].
+    apply PCUICUnivSubstitutionConv.subst_instance_level_expr_spec. left. split; auto.
+  - noconf heq. destruct (nth_error u' n') eqn:hn.
+    + eapply Universe.map_spec in hnth as [? []]; subst e. cbn.
+      eapply nth_error_forall in hu'; [|exact hn]. cbn in hu'.
+      apply hu'. assumption.
+    + subst e. apply global_ext_levels_InSet.
 Qed.
 
 Lemma lift_pair_cores i u args i' u' args' A B :
@@ -368,11 +275,12 @@ Proof.
   - apply cmp_variance_of_eq; [|exact hu].
     eapply declared_variance_length; eassumption.
   - unfold ind_args_chain.
-    eapply (args_chain_of_conv u u' _ [] [] []);
-      [exact (ind_movable_tel _ _ _ hm)|reflexivity|reflexivity| | | |].
+    refine (args_chain_of_conv wfΣ u u' _ _ _ [] [] _ _ _ _ _).
     + intro l. exact (PCUICUnivSubstitutionConv.eq_sort_SubstUnivPreserving _ l u u' hu).
-    + eapply ind_tel_sort_entries; eassumption.
-    + intros j l hj. destruct j; discriminate hj.
+    + intros l hl. eapply wf_sort_instance_transport; [|exact hl].
+      eapply PCUICWfUniverses.consistent_instance_ext_wf. exact cu'.
+    + exact (movable_tel_no_let _ _ (ind_movable_tel _ _ _ hm)).
+    + constructor.
     + unfold ind_telescope in hc.
       rewrite PCUICUnivSubst.rev_subst_instance in hc.
       rewrite subst_telescope_empty. exact hc.
@@ -538,9 +446,8 @@ Proof.
     destruct (var_step hT hT' hc e hd hv) as (u' & args' & e' & hcmp' & hch').
     eapply lagree_var; [exact e0|exact e'|exact hd|exact hv
       |exact (cmp_variance_trans _ _ _ _ hcmp hcmp')|].
-    destruct (ind_var_movable _ _ _ _ hv) as [hm _].
-    eapply (args_chain_trans _ _ _ _ [] [] [] []); [exact (ind_movable_tel _ _ _ hm)| |exact hch|exact hch'].
-    intros j l hj. destruct j; discriminate hj. }
+    eapply (args_chain_trans wfΣ); [|exact hch|exact hch'].
+    exact (typing_closed_context (conv_typing wfΣ Γ _ _ _ hc).1). }
   pose proof (conv_typing wfΣ Γ  _ _ _ hc) as [tT tT'].
   pose proof (hInj Γ  T T' S S S hT hT' tT tT' hc) as ag.
   Ltac core_close hc :=

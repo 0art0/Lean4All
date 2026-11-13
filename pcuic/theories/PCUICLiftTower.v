@@ -11,15 +11,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec
   PCUICConversionBoundary PCUICConversionChain PCUICUnivSubst PCUICLiftSubst.
+From MetaRocq.PCUIC Require Export PCUICEraseAnnotations.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
-
-Fixpoint up_core (T : term) : term :=
-  match T with
-  | tUp _ _ A => up_core A
-  | _ => T
-  end.
 
 Lemma up_core_idem T : up_core (up_core T) = up_core T.
 Proof. induction T; try reflexivity. cbn. assumption. Qed.

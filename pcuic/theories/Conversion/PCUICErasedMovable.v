@@ -18,6 +18,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICEqual
 From MetaRocq.PCUIC.Conversion Require Import PCUICDeepNormal
   PCUICDeepNormalDeterminism PCUICNormalSyntax PCUICNormalCertificate
   PCUICNormalInjectivity PCUICNormalSound PCUICChainCollapse PCUICQuotReductRetyping.
+From MetaRocq.PCUIC Require Import PCUICEraseAnnotations PCUICLiftTower.
+From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -60,6 +62,69 @@ Proof.
     (conv_Refl typing Σ Γ _ _ hf) (conv_Refl typing Σ Γ _ _ ha)) as c.
   exact (chain_of_conv (conversion_retype wfΣ c h)).
 Qed.
+
+(** ** A typed type with a first order erasure has no arity lift on its spine
+
+    [ea] erases the arity lifts [tUpA] as well as the lifts [tUp].  An arity
+    lift is typed at a product, and a product is not chain related to a sort
+    ([chain_prod_sort_absurd]): under the lifts at its root, a term typed at
+    a sort is not an arity lift.  So the shape the erasure shows is the shape
+    of the core. *)
+Lemma ea_up_core T : ea (up_core T) = ea T.
+Proof. induction T; try reflexivity. cbn. assumption. Qed.
+
+Lemma up_core_not_up T s s' A : up_core T = tUp s s' A -> False.
+Proof. induction T; try discriminate. cbn. assumption. Qed.
+
+Lemma upA_not_sorted {Γ T s' f s} : Σ ;;; Γ |- tUpA T s' f : tSort s -> False.
+Proof.
+  intro h.
+  destruct (PCUICAlphaAdmissible.inversion_tUpA h)
+    as (na & sA & sB & A & B & s1 & sT & sU & e & hg & hT & hc & hws & hle & hU).
+  subst T.
+  pose proof (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hg hT hc (PCUICTyping.typing_tUpA_relevant h) hws hle hU) as h2.
+  pose proof (typing_unique wfΣ _ _ _ _ h2 h) as ch. cbn [PCUICAst.arity_up] in ch, hU.
+  exact (chain_prod_sort_absurd wfΣ hNorm hInj hU ch).
+Qed.
+
+Lemma sorted_ea_sort {Γ T s l} :
+  Σ ;;; Γ |- T : tSort s -> ea T = tSort l -> up_core T = tSort l.
+Proof.
+  intros h e. rewrite -ea_up_core in e.
+  destruct (up_core_typed h) as [s0 h0].
+  destruct (up_core T) eqn:E; cbn in e; try discriminate e;
+    try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];
+    try solve [exfalso; exact (upA_not_sorted h0)].
+  exact e.
+Qed.
+
+Lemma sorted_ea_rel {Γ T s j} :
+  Σ ;;; Γ |- T : tSort s -> ea T = tRel j -> up_core T = tRel j.
+Proof.
+  intros h e. rewrite -ea_up_core in e.
+  destruct (up_core_typed h) as [s0 h0].
+  destruct (up_core T) eqn:E; cbn in e; try discriminate e;
+    try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];
+    try solve [exfalso; exact (upA_not_sorted h0)].
+  exact e.
+Qed.
+
+Lemma sorted_ea_arity {Γ T s n a b j l} :
+  Σ ;;; Γ |- T : tSort s -> ea T = tProd n a b (tRel j) (tSort l) ->
+  ∑ na sA sB D C, (up_core T = tProd na sA sB D C) × (up_core D = tRel j) × (up_core C = tSort l).
+Proof.
+  intros h e. rewrite -ea_up_core in e.
+  destruct (up_core_typed h) as [s0 h0].
+  destruct (up_core T) eqn:E; cbn in e; try discriminate e;
+    try solve [exfalso; exact (up_core_not_up _ _ _ _ E)];
+    try solve [exfalso; exact (upA_not_sorted h0)].
+  injection e as _ _ _ eD eC.
+  destruct (PCUICAlphaAdmissible.inversion_tProd h0) as [hD hC].
+  do 5 eexists. split; [reflexivity|]. split.
+  - exact (sorted_ea_rel (unlift_TypUniv hD) eD).
+  - exact (sorted_ea_sort hC eC).
+Qed.
+
 
 End ErasedMovable.
 End AbstractPositivity.
