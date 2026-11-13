@@ -140,12 +140,12 @@ Definition product_default_hook Γ' t' u' : Prop :=
  forall Γ t u X Y s na sa C na' sa' sb' D' B,
    Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
    Ast.isLambda t' || Ast.isLambda u' = false ->
-   typing Σ Γ t X -> typing Σ Γ u Y -> comparable_types (Σ := Σ) Γ X Y ->
+   typing Σ Γ t X -> typing Σ Γ u Y ->
    wf_local Σ (Γ ,, vass na sa C) -> PCUICConversionChain.Chain Σ Γ C D' ->
    typing Σ Γ t (tProd na' sa' sb' D' B) -> typing Σ Γ (tProd na' sa' sb' D' B) (tSort s) ->
    under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
      (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
-   ∥ convSpec0 typing Σ Γ  t u X ∥.
+   forall comparable : comparable_types (Σ := Σ) Γ X Y, comparable_join (Σ := Σ) Γ t u X Y comparable.
 
 (** The inferred type of an elaboration is raised into the assigned type.
     Raised from a product, the assigned type is chain related to a product
@@ -258,8 +258,8 @@ Proof.
    pose proof (atP := PCUICChainCollapse.chain_retype wfΣ chX left).
    destruct (annotated_typing_boundary (wfΣ := wfΣ) atP) as [sQ sortedQ].
    pose proof (hw := typing_wf_local (PCUICTelescopeWf.inversion_Prod_codom sortedP)).
-   destruct (productSound sQ na sa C na' sa' sb' D' B eq_refl eq_refl eq_refl lambda left right comparable
-     hw chCD atP sortedQ continued') as [c]. exact (ofJoin (conversion_join wfΣ c)). }
+   exact (productSound sQ na sa C na' sa' sb' D' B eq_refl eq_refl eq_refl lambda left right
+     hw chCD atP sortedQ continued' comparable). }
  rewrite (match_not_product (trans A0) _ _ notProd) in continued'.
  unfold Untyped.record_projections_of in continued'.
  destruct (AstUtils.decompose_app (trans A0)) as [head rawargs] eqn:dec.

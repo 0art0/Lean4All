@@ -14265,6 +14265,93 @@ UntypedConversionSoundness.v: `construct_family`, `lifts_at_ind`,
 `construct_under_lifts`, `construct_comparable`. No root and no assumption
 text changes.
 
+### 163.8 Internal statements of the step soundness under the three case contract (decided, to review, 2026-11-13)
+
+Context: with the ruling on 162.7 (option 4) a comparison now guarantees
+`comparable_join c` for each case `c` of `comparable_types` (note 163.6). The
+step soundness file `UntypedConversionStepSoundness.v` and the hook in
+`UntypedRecordSoundness.v` were ported. No root, no assumption and no
+definition of note 163.6 changes; only internal lemmas change.
+
+Decision, changed statements (old and new text):
+
+1. `untyped_convertible_vass_chain` (hypotheses unchanged).
+   Old conclusion:
+   ```
+   untyped_convertible (Σ := Σ) (Γ ,, vass na s C) t u -> untyped_convertible (Σ := Σ) (Γ ,, vass na' s' C') t u
+   ```
+   New conclusion:
+   ```
+   untyped_convertible (Σ := Σ) (Γ ,, vass na s C) t u ->
+   TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ (Γ ,, vass na' s' C') (Γ ,, vass na' s' C') t u
+   ```
+   Reason: moving an `untyped_convertible` to the other context would need
+   every case of `comparable_types` to move along the chain; the callers only
+   use it at two terms of the same type, where the join is what is needed.
+
+2. `eta_sound`. Old hypothesis:
+   ```
+   (bodies : untyped_convertible (Σ := Σ) (Γ ,, vass na sa C) (eta_body na sa sb C B t) (eta_body na sa sb C B u))
+   ```
+   New hypothesis:
+   ```
+   (bodies : TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ (Γ ,, vass na sa C) (Γ ,, vass na sa C)
+     (eta_body na sa sb C B t) (eta_body na sa sb C B u))
+   ```
+   The conclusion `∥ convSpec0 typing Σ Γ t u (tProd na sa sb C B) ∥` is unchanged.
+
+3. `product_default_hook` (UntypedRecordSoundness.v). Old text:
+   ```
+   forall Γ t u X Y s na sa C na' sa' sb' D' B,
+     Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
+     Ast.isLambda t' || Ast.isLambda u' = false ->
+     typing Σ Γ t X -> typing Σ Γ u Y -> comparable_types (Σ := Σ) Γ X Y ->
+     wf_local Σ (Γ ,, vass na sa C) -> PCUICConversionChain.Chain Σ Γ C D' ->
+     typing Σ Γ t (tProd na' sa' sb' D' B) -> typing Σ Γ (tProd na' sa' sb' D' B) (tSort s) ->
+     under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
+       (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
+     ∥ convSpec0 typing Σ Γ  t u X ∥.
+   ```
+   New text: the hypothesis `comparable_types (Σ := Σ) Γ X Y ->` is removed
+   and the conclusion is
+   ```
+     forall comparable : comparable_types (Σ := Σ) Γ X Y, comparable_join (Σ := Σ) Γ t u X Y comparable.
+   ```
+   Reason: in the arity case the right side is not typed at `X` (only its
+   domain is chain related), so a conversion at `X` does not hold; the
+   guarantee is `arity_body`, as for every other comparison.
+
+4. `irrelevance_sound`. Old conclusion `∥ convSpec0 typing Σ Γ t u A ∥`, new
+   conclusion `comparable_join (Σ := Σ) Γ t u A B comparable`. In the sort and
+   arity cases the premises are contradictory (a sort or an arity has a
+   relevant sort, by `irrelevant_sort_absurd` and the new `arity_sort_relevant`).
+
+5. `comparable_product` (a term typed at a type comparable with a product is
+   typed at the product) is removed: false in the arity case. Its callers
+   (`lambda_head_sound`, `product_default_sound`) go through the new
+   `eta_comparable_sound`.
+
+New lemmas (all in UntypedConversionStepSoundness.v, no new hypothesis):
+`surface_product_sorted` (a typed term whose core is a product is a lift tower
+over it: sorted and chain related); `prod_dom_chain_any` (a chain of domains
+gives a chain of products over any codomain, by `conv_Prod` and `conv_up_dom`,
+the codomain transported along the chain; compare `prod_dom_chain_of` whose
+codomain is a sort; per review remark P2 the domains are only chain related,
+typing is transported along the chain); `chain_moved` (a chain moves along a
+`normal_ctx_transport`, the empty extension case of `chain_transport` of
+PCUICRaiseJoin); `eta_comparable_sound` (eta expansion at a product typing one
+side, all three cases; the arity case compares the bodies at their codomain
+sorts through the `inl (inr _)` case, obtains a chain of the bodies and moves
+it to the left binder); `arity_sort_relevant`; `eta_app_step` (a conversion of
+a side typed at an arity gives the conversion of its application to the bound
+variable at the codomain sort, by weakening and `conv_app_step`);
+`comparable_join_conversions` (each case of the guarantee is stable under
+conversion of either side at its own type; replaces `join_conversions` at the
+end of `conv_step_sound`). `product_head_sound` now builds a `Chain` of the two
+products (domains and codomains compared as sorts give chains through the
+`inl (inr _)` case) and concludes through `type_chain_convertible`;
+`sort_head_sound` concludes through `convertible_of_joins`.
+
 ## F. Spec changes awaiting review (condensed, from `fully-annotated-syntax`)
 
 Short list of what still needs a ruling and of decisions taken without one.
