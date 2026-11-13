@@ -424,16 +424,30 @@ Definition template_split_shared_request (q : template_split_request) : bool :=
  | _ => true
  end.
 
-Class template_split_backend (declarations : E.global_declarations)
+(** The runner is computational data. Its refinement proof belongs to the
+    backend interface used by correctness proofs, not to executable inputs. *)
+Class template_split_driver (declarations : E.global_declarations)
     (universes : template_universe_comparison) := {
  (** Completed environments admit the recursive ordinary comparator. Pending
      signatures retain their dedicated staged reference contract. *)
  template_backend_completed : bool;
  template_split_body : forall q, orec template_split_request template_split_response (template_split_response q);
- template_split_body_step : forall q, template_split_shared_request q = true ->
-   template_split_body q = TemplateSplit.step declarations universes q
+ template_split_execute : forall q, partial (template_split_response q)
 }.
 Arguments template_backend_completed {declarations universes} {_}.
+
+Class template_split_backend (declarations : E.global_declarations)
+    (universes : template_universe_comparison) := {
+ template_backend_driver :> template_split_driver declarations universes;
+ template_split_body_step : forall q, template_split_shared_request q = true ->
+   template_split_body q = TemplateSplit.step declarations universes q;
+ template_split_execute_graph : forall q (witness : defined (template_split_execute q)),
+   graph template_split_body q (value (template_split_execute q) witness);
+ template_split_graph_execute : forall q result,
+   graph template_split_body q result -> template_split_execute q ↦ result
+}.
+#[global] Existing Instance template_backend_driver.
+
 Arguments template_split_body {declarations universes} {_} q.
 Arguments template_split_body_step {declarations universes} {_} q _.
 
@@ -445,11 +459,22 @@ Ltac template_split_unfold backend :=
      rw (@template_split_body_step _ _ backend q eq_refl)
  end.
 
+Definition template_reference_backend declarations universes (completed : bool)
+ (body : forall q, orec template_split_request template_split_response (template_split_response q))
+ (shared : forall q, template_split_shared_request q = true ->
+   body q = TemplateSplit.step declarations universes q) : template_split_backend declarations universes.
+Proof.
+ refine {| template_backend_driver :=
+   {| template_backend_completed := completed; template_split_body := body; template_split_execute := computational_pfix body |};
+   template_split_body_step := shared |}.
+ - apply computational_pfix_graph.
+ - intros q result execution. now apply computational_pfix_graph_iff.
+Defined.
+
 #[global] Instance template_completed_backend declarations universes :
     template_split_backend declarations universes | 100 :=
- {| template_backend_completed := true;
-    template_split_body := TemplateSplit.step declarations universes;
-    template_split_body_step := fun _ _ => eq_refl |}.
+ template_reference_backend declarations universes true (TemplateSplit.step declarations universes)
+   (fun _ _ => eq_refl).
 
 Section Execution.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison).

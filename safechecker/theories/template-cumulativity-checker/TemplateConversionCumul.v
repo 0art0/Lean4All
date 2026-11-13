@@ -191,5 +191,5 @@ End Cumul.
 
 (** The comparison up to cumulativity over a split backend. *)
 Definition template_backend_cumul declarations universes
-    `{backend : template_split_backend declarations universes} Γ B A :=
+    `{backend : template_split_driver declarations universes} Γ B A :=
   template_cumul_with universes (template_backend_run declarations universes) Γ B A.

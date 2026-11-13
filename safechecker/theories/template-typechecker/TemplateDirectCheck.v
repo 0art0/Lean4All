@@ -58,7 +58,7 @@ Local Notation "'let*' x ':=' p 'in' q" :=
   (direct_bind p (fun x => q)) (at level 10, x pattern, p at level 100, q at level 200).
 
 Definition direct_head declarations universes
-    `{backend : template_split_backend declarations universes} Γ A :=
+    `{backend : template_split_driver declarations universes} Γ A :=
   template_backend_run declarations universes (split_local (request_whnf Γ A)).
 
 (** Instance checking consumes universe metadata only. The graph decision
@@ -100,7 +100,7 @@ Definition direct_constant declarations
   end).
 
 Definition direct_sort declarations universes
-    `{backend : template_split_backend declarations universes} Γ (inferred : partial (option T.term)) :
+    `{backend : template_split_driver declarations universes} Γ (inferred : partial (option T.term)) :
     partial (option sort) :=
   let* A := inferred in
   let* H := direct_head declarations universes Γ A in
@@ -110,14 +110,14 @@ Definition direct_sort declarations universes
     with the expected one at Cumul (note 105): the checked term is lifted, by
     a sort lift or by an arity lift, and Template shows neither. *)
 Definition direct_check declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
   let* plan := direct_backend_cumul declarations universes Γ B A in
   p_ret (match plan with Some _ => Some tt | None => None end).
 
 Definition direct_product declarations universes
-    `{backend : template_split_backend declarations universes} Γ na A
+    `{backend : template_split_driver declarations universes} Γ na A
     (domain : partial (option T.term))
     (codomain : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -131,14 +131,14 @@ Definition direct_product declarations universes
     products syntactically (note 65), so the codomain of a raised product is
     the one the inference built. *)
 Definition direct_product_view declarations universes
-    `{backend : template_split_backend declarations universes} Γ F : partial (option T.term) :=
+    `{backend : template_split_driver declarations universes} Γ F : partial (option T.term) :=
   match F with
   | T.tProd _ _ _ => p_ret (Some F)
   | _ => direct_head declarations universes Γ F
   end.
 
 Definition direct_application declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* F := function_type in
@@ -153,7 +153,7 @@ Definition direct_application declarations universes
   end.
 
 Definition direct_lambda declarations universes
-    `{backend : template_split_backend declarations universes} Γ na A
+    `{backend : template_split_driver declarations universes} Γ na A
     (domain : partial (option T.term))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -162,7 +162,7 @@ Definition direct_lambda declarations universes
   else p_ret None.
 
 Definition direct_let declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) b A
+    `{backend : template_split_driver declarations universes} Γ (na : aname) b A
     (declared_type : partial (option T.term))
     (bound : T.term -> partial (option unit))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
@@ -173,14 +173,14 @@ Definition direct_let declarations universes
   else p_ret None.
 
 Definition direct_apply declarations universes
-    `{backend : template_split_backend declarations universes} Γ a
+    `{backend : template_split_driver declarations universes} Γ a
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* B := direct_application declarations universes Γ function_type argument in
   p_ret (Some (T.subst0 [a] B)).
 
 Fixpoint direct_spine declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (arguments : list (T.term * (T.term -> partial (option unit))))
     (function_type : partial (option T.term)) : partial (option T.term) :=
   match arguments with
@@ -197,7 +197,7 @@ Fixpoint direct_spine declarations universes
     annotation and its body against the weakened expected type. Neither
     ever eta expands. *)
 Definition direct_check_lambda declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) D
+    `{backend : template_split_driver declarations universes} Γ (na : aname) D
     (domain : partial (option T.term))
     (body : T.Env.context -> T.term -> partial (option unit))
     (fallback : T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
@@ -213,7 +213,7 @@ Definition direct_check_lambda declarations universes
   end.
 
 Definition direct_check_let declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) b D
+    `{backend : template_split_driver declarations universes} Γ (na : aname) b D
     (declared_type : partial (option T.term))
     (bound : T.term -> partial (option unit))
     (body : T.Env.context -> T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
@@ -231,7 +231,7 @@ Definition direct_check_let declarations universes
     expected sort.  The result is checked against [Q] by the caller after
     instantiation. *)
 Fixpoint direct_interpolate declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (Γc Γq : T.Env.context) (C Q : T.term) {struct C} : partial (option T.term) :=
   match C with
   | T.tProd na D C' =>
@@ -257,7 +257,7 @@ Fixpoint direct_interpolate declarations universes
     of the head type [X] inferred so far, and the codomain is interpolated
     against the type the rest of the spine requires. *)
 Fixpoint direct_spine_interpolant declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (X : T.term) (arguments : list (T.term * (T.term -> partial (option unit))))
     (A : T.term) {struct arguments} : partial (option T.term) :=
   match arguments with
@@ -286,7 +286,7 @@ Fixpoint direct_spine_interpolant declarations universes
 
 (** A spine whose head is checked against its interpolant. *)
 Definition direct_check_spine declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (head_type : partial (option T.term))
     (arguments : list (T.term * (T.term -> partial (option unit))))
     (head : T.term -> partial (option unit)) A : partial (option unit) :=
@@ -298,7 +298,7 @@ Section Algorithm.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison)
     (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool).
 
-Context `{backend : template_split_backend declarations universes}.
+Context `{backend : template_split_driver declarations universes}.
 
 (** Primitive literals.  A scalar literal has the type registered in the
     retroknowledge; an array literal additionally checks its universe, its

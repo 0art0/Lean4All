@@ -24,20 +24,20 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition infer_template_backend_conversion_reference declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   infer_template_conversion_with (template_backend_run declarations universes) Γ t u.
 
 (** Try matching constant applications before the reference comparison exposes
     their bodies. A failed argument probe resumes the original backend. *)
 Definition infer_template_backend_argument_conversion declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   TemplateLazyDeltaBackend.compare
     (@infer_template_backend_conversion_reference declarations universes backend)
     declarations universes Γ t u.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeights TemplateConversionDeltaHeightCorrectness.
 Definition infer_template_backend_conversion_frontend declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   TemplateLazyDeltaBackend.compare
     (TemplateDeltaHeights.compare
       (@infer_template_backend_argument_conversion declarations universes backend) declarations)
@@ -48,13 +48,13 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource 
 (** Both completed and staged environments use recursive argument-first and
     height dispatch, reading source syntax through their selected backend. *)
 Definition infer_template_backend_conversion declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   @untyped_conversion declarations universes backend Γ t u.
 
 (** Cumulativity probes conversion before exposing heads at every recursive
     call. Domain and terminal comparisons use the production comparator. *)
 Definition direct_cumul_run declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (q : template_split_request) : partial (template_split_response q) :=
   match q as q0 return partial (template_split_response q0) with
   | split_local request => template_backend_run declarations universes (split_local request)
@@ -65,7 +65,7 @@ Definition direct_cumul_run declarations universes
   end.
 
 Definition direct_backend_cumul declarations universes
-    `{backend : template_split_backend declarations universes} Γ B A :=
+    `{backend : template_split_driver declarations universes} Γ B A :=
   template_cumul_policy_with universes (@direct_cumul_run declarations universes backend) true Γ B A.
 
 Section DirectCumulContract.

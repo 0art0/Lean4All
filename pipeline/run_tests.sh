@@ -419,5 +419,30 @@ lean_conformance() {
 }
 lean_conformance
 
+# Open-law registration must cover actual Lean bodies and reject impostors,
+# including a false dependency of an otherwise well-typed multiplication.
+python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checker.exe ||
+  fail "verified arithmetic: real Lean and adversarial bodies"
+
+python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py ./checker.exe ||
+  fail "verified Boolean arithmetic: real Lean and adversarial bodies"
+
+python3 ../tools/lean-template-import/tests/test_verified_division.py ./checker.exe ||
+  fail "verified division, remainder and right shift: actual Lean, forged bodies and fallbacks"
+
+python3 ../tools/lean-template-import/tests/test_verified_gcd.py ./checker.exe ||
+  fail "verified gcd tests failed"
+python3 ../tools/lean-template-import/tests/test_verified_bitwise.py ./checker.exe \
+  || fail "verified bitwise runtime checks failed"
+
+# This builds a temporary extracted validator for open worker equations and
+# the actual decision frame; no GMP worker shortcut is granted by the test.
+python3 ../tools/lean-template-import/tests/test_verified_worker_equations.py ./checker.exe ||
+  fail "verified worker equations: universe scope, actual schemas and forged controls"
+
+# Nat-measure worker certificates remain separate from enabling GMP proposals.
+python3 ../tools/lean-template-import/tests/test_verified_measure_worker_equations.py ./checker.exe ||
+  fail "verified Nat-measure workers: actual gcd/bitwise entries and forged controls"
+
 echo "failures: $failures"
 [ "$failures" -eq 0 ]

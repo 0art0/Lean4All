@@ -27,6 +27,7 @@ translation/PCUICNatRegistrationBridge.v
 translation/PCUICNatLiteralViewBridge.v
 translation/TemplateNatLiteralRule.v
 translation/TemplateNatLiteralInference.v
+translation/TemplateNatBooleanType.v
 translation/TemplateNatLiteralInferenceTests.v
 translation/PCUICNatLiteralViewTests.v
 translation/PCUICNatRegistrationBridgeTests.v

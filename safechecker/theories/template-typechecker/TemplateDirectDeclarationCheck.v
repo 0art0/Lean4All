@@ -151,7 +151,7 @@ Definition direct_quot_declaration (declarations : Ast.Env.global_declarations)
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
   `{signature_backend : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations universes}
+  `{backend : template_split_driver declarations universes}
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 Local Abbreviation infer := (template_direct_infer_terms declarations universes valid_sort valid_instance guard).

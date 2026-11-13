@@ -58,8 +58,13 @@ Ltac declaration_reduce_ifs :=
       let reduced := eval compute in b in progress change b with reduced; cbv beta iota
   end.
 
+From MetaRocq.Utils Require Import CertifiedShortcut.
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration
+ TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateCertifiedStrategy.
+
 Ltac declaration_graph :=
-  cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
+  cbv beta iota zeta delta [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_quot
+    Ast.Env.cst_relevance Ast.Env.cst_universes Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
@@ -69,6 +74,21 @@ Ltac declaration_graph :=
       let v' := eval compute in v in
       let w' := eval compute in w in
       change (p_ret v' ↦ w'); apply hasdef_ret
+  | |- direct_arithmetic_constant_check _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_arithmetic_constant_check; declaration_graph
+  | |- direct_constant_declaration _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_constant_declaration; declaration_graph
+  | |- direct_declaration _ _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_declaration; declaration_graph
+  | |- direct_constant_eta _ _ _ _ _ _ ↦ _ =>
+      unfold direct_constant_eta; declaration_graph
+  | |- @template_backend_run ?ds ?universes (arithmetic_worker_driver _ _ _ _) ?request ↦ _ =>
+      unfold template_backend_run;
+      cbn [arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver
+        template_completed_backend template_reference_backend];
+      unfold shortcut_run;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
       solve_partial_graph

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICCtxInst.
 From MetaRocq.Utils Require utils.
@@ -216,9 +217,8 @@ Proof.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
     pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
-      (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
+    destruct (direct_arithmetic_constant_check_correct wfΣ hInj hHeads hNorm hComparison
+      decls translated
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded
       (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)

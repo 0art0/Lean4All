@@ -56,7 +56,7 @@ Context (head_rule : forall Γ t (parent : template_head_task (Σ := Σ) Γ t),
   template_partial_head_call_progress
     (model := template_split_local_model declarations universes) (task_head Γ t parent)).
 Let body := @template_split_body declarations universes backend.
-Local Abbreviation run := (PartialFixpoint.computational_pfix body).
+Local Abbreviation run := (@template_backend_run declarations universes backend).
 Context (leaves : forall Γ t T, typing Σ Γ t T -> template_split_leaf t ->
   {X : term & typing Σ Γ t X *
     graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}).
@@ -67,7 +67,7 @@ Context (value_total : forall Γ t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing
   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥)).
 
 Lemma template_backend_graph_value q result : graph body q result -> run q ↦ result.
-Proof. exact (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _)). Qed.
+Proof. apply template_split_graph_execute. Qed.
 
 Lemma template_backend_infer_entry Γ t u A B J sJ result
  (left : graph body (split_local (request_infer Γ t)) (Some A))

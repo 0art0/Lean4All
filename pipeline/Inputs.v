@@ -139,6 +139,48 @@ Definition native_conversion_env (left right : Ast.term) : Ast.Env.global_env :=
  let body := Ast.tLambda na pty (Ast.tLambda na (Ast.tApp (Ast.tRel 0) [left]) (Ast.tRel 0)) in
  native_with "native_conversion" ty (Some body).
 
+Definition native_arithmetic_binder := mkBindAnn nAnon Relevant.
+Definition native_add_key : kername := (MPfile ["ArithmeticTest"],"Nat.add").
+Definition native_add_type :=
+ Ast.tProd native_arithmetic_binder (Ast.tInd native_ind [])
+  (Ast.tProd native_arithmetic_binder (Ast.tInd native_ind []) (Ast.tInd native_ind [])).
+Definition native_add_body :=
+ Ast.tFix [{| TemplateBasicAst.dname := native_arithmetic_binder;
+  TemplateBasicAst.dtype := native_add_type; TemplateBasicAst.rarg := 1;
+  TemplateBasicAst.dbody := Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+   (Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+    (Ast.tCase {| ci_ind := native_ind; ci_npar := 0; ci_relevance := Relevant |}
+     {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [native_arithmetic_binder];
+        Ast.preturn := Ast.tInd native_ind []; Ast.pinvert := Some [] |}
+     (Ast.tRel 0)
+     [{| Ast.bcontext := []; Ast.bbody := Ast.tRel 1 |};
+      {| Ast.bcontext := [native_arithmetic_binder]; Ast.bbody := Ast.mkApps (Ast.tConstruct native_ind 1 [])
+         [Ast.mkApps (Ast.tRel 3) [Ast.tRel 2;Ast.tRel 0]] |}])) |}] 0.
+Definition native_false_add_body :=
+ Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+  (Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind []) (Ast.tRel 1)).
+Definition native_add_call a b := Ast.mkApps (Ast.tConst native_add_key []) [native_nat a;native_nat b].
+Definition native_arithmetic_env body lhs rhs : Ast.Env.global_env :=
+ let env := native_conversion_env lhs rhs in
+ {| Ast.Env.universes := env.(Ast.Env.universes);
+    Ast.Env.declarations :=
+     match env.(Ast.Env.declarations) with
+     | checked :: rest => checked :: (native_add_key,Ast.Env.ConstantDecl
+       {| Ast.Env.cst_type := native_add_type; Ast.Env.cst_body := Some body;
+          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None |}) :: rest
+     | [] => [] end;
+    Ast.Env.retroknowledge := env.(Ast.Env.retroknowledge) |}.
+Definition native_add_million := native_arithmetic_env native_add_body
+ (native_add_call 1000000 1000001) (native_nat 2000001).
+Definition native_add_huge := native_arithmetic_env native_add_body
+ (native_add_call (N.shiftl 1 4096) (N.succ (N.shiftl 1 4096))) (native_nat (N.succ (N.shiftl 1 4097))).
+Definition native_add_wrong_result := native_arithmetic_env native_add_body
+ (native_add_call 1000000 17) (native_nat 1000018).
+Definition native_add_wrong_body := native_arithmetic_env native_false_add_body
+ (native_add_call 17 25) (native_nat 42).
+Definition native_add_wrong_body_fallback := native_arithmetic_env native_false_add_body
+ (native_add_call 17 25) (native_nat 17).
+
 (** Negative controls: [O] applied to [O], and a type with a free variable. *)
 Definition env_ill_typed : Ast.Env.global_env :=
   nat_with "ill_typed" (Ast.tInd nat_ind [])
@@ -330,6 +372,11 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
   [
    ("native_wrong_sort", sprop, REJECT, nat_with "native_wrong_sort" (Ast.tInd nat_ind [])
       (Some (Ast.tNat nat_ind (NatLit.of_N 0))));
+   ("native_add_million", sprop, ACCEPT, native_add_million);
+   ("native_add_huge", sprop, ACCEPT, native_add_huge);
+   ("native_add_wrong_result", sprop, REJECT, native_add_wrong_result);
+   ("native_add_wrong_body", sprop, REJECT, native_add_wrong_body);
+   ("native_add_wrong_body_fallback", sprop, ACCEPT, native_add_wrong_body_fallback);
    ("native_large", sprop, ACCEPT, native_with "native_large" (Ast.tInd native_ind [])
       (Some (native_nat (N.shiftl 1 4096))));
    ("native_mixed", sprop, ACCEPT, native_conversion_env (native_nat 5) (native_chain 5));

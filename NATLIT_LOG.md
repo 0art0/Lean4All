@@ -1,3 +1,125 @@
+## Current verified arithmetic status
+
+The production declaration checker now includes checked worker registrations
+for `Nat.div` and `Nat.modCore`, the actual public `Nat.mod` wrapper, right
+shift, `Nat.gcd`, and bitwise `Nat.land`, `Nat.lor`, and `Nat.xor`.
+Registration validates the imported implementations with the frozen
+reference checker before binary evaluation. Actual division typeclass prefixes
+use the complete checked inference path; their instance is part of the checked
+function, not a name-based authorization.
+
+The public remainder proof handles zero input, divisor zero, the smaller-input
+branch and the call to the independently certified remainder worker. The
+finite decision-frame proof keeps its SProp proof argument opaque and reduces
+only the enclosing Nat-valued handler. Evaluator soundness, totality and
+weakening use the existing checker assumptions.
+
+Bitwise registration validates the actual measure worker, division and remainder
+dependencies, recursive proof mapper, zero-left/right and positive equations,
+finite parity decisions, four recomposition boundaries and public entry.
+The numerical proof derives each recursive step from those certificates and
+proves the independently sufficient counter computes the binary bitwise result.
+The gcd registration also certifies the actual eager counter, its Boolean frame,
+initial bound proof and public entry. The sufficient-counter worker theorem
+then yields the compact gcd result.
+No new public mathematical premise or SProp proof-body reduction is introduced.
+
+The earlier checkpoints below retain their validation results and limitations
+at the time they were recorded.
+
+Validation of `dd19b99fa`: the actual root pipeline and legacy declaration/
+Prop regressions compile; 48 numeric and 28 Boolean real-Lean/adversarial cases
+pass. A combined audit of 98 theorem references adds no assumptions against the
+existing baseline. All 24 changed theory modules pass independent kernel checks
+with one `-norec` per module. The dependent substitution and finite-equation
+instantiation helpers are checked preparation; they do not enable the seven
+remaining operations.
+
+Finite conditional validation is now implemented in
+`TemplateNatBooleanFrameValidation.v`. It checks the actual proposition-code
+functions and the Nat-valued frame body, discovers an opaque argument in each
+Boolean boundary result, independently checks that argument's type, and checks
+both data equations with the reference runner. Soundness ties both equations to
+one checked Source body; totality and dependent instantiation are proved. The
+private inferrer uses the complete term checker with a syntax-preservation
+check, so cases are supported without weakening the exact-erasure contract.
+These certificates are now connected to the registered fuel-worker steps in
+`TemplateNatWorkerNumerical.v`; none of the seven remaining runtime shortcuts
+is enabled by that mathematical connection alone.
+
+The finite-frame increment passes nine operational controls: accepted body
+typing, independently typed opaque arguments, genuine two-branch registration,
+rejection of unconditional handlers, and rejection of an ill-typed discovered
+argument. These fixtures make operational claims, not environment-typing
+claims. Standard builds and five independent per-module kernel checks pass;
+a combined audit of 42 theorem references introduces no assumptions beyond
+the existing checker baseline. Source coverage accounts for 881 Rocq files.
+The execution tests use finite reference graphs rather than computing the
+definedness proposition of a partial fixed point.
+
+Next validation dependency: Lean's `Nat.decLe` is built from `Nat.ble` and a
+proof-producing decision wrapper, and `Nat.decLt n m` uses `decLe (succ n) m`.
+The wrapper must be certified at its two Boolean input cases, with its actual
+proof maps checked at their proposition types. This can use the already checked
+Boolean evaluation without reducing proof bodies. Those executed certificates
+must then discharge the actual fuel-worker step contracts and entry conditions.
+Division/remainder unlock the halving required by right shift and bitwise
+workers; gcd additionally needs its actual remainder-based worker validation.
+Neither a mathematically equivalent flat recurrence nor a private hypothesis
+record discharges this obligation.
+
+## Historical four-operation milestone (`2caa06222`)
+
+Natural addition, truncated subtraction, multiplication and exponentiation can
+now use the existing Zarith/GMP operations during constant-declaration
+conversion checks. Both operands must have finite arithmetic recipes with
+closed, typed implementations. The checker validates generic defining equations
+against the actual imported functions and helpers using a frozen reference
+runner. Names select candidates; types or names alone never authorize arithmetic.
+
+Addition checks its zero/successor equations. Multiplication independently
+validates addition, exponentiation independently validates multiplication and
+addition, and subtraction independently validates the actual predecessor.
+Every dependency is checked at its actual declaration in the current prefix.
+A failed registration preserves ordinary reduction, including the genuine
+behavior of a forged same-name function. This is definitional equation checking,
+not reflection of imported equality proofs or sampling of numerals.
+
+`CertifiedShortcut` proves that proposed answers belong to the reference graph
+and that the accelerated runner refines that graph. Computational Drivers are
+separate from certified Backends, allowing ordinary inference, staged checking,
+constant correctness/completeness and export metadata to retain their contracts.
+The primary constant check is accelerated; accepted eta export plans are still
+reconstructed by the reference runner. Requests without arithmetic recipes
+bypass validation. Proof-irrelevance precedence and SProp opacity are preserved.
+
+The GMP guards retain the existing result-size and exponent-count bounds.
+At this historical milestone, division, remainder, gcd, Boolean comparisons and
+bitwise/shift operations still used ordinary reduction. Current scope is listed
+in the work-in-progress section above; no unchecked hooks were introduced.
+
+`pipeline/fixtures/lean/VerifiedArithmetic.ndjson` contains actual Lean 4.34.1
+implementations, including generated recursor helpers. The durable
+`test_verified_arithmetic.py` checks 36 dependent-conversion cases: million-sized
+and 4097-bit operands, nested arithmetic, wrong results, forged same-name bodies,
+forged addition/multiplication/predecessor dependencies, and correct ordinary
+fallback results. It runs as part of `pipeline/run_tests.sh`. No external Lean
+installation is required for these regressions.
+
+The combined assumptions audit covers 123 theorem/factory references, including
+proposal soundness/totality, the four operation validators and evaluator, runner
+refinement, constant correctness/completeness and public import/kernel soundness.
+It adds no assumptions relative to the existing checker baseline.
+
+Final validation: full Common and PCUIC builds; all 187 typed-SafeChecker
+modules (excluding the separate almost-untyped checker); 39 independently
+kernel-checked changed modules, each checked with its own `-norec`; 447,734
+carrier/Zarith differential checks with zero failures; and the complete
+pipeline/import suites with zero failures. The only optional external-reader
+skip is the pre-existing absent `lean4export` dependency. All 36 new actual-Lean
+and adversarial cases run without skips. Source coverage accounts for 858 Rocq
+files (847 in `make all`, six additional `all-local`, five external arena).
+
 # Staged registration on nat-literal
 
 The registration foundation is in `common/theories/NatRegistration.v`,
@@ -147,8 +269,8 @@ existing positive shortcut and SProp proof irrelevance, before requesting
 type or value normalization. Its correctness follows from finite constructor
 observers: the new proof derives literal injectivity, accounts for erased
 universe lifts, and preserves the existing public soundness/completeness
-assumptions. No accelerated arithmetic hooks or trusted operation bodies are
-installed.
+assumptions. At the literal-only milestone no arithmetic hooks were installed;
+the separately verified arithmetic stage is documented at the top of this log.
 
 Performance regression measurements (median of three complete CLI runs on
 identical dependent-comparison inputs, comparing the preceding executable
@@ -297,3 +419,575 @@ Deviations:
 Build: `make -k -j24 all` exit 0; `make -k -C pipeline test` exit 0
 (runtime tests, natlit_tests, run_tests.sh failures: 0, streaming
 differential PASS); checker.exe links libgmp (zarith).
+
+
+### Reference-preserving worker discovery and dependent transport
+
+The next worker-registration layer can now record a conditional encountered by
+an unchanged reference reduction. `ObservedRecursion` preserves heterogeneous
+callback answers and guards; its graph and partial-run theorems show that an
+observation changes neither the answer nor reference termination. The worker
+observer records candidate `dite` calls with a closed inductive result head;
+that syntactic filter does not establish the result type or an equation. A name match or a
+recorded call is never an arithmetic certificate.
+
+`PCUICNatBooleanFrameTransport` replaces the frame's Boolean argument by its
+certified constructor value while retaining the same opaque proof maps and
+handlers. It derives both the related six-argument substitution and the typed
+five-argument boundary substitution. The Source frame corollary therefore
+uses the original typed arguments and actual Boolean conversion; callers need
+not provide a separate boundary-typing certificate.
+
+`TemplateNatWorkerEquation` independently validates an open context, checks
+both endpoints at the actual Nat type, and checks their equation with the
+frozen reference runner. Acceptance yields actual Source terms, their typings,
+exact erasures and conversion; totality uses the existing checker resources.
+It is a conservative private checker, not an activated arithmetic rule.
+
+A run on actual Lean 4.34.1 `Nat.div.go` found its genuine
+`dite Nat (y <= x) (Nat.decLe y x)` and its recursive bound lemma. The private
+checker now certifies the generic division and remainder successor equations
+and their entry equations; forged zero equations reject. The earlier refusal
+was in the diagnostic harness: it omitted the implicit zero universe level,
+so the polymorphic `dite` instance failed validation. The new
+`arithmetic_worker_environment_check` derives ambient levels and constraints
+exactly as declaration checking does. Its Source soundness and totality are
+proved from actual environment translation. Seven operational universe tests
+cover implicit-zero availability, real polymorphic constant inference,
+unavailable levels and wrong instance arity.
+
+`TemplateNatFrameArguments` independently checks dependent frame arguments.
+Acceptance yields a genuine typed Source substitution, including opaque proof
+maps, and a typed instance of the same checked frame body with exact raw
+erasure. Worker certificates likewise support arbitrary typed instantiation
+and Source/raw substitution correspondence. Neither these certificates nor
+an observation alone licenses GMP evaluation. Deriving the mathematical
+fuel-step contracts and connecting them to runtime registration remains open;
+division, remainder, gcd, right shift and the three bitwise operations still
+use ordinary reduction.
+
+`test_verified_worker_equations.py` builds a temporary extracted validator
+against the checked libraries; it never replaces the checker. Its actual Lean
+4.34.1 fixture covers `Nat.div.go`, `Nat.modCore.go`, their division/modCore
+entries and generated helpers. Twelve open-equation controls include four
+reflexive and four forged negative controls. Three further controls certify
+the real `dite`/Bool-equality decision frame and its dependent arguments, reject
+an ill-typed proof-map argument, and reject a constant forged frame. The test
+is part of `pipeline/run_tests.sh`; no sampled arithmetic result is used to
+authorize an operation.
+
+The earlier `89b6d1e9e` checkpoint passed the standard observer/transport/Source builds, five
+heterogeneous/guard observer controls, three discovery controls, and the nine
+existing finite-frame operational controls. Seven affected modules passed
+independent kernel checking with separate `-norec` options. A combined audit of
+27 theorem references introduced no assumptions beyond the existing checker
+baselines. Build-source coverage accounts for 886 Rocq sources. No arithmetic
+entry point or runtime verdict was changed by this checkpoint.
+
+The environment/argument-certificate increment passed the full rebuilt
+repository Pipeline suite (`failures: 0`), including all fifteen new
+worker/frame controls. A combined 42-reference assumptions audit added
+nothing to the existing baselines. `TemplateNatWorkerEquation`,
+`TemplateNatWorkerUniverseTests`, and `TemplateNatFrameArguments` passed
+independent kernel checking with separate `-norec` arguments. Standard
+focused builds, Python compilation, whitespace checks and 888-source coverage
+passed. The initial full-suite attempt used an older extracted executable
+and timed out on left shift; rebuilding the actual repository executables
+and repeating the full suite eliminated that stale-artifact failure. These
+checks do not claim the seven remaining runtime shortcuts are implemented.
+
+### Composing the checked worker equations
+
+`TemplateNatWorkerConversion` retains squashed witnesses of actual PCUIC
+conversions at Nat, together with exact raw erasures. Existing typed erasure
+coherence composes independently inferred middle terms without equating their
+cached annotations. The relation has derived symmetry, transitivity,
+argument-substitution and successor congruence, and realizes a result as an
+actual typed conversion to a compact literal. Executed open-worker
+certificates and finite decision-frame certificates feed this relation.
+`arithmetic_worker_equation_check_sound_in_context` can pin acceptance to an
+already well-typed Source context with the same erasure; it changes no program
+or callback and assumes no new checker resource.
+
+The division/remainder induction and entry composition now work with
+Prop-valued step contracts. This matters because the independently checked
+Source witnesses and opaque proof arguments remain squashed; registration
+must not manufacture an unsquashed pointwise conversion oracle. The induction
+uses the existing Lean worker counter mathematically, introduces no checker
+evaluation fuel, and never evaluates a proof body. Zero-divisor entries are
+covered explicitly.
+
+These theorems are **conditional on registration deriving the actual step and
+entry contracts**. That derivation and the seven runtime shortcuts remain
+unfinished; the new relation is not a conversion rule or a license to enable
+GMP evaluation. Standard focused builds passed, as did the fifteen actual
+worker/frame regression controls, independent checking of three affected
+modules, and a combined audit of 57 theorem references with no added
+assumptions. Coverage accounts for 889 Rocq sources.
+
+### Dependent worker descriptors and typed step instantiation
+
+`PCUICNatWorkerSignature` constructs the five-assumption division/remainder
+worker signature from an independently typed bound predicate and zero. It
+proves the context and product sorting, fully annotated worker application,
+actual argument substitution and open successor-step application typing.
+Conversion of numeric predicate arguments retypes the identical opaque proof;
+its body is never reduced.
+
+`TemplateNatWorkerFunction` checks both the actual bound predicate and actual
+worker with the frozen, complete, exact-erasure-preserving inferrer. Accepted
+execution supplies Source typing and erasures internally. Its combined
+signature/candidate-equation checker pins the equation certificate to that
+same Source step context. Soundness, totality and instantiation at actual typed
+arguments are proved. The typed-erasure conversion relation now also supports
+finite typed substitution into arbitrary wellformed target contexts.
+
+Fresh extraction tests both real Lean workers, rejects a wrong-arity function
+and wrong bound-predicate type, and deliberately accepts a constant-zero
+worker's dependent type. That same implementation fails its step equation and
+the combined check. Both genuine division/remainder combined checks pass.
+These controls keep signature typing distinct from arithmetic authorization.
+
+This still does **not** derive the numerical recursive-step contract from an
+arbitrary candidate RHS. Registration must connect the RHS to the certified
+Boolean frame, actual recursive call and proof-map dependencies. All seven
+remaining runtime shortcuts stay disabled until that derivation is complete.
+
+### Typed worker signatures and recursive-bound arguments
+
+The worker registration layer now checks a complete dependent signature using
+an independently checked `Nat -> Nat -> SProp` bound predicate and fixed native
+zero. Its accepted witness retains actual Source predicate/worker typings and
+exact erasures. A combined check validates a candidate successor equation under
+that same canonical Source context; typed substitutions give point instances.
+A constant-zero function remains a positive typing control and fails the genuine
+worker-step equation, so signature acceptance alone cannot enable arithmetic.
+
+The actual `Nat.div_rec_fuel_lemma` also passes independent dependent function
+checking. Its arguments are `x`, `y`, fuel, positive-divisor proof, branch proof,
+and the original fuel-bound proof. The Core application theorem substitutes
+these arguments into the result proposition, yielding the bound on the actual
+subtraction call at predecessor fuel. The same proof term is retained; no proof
+body is evaluated and no numerical inequality is inferred from its existence.
+The corresponding raw application erasure is proved. A wrong-arity bound helper
+is rejected by the extracted regression.
+
+Validation of this increment: focused standard builds; 28 freshly extracted
+actual-worker, signature, bound-map and frame controls; six independently
+checked modules; a combined assumptions audit over 97 theorem references with
+no additions; and coverage of 893 registered sources. These checks retain the
+existing mathematical and checker resources.
+
+This still does **not** activate division, remainder, gcd, right shift, land,
+lor or xor. The missing connection is a registration theorem deriving the
+numerical worker-step contract from the checked decision-frame arguments,
+recursive-call shape and bound map, followed by the actual entry certificates.
+The existing conditional worker-correctness theorems are not a substitute for
+that derivation.
+
+The regressions also build the division and remainder successor right-hand sides
+by capture-avoiding instantiation of the independently tested Boolean frame.
+The unchanged reference checker certifies both complete open equations. This
+confirms their syntactic compatibility with the real workers, while the
+registration-to-numerical-contract theorem remains to be implemented.
+
+### Joint worker-dependency validation and recursive argument conversion
+
+`TemplateNatWorkerDependencies.v` now validates the dependent worker, its bound
+predicate, the order predicate, the predecessor/subtraction implementations and
+the actual recursive-bound mapper in one frozen-reference computation. The
+predicate checker uses complete inference with the existing exact-erasure guard;
+this is necessary for the actual eta-expanded inductive `Nat.le` predicate.
+Accepted checking yields one Source record retaining every typing, erasure and
+the independently proved predecessor/subtraction laws. Soundness and totality
+are proved from the existing checker resources. The record is a dependency
+certificate, not a division or remainder certificate.
+
+The recursive-call theorem derives subtraction's binary result from those
+executed laws. It constructs the actual dependent bound-map application, retypes
+that unchanged proof at the proposition about the binary difference, and proves
+conversion of the recursive worker call to the call on that difference. No
+numerical inequality follows from proof existence, and no proof body is reduced.
+The Core argument/substitution and application lemmas retain full annotations.
+
+Validation: 38 fresh extracted controls, including both actual dependency sets
+and rejection of an identity predecessor, projection subtraction, wrong-arity
+mapper and non-proposition-valued order function; eight separately checked
+modules; a combined 113-reference assumptions audit without additions; focused
+standard builds and source coverage. These are a new increment beyond the
+preceding signature/bound-map validation counts.
+
+The seven outstanding shortcuts remain disabled. The missing registration
+connection is now the pointwise branch selection: instantiate the independently
+checked Boolean frame and the generic worker equation in the same typed
+context, connect its selected handler application to the recursive-call theorem
+above (or the stopping value), and derive the numerical step contract. The
+existing entry-composition theorem can then be applied. A checked dependency
+record or candidate successor equation alone still cannot enable GMP division.
+
+The canonical positive handler is also typed, including weakening of the two
+surrounding opaque proof arguments under its new order-proof binder. Its erasure
+is the actual lambda containing successor, recursive call, subtraction and the
+six-argument bound mapper in the correct positions. The Nat-valued handler-beta
+lemma substitutes the chosen proof into that lambda without reducing the proof.
+The final 113-reference audit and eight-module kernel check include these
+handler lemmas. The dependent finite-frame branch-selection connection described
+above is still required; no new runtime operator is enabled by this checkpoint.
+
+### Selected handlers and proposition-code conversion
+
+`TemplateNatWorkerBranch.v` derives the actual selected opaque argument, its
+instantiated proof-domain sorting, and the selected Nat handler's typing from
+one finite-frame boundary certificate and the original six typed arguments.
+It also derives the exact raw selected-handler equation. The handler-beta
+lemmas reconcile independently inferred annotations with typed erasure
+coherence and reduce the enclosing Nat-valued lambda; they substitute the proof
+argument without inspecting or reducing its body.
+
+Predicate presentations need not have identical syntax. For example, an
+eta-expanded order function applied to two arguments and its beta-reduced
+inductive code differ syntactically. `TemplateNatWorkerCodes.v` independently
+checks both endpoints as proposition **codes** at `tSort sSProp`, then compares
+those codes with the frozen reference runner using the Type1 comparison sort.
+Consequently proof irrelevance cannot justify the code equation. Successful
+checking retains actual Source sorting, erasures and conversion; its soundness,
+totality and realization at independently typed endpoints are proved. Existing
+sort/instance specifications and checker resources suffice.
+
+The checked-handler theorem uses that actual code conversion to retype the
+same selected proof and handler, and connects the frame to substitution into
+an arbitrary actually typed Nat-valued handler body. A stopping-value corollary
+returns a compact literal. Context conversion similarly transports the handler
+body across the proof-domain conversion. No new conversion rule or public
+mathematical assumption is introduced.
+
+Validation: five operational controls accept identical/beta-equivalent codes
+and reject distinct opaque codes, proof terms offered as codes, and disabled
+SProp checking. Fresh temporary extraction passed all 40 actual-Lean worker,
+dependency, frame and code controls, including beta-equivalent actual Nat.le
+codes and rejection of Nat.le versus Nat.lt codes. Focused standard builds,
+three separate independent module checks and a combined 134-reference
+assumptions audit passed without additions. Source coverage accounts for 897
+files.
+
+This still does not activate the seven outstanding arithmetic shortcuts.
+Registration must construct the concrete selected-handler/body and code
+certificates, link the checked generic worker RHS to them and the canonical
+recursive-call conversion, and thereby discharge the numerical step/entry
+contracts. The new generic branch theorems must not be treated as those
+registration results or as caller-supplied authorization.
+
+The specialization in `TemplateNatWorkerPositive.v` now connects division's
+canonical positive handler to that generic selected-handler theorem. The
+Core body-typing lemma exposes the actual Nat-valued lambda body. Erasure and
+substitution lemmas retain the exact worker, subtraction and mapper calls.
+`arithmetic_worker_selected_positive` returns the selected order proof, the
+same mapper application's typing at the binary-difference bound, and actual
+typed-erasure conversion from the selected frame to successor of the recursive
+worker call on that binary difference. It derives this using the independently
+validated subtraction/dependencies; no inequality is inferred from possession
+of a Source proof.
+
+After this specialization, focused standard builds and independent checking
+of seven affected modules passed. The expanded combined assumptions audit
+covered 140 references with no additions. Source coverage accounts for 898
+files after registering the positive-handler module. The final fresh 40-control runtime
+run covers the unchanged code-checking programs and all earlier actual worker,
+dependency and decision-frame controls. Concrete registration still must
+supply the checked frame/body/code instances for the generic worker equation
+and compose the stopping and recursive branches into the numerical step
+contract before a division shortcut can be enabled.
+
+### Joint worker registration and dependent point instantiation
+
+`TemplateNatWorkerRegistration.v` now checks a single untrusted request for
+its actual dependencies, generic less-equal equations, both decision-frame
+cases, dependent frame arguments, and the generic worker equation. The
+recursive handler and stopping expression are constructed by the checker;
+quotient and remainder roles have different schemas. Soundness retains all
+actual Source witnesses in one certificate, with the step equation pinned to
+that dependency descriptor's canonical Source context. Totality composes
+only the frozen reference checks.
+
+The certificate also derives typed point substitutions for the generic step,
+the six dependent frame arguments, and the same checked frame body. Closed
+telescope types are preserved under argument substitution; opaque proofs
+are substituted without normalizing their bodies. No caller supplies a
+pointwise argument certificate.
+
+A fresh extracted validator passes 55 actual-Lean positive/negative controls,
+including both roles, switched-role rejection, a well-typed but false Boolean
+comparison, malformed comparisons, forged frames/maps and a correctly typed
+constant-zero worker. Four affected modules pass independent kernel checking. The expanded
+146-reference combined assumptions audit adds no assumptions and covers the
+new registration and instantiation results.
+
+At checkpoint `fdb0eeabb`, connecting the instantiated frame to the selected
+branch and deriving the numerical step contracts were unfinished. The next
+section records those proofs. Runtime activation remains unfinished and the
+production acceleration list is unchanged.
+
+
+### Numerical correctness derived from accepted worker registration
+
+`TemplateNatWorkerPoint.v` now derives the actual binary less-equal comparison,
+selected dependent frame, proposition-code agreement, and canonical recursive
+or stopping handler from the same registration certificate. The concrete
+step equation is instantiated at typed arguments and composed with those
+branch equations. The constructor successor used by the generic Lean schema
+is reconciled with compact successor fuel using an actual related dependent
+substitution; the identical opaque bound proof is retained.
+
+`TemplateNatWorkerRemainder.v` supplies the parallel handler whose result is
+the recursive value directly. `TemplateNatWorkerNumerical.v` therefore derives
+both private step contracts internally and proves that every bounded actual
+registered division/remainder worker call converts to its mathematical binary
+result. The caller does not supply a step-equation oracle. Fully annotated
+Source application typing and typed-erasure coherence connect that result to
+the actual worker function. Numerical induction is a proof, not evaluation
+fuel in the checker.
+
+`PCUICNatWorkerEntry.v` and `TemplateNatWorkerEntry.v` type and independently
+check the actual initial-bound mapper. Initial-worker correctness constructs
+that mapper's proof argument, transports its assigned proposition across
+successor-fuel conversion, and derives the numerical bound independently of
+the proof. No SProp proof body is evaluated or used as evidence of numerical
+truth.
+
+The fresh extracted worker suite now checks the actual division and remainder
+entry decision-frame equations as well as the successor equations, and checks
+the genuine initial-bound mapper against wrong-arity and wrong-result controls.
+This increment still does not install a runtime division/remainder shortcut:
+registration of the public entry functions and its runtime factory remain,
+as does the extra public `Nat.mod` wrapper. The other five operations remain
+ordinary reduction. No additional GMP operation is claimed by these theorems.
+
+
+Validation of this numerical-worker increment: focused standard Core/Source
+builds, seven independent module checks (one `-norec` each), a combined
+189-reference assumptions audit with no additions, and 60 fresh extracted
+actual-Lean positive/negative controls pass. Source coverage accounts for
+905 files. The runtime controls validate registrations and initial-map types;
+they do not claim that the production evaluator executes division or remainder
+through GMP yet.
+
+
+### 2026-11-13: activate checked division, public remainder and right shift
+
+The production declaration checker now proposes compact division, core/public
+remainder and right-shift results through a certified worker backend. It checks
+the actual dependent worker, initial bound mapper, entry handlers and entry
+equation against the frozen reference checker. Public remainder additionally
+checks its zero/successor wrapper equations and dependent decision frame.
+The numerical proof handles zero divisors and the smaller-input branch.
+SProp proof arguments stay opaque throughout the data-conversion proof.
+
+Overloaded division and remainder require the complete inference path for
+their actual instance applications; the older inference path rejected those
+prefixes and silently left huge examples to ordinary reduction. The new worker
+function validator has its own correctness/totality proofs. Names select
+candidates only; forged workers, wrappers and instances fail validation,
+and their genuine behavior remains available through ordinary fallback.
+
+Final validation passes: normal Pipeline executable/quoted-test builds; the
+complete pipeline suite (zero failures); 59 dependent-conversion controls;
+18 independent module kernel checks; a 62-reference assumptions audit with
+no additions; 447734 native arithmetic differential checks; 1001 compact
+bytestring samples; and 311 streaming/original-reader comparisons. Actual
+4097-bit `/` and `%` through Lean instances complete in roughly 1.6--1.7s,
+including fixture import. The genuine Lean fixture source is retained in
+`pipeline/fixtures/lean/VerifiedArithmeticInterfaces.lean`.
+
+Gcd and bitwise and/or/xor are still uncertified runtime operations. The
+existing numerical implementations do not authorize shortcuts for their
+source functions; those require their own checked source schemas and
+conversion proofs. This checkpoint does not claim all fourteen operations.
+
+## Nat-measure workers: checked schemas and typed refinement
+
+Continued the remaining gcd and bitwise work from the production
+`0bcc56024` checkpoint. GMP shortcuts for these four operations are **not yet
+enabled**.
+
+Lean 4.34.1 compiles gcd through `WellFounded.Nat.fix.go`, specialized to a
+`PSigma Nat (fun _ => Nat)` state. Its public entry supplies
+`Nat.eager (measure state + 1)` and an opaque bound proof. The usual open
+public gcd successor equation does not certify definitionally: recursive
+entries choose different sufficient bounds. The actual bounded worker's
+zero and recursive equations, and the public-to-worker entry, do certify.
+The recursive proof mapper uses the actual checked `Nat.mod_lt`,
+`Nat.le_of_lt_add_one`, and `Nat.lt_of_lt_of_le` declarations. Synthetic proof
+binders must retain their irrelevant relevance annotation.
+
+Added `PCUICNatMeasureWorker.v` for the four-argument dependent worker
+signature: counter, two state values, opaque bound proof. It proves telescope
+well-formedness, application typing, dependent substitutions, and transport
+of the unchanged proof through certified data conversions.
+`TemplateNatMeasureWorkerSignature.v` recovers actual typed bound and worker
+functions using complete inference, with proved soundness and totality.
+`TemplateNatMeasureWorkerStep.v` checks zero/successor equations in canonical
+dependent contexts, pins their Source certificates to those contexts, and
+instantiates them in arbitrary well-formed contexts.
+
+`TemplateNatMeasureWorkerConversion.v` proves erased typed conversion to
+compact gcd and each bitwise result from their private worker-step contracts,
+including the sufficient initial counter. It uses numerical bounds
+independently of proof possession. These contracts must still be derived
+from the complete registered implementations; they are not new public
+checker assumptions and do not authorize runtime proposals.
+
+The genuine `VerifiedMeasureWorkers.ndjson` fixture exports gcd, land, lor
+and xor from Lean 4.34.1 Init. Its regression suite checks 44 controls: actual
+gcd worker equations and entry, each bitwise worker's two stopping cases and
+entry, actual eager framing and its Boolean boundaries, dependent signatures,
+and dependent gcd step registrations. Forged states, bounds, result types,
+and binder relevance are rejected. A well-typed constant-zero worker is
+explicitly accepted as a signature only, illustrating why the separate
+numerical equation obligations remain necessary. The test is included in the
+pipeline suite and reuses the existing extracted-validator builder.
+
+Verification: the four new proof modules compile and pass independent kernel
+checking; the assumptions audit covers 30 theorem references with no
+additional assumptions. No SProp proof body is reduced and no admission or
+axiom was added.
+
+Next, in order:
+
+1. Derive the gcd worker's private numerical contract from the checked step
+   certificates, actual typed bound mapper, and independently certified public
+   remainder implementation.
+2. Connect the checked eager frame and actual certified Nat equality operation
+   to the public entry's compact sufficient counter, transporting its bound
+   proof unchanged.
+3. Add exact gcd candidate reification, evaluator soundness/totality and large
+   dependent-conversion tests, including forged bodies and genuine fallbacks.
+4. Complete bitwise positive-step certification, including certified parity,
+   halving and recomposition, then connect the three specialized entries to
+   their already proved numerical contracts.
+
+
+## Registered gcd worker computes the numerical gcd
+
+The actual measure-worker registration is now complete, with soundness and
+termination proofs in `TemplateNatGcdWorkerRegistration.v`. Acceptance requires
+the dependent worker signature, independently certified public remainder and
+its core entry, the actual typed recursive bound mapper, and both checked
+worker equations. A quotient core is rejected. Names do not authorize a
+shortcut.
+
+`TemplateNatGcdWorkerNumerical.v` derives the private numerical step contract
+from that registration. It instantiates the checked equations and bound
+mapper, converts the actual remainder call through its existing certificate,
+and transports the same opaque proof along the converted data arguments.
+The sufficient-counter correctness theorem, initial-counter specialization,
+and typed actual worker-call conversion to compact `N.gcd` are proved.
+The validator uses rocq-partial; `fuel` in these lemmas denotes the imported
+Lean worker's counter. Source SProp proof bodies remain opaque.
+
+Validation:
+
+- Targeted project build completed, including the refreshed worker and
+  public remainder dependencies.
+- All 50 genuine/forged measure-worker controls passed. Six new complete gcd
+  registration controls cover the actual worker and rejection of a bad bound
+  mapper, wrong remainder, wrong core, quotient core, and typed constant-zero
+  worker.
+- Independent kernel checking passed for all six measure/gcd modules.
+- An audit of 56 theorem references, including the initial-counter corollary
+  and typed-call theorem, found no assumptions beyond the existing baseline.
+
+The first remaining task from the preceding checkpoint is closed. Gcd runtime
+acceleration still needs the checked eager frame and actual equality operation
+to convert its public entry's initial counter, followed by exact candidate
+reification and evaluator soundness/termination. Bitwise positive-step
+certification and entry integration also remain. The production proposer still
+uses ordinary reduction for gcd and bitwise and/or/xor.
+
+
+## 2026-11-13: certified public gcd acceleration and bitwise recomposition
+
+The production worker evaluator now certifies and computes actual `Nat.gcd`
+calls. Untrusted candidate generation recovers the imported public wrapper,
+its Nat-measure specialization, packed state, recursive functional and initial
+bound proof. It beta-substitutes only data lambdas. Independent validation
+checks the actual worker, public remainder and core, recursive proof mapper,
+initial proof and public entry equation. Names only select candidate schemas.
+
+The eager-counter bridge is closed. A complete-inference unary validator
+accepts the actual function and its eta expansion. Checked Nat-equality laws,
+a typed Nat/Bool decision frame and both frozen boundary equations prove
+that the actual eager counter preserves every compact Nat. The public-entry
+proof transports the unchanged opaque bound proof to the compact successor
+counter and composes the registered worker theorem with the checked entry.
+Evaluator reification, soundness, termination and fallback include this path.
+No SProp proof body is evaluated and no public mathematical premise is added.
+
+A separate genuine gcd fixture keeps adversarial modulo tests meaningful:
+gcd imports modulo-correctness lemmas, whose types would become invalid after
+those tests deliberately replace modulo implementations. The dedicated gcd
+tests cover 4097-bit inputs, zero cases, common factors, powers of two, wrong
+answers, forged public functions and forged recursive functionals, including
+acceptance of their genuine ordinary-reduction results.
+
+Bitwise recomposition is also proved from independently checked addition and
+four open Boolean boundaries of the actual Nat/Bool/Bool frame. Its numerical
+result is twice the recursive result plus the selected bit. All three truth
+tables certify; constant-zero results, forged addition, wrong domains and
+wrong operation classifications reject. This certificate does not enable a
+bitwise shortcut by itself.
+
+Validation:
+
+- The normal Pipeline checker and fixture-export executables built successfully.
+- The full standard pipeline suite completed with zero failures, including
+  59 division/remainder/shift/interface controls, 13 gcd conversion controls,
+  and 76 measure/eager/entry/recomposition certificate controls.
+- Independent kernel checking passed for 29 arithmetic and integration modules.
+- An audit of 114 theorem references, including evaluator and final checker
+  soundness, found no assumptions beyond the existing baseline.
+
+Remaining: derive the positive bitwise-worker steps from checked actual
+schemas, compose their sufficient-counter and public-entry proofs, then
+activate and adversarially test `Nat.land`, `Nat.lor` and `Nat.xor` in the
+production evaluator. Those three operations still use ordinary reduction.
+
+## Production bitwise acceleration (2026-11-13)
+
+The production worker evaluator now certifies `Nat.land`, `Nat.lor` and
+`Nat.xor`, including the actual homogeneous and heterogeneous Lean operator
+instances. Candidate construction preserves the supplied public function and
+requested operation; familiar names only select untrusted schemas.
+
+Registration checks the actual dependent measure-worker signature, independently
+certified division and public/core remainder, recursive bound-proof mapper,
+zero-left/right and positive worker equations, four recomposition boundaries,
+eager initial counter, initial proof and public entry equation. Actual parity
+is decidable equality after remainder by two. Its two reachable closed cases
+are checked independently; the numerical proof establishes that those cases
+exhaust the remainder image, avoiding the nondefinitional general successor
+equality law. Source SProp proof bodies remain opaque.
+
+The numerical bridge derives every recursive step from accepted certificates,
+transports the same opaque bound proof across certified data conversions, and
+proves a sufficiently bounded worker computes `N.land`, `N.lor` or `N.lxor`.
+The public-entry theorem and evaluator soundness/totality use the existing
+checker assumptions, with no added mathematical premise or admitted proof.
+
+Validation completed: normal Pipeline checker/export executables; 57 dependent
+bitwise-conversion controls against both fresh isolated extraction and the
+normal executable, including 4097-bit operands, zero cases, mixed nested calls,
+wrong results, forged public functions/recursive functionals/instances, and
+genuine ordinary-reduction fallbacks; 35 independent module kernel checks;
+a 163-theorem audit with no assumptions beyond the existing baseline; 447734
+GMP differential checks; 1001 bytestring samples; and 323 streaming comparisons
+with exact verdict, diagnostic and output equality. The default measure suite
+also includes twelve complete-bit-entry acceptance/rejection controls.
+
+All fourteen planned numeric/Boolean operation tags now have certified source
+acceleration paths; ordinary reduction remains available when validation or
+the existing evaluation guards decline a shortcut.
+
+The full standard pipeline suite passed with `failures: 0`, including 59
+division/remainder/shift/interface controls, 13 gcd controls, 57 bitwise
+controls, and all 88 measure/eager/entry/frame controls. Existing parser
+regression proofs also rebuilt successfully.

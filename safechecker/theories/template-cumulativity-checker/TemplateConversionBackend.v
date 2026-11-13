@@ -55,22 +55,25 @@ Proof.
 Qed.
 End GraphInduction.
 
+Definition template_backend_run declarations universes
+ `{driver : template_split_driver declarations universes} q := template_split_execute q.
+
 Section BackendLocalModel.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
   `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
-Definition template_backend_run q := computational_pfix body q.
+
 
 Lemma template_backend_graph_value q result :
-  graph body q result -> template_backend_run q ↦ result.
-Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
+  graph body q result -> (@template_backend_run declarations universes backend q) ↦ result.
+Proof. apply template_split_graph_execute. Qed.
 
 Definition template_backend_local_model : template_local_model declarations universes.
 Proof.
   refine {| template_local_call := fun q result => graph body (split_local q) result;
     template_local_exec := fun X tree result => @orec_returns _ _ body X (template_split_import tree) result;
-    template_local_run := fun q => template_backend_run (split_local q) |}.
+    template_local_run := fun q => (@template_backend_run declarations universes backend (split_local q)) |}.
   - intros q x y first second. exact (graph_functional body (split_local q) x y first second).
   - intros X x. constructor.
   - intros X x y. apply orec_returns_ret_inv.
@@ -143,7 +146,7 @@ Proof.
     { unfold body. rw (@template_split_body_step declarations universes backend (split_local q) shared).
       destruct q; try discriminate kind; reflexivity. }
     rw step in below. exact (import _ _ _ below).
-  - intros q h. apply computational_pfix_graph.
+  - intros q h. apply template_split_execute_graph.
   - intros q result ready. apply template_backend_graph_value. exact ready.
 Defined.
 End BackendLocalModel.

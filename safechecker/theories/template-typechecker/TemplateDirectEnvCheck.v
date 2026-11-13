@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
 (* Distributed under the terms of the MIT license. *)
 (** * A direct Template environment walk
 
@@ -24,25 +25,13 @@ From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition direct_sortb (sprop : bool) (levels : LevelSet.t) (s : sort) : bool :=
-  match s with
-  | sSProp => sprop
-  | sProp => negb sprop
-  | sType u => LevelExprSet.for_all
-      (fun l => LevelSet.mem (LevelExpr.get_level l) levels) u
-  end.
-
+From MetaRocq.SafeChecker Require Import TemplateDirectUniverseLevels.
+Definition direct_sortb := TemplateDirectUniverseLevels.direct_sortb.
 Lemma direct_sortb_spec {cf : checker_flags} (Σ : global_env_ext) s :
-  direct_sortb use_sprop (global_ext_levels Σ) s = true <-> wf_sort Σ s.
-Proof.
-  change (wf_sortb Σ s = true <-> wf_sort Σ s).
-  split; [apply (elimT (wf_sort_reflect Σ (s := s)))|apply (introT (wf_sort_reflect Σ (s := s)))].
-Qed.
-
-Definition direct_ext_levels (univs : ContextSet.t) (udecl : universes_decl) :=
-  LevelSet.union (levels_of_udecl udecl) (global_levels univs).
-Definition direct_ext_constraints (univs : ContextSet.t) (udecl : universes_decl) :=
-  UnivConstraintSet.union (constraints_of_udecl udecl) (snd univs).
+ direct_sortb use_sprop (global_ext_levels Σ) s = true <-> wf_sort Σ s.
+Proof. apply TemplateDirectUniverseLevels.direct_sortb_spec. Qed.
+Definition direct_ext_levels := TemplateDirectUniverseLevels.direct_ext_levels.
+Definition direct_ext_constraints := TemplateDirectUniverseLevels.direct_ext_constraints.
 
 (** Share the ambient model across monomorphic constants. Polymorphic
     declarations keep independent models of their own full constraint sets. *)
@@ -243,7 +232,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
           | [] =>
             let prepared := direct_declaration_universes univs ambient udecl in
             let valid_instance := direct_prepared_instanceb levels prepared in
-            direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro (template_summary_of decls))
+            direct_bind (direct_arithmetic_constant_check decls (template_prepared_universes prepared retro (template_summary_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
               (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
           | tags =>
@@ -404,9 +393,8 @@ Proof.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
-      (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
+    destruct (direct_arithmetic_constant_check_correct wfΣ hInj hHeads hNorm hComparison
+      decls translated
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface kn rawc)
       as [[s|] [computed sound]].

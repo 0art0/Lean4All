@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
 (* Distributed under the terms of the MIT license. *)
 (** * What the kernel checker returns
 

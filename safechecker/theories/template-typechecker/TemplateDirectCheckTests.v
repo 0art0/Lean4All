@@ -983,7 +983,7 @@ Definition cases_type := Ast.mkApps (Ast.tLambda heads_name (Ast.tInd cases_bool
 Ltac cases_step :=
   cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
-    direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
+    template_lookup direct_constant direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>

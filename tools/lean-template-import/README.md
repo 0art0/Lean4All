@@ -636,3 +636,41 @@ LEAN_PATH=. lean4export QuotImport -- \
   liftTypeType liftTypeProp liftPropType liftPropProp liftTypeTypeMk liftPropTypeMk \
   indType indProp > QuotNoSound.ndjson
 ```
+
+### Verified arithmetic
+
+The checker accelerates closed natural additions, truncated subtractions,
+multiplications, powers, division, remainder, gcd, both shifts and bitwise
+and/or/xor occurring in constant-declaration conversion checks. Boolean
+`Nat.beq` and `Nat.ble` calls also use checked binary evaluation with the actual
+completed Bool declaration.
+It validates generic defining equations of the actual imported implementations
+and their dependencies with the reference checker before invoking GMP. A failed
+validation keeps ordinary reduction available; matching a familiar name or type
+is insufficient. Division and `Nat.modCore` validate the actual dependent
+worker, its opaque proof arguments and its public entry equation. Public
+`Nat.mod` additionally validates its zero and smaller-input wrapper branches.
+Overloaded division and remainder prefixes use the complete inference path,
+with the actual instance checked as part of registration. Gcd validates its
+actual Nat-measure worker, recursive bound mapper, public entry and eager
+initial counter. Bitwise operations validate their actual measure worker,
+recursive decrease mapper, both zero cases, positive half-input recursion,
+parity decisions, four recomposition-frame boundaries and public entry.
+Parity validation covers both possible results of independently certified
+remainder by two. SProp bound proofs remain opaque.
+
+Run `python3 tools/lean-template-import/tests/test_verified_arithmetic.py pipeline/checker.exe`
+from the repository root for the actual Lean and forged-body regressions. These checks also run in the standard pipeline suite. The companion
+`test_verified_boolean_arithmetic.py` covers actual Lean Boolean functions,
+large inputs and forged implementations. `test_verified_division.py` covers
+division, both remainder entries, right shift and arithmetic through actual Lean
+typeclass instances, including zero divisors, 4097-bit inputs, wrong answers,
+forged functions, forged workers and forged instances. Its dependent typing
+tests require conversion to the proposed numeric result. `test_verified_gcd.py`
+covers gcd on large inputs and forged public functions and recursive functionals,
+with genuine ordinary-reduction fallbacks in a separate environment.
+`test_verified_bitwise.py` covers all three bitwise operations on 4097-bit
+inputs, actual homogeneous/heterogeneous instances, mixed nested calls,
+forged public functions, recursive functionals and instances, and genuine
+ordinary-reduction fallbacks. Set `R4A_BITWISE_JOBS=1` to run its independent
+checks sequentially.

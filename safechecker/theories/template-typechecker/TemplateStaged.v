@@ -623,7 +623,7 @@ Definition staged_split_step ds universes :=
 Definition staged_split_backend ds universes :
     template_split_backend (staged_completed_view ds) universes.
 Proof.
-  refine {| template_backend_completed := false; template_split_body := staged_split_step ds universes |}.
+  apply (template_reference_backend _ _ false (staged_split_step ds universes)).
   intros [q| |] shared; [destruct q| |]; try reflexivity.
   destruct t; try reflexivity; discriminate shared.
 Defined.

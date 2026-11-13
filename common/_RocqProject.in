@@ -3,6 +3,9 @@
 
 theories/Primitive.v
 theories/NatLit.v
+theories/NatArithmetic.v
+theories/NatArithmeticFuel.v
+theories/NatArithmeticBits.v
 theories/UnivConstraintType.v
 theories/config.v
 theories/Kernames.v

@@ -31,7 +31,7 @@ Arguments existT {A P}.
 
 Definition direct_argument := (Ast.term * (Ast.term -> partial (option unit))).
 Fixpoint direct_arguments declarations universes
-    `{backend : template_split_backend declarations universes} (Γ : Ast.Env.context) (Δ : Ast.Env.context)
+    `{backend : template_split_driver declarations universes} (Γ : Ast.Env.context) (Δ : Ast.Env.context)
     (subs : list Ast.term) (inputs : list direct_argument) : partial (option unit) :=
   match Δ with
   | [] => match inputs with [] => p_ret (Some tt) | _ => p_ret None end
@@ -158,7 +158,7 @@ Definition direct_saturated declarations
 
 Definition direct_global_application declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ head
+    `{backend : template_split_driver declarations universes} valid_instance Γ head
     (inputs : list direct_argument) : partial (option Ast.term) :=
   match head with
   | Ast.tInd ind inst =>
@@ -191,7 +191,7 @@ Definition direct_global_checked_view declarations
   else direct_global_view declarations valid_instance raw.
 Definition direct_global_infer declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ raw :=
+    `{backend : template_split_driver declarations universes} valid_instance Γ raw :=
   if direct_saturated declarations raw 0 then
     direct_global_application declarations universes valid_instance Γ raw []
   else p_ret (option_map snd (direct_global_head declarations valid_instance raw)).
@@ -207,7 +207,7 @@ Proof.
 Qed.
 
 Lemma direct_arguments_definitions declarations universes
-    `{backend : template_split_backend declarations universes} Γ Δ subs
+    `{backend : template_split_driver declarations universes} Γ Δ subs
     (definitions : All (fun d => d.(TemplateBasicAst.decl_body) <> None) Δ) :
   direct_arguments declarations universes Γ Δ subs [] ↦ Some tt.
 Proof.
@@ -217,7 +217,7 @@ Qed.
 
 Lemma direct_global_infer_accepts declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ raw result
+    `{backend : template_split_driver declarations universes} valid_instance Γ raw result
     (accepted : direct_global_head declarations valid_instance raw = Some result) :
   exists A, direct_global_infer declarations universes valid_instance Γ raw ↦ Some A.
 Proof.

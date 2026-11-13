@@ -412,7 +412,7 @@ Definition direct_case_branch := Ast.branch Ast.term *
   (Ast.Env.context -> Ast.term -> partial (option unit)).
 
 Fixpoint direct_case_branches declarations universes
-    `{backend : template_split_backend declarations universes} Γ ci md id p
+    `{backend : template_split_driver declarations universes} Γ ci md id p
     (ctors : list Ast.Env.constructor_body) k (inputs : list direct_case_branch) :
     partial (option unit) :=
   match ctors, inputs with
@@ -430,7 +430,7 @@ Fixpoint direct_case_branches declarations universes
   end.
 
 Definition direct_case declarations universes
-    `{backend : template_split_backend declarations universes} valid_instance Γ ci (p : Ast.predicate Ast.term) c
+    `{backend : template_split_driver declarations universes} valid_instance Γ ci (p : Ast.predicate Ast.term) c
     (params indices : list direct_argument)
     (infer_motive : Ast.Env.context -> partial (option Ast.term))
     (infer_scrutinee : partial (option Ast.term)) (branches : list direct_case_branch) :
@@ -730,7 +730,7 @@ Definition direct_projection_result declarations p c H : option Ast.term :=
   end.
 
 Definition direct_projection declarations universes
-    `{backend : template_split_backend declarations universes} Γ p c inferred : partial (option Ast.term) :=
+    `{backend : template_split_driver declarations universes} Γ p c inferred : partial (option Ast.term) :=
   direct_bind inferred (fun A =>
     direct_bind (direct_head declarations universes Γ A) (fun H =>
       p_ret (direct_projection_result declarations p c H))).
@@ -884,7 +884,7 @@ Definition direct_recursive_input :=
 Definition direct_recursive_definitions (inputs : list direct_recursive_input) := map fst inputs.
 
 Fixpoint direct_recursive_types declarations universes
-    `{backend : template_split_backend declarations universes} Γ (inputs : list direct_recursive_input) :
+    `{backend : template_split_driver declarations universes} Γ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
@@ -895,7 +895,7 @@ Fixpoint direct_recursive_types declarations universes
   end.
 
 Fixpoint direct_recursive_bodies declarations universes
-    `{backend : template_split_backend declarations universes} Γ Ξ (inputs : list direct_recursive_input) :
+    `{backend : template_split_driver declarations universes} Γ Ξ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
@@ -908,7 +908,7 @@ Fixpoint direct_recursive_bodies declarations universes
     as well as its termination/productivity guard. Its certificate below is
     about typed bodies only. No annotated data is passed to the oracle. *)
 Definition direct_recursive declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     Γ is_cofix (inputs : list direct_recursive_input) n : partial (option Ast.term) :=
   let ds := direct_recursive_definitions inputs in
@@ -1103,7 +1103,7 @@ Local Open Scope type_scope.
 Arguments existT {A P}.
 
 Definition direct_cast declarations universes
-    `{backend : template_split_backend declarations universes} Γ A
+    `{backend : template_split_driver declarations universes} Γ A
     (declared_type : partial (option Ast.term))
     (operand : Ast.term -> partial (option unit)) : partial (option Ast.term) :=
   direct_bind (direct_sort declarations universes Γ declared_type) (fun _ =>
@@ -1181,14 +1181,14 @@ Proof. destruct f; cbn; congruence. Qed.
     covered. *)
 Definition direct_check_with declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} (valid_instance : universes_decl -> Instance.t -> bool)
+    `{backend : template_split_driver declarations universes} (valid_instance : universes_decl -> Instance.t -> bool)
     (infer : Ast.term -> Ast.Env.context -> partial (option Ast.term))
     (raw : Ast.term) (Γ : Ast.Env.context) (A : Ast.term) : partial (option unit) :=
   direct_check declarations universes Γ (infer raw Γ) A.
 
 Fixpoint template_direct_infer_terms declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_sort valid_instance guard
+    `{backend : template_split_driver declarations universes} valid_sort valid_instance guard
     (raw : Ast.term) (Γ : Ast.Env.context) {struct raw} : partial (option Ast.term) :=
   match raw with
   | Ast.tCast t _ A =>
@@ -1552,7 +1552,7 @@ End ModelCorrectness.
 
 Definition template_direct_infer_casts declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
+    `{backend : template_split_driver declarations universes} valid_sort valid_instance :=
   template_direct_infer_terms declarations universes valid_sort valid_instance (fun _ _ _ => false).
 
 Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}
