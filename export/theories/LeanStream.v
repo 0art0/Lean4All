@@ -6,17 +6,43 @@
 From Stdlib Require Import List.
 From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Export Require Import ExportJson ExportMeta LeanAst LeanFormat LeanQuotient LeanTranslate ImportUnified.
+From MetaRocq.Export Require Import ExportJson ExportMeta LeanAst LeanFormat LeanQuotient LeanTranslate LeanMutualTranslate LeanImport ImportUnified.
 Import ListNotations.
+Local Open Scope ires_scope.
 Set Default Goal Selector "!".
 
-Definition resolve_next (pending : ires rstate) (l : lline) : ires rstate :=
-  match pending with IOk st => r_line st l | IReject m => IReject m | IDecline m => IDecline m end.
-Definition resolve_tail (pending : ires rstate) (ls : list lline) : ires rstate :=
-  match pending with IOk st => r_lines st ls | IReject m => IReject m | IDecline m => IDecline m end.
-Fixpoint checked_records ws pending ls : option (ires rstate) :=
+Definition pending_state := ires (rstate * list (list xind)).
+Definition resolve_next (pending : pending_state) (l : lline) : pending_state :=
+ match pending with
+ | IOk (st,groups) =>
+   match l with
+   | LDecl (LInductive (i::j::rest) ctors recs) =>
+     ilet (st,group) := mutual_resolve_block st (i::j::rest) ctors recs in
+     IOk (st,group::groups)
+   | _ => ilet st := r_line st l in IOk (st,groups)
+   end
+ | IReject m => IReject m | IDecline m => IDecline m
+ end.
+Definition resolve_tail (pending : pending_state) ls : pending_state :=
+ match pending with
+ | IOk (st,groups) => mutual_resolve_lines st groups ls
+ | IReject m => IReject m | IDecline m => IDecline m
+ end.
+Lemma resolve_tail_step pending l ls :
+ resolve_tail pending (l::ls) = resolve_tail (resolve_next pending l) ls.
+Proof.
+ destruct pending as [[st groups]|msg|msg]; [|reflexivity|reflexivity].
+ destruct l as [id n|id u|id e|decl];
+   try (cbn [resolve_tail resolve_next mutual_resolve_lines]; destruct r_line; reflexivity).
+ destruct decl; try (cbn [resolve_tail resolve_next mutual_resolve_lines]; destruct r_line; reflexivity).
+ destruct types as [|first [|second rest]];
+   try (cbn [resolve_tail resolve_next mutual_resolve_lines]; destruct r_line; reflexivity).
+ cbn [resolve_tail resolve_next mutual_resolve_lines].
+ destruct mutual_resolve_block as [[next group]|msg|msg]; reflexivity.
+Qed.
+Fixpoint checked_records ws pending ls : option pending_state :=
   match ls with
-  | [] => Some pending
+  | [] => Some (resolve_tail pending [])
   | l :: ls => match line_wf ws l with
     | None => None
     | Some ws => checked_records ws (resolve_next pending l) ls
@@ -25,15 +51,15 @@ Fixpoint checked_records ws pending ls : option (ires rstate) :=
 Lemma checked_records_spec ws pending ls : checked_records ws pending ls =
   if lines_wf ws ls then Some (resolve_tail pending ls) else None.
 Proof.
-  induction ls in ws, pending |- *; [now destruct pending|].
-  cbn [checked_records lines_wf]. destruct (line_wf ws a); [|reflexivity].
-  rewrite IHls. destruct pending; cbn [resolve_tail resolve_next r_lines];
-    try destruct (r_line r a); reflexivity.
+ induction ls in ws,pending |- *.
+ - reflexivity.
+ - cbn [checked_records lines_wf]. destruct (line_wf ws a); [|reflexivity].
+   rewrite IHls, resolve_tail_step. destruct (lines_wf w ls); reflexivity.
 Qed.
 
-Fixpoint parse_resolve_items (ticks s : string) ws pending {struct ticks} : option (ires rstate) :=
+Fixpoint parse_resolve_items (ticks s : string) ws pending {struct ticks} : option pending_state :=
   match skip_ws s with
-  | String.EmptyString => Some pending
+  | String.EmptyString => Some (resolve_tail pending [])
   | s => match ticks with
     | String.EmptyString => None
     | String.String _ ticks => match parse_line s with
@@ -76,19 +102,16 @@ Proof.
   - destruct (parse_items ticks rest []); cbn; now rewrite ?valid.
 Qed.
 
-Definition finish_resolve (pending : ires rstate) : ires (list xdecl) :=
-  match pending with IOk st => IOk (List.rev (rs_decls st))
-  | IReject m => IReject m | IDecline m => IDecline m end.
-Definition parse_resolve_lean (s : string) : option (ires (list xdecl)) :=
-  match parse_line s with
-  | Some (j, rest) => match jdec_meta j with
-    | Some m => if meta_wf m then
-        option_map finish_resolve (parse_resolve_items rest rest wf_init (IOk rs_init))
-      else None
-    | None => None end
-  | None => None end.
+Definition parse_resolve_lean (s : string) : option pending_state :=
+ match parse_line s with
+ | Some (j,rest) => match jdec_meta j with
+   | Some m => if meta_wf m then
+       parse_resolve_items rest rest wf_init (IOk (rs_init,[]))
+     else None
+   | None => None end
+ | None => None end.
 
-Theorem parse_resolve_lean_spec s : parse_resolve_lean s = option_map resolve (parse_lean s).
+Theorem parse_resolve_lean_spec s : parse_resolve_lean s = option_map LeanImport.resolve_lean (parse_lean s).
 Proof.
   unfold parse_resolve_lean, parse_lean, parse_lean_with.
   destruct (parse_line s) as [[j rest]|]; [|reflexivity].
@@ -98,24 +121,19 @@ Proof.
   rewrite checked_records_spec. cbn [option_map]. unfold lean_wf.
   cbn [lf_meta lf_lines]. rewrite meta. cbn [andb].
   destruct (lines_wf wf_init ls); [|reflexivity].
-  cbn [option_map]. unfold resolve. cbn [lf_lines resolve_tail].
-  destruct (r_lines rs_init ls); reflexivity.
+  cbn [option_map]. reflexivity.
 Qed.
 
 Definition import_lean_stream (s : string) : partial import_result :=
-  match parse_resolve_lean s with
-  | None => p_ret ImportParseError
-  | Some (IReject msg) => p_ret (ImportRejected msg)
-  | Some (IDecline msg) => p_ret (ImportDeclined msg)
-  | Some (IOk ds) => p_bind (translator_pfix (import_step ds) (CImport st_init ds))
-      (fun r : ires istate => p_ret (import_of_ires r))
-  end.
+ match parse_resolve_lean s with
+ | None => p_ret ImportParseError
+ | Some resolved => LeanImport.resolved_import resolved
+ end.
 Theorem import_lean_stream_spec s : import_lean_stream s =
-  match parse_lean s with Some f => import_lean f | None => p_ret ImportParseError end.
+ match parse_lean s with Some f => LeanImport.import_lean f | None => p_ret ImportParseError end.
 Proof.
-  unfold import_lean_stream. rewrite parse_resolve_lean_spec.
-  destruct (parse_lean s) as [f|]; [|reflexivity]. cbn [option_map].
-  unfold import_lean. now destruct (resolve f).
+ unfold import_lean_stream. rewrite parse_resolve_lean_spec.
+ destruct (parse_lean s); reflexivity.
 Qed.
 Definition import_env_stream s : partial import_result :=
   match detect_dialect s with

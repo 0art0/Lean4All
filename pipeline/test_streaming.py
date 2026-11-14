@@ -44,6 +44,13 @@ with tempfile.TemporaryDirectory(prefix='rocq4all-stream-tests-') as tmp:
         compare(f'{fixture.name}:late-syntax-error', data + b'{"bad":\n')
         compare(f'{fixture.name}:late-duplicate', data + data.splitlines(keepends=True)[1])
         compare(f'{fixture.name}:late-meta', data + data.splitlines(keepends=True)[0])
+    mutual = HERE.parent / 'tools/lean-template-import/tests'
+    for name in ('MutualInductives', 'MutualNonrecursive', 'MutualBelow', 'MutualRecursorEquations', 'NestedMutual'):
+        data = (mutual / (name + '.ndjson')).read_bytes()
+        compare('mutual/' + name, data, ('--bisect', '--explain'))
+        compare('mutual/' + name + ':late-syntax-error', data + b'{"bad":\n')
+        compare('mutual/' + name + ':late-duplicate', data + data.splitlines(keepends=True)[1])
+        compare('mutual/' + name + ':late-meta', data + data.splitlines(keepends=True)[0])
     direct = (HERE / 'fixtures/lean/DirectImport.ndjson').read_bytes()
     compare('in-place checked output', direct, ('--explain',), in_place=True)
     compare('in-place reprint', direct, ('--reprint',), in_place=True)

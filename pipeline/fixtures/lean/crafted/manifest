@@ -5,7 +5,9 @@
 # (record_dep_proj, ctor_param_*).  One line per file:
 #   NAME EXIT VERDICT
 # EXIT is the expected exit code of checker.exe, VERDICT its verdict word.
-# Upstream gave the same exit code on every hand-written file.  The diff_2_*
+# The mutual fixture is malformed (duplicate family, no recursors): native
+# mutual validation now rejects it (1), instead of declining unsupported input (2).
+# Upstream originally gave the same exit code on every hand-written file. The diff_2_*
 # files set a boolean field (isUnsafe) to an integer: upstream ignored the
 # field and accepted (0), the port's parser rejects the schema (2).
 # record_dep_proj and ctor_param_* are lean4export 3.1 exports (Lean 4.33.1) of
@@ -76,7 +78,7 @@ dup_rec_name_reserved 1 REJECT
 field_count 1 REJECT
 letE 0 ACCEPT
 mdata 0 ACCEPT
-mutual 2 DECLINED
+mutual 1 REJECT
 # Binary literal payloads remain compact; the same 100000 fixture also
 # exercises the complete CLI with a 1 MB stack in run_tests.sh.
 natVal_100000 0 ACCEPT

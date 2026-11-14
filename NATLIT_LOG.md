@@ -1031,3 +1031,99 @@ passed all 57 bitwise controls. Final independent kernel checking passed for
 45 modules; the 165-reference assumptions audit found no additional assumptions.
 All 24 original branch commits remain in order above fully-annotated-syntax
 `e8145d01ce7d50a209d15232060c60c3ba3e37ce`.
+
+
+## Production mutual import integration (2026-11-14)
+
+Integrated the validated mutual adapter through `LeanImport`, `ImportUnified`
+and the normal fused `LeanStream` reader. Family lookup now selects the actual
+mutual member index, with its lookup theorem updated. Supported shared-layout
+blocks become native Template mutual blocks and simultaneous native recursor
+fixpoints; constructors, family inventories, parameter/universe layouts,
+motives/minors and recursor rules are validated, and the ordinary public kernel
+checker checks every emitted declaration. No temporary recursor signature escapes
+as an axiom; generated definitions retain current definition heights and native
+natural-literal support.
+
+The fused parser carries a mutual registry and is proved exactly equal to the
+batch importer, including later syntax/reference errors taking precedence over
+resolution failure. Successful ordinary resolution selects the original importer
+with exactly the same partial result. Existing ordinary admissibility and
+conditional Lean round-trip guarantees are preserved. The extended pipeline
+soundness/exportability proofs use the integrated importer; a general mutual Lean
+read-back/source-translation theorem is not asserted.
+
+The original unmodified CSLib `EvalExpr.below` / `below_1` closure (CSLib
+`990e65a685bed413f43b139db900a36ad5322a10`, Lean 4.34.0, SHA256
+`8236df30bdd7b5c5a9901077323297ce037a08b5a52bde66bf8dc0525544e1eb`)
+now ACCEPTs through the normal public importer in 0.612 seconds and ACCEPTs on raw
+replay. The 2,422,584,798-byte umbrella export was rechecked under a 24 GiB cap:
+it DECLINED `nested mutual source blocks` in 449.282 seconds, peak RSS
+3,812,480 KiB. Its first unsupported block is Lean.Compiler.LCNF Alt/FunDecl/
+Cases/Code with two auxiliary nested recursors. Those nested-mutual layouts remain
+a further translator extension; full CSLib acceptance is not claimed.
+
+The focused runtime suite covers polymorphic two/three-family groups,
+nonrecursive metadata, actual CSLib below, open mutual recursor equations,
+ordinary-input compatibility, malformed inventories/flags/constructors/rules,
+ill-typed recursor rejection, parse-error priority and public raw replay.
+Independent kernel checking passed for all 10 affected import/pipeline
+modules. The 191-reference assumptions audit found no additional assumptions.
+
+The focused suite passed all 23 controls, including a mixed mutual registry and
+an ordinary 4097-bit natural literal, with raw replay. The retained crafted
+`mutual` fixture duplicates a family and omits recursors; its expected verdict is
+now strict REJECT (1), rather than the old unsupported-input DECLINED (2).
+All default runtime regression groups completed with zero failures on the rerun.
+
+Final validation: the normal checker/export executables and full
+`make -C pipeline test` pass, including 343 exact batch/fused streaming comparisons,
+the default arithmetic/worker/entry regression groups, and 447,734 native
+arithmetic differential checks. The separately rerun focused mutual suite passes
+all 23 controls. Independent kernel checks cover 10 affected modules; the
+191-reference assumptions audit reports no added assumptions.
+
+### Container nesting in mutual imports (2026-11-14)
+
+PCUIC's nested positivity criterion is unchanged. The importer now validates
+shared nested counts, the complete primary/container recursor inventory, total
+motive/minor counts and the actual major-premise constructor rules. Auxiliary
+counts come from the supplied inventory before comparing source metadata, so an
+oversized claimed count cannot allocate an oversized helper-name list.
+
+The primary families remain one native mutual fixpoint. Container recursors are
+closed using the existing nested-recursion helper construction inside that
+fixpoint; independently exported helpers reference the completed primary block.
+This preserves the kernel restriction that mutual fixpoint arguments belong to
+one inductive block. It avoids mixing original families with Array/List majors
+in a single recursive group, without weakening the typing or guard interfaces.
+
+The genuine Lean 4.34.0 NestedMutual fixture has two polymorphic primary
+families, three Array/List auxiliaries, five motives and nine minors. Open
+constructor equations for both primary recursors and all three auxiliaries pass
+Lean and the public checker, with public raw-environment replay. The focused
+suite passes 32 positive/negative controls, including malformed inventories,
+incorrect container rules, an ill-typed helper and an oversized nested count;
+its output check also excludes escaped auxiliary signature axioms.
+
+The actual four-family/six-recursor Lean.Compiler.LCNF closure resolves with the
+new registry. Its import reaches the separate unsupported-string-literal path;
+this result does not establish kernel checking of that entire closure. All 13
+mutual groups in the pinned full CSLib export have consistent nested and
+recursor counts, including the 12-primary/9-auxiliary Cutsat group.
+
+The rebuilt main checker/round-trip proofs pass. Independent checking covers ten
+modules; the 191-reference assumptions audit reports no additional assumptions.
+
+Rechecking the same 2,422,584,798-byte umbrella export with the new importer
+reached its 600-second wall limit without a verdict (24-GiB address-space cap,
+memory-backed snapshot). This is a resource limit, not acceptance or rejection;
+the prior early nested-mutual decline no longer short-circuits registry
+resolution. Results and immutable checker metadata are saved externally under
+/home/rocq4lean/cslib-nested-mutual-20261114.
+
+Final validation passed: normal checker/export executables, full `make -C
+pipeline test` (zero runtime failures), 447734 native-arithmetic differential
+checks, 32 focused mutual controls and 347 exact batch/fused streaming
+comparisons. The independently checked ten affected modules and the
+191-reference assumptions audit also pass without added assumptions.

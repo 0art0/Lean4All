@@ -3089,13 +3089,26 @@ Proof.
 Qed.
 
 Lemma idecl_inv g ii mb b : idecl g ii = IOk (mb, b) ->
-  KernameMap.find (inductive_mind ii) g = Some (Env.InductiveDecl mb) /\ hd_i (Env.ind_bodies mb) = IOk b.
+  KernameMap.find (inductive_mind ii) g = Some (Env.InductiveDecl mb) /\
+  (match inductive_ind ii with 0 => hd_i (Env.ind_bodies mb) | j => nth_i (Env.ind_bodies mb) j end) = IOk b.
 Proof.
   unfold idecl, LeanTranslate.lookup. destruct (KernameMap.find (inductive_mind ii) g) as [d|] eqn:hf;
     [|intros h; cbn in h; discriminate h].
   destruct d as [c|mb']; [intros h; cbn in h; discriminate h|]. cbn [ibind].
-  destruct (hd_i (Env.ind_bodies mb')) as [b'| |] eqn:h; cbn [ibind]; try (intros h'; discriminate h').
+  destruct (match inductive_ind ii with 0 => hd_i (Env.ind_bodies mb') | j => nth_i (Env.ind_bodies mb') j end) as [b'| |] eqn:h; cbn [ibind]; try (intros h'; discriminate h').
   intros [= <- <-]. now split.
+Qed.
+
+(** Native mutual blocks must select the actual major-premise member. *)
+Lemma idecl_member_inv g ii mb b : idecl g ii = IOk (mb, b) ->
+ KernameMap.find (inductive_mind ii) g = Some (Env.InductiveDecl mb) /\
+ nth_error (Env.ind_bodies mb) (inductive_ind ii) = Some b.
+Proof.
+ intro h. apply idecl_inv in h as [found selected]. split; [exact found|].
+ destruct (inductive_ind ii) as [|j].
+ - destruct (Env.ind_bodies mb) as [|first rest]; cbn [hd_i] in selected; [discriminate|].
+   inversion selected; reflexivity.
+ - now apply nth_i_nth.
 Qed.
 
 Lemma inv_add_global_rec st k cb : Inv st -> (forall n m, k <> kn n m) ->

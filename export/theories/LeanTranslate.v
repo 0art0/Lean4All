@@ -586,7 +586,11 @@ Definition lookup (g : genv) (k : kername) : ires Env.global_decl :=
 Definition idecl (g : genv) (i : inductive) : ires (Env.mutual_inductive_body * Env.one_inductive_body) :=
   ilet d := lookup g (inductive_mind i) in
   match d with
-  | Env.InductiveDecl m => ilet b := hd_i (Env.ind_bodies m) in IOk (m, b)
+  | Env.InductiveDecl m =>
+    ilet b := match inductive_ind i with
+      | 0 => hd_i (Env.ind_bodies m)
+      | j => nth_i (Env.ind_bodies m) j
+      end in IOk (m, b)
   | _ => IDecline "expected inductive declaration"
   end.
 

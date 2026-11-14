@@ -20,6 +20,9 @@ theories/LeanQuotient.v
 theories/LeanTranslate.v
 theories/LeanNorm.v
 theories/LeanNormProps.v
+theories/LeanMutualNativeFix.v
+theories/LeanMutualTranslate.v
+theories/LeanImport.v
 theories/LeanNormPropsTests.v
 theories/LeanBack.v
 theories/LeanErase.v

@@ -22,8 +22,8 @@
 #      string copies in export/theories/LeanTests.v must not drift from
 #      them), Features.ndjson to a fixpoint, and a Rocq file identically;
 #   6. the crafted Lean exports of fixtures/lean/crafted, against the
-#      verdicts of their manifest (the same exit codes as upstream's OCaml
-#      importer, see the manifest);
+#      verdicts of their manifest (the original differential expectations
+#      plus documented supported-feature updates, see the manifest);
 #   7. --bisect names the failing declaration, an accepted Rocq file is
 #      reported (stderr) as plain, admissible or neither, an accepted Lean
 #      export as admissible (its round trip proved; --explain compares the
@@ -427,6 +427,8 @@ python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checke
 python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py ./checker.exe ||
   fail "verified Boolean arithmetic: real Lean and adversarial bodies"
 
+python3 ../tools/lean-template-import/tests/test_mutual_import.py ./checker.exe ||
+  fail "production mutual-import regression tests"
 python3 ../tools/lean-template-import/tests/test_verified_division.py ./checker.exe ||
   fail "verified division, remainder and right shift: actual Lean, forged bodies and fallbacks"
 

@@ -89,7 +89,7 @@ without retaining the intermediate `list lline`. The parser's multiline-JSON
 and whitespace behavior is preserved. A resolution rejection or refusal is
 remembered while the remaining syntax/references are checked, so a later
 parse error still takes precedence. `import_env_stream_spec` proves equality
-with the original partial importer for every input; `Driver.streamed_main_equiv`
+with the batch importer for every input; `Driver.streamed_main_equiv`
 proves equality of the complete checker outcome. Kernel checking and
 round-trip validation are unchanged.
 
@@ -97,7 +97,7 @@ Resolved expression DAGs, declaration environments and reference-ID sets still
 consume memory. Read-back validation, `--reprint`, and diagnostics can still
 construct parsed files; the change does not bound the memory needed by those
 phases. `make -C pipeline test` includes compact-runtime tests and differential
-checks against the retained original entry point, including errors after a
+checks against the retained batch entry point, including errors after a
 refusal, multiline JSON, and exact output/diagnostic equality.
 
 CSLib memory regression (2026-10-27): the arena export of CSLib
@@ -107,8 +107,8 @@ limit, the original `468296f5c` executable aborted after 48 seconds with
 23.2 GiB peak RSS. The compact incremental reader completed the scan in
 6 minutes 41 seconds with 3.65 GiB peak RSS, returning `DECLINED` for nested
 inductives. `Lean.Syntax` is the first unsupported nested inductive in the
-export. This historical measurement predates nested-eliminator support; the
-full CSLib export has not yet been revalidated with that support. The scan
+export. This historical measurement predates nested-eliminator support; the current
+mutual-import result and remaining limits are described below. The scan
 continued after the refusal to preserve later parse-error precedence. Reproduce the resource limit with:
 
 ```sh
@@ -116,13 +116,53 @@ continued after the refusal to preserve later parse-error precedence. Reproduce 
  /usr/bin/time -v pipeline/checker.exe --lean cslib.ndjson)
 ```
 
+### Mutual inductive input
+
+The public `--lean` importer accepts supported Lean mutual blocks, including
+CSLib's generated `EvalExpr.below` / `below_1` pair. It validates family and
+constructor inventories, shared parameters/universes, recursor motives, minors
+and rules; then emits a native Template mutual block and simultaneous native
+recursor definitions. Member lookup uses the actual family index. Every emitted
+declaration passes the same public kernel checker; recursor signatures are never
+left as axioms.
+
+The fused reader resolves mutual registries without retaining all parsed records,
+and is proved equal to batch import, including syntax/reference error precedence.
+Inputs successfully resolved by the ordinary importer select the original
+translator, preserving its existing conditional round-trip guarantees. General
+source-translation and Lean read-back correctness for mutual blocks remain outside
+that proved fragment; `--explain`/`--back` therefore do not claim a mutual Lean
+round trip. Unsafe members, incompatible shared layouts and malformed inventories
+are rejected or declined. Container-style nesting across mutual families is
+supported: auxiliary recursors are validated against the actual container
+declarations and closed inside the primary mutual fixpoint, preserving the
+kernel’s same-block restriction on recursive arguments.
+
+`test_mutual_import.py` exercises two/three-member and polymorphic blocks,
+nonrecursive metadata, nested polymorphic Array/List families, the original
+CSLib closure, open recursor equations, malformed inputs and public
+raw-environment replay. `pipeline/test_streaming.py`
+compares batch and fused verdicts, diagnostics and output on those fixtures and
+late parse/reference failures.
+
+The `MutualBelow.ndjson` fixture is the unmodified dependency closure of
+`Cslib.Mech.FunCallEval.EvalExpr.below` from CSLib
+`990e65a685bed413f43b139db900a36ad5322a10`, Lean 4.34.0 (SHA256
+`8236df30bdd7b5c5a9901077323297ce037a08b5a52bde66bf8dc0525544e1eb`).
+It passes normal import/checking and raw replay. The resolver also accepts the
+four-family nested `Lean.Compiler.LCNF` block with its two container auxiliaries.
+Its dependency closure reaches the separate unsupported string-literal case,
+so this does not establish full CSLib acceptance. `NestedMutual.lean` supplies
+an independently exported example with five motives, three container auxiliaries,
+and open computation equations checked by both Lean and the public checker.
+
 Verdicts (stdout) and exit codes:
 
 | exit | verdict | meaning |
 |---|---|---|
 | 0 | `ACCEPT` | the checker accepts the imported environment |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
-| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual inductive blocks, unsupported nested universe telescopes, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
+| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: unsupported shared layouts or nested universe telescopes, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
 | 3 | usage | a bad command line |
 
@@ -550,7 +590,7 @@ the same extracted checker, side by side on every input:
   exports now in `pipeline/fixtures/lean/crafted` (natural literals, string
   literals, `mdata`, `imax`/`max`, unbound universes, odd names, `letE`,
   unexported and cyclic references, universe arity, 12/13 universes, axioms,
-  unsafe/partial declarations, opaque, a theorem of a type, mutual blocks, malformed nested groups,
+  unsafe/partial declarations, opaque, a theorem of a type, malformed mutual/nested groups,
   constructor metadata, the reserved `rec` name): the same exit codes (the
   manifest records them), and the same environment whenever both imported,
   except difference 1 above;
