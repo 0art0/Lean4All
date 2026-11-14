@@ -3993,7 +3993,7 @@ Definition mvp_tbl_red_at (c : NestedMvpNorm.mvp_nc) (t t' : term) (j : nat) (b 
   is_nil md.(ind_params) && (subst [H] 0 t0 == t) && closedn 1 t0 && closedu 0 t0 &&
   is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
   isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] t0) &&
-  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  match NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 with
   | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
   | None => false end.
 
@@ -4012,7 +4012,7 @@ Proof. rewrite /mvp_nokb /mvp_ftcert. by move=> ->. Qed.
 
 (** The gate conjunct: every table entry that reduces is checked. *)
 Definition mvp_tbl_okb : bool :=
-  forallb (fun p => match NestedMvpNorm.mvp_nred (lookup_global D) p.2 p.1 with
+  forallb (fun p => match NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) p.2 p.1 with
     | Some t' => mvp_tbl_redb p.2 p.1 t'
     | None => true end) mvp_ftl.
 
@@ -4020,7 +4020,7 @@ Lemma mvp_tbl_okb_nil (hft : mvp_ftl = []) : mvp_tbl_okb.
 Proof. by rewrite /mvp_tbl_okb hft. Qed.
 
 Lemma mvp_tbl_okb_nokb t c t' : mvp_tbl_okb -> mvp_ftcert t = Some c ->
-  NestedMvpNorm.mvp_nred (lookup_global D) c t = Some t' -> mvp_nokb t t'.
+  NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t = Some t' -> mvp_nokb t t'.
 Proof.
   rewrite /mvp_tbl_okb /mvp_nokb /mvp_ftcert. intros hok.
   destruct (find (fun p => p.1 == t) mvp_ftl) as [[t1 c1]|] eqn:hf; [|discriminate].
@@ -4034,7 +4034,7 @@ Lemma mvp_tbl_redb_inv c t t' : mvp_tbl_redb c t t' = true ->
     t = subst [mvp_hole_ref 0 j] 0 t0 /\ t' = subst [mvp_hole_ref 0 j] 0 t0' /\
     closedn 1 t0 /\ closedu 0 t0 /\ closedu 0 t0' /\ b.(ind_indices) = [] /\ mvp_sort_free b.(ind_sort) /\
     (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free [mvp_hole_decl b.(ind_sort)] t0 = Some T) /\
-    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+    NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 = Some t0'.
 Proof.
   rewrite /mvp_tbl_redb. intros h.
   have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
@@ -4048,7 +4048,7 @@ Proof.
   destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
   move: hj. rewrite /mvp_tbl_red_at. set (t0 := mvp_habs _ 0 t).
   destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
-  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  destruct (NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
   move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [hp e] c1] c2] hi] hs] _] /andP [e' c3]].
   apply eqb_eq in e. apply eqb_eq in e'. exists j, b, t0, t0'. repeat split; try assumption.
   - by destruct (ind_params md).
@@ -4123,7 +4123,7 @@ Definition mvp_tbl_dred_at (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : t
   is_nil b.(ind_indices) && mvp_sort_free b.(ind_sort) &&
   mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γd &&
   isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free (Γd ,, mvp_hole_decl b.(ind_sort)) t0) &&
-  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  match NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 with
   | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
   | None => false end.
 
@@ -4147,7 +4147,7 @@ Definition mvp_tbl_dpred_at (Dl : list term) (c : NestedMvpNorm.mvp_nc) (t t' : 
   forallb is_assumption md.(ind_params) && forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) &&
   mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] Γd &&
   isSome (mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free (Γd ,, mvp_hole_decl b.(ind_sort)) t0) &&
-  match NestedMvpNorm.mvp_nred (lookup_global D) c t0 with
+  match NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 with
   | Some t0' => (subst [H] 0 t0' == t') && closedu 0 t0'
   | None => false end.
 
@@ -4164,7 +4164,7 @@ Lemma mvp_tbl_dpredb_inv Dl c t t' : mvp_tbl_dpredb Dl c t t' = true ->
     mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (md.(ind_params) ,,, mvp_dctx (mvp_dpre Dl)) /\
     (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free
        ((md.(ind_params) ,,, mvp_dctx (mvp_dpre Dl)) ,, mvp_hole_decl b.(ind_sort)) t0 = Some T) /\
-    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+    NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 = Some t0'.
 Proof.
   rewrite /mvp_tbl_dpredb. intros h.
   have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
@@ -4178,7 +4178,7 @@ Proof.
   destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
   move: hj. rewrite /mvp_tbl_dpred_at. set (t0 := mvp_habs _ 0 t).
   destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
-  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  destruct (NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
   move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hl e] c2] hi] hs] ha] hcu] hw] _] /andP [e' c3]].
   apply eqb_eq in e. apply eqb_eq in e'. apply eqb_eq in hl. exists j, b, t0, t0'. repeat split; try assumption.
   - by rewrite e.
@@ -4228,7 +4228,7 @@ Lemma mvp_tbl_dredb_inv Dl c t t' : mvp_tbl_dredb Dl c t t' = true ->
     mvp_wfctx_l (lookup_global D) mvp_mono_inst mvp_sort_free [] (mvp_dctx (mvp_dpre Dl)) /\
     (exists T, mvp_infer_xa (lookup_global D) mvp_mono_inst mvp_sort_free
        (mvp_dctx (mvp_dpre Dl) ,, mvp_hole_decl b.(ind_sort)) t0 = Some T) /\
-    NestedMvpNorm.mvp_nred (lookup_global D) c t0 = Some t0'.
+    NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global D) c t0 = Some t0'.
 Proof.
   rewrite /mvp_tbl_dredb. intros h.
   have [j _ hj] : { j : nat & In j (seq 0 #|md.(ind_bodies)|) & (match nth_error md.(ind_bodies) j with
@@ -4242,7 +4242,7 @@ Proof.
   destruct (nth_error md.(ind_bodies) j) as [b|] eqn:hb; [|discriminate].
   move: hj. rewrite /mvp_tbl_dred_at. set (t0 := mvp_habs _ 0 t).
   destruct (mvp_infer_xa _ _ _ _ t0) as [T|] eqn:hT; [|by rewrite !andb_false_r andb_false_l].
-  destruct (NestedMvpNorm.mvp_nred _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
+  destruct (NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) _ c t0) as [t0'|] eqn:hr; [|by rewrite andb_false_r].
   move/andP => [/andP [/andP [/andP [/andP [/andP [/andP [hp e] c2] hi] hs] hw] _] /andP [e' c3]].
   apply eqb_eq in e. apply eqb_eq in e'. exists j, b, t0, t0'. repeat split; try assumption.
   - by destruct (ind_params md).
@@ -5538,7 +5538,7 @@ Definition mvp_tbl_fieldb (Dl : list term) (X : term) : bool :=
   | Some _ => true
   | None =>
     match mvp_ftcert X with
-    | Some c => match NestedMvpNorm.mvp_nred (lookup_global Σ) c X with
+    | Some c => match NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) (lookup_global Σ) c X with
                 | Some t' => mvp_nokdb Σ target md Dl X t'
                 | None => true end
     | None => true
@@ -5561,7 +5561,7 @@ Lemma mvp_tbl_fieldb_of_okb Dl X : mvp_tbl_okb Σ target md -> mvp_tbl_fieldb Dl
 Proof.
   intros hok. rewrite /mvp_tbl_fieldb. destruct (mvp_beta target X); [done|].
   destruct (mvp_ftcert X) as [c|] eqn:hc; [|done].
-  destruct (NestedMvpNorm.mvp_nred _ c X) as [t'|] eqn:hr; [|done].
+  destruct (NestedMvpNorm.mvp_nred (nfl := mvp_ft_nfl) _ c X) as [t'|] eqn:hr; [|done].
   exact (mvp_nokdb_of_nokb _ _ _ _ _ _ (mvp_tbl_okb_nokb _ _ _ _ _ _ hok hc hr)).
 Qed.
 

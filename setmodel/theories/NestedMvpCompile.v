@@ -542,8 +542,13 @@ Proof. now destruct d. Qed.
     that it can be threaded like the oracle [mvp_orc]; the global instance
     is the EMPTY table, at which the compiler is convertible to the run 15
     compiler ([mvp_copy_field_m_nil]); every gate arm before run 16 uses it. *)
-Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) }.
-#[global] Instance mvp_ft_nil : mvp_ftab | 100 := {| mvp_ftl := [] |}.
+Class mvp_ftab := { mvp_ftl : list (term × mvp_nc) ; mvp_ftx : bool }.
+#[global] Instance mvp_ft_nil : mvp_ftab | 100 := {| mvp_ftl := [] ; mvp_ftx := false |}.
+
+(** Run 23 (ruling 1b): the table also carries the mode flag of the
+    normalisation step [nc_iirr]; every table built before run 23 has it
+    off, so its replay is unchanged ([mvp_nred_iirr_off]). *)
+Definition mvp_ft_nfl {ft : mvp_ftab} : mvp_nfl := {| mvp_nirr := mvp_ftx |}.
 
 (** Run 19 (coordinator ruling 1): the mode switch of the run 18 arms (the
     parameter-open hole arm [mvp_hole_arg_p_mb] and the table replay under
@@ -2783,7 +2788,7 @@ Definition mvp_fix_red (t : term) : term :=
   | Some t' => t'
   | None =>
     match mvp_ftcert t with
-    | Some c => match mvp_nred (lookup_global Σ) c t with Some t' => t' | None => t end
+    | Some c => match mvp_nred (nfl := mvp_ft_nfl) (lookup_global Σ) c t with Some t' => t' | None => t end
     | None => t
     end
   end.

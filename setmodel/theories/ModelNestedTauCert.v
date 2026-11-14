@@ -146,7 +146,7 @@ Proof.
   - intros _. rw /mvp_fix_red. rw hw /=. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
     + rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec (hbg t' eq_refl) eb eqb_refl /=.
       by rewrite orb_true_r.
-    + destruct (mvp_ftcert _) as [c|] eqn:ec'; [destruct (NestedMvpNorm.mvp_nred _ c _) as [t'|] eqn:er|].
+    + destruct (mvp_ftcert _) as [c|] eqn:ec'; [destruct (NestedMvpNorm.mvp_nred (nfl := NestedMvpCompile.mvp_ft_nfl) _ c _) as [t'|] eqn:er|].
       * rw ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target /tau_spec.
         move: htf. rewrite /mvp_tbl_fieldb eb ec' er => htf.
         by rewrite htf !orb_true_r.

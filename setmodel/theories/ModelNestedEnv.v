@@ -1638,7 +1638,12 @@ Qed.
     the block compiled with it, plus the replay conjunct [mvp_tbl_okb].
     The run 15 gate and interpretation are kept as [mvp_env_okb_n_r15] and
     [genv_checked_n_r15]. *)
-Definition mvp_ft_of : NestedMvpCompile.mvp_ftab := {| NestedMvpCompile.mvp_ftl := ncs |}.
+(* Run 23 (ruling 1b): the table's [nc_iirr] flag is the oracle's FAS flag
+   [mvp_fasb], false in every oracle record before run 23 (so every arm
+   keeps its replay), true only at [mvp_orc_fas], i.e. in the [_n] arm
+   [mvp_nested_f_okb]. *)
+Definition mvp_ft_of : NestedMvpCompile.mvp_ftab :=
+  {| NestedMvpCompile.mvp_ftl := ncs ; NestedMvpCompile.mvp_ftx := @NestedMvpInfer.mvp_fasb orc |}.
 
 (** Run 17 (M3a): the replay conjunct is the per-field [mvp_tbl_fok]
     (replay under the closed earlier-field domains); the run 16 arm is kept
@@ -1848,27 +1853,27 @@ Fixpoint genv_checked_n_r20 (decls : global_declarations) : genv :=
     else genv_zeta_step g rest kn md
   end.
 
-Fixpoint mvp_env_okb_n (decls : global_declarations) : bool :=
+Fixpoint mvp_env_okb_n_r22 (decls : global_declarations) : bool :=
   match decls with
   | [] => true
-  | (_, ConstantDecl _) :: rest => mvp_env_okb_n rest
+  | (_, ConstantDecl _) :: rest => mvp_env_okb_n_r22 rest
   | (kn, InductiveDecl md) :: rest =>
     (mvp_block_okb_n_r15 rest kn md || mvp_nested_tbl_okb rest kn md ||
      mvp_nested_cap_x_okb rest kn md || mvp_nested_tbl_x_okb rest kn md ||
-     mvp_nested_zeta_okb rest kn md || mvp_nested_k_okb rest kn md) && mvp_env_okb_n rest
+     mvp_nested_zeta_okb rest kn md || mvp_nested_k_okb rest kn md) && mvp_env_okb_n_r22 rest
   end.
 
 (** The interpretation: the run 18 one at a block the run 18 arms accept
     (tested first, so these blocks keep their model), [genv_block_step] (the
     one of [genv_checked]) at a block of the new capture arm, the table
     model otherwise. *)
-Fixpoint genv_checked_n (decls : global_declarations) : genv :=
+Fixpoint genv_checked_n_r22 (decls : global_declarations) : genv :=
   match decls with
   | [] => genv_of []
   | (kn, ConstantDecl cb) :: rest =>
-    let g := genv_checked_n rest in mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)
+    let g := genv_checked_n_r22 rest in mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)
   | (kn, InductiveDecl md) :: rest =>
-    let g := genv_checked_n rest in
+    let g := genv_checked_n_r22 rest in
     if mvp_block_okb_n_r15 rest kn md then genv_block_n_r15 g rest kn md
     else if mvp_nested_tbl_okb rest kn md then genv_tbl_step g rest kn md
     else if mvp_nested_cap_x_okb rest kn md then genv_block_step g rest kn md
@@ -1878,13 +1883,13 @@ Fixpoint genv_checked_n (decls : global_declarations) : genv :=
   end.
 
 (** Run 21: old implies new, and previous targets keep their model. *)
-Lemma mvp_env_okb_n_of_r20 decls : mvp_env_okb_n_r20 decls -> mvp_env_okb_n decls.
+Lemma mvp_env_okb_n_r22_of_r20 decls : mvp_env_okb_n_r20 decls -> mvp_env_okb_n_r22 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
   move=> /andP [h1 h2]. rewrite (IH h2) andb_true_r. by rewrite h1.
 Qed.
 
-Lemma genv_checked_n_r20_eq decls : mvp_env_okb_n_r20 decls -> genv_checked_n decls = genv_checked_n_r20 decls.
+Lemma genv_checked_n_r22_r20_eq decls : mvp_env_okb_n_r20 decls -> genv_checked_n_r22 decls = genv_checked_n_r20 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
   - cbn. intros h. now rewrite (IH h).
@@ -1896,13 +1901,13 @@ Proof.
 Qed.
 
 (** Run 20: old implies new, and previous targets keep their model. *)
-Lemma mvp_env_okb_n_of_r19 decls : mvp_env_okb_n_r19 decls -> mvp_env_okb_n decls.
+Lemma mvp_env_okb_n_r22_of_r19 decls : mvp_env_okb_n_r19 decls -> mvp_env_okb_n_r22 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
   move=> /andP [h1 h2]. rw (IH h2) andb_true_r. by rw h1.
 Qed.
 
-Lemma genv_checked_n_r19_eq decls : mvp_env_okb_n_r19 decls -> genv_checked_n decls = genv_checked_n_r19 decls.
+Lemma genv_checked_n_r22_r19_eq decls : mvp_env_okb_n_r19 decls -> genv_checked_n_r22 decls = genv_checked_n_r19 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
   - cbn. intros h. now rw (IH h).
@@ -1912,7 +1917,7 @@ Proof.
     destruct (mvp_nested_cap_x_okb rest kn md); [reflexivity|]. cbn in h1. now rw h1.
 Qed.
 
-Lemma mvp_env_okb_n_of_r18 decls : mvp_env_okb_n_r18 decls -> mvp_env_okb_n decls.
+Lemma mvp_env_okb_n_r22_of_r18 decls : mvp_env_okb_n_r18 decls -> mvp_env_okb_n_r22 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
   move=> /andP [h1 h2]. rw (IH h2) andb_true_r. move/orP: h1 => [->|->]; [reflexivity|by rw orb_true_r].
@@ -1920,7 +1925,7 @@ Qed.
 
 (** Previous targets unchanged: on an environment the run 18 gate accepts,
     the interpretation is the run 18 one. *)
-Lemma genv_checked_n_r18_eq decls : mvp_env_okb_n_r18 decls -> genv_checked_n decls = genv_checked_n_r18 decls.
+Lemma genv_checked_n_r22_r18_eq decls : mvp_env_okb_n_r18 decls -> genv_checked_n_r22 decls = genv_checked_n_r18 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
   - cbn. intros h. now rw (IH h).
@@ -1928,8 +1933,8 @@ Proof.
     destruct (mvp_block_okb_n_r15 rest kn md); [reflexivity|]. cbn in h1. now rw h1.
 Qed.
 
-Lemma mvp_env_okb_n_of_r16 decls : mvp_env_okb_n_r16 decls -> mvp_env_okb_n decls.
-Proof. intros h. exact (mvp_env_okb_n_of_r18 _ (mvp_env_okb_n_r18_of_r16 _ h)). Qed.
+Lemma mvp_env_okb_n_r22_of_r16 decls : mvp_env_okb_n_r16 decls -> mvp_env_okb_n_r22 decls.
+Proof. intros h. exact (mvp_env_okb_n_r22_of_r18 _ (mvp_env_okb_n_r18_of_r16 _ h)). Qed.
 
 Lemma mvp_env_okb_n_r18_of_r15 decls : mvp_env_okb_n_r15 decls -> mvp_env_okb_n_r18 decls.
 Proof.
@@ -1937,8 +1942,8 @@ Proof.
   move=> /andP [h1 h2]. rw /mvp_block_okb_n_r15 h1 (IH h2). reflexivity.
 Qed.
 
-Lemma mvp_env_okb_n_of_r15 decls : mvp_env_okb_n_r15 decls -> mvp_env_okb_n decls.
-Proof. intros h. exact (mvp_env_okb_n_of_r18 _ (mvp_env_okb_n_r18_of_r15 _ h)). Qed.
+Lemma mvp_env_okb_n_r22_of_r15 decls : mvp_env_okb_n_r15 decls -> mvp_env_okb_n_r22 decls.
+Proof. intros h. exact (mvp_env_okb_n_r22_of_r18 _ (mvp_env_okb_n_r18_of_r15 _ h)). Qed.
 
 Lemma genv_checked_n_r18_r15_eq decls : mvp_env_okb_n_r15 decls -> genv_checked_n_r18 decls = genv_checked_n_r15 decls.
 Proof.
@@ -1947,21 +1952,21 @@ Proof.
   - cbn. move=> /andP [h1 h2]. rw (IH h2) /mvp_block_okb_n_r15 h1. reflexivity.
 Qed.
 
-Lemma genv_checked_n_r15_eq decls : mvp_env_okb_n_r15 decls -> genv_checked_n decls = genv_checked_n_r15 decls.
+Lemma genv_checked_n_r22_r15_eq decls : mvp_env_okb_n_r15 decls -> genv_checked_n_r22 decls = genv_checked_n_r15 decls.
 Proof.
-  intros h. rw (genv_checked_n_r18_eq _ (mvp_env_okb_n_r18_of_r15 _ h)). exact (genv_checked_n_r18_r15_eq _ h).
+  intros h. rw (genv_checked_n_r22_r18_eq _ (mvp_env_okb_n_r18_of_r15 _ h)). exact (genv_checked_n_r18_r15_eq _ h).
 Qed.
 
-Lemma mvp_env_okb_n_of_r12 decls : mvp_env_okb_n_r12 decls -> mvp_env_okb_n decls.
-Proof. intros h. exact (mvp_env_okb_n_of_r15 _ (mvp_env_okb_n_r15_of_r12 _ h)). Qed.
+Lemma mvp_env_okb_n_r22_of_r12 decls : mvp_env_okb_n_r12 decls -> mvp_env_okb_n_r22 decls.
+Proof. intros h. exact (mvp_env_okb_n_r22_of_r15 _ (mvp_env_okb_n_r15_of_r12 _ h)). Qed.
 
-Lemma mvp_env_okb_n_of_x_r18 decls : mvp_env_okb_x_r18 (orc := orc) decls -> mvp_env_okb_n decls.
-Proof. intros h. exact (mvp_env_okb_n_of_r15 _ (mvp_env_okb_n_r15_of_x _ h)). Qed.
+Lemma mvp_env_okb_n_r22_of_x_r18 decls : mvp_env_okb_x_r18 (orc := orc) decls -> mvp_env_okb_n_r22 decls.
+Proof. intros h. exact (mvp_env_okb_n_r22_of_r15 _ (mvp_env_okb_n_r15_of_x _ h)). Qed.
 
 (** Everything accepted by [mvp_env_okb_x], at the same inputs, is accepted
     by the normalizing gate: the four run 18 alternatives through
     [mvp_block_okb_x], the fifth through [mvp_nested_cap_x_okb]. *)
-Lemma mvp_env_okb_n_of_x decls : mvp_env_okb_x (orc := orc) decls -> mvp_env_okb_n decls.
+Lemma mvp_env_okb_n_r22_of_x decls : mvp_env_okb_x (orc := orc) decls -> mvp_env_okb_n_r22 decls.
 Proof.
   induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
   rw /mvp_block_okb_n_r15 /mvp_block_okb_x /mvp_nested_cap_x_okb.
@@ -1969,20 +1974,20 @@ Proof.
   move/orP: h1 => [h1|h1]; [by rw h1|by rw h1 !orb_true_r].
 Qed.
 
-Lemma mvp_env_okb_n_of decls : mvp_env_okb decls -> mvp_env_okb_n decls.
-Proof. intros h. exact (mvp_env_okb_n_of_r15 _ (mvp_env_okb_n_r15_of _ h)). Qed.
+Lemma mvp_env_okb_n_r22_of decls : mvp_env_okb decls -> mvp_env_okb_n_r22 decls.
+Proof. intros h. exact (mvp_env_okb_n_r22_of_r15 _ (mvp_env_okb_n_r15_of _ h)). Qed.
 
-Lemma genv_checked_n_r12_eq decls : mvp_env_okb_n_r12 decls -> genv_checked_n decls = genv_checked_n_r12 decls.
+Lemma genv_checked_n_r22_r12_eq decls : mvp_env_okb_n_r12 decls -> genv_checked_n_r22 decls = genv_checked_n_r12 decls.
 Proof.
-  intros h. rw (genv_checked_n_r15_eq _ (mvp_env_okb_n_r15_of_r12 _ h)). exact (genv_checked_n_r15_r12_eq _ h).
+  intros h. rw (genv_checked_n_r22_r15_eq _ (mvp_env_okb_n_r15_of_r12 _ h)). exact (genv_checked_n_r15_r12_eq _ h).
 Qed.
 
 (** Run 19: restated at the run 18 extended gate (deviation: a block that
     only the fifth alternative of [mvp_env_okb_x] accepts and that the run
     18 table arm also accepts keeps its run 18 model [genv_tbl_step]). *)
-Lemma genv_checked_n_x decls : mvp_env_okb_x_r18 (orc := orc) decls -> genv_checked_n decls = genv_checked decls.
+Lemma genv_checked_n_r22_x decls : mvp_env_okb_x_r18 (orc := orc) decls -> genv_checked_n_r22 decls = genv_checked decls.
 Proof.
-  intros h. rw (genv_checked_n_r15_eq _ (mvp_env_okb_n_r15_of_x _ h)). exact (genv_checked_n_r15_x _ h).
+  intros h. rw (genv_checked_n_r22_r15_eq _ (mvp_env_okb_n_r15_of_x _ h)). exact (genv_checked_n_r15_x _ h).
 Qed.
 
 (** Run 19: the capture gate at [orc], at any setting of the run 18 arms,
@@ -2096,13 +2101,70 @@ Proof.
                hu hrest hfresh IH hud hon hz hnc clo htbl hck).
 Qed.
 
-Theorem nested_env_model_n {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+(** Run 23: the six run 22 alternatives at a block, and their
+    interpretation (the block case of [genv_checked_n_r22]). *)
+Definition mvp_block_okb_n_r22 (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  mvp_block_okb_n_r15 rest kn md || mvp_nested_tbl_okb rest kn md ||
+  mvp_nested_cap_x_okb rest kn md || mvp_nested_tbl_x_okb rest kn md ||
+  mvp_nested_zeta_okb rest kn md || mvp_nested_k_okb rest kn md.
+
+Definition genv_block_n_r22 (g : genv) (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : genv :=
+  if mvp_block_okb_n_r15 rest kn md then genv_block_n_r15 g rest kn md
+  else if mvp_nested_tbl_okb rest kn md then genv_tbl_step g rest kn md
+  else if mvp_nested_cap_x_okb rest kn md then genv_block_step g rest kn md
+  else if mvp_nested_tbl_x_okb rest kn md then genv_tbl_step g rest kn md
+  else if mvp_nested_zeta_okb rest kn md then genv_zeta_step g rest kn md
+  else genv_k_step g rest kn md.
+
+(** Run 23: the block case of [nested_env_model_n_r22], as a lemma. *)
+Lemma nested_block_n_r22 {cf : checker_flags} univs rest kn md (g : genv) {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+  on_global_univs univs -> on_global_decls (lift_typing typing) univs Retroknowledge.empty rest ->
+  fresh_global kn rest ->
+  realized_env_model (mk_global_env univs rest Retroknowledge.empty) g ->
+  on_udecl univs md.(ind_universes) ->
+  on_inductive (lift_typing typing) (mk_global_env univs rest Retroknowledge.empty, md.(ind_universes)) kn md ->
+  mvp_block_okb_n_r22 rest kn md ->
+  realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: rest) Retroknowledge.empty) (genv_block_n_r22 g rest kn md).
+Proof.
+  intros hu hrest hfresh IH hud hon hblk. rewrite /genv_block_n_r22. rewrite /mvp_block_okb_n_r22 in hblk.
+  have wfr : wf (mk_global_env univs rest Retroknowledge.empty) by (split; [exact (MRSquash.box hu)|exact hrest]).
+  destruct (mvp_block_okb_n_r15 rest kn md) eqn:hr.
+  + exact (nested_block_n_r15 univs rest kn md _ hu hrest wfr hfresh IH hud hon hr).
+  + cbn in hblk. destruct (mvp_nested_tbl_okb rest kn md) eqn:ht.
+    * move: ht. rw /mvp_nested_tbl_okb. move=> /andP [htbl hck].
+      exact (nested_tau_cons_checked (hxf := NestedMvpIContainer.mvp_hx_off) (orc := orc) (ft := mvp_ft_of) (hup := hup)
+               univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon htbl hck).
+    * cbn in hblk. destruct (mvp_nested_cap_x_okb rest kn md) eqn:hc.
+      { exact (nested_block_step_cap NestedMvpIContainer.mvp_hx_on univs rest kn md _ eq_refl wfr hfresh IH hud hon hc). }
+      cbn in hblk. destruct (mvp_nested_tbl_x_okb rest kn md) eqn:htx.
+      { move: htx. rw /mvp_nested_tbl_x_okb. move=> /andP [htbl hck].
+        exact (nested_tau_cons_checked (orc := orc) (ft := mvp_ft_of) (hup := hup) (hxf := NestedMvpIContainer.mvp_hx_on)
+                 univs Retroknowledge.empty rest kn md _ wfr hfresh IH hud hon htbl hck). }
+      cbn in hblk. destruct (mvp_nested_zeta_okb rest kn md) eqn:hze; cycle 1.
+      { cbn in hblk. exact (nested_k_step univs rest kn md _ hu hrest hfresh IH hud hon hblk). }
+      move: hze. rw /mvp_nested_zeta_okb /genv_zeta_step.
+      move=> /andP [/andP [_ hnc] hz'].
+      destruct (mvp_zeta_block kn md) as [md'|] eqn:hz; [|discriminate].
+      move/andP: hz' => [clo hck].
+      destruct (mvp_nested_cap_x_okb rest kn md') eqn:hcx.
+      { exact (nested_zeta_cons_checked mvp_ft_nil NestedMvpIContainer.mvp_hx_on univs Retroknowledge.empty rest kn md md' _
+                 hu hrest hfresh IH hud hon hz hnc clo (mvp_tbl_fok_nil _ _ _ _ eq_refl) hcx). }
+      cbn in hck. destruct (mvp_nested_tbl_okb rest kn md') eqn:ht'.
+      { move/andP: ht' => [htbl hc2].
+        exact (nested_zeta_cons_checked mvp_ft_of NestedMvpIContainer.mvp_hx_off univs Retroknowledge.empty rest kn md md' _
+                 hu hrest hfresh IH hud hon hz hnc clo htbl hc2). }
+      cbn in hck. move/andP: hck => [htbl hc2].
+      exact (nested_zeta_cons_checked mvp_ft_of NestedMvpIContainer.mvp_hx_on univs Retroknowledge.empty rest kn md md' _
+               hu hrest hfresh IH hud hon hz hnc clo htbl hc2).
+Qed.
+
+Theorem nested_env_model_n_r22 {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   retro = Retroknowledge.empty ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
   axiom_free (mk_global_env univs decls retro) ->
-  mvp_env_okb_n decls ->
-  realized_env_model (mk_global_env univs decls retro) (genv_checked_n decls).
+  mvp_env_okb_n_r22 decls ->
+  realized_env_model (mk_global_env univs decls retro) (genv_checked_n_r22 decls).
 Proof.
   intros -> hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros haf hok.
   { apply ordinary_realized_environment. constructor; try reflexivity; intros *; intros hc; exfalso;
@@ -2112,7 +2174,7 @@ Proof.
   pose proof (Forall_inv haf) as haf0. pose proof (Forall_inv_tail haf) as haf1. clear haf.
   pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
   pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon, haf0.
-  destruct d as [cb|md]; cbn [mvp_env_okb_n genv_checked_n snoc] in hok |- *.
+  destruct d as [cb|md]; cbn [mvp_env_okb_n_r22 genv_checked_n_r22 snoc] in hok |- *.
   - specialize (IH haf1 hok).
     apply (G.realized_cons_const univs Retroknowledge.empty kn cb rest _ _ wfr eq_refl hfresh IH).
     unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
@@ -2160,18 +2222,127 @@ Proof.
 Qed.
 
 (** Run 17: the run 16 statement, kept by name (same interpretation). *)
-Theorem nested_env_model_n_r16 {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+Theorem nested_env_model_n_r22_r16 {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
   retro = Retroknowledge.empty ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
   axiom_free (mk_global_env univs decls retro) ->
   mvp_env_okb_n_r16 decls ->
-  realized_env_model (mk_global_env univs decls retro) (genv_checked_n decls).
+  realized_env_model (mk_global_env univs decls retro) (genv_checked_n_r22 decls).
 Proof.
-  intros e hu hd haf hok. exact (nested_env_model_n (hup := hup) univs retro decls e hu hd haf (mvp_env_okb_n_of_r16 _ hok)).
+  intros e hu hd haf hok. exact (nested_env_model_n_r22 (hup := hup) univs retro decls e hu hd haf (mvp_env_okb_n_r22_of_r16 _ hok)).
 Qed.
 
 End Normalizing.
+
+(** * Run 23: the [conv_up_Ind] arm
+
+    The open key argument arm of run 21 ([mvp_nested_k_okb]) run at the
+    oracle [mvp_orc_fas orc]: the same lift oracle and table, with the
+    conversion case [mvp_cv_upind] (FAS rule [conv_up_Ind]) on.  Added last:
+    a block any run 22 alternative accepts keeps its run 22 model. *)
+Section NormalizingR23.
+Context {orc : NestedMvpInfer.mvp_orc} (ncs : list (term × mvp_nc)).
+
+Definition mvp_nested_f_okb (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  mvp_nested_k_okb (orc := NestedMvpInfer.mvp_orc_fas orc) ncs rest kn md.
+
+Definition genv_f_step (g : genv) (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : genv :=
+  genv_k_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs g rest kn md.
+
+Fixpoint mvp_env_okb_n (decls : global_declarations) : bool :=
+  match decls with
+  | [] => true
+  | (_, ConstantDecl _) :: rest => mvp_env_okb_n rest
+  | (kn, InductiveDecl md) :: rest =>
+    (mvp_block_okb_n_r22 (orc := orc) ncs rest kn md || mvp_nested_f_okb rest kn md) && mvp_env_okb_n rest
+  end.
+
+Fixpoint genv_checked_n (decls : global_declarations) : genv :=
+  match decls with
+  | [] => genv_of []
+  | (kn, ConstantDecl cb) :: rest =>
+    let g := genv_checked_n rest in mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)
+  | (kn, InductiveDecl md) :: rest =>
+    let g := genv_checked_n rest in
+    if mvp_block_okb_n_r22 (orc := orc) ncs rest kn md then genv_block_n_r22 (orc := orc) ncs g rest kn md
+    else genv_f_step g rest kn md
+  end.
+
+(** Old implies new, and previous targets keep their model. *)
+Lemma mvp_env_okb_n_of_r22 decls : mvp_env_okb_n_r22 (orc := orc) ncs decls -> mvp_env_okb_n decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
+  move=> /andP [h1 h2]. rewrite (IH h2) andb_true_r.
+  by rewrite /mvp_block_okb_n_r22 h1.
+Qed.
+
+Lemma genv_checked_n_r22_eq decls : mvp_env_okb_n_r22 (orc := orc) ncs decls ->
+  genv_checked_n decls = genv_checked_n_r22 (orc := orc) ncs decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
+  - cbn. intros h. now rewrite (IH h).
+  - cbn. move=> /andP [h1 h2]. rewrite (IH h2).
+    have e : mvp_block_okb_n_r22 (orc := orc) ncs rest kn md = true by exact h1.
+    rewrite e. reflexivity.
+Qed.
+
+Theorem nested_env_model_n {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+  retro = Retroknowledge.empty ->
+  on_global_univs univs ->
+  on_global_decls (lift_typing typing) univs retro decls ->
+  axiom_free (mk_global_env univs decls retro) ->
+  mvp_env_okb_n decls ->
+  realized_env_model (mk_global_env univs decls retro) (genv_checked_n decls).
+Proof.
+  intros -> hu hdecls. induction hdecls as [|rest kn d hrest IH hd]; intros haf hok.
+  { apply ordinary_realized_environment. constructor; try reflexivity; intros *; intros hc; exfalso;
+      first [exact hc|exact (proj1 hc)]. }
+  have wfr : wf (mk_global_env univs rest Retroknowledge.empty) by (split; [exact (MRSquash.box hu)|exact hrest]).
+  unfold axiom_free in haf; cbn in haf.
+  pose proof (Forall_inv haf) as haf0. pose proof (Forall_inv_tail haf) as haf1. clear haf.
+  pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
+  pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon, haf0.
+  destruct d as [cb|md]; cbn [mvp_env_okb_n genv_checked_n snoc] in hok |- *.
+  - specialize (IH haf1 hok).
+    apply (G.realized_cons_const univs Retroknowledge.empty kn cb rest _ _ wfr eq_refl hfresh IH).
+    unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
+    cbn in hbody', hty.
+    destruct (realized_sound_in _ _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
+    destruct (snd [] _ _ hty) as [hwty [_ hhd]].
+    have noq : cst_quot cb = None.
+    { destruct (cst_quot cb) as [k|] eqn:hk; [|reflexivity].
+      destruct (quot_decl_info _ _ _ _ hquot hk) as [_ [hs _]]. cbn in hs. discriminate. }
+    destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'; [|elim (haf0 noq); reflexivity].
+    destruct (snd [] _ _ hbody') as [hwb [hsem]].
+    split; [exact hud|]. split; [exact hwty|]. split; [intros b' e; rewrite hb in e; injection e as <-; exact hwb|].
+    split; [intros k hk; rewrite noq in hk; discriminate|].
+    split; [constructor; intros hk; rewrite noq in hk; discriminate|].
+    constructor. intros v hv. unfold const_val. rewrite hb. exact (hsem v (fun _ => ∅) hv ttS).
+  - move/andP: hok => [hblk hok]. specialize (IH haf1 hok).
+    destruct (mvp_block_okb_n_r22 (orc := orc) ncs rest kn md) eqn:hr.
+    + exact (nested_block_n_r22 (orc := orc) ncs univs rest kn md _ hu hrest hfresh IH hud hon hr).
+    + cbn in hblk.
+      exact (nested_k_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs univs rest kn md _
+               (hup := NestedMvpInfer.mvp_up_fas_sound _ hup) hu hrest hfresh IH hud hon hblk).
+Qed.
+
+(** The run 21/22 links, restated at the run 23 gate. *)
+Lemma mvp_env_okb_n_of_r20 decls : mvp_env_okb_n_r20 (orc := orc) ncs decls -> mvp_env_okb_n decls.
+Proof. intros h. exact (mvp_env_okb_n_of_r22 _ (mvp_env_okb_n_r22_of_r20 _ _ h)). Qed.
+
+Lemma mvp_env_okb_n_of_x decls : mvp_env_okb_x (orc := orc) decls -> mvp_env_okb_n decls.
+Proof. intros h. exact (mvp_env_okb_n_of_r22 _ (mvp_env_okb_n_r22_of_x _ _ h)). Qed.
+
+Lemma mvp_env_okb_n_of_x_r18 decls : mvp_env_okb_x_r18 (orc := orc) decls -> mvp_env_okb_n decls.
+Proof. intros h. exact (mvp_env_okb_n_of_r22 _ (mvp_env_okb_n_r22_of_x_r18 _ _ h)). Qed.
+
+Lemma genv_checked_n_x decls : mvp_env_okb_x_r18 (orc := orc) decls -> genv_checked_n decls = genv_checked decls.
+Proof.
+  intros h. rewrite (genv_checked_n_r22_eq _ (mvp_env_okb_n_r22_of_x_r18 _ _ h)).
+  exact (genv_checked_n_r22_x _ _ h).
+Qed.
+End NormalizingR23.
 
 (** The decidable instance of the normalizing gate: [mvp_env_okb_u] with the
     certificate table [ncs], untrusted like [pairs] and [tbl] (a certificate

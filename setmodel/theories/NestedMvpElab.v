@@ -52,6 +52,8 @@ Fixpoint mvp_pin_erase (t : term) : term :=
   | tInd i u args => tInd i u (map mvp_pin_erase args)
   | tConstruct i c u args => tConstruct i c u (map mvp_pin_erase args)
   | tUp _ _ A => mvp_pin_erase A
+  (* run 23 (ruling 2): the arity lift is erased to its body, like FAS's [trans] *)
+  | tUpA _ _ f => mvp_pin_erase f
   | t => t
   end.
 
@@ -102,7 +104,22 @@ Fixpoint mvp_ups (t : term) : list (Sort.t × Sort.t) :=
   | tInd _ _ args => flat_map mvp_ups args
   | tConstruct _ _ _ args => flat_map mvp_ups args
   | tUp s s' A => (s, s') :: mvp_ups A
+  | tUpA _ _ f => mvp_ups f
   | _ => []
+  end.
+
+(** Run 23: the arity lifts [tUpA] inserted by [mvp_elab_coerce]. *)
+Fixpoint mvp_upas (t : term) : nat :=
+  match t with
+  | tProd _ _ _ A B => mvp_upas A + mvp_upas B
+  | tLambda _ _ _ A B b => mvp_upas A + mvp_upas B + mvp_upas b
+  | tLetIn _ _ b B t T => mvp_upas b + mvp_upas B + mvp_upas t + mvp_upas T
+  | tApp _ _ _ A B f a => mvp_upas A + mvp_upas B + mvp_upas f + mvp_upas a
+  | tInd _ _ args => fold_right (fun a n => mvp_upas a + n) 0 args
+  | tConstruct _ _ _ args => fold_right (fun a n => mvp_upas a + n) 0 args
+  | tUp _ _ A => mvp_upas A
+  | tUpA _ _ f => S (mvp_upas f)
+  | _ => 0
   end.
 
 Definition mvp_ctx_ups (Δ : context) : list (Sort.t × Sort.t) :=
@@ -142,6 +159,12 @@ Fixpoint mvp_elab_coerce (t : term) (T : option term) (E : term) {struct t} : te
       else if mvp_strip_up T0 == mvp_strip_up E then t
       else match T0, E with
            | tSort b, tSort a => if b == a then t else tUp b a t
+           (* run 23 (ruling 2): an arity used at its lift along [arity_up] *)
+           | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
+             match arity_concl E with
+             | Some a => if arity_up T0 a == E then tUpA T0 a t else t
+             | None => t
+             end
            | _, _ => t
            end
     | None => t
@@ -374,6 +397,11 @@ Proof.
         else if mvp_strip_up T0 == mvp_strip_up E then t0
         else match T0, E with
              | tSort b, tSort a => if b == a then t0 else tUp b a t0
+             | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
+               match arity_concl E with
+               | Some a => if arity_up T0 a == E then tUpA T0 a t0 else t0
+               | None => t0
+               end
              | _, _ => t0
              end
       | None => t0
@@ -381,8 +409,9 @@ Proof.
   { intros t0 [T0|] E; [|reflexivity].
     destruct (T0 == E); [reflexivity|].
     destruct (mvp_strip_up T0 == mvp_strip_up E); [reflexivity|].
-    destruct T0; try reflexivity. destruct E; try reflexivity.
-    now destruct (_ == _). }
+    destruct T0; try reflexivity; destruct E; try reflexivity.
+    - now destruct (_ == _).
+    - destruct (arity_concl _); [|reflexivity]. now destruct (_ == _). }
   induction t; intros T E; try exact (hd _ T E).
   destruct E; try exact (hd _ T _).
   cbn. now rewrite IHt3.

@@ -157,6 +157,19 @@ Example el_typing_ups :
   = (0, 0, 522, 0, 2765, 0).
 Proof. vm_compute. reflexivity. Qed.
 
+(** Run 23: the arity lifts [tUpA] the elaborator now inserts (a function
+    at a smaller arity coerced to a larger one), counted in the types of
+    the constructor arguments and indices of the block. *)
+Definition el_block_upas (md : mutual_inductive_body) : nat :=
+  fold_right (fun b n =>
+    fold_right (fun c m =>
+      fold_right (fun d k => mvp_upas d.(decl_type) + k) 0 c.(cstr_args)
+      + fold_right (fun t k => mvp_upas t + k) 0 c.(cstr_indices) + m) 0 b.(ind_ctors) + n)
+    0 md.(ind_bodies).
+Example el_typing_upas :
+  (el_block_upas typing_block, el_block_upas el_typing) = (0, 14).
+Proof. vm_compute. reflexivity. Qed.
+
 (** Idempotence on the real block and environment. *)
 Example el_typing_idem :
   (mvp_elab_block (lookup_global el_rest) el_kn el_typing == el_typing,

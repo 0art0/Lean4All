@@ -448,9 +448,50 @@ Fixpoint mvp_xcv (T : term) (Γ : context) (Ty B : term) {struct T} : bool :=
 Definition mvp_cv_xcv (Γ : context) (s : Sort.t) (T B : term) : bool :=
   mvp_extb && mvp_xcv T Γ (tSort s) B.
 
+(** Run 23, step (1a): the type-level [conv_up_Ind] case.  A node
+    [tInd i u args] is compared with [tInd i u' args'] of a block with a
+    variance whose telescope is movable ([ind_movable]): the instances agree
+    at the non-[Irrelevant] positions (syntactically), each argument of the
+    right node is the left one or the left one under one lift ([up_shape]),
+    the lift [ind_sort@[u] <= ind_sort@[u']] is granted by the oracle, the
+    left node is checked at its sort, and the comparison is made at the
+    right node's sort.  Sound by [type_Raise] then [type_Conv] with
+    [conv_up_Ind]; the right node is typed by the caller.  Read only when the
+    mode flag [mvp_fasb] is on: every oracle before run 23 has it off. *)
+Fixpoint mvp_varb (v : list Variance.t) (u u' : Instance.t) {struct v} : bool :=
+  match v, u, u' with
+  | [], [], [] => true
+  | Variance.Irrelevant :: v, _ :: u, _ :: u' => mvp_varb v u u'
+  | _ :: v, a :: u, a' :: u' => (a == a') && mvp_varb v u u'
+  | _, _, _ => false
+  end.
+
+Definition mvp_up_shapeb (a a' : term) : bool :=
+  (a == a') || match a' with tUp _ _ b => b == a | tUpA _ _ b => b == a | _ => false end.
+
+Definition mvp_cv_upind (Γ : context) (s : Sort.t) (T B : term) : bool :=
+  mvp_fasb &&
+  match T, B with
+  | tInd i u args, tInd i' u' args' =>
+    (i == i') &&
+    match lk i.(inductive_mind) with
+    | Some (InductiveDecl mdecl) =>
+      match nth_error mdecl.(ind_bodies) i.(inductive_ind), mdecl.(ind_variance) with
+      | Some idecl, Some v =>
+        ind_movable i mdecl idecl && mvp_varb v u u' && forallb2 mvp_up_shapeb args args' &&
+        (tSort s == tSort (subst_instance_sort u' idecl.(ind_sort))) &&
+        mvp_upb (subst_instance_sort u idecl.(ind_sort)) (subst_instance_sort u' idecl.(ind_sort)) &&
+        mvp_check_app lk oki Γ T (tSort (subst_instance_sort u idecl.(ind_sort)))
+      | _, _ => false
+      end
+    | _ => false
+    end
+  | _, _ => false
+  end.
+
 Definition mvp_cv_ext (decls : global_declarations) (Γ : context) (s : Sort.t) (T B : term) : bool :=
   mvp_cv_cong decls Γ s T B || mvp_cv_table mvp_tbl Γ s T B || mvp_cv_lift Γ s T B || mvp_cv_alpha Γ s T B ||
-  mvp_cv_beta Γ s T B || mvp_cv_xcv Γ s T B.
+  mvp_cv_beta Γ s T B || mvp_cv_xcv Γ s T B || mvp_cv_upind Γ s T B.
 
 Lemma mvp_cv_ext_of_s4 decls Γ s T B : mvp_cv_ext_s4 decls Γ s T B -> mvp_cv_ext decls Γ s T B.
 Proof. rewrite /mvp_cv_ext /mvp_cv_ext_s4 => ->. reflexivity. Qed.
@@ -673,6 +714,19 @@ Fixpoint mvp_infer_cv (Γ : context) (t : term) {struct t} : option term :=
     | Some TA => if (TA == tSort s) && mvp_upb s s' then Some (tSort s') else None
     | None => None
     end
+  (* run 23: the arity lift, as in [mvp_infer_app] (flag [mvp_fasb]) *)
+  | tUpA T s' f =>
+    if mvp_fasb then
+      match T with
+      | tProd na sA sB A B =>
+        match mvp_infer_cv Γ f, mvp_infer_cv Γ T, arity_concl B with
+        | Some Tf, Some (tSort _), Some s =>
+          if (Tf == T) && arity_relevant T && mvp_upb s s' then Some (arity_up T s') else None
+        | _, _, _ => None
+        end
+      | _ => None
+      end
+    else None
   | _ => None
   end.
 
@@ -710,6 +764,10 @@ Proof.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_app lk oki Γ a) eqn:ea; [|discriminate].
     rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite /mvp_cmp_cv h1. exact (IHX _ h2).
   - destruct (mvp_infer_app lk oki Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+  - destruct mvp_fasb; [|discriminate].
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_app lk oki Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
+    destruct (mvp_infer_app lk oki Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rewrite (IHt1 _ _ e3).
 Qed.
 
 (** The checks over [mvp_infer_cv]. *)
@@ -796,6 +854,10 @@ Proof.
     destruct (decl_body d); [discriminate|]. destruct (mvp_infer_cv cv1 Γ a) eqn:ea; [|discriminate].
     rewrite (Pa _ _ ea). move/andP => [h1 h2]. rewrite (mvp_cmp_cv_mono _ _ _ _ h1). exact (IHX _ h2).
   - destruct (mvp_infer_cv cv1 Γ t) as [TA|] eqn:e1; [|discriminate]. now rewrite (IHt _ _ e1).
+  - destruct mvp_fasb; [|discriminate].
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_cv cv1 Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
+    destruct (mvp_infer_cv cv1 Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rewrite (IHt1 _ _ e3).
 Qed.
 
 Lemma mvp_inst_check_cvi_mono Γ ts Δ : mvp_inst_check_cvi cv1 Γ ts Δ -> mvp_inst_check_cvi cv2 Γ ts Δ.
@@ -1245,12 +1307,60 @@ Proof.
   move=> /andP [_ h]. exact (mvp_xcv_sound T Γ _ B h).
 Qed.
 
+Lemma mvp_varb_sound v : forall u u', mvp_varb v u u' -> PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u'.
+Proof.
+  induction v as [|x v IH]; [intros [|a u] [|a' u']; cbn; try discriminate; intros _; constructor|].
+  intros [|a u] [|a' u']; destruct x; cbn; try discriminate.
+  - intros h. constructor; [exact I|exact (IH _ _ h)].
+  - move/andP => [e h]. apply eqb_eq in e. subst a'. constructor; [cbn; reflexivity|exact (IH _ _ h)].
+  - move/andP => [e h]. apply eqb_eq in e. subst a'. constructor; [cbn; reflexivity|exact (IH _ _ h)].
+Qed.
+
+Lemma mvp_up_shapeb_sound args : forall args', forallb2 mvp_up_shapeb args args' -> All2 up_shape args args'.
+Proof.
+  induction args as [|a args IH]; intros [|a' args']; cbn; try discriminate.
+  - intros _. constructor.
+  - move/andP => [h hs]. constructor; [|exact (IH _ hs)].
+    rewrite /mvp_up_shapeb in h. destruct (a == a') eqn:e; [apply eqb_eq in e; subst a'; constructor|].
+    cbn in h. destruct a'; try discriminate; apply eqb_eq in h; subst; constructor.
+Qed.
+
+Lemma mvp_cv_upind_sound : mvp_cv_sound mvp_cv_upind.
+Proof.
+  intros Γ s T B. rewrite /mvp_cv_upind.
+  move=> /andP [_ h] hw t t0 tB.
+  destruct T as [| | | | | | | | | |i u args| | | | | | |]; try discriminate.
+  destruct B as [| | | | | | | | | |i' u' args'| | | | | | |]; try discriminate.
+  move/andP: h => [ei h]. apply eqb_eq in ei. subst i'.
+  destruct (lk (inductive_mind i)) as [[|mdecl]|] eqn:hl; try discriminate.
+  destruct (nth_error (ind_bodies mdecl) (inductive_ind i)) as [idecl|] eqn:hbd; [|discriminate].
+  destruct (ind_variance mdecl) as [v|] eqn:ev; [|discriminate].
+  move/andP: h => [/andP [/andP [/andP [/andP [hmov hv] hsh] es] hup1] hc].
+  apply eqb_eq in es. injection es as es. subst s.
+  have decl : declared_inductive Σ i mdecl idecl.
+  { split; [apply lookup_global_Some_if_In; have e := hlk (inductive_mind i); rewrite /lookup_env in e; rewrite -e; exact hl|exact hbd]. }
+  pose proof (proj2 (andb_prop _ _ (typing_wf_universes wfΣ t0))) as hu0.
+  have tT := mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) Γ _ _ hc hw hu0.
+  destruct (PCUICAlphaAdmissible.inversion_tInd tT) as [m1 [i1 [_ [hd1 [hc1 hinst1]]]]].
+  destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd1) (declared_inductive_to_gen (wfΣ := wfΣ) decl)) as [<- <-].
+  destruct (PCUICAlphaAdmissible.inversion_tInd tB) as [m2 [i2 [_ [hd2 [hc2 hinst2]]]]].
+  destruct (PCUICGlobalEnv.declared_inductive_inj (declared_inductive_to_gen (wfΣ := wfΣ) hd2) (declared_inductive_to_gen (wfΣ := wfΣ) decl)) as [<- <-].
+  pose proof (typing_wf_sort wfΣ tB) as hws.
+  pose proof (mvp_up_sound_ext Σ hup _ _ hup1) as hle.
+  refine (type_Conv _ _ _ _ _ _ (type_Raise _ _ _ _ _ _ t0 tT hws hle) tB _).
+  refine (conv_up_Ind typing Σ Γ i u u' args args' mdecl idecl v _ hw decl ev hmov hc1 hc2
+    (mvp_varb_sound v u u' hv) hinst1 hinst2 (mvp_up_shapeb_sound args args' hsh) hws hle _).
+  reflexivity.
+Qed.
+
 Lemma mvp_cv_ext_sound decls : mvp_cv_sound (mvp_cv_ext decls).
 Proof.
   intros Γ s T B. rewrite /mvp_cv_ext -/(mvp_cv_ext_s4 decls Γ s T B).
   destruct (mvp_cv_ext_s4 decls Γ s T B) eqn:h.
   - intros _. exact (mvp_cv_ext_s4_sound decls Γ s T B h).
-  - cbn. exact (mvp_cv_xcv_sound Γ s T B).
+  - cbn [orb]. destruct (mvp_cv_xcv Γ s T B) eqn:hx.
+    + intros _. exact (mvp_cv_xcv_sound Γ s T B hx).
+    + exact (mvp_cv_upind_sound Γ s T B).
 Qed.
 
 Theorem mvp_inst_check_cv_sound cv (hcv : mvp_cv_sound cv) Γ ts Δ : mvp_inst_check_cv cv Γ ts Δ -> wf_local Σ Γ ->
@@ -1422,6 +1532,20 @@ Proof.
     destruct (mvp_upb s s') eqn:e2; [|discriminate]. cbn in hi. injection hi as <-.
     apply type_Up; [exact (IHt _ _ hA hw huA)|now apply/wf_sort_reflect|].
     exact (mvp_up_sound_ext Σ hup _ _ e2).
+  - (* run 23: the arity lift, by [type_UpA] *)
+    cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
+    destruct mvp_fasb; [|discriminate].
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_cv cv Γ t2) as [Tf|] eqn:hf; [|discriminate].
+    destruct (mvp_infer_cv cv Γ (tProd na sA sB A B)) as [[]|] eqn:hT; try discriminate.
+    destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].
+    destruct (Tf == _) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst Tf.
+    destruct (arity_relevant _) eqn:er; [|discriminate].
+    destruct (mvp_upb sc s') eqn:e2; [|discriminate]. cbn in hi. injection hi as <-.
+    have hws : wf_sort Σ s' by apply/wf_sort_reflect.
+    pose proof (IHt1 _ _ hT hw huT) as hTT.
+    refine (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ (IHt2 _ _ hf hw huf) hTT hc er hws (mvp_up_sound_ext Σ hup _ _ e2) _).
+    refine (mvp_arity_up_typed Σ s' _ _ _ hTT _ hws). cbn. by rewrite hc.
 Qed.
 
 Theorem mvp_inst_check_cvi_sound cv (hcv : mvp_cv_sound cv) Γ ts Δ : mvp_inst_check_cvi cv Γ ts Δ -> wf_local Σ Γ ->
@@ -1504,7 +1628,13 @@ Qed.
 
 Lemma mvp_cv_ext_none lk oki decls Γ s T B :
   mvp_cv_ext lk oki (orc := mvp_orc_none) decls Γ s T B = mvp_cv_cong lk oki (orc := mvp_orc_none) decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_alpha /mvp_cv_beta /mvp_cv_xcv mvp_cv_lift_none orb_false_r. cbn. rewrite !orb_false_r. reflexivity. Qed.
+Proof. rewrite /mvp_cv_ext /mvp_cv_alpha /mvp_cv_beta /mvp_cv_xcv /mvp_cv_upind mvp_cv_lift_none orb_false_r. cbn. rewrite !orb_false_r. reflexivity. Qed.
+
+(** Run 23: with the [conv_up_Ind] mode off (every oracle before run 23),
+    the comparison is exactly the run 22 one. *)
+Lemma mvp_cv_upind_off lk oki {orc : mvp_orc} Γ s T B : @mvp_fasb orc = false ->
+  mvp_cv_upind lk oki Γ s T B = false.
+Proof. rewrite /mvp_cv_upind => ->. reflexivity. Qed.
 
 (** The inference grows with the inputs (lift oracle and mode flag): what
     was inferred at E2 stage 4 ([mvp_orc_base], flag off) is inferred with
@@ -1517,7 +1647,7 @@ Proof.
     destruct (mvp_infer_cv lk oki (orc := o1) cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
     destruct (mvp_infer_cv lk oki (orc := o1) cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
     rewrite (IHt2 _ _ e2). exact.
-  - destruct (@mvp_extb o1) eqn:ex; [|discriminate]. rewrite (proj2 hle ex). cbn [andb].
+  - destruct (@mvp_extb o1) eqn:ex; [|discriminate]. rewrite (proj1 (proj2 hle) ex). cbn [andb].
     destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cv lk oki (orc := o1) cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
     destruct (mvp_infer_cv lk oki (orc := o1) cv _ t2) as [TB|] eqn:e2; [|discriminate]. rewrite (IHt2 _ _ e2).
@@ -1549,4 +1679,12 @@ Proof.
   - destruct (mvp_infer_cv lk oki (orc := o1) cv Γ t) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt _ _ e1).
     destruct (_ == _); [|discriminate]. cbn. destruct (@mvp_upb o1 s s') eqn:e2; [|discriminate].
     now rewrite (proj1 hle _ _ e2).
+  - destruct (@mvp_fasb o1) eqn:ef; [|discriminate]. rewrite (proj2 (proj2 hle) ef).
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_cv lk oki (orc := o1) cv Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
+    destruct (mvp_infer_cv lk oki (orc := o1) cv Γ (tProd na sA sB A B)) as [[]|] eqn:e3; try discriminate.
+    rewrite (IHt1 _ _ e3).
+    destruct (arity_concl B); [|discriminate].
+    destruct (_ == _), (arity_relevant _); cbn; try discriminate.
+    destruct (@mvp_upb o1 _ s') eqn:e2; [|discriminate]. now rewrite (proj1 hle _ _ e2).
 Qed.

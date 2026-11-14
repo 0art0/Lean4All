@@ -4109,7 +4109,7 @@ Proof.
   intros Γ s. rewrite !mvp_view_c_target_o !mvp_view_of_term_target /mvp_fix_red /mvp_beta_or.
   destruct (mvp_beta target _); [exact (fun ht => mvp_nc_refl Σt ht)|].
   destruct (mvp_ftcert _) as [cc|]; [|exact (fun ht => mvp_nc_refl Σt ht)].
-  destruct (mvp_nred _ cc _) as [t'|] eqn:e; [|exact (fun ht => mvp_nc_refl Σt ht)].
+  destruct (mvp_nred (nfl := mvp_ft_nfl) _ cc _) as [t'|] eqn:e; [|exact (fun ht => mvp_nc_refl Σt ht)].
   intros ht. refine (mvp_nred_sound _ Σt wfΣt _ cc Γ _ _ _ ht e).
   intros kk d hl. exact (extends_lookup _ _ _ _ wfΣt (nested_arities_extends Σ target mt) hl).
 Qed.

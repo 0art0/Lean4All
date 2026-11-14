@@ -10107,6 +10107,98 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 23: three FAS steps certified and flag-gated (type-level `conv_up_Ind`, `conv_Construct_irr` then ι, `conv_upA_beta`); elaborator inserts `tUpA`; Fix/CoFix arity-lift fields now normalize to accepted shapes; class (c) fields stop on a top-level lift (scope decision), 2026-11-14).**
+Branch `setmodel-m6`, on top of run 22 (`ab89e23bc`). Commits: `f6654ea91` (1a), `51b5bff57` (1b), `db593a105`
+(1c), `5c4fe52ae` (ruling 2: elaborator `tUpA`, `tUpA` inference), then this docs commit. Do NOT rebase, never push.
+Rulings in force (coordinator): only FAS's actual rules, no invented cumulativity; plain and frozen gates keep exact
+acceptance; `type_Conv` 8 (`convSpec0`) ON HOLD.
+- Flag design (decidable, documented here). `mvp_orc` has a 4th field `mvp_fasb : bool`, false in every record
+  defined before run 23 (`mvp_orc_none/base/check/memo`, the test oracles); `mvp_orc_fas orc` copies `orc` with
+  `mvp_extb := true; mvp_fasb := true` (`mvp_up_fas_sound`). The normalization steps read a second switch
+  `Class mvp_nfl := { mvp_nirr : bool }` (global instance `mvp_nfl_off`), and the table-driven compile/target path
+  derives it from the table: `mvp_ftab` has a field `mvp_ftx`, `mvp_ft_nfl := {| mvp_nirr := mvp_ftx |}` is passed
+  explicitly at every `mvp_nred` call of Compile/Target/CtorTyping/TauCert, `mvp_ft_nil` and `r17_ft` set it
+  false, and `mvp_ft_of` (ModelNestedEnv, k arm) sets it to `mvp_fasb orc`. So only a gate running at
+  `mvp_orc_fas _` sees the new steps.
+- Gate: the run 22 `_n` gate is frozen as `mvp_env_okb_n_r22` / `genv_checked_n_r22` / `nested_env_model_n_r22`
+  (all earlier `_rXX` lemmas renamed `..._r22_...`; per-block parts factored as `mvp_block_okb_n_r22`,
+  `genv_block_n_r22`, `nested_block_n_r22`). New `Section NormalizingR23`: `mvp_nested_f_okb` = the k arm at
+  `mvp_orc_fas orc` (`genv_f_step`), `mvp_env_okb_n` = per block `mvp_block_okb_n_r22 || mvp_nested_f_okb`,
+  `genv_checked_n`, `Theorem nested_env_model_n` (k-step proof at `mvp_orc_fas`, `hup := mvp_up_fas_sound _ hup`).
+  Old->new: `mvp_env_okb_n_of_r22`; previous models unchanged: `genv_checked_n_r22_eq`; restated through them:
+  `mvp_env_okb_n_of_r20`, `mvp_env_okb_n_of_x`, `mvp_env_okb_n_of_x_r18`, `genv_checked_n_x` (same statements).
+  Public statements in `NestedEnvConsistency.v` unchanged (file untouched).
+- (1a) type-level `conv_up_Ind` (NestedMvpConv). `mvp_cv_upind Γ s T B`, appended last to `mvp_cv_ext`, guarded by
+  `mvp_fasb`: `T = tInd i u args`, `B = tInd i u' args'`, the block found by `lk`, `ind_variance = Some v`,
+  `ind_movable`, `mvp_varb v u u'` (non-Irrelevant positions syntactically equal), `forallb2 mvp_up_shapeb args args'`
+  (`a' = a`, `tUp _ _ a` or `tUpA _ _ a`), `s = ind_sort@[u']`, `mvp_upb (ind_sort@[u]) (ind_sort@[u'])`,
+  `mvp_check_app .. T (tSort ind_sort@[u])`. Soundness `mvp_cv_upind_sound`: `inversion_tInd` on both nodes,
+  `type_Raise` to `tUp (sort@u) (sort@u') T`, then `type_Conv` with FAS `conv_up_Ind`. `mvp_cv_upind_off`.
+- (1b) `conv_Construct_irr` then ι (NestedMvpNorm). Constructor `nc_iirr`, `mvp_nred` runs `mvp_niirr` only if
+  `mvp_nirr` (`mvp_nred_iirr_off`). `mvp_niirr` on `tCase ci p (tConstruct i k u args) brs`: `i = ci_ind`,
+  Relevant, `ind_variance = Some v`, `mvp_nvarb v u puinst`, `#|pars| = #|pparams| = ind_npars` (both parameter
+  telescopes with that many assumptions), arity of the branch, `cstr_node_type .. puinst (pparams ++ fields) ==
+  tInd ci_ind puinst (pparams ++ pindices)`, and the fields re-checked against the `puinst` telescope by
+  `mvp_ntele` (each field type equal, or the new one a `tUp _ _` of the old one that is literally one of the
+  `pparams`); result `iota_red ci_npar p (pparams ++ fields) br`. Soundness `mvp_niirr_sound`: `annotated_case_parts`,
+  `inversion_tConstruct`, `ctx_inst_app_split`/`ctx_inst_app_inv`, `mvp_ntele_sound` (via `type_Raise`), `mvp_ci_app`,
+  `type_Construct` of the moved node, FAS `conv_Construct_irr`, `case_scrutinee_comparison_sound` +
+  `conversion_retype`, `iota_step_comparison_sound`.
+- (1c) `conv_upA_beta` (NestedMvpNorm). Constructor `nc_upab` (same switch, `mvp_nred_upab_off`): `tApp na sA sB A B
+  (tUpA (tProd na' sA' sB' A' B') s' f) a` with `tProd na sA sB A B == arity_up (tProd ..) s'` and `arity_concl B'`
+  defined, result `up_at (B'{0:=a}) s' (tApp na' sA' sB' A' B' f a)`. Soundness `mvp_nupab_sound` (lemmas
+  `mvp_arity_{concl,relevant,up_sort,up}_subst`, `type_App`/`type_Up`/`type_UpA`, FAS `conv_upA_beta`).
+- (2) Elaborator and inference. `NestedMvpElab.mvp_elab_coerce`: a function at an arity `T0` expected at `E` with
+  `arity_up T0 a == E` (`a := arity_concl E`) becomes `tUpA T0 a t`; `mvp_pin_erase` erases `tUpA` to its body
+  (pin lemmas extended); `mvp_ups` traverses `tUpA`, `mvp_upas` counts them. Gate inference `mvp_infer_app`
+  (NestedMvpInfer) and `mvp_infer_cv` (NestedMvpConv) get a `tUpA T s' f` case, only under `mvp_fasb`: `T` a
+  product with `arity_concl` `s`, `f` inferred at exactly `T`, `T` a type, `arity_relevant T`, `mvp_upb s s'`;
+  result `arity_up T s'` (soundness via `type_UpA` + new `mvp_arity_up_typed`). `mvp_up_le` gained the conjunct
+  `mvp_fasb o1 -> mvp_fasb o2` (`mvp_up_none_le`, `mvp_up_base_le` restated, same statements); mono lemmas extended.
+  No occurrence-check change was needed (no double lift reached the occurrence checks in the measured fields).
+- Synthetic milestones (`ModelNestedUpIndTests.v`, polybox with a variance, all `vm_compute`): `upind_accept`
+  (fas/check/base/none = true/false/false/false), `upind_refuse` (no variance, Invariant, non-lift argument, wrong
+  sort, fas over `mvp_orc_none`, reverse lift: all false), `upind_same_arg`; `iirr_accept` (on: `Some`, off: None,
+  plain ι: None), `iirr_refuse` (no variance, Invariant, new parameter unrelated to the old one, new parameter a lift of a different type: all None),
+  `iirr_same`; `upab_accept`, `upab_refuse`; `elab_upa` (elaborator inserts, pin erases, no insertion at the same
+  arity), `infer_upa` (typed under `mvp_orc_fas` only, not under `mvp_orc_check`/`mvp_orc_none`; a lift to the same sort `Type0` is also typed (`leq` reflexive); refused: non-arity annotation). Previous
+  targets: every earlier test file unchanged and green (mkall); `NestedMvpElabTests.el_typing_upas` (0 -> 14 arity
+  lifts in the elaborated real block; `el_typing_ups` stays 522/2765).
+- Real block (measured over `mvp_elab_env_b`, the environment fixed in run 15; accepting oracle `orc_all` wrapped
+  by `mvp_orc_fas`, `mvp_hkx_on`; probes `scratchpad/r23/HFB*.v`, `HZFB*.v`, `D.v`, `N.v`). NOTE: run 22's probes
+  used `el_rest` (bodies NOT elaborated): there the generator stops after 3 steps on every class (c) field at a β
+  redex of a δ-unfolded body whose binder sorts are the quoted placeholders `Type([0])` against the elaborated
+  application; that was the real reason of the run 22 "3 steps, refused" lines, not the ι step.
+  - Ten conjuncts on the raw block (no table, so unchanged by construction): md `[F;T;T;F;F;F;T;F;F;F]`,
+    zeta'd md' `[T;T;T;F;F;F;T;F;T;F]` (both env), 679 s / 628 s over `mvp_elab_env_b`.
+  - After certificates (untrusted generator `gen`, steps from `hstep` + fallback `nc_iota -> nc_iirr`, `nfl` on):
+    certificate step counts (iirr, upab, iota) Prod 7/Lam 8/LetIn 9/App 9 `(1,0,1)`, Fix 8/9 and CoFix 8/9
+    `(1,1,1)`, Fix 11 `(0,0,0)`. Failing fields of the normalized block `md_n`: Prod 7, Lam 8, LetIn 9, App 9,
+    Conv 8 (was also Fix 8/9/11, CoFix 8/9). Same on the zeta'd block.
+  - Ten conjuncts (order: source_shape, block_okb, params assumptions, fields_okb, copies_valid, order_cap,
+    copy_sorts, copy_cap, deps_cap, indexed_cap) on `md_n`: `[F;T;T;F;F;F;T;F;F;F]` (1843 s); zeta'd `md_n`:
+    `[T;T;T;F;F;F;T;F;T;F]` (1709 s). Unchanged: `fields_okb` still fails on the four class (c) fields and Conv 8;
+    the key/copy conjuncts (5, 6, 8, 10) were not re-analysed (their run 22 blockers, keys All_local_env, ctx_inst,
+    case_side_conditions, case_branch_typing, primitive_typing_hyps, are not touched by the three steps).
+  - Classified table (run 22 -> run 23):
+    | field | run 22 | run 23 |
+    |---|---|---|
+    | Fix 8, Fix 9, Fix 11, CoFix 8, CoFix 9 | arity lift | CLOSED at field level: certificate with `nc_upab` + `nc_iirr` (Fix 11 none needed over `el_rest_b`), field accepted by `mvp_field_okb` after normalization |
+    | Prod 7, Lam 8, LetIn 9, App 9 | class (c) | the ι side passes (`nc_iirr` used once each); normal form is a TOP-LEVEL lift `tUp s s' (tInd prod [unit; sigT ..])`, refused by `mvp_iocc` (needs `tInd container args` at the head); LetIn 9's generator also reports a refused step after 24 steps |
+    | Conv 8 | `convSpec0` | on hold (ruling 3) |
+- Stopped here (green): closing class (c) needs the gate to accept a field whose normal form is `tUp s s' (tInd
+  container args)` (a lifted container occurrence, the occurrence check then seeing through the lift and the model
+  interpreting it by its body). The rulings allowed the occurrence checks to accept the double lift produced by the
+  elaborator, not a new top-level occurrence shape; this is a scope decision. Alternative inside the current
+  rulings: a certified step pushing the outer lift into the container by `conv_up_Ind` (`tUp (tInd i u args) =
+  tInd i u' (map tUp args)`, needs a movable container with variance; `prod`/`sigT` are), applied as a
+  normalization step instead of a type-level conversion. Either way needs a ruling.
+- Verification: mkall green at `5c4fe52ae` (all setmodel), test file rebuilt at `e212161b9` (comment-only);
+  `fullchain.sh r23` at `e212161b9`: all eight directories status 0 but NOTHING recompiled (all up to date: only
+  `setmodel/` changed since run 22's chain, and it had been rebuilt by mkall), tnp 0, tus 0, sharing 1 (same
+  failure as the FAS baseline). PA10: 17 public theorems, 60 names = 27 `Z.*` + 33 primitive. No
+  Admitted/admit/Axiom/Parameter/fuel added (diff check vs `ab89e23bc`); only `setmodel/` touched.
+
 **RESUME HERE (run 22: rebase on fully-annotated-syntax `e8145d01c` (cumulative inductives, arity lift `tUpA`); build green; class (c) and arity-lift re-analysed under FAS rules; no gate change yet, 2026-11-13).**
 Branch `setmodel-m6` (worktree `wt-setmodel-m6`): the 148 run-1..21 commits replayed by `git rebase
 origin/fully-annotated-syntax` (old base `74c0c6d30`), then one adaptation commit `6d472289b`, then this docs commit.

@@ -16,6 +16,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes UniversesDec Environment EnvironmentTyping Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec PCUICWfUniverses PCUICWeakeningTyp.
+From MetaRocq.PCUIC Require PCUICAlphaAdmissible.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -499,14 +500,21 @@ Inductive mvp_cstep : Set :=
 | cs_app (trA trB trf tra : list mvp_cstep).
 Definition mvp_ctrace := list mvp_cstep.
 
-Class mvp_orc := { mvp_upb : sort -> sort -> bool; mvp_tbl : list (term × term × mvp_ctrace); mvp_extb : bool }.
+(** Run 23 (coordinator ruling 1): a fourth field [mvp_fasb], a MODE flag
+    read only by the conversion oracle [NestedMvpConv.mvp_cv_upind] (the
+    type-level [conv_up_Ind] case).  Every oracle defined before run 23
+    ([mvp_orc_none], [mvp_orc_base], [mvp_orc_check], [mvp_orc_memo]) has it
+    OFF, so every gate run at them keeps exactly its acceptance; only the
+    run 23 arm passes [mvp_orc_fas orc]. *)
+Class mvp_orc := { mvp_upb : sort -> sort -> bool; mvp_tbl : list (term × term × mvp_ctrace); mvp_extb : bool;
+  mvp_fasb : bool }.
 
-Definition mvp_orc_none : mvp_orc := {| mvp_upb := fun _ _ => false; mvp_tbl := []; mvp_extb := false |}.
+Definition mvp_orc_none : mvp_orc := {| mvp_upb := fun _ _ => false; mvp_tbl := []; mvp_extb := false; mvp_fasb := false |}.
 
 (** The same inputs with the mode flag off: the inputs as they were at E2
     stage 4. *)
 Definition mvp_orc_base (orc : mvp_orc) : mvp_orc :=
-  {| mvp_upb := @mvp_upb orc; mvp_tbl := @mvp_tbl orc; mvp_extb := false |}.
+  {| mvp_upb := @mvp_upb orc; mvp_tbl := @mvp_tbl orc; mvp_extb := false; mvp_fasb := false |}.
 
 Definition mvp_sort_leqb (chk : Universe.t -> Universe.t -> bool) (s s' : sort) : bool :=
   match s, s' with
@@ -519,7 +527,7 @@ Definition mvp_sort_leqb (chk : Universe.t -> Universe.t -> bool) (s s' : sort) 
 (** The universe state is prepared once, by the [let]. *)
 Definition mvp_orc_check (ϕ : UnivConstraintSet.t) (tbl : list (term × term × mvp_ctrace)) : mvp_orc :=
   let chk := leq0_universe_check ϕ in
-  {| mvp_upb := mvp_sort_leqb chk; mvp_tbl := tbl; mvp_extb := true |}.
+  {| mvp_upb := mvp_sort_leqb chk; mvp_tbl := tbl; mvp_extb := true; mvp_fasb := false |}.
 
 (** The candidate pairs are decided once, by the [let]; a lift is then
     accepted when it is one of the candidates that passed.  [pairs] is
@@ -528,7 +536,12 @@ Definition mvp_orc_memo (ϕ : UnivConstraintSet.t) (pairs : list (Sort.t × Sort
   (tbl : list (term × term × mvp_ctrace)) : mvp_orc :=
   let chk := leq0_universe_check ϕ in
   let ok := filter (fun p => mvp_sort_leqb chk p.1 p.2) pairs in
-  {| mvp_upb := fun s s' => existsb (fun p => (p.1 == s) && (p.2 == s')) ok; mvp_tbl := tbl; mvp_extb := true |}.
+  {| mvp_upb := fun s s' => existsb (fun p => (p.1 == s) && (p.2 == s')) ok; mvp_tbl := tbl; mvp_extb := true; mvp_fasb := false |}.
+
+(** Run 23: the same inputs with the [conv_up_Ind] mode on (and the
+    extension flag on, which the oracle reads first). *)
+Definition mvp_orc_fas (orc : mvp_orc) : mvp_orc :=
+  {| mvp_upb := @mvp_upb orc; mvp_tbl := @mvp_tbl orc; mvp_extb := true; mvp_fasb := true |}.
 
 Class mvp_up_sound {orc : mvp_orc} (ϕ : UnivConstraintSet.t) : Prop :=
   mvp_up_sound_prf : forall s s', mvp_upb s s' -> leq_sort ϕ s s'.
@@ -536,15 +549,19 @@ Class mvp_up_sound {orc : mvp_orc} (ϕ : UnivConstraintSet.t) : Prop :=
 (** One oracle accepts at least the lifts another does, and has the mode
     flag on when the other has. *)
 Definition mvp_up_le (o1 o2 : mvp_orc) : Prop :=
-  (forall s s', @mvp_upb o1 s s' -> @mvp_upb o2 s s') /\ (@mvp_extb o1 -> @mvp_extb o2).
+  (forall s s', @mvp_upb o1 s s' -> @mvp_upb o2 s s') /\ (@mvp_extb o1 -> @mvp_extb o2) /\
+  (@mvp_fasb o1 -> @mvp_fasb o2).
 
 Lemma mvp_up_none_le orc : mvp_up_le mvp_orc_none orc.
-Proof. split; [intros s s'|]; cbn; discriminate. Qed.
+Proof. split; [intros s s'|split]; cbn; discriminate. Qed.
 
 Lemma mvp_up_base_le orc : mvp_up_le (mvp_orc_base orc) orc.
-Proof. split; [intros s s' h; exact h|cbn; discriminate]. Qed.
+Proof. split; [intros s s' h; exact h|split; cbn; discriminate]. Qed.
 
 Lemma mvp_up_base_sound {orc : mvp_orc} ϕ : mvp_up_sound ϕ -> @mvp_up_sound (mvp_orc_base orc) ϕ.
+Proof. intros h s s'. exact (h s s'). Qed.
+
+Lemma mvp_up_fas_sound {orc : mvp_orc} ϕ : mvp_up_sound ϕ -> @mvp_up_sound (mvp_orc_fas orc) ϕ.
 Proof. intros h s s'. exact (h s s'). Qed.
 
 Lemma mvp_up_none_sound ϕ : @mvp_up_sound mvp_orc_none ϕ.
@@ -671,6 +688,18 @@ Fixpoint mvp_infer_app_e1 (Γ : context) (t : term) {struct t} : option term :=
 
 End InferAppE1.
 
+(** Run 23: a syntactic arity lifted along [arity_up] is typed at
+    [arity_up_sort] (by [type_Prod] down the spine, [type_Sort] at the end). *)
+Lemma mvp_arity_up_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) s' T :
+  forall Γ sT, Σ ;;; Γ |- T : tSort sT -> isSome (arity_concl T) -> wf_sort Σ s' ->
+  Σ ;;; Γ |- arity_up T s' : tSort (arity_up_sort T s').
+Proof.
+  induction T; intros Γ sT hT hc hws; cbn in hc |- *; try discriminate.
+  - exact (type_Sort _ _ _ (typing_wf_local hT) hws).
+  - destruct (PCUICAlphaAdmissible.inversion_tProd hT) as [hA hB].
+    exact (type_Prod _ _ _ _ _ _ _ hA (IHT2 _ _ hB hc hws)).
+Qed.
+
 Section InferApp.
 Context (lk : kername -> option global_decl) (oki : universes_decl -> Instance.t -> bool) {orc : mvp_orc}.
 
@@ -751,6 +780,22 @@ Fixpoint mvp_infer_app (Γ : context) (t : term) {struct t} : option term :=
     | Some TA => if (TA == tSort s) && mvp_upb s s' then Some (tSort s') else None
     | None => None
     end
+  (* Run 23 (ruling 2): the arity lift, by [type_UpA], read only at an oracle
+     with [mvp_fasb] (every oracle record before run 23 has it false, so the
+     inference of every earlier gate is unchanged, [mvp_infer_app_upa_off]).
+     The lifted arity is then typed at [arity_up_sort], [mvp_arity_up_typed]. *)
+  | tUpA T s' f =>
+    if mvp_fasb then
+      match T with
+      | tProd na sA sB A B =>
+        match mvp_infer_app Γ f, mvp_infer_app Γ T, arity_concl B with
+        | Some Tf, Some (tSort _), Some s =>
+          if (Tf == T) && arity_relevant T && mvp_upb s s' then Some (arity_up T s') else None
+        | _, _, _ => None
+        end
+      | _ => None
+      end
+    else None
   | _ => None
   end.
 
@@ -894,6 +939,20 @@ Proof.
     destruct (mvp_upb s s') eqn:e2; [|discriminate]. cbn in hi. injection hi as <-.
     apply type_Up; [exact (IHt _ _ hA hw huA)|now apply/wf_sort_reflect|].
     exact (mvp_up_sound_ext Σ hup _ _ e2).
+  - (* run 23: the arity lift, by [type_UpA] *)
+    cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
+    destruct mvp_fasb; [|discriminate].
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_app Γ t2) as [Tf|] eqn:hf; [|discriminate].
+    destruct (mvp_infer_app Γ (tProd na sA sB A B)) as [[]|] eqn:hT; try discriminate.
+    destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].
+    destruct (Tf == _) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst Tf.
+    destruct (arity_relevant _) eqn:er; [|discriminate].
+    destruct (mvp_upb sc s') eqn:e2; [|discriminate]. cbn in hi. injection hi as <-.
+    have hws : wf_sort Σ s' by apply/wf_sort_reflect.
+    pose proof (IHt1 _ _ hT hw huT) as hTT.
+    refine (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ (IHt2 _ _ hf hw huf) hTT hc er hws (mvp_up_sound_ext Σ hup _ _ e2) _).
+    refine (mvp_arity_up_typed Σ s' _ _ _ hTT _ hws). cbn. by rewrite hc.
 Qed.
 
 Corollary mvp_check_app_sound Γ t T : mvp_check_app Γ t T -> wf_local Σ Γ -> wf_universes Σ t -> Σ ;;; Γ |- t : T.
@@ -968,6 +1027,14 @@ Proof.
   - destruct (mvp_infer_app lk oki (orc := up1) Γ t) eqn:e1; [|discriminate]. rewrite (IHt _ _ e1).
     destruct (_ == _); [|discriminate]. cbn. destruct (@mvp_upb up1 s s') eqn:e2; [|discriminate].
     now rewrite (proj1 hle _ _ e2).
+  - destruct (@mvp_fasb up1) eqn:ef; [|discriminate]. rewrite (proj2 (proj2 hle) ef).
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_infer_app lk oki (orc := up1) Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
+    destruct (mvp_infer_app lk oki (orc := up1) Γ (tProd na sA sB A B)) as [[]|] eqn:e3; try discriminate.
+    rewrite (IHt1 _ _ e3).
+    destruct (arity_concl B); [|discriminate].
+    destruct (_ == _), (arity_relevant _); cbn; try discriminate.
+    destruct (@mvp_upb up1 _ s') eqn:e2; [|discriminate]. now rewrite (proj1 hle _ _ e2).
 Qed.
 
 Lemma mvp_check_app_up_mono lk oki (up1 up2 : mvp_orc) (hle : mvp_up_le up1 up2) Γ t T :

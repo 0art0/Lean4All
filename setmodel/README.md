@@ -879,6 +879,14 @@ section hypotheses, moved modules, re-pinned measurements). mkall 362/362, full 
 conjuncts). Under FAS rules class (c) type side is derivable (`type_Raise` + `conv_up_Ind`; list/option/prod/...
 are Irrelevant and movable), the ι side needs `conv_Construct_irr` then ι, the arity lift needs `tUpA` +
 `conv_upA_beta`; gate/elaborator extensions awaiting a decision. Handoff: "run 22".
+Run 23 (2026-11-14): three FAS steps certified, flag-gated by a new oracle field `mvp_fasb` (false in every
+earlier oracle; new gate arm `mvp_nested_f_okb` = k arm at `mvp_orc_fas`; run 22 gate frozen as `_n_r22` with
+old->new and model-unchanged lemmas): (1a) type-level `conv_up_Ind` (`mvp_cv_upind`), (1b) `conv_Construct_irr`
+then ι (`nc_iirr`), (1c) `conv_upA_beta` (`nc_upab`); elaborator inserts `tUpA` (pin erases it), gate infers
+`tUpA`. Synthetic milestones in ModelNestedUpIndTests. Real block (over `mvp_elab_env_b`): Fix 8/9/11 and CoFix 8/9
+now normalize to accepted fields; Prod 7/Lam 8/LetIn 9/App 9 normalize to a top-level lifted container, refused by
+the occurrence check (scope decision); conjuncts unchanged. mkall green, PA10 60 names, full chain all 0 (nothing
+rebuilt), tnp/tus 0. Handoff: "run 23".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

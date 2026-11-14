@@ -1130,7 +1130,7 @@ Definition k1_block_f (c : kername) (s sf : Sort.t) (key : term) := nested_decla
      nbv_constructors := [("leaf", ncv_result []);
        ("node", ncv_argument nm_name sf sf (nfv_constant (tInd (mkInd c 0) [] [key])) (ncv_result []))] |}; k1_u_view] [].
 Definition k1_block (c : kername) (s : Sort.t) (key : term) := k1_block_f c s s key.
-Definition k1_lying_orc : mvp_orc := {| mvp_upb := fun _ _ => true; mvp_tbl := []; mvp_extb := false |}.
+Definition k1_lying_orc : mvp_orc := {| mvp_upb := fun _ _ => true; mvp_tbl := []; mvp_extb := false; mvp_fasb := false |}.
 Definition k1_up := tUp Sort.type0 Sort.type1.
 Definition k1_list t := tInd (mkInd nmc_list_name 0) [] [t].
 
@@ -2518,7 +2518,7 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Definition up_tbl_orc (tr : NestedMvpInfer.mvp_ctrace) : NestedMvpInfer.mvp_orc :=
     {| NestedMvpInfer.mvp_upb := fun _ _ => false;
        NestedMvpInfer.mvp_tbl := [(cva_natalias, (nmc_nat, tr))];
-       NestedMvpInfer.mvp_extb := false |}.
+       NestedMvpInfer.mvp_extb := false; NestedMvpInfer.mvp_fasb := false |}.
   Example up_table :
     (NestedMvpConv.mvp_cv_ext (lookup_global cva_env) NestedMvpInfer.mvp_poly_inst
        (orc := up_tbl_orc [NestedMvpInfer.cs_delta_l]) [] [] Sort.type0 cva_natalias nmc_nat,
@@ -3824,7 +3824,7 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Definition r17_cert := nc_seq nc_beta (nc_seq (nc_fun (nc_fun (nc_fun nc_delta)))
     (nc_seq (nc_fun (nc_fun nc_beta)) (nc_seq (nc_fun nc_beta) (nc_seq nc_beta nc_beta)))).
   Definition r17_ncs := [(r17_sf (r17_key r17_M3a), r17_cert)].
-  Definition r17_ft ncs := {| mvp_ftl := ncs |}.
+  Definition r17_ft ncs := {| mvp_ftl := ncs ; mvp_ftx := false |}.
 
   (** The per-field replay accepts the field the run 16 replay refuses. *)
   Example r17_M3a_tbl :
