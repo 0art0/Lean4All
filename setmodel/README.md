@@ -895,6 +895,14 @@ LetIn 9/App 9 but the fields stay refused; conjuncts unchanged. Obstructions: (a
 block occurrence that FAS cannot remove (distinct levels; needs option 1), (b) open block-free args of inner
 containers, (c) LetIn 9 β-redex with mismatched annotations. mkall green, PA10 60 names, full chain all 0 (nothing
 rebuilt), tnp/tus 0. Handoff: "run 24".
+Run 25 (2026-11-14): ruling 3 done in the untrusted elaborator (`NestedMvpElab`): `mvp_elab_tm` enters `match`
+branches (the LetIn 9 redex had the `PCUICNativeTypingData` placeholder sort `Type([0])` from the unelaborated
+branch of `option_default`), and a λ coerced against a product whose domain is its own domain under lifts takes the
+lifted domain (only `tUp` inserted, pin kept; lift counts restated 2765 -> 2776 / 9250 -> 9358). LetIn 9 now has the
+same shape as Prod 7/Lam 8/App 9; conjuncts unchanged. Rulings 1/2 not implemented: all four fields are also
+refused by C3 (both arguments of the inner occurrence under sigT's λ mention the λ-bound variable), a restriction
+never approved; decision needed. mkall green, PA10 60 names, full chain all 0 (nothing rebuilt), tnp/tus 0.
+Handoff: "run 25".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

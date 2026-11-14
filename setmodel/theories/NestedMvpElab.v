@@ -36,6 +36,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping Reflect.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst
   PCUICTyping PCUICCumulativitySpec.
+From MetaRocq.PCUIC Require Import PCUICCases.
 From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpReannot.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -54,6 +55,9 @@ Fixpoint mvp_pin_erase (t : term) : term :=
   | tUp _ _ A => mvp_pin_erase A
   (* run 23 (ruling 2): the arity lift is erased to its body, like FAS's [trans] *)
   | tUpA _ _ f => mvp_pin_erase f
+  (* run 25: the branches and the scrutinee of a [match] *)
+  | tCase ci p c brs =>
+    tCase ci p (mvp_pin_erase c) (map (fun br => {| bcontext := br.(bcontext); bbody := mvp_pin_erase br.(bbody) |}) brs)
   | t => t
   end.
 
@@ -151,7 +155,12 @@ Context (lk : kername -> option global_decl).
     known, at the expected type [E]. *)
 Fixpoint mvp_elab_coerce (t : term) (T : option term) (E : term) {struct t} : term :=
   match t, E with
-  | tLambda na sA sB A B b, tProd _ _ sB' _ B' => tLambda na sA sB' A B' (mvp_elab_coerce b (Some B) B')
+  (* run 25: when the expected domain is the lambda's domain under lifts,
+     the lambda takes the lifted domain (only a [tUp] is inserted; its
+     variable is read at the bare domain by [type_Lower]). *)
+  | tLambda na sA sB A B b, tProd _ sA' sB' A' B' =>
+    if negb (A' == A) && (mvp_strip_up A' == A) then tLambda na sA' sB' A' B' (mvp_elab_coerce b (Some B) B')
+    else tLambda na sA sB' A B' (mvp_elab_coerce b (Some B) B')
   | _, _ =>
     match T with
     | Some T0 =>
@@ -254,6 +263,14 @@ Fixpoint mvp_elab_tm (Γ : context) (t : term) {struct t} : term × option term 
       (mvp_elab_head_args (mvp_elab_ctor_tele ind c u) (map (mvp_elab_tm Γ) args)) in
     (t', mvp_type_of lk Γ t')
   | tUp s s' A => (tUp s s' (mvp_elab_tm Γ A).1, Some (tSort s'))
+  (* run 25: a [match] is entered (scrutinee, and each branch body in the
+     context extended by its instantiated branch context); its type is not
+     computed. *)
+  | tCase ci p c brs =>
+    (tCase ci p (mvp_elab_tm Γ c).1
+       (map (fun br => {| bcontext := br.(bcontext);
+                          bbody := (mvp_elab_tm (Γ ,,, inst_case_branch_context p br) br.(bbody)).1 |}) brs),
+     None)
   | t => (t, mvp_type_of lk Γ t)
   end.
 
@@ -387,6 +404,9 @@ Definition mvp_env_nobody (ds : global_declarations) : global_declarations :=
   map (fun d => (d.1, mvp_gdecl_nobody d.2)) ds.
 
 (** ** The pass changes annotations and lifts only *)
+Lemma mvp_pin_erase_strip_up t : mvp_pin_erase (mvp_strip_up t) = mvp_pin_erase t.
+Proof. induction t; cbn; try reflexivity. exact IHt. Qed.
+
 Lemma mvp_elab_coerce_pin t : forall T E, mvp_pin_erase (mvp_elab_coerce t T E) = mvp_pin_erase t.
 Proof.
   assert (hd : forall t0 T E,
@@ -414,7 +434,9 @@ Proof.
     - destruct (arity_concl _); [|reflexivity]. now destruct (_ == _). }
   induction t; intros T E; try exact (hd _ T E).
   destruct E; try exact (hd _ T _).
-  cbn. now rewrite IHt3.
+  cbn [mvp_elab_coerce]. match goal with |- context [if ?c then _ else _] => destruct c eqn:e end;
+  cbn; rewrite IHt3; [|reflexivity].
+  move/andP: e => [_ e]. apply eqb_eq in e. rewrite -e. now rewrite mvp_pin_erase_strip_up.
 Qed.
 
 Lemma mvp_elab_args_pin rs : forall Δ, map mvp_pin_erase (mvp_elab_args rs Δ) = map mvp_pin_erase (map fst rs).
@@ -440,6 +462,9 @@ Proof.
     induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
   - f_equal. rewrite mvp_elab_head_args_pin !map_map.
     induction X as [|a l ha hl IH]; cbn; [reflexivity|]. now rewrite ha IH.
+  - f_equal; [match goal with H : forall _, mvp_pin_erase _ = _ |- _ => now rewrite H end|]. rewrite map_map.
+    match goal with hb : tCaseBrsProp _ _ |- _ => induction hb as [|br l hbr hl IH] end; cbn; [reflexivity|].
+    rewrite IH. f_equal. cbn. now rewrite (snd hbr).
 Qed.
 
 Lemma mvp_elab_decl_pin lk Γ d : mvp_pin_decl (mvp_elab_decl lk Γ d) = mvp_pin_decl d.

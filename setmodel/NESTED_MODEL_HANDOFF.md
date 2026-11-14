@@ -10107,6 +10107,84 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 25: ruling 3 done in the untrusted elaborator, LetIn 9's annotation mismatch gone; rulings 1 and 2 NOT implemented because a third, already-known restriction (C3, capture of a lambda-bound variable by an inner occurrence) blocks all four real fields independently of them; decision needed, 2026-11-14).**
+Branch `setmodel-m6`, on top of run 24 (`d3b52cad3`). Commits: `918a1cf8d` (elaborator), then this docs commit.
+Do NOT rebase, never push. Rulings in force (coordinator, run 25): (1) option 1 approved (occurrence checks see
+through `tUp`, stacked lifts too, around a literal block or inner container occurrence; model reads a lift as its
+body; flag-gated, only the `_n` arm; freeze `_r24`); (2) approved: open block-free arguments inside inner containers,
+flag-gated; (3) LetIn 9: trace, fix in elaborator (only `tUp`/`tUpA`, pin kept) or reannotation, no
+annotation-changing gate step; (4) `type_Conv` 8 on hold.
+- Ruling 3, trace. The LetIn 9 redex `tApp` with domain `Type` at sort `Type([0])` is the placeholder of
+  `PCUICNativeTypingData.annotate` (`witness_sort := Sort.type0`, `witness_type := tSort Sort.type0`). It survived
+  because `mvp_elab_tm` (like `mvp_reannot_tm`) had no `tCase` arm: the body of
+  `MetaRocq.Utils.MROption.option_default` is `λ .. match o with Some x => f x | None => d end`, and its only `tApp`
+  (`f x`, in the branch) was left with placeholder annotations (probe `r24/H25od.v`: before
+  `("Type([0])","Type([0])", domain tSort)`, after `("Type([MROption.136])","Type([MROption.137])", domain not a
+  sort)`). ι on `option_default` in the δ-unfolded field produced the redex.
+- Ruling 3, fix (`theories/NestedMvpElab.v`, untrusted, inserts only `tUp`): (i) `mvp_elab_tm` gets a `tCase` arm
+  (scrutinee and each branch body, the branch body in `Γ ,,, inst_case_branch_context p br`; case node, predicate
+  and branch contexts untouched; the type of the match is not computed: `None`). After (i) the codomain annotations
+  agreed but the domain was `Up(term)` against the λ's `term`: the argument λ was coerced against `A -> B` with
+  `A := Up(term)` and `mvp_elab_coerce` kept the λ's own domain. (ii) `mvp_elab_coerce`: a λ checked against a
+  product whose domain `A'` satisfies `A' != A` and `mvp_strip_up A' == A` takes `A'` (and its sort `sA'`) as
+  domain. This only inserts lifts in the domain (`mvp_pin_erase` removes them; the bound variable is read at the
+  bare domain in the body by FAS `type_Lower`). Pin: `mvp_pin_erase` gets a `tCase` arm (erases scrutinee and branch
+  bodies); `mvp_elab_tm_pin`, `mvp_elab_coerce_pin` extended; new `mvp_pin_erase_strip_up`. `NestedMvpReannot.v`
+  unchanged. Counts in `NestedMvpElabTests` restated: lifts in the types 2765 -> 2776, with the bodies 9250 -> 9358
+  (`el_typing_ups`, `el_typing_bodies`); still 0 trivial lifts, pin true, `mvp_elab_env_b` idempotent on
+  `el_rest_b`; the block itself unchanged (522 lifts).
+- Ruling 3, effect: probe `why "type_LetIn" 9` (scratchpad `r24/Hwhy.v`, `out_why3.txt`): the first argument is no
+  longer a β-redex; LetIn 9 now normalizes, like Prod 7/Lam 8/App 9, to
+  `prod@[..] [tUp .. unit; sigT A (λ x. prod@[513;520] [tUp 526 513 (tUp 1927 526 (typing ..)); Box [and ..]])]`
+  (probe `inner "type_LetIn" 9`, `out_c3b.txt`). Obstruction (c) of run 24 is gone. No annotation-retarget step was
+  added; no gate change.
+- NEW obstruction (C3, this is where run 25 stopped). The inner occurrence sits under sigT's λ, and BOTH of its
+  arguments mention the λ-bound variable: probe `c3` (`r24/H25c3.v`, `out_c3.txt`, `out_c3b.txt`) gives
+  `(noccur_between 0 1 x, noccur_between 0 1 y) = (false, false)` for Prod 7, Lam 8, LetIn 9 and App 9 (x is the
+  lifted `typing .. <term.3 #0>`, y is `Box [and ..]`, whose `and` arguments are judgments on `#0`). An inner
+  occurrence under a λ is only viewed by `mvp_inner_view` when `mvp_lam_capb (S q) t` holds, i.e. the λ's own
+  variable is not among `mvp_occ_captures` (every variable free in a key argument). That is restriction C3
+  (`pbox (fun k => list (T k))`), documented as refused since runs 9-11 and never approved. So even with rulings 1
+  and 2 implemented, the four fields remain refused, and the open argument `y` is open precisely because of the
+  captured λ variable (ruling 2 would admit it as a key argument but C3 still refuses the λ).
+- Why (1)/(2) were not implemented (deviation from the ordered plan, reported): both are recognizer + compile + τ
+  extensions of K1 size (K1: 11 files, +1711 lines; run 21's open-key allowance: 18 files), with no effect on the
+  real block while C3 stands. Lifting C3 means a copy whose key depends on the λ-bound variable, i.e. the copy
+  takes that variable as an extra parameter (a family of copies indexed by the sigT witness) and the key
+  abstraction `mvp_abstract`/`mvp_occ_captures`/`mvp_rewrap` changes. That is exactly the code a lifted key
+  argument (ruling 1) and an open inner argument (ruling 2) would pass through, so implementing them before C3 is
+  decided risks redoing them. Design notes from run 25 research, kept for whoever implements (1): K1-style, not
+  lifts-in-the-target (that would need a `tUp` arm in the core `classify_ifield`, ModelNestedIndexedRealization);
+  add a third flag `mvp_ux` to `mvp_hxf` (false in `mvp_hx_off`/`mvp_hx_on`/`mvp_hkx_on`, a new instance for the
+  `_n` arm; `mvp_compile_kx`, `mvp_caps_fn_kx` and the explicit records at ModelNestedEnv.v ~2017 must be updated);
+  `mvp_inner_occ` is outside any hxf section and must get a flagged variant; a global `tUp` arm in `mvp_beta` would
+  widen the plain gate, so it must be flag-gated; gate side needs a lifted direct-argument disjunct generalising
+  `mvp_direct_arg_mb` with the K1 chain check (`mvp_clamn_mb`'s `tUp` arm, `mvp_up_chain`).
+- Real block after run 25 (over `mvp_elab_env_b`, `orc_all` wrapped by `mvp_orc_fas`, `mvp_hkx_on`, generator
+  certificate followed by `nc_upind [true;false]`): failing fields Prod 7, Lam 8, LetIn 9, App 9, Conv 8 (unchanged
+  list). Ten conjuncts: md_n `[F;T;T;F;F;F;T;F;F;F]` (1952 s), zeta'd `[T;T;T;F;F;F;T;F;T;F]` (1813 s), identical to
+  runs 23/24 (order: source_shape, block_okb, params assumptions, fields_okb, copies_valid, order_cap, copy_sorts,
+  copy_cap, deps_cap, indexed_cap). Classified table of the refused fields:
+  | field | run 24 obstruction | after run 25 | blocking now |
+  |---|---|---|---|
+  | type_Prod 7 | (a) lifted block occ, (b) open inner arg | same shape | C3 (+ (a), (b)) |
+  | type_Lambda 8 | (a), (b) | same shape | C3 (+ (a), (b)) |
+  | type_LetIn 9 | (c) β-redex annotation mismatch | (c) fixed; now (a), (b) | C3 (+ (a), (b)) |
+  | type_App 9 | (a), (b) | same shape | C3 (+ (a), (b)) |
+  | type_Conv 8 | convSpec0 (`type_Conv` on hold) | unchanged | ruling 4, on hold |
+  Key lines (All_local_env, ctx_inst, case side conditions/branch typing, primitive hyps) not re-analysed: they sit
+  behind fields_okb in the same conjuncts, which cannot move while the four fields are refused.
+- Decisions needed: (C3) whether to lift the capture restriction for an inner occurrence under a λ (copy family
+  parametrised by the λ-bound variable; a new scope: compile/target/τ and the model of copies all change), or to
+  accept that Prod 7/Lam 8/LetIn 9/App 9 stay refused; and, given the answer, whether rulings 1/2 should still be
+  implemented now (synthetic value only) or folded into the C3 design.
+- Verified: mkall `MKALL_EXIT=0` at `918a1cf8d` (fresh build of NestedMvpElab, NestedMvpElabTests and all
+  dependents); PA10 of the 17 public theorems: 60 names = 27 `Z.*` + 33 primitive; no Admitted/admit/Axiom/
+  Parameter; NestedEnvConsistency.v unchanged; only `setmodel/` touched. Full chain at `918a1cf8d`: all stages 0,
+  nothing recompiled (mkall had already built the same tree); tnp 0, tus 0, sharing 1 (pre-existing FAS failure).
+  Probes: scratchpad `r24/` (`Hwhy.v`, `H25od.v`, `H25c3.v`, `R25_*` conjunct headers, `out_why3.txt`,
+  `out_od2.txt`, `out_c3b.txt`, `out_r25*.txt`).
+
 **RESUME HERE (run 24: certified `nc_upind` step pushes an outer lift into a movable container via FAS `conv_up_Ind`; synthetic milestone green; real block: the step fires on Prod 7/Lam 8/LetIn 9/App 9 but the fields stay refused, three precisely stated obstructions, decision needed, 2026-11-14).**
 Branch `setmodel-m6`, on top of run 23 (`fc7c98061`). Commits: `bb27f43e9` (step + gate freeze + tests), then this
 docs commit. Do NOT rebase, never push. Rulings in force: option 2 (certified push of an outer lift inside a
