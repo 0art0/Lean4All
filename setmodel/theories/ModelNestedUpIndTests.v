@@ -143,4 +143,49 @@ Module ModelNestedUpIndTests (Import Z : IZFU) (Import C : ChoiceOp Z).
      inf (mvp_orc_fas orc_ok) (tUpA (tProd an Sort.type0 Sort.type0 nmc_nat nmc_nat) Sort.type1 (tRel 0)) == None)
     = (Some true, None, None, false, true).
   Proof. vm_compute. reflexivity. Qed.
+  (** ** Run 24: the outer lift pushed into the container
+      ([NestedMvpNorm.nc_upind], [NestedMvpUpInd.mvp_nupind]), read only at
+      the flag on.  [tUp Set Type1 (polybox@{Set} nat)] becomes
+      [polybox@{Type1} (tUp Set Type1 nat)] at the mask [[true]]. *)
+  Definition s0 : sort := subst_instance_sort [nmc_uset] nmc_us.
+  Definition uppb (s s' : sort) (t : term) := tUp s s' t.
+  Definition with_fin (f : recursivity_kind) (m : mutual_inductive_body) : mutual_inductive_body :=
+    Build_mutual_inductive_body f m.(ind_npars) m.(ind_npars_rec) m.(ind_params) m.(ind_bodies)
+      m.(ind_universes) m.(ind_variance).
+  Definition nrE (fl : mvp_nfl) env c t := mvp_nred (nfl := fl) (lookup_global env) c t.
+  Definition cofin_env := (polybox_name, InductiveDecl (with_fin CoFinite (with_var irr (polybox_block UnivConstraintSet.empty)))) :: idx_fn_env.
+  Definition cstr_env := (polybox_name, InductiveDecl (with_var irr (polybox_block
+    (UnivConstraintSet.singleton (nmc_ul, UnivConstraintType.ConstraintType.Le, nmc_ul))))) :: idx_fn_env.
+
+  Example upind_push_accept :
+    (option_map (fun t => t == pb ut1 (tUp s0 s1 nmc_nat)) (nr mvp_nfl_on irr (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat))),
+     nr mvp_nfl_off irr (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)))
+    = (Some true, None).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Refused neighbours, all at the flag on: no variance; [Invariant] and
+      [Covariant] at the moved position; a non-movable (coinductive) copy;
+      constraints that survive the instance; a source sort that is not the
+      inductive's sort at [u]; the empty mask (the target sort [Set] does not
+      cover [Type1]); a mask of the wrong length.  The direction of the lift
+      is not re-checked by the step: [S0 <= U'] is read off the typing of the
+      redex ([inversion_tUp]), so a downward [tUp Type1 Set _] is never a
+      typed input. *)
+  Example upind_push_refuse :
+    (nr mvp_nfl_on None (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nr mvp_nfl_on (Some [Variance.Invariant]) (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nr mvp_nfl_on (Some [Variance.Covariant]) (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nrE mvp_nfl_on cofin_env (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nrE mvp_nfl_on cstr_env (nc_upind [true]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nr mvp_nfl_on irr (nc_upind [true]) (uppb s1 s1 (pb nmc_uset nmc_nat)),
+     nr mvp_nfl_on irr (nc_upind [false]) (uppb s0 s1 (pb nmc_uset nmc_nat)),
+     nr mvp_nfl_on irr (nc_upind [true; true]) (uppb s0 s1 (pb nmc_uset nmc_nat)))
+    = (None, None, None, None, None, None, None, None).
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** The run 23 table domain: certificates without [nc_upind]. *)
+  Example upind_r23_domain :
+    (mvp_nc_r23 (nc_seq nc_iirr (nc_ind 1 nc_upab)), mvp_nc_r23 (nc_seq nc_iirr (nc_upind [true])))
+    = (true, false).
+  Proof. vm_compute. reflexivity. Qed.
 End ModelNestedUpIndTests.

@@ -10107,6 +10107,77 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 24: certified `nc_upind` step pushes an outer lift into a movable container via FAS `conv_up_Ind`; synthetic milestone green; real block: the step fires on Prod 7/Lam 8/LetIn 9/App 9 but the fields stay refused, three precisely stated obstructions, decision needed, 2026-11-14).**
+Branch `setmodel-m6`, on top of run 23 (`fc7c98061`). Commits: `bb27f43e9` (step + gate freeze + tests), then this
+docs commit. Do NOT rebase, never push. Rulings in force: option 2 (certified push of an outer lift inside a
+container via FAS `conv_up_Ind`, flag-gated like run 23); option 1 (lift-transparent occurrence shape) only after a
+precisely stated obstruction (stated below, NOT implemented); `type_Conv` 8 (`convSpec0`) ON HOLD.
+- Step (new `theories/NestedMvpUpInd.v`). Certificate constructor `nc_upind (mi : list bool)` of `mvp_nc`, a mask
+  over the universe instance positions, chosen by the untrusted generator. `mvp_nupind lk mi` rewrites
+  `tUp (sType S0) (sType U') (tInd i u args)` to `tInd i u' args'` with `u' := mvp_mask_inst U' mi u` (masked
+  positions replaced by U') and `args' := map2 (mvp_upsort u u') ls args` (entry of sort `l`: unchanged if
+  `l@u == l@u'`, else `tUp l@u l@u' a`). Decidable checks, all boolean: block found via `lk`; `#|mi| = #|u|`;
+  `ind_variance = Some v` with every masked position `Irrelevant` (`mvp_maskb`; unmasked positions keep the same
+  universe, so `cmp_universe_variance` holds by reflexivity); `ind_movable`; `ind_universes = Polymorphic_ctx c`
+  with `subst_instance_cstrs u' c.2` empty; the telescope `List.rev (ind_params ,,, ind_indices)` is all `vass`
+  with `tSort` types (`mvp_tsorts`); `sType S0 == ind_sort@u`; per entry `mvp_upsortb` (equal, or
+  `sType A`/`sType A'` with `A ⊆ S0`, `U' ⊆ A'`, every expression of `A'` in `U'` or `A`); `ind_sort@u' = sType X`
+  with `U' ⊆ X` and every expression of `X` in `U'` or `S0`. Gated by `mvp_nirr` (off: `None`,
+  `mvp_nred_upind_off`), i.e. only the `_n` arm `mvp_nested_f_okb` (oracle `mvp_orc_fas`, table `mvp_ftx`) sees it.
+- Soundness `mvp_nupind_sound` (input typed, output convSpec0-related): inversion of `tUp`/`tInd`, typed args by
+  `mvp_tsorts_ctx_inst`, lifted args typed by `type_Up` (`mvp_upsort_args`, `S0 ≤ U'` from the input's own typing),
+  `consistent_instance` of `u'` from `wf_sort U'`, length and empty constraints, then FAS `conv_up_Ind` and
+  `conversion_retype`. FAS's `raise_args_ind_to`/`movable_ctx_inst` were NOT used: they live in a section assuming
+  `DeepNormalizationIn Σ` and `DeepTypeCtorInjStatement Σ`, which the public theorems do not assume. Hence the
+  restriction to all-sort telescopes (prod, sigT, sum, ... qualify; `list`/`option` too; `eq`, whose telescope has
+  `A` and `x : A`, does not). A downward lift `tUp s1 s0 ..` is not refused by the step but can never be typed
+  (documented in the test file).
+- `mvp_nred_sound` extended (new bullet). `mvp_nc_r23 c` = no `nc_upind` in `c`.
+- Gate freeze (degenerate, a deviation): `nc_upind` only changes behaviour of the `_n` gate on certificate tables
+  that contain it, so the run 23 gate is frozen as `mvp_env_okb_n_r23 ncs decls := mvp_ncs_r23 ncs && mvp_env_okb_n
+  ncs decls` (`mvp_ncs_r23` = no `nc_upind` in the table), `genv_checked_n_r23 := genv_checked_n`;
+  `mvp_env_okb_n_of_r23` (old -> new), `genv_checked_n_r23_eq` (models unchanged, by reflexivity),
+  `nested_env_model_n_r23`, `mvp_env_okb_n_r23_of_r22`. Gate text and all earlier frozen gates unchanged.
+- Synthetic milestone (ModelNestedUpIndTests, run 24 section, all `vm_compute`): `upind_push_accept` (polybox with
+  an Irrelevant variance, lift pushed, compared by `==`; switch off gives `None`); `upind_push_refuse` (8 `None`s:
+  no variance, Invariant, Covariant, cofinite (not movable), constraint in the context, wrong source sort, mask
+  `[false]`, mask of wrong length); `upind_r23_domain`.
+- Real block (over `mvp_elab_env_b`, `orc_all` wrapped by `mvp_orc_fas`, `mvp_hkx_on`, generator certificate
+  followed by `nc_upind [true;false]` when it applies). Field level: the step FIRES on Prod 7, Lam 8, LetIn 9,
+  App 9 (normal form becomes a literal `prod@[U';u1] [tUp 509 U' unit (LetIn 9: a β-redex); sigT ..]`), but
+  `mvp_iocc` still refuses, so the failing-field list is unchanged: Prod 7, Lam 8, LetIn 9, App 9, Conv 8.
+  Ten conjuncts: md_n `[F;T;T;F;F;F;T;F;F;F]` (1954 s), zeta'd
+  `[T;T;T;F;F;F;T;F;T;F]` (1818 s), both identical to run 23 (order: source_shape, block_okb, params assumptions,
+  fields_okb, copies_valid, order_cap, copy_sorts, copy_cap, deps_cap, indexed_cap).
+- Obstructions (precise; this is where run 24 stopped):
+  (a) Lift on the path to the block (needs option 1). Inside sigT's λ the occurrence is
+      `prod@[513;520] [tUp 526 513 (tUp 1927 526 (typing ..)); Box ..]`. The field lives at level 501 (U'), the
+      block at 1927, and all the levels are distinct. FAS rules only move a lift (`conv_up_Ind` along containers,
+      `conv_up_up` to merge) or cancel it when the two sorts are equal (`conv_up_refl`). So with distinct levels
+      some lift always remains between the field root and the block occurrence, and `mvp_iocc` / `mvp_inner_occ`
+      need a literal block `tInd`. Pushing into sigT's `P : A -> Type` parameter would also need
+      `tUpA (Π t. Type) U (λ ..)`, which no FAS rule removes except via η + `conv_upA_beta` (not done).
+  (b) Even with every `tUp` stripped (probe), `mvp_iocc` stays false: the inner prod's second argument
+      `Box [and ..]` is block-free but open (`closedn 0` false), and `mvp_inner_occ` has no open-argument
+      allowance (`mvp_kx` covers only the top level). This is a recognizer scope extension (the run 21 ruling-3
+      allowance one level down).
+  (c) LetIn 9's refused step: the first prod argument is a β-redex `tApp` annotated with domain `Type`
+      (sort `Type([0])`) and codomain `Type`, applied to a λ annotated with domain `term` and codomain `Up(Type)`.
+      `mvp_nbeta` requires equal annotations (relevance only matches), and no FAS step retargets them. The source
+      of the mismatch (elaborator annotation of the δ-unfolded constant) was not investigated further.
+- Key lines (All_local_env, ctx_inst, case side conditions/branch typing, primitive hyps) not re-analysed: they
+  sit behind fields_okb in the same conjuncts, and (a)/(b) need a decision first.
+- Decisions needed: (1) option 1, a lift-transparent inner occurrence shape (accept `tUp s s' X` around a literal
+  block or inner occurrence, with the model reading the lift as its body; soundness from FAS `type_Up`), or
+  another approach; (2) an open block-free argument allowance inside inner containers; (3) LetIn 9: either an
+  annotation-retarget step (it would need a convSpec0 between annotations, so it is a scope question) or a fix
+  in the elaborator.
+- Verified: mkall `MKALL_EXIT=0` (fresh build of NestedMvpUpInd, NestedMvpNorm and dependents); PA10 of the 17
+  public theorems: 60 names = 27 `Z.*` + 33 primitive; no Admitted/admit/Axiom/Parameter; NestedEnvConsistency.v
+  unchanged. Full chain at `bb27f43e9`: all stages 0, nothing recompiled (mkall had already built the same tree);
+  tnp 0, tus 0, sharing 1 (pre-existing FAS failure, `template_quot_names_of` missing). Probes:
+  scratchpad `r24/` (HFBN4.v/HZFBN4.v, `fires`, `why`, conjunct runs).
+
 **RESUME HERE (run 23: three FAS steps certified and flag-gated (type-level `conv_up_Ind`, `conv_Construct_irr` then ι, `conv_upA_beta`); elaborator inserts `tUpA`; Fix/CoFix arity-lift fields now normalize to accepted shapes; class (c) fields stop on a top-level lift (scope decision), 2026-11-14).**
 Branch `setmodel-m6`, on top of run 22 (`ab89e23bc`). Commits: `f6654ea91` (1a), `51b5bff57` (1b), `db593a105`
 (1c), `5c4fe52ae` (ruling 2: elaborator `tUpA`, `tUpA` inference), then this docs commit. Do NOT rebase, never push.

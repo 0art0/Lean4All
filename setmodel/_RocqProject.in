@@ -329,6 +329,7 @@ theories/NestedMvpIContainer.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpCvLead.v
+theories/NestedMvpUpInd.v
 theories/NestedMvpNorm.v
 theories/NestedMvpInferX.v
 theories/NestedMvpInferXTests.v

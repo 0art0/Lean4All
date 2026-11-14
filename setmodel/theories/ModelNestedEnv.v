@@ -2344,6 +2344,47 @@ Proof.
 Qed.
 End NormalizingR23.
 
+(** * Run 24: the run 23 gate, frozen
+
+    Run 24 adds one certificate constructor, [nc_upind] (FAS [conv_up_Ind]
+    as a normalization step, [NestedMvpUpInd]), read by [mvp_nred] only
+    under the run 23 switch [mvp_nirr].  The text of the gate above is
+    unchanged; what changed is the certificate language.  The run 23 gate is
+    therefore the gate above on the run 23 tables, those without
+    [nc_upind] ([NestedMvpNorm.mvp_nc_r23]), with the same interpretation. *)
+Section FrozenR23.
+Context {orc : NestedMvpInfer.mvp_orc} (ncs : list (term × mvp_nc)).
+
+Definition mvp_ncs_r23 : bool := forallb (fun p => mvp_nc_r23 p.2) ncs.
+
+Definition mvp_env_okb_n_r23 (decls : global_declarations) : bool :=
+  mvp_ncs_r23 && mvp_env_okb_n (orc := orc) ncs decls.
+
+Definition genv_checked_n_r23 (decls : global_declarations) : genv := genv_checked_n (orc := orc) ncs decls.
+
+Lemma mvp_env_okb_n_of_r23 decls : mvp_env_okb_n_r23 decls -> mvp_env_okb_n (orc := orc) ncs decls.
+Proof. by move=> /andP [_ h]. Qed.
+
+Lemma genv_checked_n_r23_eq decls : mvp_env_okb_n_r23 decls ->
+  genv_checked_n (orc := orc) ncs decls = genv_checked_n_r23 decls.
+Proof. reflexivity. Qed.
+
+Theorem nested_env_model_n_r23 {cf : checker_flags} univs retro decls {hup : NestedMvpInfer.mvp_up_sound univs.2} :
+  retro = Retroknowledge.empty ->
+  on_global_univs univs ->
+  on_global_decls (lift_typing typing) univs retro decls ->
+  axiom_free (mk_global_env univs decls retro) ->
+  mvp_env_okb_n_r23 decls ->
+  realized_env_model (mk_global_env univs decls retro) (genv_checked_n_r23 decls).
+Proof.
+  intros e hu hd haf h. exact (nested_env_model_n (orc := orc) ncs univs retro decls e hu hd haf (mvp_env_okb_n_of_r23 _ h)).
+Qed.
+
+(** The run 22 gate is inside the run 23 one on run 23 tables. *)
+Lemma mvp_env_okb_n_r23_of_r22 decls : mvp_ncs_r23 -> mvp_env_okb_n_r22 (orc := orc) ncs decls -> mvp_env_okb_n_r23 decls.
+Proof. move=> h1 h2. by rewrite /mvp_env_okb_n_r23 h1 (mvp_env_okb_n_of_r22 _ _ h2). Qed.
+End FrozenR23.
+
 (** The decidable instance of the normalizing gate: [mvp_env_okb_u] with the
     certificate table [ncs], untrusted like [pairs] and [tbl] (a certificate
     is replayed where it is used). *)

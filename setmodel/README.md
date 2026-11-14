@@ -887,6 +887,14 @@ then ι (`nc_iirr`), (1c) `conv_upA_beta` (`nc_upab`); elaborator inserts `tUpA`
 now normalize to accepted fields; Prod 7/Lam 8/LetIn 9/App 9 normalize to a top-level lifted container, refused by
 the occurrence check (scope decision); conjuncts unchanged. mkall green, PA10 60 names, full chain all 0 (nothing
 rebuilt), tnp/tus 0. Handoff: "run 23".
+Run 24 (2026-11-14): certified step `nc_upind mi` (NestedMvpUpInd) pushes an outer lift into a movable container
+via FAS `conv_up_Ind` (masked instance positions Irrelevant, empty constraints, all-sort telescope, sort coverage
+checks; no DeepNormalizationIn), gated by `mvp_nirr`; run 23 gate frozen as `_n_r23` (degenerate: no `nc_upind`
+in the table). Synthetic accept/off/8 refusals in ModelNestedUpIndTests. Real block: the step fires on Prod 7/Lam 8/
+LetIn 9/App 9 but the fields stay refused; conjuncts unchanged. Obstructions: (a) a lift between field root and
+block occurrence that FAS cannot remove (distinct levels; needs option 1), (b) open block-free args of inner
+containers, (c) LetIn 9 β-redex with mismatched annotations. mkall green, PA10 60 names, full chain all 0 (nothing
+rebuilt), tnp/tus 0. Handoff: "run 24".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

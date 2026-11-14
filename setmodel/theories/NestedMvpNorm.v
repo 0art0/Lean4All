@@ -19,6 +19,9 @@
     - [nc_iota]: a match on a constructor node of a relevant inductive;
     - [nc_scrut]: a certificate on the scrutinee of a match;
     - [nc_zeta]: the unfolding of a let-in;
+    - run 23/24, only under the switch [mvp_nirr]: [nc_iirr], [nc_upab], and
+      [nc_upind mi] (FAS [conv_up_Ind] pushing an outer lift into a
+      container, [NestedMvpUpInd]);
     - [nc_seq]: sequence;
     - congruences: function and argument of an application, under a lift,
       body of a lambda, codomain of a product, one argument of an inductive
@@ -36,6 +39,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
 From MetaRocq.PCUIC Require PCUICEquality PCUICAlphaAdmissible PCUICProofSubstitution.
 From MetaRocq.PCUIC Require Import PCUICContextSubst PCUICCtxInst.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalSound PCUICComputationalNormalSound PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import NestedMvpUpInd.
 From Equations.Prop Require Import DepElim.
 Set Default Goal Selector "!".
 
@@ -54,7 +58,19 @@ Inductive mvp_nc : Type :=
 | nc_scrut (c : mvp_nc)
 | nc_zeta
 | nc_iirr
-| nc_upab.
+| nc_upab
+| nc_upind (mi : list bool).
+
+(** Run 24: the certificates of run 23, i.e. those without [nc_upind].  On
+    them [mvp_nred] is the run 23 function (the new arm is never reached), so
+    the run 23 gate is the current gate restricted to such tables. *)
+Fixpoint mvp_nc_r23 (c : mvp_nc) : bool :=
+  match c with
+  | nc_seq c1 c2 => mvp_nc_r23 c1 && mvp_nc_r23 c2
+  | nc_fun c | nc_arg c | nc_up c | nc_lam c | nc_cod c | nc_ind _ c | nc_scrut c => mvp_nc_r23 c
+  | nc_upind _ => false
+  | _ => true
+  end.
 
 (** Run 23 (ruling 1b): the mode flag of the step [nc_iirr].  The global
     instance is OFF, so every replay defined without an explicit flag (every
@@ -263,6 +279,7 @@ Fixpoint mvp_nred (c : mvp_nc) (t : term) {struct c} : option term :=
     end
   | nc_iirr => if mvp_nirr then mvp_niirr t else None
   | nc_upab => if mvp_nirr then mvp_nupab t else None
+  | nc_upind mi => if mvp_nirr then mvp_nupind lk mi t else None
   end.
 
 (** At the flag off, [nc_iirr] fails. *)
@@ -270,6 +287,11 @@ Lemma mvp_nred_iirr_off t : @mvp_nirr nfl = false -> mvp_nred nc_iirr t = None.
 Proof. cbn. by move=> ->. Qed.
 
 Lemma mvp_nred_upab_off t : @mvp_nirr nfl = false -> mvp_nred nc_upab t = None.
+Proof. cbn. by move=> ->. Qed.
+
+(** Run 24: the outer-lift push ([NestedMvpUpInd.mvp_nupind]) reads the same
+    switch. *)
+Lemma mvp_nred_upind_off mi t : @mvp_nirr nfl = false -> mvp_nred (nc_upind mi) t = None.
 Proof. cbn. by move=> ->. Qed.
 
 (** The identity certificate does nothing, and a sequence composes. *)
@@ -565,7 +587,7 @@ Qed.
 Theorem mvp_nred_sound c : forall Γ t t' Ty,
   Σ ;;; Γ |- t : Ty -> mvp_nred c t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  induction c as [| | | |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH| | |]; intros Γ t t' Ty ht; cbn [mvp_nred].
+  induction c as [| | | |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH| | | |mi]; intros Γ t t' Ty ht; cbn [mvp_nred].
   - intros [= <-]. exact (mvp_nc_refl ht).
   - exact (mvp_nbeta_sound Γ t t' Ty ht).
   - exact (mvp_ndelta_sound Γ t t' Ty ht).
@@ -645,6 +667,7 @@ Proof.
     exact (conv_zeta typing Σ Γ na B t0 b T sB sT hj ht0 hT).
   - destruct mvp_nirr; [|discriminate]. exact (mvp_niirr_sound Γ t t' Ty ht).
   - destruct mvp_nirr; [|discriminate]. exact (mvp_nupab_sound Γ t t' Ty ht).
+  - destruct mvp_nirr; [|discriminate]. exact (mvp_nupind_sound lk Σ wfΣ hlk mi Γ t t' Ty ht).
 Qed.
 
 (** The reduct is typed at the type of the redex. *)
