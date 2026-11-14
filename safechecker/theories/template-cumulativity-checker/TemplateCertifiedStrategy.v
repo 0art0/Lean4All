@@ -9,6 +9,7 @@ Definition template_shortcut_driver declarations universes
  (selected : template_split_request -> bool) :
  template_split_driver declarations universes :=
  {| template_backend_completed := @template_backend_completed _ _ reference;
+    template_backend_prefer_split := true;
     template_split_body := @template_split_body _ _ reference;
     template_split_execute := shortcut_run (@template_split_body _ _ reference) proposal selected |}.
 

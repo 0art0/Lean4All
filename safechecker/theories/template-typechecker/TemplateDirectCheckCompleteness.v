@@ -1668,7 +1668,7 @@ Proof.
   - intros Σ wfΣ Γ hw key value md view globals ready found.
     direct_settings.
     pose proof (typedN := type_Nat Σ Γ key value md view hw found).
-    apply (direct_ready_typed config Γ _ _ typedN eq_refl eq_refl).
+    apply (direct_ready_typed config Γ _ _ typedN eq_refl).
     exists (tInd (mkInd key 0) [] []). split; [exact (sq typedN)|]. ready_unfold.
     cbn [config direct_complete_model direct_model_declarations direct_model_signatures
       direct_model_backend direct_complete_declarations direct_complete_signatures

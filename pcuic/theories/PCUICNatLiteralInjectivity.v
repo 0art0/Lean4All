@@ -59,6 +59,8 @@ Proof.
  { destruct md.(ind_finite); cbn; congruence. }
  assert (eta : eta_record (literal_rule_body _ _ view) = false).
  { unfold eta_record. now rewrite (literal_rule_constructors _ _ view). }
+ assert (plain : ind_var (mkInd key 0) md (literal_rule_body _ _ view) = None).
+ { unfold ind_var. rewrite variance. destruct ind_movable; reflexivity. }
  assert (allowed : is_allowed_ind_elimination
    (literal_rule_body _ _ view).(ind_kelim) (Sort.super observer_tag_sort)).
  { pose proof (declared_type_constructor_elimination wfΣ zero
@@ -77,7 +79,7 @@ Proof.
  - pose proof (literal_views_convert _ _ _ _ _ converted) as observed.
    rewrite !literal_view_of_nat in observed.
    pose proof (parameterized_constructor_arguments_convert_with_lets
-     wfΣ normalizes injective heads next relevant fin eta allowed observed) as arguments.
+     wfΣ normalizes injective heads next relevant fin eta plain allowed observed) as arguments.
    depelim arguments.
    match goal with compared : sigT _ |- _ =>
     destruct compared as [U compared]; f_equal; exact (ih m U compared)

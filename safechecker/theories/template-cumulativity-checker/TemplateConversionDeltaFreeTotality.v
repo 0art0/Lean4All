@@ -576,7 +576,7 @@ Proof.
   intro execution.
   destruct head as [n|id|ev xs|sort|subject kind A|na A body|na A body|na value A body|
     function xs|name instance|ind instance|ind index instance|info predicate subject branches|
-    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A];
+    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A|native_ind native_value];
     cbn [TemplateDeltaFree.application_step].
   all: try solve [eapply terminal_heads_prefix;
     [unfold TemplatePartial.p_application_step; terminal_tree|exact execution]].
@@ -723,7 +723,7 @@ Proof.
   intro execution.
   destruct subject as [n|id|ev xs|sort|subject kind A|na A body|na A body|na value A body|
     function arguments|name instance|ind instance|ind index instance|info predicate subject branches|
-    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A].
+    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A|native_ind native_value].
   all: try solve [eapply terminal_whnf_prefix;
     [exact I|unfold TemplatePartial.whnf_step; terminal_tree|exact execution]].
   all: try solve [eapply whnf_application_prefix; eassumption].

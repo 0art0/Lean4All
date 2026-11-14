@@ -30,7 +30,12 @@ Example twice_raised_self_erases :
  abstract_inductive_block nr_nat 1 0 [] (trans lv_raised) = Ast.tRel 0.
 Proof. apply literal_self_view_erasure. exact twice_raised_self_has_view. Qed.
 Example twice_raised_self_recovered : literal_self_view nr_nat lv_raised.
-Proof. apply literal_self_view_recover. exact twice_raised_self_erases. Qed.
+Proof. apply literal_self_view_recover; [reflexivity|exact twice_raised_self_erases]. Qed.
+Example arity_lift_erasure_needs_a_field_guard :
+ let A := P.tUpA nr_Nat Sort.type1 nr_Nat in
+ abstract_inductive_block nr_nat 1 0 [] (trans A) = Ast.tRel 0 /\
+ literal_self_no_arity_lift A = false.
+Proof. split; reflexivity. Qed.
 Example free_variable_is_not_self : literal_self_view nr_nat (P.tRel 0) -> False.
 Proof. intros view;inversion view. Qed.
 Example wrong_member_is_not_self :
@@ -54,12 +59,17 @@ Proof. vm_compute;reflexivity. Qed.
 Example raised_nat_has_constructor_view :
  literal_block_view LiteralNat nr_nat (lv_block lv_raised).
 Proof.
- eapply literal_block_view_recover;[exact raised_nat_erases_like_named_nat|].
+ eapply literal_block_view_recover.
+ - intros b c hb hc header d args no_body.
+   cbn in hb. injection hb as <-. cbn in hc. injection hc as <-.
+   cbn in args. injection args as <-. reflexivity.
+ - exact raised_nat_erases_like_named_nat.
+ -
  vm_compute;reflexivity.
 Qed.
 Example bool_has_constructor_view : literal_block_view LiteralBool nr_bool nr_bool_decl.
 Proof.
- apply (literal_block_view_recover LiteralBool nr_bool nr_bool_decl tr_bool).
+ apply (literal_block_view_recover LiteralBool nr_bool nr_bool_decl tr_bool I).
  - vm_compute;reflexivity.
  - vm_compute;reflexivity.
 Qed.

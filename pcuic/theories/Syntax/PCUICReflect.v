@@ -257,7 +257,7 @@ Proof.
       destruct (eqb_spec rarg rarg0); t'; destruct (eqb_spec dname dname0); t';
       destruct (eqb_spec dsort dsort0); t').
   (* Literal fields are independent of all recursive term hypotheses. *)
-  3: (match goal with |- reflectProp (tNat ?i ?v = tNat ?j ?w) _ =>
+  4: (match goal with |- reflectProp (tNat ?i ?v = tNat ?j ?w) _ =>
         destruct (eqb_spec i j); t'; destruct (eqb_spec v w); t' end).
   (* [tUp], the last case of the induction principle. *)
   2: (match goal with |- reflectProp (tUp ?a ?b ?A = tUp ?c ?d ?B) _ =>

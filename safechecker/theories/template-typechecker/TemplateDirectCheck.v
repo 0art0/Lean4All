@@ -1177,7 +1177,8 @@ Proof.
  exists (Some (T.tInd (mkInd key 0) [])). split;[apply hasdef_ret|].
  apply sq. exists (tNat (mkInd key 0) value),(tInd (mkInd key 0) [] []).
  split;[split;[|reflexivity]|reflexivity].
- eapply type_Nat with (view := literal_rule_view_recover key md raw block valid);eassumption.
+ eapply type_Nat with (view := literal_rule_view_recover key md raw
+   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md declared) block valid);eassumption.
 Qed.
 
 Theorem template_direct_infer_correct raw : forall Γ,

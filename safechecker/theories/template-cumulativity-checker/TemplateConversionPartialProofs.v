@@ -859,6 +859,7 @@ Proof.
        all: apply template_head_value_atom; [reflexivity|].
        all: apply (template_generic_whnf_projection Γ pr0 c' c' _ value).
        all: unfold TemplatePartial.p_projection_step; rw dec; template_local_constructor.
+
  - intros q result foreign called. destruct q; try exact I. discriminate foreign.
 Qed.
 
@@ -1042,10 +1043,6 @@ Proof.
  destruct t; try contradiction; template_local_constructor.
 Qed.
 
-Lemma template_generic_whnf_nat Γ ind value :
- template_local_call (request_whnf Γ (T.tNat ind value))
-   (Some (T.native_nat_constructor ind value)).
-Proof. partial_execution; template_local_constructor. Qed.
 
 Lemma template_generic_whnf_atomic_spine Γ head args :
  (match head with T.tInd _ _ | T.tConstruct _ _ _ | T.tCoFix _ _ => True | _ => False end) ->
@@ -1057,6 +1054,18 @@ Proof.
  all: eapply template_generic_bind;
    [apply template_generic_head, template_generic_whnf_leaf; exact I|template_local_constructor].
 Qed.
+
+Lemma template_generic_whnf_nat Γ ind value :
+ template_local_call (request_whnf Γ (T.tNat ind value))
+   (Some (T.native_nat_constructor ind value)).
+Proof.
+ partial_execution. cbn [TemplatePartial.step TemplatePartial.whnf_step].
+ apply template_generic_head. unfold T.native_nat_constructor.
+ destruct (NatLit.pred_view value).
+ - apply template_generic_whnf_atomic_spine. exact I.
+ - apply template_generic_whnf_leaf. exact I.
+Qed.
+
 
 Lemma template_generic_whnf_assumption Γ k d :
  nth_error Γ k = Some d -> d.(B.decl_body) = None ->

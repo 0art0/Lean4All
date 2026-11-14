@@ -34,13 +34,14 @@ Proof.
  apply List.app_eq_nil in bad;destruct bad as [_ bad];discriminate bad.
 Qed.
 Lemma literal_self_view_recover_count key tail A :
+ literal_self_no_arity_lift A = true ->
  abstract_inductive_block key (S tail) 0 [] (trans A) = T.tRel tail ->
  literal_self_view key A.
 Proof.
- induction A;cbn [trans map abstract_inductive_block T.mkApps];intros erased;
- try discriminate erased.
+ induction A;cbn [trans map abstract_inductive_block T.mkApps literal_self_no_arity_lift];intros guarded erased;
+ try discriminate erased; try discriminate guarded.
  - exfalso;injection erased;lia.
- - apply literal_self_up;exact (IHA erased).
+ - apply literal_self_up;exact (IHA guarded erased).
  - exfalso;eapply literal_abstract_application_not_rel_count;exact erased.
  - destruct args as [|a args];cbn [map T.mkApps abstract_inductive_block] in erased.
    + destruct ind as [mind index];cbn [inductive_mind inductive_ind] in erased.
@@ -54,7 +55,9 @@ Proof.
  - destruct args as [|a args];cbn [map T.mkApps abstract_inductive_block] in erased;discriminate.
  - destruct prim as [kind model];destruct model;cbn [trans_prim abstract_inductive_block] in erased;discriminate.
 Qed.
-Lemma literal_successor_at_recover key tail c :
+Lemma literal_successor_at_recover key tail c
+ (guarded : forall d, c.(PE.cstr_args) = [d] -> d.(BasicAst.decl_body) = None ->
+   literal_self_no_arity_lift d.(BasicAst.decl_type) = true) :
  template_literal_successor_atb tail (trans_constructor_body key (S tail) 0 [] c) = true ->
  literal_constructor_view key c.
 Proof.
@@ -73,10 +76,10 @@ Proof.
    destruct (abstract_inductive_block key (S tail) 0 [] (trans d.(BasicAst.decl_type)));try discriminate.
    apply Nat.eqb_eq in valid;now subst. }
  refine {| literal_field := d;literal_field_arguments := args;literal_field_body := body;
-   literal_field_indices := indices;literal_field_self := literal_self_view_recover_count key tail _ self |}.
+   literal_field_indices := indices;literal_field_self := literal_self_view_recover_count key tail _ (guarded d eq_refl body) self |}.
 Qed.
 
-Lemma literal_rule_view_recover key md raw :
+Lemma literal_rule_view_recover key md raw (guarded : literal_recovery_guard key md) :
  trans_minductive_body key md = Some raw -> template_nat_rule_shapeb raw = true ->
  literal_nat_rule_view key md.
 Proof.
@@ -110,10 +113,15 @@ Proof.
    destruct xs as [|extra xs];cbn [map] in ctors;[|discriminate].
    apply Bool.andb_true_iff in ctors;destruct ctors as [zero_shape next_shape].
    rw literal_nullary_test in zero_shape;apply PCUICLiteralRegistration.nullary_spec in zero_shape.
+   assert (next_guard : forall d, next.(PE.cstr_args) = [d] -> d.(BasicAst.decl_body) = None ->
+     literal_self_no_arity_lift d.(BasicAst.decl_type) = true).
+   { intros d args no_body. apply (guarded b next); try assumption.
+     - now rewrite bodies.
+     - now rewrite constructors. }
    refine {| literal_rule_body := b;literal_rule_zero := zero;literal_rule_next := next;
      literal_rule_body_lookup := _;literal_rule_header := saved_header;
      literal_rule_constructors := constructors;literal_rule_zero_empty := zero_shape;
-     literal_rule_next_view := literal_successor_at_recover key (length rest) next next_shape |}.
+     literal_rule_next_view := literal_successor_at_recover key (length rest) next next_guard next_shape |}.
    rw bodies;reflexivity.
 Qed.
 

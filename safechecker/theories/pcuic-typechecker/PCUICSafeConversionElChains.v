@@ -1019,7 +1019,7 @@ Proof.
     exact (weakening_convSpec0 (wfΣ := w) (Γ := Γ) (Γ' := []) (Γ'' := [vass na so X])
       wfX (wf_local_closed_context (typing_wf_local ha)) cv). }
   unfold entry_goal, entry_chain. unfold entry_other in ho.
-  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try (split; [exact here|exact there]); try (exfalso; exact ho).
   destruct (PCUICEraseAnnotations.up_core D);
     try (split; [exact here|exact there]).
@@ -1032,7 +1032,7 @@ Lemma entry_goal_other_inv {Γ u u' s s' ty a a' T} :
   convSpec0 typing Σ Γ a a' T.
 Proof.
   intros ho [h _] ha. revert T ha. unfold entry_chain in h. unfold entry_other in ho.
-  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact h; try (exfalso; exact ho).
   destruct (PCUICEraseAnnotations.up_core D); try exact h.
   destruct (PCUICEraseAnnotations.up_core C); try exact h. exfalso; exact ho.

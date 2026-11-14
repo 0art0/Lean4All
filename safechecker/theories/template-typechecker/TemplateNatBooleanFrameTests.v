@@ -23,7 +23,7 @@ Definition frame_proof_key : kername := (MPfile [],"OpaqueFrameProof").
 Definition frame_proposition := Ast.tConst frame_proposition_key [].
 Definition frame_constant ty relevance : FE.constant_body :=
  {| FE.cst_type := ty; FE.cst_body := None; FE.cst_universes := Monomorphic_ctx;
-    FE.cst_relevance := relevance; FE.cst_quot := None |}.
+    FE.cst_relevance := relevance; FE.cst_quot := None; FE.cst_height := 0 |}.
 Definition frame_declarations :=
  (frame_proof_key, FE.ConstantDecl (frame_constant frame_proposition Irrelevant)) ::
  (frame_proposition_key, FE.ConstantDecl (frame_constant (Ast.tSort sSProp) Relevant)) :: tr_declarations.
@@ -59,7 +59,7 @@ Ltac frame_cases_step :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     template_lookup direct_constant direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head template_subst_context template_indices_context template_motive template_predicate_context template_abstract
     template_parameter_values template_context_values template_context_values_outer template_context_names
-    template_inductive_subst template_context_arguments template_fields_context template_branch_application template_motive_application direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv];
+    template_inductive_subst template_context_arguments template_fields_context template_branch_application template_motive_application direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv cumul_accept];
   lazymatch goal with
   | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
       let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
@@ -103,8 +103,8 @@ Ltac frame_cases_step :=
   | |- direct_bind _ _ ↦ _ =>
       unfold direct_bind; eapply hasdef_bind; [frame_cases_step|cbv beta iota; frame_cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [frame_cases_step|frame_cases_step]
-  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion, infer_template_conversion_with; frame_cases_step
+  | |- direct_backend_cumul _ _ _ _ _ ↦ _ => cases_step
+  | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => cases_step
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; frame_cases_step
   | |- template_join_with _ _ _ _ ↦ _ =>

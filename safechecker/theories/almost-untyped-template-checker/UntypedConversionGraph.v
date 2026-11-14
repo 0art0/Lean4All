@@ -13,7 +13,7 @@ Set Default Goal Selector "!".
 
 Section Graph.
 Context (Σ : E.global_declarations) (universes : template_universe_comparison).
-Context `{backend : template_split_backend Σ universes}.
+Context `{backend : template_split_driver Σ universes}.
 Let body := Untyped.step Σ universes.
 Local Abbreviation exec := (orec_returns body).
 

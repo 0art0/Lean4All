@@ -10,7 +10,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAlphaAdmissible
   PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICWfUniverses
-  PCUICSubstitution PCUICAnnotatedProjection PCUICLiftSubst PCUICGlobalEnv PCUICCaseInstantiation.
+  PCUICNatLiteralShape PCUICNatLiteralTyping PCUICSubstitution PCUICAnnotatedProjection PCUICLiftSubst PCUICGlobalEnv PCUICCaseInstantiation.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms.
 From MetaRocq.PCUIC.Typing Require Import PCUICWeakeningTyp PCUICWeakeningEnvTyp PCUICUnivSubstitutionTyp
@@ -277,6 +277,15 @@ Proof.
       rewrite (IH _ hT); f_equal;
       rewrite (arity_sort_relevant wfΣ hInj hNorm (tProd _ _ _ _ _) _ _ _ hc hT) end.
     symmetry. exact (arity_sort_relevant wfΣ hInj hNorm _ _ _ _ (arity_up_concl _ _) sorted0).
+  - (* Compact naturals inhabit their checked, relevant Nat family. *)
+    cbn [trans Untyped.template_relevance]. f_equal.
+    match goal with
+    | nv : literal_nat_rule_view ?key ?md,
+      loc : wf_local ?S ?G,
+      found : lookup_env _ ?key = Some (InductiveDecl ?md) |- _ =>
+      pose proof (literal_rule_type_typing G key md nv loc found) as literal_sort
+    end.
+    rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 literal_sort). reflexivity.
 Qed.
 
 Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}

@@ -8300,7 +8300,7 @@ Proof.
   assert (hid : DeepNormalContextComparisonAt Σ (nf_strip_el h) ×
                 DeepTypeElUpperAt Σ (nf_strip_el h)).
   { rewrite (nf_strip_el_id _ hne). split; assumption. }
-  unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact hid.
   - cbn [nf_strip_el]. split; assumption.
   - destruct (up_core D); try exact hid. destruct (up_core C); try exact hid.

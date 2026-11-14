@@ -19,7 +19,11 @@ Definition template_nat_literal_type (ds : Ast.Env.global_declarations) ind : op
  end else None.
 
 Lemma template_nat_literal_type_sound {cf : checker_flags} {gc : GuardChecker}
- (Σ : global_env_ext) ds Γ ind value A :
+ {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
+ (Σ : global_env_ext) (wfΣ : wf Σ)
+ (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
+ (hInj : PCUICNormalInjectivity.DeepTypeCtorInjStatement Σ) ds Γ ind value A :
  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some ds ->
  wf_local Σ Γ -> template_nat_literal_type ds ind = Some A ->
  ∥ typing Σ Γ (PCUICAst.tNat ind value) (PCUICAst.tInd ind [] []) *
@@ -40,7 +44,8 @@ Proof.
  { destruct (trans_minductive_body key md);cbn in erased;[|discriminate].
    now injection erased as <-. }
  constructor;split;[|reflexivity].
- eapply type_Nat with (view := literal_rule_view_recover key md raw block valid);eassumption.
+ eapply type_Nat with (view := literal_rule_view_recover key md raw
+   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md lookup) block valid);eassumption.
 Qed.
 
 Lemma template_native_view_erasure ind value :

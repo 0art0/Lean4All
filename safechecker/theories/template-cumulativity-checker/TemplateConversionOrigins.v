@@ -391,8 +391,14 @@ Proof. apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tProd n
 Lemma template_backend_whnf_nat Γ ind value :
  graph body (split_local (request_whnf Γ (Ast.tNat ind value))) (Some (Ast.native_nat_constructor ind value)).
 Proof.
- apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tNat ind value)))).
- template_split_unfold backend. constructor.
+ apply template_backend_whnf_step. cbn [TemplatePartial.whnf_step].
+ apply template_backend_import_head. unfold Ast.native_nat_constructor.
+ destruct (NatLit.pred_view value).
+ - apply template_backend_whnf_step. cbn [Ast.mkApps TemplatePartial.whnf_step].
+   eapply template_backend_import_action_bind.
+   + apply template_backend_import_head. apply template_backend_whnf_step. constructor.
+   + constructor.
+ - apply template_backend_whnf_step. constructor.
 Qed.
 
 Lemma template_native_disjoint_stopped Γ left right

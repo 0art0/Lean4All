@@ -6,7 +6,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICConversionBoundary
- PCUICNatLiteralInjectivity.
+ PCUICNatLiteralInjectivity PCUICAlphaAdmissible.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
  PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.Template Require Ast.
@@ -63,6 +63,11 @@ Proof.
    exact (literal_not_a_sort wfΣ normalizes injective _ _ _ _ inner).
  - destruct prim as [kind model]; destruct model;
    cbn [trans_prim] in erased; discriminate erased.
+ - destruct (PCUICAlphaAdmissible.inversion_tUpA typed)
+     as (na & sA & sB & B & C & s1 & sT & sU & shape & inner & rest).
+   pose proof (recurse _ _ _ inner _ _ erased) as same.
+   rewrite same in inner. rewrite shape in inner. exfalso.
+   eapply (literal_not_a_product wfΣ normalizes injective); exact inner.
  - now injection erased as -> ->.
 Qed.
 

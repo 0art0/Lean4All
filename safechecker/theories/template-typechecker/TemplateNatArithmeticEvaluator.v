@@ -250,7 +250,7 @@ Proof.
  - destruct template_nat_literal_type eqn:accepted;
     apply arithmetic_validation_return_inv in evaluated; [|discriminate evaluated].
    injection evaluated as <- <-.
-   destruct (template_nat_literal_type_sound Σ declarations [] i n t translated
+   destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] i n t translated
      localenv_nil accepted) as [[typed erased]].
    apply sq. exists (tNat i n). split; [now split|now apply conv_Refl].
  - unfold direct_bind in evaluated.

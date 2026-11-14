@@ -4568,7 +4568,7 @@ Proof.
                 CompTypeElUpperAt (nf_strip_el h)).
   { rewrite (nf_strip_el_id _ hne). split; assumption. }
   unfold el_arg.
-  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact hid.
   - cbn [nf_strip_el]. split; assumption.
   - destruct (PCUICEraseAnnotations.up_core D); try exact hid.

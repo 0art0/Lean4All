@@ -111,7 +111,7 @@ Context (Σ : E.global_declarations) (universes : template_universe_comparison).
 Fixpoint template_relevance (Γ : E.context) (t : T.term) : option relevance :=
  match t with
  | T.tRel i => option_map (fun d => d.(B.decl_name).(binder_relevance)) (nth_error Γ i)
- | T.tSort _ | T.tProd _ _ _ | T.tInd _ _ | T.tInt _ | T.tFloat _ | T.tString _ | T.tArray _ _ _ _ =>
+ | T.tSort _ | T.tProd _ _ _ | T.tInd _ _ | T.tInt _ | T.tFloat _ | T.tString _ | T.tArray _ _ _ _ | T.tNat _ _ =>
    Some Relevant
  | T.tLambda na A b => template_relevance (E.vass na A :: Γ) b
  | T.tLetIn na b B t => template_relevance (E.vdef na b B :: Γ) t

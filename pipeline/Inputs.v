@@ -110,7 +110,7 @@ Definition native_with (name : ident) (ty : Ast.term) (body : option Ast.term) :
      [((MPfile ["Driver"],name), Ast.Env.ConstantDecl
        {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
           Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-          Ast.Env.cst_quot := None |});
+          Ast.Env.cst_quot := None; Ast.Env.cst_height := 0 |});
       (PCUICNatRegistrationTests.nr_nat, Ast.Env.InductiveDecl PCUICNatRegistrationBridgeTests.tr_nat)] |}.
 (** Native elimination and mixed constructor conversion are exercised through
     dependent result types, so acceptance cannot follow just from Nat typing. *)
@@ -167,7 +167,7 @@ Definition native_arithmetic_env body lhs rhs : Ast.Env.global_env :=
      match env.(Ast.Env.declarations) with
      | checked :: rest => checked :: (native_add_key,Ast.Env.ConstantDecl
        {| Ast.Env.cst_type := native_add_type; Ast.Env.cst_body := Some body;
-          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None |}) :: rest
+          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None; Ast.Env.cst_height := 0 |}) :: rest
      | [] => [] end;
     Ast.Env.retroknowledge := env.(Ast.Env.retroknowledge) |}.
 Definition native_add_million := native_arithmetic_env native_add_body

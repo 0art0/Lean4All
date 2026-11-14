@@ -385,6 +385,14 @@ Proof.
      (TemplateDeltaFocusSource.arity_lift_context source1 s' TemplateDeltaFocusSource.hole)
      Γ source2 A raw); [exact typed|].
    intros B checked. exact (result_retype _ _ _ _ _ checked prefix).
+ - cbn [trans TemplateDeltaFree.step TemplatePartial.whnf_step] in execution.
+   eapply (primitive_follow Γ (tNat ind value) (nat_literal_view ind value));
+     [exact typed|exact relevant|apply PCUICDeepNormal.dn_nat_literal|].
+   change (under invariant (TemplatePartial.call_whnf (trans_local Γ)
+     (trans (nat_literal_view ind value))) (Some raw)).
+   unfold nat_literal_view, Ast.native_nat_constructor in *.
+   destruct (NatLit.pred_view value); exact execution.
+
 Qed.
 
 Lemma step_invariant q answer :

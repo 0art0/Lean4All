@@ -343,7 +343,7 @@ Definition p_projection_step Γ pr c' : action T.term :=
 
 Definition whnf_step Γ t : action T.term :=
  match t with
- | T.tNat ind value => Some (T.native_nat_constructor ind value)
+ | T.tNat ind value => call_whnf Γ (T.native_nat_constructor ind value)
  | T.tCast t _ _ => call_whnf Γ t
  | T.tLetIn _ b _ body => call_whnf Γ (T.subst0 [b] body)
  | T.tRel k =>

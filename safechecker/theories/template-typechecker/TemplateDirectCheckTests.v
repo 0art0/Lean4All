@@ -95,7 +95,7 @@ Ltac direct_test_exec :=
             |apply direct_bind_none; direct_test_exec]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [direct_test_exec|direct_test_exec]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; direct_test_exec
+      unfold infer_template_backend_conversion; cbn [template_backend_prefer_split template_backend_completed template_backend_driver template_reference_backend template_completed_backend TemplateStaged.staged_split_backend]; direct_test_exec
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; direct_test_exec
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
@@ -712,7 +712,7 @@ Ltac heads_step :=
             |apply direct_bind_none; heads_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [heads_step|heads_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; heads_step
+      unfold infer_template_backend_conversion; cbn [template_backend_prefer_split template_backend_completed template_backend_driver template_reference_backend template_completed_backend TemplateStaged.staged_split_backend]; heads_step
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; heads_step
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
@@ -1032,7 +1032,7 @@ Ltac cases_step :=
       unfold direct_bind; eapply hasdef_bind; [cases_step|cbv beta iota; cases_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [cases_step|cases_step]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; cases_step
+      unfold infer_template_backend_conversion; cbn [template_backend_prefer_split template_backend_completed template_backend_driver template_reference_backend template_completed_backend TemplateStaged.staged_split_backend]; cases_step
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; cases_step
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>
@@ -1383,7 +1383,7 @@ Ltac vm_replace t :=
     runs. Unfolding it inside a large recursive-checker call duplicates that
     call throughout the bind proof and its subsequent kernel conversions. *)
 Local Lemma direct_lambda_product_exec declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     Γ na D domain body fallback A nb E B s result :
   direct_head declarations universes Γ A ↦ Some (Ast.tProd nb E B) ->
   direct_sort declarations universes Γ domain ↦ Some s ->
@@ -1442,7 +1442,7 @@ Ltac hs :=
       | unfold direct_check_lambda; dbind; [hs|cbv beta iota; hs] ]
   | |- p_bind _ _ ↦ _ => pbind; [hs|hs]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; hs
+      unfold infer_template_backend_conversion; cbn [template_backend_prefer_split template_backend_completed template_backend_driver template_reference_backend template_completed_backend TemplateStaged.staged_split_backend]; hs
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; hs
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>

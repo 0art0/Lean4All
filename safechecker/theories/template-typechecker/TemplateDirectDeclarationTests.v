@@ -80,8 +80,6 @@ Ltac declaration_graph :=
       unfold direct_constant_declaration; declaration_graph
   | |- direct_declaration _ _ _ _ _ _ _ _ _ ↦ _ =>
       unfold direct_declaration; declaration_graph
-  | |- direct_constant_eta _ _ _ _ _ _ ↦ _ =>
-      unfold direct_constant_eta; declaration_graph
   | |- @template_backend_run ?ds ?universes (arithmetic_worker_driver _ _ _ _) ?request ↦ _ =>
       unfold template_backend_run;
       cbn [arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver

@@ -66,7 +66,7 @@ Definition frame_probe environment nat boolean negate positive negative body (in
  let levels := direct_ext_levels raw.(Ast.Env.universes) Monomorphic_ctx in
  let constraints := direct_ext_constraints raw.(Ast.Env.universes) Monomorphic_ctx in
  let universes := template_environment_universes constraints raw.(Ast.Env.retroknowledge)
-  (template_quot_names_of raw.(Ast.Env.declarations)) in
+  (template_summary_of raw.(Ast.Env.declarations)) in
  match template_nat_literal_type raw.(Ast.Env.declarations) nind,
        template_boolean_literal_type raw.(Ast.Env.declarations) bind with
  | Some _, Some _ =>
@@ -91,7 +91,7 @@ Definition initial_bound_probe environment nat bound mapper :=
    let levels := direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := template_environment_universes constraints env.(Ast.Env.retroknowledge)
-     (template_quot_names_of env.(Ast.Env.declarations)) in
+     (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_initial_bound_check env.(Ast.Env.declarations) universes
      (direct_sortb true levels) (direct_instanceb levels constraints) ind bound mapper)
     (fun answer => p_ret (Some (match answer with Some _ => true | None => false end)))
@@ -106,7 +106,7 @@ Definition bound_map_probe environment nat bound order subtract mapper :=
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_recursive_bound_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
     (TemplateDirectCheck.direct_instanceb levels constraints) ind bound order subtract
@@ -126,7 +126,7 @@ Definition dependencies_probe environment nat bound worker order predecessor sub
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_worker_dependencies_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
     (TemplateDirectCheck.direct_instanceb levels constraints) ind bound worker order predecessor subtract mapper)
@@ -144,7 +144,7 @@ Definition function_probe environment nat bound zero function :=
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_worker_signature_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
     (TemplateDirectCheck.direct_instanceb levels constraints) ind bound function)
@@ -159,7 +159,7 @@ Definition step_probe environment nat bound function rhs :=
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    let rhs := snd (worker_open rhs) in
    p_bind (arithmetic_worker_step_registration_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
@@ -176,7 +176,7 @@ Definition code_probe environment expression expected :=
    let levels := direct_ext_levels raw.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := direct_ext_constraints raw.(Ast.Env.universes) Monomorphic_ctx in
    let universes := template_environment_universes constraints raw.(Ast.Env.retroknowledge)
-    (template_quot_names_of raw.(Ast.Env.declarations)) in
+    (template_summary_of raw.(Ast.Env.declarations)) in
    if arithmetic_context_same context right_context then
    direct_bind (arithmetic_context_validate raw.(Ast.Env.declarations) universes
      (direct_sortb true levels) (direct_instanceb levels constraints) context)
@@ -195,7 +195,7 @@ Definition registration_probe environment inputs (quotient : bool) :=
  let levels := direct_ext_levels raw.(Ast.Env.universes) Monomorphic_ctx in
  let constraints := direct_ext_constraints raw.(Ast.Env.universes) Monomorphic_ctx in
  let universes := template_environment_universes constraints raw.(Ast.Env.retroknowledge)
-   (template_quot_names_of raw.(Ast.Env.declarations)) in
+   (template_summary_of raw.(Ast.Env.declarations)) in
  p_bind (arithmetic_worker_registration_check raw.(Ast.Env.declarations) universes
    (direct_sortb true levels) (direct_instanceb levels constraints) nind bind
    {| registration_quotient := quotient;registration_bound := bound;registration_worker := worker;
@@ -216,7 +216,7 @@ Definition entry_registration_probe environment inputs (quotient : bool) :=
  let levels := direct_ext_levels raw.(Ast.Env.universes) Monomorphic_ctx in
  let constraints := direct_ext_constraints raw.(Ast.Env.universes) Monomorphic_ctx in
  let universes := template_environment_universes constraints raw.(Ast.Env.retroknowledge)
-   (template_quot_names_of raw.(Ast.Env.declarations)) in
+   (template_summary_of raw.(Ast.Env.declarations)) in
  p_bind (arithmetic_worker_entry_check raw.(Ast.Env.declarations) universes
    (direct_sortb true levels) (direct_instanceb levels constraints) nind bind
    {| entry_registration := {| registration_quotient := quotient;registration_bound := bound;registration_worker := worker;

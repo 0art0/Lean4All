@@ -95,5 +95,12 @@ Proof.
  destruct witness as [[ds certificate]]. apply sq. exists ds;split;[exact certificate|].
  assert (represented : erased_literal_registry (mk_global_env univs ds retro) requests).
  { eapply represented_literal_registry;[|exact completed]. exact certificate.1.1.1.2. }
- split;[exact represented|now apply represented_literal_registry_views].
+ split;[exact represented|].
+ pose (Σ := (mk_global_env univs ds retro, Monomorphic_ctx) : global_env_ext).
+ assert (wfΣ : wf Σ) by exact (box valid_univs, certificate.1.1.1.1).
+ destruct (resources.(direct_env_normalization) _ wfΣ) as [hNorm].
+ destruct (resources.(direct_env_injectivity) _ wfΣ) as [hInj].
+ apply (represented_literal_registry_views _ requests).
+ - intros key md found. exact (literal_recovery_guard_typed wfΣ hNorm hInj key md found).
+ - exact represented.
 Qed.

@@ -431,10 +431,14 @@ Class template_split_driver (declarations : E.global_declarations)
  (** Completed environments admit the recursive ordinary comparator. Pending
      signatures retain their dedicated staged reference contract. *)
  template_backend_completed : bool;
+ (** Certified arithmetic runners execute the split oracle directly. Ordinary
+     runners retain the shared one-context frontend. *)
+ template_backend_prefer_split : bool;
  template_split_body : forall q, orec template_split_request template_split_response (template_split_response q);
  template_split_execute : forall q, partial (template_split_response q)
 }.
 Arguments template_backend_completed {declarations universes} {_}.
+Arguments template_backend_prefer_split {declarations universes} {_}.
 
 Class template_split_backend (declarations : E.global_declarations)
     (universes : template_universe_comparison) := {
@@ -465,7 +469,8 @@ Definition template_reference_backend declarations universes (completed : bool)
    body q = TemplateSplit.step declarations universes q) : template_split_backend declarations universes.
 Proof.
  refine {| template_backend_driver :=
-   {| template_backend_completed := completed; template_split_body := body; template_split_execute := computational_pfix body |};
+   {| template_backend_completed := completed; template_backend_prefer_split := false;
+      template_split_body := body; template_split_execute := computational_pfix body |};
    template_split_body_step := shared |}.
  - apply computational_pfix_graph.
  - intros q result execution. now apply computational_pfix_graph_iff.

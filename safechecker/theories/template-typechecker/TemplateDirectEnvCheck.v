@@ -400,7 +400,7 @@ Proof.
       as [[s|] [computed sound]].
     + eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * destruct sound as [sound ->]. destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
         split; [split; [split; [split|]|]|]; cycle 4.

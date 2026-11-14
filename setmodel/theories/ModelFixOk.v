@@ -1341,7 +1341,7 @@ Lemma strip_prods_type_spine n t Δ T :
 Proof.
   induction n as [|n IH] in t, Δ, T |- *; cbn; [intros h; now injection h as _ <-|].
   rw -(strip_up_type_spine t).
-  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | ]; try discriminate. cbn.
+  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | | ]; try discriminate. cbn.
   destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
   intros h. injection h as _ <-. exact (IH _ _ _ e).
 Qed.

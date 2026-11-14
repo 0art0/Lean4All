@@ -29,7 +29,7 @@ Proof.
  destruct (trans_minductive_body key md) as [block|] eqn:erased;try discriminate converted.
  injection converted as same;subst block.
  apply sq;exists md;split;[exact lookup|].
- exact (literal_block_view_recover LiteralBool key md raw erased valid).
+ exact (literal_block_view_recover LiteralBool key md raw I erased valid).
 Qed.
 
 Lemma template_boolean_literal_type_complete Σ declarations key md

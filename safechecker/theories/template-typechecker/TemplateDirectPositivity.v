@@ -110,6 +110,14 @@ Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
 Inductive direct_positivity_request :=
 | positive_argument_request (t : Ast.term)
 | positive_constructor_request (i : nat) (t : Ast.term).
+Lemma direct_positivity_native_head declarations t ind value args :
+  AstUtils.decompose_app t = (Ast.tNat ind value, args) ->
+  direct_positivity_reduct declarations t = None.
+Proof.
+  destruct t; cbn [AstUtils.decompose_app]; intro shape; try discriminate.
+  all: injection shape; intros; subst; reflexivity.
+Qed.
+
 Definition direct_positivity_response (_ : direct_positivity_request) := bool.
 
 Definition direct_positive_occurrence kn u (arities : list nat) t : bool :=
@@ -900,6 +908,7 @@ Proof.
       destruct id.(ind_relevance) eqn:relevance; [|discriminate].
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
+      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -917,6 +926,7 @@ Proof.
       cbn [trans direct_positivity_reduct] in reduces'.
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
+      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -985,7 +995,7 @@ Proof.
       exact (expand _ _ _ typed step
         (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed')).
     - exact (child _ _ _ typed step reflected). }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
   apply (up _ _ _ _ typed).
   exact (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1).
@@ -1443,7 +1453,7 @@ Proof.
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
     - destruct (child Γ result T reflected typed' accepted) as [positive].
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive]. }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
   destruct (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1 accepted) as [positive].
   apply sq. now apply pos_arg_up.

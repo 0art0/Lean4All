@@ -63,7 +63,7 @@ Section AbsSpine.
        (call k (k + nloc + nfix - 1 - i) (args' ++ stk) = Some r)).
   Proof.
     induction t; intros d stk r e.
-    2-8,10-18: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
+    2-8,10-19: left; match type of e with abstract _ _ _ _ _ _ ?t = _ =>
       have hp : plain_head d t by reflexivity end;
       rw (abstract_head _ _ _ hp) in e;
       destruct (abs d [] _) as [h'|] eqn:eh; cbn in e; [|discriminate];

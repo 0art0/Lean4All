@@ -16,7 +16,7 @@ Module TemplateLazyHead.
 Section Machine.
 Context (declarations : Ast.Env.global_declarations)
  (universes : template_universe_comparison)
- `{backend : template_split_backend declarations universes}
+ `{backend : template_split_driver declarations universes}
  (argument_compare : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)).
 
 (** Root fallback is deliberately disabled. Child fallback may use the

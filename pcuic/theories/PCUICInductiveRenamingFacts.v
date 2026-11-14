@@ -95,7 +95,7 @@ Lemma entry_movable_rename f pre ty :
  = PCUICCumulativitySpec.entry_movable pre ty.
 Proof.
  unfold PCUICCumulativitySpec.entry_movable. rewrite nested_map_names_erase.
- destruct (ea ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |] eqn:E; cbn [nested_map_names];
+ destruct (ea ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ] eqn:E; cbn [nested_map_names];
    try reflexivity; try exact (first_order_rename f 0 _).
  - rewrite nth_error_map. destruct (nth_error pre _) as [[]|]; reflexivity.
  - destruct D; try reflexivity. destruct C; try reflexivity.

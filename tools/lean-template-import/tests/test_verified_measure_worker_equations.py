@@ -37,7 +37,7 @@ Definition bit_entry_registration_probe environment nat boolean function (is_or 
      let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
      let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
      let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-      env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+      env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
      p_bind (arithmetic_bit_entry_check env.(Ast.Env.declarations) universes
       (TemplateDirectEnvCheck.direct_sortb true levels) (TemplateDirectCheck.direct_instanceb levels constraints)
       ind boolean input) (fun answer => p_ret (Some (match answer with Some _ => true | None => false end)))
@@ -53,7 +53,7 @@ Definition bit_frame_registration_probe environment nat boolean addition frame (
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    let input := {| bit_frame_operation := if is_or then bit_or else if is_xor then bit_xor else bit_and;
      bit_frame_addition := addition;bit_frame_function := frame |} in
    p_bind (arithmetic_bit_frame_check env.(Ast.Env.declarations) universes
@@ -71,7 +71,7 @@ Definition gcd_entry_registration_probe environment nat boolean function (badpro
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    match arithmetic_gcd_entry_candidate env.(Ast.Env.declarations) ind boolean function with
    | None => p_ret (Some false)
    | Some candidate =>
@@ -99,7 +99,7 @@ Definition eager_registration_probe environment nat boolean function equality fr
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    let input := {| eager_function := function;eager_equality := equality;eager_frame := frame |} in
    p_bind (arithmetic_eager_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
@@ -118,7 +118,7 @@ Definition gcd_worker_registration_probe environment nat boolean bound function 
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    let input := {| gcd_bound := bound; gcd_function := function;
     gcd_remainder_core := arithmetic_worker_entry_candidate ind boolean core quotient;
     gcd_remainder := remainder; gcd_recursive_proof := proof |} in
@@ -136,7 +136,7 @@ Definition measure_function_probe environment nat bound function :=
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_measure_signature_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
     (TemplateDirectCheck.direct_instanceb levels constraints) ind bound function)
@@ -151,7 +151,7 @@ Definition measure_step_probe environment nat bound function rhs positive :=
    let levels := TemplateDirectEnvCheck.direct_ext_levels env.(Ast.Env.universes) Monomorphic_ctx in
    let constraints := TemplateDirectEnvCheck.direct_ext_constraints env.(Ast.Env.universes) Monomorphic_ctx in
    let universes := TemplateConversion.template_environment_universes (snd env.(Ast.Env.universes))
-    env.(Ast.Env.retroknowledge) (template_quot_names_of env.(Ast.Env.declarations)) in
+    env.(Ast.Env.retroknowledge) (template_summary_of env.(Ast.Env.declarations)) in
    p_bind (arithmetic_measure_step_check env.(Ast.Env.declarations) universes
     (TemplateDirectEnvCheck.direct_sortb true levels)
     (TemplateDirectCheck.direct_instanceb levels constraints) ind bound function positive rhs)

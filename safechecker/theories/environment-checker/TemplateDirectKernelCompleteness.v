@@ -90,8 +90,12 @@ Proof.
     { intros kn' d' look.
       destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
       exists rd. split; [exact erased'|exact found]. }
-    pose proof (computed := direct_arithmetic_constant_check_complete settings translated forward kn cd valid).
-    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|]. apply hasdef_ret.
+    destruct (direct_arithmetic_constant_check_complete settings translated forward kn cd valid) as [view computed].
+    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
+    change (p_ret (Some (Ast.Env.ConstantDecl
+      (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body cd)))) ↦
+      Some (Ast.Env.ConstantDecl (trans_constant_body cd))).
+    rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).
@@ -289,8 +293,12 @@ Proof.
     { intros kn' d' look.
       destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
       exists rd. split; [exact erased'|exact found]. }
-    pose proof (computed := direct_arithmetic_constant_check_complete settings translated forward kn cd valid).
-    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|]. apply hasdef_ret.
+    destruct (direct_arithmetic_constant_check_complete settings translated forward kn cd valid) as [view computed].
+    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
+    change (p_ret (Some (Ast.Env.ConstantDecl
+      (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body cd)))) ↦
+      Some (Ast.Env.ConstantDecl (trans_constant_body cd))).
+    rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).

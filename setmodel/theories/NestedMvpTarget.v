@@ -674,7 +674,7 @@ Proof.
     have hf : mvp_fixedb Σ kn target g q d.(decl_type) = false by rewrite /mvp_fixedb ho andb_false_r.
     have hg := proj2 (mvp_occurrence_some _ _ _ _ _ _ _ ho).
     have e : (q <? g) = false by apply Nat.ltb_ge.
-    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | || literal_family literal_payload ]; cbn in h1; try discriminate.
+    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; cbn in h1; try discriminate.
     exists ind, u, args. split; [reflexivity|]. exact (proj1 (andb_prop _ _ h1)).
   - rewrite -plus_n_Sm. exact (IH _ _ h2 i d' ik hi).
 Qed.
@@ -723,7 +723,7 @@ Proof.
     { apply forallb_forall. intros i hi. apply hsub. apply Nat.ltb_lt. exact (proj1 (forallb_forall _ _) hnf i hi). }
     destruct (mvp_fixedb _ _ _ _ _ _); [exact hnf'|]. destruct (q <? g); [exact hnf'|].
     destruct (isSome _) eqn:hs; [|exact fresh].
-    destruct ty as [| | | | | | | | | | ind u args| | | | | | || literal_family literal_payload ]; cbn [mvp_occ_depsb];
+    destruct ty as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; cbn [mvp_occ_depsb];
       try solve [exfalso; move: hs; rewrite /mvp_occurrence; case: (_ && _) => //].
     cbn in fresh. move: fresh. rewrite -{1}(firstn_skipn (mvp_ind_npars Σ ind args) args) forallb_app => /andP [h1 h2].
     apply/andP; split; [exact h1|]. apply forallb_forall. intros a ha. apply forallb_forall. intros i hi.
@@ -1470,7 +1470,7 @@ Proof.
   cbn [mvp_orig_leadsb]. rewrite IH andb_true_r.
   destruct (mvp_occurrence Σ kn target g q d.(decl_type)) eqn:ho; [|reflexivity]. cbn [isSome].
   have [hn _] := mvp_occurrence_some _ _ _ _ _ _ _ ho.
-  have he := hf _ hn. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | || literal_family literal_payload ]; try discriminate.
+  have he := hf _ hn. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; try discriminate.
   have hlu := mvp_iocc_lookup _ _ _ _ _ hn.
   destruct (lookup_global Σ (inductive_mind ind)) as [[|cmd]|] eqn:hlk; try (cbn in hlu; contradiction).
   destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:hbc; [|contradiction].
@@ -1817,7 +1817,7 @@ Proof.
         + (* G5: an occurrence; its index arguments avoid the non-fixed fields *)
           intros i hi. have lt := hnf i hi. rewrite /t' /mvp_original_field ho /=.
           rewrite forallb_app mvp_params_at_noccur /=; [lia|].
-          destruct (decl_type d) as [| | | | | | | | | | ind' u' args| | | | | | || literal_family literal_payload ]; cbn in h1; try discriminate.
+          destruct (decl_type d) as [| | | | | | | | | | ind' u' args| | | | | | | | literal_family literal_payload ]; cbn in h1; try discriminate.
           move/andP: h1 => [_ h1]. rewrite /mvp_occ_indices forallb_map. apply forallb_forall. intros a ha.
           rewrite noccur_between_nested_map_names. exact (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) h1 a ha) i hi).
         + have hfresh : noccur_between 0 q t' by rewrite /t'; exact (mvp_original_field_nondep Σ kn target md g q _ h1).

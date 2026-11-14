@@ -4240,6 +4240,13 @@ Section Sound.
         intros Γ t A s s' _ Xt _ _ _ _. exact Xt.
       - (* type_UpA *)
         intros Γ na sA sB A B s s' sT sU f _ _ Xf. intros. exact Xf.
+      - (* type_Nat *)
+        intros Γ key value md view _ _.
+        constructor. intros w w' γ ha hw hw' hf hγ hγ'. cbn [interp].
+        apply interp_native_ext. intros k args.
+        destruct hg as [_ [_ [hk _]]].
+        exact (hk (mkInd key 0) k [] [] w w' args
+          (inst_agree_irr_free irr w w' [] ha eq_refl)).
     Qed.
 
     Theorem irr_parametric : par_stmt Σ g irr own.

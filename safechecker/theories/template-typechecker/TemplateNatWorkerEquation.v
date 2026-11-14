@@ -212,7 +212,7 @@ Definition arithmetic_worker_environment_check sprop (raw : Ast.Env.global_env)
  let constraints := direct_ext_constraints raw.(Ast.Env.universes) uctx in
  arithmetic_worker_equation_check raw.(Ast.Env.declarations)
   (template_environment_universes constraints raw.(Ast.Env.retroknowledge)
-    (template_quot_names_of raw.(Ast.Env.declarations)))
+    (template_summary_of raw.(Ast.Env.declarations)))
   (direct_sortb sprop levels) (direct_instanceb levels constraints) ind context lhs rhs.
 
 Lemma arithmetic_worker_environment_translated {cf : checker_flags}
@@ -230,7 +230,7 @@ Proof.
  unfold arithmetic_worker_environment_check, direct_ext_levels, direct_ext_constraints,
   template_universes, global_ext_levels, global_ext_constraints.
  cbn [fst snd Ast.Env.universes Ast.Env.retroknowledge Ast.Env.declarations].
- rewrite (TemplateConversionEnvironment.template_quot_names_translated _ _ translated).
+ rewrite (TemplateConversionEnvironment.template_summary_translated _ _ translated).
  reflexivity.
 Qed.
 

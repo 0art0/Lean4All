@@ -991,3 +991,43 @@ The full standard pipeline suite passed with `failures: 0`, including 59
 division/remainder/shift/interface controls, 13 gcd controls, 57 bitwise
 controls, and all 88 measure/eager/entry/frame controls. Existing parser
 regression proofs also rebuilt successfully.
+
+## Rebase over arity lifts and shared conversion (2026-11-14)
+
+Rebased the complete native-arithmetic development onto
+`fully-annotated-syntax` at `e8145d01ce7d50a209d15232060c60c3ba3e37ce`.
+Both the upstream arity-lift/cumulative-inductive rules and the compact literal
+rules remain in the syntax, typing, conversion, positivity and model proofs.
+
+Literal metadata recovery now excludes an erased arity-lift head using a
+structural guard derived from well-typed constructor-field sorting and the
+existing normalization/injectivity resources. The regression distinguishes
+matching erasure from a valid sorted recursive field; no new mathematical
+assumption is imposed on the checker. Declaration checking uses upstream's
+canonical views and full environment summaries.
+
+The shared conversion frontend accepts computational drivers separately from
+their refinement evidence. Ordinary drivers retain the upstream frontend;
+certified arithmetic drivers execute their refined split oracle. Literal
+unfolding normalizes its finite constructor view through a head request, so
+upstream's quantitative repeatable-head invariant is preserved.
+
+The checker/round-trip and set-model soundness builds passed. Independent
+kernel checking passed for 43 modules; the 165-reference arithmetic assumptions
+audit found no assumptions beyond the existing baseline.
+
+Final rebase validation rebuilt all 17 affected set-model modules and the full
+quoted typing/conversion positivity regression, plus worker universe, frame and
+parser fixtures. Structural graph lemmas accept computational drivers directly;
+semantic refinement remains in the correctness contracts. The fixture execution
+tactics reduce the new routing projections without changing expected verdicts.
+
+The normal checker/export executables and `make -C pipeline test` passed:
+zero pipeline failures, all 59 division/remainder/shift/interface controls,
+13 gcd controls, 57 bitwise controls, 88 measure/eager/entry/frame controls,
+447734 GMP differential checks, and 327 streaming comparisons with exact
+verdict/diagnostic/output equality. The isolated extracted checker independently
+passed all 57 bitwise controls. Final independent kernel checking passed for
+45 modules; the 165-reference assumptions audit found no additional assumptions.
+All 24 original branch commits remain in order above fully-annotated-syntax
+`e8145d01ce7d50a209d15232060c60c3ba3e37ce`.

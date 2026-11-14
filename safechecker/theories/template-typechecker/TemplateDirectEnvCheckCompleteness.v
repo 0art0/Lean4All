@@ -84,9 +84,12 @@ Proof.
   { intros kn' d' look.
     destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased found]].
     exists rd. split; [exact erased|exact found]. }
-  pose proof (computed := direct_arithmetic_constant_check_complete settings translated forward kn c typed).
+  destruct (direct_arithmetic_constant_check_complete settings translated forward kn c typed) as [view computed].
   try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
-  apply hasdef_ret.
+  change (p_ret (Some (Ast.Env.ConstantDecl
+    (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦
+    Some (Ast.Env.ConstantDecl (trans_constant_body c))).
+  rw view. apply hasdef_ret.
 Qed.
 
 Lemma direct_global_declaration_complete ds decls kn d raw

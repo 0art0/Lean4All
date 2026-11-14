@@ -45,11 +45,14 @@ Definition infer_template_backend_conversion_frontend declarations universes
 
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource UntypedRecursiveCompleteness.
 
-(** Both completed and staged environments use recursive argument-first and
-    height dispatch, reading source syntax through their selected backend. *)
+(** Ordinary completed and staged environments keep the shared one-context
+    frontend. Certified arithmetic drivers retain direct access to the split
+    execution oracle, whose execution policy carries the shortcut refinements. *)
 Definition infer_template_backend_conversion declarations universes
     `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
-  @untyped_conversion declarations universes backend Γ t u.
+  if template_backend_prefer_split then
+    infer_template_backend_conversion_reference declarations universes Γ t u
+  else @untyped_conversion declarations universes backend Γ t u.
 
 (** Cumulativity probes conversion before exposing heads at every recursive
     call. Domain and terminal comparisons use the production comparator. *)

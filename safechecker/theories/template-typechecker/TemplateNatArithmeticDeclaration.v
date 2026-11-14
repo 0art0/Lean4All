@@ -7,7 +7,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitiveFree PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionBackend
  TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectDeclarationCheck
  TemplateDirectConversionModel TemplateConversionCumul TemplateConversionEnvironmentModel
  TemplateConversionSplitInferred TemplateConversionSplitTotality TemplateConversionPartialProofs
@@ -23,15 +23,7 @@ Definition direct_arithmetic_constant_check declarations universes valid_sort va
   (backend := arithmetic_worker_driver declarations universes valid_sort valid_instance)
   valid_sort valid_instance guard retro kn raw) (fun primary => match primary with
  | Some _ => p_ret (Some (direct_constant_view declarations valid_instance raw))
- | None => p_bind (direct_constant_eta declarations universes
-    (backend := arithmetic_worker_driver declarations universes valid_sort valid_instance)
-    valid_sort valid_instance guard raw) (fun accelerated => match accelerated with
-    | None => p_ret None
-    | Some _ => direct_bind (direct_constant_eta declarations universes
-        (backend := template_completed_backend declarations universes)
-        valid_sort valid_instance guard raw)
-       (fun b => p_ret (Some (direct_constant_eta_view declarations valid_instance raw b)))
-    end)
+ | None => p_ret None
  end).
 
 Section Correctness.
@@ -84,25 +76,36 @@ Qed.
 
 Definition arithmetic_direct_conversion_contract : direct_conversion_contract Σ declarations certified_backend.
 Proof.
- constructor.
- - intros Γ A s typed.
+ assert (heads : forall Γ A s, typing Σ Γ A (tSort s) ->
+   exists H, @template_backend_run declarations (template_universes Σ) certified_backend
+     (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
+     ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ A H (tSort s) *
+       TypingCertificates.whnf Σ Γ H ∥).
+ { intros Γ A s typed.
    destruct (template_split_type_head_total wfΣ hInj hHeads hNorm hComparison translated Γ A s typed)
     as [H [[converted normal] computed]].
    exists H. split.
-   + exact (@template_split_graph_execute _ _ certified_backend _ _ computed).
-   + apply sq. split; [split; [exact (conv_typing wfΣ _ _ _ _ converted).2|exact converted]|exact normal].
+   - exact (@template_split_graph_execute _ _ certified_backend _ _ computed).
+   - apply sq. split; [split; [exact (conv_typing wfΣ _ _ _ _ converted).2|exact converted]|exact normal]. }
+ assert (types : forall Γ X Y a b, typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+   exists answer, @infer_template_backend_conversion declarations (template_universes Σ) certified_backend
+     (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
+     (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
+ { intros Γ X Y a b hX hY.
+   eapply (infer_template_conversion_backend_types wfΣ hInj hHeads hNorm hComparison environment head_rule leaves);
+     eauto using arithmetic_backend_values. }
+ constructor.
+ - exact heads.
  - intros Γ t u A s left right sorted.
    eapply (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves);
-    eauto using arithmetic_backend_values.
- - intros Γ X Y a b hX hY.
-   eapply (infer_template_conversion_backend_types wfΣ hInj hHeads hNorm hComparison environment head_rule leaves);
-    eauto using arithmetic_backend_values.
- - intros Γ X A sX sA hX hA raises.
-   eapply (template_backend_conv_complete wfΣ hInj hHeads hNorm hComparison environment head_rule); eauto.
- - intros Γ X A sX sA hX hA.
-   eapply (template_backend_conv_total wfΣ hInj hHeads hNorm hComparison environment head_rule); eauto.
- - intros Γ B A sB sA plan hB hA ran.
-   eapply (template_backend_conv_sound wfΣ hInj hHeads hNorm hComparison environment head_rule); eauto.
+     eauto using arithmetic_backend_values.
+ - exact types.
+ - exact (direct_cumul_complete wfΣ hInj hNorm declarations certified_backend heads types).
+ - exact (direct_cumul_total wfΣ hInj hNorm declarations certified_backend heads types).
+ - exact (direct_cumul_sound wfΣ hInj hNorm hComparison declarations certified_backend heads types).
+ - intros Γ t u A s left right sorted.
+   eapply (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves);
+     eauto using arithmetic_backend_values.
 Defined.
 
 Definition arithmetic_direct_check_model : direct_check_model Σ := {|
@@ -125,10 +128,7 @@ Lemma direct_arithmetic_constant_check_correct
  match result with
  | None => True
  | Some c => ∥ ∑ d, on_constant_decl (lift_typing typing) Σ kn d * (trans_constant_body d = c) ∥ /\
-    (c = direct_constant_view declarations valid_instance raw \/
-     exists b plan, raw.(Ast.Env.cst_body) = Some b /\
-      c = direct_constant_eta_view declarations valid_instance raw
-       (template_cumul_elaborate plan (direct_cast_view declarations valid_instance b)))
+    c = direct_constant_view declarations valid_instance raw
  end.
 Proof.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as translated_environment.
@@ -138,22 +138,9 @@ Proof.
    as [[s|] [computed sound]].
  - exists (Some (direct_constant_view declarations valid_instance raw)). split.
    + unfold direct_arithmetic_constant_check. eapply hasdef_bind; [exact computed|apply hasdef_ret].
-   + split; [exact sound|now left].
- - destruct (direct_constant_eta_correct wfΣ hInj hNorm hComparison
-    translated_environment comparison valid_sort valid_instance sorts instances _ guard_valid kn raw)
-    as [[fast|] [fast_run fast_spec]].
-   2: { exists None. split; [|exact I]. unfold direct_arithmetic_constant_check.
-        eapply hasdef_bind; [exact computed|]. eapply hasdef_bind; [exact fast_run|apply hasdef_ret]. }
-   destruct (direct_constant_eta_correct wfΣ hInj hNorm hComparison
-    translated_environment (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated)
-    valid_sort valid_instance sorts instances _ guard_valid kn raw) as [[b'|] [ran spec]].
-   + exists (Some (direct_constant_eta_view declarations valid_instance raw b')). split.
-     * unfold direct_arithmetic_constant_check. eapply hasdef_bind; [exact computed|].
-       eapply hasdef_bind; [exact fast_run|]. eapply direct_bind_some; [exact ran|apply hasdef_ret].
-     * destruct spec as [b [plan [eb [-> d]]]]. split; [exact d|]. right. now exists b, plan.
-   + exists None. split; [|exact I]. unfold direct_arithmetic_constant_check.
-     eapply hasdef_bind; [exact computed|]. eapply hasdef_bind; [exact fast_run|].
-     now apply direct_bind_none.
+   + split; [exact sound|reflexivity].
+ - exists None. split; [|exact I]. unfold direct_arithmetic_constant_check.
+   eapply hasdef_bind; [exact computed|apply hasdef_ret].
 
 Qed.
 End Correctness.
@@ -190,14 +177,17 @@ Lemma direct_arithmetic_constant_check_complete
  (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some settings.(direct_complete_declarations))
  (forward : direct_forward_translation settings) kn d
  (typed : on_constant_decl (lift_typing typing) Σ kn d) :
+ direct_constant_view settings.(direct_complete_declarations) settings.(direct_complete_instance)
+   (trans_constant_body d) = trans_constant_body d /\
  direct_arithmetic_constant_check settings.(direct_complete_declarations) (template_universes Σ)
    settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some (trans_constant_body d).
 Proof.
  pose (accelerated := arithmetic_complete_settings settings translated).
  destruct (direct_constant_declaration_complete accelerated forward kn d typed) as [view [s computed]].
- unfold direct_arithmetic_constant_check. eapply hasdef_bind; [exact computed|]. cbn beta iota.
  change (direct_constant_view settings.(direct_complete_declarations) settings.(direct_complete_instance)
    (trans_constant_body d) = trans_constant_body d) in view.
+ split; [exact view|].
+ unfold direct_arithmetic_constant_check. eapply hasdef_bind; [exact computed|]. cbn beta iota.
  rewrite view. apply hasdef_ret.
 Qed.

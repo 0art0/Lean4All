@@ -13,7 +13,7 @@ Module TemplateDeltaFree.
 Section Machine.
 Context (declarations : Ast.Env.global_declarations)
   (universes : template_universe_comparison)
-  `{backend : template_split_backend declarations universes}.
+  `{backend : template_split_driver declarations universes}.
 
 Definition local_reference q : partial (template_response q) :=
   @template_execution_run

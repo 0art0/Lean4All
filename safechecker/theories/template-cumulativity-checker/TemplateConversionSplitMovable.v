@@ -6,6 +6,7 @@
     arguments of the right node are not typed in the telescope of the left
     node, so the walk reads each entry at its own two types (TO_REVIEW
     notes 159, 160.10 and 162). *)
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCases PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst.
@@ -84,6 +85,7 @@ Proof.
  unfold TemplateSplit.compare_step in computed |- *.
  destruct (template_partial_shortcut t u); [exact computed|].
  destruct (Sort.is_sprop s && Sort.is_sprop r); [exact computed|].
+ destruct (template_native_disjoint t u); [exact computed|].
  destruct (template_split_bind_inv declarations universes _ _ _ computed)
    as [[failed _]|[left [left_run rest]]].
  - discriminate (template_movable_head_sort_result Γ S None failed).
@@ -362,8 +364,12 @@ Proof.
    exists answer. split; [|split; [exact (iff_trans spec bridge)|discriminate]].
    rw !template_trans_eta !trans_local_assumption in computed.
    rw (trans_up_core T) eT (trans_up_core T') eT'. cbn [trans].
+   assert (native : template_native_disjoint (trans a) (trans a') = false).
+   { destruct convFL as [converted].
+     eapply (template_native_disjoint_function_false wfΣ hNorm hInj).
+     exact (conv_typing wfΣ _ _ _ _ converted).1. }
    eapply template_backend_function_eta;
-     [exact shortcut|now rw nps|apply template_backend_whnf_product|apply template_backend_whnf_product
+     [exact shortcut|now rw nps|exact native|apply template_backend_whnf_product|apply template_backend_whnf_product
      |rw names; apply ReflectEq.eqb_refl|exact runL|exact runR|].
    rw (trans_up_core C) eC (trans_up_core C') eC'. cbn [trans].
    eapply template_split_compare_relevance;
