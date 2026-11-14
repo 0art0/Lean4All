@@ -48,7 +48,7 @@ Theorem nmbc_guard_tree_target :
 Proof.
   exact (mvp_compiled_target_environment univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok nmbc_deps) nmbc_deps).
+    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps).
 Qed.
 End GuardTree.
 
@@ -67,6 +67,6 @@ Proof.
   intros wfbase model hud source.
   exact (mvp_compiled_target_model univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase model hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ nmc_copy_ok nmbc_deps) nmbc_deps).
+    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps).
 Qed.
 End NmbcModel.

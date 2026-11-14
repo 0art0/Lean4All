@@ -259,7 +259,7 @@ Definition mvp_key_certb Σ (target : kername) md (k : mvp_key) : bool :=
 Definition mvp_occurrences_okb Σ kn target md : bool :=
   forallb (mvp_key_certb Σ target md) (mvp_keys Σ kn target md).
 
-Theorem mvp_compile_copies_certb Σ kn target md : mvp_occurrences_okb Σ kn target md ->
+Theorem mvp_compile_copies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false -> mvp_occurrences_okb Σ kn target md ->
   mvp_copy_okb Σ kn target md -> mvp_deps_okb Σ kn target md ->
   forall k, In k (mvp_keys Σ kn target md) ->
   forall cmd, mvp_container Σ k = Some cmd -> mvp_index_free cmd ->
@@ -268,9 +268,9 @@ Theorem mvp_compile_copies_certb Σ kn target md : mvp_occurrences_okb Σ kn tar
     nested_copy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
       (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 k.1.2 = true.
 Proof.
-  intros hok hcopy hdeps k hk cmd hc hfree hcfree hnob. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb hc.
+  intros hcx hok hcopy hdeps k hk cmd hc hfree hcfree hnob. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb hc.
   move/andP=> [hargs hcok].
-  have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcopy hdeps hk hc.
+  have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcx hcopy hdeps hk hc.
   exact (mvp_compile_copy_certb Σ kn target md k cmd hargs hfree hcaps hnob hk hc hcok hcfree).
 Qed.
 (** ** G5: the indexed certificate of the compiled copies *)
@@ -502,18 +502,18 @@ Definition mvp_ikey_certb Σ (target : kername) md (k : mvp_key) : bool :=
 Definition mvp_ioccurrences_okb Σ kn target md : bool :=
   forallb (mvp_ikey_certb Σ target md) (mvp_keys Σ kn target md).
 
-Theorem mvp_compile_icopies_certb Σ kn target md : mvp_ioccurrences_okb Σ kn target md ->
+Theorem mvp_compile_icopies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false -> mvp_ioccurrences_okb Σ kn target md ->
   mvp_copy_okb Σ kn target md -> mvp_deps_okb Σ kn target md ->
   forall k, In k (mvp_keys Σ kn target md) ->
   exists cmd, mvp_container Σ k = Some cmd /\
     nested_icopy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
       (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 k.1.2 = true.
 Proof.
-  intros hok hcopy hdeps k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_ikey_certb.
+  intros hcx hok hcopy hdeps k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_ikey_certb.
   destruct (mvp_container Σ k) as [cmd|] eqn:hc; [|discriminate]. move/andP=> [hargs hcok].
   exists cmd. split; [reflexivity|].
   destruct (proj1 (proj1 (mvp_copy_okb_spec Σ kn target md) hcopy) k cmd hk hc) as (_ & _ & _ & _ & _ & _ & hbk).
-  have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcopy hdeps hk hc.
+  have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcx hcopy hdeps hk hc.
   exact (mvp_compile_icopy_certb Σ kn target md k cmd hargs hcaps hk hc hcok hbk).
 Qed.
 (** The indexed check splits into the old occurrence certificate (derived

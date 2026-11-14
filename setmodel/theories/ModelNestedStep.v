@@ -41,6 +41,7 @@ Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv
   let Σ0 := mk_global_env univs rest retro in
   let tg := mvp_target_name rest kn in
   let mt := mvp_compile rest kn tg md in
+  NestedMvpIContainer.mvp_cx = false ->
   wf Σ0 -> realized_env_model Σ0 g -> on_udecl univs md.(ind_universes) ->
   fresh_global kn rest ->
   on_inductive (lift_typing typing) (Σ0, md.(ind_universes)) kn md ->
@@ -48,13 +49,13 @@ Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv
   wf (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) ×
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt).
 Proof.
-  intros Σ0 tg mt wfr IH hud fkn onI hck.
+  intros Σ0 tg mt hcx wfr IH hud fkn onI hck.
   unfold mvp_block_checksb in hck. fold tg in hck.
   move: hck => /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hsrc hblk] hpa] hfo] hcv] hord] hsorts] hcopy] hdeps] hidx].
   have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
   have ne : kn <> tg by (intros e; exact (mvp_target_name_neq rest kn (eq_sym e))).
   destruct (mvp_compiled_target_environment (gcc := structural_guard_checker_correct)
-              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_of_okb _ _ _ _ hidx) hfo hcv (mvp_order_capb_of_closed _ _ _ _ hcopy hord) hsorts (mvp_copy_okb_capb _ _ _ _ hcopy hdeps) hdeps)
+              univs retro rest kn tg md wfr hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_of_okb _ _ _ _ hidx) hfo hcv (mvp_order_capb_of_closed _ _ _ _ hcopy hord) hsorts (mvp_copy_okb_capb _ _ _ _ hcx hcopy hdeps) hdeps)
     as [wft [onT [[hsup hpl] _]]].
   split; [exact wft|].
   exact (G.realized_cons_block univs retro tg mt rest g wfr ftg IH hud onT hsup hpl).

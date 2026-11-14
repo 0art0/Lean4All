@@ -903,6 +903,14 @@ same shape as Prod 7/Lam 8/App 9; conjuncts unchanged. Rulings 1/2 not implement
 refused by C3 (both arguments of the inner occurrence under sigT's λ mention the λ-bound variable), a restriction
 never approved; decision needed. mkall green, PA10 60 names, full chain all 0 (nothing rebuilt), tnp/tus 0.
 Handoff: "run 25".
+Run 26 (2026-11-14): C3 approved; design: the λ variable is capture 0 of the inner occurrence (copy index binder =
+the closed λ domain, reference = copy at the bound variable), so `mvp_abstract`/`mvp_rewrap` stay unchanged and (a)/(b)
+go through the same capture set later. Done, inert at all existing instances: third `mvp_hxf` flag `mvp_cx` (new
+instance `mvp_hkcx_on`, unused by gates), `mvp_cap_binders_lam`, `mvp_ref_idx`, `mvp_lam_capb`, gate arm in
+`mvp_lccap_typeb`; lemmas false under `mvp_cx` restated with `mvp_cx = false`. Measured: under `mvp_hkcx_on`
+`r10_C3` passes everything except the β-reduct check `mvp_beta_redccb` (index pointing at an earlier copy field);
+tests `r26_*`. S1 not reached; next: β-reduct check with local binders, τ case, `_n` arm + `_r25` freeze. Real block
+unchanged. RESUME HERE is the run 26 entry of the handoff. Handoff: "run 26".
 
 Item 3, run 14 stage 3 (2026-11-11), investigation only: option (b) for (K') (typing key arguments from the source
 `on_cargs`) needs typing strengthening from `params ,,, earlier fields` to `params ,,, captures`, and the fork has no

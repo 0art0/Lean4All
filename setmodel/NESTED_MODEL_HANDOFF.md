@@ -10107,6 +10107,87 @@ Admitted/admit/Axiom/Parameter in the diffs.
 
 ### Item 3, run 11 stage 3: M1 measured, design note for normalization interleaved with copies, 2026-11-11
 
+**RESUME HERE (run 26: C3 approved; design fixed; flag `mvp_cx` and the capture-argument half of the gate in place, all inert at existing instances; milestone S1 NOT reached: the β-reduct check of the copy gate is the next C3 gap; stopped at a green intermediate commit, 2026-11-14).**
+Branch `setmodel-m6`, on top of run 25 (`84f07a556`). Commits: `b60226e72` (26a, flag), `de67a35b0` (26b, gate
+argument arm + intermediate tests), then this docs commit. Do NOT rebase, never push. Rulings in force
+(coordinator, run 26): (1) C3 approved: an inner occurrence under a λ may capture the λ's variable, the copy family
+is parametrised by it (the copy takes it as an extra index, the reference is the copy applied to the bound
+variable); (2) fold (a) lift-transparent occurrences and (b) open block-free arguments of inner containers into
+the same design (key abstraction changed once); (3) everything flag-gated, only the `_n` arm sees it, freeze
+`_r25` with old->new and previous-models-unchanged lemmas; (4) `type_Conv` 8 on hold.
+- Design (C3, as implemented so far). C3 reuses the run 10/11 capture machinery: the λ's own variable is just
+  one more capture of the inner occurrence. In the λ arm (depth `S q`), capture `0` is the λ variable; its copy
+  index binder is the λ domain `A` (closed and block-free, `mvp_lam_inner_occ`), the other captures keep their
+  `mvp_cap_binders` binders (`mvp_cap_binders_lam`, NestedMvpCompile.v; `= mvp_cap_binders` when 0 is not
+  captured, `mvp_cap_binders_lam_nz`). The reference built by `mvp_occ_k` is the copy at
+  `mvp_ref_idx 1 cs ic`, whose capture `i < 1` is `tRel i` (the λ variable itself, not renumbered). Since only
+  bound variables enter the reference, nothing in `mvp_abstract`/`mvp_rewrap` changes for C3; this is also why
+  (a)/(b) can be added later through the same `mvp_occ_captures` set without touching the abstraction again
+  ((b): an open block-free argument mentioning the λ variable is a key argument whose free variables are
+  captures, including 0; (a): a lift is read through, run 25 notes below, flag `mvp_ux` not yet added).
+- Flag (26a). Class `mvp_hxf` gets a third field `mvp_cx` (NestedMvpIContainer.v): false in `mvp_hx_off`,
+  `mvp_hx_on`, `mvp_hkx_on`; new instance `mvp_hkcx_on` (hx, kx, cx all true), not yet used by any gate. Under
+  `mvp_cx`: `mvp_lam_capb := mvp_cx || (old)`; `mvp_inner_caps`/`mvp_inner_caps_gen` read λ captures with
+  `mvp_cap_binders_lam`; `mvp_ref_idx` maps `i < n` to `tRel i` (unconditional, dead at `mvp_cx = false` because
+  then no capture 0 occurs). Restated lemmas (statement false under `mvp_cx`, so an explicit `mvp_cx = false`
+  hypothesis, discharged by `eq_refl` at every existing call): `mvp_lam_capb_nocc`, `mvp_inner_caps_nocc`,
+  `mvp_inner_caps_simple`, `mvp_fields_inner_caps_simple`, `mvp_key_caps_nil`, `mvp_copy_okb_key_caps_nil`,
+  `mvp_copy_okb_capfree`, `mvp_compile_closed_unchanged`, `mvp_copy_okb_capb`, `mvp_compile_copies_certb`,
+  `mvp_compile_icopies_certb`, `nested_target_step`, `nested_cons_checked`, `nested_block_step_cap`,
+  `nested_tau_cons_checked(_gen)`, `nested_zeta_cons_checked`; section hypotheses `hcx` in
+  ModelNestedSourceTransfer (Container), ModelNestedNewInd (NewInd), ModelNestedTauSource (TContainer),
+  ModelNestedTauNewInd (NewInd); `mvp_compile_kx`/`mvp_caps_fn_kx` also require equal `mvp_cx`. Public theorem
+  statements unchanged. The `hcx` hypotheses mark exactly the proofs still to generalise (below).
+- Gate, argument half (26b). `mvp_lccap_typeb` (NestedMvpTarget.v) takes the λ domain `A`: index `tRel (S r)` as
+  before, `tRel 0` accepted iff `mvp_cx` and the copy's index binder type is `A`. Used in
+  `mvp_lamccopyref_arg_mb` (+ inv); the τ proof `tau_inner_copy_ref` discharges the new arm by `hcx`.
+- Measured (tests `r26_*`, ModelNestedEnvTests.v after `r10_captures_refused`; verdicts by `vm_compute`):
+  `r10_C3` (`node (b : pbox (fun k => list (T k))) : T 1`) under `mvp_hkcx_on`: all checksb conjuncts true except
+  `mvp_copy_capb`; inside it `mvp_copies_recb`, `mvp_caps_closedb` true; key `list (T k)` (capture `k : nat`) fully
+  accepted; key `pbox (fun k => list (T k))`: `mvp_args_capb` true (`r26_C3_args_cx`; false under `mvp_hkx_on`,
+  `r26_C3_args_off`, switch-off), all container conjuncts true except `mvp_beta_key_okb`
+  (`r26_C3_beta_refused`). `r10_captures_refused` (plain, `_x`, `_n`) unchanged: `(false,false,false)`.
+- NEXT GAP (where run 26 stopped): the β-reduct check. In the copy of `pbox`, field `x : P n` β-reduces to the
+  `list`-copy at index `n`, i.e. `tRel 0` pointing at the EARLIER FIELD `n : nat` of the copy (below `o = 1`
+  binders, not into the capture context). `mvp_beta_redccb` checks indices with `mvp_rel_inst_check_at o`, which
+  requires `o <= r` (variables in the capture context only). To do (all under `mvp_cx`):
+  1. Gate: thread the copy's local binders into the β check. `mvp_beta_fieldsb`/`mvp_beta_fieldb` know `q` but
+     not the earlier field types; `alt : nat -> term -> sort -> bool` would need the local context (signature
+     change of `mvp_beta_alt*`/`mvp_beta_key_okb` and their ~20 lemmas), or a new alternative computed from
+     `cmd`'s constructor and the key (`mvp_beta_spec k q`) that recovers the earlier field types itself.
+     Decidable restriction proposal: an index `tRel r` with `r < o` must point at a local binder whose type is
+     closed and block-free (an earlier copy field after `mvp_beta_spec`, or a closed product domain of the
+     reduct) and syntactically equal to the lifted expected index type (`mvp_rel_inst_check_at` with a local
+     context `L` of length `o`: lookup in `L` for `r < o`, in `params ,,, caps` lowered by `o` otherwise).
+  2. Typing side: the reduct copy reference is typed by `mvp_rel_inst_check` lemmas (CtorTyping `copy_arg_tgt`,
+     `mvp_type_iind`); extend the `_at` lemma with the local lookup (context = params ,,, caps ,,, L).
+  3. τ side: remove the `hcx` of TContainer. In `tau_inner_arg`'s λ branch (TauSource ~2140): `hn0` (every
+     capture is `S i'`) becomes a case split; capture 0 maps to the λ argument `x` (hE2: both sides `x`); `csin`
+     needs `x ∈ interp g' w E A` -- add a membership variant of `tau_interp_lam_ext` (`lam_ext` gives `a ∈ A`),
+     transfer g' -> gt by `interp_genv` + `tau_target_genv_at_agree` and the environment by `interp_closed` (A
+     closed, block-free). `tau_inner_copy_ref` gets the disjunct "index `tRel 0`, binder = λ domain"
+     (from the gate's `mvp_lccap_typeb` arm). Then the remaining `hcx` (SourceTransfer, NewInd, TauNewInd,
+     restated lemmas) where proofs only used `mvp_key_caps_nil`-style facts: generalise or keep for the old gates.
+  4. `_n` arm: `mvp_block_okb_n_r22 || mvp_nested_f_okb` gets a third disjunct at `mvp_hkcx_on`; freeze the run 25
+     gate as `_r25` (`mvp_env_okb_n_r25` with old->new and previous-models-unchanged lemmas), then S1 flips
+     `r10_C3` in the `_n` component only, with refused neighbours (index of wrong type, open non-closed domain,
+     capture under two λs) and the plain/`_x` components unchanged.
+  5. S2 (lifted occurrence, ruling (a), flag `mvp_ux` per the run 25 notes) and S3 (open block-free argument with
+     the λ variable, `sigT nat (fun k => prod (T k) (Box (P k)))`), then the real block.
+- Real block: not re-measured (no gate the `_n` arm uses changed: `mvp_cx` is false in `mvp_hkx_on`, so the run 25
+  table and the ten conjuncts stand: md_n `[F;T;T;F;F;F;T;F;F;F]`, zeta'd `[T;T;T;F;F;F;T;F;T;F]`; Prod 7/Lam 8/
+  LetIn 9/App 9 blocked by C3 (+ (a), (b)), Conv 8 on hold).
+- Why stopped here: C3 needs the β-reduct extension (item 1 above, a signature change in the beta-check family)
+  plus the τ and typing work before the `_n` arm can use `mvp_hkcx_on`; enabling the flag earlier would make the
+  `_n` theorem need the unproved τ case. No new scope/trust decision is needed for items 1-4 (they implement
+  ruling 1); item 1's restriction (local index variables only at closed block-free binders) is proposed above.
+- Verified: mkall `MKALL_EXIT=0` at `de67a35b0` (full make over setmodel after both
+  commits' edits; changed files and all dependents rebuilt); PA10 of the 17 public theorems: 60 names = 27 `Z.*` +
+  33 primitive; no Admitted/admit/Axiom/Parameter/Abort in the diffs; NestedEnvConsistency.v unchanged; only
+  `setmodel/` touched. Full chain at `de67a35b0`: all stages 0 (utils .. pipeline), but nothing was recompiled
+  there (mkall had already built the same tree, ~1 min wall time); tnp 0, tus 0, sharing 1 (pre-existing FAS
+  failure).
+
 **RESUME HERE (run 25: ruling 3 done in the untrusted elaborator, LetIn 9's annotation mismatch gone; rulings 1 and 2 NOT implemented because a third, already-known restriction (C3, capture of a lambda-bound variable by an inner occurrence) blocks all four real fields independently of them; decision needed, 2026-11-14).**
 Branch `setmodel-m6`, on top of run 24 (`d3b52cad3`). Commits: `918a1cf8d` (elaborator), then this docs commit.
 Do NOT rebase, never push. Rulings in force (coordinator, run 25): (1) option 1 approved (occurrence checks see

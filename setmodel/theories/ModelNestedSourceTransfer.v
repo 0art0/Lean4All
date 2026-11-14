@@ -262,6 +262,7 @@ Let gs := nested_step g0 kn tg mt #|md.(ind_bodies)|.
 Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (ne : kn <> tg) (ftg : fresh_global tg rest)
   (sht : forall sel, iblock_shape mt sel)
   (transfer : mvp_transfer_okb rest kn tg md)
+  (hcx : NestedMvpIContainer.mvp_cx = false)
   (copy : mvp_copy_okb rest kn tg md)
   (deps : mvp_deps_okb rest kn tg md)
   (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
@@ -348,7 +349,7 @@ Proof.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of (hxf:=hxf) _ _ _ _ h1 h2). }
-  destruct (mvp_compile_icopies_certb hftnil rest kn tg md hocc copy deps _ hin) as (cmd & hc & cert).
+  destruct (mvp_compile_icopies_certb hftnil rest kn tg md hcx hocc copy deps _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.
@@ -576,7 +577,7 @@ Proof.
   { intros ind k ho.
     have hk := mvp_keys_complete rest kn tg md b c i d ind k hb hc hi ho.
     have hsimp := mvp_fields_simpleb_nth _ _ _ _ _ 0 _ i d (ind, k) (mvp_depsb_simple _ _ _ _ _ _ _ hdeps) hi ho.
-    have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ copy deps hk ho hsimp.
+    have [hcf _] := mvp_copy_okb_capfree rest kn tg md _ _ _ _ _ hcx copy deps hk ho hsimp.
     destruct (mvp_depsb_occurrence_capfree _ _ _ _ _ _ _ hdeps i d (ind, k) hi ho hcf) as (ind' & u' & args' & e & h).
     by rewrite e. }
   move: fok => /forallb_forall /(_ _ hb) /forallb_forall /(_ _ hc) /forallb_forall hf.
@@ -604,7 +605,7 @@ Lemma ctor_orig_sorts :
 Proof.
   apply mvp_orig_sorts_id. intros i d ind k cmd hi ho hcm.
   have hk := mvp_keys_complete rest kn tg md b c i d ind k hb hc hi ho.
-  rewrite (mvp_copy_okb_key_caps_nil rest kn tg md k cmd copy deps hk hcm). apply mvp_cap_sorts_okb_nil.
+  rewrite (mvp_copy_okb_key_caps_nil rest kn tg md k cmd hcx copy deps hk hcm). apply mvp_cap_sorts_okb_nil.
 Qed.
 
 Lemma ctor_fields : ctel c' = nested_constructor_fields tg (mvp_instance md) #|mvp_originals rest kn tg md|

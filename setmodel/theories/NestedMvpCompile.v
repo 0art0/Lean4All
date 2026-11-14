@@ -884,6 +884,40 @@ Definition mvp_cap_binders (Tc : context) (q : nat) (cs : list nat) : list neste
     | None => mvp_dummy_binder
     end) (List.rev cs).
 
+(** Run 26 (C3): the capture telescope of an inner occurrence below a
+    lambda [fun na : A => _] (depth [q] counts the lambda): the capture [0]
+    is the lambda's own variable, its binder is the lambda's domain [A]
+    (closed: [mvp_lam_inner_occ]); the other captures are read as in
+    [mvp_cap_binders].  At [mvp_cx = false] the capture [0] never occurs
+    ([mvp_lam_capb]) and both readings agree ([mvp_cap_binders_lam_nz]). *)
+Definition mvp_cap_binders_lam (na : aname) (sA : sort) (A : term) (Tc : context) (q : nat) (cs : list nat) : list nested_binder :=
+  mapi (fun p i => if i =? 0 then {| nb_name := na; nb_sort := sA; nb_type := lift0 p (nested_map_names mvp_rename A) |}
+    else match nth_error Tc (q - 1 - i) with
+    | Some d => {| nb_name := d.(decl_name); nb_sort := d.(decl_sort);
+                   nb_type := lift0 p (nested_map_names mvp_rename (mvp_lower (q - 1 - i) d.(decl_type))) |}
+    | None => mvp_dummy_binder
+    end) (List.rev cs).
+
+Lemma mvp_cap_binders_lam_nz na sA A Tc q cs : ~ In 0 cs -> mvp_cap_binders_lam na sA A Tc q cs = mvp_cap_binders Tc q cs.
+Proof.
+  intros h. rewrite /mvp_cap_binders_lam /mvp_cap_binders /mapi.
+  have hr : forall (l : list nat) k, ~ In 0 l ->
+    mapi_rec (fun p i => if i =? 0 then {| nb_name := na; nb_sort := sA; nb_type := lift0 p (nested_map_names mvp_rename A) |}
+      else match nth_error Tc (q - 1 - i) with
+      | Some d => {| nb_name := d.(decl_name); nb_sort := d.(decl_sort);
+                     nb_type := lift0 p (nested_map_names mvp_rename (mvp_lower (q - 1 - i) d.(decl_type))) |}
+      | None => mvp_dummy_binder
+      end) l k =
+    mapi_rec (fun p i => match nth_error Tc (q - 1 - i) with
+      | Some d => {| nb_name := d.(decl_name); nb_sort := d.(decl_sort);
+                     nb_type := lift0 p (nested_map_names mvp_rename (mvp_lower (q - 1 - i) d.(decl_type))) |}
+      | None => mvp_dummy_binder
+      end) l k.
+  { induction l as [|i l IH]; intros k hl; cbn; [reflexivity|].
+    destruct i as [|i]; [exfalso; apply hl; now left|]. cbn [Nat.eqb]. f_equal. apply IH. intros hi; apply hl; now right. }
+  apply hr. intros hi; apply h, in_rev, hi.
+Qed.
+
 (** Run 9 (O2), copies of copies.  [mvp_occurrence0] is the occurrence as it
     was read until run 9: the key arguments are renamed and abstracted.  It is
     still the reading of an INNER occurrence (a key argument recognised by
@@ -931,21 +965,29 @@ Fixpoint mvp_base_in (keys : list mvp_key) (k : mvp_key) : nat :=
     occurrence with captures [cs]: the capture variables re-based into the
     key's capture context ([n] lambdas above). *)
 Definition mvp_ref_idx (n : nat) (cs ic : list nat) : list term :=
-  map (fun i => tRel (n + mvp_cap_index cs (i - n))) (List.rev ic).
+  map (fun i => if i <? n then tRel i else tRel (n + mvp_cap_index cs (i - n))) (List.rev ic).
+(* Run 26 (C3): a capture [i < n] is a variable of one of the [n] lambdas
+   above the inner occurrence, passed as itself.  Only reachable at
+   [mvp_cx] ([mvp_lam_capb]); otherwise every [i] is [>= n]. *)
 
 Lemma mvp_ref_idx_closed n cs ic M : S (n + #|cs|) <= M -> forallb (closedn M) (mvp_ref_idx n cs ic).
 Proof.
-  intros hM. rewrite /mvp_ref_idx forallb_map. apply forallb_forall => i _. cbn. apply Nat.ltb_lt.
+  intros hM. rewrite /mvp_ref_idx forallb_map. apply forallb_forall => i _.
+  destruct (Nat.ltb_spec i n); cbn; apply Nat.ltb_lt; [lia|].
   have := mvp_cap_index_le cs (i - n). lia.
 Qed.
 
 (** Run 11 (C4): an inner occurrence below a lambda argument may capture
     earlier fields (indices [>= 1] at the body's depth), not the lambda's
     own variable (index [0]; C3, still refused). *)
-Definition mvp_lam_capb (q : nat) (b : term) : bool := negb (existsb (Nat.eqb 0) (mvp_occ_captures q b)).
+Definition mvp_lam_capb (q : nat) (b : term) : bool := mvp_cx || negb (existsb (Nat.eqb 0) (mvp_occ_captures q b)).
+(* Run 26 (C3): at [mvp_cx] the lambda's own variable may be captured. *)
 
 Lemma mvp_lam_capb_nil q b : is_nil (mvp_occ_captures q b) = true -> mvp_lam_capb q b = true.
-Proof. rewrite /mvp_lam_capb. by destruct (mvp_occ_captures q b). Qed.
+Proof. rewrite /mvp_lam_capb. destruct (mvp_occ_captures q b); [by rewrite orb_true_r|discriminate]. Qed.
+
+Lemma mvp_lam_capb_off q b : mvp_cx = false -> mvp_lam_capb q b = negb (existsb (Nat.eqb 0) (mvp_occ_captures q b)).
+Proof. rewrite /mvp_lam_capb. by move=> ->. Qed.
 
 Definition mvp_inner_view (q : nat) (a : term) : option (nat * term) :=
   if mvp_inner_occ Σ kn a then Some (0, a)
@@ -2383,10 +2425,10 @@ Fixpoint mvp_inner_caps (Tc : context) (g q : nat) (t : term) (k : mvp_key) {str
           | None => mvp_inner_caps Tc g q a k
           end
         else match a with
-          | tLambda _ _ _ _ _ b =>
+          | tLambda na sA _ A _ b =>
             if mvp_lam_inner_occ Σ kn a && mvp_lam_capb (S q) b then
               match mvp_occurrence g (S q) b with
-              | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc (S q) (mvp_occ_captures (S q) b)) else None
+              | Some (_, k') => if k == k' then Some (mvp_cap_binders_lam na sA A Tc (S q) (mvp_occ_captures (S q) b)) else None
               | None => None
               end
             else None
@@ -2447,10 +2489,10 @@ Proof.
           | None => mvp_inner_caps Tc g q a k
           end
         else match a with
-          | tLambda _ _ _ _ _ b =>
+          | tLambda na sA _ A _ b =>
             if mvp_lam_inner_occ Σ kn a && mvp_lam_capb (S q) b then
               match mvp_occurrence g (S q) b with
-              | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc (S q) (mvp_occ_captures (S q) b)) else None
+              | Some (_, k') => if k == k' then Some (mvp_cap_binders_lam na sA A Tc (S q) (mvp_occ_captures (S q) b)) else None
               | None => None
               end
             else None
@@ -2502,24 +2544,25 @@ Proof.
   by rewrite (mvp_noccur_between_sub _ _ _ i 1 h ltac:(lia) ltac:(lia)) in hn.
 Qed.
 
-Lemma mvp_lam_capb_nocc q b : noccur_between 1 q b = true -> mvp_lam_capb (S q) b = true ->
+Lemma mvp_lam_capb_nocc q b : mvp_cx = false -> noccur_between 1 q b = true -> mvp_lam_capb (S q) b = true ->
   is_nil (mvp_occ_captures (S q) b) = true.
 Proof.
+  intros hcx. rewrite (mvp_lam_capb_off _ _ hcx).
   destruct b as [| | | | | | | | | | ind u args| | | | | | |]; try reflexivity. intros h hc.
   destruct (mvp_occ_captures (S q) (tInd ind u args)) as [|i l] eqn:e; [reflexivity|].
   have hi : In i (mvp_occ_captures (S q) (tInd ind u args)) by rewrite e; left.
   apply mvp_occ_captures_spec in hi as [hq [a [ha hn]]].
-  move: hc. rewrite /mvp_lam_capb e /=. destruct i as [|i]; [discriminate|intros _].
+  move: hc. rewrite ?e /=. destruct i as [|i]; [discriminate|intros _].
   cbn in h. move/forallb_forall: h => /(_ a (mvp_in_firstn _ _ _ ha)) h.
   by rewrite (mvp_noccur_between_sub _ _ _ (S i) 1 h ltac:(lia) ltac:(lia)) in hn.
 Qed.
 
-Lemma mvp_inner_caps_nocc Tc g t k q : mvp_inner_noccb q t ->
+Lemma mvp_inner_caps_nocc Tc g t k q : mvp_cx = false -> mvp_inner_noccb q t ->
   mvp_inner_caps Tc g q t k = None \/ mvp_inner_caps Tc g q t k = Some [].
 Proof.
-  revert t q. apply mvp_inner_caps_gen; last first.
+  intros hcx. revert t q. apply mvp_inner_caps_gen; last first.
   { intros q ind u args a hnc ha el na sA sS A B b -> hc. cbn in hnc.
-    move: (hnc _ ha (or_intror el)) => /= /andP [_ hb]. exact (mvp_lam_capb_nocc _ _ hb hc). }
+    move: (hnc _ ha (or_intror el)) => /= /andP [_ hb]. exact (mvp_lam_capb_nocc _ _ hcx hb hc). }
   intros q ind u args a hnc ha eo. cbn in hnc.
   have hn := hnc a ha (or_introl eo). split; [by rewrite (mvp_occ_captures_nocc _ _ hn)|].
   destruct a as [| | | | | | | | | | ind' u' args'| | | | | | |]; try exact I.
@@ -2609,28 +2652,28 @@ Qed.
 Lemma mvp_first_some_in {A} (l : list (option A)) a : mvp_first_some l = Some a -> In (Some a) l.
 Proof. induction l as [|[x|] l IH]; cbn; [discriminate|intros [= <-]; now left|intros h; right; exact (IH h)]. Qed.
 
-Lemma mvp_inner_caps_simple Tc g q t k : (if isSome (mvp_occurrence g q t) then mvp_occ_simpleb q t else true) ->
+Lemma mvp_inner_caps_simple Tc g q t k : mvp_cx = false -> (if isSome (mvp_occurrence g q t) then mvp_occ_simpleb q t else true) ->
   mvp_inner_caps Tc g q t k = None \/ mvp_inner_caps Tc g q t k = Some [].
 Proof.
-  intros h. destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try (left; reflexivity).
+  intros hcx h. destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try (left; reflexivity).
   destruct (mvp_iocc Σ kn (tInd ind u args) && (g <=? q)) eqn:eg; [|left; cbn [mvp_inner_caps]; by rewrite eg].
-  apply mvp_inner_caps_nocc. move: h. rewrite /mvp_occurrence eg /= => /forallb_forall h.
+  apply mvp_inner_caps_nocc; [exact hcx|]. move: h. rewrite /mvp_occurrence eg /= => /forallb_forall h.
   intros a ha eo. move: (h a ha). rewrite /mvp_key_dep_okb.
   destruct a as [| | | | | | | | | | ind' u' args'| | | | | | |]; try (by case: eo => eo; discriminate eo);
     by rewrite orb_false_r.
 Qed.
 
-Lemma mvp_fields_inner_caps_simple Tc g q T k : mvp_fields_simpleb g q T ->
+Lemma mvp_fields_inner_caps_simple Tc g q T k : mvp_cx = false -> mvp_fields_simpleb g q T ->
   mvp_fields_inner_caps Tc g q T k = None \/ mvp_fields_inner_caps Tc g q T k = Some [].
 Proof.
-  induction T as [|d T IH] in q |- *; intros h; [left; reflexivity|]. cbn in h. move/andP: h => [hd h].
-  cbn [mvp_fields_inner_caps]. destruct (mvp_inner_caps_simple Tc g q d.(decl_type) k hd) as [e|e]; rewrite e;
+  intros hcx. induction T as [|d T IH] in q |- *; intros h; [left; reflexivity|]. cbn in h. move/andP: h => [hd h].
+  cbn [mvp_fields_inner_caps]. destruct (mvp_inner_caps_simple Tc g q d.(decl_type) k hcx hd) as [e|e]; rewrite e;
     [exact (IH _ h)|right; reflexivity].
 Qed.
 
-Lemma mvp_key_caps_nil k : mvp_keys_simpleb -> (forall j, ~ In (tRel j) k.2) -> mvp_key_caps k = [].
+Lemma mvp_key_caps_nil k : mvp_cx = false -> mvp_keys_simpleb -> (forall j, ~ In (tRel j) k.2) -> mvp_key_caps k = [].
 Proof.
-  intros hs hno. rewrite /mvp_key_caps. destruct mvp_first_some as [caps|] eqn:hf.
+  intros hcx hs hno. rewrite /mvp_key_caps. destruct mvp_first_some as [caps|] eqn:hf.
   { apply mvp_first_some_in in hf. apply in_concat in hf as [l [hl hf]]. apply in_map_iff in hl as [b [<- hb]].
     apply in_map_iff in hf as [c [hc hcin]].
     move: hs => /forallb_forall /(_ b hb) /forallb_forall /(_ c hcin) hsc.
@@ -2642,7 +2685,7 @@ Proof.
   move: hs => /forallb_forall /(_ b hb) /forallb_forall /(_ c hcin) hsc.
   move: hc. rewrite /mvp_ctor_inner_caps.
   by destruct (mvp_fields_inner_caps_simple (List.rev c.(cstr_args)) (mvp_first_occ (List.rev c.(cstr_args))) 0
-    (List.rev c.(cstr_args)) k hsc) as [->| ->]; [|intros [= <-]].
+    (List.rev c.(cstr_args)) k hcx hsc) as [->| ->]; [|intros [= <-]].
 Qed.
 
 (** G6b: capture consistency. Every occurrence of key [k] in the source

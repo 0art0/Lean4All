@@ -664,10 +664,19 @@ Qed.
     run 19 / run 20 arms) have [mvp_kx = false], so every gate defined
     before run 21 keeps exactly its acceptance; only the run 21 arm passes
     [mvp_hkx_on]. *)
-Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool }.
-#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false |}.
-Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false |}.
-Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true |}.
+Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false |}.
+Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false |}.
+(** Run 26 (coordinator ruling 1, C3): a third switch [mvp_cx], read by the
+    compiler ([mvp_lam_capb], [mvp_ref_idx_x], the lambda arm of
+    [mvp_inner_caps]) and by the lambda copy-reference check
+    ([mvp_lccap_typeb]): at [mvp_cx] an inner occurrence below a lambda
+    argument may capture the lambda's own variable; its copy then takes
+    that variable as an index (binder type: the lambda's closed domain).
+    Every earlier instance has [mvp_cx = false]; only the run 26 arm passes
+    [mvp_hkcx_on]. *)
+Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true |}.
 
 (** Run 21: the key arguments of an occurrence that mentions the block,
     each one recognised by [mvp_key_arg_x] or free of the block (possibly

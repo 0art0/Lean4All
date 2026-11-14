@@ -3540,6 +3540,27 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r11_C1_refused : r10_verdicts (r10_blk (cvc_list (r10_ctx (r9_lam r9_T) (idx_succ (tRel 0))))) = (false, false, false).
   Proof. vm_compute; reflexivity. Qed.
 
+  (** Run 26 (C3, intermediate): the capture-argument check of the copy
+      gate accepts the lambda's own variable as a copy index only under
+      [mvp_cx] ([mvp_lccap_typeb]); the β-reduct check
+      ([mvp_beta_redccb]) still refuses the index (it points at an
+      earlier field of the [pbox] copy, below [o]), so [r10_C3] stays
+      refused; [mvp_hkx_on] is the switch-off neighbour. *)
+  Definition r26_args_capb (h : NestedMvpIContainer.mvp_hxf) (md : mutual_inductive_body) : bool :=
+    let tg := mvp_target_name r10_env nm_source in
+    forallb (fun k => match mvp_container r10_env k with
+      | Some cmd => mvp_args_capb (hxf := h) None r10_env tg md nm_source
+                      (mvp_key_caps (hxf := h) r10_env nm_source tg md k) k cmd
+      | None => true end) (mvp_keys (hxf := h) r10_env nm_source tg md).
+  Definition r26_copy_capb (h : NestedMvpIContainer.mvp_hxf) (md : mutual_inductive_body) : bool :=
+    mvp_copy_capb (hxf := h) r10_env nm_source (mvp_target_name r10_env nm_source) md.
+  Example r26_C3_args_cx : r26_args_capb NestedMvpIContainer.mvp_hkcx_on r10_C3 = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Example r26_C3_args_off : r26_args_capb NestedMvpIContainer.mvp_hkx_on r10_C3 = false.
+  Proof. vm_compute. reflexivity. Qed.
+  Example r26_C3_beta_refused : r26_copy_capb NestedMvpIContainer.mvp_hkcx_on r10_C3 = false.
+  Proof. vm_compute. reflexivity. Qed.
+
 
   (** ** Run 12 (D): dependent containers.  A key argument is checked
       against the parameter type instantiated by the earlier arguments
