@@ -655,7 +655,8 @@ Qed.
 
 Lemma mvp_rewrap_closed n a r M : closedn M a -> (forall M', M <= M' -> closedn M' r) -> closedn M (mvp_rewrap n a r).
 Proof.
-  induction n as [|n IH] in a, M |- *; intros ha hr; [exact (hr M (le_n _))|].
+  induction n as [|n IH] in a, M |- *; intros ha hr.
+  { induction a; try exact (hr M (le_n _)). cbn [mvp_rewrap]. cbn. cbn in ha. exact (IHa ha). }
   destruct a; try exact (hr M (le_n _)). cbn [mvp_rewrap]. move: ha. cbn.
   move=> /andP [/andP [h1 h2] h3]. rewrite h1 h2 /=. apply IH; [exact h3|]. intros M' hM. apply hr. lia.
 Qed.
@@ -698,9 +699,10 @@ Qed.
 Lemma mvp_inner_view_closed q a n t m : mvp_inner_view Σ kn q a = Some (n, t) -> closedn (q + m) a ->
   closedn (n + q + m) t.
 Proof.
-  intros h. destruct (mvp_inner_view_inv _ _ _ _ _ _ h) as [(-> & -> & _)|(-> & _ & _ & na & sA & sS & A & B & ->)].
+  intros h. destruct (mvp_inner_view_inv _ _ _ _ _ _ h) as [(-> & -> & _)|[(-> & _ & _ & na & sA & sS & A & B & ->)|(-> & -> & _)]].
   - by [].
   - cbn. by move=> /andP [_ ->].
+  - cbn [Nat.add]. clear h. induction a; try (intros hc; exact hc). exact IHa.
 Qed.
 
 Lemma mvp_occ_inner_inv g q t k : In k (mvp_occ_inner Σ kn target g q t) ->
@@ -3166,6 +3168,13 @@ Proof.
   cbn. rewrite hn hl !andb_false_r. reflexivity.
 Qed.
 
+(** D1 (run 37): nor a lift (inference has no lift arm). *)
+Lemma mvp_arg_okb_up ui p s s' X : mvp_arg_okb ui (tUp s s' X) p = false.
+Proof.
+  rewrite /mvp_arg_okb /mvp_direct_arg_okb /mvp_closed_arg_okb /mvp_lam_arg_okb /mvp_idirect_arg_mb /mvp_check.
+  cbn [mvp_infer]. rewrite !andb_false_r. reflexivity.
+Qed.
+
 (** Stage 3: nor a lambda over a reference to a copy. *)
 Lemma mvp_arg_okb_lamcopyref ui p na sA sS A B j pars : lookup_global D target = None -> #|md.(ind_bodies)| <= j ->
   mvp_arg_okb ui (tLambda na sA sS A B (tInd (mkInd target j) (mvp_instance md) pars)) p = false.
@@ -3187,9 +3196,12 @@ Proof.
   cbn. move/andP => [ha hr]. f_equal; [|exact (IH _ hr)].
   move: ha. rewrite /mvp_arg_c. destruct (mvp_inner_view D kn q a) as [[n t]|] eqn:ev; [|reflexivity].
   destruct (mvp_occ_k D kn target md (mvp_inner_keys D kn target md) g (n + q) t) as [[ind' k']|]; [|reflexivity].
-  destruct (mvp_inner_view_inv _ _ _ _ _ _ ev) as [(-> & -> & _)|(-> & _ & _ & na & sA & sS & A & B & ->)].
-  - cbn [mvp_rewrap]. rewrite mvp_arg_okb_copyref; [exact hl|lia|discriminate].
-  - rewrite /mvp_arg_old. cbn. rewrite mvp_arg_okb_lamcopyref; [exact hl|lia|discriminate].
+  destruct (mvp_inner_view_inv _ _ _ _ _ _ ev) as [(-> & -> & hi)|[(-> & hli & _ & na & sA & sS & A & B & ->)|(-> & -> & hu)]].
+  - rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hi). rewrite mvp_arg_okb_copyref; [exact hl|lia|discriminate].
+  - destruct (mvp_rewrap_1_lam _ _ target cs q _ hli) as (na' & sA' & sS' & A' & B' & e). rewrite e.
+    rewrite mvp_arg_okb_lamcopyref; [exact hl|lia|discriminate].
+  - destruct (mvp_rewrap_0_up kn target cs q _ (proj1 (proj2 (mvp_up_occ_h_inv _ _ _ hu)))) as (s0 & s0' & X & e). rewrite e.
+    by rewrite mvp_arg_okb_up.
 Qed.
 
 Lemma mvp_args_okb_rel_free k cmd : mvp_args_okb k cmd -> forall j, ~ In (tRel j) k.2.

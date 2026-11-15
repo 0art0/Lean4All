@@ -782,6 +782,16 @@ Definition mvp_hkcusxwnopl_on {cf : checker_flags} : mvp_hxf := mvp_lx_set true 
 #[global] Instance mvp_px_sound_hkcusxwnopl {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnopl_on :=
   mvp_px_sound_lx true mvp_hkcusxwnop_on.
 
+(** Run 37 (D1, compiler milestone): the soundness proofs of the model
+    step read the lifted-inner-occurrence arms of the compiler only under
+    [mvp_lx = false] for now (the gate has no check class for a lifted copy
+    reference yet, so these arms are refused there).  Every instance except
+    [mvp_hkcusxwnopl_on] provides it. *)
+Class mvp_lx_off (h : mvp_hxf) : Prop := mvp_lx_offP : @mvp_lx h = false.
+#[global] Instance mvp_lx_off_ox o h {hs : mvp_lx_off h} : mvp_lx_off (mvp_ox_set o h) := hs.
+#[global] Instance mvp_lx_off_px b h {hs : mvp_lx_off h} : mvp_lx_off (mvp_px_set b h) := hs.
+#[global] Hint Extern 3 (mvp_lx_off _) => reflexivity : typeclass_instances.
+
 (** Run 21: the key arguments of an occurrence that mentions the block,
     each one recognised by [mvp_key_arg_x] or free of the block (possibly
     open: e.g. a let body of the zeta'd block replacing a variable key). *)

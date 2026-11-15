@@ -771,6 +771,21 @@ Proof.
   all: eauto.
 Qed.
 
+(** D1 (run 37): the body of a typed lift is typed. *)
+Lemma mvp_up_body_typed (Σ' : global_env_ext) Γ l T : Σ' ;;; Γ |- l : T ->
+  forall s s' b, l = tUp s s' b -> ∑ T', Σ' ;;; Γ |- b : T'.
+Proof.
+  induction 1; intros s0 s0' b0 eup; try discriminate.
+  all: try (injection eup as -> -> ->; eexists; eassumption).
+  all: eauto.
+Qed.
+
+Lemma mvp_strip_up_typed (Σ' : global_env_ext) Γ a T : Σ' ;;; Γ |- a : T -> ∑ T', Σ' ;;; Γ |- mvp_strip_up a : T'.
+Proof.
+  induction a in T |- *; intros h; try (exists T; exact h).
+  destruct (mvp_up_body_typed _ _ _ _ h _ _ _ eq_refl) as [T' h']. exact (IHa _ h').
+Qed.
+
 Lemma lookup_env_fresh k : fresh_global k Σ0.(declarations) -> lookup_env Σ0 k = None.
 Proof.
   intros h. apply lookup_global_None. intros hin. apply in_map_iff in hin as [[k' d] [e hin]].
@@ -1533,9 +1548,10 @@ Proof.
   - destruct hs as (ind & u & args & a & n & -> & _ & ha & hv & ->).
     destruct (PCUICAlphaAdmissible.inversion_tInd hty) as [mdecl [idecl [_ [_ [_ hsp]]]]].
     destruct (ctx_inst_in_typed _ _ _ _ _ hsp (mvp_in_firstn _ _ _ ha)) as [T0 [h0]].
-    destruct (mvp_inner_view_inv _ _ _ _ _ _ hv) as [(_ & e & _)|(_ & _ & _ & na & sA & sS & A & B & e)]; subst.
+    destruct (mvp_inner_view_inv _ _ _ _ _ _ hv) as [(_ & e & _)|[(_ & _ & _ & na & sA & sS & A & B & e)|(_ & e & _)]]; subst.
     + exact (IH _ _ h0).
     + destruct (mvp_lambda_body_typed _ _ _ _ h0 _ _ _ _ _ _ eq_refl) as [B' hlb]. exact (IH _ _ hlb).
+    + destruct (mvp_strip_up_typed _ _ _ _ h0) as [T' h']. exact (IH _ _ h').
 Qed.
 
 (** G2: the universe instance of a key is consistent: it is the instance of
