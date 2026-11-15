@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal TemplateNatCharacterArithmetic.
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
 (** Arithmetic proposals are validated against the frozen reference backend.
@@ -16,7 +17,7 @@ From Partial Require Import Partial Util.
 
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerEvaluator TemplateNatBooleanHeadProposal.
 Definition arithmetic_worker_is_call expression :=
- match expression with worker_numeric _ => false | worker_open_projection _ _ _ _ _ => true | worker_projection_conversion _ _ | worker_small_projection _ _ _ | worker_addition _ _ _ => true | worker_quotient _ _ _ _ | worker_remainder _ _ _ | worker_bits _ _ _ _ | worker_gcd _ _ _ | worker_shift_right _ _ _ => true end.
+ match expression with worker_numeric expression => arithmetic_character_term (arithmetic_expression_raw expression) | worker_open_projection _ _ _ _ _ => true | worker_projection_conversion _ _ | worker_small_projection _ _ _ | worker_addition _ _ _ => true | worker_quotient _ _ _ _ | worker_remainder _ _ _ | worker_bits _ _ _ _ | worker_gcd _ _ _ | worker_shift_right _ _ _ => true end.
 Definition arithmetic_worker_compare_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
@@ -64,10 +65,14 @@ Definition arithmetic_numeric_worker_proposal declarations universes valid_sort 
  p_bind (arithmetic_combined_proposal declarations universes valid_sort valid_instance q)
   (fun result => match result with Some answer => p_ret (Some answer)
    | None => arithmetic_worker_compare_proposal declarations universes valid_sort valid_instance q end).
-Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+Definition arithmetic_remaining_proposal declarations universes valid_sort valid_instance q :=
  p_bind (arithmetic_boolean_head_proposal declarations universes valid_sort valid_instance q)
   (fun result => match result with Some answer => p_ret (Some answer)
    | None => arithmetic_numeric_worker_proposal declarations universes valid_sort valid_instance q end).
+Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+ p_bind (arithmetic_character_boolean_head_proposal declarations universes valid_sort valid_instance q)
+  (fun result => match result with Some answer => p_ret (Some answer)
+   | None => arithmetic_remaining_proposal declarations universes valid_sort valid_instance q end).
 (** Only schedules certified head execution; the proposal still has to prove
     its answer against the unchanged reference body. *)
 Fixpoint arithmetic_string_head_term (raw : Ast.term) : bool :=
@@ -83,9 +88,62 @@ Definition arithmetic_string_head_selected q :=
  match q with
  | split_local (request_whnf _ raw) => arithmetic_string_head_term raw
  | _ => false end.
-Definition arithmetic_all_selected q := arithmetic_string_head_selected q || arithmetic_boolean_head_selected q || arithmetic_combined_request_selected q || arithmetic_worker_request_selected q.
+Definition arithmetic_character_decision_hint (key : kername) :=
+ arithmetic_character_hint key ||
+ String.prefix "[""Char"",""toNat""]@" key.2 ||
+ String.prefix "[""decide""]@" key.2 ||
+ String.prefix "[""Decidable"",""decide""]@" key.2.
+Fixpoint arithmetic_character_demand (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tConst key _ => arithmetic_character_decision_hint key
+ | Ast.tApp function arguments => arithmetic_character_demand function || existsb arithmetic_character_demand arguments
+ | Ast.tProj _ value => arithmetic_character_demand value
+ | _ => false end.
+Definition arithmetic_character_demand_selected q :=
+ match q with split_local (request_whnf _ raw) => arithmetic_character_demand raw | _ => false end.
+Definition arithmetic_all_selected q := arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected q || arithmetic_combined_request_selected q || arithmetic_worker_request_selected q.
+(** Expose a constructor projection before attempting a typed arithmetic
+    probe. Re-inferring an already exposed dependent record can otherwise
+    recompute large bounds in its proof fields. This only declines a
+    proposal; the ordinary projection reduction remains authoritative. *)
+Fixpoint arithmetic_projection_redex (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tProj projection value =>
+   match AstUtils.decompose_app value with
+   | (Ast.tConstruct _ _ _,args) =>
+      match nth_error args (projection.(proj_npars) + projection.(proj_arg)) with
+      | Some _ => true | None => false end
+   | _ => arithmetic_projection_redex value end
+ | _ => false end.
+(** Byte-sized bounds are cheap to infer and have checked open modulo
+    recipes. Keep those proposals before ordinary reduction; larger exposed
+    records still reduce before inference of their dependent bounds. These
+    bounds are scheduling hints, never arithmetic evidence. *)
+Definition arithmetic_small_bound_hint raw :=
+ match arithmetic_scalar_numeral raw with
+ | Some (_,n) => NatLit.leb n (NatLit.of_N 256%N)
+ | None =>
+   let '(head,args) := AstUtils.decompose_app raw in
+   if arithmetic_power_hint head then
+     match List.rev args with
+     | exponent::base::_ =>
+       match arithmetic_scalar_numeral base, arithmetic_scalar_numeral exponent with
+       | Some (_,a),Some (_,e) => NatLit.eqb a (NatLit.of_N 2%N) &&
+           NatLit.leb e (NatLit.of_N 8%N)
+       | _,_ => false end
+     | _ => false end
+   else false end.
+Fixpoint arithmetic_small_projection_redex raw :=
+ match raw with
+ | Ast.tProj _ value =>
+   match AstUtils.decompose_app value with
+   | (Ast.tConstruct _ _ _,bound::_) => arithmetic_small_bound_hint bound
+   | _ => arithmetic_small_projection_redex value end
+ | _ => false end.
 Definition arithmetic_all_terms_selected lhs rhs :=
- arithmetic_combined_terms_selected lhs rhs || arithmetic_worker_terms_selected lhs rhs.
+ if (arithmetic_projection_redex lhs && negb (arithmetic_small_projection_redex lhs)) ||
+    (arithmetic_projection_redex rhs && negb (arithmetic_small_projection_redex rhs)) then false
+ else arithmetic_combined_terms_selected lhs rhs || arithmetic_worker_terms_selected lhs rhs.
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)

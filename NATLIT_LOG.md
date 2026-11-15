@@ -1270,3 +1270,82 @@ fixture using ordinary character literals is preserved unchanged as
 120-second performance limit, alongside unequal whole-String equality, in the
 opt-in stress suite. Bare Unicode import and the source UTF-8 byte equation do
 not require that ordinary-character-literal path.
+
+### Certified worker operands in Boolean heads (2026-11-15)
+
+This development is isolated on `worker-booleans`, based on
+`a30954752`; it does not modify the parallel UTF-8 implementation.
+`TemplateNatWorkerBooleanEvaluator` retains exact Boolean reification while
+using the existing certified worker evaluator for both numeric operands.
+`TemplateNatBooleanHeadProposal` composes those actual typed operand
+conversions with independently checked Boolean function equations and the
+existing constructor-reduction/reference-head proof. Division, remainder,
+gcd, shifts, bitwise operations, addition and nested worker expressions can
+therefore participate in `Nat.beq`/`Nat.ble` head evaluation.
+
+Lean's actual exported `==` uses `instBEqOfDecidableEq`, whose general successor
+equation need not be definitionally convertible. The worker Boolean validator
+reuses the complete-inference, reference-checked parity contract for the two
+closed `(0, 1)` and `(1, 1)` points. Its soundness theorem derives the actual
+point conversion; other arguments retain the existing general Boolean-law
+validator and ordinary fallback. No equation or implementation is trusted by
+name, no new mathematical premise is introduced, and SProp proofs remain opaque.
+
+The original, byte-identical Lean 4.34.0 `SparseBitTest.ndjson` now passes the
+public checker. Its SHA256 is
+`2b215b53fe09d9fb59d708c76ae81461ca323ea6abab01ab3513aa766f8dabfe`.
+The focused suite passed all 43 dependent-conversion claims, including actual
+decidable equality, 4097-bit operands, nested workers, wrong results, forged
+comparison/worker bodies and genuine fallback behavior. The source theorem and
+late malformed-input variants are also included in batch/fused differential
+coverage. The normal checker/export executables build; 18 independent kernel
+module checks and a 236-reference assumptions audit pass with no additions to
+the established baseline.
+
+Rechecking the original unmodified pinned CSLib dependency closures under the
+same 180-second/8-GiB limits accepted all three previous sparse-matcher blockers:
+`Network.Tr` in 47.394 seconds, `Cfg.Tr` in 49.964 seconds, and `CLL.Proof` in
+148.921 seconds (concurrent runs). The inputs remain those from CSLib revision
+`990e65a685bed413f43b139db900a36ad5322a10`, Lean 4.34.0. Evidence is saved in
+`/home/rocq4lean/cslib-worker-booleans-20261115`; these closure successes are not
+a complete CSLib acceptance claim.
+
+Final validation: `make -C pipeline test` completed successfully with runtime
+failures zero, all 43 new worker-Boolean dependent conversions, all existing
+string/arithmetic/worker/entry regressions, 447734 native arithmetic differential
+checks, and 359 exact batch/fused verdict/diagnostic/output comparisons. The
+normal native executables, 18 independent kernel checks and 236-reference
+no-added-assumptions audit also passed.
+
+Rebased the worker-Boolean change onto `9cb8016ba` on
+`fully-annotated-syntax`, preserving the UTF-8 routing/addition changes and
+uniting all streaming fixtures. The combined normal executables and checker
+proofs rebuild; `UntypedArithmeticRoutingTests` passes, all 43 worker-Boolean
+and 23 updated string controls pass, and all 367 batch/fused comparisons agree
+exactly. Independent checking passes 18 modules; the 236-reference assumptions
+audit still reports no additional assumptions. These are validation results
+for the combined rebase; the full pipeline run above preceded this rebase.
+
+## Ordinary Char.ofNat and unequal strings (2026-11-15)
+
+- Retain the original default arithmetic and Boolean evaluator contracts while
+  parameterizing their internal numerical checks. A frozen earlier Boolean-only
+  stage checks character scalar candidates against actual imported functions;
+  it cannot invoke the character evaluator being certified. Invalid scalars
+  retain actual zero behavior, including surrogate and huge invalid inputs.
+- Preserve concurrent worker-backed Boolean evaluation from `39062e9c054`.
+  Successors of worker expressions propose the actual open equation
+  `S x = Nat.add x 1`; reconstruction, typing and reference equations remain
+  independently checked.
+- Exposed large dependent records reduce before typed arithmetic proposals.
+  Byte-sized bounds retain their checked modulo recipes; advisory bound hints
+  do not authorize values. This avoids both word-bound power expansion and
+  unary byte arithmetic on negative string equations.
+- Original ordinary-character constructor/UTF-8 equations, unequal ASCII and
+  Unicode String equations, eleven scalar/huge-input boundary equations, and
+  forged well-typed Char.ofNat controls now run by default, with raw-kernel
+  replay of every accepted environment. The original exported stress fixture
+  is unchanged. Streaming comparisons include original characters, boundaries
+  and unequal strings.
+- Existing guard, GMP, general read-back and full-CSLib limitations remain.
+  No new arithmetic oracle, axiom or normalization assumption is introduced.

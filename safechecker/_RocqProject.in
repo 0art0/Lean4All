@@ -201,8 +201,14 @@ theories/template-typechecker/TemplateNatModWrapperRegistration.v
 theories/template-typechecker/TemplateNatModWrapperResult.v
 theories/template-typechecker/TemplateNatWorkerEvaluator.v
 theories/template-typechecker/TemplateNatWorkerParsingTests.v
+theories/template-typechecker/TemplateNatWorkerBooleanValidation.v
+theories/template-typechecker/TemplateNatWorkerBooleanEvaluator.v
 theories/template-typechecker/TemplateNatBooleanHead.v
+theories/template-typechecker/TemplateNatBasicBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatBooleanHeadProposal.v
+theories/template-typechecker/TemplateNatBooleanCheckedNumeral.v
+theories/template-typechecker/TemplateNatCharacterArithmetic.v
+theories/template-typechecker/TemplateNatCharacterBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatWorkerBackend.v
 theories/template-typechecker/TemplateNatWorkerBackendProofs.v
 theories/template-typechecker/TemplateNatWorkerBranchTests.v

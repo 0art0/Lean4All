@@ -33,7 +33,7 @@ Definition arithmetic_boolean_hint function : option natural_boolean_operation :
    then Some natural_less_equal else None
  | _ => None
  end.
-Definition arithmetic_boolean_parse raw : option arithmetic_boolean_expression :=
+Definition arithmetic_boolean_parse_with (parse : Ast.term -> option arithmetic_expression) raw : option arithmetic_boolean_expression :=
  match raw with
  | Ast.tConstruct family 0 [] => Some (arithmetic_boolean_literal family false)
  | Ast.tConstruct family 1 [] => Some (arithmetic_boolean_literal family true)
@@ -42,7 +42,7 @@ Definition arithmetic_boolean_parse raw : option arithmetic_boolean_expression :
    | Some operation =>
      match rev arguments with
      | rhs :: lhs :: parameters =>
-       match arithmetic_parse lhs,arithmetic_parse rhs with
+       match parse lhs,parse rhs with
        | Some lhs,Some rhs => Some (arithmetic_boolean_comparison operation
            (Ast.mkApps function (rev parameters)) lhs rhs)
        | _,_ => None end
@@ -50,6 +50,7 @@ Definition arithmetic_boolean_parse raw : option arithmetic_boolean_expression :
    | None => None end
  | _ => None
  end.
+Definition arithmetic_boolean_parse := arithmetic_boolean_parse_with arithmetic_parse.
 Definition arithmetic_boolean_reify raw :=
  match arithmetic_boolean_parse raw with
  | Some expression => if eqb_template_term (arithmetic_boolean_expression_raw expression) raw
@@ -63,14 +64,15 @@ Proof.
  destruct (eqb_template_term_spec (arithmetic_boolean_expression_raw parsed) raw);
   [intros [= <-];assumption|discriminate].
 Qed.
-Definition arithmetic_boolean_evaluate declarations universes valid_sort valid_instance family expression : partial (option bool) :=
+Definition arithmetic_boolean_evaluate_with declarations universes valid_sort valid_instance family
+ (evaluate : arithmetic_expression -> partial (option (inductive * NatLit.natlit))) expression : partial (option bool) :=
  match template_boolean_literal_type declarations family with
  | Some _ => match expression with
    | arithmetic_boolean_literal other value =>
      p_ret (if arithmetic_same_family other family then Some value else None)
    | arithmetic_boolean_comparison operation function lhs rhs =>
-     direct_bind (arithmetic_evaluate declarations universes valid_sort valid_instance lhs) (fun '(i,a) =>
-     direct_bind (arithmetic_evaluate declarations universes valid_sort valid_instance rhs) (fun '(j,b) =>
+     direct_bind (evaluate lhs) (fun '(i,a) =>
+     direct_bind (evaluate rhs) (fun '(j,b) =>
      if arithmetic_same_family i j then
       direct_bind (arithmetic_validate_boolean declarations universes valid_sort valid_instance i family operation function)
        (fun _ => p_ret (Some (natural_boolean_value operation a b)))
@@ -78,6 +80,10 @@ Definition arithmetic_boolean_evaluate declarations universes valid_sort valid_i
    end
  | None => p_ret None
  end.
+
+Definition arithmetic_boolean_evaluate declarations universes valid_sort valid_instance family expression :=
+ arithmetic_boolean_evaluate_with declarations universes valid_sort valid_instance family
+  (arithmetic_evaluate declarations universes valid_sort valid_instance) expression.
 
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICNatBoolean PCUICPrimitiveFree
  PCUICNatLiteralInversion PCUICNatLiteralSyntax PCUICNatLiteralShape PCUICNatLiteralTyping
@@ -98,15 +104,20 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u)
  {boolean bmd} (bview : literal_block_view LiteralBool boolean bmd)
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
+Variable evaluate : arithmetic_expression -> partial (option (inductive * NatLit.natlit)).
+Hypothesis evaluate_sound : forall expression ind value, evaluate expression ↦ Some (ind,value) ->
+ arithmetic_value_correct (Σ := Σ) expression ind value.
+Hypothesis evaluate_total : forall expression, exists result, evaluate expression ↦ result.
+
 Definition arithmetic_boolean_value_correct expression value :=
  ∥ ∑ t, ((typing Σ [] t (literal_nat_type boolean)) * (trans t = arithmetic_boolean_expression_raw expression)) *
      convSpec0 typing Σ [] t (arithmetic_boolean boolean value) (literal_nat_type boolean) ∥.
 
-Lemma arithmetic_boolean_evaluate_sound expression value :
- arithmetic_boolean_evaluate declarations (template_universes Σ) valid_sort valid_instance
-  (mkInd boolean 0) expression ↦ Some value -> arithmetic_boolean_value_correct expression value.
+Lemma arithmetic_boolean_evaluate_with_sound expression value :
+ arithmetic_boolean_evaluate_with declarations (template_universes Σ) valid_sort valid_instance
+  (mkInd boolean 0) evaluate expression ↦ Some value -> arithmetic_boolean_value_correct expression value.
 Proof.
- intros evaluated;unfold arithmetic_boolean_evaluate in evaluated.
+ intros evaluated;unfold arithmetic_boolean_evaluate_with in evaluated.
  rewrite (template_boolean_literal_type_complete _ _ _ _ bview translated bfound) in evaluated.
  destruct expression as [family bit|operation function lhs rhs].
  - apply arithmetic_validation_return_inv in evaluated.
@@ -125,10 +136,8 @@ Proof.
    destruct (arithmetic_validation_bind_inv _ _ _ rest) as [[checked|] [validated returned]];
     [|apply arithmetic_validation_return_inv in returned;discriminate].
    destruct checked;apply arithmetic_validation_return_inv in returned;injection returned as <-.
-   destruct (arithmetic_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    valid_sort valid_instance sorts instances lhs i a left_run) as [[l [[typedl erasedl] convertedl]]].
-   destruct (arithmetic_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-    valid_sort valid_instance sorts instances rhs i b right_run) as [[r [[typedr erasedr] convertedr]]].
+   destruct (evaluate_sound lhs i a left_run) as [[l [[typedl erasedl] convertedl]]].
+   destruct (evaluate_sound rhs i b right_run) as [[r [[typedr erasedr] convertedr]]].
    destruct (literal_typed_metadata Σ [] (tNat i a) (tInd i [] [])
     (conv_typing wfΣ _ _ _ _ convertedl).2) as [md [[view found] member]].
    destruct i as [key member'];cbn in member;subst member'.
@@ -145,23 +154,20 @@ Proof.
        exact (arithmetic_open_boolean_instances wfΣ view found bview bfound operation f typedf laws [] localenv_nil).
 Qed.
 
-Lemma arithmetic_boolean_evaluate_total expression : exists result,
- arithmetic_boolean_evaluate declarations (template_universes Σ) valid_sort valid_instance
-  (mkInd boolean 0) expression ↦ result.
+Lemma arithmetic_boolean_evaluate_with_total expression : exists result,
+ arithmetic_boolean_evaluate_with declarations (template_universes Σ) valid_sort valid_instance
+  (mkInd boolean 0) evaluate expression ↦ result.
 Proof.
- unfold arithmetic_boolean_evaluate;rewrite (template_boolean_literal_type_complete _ _ _ _ bview translated bfound).
+ unfold arithmetic_boolean_evaluate_with;rewrite (template_boolean_literal_type_complete _ _ _ _ bview translated bfound).
  destruct expression as [family bit|operation function lhs rhs].
  - eexists;apply hasdef_ret.
- - destruct (arithmetic_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
-    valid_sort valid_instance sorts instances lhs) as [[[i a]|] left_run].
+ - destruct (evaluate_total lhs) as [[[i a]|] left_run].
    2: { exists None;now apply direct_bind_none. }
-   destruct (arithmetic_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
-    valid_sort valid_instance sorts instances rhs) as [[[j b]|] right_run].
+   destruct (evaluate_total rhs) as [[[j b]|] right_run].
    2: { exists None;eapply direct_bind_some;[exact left_run|now apply direct_bind_none]. }
    destruct (arithmetic_same_family_spec i j) as [same|different].
    + subst j.
-     destruct (arithmetic_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
-      valid_sort valid_instance sorts instances lhs i a left_run) as [[l [[typed erased] converted]]].
+     destruct (evaluate_sound lhs i a left_run) as [[l [[typed erased] converted]]].
      destruct (literal_typed_metadata Σ [] (tNat i a) (tInd i [] [])
       (conv_typing wfΣ _ _ _ _ converted).2) as [md [[view found] member]].
      destruct i as [key member'];cbn in member;subst member'.
@@ -193,3 +199,34 @@ Proof.
  apply sq;exists t;exact ((typed_here,erased),converted_here).
 Qed.
 End Correctness.
+
+Section DefaultEvaluator.
+
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+ {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
+ {retro : RetroknowledgeWellformed Σ} (hInj : DeepTypeCtorInjStatement Σ)
+ (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
+ (hComparison : DeclarativeComparisonInjectivity Σ) (declarations : Ast.Env.global_declarations)
+ (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
+ (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
+ (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
+ (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u)
+ {boolean bmd} (bview : literal_block_view LiteralBool boolean bmd)
+ (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
+Lemma arithmetic_boolean_evaluate_sound expression value :
+ arithmetic_boolean_evaluate declarations (template_universes Σ) valid_sort valid_instance
+  (mkInd boolean 0) expression ↦ Some value ->
+ arithmetic_boolean_value_correct (Σ := Σ) (boolean := boolean) expression value.
+Proof.
+ eapply (arithmetic_boolean_evaluate_with_sound wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances bview bfound).
+ intros; eapply arithmetic_evaluate_sound; eauto.
+Qed.
+Lemma arithmetic_boolean_evaluate_total expression : exists result,
+ arithmetic_boolean_evaluate declarations (template_universes Σ) valid_sort valid_instance
+  (mkInd boolean 0) expression ↦ result.
+Proof.
+ eapply (arithmetic_boolean_evaluate_with_total wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances bview bfound).
+ - intros; eapply arithmetic_evaluate_sound; eauto.
+ - intros; eapply arithmetic_evaluate_total; eauto.
+Qed.
+End DefaultEvaluator.

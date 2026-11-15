@@ -12,12 +12,65 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversionBackend TemplateCertifiedStrategy
- TemplateNatWorkerBackend.
+ TemplateNatArithmeticEvaluator TemplateNatWorkerBackend.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
  UntypedRecursiveTests UntypedNestedArgumentFixtures.
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 Module R := NestedArgumentFixture.
+
+Definition routing_natural := {| inductive_mind := R.kn "Nat"; inductive_ind := 0 |}.
+Definition routing_fin := {| inductive_mind := R.kn "Fin"; inductive_ind := 0 |}.
+Definition routing_fin_projection :=
+ {| proj_ind := routing_fin; proj_npars := 1; proj_arg := 0 |}.
+Definition routing_exposed_projection :=
+ Ast.tProj routing_fin_projection
+   (Ast.tApp (Ast.tConstruct routing_fin 0 [])
+     [Ast.tNat routing_natural (NatLit.of_N 4294967296);
+      Ast.tNat routing_natural (NatLit.of_N 109); R.value]).
+
+(** Candidate and scheduling tests only; public Lean fixtures below supply
+    genuinely typed source environments. *)
+Example successor_numeral_remains_a_compact_candidate :
+ arithmetic_scalar_candidate
+   (Ast.tApp (Ast.tConstruct routing_natural 1 [])
+     [Ast.tNat routing_natural (NatLit.of_N 1000000)]) =
+ Some (routing_natural,NatLit.of_N 1000001).
+Proof. vm_compute. reflexivity. Qed.
+
+Example successor_candidate_checks_the_operand_family :
+ arithmetic_scalar_candidate
+   (Ast.tApp (Ast.tConstruct routing_fin 1 [])
+     [Ast.tNat routing_natural (NatLit.of_N 1000000)]) = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Example exposed_projection_precedes_arithmetic_inference :
+ arithmetic_all_terms_selected routing_exposed_projection
+   (Ast.tNat routing_natural (NatLit.of_N 110)) = false.
+Proof. reflexivity. Qed.
+
+Example exposed_projection_is_detected_on_either_side :
+ arithmetic_all_terms_selected (Ast.tNat routing_natural (NatLit.of_N 110))
+   routing_exposed_projection = false.
+Proof. reflexivity. Qed.
+
+Example nested_exposed_projection_can_reduce_first :
+ arithmetic_projection_redex (Ast.tProj routing_fin_projection
+   routing_exposed_projection) = true.
+Proof. reflexivity. Qed.
+
+Definition routing_byte_projection :=
+ Ast.tProj routing_fin_projection
+   (Ast.tApp (Ast.tConstruct routing_fin 0 [])
+     [Ast.tNat routing_natural (NatLit.of_N 256);
+      Ast.tNat routing_natural (NatLit.of_N 109); R.value]).
+Example byte_projection_keeps_its_certified_worker_proposal :
+ arithmetic_all_terms_selected routing_byte_projection
+   (Ast.tNat routing_natural (NatLit.of_N 110)) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example word_projection_keeps_the_large_bound_guard :
+ arithmetic_small_projection_redex routing_exposed_projection = false.
+Proof. vm_compute. reflexivity. Qed.
 
 Definition routing_arithmetic_driver :=
  arithmetic_worker_driver R.routing_environment template_exact_universes

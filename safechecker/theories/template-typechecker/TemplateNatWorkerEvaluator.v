@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatCharacterArithmetic.
 From MetaRocq.SafeChecker Require Import TemplateNatAdditionFrameValidation.
 (* Distributed under the terms of the MIT license. *)
 (** Worker calls are evaluated only after checking an actual public-entry
@@ -81,7 +82,7 @@ Definition arithmetic_worker_projection_hint function :=
      ["[""UInt8"",""toBitVec""]@";"[""UInt32"",""toBitVec""]@";"[""BitVec"",""toFin""]@"]
  | _ => false end.
 Fixpoint arithmetic_worker_parse raw :=
- match arithmetic_parse raw with
+ match arithmetic_character_parse raw with
  | Some expression => Some (worker_numeric expression)
  | None => match raw with
    | Ast.tProj projection value =>
@@ -242,8 +243,27 @@ Fixpoint arithmetic_worker_record_reduce (raw : Ast.term) : Ast.term :=
      | Some result => result | None => Ast.tProj projection value end
    | _ => Ast.tProj projection value end
  | _ => raw end.
+(** A successor around a worker result occurs in [Nat.decLt]. Reuse the
+    checked open-equation recipe for [S x = Nat.add x 1], rather than
+    treating the constructor as a projection which preserves [x]. The
+    discovered addition is independently validated when the recipe runs. *)
+Fixpoint arithmetic_worker_successor_addition (declarations : Ast.Env.global_declarations) :=
+ match declarations with
+ | [] => None
+ | (key,Ast.Env.ConstantDecl _)::tail =>
+   if String.prefix "[""Nat"",""add""]@" key.2 then Some (Ast.tConst key [])
+   else arithmetic_worker_successor_addition tail
+ | _::tail => arithmetic_worker_successor_addition tail end.
 Definition arithmetic_worker_projection_candidate declarations expression :=
  match expression with
+ | worker_projection_conversion argument (Ast.tApp (Ast.tConstruct ind 1 []) [_] as raw) =>
+   match arithmetic_worker_successor_addition declarations with
+   | Some addition =>
+     let one := Ast.tNat ind (NatLit.of_N 1%N) in
+     worker_open_projection (Ast.tApp (Ast.tConstruct ind 1 []) [Ast.tRel 0]) argument
+       (Ast.mkApps addition [Ast.tRel 0;one])
+       (worker_addition addition argument (worker_numeric (arithmetic_literal ind (NatLit.of_N 1%N)))) raw
+   | None => expression end
  | worker_small_projection body argument raw =>
    let reference := arithmetic_worker_record_reduce
      (arithmetic_worker_open_record_projection declarations
@@ -289,7 +309,7 @@ Definition arithmetic_worker_modcore_function (ind : inductive) :=
 Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_instance expression
  : partial (option (inductive * NatLit.natlit)) :=
  match expression with
- | worker_numeric expression => arithmetic_evaluate declarations universes valid_sort valid_instance expression
+ | worker_numeric expression => arithmetic_character_evaluate declarations universes valid_sort valid_instance expression
  | worker_open_projection body argument reference alternative raw =>
    direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance argument)
     (fun '(i,_) =>
@@ -435,7 +455,7 @@ Theorem arithmetic_worker_evaluate_sound expression : forall ind value,
 Proof.
  induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr];intros ind value evaluated;
    cbn [arithmetic_worker_evaluate] in evaluated.
- - exact (arithmetic_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+ - exact (arithmetic_character_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression ind value evaluated).
  - unfold direct_bind in evaluated.
    destruct (arithmetic_validation_bind_inv _ _ _ evaluated) as [[[i n]|] [run_arg rest]];
@@ -824,7 +844,7 @@ Lemma arithmetic_worker_evaluate_total expression :
    valid_sort valid_instance expression ↦ result.
 Proof.
  induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr].
- - exact (arithmetic_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
+ - exact (arithmetic_character_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression).
  - cbn [arithmetic_worker_evaluate].
    destruct iha as [[[i n]|] run_arg];[|exists None;now apply direct_bind_none].

@@ -139,11 +139,39 @@ run("String arguments under an expensive shared head", [json.loads(line) for lin
 run("genuine LCNF nested mutual/string closure", [json.loads(line) for line in
     (HERE / "LCNFStringClosure.ndjson").read_text().splitlines()], 0)
 
-if os.environ.get("R4A_STRING_STRESS") == "1":
-    wrong = copy.deepcopy(BASE)
-    next(row for row in wrong if row.get("strVal") == "Lean")["strVal"] = "Leam"
-    run("unequal String record constructor equation", wrong, 1)
-    run("ordinary character-literal constructor equations", [json.loads(line) for line in
-        (HERE / "StringCharacterStress.ndjson").read_text().splitlines()], 0)
+wrong = copy.deepcopy(BASE)
+next(row for row in wrong if row.get("strVal") == "Lean")["strVal"] = "Leam"
+run("unequal String record constructor equation", wrong, 1)
+ordinary_characters = [json.loads(line) for line in
+    (HERE / "StringCharacterStress.ndjson").read_text().splitlines()]
+run("ordinary character-literal constructor equations", ordinary_characters, 0)
+wrong_character = copy.deepcopy(ordinary_characters)
+next(row for row in wrong_character if row.get("natVal") == "955")["natVal"] = "956"
+run("wrong ordinary Unicode character equation", wrong_character, 1)
+boundaries = [json.loads(line) for line in
+    (HERE / "CharOfNatBoundaries.ndjson").read_text().splitlines()]
+run("ordinary Char.ofNat scalar boundaries and huge invalid input", boundaries, 0)
+
+# A name hint must not turn a forged, well-typed Char.ofNat into the genuine
+# function. Replace its conditional body by its existing closed zero branch.
+zero_character = copy.deepcopy(boundaries)
+character_names = {0: ()}
+for row in zero_character:
+    if "in" in row:
+        part = row.get("str", row.get("num"))
+        character_names[row["in"]] = character_names[part["pre"]] + (
+            part.get("str", str(part.get("i"))),)
+expressions = {row["ie"]: row for row in zero_character if "ie" in row}
+character = next(row["def"] for row in zero_character if "def" in row and
+                 character_names[row["def"]["name"]] == ("Char", "ofNat"))
+function = expressions[character["value"]]["lam"]
+conditional = expressions[function["body"]]["app"]
+function["body"] = expressions[conditional["arg"]]["lam"]["body"]
+run("forged Char.ofNat cannot satisfy nonzero equations", zero_character, 1)
+zero_equations = {"zero", "firstSurrogate", "lastSurrogate", "aboveScalars", "wordBoundary", "huge"}
+zero_character = [row for row in zero_character if not (
+    "thm" in row and character_names[row["thm"]["name"]][:1] == ("CharOfNatBoundaries",) and
+    character_names[row["thm"]["name"]][-1] not in zero_equations)]
+run("forged Char.ofNat retains its actual zero behavior", zero_character, 0)
 
 print(f"all {COUNT} primitive-string bridge checks passed", flush=True)

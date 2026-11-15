@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
 (** Source contracts for equation-validated arithmetic entry proposals.
@@ -411,11 +412,11 @@ Proof.
  - now apply arithmetic_worker_proposal_reference.
 Qed.
 
-Lemma arithmetic_all_proposal_reference q result :
- arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+Lemma arithmetic_remaining_proposal_reference q result :
+ arithmetic_remaining_proposal declarations (template_universes Σ) valid_sort valid_instance q
   ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_all_proposal. intros observed.
+ unfold arithmetic_remaining_proposal. intros observed.
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest. injection rest as <-.
    pose proof (arithmetic_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
@@ -424,6 +425,20 @@ Proof.
    cbn [arithmetic_boolean_head_proposal] in first;
    apply arithmetic_validation_return_inv in first; discriminate.
  - now apply arithmetic_numeric_worker_proposal_reference.
+Qed.
+Lemma arithmetic_all_proposal_reference q result :
+ arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+  ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_all_proposal. intros observed.
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   pose proof (arithmetic_character_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+      valid_sort valid_instance sorts instances q answer first) as run.
+   destruct q as [request| | ]; [exact run| | ];
+   cbn [arithmetic_character_boolean_head_proposal] in first;
+   apply arithmetic_validation_return_inv in first; discriminate.
+ - now apply arithmetic_remaining_proposal_reference.
 Qed.
 Lemma arithmetic_probe_reference Γ t u answer :
  @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u

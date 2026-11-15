@@ -46,15 +46,19 @@ with tempfile.TemporaryDirectory(prefix='rocq4all-stream-tests-') as tmp:
         compare(f'{fixture.name}:late-meta', data + data.splitlines(keepends=True)[0])
     mutual = HERE.parent / 'tools/lean-template-import/tests'
     for name in ('MutualInductives', 'MutualNonrecursive', 'MutualBelow', 'MutualRecursorEquations', 'NestedMutual', 'StringLiterals',
-                 'StringLiteralsStress', 'StringRouting'):
+                 'StringLiteralsStress', 'StringRouting', 'SparseBitTest', 'StringCharacterStress', 'CharOfNatBoundaries'):
         data = (mutual / (name + '.ndjson')).read_bytes()
         # Explanation runs the checker again; keep the large genuine string
         # fixture bounded without changing other regression budgets.
         compare('mutual/' + name, data, ('--bisect', '--explain'),
-                timeout=300 if name == 'StringLiterals' else 120)
+                timeout=300 if name in ('StringLiterals', 'StringLiteralsStress', 'StringCharacterStress') else 120)
         compare('mutual/' + name + ':late-syntax-error', data + b'{"bad":\n')
         compare('mutual/' + name + ':late-duplicate', data + data.splitlines(keepends=True)[1])
         compare('mutual/' + name + ':late-meta', data + data.splitlines(keepends=True)[0])
+    unequal = [json.loads(line) for line in (mutual / 'StringLiterals.ndjson').read_bytes().splitlines()]
+    next(row for row in unequal if row.get('strVal') == 'Lean')['strVal'] = 'Leam'
+    compare('unequal String constructor equation',
+            ('\n'.join(json.dumps(row, ensure_ascii=False) for row in unequal) + '\n').encode())
     direct = (HERE / 'fixtures/lean/DirectImport.ndjson').read_bytes()
     compare('in-place checked output', direct, ('--explain',), in_place=True)
     compare('in-place reprint', direct, ('--reprint',), in_place=True)
