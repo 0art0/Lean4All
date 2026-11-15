@@ -755,7 +755,6 @@ Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
   (caps : nat -> nat).
 Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
 Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
-Context {hlxo : NestedMvpIContainer.mvp_lx_off hxf}.
 (* Run 27: the run 26 hypothesis [mvp_cx = false] is gone: the lambda case
    of [tau_inner_arg] also reads the C3 capture [0] (the lambda variable). *)
 Let mt := mvp_compile rest kn tg md.
@@ -1663,6 +1662,31 @@ Proof.
    rw tau_target_npars. reflexivity.
 Qed.
 
+(** Run 39 (D1): a lift chain read by [mvp_upc] is a chain of
+    [tau_lamn_up] steps: every lift is accepted by the oracle between sorts
+    free of universe variables ([mvp_ue_sortb]). *)
+Lemma tau_lamn_upc ue q t sT s0 x : mvp_upc ue t sT = Some (s0, x) ->
+  tau_lamn Σt tg mt ue q x (tSort s0) -> tau_lamn Σt tg mt ue q t (tSort sT).
+Proof.
+ induction t in sT |- *; cbn [mvp_upc]; try (intros [= <- <-]; exact id).
+ case: ifP => // e. apply eqb_eq in e. subst sT. case: ifP => // hu. case: ifP => // hs1. case: ifP => // hs2 h hx.
+ move: hs1 hs2 => /andP [h1 _] /andP [h2 _].
+ apply tau_lamn_up; [exact hu|exact h1|exact h2|exact (IHt _ h hx)].
+Qed.
+
+(** Run 39 (D1): a lifted reference to a copy is the telescope form with no
+    binder: the stripped reference is a leaf read in the compiled target. *)
+Lemma tau_lamn_of_upcopy ue capsk ui a p : mvp_upcopy_arg_mb ue rest tg md kn capsk ui a p = true ->
+  tau_lamn Σt tg mt ue #|capsk| a (subst_instance ui p.(decl_type)).
+Proof.
+ intros h. destruct (mvp_upcopy_arg_mb_inv _ _ _ _ _ _ _ _ _ h) as (s' & s0 & x & _ & hT & hu & hc0 & hcc).
+ rewrite hT. apply (tau_lamn_upc ue _ a s' s0 x hu).
+ destruct (mvp_ccopyref_arg_mb_inv _ _ _ _ _ _ _ _ hcc) as (j & b & rs & ex & _ & hb & ht & _ & _).
+ cbn [decl_type] in ht. rewrite (PCUICUnivSubst.closedu_subst_instance ui _ hc0) in ht.
+ have h' := tau_lamn_leaf (orc := orc) Σt tg mt ue #|capsk| j _ rs hb.
+ rw tau_target_npars in h'. rewrite ex ht. exact h'.
+Qed.
+
 Lemma tau_arg_of_capb ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui a p :
   p.(decl_body) = None -> mvp_arg_capb ue rest tg md kn capsk ui a p = true ->
   tau_arg_g Σt tg mt φ #|capsk| (map nb_type capsk) ue ui a p.
@@ -1676,6 +1700,10 @@ Proof.
        move/andP: h => [_ h]. right. right. right.
        exact (tau_open_of_typed capsk ui a p (tau_open_i_typed ue hue _ mvp_px_ok capsk ui a p h)). }
    move/orP: h => [h|h].
+   2:{ (* Run 39 (D1): a lifted reference to a copy *)
+       move/andP: h => [_ h]. left. right; right; right; right; right; left.
+       exact (tau_lamn_of_upcopy ue capsk ui a p h). }
+   move/orP: h => [h|h].
    2:{ (* Run 30 (S2): a lifted direct occurrence is the telescope form
           with no binder *)
        left. right; right; right; right; right; left.
@@ -1685,6 +1713,75 @@ Proof.
    + right. move/andP: h => [_ /orP [h|/andP [_ h]]].
      * left. exact (tau_hole_p_of_mb capsk ui a p h).
      * right. exact (tau_open_of_mb capsk ui a p h).
+Qed.
+
+(** Run 39 (D1): a target-free term is not a lifted target reference. *)
+Lemma tau_free_strip_copy k a J u args : tau_free tg k a = true -> mvp_strip_up a = tInd (mkInd tg J) u args -> False.
+Proof.
+ induction a in k |- *; cbn [mvp_strip_up]; try discriminate.
+ all: intros hf hs; first
+   [ inversion hs; subst; move: hf; rewrite /tau_free /=; rewrite eqb_refl; discriminate
+   | match goal with IH : forall k, tau_free tg k _ = true -> _ |- _ => exact (IH k hf hs) end ].
+Qed.
+
+(** A target-free hole filled at [k] can only produce a lifted target
+    reference by being the hole itself. *)
+Lemma tau_subst_strip_hole K k H a0 J u args : tau_free tg K a0 = true ->
+  mvp_strip_up (subst [H] k a0) = tInd (mkInd tg J) u args -> mvp_strip_up (lift0 k H) = tInd (mkInd tg J) u args.
+Proof.
+ induction a0 in K |- *; cbn [subst mvp_strip_up]; try discriminate.
+ all: intros hf hsx.
+ all: first
+  [ match goal with IH : forall K, tau_free tg K _ = true -> _ |- _ => exact (IH K hf hsx) end
+  | injection hsx; intros _ _ e1; exfalso; refine (tau_free_strip_copy K _ J _ _ hf _); cbn [mvp_strip_up]; rewrite e1; reflexivity
+  | match type of hsx with context [Nat.leb ?x ?y] => destruct (Nat.leb_spec x y) end;
+    [ match type of hsx with context [?x - ?y] => destruct (x - y) as [|[|]] end; cbn in hsx;
+      [exact hsx|discriminate hsx|discriminate hsx]
+    | cbn in hsx; discriminate hsx ] ].
+Qed.
+
+Lemma tau_hole_x_not_upcopy capsk ui a p J u args : mvp_hole_x_mb rest tg md capsk ui a p = true ->
+  #|md.(ind_bodies)| <= J -> mvp_strip_up a = tInd (mkInd tg J) u args -> False.
+Proof.
+ intros h hJ hs. move: h. rewrite mvp_hole_x_mb_orb. move/orP => [h|h].
+ - destruct (tau_hole_inv _ ui _ p h) as (j & b & a0 & hb & ea & hf). rewrite ea in hs.
+   have e := tau_subst_strip_hole _ 0 _ a0 _ _ _ hf hs. rewrite lift0_id /mvp_hole_ref in e. cbn [mvp_strip_up] in e.
+   injection e; intros; subst. apply nth_error_Some_length in hb. lia.
+ - move/andP: h => [_ /orP [h|/andP [_ h]]].
+   + destruct (tau_hole_p_inv capsk ui _ p h) as (j & b & a0 & K & hb & ea & hf). rewrite ea in hs.
+     have e := tau_subst_strip_hole _ 0 _ a0 _ _ _ hf hs. rewrite lift0_id /mvp_hole_ref in e. cbn [mvp_strip_up] in e.
+     injection e; intros; subst. apply nth_error_Some_length in hb. lia.
+   + destruct (tau_open_typed capsk ui _ p h) as (_ & _ & _ & _ & _ & hf & _). exact (tau_free_strip_copy _ _ _ _ _ hf hs).
+Qed.
+
+(** Run 39 (D1): a lifted reference to a copy is accepted by the capture
+    gate only through the lifted copy reference class. *)
+Lemma tau_capb_upcopy_only ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui a p J u args :
+  mvp_noup a = false -> mvp_strip_up a = tInd (mkInd tg J) u args -> #|md.(ind_bodies)| <= J ->
+  mvp_arg_capb ue rest tg md kn capsk ui a p = true -> mvp_upcopy_arg_mb ue rest tg md kn capsk ui a p = true.
+Proof.
+ intros hnu hs hJ. rewrite mvp_arg_capb_orb.
+ move/orP => [h|/andP [_ h]].
+ 2:{ exfalso. destruct (tau_open_i_typed ue hue _ mvp_px_ok capsk ui _ p h) as (_ & _ & _ & _ & _ & hf & _).
+     exact (tau_free_strip_copy _ _ _ _ _ hf hs). }
+ move/orP: h => [h|/andP [_ h]]; [|exact h].
+ exfalso. move/orP: h => [h|h].
+ 2:{ eapply mvp_clamn_spec_strip_copy; [eapply mvp_s2_arg_mb_spec; exact h|exact hs|exact hJ]. }
+ move/orP: h => [h|h]; [|exact (tau_hole_x_not_upcopy _ _ _ _ _ _ _ h hJ hs)].
+ move: h. rewrite /mvp_arg_r14_capb /mvp_arg_r10_capb /mvp_arg_s5_capb /mvp_arg_r9_capb.
+ destruct (mvp_closed_arg_okb ue rest ui a p) eqn:e2.
+ { move: e2. rewrite /mvp_closed_arg_okb. move=> /andP [/andP [/andP [/andP [_ hfree] _] _] hck] _.
+   exact (tau_free_strip_copy _ _ _ _ _ (tau_free_of_check ue hue _ _ hck hfree) hs). }
+ destruct (mvp_up_arg_okb ue rest ui a p) eqn:e0.
+ { destruct (mvp_up_arg_okb_inv _ _ _ _ _ e0) as (L & eL & hcu & hlv & hca & hcT & hck). intros _.
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { have hh := hue. rewrite eL in hh. intros l hl. apply LevelSet.union_spec. right. exact (hh l hl). }
+   exact (tau_free_strip_copy _ _ _ _ _ (tau_free_of_typing _ _ (NestedMvpInfer.mvp_check_up_sound (Σr, φ) (hup := hup) L [] a _ hL hck hlv localenv_nil)) hs). }
+ destruct (mvp_clamn_arg_mb ue rest tg md capsk ui a p) eqn:e4.
+ { intros _. rewrite /mvp_clamn_arg_mb in e4. eapply mvp_clamn_spec_strip_copy; [eapply mvp_clamn_mbP; exact e4|exact hs|exact hJ]. }
+ destruct (mvp_par_arg_okb ue rest md capsk ui a p) eqn:e5.
+ { intros _. destruct (mvp_par_arg_okb_inv _ _ _ _ _ _ _ e5) as (i & d & T' & ea & _). rewrite ea in hnu. discriminate hnu. }
+ destruct a; try discriminate hnu. cbn. discriminate.
 Qed.
 
 (** The key arguments accepted by the run-11 capture check (kept under its
@@ -2015,9 +2112,6 @@ Proof.
   - exact (proj2 (proj2 (mvp_up_occ_h_inv _ _ _ h))).
 Qed.
 
-(** Run 37: under [mvp_lx_off], the lifted inner occurrence is never read. *)
-Lemma tau_up_occ_off a : mvp_up_occ_h rest kn a = true -> False.
-Proof. intros h. have e := proj1 (mvp_up_occ_h_inv _ _ _ h). rewrite (mvp_lsw_off mvp_lx_offP) in e. discriminate. Qed.
 
 Lemma tau_forallb2_nth_r {A B} (f : A -> B -> bool) l l' p y : forallb2 f l l' = true -> nth_error l' p = Some y ->
   exists x, nth_error l p = Some x /\ f x y = true.
@@ -2048,6 +2142,32 @@ Proof.
   rewrite (proj1 (forallb_forall _ _) hf a' ha') in hn. discriminate.
 Qed.
 
+(** Run 39 (D1): the lifts of a lifted inner occurrence are transparent
+    to the model ([interp] of [tUp _ _ A] is [interp] of [A]). *)
+Lemma tau_interp_strip_names f gg vv EE a :
+  interp gg vv EE (nested_map_names f a) ≡ interp gg vv EE (nested_map_names f (mvp_strip_up a)).
+Proof. induction a; cbn [mvp_strip_up nested_map_names]; try reflexivity. exact IHa. Qed.
+
+Lemma tau_interp_rewrap0 gg vv EE x r : interp gg vv EE (mvp_rewrap 0 x r) ≡ interp gg vv EE r.
+Proof. induction x; cbn [mvp_rewrap]; try reflexivity. exact IHx. Qed.
+
+Lemma tau_noccur_strip k n0 a : noccur_between k n0 (mvp_strip_up a) = noccur_between k n0 a.
+Proof. induction a; cbn [mvp_strip_up noccur_between]; try reflexivity. exact IHa. Qed.
+
+Lemma tau_src_occb_strip a : src_occb kn tg #|md.(ind_bodies)| a -> src_occb kn tg #|md.(ind_bodies)| (mvp_strip_up a).
+Proof. induction a; cbn [mvp_strip_up]; try exact id. intros h. apply IHa. exact h. Qed.
+
+Lemma tau_inner_caps_sub_strip q ind0 u args a ind1 u1 args1 i :
+  In a (firstn (mvp_ind_npars rest ind0 args) args) -> mvp_strip_up a = tInd ind1 u1 args1 ->
+  In i (mvp_occ_captures rest q (tInd ind1 u1 args1)) -> In i (mvp_occ_captures rest q (tInd ind0 u args)).
+Proof.
+  intros ha hsx hi. apply mvp_occ_captures_spec in hi as [hq [a' [ha' hn]]].
+  apply mvp_occ_captures_spec. split; [exact hq|]. exists a. split; [exact ha|].
+  rewrite -tau_noccur_strip hsx.
+  cbn. apply tau_firstn_in in ha'. destruct (forallb _ args1) eqn:hf; [|reflexivity].
+  rewrite (proj1 (forallb_forall _ _) hf a' ha') in hn. discriminate.
+Qed.
+
 (** Run 11 (C4): a field captured under a lambda argument (index [S i] at
     depth [S q]) is captured by the enclosing occurrence (index [i]). *)
 Lemma tau_inner_caps_sub_lam q ind0 u args na sA sS A B ind1 u1 args1 i :
@@ -2058,6 +2178,14 @@ Proof.
   apply mvp_occ_captures_spec. split; [lia|]. exists (tLambda na sA sS A B (tInd ind1 u1 args1)). split; [exact ha|].
   cbn. apply tau_firstn_in in ha'. destruct (forallb _ args1) eqn:hf; [|by rewrite !andb_false_r].
   rewrite (proj1 (forallb_forall _ _) hf a' ha') in hn. discriminate.
+Qed.
+
+(** Run 39 (D1): the lifts rebuilt by [mvp_rewrap] at depth 0. *)
+Lemma tau_rewrap_up x r : mvp_noup x = false ->
+  mvp_noup (mvp_rewrap 0 x r) = false /\ mvp_strip_up (mvp_rewrap 0 x r) = mvp_strip_up r.
+Proof.
+  intros hx. split; [destruct x; try discriminate; reflexivity|]. clear hx.
+  induction x; try reflexivity. cbn [mvp_rewrap mvp_strip_up]. assumption.
 Qed.
 
 Lemma tau_inner_copy_ref g q ind0 u args ind k a n t' ind' k' :
@@ -2113,13 +2241,16 @@ Proof.
         mvp_wfct tg 0 (nested_map_names (mvp_rename kn tg) (mvp_abstract (mvp_occ_captures rest q (tInd ind0 u args)) q A)) /\
         B = nested_map_names (mvp_rename kn tg) (mvp_abstract (mvp_occ_captures rest q (tInd ind0 u args)) q A))).
   { intros -> ->. split; [reflexivity|]. intros [|pp] B0' hp'; discriminate. }
-  move: hp. rewrite /mvp_arg_c einn. cbv beta iota. rewrite ho0k mvp_arg_capb_orb /mvp_arg_r14_capb.
-  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & _ & hio37)|[(-> & _ & hcn1 & na & sA & sS & A & B & ->)|(_ & _ & hU)]]; [| |exfalso; exact (tau_up_occ_off _ hU)].
+  move: hp. rewrite /mvp_arg_c einn. cbv beta iota. rewrite ho0k.
+  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & _ & hio37)|[(-> & _ & hcn1 & na & sA & sS & A & B & ->)|(-> & et3 & hU)]];
+    [rewrite mvp_arg_capb_orb /mvp_arg_r14_capb|rewrite mvp_arg_capb_orb /mvp_arg_r14_capb|].
   - rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hio37). intros hp.
     (* Run 35 (N3): the argument is not an open term, which is free of
        the target *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; exact (tau_open_i_not_copy _ hueg _ mvp_px_ok _ _ _ _ _ _ _ hp eq_refl)].
     (* Run 30 (S2): the argument is not a lift *)
+    (* Run 39 (D1): the argument is not a lift *)
+    apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; have hnu := mvp_upcopy_arg_mb_noup _ _ _ _ _ _ _ _ _ hp; discriminate hnu].
     apply orb_prop in hp as [hp|hp]; [|exfalso; have hnu := mvp_s2_arg_mb_noup _ _ _ _ _ _ _ _ hp; discriminate hnu].
     apply orb_prop in hp as [hp|hp]; [|exfalso; refine (tau_hole_x_not_copy _ _ _ _ _ _ _ hp _ eq_refl); lia].
     apply orb_prop in hp as [hp|hp]; [|exfalso; move: hp; by rewrite /mvp_lamccopyref_arg_mb].
@@ -2151,6 +2282,8 @@ Proof.
     (* Run 35 (N3): nor an open term *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; exact (tau_open_i_not_lamcopy _ hueg _ mvp_px_ok _ _ _ _ _ _ _ _ _ _ _ _ hp eq_refl)].
     (* Run 30 (S2): the argument is not a lift *)
+    (* Run 39 (D1): the argument is not a lift *)
+    apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; have hnu := mvp_upcopy_arg_mb_noup _ _ _ _ _ _ _ _ _ hp; discriminate hnu].
     apply orb_prop in hp as [hp|hp]; [|exfalso; have hnu := mvp_s2_arg_mb_noup _ _ _ _ _ _ _ _ hp; discriminate hnu].
     apply orb_prop in hp as [hp|hp]; [|exfalso; refine (tau_hole_x_not_lamcopy _ _ _ _ _ _ _ _ _ _ _ _ hp _ eq_refl); lia].
     apply orb_prop in hp as [hp|hp].
@@ -2189,6 +2322,30 @@ Proof.
         destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
         left. exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
         exact (eqb_eq _ _ hc).
+  - (* Run 39 (D1): a lifted inner occurrence; the compiled argument is the
+       lifted copy reference, accepted only by its own class *)
+    intros hp.
+    have hnu : mvp_noup a = false by exact (proj1 (proj2 (mvp_up_occ_h_inv _ _ _ hU))).
+    match type of hp with context [mvp_rewrap 0 ?x ?r] =>
+      destruct (tau_rewrap_up x r) as [hnu' hst]; [destruct a; try discriminate hnu; reflexivity|] end.
+    cbn [mvp_strip_up] in hst.
+    have hJ0 : #|md.(ind_bodies)| <= #|md.(ind_bodies)| + (mvp_base_in rest (mvp_inner_keys rest kn tg md) k' + inductive_ind ind') by lia.
+    have hupc3 := tau_capb_upcopy_only _ hueg _ _ _ _ _ _ _ hnu' hst hJ0 hp.
+    destruct (mvp_upcopy_arg_mb_inv _ _ _ _ _ _ _ _ _ hupc3) as (s' & s0 & x3 & _ & _ & hupc & _ & hcc3).
+    destruct (mvp_upc_strip _ _ _ _ _ hupc) as [ex _]. rewrite ex hst in hcc3.
+    destruct (mvp_ccopyref_arg_mb_inv _ _ _ _ _ _ _ _ hcc3) as (j & b0 & rs & ej & _ & hnth & _ & _ & hty).
+    injection ej as ej er. subst j. rewrite hbody in hnth. injection hnth as <-.
+    apply app_inj_length_l in er as [_ ers]; [|rewrite !mvp_params_at_length; reflexivity].
+    rewrite hBi -ers in hty. split.
+    * apply forallb2_length in hty. rewrite /mvp_ref_idx length_map List.length_rev length_map in hty. exact hty.
+    * intros pp B hB. rewrite nth_error_map in hB. destruct (nth_error (mvp_key_caps rest kn tg md k') pp) as [c'|] eqn:hcp; [|discriminate].
+      injection hB as <-.
+      destruct (tau_forallb2_nth_r _ _ _ pp (nested_binder_decl c') hty) as (x & hx & hf); [rewrite nth_error_map hcp; reflexivity|].
+      destruct x as [r| | | | | | | | | | | | | | | | |]; try discriminate.
+      move: hf. rewrite /mvp_ccap_typeb. move=> /andP [hr hc].
+      destruct (nth_error (mvp_key_caps rest kn tg md k) (#|mvp_key_caps rest kn tg md k| - 1 - r)) as [c|] eqn:hcc; [|discriminate].
+      left. exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
+      exact (eqb_eq _ _ hc).
 Qed.
 
 (** Run 9 stage 4 (D1): the statement read off an inner occurrence at any
@@ -2266,7 +2423,7 @@ Proof.
   have ho0k : mvp_occ_k rest kn tg md (mvp_inner_keys rest kn tg md) g (n + q) (tInd ind1 u1 args1) = Some (ind1, k')
     by rewrite -mvp_occurrence_k; exact ho0.
   rewrite /mvp_arg_c einn. cbv beta iota. rewrite ho0k.
-  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & ea & h)|[(-> & hli & hcn & na & sA & sS & A & B & ea)|(_ & _ & hU)]]; [| |exfalso; exact (tau_up_occ_off _ hU)].
+  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & ea & h)|[(-> & hli & hcn & na & sA & sS & A & B & ea)|(-> & et3 & hU)]].
   - subst a. cbn [mvp_rewrap].
     have hsa : src_occb kn tg #|md.(ind_bodies)| (tInd ind1 u1 args1)
       by exact (tau_src_occb_arg _ _ _ _ htg (tau_firstn_in _ _ _ ha)).
@@ -2363,6 +2520,37 @@ Proof.
         map (fun i => tRel (if i <? 1 then i else 1 + mvp_cap_index occ (i - 1))) (List.rev (mvp_occ_captures rest (S q) (tInd ind1 u1 args1))).
       { rewrite /mvp_ref_idx. apply map_ext_in => i hi. by destruct (i <? 1). }
       rewrite emap. exact hr.
+  - (* Run 39 (D1): a lifted inner occurrence [tUp^m (I_j ..)], read through its lifts *)
+    refine (SetLogic.trans (tau_interp_strip_names _ _ _ _ _) (SetLogic.trans _ (SetLogic.sym (tau_interp_rewrap0 _ _ _ _ _)))).
+    rewrite -et3.
+    have hsa : src_occb kn tg #|md.(ind_bodies)| (tInd ind1 u1 args1)
+      by (rewrite et3; exact (tau_src_occb_strip _ (tau_src_occb_arg _ _ _ _ htg (tau_firstn_in _ _ _ ha)))).
+    have hsub : forall i, In i (mvp_occ_captures rest q (tInd ind1 u1 args1)) -> In i occ
+      := fun i hi => tau_inner_caps_sub_strip q ind0 u args a ind1 u1 args1 i ha (eq_sym et3) hi.
+    assert (hE2 : forall i, In i (mvp_occ_captures rest q (tInd ind1 u1 args1)) ->
+      tau_cap_env gt mt v [] #|mvp_key_caps rest kn tg md k| Bs (map Es (List.rev occ)) (0 + mvp_cap_index occ (i - 0)) ≡ Es i).
+    { intros i hi. destruct (tau_cap_index_in occ i (hsub i hi)) as [hlt hnth]. rewrite Nat.sub_0_r Nat.add_0_l.
+      unfold tau_cap_env. destruct (Nat.ltb_spec (mvp_cap_index occ i) #|mvp_key_caps rest kn tg md k|); [|lia].
+      rewrite -map_rev List.rev_involutive (nth_indep _ _ (Es 0)); [rewrite length_map; lia|].
+      rewrite map_nth hnth. reflexivity. }
+    assert (csin : forall p B, nth_error (map nb_type (mvp_key_caps rest kn tg md k')) p = Some B ->
+      nth p (map Es (List.rev (mvp_occ_captures rest q (tInd ind1 u1 args1)))) ∅ ∈ interp gt w junk B).
+    { intros pp B hB. destruct (ity pp B hB) as [(r & c & hr & hc & hlt & ->)|(hn1 & _)]; [|discriminate hn1].
+      rewrite /mvp_ref_idx nth_error_map in hr.
+      destruct (nth_error (List.rev (mvp_occ_captures rest (0 + q) (tInd ind1 u1 args1))) pp) as [i|] eqn:hi; [|discriminate].
+      injection hr as hr. rewrite Nat.sub_0_r in hr. cbn [Nat.add] in hr. subst r.
+      have hii : In i (mvp_occ_captures rest q (tInd ind1 u1 args1)) by (apply in_rev; exact (nth_error_In _ _ hi)).
+      destruct (tau_cap_index_in occ i (hsub i hii)) as [hlt0 hnth0].
+      have -> : nth pp (map Es (List.rev (mvp_occ_captures rest q (tInd ind1 u1 args1)))) ∅ = Es i.
+      { rewrite (nth_indep _ _ (Es 0)); [rewrite length_map; apply nth_error_Some; change (0 + q) with q in hi; congruence|].
+        rewrite map_nth (nth_error_nth _ _ _ hi). reflexivity. }
+      have e : nth (#|mvp_key_caps rest kn tg md k| - 1 - mvp_cap_index occ i) (map Es (List.rev occ)) ∅ = Es i.
+      { rewrite (nth_indep _ _ (Es 0)); [rewrite length_map List.length_rev; lia|]. rewrite map_nth rev_nth; [lia|].
+        replace (#|occ| - S (#|mvp_key_caps rest kn tg md k| - 1 - mvp_cap_index occ i)) with (mvp_cap_index occ i) by lia.
+        rewrite hnth0. reflexivity. }
+      rewrite -e. apply csfit. rewrite nth_error_map hc. reflexivity. }
+    destruct (IHt g q #|occ| Es _ (fun i => 0 + mvp_cap_index occ (i - 0)) ind1 u1 args1 k' Bs eq_refl hio ho0 hk'i hsa hcov' hl fit hγ hγc icl csin hE2) as [hr].
+    exact hr.
 Qed.
 
 (** An inner occurrence read at depth [q'] in [E1] is the reference to its
@@ -2374,7 +2562,7 @@ Lemma tau_inner_ref_interp (cert : forall k cmd, In k (mvp_keys rest kn tg md) -
   (capscopies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) t : tau_ref_stmt cert capscopies t.
 Proof.
-  induction t as [t IHt] using mvp_occ_ind.
+  induction t as [t IHt] using mvp_occ_ind_u.
   intros g q' m2 E1 E2 f ind1 u1 args1 k' Bs et hio hoa hk'i hsa hcov hl fit hγ hγ2 caplen csfit hE2. subst t. constructor.
   have hk' : In k' (mvp_keys rest kn tg md) by (apply mvp_dedup_complete, in_or_app; left; exact hk'i).
   destruct (mvp_inner_occ_h_inv _ _ _ _ _ hio) as (cdecl' & body' & hlk' & hb' & hidx' & hlen').
@@ -2389,9 +2577,11 @@ Proof.
     { intros i. rewrite caplen. unfold tau_cap_env. destruct (Nat.ltb_spec (#|mvp_key_caps rest kn tg md k'| + i) #|mvp_key_caps rest kn tg md k'|); [lia|].
       replace (#|mvp_key_caps rest kn tg md k'| + i - #|mvp_key_caps rest kn tg md k'|) with i by lia. reflexivity. }
     refine (tau_inner_arg cert capscopies g q' ind1 u1 args1 ind1 k' Bs E1 a2 n2 t2 hoa hk' hsa hl fit hγ hγc caplen csfit hcov ha2 einn2 habs _).
-    destruct (mvp_inner_view_inv _ _ _ _ _ _ einn2) as [(_ & e & _)|[(_ & _ & _ & na & sA & sS & A & B & e)|(_ & _ & hU)]]; [| |exfalso; exact (tau_up_occ_off _ hU)].
+    destruct (mvp_inner_view_inv _ _ _ _ _ _ einn2) as [(_ & e & _)|[(_ & _ & _ & na & sA & sS & A & B & e)|(_ & e & _)]].
     + subst t2. exact (proj1 (IHt _ _ _ eq_refl a2 (tau_firstn_in _ _ _ ha2))).
-    + exact (proj2 (IHt _ _ _ eq_refl a2 (tau_firstn_in _ _ _ ha2)) _ _ _ _ _ _ e).
+    + exact (proj1 (proj2 (IHt _ _ _ eq_refl a2 (tau_firstn_in _ _ _ ha2))) _ _ _ _ _ _ e).
+    + (* Run 39 (D1): a lifted inner occurrence *)
+      rewrite e. exact (proj2 (proj2 (IHt _ _ _ eq_refl a2 (tau_firstn_in _ _ _ ha2)))).
   - rewrite /mvp_original_field hoa. cbn [nested_field_target].
     have -> : mvp_occ_indices rest kn tg (tInd ind1 u1 args1) = []
       by rewrite /mvp_occ_indices /mvp_ind_npars hlk' -hlen' skipn_all.

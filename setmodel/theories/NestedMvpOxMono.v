@@ -251,6 +251,13 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma mvp_upcopy_arg_mb_ox ue D target md kn caps ui a p :
+  mvp_upcopy_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_upcopy_arg_mb /mvp_ccopyref_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
 Lemma mvp_arg_capb_ox ue D target md kn caps ui a p :
   mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p = true -> mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = true.
 Proof.
@@ -261,7 +268,10 @@ Proof.
   destruct (mvp_hole_x_mb (hxf := h0) D target md caps ui a p); [reflexivity|].
   destruct (mvp_s2_arg_mb (hxf := h0) ue D target md caps ui a p) eqn:hs.
   - intros _. rewrite (mvp_s2_arg_mb_ox _ _ _ _ _ _ _ _ hs). reflexivity.
-  - change (@mvp_ox h0) with false. cbv iota. discriminate.
+  - change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_ox.
+    destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false).
+    { intros _. destruct (mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p); reflexivity. }
+    change (@mvp_ox h0) with false. cbv iota. discriminate.
 Qed.
 
 Lemma mvp_arg_capb_ox_none D target md kn caps ui a p :
@@ -274,7 +284,10 @@ Proof.
   destruct (mvp_hole_x_mb (hxf := h0) D target md caps ui a p); [reflexivity|].
   rewrite (mvp_s2_arg_mb_ox_none _ _ _ _ _ _ _).
   destruct (mvp_s2_arg_mb (hxf := h0) None D target md caps ui a p); [reflexivity|].
-  change (@mvp_ox h0) with false. change (@mvp_ox h1) with true. cbv iota.
+  rewrite !mvp_upcopy_arg_mb_none //.
+  change (@mvp_lx h1) with (@mvp_lx h). change (@mvp_lx h0) with (@mvp_lx h). destruct (@mvp_lx h).
+  all: change (@mvp_ox h0) with false; change (@mvp_ox h1) with true; cbv iota.
+  all:
   exact (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
 Qed.
 
@@ -433,6 +446,13 @@ Proof.
   reflexivity.
 Qed.
 
+Lemma mvp_upcopy_arg_mb_px ue D target md kn caps ui a p :
+  mvp_upcopy_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_upcopy_arg_mb /mvp_ccopyref_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
 Lemma mvp_arg_capb_px ue D target md kn caps ui a p :
   mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p = true -> mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = true.
 Proof.
@@ -443,6 +463,9 @@ Proof.
   destruct (mvp_hole_x_mb (hxf := h0) D target md caps ui a p); [reflexivity|].
   rewrite (mvp_s2_arg_mb_px _ _ _ _ _ _ _ _).
   destruct (mvp_s2_arg_mb (hxf := h0) ue D target md caps ui a p); [reflexivity|].
+  change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_px.
+  destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false);
+    [reflexivity|].
   change (@mvp_ox h1) with (@mvp_ox h0). destruct (@mvp_ox h0); [|exact id].
   change (@mvp_px h0) with false. change (@mvp_px h1) with true.
   intros hw. exact (mvp_open_arg_wb_mono ue D md caps ui a p hw true).
@@ -458,9 +481,10 @@ Proof.
   destruct (mvp_hole_x_mb (hxf := h0) D target md caps ui a p); [reflexivity|].
   rewrite (mvp_s2_arg_mb_px _ _ _ _ _ _ _ _).
   destruct (mvp_s2_arg_mb (hxf := h0) None D target md caps ui a p); [reflexivity|].
-  change (@mvp_ox h1) with (@mvp_ox h0). destruct (@mvp_ox h0); [|reflexivity].
-  rewrite (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl) (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
-  reflexivity.
+  rewrite !mvp_upcopy_arg_mb_none //.
+  all: change (@mvp_ox h1) with (@mvp_ox h0); destruct (@mvp_ox h0); [|reflexivity].
+  all: rewrite (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl) (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
+  all: reflexivity.
 Qed.
 
 Lemma forallb2_mono_px {A B} (p q : A -> B -> bool) : (forall a b, p a b = true -> q a b = true) ->

@@ -2881,6 +2881,43 @@ Proof.
     rw copy_caps_len in h. exact h. }
 Qed.
 
+(** Run 39 (D1): the lift chain read by [mvp_upc] types by [type_Up]
+    from its innermost term: every lift source passes the level test, so
+    is well formed, and every lift is accepted by the oracle, so is a
+    universe inequality ([mvp_up_sound_ext]). *)
+Lemma copy_upc_typed Γ t sT s0 x :
+  mvp_upc ue t sT = Some (s0, x) -> wf_sort Σ sT ->
+  wf_sort Σ s0 × (Σt ;;; Γ |- x : tSort s0 -> Σt ;;; Γ |- t : tSort sT).
+Proof.
+  induction t in sT |- *; cbn [mvp_upc]; try (intros [= <- <-] hw; split; [exact hw|exact id]).
+  case: ifP => // e. apply eqb_eq in e. subst sT. case: ifP => // hu. case: ifP => // hs1. case: ifP => // _ h hw.
+  have hws : wf_sort Σ s.
+  { move: hs1. rewrite /mvp_ue_sortb => /andP [_ h2]. revert h2. generalize hue. generalize ue.
+    intros [L|] hL h2; [|discriminate]. apply/wf_sort_reflect. exact (mvp_sort_okb_wf Σ L s hL h2). }
+  destruct (IHt _ h hws) as [hw0 ht]. split; [exact hw0|]. intros hx.
+  apply type_Up; [exact (ht hx)|exact hw|exact (mvp_up_sound_ext Σ hup _ _ hu)].
+Qed.
+
+(** Run 39 (D1): a lifted reference to a copy ([mvp_upcopy_arg_mb]): the
+    stripped reference types as in [copy_arg_tgt_r10_g] at the innermost
+    lift source, then [copy_upc_typed]. *)
+Lemma copy_arg_tgt_upcopy (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_upcopy_arg_mb ue D target md kn caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hp h. destruct (mvp_upcopy_arg_mb_inv _ _ _ _ _ _ _ _ _ h) as (s' & s0 & x & _ & hT & hu & hc0 & hcc).
+  destruct (copy_upc_typed (md.(ind_params) ,,, Γc) a s' s0 x hu (hp.2.1 _ hT)) as [hw0 hty].
+  rewrite hT. split; [reflexivity|]. apply hty.
+  destruct (mvp_ccopyref_arg_mb_inv _ _ _ _ _ _ _ _ hcc) as (j & b & rs & -> & hj & hb & hs & hck & _).
+  cbn [decl_type] in hs. rewrite (PCUICUnivSubst.closedu_subst_instance ui _ hc0) in hs. injection hs as es. rewrite es. rewrite es in hw0.
+  have hw : wf_local Σt (md.(ind_params) ,,, Γc) := copy_caps_wf_tgt wfΣt _ mvp_params_wf_target.
+  have ci : ctx_inst (typing Σt) (md.(ind_params) ,,, Γc) rs
+    (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|Γc|)) 0 (List.rev (subst_instance uabs b.(ind_indices)))).
+  { rewrite copy_caps_len. change uabs with (mvp_instance md). exact (mvp_rel_inst_check_sound _ _ _ _ hw hck). }
+  have h' := mvp_type_iind Γc j b rs hb hw0 hw ci.
+  rewrite copy_caps_len in h'. exact h'.
+Qed.
+
 Lemma copy_arg_tgt_r14_g (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
   mvp_arg_r14_capb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
@@ -3066,8 +3103,11 @@ Proof.
         destruct (copy_clamn_src [] a _ hs copy_params_caps_wf0 copy_caps_src) as (e & hcl & ht & _).
         split; [exact hcl|].
         have h0 := mvp_typing_swap _ _ _ ht. rw mvp_params_app copy_caps_fixed e (fst hp) in h0. exact h0.
-      * (* Run 35 (N3): the open arm at the lift-aware inference *)
-        cbn [orb]. move=> /andP [_ ho]. exact (copy_arg_tgt_open_i wfΣt _ mvp_px_ok a p ho).
+      * cbn [orb]. destruct (mvp_lx && mvp_upcopy_arg_mb ue D target md kn caps ui a p) eqn:hl.
+        -- (* Run 39 (D1): a lifted reference to a copy *)
+           intros _. move: hl => /andP [_ hl]. exact (copy_arg_tgt_upcopy wfΣt a p hp hl).
+        -- (* Run 35 (N3): the open arm at the lift-aware inference *)
+           cbn [orb]. move=> /andP [_ ho]. exact (copy_arg_tgt_open_i wfΣt _ mvp_px_ok a p ho).
 Qed.
 
 Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->

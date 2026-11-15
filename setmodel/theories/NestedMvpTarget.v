@@ -3556,6 +3556,19 @@ Proof.
     rewrite -e11 e10 in hl. exact hl.
 Qed.
 
+(** Run 39 (D1): the telescope forms never end on a copy reference (their
+    leaves are original bodies), even under lifts. *)
+Lemma mvp_clamn_spec_strip_copy caps Δ a T J u args : mvp_clamn_spec caps Δ a T ->
+  mvp_strip_up a = tInd (mkInd target J) u args -> #|md.(ind_bodies)| <= J -> False.
+Proof.
+  intros h. induction h; cbn [mvp_strip_up]; intros hsx hJx.
+  all: try discriminate hsx.
+  all: try (match goal with IH : mvp_strip_up _ = _ -> _ |- _ => exact (IH hsx hJx) end).
+  all: inversion hsx; subst.
+  all: match goal with hb : nth_error _ _ = Some _ |- _ => apply nth_error_Some_length in hb end.
+  all: lia.
+Qed.
+
 (** Run 30 (S2): the telescope check at the empty telescope without the
     non-emptiness test of the leaf, for a key argument that is a lifted
     reference to the block ([tUp s1 s2 (tInd target ..)], possibly under
@@ -4651,24 +4664,96 @@ Proof.
     exists L, s. repeat (split; [assumption|]). split; [right; repeat split; assumption|]. repeat split; assumption.
 Qed.
 
+(** Run 39 (D1): a LIFTED reference to a copy,
+    [tUp s_m s' (.. (tUp s0 s1 r) ..)], where [r] is accepted by
+    [mvp_ccopyref_arg_mb] at the sort [s0] (the copy sort is the innermost
+    lift source) and the outermost lift target [s'] is the container
+    parameter type [tSort s'] read at [ui].  Every lift is accepted by the
+    oracle ([mvp_upb], sound by [mvp_up_sound]); every lift source and
+    target passes [mvp_ue_sortb] (free of universe variables and the level
+    test, as the lifts of [mvp_clamn_spec]), so it is well formed and the
+    instance [ui] does not move the innermost source ([closedu]).  This is the compiled text of a lifted inner
+    occurrence ([mvp_rewrap] keeps the lifts around the copy reference).
+    [mvp_upc] reads the chain (each lift target is the source of the lift
+    above it); [mvp_upc_wb] is generic in the class [f] of the stripped
+    reference, so that the [_mt] twin below is the same text.  Read only
+    behind the switch [mvp_lx]. *)
+Fixpoint mvp_upc (t : term) (s' : sort) : option (sort * term) :=
+  match t with
+  | tUp s1 s2 b =>
+    if s2 == s' then if mvp_upb s1 s2 then if mvp_ue_sortb s1 then if mvp_ue_sortb s2 then mvp_upc b s1
+    else None else None else None else None
+  | _ => Some (s', t)
+  end.
+
+Definition mvp_upc_wb (f : term -> context_decl -> bool) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  if mvp_noup a then false else
+  match subst_instance ui p.(decl_type) with
+  | tSort s' =>
+    match mvp_upc a s' with
+    | Some (s0, x) => if closedu 0 (tSort s0) then f x (vass p.(decl_name) p.(decl_sort) (tSort s0)) else false
+    | None => false
+    end
+  | _ => false
+  end.
+
+Definition mvp_upcopy_arg_mb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_upc_wb (mvp_ccopyref_arg_mb caps ui) ui a p.
+
+Lemma mvp_upc_strip t s' s0 x : mvp_upc t s' = Some (s0, x) -> x = mvp_strip_up t /\ mvp_noup x = true.
+Proof.
+  induction t in s' |- *; cbn [mvp_upc mvp_strip_up]; try (intros [= <- <-]; split; reflexivity).
+  case: ifP => // _. case: ifP => // _. case: ifP => // _. case: ifP => // _. exact (IHt _).
+Qed.
+
+Lemma mvp_upcopy_arg_mb_inv caps ui a p : mvp_upcopy_arg_mb caps ui a p = true ->
+  { s' : sort & { s0 : sort & { x : term |
+    mvp_noup a = false /\ subst_instance ui p.(decl_type) = tSort s' /\
+    mvp_upc a s' = Some (s0, x) /\ closedu 0 (tSort s0) /\
+    mvp_ccopyref_arg_mb caps ui x (vass p.(decl_name) p.(decl_sort) (tSort s0)) = true } } }.
+Proof.
+  rewrite /mvp_upcopy_arg_mb /mvp_upc_wb.
+  destruct (mvp_noup a) eqn:hn; [discriminate|].
+  destruct (subst_instance ui p.(decl_type)) eqn:hT; try discriminate.
+  lazymatch type of hT with _ = tSort ?s1 =>
+    destruct (mvp_upc a s1) as [[s0 x]|] eqn:hu; [|discriminate];
+    destruct (closedu 0 (tSort s0)) eqn:hc; [|discriminate];
+    intros h; exists s1, s0, x; repeat split; assumption end.
+Qed.
+
+Lemma mvp_upcopy_arg_mb_noup caps ui a p : mvp_upcopy_arg_mb caps ui a p = true -> mvp_noup a = false.
+Proof. intros h. destruct (mvp_upcopy_arg_mb_inv caps ui a p h) as (s' & s0 & x & hn & _). exact hn. Qed.
+
+Lemma mvp_upcopy_arg_mb_none caps ui a p : ue = None -> mvp_upcopy_arg_mb caps ui a p = false.
+Proof.
+  intros e. rewrite /mvp_upcopy_arg_mb /mvp_upc_wb. destruct a; try reflexivity. cbn [mvp_noup].
+  destruct (subst_instance ui p.(decl_type)); try reflexivity. cbn [mvp_upc].
+  rewrite /mvp_ue_sortb e. cbv iota. rewrite andb_false_r.
+  case: (_ == _); [|reflexivity]. case: (mvp_upb _ _); reflexivity.
+Qed.
+
 Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   if mvp_arg_r14_capb caps ui a p then true else
   if mvp_hole_x_mb caps ui a p then true else
   if mvp_s2_arg_mb caps ui a p then true else
+  if (if mvp_lx then mvp_upcopy_arg_mb caps ui a p else false) then true else
   if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false.
 (* Run 19: [if] rather than [||] (the same function, [orb] unfolded), so
    that [vm_compute] does not evaluate the hole arms when the earlier
    arms accept.  Run 30: the S2 arm [mvp_s2_arg_mb] added last.  Run 35:
    the open arm [mvp_open_arg_ib] after it, behind [mvp_ox].  Run 36: the
    open arm reads [mvp_open_arg_wb mvp_px], which is [mvp_open_arg_ib]
-   when [mvp_px] is off ([mvp_open_arg_wb_false]). *)
+   when [mvp_px] is off ([mvp_open_arg_wb_false]).  Run 39: the lifted copy
+   reference [mvp_upcopy_arg_mb] before the open arm, behind [mvp_lx]
+   (explicit [if]: at [mvp_lx = false] the line is [if false then ..]). *)
 
 Lemma mvp_arg_capb_orb caps ui a p : mvp_arg_capb caps ui a p =
   mvp_arg_r14_capb caps ui a p || mvp_hole_x_mb caps ui a p || mvp_s2_arg_mb caps ui a p ||
-  (mvp_ox && mvp_open_arg_wb mvp_px caps ui a p).
+  (mvp_lx && mvp_upcopy_arg_mb caps ui a p) || (mvp_ox && mvp_open_arg_wb mvp_px caps ui a p).
 Proof.
   rewrite /mvp_arg_capb.
-  by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_x_mb _ _ _ _); case: (mvp_s2_arg_mb _ _ _ _); case: mvp_ox.
+  by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_x_mb _ _ _ _); case: (mvp_s2_arg_mb _ _ _ _);
+    case: mvp_lx; case: (mvp_upcopy_arg_mb _ _ _ _); case: mvp_ox.
 Qed.
 
 Lemma mvp_arg_capb_of_r17 caps ui a p : mvp_arg_r17_capb caps ui a p -> mvp_arg_capb caps ui a p.
@@ -4680,10 +4765,10 @@ Qed.
 (** Run 19: with the mode switch off, the check is the run 17 one, so the
     plain and frozen gates (which resolve [mvp_hxf] to [mvp_hx_off]) keep
     their run 17 acceptance. *)
-Lemma mvp_arg_capb_off caps ui a p : mvp_hx = false -> mvp_ssw = false -> mvp_ox = false ->
+Lemma mvp_arg_capb_off caps ui a p : mvp_hx = false -> mvp_ssw = false -> mvp_ox = false -> mvp_lx = false ->
   mvp_arg_capb caps ui a p = mvp_arg_r17_capb caps ui a p.
 Proof.
-  move=> e e' e''. rewrite /mvp_arg_capb /mvp_arg_r17_capb /mvp_hole_x_mb e /mvp_s2_arg_mb e' e''.
+  move=> e e' e'' el. rewrite /mvp_arg_capb /mvp_arg_r17_capb /mvp_hole_x_mb e /mvp_s2_arg_mb e' e'' el.
   by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_arg_mb _ _ _ _).
 Qed.
 
@@ -5036,10 +5121,14 @@ Definition mvp_lamccopyref_arg_mb_mt (caps : list nested_binder) (ui : Instance.
 Definition mvp_arg_r14_capb_mt (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   mvp_arg_r10_capb_mt caps ui a p || mvp_lamccopyref_arg_mb_mt caps ui a p.
 
+Definition mvp_upcopy_arg_mb_mt (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_upc_wb (mvp_ccopyref_arg_mb_mt caps ui) ui a p.
+
 Definition mvp_arg_capb_mt (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
   if mvp_arg_r14_capb_mt caps ui a p then true else
   if mvp_hole_x_mb caps ui a p then true else
   if mvp_s2_arg_mb caps ui a p then true else
+  if (if mvp_lx then mvp_upcopy_arg_mb_mt caps ui a p else false) then true else
   if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false.
 
 Definition mvp_args_r11_capb_mt (caps : list nested_binder) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=

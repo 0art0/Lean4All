@@ -107,7 +107,6 @@ Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
   (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 gt : genv) (caps : nat -> nat).
 Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
 Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
-Context {hlxo : NestedMvpIContainer.mvp_lx_off hxf}.
 Let tg := mvp_target_name rest kn.
 Let mt := mvp_compile rest kn tg md.
 Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.

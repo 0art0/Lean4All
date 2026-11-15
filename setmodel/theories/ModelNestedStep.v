@@ -37,7 +37,7 @@ Definition mvp_block_checksb (rest : global_declarations) kn (md : mutual_induct
 
 (** B2: the target step. *)
 Theorem nested_target_step {cf : checker_flags} univs retro rest kn md (g : genv)
-  {hup : NestedMvpInfer.mvp_up_sound univs.2} {hpxs : NestedMvpIContainer.mvp_px_sound hxf} {hlxo : NestedMvpIContainer.mvp_lx_off hxf} :
+  {hup : NestedMvpInfer.mvp_up_sound univs.2} {hpxs : NestedMvpIContainer.mvp_px_sound hxf} :
   let Σ0 := mk_global_env univs rest retro in
   let tg := mvp_target_name rest kn in
   let mt := mvp_compile rest kn tg md in

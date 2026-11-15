@@ -172,10 +172,13 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Definition r30_N5 := r30_blk (up_pair up_nat (tUp Sort.type1 Sort.type1 k1_u)).
   Definition r30_N6 := r30_blk (up_pair up_nat (tUp Sort.type0 Sort.type1 (tUp Sort.type1 Sort.type0 k1_u))).
 
+  (** Run 39: [r30_N1] (a lift of the nested occurrence [list U]) is
+      accepted by the live gate since D1 and refused by the frozen run 36
+      gate, see [r39_up_copy_accepted] and [r39_up_copy_frozen]. *)
   Example r30_S2_neighbours_refused :
-    map (fun md => E.mvp_env_okb_n (orc := up_orc) [] (r30_E md)) [r30_N1; r30_N2; r30_N3; r30_N4; r30_N5; r30_N6] =
-    [false; false; false; false; false; false].
-  Proof. vm_cast_no_check (@eq_refl _ [false; false; false; false; false; false]). Qed.
+    map (fun md => E.mvp_env_okb_n (orc := up_orc) [] (r30_E md)) [r30_N2; r30_N3; r30_N4; r30_N5; r30_N6] =
+    [false; false; false; false; false].
+  Proof. vm_cast_no_check (@eq_refl _ [false; false; false; false; false]). Qed.
 
   (** The syntactic pretest of the arm ([mvp_s2_preb]): it holds as soon as
       a lift occurs in the block or in the environment, and fails on the
@@ -538,8 +541,8 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
       shape of the [prod]/[sigT] field of the real block under the mask
       [[true;true]]) is an occurrence ([mvp_iocc]) behind the tenth switch
       [mvp_lx] only.  Pairs: (run 36 live instance, the instance with
-      [mvp_lx] on).  The live gate does not set [mvp_lx] yet (the compiler
-      and the gate class are not committed). *)
+      [mvp_lx] on).  (Run 39: the live gate now has alternatives at
+      [mvp_hkcusxwnopl_on]; see [r39_up_copy_accepted].) *)
   Definition r37_occ (X : term) := tInd (mkInd r30_pair2_name 0) [] [X].
   Definition r37_R (X : term) :=
     (NestedMvpIContainer.mvp_iocc (hxf := NestedMvpIContainer.mvp_hkcusxwnop_on (cf := config.prop_checker_flags)) r30_env nm_source (r37_occ X),
@@ -556,4 +559,37 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r37_up_inner_neighbours_refused :
     map r37_R [tUp Sort.type1 e4_type2 r37_bad; tUp Sort.type1 e4_type2 (r37_ubox r37_bad)] = [(false, false); (false, false)].
   Proof. vm_compute. reflexivity. Qed.
+  (** Run 39 (D1): the live gate reads [mvp_lx] (alternatives at
+      [mvp_hkcusxwnopl_on]): a lifted inner occurrence is compiled to a
+      lifted copy reference [tUp^m (I_c ..)], checked by the class
+      [mvp_upcopy_arg_mb].  Accepted by the live gate: a lift of [ubox U]
+      and of [list U] in [up_pair2]; the lift of [list U] in [up_pair]
+      ([r30_N1]).  The frozen run 36 gate refuses the first and the third. *)
+  Definition r39_L md := E.mvp_env_okb_n (orc := up_orc) [] (r30_E md).
+  Definition r39_F md := E.mvp_env_okb_n_r36 (orc := up_orc) [] (r30_E md).
+  Example r39_up_copy_accepted :
+    map r39_L [r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (r37_ubox k1_u)));
+      r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (k1_up (k1_list k1_u))));
+      r30_blk (up_pair up_nat (k1_up (k1_list k1_u)))] = [true; true; true].
+  Proof. vm_cast_no_check (@eq_refl _ [true; true; true]). Qed.
+  Example r39_up_copy_frozen :
+    map r39_F [r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (r37_ubox k1_u)));
+      r30_blk (up_pair up_nat (k1_up (k1_list k1_u)))] = [false; false].
+  Proof. vm_cast_no_check (@eq_refl _ [false; false]). Qed.
+
+  (** Neighbours refused by the live gate (hence by the frozen one,
+      [E.mvp_env_okb_n_of_r36]): the lift does not reach the container
+      parameter sort ([Type1 -> Type1] at [Type2]); the source sort is not
+      the sort of the copy ([Type0] for [ubox U : Type1]); the lifted
+      container argument is not a key ([ubox (U -> U)]); a lift
+      [Type1 -> Type1] of [list U] at [Type1]; a stacked lift whose inner
+      source sort is wrong. *)
+  Example r39_up_copy_neighbours_refused :
+    map r39_L [r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 Sort.type1 (r37_ubox k1_u)));
+      r30_blk_s e4_type2 (r37_occ (tUp Sort.type0 e4_type2 (r37_ubox k1_u)));
+      r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (r37_ubox r37_bad)));
+      r30_blk (up_pair (tUp Sort.type1 Sort.type1 (k1_list k1_u)) up_nat);
+      r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (tUp Sort.type0 Sort.type1 (r37_ubox k1_u))))] =
+    [false; false; false; false; false].
+  Proof. vm_cast_no_check (@eq_refl _ [false; false; false; false; false]). Qed.
 End ModelNestedUxTests.
