@@ -664,10 +664,10 @@ Qed.
     run 19 / run 20 arms) have [mvp_kx = false], so every gate defined
     before run 21 keeps exactly its acceptance; only the run 21 arm passes
     [mvp_hkx_on]. *)
-Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool ; mvp_ux : bool ; mvp_sx : bool ; mvp_wx : bool ; mvp_nx : bool ; mvp_ox : bool ; mvp_px : bool }.
-#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
-Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
-Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool ; mvp_ux : bool ; mvp_sx : bool ; mvp_wx : bool ; mvp_nx : bool ; mvp_ox : bool ; mvp_px : bool ; mvp_lx : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
+Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 26 (coordinator ruling 1, C3): a third switch [mvp_cx], read by the
     compiler ([mvp_lam_capb], [mvp_ref_idx_x], the lambda arm of
     [mvp_inner_caps]) and by the lambda copy-reference check
@@ -676,13 +676,13 @@ Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx :
     that variable as an index (binder type: the lambda's closed domain).
     Every earlier instance has [mvp_cx = false]; only the run 26 arm passes
     [mvp_hkcx_on]. *)
-Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 28 (coordinator ruling 2, S2): a fourth switch [mvp_ux]: at
     [mvp_ux] a container key argument may be a direct block occurrence
     under (possibly stacked) explicit lifts [tUp s s' X], read by the
     recogniser, the compiler and the copy gate.  Every earlier instance has
     [mvp_ux = false]; only the run 28 arm passes [mvp_hkcux_on]. *)
-Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 30 (S2): a fifth switch [mvp_sx], read only through [mvp_ssw]
     below (so only together with [mvp_kx] and [mvp_ux]): at [mvp_ssw] a
     fixed copy field whose key-specialised type is a lifted reference to the
@@ -690,7 +690,7 @@ Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx
     and a container argument may be such a lifted reference.  Every earlier
     instance, [mvp_hkcux_on] included, has [mvp_sx = false], so the run 29
     arm is unchanged; only the run 30 arm passes [mvp_hkcusx_on]. *)
-Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 32 (D4, N4, N1): a sixth switch [mvp_wx], read only by checks
     (never by the compiler): at [mvp_wx] the capture telescopes of the
     occurrences of a key are compared up to the binder name
@@ -702,7 +702,7 @@ Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_c
     new else false], so every earlier instance, [mvp_hkcusx_on] included,
     has [mvp_wx = false] and runs its previous checks; only the run 32 arm
     passes [mvp_hkcusxw_on]. *)
-Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 33 (N4 at the argument side; reserved for N2): a seventh switch
     [mvp_nx].  In run 33 it is read only by checks (never by the compiler):
     at [mvp_nx] the type of a DEPENDENT container parameter, instantiated at
@@ -713,7 +713,7 @@ Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_
     every earlier instance, [mvp_hkcusxw_on] included, has [mvp_nx = false]
     and runs its previous checks; only the run 33 arm passes
     [mvp_hkcusxwn_on]. *)
-Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := false ; mvp_px := false ; mvp_lx := false |}.
 (** Run 35 (S2 leaf with index arguments; reserved for N3): an eighth
     switch [mvp_ox].  In run 35 it is read only by one check (never by the
     compiler): at [mvp_ox] a container argument that is a lifted direct
@@ -725,7 +725,7 @@ Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp
     false], so every earlier instance, [mvp_hkcusxwn_on] included, has
     [mvp_ox = false] and runs its previous checks; only the run 35 arms
     pass [mvp_hkcusxwno_on]. *)
-Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := true ; mvp_px := false |}.
+Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := true ; mvp_px := false ; mvp_lx := false |}.
 
 (** Run 35: a flag record with its eighth switch set.  Used only in
     statements (monotonicity of the checks in [mvp_ox], NestedMvpTarget.v
@@ -734,7 +734,7 @@ Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mv
     mvp_hkcusxwn_on], both by conversion. *)
 Definition mvp_ox_set (o : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := o ; mvp_px := @mvp_px h |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := o ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h |}.
 
 (** Run 36 (decision P): the ninth switch [mvp_px].  It is read only by
     the open argument class of [NestedMvpTarget] ([mvp_arg_capb], through
@@ -747,7 +747,7 @@ Definition mvp_ox_set (o : bool) (h : mvp_hxf) : mvp_hxf :=
     changes only that switch. *)
 Definition mvp_px_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := b |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := b ; mvp_lx := @mvp_lx h |}.
 
 (** The switch [mvp_px] is on only when the sort [Prop] is well formed,
     i.e. when the checker flag [use_sprop] is off.  A class, so that it is
@@ -766,6 +766,21 @@ Proof. rewrite /mvp_px_sound /=. destruct use_sprop; [discriminate|reflexivity].
 Definition mvp_hkcusxwnop_on {cf : checker_flags} : mvp_hxf := mvp_px_set (negb use_sprop) mvp_hkcusxwno_on.
 #[global] Instance mvp_px_sound_hkcusxwnop {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnop_on :=
   mvp_px_sound_neg mvp_hkcusxwno_on.
+
+(** Run 37 (D1): the tenth switch [mvp_lx], the lifted inner occurrence
+    (read by [mvp_key_args_ok] and, through [mvp_lsw], by the compiler of
+    NestedMvpCompile.v and the cap check of NestedMvpTarget.v).  Every
+    instance above has [mvp_lx = false]; [mvp_lx_set] changes only that
+    switch. *)
+Definition mvp_lx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
+  {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := b |}.
+#[global] Instance mvp_px_sound_lx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_lx_set b h) := hs.
+
+(** Run 37: the live instance, [mvp_hkcusxwnop_on] with [mvp_lx] on. *)
+Definition mvp_hkcusxwnopl_on {cf : checker_flags} : mvp_hxf := mvp_lx_set true mvp_hkcusxwnop_on.
+#[global] Instance mvp_px_sound_hkcusxwnopl {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnopl_on :=
+  mvp_px_sound_lx true mvp_hkcusxwnop_on.
 
 (** Run 21: the key arguments of an occurrence that mentions the block,
     each one recognised by [mvp_key_arg_x] or free of the block (possibly
@@ -826,6 +841,34 @@ Definition mvp_keys_up (Σ : global_declarations) (kn : kername) (l : list term)
   negb (forallb (no_ind_occ kn) l) &&
   forallb (fun a => mvp_key_arg_x Σ kn a || mvp_inner_x_u Σ kn a || mvp_ux_arg kn a) l.
 
+(** Run 37 (D1, decided by the user: the generator-mask route): the
+    LIFTED inner occurrence, [tUp s1 s2 (.. (tUp _ _ X))] with at least one
+    explicit lift and [X] a widened inner occurrence ([mvp_inner_occ_u]).
+    With the probe mask [[true;true]] the elaborator lifts the [sigT] key
+    arguments of the four [prod] fields of [PCUICTyping.typing] (Prod 7,
+    Lambda 8, LetIn 9, App 9) in this way.  The compiler reads it as the
+    inner occurrence [X] and rebuilds the lifts around the reference to the
+    copy of [X] ([mvp_rewrap]); the model reads a lift as its body.
+    Flag-free; read by [mvp_key_args_ok] only under [mvp_ux], behind the
+    tenth switch [mvp_lx] ([mvp_keys_ul]), and by the compiler only at
+    [mvp_lsw] (which implies [mvp_kx && mvp_ux]). *)
+Definition mvp_up_inner_u (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  if mvp_noup a then false else mvp_inner_occ_u Σ kn (mvp_strip_up a).
+
+(** Run 37: the key list of [mvp_keys_up] in which an argument may also be
+    a lifted inner occurrence.  Each argument is tested by the run 29 test
+    first ([if], not [||]). *)
+Definition mvp_keys_ul (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
+  negb (forallb (no_ind_occ kn) l) &&
+  forallb (fun a => if mvp_key_arg_x Σ kn a || mvp_inner_x_u Σ kn a || mvp_ux_arg kn a then true
+                    else mvp_up_inner_u Σ kn a) l.
+
+Lemma mvp_keys_ul_of_up Σ kn l : mvp_keys_up Σ kn l = true -> mvp_keys_ul Σ kn l = true.
+Proof.
+  rewrite /mvp_keys_up /mvp_keys_ul. move=> /andP [-> h]. cbn [andb].
+  apply forallb_forall => x hx. by rewrite (proj1 (forallb_forall _ _) h x hx).
+Qed.
+
 Section KX.
 Context {hxf : mvp_hxf}.
 
@@ -836,7 +879,24 @@ Context {hxf : mvp_hxf}.
     whatever the switch (measured in run 29: +30% on the test file); with
     the [if], the switch off does exactly the earlier work. *)
 Definition mvp_key_args_ok (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
+  forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && (mvp_keys_open Σ kn l ||
+    (if mvp_ux then (if mvp_keys_up Σ kn l then true else if mvp_lx then mvp_keys_ul Σ kn l else false) else false))).
+(* Run 37 (D1): under [mvp_ux], at [mvp_lx] also an [mvp_keys_ul] list,
+   in the form [if old then true else if switch then new else false]
+   ([mvp_key_args_ok_lx_off]: with [mvp_lx] off the text has the value of
+   the run 29 one). *)
+
+Lemma mvp_key_args_ok_lx_off Σ kn l : mvp_lx = false -> mvp_key_args_ok Σ kn l =
   forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && (mvp_keys_open Σ kn l || (if mvp_ux then mvp_keys_up Σ kn l else false))).
+Proof. rewrite /mvp_key_args_ok. move=> ->. by case: (mvp_keys_up Σ kn l). Qed.
+
+Lemma mvp_key_args_ok_up Σ kn l : mvp_kx = true -> mvp_ux = true -> mvp_keys_up Σ kn l = true ->
+  mvp_key_args_ok Σ kn l = true.
+Proof. rewrite /mvp_key_args_ok. move=> -> -> ->. by rewrite !orb_true_r. Qed.
+
+Lemma mvp_key_args_ok_ul Σ kn l : mvp_kx = true -> mvp_ux = true -> mvp_lx = true -> mvp_keys_ul Σ kn l = true ->
+  mvp_key_args_ok Σ kn l = true.
+Proof. rewrite /mvp_key_args_ok. move=> -> -> -> ->. case: (mvp_keys_up Σ kn l); by rewrite !orb_true_r. Qed.
 
 Lemma mvp_key_args_ok_of Σ kn l : forallb (mvp_key_arg_x Σ kn) l = true -> mvp_key_args_ok Σ kn l = true.
 Proof. rewrite /mvp_key_args_ok. by move=> ->. Qed.
@@ -1041,8 +1101,10 @@ Proof.
   move=> /andP [/andP [h12 hk] hidx] h1. rewrite h12 hidx andb_true_r /= in h1.
   split; [|by eexists _, _, _].
   move: hk => /orP [hk|/andP [_ /orP [/andP [hno _]|hu]]].
-  3: move: hu; destruct mvp_ux; [move=> /andP [hno _]|discriminate].
-  2,3: apply negbTE; apply/negP => /= /andP [_ h]; move/negP: hno; apply;
+  3: move: hu; destruct mvp_ux; [|discriminate];
+     destruct (mvp_keys_up Σ kn (firstn (ind_npars cdecl) args)) eqn:hup;
+     [move=> _; move: hup => /andP [hno _]|destruct mvp_lx; [move=> /andP [hno _]|discriminate]].
+  2-4: apply negbTE; apply/negP => /= /andP [_ h]; move/negP: hno; apply;
       move: h; rewrite -{1}(firstn_skipn (ind_npars cdecl) args) forallb_app; by move/andP=> [-> _].
   cbn. have h := mvp_key_args_x_not Σ kn _ hk h1.
   rewrite -(firstn_skipn (ind_npars cdecl) args) forallb_app h /=. by rewrite andb_false_r.
@@ -1231,6 +1293,14 @@ Definition mvp_sw : bool := mvp_kx && mvp_ux.
     for the same reason; an explicit [if], [mvp_sx] is read only at
     [mvp_sw]. *)
 Definition mvp_ssw : bool := if mvp_sw then mvp_sx else false.
+(** Run 37: the switch of the lifted inner occurrence in the compiler (a
+    constant, read only at [mvp_sw]). *)
+Definition mvp_lsw : bool := if mvp_sw then mvp_lx else false.
+
+Lemma mvp_lsw_sw : mvp_lsw = true -> mvp_sw = true.
+Proof. rewrite /mvp_lsw. by case: mvp_sw. Qed.
+Lemma mvp_lsw_off : mvp_lx = false -> mvp_lsw = false.
+Proof. rewrite /mvp_lsw. move=> ->. by case: mvp_sw. Qed.
 
 End KX.
 

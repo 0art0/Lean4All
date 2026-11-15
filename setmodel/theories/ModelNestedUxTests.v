@@ -533,4 +533,27 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof.
     vm_cast_no_check (@eq_refl _ [(false, false, false); (false, false, false); (false, false, false)]).
   Qed.
+  (** Run 37 (D1, recogniser only): the lifted inner occurrence
+      [up_pair2 (Up (ubox k1_u))] (a lift over an inner occurrence, the
+      shape of the [prod]/[sigT] field of the real block under the mask
+      [[true;true]]) is an occurrence ([mvp_iocc]) behind the tenth switch
+      [mvp_lx] only.  Pairs: (run 36 live instance, the instance with
+      [mvp_lx] on).  The live gate does not set [mvp_lx] yet (the compiler
+      and the gate class are not committed). *)
+  Definition r37_occ (X : term) := tInd (mkInd r30_pair2_name 0) [] [X].
+  Definition r37_R (X : term) :=
+    (NestedMvpIContainer.mvp_iocc (hxf := NestedMvpIContainer.mvp_hkcusxwnop_on (cf := config.prop_checker_flags)) r30_env nm_source (r37_occ X),
+     NestedMvpIContainer.mvp_iocc (hxf := NestedMvpIContainer.mvp_hkcusxwnopl_on (cf := config.prop_checker_flags)) r30_env nm_source (r37_occ X)).
+  Definition r37_ubox X := tInd (mkInd r30_ubox_name 0) [] [X].
+  Definition r37_bad := tProd nm_name Sort.type1 Sort.type1 k1_u k1_u.
+
+  Example r37_up_inner_recognised :
+    map r37_R [tUp Sort.type1 e4_type2 (r37_ubox k1_u); tUp Sort.type1 e4_type2 (k1_up k1_u)] = [(false, true); (true, true)].
+  Proof. vm_compute. reflexivity. Qed.
+
+  (** Neighbours refused at both: a lift over a product mentioning the
+      block, and a lift over a container whose argument is not a key. *)
+  Example r37_up_inner_neighbours_refused :
+    map r37_R [tUp Sort.type1 e4_type2 r37_bad; tUp Sort.type1 e4_type2 (r37_ubox r37_bad)] = [(false, false); (false, false)].
+  Proof. vm_compute. reflexivity. Qed.
 End ModelNestedUxTests.

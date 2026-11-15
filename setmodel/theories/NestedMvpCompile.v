@@ -143,7 +143,7 @@ Proof.
   move=> /andP [hne /andP [/andP [/andP [/andP [hc _] _] _] _]].
   rewrite /mvp_iocc hne hl hb hc hi /= -hn Nat.add_0_r Nat.eqb_refl firstn_all skipn_all /= andb_true_r.
   move/andP: eu => [ek eu].
-  rewrite /mvp_key_args_ok ek eu /mvp_keys_up hno /=. apply/orP; right. apply/orP; right.
+  apply (mvp_key_args_ok_up _ _ _ ek eu). rewrite /mvp_keys_up hno /=.
   apply forallb_forall => x hx. move: (proj1 (forallb_forall _ _) ha x hx).
   move=> /orP [/orP [h1|h1]|h1].
   - by rewrite h1 !orb_true_r.
