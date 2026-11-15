@@ -126,6 +126,9 @@ Fixpoint mvp_container_fields_ok (C target : kername) (w n : nat) (q : nat) (T :
 Section Occurrence.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
   (k : mvp_key) (cmd : mutual_inductive_body).
+(* Run 30 (S2): the certificate is the one of the compiler without lifted
+   reference fields. *)
+Context (hssw : NestedMvpIContainer.mvp_ssw = false).
 Let o := #|md.(ind_bodies)|.
 Let mt := mvp_compile Σ kn target md.
 Let u := mvp_instance md.
@@ -182,7 +185,7 @@ Proof.
     cbn in hsp. apply Nat.ltb_lt in hsp. cbn [nested_field_target]. rewrite app_nil_r mvp_capfree_key_sort.
     rewrite (classify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX _]. now rewrite hX.
-  - rewrite /mvp_fix_red hnob /mvp_ftcert hft ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
+  - rewrite hssw mvp_fix_red_b_false /mvp_fix_red hnob /mvp_ftcert hft ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
     rewrite (classify_spine_fixed target o) //.
     { apply mvp_spine_below_subst; [now rewrite forallb_rev|].
       by rewrite PCUICNestedPositivitySyntax.PCUICPositivityPreservation.no_ind_occ_subst_instance. }
@@ -233,7 +236,7 @@ Proof.
   induction bc.(ind_ctors) as [|c cs IHc]; [reflexivity|]. cbn [forallb map nested_ctors_certb].
   move/andP=> [hf hcs] /andP [_ hcis]. rewrite IHc // andb_true_r.
   cbn [nested_declaration_constructor mvp_copy_constructor cstr_args fst snd].
-  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_capfree_sorts_ok (mvp_capfree_noup _ _)) ?mvp_capfree_key_sort.
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ hssw mvp_capfree_sorts_ok (mvp_capfree_noup _ _)) ?mvp_capfree_key_sort.
   rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
@@ -259,7 +262,8 @@ Definition mvp_key_certb Σ (target : kername) md (k : mvp_key) : bool :=
 Definition mvp_occurrences_okb Σ kn target md : bool :=
   forallb (mvp_key_certb Σ target md) (mvp_keys Σ kn target md).
 
-Theorem mvp_compile_copies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false -> mvp_occurrences_okb Σ kn target md ->
+Theorem mvp_compile_copies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false ->
+  NestedMvpIContainer.mvp_ssw = false -> mvp_occurrences_okb Σ kn target md ->
   mvp_copy_okb Σ kn target md -> mvp_deps_okb Σ kn target md ->
   forall k, In k (mvp_keys Σ kn target md) ->
   forall cmd, mvp_container Σ k = Some cmd -> mvp_index_free cmd ->
@@ -268,10 +272,10 @@ Theorem mvp_compile_copies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = 
     nested_copy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
       (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 k.1.2 = true.
 Proof.
-  intros hcx hok hcopy hdeps k hk cmd hc hfree hcfree hnob. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb hc.
+  intros hcx hssw hok hcopy hdeps k hk cmd hc hfree hcfree hnob. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_key_certb hc.
   move/andP=> [hargs hcok].
   have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcx hcopy hdeps hk hc.
-  exact (mvp_compile_copy_certb Σ kn target md k cmd hargs hfree hcaps hnob hk hc hcok hcfree).
+  exact (mvp_compile_copy_certb Σ kn target md k cmd hssw hargs hfree hcaps hnob hk hc hcok hcfree).
 Qed.
 (** ** G5: the indexed certificate of the compiled copies *)
 
@@ -363,6 +367,9 @@ Fixpoint mvp_icontainer_fields_ok (C target : kername) (w n : nat) (uv : Instanc
 Section IOccurrence.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body)
   (k : mvp_key) (cmd : mutual_inductive_body).
+(* Run 30 (S2): the certificate is the one of the compiler without lifted
+   reference fields. *)
+Context (hssw : NestedMvpIContainer.mvp_ssw = false).
 Let o := #|md.(ind_bodies)|.
 Let mt := mvp_compile Σ kn target md.
 Let u := mvp_instance md.
@@ -411,7 +418,7 @@ Proof.
     rewrite (iclassify_canonical_pi target) /mvp_target_selection //; [apply/Nat.leb_le; lia|by destruct s2; try discriminate|].
     rewrite (copy b hsp) !eqb_refl /=. cbn in hw. move/andP: hw=> [hX hB]. rewrite hX /nested_idx_certb eqb_refl /= andb_true_r.
     move: hB => /forallb_forall hB. apply forallb_forall. intros x hx. apply hB. apply in_or_app. now right.
-  - rewrite /mvp_fix_red /mvp_ftcert hft. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
+  - rewrite hssw mvp_fix_red_b_false /mvp_fix_red /mvp_ftcert hft. destruct (mvp_beta target (subst (List.rev k.2) q tc@[k.1.2])) as [t'|] eqn:eb.
     + destruct (hbg t' eq_refl) as [hok hsp']. rewrite ?mvp_view_c_target ?mvp_view_c_target_o mvp_view_of_term_target.
       rewrite (iclassify_spine_fixed target o) //.
       rewrite hw /nested_spec_term hok eb eqb_refl /=. apply orb_true_r.
@@ -479,7 +486,7 @@ Proof.
   cbn [nested_declaration_constructor mvp_copy_constructor cstr_args cstr_indices fst snd].
   have hnu : mvp_fields_noupb target k 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))) = true.
   { rewrite mvp_fields_noupb_inst. eapply mvp_beta_fieldsb_closed_noup. exact (hbf c (or_introl eq_refl)). }
-  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ mvp_icapfree_sorts_ok hnu) ?mvp_icapfree_key_sort.
+  rewrite (mvp_copy_sorts_id _ _ _ _ _ _ _ _ _ hssw mvp_icapfree_sorts_ok hnu) ?mvp_icapfree_key_sort.
   rewrite hcaps. cbn [nested_parameters_prepend length].
   rewrite mvp_inst_sorts_rev'.
   rewrite List.rev_involutive.
@@ -502,19 +509,20 @@ Definition mvp_ikey_certb Σ (target : kername) md (k : mvp_key) : bool :=
 Definition mvp_ioccurrences_okb Σ kn target md : bool :=
   forallb (mvp_ikey_certb Σ target md) (mvp_keys Σ kn target md).
 
-Theorem mvp_compile_icopies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false -> mvp_ioccurrences_okb Σ kn target md ->
+Theorem mvp_compile_icopies_certb Σ kn target md : NestedMvpIContainer.mvp_cx = false ->
+  NestedMvpIContainer.mvp_ssw = false -> mvp_ioccurrences_okb Σ kn target md ->
   mvp_copy_okb Σ kn target md -> mvp_deps_okb Σ kn target md ->
   forall k, In k (mvp_keys Σ kn target md) ->
   exists cmd, mvp_container Σ k = Some cmd /\
     nested_icopy_certb k.1.1 cmd (fun _ => true) target (mvp_compile Σ kn target md)
       (mvp_target_selection md) (mvp_copy_indices Σ kn target md k cmd) k.2 k.1.2 = true.
 Proof.
-  intros hcx hok hcopy hdeps k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_ikey_certb.
+  intros hcx hssw hok hcopy hdeps k hk. move: hok => /forallb_forall /(_ k hk). rewrite /mvp_ikey_certb.
   destruct (mvp_container Σ k) as [cmd|] eqn:hc; [|discriminate]. move/andP=> [hargs hcok].
   exists cmd. split; [reflexivity|].
   destruct (proj1 (proj1 (mvp_copy_okb_spec Σ kn target md) hcopy) k cmd hk hc) as (_ & _ & _ & _ & _ & _ & hbk).
   have hcaps := mvp_copy_okb_key_caps_nil Σ kn target md k cmd hcx hcopy hdeps hk hc.
-  exact (mvp_compile_icopy_certb Σ kn target md k cmd hargs hcaps hk hc hcok hbk).
+  exact (mvp_compile_icopy_certb Σ kn target md k cmd hssw hargs hcaps hk hc hcok hbk).
 Qed.
 (** The indexed check splits into the old occurrence certificate (derived
     from typing, [mvp_occurrences_okb_typed]) and the count / result index

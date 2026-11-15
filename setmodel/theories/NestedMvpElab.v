@@ -168,6 +168,15 @@ Fixpoint mvp_elab_coerce (t : term) (T : option term) (E : term) {struct t} : te
       else if mvp_strip_up T0 == mvp_strip_up E then t
       else match T0, E with
            | tSort b, tSort a => if b == a then t else tUp b a t
+           (* run 35: a type used at a lifted sort (the expected type is a
+              sort under lifts, e.g. the instance [Up (Type a)] of a type
+              parameter of a constant): the type is lifted to that sort and
+              read at the lifted sort by [type_Raise]. *)
+           | tSort b, tUp _ _ E0 =>
+             match mvp_strip_up E0 with
+             | tSort a => tUp b a t
+             | _ => t
+             end
            (* run 23 (ruling 2): an arity used at its lift along [arity_up] *)
            | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
              match arity_concl E with
@@ -417,6 +426,11 @@ Proof.
         else if mvp_strip_up T0 == mvp_strip_up E then t0
         else match T0, E with
              | tSort b, tSort a => if b == a then t0 else tUp b a t0
+             | tSort b, tUp _ _ E0 =>
+               match mvp_strip_up E0 with
+               | tSort a => tUp b a t0
+               | _ => t0
+               end
              | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
                match arity_concl E with
                | Some a => if arity_up T0 a == E then tUpA T0 a t0 else t0
@@ -431,6 +445,7 @@ Proof.
     destruct (mvp_strip_up T0 == mvp_strip_up E); [reflexivity|].
     destruct T0; try reflexivity; destruct E; try reflexivity.
     - now destruct (_ == _).
+    - now destruct (mvp_strip_up _).
     - destruct (arity_concl _); [|reflexivity]. now destruct (_ == _). }
   induction t; intros T E; try exact (hd _ T E).
   destruct E; try exact (hd _ T _).

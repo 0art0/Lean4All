@@ -10,6 +10,12 @@ From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests
    every lift ([mvp_orc_none]), i.e. at the gate as it was before E2. *)
 #[local] Existing Instance NestedMvpInfer.mvp_orc_none.
 #[local] Existing Instance NestedMvpInfer.mvp_up_none_sound.
+(* Run 36: the gate reads the checker flags (switch [mvp_px], decision P).
+   The test files that import this one evaluate it at the default flags
+   [sprop_checker_flags] ([use_sprop = true], so [mvp_px] is off and the gate
+   is the run 35 one on these inputs); a test that needs the other value
+   passes [prop_checker_flags] explicitly. *)
+#[export] Existing Instance config.sprop_checker_flags.
 Definition nmc_env := [(nm_target, InductiveDecl nmd_parameter_block)].
 Definition nmc_out := mvp_compile nmc_env nm_source nmb_target guard_tree_block.
 (** Since G2 the copy fields are read at the key instance ([subst_instance

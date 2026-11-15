@@ -297,6 +297,10 @@ Context (nok : list term -> term -> term -> bool)
     nok D t t' = true -> interp g' wt γ t ≡ interp g' wt γ t').
 
 Definition tau_spec q (t : term) : term := subst (List.rev key) q (subst_instance uc t).
+(** Run 30 (S2): a lift is interpreted as its body, so a copy field may be
+    the key-specialised container field with its outer lifts removed. *)
+Lemma interp_mvp_strip_up g0 v0 γ t : interp g0 v0 γ (NestedMvpIContainer.mvp_strip_up t) = interp g0 v0 γ t.
+Proof. induction t in γ |- *; try reflexivity. exact (IHt γ). Qed.
 Definition tau_idx_certb q (ic it : list term) : bool :=
  forallb (tau_free tg (q + cmd.(ind_npars))) ic && (it == mvp_cap_args m q ++ map (tau_spec q) ic).
 (** G7c-2a: [fd] lists the domain entries of the earlier container fields
@@ -310,7 +314,8 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
       (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-       (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt)
+       (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
+      (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)))
  | _, _ => false
  end.
 Fixpoint tau_ifields_certb (fd : list term) q (Tc Tt : context) (ic it : list term) : bool :=
@@ -407,10 +412,13 @@ Qed.
 Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
  (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
-  (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt = true ->
+  (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
+ (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)) = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
 Proof.
- intros rel fl fi h. have mem := tau_dom_mem fd q R Ec Et rel fl fi.
+ intros rel fl fi h.
+ apply orb_prop in h as [h|hs]; [|apply eqb_eq in hs; subst tt; rewrite interp_mvp_strip_up; reflexivity].
+ have mem := tau_dom_mem fd q R Ec Et rel fl fi.
  assert (hpe : forall i, tau_mix q Ec Et (#|fd ++ List.rev capTs| + i) ≡ penv gt wt mt Bs i).
  { intros i. rewrite length_app List.length_rev capTs_length fl. unfold tau_mix.
    destruct (Nat.ltb_spec (q + m + i) q); [lia|]. exact (tau_ienv_shift q R Ec Et rel i). }

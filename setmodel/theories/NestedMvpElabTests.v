@@ -216,8 +216,11 @@ Example el_cb_facts :
   = (true, 0, 1, 0, true, true, false).
 Proof. vm_compute. reflexivity. Qed.
 
-(** The same on the environment of the native typing block: 9358 lifts
-    with the bodies (2776 in the types), none from a sort to itself (9250
+(** The same on the environment of the native typing block: 9359 lifts
+    with the bodies (2776 in the types), none from a sort to itself (9358
+    before run 35, whose one new lift is [unit] at the lifted sort
+    instance of the type parameter of [option_default] in the body of
+    [lift_sorting]; 9250
     and 2765 before run 25, which enters [match] branches and lifts lambda
     domains; 7808
     and 2515 before the rebase on cumulative inductives, on 891
@@ -228,7 +231,7 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, true, 2776, 9358, 0, true).
+  = (true, true, 2776, 9359, 0, true).
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The gate on elaborated blocks *)

@@ -262,7 +262,7 @@ Let gs := nested_step g0 kn tg mt #|md.(ind_bodies)|.
 Context (wft : wf Σt) (modeled : realized_env_model Σt gt) (ne : kn <> tg) (ftg : fresh_global tg rest)
   (sht : forall sel, iblock_shape mt sel)
   (transfer : mvp_transfer_okb rest kn tg md)
-  (hcx : NestedMvpIContainer.mvp_cx = false)
+  (hcx : NestedMvpIContainer.mvp_cx = false) (hssw : NestedMvpIContainer.mvp_ssw = false)
   (copy : mvp_copy_okb rest kn tg md)
   (deps : mvp_deps_okb rest kn tg md)
   (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
@@ -349,7 +349,7 @@ Proof.
   have hcmd : mvp_container rest (C, ui, k2) = Some cdecl by rw /mvp_container /= hlk.
   have hocc : mvp_ioccurrences_okb rest kn tg md.
   { move: transfer => /andP [/andP [h1 _] h2]. exact (mvp_ioccurrences_okb_of (hxf:=hxf) _ _ _ _ h1 h2). }
-  destruct (mvp_compile_icopies_certb hftnil rest kn tg md hcx hocc copy deps _ hin) as (cmd & hc & cert).
+  destruct (mvp_compile_icopies_certb hftnil rest kn tg md hcx hssw hocc copy deps _ hin) as (cmd & hc & cert).
   rw hcmd in hc. injection hc as <-.
   destruct (proj1 (proj1 (mvp_copy_okb_spec rest kn tg md) copy) _ _ hin hcmd) as (cu & hargs & _).
   cbn [fst snd] in cert, hargs.

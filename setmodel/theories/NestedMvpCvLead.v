@@ -335,4 +335,64 @@ Proof.
   rewrite /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply (mvp_copy_ix_cvb_mono cv1 cv2 hcv).
 Qed.
 
+(** Run 32 (N4): the index context of a copy, with the lift-aware level
+    test.  [mvp_copy_ix_wb w] is [mvp_copy_ix_cvb], and when the switch [w]
+    is set (the callers pass [mvp_wx]) one more alternative: the
+    instantiated index context [mvp_key_indices k bc] checked up to
+    conversion as in the third alternative of [mvp_copy_ix_cvb], its types
+    passing the level test with the lift and application cases
+    ([mvp_levels_wb], against the levels [L] of the mode) instead of
+    [mvp_ufreeb].  Example: the index [list (Up (def term))] of the
+    container [All] at a lifted parameter. *)
+Definition mvp_copy_ix_wb (w : bool) (cv : context -> Sort.t -> term -> term -> bool) (ue : option LevelSet.t)
+  (Σ : global_declarations) (k : mvp_key) (bc : one_inductive_body) : bool :=
+  if mvp_copy_ix_cvb cv ue Σ k bc then true
+  else if w then
+    match ue with
+    | Some L =>
+      if forallb (fun d => mvp_levels_wb L d.(decl_type)) (mvp_key_indices k bc)
+      then mvp_ctx_check_cv (lookup_global Σ) mvp_poly_inst cv [] (mvp_key_indices k bc)
+      else false
+    | None => false
+    end
+  else false.
+
+Definition mvp_copy_indices_wb (w : bool) (cv : context -> Sort.t -> term -> term -> bool) (ue : option LevelSet.t)
+  (Σ : global_declarations) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  forallb (mvp_copy_ix_wb w cv ue Σ k) cmd.(ind_bodies).
+
+Lemma mvp_copy_ix_wb_off cv ue Σ k bc : mvp_copy_ix_wb false cv ue Σ k bc = mvp_copy_ix_cvb cv ue Σ k bc.
+Proof. rewrite /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc); reflexivity. Qed.
+
+Lemma mvp_copy_indices_wb_off cv ue Σ k cmd :
+  mvp_copy_indices_wb false cv ue Σ k cmd = mvp_copy_indices_cvb cv ue Σ k cmd.
+Proof.
+  rewrite /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_ext. intros bc. apply mvp_copy_ix_wb_off.
+Qed.
+
+Lemma mvp_copy_ix_wb_of_cvb w cv ue Σ k bc : mvp_copy_ix_cvb cv ue Σ k bc -> mvp_copy_ix_wb w cv ue Σ k bc.
+Proof. rewrite /mvp_copy_ix_wb. intros ->. reflexivity. Qed.
+
+Lemma mvp_copy_indices_wb_of_cvb w cv ue Σ k cmd :
+  mvp_copy_indices_cvb cv ue Σ k cmd -> mvp_copy_indices_wb w cv ue Σ k cmd.
+Proof.
+  rewrite /mvp_copy_indices_wb /mvp_copy_indices_cvb. apply forallb_impl => bc _. apply mvp_copy_ix_wb_of_cvb.
+Qed.
+
+Lemma mvp_copy_indices_wb_spec w cv ue Σ k cmd : mvp_copy_indices_wb w cv ue Σ k cmd ->
+  forall b0 bc, nth_error cmd.(ind_bodies) b0 = Some bc -> mvp_copy_ix_wb w cv ue Σ k bc.
+Proof. move=> /forallb_forall h b0 bc hb. exact (h bc (nth_error_In _ _ hb)). Qed.
+
+(** The two ways [mvp_copy_ix_wb] holds. *)
+Lemma mvp_copy_ix_wb_inv w cv ue Σ k bc : mvp_copy_ix_wb w cv ue Σ k bc ->
+  (mvp_copy_ix_cvb cv ue Σ k bc = true) +
+  (∑ L, (ue = Some L) × (mvp_copy_ix_cvb cv ue Σ k bc = false) ×
+        (forallb (fun d => mvp_levels_wb L d.(decl_type)) (mvp_key_indices k bc) = true) ×
+        (mvp_ctx_check_cv (lookup_global Σ) mvp_poly_inst cv [] (mvp_key_indices k bc) = true)).
+Proof.
+  rewrite /mvp_copy_ix_wb. destruct (mvp_copy_ix_cvb cv ue Σ k bc) eqn:e; [intros _; left; reflexivity|].
+  destruct w; [|discriminate]. destruct ue as [L|]; [|discriminate].
+  destruct (forallb _ _) eqn:hl; [|discriminate]. intros hc. right. exists L. repeat split; assumption.
+Qed.
+
 End WithOrc1.

@@ -664,10 +664,10 @@ Qed.
     run 19 / run 20 arms) have [mvp_kx = false], so every gate defined
     before run 21 keeps exactly its acceptance; only the run 21 arm passes
     [mvp_hkx_on]. *)
-Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool }.
-#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false |}.
-Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false |}.
-Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false |}.
+Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool ; mvp_ux : bool ; mvp_sx : bool ; mvp_wx : bool ; mvp_nx : bool ; mvp_ox : bool ; mvp_px : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
 (** Run 26 (coordinator ruling 1, C3): a third switch [mvp_cx], read by the
     compiler ([mvp_lam_capb], [mvp_ref_idx_x], the lambda arm of
     [mvp_inner_caps]) and by the lambda copy-reference check
@@ -676,7 +676,96 @@ Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx :
     that variable as an index (binder type: the lambda's closed domain).
     Every earlier instance has [mvp_cx = false]; only the run 26 arm passes
     [mvp_hkcx_on]. *)
-Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true |}.
+Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+(** Run 28 (coordinator ruling 2, S2): a fourth switch [mvp_ux]: at
+    [mvp_ux] a container key argument may be a direct block occurrence
+    under (possibly stacked) explicit lifts [tUp s s' X], read by the
+    recogniser, the compiler and the copy gate.  Every earlier instance has
+    [mvp_ux = false]; only the run 28 arm passes [mvp_hkcux_on]. *)
+Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+(** Run 30 (S2): a fifth switch [mvp_sx], read only through [mvp_ssw]
+    below (so only together with [mvp_kx] and [mvp_ux]): at [mvp_ssw] a
+    fixed copy field whose key-specialised type is a lifted reference to the
+    target ([tUp .. (tInd target ..)]) is compiled at the body of the lift,
+    and a container argument may be such a lifted reference.  Every earlier
+    instance, [mvp_hkcux_on] included, has [mvp_sx = false], so the run 29
+    arm is unchanged; only the run 30 arm passes [mvp_hkcusx_on]. *)
+Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+(** Run 32 (D4, N4, N1): a sixth switch [mvp_wx], read only by checks
+    (never by the compiler): at [mvp_wx] the capture telescopes of the
+    occurrences of a key are compared up to the binder name
+    ([mvp_binder_eqwb], NestedMvpCompile.v), a capture binder type and a key
+    index type may be accepted by the lift-aware level test and inference
+    ([mvp_cap_binder_wb], [mvp_copy_ix_wb]), and the level set of the level
+    tests also reads the constructor argument telescopes ([mvp_levels_w]).
+    Each new alternative is written [if old then true else if mvp_wx then
+    new else false], so every earlier instance, [mvp_hkcusx_on] included,
+    has [mvp_wx = false] and runs its previous checks; only the run 32 arm
+    passes [mvp_hkcusxw_on]. *)
+Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := false ; mvp_ox := false ; mvp_px := false |}.
+(** Run 33 (N4 at the argument side; reserved for N2): a seventh switch
+    [mvp_nx].  In run 33 it is read only by checks (never by the compiler):
+    at [mvp_nx] the type of a DEPENDENT container parameter, instantiated at
+    the earlier key arguments, may be accepted by the lift-aware level test
+    and the application-aware inference ([mvp_dtype_wb], NestedMvpTarget.v)
+    when the run 32 test ([mvp_dtype_okb]) refuses it.  The new alternative
+    is written [if old then true else if mvp_nx then new else false], so
+    every earlier instance, [mvp_hkcusxw_on] included, has [mvp_nx = false]
+    and runs its previous checks; only the run 33 arm passes
+    [mvp_hkcusxwn_on]. *)
+Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := false ; mvp_px := false |}.
+(** Run 35 (S2 leaf with index arguments; reserved for N3): an eighth
+    switch [mvp_ox].  In run 35 it is read only by one check (never by the
+    compiler): at [mvp_ox] a container argument that is a lifted direct
+    occurrence of the target ([mvp_s2_arg_mb], NestedMvpTarget.v) may have
+    index arguments outside the fragment of the plain inference; they are
+    then checked by the lift-aware level test and the conversion-aware
+    instance check at the copy-side oracle ([mvp_clam0_ib]).  The new
+    alternative is written [if old then true else if mvp_ox then new else
+    false], so every earlier instance, [mvp_hkcusxwn_on] included, has
+    [mvp_ox = false] and runs its previous checks; only the run 35 arms
+    pass [mvp_hkcusxwno_on]. *)
+Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := true ; mvp_px := false |}.
+
+(** Run 35: a flag record with its eighth switch set.  Used only in
+    statements (monotonicity of the checks in [mvp_ox], NestedMvpTarget.v
+    and ModelNestedEnv.v): [mvp_hkcusxwn_on] is [mvp_ox_set false
+    mvp_hkcusxwn_on] and [mvp_hkcusxwno_on] is [mvp_ox_set true
+    mvp_hkcusxwn_on], both by conversion. *)
+Definition mvp_ox_set (o : bool) (h : mvp_hxf) : mvp_hxf :=
+  {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := o ; mvp_px := @mvp_px h |}.
+
+(** Run 36 (decision P): the ninth switch [mvp_px].  It is read only by
+    the open argument class of [NestedMvpTarget] ([mvp_arg_capb], through
+    the flag-free dispatcher [mvp_open_arg_wb]): at [mvp_px] a sort [Prop]
+    may occur in an open key argument, in its parameter type and in the
+    capture types.  Every instance above has [mvp_px = false].  The live
+    gate of ModelNestedEnv.v sets it to [negb use_sprop], i.e. it reads
+    the checker flag [use_sprop]; the soundness proofs only use
+    [mvp_px_sound] below, which holds there by construction.  [mvp_px_set]
+    changes only that switch. *)
+Definition mvp_px_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
+  {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := b |}.
+
+(** The switch [mvp_px] is on only when the sort [Prop] is well formed,
+    i.e. when the checker flag [use_sprop] is off.  A class, so that it is
+    found from the section contexts and at the concrete records. *)
+Class mvp_px_sound {cf : checker_flags} (h : mvp_hxf) : Prop :=
+  mvp_px_ok : @mvp_px h = true -> use_sprop = false.
+
+#[global] Instance mvp_px_sound_ox {cf : checker_flags} o h {hs : mvp_px_sound h} : mvp_px_sound (mvp_ox_set o h) := hs.
+#[global] Instance mvp_px_sound_neg {cf : checker_flags} h : mvp_px_sound (mvp_px_set (negb use_sprop) h).
+Proof. rewrite /mvp_px_sound /=. destruct use_sprop; [discriminate|reflexivity]. Qed.
+#[global] Hint Extern 3 (@mvp_px_sound _ _) => (intro; discriminate) : typeclass_instances.
+
+(** Run 36: the live instance, [mvp_hkcusxwno_on] with [mvp_px] set to
+    [negb use_sprop] (the sort [Prop] in a container argument is accepted
+    exactly when the checker flags make it well formed). *)
+Definition mvp_hkcusxwnop_on {cf : checker_flags} : mvp_hxf := mvp_px_set (negb use_sprop) mvp_hkcusxwno_on.
+#[global] Instance mvp_px_sound_hkcusxwnop {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnop_on :=
+  mvp_px_sound_neg mvp_hkcusxwno_on.
 
 (** Run 21: the key arguments of an occurrence that mentions the block,
     each one recognised by [mvp_key_arg_x] or free of the block (possibly
@@ -684,11 +773,70 @@ Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx 
 Definition mvp_keys_open (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
   negb (forallb (no_ind_occ kn) l) && forallb (fun a => mvp_key_arg_x Σ kn a || no_ind_occ kn a) l.
 
+(** Run 29 (coordinator rulings 1 and (b), S2/S3): the widened recogniser,
+    kept in NEW flag-free constants ([_u]) so that no earlier constant reads
+    the switch [mvp_ux].  [mvp_up_direct]: a direct block occurrence under at
+    least one explicit lift [tUp s s' X] (stacked lifts allowed; the model
+    reads a lift as its body, soundness through the FAS rules [type_Up] /
+    [type_Raise] only).  [mvp_ux_arg]: such a lifted occurrence, or an
+    argument free of the block (possibly open, e.g. mentioning a lambda
+    variable or an earlier field; typed by the copy gate like any key
+    argument).  [mvp_inner_occ_u] is [mvp_inner_occ] whose arguments may also
+    be [mvp_ux_arg]s.  The compiler reads these only through the dispatchers
+    [mvp_inner_occ_h] / [mvp_lam_inner_occ_h] below (at [mvp_kx && mvp_ux]),
+    and the occurrence recogniser [mvp_iocc] through [mvp_keys_up]. *)
+Definition mvp_up_direct (kn : kername) (a : term) : bool := negb (mvp_noup a) && direct_occ kn (mvp_strip_up a).
+Definition mvp_ux_arg (kn : kername) (a : term) : bool := mvp_up_direct kn a || no_ind_occ kn a.
+
+Fixpoint mvp_inner_occ_u (Σ : global_declarations) (kn : kername) (a : term) {struct a} : bool :=
+  match a with
+  | tInd ind _ args =>
+    negb (ind.(inductive_mind) == kn) &&
+    match lookup_global Σ ind.(inductive_mind) with
+    | Some (InductiveDecl cdecl) =>
+      match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
+      | Some idecl =>
+        mvp_icontainer cdecl && is_nil idecl.(ind_indices) && (#|args| =? cdecl.(ind_npars)) &&
+        forallb (fun x => mvp_ux_arg kn x || mvp_key_arg kn x || (mvp_inner_occ_u Σ kn x ||
+          match x with
+          | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && mvp_inner_occ_u Σ kn t
+          | _ => false
+          end)) args &&
+        negb (forallb (no_ind_occ kn) args)
+      | None => false
+      end
+    | _ => false
+    end
+  | _ => false
+  end.
+
+Definition mvp_lam_inner_occ_u (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  match a with
+  | tLambda _ _ _ A _ t => no_ind_occ kn A && closedn 0 A && mvp_inner_occ_u Σ kn t
+  | _ => false
+  end.
+
+Definition mvp_inner_x_u (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  mvp_inner_occ_u Σ kn a || mvp_lam_inner_occ_u Σ kn a.
+
+(** Run 29 (S2/S3): a key list read under [mvp_kx && mvp_ux] by
+    [mvp_key_args_ok]: it mentions the block and each argument is a key
+    argument, a widened inner occurrence or an [mvp_ux_arg]. *)
+Definition mvp_keys_up (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
+  negb (forallb (no_ind_occ kn) l) &&
+  forallb (fun a => mvp_key_arg_x Σ kn a || mvp_inner_x_u Σ kn a || mvp_ux_arg kn a) l.
+
 Section KX.
 Context {hxf : mvp_hxf}.
 
+(** Run 29: under [mvp_kx && mvp_ux] also an [mvp_keys_up] list (the
+    disjunct is [false] at every earlier instance).  It sits under an
+    explicit [if mvp_ux] and not [mvp_ux && _]: [vm_compute] is
+    call-by-value, so an [andb] argument would be evaluated at every call
+    whatever the switch (measured in run 29: +30% on the test file); with
+    the [if], the switch off does exactly the earlier work. *)
 Definition mvp_key_args_ok (Σ : global_declarations) (kn : kername) (l : list term) : bool :=
-  forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && mvp_keys_open Σ kn l).
+  forallb (mvp_key_arg_x Σ kn) l || (mvp_kx && (mvp_keys_open Σ kn l || (if mvp_ux then mvp_keys_up Σ kn l else false))).
 
 Lemma mvp_key_args_ok_of Σ kn l : forallb (mvp_key_arg_x Σ kn) l = true -> mvp_key_args_ok Σ kn l = true.
 Proof. rewrite /mvp_key_args_ok. by move=> ->. Qed.
@@ -892,9 +1040,10 @@ Proof.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
   move=> /andP [/andP [h12 hk] hidx] h1. rewrite h12 hidx andb_true_r /= in h1.
   split; [|by eexists _, _, _].
-  move: hk => /orP [hk|/andP [_ /andP [hno _]]].
-  2:{ apply negbTE. apply/negP => /= /andP [_ h]. move/negP: hno; apply.
-      move: h. rewrite -{1}(firstn_skipn (ind_npars cdecl) args) forallb_app. by move/andP=> [-> _]. }
+  move: hk => /orP [hk|/andP [_ /orP [/andP [hno _]|hu]]].
+  3: move: hu; destruct mvp_ux; [move=> /andP [hno _]|discriminate].
+  2,3: apply negbTE; apply/negP => /= /andP [_ h]; move/negP: hno; apply;
+      move: h; rewrite -{1}(firstn_skipn (ind_npars cdecl) args) forallb_app; by move/andP=> [-> _].
   cbn. have h := mvp_key_args_x_not Σ kn _ hk h1.
   rewrite -(firstn_skipn (ind_npars cdecl) args) forallb_app h /=. by rewrite andb_false_r.
 Qed.
@@ -1070,4 +1219,33 @@ Qed.
 Lemma nested_occ_iocc Σ kn t : nested_occ Σ kn t -> mvp_iocc Σ kn t.
 Proof. intros h. exact (mvp_iocc_of_r9 _ _ _ (nested_occ_iocc_r9 _ _ _ h)). Qed.
 
+(** Run 29 (S2/S3, coordinator decision (b)): the dispatchers read by the
+    compiler in place of [mvp_inner_occ] / [mvp_lam_inner_occ].  With
+    [mvp_kx && mvp_ux = false] (every instance but [mvp_hkcux_on]) they
+    reduce to the old recognisers by evaluating the switch only, so texts
+    at two such flag records compare without unfolding a recogniser. *)
+(** Run 29: the switch of the widened recogniser (a constant, so that
+    [_ && _] patterns in proofs about the compiler do not see it). *)
+Definition mvp_sw : bool := mvp_kx && mvp_ux.
+(** Run 30: the switch of S2 (lifted references in copy fields), a constant
+    for the same reason; an explicit [if], [mvp_sx] is read only at
+    [mvp_sw]. *)
+Definition mvp_ssw : bool := if mvp_sw then mvp_sx else false.
+
 End KX.
+
+Definition mvp_inner_occ_b (b : bool) (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  if b then mvp_inner_occ_u Σ kn a else mvp_inner_occ Σ kn a.
+Definition mvp_lam_inner_occ_b (b : bool) (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  if b then mvp_lam_inner_occ_u Σ kn a else mvp_lam_inner_occ Σ kn a.
+Definition mvp_inner_x_b (b : bool) (Σ : global_declarations) (kn : kername) (a : term) : bool :=
+  mvp_inner_occ_b b Σ kn a || mvp_lam_inner_occ_b b Σ kn a.
+
+(** The switch is an explicit boolean argument [mvp_kx && mvp_ux] at every
+    use (abbreviations below, through the small constant [mvp_sw]), never a flag record: two texts at flag records
+    with the switch off compare by evaluating that boolean only (run 29
+    diagnosis: a recogniser constant taking the record forced the unifier to
+    unfold it at every occurrence when comparing texts at two records). *)
+Notation mvp_inner_occ_h := (mvp_inner_occ_b mvp_sw).
+Notation mvp_lam_inner_occ_h := (mvp_lam_inner_occ_b mvp_sw).
+Notation mvp_inner_x_h := (mvp_inner_x_b mvp_sw).

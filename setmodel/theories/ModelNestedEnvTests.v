@@ -3476,7 +3476,9 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     /\ mvp_copies_validb pbox_env nm_source r9_tg r10_C2 = true
     /\ E.TauCorr.tau_block_okb r9_tg (r9_compile r10_C2) = true.
   Proof. repeat split; vm_compute; reflexivity. Qed.
-  Example r10_captures_refused : r10_verdicts r10_C3 = (false, false, false).
+  (** Run 27: [r10_C3] is accepted by the run 27 C3 arm of the [_n] gate
+      only (third component); the plain and [_x] gates still refuse it. *)
+  Example r10_captures_refused : r10_verdicts r10_C3 = (false, false, true).
   Proof. repeat split; vm_compute; reflexivity. Qed.
   (** Run 11 stage 1 (C1): an inner occurrence may take an open block-free
       argument (an earlier field, [rel_occ_arg]) or a lambda over a direct
@@ -3558,8 +3560,65 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Proof. vm_compute. reflexivity. Qed.
   Example r26_C3_args_off : r26_args_capb NestedMvpIContainer.mvp_hkx_on r10_C3 = false.
   Proof. vm_compute. reflexivity. Qed.
-  Example r26_C3_beta_refused : r26_copy_capb NestedMvpIContainer.mvp_hkcx_on r10_C3 = false.
+  (** Run 27: the β-reduct check accepts the index pointing at the earlier
+      field [n : nat] ([mvp_beta_lccopyb]: the binder's type [nat] is
+      closed, block-free and equal to the expected index type), so the copy
+      gate accepts [r10_C3] under [mvp_hkcx_on]; at [mvp_hkx_on] it is
+      still refused. *)
+  Example r27_C3_copy_cx : r26_copy_capb NestedMvpIContainer.mvp_hkcx_on r10_C3 = true.
   Proof. vm_compute. reflexivity. Qed.
+  Example r27_C3_copy_off : r26_copy_capb NestedMvpIContainer.mvp_hkx_on r10_C3 = false.
+  Proof. vm_compute. reflexivity. Qed.
+  (** Run 27, S1: [r10_C3] =
+      [node (b : pbox (fun k => list (T k))) : T 1] is accepted by the
+      [_n] gate through its third alternative, the C3 arm at
+      [mvp_hkcx_on] ([mvp_nested_fc_okb]); the run 25 gate (frozen as
+      [mvp_env_okb_n_r25], whose arms run at [mvp_cx = false]) refuses it,
+      so the switch-off neighbour is that gate.
+      Also accepted (same arm): [fun k => list (T (S k))]; the inner key
+      [T (S k)] is abstracted over the captured variable [k], so the copy
+      reference passes [k] itself (index [tRel 0], binder [k : nat]) and
+      the β-reduct index is the earlier field [n : nat] as for [r10_C3].
+      Refused neighbours:
+      - the capture goes under two lambdas
+        ([pbox (fun k => pbox (fun j => list (T k)))]: index [tRel 1],
+        only the innermost variable [tRel 0] is admitted);
+      - the index type differs from the binder type: [lbox] =
+        [lbox (P : list nat -> Type0) := lb (l : list nat) (p : P l)] and
+        [node (b : lbox (fun k : list nat => list (T k)))] (the binder
+        [k : list nat] is used at the index type [nat]; the source is
+        ill-typed, the gate must refuse it).
+      [r10_C3a] (no inner container) keeps its verdicts. *)
+  Definition r27_lbox_name : kername := (MPfile [], "lbox").
+  Definition r27_lnat := cvc_list nmc_nat.
+  Definition r27_lbox_param := {| nb_name := nm_name; nb_sort := Sort.type1;
+    nb_type := tProd nm_name Sort.type0 Sort.type1 r27_lnat (tSort Sort.type0) |}.
+  Definition r27_lbox_view :=
+   {| nbv_name := "lbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+      nbv_elimination := IntoAny; nbv_relevance := Relevant;
+      nbv_constructors := [("lb", ncv_argument nm_name Sort.type0 Sort.type0 (nfv_constant r27_lnat)
+        (ncv_argument nm_name Sort.type0 Sort.type0
+          (nfv_constant (tApp nm_name Sort.type0 Sort.type1 r27_lnat (tSort Sort.type0) (tRel 1) (tRel 0)))
+          (ncv_result [tRel 2])))] |}.
+  Definition r27_lbox_block := nested_declaration_block r27_lbox_name Monomorphic_ctx [r27_lbox_param] [r27_lbox_view] [].
+  Definition r27_env := (r27_lbox_name, InductiveDecl r27_lbox_block) :: r10_env.
+  Definition r27_n md := mvp_env_okb_n [] ((nm_source, InductiveDecl md) :: r10_env).
+  Definition r27_n_r25 md := mvp_env_okb_n_r25 [] ((nm_source, InductiveDecl md) :: r10_env).
+  Definition r27_C3_blk lam := kidx_block (idx_arg (nfv_constant lam) (ncv_result [idx_succ idx_zero])).
+  Definition r27_C3_succ := r27_C3_blk (kidx_pbox (r9_lam (cvc_list (kidx_at (idx_succ (tRel 0)))))).
+  Definition r27_C3_two := r27_C3_blk (kidx_pbox (r9_lam (kidx_pbox (r9_lam (cvc_list (kidx_at (tRel 1))))))).
+  Definition r27_C3_ty := r27_C3_blk (tInd (mkInd r27_lbox_name 0) []
+    [tLambda nm_name Sort.type0 Sort.type1 r27_lnat (tSort Sort.type0) (cvc_list (kidx_at (tRel 0)))]).
+  Example r27_C3_accepted : r27_n r10_C3 = true /\ r27_n_r25 r10_C3 = false
+    /\ mvp_nested_fc_okb [] r10_env nm_source r10_C3 = true
+    /\ r10_verdicts r27_C3_succ = (false, false, true) /\ r27_n_r25 r27_C3_succ = false.
+  Proof. repeat split; vm_compute; reflexivity. Qed.
+  Example r27_C3_neighbours_refused :
+    r10_verdicts r27_C3_two = (false, false, false)
+    /\ mvp_env_okb_n [] ((nm_source, InductiveDecl r27_C3_ty) :: r27_env) = false
+    /\ mvp_env_okb_x ((nm_source, InductiveDecl r27_C3_ty) :: r27_env) = false
+    /\ r10_verdicts r10_C3a = (true, true, true).
+  Proof. repeat split; vm_compute; reflexivity. Qed.
 
 
   (** ** Run 12 (D): dependent containers.  A key argument is checked

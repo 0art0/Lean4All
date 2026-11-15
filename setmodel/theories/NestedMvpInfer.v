@@ -1337,6 +1337,174 @@ Proof.
     rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
 Qed.
 
+(** Run 32 (N4): the level test with the lift and the application cases.
+    It is the level test [mvp_levels_okb] with two more term formers: a
+    lift [tUp s s' A] (both sorts and the body are tested; that [s <= s']
+    is not the business of this test, the inference checks it) and an
+    annotated application.  It does not read the oracle.  It is used with
+    the application-aware inference [mvp_infer_app], which types both. *)
+Fixpoint mvp_levels_wb (L : LevelSet.t) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_okb L s
+  | tProd _ s1 s2 A B => mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_wb L A && mvp_levels_wb L B
+  | tApp _ s1 s2 A B f a =>
+    mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_wb L A && mvp_levels_wb L B &&
+    mvp_levels_wb L f && mvp_levels_wb L a
+  | tConst _ u => forallb (mvp_univ_okb L) u
+  | tInd _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_wb L) args
+  | tConstruct _ _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_wb L) args
+  | tUp s s' A => mvp_sort_okb L s && mvp_sort_okb L s' && mvp_levels_wb L A
+  | _ => false
+  end.
+
+Lemma mvp_levels_wb_wf {cf : checker_flags} (Σ : global_env_ext) L t :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_levels_wb L t -> wf_universes Σ t.
+Proof.
+  intros hL. have hu := fun u => mvp_univ_okb_wf Σ L u hL.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (mvp_sort_okb_wf Σ L s hL).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+      (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
+  - intros h. solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [/andP [h1 h2] h3].
+    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+Qed.
+
+(** The old level test is a particular case. *)
+Lemma mvp_levels_wb_of_okb L t : mvp_levels_okb L t -> mvp_levels_wb L t.
+Proof.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity; try (intros h; exact h).
+  - move=> /andP [/andP [/andP [-> ->] h3] h4]. rewrite (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [-> ha]. cbn. solve_all.
+  - move=> /andP [-> ha]. cbn. solve_all.
+Qed.
+
+(** Run 35 (N3): the level test of an open key argument.  It is
+    [mvp_levels_wb] with one more case, a lambda (both sorts, the domain,
+    the codomain and the body are tested).  It does not read the oracle.
+    It is used only by the open argument class [mvp_open_arg_ib] of
+    [NestedMvpTarget].  (The sort [Prop] is still refused, as by
+    [mvp_sort_okb]: its well-formedness depends on the checker flag
+    [use_sprop], which the gate does not read.) *)
+Fixpoint mvp_levels_xb (L : LevelSet.t) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_okb L s
+  | tProd _ s1 s2 A B => mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_xb L A && mvp_levels_xb L B
+  | tLambda _ s1 s2 A B b =>
+    mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_xb L A && mvp_levels_xb L B && mvp_levels_xb L b
+  | tApp _ s1 s2 A B f a =>
+    mvp_sort_okb L s1 && mvp_sort_okb L s2 && mvp_levels_xb L A && mvp_levels_xb L B &&
+    mvp_levels_xb L f && mvp_levels_xb L a
+  | tConst _ u => forallb (mvp_univ_okb L) u
+  | tInd _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_xb L) args
+  | tConstruct _ _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_xb L) args
+  | tUp s s' A => mvp_sort_okb L s && mvp_sort_okb L s' && mvp_levels_xb L A
+  | _ => false
+  end.
+
+Lemma mvp_levels_xb_wf {cf : checker_flags} (Σ : global_env_ext) L t :
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_levels_xb L t -> wf_universes Σ t.
+Proof.
+  intros hL. have hu := fun u => mvp_univ_okb_wf Σ L u hL.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (mvp_sort_okb_wf Σ L s hL).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
+      (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5). reflexivity.
+  - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+      (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
+  - intros h. solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [/andP [h1 h2] h3].
+    rewrite /wf_universes /= -/(wf_universes Σ t) (mvp_sort_okb_wf Σ L _ hL h1) (mvp_sort_okb_wf Σ L _ hL h2) (IHt h3). reflexivity.
+Qed.
+
+(** Run 36 (decision P): the level test of an open key argument that also
+    accepts the sort [Prop].  The sort test is [mvp_sort_okb] first; only
+    when it refuses is a [Prop] accepted.  The sort [Prop] is well formed
+    exactly when the checker flag [use_sprop] is off ([on_sortb]), so the
+    soundness lemma [mvp_levels_pb_wf] takes that as a premise.  Read only
+    by [mvp_open_arg_pb] of [NestedMvpTarget], behind the switch [mvp_px],
+    which the live gate sets to [negb use_sprop]. *)
+Definition mvp_sort_pb (L : LevelSet.t) (s : sort) : bool :=
+  if mvp_sort_okb L s then true else match s with sProp => true | _ => false end.
+
+Fixpoint mvp_levels_pb (L : LevelSet.t) (t : term) : bool :=
+  match t with
+  | tRel _ => true
+  | tSort s => mvp_sort_pb L s
+  | tProd _ s1 s2 A B => mvp_sort_pb L s1 && mvp_sort_pb L s2 && mvp_levels_pb L A && mvp_levels_pb L B
+  | tLambda _ s1 s2 A B b =>
+    mvp_sort_pb L s1 && mvp_sort_pb L s2 && mvp_levels_pb L A && mvp_levels_pb L B && mvp_levels_pb L b
+  | tApp _ s1 s2 A B f a =>
+    mvp_sort_pb L s1 && mvp_sort_pb L s2 && mvp_levels_pb L A && mvp_levels_pb L B &&
+    mvp_levels_pb L f && mvp_levels_pb L a
+  | tConst _ u => forallb (mvp_univ_okb L) u
+  | tInd _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_pb L) args
+  | tConstruct _ _ u args => forallb (mvp_univ_okb L) u && forallb (mvp_levels_pb L) args
+  | tUp s s' A => mvp_sort_pb L s && mvp_sort_pb L s' && mvp_levels_pb L A
+  | _ => false
+  end.
+
+Lemma mvp_sort_pb_wf {cf : checker_flags} (Σ : global_env_ext) L s : use_sprop = false ->
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_sort_pb L s -> on_sortb (wf_universeb Σ) s.
+Proof.
+  intros hsp hL. rewrite /mvp_sort_pb. destruct (mvp_sort_okb L s) eqn:e.
+  - intros _. exact (mvp_sort_okb_wf Σ L s hL e).
+  - destruct s; cbn; try discriminate. rewrite hsp. reflexivity.
+Qed.
+
+Lemma mvp_levels_pb_wf {cf : checker_flags} (Σ : global_env_ext) L t : use_sprop = false ->
+  LevelSet.Subset L (global_ext_levels Σ) -> mvp_levels_pb L t -> wf_universes Σ t.
+Proof.
+  intros hsp hL. have hu := fun u => mvp_univ_okb_wf Σ L u hL.
+  have hs := fun s => mvp_sort_pb_wf Σ L s hsp hL.
+  induction t using term_forall_list_ind; cbn; try discriminate; try reflexivity.
+  - exact (hs s).
+  - move=> /andP [/andP [/andP [h1 h2] h3] h4].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4). reflexivity.
+  - move=> /andP [/andP [/andP [/andP [h1 h2] h3] h4] h5].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3)
+      (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4) (IHt3 h5). reflexivity.
+  - move=> /andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6].
+    rewrite /wf_universes /= -/(wf_universes Σ t1) -/(wf_universes Σ t2) -/(wf_universes Σ t3) -/(wf_universes Σ t4)
+      (hs _ h1) (hs _ h2) (IHt1 h3) (IHt2 h4) (IHt3 h5) (IHt4 h6). reflexivity.
+  - intros h. solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [hi ha]. apply/andP; split; solve_all.
+  - move=> /andP [/andP [h1 h2] h3].
+    rewrite /wf_universes /= -/(wf_universes Σ t) (hs _ h1) (hs _ h2) (IHt h3). reflexivity.
+Qed.
+
+(** Run 36 (P): the two level tests of the open class as one premise:
+    the old one, or (only when the switch [b] is on, and [b] implies
+    [use_sprop = false]) the one that accepts [Prop]. *)
+Lemma mvp_levels_xpb_wf {cf : checker_flags} (Σ : global_env_ext) L (b : bool) (hb : b = true -> use_sprop = false)
+    a T (Γ : list context_decl) :
+  LevelSet.Subset L (global_ext_levels Σ) ->
+  ((mvp_levels_xb L a /\ mvp_levels_xb L T /\ forallb (fun d => mvp_levels_xb L d.(decl_type)) Γ) \/
+   (b = true /\ mvp_levels_pb L a /\ mvp_levels_pb L T /\ forallb (fun d => mvp_levels_pb L d.(decl_type)) Γ)) ->
+  wf_universes Σ a /\ wf_universes Σ T /\ forallb (fun d => wf_universes Σ d.(decl_type)) Γ.
+Proof.
+  intros hL [(h1 & h2 & h3)|(eb & h1 & h2 & h3)].
+  - split; [exact (mvp_levels_xb_wf Σ L a hL h1)|]. split; [exact (mvp_levels_xb_wf Σ L T hL h2)|].
+    apply forallb_forall. intros d hd. exact (mvp_levels_xb_wf Σ L _ hL (proj1 (forallb_forall _ _) h3 d hd)).
+  - have hs := hb eb.
+    split; [exact (mvp_levels_pb_wf Σ L a hs hL h1)|]. split; [exact (mvp_levels_pb_wf Σ L T hs hL h2)|].
+    apply forallb_forall. intros d hd. exact (mvp_levels_pb_wf Σ L _ hs hL (proj1 (forallb_forall _ _) h3 d hd)).
+Qed.
+
 (** Soundness of the closed inference with lifts, in the form its users need:
     monomorphic instances, the level test for the universes. *)
 Lemma mvp_check_up_sound {cf : checker_flags} {gc : GuardChecker} {orc : mvp_orc} (Σ : global_env_ext)
