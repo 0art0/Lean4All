@@ -1127,3 +1127,146 @@ pipeline test` (zero runtime failures), 447734 native-arithmetic differential
 checks, 32 focused mutual controls and 347 exact batch/fused streaming
 comparisons. The independently checked ten affected modules and the
 191-reference assumptions audit also pass without added assumptions.
+
+## Native literals with recursive conversion
+
+Ordinary declaration checking keeps the recursive structural-argument-first and height-scheduled conversion frontend. A driver may provide an optional raw-term comparison probe. Arithmetic drivers first select supported syntax and validate/evaluate it with the frozen completed reference backend; the probe returns `None` on unsupported or declined cases, and ordinary conversion continues through the existing recursive frontend. The same hook runs at recursive ordinary requests, so arithmetic below binders is covered. The reference conversion worker never reads this probe.
+
+The source capability contract proves every successful probe answer agrees with that reference worker and proves probe readiness for common-type values and type codes. Completed and staged drivers provide a trivial `None` probe. Arithmetic capabilities derive these laws from checked context/typing witnesses, existing numerical certificates, and the unchanged reference body; there is no separate trusted arithmetic oracle.
+
+Compact unequal native literals are rejected before untyped predecessor expansion, after the existing proof-irrelevance precedence. Recursive speculation bypasses such pairs. Operational tests cover adjacent 4097-bit literals with zero recursive queries and the actual arithmetic driver falling back to shared-head congruence without exposing the head.
+
+The pipeline harness requires consistent verdicts and process exit codes, and validates the verdict/exit status of accepted-output rechecks before comparing bytes. Its default test target includes the general importer suite, including huge and malformed numeric literals. Raw cast environment fixtures and concrete typed-PCUIC lifted-field proofs are deliberately separate: erased annotations alone cannot distinguish two identical raw inputs.
+
+The existing GMP extraction realization remains trusted, and fast-path growth guards are not a global time or memory budget. Termination/productivity checking and the open normalization/injectivity metatheory are unaffected by this integration.
+
+## Primitive string payloads and checked Lean strings (2026-11-15)
+
+Started from the other agent's updated `fully-annotated-syntax` commit
+`2c52623c889d84eeba1c441a5e11e013d531b153`, preserving its recursive
+comparison and certified arithmetic routing. The importer reuses the existing
+`PrimString.string` carrier, rejects capacity truncation and noncanonical UTF-8,
+and proves valid scalar decoding and exact source-byte re-encoding. No new
+kernel literal, primitive registration, extraction override or model case is
+introduced.
+
+Production string translation emits ordinary `Char.ofNatAux`/`String.ofList`
+values with checked scalar/bound constants. A local dependent identity compares
+actual projected bytes, mapped by a native list fixpoint to `List Nat`, against
+the decoded payload. Wrapper inspection rejects SProp data and extra relevant
+fields; validity proofs remain opaque. False helper implementations cannot
+silently change bytes: regression controls reject their false claims and accept
+their genuine zero/empty behavior. Closed reconstructed comparison witnesses
+are cached only in an empty universe environment, with checked serialization
+keys; key equality implies exact proposition equality. Generated constants have
+bodies and computed definition heights.
+
+Added independently checked numeral wrappers, size/scalar candidates and open
+projection equations, together with worker arithmetic composition. Names and
+record-field guesses only propose candidates; exact reconstruction, actual
+inference and frozen reference conversion authorize each shortcut. The actual
+Bool function and metadata are validated before a Boolean-head proposal is
+used. Its conversion-to-constructor result yields an actual reduction and the
+original reference head graph under the existing normalization/injectivity
+contracts. Selected local execution is refined back to that graph in both
+soundness and completeness; lazy speculation defers to selected heads. The
+ordinary conversion probe and its reference contract are preserved.
+
+The fused reader remains proved equal to batch import. Successful ordinary
+canonicalization proves string-freedom, preserving the existing admissible
+ordinary round-trip theorem. General Lean string read-back is not claimed;
+checked output remains in the existing primitive-free model/export fragment.
+
+The unmodified Lean 4.34.0 `Lean.Compiler.LCNF.Basic` closure now passes public
+checking and raw replay, including its nested mutual block and parser strings.
+Fixture SHA256:
+`ecf4d25d29a3b3a9b5f583f3e53121f525d3c8f79198a8678f8bd16a8a9e0166`.
+This does not establish acceptance of the complete CSLib umbrella export.
+
+Known performance limits are retained explicitly as opt-in
+`R4A_STRING_STRESS=1` cases. Mixed three/four-byte Unicode reached a 300-second
+limit, and unequal String-record equality (`"Lean"` versus `"Leam"`) reached
+180 seconds. These are timeouts, not accepted or rejected verdicts. The default
+negative source-equation test rejects an incorrect exported UTF-8 byte list;
+regular tests also cover constructor equality, two-byte UTF-8, NUL, malformed
+UTF-8 and forged character/byte/string helpers. Codec proof tests cover all
+scalar boundaries and one-to-four-byte decoding.
+
+Validation completed at this checkpoint: normal checker/export executable
+builds; all eight numeral-wrapper and eighteen default string controls,
+including accepted-output replay; thirty-eight independent kernel checks; and
+a 229-reference assumptions audit with no additional assumptions. Full pipeline
+regressions are recorded below once complete.
+
+Final validation: the complete pipeline runtime phase reported zero failures,
+including 1001 bytestring samples, 447734 arithmetic differential checks, eight
+checked-numeral controls, eighteen string import/replay controls, and the
+existing arithmetic, mutual-import, worker and entry regressions. The streaming
+phase initially exceeded its old 120-second budget on the genuine String
+fixture with explanation enabled (which rechecks the input). A fixture-specific
+300-second budget preserves every expected result; the full streaming rerun
+passed all 355 cases with exact verdict/diagnostic/output equality. All 38
+independent kernel checks and the 229-reference no-added-assumptions audit pass.
+
+A fresh bounded check of the unchanged pinned full CSLib export
+(2,422,584,798 bytes) reached 600 seconds under a 24-GiB address-space cap,
+without stdout or a checker verdict. This is a resource limit, not acceptance
+or rejection. Evidence is retained in
+`/home/rocq4lean/cslib-string-import-20261115/result.json`. The smaller original
+LCNF closure is accepted and replayed; full CSLib acceptance remains unproved.
+
+## String routing and applied addition dictionaries (2026-11-15)
+
+Selected WHNF requests now try metadata-only, argument-only congruence before
+head execution. A declined comparison retains the certified selected executor.
+Compact native-literal disequality is checked before consulting the selector,
+including for an arbitrary driver. Recursive probe soundness and definedness
+retain their existing theorem headers and hypotheses.
+
+The UTF-8 encoder's applied `HAdd.hAdd` dictionary was declining the old
+addition function inference after its division and remainder checks succeeded.
+`TemplateNatAdditionFrameValidation` uses the existing certified, cast-aware
+binary-function inference before checking the same frozen open addition
+equations. Both arithmetic and worker evaluators use this validator. Numerical
+hints still require independent typing and equation checks; the constructor
+bridge and actual byte certificate are unchanged. The helper's soundness and
+totality are kernel proved. The six-target audit of the probe/addition contracts, combined proposal and
+concrete source contract prints the same 33 primitive assumption names and types as the reference checker
+(accounting for the printer's `ListDef.list_compare` qualification).
+
+The genuine `StringRouting` Lean export exercises a shared body recursing over
+`2^128`, conversion under a binder, and ordinary fallback for unequal arguments.
+The default string suite now also includes mixed three/four-byte constructor
+and byte equations, a false final-byte equation, and scalar boundaries through
+U+10FFFF, with raw replay of every accepted output. Streaming differential
+controls include both the mixed-width and shared-head fixtures. The standalone
+string harness raises its soft stack limit to the existing hard limit
+(unlimited here); its per-process timeout remains 120 seconds.
+
+With fresh Rocq extraction, independent public-checker measurements accept a
+single three-byte character in 6.885 seconds, a four-byte character in 7.988
+seconds, mixed `λ∃∀🎉` in 16.862 seconds, and scalar boundaries in 23.782 seconds.
+All four had exceeded 120 seconds before the addition fix. Unequal whole-String
+record equality (`"Lean"`/`"Leam"`) still reaches that limit and remains optional;
+it is separate from the now-default negative UTF-8 byte-equation controls.
+These changes do not establish full CSLib acceptance or general string source
+read-back, and retain the existing guard, GMP and metatheory boundaries.
+
+Named `UInt8.toNat` wrappers could leave a projection over an already exposed
+constructor after candidate unfolding. Structural record cleanup now exposes
+the open modulo candidate; the existing reference equation checker still
+validates it. The genuine mixed-string byte equation accepts in 33.357 seconds.
+Transparent source aliases are flattened only to their actual cached bodies
+using the importer's existing symbol map; no per-declaration environment index
+is added. This requires relevance, an empty universe instance, and a closed
+context (monomorphic or empty polymorphic). `StringRouting` also exercises a
+transitive alias.
+
+The default mixed constructor equation uses actual `Char.ofNatAux` and checked
+validity proofs, as the original two-byte fixture does. Its full genuine export
+accepts in 42.658 seconds before the final alias-import rebuild. The original
+fixture using ordinary character literals is preserved unchanged as
+`StringCharacterStress.ndjson`: `Char.ofNat` reduction remains a separate
+120-second performance limit, alongside unequal whole-String equality, in the
+opt-in stress suite. Bare Unicode import and the source UTF-8 byte equation do
+not require that ordinary-character-literal path.

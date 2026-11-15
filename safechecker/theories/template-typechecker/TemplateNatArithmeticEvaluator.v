@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateNatAdditionFrameValidation.
+From MetaRocq.SafeChecker Require Import TemplateConversion.
 (* Distributed under the terms of the MIT license. *)
 (** Reification is structural in the input syntax. Operation-name hints only
     choose a law validator; they never authorize computation by themselves. *)
@@ -6,11 +8,13 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatLiteralInference.
-From MetaRocq.SafeChecker Require Import TemplateNatArithmeticValidation TemplateNatMultiplicationValidation TemplateNatPowerValidation TemplateNatPredecessorValidation TemplateNatSubtractionValidation TemplateNatShiftLeftValidation TemplateDirectCheck.
+From MetaRocq.SafeChecker Require Import TemplateNatCheckedNumeral TemplateNatArithmeticValidation TemplateNatMultiplicationValidation TemplateNatPowerValidation TemplateNatPredecessorValidation TemplateNatSubtractionValidation TemplateNatShiftLeftValidation TemplateDirectCheck.
 From Partial Require Import Partial Util.
 
 Inductive arithmetic_expression :=
 | arithmetic_literal (ind : inductive) (value : NatLit.natlit)
+| arithmetic_checked_literal (ind : inductive) (value : NatLit.natlit) (raw : Ast.term)
+| arithmetic_size_literal (raw : Ast.term)
 | arithmetic_addition (function : Ast.term) (lhs rhs : arithmetic_expression)
 | arithmetic_multiplication (function : Ast.term) (lhs rhs : arithmetic_expression)
 | arithmetic_power (function : Ast.term) (lhs rhs : arithmetic_expression)
@@ -19,6 +23,8 @@ Inductive arithmetic_expression :=
 Fixpoint arithmetic_expression_raw expression : Ast.term :=
  match expression with
  | arithmetic_literal ind value => Ast.tNat ind value
+ | arithmetic_checked_literal _ _ raw => raw
+ | arithmetic_size_literal raw => raw
  | arithmetic_addition function lhs rhs | arithmetic_multiplication function lhs rhs | arithmetic_power function lhs rhs | arithmetic_subtraction function lhs rhs | arithmetic_shift_left function lhs rhs =>
    arithmetic_raw_call function (arithmetic_expression_raw lhs) (arithmetic_expression_raw rhs)
  end.
@@ -101,11 +107,101 @@ Fixpoint arithmetic_predecessor_dependency (declarations : Ast.Env.global_declar
  | _ :: rest => arithmetic_predecessor_dependency rest
  end.
 
-Fixpoint arithmetic_parse (raw : Ast.term) : option arithmetic_expression :=
+Definition arithmetic_numeral_hint function :=
+ match function with
+ | Ast.tConst key _ => String.prefix "OfNat.ofNat@" key.2 ||
+   String.prefix "[""OfNat"",""ofNat""]@" key.2
+ | _ => false end.
+(** Names select size candidates; [arithmetic_checked_numeral] independently
+    verifies the actual constant and its value against the frozen checker. *)
+Definition arithmetic_size_hint (key : kername) :=
+ existsb (fun family =>
+  String.prefix (family ^ ".size@") key.2 ||
+  String.prefix ("[""" ^ family ^ """,""size""]@") key.2)
+  ["UInt8";"UInt16";"UInt32";"UInt64";"USize"].
+Fixpoint arithmetic_byte_constant (raw : Ast.term) : option kername :=
  match raw with
+ | Ast.tProj _ value => arithmetic_byte_constant value
+ | Ast.tApp (Ast.tConst function_key _) arguments =>
+   if existsb (fun prefix => String.prefix prefix function_key.2)
+     ["[""Char"",""toNat""]@";"[""Char"",""val""]@";"[""UInt32"",""toNat""]@";
+      "[""BitVec"",""toNat""]@";"[""Fin"",""val""]@"] then
+     match find (fun candidate => match candidate with Some _ => true | None => false end)
+       (List.rev (map arithmetic_byte_constant arguments)) with
+     | Some candidate => candidate | None => None end
+   else None
+ | Ast.tConst key _ => match fst key with
+   | MPfile [module] => if String.eqb module "LeanDirectStringBytes" ||
+       String.eqb module "LeanDirectStringChars" then Some key else None
+   | _ => None end
+ | _ => None end.
+Definition arithmetic_byte_constant_value declarations key :=
+ match template_lookup declarations key with
+ | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_body) with
+   | Some (Ast.tApp _ [Ast.tApp _ [_;Ast.tApp _ [_;Ast.tNat ind n;_]]]) => Some (ind,n)
+   | Some (Ast.tApp _ [Ast.tNat ind n;_]) => Some (ind,n)
+   | _ => None end
+ | _ => None end.
+
+Definition arithmetic_size_candidate declarations raw :=
+ match arithmetic_byte_constant raw with
+ | Some key => arithmetic_byte_constant_value declarations key
+ | None => match raw with
+ | Ast.tConst key u =>
+   match template_lookup declarations key with
+   | Some (Ast.Env.ConstantDecl cb) =>
+     match cb.(Ast.Env.cst_body) with
+     | Some body =>
+       match subst_instance u body with
+       | Ast.tNat ind n => Some (ind,n)
+       | Ast.tApp f [_;Ast.tNat ind n;_] =>
+         if arithmetic_numeral_hint f then Some (ind,n) else None
+       | _ => None end
+     | None => None end
+   | _ => None end
+ | _ => None end end.
+
+(** Projection candidates are independently checked as Nat and against the
+    proposed literal. In particular, the character constructor name is advisory. *)
+Definition arithmetic_scalar_constructor_hint (key : kername) :=
+ String.prefix "[""Char"",""ofNatAux""]@" (snd key).
+Definition arithmetic_scalar_projection_hint (key : kername) :=
+ existsb (fun prefix => String.prefix prefix (snd key))
+ ["[""UInt32"",""toNat""]@";"[""BitVec"",""toNat""]@";
+  "[""Char"",""val""]@";"[""Fin"",""val""]@"].
+Definition arithmetic_scalar_numeral raw : option (inductive * NatLit.natlit) :=
+ match raw with
+ | Ast.tNat ind value => Some (ind,value)
+ | Ast.tApp function [_;Ast.tNat ind value;_] =>
+   if arithmetic_numeral_hint function then Some (ind,value) else None
+ | _ => None end.
+Fixpoint arithmetic_scalar_candidate (raw : Ast.term) : option (inductive * NatLit.natlit) :=
+ match raw with
+ | Ast.tProj _ value => arithmetic_scalar_candidate value
+ | Ast.tApp (Ast.tConst key _) arguments =>
+   if arithmetic_scalar_constructor_hint key then
+     match arguments with [value;_] => arithmetic_scalar_numeral value | _ => None end
+   else if arithmetic_scalar_projection_hint key then
+     match find (fun candidate => match candidate with Some _ => true | None => false end)
+       (List.rev (map arithmetic_scalar_candidate arguments)) with
+     | Some candidate => candidate | None => None end
+   else None
+ | _ => None end.
+
+Fixpoint arithmetic_parse (raw : Ast.term) : option arithmetic_expression :=
+ match arithmetic_byte_constant raw with
+ | Some _ => Some (arithmetic_size_literal raw)
+ | None => match arithmetic_scalar_candidate raw with
+ | Some (ind,value) => Some (arithmetic_checked_literal ind value raw)
+ | None => match raw with
  | Ast.tNat ind value => Some (arithmetic_literal ind value)
+ | Ast.tConst key _ => if arithmetic_size_hint key then Some (arithmetic_size_literal raw) else None
  | Ast.tApp function args =>
-   if arithmetic_addition_hint function || arithmetic_multiplication_hint function ||
+   if arithmetic_numeral_hint function then
+     match args with
+     | [_;Ast.tNat ind value;_] => Some (arithmetic_checked_literal ind value raw)
+     | _ => None end
+   else if arithmetic_addition_hint function || arithmetic_multiplication_hint function ||
       arithmetic_power_hint function || arithmetic_subtraction_hint function || arithmetic_shift_left_hint function then
    let arguments := map (fun arg => (arg,arithmetic_parse arg)) args in
    match rev arguments with
@@ -120,7 +216,7 @@ Fixpoint arithmetic_parse (raw : Ast.term) : option arithmetic_expression :=
    | _ => None
    end else None
  | _ => None
- end.
+ end end end.
 
 Definition arithmetic_reify raw :=
  match arithmetic_parse raw with
@@ -148,13 +244,22 @@ Fixpoint arithmetic_evaluate declarations universes valid_sort valid_instance ex
  | arithmetic_literal ind value =>
    p_ret (match template_nat_literal_type declarations ind with
     | Some _ => Some (ind,value) | None => None end)
+ | arithmetic_checked_literal ind value raw =>
+   direct_bind (arithmetic_checked_numeral declarations universes valid_sort valid_instance ind raw value)
+     (fun _ => p_ret (Some (ind,value)))
+ | arithmetic_size_literal raw =>
+   match arithmetic_size_candidate declarations raw with
+   | Some (ind,n) => direct_bind
+     (arithmetic_checked_numeral declarations universes valid_sort valid_instance ind raw n)
+     (fun _ => p_ret (Some (ind,n)))
+   | None => p_ret None end
  | arithmetic_addition function lhs rhs =>
    direct_bind (arithmetic_evaluate declarations universes valid_sort valid_instance lhs)
     (fun '(ind,a) =>
    direct_bind (arithmetic_evaluate declarations universes valid_sort valid_instance rhs)
     (fun '(ind',b) =>
    if arithmetic_same_family ind ind' then
-    direct_bind (arithmetic_validate_addition_term declarations universes valid_sort valid_instance ind function)
+    direct_bind (arithmetic_validate_addition_frame declarations universes valid_sort valid_instance ind function)
      (fun _ => p_ret (match NatLit.nat_op_checked NatLit.NatAdd a b with
        | Some (NatLit.RNat result) => Some (ind,result) | _ => None end))
    else p_ret None))
@@ -245,7 +350,7 @@ Theorem arithmetic_evaluate_sound expression : forall ind value,
  arithmetic_evaluate declarations (template_universes Σ) valid_sort valid_instance expression
     ↦ Some (ind,value) -> arithmetic_value_correct expression ind value.
 Proof.
- induction expression as [i n|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr]; intros ind value evaluated;
+ induction expression as [i n|i n raw|raw|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr]; intros ind value evaluated;
   cbn [arithmetic_evaluate] in evaluated.
  - destruct template_nat_literal_type eqn:accepted;
     apply arithmetic_validation_return_inv in evaluated; [|discriminate evaluated].
@@ -253,6 +358,20 @@ Proof.
    destruct (template_nat_literal_type_sound Σ wfΣ hNorm hInj declarations [] i n t translated
      localenv_nil accepted) as [[typed erased]].
    apply sq. exists (tNat i n). split; [now split|now apply conv_Refl].
+ - unfold direct_bind in evaluated.
+   destruct (arithmetic_validation_bind_inv _ _ _ evaluated) as [[checked|] [validated rest]];
+     [|apply arithmetic_validation_return_inv in rest;discriminate].
+   destruct checked. apply arithmetic_validation_return_inv in rest. injection rest as <- <-.
+   exact (arithmetic_checked_numeral_sound wfΣ hInj hHeads hNorm hComparison translated
+     valid_sort valid_instance sorts instances i raw n validated).
+ - destruct (arithmetic_size_candidate declarations raw) as [[i n]|] eqn:candidate;
+     [|apply arithmetic_validation_return_inv in evaluated;discriminate].
+   unfold direct_bind in evaluated.
+   destruct (arithmetic_validation_bind_inv _ _ _ evaluated) as [[checked|] [validated rest]];
+     [|apply arithmetic_validation_return_inv in rest;discriminate].
+   destruct checked. apply arithmetic_validation_return_inv in rest. injection rest as <- <-.
+   exact (arithmetic_checked_numeral_sound wfΣ hInj hHeads hNorm hComparison translated
+     valid_sort valid_instance sorts instances i raw n validated).
  - unfold direct_bind in evaluated.
    apply arithmetic_validation_bind_inv in evaluated.
    destruct evaluated as [[[i a]|] [left_run rest]];
@@ -276,7 +395,7 @@ Proof.
    destruct (literal_typed_metadata Σ [] (tNat i a) (tInd i [] []) (conv_typing wfΣ _ _ _ _ convertedl).2)
       as [md [[view found] member]].
    destruct i as [key index]; cbn in member; subst index.
-   destruct (arithmetic_full_addition_validation_sound wfΣ hInj hHeads hNorm hComparison
+   destruct (arithmetic_addition_frame_sound wfΣ hInj hHeads hNorm hComparison
      translated view found valid_sort valid_instance sorts instances
      function validated) as [[f [[typedf erasedf] laws]]].
    apply sq. exists (arithmetic_call key f tl tr). split.
@@ -466,8 +585,20 @@ Qed.
 Lemma arithmetic_evaluate_total expression :
  exists result, arithmetic_evaluate declarations (template_universes Σ) valid_sort valid_instance expression ↦ result.
 Proof.
- induction expression as [ind n|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]].
+ induction expression as [ind n|ind n raw|raw|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]|function lhs [left_result runleft] rhs [right_result runright]].
  - eexists. apply hasdef_ret.
+ - cbn [arithmetic_evaluate].
+   destruct (arithmetic_checked_numeral_total wfΣ hInj hHeads hNorm hComparison translated
+      valid_sort valid_instance sorts instances ind raw n) as [[ok|] run].
+   + eexists. eapply direct_bind_some;[exact run|apply hasdef_ret].
+   + exists None. now apply direct_bind_none.
+ - cbn [arithmetic_evaluate].
+   destruct (arithmetic_size_candidate declarations raw) as [[ind n]|];
+     [|eexists;apply hasdef_ret].
+   destruct (arithmetic_checked_numeral_total wfΣ hInj hHeads hNorm hComparison translated
+      valid_sort valid_instance sorts instances ind raw n) as [[ok|] run].
+   + eexists. eapply direct_bind_some;[exact run|apply hasdef_ret].
+   + exists None. now apply direct_bind_none.
  - cbn [arithmetic_evaluate]. destruct left_result as [[ind a]|].
    2: { exists None. now apply direct_bind_none. }
    destruct right_result as [[ind' b]|].
@@ -480,7 +611,7 @@ Proof.
    destruct (literal_typed_metadata Σ [] (tNat ind a) (tInd ind [] [])
      (conv_typing wfΣ _ _ _ _ converted).2) as [md [[view found] member]].
    destruct ind as [key member_index]; cbn in member; subst member_index.
-   destruct (arithmetic_full_addition_validation_total wfΣ hInj hHeads hNorm hComparison
+   destruct (arithmetic_addition_frame_total wfΣ hInj hHeads hNorm hComparison
      translated view found valid_sort valid_instance sorts instances function) as [checked runchecked].
    destruct checked as [[]|].
    + eexists. eapply direct_bind_some; [exact runleft|].

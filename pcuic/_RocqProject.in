@@ -51,6 +51,7 @@ theories/PCUICNatSubtraction.v
 theories/PCUICNatLiteralTypingTests.v
 theories/PCUICNatRegistrationTests.v
 theories/PCUICNatLiteralNodeTests.v
+theories/PCUICNatLiteralCheckedFieldTests.v
 theories/Syntax/PCUICNamelessDef.v
 theories/Syntax/PCUICOnFreeVars.v
 theories/Syntax/PCUICRenameDef.v

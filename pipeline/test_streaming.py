@@ -20,7 +20,7 @@ fixtures = sorted((HERE / 'fixtures' / 'lean').glob('*.ndjson')) + [crafted / (n
 count = 0
 with tempfile.TemporaryDirectory(prefix='rocq4all-stream-tests-') as tmp:
     tmp = Path(tmp)
-    def compare(label, data, flags=(), in_place=False):
+    def compare(label, data, flags=(), in_place=False, timeout=120):
         global count
         source = tmp / 'input.ndjson'
         source.write_bytes(data)
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='rocq4all-stream-tests-') as tmp:
             output.unlink(missing_ok=True)
             source.write_bytes(data)
             run = subprocess.run([str(HERE / name), *flags, str(source), str(output)],
-                                 capture_output=True, timeout=120)
+                                 capture_output=True, timeout=timeout)
             if in_place:
                 assert run.returncode == 0, (label, name, run.stderr)
             assert run.returncode in (0, 1, 2), (label, name, run.returncode, run.stderr)
@@ -45,9 +45,13 @@ with tempfile.TemporaryDirectory(prefix='rocq4all-stream-tests-') as tmp:
         compare(f'{fixture.name}:late-duplicate', data + data.splitlines(keepends=True)[1])
         compare(f'{fixture.name}:late-meta', data + data.splitlines(keepends=True)[0])
     mutual = HERE.parent / 'tools/lean-template-import/tests'
-    for name in ('MutualInductives', 'MutualNonrecursive', 'MutualBelow', 'MutualRecursorEquations', 'NestedMutual'):
+    for name in ('MutualInductives', 'MutualNonrecursive', 'MutualBelow', 'MutualRecursorEquations', 'NestedMutual', 'StringLiterals',
+                 'StringLiteralsStress', 'StringRouting'):
         data = (mutual / (name + '.ndjson')).read_bytes()
-        compare('mutual/' + name, data, ('--bisect', '--explain'))
+        # Explanation runs the checker again; keep the large genuine string
+        # fixture bounded without changing other regression budgets.
+        compare('mutual/' + name, data, ('--bisect', '--explain'),
+                timeout=300 if name == 'StringLiterals' else 120)
         compare('mutual/' + name + ':late-syntax-error', data + b'{"bad":\n')
         compare('mutual/' + name + ':late-duplicate', data + data.splitlines(keepends=True)[1])
         compare('mutual/' + name + ':late-meta', data + data.splitlines(keepends=True)[0])

@@ -228,14 +228,32 @@ Lemma untyped_step_sound (ob : untyped_soundness_obligations) q r :
  under (body q) r -> sound_request q r.
 Proof.
  destruct q as [[Γ t|Γ t|Γ A|Γ A s t u|Γ t u]|q|Γ t u|Γ t u]; cbn [body Untyped.step]; intro execution.
- - pose proof (derivation := split_import_graph (split_local (request_whnf Γ t)) _ _ execution). split; [exact derivation|].
+ - assert (derivation : graph split (split_local (request_whnf Γ t)) r).
+   { destruct (template_backend_execute_selected (split_local (request_whnf Γ t))).
+     - unfold returns_under in execution. depelim execution. depelim execution.
+       exact (@template_split_execute_graph _ _ backend _ h).
+     - exact (split_import_graph (split_local (request_whnf Γ t)) _ _ execution). } split; [exact derivation|].
    exact (ob.(obligation_whnf) Γ t r derivation).
- - pose proof (derivation := split_import_graph (split_local (request_infer Γ t)) _ _ execution). split; [exact derivation|].
+ - assert (derivation : graph split (split_local (request_infer Γ t)) r).
+   { destruct (template_backend_execute_selected (split_local (request_infer Γ t))).
+     - unfold returns_under in execution. depelim execution. depelim execution.
+       exact (@template_split_execute_graph _ _ backend _ h).
+     - exact (split_import_graph (split_local (request_infer Γ t)) _ _ execution). } split; [exact derivation|].
    exact (ob.(obligation_infer) Γ t r derivation).
- - pose proof (derivation := split_import_graph (split_local (request_sort Γ A)) _ _ execution). split; [exact derivation|].
+ - assert (derivation : graph split (split_local (request_sort Γ A)) r).
+   { destruct (template_backend_execute_selected (split_local (request_sort Γ A))).
+     - unfold returns_under in execution. depelim execution. depelim execution.
+       exact (@template_split_execute_graph _ _ backend _ h).
+     - exact (split_import_graph (split_local (request_sort Γ A)) _ _ execution). } split; [exact derivation|].
    exact (ob.(obligation_sort) Γ A r derivation).
- - exact (split_import_graph (split_local (request_compare Γ A s t u)) _ _ execution).
- - exact (split_import_graph (split_local (request_neutral Γ t u)) _ _ execution).
+ - destruct (template_backend_execute_selected (split_local (request_compare Γ A s t u))).
+   + unfold returns_under in execution. depelim execution. depelim execution.
+     exact (@template_split_execute_graph _ _ backend _ h).
+   + exact (split_import_graph (split_local (request_compare Γ A s t u)) _ _ execution).
+ - destruct (template_backend_execute_selected (split_local (request_neutral Γ t u))).
+   + unfold returns_under in execution. depelim execution. depelim execution.
+     exact (@template_split_execute_graph _ _ backend _ h).
+   + exact (split_import_graph (split_local (request_neutral Γ t u)) _ _ execution).
  - exact (split_import_graph q _ _ execution).
  - exact (ob.(obligation_conv) Γ t u r execution).
  - exact (ob.(obligation_neutral) Γ t u r execution).

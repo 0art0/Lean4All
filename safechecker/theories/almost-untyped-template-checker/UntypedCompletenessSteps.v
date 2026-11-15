@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionHeadRanks.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
@@ -282,6 +282,29 @@ Record untyped_head_obligations := {
 
 (** ** The value step *)
 
+(** Binary rejection rules out both ways operands can be related. Literal
+    codes cannot live at sorts; at chained types an erased join gives an
+    ordinary conversion, which contradicts typed literal injectivity. *)
+Lemma native_disjoint_unrelated Γ t u A B
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (comparable : lazy_delta_base_types Σ Γ A B)
+ (binary : template_native_disjoint (trans t) (trans u) = true) :
+ @untyped_related cf gc pc pst Σ Γ t u -> False.
+Proof.
+ intros [join|(k & k' & atSort & rest)].
+ - destruct comparable as [chain|(k & k' & [-> ->])].
+   + destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+       wfΣ hInj hHeads hNorm hComparison join left right chain) as [converted].
+     eapply (template_native_disjoint_not_convertible wfΣ hNorm hInj hHeads);
+       [exact left|exact (conv_typing wfΣ _ _ _ _ converted).2|exact binary|exact converted].
+   + assert (none : template_native_disjoint (trans t) (trans u) = false).
+     { eapply (template_native_disjoint_code_false wfΣ hNorm hInj). exact left. }
+     congruence.
+ - assert (none : template_native_disjoint (trans t) (trans u) = false).
+   { eapply (template_native_disjoint_code_false wfΣ hNorm hInj). exact atSort. }
+   congruence.
+Qed.
+
 Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (certL : C.deep_normal Σ Γ t n A nA s)
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
@@ -305,6 +328,12 @@ Proof.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. constructor. }
+ destruct (template_native_disjoint (trans t) (trans u)) eqn:binary.
+ { apply (progress_of_answer Γ t u A A' false left right comparable).
+   - unfold Untyped.conv_step. rewrite shortcut.
+     eapply graph_bind; [exact proofG|]. rewrite binary. constructor.
+   - intro related. exfalso.
+     exact (native_disjoint_unrelated Γ t u A A' left right comparable binary related). }
  assert (sprop' : Sort.is_sprop s' = false).
  { destruct comparable as [ch|(s0 & s0' & [-> ->])].
    - destruct (Sort.is_sprop s') eqn:isS'; [|reflexivity].
@@ -364,7 +393,7 @@ Proof.
  destruct (template_partial_shortcut (trans t') (trans t'0)) eqn:shortcut'.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
-   eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+   eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  (* A lifted head is a type, and so is the other: both are compared
@@ -398,7 +427,7 @@ Proof.
      (inr (kX; kY; (eq_refl, eq_refl))) ltac:(destruct kX; reflexivity)) as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    - unfold Untyped.conv_step. rewrite shortcut.
-     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'.
      rewrite <- (trans_lift_core t'), <- (trans_lift_core t'0). exact headG.
@@ -423,7 +452,7 @@ Proof.
      as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    + unfold Untyped.conv_step. rewrite shortcut.
-     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. exact headG.
    + intro rel.

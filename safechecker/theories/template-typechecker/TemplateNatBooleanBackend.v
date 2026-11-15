@@ -32,12 +32,13 @@ Definition arithmetic_boolean_proposal declarations universes valid_sort valid_i
    | _ => p_ret None end
    else p_ret None
  | _ => p_ret None end.
-Definition arithmetic_boolean_request_selected (q : template_split_request) :=
- match q with
- | split_compare _ _ _ _ _ _ lhs rhs =>
+Definition arithmetic_boolean_terms_selected lhs rhs :=
    match arithmetic_boolean_reify lhs,arithmetic_boolean_reify rhs with
    | Some lhs,Some rhs => arithmetic_boolean_is_call lhs || arithmetic_boolean_is_call rhs
-   | _,_ => false end
+   | _,_ => false end.
+Definition arithmetic_boolean_request_selected (q : template_split_request) :=
+ match q with
+ | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_boolean_terms_selected lhs rhs
  | _ => false end.
 Definition arithmetic_combined_proposal declarations universes valid_sort valid_instance q :=
  p_bind (arithmetic_compare_proposal declarations universes valid_sort valid_instance q) (fun result =>
@@ -45,8 +46,10 @@ Definition arithmetic_combined_proposal declarations universes valid_sort valid_
      arithmetic_boolean_proposal declarations universes valid_sort valid_instance q end).
 Definition arithmetic_combined_request_selected q :=
  arithmetic_request_selected q || arithmetic_boolean_request_selected q.
+Definition arithmetic_combined_terms_selected lhs rhs :=
+ arithmetic_terms_selected lhs rhs || arithmetic_boolean_terms_selected lhs rhs.
 Definition arithmetic_boolean_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_combined_proposal declarations universes valid_sort valid_instance)
-  arithmetic_combined_request_selected.
+  arithmetic_combined_request_selected arithmetic_combined_terms_selected.

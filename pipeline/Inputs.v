@@ -13,10 +13,12 @@
     The extraction command for the executable is here too, so that
     [checker.exe] does not link the test data. *)
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Common Require Import config Kernames Universes BasicAst.
+From MetaRocq.Common Require Import config Kernames Universes BasicAst NatRegistration.
 From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICNatRegistrationBridgeTests.
+From MetaRocq.PCUIC Require PCUICNatLiteralCheckedFieldTests.
+From MetaRocq.Template Require Import TemplateNatRegistration TemplateLiteralValidation.
 From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
 From MetaRocq.Pipeline Require Import Driver.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
@@ -115,6 +117,60 @@ Definition native_with (name : ident) (ty : Ast.term) (body : option Ast.term) :
 (** Native elimination and mixed constructor conversion are exercised through
     dependent result types, so acceptance cannot follow just from Nat typing. *)
 Definition native_nat (n : N) := Ast.tNat native_ind (NatLit.of_N n).
+(** A cast keeps the sorting obligation that erasing PCUIC lifts alone would
+    lose. Identity sort casts fit the Type1 Nat header; a higher target sort
+    would also change the constructor-smallness obligation. The arity cast
+    erases to the same recursive field, but its original typing must fail. *)
+Definition native_field_name name : aname :=
+ {| binder_name := nNamed name; binder_relevance := Relevant |}.
+Definition native_field_cast target := Ast.tCast (Ast.tRel 0) Cast target.
+Definition native_field_nat field : Ast.Env.mutual_inductive_body :=
+ {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0;
+    Ast.Env.ind_npars_rec := 0; Ast.Env.ind_params := [];
+    Ast.Env.ind_bodies :=
+     [{| Ast.Env.ind_name := "Nat"; Ast.Env.ind_indices := [];
+         Ast.Env.ind_sort := Sort.type1; Ast.Env.ind_type := Ast.tSort Sort.type1;
+         Ast.Env.ind_kelim := IntoAny; Ast.Env.ind_relevance := Relevant;
+         Ast.Env.ind_projs := [];
+         Ast.Env.ind_ctors :=
+          [{| Ast.Env.cstr_name := "zero"; Ast.Env.cstr_args := [];
+              Ast.Env.cstr_indices := []; Ast.Env.cstr_type := Ast.tRel 0;
+              Ast.Env.cstr_arity := 0 |};
+           {| Ast.Env.cstr_name := "succ";
+              Ast.Env.cstr_args :=
+               [{| TemplateBasicAst.decl_name := native_field_name "n";
+                   TemplateBasicAst.decl_body := None;
+                   TemplateBasicAst.decl_type := field |}];
+              Ast.Env.cstr_indices := [];
+              Ast.Env.cstr_type := Ast.tProd (native_field_name "n") field (Ast.tRel 1);
+              Ast.Env.cstr_arity := 1 |}] |}];
+    Ast.Env.ind_universes := Monomorphic_ctx; Ast.Env.ind_variance := None |}.
+Definition native_field_environment field : Ast.Env.global_env :=
+ let env := native_with "native_field_literal" (Ast.tInd native_ind [])
+              (Some (native_nat 5)) in
+ {| Ast.Env.universes := env.(Ast.Env.universes);
+    Ast.Env.retroknowledge := env.(Ast.Env.retroknowledge);
+    Ast.Env.declarations := map (fun '(name,decl) =>
+      match decl with
+      | Ast.Env.InductiveDecl _ => (name,Ast.Env.InductiveDecl (native_field_nat field))
+      | _ => (name,decl)
+      end) env.(Ast.Env.declarations) |}.
+Definition native_identity_lift := native_field_cast (Ast.tSort Sort.type1).
+Definition native_twice_identity_lift := Ast.tCast native_identity_lift Cast
+ (Ast.tSort Sort.type1).
+Definition native_invalid_arity_lift := native_field_cast
+ (Ast.tProd (native_field_name "A") (Ast.tSort Sort.type1) (Ast.tSort Sort.type1)).
+(** The concretely typed retained-lift constructor has an active registration
+    after translation. Raw cast fixtures separately require the real checking
+    worker to validate their targets and complete the erased declaration. *)
+Example native_checked_lift_has_active_registration :
+ template_literal_resolve
+  [(PCUICNatRegistrationTests.nr_nat, Ast.Env.InductiveDecl
+    (PCUICNatRegistrationBridgeTests.tr_fixture PCUICNatRegistrationTests.nr_nat
+      PCUICNatLiteralCheckedFieldTests.ncf_decl))]
+  {| requested_nat := Some PCUICNatRegistrationTests.nr_nat; requested_bool := None |}
+  LiteralNat = Some PCUICNatRegistrationTests.nr_nat.
+Proof. vm_compute;reflexivity. Qed.
 Definition native_zero := Ast.tConstruct native_ind 0 [].
 Fixpoint native_chain (n : nat) : Ast.term :=
  match n with O => native_zero | S n => Ast.tApp (Ast.tConstruct native_ind 1 []) [native_chain n] end.
@@ -372,6 +428,10 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
   [
    ("native_wrong_sort", sprop, REJECT, nat_with "native_wrong_sort" (Ast.tInd nat_ind [])
       (Some (Ast.tNat nat_ind (NatLit.of_N 0))));
+   ("native_field_plain", sprop, ACCEPT, native_field_environment (Ast.tRel 0));
+   ("native_field_identity_lift", sprop, ACCEPT, native_field_environment native_identity_lift);
+   ("native_field_twice_lift", sprop, ACCEPT, native_field_environment native_twice_identity_lift);
+   ("native_field_invalid_arity_lift", sprop, REJECT, native_field_environment native_invalid_arity_lift);
    ("native_add_million", sprop, ACCEPT, native_add_million);
    ("native_add_huge", sprop, ACCEPT, native_add_huge);
    ("native_add_wrong_result", sprop, REJECT, native_add_wrong_result);

@@ -10,6 +10,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import resource
 import subprocess
 import tempfile
 import time
@@ -18,9 +19,15 @@ ROOT = Path(__file__).resolve().parents[3]
 TIMEOUT = int(os.environ.get("R4A_TIMEOUT", "120"))
 
 
-def checked_run(checker, args):
+def checked_run(checker, args, *, memory_limit=None):
+    def limit_memory():
+        _, hard = resource.getrlimit(resource.RLIMIT_AS)
+        limit = memory_limit if hard == resource.RLIM_INFINITY else min(memory_limit, hard)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
+
     return subprocess.run([str(checker), *map(str, args)], capture_output=True,
-                          text=True, timeout=TIMEOUT)
+                          text=True, timeout=TIMEOUT,
+                          preexec_fn=limit_memory if memory_limit is not None else None)
 
 
 def main():
@@ -101,6 +108,11 @@ def main():
             ("mul_dependency_fallback", "mul", 3, 4, 0, "add", 0),
             ("nested_add_mul", "nested_add_mul", 3, 4, 17, None, 0),
             ("nested_mul_add", "nested_mul_add", 3, 4, 35, None, 0),
+            ("lambda_mul_child", "lambda_mul", 2, 3, 6, None, 0),
+            ("lambda_mul_wrong_child", "lambda_mul", 2, 3, 7, None, 1),
+            ("lambda_mul_forged_child", "lambda_mul", 2, 3, 6, "mul", 1),
+            ("lambda_mul_forged_fallback", "lambda_mul", 2, 3, 2, "mul", 0),
+            ("cheap_shared_unknown_head", "cheap_shared_head", 0, 0, 0, None, 0),
         ])
         for name, operation, a, b, expected_value, malicious, expected_code in cases:
             records = copy.deepcopy(banks)
@@ -143,13 +155,45 @@ def main():
                 function = emit("const", {"name": {"add": addition, "mul": multiplication, "pow": power, "sub": subtraction, "shl": shift_left}[operator], "us": []})
                 return app(app(function, lhs), rhs)
 
-            if operation.startswith("nested_"):
+            comparison_domain = nat_type()
+            expected_term = literal(expected_value)
+            if operation == "lambda_mul":
+                # The outer addition cannot reify its bound variable. Ordinary
+                # congruence must reach the closed multiplication under lambda.
+                call = binder("lam", nat_type(), binary_call("add", emit("bvar", 0),
+                              binary_call("mul", literal(a), literal(b))))
+                expected_term = binder("lam", nat_type(),
+                                       binary_call("add", emit("bvar", 0), literal(expected_value)))
+                comparison_domain = binder("forallE", nat_type(), nat_type())
+            elif operation == "cheap_shared_head":
+                # Both heads are the same ordinary, unrecognized function.
+                # Expanding it would demand an infeasible power; comparing the
+                # distinct arguments id(0) and 0 first avoids its body entirely.
+                function_name, identity_name = new_name + 1, new_name + 2
+                for number, suffix in ((function_name, "expensive"), (identity_name, "identity")):
+                    records.append({"in": number, "str": {"pre": names[nat]["pre"],
+                        "str": '["VerifiedArithmetic","' + name + '_' + suffix + '"]@0'}})
+                function_type = binder("forallE", nat_type(), nat_type())
+                expensive = binder("lam", nat_type(), binary_call("add", emit("bvar", 0),
+                                   binary_call("pow", literal(2), literal(1 << 100))))
+                identity = binder("lam", nat_type(), emit("bvar", 0))
+                decls.extend([
+                    {"rconst": {"name": function_name, "type": function_type,
+                                "body": expensive, "univs": "mono"}},
+                    {"rconst": {"name": identity_name, "type": function_type,
+                                "body": identity, "univs": "mono"}},
+                ])
+                function = emit("const", {"name": function_name, "us": []})
+                identity_constant = emit("const", {"name": identity_name, "us": []})
+                call = app(function, app(identity_constant, literal(0)))
+                expected_term = app(function, literal(0))
+            elif operation.startswith("nested_"):
                 outer, inner = operation.removeprefix("nested_").split("_")
                 call = binary_call(outer, binary_call(inner, literal(a), literal(b)), literal(5))
             else:
                 call = binary_call(operation, literal(a), literal(b))
-            predicate = binder("forallE", nat_type(), emit("sort", level))
-            witness_type = app(emit("bvar", 0), literal(expected_value))
+            predicate = binder("forallE", comparison_domain, emit("sort", level))
+            witness_type = app(emit("bvar", 0), expected_term)
             result_type = app(emit("bvar", 1), call)
             typ = binder("forallE", predicate, binder("forallE", witness_type, result_type))
             body = binder("lam", predicate, binder("lam", witness_type, emit("bvar", 0)))
@@ -158,7 +202,10 @@ def main():
             fixture = directory / (name + ".ndjson")
             fixture.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records))
             start = time.monotonic()
-            result = checked_run(checker, [fixture])
+            # A policy regression must fail within a bounded worker, rather
+            # than exhausting the host while expanding the expensive head.
+            result = checked_run(checker, [fixture], memory_limit=
+                                 (2 << 30) if operation == "cheap_shared_head" else None)
             elapsed = time.monotonic() - start
             if result.returncode != expected_code:
                 raise AssertionError((name, expected_code, result.returncode, result.stdout, result.stderr))

@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils PartialFixpoint CertifiedShortcut.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -98,9 +99,9 @@ Proof.
    destruct (eqb_template_term_spec A B) as [types|different]; [subst B|discriminate same_type].
    destruct A; try (apply arithmetic_validation_return_inv in observed; discriminate observed).
    destruct u as [|level rest]; [|apply arithmetic_validation_return_inv in observed; discriminate observed].
-   destruct (arithmetic_worker_reify lhs) as [left_expression|] eqn:parsed_left;
+   destruct (arithmetic_worker_reify_with declarations lhs) as [left_expression|] eqn:parsed_left;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
-   destruct (arithmetic_worker_reify rhs) as [right_expression|] eqn:parsed_right;
+   destruct (arithmetic_worker_reify_with declarations rhs) as [right_expression|] eqn:parsed_right;
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
    destruct (arithmetic_worker_is_call left_expression || arithmetic_worker_is_call right_expression);
     [|apply arithmetic_validation_return_inv in observed; discriminate observed].
@@ -123,8 +124,8 @@ Proof.
      valid_sort valid_instance sorts instances left_expression ind a left_checked) as left_value.
    pose proof (arithmetic_worker_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances right_expression ind b right_checked) as right_value.
-   rewrite <- (arithmetic_worker_reify_exact lhs left_expression parsed_left),
-     <- (arithmetic_worker_reify_exact rhs right_expression parsed_right).
+   rewrite <- (arithmetic_worker_reify_with_exact declarations lhs left_expression parsed_left),
+     <- (arithmetic_worker_reify_with_exact declarations rhs right_expression parsed_right).
    eapply (TemplateConversionTwoContextsRelevance.template_split_compare_relevance
      declarations (template_universes Σ) (backend := template_completed_backend declarations (template_universes Σ)))
        with (s := Sort.type1) (r := Sort.type1).
@@ -146,8 +147,8 @@ Proof.
     [|eexists; apply hasdef_ret].
    destruct A; try (eexists; apply hasdef_ret).
    destruct u as [|level rest]; [|eexists; apply hasdef_ret].
-   destruct (arithmetic_worker_reify lhs) as [left_expression|]; [|eexists; apply hasdef_ret].
-   destruct (arithmetic_worker_reify rhs) as [right_expression|]; [|eexists; apply hasdef_ret].
+   destruct (arithmetic_worker_reify_with declarations lhs) as [left_expression|]; [|eexists; apply hasdef_ret].
+   destruct (arithmetic_worker_reify_with declarations rhs) as [right_expression|]; [|eexists; apply hasdef_ret].
    destruct (arithmetic_worker_is_call left_expression || arithmetic_worker_is_call right_expression);
     [|eexists; apply hasdef_ret].
    destruct (arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances context) as [[[]|] [run_context sound_context]].
@@ -167,19 +168,19 @@ Proof.
  destruct runs as [result [defined result_value]]. exact defined.
 Qed.
 
-Lemma arithmetic_all_proposal_sound :
+Lemma arithmetic_numeric_worker_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
-  (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+  (arithmetic_numeric_worker_proposal declarations (template_universes Σ) valid_sort valid_instance).
 Proof.
- intros q result observed;unfold arithmetic_all_proposal in observed.
+ intros q result observed;unfold arithmetic_numeric_worker_proposal in observed.
  destruct (arithmetic_validation_bind_inv _ _ _ observed) as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest;injection rest as <-.
    exact (arithmetic_combined_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances q answer first).
  - exact (arithmetic_worker_compare_proposal_sound q result rest).
 Qed.
-Lemma arithmetic_all_proposal_total :
- proposal_total (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Lemma arithmetic_numeric_worker_proposal_total :
+ proposal_total (arithmetic_numeric_worker_proposal declarations (template_universes Σ) valid_sort valid_instance).
 Proof.
  intros q.
  pose proof (arithmetic_combined_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
@@ -187,18 +188,46 @@ Proof.
  assert (run_first : arithmetic_combined_proposal declarations (template_universes Σ)
    valid_sort valid_instance q ↦ value _ first)
    by (split;[exact first|intros other;apply unique_value]).
- assert (runs : exists result,arithmetic_all_proposal declarations (template_universes Σ)
+ assert (runs : exists result,arithmetic_numeric_worker_proposal declarations (template_universes Σ)
    valid_sort valid_instance q ↦ result).
- { unfold arithmetic_all_proposal;destruct (value _ first) as [answer|].
+ { unfold arithmetic_numeric_worker_proposal;destruct (value _ first) as [answer|].
    - exists (Some answer);eapply hasdef_bind;[exact run_first|apply hasdef_ret].
    - pose proof (arithmetic_worker_compare_proposal_total q) as second.
      exists (value _ second);eapply hasdef_bind;[exact run_first|].
      split;[exact second|intros other;apply unique_value]. }
  destruct runs as [result [defined get]];exact defined.
 Qed.
+Lemma arithmetic_all_proposal_sound :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+  (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Proof.
+ intros q result observed. unfold arithmetic_all_proposal in observed.
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   exact (arithmetic_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances q answer first).
+ - exact (arithmetic_numeric_worker_proposal_sound q result rest).
+Qed.
+Lemma arithmetic_all_proposal_total :
+ proposal_total (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Proof.
+ intro q.
+ pose proof (arithmetic_boolean_head_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
+   valid_sort valid_instance sorts instances q) as ready.
+ assert (first : arithmetic_boolean_head_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ value _ ready)
+   by (split;[exact ready|intros other;apply unique_value]).
+ assert (runs : exists result, arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ result).
+ { unfold arithmetic_all_proposal. destruct (value _ ready) as [answer|].
+   - exists (Some answer). eapply hasdef_bind;[exact first|apply hasdef_ret].
+   - pose proof (arithmetic_numeric_worker_proposal_total q) as second.
+     exists (value _ second). eapply hasdef_bind;[exact first|].
+     split;[exact second|intros other;apply unique_value]. }
+ destruct runs as [result [defined observed]]. exact defined.
+Qed.
 Definition arithmetic_worker_certified_backend : template_split_backend declarations (template_universes Σ) :=
  template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance)
-   arithmetic_all_selected arithmetic_all_proposal_sound arithmetic_all_proposal_total.
+   arithmetic_all_selected arithmetic_all_terms_selected
+   arithmetic_all_proposal_sound arithmetic_all_proposal_total.
 End Refinement.

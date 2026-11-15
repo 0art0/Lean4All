@@ -161,7 +161,8 @@ Proof.
         assert (ordinary : LeanImport.import_lean f = LeanTranslate.import_lean f).
         { unfold lean_admissible in adm.
           destruct (resolve f) as [ds|msg|msg] eqn:resolved; try discriminate.
-          now apply LeanImport.import_ordinary with ds. }
+          destruct (canon_x ds) as [canonical|] eqn:normalized;try discriminate.
+          exact (LeanImport.import_ordinary _ _ _ resolved normalized). }
         rewrite ordinary in himp'.
         pose proof (lean_roundtrip_of_view f raw Σt adm himp' (conj hview hok)) as hb.
         split; [exact hb|]. split; [exact (lean_back_equiv_input f Σt hb)|].

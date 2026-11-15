@@ -7,6 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 From Partial Require Import Util Partial PFix.
 From Equations Require Import Equations.
 Set Default Goal Selector "!".
@@ -57,7 +58,32 @@ Lemma untyped_recursive_graph_value_with argument_compare q result :
  untyped_recursive_run_with Σ universes argument_compare q ↦ result.
 Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
+Lemma recursive_native_enter_with argument_compare Γ t u result
+ (binary : template_native_disjoint t u = true) :
+ orec_returns (UntypedRecursive.step_with Σ universes argument_compare)
+   (Untyped.step Σ universes (untyped_conv Γ t u)) result ->
+ graph (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u) result.
+Proof.
+ intro tail. unfold graph. cbn [UntypedRecursive.step_with]. rewrite binary.
+ exact (orec_returns_graph _ _ _ _ tail).
+Qed.
+
+Lemma recursive_proposal_enter_with argument_compare Γ t u answer
+ (binary : template_native_disjoint t u = false)
+ (proposed : @template_backend_conversion_probe Σ universes backend Γ t u ↦ Some answer) :
+ graph (UntypedRecursive.step_with Σ universes argument_compare)
+   (untyped_conv Γ t u) (Some answer).
+Proof.
+ unfold graph. cbn [UntypedRecursive.step_with]. rewrite binary.
+ refine (@grd_graph untyped_request untyped_response
+   (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u)
+   _ _ (Some answer) (proj1 proposed) _).
+ rewrite (proj2 proposed (proj1 proposed)). constructor.
+Qed.
+
 Lemma recursive_enter_with argument_compare Γ t u observed result
+ (binary : template_native_disjoint t u = false)
+ (passed : @template_backend_conversion_probe Σ universes backend Γ t u ↦ None)
  (probed : UntypedRecursive.probe_with Σ universes argument_compare Γ t u ↦ observed) :
  (match observed with
  | Some true => result = Some true
@@ -66,6 +92,11 @@ Lemma recursive_enter_with argument_compare Γ t u observed result
  end) -> graph (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u) result.
 Proof.
  intro tail. unfold graph. cbn [UntypedRecursive.step_with].
+ rewrite binary.
+ refine (@grd_graph untyped_request untyped_response
+   (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u)
+   _ _ result (proj1 passed) _).
+ rewrite (proj2 passed (proj1 passed)).
  refine (@grd_graph untyped_request untyped_response
    (UntypedRecursive.step_with Σ universes argument_compare) (untyped_conv Γ t u)
    (defined (UntypedRecursive.probe_with Σ universes argument_compare Γ t u)) _ result (proj1 probed) _).
@@ -87,13 +118,15 @@ Lemma untyped_recursive_graph_value q result :
 Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 
 Lemma recursive_enter Γ t u observed result
+ (binary : template_native_disjoint t u = false)
+ (passed : @template_backend_conversion_probe Σ universes backend Γ t u ↦ None)
  (probed : UntypedRecursive.probe Σ universes Γ t u ↦ observed) :
  (match observed with
  | Some true => result = Some true
  | _ => orec_returns (UntypedRecursive.step Σ universes)
        (Untyped.step Σ universes (untyped_conv Γ t u)) result
  end) -> graph (UntypedRecursive.step Σ universes) (untyped_conv Γ t u) result.
-Proof. exact (recursive_enter_with _ Γ t u observed result probed). Qed.
+Proof. exact (recursive_enter_with _ Γ t u observed result binary passed probed). Qed.
 
 (** ** Induction over the call graph
 

@@ -14,7 +14,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms PCUICComputationalNormalComparison.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence TemplateConversionFoundations.
@@ -740,6 +740,8 @@ Proof.
    apply under_ret_inv in proof_execution. injection proof_execution as sprop.
    exact (irrelevance_sound Γ t u A B A s left right comparable left sortedA sprop).
  - (* weak head normal forms *)
+   destruct (template_native_disjoint (trans t) (trans u)) eqn:binary.
+   { apply under_ret_inv in execution. discriminate execution. }
    apply under_bind_inv in execution as [[_ bad]|[w [headT execution]]]; [discriminate bad|].
    apply under_bind_inv in execution as [[_ bad]|[w' [headU execution]]]; [discriminate bad|].
    apply under_whnf in headT. apply under_whnf in headU.

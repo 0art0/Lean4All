@@ -839,8 +839,9 @@ outside this ordinary-recursor read-back theorem. The production dispatcher
 (`LeanImport`) accepts supported shared-layout mutual blocks using native mutual
 fixpoints; the fused reader (`LeanStream`) is proved equal to that batch importer.
 Container-style nested mutuals retain primary mutual fixpoints and embed their
-validated container-recursion helpers. Successful ordinary resolution preserves
-the original importer (`LeanImport.import_ordinary`), so on admissible inputs the
+validated container-recursion helpers. Successful ordinary resolution and
+canonicalization preserve the original importer (`LeanImport.import_ordinary`),
+so on admissible inputs the
 original ordinary translator is selected (`lean_admissible_ordinary`). Then the translation pushes
 each declaration at mask 0 and at every sort mask at which it is referred to
 (`LeanTranslateRun.run_import`), each projection as the primitive projection or the
@@ -1003,3 +1004,14 @@ not proved.
 Not compared either, because the checked environment cannot hold it: two declarations of
 one name (the checker's `fresh_global`); were it to happen, the read-back refuses it
 ("duplicate kernel name").
+
+### UTF-8 string literal bridge
+
+Production `strVal` import uses the existing `PrimString.string` payload. The
+codec accepts canonical UTF-8 scalar sequences only and checks exact byte
+round-trip after primitive packing. `Char.ofNat`/`String.ofList` elaboration
+produces ordinary declared Lean values; a local dependent identity certificate
+forces their projected byte list to match the payload. Imported helper names
+are not a source of authority for this equality. The public kernel checks the
+certificate, and no primitive type registration is introduced. String literals
+remain outside the ordinary `canon_x`/`lean_admissible` read-back fragment.

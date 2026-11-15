@@ -32,7 +32,7 @@ Definition arithmetic_context_validate declarations universes valid_sort valid_i
   p_ret (if arithmetic_context_same (direct_context_view declarations valid_instance context) context
     then Some tt else None)).
 Definition arithmetic_is_call expression :=
- match expression with arithmetic_literal _ _ => false | arithmetic_addition _ _ _ | arithmetic_multiplication _ _ _ | arithmetic_power _ _ _ | arithmetic_subtraction _ _ _ | arithmetic_shift_left _ _ _ => true end.
+ match expression with arithmetic_literal _ _ => false | arithmetic_checked_literal _ _ _ | arithmetic_size_literal _ | arithmetic_addition _ _ _ | arithmetic_multiplication _ _ _ | arithmetic_power _ _ _ | arithmetic_subtraction _ _ _ | arithmetic_shift_left _ _ _ => true end.
 
 Definition arithmetic_compare_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=
@@ -65,13 +65,14 @@ Definition arithmetic_compare_proposal declarations universes valid_sort valid_i
 (** Pure selection keeps non-arithmetic requests on the exact original body,
     without allocating or forcing a partial proposal. Selection is advisory;
     a selected proposal must still pass all semantic validation. *)
-Definition arithmetic_request_selected (q : template_split_request) :=
- match q with
- | split_compare _ _ _ _ _ _ lhs rhs =>
+Definition arithmetic_terms_selected lhs rhs :=
    match arithmetic_reify lhs, arithmetic_reify rhs with
    | Some lhs, Some rhs => arithmetic_is_call lhs || arithmetic_is_call rhs
    | _, _ => false
-   end
+   end.
+Definition arithmetic_request_selected (q : template_split_request) :=
+ match q with
+ | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_terms_selected lhs rhs
  | _ => false
  end.
 
@@ -80,4 +81,4 @@ Definition arithmetic_driver declarations universes valid_sort valid_instance :
  template_shortcut_driver declarations universes
    (template_completed_backend declarations universes)
    (arithmetic_compare_proposal declarations universes valid_sort valid_instance)
-   arithmetic_request_selected.
+   arithmetic_request_selected arithmetic_terms_selected.

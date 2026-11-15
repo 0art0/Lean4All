@@ -116,6 +116,69 @@ continued after the refusal to preserve later parse-error precedence. Reproduce 
  /usr/bin/time -v pipeline/checker.exe --lean cslib.ndjson)
 ```
 
+### String literals
+
+Lean `strVal` terms reuse MetaRocq's existing `PrimString.string` payload; no
+new literal datatype, primitive registration or extraction override is added.
+The bridge checks canonical UTF-8 and Unicode scalar validity, detects primitive
+capacity truncation, and elaborates through the imported `Char.ofNatAux` and
+`String.ofList` interface. These dependencies are included by `lean4export`.
+
+Each literal carries a local dependent identity certificate comparing its actual
+byte representation with the primitive payload through `List Nat`. Unicode
+scalars and their bounds are emitted as ordinary checked constants; expected
+bytes use compact natural literals. Checked open projection equations reuse
+verified remainder arithmetic. The certificate uses actual wrapper projections
+and no imported equality or string-operation oracle.
+Consequently changing an implementation while retaining a familiar helper name
+cannot change literal bytes silently. The public kernel checks the certificate;
+the result remains an ordinary Lean `String`, so existing primitive-free export
+and model contracts are retained. SProp validity evidence remains opaque.
+
+`LeanStringPrimitive.decode_correct` and `source_decode_exact` prove scalar
+validity and exact byte re-encoding. `LeanStringNorm` derives string-freedom from
+successful ordinary canonicalization; `LeanImport.import_ordinary` preserves
+the existing ordinary admissible round-trip fragment. General Lean string-literal
+read-back is still outside that fragment.
+
+Certified Boolean head execution avoids normalizing closed encoder guards by
+unary recursion. Encoder additions through applied `HAdd.hAdd` dictionaries use
+cast-aware function inference, followed by the same frozen open addition
+equations as other arithmetic registrations. Numerical hints still require
+independent typing and equation checks. The default suite covers mixed
+three/four-byte UTF-8, scalar boundaries through U+10FFFF, actual imported
+constructor and byte equations, malformed encodings and forged helpers. Every
+accepted test environment is rechecked through the raw kernel input path.
+The mixed constructor equation uses actual `Char.ofNatAux` values with checked
+validity proofs. The original ordinary-character-literal equations are retained
+as `StringCharacterStress`; checking their `Char.ofNat` reductions still exceeds
+120 seconds and remains opt-in.
+
+Named byte projections finish structural record reductions before proposing
+an open modulo equation, which is independently checked by the reference
+checker. Transparent source aliases retain their actual cached string bodies
+through the importer's existing symbol map, keeping execution selection visible
+without rescanning the growing kernel environment. This requires an empty
+universe instance and a closed context, including Lean's empty polymorphic
+contexts.
+
+Selected head execution retains argument-only congruence before falling back
+to head reduction. `StringRouting` checks a shared function whose body recurses
+over `2^128`, including conversion under a binder and ordinary reduction when
+its arguments differ. Unequal whole-String record equality remains an opt-in
+performance control alongside `StringCharacterStress` (`R4A_STRING_STRESS=1`): the `"Lean"`/`"Leam"` source-equation
+case still reaches a 120-second limit. The default negative source-equation
+controls check incorrect UTF-8 byte lists, including a mixed-width literal.
+
+`LCNFStringClosure.ndjson` is an unmodified Lean 4.34.0 export of
+`Lean.Compiler.LCNF.Basic`, selecting `Alt.rec`, `FunDecl.rec`, `Cases.rec` and
+`Code.rec` in that namespace. It combines the actual four-family/two-auxiliary
+nested mutual block with the parser/name strings that previously blocked import.
+Its SHA256 is `ecf4d25d29a3b3a9b5f583f3e53121f525d3c8f79198a8678f8bd16a8a9e0166`.
+The isolated production checker accepts it in about 69 seconds; the regression
+also checks the resulting raw environment. This does not establish acceptance
+of the full CSLib umbrella export.
+
 ### Mutual inductive input
 
 The public `--lean` importer accepts supported Lean mutual blocks, including
@@ -162,7 +225,7 @@ Verdicts (stdout) and exit codes:
 |---|---|---|
 | 0 | `ACCEPT` | the checker accepts the imported environment |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
-| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: unsupported shared layouts or nested universe telescopes, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
+| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: unsupported shared layouts, nested universe telescopes or primitive-string capacity, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
 | 3 | usage | a bad command line |
 
@@ -484,10 +547,8 @@ recursors, nested eliminators, recursive data, records, unit eta, SProp eliminat
 with `Quot.sound`, and natural literals with binary payloads and no numeric
 cap. Checking a literal validates its completed Nat declaration without
 expanding its payload. Constructor conversion exposes one predecessor at a
-time; native arithmetic acceleration remains separate. Mutually defined
-inductive blocks and string literals are explicitly
-declined. Legacy text
-exports are not read.
+time; native arithmetic acceleration remains separate. Supported mutual/container-nested blocks and canonical UTF-8 string literals
+are handled by the production importer. Legacy text exports are not read.
 
 Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not
 changed here, and the Rule K policy differs from Lean's.

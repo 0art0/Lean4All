@@ -8,7 +8,7 @@ From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
- TemplateDirectCheck TemplateDirectConversionModel.
+ TemplateDirectCheck TemplateDirectConversionModel TemplateNatBooleanFrameValidation.
 From Partial Require Import Util Partial.
 Local Open Scope type_scope.
 
@@ -24,7 +24,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateC
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticValidation TemplateConversionEnvironmentModel TemplateConversionSplitInferred.
 Definition arithmetic_binary_function_check declarations universes valid_sort valid_instance ind raw_function :=
  direct_check declarations universes []
-  (template_direct_infer declarations universes valid_sort valid_instance raw_function [])
+  (arithmetic_frame_infer declarations universes valid_sort valid_instance raw_function [])
   (arithmetic_raw_binary_type ind).
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -52,9 +52,9 @@ Proof.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
  pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
  assert (inferred : direct_inference_correct (Σ := Σ) [] raw_function
-    (template_direct_infer declarations (template_universes Σ)
+    (arithmetic_frame_infer declarations (template_universes Σ)
       valid_sort valid_instance raw_function [])).
- { eapply template_direct_infer_correct; eauto. constructor. }
+ { eapply arithmetic_frame_infer_correct; eauto. constructor. }
  assert (sorted : typing Σ [] (arithmetic_binary_type key) (tSort Sort.type1)).
  { apply (arithmetic_binary_type_sorted view found). constructor. }
  unfold arithmetic_binary_function_check.

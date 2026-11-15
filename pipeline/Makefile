@@ -104,6 +104,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
 test: all runtime_tests.exe natlit_tests.exe legacy_checker.exe
+	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	./runtime_tests.exe
 	./natlit_tests.exe
 	sh run_tests.sh

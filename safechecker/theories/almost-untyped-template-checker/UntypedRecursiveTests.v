@@ -2,10 +2,11 @@
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTestFixtures TemplateConversionLazyDelta TemplateConversionLazyDeltaBackend
  TemplateConversionDeltaHeights TemplateConversionLazyHead TemplateConversionLazyHeadTestFixtures
- TemplateConversionStructuralArguments.
+ TemplateConversionStructuralArguments TemplateConversionTwoContexts.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
  UntypedLazyDeltaTests.
 From Partial Require Import Util Partial PFix.
@@ -22,14 +23,21 @@ Ltac recursive_probe :=
 with recursive_probe_with ds uv backend argument ctx t u :=
  let left_relevance := eval vm_compute in (Untyped.template_relevance ds ctx t) in
  let right_relevance := eval vm_compute in (Untyped.template_relevance ds ctx u) in
+ let disjoint := eval vm_compute in (template_native_disjoint t u) in
+ let selected := eval vm_compute in
+   (@template_backend_execute_selected ds uv backend (split_local (request_whnf ctx t)) ||
+    @template_backend_execute_selected ds uv backend (split_local (request_whnf ctx u))) in
  lazymatch goal with |- _ ↦ ?answer =>
  change (@UntypedRecursive.probe_with ds uv backend argument ctx t u ↦ answer);
  unfold UntypedRecursive.probe_with, UntypedRecursivePolicy.probe_with;
- change ((match left_relevance, right_relevance with
-  | Some Relevant, Some Relevant => @TemplateLazyHead.run ds uv backend argument ctx t u
+ change ((if disjoint then p_ret None else
+   match left_relevance, right_relevance with
+  | Some Relevant, Some Relevant =>
+    if selected then TemplateLazyHead.arguments_only ds uv argument ctx t u
+    else @TemplateLazyHead.run ds uv backend argument ctx t u
   | _, _ => p_ret None end) ↦ answer);
  cbn beta iota zeta;
- first [apply hasdef_ret | paired_loop_exec recursive_leaf]
+ first [apply hasdef_ret | paired_loop_exec recursive_leaf | paired_loop_probe recursive_leaf]
  end
 with recursive_leaf :=
  first [lazymatch goal with
@@ -83,7 +91,8 @@ with recursive_graph :=
        let accepted := eval vm_compute in (projT1 certificate) in
        let observed_run := constr:(projT2 certificate) in
        eapply recursive_enter_with with (observed:=accepted);
-         [exact observed_run | cbn beta iota zeta; first [reflexivity|recursive_tree]]
+         [vm_compute; reflexivity | apply hasdef_ret | exact observed_run
+         | cbn beta iota zeta; first [reflexivity|recursive_tree]]
      end
    end
  | solve_partial_graph

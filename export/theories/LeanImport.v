@@ -7,7 +7,7 @@ From Stdlib Require Import List.
 From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Template Require Import Ast.
-From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate LeanMutualTranslate.
+From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate LeanMutualTranslate LeanStringTranslate LeanStringNorm LeanNorm.
 Import ListNotations.
 Local Open Scope ires_scope.
 
@@ -21,7 +21,7 @@ Definition resolved_import (resolved : ires (rstate * list (list xind))) : parti
       | [] => import_step ds
       | _ => mutual_step (symbol_table ds) groups
       end in
-   p_bind (translator_pfix body (CImport st_init ds))
+   p_bind (translator_pfix (string_import_step ds body) (CImport st_init ds))
      (fun r => p_ret (import_of_ires r))
  end.
 
@@ -47,14 +47,15 @@ Proof.
    cbn [r_line r_decl r_inductive] in checked. discriminate.
 Qed.
 
-Theorem import_ordinary f ds :
- resolve f = IOk ds -> import_lean f = LeanTranslate.import_lean f.
+Theorem import_ordinary f ds canonical :
+ resolve f = IOk ds -> canon_x ds = Some canonical -> import_lean f = LeanTranslate.import_lean f.
 Proof.
  unfold resolve. destruct (r_lines rs_init (lf_lines f)) as [state|msg|msg] eqn:checked;
-   cbn; try discriminate. intros [= <-].
+   cbn; try discriminate. intros [= <-] canonical_ok.
  unfold import_lean, resolve_lean, LeanTranslate.import_lean.
  rewrite (resolve_ordinary _ _ _ [] checked). cbn [resolved_import].
- unfold resolve. rewrite checked. reflexivity.
+ unfold resolve. rewrite checked.
+ rewrite (string_import_step_ordinary _ _ (canon_x_without_strings _ _ canonical_ok)). reflexivity.
 Qed.
 
 Lemma result_not_parse_error (program : partial (ires istate)) :

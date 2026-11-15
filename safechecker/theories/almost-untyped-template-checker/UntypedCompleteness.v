@@ -77,12 +77,22 @@ Proof.
    | |- @orec_graph _ _ _ ?a (o_rec ?request ?continuation) ?result =>
        refine (@rec_graph untyped_request untyped_response body a request continuation v result _ ihk)
    end;
-   first [rewrite execution_local | rewrite execution_split]; exact ihx.
+   first [rewrite execution_local; cbn [Untyped.step] |
+     rewrite execution_split; exact ihx].
+ all: destruct (template_backend_execute_selected (split_local _)); [|exact ihx].
+ all: destruct (@template_split_graph_execute _ _ backend _ _ child) as [ready returned];
+   refine (grd_graph _ _ _ _ ready _); rewrite (returned ready); constructor.
 Qed.
 
 (** A local request's body is the split checker's local step. *)
 Lemma transfer_local q r : graph split (split_local q) r -> graph body (untyped_local q) r.
-Proof. intro derivation. unfold graph. rewrite execution_local. exact (transfer_split_tree (split_local q) _ _ derivation). Qed.
+Proof.
+ intro derivation. unfold graph. rewrite execution_local. cbn [Untyped.step].
+ destruct (template_backend_execute_selected (split_local q)).
+ - destruct (@template_split_graph_execute _ _ backend _ _ derivation) as [ready returned].
+   refine (grd_graph _ _ _ _ ready _). rewrite (returned ready). constructor.
+ - exact (transfer_split_tree (split_local q) _ _ derivation).
+Qed.
 
 Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
  (relevant : is_relevant typing Σ Γ A) :

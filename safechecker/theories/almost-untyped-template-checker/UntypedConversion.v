@@ -7,7 +7,7 @@
     descent, and two terms of an eta record are compared through their
     projections, which covers records without fields. Every recursive call is
     recorded by rocq-partial; nothing here is fuelled. *)
-From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
+From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyDeltaBackend TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
@@ -321,6 +321,9 @@ Definition head_step Γ t' u' : action bool :=
 Definition conv_step Γ t u : action bool :=
  if template_partial_shortcut t u then pure (Some true) else
  bind (is_proof Γ t) (fun proof => if proof then pure (Some true) else
+ (* Distinct compact naturals are rejected before their constructor views are
+    exposed. Descending through those views would take one call per successor. *)
+ if template_native_disjoint t u then pure (Some false) else
  bind (whnf Γ t) (fun t' => bind (whnf Γ u) (fun u' =>
  if template_partial_shortcut t' u' then pure (Some true) else head_step Γ t' u'))).
 
@@ -333,7 +336,11 @@ Definition step `{backend : template_split_driver Σ universes} (q : untyped_req
     TemplateConversionPartial.p_case_step) is the split comparison in the
     single context. The local requests thus run exactly the split checker's
     local graph. *)
- | untyped_local q => untyped_split_import (@template_split_body Σ universes backend (split_local q))
+ | untyped_local q =>
+   if @template_backend_execute_selected Σ universes backend (split_local q) then
+    let computed := @template_split_execute Σ universes backend (split_local q) in
+    o_grd (defined computed) (fun ready => o_ret (value computed ready))
+   else untyped_split_import (@template_split_body Σ universes backend (split_local q))
  | untyped_split q => untyped_split_import (@template_split_body Σ universes backend q)
  | untyped_conv Γ t u => conv_step Γ t u
  | untyped_neutral Γ t u => neutral_step Γ t u
@@ -373,9 +380,20 @@ Module UntypedRecursivePolicy.
 (** The argument oracle is independent of the recursive machine using it. *)
 Definition probe_with declarations universes `{backend : template_split_driver declarations universes}
     (argument_compare : E.context -> T.term -> T.term -> partial (option bool)) Γ t u : partial (option bool) :=
+  (* Leave compact negative decisions to [conv_step], including its proof
+     check. Do not expose a literal merely to speculate on it. *)
+  if template_native_disjoint t u then p_ret None else
   match Untyped.template_relevance declarations Γ t, Untyped.template_relevance declarations Γ u with
   | Some Relevant, Some Relevant =>
-    @TemplateLazyHead.run declarations universes backend argument_compare Γ t u
+    (* Selection controls head evaluation, not constant-head congruence.
+       Compare arguments without exposing either selected head first. If
+       that declines, [step_with] retains the certified local executor. *)
+    if @template_backend_execute_selected declarations universes backend
+         (split_local (request_whnf Γ t)) ||
+       @template_backend_execute_selected declarations universes backend
+         (split_local (request_whnf Γ u)) then
+      TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u
+    else @TemplateLazyHead.run declarations universes backend argument_compare Γ t u
   | _, _ => p_ret None
   end.
 Definition step_with declarations universes `{backend : template_split_driver declarations universes}
@@ -383,11 +401,20 @@ Definition step_with declarations universes `{backend : template_split_driver de
     orec untyped_request untyped_response (untyped_response q) :=
   match q as request return orec untyped_request untyped_response (untyped_response request) with
   | untyped_conv Γ t u =>
+      if template_native_disjoint t u then
+        Untyped.step declarations universes (untyped_conv Γ t u)
+      else
+      let proposed := @template_backend_conversion_probe declarations universes backend Γ t u in
+      o_grd (defined proposed) (fun ready =>
+        match value proposed ready with
+        | Some answer => o_ret (Some answer)
+        | None =>
       let p := probe_with declarations universes argument_compare Γ t u in
       o_grd (defined p) (fun h =>
         match value p h with
         | Some true => o_ret (Some true)
         | _ => Untyped.step declarations universes (untyped_conv Γ t u)
+        end)
         end)
   | request => Untyped.step declarations universes request
   end.

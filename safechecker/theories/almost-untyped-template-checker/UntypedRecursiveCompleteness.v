@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyHeadArguments TemplateConversionLazyHeadDomain.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 From MetaRocq.PCUIC Require Import PCUICConversionChain PCUICWfUniverses.
 (* Distributed under the terms of the MIT license. *)
@@ -10,7 +11,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
   PCUICAnnotatedSpine PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
@@ -110,11 +111,11 @@ Proof.
      (inl (inr (s;r;(eq_refl,eq_refl))))).
 Qed.
 
-Lemma reference_accepts_join Γ t u A B s r
+Lemma reference_accepts_related Γ t u A B s r
  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
  (related : lazy_delta_base_types Σ Γ A B)
- (joined : TemplateConversionJoin.template_erased_join Σ Γ Γ t u) :
+ (joined : untyped_related (Σ := Σ) Γ t u) :
  untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true.
 Proof.
  pose (obligations := completeness_from_neutral (pst := pst)
@@ -131,10 +132,19 @@ Proof.
    (reference_execution declarations universes) obligations
    (utask_values Γ t u A B s r n nA cert) left right sortedL sortedR related)
    as [answer [execution [sound accepted]]].
- pose proof (accepted (inl joined)) as yes. subst answer.
+ pose proof (accepted joined) as yes. subst answer.
  exact (untyped_graph_value declarations universes _ _ execution).
 Qed.
 
+Lemma reference_accepts_join Γ t u A B s r
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (related : lazy_delta_base_types Σ Γ A B)
+ (joined : TemplateConversionJoin.template_erased_join Σ Γ Γ t u) :
+ untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some true.
+Proof.
+ exact (reference_accepts_related Γ t u A B s r left right sortedL sortedR related (inl joined)).
+Qed.
 
 
 Section ArgumentOracle.
@@ -172,14 +182,40 @@ Lemma recursive_probe_with_defined Γ t u A B s r
  exists observed,UntypedRecursive.probe_with declarations universes argument_compare(trans_local Γ)(trans t)(trans u)↦observed.
 Proof.
  unfold UntypedRecursive.probe_with.
+ destruct (template_native_disjoint (trans t) (trans u));
+   [exists None; apply hasdef_ret|].
  destruct(Untyped.template_relevance declarations(trans_local Γ)(trans t))as[[|]|]eqn:relevanceL;
  destruct(Untyped.template_relevance declarations(trans_local Γ)(trans u))as[[|]|]eqn:relevanceR;
  try(exists None;apply hasdef_ret).
- exact(TemplateLazyHeadTotality.source_typed_total wfΣ hInj hHeads hNorm hComparison translated
+ destruct (@template_backend_execute_selected declarations universes backend
+   (split_local (request_whnf (trans_local Γ) (trans t))) ||
+   @template_backend_execute_selected declarations universes backend
+   (split_local (request_whnf (trans_local Γ) (trans u)))).
+ - eapply (TemplateLazyHeadArguments.arguments_only_ready wfΣ hInj hHeads hNorm hComparison
+     argument_compare argument_sound argument_ready).
+   apply TemplateLazyHeadDomain.domain_arguments.
+   exact (TemplateLazyHeadDomain.domain_initial Γ t u A B left right
+     (recursive_operand_relevant wfΣ hInj hNorm translated Γ t A left relevanceL)
+     (recursive_operand_relevant wfΣ hInj hNorm translated Γ u B right relevanceR) related).
+ - exact(TemplateLazyHeadTotality.source_typed_total wfΣ hInj hHeads hNorm hComparison translated
   argument_compare argument_sound argument_ready
   Γ t u A B left right
   (recursive_operand_relevant wfΣ hInj hNorm translated Γ t A left relevanceL)
   (recursive_operand_relevant wfΣ hInj hNorm translated Γ u B right relevanceR) related).
+Qed.
+
+Lemma recursive_proposal_defined Γ t u A B s r
+ (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (related : lazy_delta_base_types Σ Γ A B) :
+ exists observed : option bool,
+ @template_backend_conversion_probe declarations universes backend
+   (trans_local Γ) (trans t) (trans u) ↦ observed.
+Proof.
+ destruct related as [chain|(a & b & [-> ->])].
+ - eapply (source_probe_common_defined _ _ _ translated Γ t u A s); [exact left| |exact sortedL].
+   exact (PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym chain) right).
+ - exact (source_probe_types_defined _ _ _ translated Γ t u a b left right).
 Qed.
 
 Definition recursive_correct_with :
@@ -189,14 +225,34 @@ Proof.
  intros Γ t u A B answer left right related execution complete.
  destruct(annotated_typing_boundary left)as[s sortedL].
  destruct(annotated_typing_boundary right)as[r sortedR].
+ destruct (template_native_disjoint (trans t) (trans u)) eqn:binary.
+ { eapply recursive_native_enter_with; [exact binary|exact execution]. }
+ destruct (recursive_proposal_defined Γ t u A B s r left right sortedL sortedR related)
+   as [[proposed_answer|] proposed].
+ { assert (same : answer = proposed_answer).
+   { destruct answer, proposed_answer; try reflexivity.
+     - exfalso.
+       pose proof (retained_conv_step_sound wfΣ hInj hHeads hNorm hComparison translated
+         Γ t u true (recursive_exec_under_with _ _ execution) eq_refl) as converted.
+       pose proof (reference_accepts_related Γ t u A B s r left right sortedL sortedR related
+         (converted_base_related Γ t u A B left right related converted)) as accepted.
+       pose proof (source_probe_reference _ _ _ translated _ _ _ _ proposed) as rejected.
+       pose proof (proj2 accepted (proj1 rejected)) as yes.
+       rewrite (proj2 rejected (proj1 rejected)) in yes. discriminate.
+     - exfalso.
+       pose proof (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u
+         (source_probe_reference _ _ _ translated _ _ _ _ proposed)) as converted.
+       pose proof (complete (converted_base_related Γ t u A B left right related converted)).
+       discriminate. }
+   rewrite same. eapply recursive_proposal_enter_with; [exact binary|exact proposed]. }
  destruct(recursive_probe_with_defined Γ t u A B s r left right sortedL sortedR related)as[observed probed].
  destruct observed as[[|]|].
  - pose proof(recursive_probe_with_sound wfΣ hInj hHeads hNorm hComparison translated argument_compare argument_sound _ _ _ probed
      eq_refl Γ t u eq_refl eq_refl eq_refl)as converted.
    pose proof(complete(converted_base_related Γ t u A B left right related converted))as yes. subst answer.
-   eapply recursive_enter_with;[exact probed|reflexivity].
- - eapply recursive_enter_with;[exact probed|exact execution].
- - eapply recursive_enter_with;[exact probed|exact execution].
+   eapply recursive_enter_with;[exact binary|exact proposed|exact probed|reflexivity].
+ - eapply recursive_enter_with;[exact binary|exact proposed|exact probed|exact execution].
+ - eapply recursive_enter_with;[exact binary|exact proposed|exact probed|exact execution].
 Defined.
 
 Theorem untyped_complete_with Γ t u A s

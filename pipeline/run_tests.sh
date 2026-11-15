@@ -74,21 +74,51 @@ run() { # run NAME FLAGS INPUT OUTPUT: prints the verdict, time and memory
   code=$?
   if [ "$code" -eq 124 ]; then verdict=TIMEOUT
   elif [ -z "$verdict" ]; then verdict="CRASH($code)"; fi
+  case "$verdict" in
+    ACCEPT) verdict_code=0 ;;
+    REJECT) verdict_code=1 ;;
+    DECLINED|"PARSE ERROR") verdict_code=2 ;;
+    *) verdict_code=-1 ;;
+  esac
   usage=$(tail -n 1 tests/out/time 2>/dev/null)
   printf '%-26s %-10s %-12s %s\n' "$1" "$2" "$verdict" "$usage"
+  if [ "$code" -ne "$verdict_code" ]; then
+    printf 'checker verdict "%s" and exit %s disagree\n' "$verdict" "$code" >&2
+    return 3
+  fi
+  return "$code"
 }
 
 expect() { # expect NAME FLAGS VERDICT INPUT
   out=tests/out/$1.out.ndjson
-  result=$(run "$1" "$2" "$4" "$out")
+  case "$3" in
+    ACCEPT) expected_code=0 ;;
+    REJECT) expected_code=1 ;;
+    DECLINED|"PARSE ERROR") expected_code=2 ;;
+    *) fail "unknown expected verdict $3"; return ;;
+  esac
+  if result=$(run "$1" "$2" "$4" "$out"); then result_code=0
+  else result_code=$?; fi
   echo "$result"
+  if [ "$result_code" -ne "$expected_code" ]; then
+    fail "expected $3 (exit $expected_code), got exit $result_code"; return
+  fi
   case "$result" in
     *" $3 "*) ;;
     *) fail "expected $3"; return ;;
   esac
   if [ "$3" = ACCEPT ]; then
     again=$(echo $(echo "$2" | sed 's/lean//; s/rocq//') rocq) # the output is rocq4all
-    run "$1 (on output)" "$again" "$out" "$out.2" | sed 's/^/  /'
+    if rechecked=$(run "$1 (on output)" "$again" "$out" "$out.2"); then rechecked_code=0
+    else rechecked_code=$?; fi
+    printf '%s\n' "$rechecked" | sed 's/^/  /'
+    if [ "$rechecked_code" -ne 0 ]; then
+      fail "output recheck did not ACCEPT with exit 0"; return
+    fi
+    case "$rechecked" in
+      *" ACCEPT "*) ;;
+      *) fail "output recheck did not ACCEPT"; return ;;
+    esac
     if cmp -s "$out" "$out.2"; then echo "  fixpoint: output identical"
     else fail "output is not a fixpoint"; fi
   fi
@@ -419,6 +449,11 @@ lean_conformance() {
 }
 lean_conformance
 
+# General importer regressions use only checked-in exports and adversarial
+# mutations; optional external Lean/tutorial checks are not requested here.
+python3 ../tools/lean-template-import/tests/test_import.py ./checker.exe ||
+  fail "general Lean importer: checked exports and malformed compact literals"
+
 # Open-law registration must cover actual Lean bodies and reject impostors,
 # including a false dependency of an otherwise well-typed multiplication.
 python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checker.exe ||
@@ -426,6 +461,10 @@ python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checke
 
 python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py ./checker.exe ||
   fail "verified Boolean arithmetic: real Lean and adversarial bodies"
+
+python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./checker.exe || fail "checked numeral wrapper tests"
+
+python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"
 
 python3 ../tools/lean-template-import/tests/test_mutual_import.py ./checker.exe ||
   fail "production mutual-import regression tests"
