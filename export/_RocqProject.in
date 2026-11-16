@@ -52,3 +52,5 @@ theories/LeanIncrementalStream.v
 theories/ImportUnifiedTests.v
 theories/DialectSpec.v
 theories/DialectSpecTests.v
+
+theories/SortMonomorphisationTests.v

@@ -40,6 +40,20 @@ and `--reprint`; use the ordinary path for those diagnostics. Run
 accepted output. Incremental checking does not remove Rocq quotation/export
 limitations or the retained term/name/universe tables.
 
+Recursive Rocq quotation monomorphises sort-polymorphic dependencies at each
+concrete quality vector. It uses the instance substitution used by Rocq's OCaml
+extraction, while preserving distinct `Prop`, `SProp` and `Type` copies, opaque
+proof bodies, universe-level polymorphism and instantiated constraints. Constants,
+inductives, cases, projections and their references use collision-free copy names.
+Only copies reached from the quoted term are emitted. Standalone quotation cannot
+emit that dependency environment and rejects quality-bearing references; use
+`MetaRocq Quote Recursively` for them. Unresolved quality variables still require
+a concrete instantiation. The public checker validates the resulting ordinary
+export; this does not add a general theorem about the quotation implementation.
+The checker still selects exactly one propositional sort: use `--prop` for Prop
+or `--sprop` for SProp. A quoted environment using both is not accepted in either
+mode; monomorphisation does not merge those sorts.
+
 ## Layout
 
 | Directory | Content |

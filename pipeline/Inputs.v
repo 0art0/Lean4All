@@ -19,7 +19,7 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require PCUICNatRegistrationBridgeTests.
 From MetaRocq.PCUIC Require PCUICNatLiteralCheckedFieldTests.
 From MetaRocq.Template Require Import TemplateNatRegistration TemplateLiteralValidation.
-From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
+From MetaRocq.Export Require ExportJsonEnv ExportTests SortMonomorphisationTests ImportUnified.
 From MetaRocq.Pipeline Require Import Driver.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
 Import ListNotations.
@@ -514,7 +514,16 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
 
 Definition export_tests : list (string * string * string * string) :=
   map (fun '(name, flags, verdict, Σ) => (name, flags, verdict, ExportJsonEnv.print_env Σ))
-    test_environments.
+    (test_environments ++ map (fun '(name, env) =>
+      let mode := if existsb (eqb name)
+        ["sort_poly_sprop_id"; "sort_poly_sprop_box"; "sort_poly_sprop_record";
+         "sort_poly_sprop_copy"; "sort_poly_sprop_mutual"; "sort_poly_sprop_opaque";
+         "sort_poly_sprop_have"; "sort_poly_have_ST"; "sort_poly_have_TS"]
+        then sprop else prop in
+      let verdict := if name == "sort_poly_three_qualities" then REJECT else ACCEPT in
+      (name, mode, verdict, env)) SortMonomorphisationTests.quoted_environments ++
+      [("sort_poly_three_qualities_sprop", sprop, REJECT,
+        SortMonomorphisationTests.quoted_three_qualities.1)]).
 
 Set Extraction Output Directory "extracted".
 (* [Driver.streamed_main] (proved equal to [TemplateNestedExportPipeline.run_unified_main]),
