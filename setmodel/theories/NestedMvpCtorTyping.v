@@ -2062,17 +2062,43 @@ Proof.
     split; constructor; first [reflexivity | exact e4 | exact (eq_sym e4) | exact h1 | exact h2 | idtac].
 Qed.
 
-Lemma copy_tele_ok Γ T s : mvp_tele_okb ue D T s = true -> wf_local Σs Γ ->
+Lemma copy_tele_ok Γ T s : mvp_tele_wb ue D T s = true -> wf_local Σs Γ ->
   (forall b, T = tSort b -> wf_sort Σs b) ->
   (rn T = T) × closedn 0 T × Σs ;;; Γ |- T : tSort s.
 Proof.
-  intros h hw hb. destruct T; try discriminate.
+  rewrite /mvp_tele_wb. destruct (mvp_tele_okb ue D T s) eqn:h; last first.
+  { (* Run 43: the telescope accepted by the conversion-aware inference *)
+    intros hi hw _. destruct (mvp_tele_ib_inv _ _ _ _ hi) as (L & eL & hcu & hcl & hcs & hlv & hinf).
+    have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rewrite eL. exact id. }
+    have hcvs : mvp_cv_sound Σ (mvp_copy_cv D)
+      by exact (mvp_cv_ext_sound (lookup_global D) mvp_poly_inst Σ wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σ) D).
+    have h0 : Σ ;;; [] |- T : tSort s.
+    { exact (mvp_infer_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σ) _ hcvs
+        T [] _ hinf localenv_nil (mvp_levels_wb_wf Σ L _ hL hlv)). }
+    have [hf _] := typing_fixed Σ _ _ _ sw wfΣ0 h0 mvp_swap_fixes.
+    split; [exact hf|split; [exact hcl|]]. exact (copy_closed_src _ _ _ h0 hcl eq_refl hw). }
+  intros _ hw hb. destruct T; try discriminate.
   - cbn [mvp_tele_okb] in h. apply eqb_eq in h. subst s. split; [reflexivity|split; [reflexivity|]].
     apply type_Sort; [exact hw|exact (hb _ eq_refl)].
   - move: h. rewrite /mvp_tele_okb => /andP [/andP [/andP [/andP [hcu hfree] hcl] hck] _].
     pose proof (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] _ _ hck localenv_nil (mvp_ufreeb_wf Σ ue _ hue hfree)) as h0.
     have [hf _] := typing_fixed Σ _ _ _ sw wfΣ0 h0 mvp_swap_fixes.
     split; [exact hf|split; [exact hcl|]]. exact (copy_closed_src _ _ _ h0 hcl eq_refl hw).
+Qed.
+
+(** Run 43: a lambda domain accepted by [mvp_dom_wb] is a type of the
+    environment without the block. *)
+Lemma copy_dom_ok A s : mvp_dom_wb ue D A s = true -> Σ ;;; [] |- A : tSort s.
+Proof.
+  rewrite /mvp_dom_wb. destruct (mvp_dom_okb ue D A s) eqn:h.
+  - intros _. move: h. rewrite /mvp_dom_okb. move=> /andP [/andP [/andP [hcu hfree] hcl] hck].
+    exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] A _ hck localenv_nil (mvp_ufreeb_wf Σ ue A hue hfree)).
+  - intros hi. destruct (mvp_dom_ib_inv _ _ _ _ hi) as (L & eL & hcu & hcl & hlv & hinf).
+    have hL : LevelSet.Subset L (global_ext_levels Σ). { move: hue. rewrite eL. exact id. }
+    have hcvs : mvp_cv_sound Σ (mvp_copy_cv D)
+      by exact (mvp_cv_ext_sound (lookup_global D) mvp_poly_inst Σ wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σ) D).
+    exact (mvp_infer_cv_sound (lookup_global D) mvp_poly_inst Σ wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σ) _ hcvs
+        A [] _ hinf localenv_nil (mvp_levels_wb_wf Σ L _ hL hlv)).
 Qed.
 
 Lemma copy_clamn_sort_inv Δ a s : mvp_clamn_spec ue D target md caps Δ a (tSort s) -> mvp_lam_tele a = [].
@@ -2099,7 +2125,7 @@ Lemma copy_clamn_src Δ a T : mvp_clamn_spec ue D target md caps Δ a T ->
       tInd (mkInd kn j) uabs (mvp_params_at #|md.(ind_params)| (#|mvp_lam_tele a ++ Δ| + #|caps|) ++ idx) : tSort bd.(ind_sort).
 Proof.
   induction 1 as [Δ j bd idx hb hix hic | Δ j bd idx L hb eL hix hic
-    | Δ na na' sA sS A B t T' hrel hcu hfree hca hck hr hnp heq hB hT hsp IH
+    | Δ na na' sA sS A B t T' hrel hdom hr hnp heq hB hT hsp IH
     | Δ s1 s2 A hu h1 h2 hsp IH]; intros hw0 hws.
   - have ectx : md.(ind_params) ,,, nested_binders_context caps ,,, Δ = md.(ind_params) ,,, (Δ ++ Γc) by rewrite /app_context app_assoc.
     have hic' : mvp_inst_check (lookup_global D) mvp_mono_inst (md.(ind_params) ,,, (Δ ++ Γc)) idx
@@ -2131,8 +2157,8 @@ Proof.
     exists (tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| (#|Δ| + #|caps|) ++ idx)), bd.(ind_sort), j, bd, idx.
     cbn [mvp_lam_tele mvp_lam_body length app mvp_strip_up mvp_up_src mvp_tele_sort].
     repeat split; try assumption. constructor.
-  - have hA0 : Σ ;;; [] |- A : tSort sA.
-    { exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] A _ hck localenv_nil (mvp_ufreeb_wf Σ ue A hue hfree)). }
+  - have hA0 : Σ ;;; [] |- A : tSort sA := copy_dom_ok _ _ hdom.
+    have hca : closedn 0 A = true := proj2 (mvp_dom_wb_closed _ _ _ _ hdom).
     have [hfA _] := typing_fixed Σ _ _ _ sw wfΣ0 hA0 mvp_swap_fixes.
     have hAs : Σs ;;; md.(ind_params) ,,, (Δ ++ Γc) |- A : tSort sA := copy_closed_src _ _ _ hA0 hca eq_refl hws.
     have hA1 : Σ ;;; md.(ind_params) ,,, (Δ ++ Γc) |- A : tSort sA := copy_closed_0 _ _ _ hA0 hca eq_refl hw0.
@@ -3106,8 +3132,15 @@ Proof.
       * cbn [orb]. destruct (mvp_lx && mvp_upcopy_arg_mb ue D target md kn caps ui a p) eqn:hl.
         -- (* Run 39 (D1): a lifted reference to a copy *)
            intros _. move: hl => /andP [_ hl]. exact (copy_arg_tgt_upcopy wfΣt a p hp hl).
-        -- (* Run 35 (N3): the open arm at the lift-aware inference *)
-           cbn [orb]. move=> /andP [_ ho]. exact (copy_arg_tgt_open_i wfΣt _ mvp_px_ok a p ho).
+        -- cbn [orb]. destruct (mvp_ox && mvp_open_arg_wb ue D md mvp_px caps ui a p) eqn:ho.
+           ++ (* Run 35 (N3): the open arm at the lift-aware inference *)
+              intros _. move: ho => /andP [_ ho]. exact (copy_arg_tgt_open_i wfΣt _ mvp_px_ok a p ho).
+           ++ (* Run 43: the telescope check with telescopes at the
+                 conversion-aware inference *)
+              cbn [orb]. move=> /andP [_ hs']. apply mvp_clamn_arg_ibP in hs'.
+              destruct (copy_clamn_src [] a _ hs' copy_params_caps_wf0 copy_caps_src) as (e & hcl & ht & _).
+              split; [exact hcl|].
+              have h0 := mvp_typing_swap _ _ _ ht. rw mvp_params_app copy_caps_fixed e (fst hp) in h0. exact h0.
 Qed.
 
 Lemma copy_arg_tgt_s5 (wfΣt : wf Σt.1) a p : In p cmd.(ind_params) ->

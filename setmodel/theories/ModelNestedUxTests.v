@@ -697,4 +697,65 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r42_li_caps_neighbours_refused :
     map r42_V [r42_N1; r42_N2] = [(false, false); (false, false)].
   Proof. vm_cast_no_check (@eq_refl _ [(false, false); (false, false)]). Qed.
+
+  (** Run 43: lambda keys whose domains and remaining telescopes are
+      typed by the conversion-aware polymorphic inference.  The
+      containers [qbox1 (P : polybox@{Set} nat -> Type0) : Type0 := qb] and
+      [qbox2 (P : Up nat -> polybox@{Set} nat -> Type0) : Type0 := qb] take a
+      family over the universe-polymorphic [polybox] (and over a lifted
+      type); the keys are A1 [qbox1 (fun _ : polybox nat => Tree)] and A2
+      [qbox2 (fun (_ : Up nat) (_ : polybox nat) => Tree)].  Up to run 42 the
+      lambda domain and the remaining telescope [polybox nat -> Type0] of a
+      lambda key are read by the monomorphic check only ([mvp_tele_okb],
+      [mvp_check .. mvp_mono_inst]), which refuses the polymorphic
+      instance.  Behind the thirteenth switch [mvp_tx] (live alternatives
+      at [mvp_hkcusxwnoplcit_on]) the last arm [mvp_clamn_arg_ib] of the
+      capture check reads them with [mvp_dom_wb] and [mvp_tele_wb]
+      ([mvp_infer_cv .. mvp_poly_inst] at the levels of the block and the
+      container); the frozen run 42 gate refuses.  (Few blocks on purpose:
+      each gate evaluation costs about 0.2 s.) *)
+  Definition r43_pb := polybox_nat.
+  Definition r43_fam1 (D : term) := tProd nm_name Sort.type0 Sort.type1 D (tSort Sort.type0).
+  Definition r43_fam2 (D : term) := tProd nm_name Sort.type1 s01 up_nat (r43_fam1 D).
+  Definition r43_lam1 (D body : term) := tLambda nm_name Sort.type0 Sort.type1 D (tSort Sort.type0) body.
+  Definition r43_lam2 (D body : term) := tLambda nm_name Sort.type1 s01 up_nat (r43_fam1 D) (r43_lam1 D body).
+  Definition r43_q1_name : kername := (MPfile [], "qbox1").
+  Definition r43_q2_name : kername := (MPfile [], "qbox2").
+  Definition r43_qblock (kn : kername) (sP : Sort.t) (P : term) := nested_declaration_block kn Monomorphic_ctx
+    [{| nb_name := nm_name; nb_sort := sP; nb_type := P |}]
+    [{| nbv_name := "qbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("qb", ncv_result [tRel 0])] |}] [].
+  (** [cs]: the constraints of the declaration of [polybox] *)
+  Definition r43_env (cs : UnivConstraintSet.t) :=
+    (r43_q2_name, InductiveDecl (r43_qblock r43_q2_name (Sort.sort_of_product Sort.type1 s01) (r43_fam2 r43_pb))) ::
+    (r43_q1_name, InductiveDecl (r43_qblock r43_q1_name Sort.type1 (r43_fam1 r43_pb))) ::
+    (polybox_name, InductiveDecl (polybox_block cs)) :: up_env.
+  Definition r43_tree (F : term) := nested_declaration_block nm_source Monomorphic_ctx []
+   [{| nbv_name := "Tree"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := [("leaf", ncv_result []); ("node", idx_arg (nfv_constant F) (ncv_result []))] |}] [].
+  Definition r43_k1 a := tInd (mkInd r43_q1_name 0) [] [a].
+  Definition r43_k2 a := tInd (mkInd r43_q2_name 0) [] [a].
+  Definition r43_E cs F := (nm_source, InductiveDecl (r43_tree F)) :: r43_env cs.
+  Definition r43_cs0 := UnivConstraintSet.empty.
+  Definition r43_cs1 := UnivConstraintSet.singleton (nmc_ul, UnivConstraintType.ConstraintType.Le, nmc_ul).
+  Definition r43_A1 := r43_E r43_cs0 (r43_k1 (r43_lam1 r43_pb nrs_tree)).
+  Definition r43_A2 := r43_E r43_cs0 (r43_k2 (r43_lam2 r43_pb nrs_tree)).
+  (** live gate, frozen run 42 gate *)
+  Definition r43_V e := (E.mvp_env_okb_n (orc := up_orc) [] e, E.mvp_env_okb_n_r42 (orc := up_orc) [] e).
+  Example r43_tele_poly_accepted : map r43_V [r43_A1; r43_A2] = [(true, false); (true, false)].
+  Proof. vm_cast_no_check (@eq_refl _ [(true, false); (true, false)]). Qed.
+
+  (** Neighbours refused by the live gate (hence by the frozen one,
+      [E.mvp_env_okb_n_of_r42]): N1 the domain of the lambda is not the
+      domain of the parameter ([fun _ : nat => Tree] for [P : polybox nat ->
+      Type0]); N2 the key A1 when [polybox] is declared with a universe
+      constraint (a constrained polymorphic declaration is not read by
+      [mvp_poly_inst]; the environment without the block is accepted). *)
+  Definition r43_N1 := r43_E r43_cs0 (r43_k1 (r43_lam1 nmc_nat nrs_tree)).
+  Definition r43_N2 := r43_E r43_cs1 (r43_k1 (r43_lam1 r43_pb nrs_tree)).
+  Example r43_tele_poly_neighbours_refused :
+    map (E.mvp_env_okb_n (orc := up_orc) []) [r43_N1; r43_N2; r43_env r43_cs1] = [false; false; true].
+  Proof. vm_cast_no_check (@eq_refl _ [false; false; true]). Qed.
 End ModelNestedUxTests.

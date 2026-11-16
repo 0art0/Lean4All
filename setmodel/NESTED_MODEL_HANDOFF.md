@@ -1,5 +1,137 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 43, 2026-11-16: (1) the capture `n : nat` at `Up nat` is accepted by the lift disjunct of the certified checker, i.e. the fork rule `type_Raise`: intended, not a gap; (2) `mvp_beta_key_okb` traced on keys 1, 3, 13, 14; (3) polymorphic lambda telescopes AND domains accepted behind a thirteenth switch `mvp_tx`, COMMITTED as `c5d61fa13`, run 42 gate frozen as `_r42`, tests -- key 10 stays refused (its second lambda needs a D2 conversion on the domain); (4) D1-lambda generator route NOT implemented: design and obstacle below; (5) keys 11/12 traced; (6) real block re-measured: every table identical to run 42, the block is still refused)**
+
+Branch `setmodel-m6`, commit `c5d61fa13` (code and tests) and the docs commit carrying this block, on top of `08eca43fd`; not pushed. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r43/` (`NOTES.md` = working notes, `RULES.md` = digest of the brief; probes at the run 43 instance in `rb3/` with header `rb3/Hdr43.v.txt`, earlier probes of this run in `rb2/` and `exp/`; runner `run.sh` (`D=rb3 T=900 ./run.sh NAME`), batch `probes3.sh`, timing `timed.sh`/`alltimes.sh`, logs and parsed outputs in `logs/`; parser `../r40/parse.py LOG '= ['`).
+
+#### Item 1: capture `n : nat` at `Up nat` (verified, probe `r43/exp/I1.v`)
+
+Acceptance chain: `mvp_open_arg_ib` (behind `mvp_ox`) -> `mvp_check_cvi` -> `mvp_cmp_cv`, whose only accepting disjunct is `mvp_cv_lift` (NestedMvpConv.v, "types equal up to OUTER lifts"; every layer is accepted by the lift oracle `mvp_upb`). Disjunct vector `[T == B; cong; table; lift; alpha; beta; xcv; upind] = [F;F;F;T;F;F;F;F]` at `up_orc`, all false at `mvp_orc_none`. Soundness is `mvp_cv_lift_sound`, by `mvp_up_lower` (`type_Lower`) and `mvp_up_raise` (the fork rule `type_Raise`, PCUICTyping.v:281). The accepted judgment is the derivable `n : nat |- n : tUp Set Type1 nat`. It is deliberate: design comment at `mvp_cv_lift`, and the committed tests `up_raise_accepted` etc. of ModelNestedEnvTests.v (2560-2625). No action.
+
+#### Item 2: `mvp_beta_key_okb` on keys 1, 3, 13, 14 (verified, probes `r43/rb2/ZB1`, `ZB2`, `ZB3`; keys 9-12 have no beta-field row)
+
+`mvp_beta_argb` conjuncts: `[negb prop sB; negb prop sB'; A == A'; aok A; variable-domain test or xok]` (A = domain annotated on the application, A' = domain of the lambda). Reduct conjuncts of `mvp_beta_clamb`: `[mind == tg; u == inst; #bodies <= ind; ufreeb (tSort s); b.(ind_sort) == s; pars; rel_inst_check_loc; cx]`.
+
+| Key | Container / constructor | Field | Failing conjunct(s) | Class |
+|---|---|---|---|---|
+| 1, 3 | `sigT` / `existT` | q = 1, `(λ t. copy ..) @ #0` | argument side all true; reduct `[T;T;T;T;F;T;T;T]`: only `b.(ind_sort) == s` (s = `Type(ET.513, ET.520)`, copy sort capture-lifted) | D1 sort conjunct only |
+| 13 | `All` / `All_cons` | q = 2, `(λ fix_obligation. copy ..) @ #1` | argument `[T;T;F;F;T;F]`: `A == A'` (A = `Up(fix_obligation)`, A' = `fix_obligation`) and `aok A`; reduct `[T;T;T;T;F;T;F;T]`: sort conjunct and `mvp_rel_inst_check_loc` | lift-domain (eta) family + D1 + loc check |
+| 14 | `primitive_typing_hyps` / `prim_array_hyps` | q = 2, 3 | the two non-variable arguments (`array_type @ Up(term) @ #1`, ..) `[T;T;T;T;F;F]`; xok parts `[closedu T; ufreeb F; closedn F; T; T; mono check F; xtype T]` (the reduct alternative `alt_r9` is true) | open non-variable redex arguments (B' family) |
+| 14 | same | q = 4, `All Up(term) (λ Up(term). Up(#7 @ #6 @ #5 @ #0 @ ..)) (array_value ..)` | not a beta-field; second conjunct of `mvp_beta_fieldsb` false, `mvp_copy_late_fieldb` parts `[F;F]` | late-field restriction (a non-beta field after a beta-field must live in the parameter context alone) |
+
+#### Item 3: polymorphic lambda telescopes and domains (built, commit `c5d61fa13`)
+
+What blocked key 10 argument 2 (probe `r43/rb2/ZT`): the remaining telescopes of lambda 1, `Π list(context_decl Up(t) Up(term)). Π term. Π term. Type`, fail `mvp_tele_okb` only on `mvp_ufreeb` and the monomorphic `mvp_check`. A second, independent blocker stays: the DOMAIN of lambda 2 is `context` where the parameter type has `list (context_decl Up(t) Up(term))`, and `A' == A` is literal (D2, out of scope). So key 10 is still refused after this item, as are keys 9/10 argument 1 (through key 5).
+
+What was built:
+- `NestedMvpIContainer.v`: thirteenth flag field `mvp_tx : bool` (false in every existing literal; setters copy it), `mvp_tx_set`, live instance `mvp_hkcusxwnoplcit_on := mvp_tx_set true mvp_hkcusxwnoplci_on`, `mvp_px_sound` instances.
+- `NestedMvpTarget.v`: `mvp_tele_ib` and `mvp_dom_ib` (flag-free): a telescope (resp. a lambda domain) that is closed, universe-closed, passes the lift-aware level test at the level set of the key (`mvp_levels_wb`), and is given exactly the expected sort by the conversion-aware inference `mvp_infer_cv .. mvp_poly_inst (mvp_copy_cv D) []` in the environment WITHOUT the block. `mvp_tele_wb := if mvp_tele_okb .. then true else mvp_tele_ib ..`, `mvp_dom_wb` likewise over `mvp_dom_okb` (the old four tests). `mvp_clamn_ib` = `mvp_clamn_mb` with the domain test `mvp_dom_wb` and the two telescope tests `mvp_tele_wb`; `mvp_clamn_arg_ib`; reflection `mvp_clamn_ibP`, `mvp_clamn_arg_ibP`, inversion lemmas `mvp_tele_ib_inv`, `mvp_dom_ib_inv` (sig-valued), `mvp_dom_wb_closed`, exclusion lemmas `mvp_clamn_arg_ib_not_copy`, `mvp_clamn_arg_ib_not_lamcopy`. `mvp_arg_capb` and `mvp_arg_capb_mt` get ONE new last arm `if mvp_tx then mvp_clamn_arg_ib caps ui a p else false`; `mvp_arg_capb_orb` restated; `mvp_arg_capb_off` takes the extra premise `mvp_tx = false`. `mvp_clamn_mb` keeps its text.
+- The proof-side specification `mvp_clamn_spec` has NO new constructor: constructor `clamn_lam` now takes `mvp_dom_wb A sA` (instead of the four domain hypotheses) and `mvp_tele_wb` for the two telescopes; the old checker enters it through `mvp_dom_wb_of_okb`/`mvp_tele_wb_of_okb`.
+- `NestedMvpCtorTyping.v`: `copy_tele_ok` over `mvp_tele_wb`, new `copy_dom_ok` (both by `mvp_cv_ext_sound` + `mvp_infer_cv_sound` in the widened case); `copy_clamn_src` uses them; `copy_arg_tgt_g` has one more case.
+- `ModelNestedTauSource.v`: `tau_tele_ok` has a third disjunct (`closedu 0 T`, `closedu_sort 0 s`, and a squashed typing `(Σ, φ) ;;; [] |- T : tSort s`), so `tau_tele_ok`, `tau_lamn`, `tau_lamn_arg`, `tau_arg_r14` take `φ`; `tau_tele_sorted`, `tau_tele_ok_of`, `tau_lamn_of_spec`, `tau_arg_of_capb`, `tau_capb_upcopy_only` adapted; new `tau_free_of_dom` (through the existing `tau_free_of_typing`). No interpretation, no τ definition and no model lemma changed: the widened domains and telescopes are block-free terms typed in the environment without the block, which is what the existing τ lemmas ask for.
+- `NestedMvpOxMono.v`: `mvp_arg_capb_ox`, `_ox_none`, `_px` adapted, helper `mvp_if_tt`.
+- `ModelNestedEnv.v`: `nested_block_step_cap` over 13 fields; arms `mvp_nested_fplit_okb`/`genv_fplit_step`, `mvp_nested_frlit_okb`/`genv_frlit_step` at `mvp_hkcusxwnoplcit_on`, tried LAST; the run 42 gate frozen as `mvp_env_okb_n_r42`/`genv_checked_n_r42` with `mvp_env_okb_n_of_r42`, `genv_checked_n_r42_eq`; the r41 links renamed `mvp_env_okb_n_r42_of_r41`/`genv_checked_n_r42_r41_eq`, the composed `mvp_env_okb_n_of_r41`/`genv_checked_n_r41_eq` (and older) keep their names; `nested_env_model_n` has three new cases (the `frli` case is now an `eqn` case, then `fplit`, then `frlit`).
+- `ModelNestedUxTests.v` (pairs = (live gate, frozen run 42 gate); containers `qbox1 (P : polybox@{Set} nat -> Type0)` and `qbox2 (P : Up nat -> polybox nat -> Type0)` with a phantom constructor): `r43_tele_poly_accepted`: `Tree` with a field `qbox1 (λ _ : polybox nat. Tree)` and with a field `qbox2 (λ _ : Up nat. λ _ : polybox nat. Tree)` = `(true, false)` each; `r43_tele_poly_neighbours_refused` (live gate): lambda domain `nat` against the parameter domain `polybox nat` = false, the first block with `polybox` declared with a universe constraint = false, that environment alone = true. Scratch grid (`r43/exp/tests1.txt`, `tests2.txt`, not in the file): control with a monomorphic domain `(true, true)`; lambda domain `Up nat` `(true, false)`; the polymorphic-domain key on a container WITH a beta-field `P n` is accepted (measured; presumably an existing beta alternative accepts the reduct `Tree`, not traced).
+
+Switch-off equality: `mvp_tx` is false in every pre-existing record, where the new arm reduces to `false` and `mvp_arg_capb` to its run 42 value; the frozen gate `_r42` is the run 42 text at the run 42 instance. Nothing accepted in run 42 is refused (`mvp_env_okb_n_of_r42`).
+
+Restrictions (documented at `mvp_clamn_ib`):
+- the lambda domain is still compared LITERALLY with the parameter domain (`A' == A`), as are the sorts and the remaining telescopes (`mvp_tele_eqb`): no conversion, no lift on one side only (this is what keeps key 10 refused);
+- the widened tests exist only with a level set (capture mode); a domain or telescope mentioning the block, or a level outside the level set of the key, is refused; a container declared with universe constraints stays refused (first-version restriction, test `r43_N2`);
+- the beta-field side is NOT widened: `mvp_beta_clamb` still re-checks `mvp_clamn_arg_mb`; a key accepted only by the new arm whose beta-field needs that alternative stays refused (keys 9-12 have no beta-field row, so this does not matter for key 10);
+- `mvp_tx` is read only by the checker (`mvp_arg_capb`); it has no equation in the KXR sections (`NestedMvpOxMono.v` Section KXR, `ModelNestedEnv.v` Section GateKXR), which compare compiled texts and do not depend on it. Deviation from the run 42 pattern (which added an equation per flag), stated here on purpose.
+
+Decision taken alone, to be confirmed: the third disjunct of `tau_tele_ok` and the weaker `clamn_lam` hypotheses are proof-side predicates, not model definitions; I classified this as "no model change". If the coordinator reads `tau_tele_ok` as part of the model, item 3 must be re-judged.
+
+#### Item 4: D1-lambda (keys 1/3), generator-side route: NOT implemented; design and obstacle
+
+Scratch test (`r43/rb3/ZI4`, key level, real block): with the key re-instantiated by hand -- second universe of `sigT` := the capture-lifted sort c0 of the copy below the lambda, lambda codomain `tSort c0`, `sS := Sort.super c0`, captures and share of the original key -- the seven key conjuncts `[closedu; args; rec fields; rec sorts; lead; indices; beta key]` are all TRUE for keys 1 and 3 (unpatched: `[T;F;T;T;T;T;F]`). So IF the form `sigT@{u, c0} t (λ t. copy ..)` were reachable, the existing classes (`mvp_lamccopyref_arg_mb` and its beta alternative) would close both keys; no gate class is missing. c0 = `Type(0, BasicAst.191, .532, .533, .790, .791, Environment.8939, ET.513, ET.520, Universes.2081, PCUICPrimitive.76, MSetInterface.28)`, the lambda codomain is `Type(ET.513, ET.520)`.
+
+Facts (`r43/rb3/ZI6`, and the fork's `pcuic/theories/PCUICCumulativitySpec.v`):
+- `sigT` is polymorphic (2 levels) with a variance and `ind_movable` is TRUE for it (a telescope entry may be an arity over an earlier sort entry), so the THEORY rule `conv_up_Ind` applies to `Up(sigT@{u,v} A P)`; the family argument then becomes `tUpA (A -> Type v) v' P` (`up_shape_upA`). The certified normaliser step `mvp_nupind` (NestedMvpUpInd.v) is narrower: it asks every telescope entry to be a literal sort (`mvp_tsorts`), false for `sigT`.
+- the four lifts over `sigT` in the fields (`type_Prod`, `type_Lambda`, `type_LetIn`, `type_App`) are all `Up_{Type(0, ET.513, ET.520, U.2081) -> Type(ET.501)}`; `conv_up_Ind` asks `ind_sort@[u'] = Type(ET.501)` (equality with the lift target).
+- the conversion rules contain no eta rule and no rule turning `tUpA T s' (λ x. b)` into `λ x. Up b`; the only computation rule of the arity lift is `conv_upA_beta`, at an APPLIED arity lift (this is the run 23 remark, line "no FAS rule removes except via η").
+- `tUpA` does not occur in NestedMvpCompile.v, NestedMvpTarget.v, NestedMvpCtorTyping.v, ModelNestedTauSource.v.
+- `All`, `All_local_env`, `ctx_inst`, `case_side_conditions`, `case_branch_typing`, `primitive_typing_hyps` are MONOMORPHIC (no instance, no variance): no instance move exists for them.
+
+Design (route G), in the order it would have to be built:
+1. normaliser: widen the certified `nc_upind` step from literal-sort telescopes to movable telescopes with arity entries: `Up_{σ,π}(sigT@{u,v} A P)` becomes `sigT@{u,v'} A (tUpA (Π t : A. Type v) v' P)` with `sort(sigT@{u,v'}) = π`. Sound by `conv_up_Ind`.
+2. the family argument is then `tUpA T v' (λ t. inner occurrence)`, and it STAYS an arity-lift node (third fact). The literal route of the run 42 decision 1(a), "re-instantiate and use the plain class", is therefore not reachable by a certified conversion: this is the precise obstacle. A generator that writes the larger instance directly is not pin-preserving (`mvp_pin_erase` keeps instances).
+3. so a NEW key-argument class is needed, "arity lift of a lambda over a copy reference", through four layers that have no `tUpA` case today: compiler (lambda codomain rewritten to the copy sort, as `mvp_lc` does for `tUp`), argument check (the conjuncts of `mvp_lamccopyref_arg_mb` at codomain c0 plus the oracle test `mvp_upb c0 v'`), beta-field check (the field `P x` is `(tUpA T v' (λ t. copy ..)) x`, convertible by `conv_upA_beta` to `Up_{c0,v'}(copy .. x)`, i.e. the run 39-41 lifted-copy field at beta position), constructor typing and τ. I expect no model change (the run 39 τ work for `tUp` over a copy is the template) but this was not checked, and the size is that of runs 38-41 together.
+4. universe precondition, NOT checkable in the probes (they use the accept-all lift oracle): c0 <= v' <= `Type(ET.501)`, i.e. the levels of the capture types (`Environment.8939`, `BasicAst.191/.532/.533/.790/.791`, `Universes.2081`, `PCUICPrimitive.76`, `MSetInterface.28`) below `ET.501` in the real constraint graph. If this fails, no generator-side route exists and only option (c) of run 42 (a model decision on capture-lifted copy sorts) remains. This should be checked FIRST; it is cheap once the real constraint set is loaded in a probe.
+
+Key 13 (`All (λ fix_obligation. copy)`): `All` is monomorphic at `(All_Forall.82, All_Forall.83)`, so route G does not apply; there the lambda would have to carry a lift up to `All_Forall.83` (M1), with the same universe precondition.
+
+#### Item 5: keys 11/12 argument 1 (verified, probe `r43/rb3/ZI5`, parsed `r43/logs/ZI5.parsed`)
+
+Every arm is false on the argument, read against the declared and against the dependent-instantiated parameter: `[r14; hole_x; s2; upcopy; open; clamn_ib; clamn_mb] = [F;F;F;F;F;F;F]`; `[mvp_dtype_wb; is_assumption] = [T;T]`.
+
+Key 11 (2 captures): the argument is `λ (d : def Up(t) Up(term)). Up_{ET.501 -> ET.470}(Up_{Type(0, ET.509, ET.513, ET.520, U.2081) -> ET.501}(prod Up(unit) (sigT t (λ t. prod Up(Up(typing #5 #4 #3 #2 (j_typ ..) <term.3 #0>)) (Box (and ..))))))` against `Π (Up(def Up(t) Up(term))). Type`. Key 12 (3 captures) is the same shape with `ET.476` and core `prod Up(Up(typing ..)) (sigT t (λ t. prod Up(Up(typing ..)) (Box ..)))`.
+
+Lambda-arm conjuncts, in the order `[sA' == sA; sS' == sS; A' == A; B' == B; tele_eqb; rel; rel of sort; sS == super b; closedu A; ufreeb A; closedn A; mono check A; mvp_dom_wb A; mvp_tele_wb B]`, both keys: `[F;F;F;F;F;T;T;T;T;F;T;F;T;T]`.
+- `sA` = `Type(0, BasicAst.191, .532, .533)` against `Type(All_Forall.82)`; `sS` = `Type(ET.470 + 1)` (key 12: `ET.476 + 1`) against `Type(All_Forall.83 + 1)`; `A` = `def Up(t) Up(term)` against `Up(def Up(t) Up(term))`; codomain `Type@{ET.470}` against `Type@{All_Forall.83}`. `All` is monomorphic: its parameter types keep the declaration levels.
+- `ufreeb A` and the monomorphic check of the domain are false, the run 43 test `mvp_dom_wb` is TRUE on it.
+- the two lift layers pass `[mvp_upb; level test of s1; level test of s2] = [T;T;T]`.
+- the core below the lifts is an inner CONTAINER occurrence (`prod`), not a reference to the block: no copy exists for it, and it still mentions the original body `typing` three containers deep.
+
+Classification: (a) lift-domain family, as key 13: the lambda is annotated at the unlifted domain and at its own codomain sort, the parameter of the monomorphic `All` has the lifted domain and the codomain `Type@{All_Forall.83}` (four conjuncts; "key 13 η", out of scope); (b) the body is a lambda over two lifts over a nested container occurrence that key enumeration did not turn into keys (M1 with N2/M2/M3, out of scope): three new keys per occurrence (`prod`, `sigT`, inner `prod`) with the lambda variable as a capture, inside which D1-lambda (the `sigT`, as keys 1/3) and D2 (`Box (and ..)`, as keys 0/2) come back. Diagnosis only, nothing built.
+
+#### Item 6: real block with the final code
+
+Probes `r43/rb3` (the run 42 set with the instance `mvp_hkcusxwnoplcit_on`, plus the two new arms), 12 parallel, accept-all lift oracle; vm seconds, run 42 in brackets.
+
+| Probe | Result | Time |
+|---|---|---|
+| ZC0, ZC1, ZC2 | true | 13.4, 13.3, 13.3 [13] |
+| ZC3 `mvp_fields_okb` | false | 13.4 [13] |
+| ZC4 `mvp_copies_validb_sh` | false | 160.7 [160.8] |
+| ZC4a `mvp_caps_okb_sh` | true | 160.5 [160.7] |
+| ZC5 `mvp_order_capb` | false | 35.6 [35] |
+| ZC6 `mvp_copy_sorts_okb` | true | 20.0 [20] |
+| ZC7 `mvp_copy_capb_sh` | false | 170.9 [170.9] |
+| ZC7b, ZC7c, ZC8 | true | 155.2, 20.1, 33.0 [155, 20, 33] |
+| ZC9 `mvp_indexed_capb` | false | 14.4 [14] |
+| ZC10, ZC11 | true | 20.7, 13.4 [21, 13] |
+| ZG `mvp_nested_cap_okb` | false | 233.9 [233.2] |
+| ZL2L (`frli` arm, run 42) | false | 583.3 [585.1] |
+| ZL3L (`fpli` arm, run 42) | false | 85.7 [86.0] |
+| ZL2T (`frlit` arm, new) | false | 587.3 |
+| ZL3T (`fplit` arm, new) | false | 86.3 |
+
+The per-key outputs ZKP, ZKT, ZKD and ZD4 are identical to run 42 (diff of the logs, timing lines aside): all conjuncts true for keys 4, 6, 7, 8 only; `args` false for 0-3, 5, 9-13; `beta key` false for 1, 3, 13, 14; `lead` false for 5. The run 42 per-key table below stands unchanged; item 3 moves no key of the real block (key 10 argument 2 keeps the D2 domain mismatch of its second lambda). Cost: a REFUSED block now also evaluates the two new arms (on the real block 587 s + 86 s more); an accepted input is decided by the same arm as before.
+
+#### Verification and timings
+
+- full tree green in place (`make -f Makefile.rocq -j 8` under `timeout 1500`; six builds, last `r43/logs/build6.log`); no `Admitted`/`admit`/`Axiom`/`Parameter`/fuel added; `NestedEnvConsistency.v` and `ModelNestedEnvTests.v` unchanged; public statements unchanged;
+- Print Assumptions (`r43/verify/PA10.out`) byte-identical (`cmp`) to `r30/verify/PA10.out`;
+- nothing pushed.
+
+Timings (each file alone, `-o` to scratch, seconds; `r43/logs/alltimes_r43a.out`):
+
+| File | run 43 | run 42 | |
+|---|---|---|---|
+| ModelNestedEnv | 36.8 | 35.4 | +3.8% |
+| ModelNestedEnvTests | 117.7 | 116.6 | +0.9% |
+| NestedMvpElabTests | 68.1 | 68.2 | |
+| NestedMvpReannotTests | 48.9 | 48.7 | +0.4% |
+| NestedMvpTarget | 33.7 | 33.6 | +0.2% |
+| ModelNestedUxTests | 32.0 | 30.3 | +5.7% |
+| NestedMvpCtorTyping | 24.7 | 24.6 | +0.3% |
+| ModelNestedPassTests | 17.4 | 17.2 | +1.4% |
+| ModelNestedTauSource | 17.0 | 16.7 | +1.6% |
+| ModelNestedZetaTests | 12.1 | 12.0 | +1.0% |
+| NestedMvpCompile | 11.8 | 11.7 | +1.0% |
+| NestedMvpOxMono | 5.8 | 5.8 | |
+
+Every file inside the 10% limit; two are above the 3% aim: ModelNestedEnv (the frozen gate pair and three more cases in `nested_env_model_n`) and ModelNestedUxTests (the two new examples are 7 gate evaluations, 0.70 s and 0.54 s in scratch).
+
+Decisions needed:
+1. Confirm (or reject) the classification of item 3 as "no model change" (third disjunct of `tau_tele_ok`, weaker `clamn_lam`), and the absence of a KXR equation for `mvp_tx`.
+2. D1-lambda (keys 1/3): check the universe precondition of route G on the real constraint graph first; then choose between route G (normaliser step + a `tUpA` argument class through four layers) and the model decision on capture-lifted copy sorts.
+3. Lift-domain family (keys 11, 12, 13): `All` is monomorphic, the lambda is annotated at the unlifted domain; this is an elaborator/eta question, not a gate class.
+4. Key enumeration under `λ. Up^n` (keys 11/12 body) and D2 (keys 0/2 argument 1, key 10 argument 2 second lambda domain) are unchanged from run 42.
+5. Whether the cost of the extra arms on refused inputs matters (each new switch adds two full arm evaluations on a refused block).
+
 **RESUME HERE (run 42, 2026-11-16: the common blocker of keys 0-3 is NOT a missing argument class -- it is a capture-computation gap (keys 0/2 got zero captures); fixed by a twelfth switch `mvp_li`, COMMITTED as `44bfed645` + `abcf709d2`, run 41 gate frozen as `_r41`, tests; real block: `prod` keys 0/2 argument 0 accepted again, keys 0/2 are left with one failing argument (D2), keys 1/3 with one failing argument conjunct (D1-lambda) and the β-field check; the block is still refused)**
 
 Branch `setmodel-m6`, commits `44bfed645` (code, tests, design) and `abcf709d2` (tests trimmed) on top of `aa9bc54f6`; not pushed. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r42/` (`NOTES.md` = working notes; probes `rb2/`, header `rb2/Hdr42.v.txt`, runner `run.sh`, batch `probes.sh`, timing `timed.sh`/`alltimes.sh`, logs and parsed outputs `logs/`; parser `../r40/parse.py LOG '= ['`).

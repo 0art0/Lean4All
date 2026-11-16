@@ -252,6 +252,9 @@ Proof.
   rewrite (mvp_compile_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
 
+Lemma mvp_if_tt (b : bool) : (if b then true else true) = true.
+Proof. destruct b; reflexivity. Qed.
+
 Lemma mvp_copies_recb_ox Σ kn target md :
   mvp_copies_recb (hxf := h1) Σ kn target md = mvp_copies_recb (hxf := h0) Σ kn target md.
 Proof.
@@ -279,7 +282,10 @@ Proof.
   - change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_ox.
     destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false).
     { intros _. destruct (mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p); reflexivity. }
-    change (@mvp_ox h0) with false. cbv iota. discriminate.
+    change (@mvp_ox h0) with false. cbv iota. change (@mvp_tx h1) with (@mvp_tx h0).
+    intros ht. rewrite ht.
+    destruct (mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p); [reflexivity|].
+    exact (mvp_if_tt _).
 Qed.
 
 Lemma mvp_arg_capb_ox_none D target md kn caps ui a p :
@@ -295,8 +301,9 @@ Proof.
   rewrite !mvp_upcopy_arg_mb_none //.
   change (@mvp_lx h1) with (@mvp_lx h). change (@mvp_lx h0) with (@mvp_lx h). destruct (@mvp_lx h).
   all: change (@mvp_ox h0) with false; change (@mvp_ox h1) with true; cbv iota.
-  all:
-  exact (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
+  all: change (@mvp_tx h1) with (@mvp_tx h0).
+  all: rewrite (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
+  all: reflexivity.
 Qed.
 
 Lemma forallb2_mono_ox {A B} (p q : A -> B -> bool) : (forall a b, p a b = true -> q a b = true) ->
@@ -475,8 +482,11 @@ Proof.
   destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false);
     [reflexivity|].
   change (@mvp_ox h1) with (@mvp_ox h0). destruct (@mvp_ox h0); [|exact id].
-  change (@mvp_px h0) with false. change (@mvp_px h1) with true.
-  intros hw. exact (mvp_open_arg_wb_mono ue D md caps ui a p hw true).
+  change (@mvp_px h0) with false. change (@mvp_px h1) with true. change (@mvp_tx h1) with (@mvp_tx h0).
+  destruct (mvp_open_arg_wb ue D md false caps ui a p) eqn:hw.
+  - intros _. rewrite (mvp_open_arg_wb_mono ue D md caps ui a p hw true). reflexivity.
+  - intros ht. rewrite ht.
+    exact (mvp_if_tt _).
 Qed.
 
 Lemma mvp_arg_capb_px_none D target md kn caps ui a p :

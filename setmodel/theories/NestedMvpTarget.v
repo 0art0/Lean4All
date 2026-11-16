@@ -3431,6 +3431,95 @@ Definition mvp_tele_okb (T : term) (s : sort) : bool :=
   | _ => false
   end.
 
+(** Run 43 (key 10): the same test for a remaining telescope outside the
+    fragment of the plain inference (lifts, universe-polymorphic constants
+    and inductives, e.g. [forall _ : list@{u} (context_decl ..), Type]): the
+    telescope is universe-closed and closed, passes the lift-aware level
+    test at the level set of the key ([mvp_levels_wb]; so this case exists
+    in capture mode with a level set only), and the conversion-aware
+    inference at the copy-side oracle [mvp_copy_cv D], in the environment
+    WITHOUT the block, gives exactly the expected sort.  A separate
+    flag-free function, read only through [mvp_tele_wb], i.e. only when
+    [mvp_tele_okb] refuses, and only by the telescope check [mvp_clamn_ib]
+    that is behind the switch [mvp_tx]. *)
+Definition mvp_tele_ib (T : term) (s : sort) : bool :=
+  match ue, T with
+  | Some L, tProd _ _ _ _ _ =>
+    if closedu 0 T && closedn 0 T && closedu_sort 0 s then
+      if mvp_levels_wb L T then
+        mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] T == Some (tSort s)
+      else false
+    else false
+  | _, _ => false
+  end.
+
+Definition mvp_tele_wb (T : term) (s : sort) : bool :=
+  if mvp_tele_okb T s then true else mvp_tele_ib T s.
+
+Lemma mvp_tele_wb_of_okb T s : mvp_tele_okb T s = true -> mvp_tele_wb T s = true.
+Proof. rewrite /mvp_tele_wb. by move=> ->. Qed.
+
+Lemma mvp_tele_ib_inv T s : mvp_tele_ib T s = true ->
+  { L : LevelSet.t | ue = Some L /\ closedu 0 T = true /\ closedn 0 T = true /\ closedu_sort 0 s = true /\
+    mvp_levels_wb L T = true /\
+    mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] T = Some (tSort s) }.
+Proof.
+  rewrite /mvp_tele_ib. destruct ue as [L|]; [|discriminate]. destruct T; try discriminate.
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:e; [|discriminate] end.
+  move: e => /andP [/andP [hcu hcl] hcs].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:hlv; [|discriminate] end.
+  intros h. apply eqb_eq in h. exists L. by repeat split.
+Qed.
+
+(** Run 43 (keys 9, 10): the domain of a lambda of the telescope.
+    [mvp_dom_okb] is the test of [mvp_clamn_mb] (plain inference at the
+    empty instance); [mvp_dom_ib] is the same widening as [mvp_tele_ib], for
+    a domain outside that fragment (a lift, a universe-polymorphic
+    inductive or constant): closed, universe-closed, within the level set of
+    the key, and given exactly the annotated sort by the conversion-aware
+    inference in the environment WITHOUT the block.  Read only by
+    [mvp_clamn_ib] (behind [mvp_tx]) through [mvp_dom_wb], i.e. only when
+    [mvp_dom_okb] refuses. *)
+Definition mvp_dom_okb (A : term) (s : sort) : bool :=
+  closedu 0 A && mvp_ufreeb ue A && closedn 0 A && mvp_check (lookup_global D) mvp_mono_inst [] A (tSort s).
+
+Definition mvp_dom_ib (A : term) (s : sort) : bool :=
+  match ue with
+  | Some L =>
+    if closedu 0 A && closedn 0 A then
+      if mvp_levels_wb L A then
+        mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] A == Some (tSort s)
+      else false
+    else false
+  | None => false
+  end.
+
+Definition mvp_dom_wb (A : term) (s : sort) : bool :=
+  if mvp_dom_okb A s then true else mvp_dom_ib A s.
+
+Lemma mvp_dom_wb_of_okb A s : closedu 0 A -> mvp_ufreeb ue A -> closedn 0 A ->
+  mvp_check (lookup_global D) mvp_mono_inst [] A (tSort s) -> mvp_dom_wb A s = true.
+Proof. intros h1 h2 h3 h4. by rewrite /mvp_dom_wb /mvp_dom_okb h1 h2 h3 h4. Qed.
+
+Lemma mvp_dom_ib_inv A s : mvp_dom_ib A s = true ->
+  { L : LevelSet.t | ue = Some L /\ closedu 0 A = true /\ closedn 0 A = true /\
+    mvp_levels_wb L A = true /\
+    mvp_infer_cv (lookup_global D) mvp_poly_inst (mvp_copy_cv D) [] A = Some (tSort s) }.
+Proof.
+  rewrite /mvp_dom_ib. destruct ue as [L|]; [|discriminate].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:e; [|discriminate] end.
+  move: e => /andP [hcu hcl].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:hlv; [|discriminate] end.
+  intros h. apply eqb_eq in h. exists L. by repeat split.
+Qed.
+
+Lemma mvp_dom_wb_closed A s : mvp_dom_wb A s = true -> closedu 0 A = true /\ closedn 0 A = true.
+Proof.
+  rewrite /mvp_dom_wb. destruct (mvp_dom_okb A s) eqn:h.
+  - intros _. move: h. rewrite /mvp_dom_okb. move=> /andP [/andP [/andP [h1 _] h3] _]. by split.
+  - intros hi. destruct (mvp_dom_ib_inv _ _ hi) as (L & _ & h1 & h3 & _). by split.
+Qed.
+
 (** The telescope check before E2 stage 3, kept as a reference
     ([mvp_clamn_mb_of_s2]). *)
 Fixpoint mvp_clamn_mb_s2 (caps : list nested_binder) (Δ : context) (a T : term) {struct a} : bool :=
@@ -3540,9 +3629,9 @@ Inductive mvp_clamn_spec (caps : list nested_binder) : context -> term -> term -
       (tSort bd.(ind_sort))
 | clamn_lam Δ na na' sA sS A B t T' :
     na'.(binder_relevance) = na.(binder_relevance) ->
-    closedu 0 A -> mvp_ufreeb ue A -> closedn 0 A -> mvp_check (lookup_global D) mvp_mono_inst [] A (tSort sA) ->
+    mvp_dom_wb A sA ->
     relevance_of_sort sA = na.(binder_relevance) -> Sort.is_propositional sS = false ->
-    mvp_tele_eqb B T' -> mvp_tele_okb B sS -> mvp_tele_okb T' sS ->
+    mvp_tele_eqb B T' -> mvp_tele_wb B sS -> mvp_tele_wb T' sS ->
     mvp_clamn_spec caps (vass na sA A :: Δ) t T' ->
     mvp_clamn_spec caps Δ (tLambda na sA sS A B t) (tProd na' sA sS A T')
 | clamn_up Δ s1 s2 A :
@@ -3559,7 +3648,10 @@ Proof.
   - destruct T; try discriminate.
     move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [e1 e2] e3] e5] hcu] hfree] hcl] hck] e6] hnp] heq] hB] hT] h].
     apply eqb_eq in e1, e2, e3, e5, e6. subst. apply clamn_lam; try assumption.
+    + exact (mvp_dom_wb_of_okb _ _ hcu hfree hcl hck).
     + by apply negbTE.
+    + exact (mvp_tele_wb_of_okb _ _ hB).
+    + exact (mvp_tele_wb_of_okb _ _ hT).
     + exact (IHa3 _ _ h).
   - destruct T; try discriminate.
     move=> /andP [/andP [/andP [hΔ e8] e9] h]. apply eqb_eq in e8, e9. destruct ind as [mi j]. cbn in e8. subst.
@@ -3581,6 +3673,79 @@ Proof.
   all: inversion hsx; subst.
   all: match goal with hb : nth_error _ _ = Some _ |- _ => apply nth_error_Some_length in hb end.
   all: lia.
+Qed.
+
+(** Run 43 (key 10): the telescope check with the domains of the lambdas
+    ([mvp_dom_wb]) and the remaining telescopes of
+    the lambdas and of the parameter type ([mvp_tele_wb]) also accepted by the
+    conversion-aware inference; the other tests of the
+    lambda arm are those of [mvp_clamn_mb], and below the lambdas the check
+    is [mvp_clamn_mb] itself.  A separate flag-free function: [mvp_clamn_mb]
+    keeps its text, and the only caller of this one is the last arm of
+    [mvp_arg_capb], behind the switch [mvp_tx].
+    Restrictions (run 43): the domain of a lambda is still compared
+    LITERALLY with the domain of the parameter type ([A' == A], no
+    conversion, no lift on either side), and so are the two sorts and the
+    remaining telescopes ([mvp_tele_eqb]); the widened tests exist only with
+    a level set (capture mode) and refuse a domain or a telescope that
+    mentions the block or a level outside the level set of the key (a
+    container declared with universe constraints stays refused); the
+    beta-field side is not widened: [mvp_beta_clamb] still re-checks
+    [mvp_clamn_arg_mb], so a key accepted only by this arm whose beta-field
+    needs that alternative stays refused. *)
+Fixpoint mvp_clamn_ib (caps : list nested_binder) (Δ : context) (a T : term) {struct a} : bool :=
+  match a, T with
+  | tLambda na sA sS A B t, tProd na' sA' sS' A' T' =>
+    if (sA' == sA) && (sS' == sS) && (A' == A) &&
+       (na'.(binder_relevance) == na.(binder_relevance)) &&
+       (relevance_of_sort sA == na.(binder_relevance)) && negb (Sort.is_propositional sS) &&
+       mvp_tele_eqb B T'
+    then
+      if mvp_dom_wb A sA then
+        if mvp_tele_wb B sS then
+          if mvp_tele_wb T' sS then mvp_clamn_ib caps (vass na sA A :: Δ) t T' else false
+        else false
+      else false
+    else false
+  | _, _ => mvp_clamn_mb caps Δ a T
+  end.
+
+Definition mvp_clamn_arg_ib (caps : list nested_binder) (ui : Instance.t) (a : term) (p : context_decl) : bool :=
+  mvp_clamn_ib caps [] a (subst_instance ui p.(decl_type)).
+
+Lemma mvp_clamn_ibP caps a : forall Δ T, mvp_clamn_ib caps Δ a T = true -> mvp_clamn_spec caps Δ a T.
+Proof.
+  induction a; intros Δ T; try exact (mvp_clamn_mbP caps _ Δ T).
+  destruct T; try exact (mvp_clamn_mbP caps _ Δ _).
+  cbn [mvp_clamn_ib].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:e; [|discriminate] end.
+  move: e => /andP [/andP [/andP [/andP [/andP [/andP [e1 e2] e3] e5] e6] hnp] heq].
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:hck; [|discriminate] end.
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:hB; [|discriminate] end.
+  match goal with |- (if ?c then _ else _) = true -> _ => destruct c eqn:hT; [|discriminate] end.
+  intros h. apply eqb_eq in e1, e2, e3, e5, e6. subst. apply clamn_lam; try assumption.
+  - by apply negbTE.
+  - exact (IHa3 _ _ h).
+Qed.
+
+Lemma mvp_clamn_arg_ibP caps ui a p : mvp_clamn_arg_ib caps ui a p = true ->
+  mvp_clamn_spec caps [] a (subst_instance ui p.(decl_type)).
+Proof. exact (mvp_clamn_ibP caps a [] _). Qed.
+
+(** The new telescope class never accepts a copy reference, nor a lambda
+    over a copy reference (its leaves are original bodies). *)
+Lemma mvp_clamn_arg_ib_not_copy caps ui a p J u args : mvp_clamn_arg_ib caps ui a p = true ->
+  #|md.(ind_bodies)| <= J -> a = tInd (mkInd target J) u args -> False.
+Proof.
+  intros h hJ ->. exact (mvp_clamn_spec_strip_copy _ _ _ _ _ _ _ (mvp_clamn_arg_ibP _ _ _ _ h) eq_refl hJ).
+Qed.
+
+Lemma mvp_clamn_arg_ib_not_lamcopy caps ui a p na sA sS A B J u args : mvp_clamn_arg_ib caps ui a p = true ->
+  #|md.(ind_bodies)| <= J -> a = tLambda na sA sS A B (tInd (mkInd target J) u args) -> False.
+Proof.
+  intros h hJ ->. apply mvp_clamn_arg_ibP in h. inversion h; subst.
+  match goal with h' : mvp_clamn_spec _ _ (tInd _ _ _) _ |- _ =>
+    exact (mvp_clamn_spec_strip_copy _ _ _ _ _ _ _ h' eq_refl hJ) end.
 Qed.
 
 (** Run 30 (S2): the telescope check at the empty telescope without the
@@ -3692,7 +3857,7 @@ Lemma mvp_clamn_spec_up caps Δ a T : mvp_clamn_spec caps Δ a T ->
   exists s, mvp_tele_sort T = Some s /\ mvp_up_chain b s.
 Proof.
   induction 1 as [Δ j bd idx hb hix hic | Δ j bd idx L hb eL hix hic
-                 | Δ na na' sA sS A B t T' hrel hcu hfree hca hck hr hnp heq hB hT hsp IH
+                 | Δ na na' sA sS A B t T' hrel hdom hr hnp heq hB hT hsp IH
                  | Δ s1 s2 A hu h1 h2 hsp IH]; intros m bdy b hl hs.
   - destruct m; [|discriminate]. cbn in hl. injection hl as <-. discriminate.
   - destruct m; [|discriminate]. cbn in hl. injection hl as <-. discriminate.
@@ -4751,7 +4916,8 @@ Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term)
   if mvp_hole_x_mb caps ui a p then true else
   if mvp_s2_arg_mb caps ui a p then true else
   if (if mvp_lx then mvp_upcopy_arg_mb caps ui a p else false) then true else
-  if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false.
+  if (if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false) then true else
+  if mvp_tx then mvp_clamn_arg_ib caps ui a p else false.
 (* Run 19: [if] rather than [||] (the same function, [orb] unfolded), so
    that [vm_compute] does not evaluate the hole arms when the earlier
    arms accept.  Run 30: the S2 arm [mvp_s2_arg_mb] added last.  Run 35:
@@ -4759,15 +4925,18 @@ Definition mvp_arg_capb (caps : list nested_binder) (ui : Instance.t) (a : term)
    open arm reads [mvp_open_arg_wb mvp_px], which is [mvp_open_arg_ib]
    when [mvp_px] is off ([mvp_open_arg_wb_false]).  Run 39: the lifted copy
    reference [mvp_upcopy_arg_mb] before the open arm, behind [mvp_lx]
-   (explicit [if]: at [mvp_lx = false] the line is [if false then ..]). *)
+   (explicit [if]: at [mvp_lx = false] the line is [if false then ..]).
+   Run 43: the telescope arm [mvp_clamn_arg_ib] last, behind [mvp_tx]. *)
 
 Lemma mvp_arg_capb_orb caps ui a p : mvp_arg_capb caps ui a p =
   mvp_arg_r14_capb caps ui a p || mvp_hole_x_mb caps ui a p || mvp_s2_arg_mb caps ui a p ||
-  (mvp_lx && mvp_upcopy_arg_mb caps ui a p) || (mvp_ox && mvp_open_arg_wb mvp_px caps ui a p).
+  (mvp_lx && mvp_upcopy_arg_mb caps ui a p) || (mvp_ox && mvp_open_arg_wb mvp_px caps ui a p) ||
+  (mvp_tx && mvp_clamn_arg_ib caps ui a p).
 Proof.
   rewrite /mvp_arg_capb.
   by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_x_mb _ _ _ _); case: (mvp_s2_arg_mb _ _ _ _);
-    case: mvp_lx; case: (mvp_upcopy_arg_mb _ _ _ _); case: mvp_ox.
+    case: mvp_lx; case: (mvp_upcopy_arg_mb _ _ _ _); case: mvp_ox; case: (mvp_open_arg_wb _ _ _ _ _);
+    case: mvp_tx.
 Qed.
 
 Lemma mvp_arg_capb_of_r17 caps ui a p : mvp_arg_r17_capb caps ui a p -> mvp_arg_capb caps ui a p.
@@ -4780,9 +4949,10 @@ Qed.
     plain and frozen gates (which resolve [mvp_hxf] to [mvp_hx_off]) keep
     their run 17 acceptance. *)
 Lemma mvp_arg_capb_off caps ui a p : mvp_hx = false -> mvp_ssw = false -> mvp_ox = false -> mvp_lx = false ->
+  mvp_tx = false ->
   mvp_arg_capb caps ui a p = mvp_arg_r17_capb caps ui a p.
 Proof.
-  move=> e e' e'' el. rewrite /mvp_arg_capb /mvp_arg_r17_capb /mvp_hole_x_mb e /mvp_s2_arg_mb e' e'' el.
+  move=> e e' e'' el et. rewrite /mvp_arg_capb /mvp_arg_r17_capb /mvp_hole_x_mb e /mvp_s2_arg_mb e' e'' el et.
   by case: (mvp_arg_r14_capb _ _ _ _); case: (mvp_hole_arg_mb _ _ _ _).
 Qed.
 
@@ -5143,7 +5313,8 @@ Definition mvp_arg_capb_mt (caps : list nested_binder) (ui : Instance.t) (a : te
   if mvp_hole_x_mb caps ui a p then true else
   if mvp_s2_arg_mb caps ui a p then true else
   if (if mvp_lx then mvp_upcopy_arg_mb_mt caps ui a p else false) then true else
-  if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false.
+  if (if mvp_ox then mvp_open_arg_wb mvp_px caps ui a p else false) then true else
+  if mvp_tx then mvp_clamn_arg_ib caps ui a p else false.
 
 Definition mvp_args_r11_capb_mt (caps : list nested_binder) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
   forallb2 (mvp_arg_capb_mt caps k.1.2) k.2 (List.rev cmd.(ind_params)) && mvp_cap_tel_wb mvp_wx caps.
