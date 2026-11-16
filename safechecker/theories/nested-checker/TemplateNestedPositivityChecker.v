@@ -832,7 +832,7 @@ Lemma nested_lookup_deeper declarations candidate :
  nested_list_bound (fun d => nested_name_depth d.1) declarations < nested_name_depth candidate ->
  template_lookup declarations candidate = None.
 Proof.
- unfold nested_list_bound. induction declarations as [|[name decl] declarations ih]; cbn [template_lookup]; intro bound;
+ unfold nested_list_bound. induction declarations as [|[name decl] declarations ih]; cbn [template_lookup template_shared_lookup template_equal_lookup template_lookup_list]; intro bound;
  [reflexivity|].
  destruct (eqb name candidate) eqn:same.
  - apply eqb_eq in same. subst name. cbn [fold_right fst] in bound. lia.

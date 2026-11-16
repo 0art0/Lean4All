@@ -1401,3 +1401,58 @@ arithmetic differential checks. The final normal executable smoke check accepts
 the genuine numeral fixture with the explicit incremental/read-back limitation
 message. An unfinished quotient registration at EOF is an additional negative
 regression: its earlier checked prefix must not be reported as acceptance.
+
+## Share a proved declaration index (2026-11-16)
+
+Global Template declaration lookup now has a derived persistent AVL index.
+`TemplateDeclarationIndex.template_declaration_index_lookup` proves pointwise
+agreement with the original newest-first list lookup for arbitrary environments,
+including duplicate names and temporary signatures. The checker proofs retain
+the definitionally visible list reference. The extraction-only equivalent-branch
+selector uses the proved indexed implementation; a small typed OCaml ephemeron
+cache shares indexes by exact physical identity of immutable environment lists.
+It never supplies declarations or identifies environments by printed names.
+Indexing the tail before adding the head preserves shadowing and shares indexes
+between persistent prefixes. Changed and sibling environments remain separate.
+
+The standalone differential/sharing tests exercise persistent prefixes, duplicate
+and module-qualified names, temporary signatures, sibling environments, misses
+and garbage collection. The new index proofs use only the existing primitive
+types in their assumptions, with no new mathematical premise or axiom.
+
+An isolated diagnostic linked the actual extracted proved AVL implementation
+and the new sharing layer into the unchanged public checker algorithms. The
+private List range helper's body checked in 44.845 seconds in the saved canonical
+scope; that scope does not replay dependency proofs. The same diagnostic public
+checker separately accepted the complete genuine helper export, replaying every
+dependency proof, in 195.40 seconds (1,272,356 KiB peak RSS), and accepted the
+original CSLib.FinFun closure in 297.26 seconds (1,667,252 KiB). Earlier list-lookup
+runs exceeded the corresponding time budgets. These measurements are distinct
+from the standard full-source rebuild and regression validation below.
+
+The sharing callback additionally carries a Rocq equality witness to the exact
+canonical AVL index for its environment; it is not an arbitrary map computation.
+That witness erases at extraction. The indexed lookup is kept behind its query
+argument so symbolic/Rocq execution of the reference does not eagerly build it.
+
+After rebasing over `9734b685a` and preserving its incremental Rocq checking and
+sort-polymorphic quotation changes, the normal checker/export executables and
+quotation dependencies rebuilt successfully. A fresh separate extraction of
+that production entry accepted the complete private List range helper closure
+in 190.506 seconds and replayed its raw output in 191.417 seconds. The original
+CSLib.FinFun closure accepted in 276.121 seconds and replayed in 167.341 seconds.
+No dependency proof was skipped in either public check. The final sharing layer
+passed 123,509 differential/sharing checks, independent kernel checking passed
+25 selected modules, and the 96-reference assumptions audit found no additions.
+The complete runtime regression result is recorded after its completion below.
+
+Final normal-build validation passed `make -C pipeline test` with zero runtime
+failures: 123,509 index differential/sharing checks; 1,001 compact bytestring
+samples; 447,734 arithmetic differential checks; existing numeral/string/mutual,
+worker Boolean, arithmetic and dependent-validator controls; 409 exact
+batch/fused streaming comparisons; 71 incremental Lean cases with accepted raw
+replay; and 119 incremental Rocq cases with exact outputs and accepted replay.
+The combined build includes the upstream sort-polymorphic quotation and
+incremental Rocq changes. Independent kernel checking passed 25 modules and the
+96-reference assumptions audit added no assumptions. No typing, conversion,
+guard or positivity rule was weakened.

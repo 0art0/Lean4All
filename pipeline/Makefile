@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -46,7 +46,7 @@ all: checker.exe export_tests.exe
 DEPS_VO := $(wildcard ../export/theories/*.vo) $(shell find ../safechecker/theories -name "*.vo")
 
 # Inputs.v runs the extraction of both programs into extracted/.
-extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo Makefile ../Makefile.conf $(DEPS_VO)
+extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo Makefile ../Makefile.conf $(DEPS_VO)
 	rm -rf extracted && mkdir -p extracted
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v
@@ -71,6 +71,9 @@ checker.exe: _build/.stamp
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
+declaration_index_tests.exe: _build/.stamp declaration_index_tests.ml
+	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa declaration_index_tests.ml -o $@
+
 runtime_tests.exe: _build/.stamp runtime_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
 
@@ -78,6 +81,9 @@ runtime_tests.exe: _build/.stamp runtime_tests.ml
 # They do not depend on extracting or compiling the checker.
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
+
+DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline DeclarationIndexExtract.v
 
 extracted_natlit/.stamp: NatLitNative.v NatLitExtract.vo Makefile ../Makefile.conf
 	rm -rf extracted_natlit && mkdir -p extracted_natlit
@@ -103,8 +109,9 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all declaration_index_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
+	./declaration_index_tests.exe
 	./runtime_tests.exe
 	./natlit_tests.exe
 	sh run_tests.sh
@@ -118,7 +125,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  runtime_tests.exe natlit_tests.exe legacy_checker.exe \
+	  declaration_index_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

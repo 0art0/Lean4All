@@ -680,7 +680,7 @@ Proof.
     destruct (trans_global_decl name d) as [rd|] eqn:decl;
       cbn [option_map]; [|discriminate].
     destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
-    intros same. inversion same; subst raw. cbn [template_lookup lookup_global].
+    intros same. inversion same; subst raw. cbn [template_lookup template_shared_lookup template_equal_lookup template_lookup_list lookup_global].
     destruct (ReflectEq.eqb_spec name kn) as [same_name|different].
     + subst name. rw !ReflectEq.eqb_refl. exact (eq_sym decl).
     + assert (other : eqb kn name = false).
@@ -745,7 +745,7 @@ Lemma template_quot_registered_of_names ds kn cb :
   template_lookup ds kn = Some (Ast.Env.ConstantDecl cb) -> cb.(Ast.Env.cst_quot) <> None ->
   existsb (fun c => eqb c kn) (template_quots_of ds) = true.
 Proof.
-  induction ds as [|[name d] ds ih]; cbn [template_lookup]; [discriminate|].
+  induction ds as [|[name d] ds ih]; cbn [template_lookup template_shared_lookup template_equal_lookup template_lookup_list]; [discriminate|].
   unfold template_quots_of. cbn [filter snd].
   destruct (eqb name kn) eqn:test.
   - apply ReflectEq.eqb_eq in test. subst name. intros found quot. injection found as ->.
@@ -798,7 +798,7 @@ Proof.
       cbn [option_map]; [|discriminate].
     destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
     intros translated. inversion translated; subst raw.
-    cbn [lookup_global template_lookup fst snd].
+    cbn [lookup_global template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd].
     destruct (eqb kn name) eqn:same.
     + apply ReflectEq.eqb_eq in same. subst name. rw ReflectEq.eqb_refl. intros selected. inversion selected; subst d.
       exists rd. exact (decl, eq_refl).

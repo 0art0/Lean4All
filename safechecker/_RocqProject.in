@@ -50,6 +50,7 @@ theories/template-cumulativity-checker/TemplateBlockReadback.v
 theories/template-cumulativity-checker/TemplateCaseTyping.v
 theories/template-cumulativity-checker/TemplateCheckCompleteness.v
 theories/template-cumulativity-checker/TemplateConstructorReadback.v
+theories/template-cumulativity-checker/TemplateDeclarationIndex.v
 theories/template-cumulativity-checker/TemplateConversion.v
 theories/template-cumulativity-checker/TemplateInstanceMasks.v
 theories/template-cumulativity-checker/TemplateConversionAgreements.v

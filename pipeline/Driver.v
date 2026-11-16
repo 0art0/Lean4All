@@ -12,12 +12,13 @@
     contract. No closed certificate for the unguarded executable is claimed.
     The set-model consistency theorems apply to [structural_guard_checker],
     not to these unguarded executable verdicts.
-    Rocq extraction, OCaml primitive realizations and the shell are trusted.
+    Rocq extraction, OCaml primitive realizations, derived-index sharing and
+    the shell are trusted.
     Diagnostics do not change the verdict. *)
 From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config Kernames.
-From MetaRocq.Pipeline Require NatLitExtract.
+From MetaRocq.Pipeline Require NatLitExtract DeclarationIndexExtract.
 From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment

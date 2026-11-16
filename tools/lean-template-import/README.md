@@ -826,3 +826,17 @@ inputs, actual homogeneous/heterogeneous instances, mixed nested calls,
 forged public functions, recursive functionals and instances, and genuine
 ordinary-reduction fallbacks. Set `R4A_BITWISE_JOBS=1` to run its independent
 checks sequentially.
+
+Global declaration lookup uses a derived persistent AVL index. Its Rocq proof
+establishes exact agreement with the newest-first declaration list, including
+shadowing by temporary inductive and recursor signatures. The list remains the
+logical reference used by the checker proofs. Extraction selects the proved
+indexed function and shares its computed index for each physically identical,
+immutable environment list. The small OCaml sharing layer uses weak keys; it
+neither constructs declarations nor identifies environments by rendered names.
+Distinct branches and changed declarations therefore get distinct indexes.
+
+`declaration_index_tests.exe` compares the extracted index with the independent
+list lookup over persistent prefixes, shadowing, sibling environments, misses,
+module-qualified names and garbage collection. It is included in `make -C
+pipeline test`.

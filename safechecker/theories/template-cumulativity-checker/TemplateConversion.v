@@ -8,6 +8,7 @@
     without a recursive call. No annotation recovery or PCUIC term
     construction occurs here. *)
 From MetaRocq.Utils Require Import utils.
+From MetaRocq.SafeChecker Require Export TemplateDeclarationIndex.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
@@ -178,8 +179,8 @@ Local Notation "x &&? y" := (template_and x (fun _ => y)) (at level 45, right as
 Local Notation "'let*' x ':=' a 'in' b" :=
  (match a with Some x => b | None => None end) (at level 10, x pattern, a at level 100, b at level 200).
 
-Fixpoint template_lookup (Σ : E.global_declarations) kn : option E.global_decl :=
- match Σ with [] => None | (name,d)::Σ => if eqb name kn then Some d else template_lookup Σ kn end.
+Definition template_lookup (Σ : E.global_declarations) : kername -> option E.global_decl :=
+ template_shared_lookup Σ.
 Definition template_inductive Σ ind : option (E.mutual_inductive_body * E.one_inductive_body) :=
  let* d := template_lookup Σ ind.(inductive_mind) in
  match d with E.InductiveDecl md =>

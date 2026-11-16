@@ -138,7 +138,7 @@ Qed.
 Lemma staged_lookup_completed ds kn :
   staged_lookup (stage_completed ds) kn = option_map template_completed (template_lookup ds kn).
 Proof.
-  induction ds as [|[name d] ds ih]; cbn [stage_completed map staged_lookup template_lookup fst snd]; [reflexivity|].
+  induction ds as [|[name d] ds ih]; cbn [stage_completed map staged_lookup template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd]; [reflexivity|].
   destruct (eqb_spec kn name) as [same|different].
   - subst name. now rw eqb_refl.
   - destruct (eqb_spec name kn); [congruence|exact ih].
@@ -420,22 +420,24 @@ Lemma template_lookup_remove_name ds blocked kn :
   template_lookup (filter (fun kd => negb (eqb blocked kd.1)) ds) kn =
     if eqb kn blocked then None else template_lookup ds kn.
 Proof.
-  induction ds as [|[name d] ds ih]; cbn [filter template_lookup fst];
+  induction ds as [|[name d] ds ih]; cbn [filter template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst];
     repeat match goal with
-    | |- context [eqb ?x ?y] => destruct (eqb_spec x y); subst; cbn [negb filter template_lookup fst]
+    | |- context [eqb ?x ?y] => destruct (eqb_spec x y); subst; cbn [negb filter template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst]
     end; try congruence; try exact ih.
 Qed.
 
 Lemma staged_completed_view_lookup ds kn :
   template_lookup (staged_completed_view ds) kn = staged_completed_lookup ds kn.
 Proof.
-  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_lookup].
+  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
   - reflexivity.
   - unfold staged_completed_lookup at 1. cbn [staged_lookup].
     destruct (eqb_spec kn name) as [same|different].
     + subst name. now rw eqb_refl.
     + destruct (eqb_spec name kn); [congruence|exact ih].
-  - rw template_lookup_remove_name. unfold staged_completed_lookup at 1. cbn [staged_lookup].
+  - pose proof (template_lookup_remove_name (staged_completed_view ds) name kn) as removed.
+    unfold template_lookup, template_shared_lookup, template_equal_lookup in removed.
+    rw removed. unfold staged_completed_lookup at 1. cbn [staged_lookup].
     destruct (eqb_spec kn name); [reflexivity|exact ih].
 Qed.
 
@@ -2693,7 +2695,7 @@ Proof.
      Some (Ast.tInd native_ind [])).
    { unfold TemplateNatLiteralInference.template_nat_literal_type. rw member. cbn [Nat.eqb].
      assert (names : forall xs key, TemplateNatRegistration.literal_lookup xs key = template_lookup xs key).
-     { intros xs key;induction xs as [|[name decl] xs ih];cbn [TemplateNatRegistration.literal_lookup template_lookup].
+     { intros xs key;induction xs as [|[name decl] xs ih];cbn [TemplateNatRegistration.literal_lookup template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
        - reflexivity.
        - destruct (eqb_spec key name);destruct (eqb_spec name key);subst;try congruence;exact ih. }
      rw names. change (match template_lookup (staged_completed_view ds) native_ind.(inductive_mind) with

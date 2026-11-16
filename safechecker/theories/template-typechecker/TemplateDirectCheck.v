@@ -387,6 +387,7 @@ Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_
 Lemma direct_literal_lookup declarations key :
  literal_lookup declarations key = template_lookup declarations key.
 Proof.
+ change (literal_lookup declarations key = template_lookup_list declarations key).
  induction declarations as [|[name d] rest ih];cbn;[reflexivity|].
  destruct (eqb_spec key name), (eqb_spec name key);congruence.
 Qed.
