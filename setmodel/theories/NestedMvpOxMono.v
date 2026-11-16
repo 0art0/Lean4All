@@ -283,6 +283,7 @@ Proof.
     destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false).
     { intros _. destruct (mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p); reflexivity. }
     change (@mvp_ox h0) with false. cbv iota. change (@mvp_tx h1) with (@mvp_tx h0).
+    change (@mvp_dx h1) with (@mvp_dx h0). change (@mvp_px h1) with (@mvp_px h0).
     intros ht. rewrite ht.
     destruct (mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p); [reflexivity|].
     exact (mvp_if_tt _).
@@ -302,6 +303,7 @@ Proof.
   change (@mvp_lx h1) with (@mvp_lx h). change (@mvp_lx h0) with (@mvp_lx h). destruct (@mvp_lx h).
   all: change (@mvp_ox h0) with false; change (@mvp_ox h1) with true; cbv iota.
   all: change (@mvp_tx h1) with (@mvp_tx h0).
+  all: change (@mvp_dx h1) with (@mvp_dx h0); change (@mvp_px h1) with (@mvp_px h0).
   all: rewrite (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
   all: reflexivity.
 Qed.
@@ -481,11 +483,17 @@ Proof.
   change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_px.
   destruct (if @mvp_lx h0 then mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p else false);
     [reflexivity|].
-  change (@mvp_ox h1) with (@mvp_ox h0). destruct (@mvp_ox h0); [|exact id].
-  change (@mvp_px h0) with false. change (@mvp_px h1) with true. change (@mvp_tx h1) with (@mvp_tx h0).
+  change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_tx h1) with (@mvp_tx h0).
+  change (@mvp_dx h1) with (@mvp_dx h0).
+  change (@mvp_px h0) with false. change (@mvp_px h1) with true.
+  have hlast : (if @mvp_tx h0 then mvp_clamn_arg_db ue D target md (@mvp_dx h0) false caps ui a p else false) = true ->
+    (if @mvp_tx h0 then mvp_clamn_arg_db ue D target md (@mvp_dx h0) true caps ui a p else false) = true.
+  { destruct (@mvp_tx h0); [|discriminate].
+    intros ht. exact (mvp_clamn_arg_db_mono_p ue D target md _ caps ui a p ht true). }
+  destruct (@mvp_ox h0); [|exact hlast].
   destruct (mvp_open_arg_wb ue D md false caps ui a p) eqn:hw.
   - intros _. rewrite (mvp_open_arg_wb_mono ue D md caps ui a p hw true). reflexivity.
-  - intros ht. rewrite ht.
+  - intros ht. rewrite (hlast ht).
     exact (mvp_if_tt _).
 Qed.
 
@@ -500,6 +508,8 @@ Proof.
   rewrite (mvp_s2_arg_mb_px _ _ _ _ _ _ _ _).
   destruct (mvp_s2_arg_mb (hxf := h0) None D target md caps ui a p); [reflexivity|].
   rewrite !mvp_upcopy_arg_mb_none //.
+  all: rewrite (mvp_clamn_arg_db_none None D target md _ (@mvp_px h1) caps ui a p eq_refl)
+    (mvp_clamn_arg_db_none None D target md _ (@mvp_px h0) caps ui a p eq_refl).
   all: change (@mvp_ox h1) with (@mvp_ox h0); destruct (@mvp_ox h0); [|reflexivity].
   all: rewrite (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl) (mvp_open_arg_wb_none None D md _ caps ui a p eq_refl).
   all: reflexivity.

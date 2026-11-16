@@ -14,7 +14,7 @@ From MetaRocq.SetModel Require Import NestedMvpNorm NestedMvpNormPass ModelNeste
 From MetaRocq.SetModel Require Import NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require NestedMvpCtorTyping.
-From MetaRocq.SetModel Require Import NestedMvpShare NestedMvpShareChecks NestedMvpOxMono NestedMvpTxMono NestedMvpBxMono.
+From MetaRocq.SetModel Require Import NestedMvpShare NestedMvpShareChecks NestedMvpOxMono NestedMvpTxMono NestedMvpBxMono NestedMvpDxMono.
 
 (** ** G6b: the capture counts of the compiled target block
 
@@ -170,8 +170,18 @@ Lemma mvp_orig_lead_cvb_kxr : mvp_orig_lead_cvb (hxf := h1) = mvp_orig_lead_cvb 
 Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_orig_lead_cvb ?(mvp_first_occ_kxr h1 h2 ekx ecx eux esx ewx enx elx elc eli) ?mvp_orig_leads_cvb_kxr. reflexivity. Qed.
 Lemma mvp_order_cvb_kxr : mvp_order_cvb (hxf := h1) = mvp_order_cvb (hxf := h2).
 Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_order_cvb ?mvp_late_okb_kxr ?mvp_containers_orderb_kxr ?mvp_orig_lead_cvb_kxr. reflexivity. Qed.
-Lemma mvp_order_capb_kxr : mvp_order_capb (orc := orc) (hxf := h1) = mvp_order_capb (orc := orc) (hxf := h2).
-Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_order_capb ?mvp_order_cvb_kxr. reflexivity. Qed.
+(* Run 45 (D2): the order check with the conversion-aware late arm; the
+   capture conjunct [mvp_order_capb] also reads the fifteenth switch
+   [mvp_dx], hence the extra equation. *)
+Lemma mvp_late_fieldsb_d_kxr : mvp_late_fieldsb_d (hxf := h1) = mvp_late_fieldsb_d (hxf := h2).
+Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_late_fieldsb_d ?(mvp_occurrence_kxr h1 h2 ekx ecx eux esx ewx enx elx elc eli). reflexivity. Qed.
+Lemma mvp_late_okb_d_kxr : mvp_late_okb_d (hxf := h1) = mvp_late_okb_d (hxf := h2).
+Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_late_okb_d ?(mvp_first_occ_kxr h1 h2 ekx ecx eux esx ewx enx elx elc eli) ?mvp_late_fieldsb_d_kxr. reflexivity. Qed.
+Lemma mvp_order_dvb_kxr : mvp_order_dvb (hxf := h1) = mvp_order_dvb (hxf := h2).
+Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_order_dvb /mvp_orig_lead_dvb ?mvp_late_okb_d_kxr ?mvp_containers_orderb_kxr ?mvp_orig_lead_cvb_kxr. reflexivity. Qed.
+Lemma mvp_order_capb_kxr (edx : @NestedMvpIContainer.mvp_dx h1 = @NestedMvpIContainer.mvp_dx h2) :
+  mvp_order_capb (orc := orc) (hxf := h1) = mvp_order_capb (orc := orc) (hxf := h2).
+Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_order_capb ?mvp_order_dvb_kxr edx. reflexivity. Qed.
 Lemma mvp_res_inst_cvib_kxr : mvp_res_inst_cvib (hxf := h1) = mvp_res_inst_cvib (hxf := h2).
 Proof using ekx ecx eux esx ewx enx elx elc eli. rewrite /mvp_res_inst_cvib ?(mvp_first_occ_kxr h1 h2 ekx ecx eux esx ewx enx elx elc eli) ?(mvp_occurrence_kxr h1 h2 ekx ecx eux esx ewx enx elx elc eli). reflexivity. Qed.
 Lemma mvp_indexed_cvb_kxr : mvp_indexed_cvb (hxf := h1) = mvp_indexed_cvb (hxf := h2).
@@ -3026,7 +3036,7 @@ Lemma nested_block_step_cap {cf : checker_flags} (hxf : NestedMvpIContainer.mvp_
   mvp_nested_cap_okb (orc := orc) (hxf := hxf) rest kn md ->
   realized_env_model (mk_global_env univs ((kn, InductiveDecl md) :: rest) Retroknowledge.empty) (genv_block_step g rest kn md).
 Proof.
-  intros hkx hcx hux hsx hwx hnx hox hpx hlx hlc hli wfr hfresh IH hud hon hblk. destruct hxf as [hx kx cx ux sx wx nx ox px lx lc li tx bx]. cbn in hkx, hcx, hux, hsx, hwx, hnx, hox, hpx, hlx, hlc, hli. subst kx cx ux sx wx nx ox px lx lc li. rw /genv_block_step.
+  intros hkx hcx hux hsx hwx hnx hox hpx hlx hlc hli wfr hfresh IH hud hon hblk. destruct hxf as [hx kx cx ux sx wx nx ox px lx lc li tx bx dx]. cbn in hkx, hcx, hux, hsx, hwx, hnx, hox, hpx, hlx, hlc, hli. subst kx cx ux sx wx nx ox px lx lc li. rw /genv_block_step.
   destruct (plain_blockb kn md) eqn:hp.
   - destruct (proj1 (plain_blockb_spec kn md) hp) as [hsup hpl].
     exact (G.realized_cons_block univs Retroknowledge.empty kn md rest _ wfr hfresh IH hud hon hsup hpl).
@@ -3037,10 +3047,10 @@ Proof.
     + apply (nested_cons_checked (hxf := NestedMvpIContainer.mvp_hx_off) (orc := o0) (hup := NestedMvpInfer.mvp_up_none_sound _) (ft := mvp_ft_nil) eq_refl
                univs Retroknowledge.empty rest kn md _ eq_refl eq_refl wfr hfresh IH hud hon).
       move/andP: hco => [/andP [/andP [hco hde] hix] hor].
-      exact (mvp_nested_okb_of_cap_xx {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx |} NestedMvpIContainer.mvp_hx_off rest kn md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl hblk hco hde hix hor).
-    + rewrite (mvp_compile_kx NestedMvpIContainer.mvp_hx_off {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx |})
-        ?(mvp_caps_fn_kx NestedMvpIContainer.mvp_hx_off {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx |}) //.
-      exact (nested_tau_cons_checked (orc := orc) (hup := hup) (hxf := {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx |})
+      exact (mvp_nested_okb_of_cap_xx {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx; NestedMvpIContainer.mvp_dx := dx |} NestedMvpIContainer.mvp_hx_off rest kn md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl hblk hco hde hix hor).
+    + rewrite (mvp_compile_kx NestedMvpIContainer.mvp_hx_off {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx; NestedMvpIContainer.mvp_dx := dx |})
+        ?(mvp_caps_fn_kx NestedMvpIContainer.mvp_hx_off {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx; NestedMvpIContainer.mvp_dx := dx |}) //.
+      exact (nested_tau_cons_checked (orc := orc) (hup := hup) (hxf := {| NestedMvpIContainer.mvp_hx := hx; NestedMvpIContainer.mvp_kx := false; NestedMvpIContainer.mvp_cx := false; NestedMvpIContainer.mvp_ux := false; NestedMvpIContainer.mvp_sx := false; NestedMvpIContainer.mvp_wx := false; NestedMvpIContainer.mvp_nx := false; NestedMvpIContainer.mvp_ox := false; NestedMvpIContainer.mvp_px := false; NestedMvpIContainer.mvp_lx := false; NestedMvpIContainer.mvp_lc := false; NestedMvpIContainer.mvp_li := false; NestedMvpIContainer.mvp_tx := tx; NestedMvpIContainer.mvp_bx := bx; NestedMvpIContainer.mvp_dx := dx |})
                univs Retroknowledge.empty rest kn md _ eq_refl eq_refl wfr hfresh IH hud hon (mvp_tbl_fok_nil (ft := mvp_ft_nil) _ _ _ _ eq_refl) hblk).
 Qed.
 
@@ -3535,6 +3545,10 @@ Hypotheses (e1 : @NestedMvpIContainer.mvp_kx h1 = @NestedMvpIContainer.mvp_kx h0
   (e9 : @NestedMvpIContainer.mvp_li h1 = @NestedMvpIContainer.mvp_li h0).
 Hypothesis hcopy : forall rest kn tg md,
   mvp_copy_capb (orc := orc) (hxf := h0) rest kn tg md = true -> mvp_copy_capb (orc := orc) (hxf := h1) rest kn tg md = true.
+(* Run 45 (D2): the order check reads the fifteenth switch [mvp_dx] (the
+   conversion-aware late arm), so it is a monotonicity hypothesis too. *)
+Hypothesis hord : forall rest kn tg md,
+  mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md = true -> mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = true.
 
 Lemma mvp_copies_validb_hx rest kn tg md :
   mvp_copies_validb (hxf := h1) rest kn tg md = mvp_copies_validb (hxf := h0) rest kn tg md.
@@ -3547,24 +3561,24 @@ Qed.
 
 Lemma mvp_nested_cap_checksb_hx rest kn md :
   mvp_nested_cap_checksb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_checksb (orc := orc) (hxf := h1) rest kn md = true.
-Proof using e1 e2 e3 e4 e5 e6 e7 e8 e9 hcopy.
+Proof using e1 e2 e3 e4 e5 e6 e7 e8 e9 hcopy hord.
   rewrite /mvp_nested_cap_checksb. cbv zeta.
   rewrite ?(mvp_fields_okb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9) mvp_copies_validb_hx
-    ?(mvp_order_capb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9) ?(mvp_copy_sorts_okb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9)
+    ?(mvp_copy_sorts_okb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9)
     ?(mvp_deps_gokb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9) ?(mvp_indexed_capb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9).
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [c0 c1] c2] c3] c4] c5] c6] c7] c8] c9] c10].
-  have c7' := hcopy _ _ _ _ c7.
+  have c7' := hcopy _ _ _ _ c7. have c5' := hord _ _ _ _ c5.
   apply/andP; split; [|exact c10]. apply/andP; split; [|exact c9]. apply/andP; split; [|exact c8].
   apply/andP; split; [|exact c7'].
   apply/andP; split; [|exact c6].
-  apply/andP; split; [|exact c5].
+  apply/andP; split; [|exact c5'].
   apply/andP; split; [|exact c4]. apply/andP; split; [|exact c3]. apply/andP; split; [|exact c2].
   apply/andP; split; [exact c0|exact c1].
 Qed.
 
 Lemma mvp_nested_cap_okb_hx rest kn md :
   mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
-Proof using e1 e2 e3 e4 e5 e6 e7 e8 e9 hcopy.
+Proof using e1 e2 e3 e4 e5 e6 e7 e8 e9 hcopy hord.
   rewrite !mvp_nested_cap_okb_r30_eq /mvp_nested_cap_okb_r30. cbv zeta.
   rewrite /mvp_nested_transfer_okb ?(mvp_counts_okb_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9) ?(mvp_compile_kxr h1 h0 e1 e2 e3 e4 e5 e6 e7 e8 e9).
   move=> /andP [/andP [/andP [/andP [/andP [c0 c1] c2] c3] c4] c5].
@@ -3594,7 +3608,7 @@ Notation h1 := (NestedMvpIContainer.mvp_ox_set true h).
 
 Lemma mvp_order_capb_ox rest kn tg md :
   mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md.
-Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
 
 Lemma mvp_copies_validb_ox rest kn tg md :
   mvp_copies_validb (hxf := h1) rest kn tg md = mvp_copies_validb (hxf := h0) rest kn tg md.
@@ -3609,11 +3623,11 @@ Qed.
 
 Lemma mvp_nested_cap_checksb_ox rest kn md :
   mvp_nested_cap_checksb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_checksb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_ox h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_ox h) (fun r k t m e => eq_trans (mvp_order_capb_ox r k t m) e) rest kn md). Qed.
 
 Lemma mvp_nested_cap_okb_ox rest kn md :
   mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_ox h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_ox h) (fun r k t m e => eq_trans (mvp_order_capb_ox r k t m) e) rest kn md). Qed.
 End OxMonoEnv.
 
 (** Run 36 (P): the same in the ninth switch [mvp_px]. *)
@@ -3624,7 +3638,7 @@ Notation h1 := (NestedMvpIContainer.mvp_px_set true h).
 
 Lemma mvp_order_capb_px rest kn tg md :
   mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md.
-Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
 
 Lemma mvp_copies_validb_px rest kn tg md :
   mvp_copies_validb (hxf := h1) rest kn tg md = mvp_copies_validb (hxf := h0) rest kn tg md.
@@ -3639,11 +3653,11 @@ Qed.
 
 Lemma mvp_nested_cap_checksb_px rest kn md :
   mvp_nested_cap_checksb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_checksb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_px h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_px h) (fun r k t m e => eq_trans (mvp_order_capb_px r k t m) e) rest kn md). Qed.
 
 Lemma mvp_nested_cap_okb_px rest kn md :
   mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_px h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_px h) (fun r k t m e => eq_trans (mvp_order_capb_px r k t m) e) rest kn md). Qed.
 End PxMonoEnv.
 
 (** Run 44 (item 1): the same in the thirteenth switch [mvp_tx]. *)
@@ -3654,7 +3668,7 @@ Notation h1 := (NestedMvpIContainer.mvp_tx_set true h).
 
 Lemma mvp_order_capb_tx rest kn tg md :
   mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md.
-Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
 
 Lemma mvp_copies_validb_tx rest kn tg md :
   mvp_copies_validb (hxf := h1) rest kn tg md = mvp_copies_validb (hxf := h0) rest kn tg md.
@@ -3669,11 +3683,11 @@ Qed.
 
 Lemma mvp_nested_cap_checksb_tx rest kn md :
   mvp_nested_cap_checksb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_checksb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_tx h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_checksb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_tx h) (fun r k t m e => eq_trans (mvp_order_capb_tx r k t m) e) rest kn md). Qed.
 
 Lemma mvp_nested_cap_okb_tx rest kn md :
   mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_tx h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_tx h) (fun r k t m e => eq_trans (mvp_order_capb_tx r k t m) e) rest kn md). Qed.
 End TxMonoEnv.
 
 (** Run 44 (item 2, B'): the same for the fourteenth switch [mvp_bx] (the
@@ -3684,10 +3698,39 @@ Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
 Notation h0 := (NestedMvpIContainer.mvp_bx_set false h).
 Notation h1 := (NestedMvpIContainer.mvp_bx_set true h).
 
+Lemma mvp_order_capb_bx rest kn tg md :
+  mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md.
+Proof. rewrite (mvp_order_capb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+
 Lemma mvp_nested_cap_okb_bx rest kn md :
   mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
-Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_bx h) rest kn md). Qed.
+Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_bx h) (fun r k t m e => eq_trans (mvp_order_capb_bx r k t m) e) rest kn md). Qed.
 End BxMonoEnv.
+
+(** Run 45 (D2): the same for the fifteenth switch [mvp_dx] (the
+    conversion-aware late check, [mvp_late_fieldb_d] of NestedMvpTarget.v).
+    Here the copy-side checks are equal at both values (Section [DxMono] of
+    NestedMvpDxMono.v) and the order check is the monotone one: at
+    [mvp_dx = false] it is the run 44 text ([mvp_order_dvb_off]), and the
+    switch only adds an alternative ([mvp_order_dvb_on]). *)
+Section DxMonoEnv.
+Context {ft : NestedMvpCompile.mvp_ftab} (h : NestedMvpIContainer.mvp_hxf).
+Notation h0 := (NestedMvpIContainer.mvp_dx_set false h).
+Notation h1 := (NestedMvpIContainer.mvp_dx_set true h).
+
+Lemma mvp_order_capb_dx rest kn tg md :
+  mvp_order_capb (orc := orc) (hxf := h0) rest kn tg md = true -> mvp_order_capb (orc := orc) (hxf := h1) rest kn tg md = true.
+Proof.
+  rewrite /mvp_order_capb.
+  rewrite (mvp_order_dvb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  change (@NestedMvpIContainer.mvp_dx h0) with false. change (@NestedMvpIContainer.mvp_dx h1) with true.
+  exact (mvp_order_dvb_on _ _ _ _ _ _).
+Qed.
+
+Lemma mvp_nested_cap_okb_dx rest kn md :
+  mvp_nested_cap_okb (orc := orc) (hxf := h0) rest kn md = true -> mvp_nested_cap_okb (orc := orc) (hxf := h1) rest kn md = true.
+Proof. exact (mvp_nested_cap_okb_hx h0 h1 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl (mvp_copy_capb_dx h) mvp_order_capb_dx rest kn md). Qed.
+End DxMonoEnv.
 
 Section ArmsAt.
 Context (hf : NestedMvpIContainer.mvp_hxf).
@@ -4204,6 +4247,64 @@ Proof.
   destruct (mvp_nocase_block kn md); [|exact id].
   destruct (mvp_zeta_block kn md) as [mz|]; [|exact id].
   destruct (mvp_closedb _ mz); [|exact id]. exact (mvp_nested_g1_okb_bx h _ _ _).
+Qed.
+
+(** Monotonicity of the arms in the fifteenth switch [mvp_dx] (run 45, D2). *)
+Lemma mvp_nested_h1_okb_dx h rest kn md :
+  mvp_nested_h1_okb (NestedMvpIContainer.mvp_dx_set false h) rest kn md = true ->
+  mvp_nested_h1_okb (NestedMvpIContainer.mvp_dx_set true h) rest kn md = true.
+Proof.
+  rewrite /mvp_nested_h1_okb /mvp_nested_cap_h_okb /mvp_nested_tbl_h_okb.
+  rewrite !(mvp_s2_keys_okb_dx h) !(mvp_tbl_fok_dx h).
+  destruct (mvp_nested_cap_okb (orc := orc) (ft := mvp_ft_nil) (hxf := NestedMvpIContainer.mvp_dx_set false h) rest kn md) eqn:c0.
+  - rewrite (mvp_nested_cap_okb_dx h _ _ _ c0).
+    destruct (mvp_s2_keys_okb _ _ _ _); [reflexivity|].
+    destruct (is_nil ncs); [exact id|].
+    destruct (mvp_tbl_fok _ _ _ _); [|exact id].
+    destruct (mvp_nested_cap_okb (orc := orc) (ft := mvp_ft_of) (hxf := NestedMvpIContainer.mvp_dx_set false h) rest kn md) eqn:c1; [|discriminate].
+    rewrite (mvp_nested_cap_okb_dx h _ _ _ c1). exact id.
+  - destruct (is_nil ncs) eqn:en; [discriminate|].
+    destruct (mvp_tbl_fok _ _ _ _) eqn:et; [|discriminate].
+    destruct (mvp_nested_cap_okb (orc := orc) (ft := mvp_ft_of) (hxf := NestedMvpIContainer.mvp_dx_set false h) rest kn md) eqn:c1; [|discriminate].
+    intros hs. rewrite (mvp_nested_cap_okb_dx h _ _ _ c1) hs.
+    destruct (if mvp_nested_cap_okb (orc := orc) (ft := mvp_ft_nil) (hxf := NestedMvpIContainer.mvp_dx_set true h) rest kn md then _ else _); reflexivity.
+Qed.
+
+Lemma mvp_nested_h_okb_dx h rest kn md :
+  mvp_nested_h_okb (NestedMvpIContainer.mvp_dx_set false h) rest kn md = true ->
+  mvp_nested_h_okb (NestedMvpIContainer.mvp_dx_set true h) rest kn md = true.
+Proof.
+  rewrite /mvp_nested_h_okb.
+  destruct (mvp_nested_h1_okb (NestedMvpIContainer.mvp_dx_set false h) rest kn md) eqn:h1.
+  - rewrite (mvp_nested_h1_okb_dx h _ _ _ h1). reflexivity.
+  - destruct (mvp_nested_h1_okb (NestedMvpIContainer.mvp_dx_set true h) rest kn md); [reflexivity|].
+    destruct (mvp_has_letb md); [|exact id].
+    destruct (mvp_nocase_block kn md); [|exact id].
+    destruct (mvp_zeta_block kn md) as [md'|]; [|exact id].
+    destruct (mvp_closedb _ md'); [|exact id]. exact (mvp_nested_h1_okb_dx h _ _ _).
+Qed.
+
+Lemma mvp_nested_g1_okb_dx h rest kn md :
+  mvp_nested_g1_okb (NestedMvpIContainer.mvp_dx_set false h) rest kn md = true ->
+  mvp_nested_g1_okb (NestedMvpIContainer.mvp_dx_set true h) rest kn md = true.
+Proof.
+  rewrite /mvp_nested_g1_okb.
+  destruct (mvp_norm_block_g mvp_nfl_on (mvp_norm_lk rest kn md) ncs kn md) as [mn|]; [|exact id].
+  destruct (mn.(ind_bodies) == md.(ind_bodies)); [exact id|].
+  destruct (is_nil md.(ind_bodies)); [exact id|].
+  destruct (closedu_mindb md); [|exact id].
+  destruct (mvp_closedb _ mn); [|exact id]. exact (mvp_nested_h1_okb_dx h _ _ _).
+Qed.
+
+Lemma mvp_nested_g_okb_dx h rest kn md :
+  mvp_nested_g_okb (NestedMvpIContainer.mvp_dx_set false h) rest kn md = true ->
+  mvp_nested_g_okb (NestedMvpIContainer.mvp_dx_set true h) rest kn md = true.
+Proof.
+  rewrite /mvp_nested_g_okb. destruct (is_nil ncs); [exact id|].
+  destruct (mvp_has_letb md); [|exact (mvp_nested_g1_okb_dx h _ _ _)].
+  destruct (mvp_nocase_block kn md); [|exact id].
+  destruct (mvp_zeta_block kn md) as [mz|]; [|exact id].
+  destruct (mvp_closedb _ mz); [|exact id]. exact (mvp_nested_g1_okb_dx h _ _ _).
 Qed.
 
 (** Run 23: the six run 22 alternatives at a block, and their
@@ -5292,6 +5393,51 @@ Proof.
   exact (mvp_nested_g_okb_bx (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcit_on rest kn md hh).
 Qed.
 
+(** Run 45 (D2, step (a)): the run 44 arms at [mvp_hkcusxwnoplcitbd_on]
+    ([mvp_dx] on: a late field whose type the literal checker
+    [mvp_check_app] refuses is accepted when the conversion-aware inference
+    [mvp_infer_cv] at the late oracle [mvp_late_cv] gives its sort,
+    [mvp_late_fieldb_d]).  They accept every block the arms at
+    [mvp_hkcusxwnoplcitb_on] accept. *)
+Definition mvp_nested_fplitbd_okb {cf : checker_flags} (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  if (if is_nil ncs then mvp_s2_preb rest md else true)
+  then mvp_nested_h_okb (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on rest kn md else false.
+
+Lemma mvp_nested_fplitbd_okb_h {cf : checker_flags} rest kn md : mvp_nested_fplitbd_okb rest kn md = true ->
+  mvp_nested_h_okb (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on rest kn md = true.
+Proof. rewrite /mvp_nested_fplitbd_okb. destruct (if is_nil ncs then _ else _); [exact id|discriminate]. Qed.
+
+Definition genv_fplitbd_step {cf : checker_flags} (g : genv) (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : genv :=
+  genv_h_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on g rest kn md.
+
+Definition mvp_nested_frlitbd_okb {cf : checker_flags} (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  mvp_nested_g_okb (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on rest kn md.
+
+Definition genv_frlitbd_step {cf : checker_flags} (g : genv) (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) : genv :=
+  genv_g_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on g rest kn md.
+
+Lemma mvp_hkcusxwnoplcitb_dx_off {cf : checker_flags} :
+  NestedMvpIContainer.mvp_hkcusxwnoplcitb_on =
+  NestedMvpIContainer.mvp_dx_set false NestedMvpIContainer.mvp_hkcusxwnoplcitb_on.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma mvp_nested_fplitbd_okb_of_fplitb {cf : checker_flags} rest kn md :
+  mvp_nested_fplitb_okb rest kn md = true -> mvp_nested_fplitbd_okb rest kn md = true.
+Proof.
+  rewrite /mvp_nested_fplitb_okb /mvp_nested_fplitbd_okb /NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on.
+  destruct (if is_nil ncs then _ else _); [|discriminate].
+  intros hh. rewrite mvp_hkcusxwnoplcitb_dx_off in hh.
+  exact (mvp_nested_h_okb_dx (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitb_on rest kn md hh).
+Qed.
+
+Lemma mvp_nested_frlitbd_okb_of_frlitb {cf : checker_flags} rest kn md :
+  mvp_nested_frlitb_okb rest kn md = true -> mvp_nested_frlitbd_okb rest kn md = true.
+Proof.
+  rewrite /mvp_nested_frlitb_okb /mvp_nested_frlitbd_okb /NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on.
+  intros hh. rewrite mvp_hkcusxwnoplcitb_dx_off in hh.
+  exact (mvp_nested_g_okb_dx (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitb_on rest kn md hh).
+Qed.
+
 (** The gate (run 39), frozen in run 41: the run 36 gate, then the run 36 arms at
     [mvp_hkcusxwnopl_on] ([mvp_nested_fpl_okb], [mvp_nested_frl_okb]).  A
     block the run 36 gate accepts is accepted with the same model
@@ -5587,18 +5733,100 @@ Proof.
   destruct (mvp_nested_frlit_okb rest kn md); [reflexivity|exact h1].
 Qed.
 
-(** The gate (run 44, item 2: B', open redex arguments).  The pair at the
+(** The gate (run 44, item 2: B', open redex arguments), frozen in run 45.  The pair at the
     newest instance is now evaluated at [mvp_hkcusxwnoplcitb_on] ([mvp_bx]
     on; [mvp_nested_fplitb_okb], [mvp_nested_frlitb_okb]) and REPLACES the
     pair at [mvp_hkcusxwnoplcit_on] (standing rule of run 44): it accepts
     every block that pair accepts ([mvp_nested_fplitb_okb_of_fplit],
     [mvp_nested_frlitb_okb_of_frlit]), so a block the frozen gate
-    [mvp_env_okb_n_r44a] accepts is accepted ([mvp_env_okb_n_of_r44a]).
+    [mvp_env_okb_n_r44a] accepts is accepted ([mvp_env_okb_n_r45a_of_r44a]).
     The interpretation [genv_checked_n] is never computed; it keeps every
     arm in the run 43 order, then the new pair, so every block the run 43
     gate accepts keeps its run 43 model ([genv_checked_n_r43_eq]).  The two
     pairs at [mvp_lx] and [mvp_lc] are kept, after the newest pair (see
     [mvp_env_okb_n_r44a]).  All alternatives stay under explicit [if]s. *)
+Fixpoint mvp_env_okb_n_r45a {cf : checker_flags} (decls : global_declarations) : bool :=
+  match decls with
+  | [] => true
+  | (_, ConstantDecl _) :: rest => mvp_env_okb_n_r45a rest
+  | (kn, InductiveDecl md) :: rest =>
+    (if mvp_block_okb_n_r22 (orc := orc) ncs rest kn md || mvp_nested_f_okb rest kn md || mvp_nested_fc_okb rest kn md
+     then true else if mvp_nested_fu_okb rest kn md then true
+     else if mvp_nested_fs_okb rest kn md then true
+     else if mvp_nested_fw_okb rest kn md then true
+     else if mvp_nested_fp_okb rest kn md then true
+     else if mvp_nested_fr_okb rest kn md then true
+     else if mvp_nested_fplitb_okb rest kn md then true
+     else if mvp_nested_frlitb_okb rest kn md then true
+     else if mvp_nested_fpl_okb rest kn md then true
+     else if mvp_nested_frl_okb rest kn md then true
+     else if mvp_nested_fplc_okb rest kn md then true else mvp_nested_frlc_okb rest kn md) && mvp_env_okb_n_r45a rest
+  end.
+
+(** Run 44 (item 2): old implies new. *)
+Lemma mvp_env_okb_n_r45a_of_r44a {cf : checker_flags} decls : mvp_env_okb_n_r44a decls -> mvp_env_okb_n_r45a decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn [mvp_env_okb_n_r45a mvp_env_okb_n_r44a]; [reflexivity|exact IH|].
+  move=> /andP [h1 h2]. rewrite (IH h2) andb_true_r.
+  destruct (mvp_block_okb_n_r22 (orc := orc) ncs rest kn md || mvp_nested_f_okb rest kn md || mvp_nested_fc_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fu_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fs_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fw_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fp_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fr_okb rest kn md); [reflexivity|].
+  destruct (mvp_nested_fplitb_okb rest kn md) eqn:ept; [reflexivity|].
+  destruct (mvp_nested_frlitb_okb rest kn md) eqn:ert; [reflexivity|].
+  destruct (mvp_nested_fplit_okb rest kn md) eqn:ep.
+  { rewrite (mvp_nested_fplitb_okb_of_fplit _ _ _ ep) in ept. discriminate ept. }
+  destruct (mvp_nested_frlit_okb rest kn md) eqn:er.
+  { rewrite (mvp_nested_frlitb_okb_of_frlit _ _ _ er) in ert. discriminate ert. }
+  exact h1.
+Qed.
+
+Fixpoint genv_checked_n_r45a {cf : checker_flags} (decls : global_declarations) : genv :=
+  match decls with
+  | [] => genv_of []
+  | (kn, ConstantDecl cb) :: rest =>
+    let g := genv_checked_n_r45a rest in mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)
+  | (kn, InductiveDecl md) :: rest =>
+    let g := genv_checked_n_r45a rest in
+    if mvp_block_okb_n_r22 (orc := orc) ncs rest kn md then genv_block_n_r22 (orc := orc) ncs g rest kn md
+    else if mvp_nested_f_okb rest kn md then genv_f_step g rest kn md
+    else if mvp_nested_fc_okb rest kn md then genv_fc_step g rest kn md
+    else if mvp_nested_fu_okb rest kn md then genv_fu_step g rest kn md
+    else if mvp_nested_fs_okb rest kn md then genv_fs_step g rest kn md
+    else if mvp_nested_fw_okb rest kn md then genv_fw_step g rest kn md
+    else if mvp_nested_fa_okb rest kn md then genv_fa_step g rest kn md
+    else if mvp_nested_fe_okb rest kn md then genv_fe_step g rest kn md
+    else if mvp_nested_fo_okb rest kn md then genv_fo_step g rest kn md
+    else if mvp_nested_fq_okb rest kn md then genv_fq_step g rest kn md
+    else if mvp_nested_fp_okb rest kn md then genv_fp_step g rest kn md
+    else if mvp_nested_fr_okb rest kn md then genv_fr_step g rest kn md
+    else if mvp_nested_fpl_okb rest kn md then genv_fpl_step g rest kn md
+    else if mvp_nested_frl_okb rest kn md then genv_frl_step g rest kn md
+    else if mvp_nested_fplc_okb rest kn md then genv_fplc_step g rest kn md
+    else if mvp_nested_frlc_okb rest kn md then genv_frlc_step g rest kn md
+    else if mvp_nested_fpli_okb rest kn md then genv_fpli_step g rest kn md
+    else if mvp_nested_frli_okb rest kn md then genv_frli_step g rest kn md
+    else if mvp_nested_fplit_okb rest kn md then genv_fplit_step g rest kn md
+    else if mvp_nested_frlit_okb rest kn md then genv_frlit_step g rest kn md
+    else if mvp_nested_fplitb_okb rest kn md then genv_fplitb_step g rest kn md
+    else genv_frlitb_step g rest kn md
+  end.
+
+(** The gate (run 45, D2 step (a): conversion-aware late check).  The pair
+    at the newest instance is now evaluated at [mvp_hkcusxwnoplcitbd_on]
+    ([mvp_dx] on; [mvp_nested_fplitbd_okb], [mvp_nested_frlitbd_okb]) and
+    REPLACES the pair at [mvp_hkcusxwnoplcitb_on] (standing rule of run 44):
+    it accepts every block that pair accepts
+    ([mvp_nested_fplitbd_okb_of_fplitb], [mvp_nested_frlitbd_okb_of_frlitb]),
+    so a block the frozen gate [mvp_env_okb_n_r45a] accepts is accepted
+    ([mvp_env_okb_n_of_r45a]).  The interpretation [genv_checked_n] is never
+    computed; it keeps every arm of [genv_checked_n_r45a] in the same order,
+    then the new pair, so every block the run 44 gate accepts keeps its
+    run 44 model ([genv_checked_n_r45a_eq]).  The two pairs at [mvp_lx] and
+    [mvp_lc] are kept, after the newest pair (see [mvp_env_okb_n_r44a]).
+    All alternatives stay under explicit [if]s. *)
 Fixpoint mvp_env_okb_n {cf : checker_flags} (decls : global_declarations) : bool :=
   match decls with
   | [] => true
@@ -5610,8 +5838,8 @@ Fixpoint mvp_env_okb_n {cf : checker_flags} (decls : global_declarations) : bool
      else if mvp_nested_fw_okb rest kn md then true
      else if mvp_nested_fp_okb rest kn md then true
      else if mvp_nested_fr_okb rest kn md then true
-     else if mvp_nested_fplitb_okb rest kn md then true
-     else if mvp_nested_frlitb_okb rest kn md then true
+     else if mvp_nested_fplitbd_okb rest kn md then true
+     else if mvp_nested_frlitbd_okb rest kn md then true
      else if mvp_nested_fpl_okb rest kn md then true
      else if mvp_nested_frl_okb rest kn md then true
      else if mvp_nested_fplc_okb rest kn md then true else mvp_nested_frlc_okb rest kn md) && mvp_env_okb_n rest
@@ -5645,13 +5873,15 @@ Fixpoint genv_checked_n {cf : checker_flags} (decls : global_declarations) : gen
     else if mvp_nested_fplit_okb rest kn md then genv_fplit_step g rest kn md
     else if mvp_nested_frlit_okb rest kn md then genv_frlit_step g rest kn md
     else if mvp_nested_fplitb_okb rest kn md then genv_fplitb_step g rest kn md
-    else genv_frlitb_step g rest kn md
+    else if mvp_nested_frlitb_okb rest kn md then genv_frlitb_step g rest kn md
+    else if mvp_nested_fplitbd_okb rest kn md then genv_fplitbd_step g rest kn md
+    else genv_frlitbd_step g rest kn md
   end.
 
-(** Run 44 (item 2): old implies new, and run 43 targets keep their model. *)
-Lemma mvp_env_okb_n_of_r44a {cf : checker_flags} decls : mvp_env_okb_n_r44a decls -> mvp_env_okb_n decls.
+(** Run 45 (D2): old implies new, and run 44 targets keep their model. *)
+Lemma mvp_env_okb_n_of_r45a {cf : checker_flags} decls : mvp_env_okb_n_r45a decls -> mvp_env_okb_n decls.
 Proof.
-  induction decls as [|[kn [cb|md]] rest IH]; cbn [mvp_env_okb_n mvp_env_okb_n_r44a]; [reflexivity|exact IH|].
+  induction decls as [|[kn [cb|md]] rest IH]; cbn [mvp_env_okb_n mvp_env_okb_n_r45a]; [reflexivity|exact IH|].
   move=> /andP [h1 h2]. rewrite (IH h2) andb_true_r.
   destruct (mvp_block_okb_n_r22 (orc := orc) ncs rest kn md || mvp_nested_f_okb rest kn md || mvp_nested_fc_okb rest kn md); [reflexivity|].
   destruct (mvp_nested_fu_okb rest kn md); [reflexivity|].
@@ -5659,13 +5889,46 @@ Proof.
   destruct (mvp_nested_fw_okb rest kn md); [reflexivity|].
   destruct (mvp_nested_fp_okb rest kn md); [reflexivity|].
   destruct (mvp_nested_fr_okb rest kn md); [reflexivity|].
-  destruct (mvp_nested_fplitb_okb rest kn md) eqn:ept; [reflexivity|].
-  destruct (mvp_nested_frlitb_okb rest kn md) eqn:ert; [reflexivity|].
-  destruct (mvp_nested_fplit_okb rest kn md) eqn:ep.
-  { rewrite (mvp_nested_fplitb_okb_of_fplit _ _ _ ep) in ept. discriminate ept. }
-  destruct (mvp_nested_frlit_okb rest kn md) eqn:er.
-  { rewrite (mvp_nested_frlitb_okb_of_frlit _ _ _ er) in ert. discriminate ert. }
+  destruct (mvp_nested_fplitbd_okb rest kn md) eqn:ept; [reflexivity|].
+  destruct (mvp_nested_frlitbd_okb rest kn md) eqn:ert; [reflexivity|].
+  destruct (mvp_nested_fplitb_okb rest kn md) eqn:ep.
+  { rewrite (mvp_nested_fplitbd_okb_of_fplitb _ _ _ ep) in ept. discriminate ept. }
+  destruct (mvp_nested_frlitb_okb rest kn md) eqn:er.
+  { rewrite (mvp_nested_frlitbd_okb_of_frlitb _ _ _ er) in ert. discriminate ert. }
   exact h1.
+Qed.
+
+Lemma mvp_env_okb_n_of_r44a {cf : checker_flags} decls : mvp_env_okb_n_r44a decls -> mvp_env_okb_n decls.
+Proof. intros h. exact (mvp_env_okb_n_of_r45a _ (mvp_env_okb_n_r45a_of_r44a _ h)). Qed.
+
+Lemma genv_checked_n_r45a_eq {cf : checker_flags} decls : mvp_env_okb_n_r45a decls -> genv_checked_n decls = genv_checked_n_r45a decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; [reflexivity| |].
+  - cbn [mvp_env_okb_n_r45a genv_checked_n genv_checked_n_r45a]. intros h. rewrite (IH h). reflexivity.
+  - cbn [mvp_env_okb_n_r45a genv_checked_n genv_checked_n_r45a]. move=> /andP [h1 h2]. rewrite (IH h2).
+    destruct (mvp_block_okb_n_r22 (orc := orc) ncs rest kn md) eqn:e0; [reflexivity|].
+    destruct (mvp_nested_f_okb rest kn md) eqn:e1; [reflexivity|].
+    destruct (mvp_nested_fc_okb rest kn md) eqn:e2; [reflexivity|].
+    destruct (mvp_nested_fu_okb rest kn md) eqn:eu; [reflexivity|].
+    destruct (mvp_nested_fs_okb rest kn md) eqn:es; [reflexivity|].
+    destruct (mvp_nested_fw_okb rest kn md) eqn:ew; [reflexivity|].
+    destruct (mvp_nested_fa_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fe_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fo_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fq_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fp_okb rest kn md) eqn:ep; [reflexivity|].
+    destruct (mvp_nested_fr_okb rest kn md) eqn:er; [reflexivity|].
+    destruct (mvp_nested_fpl_okb rest kn md) eqn:epl; [reflexivity|].
+    destruct (mvp_nested_frl_okb rest kn md) eqn:erl; [reflexivity|].
+    destruct (mvp_nested_fplc_okb rest kn md) eqn:eplc; [reflexivity|].
+    destruct (mvp_nested_frlc_okb rest kn md) eqn:erlc; [reflexivity|].
+    destruct (mvp_nested_fpli_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_frli_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fplit_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_frlit_okb rest kn md); [reflexivity|].
+    destruct (mvp_nested_fplitb_okb rest kn md) eqn:eptb; [reflexivity|].
+    destruct (mvp_nested_frlitb_okb rest kn md) eqn:ertb; [reflexivity|].
+    exfalso. move: h1. rewrite ?e0 ?e1 ?e2 ?eu ?es ?ew ?ep ?er ?eptb ?ertb ?epl ?erl ?eplc ?erlc. discriminate.
 Qed.
 
 Lemma mvp_env_okb_n_of_r43 {cf : checker_flags} decls : mvp_env_okb_n_r43 decls -> mvp_env_okb_n decls.
@@ -6038,10 +6301,16 @@ Proof.
                  destruct (mvp_nested_fplitb_okb rest kn md) eqn:hplitb.
                  { exact (nested_h_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitb_on univs rest kn md _
                     (hup := NestedMvpInfer.mvp_up_fas_sound _ hup) hu hrest hfresh IH hud hon (mvp_nested_fplitb_okb_h _ _ _ hplitb)). }
-                 have hr' : mvp_nested_frlitb_okb rest kn md = true.
-                 { move: hblk. rewrite ?hr ?hf ?hc ?hx ?hs ?hw ?hp ?hr2 ?hpl ?hrl ?hplc ?hrlc ?hpli ?hrli ?hplit ?hrlit ?hplitb.
-                   destruct (mvp_nested_frlitb_okb rest kn md); [intros _; reflexivity|exact id]. }
-                 exact (nested_g_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitb_on univs rest kn md _
+                 destruct (mvp_nested_frlitb_okb rest kn md) eqn:hrlitb.
+                 { exact (nested_g_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitb_on univs rest kn md _
+                    (hup := NestedMvpInfer.mvp_up_fas_sound _ hup) hu hrest hfresh IH hud hon hrlitb). }
+                 destruct (mvp_nested_fplitbd_okb rest kn md) eqn:hplitbd.
+                 { exact (nested_h_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on univs rest kn md _
+                    (hup := NestedMvpInfer.mvp_up_fas_sound _ hup) hu hrest hfresh IH hud hon (mvp_nested_fplitbd_okb_h _ _ _ hplitbd)). }
+                 have hr' : mvp_nested_frlitbd_okb rest kn md = true.
+                 { move: hblk. rewrite ?hr ?hf ?hc ?hx ?hs ?hw ?hp ?hr2 ?hpl ?hrl ?hplc ?hrlc ?hpli ?hrli ?hplit ?hrlit ?hplitb ?hrlitb ?hplitbd.
+                   destruct (mvp_nested_frlitbd_okb rest kn md); [intros _; reflexivity|exact id]. }
+                 exact (nested_g_step (orc := NestedMvpInfer.mvp_orc_fas orc) ncs NestedMvpIContainer.mvp_hkcusxwnoplcitbd_on univs rest kn md _
                     (hup := NestedMvpInfer.mvp_up_fas_sound _ hup) hu hrest hfresh IH hud hon hr').
 Qed.
 

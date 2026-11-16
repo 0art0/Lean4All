@@ -119,6 +119,7 @@ Proof.
   change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
   destruct (if @mvp_ox h0 then mvp_open_arg_wb None D md (@mvp_px h0) caps ui a p else false); [reflexivity|].
   change (@mvp_tx h0) with false. change (@mvp_tx h1) with true. cbv iota.
+  rewrite (mvp_clamn_arg_db_none None D target md _ _ caps ui a p eq_refl).
   rewrite /mvp_clamn_arg_ib mvp_clamn_ib_none.
   destruct (mvp_clamn_mb None D target md caps [] a (subst_instance ui (decl_type p))) eqn:ec; [|reflexivity].
   rewrite (mvp_arg_r14_capb_of_clamn None D target md kn caps ui a p ec) in e14. discriminate e14.

@@ -65,7 +65,7 @@ Proof.
   rewrite (mvp_s2_arg_mb_bx _ _ _ _ _ _ _ _).
   change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_bx.
   change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
-  change (@mvp_tx h1) with (@mvp_tx h0). reflexivity.
+  change (@mvp_tx h1) with (@mvp_tx h0). change (@mvp_dx h1) with (@mvp_dx h0). reflexivity.
 Qed.
 
 Lemma mvp_args_r11_capb_bx ue D target md kn caps k cmd :
