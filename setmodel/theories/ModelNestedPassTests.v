@@ -187,4 +187,61 @@ Module ModelNestedPassTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     [r35_PV [] r35_P; r35_PV [] r35_PL; r35_PV r34_ncs r35_PN; r35_PV [(r34_X, nc_beta)] r35_P] =
     [(false, false); (false, false); (false, false); (false, false)].
   Proof. vm_cast_no_check (@eq_refl _ [(false, false); (false, false); (false, false); (false, false)]). Qed.
+
+  (** Run 44 (item 3): the η step [nc_eta] of the certified pass
+      ([NestedMvpNorm.mvp_neta], FAS [conv_η_fun]), read under the same
+      switch [mvp_nirr] as the other run 23+ steps, so behind the existing
+      pass alternatives of the gate.  The container is [ebox (P : nat ->
+      Type1) (B : Type1) := eb (n : nat) (p : P n) (b : B)] and the block
+      [T := leaf | node (c : ebox (UpA (fun _ : nat => nat)) T)]: the
+      parameter is instantiated by an arity lift of a function, which is
+      stuck (the only computation rule of [tUpA] is at an applied lift) and
+      which no capture alternative reads.  The certificate η-expands it at
+      its own type, then reduces under the new binder ([nc_upab], β under
+      the lift): [fun _ : nat => Up nat], annotated at the parameter type.
+      The live gate accepts with the table and refuses without it, or with
+      a certificate that stops after the expansion; the old pass
+      ([mvp_nfl_off]) does not read the step.  (Every gate whose pass
+      alternative runs at [mvp_nfl_on] reads the step: what changed is the
+      certificate language, as in run 24; [mvp_nc_r23 nc_eta = false].) *)
+  Definition r44_ebox_name : kername := (MPfile [], "ebox").
+  Definition r44_arU := arity_up r34_arS Sort.type1.
+  Definition r44_ebox_block := nested_declaration_block r44_ebox_name Monomorphic_ctx
+    [{| nb_name := nm_name; nb_sort := e4_type2; nb_type := r44_arU |}; up_param]
+    [{| nbv_name := "ebox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type1;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("eb", ncv_argument nm_name Sort.type0 Sort.type1 (nfv_constant nmc_nat)
+          (ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (r34_uapp r44_arU (tRel 2) (tRel 0)))
+          (ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (tRel 2)) (ncv_result [tRel 4; tRel 3]))))] |}] [].
+  Definition r44_ebox a b := tInd (mkInd r44_ebox_name 0) [] [a; b].
+  Definition r44_eenv := (r44_ebox_name, InductiveDecl r44_ebox_block) :: r33_env.
+  Definition r44_blk (X : term) := nested_declaration_block nm_source Monomorphic_ctx []
+    [{| nbv_name := "T"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type1;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("leaf", ncv_result []);
+          ("node", ncv_argument nm_name Sort.type1 Sort.type1 (nfv_constant (r44_ebox X r32_tree)) (ncv_result []))] |}] [].
+  (** [UpA (fun _ : nat => nat) : nat -> Type1] and its η-normal form. *)
+  Definition r44_XU := tUpA r34_arS Sort.type1 r34_fn.
+  Definition r44_XN := tLambda r34_an Sort.type0 (Sort.super Sort.type1) nmc_nat (tSort Sort.type1) up_nat.
+  Definition r44_F := r44_ebox r44_XU r32_tree.
+  Definition r44_ecert := nc_ind 0 (nc_seq nc_eta (nc_lam (nc_seq nc_upab (nc_up nc_beta)))).
+  Definition r44_encs : list (term × mvp_nc) := [(r44_F, r44_ecert)].
+  Definition r44_elk := mvp_norm_lk r44_eenv nm_source (r44_blk r44_XU).
+  Definition r44_EV ncs md := E.mvp_env_okb_n (orc := up_orc) ncs ((nm_source, InductiveDecl md) :: r44_eenv).
+
+  Example r44_eta_pass :
+    (mvp_nred (nfl := mvp_nfl_on) r44_elk r44_ecert r44_F == Some (r44_ebox r44_XN r32_tree),
+     mvp_nred (nfl := mvp_nfl_off) r44_elk r44_ecert r44_F,
+     mvp_nred (nfl := mvp_nfl_on) r44_elk (nc_ind 0 (nc_seq nc_upab (nc_up nc_beta))) r44_F,
+     mvp_nred (nfl := mvp_nfl_on) r44_elk nc_eta r44_F,
+     match mvp_norm_block_g mvp_nfl_on r44_elk r44_encs nm_source (r44_blk r44_XU) with
+     | Some m => Some (m == r44_blk r44_XN) | None => None end,
+     mvp_nc_r23 r44_ecert)
+    = (true, None, None, None, Some true, false).
+  Proof. vm_cast_no_check (@eq_refl _ (true, @None term, @None term, @None term, Some true, false)). Qed.
+
+  Example r44_eta_accepted :
+    [r44_EV r44_encs (r44_blk r44_XU); r44_EV [] (r44_blk r44_XU); r44_EV [(r44_F, nc_ind 0 nc_eta)] (r44_blk r44_XU)]
+    = [true; false; false].
+  Proof. vm_cast_no_check (@eq_refl _ [true; false; false]). Qed.
 End ModelNestedPassTests.

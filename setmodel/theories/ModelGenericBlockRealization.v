@@ -986,8 +986,11 @@ Qed.
 Section Beta.
 Context (g : genv) (v : valuation) (target : kername)
   (aok : term -> bool) (xok : term -> term -> bool)
-  (haok : forall A, aok A = true -> wfm (fun _ => true) 0 A)
-  (hxok : forall γ x A, xok x A = true -> interp g v γ x ∈ interp g v γ A).
+  (haok : forall A, aok A = true -> wfm (fun _ => true) 0 A).
+(** Run 44 (B'): the soundness of the oracle is a hypothesis of each lemma,
+    at the environment of the redex for the application case
+    ([interp_mvp_beta_leaf]) and at every environment for a field under
+    products ([interp_mvp_beta]). *)
 
 Lemma interp_closed0_mem A γ γ' a : wfm (fun _ => true) 0 A ->
   a ∈ interp g v γ A -> a ∈ interp g v γ' A.
@@ -997,6 +1000,7 @@ Proof.
 Qed.
 
 Lemma beta_arg_mem doms γ x A :
+  (forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) ->
   (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
   aok A = true ->
   match x with
@@ -1004,8 +1008,8 @@ Lemma beta_arg_mem doms γ x A :
   | _ => xok x A
   end = true -> interp g v γ x ∈ interp g v γ A.
 Proof.
-  intros hdom ha hx. destruct x; try exact (hxok _ _ _ hx).
-  destruct (orb_prop _ _ hx) as [hn|hx']; [apply eqb_eq in hn; exact (hdom _ _ hn ha)|exact (hxok _ _ _ hx')].
+  intros hxok hdom ha hx. destruct x; try exact (hxok _ _ hx).
+  destruct (orb_prop _ _ hx) as [hn|hx']; [apply eqb_eq in hn; exact (hdom _ _ hn ha)|exact (hxok _ _ hx')].
 Qed.
 
 Definition beta_app (γ : nat -> ZFSet) (F : ZFSet) (a : (sort × term) × term) : ZFSet :=
@@ -1038,7 +1042,7 @@ Proof.
   unfold mvp_beta_argb in h1. by destruct (Sort.is_propositional sB).
 Qed.
 
-Lemma beta_fold_app doms γ args : forall l E b,
+Lemma beta_fold_app doms γ args (hxok : forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) : forall l E b,
   (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
   mvp_lam_body #|args| l = Some b ->
   mvp_beta_argsb aok xok doms l args = true ->
@@ -1055,7 +1059,7 @@ Proof.
     end.
     cbn [negb andb] in h1. destruct (andb_prop _ _ h1) as [h1' hx]. destruct (andb_prop _ _ h1') as [eA ha].
     apply eqb_eq in eA. subst.
-    have mx := beta_arg_mem doms γ x _ hdom ha hx.
+    have mx := beta_arg_mem doms γ x _ hxok hdom ha hx.
     have mx' := interp_closed0_mem _ γ E _ (haok _ ha) mx.
     cbn [fold_left]. unfold beta_app at 2. unfold beta_push at 2. cbn [snd interp]. rewrite hp'.
     refine (trans (fequal (fun F => fold_left (beta_app γ) args F)
@@ -1084,7 +1088,27 @@ Qed.
 Lemma interp_strip_up E b : interp g v E (NestedMvpIContainer.mvp_strip_up b) = interp g v E b.
 Proof. induction b; try reflexivity. exact IHb. Qed.
 
-Lemma interp_mvp_beta t : forall t' doms γ, mvp_beta target t = Some t' ->
+Lemma interp_mvp_beta_leaf t t' doms γ :
+  match t with tApp _ _ _ _ _ _ _ => true | _ => false end = true ->
+  (forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) ->
+  mvp_beta target t = Some t' ->
+  mvp_beta_okb aok xok doms t = true ->
+  (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
+  interp g v γ t ≡ interp g v γ t'.
+Proof.
+  destruct t; try discriminate. intros _ hxok hb hok hdom. cbn [mvp_beta] in hb.
+    apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
+    cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
+    refine (trans (interp_app_spine _ γ (beta_argsb_nonprop _ _ _ hok)) _).
+    refine (trans (beta_fold_app doms γ _ hxok _ γ _ hdom hl hok) _).
+    rewrite -(interp_strip_up _ b0) hsb.
+    apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
+    apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
+    unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
+    rewrite List.length_rev length_map. reflexivity.
+Qed.
+
+Lemma interp_mvp_beta (hxok : forall γ x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) t : forall t' doms γ, mvp_beta target t = Some t' ->
   mvp_beta_okb aok xok doms t = true ->
   (forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) ->
   interp g v γ t ≡ interp g v γ t'.
@@ -1098,15 +1122,7 @@ Proof.
       - exact (interp_closed0_mem _ _ _ _ (haok _ hB') (hdom i B hB hB')). }
     destruct (Sort.is_propositional _); [apply propPi_ext|apply setPi_ext]; try reflexivity; exact key.
   - clear IHt1 IHt2 IHt3 IHt4.
-    apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
-    cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
-    refine (trans (interp_app_spine _ γ (beta_argsb_nonprop _ _ _ hok)) _).
-    refine (trans (beta_fold_app doms γ _ _ γ _ hdom hl hok) _).
-    rewrite -(interp_strip_up _ b0) hsb.
-    apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
-    apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
-    unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
-    rewrite List.length_rev length_map. reflexivity.
+    exact (interp_mvp_beta_leaf (tApp na sA sB t1 t2 t3 t4) t' doms γ eq_refl (hxok γ) hb hok hdom).
 Qed.
 End Beta.
 

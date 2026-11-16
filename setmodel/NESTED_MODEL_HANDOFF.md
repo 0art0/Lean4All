@@ -1,5 +1,139 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 44, 2026-11-16: (1) trailing arm pairs of the live gate consolidated as far as provable (`fpli/frli` dropped behind a proved superset lemma, `ModelNestedEnv.vo` 36.8 s -> 20.0 s; the `li`, `lc`, `lx` superset lemmas are NOT proved, three older pairs stay) and a STANDING RULE for gate switches; (2) B': open redex arguments of β-fields accepted behind a fourteenth switch `mvp_bx`, COMMITTED as `915bb34f5`, previous gate frozen as `_r44a`, tests -- on the real block fields 2 and 3 of key 14 pass, key 14 stays refused by the late-field restriction alone; (3) η step `nc_eta` in the certified normalisation pass, COMMITTED as `cb5bc8267`, tests -- PARTIAL: it does NOT unlock key 13 (nor 11, 12), whose mismatch is a codomain SORT annotation (D1), not a missing η-expansion; (4) universe precondition of the D1-lambda route on the real constraint graph: YES, certified; (5) real block re-measured: tables identical to run 43 except the new β columns, the block is still refused)**
+
+Branch `setmodel-m6`, commits `26e9a2079`, `2cb60748a` (item 1), `915bb34f5` (item 2), `cb5bc8267` (item 3, part) and the docs commit carrying this block, on top of `41d57b3d6`; not pushed. Public statements of `NestedEnvConsistency.v` unchanged, no new hypothesis, `Print Assumptions` of the 17 public theorems byte-identical to the run 30 reference after every commit. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r44/` (`NOTES.md` = working notes, `BRIEF.md` = the brief; `exp/` = scratch experiments (`run.sh FILE.v`), `rb4/` = real-block probes of items 2 and 3 (`ZX1`, `ZE1`, viewer `show.py`), `rb5/` = probes of items 4 and 5 with header `rb5/Hdr44.v.txt`; runner `run.sh` (`D=rb5 T=900 ./run.sh NAME`); parser `../r40/parse.py LOG '= ['`; build logs in `logs/`).
+
+#### Standing rule for gate switches (run 44, item 1)
+
+A new switch REPLACES the newest evaluated arm pair of the live gate `mvp_env_okb_n` (`ModelNestedEnv.v`) and comes with a PROVED superset lemma for that pair (old pair accepted implies new pair accepted); the previous live gate is frozen under a run suffix with link lemmas in both directions where they hold. The live tail after run 44 is `fp, fr, fplitb, frlitb, fpl, frl, fplc, frlc` (four pairs evaluated on a refusal; two when the newest pair accepts). Recipe that keeps `ModelNestedEnv.vo` at its time:
+- a `…Mono.v` file per switch (template `NestedMvpBxMono.v`, before it `NestedMvpTxMono.v`): equalities for every gate piece that does not read the flag, monotonicity for the pieces that do, with `h0 := mvp_X_set false h`, `h1 := mvp_X_set true h`;
+- in `ModelNestedEnv.v` a section `XMonoEnv` (`mvp_nested_cap_okb_X` via the generic `mvp_nested_cap_okb_hx`) and the arm lemmas `mvp_nested_{h1,h,g1,g}_okb_X`;
+- NEVER `exact` a lemma across two flag records: the conversion `old_instance ≡ mvp_X_set false old_instance` is exponential in the number of setters (6.75 s per lemma at 14 flags). State it once as a computed equation (`mvp_hkcusxwnoplcit_bx_off`, proof `vm_compute. reflexivity.`) and `rewrite` with it in the hypothesis;
+- compare gate texts at two flag records only through the `_kxr` lemmas and `Ltac mvp_goal_hx_on`; `//`, `/=`, `by` on gate terms hang; explicit `if`, not `&&`/`||`, in gate text.
+
+Missing superset lemmas (NOT proved, so three older pairs stay evaluated: `fp/fr` (flags up to `px`; dropping it needs the `lx` lemma), `fpl/frl` (`lx` on; needs the `lc` lemma), `fplc/frlc` (`lc` on; needs the `li` lemma)). The arm verdicts are monotone on every test input (`r44/exp/AV.v`) and a targeted search found no counterexample (`r44/exp/CX1.v`), but each statement needs a proof that was not found in run 44:
+- `li`: acceptance at `li = false` implies acceptance at `li = true`. Obstacle: `mvp_key_caps` may return a different (first in traversal) capture telescope for a key that also occurs below a lifted inner occurrence of another key, so the compiled texts are not equal; the proof needs invariance of the whole gate under the choice of capture binders.
+- `lc`: acceptance at `lc = false` implies, for each lifted copy reference, `mvp_lc_sort` (sort of the copy computed from the captures of the occurrence) equal to the annotated lift source; needs uniqueness of sorts through the target checker.
+- `lx`: acceptance at `lx = false` implies that no lifted inner occurrence is recognised by `mvp_up_inner_u` anywhere in the block (then the eight `mvp_lsw` compiler sites, `mvp_key_args_ok` and the upcopy arm of `mvp_arg_capb` are inert); no gate conjunct states this syntactically.
+
+#### Item 1: arm pairs consolidated (commits `26e9a2079`, `2cb60748a`)
+
+The run 43 gate is frozen as `mvp_env_okb_n_r43`. The live gate drops the `fpli/frli` pair (superset proved through `NestedMvpTxMono.v` and the generic `HxMonoEnv` section) and evaluates the newest pair right after `fp/fr`. `ModelNestedEnv.vo` 36.8 s -> 19.9 s.
+
+#### Item 2: open redex arguments of β-fields behind the fourteenth switch `mvp_bx` (commit `915bb34f5`)
+
+What was built:
+- `NestedMvpIContainer.v`: fourteenth flag field `mvp_bx`, `mvp_bx_set`, live instance `mvp_hkcusxwnoplcitb_on`, `mvp_px_sound` instances.
+- New `NestedMvpXOracle.v`, `NestedMvpXOracleTyp.v`: `mvp_wfu` (= `mvp_wfc` plus the lift case), the open-argument oracle `mvp_xoko D ue doms x A`: the argument `x` of a β-redex is typed, by the certified checker, in the context made of the maximal prefix of earlier fields whose types are closed (`mvp_xo_ctx`); soundness `mvp_xoko_typed`.
+- `NestedMvpTarget.v`: flag-free `_w` family (`mvp_beta_xokw doms X x A := if mvp_xokb x A then true else if mvp_is_app X then mvp_xoko .. else false`, `mvp_beta_fieldb_w`, `mvp_beta_fieldsb_w`, `mvp_beta_key_okb_w`); the last conjunct of `mvp_container_capb_at`/`_atl` is `if mvp_beta_key_okb .. then true else if mvp_bx then mvp_beta_key_okb_w .. else false`. `NestedMvpShareChecks.v` mirrors it.
+- Model side: `interp_mvp_beta_leaf` and a per-valuation oracle hypothesis in `ModelGenericBlockRealization.v`; `ModelNestedTauCorr.v` takes an oracle `list term -> term -> term -> term -> bool` whose soundness premise is asked only when `mvp_is_app X`; `ModelNestedTauSource.v` proves it (`tau_reinterp`, `tau_sat_ctx_of`, `tau_xoko_mem`, `tau_xokw_mem`): no new hypothesis, public statements unchanged.
+- Gate: `fplit/frlit` replaced by `fplitb/frlitb`; previous live gate frozen as `mvp_env_okb_n_r44a` with `mvp_env_okb_n_of_r44a`, `mvp_env_okb_n_r44a_of_r43`, `mvp_env_okb_n_r43_of_r44a`.
+- Tests `r44_open_arg` in `ModelNestedUxTests.v` (four gate evaluations): `pbs (n : nat) (p : P (S n))` accepted by the live gate and refused by the frozen one; a variant with a container field in between accepted; the variant whose open argument mentions a field AFTER the container field refused.
+
+Restrictions (each is a refusal, never an unsound acceptance):
+- the argument is typed in the prefix of fields with CLOSED types only (a field whose type mentions an earlier field ends the prefix);
+- the oracle fires only when `mvp_key_ue` is `Some` (the key is refused at `None`) and `X` is an application (`mvp_is_app`);
+- with no nested certificate (`ncs = []`) the late arms run only when the block or the environment contains a `tUp` (perf guard `mvp_s2_preb`, unchanged from run 39): a test environment without any lift never reaches the new class;
+- the late-field restriction is untouched (a non-β field after a β-field must live in the parameter context alone): this is what keeps key 14 refused on the real block (field q = 4 of `prim_array_hyps`).
+
+#### Item 3: η step in the certified normalisation pass (commit `cb5bc8267`): PARTIAL, key 13 not unlocked
+
+Built: certificate constructor `nc_eta` (`NestedMvpNorm.v`), read only at `mvp_nfl_on` (`mvp_nred nc_eta t := if mvp_nirr then mvp_neta t else None`, so the old pass is still the `mvp_nfl_off` instance by `reflexivity`, and `mvp_nc_r23 nc_eta = false`). `mvp_neta t` η-expands a node whose type is readable from the node itself (`mvp_nself`: an application, type `B {0 := a}`; an arity lift `tUpA T s' f`, type `arity_up T s'`) when that type is a product. Soundness `mvp_neta_sound` by `PCUICNormalSound.normal_eta_expansion_conv_gen`; case added to `mvp_nred_sound`. Tests `r44_eta_pass`, `r44_eta_accepted` in `ModelNestedPassTests.v`: a container parameter instantiated by a stuck arity lift of a function, `ebox (tUpA (nat -> Type0) Type1 (fun _ => nat)) T`, is accepted only with the certificate `nc_ind 0 (nc_seq nc_eta (nc_lam (nc_seq nc_upab (nc_up nc_beta))))`.
+
+CORRECTION of the run 43 block: the fork conversion DOES have function η, `conv_η_fun` (`pcuic/theories/PCUICCumulativitySpec.v:1646`; the name has a Greek letter, `grep eta` misses it).
+
+Why key 13 is not unlocked, and what is NOT done:
+- After the existing pass (δ + β) the second argument of `All` in keys 11, 12, 13 is ALREADY a lambda (`r44/rb4/ZE1.log`): key 13 `λ o : fix_obligation => Sort(FO.77). [target ..]`, against the parameter type `Π _ : Up{..=>AF.82}(fix_obligation). Sort(AF.83)`. The mismatch is in the ANNOTATIONS (unlifted domain, codomain sort `FO.77` vs `AF.83`), not in a missing η-expansion.
+- A re-annotation is a β step across different annotations: `conv_beta` needs the lambda body typed at the NODE's annotations. Moving the codomain needs product injectivity of typing chains, which in the fork rests on `DeepNormalizationIn Σ` and `DeepTypeCtorInjStatement Σ`: new hypotheses in `setmodel`, forbidden. The pass has no universe oracle either, so it cannot know `eq_sort FO.77 AF.83`. The codomain sort change is the D1 question and belongs to the gate (which has the oracle).
+- Certifiable but not implemented (item 3 (b)): the DOMAIN re-annotation `λ x : A. t` to `λ x : tUp s s' A. t` when `tUp s s' A` is the sibling argument of the container node (`type_Lower` + substitution; conversion by `conv_η_fun` at the old product and a relaxed `conv_beta`; retyping by `conv_up_dom`). Alone it does not accept key 13: the codomain conjunct (D1) and the loc check of the β reduct still fail.
+- Not done: the lift case in the β-field domain check (`mvp_beta_aok` still reads `mvp_wfc`; `mvp_wfu`, the version with the lift case, exists since item 2 and the model side `ModelNestedTauCorr.v` already works over it).
+- Keys 11 and 12: same lift-domain family, same obstacle (codomain `ET.470`/`ET.476` vs `AF.83`), and in addition their lambda body is two lifts over an inner `prod`/`sigT` occurrence that key enumeration did not turn into keys (M1 with N2/M2/M3, out of scope). The η step does not cover them.
+
+#### Item 4: universe precondition of the D1-lambda route on the REAL constraint graph: YES (verified, probe `r44/rb5/ZU2`)
+
+Question: are the capture-type levels of the inner `prod` copies below `ET.501`, i.e. would `mvp_upb <capture-lifted copy sort> Type@{ET.501}` hold with the real oracle? Answer: YES.
+- Graph: `typing_environment.(universes)`, 207 levels, 4875 constraints (77 equalities; no right-hand side is a max).
+- Certified checker (`leq0_universe_check`, the function behind `mvp_orc_check`/`mvp_orc_memo`): `max(BasicAst.191, .532, .533, .790, .791, Environment.8939, Universes.2081, PCUICPrimitive.76, MSetInterface.28) <= EnvironmentTyping.501` is `true` (424 s for the one query, preparation included); per level, the nine levels and `ET.513`, `ET.520` are each `<= ET.501` (`true` eleven times, 403 s).
+- Why (read off the constraint dump, `r44/rb5/reach.py`, untrusted but each line is a literal constraint of the set): for each of the nine levels `l`, `[l] <= [MetaRocq.Utils.All_Forall.83]`, and `[MetaRocq.Common.EnvironmentTyping.501] = [MetaRocq.Utils.All_Forall.83]`. Also `ET.513 = All_Forall.83` (so `ET.513 = ET.501`) and `ET.520 <= All_Forall.83`.
+- The converse `ET.501 <= l` has no derivation for any of the nine levels (untrusted path search): the lift from the capture-lifted copy sort to `Type@{ET.501}` is a real lift, not an identity.
+- Consequence: precondition G4 of route G (run 43 block below) is met; the universe side does not block the D1-lambda route for keys 1/3. Cost warning for a real-oracle gate run: the one max query took 424 s (preparation included) and the eleven single-level queries 403 s, both measured while eleven other probes were running; run 14 had measured 46 s of preparation plus 6 to 15 s per query. `mvp_orc_memo` (one query per candidate pair) is the only affordable shape.
+Nothing was changed for this item.
+
+#### Item 5: real block re-measured (probes `r44/rb5/`, header `rb5/Hdr44.v.txt` = run 43 header at the instance `mvp_hkcusxwnoplcitb_on`; accept-all lift oracle; vm seconds, run 43 in brackets)
+
+The block is still refused. Conjuncts of `mvp_nested_cap_okb` on the ζ + pass output `md_zs`:
+
+| Probe | Conjunct | Verdict | Time |
+|---|---|---|---|
+| ZC0, ZC1, ZC2 | source shape etc. | true | 13.4 [13.4] |
+| ZC3 | `mvp_fields_okb` | false | 13.4 [13.4] |
+| ZC4 | `mvp_copies_validb_sh` | false | 160.8 [160.7] |
+| ZC4a | `mvp_caps_okb_sh` | true | 161.1 [160.5] |
+| ZC5 | `mvp_order_capb` | false | 35.4 [35.6] |
+| ZC6 | | true | 20.1 [20.0] |
+| ZC7 | `mvp_copy_capb_sh` | false | 170.4 [170.9] |
+| ZC7b, ZC7c, ZC8 | | true | 154.3 [155.2], 20.0 [20.1], 33.0 [33.0] |
+| ZC9 | `mvp_indexed_capb` | false | 14.3 [14.4] |
+| ZC10, ZC11 | | true | 20.6 [20.7], 13.4 [13.4] |
+| ZG | `mvp_nested_cap_okb` at the live instance | false | 233.6 [233.9] |
+| ZL2B | arm `frlitb` (replaces `frlit`) | false | 582.7 [`frlit` 587.3] |
+| ZL3B | arm `fplitb` (replaces `fplit`) | false | 87.3 [`fplit` 86.3] |
+
+Live-gate time on the real block: the newest arm pair costs 87.3 + 582.7 = 670 s (run 43: 86.3 + 587.3 = 673.6 s), so the new switch adds no measurable cost (ZG, ZL3B, ZL2B were run two or three in parallel, the other probes eleven in parallel; run 43 ran twelve in parallel). On a refusal the live gate evaluates four pairs (`fp/fr`, `fplitb/frlitb`, `fpl/frl`, `fplc/frlc`) against five in run 43; the three older pairs were NOT re-measured in run 44 (a full gate run does not fit the 900 s probe limit), so the total, about four times the pair cost, is an inference.
+
+Per key (`ZKP` 176.8 s [174.5]; columns `[closedu; args; rec fields; rec sorts; lead; indices; β key; β key widened (_w)]` at the level set of the key; the first seven columns are identical to run 43):
+
+| Key | Container | Vector | Container check |
+|---|---|---|---|
+| 0, 2 | `prod` | `T F T T T T T T` | false |
+| 1, 3 | `sigT` | `T F T T T T F F` | false |
+| 4, 6, 7 | `prod` | all true | true |
+| 5 | `All_local_env` | `T F T T F T T T` | false |
+| 8 | `ctx_inst` | all true | true |
+| 9, 10 | `case_side_conditions`, `case_branch_typing` | `T F T T T T T T` | false |
+| 11, 12 | `All` | `T F T T T T T T` | false |
+| 13 | `All` | `T F T T T T F F` | false |
+| 14 | `primitive_typing_hyps` | `T T T T T T F F` | false |
+
+Per-argument failures (`ZKT`, 161.4 s [161.9]): output byte-identical to run 43.
+
+β-fields of the keys with a refused β key (`ZKB`, 157.4 s; conjuncts `[single; okb with the closed oracle; okb with the widened oracle; no source lift; redb; alt; field (old); field (widened)]`):
+
+| Key | Field | Vector | Reading |
+|---|---|---|---|
+| 1, 3 | `existT` q = 1 | `T T T T F F F F` | D1 only (reduct sort) |
+| 13 | `All_cons` q = 2 | `T F F T F F F F` | lift-domain family + D1 |
+| 14 | `prim_array_hyps` q = 2, q = 3 | `T F T F F T F T` | ACCEPTED by item 2: `mvp_beta_single` true, argument check false with the closed oracle and true with the open one, `redb \|\| alt` true through `alt` |
+| 14 | `prim_array_hyps` q = 4 | not a β-field; late-field conjunct false | the only refusing piece of key 14's β key |
+
+So item 2 did what it was designed for on the real block (fields 2 and 3 of key 14), and key 14 is now blocked by the late-field restriction alone (field 4: `All Up(term) (λ ..) (array_value ..)` after two β-fields).
+
+#### Timings after run 44 (seconds, file alone under the 12-parallel full build; hard requirement: nothing slower)
+
+| File | Before run 44 | After |
+|---|---|---|
+| `ModelNestedEnv.v` | 36.8 | 19.98 |
+| `ModelNestedEnvTests.v` | 117.5 | 115.37 |
+| `NestedMvpElabTests.v` | 68.1 | 68.08 |
+| `NestedMvpReannotTests.v` | 48.9 | 48.79 |
+| `NestedMvpTarget.v` | 33.7 | 33.05 |
+| `ModelNestedUxTests.v` | 32.0 | 32.02 (four new gate evaluations) |
+| `NestedMvpCtorTyping.v` | 24.7 | 24.19 |
+| `ModelNestedPassTests.v` | 17.4 | 17.65 (three new gate evaluations) |
+| `ModelNestedTauSource.v` | 17.0 | 16.51 |
+| `ModelNestedZetaTests.v` | 12.1 | 12.01 |
+| `NestedMvpCompile.v` | 11.8 | 11.56 |
+| `NestedMvpOxMono.v` | 5.8 | 5.79 |
+| new files | | `NestedMvpBxMono.v` 4.00, `NestedMvpTxMono.v` 3.99, `NestedMvpXOracle.v` 3.37, `NestedMvpXOracleTyp.v` 3.01 |
+
+#### Decisions needed (run 44)
+
+1. Key 14: lift the late-field restriction for a container-headed field after β-fields (field 4 of `prim_array_hyps`, `All Up(term) (λ ..) (array_value ..)`)? It is the only refusing piece of key 14's β key; the brief of run 44 asked to report only.
+2. Keys 11, 12, 13: route (a) (η in the pass) cannot reach them, see item 3. The remaining mismatch is the codomain sort of the lambda against `All`'s parameter (`FO.77`, `ET.470`, `ET.476` vs `AF.83`), a D1 question that needs the gate's universe oracle. Choices: a gate-side argument class for a lambda whose domain is the parameter domain under lifts and whose codomain sort is related by the oracle (in the style of `mvp_tx`), or an elaborator-side re-annotation after δβ (the elaborator already re-annotates syntactic lambdas, run 25; here the lambda only appears after the pass). Item 3 (b) (domain re-annotation in the pass) is certifiable and can be added, but is useless without the codomain part.
+3. `li`, `lc`, `lx` superset lemmas: prove them (on a refusal the gate evaluates four arm pairs; with the three lemmas one would remain) or keep the pairs. Statements in the standing-rule section above.
+4. Route G for keys 1/3 (run 43 block): its universe precondition G4 is now known to hold (item 4).
+
 **RESUME HERE (run 43, 2026-11-16: (1) the capture `n : nat` at `Up nat` is accepted by the lift disjunct of the certified checker, i.e. the fork rule `type_Raise`: intended, not a gap; (2) `mvp_beta_key_okb` traced on keys 1, 3, 13, 14; (3) polymorphic lambda telescopes AND domains accepted behind a thirteenth switch `mvp_tx`, COMMITTED as `c5d61fa13`, run 42 gate frozen as `_r42`, tests -- key 10 stays refused (its second lambda needs a D2 conversion on the domain); (4) D1-lambda generator route NOT implemented: design and obstacle below; (5) keys 11/12 traced; (6) real block re-measured: every table identical to run 42, the block is still refused)**
 
 Branch `setmodel-m6`, commit `c5d61fa13` (code and tests) and the docs commit carrying this block, on top of `08eca43fd`; not pushed. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r43/` (`NOTES.md` = working notes, `RULES.md` = digest of the brief; probes at the run 43 instance in `rb3/` with header `rb3/Hdr43.v.txt`, earlier probes of this run in `rb2/` and `exp/`; runner `run.sh` (`D=rb3 T=900 ./run.sh NAME`), batch `probes3.sh`, timing `timed.sh`/`alltimes.sh`, logs and parsed outputs in `logs/`; parser `../r40/parse.py LOG '= ['`).

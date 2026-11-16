@@ -27,6 +27,7 @@ From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require PCUICStructuralGuardCorrect.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping.
+From MetaRocq.SetModel Require Import NestedMvpXOracle NestedMvpXOracleTyp.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpILead ModelNestedMvpCorr.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
@@ -886,6 +887,109 @@ Proof.
  - intros c d h. exact (tau_lookup_rest c d h).
  - intros x hx. right. exact hx.
  - apply Retroknowledge.extends_refl.
+Qed.
+
+(** Run 44 (B'): a term typed in the environment without the block reads
+    the same in the target environment through τ at any instance (when it
+    is universe-closed): it does not mention the target. *)
+Lemma tau_reinterp ut Γ x T γ : (Σr, φ) ;;; Γ |- x : T -> closedu 0 x = true ->
+  interp g' (subst_instance_valuation ut v) γ x ≡ interp gt v γ x.
+Proof.
+ intros ht hcu.
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 Γ x _ ht).1.
+ have free : wfm (fun c => negb (c == tg)) #|Γ| x = true.
+ { refine (wfm_impl _ _ _ x _ hw). intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e). }
+ have e1 := interp_subst_instance gt v ut x γ (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance ut x hcu) in e1.
+ exact (trans (interp_genv g' gt _ #|Γ| x γ _ free (tau_target_genv_at_agree gt tg mt caps)) (sym e1)).
+Qed.
+
+Lemma tau_reinterp0 ut B T γ1 γ2 : (Σr, φ) ;;; [] |- B : T -> closedu 0 B = true ->
+  interp g' (subst_instance_valuation ut v) γ1 B ≡ interp gt v γ2 B.
+Proof.
+ intros ht hcu.
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] B _ ht).1.
+ refine (trans (tau_reinterp ut [] B T γ1 ht hcu) _).
+ refine (interp_closed gt v 0 B γ1 γ2 _ hw _).
+ intros n hn. destruct (Nat.nlt_0_r _ hn).
+Qed.
+
+Lemma tau_sat_ctx_of Γ0 : forall γ0, (forall d, In d Γ0 -> d.(decl_body) = None) ->
+  (forall i d, nth_error Γ0 i = Some d -> γ0 i ∈ interp gt v (fun k => γ0 (S i + k)) d.(decl_type)) ->
+  sat_ctx gt v γ0 Γ0.
+Proof.
+ induction Γ0 as [|d Γ0 IH]; intros γ0 hb hm; cbn [sat_ctx]; [exact ttS|].
+ refine (mkAndS (IH (fun n => γ0 (S n)) (fun d' hd => hb d' (or_intror hd)) (fun i d' hn => hm (S i) d' hn))
+   (mkAndS (hm 0 d eq_refl) _)).
+ have e := hb d (or_introl eq_refl). destruct (decl_body d); [discriminate e|exact ttS].
+Qed.
+
+Lemma mvp_xo_rels_nth n k : forall i, i < k -> nth i (mvp_xo_rels n k) (tRel 0) = tRel (n + i).
+Proof.
+ induction k in n |- *; intros i hi; [lia|]. destruct i; cbn.
+ - by rewrite Nat.add_0_r.
+ - rewrite IHk; [lia|]. f_equal. lia.
+Qed.
+
+(** Run 44 (B'): an argument accepted by the open-argument oracle
+    [mvp_xoko] denotes an element of its domain, as soon as the variables
+    of the usable entries of [doms] denote elements of these entries. *)
+Lemma tau_xoko_mem ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko rest ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ destruct (mvp_xoko_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl) ue hue' doms x A h)
+   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ set (wt := subst_instance_valuation ut v) in *.
+ set (γ0 := fun i => γ (n + i)).
+ have htT : (Σt, φ) ;;; Γ0 |- x0 : A.
+ { exact (PCUICWeakeningEnvTyp.weakening_env_typing_lookup
+     (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct) (Σr, φ) _ _ _ ht Σt tau_lookup_agree). }
+ destruct ((realized_sound_in Σt gt φ Σr modeled wfr eq_refl).1 Γ0 x0 _ htT) as [hwx hb].
+ destruct hb as [hm _].
+ assert (sat : sat_ctx gt v γ0 Γ0).
+ { apply tau_sat_ctx_of; [exact eb|]. intros i d hn.
+   have hB : nth_error (skipn n doms) i = Some d.(decl_type) by rewrite -em nth_error_map hn.
+   have hin := nth_error_In _ _ hB.
+   destruct (tl _ hin) as [sB tB].
+   have hcu := proj1 (forallb_forall _ _) hcul _ hin.
+   have hwf := proj1 (forallb_forall _ _) hwfu _ hin.
+   rewrite nth_error_skipn in hB.
+   exact (transpS (fun Y => γ0 i ∈ Y) (tau_reinterp0 ut _ _ junk _ tB hcu) (hd (n + i) _ hB hwf)). }
+ have mm := hm v γ0 valid sat.
+ assert (ex1 : interp g' wt γ x ≡ interp gt v γ0 x0).
+ { rewrite ex. refine (trans (interp_subst g' wt _ 0 x0 γ) _).
+   refine (trans _ (tau_reinterp ut Γ0 x0 A γ0 ht hcux)).
+   refine (interp_closed g' wt #|Γ0| x0 _ _ (fun _ => true) (wfm_impl _ _ _ x0 (fun _ _ => eq_refl) hwx) _).
+   intros i hi. unfold subst_env. cbn [Nat.ltb Nat.leb].
+   rewrite Nat.sub_0_r mvp_xo_rels_len (proj2 (Nat.ltb_lt _ _) hi) (mvp_xo_rels_nth n _ i hi). reflexivity. }
+ assert (eA1 : interp g' wt γ A ≡ interp gt v γ0 A).
+ { refine (trans _ (tau_reinterp ut Γ0 A _ γ0 tA hcuA)).
+   refine (interp_closed g' wt 0 A γ γ0 _ (mvp_wfu_wfm 0 A hwA) _).
+   intros i hi. destruct (Nat.nlt_0_r _ hi). }
+ exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) mm).
+Qed.
+
+(** The oracle of the β-field check ([mvp_beta_xokw]): the closed oracle,
+    or the open one at a leaf. *)
+Lemma tau_xokw_mem ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms X γ x A :
+  (mvp_is_app X = true -> forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_beta_xokw ue rest doms X x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hD. rewrite /mvp_beta_xokw.
+ destruct (mvp_xokb ue rest x A) eqn:e1; [intros _; exact (tau_xok_mem ue hue ut γ x A e1)|].
+ destruct (mvp_is_app X) eqn:e2; [|discriminate].
+ exact (tau_xoko_mem ue hue ut doms γ x A (hD eq_refl)).
 Qed.
 
 (** The hole of an accepted opaque-key argument is target-free outside the
@@ -1900,7 +2004,7 @@ Lemma tau_container_field_transfer_core g q t ind k Bs Es :
      nth p (map Es (List.rev (mvp_occ_captures rest q t))) ∅ ∈ interp gt w junk B) ->
   (forall cmd, mvp_container rest k = Some cmd ->
      tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true) ->
+       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true) ->
   (forall cmd b j, mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) ->
   (forall ind0 u args a n t', t = tInd ind0 u args -> In a (firstn (mvp_ind_npars rest ind0 args) args) ->
@@ -2029,7 +2133,7 @@ Proof.
     intros i. refine (trans (hγp i) _). unfold penv, ptel. rewrite emt. reflexivity. }
   pose proof (tb := tau_icopies_corr gt hgt tg mt caps nopi sht C cdecl xpredT v ui [] cu utl _ m k2 _ Ks Bs cs
     hlen ctl csl Bsl capfree csfit hpen
-    (mvp_xokb ue rest) (fun γ x A h => tau_xok_mem ue hueg [] γ x A h) (mvp_nokdb rest tg md) (tau_nok_sound hXs (penv gt w mt Bs) hXP hPs) blk cert).
+    (mvp_beta_xokw ue rest) (fun D X γ x A hD h => tau_xokw_mem ue hueg [] D X γ x A hD h) (mvp_nokdb rest tg md) (tau_nok_sound hXs (penv gt w mt Bs) hXP hPs) blk cert).
   have cc : forall b' j', nth_error (mvp_copy_indices rest kn tg md (C, ui, k2) cdecl) b' = Some j' -> caps j' = m.
   { intros b' j' h. exact (capscopies cdecl b' j' hcmd h). }
   pose (Is := map (interp g' w Es) (map (nested_map_names (mvp_rename kn tg)) I)).
@@ -2424,7 +2528,7 @@ Qed.
     inner case is [tau_inner_arg], the same as for a field occurrence. *)
 Definition tau_ref_stmt (cert : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
+       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
   (capscopies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) (t : term) : Prop :=
   forall g q' m2 E1 E2 (f : nat -> nat) ind1 u1 args1 k' Bs, t = tInd ind1 u1 args1 ->
@@ -2448,7 +2552,7 @@ Definition tau_ref_stmt (cert : forall k cmd, In k (mvp_keys rest kn tg md) -> m
     occurrence: the [hinner] obligation of [tau_container_field_transfer_core]. *)
 Lemma tau_inner_arg (cert : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
+       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
   (capscopies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) g q ind0 u args ind k Bs Es a n t' :
   mvp_occurrence rest kn tg md g q (tInd ind0 u args) = Some (ind, k) -> In k (mvp_keys rest kn tg md) ->
@@ -2630,7 +2734,7 @@ Qed.
     parameters above these depths. *)
 Lemma tau_inner_ref_interp (cert : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
+       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
   (capscopies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) t : tau_ref_stmt cert capscopies t.
 Proof.
@@ -2685,7 +2789,7 @@ Theorem tau_container_field_transfer g q t ind k Bs Es :
      nth p (map Es (List.rev (mvp_occ_captures rest q t))) ∅ ∈ interp gt w junk B) ->
   (forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true) ->
+       #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true) ->
   (forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
      nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|) ->
   (forall q1 t1 q2 t2 ind' k', mvp_step rest kn g q t q1 t1 -> mvp_reach rest kn g q1 t1 q2 t2 ->
@@ -2715,7 +2819,7 @@ Qed.
 
 Context (certs : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_copy_indices rest kn tg md k cmd)
-      #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_xokb (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
+      #|mvp_key_caps rest kn tg md k| k.2 (map nb_type (mvp_key_caps rest kn tg md k)) (mvp_beta_xokw (mvp_key_ue rest kn k cmd tg md) rest) (mvp_nokdb rest tg md) = true)
   (caps_copies : forall k cmd b j, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
     nth_error (mvp_copy_indices rest kn tg md k cmd) b = Some j -> caps j = #|mvp_key_caps rest kn tg md k|)
   (deps : mvp_deps_capb rest kn tg md) (fok : mvp_fields_okb rest kn tg md) (bnd : mvp_bounded_okb kn md)

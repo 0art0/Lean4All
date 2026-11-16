@@ -59,7 +59,8 @@ Inductive mvp_nc : Type :=
 | nc_zeta
 | nc_iirr
 | nc_upab
-| nc_upind (mi : list bool).
+| nc_upind (mi : list bool)
+| nc_eta.
 
 (** Run 24: the certificates of run 23, i.e. those without [nc_upind].  On
     them [mvp_nred] is the run 23 function (the new arm is never reached), so
@@ -69,6 +70,7 @@ Fixpoint mvp_nc_r23 (c : mvp_nc) : bool :=
   | nc_seq c1 c2 => mvp_nc_r23 c1 && mvp_nc_r23 c2
   | nc_fun c | nc_arg c | nc_up c | nc_lam c | nc_cod c | nc_ind _ c | nc_scrut c => mvp_nc_r23 c
   | nc_upind _ => false
+  | nc_eta => false
   | _ => true
   end.
 
@@ -226,6 +228,28 @@ Definition mvp_nupab (t : term) : option term :=
   | _ => None
   end.
 
+(** Run 44 (item 3): η-expansion.  The step is typeless, so it fires only on
+    a node that carries its own type: an application node, whose type is its
+    stored codomain at the argument, and an arity lift, whose type is the
+    lifted arity.  When that type is syntactically a product, the node [t]
+    becomes [fun x => t x] at that product's annotations (FAS [conv_η_fun];
+    the fork HAS function η).  Together with [nc_upab] and [nc_beta] under
+    the new binder this turns a stuck arity lift of a function,
+    [tUpA (Π x : A. B) s' (fun x => b)], into [fun x => up_at B s' b]. *)
+Definition mvp_nself (t : term) : option term :=
+  match t with
+  | tApp na sA sB A B f a => Some (B {0 := a})
+  | tUpA T s' f => Some (arity_up T s')
+  | _ => None
+  end.
+
+Definition mvp_neta (t : term) : option term :=
+  match mvp_nself t with
+  | Some (tProd na sA sB A B) =>
+    Some (tLambda na sA sB A B (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)))
+  | _ => None
+  end.
+
 Fixpoint mvp_nred (c : mvp_nc) (t : term) {struct c} : option term :=
   match c with
   | nc_id => Some t
@@ -280,6 +304,7 @@ Fixpoint mvp_nred (c : mvp_nc) (t : term) {struct c} : option term :=
   | nc_iirr => if mvp_nirr then mvp_niirr t else None
   | nc_upab => if mvp_nirr then mvp_nupab t else None
   | nc_upind mi => if mvp_nirr then mvp_nupind lk mi t else None
+  | nc_eta => if mvp_nirr then mvp_neta t else None
   end.
 
 (** At the flag off, [nc_iirr] fails. *)
@@ -292,6 +317,10 @@ Proof. cbn. by move=> ->. Qed.
 (** Run 24: the outer-lift push ([NestedMvpUpInd.mvp_nupind]) reads the same
     switch. *)
 Lemma mvp_nred_upind_off mi t : @mvp_nirr nfl = false -> mvp_nred (nc_upind mi) t = None.
+Proof. cbn. by move=> ->. Qed.
+
+(** Run 44: the η step reads the same switch. *)
+Lemma mvp_nred_eta_off t : @mvp_nirr nfl = false -> mvp_nred nc_eta t = None.
 Proof. cbn. by move=> ->. Qed.
 
 (** The identity certificate does nothing, and a sequence composes. *)
@@ -565,6 +594,37 @@ Proof.
   exact (PCUICNormalSound.conversion_retype wfΣ cc ht).
 Qed.
 
+(** Run 44 (item 3): a node that carries its type has it, and that type is
+    a type. *)
+Lemma mvp_nself_typed Γ t P Ty :
+  Σ ;;; Γ |- t : Ty -> mvp_nself t = Some P -> (Σ ;;; Γ |- t : P) × ∑ s, Σ ;;; Γ |- P : tSort s.
+Proof.
+  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |T s' f]; cbn [mvp_nself]; try discriminate; intros ht [= <-].
+  - destruct (PCUICAlphaAdmissible.inversion_tApp ht) as [hj [hB [hf ha]]].
+    split; [exact (type_App _ _ _ _ _ _ _ _ _ hj hB hf ha)|].
+    exists sB. exact (PCUICSubstitution.substitution0 hB ha).
+  - pose proof (typing_tUpA_relevant ht) as hrel.
+    destruct (PCUICAlphaAdmissible.inversion_tUpA ht) as [na0 [sA0 [sB0 [A0 [B0 [s0 [sT [sU [eT [hf0 [hT [hc0 [hws [hle hU]]]]]]]]]]]]]].
+    subst T. split; [|exists sU; exact hU].
+    exact (type_UpA _ _ _ _ _ _ _ _ _ _ _ _ hf0 hT hc0 hrel hws hle hU).
+Qed.
+
+(** η is a typed conversion at every type of the node
+    ([PCUICNormalSound.normal_eta_expansion_conv_gen], i.e. [conv_η_fun] and
+    the β step of the expansion applied to the bound variable). *)
+Lemma mvp_neta_sound Γ t t' Ty :
+  Σ ;;; Γ |- t : Ty -> mvp_neta t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
+Proof.
+  rewrite /mvp_neta. intros ht.
+  destruct (mvp_nself t) as [P|] eqn:hs; [|discriminate].
+  destruct P as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+  intros [= <-].
+  destruct (mvp_nself_typed Γ t _ Ty ht hs) as [hP [s hPs]].
+  destruct (PCUICAlphaAdmissible.inversion_tProd hPs) as [hj hB].
+  refine (PCUICAlphaAdmissible.conv_retarget _ ht).
+  exact (PCUICNormalSound.normal_eta_expansion_conv_gen wfΣ Γ na sA sB A B t _ eq_refl hj hB hP).
+Qed.
+
 (** One argument of a typed telescope instance is replaced by a convertible
     one; the other arguments are related by reflexivity. *)
 Lemma mvp_nc_ctx_inst Γ args Δ :
@@ -587,7 +647,7 @@ Qed.
 Theorem mvp_nred_sound c : forall Γ t t' Ty,
   Σ ;;; Γ |- t : Ty -> mvp_nred c t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  induction c as [| | | |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH| | | |mi]; intros Γ t t' Ty ht; cbn [mvp_nred].
+  induction c as [| | | |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH| | | |mi|]; intros Γ t t' Ty ht; cbn [mvp_nred].
   - intros [= <-]. exact (mvp_nc_refl ht).
   - exact (mvp_nbeta_sound Γ t t' Ty ht).
   - exact (mvp_ndelta_sound Γ t t' Ty ht).
@@ -668,6 +728,7 @@ Proof.
   - destruct mvp_nirr; [|discriminate]. exact (mvp_niirr_sound Γ t t' Ty ht).
   - destruct mvp_nirr; [|discriminate]. exact (mvp_nupab_sound Γ t t' Ty ht).
   - destruct mvp_nirr; [|discriminate]. exact (mvp_nupind_sound lk Σ wfΣ hlk mi Γ t t' Ty ht).
+  - destruct mvp_nirr; [|discriminate]. exact (mvp_neta_sound Γ t t' Ty ht).
 Qed.
 
 (** The reduct is typed at the type of the redex. *)

@@ -24,7 +24,7 @@ From MetaRocq.PCUIC Require PCUICInduction.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget.
+From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv.
 
@@ -47,6 +47,25 @@ Definition tau_bump (rec : bool) (R : list nat) : list nat := (if rec then [0] e
 (** Gate gaps after E2, step 1c (c1): the closedness test with the case
     of a constant is still model well-scopedness. *)
 Lemma mvp_wfc_wfm k t : mvp_wfc k t = true -> wfm (fun _ => true) k t.
+Proof.
+  induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
+  - move/andP: h => [h1 h2]. apply/andP; split; auto.
+  - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
+    move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+Qed.
+
+(** Run 44 (B'): the same for the test with the lift case ([mvp_wfu]),
+    which contains [mvp_wfc]. *)
+Lemma mvp_wfu_wfm k t : mvp_wfu k t = true -> wfm (fun _ => true) k t.
+Proof.
+  induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
+  - move/andP: h => [h1 h2]. apply/andP; split; auto.
+  - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
+    move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+  - auto.
+Qed.
+
+Lemma mvp_wfu_of_wfc k t : mvp_wfc k t = true -> mvp_wfu k t = true.
 Proof.
   induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
   - move/andP: h => [h1 h2]. apply/andP; split; auto.
@@ -281,9 +300,15 @@ Context (capTs_free : forallb (tau_free tg 0) capTs = true)
 
 (** Run 14 (X): the closed-argument oracle of the β side condition, and
     its soundness in the target environment read through τ ([xok := fun _ _
-    => false] is the previous certificate). *)
-Context (xok : term -> term -> bool)
- (hxok : forall γ x A, xok x A = true -> interp g' wt γ x ∈ interp g' wt γ A).
+    _ _ => false] is the certificate before run 14).
+    Run 44 (B'): the oracle reads the domain entries [D] of the earlier
+    fields and captures and the field [X]; when the field is itself the
+    application, its soundness may assume that the environment inhabits
+    the entries of [D] that are closed up to lifts ([mvp_wfu]). *)
+Context (xok : list term -> term -> term -> term -> bool)
+ (hxok : forall D X γ x A,
+    (mvp_is_app X = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true -> γ i ∈ interp g' wt junk B) ->
+    xok D X x A = true -> interp g' wt γ x ∈ interp g' wt γ A).
 (** Run 16 (table): a checked reduction oracle on key-specialised fixed
     fields, sound as an equality of denotations ([nok := fun _ _ => false]
     is the previous certificate). *)
@@ -313,7 +338,7 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_rec b ic, ik_rec j it => (nth_error copies b == Some j) && tau_idx_certb q ic it
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
-      (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
+      (mvp_beta_okb (mvp_wfc 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
        (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
       (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)))
  | _, _ => false
@@ -351,7 +376,7 @@ Definition tau_ienv_rel q (R : list nat) (Ec Et : nat -> ZFSet) : SProp :=
 Definition tau_mix q (Ec Et : nat -> ZFSet) : nat -> ZFSet := fun i => if i <? q then Ec i else Et i.
 (** G7c-2a: the values of the earlier fields inhabit their domain entries. *)
 Definition tau_fd_inv (fd : list term) (Ec : nat -> ZFSet) : SProp :=
- forall i B, nth_error fd i = Some B -> mvp_wfc 0 B = true -> Ec i ∈ interp g' wt junk B.
+ forall i B, nth_error fd i = Some B -> mvp_wfu 0 B = true -> Ec i ∈ interp g' wt junk B.
 
 Lemma tau_mix_rel q R Ec Et : tau_ienv_rel q R Ec Et -> tau_env_rel R (tau_mix q Ec Et) Et.
 Proof.
@@ -387,7 +412,7 @@ Qed.
 (** Run 17: the membership fact of the domain entries, factored out of
     [tau_spec_beta]. *)
 Lemma tau_dom_mem fd q R Ec Et : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
- forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
+ forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfu 0 B = true ->
  tau_mix q Ec Et i ∈ interp g' wt junk B.
 Proof.
  intros [_ [_ ht]] fl fi i B hn hB. destruct (Nat.ltb_spec i q) as [lt|ge].
@@ -411,7 +436,7 @@ Qed.
 
 Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
- (mvp_beta_okb (mvp_wfc 0) xok (fd ++ List.rev capTs) (tau_spec q tc) &&
+ (mvp_beta_okb (mvp_wfc 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
   (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
  (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)) = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
@@ -422,13 +447,25 @@ Proof.
  assert (hpe : forall i, tau_mix q Ec Et (#|fd ++ List.rev capTs| + i) ≡ penv gt wt mt Bs i).
  { intros i. rewrite length_app List.length_rev capTs_length fl. unfold tau_mix.
    destruct (Nat.ltb_spec (q + m + i) q); [lia|]. exact (tau_ienv_shift q R Ec Et rel i). }
- apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ _ mem hpe hn)].
+ have memc : forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
+   tau_mix q Ec Et i ∈ interp g' wt junk B := fun i B hn hB => mem i B hn (mvp_wfu_of_wfc 0 B hB).
+ apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ _ memc hpe hn)].
  apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
  apply andb_prop in h as [okb e]. apply eqb_eq in e.
- refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) xok (fun A hA => mvp_wfc_wfm 0 A hA)
-   hxok (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb _).
- intros i B hn hB. refine (transpS (fun X => tau_mix q Ec Et i ∈ X) _ (mem i B hn hB)).
- apply (interp_closed g' wt 0 B _ _ _ (mvp_wfc_wfm 0 B hB)). intros n0 b0. lia.
+ assert (hdom : forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
+   tau_mix q Ec Et i ∈ interp g' wt (tau_mix q Ec Et) B).
+ { intros i B hn hB. refine (transpS (fun X => tau_mix q Ec Et i ∈ X) _ (memc i B hn hB)).
+   apply (interp_closed g' wt 0 B _ _ _ (mvp_wfc_wfm 0 B hB)). intros n0 b0. lia. }
+ destruct (mvp_is_app (tau_spec q tc)) eqn:ea.
+ - (* run 44 (B'): the field is the application; the oracle is sound at
+      the environment of the field *)
+   refine (GR.interp_mvp_beta_leaf g' wt tg (mvp_wfc 0) _ (fun A hA => mvp_wfc_wfm 0 A hA)
+     (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) ea _ (eq_sym e) okb hdom).
+   intros x A hx. exact (hxok _ _ _ x A (fun _ => mem) hx).
+ - refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) _ (fun A hA => mvp_wfc_wfm 0 A hA)
+     (fun γ x A hx => hxok _ _ γ x A (fun e' => _) hx)
+     (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb hdom).
+   rewrite ea in e'. discriminate e'.
 Qed.
 
 Lemma tau_idx_corr q R Ec Et ic it : tau_ienv_rel q R Ec Et -> tau_idx_certb q ic it = true ->
@@ -497,7 +534,7 @@ Proof.
  apply andb_prop in cert as [free _].
  have mem := transpS (fun X => a' ∈ X) (tau_ifixed_corr q R Ec Et tc rel free) (fstS lk).
  refine (transpS (fun X => a' ∈ X) _ mem).
- apply (interp_closed g' wt 0 (tau_spec q tc) _ _ _ (mvp_wfc_wfm 0 _ hB)). intros n0 b0. lia.
+ apply (interp_closed g' wt 0 (tau_spec q tc) _ _ _ (mvp_wfu_wfm 0 _ hB)). intros n0 b0. lia.
 Qed.
 
 Lemma tau_ifields_corr_of_cert Tc : forall Tt fd q R ic it Ec Et, tau_ienv_rel q R Ec Et ->

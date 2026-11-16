@@ -116,8 +116,8 @@ Qed.
 
 Lemma tau_copy_ifield_certb fd q tc :
   (forall t', mvp_beta target (subst (List.rev k.2) q tc@[k.1.2]) = Some t' ->
-     mvp_beta_okb (mvp_wfc 0) (mvp_xokb ue Σ) (fd ++ List.rev capTs)
-       (subst (List.rev k.2) q tc@[k.1.2]) = true) ->
+     mvp_beta_okb (mvp_wfc 0) (mvp_beta_xokw ue Σ (fd ++ List.rev capTs) (subst (List.rev k.2) q tc@[k.1.2]))
+       (fd ++ List.rev capTs) (subst (List.rev k.2) q tc@[k.1.2]) = true) ->
   mvp_tbl_fieldb Σ target md (fd ++ mvp_cap_doms caps) (subst (List.rev k.2) q tc@[k.1.2]) ->
   tau_free target (q + cmd.(ind_npars)) tc ->
   mvp_spine_below Cn w tc -> mvp_countb Cn uv cmd.(ind_npars) ics q tc ->
@@ -126,7 +126,7 @@ Lemma tau_copy_ifield_certb fd q tc :
   | ik_pi _ _ _ _ _ _ => false
   | _ => true
   end ->
-  tau_ifield_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_xokb ue Σ) (mvp_nokdb Σ target md) fd q tc
+  tau_ifield_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_beta_xokw ue Σ) (mvp_nokdb Σ target md) fd q tc
     (nested_field_target target u o (mvp_copy_field Σ kn target md Cn cmd k q tc)) = true.
 Proof.
   intros hbg htf hw hsp hcnt hnp. unfold tau_ifield_certb. move: hcnt. rw /uv /ics => hcnt.
@@ -162,19 +162,19 @@ Qed.
 
 
 Lemma tau_copy_ifields_certb fd q T result ic seen :
-  mvp_beta_fieldsb ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k cmd seen q T ->
+  mvp_beta_fieldsb_w ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k cmd seen q T ->
   mvp_tbl_fieldsb Σ target md k (mvp_cap_doms caps) fd q T ->
   mvp_icontainer_fields_ok Cn target w cmd.(ind_npars) uv ics q T ->
   tau_cfields_freeb target cmd.(ind_npars) q T ->
   tau_nopi_fieldsb target xpredT uvt mt.(ind_npars) (q + m)
     (nested_constructor_fields target u o (mvp_fields (mvp_copy_field Σ kn target md Cn cmd k) q (mvp_copy_sorts Σ kn target md Cn cmd k q (mvp_inst_sorts k.1.2 T)) result)) ->
   tau_idx_certb target cmd k.1.2 m k.2 (q + #|T|) ic (skipn (mvp_npars md) (result (q + #|T|))) ->
-  tau_ifields_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_xokb ue Σ) (mvp_nokdb Σ target md) fd q T
+  tau_ifields_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_beta_xokw ue Σ) (mvp_nokdb Σ target md) fd q T
     (nested_constructor_fields target u o (mvp_fields (mvp_copy_field Σ kn target md Cn cmd k) q (mvp_copy_sorts Σ kn target md Cn cmd k q (mvp_inst_sorts k.1.2 T)) result))
     ic (skipn #|mvp_params md| (nested_constructor_result (mvp_fields (mvp_copy_field Σ kn target md Cn cmd k) q (mvp_copy_sorts Σ kn target md Cn cmd k q (mvp_inst_sorts k.1.2 T)) result))) = true.
 Proof.
   have hpl : #|mvp_params md| = mvp_npars md by rw /mvp_params List.length_rev length_map.
-  induction T as [|d T IH] in fd, q, seen |- *; cbn [mvp_icontainer_fields_ok mvp_beta_fieldsb mvp_tbl_fieldsb tau_cfields_freeb length].
+  induction T as [|d T IH] in fd, q, seen |- *; cbn [mvp_icontainer_fields_ok mvp_beta_fieldsb_w mvp_tbl_fieldsb tau_cfields_freeb length].
   - intros _ _ _ _ _. rw Nat.add_0_r hpl. exact.
   - move=> /andP [/andP [hbf _] hbT] /andP [htf htT] /andP [/andP [/andP [/andP [hw hno] hsp] hcnt] hT] /andP [hfr hfT].
     cbn [mvp_inst_sorts map mvp_copy_sorts mvp_set_sort mvp_fields nested_constructor_fields tau_ifields_certb tau_nopi_fieldsb decl_type nested_constructor_result].
@@ -182,24 +182,24 @@ Proof.
     move=> /andP [hnp hnT] hidx.
     rw tau_copy_ifield_certb //.
     { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (mvp_beta_aok_wfc (Some fd)) _
-        (proj1 (mvp_beta_fieldb_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb))). }
+        (proj1 (mvp_beta_fieldb_w_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb))). }
     apply (IH (mvp_beta_fdom target k q d :: fd) _ _ hbT htT); [exact hT|exact hfT|exact hnT|]. move: hidx. have -> : q + S #|T| = S q + #|T| by lia. exact.
 Qed.
 
 Context (htbl : mvp_tbl_fok Σ target md kn).
 Context (hin : In k (mvp_keys Σ kn target md)) (hc : mvp_container Σ k = Some cmd)
   (hok : mvp_icontainer_ok target k cmd) (hfree : tau_container_freeb target cmd)
-  (hbk : mvp_beta_key_okb ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd)
+  (hbk : mvp_beta_key_okb_w ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd)
   (nopi : tau_nopib target mt xpredT).
 
 Lemma tau_compile_ictor_certb b bc c : nth_error cmd.(ind_bodies) b = Some bc -> In c bc.(ind_ctors) ->
-  tau_ictor_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_xokb ue Σ) (mvp_nokdb Σ target md) c
+  tau_ictor_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_beta_xokw ue Σ) (mvp_nokdb Σ target md) c
     (nested_declaration_constructor target u #|mvp_originals Σ kn target md| (mvp_params md) (o + (base + b))
        (mvp_key_sort Σ kn target md k cmd (subst_instance k.1.2 bc.(ind_sort))) (mvp_copy_constructor Σ kn target md Cn cmd k c)) = true.
 Proof.
   intros hb hcc.
   have hbt := mvp_compile_body (ft:=ft) (hxf:=hxf) Σ kn target md k cmd b bc hin hc hb.
-  have hbf : mvp_beta_fieldsb ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd false 0 (List.rev c.(cstr_args)).
+  have hbf : mvp_beta_fieldsb_w ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd false 0 (List.rev c.(cstr_args)).
   { move: hbk => /andP [hb1 _]. exact (proj1 (mvp_ctors_allb_spec cmd _) hb1 bc c (nth_error_In _ _ hb) hcc). }
   have htf : mvp_tbl_fieldsb Σ target md k (mvp_cap_doms caps) [] 0 (List.rev c.(cstr_args)).
   { exact (proj1 (mvp_ctors_allb_spec cmd _) (mvp_tbl_fok_key Σ target md kn k cmd htbl hin hc) bc c (nth_error_In _ _ hb) hcc). }
@@ -228,7 +228,7 @@ Proof.
 Qed.
 
 Theorem tau_compile_icopies_certb :
-  tau_icopies_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_xokb ue Σ) (mvp_nokdb Σ target md) = true.
+  tau_icopies_certb target mt Cn cmd xpredT k.1.2 copies m k.2 capTs (mvp_beta_xokw ue Σ) (mvp_nokdb Σ target md) = true.
 Proof.
   unfold tau_icopies_certb. apply forallb_forall. intros b hb. apply in_seq in hb as [_ hb]. cbn in hb.
   have hbw : b < w by move: hb; rw /copies /mvp_copy_indices length_map length_seq.

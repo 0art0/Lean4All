@@ -35,7 +35,10 @@ Definition mvp_container_capb_atl_sh (ue : option LevelSet.t) (Σ : global_decla
   if mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) then
   if mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd then
   if mvp_copy_indices_wb mvp_wx (mvp_copy_cv Σ) ue Σ k cmd then
-    mvp_beta_key_okb ue Σ target md (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+    if mvp_beta_key_okb ue Σ target md (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd then true
+    else if mvp_bx then
+      mvp_beta_key_okb_w ue Σ target md (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+    else false
   else false else false else false else false else false else false.
 
 Lemma mvp_container_capb_atl_sh_eq ue Σ kn k cmd target md :

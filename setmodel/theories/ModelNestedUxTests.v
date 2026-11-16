@@ -758,4 +758,44 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r43_tele_poly_neighbours_refused :
     map (E.mvp_env_okb_n (orc := up_orc) []) [r43_N1; r43_N2; r43_env r43_cs1] = [false; false; true].
   Proof. vm_cast_no_check (@eq_refl _ [false; false; true]). Qed.
+
+  (** Run 44 (item 2, B'): open redex arguments of a β-field.  The
+      container is [pboxs (P : nat -> Type0) : Type0 := pbs ..] and the
+      block [Tree := leaf | node (b : pboxs (fun _ : nat => Tree))].  Up to
+      run 43 the argument of a β-field [P x] is an earlier fixed field
+      (a variable) or a closed term typed at the empty context
+      ([mvp_xokb]).  Behind the fourteenth switch [mvp_bx] (live
+      alternatives at [mvp_hkcusxwnoplcitb_on]) an argument that is not
+      closed is typed by the open-argument oracle [mvp_xoko] at the
+      earliest fields of the constructor, as long as their types are
+      closed ([mvp_beta_key_okb_w]):
+      - A1 [pbs (n : nat) (p : P (S n))];
+      - A2 [pbs (n : nat) (c : ctxbox (fun _ => nat) n) (m : nat) (p : P (S n))]:
+        the fields from [c] on are dropped (the type of [c] is not
+        closed) and [S n] is typed at [n : nat] alone, the shape of the
+        fields 2 and 3 of [prim_array_hyps] in the real block.
+      The frozen run 43 gate ([mvp_env_okb_n_r44a], the live gate before
+      this switch) refuses A1.  Refused neighbour N1
+      [pbs (n : nat) (c : ctxbox (fun _ => nat) n) (m : nat) (p : P (S m))]:
+      the argument mentions a field that comes after a field whose type
+      is not closed.  The environment has a lifted type ([qbox2] of run
+      43), which the late alternatives ask for ([mvp_s2_preb]).  (Few
+      evaluations on purpose: each costs 0.2 to 0.5 s.) *)
+  Definition r44_papp (i : nat) (x : term) := tApp nm_name Sort.type0 Sort.type1 nmc_nat (tSort Sort.type0) (tRel i) x.
+  Definition r44_name : kername := (MPfile [], "pboxs").
+  Definition r44_box (fs : nested_constructor_view) := nested_declaration_block r44_name Monomorphic_ctx [pbox_param]
+   [{| nbv_name := "pboxs"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type0;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant; nbv_constructors := [("pbs", fs)] |}] [].
+  Definition r44_E fs := (nm_source, InductiveDecl (ptree_lam_in r44_name)) :: (r44_name, InductiveDecl (r44_box fs)) ::
+    (ctxbox_name, InductiveDecl ctxbox_block) :: r43_env r43_cs0.
+  Definition r44_fs3 (x : term) := idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (r29_cb (tRel 0)))
+    (idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (r44_papp 3 x)) (ncv_result [tRel 4])))).
+  Definition r44_A1 := idx_arg (nfv_constant nmc_nat) (idx_arg (nfv_constant (r44_papp 1 (idx_succ (tRel 0)))) (ncv_result [tRel 2])).
+  Definition r44_A2 := r44_fs3 (idx_succ (tRel 2)).
+  Definition r44_N1 := r44_fs3 (idx_succ (tRel 0)).
+  (** live gate, frozen run 43 gate (A1); live gate (A2, N1) *)
+  Example r44_open_arg :
+    (E.mvp_env_okb_n (orc := up_orc) [] (r44_E r44_A1), E.mvp_env_okb_n_r44a (orc := up_orc) [] (r44_E r44_A1),
+     map (fun fs => E.mvp_env_okb_n (orc := up_orc) [] (r44_E fs)) [r44_A2; r44_N1]) = (true, false, [true; false]).
+  Proof. vm_cast_no_check (@eq_refl _ (true, false, [true; false])). Qed.
 End ModelNestedUxTests.
