@@ -147,7 +147,10 @@ Example el_typing_pin :
 Proof. vm_compute. reflexivity. Qed.
 
 (** The lifts emitted (the candidate pairs of the oracle): none before,
-    522 in the block and 2776 in the environment after (2765 before run 25's
+    526 in the block and 2786 in the environment after (522 and 2776 before
+    run 46's head step on the type of an applied function, [mvp_elab_hd]:
+    the arguments of a function whose type is a product only after
+    unfolding its head constant were not coerced; 2765 before run 25's
     lifted lambda domains; 517 and 2515 before
     the rebase on cumulative inductives), none from a sort
     to itself. *)
@@ -155,7 +158,7 @@ Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 522, 0, 2776, 0).
+  = (0, 0, 526, 0, 2786, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Run 23: the arity lifts [tUpA] the elaborator now inserts (a function
@@ -216,8 +219,72 @@ Example el_cb_facts :
   = (true, 0, 1, 0, true, true, false).
 Proof. vm_compute. reflexivity. Qed.
 
-(** The same on the environment of the native typing block: 9359 lifts
-    with the bodies (2776 in the types), none from a sort to itself (9358
+(** ** Run 46 (R-El1): the head step on the type of an applied function
+
+    The computed type of the function is not syntactically a product: a
+    constant whose body is a product ([el_hd_f : el_hd_ft]), a constant
+    applied to an argument whose body is a product under a lambda
+    ([el_hd_g : el_hd_fl Type1], as [subst_instance_sort : UnivSubst _] in
+    the native block).  The annotations of the application are now read
+    off the head reduct and the argument is coerced to its domain: [nat]
+    where a [Type1] is expected becomes [tUp Set Type1 nat].  Before run 46
+    the placeholder annotations of the input were kept and nothing was
+    coerced.  With no body to unfold ([el_hd_h : el_hd_ax]) the
+    application is kept as written, placeholder annotations included (only
+    the whole body is lifted to the declared sort, as before). *)
+Definition el_s1 : Sort.t := Sort.super Sort.type1.
+Definition el_hd_ft_name : kername := (MPfile [], "el_hd_ft").
+Definition el_hd_fl_name : kername := (MPfile [], "el_hd_fl").
+Definition el_hd_ax_name : kername := (MPfile [], "el_hd_ax").
+Definition el_hd_f_name : kername := (MPfile [], "el_hd_f").
+Definition el_hd_g_name : kername := (MPfile [], "el_hd_g").
+Definition el_hd_h_name : kername := (MPfile [], "el_hd_h").
+Definition el_hd_ft : term := tProd nm_name el_s1 el_s1 (tSort Sort.type1) (tSort Sort.type1).
+Definition el_hd_fl : term :=
+  tLambda nm_name (Sort.super el_s1) el_s1 (tSort el_s1) (tSort el_s1)
+    (tProd nm_name el_s1 el_s1 (tSort Sort.type1) (tRel 1)).
+Definition el_hd_fl_ty : term :=
+  tProd nm_name (Sort.super el_s1) (Sort.super el_s1) (tSort el_s1) (tSort el_s1).
+Definition el_hd_gty : term :=
+  tApp nm_name (Sort.super el_s1) (Sort.super el_s1) (tSort el_s1) (tSort el_s1)
+    (tConst el_hd_fl_name []) (tSort Sort.type1).
+Definition el_hd_env (body : term) : global_declarations :=
+  (el_cb_name, ConstantDecl (cva_const (tSort Sort.type1) (Some body)))
+  :: (el_hd_h_name, ConstantDecl (cva_const (tConst el_hd_ax_name []) None))
+  :: (el_hd_g_name, ConstantDecl (cva_const el_hd_gty None))
+  :: (el_hd_f_name, ConstantDecl (cva_const (tConst el_hd_ft_name []) None))
+  :: (el_hd_ax_name, ConstantDecl (cva_const (tSort el_s1) None))
+  :: (el_hd_fl_name, ConstantDecl (cva_const el_hd_fl_ty (Some el_hd_fl)))
+  :: (el_hd_ft_name, ConstantDecl (cva_const (tSort el_s1) (Some el_hd_ft)))
+  :: nmc_ln_env.
+(** The application as a translation writes it, with placeholder
+    annotations, and the expected output. *)
+Definition el_hd_app0 (f : kername) : term :=
+  tApp nm_name Sort.type0 Sort.type0 (tSort Sort.type0) (tSort Sort.type0) (tConst f []) nmc_nat.
+Definition el_hd_app (f : kername) : term :=
+  tApp nm_name el_s1 el_s1 (tSort Sort.type1) (tSort Sort.type1) (tConst f [])
+    (tUp Sort.type0 Sort.type1 nmc_nat).
+Definition el_hd_out (f : kername) : option term :=
+  el_cb_body (mvp_elab_env_b (el_hd_env (el_hd_app0 f))).
+Example el_hd_step :
+  (el_hd_out el_hd_f_name == Some (el_hd_app el_hd_f_name),
+   el_hd_out el_hd_g_name == Some (el_hd_app el_hd_g_name),
+   el_hd_out el_hd_h_name == Some (tUp Sort.type0 Sort.type1 (el_hd_app0 el_hd_h_name)),
+   let e := el_hd_env (el_hd_app0 el_hd_g_name) in
+   (mvp_elab_env_b (mvp_elab_env_b e) == mvp_elab_env_b e, mvp_pin_envb (mvp_elab_env_b e) e,
+    mvp_env_ups_b (mvp_elab_env_b e) == [(Sort.type0, Sort.type1)]))
+  = (true, true, true, (true, true, true)).
+Proof. vm_compute. reflexivity. Qed.
+
+(** The same on the environment of the native typing block: 9464 lifts
+    with the bodies (2786 in the types), none from a sort to itself (9359
+    and 2776 before run 46's head step [mvp_elab_hd], which coerces the
+    arguments of functions whose type is a product only after unfolding its
+    head constant.  Since that step reads the bodies of constants, the two
+    passes no longer agree outside the bodies: they differ on exactly two
+    declarations, [convSpec0] and [symmetry], where the head constant is
+    unfolded to its elaborated body by one pass and to its input body by
+    the other; second component, [true] before run 46.  9358
     before run 35, whose one new lift is [unit] at the lifted sort
     instance of the type parameter of [option_default] in the body of
     [lift_sorting]; 9250
@@ -231,7 +298,7 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, true, 2776, 9359, 0, true).
+  = (true, false, 2786, 9464, 0, true).
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The gate on elaborated blocks *)

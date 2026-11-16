@@ -230,6 +230,49 @@ Definition mvp_elab_head_args (Δ : option context) (rs : list (term × option t
   | None => map fst rs
   end.
 
+(** Run 46 (R-El1): the head step used when the computed type of a function
+    is not syntactically a product (a constant applied to arguments whose
+    body is a product under lambdas, as [UnivSubst A := Instance.t -> A -> A]
+    for the type of [subst_instance_sort]): the delta step of the head
+    constant of the spine, then one beta step per argument of the spine.  It
+    is the reduct [mvp_dbn] of the gate computes ([NestedMvpConvD]), without
+    its checks: the output of the pass is untrusted and the gate checks it.
+    Structural, no fuel; at the root of the type only, and once (a type
+    that needs two unfoldings, or an unfolding under a lift, keeps the
+    input annotation as before). *)
+Fixpoint mvp_elab_hd (T : term) {struct T} : option term :=
+  match T with
+  | tConst c u =>
+    match lk c with
+    | Some (ConstantDecl cb) => option_map (subst_instance u) cb.(cst_body)
+    | _ => None
+    end
+  | tApp _ _ _ _ _ f a =>
+    match mvp_elab_hd f with
+    | Some (tLambda _ _ _ _ _ t) => Some (t {0 := a})
+    | _ => None
+    end
+  | _ => None
+  end.
+
+(** The type of a function as the application case reads it: itself when it
+    is a product (or when the head step gives no product), its head reduct
+    when that is a product. *)
+Definition mvp_elab_fun_type (T : option term) : option term :=
+  match T with
+  | Some (tProd _ _ _ _ _) => T
+  | Some T0 =>
+    match mvp_elab_hd T0 with
+    | Some (tProd na s1 s2 A B) => Some (tProd na s1 s2 A B)
+    | _ => T
+    end
+  | None => None
+  end.
+
+Lemma mvp_elab_fun_type_prod na s1 s2 A B :
+  mvp_elab_fun_type (Some (tProd na s1 s2 A B)) = Some (tProd na s1 s2 A B).
+Proof. reflexivity. Qed.
+
 (** [mvp_elab_tm Γ t] is the elaborated term and its type, when one is
     computed.  Structural recursion, no fuel. *)
 Fixpoint mvp_elab_tm (Γ : context) (t : term) {struct t} : term × option term :=
@@ -258,7 +301,7 @@ Fixpoint mvp_elab_tm (Γ : context) (t : term) {struct t} : term × option term 
   | tApp na sA sB A B f a =>
     let rf := mvp_elab_tm Γ f in
     let ra := mvp_elab_tm Γ a in
-    match rf.2 with
+    match mvp_elab_fun_type rf.2 with
     | Some (tProd na' sA' sB' A' B') =>
       let c := mvp_elab_coerce ra.1 ra.2 A' in
       (tApp na' sA' sB' A' B' rf.1 c, Some (B' {0 := c}))

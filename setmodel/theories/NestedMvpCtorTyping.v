@@ -1320,16 +1320,27 @@ Qed.
 
 (** Run 45 (D2, step (a)): soundness of the conversion-aware late check,
     in the environment of the source arities. *)
-Lemma mvp_late_cv_sound : mvp_cv_sound Σs (mvp_late_cv D kn md).
+Lemma mvp_late_cv_sound0 : mvp_cv_sound Σs (mvp_late_cv D kn md).
 Proof.
   exact (mvp_cv_d2_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) D).
 Qed.
 
-Lemma mvp_late_cvb_sound Γ T' s : mvp_late_cvb (mvp_late_cv D kn md) D kn md Γ T' s -> wf_local Σs Γ ->
+(** Run 46: the same for the late oracle at the sixteenth switch
+    ([mvp_late_cve]: the entry [mvp_cv_d2u] behind [mvp_ex]). *)
+Lemma mvp_late_cv_sound : mvp_cv_sound Σs (mvp_late_cve mvp_ex D kn md).
+Proof.
+  intros Γ s T B. rewrite /mvp_late_cve.
+  destruct (mvp_late_cv D kn md Γ s T B) eqn:e.
+  { intros _. exact (mvp_late_cv_sound0 Γ s T B e). }
+  destruct mvp_ex; [|discriminate].
+  exact (mvp_cv_d2u_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) D Γ s T B).
+Qed.
+
+Lemma mvp_late_cvb_sound Γ T' s : mvp_late_cvb (mvp_late_cve mvp_ex D kn md) D kn md Γ T' s -> wf_local Σs Γ ->
   wf_universes Σs T' -> Σs ;;; Γ |- T' : tSort s.
 Proof.
   rewrite /mvp_late_cvb.
-  destruct (mvp_infer_cv (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cv D kn md) Γ T') as [TS|] eqn:hi; [|discriminate].
+  destruct (mvp_infer_cv (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cve mvp_ex D kn md) Γ T') as [TS|] eqn:hi; [|discriminate].
   intros e hw hu. apply eqb_eq in e. subst TS.
   exact (mvp_infer_cv_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _
     mvp_late_cv_sound T' Γ _ hi hw hu).
@@ -1341,7 +1352,7 @@ Lemma mvp_fields_typed (wfΣt : wf Σt.1) (A : context) (g : nat) (res : nat -> 
      lift_typing typing Σs (md.(ind_params) ,,, List.rev Ξ1) (j_vass_s d.(decl_name) d.(decl_type) d.(decl_sort)))
   (hlate : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 -> g <= #|Ξ1| ->
      mvp_occurrence D kn target md g #|Ξ1| d.(decl_type) = None ->
-     mvp_late_fieldb_d mvp_dx (mvp_late_cv D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) g #|Ξ1| d)
+     mvp_late_fieldb_d mvp_dx (mvp_late_cve mvp_ex D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) g #|Ξ1| d)
   (hkey : forall Ξ1 d Ξ2 ind k, A = Ξ1 ++ d :: Ξ2 ->
      mvp_occurrence D kn target md g #|Ξ1| d.(decl_type) = Some (ind, k) -> In k (mvp_keys D kn target md))
   (hsort : mvp_occ_sorts_okb D kn target md g 0 A)
@@ -1420,7 +1431,7 @@ Proof.
                 exact (mvp_check_app_sound _ _ Σs (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) (hup := hup)
                   _ _ _ hc hwΓ0 (huq _ el')).
             - destruct mvp_dx; [|discriminate].
-              destruct (mvp_late_field0_cvb (mvp_late_cv D kn md) D kn md #|Ξ1| d) eqn:hlf0; intros hlf; [clear hlf; rename hlf0 into hlf|clear hlf0].
+              destruct (mvp_late_field0_cvb (mvp_late_cve mvp_ex D kn md) D kn md #|Ξ1| d) eqn:hlf0; intros hlf; [clear hlf; rename hlf0 into hlf|clear hlf0].
               + move: hlf. rewrite /mvp_late_field0_cvb. cbv zeta.
                 destruct (lift0 #|Ξ1| (mvp_lower #|Ξ1| d.(decl_type)) == d.(decl_type)) eqn:el'; [|discriminate].
                 apply eqb_eq in el'. intros hc. left. split; [exact el'|].
@@ -3768,7 +3779,7 @@ Lemma orig_index_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) idx b0 bc :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k bc ->
   forallb (mvp_lower_okb #|Ξr|) idx ->
-  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cv D kn md) (md.(ind_params) ,,, Γ0)
+  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cve mvp_ex D kn md) (md.(ind_params) ,,, Γ0)
     (map (mvp_lower #|Ξr|) idx) (List.rev (mvp_key_indices k bc)) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
   forallb (wf_universes Σs) idx ->
@@ -3830,7 +3841,7 @@ Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr
   mvp_occurrence D kn target md g #|Ξ1| d.(decl_type) = Some (ind, k) ->
   nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort) ->
   mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k bc ->
-  mvp_orig_inst_cvb (mvp_late_cv D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
+  mvp_orig_inst_cvb (mvp_late_cve mvp_ex D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
   #|Ξc| = #|Ξ1| -> Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A)) -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
     tSort (mvp_key_sort D kn target md k cmd d.(decl_sort)).
@@ -4929,7 +4940,7 @@ Proof.
     have hbd : d.(decl_body) = None. { apply hbody. rewrite eA. apply in_or_app. right. now left. }
     pose proof (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 eA hbd) as [_ [s' [hty [[es _]]]]]. cbn in es, hty. subst s'.
     have hinst := mvp_orig_lead_cvb_spec _ D kn target md
-      (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late D kn md) _ _ _ _ (proj2 (andb_prop _ _ hord))) b c hbI hcI #|Ξ1| d (ind, k) hn ho.
+      (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ D kn md) _ _ _ _ (proj2 (andb_prop _ _ hord))) b c hbI hcI #|Ξ1| d (ind, k) hn ho.
     have hceq := proj2 (mvp_caps_okb_spec D kn target md b c #|Ξ1| d ind k hcaps hbI hcI hn ho).
     have hcap : forall j0, In j0 (mvp_occ_captures D #|Ξ1| d.(decl_type)) -> j0 < #|Ξ1| /\
       exists e, nth_error Ξ1 (#|Ξ1| - S j0) = Some e /\

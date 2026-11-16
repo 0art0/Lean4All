@@ -251,10 +251,16 @@ Definition mvp_cv_delta (decls : global_declarations) (Γ : context) (s : Sort.t
   mvp_conv_trb Γ (mvp_delta_gen decls T B) (tSort s) T B.
 
 Definition mvp_cv_cong (decls : global_declarations) (Γ : context) (s : Sort.t) (T B : term) : bool :=
-  mvp_cv_delta decls Γ s T B || mvp_conv_trb Γ (mvp_cong_gen decls decls T B) (tSort s) T B.
+  if mvp_cv_delta decls Γ s T B then true else mvp_conv_trb Γ (mvp_cong_gen decls decls T B) (tSort s) T B.
+
+(** Run 46 (cost): explicit [if] for [vm_compute]; convertible to the former
+    text with [||]. *)
+Lemma mvp_cv_cong_orb decls Γ s T B :
+  mvp_cv_cong decls Γ s T B = mvp_cv_delta decls Γ s T B || mvp_conv_trb Γ (mvp_cong_gen decls decls T B) (tSort s) T B.
+Proof. reflexivity. Qed.
 
 Lemma mvp_cv_cong_of_delta decls Γ s T B : mvp_cv_delta decls Γ s T B -> mvp_cv_cong decls Γ s T B.
-Proof. rewrite /mvp_cv_cong => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_cong_orb => ->. reflexivity. Qed.
 
 Definition mvp_cv_none (Γ : context) (s : Sort.t) (T B : term) : bool := false.
 
@@ -489,24 +495,44 @@ Definition mvp_cv_upind (Γ : context) (s : Sort.t) (T B : term) : bool :=
   | _, _ => false
   end.
 
+(** Run 46 (cost): the seven alternatives are guarded by explicit [if]s, so
+    that [vm_compute] (call by value) stops at the first one that holds;
+    the former text with [||], to which this one is convertible
+    ([mvp_cv_ext_orb]), evaluated all seven at every call. *)
 Definition mvp_cv_ext (decls : global_declarations) (Γ : context) (s : Sort.t) (T B : term) : bool :=
+  if mvp_cv_cong decls Γ s T B then true
+  else if mvp_cv_table mvp_tbl Γ s T B then true
+  else if mvp_cv_lift Γ s T B then true
+  else if mvp_cv_alpha Γ s T B then true
+  else if mvp_cv_beta Γ s T B then true
+  else if mvp_cv_xcv Γ s T B then true
+  else mvp_cv_upind Γ s T B.
+
+Lemma mvp_cv_ext_orb decls Γ s T B :
+  mvp_cv_ext decls Γ s T B =
   mvp_cv_cong decls Γ s T B || mvp_cv_table mvp_tbl Γ s T B || mvp_cv_lift Γ s T B || mvp_cv_alpha Γ s T B ||
   mvp_cv_beta Γ s T B || mvp_cv_xcv Γ s T B || mvp_cv_upind Γ s T B.
+Proof.
+  rewrite /mvp_cv_ext. destruct (mvp_cv_cong decls Γ s T B); [reflexivity|].
+  destruct (mvp_cv_table mvp_tbl Γ s T B); [reflexivity|]. destruct (mvp_cv_lift Γ s T B); [reflexivity|].
+  destruct (mvp_cv_alpha Γ s T B); [reflexivity|]. destruct (mvp_cv_beta Γ s T B); [reflexivity|].
+  destruct (mvp_cv_xcv Γ s T B); reflexivity.
+Qed.
 
 Lemma mvp_cv_ext_of_s4 decls Γ s T B : mvp_cv_ext_s4 decls Γ s T B -> mvp_cv_ext decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_ext_s4 => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb /mvp_cv_ext_s4 => ->. reflexivity. Qed.
 
 Lemma mvp_cv_ext_of_s3 decls Γ s T B : mvp_cv_ext_s3 decls Γ s T B -> mvp_cv_ext decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_ext_s3 => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb /mvp_cv_ext_s3 => ->. reflexivity. Qed.
 
 Lemma mvp_cv_ext_of_s2 decls Γ s T B : mvp_cv_ext_s2 decls Γ s T B -> mvp_cv_ext decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_ext_s2 => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb /mvp_cv_ext_s2 => ->. reflexivity. Qed.
 
 Lemma mvp_cv_ext_of_s1 decls Γ s T B : mvp_cv_ext_s1 decls Γ s T B -> mvp_cv_ext decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_ext_s1 => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb /mvp_cv_ext_s1 => ->. reflexivity. Qed.
 
 Lemma mvp_cv_ext_of_cong decls Γ s T B : mvp_cv_cong decls Γ s T B -> mvp_cv_ext decls Γ s T B.
-Proof. rewrite /mvp_cv_ext => ->. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb => ->. reflexivity. Qed.
 
 (** ** Telescope instances up to a conversion oracle *)
 Section Check.
@@ -579,7 +605,15 @@ End Loop.
 Section CheckI.
 Context (cv : context -> Sort.t -> term -> term -> bool).
 
-Definition mvp_cmp_cv (Γ : context) (s : Sort.t) (T B : term) : bool := (T == B) || cv Γ s T B.
+(** Run 46 (cost): written with an explicit [if].  Under [vm_compute] (call
+    by value) the former text [(T == B) || cv Γ s T B] evaluated the oracle
+    also when the two types are syntactically equal, which is the case at
+    almost every node of an accepted term.  The two texts are convertible
+    ([mvp_cmp_cv_orb]). *)
+Definition mvp_cmp_cv (Γ : context) (s : Sort.t) (T B : term) : bool := if T == B then true else cv Γ s T B.
+
+Lemma mvp_cmp_cv_orb Γ s T B : mvp_cmp_cv Γ s T B = (T == B) || cv Γ s T B.
+Proof. reflexivity. Qed.
 
 (** The inference up to conversion as it was before E2 (no lift case), kept
     as a reference: [mvp_infer_cv] with [mvp_orc_none] is this function
@@ -1355,7 +1389,7 @@ Qed.
 
 Lemma mvp_cv_ext_sound decls : mvp_cv_sound (mvp_cv_ext decls).
 Proof.
-  intros Γ s T B. rewrite /mvp_cv_ext -/(mvp_cv_ext_s4 decls Γ s T B).
+  intros Γ s T B. rewrite mvp_cv_ext_orb -/(mvp_cv_ext_s4 decls Γ s T B).
   destruct (mvp_cv_ext_s4 decls Γ s T B) eqn:h.
   - intros _. exact (mvp_cv_ext_s4_sound decls Γ s T B h).
   - cbn [orb]. destruct (mvp_cv_xcv Γ s T B) eqn:hx.
@@ -1628,7 +1662,7 @@ Qed.
 
 Lemma mvp_cv_ext_none lk oki decls Γ s T B :
   mvp_cv_ext lk oki (orc := mvp_orc_none) decls Γ s T B = mvp_cv_cong lk oki (orc := mvp_orc_none) decls Γ s T B.
-Proof. rewrite /mvp_cv_ext /mvp_cv_alpha /mvp_cv_beta /mvp_cv_xcv /mvp_cv_upind mvp_cv_lift_none orb_false_r. cbn. rewrite !orb_false_r. reflexivity. Qed.
+Proof. rewrite mvp_cv_ext_orb /mvp_cv_alpha /mvp_cv_beta /mvp_cv_xcv /mvp_cv_upind mvp_cv_lift_none orb_false_r. cbn. rewrite !orb_false_r. reflexivity. Qed.
 
 (** Run 23: with the [conv_up_Ind] mode off (every oracle before run 23),
     the comparison is exactly the run 22 one. *)

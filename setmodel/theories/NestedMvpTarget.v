@@ -2829,9 +2829,37 @@ Fixpoint mvp_late_fieldsb_d (dx : bool) (cv : context -> Sort.t -> term -> term 
   match T with
   | [] => true
   | d :: T =>
-    ((q <? g) || isSome (mvp_occurrence Σ kn target md g q d.(decl_type)) || mvp_late_fieldb_d dx cv Σ kn md Γg g q d)
-    && mvp_late_fieldsb_d dx cv Σ kn target md Γg g (S q) T
+    if (if q <? g then true
+        else if isSome (mvp_occurrence Σ kn target md g q d.(decl_type)) then true
+        else mvp_late_fieldb_d dx cv Σ kn md Γg g q d)
+    then mvp_late_fieldsb_d dx cv Σ kn target md Γg g (S q) T
+    else false
   end.
+
+(** Run 46 (refusal cost): the row above is written with explicit [if]s.
+    Under [vm_compute] (call by value) the former text
+    [(q <? g) || isSome (..) || mvp_late_fieldb_d ..] evaluated the late
+    check, and behind [mvp_dx] its two inference alternatives, on EVERY row,
+    also on the leading rows and on the rows of an occurrence where the
+    result is not read (on the native block: 183 rows of 211, 19 s of the
+    25 s of the check), and went on after a refused row.  The former text
+    is kept as [mvp_late_fieldsb_d_r45]; the two are equal. *)
+Fixpoint mvp_late_fieldsb_d_r45 (dx : bool) (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md (Γg : context) g q
+  (T : context) : bool :=
+  match T with
+  | [] => true
+  | d :: T =>
+    ((q <? g) || isSome (mvp_occurrence Σ kn target md g q d.(decl_type)) || mvp_late_fieldb_d dx cv Σ kn md Γg g q d)
+    && mvp_late_fieldsb_d_r45 dx cv Σ kn target md Γg g (S q) T
+  end.
+
+Lemma mvp_late_fieldsb_d_r45_eq dx cv Σ kn target md Γg g T : forall q,
+  mvp_late_fieldsb_d dx cv Σ kn target md Γg g q T = mvp_late_fieldsb_d_r45 dx cv Σ kn target md Γg g q T.
+Proof.
+  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb_d mvp_late_fieldsb_d_r45].
+  rewrite IH. destruct (q <? g); [reflexivity|].
+  destruct (isSome (mvp_occurrence Σ kn target md g q d.(decl_type))); reflexivity.
+Qed.
 
 Definition mvp_late_okb_d (dx : bool) (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
   forallb (fun b => forallb (fun c => let T := List.rev c.(cstr_args) in let g := mvp_first_occ Σ kn T in
@@ -2841,8 +2869,9 @@ Lemma mvp_late_fieldsb_d_spec dx cv Σ kn target md Γg g T : forall q, mvp_late
   forall i d, nth_error T i = Some d -> g <= q + i ->
   mvp_occurrence Σ kn target md g (q + i) d.(decl_type) = None -> mvp_late_fieldb_d dx cv Σ kn md Γg g (q + i) d.
 Proof.
+  intros q; rewrite ?mvp_late_fieldsb_d_r45_eq; revert q.
   induction T as [|d0 T IH]; intros q h i d hi hle hn; [destruct i; discriminate|].
-  cbn [mvp_late_fieldsb_d] in h. move/andP: h => [h0 h1]. destruct i as [|i]; cbn in hi.
+  cbn [mvp_late_fieldsb_d_r45] in h. move/andP: h => [h0 h1]. destruct i as [|i]; cbn in hi.
   - injection hi as <-. rewrite Nat.add_0_r in hle hn |- *. move: h0. rewrite hn /=.
     case: (Nat.ltb_spec q g) => hq /=; [lia|]. exact.
   - rewrite -Nat.add_succ_comm. apply (IH (S q) h1 i d hi); rewrite Nat.add_succ_comm; assumption.
@@ -2866,7 +2895,8 @@ Qed.
 Lemma mvp_late_fieldsb_d_of_old dx cv Σ kn target md Γg g T : forall q,
   mvp_late_fieldsb true Σ kn target md Γg g q T -> mvp_late_fieldsb_d dx cv Σ kn target md Γg g q T.
 Proof.
-  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb mvp_late_fieldsb_d].
+  intros q; rewrite ?mvp_late_fieldsb_d_r45_eq; revert q.
+  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb mvp_late_fieldsb_d_r45].
   move=> /andP [h0 h1]. rewrite (IH _ h1) andb_true_r /mvp_late_fieldb_d.
   move: h0. case: (q <? g) => //=. case: (isSome _) => //=. by move=> ->.
 Qed.
@@ -2880,7 +2910,8 @@ Qed.
 Lemma mvp_late_fieldsb_d_off cv Σ kn target md Γg g T : forall q,
   mvp_late_fieldsb_d false cv Σ kn target md Γg g q T = mvp_late_fieldsb true Σ kn target md Γg g q T.
 Proof.
-  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb mvp_late_fieldsb_d].
+  intros q; rewrite ?mvp_late_fieldsb_d_r45_eq; revert q.
+  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb mvp_late_fieldsb_d_r45].
   rewrite IH /mvp_late_fieldb_d. by case: (mvp_late_fieldb true Σ kn md Γg g q d).
 Qed.
 
@@ -2893,7 +2924,8 @@ Qed.
 Lemma mvp_late_fieldsb_d_on cv Σ kn target md Γg g T : forall q,
   mvp_late_fieldsb_d false cv Σ kn target md Γg g q T -> mvp_late_fieldsb_d true cv Σ kn target md Γg g q T.
 Proof.
-  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb_d].
+  intros q; rewrite ?mvp_late_fieldsb_d_r45_eq; revert q.
+  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb_d_r45].
   move=> /andP [h0 h1]. rewrite (IH _ h1) andb_true_r /mvp_late_fieldb_d.
   move: h0. case: (q <? g) => //=. case: (isSome _) => //=. rewrite /mvp_late_fieldb_d.
   by case: (mvp_late_fieldb true Σ kn md Γg g q d).
@@ -2915,20 +2947,89 @@ Definition mvp_late_cv (Σ : global_declarations) (kn : kername) (md : mutual_in
 Lemma mvp_gate_cv_late Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
 Proof. rewrite /mvp_late_cv /mvp_cv_d2 /mvp_gate_cv. by move=> ->. Qed.
 
+(** Run 46: the late oracle behind the sixteenth switch [ex] (an explicit
+    argument: the flag record is read once, in [mvp_order_capb]).  When
+    [mvp_late_cv] refuses and [ex] is on, the entry [mvp_cv_d2u] of
+    NestedMvpConvD.v is tried: the outer lifts of the inferred type are
+    lowered ([type_Lower]) and [mvp_cv_d2] compares the inside (a variable
+    of type [tUp s s' c], [c] a constant with body, used where the unfolded
+    body is expected: rows [type_Proj] of the native block). *)
+Definition mvp_late_cve (ex : bool) (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
+  : context -> Sort.t -> term -> term -> bool :=
+  fun Γ s T B =>
+    if mvp_late_cv Σ kn md Γ s T B then true
+    else if ex then mvp_cv_d2u (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ Γ s T B else false.
+
+Lemma mvp_late_cv_e ex Σ kn md Γ s T B : mvp_late_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
+Proof. rewrite /mvp_late_cve. by move=> ->. Qed.
+
+Lemma mvp_late_cve_off Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
+Proof. rewrite /mvp_late_cve. destruct (mvp_late_cv Σ kn md Γ s T B); [reflexivity|discriminate]. Qed.
+
+Lemma mvp_late_cve_on Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cve true Σ kn md Γ s T B.
+Proof. intros h. exact (mvp_late_cv_e true _ _ _ _ _ _ _ (mvp_late_cve_off _ _ _ _ _ _ _ h)). Qed.
+
+Lemma mvp_gate_cv_late_e ex Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
+Proof. intros h. exact (mvp_late_cv_e ex _ _ _ _ _ _ _ (mvp_gate_cv_late _ _ _ _ _ _ _ h)). Qed.
+
+(** A larger oracle keeps the successes of the conversion-aware late
+    check ([mvp_infer_cv_mono]). *)
+Lemma mvp_late_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn md Γ T' s :
+  mvp_late_cvb cv1 Σ kn md Γ T' s -> mvp_late_cvb cv2 Σ kn md Γ T' s.
+Proof.
+  rewrite /mvp_late_cvb.
+  destruct (mvp_infer_cv (mvp_ext_lookup Σ kn md) mvp_poly_inst cv1 Γ T') as [TS|] eqn:e; [|discriminate].
+  rewrite (mvp_infer_cv_mono _ _ cv1 cv2 hcv _ _ _ e). exact id.
+Qed.
+
+Lemma mvp_late_fieldb_d_mono dx (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn md Γg g q d :
+  mvp_late_fieldb_d dx cv1 Σ kn md Γg g q d -> mvp_late_fieldb_d dx cv2 Σ kn md Γg g q d.
+Proof.
+  rewrite /mvp_late_fieldb_d. destruct (mvp_late_fieldb true Σ kn md Γg g q d); [reflexivity|].
+  destruct dx; [|exact id].
+  destruct (mvp_late_field0_cvb cv1 Σ kn md q d) eqn:e0.
+  - intros _. move: e0. rewrite /mvp_late_field0_cvb. cbv zeta.
+    destruct (lift0 q (mvp_lower q d.(decl_type)) == d.(decl_type)); [|discriminate].
+    intros e0. rewrite (mvp_late_cvb_mono cv1 cv2 hcv _ _ _ _ _ _ e0). reflexivity.
+  - destruct (mvp_late_field0_cvb cv2 Σ kn md q d); [reflexivity|].
+    rewrite /mvp_late_field1_cvb. cbv zeta.
+    destruct (lift0 (q - g) (mvp_lower (q - g) d.(decl_type)) == d.(decl_type)); [|discriminate].
+    exact (mvp_late_cvb_mono cv1 cv2 hcv _ _ _ _ _ _).
+Qed.
+
 (** The lead check behind the switch [dx]: the former check at the oracle
     [cv], and, when it refuses and [dx] is on, the same check at the
     oracle [cvl] of the late check. *)
-Definition mvp_orig_lead_dvb (dx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+Definition mvp_orig_lead_dvb_r45 (dx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
   if mvp_orig_lead_cvb cv Σ kn target md then true
   else if dx then mvp_orig_lead_cvb cvl Σ kn target md else false.
+
+(** Run 46 (refusal cost): when [cvl] extends [cv] (as [mvp_late_cv]
+    extends [mvp_gate_cv], [mvp_gate_cv_late]) the check at [cvl] alone
+    decides the alternative above, [mvp_orig_lead_dvb_r45_eq]: with the
+    switch on the lead check is evaluated once, at [cvl], instead of once at
+    each oracle when the first refuses. *)
+Definition mvp_orig_lead_dvb (dx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+  if dx then mvp_orig_lead_cvb cvl Σ kn target md else mvp_orig_lead_cvb cv Σ kn target md.
+
+Lemma mvp_orig_lead_dvb_r45_eq dx (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_orig_lead_dvb dx cvl cv Σ kn target md = mvp_orig_lead_dvb_r45 dx cvl cv Σ kn target md.
+Proof.
+  rewrite /mvp_orig_lead_dvb /mvp_orig_lead_dvb_r45. destruct dx.
+  - destruct (mvp_orig_lead_cvb cv Σ kn target md) eqn:e; [|reflexivity].
+    exact (mvp_orig_lead_cvb_mono cv cvl hcv _ _ _ _ e).
+  - destruct (mvp_orig_lead_cvb cv Σ kn target md); reflexivity.
+Qed.
 
 Lemma mvp_orig_lead_dvb_late dx (cvl cv : context -> Sort.t -> term -> term -> bool)
   (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
   mvp_orig_lead_dvb dx cvl cv Σ kn target md -> mvp_orig_lead_cvb cvl Σ kn target md.
 Proof.
-  rewrite /mvp_orig_lead_dvb. destruct (mvp_orig_lead_cvb cv Σ kn target md) eqn:e.
-  - intros _. exact (mvp_orig_lead_cvb_mono cv cvl hcv _ _ _ _ e).
-  - destruct dx; [exact id|discriminate].
+  rewrite /mvp_orig_lead_dvb. destruct dx; [exact id|].
+  exact (mvp_orig_lead_cvb_mono cv cvl hcv _ _ _ _).
 Qed.
 
 (** The order check with the late check and the lead check behind the
@@ -2937,9 +3038,13 @@ Qed.
 Definition mvp_order_dvb (dx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
   mvp_late_okb_d dx cvl Σ kn target md && mvp_containers_orderb Σ kn target md && mvp_orig_lead_dvb dx cvl cv Σ kn target md.
 
-Lemma mvp_order_dvb_of_cvb dx cvl cv Σ kn target md : mvp_order_cvb cv Σ kn target md -> mvp_order_dvb dx cvl cv Σ kn target md.
+Lemma mvp_order_dvb_of_cvb dx (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_order_cvb cv Σ kn target md -> mvp_order_dvb dx cvl cv Σ kn target md.
 Proof.
-  rewrite /mvp_order_cvb /mvp_order_dvb /mvp_orig_lead_dvb. move=> /andP [/andP [h -> ] ->]. by rewrite (mvp_late_okb_d_of_old dx cvl _ _ _ _ h).
+  rewrite /mvp_order_cvb /mvp_order_dvb /mvp_orig_lead_dvb. move=> /andP [/andP [h -> ] h2].
+  rewrite (mvp_late_okb_d_of_old dx cvl _ _ _ _ h) /=. destruct dx; [|exact h2].
+  exact (mvp_orig_lead_cvb_mono cv cvl hcv _ _ _ _ h2).
 Qed.
 
 Lemma mvp_order_dvb_off cvl cv Σ kn target md : mvp_order_dvb false cvl cv Σ kn target md = mvp_order_cvb cv Σ kn target md.
@@ -2948,14 +3053,99 @@ Proof.
   by destruct (mvp_orig_lead_cvb cv Σ kn target md).
 Qed.
 
-Lemma mvp_order_dvb_on cvl cv Σ kn target md : mvp_order_dvb false cvl cv Σ kn target md -> mvp_order_dvb true cvl cv Σ kn target md.
+Lemma mvp_order_dvb_on (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_order_dvb false cvl cv Σ kn target md -> mvp_order_dvb true cvl cv Σ kn target md.
 Proof.
   rewrite /mvp_order_dvb /mvp_orig_lead_dvb. move=> /andP [/andP [h -> ] h2]. rewrite (mvp_late_okb_d_on cvl _ _ _ _ h) /=.
-  by destruct (mvp_orig_lead_cvb cv Σ kn target md).
+  exact (mvp_orig_lead_cvb_mono cv cvl hcv _ _ _ _ h2).
 Qed.
 
+(** The run 45 text of the order check (rows with [||], lead check at both
+    oracles), and its equality with the text above when [cvl] extends
+    [cv]. *)
+Definition mvp_late_okb_d_r45 (dx : bool) (cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+  forallb (fun b => forallb (fun c => let T := List.rev c.(cstr_args) in let g := mvp_first_occ Σ kn T in
+    mvp_late_fieldsb_d_r45 dx cv Σ kn target md (md.(ind_params) ,,, List.rev (firstn g T)) g 0 T) b.(ind_ctors)) md.(ind_bodies).
+
+Definition mvp_order_dvb_r45 (dx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool) Σ kn target md : bool :=
+  mvp_late_okb_d_r45 dx cvl Σ kn target md && mvp_containers_orderb Σ kn target md
+  && mvp_orig_lead_dvb_r45 dx cvl cv Σ kn target md.
+
+Lemma mvp_late_okb_d_r45_eq dx cv Σ kn target md :
+  mvp_late_okb_d dx cv Σ kn target md = mvp_late_okb_d_r45 dx cv Σ kn target md.
+Proof.
+  rewrite /mvp_late_okb_d /mvp_late_okb_d_r45. apply forallb_ext => b. apply forallb_ext => c. cbv zeta.
+  apply mvp_late_fieldsb_d_r45_eq.
+Qed.
+
+Lemma mvp_order_dvb_r45_eq dx (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_order_dvb dx cvl cv Σ kn target md = mvp_order_dvb_r45 dx cvl cv Σ kn target md.
+Proof.
+  rewrite /mvp_order_dvb /mvp_order_dvb_r45 mvp_late_okb_d_r45_eq (mvp_orig_lead_dvb_r45_eq dx cvl cv hcv). reflexivity.
+Qed.
+
+(** Run 46: the order check keeps its successes at a larger late oracle. *)
+Lemma mvp_late_fieldsb_d_mono dx (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md Γg g T : forall q,
+  mvp_late_fieldsb_d dx cv1 Σ kn target md Γg g q T -> mvp_late_fieldsb_d dx cv2 Σ kn target md Γg g q T.
+Proof.
+  induction T as [|d T IH]; intros q; [reflexivity|]. cbn [mvp_late_fieldsb_d].
+  destruct (q <? g); [exact (IH _)|].
+  destruct (isSome (mvp_occurrence Σ kn target md g q d.(decl_type))); [exact (IH _)|].
+  destruct (mvp_late_fieldb_d dx cv1 Σ kn md Γg g q d) eqn:e; [|discriminate].
+  rewrite (mvp_late_fieldb_d_mono dx cv1 cv2 hcv _ _ _ _ _ _ _ e). exact (IH _).
+Qed.
+
+Lemma mvp_late_okb_d_mono dx (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md :
+  mvp_late_okb_d dx cv1 Σ kn target md -> mvp_late_okb_d dx cv2 Σ kn target md.
+Proof.
+  rewrite /mvp_late_okb_d. intros h. apply forallb_forall. intros b hb. apply forallb_forall. intros c hc.
+  pose proof (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) h b hb) c hc) as h0. cbv zeta in h0 |- *.
+  exact (mvp_late_fieldsb_d_mono dx cv1 cv2 hcv _ _ _ _ _ _ _ _ h0).
+Qed.
+
+Lemma mvp_order_dvb_mono dx (cvl1 cvl2 cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cvl1 Γ s T B -> cvl2 Γ s T B) Σ kn target md :
+  mvp_order_dvb dx cvl1 cv Σ kn target md -> mvp_order_dvb dx cvl2 cv Σ kn target md.
+Proof.
+  rewrite /mvp_order_dvb /mvp_orig_lead_dvb. move=> /andP [/andP [h -> ] h2].
+  rewrite (mvp_late_okb_d_mono dx cvl1 cvl2 hcv _ _ _ _ h) /=. destruct dx; [|exact h2].
+  exact (mvp_orig_lead_cvb_mono cvl1 cvl2 hcv _ _ _ _ h2).
+Qed.
+
+(** The order check of the capture gate.  Run 46: the late oracle is
+    [mvp_late_cve] at the sixteenth switch [mvp_ex]; with the switch off the
+    check is the run 45 one ([mvp_order_capb_r45_eq]), and the switch only
+    adds successes ([mvp_order_capb_ex_on]). *)
 Definition mvp_order_capb Σ kn target md : bool :=
-  mvp_order_dvb mvp_dx (mvp_late_cv Σ kn md) (mvp_gate_cv Σ kn md) Σ kn target md.
+  mvp_order_dvb mvp_dx (mvp_late_cve mvp_ex Σ kn md) (mvp_gate_cv Σ kn md) Σ kn target md.
+
+(** The run 45 text of the gate's order check. *)
+Definition mvp_order_capb_r45 Σ kn target md : bool :=
+  mvp_order_dvb_r45 mvp_dx (mvp_late_cv Σ kn md) (mvp_gate_cv Σ kn md) Σ kn target md.
+
+Lemma mvp_order_dvb_cve_off dx cv Σ kn target md :
+  mvp_order_dvb dx (mvp_late_cve false Σ kn md) cv Σ kn target md = mvp_order_dvb dx (mvp_late_cv Σ kn md) cv Σ kn target md.
+Proof.
+  destruct (mvp_order_dvb dx (mvp_late_cv Σ kn md) cv Σ kn target md) eqn:e.
+  - exact (mvp_order_dvb_mono dx _ _ cv (mvp_late_cv_e false Σ kn md) _ _ _ _ e).
+  - destruct (mvp_order_dvb dx (mvp_late_cve false Σ kn md) cv Σ kn target md) eqn:e'; [|reflexivity].
+    rewrite (mvp_order_dvb_mono dx _ _ cv (mvp_late_cve_off Σ kn md) _ _ _ _ e') in e. discriminate e.
+Qed.
+
+Lemma mvp_order_dvb_cve_on dx cv Σ kn target md :
+  mvp_order_dvb dx (mvp_late_cve false Σ kn md) cv Σ kn target md -> mvp_order_dvb dx (mvp_late_cve true Σ kn md) cv Σ kn target md.
+Proof. exact (mvp_order_dvb_mono dx _ _ cv (mvp_late_cve_on Σ kn md) _ _ _ _). Qed.
+
+Lemma mvp_order_capb_r45_eq Σ kn target md : mvp_ex = false ->
+  mvp_order_capb Σ kn target md = mvp_order_capb_r45 Σ kn target md.
+Proof.
+  rewrite /mvp_order_capb /mvp_order_capb_r45. intros ->. rewrite mvp_order_dvb_cve_off.
+  exact (mvp_order_dvb_r45_eq _ _ _ (mvp_gate_cv_late Σ kn md) _ _ _ _).
+Qed.
 
 Lemma mvp_order_cvb_mono (cv1 cv2 : context -> Sort.t -> term -> term -> bool)
   (hcv : forall Γ s T B, cv1 Γ s T B -> cv2 Γ s T B) Σ kn target md :
@@ -2965,7 +3155,7 @@ Proof. rewrite /mvp_order_cvb. move=> /andP [-> h] /=. exact (mvp_orig_lead_cvb_
 (** No block accepted by the former order check is rejected. *)
 Lemma mvp_order_capb_of_e1c Σ kn target md : mvp_order_e1c_capb Σ kn target md -> mvp_order_capb Σ kn target md.
 Proof.
-  rewrite /mvp_order_e1c_capb /mvp_order_capb. move=> /andP [h0 h]. apply mvp_order_dvb_of_cvb.
+  rewrite /mvp_order_e1c_capb /mvp_order_capb. move=> /andP [h0 h]. apply (mvp_order_dvb_of_cvb _ _ _ (mvp_gate_cv_late_e _ Σ kn md)).
   rewrite /mvp_order_cvb h0 /=. exact (mvp_orig_lead_cvb_of_capb _ _ _ _ _ h).
 Qed.
 

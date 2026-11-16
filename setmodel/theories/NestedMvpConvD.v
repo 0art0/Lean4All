@@ -174,6 +174,17 @@ Definition mvp_cv_d2 (decls : global_declarations) (Γ : context) (s : Sort.t) (
   if mvp_cv_d2s Γ s T B then true else
   if mvp_cv_d2l decls Γ s T B then true else mvp_cv_d2r decls Γ s T B.
 
+(** Run 46: an inferred type under outer lifts against a type that
+    [mvp_cv_d2] relates to its inside (e.g. [tUp s s' c] for a constant [c]
+    with body against the unfolded body).  The lifted type is typed by the
+    checker, the term is lowered to the inside ([type_Lower],
+    [mvp_up_lower]) and [mvp_cv_d2] concludes.  Read only through
+    [mvp_late_cve] of NestedMvpTarget.v, behind the switch [mvp_ex]. *)
+Definition mvp_cv_d2u (decls : global_declarations) (Γ : context) (s : Sort.t) (T B : term) : bool :=
+  if mvp_isup T then
+    (if isSome (mvp_infer_app lk oki Γ T) then mvp_cv_d2 decls Γ s (mvp_up_strip T) B else false)
+  else false.
+
 (** ** Soundness *)
 Section Sound.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -471,6 +482,17 @@ Proof.
   destruct (mvp_cv_d2l decls Γ s T B) eqn:hl.
   { intros _. exact (mvp_cv_d2l_sound decls Γ s T B hl). }
   exact (mvp_cv_d2r_sound decls Γ s T B).
+Qed.
+
+Lemma mvp_cv_d2u_sound decls : mvp_cv_sound Σ (mvp_cv_d2u decls).
+Proof.
+  intros Γ s T B. rewrite /mvp_cv_d2u.
+  destruct (mvp_isup T); [|discriminate].
+  destruct (mvp_infer_app lk oki Γ T) as [S|] eqn:hT; [|discriminate]. cbn [isSome].
+  intros h hw t t0 tB.
+  pose proof (proj2 (andb_prop _ _ (typing_wf_universes wfΣ t0))) as hu0.
+  have tT : Σ ;;; Γ |- T : S := mvp_infer_app_sound lk oki Σ hlk hoki (hup := hup) T Γ _ hT hw hu0.
+  exact (mvp_cv_d2_sound decls Γ s _ B h hw t (mvp_up_lower Σ Γ t T _ tT t0) tB).
 Qed.
 
 End Sound.
