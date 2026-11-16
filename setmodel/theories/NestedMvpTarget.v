@@ -482,15 +482,95 @@ Lemma mvp_indexed_e1b_capb_of_e1a Σ kn target md :
   mvp_indexed_e1a_capb Σ kn target md -> mvp_indexed_e1b_capb Σ kn target md.
 Proof. apply mvp_indexed_cvb_of_e1a. Qed.
 
+(** The oracle of the conversion-aware late check: [mvp_gate_cv] extended
+    by the entries of [NestedMvpConvD.v] ([mvp_cv_d2]: n-ary delta-beta of
+    an applied constant, lifts through an inductive argument in both
+    directions, stacked lifts on either side).  Read only behind [mvp_dx]. *)
+Definition mvp_late_cv (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
+  : context -> Sort.t -> term -> term -> bool := mvp_cv_d2 (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ.
+
+Lemma mvp_gate_cv_late Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
+Proof. rewrite /mvp_late_cv /mvp_cv_d2 /mvp_gate_cv. by move=> ->. Qed.
+
+(** Run 46: the late oracle behind the sixteenth switch [ex] (an explicit
+    argument: the flag record is read once, in [mvp_order_capb]).  When
+    [mvp_late_cv] refuses and [ex] is on, the entry [mvp_cv_d2u] of
+    NestedMvpConvD.v is tried: the outer lifts of the inferred type are
+    lowered ([type_Lower]) and [mvp_cv_d2] compares the inside (a variable
+    of type [tUp s s' c], [c] a constant with body, used where the unfolded
+    body is expected: rows [type_Proj] of the native block). *)
+Definition mvp_late_cve (ex : bool) (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
+  : context -> Sort.t -> term -> term -> bool :=
+  fun Γ s T B =>
+    if mvp_late_cv Σ kn md Γ s T B then true
+    else if ex then mvp_cv_d2u (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ Γ s T B else false.
+
+Lemma mvp_late_cv_e ex Σ kn md Γ s T B : mvp_late_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
+Proof. rewrite /mvp_late_cve. by move=> ->. Qed.
+
+Lemma mvp_late_cve_off Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
+Proof. rewrite /mvp_late_cve. destruct (mvp_late_cv Σ kn md Γ s T B); [reflexivity|discriminate]. Qed.
+
+Lemma mvp_late_cve_on Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cve true Σ kn md Γ s T B.
+Proof. intros h. exact (mvp_late_cv_e true _ _ _ _ _ _ _ (mvp_late_cve_off _ _ _ _ _ _ _ h)). Qed.
+
+Lemma mvp_gate_cv_late_e ex Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
+Proof. intros h. exact (mvp_late_cv_e ex _ _ _ _ _ _ _ (mvp_gate_cv_late _ _ _ _ _ _ _ h)). Qed.
+
+(** Run 47: the result-index check with the oracle chosen by a switch
+    [rx] (an explicit argument: the flag record is read once, in
+    [mvp_indexed_capb]): [cvl] at [rx], [cv] otherwise.  When [cv] is
+    included in [cvl] the switch only adds successes ([mvp_indexed_dvb_on]),
+    and exactly one of the two checks is evaluated. *)
+Definition mvp_indexed_dvb (rx : bool) (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
+  if rx then mvp_indexed_cvb cvl Σ kn target md else mvp_indexed_cvb cv Σ kn target md.
+
+Lemma mvp_indexed_dvb_of_cvb rx (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_indexed_cvb cv Σ kn target md -> mvp_indexed_dvb rx cvl cv Σ kn target md.
+Proof. rewrite /mvp_indexed_dvb. destruct rx; [exact (mvp_indexed_cvb_mono cv cvl hcv _ _ _ _)|exact id]. Qed.
+
+Lemma mvp_indexed_dvb_on (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_indexed_dvb false cvl cv Σ kn target md -> mvp_indexed_dvb true cvl cv Σ kn target md.
+Proof. exact (mvp_indexed_dvb_of_cvb true cvl cv hcv _ _ _ _). Qed.
+
+Lemma mvp_indexed_dvb_cvl rx (cvl cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cv Γ s T B -> cvl Γ s T B) Σ kn target md :
+  mvp_indexed_dvb rx cvl cv Σ kn target md -> mvp_indexed_cvb cvl Σ kn target md.
+Proof. rewrite /mvp_indexed_dvb. destruct rx; [exact id|exact (mvp_indexed_cvb_mono cv cvl hcv _ _ _ _)]. Qed.
+
+Lemma mvp_indexed_dvb_mono rx (cvl1 cvl2 cv : context -> Sort.t -> term -> term -> bool)
+  (hcv : forall Γ s T B, cvl1 Γ s T B -> cvl2 Γ s T B) Σ kn target md :
+  mvp_indexed_dvb rx cvl1 cv Σ kn target md -> mvp_indexed_dvb rx cvl2 cv Σ kn target md.
+Proof. rewrite /mvp_indexed_dvb. destruct rx; [exact (mvp_indexed_cvb_mono cvl1 cvl2 hcv _ _ _ _)|exact id]. Qed.
+
+(** The result-index check of the capture gate.  Run 47: at the
+    seventeenth switch [mvp_rx] the instance check of the result indices
+    reads the late oracle [mvp_late_cve] (at the sixteenth switch [mvp_ex])
+    instead of the gate oracle; with the switch off the check is the run 46
+    one ([mvp_indexed_capb_r46_eq]), and the switch only adds successes. *)
 Definition mvp_indexed_capb (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body) : bool :=
-  mvp_indexed_cvb (mvp_gate_cv Σ kn md) Σ kn target md.
+  mvp_indexed_dvb mvp_rx (mvp_late_cve mvp_ex Σ kn md) (mvp_gate_cv Σ kn md) Σ kn target md.
+
+Lemma mvp_indexed_capb_r46_eq Σ kn target md : mvp_rx = false ->
+  mvp_indexed_capb Σ kn target md = mvp_indexed_cvb (mvp_gate_cv Σ kn md) Σ kn target md.
+Proof. rewrite /mvp_indexed_capb /mvp_indexed_dvb. intros ->. reflexivity. Qed.
+
+Lemma mvp_indexed_capb_of_cvb Σ kn target md : mvp_indexed_cvb (mvp_gate_cv Σ kn md) Σ kn target md -> mvp_indexed_capb Σ kn target md.
+Proof. exact (mvp_indexed_dvb_of_cvb _ _ _ (mvp_gate_cv_late_e _ Σ kn md) _ _ _ _). Qed.
+
+Lemma mvp_indexed_capb_late Σ kn target md : mvp_indexed_capb Σ kn target md ->
+  mvp_indexed_cvb (mvp_late_cve mvp_ex Σ kn md) Σ kn target md.
+Proof. exact (mvp_indexed_dvb_cvl _ _ _ (mvp_gate_cv_late_e _ Σ kn md) _ _ _ _). Qed.
 
 Lemma mvp_indexed_capb_of_e1b Σ kn target md : mvp_indexed_e1b_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
-Proof. exact (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _). Qed.
+Proof. intros h. exact (mvp_indexed_capb_of_cvb _ _ _ _ (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _ h)). Qed.
 
 Lemma mvp_indexed_capb_of_e1a Σ kn target md : mvp_indexed_e1a_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
 Proof.
-  intros h. exact (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _ (mvp_indexed_cvb_of_e1a _ _ _ _ h)).
+  intros h. exact (mvp_indexed_capb_of_cvb _ _ _ _ (mvp_indexed_cvb_mono _ _ (mvp_gate_cv_of_delta Σ kn md) _ _ _ _ (mvp_indexed_cvb_of_e1a _ _ _ _ h))).
 Qed.
 
 Lemma mvp_indexed_capb_of_i6 Σ kn target md : mvp_indexed_i6_capb Σ kn target md -> mvp_indexed_capb Σ kn target md.
@@ -512,9 +592,9 @@ Lemma mvp_indexed_capb_spec Σ kn target md : mvp_indexed_capb Σ kn target md -
      closedn (#|md.(ind_params)| + #|c.(cstr_args)|) t /\ no_ind_occ kn t /\ no_ind_occ target t) /\
   (b.(ind_indices) = [] \/
    forall c, In c b.(ind_ctors) -> #|c.(cstr_args)| <= mvp_first_occ Σ kn (List.rev c.(cstr_args)) \/
-     mvp_res_inst_cvib (mvp_gate_cv Σ kn md) Σ kn md b c).
+     mvp_res_inst_cvib (mvp_late_cve mvp_ex Σ kn md) Σ kn md b c).
 Proof.
-  move=> /forallb_forall h b hb. move: (h b hb) => /andP [/andP [/forallb_forall ha /forallb_forall hr] hn].
+  move=> /mvp_indexed_capb_late /forallb_forall h b hb. move: (h b hb) => /andP [/andP [/forallb_forall ha /forallb_forall hr] hn].
   split; [|split].
   - intros d hd. move: (ha d hd). rewrite /is_assumption. now destruct (decl_body d).
   - intros c t hc ht. move: (hr c hc) => /forallb_forall /(_ t ht) /andP [/andP [h1 h2] h3]. easy.
@@ -524,7 +604,7 @@ Qed.
 
 Lemma mvp_indexed_capb_assumptions Σ kn target md : mvp_indexed_capb Σ kn target md -> forall b, In b md.(ind_bodies) ->
   forallb is_assumption b.(ind_indices).
-Proof. move=> /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
+Proof. move=> /mvp_indexed_capb_late /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
 
 
 Definition mvp_source_closedb (md : mutual_inductive_body) : bool :=
@@ -2936,41 +3016,6 @@ Proof.
   move=> /forallb_forall h. apply/forallb_forall => b hb. move: (h b hb) => /forallb_forall hc.
   apply/forallb_forall => c hc'. exact (mvp_late_fieldsb_d_on _ _ _ _ _ _ _ _ 0 (hc c hc')).
 Qed.
-
-(** The oracle of the conversion-aware late check: [mvp_gate_cv] extended
-    by the entries of [NestedMvpConvD.v] ([mvp_cv_d2]: n-ary delta-beta of
-    an applied constant, lifts through an inductive argument in both
-    directions, stacked lifts on either side).  Read only behind [mvp_dx]. *)
-Definition mvp_late_cv (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
-  : context -> Sort.t -> term -> term -> bool := mvp_cv_d2 (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ.
-
-Lemma mvp_gate_cv_late Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
-Proof. rewrite /mvp_late_cv /mvp_cv_d2 /mvp_gate_cv. by move=> ->. Qed.
-
-(** Run 46: the late oracle behind the sixteenth switch [ex] (an explicit
-    argument: the flag record is read once, in [mvp_order_capb]).  When
-    [mvp_late_cv] refuses and [ex] is on, the entry [mvp_cv_d2u] of
-    NestedMvpConvD.v is tried: the outer lifts of the inferred type are
-    lowered ([type_Lower]) and [mvp_cv_d2] compares the inside (a variable
-    of type [tUp s s' c], [c] a constant with body, used where the unfolded
-    body is expected: rows [type_Proj] of the native block). *)
-Definition mvp_late_cve (ex : bool) (Σ : global_declarations) (kn : kername) (md : mutual_inductive_body)
-  : context -> Sort.t -> term -> term -> bool :=
-  fun Γ s T B =>
-    if mvp_late_cv Σ kn md Γ s T B then true
-    else if ex then mvp_cv_d2u (mvp_ext_lookup Σ kn md) mvp_poly_inst Σ Γ s T B else false.
-
-Lemma mvp_late_cv_e ex Σ kn md Γ s T B : mvp_late_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
-Proof. rewrite /mvp_late_cve. by move=> ->. Qed.
-
-Lemma mvp_late_cve_off Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cv Σ kn md Γ s T B.
-Proof. rewrite /mvp_late_cve. destruct (mvp_late_cv Σ kn md Γ s T B); [reflexivity|discriminate]. Qed.
-
-Lemma mvp_late_cve_on Σ kn md Γ s T B : mvp_late_cve false Σ kn md Γ s T B -> mvp_late_cve true Σ kn md Γ s T B.
-Proof. intros h. exact (mvp_late_cv_e true _ _ _ _ _ _ _ (mvp_late_cve_off _ _ _ _ _ _ _ h)). Qed.
-
-Lemma mvp_gate_cv_late_e ex Σ kn md Γ s T B : mvp_gate_cv Σ kn md Γ s T B -> mvp_late_cve ex Σ kn md Γ s T B.
-Proof. intros h. exact (mvp_late_cv_e ex _ _ _ _ _ _ _ (mvp_gate_cv_late _ _ _ _ _ _ _ h)). Qed.
 
 (** A larger oracle keeps the successes of the conversion-aware late
     check ([mvp_infer_cv_mono]). *)

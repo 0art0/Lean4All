@@ -31,6 +31,12 @@ Proof. reflexivity. Qed.
 Lemma nmbc_deps : mvp_deps_okb nmc_env nm_source nmb_target guard_tree_block = true.
 Proof. vm_compute; reflexivity. Qed.
 
+(* Run 47: stated apart (it was an inline [ltac:(vm_compute; reflexivity)]
+   argument below): [mvp_indexed_capb] now reads the flag record
+   ([mvp_rx]), which has to be resolved before the computation. *)
+Lemma nmbc_indexed : mvp_indexed_capb nmc_env nm_source nmb_target guard_tree_block = true.
+Proof. vm_compute; reflexivity. Qed.
+
 Section GuardTree.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
   (univs : ContextSet.t) (retro : Retroknowledge.t)
@@ -48,7 +54,7 @@ Theorem nmbc_guard_tree_target :
 Proof.
   exact (mvp_compiled_target_environment univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps (mvp_s2_keys_okb_off _ _ _ _ eq_refl)).
+    nmbc_params nmbc_indexed nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps (mvp_s2_keys_okb_off _ _ _ _ eq_refl)).
 Qed.
 End GuardTree.
 
@@ -67,6 +73,6 @@ Proof.
   intros wfbase model hud source.
   exact (mvp_compiled_target_model univs retro nmc_env nm_source nmb_target guard_tree_block
     wfbase model hud nmbc_fresh_source nmbc_fresh_target nmbc_distinct source nmc_source_ok nmc_block_ok
-    nmbc_params ltac:(vm_compute; reflexivity) nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps).
+    nmbc_params nmbc_indexed nmc_fields_ok nmc_copies_valid nmc_order_ok nmc_copy_sorts (mvp_copy_okb_capb _ _ _ _ eq_refl nmc_copy_ok nmbc_deps) nmbc_deps).
 Qed.
 End NmbcModel.

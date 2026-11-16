@@ -1,0 +1,136 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Run 47: the copy-side checks do not read the switch [mvp_rx]
+
+    The seventeenth switch [mvp_rx] ([NestedMvpIContainer.v]) is read only
+    by the result-index check [mvp_indexed_capb] of the capture gate: at
+    [mvp_rx] the instance check of the result indices reads the late oracle
+    ([mvp_late_cve] of NestedMvpTarget.v) instead of the gate oracle.  This
+    file is the counterpart of NestedMvpExMono.v for that switch: every
+    copy-side check is equal at both values, in the form the generic
+    [HxMonoEnv] of ModelNestedEnv.v expects ([mvp_copy_capb_rx]).  The
+    monotonicity of [mvp_indexed_capb] itself is in ModelNestedEnv.v
+    (Section [RxMonoEnv]). *)
+From Stdlib Require Import List ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config Universes BasicAst.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
+ NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpCvLead NestedMvpInferX.
+From MetaRocq.SetModel Require Import NestedMvpTarget NestedMvpShare NestedMvpShareChecks NestedMvpOxMono.
+
+Section RxMono.
+Context {orc : mvp_orc} {ft : mvp_ftab} (h : mvp_hxf).
+Notation h0 := (mvp_rx_set false h).
+Notation h1 := (mvp_rx_set true h).
+
+Lemma mvp_s2_arg_mb_rx ue D target md caps ui a p :
+  mvp_s2_arg_mb (hxf := h1) ue D target md caps ui a p = mvp_s2_arg_mb (hxf := h0) ue D target md caps ui a p.
+Proof.
+  rewrite /mvp_s2_arg_mb. change (@mvp_ssw h1) with (@mvp_ssw h0). change (@mvp_ox h1) with (@mvp_ox h0). reflexivity.
+Qed.
+
+Lemma mvp_arg_r14_capb_rx ue D target md kn caps ui a p :
+  mvp_arg_r14_capb (hxf := h1) ue D target md kn caps ui a p = mvp_arg_r14_capb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_arg_r14_capb /mvp_arg_r10_capb /mvp_arg_s5_capb /mvp_copyref_arg_mb /mvp_lamcopyref_arg_mb
+    /mvp_ccopyref_arg_mb /mvp_lamccopyref_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
+Lemma mvp_beta_alt_rx ue Σ target md kn caps k cmd :
+  mvp_beta_alt (hxf := h1) ue Σ target md kn caps k cmd = mvp_beta_alt (hxf := h0) ue Σ target md kn caps k cmd.
+Proof.
+  rewrite /mvp_beta_alt /mvp_beta_alt_r26 /mvp_beta_alt_r10 /mvp_beta_copyb /mvp_beta_ccopyb /mvp_beta_lccopyb
+    /mvp_beta_redcb /mvp_beta_redccb /mvp_beta_redlcb /mvp_beta_redlc_indb.
+  rewrite (mvp_compile_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
+Lemma mvp_copies_recb_rx Σ kn target md :
+  mvp_copies_recb (hxf := h1) Σ kn target md = mvp_copies_recb (hxf := h0) Σ kn target md.
+Proof.
+  rewrite /mvp_copies_recb (mvp_originals_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_copies_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  reflexivity.
+Qed.
+
+Lemma mvp_upcopy_arg_mb_rx ue D target md kn caps ui a p :
+  mvp_upcopy_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_upcopy_arg_mb /mvp_ccopyref_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
+Lemma mvp_arg_capb_rx ue D target md kn caps ui a p :
+  mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_arg_capb.
+  rewrite mvp_arg_r14_capb_rx.
+  change (mvp_hole_x_mb (hxf := h1) D target md caps ui a p) with (mvp_hole_x_mb (hxf := h0) D target md caps ui a p).
+  rewrite (mvp_s2_arg_mb_rx _ _ _ _ _ _ _ _).
+  change (@mvp_lx h1) with (@mvp_lx h0). rewrite mvp_upcopy_arg_mb_rx.
+  change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
+  change (@mvp_tx h1) with (@mvp_tx h0). change (@mvp_dx h1) with (@mvp_dx h0).
+  reflexivity.
+Qed.
+
+Lemma mvp_args_r11_capb_rx ue D target md kn caps k cmd :
+  mvp_args_r11_capb (hxf := h1) ue D target md kn caps k cmd = mvp_args_r11_capb (hxf := h0) ue D target md kn caps k cmd.
+Proof.
+  rewrite /mvp_args_r11_capb. change (@mvp_wx h1) with (@mvp_wx h0).
+  have e := forallb2_ext_px (mvp_arg_capb (hxf := h1) ue D target md kn caps k.1.2)
+    (mvp_arg_capb (hxf := h0) ue D target md kn caps k.1.2) (mvp_arg_capb_rx ue D target md kn caps k.1.2)
+    k.2 (List.rev cmd.(ind_params)).
+  exact (f_equal2 andb e eq_refl).
+Qed.
+
+Lemma mvp_dargs_go_rx ue D target md kn caps ui : forall args prev safe ps,
+  mvp_dargs_go (hxf := h1) ue D target md kn caps ui prev safe args ps =
+  mvp_dargs_go (hxf := h0) ue D target md kn caps ui prev safe args ps.
+Proof.
+  induction args as [|a args IH]; intros prev safe [|p ps]; cbn [mvp_dargs_go]; [reflexivity|reflexivity|reflexivity|].
+  change (@mvp_nx h1) with (@mvp_nx h0). rewrite mvp_arg_capb_rx.
+  rewrite IH. reflexivity.
+Qed.
+
+Lemma mvp_args_capb_rx ue D target md kn caps k cmd :
+  mvp_args_capb (hxf := h1) ue D target md kn caps k cmd = mvp_args_capb (hxf := h0) ue D target md kn caps k cmd.
+Proof.
+  rewrite /mvp_args_capb /mvp_dargs_capb mvp_args_r11_capb_rx mvp_dargs_go_rx. reflexivity.
+Qed.
+
+Lemma mvp_container_capb_atl_rx ue Σ kn k cmd target md :
+  mvp_container_capb_atl (hxf := h1) ue Σ kn k cmd target md = mvp_container_capb_atl (hxf := h0) ue Σ kn k cmd target md.
+Proof.
+  rewrite /mvp_container_capb_atl. cbv zeta.
+  rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite mvp_beta_alt_rx. change (@mvp_wx h1) with (@mvp_wx h0).
+  rewrite mvp_args_capb_rx. reflexivity.
+Qed.
+
+Lemma mvp_container_capb_rx Σ kn k cmd target md :
+  mvp_container_capb (hxf := h1) Σ kn k cmd target md = mvp_container_capb (hxf := h0) Σ kn k cmd target md.
+Proof. rewrite /mvp_container_capb !mvp_container_capb_atl_rx. reflexivity. Qed.
+
+Lemma mvp_key_ue_rx Σ kn k cmd target md :
+  mvp_key_ue (hxf := h1) Σ kn k cmd target md = mvp_key_ue (hxf := h0) Σ kn k cmd target md.
+Proof. rewrite /mvp_key_ue mvp_container_capb_atl_rx. reflexivity. Qed.
+
+Lemma mvp_copy_capb_rx Σ kn target md :
+  mvp_copy_capb (hxf := h0) Σ kn target md = true -> mvp_copy_capb (hxf := h1) Σ kn target md = true.
+Proof.
+  rewrite /mvp_copy_capb.
+  rewrite (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite mvp_copies_recb_rx.
+  rewrite (mvp_caps_closedb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  move=> /andP [/andP [hk ->] ->]. rewrite andb_true_r andb_true_r.
+  apply forallb_forall. intros k hin. move: (proj1 (forallb_forall _ _) hk k hin).
+  destruct (mvp_container Σ k) as [cmd|]; [|exact id]. rewrite mvp_container_capb_rx. exact id.
+Qed.
+
+Lemma mvp_s2_keys_okb_rx Σ kn target md :
+  mvp_s2_keys_okb (hxf := h1) Σ kn target md = mvp_s2_keys_okb (hxf := h0) Σ kn target md.
+Proof. by rewrite (mvp_s2_keys_okb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). Qed.
+
+Lemma mvp_tbl_fok_rx Σ target md kn :
+  mvp_tbl_fok (hxf := h1) Σ target md kn = mvp_tbl_fok (hxf := h0) Σ target md kn.
+Proof. rewrite /mvp_tbl_fok (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+End RxMono.

@@ -17,8 +17,15 @@
       live gate, refused by the frozen run 44 gate [mvp_env_okb_n_r45a];
     - A0 [A := nat]: accepted by both (the old comparison succeeds);
     - refused neighbours: N1 [A := cva_listalias] (a constant with body
-      [list nat]), N2 [A := cva_natax] (a constant without body), N3
-      [A := cva_natalias1 : Type1] (the field sort differs).
+      [list nat]), N2 [A := cva_natax] (a constant without body);
+    - N3 [A := cva_natalias1 : Type1]: refused by the frozen gate.  Up to
+      run 46 the live gate refused it too, and only because of the result
+      index [S n], whose instance check ran at the gate oracle (which
+      does not unfold [cva_natalias1], declared at another sort); since
+      run 47 that check reads the late oracle (seventeenth switch
+      [mvp_rx], see [ModelNestedRxTests.v]) and the live gate accepts N3.
+      The expected value of N3 changed from [(false, false)] to
+      [(true, false)] in run 47 for that reason.
 
     The environment has a lifted type ([ubox] of run 30), which the late
     alternatives of the gate ask for ([mvp_s2_preb]).  One statement,
@@ -52,8 +59,8 @@ Module ModelNestedCvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Definition r45_V md := (E.mvp_env_okb_n (orc := up_orc) [] (r45_E md), E.mvp_env_okb_n_r45a (orc := up_orc) [] (r45_E md)).
   Example r45_late_cv :
     map r45_V [r45_A1; r45_A0; r45_N1; r45_N2; r45_N3] =
-    [(true, false); (true, true); (false, false); (false, false); (false, false)].
-  Proof. vm_cast_no_check (@eq_refl _ [(true, false); (true, true); (false, false); (false, false); (false, false)]). Qed.
+    [(true, false); (true, true); (false, false); (false, false); (true, false)].
+  Proof. vm_cast_no_check (@eq_refl _ [(true, false); (true, true); (false, false); (false, false); (true, false)]). Qed.
 
   (** ** Steps (c) and (b): the late oracle [mvp_cv_d2] of [NestedMvpConvD.v]
 
