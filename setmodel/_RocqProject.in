@@ -313,6 +313,7 @@ theories/NestedMvpCompileTests.v
 theories/NestedMvpShare.v
 theories/FreshNameInvariance.v
 theories/NestedMvpTarget.v
+theories/NestedMvpLamUp.v
 theories/NestedMvpShareChecks.v
 theories/NestedMvpTyping.v
 theories/NestedMvpInfer.v
@@ -341,6 +342,7 @@ theories/NestedMvpCvLead.v
 theories/NestedMvpXOracle.v
 theories/NestedMvpXOracleTyp.v
 theories/NestedMvpUpInd.v
+theories/NestedMvpUpIndA.v
 theories/NestedMvpNorm.v
 theories/NestedMvpInferX.v
 theories/NestedMvpInferXTests.v
@@ -376,6 +378,7 @@ theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
 theories/ModelNestedOpenKeyTests.v
 theories/ModelNestedUpIndTests.v
+theories/ModelNestedUpIndATests.v
 theories/ModelNestedUxTests.v
 theories/ModelNestedPassTests.v
 theories/ModelNestedCvTests.v

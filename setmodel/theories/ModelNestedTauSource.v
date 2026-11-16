@@ -21,7 +21,7 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelS
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
 From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpInferX.
-From MetaRocq.SetModel Require NestedMvpConv NestedMvpConvD NestedMvpCvLead.
+From MetaRocq.SetModel Require NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpLamUp.
 From MetaRocq.PCUIC Require PCUICWfUniverses PCUICWeakeningTyp.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts PCUICWeakeningEnv.
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
@@ -1879,6 +1879,26 @@ Proof.
  cbn [decl_type] in ht. rewrite (PCUICUnivSubst.closedu_subst_instance ui _ hc0) in ht.
  have h' := tau_lamn_leaf (orc := orc) (cf := cf) Σt tg mt φ ue #|capsk| j _ rs hb.
  rw tau_target_npars in h'. rewrite ex ht. exact h'.
+Qed.
+
+(** Run 48 (route G): a lambda over a lifted reference to an indexed copy
+    ([mvp_lamupc_arg_mb] of NestedMvpLamUp.v) is the telescope form with
+    one binder: a [tau_lamn_lam] step over the lift chain
+    ([tau_lamn_upc]) over a leaf read in the compiled target.  No new
+    semantic class.  Not yet read by [tau_arg_of_capb]. *)
+Lemma tau_lamn_of_lamupc ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui a p :
+  NestedMvpLamUp.mvp_lamupc_arg_mb ue rest tg md kn capsk ui a p = true ->
+  tau_lamn Σt tg mt φ ue #|capsk| a (subst_instance ui p.(decl_type)).
+Proof.
+ intros h.
+ destruct (NestedMvpLamUp.mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ h) as (na & na' & sA & b & c & j & bd & A & rs & body & -> & ep & _ & hu & hrel & hcu & hfree & hca & hck & hr & hj & hb & eb & _).
+ rewrite ep. apply tau_lamn_lam.
+ - exact (tau_free_of_check ue hue _ _ hck hfree).
+ - by destruct b.
+ - left. by eexists.
+ - apply (tau_lamn_upc ue _ body b c _ hu). subst c.
+   have h' := tau_lamn_leaf (orc := orc) (cf := cf) Σt tg mt φ ue (S #|capsk|) j _ rs hb.
+   rw tau_target_npars in h'. exact h'.
 Qed.
 
 Lemma tau_arg_of_capb ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui a p :

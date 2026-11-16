@@ -22,7 +22,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
-  NestedMvpXOracle NestedMvpXOracleTyp.
+  NestedMvpXOracle NestedMvpXOracleTyp NestedMvpLamUp.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.
@@ -2919,6 +2919,22 @@ Proof.
     exact (mvp_beta_okb_xok_mono _ _ _ _ (fun x A => mvp_beta_xokw_noapp X doms x A ea) _ hok).
 Qed.
 
+(** Run 48 (route G): the β-reduct of a field accepted by
+    [mvp_beta_lcupb] (NestedMvpLamUp.v) types at the source of the
+    innermost lift of the lambda body, in the form the field typing below
+    expects for a lifted β-field.  Not yet read by [mvp_beta_alt]. *)
+Lemma copy_beta_lcup_typed_w {aok : term -> bool} (wfΣt : wf Σt.1) X Ξ doms s0 t' :
+  mvp_beta_lcupb ue D target md kn caps #|Ξ| X s0 = true ->
+  mvp_beta_okb aok (mvp_beta_xokw ue D doms X) doms X = true ->
+  mvp_beta target X = Some t' ->
+  (forall i A, nth_error doms i = Some A -> closedn 0 A -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- tRel i : A) ->
+  wf_local Σt (md.(ind_params) ,,, (Ξ ++ Γc)) ->
+  Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- t' : tSort (match mvp_beta_src target X with Some b => b | None => s0 end).
+Proof.
+  intros hc hok hb hinv hw. destruct (mvp_beta_lcupb_inv _ _ _ _ _ _ _ _ _ hc) as (b & -> & _ & hr).
+  exact (copy_beta_redlc_typed_w wfΣt X Ξ doms b t' hr hok hb hinv hw).
+Qed.
+
 Lemma copy_args_all (h11 : mvp_args_r11_capb ue D target md kn caps k cmd = true) :
   All2 (fun a p => mvp_arg_capb ue D target md kn caps ui a p = true × is_assumption p) (List.rev k.2) cmd.(ind_params).
 Proof.
@@ -3142,6 +3158,51 @@ Proof.
   split; [by rw ep /= hca|].
   rw ep. eapply type_Conv.
   + eapply type_Lambda; [exact (hlA na eq_refl)|exact (hsb na eq_refl)|exact hI].
+  + exact (hP na' hrel).
+  + apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := wfΣt)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
+    constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
+Qed.
+
+(** Run 48 (route G): a lambda over a lifted reference to an indexed copy
+    ([mvp_lamupc_arg_mb] of NestedMvpLamUp.v).  The stripped reference
+    types under the binder at the innermost lift source, the sort of the
+    copy, as in [copy_arg_tgt_r14_g]; the lift chain then types by
+    [copy_upc_typed] at the codomain sort of the lambda.  Not yet read by
+    the dispatcher. *)
+Lemma copy_arg_tgt_lamupc (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_lamupc_arg_mb ue D target md kn caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hp hlc.
+  destruct (mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ hlc) as (na & na' & sA & b & c & j & bd & A & rs & body & -> & ep & _ & hu & hrel & hcu & hfree & hca & hck & hr & hj & hb & eb & hri & _).
+  have hA0 : Σ ;;; [] |- A : tSort sA.
+  { exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] A _ hck localenv_nil (mvp_ufreeb_wf Σ ue A hue hfree)). }
+  have [hfA _] := typing_fixed Σ _ _ _ sw wfΣ0 hA0 mvp_swap_fixes.
+  have hAs : Σs ;;; md.(ind_params) ,,, Γc |- A : tSort sA := copy_closed_src _ _ _ hA0 hca eq_refl copy_caps_src.
+  have hAt : Σt ;;; md.(ind_params) ,,, Γc |- A : tSort sA.
+  { have h := mvp_typing_swap _ _ _ hAs. rw mvp_params_app copy_caps_fixed hfA in h. exact h. }
+  have hwb : wf_sort Σ b by exact (hp.2.2 _ _ _ _ _ ep).
+  have hw : wf_local Σt (md.(ind_params) ,,, Γc) := copy_caps_wf_tgt wfΣt _ mvp_params_wf_target.
+  have hlA : forall nb : aname, nb.(binder_relevance) = na.(binder_relevance) -> lift_typing typing Σt (md.(ind_params) ,,, Γc) (j_vass_s nb A sA).
+  { intros nb e. split; [exact tt|]. exists sA. split; [exact hAt|]. constructor. split; [reflexivity|exact (eq_trans hr (eq_sym e))]. }
+  have hwA : forall nb : aname, nb.(binder_relevance) = na.(binder_relevance) -> wf_local Σt (md.(ind_params) ,,, (vass nb sA A :: Γc)).
+  { intros nb e. apply localenv_cons_abs; [exact hw|exact (hlA nb e)]. }
+  destruct (copy_upc_typed (md.(ind_params) ,,, (vass na sA A :: Γc)) body b c _ hu hwb) as [hwc hty].
+  have hwb' : wf_sort Σ bd.(ind_sort) by rewrite eb.
+  have ci : ctx_inst (typing Σt) (md.(ind_params) ,,, (vass na sA A :: Γc)) rs
+    (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|vass na sA A :: Γc|)) 0 (List.rev (subst_instance uabs bd.(ind_indices)))).
+  { cbn [length]. rewrite copy_caps_len. change uabs with (mvp_instance md). exact (mvp_rel_inst_check_sound _ _ _ _ (hwA na eq_refl) hri). }
+  have hI := mvp_type_iind (vass na sA A :: Γc) j bd rs hb hwb' (hwA na eq_refl) ci.
+  rw eb in hI. cbn [length] in hI. rw copy_caps_len in hI.
+  have hsb : forall nb : aname, nb.(binder_relevance) = na.(binder_relevance) ->
+    Σt ;;; md.(ind_params) ,,, (vass nb sA A :: Γc) |- tSort b : tSort (Sort.super b).
+  { intros nb e. apply type_Sort; [exact (hwA nb e)|exact hwb]. }
+  have hP : forall nb : aname, nb.(binder_relevance) = na.(binder_relevance) ->
+    Σt ;;; md.(ind_params) ,,, Γc |- tProd nb sA (Sort.super b) A (tSort b) : tSort (Sort.sort_of_product sA (Sort.super b)).
+  { intros nb e. apply type_Prod; [exact (hlA nb e)|exact (hsb nb e)]. }
+  split; [by rw ep /= hca|].
+  rw ep. eapply type_Conv.
+  + eapply type_Lambda; [exact (hlA na eq_refl)|exact (hsb na eq_refl)|exact (hty hI)].
   + exact (hP na' hrel).
   + apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := wfΣt)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
     constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
