@@ -1,5 +1,115 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 42, 2026-11-16: the common blocker of keys 0-3 is NOT a missing argument class -- it is a capture-computation gap (keys 0/2 got zero captures); fixed by a twelfth switch `mvp_li`, COMMITTED as `44bfed645` + `abcf709d2`, run 41 gate frozen as `_r41`, tests; real block: `prod` keys 0/2 argument 0 accepted again, keys 0/2 are left with one failing argument (D2), keys 1/3 with one failing argument conjunct (D1-lambda) and the β-field check; the block is still refused)**
+
+Branch `setmodel-m6`, commits `44bfed645` (code, tests, design) and `abcf709d2` (tests trimmed) on top of `aa9bc54f6`; not pushed. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r42/` (`NOTES.md` = working notes; probes `rb2/`, header `rb2/Hdr42.v.txt`, runner `run.sh`, batch `probes.sh`, timing `timed.sh`/`alltimes.sh`, logs and parsed outputs `logs/`; parser `../r40/parse.py LOG '= ['`).
+
+What was built (design and justification: the "Run 42 design" block just below, written before coding):
+- `NestedMvpIContainer.v`: twelfth flag field `mvp_li : bool` (false in every existing literal; setters copy it), `mvp_li_set`, live instance `mvp_hkcusxwnoplci_on := mvp_li_set true mvp_hkcusxwnoplc_on`, `mvp_px_sound` instances.
+- `NestedMvpCompile.v`, `mvp_inner_caps`, `tUp` arm: on a key mismatch, and when the stripped occurrence has no key, `if mvp_li then mvp_inner_caps Tc g q (mvp_strip_up a) k else None` (was `None`). Explicit `if`; the guard checker accepts the call. `mvp_inner_caps_gen` keeps its statement (the `tUp` case uses the `mvp_strip_up` induction hypothesis of `mvp_occ_ind_u` and the existing `hU`). Nothing else in the compiler changed: no new argument class, no τ or typing lemma touched (Target, CtorTyping, TauSource unchanged as text).
+- Switch-off equality: every pre-existing record has `mvp_li := false`, where the arm reduces to the run 41 text; compiled texts and gate values of every input accepted in run 41 are unchanged, and the new alternatives are tried LAST.
+- `NestedMvpOxMono.v` (Section KXR) and `ModelNestedEnv.v` (Section GateKXR, `mvp_caps_fn_kx`, `mvp_counts_okb_kxr`, `mvp_nested_okb_kxr`, `mvp_nested_okb_of_cap_xx`, `nested_block_step_cap`): a ninth equation `eli` (mechanical).
+- `ModelNestedEnv.v`: arms `mvp_nested_fpli_okb`/`genv_fpli_step` and `mvp_nested_frli_okb`/`genv_frli_step` at `mvp_hkcusxwnoplci_on`; the run 41 gate frozen as `mvp_env_okb_n_r41`/`genv_checked_n_r41` with `mvp_env_okb_n_of_r41` and `genv_checked_n_r41_eq`; the r39 links renamed `mvp_env_okb_n_r41_of_r39`/`genv_checked_n_r41_r39_eq`, the composed `mvp_env_okb_n_of_r39`/`genv_checked_n_r39_eq` (and older) keep their names; `nested_env_model_n` has the three new cases.
+- `ModelNestedUxTests.v` (pairs = (live gate, frozen run 41 gate), environment `r42_env` = run 41 one + `cbox (x : Up nat) (A : Type1) : Type1` of run 32): `r42_li_caps_accepted`: `node (n : Up nat) (c : up_pair2 (Up_{Type1,Type2} (up_pair (Up nat) (cbox n (Up U)))))` = (true, false), and the control with the key directly below the lift, `up_pair2 (Up (cbox n (Up U)))`, = (true, true); `r42_li_caps_neighbours_refused`: inner argument not a key (`cbox n (U -> U)`) and inner copy with a capture-lifted sort (`xbox`, D1) = (false, false). Scratch grid (not in the file, `r42/exp/`): key twice / key first in `up_pair`, key below itself: (true, false); `Up_{Type2,Type2}` and `Up_{Set,Type2}` lifts, capture `n : Set` annotated Type1: (false, false).
+
+Restrictions (documented in the code comment of `mvp_inner_caps`): none added; the run 37/38 restriction "inner occurrences nested under a lifted one contribute no captures" is LIFTED at `mvp_li` for the `tUp` arm. The lambda arm of `mvp_inner_caps` is still non-recursive (unchanged).
+
+Verification:
+- full tree green in place (`make -f Makefile.rocq -j28` under `timeout`, 5 builds, last `r42/logs/mk5.log`); no `Admitted`/`admit`/`Axiom`/`Parameter`/fuel added; `NestedEnvConsistency.v` and `ModelNestedEnvTests.v` unchanged;
+- Print Assumptions (`r42/verify/PA10.v`) byte-identical (`cmp`) to `r30/verify/PA10.out`;
+- nothing pushed.
+
+Timings (alone, `-o` to scratch, seconds; `r42/logs/alltimes_a.out`, UxTests/PassTests re-timed after the trim):
+
+| File | run 42 | run 41 |
+|---|---|---|
+| ModelNestedEnv | 35.4 | 34.9 |
+| ModelNestedEnvTests | 115.8 | 116.3 |
+| NestedMvpElabTests | 68.2 | 68.0 |
+| NestedMvpReannotTests | 48.7 | 48.8 |
+| NestedMvpTarget | 33.6 | 33.4 |
+| ModelNestedUxTests | 30.3 | 28.6 |
+| NestedMvpCtorTyping | 24.6 | 24.2 |
+| ModelNestedPassTests | 17.2 | 16.9 |
+| ModelNestedTauSource | 16.7 | 16.8 |
+| ModelNestedZetaTests | 12.0 | 11.8 |
+| NestedMvpCompile | 11.7 | 11.6 |
+| NestedMvpOxMono | 5.8 | 5.8 |
+
+Every file within 3% except ModelNestedUxTests (+5.9%, inside the 10% limit): the two new examples are 8 gate evaluations, 0.62 s and 0.65 s (`Qed`); the first version (22 evaluations) cost +17% and was trimmed. Largest sentence: Env 2.27 s, Compile 1.96 s, OxMono 1.23 s. Evaluating the neighbours with the live gate only (the frozen refusal follows from `mvp_env_okb_n_of_r41`) would save about 0.3 s more.
+
+Real block (`typing`, probes `r42/rb2`, one conjunct per probe, 12 parallel, instance `mvp_hkcusxwnoplci_on`; vm time in seconds, run 41 in brackets):
+
+| Probe | Result | Time |
+|---|---|---|
+| ZC0, ZC1, ZC2 (shape, block, params) | true | 13 |
+| ZC3 `mvp_fields_okb` | false | 13 |
+| ZC4 `mvp_copies_validb_sh` | false | 160.8 [159.6] |
+| ZC4a `mvp_caps_okb_sh` | true | 160.7 |
+| ZC5 `mvp_order_capb` | false | 35 |
+| ZC6 `mvp_copy_sorts_okb` | true | 20 |
+| ZC7 `mvp_copy_capb_sh` | false | 170.9 [168.6] |
+| ZC7b, ZC7c, ZC8 | true | 155, 20, 33 |
+| ZC9 `mvp_indexed_capb` | false | 14 |
+| ZC10, ZC11 | true | 21, 13 |
+| ZG `mvp_nested_cap_okb` | false | 233.2 [232.2] |
+| ZL2L (`frli` arm) | false | 585.1 [579.2] |
+| ZL3L (`fpli` arm) | false | 86.0 [85.7] |
+
+The conjunct table is unchanged from run 41 (same true/false, same times), and so is the per-key table ZKP (`[closedu; args; rec fields; rec sorts; lead; indices; beta key]`: all true for keys 4, 6, 7, 8 only; `args` false for 0-3, 5, 9-13; `beta key` false for 1, 3, 13, 14; `lead` false for 5): every key that failed still has one failing argument. What changed is per argument (ZKD = dependent-aware walk at the live instance, `r42/logs/ZKD.parsed`; the 4 gate bits `[is_assumption; mvp_dtype_wb; mvp_ddeps_okb; mvp_arg_capb]` are `[T;T;T;F]` on every failing argument, `mvp_cap_tel_wb` true for every key):
+
+| Key | Container | Captures (r41 -> r42) | Failing argument (run 42) | Cause |
+|---|---|---|---|---|
+| 0 | `prod` | 0 -> 6 | arg 1 `Box (and (option_default ..) ..)` only (arg 0 `Up(Up(typing ..))` now ACCEPTED) | D2 (two conversions, run 35) |
+| 1 | `sigT` | 5 | arg 1 `λ t. copy_0 #7..#0` | D1-lambda: 18/19 conjuncts of `mvp_lamccopyref_arg_mb` true, only `bd.(ind_sort) == b` false; `mvp_beta_key_okb` also false, as in run 41 (not traced) |
+| 2 | `prod` | 0 -> 7 | arg 1 `Box ..` only (arg 0 ACCEPTED) | D2 |
+| 3 | `sigT` | 6 | arg 1 `λ t. copy_2 #8..#0` | D1-lambda, same single conjunct; `mvp_beta_key_okb` false, as in run 41 |
+| 4, 6, 7, 8 | `prod`, `prod`, `prod`, `ctx_inst` | 3, 5, 6, 2 | none | pass (ZKP all true) |
+| 5 | `All_local_env` | 1 | arg 0 `λ Γ. UpA(lift_typing0 (λ t T. Up(typing ..)))` | block under a constant (see below) |
+| 9 | `case_side_conditions` | 8 | arg 1 `λ Σ Γ. Up(All_local_env (..) Γ)` | two-lambda over a lifted inner occurrence of key 5 |
+| 10 | `case_branch_typing` | 8 | arg 1 (same as key 9), arg 2 `λ Σ Γ t T. Up(typing #13 #12 #3..#0)` | see below |
+| 11, 12 | `All` | 2, 3 | arg 1 `λ d. Up(Up(prod .. (sigT ..)))` | lambda over a lift (M1) |
+| 13 | `All` | 2 | arg 1 `λ o. copy #4..#0` | D1-lambda + 4 domain/sort conjuncts (`PCUICFixObligation.77` vs `All_Forall.83`, `Up(fix_obligation)`); `mvp_beta_key_okb` false, as in run 41 |
+| 14 | `primitive_typing_hyps` | 2 | none (`mvp_beta_key_okb` false, as in run 41) | not looked at |
+
+Keys 5, 9, 10 diagnosed (`r42/rb2/ZD4`, parsed `r42/logs/ZD4.parsed`; a conjunct-by-conjunct trace of `mvp_clamn_mb`):
+- key 5 argument 0, against `Π context. Π judgment. Type`: the outer lambda passes all 13 conjuncts; then the body is `UpA (lift_typing0 (λ t T. Up(typing ..)))`, an arity lift of a CONSTANT applied to the block, against a product: no arm. `lift_typing0 P := lift_sorting (UpA P) (λ t s. Up(P t (tSort s)))` and `lift_sorting c s := fun j => option_default (fun tm => c tm (j_typ j)) (j_term j) unit × ∑ s', s (j_typ j) s' × Box ..` (common/theories/EnvironmentTyping.v:364). After δβ the block sits in the branch of a `match` (`option_default`) stuck on the variable `j_term j`. This is not a container-argument shape: it needs δ-unfolding by the generator AND occurrences below a stuck match (a model capability), or a different encoding (a specialised copy of `All_local_env` whose constructor fields are normalised per `j_vass`/`j_vdef`, which is exactly what produced the `prod (..) (sigT ..)` fields of keys 0-3). Not reachable by a gate class.
+- keys 9/10 argument 1: an inner occurrence of key 5 below TWO lambdas and a lift (M1 generalised to a telescope); depends on key 5.
+- key 10 argument 2 has the `mvp_clamn_mb` shape (lambda telescope over a lifted original-body reference at the lambda variables). The leaf row (9 conjuncts, monomorphic index check included), the lift row and lambdas 3 and 4 are all true. False: lambda 1 `mvp_tele_okb B sS` and `mvp_tele_okb T' sS` (the rest of the telescope must be closed, `mvp_ufreeb`, and checked by the MONOMORPHIC checker: it mentions `list (context_decl ..)` at universe levels); lambda 2 `A' == A` (the lambda domain is the constant `context`, the parameter domain its unfolding `list (context_decl term)`: a δ-conversion, D2 family). So key 10 argument 2 needs the telescope check widened to polymorphic domains (as `clamn_leaf_w` did for the leaf) plus a domain comparison up to conversion.
+
+Verified vs inferred. Verified by `vm_compute` on the real block: everything in the two tables, the capture counts, the conjunct traces, the copy/lambda sorts of keys 1/3 (`Type@{ET.513, ET.520}` vs the capture-lifted `Type@{0, BA.191, .., ET.513, ET.520, Universes.2081, ..}`). Inferred: that the `Box ..` refusals of keys 0/2 are exactly the two D2 conversions of run 35 (the argument text is the same as in run 35 and all classes refuse; the conversions were not re-traced); the key 5 normal form (read from the two constant bodies, not computed); that key 14 is unchanged; why `mvp_beta_key_okb` is false on keys 1, 3, 13, 14 was not traced in this run (it was already false in run 41).
+
+Side observation (pre-existing since the run 35/36 gate, not caused by run 42): a capture `n : nat` annotated at sort Set, passed where `cbox` expects `x : Up nat`, is ACCEPTED (live, r41, r39, r36: true; r34, r31: false) through the open-argument class (`mvp_open_arg_ib`: the certified checker `mvp_check_cvi .. mvp_copy_cv` accepts `n : nat` at type `Up nat`). The older "wrong capture type" neighbours are refused only because they annotate `nat` at sort Type1. Either this is intended (cumulativity `nat <= Up nat` in the checker) or it should be looked at; it was not investigated further.
+
+Decisions needed (nothing below was implemented):
+1. D1-lambda (keys 1/3, 13): the copy sort is the capture-lifted sort, strictly above the codomain sort the container instance expects. Options: (a) generator re-instantiates the container (`sigT@{_, v}`) at the capture-lifted universe, so that the plain class applies (`All` then needs the same); (b) M1 `λ t. Up^m copy` is of no use here (the lift would have to go DOWN); (c) a model change giving a copy the uncapture-lifted sort when its captures are parameters of the lambda (the run 30 D1 discussion).
+2. D2 (keys 0/2 argument 1, key 10 argument 2 lambda 2): conversion in argument checks (`option` at two instances, `t` vs `t_ (Up (Up t))`, `context` vs `list (context_decl term)`).
+3. Key 5 (and 9, 10 argument 1 through it): generator-side specialisation of `All_local_env (lift_typing0 typing)` versus a model of occurrences below a stuck match.
+4. Key 10 argument 2: widen `mvp_tele_okb` to polymorphic telescopes (an additive class in the style of `mvp_clam0_ib`; plausible with `clamn_lam` generalised, not attempted: `clamn_lam` itself asks for the monomorphic check, so `mvp_clamn_spec` would need a new constructor and `copy_clamn_src`/`tau_lamn_of_spec` a new case).
+5. The side observation above.
+
+### Run 42 design (written before coding): what blocks keys 0-3, and what is implemented
+
+Probes: `r42/rb2/ZD1` (number of bodies, captures per key, arguments printed with the body index, all field occurrences), `ZD2` (capture fix emulated by patching the capture table), `ZD3` (capture fix emulated by a probe-local copy of `mvp_inner_caps`, arguments walked with the dependent parameter instantiated as the gate does, the 19 conjuncts of `mvp_lamccopyref_arg_mb` printed one by one). Parsed outputs: `r42/logs/ZD1.parsed`, `ZD2.parsed`, `ZD3.parsed`.
+
+**The brief's premise is wrong on two points (measured, not inferred).**
+1. The real block has ONE original body (`typing`, 2 parameters, 4 indices); `msh_mt` has 16 bodies (keys 0..14). The sigT argument `λ t. [target #7..#0]` (keys 1/3 argument 1) is `λ t : Sort.t. tInd (target, 1) ..` for key 1 and `(target, 3)` for key 3: a lambda over a COPY reference (the copy of the inner `prod`, keys 0 and 2) with the sigT captures plus the lambda variable. The existing class is `mvp_lamccopyref_arg_mb`. The run 40 statement "#3 is an ORIGINAL body" was a misreading of the printer (`sk` does not print the body index).
+2. Only the `prod` argument 0 (`Up(Up(typing #7 #6 #5 #4 (j_typ ..) <term.3 #0>))`, keys 0/2) is an original-body reference at instantiated indices, and the existing S2 index leaf (`mvp_s2_arg_mb`, i.e. `mvp_clam0_wb` with its `tUp` arm and the index leaf `mvp_clam0_ib`, run 35) ACCEPTS it as soon as the key has its captures. No new argument class is needed for any of the four arguments.
+
+**Root cause of the run 41 refusals of keys 0-3 (all four).** Keys 0 and 2 have ZERO captures in run 41 (6 and 7 in run 35). Since run 39 the generator mask is `[true;true]`, so the fields are `prod Up(Up unit) Up([sigT t (λ t. [prod Up(Up(typing ..)) [Box ..]])])` (`type_Prod` 7, `type_Lambda` 8, `type_App` 9: key 0; `type_LetIn` 9: key 2): the `sigT` occurrence sits under a lift, and the `tUp` arm of `mvp_inner_caps` (NestedMvpCompile.v) is not recursive -- on a key mismatch it answers `None` instead of searching the stripped occurrence. The inner `prod` under `sigT`'s lambda is never visited, `mvp_key_caps` falls back to `[]`, the copy of key 0 has no capture parameter while every reference passes six, and every class refuses on keys 0-3. This is the run 37/38 documented restriction ("inner occurrences nested under a lifted one contribute no captures; such a block is refused, never wrongly accepted").
+
+**With the capture fix emulated (ZD3, dependent-aware walk):**
+- keys 0/2: 6/7 captures; argument 0 accepted; argument 1 `Box (and ..)` refused = the two D2 conversions of run 35 (out of scope);
+- keys 1/3: argument 1: 18 of the 19 conjuncts of `mvp_lamccopyref_arg_mb` true (`A' == A` included once the dependent parameter is instantiated); the only false one is `bd.(ind_sort) == b`: the lambda codomain is `Type@{ET.513, ET.520}` (the sort of `prod` at its instance, which is the second universe of `sigT`), the copy has the capture-lifted sort `Type@{0, BA.191, .., ET.513, ET.520, Universes.2081, ..}`. This is D1 in its "lambda" form (already listed in the run 30 table, handoff "D1 is wider than the four fields"), not a missing class: the copy sort is strictly ABOVE the sort the container expects, no lift can bridge it; it needs either the generator to instantiate `sigT` at the capture-lifted universe (then M1, `λ t. Up^m copy`, or the plain class at the larger instance), or a model decision on capture-lifted copy sorts. Out of scope here;
+- key 13 (`All (λ fix_obligation. copy)`): same conjunct, plus the four `sA/sS/A/b` conjuncts (lambda at `PCUICFixObligation.77`, parameter at `All_Forall.83`);
+- other keys unchanged.
+
+**Soundness of the capture fix with the existing lemma families, no model change.** `mvp_inner_caps` is unfolded in exactly two places: `mvp_inner_caps_gen` (Compile; all the "captures are nil" lemmas `_nc`, `_nocc`, `_simple`, `_s2`, `_r9` go through it) and the KXR rewriting lemma of NestedMvpOxMono.v. No typing or τ lemma looks inside it: the captures of an inner occurrence are validated by the copy-reference classes against the indices of the copy body (`mvp_ccap_typeb`, `mvp_lccap_typeb`, `mvp_rel_inst_check`) and by `mvp_caps_okb` for field occurrences, whatever function proposed them. `mvp_occ_ind_u` already provides the induction hypothesis on `mvp_strip_up a`, and the `hU` hypothesis of `_gen` already gives `P q (mvp_strip_up a)`, so `_gen` keeps its statement. The guard checker accepts the recursive call on `mvp_strip_up a` (tested).
+
+**Why a flag.** `mvp_first_some` takes the FIRST inner occurrence of the key; a recursive `tUp` arm can answer earlier than today for a key that today gets its captures from a later argument, and binder NAMES of the copy could then differ for an input accepted today. So the recursion is behind a twelfth flag `mvp_li` (false in every existing record: the compiled text of every input accepted today is unchanged by reflexivity of the flag), live gate alternatives at `mvp_hkcusxwnoplci_on := mvp_li_set true mvp_hkcusxwnoplc_on` tried LAST, run 41 gate frozen as `_r41`.
+
+**Implemented in run 42:** the flag, the recursive arm, the gate alternatives and freeze, tests. **Not implemented (reported):** D1-lambda (keys 1/3, 13), D2 (keys 0/2 argument 1).
+
 **RESUME HERE (run 41, 2026-11-16: route (a2) COMMITTED as `7d4e99997` -- lift-copy sort flag `mvp_lc`, live gate alternatives at `mvp_hkcusxwnoplc_on`, run 39 gate frozen as `_r39`, tests; real block: keys 6/7 now pass every per-key and per-argument check; the block is still refused because of the other keys)**
 
 Branch `setmodel-m6`, code commit `7d4e99997` on top of `6178217ca`. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r41/` (probes `rb2/`, runner `run.sh`, timing `timed.sh`, logs `logs/`; parser `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r40/parse.py`).

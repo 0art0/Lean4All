@@ -654,4 +654,47 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
   Example r41_lc_copy_neighbours_refused :
     map r41_V [r41_N1; r41_N2; r41_N3] = [(false, false); (false, false); (false, false)].
   Proof. vm_cast_no_check (@eq_refl _ [(false, false); (false, false); (false, false)]). Qed.
+
+  (** Run 42: captures of a key nested below a lifted inner occurrence of
+      another key.  [cbox (x : Up nat) (A : Type1) : Type1] (run 32) takes
+      a capture [n : Up nat] whose sort is the sort of the container, so
+      its copy keeps the sort [Type1].  The block is
+      [T : Type2 := leaf | node (n : Up nat) (c : up_pair2 (Up_{Type1,Type2}
+      (M n))) with U : Set], where [M n] is a container occurrence that has
+      the key [cbox n (Up U)] among its arguments: A1
+      [up_pair (Up nat) (cbox n (Up U))].  The only occurrence of the inner key
+      [cbox _ (Up U)] is below the lifted occurrence of the key of [M].
+      Behind the twelfth switch [mvp_li] (live alternatives at
+      [mvp_hkcusxwnoplci_on]) [mvp_inner_caps] goes on below the lifted
+      occurrence and finds the capture [n] of the inner key; the frozen
+      run 41 gate gives the inner key no capture, compiles its copy
+      without the index [n] and refuses the reference [cbox_c n].  C1 is a
+      control accepted by both gates: the key directly below the lift.
+      (Few blocks on purpose: each gate evaluation costs about 0.4 s.) *)
+  Definition r42_env := (r32_cbox_name, InductiveDecl r32_cbox_block) :: r41_env.
+  Definition r42_E md := (nm_source, InductiveDecl md) :: r42_env.
+  Definition r42_K n := r32_cbox n (k1_up k1_u).
+  Definition r42_up := tUp Sort.type1 e4_type2.
+  Definition r42_blk (N : term) (sN : Sort.t) (F : term -> term) :=
+    r41_blk e4_type2 [r41_ctor "node" e4_type2 sN N (fun n => r37_occ (F n))].
+  Definition r42_A1 := r42_blk up_nat Sort.type1 (fun n => r42_up (up_pair up_nat (r42_K n))).
+  Definition r42_C1 := r42_blk up_nat Sort.type1 (fun n => r42_up (r42_K n)).
+  (** live gate, frozen run 41 gate *)
+  Definition r42_V md := (E.mvp_env_okb_n (orc := up_orc) [] (r42_E md), E.mvp_env_okb_n_r41 (orc := up_orc) [] (r42_E md)).
+  Example r42_li_caps_accepted :
+    map r42_V [r42_A1; r42_C1] = [(true, false); (true, true)].
+  Proof. vm_cast_no_check (@eq_refl _ [(true, false); (true, true)]). Qed.
+
+  (** Neighbours refused by the live gate (hence by the frozen one,
+      [E.mvp_env_okb_n_of_r41]): N1 the argument of the inner
+      container is not a key ([cbox n (U -> U)]); N2 the inner copy has a
+      capture-lifted sort ([xbox n U] of run 41, [n : Type1]: a direct reference to a
+      copy whose sort is lifted by its captures is not accepted, the
+      "D1" limit that also blocks the [sigT] keys of the real block). *)
+  Definition r42_N1 := r42_blk up_nat Sort.type1 (fun n => r42_up (up_pair up_nat (r32_cbox n r37_bad))).
+  Definition r42_N2 := r41_blk e4_type3 [r41_ctor "node" e4_type3 e4_type2 r41_ty1
+    (fun n => r41_p3 (tUp e4_type2 e4_type3 (r37_occ (r41_xbox n k1_u))))].
+  Example r42_li_caps_neighbours_refused :
+    map r42_V [r42_N1; r42_N2] = [(false, false); (false, false)].
+  Proof. vm_cast_no_check (@eq_refl _ [(false, false); (false, false)]). Qed.
 End ModelNestedUxTests.

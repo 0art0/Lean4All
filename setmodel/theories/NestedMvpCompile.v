@@ -2927,7 +2927,10 @@ Fixpoint mvp_first_some {A} (l : list (option A)) : option A :=
 (** Run 10 stage 2: the captures of a key met only below a field, at an
     inner occurrence: the first inner occurrence of the key, in the order
     of the traversal, gives them (an inner occurrence reached through a
-    lambda captures nothing). *)
+    lambda captures nothing).  Run 42: at [mvp_li] the search goes on
+    below a lifted inner occurrence of another key (the [tUp] arm recurses
+    into the stripped occurrence, as the unlifted arm does); at [mvp_li =
+    false] the function is the run 41 one. *)
 Fixpoint mvp_inner_caps (Tc : context) (g q : nat) (t : term) (k : mvp_key) {struct t} : option (list nested_binder) :=
   match t with
   | tInd ind u args =>
@@ -2951,8 +2954,9 @@ Fixpoint mvp_inner_caps (Tc : context) (g q : nat) (t : term) (k : mvp_key) {str
             if mvp_lsw then
               if mvp_inner_occ_h Σ kn (mvp_strip_up a) then
                 match mvp_occurrence g q (mvp_strip_up a) with
-                | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc q (mvp_occ_captures q (mvp_strip_up a))) else None
-                | None => None
+                | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc q (mvp_occ_captures q (mvp_strip_up a)))
+                                 else if mvp_li then mvp_inner_caps Tc g q (mvp_strip_up a) k else None
+                | None => if mvp_li then mvp_inner_caps Tc g q (mvp_strip_up a) k else None
                 end
               else None
             else None
@@ -3029,8 +3033,9 @@ Proof.
             if mvp_lsw then
               if mvp_inner_occ_h Σ kn (mvp_strip_up a) then
                 match mvp_occurrence g q (mvp_strip_up a) with
-                | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc q (mvp_occ_captures q (mvp_strip_up a))) else None
-                | None => None
+                | Some (_, k') => if k == k' then Some (mvp_cap_binders Tc q (mvp_occ_captures q (mvp_strip_up a)))
+                                 else if mvp_li then mvp_inner_caps Tc g q (mvp_strip_up a) k else None
+                | None => if mvp_li then mvp_inner_caps Tc g q (mvp_strip_up a) k else None
                 end
               else None
             else None
@@ -3048,9 +3053,10 @@ Proof.
              destruct (mvp_inner_occ_h Σ kn (mvp_strip_up (tUp s s' b))) eqn:eu; [|left; reflexivity];
              have hu : mvp_up_occ_h Σ kn (tUp s s' b) = true by rewrite /mvp_up_occ_h el /= eu
            end.
-           destruct (hU _ _ _ _ _ hnc ha hu) as [hn _].
-           destruct (mvp_occurrence g q (mvp_strip_up _)) as [[? k']|]; [|left; reflexivity].
-           destruct (k == k'); [|left; reflexivity].
+           destruct (hU _ _ _ _ _ hnc ha hu) as [hn hncu].
+           destruct (mvp_occurrence g q (mvp_strip_up _)) as [[? k']|];
+             [|destruct mvp_li; [exact (IHu _ hncu)|left; reflexivity]].
+           destruct (k == k'); [|destruct mvp_li; [exact (IHu _ hncu)|left; reflexivity]].
            destruct (mvp_occ_captures q (mvp_strip_up _)); [right; reflexivity|discriminate hn]. }
       destruct (_ && _) eqn:el; [|left; reflexivity]. move/andP: el => [el1 el2].
       have hn := hL _ _ _ _ _ hnc ha el1 _ _ _ _ _ _ eq_refl el2.
