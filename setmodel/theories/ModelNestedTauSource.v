@@ -2151,6 +2151,16 @@ Proof. induction a; cbn [mvp_strip_up nested_map_names]; try reflexivity. exact 
 Lemma tau_interp_rewrap0 gg vv EE x r : interp gg vv EE (mvp_rewrap 0 x r) ≡ interp gg vv EE r.
 Proof. induction x; cbn [mvp_rewrap]; try reflexivity. exact IHx. Qed.
 
+(** Run 41: the lift source chosen by [mvp_lcs] is transparent too. *)
+Lemma tau_interp_resrc gg vv EE c x : interp gg vv EE (mvp_resrc c x) ≡ interp gg vv EE x.
+Proof.
+  induction x; cbn [mvp_resrc]; try reflexivity.
+  match goal with |- context [mvp_noup ?b] => destruct (mvp_noup b) end; [reflexivity|exact IHx].
+Qed.
+
+Lemma tau_interp_lcs gg vv EE Σ0 kn0 tg0 md0 lc0 m t x : interp gg vv EE (mvp_lcs Σ0 kn0 tg0 md0 lc0 m t x) ≡ interp gg vv EE x.
+Proof. rewrite /mvp_lcs. destruct lc0; [|reflexivity]. destruct mvp_lc_sort; [exact (tau_interp_resrc _ _ _ _ _)|reflexivity]. Qed.
+
 Lemma tau_noccur_strip k n0 a : noccur_between k n0 (mvp_strip_up a) = noccur_between k n0 a.
 Proof. induction a; cbn [mvp_strip_up noccur_between]; try reflexivity. exact IHa. Qed.
 
@@ -2242,9 +2252,10 @@ Proof.
         B = nested_map_names (mvp_rename kn tg) (mvp_abstract (mvp_occ_captures rest q (tInd ind0 u args)) q A))).
   { intros -> ->. split; [reflexivity|]. intros [|pp] B0' hp'; discriminate. }
   move: hp. rewrite /mvp_arg_c einn. cbv beta iota. rewrite ho0k.
-  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & _ & hio37)|[(-> & _ & hcn1 & na & sA & sS & A & B & ->)|(-> & et3 & hU)]];
+  destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & _ & hio37)|[(-> & hli1 & hcn1 & na & sA & sS & A & B & ->)|(-> & et3 & hU)]];
     [rewrite mvp_arg_capb_orb /mvp_arg_r14_capb|rewrite mvp_arg_capb_orb /mvp_arg_r14_capb|].
-  - rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hio37). intros hp.
+  - rewrite mvp_lcs_occ; [exact hio37|reflexivity|].
+    rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hio37). intros hp.
     (* Run 35 (N3): the argument is not an open term, which is free of
        the target *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; exact (tau_open_i_not_copy _ hueg _ mvp_px_ok _ _ _ _ _ _ _ hp eq_refl)].
@@ -2278,6 +2289,7 @@ Proof.
         left. exists r, c. split; [exact hx|split; [exact hcc|split; [exact (proj1 (Nat.ltb_lt _ _) hr)|]]].
         exact (eqb_eq _ _ hc).
   - destruct (tau_abstract_lam_ind (mvp_occ_captures rest q (tInd ind0 u args)) q na sA sS A B ind1 u1 args1) as (B' & args'' & eab).
+    rewrite mvp_lcs_lam; [exact hli1|].
     rewrite /mvp_arg_old eab. cbn [nested_map_names mvp_rewrap]. intros hp.
     (* Run 35 (N3): nor an open term *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp]; exact (tau_open_i_not_lamcopy _ hueg _ mvp_px_ok _ _ _ _ _ _ _ _ _ _ _ _ hp eq_refl)].
@@ -2326,8 +2338,9 @@ Proof.
        lifted copy reference, accepted only by its own class *)
     intros hp.
     have hnu : mvp_noup a = false by exact (proj1 (proj2 (mvp_up_occ_h_inv _ _ _ hU))).
-    match type of hp with context [mvp_rewrap 0 ?x ?r] =>
-      destruct (tau_rewrap_up x r) as [hnu' hst]; [destruct a; try discriminate hnu; reflexivity|] end.
+    match type of hp with context [mvp_lcs ?a1 ?a2 ?a3 ?a4 ?a5 ?a6 ?a7 (mvp_rewrap 0 ?x ?r)] =>
+      destruct (tau_rewrap_up x r) as [hnu' hst]; [destruct a; try discriminate hnu; reflexivity|];
+      rewrite -(mvp_noup_lcs a1 a2 a3 a4 a5 a6 a7) in hnu'; rewrite -(mvp_strip_up_lcs a1 a2 a3 a4 a5 a6 a7) in hst end.
     cbn [mvp_strip_up] in hst.
     have hJ0 : #|md.(ind_bodies)| <= #|md.(ind_bodies)| + (mvp_base_in rest (mvp_inner_keys rest kn tg md) k' + inductive_ind ind') by lia.
     have hupc3 := tau_capb_upcopy_only _ hueg _ _ _ _ _ _ _ hnu' hst hJ0 hp.
@@ -2423,6 +2436,8 @@ Proof.
   have ho0k : mvp_occ_k rest kn tg md (mvp_inner_keys rest kn tg md) g (n + q) (tInd ind1 u1 args1) = Some (ind1, k')
     by rewrite -mvp_occurrence_k; exact ho0.
   rewrite /mvp_arg_c einn. cbv beta iota. rewrite ho0k.
+  match goal with |- context [mvp_lcs ?a1 ?a2 ?a3 ?a4 ?a5 ?a6 ?a7 ?x] =>
+    refine (SetLogic.trans _ (SetLogic.sym (tau_interp_lcs _ _ _ a1 a2 a3 a4 a5 a6 a7 x))) end.
   destruct (mvp_inner_view_inv _ _ _ _ _ _ einn) as [(-> & ea & h)|[(-> & hli & hcn & na & sA & sS & A & B & ea)|(-> & et3 & hU)]].
   - subst a. cbn [mvp_rewrap].
     have hsa : src_occb kn tg #|md.(ind_bodies)| (tInd ind1 u1 args1)

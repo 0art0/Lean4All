@@ -661,13 +661,23 @@ Proof.
   move=> /andP [/andP [h1 h2] h3]. rewrite h1 h2 /=. apply IH; [exact h3|]. intros M' hM. apply hr. lia.
 Qed.
 
+(** Run 41: replacing the innermost lift source keeps closedness. *)
+Lemma mvp_resrc_closed c x M : closedn M (mvp_resrc c x) = closedn M x.
+Proof.
+  induction x in M |- *; try reflexivity. cbn [mvp_resrc].
+  match goal with |- context [mvp_noup ?b] => destruct (mvp_noup b) end; cbn; [reflexivity|]. auto.
+Qed.
+
+Lemma mvp_lcs_closed lc m t x M : closedn M (mvp_lcs Σ kn target md lc m t x) = closedn M x.
+Proof. rewrite /mvp_lcs. destruct lc; [|reflexivity]. destruct mvp_lc_sort; [exact (mvp_resrc_closed _ _ _)|reflexivity]. Qed.
+
 Lemma mvp_arg_c_closed m g q cs a : closedn (q + m) a -> exists m', closedn m' (mvp_arg_c Σ kn target md g q cs a).
 Proof.
   intros H. have hold : exists m', closedn m' (mvp_arg_old kn target cs q a).
   { eexists. rewrite /mvp_arg_old nested_map_names_closed. apply mvp_abstract_closed. exact H. }
   rewrite /mvp_arg_c. destruct (mvp_inner_view Σ kn q a) as [[n t]|]; [|exact hold].
   destruct (mvp_occ_k Σ kn target md (mvp_inner_keys Σ kn target md) g (n + q) t) as [[ind' k']|]; [|exact hold].
-  destruct hold as [m0 hm0]. exists (m0 + S (n + #|cs| + mvp_npars md)).
+  destruct hold as [m0 hm0]. exists (m0 + S (n + #|cs| + mvp_npars md)). rewrite mvp_lcs_closed.
   apply mvp_rewrap_closed; [eapply closed_upwards; [exact hm0|lia]|].
   intros M' hM. cbn. rewrite forallb_app (mvp_ref_idx_closed _ _ _ M'); [lia|]. rewrite andb_true_r.
   apply forallb_forall. intros x hx.
@@ -3197,11 +3207,15 @@ Proof.
   move: ha. rewrite /mvp_arg_c. destruct (mvp_inner_view D kn q a) as [[n t]|] eqn:ev; [|reflexivity].
   destruct (mvp_occ_k D kn target md (mvp_inner_keys D kn target md) g (n + q) t) as [[ind' k']|]; [|reflexivity].
   destruct (mvp_inner_view_inv _ _ _ _ _ _ ev) as [(-> & -> & hi)|[(-> & hli & _ & na & sA & sS & A & B & ->)|(-> & -> & hu)]].
-  - rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hi). rewrite mvp_arg_okb_copyref; [exact hl|lia|discriminate].
-  - destruct (mvp_rewrap_1_lam _ _ target cs q _ hli) as (na' & sA' & sS' & A' & B' & e). rewrite e.
+  - rewrite mvp_lcs_occ; [exact hi|reflexivity|].
+    rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hi). rewrite mvp_arg_okb_copyref; [exact hl|lia|discriminate].
+  - rewrite mvp_lcs_lam; [exact hli|].
+    destruct (mvp_rewrap_1_lam _ _ target cs q _ hli) as (na' & sA' & sS' & A' & B' & e). rewrite e.
     rewrite mvp_arg_okb_lamcopyref; [exact hl|lia|discriminate].
   - destruct (mvp_rewrap_0_up kn target cs q _ (proj1 (proj2 (mvp_up_occ_h_inv _ _ _ hu)))) as (s0 & s0' & X & e). rewrite e.
-    by rewrite mvp_arg_okb_up.
+    match goal with |- context [mvp_lcs ?a1 ?a2 ?a3 ?a4 ?a5 ?a6 ?a7 (tUp ?z ?z' ?Y)] =>
+      destruct (mvp_lcs_up a1 a2 a3 a4 a5 a6 a7 z z' Y) as (s1 & X1 & e1) end.
+    rewrite e1. by rewrite mvp_arg_okb_up.
 Qed.
 
 Lemma mvp_args_okb_rel_free k cmd : mvp_args_okb k cmd -> forall j, ~ In (tRel j) k.2.

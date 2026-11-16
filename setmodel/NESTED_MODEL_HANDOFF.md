@@ -1,5 +1,91 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 41, 2026-11-16: route (a2) COMMITTED as `7d4e99997` -- lift-copy sort flag `mvp_lc`, live gate alternatives at `mvp_hkcusxwnoplc_on`, run 39 gate frozen as `_r39`, tests; real block: keys 6/7 now pass every per-key and per-argument check; the block is still refused because of the other keys)**
+
+Branch `setmodel-m6`, code commit `7d4e99997` on top of `6178217ca`. Scratch: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r41/` (probes `rb2/`, runner `run.sh`, timing `timed.sh`, logs `logs/`; parser `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r40/parse.py`).
+
+What was built:
+- `NestedMvpIContainer.v`: an eleventh flag field `mvp_lc : bool` (false in every existing literal; setters copy it), with `mvp_lc_set`, `mvp_hkcusxwnoplc_on := mvp_lc_set true mvp_hkcusxwnopl_on`, and `mvp_px_sound` instances.
+- `NestedMvpCompile.v` (Section Compile, before `mvp_add`):
+  - `mvp_resrc c t` replaces the innermost lift source of a `tUp` chain;
+  - `mvp_lsrc_in`/`mvp_lc_tc q t` look up the constructor telescope `Tc` (`rev cstr_args`) of the block whose field `q` holds the lifted occurrence `t`;
+  - `mvp_lc_sort q t os` computes the LOCAL capture sort `mvp_cap_sort (mvp_cap_binders Tc q (mvp_occ_captures q t)) u cmd (b.ind_sort@[u])`. It returns `Some` only when the current lift source `os` is literally `b.ind_sort@[u]` (the run 39 shape);
+  - `mvp_lcs (lc : bool) q t x := if lc then (match mvp_lc_sort .. with Some c => mvp_resrc c x | None => x) else x`.
+  `mvp_occ_k` (3 arms), `mvp_arg_k` and `mvp_arg_c` wrap their result in `mvp_lcs mvp_lc ..`. The flag is passed EXPLICITLY. The first version read `mvp_lc` inside `mvp_lcs`, and that made the ox/px conversions in ModelNestedEnv blow up (85 s instead of 33 s). Shape lemmas: `mvp_lcs_off` (`mvp_lcs false .. x = x`, by reflexivity), `mvp_lcs_noup`, `mvp_strip_up_lcs`, `mvp_noup_lcs`, `mvp_lcs_up`, `mvp_lcs_occ`, `mvp_lcs_lam`; Target `mvp_resrc_closed`, `mvp_lcs_closed`; TauSource `tau_interp_resrc`, `tau_interp_lcs`.
+- Switch-off equality: every pre-existing flag record has `mvp_lc := false`, so `mvp_lcs false .. x` reduces to `x` and compiled texts of every previously accepted input are definitionally unchanged. The frozen gate is unchanged text.
+- `ModelNestedEnv.v`: new arms `mvp_nested_fplc_okb`/`genv_fplc_step` and `mvp_nested_frlc_okb`/`genv_frlc_step` at `mvp_hkcusxwnoplc_on`. The run 39 gate is frozen as `mvp_env_okb_n_r39`/`genv_checked_n_r39` with `mvp_env_okb_n_of_r39` and `genv_checked_n_r39_eq`. The old r36 links are renamed `_r39_of_r36`/`_r39_r36_eq`, and the composed lemmas keep the old names, so the r35..r22 chains are untouched. `nested_env_model_n` has the new cases. KXR/GateKXR lemmas carry an eighth equation `elc`.
+- `ModelNestedUxTests.v`: `r41_lc_copy_accepted` (copy reference lifted from a capture-lifted copy sort: live true, r39 gate false) and `r41_lc_copy_neighbours_refused` (3 blocks: wrong lift, mismatching captures across two constructors, bad body: all false/false). The run 39 neighbour tests are still refused. This needed the `os` guard: without it, an ill-sorted source was rewritten into a well-sorted one.
+
+Deviation from the literal (a2) brief: `Tc` is not threaded through signatures. It is recovered at the occurrence by scanning the block's constructors for the first field `q` that contains the lifted source text (`mvp_lc_tc`). Signatures of `mvp_occurrence`/`mvp_occ_k` and key identity are unchanged. Because key texts now contain the local sort, two occurrences of the same inner key with different local capture sorts give different texts, and the existing literal check (`tSort s0 == tSort b.ind_sort`) refuses them.
+
+Restrictions (decidable, documented in Compile):
+- the local sort is used only when the original lift source is literally the instantiated body sort;
+- the Tc used is that of the first constructor field (in block order) that contains the source text at position `q`;
+- occurrences whose local captures differ from `mvp_key_caps` are refused by the literal sort check (test N2).
+Plus the run 39/38 restrictions.
+
+Verification:
+- full build EXIT 0;
+- Print Assumptions (`/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r41/verify/PA10.v`) byte-identical to `r30/verify/PA10.out`;
+- `NestedEnvConsistency.v` and `ModelNestedEnvTests.v` unchanged;
+- no Admitted/Axiom.
+
+Timing (s, alone with `timed.sh` wall; baseline = run 39 table):
+
+| File | run 41 | baseline |
+|---|---|---|
+| Env | 34.9 | 32.7; sum of sentence times 32.9, the gap is load/startup |
+| EnvTests | 116.3 | 116.3 |
+| ElabTests | 68.0 | 69–70 |
+| ReannotTests | 48.8 | 48.7 |
+| Target | 33.4 | 33.2 |
+| Ux | 28.6 | 27.7; +3%, the new tests |
+| CtorTyping | 24.2 | 24.4 |
+| Pass | 16.9 | 16.8 |
+| TauSource | 16.8 | 16.5 |
+| ZetaTests | 11.8 | 11.9 |
+| Compile | 11.6 | 11.5 |
+| OxMono | 5.8 | 5.8 |
+
+The largest sentence in a changed file is 2.3 s. The pre-existing 20.7 s (ElabTests) and 7.3 s (ReannotTests) steps are unchanged.
+
+Real block (`/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r41/rb2`, the run 39 probes with `mvp_hkcusxwnoplc_on` and the `fplc`/`frlc` arms; 12 parallel; secs, run 39 in brackets):
+
+| Probe | Result | Time [run 39] |
+|---|---|---|
+| ZC0 | T | 13.3 |
+| ZC1 | T | |
+| ZC2 | T | |
+| ZC3 | F | |
+| ZC4 | F | 159.6 [160.4] |
+| ZC4a | T | |
+| ZC5 | F | 35.3 |
+| ZC6 | T | 20.1 |
+| ZC7 | F | 168.6 [169.4] |
+| ZC7b | T | |
+| ZC7c | T | |
+| ZC8 | T | |
+| ZC9 | F | |
+| ZC10 | T | |
+| ZC11 | T | |
+| ZG | F | 232.2 [230.5] |
+| ZL2L (frlc) | F | 579.2 [576.8] |
+| ZL3L (fplc) | F | 85.7 [86.0] |
+
+Per key (ZKP, container capture check at the levels):
+- **keys 6 and 7 (`prod`) now all true** (run 39: false);
+- keys 4 and 8 true as before;
+- still false: 0, 2 (`prod`), 1, 3 (`sigT`), 5 (`All_local_env`), 9, 10, 11–13 (`All`), 14.
+ZKT (refused arguments per key): keys 4, 6, 7, 8 have none.
+
+ZE (local vs key capture sort at every lifted occurrence of the real block): local sort == `mvp_key_sort` everywhere, cap counts equal, so the restriction does not trigger on this block. The original lift source differs from that sort for the `sigT` occurrences (Prod 7, Lambda 8, LetIn 9, App 9).
+
+Next blockers (diagnosis only, from ZKT; not implemented):
+- keys 6/7 have no remaining per-key or per-argument blocker. The block-level gate is refused by the other keys;
+- sigT keys 1/3: argument 1 is `λ t. [target #7..#0]`, a lambda over an ORIGINAL body (same family as `prod` keys 0/2, whose argument 0 is a doubly lifted original-body reference `Up(Up([target ..]))`). No class covers original-body references at instantiated arguments: that is the next design question;
+- key 5 (`All_local_env`): `λ context. UpA(lift_typing0 @ ..)`;
+- keys 9/10: `λ .. Up([All_local_env ..])`.
+
 **RESUME HERE (run 40, 2026-11-15: option (a) for the copy-sort blocker STOPPED before implementation -- the gate side needs no change, but the compiler cannot compute the copy sort where the key texts are built (circular); no code commit, decision needed)**
 
 Branch `setmodel-m6`, HEAD before this docs commit `ab92a4bcc` (run 39). No theory file changed; timings and Print Assumptions therefore unchanged from run 39. Probes: `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r40/rb2/ZD2.v` (keys 6/7) and `ZD3.v` (sigT key 1), runner `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r40/run.sh`, output parser `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r40/parse.py`.

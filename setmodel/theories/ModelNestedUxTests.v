@@ -592,4 +592,66 @@ Module ModelNestedUxTests (Import Z : IZFU) (Import C : ChoiceOp Z).
       r30_blk_s e4_type2 (r37_occ (tUp Sort.type1 e4_type2 (tUp Sort.type0 Sort.type1 (r37_ubox k1_u))))] =
     [false; false; false; false; false].
   Proof. vm_cast_no_check (@eq_refl _ [false; false; false; false; false]). Qed.
+  (** Run 41 (D1, route (a2)): the lifted copy reference at the
+      capture-lifted sort.  [xbox (x : Type1) (A : Set) : Type1 := mkx (a :
+      Up A)] has a parameter of sort [Type2]; a capture [n : Type1] passed
+      for [x] lifts the copy of [xbox] to [Type2] ([mvp_cap_sort]).
+      [up_pair3 (A : Type3) : Type3 := mk3 (a : A)].  The block is
+      [T : Type3 := leaf | node (n : Type1) (c : up_pair3 (Up_{Type1,Type3}
+      (xbox n U))) with U : Set].  Behind the eleventh switch [mvp_lc]
+      (live alternatives at [mvp_hkcusxwnoplc_on]) the compiled reference
+      is [tUp Type2 Type3 (xbox_c n U)], the innermost lift source being
+      the sort of the copy computed from the occurrence's own captures
+      ([mvp_lc_sort]); the frozen run 39 gate emits [tUp Type1 Type3 ..]
+      and refuses. *)
+  Definition r41_xbox_name : kername := (MPfile [], "xbox").
+  Definition r41_xbox_block := nested_declaration_block r41_xbox_name Monomorphic_ctx
+    [{| nb_name := nm_name; nb_sort := e4_type2; nb_type := tSort Sort.type1 |};
+     {| nb_name := nm_name; nb_sort := Sort.type1; nb_type := tSort Sort.type0 |}]
+    [{| nbv_name := "xbox"; nbv_captures := []; nbv_indices := []; nbv_sort := Sort.type1;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("mkx", ncv_argument nm_name Sort.type1 Sort.type1
+          (nfv_constant (tUp Sort.type0 Sort.type1 (tRel 0))) (ncv_result [tRel 2; tRel 1]))] |}] [].
+  Definition r41_pair3_name : kername := (MPfile [], "up_pair3").
+  Definition r41_pair3_block := nested_declaration_block r41_pair3_name Monomorphic_ctx
+    [{| nb_name := nm_name; nb_sort := Sort.super e4_type3; nb_type := tSort e4_type3 |}]
+    [{| nbv_name := "up_pair3"; nbv_captures := []; nbv_indices := []; nbv_sort := e4_type3;
+        nbv_elimination := IntoAny; nbv_relevance := Relevant;
+        nbv_constructors := [("mk3", ncv_argument nm_name e4_type3 e4_type3 (nfv_constant (tRel 0)) (ncv_result [tRel 1]))] |}] [].
+  Definition r41_env := (r41_xbox_name, InductiveDecl r41_xbox_block) :: (r41_pair3_name, InductiveDecl r41_pair3_block) :: r30_env.
+  Definition r41_E md := (nm_source, InductiveDecl md) :: r41_env.
+  Definition r41_xbox x a := tInd (mkInd r41_xbox_name 0) [] [x; a].
+  Definition r41_p3 a := tInd (mkInd r41_pair3_name 0) [] [a].
+  (** a constructor [name (n : N) (c : F n)] of a block of sort [s];
+      [sN] is the sort of [N] *)
+  Definition r41_ctor (cn : string) (s sN : Sort.t) (N : term) (F : term -> term) :=
+    (cn, ncv_argument nm_name sN s (nfv_constant N) (ncv_argument nm_name s s (nfv_constant (F (tRel 0))) (ncv_result []))).
+  Definition r41_blk (s : Sort.t) cs := nested_declaration_block nm_source Monomorphic_ctx []
+   [{| nbv_name := "T"; nbv_captures := []; nbv_indices := []; nbv_sort := s;
+       nbv_elimination := IntoAny; nbv_relevance := Relevant;
+       nbv_constructors := ("leaf", ncv_result []) :: cs |}; k1_u_view] [].
+  Definition r41_ty1 := tSort Sort.type1.
+  Definition r41_ty0 := tSort Sort.type0.
+  Definition r41_c3 (s1 : Sort.t) n := r41_p3 (tUp s1 e4_type3 (r41_xbox n k1_u)).
+  Definition r41_A1 := r41_blk e4_type3 [r41_ctor "node" e4_type3 e4_type2 r41_ty1 (r41_c3 Sort.type1)].
+  (** live gate, frozen run 39 gate *)
+  Definition r41_V md := (E.mvp_env_okb_n (orc := up_orc) [] (r41_E md), E.mvp_env_okb_n_r39 (orc := up_orc) [] (r41_E md)).
+  Example r41_lc_copy_accepted : map r41_V [r41_A1] = [(true, false)].
+  Proof. vm_cast_no_check (@eq_refl _ [(true, false)]). Qed.
+
+  (** Neighbours refused by the live gate (hence by the frozen one,
+      [E.mvp_env_okb_n_of_r39]): N1 the lift does not reach above the
+      capture-lifted copy sort ([Type1 -> Type2] in [up_pair2]); N2 the
+      captures of two occurrences of the same key differ ([n : Set] first,
+      then [n : Type1]: the copy and its sort follow the first occurrence);
+      N3 the lifted container argument is not a key ([xbox n (U -> U)]). *)
+  Definition r41_N1 := r41_blk e4_type3 [r41_ctor "node" e4_type3 e4_type2 r41_ty1
+    (fun n => r37_occ (tUp Sort.type1 e4_type2 (r41_xbox n k1_u)))].
+  Definition r41_N2 := r41_blk e4_type3 [r41_ctor "node0" e4_type3 Sort.type1 r41_ty0 (r41_c3 Sort.type1);
+    r41_ctor "node" e4_type3 e4_type2 r41_ty1 (r41_c3 Sort.type1)].
+  Definition r41_N3 := r41_blk e4_type3 [r41_ctor "node" e4_type3 e4_type2 r41_ty1
+    (fun n => r41_p3 (tUp Sort.type1 e4_type3 (r41_xbox n r37_bad)))].
+  Example r41_lc_copy_neighbours_refused :
+    map r41_V [r41_N1; r41_N2; r41_N3] = [(false, false); (false, false); (false, false)].
+  Proof. vm_cast_no_check (@eq_refl _ [(false, false); (false, false); (false, false)]). Qed.
 End ModelNestedUxTests.
