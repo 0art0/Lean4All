@@ -112,13 +112,19 @@ Definition arithmetic_numeral_hint function :=
  | Ast.tConst key _ => String.prefix "OfNat.ofNat@" key.2 ||
    String.prefix "[""OfNat"",""ofNat""]@" key.2
  | _ => false end.
-(** Names select size candidates; [arithmetic_checked_numeral] independently
-    verifies the actual constant and its value against the frozen checker. *)
-Definition arithmetic_size_hint (key : kername) :=
- existsb (fun family =>
-  String.prefix (family ^ ".size@") key.2 ||
-  String.prefix ("[""" ^ family ^ """,""size""]@") key.2)
-  ["UInt8";"UInt16";"UInt32";"UInt64";"USize"].
+(** Follow transparent data aliases in declaration order. This only proposes
+    a compact value; [arithmetic_checked_numeral] checks the original constant's
+    actual Nat type and conversion. Proof constants remain opaque. *)
+Fixpoint arithmetic_numeral_alias_body declarations raw :=
+ match raw, declarations with
+ | Ast.tConst key u, (name,Ast.Env.ConstantDecl cb)::tail =>
+   let next := if eqb key name then
+     match cb.(Ast.Env.cst_relevance), cb.(Ast.Env.cst_body) with
+     | Relevant,Some body => subst_instance u body
+     | _,_ => raw end else raw in
+   arithmetic_numeral_alias_body tail next
+ | Ast.tConst _ _, _::tail => arithmetic_numeral_alias_body tail raw
+ | _,_ => raw end.
 Fixpoint arithmetic_byte_constant (raw : Ast.term) : option kername :=
  match raw with
  | Ast.tProj _ value => arithmetic_byte_constant value
@@ -150,14 +156,14 @@ Definition arithmetic_size_candidate declarations raw :=
  | Ast.tConst key u =>
    match template_lookup declarations key with
    | Some (Ast.Env.ConstantDecl cb) =>
-     match cb.(Ast.Env.cst_body) with
-     | Some body =>
-       match subst_instance u body with
+     match cb.(Ast.Env.cst_relevance), cb.(Ast.Env.cst_body) with
+     | Relevant, Some body =>
+       match arithmetic_numeral_alias_body declarations (subst_instance u body) with
        | Ast.tNat ind n => Some (ind,n)
        | Ast.tApp f [_;Ast.tNat ind n;_] =>
          if arithmetic_numeral_hint f then Some (ind,n) else None
        | _ => None end
-     | None => None end
+     | _, _ => None end
    | _ => None end
  | _ => None end end.
 
@@ -208,7 +214,10 @@ Fixpoint arithmetic_parse_with (candidate : Ast.term -> option (inductive * NatL
  | Some (ind,value) => Some (arithmetic_checked_literal ind value raw)
  | None => match raw with
  | Ast.tNat ind value => Some (arithmetic_literal ind value)
- | Ast.tConst key _ => if arithmetic_size_hint key then Some (arithmetic_size_literal raw) else None
+ (** A transparent numeral alias need not have a distinguished name. This is
+     only a candidate: its actual relevant body, Nat type and conversion to
+     the compact numeral are checked by [arithmetic_checked_numeral]. *)
+ | Ast.tConst _ _ => Some (arithmetic_size_literal raw)
  | Ast.tApp function args =>
    if arithmetic_numeral_hint function then
      match args with

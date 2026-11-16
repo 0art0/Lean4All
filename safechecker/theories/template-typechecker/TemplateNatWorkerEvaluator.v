@@ -24,9 +24,11 @@ Inductive arithmetic_worker_expression :=
 | worker_remainder (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
 | worker_gcd (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
 | worker_bits (operation : bit_operation) (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
-| worker_shift_right (function : Ast.term) (lhs rhs : arithmetic_worker_expression).
+| worker_shift_right (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
+| worker_successor (family : inductive) (operand : arithmetic_worker_expression).
 Fixpoint arithmetic_worker_expression_raw expression :=
  match expression with
+ | worker_successor family operand => Ast.mkApps (Ast.tConstruct family 1 []) [arithmetic_worker_expression_raw operand]
  | worker_numeric expression => arithmetic_expression_raw expression
  | worker_open_projection _ _ _ _ raw | worker_small_projection _ _ raw | worker_projection_conversion _ raw => raw
  | worker_addition function lhs rhs | worker_quotient _ function lhs rhs | worker_remainder function lhs rhs | worker_gcd function lhs rhs | worker_bits _ function lhs rhs | worker_shift_right function lhs rhs =>
@@ -110,6 +112,10 @@ Fixpoint arithmetic_worker_parse raw :=
          Some (worker_projection_conversion operand raw)
        | _ => None end
      else match function with
+     | Ast.tConstruct family 1 [] =>
+       match arguments with
+       | [operand] => option_map (worker_successor family) (arithmetic_worker_parse operand)
+       | _ => None end
      | Ast.tConstruct _ _ _ =>
        let parsed := map arithmetic_worker_parse arguments in
        match find (fun parsed => match parsed with Some _ => true | _ => false end) (List.rev parsed) with
@@ -286,9 +292,51 @@ Definition arithmetic_worker_projection_candidate declarations expression :=
      argument (arithmetic_worker_abstract_argument source
        (arithmetic_worker_expression_raw alternative)) alternative raw
  | _ => expression end.
+(** Expose relevant named getters by inspecting their actual projection-shaped
+    bodies, not their names. Only the existing syntax is traversed; proposed
+    results are checked against the original term by the conversion validator. *)
+Fixpoint arithmetic_worker_projection_body (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tLambda _ _ body => arithmetic_worker_projection_body body
+ | Ast.tProj _ _ => true
+ | _ => false end.
+Fixpoint arithmetic_worker_expose_projectors declarations (raw : Ast.term) : Ast.term :=
+ match raw with
+ | Ast.tApp function arguments =>
+   let function := arithmetic_worker_expose_projectors declarations function in
+   let arguments := map (arithmetic_worker_expose_projectors declarations) arguments in
+   match function with
+   | Ast.tConst key u => match template_lookup declarations key with
+     | Some (Ast.Env.ConstantDecl cb) =>
+       match cb.(Ast.Env.cst_relevance), cb.(Ast.Env.cst_body) with
+       | Relevant, Some body =>
+         if arithmetic_worker_projection_body body then
+           List.fold_left arithmetic_worker_data_apply arguments (subst_instance u body)
+         else Ast.mkApps function arguments
+       | _, _ => Ast.mkApps function arguments end
+     | _ => Ast.mkApps function arguments end
+   | _ => Ast.mkApps function arguments end
+ | Ast.tProj projection value => Ast.tProj projection
+     (arithmetic_worker_expose_projectors declarations value)
+ | _ => raw end.
+(** Preserve existing checked getter recipes. Expose a generic projection
+    definition only when structural preprocessing cannot already be parsed. *)
+Definition arithmetic_worker_prepare declarations raw :=
+ let structural := arithmetic_worker_record_reduce raw in
+ match arithmetic_worker_reify structural with
+ | Some _ => structural
+ | None => arithmetic_worker_record_reduce
+     (arithmetic_worker_expose_projectors declarations raw) end.
 Definition arithmetic_worker_reify_with declarations raw :=
- match arithmetic_worker_reify raw with
+ (** Reduce exposed record fields throughout the operand before parsing it.
+     In particular [S (snd (a,n))] must retain its successor, rather than be
+     mistaken for a projection which preserves [n]. The outer conversion
+     witness checks this structural preprocessing against the original term. *)
+ let reduced := arithmetic_worker_prepare declarations raw in
+ match arithmetic_worker_reify reduced with
  | Some expression => let result := arithmetic_worker_projection_candidate declarations expression in
+   let result := if eqb_template_term reduced raw then result
+     else worker_projection_conversion result raw in
    if eqb_template_term (arithmetic_worker_expression_raw result) raw then Some result else None
  | None => None end.
 Lemma arithmetic_worker_reify_with_exact declarations raw expression :
@@ -296,6 +344,9 @@ Lemma arithmetic_worker_reify_with_exact declarations raw expression :
  arithmetic_worker_expression_raw expression = raw.
 Proof.
  unfold arithmetic_worker_reify_with;destruct arithmetic_worker_reify;[|discriminate].
+ destruct (eqb_template_term (arithmetic_worker_prepare declarations raw) raw).
+ 2: { cbn [arithmetic_worker_expression_raw].
+      destruct (eqb_template_term raw raw);[intros [= <-];reflexivity|discriminate]. }
  destruct eqb_template_term eqn:equal;[|discriminate]. intros [= <-].
  destruct (eqb_template_term_spec (arithmetic_worker_expression_raw
    (arithmetic_worker_projection_candidate declarations a)) raw);[assumption|discriminate equal].
@@ -309,6 +360,10 @@ Definition arithmetic_worker_modcore_function (ind : inductive) :=
 Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_instance expression
  : partial (option (inductive * NatLit.natlit)) :=
  match expression with
+ | worker_successor family operand =>
+   direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance operand)
+    (fun '(ind,n) => p_ret (if arithmetic_same_family family ind
+       then Some (family,NatLit.succ n) else None))
  | worker_numeric expression => arithmetic_character_evaluate declarations universes valid_sort valid_instance expression
  | worker_open_projection body argument reference alternative raw =>
    direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance argument)
@@ -453,7 +508,7 @@ Theorem arithmetic_worker_evaluate_sound expression : forall ind value,
  arithmetic_worker_evaluate declarations (template_universes Σ) valid_sort valid_instance expression
    ↦ Some (ind,value) -> arithmetic_worker_value_correct expression ind value.
 Proof.
- induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr];intros ind value evaluated;
+ induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr|family operand iho];intros ind value evaluated;
    cbn [arithmetic_worker_evaluate] in evaluated.
  - exact (arithmetic_character_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression ind value evaluated).
@@ -838,12 +893,34 @@ Proof.
      * eapply (arithmetic_call_congruence wfΣ view found);eassumption.
      * exact numeric.
 
+ - unfold direct_bind in evaluated.
+   destruct (arithmetic_validation_bind_inv _ _ _ evaluated) as [[[i n]|] [run rest]];
+     [|apply arithmetic_validation_return_inv in rest;discriminate].
+   destruct (arithmetic_same_family_spec family i) as [same|different];
+     [subst i|apply arithmetic_validation_return_inv in rest;discriminate].
+   apply arithmetic_validation_return_inv in rest. injection rest as <- <-.
+   destruct (iho _ _ run) as [[source [[typed erased] converted]]].
+   pose proof (conv_typing wfΣ _ _ _ _ converted).2 as number_typed.
+   destruct (literal_typed_metadata Σ [] (tNat family n) (tInd family [] []) number_typed)
+     as [md [[view found] index]].
+   destruct family as [key index0];cbn in index;subst index0.
+   pose proof (literal_rule_conversion wfΣ [] key md view (NatLit.succ n) localenv_nil found) as exposed.
+   unfold nat_literal_view in exposed. rewrite NatLit.pred_view_succ in exposed.
+   apply sq. exists (literal_nat_next key source). split.
+   + split.
+     * exact (literal_rule_next_typing wfΣ [] key md view source localenv_nil found typed).
+     * change (Ast.mkApps (Ast.tConstruct (mkInd key 0) 1 []) [trans source] =
+         Ast.mkApps (Ast.tConstruct (mkInd key 0) 1 []) [arithmetic_worker_expression_raw operand]).
+       now rewrite erased.
+   + eapply conv_Trans;[constructor| |].
+     * exact (arithmetic_successor_congruence wfΣ view found [] _ _ converted).
+     * exact (conv_Sym _ _ _ _ _ _ exposed).
 Qed.
 Lemma arithmetic_worker_evaluate_total expression :
  exists result,arithmetic_worker_evaluate declarations (template_universes Σ)
    valid_sort valid_instance expression ↦ result.
 Proof.
- induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr].
+ induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr|family operand iho].
  - exact (arithmetic_character_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression).
  - cbn [arithmetic_worker_evaluate].
@@ -1104,6 +1181,10 @@ Proof.
    eapply direct_bind_some;[exact registered|].
    destruct NatLit.nat_op_checked as [[value|bit]|];apply hasdef_ret.
 
+ - destruct iho as [result observed]. destruct result as [[family' n]|].
+   + exists (if arithmetic_same_family family family' then Some (family,NatLit.succ n) else None).
+     unfold direct_bind;eapply direct_bind_some;[exact observed|apply hasdef_ret].
+   + exists None. unfold direct_bind;now apply direct_bind_none.
 Qed.
 Lemma arithmetic_worker_value_in_context expression ind value :
  arithmetic_worker_value_correct expression ind value -> forall Γ,wf_local Σ Γ ->

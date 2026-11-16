@@ -60,7 +60,7 @@ Ltac declaration_reduce_ifs :=
 
 From MetaRocq.Utils Require Import CertifiedShortcut.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration
- TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateCertifiedStrategy.
+ TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateCertifiedStrategy.
 
 Ltac declaration_graph :=
   cbv beta iota zeta delta [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_quot
@@ -97,7 +97,12 @@ Ltac declaration_graph :=
       unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; declaration_graph
+      unfold infer_template_backend_conversion;
+      cbn [template_backend_prefer_split template_backend_completed template_backend_driver
+        arithmetic_worker_driver arithmetic_worker_certified_backend
+        template_shortcut_driver template_shortcut_backend
+        template_completed_backend template_reference_backend TemplateStaged.staged_split_backend];
+      declaration_graph
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; declaration_graph
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>

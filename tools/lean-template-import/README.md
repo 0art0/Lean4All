@@ -811,6 +811,23 @@ instance. Failed function/equation validation retains ordinary conversion.
 `test_verified_worker_booleans.py` checks the original unmodified sparse-bit
 Lean theorem, large worker comparisons and forged-function fallbacks.
 
+Head normalization keeps native arithmetic available after unfolding surrounding
+definitions. Relevant numeral aliases are candidates regardless of their names;
+the actual constant's Nat type and conversion to the proposed compact value are
+independently checked. Exposed pair/record projections are simplified throughout
+operands before arithmetic parsing, with a checked conversion back to the
+original term. Existing checked getter recipes take precedence; generic getter
+unfolding is a fallback for operands that cannot already be parsed.
+A successor around a projection therefore remains a successor.
+Its conversion uses the actual Nat constructor metadata directly and does not
+require an imported addition function. Demanded heads containing compact
+naturals or numeral-alias candidates use the certified executor before
+independent lazy-delta speculation can unfold recursive arithmetic. `Nat.blt`
+remains an ordinary definition: unfolding exposes the existing checked
+`Nat.ble` evaluator. Proof constants remain opaque, and failed proposals retain
+the reference reduction path. `test_native_arithmetic_unfolding.py` covers
+100-million numeral aliases, projection fields, successors and false claims.
+
 Run `python3 tools/lean-template-import/tests/test_verified_arithmetic.py pipeline/checker.exe`
 from the repository root for the actual Lean and forged-body regressions. These checks also run in the standard pipeline suite. The companion
 `test_verified_boolean_arithmetic.py` covers actual Lean Boolean functions,

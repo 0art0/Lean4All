@@ -32,7 +32,11 @@ Definition arithmetic_context_validate declarations universes valid_sort valid_i
   p_ret (if arithmetic_context_same (direct_context_view declarations valid_instance context) context
     then Some tt else None)).
 Definition arithmetic_is_call expression :=
- match expression with arithmetic_literal _ _ => false | arithmetic_checked_literal _ _ _ | arithmetic_size_literal _ | arithmetic_addition _ _ _ | arithmetic_multiplication _ _ _ | arithmetic_power _ _ _ | arithmetic_subtraction _ _ _ | arithmetic_shift_left _ _ _ => true end.
+ (** Bare alias candidates also include unrelated type constants. Let ordinary
+     delta reduction handle them alone; numeric operations and Boolean heads
+     still evaluate their checked aliases as operands. *)
+ match expression with arithmetic_literal _ _ | arithmetic_size_literal (Ast.tConst _ _) => false
+ | _ => true end.
 
 Definition arithmetic_compare_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=

@@ -477,6 +477,8 @@ python3 ../tools/lean-template-import/tests/test_verified_bitwise.py ./checker.e
   || fail "verified bitwise runtime checks failed"
 python3 ../tools/lean-template-import/tests/test_verified_worker_booleans.py ./checker.exe \
   || fail 'verified worker Boolean conversion tests'
+python3 ../tools/lean-template-import/tests/test_native_arithmetic_unfolding.py ./checker.exe \
+  || fail 'native arithmetic unfolding checks'
 
 # This builds a temporary extracted validator for open worker equations and
 # the actual decision frame; no GMP worker shortcut is granted by the test.

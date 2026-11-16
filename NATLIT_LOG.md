@@ -1456,3 +1456,67 @@ The combined build includes the upstream sort-polymorphic quotation and
 incremental Rocq changes. Independent kernel checking passed 25 modules and the
 96-reference assumptions audit added no assumptions. No typing, conversion,
 guard or positivity rule was weakened.
+
+### Keep native arithmetic through transparent unfolding (2026-11-16)
+
+The private Mathlib `Nat.instLocallyFiniteOrder._proof_6` range certificate
+normalizes polynomials whose constant-variable sentinel is 100,000,000. The
+original timeout came from ordinary `Nat.blt` unfolding to recursive `Nat.ble`
+while arithmetic operands still contained transparent aliases and projections.
+No special case for the sentinel or `Nat.blt` is introduced.
+
+Numeral candidates now follow actual Relevant constant bodies and declaration
+order, including alias chains, and still require independent Nat typing and
+frozen-reference conversion. Projection preprocessing traverses exposed data
+fields and beta-applies actual Relevant projection-shaped getter definitions;
+it does not trust getter names or unfold proof constants. The proposed numeric
+result is checked against the original expression. Successor is certified from
+the actual Nat constructor metadata directly, without requiring a separately
+imported addition function. Bare alias candidates alone do not trigger numeric
+conversion speculation on unrelated type constants.
+
+Demanded computations containing compact numbers or actual numeral-alias
+candidates are scheduled through the existing certified executor before
+independent lazy-delta speculation unfolds recursive arithmetic. All answers
+retain the existing reference-graph refinement; failed proposals still run the
+reference body. Thus ordinary unfolding exposes the existing independently
+validated `Nat.ble` operation instead of replacing the `Nat.blt` definition.
+
+The genuine Lean 4.34.0 `NativeArithmeticUnfolding` fixture tests 100-million
+aliases, alias chains, both pair fields, projected successors and surrounding
+arithmetic. Its minimal prefix tests successors before any Nat.add declaration.
+The imported fixture and ordinary raw replay pass in 0.211 seconds together;
+changed aliases, false direct/projected comparisons and the wrong pair-field
+claim all reject. Checker execution-proof fixtures retain their assertions and
+explicitly reduce the computational backend projections. Final normal
+executables build; the expanded full regression run is recorded below when it
+finishes.
+
+The original exported private Mathlib helper and all its dependencies already
+passed an initial rebuilt public checker in 449.845 seconds and ordinary raw
+replay in 561.007 seconds. These whole-closure times are distinct from the
+39.760-second isolated body diagnostic using canonical dependency views, which
+did not replay-check dependency proofs. The final snapshot is being measured
+separately, with input/binary hashes and output replay retained under
+`/home/rocq4lean/cslib-nat-interval-perf-20261116`.
+
+The final snapshot accepted the unchanged 6,752,366-byte private Mathlib helper
+closure, including its dependency proofs, in 547.242s; its checked raw output
+also passed the ordinary checker in 474.342s. This is a complete public check,
+not the earlier isolated-body experiment over canonical dependency views.
+The five genuine unfolding/false-claim regressions pass in 0.21s for the
+positive fixture; they include successors before `Nat.add` is imported. The
+final independent check passes 22 affected modules, and the 96-reference
+assumptions audit reports no additions. A regression found during development
+required preserving existing specialized getter recipes: generic relevant
+getter unfolding is now only a fallback when structural parsing fails. The
+existing genuine string fixture accepts again with that ordering.
+
+Final validation on the unchanged final source: normal checker/export builds
+and `make -C pipeline test` pass with zero runtime failures, including the five
+new unfolding regressions and all existing string, arithmetic, Boolean and
+worker checks. The run passes 123,509 declaration-index checks, 1,001 bytestring
+samples, 447,734 native arithmetic differential checks, 413 exact batch/fused
+streaming comparisons, 71 incremental Lean cases and 119 incremental Rocq cases
+with accepted-output replay. Independent kernel checking passes 22 modules;
+the 96-reference assumptions audit adds no assumptions.

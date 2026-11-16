@@ -17,7 +17,7 @@ From Partial Require Import Partial Util.
 
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerEvaluator TemplateNatBooleanHeadProposal.
 Definition arithmetic_worker_is_call expression :=
- match expression with worker_numeric expression => arithmetic_character_term (arithmetic_expression_raw expression) | worker_open_projection _ _ _ _ _ => true | worker_projection_conversion _ _ | worker_small_projection _ _ _ | worker_addition _ _ _ => true | worker_quotient _ _ _ _ | worker_remainder _ _ _ | worker_bits _ _ _ _ | worker_gcd _ _ _ | worker_shift_right _ _ _ => true end.
+ match expression with worker_successor _ _ => true | worker_numeric expression => arithmetic_character_term (arithmetic_expression_raw expression) | worker_open_projection _ _ _ _ _ => true | worker_projection_conversion _ _ | worker_small_projection _ _ _ | worker_addition _ _ _ => true | worker_quotient _ _ _ _ | worker_remainder _ _ _ | worker_bits _ _ _ _ | worker_gcd _ _ _ | worker_shift_right _ _ _ => true end.
 Definition arithmetic_worker_compare_proposal declarations universes valid_sort valid_instance
  (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
@@ -101,7 +101,30 @@ Fixpoint arithmetic_character_demand (raw : Ast.term) : bool :=
  | _ => false end.
 Definition arithmetic_character_demand_selected q :=
  match q with split_local (request_whnf _ raw) => arithmetic_character_demand raw | _ => false end.
-Definition arithmetic_all_selected q := arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected q || arithmetic_combined_request_selected q || arithmetic_worker_request_selected q.
+(** Keep the certified executor in charge when a demanded computation contains
+    compact arithmetic data. Independent lazy-delta speculation can otherwise
+    unfold recursive arithmetic before a nested head gets its native proposal.
+    Selection supplies no answer: proposals still refine the reference graph,
+    and declined proposals execute the unchanged reference body. *)
+Fixpoint arithmetic_compact_demand declarations (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tNat _ _ => true
+ | Ast.tConst key _ => match template_lookup declarations key with
+     | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_relevance) with
+       | Relevant => match arithmetic_size_candidate declarations raw with
+           Some _ => true | None => false end
+       | _ => false end
+     | _ => false end
+ | Ast.tApp function arguments => arithmetic_compact_demand declarations function ||
+     existsb (arithmetic_compact_demand declarations) arguments
+ | Ast.tProj _ value => arithmetic_compact_demand declarations value
+ | Ast.tLetIn _ value _ body => arithmetic_compact_demand declarations value || arithmetic_compact_demand declarations body
+ | _ => false end.
+Definition arithmetic_compact_demand_selected declarations q :=
+ match q with
+ | split_local (request_whnf _ raw) => arithmetic_compact_demand declarations raw
+ | _ => false end.
+Definition arithmetic_all_selected declarations q := arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected q || arithmetic_combined_request_selected q || arithmetic_worker_request_selected q.
 (** Expose a constructor projection before attempting a typed arithmetic
     probe. Re-inferring an already exposed dependent record can otherwise
     recompute large bounds in its proof fields. This only declines a
@@ -148,4 +171,4 @@ Definition arithmetic_worker_driver declarations universes valid_sort valid_inst
  template_split_driver declarations universes :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_all_proposal declarations universes valid_sort valid_instance)
-   arithmetic_all_selected arithmetic_all_terms_selected.
+   (arithmetic_all_selected declarations) arithmetic_all_terms_selected.
