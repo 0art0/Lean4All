@@ -17,7 +17,7 @@
 #                   plain extraction (natlit_tests.ml, NatLitRef.v) and the
 #                   original/fused reader differential tests (test_streaming.py)
 #   ./checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE]
-#                 [--reprint] INPUT [OUTPUT]
+#                 [--reprint] [--incremental] INPUT [OUTPUT]
 #                   check INPUT, a file of the rocq4all dialect of the
 #                   lean4export NDJSON format (../export/FORMAT.md) or a Lean
 #                   export (detected from the meta line), with
@@ -109,10 +109,16 @@ test: all runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	./natlit_tests.exe
 	sh run_tests.sh
 	python3 test_streaming.py
+	python3 test_incremental.py
+	python3 test_incremental_rocq.py
+
+incremental-test: all
+	python3 test_incremental.py
+	python3 test_incremental_rocq.py
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
 	  runtime_tests.exe natlit_tests.exe legacy_checker.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
-.PHONY: all test natlit-test clean
+.PHONY: all test natlit-test incremental-test clean

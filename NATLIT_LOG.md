@@ -1349,3 +1349,55 @@ for the combined rebase; the full pipeline run above preceded this rebase.
   and unequal strings.
 - Existing guard, GMP, general read-back and full-CSLib limitations remain.
   No new arithmetic oracle, axiom or normalization assumption is introduced.
+
+### Incremental Lean parsing, translation and checking (2026-11-16)
+
+Added an opt-in `--incremental` entry on a separate branch based on
+`667e9d3af`. The ordinary fused importer, batch equivalence and conditional
+source round-trip theorem remain unchanged. The incremental reader calls its
+consumer only at complete source declaration records, extends a persistent
+symbol registry, and translates/checks output immediately when dependencies are
+available. Forward references postpone a transaction; mutual/nested groups are
+atomic. Only completed `st_decls` output, never temporary `st_globals`
+signatures, reaches the checked prefix. Quotient output is buffered until its
+registrations are complete; EOF forces unfinished output through checking.
+
+The in-memory prefix stores raw and canonical checked declarations together with
+an observation of the unchanged declaration checker. Extension checks only new
+output; changed retroknowledge rechecks the accumulated raw prefix. The cache
+refinement theorem produces an actual execution of the existing environment
+checker. Accepted incremental runs therefore inherit its Source-environment
+soundness under the same kernel certificate, and also have the existing fused
+resolution result. This does not yet establish equality of batch/incremental
+translation order or a new Lean source read-back theorem. Accordingly the entry
+is opt-in and excludes the ordinary bisect/explain/back/reprint diagnostics.
+Global ID tables remain retained. Remembered failures do not stop parsing; late
+malformed input wins on completed runs, although expensive checking can delay
+reaching it. The new algorithms use existing partial translation/checking and
+structural input/declaration recursion, with no evaluator fuel or new axiom.
+
+Validation: normal checker/export executables build; all 71 incremental cases
+pass, including crafted verdicts, reversed forward references, genuine mutual,
+nested, string and sparse fixtures, incomplete/complete quotient handling,
+actual kernel-invalid typing, and late syntax/reference/metadata errors. Every
+accepted test output is replayed through the ordinary raw checker. The existing
+batch/fused differential passes all 376 cases with exact verdict, diagnostics
+and output equality. Four modules pass independent `rocq check`; the 91-reference
+assumptions audit reports no additions to the existing baseline.
+
+On the original unchanged 2,422,584,798-byte pinned CSLib umbrella export, a
+read-only instrumented copy first completes kernel checking after 1.208 seconds,
+checks 219 emitted declarations by 2.197 seconds, and logs 944 checked by
+109.995 seconds before the deliberate 120-second profile limit. This is early
+prefix checking, not full-library acceptance. Same-executable paired checks of
+private LTS accept in 1.67/1.72 seconds (ordinary/incremental), and Cfg.Tr in
+49.39/48.44 seconds. FinFun reaches its 180-second limit in both modes; crypto
+Commitment.Scheme reaches a separate 120-second limit in both. These limits are
+inconclusive and individual proof costs remain. Evidence and immutable checker
+hash: `/home/rocq4lean/cslib-incremental-20261116/report.json`.
+
+The compact-carrier runtime also passes 1001 samples and all 447734 GMP
+arithmetic differential checks. The final normal executable smoke check accepts
+the genuine numeral fixture with the explicit incremental/read-back limitation
+message. An unfinished quotient registration at EOF is an additional negative
+regression: its earlier checked prefix must not be reported as acceptance.

@@ -1,6 +1,6 @@
 (* The trusted shell around the extracted pipeline:
      checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain]
-                 [--back FILE] [--reprint] INPUT [OUTPUT]
+                 [--back FILE] [--reprint] [--incremental] INPUT [OUTPUT]
    reads INPUT, an environment file of the rocq4all dialect of the
    lean4export NDJSON format (export/FORMAT.md) or a Lean export of
    lean4export 3.1 (the dialect is detected from the meta line; --rocq or
@@ -53,7 +53,7 @@ open TemplateExportPipeline
 let execute computation = computation.Partial.value (Obj.repr ())
 
 let usage () =
-  prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] INPUT [OUTPUT]\n\
+  prerr_endline "usage: checker.exe [--sprop | --prop] [--rocq | --lean] [--bisect] [--explain] [--back FILE] [--reprint] [--incremental] INPUT [OUTPUT]\n\
     \  INPUT is a rocq4all NDJSON file (export/FORMAT.md) or a Lean export\n\
     \  of lean4export 3.1; the dialect is detected from the meta line\n\
     \  --sprop    check with SProp and no Prop (the default)\n\
@@ -64,6 +64,7 @@ let usage () =
     \  --explain  on ACCEPT of a Lean export, compare it with its read-back\n\
     \  --back FILE  on ACCEPT, write the back-translation (in INPUT's dialect)\n\
     \  --reprint  print INPUT back in its dialect, without checking\n\
+    \  --incremental  kernel-check completed Rocq/Lean declarations while reading\n\
     \  OUTPUT     where the checked environment (rocq4all) is written\n\
     exit codes: 0 ACCEPT, 1 REJECT, 2 DECLINED or PARSE ERROR, 3 usage";
   exit 3
@@ -74,12 +75,13 @@ type options = {
   mutable bisect : bool;
   mutable explain : bool;
   mutable reprint : bool;
+  mutable incremental : bool;
   mutable back : string option;
   mutable files : string list;
 }
 
 let parse_args () =
-  let o = { prop = None; dialect = None; bisect = false; explain = false; reprint = false;
+  let o = { prop = None; dialect = None; bisect = false; explain = false; reprint = false; incremental = false;
             back = None; files = [] } in
   let expect_back = ref false in
   let set_prop b = if o.prop = None then o.prop <- Some b else usage () in
@@ -97,10 +99,12 @@ let parse_args () =
         | "--bisect" -> o.bisect <- true
         | "--explain" -> o.explain <- true
         | "--reprint" -> o.reprint <- true
+        | "--incremental" -> o.incremental <- true
         | _ when Stdlib.String.length a > 1 && a.[0] = '-' -> usage ()
         | _ -> o.files <- o.files @ [a])
     Sys.argv;
   if !expect_back then usage ();
+  if o.incremental && (o.bisect || o.explain || o.back <> None || o.reprint) then usage ();
   match o.files with
   | [input] -> o, input, None
   | [input; output] -> o, input, Some output
@@ -136,10 +140,16 @@ let run o input output =
   end;
   let sprop = o.prop <> Some true in
   let tgc = Driver.executable_template_guard in
-  match execute (Driver.streamed_main tgc sprop s) with
+  let main = if o.incremental then Driver.incremental_main else Driver.streamed_main in
+  match execute (main tgc sprop s) with
   | CheckAccepted out ->
     write output out;
-    (match Driver.plain_report s with
+    (if o.incremental then
+       (match ImportUnified.detect_dialect s with
+        | Some ImportUnified.DRocq ->
+          prerr_endline "incremental: kernel-checked Rocq declaration prefix"
+        | _ -> prerr_endline "incremental: kernel-checked prefix; Lean source read-back is not claimed")
+     else match Driver.plain_report s with
      | Some (true, _) ->
        prerr_endline "plain: the checked environment has the input's declarations with the input's types"
      | Some (false, true) ->

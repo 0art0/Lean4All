@@ -259,6 +259,38 @@ still raise the stack limit for independently deep source expressions.
 The arena runner's `METALEAN_IMPORT=direct` path called the old executable;
 point it at `run.sh` (same arguments, same exit codes).
 
+### Incremental Lean checking
+
+`pipeline/checker.exe --incremental --lean INPUT OUTPUT` is an opt-in pipeline
+that parses/resolves records, translates completed source declarations, and checks
+newly emitted declarations against an in-memory checked prefix. It reuses the
+existing per-declaration kernel checker. Temporary translator signatures never
+enter the checked prefix. Mutual/nested blocks are translation transactions;
+quotient output waits for its complete registrations. Forward dependencies are
+buffered and retried as declarations arrive. Registration changes invalidate the
+cached checker observation and recheck the accumulated prefix.
+
+The parser retains the global ID tables because later records can reuse them.
+Remembered import/check failures do not stop record validation: on completed
+runs, later malformed syntax/references still take priority. Acceptance is only
+reported at EOF. Expensive checking can delay reaching a later malformed record.
+`--bisect`, `--explain`, `--back`, and `--reprint` are excluded in this mode; use
+the ordinary path for those diagnostics.
+
+`incremental_kernel_reference` proves the cached environment has an actual
+execution of the unchanged environment checker. `incremental_lean_main_checked`
+therefore gives the existing well-formed Source-environment guarantee under the
+same kernel certificate. The reader preserves the existing resolution result.
+This does not yet prove equality of the incremental and batch translation order
+or extend Lean source read-back correctness to the new importer; the ordinary
+entry point and its existing round-trip theorem remain unchanged.
+
+Run `make -C pipeline incremental-test` for crafted verdict/error-priority cases,
+reversed forward references, genuine mutual/nested/string/sparse fixtures, and
+ordinary raw replay of accepted outputs. Incremental processing removes the wait
+for whole-library parsing/translation before checking begins; it does not by
+itself accelerate individual proofs or eliminate the retained ID tables.
+
 ## What is constructed
 
 * Definitions and axioms retain their exported types; definitions retain their

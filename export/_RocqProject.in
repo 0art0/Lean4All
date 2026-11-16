@@ -48,6 +48,7 @@ theories/LeanNormTests.v
 theories/LeanBackFixtures.v
 theories/ImportUnified.v
 theories/LeanStream.v
+theories/LeanIncrementalStream.v
 theories/ImportUnifiedTests.v
 theories/DialectSpec.v
 theories/DialectSpecTests.v

@@ -26,6 +26,20 @@ record, recursive, repeated and indexed container examples. Their general
 read-back correspondence remains outside the ordinary-recursor theorem.
 Exit codes: 0 accept, 1 reject, 2 declined or parse error, 3 usage.
 
+`pipeline/checker.exe --incremental INPUT OUTPUT` checks completed declarations
+as it reads either Rocq or Lean exports. For Rocq, it validates the actual global
+universe context once, then checks each new declaration against the cached checked
+prefix. Kernel proofs relate accepted and rejected runs to the ordinary checker
+on the exact parsed input, with identical printed output on acceptance. It keeps
+reading after a rejection so later malformed records still produce a parse error.
+Acceptance is reported only at EOF. Lean's incremental translation has the
+[separate guarantees and limits](tools/lean-template-import/README.md#incremental-lean-checking)
+described by its importer. This mode excludes `--bisect`, `--explain`, `--back`,
+and `--reprint`; use the ordinary path for those diagnostics. Run
+`make -C pipeline incremental-test` for both dialects, including raw replay of
+accepted output. Incremental checking does not remove Rocq quotation/export
+limitations or the retained term/name/universe tables.
+
 ## Layout
 
 | Directory | Content |

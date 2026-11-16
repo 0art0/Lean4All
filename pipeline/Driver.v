@@ -22,7 +22,7 @@ From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernel TemplateKernelViewErase
-  TemplateRocqRoundtrip.
+  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -49,6 +49,17 @@ Definition executable_template_guard : TemplateGuardChecker :=
 (** The fused reader and original reader give the same partial pipeline. *)
 Definition streamed_main {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
   p_bind (LeanStream.import_env_stream s) (run_outcome_of_import sprop s).
+
+(** Opt-in declaration-at-a-time execution. Its accepted prefix carries an
+    observation of the same kernel checker. The ordinary read-back theorem
+    below continues to describe [streamed_main], not the incremental Lean importer. Rocq execution preserves exact parser
+    resolution and observes the same checker on the parsed environment. *)
+Definition incremental_main {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
+ match detect_dialect s with
+ | Some DLean => incremental_lean_main sprop s
+ | Some DRocq => incremental_rocq_main sprop s
+ | _ => streamed_main sprop s
+ end.
 
 Theorem streamed_main_equiv {tgc : TemplateGuardChecker} sprop s :
   streamed_main sprop s = run_unified_main sprop s.
