@@ -211,7 +211,7 @@ Proof.
   pose proof (case_type_sorting hd hp hs hc) as hr.
   rw (ncc_sort _ _ _ _ _ _ hn) in hp, hs, hb, hr.
   refine (hp, (hc, (hs, (hb, (hr, _))))).
-  exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id hd hp hc hs hb hr).
+  exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id hd hp hc (case_side_conditions_c_of hs) (case_branch_typing_c_of hb) hr).
 Qed.
 
 Lemma certification_case_branches {Γ ci p md id brs} :
@@ -258,7 +258,7 @@ Proof.
   assert (eps : p.(psort) = ps) by (destruct hs; assumption). subst ps.
   pose proof (case_type_sorting hd hp hs hc) as hsort.
   pose proof (type_Case Σ Γ ci p c brs p.(pindices) p.(psort)
-    d.(ic_mdecl) d.(ic_idecl) hd hp hc hs hb hsort) as hsource.
+    d.(ic_mdecl) d.(ic_idecl) hd hp hc (case_side_conditions_c_of hs) (case_branch_typing_c_of hb) hsort) as hsource.
   pose proof (annotated_typing_boundary hc) as [r hI].
   pose proof (annotated_ind_is_irrelevant wfΣ hd (ic_relevance d) hI) as hirr.
   destruct hb as [_ hall].

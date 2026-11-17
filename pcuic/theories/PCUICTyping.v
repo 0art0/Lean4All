@@ -73,9 +73,114 @@ Reserved Notation " Σ ;;; Γ |- t : T " (at level 50, Γ, t, T at next level).
 
 
 
+(** ** The local contexts of the typing rules
+
+    [All_local_env_c P Γ] is [All_local_env (lift_typing1 P) Γ] with the
+    judgement of each declaration written out: the fields of
+    [localenv_c_abs] and [localenv_c_def] are the components of
+    [lift_typing0 (P Γ) (j_vass_s na t s)] and of
+    [lift_typing0 (P Γ) (Judge (Some b) t (Some s) (Some na.(binder_relevance)))],
+    in the same order and with the same [Box].  The typing relation is thus a
+    direct parameter of the container, and not an argument of the defined
+    function [lift_typing0], which is how the rules of [typing] below refer to
+    the local context.  Everywhere else [wf_local] stays the generic
+    [All_local_env] over judgements; [All_local_env_of_c] and
+    [All_local_env_c_of] convert between the two. *)
+Inductive All_local_env_c (P : context -> term -> term -> Type) : context -> Type :=
+| localenv_c_nil :
+    All_local_env_c P []
+| localenv_c_abs Γ na s t s' :
+    All_local_env_c P Γ ->
+    P Γ t (tSort s') ->
+    Box (s = s' /\ isSortRel s' na.(binder_relevance)) ->
+    All_local_env_c P (Γ ,, vass na s t)
+| localenv_c_def Γ na s b t s' :
+    All_local_env_c P Γ ->
+    P Γ b t ->
+    P Γ t (tSort s') ->
+    Box (s = s' /\ isSortRel s' na.(binder_relevance)) ->
+    All_local_env_c P (Γ ,, vdef na s b t).
+Arguments localenv_c_nil {P}.
+Arguments localenv_c_abs {P Γ na s t s'} _ _ _.
+Arguments localenv_c_def {P Γ na s b t s'} _ _ _ _.
+Derive Signature for All_local_env_c.
+
+Fixpoint All_local_env_of_c {P Γ} (w : All_local_env_c P Γ)
+  : All_local_env (lift_typing1 P) Γ :=
+  match w with
+  | localenv_c_nil => localenv_nil
+  | @localenv_c_abs _ Γ na s t s' w p e =>
+      localenv_cons_abs (typing := lift_typing1 P) (All_local_env_of_c w)
+        (tt, (s'; (p, e)))
+  | @localenv_c_def _ Γ na s b t s' w pb pt e =>
+      localenv_cons_def (typing := lift_typing1 P) (All_local_env_of_c w)
+        (pb, (s'; (pt, e)))
+  end.
+
+Fixpoint All_local_env_c_of {P Γ} (w : All_local_env (lift_typing1 P) Γ)
+  : All_local_env_c P Γ :=
+  match w with
+  | localenv_nil => localenv_c_nil
+  | @localenv_cons_abs _ Γ na s t w p =>
+      localenv_c_abs (All_local_env_c_of w) p.2.π2.1 p.2.π2.2
+  | @localenv_cons_def _ Γ na s b t w p =>
+      localenv_c_def (All_local_env_c_of w) p.1 p.2.π2.1 p.2.π2.2
+  end.
+
+Lemma All_local_env_c_of_of_c {P Γ} (w : All_local_env_c P Γ) :
+  All_local_env_c_of (All_local_env_of_c w) = w.
+Proof.
+  induction w; cbn; congruence.
+Qed.
+
+Lemma All_local_env_of_c_c_of {P Γ} (w : All_local_env (lift_typing1 P) Γ) :
+  All_local_env_of_c (All_local_env_c_of w) = w.
+Proof.
+  induction w as [|Γ na s t w IHw p|Γ na s b t w IHw p]; cbn; [reflexivity| |];
+    rw IHw.
+  - destruct p as [[] [s' [p e]]]. reflexivity.
+  - destruct p as [pb [s' [p e]]]. reflexivity.
+Qed.
+
+(** The size of a curried local context, equal to [All_local_env_size] of its
+    generic form ([All_local_env_size_of_c]).  It is a fixpoint of its own
+    because [typing_size] below recurses through it. *)
+Fixpoint All_local_env_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ (w : All_local_env_c P Γ) : size :=
+  match w with
+  | localenv_c_nil => 0
+  | @localenv_c_abs _ Γ na s t s' w p _ =>
+      psize _ _ _ p + All_local_env_c_size psize _ w
+  | @localenv_c_def _ Γ na s b t s' w pb pt _ =>
+      psize _ _ _ pb + psize _ _ _ pt + All_local_env_c_size psize _ w
+  end.
+
+Lemma All_local_env_size_of_c {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ (w : All_local_env_c P Γ) :
+  All_local_env_size psize Γ (All_local_env_of_c w) = All_local_env_c_size psize Γ w.
+Proof.
+  induction w; cbn; congruence.
+Qed.
+
+Lemma All_local_env_c_size_c_of {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ (w : All_local_env (lift_typing1 P) Γ) :
+  All_local_env_c_size psize Γ (All_local_env_c_of w) = All_local_env_size psize Γ w.
+Proof.
+  pose proof (All_local_env_size_of_c psize Γ (All_local_env_c_of w)) as e.
+  rw All_local_env_of_c_c_of in e. now symmetry.
+Qed.
+
 Scheme All for sigT.
 Scheme All for All.
 Scheme All for All_local_env.
+Scheme All for All_local_env_c.
+
+(** Inside the block below, [wf_local Σ Γ] is the curried
+    [All_local_env_c (typing Σ) Γ].  That reading lives in a scope of its own,
+    open for the block only; everywhere else [wf_local Σ Γ] is the generic
+    [All_local_env] over judgements, declared right after the block. *)
+Declare Scope typing_rules_scope.
+#[local] Open Scope typing_rules_scope.
 
 Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type :=
 | type_Rel : forall Σ Γ n decl,
@@ -308,8 +413,87 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
 
 where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
-and "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
+and "'wf_local' Σ Γ " := (All_local_env_c (typing Σ) Γ) (only parsing) : typing_rules_scope.
+#[local] Close Scope typing_rules_scope.
 Derive Signature for typing.
+
+(** Outside the block above, [wf_local Σ Γ] is the generic [All_local_env]
+    over judgements. *)
+Notation "'wf_local' Σ Γ " := (All_local_env (lift_typing1 (typing Σ)) Γ).
+
+Definition wf_local_of_wf_local_c `{checker_flags} {gc : GuardChecker} {Σ Γ} :
+  All_local_env_c (typing Σ) Γ -> wf_local Σ Γ :=
+  All_local_env_of_c.
+
+Definition wf_local_c_of_wf_local `{checker_flags} {gc : GuardChecker} {Σ Γ} :
+  wf_local Σ Γ -> All_local_env_c (typing Σ) Γ :=
+  All_local_env_c_of.
+
+(** The two bundles of a case node carry local contexts as well, in the
+    curried form inside [type_Case] and in the generic form everywhere else. *)
+Definition case_side_conditions_of_c `{checker_flags} {gc : GuardChecker}
+    {Σ Γ ci p ps mdecl idecl indices predctx} :
+  case_side_conditions (fun Σ Γ => All_local_env_c (typing Σ) Γ) typing Σ Γ ci p ps
+    mdecl idecl indices predctx ->
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+    mdecl idecl indices predctx.
+Proof.
+  intros [eqnp wfp cu wfpc convpc ae er ii ncf np ie se].
+  exact (case_side_info _ _ _ _ _ _ _ _ _ _ _ eqnp wfp cu
+           (wf_local_of_wf_local_c wfpc) convpc ae er ii ncf np ie se).
+Defined.
+
+Definition case_side_conditions_c_of `{checker_flags} {gc : GuardChecker}
+    {Σ Γ ci p ps mdecl idecl indices predctx} :
+  case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+    mdecl idecl indices predctx ->
+  case_side_conditions (fun Σ Γ => All_local_env_c (typing Σ) Γ) typing Σ Γ ci p ps
+    mdecl idecl indices predctx.
+Proof.
+  intros [eqnp wfp cu wfpc convpc ae er ii ncf np ie se].
+  exact (case_side_info _ _ _ _ _ _ _ _ _ _ _ eqnp wfp cu
+           (wf_local_c_of_wf_local wfpc) convpc ae er ii ncf np ie se).
+Defined.
+
+Definition case_branch_typing_of_c `{checker_flags} {gc : GuardChecker}
+    {Σ Γ ci p ps mdecl idecl ptm brs} :
+  case_branch_typing (fun Σ Γ => All_local_env_c (typing Σ) Γ) typing Σ Γ ci p ps
+    mdecl idecl ptm brs ->
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+    mdecl idecl ptm brs.
+Proof.
+  intros [wfb hbrs].
+  constructor; [exact wfb|].
+  eapply All2i_impl; [exact hbrs|].
+  intros i cdecl br [ebc [hwb hty]].
+  exact (ebc, (wf_local_of_wf_local_c hwb, hty)).
+Defined.
+
+Definition case_branch_typing_c_of `{checker_flags} {gc : GuardChecker}
+    {Σ Γ ci p ps mdecl idecl ptm brs} :
+  case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
+    mdecl idecl ptm brs ->
+  case_branch_typing (fun Σ Γ => All_local_env_c (typing Σ) Γ) typing Σ Γ ci p ps
+    mdecl idecl ptm brs.
+Proof.
+  intros [wfb hbrs].
+  constructor; [exact wfb|].
+  eapply All2i_impl; [exact hbrs|].
+  intros i cdecl br [ebc [hwb hty]].
+  exact (ebc, (wf_local_c_of_wf_local hwb, hty)).
+Defined.
+
+(** The typing rules are applied, and their premises used, with the generic
+    form at hand: these hints convert at the boundary. *)
+#[global] Hint Resolve wf_local_c_of_wf_local case_side_conditions_c_of
+  case_branch_typing_c_of : core pcuic.
+#[global] Hint Immediate wf_local_of_wf_local_c case_side_conditions_of_c
+  case_branch_typing_of_c : core pcuic.
+
+(** A generic derivation given as a term where a rule expects the curried
+    form is converted silently. *)
+#[warnings="-uniform-inheritance"]
+Coercion wf_local_c_of_wf_local : All_local_env >-> All_local_env_c.
 
 (* ** Notation for typed conversion *)
 
@@ -400,7 +584,7 @@ Definition tybranches {cf} {gc : GuardChecker} Σ Γ ci mdecl idecl p ps ptm n c
   (fun (i : nat) (cdecl : constructor_body) (br : branch term) =>
    (eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl)) *
    (let brctxty := case_branch_type ci mdecl idecl p br ptm i cdecl in
-    wf_local Σ (Γ,,, brctxty.1)
+    All_local_env_c (typing Σ) (Γ,,, brctxty.1)
     × Σ;;; Γ,,, brctxty.1 |- bbody br : brctxty.2
       × Σ;;; Γ,,, brctxty.1 |- brctxty.2 : tSort ps)) n ctors brs.
 
@@ -410,7 +594,7 @@ Definition branches_size {cf} {gc : GuardChecker} {Σ Γ ci mdecl idecl p ps ptm
   (a : tybranches Σ Γ ci mdecl idecl p ps ptm n ctors brs) : size :=
   (all2i_size _ (fun i x y p =>
     Nat.max
-      (All_local_env_size (typing_size _) _ p.2.1)
+      (All_local_env_c_size (typing_size _) _ p.2.1)
       (Nat.max (typing_size _ _ _ _ p.2.2.1) (typing_size _ _ _ _ p.2.2.2))) a).
 
 (** The walk consumes exactly one argument per assumption of the telescope and
@@ -468,8 +652,8 @@ Proof.
            | H : typing _ _ _ _ |- _ => apply typing_size in H
     end.
   (* type_Rel, type_Sort *)
-  - exact (S (All_local_env_size (typing_size _) _ a)).
-  - exact (S (All_local_env_size (typing_size _) _ a)).
+  - exact (S (All_local_env_c_size (typing_size _) _ a)).
+  - exact (S (All_local_env_c_size (typing_size _) _ a)).
   (* type_Prod, then type_Lambda and type_LetIn, which sort the annotation
      their node carries beside the body *)
   - exact (S (Nat.max d (lift_typing_size (typing_size _ _) _ l))).
@@ -481,19 +665,19 @@ Proof.
   - exact (S (Nat.max (lift_typing_size (typing_size _ _) _ l)
                 (Nat.max d1 (Nat.max d2 d3)))).
   (* type_Const *)
-  - exact (S (S (All_local_env_size (typing_size _) _ a))).
+  - exact (S (S (All_local_env_c_size (typing_size _) _ a))).
   (* type_Ind and type_Construct: the arguments fill the declaration's
      telescope, so their walk is a premise and its size has to be dominated.
      The walk is picked out by its type rather than by the name Rocq gives it,
      which moves whenever a premise is added. *)
   - match goal with c : ctx_inst _ _ _ _ |- _ =>
-      exact (S (S (Nat.max (All_local_env_size (typing_size _) _ a)
+      exact (S (S (Nat.max (All_local_env_c_size (typing_size _) _ a)
                      (ctx_inst_size _ typing_size c)))) end.
   - match goal with c : ctx_inst _ _ _ _ |- _ =>
-      exact (S (S (Nat.max (All_local_env_size (typing_size _) _ a)
+      exact (S (S (Nat.max (All_local_env_c_size (typing_size _) _ a)
                      (ctx_inst_size _ typing_size c)))) end.
   (* type_Case *)
-  - exact (S (Nat.max (All_local_env_size (typing_size _) _ wf_pctx)
+  - exact (S (Nat.max (All_local_env_c_size (typing_size _) _ wf_pctx)
       (Nat.max (ctx_inst_size _ typing_size ind_inst)
         (Nat.max d2 (Nat.max d3
           (Nat.max (branches_size typing_size brs_ty) d4)))))).
@@ -503,15 +687,15 @@ Proof.
       exact (S (Nat.max (ctx_inst_size _ typing_size c) (Nat.max d2 d3))) end.
   (* type_Fix, type_CoFix *)
   - exact (S (Nat.max
-      (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
+      (Nat.max (All_local_env_c_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (Nat.max (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1)
         (all_size _ (fun x p => Nat.max (typing_size _ _ _ _ p.1) (typing_size _ _ _ _ p.2)) a2)))).
   - exact (S (Nat.max
-      (Nat.max (All_local_env_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
+      (Nat.max (All_local_env_c_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
       (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
   (* type_Prim: the local context and the components of the value *)
   - match goal with h : primitive_typing_hyps _ _ _ _ |- _ =>
-      exact (S (Nat.max (All_local_env_size (typing_size _) _ a)
+      exact (S (Nat.max (All_local_env_c_size (typing_size _) _ a)
                  (primitive_typing_hyps_size _ typing_size _ _ _ h))) end.
   (* type_Conv *)
   - exact (S (Nat.max d1 d2)).
@@ -733,7 +917,10 @@ Lemma typing_wf_local `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T} :
 Proof.
   revert Σ Γ t T.
   fix f 5.
-  destruct 1; eauto.
+  destruct 1;
+    try match goal with
+        | a : All_local_env_c _ _ |- _ => exact (All_local_env_of_c a)
+        end; eauto.
   all: exact (f _ _ _ _ l.2.π2.1).
 Defined.
 
@@ -768,7 +955,7 @@ Proof. intros. now apply X. Qed.
 Lemma type_Type0_wf `{checker_flags} {gc : GuardChecker} Σ Γ : wf_local Σ Γ ->
   Σ ;;; Γ |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
-  intro wfΓ. apply type_Sort; [exact wfΓ|].
+  intro wfΓ. apply type_Sort; [exact (wf_local_c_of_wf_local wfΓ)|].
   intros l hin%LevelExprSet.singleton_spec. subst l.
   apply global_ext_levels_InSet.
 Defined.
@@ -800,7 +987,8 @@ Lemma typing_wf_local_size `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t 
 Proof.
   revert Σ Γ t T d. fix f 5.
   induction d; try destruct c0, c1; simpl;
-  change (fun Γ t T (Hty : Σ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf gc Σ); try lia.
+  change (fun Γ t T (Hty : Σ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf gc Σ);
+  rw ?All_local_env_size_of_c; try lia.
   all: try match goal with
     | l : lift_typing0 _ _ |- _ =>
         pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size; cbn in *; lia
@@ -819,7 +1007,7 @@ Proof.
       (Nat.max (typing_size d3)
         (Nat.max (branches_size (@typing_size cf gc) brs_ty) (typing_size d4))))) as h4.
   pose proof (Nat.le_max_r
-    (All_local_env_size (@typing_size cf gc Σ)
+    (All_local_env_c_size (@typing_size cf gc Σ)
       (Γ,,, case_predicate_context ci mdecl idecl p) wf_pctx)
     (Nat.max (ctx_inst_size typing (@typing_size cf gc) ind_inst)
       (Nat.max (typing_size d2)
@@ -1339,10 +1527,12 @@ Proof.
        end.
 
     -- simpl in pΓ. destruct c0, c1.
+       pose proof (wf_pctx' := wf_local_of_wf_local_c wf_pctx).
        eapply (X8 Σ wfΣ Γ (typing_wf_local H0) ci); eauto.
         ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
         ++ eapply (X14 _ _ _ H); eauto. rw /predctx; simpl; lia.
-        ++ eapply (Hwf _ wf_pctx). rw /predctx; simpl.
+        ++ eapply (Hwf _ (All_local_env_of_c wf_pctx)).
+          rw All_local_env_size_of_c /predctx; simpl.
           change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size Hty) with (@typing_size cf gc Σ).
           lia.
         ++ refine (ctx_inst_Prop_conj ind_inst _).
@@ -1358,7 +1548,8 @@ Proof.
           ** destruct r0 as [eq [wfcbc [t t0]]]. constructor.
               --- split; auto. intros brctxty.
                   repeat split.
-                  +++ eapply (Hwf _ wfcbc); eauto. simpl.
+                  +++ eapply (Hwf _ (All_local_env_of_c wfcbc)); eauto.
+                    rw All_local_env_size_of_c. simpl.
                     change (fun _ _ _ _ H => typing_size H) with (@typing_size cf gc).
                     change (fun _ _ _ H => typing_size H) with (@typing_size cf gc Σ).
                     lia.

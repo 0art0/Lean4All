@@ -83,7 +83,7 @@ Lemma obs_cod_typing s (hj : lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_d
   typing Σ (obs_Γ ,, vass obs_na s obs_dom) obs_cod (tSort obs_scod).
 Proof using All.
   apply type_Sort; [|exact hSProp].
-  constructor; [exact obs_context_wf|exact hj].
+  apply wf_local_c_of_wf_local. constructor; [exact obs_context_wf|exact hj].
 Qed.
 
 Lemma obs_whnf_P1 : whnf Σ obs_Γ obs_P1.

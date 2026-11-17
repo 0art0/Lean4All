@@ -415,7 +415,7 @@ Proof using wfΣ gc gcc positivity_stable.
     hτ hτ' hsub hretΞ hcc hcc2 cret es.
   pose proof (hsortR := case_type_sorting hd hret' hside' hc').
   pose proof (ht' := type_Case Σ Γ ci p' c' brs' indices' ps' md id
-    hd hret' hc' hside' hbr' hsortR).
+    hd hret' hc' (case_side_conditions_c_of hside') (case_branch_typing_c_of hbr') hsortR).
   pose proof (ccong := case_result_type_conv hd hret hside hc hret' hside' hc'
     hτ hτ' hsub hretΞ hcc hcc2 cret es).
   eapply type_Conv;

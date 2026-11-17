@@ -2662,9 +2662,9 @@ Proof.
     (cconv)).
   pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
   pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
-  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ md id hdL hretTL htcL hsideL hbrtL
+  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ md id hdL hretTL htcL (case_side_conditions_c_of hsideL) (case_branch_typing_c_of hbrtL)
     (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
-  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ md id hdL hretTR' htcR' hsideR' hbrtR'
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ md id hdL hretTR' htcR' (case_side_conditions_c_of hsideR') (case_branch_typing_c_of hbrtR')
     (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
   pose proof (c1 := conv_case_up typing Σ Γ  _ p c brs U _ hU
     hleL hTL hcaseL).
@@ -2875,9 +2875,9 @@ Proof.
     (cconv)).
   pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
   pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
-  pose proof (hcaseL := type_Case Σ Γ _ p c [] _ _ md id hdL hretTL htcL hsideL hbrtL
+  pose proof (hcaseL := type_Case Σ Γ _ p c [] _ _ md id hdL hretTL htcL (case_side_conditions_c_of hsideL) (case_branch_typing_c_of hbrtL)
     (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
-  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 [] _ _ md id hdL hretTR' htcR' hsideR' hbrtR'
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 [] _ _ md id hdL hretTR' htcR' (case_side_conditions_c_of hsideR') (case_branch_typing_c_of hbrtR')
     (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
   pose proof (c1 := conv_case_up typing Σ Γ  _ p c [] U _ hU
     hleL hTL hcaseL).
@@ -3122,9 +3122,9 @@ Proof.
     (cconv)).
   pose proof (hTL := raised_case_typing Σ wfΣ hdL hretTL htcL hsideL hbrtL hU hleL hallowed).
   pose proof (hTR := raised_case_typing Σ wfΣ hdL hretTR' htcR' hsideR' hbrtR' hU hleR hallowed).
-  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTL htcL hsideL hbrtL
+  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTL htcL (case_side_conditions_c_of hsideL) (case_branch_typing_c_of hbrtL)
     (case_type_sorting (wfΣ := wfΣ) hdL hretTL hsideL htcL)).
-  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTR' htcR' hsideR' hbrtR'
+  pose proof (hcaseR := type_Case Σ Γ _ p2 c2 brs2 _ _ (ic_mdecl dL) (ic_idecl dL) hdL hretTR' htcR' (case_side_conditions_c_of hsideR') (case_branch_typing_c_of hbrtR')
     (case_type_sorting (wfΣ := wfΣ) hdL hretTR' hsideR' htcR')).
   pose proof (c1 := conv_case_up typing Σ Γ  _ p c brs U _ hU
     hleL hTL hcaseL).

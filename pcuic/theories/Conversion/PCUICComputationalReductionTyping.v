@@ -137,10 +137,10 @@ Proof.
   pose proof (case_result_type_independent_scrutinee wfΣ hd hp hs hc hc' ereturn) as ctype.
   assert (hsource : typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs)
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices)
-      (mkApps (tCoFix mfix idx) args))) by (eapply type_Case; eassumption).
+      (mkApps (tCoFix mfix idx) args))) by (eapply type_Case; first [eassumption|eauto]).
   eapply typing_along_conv_path;
     [exact (typing_unique_path wfΣ _ _ _ _ hsource ht)|].
-  eapply type_Conv; [eapply type_Case; eassumption|exact hsort|].
+  eapply type_Conv; [eapply type_Case; first [eassumption|eauto]|exact hsort|].
   now apply conv_Sym.
 Qed.
 

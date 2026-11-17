@@ -91,6 +91,29 @@ Section AuxSizes.
           Nat.max (All_local_env_size (tsize Σ) _ p.2.1)
                   (Nat.max (tsize _ _ _ _ p.2.2.1) (tsize _ _ _ _ p.2.2.2))) brs_ty
     end.
+
+  (** The same two measures for the bundles of [type_Case], whose local
+      contexts are in the curried form [All_local_env_c]. *)
+  Definition csc_c_size {Σ Γ ci p ps mdecl idecl indices predctx}
+    (c : case_side_conditions
+           (fun Σ Γ => All_local_env_c (typing Σ) Γ)
+           typing Σ Γ ci p ps mdecl idecl indices predctx) : size :=
+    match c with
+    | case_side_info _ _ _ wf_pctx _ _ _ ind_inst _ _ _ _ =>
+        Nat.max (All_local_env_c_size (tsize Σ) _ wf_pctx)
+                (ctx_inst_size _ tsize ind_inst)
+    end.
+
+  Definition cbt_c_size {Σ Γ ci p ps mdecl idecl ptm brs}
+    (c : case_branch_typing
+           (fun Σ Γ => All_local_env_c (typing Σ) Γ)
+           typing Σ Γ ci p ps mdecl idecl ptm brs) : size :=
+    match c with
+    | case_branch_info _ brs_ty =>
+        all2i_size _ (fun i x y p =>
+          Nat.max (All_local_env_c_size (tsize Σ) _ p.2.1)
+                  (Nat.max (tsize _ _ _ _ p.2.2.1) (tsize _ _ _ _ p.2.2.2))) brs_ty
+    end.
 End AuxSizes.
 
 
@@ -292,8 +315,8 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   (Σ : global_env_ext) (Γ : context) (t T : term) (d : Σ ;;; Γ |- t : T)
   {struct d} : size :=
   match d with
-  | type_Rel Σ Γ _ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
-  | type_Sort Σ Γ _ w _ => S (All_local_env_size (@typing_size' cf gc Σ) _ w)
+  | type_Rel Σ Γ _ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
+  | type_Sort Σ Γ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
   | type_Prod Σ Γ _ _ _ _ _ lt h =>
       S (mx (typing_size' _ _ _ _ h) (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt))
   (* An annotated lambda sorts its codomain, so there is one more premise. *)
@@ -312,18 +335,18 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
       S (mx (lift_typing_size (@typing_size' cf gc Σ Γ) _ lt)
          (mx (typing_size' _ _ _ _ hB)
          (mx (typing_size' _ _ _ _ h1) (typing_size' _ _ _ _ h2))))
-  | type_Const Σ Γ _ _ _ w _ _ => S (S (All_local_env_size (@typing_size' cf gc Σ) _ w))
+  | type_Const Σ Γ _ _ _ w _ _ => S (S (All_local_env_c_size (@typing_size' cf gc Σ) _ w))
   (* The two saturated nodes require their arguments to fill the declaration's
      telescope, so the walk over them is a premise to be dominated. *)
   | type_Ind Σ Γ _ _ _ _ _ w _ _ ci =>
-      S (S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+      S (S (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
                (ctx_inst_size _ (@typing_size' cf gc) ci)))
   | type_Construct Σ Γ _ _ _ _ _ _ _ w _ _ ci =>
-      S (S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+      S (S (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
                (ctx_inst_size _ (@typing_size' cf gc) ci)))
   | type_Case _ _ _ _ _ _ _ _ _ _ _ hret hc side brty hres =>
-      S (mx (csc_size (@typing_size' cf gc) side)
-         (mx (cbt_size (@typing_size' cf gc) brty)
+      S (mx (csc_c_size (@typing_size' cf gc) side)
+         (mx (cbt_c_size (@typing_size' cf gc) brty)
          (mx (typing_size' _ _ _ _ hret)
          (mx (typing_size' _ _ _ _ hc) (typing_size' _ _ _ _ hres)))))
   (* A projection node carries its parameters, so it walks them too. *)
@@ -331,16 +354,16 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
       S (mx (ctx_inst_size _ (@typing_size' cf gc) ci)
          (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ obs =>
-      S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+      S (mx (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
             (mx (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1)
                 (all_size _ (fun x p => mx (typing_size' _ _ _ _ p.1) (typing_size' _ _ _ _ p.2)) obs)))
   | type_CoFix Σ Γ _ _ _ w _ _ a0 a1 _ =>
-      S (mx (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+      S (mx (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
                 (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
             (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
   | type_Prim Σ Γ _ _ _ w _ _ _ h =>
-      S (mx (All_local_env_size (@typing_size' cf gc Σ) _ w)
+      S (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
             (primitive_typing_hyps_size typing (@typing_size' cf gc) _ _ _ h))
   (** the point of the whole exercise: the conversion derivation is measured *)
   | type_Conv _ _ _ _ _ _ h1 h2 c =>
@@ -376,7 +399,7 @@ Proof.
   revert Σ Γ t T d. fix f 5.
   induction d; try destruct c0, c1; simpl;
   change (fun Γ t T (Hty : Σ ;;; Γ |- t : T) => typing_size' Hty)
-    with (@typing_size' cf gc Σ); try lia.
+    with (@typing_size' cf gc Σ); rw ?All_local_env_size_of_c; try lia.
   all: try match goal with
     | l : lift_typing0 _ _ |- _ =>
         pose proof (f _ _ _ _ l.2.π2.1); unfold lift_sorting_size_gen; cbn in *; lia
@@ -525,6 +548,14 @@ Section ConjHelpers.
     - apply IHa. szle Hle.
   Defined.
 
+  (** The local context of a typing rule is in the curried form. *)
+  Lemma wfl_c_conj {Γ} (w : All_local_env_c (typing Σ) Γ) :
+    All_local_env_c_size (@typing_size' cf gc Σ) _ w < n -> All_local_env (lift_typing1 TP) Γ.
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    intro Hle. apply (wfl_conj (All_local_env_of_c w)).
+    now rw All_local_env_size_of_c.
+  Defined.
+
   (** Use the fixpoint context induction premise at the conjoined relation. *)
   Lemma fix_wfl_conj {Γ types mfix}
     (w : All_local_env (lift_typing1 (typing Σ)) Γ)
@@ -541,6 +572,18 @@ Section ConjHelpers.
       pose proof (typing_wf_local_size' p.1) as H. cbn.
       etransitivity; [exact (Nat.lt_le_incl _ _ H)|]. clear H.
       etransitivity; apply Nat.le_add_r.
+  Defined.
+
+  Lemma fix_wfl_c_conj {Γ types mfix}
+    (w : All_local_env_c (typing Σ) Γ)
+    (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
+    (mfix = [] -> types = []) ->
+    All_local_env_c_size (@typing_size' cf gc Σ) _ w < n ->
+    all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a < n ->
+    All_local_env (lift_typing1 TP) (Γ ,,, types).
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    intros hnil Hw Ha. apply (fix_wfl_conj (All_local_env_of_c w) a hnil); [|exact Ha].
+    now rw All_local_env_size_of_c.
   Defined.
 
   Lemma ctx_inst_conj {Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) :
@@ -593,6 +636,40 @@ Section ConjHelpers.
     - match goal with H : (_ × _)%type |- _ => destruct H as [Hctx [Hwf [Hbod Hty]]] end.
       split; [exact Hctx|].
       split; [apply wfl_conj with (w := Hwf); szle Hle|].
+      split.
+      + split; [exact Hbod|apply (Xt _ _ _ Hbod); szle Hle].
+      + split; [exact Hty|apply (Xt _ _ _ Hty); szle Hle].
+    - apply IHbrs_ty. szle Hle.
+  Defined.
+
+  (** The two bundles of [type_Case] have their local contexts in the curried
+      form. *)
+  Lemma csc_c_conj {Γ ci p ps mdecl idecl indices predctx}
+    (s : case_side_conditions (fun Σ Γ => All_local_env_c (typing Σ) Γ)
+           typing Σ Γ ci p ps mdecl idecl indices predctx) :
+    csc_c_size (@typing_size' cf gc) s < n ->
+    case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
+      Σ Γ ci p ps mdecl idecl indices predctx.
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    destruct s; intro Hle.
+    econstructor; tea.
+    - apply wfl_c_conj with (w := wf_pctx). szle Hle.
+    - apply ctx_inst_conj with (c := ind_inst). szle Hle.
+  Defined.
+
+  Lemma cbt_c_conj {Γ ci p ps mdecl idecl ptm brs}
+    (b : case_branch_typing (fun Σ Γ => All_local_env_c (typing Σ) Γ)
+           typing Σ Γ ci p ps mdecl idecl ptm brs) :
+    cbt_c_size (@typing_size' cf gc) b < n ->
+    case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
+      Σ Γ ci p ps mdecl idecl ptm brs.
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    destruct b as [wf_brs brs_ty]; intro Hle. cbn in Hle.
+    econstructor; [exact wf_brs|]. clear wf_brs. revert Hle.
+    induction brs_ty; intro Hle; constructor.
+    - match goal with H : (_ × _)%type |- _ => destruct H as [Hctx [Hwf [Hbod Hty]]] end.
+      split; [exact Hctx|].
+      split; [apply wfl_c_conj with (w := Hwf); szle Hle|].
       split.
       + split; [exact Hbod|apply (Xt _ _ _ Hbod); szle Hle].
       + split; [exact Hty|apply (Xt _ _ _ Hty); szle Hle].
@@ -1214,6 +1291,14 @@ Section CombinedInd.
         apply (IHc _ _ _ _ H); sz end
     | match goal with H : All_local_env _ _ |- _ =>
         apply (wfl_conj _ _ _ _ IHt IHc H); sz end
+    (* the local context of a typing rule, in the curried form *)
+    | match goal with H : All_local_env_c _ _ |- _ =>
+        apply (wfl_c_conj _ _ _ _ IHt IHc H); sz end
+    | match goal with
+      | Hw : All_local_env_c _ _, Hb : All (on_def_body _ _ _) _ |- _ =>
+          apply (fix_wfl_c_conj _ _ _ _ IHt IHc Hw Hb);
+            [ intros ->; reflexivity | sz | sz ]
+      end
     (* the well-formedness of [Gamma ,,, fix_context mfix] handed over in the
        four fixpoint cases; [match goal] backtracks over the two [All
        (on_def_body ...)] hypotheses of [conv_Fix] / [conv_CoFix], so
@@ -1240,6 +1325,11 @@ Section CombinedInd.
         apply (csc_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : case_branch_typing _ _ _ _ _ _ _ _ _ _ _ |- _ =>
         apply (cbt_conj _ _ _ _ IHt IHc H); sz end
+    (* the two bundles of [type_Case], in the curried form *)
+    | match goal with H : case_side_conditions _ _ _ _ _ _ _ _ _ _ _ |- _ =>
+        apply (csc_c_conj _ _ _ _ IHt IHc H); sz end
+    | match goal with H : case_branch_typing _ _ _ _ _ _ _ _ _ _ _ |- _ =>
+        apply (cbt_c_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : primitive_typing_hyps _ _ _ _ |- _ =>
         apply (prim_hyps_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : is_relevant _ _ _ _ |- _ =>

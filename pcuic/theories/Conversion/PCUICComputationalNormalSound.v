@@ -397,7 +397,7 @@ Lemma annotated_case_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global
 Proof.
   intros ht. depind ht.
   - assert (eidx : p.(pindices) = indices) by (destruct c0; assumption).
-    subst indices. exists ps, mdecl, idecl. exact (d, (ht1, (ht2, (c0, c1)))).
+    subst indices. exists ps, mdecl, idecl. exact (d, (ht1, (ht2, (case_side_conditions_of_c c0, case_branch_typing_of_c c1)))).
   - eauto.
   - eauto.
   - eauto.
@@ -417,7 +417,7 @@ Proof.
   pose proof (case_type_scrutinee_conv hd hp hs hc hc' cc) as cty.
   assert (hendpoint : typing Σ Γ (tCase ci p c' brs)
     (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
-  { eapply type_Conv; [eapply type_Case; eassumption|exact hsort|].
+  { eapply type_Conv; [eapply type_Case; first [eassumption|eauto]|exact hsort|].
     now apply conv_Sym. }
   destruct (case_branches_comparison_refl hb) as [typs hbr].
   eapply conversion_retype; [exact wfΣ| |exact ht].

@@ -476,8 +476,8 @@ Proof using wfΣ gc gcc positivity_stable.
     + exact isdecl.
     + exact (IHpret _ hp' wp').
     + exact (IHc _ h w).
-    + exact (csc_cc Hside h w).
-    + exact (cbt_cc Hbrty h w).
+    + apply case_side_conditions_c_of; exact (csc_cc Hside h w).
+    + apply case_branch_typing_c_of; exact (cbt_cc Hbrty h w).
     + exact (IHres _ h w).
 
   (* T11. type_Proj.  The node's parameters are walked, as at T8 and T9. *)

@@ -1366,7 +1366,7 @@ Proof.
     as [sortedResult resultConversion].
   eapply type_Conv; [|exact typedX|exact resultConversion].
   exact (type_Case Σ Γ ci' q c (constant_observer_branches brs values)
-    p.(pindices) sx md id declared newMotive scrutinee newSide newBranches sortedResult).
+    p.(pindices) sx md id declared newMotive scrutinee (case_side_conditions_c_of newSide) (case_branch_typing_c_of newBranches) sortedResult).
 Qed.
 
 Lemma constructor_at_parameterized_family {Γ ind k md id cd u args T} :
@@ -1588,7 +1588,7 @@ Proof.
   rw -motiveEq in sorted converted.
   eapply type_Conv; [|exact typedX|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sx md id
-    declared motive typedC side branches sorted).
+    declared motive typedC (case_side_conditions_c_of side) (case_branch_typing_c_of branches) sorted).
 Qed.
 
 Theorem parameterized_case_observer_typing_from_bodies_with_index_lets
@@ -2686,7 +2686,7 @@ Proof.
   pose proof (conv_typing wfΣ _  _ _ _ converted).1 as sorted.
   eapply type_Conv; [|exact (conv_typing wfΣ _  _ _ _ converted).2|exact converted].
   exact (type_Case Σ Γ ci p c (unindexed_observer_branches_from_bodies ind md id bodies) indices sf md id
-    declared motive typedC side branches sorted).
+    declared motive typedC (case_side_conditions_c_of side) (case_branch_typing_c_of branches) sorted).
 Qed.
 
 Lemma indexed_field_value_branch_iota

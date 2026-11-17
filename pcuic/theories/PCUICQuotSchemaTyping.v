@@ -199,7 +199,7 @@ Lemma quot_const_typed c d k Γ :
 Proof.
   intros wfΓ hd hty hk hun hu.
   rw -(quot_type_subst_lu quot quot_mk eq k hk) -hty.
-  eapply type_Const; tea.
+  eapply type_Const; [exact wfΓ|..]; tea.
   revert hun. unfold quot_universes.
   destruct (cst_universes d) as [|ctx] => // -[hl he].
   apply consistent_instance_ext_one => //. rw hl. now destruct k.

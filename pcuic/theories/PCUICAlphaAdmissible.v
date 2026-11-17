@@ -151,7 +151,7 @@ Lemma inversion_tInd {Γ ind ui args T} :
 Proof using Type.
   clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [|eauto..].
-  do 2 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
+  do 2 eexists; split; [eauto|split; [eassumption|split; eassumption]].
 Qed.
 
 (** A typed inductive node supplies one argument per telescope assumption.
@@ -181,7 +181,7 @@ Lemma inversion_tConstruct {Γ ind k ui args T} :
     × ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind mdecl cdecl ui)).
 Proof using All.
   intro h. depind h; [|eauto..].
-  do 3 eexists; split; [eassumption|split; [eassumption|split; eassumption]].
+  do 3 eexists; split; [eauto|split; [eassumption|split; eassumption]].
 Qed.
 
 Lemma inversion_tProj {Γ pr u pars s c T} :
@@ -207,7 +207,7 @@ Lemma inversion_tFix {Γ mfix n T} :
     × wf_fixpoint Σ mfix
     × All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
 Proof using All.
-  intro h. depind h; [|eauto..]. eexists; repeat split; eassumption.
+  intro h. depind h; [|eauto..]. eexists; repeat split; first [eassumption|eauto].
 Qed.
 
 Lemma inversion_tCoFix {Γ mfix n T} :
@@ -217,7 +217,7 @@ Lemma inversion_tCoFix {Γ mfix n T} :
     × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix
     × wf_cofixpoint Σ mfix.
 Proof using All.
-  intro h. depind h; [|eauto..]. eexists; repeat split; eassumption.
+  intro h. depind h; [|eauto..]. eexists; repeat split; first [eassumption|eauto].
 Qed.
 
 (** ** Reading a conversion at another problem

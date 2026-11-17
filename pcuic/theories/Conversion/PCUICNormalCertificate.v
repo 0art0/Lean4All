@@ -1053,7 +1053,7 @@ Proof.
   - inversion h1; subst. inversion h2; subst.
     eapply type_Conv; [eassumption | eassumption |].
     eapply conv_Sym. eassumption.
-  - eapply type_Rel; [eapply typing_wf_local; eassumption | eassumption].
+  - eapply type_Rel; [apply wf_local_c_of_wf_local; eapply typing_wf_local; eassumption | eassumption].
   - exact (@ic_case_typing cf gc Σ Γ ci p c brs d).
   - eapply type_Lower; eassumption.
   - inversion h2; subst.

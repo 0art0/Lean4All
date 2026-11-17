@@ -815,7 +815,7 @@ Lemma inversion_tCase {Γ ci p c brs T} :
 Proof using All.
   intro h. depind h; [|eauto..].
   do 4 eexists.
-  refine (_, (_, (_, (_, (_, _))))); eassumption.
+  refine (_, (_, (_, (_, (_, _))))); first [eassumption|eauto].
 Qed.
 
 (** ** The match case

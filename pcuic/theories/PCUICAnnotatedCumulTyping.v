@@ -187,9 +187,9 @@ Lemma conv_boundary_up_Ind {Γ i u u' args args' mdecl idecl s'} :
   conv_boundary (Σ := Σ) Γ (tUp (idecl.(ind_sort)@[u]) s' (tInd i u args)) (tInd i u' args') (tSort s').
 Proof.
   intros wfΓ hd hu hu' ha ha' ws' l e. split.
-  - apply type_Up; [eapply type_Ind; eassumption|exact ws'|exact l].
+  - apply type_Up; [eapply type_Ind; eauto|exact ws'|exact l].
   - apply (conv_boundary_sort_retype (a := idecl.(ind_sort)@[u'])); [|exact ws'|exact e].
-    eapply type_Ind; eassumption.
+    eapply type_Ind; eauto.
 Qed.
 
 Theorem conv_typing Γ  t u A :

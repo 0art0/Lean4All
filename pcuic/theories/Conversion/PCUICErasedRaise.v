@@ -424,11 +424,11 @@ Proof.
   assert (lJ : leq_sort Σ sJ U)
     by exact (leq_sort_join_lub _ _ u u' U hlen lU lU').
   assert (hty : Σ ;;; Γ |- tInd i u args : tSort idecl.(ind_sort)@[u])
-    by (eapply type_Ind; tea).
+    by (eapply type_Ind; [exact wfΓ|..]; tea).
   assert (hty' : Σ ;;; Γ |- tInd i u' args' : tSort idecl.(ind_sort)@[u'])
-    by (eapply type_Ind; tea).
+    by (eapply type_Ind; [exact wfΓ|..]; tea).
   assert (htyJ : Σ ;;; Γ |- tInd i uJ (raise_args u uJ tel args) : tSort sJ)
-    by (eapply type_Ind; tea).
+    by (eapply type_Ind; [exact wfΓ|..]; tea).
   pose proof (typing_closed_context htyJ) as hcl.
   assert (hlenA : #|args| = #|tel|).
   { rewrite (ctx_inst_length_args _ _ _ ha) context_assumptions_rev.

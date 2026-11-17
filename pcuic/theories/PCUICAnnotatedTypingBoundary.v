@@ -82,7 +82,7 @@ Proof.
   change (tSort s) with ((tSort s){0 := a.(array_type)}) at 2.
   eapply type_App.
   - exact hj.
-  - apply type_Sort; [|exact wfs]. apply localenv_cons_abs; [exact wfΓ|exact hj].
+  - apply type_Sort; [|exact wfs]. apply wf_local_c_of_wf_local, localenv_cons_abs; [exact wfΓ|exact hj].
   - pose proof (hc := type_Const _ _ prim_ty [a.(array_universe)] _ wfΓ d
       ltac:(rw huniv; apply consistent_instance_array; exact wfl)).
     rw hcty tImpl_array_instance in hc. exact hc.
@@ -111,8 +111,8 @@ Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc 
   Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
 Proof.
   intro ht. revert wfΣ. destruct ht; intro wfΣ.
-  - match goal with hw : wf_local _ _, he : nth_error _ _ = Some _ |- _ =>
-      pose proof (hj := All_local_env_nth_error_weaken wfΣ hw he) end.
+  - match goal with hw : All_local_env_c _ _, he : nth_error _ _ = Some _ |- _ =>
+      pose proof (hj := All_local_env_nth_error_weaken wfΣ (wf_local_of_wf_local_c hw) he) end.
     destruct hj as [_ [s [hs _]]]. exists s. exact hs.
   - exists (Sort.super (Sort.super s)). apply type_Sort; [assumption|].
     now apply wf_sort_super'.
@@ -125,19 +125,19 @@ Proof.
   - exists sB. exact (substitution0 ht1 ht3).
   - pose proof (ond := on_declared_constant wfΣ d).
     destruct ond as [[_ [s [hs _]]] _]. cbn in hs.
-    exists s@[u]. eapply (conv_boundary_decl_sorting (decl := ConstantDecl decl) (c := cst)); [assumption| |exact hs|exact c].
+    exists s@[u]. eapply (conv_boundary_decl_sorting (decl := ConstantDecl decl) (c := cst)); [auto| |exact hs|exact c].
     unshelve eapply declared_constant_to_gen in d; tea.
-  - match goal with hw : wf_local _ _ |- _ =>
-      destruct (conv_boundary_ind_telescope hw d c) as [_ hs] end.
+  - match goal with hw : All_local_env_c _ _ |- _ =>
+      destruct (conv_boundary_ind_telescope (wf_local_of_wf_local_c hw) d c) as [_ hs] end.
     exists (Sort.super idecl.(ind_sort)@[u]). now apply type_Sort.
   - exists idecl.(ind_sort)@[u]. now eapply conv_boundary_cstr_type_sorting.
   - exists ps. now eapply case_type_sorting.
   - exists s. exact ht2.
   - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
   - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
-  - match goal with hw : wf_local _ _, d : declared_constant _ _ _,
+  - match goal with hw : All_local_env_c _ _, d : declared_constant _ _ _,
       inv : primitive_invariants _ _, hyps : primitive_typing_hyps _ _ _ _ |- _ =>
-      exact (prim_type_sorting hw d inv hyps) end.
+      exact (prim_type_sorting (wf_local_of_wf_local_c hw) d inv hyps) end.
   - exists s. exact ht2.
   (* the lift rules: a lift is typed at its target sort, a raised type by
      [type_Up], and a lowered type is the lift's body *)

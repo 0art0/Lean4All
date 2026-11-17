@@ -4191,7 +4191,7 @@ Lemma cofix_typing_parts {Γ mfix idx U} :
 Proof using.
   intro h. clear hHeads headInjectivity hInj hNorm wfΣ. remember (tCoFix mfix idx) as t eqn:et.
   induction h; try discriminate et; try solve [match goal with ih : _ = _ -> _ |- _ => exact (ih et) end].
-  injection et as <- <-. repeat split; assumption.
+  injection et as <- <-. repeat split; first [assumption|auto].
 Qed.
 
 Lemma def_body_typing {Γ mfix} :
@@ -5218,7 +5218,7 @@ Lemma fix_typing_parts {Γ mfix idx U} :
 Proof using.
   intro h. clear hHeads headInjectivity hInj hNorm wfΣ. remember (tFix mfix idx) as t eqn:et.
   induction h; try discriminate et; try solve [match goal with ih : _ = _ -> _ |- _ => exact (ih et) end].
-  injection et as <- <-. repeat split; assumption.
+  injection et as <- <-. repeat split; first [assumption|auto].
 Qed.
 
 Lemma neutral_fix_erasure {Γ mfix idx decl args A nds nargs s nA} :

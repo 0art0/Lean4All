@@ -555,8 +555,8 @@ Proof using All.
     + exact isdecl.
     + rw -epctx -subst_instance_app_ctx. exact (IHpret _ _ cu).
     + specialize (IHc _ _ cu). cbn in IHc. rw map_app in IHc. exact IHc.
-    + exact (csc_su isdecl Hside cu).
-    + exact (cbt_su isdecl wfp Hbrty cu).
+    + apply case_side_conditions_c_of; exact (csc_su isdecl Hside cu).
+    + apply case_branch_typing_c_of; exact (cbt_su isdecl wfp Hbrty cu).
     + specialize (IHres _ _ cu). rw subst_instance_case_type epctx in IHres.
       exact IHres.
 

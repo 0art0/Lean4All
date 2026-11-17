@@ -153,7 +153,7 @@ Proof.
   unfold on_constant_decl. split; [|exact (box I)]. cbn. split; [exact tt|].
   eexists. split; [|constructor; split; [exact I|]].
   - unfold tImpl. cbn [lift]. eapply type_Prod; [exact dom|].
-    apply type_Sort; [|exact wfs]. constructor; [constructor|exact dom].
+    apply type_Sort; [|exact wfs]. apply wf_local_c_of_wf_local. constructor; [constructor|exact dom].
   - reflexivity.
 Qed.
 

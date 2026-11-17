@@ -1018,7 +1018,7 @@ Ltac rename_fix_context_renaming hf wfc mfix :=
 Ltac rename_fix_typing rule guard_rename wf_rename :=
   intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix P Δ f hf;
   cbn; eapply meta_conv; [eapply rule;
-    [ apply hf
+    [ apply wf_local_c_of_wf_local, hf
     | destruct hf as [hΔ hf]; eapply guard_rename; eauto
     | rw nth_error_map hdecl //
     | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
@@ -1094,11 +1094,11 @@ Proof.
     2:{ rw /shiftnP. eapply nth_error_Some_length in isdecl. now nat_compare_specs. }
     destruct h as [decl' [isdecl' [? [h1 h2]]]].
     rw lift0_rename rename_compose h1 -lift0_rename.
-    econstructor; eassumption.
+    eapply type_Rel; [apply wf_local_c_of_wf_local|]; eassumption.
 
   (* T2. type_Sort *)
   - intros Γ s wfΓ hs P Δ f [hΔ hf].
-    cbn. constructor; assumption.
+    cbn. constructor; [apply wf_local_c_of_wf_local|]; assumption.
 
   (* T3. type_Prod *)
   - intros Γ na A B s1 s2 X hB ihB P Δ f hf.
@@ -1165,7 +1165,7 @@ Proof.
   (* T7. type_Const *)
   - intros Γ cst u decl wfΓ isdecl hcons P Δ f [hΔ hf].
     cbn. eapply meta_conv.
-    + constructor; eassumption.
+    + constructor; [apply wf_local_c_of_wf_local|..]; eassumption.
     + rw rename_subst_instance. f_equal.
       rw rename_closed. 2: reflexivity.
       eapply declared_constant_closed_type; eassumption.
@@ -1174,7 +1174,7 @@ Proof.
      renaming leaves alone, and the rule walks the node's arguments along the
      declaration's telescope, which is closed for the same reason. *)
   - intros Γ ind u args mdecl idecl wfΓ isdecl hcons ind_inst P Δ f hf.
-    cbn. econstructor; [apply hf|exact isdecl|exact hcons|].
+    cbn. econstructor; [apply wf_local_c_of_wf_local, hf|exact isdecl|exact hcons|].
     revert ind_inst. rw /ind_telescope.
     rw -{2}[subst_instance _ _](rename_closedn_ctx f 0).
     { pose proof (declared_inductive_closed_pars_indices isdecl).
@@ -1190,7 +1190,7 @@ Proof.
     assert (hlen : #|args| = context_assumptions (cstr_telescope ind mdecl cdecl u)).
     { rw (ctx_inst_length ctxi). now rw context_assumptions_rev. }
     rw (rename_cstr_node_type f isdecl hlen). cbn.
-    econstructor; [apply hf|exact isdecl|exact hcons|].
+    econstructor; [apply wf_local_c_of_wf_local, hf|exact isdecl|exact hcons|].
     revert ctxi.
     rw -{2}[cstr_telescope _ _ _ _](rename_closedn_ctx f 0).
     { rw /cstr_telescope closedn_ctx_app. apply/andP; split.
@@ -1233,8 +1233,8 @@ Proof.
       1: exact (IHpret _ _ _ hrenpctx).
       rw /predctx case_predicate_context_length //.
     + specialize (IHc _ _ _ hf). rw /= map_app in IHc. exact IHc.
-    + exact (csc_rename isdecl Hside hf).
-    + exact (cbt_rename isdecl wfp Hbrty hf).
+    + apply case_side_conditions_c_of; exact (csc_rename isdecl Hside hf).
+    + apply case_branch_typing_c_of; exact (cbt_rename isdecl wfp Hbrty hf).
     + rw -/predctx -(rename_case_type (ci := ci) f isdecl wfp).
       exact (IHres _ _ _ hf).
 
@@ -1279,7 +1279,7 @@ Proof.
   - intros Γ mfix n decl wfΓ guard hdecl hmfixt hmfixb wffixctx wffix hobs P Δ f hf.
     cbn. eapply meta_conv.
     + eapply type_Fix.
-      * apply hf.
+      * apply wf_local_c_of_wf_local, hf.
       * destruct hf as [hΔ hf]; eapply fix_guard_rename; eauto.
       * rw nth_error_map hdecl //.
       * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
@@ -1310,7 +1310,7 @@ Proof.
   (* T13b. type_Prim *)
   - intros Γ p prim_ty cdecl wfΓ hprim hdecl hinv hp P Δ f hf.
     cbn. rw rename_prim_type. eapply type_Prim.
-    + apply hf.
+    + apply wf_local_c_of_wf_local, hf.
     + now rw prim_val_tag_map.
     + exact hdecl.
     + now rw prim_val_tag_map.

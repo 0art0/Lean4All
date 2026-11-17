@@ -772,8 +772,8 @@ Proof using All.
         - exact isdecl.
         - exact Hpret.
         - exact Hc.
-        - exact (csc_strip_inst (csc_to_inst Hside)).
-        - exact (cbt_strip_inst (cbt_to_inst Hbrty)).
+        - apply case_side_conditions_c_of; exact (csc_strip_inst (csc_to_inst Hside)).
+        - apply case_branch_typing_c_of; exact (cbt_strip_inst (cbt_to_inst Hbrty)).
         - exact Hres. }
       rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
       eapply type_Conv with

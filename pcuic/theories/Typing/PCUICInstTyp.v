@@ -788,7 +788,7 @@ Proof.
 
   (* T2. type_Sort *)
   - intros Γ s wfΓ hs Δ σ hΔ hσ.
-    cbn. constructor; assumption.
+    cbn. constructor; [apply wf_local_c_of_wf_local|]; assumption.
 
   (* T3. type_Prod *)
   - intros Γ na A B s1 s2 X hB ihB Δ σ hΔ hσ.
@@ -842,7 +842,7 @@ Proof.
   (* T7. type_Const *)
   - intros Γ cst u decl wfΓ isdecl hcons Δ σ hΔ hσ.
     cbn. eapply meta_conv.
-    + constructor; eassumption.
+    + constructor; [apply wf_local_c_of_wf_local|..]; eassumption.
     + rw inst_closed0. 2: reflexivity.
       rw closedn_subst_instance.
       eapply declared_constant_closed_type; eassumption.
@@ -905,8 +905,8 @@ Proof.
       1: exact (IHpret _ _ wfpctx' hsubp).
       rw /predctx case_predicate_context_length //.
     + specialize (IHc _ _ hΔ hσ). rw /= map_app in IHc. exact IHc.
-    + exact (csc_inst isdecl Hside hΔ hσ).
-    + exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
+    + apply case_side_conditions_c_of; exact (csc_inst isdecl Hside hΔ hσ).
+    + apply case_branch_typing_c_of; exact (cbt_inst isdecl wfp Hbrty hΔ hσ).
     + rw -/predctx -(inst_case_type (ci := ci) σ isdecl wfp).
       exact (IHres _ _ hΔ hσ).
 

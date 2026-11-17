@@ -457,7 +457,7 @@ Proof.
             rw /shiftk. lia_f_equal. }
         2:{ econstructor; eauto. }
         eapply meta_conv.
-        { econstructor; tas.
+        { eapply type_Rel; [apply wf_local_c_of_wf_local; tas|].
           rw nth_error_app_context_ge; len; try lia.
           rw H. erewrite <- hnth. lia_f_equal. }
         rw lift0_inst.

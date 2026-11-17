@@ -519,7 +519,7 @@ Lemma case_typing_inv {Γ ci p c brs T} :
 Proof.
   intro h. depind h.
   all: try solve [match goal with IH : wf _ -> ∑ _, _ |- _ => exact (IH wfΣ) end].
-  do 4 eexists. refine (_, (_, (_, (_, _)))). all: eassumption.
+  do 4 eexists. refine (_, (_, (_, (_, _)))). all: first [eassumption|eauto].
 Qed.
 
 (** A branch's context agrees with the constructor's up to binder names, which

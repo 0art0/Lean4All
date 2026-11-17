@@ -739,8 +739,8 @@ Proof using All.
     assert (htc : Σ ;;; Γ |- tCase ci p c brs
                   : case_type predctx p p.(pindices) c).
     { eapply type_Case;
-        [exact isdecl|exact Hpret|exact Hc|exact (csc_fst Hside)
-        |exact (cbt_fst Hbrty)|exact Hres]. }
+        [exact isdecl|exact Hpret|exact Hc|exact (case_side_conditions_c_of (csc_fst Hside))
+        |exact (case_branch_typing_c_of (cbt_fst Hbrty))|exact Hres]. }
     assert (hcase' : (Σ.1, univs) ;;; Γ@[u] |- tCase ci p@[u'] c@[u']
                        (List.map (map_branch (subst_instance u') id) brs)
                      : (case_type predctx p p.(pindices) c)@[u]).

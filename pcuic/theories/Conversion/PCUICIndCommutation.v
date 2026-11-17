@@ -44,7 +44,7 @@ Section IndCommutation.
   Proof.
     intros wfΓ hd hv hm hu hu' hc ha ha' hsh hws he.
     assert (hty : Σ ;;; Γ |- tInd i u args : tSort (idecl.(ind_sort)@[u]))
-      by (eapply type_Ind; tea).
+      by (eapply type_Ind; eauto).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
     - apply conv_Sym. exact (conv_up_refl _ _ _ _ _ _ hty hws he).
     - eapply conv_up_Ind; tea.
@@ -76,7 +76,7 @@ Section IndCommutation.
   Proof.
     intros wfΓ hd hv hm hu0 hu hu' hc hc' ha0 ha ha' hsh hsh' hws hle he he'.
     assert (hty : Σ ;;; Γ |- tInd i u0 args0 : tSort (idecl.(ind_sort)@[u0]))
-      by (eapply type_Ind; tea).
+      by (eapply type_Ind; eauto).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
     - apply conv_Sym.
       exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu0 hu hc ha0 ha hsh hws hle he).
@@ -279,7 +279,7 @@ Section IndJoin.
     assert (huJ : consistent_instance_ext Σ mdecl.(ind_universes) uJ)
       by now apply consistent_instance_ext_join.
     assert (hty : Σ ;;; Γ |- tInd i uJ argsJ : tSort sJ)
-      by (eapply type_Ind; tea).
+      by (eapply type_Ind; eauto).
     eapply conv_Trans; [exact (typing_closed_context hty)| |].
     - exact (conv_up_Ind _ _ _ _ _ _ _ _ _ _ _ _ wfΓ hd hv hm hu huJ
                (cmp_variance_join_l _ _ _ _ hc) ha haJ hsh hws

@@ -215,7 +215,7 @@ Proof using All.
     [mk_branch bctx (tRel #|pre|)] :
     case_type predctx (projection_predicate X sSProp) indices c).
   { exact (type_Case Σ Γ ci_br (projection_predicate X sSProp) c _ indices sSProp
-      md id hd hm hc hside' hb hct). }
+      md id hd hm hc (case_side_conditions_c_of hside') (case_branch_typing_c_of hb) hct). }
   eapply type_Conv; [exact ht|exact hX|exact hcst].
 Qed.
 
