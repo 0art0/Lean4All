@@ -384,6 +384,7 @@ theories/ModelNestedCvTests.v
 theories/ModelNestedExTests.v
 theories/ModelNestedRxTests.v
 theories/ModelNestedGxTests.v
+theories/ModelNestedGx2Tests.v
 theories/NestedMvpReannotTests.v
 theories/NestedMvpElabTests.v
 theories/NestedConsistency.v
