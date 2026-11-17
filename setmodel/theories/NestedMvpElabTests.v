@@ -159,7 +159,8 @@ Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 519, 0, 2790, 0).
+  = (0, 0, 469, 0, 2911, 0).
+(* (0, 0, 519, 0, 2790, 0) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 
 (** Run 23: the arity lifts [tUpA] the elaborator now inserts (a function
@@ -173,7 +174,8 @@ Definition el_block_upas (md : mutual_inductive_body) : nat :=
     0 md.(ind_bodies).
 (* 14 before [wf_local] inside [typing] became the curried [All_local_env_c]. *)
 Example el_typing_upas :
-  (el_block_upas typing_block, el_block_upas el_typing) = (0, 4).
+  (el_block_upas typing_block, el_block_upas el_typing) = (0, 0).
+(* (0, 4) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 
 (** Idempotence on the real block and environment. *)
@@ -301,7 +303,8 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, false, 2790, 9468, 0, true).
+  = (true, false, 2911, 9589, 0, true).
+(* (true, false, 2790, 9468, 0, true) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The gate on elaborated blocks *)

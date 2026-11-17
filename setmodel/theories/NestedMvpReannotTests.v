@@ -129,10 +129,12 @@ Proof. vm_compute. reflexivity. Qed.
     ([UnivSubst sort]), not syntactically a product. *)
 Example ra_typing_defects :
   (mvp_block_defects (lookup_global ra_rest0) ra_kn typing_block,
-   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (764, 2).
+   mvp_block_defects (lookup_global ra_rest) ra_kn ra_typing) = (757, 2).
+(* (764, 2) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 (* 5038 before [wf_local] inside [typing] became the curried [All_local_env_c]. *)
-Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (5054, 7).
+Example ra_env_defects_count : (ra_env_defects ra_rest0, ra_env_defects ra_rest) = (5137, 7).
+(* (5054, 7) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** Gate conjuncts whose value depends on the annotations
@@ -167,8 +169,10 @@ Proof. vm_compute. reflexivity. Qed.
     true])] and [([true; true], [false; false])]). *)
 Example ra_typing_rec_sorts :
   (ra_rec_sortsb ra_rest0 ra_tg0 typing_block, ra_rec_sortsb ra_rest ra_tg ra_typing) =
-  ([false; false; true; true; true], [true; true; true; true; true]).
+  ([false; false; true; true; false; false; true], [true; true; true; true; true; true; true]).
+(* ([false; false; true; true; true], [true; true; true; true; true]) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
 Example ra_typing_cap_sorts :
-  (ra_cap_sortsb ra_rest0 ra_tg0 typing_block, ra_cap_sortsb ra_rest ra_tg ra_typing) = ([true; true; true; true; true], [false; false; false; false; false]).
+  (ra_cap_sortsb ra_rest0 ra_tg0 typing_block, ra_cap_sortsb ra_rest ra_tg ra_typing) = ([true; true; true; true; true; true; true], [false; false; false; false; false; false; false]).
+(* ([true; true; true; true; true], [false; false; false; false; false]) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
