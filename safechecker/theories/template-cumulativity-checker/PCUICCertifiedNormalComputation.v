@@ -276,7 +276,9 @@ Proof.
     exact (computational_context_relevances (conv_boundary_cstr_telescope (typing_wf_local t0) d (annotated_scrutinee_instance (proj1 d) t0))).
   - eapply dn_normal_cofix; try eassumption.
     + apply IHcert2. eapply computational_mfix_relevances; eassumption.
-    + apply IHcert3. eapply type_CoFix; try eassumption. exact (typing_wf_local t).
+    + apply IHcert3. eapply type_CoFix; try eassumption;
+        try (apply All_def_type_c_of; eassumption); try (apply All_def_body_c_of; eassumption).
+      exact (typing_wf_local t).
   - pose proof (IHcert2 nA' IHcert3) as neutral.
     eapply dn_normal_neutral; eassumption.
   - intro cache.
@@ -377,7 +379,9 @@ Proof.
     eapply dn_neutral_fix; try eassumption.
     + exact (IHcert1 _ t).
     + apply IHcert2. eapply computational_mfix_relevances; eassumption.
-    + apply IHcert3. eapply type_Fix; try eassumption. exact (typing_wf_local t).
+    + apply IHcert3. eapply type_Fix; try eassumption;
+        try (apply All_def_type_c_of; eassumption); try (apply All_def_body_c_of; eassumption).
+      exact (typing_wf_local t).
   - intro cache.
     destruct (computational_lift_ind_type _ _ _ _ _ _ _ cache w l)
       as [nU liftCache].

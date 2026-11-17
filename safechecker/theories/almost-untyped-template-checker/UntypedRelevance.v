@@ -231,14 +231,14 @@ Proof.
     symmetry. exact (projection_sort_relevance wfΣ d typed1 e c1).
   - (* fixpoints: the definition's binder *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
-    match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
-      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
+    match goal with e : nth_error mfix n = Some decl, a : All_def_type_c _ _ mfix |- _ =>
+      rewrite e; destruct (nth_error_all e (All_def_type_of_c a)) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* cofixpoints *)
     cbn [trans Untyped.template_relevance]. rewrite nth_error_map.
-    match goal with e : nth_error mfix n = Some decl, a : All (on_def_type _ _) mfix |- _ =>
-      rewrite e; destruct (nth_error_all e a) as [_ (s1 & hs & [[e1 hrel]])] end.
+    match goal with e : nth_error mfix n = Some decl, a : All_def_type_c _ _ mfix |- _ =>
+      rewrite e; destruct (nth_error_all e (All_def_type_of_c a)) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. cbn [option_map]. f_equal.
     rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* primitive values: their types are positive, hence relevant *)

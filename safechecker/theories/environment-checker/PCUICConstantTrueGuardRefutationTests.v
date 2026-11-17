@@ -81,8 +81,8 @@ Proof.
  - constructor.
  - exact I.
  - reflexivity.
- - constructor;[exact(relevant_loop_type_judgment _ localenv_nil)|constructor].
- - constructor;[|constructor]. split;[exact relevant_loop_body_typed|]. exists(Sort.sort_of_product Sort.type0 Sort.type0).
+ - apply All_def_type_c_of. constructor;[exact(relevant_loop_type_judgment _ localenv_nil)|constructor].
+ - apply All_def_body_c_of. constructor;[|constructor]. split;[exact relevant_loop_body_typed|]. exists(Sort.sort_of_product Sort.type0 Sort.type0).
    split;[exact(relevant_loop_type_typed _ relevant_loop_fix_local)|]. constructor;split;[exact I|reflexivity].
  - reflexivity.
  - constructor.

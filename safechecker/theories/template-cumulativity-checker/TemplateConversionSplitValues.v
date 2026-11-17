@@ -890,7 +890,9 @@ Proof.
    rw head_tapp in heads. unfold PCUICNormalSyntax.isFixApp in e. rw heads in e. discriminate.
  - rw (decompose_app_mkApps (tFix mfix idx) args eq_refl).
    exists decl, nargs, A, cert3. split; [assumption|]. split.
-   + apply sq. eapply type_Fix; try eassumption. exact (typing_wf_local t).
+   + apply sq. eapply type_Fix; try eassumption;
+       try (apply All_def_type_c_of; eassumption); try (apply All_def_body_c_of; eassumption).
+     exact (typing_wf_local t).
    + change (csize cert3 < S (csize cert1 + csize cert2 + csize cert3)). lia.
  - unfold template_split_fix_spine_requests in *.
    destruct (decompose_app t) as [h spine] eqn:shape. destruct h; try exact I.
@@ -1063,7 +1065,9 @@ Proof.
    specialize (nonrecord ind u params mdecl idecl eq_refl (declared_constructor_inductive' d)). congruence.
  - intros nonfunction nonrecord. rw (decompose_app_mkApps (tCoFix mfix idx) args eq_refl).
    exists decl, nargs, T, cert3. split; [assumption|]. split.
-   + apply sq. eapply type_CoFix; try eassumption. exact (typing_wf_local t).
+   + apply sq. eapply type_CoFix; try eassumption;
+       try (apply All_def_type_c_of; eassumption); try (apply All_def_body_c_of; eassumption).
+     exact (typing_wf_local t).
    + change (csize cert3 < S (csize cert1 + csize cert2 + csize cert3 + csize cert4)). lia.
  - intros nonfunction nonrecord.
    pose proof (PCUICNormalComplete.normal_derivation_neutral_whne wfΣ cert2) as neutral.
