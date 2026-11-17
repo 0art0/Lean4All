@@ -275,7 +275,7 @@ Proof.
         rw direct_signature_telescope_trans. exact computed.
       * apply sq. exists (tInd ind u args), (tSort (subst_instance_sort u id.(ind_sort))).
         split; [split|].
-        -- eapply type_Ind; eassumption.
+        -- eapply type_Ind; first [eassumption|eauto].
         -- cbn [trans]. now rw erased.
         -- reflexivity.
     + exists None. split; [|exact I]. apply direct_bind_none.
@@ -299,7 +299,7 @@ Proof.
         rw (template_constructor_telescope_trans ind md cd rmd u block valid). exact computed.
       * apply sq. exists (tConstruct ind idx u args), (cstr_node_type ind md cd u args).
         split; [split|].
-        -- eapply type_Construct; eassumption.
+        -- eapply type_Construct; first [eassumption|eauto].
         -- cbn [trans]. now rw erased.
         -- rw (template_constructor_telescope_trans ind md cd rmd u block valid).
            rw direct_telescope_trans -erased.

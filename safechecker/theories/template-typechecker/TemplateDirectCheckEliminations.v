@@ -632,7 +632,7 @@ Proof.
   { destruct annotations. constructor; try assumption. cbn [p pparams]. now rw -args_split. }
   assert (sorted_head : typing Σ Γ (tInd ci.(ci_ind) rawp.(Ast.puinst) (pars ++ inds))
     (tSort (subst_instance_sort rawp.(Ast.puinst) id.(ind_sort)))).
-  { eapply type_Ind; try eassumption. now rw -args_split. }
+  { eapply type_Ind; try first [eassumption|apply wf_local_c_of_wf_local; eassumption]. now rw -args_split. }
   destruct (direct_check_correct wfΣ hInj hNorm hComparison translated conversion _ _ _ _ _ sorted_head scrutinee_correct)
     as [[[]|] [checked_scrutinee scrutinee_sound]].
   2: { exists None. split; [|exact I]. eapply direct_bind_some.
@@ -676,8 +676,8 @@ Proof.
     + apply run. eapply direct_bind_some; [exact checked_branches|]. rw result_type. apply hasdef_ret.
     + apply sq. exists (tCase ci p c brs), (case_type (case_predicate_context ci.(ci_ind) md id p) p inds c).
       split; [split|reflexivity].
-      * eapply type_Case; try eassumption.
-        -- constructor; [|exact typed_branches].
+      * eapply type_Case; try first [eassumption|apply case_side_conditions_c_of; eassumption].
+        -- apply case_branch_typing_c_of. constructor; [|exact typed_branches].
            unfold wf_branches, wf_branches_gen. apply All2_Forall2. exact shapes.
         -- exact (case_type_sorting (wfΣ := wfΣ) (p := p) declared typed_motive side typed_scrutinee).
       * change (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) = Ast.tCase ci rawp rawc (map fst branches)).
@@ -1063,9 +1063,9 @@ Proof.
              |destruct valid as [guarded' [wellformed [obligations]]]];
              apply sq; eexists; exists d.(dtype); split; [split| |split|];
              try reflexivity.
-           ++ eapply type_CoFix; eassumption.
+           ++ eapply type_CoFix; first [eassumption|eauto].
            ++ reflexivity.
-           ++ eapply type_Fix; eassumption.
+           ++ eapply type_Fix; first [eassumption|eauto].
            ++ reflexivity.
       * exists None. split; [|exact I].
         eapply direct_bind_some; [exact computed|].

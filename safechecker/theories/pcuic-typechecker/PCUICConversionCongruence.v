@@ -3442,9 +3442,9 @@ Proof.
   assert (eU : compare_sort Σ Conv U U) by (cbn; reflexivity).
   destruct (case_frame_conversion (p := lift_predicate p U) (p' := lift_predicate p' U)
     einst eU hd (sq hTL) (sq hTR) indices scrutinees returns branches) as [cstep].
-  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ md id hd hret hc hside hbr
+  pose proof (hcaseL := type_Case Σ Γ _ p c brs _ _ md id hd hret hc (case_side_conditions_c_of hside) (case_branch_typing_c_of hbr)
     (case_type_sorting (wfΣ := w) hd hret hside hc)).
-  pose proof (hcaseR := type_Case Σ Γ _ p' c' brs' _ _ md id hd hret' hc' hside' hbr'
+  pose proof (hcaseR := type_Case Σ Γ _ p' c' brs' _ _ md id hd hret' hc' (case_side_conditions_c_of hside') (case_branch_typing_c_of hbr')
     (case_type_sorting (wfΣ := w) hd hret' hside' hc')).
   pose proof (c1 := conv_case_up typing Σ Γ  _ p c brs U _ hU hleL hTL hcaseL).
   pose proof (c2' := conversion_retype w cstep hTL).

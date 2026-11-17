@@ -452,7 +452,7 @@ Lemma nested_inductive_arguments_conversion Γ ind u args args' T
  convSpec0 typing Σ Γ (tInd ind u args)(tInd ind u args')T.
 Proof.
  depind typed.
- - eapply conv_Ind;try eassumption.
+ - eapply conv_Ind;try first[eassumption|apply wf_local_of_wf_local_c;eassumption].
    + apply cmp_universe_instance_refl. intro level;reflexivity.
    + match goal with inputs:ctx_inst _ _ _ _ |- _ =>
        pose proof(conv_ctx_inst_of_conv_pairs wfΣ _ _ _ _ inputs related)as compared end.

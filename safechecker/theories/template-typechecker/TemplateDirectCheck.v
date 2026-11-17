@@ -1158,7 +1158,7 @@ Proof.
     destruct (nth_error Γ n) as [d|] eqn:found.
     + exists (Some (T.lift0 (S n) (trans d.(decl_type)))). split; [apply hasdef_ret|].
       apply sq. exists (tRel n), (lift0 (S n) d.(decl_type)).
-      split; [split; [eapply type_Rel; eassumption|reflexivity]|].
+      split; [split; [eapply type_Rel; [exact wfΓ|eassumption]|reflexivity]|].
       apply trans_lift.
     + exists None. split; [apply hasdef_ret|exact I].
   - destruct (valid_sort s) eqn:valid.
@@ -1659,7 +1659,7 @@ Proof.
   rw (direct_constructor_head_trans _ _ _ _ _ _ id.(ind_sort)@[inst] block consistent).
   cbn [fst snd]. apply sq. eexists; eexists. repeat split; try reflexivity.
   - apply (type_annotated_lambda (wfΣ := wfΣ)); [|exact sorted].
-    eapply type_Construct; eassumption.
+    eapply type_Construct; [exact boundary|..]; eassumption.
   - apply adapt_construct_eta. exact (declared_constructor_telescope_closed wfΣ ind k md id cd inst declared).
 Qed.
 

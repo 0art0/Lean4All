@@ -176,9 +176,9 @@ Proof.
    hwΓ declared hretUL sideUL hbrUL hc hretUR sideUR hbrUR hc' eU eU instance walk scrutinees cases cret
    normal_ctx_data_eq_refl wfpctx'
    ((conv_ctx_sym (wfΣ := wfΣ) wfpctx wfpctx' contexts)) (contexts)).
- pose proof (hcaseL := type_Case Σ Γ _ p0 c0 brs0 _ _ md id declared hret hc side hbr
+ pose proof (hcaseL := type_Case Σ Γ _ p0 c0 brs0 _ _ md id declared hret hc (case_side_conditions_c_of side) (case_branch_typing_c_of hbr)
    (PCUICAnnotatedSpine.case_type_sorting (wfΣ := wfΣ) declared hret side hc)).
- pose proof (hcaseR := type_Case Σ Γ _ p1 c1 brs1 _ _ md id declared hret' hc' side' hbr'
+ pose proof (hcaseR := type_Case Σ Γ _ p1 c1 brs1 _ _ md id declared hret' hc' (case_side_conditions_c_of side') (case_branch_typing_c_of hbr')
    (PCUICAnnotatedSpine.case_type_sorting (wfΣ := wfΣ) declared hret' side' hc')).
  pose proof (up0 := conv_case_up typing Σ Γ  _ p0 c0 brs0 U _ hU hleL hTL hcaseL).
  pose proof (mid := conversion_retype wfΣ assembled hTL).

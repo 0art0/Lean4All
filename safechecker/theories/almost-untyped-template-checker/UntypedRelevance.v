@@ -134,8 +134,8 @@ Proof.
     cbn [trans Untyped.template_relevance]. unfold trans_local. rewrite nth_error_map.
     match goal with e : nth_error Γ n = Some decl |- _ => rewrite e end. cbn [option_map trans_decl].
     f_equal.
-    match goal with w : wf_local _ _, e : nth_error Γ n = Some decl |- _ =>
-      destruct (All_local_env_nth_error_weaken wfΣ w e) as [_ (s1 & hs & [[e1 hrel]])] end.
+    match goal with w : All_local_env_c _ _, e : nth_error Γ n = Some decl |- _ =>
+      destruct (All_local_env_nth_error_weaken wfΣ (wf_local_of_wf_local_c w) e) as [_ (s1 & hs & [[e1 hrel]])] end.
     cbn in hs, e1, hrel. rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 hs). cbn; symmetry; exact hrel.
   - (* sorts *)
     cbn [trans Untyped.template_relevance]. f_equal.
@@ -186,8 +186,8 @@ Proof.
     match goal with c : consistent_instance_ext _ _ u |- _ =>
       pose proof (inst := typing_subst_instance_decl Σ [] _ _ cst (ConstantDecl decl) u wfΣ look hs c) end.
     cbn in inst.
-    match goal with w : wf_local _ Γ |- _ =>
-      pose proof (here := weaken_ctx (wfΣ := wfΣ) Γ w inst) end.
+    match goal with w : All_local_env_c _ Γ |- _ =>
+      pose proof (here := weaken_ctx (wfΣ := wfΣ) Γ (wf_local_of_wf_local_c w) inst) end.
     cbn in here.
     rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 here), relevance_subst_eq. cbn; symmetry; exact hrel.
   - (* inductive types *)

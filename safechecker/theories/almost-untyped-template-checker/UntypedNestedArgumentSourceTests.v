@@ -32,7 +32,7 @@ Proof.
  apply type_Prod.
  - exact (sort_judgment Γ Sort.type0 local (wf_sort_type0 Σ)).
  - apply type_Sort; [|apply wf_sort_super; apply wf_sort_type0].
-   apply localenv_cons_abs; [exact local|].
+   apply wf_local_c_of_wf_local, localenv_cons_abs; [exact local|].
    exact (sort_judgment Γ Sort.type0 local (wf_sort_type0 Σ)).
 Qed.
 Lemma fbody_typed Γ (local : wf_local Σ Γ) : typing Σ Γ fbody ftype.

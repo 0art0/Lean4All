@@ -1480,7 +1480,7 @@ Proof.
     exact (direct_ready_app settings Γ f na A B sa sb a (type_App Σ Γ f na A B sa sb a hdecl hB hf ha) hf ha
       (heads settings) (arguments settings)).
   - intros Σ wfΣ Γ hw kn u decl global ready declared instance.
-    assert (typed : typing Σ Γ (tConst kn u) (decl.(cst_type)@[u])) by (eapply type_Const; eassumption).
+    assert (typed : typing Σ Γ (tConst kn u) (decl.(cst_type)@[u])) by (eapply type_Const; first [eassumption|eauto]).
     direct_settings.
     apply (direct_ready_typed config Γ _ _ typed eq_refl).
     exists (decl.(cst_type)@[u]). split; [exact (sq typed)|]. ready_unfold.
@@ -1546,7 +1546,7 @@ Proof.
       rw viewx. f_equal. exact IHreadyBranches. }
     assert (source : typing Σ Γ (tCase ci p c brs)
       (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)).
-    { eapply type_Case; eassumption. }
+    { eapply type_Case; first [eassumption|eauto]. }
     apply (direct_ready_typed config Γ _ _ source).
     + ready_unfold. cbn [config direct_complete_model direct_model_declarations direct_model_signatures direct_model_backend direct_complete_declarations direct_complete_instance trans direct_cast_view
         Ast.map_predicate Ast.pparams Ast.pinvert Ast.pcontext Ast.preturn Ast.puinst].

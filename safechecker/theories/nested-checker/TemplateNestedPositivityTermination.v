@@ -296,7 +296,7 @@ Proof.
    destruct same as [same_md same_body]. subst mdecl idecl.
    match goal with H:ctx_inst _ _ _ _ |- _ => pose proof H as inst end.
    match goal with H:consistent_instance_ext _ _ _ |- _ => pose proof H as consistent end.
-   match goal with H:wf_local _ _ |- _ => pose proof H as local end.
+   match goal with H:All_local_env_c _ _ |- _ => pose proof (wf_local_of_wf_local_c H) as local end.
    split; [exact consistent|].
    unfold ind_telescope in inst.
    rw subst_instance_app_ctx /app_context rev_app_distr in inst.

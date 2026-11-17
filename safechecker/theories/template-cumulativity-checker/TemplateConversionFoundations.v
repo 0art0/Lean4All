@@ -1584,7 +1584,7 @@ Proof.
   pose proof (sorted := case_type_sorting (wfΣ := wfΣ) declared returned side scrutinee).
   exists R. split.
   - eapply type_Conv.
-    + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee side branches sorted).
+    + exact (type_Case Σ Γ ci p c brs p.(pindices) ps md id declared returned scrutinee (case_side_conditions_c_of side) (case_branch_typing_c_of branches) sorted).
     + exact (conv_typing wfΣ _  _ _ _ converted).2.
     + exact converted.
   - rw /template_immediate_type /=.
