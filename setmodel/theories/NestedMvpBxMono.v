@@ -148,7 +148,8 @@ Proof.
   destruct (mvp_lead_yb _ _ _ _); [|reflexivity].
   destruct (mvp_copy_indices_wb _ _ _ _ _ _); [|reflexivity].
   destruct (mvp_beta_key_okb_y _ _ _ _ _ _ _ _ _ _ _) eqn:eb; [reflexivity|].
-  destruct (mvp_beta_key_okb_wy _ _ _ _ _ _ _ _ _ _ _) eqn:ew; [|reflexivity].
+  destruct (mvp_beta_key_okb_wyl None _ _ _ _ _ _ _ _ _ _) eqn:ew; [|reflexivity].
+  rewrite (mvp_beta_key_okb_wyl_none_eq None Σ target md _ _ _ _ _ _ _ eq_refl) in ew.
   rewrite (mvp_beta_key_okb_wy_none None Σ target md _ _ _ _ _ _ _ eq_refl ew) in eb. discriminate eb.
 Qed.
 

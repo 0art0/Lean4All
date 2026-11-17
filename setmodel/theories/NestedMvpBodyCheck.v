@@ -662,7 +662,7 @@ Proof.
       rewrite (mvp_beta_src_b_nos2 target mvp_ssw _ es2) in hs.
       have hbk := proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm)))))).
       exact (mvp_up_chain_leq _ (mvp_up_sound_ext Σ hup) _ _
-        (mvp_beta_key_okb_wy_up _ _ _ _ _ _ _ _ _ _ _ _ hbk bc c i d b (nth_error_In _ _ hb) hc hn hs)). }
+        (mvp_beta_key_okb_wyl_up _ _ _ _ _ _ _ _ _ _ _ _ hbk bc c i d b (nth_error_In _ _ hb) hc hn hs)). }
     destruct (mvp_cap_sorts_okb (mvp_key_caps D kn target md k) k.1.2 cmd) eqn:eo.
     + (* today's capture sort check passes: the copy keeps the container's sort *)
       rewrite (mvp_key_sort_id _ _ _ _ _ _ _ eo).

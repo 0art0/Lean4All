@@ -135,7 +135,7 @@ Proof.
   destruct (mvp_beta_key_okb_y ue Σ target md false _ _ _ _ _ _) eqn:eb.
   - rewrite (mvp_beta_key_okb_y_mono ue Σ target md _ _ _ _ _ _ eb). exact id.
   - destruct (mvp_beta_key_okb_y ue Σ target md true _ _ _ _ _ _); [intros _; reflexivity|].
-    destruct (@mvp_bx h0); [|exact id]. exact (mvp_beta_key_okb_wy_mono ue Σ target md _ _ _ _ _ _).
+    destruct (@mvp_bx h0); [|exact id]. exact (mvp_beta_key_okb_wyl_mono ue Σ target md _ _ _ _ _ _).
 Qed.
 
 Lemma mvp_container_capb_yx Σ kn k cmd target md :

@@ -161,8 +161,8 @@ Proof.
 Qed.
 
 
-Lemma tau_copy_ifields_certb fd q T result ic seen :
-  mvp_beta_fieldsb_w ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k cmd seen q T ->
+Lemma tau_copy_ifields_certb (lt : nat -> context_decl -> bool) fd q T result ic seen :
+  mvp_beta_fieldsb_wl ue Σ target md lt alt (Some fd) m (mvp_cap_doms caps) k seen q T ->
   mvp_tbl_fieldsb Σ target md k (mvp_cap_doms caps) fd q T ->
   mvp_icontainer_fields_ok Cn target w cmd.(ind_npars) uv ics q T ->
   tau_cfields_freeb target cmd.(ind_npars) q T ->
@@ -174,7 +174,7 @@ Lemma tau_copy_ifields_certb fd q T result ic seen :
     ic (skipn #|mvp_params md| (nested_constructor_result (mvp_fields (mvp_copy_field Σ kn target md Cn cmd k) q (mvp_copy_sorts Σ kn target md Cn cmd k q (mvp_inst_sorts k.1.2 T)) result))) = true.
 Proof.
   have hpl : #|mvp_params md| = mvp_npars md by rw /mvp_params List.length_rev length_map.
-  induction T as [|d T IH] in fd, q, seen |- *; cbn [mvp_icontainer_fields_ok mvp_beta_fieldsb_w mvp_tbl_fieldsb tau_cfields_freeb length].
+  induction T as [|d T IH] in fd, q, seen |- *; cbn [mvp_icontainer_fields_ok mvp_beta_fieldsb_wl mvp_tbl_fieldsb tau_cfields_freeb length].
   - intros _ _ _ _ _. rw Nat.add_0_r hpl. exact.
   - move=> /andP [/andP [hbf _] hbT] /andP [htf htT] /andP [/andP [/andP [/andP [hw hno] hsp] hcnt] hT] /andP [hfr hfT].
     cbn [mvp_inst_sorts map mvp_copy_sorts mvp_set_sort mvp_fields nested_constructor_fields tau_ifields_certb tau_nopi_fieldsb decl_type nested_constructor_result].
@@ -189,7 +189,7 @@ Qed.
 Context (htbl : mvp_tbl_fok Σ target md kn).
 Context (hin : In k (mvp_keys Σ kn target md)) (hc : mvp_container Σ k = Some cmd)
   (hok : mvp_icontainer_ok target k cmd) (hfree : tau_container_freeb target cmd)
-  {yx : bool} (hbk : mvp_beta_key_okb_wy ue Σ target md yx alt (Some []) m (mvp_cap_doms caps) k cmd)
+  {yx : bool} (hbk : mvp_beta_key_okb_wyl ue Σ target md yx alt (Some []) m (mvp_cap_doms caps) k cmd)
   (nopi : tau_nopib target mt xpredT).
 
 Lemma tau_compile_ictor_certb b bc c : nth_error cmd.(ind_bodies) b = Some bc -> In c bc.(ind_ctors) ->
@@ -199,8 +199,7 @@ Lemma tau_compile_ictor_certb b bc c : nth_error cmd.(ind_bodies) b = Some bc ->
 Proof.
   intros hb hcc.
   have hbt := mvp_compile_body (ft:=ft) (hxf:=hxf) Σ kn target md k cmd b bc hin hc hb.
-  have hbf : mvp_beta_fieldsb_w ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd false 0 (List.rev c.(cstr_args)).
-  { move: hbk => /andP [hb1 _]. exact (proj1 (mvp_ctors_allb_spec cmd _) hb1 bc c (nth_error_In _ _ hb) hcc). }
+  have hbf := proj1 (mvp_ctors_allb_spec cmd _) (proj1 (andb_prop _ _ hbk)) bc c (nth_error_In _ _ hb) hcc.
   have htf : mvp_tbl_fieldsb Σ target md k (mvp_cap_doms caps) [] 0 (List.rev c.(cstr_args)).
   { exact (proj1 (mvp_ctors_allb_spec cmd _) (mvp_tbl_fok_key Σ target md kn k cmd htbl hin hc) bc c (nth_error_In _ _ hb) hcc). }
   move: hok => /forallb_forall /(_ bc (nth_error_In _ _ hb)) /forallb_forall /(_ c hcc) /andP [hf hci].
@@ -221,7 +220,7 @@ Proof.
   rw List.length_rev length_app hml mvp_fields_length mvp_copy_sorts_length /mvp_inst_sorts length_map List.length_rev eqb_refl /=.
   have hsk : forall X : context, skipn m (map nested_binder_decl caps ++ X) = X by intros X; rw -hml skipn_all_app.
   rw hsk.
-  apply (tau_copy_ifields_certb [] 0 _ (fun q => mvp_params_at (mvp_npars md) (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q) (cstr_indices c) false hbf htf hf hff hnp).
+  apply (tau_copy_ifields_certb _ [] 0 _ (fun q => mvp_params_at (mvp_npars md) (m + q) ++ mvp_cap_args m q ++ mvp_copy_cindices k c q) (cstr_indices c) false hbf htf hf hff hnp).
   have hpl : #|mvp_params_at (mvp_npars md) (m + #|List.rev (cstr_args c)|)| = mvp_npars md by rw /mvp_params_at length_map length_seq.
   rw /= -{1}hpl skipn_all_app.
   rw /tau_idx_certb List.length_rev hfi /= /mvp_copy_cindices /tau_spec. apply eqb_refl.
