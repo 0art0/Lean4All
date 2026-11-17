@@ -1,0 +1,74 @@
+(* Distributed under the terms of the MIT license. *)
+open Ast
+open Kernames
+open TemplateStaged
+open TemplateConversion
+
+let checks = ref 0
+let require label value = incr checks; if not value then failwith label
+let key i = MPfile [Byte_string.of_string "PreparationTests"], Byte_string.of_string (string_of_int i)
+let declaration i = Env.ConstantDecl {
+  Env.cst_type = Rocq_tVar (Byte_string.of_string ("type" ^ string_of_int i));
+  Env.cst_body = None; Env.cst_universes = Universes.Monomorphic_ctx;
+  Env.cst_relevance = BasicAst.Relevant;
+  Env.cst_quot = (if i mod 17 = 0 then Some Environment.QuotType else None);
+  Env.cst_height = Datatypes.O }
+let body name = { Env.ind_name = Byte_string.of_string name;
+  Env.ind_indices = []; Env.ind_sort = Universes.Sort.type1;
+  Env.ind_type = Rocq_tSort Universes.Sort.type1;
+  Env.ind_kelim = Universes.IntoAny; Env.ind_ctors = []; Env.ind_projs = [];
+  Env.ind_relevance = BasicAst.Relevant }
+let block = { Env.ind_finite = BasicAst.Finite; Env.ind_npars = Datatypes.O;
+  Env.ind_npars_rec = Datatypes.O; Env.ind_params = [];
+  Env.ind_bodies = [body "A"; body "B"];
+  Env.ind_universes = Universes.Monomorphic_ctx;
+  Env.ind_variance = Some [Universes.Variance.Covariant] }
+let rec reference_view = function
+  | [] -> []
+  | (name, Rocq_template_completed d) :: tail -> (name,d) :: reference_view tail
+  | (name, Rocq_template_pending _) :: tail ->
+      Stdlib.List.filter (fun (other,_) -> not (Kernames.Kername.reflect_kername name other)) (reference_view tail)
+let reference_stage env = Stdlib.List.map (fun (name,d) -> name,Rocq_template_completed d) env
+let compare env =
+  let summary = template_summary_of env in
+  require "quotient summary reference" (summary.summary_quots = template_quots_of env);
+  require "variance summary reference" (summary.summary_masks = template_masks_of env);
+  require "summary shared" (summary == template_summary_of env);
+  let staged = stage_completed env in
+  require "staging reference" (staged = reference_stage env);
+  require "staging shared" (staged == stage_completed env);
+  require "completed view reference" (staged_completed_view staged = reference_view staged);
+  require "completed view shared" (staged_completed_view staged == staged_completed_view staged);
+  for n = 0 to 12 do
+    let query = key n in
+    let absent = match TemplateDeclarationIndex.template_lookup_list env query with None -> true | Some _ -> false in
+    require "indexed freshness" (TemplateDirectEnvCheck.direct_freshb query env = absent)
+  done;
+  staged
+let () =
+  let masks = PCUICToTemplateMovable.template_block_masks (key 9999) block in
+  require "variance fixture has masks" (masks <> []);
+  let versions = ref [[]] and env = ref [] in
+  ignore (compare []);
+  for i = 0 to 699 do
+    let d = if i mod 19 = 0 then Env.InductiveDecl block else declaration i in
+    env := (key (i mod 71), d) :: !env;
+    versions := !env :: !versions;
+    ignore (compare !env)
+  done;
+  let signature = completed_mutual_signature block in
+  let staged = stage_completed !env in
+  let masked = (key 7,Rocq_template_pending signature) :: staged in
+  require "pending signature hides all old duplicates" (staged_completed_view masked = reference_view masked);
+  let fresh = (key 99999,Rocq_template_pending signature) :: staged in
+  require "fresh pending signature reuses completed tail" (staged_completed_view fresh == staged_completed_view staged);
+  let replaced = (key 7,Rocq_template_completed (declaration 9000)) :: masked in
+  require "completed declaration above pending signature" (staged_completed_view replaced = reference_view replaced);
+  for i = 0 to 199 do
+    let sibling = (key 7,declaration (10000+i)) :: !env in
+    ignore (compare sibling);
+    if i mod 9 = 0 then Gc.full_major ()
+  done;
+  Gc.full_major ();
+  Stdlib.List.iter (fun env -> ignore(compare env)) !versions;
+  Printf.printf "PASS environment preparation (%d reference, sharing and GC checks)\n" !checks

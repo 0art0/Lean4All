@@ -736,7 +736,7 @@ Lemma template_summary_translated ds raw :
   trans_global_decls ds = Some raw ->
   template_summary_of raw = pcuic_summary_of ds.
 Proof.
-  intros translated. unfold template_summary_of, pcuic_summary_of.
+  intros translated. unfold template_summary_of, template_equal_summary, template_summary_reference, pcuic_summary_of.
   rw (template_quots_translated _ _ translated).
   now rw (template_masks_translated _ _ translated).
 Qed.

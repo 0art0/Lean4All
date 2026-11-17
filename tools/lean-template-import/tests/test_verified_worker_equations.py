@@ -287,7 +287,7 @@ def build_probe(directory, *, probe_source=PROBE, probe_main=MAIN):
             command += ["-R", str((ROOT / "safechecker" / words[1]).resolve()), words[2]]
     command += ["-R", str(ROOT / "pipeline"), "MetaRocq.Pipeline", str(source)]
     run(command, cwd=directory)
-    for name in ("byte_string.ml", "shell.ml", "natlit_glue.ml", "declaration_index_cache.ml"):
+    for name in ("byte_string.ml", "shell.ml", "natlit_glue.ml", "declaration_index_cache.ml", "environment_preparation_cache.ml"):
         shutil.copyfile(ROOT / "pipeline" / name, extracted / name)
     (extracted / "main.ml").write_text(probe_main)
     sources = sorted(p.name for p in extracted.iterdir() if p.suffix in (".ml", ".mli"))

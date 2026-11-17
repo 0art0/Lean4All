@@ -12,7 +12,7 @@
     contract. No closed certificate for the unguarded executable is claimed.
     The set-model consistency theorems apply to [structural_guard_checker],
     not to these unguarded executable verdicts.
-    Rocq extraction, OCaml primitive realizations, derived-index sharing and
+    Rocq extraction, OCaml primitive realizations, derived-index and preparation sharing, and
     the shell are trusted.
     Diagnostics do not change the verdict. *)
 From Partial Require Import Util Partial.

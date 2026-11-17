@@ -354,7 +354,7 @@ Qed.
 Lemma kx_stage_completed decls :
   forallb (fun kd => exportable_decl kd.2) decls -> staged_exportable (stage_completed decls).
 Proof.
-  unfold staged_exportable, stage_completed. rewrite forallb_map. now cbn.
+  unfold staged_exportable, stage_completed, template_equal_completed, stage_completed_reference. rewrite forallb_map. now cbn.
 Qed.
 
 Lemma completed_backend_exportable decls :

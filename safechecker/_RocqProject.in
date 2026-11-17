@@ -239,6 +239,7 @@ theories/template-typechecker/TemplateDirectDeclarationCheckCompleteness.v
 theories/template-typechecker/TemplateDirectDeclarationTests.v
 theories/template-typechecker/TemplateDirectUniverseLevels.v
 theories/template-typechecker/TemplateDirectEnvCheck.v
+theories/template-typechecker/TemplateEnvironmentPreparationCorrect.v
 theories/template-typechecker/TemplateDirectLiteralEnvironment.v
 theories/template-typechecker/TemplateLiteralSemantics.v
 theories/template-typechecker/TemplateDirectEnvCheckCompleteness.v

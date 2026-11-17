@@ -861,6 +861,23 @@ A weak one-entry front cache avoids rendering the same name on repeated
 queries. Neither hash equality nor this front cache replaces physical
 environment identity.
 
+Environment preparation also shares derived data for each unchanged checked
+prefix. Quotient-name and variance-mask summaries, completed staging lists and
+completed views are persistent folds: extending the prefix reuses the older
+result. Freshness queries use absence in the same proved declaration index.
+Fresh pending signatures reuse the completed tail; a pending name that shadows
+older declarations retains the original masking filter. Rocq equality proofs
+cover arbitrary duplicate names and temporary branches. Extraction uses typed
+weak sharing tables whose callbacks carry equality to the reference functions;
+checking each new declaration, registration-change rechecking and EOF acceptance
+are unchanged.
+
+`environment_preparation_tests.exe` compares these results with independent
+reference folds, including quotient and variance metadata, old prefixes, sibling
+branches, pending-signature masking and garbage collection. It also checks that
+unchanged prefixes and fresh pending signatures physically reuse their results.
+It is included in `make -C pipeline test`.
+
 `declaration_index_tests.exe` compares the extracted index with the independent
 list lookup over persistent prefixes, shadowing, sibling environments, misses,
 module-qualified names, long shared-prefix rope names, hash distribution and

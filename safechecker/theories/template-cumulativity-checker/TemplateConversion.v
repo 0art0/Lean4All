@@ -108,8 +108,59 @@ Fixpoint pcuic_masks_of (ds : PCUICAst.PCUICEnvironment.global_declarations)
   | _ :: ds => pcuic_masks_of ds
   end.
 
-Definition template_summary_of (ds : E.global_declarations) : template_env_summary :=
+Definition template_summary_reference (ds : E.global_declarations) : template_env_summary :=
   {| summary_quots := template_quots_of ds; summary_masks := template_masks_of ds |}.
+
+(** A persistent fold: one declaration contributes only its own scheduling
+    metadata. The older lists are shared, including on temporary branches. *)
+Definition template_summary_extend kn declaration tail : template_env_summary :=
+ {| summary_quots := match declaration with
+    | E.ConstantDecl cb => match cb.(E.cst_quot) with
+       | Some _ => kn :: tail.(summary_quots) | None => tail.(summary_quots) end
+    | _ => tail.(summary_quots) end;
+    summary_masks := match declaration with
+    | E.InductiveDecl md =>
+        PCUICToTemplateMovable.template_block_masks kn md ++ tail.(summary_masks)
+    | _ => tail.(summary_masks) end |}.
+
+Lemma template_summary_reference_cons kn declaration ds :
+ template_summary_reference ((kn,declaration)::ds) =
+ template_summary_extend kn declaration (template_summary_reference ds).
+Proof.
+ destruct declaration as [cb|md].
+ - unfold template_summary_reference, template_summary_extend, template_quots_of.
+   cbn [template_masks_of filter map fst snd].
+   destruct cb.(E.cst_quot); reflexivity.
+ - reflexivity.
+Qed.
+
+Definition template_share_summary ds
+ (compute : unit -> { summary : template_env_summary |
+                      summary = template_summary_reference ds }) := compute tt.
+
+Fixpoint template_summary_witness ds :
+ { summary : template_env_summary | summary = template_summary_reference ds }.
+Proof.
+ refine (template_share_summary ds (fun _ => _)).
+ destruct ds as [|[kn declaration] ds].
+ - exact (@exist _ _ template_empty_summary eq_refl).
+ - destruct (template_summary_witness ds) as [summary same].
+   refine (@exist _ _ (template_summary_extend kn declaration summary) _).
+   rewrite same. symmetry. apply template_summary_reference_cons.
+Defined.
+
+(** Thunks keep unused preparation out of reference and extracted execution.
+    Selecting the efficient branch requires exact equality to the reference. *)
+Definition template_equal_summary
+ (reference efficient : unit -> template_env_summary)
+ (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
+Definition template_summary_of (ds : E.global_declarations) : template_env_summary :=
+ template_equal_summary (fun _ => template_summary_reference ds)
+   (fun _ => proj1_sig (template_summary_witness ds))
+   (fun _ => proj2_sig (template_summary_witness ds)).
+Lemma template_summary_shared_exact ds :
+ proj1_sig (template_summary_witness ds) = template_summary_reference ds.
+Proof. exact (proj2_sig (template_summary_witness ds)). Qed.
 
 Definition pcuic_summary_of (ds : PCUICAst.PCUICEnvironment.global_declarations) : template_env_summary :=
   {| summary_quots := pcuic_quots_of ds; summary_masks := pcuic_masks_of ds |}.

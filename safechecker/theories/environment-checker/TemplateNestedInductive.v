@@ -319,7 +319,10 @@ Qed.
 Lemma nested_staged_completed_prefix decls kn signature :
  direct_freshb kn decls=true -> staged_completed_view(stage_arities decls kn signature)=decls.
 Proof.
- intro fresh. unfold stage_arities. cbn[staged_completed_view]. rw staged_completed_view_completed.
+ intro fresh. unfold stage_arities.
+ change (filter (fun kd => negb (eqb kn kd.1))
+   (staged_completed_view (stage_completed decls)) = decls).
+ rw staged_completed_view_completed.
  unfold direct_freshb in fresh.
  induction decls as [|[name decl] decls ih]; cbn in fresh |- *; [reflexivity|].
  apply andb_and in fresh as [different fresh].

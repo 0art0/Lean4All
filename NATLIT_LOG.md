@@ -1664,3 +1664,76 @@ both binaries. Independent 300-second-budget reruns correctly REJECT in
 169.197 seconds before and 179.467 after; the three string controls following
 that timeout also passed separately. This control remains slower than its
 default budget; the compact-name change does not repair that arithmetic path.
+
+## Share preparation of checked environment prefixes (2026-11-17)
+
+The incremental checker already avoids rechecking old proof bodies, except for
+its deliberate registration-change recheck. Its clients still repeatedly
+scanned the same prefix to collect quotient/variance metadata, wrap completed
+staging entries, reconstruct the completed view, and check freshness.
+
+`TemplateConversion` and `TemplateStaged` now provide persistent folds with
+proof-carrying callbacks equal to the original reference functions. Summary,
+completed-stage and completed-view results share older tails. Temporary pending
+names reuse an unchanged completed tail when absent from its proved index; when
+present, the original all-occurrences masking is preserved. A separate theorem
+proves indexed freshness equivalent to the original scan for arbitrary prefixes,
+including duplicates. The ordinary logical checker contracts and definition
+checks are unchanged.
+
+Extraction chooses only the proved-equal results. Typed weak tables key each
+sharing instance by exact immutable list identity, retain the complete logical
+kernel-name hash, and call the Rocq computation on cache misses. They do not
+construct declarations or accept a supplied validity claim. The existing
+extraction/runtime trust scope now names preparation sharing as well as index
+sharing. Temporary extracted validators carry the same runtime helper.
+
+A preparation-only benchmark on the saved 4,262-declaration CSLib prefix made
+500 warm requests per operation. Summary requests dropped from 0.147219s to
+0.000041s, staging requests from 0.164162s to 0.000038s, completed-view requests
+from 0.115693s to 0.000037s, and freshness from 0.193308s to 0.000181s. These are
+isolated preparation timings, not whole-CSLib speedups; forcing the returned
+lists still traverses them. The separate original interval-proof body diagnostic
+was 52.598s versus the previous 56.143s, with canonical dependency metadata and
+without replaying dependency proofs. Substitution and individual proof-checking
+costs therefore remain independent optimization targets.
+
+The new extracted preparation suite passed 32,044 reference-result, physical
+sharing, historical/sibling prefix, duplicate/pending masking, variance/quotient
+metadata and garbage-collection comparisons. Source proofs, normal extraction,
+25 independent kernel module checks and a 104-reference assumptions audit passed
+with no additional assumptions. Broader runtime and public closure validation
+are recorded below once complete. The full CSLib watchdog stays stopped.
+
+The unchanged genuine interval-proof export was accepted in 298.626s and its
+checked output passed ordinary raw replay in 322.189s (24GiB, 900s per phase).
+This full dependency-proof check is separate from the isolated preparation/body
+measurements. It is comparable to the previous 294.499s/324.583s run; no overall
+speedup of this proof closure is claimed. Evidence and input/checker hashes are
+in `/home/rocq4lean/cslib-environment-preparation-20261117/report.json`.
+
+The complete pre-rebase `make -C pipeline test` passed: 252,017 index/literal
+lookup comparisons, 32,044 preparation/reference/sharing/GC comparisons, 1,001
+bytestring samples, 447,734 arithmetic checks, all runtime regressions, 413 exact
+batch/fused streaming comparisons, 71 incremental Lean cases and 119 incremental
+Rocq cases with accepted-output replay. The runtime failure count was zero.
+
+Rebased this change over `5940e3229` (compact generated names), preserving the
+other runtime work. All 1,080 saved proof/project files retained byte-identical
+contents, so their compiled proof checks remain applicable. Rebuilt native
+checker/export/legacy executables with the combined runtime. Rechecked 252,017
+index/literal comparisons, 32,044 preparation/reference/sharing/GC cases, 1,001
+bytestring samples and the upstream 93,285 compact string comparisons. The
+combined extracted worker-equation and measure/eager/entry suites, all 413
+streaming comparisons, 71 incremental Lean and 119 incremental Rocq cases
+passed. The full pipeline before this runtime-only rebase passed as recorded
+above; the independent kernel and assumptions results remain 25 modules and
+104 theorem references, without additional assumptions.
+
+A matched benchmark now uses the same combined-runtime executable for both
+reference and shared functions. On the same 4,262-declaration canonical prefix,
+5,000 warm queries took: summary 1.405225 versus 0.000313 seconds; completed
+staging getter 1.380140 versus 0.000294; completed-view getter 0.739197 versus
+0.000290; freshness 1.583087 versus 0.001410. Checksums agree. These isolate
+preparation and do not claim an overall proof-checking or whole-CSLib speedup.
+The full CSLib watchdog remains stopped.

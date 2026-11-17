@@ -74,8 +74,31 @@ Inductive template_staged_decl :=
 | template_completed : Ast.Env.global_decl -> template_staged_decl
 | template_pending : template_mutual_signature -> template_staged_decl.
 Definition template_staged_declarations := list (kername * template_staged_decl).
-Definition stage_completed (ds : Ast.Env.global_declarations) : template_staged_declarations :=
+Definition stage_completed_reference (ds : Ast.Env.global_declarations) : template_staged_declarations :=
   map (fun kd => (kd.1, template_completed kd.2)) ds.
+Definition template_share_completed ds
+ (compute : unit -> { staged : template_staged_declarations |
+                      staged = stage_completed_reference ds }) := compute tt.
+Fixpoint stage_completed_witness ds :
+ { staged : template_staged_declarations | staged = stage_completed_reference ds }.
+Proof.
+ refine (template_share_completed ds (fun _ => _)).
+ destruct ds as [|[kn declaration] ds].
+ - exact (@exist _ _ [] eq_refl).
+ - destruct (stage_completed_witness ds) as [staged same].
+   refine (@exist _ _ ((kn,template_completed declaration)::staged) _).
+   cbn [stage_completed_reference map]. now rewrite same.
+Defined.
+Definition template_equal_completed
+ (reference efficient : unit -> template_staged_declarations)
+ (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
+Definition stage_completed (ds : Ast.Env.global_declarations) : template_staged_declarations :=
+ template_equal_completed (fun _ => stage_completed_reference ds)
+   (fun _ => proj1_sig (stage_completed_witness ds))
+   (fun _ => proj2_sig (stage_completed_witness ds)).
+Lemma stage_completed_shared_exact ds :
+ proj1_sig (stage_completed_witness ds) = stage_completed_reference ds.
+Proof. exact (proj2_sig (stage_completed_witness ds)). Qed.
 
 Fixpoint staged_lookup (ds : template_staged_declarations) kn :=
   match ds with
@@ -138,7 +161,7 @@ Qed.
 Lemma staged_lookup_completed ds kn :
   staged_lookup (stage_completed ds) kn = option_map template_completed (template_lookup ds kn).
 Proof.
-  induction ds as [|[name d] ds ih]; cbn [stage_completed map staged_lookup template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd]; [reflexivity|].
+  induction ds as [|[name d] ds ih]; cbn [stage_completed template_equal_completed stage_completed_reference map staged_lookup template_lookup template_shared_lookup template_equal_lookup template_lookup_list fst snd]; [reflexivity|].
   destruct (eqb_spec kn name) as [same|different].
   - subst name. now rw eqb_refl.
   - destruct (eqb_spec name kn); [congruence|exact ih].
@@ -408,13 +431,62 @@ Qed.
 
 (** Existing reduction and elimination code only needs completed declarations.
     Removing a pending entry must also mask older entries with the same name. *)
-Fixpoint staged_completed_view ds : Ast.Env.global_declarations :=
+Fixpoint staged_completed_view_reference ds : Ast.Env.global_declarations :=
   match ds with
   | [] => []
-  | (kn, template_completed d) :: ds => (kn,d) :: staged_completed_view ds
+  | (kn, template_completed d) :: ds => (kn,d) :: staged_completed_view_reference ds
   | (kn, template_pending _) :: ds =>
-      filter (fun kd => negb (eqb kn kd.1)) (staged_completed_view ds)
+      filter (fun kd => negb (eqb kn kd.1)) (staged_completed_view_reference ds)
   end.
+
+
+(** A fresh pending name masks no older declaration. Query the shared index
+    before filtering; duplicate pending names retain the original filtering. *)
+Definition staged_mask_completed kn ds :=
+ match template_shared_lookup ds kn with
+ | None => ds
+ | Some _ => filter (fun kd => negb (eqb kn kd.1)) ds
+ end.
+Lemma staged_mask_completed_exact kn ds :
+ staged_mask_completed kn ds = filter (fun kd => negb (eqb kn kd.1)) ds.
+Proof.
+ unfold staged_mask_completed. rewrite template_shared_lookup_correct.
+ destruct (template_lookup_list ds kn) as [declaration|] eqn:found;
+   [reflexivity|].
+ revert found. induction ds as [|[name declaration] ds ih]; intro found;
+   [reflexivity|].
+ cbn [template_lookup_list] in found.
+ destruct (eqb_spec name kn) as [same|different]; [discriminate|].
+ cbn [filter fst]. destruct (eqb_spec kn name) as [same|other]; [congruence|].
+ cbn [negb]. f_equal. now apply ih.
+Qed.
+Definition template_share_completed_view ds
+ (compute : unit -> { completed : Ast.Env.global_declarations |
+                      completed = staged_completed_view_reference ds }) := compute tt.
+Fixpoint staged_completed_view_witness ds :
+ { completed : Ast.Env.global_declarations |
+   completed = staged_completed_view_reference ds }.
+Proof.
+ refine (template_share_completed_view ds (fun _ => _)).
+ destruct ds as [|[kn [declaration|signature]] ds].
+ - exact (@exist _ _ [] eq_refl).
+ - destruct (staged_completed_view_witness ds) as [completed same].
+   refine (@exist _ _ ((kn,declaration)::completed) _).
+   cbn [staged_completed_view_reference]. now rewrite same.
+ - destruct (staged_completed_view_witness ds) as [completed same].
+   refine (@exist _ _ (staged_mask_completed kn completed) _).
+   rewrite staged_mask_completed_exact same. reflexivity.
+Defined.
+Definition template_equal_completed_view
+ (reference efficient : unit -> Ast.Env.global_declarations)
+ (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
+Definition staged_completed_view ds : Ast.Env.global_declarations :=
+ template_equal_completed_view (fun _ => staged_completed_view_reference ds)
+   (fun _ => proj1_sig (staged_completed_view_witness ds))
+   (fun _ => proj2_sig (staged_completed_view_witness ds)).
+Lemma staged_completed_view_shared_exact ds :
+ proj1_sig (staged_completed_view_witness ds) = staged_completed_view_reference ds.
+Proof. exact (proj2_sig (staged_completed_view_witness ds)). Qed.
 
 Lemma template_lookup_remove_name ds blocked kn :
   template_lookup (filter (fun kd => negb (eqb blocked kd.1)) ds) kn =
@@ -429,7 +501,7 @@ Qed.
 Lemma staged_completed_view_lookup ds kn :
   template_lookup (staged_completed_view ds) kn = staged_completed_lookup ds kn.
 Proof.
-  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
+  induction ds as [|[name [d|s]] ds ih]; cbn [staged_completed_view template_equal_completed_view staged_completed_view_reference template_lookup template_shared_lookup template_equal_lookup template_lookup_list].
   - reflexivity.
   - unfold staged_completed_lookup at 1. cbn [staged_lookup].
     destruct (eqb_spec kn name) as [same|different].
