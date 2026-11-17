@@ -1,5 +1,17 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 56, 2026-11-17: decision F design + stage 1 of repeated specialization (PLDI 2026 §3.1 / App. E). New file `NestedMvpBorn.v`: born-key recogniser, argument normalisation (known keys become copy references, so recursion through opened copies is shared), a worklist `mvp_born_pass` that is STRUCTURAL on the global environment (declaration order, no fuel), the decidable closure check `mvp_born_closedb` (refuses ill-ordered inputs), the compiler arm `mvp_compile_born` / `mvp_compile_bsw` over an explicit key list, and the widening lemmas (`mvp_keys_born_ext`, `mvp_compile_born_free`, `mvp_compile_born_of_valid`: every block whose old copies are valid has no born field, so the arm is a superset). NOTHING reads it yet: no 21st switch, no gate change, no freeze (staging allowed by the user). Tests `ModelNestedBornTests.v` (Rose over Box: 2 closed keys; Rose2 over Rose over Box: 3, copies of copies; ill-ordered env refused by the closure check; ListTree unchanged). Real block: 15 keys, 0 born at stage 1, closure true, keys 9/10/14 and `type_Conv` 8 do not move. See "Decision F: repeated specialization (run 56 design)".)**
+
+Branch `setmodel-m6`, HEAD before this run `de7c1dabf`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r56/verify/pa.sh`: `PA_IDENTICAL`). No existing `.v` file edited (only `_RocqProject.in` gains the two new files), so the timings of existing files are unchanged by construction; control `NestedMvpCompile.v` 13.2 s (baseline 12.4, noise, load 0.9). New files: `NestedMvpBorn.v` 4.5 s, `ModelNestedBornTests.v` 4.2 s.
+
+#### What was built (run 56)
+- `NestedMvpBorn.v`, section Born `{hxf} Σ kn target md {ft}`: `mvp_bcontainer`, `mvp_born_key` (tInd not at target, icontainer, arity, a uniform arg mentions the target, target-free indices, no copy-local variable), `mvp_born_norm(s)`, `mvp_born_field`, `mvp_born_red` (the reduct the old compiler reads), `mvp_born_at` (mk_fixed copy fields only), `mvp_born_step`, `mvp_born_pass` (structural on Σ), `mvp_keys_born`, `mvp_born_closedb`, `mvp_view_ccK`, `mvp_copy_field_K`, `mvp_copy_field_b`, `mvp_copy_constructor_f`, `mvp_copy_body_b`, `mvp_copies_of_b`, `mvp_copies_born`, `mvp_compile_born`, `mvp_compile_bsw` (`_false` by refl).
+- Lemmas: prefix (`mvp_keys_born_ext`, `mvp_keys_born_base`), invalidity (`mvp_born_at_invalid`: a born field is invalid for the old compiler), no-born (`mvp_born_noneb`, `mvp_keys_born_none`, `mvp_copies_born_none`, `mvp_compile_born_free`), link (`mvp_copies_validb_born_none`, `mvp_compile_born_of_valid`).
+- Real block (`md_zs`): closed list 166 s, closure 129 s (unshared; must go through `mvp_share` before a gate reads it). Candidate born fields: key 9 field 7 (`ctx_inst`) and key 14 field 4 (`All`) are blocked only by copy-local captures; key 10 field 1 (`All2i`) also fails `mvp_icontainer` (nonuniform counter); key 9 field 3 and key 14 fields 2/3 are β/late fields, not born keys.
+
+#### Next (stage 2)
+Born capture telescopes (copy-local captures + born occurrences under λ, reusing `mvp_occ_captures` / run 49 lam_up inside copies), then stage 3: 21st switch `mvp_bx`, checks over `mvp_compile_born` through `mvp_share`, CtorTyping/τ for born keys, freeze `_r56a`.
+
 **RESUME HERE (run 55, 2026-11-17: key 13 (`All` over guard obligations) now passes the per-key container cap on the real block, so 12 of the 15 keys pass. The fix is the 20th switch `mvp_ax`, which adds an 8th argument arm reading the run 51 route E stage 1 reader `mvp_lamupx_arg_mb(_mt)`, plus one flag-free proved widening of the β domain test (`mvp_beta_aok`: `mvp_wfc 0 A` or `mvp_wfu 0 A`). New arm pair `fplitbdergya/frlitbdergya` replaces the run 53 pair in `mvp_env_okb_n`; its superset lemmas are proved. The previous gate is frozen as `_r55a`. Tests are in `ModelNestedAxTests.v`. Keys 9, 10, 14 and `type_Conv` 8 are NOT class (a): they need run 37 M1/M2 ("decision F"), the run 52 late-field restriction lifted (a model change), or G7g/G7h. The class (b) `typing` changes that would avoid them are proposed below. The 11 cap conjuncts are unchanged: fields, copies_valid and copy_cap are false.)**
 
 Branch `setmodel-m6`, HEAD before this run `36a2f4cd7`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r30/verify/PA10.out` via `<scratch>/r55/verify/pa.sh`: `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`.
@@ -5291,6 +5303,163 @@ Validation: full SetModel build passes with 248 source-matching compiled
 modules; all 926 repository sources are registered. Assumption audits cover
 view transport, source opening, the wrapper-depth theorems, target-emission
 agreement and covariance, with only existing primitive/model dependencies.
+
+## Decision F: repeated specialization (run 56 design)
+
+Goal: the MVP gate follows PLDI 2026 section 3.1 / Appendix E (Lamiaux, Forster,
+Sozeau, Tabareau): a container occurrence appearing in a field of a specialized
+copy is itself opened as a further copy, until the set of copies is closed
+(copies of copies).  Only uniform parameters are substituted; nonuniform
+container parameters stay abstract (already the case in the MVP compiler).
+
+### 1. Closed key enumeration (worklist over copies)
+
+* A key is `(container kername, instance, uniform args)`; its arguments live in
+  the TARGET language (inner occurrences already replaced by `tInd target
+  (#orig + base + i) ..` references, as `mvp_occ_k` does today).
+* Born occurrence: a fixed field `tc` of the container `cmd` of a key `k`, at
+  copy-constructor depth `m + q` (`m = #|caps k|`), whose key-specialized reduct
+  `mvp_fix_red_b ssw (subst (rev k.2) q tc@[u])` (exactly the term the old
+  compiler reads) is `tInd C' u' args'` with `C'` an icontainer, the right
+  arity, some uniform arg mentioning the target, target-free indices.
+* Before keying, the arguments are normalized innermost-first
+  (`mvp_born_norm`): an inner target-language container occurrence whose key is
+  already in the list becomes the reference to its copy; a new one is added.
+* Identity / dedup: keys are compared syntactically (`==` on the triple) after
+  normalization and after lowering by the copy depth (`mvp_lower d`).  Since
+  references to existing copies are the normal form of the arguments, a
+  recursion through an already-opened copy is a key equal to an existing one
+  and is shared (`mvp_add` does not append it).  This is PLDI's sharing "up to
+  the substituted uniform arguments" (Rose over Box: the copy of `Rose Tree`
+  contains `Box (Rose Tree)`; `Rose Tree` normalizes to the reference to the
+  Rose copy, so the born key is `Box @ ref(RoseCopy)` and the Rose key is not
+  re-opened).
+
+### 2. Termination without fuel
+
+Chosen: a single walk structural on the global environment (declaration order).
+
+`mvp_born_pass Σr K todo`: walk `Σr` newest declaration first; at declaration
+`c`, open (run `mvp_born_step`) every pending key whose container is `c`; keys
+born there go to the pending list.  Recursion on `Σr` (structural, no fuel).
+
+Why it is enough: a constructor of a well-formed declaration `c` only mentions
+STRICTLY OLDER declarations (plus itself, which is a recursive field, not a
+container occurrence).  A key born in a copy of a `c`-key has a container
+strictly older than `c`, so it is met later in the same walk.  Hence on every
+well-ordered environment one walk reaches the fixpoint.
+
+For every input it terminates (structural).  When the environment is not
+well-ordered (or a container is not declared), a key may be added after its
+container has been passed and is never opened; the decidable closure check
+`mvp_born_closedb K := forallb (fun k => #|mvp_born_step K k| =? #|K|) K`
+then detects it and the gate refuses (documented decidable restriction).  The
+result is always correct when accepted: acceptance is the closure check, the
+walk is only a schedule.  Test: `ModelNestedBornTests` (`r56_Ebad`).
+
+Rejected alternatives: a measure on the finite set of (container, closed
+uniform argument) pairs is not obviously finite (arguments grow through
+references) -- PLDI's argument also uses declaration order; a pass count from
+the source is fuel in disguise.
+
+### 3. Born capture telescopes (stage 2, not built)
+
+Stage 1 only accepts born occurrences whose arguments mention no local of the
+copy constructor (`noccur_between 0 d`).  Stage 2: a born occurrence under
+copy-local binders (fields of the copy, e.g. `#7` in `ctx_inst` of
+case_side_info) gets captures = the copy-local variables its arguments mention,
+abstracted exactly like `mvp_occ_captures` does for original fields
+(captures telescope = the copy constructor prefix restricted to the mentioned
+variables, closed under dependencies), and the key arguments are the
+abstraction `λcaps. args` (M1 shape).  Same for born occurrences under λ
+(`All (λ x. ..)`, `All2i (λ n cdecl br. ..)`): the run 49 lam_up machinery
+applied inside copies.  The born key's copy prepends those captures (field of
+the copy = `nfv_container .. captures indices`).
+
+### 4. tau substitution statement for a born key
+
+For a key `k` with container `cmd` and a born field `tc` of a `cmd`
+constructor (target-free source term, container language):
+
+  tau (subst (rev k.2) q tc@[u]) = subst (rev (tau k.2)) q tc@[u]
+
+where `tau` is the source->target interpretation; since `tc` is target-free and
+mentions only older declarations, tau commutes with the substitution
+(`ModelNestedTauSource` already proves the one-level instance for fixed fields
+of original keys).  For the born key `k'` obtained from that field the copy of
+`k'` interprets `tInd C' u' (k'.2 ++ idx)` evaluated at `tau k.2`; the model
+statement is the existing copy statement for `k'` applied to arguments that
+are themselves copy references -- no new set-model statement, only the
+internal lemma that `mvp_born_norm` preserves tau (a reference to the copy of
+`k0` has the same denotation as the container occurrence `k0`).  This is the
+closure certificate: every key of the closed list has its copy in the block.
+
+### 5. Interaction with copy typing, monotonicity, freezing, switches
+
+* Copy typing (`NestedMvpCtorTyping`): a born field is typed like a recursive
+  copy field (`mk_rec`) of the copy it references; the copy of a born key is
+  typed by the same generic copy lemma (it is a key with container and
+  arguments, only its arguments contain references).  Needs: the key arg cap
+  (`mvp_args_capb`) to accept copy references as arguments (they are target
+  refs, so a new arm), and `mvp_key_caps` for born keys (= [] in stage 1).
+* Monotonicity: `mvp_compile_born_of_valid` -- every block whose old copies
+  are valid has no born field, so the closed list IS `mvp_keys` and the
+  compiled block IS `mvp_compile`.  Therefore a gate arm
+  `if old then true else if sw then new else false` with `new` reading
+  `mvp_compile_born` is a superset arm, and old acceptances are untouched.
+* Freezing: the gate starts reading in stage 3 at the earliest; then freeze
+  `mvp_env_okb_n_r56a` / `genv_checked_n_r56a` with old->new lemmas.
+* Switch: ONE new 21st field of `mvp_hxf` (`mvp_bx`) when the gate reads;
+  false in all older literal records; equation `..._bx_off` by vm_compute.
+
+### 6. Model statements
+
+Public: none change (F1 of run 47: the gate's rewrites are internal and
+transported; the public theorems talk about the original md).  Internal: the
+compiled block is now `mvp_compile_born` (under the switch), whose
+copies-of-born-keys need the generic copy typing / tau lemmas over a key list
+`K` instead of `mvp_keys` (generalization of `mvp_base`, `mvp_key_at`,
+`mvp_view_cc` to an explicit `K`: done in `NestedMvpBorn.v` as
+`mvp_view_ccK`, `mvp_copy_field_K`).
+
+### 7. Stages
+
+1. (run 56, built) `NestedMvpBorn.v`: recogniser, normalization, worklist,
+   closure check, compiler arm over K, `mvp_compile_bsw` (switch argument,
+   false = mvp_compile by refl), prefix / invalidity / old-valid => unchanged
+   lemmas; tests.  No gate reads it.
+2. Capture telescopes for born occurrences (copy-local captures, under-λ born
+   occurrences) -- needed by keys 9, 10, 14 on the real block.
+3. Gate reading: `mvp_copies_validb` / caps / sorts / indexed checks over
+   `mvp_compile_born` behind switch 21; CtorTyping and tau for born keys;
+   freeze r56a.
+4. Nonuniform-Γ / let-in containers (type_Conv field 8: `convSpec0` refused by
+   `mvp_icontainer`): orthogonal (G7g, let-in ctor args), needs its own design.
+
+### 8. Real-block measurement (run 56)
+
+`md_zs` (gate block): `mvp_keys` = 15, `mvp_keys_born` = 15 (0 born keys at
+stage 1), `mvp_born_closedb` = true (vacuous).  Times: closed list 166.0 s,
+closure check 129.4 s (unshared recomputation of `mvp_key_caps` per key;
+must be shared, as `mvp_share` does, before any gate reads it).
+
+Candidate born fields (copy fields whose reduct mentions the target), with
+the born conditions [head is target; icontainer; arity; uniform arg mentions
+target; indices target-free; no copy-local capture]:
+* key 9 `case_side_info` field 3: β-redex of the M1 arg, not a container
+  head (late β-field, not a born key).
+* key 9 `case_side_info` field 7 `ctx_inst ..`: [F;T;T;T;T;F] -- blocked ONLY by
+  captures (#7, #8, ...).  Stage 2 moves it.
+* key 10 `case_branch_info` field 1 `All2i ..`: [F;F;T;T;T;F] -- `All2i` is not an
+  icontainer (nonuniform counter) AND captures.  Needs stage 2 plus a
+  nonuniform-parameter container widening (G7g-like).
+* key 14 `prim_array_hyps` fields 2, 3: direct target occurrences with open
+  non-variable args (β-fields / late fields, run 52 restriction), not born keys.
+* key 14 `prim_array_hyps` field 4 `All (λ x. ..) ..`: [F;T;T;T;T;F] -- blocked
+  ONLY by captures; but it is also a fixed field after β-fields (run 52
+  late-field restriction, option C = model change).
+Verdict: no key moves at stage 1 (expected; stage 1 is infrastructure).
+
 
 ## Repeated specialization following PLDI 2026 §3.1
 
