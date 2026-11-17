@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Generic checking of nonuniform parameters. Reuse the existing recursive
     inspection and abstraction policies, but quantify the remaining parameters
@@ -14,10 +15,11 @@ From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition nested_template_generic_source md nrec abstracted :=
  let params := direct_smash_context [] md.(Ast.Env.ind_params) in
  let remaining := (#|params| - nrec)%nat in
- Ast.lift remaining 0 (template_products (firstn remaining params) abstracted).
+ TemplateSyntaxSharing.shared_lift remaining 0 (template_products (firstn remaining params) abstracted).
 
 Definition nested_generic_constructor_search (search : nested_constructor_search) : nested_constructor_search :=
  fun ind marker md nrec formal source check =>

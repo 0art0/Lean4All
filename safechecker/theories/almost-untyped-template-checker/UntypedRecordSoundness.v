@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.SafeChecker Require Import TemplateConversionEnvironmentModel.
 From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
@@ -33,6 +34,7 @@ Import TemplateConversionSimulations.TemplateConversionSpine
 Set Default Goal Selector "!".
 Module C := TypingCertificates.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Section Record.
 Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -144,7 +146,7 @@ Definition product_default_hook Γ' t' u' : Prop :=
    wf_local Σ (Γ ,, vass na sa C) -> PCUICConversionChain.Chain Σ Γ C D' ->
    typing Σ Γ t (tProd na' sa' sb' D' B) -> typing Σ Γ (tProd na' sa' sb' D' B) (tSort s) ->
    under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
-     (Ast.mkApps (Ast.lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (Ast.lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
+     (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
    forall comparable : comparable_types (Σ := Σ) Γ X Y, comparable_join (Σ := Σ) Γ t u X Y comparable.
 
 (** The inferred type of an elaboration is raised into the assigned type.

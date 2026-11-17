@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateSyntaxSharingScope.
 (* Distributed under the terms of the MIT license. *)
 (** A persistent checked prefix. Cached answers carry observations of the
     unchanged declaration checker; extending a prefix checks only new output.
@@ -36,10 +37,10 @@ Fixpoint incremental_extend_declarations retro checked (delta : Ast.Env.global_d
  | [] => p_ret (Some checked)
  | (kn,raw)::rest =>
    direct_bind (incremental_extend_declarations retro checked rest) (fun prefix =>
-     direct_bind (direct_global_declaration sprop
+     direct_bind (template_syntax_scope (direct_global_declaration sprop
        (direct_completed_guard template_recursive_guard)
        (nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
-       ContextSet.empty retro prefix kn raw)
+       ContextSet.empty retro prefix kn raw))
        (fun body => p_ret (Some ((kn,body)::prefix))))
  end.
 

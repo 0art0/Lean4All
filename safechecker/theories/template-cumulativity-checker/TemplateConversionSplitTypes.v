@@ -1,4 +1,6 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Lemma template_native_disjoint_inductive ind inst args right :
  template_native_disjoint (Ast.mkApps (Ast.tInd ind inst) args) right = false.
 Proof. destruct args; reflexivity. Qed.
@@ -43,16 +45,26 @@ Arguments existT {A P}.
 (** Recursive declarations are compared at their independently established
     sorts, before the two recursive body contexts are related. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCases PCUICAnnotatedCumulTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPrincipalReaders.TemplateConversionContextualJoint TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionAgreements.TemplateConversionPositive TemplateConversionFoundations.TemplateConversionContexts PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsBlocks TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionFoundations.TemplateConversionTranslation PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -241,9 +253,9 @@ Definition template_split_chain_bodies Ξ mfix (ds es : mfixpoint) : Type :=
 Definition template_split_definition_body_check (d e : B.def Ast.term) : TemplateSplit.action bool :=
  TemplateSplit.compare
    (template_fix_context (map template_erased_definition block) ++ trans_local Γ)
-   (Ast.lift #|block| 0 d.(B.dtype)) (template_relevance_sort d.(B.dname).(binder_relevance))
+   (TemplateSyntaxSharing.shared_lift #|block| 0 d.(B.dtype)) (template_relevance_sort d.(B.dname).(binder_relevance))
    (template_fix_context (map template_erased_definition block') ++ trans_local Δ)
-   (Ast.lift #|block'| 0 e.(B.dtype)) (template_relevance_sort e.(B.dname).(binder_relevance))
+   (TemplateSyntaxSharing.shared_lift #|block'| 0 e.(B.dtype)) (template_relevance_sort e.(B.dname).(binder_relevance))
    d.(B.dbody) e.(B.dbody).
 
 Lemma template_split_recursive_body_entry d e nT nTl nx nU nUl ny
@@ -287,6 +299,7 @@ Proof.
  - unfold template_split_definition_body_check.
    apply template_backend_compare.
    cbn [template_erased_definition B.dname B.dtype B.dbody].
+   unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.syntax_equal.
    rw -!fix_context_length -!trans_lift.
    assert (contextL : trans_local (Γ ,,, fix_context block) =
      template_fix_context (map template_erased_definition block) ++ trans_local Γ).
@@ -415,16 +428,26 @@ Arguments existT {A P}.
 (** Case branches retain their own predicate and binder contexts. Accepted
     parameter and return comparisons justify the common branch typing. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICCtxInst PCUICEquality PCUICAlphaAdmissible PCUICCases.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp PCUICRenameTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateSyntaxEquality TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionFoundations.TemplateConversionCase TemplateConversionAgreements.TemplateConversionCasePositive PCUICConversionCongruence PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -618,15 +641,24 @@ Arguments existT {A P}.
 (** Saturated global nodes compose metadata agreement and the dependent
     argument walk in the shared certificate order. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICSafeConversionView PCUICCertifiedComparisonOrder PCUICConversionCongruence TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionSplitNeutrals.TemplateConversionTwoContextsDeclaredArguments TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsGlobalHeads TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -748,9 +780,12 @@ Arguments existT {A P}.
 (** Interpret local reduction and inference in the two-context checker.
     Comparison effects become diagonal comparisons in the caller's context. *)
 Import TemplateConversion TemplateConversionPartial TemplateConversionVerdicts.TemplateConversionLocalModel TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 
 Definition template_split_local_model declarations universes
@@ -768,15 +803,24 @@ Arguments existT {A P}.
 (** Positive values descend to neutral comparison using their retained
     source certificates, with no change of source context. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionSplitNeutrals.TemplateConversionTwoContextsFunctions TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -1195,14 +1239,22 @@ Arguments existT {A P}.
 (** Constructor values compare their retained dependent arguments in the
     two source contexts. Nonrecord constructor injectivity supplies rejection. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICGlobalEnv PCUICCtxInst PCUICConversionBoundary PCUICEquality.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope TemplateConversionPartialProofs.TemplateConversionPartialSimulation PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence PCUICConstructorComparison TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsNeutralValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -1503,17 +1555,28 @@ Arguments existT {A P}.
 (** Case components are typed independently of the two nodes' result types.
     Relevant scrutinees retain a bounded neutral head certificate. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst PCUICEquality PCUICAnnotatedCumulTyping PCUICGlobalEnv PCUICConversionBoundary PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICConversionCongruence TemplateConversionHeadRanks.TemplateConversionRank PCUICCertifiedComparisonOrder.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionComparisonRanks.TemplateConversionNeutralProgress PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionTwoContextsLocalModel TemplateConversionPartialProofs.TemplateConversionPartialSimulation TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement TemplateConversionTwoContextsNeutralValues TemplateConversionTwoContextsConstructors TemplateConversionSplitNeutrals.TemplateConversionTwoContextsSpineAgreement PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -1711,15 +1774,24 @@ Arguments existT {A P}.
 (** A declared telescope walk executes the same argument comparisons as
     its product type. Local definitions are substituted on each side. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICLiftSubst PCUICContextSubst PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionSimulations.TemplateConversionTelescope TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsTelescopes TemplateConversionSplitNeutrals.TemplateConversionTwoContextsDeclaredArguments PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -1868,6 +1940,7 @@ Proof.
      (eq_sym (subst_app_telescope [a] values 0 tel)) sourceL3) as [tailL tailSizeL].
    destruct (template_split_args_reindex _ _ _ _ _
      (eq_sym (subst_app_telescope [a0] values' 0 tel')) sourceR3) as [tailR tailSizeR].
+   unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal in tail.
    rw -(trans_subst _ [a] 0) -(trans_subst _ [a0] 0) in tail.
    rw /subst1 -(subst_app_simpl [a] values 0) -(subst_app_simpl [a0] values' 0) in tail.
    exact (ih tel' _ _ _ _ _ _ tailL tailR s T r U answer shapes tail).
@@ -1881,14 +1954,22 @@ Arguments existT {A P}.
 (** Inductive type comparisons use the argument certificates retained by
     either a type normalization or a value normalization at a sort. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICAlphaAdmissible.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalSound PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateSyntaxEquality TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionTwoContextsLocalModel TemplateConversionPartialProofs.TemplateConversionPartialSimulation TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsGlobalAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitMovable.TemplateConversionTwoContextsMovableEntries TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -2169,14 +2250,22 @@ Arguments existT {A P}.
 (** Type-valued requests reuse exposed type comparison with their original
     certificates. Changing the assigned sorts does not change the decision. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionTwoContextsInductiveTypes TemplateConversionHeadRanks.TemplateConversionRank PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -2361,16 +2450,26 @@ Arguments existT {A P}.
 (** Sorted canonical heads and neutral types cannot be convertible. The
     operational proof retains both original weak-head queries. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionComparisonRanks.TemplateConversionNeutralProgress TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionSplitNeutrals.TemplateConversionTwoContextsFunctions TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement TemplateConversionTwoContextsNeutralValues TemplateConversionTwoContextsTypeValues TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionSimulations.TemplateConversionSpine TemplateSyntaxEquality TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress PCUICSafeConversionAttemptProperties PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -2840,16 +2939,26 @@ Arguments existT {A P}.
 (** Type comparison after head reduction uses the same exposed worker, even
     when comparison of the endpoints would take the early shortcut. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICClosedTyp PCUICConversionBoundary PCUICAlphaAdmissible.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionTwoContextsTypeValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsRelevance TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutral TemplateConversionTwoContextsMixedTypes PartialFixpoint TemplateSyntaxEquality.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -3216,12 +3325,19 @@ Arguments existT {A P}.
 (** Weak-head endpoints retain the assigned type and the remaining deep
     certificate. A nontrivial head reduction strictly decreases its size. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder PCUICCertifiedComparisonOrder PCUICSafeConversionView TemplateConversionTwoContextsTypeReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -3396,14 +3512,22 @@ Arguments existT {A P}.
 (** Record eta compares the parameters and projections retained by each
     operand's original normalization certificate. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedCumulTyping PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection PCUICGlobalEnv PCUICCtxInst PCUICConversionBoundary PCUICEquality PCUICLiftSubst PCUICContextSubst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionHeadRanks.TemplateConversionRank TemplateConversionOrigins.TemplateConversionTypeOrigins TemplateConversionPartialProofs.TemplateConversionPartialOrder TemplateConversionAgreements.TemplateConversionGlobalPositive TemplateConversionFoundations.TemplateConversionEnvironment TemplateConversionAgreements.TemplateConversionRecordTelescope TemplateConversionPartialProofs.TemplateConversionPartialSimulation PCUICCertifiedComparisonOrder PCUICSafeConversionView PCUICSafeConversionComplete PCUICConversionCongruence TemplateConversionFoundations.TemplateConversionTranslation TemplateConversionFoundations.TemplateConversionCase TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionTwoContextsLocalModel TemplateConversionTwoContextsNeutralValues TemplateConversionSplitNeutrals.TemplateConversionTwoContextsFunctions TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsTelescopes TemplateConversionTwoContextsTelescopeArguments TemplateConversionTwoContextsValueEndpoints PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
@@ -3755,15 +3879,24 @@ Arguments existT {A P}.
 (** Successful structural shortcuts agree with declarative conversion
     before any recursive certificate is selected. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness TemplateConversionSplitNeutrals.TemplateConversionShortcutStructure TemplateConversionSplitNeutrals.TemplateConversionShortcutSoundness TemplateConversionOrigins.TemplateConversionTypeOrigins PCUICSafeConversionView PCUICSafeConversionComplete TemplateConversionTwoContexts TemplateConversionOrigins.TemplateConversionTwoContextsGraph TemplateConversionSplitNeutrals.TemplateConversionTwoContextsProgress TemplateConversionSplitNeutrals.TemplateConversionTwoContextsArgumentAgreement TemplateConversionSplitNeutrals.TemplateConversionTwoContextsNeutralAgreement PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

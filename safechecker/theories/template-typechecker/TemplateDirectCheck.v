@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible PCUICWfUniverses PCUICAnnotatedSpine PCUICConversionBoundary.
 From MetaRocq.Utils Require utils.
@@ -26,15 +27,25 @@ From MetaRocq.PCUIC Require Import PCUICNatLiteralShape.
     Unsupported constructors are rejected by this fragment; this is not yet
     the replacement for the environment checker. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionSimulations TemplateConversionSplitTotality TemplateAnnotationSearch TemplateDirectConversionModel TemplateConversionBackend TemplateConversionEnvironmentModel.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.SafeChecker Require TemplateConversionCumul TemplateConversionCumulSound PCUICRaiseLift.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
@@ -51,6 +62,7 @@ Module TB := TemplateBasicAst.
 (** The outer recursion is structural and has no budget. With certified
     metadata, [None] rejects this fragment, including unsupported syntax.
     Partiality in the generic interface belongs to the imported operations. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition direct_bind {X Y} (p : partial (option X))
     (k : X -> partial (option Y)) : partial (option Y) :=
   p_bind p (fun answer => match answer with Some x => k x | None => p_ret None end).
@@ -169,7 +181,7 @@ Definition direct_let declarations universes
   let* s := direct_sort declarations universes Γ declared_type in
   if eqb (relevance_of_sort s) na.(binder_relevance) then
     let* _ := bound A in
-    let* B := body tt in p_ret (Some (T.subst0 [b] B))
+    let* B := body tt in p_ret (Some (TemplateSyntaxSharing.shared_subst0 [b] B))
   else p_ret None.
 
 Definition direct_apply declarations universes
@@ -177,7 +189,7 @@ Definition direct_apply declarations universes
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* B := direct_application declarations universes Γ function_type argument in
-  p_ret (Some (T.subst0 [a] B)).
+  p_ret (Some (TemplateSyntaxSharing.shared_subst0 [a] B)).
 
 Fixpoint direct_spine declarations universes
     `{backend : template_split_driver declarations universes} Γ
@@ -219,7 +231,7 @@ Definition direct_check_let declarations universes
     (body : T.Env.context -> T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
   let* s := direct_sort declarations universes Γ declared_type in
   if eqb (relevance_of_sort s) na.(binder_relevance) then
-    let* _ := bound D in body (T.Env.vdef na b D :: Γ) (T.lift0 1 A)
+    let* _ := bound D in body (T.Env.vdef na b D :: Γ) (TemplateSyntaxSharing.shared_lift0 1 A)
   else p_ret None.
 
 (** * Redex heads (notes 62 and 65)
@@ -275,10 +287,10 @@ Fixpoint direct_spine_interpolant declarations universes
       match H with
       | T.tProd na E C =>
           let* _ := argument E in
-          let* Q := direct_spine_interpolant declarations universes Γ (T.subst0 [a] C) rest A in
+          let* Q := direct_spine_interpolant declarations universes Γ (TemplateSyntaxSharing.shared_subst0 [a] C) rest A in
           let* P := direct_interpolate declarations universes (T.Env.vass na E :: Γ) Γ C Q in
           let* answer := infer_template_backend_conversion declarations universes Γ
-            (T.subst0 [a] P) Q in
+            (TemplateSyntaxSharing.shared_subst0 [a] P) Q in
           p_ret (if answer then Some (T.tProd na E P) else None)
       | _ => p_ret None
       end
@@ -337,7 +349,7 @@ Definition direct_array_literal (u : Universe.t) (A : T.term)
 
 Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option T.term) :=
   match raw with
-  | T.tRel n => p_ret (option_map (fun d => T.lift0 (S n) d.(TB.decl_type)) (nth_error Γ n))
+  | T.tRel n => p_ret (option_map (fun d => TemplateSyntaxSharing.shared_lift0 (S n) d.(TB.decl_type)) (nth_error Γ n))
   | T.tSort s => p_ret (if valid_sort s then Some (T.tSort (Sort.super s)) else None)
   | T.tProd na A B =>
       direct_product declarations universes Γ na A (template_direct_infer A Γ)
@@ -1357,13 +1369,21 @@ Set Default Goal Selector "1".
     The view is needed when a checked head enters a dependent type or context.
     There is no search, reduction, or annotation recovery in these workers. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICAnnotatedTypingBoundary PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBlockReadback TemplateBidirectional TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateStaged.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -1376,7 +1396,7 @@ Fixpoint direct_abstract_type (Δ : Ast.Env.context) (A : Ast.term) : Ast.term :
   | d :: Δ => direct_abstract_type Δ
       (match d.(TemplateBasicAst.decl_body) with
        | None => Ast.tProd d.(TemplateBasicAst.decl_name) d.(TemplateBasicAst.decl_type) A
-       | Some b => Ast.subst0 [b] A
+       | Some b => TemplateSyntaxSharing.shared_subst0 [b] A
        end)
   end.
 
@@ -1388,8 +1408,8 @@ Definition direct_inductive_head md id ind inst : Ast.term * Ast.term :=
 
 Definition direct_constructor_result ind inst md cd Δ args : Ast.term :=
   let indices := map (fun t =>
-    Ast.subst0 (List.rev args) (template_expand_lets Δ
-      (Ast.subst (template_inductive_subst ind inst md)
+    TemplateSyntaxSharing.shared_subst0 (List.rev args) (template_expand_lets Δ
+      (TemplateSyntaxSharing.shared_subst (template_inductive_subst ind inst md)
         (#|md.(Ast.Env.ind_params)| + #|cd.(Ast.Env.cstr_args)|)
         (subst_instance inst t)))) cd.(Ast.Env.cstr_indices) in
   Ast.mkApps (Ast.tInd ind inst)
@@ -1517,6 +1537,7 @@ Proof.
     pose proof (identity := subst_instance_id_mdecl Σ inst md consistent).
     rw -{1}identity -template_name_block_instance.
     now rw (name_abstract_trans _ _ _ t). }
+  unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
   rw restored -trans_subst_instance -trans_expand_lets trans_subst map_rev. reflexivity.
 Qed.
 

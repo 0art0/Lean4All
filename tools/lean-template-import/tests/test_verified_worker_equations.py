@@ -287,7 +287,21 @@ def build_probe(directory, *, probe_source=PROBE, probe_main=MAIN):
             command += ["-R", str((ROOT / "safechecker" / words[1]).resolve()), words[2]]
     command += ["-R", str(ROOT / "pipeline"), "MetaRocq.Pipeline", str(source)]
     run(command, cwd=directory)
-    for name in ("byte_string.ml", "shell.ml", "natlit_glue.ml", "declaration_index_cache.ml", "environment_preparation_cache.ml"):
+    runtime = ["byte_string.ml", "shell.ml", "natlit_glue.ml"]
+    extracted_text = "\n".join(p.read_text() for p in extracted.iterdir()
+                               if p.suffix in (".ml", ".mli"))
+    # Pruned extractions can omit the importer or unused numeric operations.
+    # Copy optional realizations only when their extracted module is needed.
+    for module, files in [
+        ("Declaration_index_cache", ["declaration_index_cache.ml"]),
+        ("Environment_preparation_cache", ["environment_preparation_cache.ml"]),
+        ("Syntax_sharing", ["syntax_sharing.ml"]),
+        ("Lean_name_key_cache", ["lean_name_key_cache.ml", "lean_name_key_cache.mli"]),
+        ("Numeral_candidate_cache", ["numeral_candidate_cache.ml", "numeral_candidate_cache.mli"]),
+    ]:
+        if module + "." in extracted_text:
+            runtime += files
+    for name in runtime:
         shutil.copyfile(ROOT / "pipeline" / name, extracted / name)
     (extracted / "main.ml").write_text(probe_main)
     sources = sorted(p.name for p in extracted.iterdir() if p.suffix in (".ml", ".mli"))

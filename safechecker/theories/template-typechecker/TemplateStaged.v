@@ -1305,7 +1305,8 @@ Proof.
  rw (template_translated_inductive_constructors _ _ _ _ _ _ raw) nth_error_map constructor /=.
  rw (template_fields_context_branch _ _ _ _ _ _ block consistent parameters shape) -map_skipn.
  destruct (template_iota_substitution ci.(ci_npar) p br args arity) as [values [computed reduct]].
- rw computed /= reduct. apply template_generic_head. exact reduced.
+ rw computed /=. unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
+ rw reduct. apply template_generic_head. exact reduced.
 Qed.
 
 Theorem staged_typed_iota
@@ -1379,6 +1380,7 @@ Proof.
      cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
      eapply template_generic_bind.
      * apply template_generic_compare.
+       unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.syntax_equal.
        rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
        exact compared.
      * rw template_constructor_proof_fields fields. cbn.
@@ -1386,6 +1388,7 @@ Proof.
        cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
        destruct (template_singleton_reduct_trans d) as [values [computed reduct]].
        rw trans_local_length in computed.
+       unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
        rw trans_local_length computed reduct.
        change (eqb_template_term (trans (D.ic_reduct d))
          (Ast.tCase ci (template_erased_predicate p) (trans c)
@@ -1409,7 +1412,8 @@ Proof.
    cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
    eapply template_generic_bind.
    + apply template_generic_compare.
-     rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
+     unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.syntax_equal.
+       rw -(template_singleton_context_trans d) trans_local_length -trans_lift.
      exact compared.
    + rw template_constructor_proof_fields answer.
      pose proof (shape := f_equal trans

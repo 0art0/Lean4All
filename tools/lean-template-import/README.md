@@ -872,6 +872,22 @@ weak sharing tables whose callbacks carry equality to the reference functions;
 checking each new declaration, registration-change rechecking and EOF acceptance
 are unchanged.
 
+Syntax transformations retain the original `Ast.lift`, `Ast.subst` and universe
+instantiation as references. Proved implementations reuse unchanged terms,
+metadata and list tails, and memoize exact transformations during one declaration
+check. Zero lifting and suitable closed subtrees have proved identity shortcuts.
+An empty substitution still normalizes application spines: it is not treated as
+an unconditional identity on arbitrary raw terms. The bounded typed caches use
+exact input identity and transformation parameters, and are released on normal
+return and exceptions. No proof terms are retained by a global syntax cache.
+
+`syntax_sharing_tests.exe` compares the optimized and independent reference
+operations across all constructors, binders, malformed application spines,
+universe instances, DAGs, cache eviction and garbage collection. Physical-sharing
+checks supplement semantic equality checks. The test runs in `make -C pipeline
+test`. These are syntax/allocation optimizations; they do not replace reduction
+of reflected arithmetic certificates with an assumed result.
+
 `environment_preparation_tests.exe` compares these results with independent
 reference folds, including quotient and variance metadata, old prefixes, sibling
 branches, pending-signature masking and garbage collection. It also checks that

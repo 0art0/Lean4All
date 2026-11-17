@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateSyntaxSharingScope.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
 (* Distributed under the terms of the MIT license. *)
 (** * A direct Template environment walk
@@ -251,7 +252,7 @@ Definition direct_global_declarations : Ast.Env.global_declarations ->
   fix walk raws := match raws with
   | [] => p_ret (Some [])
   | (kn, raw) :: rest => direct_bind (walk rest) (fun decls =>
-      direct_bind (check_declaration decls kn raw) (fun d => p_ret (Some ((kn, d) :: decls))))
+      direct_bind (template_syntax_scope (check_declaration decls kn raw)) (fun d => p_ret (Some ((kn, d) :: decls))))
   end.
 End Algorithm.
 

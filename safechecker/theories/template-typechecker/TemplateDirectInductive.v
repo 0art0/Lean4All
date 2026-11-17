@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst UniversesDec Universes.
@@ -21,14 +22,21 @@ From MetaRocq.PCUIC.Typing Require PCUICWeakeningEnvTyp.
 (** Elimination and universe checks consume only Template fields and sorts
     produced by the constructor checker. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICIndexedSingleton.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICEnvUniverses TemplateConstructorReadback PCUICTelescopeType TemplateDirectConstructorCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Fixpoint direct_assumption_sorts (args : Ast.Env.context) (sorts : list sort) : option (list sort) :=
   match args, sorts with
   | [], [] => Some []
@@ -246,15 +254,25 @@ Qed.
 Set Default Goal Selector "1".
 (** Positivity of already checked, encoded constructor lists. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity TemplateDirectConstructorCheck TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICTelescopeType.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Program.Equality.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICPositivityDefault.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComparisonInduction.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -428,11 +446,17 @@ Qed.
 Set Default Goal Selector "1".
 (** The checker may infer convertible, rather than syntactically equal, sorts. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes UniversesDec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICEnvUniverses TemplateDirectConstructorCheck TemplateConstructorReadback PCUICTelescopeType.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 
 Lemma direct_eq_sort_propositional constraints s t (same : eq_sort constraints s t) :
@@ -651,11 +675,17 @@ Set Default Goal Selector "1".
 (** Projection metadata is computed from checked constructor fields.
     Hidden projection annotations are reconstructed only in proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICLiftSubst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateSyntaxEquality TemplateDirectArityCheck TemplateIndCheck TemplateCheckCompleteness TemplateDirectConstructorCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations.TemplateConversionTranslation
   TemplateConversionFoundations.TemplateConversionContexts.
 Set Default Goal Selector "!".
@@ -695,8 +725,8 @@ Lemma direct_field_projections_trans ind npars u params sorts k :
 Proof. induction k; cbn; rw ?IHk; reflexivity. Qed.
 
 Definition direct_projection_type kn i npars k (field : Ast.Env.context_decl) : Ast.term :=
-  Ast.subst (direct_field_projections (mkInd kn i) npars k) 0
-    (Ast.lift 1 k field.(TemplateBasicAst.decl_type)).
+  TemplateSyntaxSharing.shared_subst (direct_field_projections (mkInd kn i) npars k) 0
+    (TemplateSyntaxSharing.shared_lift 1 k field.(TemplateBasicAst.decl_type)).
 
 Definition direct_projection_field kn i npars params args k (raw : Ast.Env.projection_body) : bool :=
   match nth_error (direct_smash_context [] (args ++ params)) (template_assumptions args - S k) with
@@ -950,11 +980,17 @@ Set Default Goal Selector "1".
 (** The declaration pipeline stays on Template syntax. A pending entry stores
     signatures only; constructor checks cannot eliminate the pending block. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateVariance.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateStaged TemplateDirectConversionModel TemplateDirectDeclarationCheck TemplateDirectCheck TemplateDirectArityCheck TemplateDirectConstructorCheck TemplateDirectEnvCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 
 (** Guard implementations receive the actual staged signatures. *)
@@ -1109,17 +1145,27 @@ Definition direct_completed_guard (guard : direct_staged_guard) : direct_environ
 (** * TemplateDirectInductiveAssembly *)
 Set Default Goal Selector "1".
 Import PCUICPositivityDefault.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (* Distributed under the terms of the MIT license. *)
 (** Proof-only completion of a pending signature. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICUnivSubst PCUICNestedPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateStaged TemplateDirectConstructorCheck PCUICTelescopeType PCUICNestedPositivitySpec TemplateDirectArityCheck TemplateConversionEnvironmentModel PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Program.Equality Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -1422,11 +1468,17 @@ Qed.
 Set Default Goal Selector "1".
 (** Recover pending-body premises from checked arities, only in proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICUnivSubst PCUICTelescopeWf PCUICWeakeningEnv PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConstructorCompleteness TemplateIndCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -1475,16 +1527,27 @@ Qed.
 Set Default Goal Selector "1".
 (** Typed pending signatures justify the complete direct body worker. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICUnivSubst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICPositivityDefault.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.SafeChecker Require Import TemplateDirectCheckCompleteness.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.

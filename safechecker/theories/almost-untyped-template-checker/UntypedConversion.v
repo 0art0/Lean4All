@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 
 (** One-context, almost untyped Template conversion (TO_REVIEW.md, section 5).
@@ -19,6 +20,7 @@ Module E := Ast.Env.
 Module B := TemplateBasicAst.
 Set Default Goal Selector "!".
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive untyped_request :=
 | untyped_local (q : template_request)
 | untyped_split (q : template_split_request)
@@ -169,7 +171,7 @@ Definition head_default Γ t' u' : action bool :=
  bind (infer Γ t') (fun A => bind (whnf Γ A) (fun A' =>
  match A' with
  | T.tProd na A0 B =>
-   conv (E.vass na A0 :: Γ) (T.mkApps (T.lift 1 0 t') [T.tRel 0]) (T.mkApps (T.lift 1 0 u') [T.tRel 0])
+   conv (E.vass na A0 :: Γ) (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 t') [T.tRel 0]) (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 u') [T.tRel 0])
  | _ =>
    match record_projections_of A' with
    | Some projections => all_conv Γ (projections [] t') (projections [] u')
@@ -312,8 +314,8 @@ Definition head_step Γ t' u' : action bool :=
      and_then (conv Γ A A') (fun _ => conv (E.vass na A :: Γ) B B')
    else pure (Some false)
  | T.tLambda na A b,T.tLambda _ _ b' => conv (E.vass na A :: Γ) b b'
- | T.tLambda na A b,_ => conv (E.vass na A :: Γ) b (T.mkApps (T.lift 1 0 u') [T.tRel 0])
- | _,T.tLambda na A b' => conv (E.vass na A :: Γ) (T.mkApps (T.lift 1 0 t') [T.tRel 0]) b'
+ | T.tLambda na A b,_ => conv (E.vass na A :: Γ) b (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 u') [T.tRel 0])
+ | _,T.tLambda na A b' => conv (E.vass na A :: Γ) (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 t') [T.tRel 0]) b'
  | T.tSort _,_ | _,T.tSort _ | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
  | _,_ => head_default Γ t' u'
  end.

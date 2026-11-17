@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes Reflect.
@@ -14,15 +15,23 @@ From Equations Require Equations.
 (** * TemplateDirectCheckCaseShape *)
 (** * Template case metadata checks *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICEquality PCUICCases PCUICInstDef.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICConstructorObserver.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Lemma direct_relevance_eqb (a b : aname) :
   eqb a.(binder_relevance) b.(binder_relevance) = eqb_binder_annot a b.
 Proof. destruct a as [a [|]], b as [b [|]]; reflexivity. Qed.
@@ -111,6 +120,7 @@ Proof.
 Qed.
 
 Import TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma direct_case_shape_sound {cf : checker_flags} {Σ : global_env_ext}
     ci md id rawmd rawid p
@@ -185,13 +195,21 @@ Set Default Goal Selector "1".
     canonical inductive head in its index context. This certificate is proved
     directly, without recovering or checking the canonical arguments again. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICSubstitution PCUICCases PCUICCaseInstantiation PCUICConversionBoundary PCUICLiftSubst PCUICInstDef PCUICAnnotatedSpine PCUICEquality PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv PCUICAlphaCase PCUICConstructorObserver.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateCaseTyping TemplateCheckCompleteness PCUICCaseParameters TemplateConversionFoundations TemplateConversion.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp PCUICWeakeningTyp PCUICRenameTyp PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -399,12 +417,19 @@ Set Default Goal Selector "1".
     The motive is checked in the declaration-derived context; only then are the
     scrutinee and branches compared with their certified expected types. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateBidirectional TemplateDirectCheckApplication TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -460,12 +485,19 @@ Definition direct_case declarations universes
   end.
 
 Import PCUICCases PCUICCtxInst PCUICEquality PCUICAnnotatedSpine PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICRenameTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionAgreements TemplateCaseTyping TemplateAnnotationSearch.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Arguments existT {A P}.
 
 Section Correctness.
@@ -694,14 +726,23 @@ Set Default Goal Selector "1".
     structural substitution then suffice: typing of the exposed inductive
     already certifies its universe instance and parameter arguments. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements TemplateCheckCompleteness TemplateAnnotationSearch TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -865,15 +906,25 @@ Set Default Goal Selector "1".
     Every declared type is sorted before the recursive context is used.
     Every body is checked before the Template guard oracle is called. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateRecursiveTyping TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -900,7 +951,7 @@ Fixpoint direct_recursive_bodies declarations universes
   match inputs with
   | [] => p_ret (Some tt)
   | (d, (_, check_body)) :: rest =>
-      direct_bind (check_body (Ξ ++ Γ) (Ast.lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
+      direct_bind (check_body (Ξ ++ Γ) (TemplateSyntaxSharing.shared_lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
           direct_recursive_bodies declarations universes Γ Ξ rest)
   end.
 
@@ -1089,15 +1140,25 @@ Set Default Goal Selector "1".
     every conversion and head-exposure call. Annotated terms occur only in
     proofs. Subject soundness is stated up to [template_adaptation]. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateDirectCheck TemplateDirectCheckApplication.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.

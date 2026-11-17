@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (** Closed scalar witnesses and ordinary constructor terms for primitive-string
     payloads. Every emitted witness and value is checked by the public kernel. *)
 From Stdlib Require Import List NArith Bool.
@@ -8,9 +9,11 @@ From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate
   LeanStringPrimitive LeanStringBridge LeanStringComparison.
 Import ListNotations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope bs_scope.
 Local Open Scope ires_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition scalar_atomic syms st proposition : M (term * istate) :=
  mlet result := comparison_term_proof syms st proposition in
  match result with Some result => mret result
@@ -47,7 +50,7 @@ Definition primitive_string_character syms st n : M (term * istate) :=
  match signature with
  | tProd _ (tInd nat_ind []) tail =>
    let number := tNat nat_ind (NatLit.of_N n) in
-   mlet tail := whnf st.(st_globals) (Ast.subst [number] 0 tail) in
+   mlet tail := whnf st.(st_globals) (TemplateSyntaxSharing.shared_subst [number] 0 tail) in
    match tail with
    | tProd _ proposition _ =>
      let key := (MPfile ["LeanDirectStringScalars"], string_of_N n) in

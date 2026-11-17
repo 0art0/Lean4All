@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Finite registration data is untrusted syntax. The reference runner checks
     the dependencies, comparison, both frame cases, dependent arguments and
@@ -19,6 +20,7 @@ Local Open Scope type_scope.
 
 (** Entry functions are checked independently from their recursive worker.
     This certificate alone is not a production arithmetic shortcut. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Record arithmetic_worker_entry_input := {
  entry_registration : arithmetic_worker_registration_input;
  entry_initial_map : Ast.term;
@@ -29,9 +31,9 @@ Definition arithmetic_entry_condition ind (r : arithmetic_worker_registration_in
 Definition arithmetic_entry_positive ind (e : arithmetic_worker_entry_input) :=
  let r := e.(entry_registration) in
  Ast.tLambda arithmetic_proof_binder (arithmetic_entry_condition ind r)
-  (Ast.mkApps (Ast.lift0 1 r.(registration_worker))
+  (Ast.mkApps (TemplateSyntaxSharing.shared_lift0 1 r.(registration_worker))
     [Ast.tRel 1;Ast.tRel 0;arithmetic_raw_next ind (Ast.tRel 2);Ast.tRel 2;
-     Ast.mkApps (Ast.lift0 1 e.(entry_initial_map)) [Ast.tRel 2]]).
+     Ast.mkApps (TemplateSyntaxSharing.shared_lift0 1 e.(entry_initial_map)) [Ast.tRel 2]]).
 Definition arithmetic_entry_negative ind (e : arithmetic_worker_entry_input) :=
  let r := e.(entry_registration) in
  Ast.tLambda arithmetic_proof_binder
@@ -45,7 +47,7 @@ Definition arithmetic_entry_arguments ind (e : arithmetic_worker_entry_input) :=
   arithmetic_raw_call r.(registration_map_no) (Ast.tNat ind (NatLit.of_N 1)) (Ast.tRel 0);
   arithmetic_entry_positive ind e;arithmetic_entry_negative ind e].
 Definition arithmetic_entry_rhs ind e :=
- Ast.subst (List.rev (arithmetic_entry_arguments ind e)) 0
+ TemplateSyntaxSharing.shared_subst (List.rev (arithmetic_entry_arguments ind e)) 0
   e.(entry_registration).(registration_frame).
 Definition arithmetic_worker_entry_check declarations universes valid_sort valid_instance ind boolean e :=
  let r := e.(entry_registration) in

@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import List NArith Bool.
 From MetaRocq.Utils Require Import bytestring.
@@ -5,10 +6,12 @@ From MetaRocq.Common Require Import Universes BasicAst NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.Export Require Import LeanAst LeanQuotient LeanTranslate LeanStringPrimitive.
 Import ListNotations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope bs_scope.
 Local Open Scope ires_scope.
 Local Open Scope monad_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition string_binder s := {| binder_name := nNamed s; binder_relevance := Relevant |}.
 (** A local family [P : List Nat -> Type] forces the actual byte list to
     convert to the independently decoded payload. This uses no imported Eq,
@@ -20,7 +23,7 @@ Definition primitive_string_certificate numbers_type expected actual :=
    (tLambda (string_binder "value") expected_at (tRel 0)),
   tProd (string_binder "P") family
    (tProd (string_binder "value") expected_at
-     (Ast.mkApps (tRel 1) [Ast.lift 2 0 actual]))).
+     (Ast.mkApps (tRel 1) [TemplateSyntaxSharing.shared_lift 2 0 actual]))).
 
 (** The bridge observes the sole data field of each representation wrapper.
     Other fields must be proofs, so an extra relevant payload cannot be ignored. *)
@@ -53,7 +56,7 @@ Definition primitive_string_byte_map list_ind u byte_type nat_type byte_nat :=
    [{|bcontext := [];bbody := Ast.mkApps (tConstruct list_ind 0 u) [nat_type]|};
     {|bcontext := [string_binder "tail";string_binder "head"];
       bbody := Ast.mkApps (tConstruct list_ind 1 u)
-       [nat_type;Ast.lift 1 0 byte_nat;Ast.mkApps (tRel 3) [tRel 0]]|}] in
+       [nat_type;TemplateSyntaxSharing.shared_lift 1 0 byte_nat;Ast.mkApps (tRel 3) [tRel 0]]|}] in
  let body := tLambda name bytes_type
    (tCase {|ci_ind := list_ind;ci_npar := 1;ci_relevance := Relevant|} pred (tRel 0) branches) in
  tFix [{|dname := string_binder "primitiveStringBytes";

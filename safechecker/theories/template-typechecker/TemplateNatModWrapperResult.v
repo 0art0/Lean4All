@@ -172,7 +172,8 @@ Proof.
  rewrite negate_erased in negate_closed.
  destruct bit;rewrite arithmetic_worker_point_erasure;[rewrite yes_erased|rewrite no_erased];
  cbn [Ast.subst];try rewrite arithmetic_worker_point_erasure,prop_erased.
- - rewrite core_lifted.
+ - unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.syntax_equal.
+   rewrite core_lifted.
    unfold arithmetic_mod_branch_value;fold core;rewrite arithmetic_call_erasure,(entry_function_erased _ _ _ _ core).
    unfold arithmetic_raw_call;rewrite TemplateConversionTranslation.template_subst_mkApps,core_closed.
    reflexivity.

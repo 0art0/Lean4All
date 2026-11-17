@@ -135,6 +135,7 @@ Proof using All.
       (subst_telescope [subst0 subs b] 0 (subst_telescope subs (1 + 0) Δ)))) in wfRest.
     rw -subst_app_telescope in wfRest.
     cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map].
+    unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
     rw -trans_subst.
     pose proof (tail := ih (subst0 subs b :: subs) args inputs wfRest
       ltac:(now rw -subst_app_telescope in typed) accepted).
@@ -148,6 +149,7 @@ Proof using All.
     rw -subst_app_telescope in wfRest.
     cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map].
     destruct y as [raw infer]. cbn [fst snd] in erased, accepted_head.
+    unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
     rw -trans_subst. eapply direct_bind_some.
     + exact (accepted_head _ _ t0 sorted).
     + pose proof (tail := ih (i :: subs) inst l' wfRest ltac:(now rw -subst_app_telescope in typed) accepted).

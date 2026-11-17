@@ -319,6 +319,7 @@ Proof.
    change (trans mapper = registration_mapper r) in em.
    change (trans worker = registration_worker r) in ew.
    unfold open_body;congruence. }
+ unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
  rewrite as_source;unfold open_body.
  set (points := [hf;tNat (mkInd key 0) a;tNat (mkInd key 0) fuel;hy;tNat (mkInd key 0) divisor]).
  cbn [Ast.subst].

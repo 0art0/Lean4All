@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Register the actual public remainder wrapper through checked zero and
     successor equations, dependent frame arguments and its core entry. *)
@@ -18,6 +19,7 @@ Local Open Scope type_scope.
 
 (** The public remainder wrapper has a zero shortcut and a comparison
     shortcut before entering the independently validated remainder worker. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_mod_condition ind e :=
  arithmetic_raw_call e.(entry_registration).(registration_order)
   (Ast.tRel 0) (arithmetic_raw_next ind (Ast.tRel 1)).
@@ -29,13 +31,13 @@ Definition arithmetic_mod_arguments ind e :=
   arithmetic_raw_call r.(registration_map_yes) (Ast.tRel 0) n;
   arithmetic_raw_call r.(registration_map_no) (Ast.tRel 0) n;
   Ast.tLambda arithmetic_proof_binder (arithmetic_mod_condition ind e)
-   (arithmetic_raw_call (Ast.lift0 1 e.(entry_function))
+   (arithmetic_raw_call (TemplateSyntaxSharing.shared_lift0 1 e.(entry_function))
      (arithmetic_raw_next ind (Ast.tRel 2)) (Ast.tRel 1));
   Ast.tLambda arithmetic_proof_binder
    (Ast.mkApps r.(registration_negate) [arithmetic_mod_condition ind e])
    (arithmetic_raw_next ind (Ast.tRel 2))].
 Definition arithmetic_mod_rhs ind e :=
- Ast.subst (List.rev (arithmetic_mod_arguments ind e)) 0
+ TemplateSyntaxSharing.shared_subst (List.rev (arithmetic_mod_arguments ind e)) 0
   e.(entry_registration).(registration_frame).
 Definition arithmetic_mod_left ind function (successor : bool) :=
  arithmetic_raw_call function

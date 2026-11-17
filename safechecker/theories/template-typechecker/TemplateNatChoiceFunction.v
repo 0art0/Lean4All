@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Arithmetic registration checks use the unaccelerated completed backend.
     The equations are open in their arguments, not a sample of numeral tests.
@@ -22,6 +23,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversionFoundations TemplateConversionSplitTotality.
 
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticValidation TemplateConversionEnvironmentModel TemplateConversionSplitInferred.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_raw_continuation_type ind P :=
  Ast.tProd arithmetic_proof_binder P (arithmetic_raw_nat ind).
 Definition arithmetic_raw_choice_type ind P Q :=
@@ -29,7 +31,7 @@ Definition arithmetic_raw_choice_type ind P Q :=
   (Ast.tProd arithmetic_raw_binder (arithmetic_raw_nat ind)
    (Ast.tProd arithmetic_raw_binder (arithmetic_raw_continuation_type ind P)
     (Ast.tProd arithmetic_raw_binder
-     (arithmetic_raw_continuation_type ind (Ast.lift0 1 Q)) (arithmetic_raw_nat ind)))).
+     (arithmetic_raw_continuation_type ind (TemplateSyntaxSharing.shared_lift0 1 Q)) (arithmetic_raw_nat ind)))).
 Definition arithmetic_choice_function_check declarations universes valid_sort valid_instance ind P Q raw_function :=
  direct_check declarations universes []
   (template_direct_infer declarations universes valid_sort valid_instance raw_function [])

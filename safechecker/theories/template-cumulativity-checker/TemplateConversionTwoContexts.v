@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template comparison with separate contexts and assigned types.
@@ -18,6 +19,7 @@ Module T := Ast.
 Module E := Ast.Env.
 Module B := TemplateBasicAst.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive template_split_request :=
 | split_local (q : template_request)
 | split_compare (Γ : E.context) (A : T.term) (s : sort)
@@ -72,7 +74,7 @@ Fixpoint arguments Γ Δ A B xs ys : action bool :=
      if eqb na.(binder_relevance) nb.(binder_relevance) then
        and_then (compare Γ dom (template_relevance_sort na.(binder_relevance))
          Δ dom' (template_relevance_sort nb.(binder_relevance)) x y)
-         (fun _ => arguments Γ Δ (T.subst0 [x] cod) (T.subst0 [y] cod') xs ys)
+         (fun _ => arguments Γ Δ (TemplateSyntaxSharing.shared_subst0 [x] cod) (TemplateSyntaxSharing.shared_subst0 [y] cod') xs ys)
      else o_ret (Some false)
    | _,_ => o_ret None
    end
@@ -99,14 +101,14 @@ Fixpoint telescope Γ Δ values values' (tel tel' : E.context) xs ys : action bo
    if eqb d.(B.decl_name).(binder_relevance) e.(B.decl_name).(binder_relevance) then
      match d.(B.decl_body),e.(B.decl_body) with
      | Some body,Some body' =>
-       telescope Γ Δ (T.subst0 values body :: values) (T.subst0 values' body' :: values')
+       telescope Γ Δ (TemplateSyntaxSharing.shared_subst0 values body :: values) (TemplateSyntaxSharing.shared_subst0 values' body' :: values')
          tel tel' xs ys
      | None,None =>
        match xs,ys with
        | x::xs,y::ys =>
-         and_then (compare Γ (T.subst0 values d.(B.decl_type))
+         and_then (compare Γ (TemplateSyntaxSharing.shared_subst0 values d.(B.decl_type))
            (template_relevance_sort d.(B.decl_name).(binder_relevance))
-           Δ (T.subst0 values' e.(B.decl_type))
+           Δ (TemplateSyntaxSharing.shared_subst0 values' e.(B.decl_type))
            (template_relevance_sort e.(B.decl_name).(binder_relevance)) x y)
            (fun _ => telescope Γ Δ (x::values) (y::values') tel tel' xs ys)
        | _,_ => pure (Some false)
@@ -132,9 +134,9 @@ Definition recursive_block Γ Δ (ds es : B.mfixpoint T.term) : action bool :=
        eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
      then types Γ Δ d.(B.dtype) e.(B.dtype) else pure (Some false)) ds es)
    (fun _ => compare_list (fun d e =>
-     compare (template_fix_context ds ++ Γ) (T.lift (List.length ds) 0 d.(B.dtype))
+     compare (template_fix_context ds ++ Γ) (TemplateSyntaxSharing.shared_lift (List.length ds) 0 d.(B.dtype))
        (template_relevance_sort d.(B.dname).(binder_relevance))
-       (template_fix_context es ++ Δ) (T.lift (List.length es) 0 e.(B.dtype))
+       (template_fix_context es ++ Δ) (TemplateSyntaxSharing.shared_lift (List.length es) 0 e.(B.dtype))
        (template_relevance_sort e.(B.dname).(binder_relevance)) d.(B.dbody) e.(B.dbody)) ds es).
 
 Definition context_relevances (xs ys : list aname) :=
@@ -236,7 +238,7 @@ Definition compare_step declarations universes Γ A s Δ B r t u : action bool :
    if eqb na.(binder_relevance) nb.(binder_relevance) then
      let* f := head Γ t in let* g := head Δ u in
      compare (E.vass na dom :: Γ) cod s (E.vass nb dom' :: Δ) cod' r
-       (T.mkApps (T.lift 1 0 f) [T.tRel 0]) (T.mkApps (T.lift 1 0 g) [T.tRel 0])
+       (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 f) [T.tRel 0]) (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 g) [T.tRel 0])
    else pure (Some false)
  | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
  | _,_ =>

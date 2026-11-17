@@ -287,7 +287,7 @@ Proof.
   induction Δ as [|[na [body|] A s] Δ ih] in args, acc |- *.
   - destruct args; reflexivity.
   - cbn [trans_local trans_decl map template_context_values_outer make_context_subst].
-    cbn. rw -trans_subst. exact (ih args (subst0 acc body :: acc)).
+    cbn. unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -trans_subst. exact (ih args (subst0 acc body :: acc)).
   - destruct args as [|a args]; [reflexivity|].
     cbn [trans_local trans_decl map template_context_values_outer make_context_subst].
     exact (ih args (a :: acc)).
@@ -1060,8 +1060,9 @@ Lemma template_subst_context_alt values base ctx :
 Proof.
   induction ctx as [|d ctx ih]; [reflexivity|].
   rw mapi_cons. cbn [template_subst_context length Nat.pred Nat.sub].
+  unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
   f_equal.
-  - now rw Nat.add_comm.
+  - rw Nat.sub_0_r. now rw Nat.add_comm.
   - rw ih. apply mapi_ext. intros i decl. f_equal. f_equal. lia.
 Qed.
 

@@ -1,0 +1,55 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Template Require TemplateSyntaxSharing.
+From Stdlib Require Extraction.
+Extract Constant TemplateSyntaxSharing.syntax_state => "Ast.term Syntax_sharing.state".
+Extract Constant TemplateSyntaxSharing.syntax_with_state => "Syntax_sharing.with_state".
+Extract Constant TemplateSyntaxSharing.syntax_share_lift => "Syntax_sharing.node_lift".
+Extract Constant TemplateSyntaxSharing.syntax_share_lift_root => "Syntax_sharing.lift".
+Extract Constant TemplateSyntaxSharing.syntax_share_subst => "Syntax_sharing.node_subst".
+Extract Constant TemplateSyntaxSharing.syntax_share_subst_root => "Syntax_sharing.subst".
+Extract Constant TemplateSyntaxSharing.syntax_share_closed => "Syntax_sharing.closed".
+Extract Inlined Constant TemplateSyntaxSharing.syntax_equal => "(fun reference efficient -> efficient ())".
+(** Eliminate proof-index arguments before strict OCaml application; otherwise
+    they would evaluate the reference traversal as well as the shared one. *)
+Extraction Inline TemplateSyntaxSharing.syntax_pure TemplateSyntaxSharing.syntax_one
+ TemplateSyntaxSharing.syntax_two TemplateSyntaxSharing.syntax_three.
+Extraction Implicit TemplateSyntaxSharing.syntax_map [f].
+Extraction Implicit TemplateSyntaxSharing.syntax_option_map [f].
+Extraction Implicit TemplateSyntaxSharing.syntax_predicate [f g].
+Extraction Implicit TemplateSyntaxSharing.syntax_def [f g].
+Extraction Implicit TemplateSyntaxSharing.syntax_branch [f].
+(* These smart maps only reuse the original immutable record/list when every
+   transformed child is physically unchanged; all other results are rebuilt. *)
+Extract Constant TemplateSyntaxSharing.syntax_map => "(fun mapped xs -> Syntax_sharing.smart_map mapped xs)".
+Extract Constant TemplateSyntaxSharing.syntax_option_map => "(fun mapped xs -> Syntax_sharing.smart_option mapped xs)".
+Extract Constant TemplateSyntaxSharing.syntax_predicate => "(fun mapped under p -> Syntax_sharing.smart_predicate mapped under p)".
+Extract Constant TemplateSyntaxSharing.syntax_def => "(fun mapped under d -> Syntax_sharing.smart_def mapped under d)".
+Extract Constant TemplateSyntaxSharing.syntax_branch => "(fun mapped k b -> Syntax_sharing.smart_branch mapped k b)".
+
+From MetaRocq.SafeChecker Require TemplateSyntaxSharingScope.
+Extract Constant TemplateSyntaxSharingScope.template_syntax_scope =>
+ "(fun p -> { p with Partial.value = (fun ready -> Syntax_sharing.with_scope (fun () -> p.Partial.value ready)) })".
+
+Extract Constant TemplateSyntaxSharing.syntax_node_rel => "Syntax_sharing.smart_node_rel".
+Extract Constant TemplateSyntaxSharing.syntax_node_var => "Syntax_sharing.smart_node_var".
+Extract Constant TemplateSyntaxSharing.syntax_node_evar => "Syntax_sharing.smart_node_evar".
+Extract Constant TemplateSyntaxSharing.syntax_node_sort => "Syntax_sharing.smart_node_sort".
+Extract Constant TemplateSyntaxSharing.syntax_node_cast => "Syntax_sharing.smart_node_cast".
+Extract Constant TemplateSyntaxSharing.syntax_node_prod => "Syntax_sharing.smart_node_prod".
+Extract Constant TemplateSyntaxSharing.syntax_node_lambda => "Syntax_sharing.smart_node_lambda".
+Extract Constant TemplateSyntaxSharing.syntax_node_letin => "Syntax_sharing.smart_node_letin".
+Extract Constant TemplateSyntaxSharing.syntax_node_app => "Syntax_sharing.smart_node_app".
+Extract Constant TemplateSyntaxSharing.syntax_node_const => "Syntax_sharing.smart_node_const".
+Extract Constant TemplateSyntaxSharing.syntax_node_ind => "Syntax_sharing.smart_node_ind".
+Extract Constant TemplateSyntaxSharing.syntax_node_construct => "Syntax_sharing.smart_node_construct".
+Extract Constant TemplateSyntaxSharing.syntax_node_case => "Syntax_sharing.smart_node_case".
+Extract Constant TemplateSyntaxSharing.syntax_node_proj => "Syntax_sharing.smart_node_proj".
+Extract Constant TemplateSyntaxSharing.syntax_node_fix => "Syntax_sharing.smart_node_fix".
+Extract Constant TemplateSyntaxSharing.syntax_node_cofix => "Syntax_sharing.smart_node_cofix".
+Extract Constant TemplateSyntaxSharing.syntax_node_array => "Syntax_sharing.smart_node_array".
+Extract Constant TemplateSyntaxSharing.syntax_node_nat => "Syntax_sharing.smart_node_nat".
+Extract Constant TemplateSyntaxSharing.syntax_node_apps => "Syntax_sharing.smart_node_apps".
+
+Extract Constant TemplateSyntaxSharing.syntax_share_instance => "Syntax_sharing.universe_instance".
+
+Extract Constant TemplateSyntaxSharing.syntax_share_supported => "Syntax_sharing.supported".

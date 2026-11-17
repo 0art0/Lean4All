@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** The canonical division handler returns successor of the actual recursive
     call. Beta reduction substitutes opaque proofs; it never evaluates them. *)
@@ -15,6 +16,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatBooleanFrameValidation Templ
  TemplateNatWorkerCodes TemplateNatWorkerConversion TemplateNatWorkerDependencies.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_worker_positive_body key bound order subtract zero worker mapper a b fuel hy hf :=
  literal_nat_next key (arithmetic_worker_recursive_call (key := key) bound order subtract zero
   worker mapper (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) (tNat (mkInd key 0) fuel)
@@ -22,10 +24,10 @@ Definition arithmetic_worker_positive_body key bound order subtract zero worker 
 Definition arithmetic_raw_positive_body key worker mapper subtract a b fuel hy hf :=
  Ast.mkApps (Ast.tConstruct (mkInd key 0) 1 [])
   [Ast.mkApps worker
-   [Ast.tNat (mkInd key 0) b;Ast.lift 1 0 hy;Ast.tNat (mkInd key 0) fuel;
+   [Ast.tNat (mkInd key 0) b;TemplateSyntaxSharing.shared_lift 1 0 hy;Ast.tNat (mkInd key 0) fuel;
     arithmetic_raw_call subtract (Ast.tNat (mkInd key 0) a) (Ast.tNat (mkInd key 0) b);
     Ast.mkApps mapper [Ast.tNat (mkInd key 0) a;Ast.tNat (mkInd key 0) b;
-      Ast.tNat (mkInd key 0) fuel;Ast.lift 1 0 hy;Ast.tRel 0;Ast.lift 1 0 hf]]].
+      Ast.tNat (mkInd key 0) fuel;TemplateSyntaxSharing.shared_lift 1 0 hy;Ast.tRel 0;TemplateSyntaxSharing.shared_lift 1 0 hf]]].
 
 Lemma arithmetic_worker_positive_body_erasure key bound order subtract zero worker mapper a b fuel hy hf :
  trans (arithmetic_worker_positive_body key bound order subtract zero worker mapper a b fuel hy hf) =

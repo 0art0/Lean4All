@@ -60,12 +60,12 @@ Ltac declaration_reduce_ifs :=
 
 From MetaRocq.Utils Require Import CertifiedShortcut.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration
- TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateCertifiedStrategy.
+ TemplateSyntaxSharingScope TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateCertifiedStrategy.
 
 Ltac declaration_graph :=
   cbv beta iota zeta delta [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_quot
     Ast.Env.cst_relevance Ast.Env.cst_universes Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
-    template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
+    template_syntax_scope template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
   first [test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |

@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Finite registration data is untrusted syntax. The reference runner checks
     the dependencies, comparison, both frame cases, dependent arguments and
@@ -17,6 +18,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheck
 From Partial Require Import Util Partial.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Record arithmetic_worker_registration_input := {
  registration_quotient : bool;
  registration_bound : Ast.term;
@@ -37,10 +39,10 @@ Definition arithmetic_registration_condition (r : arithmetic_worker_registration
  arithmetic_raw_call r.(registration_order) (Ast.tRel 4) (Ast.tRel 1).
 Definition arithmetic_registration_positive ind (r : arithmetic_worker_registration_input) :=
  Ast.tLambda arithmetic_proof_binder (arithmetic_registration_condition r)
-  (let next := Ast.mkApps (Ast.lift0 1 r.(registration_worker))
+  (let next := Ast.mkApps (TemplateSyntaxSharing.shared_lift0 1 r.(registration_worker))
     [Ast.tRel 5;Ast.tRel 4;Ast.tRel 3;
-     arithmetic_raw_call (Ast.lift0 1 r.(registration_subtract)) (Ast.tRel 2) (Ast.tRel 5);
-     Ast.mkApps (Ast.lift0 1 r.(registration_mapper))
+     arithmetic_raw_call (TemplateSyntaxSharing.shared_lift0 1 r.(registration_subtract)) (Ast.tRel 2) (Ast.tRel 5);
+     Ast.mkApps (TemplateSyntaxSharing.shared_lift0 1 r.(registration_mapper))
       [Ast.tRel 2;Ast.tRel 5;Ast.tRel 3;Ast.tRel 4;Ast.tRel 0;Ast.tRel 1]] in
    if r.(registration_quotient) then Ast.mkApps (Ast.tConstruct ind 1 []) [next] else next).
 Definition arithmetic_registration_negative ind (r : arithmetic_worker_registration_input) :=
@@ -54,7 +56,7 @@ Definition arithmetic_registration_arguments ind (r : arithmetic_worker_registra
   Ast.mkApps r.(registration_map_no) [Ast.tRel 4;Ast.tRel 1];
   arithmetic_registration_positive ind r;arithmetic_registration_negative ind r].
 Definition arithmetic_registration_rhs ind (r : arithmetic_worker_registration_input) :=
- Ast.subst (List.rev (arithmetic_registration_arguments ind r)) 0 r.(registration_frame).
+ TemplateSyntaxSharing.shared_subst (List.rev (arithmetic_registration_arguments ind r)) 0 r.(registration_frame).
 Definition arithmetic_worker_registration_check declarations universes valid_sort valid_instance
  ind boolean (r : arithmetic_worker_registration_input) :=
  direct_bind (arithmetic_worker_dependencies_check declarations universes valid_sort valid_instance

@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
@@ -20,11 +21,17 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICComputational
     reduction and product-descent ranks justify the total API in
     TemplateDirectPositivity; source witnesses remain in proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Local Notation "'let*' x ':=' p 'in' q" :=
@@ -32,6 +39,7 @@ Local Notation "'let*' x ':=' p 'in' q" :=
   (at level 10, x pattern, p at level 100, q at level 200).
 
 (** Only the selected argument is visited, even after extraction. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Fixpoint direct_positivity_select {X Y} (visit : X -> Y) (args : list X) n : option Y :=
   match args, n with
   | [], _ => None
@@ -60,12 +68,12 @@ Definition direct_positivity_iota declarations ci (p : Ast.predicate Ast.term) a
   let* fields := template_fields_context ci.(ci_ind) p.(Ast.puinst) md cd
     p.(Ast.pparams) br.(Ast.bcontext) in
   let* values := template_context_values fields (skipn ci.(ci_npar) args) in
-  Some (Ast.subst0 values br.(Ast.bbody)).
+  Some (TemplateSyntaxSharing.shared_subst0 values br.(Ast.bbody)).
 
 Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
     (t : Ast.term) : option Ast.term :=
   match t with
-  | Ast.tLetIn _ b _ body => Some (Ast.subst0 [b] body)
+  | Ast.tLetIn _ b _ body => Some (TemplateSyntaxSharing.shared_subst0 [b] body)
   | Ast.tConst kn inst =>
       let* d := template_lookup declarations kn in
       match d with
@@ -77,7 +85,7 @@ Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
       | Ast.tFix ds idx, _ =>
           direct_positivity_fix ds idx args
             (direct_positivity_select (direct_positivity_reduct declarations) args)
-      | Ast.tLambda _ _ body, a :: rest => Some (Ast.mkApps (Ast.subst0 [a] body) rest)
+      | Ast.tLambda _ _ body, a :: rest => Some (Ast.mkApps (TemplateSyntaxSharing.shared_subst0 [a] body) rest)
       | _, _ => option_map (fun f' => Ast.mkApps f' args) (direct_positivity_reduct declarations f)
       end
   | Ast.tCase ci p c brs =>
@@ -147,7 +155,7 @@ Definition direct_positivity_body declarations kn u arities (q : direct_positivi
       match t with
       | Ast.tProd _ A B =>
           if template_no_ind_occ kn A then o_rec (positive_argument_request B) o_ret else o_ret false
-      | Ast.tLetIn _ b _ B => o_rec (positive_argument_request (Ast.subst0 [b] B)) o_ret
+      | Ast.tLetIn _ b _ B => o_rec (positive_argument_request (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
       | _ =>
           if direct_positive_occurrence kn u arities t then o_ret true else
           match direct_positivity_reduct declarations t with
@@ -159,7 +167,7 @@ Definition direct_positivity_body declarations kn u arities (q : direct_positivi
       match t with
       | Ast.tProd _ A B => o_rec (positive_argument_request A) (fun accepted =>
           if accepted then o_rec (positive_constructor_request i B) o_ret else o_ret false)
-      | Ast.tLetIn _ b _ B => o_rec (positive_constructor_request i (Ast.subst0 [b] B)) o_ret
+      | Ast.tLetIn _ b _ B => o_rec (positive_constructor_request i (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
       | _ => o_ret (direct_positive_conclusion kn u i t)
       end
   end.
@@ -189,14 +197,23 @@ Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 Set Default Goal Selector "1".
 (** Erasure lemmas for the direct positivity reducer. *)
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICAnnotatedProjection PCUICAnnotatedSpine PCUICCases PCUICEquality PCUICInduction PCUICAnnotatedTypingBoundary PCUICGlobalEnv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICComputationalNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionEnvironmentModel.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionEnvironment
@@ -626,13 +643,21 @@ Set Default Goal Selector "1".
 (** A successful Template positivity step reflects a source positivity step
     when the input has already been checked. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICPositivityReduction PCUICCases PCUICEquality PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICSize PCUICWfUniverses PCUICAnnotatedTypingBoundary PCUICAlphaAdmissible PCUICBranchInstantiation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICConstructorObserver PCUICComputationalNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations PCUICNestedPositivitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Wf_nat.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance PCUICNormalCertificate.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -1007,14 +1032,23 @@ Set Default Goal Selector "1".
 (** Positivity is total on checked types. The normalization certificate and
     its rank occur only in the proof of the partial function's domain. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Wf_nat.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalCertification PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
@@ -1024,6 +1058,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma direct_positive_let_inv t na b A body
   (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
@@ -1160,11 +1195,11 @@ Proof.
     destruct (next _ (pos_zeta Σ Γ na sb value A body T) mode) as [answer execution].
     destruct mode as [i|].
     - exists answer. unfold graph, worker. cbn [direct_positive_request direct_positivity_body trans].
-      rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor].
+      unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor].
     - unfold graph, worker. cbn [direct_positive_request direct_positivity_body trans template_no_ind_occ].
       destruct (template_no_ind_occ kn (trans value) && template_no_ind_occ kn (trans A) && template_no_ind_occ kn (trans body));
         [exists true; constructor|].
-      exists answer. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor]. }
+      exists answer. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor]. }
   intros kind.
   destruct kind as [i|].
   - destruct (trans t) eqn:erased;
@@ -1300,19 +1335,29 @@ Proof. apply computational_pfix_graph. Qed.
 Set Default Goal Selector "1".
 (** Accepted raw positivity checks certify the kernel's positivity relation. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** A constructor type in the shape fixed by [cstr_eq]: products and lets
     ending in an inductive, with no lift on the way. *)
@@ -1535,18 +1580,27 @@ End Correctness.
 Set Default Goal Selector "1".
 (** Every typed kernel-positive type is accepted by the raw checker. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedSpine.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
@@ -1636,7 +1690,7 @@ Proof.
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
     unfold graph, worker. cbn [direct_positivity_body].
     destruct (template_no_ind_occ kn (trans (tLetIn na s b ty ty' T))); [constructor|].
-    cbn [trans]. rw -(trans_subst ty' [b] 0).
+    cbn [trans]. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst ty' [b] 0).
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
   - pose proof (ih _ (inversion_Prod_codom typed)) as accepted.
     unfold graph, worker. cbn [direct_positivity_body trans template_no_ind_occ].
@@ -1657,7 +1711,7 @@ Proof.
     cbn [trans] in conclusion |- *. destruct l; cbn in conclusion |- *; rw conclusion; constructor.
   - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
-    unfold graph, worker. cbn [direct_positivity_body trans]. rw -(trans_subst ty' [b] 0).
+    unfold graph, worker. cbn [direct_positivity_body trans]. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst ty' [b] 0).
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
   - pose proof (direct_positive_argument_complete _ _ argument _ (unlift_TypUniv (annotated_prod_decl typed))) as domain.
     pose proof (ih _ (inversion_Prod_codom typed)) as codomain.
@@ -1671,14 +1725,23 @@ End Completeness.
 Set Default Goal Selector "1".
 (** Total positivity checking, with source witnesses confined to proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICPositivityReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

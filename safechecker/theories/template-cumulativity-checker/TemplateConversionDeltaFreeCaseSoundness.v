@@ -278,6 +278,7 @@ Proof.
     (map TemplateBasicAst.decl_name rawcd.(Ast.Env.cstr_args)) #|fields| fields)) =
    Some (map trans values)) in computed.
  rw computed in execution. cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind template_erased_branch] in execution.
+ unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal in execution.
  rw reduct in execution.
  destruct (eqb_template_term (trans (D.ic_reduct data))
    (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs))).
@@ -337,6 +338,7 @@ Proof.
     (request_compare (trans_local (D.ic_context data)) (Ast.tSort Sort.type0)
      (Sort.super Sort.type0) (trans (D.ic_left data)) (trans (D.ic_right data))) (Some true)).
    { unfold TemplatePartial.p_compare_types, TemplatePartial.compare in compared.
+     unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.syntax_equal in compared.
      rw -(template_singleton_context_trans data) trans_local_length -trans_lift in compared.
      exact (TemplateDeltaFreeSource.under_reference_call declarations
        (request_compare (trans_local (D.ic_context data)) (Ast.tSort Sort.type0)

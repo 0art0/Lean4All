@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -46,7 +46,7 @@ all: checker.exe export_tests.exe
 DEPS_VO := $(wildcard ../export/theories/*.vo) $(shell find ../safechecker/theories -name "*.vo")
 
 # Inputs.v runs the extraction of both programs into extracted/.
-extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo Makefile ../Makefile.conf $(DEPS_VO)
+extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo SyntaxSharingExtract.vo Makefile ../Makefile.conf $(DEPS_VO)
 	rm -rf extracted && mkdir -p extracted
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Driver.v
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline Inputs.v
@@ -75,6 +75,10 @@ checker.exe: _build/.stamp
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
+syntax_sharing_tests.exe: _build/.stamp syntax_sharing_tests.ml
+	cp syntax_sharing_tests.ml _build/
+	cd _build && ocamlfind ocamlopt -w -a -package rocq-runtime.kernel,unix,zarith -linkpkg pipeline.cmxa syntax_sharing_tests.ml -o ../$@
+
 declaration_index_tests.exe: _build/.stamp declaration_index_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa declaration_index_tests.ml -o $@
 
@@ -94,6 +98,9 @@ runtime_tests.exe: _build/.stamp runtime_tests.ml
 # They do not depend on extracting or compiling the checker.
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
+
+SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo
+	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline SyntaxSharingExtract.v
 
 DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline DeclarationIndexExtract.v
@@ -122,11 +129,12 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all syntax_sharing_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
 	./numeral_candidate_tests.exe
 	./lean_name_key_tests.exe
+	./syntax_sharing_tests.exe
 	./declaration_index_tests.exe
 	./environment_preparation_tests.exe
 	./runtime_tests.exe
@@ -142,7 +150,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  declaration_index_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe \
+	  declaration_index_tests.exe syntax_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

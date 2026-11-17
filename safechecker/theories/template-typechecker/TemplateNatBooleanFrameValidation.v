@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Frozen-reference checking of the data-valued Boolean decision frame.
     Its SProp arguments are checked as opaque terms, never evaluated. *)
@@ -15,9 +16,10 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
 From Partial Require Import Util Partial.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_raw_code_apply f x := Ast.mkApps f [x].
 Definition arithmetic_raw_proof_map P Q :=
- Ast.tProd arithmetic_proof_binder P (Ast.lift0 1 Q).
+ Ast.tProd arithmetic_proof_binder P (TemplateSyntaxSharing.shared_lift0 1 Q).
 Definition arithmetic_raw_frame_context nind bind negate positive negative : Ast.Env.context :=
  [Ast.Env.vass arithmetic_binder
    (Ast.tProd arithmetic_proof_binder (arithmetic_raw_code_apply negate (Ast.tRel 4)) (arithmetic_raw_nat nind));
@@ -64,10 +66,10 @@ Definition arithmetic_raw_frame_boundary_context nind bind negate positive negat
   (firstn 4 (arithmetic_raw_frame_context nind bind negate positive negative)) ++
  [Ast.Env.vass arithmetic_binder (Ast.tSort sSProp)].
 Definition arithmetic_raw_frame_boundary_body bind bit body :=
- Ast.subst [arithmetic_raw_boolean bind bit] 4 body.
+ TemplateSyntaxSharing.shared_subst [arithmetic_raw_boolean bind bit] 4 body.
 Definition arithmetic_raw_handler_domain bind negate (bit : bool) :=
- if bit then Ast.tRel 4 else Ast.lift0 1
-  (Ast.subst [arithmetic_raw_boolean bind bit] 3
+ if bit then Ast.tRel 4 else TemplateSyntaxSharing.shared_lift0 1
+  (TemplateSyntaxSharing.shared_subst [arithmetic_raw_boolean bind bit] 3
    (arithmetic_raw_code_apply negate (Ast.tRel 4))).
 Definition arithmetic_frame_boundary_check declarations universes valid_sort valid_instance
  nind bind negate positive negative raw_body (bit : bool) :=

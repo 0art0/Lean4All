@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Height-guided delta prefixes. The supplied heights affect scheduling only.
     A nondecreasing hint ends the speculative prefix, leaving ordinary
@@ -9,10 +10,12 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionLa
 From Partial Require Import Partial.
 From Stdlib Require Import Wf_nat.
 Import ListNotations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Module TemplateDeltaHeights.
 Module T := Ast.
 Module E := Ast.Env.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Fixpoint unfold_head declarations (t : T.term) : option T.term :=
   match t with
   | T.tConst kn inst =>
@@ -30,7 +33,7 @@ Fixpoint beta_apply (f : T.term) (args : list T.term) : T.term :=
   match args with
   | [] => f
   | a :: args => match f with
-    | T.tLambda _ _ body => beta_apply (Ast.subst [a] 0 body) args
+    | T.tLambda _ _ body => beta_apply (TemplateSyntaxSharing.shared_subst [a] 0 body) args
     | _ => T.mkApps f (a :: args)
     end
   end.
@@ -47,7 +50,7 @@ Definition projection_field p c : option T.term :=
  end.
 Definition prepare_zeta (t : T.term) : T.term :=
  match t with
- | T.tLetIn _ value _ body => Ast.subst0 [value] body
+ | T.tLetIn _ value _ body => TemplateSyntaxSharing.shared_subst0 [value] body
  | T.tCast body _ _ => body
  | T.tProj p c => match projection_field p c with Some field => field | None => t end
  | _ => t

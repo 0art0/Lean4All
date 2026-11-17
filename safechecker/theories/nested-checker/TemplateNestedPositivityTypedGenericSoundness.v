@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Successful production generic inspection retains typed abstraction evidence
     and the exact residual-parameter adapter at every nested opening. No raw
@@ -17,6 +18,7 @@ Set Default Goal Selector "!".
     constructor search already closes the nonuniform parameters under a
     product ([nested_template_generic_source]), so the full parameter
     substitution keeps the nonuniform actual parameters abstract. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Section GenericRawJudgments.
 Context (declarations : Ast.Env.global_declarations) (kn : kername)
  (instance : Instance.t) (arities : list nat).
@@ -25,7 +27,7 @@ Inductive nested_generic_raw_argument_using : list nested_template_head -> list 
 | ngr_closed heads rec depth t : nested_template_absent kn depth t -> nested_generic_raw_argument_using heads rec depth t
 | ngr_product heads rec depth na A B : nested_template_absent kn depth A ->
  nested_generic_raw_argument_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) B -> nested_generic_raw_argument_using heads rec depth (Ast.tProd na A B)
-| ngr_let heads rec depth na b A B : nested_generic_raw_argument_using heads rec depth (Ast.subst0 [b] B) ->
+| ngr_let heads rec depth na b A B : nested_generic_raw_argument_using heads rec depth (TemplateSyntaxSharing.shared_subst0 [b] B) ->
  nested_generic_raw_argument_using heads rec depth (Ast.tLetIn na b A B)
 | ngr_head heads rec depth t ind u args : AstUtils.decompose_app t = (Ast.tInd ind u,args) ->
  In (ind,u) heads -> forallb (nested_template_absent kn depth) args -> nested_generic_raw_argument_using heads rec depth t
@@ -46,7 +48,7 @@ Inductive nested_generic_raw_argument_using : list nested_template_head -> list 
  All (fun source => ∑ abstracted,
    abstraction ind (mkInd marker 0) md nrec source abstracted *
    nested_generic_raw_constructor_using ((mkInd marker 0,u)::heads) rec depth (mkInd marker 0) u true
-     (Ast.subst0 (List.rev (firstn md.(Ast.Env.ind_npars) args)) (subst_instance u abstracted)))
+     (TemplateSyntaxSharing.shared_subst0 (List.rev (firstn md.(Ast.Env.ind_npars) args)) (subst_instance u abstracted)))
    (map (nested_template_source ind md) body.(Ast.Env.ind_ctors)) ->
  nested_generic_raw_argument_using heads rec depth t
 with nested_generic_raw_constructor_using : list nested_template_head -> list bool -> nat -> inductive -> Instance.t -> bool -> Ast.term -> Type :=
@@ -57,7 +59,7 @@ with nested_generic_raw_constructor_using : list nested_template_head -> list bo
  nested_generic_raw_constructor_using heads (nested_template_binder_flag declarations rec A :: rec) (S depth) head u reduce B ->
  nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.tProd na A B)
 | ngrc_let heads rec depth head u reduce na b A B :
- nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.subst0 [b] B) ->
+ nested_generic_raw_constructor_using heads rec depth head u reduce (TemplateSyntaxSharing.shared_subst0 [b] B) ->
  nested_generic_raw_constructor_using heads rec depth head u reduce (Ast.tLetIn na b A B)
 | ngrc_reduction heads rec depth head u t next : nested_template_reduct declarations t = Some next ->
  nested_generic_raw_constructor_using heads rec depth head u true next -> nested_generic_raw_constructor_using heads rec depth head u true t.
@@ -81,7 +83,7 @@ Definition nested_typed_generic_raw_fields declarations constraints kn instance 
  All(fun source=>∑ abstracted,
    nested_typed_generic_abstraction declarations constraints ind marker md nrec source abstracted *
    nested_typed_generic_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
-     (Ast.subst0(List.rev actual)(subst_instance u abstracted)))sources.
+     (TemplateSyntaxSharing.shared_subst0(List.rev actual)(subst_instance u abstracted)))sources.
 Section Soundness.
 Context(declarations:Ast.Env.global_declarations)(constraints:nested_positivity_environment)(kn:kername)(instance:Instance.t)(arities:list nat).
 Let worker:=nested_typed_generic_body declarations constraints kn instance arities.

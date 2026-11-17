@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Untrusted bitwise schemas recovered from actual Nat-measure specializations.
     The complete entry validator independently checks every proposed dependency. *)
@@ -8,6 +9,7 @@ From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNatArithmeticValidation
  TemplateNatWorkerCandidates TemplateNatGcdCandidates TemplateNatBitWorkerRegistration
  TemplateNatBitEntryRegistration TemplateNatBitFrameValidation TemplateNatEagerValidation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_bit_public_name operation :=
  match operation with bit_and => "[""Nat"",""land""]@0" | bit_or => "[""Nat"",""lor""]@0" | bit_xor => "[""Nat"",""xor""]@0" end.
 Definition arithmetic_bit_frame_candidate ind boolean operator :=
@@ -63,7 +65,7 @@ Definition arithmetic_bit_entry_proposal declarations ind boolean operation func
               (Ast.tLambda arithmetic_raw_binder nat
                (Ast.tLambda arithmetic_raw_binder nat
                 (Ast.tLambda irrelevant (arithmetic_raw_call (constant "[""Nat"",""lt""]@0") (Ast.tRel 1) (Ast.tRel 2))
-                 (Ast.mkApps go (map (Ast.lift 4 0) parameters ++ [Ast.tRel 3;
+                 (Ast.mkApps go (map (TemplateSyntaxSharing.shared_lift 4 0) parameters ++ [Ast.tRel 3;
                   Ast.mkApps pair_function [Ast.tRel 2;Ast.tRel 1];Ast.tRel 0]))))) in
              let remainder := constant "[""Nat"",""mod""]@0" in
              let x := arithmetic_raw_next ind (Ast.tRel 2) in

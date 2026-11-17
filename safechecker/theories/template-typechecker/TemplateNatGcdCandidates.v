@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Untrusted candidates recovered from the actual public gcd and Nat-measure
     entry bodies. Only the independent entry validator authorizes a shortcut. *)
@@ -8,11 +9,12 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateNatArithmeti
  TemplateNatWorkerCandidates TemplateNatGcdWorkerRegistration TemplateNatGcdEntryRegistration
  TemplateNatEagerValidation.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_candidate_data_apply (function argument : Ast.term) : Ast.term :=
  match function with
  | Ast.tLambda na _ body =>
    match na.(binder_relevance) with
-   | Relevant => Ast.subst [argument] 0 body
+   | Relevant => TemplateSyntaxSharing.shared_subst [argument] 0 body
    | Irrelevant => Ast.mkApps function [argument]
    end
  | _ => Ast.mkApps function [argument]
@@ -89,7 +91,7 @@ Definition arithmetic_gcd_entry_proposal declarations ind boolean function : opt
               (Ast.tLambda arithmetic_raw_binder nat
                (Ast.tLambda arithmetic_raw_binder nat
                 (Ast.tLambda irrelevant (arithmetic_raw_call (constant "[""Nat"",""lt""]@0") (Ast.tRel 1) (Ast.tRel 2))
-                 (Ast.mkApps go (map (Ast.lift 4 0) parameters ++ [Ast.tRel 3;
+                 (Ast.mkApps go (map (TemplateSyntaxSharing.shared_lift 4 0) parameters ++ [Ast.tRel 3;
                   Ast.mkApps pair_function [Ast.tRel 2;Ast.tRel 1];Ast.tRel 0]))))) in
              let remainder := constant "[""Nat"",""mod""]@0" in
              let x := arithmetic_raw_next ind (Ast.tRel 2) in

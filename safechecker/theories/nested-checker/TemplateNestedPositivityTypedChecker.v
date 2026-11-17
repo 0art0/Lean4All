@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 
 (** * TemplateNestedPositivityTypedUniform *)
@@ -30,9 +31,11 @@ From MetaRocq.Utils Require PartialFixpoint.
 From MetaRocq.SafeChecker Require TemplateIndCheck.
 From MetaRocq.PCUIC Require PCUICLiftSubst PCUICAnnotatedSmash PCUICSigmaCalculus.
 Import TemplateConversionTranslation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition nested_uniform_conversion {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  (Σ:global_env_ext) Γ :=
  All2(fun arg expected=>∑ A,typing Σ Γ arg A * convSpec0 typing Σ Γ  arg expected A).
@@ -268,13 +271,20 @@ Qed.
     abstraction outputs may contain fresh symbolic markers, which are not
     declarations in the inference environment. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Ast AstUtils TemplateBasicAst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -286,12 +296,12 @@ Definition nested_typed_abstraction_nonproof declarations
  | Ast.tProd na A B=>
    nested_typed_abstraction_call Γ parameters A(fun a=>
    match a with None=>o_ret None|Some a=>
-   nested_typed_abstraction_call(mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)B
+   nested_typed_abstraction_call(mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)B
      (fun b=>o_ret(option_map(Ast.tProd na a)b))end)
  | Ast.tLambda na A b=>
    nested_typed_abstraction_call Γ parameters A(fun a=>
    match a with None=>o_ret None|Some a=>
-   nested_typed_abstraction_call(mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)b
+   nested_typed_abstraction_call(mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)b
      (fun b=>o_ret(option_map(Ast.tLambda na a)b))end)
  | _=>let '(head,args):=AstUtils.decompose_app t in
    match head with
@@ -348,11 +358,17 @@ Qed.
     executable; its uniformity interface has the kernel-contract correctness
     theorem [nested_kernel_uniform_total]. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -380,14 +396,14 @@ Inductive nested_typed_raw_abstraction declarations (run:nested_typed_reader) ow
  nested_source_sort_with run Γ(Ast.tProd na A B) ↦ Some s -> s<>sSProp ->
  nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters A A' ->
  nested_typed_raw_abstraction declarations run owner marker u nrec
-   (TemplateBasicAst.mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)B B' ->
+   (TemplateBasicAst.mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)B B' ->
  nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters
    (Ast.tProd na A B)(Ast.tProd na A' B')
 | ntra_lambda Γ parameters na A B A' B' s:
  nested_source_sort_with run Γ(Ast.tLambda na A B) ↦ Some s -> s<>sSProp ->
  nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters A A' ->
  nested_typed_raw_abstraction declarations run owner marker u nrec
-   (TemplateBasicAst.mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)B B' ->
+   (TemplateBasicAst.mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)B B' ->
  nested_typed_raw_abstraction declarations run owner marker u nrec Γ parameters
    (Ast.tLambda na A B)(Ast.tLambda na A' B')
 | ntra_reduction Γ parameters t next output s:
@@ -552,11 +568,17 @@ Qed.
     will be tried first. A failed field check therefore cannot make fallback
     traverse or reduce an SProp proof. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionTwoContexts TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_typed_candidate_response(_:nested_typed_abstraction_request):=list Ast.term.
@@ -576,10 +598,10 @@ Definition nested_typed_candidate_children declarations
  orec nested_typed_abstraction_request nested_typed_candidate_response(list Ast.term):=
  match t with
  | Ast.tProd na A B=>nested_typed_candidate_call Γ parameters A(fun left=>
-   nested_typed_candidate_call(TemplateBasicAst.mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)B(fun right=>
+   nested_typed_candidate_call(TemplateBasicAst.mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)B(fun right=>
      o_ret(nested_candidate_pairs(Ast.tProd na)left right)))
  | Ast.tLambda na A B=>nested_typed_candidate_call Γ parameters A(fun left=>
-   nested_typed_candidate_call(TemplateBasicAst.mkdecl na None A::Γ)(map(Ast.lift 1 0)parameters)B(fun right=>
+   nested_typed_candidate_call(TemplateBasicAst.mkdecl na None A::Γ)(map(TemplateSyntaxSharing.shared_lift 1 0)parameters)B(fun right=>
      o_ret(nested_candidate_pairs(Ast.tLambda na)left right)))
  | _=>let '(head,args):=AstUtils.decompose_app t in
    match head with
@@ -814,13 +836,20 @@ Set Default Goal Selector "1".
     executions satisfy comparison-based constructor positivity; completed
     executions also preserve rejection. General definedness remains separate. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICLiftSubst PCUICAnnotatedSmash PCUICSigmaCalculus.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateIndCheck TemplateConversion TemplateConversionTwoContexts TemplateConversionBackend TemplateDirectConversionModel TemplateNestedPositivityChecker PartialFixpoint TemplateConversionFoundations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Export TemplateUniformityPrimitives.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 
 (** Keep the same abstract universe declaration and registered primitives as
@@ -896,6 +925,7 @@ Definition template_nested_typed_positive_block declarations global_constraints 
    (map(fun body=>(md.(Ast.Env.ind_npars)+template_assumptions body.(Ast.Env.ind_indices))%nat)md.(Ast.Env.ind_bodies))0 md.(Ast.Env.ind_bodies).
 
 Import TemplateConversionTranslation TemplateConversionContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Lemma nested_typed_parameter_context_trans Γ:
  nested_typed_parameter_context(trans_local Γ)=trans_local(smash_context [] Γ).
 Proof.

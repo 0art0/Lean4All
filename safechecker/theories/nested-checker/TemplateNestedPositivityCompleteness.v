@@ -340,6 +340,7 @@ Proof.
  - pose proof(ih rec _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
      (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
    unfold graph,worker. cbn[nested_typed_exhaustive_body nested_template_constructor_body trans].
+   unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    rw -(trans_subst ty' [b] 0).
    apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
  - pose proof(nested_typed_exhaustive_ordinary_argument_complete heads bound closed _ _ argument rec _
@@ -934,7 +935,7 @@ Proof.
        rw (nested_rec_flags_translated_extend Σ declarations translated Γ0 na sA A).
        eapply(nested_typed_executed_argument_call heads bound(vass na sA A::Γ0)B);eassumption.
      + unfold worker;cbn[nested_typed_exhaustive_body];unfold nested_exhaustive_argument_body_with.
-       rw present. cbn[trans]. rw -(trans_subst B[b]0) -scoped.
+       rw present. cbn[trans]. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst B[b]0) -scoped.
        eapply nested_typed_executed_argument_call;try eassumption.
        eapply nested_reduction_metadata_let;exact valid_term.
      + destruct fixfree as[gates bodyfree]. try clear present.
@@ -1014,7 +1015,7 @@ Proof.
        * eapply nested_typed_executed_argument_call;eassumption.
        * intros accepted ->. rw (nested_rec_flags_translated_extend Σ declarations translated Γ0 na sA A). eapply(nested_typed_executed_container_call heads bound(vass na sA A::Γ0)head u B);eassumption.
      + unfold worker;cbn[nested_typed_exhaustive_body nested_template_constructor_body trans].
-       rw -(trans_subst B[b]0) -scoped. eapply nested_typed_executed_container_call;try eassumption.
+       unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst B[b]0) -scoped. eapply nested_typed_executed_container_call;try eassumption.
        eapply nested_reduction_metadata_let;exact valid_term.
      + destruct fixfree as[gates bodyfree]. try clear present.
        pose proof(fun e v=>complete heads head u Γ0 reduct eq_refl eq_refl eq_refl scoped flags e missing v positive bodyfree) as base. clear complete.
@@ -1088,6 +1089,7 @@ Proof.
  - cbn[worker nested_typed_exhaustive_body nested_template_constructor_body trans nested_template_call]in execution.
    apply orec_returns_call_inv in execution as[accepted[checked returned]].
    apply orec_returns_ret_inv in returned. subst accepted.
+   unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal in checked.
    rw -(trans_subst B[b]0)in checked. apply(ih freeO);[|exact checked].
    eapply nested_reduction_metadata_let;exact valid.
 Qed.

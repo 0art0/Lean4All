@@ -1856,3 +1856,105 @@ output bytes identical in every comparison):
 The 1,000-declaration comparison uses before/after/after/before order; the
 2,000- and 3,000-declaration comparisons are single before/after measurements.
 These are bounded-prefix results, not acceptance of the complete CSLib export.
+
+## Share exact syntax transformations (2026-11-17)
+
+The new `TemplateSyntaxSharing` module keeps `Ast.lift`, `Ast.subst` and
+`Ast.subst_instance_constr` as independent specifications. Its structurally
+recursive implementations carry equality witnesses for their results. Proved
+zero-lift and closed-lift shortcuts preserve the original term. A stronger
+closed/canonical-subtree test justifies substitution identity only when original
+`mkApps` normalization is also preserved; empty substitution is not assumed to
+be identity on arbitrary raw terms.
+
+Typed runtime helpers preserve unchanged terms, lists, predicates, branches and
+fixpoint definitions. Exact-input caches distinguish lift amount, binder cutoff,
+substitution arguments and universe instances. A declaration-scoped wrapper is
+logically identity on the original partial checker. Its runtime lifetime covers
+one forced declaration check, including nested calls; normal return and
+exceptions release its bounded tables. No global syntax cache retains proof
+terms. Root caches, an adjacent-child cache and cached closedness tests avoid
+paying full hash-table overhead on every atomic syntax node. All reference
+operations remain available for differential tests and symbolic checker proofs.
+
+The latest standalone extraction passed 72,583 exact-operation, binder, DAG,
+universe, cache-eviction, scope-cleanup and garbage-collection checks. In isolated
+original-body checks under saved canonical dependency views, `_proof_9` completed
+in 79.320 seconds with 118,055,732,224 cumulative allocated bytes; its matched
+reference scope took 214.740 seconds and allocated 160,135,572,312 bytes. These
+are diagnostic scope measurements, not whole-environment speedups or dependency
+proof replays. Earlier memoization variants regressed and were not treated as
+successful fixes.
+
+`_proof_12` remains unresolved: the latest bounded prototype still exceeded
+660 seconds without a kernel verdict. Actual profiling shows both hundreds of
+millions of syntax visits and expensive repeated `Nat.beq` head reductions over
+computed expressions in its Omega certificate. Sharing syntax is not a claim
+that those reflected computations have been eliminated. The full CSLib run
+remains stopped. Production integration and final regression results follow
+below when completed.
+
+The complete checker proof build now succeeds with sharing selected at actual
+universe-instantiation call sites as well as lifting/substitution. Local
+instance registration must follow imports that reopen the ordinary Ast
+instance; inspecting the actual extracted WHNF implementation caught and
+corrected that integration issue. Existing symbolic execution tests explicitly
+reduce the reference wrappers and scope identity; their assertions are unchanged.
+The coherent extracted checker passes 72,583 differential, binder, DAG,
+eviction, universe-instance and normal/exceptional scope-lifetime checks, plus
+public incremental import and ordinary replay of NumeralWrapper, SparseBitTest
+and NativeArithmeticUnfolding. Independent kernel checking passes 28 affected
+modules, and the expanded 114-reference assumptions audit adds no assumptions.
+
+A matched diagnostic using one production-extracted checker library/runtime
+and the same original-body/canonical-dependency scope completes `_proof_9` in
+84.145 seconds with sharing versus 250.944 seconds with the original
+transformations. Both return successful body checks. Cumulative allocation is
+120,392,913,816 versus 160,135,573,352 bytes; these are allocated totals, not
+resident memory. Dependency proofs are not replayed in this stage diagnostic.
+The larger `_proof_12` reference/sharing controls and full regressions are still
+pending; this does not establish that its timeout is fixed. Full CSLib remains
+stopped.
+
+The matched `_proof_12` controls both exceed their 660-second stage limit:
+reference 660.137s, sharing 660.035s, neither a typing verdict. Thus syntax
+sharing demonstrably improves `_proof_9`, but does not resolve the larger
+helper's timeout. The actual checker-source routing, differential tests and
+soundness claims do not depend on a performance success for that helper.
+
+The immutable feature extraction also accepts the full original genuine
+`balanceL._proof_9` export, checking its dependencies, in 176.791 seconds;
+ordinary raw replay accepts in 190.884 seconds. This public test is distinct
+from the matched canonical-scope body measurements. It does not establish
+acceptance or a speedup for `_proof_12`.
+
+After rebasing over upstream numeral/name-cache and bytestring-runtime changes
+through `89a92d92b`, the checker/export/legacy builds pass. The new syntax
+suite passes 72,583 exact-operation, binder, DAG, eviction and scope checks;
+30 affected modules pass independent kernel checking, and the expanded
+115-reference assumptions audit adds no assumptions. All normal runtime
+verdict controls pass. The first aggregate invocation failed only because
+its temporary pruned extractions copied unused optional runtime helpers;
+the probe builder now copies only realizations referenced by the extracted
+program. The affected full worker-equation and measure validators are rerun
+separately, with the existing kernel tests and expected verdicts unchanged.
+Streaming passes 413 exact comparisons; incremental Lean passes 71 cases
+and incremental Rocq passes 119 cases, including accepted-output raw replay.
+
+Both corrected temporary extracted-validator suites pass in full, including
+all actual worker equations, dependent signatures, eager/frame checks and
+malformed-entry controls. Thus all regression phases complete successfully:
+72,583 new syntax comparisons, 14,560 numeral-candidate cases, 108,018 name
+cache cases, 252,017 declaration-index/literal comparisons, 32,044 preparation
+cases, bytestring/compact-string/output checks, 447,734 native arithmetic
+checks, all public runtime verdict controls, 413 exact streaming comparisons,
+71 incremental Lean cases and 119 incremental Rocq cases. The packaging fix
+changes only which optional runtime realizations a pruned test extraction
+copies. Final independent kernel checking passes 30 modules; the expanded
+assumptions audit covers 115 references with no added assumptions.
+
+The full CSLib watchdog remains stopped. This branch supplies validated
+sharing and the measured `_proof_9` improvement; it does not claim that
+`_proof_12`'s remaining normalization/inference timeout is solved. The OCaml
+sharing realizations remain within the explicitly documented extraction
+trust boundary, alongside the existing runtime realizations.

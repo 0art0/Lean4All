@@ -74,6 +74,8 @@ Definition direct_test_run raw Γ (wfΓ : wf_local Σ Γ) :=
 (** Finite call graphs certify these small calls to the partial checker. *)
 Ltac direct_test_exec :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort direct_test_name binder_relevance
+    TemplateSyntaxSharing.shared_lift TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.shared_subst1
+    TemplateSyntaxSharing.shared_instance TemplateSyntaxSharing.syntax_instance_term TemplateSyntaxSharing.syntax_equal
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
@@ -673,6 +675,8 @@ Ltac heads_compute :=
   apply eqb_eq; vm_compute; reflexivity.
 Ltac heads_step :=
   cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort heads_name binder_relevance
+    TemplateSyntaxSharing.shared_lift TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.shared_subst1
+    TemplateSyntaxSharing.shared_instance TemplateSyntaxSharing.syntax_instance_term TemplateSyntaxSharing.syntax_equal
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
@@ -982,6 +986,8 @@ Definition cases_type := Ast.mkApps (Ast.tLambda heads_name (Ast.tInd cases_bool
 
 Ltac cases_step :=
   cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody Ast.Env.ind_ctors app map fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
+    TemplateSyntaxSharing.shared_lift TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.shared_subst1
+    TemplateSyntaxSharing.shared_instance TemplateSyntaxSharing.syntax_instance_term TemplateSyntaxSharing.syntax_equal
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     template_lookup direct_constant direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
@@ -1402,6 +1408,8 @@ Qed.
 
 Ltac hs :=
   cbv beta iota zeta delta [Ast.isApp map option_map nth_error List.rev app eqb relevance_of_sort heads_name binder_relevance
+    TemplateSyntaxSharing.shared_lift TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.shared_subst1
+    TemplateSyntaxSharing.shared_instance TemplateSyntaxSharing.syntax_instance_term TemplateSyntaxSharing.syntax_equal
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];

@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterArithmetic.
 From MetaRocq.SafeChecker Require Import TemplateNatAdditionFrameValidation.
 (* Distributed under the terms of the MIT license. *)
@@ -12,6 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatWorkerConversion TemplateCon
  TemplateConversionVerdicts TemplateNatWorkerEquation TemplateNatCheckedNumeral TemplateNatArithmeticValidation TemplateNatArithmeticEvaluator TemplateNatWorkerEntryRegistration TemplateNatWorkerCandidates TemplateNatShiftRightValidation TemplateNatModWrapperRegistration TemplateNatGcdCandidates TemplateNatGcdEntryRegistration TemplateNatBitCandidates TemplateNatBitEntryRegistration.
 From Partial Require Import Partial Util.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive arithmetic_worker_expression :=
 | worker_numeric (expression : arithmetic_expression)
 | worker_open_projection (body : Ast.term) (argument : arithmetic_worker_expression)
@@ -99,15 +101,15 @@ Fixpoint arithmetic_worker_parse raw :=
        let parsed := map (fun argument => (argument,arithmetic_worker_parse argument)) arguments in
        match List.rev parsed with
        | (_,Some operand)::prefix =>
-         let prefix := map (fun argument => Ast.lift 1 0 (fst argument)) (List.rev prefix) in
-         Some (worker_small_projection (Ast.mkApps (Ast.lift 1 0 function) (prefix++[Ast.tRel 0])) operand raw)
+         let prefix := map (fun argument => TemplateSyntaxSharing.shared_lift 1 0 (fst argument)) (List.rev prefix) in
+         Some (worker_small_projection (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 function) (prefix++[Ast.tRel 0])) operand raw)
        | _ => None end
      else if arithmetic_worker_projection_hint function then
        let parsed := map (fun argument => (argument,arithmetic_worker_parse argument)) arguments in
        match List.rev parsed with
        | (_,Some (worker_small_projection body operand _))::prefix =>
-         let prefix := map (fun argument => Ast.lift 1 0 (fst argument)) (List.rev prefix) in
-         Some (worker_small_projection (Ast.mkApps (Ast.lift 1 0 function) (prefix++[body])) operand raw)
+         let prefix := map (fun argument => TemplateSyntaxSharing.shared_lift 1 0 (fst argument)) (List.rev prefix) in
+         Some (worker_small_projection (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 function) (prefix++[body])) operand raw)
        | (_,Some (worker_projection_conversion operand _))::_ =>
          Some (worker_projection_conversion operand raw)
        | _ => None end
@@ -169,7 +171,7 @@ Qed.
 (** Candidate construction exposes only the fixed record-wrapper spine.
     Every proposed open equation is independently checked below. *)
 Definition arithmetic_worker_data_apply function argument :=
- match function with Ast.tLambda _ _ body => Ast.subst [argument] 0 body
+ match function with Ast.tLambda _ _ body => TemplateSyntaxSharing.shared_subst [argument] 0 body
  | _ => Ast.mkApps function [argument] end.
 Definition arithmetic_worker_record_head declarations raw :=
  let '(head,arguments) := AstUtils.decompose_app raw in
@@ -233,7 +235,7 @@ Fixpoint arithmetic_worker_abstract_argument argument raw :=
      (map (arithmetic_worker_abstract_argument argument) arguments)
  | Ast.tProj projection value => Ast.tProj projection
      (arithmetic_worker_abstract_argument argument value)
- | _ => Ast.lift 1 0 raw end.
+ | _ => TemplateSyntaxSharing.shared_lift 1 0 raw end.
 (** Unfolding a named wrapper can introduce a projection after its constructor
     was already exposed. Finish these structural reductions before proposing
     the open equation; the equation checker remains the authority. *)
@@ -371,8 +373,8 @@ Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_inst
    direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance alternative)
     (fun '(j,value) =>
     if arithmetic_same_family i j &&
-       eqb_template_term (Ast.subst [arithmetic_worker_expression_raw argument] 0 body) raw &&
-       eqb_template_term (Ast.subst [arithmetic_worker_expression_raw argument] 0 reference)
+       eqb_template_term (TemplateSyntaxSharing.shared_subst [arithmetic_worker_expression_raw argument] 0 body) raw &&
+       eqb_template_term (TemplateSyntaxSharing.shared_subst [arithmetic_worker_expression_raw argument] 0 reference)
          (arithmetic_worker_expression_raw alternative) then
     direct_bind (arithmetic_worker_equation_check declarations universes valid_sort valid_instance i
       [Ast.Env.vass arithmetic_raw_binder (Ast.tInd i [])] body reference)
@@ -396,11 +398,11 @@ Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_inst
    direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance operand)
    (fun '(ind,n) =>
      if N.ltb (NatLit.to_N n) 256 &&
-       eqb_template_term (Ast.subst [arithmetic_worker_expression_raw operand] 0 body) raw then
+       eqb_template_term (TemplateSyntaxSharing.shared_subst [arithmetic_worker_expression_raw operand] 0 body) raw then
        direct_bind (arithmetic_numeral_term_check declarations universes valid_sort valid_instance ind
          [Ast.Env.vass arithmetic_raw_binder (Ast.tInd ind [])] body) (fun _ =>
        direct_bind (arithmetic_checked_numeral declarations universes valid_sort valid_instance ind
-         (Ast.subst [Ast.tNat ind n] 0 body) n) (fun _ => p_ret (Some (ind,n))))
+         (TemplateSyntaxSharing.shared_subst [Ast.tNat ind n] 0 body) n) (fun _ => p_ret (Some (ind,n))))
      else p_ret None)
  | worker_quotient quotient function lhs rhs =>
    direct_bind (arithmetic_worker_evaluate declarations universes valid_sort valid_instance lhs) (fun '(ind,a) =>
@@ -509,7 +511,8 @@ Theorem arithmetic_worker_evaluate_sound expression : forall ind value,
    ↦ Some (ind,value) -> arithmetic_worker_value_correct expression ind value.
 Proof.
  induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr|family operand iho];intros ind value evaluated;
-   cbn [arithmetic_worker_evaluate] in evaluated.
+   cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal] in evaluated;
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal in evaluated.
  - exact (arithmetic_character_evaluate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression ind value evaluated).
  - unfold direct_bind in evaluated.
@@ -923,7 +926,8 @@ Proof.
  induction expression as [expression|body argument iha reference alternative ihalt raw|operand iho raw|function lhs ihl rhs ihr|body operand iho raw|quotient function lhs ihl rhs ihr|function lhs ihl rhs ihr|function lhs ihl rhs ihr|operation function lhs ihl rhs ihr|function lhs ihl rhs ihr|family operand iho].
  - exact (arithmetic_character_evaluate_total wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances expression).
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct iha as [[[i n]|] run_arg];[|exists None;now apply direct_bind_none].
    destruct ihalt as [[[j answer]|] run_alt].
    2:{exists None;eapply direct_bind_some;[exact run_arg|now apply direct_bind_none]. }
@@ -954,7 +958,8 @@ Proof.
      eapply direct_bind_some;[exact run_eq|apply hasdef_ret].
    + exists None;eapply direct_bind_some;[exact run_arg|]. eapply direct_bind_some;[exact run_alt|].
      cbv beta iota zeta;rewrite arithmetic_same_family_refl;cbn;rewrite chosen;now apply direct_bind_none.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct iho as [[[i n]|] run_operand];[|exists None;now apply direct_bind_none].
    destruct (arithmetic_worker_evaluate_sound operand i n run_operand) as [[source [[typed erased] converted]]].
    destruct (literal_typed_metadata Σ [] (tNat i n) (tInd i [] [])
@@ -966,7 +971,8 @@ Proof.
    destruct checked as [unit|].
    + eexists;eapply direct_bind_some;[exact run_operand|]. eapply direct_bind_some;[exact run|apply hasdef_ret].
    + exists None;eapply direct_bind_some;[exact run_operand|]. now apply direct_bind_none.
- - cbn [arithmetic_worker_evaluate]. destruct ihl as [left_result runleft]. destruct left_result as [[ind a]|].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. destruct ihl as [left_result runleft]. destruct left_result as [[ind a]|].
    2: { exists None. now apply direct_bind_none. }
    destruct ihr as [right_result runright]. destruct right_result as [[ind' b]|].
    2: { exists None. eapply direct_bind_some; [exact runleft|now apply direct_bind_none]. }
@@ -986,7 +992,8 @@ Proof.
      eapply direct_bind_some; [exact runchecked|apply hasdef_ret].
    + exists None. eapply direct_bind_some; [exact runleft|].
      eapply direct_bind_some; [exact runright|]. cbv beta iota zeta. rewrite arithmetic_same_family_refl. now apply direct_bind_none.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct iho as [[[i n]|] run_operand];[|exists None;now apply direct_bind_none].
    destruct (N.ltb (NatLit.to_N n) 256 &&
      eqb_template_term (Ast.subst [arithmetic_worker_expression_raw operand] 0 body) raw) eqn:chosen.
@@ -1009,7 +1016,8 @@ Proof.
      eapply direct_bind_some;[exact run_body|]. eapply direct_bind_some;[exact run_point|apply hasdef_ret].
    + exists None;eapply direct_bind_some;[exact run_operand|];cbv beta iota zeta;rewrite chosen.
      eapply direct_bind_some;[exact run_body|]. now apply direct_bind_none.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct ihl as [[[i a]|] run_left];
      [|exists None;now apply direct_bind_none].
    destruct ihr as [[[j b]|] run_right].
@@ -1042,7 +1050,8 @@ Proof.
    destruct result as [checked|];[|now apply direct_bind_none].
    eapply direct_bind_some;[exact registered|].
    destruct NatLit.nat_op_checked as [[value|bit]|];apply hasdef_ret.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct ihl as [[[i a]|] run_left];
      [|exists None;now apply direct_bind_none].
    destruct ihr as [[[j b]|] run_right].
@@ -1076,7 +1085,8 @@ Proof.
    destruct result as [checked|];[|now apply direct_bind_none].
    eapply direct_bind_some;[exact registered|].
    destruct NatLit.nat_op_checked as [[value|bit]|];apply hasdef_ret.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct ihl as [[[i a]|] run_left];
      [|exists None;now apply direct_bind_none].
    destruct ihr as [[[j b]|] run_right].
@@ -1112,7 +1122,8 @@ Proof.
    destruct result as [checked|];[|now apply direct_bind_none].
    eapply direct_bind_some;[exact registered|].
    destruct NatLit.nat_op_checked as [[value|bit]|];apply hasdef_ret.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct ihl as [[[i a]|] run_left];
      [|exists None;now apply direct_bind_none].
    destruct ihr as [[[j b]|] run_right].
@@ -1148,7 +1159,8 @@ Proof.
    destruct result as [checked|];[|now apply direct_bind_none].
    eapply direct_bind_some;[exact registered|].
    destruct NatLit.nat_op_checked as [[value|bit]|];apply hasdef_ret.
- - cbn [arithmetic_worker_evaluate].
+ - cbn [arithmetic_worker_evaluate TemplateSyntaxSharing.shared_subst TemplateSyntaxSharing.syntax_equal].
+   try unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
    destruct ihl as [[[i a]|] run_left];
      [|exists None;now apply direct_bind_none].
    destruct ihr as [[[j b]|] run_right].

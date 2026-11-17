@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** The remainder handler returns the actual recursive result directly.
     Beta substitutes opaque proofs without evaluating them. *)
@@ -16,6 +17,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatBooleanFrameValidation Templ
  TemplateNatWorkerPositive TemplateNatWorkerPoint TemplateNatWorkerRegistration.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition arithmetic_worker_remainder_body key bound order subtract zero worker mapper a b fuel hy hf :=
  arithmetic_worker_recursive_call (key := key) bound order subtract zero worker mapper
   (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) (tNat (mkInd key 0) fuel)
@@ -27,10 +29,10 @@ Definition arithmetic_worker_remainder_handler key bound order subtract zero wor
   (arithmetic_worker_remainder_body key bound order subtract zero worker mapper a b fuel hy hf).
 Definition arithmetic_raw_remainder_body key worker mapper subtract a b fuel hy hf :=
  Ast.mkApps worker
-  [Ast.tNat (mkInd key 0) b;Ast.lift 1 0 hy;Ast.tNat (mkInd key 0) fuel;
+  [Ast.tNat (mkInd key 0) b;TemplateSyntaxSharing.shared_lift 1 0 hy;Ast.tNat (mkInd key 0) fuel;
    arithmetic_raw_call subtract (Ast.tNat (mkInd key 0) a) (Ast.tNat (mkInd key 0) b);
    Ast.mkApps mapper [Ast.tNat (mkInd key 0) a;Ast.tNat (mkInd key 0) b;
-    Ast.tNat (mkInd key 0) fuel;Ast.lift 1 0 hy;Ast.tRel 0;Ast.lift 1 0 hf]].
+    Ast.tNat (mkInd key 0) fuel;TemplateSyntaxSharing.shared_lift 1 0 hy;Ast.tRel 0;TemplateSyntaxSharing.shared_lift 1 0 hf]].
 Lemma arithmetic_worker_remainder_body_erasure key bound order subtract zero worker mapper a b fuel hy hf :
  trans (arithmetic_worker_remainder_body key bound order subtract zero worker mapper a b fuel hy hf) =
  arithmetic_raw_remainder_body key (trans worker) (trans mapper) (trans subtract) a b fuel (trans hy) (trans hf).
@@ -237,6 +239,7 @@ Proof.
    change (trans mapper = registration_mapper r) in em.
    change (trans worker = registration_worker r) in ew.
    unfold open_body;congruence. }
+ unfold TemplateSyntaxSharing.shared_lift, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
  rewrite as_source;unfold open_body.
  set (points := [hf;tNat (mkInd key 0) a;tNat (mkInd key 0) fuel;hy;tNat (mkInd key 0) divisor]).
  cbn [Ast.subst].

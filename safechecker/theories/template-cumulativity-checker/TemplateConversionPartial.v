@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template conversion with recursive calls recorded by rocq-partial.
@@ -20,6 +21,7 @@ Module B := TemplateBasicAst.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive template_request :=
 | request_whnf (Γ : E.context) (t : T.term)
 | request_infer (Γ : E.context) (t : T.term)
@@ -42,6 +44,7 @@ Definition template_response (q : template_request) : Type :=
     parts are converted (TO_REVIEW note 40).  The full comparison handles
     them. *)
 Import T B.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Notation "a &&& b" := (if a then b else false) (at level 40, left associativity).
 Fixpoint template_partial_shortcut (x y : term) : bool :=
   if eqb_template_term x y then true else
@@ -114,7 +117,7 @@ Fixpoint p_apply_type
  | a :: args =>
    let* A' := head Γ A in
    match A' with
-   | T.tProd _ _ B => p_apply_type head Γ (T.subst0 [a] B) args
+   | T.tProd _ _ B => p_apply_type head Γ (TemplateSyntaxSharing.shared_subst0 [a] B) args
    | _ => None
    end
  end.
@@ -128,7 +131,7 @@ Definition p_infer_step
  (Γ : E.context) (t : T.term) : action T.term :=
  match t with
  | T.tNat ind _ => template_nat_literal_type Σ ind
- | T.tRel k => option_map (fun d => T.lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
+ | T.tRel k => option_map (fun d => TemplateSyntaxSharing.shared_lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
  | T.tSort s => Some (T.tSort (Sort.super s))
  | T.tCast _ _ A => Some A
  | T.tProd na A B =>
@@ -138,7 +141,7 @@ Definition p_infer_step
  | T.tLambda na A body =>
    action_map (T.tProd na A) (infer (E.vass na A :: Γ) body)
  | T.tLetIn na b A body =>
-   action_map (T.subst0 [b]) (infer (E.vdef na b A :: Γ) body)
+   action_map (TemplateSyntaxSharing.shared_subst0 [b]) (infer (E.vdef na b A :: Γ) body)
  | T.tApp f args =>
    let* A := infer Γ f in
    p_apply_type head Γ A args
@@ -212,7 +215,7 @@ Definition p_singleton_finish
  let t := T.tCase ci p c brs in
  let projections := template_make_projections ci p c (List.map B.decl_name cd.(E.cstr_args)) (List.length fields) fields in
          let* values := template_context_values fields (List.rev projections) in
-         let reduct := T.subst0 values br.(T.bbody) in
+         let reduct := TemplateSyntaxSharing.shared_subst0 values br.(T.bbody) in
          if eqb_template_term reduct t then lift_option (Some t) else reduce Γ reduct.
 
 Definition p_case_step
@@ -231,7 +234,7 @@ Definition p_case_step
        let* result := template_motive_application ci md id p indices c in
        let* (fields,branchType) := template_branch_application ci md id p cd 0 br.(T.bcontext) in
        let branchΓ := fields ++ Γ in
-       let result := T.lift (List.length fields) 0 result in
+       let result := TemplateSyntaxSharing.shared_lift (List.length fields) 0 result in
        let* guard := p_compare_types compare branchΓ result branchType in
        if template_constructor_fields_are_proofs cd && guard then
          p_singleton_finish reduce Γ ci p c brs cd br fields
@@ -250,7 +253,7 @@ Definition p_case_step
        let* cd := nth_error id.(E.ind_ctors) k in
        let* fields := template_fields_context ci.(ci_ind) p.(T.puinst) md cd p.(T.pparams) br.(T.bcontext) in
        let* values := template_context_values fields (skipn ci.(ci_npar) args) in
-       reduce Γ (T.subst0 values br.(T.bbody))
+       reduce Γ (TemplateSyntaxSharing.shared_subst0 values br.(T.bbody))
        else None
        else None
      | T.tCoFix _ _ => None
@@ -298,7 +301,7 @@ Definition p_quot_step Γ f (cb : E.constant_body) inst args matched : action T.
     operations, so their graph proofs compose without a common budget. *)
 Definition p_application_step Γ f args : action T.term :=
  match f,args with
-   | T.tLambda _ _ body,a::rest => call_whnf Γ (T.mkApps (T.subst0 [a] body) rest)
+   | T.tLambda _ _ body,a::rest => call_whnf Γ (T.mkApps (TemplateSyntaxSharing.shared_subst0 [a] body) rest)
    | T.tConst kn inst,_ =>
      if template_quot_registered universes kn then
      (match template_lookup Σ kn with
@@ -345,11 +348,11 @@ Definition whnf_step Γ t : action T.term :=
  match t with
  | T.tNat ind value => call_whnf Γ (T.native_nat_constructor ind value)
  | T.tCast t _ _ => call_whnf Γ t
- | T.tLetIn _ b _ body => call_whnf Γ (T.subst0 [b] body)
+ | T.tLetIn _ b _ body => call_whnf Γ (TemplateSyntaxSharing.shared_subst0 [b] body)
  | T.tRel k =>
    match nth_error Γ k with
    | Some d => match d.(B.decl_body) with
-     | Some body => call_whnf Γ (T.lift (S k) 0 body)
+     | Some body => call_whnf Γ (TemplateSyntaxSharing.shared_lift (S k) 0 body)
      | None => Some t end
    | None => None end
  | T.tConst kn inst =>
