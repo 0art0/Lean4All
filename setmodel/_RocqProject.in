@@ -388,6 +388,7 @@ theories/ModelNestedRxTests.v
 theories/ModelNestedGxTests.v
 theories/ModelNestedGx2Tests.v
 theories/ModelNestedYxTests.v
+theories/ModelNestedYcvTests.v
 theories/NestedMvpReannotTests.v
 theories/NestedMvpElabTests.v
 theories/NestedConsistency.v

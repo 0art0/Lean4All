@@ -1,5 +1,33 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 54, 2026-11-17: on top of the upstream field reorder of the curried containers (`1c0e858c7`), keys 5, 11, 12 (`All_local_env_c`, `All_def_type_c`, `All_def_body_c`) now pass the per-key container cap on the real block. Key 11 needed one proved internal widening of `mvp_ycv` (no gate-text change, so no 20th switch, no freeze, no arm change). The real-block cap gate and arms are still false, but only because of out-of-scope items: keys 9/10 (copies_valid, cap), 13, 14 (cap) and type_Conv field 8 (fields).)**
+
+Branch `setmodel-m6`, HEAD before this run `772ae6b23`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r54/verify/PA10.out`, `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`. Scratch `<scratch>/r54/` (probes `rm/`, timings `tm/`).
+
+#### State after the reorder (step 1, measured on `772ae6b23`)
+- Keys 5 and 12 already passed the container cap; the order check `mvp_containers_orderb` was TRUE (run 53's key-5 order refusal is gone).
+- Key 11 failed only the lead check (and β lead). Diagnosis (`r54/rm/ZD5.v`, `ZD6.v`): the user's guess was wrong. The record projections in the Box field (`d.(dsort)` etc.) are fine, and every field passes. The failing item was the **constructor index** `list.1 [def Up(t_ Up(Universe.t)) Up(term)] #4 #2` against the expected `mfixpoint Up(Sort.t) Up(term)`. Rocq elaborated the unannotated binders `d`, `s` of `All_def_type_c_cons` with `Sort.t` δ-unfolded to `t_ (Up Universe.t)`. After the δβ unfold of `mfixpoint`, the comparison is `Up[{0,2081}->533](t_ ..)` vs `Up[625->533](Up[{0,2081}->625] Sort.t)`. That needs `conv_up_up` plus a δ step under the lift, which no oracle did (`mvp_cv_d2` does one unfold; the stacked-lift case of `mvp_ycv` required syntactically equal insides).
+- Optional upstream proposal (NOT done, pcuic untouched): annotating `(d : def term) (s : sort)` in `All_def_type_c_cons` would make key 11 pass without the widening.
+
+#### Fix (proved internal widening, `NestedMvpConvD.v`)
+- `mvp_ycv_upd Γ Ty s s' s'' s1 s0 s3 A A'`: the stacked-lift sort conditions, then `mvp_dbn Γ A = Some (A', tSort s)` (the inner type δ/β-unfolds exactly to `A'` at its sort), `mvp_upb`s and `mvp_check_app Γ A (tSort s)`. Lazy `if` throughout. Soundness `mvp_ycv_upd_sound`: `conv_Up` twice (from `mvp_dbn_sound`), then `conv_Trans` with `conv_up_up`.
+- `mvp_ycv_updr Γ Ty T B`: the same with the stack on the right (B), sound by `conv_Sym` (`mvp_ycv_updr_sound`).
+- `mvp_ycv` gets `if mvp_ycv_updr .. then true else` after the `mvp_xcv` test, and the left-stacked clause gets `if <old conds> then true else mvp_ycv_upd ..`. Both are pure supersets. `mvp_ycv_sound` / `mvp_cv_d2_sound` keep their statements. All gates (live and frozen) are unchanged as text; they accept more because the oracle is wider (same situation as run 53's `mvp_xoko`).
+- Restriction (decidable): the δ step under a lift is a single `mvp_dbn` step on the inner type, and the outer lift must have exactly the outer-stack sorts (`s1 = s'`, `s0 = s`, `s3 = s''`).
+- Tests: `ModelNestedYcvTests.v` (4.3 s): `mvp_ycv` accepts left/right stacked with an alias (`cva_natalias`), `mvp_cv_d2` accepts both under `list`; refused for an axiom (no body), a mismatched alias, a Type1 alias and the wrong `Ty`; `mvp_xcv` refuses the two top-level pairs (shows that the widening is needed).
+
+#### Real-block results (after)
+Key table (checks closedu/args/rec_fields/rec_sorts/lead/indices/beta/beta_w at ue=None / ue=Some, cap):
+- 0,2,4,6,7: TFTTTTTT / TTTTTTTT, cap T. 1,3,8: TFTTTTFF / TTTTTTTT, T. 5, 11, 12: TFTTTTFF / TTTTTTFT, **T** (11 was TFTTFTFF / TTTTFTFF, F).
+- 9,10: TFTTTTTT / TFTTTTTT, F. 13: TFTTTFFF / TFTTTTFF, F. 14: TFTTTTFF / TTTTTTFF, F (out of scope).
+- Cap conjuncts (`rm/ZCJ.v`): [source_shape T; block_ok T; params T; fields **F**; copies_valid_sh **F**; order_cap T; copy_sorts T; copy_cap **F**; deps_cap T; indexed_cap T; indices_ok T]. Same as before the fix. Causes (`rm/ZCK.v`): fields fails only on `type_Conv` field 8; copies_validb_in fails only on the copies of keys 9, 10 (`case_side_info`, `case_branch_info`); copy_cap fails only on keys 9, 10, 13, 14. So nothing in scope still refuses keys 5, 11, 12.
+- Probe times (s, before -> after): cap gate 55.1 -> 55.2, h arm 91.9 -> 92.7, g arm 98.8 -> 99.6, copies_valid 37.1 -> 36.9, copy_cap 45.9 -> 46.0, fields 13.6 -> 13.5, indexed 13.9 -> 13.8, ZKP 56.2 -> 56.4.
+- File timings (s): ConvD 4.7, YcvTests 4.3, LamX 5.5, CtorTyping 24.3, Target 34.8, Compile 12.4, ModelNestedEnv 18.3, NestedEnvConsistency 5.7, YxTests 7.7, XOracle 3.4, YxMono 3.9, CvTests 16.7, PassTests 16.0; EnvTests 102.6, ElabTests 67.6, ReannotTests 55.6 (make). All within 1% of run 53.
+
+#### Next
+- The remaining real-block refusals are all in the out-of-scope list: case containers (9/10), guard obligations (13), primitive_typing_hyps (14), type_Conv field 8.
+
+
 **RESUME HERE (run 53, 2026-11-17: run 52 fixes 1 and 2 BUILT behind a 19th switch `mvp_yx` (fix 1) and as a proved internal widening (fix 2); live record `mvp_hkcusxwnoplcitbdergy_on`, newest arm pair replaced (superset lemmas proved), previous gate frozen as `mvp_env_okb_n_r53a` / `genv_checked_n_r53a`. On the real block, keys 5, 11, 12 now pass the lead instance check and the beta index side, and key 12's open-argument oracle passes; all three are STILL refused, only by the late-field restriction (reason 3, handled in `wt-typing-c`) and, for key 5, the container order check.)**
 
 Branch `setmodel-m6`, HEAD before this run `6ca033d18`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical to `r30/verify/PA10.out` (`<scratch>/r53/verify/PA10.out`, `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`. Scratch `<scratch>/r53/` (probes `r53/rm/`, test experiments `r53/ty/`, timings `r53/tm/`).

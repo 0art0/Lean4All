@@ -61,9 +61,36 @@ Fixpoint mvp_dbn (Γ : context) (B : term) {struct B} : option (term × term) :=
   | _ => None
   end.
 
+(** Run 54: the stacked lift on the left against the single lift, where
+    the inside of the left lift is a constant (possibly applied) that one
+    [mvp_dbn] unfolding turns into the inside of the right lift, at the
+    lift's source sort ([conv_Up] twice, then [conv_up_up]).  Needed on
+    the real block where Rocq's kernel term carries [Sort.t] unfolded
+    ([t_ Universe.t]) in one constructor argument type and folded in the
+    index type ([mfixpoint Sort.t term]).  Explicit [if]s: the unfolding is
+    computed only when the sorts match. *)
+Definition mvp_ycv_upd (Γ : context) (Ty : term) (s s' s'' s1 s0 s3 : Sort.t) (A A' : term) : bool :=
+  if (s1 == s') && (s0 == s) && (s3 == s'') && (tSort s'' == Ty) then
+    match mvp_dbn Γ A with
+    | Some (A1, TyA) =>
+      if (A1 == A') && (TyA == tSort s) then
+        mvp_upb s s' && mvp_upb s' s'' && mvp_check_app lk oki Γ A (tSort s)
+      else false
+    | None => false
+    end
+  else false.
+
+(** The same, the stacked lift on the right (the expected side). *)
+Definition mvp_ycv_updr (Γ : context) (Ty T B : term) : bool :=
+  match T, B with
+  | tUp s2 s3 A', tUp s1 s' (tUp s0 s0' A) => mvp_ycv_upd Γ Ty s0 s0' s' s1 s2 s3 A A'
+  | _, _ => false
+  end.
+
 Fixpoint mvp_ycv (T : term) (Γ : context) (Ty B : term) {struct T} : bool :=
   if T == B then true else
   if mvp_xcv lk oki T Γ Ty B then true else
+  if mvp_ycv_updr Γ Ty T B then true else
   match T, B with
   | tInd i u args, tInd i' u' args' =>
     (i == i') && (u == u') &&
@@ -79,8 +106,9 @@ Fixpoint mvp_ycv (T : term) (Γ : context) (Ty B : term) {struct T} : bool :=
     | _ => false
     end
   | tUp s1 s'' (tUp s s' A), tUp s0 s3 A' =>
-    (s1 == s') && (s0 == s) && (s3 == s'') && (A == A') &&
-    mvp_upb s s' && mvp_upb s' s'' && mvp_check_app lk oki Γ A (tSort s) && (tSort s'' == Ty)
+    if (s1 == s') && (s0 == s) && (s3 == s'') && (A == A') &&
+       mvp_upb s s' && mvp_upb s' s'' && mvp_check_app lk oki Γ A (tSort s) && (tSort s'' == Ty) then true
+    else mvp_ycv_upd Γ Ty s s' s'' s1 s0 s3 A A'
   | tApp na sA sB A Bc f a, tApp na' sA' sB' A' Bc' f' a' =>
     (na == na') && (sA == sA') && (sB == sB') && (A == A') && (Bc == Bc') && (f == f') &&
     (relevance_of_sort sA == binder_relevance na) &&
@@ -267,6 +295,45 @@ Proof.
     + exact (IH _ _ hr hus hus').
 Qed.
 
+(** Run 54: soundness of the unfolding under a stacked lift. *)
+Lemma mvp_ycv_upd_sound Γ Ty s0 s0' s' s1 s2 s3 A A' : mvp_ycv_upd Γ Ty s0 s0' s' s1 s2 s3 A A' ->
+  wf_local Σ Γ -> wf_universes Σ (tUp s1 s' (tUp s0 s0' A)) ->
+  convSpec0 typing Σ Γ (tUp s1 s' (tUp s0 s0' A)) (tUp s2 s3 A') Ty.
+Proof.
+  intros h hw hu. move: h.
+  rewrite /mvp_ycv_upd.
+  case: ifP => hs; [|discriminate].
+  move/andP: hs => [/andP [/andP [e_0 e_1] e_2] eT].
+  apply eqb_eq in e_0. apply eqb_eq in e_1. apply eqb_eq in e_2. apply eqb_eq in eT. subst s1 s2 s3.
+  destruct (mvp_dbn Γ A) as [[A1 TyA]|] eqn:hd; [|discriminate].
+  case: ifP => he; [|discriminate].
+  move/andP: he => [eA eTy]. apply eqb_eq in eA. apply eqb_eq in eTy. subst A1 TyA.
+  move=> /andP [/andP [hu1 hu2] hcA].
+  cbn in hu. move/andP: hu => [/andP [hs hs'] /andP [/andP [hs0 hs0'] huA]].
+  destruct (mvp_dbn_sound A Γ A' (tSort s0) hd hw huA) as [cA tA'].
+  have ws0 : wf_sort Σ s0 by now apply/wf_sort_reflect.
+  have ws0' : wf_sort Σ s0' by now apply/wf_sort_reflect.
+  have ws' : wf_sort Σ s' by now apply/wf_sort_reflect.
+  have l1 := mvp_up_sound_ext Σ hup _ _ hu1. have l2 := mvp_up_sound_ext Σ hup _ _ hu2.
+  have c1 : convSpec0 typing Σ Γ (tUp s0 s0' A) (tUp s0 s0' A') (tSort s0').
+  { refine (conv_Up typing Σ Γ A A' s0 s0' s0 s0' ws0 ws0' ws0 ws0' _ _ l1 l1 cA); reflexivity. }
+  have c2 : convSpec0 typing Σ Γ (tUp s0' s' (tUp s0 s0' A)) (tUp s0' s' (tUp s0 s0' A')) (tSort s').
+  { refine (conv_Up typing Σ Γ _ _ s0' s' s0' s' ws0' ws' ws0' ws' _ _ l2 l2 c1); reflexivity. }
+  rewrite -eT.
+  exact (conv_Trans typing Σ Γ _ _ _ _ (wf_local_closed_context hw) c2
+    (conv_up_up typing Σ Γ A' s0 s0' s' tA' ws0' ws' l1 l2)).
+Qed.
+
+Lemma mvp_ycv_updr_sound Γ Ty T B : mvp_ycv_updr Γ Ty T B -> wf_local Σ Γ -> wf_universes Σ B ->
+  convSpec0 typing Σ Γ T B Ty.
+Proof.
+  rewrite /mvp_ycv_updr.
+  destruct T as [| | | |s2 s3 A'| | | | | | | | | | | | |]; try discriminate.
+  destruct B as [| | | |s1 s' B0| | | | | | | | | | | | |]; try discriminate.
+  destruct B0 as [| | | |s0 s0' A| | | | | | | | | | | | |]; try discriminate.
+  intros h hw hb. apply conv_Sym. exact (mvp_ycv_upd_sound Γ Ty _ _ _ _ _ _ A A' h hw hb).
+Qed.
+
 Theorem mvp_ycv_sound T : forall Γ Ty B, mvp_ycv T Γ Ty B -> wf_local Σ Γ ->
   wf_universes Σ T -> wf_universes Σ B -> (T = B) + convSpec0 typing Σ Γ T B Ty.
 Proof.
@@ -274,6 +341,8 @@ Proof.
     (destruct (_ == B) eqn:e0; [intros _ _ _ _; left; now apply eqb_eq in e0|]);
     (destruct (mvp_xcv lk oki _ Γ Ty B) eqn:ex;
       [intros _ hw hu hb; exact (mvp_xcv_sound lk oki Σ wfΣ hlk hoki _ Γ Ty B ex hw hu hb)|]);
+    (destruct (mvp_ycv_updr Γ Ty _ B) eqn:er;
+      [intros _ hw hu hb; right; exact (mvp_ycv_updr_sound Γ Ty _ B er hw hb)|]);
     intros h hw hu hb; move: h; try discriminate.
   - (* application with the same function, by [conv_App] *)
     destruct B as [| | | | | | | |na' sA' sB' A' Bc' f' a'| | | | | | | | |]; try discriminate.
@@ -316,7 +385,10 @@ Proof.
   - (* stacked lift on the left, by [conv_up_up] *)
     destruct T as [| | | |s0 s0' A| | | | | | | | | | | | |]; try discriminate.
     destruct B as [| | | |sb sb' A'| | | | | | | | | | | | |]; try discriminate.
-    move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [e_0 e_1] e_2] e_3] hu1] hu2] hcA] eT].
+    lazymatch goal with |- context [if ?c then true else _] => destruct c eqn:hold end.
+    2:{ (* run 54: one unfolding under the lift *)
+      intros h. right. exact (mvp_ycv_upd_sound Γ Ty _ _ _ _ _ _ A A' h hw hu). }
+    move: hold => /andP [/andP [/andP [/andP [/andP [/andP [/andP [e_0 e_1] e_2] e_3] hu1] hu2] hcA] eT] _.
     apply eqb_eq in e_0. apply eqb_eq in e_1. apply eqb_eq in e_2. apply eqb_eq in e_3. apply eqb_eq in eT.
     subst s sb sb' A'.
     cbn in hu. move/andP: hu => [/andP [hs hs'] /andP [/andP [hs0 _] huA]].
