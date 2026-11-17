@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (* Native representation pass. Typed constructor identities distinguish Template
    terms from PCUIC terms and same-named local constructors. Every logical field
-   is retained; a new first integer stores only an advisory cache hash. *)
+   is retained; the first integer is an advisory hash and the second is exact syntax-summary metadata. *)
 open Asttypes
 open Parsetree
 open Ast_helper
@@ -69,14 +69,19 @@ let run file =
    | Parser.EOF->()|_->tokens()in tokens());
  let rec fresh n=let name="Rocq4all_Cached_Term_Ast_"^string_of_int n in if Hashtbl.mem identifiers name then fresh(n+1)else name in
  let alias=fresh 0 in
- if module_name="Ast" then
-  Stdlib.List.iter(fun n->if Hashtbl.mem identifiers n then failwith("reserved term hash helper "^n))
-  ("cached_hash"::Stdlib.List.map(fun n->"cached_"^n)["Rocq_tRel";"Rocq_tVar";"Rocq_tEvar";"Rocq_tSort";"Rocq_tCast";"Rocq_tProd";"Rocq_tLambda";"Rocq_tLetIn";"Rocq_tApp";"Rocq_tConst";"Rocq_tInd";"Rocq_tConstruct";"Rocq_tCase";"Rocq_tProj";"Rocq_tFix";"Rocq_tCoFix";"Rocq_tInt";"Rocq_tFloat";"Rocq_tString";"Rocq_tArray";"Rocq_tNat"]);
+ if module_name="Ast" then begin
+  let helpers=Parse.implementation(Lexing.from_string !helper_source)in
+  Stdlib.List.iter(fun item->match item.pstr_desc with
+   | Pstr_value(_,bindings)->Stdlib.List.iter(fun binding->match binding.pvb_pat.ppat_desc with
+      | Ppat_var{txt=name;_} when Hashtbl.mem identifiers name->failwith("reserved term metadata helper "^name)
+      | _->())bindings
+   | _->())helpers
+ end;
  let mapper={Ast_mapper.default_mapper with
   value_binding=(fun self v -> let v=Ast_mapper.default_mapper.value_binding self v in
    match v.pvb_pat.ppat_desc with
-   | Ppat_var {txt=("hash"|"node_hash" as name);_} when module_name="Syntax_sharing" && (match v.pvb_expr.pexp_desc with Pexp_fun _ -> true | _ -> false) ->
-     let code=if name="hash" then ("let hash term = "^alias^".cached_hash term") else ("let node_hash _ term = "^alias^".cached_hash term") in
+   | Ppat_var {txt=("hash"|"node_hash"|"supported" as name);_} when module_name="Syntax_sharing" && (match v.pvb_expr.pexp_desc with Pexp_fun _ -> true | _ -> false) ->
+     let code=if name="supported" then ("let supported _ k term compute = "^alias^".cached_supported k term compute") else if name="hash" then ("let hash term = "^alias^".cached_hash term") else ("let node_hash _ term = "^alias^".cached_hash term") in
      let parsed=Parse.implementation(Lexing.from_string code)in
      (match parsed with [{pstr_desc=Pstr_value(_, [binding]);_}]->{v with pvb_expr=binding.pvb_expr}|_->assert false)
    | _ -> v);
@@ -90,21 +95,21 @@ let run file =
   pat=(fun self p -> let marked=Hashtbl.mem pats(key p.ppat_loc)in let p=Ast_mapper.default_mapper.pat self p in
    if marked then match p.ppat_desc with
    | Ppat_construct(_,Some(_, {ppat_desc=Ppat_any;_})) -> p
-   | Ppat_construct(c,Some(vs,a))->{p with ppat_desc=Ppat_construct(c,Some(vs,Pat.tuple(Pat.any()::args_pattern a)))}
+   | Ppat_construct(c,Some(vs,a))->{p with ppat_desc=Ppat_construct(c,Some(vs,Pat.tuple(Pat.any()::Pat.any()::args_pattern a)))}
    | _->failwith"unexpected term pattern shape" else p);
   type_declaration=(fun self d->let d=Ast_mapper.default_mapper.type_declaration self d in
    if Hashtbl.mem types(key d.ptype_loc) then match d.ptype_kind with
    | Ptype_variant cs -> {d with ptype_kind=Ptype_variant(Stdlib.List.map(fun c->match c.pcd_args with
      | Pcstr_tuple ts -> let schema=["Rocq_tRel",1;"Rocq_tVar",1;"Rocq_tEvar",2;"Rocq_tSort",1;"Rocq_tCast",3;"Rocq_tProd",3;"Rocq_tLambda",3;"Rocq_tLetIn",4;"Rocq_tApp",2;"Rocq_tConst",2;"Rocq_tInd",2;"Rocq_tConstruct",3;"Rocq_tCase",4;"Rocq_tProj",2;"Rocq_tFix",2;"Rocq_tCoFix",2;"Rocq_tInt",1;"Rocq_tFloat",1;"Rocq_tString",1;"Rocq_tArray",4;"Rocq_tNat",2] in
      if Stdlib.List.length cs <> Stdlib.List.length schema || Stdlib.List.assoc_opt c.pcd_name.txt schema <> Some(Stdlib.List.length ts) then failwith "unsupported Ast.term constructor schema";
-     Hashtbl.replace constructors c.pcd_name.txt ts;{c with pcd_args=Pcstr_tuple(intty::ts)}
+     Hashtbl.replace constructors c.pcd_name.txt ts;{c with pcd_args=Pcstr_tuple(intty::intty::ts)}
      | _->failwith"record term constructor")cs)}
    | _->failwith"unexpected term type" else d);
   structure=(fun self items -> Stdlib.List.concat_map(fun i->let mapped=Ast_mapper.default_mapper.structure_item self i in
    match i.pstr_desc with Pstr_type(_,ds)when module_name="Ast" && Stdlib.List.exists(fun d->Hashtbl.mem types(key d.ptype_loc))ds ->
     let b=Lexing.from_string !helper_source in Location.init b "__cached_hash_helpers.ml";let helpers=Parse.implementation b in
     let names=Hashtbl.fold(fun n _ acc->("let cached_"^n^" = cached_"^n)::acc)constructors[] |> Stdlib.List.sort String.compare in
-    let code="module "^alias^" = struct let cached_hash = cached_hash "^String.concat " " names^" end"in
+    let code="module "^alias^" = struct let cached_hash = cached_hash let cached_summary = cached_summary let cached_supported = cached_supported "^String.concat " " names^" end"in
     mapped::(helpers@Parse.implementation(Lexing.from_string code))
    | _->[mapped])items)}in
  let output=mapper.structure mapper original_source in
@@ -118,7 +123,7 @@ let run file =
  let source=parse_file(stem^".mli")Parse.interface in let source=mapper.signature mapper source in
  let additions=Hashtbl.fold(fun n ts acc -> let ty=Stdlib.List.fold_right(fun a b->Typ.arrow Nolabel a b)ts termty in
  Sig.value(Val.mk(Location.mknoloc("cached_"^n))ty)::acc)constructors [] |> Stdlib.List.sort(fun a b -> match a.psig_desc,b.psig_desc with Psig_value a,Psig_value b -> String.compare a.pval_name.txt b.pval_name.txt | _ -> assert false) in
- let additions=Sig.value(Val.mk(Location.mknoloc"cached_hash")(Typ.arrow Nolabel termty intty))::additions in
+ let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\n")@additions in
  write_atomic (stem^".mli") Pprintast.signature(source@(if module_name="Ast" then additions else []))
  end
 let ()=helper_source:=(let f=open_in Sys.argv.(1)in let s=really_input_string f(in_channel_length f)in close_in f;s);

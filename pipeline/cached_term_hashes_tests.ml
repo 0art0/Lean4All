@@ -14,7 +14,7 @@ let ()=
  check "read inline field"(Syntax_sharing.hash p=Ast.cached_hash p);
  (* Different logical terms with deliberately colliding cache metadata must
     never share a transformation result or become syntactically equal. *)
- let a=Ast.Rocq_tProd(0,na,sort,a)and b=Ast.Rocq_tProd(0,na,sort,b)in
+ let a=Ast.Rocq_tProd(0,Ast.cached_summary (Ast.cached_Rocq_tProd na sort a),na,sort,a)and b=Ast.Rocq_tProd(0,Ast.cached_summary (Ast.cached_Rocq_tProd na sort b),na,sort,b)in
  check "hash collision is not equality"(not(eq a b));
  Syntax_sharing.with_scope(fun()->Syntax_sharing.with_state(fun state->
   for i=0 to 1000 do
@@ -30,7 +30,7 @@ let ()=
    check "exact second substitution key"(eq y(Ast.subst args k b))
   done));
  (* Hashes are representation metadata, not part of reference syntax. *)
- check "metadata ignored"(eq a(Ast.Rocq_tProd(max_int,na,sort,rel 0)));
+ check "metadata ignored"(eq a(Ast.Rocq_tProd(max_int,Ast.cached_summary a,na,sort,rel 0)));
  let root=ref sort in
  for _=1 to 100000 do root:=Ast.cached_Rocq_tApp !root [!root;!root]done;
  let h=Ast.cached_hash !root in

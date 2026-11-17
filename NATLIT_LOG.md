@@ -2058,3 +2058,49 @@ have passed the former `fixF_eq` rejection point and continue checking later
 proofs. Results are in
 `/home/rocq4lean/cslib-accessibility-compatibility-20261117`. Do not count these
 as verification of the original `fixF_eq` proof or full CSLib acceptance.
+
+### Inline substitution-safety summaries (2026-11-17)
+
+The current syntax-sharing profile spent substantial time repeatedly scanning
+terms for `syntax_supported`, including lookups keyed by term and binder cutoff.
+The native term representation now stores a second integer beside its existing
+advisory hash. Constructors combine child summaries: a least supported cutoff
+and a noncanonical-application flag. Binder depths are removed under products,
+lambdas, lets, case contexts and mutual fixpoint bodies. Application heads and
+empty argument lists retain the original supportedness restrictions. Named
+variables deliberately follow this substitution predicate, rather than general
+closedness. Bounds above the bounded representation use an unknown marker and
+fall back to the original predicate; they cannot manufacture a positive answer.
+
+`TemplateSyntaxSummary.v` defines the independent source summary and proves
+`syntax_summary_exact` for every raw term/cutoff. Its primitive assumptions are
+exactly those of the existing substitution-safety theorem. The native constructor
+encoding remains part of the trusted representation pass, not a mechanically
+verified OCaml compiler. The original `TemplateSyntaxSharing.v`, syntax-sharing
+runtime source, typing and conversion algorithms are unchanged. Summary metadata
+never establishes equality or a typing judgment. Native constructor layouts and
+Marshal snapshots change again; NDJSON stays unchanged.
+
+The native differential suite compares reference summaries, original predicates
+and inline queries across binders, malformed spines, case inversion indices,
+mutual fixpoints, primitive terms, random DAGs and GC. It also tests both answers
+from oversized-bound fallback. Existing exact transformation, hash-collision and
+compiler identity/hygiene tests are retained. Benchmark and full regression
+results follow after validation.
+
+Matched current-backend CSLib-prefix runs all accepted with byte-identical checked
+outputs. The 1,000-source-definition ABBA means were 17.669361s before and
+14.144483s after (19.95% less time). Single before/after pairs were
+81.843371s -> 58.693415s for 2,000 definitions (28.29%) and
+264.404567s -> 181.097827s for 3,000 definitions (31.51%). Observed peak RSS
+was slightly lower for all these pairs; this is not a general memory guarantee
+or a full-CSLib acceptance claim.
+
+Final validation passed: full `all-local`, complete pipeline with
+`R4A_TIMEOUT=300`, 97,255 summary checks, 104,008 hash/collision checks, 72,583
+syntax-sharing checks, 18 upstream accessibility compatibility controls,
+413 exact streaming comparisons, 71 Lean and 119 Rocq incremental/replay cases,
+1,073 source-matching Rocq artifacts and 443-file extracted-environment smoke.
+All 1,402 tracked/nonignored source-file hashes remained unchanged throughout
+validation. No source typing/conversion rule or existing syntax-sharing
+algorithm was changed.

@@ -6,6 +6,7 @@ theories/TemplateBasicAst.v
 theories/Ast.v
 theories/DefinitionHeights.v
 theories/TemplateSyntaxSharing.v
+theories/TemplateSyntaxSummary.v
 theories/AstUtils.v
 theories/TemplateNatRegistration.v
 theories/TemplateLiteralValidation.v

@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.Template Require TemplateSyntaxSharing.
+From MetaRocq.Template Require TemplateSyntaxSharing TemplateSyntaxSummary.
 From Stdlib Require Extraction.
 Extract Constant TemplateSyntaxSharing.syntax_state => "Ast.term Syntax_sharing.state".
 Extract Constant TemplateSyntaxSharing.syntax_with_state => "Syntax_sharing.with_state".

@@ -184,7 +184,22 @@ declaration-scoped syntax caches read that field instead of traversing the term
 again. Exact input identity, binder depths, substitution arguments and universe
 instances still select transformation results. Hash collisions never establish
 syntax equality, typing or conversion, and the reference equality functions
-ignore the extra field.
+ignore the metadata fields.
+
+
+A second native integer summarizes the exact substitution-safety predicate:
+it records the least de Bruijn cutoff for which the term is unchanged by
+substitution, together with whether all application spines are canonical.
+Constructors derive this summary from their children, accounting for binders,
+case contexts and mutual fixpoints. `TemplateSyntaxSummary.syntax_summary_exact`
+proves that the corresponding source-level summary check equals the original
+`syntax_supported` predicate for every raw term and cutoff. This is not a
+closedness or typing judgment: named variables, for example, follow the original
+substitution predicate. Noncanonical applications still take the original
+transformation path. Oversized bounds use an explicit unknown marker and run
+the original check. The summary adds no retained lookup table and does not
+replace structural equality or conversion. Its native encoding and constructor
+invariant remain within the trusted representation pass described below.
 
 `pipeline/cache_term_hashes.ml` uses OCaml typed constructor identities to update
 only Template terms, including aliases, while retaining every logical field.
