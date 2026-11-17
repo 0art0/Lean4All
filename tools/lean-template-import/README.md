@@ -899,3 +899,34 @@ list lookup over persistent prefixes, shadowing, sibling environments, misses,
 module-qualified names, long shared-prefix rope names, hash distribution and
 garbage collection. It is included in `make -C
 pipeline test`.
+
+### Explicit accessibility compatibility assumption
+
+Lean 4.34's `WellFounded.fixF_eq` uses definitional accessibility recursion.
+PCUIC deliberately keeps fixpoints on SProp structural arguments opaque.
+The default importer therefore rejects this proof. For experiments with an
+explicitly extended input theory, use:
+
+```sh
+checker.exe --incremental --lean --assume-fixF-eq INPUT OUTPUT
+```
+
+This option **postulates `WellFounded.fixF_eq`**; it does not verify its Lean
+proof. The CLI prints that fact, and the checked raw output contains a
+bodyless constant at each imported specialization. Its complete expected
+polymorphic signature is checked, modulo binder and universe-parameter
+names, before replacing the proof. Altered signatures are rejected, and the
+public kernel still checks the axiom's type and every other declaration.
+This assumes the equation about the functions actually imported; it does not
+certify their implementations or the truth of the equation.
+Default checking and SProp reduction rules are unchanged. The option is only
+available for incremental Lean input and cannot be combined with read-back
+or bisect diagnostics. Raw output can be replayed without the option, as an
+environment that explicitly includes this axiom.
+
+The compatibility entry point proves acceptance by the unchanged kernel
+checker and input-resolution correctness. These statements concern the
+**extended environment**, not verification of the original source proof or
+consistency of the additional axiom. No new Rocq metatheory axiom is added.
+Newer Lean constructs `fixF` through a choice-based graph and proves its
+unfolding propositionally; importing that proof is a separate future task.

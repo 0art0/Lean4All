@@ -1015,3 +1015,13 @@ forces their projected byte list to match the payload. Imported helper names
 are not a source of authority for this equality. The public kernel checks the
 certificate, and no primitive type registration is introduced. String literals
 remain outside the ordinary `canon_x`/`lean_admissible` read-back fragment.
+
+
+### Opt-in accessibility equation assumption
+
+`--incremental --lean --assume-fixF-eq` replaces only the signature-checked
+`WellFounded.fixF_eq` theorem with an ordinary axiom of the same type. The
+original theorem body is not verified, and acceptance is explicitly reported
+in this extended theory. The output serializes the axiom with `body: null`;
+ordinary raw-environment replay checks it as such. This option does not
+extend the ordinary Lean read-back/admissibility theorem or SProp conversion.

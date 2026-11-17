@@ -2014,3 +2014,47 @@ compiler and cached-hash controls. All 1,070 selected Rocq sources have matching
 build artifacts. The separate direct-environment smoke compiles 443 extracted
 OCaml files and passes. Validation snapshots record no source changes during the
 run; only this final benchmark/validation prose was appended afterward.
+
+## Explicit accessibility-equation compatibility assumption (2026-11-17)
+
+The older Lean `WellFounded.fixF_eq` proof requires unfolding a fixpoint
+whose structural argument is an SProp accessibility proof. Preserve PCUIC's
+reduction restriction. The new, opt-in incremental Lean entry
+`--assume-fixF-eq` instead imports that equation as a bodyless constant.
+This is an explicit additional assumption in the imported theory, not a
+verification of the old proof, not a conversion rule, and not a consistency
+claim about the extended theory. The CLI discloses that the original proof
+is not checked. Default import/check behavior is unchanged.
+
+`LeanAccessibilityCompatibility` checks the exact polymorphic equation
+signature, allowing binder/universe parameter renaming, and preserves the
+original name, universes and type. It changes only this named theorem;
+other signatures are rejected rather than postulated. The public kernel
+still checks the axiom type and every remaining declaration/body. Checked
+raw output contains `body: null` and replays as an environment containing
+that axiom. No new Rocq metatheory axiom is introduced. This mode is separate
+from the ordinary source/read-back theorem and requires incremental Lean
+input; ordinary diagnostics that would claim a source round trip remain
+excluded.
+
+`TemplateLeanAccessibilityCompatibility` proves successful input resolution
+and actual execution of the unchanged kernel checker; its checked-environment
+corollary reuses the existing kernel certificate. These guarantees concern
+the extended environment. They do not assert that the assumed equation is
+true or derived from choice. Importing newer Lean's graph/choice-based proof
+remains separate work.
+
+Validation: normal checker/export/legacy builds; 18 explicit-mode regressions
+including unchanged default rejection, malformed and near-matching signatures,
+forward dependencies, original proof replacement, late parse errors, dependent
+use and public raw replay; 413 exact batch/fused streaming comparisons; 71
+incremental Lean and 119 incremental Rocq cases; three independently checked
+kernel modules; 122-reference metatheorem audit with no additional Rocq
+assumptions. The imported equation is, deliberately, an additional input axiom.
+
+A separate 600-seconds-per-definition, no-global-deadline rerun of the 12
+previously rejected original CSLib closures is in progress. The first four
+have passed the former `fixF_eq` rejection point and continue checking later
+proofs. Results are in
+`/home/rocq4lean/cslib-accessibility-compatibility-20261117`. Do not count these
+as verification of the original `fixF_eq` proof or full CSLib acceptance.
