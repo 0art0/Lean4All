@@ -3275,6 +3275,41 @@ Fixpoint mvp_tele_sort (T : term) : option sort :=
   | _ => None
   end.
 
+(** Run 53 (fix 1): the conversion oracle of the copies with δ/β
+    ([mvp_cv_d2] of NestedMvpConvD.v: first [mvp_copy_cv], then the stacked
+    lift and inductive-lift moves [mvp_cv_d2s], then one n-ary δβ step on the
+    inferred or the expected side, [mvp_cv_d2l] / [mvp_cv_d2r]).  It accepts
+    everything [mvp_copy_cv] accepts ([mvp_copy_cvy_of]); its soundness is
+    [mvp_cv_d2_sound]. *)
+Definition mvp_copy_cvy (Σ : global_declarations) : context -> Sort.t -> term -> term -> bool :=
+  mvp_cv_d2 (lookup_global Σ) mvp_poly_inst Σ.
+
+Lemma mvp_copy_cvy_of Σ Γ s T B : mvp_copy_cv Σ Γ s T B -> mvp_copy_cvy Σ Γ s T B.
+Proof. rewrite /mvp_copy_cvy /mvp_cv_d2 /mvp_copy_cv. by move=> ->. Qed.
+
+(** The lead restriction of the capture check (run 53): the one with
+    [mvp_copy_cv], then -- behind the switch given as argument, [mvp_yx] in
+    the gate -- the one with [mvp_copy_cvy]. *)
+Definition mvp_lead_yb (yx : bool) (Σ : global_declarations) (C : kername) (cmd : mutual_inductive_body) : bool :=
+  if mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ C cmd then true
+  else if yx then mvp_copy_lead_cvb (mvp_copy_cvy Σ) Σ C cmd else false.
+
+Lemma mvp_lead_yb_cvy yx Σ C cmd : mvp_lead_yb yx Σ C cmd -> mvp_copy_lead_cvb (mvp_copy_cvy Σ) Σ C cmd.
+Proof.
+  rewrite /mvp_lead_yb. destruct (mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ C cmd) eqn:e.
+  - intros _. exact (mvp_copy_lead_cvb_mono _ _ (mvp_copy_cvy_of Σ) Σ C cmd e).
+  - by destruct yx.
+Qed.
+
+Lemma mvp_lead_yb_of_cvb yx Σ C cmd : mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ C cmd -> mvp_lead_yb yx Σ C cmd.
+Proof. rewrite /mvp_lead_yb. by move=> ->. Qed.
+
+Lemma mvp_lead_yb_false Σ C cmd : mvp_lead_yb false Σ C cmd = mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ C cmd.
+Proof. rewrite /mvp_lead_yb. by destruct (mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ C cmd). Qed.
+
+Lemma mvp_lead_yb_mono Σ C cmd : mvp_lead_yb false Σ C cmd -> mvp_lead_yb true Σ C cmd.
+Proof. rewrite mvp_lead_yb_false. exact (mvp_lead_yb_of_cvb true Σ C cmd). Qed.
+
 Section CopyChecks.
 Context (ue : option LevelSet.t) (D : global_declarations) (target : kername) (md : mutual_inductive_body).
 
@@ -6689,6 +6724,48 @@ Proof. rewrite /mvp_beta_idx_okb. apply orb_false_r. Qed.
 Lemma mvp_beta_idx_okb_of_none l k cmd : mvp_beta_idx_okb None k cmd -> mvp_beta_idx_okb (Some l) k cmd.
 Proof. rewrite mvp_beta_idx_okb_none /mvp_beta_idx_okb. by move=> ->. Qed.
 
+(** Run 53 (fix 1): the lead checks at the β-lead with the δ/β oracle
+    [mvp_copy_cvy], and the index side that tries them -- behind the switch
+    given as argument ([mvp_yx] in the gate) -- after [mvp_beta_idx_okb]. *)
+Definition mvp_blead_cvyb (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  forallb (fun bc => forallb (fun c =>
+    mvp_lead_ctorb_at_g (mvp_lead_cvic (mvp_copy_cvy Σ) Σ) k.1.1 cmd (mvp_blead k 0 (List.rev c.(cstr_args))) bc c)
+      bc.(ind_ctors)) cmd.(ind_bodies).
+
+Definition mvp_beta_idx_okb_y (yx : bool) (fd : option (list term)) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  if mvp_beta_idx_okb fd k cmd then true
+  else if yx then (match fd with Some _ => if mvp_extb then mvp_blead_cvyb k cmd else false | None => false end)
+  else false.
+
+Lemma mvp_beta_idx_okb_y_false fd k cmd : mvp_beta_idx_okb_y false fd k cmd = mvp_beta_idx_okb fd k cmd.
+Proof. rewrite /mvp_beta_idx_okb_y. by destruct (mvp_beta_idx_okb fd k cmd). Qed.
+
+Lemma mvp_beta_idx_okb_y_mono fd k cmd : mvp_beta_idx_okb_y false fd k cmd -> mvp_beta_idx_okb_y true fd k cmd.
+Proof. rewrite /mvp_beta_idx_okb_y. by destruct (mvp_beta_idx_okb fd k cmd). Qed.
+
+Lemma mvp_beta_idx_okb_y_inv yx fd k cmd : mvp_beta_idx_okb_y yx fd k cmd ->
+  mvp_beta_idx_okb fd k cmd \/ (fd <> None /\ mvp_extb /\ mvp_blead_cvyb k cmd).
+Proof.
+  rewrite /mvp_beta_idx_okb_y. destruct (mvp_beta_idx_okb fd k cmd); [by left|].
+  destruct yx; [|discriminate]. destruct fd; [|discriminate]. destruct mvp_extb; [|discriminate].
+  intros h. right. by split.
+Qed.
+
+Definition mvp_beta_key_okb_y (yx : bool) (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  mvp_ctors_allb cmd (mvp_beta_fieldsb alt fd m cd k cmd false 0) &&
+  mvp_beta_idx_okb_y yx fd k cmd.
+
+Lemma mvp_beta_key_okb_y_false alt fd m cd k cmd : mvp_beta_key_okb_y false alt fd m cd k cmd = mvp_beta_key_okb alt fd m cd k cmd.
+Proof. rewrite /mvp_beta_key_okb_y /mvp_beta_key_okb mvp_beta_idx_okb_y_false. reflexivity. Qed.
+
+Lemma mvp_beta_key_okb_y_mono alt fd m cd k cmd : mvp_beta_key_okb_y false alt fd m cd k cmd -> mvp_beta_key_okb_y true alt fd m cd k cmd.
+Proof. rewrite /mvp_beta_key_okb_y. move/andP => [-> h]. exact (mvp_beta_idx_okb_y_mono _ _ _ h). Qed.
+
+Lemma mvp_beta_key_okb_y_of yx alt fd m cd k cmd : mvp_beta_key_okb alt fd m cd k cmd -> mvp_beta_key_okb_y yx alt fd m cd k cmd.
+Proof.
+  rewrite -mvp_beta_key_okb_y_false. destruct yx; [exact (mvp_beta_key_okb_y_mono _ _ _ _ _ _)|exact id].
+Qed.
+
 (** The alternative only widens the check. *)
 Lemma mvp_beta_fieldb_of_old alt fd m cd k q dc : mvp_beta_fieldb mvp_beta_noalt fd m cd k q dc -> mvp_beta_fieldb alt fd m cd k q dc.
 Proof.
@@ -7120,7 +7197,7 @@ Qed.
 Lemma mvp_beta_xokw_none l doms X x A : ue = None -> mvp_beta_xokw doms X x A -> mvp_beta_xok (Some l) x A.
 Proof.
   intros e. cbn [mvp_beta_xok]. rewrite /mvp_beta_xokw. destruct (mvp_xokb x A); [done|].
-  rewrite /mvp_xoko e. by destruct (mvp_is_app X).
+  rewrite e mvp_xoko_none. by destruct (mvp_is_app X).
 Qed.
 
 Lemma mvp_beta_fieldb_w_none alt l m cd k q dc : ue = None ->
@@ -7142,6 +7219,34 @@ Lemma mvp_beta_key_okb_w_none alt l m cd k cmd : ue = None ->
   mvp_beta_key_okb_w alt (Some l) m cd k cmd -> mvp_beta_key_okb alt (Some l) m cd k cmd.
 Proof.
   intros e. rewrite /mvp_beta_key_okb /mvp_beta_key_okb_w. move/andP => [h1 ->]. rewrite andb_true_r.
+  move: h1. rewrite /mvp_ctors_allb. move/forallb_forall => h1. apply/forallb_forall => b hb.
+  move: (h1 b hb). move/forallb_forall => h2. apply/forallb_forall => c hc.
+  exact (mvp_beta_fieldsb_w_none alt _ _ _ _ _ e _ _ _ (h2 c hc)).
+Qed.
+
+(** Run 53: [mvp_beta_key_okb_w] with the index side [mvp_beta_idx_okb_y]. *)
+Definition mvp_beta_key_okb_wy (yx : bool) (alt : nat -> term -> sort -> bool) (fd : option (list term)) (m : nat) (cd : list term) (k : mvp_key) (cmd : mutual_inductive_body) : bool :=
+  mvp_ctors_allb cmd (mvp_beta_fieldsb_w alt fd m cd k cmd false 0) &&
+  mvp_beta_idx_okb_y yx fd k cmd.
+
+Lemma mvp_beta_key_okb_wy_false alt fd m cd k cmd : mvp_beta_key_okb_wy false alt fd m cd k cmd = mvp_beta_key_okb_w alt fd m cd k cmd.
+Proof. rewrite /mvp_beta_key_okb_wy /mvp_beta_key_okb_w mvp_beta_idx_okb_y_false. reflexivity. Qed.
+
+Lemma mvp_beta_key_okb_wy_mono alt fd m cd k cmd : mvp_beta_key_okb_wy false alt fd m cd k cmd -> mvp_beta_key_okb_wy true alt fd m cd k cmd.
+Proof. rewrite /mvp_beta_key_okb_wy. move/andP => [-> h]. exact (mvp_beta_idx_okb_y_mono _ _ _ h). Qed.
+
+Lemma mvp_beta_key_okb_wy_of yx alt fd m cd k cmd : mvp_beta_key_okb_y yx alt fd m cd k cmd -> mvp_beta_key_okb_wy yx alt fd m cd k cmd.
+Proof.
+  rewrite /mvp_beta_key_okb_y /mvp_beta_key_okb_wy. move/andP => [h1 ->]. rewrite andb_true_r.
+  move: h1. rewrite /mvp_ctors_allb. move/forallb_forall => h1. apply/forallb_forall => b hb.
+  move: (h1 b hb). move/forallb_forall => h2. apply/forallb_forall => c hc.
+  exact (mvp_beta_fieldsb_w_of alt _ _ _ _ _ _ _ _ (h2 c hc)).
+Qed.
+
+Lemma mvp_beta_key_okb_wy_none yx alt l m cd k cmd : ue = None ->
+  mvp_beta_key_okb_wy yx alt (Some l) m cd k cmd -> mvp_beta_key_okb_y yx alt (Some l) m cd k cmd.
+Proof.
+  intros e. rewrite /mvp_beta_key_okb_y /mvp_beta_key_okb_wy. move/andP => [h1 ->]. rewrite andb_true_r.
   move: h1. rewrite /mvp_ctors_allb. move/forallb_forall => h1. apply/forallb_forall => b hb.
   move: (h1 b hb). move/forallb_forall => h2. apply/forallb_forall => c hc.
   exact (mvp_beta_fieldsb_w_none alt _ _ _ _ _ e _ _ _ (h2 c hc)).
@@ -7178,6 +7283,20 @@ Lemma mvp_beta_key_okb_w_up caps fd m cd k cmd :
   mvp_beta_src target (mvp_beta_spec k i d.(decl_type)) = Some b -> mvp_up_chain b d.(decl_sort)@[k.1.2].
 Proof.
   rewrite /mvp_beta_key_okb_w => /andP [h _] bc c i d b hb hc hn hs.
+  have hf := proj1 (mvp_ctors_allb_spec cmd _) h bc c hb hc.
+  apply nth_error_split in hn as (Ξ1 & Ξ2 & e & <-).
+  have [hfb _] := mvp_beta_fieldsb_w_spec _ _ _ _ _ _ _ _ _ hf Ξ1 d Ξ2 e. cbn [Nat.add] in hfb.
+  destruct (mvp_beta_src_some _ _ _ hs) as [_ [t' et]].
+  have [_ hr] := mvp_beta_fieldb_w_some _ _ _ _ _ _ _ _ hfb et.
+  move: hr. rewrite hs /= => hr. exact (mvp_beta_alt_up _ _ _ _ _ _ _ hr hs).
+Qed.
+
+Lemma mvp_beta_key_okb_wy_up yx caps fd m cd k cmd :
+  mvp_beta_key_okb_wy yx (mvp_beta_alt caps k cmd) fd m cd k cmd = true ->
+  forall bc c i d b, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> nth_error (List.rev c.(cstr_args)) i = Some d ->
+  mvp_beta_src target (mvp_beta_spec k i d.(decl_type)) = Some b -> mvp_up_chain b d.(decl_sort)@[k.1.2].
+Proof.
+  rewrite /mvp_beta_key_okb_wy => /andP [h _] bc c i d b hb hc hn hs.
   have hf := proj1 (mvp_ctors_allb_spec cmd _) h bc c hb hc.
   apply nth_error_split in hn as (Ξ1 & Ξ2 & e & <-).
   have [hfb _] := mvp_beta_fieldsb_w_spec _ _ _ _ _ _ _ _ _ hf Ξ1 d Ξ2 e. cbn [Nat.add] in hfb.
@@ -7948,13 +8067,13 @@ Definition mvp_container_capb_at (ue : option LevelSet.t) (Σ : global_declarati
   closedu_instance 0 k.1.2 && mvp_args_capb ue Σ target md kn (mvp_key_caps Σ kn target md k) k cmd &&
   mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) &&
   mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) &&
-  mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd && mvp_copy_indices_wb mvp_wx (mvp_copy_cv Σ) ue Σ k cmd &&
+  mvp_lead_yb mvp_yx Σ k.1.1 cmd && mvp_copy_indices_wb mvp_wx (mvp_copy_cv Σ) ue Σ k cmd &&
   (* Run 44 (B'): behind [mvp_bx], after the β-field check has refused, the
      same check with open arguments ([mvp_beta_key_okb_w]) *)
-  (if mvp_beta_key_okb ue Σ target md (mvp_beta_alt ue Σ target md kn (mvp_key_caps Σ kn target md k) k cmd) (Some [])
+  (if mvp_beta_key_okb_y ue Σ target md mvp_yx (mvp_beta_alt ue Σ target md kn (mvp_key_caps Σ kn target md k) k cmd) (Some [])
         #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd then true
    else if mvp_bx then
-     mvp_beta_key_okb_w ue Σ target md (mvp_beta_alt ue Σ target md kn (mvp_key_caps Σ kn target md k) k cmd) (Some [])
+     mvp_beta_key_okb_wy ue Σ target md mvp_yx (mvp_beta_alt ue Σ target md kn (mvp_key_caps Σ kn target md k) k cmd) (Some [])
         #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd
    else false).
 
@@ -7962,8 +8081,9 @@ Lemma mvp_container_capb_at_of_e1c ue Σ kn k cmd target md :
   mvp_container_e1c_capb_at ue Σ kn k cmd target md -> mvp_container_capb_at ue Σ kn k cmd target md.
 Proof.
   rewrite /mvp_container_e1c_capb_at /mvp_container_capb_at.
-  move/andP => [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] h5] h6] ->].
-  by rewrite (mvp_copy_lead_cvb_of_app _ _ _ _ h5) (mvp_copy_indices_wb_of_cvb _ _ _ _ _ _ (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ h6)).
+  move/andP => [/andP [/andP [/andP [/andP [/andP [-> ->] ->] ->] h5] h6] hb].
+  rewrite (mvp_lead_yb_of_cvb _ _ _ _ (mvp_copy_lead_cvb_of_app _ _ _ _ h5)) (mvp_copy_indices_wb_of_cvb _ _ _ _ _ _ (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ h6)).
+  by rewrite (mvp_beta_key_okb_y_of _ _ _ _ mvp_yx _ _ _ _ _ _ hb).
 Qed.
 
 Lemma mvp_container_capb_at_of_g7e2 ue Σ kn k cmd target md :
@@ -8008,11 +8128,11 @@ Definition mvp_container_capb_atl (ue : option LevelSet.t) (Σ : global_declarat
   if mvp_args_capb ue Σ target md kn caps k cmd then
   if mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) then
   if mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) then
-  if mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd then
+  if mvp_lead_yb mvp_yx Σ k.1.1 cmd then
   if mvp_copy_indices_wb mvp_wx (mvp_copy_cv Σ) ue Σ k cmd then
-    if mvp_beta_key_okb ue Σ target md (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd then true
+    if mvp_beta_key_okb_y ue Σ target md mvp_yx (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd then true
     else if mvp_bx then
-      mvp_beta_key_okb_w ue Σ target md (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+      mvp_beta_key_okb_wy ue Σ target md mvp_yx (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
     else false
   else false else false else false else false else false else false.
 
@@ -8021,7 +8141,7 @@ Lemma mvp_container_capb_atl_eq ue Σ kn k cmd target md :
 Proof.
   rewrite /mvp_container_capb_atl /mvp_container_capb_at.
   case: (closedu_instance _ _); case: (mvp_args_capb _ _ _ _ _ _ _ _); case: (mvp_ctors_allb _ (mvp_rec_fields_okb _ _ _));
-    case: (mvp_ctors_allb _ (mvp_rec_sorts_okb _ _ _)); case: (mvp_copy_lead_cvb _ _ _ _); case: (mvp_copy_indices_wb _ _ _ _ _ _); done.
+    case: (mvp_ctors_allb _ (mvp_rec_sorts_okb _ _ _)); case: (mvp_lead_yb _ _ _ _); case: (mvp_copy_indices_wb _ _ _ _ _ _); done.
 Qed.
 
 Definition mvp_key_ue (Σ : global_declarations) kn (k : mvp_key) (cmd : mutual_inductive_body) (target : kername)
@@ -8353,9 +8473,9 @@ Lemma mvp_copy_capb_spec Σ kn target md : mvp_copy_capb Σ kn target md = true 
     mvp_args_capb (mvp_key_ue Σ kn k cmd target md) Σ target md kn (mvp_key_caps Σ kn target md k) k cmd = true /\
     mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0) = true /\
     mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true /\
-    mvp_copy_lead_cvb (mvp_copy_cv Σ) Σ k.1.1 cmd = true /\
+    mvp_lead_yb mvp_yx Σ k.1.1 cmd = true /\
     mvp_copy_indices_wb mvp_wx (mvp_copy_cv Σ) (mvp_key_ue Σ kn k cmd target md) Σ k cmd = true /\
-    mvp_beta_key_okb_w (mvp_key_ue Σ kn k cmd target md) Σ target md
+    mvp_beta_key_okb_wy (mvp_key_ue Σ kn k cmd target md) Σ target md mvp_yx
       (mvp_beta_alt (mvp_key_ue Σ kn k cmd target md) Σ target md kn (mvp_key_caps Σ kn target md k) k cmd) (Some [])
     #|mvp_key_caps Σ kn target md k| (mvp_cap_doms (mvp_key_caps Σ kn target md k)) k cmd = true) /\
   mvp_copies_recb Σ kn target md = true /\ mvp_caps_closedb Σ kn target md = true.
@@ -8364,7 +8484,7 @@ Proof.
   move=> /andP [/andP [/forallb_forall h hr] hcc]. split; [|split; [exact hr|exact hcc]]. move=> k cmd hk e. move: (h k hk). rewrite e.
   move/mvp_container_capb_ue. rewrite /mvp_container_capb_at.
   move/andP => [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7]. repeat split; try assumption.
-  destruct (mvp_beta_key_okb _ _ _ _ _ _ _ _ _ _) eqn:hb in h7; [exact (mvp_beta_key_okb_w_of _ _ _ _ _ _ _ _ _ _ hb)|].
+  destruct (mvp_beta_key_okb_y _ _ _ _ _ _ _ _ _ _ _) eqn:hb in h7; [exact (mvp_beta_key_okb_wy_of _ _ _ _ _ _ _ _ _ _ _ hb)|].
   destruct mvp_bx; [exact h7|discriminate h7].
 Qed.
 
@@ -8379,8 +8499,8 @@ Proof.
     move/andP: hok => [/forallb_forall h _]. move: (h k hk). rewrite e /mvp_container_okb.
     move/andP => [/andP [/andP [/andP [/andP [/andP [h1 h2] h3] h4] h5] h6] h7].
     have h7' := mvp_beta_key_okb_of_none None Σ target md _ _ _ _ _ (mvp_beta_key_okb_of_old None Σ target md (mvp_beta_alt None Σ target md kn [] k cmd) _ _ _ _ _ h7).
-    rewrite h1 (mvp_args_okb_capb _ _ _ _ _ _ _ h2) h3 h4 (mvp_copy_lead_cvb_of_app _ _ _ _ (mvp_copy_lead_okb_app _ _ _ h5))
-      (mvp_copy_indices_wb_of_cvb _ _ _ _ _ _ (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ (mvp_copy_indices_keyb_of_capb None _ k _ (mvp_copy_indices_capb_of_okb _ _ h6)))) h7'. reflexivity.
+    rewrite h1 (mvp_args_okb_capb _ _ _ _ _ _ _ h2) h3 h4 (mvp_lead_yb_of_cvb _ _ _ _ (mvp_copy_lead_cvb_of_app _ _ _ _ (mvp_copy_lead_okb_app _ _ _ h5)))
+      (mvp_copy_indices_wb_of_cvb _ _ _ _ _ _ (mvp_copy_indices_cvb_of_keyb _ _ _ _ _ (mvp_copy_indices_keyb_of_capb None _ k _ (mvp_copy_indices_capb_of_okb _ _ h6)))) (mvp_beta_key_okb_y_of _ _ _ _ mvp_yx _ _ _ _ _ _ h7'). reflexivity.
   - by move/andP: hok => [_ hr].
   - apply/forallb_forall => b hb. apply/forallb_forall => c hc. cbv zeta.
     apply mvp_fields_caps_closedb_free. intros i d [ind k] hi ho. cbn in ho |- *.

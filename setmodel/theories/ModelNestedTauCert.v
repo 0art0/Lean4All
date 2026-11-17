@@ -189,7 +189,7 @@ Qed.
 Context (htbl : mvp_tbl_fok Σ target md kn).
 Context (hin : In k (mvp_keys Σ kn target md)) (hc : mvp_container Σ k = Some cmd)
   (hok : mvp_icontainer_ok target k cmd) (hfree : tau_container_freeb target cmd)
-  (hbk : mvp_beta_key_okb_w ue Σ target md alt (Some []) m (mvp_cap_doms caps) k cmd)
+  {yx : bool} (hbk : mvp_beta_key_okb_wy ue Σ target md yx alt (Some []) m (mvp_cap_doms caps) k cmd)
   (nopi : tau_nopib target mt xpredT).
 
 Lemma tau_compile_ictor_certb b bc c : nth_error cmd.(ind_bodies) b = Some bc -> In c bc.(ind_ctors) ->

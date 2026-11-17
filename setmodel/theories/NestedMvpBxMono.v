@@ -115,14 +115,14 @@ Proof.
   rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   rewrite mvp_beta_alt_bx. change (@mvp_wx h1) with (@mvp_wx h0).
   rewrite mvp_args_capb_bx.
-  change (@mvp_bx h0) with false. change (@mvp_bx h1) with true.
+  change (@mvp_bx h0) with false. change (@mvp_bx h1) with true. change (@mvp_yx h1) with (@mvp_yx h0).
   destruct (closedu_instance 0 k.1.2); [|discriminate].
   destruct (mvp_args_capb (hxf := h0) ue Σ target md kn _ k cmd); [|discriminate].
   destruct (mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0)); [|discriminate].
   destruct (mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0)); [|discriminate].
-  destruct (mvp_copy_lead_cvb _ _ _ _); [|discriminate].
+  destruct (mvp_lead_yb _ _ _ _); [|discriminate].
   destruct (mvp_copy_indices_wb _ _ _ _ _ _); [|discriminate].
-  destruct (mvp_beta_key_okb _ _ _ _ _ _ _ _ _ _); [exact id|discriminate].
+  destruct (mvp_beta_key_okb_y _ _ _ _ _ _ _ _ _ _ _); [exact id|discriminate].
 Qed.
 
 Lemma mvp_container_capb_atl_bx_none Σ kn k cmd target md :
@@ -132,16 +132,16 @@ Proof.
   rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   rewrite mvp_beta_alt_bx. change (@mvp_wx h1) with (@mvp_wx h0).
   rewrite mvp_args_capb_bx.
-  change (@mvp_bx h0) with false. change (@mvp_bx h1) with true.
+  change (@mvp_bx h0) with false. change (@mvp_bx h1) with true. change (@mvp_yx h1) with (@mvp_yx h0).
   destruct (closedu_instance 0 k.1.2); [|reflexivity].
   destruct (mvp_args_capb (hxf := h0) None Σ target md kn _ k cmd); [|reflexivity].
   destruct (mvp_ctors_allb cmd (mvp_rec_fields_okb k.1.1 cmd 0)); [|reflexivity].
   destruct (mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0)); [|reflexivity].
-  destruct (mvp_copy_lead_cvb _ _ _ _); [|reflexivity].
+  destruct (mvp_lead_yb _ _ _ _); [|reflexivity].
   destruct (mvp_copy_indices_wb _ _ _ _ _ _); [|reflexivity].
-  destruct (mvp_beta_key_okb _ _ _ _ _ _ _ _ _ _) eqn:eb; [reflexivity|].
-  destruct (mvp_beta_key_okb_w _ _ _ _ _ _ _ _ _ _) eqn:ew; [|reflexivity].
-  rewrite (mvp_beta_key_okb_w_none None Σ target md _ _ _ _ _ _ eq_refl ew) in eb. discriminate eb.
+  destruct (mvp_beta_key_okb_y _ _ _ _ _ _ _ _ _ _ _) eqn:eb; [reflexivity|].
+  destruct (mvp_beta_key_okb_wy _ _ _ _ _ _ _ _ _ _ _) eqn:ew; [|reflexivity].
+  rewrite (mvp_beta_key_okb_wy_none None Σ target md _ _ _ _ _ _ _ eq_refl ew) in eb. discriminate eb.
 Qed.
 
 Lemma mvp_container_capb_bx Σ kn k cmd target md :

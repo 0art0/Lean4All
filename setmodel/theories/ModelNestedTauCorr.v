@@ -60,6 +60,7 @@ Lemma mvp_wfu_wfm k t : mvp_wfu k t = true -> wfm (fun _ => true) k t.
 Proof.
   induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
   - move/andP: h => [h1 h2]. apply/andP; split; auto.
+  - move/andP: h => [/andP [/andP [h1 h2] h3] h4]. rewrite (IHt1 _ h1) (IHt2 _ h2) (IHt3 _ h3) (IHt4 _ h4). reflexivity.
   - match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in h |- *; [reflexivity|].
     move/andP: h => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
   - auto.
