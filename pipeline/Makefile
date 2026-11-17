@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := environment_preparation_cache.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -55,9 +55,13 @@ extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo 
 # Compile the extracted modules and the shell once into a library, then link
 # both programs against it: a program links only the modules it uses, so the
 # checker does not carry the test data.
-_build/.stamp: extracted/.stamp $(SHELL_ML)
+hoist_bytestring_literals.exe: hoist_bytestring_literals.ml
+	ocamlfind ocamlopt -package compiler-libs.common -linkpkg $< -o $@
+
+_build/.stamp: extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe
 	rm -rf _build && mkdir -p _build
 	cp extracted/*.ml extracted/*.mli $(SHELL_ML) _build/
+	./hoist_bytestring_literals.exe _build/TemplateNat*.ml
 	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)
 	cd _build && ocamlfind ocamlopt -a -o pipeline.cmxa $$(ocamlfind ocamldep -sort *.ml \
@@ -77,6 +81,12 @@ declaration_index_tests.exe: _build/.stamp declaration_index_tests.ml
 environment_preparation_tests.exe: _build/.stamp environment_preparation_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa environment_preparation_tests.ml -o $@
 
+lean_name_key_tests.exe: _build/.stamp lean_name_key_tests.ml
+	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa lean_name_key_tests.ml -o $@
+
+numeral_candidate_tests.exe: _build/.stamp numeral_candidate_tests.ml
+	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa numeral_candidate_tests.ml -o $@
+
 runtime_tests.exe: _build/.stamp runtime_tests.ml
 	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
 
@@ -85,7 +95,7 @@ runtime_tests.exe: _build/.stamp runtime_tests.ml
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
 
-DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo
+DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline DeclarationIndexExtract.v
 
 extracted_natlit/.stamp: NatLitNative.v NatLitExtract.vo Makefile ../Makefile.conf
@@ -112,8 +122,11 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all declaration_index_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
+	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
+	./numeral_candidate_tests.exe
+	./lean_name_key_tests.exe
 	./declaration_index_tests.exe
 	./environment_preparation_tests.exe
 	./runtime_tests.exe
@@ -129,7 +142,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  declaration_index_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe \
+	  declaration_index_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

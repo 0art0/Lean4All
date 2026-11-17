@@ -121,7 +121,16 @@ Inductive xdecl : Set :=
 (** ** Resolution and the checks of [Lean_export.read] *)
 
 (** Names as keys of sets and maps of kernel names. *)
-Definition name_key (n : lean_name) : kername := (MPfile [], render_name n).
+Definition name_key_reference (n : lean_name) : kername := (MPfile [], render_name n).
+
+(** Runtime sharing is allowed only for a computation of this exact, immutable
+    name's reference key. The proof argument is erased during extraction. *)
+Definition name_key_shared (n : lean_name) (compute : unit -> kername)
+  (_ : forall u, compute u = name_key_reference n) : kername := compute tt.
+Definition name_key (n : lean_name) : kername :=
+  name_key_shared n (fun _ => name_key_reference n) (fun _ => eq_refl).
+Lemma name_key_exact n : name_key n = (MPfile [], render_name n).
+Proof. reflexivity. Qed.
 
 Record rstate := {
   rs_names : PositiveMap.t lean_name; rs_levels : PositiveMap.t xlev; rs_exprs : PositiveMap.t xexpr;

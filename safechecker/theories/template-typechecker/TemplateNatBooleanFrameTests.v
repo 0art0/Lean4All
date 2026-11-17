@@ -8,6 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICNatRegistrationTests PCUICNatAr
 From MetaRocq.TemplatePCUIC Require Import PCUICNatRegistrationBridgeTests.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheck
  TemplateNatArithmeticValidation TemplateNatBooleanFrameValidation TemplateDirectDeclarationTests TemplateDirectCheckTests TemplateDirectCheckApplication.
+From MetaRocq.SafeChecker Require Import TemplateDeclarationIndex.
 From Partial Require Import Partial.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartial TemplateConversionTwoContexts
  TemplateConversionTestFixtures TemplateConversionOrigins TemplateDirectCheckEliminations
@@ -61,6 +62,11 @@ Ltac frame_cases_step :=
     template_parameter_values template_context_values template_context_values_outer template_context_names
     template_inductive_subst template_context_arguments template_fields_context template_branch_application template_motive_application direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv cumul_accept];
   lazymatch goal with
+  | |- context [template_shared_lookup ?ds ?key] =>
+      rw (template_shared_lookup_correct ds key); frame_cases_step
+  | |- context [template_lookup_list ?ds ?key] =>
+      let result := eval vm_compute in (template_lookup_list ds key) in
+      change (template_lookup_list ds key) with result; frame_cases_step
   | |- context [@direct_global_head ?ds ?sig ?vi ?raw] =>
       let result := eval vm_compute in (@direct_global_head ds sig vi raw) in
       let same := fresh "head" in

@@ -54,6 +54,28 @@ The checker still selects exactly one propositional sort: use `--prop` for Prop
 or `--sprop` for SProp. A quoted environment using both is not accepted in either
 mode; monomorphisation does not merge those sorts.
 
+Resolved Lean names reuse their rendered kernel-name keys through a bounded
+weak cache (8,192 entries plus one weak recent entry), keyed by exact immutable
+name identity. The Rocq sharing helper requires its computation to equal the
+original renderer. During native extraction, an OCaml compiler-AST pass hoists
+closed bytestring literals in the `TemplateNat` modules into module-local
+constants; dynamic string constructors retain their ordinary computation.
+The build uses `compiler-libs.common` from the same OCaml 4.14 toolchain.
+These optimizations are part of the existing trusted extraction/runtime path;
+they preserve the checked environment and require no new checker assumption.
+`make -C pipeline test` includes cache/reference, scope/GC, compiled literal
+transformation and accepted-output replay controls.
+
+Numeral candidate discovery also uses a bounded weak cache: at most eight exact
+immutable declaration prefixes, with 2,048 constant/universe-instance entries
+per prefix. It remembers the reference candidate, including absence of a
+candidate. Temporary signatures, sibling prefixes and universe instances stay
+separate. A Rocq exactness lemma preserves the original candidate function;
+the arithmetic evaluator still checks the proposed numeral's actual type and
+conversion independently. No typing or conversion verdict is cached.
+`pipeline/numeral_candidate_tests.exe` compares the reference computation and
+exercises alias/shadowing behavior, instance and prefix eviction, and GC.
+
 ## Layout
 
 | Directory | Content |

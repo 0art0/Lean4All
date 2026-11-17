@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require TemplateDeclarationIndex TemplateLiteralIndex TemplateEnvironmentPreparationCorrect TemplateConversion TemplateStaged.
+From MetaRocq.SafeChecker Require TemplateNatArithmeticEvaluator TemplateDeclarationIndex TemplateLiteralIndex TemplateEnvironmentPreparationCorrect TemplateConversion TemplateStaged.
 From Stdlib Require Extraction.
 
 (** The selected AVL lookup is proved pointwise equal to the list reference.
@@ -33,3 +33,14 @@ Extract Constant TemplateStaged.template_share_completed_view =>
 (** [template_fresh_by_index_exact] covers duplicate and shadowed names too. *)
 Extract Constant TemplateDirectEnvCheck.direct_freshb =>
   "(fun name declarations -> match TemplateDeclarationIndex.template_shared_lookup declarations name with None -> true | Some _ -> false)".
+
+(** Resolved Lean names are immutable. Share only a key computed by the Rocq
+    reference renderer; [name_key_shared] requires that equality as a proof. *)
+From MetaRocq.Export Require LeanTranslate.
+Extract Constant LeanTranslate.name_key_shared => "Lean_name_key_cache.share".
+
+(** Numeral hints reuse only the original candidate computation, with its
+    pointwise equality proof checked before extraction. Typing and frozen
+    conversion validation remain in the arithmetic evaluator. *)
+Extract Constant TemplateNatArithmeticEvaluator.arithmetic_size_candidate_shared =>
+  "Numeral_candidate_cache.share".

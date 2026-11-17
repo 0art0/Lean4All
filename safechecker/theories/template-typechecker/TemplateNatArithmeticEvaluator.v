@@ -149,7 +149,7 @@ Definition arithmetic_byte_constant_value declarations key :=
    | _ => None end
  | _ => None end.
 
-Definition arithmetic_size_candidate declarations raw :=
+Definition arithmetic_size_candidate_reference declarations raw :=
  match arithmetic_byte_constant raw with
  | Some key => arithmetic_byte_constant_value declarations key
  | None => match raw with
@@ -166,6 +166,22 @@ Definition arithmetic_size_candidate declarations raw :=
      | _, _ => None end
    | _ => None end
  | _ => None end end.
+
+(** Share only an observation of this exact reference function. Runtime keys
+    include the immutable declaration prefix and the constant's instance.
+    This proposes a value, never the typing/conversion certificate. *)
+Definition arithmetic_size_candidate_shared
+  (declarations : Ast.Env.global_declarations) (raw : Ast.term)
+  (compute : unit -> option (inductive * NatLit.natlit))
+  (_ : forall u, compute u = arithmetic_size_candidate_reference declarations raw) :=
+  compute tt.
+Definition arithmetic_size_candidate declarations raw :=
+  arithmetic_size_candidate_shared declarations raw
+    (fun _ => arithmetic_size_candidate_reference declarations raw) (fun _ => eq_refl).
+Lemma arithmetic_size_candidate_exact declarations raw :
+  arithmetic_size_candidate declarations raw =
+  arithmetic_size_candidate_reference declarations raw.
+Proof. reflexivity. Qed.
 
 (** Projection candidates are independently checked as Nat and against the
     proposed literal. In particular, the character constructor name is advisory. *)
