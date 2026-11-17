@@ -82,7 +82,7 @@ runtime_tests.exe: _build/.stamp runtime_tests.ml
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
 
-DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo
+DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline DeclarationIndexExtract.v
 
 extracted_natlit/.stamp: NatLitNative.v NatLitExtract.vo Makefile ../Makefile.conf

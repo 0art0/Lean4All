@@ -19,8 +19,41 @@ let same left right = match left, right with
 let compare label env query =
   require label (same
     (TemplateDeclarationIndex.template_shared_lookup env query)
+    (TemplateDeclarationIndex.template_lookup_list env query));
+  require (label ^ " / literal metadata") (same
+    (TemplateNatRegistration.literal_lookup env query)
     (TemplateDeclarationIndex.template_lookup_list env query))
 let () =
+  (* Imported identifiers are assembled as ropes with long shared prefixes.
+     Bounded polymorphic hashing can stop before reaching their suffixes. *)
+  let rope text =
+    let result = ref Byte_string.empty in
+    for i = String.length text - 1 downto 0 do
+      result := Byte_string.cons (text.[i], !result)
+    done;
+    !result in
+  let prefix = rope "[\"Shared\",\"Long\",\"Imported\",\"Declaration\",\"Prefix\"," in
+  let module_path = MPfile [rope "LeanDirect"; rope "0"] in
+  let hashes = Hashtbl.create 1024 in
+  for i = 0 to 999 do
+    let label = Byte_string.append prefix (rope (string_of_int i ^ "]@0")) in
+    let name = module_path, label in
+    Hashtbl.replace hashes (Declaration_index_cache.hash_name name) ();
+    compare "shared-prefix rope identifier" [name, declaration i] name;
+    require "name hashing independent of rope representation"
+      (Declaration_index_cache.hash_name name =
+       Declaration_index_cache.hash_name
+         (module_path, Byte_string.of_string (Byte_string.to_string label)))
+  done;
+  require "identifier hash distribution" (Hashtbl.length hashes > 900);
+  Hashtbl.clear hashes;
+  for i = 0 to 999 do
+    let path = MPdot (module_path, Byte_string.append prefix (rope (string_of_int i))) in
+    let name = path, rope "same_label" in
+    Hashtbl.replace hashes (Declaration_index_cache.hash_name name) ();
+    compare "shared-prefix module path" [name, declaration i] name
+  done;
+  require "module-path hash distribution" (Hashtbl.length hashes > 900);
   compare "empty" [] (key 0);
   let versions = ref [[]] in
   let env = ref [] in

@@ -852,8 +852,17 @@ indexed function and shares its computed index for each physically identical,
 immutable environment list. The small OCaml sharing layer uses weak keys; it
 neither constructs declarations nor identifies environments by rendered names.
 Distinct branches and changed declarations therefore get distinct indexes.
+Literal metadata lookup also uses that index. A separate Rocq equivalence
+proof covers its original list traversal, which compared names in the reverse
+order; the extraction specialization retains every metadata and typing check.
+Cache buckets hash the complete logical kernel-name bytes, including the
+module path, rather than a bounded portion of a name's rope representation.
+A weak one-entry front cache avoids rendering the same name on repeated
+queries. Neither hash equality nor this front cache replaces physical
+environment identity.
 
 `declaration_index_tests.exe` compares the extracted index with the independent
 list lookup over persistent prefixes, shadowing, sibling environments, misses,
-module-qualified names and garbage collection. It is included in `make -C
+module-qualified names, long shared-prefix rope names, hash distribution and
+garbage collection. It is included in `make -C
 pipeline test`.
