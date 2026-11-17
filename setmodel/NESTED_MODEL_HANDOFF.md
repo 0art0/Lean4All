@@ -1,5 +1,114 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 49, 2026-11-17: route G is COMPLETE in the live gate. The eighteenth switch `mvp_gx`, the compiler arms, the gate arms, the consumers, the arm pair `fplitbderg/frlitbderg`, the freeze and the tests are built, proved and committed; with the variant D certificate the live gate text ACCEPTS keys 1 and 3 (`sigT`) of the real block `PCUICTyping.typing` (container check true, all eight parts), and the six keys accepted in run 48 stay accepted. The block as a whole is still refused: four cap conjuncts are false through the out-of-scope keys and `type_Conv` field 8. Two things were needed beyond the run 48 resume point: the shared compiler pieces had to read the inner keys once (the key table did not finish in 900 s otherwise), and the lambda lift-source scan had to go through lifts. Open: the unshared readers of `NestedMvpTarget.v` are slower on the real block (cap gate 369 s, was 231 s; g arm > 900 s, was 580 s), the scan fix has no in-tree regression test, the superset lemma of the new pair is not proved (the pair is appended last).)**
+
+Branch `setmodel-m6`, commits `de3a77b8c`, `91ad5af84`, `5ef8302a3`, `bb3a028a6`, `5bf67daeb` and the docs commit carrying this block, on top of `ed28fdc69`; not pushed. Public statements of `NestedEnvConsistency.v` unchanged, no new hypothesis, nothing depends on `DeepNormalizationIn` / `DeepTypeCtorInjStatement`, no `Admitted`/`Axiom`/`Parameter`/fuel added; `Print Assumptions` of the 17 public theorems byte-identical to the run 30 reference after each source commit (`r49/pa.sh` prints `PA_IDENTICAL`). ONE new flag (`mvp_gx`). `NestedEnvConsistency.v`, `ModelNestedEnvTests.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v` untouched. Scratch: `<scratch>/r49/` (`NOTES.md` STATE updates 1-42, `BRIEF.md`, `mk.sh`, `run.sh`, `tm.sh`, `pa.sh`, `ct.sh`, edit scripts `edit/`, real-block probes `rm/` with header `rm/H0.txt`, profile probes `rp/`, `rq/`).
+
+#### What was built (run 49)
+
+* **Switch (`de3a77b8c`, `NestedMvpIContainer.v`).** Eighteenth field `mvp_gx` of `mvp_hxf`, false in every earlier record, setter `mvp_gx_set`, live record `mvp_hkcusxwnoplcitbderg_on := mvp_gx_set true mvp_hkcusxwnoplcitbder_on`. Derived switch `mvp_gsw := if mvp_lsw then mvp_gx else false` (`mvp_gsw_lsw`, `mvp_gsw_off`).
+* **Recognisers (`de3a77b8c`, `91ad5af84`).** Flag-free `mvp_lam_up_inner_u Σ kn (tLambda _ _ _ A _ t) := no_ind_occ kn A && closedn 0 A && mvp_up_inner_u Σ kn t` ("lambda over a lift chain over an inner occurrence"). It is HEREDITARY: the inner-occurrence dispatcher is three-way, `mvp_inner_occ_c b g Σ kn a := if g then (if mvp_inner_occ_u .. then true else mvp_inner_occ_g ..) else mvp_inner_occ_b b ..`, with `mvp_inner_occ_g` accepting key arguments that are opaque, a key, a lifted inner occurrence, or a lambda over a lifted inner occurrence (`mvp_keys_ug`, `mvp_key_args_ok_ug`; off-equations `mvp_key_args_ok_gx_off`, `mvp_inner_occ_h_goff`, `mvp_sw_gsw_off`, the `_hx_off/_hx_on/_hkx_on/_hkcx_on` families). This is "Option A" of the run notes: without it the outer `prod` of the real fields is not an inner occurrence any more once its `sigT` argument carries the lambda over a lift.
+* **Compiler (`de3a77b8c`, `NestedMvpCompile.v`), every arm behind `mvp_gsw` passed as an explicit `if`.** Occurrence tests `mvp_upl_occ_h`, `mvp_lamup_occ_h`, `mvp_up_occ_h` (with `_off`, `_inv`, `_occ`, `_x`, `_not_key`, split/join lemmas); `mvp_inner_view` arm (`Some (1, mvp_strip_up b)`); the inlined arms of `mvp_occ_k`, `mvp_visit`, `mvp_visit_arg` (`mvp_occ_k_go1`, `mvp_visit_go1`), guarded by `mvp_lam_capb (S q) (mvp_strip_up b)` (the lambda variable is not a capture unless `mvp_cx`); `mvp_inner_caps` arm (`mvp_cap_binders_lam`); `mvp_rewrap_1_lamup`. Lift re-sourcing under the lambda: `mvp_lcs gl lc q t x` falls back on the new `mvp_lcl` when run 41's `mvp_lc_sort` finds nothing and `gl` holds; `mvp_lcl` re-sources the innermost lift of `λ. Up-chain(copy ref)` at the copy sort computed by `mvp_lg_sort` (capture telescope from `mvp_lg_tc`, located by the scan `mvp_lsrc_in_l`); lemmas `mvp_lcs_off`, `mvp_lcs_goff`, `mvp_lcl_off`, `mvp_lcs_nolamup`, `mvp_lcs_noup`, `mvp_noup_lcl`, `mvp_noup_lcs`, `mvp_lcs_up`, `mvp_lcs_lamup`, `mvp_lcs_lamup_up`, `mvp_lcs_occ`, `mvp_lcs_lam`, `mvp_lcs_closed`, `mvp_strip_up_lcs`.
+* **Gate arms (`5ef8302a3`, `NestedMvpTarget.v`).** The two run 48 definitions moved in from `NestedMvpLamUp.v` (file deleted, `_RocqProject.in` updated). `mvp_arg_capb` gets the LAST arm `if mvp_gx then mvp_lamupc_arg_mb caps ui a p else false` (`mvp_arg_capb_orb`; `mvp_lamupc_arg_mb_inv`, `mvp_lamupc_arg_mb_none`, `mvp_upc_chain`); `mvp_beta_alt` gets `if mvp_gx then mvp_beta_lcupb .. else false` (`mvp_beta_alt_orb`, `mvp_beta_alt_gx_off`, `mvp_beta_lcupb_inv/_off/_nosrc`); shared-target twins `mvp_lamupc_arg_mb_mt`, `mvp_beta_lcupb_mt` with `_mt_eq`. Additive widening with explicit lazy `if`; with the switch off the text is the old one (equations, never conversion).
+* **Consumers (`5ef8302a3`).** `NestedMvpCtorTyping.v`: cases `copy_arg_tgt_lamupc` and `copy_beta_lcup_typed_w` in the dispatcher and field typing lemmas. `ModelNestedTauSource.v`: `tau_arg_of_capb` gets the new disjunct (`tau_lamn_of_lamupc`), new `tau_free_lam_strip_copy`, `tau_hole_subst_not_lamup`, `tau_capb_lamup_only`, `tau_inner_caps_sub_lamup`, `tau_interp_lcs`; case 4 of `tau_inner_copy_ref` and `tau_inner_arg` proved with NO statement change; the temporary class `mvp_gx_off` and `tau_lamup_off` of the staged commit 1 are deleted. Mono files (`Bx`, `Dx`, `Ex`, `Ox`, `Rx`, `Tx`): equations `mvp_lamupc_arg_mb_<x>`, helpers `mvp_if_ff`, `mvp_last_mono`.
+* **Arm pair, pretest, freeze (`5ef8302a3`, `ModelNestedEnv.v`).** `mvp_nested_fplitbderg_okb` (+`_okb_h`, `genv_fplitbderg_step`) and `mvp_nested_frlitbderg_okb` (+`_okb_g`, `genv_frlitbderg_step`) at the record `mvp_hkcusxwnoplcitbderg_on`, APPENDED LAST (after `frlc`) and guarded by the syntactic pretest `mvp_gx_preb rest md := if is_nil ncs then mvp_has_lamup_ind md else mvp_s2_preb rest md`. Previous gate frozen as `mvp_env_okb_n_r49a` / `genv_checked_n_r49a`; `mvp_env_okb_n_r49a_of_r47a`, `mvp_env_okb_n_of_r49a` (everything the frozen gate accepts the live gate accepts), `genv_checked_n_r49a_eq` (same model on those inputs).
+* **Tests (`5ef8302a3`, new `theories/ModelNestedGxTests.v`, 8.5 s).** `r49_lam_up_copy`: `sg2 nat (λ _ : nat. Up_{Type1,Type2}(ubox U))` accepted by the live gate and refused by the frozen one; four neighbours refused by both (N1 lift over a non-copy reference, N2 two binders, N3 `tUpA` over the lambda, N4 wrong chain source).
+* **Shared compiler pieces read the inner keys once (`bb3a028a6`, `NestedMvpShare.v`, `NestedMvpShareChecks.v`).** Measured cause: `mvp_arg_c` mentions `mvp_inner_keys` twice, so under `vm_compute` every key argument with an inner view re-traverses the block; harmless while the real block had ONE inner key (about 0 s), fatal with the 11 inner keys the new recogniser finds (1.6 s per traversal: `mvp_keys` 32 s, each `mvp_key_caps` about 32 s, `mvp_share` > 900 s). New `Section Keyed (K)`: `mvp_occurrence_k`, `mvp_field_keys_k`, `mvp_keys_k`, `mvp_fields_caps_k`, `mvp_inner_caps_k`, `mvp_key_caps_k`, `mvp_caps_tbl_k` (the compiler's text with `mvp_arg_k K` in place of `mvp_arg_c`) and equations `*_k_eq` at `K := mvp_inner_keys`; `mvp_share` computes `ik` once (new record field `msh_ik`, lemma `mvp_share_ik`). Pure speed-up: `mvp_share_keys/_tbl/_caps/_origs/_cps/_mt/_caps_okb` are re-proved and the two `_sh_eq` consumers of `ModelNestedEnv.v` are unchanged. Real block: `mvp_keys_k` 3.3 s, `mvp_share` 50.9 s.
+* **Scan through lifts (`5bf67daeb`, `NestedMvpCompile.v`).** `mvp_lsrc_in_l` gets the arm `tUp _ _ b => mvp_lsrc_in_l t b`. On the real block the `sigT` occurrence carrying the lambda is itself a LIFTED argument of `prod` (`prod Up(Up(unit)) Up(sigT t (λ t. Up(prod ..)))`); the scan went through `tInd` arguments only, so the lift under the lambda kept the sort of the source `prod` instead of the capture-lifted copy sort and the gate refused keys 1 and 3 by exactly one conjunct (`bd.(ind_sort) == c` in `mvp_lamccopyref_arg_mb`, probe `rm/ZD1`). The scan only chooses a sort; the gate checks the compiled text whatever it is, and no proof looks inside the scan. Same commit: hand-written `tau_dargs_ind` / `tau_dargs_sind` in `ModelNestedTauSource.v` (the automatic schemes of that pre-existing inductive cost about 0.8 s each).
+
+#### Restrictions of what was built
+
+* Key-argument class (`mvp_lamupc_arg_mb`): ONE lambda binder; the lift chain directly under the lambda, non-empty, every step accepted by the lift oracle with universe-closed sorts admitted by `mvp_levels` (the class fires only in the `Some (mvp_levels md cmd)` pass, `mvp_lamupc_arg_mb_none`); the parameter type literally `Π _ : A. Type b` with the same domain `A`; `A` closed, universe-closed, universe-free (`mvp_ufreeb`), lift-free and checked in the EMPTY context by `mvp_check`; the body a copy reference of the target whose copy sort equals the innermost lift source; index arguments capture variables or the lambda variable. A lifted domain (`λ _ : Up nat. ..`) is refused (first version of the test).
+* Compiler recogniser: the lambda domain has no occurrence of the block and is closed; the lambda variable may not be captured unless `mvp_cx`.
+* `mvp_beta_lcupb`: only an application at top level of the field, only at `mvp_cx` (as in run 48).
+* Lift re-sourcing under the lambda: the scan finds the lambda only as an argument of an occurrence reachable from the field through `tInd` arguments and lifts; elsewhere the lift keeps its source sort and the gate refuses.
+* NEW restriction, documented: the pair `fplitbderg/frlitbderg` is tried only if the pretest `mvp_gx_preb` holds (empty certificate table: the block has a lambda whose body is a lift, or a `let` whose value has a lift; with certificates: `mvp_s2_preb`). That the pretest refuses nothing the arm would accept is READ OFF THE CODE, NOT PROVED.
+* The superset lemma "old pair accepted implies new pair accepted" is NOT proved and is not provable by the mono technique (the switch changes compiled text on accepted inputs; same obstacle as the unproved `lx` lemma of run 44). Hence the pair is appended last instead of replacing `fplitbder/frlitbder`, and no `GxMono` file exists. Nothing accepted before is refused: every earlier arm is tried first with its old text, `mvp_env_okb_n_of_r49a`.
+
+#### Real block (accept-all lift oracle; probes `<scratch>/r49/rm/`, header `H0.txt` = variant D generator at the record `mvp_hkcusxwnoplcitbderg_on`; tree `5bf67daeb`)
+
+* Certificate: variant D unchanged from the run 48 resume point (`nc_seq (nc_upinda true [false;true]) (nc_up (nc_ind 1 eta_chain))`, no inner push). The certified pass accepts every field (`gfail = []`). No other variant was needed: the question "does variant D break accepted keys" is answered NO (below).
+* The compiler now reads `λ t. Up(prod ..)`: 11 inner keys (run 48: 1), 21 keys (old generator: 15), 1 original, 21 copies.
+* **Key table (`ZKP`, `ZKT2`; container check `mvp_container_capb_sh`, eight parts at `Some levels`):**
+
+| key | container | caps | container check | refused by |
+|---|---|---|---|---|
+| 0 | `prod` | 6 | TRUE | |
+| 1 | `sigT` | 5 | **TRUE** (run 48: refused, arg 1) | |
+| 2 | `prod` | 7 | TRUE | |
+| 3 | `sigT` | 6 | **TRUE** (run 48: refused, arg 1) | |
+| 4 | `prod` | 0 | false | args 0, 1 (new inner key) |
+| 5 | `sigT` | 0 | false | arg 1 `λ t. [target ..]` (no lift), β (new inner key) |
+| 6 | `prod` | 3 | false | arg 1 `[target ..]` (new inner key) |
+| 7 | `prod` | 0 | false | args 0, 1 (new inner key) |
+| 8 | `sigT` | 0 | false | arg 1 (no lift), β (new inner key) |
+| 9 | `prod` | 4 | false | args 0, 1 (new inner key) |
+| 10 | `prod` | 3 | TRUE | |
+| 11 | `All_local_env` | 1 | false | arg 0, lead conversion, copy order (run 48 key 5) |
+| 12 | `prod` | 5 | TRUE | |
+| 13 | `prod` | 6 | TRUE | |
+| 14 | `ctx_inst` | 2 | TRUE | |
+| 15 | `case_side_conditions` | 8 | false | arg 1 (run 48 key 9) |
+| 16 | `case_branch_typing` | 8 | false | args 1, 2 (run 48 key 10) |
+| 17 | `All` | 2 | false | arg 1, β (run 48 key 11) |
+| 18 | `All` | 3 | false | arg 1, β (run 48 key 12) |
+| 19 | `All` | 2 | false | arg 1, β (run 48 key 13) |
+| 20 | `primitive_typing_hyps` | 2 | false | β parts only, arguments accepted (run 48 key 14, late field) |
+
+  Accepted: 8 of 21 (run 48: 6 of 15): the five `prod` keys and `ctx_inst` of run 48, plus the two `sigT` keys. The correspondence with the run 48 numbering is read off container names and order, not checked copy by copy. Keys 4-9 are NEW keys, all refused: they are the inner occurrences under the lambda of the `All` keys 17/18 (`λ def. Up(Up(prod Up(..) (sigT t (λ t. prod _ _))))`), which the hereditary recogniser now reads; the keys they belong to were refused in run 48 as well, so no accepted key became refused. `ZKT` (the run 48 table probe) is misleading for dependent parameters (it prints the raw parameter declaration); `ZKT2` instantiates it.
+* Keys 1 and 3 in detail (`ZD1`, `ZKB`): argument 1 `λ t. Up([target #7..#0])` (key 3: `#8..#0`) against `Π t. Type`; every part of `mvp_lamupc_arg_mb_mt` true; β field `existT` 1 `(λ t. Up([target ..])) @ #0` accepted through the new `mvp_beta_alt_mt` arm (`alt`, `fieldb`, `fieldb_w` true); copies 1 and 3 valid (`ZV`).
+* **Old keys 11/12/13 (now 17/18/19), argument 1.** 17 and 18, `λ (def ..). Up(Up([target ..]))`: IN the compiler class (that is why keys 4-9 exist), NOT in the gate class: the parameter type is `Π Up(def ..). Type` while the lambda domain is `def ..` (four literal equalities fail), the domain is neither universe-free nor accepted by `mvp_check`, one index check fails, and their inner keys 4-9 are refused. 19, `λ fix_obligation. [target ..]`: no lift, not in the class.
+* **Cap conjuncts (ten; four false, as in run 48):** shape, block, parameters true; `mvp_deps_capb` true; `mvp_copy_sorts_okb` true; `mvp_indexed_capb` true; `mvp_fields_okb` FALSE (only `type_Conv` field 8, `ZI`); `mvp_copies_validb` FALSE (`ZV`: capture table, recursion check, capture closure true; a constructor of copies 4, 5, 6, 7, 8, 9, 11, 15, 16, 20 is not valid; copies 0-3, 10, 12-14, 17-19 valid); `mvp_order_capb` FALSE (`ZO5t`: `mvp_late_okb` false, `mvp_containers_orderb` false through key 11 only, lead conversion true at the late oracle); `mvp_copy_capb` FALSE (the thirteen keys above; `mvp_copies_recb`, `mvp_caps_closedb` true). `ZL9` is `[]`.
+* Transaction times, run 49 / run 48 (s, net of the 13.6 s header): fields 13.6 / 13.44; copies_valid 66.5 / 160.6; order 111.6 / 34.95; copy_cap 108.6 / 169.9; indexed 13.9 / 13.62; deps 94.8 / 19.5; copy sorts 31.6 / 6.5; share 50.9 (not a separate probe in run 48); cap gate 368.7 / 231.3; h arm (`fplitbderg`) 81.0 / 79.97; g arm (`frlitbderg`) no result (the probe hits the 900 s wall limit twice, in the batch and alone) / 580.1; key table 98.0 (`ZKT2`; `ZKT` 74.4) / 160.2; `ZKB` 65.3 / 155.4; `ZKP` 91.9 / 173.5. The shared conjuncts are faster than in run 48; `mvp_order_capb`, `mvp_deps_capb`, `mvp_copy_sorts_okb` and the cap gate are SLOWER: every unshared reader of `NestedMvpTarget.v` that calls `mvp_keys` / `mvp_occurrence` / `mvp_key_caps` still pays one block traversal per key argument (about 32 s per pass, `ZO5t`). This cost exists only where the new recogniser finds many inner keys; no test file changed speed.
+
+#### Timings (s, file alone unless noted)
+
+| file | run 48 | run 49 |
+|---|---|---|
+| ModelNestedEnvTests (untouched) | 113.7 | 107.9 |
+| NestedMvpElabTests | 66.5 | 65.9 |
+| NestedMvpReannotTests | 48.4 | 48.5 |
+| NestedMvpTarget | 33.6 | 34.5 |
+| ModelNestedUxTests | 30.4 | 29.7 |
+| NestedMvpCtorTyping | 24.1 | 24.1 |
+| ModelNestedEnv | 20.9 | 17.4 |
+| ModelNestedCvTests | 18.4 | 18.6 |
+| ModelNestedPassTests | 16.9 | 17.2 |
+| ModelNestedTauSource | 16.7 | 17.8 (+6.6%) |
+| ModelNestedZetaTests | 11.5 | 11.5 |
+| NestedMvpCompile | 11.4 | 12.2 to 12.4 (+7 to +9%) |
+| ModelNestedRxTests | 10.0 | 9.8 |
+| ModelNestedExTests | 9.3 | 9.0 |
+| NestedMvpOxMono | 5.7 | 5.9 to 6.0 (+3.5 to +5%) |
+| NestedMvpNorm | 4.7 | 4.6 |
+| NestedMvpConvD | 4.4 | 4.3 |
+| NestedMvpDxMono | 4.0 | 4.0 |
+| ModelNestedUpIndATests | 4.0 | 3.8 |
+| NestedMvpRxMono | 3.9 | 3.9 |
+| NestedMvpExMono | 3.8 | 3.9 |
+| NestedMvpUpIndA | 3.6 | 3.5 |
+| NestedMvpShare | 3.2 | 3.3 |
+| NestedMvpShareChecks | - | 4.0 |
+| NestedMvpTxMono | - | 4.1 |
+| NestedMvpBxMono | - | 3.9 |
+| NestedMvpLamUp | 4.1 | deleted (moved into NestedMvpTarget) |
+| ModelNestedGxTests (new) | - | 8.5 |
+
+Every file is within the 10% limit and the three named limits hold (`ModelNestedEnv` < 21.9, `NestedMvpCompile` < 12.5, `NestedMvpTarget` < 36.5); three files are above the 3% aim (`NestedMvpCompile`, `ModelNestedTauSource`, `NestedMvpOxMono`). `NestedMvpCompile`, `NestedMvpTarget`, `ModelNestedTauSource`, `ModelNestedEnv`, `NestedMvpOxMono`, `NestedMvpCtorTyping`, `NestedMvpShare`, `ModelNestedGxTests`, `ModelNestedUxTests`, `NestedMvpElabTests`, `ModelNestedEnvTests` were timed on the final sources; the other rows were timed after `5ef8302a3` and their sources did not change afterwards, though two files they load did (`NestedMvpCompile.v`, `NestedMvpShare.v`). Full build (`-j 12`) green at each commit.
+
+#### Exact resume point
+
+1. **Speed of the unshared readers (real block only).** `mvp_order_capb`, `mvp_deps_capb`, `mvp_copy_sorts_okb` and the other definitions of `NestedMvpTarget.v` that call `mvp_keys`, `mvp_occurrence` or `mvp_key_caps` directly (`mvp_fixedb`, `mvp_late_fields*`, `mvp_depsgb`, `mvp_deps_oldb`, `mvp_occ_sorts_okb`, `mvp_orig_leads*`, `mvp_containers_orderb`, `mvp_containers_rec_orderb`, `mvp_containers_direct_okb`, `mvp_fields_caps_closedb`) recompute `mvp_inner_keys` per key argument. Move the `Section Keyed` definitions of `NestedMvpShare.v` below the compiler (or into it), give each reader a `_k` twin with its `*_k_eq` equation, and let the `_sh` conjuncts of `NestedMvpShareChecks.v` read `sh.(msh_ik)`. Values are equal by the equations, so no statement changes; expected effect: cap gate back near 230 s and the g arm measurable again. Not started.
+2. **Regression test for the scan fix.** No in-tree test separates `5bf67daeb` from `bb3a028a6`: `ModelNestedGxTests.v` has no capture and its container is not under a lift. A separating block needs a parameter captured by the copy (so that the copy sort differs from the source sort) and the container with the lambda as a lifted argument of an outer container. The fix is verified on the real block only (`ZD1`, `ZKP`).
+3. **Superset lemma of the new pair** (to replace `fplitbder/frlitbder` instead of appending): needs a statement about compiled text under the switch on inputs without the new shape, not a mono lemma. And a proof that `mvp_gx_preb` refuses nothing the arm accepts.
+4. Remaining refusals of the real block, all outside run 49: `type_Conv` field 8; key 11 `All_local_env` (run 47 item 2) and with it keys 15/16; keys 17/18 (`All` over `λ def. Up(Up(prod ..))`: domain under a lift in the parameter type, then the inner keys 4-9, whose inner `sigT` argument has no lift because the generator certifies only the four top-level `sigT` fields); key 19; key 20 (late field 4).
+
+#### Decisions needed
+
+* Accept the pair appended last with an unproved pretest (documented restriction), or ask for the superset lemma first.
+* Accept `NestedMvpCompile` +7 to +9% and `ModelNestedTauSource` +6.6% (inside the 10% limit, above the 3% aim), or ask for a split of `NestedMvpCompile.v`.
+* Item 1 of the resume point touches the text of gate conjuncts (through proved equations): confirm it is wanted before key 5.
+
 **RESUME HERE (run 48, 2026-11-16: route G, the arity-lift class for keys 1/3 (`sigT`), is PARTLY built. Committed and proved: (1) the normaliser step, `c8e92c918`; (2) every flag-free layer of the key-argument class, `65d50b38f`, `246340ea9`, `db5058a34`: argument reader, β-field check, constructor typing, τ. NOT built: the compiler arm, the eighteenth switch, the dispatcher/gate arms and the freeze; they must come as ONE step (see "Exact resume point"). The live gate text is unchanged, so on the real block keys 1 and 3 are still refused; a probe that emulates the missing compiler arm by hand shows every conjunct of keys 1 and 3 true with the new checks. Keys 9 and 10 are NOT served by this class nor by the class of the run 48 brief (their `tUpA` belongs to key 5's family).)**
 
 Branch `setmodel-m6`, commits `c8e92c918`, `65d50b38f`, `246340ea9`, `db5058a34` and the docs commit carrying this block, on top of `29a9050dc`; not pushed. Public statements of `NestedEnvConsistency.v` unchanged, no new hypothesis, nothing depends on `DeepNormalizationIn` / `DeepTypeCtorInjStatement`, no `Admitted`/`Axiom`/`Parameter`/fuel added; `Print Assumptions` of the 17 public theorems byte-identical to the run 30 reference after each source commit (`r48/pa.sh`). No flag, no freeze, no gate arm was added (the class is not complete: brief rule "no flag/freeze for a half-built class"); `NestedEnvConsistency.v`, `ModelNestedEnvTests.v`, `NestedMvpNormPass.v` untouched. Scratch: `<scratch>/r48/` (`NOTES.md` Sessions 1-9, `BRIEF.md`, `run.sh`, `mk.sh`, `tm.sh`, `pa.sh`, `rm.sh`, probes `rmf/`, re-measure `rm47/`).

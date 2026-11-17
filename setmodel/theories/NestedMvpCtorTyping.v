@@ -22,7 +22,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
-  NestedMvpXOracle NestedMvpXOracleTyp NestedMvpLamUp.
+  NestedMvpXOracle NestedMvpXOracleTyp.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.
@@ -1591,10 +1591,12 @@ Proof.
   - destruct hs as (ind & u & args & a & n & -> & _ & ha & hv & ->).
     destruct (PCUICAlphaAdmissible.inversion_tInd hty) as [mdecl [idecl [_ [_ [_ hsp]]]]].
     destruct (ctx_inst_in_typed _ _ _ _ _ hsp (mvp_in_firstn _ _ _ ha)) as [T0 [h0]].
-    destruct (mvp_inner_view_inv _ _ _ _ _ _ hv) as [(_ & e & _)|[(_ & _ & _ & na & sA & sS & A & B & e)|(_ & e & _)]]; subst.
+    destruct (mvp_inner_view_inv _ _ _ _ _ _ hv) as [(_ & e & _)|[(_ & _ & _ & na & sA & sS & A & B & e)|[(_ & e & _)|(_ & _ & _ & na & sA & sS & A & B & b & e & e')]]]; subst.
     + exact (IH _ _ h0).
     + destruct (mvp_lambda_body_typed _ _ _ _ h0 _ _ _ _ _ _ eq_refl) as [B' hlb]. exact (IH _ _ hlb).
     + destruct (mvp_strip_up_typed _ _ _ _ h0) as [T' h']. exact (IH _ _ h').
+    + destruct (mvp_lambda_body_typed _ _ _ _ h0 _ _ _ _ _ _ eq_refl) as [B' hlb].
+      destruct (mvp_strip_up_typed _ _ _ _ hlb) as [T' h']. exact (IH _ _ h').
 Qed.
 
 (** G2: the universe instance of a key is consistent: it is the instance of
@@ -2920,9 +2922,10 @@ Proof.
 Qed.
 
 (** Run 48 (route G): the β-reduct of a field accepted by
-    [mvp_beta_lcupb] (NestedMvpLamUp.v) types at the source of the
+    [mvp_beta_lcupb] (NestedMvpTarget.v) types at the source of the
     innermost lift of the lambda body, in the form the field typing below
-    expects for a lifted β-field.  Not yet read by [mvp_beta_alt]. *)
+    expects for a lifted β-field.  Read by [mvp_beta_alt] behind
+    [mvp_gx] (run 49). *)
 Lemma copy_beta_lcup_typed_w {aok : term -> bool} (wfΣt : wf Σt.1) X Ξ doms s0 t' :
   mvp_beta_lcupb ue D target md kn caps #|Ξ| X s0 = true ->
   mvp_beta_okb aok (mvp_beta_xokw ue D doms X) doms X = true ->
@@ -3164,7 +3167,7 @@ Proof.
 Qed.
 
 (** Run 48 (route G): a lambda over a lifted reference to an indexed copy
-    ([mvp_lamupc_arg_mb] of NestedMvpLamUp.v).  The stripped reference
+    ([mvp_lamupc_arg_mb] of NestedMvpTarget.v).  The stripped reference
     types under the binder at the innermost lift source, the sort of the
     copy, as in [copy_arg_tgt_r14_g]; the lift chain then types by
     [copy_upc_typed] at the codomain sort of the lambda.  Not yet read by
@@ -3378,8 +3381,11 @@ Proof.
            ++ (* Run 35 (N3): the open arm at the lift-aware inference *)
               intros _. move: ho => /andP [_ ho]. exact (copy_arg_tgt_open_i wfΣt _ mvp_px_ok a p ho).
            ++ (* Run 43: the telescope check with telescopes at the
-                 conversion-aware inference *)
-              cbn [orb]. move=> /andP [_ hs'].
+                 conversion-aware inference; run 49 (route G): a lambda
+                 over a lifted copy reference, behind [mvp_gx] *)
+              cbn [orb]. intros hs'. apply Bool.orb_true_elim in hs'. destruct hs' as [hs'|hg]; cycle 1.
+              { move: hg => /andP [_ hg]. exact (copy_arg_tgt_lamupc wfΣt a p hp hg). }
+              move: hs' => /andP [_ hs'].
               destruct (mvp_clamn_arg_db_inv _ _ _ _ _ _ _ _ _ _ hs') as [hs''|[_ ho']].
               { apply mvp_clamn_arg_ibP in hs''.
                 destruct (copy_clamn_src [] a _ hs'' copy_params_caps_wf0 copy_caps_src) as (e & hcl & ht & _).
@@ -4261,7 +4267,17 @@ Proof.
             exact (leq_relevance_eq (mvp_up_chain_leq _ (mvp_up_sound_ext Σ hup) _ _
               (mvp_beta_alt_up ue D target md kn caps k cmd #|Ξ1| X _ b0 hr esrc))). }
           split; [|exact hrel0].
-          rewrite /mvp_beta_alt in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
+          rewrite mvp_beta_alt_orb in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
+          { (* run 49 (route G): the lifted local-index alternative, typed
+               at the source of the innermost lift *)
+            move: hr => /andP [_ hrd].
+            change (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) with X in hrd.
+            have eq1 : #|Ξc| = #|Ξ1| by move: hlc; rewrite length_app copy_caps_len; lia.
+            rewrite -eq1 in hrd.
+            have efl : #|mvp_beta_fdl target k 0 Ξ1 []| = #|Ξc| by rewrite mvp_beta_fdl_length eq1 /=; lia.
+            exact (copy_beta_lcup_typed_w wfΣt X Ξc _ _ t' hrd hokb eb
+              (copy_beta_fdoms_inv Ξc _ efl hw hinv3) hw). }
+          apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
           { (* run 27 (C3): indices at earlier fields with closed domain *)
             move: hr; rewrite /mvp_beta_lccopyb => /andP [/andP [_ hns] hrd].
             have esrc : mvp_beta_src target X = None by move: hns; rewrite /X; destruct (mvp_beta_src target _).

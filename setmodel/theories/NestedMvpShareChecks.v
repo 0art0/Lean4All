@@ -83,7 +83,7 @@ Qed.
 
 (** Conjunct 4. *)
 Definition mvp_copies_validb_sh Σ kn target md (sh : mvp_shared) : bool :=
-  mvp_caps_okb_sh Σ kn target md sh.(msh_tbl) &&
+  mvp_caps_okb_sh Σ kn target md sh.(msh_ik) sh.(msh_tbl) &&
   mvp_copies_validb_in kn target sh.(msh_mt) #|sh.(msh_origs)| (mvp_npars md) sh.(msh_cps).
 
 Lemma mvp_copies_validb_sh_eq Σ kn target md :

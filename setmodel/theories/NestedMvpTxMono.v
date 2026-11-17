@@ -51,21 +51,21 @@ Lemma mvp_arg_r14_capb_tx ue D target md kn caps ui a p :
 Proof.
   rewrite /mvp_arg_r14_capb /mvp_arg_r10_capb /mvp_arg_s5_capb /mvp_copyref_arg_mb /mvp_lamcopyref_arg_mb
     /mvp_ccopyref_arg_mb /mvp_lamccopyref_arg_mb.
-  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
 
 Lemma mvp_beta_alt_tx ue Σ target md kn caps k cmd :
   mvp_beta_alt (hxf := h1) ue Σ target md kn caps k cmd = mvp_beta_alt (hxf := h0) ue Σ target md kn caps k cmd.
 Proof.
-  rewrite /mvp_beta_alt /mvp_beta_alt_r26 /mvp_beta_alt_r10 /mvp_beta_copyb /mvp_beta_ccopyb /mvp_beta_lccopyb
+  rewrite /mvp_beta_alt /mvp_beta_alt_r26 /mvp_beta_alt_r10 /mvp_beta_copyb /mvp_beta_ccopyb /mvp_beta_lccopyb /mvp_beta_lcupb
     /mvp_beta_redcb /mvp_beta_redccb /mvp_beta_redlcb /mvp_beta_redlc_indb.
-  rewrite (mvp_compile_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+  rewrite (mvp_compile_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
 
 Lemma mvp_copies_recb_tx Σ kn target md :
   mvp_copies_recb (hxf := h1) Σ kn target md = mvp_copies_recb (hxf := h0) Σ kn target md.
 Proof.
-  rewrite /mvp_copies_recb (mvp_originals_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_copies_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite /mvp_copies_recb (mvp_originals_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_copies_kx h1 h0 Σ kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   reflexivity.
 Qed.
 
@@ -73,8 +73,20 @@ Lemma mvp_upcopy_arg_mb_tx ue D target md kn caps ui a p :
   mvp_upcopy_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_upcopy_arg_mb (hxf := h0) ue D target md kn caps ui a p.
 Proof.
   rewrite /mvp_upcopy_arg_mb /mvp_ccopyref_arg_mb.
-  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
+
+(** Run 49: outside this lemma the class is kept opaque for the tactic
+    engine, so that a failed conversion between the two flag records (as in
+    [try exact id]) does not unfold it down to the compiled target. *)
+#[local] Transparent mvp_lamupc_arg_mb.
+Lemma mvp_lamupc_arg_mb_tx ue D target md kn caps ui a p :
+  mvp_lamupc_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_lamupc_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_lamupc_arg_mb /mvp_lamccopyref_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+#[local] Opaque mvp_lamupc_arg_mb.
 
 Lemma mvp_arg_capb_tx ue D target md kn caps ui a p :
   mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p = true -> mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = true.
@@ -91,7 +103,9 @@ Proof.
     [reflexivity|].
   change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
   destruct (if @mvp_ox h0 then mvp_open_arg_wb ue D md (@mvp_px h0) caps ui a p else false); [reflexivity|].
-  change (@mvp_tx h0) with false. discriminate.
+  change (@mvp_tx h0) with false. change (@mvp_tx h1) with true. cbv iota.
+  change (@mvp_gx h1) with (@mvp_gx h0). rewrite mvp_lamupc_arg_mb_tx.
+  intros hg. rewrite hg. exact (mvp_if_tt _).
 Qed.
 
 (** With [ue = None] the telescope arm is contained in the first one. *)
@@ -119,6 +133,9 @@ Proof.
   change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
   destruct (if @mvp_ox h0 then mvp_open_arg_wb None D md (@mvp_px h0) caps ui a p else false); [reflexivity|].
   change (@mvp_tx h0) with false. change (@mvp_tx h1) with true. cbv iota.
+  mvp_none_false (mvp_lamupc_arg_mb_none (hxf := h1) None D target md kn caps ui a p eq_refl).
+  mvp_none_false (mvp_lamupc_arg_mb_none (hxf := h0) None D target md kn caps ui a p eq_refl).
+  rewrite !mvp_if_ff.
   rewrite (mvp_clamn_arg_db_none None D target md _ _ caps ui a p eq_refl).
   rewrite /mvp_clamn_arg_ib mvp_clamn_ib_none.
   destruct (mvp_clamn_mb None D target md caps [] a (subst_instance ui (decl_type p))) eqn:ec; [|reflexivity].
@@ -180,7 +197,7 @@ Lemma mvp_container_capb_atl_tx ue Σ kn k cmd target md :
   mvp_container_capb_atl (hxf := h1) ue Σ kn k cmd target md = true.
 Proof.
   rewrite /mvp_container_capb_atl. cbv zeta.
-  rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   rewrite mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0).
   destruct (closedu_instance 0 k.1.2); [|discriminate].
   destruct (mvp_args_capb (hxf := h0) ue Σ target md kn _ k cmd) eqn:ha; [|discriminate].
@@ -191,7 +208,7 @@ Lemma mvp_container_capb_atl_tx_none Σ kn k cmd target md :
   mvp_container_capb_atl (hxf := h1) None Σ kn k cmd target md = mvp_container_capb_atl (hxf := h0) None Σ kn k cmd target md.
 Proof.
   rewrite /mvp_container_capb_atl. cbv zeta.
-  rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   rewrite mvp_beta_alt_tx. change (@mvp_wx h1) with (@mvp_wx h0).
   rewrite mvp_args_capb_tx_none. reflexivity.
 Qed.
@@ -212,9 +229,9 @@ Lemma mvp_copy_capb_tx Σ kn target md :
   mvp_copy_capb (hxf := h0) Σ kn target md = true -> mvp_copy_capb (hxf := h1) Σ kn target md = true.
 Proof.
   rewrite /mvp_copy_capb.
-  rewrite (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   rewrite mvp_copies_recb_tx.
-  rewrite (mvp_caps_closedb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
+  rewrite (mvp_caps_closedb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl).
   move=> /andP [/andP [hk ->] ->]. rewrite andb_true_r andb_true_r.
   apply forallb_forall. intros k hin. move: (proj1 (forallb_forall _ _) hk k hin).
   destruct (mvp_container Σ k) as [cmd|]; [|exact id]. exact (mvp_container_capb_tx _ _ _ _ _ _).
@@ -222,9 +239,9 @@ Qed.
 
 Lemma mvp_s2_keys_okb_tx Σ kn target md :
   mvp_s2_keys_okb (hxf := h1) Σ kn target md = mvp_s2_keys_okb (hxf := h0) Σ kn target md.
-Proof. by rewrite (mvp_s2_keys_okb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). Qed.
+Proof. by rewrite (mvp_s2_keys_okb_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). Qed.
 
 Lemma mvp_tbl_fok_tx Σ target md kn :
   mvp_tbl_fok (hxf := h1) Σ target md kn = mvp_tbl_fok (hxf := h0) Σ target md kn.
-Proof. rewrite /mvp_tbl_fok (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
+Proof. rewrite /mvp_tbl_fok (mvp_key_caps_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl) (mvp_keys_kxr h1 h0 eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity. Qed.
 End TxMono.

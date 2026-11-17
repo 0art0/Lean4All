@@ -89,6 +89,202 @@ Proof.
   exact (h k caps e).
 Qed.
 
+(** ** Run 49: the readers of the compiler with the inner keys as an argument
+
+    [mvp_arg_c] reads [mvp_inner_keys] (a scan of the whole source block)
+    twice ([mvp_arg_c_k]), so under the call-by-value [vm_compute] every
+    [mvp_occurrence] of a field that has an inner view scans the block
+    twice.  With one inner key the scan is cheap; on the real [typing]
+    block with the lambda-over-lift key arguments of run 49 (11 inner keys)
+    it costs 1.6 s, one [mvp_occurrence] 3.3 s, one [mvp_key_caps] about
+    30 s, and the table of the captures of the 21 keys does not answer in
+    900 s.  The variants below take the inner keys [K] as an argument (they
+    are the definitions of [NestedMvpCompile.v] with [mvp_arg_k K] in place
+    of [mvp_arg_c]) and are EQUAL to them at [K := mvp_inner_keys]; the
+    compiler is not changed. *)
+Section Keyed.
+Context (K : list mvp_key).
+
+Definition mvp_occurrence_k (g q : nat) (t : term) : option (inductive * mvp_key) :=
+  if mvp_iocc Σ kn t && (g <=? q) then
+    match t with
+    | tInd ind u args =>
+      Some (ind, (ind.(inductive_mind), u,
+        map (fun a => mvp_arg_k Σ kn target md K g q (mvp_occ_captures Σ q (tInd ind u args)) a)
+          (firstn (mvp_ind_npars Σ ind args) args)))
+    | _ => None
+    end
+  else None.
+
+Fixpoint mvp_field_keys_k (g q : nat) (T : context) : list mvp_key :=
+  match T with
+  | [] => []
+  | d :: T =>
+    match mvp_occurrence_k g q d.(decl_type) with
+    | Some (_, k) => k :: mvp_field_keys_k g (S q) T
+    | None => mvp_field_keys_k g (S q) T
+    end
+  end.
+
+Definition mvp_ctor_keys_k (T : context) : list mvp_key := mvp_field_keys_k (mvp_first_occ Σ kn T) 0 T.
+
+Definition mvp_keys_k : list mvp_key :=
+  mvp_dedup (K ++ concat (map (fun b => concat (map (fun c => mvp_ctor_keys_k (List.rev c.(cstr_args)))
+    b.(ind_ctors))) md.(ind_bodies))).
+
+Fixpoint mvp_fields_caps_k (Tc : context) (g q : nat) (T : context) (k : mvp_key) : option (list nested_binder) :=
+  match T with
+  | [] => None
+  | d :: T =>
+    match mvp_occurrence_k g q d.(decl_type) with
+    | Some (_, k') =>
+      if k == k' then Some (mvp_cap_binders kn target Tc q (mvp_occ_captures Σ q d.(decl_type)))
+      else mvp_fields_caps_k Tc g (S q) T k
+    | None => mvp_fields_caps_k Tc g (S q) T k
+    end
+  end.
+
+Definition mvp_ctor_caps_k (c : constructor_body) (k : mvp_key) : option (list nested_binder) :=
+  let Tc := List.rev c.(cstr_args) in mvp_fields_caps_k Tc (mvp_first_occ Σ kn Tc) 0 Tc k.
+
+Fixpoint mvp_inner_caps_k (Tc : context) (g q : nat) (t : term) (k : mvp_key) {struct t} : option (list nested_binder) :=
+  match t with
+  | tInd ind u args =>
+    if mvp_iocc Σ kn (tInd ind u args) && (g <=? q) then
+      mvp_first_some (firstn (mvp_ind_npars Σ ind args) (map (fun a =>
+        if mvp_inner_occ_h Σ kn a then
+          match mvp_occurrence_k g q a with
+          | Some (_, k') => if k == k' then Some (mvp_cap_binders kn target Tc q (mvp_occ_captures Σ q a))
+                           else mvp_inner_caps_k Tc g q a k
+          | None => mvp_inner_caps_k Tc g q a k
+          end
+        else match a with
+          | tLambda na sA _ A _ b =>
+            if mvp_lam_inner_occ_h Σ kn a && mvp_lam_capb Σ (S q) b then
+              match mvp_occurrence_k g (S q) b with
+              | Some (_, k') =>
+                if k == k' then Some (mvp_cap_binders_lam kn target na sA A Tc (S q) (mvp_occ_captures Σ (S q) b)) else None
+              | None => None
+              end
+            else if mvp_gsw then
+              if mvp_lam_up_inner_u Σ kn a && mvp_lam_capb Σ (S q) (mvp_strip_up b) then
+                match mvp_occurrence_k g (S q) (mvp_strip_up b) with
+                | Some (_, k') =>
+                  if k == k' then
+                    Some (mvp_cap_binders_lam kn target na sA A Tc (S q) (mvp_occ_captures Σ (S q) (mvp_strip_up b)))
+                  else None
+                | None => None
+                end
+              else None
+            else None
+          | tUp _ _ _ =>
+            if mvp_lsw then
+              if mvp_inner_occ_h Σ kn (mvp_strip_up a) then
+                match mvp_occurrence_k g q (mvp_strip_up a) with
+                | Some (_, k') => if k == k' then Some (mvp_cap_binders kn target Tc q (mvp_occ_captures Σ q (mvp_strip_up a)))
+                                 else if mvp_li then mvp_inner_caps_k Tc g q (mvp_strip_up a) k else None
+                | None => if mvp_li then mvp_inner_caps_k Tc g q (mvp_strip_up a) k else None
+                end
+              else None
+            else None
+          | _ => None
+          end) args))
+    else None
+  | _ => None
+  end.
+
+Fixpoint mvp_fields_inner_caps_k (Tc : context) (g q : nat) (T : context) (k : mvp_key) : option (list nested_binder) :=
+  match T with
+  | [] => None
+  | d :: T =>
+    match mvp_inner_caps_k Tc g q d.(decl_type) k with
+    | Some caps => Some caps
+    | None => mvp_fields_inner_caps_k Tc g (S q) T k
+    end
+  end.
+
+Definition mvp_ctor_inner_caps_k (c : constructor_body) (k : mvp_key) : option (list nested_binder) :=
+  let Tc := List.rev c.(cstr_args) in mvp_fields_inner_caps_k Tc (mvp_first_occ Σ kn Tc) 0 Tc k.
+
+Definition mvp_key_caps_k (k : mvp_key) : list nested_binder :=
+  match mvp_first_some (concat (map (fun b => map (fun c => mvp_ctor_caps_k c k) b.(ind_ctors)) md.(ind_bodies))) with
+  | Some caps => caps
+  | None =>
+    match mvp_first_some (concat (map (fun b => map (fun c => mvp_ctor_inner_caps_k c k) b.(ind_ctors)) md.(ind_bodies))) with
+    | Some caps => caps
+    | None => []
+    end
+  end.
+
+Fixpoint mvp_caps_tbl_k (keys : list mvp_key) : mvp_ctab :=
+  match keys with
+  | [] => []
+  | k :: keys =>
+    match mvp_container Σ k with
+    | Some _ => (k, mvp_key_caps_k k) :: mvp_caps_tbl_k keys
+    | None => mvp_caps_tbl_k keys
+    end
+  end.
+
+End Keyed.
+
+Lemma mvp_occurrence_k_eq g q t :
+  mvp_occurrence_k (mvp_inner_keys Σ kn target md) g q t = mvp_occurrence Σ kn target md g q t.
+Proof. reflexivity. Qed.
+
+Lemma mvp_field_keys_k_eq g q T :
+  mvp_field_keys_k (mvp_inner_keys Σ kn target md) g q T = mvp_field_keys Σ kn target md g q T.
+Proof.
+  induction T as [|d T IH] in q |- *; cbn [mvp_field_keys_k mvp_field_keys]; [reflexivity|].
+  rewrite mvp_occurrence_k_eq IH. reflexivity.
+Qed.
+
+Lemma mvp_keys_k_eq : mvp_keys_k (mvp_inner_keys Σ kn target md) = mvp_keys Σ kn target md.
+Proof.
+  unfold mvp_keys_k, mvp_keys. do 3 apply f_equal. apply map_ext => b. apply f_equal. apply map_ext => c.
+  exact (mvp_field_keys_k_eq _ 0 _).
+Qed.
+
+Lemma mvp_fields_caps_k_eq Tc g q T k :
+  mvp_fields_caps_k (mvp_inner_keys Σ kn target md) Tc g q T k = mvp_fields_caps Σ kn target md Tc g q T k.
+Proof.
+  induction T as [|d T IH] in q |- *; cbn [mvp_fields_caps_k mvp_fields_caps]; [reflexivity|].
+  rewrite mvp_occurrence_k_eq IH. reflexivity.
+Qed.
+
+(** The two nested fixpoints have the same text up to the unfolding of
+    [mvp_occurrence_k] and of [mvp_arg_c]. *)
+Lemma mvp_inner_caps_k_eq Tc g q t k :
+  mvp_inner_caps_k (mvp_inner_keys Σ kn target md) Tc g q t k = mvp_inner_caps Σ kn target md Tc g q t k.
+Proof. reflexivity. Qed.
+
+Lemma mvp_fields_inner_caps_k_eq Tc g q T k :
+  mvp_fields_inner_caps_k (mvp_inner_keys Σ kn target md) Tc g q T k = mvp_fields_inner_caps Σ kn target md Tc g q T k.
+Proof.
+  induction T as [|d T IH] in q |- *; cbn [mvp_fields_inner_caps_k mvp_fields_inner_caps]; [reflexivity|].
+  rewrite mvp_inner_caps_k_eq IH. reflexivity.
+Qed.
+
+Lemma mvp_key_caps_k_eq k : mvp_key_caps_k (mvp_inner_keys Σ kn target md) k = mvp_key_caps Σ kn target md k.
+Proof.
+  unfold mvp_key_caps_k, mvp_key_caps.
+  have e1 : concat (map (fun b => map (fun c => mvp_ctor_caps_k (mvp_inner_keys Σ kn target md) c k) b.(ind_ctors))
+              md.(ind_bodies)) =
+            concat (map (fun b => map (fun c => mvp_ctor_caps Σ kn target md c k) b.(ind_ctors)) md.(ind_bodies)).
+  { apply f_equal. apply map_ext => b. apply map_ext => c. exact (mvp_fields_caps_k_eq _ _ 0 _ k). }
+  have e2 : concat (map (fun b => map (fun c => mvp_ctor_inner_caps_k (mvp_inner_keys Σ kn target md) c k) b.(ind_ctors))
+              md.(ind_bodies)) =
+            concat (map (fun b => map (fun c => mvp_ctor_inner_caps Σ kn target md c k) b.(ind_ctors)) md.(ind_bodies)).
+  { apply f_equal. apply map_ext => b. apply map_ext => c. exact (mvp_fields_inner_caps_k_eq _ _ 0 _ k). }
+  rewrite e1 e2. reflexivity.
+Qed.
+
+Lemma mvp_caps_tbl_k_eq keys : mvp_caps_tbl_k (mvp_inner_keys Σ kn target md) keys = mvp_caps_tbl keys.
+Proof.
+  induction keys as [|k keys IH]; cbn [mvp_caps_tbl_k mvp_caps_tbl]; [reflexivity|].
+  rewrite mvp_key_caps_k_eq IH. reflexivity.
+Qed.
+
 (** ** The shared variants *)
 
 Section Pieces.
@@ -111,7 +307,7 @@ Definition mvp_view_c_sh (v : nested_field_view) : nested_field_view :=
   match ik with [] => v | _ :: _ => mvp_view_cc_sh v end.
 
 Definition mvp_original_field_sh (g q : nat) (t : term) : nested_field_view :=
-  match mvp_occurrence Σ kn target md g q t with
+  match mvp_occurrence_k ik g q t with
   | Some (ind, k) =>
     nfv_container ind (k.1.2) k.2 (mvp_params_at (mvp_npars md) q)
       (map tRel (List.rev (mvp_occ_captures Σ q t)) ++ mvp_occ_indices Σ kn target t)
@@ -120,7 +316,7 @@ Definition mvp_original_field_sh (g q : nat) (t : term) : nested_field_view :=
   end.
 
 Definition mvp_orig_sort_sh (g q : nat) (d : context_decl) : sort :=
-  match mvp_occurrence Σ kn target md g q d.(decl_type) with
+  match mvp_occurrence_k ik g q d.(decl_type) with
   | Some (_, k) =>
     match mvp_container Σ k with
     | Some cmd => mvp_cap_sort (mvp_caps_of tbl k) k.1.2 cmd d.(decl_sort)
@@ -219,7 +415,7 @@ Fixpoint mvp_fields_caps_okb_sh (Tc : context) (g q : nat) (T : context) : bool 
   match T with
   | [] => true
   | d :: T =>
-    match mvp_occurrence Σ kn target md g q d.(decl_type) with
+    match mvp_occurrence_k ik g q d.(decl_type) with
     | Some (_, k) =>
       mvp_caps_eqb (mvp_cap_binders kn target Tc q (mvp_occ_captures Σ q d.(decl_type))) (mvp_caps_of tbl k)
     | None => true
@@ -252,11 +448,11 @@ Proof.
 Qed.
 
 Lemma mvp_original_field_sh_eq g q t : mvp_original_field_sh g q t = mvp_original_field Σ kn target md g q t.
-Proof. rewrite /mvp_original_field_sh /mvp_original_field /mvp_base hkeys. reflexivity. Qed.
+Proof. rewrite /mvp_original_field_sh /mvp_original_field /mvp_base hkeys hik mvp_occurrence_k_eq. reflexivity. Qed.
 
 Lemma mvp_orig_sort_sh_eq g q d : mvp_orig_sort_sh g q d = mvp_orig_sort Σ kn target md g q d.
 Proof.
-  rewrite /mvp_orig_sort_sh /mvp_orig_sort /mvp_key_sort.
+  rewrite /mvp_orig_sort_sh /mvp_orig_sort /mvp_key_sort hik mvp_occurrence_k_eq.
   destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
   destruct (mvp_container Σ k) as [cmd|]; [|reflexivity].
   rewrite (mvp_caps_of_eq tbl k htbl). reflexivity.
@@ -332,7 +528,7 @@ Lemma mvp_fields_caps_okb_sh_eq Tc g q T :
   mvp_fields_caps_okb_sh Tc g q T = mvp_fields_caps_okb Σ kn target md Tc g q T.
 Proof.
   induction T as [|d T IH] in q |- *; cbn [mvp_fields_caps_okb_sh mvp_fields_caps_okb]; [reflexivity|].
-  rewrite IH. destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
+  rewrite IH hik mvp_occurrence_k_eq. destruct (mvp_occurrence Σ kn target md g q (decl_type d)) as [[ind k]|]; [|reflexivity].
   rewrite (mvp_caps_of_eq tbl k htbl). reflexivity.
 Qed.
 
@@ -347,6 +543,7 @@ End Pieces.
 (** ** The pieces, computed once *)
 
 Record mvp_shared : Type := {
+  msh_ik : list mvp_key ;
   msh_keys : list mvp_key ;
   msh_tbl : mvp_ctab ;
   msh_origs : list nested_body_view ;
@@ -355,35 +552,39 @@ Record mvp_shared : Type := {
 
 Definition mvp_share : mvp_shared :=
   let ik := mvp_inner_keys Σ kn target md in
-  let keys := mvp_dedup (ik ++ concat (map (fun b => concat (map (fun c =>
-    mvp_ctor_keys Σ kn target md (List.rev c.(cstr_args))) b.(ind_ctors))) md.(ind_bodies))) in
-  let tbl := mvp_caps_tbl keys in
-  let origs := mvp_originals_sh keys tbl in
+  let keys := mvp_keys_k ik in
+  let tbl := mvp_caps_tbl_k ik keys in
+  let origs := mvp_originals_sh ik keys tbl in
   let cps := mvp_copies_sh ik keys tbl in
-  {| msh_keys := keys ; msh_tbl := tbl ; msh_origs := origs ; msh_cps := cps ;
+  {| msh_ik := ik ; msh_keys := keys ; msh_tbl := tbl ; msh_origs := origs ; msh_cps := cps ;
      msh_mt := nested_declaration_block target md.(ind_universes) (mvp_params md) origs cps |}.
 
-Lemma mvp_share_keys : msh_keys mvp_share = mvp_keys Σ kn target md.
+Lemma mvp_share_ik : msh_ik mvp_share = mvp_inner_keys Σ kn target md.
 Proof. reflexivity. Qed.
 
+Lemma mvp_share_keys : msh_keys mvp_share = mvp_keys Σ kn target md.
+Proof. exact mvp_keys_k_eq. Qed.
+
 Lemma mvp_share_tbl : mvp_ctab_ok (msh_tbl mvp_share).
-Proof. exact (mvp_caps_tbl_ok _). Qed.
+Proof.
+  exact (eq_ind_r mvp_ctab_ok (mvp_caps_tbl_ok (msh_keys mvp_share)) (mvp_caps_tbl_k_eq (msh_keys mvp_share))).
+Qed.
 
 Lemma mvp_share_caps k : mvp_caps_of (msh_tbl mvp_share) k = mvp_key_caps Σ kn target md k.
 Proof. exact (mvp_caps_of_eq _ k mvp_share_tbl). Qed.
 
 Lemma mvp_share_origs : msh_origs mvp_share = mvp_originals Σ kn target md.
-Proof. exact (mvp_originals_sh_eq _ _ eq_refl (mvp_caps_tbl_ok _)). Qed.
+Proof. exact (mvp_originals_sh_eq _ _ _ eq_refl mvp_share_keys mvp_share_tbl). Qed.
 
 Lemma mvp_share_cps : msh_cps mvp_share = mvp_copies Σ kn target md.
-Proof. exact (mvp_copies_sh_eq _ _ _ eq_refl eq_refl (mvp_caps_tbl_ok _)). Qed.
+Proof. exact (mvp_copies_sh_eq _ _ _ eq_refl mvp_share_keys mvp_share_tbl). Qed.
 
 Lemma mvp_share_mt : msh_mt mvp_share = mvp_compile Σ kn target md.
 Proof.
   rewrite /mvp_compile -mvp_share_origs -mvp_share_cps. reflexivity.
 Qed.
 
-Lemma mvp_share_caps_okb : mvp_caps_okb_sh (msh_tbl mvp_share) = mvp_caps_okb Σ kn target md.
-Proof. exact (mvp_caps_okb_sh_eq _ (mvp_caps_tbl_ok _)). Qed.
+Lemma mvp_share_caps_okb : mvp_caps_okb_sh (msh_ik mvp_share) (msh_tbl mvp_share) = mvp_caps_okb Σ kn target md.
+Proof. exact (mvp_caps_okb_sh_eq _ _ eq_refl mvp_share_tbl). Qed.
 
 End Share.
