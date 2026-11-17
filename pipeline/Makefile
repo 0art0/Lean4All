@@ -58,10 +58,17 @@ extracted/.stamp: Driver.v Inputs.v NatLitExtract.vo DeclarationIndexExtract.vo 
 hoist_bytestring_literals.exe: hoist_bytestring_literals.ml
 	ocamlfind ocamlopt -package compiler-libs.common -linkpkg $< -o $@
 
-_build/.stamp: extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe
+cache_term_hashes.exe: cache_term_hashes.ml
+	ocamlfind ocamlopt -package compiler-libs.common -linkpkg $< -o $@
+
+_build/.stamp: extracted/.stamp $(SHELL_ML) hoist_bytestring_literals.exe cache_term_hashes.exe term_hash_helpers.ml.inc prepare_term_test.py
 	rm -rf _build && mkdir -p _build
 	cp extracted/*.ml extracted/*.mli $(SHELL_ML) _build/
 	./hoist_bytestring_literals.exe _build/TemplateNat*.ml
+	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -bin-annot -w -a -package $(PKGS) -c \
+	  $$(ocamlfind ocamldep -sort *.mli *.ml)
+	mkdir -p _build/reference_interfaces && cp _build/*.cmi _build/reference_interfaces/
+	cd _build && ulimit -s unlimited && ../cache_term_hashes.exe ../term_hash_helpers.ml.inc $$(ocamlfind ocamldep -sort *.ml)
 	cd _build && ulimit -s unlimited && ocamlfind ocamlopt -w -a -package $(PKGS) -c \
 	  $$(ocamlfind ocamldep -sort *.mli *.ml)
 	cd _build && ocamlfind ocamlopt -a -o pipeline.cmxa $$(ocamlfind ocamldep -sort *.ml \
@@ -75,24 +82,14 @@ checker.exe: _build/.stamp
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
-syntax_sharing_tests.exe: _build/.stamp syntax_sharing_tests.ml
-	cp syntax_sharing_tests.ml _build/
-	cd _build && ocamlfind ocamlopt -w -a -package rocq-runtime.kernel,unix,zarith -linkpkg pipeline.cmxa syntax_sharing_tests.ml -o ../$@
+NATIVE_UNIT_TESTS := syntax_sharing_tests declaration_index_tests environment_preparation_tests lean_name_key_tests numeral_candidate_tests runtime_tests
+$(addsuffix .exe,$(NATIVE_UNIT_TESTS)): %.exe: _build/.stamp %.ml cache_term_hashes.exe prepare_term_test.py
+	python3 prepare_term_test.py $*.ml _build/$*.ml
+	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa $*.ml -o ../$@
 
-declaration_index_tests.exe: _build/.stamp declaration_index_tests.ml
-	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa declaration_index_tests.ml -o $@
-
-environment_preparation_tests.exe: _build/.stamp environment_preparation_tests.ml
-	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa environment_preparation_tests.ml -o $@
-
-lean_name_key_tests.exe: _build/.stamp lean_name_key_tests.ml
-	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa lean_name_key_tests.ml -o $@
-
-numeral_candidate_tests.exe: _build/.stamp numeral_candidate_tests.ml
-	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa numeral_candidate_tests.ml -o $@
-
-runtime_tests.exe: _build/.stamp runtime_tests.ml
-	ocamlfind ocamlopt -I _build -package $(PKGS) -linkpkg _build/pipeline.cmxa runtime_tests.ml -o $@
+cached_term_hashes_tests.exe: _build/.stamp cached_term_hashes_tests.ml
+	cp cached_term_hashes_tests.ml _build/
+	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa cached_term_hashes_tests.ml -o ../$@
 
 # Standalone carrier tests use exactly the same extraction directives as Driver.
 # They do not depend on extracting or compiling the checker.
@@ -129,12 +126,14 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all syntax_sharing_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all cached_term_hashes_tests.exe syntax_sharing_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
+	python3 -m unittest discover -s ../tools/tests -p test_cache_term_hashes.py
 	./numeral_candidate_tests.exe
 	./lean_name_key_tests.exe
 	./syntax_sharing_tests.exe
+	./cached_term_hashes_tests.exe
 	./declaration_index_tests.exe
 	./environment_preparation_tests.exe
 	./runtime_tests.exe
@@ -150,7 +149,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  declaration_index_tests.exe syntax_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe \
+	  declaration_index_tests.exe syntax_sharing_tests.exe cached_term_hashes_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

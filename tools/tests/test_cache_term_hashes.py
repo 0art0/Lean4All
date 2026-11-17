@@ -1,0 +1,75 @@
+"""Compiler identity/hygiene controls for the native cached-term representation."""
+from pathlib import Path
+import resource
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PIPELINE = ROOT / 'pipeline'
+PACKAGES = 'rocq-runtime.kernel,unix,zarith'
+
+
+class CachedTermPassTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (PIPELINE / '_build/reference_interfaces/Ast.cmi').exists():
+            raise unittest.SkipTest('build the native pipeline first')
+        _, hard = resource.getrlimit(resource.RLIMIT_STACK)
+        resource.setrlimit(resource.RLIMIT_STACK, (hard, hard))
+
+    def test_constructor_identity_aliases_and_shadowing(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-hash-pass-') as directory:
+            directory = Path(directory)
+            source = directory / 'Fixture.ml'
+            source.write_text('''
+module Root = Ast
+module Rocq4all_Cached_Term_Ast_0 = struct let unused = 0 end
+module Foreign = struct type term = Rocq_tRel of int end
+module F (Ast : sig type term = Rocq_tRel of int end) = struct
+  type term = Ast.term = Rocq_tRel of int
+  let local = Ast.Rocq_tRel 7
+  let read = function Ast.Rocq_tRel x -> x
+  let actual = Root.Rocq_tRel Datatypes.O
+end
+module Instance = F(Foreign)
+let local cached_Rocq_tRel =
+ let t = Root.Rocq_tRel Datatypes.O in
+ match [Some t] with [Some (Root.Rocq_tRel Datatypes.O)] -> cached_Rocq_tRel | _ -> 0
+let () =
+ assert (local 9 = 9);
+ assert (Instance.read Instance.local = 7);
+ assert (TemplateSyntaxEquality.eqb_template_term Instance.actual (Ast.Rocq_tRel Datatypes.O));
+ assert (match PCUICAst.Rocq_tRel Datatypes.O with PCUICAst.Rocq_tRel Datatypes.O -> true | _ -> false);
+ print_endline "PASS typed constructor identity and hygiene"
+''')
+            subprocess.run(['ocamlfind', 'ocamlc', '-bin-annot', '-I',
+                            str(PIPELINE / '_build/reference_interfaces'), '-package', PACKAGES,
+                            '-c', source.name], cwd=directory, check=True, capture_output=True)
+            subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                            str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                           cwd=directory, check=True, capture_output=True)
+            subprocess.run(['ocamlfind', 'ocamlopt', '-I', str(PIPELINE / '_build'),
+                            '-package', PACKAGES, '-linkpkg', str(PIPELINE / '_build/pipeline.cmxa'),
+                            source.name, '-o', 'fixture.exe'], cwd=directory, check=True, capture_output=True)
+            result = subprocess.run([str(directory / 'fixture.exe')], check=True, capture_output=True)
+            self.assertEqual(result.stdout, b'PASS typed constructor identity and hygiene\n')
+
+    def test_unsupported_term_schema_leaves_source_intact(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-hash-schema-') as directory:
+            directory = Path(directory)
+            source = directory / 'Ast.ml'
+            original = 'type term = Rocq_tRel of int\nlet x = Rocq_tRel 0\n'
+            source.write_text(original)
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                     str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                    cwd=directory, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'unsupported Ast.term constructor schema', result.stderr)
+            self.assertEqual(source.read_text(), original)
+            self.assertFalse((directory / 'Ast.ml.new').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1958,3 +1958,59 @@ sharing and the measured `_proof_9` improvement; it does not claim that
 `_proof_12`'s remaining normalization/inference timeout is solved. The OCaml
 sharing realizations remain within the explicitly documented extraction
 trust boundary, alongside the existing runtime realizations.
+
+## Cached hashes in native term construction (2026-11-17)
+
+The native pipeline now stores one advisory integer in each extracted Template
+term constructor. New constructors combine metadata with the hashes already
+stored in their children; declaration-scoped transformation caches read this
+field rather than hashing the source tree repeatedly. The existing exact input
+identity, binder/substitution parameters and universe-instance checks remain in
+place. Hash equality does not establish syntax equality, conversion or typing.
+The reference equality functions ignore the additional field.
+
+The implementation uses typed OCaml constructor identities, including aliases,
+to distinguish Template terms from PCUIC terms and same-named local constructors.
+It preserves every logical constructor field and updates re-exported signatures.
+Original extracted interfaces are retained to type existing native test sources;
+the same representation pass is then applied before linking those tests. Module
+alias hygiene and unsupported-constructor-schema rejection have compiler-level
+controls. Hash collisions, a 100,000-node shared DAG, exact transformation keys
+and garbage collection are exercised by 104,008 new runtime checks. The existing
+72,583 syntax-sharing reference/binder/DAG/scope checks also pass.
+
+This is a trusted native representation optimization, not a change to the
+calculus or a formally verified OCaml compilation pass. Source Rocq checker
+algorithms and their contracts remain unchanged. Native constructor layout and
+Marshal snapshots are build-specific; the NDJSON interface and checked bytes are
+unchanged. Tests deliberately forge equal cache metadata for distinct syntax to
+verify that the exact operation guards remain authoritative.
+
+Two preliminary side-table designs were discarded: on the genuine 1,000-source
+CSLib prefix they increased runtime from approximately 18.7 seconds to 25.4 and
+28.0 seconds. The inline representation avoids that extra lookup and cold-tree
+traversal. Final matched benchmarks and regression receipts are recorded under
+`/tmp/rocq4all-construction-hashes`.
+
+The upstream Boolean-frame execution tactic was updated to reduce transparent
+`shared_lift`, `shared_subst`, `shared_instance` and `syntax_equal` wrappers; its
+assertions are unchanged. The existing `pipeline/SyntaxSharingExtract.v` source
+was also registered in build-coverage accounting.
+
+Matched checks against the same `ed3863472` backend all ACCEPT with identical
+checked-output bytes. The 1,000-source-declaration ABBA means are
+20.311895 seconds before and 17.466579 seconds after (14.0% less time).
+Single before/after comparisons are 96.987354 to 80.751665 seconds for 2,000
+source declarations, and 317.684831 to 264.212387 seconds for 3,000 (16.7%
+and 16.8% less time). RSS is not uniformly lower: the 2,000 run rises from
+1,877,560 to 1,914,656 KiB, while the 3,000 run falls from 4,022,548 to
+3,907,056 KiB. These are prefix measurements, not full CSLib acceptance.
+
+The fresh checker proof/native builds and complete pipeline suite pass, using
+`R4A_TIMEOUT=300` for the existing expensive Unicode controls. This includes
+413 exact streaming comparisons, 71 Lean and 119 Rocq incremental cases with
+accepted-output replay, all existing arithmetic/adversarial suites, and the new
+compiler and cached-hash controls. All 1,070 selected Rocq sources have matching
+build artifacts. The separate direct-environment smoke compiles 443 extracted
+OCaml files and passes. Validation snapshots record no source changes during the
+run; only this final benchmark/validation prose was appended afterward.

@@ -18,6 +18,7 @@ LOCAL = {
     "pipeline/NatLitRef.v": "natlit-tests",
     "pipeline/NatLitExtract.v": "natlit-tests",
     "pipeline/DeclarationIndexExtract.v": "pipeline",
+    "pipeline/SyntaxSharingExtract.v": "pipeline",
     "pipeline/NatLitNative.v": "natlit-tests",
     "safechecker/benchmarks/ConversionBenchmarks.v": "conversion-benchmarks",
 }

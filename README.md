@@ -177,3 +177,23 @@ Copyright (c) 2023      Jason Gross
 
 This software is distributed under the terms of the MIT license.
 See [LICENSE](LICENSE) for details.
+
+The native pipeline adds an advisory integer hash to each extracted Template term
+node. Constructors combine the hashes already stored in their children;
+declaration-scoped syntax caches read that field instead of traversing the term
+again. Exact input identity, binder depths, substitution arguments and universe
+instances still select transformation results. Hash collisions never establish
+syntax equality, typing or conversion, and the reference equality functions
+ignore the extra field.
+
+`pipeline/cache_term_hashes.ml` uses OCaml typed constructor identities to update
+only Template terms, including aliases, while retaining every logical field.
+The build first types the original extraction, preserves its interfaces, applies
+this native representation pass, and compiles the result again. Native test
+sources use `pipeline/prepare_term_test.py` for the same translation. This is
+part of the existing trusted extraction/runtime boundary; it is not a new
+calculus rule or a proof of the OCaml compilation pass. NDJSON formats are
+unchanged. The internal native `Ast.term` constructor layout and Marshal
+snapshots are specific to this build; clients should use the generated
+`Ast.cached_Rocq_t*` constructors or the preparation script rather than assuming
+the original native layout.

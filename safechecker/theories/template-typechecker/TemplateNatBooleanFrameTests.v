@@ -4,6 +4,7 @@
     The proof argument is an axiom; discovering it grants no data equation. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICNatRegistrationTests PCUICNatArithmetic.
 From MetaRocq.TemplatePCUIC Require Import PCUICNatRegistrationBridgeTests.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateDirectCheck
@@ -53,7 +54,7 @@ Definition frame_boolean_case :=
   {| Ast.bcontext := []; Ast.bbody := frame_always_yes |}].
 
 Ltac frame_cases_step :=
-  cbv beta iota zeta delta [Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody TemplateBasicAst.map_context TemplateBasicAst.map_decl
+  cbv beta iota zeta delta [shared_lift shared_subst shared_instance syntax_equal Ast.isApp Ast.mkApps Ast.map_predicate Ast.map_branch Ast.pparams Ast.preturn Ast.puinst Ast.pcontext Ast.pinvert Ast.bcontext Ast.bbody TemplateBasicAst.map_context TemplateBasicAst.map_decl
     ci_ind ci_npar inductive_mind inductive_ind mapi
     Ast.Env.cstr_args Ast.Env.cstr_indices Ast.Env.cstr_type Ast.Env.ind_ctors Ast.Env.ind_indices Ast.Env.ind_params Ast.Env.ind_bodies
     List.app List.map List.rev List.firstn fst snd nth_error option_map eqb relevance_of_sort heads_name binder_relevance
