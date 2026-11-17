@@ -128,3 +128,51 @@ let () =
     (match Byte_string.append large suffix with
      | Byte_string.Cat (a, b) -> a == large && b == suffix | _ -> false);
   Printf.printf "PASS compact string comparison and construction (%d differential checks)\n%!" !checks
+
+let () =
+  let path = Filename.temp_file "rocq4all-string-output-" "" in
+  Fun.protect ~finally:(fun () -> Sys.remove path) (fun () ->
+    let expected = Buffer.create 4096 and count = ref 0 in
+    Out_channel.with_open_bin path (fun oc ->
+      let emit raw value =
+        incr count;
+        check "chunk conversion" (Byte_string.to_string value = raw);
+        Buffer.add_string expected raw;
+        Byte_string.output oc value
+      in
+      let random = Random.State.make [|20261118|] in
+      for _ = 1 to 200 do
+        let raw = Stdlib.String.init (Random.State.int random 500)
+          (fun _ -> Char.chr (Random.State.int random 256)) in
+        Stdlib.List.iter (emit raw) (representations raw)
+      done;
+      (* Cross chunk boundaries with nonzero source offsets and alternate
+         mapped/native/character segments, including binary delimiters. *)
+      Stdlib.List.iter (fun len ->
+        let raw = Stdlib.String.init len (fun i -> Char.chr ((i * 37) mod 256)) in
+        Stdlib.List.iter (emit raw) (representations raw);
+        let mapped = Bigarray.Array1.create Bigarray.char Bigarray.c_layout (len + 9) in
+        Stdlib.String.iteri (fun i c -> Bigarray.Array1.set mapped (i + 4) c) raw;
+        let middle = if len = 0 then Byte_string.Empty else
+          Byte_string.Slice (Byte_string.Mapped mapped, 4, len) in
+        let mixed = Byte_string.Cat (Byte_string.of_string "prefix\000",
+          Byte_string.Cat (middle, Byte_string.Cons ('\255', Byte_string.of_string "suffix"))) in
+        emit ("prefix\000" ^ raw ^ "\255suffix") mixed)
+        [0; 1; 4095; 4096; 65535; 65536; 65537; 131073];
+      let raw = Stdlib.String.init 100000 (fun i -> Char.chr (i mod 256)) in
+      let cons = ref Byte_string.Empty and left = ref Byte_string.Empty
+      and right = ref Byte_string.Empty in
+      for i = 0 to Stdlib.String.length raw - 1 do
+        left := Byte_string.Cat (!left, Byte_string.of_string (Stdlib.String.make 1 raw.[i]));
+        let j = Stdlib.String.length raw - i - 1 in
+        cons := Byte_string.Cons (raw.[j], !cons);
+        right := Byte_string.Cat (Byte_string.of_string (Stdlib.String.make 1 raw.[j]), !right)
+      done;
+      Stdlib.List.iter (emit raw) [!cons; !left; !right];
+      let native = Stdlib.String.init 500 (fun i -> Char.chr (i mod 256)) in
+      check "whole native conversion does not copy"
+        (Byte_string.to_string (Byte_string.of_string native) == native);
+      Gc.full_major ());
+    check "binary chunk output"
+      (In_channel.with_open_bin path In_channel.input_all = Buffer.contents expected);
+    Printf.printf "PASS chunked string conversion/output (%d representation cases, deep ropes, native sharing)\n%!" !count)

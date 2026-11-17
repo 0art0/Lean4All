@@ -1737,3 +1737,33 @@ staging getter 1.380140 versus 0.000294; completed-view getter 0.739197 versus
 0.000290; freshness 1.583087 versus 0.001410. Checksums agree. These isolate
 preparation and do not claim an overall proof-checking or whole-CSLib speedup.
 The full CSLib watchdog remains stopped.
+
+## Avoid redundant string copies and character-at-a-time output (2026-11-17)
+
+The extraction runtime returns an existing complete native string directly,
+copies a native or mapped slice once, and measures rope fragments before
+allocating their flat byte payload exactly once. Traversal no longer creates a
+cursor-list cell for every character. Whole native output slices go directly
+to the channel; other output coalesces small native, mapped and character
+segments in a lazily allocated 64KiB buffer. Large native fragments are written
+directly. Neither conversion nor output adds a string-retention cache, and
+output never flattens a complete mapped input or rope.
+
+The runtime adds 1,259 byte-exact conversion/output cases across random binary
+strings, native/mapped subranges, mixed representations, 64KiB boundaries and
+100,000-deep left/right concatenations and character lists. Whole-native
+conversion also checks physical sharing. The existing 1,001 runtime samples,
+93,285 construction/comparison checks, 252,017 index/literal checks and 32,044
+environment-preparation reference/sharing/GC checks pass. Public validation
+passes 71 Lean incremental cases, 119 Rocq incremental cases with accepted
+output replay, and 413 exact batch/fused streaming comparisons.
+
+Component benchmarks compare the original and changed runtimes with identical
+operations: flattening 32 two-MiB native ropes allocates about 67MB instead of
+202MB; writing 64MiB of native data to `/dev/null` takes 0.0012s instead of
+0.483s, and mapped output 0.119s instead of 0.474s. These measure runtime work,
+not physical disk throughput or overall checker speed. The matched genuine
+1,000-declaration CSLib ABBA test on the same `0b245134e` checker backend gives
+14.178s before versus 14.052s afterward, with byte-identical checked output;
+no substantial overall checking speedup is claimed. Evidence, source/binary
+hashes and measurements are in `/tmp/rocq4all-string-io/`.

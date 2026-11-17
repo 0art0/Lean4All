@@ -110,8 +110,93 @@ let compare a b = match a, b with
       Stdlib.String.compare sa sb
   | _ -> compare_lists [a] [b]
 let eqb a b = compare a b = 0
-let to_string s = let b = Buffer.create 256 in iter (Buffer.add_char b) s; Buffer.contents b
-let output oc s = iter (output_char oc) s
+let iter_parts on_char on_slice s =
+  let rec loop pending = function
+    | Empty -> next pending
+    | Cons (c, tail) -> on_char c; loop pending tail
+    | Cat (a, b) -> loop (b :: pending) a
+    | Slice (storage, off, len) -> on_slice storage off len; next pending
+  and next = function
+    | [] -> ()
+    | head :: tail -> loop tail head
+  in loop [] s
+
+let to_string = function
+  | Empty -> ""
+  | Slice (Native raw, 0, len) when len = Stdlib.String.length raw -> raw
+  | Slice (Native raw, off, len) -> Stdlib.String.sub raw off len
+  | Slice (Mapped raw, off, len) ->
+      Stdlib.String.init len (fun i -> Bigarray.Array1.get raw (off + i))
+  | s ->
+      (* Count fragments first, then allocate the flat result exactly once.
+         Native/mapped slices contribute their length without scanning bytes. *)
+      let length = ref 0 in
+      let add_length len =
+        if len > Sys.max_string_length - !length then
+          invalid_arg "Byte_string.to_string: string too large";
+        length := !length + len
+      in
+      iter_parts (fun _ -> add_length 1) (fun _ _ len -> add_length len) s;
+      let result = Bytes.create !length and position = ref 0 in
+      iter_parts (fun c -> Bytes.set result !position c; incr position)
+        (fun storage off len ->
+        match storage with
+        | Native raw ->
+            Bytes.blit_string raw off result !position len;
+            position := !position + len
+        | Mapped raw ->
+            for i = 0 to len - 1 do
+              Bytes.set result (!position + i) (Bigarray.Array1.get raw (off + i))
+            done;
+            position := !position + len) s;
+      Bytes.unsafe_to_string result
+
+(* Write whole native slices directly and coalesce small rope fragments into
+   bounded chunks. Never materialize the complete rope or mapped input. *)
+let output oc = function
+  | Empty -> ()
+  | Slice (Native raw, off, len) -> output_substring oc raw off len
+  | s ->
+      let capacity = 65536 in
+      let scratch = ref None and used = ref 0 in
+      let buffer () = match !scratch with
+        | Some bytes -> bytes
+        | None -> let bytes = Bytes.create capacity in scratch := Some bytes; bytes
+      in
+      let flush () = if !used > 0 then begin
+        Stdlib.output oc (buffer ()) 0 !used; used := 0
+      end in
+      iter_parts (fun c ->
+        Bytes.set (buffer ()) !used c;
+        incr used;
+        if !used = capacity then flush ()) (fun storage off len ->
+          match storage with
+          | Native raw when len >= capacity ->
+              flush (); output_substring oc raw off len
+          | Native raw ->
+              let position = ref off and remaining = ref len in
+              while !remaining > 0 do
+                let count = min !remaining (capacity - !used) in
+                Bytes.blit_string raw !position (buffer ()) !used count;
+                used := !used + count;
+                position := !position + count;
+                remaining := !remaining - count;
+                if !used = capacity then flush ()
+              done
+          | Mapped raw ->
+              let position = ref off and remaining = ref len in
+              while !remaining > 0 do
+                let count = min !remaining (capacity - !used) in
+                let bytes = buffer () in
+                for i = 0 to count - 1 do
+                  Bytes.set bytes (!used + i) (Bigarray.Array1.get raw (!position + i))
+                done;
+                used := !used + count;
+                position := !position + count;
+                remaining := !remaining - count;
+                if !used = capacity then flush ()
+              done) s;
+      flush ()
 
 (* Copy into an unlinked private snapshot before mapping: validation and
    diagnostics must see the same bytes even if INPUT or OUTPUT is rewritten.
