@@ -70,6 +70,13 @@ Proof.
   rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
 #[local] Opaque mvp_lamupc_arg_mb.
+Lemma mvp_lamupx_arg_mb_ex ue D target md kn caps ui a p :
+  mvp_lamupx_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_lamupx_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_lamupx_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
 
 Lemma mvp_arg_capb_ex ue D target md kn caps ui a p :
   mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p.
@@ -82,6 +89,7 @@ Proof.
   change (@mvp_ox h1) with (@mvp_ox h0). change (@mvp_px h1) with (@mvp_px h0).
   change (@mvp_tx h1) with (@mvp_tx h0). change (@mvp_dx h1) with (@mvp_dx h0).
   change (@mvp_gx h1) with (@mvp_gx h0). rewrite mvp_lamupc_arg_mb_ex.
+  change (@mvp_ax h1) with (@mvp_ax h0). rewrite mvp_lamupx_arg_mb_ex.
   reflexivity.
 Qed.
 

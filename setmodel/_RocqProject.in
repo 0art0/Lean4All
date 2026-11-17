@@ -324,6 +324,7 @@ theories/NestedMvpOxMono.v
 theories/NestedMvpTxMono.v
 theories/NestedMvpBxMono.v
 theories/NestedMvpYxMono.v
+theories/NestedMvpAxMono.v
 theories/NestedMvpDxMono.v
 theories/NestedMvpExMono.v
 theories/NestedMvpRxMono.v
@@ -388,6 +389,7 @@ theories/ModelNestedRxTests.v
 theories/ModelNestedGxTests.v
 theories/ModelNestedGx2Tests.v
 theories/ModelNestedYxTests.v
+theories/ModelNestedAxTests.v
 theories/ModelNestedYcvTests.v
 theories/NestedMvpReannotTests.v
 theories/NestedMvpElabTests.v

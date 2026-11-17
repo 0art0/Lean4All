@@ -181,7 +181,7 @@ Proof.
     change (map _ T) with (mvp_inst_sorts k.1.2 T).
     move=> /andP [hnp hnT] hidx.
     rw tau_copy_ifield_certb //.
-    { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (fun A hA => mvp_wfu_of_wfc 0 A (mvp_beta_aok_wfc (Some fd) A hA)) _
+    { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (fun A hA => mvp_beta_aok_wfu (Some fd) A hA) _
         (proj1 (mvp_beta_fieldb_w_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb))). }
     apply (IH (mvp_beta_fdom target k q d :: fd) _ _ hbT htT); [exact hT|exact hfT|exact hnT|]. move: hidx. have -> : q + S #|T| = S q + #|T| by lia. exact.
 Qed.

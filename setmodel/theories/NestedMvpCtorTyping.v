@@ -3395,7 +3395,10 @@ Proof.
            ++ (* Run 43: the telescope check with telescopes at the
                  conversion-aware inference; run 49 (route G): a lambda
                  over a lifted copy reference, behind [mvp_gx] *)
-              cbn [orb]. intros hs'. apply Bool.orb_true_elim in hs'. destruct hs' as [hs'|hg]; cycle 1.
+              cbn [orb]. intros hs'. apply Bool.orb_true_elim in hs'. destruct hs' as [hs'|hx']; cycle 1.
+              { (* Run 55: the run 51 class, behind [mvp_ax] *)
+                move: hx' => /andP [_ hx']. exact (copy_arg_tgt_lamupx wfΣt a p hp hx'). }
+              apply Bool.orb_true_elim in hs'. destruct hs' as [hs'|hg]; cycle 1.
               { move: hg => /andP [_ hg]. exact (copy_arg_tgt_lamupc wfΣt a p hp hg). }
               move: hs' => /andP [_ hs'].
               destruct (mvp_clamn_arg_db_inv _ _ _ _ _ _ _ _ _ _ hs') as [hs''|[_ ho']].

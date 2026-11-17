@@ -1950,6 +1950,10 @@ Proof.
  destruct (mvp_arg_r14_capb ue rest tg md kn capsk ui a p) eqn:h14 => /= h.
  - left. exact (tau_arg_r14_of_capb ue hue capsk ui a p hpb h14).
  - move/orP: h => [h|/andP [_ h]].
+   2:{ (* Run 55: the run 51 class, behind [mvp_ax] *)
+       left. right; right; right; right; right; left.
+       exact (tau_lamn_of_lamupx ue hue capsk ui a p h). }
+   move/orP: h => [h|/andP [_ h]].
    2:{ (* Run 49 (route G): a lambda over a lifted reference to an
           indexed copy is the telescope form *)
        left. right; right; right; right; right; left.
@@ -2033,6 +2037,12 @@ Lemma tau_capb_upcopy_only ue (hue : mvp_ue_ok ue (global_levels univs)) capsk u
 Proof.
  intros hnu hs hJ. rewrite mvp_arg_capb_orb.
  move/orP => [h|/andP [_ h]].
+ 2:{ (* run 55: the run 51 lambda class is not a lift *)
+     exfalso.
+     destruct (mvp_lamupx_arg_mb_mt_inv _ _ _ _ _ _ _ _ _ h) as (na & na' & sA & b & c & j & bd & A & rs & body & ea & _).
+     rewrite ea in hnu. discriminate hnu. }
+ move: h.
+ move/orP => [h|/andP [_ h]].
  2:{ (* run 49: the lambda class is not a lift *)
      exfalso.
      destruct (mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ h) as (na & na' & sA & b & c & j & bd & A & rs & body & ea & _).
@@ -2097,6 +2107,8 @@ Lemma tau_capb_lamup_only ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui
   mvp_lamupx_arg_mb ue rest tg md kn capsk ui (tLambda na sA sS A B b) p = true.
 Proof.
  intros hnu hs hJ. rewrite mvp_arg_capb_orb.
+ move/orP => [h|/andP [_ h]]; [|exact h].
+ move: h.
  move/orP => [h|/andP [_ h]]; [|exact (mvp_lamupx_arg_mb_of_lamupc _ _ _ _ _ _ _ _ _ h)].
  exfalso. move: h.
  move/orP => [h|/andP [_ h]].
@@ -2633,6 +2645,9 @@ Proof.
     [rewrite mvp_arg_capb_orb /mvp_arg_r14_capb|rewrite mvp_arg_capb_orb /mvp_arg_r14_capb| | ].
   - rewrite mvp_lcs_occ; [exact hio37|reflexivity|].
     rewrite (mvp_rewrap_0_occ _ _ _ _ _ _ _ hio37). intros hp.
+    (* Run 55: the argument is not a lambda (run 51 class) *)
+    apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp];
+      destruct (mvp_lamupx_arg_mb_mt_inv _ _ _ _ _ _ _ _ _ hp) as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ea & _); discriminate ea].
     (* Run 49: the argument is not a lambda *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp];
       destruct (mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ hp) as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ea & _); discriminate ea].
@@ -2676,6 +2691,11 @@ Proof.
   - destruct (tau_abstract_lam_ind (mvp_occ_captures rest q (tInd ind0 u args)) q na sA sS A B ind1 u1 args1) as (B' & args'' & eab).
     rewrite mvp_lcs_lam; [exact hli1|].
     rewrite /mvp_arg_old eab. cbn [nested_map_names mvp_rewrap]. intros hp.
+    (* Run 55: the body of the argument is not a lift (run 51 class) *)
+    apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp];
+      destruct (mvp_lamupx_arg_mb_mt_inv _ _ _ _ _ _ _ _ _ hp) as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ea & _ & hnl & _);
+      have eb := f_equal (fun t => match t with tLambda _ _ _ _ _ t0 => mvp_noup t0 | _ => true end) ea;
+      cbn beta iota in eb; cbn [mvp_noup] in eb; rewrite hnl in eb; discriminate eb].
     (* Run 49: the body of the argument is not a lift *)
     apply orb_prop in hp as [hp|hp]; [|exfalso; move/andP: hp => [_ hp];
       destruct (mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ hp) as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ea & _ & hnl & _);

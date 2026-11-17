@@ -1,5 +1,121 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 55, 2026-11-17: key 13 (`All` over guard obligations) now passes the per-key container cap on the real block, so 12 of the 15 keys pass. The fix is the 20th switch `mvp_ax`, which adds an 8th argument arm reading the run 51 route E stage 1 reader `mvp_lamupx_arg_mb(_mt)`, plus one flag-free proved widening of the β domain test (`mvp_beta_aok`: `mvp_wfc 0 A` or `mvp_wfu 0 A`). New arm pair `fplitbdergya/frlitbdergya` replaces the run 53 pair in `mvp_env_okb_n`; its superset lemmas are proved. The previous gate is frozen as `_r55a`. Tests are in `ModelNestedAxTests.v`. Keys 9, 10, 14 and `type_Conv` 8 are NOT class (a): they need run 37 M1/M2 ("decision F"), the run 52 late-field restriction lifted (a model change), or G7g/G7h. The class (b) `typing` changes that would avoid them are proposed below. The 11 cap conjuncts are unchanged: fields, copies_valid and copy_cap are false.)**
+
+Branch `setmodel-m6`, HEAD before this run `36a2f4cd7`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r30/verify/PA10.out` via `<scratch>/r55/verify/pa.sh`: `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`.
+
+#### What was built (run 55)
+- **Switch.** `NestedMvpIContainer.v`: the 20th field `mvp_ax` of `mvp_hxf`, with `mvp_ax_set` and `mvp_px_sound_ax`. The live record is `mvp_hkcusxwnoplcitbdergya_on := mvp_ax_set true mvp_hkcusxwnoplcitbdergy_on`. Every older literal record has `mvp_ax := false`.
+- **Reader moved.** The run 51 route E stage 1 readers (`mvp_lxcap_typeb`, `mvp_lamxcopyref_arg_mb_mt`, `mvp_lamupx_arg_mb(_mt)`, their inversions, `mvp_lamupx_of_lamupc`, `mvp_lamupx_arg_mb_of_lamupc`) moved from `NestedMvpLamX.v` into `NestedMvpTarget.v`, section CopyChecks, because the arm must call them. `NestedMvpLamX.v` keeps only its imports (other files import it). New: `mvp_lamupx_arg_mb_none`.
+- **8th arm.** `mvp_arg_capb` and `mvp_arg_capb_mt`: `if (if mvp_gx then lamupc else false) then true else if mvp_ax then mvp_lamupx_arg_mb(_mt) .. else false`. `mvp_arg_capb_orb` gains the disjunct `mvp_ax && mvp_lamupx_arg_mb ..`; its proof now does a linear case split (the 13-variable split cost +5.6 s). `mvp_arg_capb_off` takes `mvp_ax = false`.
+- **Flag-free β widening, no switch.** `mvp_beta_aok (Some _)` in capture mode is `if mvp_wfc 0 A then true else mvp_wfu 0 A`. It is a proved superset (`mvp_wfu_of_wfc0`, `mvp_beta_aok_old`), so the gate text does not change on any input it already accepted. The model side already consumed `mvp_wfu` (`ModelNestedTauCert`: `mvp_beta_aok_wfu` replaces `mvp_beta_aok_wfc`). The typing side (`copy_beta_*`) is generic in `aok`. A switched version gave every β checker an `hxf` argument and broke the YxMono mono lemmas, which is why it was dropped.
+- **Consumers.** `copy_arg_tgt_g` (CtorTyping) has an ax case through `copy_arg_tgt_lamupx`. The four orb peels of `ModelNestedTauSource.v` handle it through `tau_lamn_of_lamupx` and `mvp_lamupx_arg_mb_mt_inv`.
+- **Mono lemmas.**
+  - `mvp_lamupx_arg_mb_{rx,tx,dx,ex,yx,bx,ox,px}` twins, and the `_none` lemmas in OxMono and TxMono.
+  - New file `NestedMvpAxMono.v` (h0 → h1: arg_capb, args, container cap, copy cap, and equalities for everything else).
+  - `ModelNestedEnv` section AxMonoEnv, and `mvp_nested_{h1,h,g1,g}_okb_ax`.
+  - `nested_block_step_cap` destructs the 20 fields.
+- **Gate.**
+  - Arm pair `mvp_nested_fplitbdergya_okb` / `frlitbdergya_okb` at `..dergya_on`.
+  - Superset lemmas `_of_fplitbdergy` / `_of_frlitbdergy` (record equation `mvp_hkcusxwnoplcitbdergy_ax_off` by vm_compute).
+  - The pair REPLACES the run 53 pair in `mvp_env_okb_n`; `genv_checked_n` appends it.
+  - Freeze `mvp_env_okb_n_r55a` / `genv_checked_n_r55a`; `mvp_env_okb_n_of_r55a`, `genv_checked_n_r55a_eq`.
+  - The run 53 links are restated through r55a, so downstream `_of_rXX` links and the public theorems are unchanged. The soundness theorem gains the two cases.
+- **Tests.** `ModelNestedAxTests.v`: the container `r55_sgu (A:Type1)(P:A->Type2)`. Block A has key argument `λ _:Up(dom). Up(target)`: refused at the frozen r55a arm, accepted at the live arm. N1 is a bad body; N2 has the wrong lifted domain. Both are refused everywhere. All checked by `vm_cast_no_check`.
+- **Decidable restriction (unchanged in kind).** The 8th arm accepts a key argument `tLambda na (tUp ..) .. A (tSort b) body` exactly when: `mvp_noup body = false`; `mvp_upc ue body b` gives a copy reference whose captures pass `mvp_lxcap_typeb`; the domain passes `mvp_dom_wb`; and the relevance/instance checks hold (run 51 stage 1). Keys nested under lambdas WITH captures (stage 2) are still refused.
+
+#### Real block after run 55 (live record `..dergya_on`, probes `r55/rm/NZ*.v`)
+Key table, 8 checks at ue=None / ue=Some, then cap (checks: closedu, args, rec_fields, rec_sorts, lead, indices, beta, beta_w):
+- Keys 0, 2, 4, 6, 7: TFTTTTTT / TTTTTTTT, T.
+- Keys 1, 3, 8: TFTTTTFF / TTTTTTTT, T.
+- Keys 5, 11, 12: TFTTTTFF / TTTTTTFT, T.
+- Keys 9, 10: TFTTTTTT / TFTTTTTT, F.
+- **Key 13: TFTTTFFF / TTTTTTTT, T** (run 54: TFTTTFFF / TFTTTTFF, F).
+- Key 14: TFTTTTFF / TTTTTTFF, F.
+
+Cap conjuncts (ZCJ order: source_shape, block_ok, params, fields, copies_valid_sh, order_cap, copy_sorts, copy_cap, deps_cap, indexed_cap, indices_ok): T T T F F T T F T T T, unchanged. The per-key cap is false only for 9, 10, 14. Cap gate, g arm, h arm: false.
+
+Probe eval times (run 54 in parentheses): cap gate 55.5 (55.2), g arm 99.6 (99.6), h arm 93.7 (92.7), copies_valid 37.1 (36.9), copy_cap 46.3 (46.0), fields 13.6 (13.5), indexed 13.9 (13.8), key table 56.8.
+
+File times (alone, machine shared with another session, load 2.6-3.1). The control `NestedMvpCompile` (source unchanged) went 12.4 → 13.4, i.e. +8% from load alone.
+
+| File | Raw time, s (baseline) | Normalized by control |
+|---|---|---|
+| Target | 37.6 (34.8) | -1% (sentence sum 34.6 vs 34.4) |
+| CtorTyping | 26.6 (24.3) | +1% |
+| ModelNestedEnv | 20.5 (18.3) | +4%, of which <0.2 s is run 55 code; the rest is import/loading |
+| EnvTests | 107.9 (102.6) | -3% |
+| ElabTests | 68.5 (67.6) | -7% |
+| ReannotTests | 55.9 (55.6) | -8% |
+| TauSource | 19.5 (17.8) | +1% |
+| ConvD | 5.1 (4.7) | 0% |
+
+New files: AxMono 4.4 s, AxTests 8.3 s; LamX 3.9 s (was 5.5 s).
+
+#### Next
+- The remaining items are not widenings. Needed: the user's decision on the class (b) `typing` proposals below (keys 9/10, 14, `type_Conv` 8), or a go for decision F (M2) / stage 2 (M1) / the run 52 late-field model change (option C).
+- Key 10 arg 2 (δ on a closed lambda domain) is class (a), but it is moot until arg 1 passes.
+
+
+### Run 55 diagnosis (probes D1-D4 in r55/rm, real block md_zs, hP36 = mvp_hkcusxwnoplcitbdergy_on)
+
+## key 13  All (fun ob => on_obligation (typing Σ) Γ ob) (guard_obligations Σ mfix)   -- CLASS (a)
+ue=Some (levels): only two checks fail.
+* args: arg 1 `λ Up([fix_obligation]). Up([target #4..#0])` vs `Π Up([fix_obligation]). Type`.
+  No arm of mvp_arg_capb_mt reads it; the run 51 stage-1 reader `mvp_lamupx_arg_mb_mt` returns TRUE on it
+  (probe D2, every inner test true). Fix: 8th arm `if mvp_ax then mvp_lamupx_arg_mb(_mt) else false`.
+* beta / beta_w: All_cons field 2 `X = (λ Up(fo). Up(target ..)) @ #1`, reduct `[target #5..#1]`, alt TRUE,
+  but `mvp_beta_okb (mvp_beta_aok (Some fd))` FALSE: aok = `mvp_wfc 0` has no tUp case, domain
+  annotation `Up([fix_obligation])` refused. With `mvp_wfu 0` (the domain predicate the model side already
+  uses, ModelNestedTauCert l.184 converts aok -> wfc -> wfu) field 2 passes (probe D4: wfc F / wfu T).
+  Fix (as built): aok in capture mode `if mvp_wfc 0 A then true else mvp_wfu 0 A`, flag-free proved widening.
+ue=None: also the indices check fails; irrelevant (cap = None-pass || Some-pass).
+Both fixes are run 51 lambda-over-lift class, no model change -> class (a); the arm behind switch mvp_ax, the aok widening flag-free.
+
+## keys 9 / 10  case_side_conditions / case_branch_typing   -- NOT class (a); remedy class (b)
+* arg 1 (both): `λ Σ. λ Γ. Up([All_local_env_c (λ Γ t T. ..) #0])` vs `Π global_env_ext. Π list context_decl. Type`.
+  A container occurrence (key 5 family) under two lambdas whose bound variables are captures = M1 /
+  route E stage 2 (approved in principle, but a large development; no reader exists; all 8 arm readers false).
+* key 10 arg 2: `λΣ λ(Γ:context) λt λT. Up(target ..)` vs `Π .. Π (list context_decl) ..`: δ on a
+  closed lambda domain (context vs list context_decl). Feasible as class (a) (certified conv oracle on the
+  domain), but moot while arg 1 is refused.
+* copies (probe D1): case_side_info field 3 = β-redex of arg 1 at (Γ ,,, predctx) (M1 -> M2 after β);
+  field 7 = `ctx_inst UpA((λΣ λΓ λt λT. Up(target..)) @ #7) ..` = container born in a copy field (M2);
+  case_branch_info field 1 = `All2i .. (λ n cdecl br. Up(prod [All2 ..] (let .. in prod ..)))` = M2 with a
+  let-in predicate and the nonuniform All2i counter. M2 = run 37 "decision F" (key enumeration closed under
+  copy fields, born capture telescopes, τ substitution lemma): no set-model change but new compiler /
+  enumeration / proof architecture, not a widening.
+* class (b) remedy (do not edit pcuic; proposal): in `type_Case`, replace the two records by direct curried
+  premises of typing: `wf_local_c Σ (Γ ,,, predctx)` as an `All_local_env_c (typing Σ)` key (key 5 shape,
+  already accepted), `ctx_inst (typing Σ) Γ (pparams ++ indices) (List.rev ..)` as a direct key 8 premise
+  (already accepted), the other side conditions (eq_npars, wf_pred, cons, conv_pctx, allowed_elim, ...)
+  as plain Box premises, and the branches as a dedicated curried container
+  `All2i_branches_c (typing Σ) Γ ci p ps 0 ind_ctors brs` without let-in (brctxty passed as an index or
+  inlined with case_branch_type), counter as an index (B7 rule G7g) or a uniform recursion on ctors.
+
+## key 14  primitive_typing_hyps   -- NOT class (a); remedy class (b)
+* all key arguments accepted; container check fails. Copy ctor `prim_array_hyps`: fields 2, 3 (hty,
+  hdef) are β-fields whose redex arguments are open non-variable terms (`array_type @ Up(term) @ #1`):
+  xok refuses (closed arguments only); field 4 (hvalue = `All (λ x:Up term. Up(..)) (array_value a)`) is a
+  container born in the copy (M2) and a fixed field after a β-field (run 52 late-field restriction,
+  lifting = run 46 option (C), MODEL change).
+* class (b) remedy: split `type_Prim` into a non-array rule (primitive_typing_hyps without typing) and
+  `type_PrimArray` with direct premises `wf_universe`, `typing Σ Γ (array_type a) (tSort ..)`,
+  `typing Σ Γ (array_default a) (array_type a)`, and `All_c (fun x => typing Σ Γ x (array_type a))
+  (array_value a)` (a curried All key of the key 11/12 shape).
+
+## type_Conv field 8  convSpec0 typing Σ Γ A B (tSort s)   -- NOT class (a)
+* every key argument accepted; `mvp_icontainer` refuses convSpec0: npars_rec 4 < npars 5 (Γ nonuniform:
+  conv_Lambda/Prod/LetIn/Case premises at extended Γ), 3 ctors with let-in arguments (conv_Case: predctx,
+  ptm), and its own ctors contain container occurrences of typing and convSpec0 (case side conditions,
+  branches, All2 ...): B12 = copies of copies = M2 iteration (decision F, G7h "no design yet"), plus G7g
+  (nonuniform DATA parameter as copy index, approved but unbuilt) and let-in ctor fields.
+  The approved "convSpec0 container" therefore cannot be built as a widening this run: it needs decision F.
+* class (b) alternative: make the conversion judgment a MUTUAL body of the typing block (convSpec0 ->
+  a third inductive of the PCUICTyping mutual block with Γ as an index), so field 8 is a recursive field;
+  its case premises then share keys 9/10 (so it also needs the 9/10 remedy), let-ins of conv_Case
+  removed by inlining predctx/ptm.
+
 **RESUME HERE (run 54, 2026-11-17: on top of the upstream field reorder of the curried containers (`1c0e858c7`), keys 5, 11, 12 (`All_local_env_c`, `All_def_type_c`, `All_def_body_c`) now pass the per-key container cap on the real block. Key 11 needed one proved internal widening of `mvp_ycv` (no gate-text change, so no 20th switch, no freeze, no arm change). The real-block cap gate and arms are still false, but only because of out-of-scope items: keys 9/10 (copies_valid, cap), 13, 14 (cap) and type_Conv field 8 (fields).)**
 
 Branch `setmodel-m6`, HEAD before this run `772ae6b23`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r54/verify/PA10.out`, `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`. Scratch `<scratch>/r54/` (probes `rm/`, timings `tm/`).

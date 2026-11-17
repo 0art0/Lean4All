@@ -87,6 +87,13 @@ Proof.
   rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
 Qed.
 #[local] Opaque mvp_lamupc_arg_mb.
+Lemma mvp_lamupx_arg_mb_tx ue D target md kn caps ui a p :
+  mvp_lamupx_arg_mb (hxf := h1) ue D target md kn caps ui a p = mvp_lamupx_arg_mb (hxf := h0) ue D target md kn caps ui a p.
+Proof.
+  rewrite /mvp_lamupx_arg_mb.
+  rewrite (mvp_compile_kx h1 h0 D kn target md eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl eq_refl). reflexivity.
+Qed.
+
 
 Lemma mvp_arg_capb_tx ue D target md kn caps ui a p :
   mvp_arg_capb (hxf := h0) ue D target md kn caps ui a p = true -> mvp_arg_capb (hxf := h1) ue D target md kn caps ui a p = true.
@@ -105,6 +112,7 @@ Proof.
   destruct (if @mvp_ox h0 then mvp_open_arg_wb ue D md (@mvp_px h0) caps ui a p else false); [reflexivity|].
   change (@mvp_tx h0) with false. change (@mvp_tx h1) with true. cbv iota.
   change (@mvp_gx h1) with (@mvp_gx h0). rewrite mvp_lamupc_arg_mb_tx.
+  change (@mvp_ax h1) with (@mvp_ax h0). rewrite mvp_lamupx_arg_mb_tx.
   intros hg. rewrite hg. exact (mvp_if_tt _).
 Qed.
 
@@ -135,6 +143,8 @@ Proof.
   change (@mvp_tx h0) with false. change (@mvp_tx h1) with true. cbv iota.
   mvp_none_false (mvp_lamupc_arg_mb_none (hxf := h1) None D target md kn caps ui a p eq_refl).
   mvp_none_false (mvp_lamupc_arg_mb_none (hxf := h0) None D target md kn caps ui a p eq_refl).
+  mvp_none_false (mvp_lamupx_arg_mb_none (hxf := h1) None D target md kn caps ui a p eq_refl).
+  mvp_none_false (mvp_lamupx_arg_mb_none (hxf := h0) None D target md kn caps ui a p eq_refl).
   rewrite !mvp_if_ff.
   rewrite (mvp_clamn_arg_db_none None D target md _ _ caps ui a p eq_refl).
   rewrite /mvp_clamn_arg_ib mvp_clamn_ib_none.

@@ -664,10 +664,10 @@ Qed.
     run 19 / run 20 arms) have [mvp_kx = false], so every gate defined
     before run 21 keeps exactly its acceptance; only the run 21 arm passes
     [mvp_hkx_on]. *)
-Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool ; mvp_ux : bool ; mvp_sx : bool ; mvp_wx : bool ; mvp_nx : bool ; mvp_ox : bool ; mvp_px : bool ; mvp_lx : bool ; mvp_lc : bool ; mvp_li : bool ; mvp_tx : bool ; mvp_bx : bool ; mvp_dx : bool ; mvp_ex : bool ; mvp_rx : bool ; mvp_gx : bool ; mvp_yx : bool }.
-#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
-Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
-Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Class mvp_hxf := { mvp_hx : bool ; mvp_kx : bool ; mvp_cx : bool ; mvp_ux : bool ; mvp_sx : bool ; mvp_wx : bool ; mvp_nx : bool ; mvp_ox : bool ; mvp_px : bool ; mvp_lx : bool ; mvp_lc : bool ; mvp_li : bool ; mvp_tx : bool ; mvp_bx : bool ; mvp_dx : bool ; mvp_ex : bool ; mvp_rx : bool ; mvp_gx : bool ; mvp_yx : bool ; mvp_ax : bool }.
+#[global] Instance mvp_hx_off : mvp_hxf | 100 := {| mvp_hx := false ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
+Definition mvp_hx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := false ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
+Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := false ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 26 (coordinator ruling 1, C3): a third switch [mvp_cx], read by the
     compiler ([mvp_lam_capb], [mvp_ref_idx_x], the lambda arm of
     [mvp_inner_caps]) and by the lambda copy-reference check
@@ -676,13 +676,13 @@ Definition mvp_hkx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx :
     that variable as an index (binder type: the lambda's closed domain).
     Every earlier instance has [mvp_cx = false]; only the run 26 arm passes
     [mvp_hkcx_on]. *)
-Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := false ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 28 (coordinator ruling 2, S2): a fourth switch [mvp_ux]: at
     [mvp_ux] a container key argument may be a direct block occurrence
     under (possibly stacked) explicit lifts [tUp s s' X], read by the
     recogniser, the compiler and the copy gate.  Every earlier instance has
     [mvp_ux = false]; only the run 28 arm passes [mvp_hkcux_on]. *)
-Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := false ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 30 (S2): a fifth switch [mvp_sx], read only through [mvp_ssw]
     below (so only together with [mvp_kx] and [mvp_ux]): at [mvp_ssw] a
     fixed copy field whose key-specialised type is a lifted reference to the
@@ -690,7 +690,7 @@ Definition mvp_hkcux_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx
     and a container argument may be such a lifted reference.  Every earlier
     instance, [mvp_hkcux_on] included, has [mvp_sx = false], so the run 29
     arm is unchanged; only the run 30 arm passes [mvp_hkcusx_on]. *)
-Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := false ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 32 (D4, N4, N1): a sixth switch [mvp_wx], read only by checks
     (never by the compiler): at [mvp_wx] the capture telescopes of the
     occurrences of a key are compared up to the binder name
@@ -702,7 +702,7 @@ Definition mvp_hkcusx_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_c
     new else false], so every earlier instance, [mvp_hkcusx_on] included,
     has [mvp_wx = false] and runs its previous checks; only the run 32 arm
     passes [mvp_hkcusxw_on]. *)
-Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := false ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 33 (N4 at the argument side; reserved for N2): a seventh switch
     [mvp_nx].  In run 33 it is read only by checks (never by the compiler):
     at [mvp_nx] the type of a DEPENDENT container parameter, instantiated at
@@ -713,7 +713,7 @@ Definition mvp_hkcusxw_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_
     every earlier instance, [mvp_hkcusxw_on] included, has [mvp_nx = false]
     and runs its previous checks; only the run 33 arm passes
     [mvp_hkcusxwn_on]. *)
-Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := false ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 (** Run 35 (S2 leaf with index arguments; reserved for N3): an eighth
     switch [mvp_ox].  In run 35 it is read only by one check (never by the
     compiler): at [mvp_ox] a container argument that is a lifted direct
@@ -725,7 +725,7 @@ Definition mvp_hkcusxwn_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp
     false], so every earlier instance, [mvp_hkcusxwn_on] included, has
     [mvp_ox = false] and runs its previous checks; only the run 35 arms
     pass [mvp_hkcusxwno_on]. *)
-Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := true ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false |}.
+Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mvp_cx := true ; mvp_ux := true ; mvp_sx := true ; mvp_wx := true ; mvp_nx := true ; mvp_ox := true ; mvp_px := false ; mvp_lx := false ; mvp_lc := false ; mvp_li := false ; mvp_tx := false ; mvp_bx := false ; mvp_dx := false ; mvp_ex := false ; mvp_rx := false ; mvp_gx := false ; mvp_yx := false ; mvp_ax := false |}.
 
 (** Run 35: a flag record with its eighth switch set.  Used only in
     statements (monotonicity of the checks in [mvp_ox], NestedMvpTarget.v
@@ -734,7 +734,7 @@ Definition mvp_hkcusxwno_on : mvp_hxf := {| mvp_hx := true ; mvp_kx := true ; mv
     mvp_hkcusxwn_on], both by conversion. *)
 Definition mvp_ox_set (o : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := o ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := o ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 
 (** Run 36 (decision P): the ninth switch [mvp_px].  It is read only by
     the open argument class of [NestedMvpTarget] ([mvp_arg_capb], through
@@ -747,7 +747,7 @@ Definition mvp_ox_set (o : bool) (h : mvp_hxf) : mvp_hxf :=
     changes only that switch. *)
 Definition mvp_px_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := b ; mvp_lx := @mvp_lx h ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := b ; mvp_lx := @mvp_lx h ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 
 (** The switch [mvp_px] is on only when the sort [Prop] is well formed,
     i.e. when the checker flag [use_sprop] is off.  A class, so that it is
@@ -774,7 +774,7 @@ Definition mvp_hkcusxwnop_on {cf : checker_flags} : mvp_hxf := mvp_px_set (negb 
     switch. *)
 Definition mvp_lx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := b ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := b ; mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_lx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_lx_set b h) := hs.
 
 (** Run 37: the live instance, [mvp_hkcusxwnop_on] with [mvp_lx] on. *)
@@ -790,7 +790,7 @@ Definition mvp_hkcusxwnopl_on {cf : checker_flags} : mvp_hxf := mvp_lx_set true 
     texts are unchanged); [mvp_lc_set] changes only that switch. *)
 Definition mvp_lc_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
-     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ; mvp_lc := b ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ; mvp_lc := b ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_lc {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_lc_set b h) := hs.
 
 (** Run 41: the live instance, [mvp_hkcusxwnopl_on] with [mvp_lc] on. *)
@@ -808,7 +808,7 @@ Definition mvp_hkcusxwnoplc_on {cf : checker_flags} : mvp_hxf := mvp_lc_set true
 Definition mvp_li_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
-     mvp_lc := @mvp_lc h ; mvp_li := b ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_lc := @mvp_lc h ; mvp_li := b ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_li {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_li_set b h) := hs.
 
 (** Run 42: the live instance, [mvp_hkcusxwnoplc_on] with [mvp_li] on. *)
@@ -830,7 +830,7 @@ Definition mvp_hkcusxwnoplci_on {cf : checker_flags} : mvp_hxf := mvp_li_set tru
 Definition mvp_tx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
-     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := b ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := b ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_tx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_tx_set b h) := hs.
 
 (** Run 43: the live instance, [mvp_hkcusxwnoplci_on] with [mvp_tx] on. *)
@@ -852,7 +852,7 @@ Definition mvp_hkcusxwnoplcit_on {cf : checker_flags} : mvp_hxf := mvp_tx_set tr
 Definition mvp_bx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
-     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := b ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := b ; mvp_dx := @mvp_dx h ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_bx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_bx_set b h) := hs.
 
 (** Run 44: the live instance, [mvp_hkcusxwnoplcit_on] with [mvp_bx] on. *)
@@ -872,7 +872,7 @@ Definition mvp_hkcusxwnoplcitb_on {cf : checker_flags} : mvp_hxf := mvp_bx_set t
 Definition mvp_dx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
-     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := b ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := b ; mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_dx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_dx_set b h) := hs.
 
 (** Run 45: the live instance, [mvp_hkcusxwnoplcitb_on] with [mvp_dx] on. *)
@@ -892,7 +892,7 @@ Definition mvp_hkcusxwnoplcitbd_on {cf : checker_flags} : mvp_hxf := mvp_dx_set 
 Definition mvp_ex_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
-     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := b ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ; mvp_ex := b ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_ex {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_ex_set b h) := hs.
 
 (** Run 46: the live instance, [mvp_hkcusxwnoplcitbd_on] with [mvp_ex] on. *)
@@ -916,7 +916,7 @@ Definition mvp_rx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
      mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ;
-     mvp_ex := @mvp_ex h ; mvp_rx := b ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h |}.
+     mvp_ex := @mvp_ex h ; mvp_rx := b ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_rx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_rx_set b h) := hs.
 
 (** Run 47: the live instance, [mvp_hkcusxwnoplcitbde_on] with [mvp_rx] on. *)
@@ -943,7 +943,7 @@ Definition mvp_gx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
      mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ;
-     mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := b ; mvp_yx := @mvp_yx h |}.
+     mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := b ; mvp_yx := @mvp_yx h ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_gx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_gx_set b h) := hs.
 
 (** Run 49: [mvp_hkcusxwnoplcitbder_on] with [mvp_gx] on. *)
@@ -965,13 +965,34 @@ Definition mvp_yx_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
   {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
      mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
      mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ;
-     mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := b |}.
+     mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := b ; mvp_ax := @mvp_ax h |}.
 #[global] Instance mvp_px_sound_yx {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_yx_set b h) := hs.
 
 (** Run 53: [mvp_hkcusxwnoplcitbderg_on] with [mvp_yx] on. *)
 Definition mvp_hkcusxwnoplcitbdergy_on {cf : checker_flags} : mvp_hxf := mvp_yx_set true mvp_hkcusxwnoplcitbderg_on.
 #[global] Instance mvp_px_sound_hkcusxwnoplcitbdergy {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnoplcitbdergy_on :=
   mvp_px_sound_yx true mvp_hkcusxwnoplcitbderg_on.
+
+(** Run 55: the twentieth switch [mvp_ax].  Two readers, both in the form
+    [if old then true else if mvp_ax then new else false]: the eighth arm of
+    the key-argument check ([mvp_arg_capb] / [mvp_arg_capb_mt] of
+    NestedMvpTarget.v), the run 51 class [mvp_lamupx_arg_mb] (a lambda over
+    a lifted reference to a copy whose domain is a lift, route E stage 1),
+    and the domain-annotation test of the β side condition in capture mode
+    ([mvp_beta_aok]): [mvp_wfc 0], else [mvp_wfu 0] (the same test through
+    [tUp]).  The compiler does not read it.  Every instance above has
+    [mvp_ax = false]; [mvp_ax_set] changes only that switch. *)
+Definition mvp_ax_set (b : bool) (h : mvp_hxf) : mvp_hxf :=
+  {| mvp_hx := @mvp_hx h ; mvp_kx := @mvp_kx h ; mvp_cx := @mvp_cx h ; mvp_ux := @mvp_ux h ; mvp_sx := @mvp_sx h ;
+     mvp_wx := @mvp_wx h ; mvp_nx := @mvp_nx h ; mvp_ox := @mvp_ox h ; mvp_px := @mvp_px h ; mvp_lx := @mvp_lx h ;
+     mvp_lc := @mvp_lc h ; mvp_li := @mvp_li h ; mvp_tx := @mvp_tx h ; mvp_bx := @mvp_bx h ; mvp_dx := @mvp_dx h ;
+     mvp_ex := @mvp_ex h ; mvp_rx := @mvp_rx h ; mvp_gx := @mvp_gx h ; mvp_yx := @mvp_yx h ; mvp_ax := b |}.
+#[global] Instance mvp_px_sound_ax {cf : checker_flags} b h {hs : mvp_px_sound h} : mvp_px_sound (mvp_ax_set b h) := hs.
+
+(** Run 55: [mvp_hkcusxwnoplcitbdergy_on] with [mvp_ax] on. *)
+Definition mvp_hkcusxwnoplcitbdergya_on {cf : checker_flags} : mvp_hxf := mvp_ax_set true mvp_hkcusxwnoplcitbdergy_on.
+#[global] Instance mvp_px_sound_hkcusxwnoplcitbdergya {cf : checker_flags} : mvp_px_sound mvp_hkcusxwnoplcitbdergya_on :=
+  mvp_px_sound_ax true mvp_hkcusxwnoplcitbdergy_on.
 
 (* Run 39: the temporary class [mvp_lx_off] of runs 37-38 is retired; the
    soundness proofs now cover the lifted inner occurrence at [mvp_lx = true]. *)
