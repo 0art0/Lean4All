@@ -80,7 +80,8 @@ Reserved Notation " Σ ;;; Γ |- t : T " (at level 50, Γ, t, T at next level).
     [localenv_c_abs] and [localenv_c_def] are the components of
     [lift_typing0 (P Γ) (j_vass_s na t s)] and of
     [lift_typing0 (P Γ) (Judge (Some b) t (Some s) (Some na.(binder_relevance)))],
-    in the same order and with the same [Box].  The typing relation is thus a
+    with the same [Box], the [Box] first, then the judgements in their order,
+    then the rest of the context last.  The typing relation is thus a
     direct parameter of the container, and not an argument of the defined
     function [lift_typing0], which is how the rules of [typing] below refer to
     the local context.  Everywhere else [wf_local] stays the generic
@@ -90,15 +91,15 @@ Inductive All_local_env_c (P : context -> term -> term -> Type) : context -> Typ
 | localenv_c_nil :
     All_local_env_c P []
 | localenv_c_abs Γ na s t s' :
-    All_local_env_c P Γ ->
-    P Γ t (tSort s') ->
     Box (s = s' /\ isSortRel s' na.(binder_relevance)) ->
+    P Γ t (tSort s') ->
+    All_local_env_c P Γ ->
     All_local_env_c P (Γ ,, vass na s t)
 | localenv_c_def Γ na s b t s' :
-    All_local_env_c P Γ ->
+    Box (s = s' /\ isSortRel s' na.(binder_relevance)) ->
     P Γ b t ->
     P Γ t (tSort s') ->
-    Box (s = s' /\ isSortRel s' na.(binder_relevance)) ->
+    All_local_env_c P Γ ->
     All_local_env_c P (Γ ,, vdef na s b t).
 Arguments localenv_c_nil {P}.
 Arguments localenv_c_abs {P Γ na s t s'} _ _ _.
@@ -109,10 +110,10 @@ Fixpoint All_local_env_of_c {P Γ} (w : All_local_env_c P Γ)
   : All_local_env (lift_typing1 P) Γ :=
   match w with
   | localenv_c_nil => localenv_nil
-  | @localenv_c_abs _ Γ na s t s' w p e =>
+  | @localenv_c_abs _ Γ na s t s' e p w =>
       localenv_cons_abs (typing := lift_typing1 P) (All_local_env_of_c w)
         (tt, (s'; (p, e)))
-  | @localenv_c_def _ Γ na s b t s' w pb pt e =>
+  | @localenv_c_def _ Γ na s b t s' e pb pt w =>
       localenv_cons_def (typing := lift_typing1 P) (All_local_env_of_c w)
         (pb, (s'; (pt, e)))
   end.
@@ -122,9 +123,9 @@ Fixpoint All_local_env_c_of {P Γ} (w : All_local_env (lift_typing1 P) Γ)
   match w with
   | localenv_nil => localenv_c_nil
   | @localenv_cons_abs _ Γ na s t w p =>
-      localenv_c_abs (All_local_env_c_of w) p.2.π2.1 p.2.π2.2
+      localenv_c_abs p.2.π2.2 p.2.π2.1 (All_local_env_c_of w)
   | @localenv_cons_def _ Γ na s b t w p =>
-      localenv_c_def (All_local_env_c_of w) p.1 p.2.π2.1 p.2.π2.2
+      localenv_c_def p.2.π2.2 p.1 p.2.π2.1 (All_local_env_c_of w)
   end.
 
 Lemma All_local_env_c_of_of_c {P Γ} (w : All_local_env_c P Γ) :
@@ -149,9 +150,9 @@ Fixpoint All_local_env_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
     Γ (w : All_local_env_c P Γ) : size :=
   match w with
   | localenv_c_nil => 0
-  | @localenv_c_abs _ Γ na s t s' w p _ =>
+  | @localenv_c_abs _ Γ na s t s' _ p w =>
       psize _ _ _ p + All_local_env_c_size psize _ w
-  | @localenv_c_def _ Γ na s b t s' w pb pt _ =>
+  | @localenv_c_def _ Γ na s b t s' _ pb pt w =>
       psize _ _ _ pb + psize _ _ _ pt + All_local_env_c_size psize _ w
   end.
 
@@ -180,8 +181,9 @@ Qed.
     [lift_typing0 (P Γ) (TypUnivRel d.(dtype) d.(dsort) d.(dname).(binder_relevance))]
     and of
     [lift_typing0 (P (Γ ,,, types)) (TermTypRel d.(dbody) (lift0 #|types| d.(dtype)) d.(dname).(binder_relevance))],
-    in the same order and with the same [Box] (the [unit] of a judgement
-    without a term is dropped).  As for [All_local_env_c], the typing relation
+    with the same [Box] (the [unit] of a judgement without a term is
+    dropped), the [Box] first, then the judgements in their order, then the
+    remaining definitions last.  As for [All_local_env_c], the typing relation
     is thus a direct parameter of the container; everywhere outside the rules
     of [typing] the generic [All] over [on_def_type] / [on_def_body] stays,
     and [All_def_type_of_c], [All_def_type_c_of], [All_def_body_of_c],
@@ -191,8 +193,8 @@ Inductive All_def_type_c (P : context -> term -> term -> Type) (Γ : context)
 | All_def_type_c_nil :
     All_def_type_c P Γ []
 | All_def_type_c_cons d s mfix :
-    P Γ d.(dtype) (tSort s) ->
     Box (d.(dsort) = s /\ isSortRel s d.(dname).(binder_relevance)) ->
+    P Γ d.(dtype) (tSort s) ->
     All_def_type_c P Γ mfix ->
     All_def_type_c P Γ (d :: mfix).
 Arguments All_def_type_c_nil {P Γ}.
@@ -204,9 +206,9 @@ Inductive All_def_body_c (P : context -> term -> term -> Type) (types Γ : conte
 | All_def_body_c_nil :
     All_def_body_c P types Γ []
 | All_def_body_c_cons d s mfix :
+    Box (True /\ isSortRel s d.(dname).(binder_relevance)) ->
     P (Γ ,,, types) d.(dbody) (lift0 #|types| d.(dtype)) ->
     P (Γ ,,, types) (lift0 #|types| d.(dtype)) (tSort s) ->
-    Box (True /\ isSortRel s d.(dname).(binder_relevance)) ->
     All_def_body_c P types Γ mfix ->
     All_def_body_c P types Γ (d :: mfix).
 Arguments All_def_body_c_nil {P types Γ}.
@@ -217,7 +219,7 @@ Fixpoint All_def_type_of_c {P Γ mfix} (w : All_def_type_c P Γ mfix)
   : All (on_def_type (lift_typing1 P) Γ) mfix :=
   match w with
   | All_def_type_c_nil => All_nil
-  | @All_def_type_c_cons _ _ d s mfix p e w =>
+  | @All_def_type_c_cons _ _ d s mfix e p w =>
       @All_cons _ (on_def_type (lift_typing1 P) Γ) d mfix (tt, (s; (p, e)))
         (All_def_type_of_c w)
   end.
@@ -227,14 +229,14 @@ Fixpoint All_def_type_c_of {P Γ mfix} (w : All (on_def_type (lift_typing1 P) Γ
   match w with
   | All_nil => All_def_type_c_nil
   | @All_cons _ _ _ _ p w =>
-      All_def_type_c_cons p.2.π2.1 p.2.π2.2 (All_def_type_c_of w)
+      All_def_type_c_cons p.2.π2.2 p.2.π2.1 (All_def_type_c_of w)
   end.
 
 Fixpoint All_def_body_of_c {P types Γ mfix} (w : All_def_body_c P types Γ mfix)
   : All (on_def_body (lift_typing1 P) types Γ) mfix :=
   match w with
   | All_def_body_c_nil => All_nil
-  | @All_def_body_c_cons _ _ _ d s mfix pb pt e w =>
+  | @All_def_body_c_cons _ _ _ d s mfix e pb pt w =>
       @All_cons _ (on_def_body (lift_typing1 P) types Γ) d mfix (pb, (s; (pt, e)))
         (All_def_body_of_c w)
   end.
@@ -245,7 +247,7 @@ Fixpoint All_def_body_c_of {P types Γ mfix}
   match w with
   | All_nil => All_def_body_c_nil
   | @All_cons _ _ _ _ p w =>
-      All_def_body_c_cons p.1 p.2.π2.1 p.2.π2.2 (All_def_body_c_of w)
+      All_def_body_c_cons p.2.π2.2 p.1 p.2.π2.1 (All_def_body_c_of w)
   end.
 
 Lemma All_def_type_c_of_of_c {P Γ mfix} (w : All_def_type_c P Γ mfix) :
@@ -283,7 +285,7 @@ Fixpoint All_def_type_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
     Γ mfix (w : All_def_type_c P Γ mfix) : size :=
   match w with
   | All_def_type_c_nil => 0
-  | @All_def_type_c_cons _ _ d s mfix p _ w =>
+  | @All_def_type_c_cons _ _ d s mfix _ p w =>
       psize _ _ _ p + All_def_type_c_size psize _ _ w
   end.
 
@@ -291,7 +293,7 @@ Fixpoint All_def_body_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
     types Γ mfix (w : All_def_body_c P types Γ mfix) : size :=
   match w with
   | All_def_body_c_nil => 0
-  | @All_def_body_c_cons _ _ _ d s mfix pb pt _ w =>
+  | @All_def_body_c_cons _ _ _ d s mfix _ pb pt w =>
       psize _ _ _ pb + psize _ _ _ pt + All_def_body_c_size psize _ _ _ w
   end.
 
@@ -300,7 +302,7 @@ Lemma All_def_type_size_of_c {P} (psize : forall Γ t T, P Γ t T -> size)
   all_size (on_def_type (lift_typing1 P) Γ) (fun x p => on_def_type_size psize Γ x p) (All_def_type_of_c w)
   = All_def_type_c_size psize Γ mfix w.
 Proof.
-  induction w; cbn in *; lia.
+  induction w; cbn in *; [reflexivity|]; rw IHw; reflexivity.
 Qed.
 
 Lemma All_def_type_c_size_c_of {P} (psize : forall Γ t T, P Γ t T -> size)
@@ -317,7 +319,7 @@ Lemma All_def_body_size_of_c {P} (psize : forall Γ t T, P Γ t T -> size)
   all_size (on_def_body (lift_typing1 P) types Γ) (fun x p => on_def_body_size psize types Γ x p) (All_def_body_of_c w)
   = All_def_body_c_size psize types Γ mfix w.
 Proof.
-  induction w; cbn in *; lia.
+  induction w; cbn in *; [reflexivity|]; rw IHw; reflexivity.
 Qed.
 
 Lemma All_def_body_c_size_c_of {P} (psize : forall Γ t T, P Γ t T -> size)
