@@ -355,13 +355,13 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
          (mx (typing_size' _ _ _ _ h) (typing_size' _ _ _ _ hs)))
   | type_Fix Σ Γ _ _ _ w _ _ a0 a1 _ obs =>
       S (mx (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
-                (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
-            (mx (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1)
+                (All_def_type_c_size (@typing_size' cf gc Σ) _ _ a0))
+            (mx (All_def_body_c_size (@typing_size' cf gc Σ) _ _ _ a1)
                 (all_size _ (fun x p => mx (typing_size' _ _ _ _ p.1) (typing_size' _ _ _ _ p.2)) obs)))
   | type_CoFix Σ Γ _ _ _ w _ _ a0 a1 _ =>
       S (mx (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
-                (all_size _ (fun x p => on_def_type_size (@typing_size' cf gc Σ) _ _ p) a0))
-            (all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a1))
+                (All_def_type_c_size (@typing_size' cf gc Σ) _ _ a0))
+            (All_def_body_c_size (@typing_size' cf gc Σ) _ _ _ a1))
   | type_Prim Σ Γ _ _ _ w _ _ _ h =>
       S (mx (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
             (primitive_typing_hyps_size typing (@typing_size' cf gc) _ _ _ h))
@@ -574,16 +574,35 @@ Section ConjHelpers.
       etransitivity; apply Nat.le_add_r.
   Defined.
 
+  (** The local context and the fixpoint premises of [type_Fix] and
+      [type_CoFix] are in the curried form. *)
   Lemma fix_wfl_c_conj {Γ types mfix}
     (w : All_local_env_c (typing Σ) Γ)
-    (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
+    (a : All_def_body_c (typing Σ) types Γ mfix) :
     (mfix = [] -> types = []) ->
     All_local_env_c_size (@typing_size' cf gc Σ) _ w < n ->
-    all_size _ (fun x p => on_def_body_size (@typing_size' cf gc Σ) _ _ _ p) a < n ->
+    All_def_body_c_size (@typing_size' cf gc Σ) _ _ _ a < n ->
     All_local_env (lift_typing1 TP) (Γ ,,, types).
   Proof using Σ Ptyping Pconversion n Xt Xc gc.
-    intros hnil Hw Ha. apply (fix_wfl_conj (All_local_env_of_c w) a hnil); [|exact Ha].
-    now rw All_local_env_size_of_c.
+    intros hnil Hw Ha. apply (fix_wfl_conj (All_local_env_of_c w) (All_def_body_of_c a) hnil).
+    - now rw All_local_env_size_of_c.
+    - now rw All_def_body_size_of_c.
+  Defined.
+
+  Lemma all_def_type_c_conj {Γ mfix} (a : All_def_type_c (typing Σ) Γ mfix) :
+    All_def_type_c_size (@typing_size' cf gc Σ) _ _ a < n ->
+    All (on_def_type (lift_typing1 TP) Γ) mfix.
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    intro Hle. apply (all_on_def_type_conj (All_def_type_of_c a)).
+    now rw All_def_type_size_of_c.
+  Defined.
+
+  Lemma all_def_body_c_conj {types Γ mfix} (a : All_def_body_c (typing Σ) types Γ mfix) :
+    All_def_body_c_size (@typing_size' cf gc Σ) _ _ _ a < n ->
+    All (on_def_body (lift_typing1 TP) types Γ) mfix.
+  Proof using Σ Ptyping Pconversion n Xt Xc gc.
+    intro Hle. apply (all_on_def_body_conj (All_def_body_of_c a)).
+    now rw All_def_body_size_of_c.
   Defined.
 
   Lemma ctx_inst_conj {Γ args Δ} (c : ctx_inst (typing Σ) Γ args Δ) :
@@ -1295,7 +1314,7 @@ Section CombinedInd.
     | match goal with H : All_local_env_c _ _ |- _ =>
         apply (wfl_c_conj _ _ _ _ IHt IHc H); sz end
     | match goal with
-      | Hw : All_local_env_c _ _, Hb : All (on_def_body _ _ _) _ |- _ =>
+      | Hw : All_local_env_c _ _, Hb : All_def_body_c _ _ _ _ |- _ =>
           apply (fix_wfl_c_conj _ _ _ _ IHt IHc Hw Hb);
             [ intros ->; reflexivity | sz | sz ]
       end
@@ -1314,6 +1333,11 @@ Section CombinedInd.
         apply (lt_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All (on_def_type _ _) _ |- _ =>
         apply (all_on_def_type_conj _ _ _ _ IHt IHc H); sz end
+    (* the fixpoint premises of a typing rule, in the curried form *)
+    | match goal with H : All_def_type_c _ _ _ |- _ =>
+        apply (all_def_type_c_conj _ _ _ _ IHt IHc H); sz end
+    | match goal with H : All_def_body_c _ _ _ _ |- _ =>
+        apply (all_def_body_c_conj _ _ _ _ IHt IHc H); sz end
     | match goal with H : All (on_def_body _ _ _) _ |- _ =>
         apply (all_on_def_body_conj _ _ _ _ IHt IHc H); sz end
     (* the walk over a saturated node's arguments, in [type_Ind] and

@@ -1021,9 +1021,9 @@ Ltac rename_fix_typing rule guard_rename wf_rename :=
     [ apply wf_local_c_of_wf_local, hf
     | destruct hf as [hΔ hf]; eapply guard_rename; eauto
     | rw nth_error_map hdecl //
-    | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+    | apply All_def_type_c_of; exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl))
-    | assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
+    | apply All_def_body_c_of; assert (hren : renaming (shiftnP #|Γ ,,, fix_context mfix| P) Σ (Γ ,,, fix_context mfix)
                        (Δ ,,, rename_context f (fix_context mfix)) (shiftn #|mfix| f))
         by rename_fix_context_renaming hf wffixctx mfix;
       rename_fix_bodies f hmfixb mfix hren
@@ -1282,9 +1282,10 @@ Proof.
       * apply wf_local_c_of_wf_local, hf.
       * destruct hf as [hΔ hf]; eapply fix_guard_rename; eauto.
       * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+      * apply All_def_type_c_of.
+        exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                  (fun t T _ ht => ht _ _ _ hf) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
+      * apply All_def_body_c_of, All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
         rw fix_context_length length_map /=.
         relativize (lift0 _ _).

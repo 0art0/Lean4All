@@ -7436,7 +7436,8 @@ Lemma typing_fix_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_env
 Proof.
   intro h. depind h.
   all: try solve [match goal with IH : _ |- _ => exact IH end].
-  refine (_, (_, (_, (_, _)))); eassumption.
+  refine (_, (_, (_, (_, _)))); first [eassumption | eapply All_def_type_of_c; eassumption
+    | eapply All_def_body_of_c; eassumption].
 Qed.
 
 (** A neutral fixed point: the two blocks compare definition by definition,
@@ -7549,7 +7550,8 @@ Lemma typing_cofix_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_e
 Proof.
   intro h. depind h.
   all: try solve [match goal with IH : _ |- _ => exact IH end].
-  refine (_, (_, (_, _))); eassumption.
+  refine (_, (_, (_, _))); first [eassumption | eapply All_def_type_of_c; eassumption
+    | eapply All_def_body_of_c; eassumption].
 Qed.
 
 (** * Primitive values *)

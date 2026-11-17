@@ -133,8 +133,10 @@ Proof.
   - exists idecl.(ind_sort)@[u]. now eapply conv_boundary_cstr_type_sorting.
   - exists ps. now eapply case_type_sorting.
   - exists s. exact ht2.
-  - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
-  - exists decl.(dsort). eapply conv_boundary_dtype_sorting; eassumption.
+  - exists decl.(dsort). eapply conv_boundary_dtype_sorting;
+      (eassumption || (eapply All_def_type_of_c; eassumption)).
+  - exists decl.(dsort). eapply conv_boundary_dtype_sorting;
+      (eassumption || (eapply All_def_type_of_c; eassumption)).
   - match goal with hw : All_local_env_c _ _, d : declared_constant _ _ _,
       inv : primitive_invariants _ _, hyps : primitive_typing_hyps _ _ _ _ |- _ =>
       exact (prim_type_sorting (wf_local_of_wf_local_c hw) d inv hyps) end.

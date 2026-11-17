@@ -74,7 +74,7 @@ Proof.
     rw recursive_subst_fix.
     eapply recursive_body_typing.
     + intros j d hj. eapply type_Fix; eassumption.
-    + pose proof (hb := (nth_error_all e a1).1).
+    + pose proof (hb := (nth_error_all e (All_def_body_of_c a1)).1).
       cbn in hb. rw fix_context_length in hb. exact hb.
   - eapply type_Conv; [eapply IHht1; eassumption|eassumption|eassumption].
   - eapply type_Raise; [eapply IHht1; eassumption|eassumption..].
@@ -90,7 +90,7 @@ Proof.
     rw recursive_subst_cofix.
     eapply recursive_body_typing.
     + intros j d hj. eapply type_CoFix; eassumption.
-    + pose proof (hb := (nth_error_all e a1).1).
+    + pose proof (hb := (nth_error_all e (All_def_body_of_c a1)).1).
       cbn in hb. rw fix_context_length in hb. exact hb.
   - eapply type_Conv; [eapply IHht1; eassumption|eassumption|eassumption].
   - eapply type_Raise; [eapply IHht1; eassumption|eassumption..].

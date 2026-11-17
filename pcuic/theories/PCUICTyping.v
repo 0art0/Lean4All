@@ -170,10 +170,171 @@ Proof.
   rw All_local_env_of_c_c_of in e. now symmetry.
 Qed.
 
+(** ** The fixpoint premises of the typing rules
+
+    [All_def_type_c P Γ mfix] is [All (on_def_type (lift_typing1 P) Γ) mfix]
+    and [All_def_body_c P types Γ mfix] is
+    [All (on_def_body (lift_typing1 P) types Γ) mfix], with the judgement of
+    each definition written out: the fields of [All_def_type_c_cons] and
+    [All_def_body_c_cons] are the components of
+    [lift_typing0 (P Γ) (TypUnivRel d.(dtype) d.(dsort) d.(dname).(binder_relevance))]
+    and of
+    [lift_typing0 (P (Γ ,,, types)) (TermTypRel d.(dbody) (lift0 #|types| d.(dtype)) d.(dname).(binder_relevance))],
+    in the same order and with the same [Box] (the [unit] of a judgement
+    without a term is dropped).  As for [All_local_env_c], the typing relation
+    is thus a direct parameter of the container; everywhere outside the rules
+    of [typing] the generic [All] over [on_def_type] / [on_def_body] stays,
+    and [All_def_type_of_c], [All_def_type_c_of], [All_def_body_of_c],
+    [All_def_body_c_of] convert between the two. *)
+Inductive All_def_type_c (P : context -> term -> term -> Type) (Γ : context)
+  : mfixpoint -> Type :=
+| All_def_type_c_nil :
+    All_def_type_c P Γ []
+| All_def_type_c_cons d s mfix :
+    P Γ d.(dtype) (tSort s) ->
+    Box (d.(dsort) = s /\ isSortRel s d.(dname).(binder_relevance)) ->
+    All_def_type_c P Γ mfix ->
+    All_def_type_c P Γ (d :: mfix).
+Arguments All_def_type_c_nil {P Γ}.
+Arguments All_def_type_c_cons {P Γ d s mfix} _ _ _.
+Derive Signature for All_def_type_c.
+
+Inductive All_def_body_c (P : context -> term -> term -> Type) (types Γ : context)
+  : mfixpoint -> Type :=
+| All_def_body_c_nil :
+    All_def_body_c P types Γ []
+| All_def_body_c_cons d s mfix :
+    P (Γ ,,, types) d.(dbody) (lift0 #|types| d.(dtype)) ->
+    P (Γ ,,, types) (lift0 #|types| d.(dtype)) (tSort s) ->
+    Box (True /\ isSortRel s d.(dname).(binder_relevance)) ->
+    All_def_body_c P types Γ mfix ->
+    All_def_body_c P types Γ (d :: mfix).
+Arguments All_def_body_c_nil {P types Γ}.
+Arguments All_def_body_c_cons {P types Γ d s mfix} _ _ _ _.
+Derive Signature for All_def_body_c.
+
+Fixpoint All_def_type_of_c {P Γ mfix} (w : All_def_type_c P Γ mfix)
+  : All (on_def_type (lift_typing1 P) Γ) mfix :=
+  match w with
+  | All_def_type_c_nil => All_nil
+  | @All_def_type_c_cons _ _ d s mfix p e w =>
+      @All_cons _ (on_def_type (lift_typing1 P) Γ) d mfix (tt, (s; (p, e)))
+        (All_def_type_of_c w)
+  end.
+
+Fixpoint All_def_type_c_of {P Γ mfix} (w : All (on_def_type (lift_typing1 P) Γ) mfix)
+  : All_def_type_c P Γ mfix :=
+  match w with
+  | All_nil => All_def_type_c_nil
+  | @All_cons _ _ _ _ p w =>
+      All_def_type_c_cons p.2.π2.1 p.2.π2.2 (All_def_type_c_of w)
+  end.
+
+Fixpoint All_def_body_of_c {P types Γ mfix} (w : All_def_body_c P types Γ mfix)
+  : All (on_def_body (lift_typing1 P) types Γ) mfix :=
+  match w with
+  | All_def_body_c_nil => All_nil
+  | @All_def_body_c_cons _ _ _ d s mfix pb pt e w =>
+      @All_cons _ (on_def_body (lift_typing1 P) types Γ) d mfix (pb, (s; (pt, e)))
+        (All_def_body_of_c w)
+  end.
+
+Fixpoint All_def_body_c_of {P types Γ mfix}
+    (w : All (on_def_body (lift_typing1 P) types Γ) mfix)
+  : All_def_body_c P types Γ mfix :=
+  match w with
+  | All_nil => All_def_body_c_nil
+  | @All_cons _ _ _ _ p w =>
+      All_def_body_c_cons p.1 p.2.π2.1 p.2.π2.2 (All_def_body_c_of w)
+  end.
+
+Lemma All_def_type_c_of_of_c {P Γ mfix} (w : All_def_type_c P Γ mfix) :
+  All_def_type_c_of (All_def_type_of_c w) = w.
+Proof.
+  induction w; cbn; congruence.
+Qed.
+
+Lemma All_def_type_of_c_c_of {P Γ mfix} (w : All (on_def_type (lift_typing1 P) Γ) mfix) :
+  All_def_type_of_c (All_def_type_c_of w) = w.
+Proof.
+  induction w as [|d mfix p w IHw]; cbn; [reflexivity|]. rw IHw.
+  destruct p as [[] [s [p e]]]. reflexivity.
+Qed.
+
+Lemma All_def_body_c_of_of_c {P types Γ mfix} (w : All_def_body_c P types Γ mfix) :
+  All_def_body_c_of (All_def_body_of_c w) = w.
+Proof.
+  induction w; cbn; congruence.
+Qed.
+
+Lemma All_def_body_of_c_c_of {P types Γ mfix}
+    (w : All (on_def_body (lift_typing1 P) types Γ) mfix) :
+  All_def_body_of_c (All_def_body_c_of w) = w.
+Proof.
+  induction w as [|d mfix p w IHw]; cbn; [reflexivity|]. rw IHw.
+  destruct p as [pb [s [p e]]]. reflexivity.
+Qed.
+
+(** The sizes of the curried fixpoint premises, equal to the [all_size] of
+    [on_def_type_size] / [on_def_body_size] of their generic forms
+    ([All_def_type_size_of_c], [All_def_body_size_of_c]).  They are fixpoints
+    of their own because [typing_size] below recurses through them. *)
+Fixpoint All_def_type_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ mfix (w : All_def_type_c P Γ mfix) : size :=
+  match w with
+  | All_def_type_c_nil => 0
+  | @All_def_type_c_cons _ _ d s mfix p _ w =>
+      psize _ _ _ p + All_def_type_c_size psize _ _ w
+  end.
+
+Fixpoint All_def_body_c_size {P} (psize : forall Γ t T, P Γ t T -> size)
+    types Γ mfix (w : All_def_body_c P types Γ mfix) : size :=
+  match w with
+  | All_def_body_c_nil => 0
+  | @All_def_body_c_cons _ _ _ d s mfix pb pt _ w =>
+      psize _ _ _ pb + psize _ _ _ pt + All_def_body_c_size psize _ _ _ w
+  end.
+
+Lemma All_def_type_size_of_c {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ mfix (w : All_def_type_c P Γ mfix) :
+  all_size (on_def_type (lift_typing1 P) Γ) (fun x p => on_def_type_size psize Γ x p) (All_def_type_of_c w)
+  = All_def_type_c_size psize Γ mfix w.
+Proof.
+  induction w; cbn in *; lia.
+Qed.
+
+Lemma All_def_type_c_size_c_of {P} (psize : forall Γ t T, P Γ t T -> size)
+    Γ mfix (w : All (on_def_type (lift_typing1 P) Γ) mfix) :
+  All_def_type_c_size psize Γ mfix (All_def_type_c_of w)
+  = all_size (on_def_type (lift_typing1 P) Γ) (fun x p => on_def_type_size psize Γ x p) w.
+Proof.
+  pose proof (All_def_type_size_of_c psize Γ mfix (All_def_type_c_of w)) as e.
+  rw All_def_type_of_c_c_of in e. now symmetry.
+Qed.
+
+Lemma All_def_body_size_of_c {P} (psize : forall Γ t T, P Γ t T -> size)
+    types Γ mfix (w : All_def_body_c P types Γ mfix) :
+  all_size (on_def_body (lift_typing1 P) types Γ) (fun x p => on_def_body_size psize types Γ x p) (All_def_body_of_c w)
+  = All_def_body_c_size psize types Γ mfix w.
+Proof.
+  induction w; cbn in *; lia.
+Qed.
+
+Lemma All_def_body_c_size_c_of {P} (psize : forall Γ t T, P Γ t T -> size)
+    types Γ mfix (w : All (on_def_body (lift_typing1 P) types Γ) mfix) :
+  All_def_body_c_size psize types Γ mfix (All_def_body_c_of w)
+  = all_size (on_def_body (lift_typing1 P) types Γ) (fun x p => on_def_body_size psize types Γ x p) w.
+Proof.
+  pose proof (All_def_body_size_of_c psize types Γ mfix (All_def_body_c_of w)) as e.
+  rw All_def_body_of_c_c_of in e. now symmetry.
+Qed.
+
 Scheme All for sigT.
 Scheme All for All.
 Scheme All for All_local_env.
 Scheme All for All_local_env_c.
+Scheme All for All_def_type_c.
+Scheme All for All_def_body_c.
 
 (** Inside the block below, [wf_local Σ Γ] is the curried
     [All_local_env_c (typing Σ) Γ].  That reading lives in a scope of its own,
@@ -330,22 +491,22 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     wf_local Σ Γ ->
     fix_guard Σ Γ mfix ->
     nth_error mfix n = Some decl ->
-    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
-    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    All_def_type_c (typing Σ) Γ mfix ->
+    All_def_body_c (typing Σ) (fix_context mfix) Γ mfix ->
     wf_fixpoint Σ mfix ->
     (* the obligations of the guard ([PCUICFixObligation.v]); for the
        recursor-shaped guard [safechecker/theories/GuardChecker/PCUICStructuralGuard.v],
        the bodies are minor premises of the recursor of the inductive they
        recurse on *)
-    All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
+    All (fun ob => on_obligation (typing Σ) Γ ob) (guard_obligations Σ mfix) ->
     Σ ;;; Γ |- tFix mfix n : decl.(dtype)
 
 | type_CoFix : forall Σ Γ mfix n decl,
     wf_local Σ Γ ->
     cofix_guard Σ Γ mfix ->
     nth_error mfix n = Some decl ->
-    All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
-    All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
+    All_def_type_c (typing Σ) Γ mfix ->
+    All_def_body_c (typing Σ) (fix_context mfix) Γ mfix ->
     wf_cofixpoint Σ mfix ->
     Σ ;;; Γ |- tCoFix mfix n : decl.(dtype)
 
@@ -494,6 +655,34 @@ Defined.
     form is converted silently. *)
 #[warnings="-uniform-inheritance"]
 Coercion wf_local_c_of_wf_local : All_local_env >-> All_local_env_c.
+
+(** The fixpoint premises of [type_Fix] and [type_CoFix] are in the curried
+    form inside the block, and in the generic form everywhere else. *)
+Definition all_def_type_of_c `{checker_flags} {gc : GuardChecker} {Σ Γ mfix} :
+  All_def_type_c (typing Σ) Γ mfix -> All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix :=
+  All_def_type_of_c.
+
+Definition all_def_type_c_of `{checker_flags} {gc : GuardChecker} {Σ Γ mfix} :
+  All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix -> All_def_type_c (typing Σ) Γ mfix :=
+  All_def_type_c_of.
+
+Definition all_def_body_of_c `{checker_flags} {gc : GuardChecker} {Σ types Γ mfix} :
+  All_def_body_c (typing Σ) types Γ mfix ->
+  All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix :=
+  All_def_body_of_c.
+
+Definition all_def_body_c_of `{checker_flags} {gc : GuardChecker} {Σ types Γ mfix} :
+  All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix ->
+  All_def_body_c (typing Σ) types Γ mfix :=
+  All_def_body_c_of.
+
+#[global] Hint Resolve all_def_type_c_of all_def_body_c_of : core pcuic.
+#[global] Hint Immediate all_def_type_of_c all_def_body_of_c : core pcuic.
+
+#[warnings="-uniform-inheritance"]
+Coercion All_def_type_c_of : All >-> All_def_type_c.
+#[warnings="-uniform-inheritance"]
+Coercion All_def_body_c_of : All >-> All_def_body_c.
 
 (* ** Notation for typed conversion *)
 
@@ -687,12 +876,12 @@ Proof.
       exact (S (Nat.max (ctx_inst_size _ typing_size c) (Nat.max d2 d3))) end.
   (* type_Fix, type_CoFix *)
   - exact (S (Nat.max
-      (Nat.max (All_local_env_c_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
-      (Nat.max (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1)
+      (Nat.max (All_local_env_c_size (typing_size _) _ a) (All_def_type_c_size (typing_size Σ) _ _ a0))
+      (Nat.max (All_def_body_c_size (typing_size Σ) _ _ _ a1)
         (all_size _ (fun x p => Nat.max (typing_size _ _ _ _ p.1) (typing_size _ _ _ _ p.2)) a2)))).
   - exact (S (Nat.max
-      (Nat.max (All_local_env_c_size (typing_size _) _ a) (all_size _ (fun x p => on_def_type_size (typing_size Σ) _ _ p) a0))
-      (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (typing_size Σ) _ _ _ p) a1))).
+      (Nat.max (All_local_env_c_size (typing_size _) _ a) (All_def_type_c_size (typing_size Σ) _ _ a0))
+      (All_def_body_c_size (typing_size Σ) _ _ _ a1))).
   (* type_Prim: the local context and the components of the value *)
   - match goal with h : primitive_typing_hyps _ _ _ _ |- _ =>
       exact (S (Nat.max (All_local_env_c_size (typing_size _) _ a)
@@ -1586,18 +1775,21 @@ Proof.
         eapply X10; eauto; clear X10. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ _ Σ) _ _ _ p) a1) ->
+                  S (All_def_body_c_size (@typing_size _ _ Σ) _ _ _ a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
           destruct mfix. now rw nth_error_nil in e.
-          depelim a1. destruct o as (t & ?).
-          eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
+          depelim a1.
+          match goal with t : _ ;;; _ |- dbody _ : _ |- _ => eapply (X _ _ _ t) end.
+          simpl. lia.
         * assert(forall j Hj,
                     lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
-                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ _ Σ) _ _ p) a0) ->
+                    S (All_def_type_c_size (@typing_size _ _ Σ) _ _ a0) ->
                     Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl. change (typing Σ Γ) with (fun t T => typing Σ Γ t T). lia. }
           clear -a0 X.
+          revert X. rewrite <- All_def_type_size_of_c.
+          generalize (All_def_type_of_c a0). clear a0. intros a0 X.
           induction a0; constructor.
           ++ eapply X with (Hj := p). cbn.
             unfold on_def_type_sorting_size, lift_sorting_size, option_default_size in *.
@@ -1608,13 +1800,15 @@ Proof.
           assert (forall Γ, wf_local Σ Γ ->
                   forall j Hj,
                   lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ p) a1) ->
+                  S (All_def_body_c_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ a1) ->
                   Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl.
             change (@typing_size cf gc Σ) with (fun Γ t T tu => @typing_size cf gc Σ Γ t T tu) at 5.
             change (@typing cf gc Σ Γ0) with (fun t T => @typing cf gc Σ Γ0 t T) at 1.
             lia. }
           clear -a1 X.
+          revert X. rewrite <- All_def_body_size_of_c.
+          generalize (All_def_body_of_c a1). clear a1. intros a1 X.
           remember (fix_context mfix) as mfixcontext eqn:e. clear e.
           induction a1; constructor.
           ++ eapply X with (Hj := p). 1: eapply typing_wf_local, p.1. cbn. lia.
@@ -1635,18 +1829,21 @@ Proof.
         eapply X11; eauto; clear X11. simpl in *.
         * assert(forall Γ0 (t T : term) (Hty : Σ;;; Γ0 |- t : T),
                   typing_size Hty <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (@typing_size _ _ Σ) _ _ _ p) a1) ->
+                  S (All_def_body_c_size (@typing_size _ _ Σ) _ _ _ a1) ->
                   PΓ Σ Γ0).
           {intros. eapply (Htywf _ _ _ Hty); eauto. lia. }
           destruct mfix. now rw nth_error_nil in e.
-          depelim a1. destruct o as (t & ?).
-          eapply (X _ _ _ t). unfold on_def_body_sorting_size at 1. simpl. lia.
+          depelim a1.
+          match goal with t : _ ;;; _ |- dbody _ : _ |- _ => eapply (X _ _ _ t) end.
+          simpl. lia.
         * assert(forall j Hj,
                     lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
-                    S (all_size _ (fun x p => on_def_type_size (@typing_size _ _ Σ) _ _ p) a0) ->
+                    S (All_def_type_c_size (@typing_size _ _ Σ) _ _ a0) ->
                     Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl. change (typing Σ Γ) with (fun t T => typing Σ Γ t T). lia. }
           clear -a0 X.
+          revert X. rewrite <- All_def_type_size_of_c.
+          generalize (All_def_type_of_c a0). clear a0. intros a0 X.
           induction a0; constructor.
           ++ eapply X with (Hj := p). cbn.
             unfold on_def_type_sorting_size, lift_sorting_size, option_default_size in *.
@@ -1657,13 +1854,15 @@ Proof.
           assert (forall Γ, wf_local Σ Γ ->
                   forall j Hj,
                   lift_typing_size (fun t T H => @typing_size _ _ Σ Γ t T H) j Hj <
-                  S (all_size (on_def_body (lift_typing typing _) _ _) (fun x p => on_def_body_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ p) a1) ->
+                  S (All_def_body_c_size (fun Γ t T H => @typing_size cf gc Σ Γ t T H) _ _ _ a1) ->
                   Pj Σ Γ j).
           { intros. eapply Hjudg with (Hj := Hj); eauto. simpl.
             change (typing Σ Γ0) with (fun t T => typing Σ Γ0 t T) at 1.
             change (@typing_size cf gc Σ) with (fun Γ t T tu => @typing_size cf gc Σ Γ t T tu) at 5.
             lia. }
           clear -a1 X.
+          revert X. rewrite <- All_def_body_size_of_c.
+          generalize (All_def_body_of_c a1). clear a1. intros a1 X.
           remember (fix_context mfix) as mfixcontext eqn:e. clear e.
           induction a1; constructor.
           ++ eapply X with (Hj := p). 1: eapply typing_wf_local, p.1. cbn. lia.

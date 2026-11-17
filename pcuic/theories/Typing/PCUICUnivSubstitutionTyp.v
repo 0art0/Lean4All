@@ -400,8 +400,8 @@ Ltac su_fix_typing rule guard_su wf_su :=
     [ exact (wfl_su wfΓ cu)
     | eapply guard_su; tea
     | rw nth_error_map hdecl //
-    | su_fix_types cu hmfixt
-    | su_fix_bodies cu hmfixb
+    | apply All_def_type_c_of; su_fix_types cu hmfixt
+    | apply All_def_body_c_of; su_fix_bodies cu hmfixb
     | exact (wf_su _ _ _ wffix) ]
   | reflexivity ].
 
@@ -593,13 +593,13 @@ Proof using All.
       * exact (wfl_su wfΓ cu).
       * eapply fix_guard_subst_instance; tea.
       * rw nth_error_map hdecl //.
-      * apply All_map. eapply All_impl; [exact hmfixt|].
+      * apply All_def_type_c_of, All_map. eapply All_impl; [exact hmfixt|].
         intros d Hd. unfold on_def_type in *.
         (* a definition records the sort of its type, so the judgement
            [on_def_type] reads carries it *)
         exact (lt_su (j := TypUnivRel d.(dtype) d.(dsort)
                              d.(dname).(binder_relevance)) Hd cu).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
+      * apply All_def_body_c_of, All_map. eapply All_impl; [exact hmfixb|].
         intros d Hd. unfold on_def_body in *.
         pose proof (lt_su Hd cu) as h.
         cbn [j_term j_typ j_univ j_rel option_map] in h.

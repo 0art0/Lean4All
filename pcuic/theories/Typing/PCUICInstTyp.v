@@ -719,9 +719,9 @@ Ltac inst_fix_typing rule guard_inst wf_inst :=
     [ exact hΔ
     | now eapply guard_inst
     | rw nth_error_map hdecl //
-    | exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+    | apply All_def_type_c_of; exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl))
-    | inst_fix_bodies hmfixb wffc hsubf
+    | apply All_def_body_c_of; inst_fix_bodies hmfixb wffc hsubf
     | now eapply wf_inst ]
   | reflexivity ].
 
@@ -961,9 +961,10 @@ Proof.
       * exact hΔ.
       * now eapply (guard_inst Fix _ (wfΣ := wfΣ)).
       * rw nth_error_map hdecl //.
-      * exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
+      * apply All_def_type_c_of.
+        exact (all_on_def_type_conj_map Σ _ (Δ := Δ) hmfixt
                  (fun t T _ ht => ht _ _ hΔ hσ) (fun _ => eq_refl)).
-      * apply All_map. eapply All_impl; [exact hmfixb|].
+      * apply All_def_body_c_of, All_map. eapply All_impl; [exact hmfixb|].
         intros x Hx. unfold on_def_body in *.
         rw fix_context_length length_map /=. rw inst_fix_context_up.
         relativize (lift0 _ _).

@@ -128,10 +128,10 @@ Lemma annotated_fix_inversion {Γ mfix idx U} :
 Proof using Type.
   clear wfΣ hInj hHeads hNorm. intro h. depind h; try solve [eauto].
   match goal with
-  | hn : nth_error mfix _ = Some ?decl, hall : All (on_def_type _ _) mfix |- _ =>
+  | hn : nth_error mfix _ = Some ?decl, hall : All_def_type_c _ _ mfix |- _ =>
     exists decl, decl.(dsort); split; [exact hn|]; split; [now eapply type_Fix|];
     split; [|assumption];
-    destruct (nth_error_all hn hall) as [_ [s' [typed [[equal _]]]]]; cbn in equal; now subst s'
+    destruct (nth_error_all hn (All_def_type_of_c hall)) as [_ [s' [typed [[equal _]]]]]; cbn in equal; now subst s'
   end.
 Qed.
 
