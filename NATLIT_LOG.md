@@ -1622,3 +1622,45 @@ checks, all existing string/arithmetic/Boolean/worker/entry regressions,
 119 incremental Rocq cases, including accepted raw replay. Nineteen independent
 kernel checks and the 98-reference assumptions audit passed without additional
 assumptions. The long full-CSLib watchdog was not restarted.
+
+## Compact short generated names (2026-11-17)
+
+CPU sampling of a genuine CSLib range proof found roughly half its samples in
+bytestring/name operations. Most imported declaration labels were concatenation
+ropes, so even successful AVL lookups repeatedly walked names and allocated
+comparison cursors. This cost remains after sharing the declaration index.
+
+The extraction runtime now stores short constructed strings contiguously:
+cons copies a native tail only below 64 bytes, and append copies eligible
+non-rope inputs only when their combined length is at most 1,024 bytes. Larger
+values retain their shared tails and concatenation nodes. Whole native strings
+use native bytewise comparison; other representations retain the original
+walker. Construction work is bounded, with no string-retention cache or change
+to checker definitions, extraction directives, or proof assumptions.
+
+On top of the shared literal-inference index at `38d51f0a4`, the genuine first
+1,000 CSLib source declarations take 17.760 seconds before versus 14.378 seconds
+after (means of an ABBA run). The 2,000-declaration prefix takes 161.886 versus
+105.297 seconds. All runs ACCEPT and produce byte-identical checked output.
+These prefix timings do not establish acceptance of the complete CSLib export.
+
+Runtime regressions compare native strings with the original rope walker
+across binary data, common prefixes, native/mapped slices, raw Cons/Cat trees,
+construction thresholds and GC. They also check cons/append elimination and
+preservation of large shared inputs: 93,285 differential cases, alongside the
+original snapshot/runtime tests and 252,017 declaration-index checks.
+
+The 3,000-record prefix (4,408 translated declarations) also ACCEPTs: 473.705
+seconds before versus 304.014 after, with the same checked-output SHA256
+`0ad0ff3000ad0325291c8b809fa006589e7a223fc2a2651b8f849476ab1ec598`.
+Ordinary raw replay of that checked environment ACCEPTs in 467.770 seconds.
+
+Validation passed 413 exact batch/streaming comparisons, 71 Lean incremental
+cases and 119 Rocq incremental cases with accepted-output replay, plus the
+arithmetic, bitwise, worker-Boolean, native-unfolding and worker-equation suites.
+The default complete-pipeline attempt reports one existing resource failure:
+wrong ordinary Unicode character rejection exceeds its 120-second limit on
+both binaries. Independent 300-second-budget reruns correctly REJECT in
+169.197 seconds before and 179.467 after; the three string controls following
+that timeout also passed separately. This control remains slower than its
+default budget; the compact-name change does not repair that arithmetic path.

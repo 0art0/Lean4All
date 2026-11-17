@@ -45,3 +45,86 @@ let () =
     check "mapped tail" (Byte_string.case (fun () -> false) (fun c tail -> c = 'x' &&
       match tail with Byte_string.Slice (Byte_string.Mapped _, 1, 16777215) -> true | _ -> false) large));
   print_endline "PASS compact bytestring runtime (1001 samples, deep concatenation, immutable mapped input)"
+
+(* Compare every storage shape against logical native bytes, including the
+   original rope walker. Build raw Cons/Cat nodes so fallback paths remain
+   exercised even when short-string construction chooses native storage. *)
+let representations raw =
+  let n = Stdlib.String.length raw in
+  let cons = ref Byte_string.Empty in
+  let left = ref Byte_string.Empty and right = ref Byte_string.Empty in
+  for i = n - 1 downto 0 do
+    cons := Byte_string.Cons (raw.[i], !cons);
+    right := Byte_string.Cat (Byte_string.of_string (Stdlib.String.make 1 raw.[i]), !right)
+  done;
+  for i = 0 to n - 1 do
+    left := Byte_string.Cat (!left, Byte_string.of_string (Stdlib.String.make 1 raw.[i]))
+  done;
+  let padded = "padding" ^ raw ^ "tail" in
+  let slice = if n = 0 then Byte_string.Empty else
+    Byte_string.Slice (Byte_string.Native padded, 7, n) in
+  let mapped = Bigarray.Array1.create Bigarray.char Bigarray.c_layout (n + 5) in
+  Stdlib.String.iteri (fun i c -> Bigarray.Array1.set mapped (i + 2) c) raw;
+  let mapped = if n = 0 then Byte_string.Empty else
+    Byte_string.Slice (Byte_string.Mapped mapped, 2, n) in
+  [Byte_string.of_string raw; !cons; !left; !right; slice; mapped]
+
+let () =
+  let sign x = if x = 0 then 0 else if x < 0 then -1 else 1 in
+  let checks = ref 0 in
+  let compare_and_build a b =
+    incr checks;
+    let sa = Byte_string.to_string a and sb = Byte_string.to_string b in
+    let expected = sign (Stdlib.String.compare sa sb) in
+    check "native ordering" (sign (Byte_string.compare a b) = expected);
+    check "rope ordering" (sign (Byte_string.compare_lists [a] [b]) = expected);
+    check "native equality" (Byte_string.eqb a b = (expected = 0));
+    let joined = Byte_string.append a b in
+    check "append bytes" (Byte_string.to_string joined = sa ^ sb);
+    check "append elimination" (via_case joined = sa ^ sb);
+    let c = Char.chr (!checks mod 256) in
+    let prepended = Byte_string.cons (c, a) in
+    check "cons bytes" (Byte_string.to_string prepended = Stdlib.String.make 1 c ^ sa);
+    check "cons elimination" (via_case prepended = Stdlib.String.make 1 c ^ sa)
+  in
+  let compare_forms a b =
+    let aa = representations a and bb = representations b in
+    Stdlib.List.iter (fun x -> Stdlib.List.iter (compare_and_build x) bb) aa
+  in
+  let random = Random.State.make [|20261117|] in
+  for i = 0 to 1600 do
+    let n = Random.State.int random 180 in
+    let a = Stdlib.String.init n (fun _ -> Char.chr (Random.State.int random 256)) in
+    let b = match i mod 5 with
+      | 0 -> a
+      | 1 -> a ^ "x"
+      | 2 -> if n = 0 then "" else Stdlib.String.sub a 0 (n - 1)
+      | _ -> Stdlib.String.init (Random.State.int random 180)
+          (fun _ -> Char.chr (Random.State.int random 256)) in
+    compare_forms a b;
+    if i mod 100 = 0 then Gc.full_major ()
+  done;
+  Stdlib.List.iter (fun n ->
+    let raw = Stdlib.String.init n (fun i -> Char.chr (i mod 256)) in
+    compare_forms raw raw;
+    compare_forms raw (raw ^ "\000")) [0; 1; 63; 64; 65; 1023; 1024; 1025; 2048];
+  let prefix = Stdlib.String.make 120 'a' in
+  for i = 0 to 35000 do
+    let raw = prefix ^ string_of_int i in
+    compare_and_build
+      (Byte_string.append (Byte_string.of_string prefix)
+        (Byte_string.of_string (string_of_int i))) (Byte_string.of_string raw)
+  done;
+  check "short generated names are contiguous"
+    (match Byte_string.append (Byte_string.of_string "prefix")
+      (Byte_string.cons ('x', Byte_string.empty)) with
+     | Byte_string.Slice (Byte_string.Native _, 0, 7) -> true | _ -> false);
+  let large = Byte_string.of_string (Stdlib.String.make 4096 'x') in
+  check "large cons retains its tail"
+    (match Byte_string.cons ('a', large) with
+     | Byte_string.Cons (_, tail) -> tail == large | _ -> false);
+  let suffix = Byte_string.of_string "suffix" in
+  check "large concatenation retains both inputs"
+    (match Byte_string.append large suffix with
+     | Byte_string.Cat (a, b) -> a == large && b == suffix | _ -> false);
+  Printf.printf "PASS compact string comparison and construction (%d differential checks)\n%!" !checks

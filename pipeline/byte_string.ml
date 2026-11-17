@@ -6,8 +6,52 @@ type storage =
   | Mapped of (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
 type t = Empty | Slice of storage * int * int | Cons of char * t | Cat of t * t
 let empty = Empty
-let cons (c, s) = Cons (c, s)
-let append a b = match a, b with Empty, _ -> b | _, Empty -> a | _ -> Cat (a, b)
+(* Generated kernel names are assembled from short strings. Keep them
+   contiguous, so repeated name comparisons do not walk and allocate rope
+   cursors. Fixed limits bound construction work; larger strings retain shared
+   tails and concatenation nodes. No comparison cache retains input strings. *)
+let short_cons_limit = 64
+let short_append_limit = 1024
+let cons (c, s) = match s with
+  | Empty -> Slice (Native (Stdlib.String.make 1 c), 0, 1)
+  | Slice (Native raw, off, len) when len < short_cons_limit ->
+      let result = Bytes.create (len + 1) in
+      Bytes.set result 0 c;
+      Bytes.blit_string raw off result 1 len;
+      Slice (Native (Bytes.unsafe_to_string result), 0, len + 1)
+  | _ -> Cons (c, s)
+let short_length value =
+  let rec loop n = function
+    | Empty -> Some n
+    | Cons (_, tail) ->
+        if n = short_append_limit then None else loop (n + 1) tail
+    | Slice (_, _, len) ->
+        if len <= short_append_limit - n then Some (n + len) else None
+    | Cat _ -> None
+  in loop 0 value
+let copy_short destination position value =
+  let rec copy i = function
+    | Empty -> ()
+    | Cons (c, tail) -> Bytes.set destination i c; copy (i + 1) tail
+    | Slice (Native raw, off, len) ->
+        Bytes.blit_string raw off destination i len
+    | Slice (Mapped raw, off, len) ->
+        for j = 0 to len - 1 do
+          Bytes.set destination (i + j) (Bigarray.Array1.get raw (off + j))
+        done
+    | Cat _ -> assert false (* [short_length] excludes this case. *)
+  in copy position value
+let append a b = match a, b with
+  | Empty, _ -> b
+  | _, Empty -> a
+  | _ ->
+      match short_length a, short_length b with
+      | Some na, Some nb when na + nb <= short_append_limit ->
+          let result = Bytes.create (na + nb) in
+          copy_short result 0 a;
+          copy_short result na b;
+          Slice (Native (Bytes.unsafe_to_string result), 0, na + nb)
+      | _ -> Cat (a, b)
 let of_string s = if Stdlib.String.length s = 0 then Empty else Slice (Native s, 0, Stdlib.String.length s)
 let get s i = match s with Native s -> Stdlib.String.get s i | Mapped a -> Bigarray.Array1.get a i
 let case nil next s =
@@ -60,7 +104,11 @@ let rec compare_lists xs ys = match normalize xs, normalize ys with
         compare_lists ((if l1 = n then Empty else Slice (s1, o1 + n, l1 - n)) :: xr)
           ((if l2 = n then Empty else Slice (s2, o2 + n, l2 - n)) :: yr)
   | _, _ -> assert false
-let compare a b = compare_lists [a] [b]
+let compare a b = match a, b with
+  | Slice (Native sa, 0, na), Slice (Native sb, 0, nb)
+      when na = Stdlib.String.length sa && nb = Stdlib.String.length sb ->
+      Stdlib.String.compare sa sb
+  | _ -> compare_lists [a] [b]
 let eqb a b = compare a b = 0
 let to_string s = let b = Buffer.create 256 in iter (Buffer.add_char b) s; Buffer.contents b
 let output oc s = iter (output_char oc) s
