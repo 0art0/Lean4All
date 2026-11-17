@@ -102,7 +102,7 @@ Proof.
  - change (typing Σ [] (tProd nm_name Sort.type1 (Sort.super Sort.type0) (tSort Sort.type0) (tSort Sort.type0))
      (tSort (Sort.sort_of_product Sort.type1 (Sort.super Sort.type0)))).
    rw nmc_type1_super. apply type_Prod; [apply nmt_capture_binder; constructor|].
-   apply type_Sort; [apply nmt_capture_context|apply wf_sort_type0].
+   apply type_Sort; [apply wf_local_c_of_wf_local, nmt_capture_context|apply wf_sort_type0].
  - constructor; [|constructor]. constructor.
    + apply ncv_valid_argument; [constructor; reflexivity|constructor; repeat constructor].
    + exact nmd_parameter_uniform.

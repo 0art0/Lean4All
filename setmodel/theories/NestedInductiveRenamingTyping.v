@@ -657,8 +657,8 @@ Proof.
     have em := rename_case_motive f predctx p. rewrite /predctx ep in em.
     eapply type_Case; [exact hd'|exact hret| | | |].
     + rewrite /rename_ty /= map_app in hc. exact hc.
-    + have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
-    + have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
+    + apply case_side_conditions_c_of. have h := csc_rn _ _ _ _ _ _ _ _ _ a hcsc. rewrite /predctx ep in h. exact h.
+    + apply case_branch_typing_c_of. have h := cbt_rn _ _ _ _ _ _ _ _ _ a hcbt. rewrite /ptm /predctx em in h. exact h.
     + exact hty.
   - (* Proj *) intros Γ p c u m b cd pd args s hd hc _ hct hlen hci _ hst hcs.
     destruct (rename_declared_projection_sig _ _ _ _ _ hd) as [m' [hd' a]].

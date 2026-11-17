@@ -523,7 +523,7 @@ Proof.
         constructor; [|exact (IH _ _ h)].
         split; [exact hn|]. split; [exact hw'|]. split; [|exact ts].
         eapply type_Conv; [exact (IHb _ _ hR hw')|exact ts|]. eapply conv_Sym. exact hconv. }
-    have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc side brty tct.
+    have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc (case_side_conditions_c_of side) (case_branch_typing_c_of brty) tct.
     eapply type_Conv; [exact tC| |eapply mvp_nbeta_sound; [exact wfΣ|exact tct|exact hi]].
     exact (mvp_nred_typed lk Σ wfΣ (mvp_lk_weak lk _ hlk) nc_beta _ _ _ _ tct hi).
 Qed.
@@ -590,7 +590,7 @@ Proof.
         constructor; [|exact (IH _ _ h)].
         split; [exact hn|]. split; [exact hw'|]. split; [|exact ts].
         eapply type_Conv; [exact (IHb _ _ hR hw')|exact ts|]. eapply conv_Sym. exact hconv. }
-    have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc side brty tct.
+    have tC := type_Case _ _ _ _ _ _ _ _ _ _ decl tret tc (case_side_conditions_c_of side) (case_branch_typing_c_of brty) tct.
     eapply type_Conv; [exact tC| |eapply mvp_nbeta_sound; [exact wfΣ|exact tct|exact hi]].
     exact (mvp_nred_typed lk Σ wfΣ (mvp_lk_weak lk _ hlk) nc_beta _ _ _ _ tct hi).
 Qed.

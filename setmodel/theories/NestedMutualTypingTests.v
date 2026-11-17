@@ -86,7 +86,7 @@ Qed.
 Lemma nmt_capture_context : wf_local Σ [nested_binder_decl nmt_capture].
 Proof. apply localenv_cons_abs; [constructor|apply nmt_capture_binder; constructor]. Qed.
 Lemma nmt_capture_argument : typing Σ [nested_binder_decl nmt_capture] (tRel 0) (tSort Sort.type0).
-Proof. eapply type_Rel with (n := 0) (decl := nested_binder_decl nmt_capture); [apply nmt_capture_context|reflexivity]. Qed.
+Proof. eapply type_Rel with (n := 0) (decl := nested_binder_decl nmt_capture); [apply wf_local_c_of_wf_local, nmt_capture_context|reflexivity]. Qed.
 Lemma nmt_capture_repeated_substitution :
  subslet Σ [nested_binder_decl nmt_capture] [tRel 0;tRel 0] nmt_original_parameters.
 Proof.

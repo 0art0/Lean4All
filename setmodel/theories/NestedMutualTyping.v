@@ -62,7 +62,7 @@ Lemma nested_constructor_result_typed target u originals result Γ md body args 
  consistent_instance_ext Σ md.(ind_universes) u ->
  ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md body u)) ->
  nested_constructor_typed target u originals result (body.(ind_sort)@[u]) Γ (ncv_result args).
-Proof. intros hw hd hu ha. constructor. eapply type_Ind; eassumption. Qed.
+Proof. intros hw hd hu ha. constructor. eapply type_Ind; [exact hw|..]; eassumption. Qed.
 End Local.
 
 Section Instantiation.
@@ -77,7 +77,7 @@ Theorem nested_declaration_arity_typed target u originals params result view :
 Proof.
  intros hctx hs. rw nested_declaration_body_arity nested_declaration_body_sort.
  apply (type_annotated_prod (wfΣ := wfΣ)). apply (type_annotated_prod (wfΣ := wfΣ)).
- apply type_Sort; [|exact hs].
+ apply type_Sort; [apply wf_local_c_of_wf_local|exact hs].
  unfold nested_body_indices. rw /nested_binders_context map_app List.rev_app_distr in hctx.
  change (wf_local Σ (nested_binders_context (nbv_captures view ++ nbv_indices view) ++ (nested_binders_context params ++ []))).
  now rw app_nil_r.

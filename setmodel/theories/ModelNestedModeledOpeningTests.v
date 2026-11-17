@@ -25,7 +25,7 @@ Lemma nmo_application {cf : checker_flags} {gc : GuardChecker} :
    (tInd (mkInd nm_target 0) [] [tRel 0]) (tSort (subst_instance_sort [] Sort.type0)).
 Proof.
  eapply type_Ind with (mdecl:=ncp_block) (idecl:=ncp_body).
- - rw nmc_parameter_capture. apply nmt_capture_context.
+ - rw nmc_parameter_capture. apply wf_local_c_of_wf_local, nmt_capture_context.
  - exact (proj1 ncp_declared).
  - constructor.
  - exact nmo_arguments.

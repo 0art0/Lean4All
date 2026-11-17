@@ -147,7 +147,8 @@ Example el_typing_pin :
 Proof. vm_compute. reflexivity. Qed.
 
 (** The lifts emitted (the candidate pairs of the oracle): none before,
-    526 in the block and 2786 in the environment after (522 and 2776 before
+    519 in the block and 2790 in the environment after (526 and 2786 before
+    [wf_local] inside [typing] became the curried [All_local_env_c]; 522 and 2776 before
     run 46's head step on the type of an applied function, [mvp_elab_hd]:
     the arguments of a function whose type is a product only after
     unfolding its head constant were not coerced; 2765 before run 25's
@@ -158,7 +159,7 @@ Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 526, 0, 2786, 0).
+  = (0, 0, 519, 0, 2790, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Run 23: the arity lifts [tUpA] the elaborator now inserts (a function
@@ -170,8 +171,9 @@ Definition el_block_upas (md : mutual_inductive_body) : nat :=
       fold_right (fun d k => mvp_upas d.(decl_type) + k) 0 c.(cstr_args)
       + fold_right (fun t k => mvp_upas t + k) 0 c.(cstr_indices) + m) 0 b.(ind_ctors) + n)
     0 md.(ind_bodies).
+(* 14 before [wf_local] inside [typing] became the curried [All_local_env_c]. *)
 Example el_typing_upas :
-  (el_block_upas typing_block, el_block_upas el_typing) = (0, 14).
+  (el_block_upas typing_block, el_block_upas el_typing) = (0, 4).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Idempotence on the real block and environment. *)
@@ -293,12 +295,13 @@ Proof. vm_compute. reflexivity. Qed.
     and 2515 before the rebase on cumulative inductives, on 891
     declarations, 768 constants with a body). *)
 Definition el_rest_b : global_declarations := mvp_elab_env_b el_rest0.
+(* 2786 and 9464 before [wf_local] inside [typing] became the curried [All_local_env_c]. *)
 Example el_typing_bodies :
   (mvp_pin_envb el_rest_b el_rest0,
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, false, 2786, 9464, 0, true).
+  = (true, false, 2790, 9468, 0, true).
 Proof. vm_compute. reflexivity. Qed.
 
 (** ** The gate on elaborated blocks *)
