@@ -25,7 +25,7 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
-From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget.
+From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpILead ModelNestedMvpCorr.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedEnvCons.
@@ -116,7 +116,7 @@ Qed.
 
 Lemma tau_copy_ifield_certb fd q tc :
   (forall t', mvp_beta target (subst (List.rev k.2) q tc@[k.1.2]) = Some t' ->
-     mvp_beta_okb (mvp_wfc 0) (mvp_beta_xokw ue Σ (fd ++ List.rev capTs) (subst (List.rev k.2) q tc@[k.1.2]))
+     mvp_beta_okb (mvp_wfu 0) (mvp_beta_xokw ue Σ (fd ++ List.rev capTs) (subst (List.rev k.2) q tc@[k.1.2]))
        (fd ++ List.rev capTs) (subst (List.rev k.2) q tc@[k.1.2]) = true) ->
   mvp_tbl_fieldb Σ target md (fd ++ mvp_cap_doms caps) (subst (List.rev k.2) q tc@[k.1.2]) ->
   tau_free target (q + cmd.(ind_npars)) tc ->
@@ -181,7 +181,7 @@ Proof.
     change (map _ T) with (mvp_inst_sorts k.1.2 T).
     move=> /andP [hnp hnT] hidx.
     rw tau_copy_ifield_certb //.
-    { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (mvp_beta_aok_wfc (Some fd)) _
+    { intros t' eb. exact (mvp_beta_okb_aok_mono _ _ _ _ (fun A hA => mvp_wfu_of_wfc 0 A (mvp_beta_aok_wfc (Some fd) A hA)) _
         (proj1 (mvp_beta_fieldb_w_some ue Σ target md alt (Some fd) m (mvp_cap_doms caps) k q d t' hbf eb))). }
     apply (IH (mvp_beta_fdom target k q d :: fd) _ _ hbT htT); [exact hT|exact hfT|exact hnT|]. move: hidx. have -> : q + S #|T| = S q + #|T| by lia. exact.
 Qed.

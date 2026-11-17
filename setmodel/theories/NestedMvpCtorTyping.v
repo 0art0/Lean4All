@@ -20,7 +20,7 @@ From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
-  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpTyping NestedMutualSyntax NestedMvpInferX
+  NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpXOracleTyp.
 From Stdlib Require Import ssreflect ssrbool.
@@ -3166,20 +3166,22 @@ Proof.
     constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
 Qed.
 
-(** Run 48 (route G): a lambda over a lifted reference to an indexed copy
-    ([mvp_lamupc_arg_mb] of NestedMvpTarget.v).  The stripped reference
-    types under the binder at the innermost lift source, the sort of the
-    copy, as in [copy_arg_tgt_r14_g]; the lift chain then types by
-    [copy_upc_typed] at the codomain sort of the lambda.  Not yet read by
-    the dispatcher. *)
-Lemma copy_arg_tgt_lamupc (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
-  mvp_lamupc_arg_mb ue D target md kn caps ui a p = true ->
+(** Run 48 (route G), run 51 (route E): a lambda over a lifted reference
+    to an indexed copy, at a domain accepted by [mvp_dom_wb]
+    ([mvp_lamupx_arg_mb] of NestedMvpLamX.v; the domain may contain
+    lifts).  The stripped reference types under the binder at the
+    innermost lift source, the sort of the copy, as in
+    [copy_arg_tgt_r14_g]; the lift chain then types by [copy_upc_typed] at
+    the codomain sort of the lambda.  The dispatcher reads the run 48
+    class only ([copy_arg_tgt_lamupc] below). *)
+Lemma copy_arg_tgt_lamupx (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_lamupx_arg_mb ue D target md kn caps ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
 Proof.
   intros hp hlc.
-  destruct (mvp_lamupc_arg_mb_inv _ _ _ _ _ _ _ _ _ hlc) as (na & na' & sA & b & c & j & bd & A & rs & body & -> & ep & _ & hu & hrel & hcu & hfree & hca & hck & hr & hj & hb & eb & hri & _).
-  have hA0 : Σ ;;; [] |- A : tSort sA.
-  { exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] A _ hck localenv_nil (mvp_ufreeb_wf Σ ue A hue hfree)). }
+  destruct (mvp_lamupx_arg_mb_mt_inv _ _ _ _ _ _ _ _ _ hlc) as (na & na' & sA & b & c & j & bd & A & rs & body & -> & ep & _ & hu & hrel & hdom & hr & hj & hb & eb & hri & _).
+  have hA0 : Σ ;;; [] |- A : tSort sA := copy_dom_ok A sA hdom.
+  have hca : closedn 0 A = true := proj2 (mvp_dom_wb_closed _ _ _ _ hdom).
   have [hfA _] := typing_fixed Σ _ _ _ sw wfΣ0 hA0 mvp_swap_fixes.
   have hAs : Σs ;;; md.(ind_params) ,,, Γc |- A : tSort sA := copy_closed_src _ _ _ hA0 hca eq_refl copy_caps_src.
   have hAt : Σt ;;; md.(ind_params) ,,, Γc |- A : tSort sA.
@@ -3209,6 +3211,16 @@ Proof.
   + exact (hP na' hrel).
   + apply (PCUICAlphaCase.alpha_convSpec0_closed (wfΣ := wfΣt)); [exact (hP na eq_refl)|exact (hP na' hrel)|].
     constructor; first [reflexivity | exact (eq_sym hrel) | idtac].
+Qed.
+
+(** Run 48 (route G): the same class with the domain universe-free and in
+    the lift-free fragment ([mvp_lamupc_arg_mb]), which the run 51 class
+    contains. *)
+Lemma copy_arg_tgt_lamupc (wfΣt : wf Σt.1) a p : copy_ptype_ok (p.(decl_type)@[ui]) ->
+  mvp_lamupc_arg_mb ue D target md kn caps ui a p = true ->
+  closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
+Proof.
+  intros hp hlc. exact (copy_arg_tgt_lamupx wfΣt a p hp (mvp_lamupx_arg_mb_of_lamupc _ _ _ _ _ _ _ _ _ hlc)).
 Qed.
 
 (** Run 15 (K'): an opaque key argument [a0{0 := H}], with [a0] checked by

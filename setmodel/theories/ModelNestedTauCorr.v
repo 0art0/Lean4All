@@ -330,7 +330,10 @@ Definition tau_idx_certb q (ic it : list term) : bool :=
  forallb (tau_free tg (q + cmd.(ind_npars))) ic && (it == mvp_cap_args m q ++ map (tau_spec q) ic).
 (** G7c-2a: [fd] lists the domain entries of the earlier container fields
     (innermost first): the key-specialised type of a fixed field that is
-    not a β-field, a dummy otherwise ([mvp_fdom]). *)
+    not a β-field, a dummy otherwise ([mvp_fdom]).
+    Run 51 (route E): the domain annotation of a β-field redex is read in
+    the fragment with lifts ([mvp_wfu 0], which contains the fragment
+    [mvp_wfc 0] the gate tests): the model needs it well scoped only. *)
 Definition tau_fdom q (tc : term) : term := mvp_fdom tg kc tc (tau_spec q tc).
 Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc,
@@ -338,7 +341,7 @@ Definition tau_ifield_certb (fd : list term) q (tc tt : term) : bool :=
  | ik_rec b ic, ik_rec j it => (nth_error copies b == Some j) && tau_idx_certb q ic it
  | ik_fixed, _ => tau_free tg (q + cmd.(ind_npars)) tc &&
      ((tt == tau_spec q tc) ||
-      (mvp_beta_okb (mvp_wfc 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
+      (mvp_beta_okb (mvp_wfu 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
        (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
       (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)))
  | _, _ => false
@@ -436,7 +439,7 @@ Qed.
 
 Lemma tau_spec_beta fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
  (tt == tau_spec q tc) ||
- (mvp_beta_okb (mvp_wfc 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
+ (mvp_beta_okb (mvp_wfu 0) (xok (fd ++ List.rev capTs) (tau_spec q tc)) (fd ++ List.rev capTs) (tau_spec q tc) &&
   (Some tt == mvp_beta tg (tau_spec q tc))) || nok (fd ++ List.rev capTs) (tau_spec q tc) tt ||
  (tt == NestedMvpIContainer.mvp_strip_up (tau_spec q tc)) = true ->
  interp g' wt (tau_mix q Ec Et) (tau_spec q tc) ≡ interp g' wt (tau_mix q Ec Et) tt.
@@ -452,17 +455,17 @@ Proof.
  apply orb_prop in h as [h|hn]; [|exact (hnok _ _ _ _ memc hpe hn)].
  apply orb_prop in h as [e|h]; [apply eqb_eq in e; subst tt; reflexivity|].
  apply andb_prop in h as [okb e]. apply eqb_eq in e.
- assert (hdom : forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfc 0 B = true ->
+ assert (hdom : forall i B, nth_error (fd ++ List.rev capTs) i = Some B -> mvp_wfu 0 B = true ->
    tau_mix q Ec Et i ∈ interp g' wt (tau_mix q Ec Et) B).
- { intros i B hn hB. refine (transpS (fun X => tau_mix q Ec Et i ∈ X) _ (memc i B hn hB)).
-   apply (interp_closed g' wt 0 B _ _ _ (mvp_wfc_wfm 0 B hB)). intros n0 b0. lia. }
+ { intros i B hn hB. refine (transpS (fun X => tau_mix q Ec Et i ∈ X) _ (mem i B hn hB)).
+   apply (interp_closed g' wt 0 B _ _ _ (mvp_wfu_wfm 0 B hB)). intros n0 b0. lia. }
  destruct (mvp_is_app (tau_spec q tc)) eqn:ea.
  - (* run 44 (B'): the field is the application; the oracle is sound at
       the environment of the field *)
-   refine (GR.interp_mvp_beta_leaf g' wt tg (mvp_wfc 0) _ (fun A hA => mvp_wfc_wfm 0 A hA)
+   refine (GR.interp_mvp_beta_leaf g' wt tg (mvp_wfu 0) _ (fun A hA => mvp_wfu_wfm 0 A hA)
      (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) ea _ (eq_sym e) okb hdom).
    intros x A hx. exact (hxok _ _ _ x A (fun _ => mem) hx).
- - refine (GR.interp_mvp_beta g' wt tg (mvp_wfc 0) _ (fun A hA => mvp_wfc_wfm 0 A hA)
+ - refine (GR.interp_mvp_beta g' wt tg (mvp_wfu 0) _ (fun A hA => mvp_wfu_wfm 0 A hA)
      (fun γ x A hx => hxok _ _ γ x A (fun e' => _) hx)
      (tau_spec q tc) tt (fd ++ List.rev capTs) (tau_mix q Ec Et) (eq_sym e) okb hdom).
    rewrite ea in e'. discriminate e'.
