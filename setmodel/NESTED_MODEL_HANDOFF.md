@@ -1,5 +1,43 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 60, 2026-11-18: decision F stage 3, step 1 PARTIAL: the CtorTyping `Env` section is generic in the copy list; the `Copy` section (key table, born fields), τ and the gate are NOT done. No switch, no freeze, no arm pair.)**
+
+Branch `setmodel-m6`, HEAD before this run `006e0b888`. Only `theories/NestedMvpCtorTyping.v` changed. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r60/verify/pa.sh`: `PA_IDENTICAL`). Full build green. Every public statement is unchanged; consumers are untouched.
+
+#### What was built (run 60)
+- `mvp_varity v := (nbv_captures, nbv_indices, nbv_sort)` (just before `Section Env`).
+- `Section Env` now takes `Context (cps : list nested_body_view)` and sets `Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md) cps`. It also has two hypotheses after `hidx`:
+  - `hcps0 : md.(ind_bodies) = [] -> cps = []`;
+  - `hcpsa : forall i v, nth_error (mvp_copies ..) i = Some v -> ∑ v', nth_error cps i = Some v' × mvp_varity v' = mvp_varity v` (every old copy keeps its arity; constructors may change and copies may be appended).
+- New Env lemmas:
+  - `mvp_mt_original_body` (the originals of the generic block);
+  - `mvp_mt_old_body` (a body of `mvp_compile` at index i gives a body of `mt` at i with the same sort and indices);
+  - `mvp_type_ind_old` / `mvp_type_iind_old` (`mvp_type_(i)ind` read off an `mvp_compile` lookup).
+- Uses of the concrete block were rewired to these lemmas: `mvp_rename_arities`, `mvp_rec_agree` (uses `hcps0`), the check lookups in `mvp_beta_redc(c)_typed` / the redlc lemma (via `mvp_mt_old_body`), and the copy lookups (`mvp_compile_body` + `mvp_type_iind_old`).
+- The four Env lemmas whose statements mention `Σt` and are used outside the file are renamed `_g` (generic): `mvp_original_ncc_typed`, `mvp_original_ncc_indices`, `mvp_copy_ncc_typed`, `mvp_copy_ncc_indices`. A new `Section EnvOld` restates them under their old names and exact old statements, as the instance `cps := mvp_copies` (`mvp_copies_nil0`, `mvp_copies_arity0`).
+  - PERF: these wrappers must use an `exact` with all arguments given positionally. `eapply` + `eassumption` took 30–39 s each (unifying `mvp_compile` against the generic block).
+- `copy_arg_tgt_lamupx`, `mvp_agree`, `mvp_rec_agree` and `mvp_rename_arities` also gained `cps`. They are used only inside the file (LamX mentions `copy_arg_tgt_lamupx` only in a comment).
+
+#### Timings (load ~0.5–1.1)
+CtorTyping 28.17 s, baseline 27.37 (+2.9%). No other source changed.
+
+#### Resume point (exact)
+1. Generalise `Section Copy` (lines ~1891–5049):
+   - Replace `hk : In k (mvp_keys ..)` by `hico : mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|`, used only in `copy_icontainer`.
+   - Add `kc base vc` with `hvc : forall v, nested_field_target target (mvp_instance md) o (vc v) = nested_field_target target (mvp_instance md) o v`. This replaces `first [rewrite mvp_view_c_target|rewrite mvp_view_c_target_o]` at the two sites.
+   - Set `Let caps := kc`, and give `hargs` over `kc`.
+   - Add the lookup hypothesis `hcb b0 bc : nth_error cmd.bodies b0 = Some bc -> ∑ bt, nth_error mt.bodies (#|md|+(base+b0)) = Some bt × bt.ind_sort = mvp_cap_sort kc ui cmd bc.ind_sort@[ui] × bt.ind_indices = nested_binders_context (kc ++ mvp_copy_indices k bc)`. It replaces the four `mvp_compile_body .. hk hcm` sites, using `mvp_type_iind` + rewrite.
+   - Generic field `mvp_copy_field_g D kn target md kc base vc C cmd k q tc`: the body of `mvp_copy_field_m_r15` with `#|kc|`, `base + b`, `mvp_cap_sort kc`, and `vc` in `mk_fixed`. `mvp_copy_field_r15 = mvp_copy_field_g (mvp_key_caps k) (mvp_base k) (mvp_view_c ..)` holds by `reflexivity`.
+   - Sorts: switch to `mvp_copy_sorts_sh target C cmd k kc` (equal to `mvp_copy_sorts` at `kc := mvp_key_caps k` by delta). The `mvp_key_sort D kn target md k cmd` occurrences (18) become `mvp_cap_sort caps ui cmd`.
+   - Then add an `EnvOld`-style instance for `mvp_copy_hyps`/`copy_ncc_typed`.
+   - `orig_occ_typed` additionally needs `base = mvp_base k` and `kc = mvp_key_caps k`.
+2. Born-field case of `copy_fields_typed`: needs a decidable fact from `mvp_born_okb_bsh` that the referenced born copy's telescope (caps k' ++ indices) is instantiated by `map tRel (rev cs) ++ idx`. Not started.
+3. τ lemmas (TauSource). Not started.
+4. Gate. Not started.
+   - NOTE: `mvp_kx` is ALREADY TAKEN (a field of `Class mvp_hxf`, NestedMvpIContainer.v:667), so the 22nd switch needs another name (for example `mvp_bkx`; check that it is free).
+
+Estimate: step 1 Copy refactor about 1 run; step 2 about 1–2 runs (it needs a new soundness lemma for the born closure check); step 3 about 1 run; gate about 1 run.
+
 **RESUME HERE (run 59, 2026-11-17: decision F stage 3, layer 1 only: born gate CHECKS (not read by the gate). No 22nd switch, no freeze, no arm pair: the consumers (constructor typing / τ for born copies, born-aware β/late fixpoints) are not built, and the staging rule forbids gate reading without them. New `NestedMvpBornChecks.v` (shared born record + born-aware cap checks + superset lemmas over the `_sh` checks) and `ModelNestedBornChecksTests.v`. Real block measured: two new blockers found (non-target β-redexes in born key arguments, the run 57 "W4" point, for BOTH born keys; β/late fixpoints of key 14 still read field 4 raw).)**
 
 Branch `setmodel-m6`, HEAD before this run `187be02fa`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r59/verify/pa.sh`: `PA_IDENTICAL`). No existing `.v` file edited (only the two new files + `_RocqProject.in`). Public statements unchanged; no switch name reserved yet (`mvp_bx` is TAKEN by an older switch: stage 3 needs another free name, e.g. `mvp_kx`).
