@@ -587,7 +587,8 @@ Definition decl_ok (d : xdecl) : Prop :=
   match d with
   | XDConst c =>
     has_dup (xc_univs c) = false /\ lits_ok (xc_type c) /\
-    match xc_body c with Some b => lits_ok b | None => xc_theorem c = false end
+    (match xc_body c with Some b => lits_ok b | None => xc_theorem c = false end) /\
+    (xc_theorem c = true \/ xc_body c = None -> xc_irreducible c = false)
   | XDInd i =>
     has_dup (xi_univs i) = false /\ lits_ok (xi_type i) /\ Forall (fun c => lits_ok (xk_type c)) (xi_ctors i) /\
     Forall (fun r => has_dup (xrec_univs r) = false /\ lits_ok (xrec_type r) /\
@@ -660,15 +661,15 @@ Proof.
   rewrite map_app in h. apply NoDup_app_inv in h as (_ & _ & h). intros hin. apply (h _ hin). now left.
 Qed.
 
-Lemma r_constant_ok st nid lps tyid vid name univs ty body theorem done :
+Lemma r_constant_ok st nid lps tyid vid name univs ty body theorem irreducible done :
   r_name st nid = IOk name -> imap (r_name st) lps = IOk univs -> has_dup univs = false ->
   r_expr st tyid = IOk ty ->
   match vid, body with Some v, Some b => r_expr st v = IOk b | None, None => True | _, _ => False end ->
   res_ok (rs_reserved st) done -> ~ In (name_key name) (map name_key done) ->
-  exists st', r_constant st false nid lps tyid vid theorem = IOk st' /\ same_maps st st' /\
+  exists st', r_constant st false nid lps tyid vid theorem irreducible = IOk st' /\ same_maps st st' /\
     res_ok (rs_reserved st') (done ++ [name])%list /\
     rs_decls st' = XDConst {| xc_name := name; xc_univs := univs; xc_type := ty; xc_body := body;
-                              xc_theorem := theorem |} :: rs_decls st.
+                              xc_theorem := theorem; xc_irreducible := irreducible |} :: rs_decls st.
 Proof.
   intros hn hu hd ht hb hr hfresh. destruct (reserve_ok st name done hr hfresh) as (st1 & hres & sm & hdec & hr1).
   unfold r_constant. cbn [r_unsafe ibind]. rewrite hn. cbn [ibind]. rewrite hres. cbn [ibind].
@@ -886,7 +887,7 @@ Lemma emit_const_spec s st c done : rel s st -> res_ok (rs_reserved st) done -> 
     r_lines st (List.rev added) = IOk st' /\ rel (emit_decl s (XDConst c)) st' /\
     res_ok (rs_reserved st') (done ++ [xc_name c])%list /\ rs_decls st' = XDConst c :: rs_decls st.
 Proof.
-  intros h hr (_ & hdup & hlt & hlb) hnd. pose proof (ext_refl s st h) as e0.
+  intros h hr (_ & hdup & hlt & hlb & hmeta) hnd. pose proof (ext_refl s st h) as e0.
   assert (hfresh : ~ In (name_key (xc_name c)) (map name_key done)).
   { rewrite map_app in hnd. apply NoDup_app_inv in hnd as (_ & _ & hnd). intros hin. apply (hnd _ hin). now left. }
   cbn [emit_decl].
@@ -899,23 +900,26 @@ Proof.
     | hn : r_name ?st3 ?nid = IOk _, hu : imap _ ?lps = IOk _, ht : r_expr _ ?tid = IOk (xc_type c),
       hv : r_expr _ ?vid = IOk b |- _ =>
       destruct (r_constant_ok st3 nid lps tid (Some vid) (xc_name c) (xc_univs c) (xc_type c) (Some b)
-        (xc_theorem c) done hn hu hdup ht hv ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
+        (xc_theorem c) (xc_irreducible c) done hn hu hdup ht hv ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
         as (st4 & hc & sm & hr4 & hd4)
     end.
     destruct (xc_theorem c) eqn:hth.
-    + match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
+    + assert (hirr : xc_irreducible c = false) by (apply hmeta; now left). rewrite hirr in hc.
+      match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
       exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
       rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
     + match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
       exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
       rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
   - ext_facts.
+    assert (hirr : xc_irreducible c = false) by (apply hmeta; now right).
     match goal with
     | hn : r_name ?st3 ?nid = IOk _, hu : imap _ ?lps = IOk _, ht : r_expr _ ?tid = IOk (xc_type c) |- _ =>
       destruct (r_constant_ok st3 nid lps tid None (xc_name c) (xc_univs c) (xc_type c) None
-        false done hn hu hdup ht I ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
+        false (xc_irreducible c) done hn hu hdup ht I ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
         as (st4 & hc & sm & hr4 & hd4)
     end.
+    rewrite hirr in hc.
     match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
     exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
     rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
@@ -2193,8 +2197,9 @@ Proof.
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xc_type c)) as [ty|] eqn:hty; [|discriminate].
     destruct (match xc_body c with Some b => _ | None => _ end) as [body|] eqn:hb; [|discriminate].
-    injection h as <-. cbn [xc_univs xc_type xc_body xc_theorem].
+    injection h as <-. cbn [xc_univs xc_type xc_body xc_theorem xc_irreducible].
     split; [now apply ce_good_has_dup|]. split; [eapply canon_term_lits; eauto|].
+    split; [|reflexivity].
     destruct (xc_body c) as [b|]; [|now injection hb as <-].
     destruct (canon_term H ce b) as [b'|] eqn:hb'; [|discriminate]. injection hb as <-.
     eapply canon_term_lits; eauto.

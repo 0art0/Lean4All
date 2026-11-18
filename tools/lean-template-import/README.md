@@ -28,6 +28,24 @@ metadata. This handles higher-order eta expansion such as `H FreeM` becoming
 `tests/EtaProjection.lean` and its Lean/raw Template exports reproduce this case;
 the importer suite also checks malformed projection metadata remains rejected.
 
+## Lean irreducibility attributes
+
+Lean's `@[irreducible]` attribute is separate from the kernel `hints` field.
+To preserve it, create a patched copy of lean4export's `Export.lean` with
+`python3 patch_lean4export_reducibility.py INPUT_EXPORT_LEAN OUTPUT_EXPORT_LEAN`
+and rebuild the exporter from that copy. The patch is tested with Lean 4.34.0.
+It adds `"irreducible":true|false` to definition records without changing
+kernel hints. Existing exports omit the optional field and default to false.
+The Rocq printer omits the field when false.
+
+The importer retains the attribute as `xc_irreducible` and assigns these
+constants delta height zero, deferring speculative unfolding. Lean `opaque`
+declarations receive the same scheduling preference. Their actual bodies
+remain in the imported environment and are still checked. The reference
+comparator can unfold them if required; the attribute cannot authorize a
+conversion. Raw Rocq exports preserve the advisory height. Canonical Lean
+read-back comparison ignores the attribute, as it does kernel hints.
+
 ## Build and run
 
 The importer is part of the extracted pipeline, `pipeline/checker.exe`: the

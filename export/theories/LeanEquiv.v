@@ -1018,9 +1018,9 @@ Lemma canon_const_eq H m c :
     | Some ty =>
       match xc_body c with
       | Some b => option_map (fun b' => XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce;
-                     xc_type := ty; xc_body := Some b'; xc_theorem := false |}) (canon_term H ce b)
+                     xc_type := ty; xc_body := Some b'; xc_theorem := false; xc_irreducible := false |}) (canon_term H ce b)
       | None => Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty;
-                                 xc_body := None; xc_theorem := false |})
+                                 xc_body := None; xc_theorem := false; xc_irreducible := false |})
       end
     | None => None
     end

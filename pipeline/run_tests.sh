@@ -462,6 +462,8 @@ python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checke
 python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py ./checker.exe ||
   fail "verified Boolean arithmetic: real Lean and adversarial bodies"
 
+python3 ../tools/lean-template-import/tests/test_reducibility_hints.py ./checker.exe || fail "Lean reducibility hint tests"
+
 python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./checker.exe || fail "checked numeral wrapper tests"
 
 python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"

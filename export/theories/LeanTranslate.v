@@ -100,9 +100,10 @@ Inductive xexpr : Set :=
 | XNat (s : string)
 | XStr (s : string).
 
+(** Irreducibility controls speculative delta priority, never body availability. *)
 Record xconst : Set := {
   xc_name : lean_name; xc_univs : list lean_name; xc_type : xexpr; xc_body : option xexpr;
-  xc_theorem : bool }.
+  xc_theorem : bool; xc_irreducible : bool }.
 Record xctor : Set := { xk_name : lean_name; xk_type : xexpr; xk_nfields : nat }.
 Record xrule : Set := { xru_ctor : lean_name; xru_nfields : nat; xru_rhs : xexpr }.
 Record xrec : Set := {
@@ -216,7 +217,7 @@ Definition r_expr_rec (st : rstate) (r : lexpr_rec) : ires xexpr :=
 
 (** A constant ([axiom], [def], [thm], [opaque]). *)
 Definition r_constant (st : rstate) (unsafe : bool) (name : N) (params : list N) (ty : N)
-    (value : option N) (theorem : bool) : ires rstate :=
+    (value : option N) (theorem irreducible : bool) : ires rstate :=
   ilet _ := r_unsafe unsafe in
   ilet n := r_name st name in
   ilet st := reserve st n in
@@ -224,7 +225,7 @@ Definition r_constant (st : rstate) (unsafe : bool) (name : N) (params : list N)
   ilet t := r_expr st ty in
   ilet univs := r_params st params in
   IOk (push_decl st (XDConst {| xc_name := n; xc_univs := univs; xc_type := t; xc_body := body;
-                                xc_theorem := theorem |})).
+                                xc_theorem := theorem; xc_irreducible := irreducible |})).
 
 Definition quot_shape (k : quot_kind) : list lean_comp * nat :=
   match k with
@@ -353,12 +354,12 @@ Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list
 
 Definition r_decl (st : rstate) (d : ldecl) : ires rstate :=
   match d with
-  | LAxiom a => r_constant st (ax_isUnsafe a) (ax_name a) (ax_levelParams a) (ax_type a) None false
+  | LAxiom a => r_constant st (ax_isUnsafe a) (ax_name a) (ax_levelParams a) (ax_type a) None false false
   | LDef d =>
     r_constant st (match def_safety d with SSafe => false | _ => true end)
-      (def_name d) (def_levelParams d) (def_type d) (Some (def_value d)) false
-  | LThm t => r_constant st false (thm_name t) (thm_levelParams t) (thm_type t) (Some (thm_value t)) true
-  | LOpaque o => r_constant st (op_isUnsafe o) (op_name o) (op_levelParams o) (op_type o) (Some (op_value o)) false
+      (def_name d) (def_levelParams d) (def_type d) (Some (def_value d)) false (def_irreducible d)
+  | LThm t => r_constant st false (thm_name t) (thm_levelParams t) (thm_type t) (Some (thm_value t)) true false
+  | LOpaque o => r_constant st (op_isUnsafe o) (op_name o) (op_levelParams o) (op_type o) (Some (op_value o)) false true
   | LQuot q => r_quot st q
   | LInductive types ctors recs => r_inductive st types ctors recs
   end.
@@ -1048,7 +1049,8 @@ Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (ma
     end) in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (body) |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None;
+    Env.cst_height := if xc_irreducible c then 0 else definition_height st body |})).
 
 (** Lean may give a constructor's parameters different binder names, and
     types only definitionally equal to the inductive arity's (an [id Type]

@@ -637,7 +637,7 @@ Proof.
     exists (Some (contract_x H b0)). unfold canon_term. rewrite hb0'. split; [reflexivity|]. now exists b0. }
   destruct hbx as (bx & hbx1 & hbx2).
   set (x0 := {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := contract_x H tyx; xc_body := bx;
-                xc_theorem := false |}).
+                xc_theorem := false; xc_irreducible := false |}).
   assert (hy : canon_decl_at H m (XDConst c) = Some (XDConst x0)).
   { cbn [canon_decl_at]. rewrite hce. unfold canon_term at 1. rewrite htyx. cbn [option_map]. rewrite hbx1. reflexivity. }
   exists c, m, (XDConst x0). split; [exact hc|]. split; [reflexivity|]. split; [exact hy|].

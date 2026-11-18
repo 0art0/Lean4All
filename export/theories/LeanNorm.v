@@ -496,7 +496,7 @@ Definition canon_decl_at (heads : KernameSet.t) (m : N) (d : xdecl) : option xde
       | None => Some None
       end) ;;
     Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty; xc_body := body;
-                     xc_theorem := false |})
+                     xc_theorem := false; xc_irreducible := false |})
   | XDInd i =>
     ce <- cenv_at (xi_univs i) m ;;
     ty <- canon_term heads ce (xi_type i) ;;
@@ -687,7 +687,7 @@ Definition xrec_eqb (r r' : xrec) : bool :=
 Definition xconst_eqb (c c' : xconst) : bool :=
   name_eqb (xc_name c) (xc_name c') && list_eqb name_eqb (xc_univs c) (xc_univs c') &&
   xexpr_eqb (xc_type c) (xc_type c') && option_eqb xexpr_eqb (xc_body c) (xc_body c') &&
-  Bool.eqb (xc_theorem c) (xc_theorem c').
+  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c').
 
 Definition xind_eqb (i i' : xind) : bool :=
   name_eqb (xi_name i) (xi_name i') && list_eqb name_eqb (xi_univs i) (xi_univs i') &&
@@ -891,7 +891,7 @@ Definition emit_decl (s : ser) (d : xdecl) : ser :=
         push_decl s (LThm {| thm_name := n; thm_levelParams := lps; thm_type := ty; thm_value := v; thm_all := [n] |})
       else
         push_decl s (LDef {| def_name := n; def_levelParams := lps; def_type := ty; def_value := v;
-                             def_hints := HRegular 0; def_safety := SSafe; def_all := [n] |})
+                             def_hints := HRegular 0; def_safety := SSafe; def_all := [n]; def_irreducible := xc_irreducible c |})
     end
   | XDInd i =>
     let '(s, n) := emit_name s (xi_name i) in

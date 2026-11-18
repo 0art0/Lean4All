@@ -56,7 +56,7 @@ Definition accessibility_assume_declaration d : ires xdecl :=
    if name_eqb c.(xc_name) accessibility_equation_name then
      if c.(xc_theorem) && accessibility_equation_shape c then
        IOk (XDConst {| xc_name := c.(xc_name); xc_univs := c.(xc_univs);
-         xc_type := c.(xc_type); xc_body := None; xc_theorem := true |})
+         xc_type := c.(xc_type); xc_body := None; xc_theorem := true; xc_irreducible := false |})
      else IReject "fixF_eq compatibility assumption: unexpected theorem signature"
    else IOk d
  | _ => IOk d

@@ -68,7 +68,7 @@ Record laxiom : Set := {
 
 Record ldef : Set := {
   def_name : N; def_levelParams : list N; def_type : N; def_value : N;
-  def_hints : hints; def_safety : safety; def_all : list N }.
+  def_hints : hints; def_safety : safety; def_all : list N; def_irreducible : bool }.
 
 Record lthm : Set := {
   thm_name : N; thm_levelParams : list N; thm_type : N; thm_value : N; thm_all : list N }.

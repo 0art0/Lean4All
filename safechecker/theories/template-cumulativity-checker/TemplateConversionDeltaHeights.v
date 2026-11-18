@@ -2,7 +2,9 @@ From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Height-guided delta prefixes. The supplied heights affect scheduling only.
     A nondecreasing hint ends the speculative prefix, leaving ordinary
-    comparison responsible for the remaining reductions. *)
+    comparison responsible for the remaining reductions. Height zero also
+    defers speculative unfolding, including Lean irreducible definitions;
+    their bodies remain available to the reference comparator. *)
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.Common Require Import BasicAst Kernames Universes Reflect.
 From MetaRocq.Template Require Import Ast AstUtils.
@@ -79,6 +81,7 @@ Definition next_with
     (constant : T.term -> option kername)
     (height : T.term -> nat) (unfold : T.term -> option T.term)
     (p : T.term * T.term) : option (T.term * T.term) :=
+  let unfold := fun t => if Nat.eqb (height t) 0 then None else unfold t in
   let '(t,u) := p in
   match constant t, constant u with
   | Some f, Some g =>
@@ -152,7 +155,8 @@ Proof.
   destruct (constant t) as [f|]; [|discriminate].
   destruct (constant u) as [g|]; [|discriminate].
   destruct (eqb f g); [discriminate|].
-  destruct (Nat.compare (height t) (height u));
+  destruct (Nat.eqb (height t) 0), (Nat.eqb (height u) 0);
+    destruct (Nat.compare (height t) (height u));
     destruct (unfold t) as [t'|] eqn:left_step;
     destruct (unfold u) as [u'|] eqn:right_step; cbn in computed;
     try discriminate; injection computed as <-; split; eauto.

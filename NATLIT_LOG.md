@@ -2053,11 +2053,11 @@ kernel modules; 122-reference metatheorem audit with no additional Rocq
 assumptions. The imported equation is, deliberately, an additional input axiom.
 
 A separate 600-seconds-per-definition, no-global-deadline rerun of the 12
-previously rejected original CSLib closures is in progress. The first four
-have passed the former `fixF_eq` rejection point and continue checking later
-proofs. Results are in
-`/home/rocq4lean/cslib-accessibility-compatibility-20261117`. Do not count these
-as verification of the original `fixF_eq` proof or full CSLib acceptance.
+previously rejected original CSLib closures finished: eight accepted under the
+explicit compatibility assumption; four timed out at
+`Real.commRing._proof_6`. Results are in
+`/home/rocq4lean/cslib-accessibility-compatibility-20261117`. These are not
+verification of the original `fixF_eq` proof or full CSLib acceptance.
 
 ### Inline substitution-safety summaries (2026-11-17)
 
@@ -2104,3 +2104,51 @@ syntax-sharing checks, 18 upstream accessibility compatibility controls,
 All 1,402 tracked/nonignored source-file hashes remained unchanged throughout
 validation. No source typing/conversion rule or existing syntax-sharing
 algorithm was changed.
+
+### Advisory Lean irreducibility (2026-11-18)
+
+The exporter patch records Lean's actual `@[irreducible]` attribute separately
+from kernel reducibility hints. Definition records accept an optional Boolean
+`irreducible` field (absent means false). Resolution retains it; imported
+irreducible and opaque definitions retain their original bodies and receive
+zero delta height. Both speculative delta schedulers defer zero-height heads.
+The independent reference comparator retains unrestricted unfolding. Generic
+preservation/progress and Lean serialization/read-back proofs were updated;
+there are no additional mathematical assumptions or proof admissions.
+
+Lean 4.34.0's fresh `Real.commRing._proof_6` closure contains 318,543 records
+and 11 marked definitions, including `Rat.add`. Every original record is
+unchanged after removing the new attribute field, including all bodies and
+proofs. Initial same-binary target diagnostics with and without metadata both
+exceeded 180 seconds. They checked the target against imported dependency views, without
+replaying dependency proofs, and explicitly assumed `WellFounded.fixF_eq`.
+They are not full-closure acceptance. The metadata diagnostic confirmed that
+`Rat.add` retained its body at height zero. A trace at the actual reference
+body-unfolding point then recorded `Rat.add`, `Nat.gcd` and `Nat.div`
+unfolding despite height zero. Repeating the genuine-metadata target diagnostic
+after integrating the newer native syntax-summary optimization also exceeded
+180 seconds; that diagnostic likewise did not replay dependency proofs and
+explicitly assumed `WellFounded.fixF_eq`.
+
+The new profile stalls at the same conversion 3,606 and inference construction
+2,134 as before. At 85 seconds it recorded 10,388,965 indexed lookups and
+6,904,942 reference local/split steps, with no active typed probe. Thus deferring
+speculative unfolding alone does not solve this Real timeout: the independent
+reference path still normalizes symbolic rational arithmetic. No body-hiding
+experiment was promoted into the production checker. Detailed inputs, hashes,
+logs and diagnostic/replay results are in
+`/home/rocq4lean/cslib-lean-reducibility-20261118`.
+
+Validation passed: complete export-library build and combined-branch pipeline
+test target, including syntax-summary tests, whole/incremental Lean regressions
+for retained bodies, required abstract/Nat fallback unfolding, raw replay,
+missing/false/true attributes, rejected forged bodies/proofs, malformed metadata,
+and stable default-field omission. The main regression suite reported zero
+failures; streaming equivalence checks also passed with exact outputs and
+accepted raw replay.
+
+The complete Real dependency replay reached a
+checked kernel prefix of 7,653 declarations (8,444 acceptances including
+rechecks), then timed out at `Real.commRing._proof_6` after 600 seconds for
+that declaration; no declaration was skipped or accepted on timeout. This
+replay also explicitly assumed `WellFounded.fixF_eq`.

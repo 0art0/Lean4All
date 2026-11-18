@@ -173,18 +173,19 @@ Definition c_axiom : ljcodec laxiom :=
 
 Definition c_def : ljcodec ldef :=
   c_lview
-    (c_object (c_lfpair (c_field "all" c_names)
+    (c_object (c_lfpair (c_lofield "irreducible" c_bool negb false ltac:(intros []; cbn; congruence))
+      (c_lfpair (c_field "all" c_names)
       (c_lfpair (c_field "hints" c_hints)
         (c_lfpair (c_field "levelParams" c_names)
           (c_lfpair (c_field "name" c_N)
             (c_lfpair (c_field "safety" c_safety)
               (c_lfpair (c_field "type" c_N) (c_field "value" c_N) eq_refl) eq_refl) eq_refl) eq_refl)
-        eq_refl) eq_refl))
-    (fun d => (def_all d, (def_hints d, (def_levelParams d, (def_name d, (def_safety d,
-               (def_type d, def_value d)))))))
-    (fun '(all, (h, (lps, (n, (s, (t, v)))))) =>
+        eq_refl) eq_refl) eq_refl))
+    (fun d => (def_irreducible d, (def_all d, (def_hints d, (def_levelParams d, (def_name d, (def_safety d,
+               (def_type d, def_value d))))))))
+    (fun '(irr, (all, (h, (lps, (n, (s, (t, v))))))) =>
        Some {| def_name := n; def_levelParams := lps; def_type := t; def_value := v;
-               def_hints := h; def_safety := s; def_all := all |})
+               def_hints := h; def_safety := s; def_all := all; def_irreducible := irr |})
     ltac:(intros []; reflexivity).
 
 Definition c_thm : ljcodec lthm :=

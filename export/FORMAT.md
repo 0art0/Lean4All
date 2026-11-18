@@ -394,7 +394,10 @@ CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
 - **`height` is optional for constants** and defaults to zero. It is a natural-number
   delta-unfolding hint, preserved by this format. Writers omit zero. Quotation and
   Lean import assign a transparent definition one plus the largest referenced
-  definition height in its body; declarations without a body use zero. Hints
+  definition height in its body; declarations without a body use zero. Lean
+  definitions exported with `"irreducible":true` and Lean opaque definitions
+  also use zero while retaining their bodies. Zero defers speculative delta
+  unfolding; the unrestricted reference comparator can still unfold them. Hints
   affect scheduling only: readers do not rely on their correctness for typing
   or conversion.
 - `npars_rec` records the recursively uniform parameter prefix; it is a required
@@ -975,7 +978,8 @@ Not compared at all: what `resolve` drops (`mdata`, binder infos, `nondep`, the 
 false, and `numNested`, which determines the nested recursor group size) and the `def`/`thm`/`opaque` tag: a theorem or an
 opaque definition is accepted as a definition (the translation checks that a theorem proves
 a proposition, but the normal form forgets the tag). The reducibility hints are not
-compared.
+compared. The optional definition field `irreducible` is retained by the
+resolver for scheduling, but canonical comparison erases this advisory metadata.
 
 Levels (`LeanNorm.norm_xlev ns m`, for a declaration with the universe parameters `ns` at
 the sort mask `m`, where bit `i` is set when the `i`-th parameter is instantiated at
