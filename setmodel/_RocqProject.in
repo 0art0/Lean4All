@@ -380,6 +380,12 @@ theories/NestedMvpMutualizeK.v
 theories/NestedMvpMutualizeKWf.v
 theories/NestedMvpMutualizeKTests.v
 theories/NestedMvpMutualizeKScan.v
+theories/NestedMvpMutualizeKLast.v
+theories/NestedMvpMutualizeKLastTests.v
+theories/NestedMvpMutualizeKModel.v
+theories/NestedMvpMutualizeKRename.v
+theories/NestedMvpMutualizeKGuard.v
+theories/NestedMvpMutualizeKIsoTests.v
 theories/ModelGenericBlocks.v
 theories/ModelNestedStep.v
 theories/ModelNestedIndexedRealization.v

@@ -1,3 +1,98 @@
+**RESUME HERE (run 77, 2026-11-18). Built this run: the O-POS rule (i), decidable and tested; OBL-B at the permissive criterion; S1 model steps for kept and replaced blocks over Σ′; STR-K (b) on the setmodel side; and STR-K (c) for the guard, proved. R1 is now designed concretely, and its iso terms are guard-checked on a toy. Finding: R1 does not give STR-K (a) in general, because `from (to b)` is not convertible to `b` on open terms (details below). The recommended replacement is R1′: a re-check of the kept blocks over Σ′, not a transport. This needs a decision. Gate unchanged. PA byte-identical. No earlier file was edited (only `_RocqProject.in` gained lines).**
+
+## Run 77
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### Built [V] (6 new files, all registered in `_RocqProject.in`)
+- `theories/NestedMvpMutualizeKLast.v`: **O-POS rule (i)**. A kept block that nests through a replaced container must be the newest declaration.
+  - Checks:
+    - `mvp_k_nestsb R kn md`: the block nests through a name in R.
+    - `mvp_k_posb cs R d`.
+    - `mvp_k_lastb cs decls := forallb (mvp_k_posb cs (mvp_k_repl cs decls)) (tl decls)`.
+    - `mvp_k_okb := mvp_k_condb && mvp_k_lastb`.
+  - Lemmas: `mvp_k_nestsb_spec`, `mvp_k_lastb_spec`, `mvp_k_lastb_tail`, `mvp_k_lastb_prefix`, `mvp_k_okb_spec`.
+  - The check is linear and structural, with no fuel. It restricts only the new V2 path.
+  - Section WfKTp:
+    - `mvp_k_wf_kept_tp` is OBL-B at `mvp_true_pc`. From wf (pcuic) of the prefix and `on_inductive (pc := mvp_true_pc)` of the renamed kept block, it gives wf at `mvp_true_pc` of the cons.
+    - `mvp_k_wf_kept_tp_of` does the same from the strict `on_inductive`.
+    - `mvp_k_wf_repl_tp` is the replaced step at `mvp_true_pc`.
+- `theories/NestedMvpMutualizeKLastTests.v`: toys by `vm_compute`.
+  - Rose/Box/Tree passes. `r77_rbc_env`, which puts a constant after Tree, satisfies R_K but fails `lastb`/`okb`.
+  - RoseL/list/Tree and ListTree pass.
+  - **The real environment `r76_real_decls` passes `mvp_k_okb`** (`r77_real_ok`). So rule (i) does not narrow the real case.
+- `theories/NestedMvpMutualizeKModel.v`: **S1 groundwork**. It is a functor `NestedMvpMutualizeKModel (Z : IZFU) (C : ChoiceOp Z)` that instantiates `ModelNestedEnv`.
+  - `mvp_k_model_kept`: the τ step `nested_tau_cons_checked_gen_c` at the renamed kept block md' over d' = `(mvp_mutualize_k cs rest).1`, read through `mvp_k_step_kept`.
+  - `mvp_k_model_repl`: `nested_target_step_cap_gen` at md'/tg. It returns `ρ kn = tg`, wf, `realized_env_model (block_step g tg mt)` and iblock_shape.
+  - The premises are exactly those of the underlying steps, at md' over d'.
+- `theories/NestedMvpMutualizeKRename.v`: **STR-K (b), setmodel side**, for one replaced step.
+  - Section variables: `cs univs retro rest kn md`, with hypotheses replb, wf Σ0, fresh kn, fresh tg, on_inductive md', hblk, hpa, hidx.
+  - `mvp_k_repl_block`: `mvp_k_block cs rest kn md = mvp_compile d' kn tg md'`.
+  - `mvp_k_source_agree`: `rename_mib_agree (mvp_rho ρ) md md'`.
+  - `mvp_k_repl_arities`: `rename_mib_agree (mvp_swap kn tg) (arities_decl md') (arities_decl mt)`. This covers the same finiteness, npars, npars_rec, params, universes and variance, and, per original body, the renamed name/type/indices/sort/relevance.
+  - The `typing_rename_inductives` premises at the arities environments: `mvp_k_repl_agree`, `mvp_k_repl_prefix`, `mvp_k_repl_rec`, `mvp_k_repl_fresh`.
+  - `mvp_k_repl_typing_swap`: typing over `arities_env Σ0 kn md'` transports to typing over `arities_env Σ0 tg mt` through `mvp_swap kn tg`.
+  - All are instances of the generic lemmas in `NestedMvpCtorTyping.v` (Section Env), at `cps := mvp_copies`.
+- `theories/NestedMvpMutualizeKGuard.v`: **STR-K (c), guard part, proved.**
+  - Definitions: `mvp_noelimb m` (no body has `ind_kelim = Some _`) and `mvp_lk_refines lk lk'`, which means `lk k = Some m -> lk' k = Some m + mvp_noelimb m`.
+  - Lemmas: `def_shape_lk_agree`, `def_obligations_noelim`, `fix_obligations_lk_refine` (same obligations), `mvp_env_refines Σ Σ'`, `fix_obligations_refine`, `fix_obligation_list_refine`, `skeleton_lookup_refines`, `skeleton_accepted_refine`, `mvp_noelimb_arities`.
+  - Therefore Σ′^ar → Σ′ (the arities block replaced by the full block) preserves guard acceptance and `fix_obligation_list`.
+- `theories/NestedMvpMutualizeKIsoTests.v`: **R1 iso terms on a toy** (RoseL over list, Tree). Σ′ = [Tree; tg = {RoseL', listC}; list].
+  - `r77_from : Π A, listC A -> list (RoseL' A)` (a fix on tg body 1) and `r77_to : Π A, list (RoseL' A) -> listC A` (a fix on list). The guard (`FixShape.skeleton_accepted`) **accepts both over Σ′**, and rejects a non-structural variant.
+  - Over Σ′^ar (tg replaced by `arities_decl`), `from` is **rejected** and `to` is still accepted. This is (c) in action.
+  - The *typing* of the iso terms is not checked [I]. No existing sound checker in setmodel runs by `vm_compute` on these Σ′ terms.
+
+### R1 design (replaces STR-K (a) in the run 76 block)
+Setting: a replaced container kn (block md' over d'), `tg = mvp_target_name d' kn`, `mt = mvp_compile d' kn tg md'`.
+- The original bodies `0..n-1` of mt are md' renamed by `sw = mvp_swap kn tg`.
+- Each copy body `j ≥ n` of mt is a container C (block `Cmib`, body c) at the completed arguments `a_j`, which mention `tInd tg i`.
+
+1. **Iso functions.** These are closed terms of Σ′, quantified over the params `pars` of mt and the indices `idx`:
+   - `from_j : Π pars idx, tInd tg j (pars ++ idx) -> tInd C u (a_j[pars] ++ idx)`. This is one mutual fixpoint over the copy bodies of tg: all defs are on the mind tg, and the recursive calls are on the recursive arguments of the copy constructors. It is recursor-shaped, so the guard accepts it [V on the toy, depth 1].
+   - `to_j : Π pars idx, tInd C u (a_j ++ idx) -> tInd tg j (pars ++ idx)`, a fixpoint on C.
+   - A non-recursive container (Box) needs no fix, only a `tCase` [I].
+   - Limit [I]: when the copy of C itself goes through another copy D (C nests through D), `to` must recurse on D inside a branch of C. `fix_obligations_lk` requires every def to be on one mind, and inner calls to the outer fix are not branch calls, so the guard rejects `to`. `from` stays fine, because the copies of C and D are both bodies of tg.
+   - Decidable restriction R1-D1: every copy's container has no copy dependency (`mvp_deps` of the copy is empty). It is not implemented, since R1 is not recommended (point 3).
+2. **Typing** [I]: `Σ′ ;;; [] |- from_j : Π …` follows from the instance-free typing of fix/case over Σ′. Here the guard obligations are exactly the branch typings (`fix_obligation_list`).
+3. **Transport and the finding** [I, by hand on the toy].
+   - The translation would be ⟦-⟧ : terms over Σ → terms over Σ′. It renames `tInd kn` to `tInd tg`. It sends a constructor `c (… b …)` of kn, whose nested argument b has type `C (kn args)`, to `c' (… to b …)`. It sends a `tCase` on kn to a `tCase` on tg whose branch binder y replaces x via `x := from y`; that is the instance lemma `typing_strengthening_subst` with `Θ = [y : tInd tg j …]` and `s = [from y]`.
+   - **Iota is not preserved**: `case (c' (to b)) of c' y => t[x := from y]` reduces to `t[from (to b)]`, and `from (to b) ≢ b` for open b. With no eta for inductives, from∘to = id holds only propositionally.
+   - So ⟦-⟧ does not preserve `convSpec0`, and R1 transports only derivations that never use a kn iota/constructor in a conversion step. The source term being NC does not ensure that, because `type_Conv` and `conv_Trans` middle terms are arbitrary (STRENGTHENING_DESIGN §2).
+   - **R1 therefore does not discharge STR-K (a) in general.** Making it work would need a definitional `from (to b) ≡ b`, which is not available.
+4. **R1′ (recommended; needs a decision).** S2 needs only OBL-B for kept blocks: `on_inductive` over Σ′ of ρ(kept block). It does not need general derivations.
+   - The kept constructor types are NC: they mention kn only as `tInd`.
+   - So **re-check them over Σ′ instead of transporting**: a decidable, sound check of the constructor and arity types of the renamed kept block over Σ′. The τ step already demands `on_inductive` over the prefix.
+   - Candidates: the existing checks behind `NestedMvpBodyCheck` / `nested_tau_cons_checked_gen_c`, or the safechecker's sound `check_wf_env` on the new declaration. The second is sound by construction; I have not checked whether it is usable in the fork's gate.
+   - R1′ restricts nothing semantically: any env the check rejects falls back to the existing path, so live acceptance is unchanged.
+   - STR-K (a) is then not needed for S2.
+5. **STR-K (c), typing part** (stated, not proved):
+   - Statement: if `Σ ;;; Γ |- t : T` and Σ′ refines Σ — `lookup_env Σ k = Some d` implies either `lookup_env Σ′ k = Some d`, or `d = InductiveDecl (arities_decl m)` with `lookup_env Σ′ k = Some (InductiveDecl m)` — then `Σ′ ;;; Γ |- t : T`, under the same universes and retroknowledge.
+   - Proof route: generalise `weakening_env_lift_typing_lookup` (PCUICWeakeningEnvTyp, `lookup_agree`) to this refinement, using `fix_obligation_list_refine` for `type_Fix`. `declared_inductive` and `declared_constructor` on an arities block have no constructors, so those cases are vacuous or kept. `check_recursivity_kind` reads `ind_finite` and the kelim of the source block (None, hence allowed only for sProp?). Check this case.
+   - This is a full typing induction (~1 run). R1′ does not need it.
+
+### Decisions needed
+- **D77-1**: adopt R1′ (re-check OBL-B for kept blocks over Σ′, which drops STR-K (a) from S2) or not. If R1 is kept, STR-K (a) needs a new idea, because of the from∘to finding.
+- D77-2 (only if R1′): which sound checker discharges `on_inductive (pc := mvp_true_pc)` of the kept block over Σ′.
+
+### Timings (alone, `rocq c`, load ≈1.0)
+| file | time |
+|---|---|
+| control `NestedMvpCompile` | 13.46 s (run 76: 13.12) |
+| KLast | 4.05 s |
+| KLastTests | 7.98 s |
+| KModel | 4.95 s |
+| KRename | 3.98 s |
+| KGuard | 3.59 s |
+| KIsoTests | 4.02 s |
+
+The files are new, and no existing file changed.
+
+### Resume
+- If D77-1 is accepted:
+  - (1) Implement the R1′ check and its soundness → OBL-B: ~1–2 runs.
+  - (2) S3 composition over `mvp_mutualize_k` with `mvp_k_okb`, chaining `mvp_k_model_kept` / `mvp_k_model_repl`: ~1–2 runs.
+- Otherwise, STR-K (c) typing (~1 run), plus a new approach for (a).
+
 **RESUME HERE (run 76, 2026-11-18). Design K is implemented as a new translation, `mvp_mutualize_k`, with its basic lemmas, its wf steps, toy tests, and a committed real-environment measurement: exactly `convSpec0` is replaced, and R_K holds. S2 now depends on a strengthening lemma, whose form is recorded below for the pcuic work. One new obstruction (O-POS) needs a decision before S3. Gate unchanged. PA identical. Run 74's files are unchanged.**
 
 ## Run 76: design K
