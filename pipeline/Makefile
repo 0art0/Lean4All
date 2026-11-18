@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -127,6 +127,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
 test: all cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+	python3 ../tools/tests/test_downstream_arena.py
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
 	python3 -m unittest discover -s ../tools/tests -p test_cache_term_hashes.py

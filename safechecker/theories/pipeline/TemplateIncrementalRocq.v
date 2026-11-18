@@ -27,9 +27,9 @@ Local Definition declaration univs retro prefix kn raw :=
 Definition rocq_append univs retro kn raw (previous : option Ast.Env.global_env) :=
  match previous with
  | None => p_ret None
- | Some checked => p_bind (declaration univs retro checked.(Ast.Env.declarations) kn raw)
+ | Some checked => incremental_environment_progress kn checked.(Ast.Env.declarations) (p_bind (declaration univs retro checked.(Ast.Env.declarations) kn raw)
    (fun body => p_ret (option_map (fun body =>
-    direct_prefix univs retro ((kn,body)::checked.(Ast.Env.declarations))) body))
+    direct_prefix univs retro ((kn,body)::checked.(Ast.Env.declarations))) body)))
  end.
 
 Lemma rocq_append_reference univs retro raws previous kn raw answer :

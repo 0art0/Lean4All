@@ -22,6 +22,22 @@ Proof.
  exact (proj2 (hasdef_equiv p _ h) eq_refl).
 Defined.
 
+(** Optional runtime observation is definitionally the original computation.
+    It cannot supply or replace a declaration-checking result. *)
+Definition incremental_declaration_progress (kn : kername)
+ (prefix : Ast.Env.global_declarations)
+ (run : partial (option Ast.Env.global_declarations)) := run.
+Lemma incremental_declaration_progress_exact kn prefix run :
+ incremental_declaration_progress kn prefix run = run.
+Proof. reflexivity. Qed.
+
+Definition incremental_environment_progress (kn : kername)
+ (prefix : Ast.Env.global_declarations)
+ (run : partial (option Ast.Env.global_env)) := run.
+Lemma incremental_environment_progress_exact kn prefix run :
+ incremental_environment_progress kn prefix run = run.
+Proof. reflexivity. Qed.
+
 Definition incremental_retro_eq (a b : Retroknowledge.t) : {a = b} + {a <> b}.
 Proof. decide equality; apply Classes.eq_dec. Defined.
 
@@ -37,11 +53,11 @@ Fixpoint incremental_extend_declarations retro checked (delta : Ast.Env.global_d
  | [] => p_ret (Some checked)
  | (kn,raw)::rest =>
    direct_bind (incremental_extend_declarations retro checked rest) (fun prefix =>
-     direct_bind (template_syntax_scope (direct_global_declaration sprop
+     incremental_declaration_progress kn prefix (direct_bind (template_syntax_scope (direct_global_declaration sprop
        (direct_completed_guard template_recursive_guard)
        (nested_inductive sprop template_recursive_guard template_uniform_positivity_check)
        ContextSet.empty retro prefix kn raw))
-       (fun body => p_ret (Some ((kn,body)::prefix))))
+       (fun body => p_ret (Some ((kn,body)::prefix)))))
  end.
 
 Lemma incremental_extend_reference retro raws checked delta answer :
@@ -88,12 +104,18 @@ Proof.
      eapply incremental_extend_reference; [exact prefix.(incremental_execution)|exact run].
    + exact (p_ret None).
  - refine (p_bind (incremental_observe
-     (incremental_declarations retro (delta ++ prefix.(incremental_raw))))
+     (incremental_extend_declarations retro [] (delta ++ prefix.(incremental_raw))))
      (fun observed => _)).
    destruct observed as [result run]. destruct result as [checked|].
-   + exact (p_ret (Some {| incremental_retro := retro;
+   + refine (p_ret (Some {| incremental_retro := retro;
        incremental_raw := delta ++ prefix.(incremental_raw);
-       incremental_checked := checked; incremental_execution := run |})).
+       incremental_checked := checked; incremental_execution := _ |})).
+     assert (empty : incremental_declarations retro [] ↦ Some []).
+     { cbn [incremental_declarations direct_global_declarations]. apply hasdef_ret. }
+     assert (all_checked : incremental_declarations retro
+       ((delta ++ prefix.(incremental_raw)) ++ []) ↦ Some checked).
+     { eapply incremental_extend_reference; [exact empty|exact run]. }
+     now rewrite app_nil_r in all_checked.
    + exact (p_ret None).
 Defined.
 

@@ -212,3 +212,12 @@ unchanged. The internal native `Ast.term` constructor layout and Marshal
 snapshots are specific to this build; clients should use the generated
 `Ast.cached_Rocq_t*` constructors or the preparation script rather than assuming
 the original native layout.
+
+### Downstream Lean arena runner
+
+[`tools/downstream-arena`](tools/downstream-arena/README.md) prepares the pinned
+coordinated downstream source, builds and caches proof-preserving Lean exports,
+and runs configurable checker versions with time/memory limits, per-declaration
+progress, JSON/Markdown reports and optional raw replay. It supports named proof
+closures, source prefixes and full CSLib runs. The older arena integration is
+retained separately.

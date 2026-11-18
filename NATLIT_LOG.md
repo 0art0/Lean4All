@@ -2275,3 +2275,50 @@ Both normal modes must retain and check the theorem body; accepted outputs
 are rechecked through the raw Rocq pipeline. Replacing that proof with a sort
 must be rejected, and the removed CLI option must produce a usage error.
 The fixture retains its exporter and toolchain provenance in its metadata.
+
+
+### Repository-owned downstream arena (2026-11-18)
+
+`tools/downstream-arena/arena.py` reuses the matched downstream source pin and
+preparer instead of the retired accessibility-assumption path or the external
+arena plugin. It supports cached named/module exports, source-record prefixes,
+multiple checker argv configurations, explicit time/address-space limits,
+process-group timeout cleanup, JSON/Markdown results and optional incremental raw
+replay. Export caches include source/toolchain/exporter identities and verify
+content hashes. The old `tools/lean-arena-pipeline` remains untouched.
+
+The incremental Lean prefix extension now has an optional, definitionally
+identity observer with a kernel-checked exactness lemma. Its native wrapper
+returns the same partial result and records actual target checked-prefix length,
+active declaration and timing through `ROCQ4ALL_PROGRESS_FILE`. Counts include
+generated target declarations, not just source records. Retroknowledge-triggered
+full-prefix rebuilding uses the same observed prefix-extension checker, with
+reference equivalence proved from the existing extension theorem. Raw incremental
+replay is observed too. Each declaration check has a 180-second deadline and
+there is no global timeout by default. Import and final serialization remain
+outside the per-declaration deadline. Ordinary checking and the unset-variable path retain their
+existing behavior. No typing/conversion verdict comes from telemetry.
+
+The actual pinned `adace974e353c9a5b430b42827969b08a337a675` downstream tree was
+prepared and built, including the separate reducibility-patched exporter. Genuine
+`WellFounded.fixF_eq` and `Matrix.kroneckerMap_assoc` closures accept through the
+runner and raw replay; reported prefix lengths match their checked outputs
+(47 and 633 target declarations). A separate genuine 1,000-source-record input
+accepts/replays with 1,338 checked target declarations. A deliberate one-second
+run reports TIMEOUT with its last active declaration and prefix count, never a
+checker verdict. Full CSLib acceptance is not asserted.
+
+Validation includes runner process/cache/progress tests, 71 Lean and 119 Rocq
+incremental/replay cases, 413 exact streaming comparisons and 445-file extracted
+environment smoke. The normal production proof/native build succeeds. The
+pre-existing `TemplateConversionDeltaHeightsTests.v` unfolding-order proof-test
+failure still prevents the broad source-matching coverage check; it was not
+changed as part of this pipeline work.
+
+Final validation with the per-declaration policy passed the production proof/native
+build, nine runner tests, 71 Lean and 119 Rocq incremental cases, 413 exact
+streaming comparisons and the 445-file direct-environment extraction smoke.
+Both genuine pinned proof closures and their incremental raw replays recorded
+180-second declaration budgets and no global deadline. A deliberately tiny
+declaration budget produced TIMEOUT with the exact active declaration, not a
+checking verdict. Full CSLib acceptance is not asserted.

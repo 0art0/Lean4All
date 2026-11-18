@@ -188,3 +188,10 @@ Definition lean_report (s : string) : option bool :=
   | Some ImportUnified.DLean, Some f => Some (LeanAdmissible.lean_admissible f)
   | _, _ => None
   end.
+
+(** Telemetry observes completed prefix extensions; it never supplies results. *)
+Extract Constant TemplateIncrementalKernel.incremental_declaration_progress =>
+  "Declaration_progress.watch".
+
+Extract Constant TemplateIncrementalKernel.incremental_environment_progress =>
+  "Declaration_progress.watch_environment".
