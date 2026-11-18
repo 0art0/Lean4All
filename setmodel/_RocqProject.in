@@ -385,6 +385,9 @@ theories/NestedMvpMutualizeKLastTests.v
 theories/NestedMvpMutualizeKModel.v
 theories/NestedMvpMutualizeKRename.v
 theories/NestedMvpMutualizeKGuard.v
+theories/NestedMvpMutualizeKCheck.v
+theories/NestedMvpMutualizeKKept.v
+theories/NestedMvpMutualizeKKeptTests.v
 theories/NestedMvpMutualizeKIsoTests.v
 theories/ModelGenericBlocks.v
 theories/ModelNestedStep.v

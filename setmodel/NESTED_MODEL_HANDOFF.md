@@ -1,3 +1,64 @@
+**RESUME HERE (run 78, 2026-11-18). R1′ / D77-2 done for OBL-B: the sound checker `mvp_k_keptb` is built and proved sound, and it is composed into wf of Σ′ for a kept block (`mvp_k_wf_kept_chk`). Toys pass, and refused neighbours are refused. Real block over the real Σ′: 18 of 19 constructors are accepted; `type_Case` (constructor 9) is refused because of a conversion gap in cv. OBL-C is still open and needs a decision (below). S3 is not started. Gate unchanged. PA byte-identical. No earlier file edited; only `_RocqProject.in` gained 3 lines.**
+
+## Run 78
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### Checker choice (D77-2)
+- The gate never checks the typing of `typing`'s original constructors independently. `mvp_original_ncc_typed` and `mvp_original_body_check` transport them from the source `on_inductive`. Only copy constructors are checked by `mvp_check`. So there was no existing "constructor check" to re-evaluate over Σ′.
+- Chosen: the gate's own annotated inference `mvp_infer_cv` (NestedMvpConv.v), with the gate's index check `mvp_inst_check_cvi`, the soundly-provable conversion `mvp_cv_d2 || mvp_cv_d2u` (NestedMvpConvD, sound for arbitrary decls), and instances by `mvp_poly_inst`. The checker is parametric in `orc` (it needs `mvp_up_sound`), in `cv` (it needs `mvp_cv_sound`) and in `wfu` (it needs `wfu t -> wf_universes Σ t`).
+- Safechecker checkers were not used: they do not run on the annotated calculus under `vm_compute` at this size, and they would add a new trust surface.
+- Typing fields are rebuilt from wf_local and a typed conclusion by the pcuic lemmas `on_ind_body_arity`, `cstr_canonical_typing` and `sorts_local_ctx_of_wf_local` (PCUICTelescopeType / PCUICConstructorType), so cunivs := `assumption_sorts args`.
+- `ind_sorts` is transferred from the source `on_inductive`, which has the same constraints. Renaming keeps sorts, kelim and finite, and `sorts_local_ctx` forces cunivs = assumption sorts.
+- Restrictions (decidable): sort not SProp, no projections, cstr_type / ind_type syntactically canonical, every decl relevance matching its sort.
+
+### Built [V] (3 new files)
+- `theories/NestedMvpMutualizeKCheck.v`
+  - Checks: `mvp_k_tyb`, `mvp_k_declb`, `mvp_k_wflb` (context, declaration by declaration, lets included), `mvp_k_itele`, `mvp_k_ctorb`, `mvp_k_bodyb`, `mvp_k_keptb`.
+  - Soundness: `mvp_k_tyb_sound`, `mvp_k_declb_sound`, `mvp_k_wflb_sound`, `mvp_k_wf_sort`, `mvp_k_wflb0`, `mvp_k_arities_body`.
+  - `mvp_k_wfa`: wf of `arities_env` from keptb, fresh and udecl.
+  - `mvp_k_on_ctor`, `mvp_k_on_body`, **`mvp_k_on_inductive`**: `on_inductive (pc := mvp_true_pc)` of the block over Σ0, given keptb and `mvp_k_sorts_ok`.
+  - Sort transfer: `mvp_k_sorts_local_ctx_eq`, `mvp_k_sorts_transfer`, **`mvp_k_sorts_ok_of_source`** (from the source on_inductive, for any renaming f of the block).
+- `theories/NestedMvpMutualizeKKept.v`
+  - `mvp_k_cv` / `mvp_k_cv_sound`.
+  - `mvp_k_keptb_std Σ0 kn md`: lookups `lookup_global` / `mvp_ext_lookup` and wfu := `wf_universes`.
+  - **Theorem `mvp_k_wf_kept_chk`**:
+    - From: `mvp_up_sound univs.2`, replb = false, wf (pcuic) Σ0 (Σ0 = `mk_global_env univs (mvp_mutualize_k cs rest).1 retro`), fresh kn, on_udecl, the source on_inductive (pcuic pc, over the source prefix `rest`, used only for ind_sorts), and `mvp_k_keptb_std Σ0 kn md'`.
+    - To: wf at `mvp_true_pc` of `mk_global_env univs (mvp_mutualize_k cs ((kn, InductiveDecl md) :: rest)).1 retro`.
+    - It uses `structural_guard_checker_correct`.
+  - `Print Assumptions`: primitive Int63/Float/String axioms only.
+- `theories/NestedMvpMutualizeKKeptTests.v` (`vm_compute`):
+  - Accepted: Tree over Σ′ in Rose/Box/Tree (`r78_rb_tree`), Box (`r78_rb_box`), RoseL Tree (`r78_rl_tree`), ListTree (`r78_lt`).
+  - Refused: the unrenamed Tree over Σ′ (`r78_rb_tree_unrenamed`, `r78_rl_tree_unrenamed`: Rose is no longer in Σ′), and a Tree with an out-of-scope argument (`r78_bad`).
+
+### Real block probes (scratch `r78/p/P5.v` over Σ1, `P6.v` over Σ′; booleans only)
+- Setup: elaborated block `mvp_elab_block (lookup_global el_rest_b) el_kn typing_block` over `el_rest_b`. Probe-only permissive orc (`upb := true`) and wfu := true. [V for these settings]
+- P6: Σ′ = `(mvp_mutualize_k cs el_rest_b).1`, where `mvp_k_repl = [convSpec0]` and kn is not replaced. Building it takes 103 s, mostly compiling convSpec0.
+  - Block-level checks are all true.
+  - The constructor vector is `[1;1;1;1;1;1;1;1;1;0;1;1;1;1;1;1;1;1;1]`, so `bodyb` (and so `keptb`) is false.
+  - Over Σ1 (P5) the result is the same.
+  - The unannotated `typing_environment` is not typable (placeholder Set annotations): the elaborated env must be used.
+- Cause of the type_Case refusal: in arg 16 (a `tInd` with 12 args), arg #2 is a lambda. Its body's inferred type is `tProd (context) …`, while the annotation has `tProd (list context_decl) …`. `mvp_cv_d2` deltas only at the head and has no Prod-congruence with delta in the domain.
+  - Fix options: (a) re-elaborate or re-annotate that annotation to the folded form (untrusted side, cheapest); (b) add a Prod-domain delta rule to cv, which needs a conv-producing soundness form, not just `mvp_cv_sound`.
+- Not probed [I]: `wf_universes` over the real Σ′, and a sound `mvp_orc_memo` orc in place of `orc_all`.
+
+### OBL-C: decision needed
+- Real Σ′ = [ρ typing; arity_relevant; tg; Σ1]. arity_relevant was typed over convSpec0 :: Σ1 and must be typed over tg :: Σ1.
+- Environment weakening alone does not do it: Σ′ is not an extension of the source prefix, because convSpec0 is removed. Strengthening (dropping an unused declaration) is not in pcuic [I: not searched exhaustively].
+- Options:
+  - (1) a strengthening lemma for declarations not mentioned by the term or by later decls;
+  - (2) re-check constants with the same inference (bodies with fix/case are likely out of reach of `mvp_infer_cv`);
+  - (3) an O-POS-like rule forbidding constants between a replaced block and the kept block (this narrows the real case: arity_relevant sits there);
+  - (4) reorder the constant below tg (it does not mention convSpec0).
+- Recommendation: (4) if Σ′ may be reordered, else (1).
+
+### Timings (alone, load ~0.9): control NestedMvpCompile 13.17 s; KCheck 5.32; KKept 4.03; KKeptTests 4.15. No existing file changed. Full build OK (-j 10).
+
+### Next
+1. Decide OBL-C.
+2. Fix the type_Case annotation (option (a)) and re-probe P6 with a sound orc.
+3. S3: a staged fold carrying acceptance, Σ′, ρ and the model, using `mvp_k_wf_kept_chk` / `mvp_k_wf_repl_tp` and the KModel steps. That is about 2 runs. Then the 22nd switch: `mvp_bkx` is free (grep run 78).
+
 **RESUME HERE (run 77, 2026-11-18). Built this run: the O-POS rule (i), decidable and tested; OBL-B at the permissive criterion; S1 model steps for kept and replaced blocks over Σ′; STR-K (b) on the setmodel side; and STR-K (c) for the guard, proved. R1 is now designed concretely, and its iso terms are guard-checked on a toy. Finding: R1 does not give STR-K (a) in general, because `from (to b)` is not convertible to `b` on open terms (details below). The recommended replacement is R1′: a re-check of the kept blocks over Σ′, not a transport. This needs a decision. Gate unchanged. PA byte-identical. No earlier file was edited (only `_RocqProject.in` gained lines).**
 
 ## Run 77
