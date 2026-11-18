@@ -42,7 +42,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
 Lemma born_copy_ref_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cmd' b0 bc'
   (hin : In k' (mvp_bkeys T)) (hc : mvp_container D k' = Some cmd')
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
-  (hargs : mvp_args_capb ue D target md kn (mvp_bcaps T k') k' cmd' = true)
+  (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
   (hb : nth_error cmd'.(ind_bodies) b0 = Some bc') (hnil : bc'.(ind_indices) = [])
   (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context) args
@@ -54,7 +54,7 @@ Proof.
   rewrite -(app_nil_r args).
   pose proof (fun b1 bc1 h => @mvp_block_T_body hxf D kn target md ft univs ik keys T k' cmd' b1 bc1 hin hc h) as hcpb.
   have hki : List.rev (mvp_key_indices k' bc') = [] by rewrite /mvp_key_indices hnil.
-  exact (copy_ref_typed_g Σ0 kn target md cps wfΣ0 hud onI hpa ue hue k' cmd' hc hcons (mvp_bcaps T k') hargs
+  exact (copy_ref_typed_g Σ0 kn target md cps wfΣ0 hud onI hpa ue hue k' cmd' hc hcons (mvp_bcaps T k') mt hargs
     (mvp_base_in D (mvp_bkeys T) k') hcpb Ξ b0 bc' args [] hb hix hs hw ha
     (eq_rect_r (fun Δ => ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) [] Δ) (ctx_inst_nil _ _) hki)).
 Qed.
@@ -71,7 +71,7 @@ Theorem born_field_ref_typed ind' k' cs cmd' bc' ue (hue : mvp_ue_ok ue (global_
   (hk' : In k' (mvp_bkeys T)) (hc' : mvp_container D k' = Some cmd')
   (hb' : nth_error cmd'.(ind_bodies) ind'.(inductive_ind) = Some bc') (hnil : bc'.(ind_indices) = [])
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
-  (hargs : mvp_args_capb ue D target md kn (mvp_bcaps T k') k' cmd' = true)
+  (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
   (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context)
   (hw : wf_local Σt (md.(ind_params) ,,, Ξ))
@@ -184,7 +184,9 @@ Proof.
   rewrite /mvp_bcontainer /mvp_container -hm. destruct lookup_global as [[]|]; reflexivity.
 Qed.
 
-(** Run 63: the born field of a field of a constructor of a key [k] of a
+(** Run 63 (run 65: each per-key hypothesis of [hkey] carries its own
+    [ue'], as the gate chooses [ue] key by key): the born field of a field
+    of a constructor of a key [k] of a
     closed table, accepted by the born field check, is typed at the copy
     sort of the field in the copy context of [k] (the [copy_born_ok] shape
     of [copy_fields_typed_gb]), given the per-key copy hypotheses of the
@@ -192,9 +194,10 @@ Qed.
 Theorem born_field_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ))
   (hkey : forall k' cmd' b0 bc', In k' (mvp_bkeys T) -> mvp_container D k' = Some cmd' ->
      nth_error cmd'.(ind_bodies) b0 = Some bc' ->
+     {ue' : option LevelSet.t & mvp_ue_ok ue' (global_ext_levels Σ) /\
      consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2 /\
-     mvp_args_capb ue D target md kn (mvp_bcaps T k') k' cmd' = true /\
-     mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2])
+     mvp_args_capb_mt ue' D target md mt (mvp_bcaps T k') k' cmd' = true /\
+     mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue' D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2]})
   k cmd bc c q d T' ind' k' idx
   (hcl : mvp_born_closedb D target md T) (hk : In k (mvp_bkeys T)) (hc : mvp_container D k = Some cmd)
   (hbc : In bc cmd.(ind_bodies)) (hcc : In c bc.(ind_ctors))
@@ -228,12 +231,12 @@ Proof.
   injection ebc as <- <-.
   have hnil : b.(ind_indices) = [].
   { move: hix. rewrite /mvp_born_ixb hbc'. destruct (ind_indices b); [reflexivity|discriminate]. }
-  destruct (hkey k' c' _ b hk' hc' hb') as [hcons [hargs [hixw hs]]].
+  destruct (hkey k' c' _ b hk' hc' hb') as [ue' [hue' [hcons [hargs [hixw hs]]]]].
   split; [|exact (eqb_eq _ _ hs2)]. rewrite (eqb_eq _ _ hs1).
   have el : #|Ξc ++ nested_binders_context (mvp_bcaps T k)| = #|mvp_bcaps T k| + q.
   { rewrite length_app /nested_binders_context List.length_rev length_map hlc. apply Nat.add_comm. }
   rewrite /mvp_npars -el. rewrite ei.
-  refine (born_field_ref_typed ind' k' (mvp_born_cs idx) c' b ue hue hk' hc' hb' hnil hcons hargs hixw hs _ hw _).
+  refine (born_field_ref_typed ind' k' (mvp_born_cs idx) c' b ue' hue' hk' hc' hb' hnil hcons hargs hixw hs _ hw _).
   refine (born_binders_typed _ _ _ _ _ hbs _).
   intros i b0 hi hb0.
   have hin : In (tRel i) idx by rewrite ei; apply in_map, hi.
