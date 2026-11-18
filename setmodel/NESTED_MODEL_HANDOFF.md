@@ -1,3 +1,105 @@
+**RESUME HERE (run 74, 2026-11-18: V2 stage 1 built and committed: `NestedMvpMutualize.v`, `NestedMvpMutualizeWf.v`, `NestedMvpMutualizeTests.v`. The gate is unchanged and PA is identical. Next: stage 2, typing transport of the renamed source block onto Σ′rest (section "V2 staged plan (run 74)", §S2).)**
+
+## V2 staged plan (run 74)
+
+The user decided this before the run: V2 with the type-theory isomorphism. D1 is an in-theory iso `container (Mut) ≃ copy` with both round trips. D2 is an explicit translated environment Σ′, with later blocks compiled by plain `mvp_compile`. D3 is a fresh name plus an alias. D4 is a new switch in `genv_checked_n`, with the old gate frozen.
+Tags: [V] = proved or checked by Rocq this run; [I] = inferred.
+
+### S0. Shape of Σ′ (built, [V])
+`mvp_mutualize decls : global_declarations × list (kername × kername)` (`NestedMvpMutualize.v`) is a structural `Fixpoint` over the declarations. It uses no fuel and is decidable. At each step it does the following:
+- It renames the block by the alias map ρ (`mvp_rename_mib (mvp_rho ρ)`, built from `rename_oib` / `nested_map_context` of `PCUICInductiveRenaming`). Family numbers are kept. This is sound because the originals of a compiled block come first.
+- If the renamed block is plain (`mvp_mu_plainb` = `supported_declb && plain_declb`, which unfolds to `plain_blockb`), it keeps the block under `kn`.
+- Otherwise it declares `tg := mvp_target_name Σ′rest kn` with `mvp_compile Σ′rest kn tg (ρ md)` and records `(kn, tg)` in ρ.
+- It drops constants, so Σ′ is inductive-only (see S4 for the restriction).
+
+Stage 1 lemmas [V]:
+- Aliases: `mvp_rho_hit`, `mvp_rho_miss`, `mvp_rho_notin`, `mvp_rho_in`, `mvp_mutualize_rho_other`.
+- Unfolding: `mvp_mu_step_plain`, `mvp_mu_step_nested`, `mvp_mutualize_const`.
+- Domain, codomain and names: `mvp_mutualize_dom` (alias sources are source names), `mvp_mutualize_cod` (alias targets are `mvp_target_name`s), `mvp_mutualize_names` (names of Σ′ are source names or alias targets).
+- Freshness: `mvp_mutualize_fresh` (a source name fresh in Σrest that is not an alias target is fresh in Σ′rest; the side condition is decidable) and `mvp_mu_target_fresh`.
+- Lookup through the alias, D3: `mvp_mutualize_alias` and `mvp_mutualize_lookup`, i.e. `lookup_global Σ′ (ρ' kn) = Some (InductiveDecl (mvp_mu_block rest kn md))`. Also `mvp_mutualize_lookup_weaken`.
+- `mvp_rename_mib_agree` (it is a `rename_mib_agree`).
+
+Wf steps (`NestedMvpMutualizeWf.v`) [V]:
+- `mvp_mutualize_wf_plain`: wf Σ′rest, plus fresh, udecl, `on_inductive` of ρ md over Σ′rest, plus plain, gives wf Σ′.
+- `mvp_mutualize_wf_nested`: the same over Σ′rest through `mvp_compiled_target_environment_gen`, which is the typing piece of `nested_target_step_cap_gen`. It gives alias = tg, wf Σ′, `on_inductive` of the target, supported ∧ plain, and `iblock_shape`.
+
+Their only non-boolean premise is `on_inductive (pc:=pc) … (Σ′rest) kn (ρ md)`. This is the S2 obligation.
+
+Tests (`NestedMvpMutualizeTests.v`) [V], at `hxf := mvp_hkcusxwnoplcitbdergya_on prop_checker_flags` and `orc := mvp_orc_none`. For each nested step the test checks the alias, the family count, and all 12 boolean premises of `mvp_mutualize_wf_nested` evaluated over Σ′:
+- **ListTree over list:** 2 families.
+- **Rose over Box:** 2 families. **Tree over Rose:** 3 families (Tree, Rose copy, Box copy), with all checks true. This is the case `nmc_rose_copy_rejected` refuses over Σ, which runs 56–72 needed born keys for. Plain `mvp_compile` over Σ′ accepts it.
+- **RoseL over list, Tree over RoseL:** 2 and 3 families.
+- The Σ′ names, and that constants are dropped.
+
+[I] The live gate's `hxf` and `orc` instances may differ from the test instances. Recheck the Tree-over-Rose line at the live instances in S3.
+
+### S1. Model invariant on Σ′ (keeps the target's leastness)
+The new invariant is `realized_env_model (Σ′ as env) g′`, where `g′` is the plain `block_step` chain over Σ′ (`genv_of`-like; every block of Σ′ is plain).
+- **Step:** use `nested_target_step_cap_gen` (`ModelNestedEnv.v:1065`) with `rest := Σ′rest`, `md := ρ md`, `g := g′rest`. It returns `realized_env_model (tg :: Σ′rest) (block_step g′ tg mt)` in full, so every compiled block keeps its `rm_rec` (leastness).
+- **Plain step:** `G.realized_cons_block`.
+- **Why this fixes run 72:** the leastness was lost only because `nested_tau_cons_checked_gen_c` re-expresses the result over `kn :: rest`. In V2 the container of a later nested block is itself a *plain* block of Σ′, so the direct-only `rm_rec` is exactly the leastness that the ⊇ half needs.
+- **Source interpretation:** `gΣ` reads `mkInd kn i` (i < nb) as `g′ (mkInd (ρ kn) i)`, which is `nested_step`/`nested_tau_step` with `gt := g′`. It interprets constants of Σ by `const_of gΣ` as today.
+- **Alias lemma (to prove):** `interp gΣ t = interp g′ (ρ t)` for types mentioning only inductives.
+- **Then for a later source block:** for the τ of `ModelNestedTauSourceG` / `ModelNestedTauNewIndG` (generic in `mt`), only the provider of `kx_real` changes (single use, `ModelNestedTauSourceG.v:767`). The container is now a plain block of Σ′, so the pre-born (run ≤55) plain-container realization applies directly, with `rm_rec` of the container block and of the new target block.
+- **Retirement:** `NestedMvpBorn*.v` and `ModelNestedBorn{Tau,Inst,Real}.v` become unnecessary (retire after S3, not before).
+- **Files:** new `ModelNestedMutualizeStep.v`, a functor that includes `ModelNestedEnv`. Measure its compile cost first, and include the smallest module that exports `nested_target_step_cap_gen`.
+
+### S2. Typing transport onto Σ′rest (the crux, next run)
+**Obligation:** `on_inductive (pc:=pc) (Σ′rest, u) kn (ρ md)` from `on_inductive (Σrest, u) kn md`.
+
+`rename_agree (mvp_rho ρ) Σrest Σ′rest` FAILS, because compiled originals have different constructor types (nested fields point at copies). Plan:
+- (a) **Positivity: avoid transporting it.** `mvp_compiled_target_environment_gen` takes any `pc` with `accepts_production_positivity pc` and `PositivityStable`, and it re-establishes positivity of the target itself. So take `pc :=` a permissive criterion (`positive_constructor := True`; check for an existing one, `PCUICAbstractPositivityTests.v` has `rejecting_positivity` and selected ones). Prove `PositivityStable` for it (trivial). [I]
+- (b) **Typing parts:** arities, constructor types, indices and sorts. Introduce `rename_arity_agree`: arities agree up to ρ for every inductive name, constructors and branches agree only for non-renamed names. Prove a variant of `typing_rename_inductives` (`NestedInductiveRenamingTyping.v`) for terms that do not use `tConstruct`/`tCase`/`tProj` of a renamed name, and do not use `tConst`. The obstruction is ι of renamed inductives, which these terms never trigger. This is a decidable syntactic restriction on the block: `mvp_mu_srcb`, documented.
+- (c) Prove `rename_arity_agree Σrest Σ′rest` by induction along `mvp_mutualize`, using the S0 lookup lemmas. Compiled originals keep the source arities up to ρ: check `nested_declaration_body`'s `ind_type` against the source's.
+- **Decidable restrictions introduced:** the S2(b) syntactic condition, and the S0 alias-target freshness (`negb (kn ∈ map snd ρ)`). Both apply only to the V2 arm. Elsewhere the old path stays, so acceptance does not narrow.
+
+### S3. Gate (D4): new switch in `genv_checked_n`
+- **Single fold:** a new fold `genv_checked_v2` carries `(accepted, Σ′, ρ, g′)` together. Never call `mvp_mutualize rest` per step, which would be quadratic.
+- **Nested block in the fold:** decide `mvp_mu_srcb`, the freshness side condition and the 12 cap checks *over Σ′rest* on `ρ md`. Lazy `if`: the V2 arm is tried only after the existing arms fail on that block, or behind the switch.
+- **Live gate:** `mvp_env_okb_n`. Freeze the current one as `_r74` and add the arm. Public statements are unchanged.
+- **Constants (S4):** once an inductive block mentions `tConst` (or fails `mvp_mu_srcb`), the V2 invariant stops at that prefix, and later blocks use the old path. This is decidable and documented.
+- **Perf risk:**
+  1. Renaming every block costs one linear map per block.
+  2. Compiling over Σ′ copies all bodies of a mutual container, so families grow with nesting depth: Tree over Rose over Box has 3, not 2. The total is bounded by the sum of body counts along the nesting chain.
+  3. The checks now run on bigger containers.
+
+  Bounds: the arm runs only for blocks that the old arms refuse. That leaves the old acceptance time unchanged on the existing test envs, since lazy `if` never evaluates V2 there. Add a decidable size cap on `#|ind_bodies (mvp_compile …)|` only if measurements need it. Measure the cap gate (55.5 s), the h arm (93.7) and the g arm (99.9) before and after. Never `vm_compute` the elaborated env.
+
+### S4. Constants
+Σ′ is inductive-only. Constants of Σ keep being interpreted by `const_of` on `gΣ`. E2, the translation of constant bodies, is impossible in general because ι becomes propositional (run 73). Restriction: see S3.
+
+### S5. Isomorphism terms (D1)
+**Where they live:** in Σ′ extended with term constants. Example, Rose over list:
+- `to : list (RoseMut A) → list_RoseMut A` is a fixpoint on `list`.
+- `from : list_RoseMut A → list (RoseMut A)` is a fixpoint on the copy family of the mutual block.
+- Both round trips are stated with `eq`.
+
+**Guard:** `structural_guard_checker` accepts a recursive call on a field whose head is `tInd` of the *same* kername. In Σ′ every copy is a family of the same compiled kername, so `from` and the mutual recursors pass. This is why the functions are definable only in Σ′. [I]
+
+**First version:** per-example AST terms (Rose/list, Rose/Box, ListTree), with typing obtained from the fork's checker on the toy env (no big env).
+**Then:** a generic generator per key (`mvp_iso_to`/`mvp_iso_from` from `mvp_copy_body`).
+
+**What they are used for:** they validate D1 (the paper's equivalence). The set model does not need them, because τ is a set equality proved from `rm_rec` (S1). Optionally prove that their interpretation in `g′` is the identity on τ-related elements; this ties D1 to the model.
+
+### Estimates (runs)
+| Stage | Runs |
+|---|---|
+| S2 transport | 1–2 |
+| S1 model step + alias lemma | 1 |
+| S1 kx_real provider over Σ′ + τ | 1 |
+| S3 gate arm + perf | 1 |
+| S5 iso examples | 1, generic +1 |
+| Retire born files | 0.5 |
+
+Total: 5–7 runs.
+
+### Run 74 record
+- **Commits:** `bf464616f` (stage 1 code); the docs commit follows.
+- **Timings** (`rocq c` alone, load average about 0.5): `NestedMvpMutualize` 4.36 s, `NestedMvpMutualizeWf` 3.98 s, `NestedMvpMutualizeTests` 4.53 s. Control `NestedMvpCompile` 13.20 s. No existing file was changed except the project lists, so there is no regression risk. The gate is untouched, so gate times were not re-measured.
+- **PA:** `r74/verify/pa.sh` printed `PA_IDENTICAL`.
+- **Not done:** model step file (S1), transport (S2), gate. Positivity-by-permissive-pc (S2a) is unverified.
+
 **RESUME HERE (run 73, 2026-11-18: DESIGN AND INVENTORY ONLY, no `.v` change. Section "Explicit mutual encoding (run 73 design)" below. Nothing was switched, the live gate is unchanged, PA is unchanged. The user has to take decisions D1-D4 before run 74.)**
 
 ## Explicit mutual encoding (run 73 design)

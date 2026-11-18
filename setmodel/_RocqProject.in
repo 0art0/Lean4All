@@ -372,6 +372,9 @@ theories/NestedMvpStripPass.v
 theories/NestedMvpCtxInst.v
 theories/SupportedNestedDec.v
 theories/ModelNestedGenv.v
+theories/NestedMvpMutualize.v
+theories/NestedMvpMutualizeWf.v
+theories/NestedMvpMutualizeTests.v
 theories/ModelGenericBlocks.v
 theories/ModelNestedStep.v
 theories/ModelNestedIndexedRealization.v
