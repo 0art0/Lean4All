@@ -77,6 +77,7 @@ theories/Typing/PCUICWeakeningTyp.v
 theories/PCUICSubslet.v
 theories/Typing/PCUICInstTyp.v
 theories/PCUICSubstitution.v
+theories/Typing/PCUICStrengthening.v
 theories/Typing/PCUICContextConversionTyp.v
 theories/Typing/PCUICSubstCongr.v
 theories/PCUICWfUniverses.v
