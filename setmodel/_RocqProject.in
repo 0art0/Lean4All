@@ -375,6 +375,7 @@ theories/ModelNestedGenv.v
 theories/NestedMvpMutualize.v
 theories/NestedMvpMutualizeWf.v
 theories/NestedMvpMutualizeTests.v
+theories/NestedMvpMutualizePos.v
 theories/ModelGenericBlocks.v
 theories/ModelNestedStep.v
 theories/ModelNestedIndexedRealization.v

@@ -1,3 +1,116 @@
+**RESUME HERE (run 75, 2026-11-18). Constants design and real-environment measurement done (below). Stage 2a is built and committed: `NestedMvpMutualizePos.v`, the permissive positivity criterion, so the Σ′ step needs no positivity transport. Two findings change the V2 plan and need user decisions before S2(b) can go further:**
+- **(F1)** Strict D2 ("every nested block replaced") cannot keep the real environment's constants.
+- **(F2)** The arity-only typing transport planned in run 74 S2(b) cannot be proved in this fork as planned.
+- **(F3)** V2 also does not remove the born keys of the real `typing` block, because they come from *plain* containers.
+
+**Gate unchanged. PA identical.**
+
+## Run 75: constants in Σ′ and the real environment
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### Measurement [V]
+Probes: `<scratch>/r75/rm/Scan.v`, `Scan2.v`, `Scan3.v`.
+- They scan the *unelaborated* native environment `typing_environment.(declarations)` (`PCUICNativeTypingData`) syntactically.
+- `vm_compute` only produces small lists and booleans. The elaborated environment is never computed. Each probe compiles in about 8 s.
+- [I] The elaborated environment (`mvp_elab_env_b`) has the same names and constructor structure.
+
+**Size.** 959 declarations: 107 inductive blocks, 823 constants with a body. 29 constants have no body; they are opaque stdlib lemmas.
+
+**Non-plain blocks** (`mvp_mu_plainb = false`). Only two: `PCUICAst.term` and `PCUICCumulativitySpec.convSpec0`.
+
+**Nested containers per block** (heads of `tInd` occurrences whose arguments mention the block):
+
+| Block | Containers | Plain? |
+|---|---|---|
+| `term` | `predicate`, `branch`, `list` | all plain |
+| `convSpec0` | `conv_prims`, `conv_ctx_inst` | all plain |
+| `typing` | `case_side_conditions`, `case_branch_typing`, `ctx_inst`, `All`, `All_def_type_c`, `All_def_body_c`, `All_local_env_c`, `primitive_typing_hyps` | all plain |
+| `typing` | **`convSpec0`** | **not plain** |
+
+`term` has 0 parameters, so it is never a container.
+
+**Constructors whose type changes under compilation** (a field mentions the block other than as the head):
+- `term` (8): `tEvar`, `tInd`, `tConstruct`, `tCase`, `tProj`, `tFix`, `tCoFix`, `tPrim`.
+- `convSpec0` (10): `conv_Ind`, `conv_Construct`, `conv_Case`, `conv_Proj`, `conv_Fix`, `conv_CoFix`, `conv_Prim`, `conv_fix_up`, `conv_cofix_up`, `conv_Construct_irr`.
+
+**Constants, if both non-plain blocks are replaced (strict D2):**
+- 52 constants use a constructor, match or projection of `term`/`convSpec0` directly.
+- 32 use a *changed* constructor, or a match or projection.
+- 0 have such a use in their *type*.
+- The transitive closure through `tConst` is **89 "bad" constants**.
+
+**The `typing` block under strict D2:**
+- It uses the changed constructors `tInd`, `tConstruct`, `tCase`, `tProj`, `tFix`, `tCoFix`, `tPrim` in its indices.
+- It mentions 19 bad constants: `lift`, `subst1`, `subst`, `ind_telescope`, `cstr_telescope`, `cstr_node_type`, `case_predicate_context`, `case_motive`, `case_type`, `subst_instance_context`, `subst_instance_constr`, `wf_fixpoint`, `wf_cofixpoint`, `on_obligation`, `fix_context`, `primitive_invariants`, `arity_concl`, `arity_relevant`, `arity_up`.
+- Other blocks using bad constants or `term` constructors: `All_local_env_c`, `ctx_inst`, `case_side_conditions`, `case_branch_typing`, `All_def_type_c`, `All_def_body_c`, `primitive_typing_hyps`, `conv_ctx_inst`, `conv_prims`, `up_shape`.
+
+**`convSpec0` alone:**
+- No constant mentions it at all, in type or body.
+- No other inductive block mentions it, except `typing`.
+- `typing` mentions it only as a type former: no constructor, match or projection.
+
+### (F1) Constants: design
+Strict D2 (rename `term` to `term_tg`) fails on the real environment. The obstacle is the changed constructors (`tFix : mfixpoint term → …` becomes `tFix : <copy of list(def term)> → …`), which the `typing` block's own indices use. There are only two ways to carry them over, and both fail:
+- **Opaque constants in Σ′.** Changed constructors and the 89 bad constants become constants without a body, valued in `g′` from `gΣ`.
+  - The model side is fine: τ is a set equality, and `rm_type` needs no `rm_body`.
+  - But ι and δ are lost. Typing of `typing`'s constructor types over Σ′ is then not derivable from Σ (see F2).
+- **Translation through the iso (E2).** ι becomes propositional (run 73), so conversion is not preserved.
+
+**Design K (proposed, needs a user decision: it refines D2):** replace a nested block by its mutual encoding only when it is used as a container of a later nested block. Otherwise keep it as a source block in Σ′. Details:
+- **Kept source block.** It is modeled by the existing τ step (`nested_tau_cons_checked_gen_c`). Its weaker, direct-only `rm_rec` is enough because it is never a container.
+- **Which blocks are containers.** This is decidable: one backward pass collects the container heads of all later blocks (`nest`-style scan, linear), or the fold decides when a later block nests through a kept source block. In the second case the V2 arm refuses that later block, and the old arm stays available.
+- **Constants** stay in Σ′ **verbatim**. The ρ-renaming touches only replaced containers. Decidable restriction R_K, for each replaced container kn:
+  - (i) No declaration of Σrest other than kn's own block mentions kn.
+  - (ii) Every later block that mentions kn uses it only as a type former (no `tConstruct`/`tCase`/`tProj` of kn).
+  - Under R_K, ρ is the identity on every constant and on every other block. So `rename_agree`'s `ra_constant` holds trivially (`rename_cst` = id), and the model interprets constants by `const_of` exactly as on Σ.
+- **Real environment.** Only `convSpec0` is replaced, and R_K holds [V]. `term` and every constant are kept unchanged. No constant is made opaque, so acceptance does not narrow on the real environment. Elsewhere V2 is a lazy extra arm, so the old arms are unaffected.
+- **Model and S2 under K.**
+  - Σ′ is Σ with each replaced container kn swapped for tg in place (kn removed, ρ kn = tg).
+  - Every constant and every other block is identical, so the S1 alias lemma `interp gΣ t = interp g′ (ρ t)` is the identity outside kn.
+  - S2 has to type ρB over Σ′rest only for blocks B that nest through a replaced container. On the real environment that is only `typing`, which uses `convSpec0` only in type position.
+
+### (F2) S2(b) transport: not provable as planned [V on the facts, I on the impossibility]
+The run 74 S2(b) assumed "terms without `tConstruct`/`tCase`/`tProj` of renamed names never trigger ι of renamed inductives". That holds for the *statement*, not for the *derivation*:
+- Conversion in this fork is the typed `convSpec0` judgment, with `conv_Trans` through an arbitrary middle term (`PCUICCumulativitySpec.v:1127`), plus `conv_iota_*`, `conv_η_record`, `conv_Construct`, and so on.
+- A source derivation of ρB's components may pass through constructors of kn. After renaming, those steps have no counterpart in Σ′, where the constructors of tg have different types.
+- Excluding such derivations needs confluence (CR) or strengthening. Neither exists in `pcuic/theories` (no confluence, parallel-reduction or strengthening file) [V by search].
+- Splitting at the fields does not help either. A kn-headed field `x : kn args` sits in the context of the later fields and of the conclusion, and changing its type to `tg args` without strengthening needs a substitution `x := from y` by an iso term.
+
+Routes, each needing a decision:
+- **(R1) Iso-first.** Build S5's `from_kn : tg args → kn args` as typed terms in Σ′ (kn kept next to tg in an auxiliary environment). Transport each component of B by the substitution lemma `x := from_kn y`, under the decidable restriction "the kn-headed field variables do not occur later". For `type_Conv` this has to be checked on the real block.
+  - Cost: generic iso terms with guard plus typing in the fork, then the substitution lemma for fully annotated syntax. [I] 3–4 runs.
+- **(R2) Re-check.** Obtain `on_inductive` of ρB over Σ′rest from a sound decidable checker instead of by transport.
+  - Existing sound inferrers (`mvp_infer`, `mvp_infer_l`, `mvp_infer_x`, exact syntactic type match) cover only fragments.
+  - An `on_inductive` builder from boolean checks exists only for compiled targets (`nested_mvp_body_check_of`).
+  - The verified untyped checker (`UntypedSafeChecker`) might serve, but [I] it may need a normalization hypothesis. That would be a new model hypothesis, so STOP-class.
+- **(R3) Change the compile lemma.** Make `mvp_compiled_target_environment_gen` take the source typing over an auxiliary Σ″ with `rename_agree` (kn renamed but not compiled). Then the transport is the existing `typing_rename_inductives`, without restriction. But the target must still be checked over Σ′, where the container bodies are compiled. Every use of `onI` in `NestedMvpBodyCheck` (`mvp_original_ncc_typed`, `mvp_original_ncc_indices`, `mvp_source_body`) is over Σ0. [I] So this is the same gap, moved into the copy typing.
+
+### (F3) Born keys of the real block come from plain containers [V from run 59 records plus this run's container table]
+- The born `All` key (key 14, `primitive_typing_hyps`, field 4) and the born `ctx_inst` key (key 9, `case_side_conditions`, field 7) are created when a **plain** container is copied: a field that applies another container to a parameter becomes a nested occurrence after specialization.
+- Σ′ replaces only nested blocks. On the real block, V2 therefore removes the need for repeated specialization through `convSpec0` only. The born `All` and born `ctx_inst` keys, with their β problems from run 59 (a)–(c), remain.
+- So V2 alone does not reach the goal "the gate accepts `typing`". The born line (or an equivalent β-normalising specialization) is still needed for those two keys. The run 74 plan to retire the born files is withdrawn for now.
+
+### Built (run 75) [V]
+`theories/NestedMvpMutualizePos.v` (stage 2a):
+- `mvp_true_pc` (every constructor positive, evidence `unit`), with `mvp_true_pc_stable : PositivityStable` and `mvp_true_pc_accepts : accepts_production_positivity`.
+- `mvp_on_inductive_true_pc`: any `on_inductive` gives the permissive one, via `on_global_decl_criterion_transfer`.
+- `mvp_mutualize_wf_nested_tp`: the run 74 nested step at `pc := mvp_true_pc`. Its typing premise no longer carries positivity, and its conclusion is production-positive `wf` plus the target's `on_inductive`.
+
+### Run 75 record
+- **Commits:** `db34da412` (stage 2a code and project list); the docs commit follows.
+- **Timings** (`rocq c` alone, load average 0.1–1.0): `NestedMvpMutualizePos` 4.00 s / 3.93 s. Control `NestedMvpCompile` 13.37 s (13.20 s in run 74, +1.3%). No existing `.v` file changed. The gate is untouched.
+- **PA:** `<scratch>/r75/verify/pa.sh` printed `PA_IDENTICAL`.
+- **Next (after the decisions):**
+  1. If design K and R1 are chosen:
+     - (a) Implement K in `mvp_mutualize` as a new function, `mvp_mutualize_k` (container set as input, constants kept). Leave the run 74 function unchanged.
+     - (b) Prove R_K → `rename_agree` outside kn.
+     - (c) Build the generic iso `from` terms (S5 moved before S2).
+     - (d) Substitution-based field transport for B.
+     - (e) Check R_K and the field restriction on the real `typing` block.
+  2. Independently: born `All`/`ctx_inst` (F3).
+- **Estimate:** K + R1 4–6 runs; then S1 and S3 as in the run 74 plan (3 runs); F3 3–5 runs (run 59 estimate).
+
 **RESUME HERE (run 74, 2026-11-18: V2 stage 1 built and committed: `NestedMvpMutualize.v`, `NestedMvpMutualizeWf.v`, `NestedMvpMutualizeTests.v`. The gate is unchanged and PA is identical. Next: stage 2, typing transport of the renamed source block onto Σ′rest (section "V2 staged plan (run 74)", §S2).)**
 
 ## V2 staged plan (run 74)
