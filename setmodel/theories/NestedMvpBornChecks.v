@@ -428,6 +428,61 @@ Fixpoint mvp_born_fields_okb (q : nat) (F : context) : bool :=
     end && mvp_born_fields_okb (S q) F
   end.
 
+(** ** Run 64: the born lead and the born reduct checks
+
+    Coordinator decision (a): a born field may sit in the source lead
+    ([mvp_slead]).  The generic field induction ([copy_fields_typed_gb])
+    needs every born field at or after its lead, and no β-field after a
+    born field.  The born block therefore uses the SHORTENED lead
+    [min g gb], where [g] is the source lead and [gb := mvp_born_first 0 Tc]
+    the position of the first born field.  [mvp_born_leadb] checks:
+    - no β-field after the first born field (always);
+    - when [gb < g]: the lead checks of the container at [gb] (or the
+      container is index-free), and the late-field check on every
+      non-born fixed non-β field after [gb], at the late lead
+      [min (mvp_slead true ..) gb].
+    When [g <= gb] the shortened lead is the source lead and the existing
+    checks apply.  Decidable; restricts only the born acceptance. *)
+Fixpoint mvp_born_first (q : nat) (F : context) : nat :=
+  match F with
+  | [] => 0
+  | d :: F =>
+    match mvp_born_at Σ target md T C cmd k kc Tc q d.(decl_type) with
+    | Some _ => 0
+    | None => S (mvp_born_first (S q) F)
+    end
+  end.
+
+Definition mvp_born_betaf (i : nat) (d : context_decl) : bool :=
+  isSome (mvp_beta target (subst (List.rev k.2) i (subst_instance k.1.2 d.(decl_type)))).
+
+Definition mvp_born_leadb (bc : one_inductive_body) (c : constructor_body) : bool :=
+  let gb := mvp_born_first 0 Tc in
+  let g := mvp_slead target mvp_ssw k 0 Tc in
+  let g1 := Nat.min (mvp_slead target true k 0 Tc) gb in
+  alli (fun i d => (i <=? gb) || negb (mvp_born_betaf i d)) 0 Tc &&
+  (if g <=? gb then true else
+   (mvp_cmd_index_freeb cmd || mvp_lead_ctorb_at_g (mvp_lead_cvic (mvp_copy_cvy Σ) Σ) C cmd gb bc c) &&
+   alli (fun i d => (i <=? gb) || negb (no_ind_occ C d.(decl_type)) || mvp_born_betaf i d ||
+      isSome (mvp_born_at Σ target md T C cmd k kc Tc i d.(decl_type)) ||
+      mvp_copy_late_fieldb Σ cmd i d || mvp_copy_late_field1b Σ cmd (List.rev (firstn g1 Tc)) g1 i d) 0 Tc).
+
+(** Coordinator decision (b): on a fixed field that is not born, the born
+    reduct ([mvp_born_red], which reads the certificates) is the plain
+    reduct [mvp_beta_or_b] that the generic copy field reads.  Checked on
+    the new keys of the table (an old key reads the old field).
+    Decidable; restricts only the born acceptance. *)
+Definition mvp_born_redb (q : nat) (d : context_decl) : bool :=
+  match classify q d.(decl_type) with
+  | mk_fixed =>
+    match mvp_born_at Σ target md T C cmd k kc Tc q d.(decl_type) with
+    | Some _ => true
+    | None => mvp_born_red Σ target k q d.(decl_type) ==
+              mvp_beta_or_b target mvp_ssw (subst (List.rev k.2) q (subst_instance k.1.2 d.(decl_type)))
+    end
+  | _ => true
+  end.
+
 Lemma mvp_rec_fields_okb_b_of q F : mvp_rec_fields_okb C cmd q F -> mvp_rec_fields_okb_b q F.
 Proof.
   induction F as [|d F IH] in q |- *; [done|]. cbn.
@@ -505,9 +560,21 @@ Definition mvp_born_allb (T : mvp_btab) : bool :=
         b.(ind_ctors)) cmd.(ind_bodies)
     | None => true end) (mvp_bkeys T).
 
+(** Run 64: the born lead check on every constructor of every key of the
+    table, and the born reduct check on the new keys. *)
+Definition mvp_born_ctorsb (keys : list mvp_key) (T : mvp_btab) : bool :=
+  forallb (fun k => match mvp_container Σ k with
+    | Some cmd => let kc := mvp_bcaps T k in forallb (fun b => forallb (fun c =>
+        let Tc := List.rev c.(cstr_args) in
+        mvp_born_leadb T k.1.1 cmd k kc Tc b c &&
+        (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb T k.1.1 cmd k kc Tc) 0 Tc))
+        b.(ind_ctors)) cmd.(ind_bodies)
+    | None => true end) (mvp_bkeys T).
+
 Definition mvp_born_okb_bsh (b : mvp_bshared) : bool :=
   if mvp_born_closedb Σ target md b.(bsh_T) then
   if mvp_born_allb b.(bsh_T) then
-  if mvp_copies_validb_bsh b then mvp_copy_capb_bsh b else false else false else false.
+  if mvp_born_ctorsb b.(bsh_sh).(msh_keys) b.(bsh_T) then
+  if mvp_copies_validb_bsh b then mvp_copy_capb_bsh b else false else false else false else false.
 
 End BornChecks.

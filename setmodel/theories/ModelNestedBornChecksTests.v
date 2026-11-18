@@ -16,7 +16,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
   NestedMutualDeclarationsTests NestedMutualBoxTests NestedMvpIContainer NestedMvpCompile NestedMvpTarget
-  NestedRepeatedSpecializationTests NestedMvpCompileTests NestedMvpInfer NestedMvpBorn NestedMvpBornChecks ModelNestedBornTests.
+  NestedRepeatedSpecializationTests NestedMvpCompileTests NestedMvpInfer NestedMvpShare NestedMvpBorn NestedMvpBornChecks ModelNestedBornTests.
 
 Local Open Scope bs_scope.
 #[local] Instance r59_hxf : mvp_hxf := @mvp_hkcusxwnoplcitbdergyaf_on config.prop_checker_flags.
@@ -52,3 +52,15 @@ Example r59_rose_old_refused :
    | Some cmd => mvp_ctors_allb cmd (mvp_rec_fields_okb (hd (todo "") (mvp_keys r56_E1 nm_source nmb_target nrs_tree_block)).1.1 cmd 0)
    | None => true end) = false.
 Proof. vm_cast_no_check (@eq_refl _ false). Qed.
+
+(** Run 64: the born lead / born reduct conjunct [mvp_born_ctorsb]
+    (decisions (a) and (b)) on the same six blocks.  It changes no verdict
+    of [mvp_born_okb_bsh] above: it holds on the three accepted blocks. *)
+Definition r64_expected := [true; true; true; true; true; true].
+
+Example r64_born_ctors :
+  map (fun x => let b := mvp_bshare x.1 nm_source nmb_target x.2 in
+                mvp_born_ctorsb x.1 nmb_target x.2 b.(bsh_sh).(msh_keys) b.(bsh_T))
+    [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
+     (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r64_expected.
+Proof. vm_cast_no_check (@eq_refl _ r64_expected). Qed.
