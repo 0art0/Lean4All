@@ -1,3 +1,35 @@
+**RESUME HERE (run 79, 2026-11-18). OBL-C STOPPED: `arity_relevant`, the only real constant between the replaced block and the last kept block, has a `tFix` body (with a `tCase` inside), and `mvp_infer_cv` has no tFix/tCase/tLetIn rule. So `mvp_k_constb` was not built. `type_Case`: a fix exists that makes 19/19 constructors pass, but it changes a real binder domain, not an annotation. It lives in a separate untrusted file (`NestedMvpElabD.v`), and the original elaborator, its pin lemmas and the gate are unchanged. Two decisions are needed (below). No cheap sound lift oracle exists on the real env. S3 not started. PA byte-identical. No earlier `.v` file edited.**
+
+## Run 79
+
+Tags: [V] = checked by Rocq this run; [I] = inferred. Probes: `<scratch>/r79/p/Q1.v` … `Q10.v` (`<scratch>` = `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad`).
+
+### OBL-C (item 1): STOP
+- [V] Q1: the head of `el_rest_b` is the ConstantDecl `PCUICAst.arity_relevant`. Its `cst_body` is a `tFix`, and the fix body contains a `tCase`. `mvp_infer_cv` (NestedMvpConv.v:680) only covers tRel/tSort/tProd/tLambda/tApp/tConst/tInd/tConstruct/tUp/tUpA, so the existing inference cannot type the body. By the decision, I stopped here: no `mvp_k_constb`.
+- Options, each needing a decision:
+  - (a) tFix and tCase rules in the annotated inference, with soundness. tFix needs the guard (`structural_guard_checker_correct`, or the gate's `GuardChecker` instance), `wf_fixpoint` and typing of the mfix bodies in the extended context. tCase needs `wf_predicate`, `ctx_inst` of the parameters, the predicate context and per-branch typing (`wf_branches`, `case_branch_typing`). Large: likely 3+ runs, and cv must also convert the case return types.
+  - (b) A declaration-strengthening lemma (the derivation of `arity_relevant` over Σ′ obtained from the one over the source). By run 78's analysis this needs the derivation to avoid the removed block. That is false in general but true for `arity_relevant`, which only mentions `term`/`bool`.
+  - (c) Typing only the type of `arity_relevant` with `mvp_k_tyb` and treating the body by (b) restricted to "the body mentions no removed kername" (a decidable syntactic check). That is still a strengthening lemma, but syntactic: a `typing` derivation whose term and type avoid kn can be transported to an env without kn only if every lookup the derivation does avoids kn, and conversion steps may unfold through it. Needs a "fresh-name" strengthening theorem for PCUIC typing; probably 1–2 runs if PCUIC has `weakening_env`-converse pieces (it does not have strengthening in general).
+
+### type_Case (item 2)
+- [V] Q2–Q5: the argument that fails is constructor 9's arg `nth 1` (innermost-first), of type `case_branch_typing … (λ Σ (Γ : context) t T. typing Σ Γ t T) …`. The parameter of `case_branch_typing` (PCUICCumulativitySpec) has domain `list (context_decl (Up t) (Up term))` in a real Prod-domain slot, both in `el_rest` and in `el_rest_b`. The source lambda's domain is `context` (`PCUICEnvironment.context`, whose body over `el_rest_b` is exactly that list). Both are real slots, so this is not an annotation mismatch, and cv has no delta under a product.
+- Folding the codomain annotation alone does not help: the lambda's type `Π global_env_ext (Π context …)` still mismatches the telescope.
+- Fix: `theories/NestedMvpElabD.v` (new, untrusted). `mvp_elabd_coerce` is `mvp_elab_coerce` plus one lambda case: when the expected domain `A'` is `mvp_elabd_hd A` (the head delta reduct of the lambda's domain), the lambda takes `A'`. The rest (`mvp_elabd_tm` … `mvp_elabd_block`) is a copy calling it, with `mvp_elabd_hd` moved before the coercion.
+- [V] With the variant, all 19/19 constructors pass `mvp_k_ctorb` with the permissive oracle (Q7, test `eld_typing_ctors` in `NestedMvpElabDTests.v`). On the toy blocks the variant equals the original (`eld_toys`). The block differs from the original by the pin (`mvp_pin_blockb … = false`).
+- Why it is a separate file: the change rewrites a binder domain up to delta, which `mvp_pin_erase` keeps. Putting it into `NestedMvpElab.v` would falsify `mvp_elab_coerce_pin`/`mvp_elab_tm_pin`/`mvp_elab_env_b_pinb` (public statements) and change the live gate's elaborated env. **Decision needed (D79-1):** is "same program up to delta in binder domains" acceptable for Σ′? If so, the S3 relation between Σ′ and the source must say so (a pin modulo head-delta of binder domains, or a conversion-based relation), and the downstream lemma using Σ′ must not rely on the annotation-only pin. Otherwise the alternative is a checker change: cv with Prod congruence plus head delta in domains (excluded by this run's decision).
+- Sound oracle: [V] `mvp_orc_memo (global_constraints typing_environment) …` is not cheap. ϕ has 4991 constraints. Preparing the universe state (`prepare_universe_state`, run by the first query) did not finish in about 280 s (Q8, timeout). Restricting ϕ to constraints over levels reachable from the 471 candidate pairs keeps 4961–4991 constraints (Q10), so no gain.
+- [V] `mvp_orc_memo UnivConstraintSet.empty pairs []` is sound for any ϕ (`mvp_up_memo_sound` + `mvp_up_sound_sub`), but it accepts only 12/471 pairs, and constructors pass 1/19 (only ctor 1) (Q9).
+- So the 19/19 above is under `upb := true` only. A real oracle needs either a faster universe checker on 5k constraints or per-pair certificates (untrusted paths checked by a cheap, sound path checker). Not available today.
+
+### Item 3 (S3 staged fold): not started
+It depends on D79-1 (which Σ′ relation) and on OBL-C (the constant between the blocks). Defining it now would fix choices that are still open.
+
+### Timings (uptime load 1.6)
+Control NestedMvpCompile 13.35 s (13.17 in run 78). New files: NestedMvpElabD 3.40 s, NestedMvpElabDTests 26.76 s (most of it is the real-block check, ~16 s). No existing file changed, so gate files are untouched (not re-timed).
+
+### Resume point
+Wait for D79-1 and for the OBL-C option (a/b/c). With (c) plus D79-1 accepted: one run for the fresh-name strengthening for `arity_relevant` and one run for S3 (fold, Σ′, ρ, model). The sound-oracle question is independent (a universe-checker performance item).
+
 **RESUME HERE (run 78, 2026-11-18). R1′ / D77-2 done for OBL-B: the sound checker `mvp_k_keptb` is built and proved sound, and it is composed into wf of Σ′ for a kept block (`mvp_k_wf_kept_chk`). Toys pass, and refused neighbours are refused. Real block over the real Σ′: 18 of 19 constructors are accepted; `type_Case` (constructor 9) is refused because of a conversion gap in cv. OBL-C is still open and needs a decision (below). S3 is not started. Gate unchanged. PA byte-identical. No earlier file edited; only `_RocqProject.in` gained 3 lines.**
 
 ## Run 78
