@@ -1,3 +1,50 @@
+**RESUME HERE (run 80, 2026-11-18). D79-1 done: conversion extended with δ inside product domains (typed-conversion soundness); the real `typing` block now passes 19/19 constructors. OBL-C solved by the INSERTION LAYOUT Σ′ = [ρ typing; arity_relevant; convSpec0; tg; Σ1] (user-approved): wf is built per step (new file `NestedMvpMutualizeKK.v`), condition R_K (`mvp_k_condb`) dropped for wf. The model of convSpec0 in Σ′ is NOT built (design + estimate below). PA byte-identical; no existing `.v` file edited; gate unchanged.**
+
+## Run 80
+
+Tags: [V] = checked by Rocq this run; [I] = inferred. `<scratch>` = `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad`. Probes `<scratch>/r80/p/P1.v` (K layout, extended cv), `P2.v` (KK layout, full renaming), `P3.v` (KK layout, final conditional renaming + condition).
+
+### D79-1: δ in product domains (new `theories/NestedMvpConvP.v`) [V]
+- `mvp_pcv lk oki dcv T Γ s B` (Fixpoint on T): `tProd na s1 s2 A C` vs `tProd na' s1' s2' A' C'` with equal relevance/sorts, `s = sort_of_product s1 s2`, `relevance_of_sort s1 = relevance na`, `mvp_check_app Γ A (tSort s1)`; domain: equal, or `dcv`, or recursive; codomain: equal (and checked at `tSort s2`), or `dcv`, or recursive. Everything else false.
+- `mvp_pcv_conv_sound`: given `mvp_cv_conv_sound Σ dcv`, gives `convSpec0 typing Σ Γ T B (tSort s)` (via `conv_Prod`), i.e. the typed-conversion form, not only the weak one.
+- `mvp_cv_pc lk oki decls := mvp_cv_cong decls || mvp_pcv (mvp_cv_cong decls)`; `mvp_cv_pc_conv_sound` (typed-conversion form), `mvp_cv_pc_sound` (weak form).
+- Only Prod is needed: the lambda mismatch is in the lambda's codomain annotation (a Prod); no Lambda congruence was added.
+- `theories/NestedMvpMutualizeKKeptP.v`: `mvp_k_cvp := mvp_k_cv || mvp_cv_pc mvp_poly_inst`, `mvp_k_cvp_sound`, `mvp_k_keptb_stdp`, `mvp_k_wf_kept_chkp` (same statement as `mvp_k_wf_kept_chk`, with `keptb_stdp`).
+- Real env (permissive oracle `orc_all`, as in r78/r79): `mvp_k_bodyb` true, constructors `[1×19]` (ctor 9 `type_Case` now passes), both in the K layout (P1) and the KK layout (P2, P3). The program text is unchanged; `NestedMvpElabD.v` is not used.
+
+### OBL-C: the insertion layout (new `theories/NestedMvpMutualizeKK.v`)
+- Translation [V]: `mvp_kk_ren ρ kn md := if mvp_k_nestsb (map fst ρ) kn md then mvp_rename_mib (mvp_rho ρ) md else md`. In `mvp_kk_step`, a replaced block gives `(kn, ren md) :: (tg, mvp_compile d' kn tg (ren md)) :: d'` with ρ += (kn,tg); a kept block gives `(kn, ren md) :: d'`. `mvp_mutualize_kk` keeps constants verbatim. Only blocks that use a replaced name as a container are renamed; every other declaration is verbatim.
+- Real env [V] (P3): Σ′ top = [typing(renamed); arity_relevant; convSpec0; tg; up_shape…], 960 = 959+1 declarations, ρ = [convSpec0↦tg].
+- wf, per step [V], at the pcuic positivity criterion, carrying `extends Σsrc Σ′`:
+  - `mvp_kk_wf_const` (OBL-C): a constant is the source one by plain weakening (`weakening_on_global_decl`, fresh name). This covers `arity_relevant` with no inference rule for tFix/tCase.
+  - `mvp_kk_wf_kept_fixed`: a non-nesting kept block, by weakening.
+  - `mvp_kk_wf_repl`: `tg` by `mvp_compiled_target_environment_gen` (its `on_inductive` premise is the source one, weakened), then the source block kn above it by weakening. Returns wf(tg::d') × wf Σ′ × extends × the target facts.
+  - `mvp_kk_wf_kept_chk`: the newest block, renamed, re-checked by `mvp_k_keptb_stdp`; result at `mvp_true_pc` (as in K).
+  - Helpers: `mvp_kk_wf_weaken(_ext)`, `mvp_kk_ext_cons_fresh/_same/_refl`.
+- Condition (coordinator request: drop R_K) [V]:
+  - `mvp_k_condb` (R_K: no constant mentions a replaced block; blocks only as a type) is NOT used by any KK lemma, because kn stays in Σ′.
+  - Kept: `mvp_kk_lastb cs decls` = no block below the top uses a replaced name as a container (`mvp_kk_plainb`). It is decidable. It is needed because a renamed block is re-checked, which gives wf only at `mvp_true_pc`, and weakening steps above it need pcuic wf.
+  - `mvp_kk_plain_of_lastb` gives the `nestsb = false` premise of every step below the top.
+  - Real env: `mvp_kk_lastb = true`; `typing` nests convSpec0 (so it is renamed).
+- Model (NOT built) [I]: for convSpec0 in Σ′ use `env_model_cons_ind` with rest := tg::Σ1, g := gT = `block_step g1 tg mt` (from `nested_target_step_cap_gen`, already used by `mvp_k_model_repl`), g' := `nested_tau_step_at gT gT kn tg mt caps nb`, which agrees with gT off kn.
+  - Needed: `new_ind_model (kn::tg::Σ1) g' kn`, transported from `tau_new_ind_model` (ModelNestedTauNewIndG, over kn::Σ1 with gs = `nested_tau_step_at g1 gT …`). The two genvs agree except at tg, which kn does not mention, and the env differs by the fresh tg.
+  - This is a new transport lemma (fresh-name insertion + agreement off tg; 19 fields of `new_ind_model`, closedness via `declared_name`). No such generic lemma exists. Estimate: 1-2 runs.
+  - Constants: `G.realized_cons_const` over Σ′ (unchanged terms, kn modelled by τ, no alias needed).
+  - Top renamed block: τ step over tg as in K (`mvp_k_model_kept`).
+  - The alias equality interp g′ (ρ t) = interp gΣ t is only needed for the renamed block. If its proof needs "replaced names only under tInd", the decidable restriction is `mvp_k_decl_okb R` on the top block only; that holds on the real env (`r76_real_cond`). Not added now.
+- Connection to the public theorem about Σ [I]: Σ′ ⊇ Σ by `extends` except the renamed top. The source interpretation is g′ restricted to Σ's names, with typing read through ρ (same S1 alias as K). Removing tg from the model is the projection noted in V1 (never built). No public statement changes.
+
+### Timings (uptime load ~0.4-1.0)
+New files: NestedMvpConvP 3.4 s, NestedMvpMutualizeKKeptP 4.0 s, NestedMvpMutualizeKK 4.4 s. Control NestedMvpCompile 13.41 s. No existing `.v` edited (only `_RocqProject.in`).
+
+### Verification
+PA10 byte-identical to r30 (`<scratch>/r80/verify/pa.sh`). `Print Assumptions` of `mvp_cv_pc_conv_sound`, `mvp_kk_wf_repl`, `mvp_kk_wf_kept_chk`, `mvp_kk_wf_const`: primitive-type axioms only. No Admitted/Axiom/Parameter.
+
+### Next (run 81)
+1. Model of the insertion layout: transport lemma `new_ind_model` across fresh-tg insertion + `mvp_kk_model_repl` (convSpec0 from tg), `mvp_kk_model_const`, `mvp_kk_model_kept` (top). Estimate 1-2 runs.
+2. Assemble the per-step lemmas into a whole-env statement for Σ′ (recursive check boolean for the replaced steps' 11 checks).
+3. A sound universe oracle on the real env is out of scope (4991 constraints).
+
 **RESUME HERE (run 79, 2026-11-18). OBL-C STOPPED: `arity_relevant`, the only real constant between the replaced block and the last kept block, has a `tFix` body (with a `tCase` inside), and `mvp_infer_cv` has no tFix/tCase/tLetIn rule. So `mvp_k_constb` was not built. `type_Case`: a fix exists that makes 19/19 constructors pass, but it changes a real binder domain, not an annotation. It lives in a separate untrusted file (`NestedMvpElabD.v`), and the original elaborator, its pin lemmas and the gate are unchanged. Two decisions are needed (below). No cheap sound lift oracle exists on the real env. S3 not started. PA byte-identical. No earlier `.v` file edited.**
 
 ## Run 79
