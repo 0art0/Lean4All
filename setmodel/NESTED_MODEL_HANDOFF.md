@@ -1,3 +1,64 @@
+**RESUME HERE (run 62, 2026-11-18: decision F stage 3, step 2 PARTIAL. Built and proved: the born index-instance check (`mvp_born_ixb`) and its soundness, typing of copy references on the generic block (`copy_ref_typed_g`), closed-table born-field lemmas, born copy lookup on `mvp_copies_T` (`mvp_block_T_body`), and the born-field reference typing lemma (`born_field_ref_typed`, new file `NestedMvpBornTyping.v`). NOT built: the capture typing link, the third `hrec` case, born-key copy fields. τ and gate not started. No switch, no freeze, no arm pair; the gate reads nothing new.)**
+
+Branch `setmodel-m6`, HEAD before this run `6c5de0b49`. Commits:
+- `5a61f3ffa`: the born index-instance check and its soundness (BornChecks).
+- `0058be0a2`: `copy_ref_typed_g` (CtorTyping) and the closed-table lemmas (BornChecks).
+- `d5cf30896`: born copy lookup (Born) and `NestedMvpBornTyping.v`.
+- `1fabf3590`: `_RocqProject.in` registers the new file. `_RocqProject` is git-ignored and was edited locally too.
+- A final commit holds this block and the README line.
+
+No `Admitted`/`Axiom`/new `Parameter`/fuel. `Print Assumptions` byte-identical (`<scratch>/r62/verify/pa.sh`: `PA_IDENTICAL`). Full build green.
+
+#### Decision taken: the born index-instance check (coordinator, within the approved scope)
+- `mvp_born_ixb r` (NestedMvpBornChecks.v) holds iff `r = Some (_, ind', _, _)`, `mvp_bcontainer Σ ind' = Some (_, b)` and `is_nil b.ind_indices`. In words: the born container has no indices.
+- `mvp_rec_fields_okb_b` now uses `mvp_born_ixb (mvp_born_at ..)` in place of `isSome (mvp_born_at ..)`. This narrows only the new born acceptance (`mvp_born_okb_bsh`, which no gate reads). The old gate is unchanged. `mvp_rec_fields_okb_b_of` (superset of the old check) still holds.
+- Why the degenerate form, and not a `mvp_lead_instb_g`-style check. A container-side lead check types the index arguments against the container's unnormalised index telescope. The born copy's telescope is that telescope instantiated at the normalised uniform arguments, which are copy references in Σt. The two are not convertible, so a source-side instance check does not transfer.
+  - A general check needs one of: (a) index arguments that are variables, checked by `mvp_rel_inst_check_at` in the copy context; or (b) a source-side lead check plus independence of the index telescope from the parameters that changed.
+  - Either is a later extension, decided and documented when needed. Born `All` and `ctx_inst` of the real block have indices and stay refused, as they already were for β reasons (run 59).
+- The run 59 tests (`ModelNestedBornChecksTests.v`) are re-run and unchanged. All 6 blocks give the same verdicts: Rose/Box, Rose2 and W2 accepted, Ebad, W3 and W4 refused. No test was edited.
+
+#### What was built (run 62)
+- NestedMvpBornChecks.v:
+  - Inversions: `mvp_born_key_inv`, `mvp_born_field_inv`, `mvp_born_field_noix`, `mvp_born_at_noix`, `mvp_born_binders_length`.
+  - Fixed-point squeeze lemmas: `ext_squeeze`, `fold_left_squeeze`, `mvp_born_fields_fixed`, `mvp_born_step_fixed`.
+  - Dedup lemmas: `mvp_dedup_cons`, `mvp_dedup_length_le`, `mvp_dedup_complete`, `mvp_dedup_length_nodup`, `filter_length_lt_in`.
+  - Table lemmas: `mvp_btab_nodup_eq`, `mvp_badd_fixed`.
+  - Theorem `mvp_born_closed_field`. On a closed table (`mvp_born_closedb`), a born field of a constructor field of a key `k ∈ T` does not change the table (`T' = T`), the table has no duplicate keys, `k' ∈ T`, and the field's capture binders are exactly `mvp_bcaps T k'`.
+  - Theorem `mvp_born_closed_noix`: the same, under `mvp_born_ixb`. It adds `k'.1.1 = ind'.mind`, `mvp_container Σ k' = Some c'`, `nth_error c'.bodies ind'.ind = Some b`, `b.indices = []` and `idx = map tRel (rev cs)`, with `born_binders capty 0 (rev cs) = Some (mvp_bcaps T k')`.
+- NestedMvpBorn.v (end of `Section Born`):
+  - `mvp_copies_of_b_length`.
+  - `mvp_copies_T_nth`: the copies of `k ∈ bkeys T` sit at `mvp_base_in (bkeys T) k + b`.
+  - `mvp_block_T_body`: the `hcpb` hypothesis of CtorTyping `Section Copy` for `cps := mvp_copies_T ik keys T`, at `base := mvp_base_in (bkeys T) k` and captures `mvp_bcaps T k`.
+- NestedMvpCtorTyping.v (`Section Copy`, right after the `base vc hvc hcpb` Context): `copy_ref_typed_g Ξ b0 bc args idx`.
+  - It types `tInd (mkInd target (#|md|+(base+b0))) uabs (params_at #|params| #|Ξ| ++ args ++ idx)` at `mvp_cap_sort caps ui cmd bc.sort@[ui]`.
+  - Premises: `copy_ix_wb`, `wf_sort`, `wf_local`, `All2` typing of `args` against `caps`, and `ctx_inst` of `idx` against `rev (mvp_key_indices k bc)`.
+  - It is the `orig_occ_typed_g` pattern with the arguments abstracted.
+- New file `NestedMvpBornTyping.v` (after BornChecks; `Section BornTyping` restates the Env context at `cps := mvp_copies_T D target md ik keys T`):
+  - `born_copy_ref_typed`: `copy_ref_typed_g` at a table key `k'` with `kc := mvp_bcaps T k'`, `hcpb` from `mvp_block_T_body`, and `idx = []` (no indices).
+  - `born_field_ref_typed` (Type-valued, so it takes the `mvp_born_closed_noix` facts as premises). The target of the born field view `nfv_container ind' k'.1.2 k'.2 (params_at #|params| #|Ξ|) (map tRel (rev cs)) (base_in k' + ind'.ind)` has type `tSort (mvp_cap_sort (bcaps T k') k'.1.2 cmd' bc'.sort@[k'.1.2])`.
+  - Premises: the per-key copy hypotheses of `k'` (`hcons`, `hargs` for `mvp_args_capb .. (bcaps T k') k' cmd'`, `copy_ix_wb`, `wf_sort`), `wf_local`, and the capture typing `All2 (map tRel (rev cs)) (bcaps T k')`.
+
+#### Open points found (decisions needed before step 3)
+1. **Born sort check.** The constructor's field sort for a born field is the `mk_fixed` sort (`decl_sort@[ui]`, or the S2 source sort from `mvp_copy_sort_sh`). The born reference is typed at `mvp_cap_sort (bcaps T k') u' cmd' bc'.sort@[u']`. The `hrec` born case needs a resort relation between the two, like `copy_key_sort_rel` for mk_rec. The proposal is a decidable check `mvp_born_sortb` (equality or `leq` of the two sorts) conjoined with `mvp_born_ixb`. It narrows only new born acceptance and needs a coordinator decision.
+2. **Captured earlier fields that mention `C`.** For `i < q`, `mvp_born_capty` accepts an earlier `mk_fixed` field whose born reduct is target-free, and that reduct may still mention the container `C`. Such an earlier field is itself a born field: in `copy_fields_typed` the fixed branch is exactly `no_ind_occ C`, and the other `mk_fixed` fields are the born case. Its copy in `Ξc` is then a born reference, not convertible to the captured binder type.
+   - Capture typing therefore needs the decidable restriction "captured earlier fields satisfy `no_ind_occ C`" (in `mvp_born_capty`, or a separate check). It narrows only new born acceptance and needs a decision.
+   - Otherwise, captures of born fields need the born binder type to be the born reference, which changes the design.
+3. **`hargs` at `k'` versus the checks.** `born_field_ref_typed` needs `mvp_args_capb ue D target md kn (bcaps T k') k' cmd'`, whose `mt` is the `mvp_compile` variant. `mvp_born_okb_bsh` checks `mvp_args_capb_mt .. (bsh_mt) ..` at the born block. Linking the two is a τ/gate-run item (a superset or `_mt` version of the `Section Copy` hypothesis).
+
+#### Exact resume point
+1. Decide points 1 and 2 above, then add the checks next to `mvp_born_ixb` (in `mvp_rec_fields_okb_b`) and re-run `ModelNestedBornChecksTests.v`.
+2. Capture typing. For each `i ∈ cs`, prove `tRel i : nb_type` of the matching `bcaps T k'` binder in `md.params ,,, (Ξc ++ Γc)`:
+   - `i ≥ q`: a capture of `k` in `Γc`, lowered. Needs `lift`/`mvp_lower` algebra; the binder came from `kc` with `noccur_between 0 ..`.
+   - `i < q`: an earlier field in `Ξc`, whose type is the target of `mvp_copy_field_g` = `vc (view_of_term (mvp_beta_or_b X))`. Link it with `mvp_lower (mvp_born_red ..) = mvp_lower (mvp_fix_red_b ..)`: when no cert entry, use `mvp_fix_red_b_noentry` (equal); otherwise `copy_field_conv`/`nfv_conv`. Then lift/lower round trip with `noccur_between`.
+   - Then `mvp_born_binders` lifting (`mvp_born_binders cty p l` lifts by `p`) against `All2` positions (rev order).
+3. Third `hrec` case in `copy_fields_typed` (CtorTyping line ~4268): a born field with `born_field_ref_typed` + `lift_typing_resort` (point 1). Extend `hinv3`/`beta_fdl` past a born field: the born field's `beta_fdom` is `tRel 0`, as for mk_rec, since it mentions `C`.
+4. Born-key copy fields (`mvp_copy_field_K`: `mvp_born_red` + `mvp_view_ccK`) versus `mvp_copy_field_g` (`mvp_beta_or_b`). Either make the generic field parametric in the reduction, or bridge with `nfv_conv`.
+5. τ lemmas, then gate (22nd switch `mvp_bkx`, still free).
+- Pitfalls unchanged: positional `exact (lemma args…)`; Type-valued typing lemmas cannot sit under `exists` (use premises); `injection e as <- <-` keeps the left-hand names; `destruct nth_error` may pick the goal's occurrence, so name the term.
+
+#### Timings (s, `rocq c` alone, load 0.3–1.0)
+CtorTyping 28.77 (28.7–28.85), Compile 13.47 (13.7, control), NestedMvpBornChecks 12.65 (11.7: +8%, all from the new lemmas, below 10%), ModelNestedBornChecksTests 4.23 (4.2), NestedMvpBorn 5.24, NestedMvpBornTyping 4.13 (new). Cap gate probe `NZG58` 55.6 (55.4), unchanged; no gate definition changed. The h and g arms were not re-run (inferred unchanged: same definitions).
+
 **RESUME HERE (run 61, 2026-11-18: decision F stage 3, step 1 DONE: CtorTyping `Section Copy` is generic (captures `kc`, base, view `vc`, container fact `mvp_ico`, lookup `hcpb` on the generic block). Step 2 (born-field typing) designed, NOT built; τ and gate not done. No switch, no freeze, no arm pair.)**
 
 Branch `setmodel-m6`, HEAD before this run `c28908d11`. Commit `74331b406` changes only `theories/NestedMvpCtorTyping.v`. No `Admitted`/`Axiom`/new `Parameter`/fuel. `Print Assumptions` byte-identical (`<scratch>/r61/verify/pa.sh`: `PA_IDENTICAL`). Full build green (344 s, -j16).

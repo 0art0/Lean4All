@@ -66,6 +66,280 @@ Proof.
   rewrite mvp_share_origs. reflexivity.
 Qed.
 
+(** ** The born index-instance check (run 62)
+
+    A born field becomes the reference [mvp_born_ref] to the copy of its
+    key [k'], with arguments the capture variables [map tRel (rev cs)]
+    followed by the index arguments [skipn npars' r2] of the normalised
+    occurrence.  Their expected types are the index telescope of the born
+    copy, i.e. the container's indices INSTANTIATED AT THE NORMALISED
+    uniform arguments [k'.2] (copy references, target terms).  A check on
+    the container side (as [mvp_lead_instb_g] for [mk_rec] fields) types
+    the indices against the telescope instantiated at the UNnormalised
+    arguments, which is not convertible in the target environment to the
+    copy telescope (a container occurrence and the reference to its copy
+    are distinct inductives); see the run 62 RESUME block.  The decidable
+    check of run 62 is therefore the degenerate instance check: the born
+    container body has NO index ([is_nil ind_indices]); then the index
+    part of the reference is empty and the copy's index telescope is
+    empty, and only the capture arguments remain to be typed.  It restricts
+    only the new born acceptance ([mvp_born_okb_bsh], not read by any gate). *)
+Definition mvp_born_ixb (r : option (mvp_btab * inductive * mvp_key * list term)) : bool :=
+  match r with
+  | Some (_, ind', _, _) =>
+    match mvp_bcontainer Σ ind' with Some (_, b) => is_nil b.(ind_indices) | None => false end
+  | None => false
+  end.
+
+Lemma mvp_born_ixb_some r : mvp_born_ixb r -> isSome r.
+Proof. by destruct r as [[[[]]]|]. Qed.
+
+(** Inversion of a born key. *)
+Lemma mvp_born_key_inv d cty t ind' k' cs bs : mvp_born_key Σ target d cty t = Some (ind', k', cs, bs) ->
+  exists u args c b, t = tInd ind' u args /\ mvp_bcontainer Σ ind' = Some (c, b) /\
+    #|args| = c.(ind_npars) + #|b.(ind_indices)| /\ cs = mvp_occ_captures Σ d t /\
+    mvp_born_binders cty 0 (List.rev cs) = Some bs /\
+    k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)).
+Proof.
+  rewrite /mvp_born_key. destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try discriminate.
+  destruct (inductive_mind ind == target); [discriminate|].
+  destruct (mvp_bcontainer Σ ind) as [[c b]|] eqn:ec; [|discriminate].
+  destruct (mvp_icontainer c && _ && _ && _) eqn:hc; [|discriminate].
+  destruct mvp_born_binders as [bs'|] eqn:eb; [|discriminate].
+  intros [= <- <- <- <-]. move/andP: hc => [/andP [/andP [_ hl] _] _].
+  exists u, args, c, b. repeat split; try reflexivity; try assumption. exact (proj1 (Nat.eqb_eq _ _) hl).
+Qed.
+
+(** Inversion of a born field: the reference arguments are the capture
+    variables followed by the normalised index arguments. *)
+Lemma mvp_born_field_inv T d cty t T' ind' k' idx :
+  mvp_born_field Σ target md T d cty t = Some (T', ind', k', idx) ->
+  exists u args cs bs c b, t = tInd ind' u args /\
+    mvp_born_key Σ target d cty (tInd ind' u (mvp_born_norms Σ target md T d cty args).2) = Some (ind', k', cs, bs) /\
+    mvp_bcontainer Σ ind' = Some (c, b) /\
+    #|(mvp_born_norms Σ target md T d cty args).2| = c.(ind_npars) + #|b.(ind_indices)| /\
+    mvp_born_binders cty 0 (List.rev cs) = Some bs /\
+    T' = mvp_badd k' bs (mvp_born_norms Σ target md T d cty args).1 /\
+    idx = map tRel (List.rev cs) ++ skipn c.(ind_npars) (mvp_born_norms Σ target md T d cty args).2.
+Proof.
+  rewrite /mvp_born_field. destruct no_ind_occ; [discriminate|].
+  destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try discriminate.
+  destruct (inductive_mind ind == target); [discriminate|].
+  destruct mvp_born_key as [[[[ind0 k0] cs] bs]|] eqn:ek; [|discriminate].
+  destruct (mvp_bcontainer Σ ind0) as [[c b0]|] eqn:ec; [|discriminate].
+  intros [= <- <- <- <-].
+  destruct (mvp_born_key_inv _ _ _ _ _ _ _ ek) as (u' & args' & c' & b & [= <- <- <-] & ec' & hl & _ & hb & _).
+  rewrite ec in ec'. injection ec' as <- <-.
+  exists u, args, cs, bs, c, b0. repeat split; try reflexivity; assumption.
+Qed.
+
+Lemma mvp_born_binders_length cty l : forall p bs, mvp_born_binders cty p l = Some bs -> #|bs| = #|l|.
+Proof.
+  induction l as [|i l IH]; intros p bs; cbn; [by intros [= <-]|].
+  destruct (cty i); [|discriminate]. destruct mvp_born_binders as [bs'|] eqn:e; [|discriminate].
+  intros [= <-]. cbn. f_equal. exact (IH _ _ e).
+Qed.
+
+(** Soundness of the index-instance check: the born container body has no
+    index, the reference arguments are exactly the capture variables, one
+    per binder of the born telescope, and the copy's index telescope is
+    empty. *)
+Lemma mvp_born_field_noix T d cty t T' ind' k' idx :
+  mvp_born_field Σ target md T d cty t = Some (T', ind', k', idx) ->
+  mvp_born_ixb (Some (T', ind', k', idx)) ->
+  exists cs bs c b, mvp_bcontainer Σ ind' = Some (c, b) /\ b.(ind_indices) = [] /\
+    mvp_copy_indices k' b = [] /\ idx = map tRel (List.rev cs) /\
+    mvp_born_binders cty 0 (List.rev cs) = Some bs /\ #|bs| = #|cs| /\ T' = mvp_badd k' bs (mvp_born_norms Σ target md T d cty (match t with tInd _ _ args => args | _ => [] end)).1.
+Proof.
+  intros h. destruct (mvp_born_field_inv _ _ _ _ _ _ _ _ h) as (u & args & cs & bs & c & b & -> & ek & ec & hl & hb & eT & ei).
+  intros hi. have hn : is_nil b.(ind_indices) by move: hi; rewrite /mvp_born_ixb ec.
+  destruct (ind_indices b) eqn:eb; [|discriminate].
+  exists cs, bs, c, b. split; [exact ec|split; [exact eb|split; [by rewrite /mvp_copy_indices eb|]]].
+  split; [rewrite ei skipn_all2; [cbn in hl; lia|]; by rewrite app_nil_r|].
+  split; [exact hb|split; [rewrite (mvp_born_binders_length _ _ _ _ hb); apply List.length_rev|exact eT]].
+Qed.
+
+Lemma mvp_born_at_noix T C cmd k kc Tc q tc T' ind' k' idx :
+  mvp_born_at Σ target md T C cmd k kc Tc q tc = Some (T', ind', k', idx) ->
+  mvp_born_ixb (Some (T', ind', k', idx)) ->
+  mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q tc = mk_fixed /\
+  exists cs bs c b, mvp_bcontainer Σ ind' = Some (c, b) /\ b.(ind_indices) = [] /\
+    mvp_copy_indices k' b = [] /\ idx = map tRel (List.rev cs) /\
+    mvp_born_binders (mvp_born_capty Σ target k kc C cmd Tc q) 0 (List.rev cs) = Some bs /\ #|bs| = #|cs|.
+Proof.
+  rewrite /mvp_born_at. destruct mvp_classify; try discriminate. intros h hi. split; [reflexivity|].
+  destruct (mvp_born_field_noix _ _ _ _ _ _ _ _ h hi) as (cs & bs & c & b & h1 & h2 & h3 & h4 & h5 & h6 & _).
+  exists cs, bs, c, b. repeat split; assumption.
+Qed.
+
+(** ** A closed table is a fixed point of every born field (run 62)
+
+    Every table operation only appends ([mvp_*_ext]); [mvp_born_closedb]
+    says that a step over any key keeps the length.  Hence every born field
+    of a copy of a key of a closed table returns the table itself, its
+    [mvp_badd] is a no-op: the born key is already in the table, with the
+    born capture telescope as its captures ([mvp_bcaps]), and the keys are
+    pairwise distinct. *)
+Lemma app_length_same {A} (T E : list A) : #|T ++ E| = #|T| -> E = [].
+Proof. rewrite length_app. destruct E; [reflexivity|cbn; lia]. Qed.
+
+Lemma ext_squeeze {A} (T T' : list A) E E' : T' = T ++ E -> T = T' ++ E' -> T' = T.
+Proof.
+  intros e1 e2. have h : #|T| = #|T| + #|E| + #|E'| by rewrite {1}e2 e1 !length_app.
+  destruct E; [by rewrite e1 app_nil_r|cbn in h; lia].
+Qed.
+
+Lemma fold_left_squeeze {B A : Type} (f : list B -> A -> list B) (l : list A) :
+  (forall K a, exists E, f K a = K ++ E) -> forall K, #|fold_left f l K| = #|K| -> forall a, In a l -> f K a = K.
+Proof.
+  intros hf. induction l as [|a l IH]; intros K hl a' hin; [destruct hin|]. cbn in hl.
+  have [E1 e1] := hf K a. have [E2 e2] := fold_left_ext_app f l hf (f K a).
+  have hE : E1 ++ E2 = [] by apply (app_length_same K); rewrite app_assoc -e1 -e2.
+  have eK : f K a = K by apply app_eq_nil in hE; rewrite e1 (proj1 hE) app_nil_r.
+  destruct hin as [<-|hin]; [exact eK|]. rewrite eK in hl. exact (IH K hl a' hin).
+Qed.
+
+Lemma mvp_born_fields_fixed C cmd k kc Tc F : forall T q, mvp_born_fields Σ target md T C cmd k kc Tc q F = T ->
+  forall n d r, nth_error F n = Some d -> mvp_born_at Σ target md T C cmd k kc Tc (q + n) d.(decl_type) = Some r -> r.1.1.1 = T.
+Proof.
+  induction F as [|d0 F IH]; intros T q h n d r hn hr; [by destruct n|]. cbn in h.
+  set (T' := match mvp_born_at Σ target md T C cmd k kc Tc q d0.(decl_type) with Some r => r.1.1.1 | None => T end) in h.
+  have eT' : T' = T.
+  { have [E1 e1] : exists E, T' = T ++ E.
+    { rewrite /T'. destruct mvp_born_at as [r0|] eqn:e; [exact (mvp_born_at_ext Σ target md _ _ _ _ _ _ _ _ _ e)|exists []; by rewrite app_nil_r]. }
+    have [E2 e2] := mvp_born_fields_ext Σ target md C cmd k kc Tc F T' (S q). rewrite h in e2. exact (ext_squeeze _ _ _ _ e1 e2). }
+  destruct n as [|n]; cbn in hn.
+  - injection hn as <-. rewrite Nat.add_0_r in hr. move: eT'. rewrite /T' hr. done.
+  - rewrite eT' in h. apply (IH T (S q) h n d r hn). by rewrite Nat.add_succ_l -Nat.add_succ_r.
+Qed.
+
+Lemma mvp_born_step_fixed T k cmd : mvp_container Σ k = Some cmd -> #|mvp_born_step Σ target md T k| = #|T| ->
+  forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) ->
+  mvp_born_fields Σ target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)) 0 (List.rev c.(cstr_args)) = T.
+Proof.
+  rewrite /mvp_born_step. intros hc hl bc c hb hcin. rewrite hc in hl.
+  have hf : forall K (c : constructor_body), exists E, (let Tc := List.rev c.(cstr_args) in
+      mvp_born_fields Σ target md K k.1.1 cmd k (mvp_bcaps T k) Tc 0 Tc) = K ++ E.
+  { intros K c'. apply mvp_born_fields_ext. }
+  have h1 := fold_left_squeeze _ _ (fun K b => fold_left_ext_app _ _ hf K) T hl bc hb.
+  exact (fold_left_squeeze _ _ hf T (f_equal (@length _) h1) c hcin).
+Qed.
+
+Lemma mvp_dedup_complete l k : In k l -> In k (mvp_dedup l).
+Proof.
+  induction l as [|a l IH]; cbn; [easy|]. intros [->|h]; [now left|].
+  destruct (eqb_spec a k) as [->|ne]; [now left|right]. apply filter_In. split; [exact (IH h)|].
+  apply negb_true_iff. destruct (eqb_spec a k); congruence.
+Qed.
+
+Lemma mvp_dedup_cons a l : mvp_dedup (a :: l) = a :: filter (fun k' => negb (a == k')) (mvp_dedup l).
+Proof. reflexivity. Qed.
+
+Lemma mvp_dedup_length_le l : #|mvp_dedup l| <= #|l|.
+Proof.
+  induction l as [|b l IH]; [reflexivity|]. rewrite mvp_dedup_cons !length_cons.
+  match goal with |- context [filter ?f (mvp_dedup l)] => have := filter_length_le f (mvp_dedup l) end. lia.
+Qed.
+
+Lemma filter_length_lt_in {A} (f : A -> bool) l a : In a l -> f a = false -> #|filter f l| < #|l|.
+Proof.
+  induction l as [|b l IH]; [intros []|]. intros [->|h] hf; cbn [filter].
+  - rewrite hf length_cons. have := filter_length_le f l. lia.
+  - destruct (f b); rewrite !length_cons; [have := IH h hf; lia|have := filter_length_le f l; lia].
+Qed.
+
+Lemma mvp_dedup_length_nodup l : #|mvp_dedup l| = #|l| -> NoDup l.
+Proof.
+  induction l as [|a l IH]; intros h; [constructor|]. rewrite mvp_dedup_cons !length_cons in h.
+  have hd := mvp_dedup_length_le l.
+  match type of h with context [filter ?f (mvp_dedup l)] => set (f0 := f) in h end.
+  have hle := filter_length_le f0 (mvp_dedup l).
+  have e1 : #|mvp_dedup l| = #|l| by lia.
+  constructor; [|exact (IH e1)]. intros hin.
+  have hlt := filter_length_lt_in f0 _ a (mvp_dedup_complete _ _ hin) ltac:(by rewrite /f0 eqb_refl).
+  lia.
+Qed.
+
+Lemma mvp_btab_nodup_eq (T : mvp_btab) e e' : NoDup (mvp_bkeys T) -> In e T -> In e' T -> e.1 = e'.1 -> e = e'.
+Proof.
+  induction T as [|x T IH]; [intros _ []|]. cbn. intros hn. inversion hn as [|? ? hx hn']; subst.
+  intros [<-|h] [<-|h'] he; try reflexivity.
+  - exfalso. apply hx. rewrite he. apply in_map. exact h'.
+  - exfalso. apply hx. rewrite -he. apply in_map. exact h.
+  - exact (IH hn' h h' he).
+Qed.
+
+Lemma mvp_badd_fixed k bs T : mvp_badd k bs T = T -> NoDup (mvp_bkeys T) -> In k (mvp_bkeys T) /\ mvp_bcaps T k = bs.
+Proof.
+  rewrite /mvp_badd. destruct existsb eqn:ex; cycle 1.
+  { intros e. exfalso. have := f_equal (@length _) e. rewrite length_app /=. lia. }
+  intros _ hn. apply existsb_exists in ex as [e [hin he]]. move/andP: he => [hk hb].
+  apply eqb_eq in hk. subst k. split; [apply in_map; exact hin|].
+  rewrite /mvp_bcaps. destruct find as [e'|] eqn:ef.
+  - have [hin' he'] := find_some _ _ ef. apply eqb_eq in he'.
+    rewrite (mvp_btab_nodup_eq T e' e hn hin' hin (eq_sym he')). symmetry. exact (mvp_binders_eqb_eq _ _ hb).
+  - exfalso. have := find_none _ _ ef e hin. by rewrite eqb_refl.
+Qed.
+
+(** A born field of a copy of a key of a closed table: the table is
+    unchanged, the born key is in the table with the born telescope as its
+    captures. *)
+Theorem mvp_born_closed_field T k cmd bc c q d T' ind' k' idx :
+  mvp_born_closedb Σ target md T -> In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
+  In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> nth_error (List.rev c.(cstr_args)) q = Some d ->
+  mvp_born_at Σ target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)) q d.(decl_type) = Some (T', ind', k', idx) ->
+  T' = T /\ NoDup (mvp_bkeys T) /\ In k' (mvp_bkeys T) /\
+  exists cs, mvp_born_binders (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) 0 (List.rev cs) = Some (mvp_bcaps T k').
+Proof.
+  rewrite /mvp_born_closedb. move/andP => [/Nat.eqb_eq hd /forallb_forall hs] hk hc hb hcin hq ha.
+  have hn : NoDup (mvp_bkeys T) by apply mvp_dedup_length_nodup; rewrite hd /mvp_bkeys length_map.
+  have hstep := mvp_born_step_fixed T k cmd hc (proj1 (Nat.eqb_eq _ _) (hs k hk)) bc c hb hcin.
+  have eT := mvp_born_fields_fixed _ _ _ _ _ _ _ _ hstep q d _ hq ha. cbn in eT.
+  split; [exact eT|split; [exact hn|]]. subst T'.
+  move: ha. rewrite /mvp_born_at. destruct mvp_classify; try discriminate. intros hf.
+  destruct (mvp_born_field_inv _ _ _ _ _ _ _ _ hf) as (u & args & cs & bs & c' & b & _ & _ & _ & _ & hbs & eT & _).
+  have [E eE] := mvp_born_norms_ext Σ target md (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args T.
+  have [E' eE'] := mvp_badd_ext k' bs (mvp_born_norms Σ target md T (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args).1.
+  rewrite -eT in eE'. have e1 := ext_squeeze _ _ _ _ eE eE'. rewrite e1 in eT.
+  destruct (mvp_badd_fixed _ _ _ (eq_sym eT) hn) as [hk' hcaps].
+  split; [exact hk'|]. exists cs. by rewrite hcaps.
+Qed.
+
+(** With the born index-instance check: the born key [k'] has its copies in
+    the table, its container body has no indices, the index arguments of the
+    reference are the captured variables, and the capture telescope is the
+    table entry of [k']. *)
+Theorem mvp_born_closed_noix T k cmd bc c q d T' ind' k' idx :
+  mvp_born_closedb Σ target md T -> In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
+  In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> nth_error (List.rev c.(cstr_args)) q = Some d ->
+  mvp_born_at Σ target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)) q d.(decl_type) = Some (T', ind', k', idx) ->
+  mvp_born_ixb (Some (T', ind', k', idx)) ->
+  T' = T /\ In k' (mvp_bkeys T) /\ k'.1.1 = ind'.(inductive_mind) /\
+  exists cs c' b, mvp_container Σ k' = Some c' /\ nth_error c'.(ind_bodies) ind'.(inductive_ind) = Some b /\
+    b.(ind_indices) = [] /\ idx = map tRel (List.rev cs) /\
+    mvp_born_binders (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) 0 (List.rev cs) = Some (mvp_bcaps T k').
+Proof.
+  intros hcl hk hc hb hcin hq ha hi.
+  destruct (mvp_born_closed_field T k cmd bc c q d T' ind' k' idx hcl hk hc hb hcin hq ha) as (eT0 & hn & hk' & _).
+  subst T'. move: ha hi. rewrite /mvp_born_at. destruct mvp_classify; try discriminate. intros hf hi.
+  destruct (mvp_born_field_inv _ _ _ _ _ _ _ _ hf) as (u & args & cs & bs & c' & b & _ & hkey & hbc & hl & hbs & eT & eidx).
+  have [E eE] := mvp_born_norms_ext Σ target md (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args T.
+  have [E' eE'] := mvp_badd_ext k' bs (mvp_born_norms Σ target md T (#|mvp_bcaps T k| + q) (mvp_born_capty Σ target k (mvp_bcaps T k) k.1.1 cmd (List.rev c.(cstr_args)) q) args).1.
+  rewrite -eT in eE'. have e1 := ext_squeeze _ _ _ _ eE eE'. rewrite e1 in eT.
+  destruct (mvp_badd_fixed _ _ _ (eq_sym eT) hn) as [_ hcaps].
+  destruct (mvp_born_key_inv _ _ _ _ _ _ _ hkey) as (u' & args' & c2 & b2 & _ & _ & _ & _ & _ & ek).
+  have ek1 : k'.1.1 = ind'.(inductive_mind) by rewrite ek.
+  have hnil : b.(ind_indices) = [].
+  { move: hi. rewrite /mvp_born_ixb hbc. destruct (ind_indices b); [reflexivity|discriminate]. }
+  split; [reflexivity|split; [exact hk'|split; [exact ek1|]]].
+  move: hbc. rewrite /mvp_bcontainer /mvp_container ek1.
+  destruct lookup_global as [[|c3]|]; try discriminate.
+  destruct (nth_error c3.(ind_bodies) ind'.(inductive_ind)) as [b3|] eqn:enb; [|discriminate]. intros e3. injection e3 as <- <-.
+  exists cs, c3, b3. split; [reflexivity|split; [exact enb|split; [exact hnil|split]]].
+  - rewrite eidx skipn_all2; [rewrite hl hnil /=; lia|]. by rewrite app_nil_r.
+  - by rewrite hcaps.
+Qed.
+
 (** ** The recursive-field check with born fields *)
 Section RecB.
 Context (T : mvp_btab) (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (kc : list nested_binder) (Tc : context).
@@ -79,7 +353,7 @@ Fixpoint mvp_rec_fields_okb_b (q : nat) (F : context) : bool :=
   | [] => true
   | d :: F =>
     (if mvp_rec_field_oldb q d.(decl_type) then true
-     else isSome (mvp_born_at Σ target md T C cmd k kc Tc q d.(decl_type))) &&
+     else mvp_born_ixb (mvp_born_at Σ target md T C cmd k kc Tc q d.(decl_type))) &&
     mvp_rec_fields_okb_b (S q) F
   end.
 

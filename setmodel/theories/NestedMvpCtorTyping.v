@@ -4026,6 +4026,28 @@ Context (base : nat) (vc : nested_field_view -> nested_field_view)
        (bt.(ind_sort) = mvp_cap_sort caps ui cmd bc.(ind_sort)@[ui]) ×
        (bt.(ind_indices) = nested_binders_context (caps ++ mvp_copy_indices k bc))).
 
+(** Run 62 (decision F step 2): a reference to the copy of body [b0] of
+    the key, at any depth [Ξ], with capture arguments [args] typed against
+    the (closed) capture telescope and index arguments [idx] instantiating
+    the key's index telescope, has the copy's sort.  A born field is such a
+    reference to the copy of its born key (the section instantiated at the
+    born key, its captures and its base). *)
+Lemma copy_ref_typed_g (Ξ : context) b0 bc args idx : nth_error cmd.(ind_bodies) b0 = Some bc ->
+  mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k bc -> wf_sort Σ bc.(ind_sort)@[ui] ->
+  wf_local Σt (md.(ind_params) ,,, Ξ) ->
+  All2 (fun a nb => Σt ;;; md.(ind_params) ,,, Ξ |- a : nb.(nb_type)) args caps ->
+  ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) idx (List.rev (mvp_key_indices k bc)) ->
+  Σt ;;; md.(ind_params) ,,, Ξ |- tInd (mkInd target (#|md.(ind_bodies)| + (base + b0))) uabs
+    (mvp_params_at #|md.(ind_params)| #|Ξ| ++ (args ++ idx)) : tSort (mvp_cap_sort caps ui cmd bc.(ind_sort)@[ui]).
+Proof.
+  intros hbc hc hs hw ha hix.
+  destruct (hcpb _ _ hbc) as [bt [hbt [ebs ebi]]].
+  rewrite -ebs. apply (mvp_type_iind Ξ _ _ _ hbt); [rewrite ebs; exact (copy_key_sort_wf_g _ hs)|exact hw|].
+  rewrite ebi (copy_target_tele _ _ #|md.(ind_params)| #|Ξ| hbc hc).
+  apply ctx_inst_closed_prefix; [exact copy_caps_closedb| |exact ha|exact hix].
+  intros s0 k0. apply closed_tele_subst_k. exact (fst (copy_indices_facts _ _ hbc hc)).
+Qed.
+
 (** G5 stage 2: the target field of a genuine original occurrence of [k] is
     typed at its source sort. *)
 Lemma orig_occ_typed_g (eb : base = mvp_base D kn target md k) (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :

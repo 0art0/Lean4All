@@ -328,6 +328,7 @@ theories/NestedMvpAxMono.v
 theories/NestedMvpFxMono.v
 theories/NestedMvpBorn.v
 theories/NestedMvpBornChecks.v
+theories/NestedMvpBornTyping.v
 theories/NestedMvpDxMono.v
 theories/NestedMvpExMono.v
 theories/NestedMvpRxMono.v

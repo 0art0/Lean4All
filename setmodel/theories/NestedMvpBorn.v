@@ -646,4 +646,46 @@ Proof.
   split; [exact (mvp_keys_born_none hn)|exact (mvp_compile_born_free hn)].
 Qed.
 
+(** ** Run 62: the copies of a key of a table in the compiled block
+
+    The copies of key [k] of the table [T] sit at [mvp_base_in (mvp_bkeys T) k]
+    (first occurrence of [k]), with the captures [mvp_bcaps T k]: the
+    instance of the [hcpb] hypothesis of [NestedMvpCtorTyping] Section Copy
+    for the generic block at [cps := mvp_copies_T ik keys T]. *)
+Lemma mvp_copies_of_b_length ik keys T k : #|mvp_copies_of_b ik keys T k| = mvp_width Σ k.
+Proof. rewrite /mvp_copies_of_b /mvp_width. destruct (mvp_container Σ k); [apply length_map|reflexivity]. Qed.
+
+Lemma mvp_copies_T_nth ik keys T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
+  nth_error cmd.(ind_bodies) b = Some bc ->
+  nth_error (mvp_copies_T ik keys T) (mvp_base_in Σ (mvp_bkeys T) k + b) =
+  Some (mvp_copy_body_b ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
+Proof.
+  intros hin hc hb.
+  have hw : b < mvp_width Σ k by rewrite /mvp_width hc; apply nth_error_Some_length in hb.
+  have e : nth_error (mvp_copies_of_b ik keys T k) b = Some (mvp_copy_body_b ik keys T k.1.1 cmd k (mvp_bcaps T k) bc)
+    by rewrite /mvp_copies_of_b hc nth_error_map hb.
+  rewrite -e /mvp_copies_T. clear e hc hb. generalize (mvp_bkeys T) hin. intros K hK.
+  induction K as [|k' K IH]; [destruct hK|]. cbn [map concat mvp_base_in].
+  destruct (eqb_spec k k') as [<-|ne].
+  - rewrite nth_error_app_lt //. now rewrite mvp_copies_of_b_length.
+  - destruct hK as [->|hK]; [congruence|].
+    rewrite nth_error_app_ge; rewrite mvp_copies_of_b_length; [lia|].
+    rewrite -(IH hK). f_equal. lia.
+Qed.
+
+Lemma mvp_block_T_body univs ik keys T k cmd b bc : In k (mvp_bkeys T) -> mvp_container Σ k = Some cmd ->
+  nth_error cmd.(ind_bodies) b = Some bc ->
+  ∑ bt, (nth_error (nested_declaration_block target univs (mvp_params md) (mvp_originals Σ kn target md)
+           (mvp_copies_T ik keys T)).(ind_bodies) (#|md.(ind_bodies)| + (mvp_base_in Σ (mvp_bkeys T) k + b)) = Some bt) ×
+    (bt.(ind_sort) = mvp_cap_sort (mvp_bcaps T k) k.1.2 cmd bc.(ind_sort)@[k.1.2]) ×
+    (bt.(ind_indices) = nested_binders_context (mvp_bcaps T k ++ mvp_copy_indices k bc)).
+Proof.
+  intros hin hc hb. cbn [nested_declaration_block ind_bodies]. rewrite nth_error_mapi.
+  have lo : #|mvp_originals Σ kn target md| = #|md.(ind_bodies)| by rewrite /mvp_originals length_map.
+  rewrite nth_error_app_ge; [lia|]. rewrite lo.
+  replace (#|md.(ind_bodies)| + _ - #|md.(ind_bodies)|) with (mvp_base_in Σ (mvp_bkeys T) k + b) by lia.
+  rewrite (mvp_copies_T_nth ik keys T k cmd b bc hin hc hb). cbn.
+  eexists; split; [reflexivity|split; reflexivity].
+Qed.
+
 End Born.
