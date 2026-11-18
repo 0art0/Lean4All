@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedOpaqueTests.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecursiveTests.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICWfUniverses PCUICPositivityDefault PCUICWeakeningEnvTyp.
@@ -80,7 +81,7 @@ Ltac direct_test_exec :=
     direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
   try match goal with H : valid_sort _ = true |- _ => rw H end;
-  first [test_recursive_delta_step direct_test_exec | test_lazy_delta_step direct_test_exec |
+  first [test_opaque_delta_step | test_recursive_delta_step direct_test_exec | test_lazy_delta_step direct_test_exec |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -680,7 +681,7 @@ Ltac heads_step :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
-  first [test_recursive_delta_step heads_step | test_lazy_delta_step heads_step |
+  first [test_opaque_delta_step | test_recursive_delta_step heads_step | test_lazy_delta_step heads_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -990,7 +991,7 @@ Ltac cases_step :=
     TemplateSyntaxSharing.shared_instance TemplateSyntaxSharing.syntax_instance_term TemplateSyntaxSharing.syntax_equal
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     template_lookup direct_constant direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head direct_case direct_case_branches direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
-  first [test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
+  first [test_opaque_delta_step | test_recursive_delta_step cases_step | test_lazy_delta_step cases_step |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in
@@ -1413,7 +1414,7 @@ Ltac hs :=
     template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_lambda direct_let direct_apply direct_application direct_global_infer direct_global_checked_view direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv direct_cumul_run];
-  first [test_recursive_delta_step hs | test_lazy_delta_step hs |
+  first [test_opaque_delta_step | test_recursive_delta_step hs | test_lazy_delta_step hs |
   lazymatch goal with
   | |- context [direct_constructor_result ?ind ?inst ?md ?cd ?Δ ?args] =>
       let result := eval vm_compute in (direct_constructor_result ind inst md cd Δ args) in

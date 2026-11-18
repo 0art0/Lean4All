@@ -13,7 +13,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionSplitInferred TemplateConversionSplitTotality TemplateConversionPartialProofs
  TemplateConversionFoundations TemplateConversionSplitTypes PCUICSafeConversionView TemplateNatArithmeticBackend
  TemplateNatArithmeticBackendProofs TemplateNatBooleanBackend TemplateNatBooleanBackendProofs TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateNatArithmeticSource TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness.
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedRecursiveCompleteness.
+From MetaRocq.UntypedSafeChecker Require Import UntypedOpaqueConversion UntypedOpaqueCorrectness.
 From Partial Require Import Partial Util.
 Import TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsLocalModel.
 Local Open Scope type_scope.
@@ -93,19 +93,19 @@ Proof.
      (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
  { intros Γ X Y a b hX hY.
-   change (exists answer, untyped_conversion declarations (template_universes Σ)
+   change (exists answer, opaque_conversion declarations (template_universes Σ)
      (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
-   exact (UntypedRecursiveCompleteness.untyped_types_complete wfΣ hInj hHeads hNorm hComparison
+   exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances) Γ X Y a b hX hY). }
  constructor.
  - exact heads.
  - intros Γ t u A s [left] [right] [sorted].
-   change (exists answer, untyped_conversion declarations (template_universes Σ)
+   change (exists answer, opaque_conversion declarations (template_universes Σ)
      (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
      (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
-   exact (UntypedRecursiveCompleteness.untyped_complete wfΣ hInj hHeads hNorm hComparison
+   exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances) Γ t u A s left right sorted).
  - exact types.

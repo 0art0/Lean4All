@@ -43,16 +43,17 @@ Definition infer_template_backend_conversion_frontend declarations universes
       (@infer_template_backend_argument_conversion declarations universes backend) declarations)
     declarations universes Γ t u.
 
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource UntypedRecursiveCompleteness.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource
+  UntypedOpaqueConversion UntypedOpaqueCorrectness.
 
-(** Ordinary completed and staged environments keep the shared one-context
-    frontend. Certified arithmetic drivers retain direct access to the split
+(** Ordinary completed and staged environments first compare arguments with
+    marked definitions opaque, retaining unrestricted one-context fallback. Certified arithmetic drivers retain direct access to the split
     execution oracle, whose execution policy carries the shortcut refinements. *)
 Definition infer_template_backend_conversion declarations universes
     `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   if template_backend_prefer_split then
     infer_template_backend_conversion_reference declarations universes Γ t u
-  else @untyped_conversion declarations universes backend Γ t u.
+  else @opaque_conversion declarations universes backend Γ t u.
 
 (** Cumulativity probes conversion before exposing heads at every recursive
     call. Domain and terminal comparisons use the production comparator. *)
@@ -256,18 +257,18 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    change (exists answer, untyped_conversion declarations (template_universes Σ)
+    change (exists answer, opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
        (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
-    exact (UntypedRecursiveCompleteness.untyped_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    change (exists answer, untyped_conversion declarations (template_universes Σ)
+    change (exists answer, opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
        (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
-    exact (UntypedRecursiveCompleteness.untyped_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm declarations (template_completed_backend declarations (template_universes Σ)) heads types).
@@ -302,12 +303,12 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    exact (UntypedRecursiveCompleteness.untyped_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    exact (UntypedRecursiveCompleteness.untyped_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).

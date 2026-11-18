@@ -397,7 +397,9 @@ CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
   definition height in its body; declarations without a body use zero. Lean
   definitions exported with `"irreducible":true` and Lean opaque definitions
   also use zero while retaining their bodies. Zero defers speculative delta
-  unfolding; the unrestricted reference comparator can still unfold them. Hints
+  unfolding, including reference calls inside speculative argument probes.
+  Such a probe aborts before the marked definition's WHNF request; the
+  unrestricted final reference comparator can still unfold it. Hints
   affect scheduling only: readers do not rely on their correctness for typing
   or conversion.
 - `npars_rec` records the recursively uniform parameter prefix; it is a required

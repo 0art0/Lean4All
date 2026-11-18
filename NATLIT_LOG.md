@@ -2152,3 +2152,124 @@ checked kernel prefix of 7,653 declarations (8,444 acceptances including
 rechecks), then timed out at `Real.commRing._proof_6` after 600 seconds for
 that declaration; no declaration was skipped or accepted on timeout. This
 replay also explicitly assumed `WellFounded.fixF_eq`.
+
+### Guard speculative reference unfolding (2026-11-18)
+
+The independent reference calls inside speculative argument comparisons now
+abort before a WHNF request unfolds a definition with advisory height zero.
+The whole probe declines; it never supplies a fabricated WHNF to a continuation.
+Lazy delta can then continue choosing unfoldings, with irreducibility taking
+precedence over height ordering. The final retained comparator can still unfold
+any actual body when needed. Neither definition bodies nor the reference
+machine were changed.
+
+`TemplateConversionRequestGuard` proves that every original finite execution
+has a finite guarded prefix, and that every successful guarded execution replays
+in the original machine. Both generic theorems are closed under the global
+context. The opaque argument oracles instantiate the existing positive-probe
+soundness and readiness contracts: false denotes a declined proposal internally,
+and only true may authorize acceptance. Existing normalization, injectivity,
+source, and guard assumptions suffice for the final comparator's soundness and
+completeness. No new axiom, admission, fuel limit, or termination assumption was
+introduced. Proof irrelevance and SProp reduction policy remain unchanged.
+
+The proved comparator checked the genuine `Real.commRing._proof_6` body in
+0.405643 seconds against imported dependency views (an isolated diagnostic,
+not dependency replay). A complete dependency replay subsequently accepted
+all 7,654 kernel declarations, with 8,445 acceptances including rechecks; the
+target took 0.391403 seconds, versus its previous 600-second declaration timeout.
+The first replay hit its 8 GiB virtual-memory ceiling during final serialization,
+after all proof checks succeeded. Repeating with 24 GiB returned `ACCEPT` and
+exit zero in 242.743 seconds, including final serialization. These Real checks
+explicitly assume `WellFounded.fixF_eq`; its original Lean proof is not checked.
+
+Whole-file and incremental Lean regressions pass for retained bodies, required
+ordinary and polymorphic fallback unfolding, raw replay, forged proofs/bodies,
+malformed hints, and omitted defaults. Rocq execution fixtures prove that a
+marked WHNF request aborts without evaluating an arbitrary machine body, while
+positive-height requests are preserved. The direct checker/declaration execution
+fixtures also compile against the new public comparator.
+
+Evidence, input/source hashes, exact commands, and replay results are archived
+in `/home/rocq4lean/cslib-unfolding-fix-20261118`. The four previously blocked
+crypto exports were regenerated with actual Lean attributes; removing only the
+new attribute reproduces every original record, including all proof bodies.
+
+The normal production extraction/native runtime independently passes the target
+body in 0.471632 seconds with attributes and 0.398745 seconds using the original
+export without them (`Rat.add` has positive height in that control). These are
+isolated diagnostics with dependency views and the same explicit compatibility
+assumption. The guarded structural argument integration therefore also benefits
+legacy exports; the measured speedup is not solely attributable to the new
+metadata field. All original bodies remain present in both inputs.
+
+The full production `pipeline` all/test target passed: zero main-suite failures,
+including native arithmetic, bitwise, worker Boolean, forged-claim/schema,
+UTF-8, mutual/nested, explicit compatibility, and open worker-equation controls.
+Streaming equivalence passed all 119 cases with exact outputs and accepted raw
+replay. The complete log and its SHA256 are archived with the report.
+
+Full Commitment `Scheme` and PerfectSecrecy `EncScheme` closures now return
+`ACCEPT` (577 and 579 seconds including serialization), under the same disclosed
+`WellFounded.fixF_eq` assumption. The two longer SecretSharing `Scheme` and
+Shamir `TailSampler` replays have also passed the original Real proof in
+0.407463 and 0.376835 seconds and continue checking later Linarith dependencies.
+Their watchdogs retain the 600-second per-declaration/transaction bound and no
+global deadline; final results are written to `crypto-replay-results.json` in
+the evidence directory. No declaration is skipped on a timeout.
+
+### Use the downstream CSLib snapshot (2026-11-18)
+
+The active corpus now uses the `cslib/` subtree of
+`https://github.com/leanprover/downstream-lean4`, pinned to
+`adace974e353c9a5b430b42827969b08a337a675` (November 17), with
+`leanprover/lean4:nightly-2026-11-17`, Lean commit
+`55069db87ef1cff027fd59149f022e63d6c5f1cf`. Its matched mathlib and other
+sibling dependencies are selected through the tracked Lake package overrides.
+The initially inspected November 18 tip `09d95794` fails because
+`Relation.reflTransGen_symmGen` is declared twice; the selected snapshot has
+successful upstream CSLib CI and requires no local CSLib source changes.
+
+`tools/lean-template-import/cslib-source.json` records the reproducible source
+pin. `prepare_cslib.py` restores matched dependencies/toolchain/artifacts,
+preserves the package overrides and existing outputs, validates the strict
+CSLib build, and compiles a separate matched exporter with irreducibility
+metadata. Local sources are `/home/rocq4lean/downstream-lean4`, selected by
+`/home/rocq4lean/cslib-current`; artifact storage is
+`/dev/shm/cslib-downstream`. The older Lean 4.34 corpus and all its benchmark
+inputs/results remain frozen rather than being relabeled as new data.
+
+Validation: `lake build --wfail --iofail` succeeds (6,809 jobs); the matched
+exporter library builds (five jobs) and its separate irreducibility-enabled
+copy compiles. Importing `Cslib` and exporting genuine `Cslib.FinFun` plus
+`Cslib.LTS.Execution` dependency closures produces a 5,872,724-byte,
+114,009-record export. The normal production checker returns `ACCEPT` in
+incremental Lean mode with no additional compatibility flags. This replays the
+selected closures; it is not a claim that the whole updated CSLib was checked.
+Inputs, build/export/check logs and hashes are archived under
+`/home/rocq4lean/cslib-downstream-20261118`.
+
+The regenerated full imported environment contains 44,866,084 records,
+409,524 declaration records and 334 marked definitions in 2,557,525,860 bytes;
+SHA256 `217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20`.
+`/home/rocq4lean/cslib-current.ndjson` selects the snapshot-named input under
+`/dev/shm/cslib-downstream/exports`. The first full replay unnecessarily retained
+the older `WellFounded.fixF_eq` compatibility flag. Its archived result under
+`full-replay/` timed out after 600 seconds in
+`_private.Mathlib.Algebra.Order.Field.Basic.0.sub_self_div_two._proof_1_2`,
+with checked prefix 14,172 and 15,143 acceptances including rechecks.
+
+The pinned nightly instead proves `fixF_eq` using its choice-based fixpoint
+graph and graph uniqueness. Exporting the genuine `Init.WF` theorem and its
+dependencies produces 102,274 bytes (SHA256
+`e86ef7e4f89b1840529edd73fc452b1426d4cf6a6dc0f964519736286e46ffa4`).
+The unchanged production checker accepts this closure in 0.164512 seconds with
+`--incremental --lean`, checking the original proof without a compatibility
+flag or proof replacement. Logs are archived as `fixfeq-check.*`.
+
+The active full replay has been restarted without the compatibility flag;
+`run_full.py` and its metadata now request ordinary checking. It retains
+production progress instrumentation, a 24-GiB address-space limit and 600
+seconds independently per declaration or translation transaction, without a
+global deadline. Live progress/results are under `full-replay-unmodified/` in
+the same evidence directory; the previous run remains archived separately.

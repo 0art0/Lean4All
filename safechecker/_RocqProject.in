@@ -415,3 +415,8 @@ theories/template-cumulativity-checker/TemplateConversionLazyHeadTotality.v
 
 theories/template-cumulativity-checker/TemplateConversionLazyHeadDomain.v
 theories/template-cumulativity-checker/TemplateMovableMaskTests.v
+
+theories/template-cumulativity-checker/TemplateConversionRequestGuard.v
+theories/almost-untyped-template-checker/UntypedOpaqueConversion.v
+theories/almost-untyped-template-checker/UntypedOpaqueCorrectness.v
+theories/almost-untyped-template-checker/UntypedOpaqueTests.v

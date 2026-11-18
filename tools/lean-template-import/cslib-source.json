@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/leanprover/downstream-lean4.git",
+  "revision": "adace974e353c9a5b430b42827969b08a337a675",
+  "subdirectory": "cslib",
+  "toolchain": "leanprover/lean4:nightly-2026-11-17",
+  "packages": [
+    "lean4-cli", "batteries", "quote4", "aesop", "ProofWidgets4",
+    "import-graph", "LeanSearchClient", "plausible", "mathlib4", "cslib",
+    "lean4export"
+  ]
+}

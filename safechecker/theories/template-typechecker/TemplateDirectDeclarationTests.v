@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedOpaqueTests.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecursiveTests.
 (* Distributed under the terms of the MIT license. *)
 (** Executable regressions for declaration checks and Template prefixes. *)
@@ -68,7 +69,7 @@ Ltac declaration_graph :=
     template_syntax_scope template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
-  first [test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |
+  first [test_opaque_delta_step | test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |
   lazymatch goal with
   | |- p_ret ?v ↦ ?w =>
       let v' := eval compute in v in
