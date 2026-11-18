@@ -444,13 +444,13 @@ Lemma arithmetic_probe_reference Γ t u answer :
  @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
 Proof.
- change ((if arithmetic_all_terms_selected t u then
+ change ((if arithmetic_all_terms_selected declarations t u then
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
    (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
   else p_ret None) ↦ Some answer -> retained Γ t u ↦ Some answer).
- destruct (arithmetic_all_terms_selected t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
+ destruct (arithmetic_all_terms_selected declarations t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
  unfold template_conversion_proposal_with. intro observed.
  apply template_probe_bind_inv in observed as [[A|] [left rest]].
  2: { apply template_probe_return_inv in rest. discriminate. }
@@ -472,13 +472,13 @@ Lemma arithmetic_probe_from_reference Γ t u result :
   certified_backend Γ t u ↦ proposed.
 Proof.
  intro computed.
- change (exists proposed, (if arithmetic_all_terms_selected t u then
+ change (exists proposed, (if arithmetic_all_terms_selected declarations t u then
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
    (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
   else p_ret None) ↦ proposed).
- destruct (arithmetic_all_terms_selected t u).
+ destruct (arithmetic_all_terms_selected declarations t u).
  - eapply template_conversion_proposal_total; [|exact computed].
    eapply arithmetic_all_proposal_total; eassumption.
  - exists None. apply hasdef_ret.

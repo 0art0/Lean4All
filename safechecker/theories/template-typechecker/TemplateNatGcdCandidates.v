@@ -103,7 +103,7 @@ Definition arithmetic_gcd_entry_proposal declarations ind boolean function : opt
               [value;x;Ast.tRel 3;small;bounded] in
              Some {| gcd_entry_worker := {|
               gcd_bound := constant "[""Nat"",""lt""]@0"; gcd_function := worker;
-              gcd_remainder_core := arithmetic_worker_entry_candidate ind boolean (constant "[""Nat"",""modCore""]@0") false;
+              gcd_remainder_core := arithmetic_worker_entry_candidate_in declarations ind boolean (constant "[""Nat"",""modCore""]@0") false;
               gcd_remainder := remainder; gcd_recursive_proof := recursive |};
               gcd_entry_eager := eager_input; gcd_entry_function := function;
               gcd_entry_initial_proof := initial_proof |}

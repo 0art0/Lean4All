@@ -32,10 +32,10 @@ Definition arithmetic_character_boolean_head_proposal declarations universes val
    | _, _ => p_ret None end
  | _ => p_ret None
  end.
-Definition arithmetic_character_boolean_head_selected q :=
+Definition arithmetic_character_boolean_head_selected declarations q :=
  match q with
  | split_local (request_whnf _ raw) =>
-   match arithmetic_character_boolean_reify raw with Some e => arithmetic_boolean_is_call e | None => false end
+   match arithmetic_character_boolean_reify raw with Some e => arithmetic_boolean_is_call e && arithmetic_boolean_scalar_candidates_ready declarations e | None => false end
  | _ => false
  end.
 

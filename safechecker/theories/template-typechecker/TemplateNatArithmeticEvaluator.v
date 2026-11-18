@@ -112,6 +112,17 @@ Definition arithmetic_numeral_hint function :=
  | Ast.tConst key _ => String.prefix "OfNat.ofNat@" key.2 ||
    String.prefix "[""OfNat"",""ofNat""]@" key.2
  | _ => false end.
+Fixpoint arithmetic_scalar_numeral raw : option (inductive * NatLit.natlit) :=
+ match raw with
+ | Ast.tNat ind value => Some (ind,value)
+ | Ast.tConstruct ind 0 [] => Some (ind,NatLit.of_N 0%N)
+ | Ast.tApp (Ast.tConstruct ind 1 []) [value] =>
+   match arithmetic_scalar_numeral value with
+   | Some (other,n) => if eqb ind other then Some (ind,NatLit.succ n) else None
+   | None => None end
+ | Ast.tApp function [_;Ast.tNat ind value;_] =>
+   if arithmetic_numeral_hint function then Some (ind,value) else None
+ | _ => None end.
 (** Follow transparent data aliases in declaration order. This only proposes
     a compact value; [arithmetic_checked_numeral] checks the original constant's
     actual Nat type and conversion. Proof constants remain opaque. *)
@@ -149,6 +160,66 @@ Definition arithmetic_byte_constant_value declarations key :=
    | _ => None end
  | _ => None end.
 
+(** These observations only propose values. In particular, the monomial
+    decoder does not establish the semantics of the named function or its
+    constructors: [arithmetic_checked_numeral] checks the original term. *)
+Definition arithmetic_monomial_code_hint (key : kername) :=
+ String.prefix "[""Lean"",""Grind"",""CommRing"",""Mon"",""code_k""]@" key.2.
+Definition arithmetic_candidate_binary operation lhs rhs :=
+ match NatLit.nat_op_checked operation lhs rhs with
+ | Some (NatLit.RNat value) => Some value | _ => None end.
+Fixpoint arithmetic_monomial_code_candidate ind base raw : option NatLit.natlit :=
+ match raw with
+ | Ast.tConstruct _ 0 [] => Some (NatLit.of_N 0%N)
+ | Ast.tApp (Ast.tConstruct _ 1 [])
+     [Ast.tApp (Ast.tConstruct _ 0 []) [variable;power];tail] =>
+   match arithmetic_scalar_numeral variable, arithmetic_scalar_numeral power,
+     arithmetic_monomial_code_candidate ind base tail with
+   | Some (i,x),Some (j,k),Some rest =>
+     if eqb ind i && eqb ind j then
+       match arithmetic_candidate_binary NatLit.NatPow base x with
+       | Some value => match arithmetic_candidate_binary NatLit.NatMul k value with
+         | Some value => arithmetic_candidate_binary NatLit.NatAdd value rest
+         | None => None end
+       | None => None end
+     else None
+   | _,_,_ => None end
+ | _ => None end.
+(** Observe wrapper syntax without reducing either its body or its arguments.
+    Keeping argument observations separate also avoids evaluating proof terms. *)
+Fixpoint arithmetic_candidate_projection observations body arguments :=
+ match arguments with
+ | [] => match body with
+   | Ast.tRel index => match nth_error observations index with
+     | Some value => value | None => None end
+   | _ => arithmetic_scalar_numeral body end
+ | argument :: tail => match body with
+   | Ast.tLambda _ _ body =>
+     arithmetic_candidate_projection (argument :: observations) body tail
+   | _ => None end
+ end.
+Fixpoint arithmetic_computed_scalar_candidate declarations raw : option (inductive * NatLit.natlit) :=
+ match arithmetic_scalar_numeral raw with
+ | Some value => Some value
+ | None => match raw with
+ | Ast.tApp (Ast.tConst key instance) arguments =>
+   if arithmetic_monomial_code_hint key then
+     match arguments with
+     | [base;monomial] => match arithmetic_scalar_numeral base with
+       | Some (ind,value) => match arithmetic_monomial_code_candidate ind value monomial with
+         | Some code => Some (ind,code) | None => None end
+       | None => None end
+     | _ => None end
+   else match template_lookup declarations key with
+   | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_relevance),cb.(Ast.Env.cst_body) with
+     | Relevant,Some body =>
+       arithmetic_candidate_projection [] body
+         (map (arithmetic_computed_scalar_candidate declarations) arguments)
+     | _,_ => None end
+   | _ => None end
+ | _ => None end
+ end.
+
 Definition arithmetic_size_candidate_reference declarations raw :=
  match arithmetic_byte_constant raw with
  | Some key => arithmetic_byte_constant_value declarations key
@@ -165,11 +236,31 @@ Definition arithmetic_size_candidate_reference declarations raw :=
        | _ => None end
      | _, _ => None end
    | _ => None end
- | _ => None end end.
+ | _ => arithmetic_computed_scalar_candidate declarations raw end end.
 
 (** Share only an observation of this exact reference function. Runtime keys
     include the immutable declaration prefix and the constant's instance.
     This proposes a value, never the typing/conversion certificate. *)
+(** New application observations must produce a candidate before they can
+    change native selection. Legacy scalar aliases retain their earlier path. *)
+Fixpoint arithmetic_scalar_candidates_ready declarations expression :=
+ match expression with
+ | arithmetic_literal _ _ | arithmetic_checked_literal _ _ _ => true
+ | arithmetic_size_literal (Ast.tConst _ _) => true
+ | arithmetic_size_literal raw =>
+   match arithmetic_byte_constant raw with
+   | Some _ => true
+   | None => match arithmetic_computed_scalar_candidate declarations raw with
+     | Some (ind,_) => match template_nat_literal_type declarations ind with
+       | Some _ => true | None => false end
+     | None => false end
+   end
+ | arithmetic_addition _ a b | arithmetic_multiplication _ a b
+ | arithmetic_power _ a b | arithmetic_subtraction _ a b
+ | arithmetic_shift_left _ a b =>
+   arithmetic_scalar_candidates_ready declarations a && arithmetic_scalar_candidates_ready declarations b
+ end.
+
 Definition arithmetic_size_candidate_shared
   (declarations : Ast.Env.global_declarations) (raw : Ast.term)
   (compute : unit -> option (inductive * NatLit.natlit))
@@ -191,17 +282,6 @@ Definition arithmetic_scalar_projection_hint (key : kername) :=
  existsb (fun prefix => String.prefix prefix (snd key))
  ["[""UInt32"",""toNat""]@";"[""BitVec"",""toNat""]@";
   "[""Char"",""val""]@";"[""Fin"",""val""]@"].
-Fixpoint arithmetic_scalar_numeral raw : option (inductive * NatLit.natlit) :=
- match raw with
- | Ast.tNat ind value => Some (ind,value)
- | Ast.tConstruct ind 0 [] => Some (ind,NatLit.of_N 0%N)
- | Ast.tApp (Ast.tConstruct ind 1 []) [value] =>
-   match arithmetic_scalar_numeral value with
-   | Some (other,n) => if eqb ind other then Some (ind,NatLit.succ n) else None
-   | None => None end
- | Ast.tApp function [_;Ast.tNat ind value;_] =>
-   if arithmetic_numeral_hint function then Some (ind,value) else None
- | _ => None end.
 Fixpoint arithmetic_scalar_candidate (raw : Ast.term) : option (inductive * NatLit.natlit) :=
  match raw with
  | Ast.tProj _ value => arithmetic_scalar_candidate value
@@ -223,7 +303,8 @@ Fixpoint arithmetic_scalar_candidate (raw : Ast.term) : option (inductive * NatL
    else None
  | _ => None end.
 
-Fixpoint arithmetic_parse_with (candidate : Ast.term -> option (inductive * NatLit.natlit)) (raw : Ast.term) : option arithmetic_expression :=
+Fixpoint arithmetic_parse_operand_mode (candidate : Ast.term -> option (inductive * NatLit.natlit))
+ (operand : bool) (raw : Ast.term) {struct raw} : option arithmetic_expression :=
  match arithmetic_byte_constant raw with
  | Some _ => Some (arithmetic_size_literal raw)
  | None => match candidate raw with
@@ -241,7 +322,7 @@ Fixpoint arithmetic_parse_with (candidate : Ast.term -> option (inductive * NatL
      | _ => None end
    else if arithmetic_addition_hint function || arithmetic_multiplication_hint function ||
       arithmetic_power_hint function || arithmetic_subtraction_hint function || arithmetic_shift_left_hint function then
-   let arguments := map (fun arg => (arg,arithmetic_parse_with candidate arg)) args in
+   let arguments := map (fun arg => (arg,arithmetic_parse_operand_mode candidate true arg)) args in
    match rev arguments with
    | (_,Some rhs) :: (_,Some lhs) :: parameters =>
      let prefix := Ast.mkApps function (map fst (rev parameters)) in
@@ -252,10 +333,13 @@ Fixpoint arithmetic_parse_with (candidate : Ast.term -> option (inductive * NatL
      else if arithmetic_subtraction_hint prefix then Some (arithmetic_subtraction prefix lhs rhs)
      else if arithmetic_shift_left_hint prefix then Some (arithmetic_shift_left prefix lhs rhs) else None
    | _ => None
-   end else None
+   end else if operand && Ast.closedn 0 raw then Some (arithmetic_size_literal raw) else None
  | _ => None
  end end end.
 
+(** Unknown scalar applications are operands, not replacement recipes for
+    division, bitwise operations or other independently checked worker heads. *)
+Definition arithmetic_parse_with candidate := arithmetic_parse_operand_mode candidate false.
 Definition arithmetic_parse := arithmetic_parse_with arithmetic_scalar_candidate.
 Definition arithmetic_reify raw :=
  match arithmetic_parse raw with

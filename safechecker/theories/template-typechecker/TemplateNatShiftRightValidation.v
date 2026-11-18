@@ -40,7 +40,7 @@ Definition shift_right_equations_check declarations universes ind division funct
 Definition arithmetic_validate_shift_right declarations universes valid_sort valid_instance
  ind boolean division function :=
  direct_bind (arithmetic_worker_entry_check declarations universes valid_sort valid_instance ind boolean
-  (arithmetic_worker_entry_candidate ind boolean division true)) (fun _ =>
+  (arithmetic_worker_entry_candidate_in declarations ind boolean division true)) (fun _ =>
  direct_bind (arithmetic_worker_binary_function_check declarations universes valid_sort valid_instance ind function)
   (fun _ => shift_right_equations_check declarations universes ind division function)).
 
@@ -176,7 +176,7 @@ Theorem arithmetic_shift_right_validation_sound raw_division raw_function :
  arithmetic_validate_shift_right declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) raw_division raw_function ↦ Some tt ->
  ∥ ∑ certificate : arithmetic_worker_entry_certificate Σ key boolean
-     (arithmetic_worker_entry_candidate (mkInd key 0) (mkInd boolean 0) raw_division true),
+     (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (mkInd boolean 0) raw_division true),
     ∑ function, (typing Σ [] function (arithmetic_binary_type key) * (trans function = raw_function)) *
       arithmetic_open_shift_right_equations (Σ := Σ) (key := key)
         (entry_source_function _ _ _ _ certificate) function ∥.
@@ -207,7 +207,7 @@ Lemma arithmetic_shift_right_validation_total raw_division raw_function :
 Proof.
  destruct (arithmetic_worker_entry_check_total wfΣ hInj hHeads hNorm hComparison translated
    view found bview bfound valid_sort valid_instance sorts instances
-   (arithmetic_worker_entry_candidate (mkInd key 0) (mkInd boolean 0) raw_division true))
+   (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (mkInd boolean 0) raw_division true))
    as [[ok|] entered].
  2:{ exists None;unfold arithmetic_validate_shift_right;now apply direct_bind_none. }
  destruct ok.
@@ -222,7 +222,7 @@ Proof.
  exists result;unfold arithmetic_validate_shift_right;eapply direct_bind_some;[exact entered|];
  eapply direct_bind_some;[exact checked|].
  change (shift_right_equations_check declarations (template_universes Σ) (mkInd key 0)
-   (entry_function (arithmetic_worker_entry_candidate (mkInd key 0) (mkInd boolean 0) raw_division true)) raw_function ↦ result).
+   (entry_function (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (mkInd boolean 0) raw_division true)) raw_function ↦ result).
  rewrite <-erased, <-(entry_function_erased _ _ _ _ certificate);exact equations.
 Qed.
 End Correctness.

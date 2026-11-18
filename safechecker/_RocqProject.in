@@ -181,6 +181,7 @@ theories/template-typechecker/TemplateNatWorkerEntry.v
 theories/template-typechecker/TemplateNatWorkerEntryRegistration.v
 theories/template-typechecker/TemplateNatWorkerEntryPoint.v
 theories/template-typechecker/TemplateNatWorkerEntryResult.v
+theories/template-typechecker/TemplateNatDecisionFrame.v
 theories/template-typechecker/TemplateNatWorkerCandidates.v
 theories/template-typechecker/TemplateNatGcdWorkerRegistration.v
 theories/template-typechecker/TemplateNatGcdWorkerNumerical.v

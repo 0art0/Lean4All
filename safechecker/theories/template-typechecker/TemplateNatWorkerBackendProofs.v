@@ -256,6 +256,6 @@ Definition arithmetic_worker_certified_backend : template_split_backend declarat
  template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance)
-   (arithmetic_all_selected declarations) arithmetic_all_terms_selected
+   (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations)
    arithmetic_all_proposal_sound arithmetic_all_proposal_total.
 End Refinement.

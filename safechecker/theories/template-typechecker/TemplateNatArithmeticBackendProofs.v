@@ -216,6 +216,6 @@ Definition arithmetic_certified_backend : template_split_backend declarations (t
  template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_compare_proposal declarations (template_universes Σ) valid_sort valid_instance)
-   arithmetic_request_selected arithmetic_terms_selected
+   (arithmetic_request_selected declarations) (arithmetic_terms_selected declarations)
   arithmetic_compare_proposal_sound arithmetic_compare_proposal_total.
 End Refinement.

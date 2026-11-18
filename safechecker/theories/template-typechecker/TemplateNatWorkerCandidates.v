@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import BasicAst Universes Kernames.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticValidation
- TemplateNatWorkerRegistration TemplateNatWorkerEntryRegistration.
+ TemplateNatWorkerRegistration TemplateNatWorkerEntryRegistration TemplateNatDecisionFrame TemplateConversion.
 
 Definition arithmetic_worker_entry_candidate (ind boolean : inductive)
  (function : Ast.term) (quotient : bool) : arithmetic_worker_entry_input :=
@@ -52,3 +52,34 @@ Definition arithmetic_worker_entry_candidate (ind boolean : inductive)
       registration_map_no := constant "[""Nat"",""not_le_of_not_ble_eq_true""]@0" |};
     entry_initial_map := constant "[""Nat"",""lt_succ_self""]@0";
     entry_function := function |}.
+
+(** Declaration shape selects a proposal only.  Every type and equation of the
+    resulting candidate still goes through the ordinary entry certificate. *)
+Definition arithmetic_worker_entry_candidate_in declarations (ind boolean : inductive)
+ (function : Ast.term) (quotient : bool) : arithmetic_worker_entry_input :=
+ let legacy := arithmetic_worker_entry_candidate ind boolean function quotient in
+ let r := legacy.(entry_registration) in
+ let record_decision :=
+   match template_lookup declarations (ind.(inductive_mind).1,"[""Decidable""]@0") with
+   | Some (Ast.Env.InductiveDecl md) =>
+     match md.(Ast.Env.ind_bodies) with
+     | [body] => Nat.eqb (List.length body.(Ast.Env.ind_ctors)) 1
+     | _ => false end
+   | _ => false end in
+ {| entry_registration :=
+   {| registration_quotient := r.(registration_quotient);
+      registration_bound := r.(registration_bound);
+      registration_worker := r.(registration_worker);
+      registration_order := r.(registration_order);
+      registration_predecessor := r.(registration_predecessor);
+      registration_subtract := r.(registration_subtract);
+      registration_mapper := r.(registration_mapper);
+      registration_comparison := r.(registration_comparison);
+      registration_negate := r.(registration_negate);
+      registration_positive := r.(registration_positive);
+      registration_negative := r.(registration_negative);
+      registration_frame := if record_decision then arithmetic_record_decision_frame ind boolean
+                            else r.(registration_frame);
+      registration_map_yes := r.(registration_map_yes);
+      registration_map_no := r.(registration_map_no) |};
+    entry_initial_map := legacy.(entry_initial_map); entry_function := function |}.

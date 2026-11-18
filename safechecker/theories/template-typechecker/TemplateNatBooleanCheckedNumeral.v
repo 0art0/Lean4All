@@ -21,7 +21,7 @@ Local Open Scope type_scope.
 Definition arithmetic_boolean_reference_compare declarations universes valid_sort valid_instance ind raw value :=
  shortcut_run (TemplateSplit.step declarations universes)
   (arithmetic_basic_boolean_head_proposal declarations universes valid_sort valid_instance)
-  arithmetic_basic_boolean_head_selected
+  (arithmetic_basic_boolean_head_selected declarations)
   (split_compare [] (Ast.tInd ind []) Sort.type1 [] (Ast.tInd ind []) Sort.type1 raw (Ast.tNat ind value)).
 Definition arithmetic_boolean_checked_numeral declarations universes valid_sort valid_instance ind raw value : partial (option unit) :=
  match template_nat_literal_type declarations ind with

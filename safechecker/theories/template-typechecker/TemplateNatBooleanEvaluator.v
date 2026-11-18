@@ -15,6 +15,12 @@ Inductive arithmetic_boolean_expression :=
 | arithmetic_boolean_literal (family : inductive) (value : bool)
 | arithmetic_boolean_comparison (operation : natural_boolean_operation) (function : Ast.term)
     (lhs rhs : arithmetic_expression).
+Definition arithmetic_boolean_scalar_candidates_ready declarations expression :=
+ match expression with
+ | arithmetic_boolean_literal _ _ => true
+ | arithmetic_boolean_comparison _ _ a b =>
+   arithmetic_scalar_candidates_ready declarations a && arithmetic_scalar_candidates_ready declarations b
+ end.
 Definition arithmetic_boolean_expression_raw expression :=
  match expression with
  | arithmetic_boolean_literal family value => arithmetic_raw_boolean family value

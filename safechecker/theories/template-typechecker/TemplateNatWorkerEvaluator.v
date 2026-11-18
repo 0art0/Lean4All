@@ -28,6 +28,17 @@ Inductive arithmetic_worker_expression :=
 | worker_bits (operation : bit_operation) (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
 | worker_shift_right (function : Ast.term) (lhs rhs : arithmetic_worker_expression)
 | worker_successor (family : inductive) (operand : arithmetic_worker_expression).
+Fixpoint arithmetic_worker_scalar_candidates_ready declarations expression :=
+ match expression with
+ | worker_numeric expression => arithmetic_scalar_candidates_ready declarations expression
+ | worker_open_projection _ a _ b _ =>
+   arithmetic_worker_scalar_candidates_ready declarations a && arithmetic_worker_scalar_candidates_ready declarations b
+ | worker_projection_conversion a _ | worker_small_projection _ a _ | worker_successor _ a =>
+   arithmetic_worker_scalar_candidates_ready declarations a
+ | worker_addition _ a b | worker_quotient _ _ a b | worker_remainder _ a b
+ | worker_gcd _ a b | worker_bits _ _ a b | worker_shift_right _ a b =>
+   arithmetic_worker_scalar_candidates_ready declarations a && arithmetic_worker_scalar_candidates_ready declarations b
+ end.
 Fixpoint arithmetic_worker_expression_raw expression :=
  match expression with
  | worker_successor family operand => Ast.mkApps (Ast.tConstruct family 1 []) [arithmetic_worker_expression_raw operand]
@@ -85,10 +96,23 @@ Definition arithmetic_worker_projection_hint function :=
    existsb (fun prefix => String.prefix prefix key.2)
      ["[""UInt8"",""toBitVec""]@";"[""UInt32"",""toBitVec""]@";"[""BitVec"",""toFin""]@"]
  | _ => false end.
+(** Preserve dedicated worker parsing when a new scalar operand occurs inside
+    an arithmetic expression. A numeric candidate must not hide a nested
+    division, remainder or bit operation. *)
+Fixpoint arithmetic_worker_has_scalar_operand expression :=
+ match expression with
+ | arithmetic_size_literal raw =>
+   match arithmetic_byte_constant raw with
+   | Some _ => false
+   | None => match raw with Ast.tApp _ _ => true | _ => false end end
+ | arithmetic_addition _ lhs rhs | arithmetic_multiplication _ lhs rhs |
+   arithmetic_power _ lhs rhs | arithmetic_subtraction _ lhs rhs |
+   arithmetic_shift_left _ lhs rhs =>
+   arithmetic_worker_has_scalar_operand lhs || arithmetic_worker_has_scalar_operand rhs
+ | _ => false
+ end.
 Fixpoint arithmetic_worker_parse raw :=
- match arithmetic_character_parse raw with
- | Some expression => Some (worker_numeric expression)
- | None => match raw with
+ let dedicated (_ : unit) := match raw with
    | Ast.tProj projection value =>
      match arithmetic_worker_parse value with
      | Some (worker_small_projection body operand _) =>
@@ -138,6 +162,13 @@ Fixpoint arithmetic_worker_parse raw :=
        | _ => None end
      | None => None end end
    | _ => None end
+ in match arithmetic_character_parse raw with
+ | Some expression =>
+   if arithmetic_worker_has_scalar_operand expression then
+     match dedicated tt with Some worker => Some worker
+     | None => Some (worker_numeric expression) end
+   else Some (worker_numeric expression)
+ | None => dedicated tt
  end.
 Fixpoint arithmetic_worker_projection_value raw :=
  match raw with
@@ -413,7 +444,7 @@ Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_inst
      | None => p_ret None
      | Some _ =>
        direct_bind (arithmetic_worker_entry_check declarations universes valid_sort valid_instance ind boolean
-         (arithmetic_worker_entry_candidate ind boolean function quotient)) (fun _ =>
+         (arithmetic_worker_entry_candidate_in declarations ind boolean function quotient)) (fun _ =>
        match NatLit.nat_op_checked (if quotient then NatLit.NatDiv else NatLit.NatMod) a b with
        | Some (NatLit.RNat value) => p_ret (Some (ind,value))
        | _ => p_ret None end)
@@ -428,7 +459,7 @@ Fixpoint arithmetic_worker_evaluate declarations universes valid_sort valid_inst
      | None => p_ret None
      | Some _ =>
        direct_bind (arithmetic_mod_check declarations universes valid_sort valid_instance ind boolean
-         (arithmetic_worker_entry_candidate ind boolean (arithmetic_worker_modcore_function ind) false) function) (fun _ =>
+         (arithmetic_worker_entry_candidate_in declarations ind boolean (arithmetic_worker_modcore_function ind) false) function) (fun _ =>
        match NatLit.nat_op_checked NatLit.NatMod a b with
        | Some (NatLit.RNat value) => p_ret (Some (ind,value))
        | _ => p_ret None end)
@@ -693,7 +724,7 @@ Proof.
    destruct (template_boolean_literal_type_metadata _ _ _ translated boolean_checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_worker_entry_check_sound wfΣ hInj hHeads hNorm hComparison translated
      view found bview bfound valid_sort valid_instance sorts instances _ registered) as [certificate].
-   set (entry := arithmetic_worker_entry_candidate (mkInd key 0)
+   set (entry := arithmetic_worker_entry_candidate_in declarations (mkInd key 0)
      (mkInd (key.1,"[""Bool""]@0") 0) function quotient) in certificate.
    pose proof (arithmetic_worker_entry_call_correct wfΣ hInj hHeads hNorm hComparison
      view found bview bfound entry certificate [] (NatLit.to_N a) (NatLit.to_N b) localenv_nil) as numeric.
@@ -742,7 +773,7 @@ Proof.
    destruct (template_boolean_literal_type_metadata _ _ _ translated boolean_checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_mod_check_sound wfΣ hInj hHeads hNorm hComparison translated
      view found bview bfound valid_sort valid_instance sorts instances _ _ registered) as [certificate].
-   set (entry := arithmetic_worker_entry_candidate (mkInd key 0)
+   set (entry := arithmetic_worker_entry_candidate_in declarations (mkInd key 0)
      (mkInd (key.1,"[""Bool""]@0") 0) (arithmetic_worker_modcore_function (mkInd key 0)) false) in certificate.
    pose proof (arithmetic_mod_call_correct wfΣ hInj hHeads hNorm hComparison
      view found bview bfound entry function certificate (NatLit.to_N a) (NatLit.to_N b) eq_refl) as numeric.
@@ -1038,7 +1069,7 @@ Proof.
    destruct (template_boolean_literal_type_metadata _ _ _ translated boolean_checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_worker_entry_check_total wfΣ hInj hHeads hNorm hComparison translated
      view found bview bfound valid_sort valid_instance sorts instances
-      (arithmetic_worker_entry_candidate (mkInd key 0) (arithmetic_worker_boolean_family (mkInd key 0)) function quotient))
+      (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (arithmetic_worker_boolean_family (mkInd key 0)) function quotient))
      as [result registered].
    exists (match result with
      | None => None
@@ -1072,7 +1103,7 @@ Proof.
    destruct (template_boolean_literal_type_metadata _ _ _ translated boolean_checked) as [[bmd [bfound bview]]].
    destruct (arithmetic_mod_check_total wfΣ hInj hHeads hNorm hComparison translated
      view found bview bfound valid_sort valid_instance sorts instances
-      (arithmetic_worker_entry_candidate (mkInd key 0) (arithmetic_worker_boolean_family (mkInd key 0))
+      (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (arithmetic_worker_boolean_family (mkInd key 0))
         (arithmetic_worker_modcore_function (mkInd key 0)) false) function)
      as [result registered].
    exists (match result with

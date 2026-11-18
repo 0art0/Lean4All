@@ -82,7 +82,7 @@ checker.exe: _build/.stamp
 export_tests.exe: _build/.stamp
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa export_tests.cmx -o ../$@
 
-NATIVE_UNIT_TESTS := syntax_sharing_tests syntax_summary_tests declaration_index_tests environment_preparation_tests lean_name_key_tests numeral_candidate_tests runtime_tests
+NATIVE_UNIT_TESTS := nightly_decision_tests syntax_sharing_tests syntax_summary_tests declaration_index_tests environment_preparation_tests lean_name_key_tests numeral_candidate_tests runtime_tests
 $(addsuffix .exe,$(NATIVE_UNIT_TESTS)): %.exe: _build/.stamp %.ml cache_term_hashes.exe prepare_term_test.py
 	python3 prepare_term_test.py $*.ml _build/$*.ml
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa $*.ml -o ../$@
@@ -126,7 +126,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 ../tools/tests/test_downstream_arena.py
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
@@ -135,6 +135,7 @@ test: all cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_t
 	./lean_name_key_tests.exe
 	./syntax_sharing_tests.exe
 	./syntax_summary_tests.exe
+	./nightly_decision_tests.exe ../tools/lean-template-import/tests/NightlyStringLiteral.ndjson
 	./cached_term_hashes_tests.exe
 	./declaration_index_tests.exe
 	./environment_preparation_tests.exe
@@ -153,7 +154,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
+	  nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

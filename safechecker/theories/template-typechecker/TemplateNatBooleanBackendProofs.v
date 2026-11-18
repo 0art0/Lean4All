@@ -180,6 +180,6 @@ Definition arithmetic_boolean_certified_backend : template_split_backend declara
  template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_combined_proposal declarations (template_universes Σ) valid_sort valid_instance)
-  arithmetic_combined_request_selected arithmetic_combined_terms_selected
+  (arithmetic_combined_request_selected declarations) (arithmetic_combined_terms_selected declarations)
   arithmetic_combined_proposal_sound arithmetic_combined_proposal_total.
 End Refinement.

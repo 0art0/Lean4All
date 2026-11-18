@@ -32,10 +32,13 @@ Definition arithmetic_context_validate declarations universes valid_sort valid_i
   p_ret (if arithmetic_context_same (direct_context_view declarations valid_instance context) context
     then Some tt else None)).
 Definition arithmetic_is_call expression :=
- (** Bare alias candidates also include unrelated type constants. Let ordinary
+ (** Scalar candidates also include unrelated type applications. Let ordinary
      delta reduction handle them alone; numeric operations and Boolean heads
-     still evaluate their checked aliases as operands. *)
- match expression with arithmetic_literal _ _ | arithmetic_size_literal (Ast.tConst _ _) => false
+     still evaluate their checked scalar operands. *)
+ match expression with
+ | arithmetic_literal _ _ | arithmetic_size_literal (Ast.tConst _ _) => false
+ | arithmetic_size_literal raw =>
+   match arithmetic_byte_constant raw with Some _ => true | None => false end
  | _ => true end.
 
 Definition arithmetic_compare_proposal declarations universes valid_sort valid_instance
@@ -69,14 +72,14 @@ Definition arithmetic_compare_proposal declarations universes valid_sort valid_i
 (** Pure selection keeps non-arithmetic requests on the exact original body,
     without allocating or forcing a partial proposal. Selection is advisory;
     a selected proposal must still pass all semantic validation. *)
-Definition arithmetic_terms_selected lhs rhs :=
+Definition arithmetic_terms_selected declarations lhs rhs :=
    match arithmetic_reify lhs, arithmetic_reify rhs with
-   | Some lhs, Some rhs => arithmetic_is_call lhs || arithmetic_is_call rhs
+   | Some lhs, Some rhs => (arithmetic_is_call lhs || arithmetic_is_call rhs) && arithmetic_scalar_candidates_ready declarations lhs && arithmetic_scalar_candidates_ready declarations rhs
    | _, _ => false
    end.
-Definition arithmetic_request_selected (q : template_split_request) :=
+Definition arithmetic_request_selected declarations (q : template_split_request) :=
  match q with
- | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_terms_selected lhs rhs
+ | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_terms_selected declarations lhs rhs
  | _ => false
  end.
 
@@ -85,4 +88,4 @@ Definition arithmetic_driver declarations universes valid_sort valid_instance :
  template_shortcut_driver declarations universes
    (template_completed_backend declarations universes)
    (arithmetic_compare_proposal declarations universes valid_sort valid_instance)
-   arithmetic_request_selected arithmetic_terms_selected.
+   (arithmetic_request_selected declarations) (arithmetic_terms_selected declarations).

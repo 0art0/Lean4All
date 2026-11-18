@@ -49,14 +49,14 @@ Definition arithmetic_worker_compare_proposal declarations universes valid_sort 
 (** Pure selection keeps non-arithmetic requests on the exact original body,
     without allocating or forcing a partial proposal. Selection is advisory;
     a selected proposal must still pass all semantic validation. *)
-Definition arithmetic_worker_terms_selected lhs rhs :=
+Definition arithmetic_worker_terms_selected declarations lhs rhs :=
    match arithmetic_worker_reify lhs, arithmetic_worker_reify rhs with
-   | Some lhs, Some rhs => arithmetic_worker_is_call lhs || arithmetic_worker_is_call rhs
+   | Some lhs, Some rhs => (arithmetic_worker_is_call lhs || arithmetic_worker_is_call rhs) && arithmetic_worker_scalar_candidates_ready declarations lhs && arithmetic_worker_scalar_candidates_ready declarations rhs
    | _, _ => false
    end.
-Definition arithmetic_worker_request_selected (q : template_split_request) :=
+Definition arithmetic_worker_request_selected declarations (q : template_split_request) :=
  match q with
- | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_worker_terms_selected lhs rhs
+ | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_worker_terms_selected declarations lhs rhs
  | _ => false
  end.
 
@@ -124,7 +124,7 @@ Definition arithmetic_compact_demand_selected declarations q :=
  match q with
  | split_local (request_whnf _ raw) => arithmetic_compact_demand declarations raw
  | _ => false end.
-Definition arithmetic_all_selected declarations q := arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected q || arithmetic_combined_request_selected q || arithmetic_worker_request_selected q.
+Definition arithmetic_all_selected declarations q := arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected declarations q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected declarations q || arithmetic_combined_request_selected declarations q || arithmetic_worker_request_selected declarations q.
 (** Expose a constructor projection before attempting a typed arithmetic
     probe. Re-inferring an already exposed dependent record can otherwise
     recompute large bounds in its proof fields. This only declines a
@@ -163,12 +163,12 @@ Fixpoint arithmetic_small_projection_redex raw :=
    | (Ast.tConstruct _ _ _,bound::_) => arithmetic_small_bound_hint bound
    | _ => arithmetic_small_projection_redex value end
  | _ => false end.
-Definition arithmetic_all_terms_selected lhs rhs :=
+Definition arithmetic_all_terms_selected declarations lhs rhs :=
  if (arithmetic_projection_redex lhs && negb (arithmetic_small_projection_redex lhs)) ||
     (arithmetic_projection_redex rhs && negb (arithmetic_small_projection_redex rhs)) then false
- else arithmetic_combined_terms_selected lhs rhs || arithmetic_worker_terms_selected lhs rhs.
+ else arithmetic_combined_terms_selected declarations lhs rhs || arithmetic_worker_terms_selected declarations lhs rhs.
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_all_proposal declarations universes valid_sort valid_instance)
-   (arithmetic_all_selected declarations) arithmetic_all_terms_selected.
+   (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations).

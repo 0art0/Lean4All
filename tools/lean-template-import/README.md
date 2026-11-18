@@ -231,6 +231,17 @@ evaluator contracts compose this checker with the existing arithmetic laws.
 outside Unicode, and a `2^128` invalid input; forged functions are checked
 against their actual behavior.
 
+Nightly Lean exports with record-shaped `Decidable` use a separately proposed
+frame. It preserves the actual Boolean field and derives only its reflected
+proof by cases, without requiring an exported `instDecidableEqBool`. Older
+two-constructor declarations retain the existing frame. Declaration shape only
+selects syntax: the actual frame type, both branches, worker step and entry
+function equations still have to pass the reference validators. This avoids
+recursive div/mod fallback when constructing three-byte UTF-8 literals such as
+`≤`. `NightlyStringLiteral.ndjson` is the unchanged minimal nightly dependency
+closure; no extra helper is injected. The nightly regression also checks real
+division/remainder claims, forged but well-typed division and raw replay.
+
 Named byte projections finish structural record reductions before proposing
 an open modulo equation, which is independently checked by the reference
 checker. Transparent source aliases retain their actual cached string bodies
@@ -906,6 +917,24 @@ remains an ordinary definition: unfolding exposes the existing checked
 `Nat.ble` evaluator. Proof constants remain opaque, and failed proposals retain
 the reference reduction path. `test_native_arithmetic_unfolding.py` covers
 100-million numeral aliases, projection fields, successors and false claims.
+
+Closed computed natural operands also remain available for checked scalar proposals.
+The validator checks in an empty context, so open operands keep their ordinary
+symbolic comparison path. Candidates alone do not select native arithmetic;
+recognized arithmetic or Boolean operations evaluate them as operands.
+Candidate availability is checked against the current declarations before
+selecting native execution; unsupported operands keep ordinary lazy comparison.
+The new fallback applies only to arithmetic operands, preserving the dedicated
+division, remainder and bitwise parsers, including nested worker expressions.
+Relevant wrapper syntax can identify a literal or argument candidate, and a monomial-code hint proposes
+the small value used by Lean's Kronecker certificates before the surrounding
+shift becomes enormous. The existing frozen numeral checker independently
+checks the original operand's Nat type and conversion to that value. Neither
+the function name nor constructor positions authorize conversion.
+`test_computed_scalars.py` replays the original Kronecker certificate, custom
+and nested identity wrappers, and raw output. Altering either wrapper or
+`Mon.code_k` to return zero rejects the old result and accepts the actual
+fallback result.
 
 Run `python3 tools/lean-template-import/tests/test_verified_arithmetic.py pipeline/checker.exe`
 from the repository root for the actual Lean and forged-body regressions. These checks also run in the standard pipeline suite. The companion

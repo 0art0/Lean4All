@@ -81,12 +81,12 @@ Definition arithmetic_bit_entry_proposal declarations ind boolean operation func
               [value;x;Ast.tRel 3;small;bounded] in
              Some {| bit_entry_worker := {|
               bit_bound := constant "[""Nat"",""lt""]@0"; bit_function_term := worker;
-              bit_division := arithmetic_worker_entry_candidate ind boolean division true;
+              bit_division := arithmetic_worker_entry_candidate_in declarations ind boolean division true;
               bit_equality := arithmetic_bit_equality_candidate ind;
               bit_worker_frame := {| bit_frame_operation := operation;
                bit_frame_addition := constant "[""Nat"",""add""]@0";
                bit_frame_function := arithmetic_bit_frame_candidate ind boolean operator |};
-              bit_remainder_core := arithmetic_worker_entry_candidate ind boolean (constant "[""Nat"",""modCore""]@0") false;
+              bit_remainder_core := arithmetic_worker_entry_candidate_in declarations ind boolean (constant "[""Nat"",""modCore""]@0") false;
               bit_remainder := remainder; bit_recursive_proof := recursive |};
               bit_entry_eager := eager_input; bit_entry_function := function;
               bit_entry_initial_proof := initial_proof |}
