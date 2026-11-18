@@ -1,4 +1,49 @@
-**RESUME HERE (run 70, 2026-11-18: item 2.4 inventory and generalisation plan written (below). Items 2.2/2.3 are BLOCKED: the per-key certificate route of run 67 (`hk_cert`/`hk_nok`) cannot be discharged for born fields that cycle back to another key's copy, so a new joint "born copy realization" model theorem is needed. Coordinator decision requested. No code change, no switch, no live-gate change. PA identical.)**
+**RESUME HERE (run 71, 2026-11-18: item 2.4 generalisation DONE for TContainer and NewInd, in new files `theories/ModelNestedTauSourceG.v` and `theories/ModelNestedTauNewIndG.v`. The old instance discharges every generic hypothesis, and the restated theorems are syntactically equal to the old ones. Old files untouched, nothing switched, live gate unchanged. PA identical.)**
+
+Branch `setmodel-m6`, HEAD before this run `604d55de3`. Commits (author/committer tabareau, no trailer): `b4f3425b5` (generic TContainerG), `48ae294ce` (old instance of TContainerG), `d20743450` (generic NewIndG + old instance), then the handoff/README commit.
+
+### What was built
+- **`ModelNestedTauSourceG.v`**. Functor `ModelNestedTauSourceG` with `Include ModelNestedTauNewInd` (which includes TauSource), module `TauSourceG`.
+  - Section `ArgsMtG` adds `_mt` helpers: `mvp_dargs_go_mt_in`, `mvp_args_capb_mt_in`, `mvp_lamupc_arg_mb_mt_inv`, `mvp_upcopy_arg_mb_mt_noup`.
+  - Section `TContainerG` is a pruned copy of `TContainer`: the lemmas that are no longer needed (the nok/xok/of_mb chain, `tau_caps_free`, `tau_key_args_of_capb`, …) were deleted.
+    - It is generic in `Context (mt)` via the block equations `mt_params` (`= nested_binders_context (mvp_params md)`), `mt_npars`, `mt_univ` (`= md.ind_universes`), `mt_orig` (the conclusion of `mvp_compile_original_body`) and `mt_copy` (for a key copy body with no indices: `∑ B, nth_error mt.bodies (#|md.bodies| + (mvp_base k + b)) = Some B × rev B.indices = map nested_binder_decl (mvp_key_caps k)`).
+    - The old `copy`/`keys_consistent`/`keys_levels`/`blk`/`certs`/`caps_copies` are replaced by:
+      - `nopi`;
+      - `orig_okb` (the `forallb tau_fields_okb` half of `blk`, original bodies only);
+      - `kx_cu` (closed key instance);
+      - `kx_args` (`sigT ue, mvp_ue_ok ue (global_levels univs) /\ mvp_args_capb_mt ue rest tg md mt (mvp_key_caps k) k cmd`);
+      - `kx_ccl` (`mvp_caps_closedb`);
+      - `kx_real`: the conclusion of `tau_copy_realization` per key and copy, with the premises `mvp_icontainer cmd`, `#|k.2| = ind_npars cmd`, `nth_error (mvp_copy_indices k cmd) b = Some J`, `#|Bs| = np`, `pars_fit gt mt w Bs`, `#|cs| = #|mvp_key_caps k|` and `cs` fitting the cap types.
+    - `tau_ref_stmt`, `tau_inner_arg`, `tau_inner_ref_interp`, `tau_container_field_transfer` and `tau_container_field_transfer_core` no longer take `cert`/`capscopies`.
+    - `tau_inner_copy_ref`, `tau_capb_upcopy_only` and `tau_capb_lamup_only` use the `_mt` checks and inversions.
+  - Section `TCompileInst` is the old instance, `mt := mvp_compile`, with the old context: `tau_compile_mt_copy`, `tau_compile_orig_okb`, `tau_compile_kx_cu/_kx_args/_kx_ccl`, `tau_compile_kx_real` (the old `certs`+`blk`+`tau_nok_sound`+`tau_icopies_corr`+`tau_copy_realization` chain, moved out of the core), and `tau_compile_ind_sem_transfer`, whose type is `constr_eq` to the old `TauSource.tau_ind_sem_transfer`.
+- **`ModelNestedTauNewIndG.v`**. Functor `ModelNestedTauNewIndG` with `Include ModelNestedTauSourceG`, module `TauNewIndG`.
+  - Section `NewIndG` is a copy of Section `NewInd` with the same generic hypotheses. `kx_real` is quantified `forall φ v, satisfies v (global_ext_constraints (Σt, φ)) -> …`.
+  - Local `declared_target_g`, `decl_target_g`, `params_target_g`, `ptel_target_g`, `penv_transfer_g`, `ctel_closed_tgt_g` and `hv_mt` replace the mt-specific `ST.*` and `ModelNestedNewInd` lemmas. `tg := mvp_target_name rest kn` is still a `Let`.
+  - Section `NewIndInst` contains `tau_compile_env_model_cons`, whose type is `constr_eq` to the old `TauNewInd.tau_env_model_cons`.
+- **Deviation from the coordinator plan.** There is no separate key table `K`/`cidx`/`kcaps`: the generic sections keep `mvp_keys`/`mvp_copy_indices`/`mvp_key_caps`/`mvp_base`. Reason: the originals' compiled fields are hard-wired to `mvp_base` over `mvp_keys`, and in the born block the old keys keep the same caps and indices. Only `mt`, the per-key arg check (`_mt`) and the realization vary. If born needs extra keys, they must appear as born occurrences handled by the born field transfer (`ModelNestedBornTau`), not through this key table.
+- The old files (`ModelNestedTauSource.v`, `ModelNestedTauNewInd.v`) are untouched. The old names are not restated from the generic ones; they coexist. Nothing downstream uses the G files yet.
+
+### Tests and timings (`rocq c` alone, load about 2.1)
+- Full `make -f Makefile.rocq -j 10`: OK.
+- `r71/verify/pa.sh`: PA_IDENTICAL.
+- Control `NestedMvpCompile` 13.35 / 13.64 (load 2). New files: `ModelNestedTauSourceG` 17.59 / 16.90, `ModelNestedTauNewIndG` 8.08 / 8.10.
+- No existing `.v` file changed, so no existing timing changed. The total build grows by about 25 s of new files, off the critical path of the gate.
+
+### Next steps
+1. **Born instance of the generic hypotheses** (`born_copy_realization`, approved). For the born block `mt = bsh_mt`, prove:
+   - `mt_params`/`mt_npars`/`mt_univ`/`mt_orig`/`mt_copy` (born block structure, `NestedMvpBorn*`);
+   - `nopi`/`orig_okb`;
+   - `kx_cu`, `kx_args` (from `mvp_bshare_hkx`, mt0 = `bsh_mt`; convert `global_ext_levels` to `global_levels univs` as in `mvp_key_ue_ok`), `kx_ccl` (`mvp_bshare_hccl`);
+   - `kx_real` via the new joint theorem `born_copy_realization`.
+2. Then integrate `ModelNestedBornTau` and the G files into the `ModelNestedEnv` include chain (TauSource must not be included twice: `ModelNestedBornTau` includes TauSource, while G includes TauNewInd → TauSource; rebase `ModelNestedBornTau` on `ModelNestedTauNewIndG` or the reverse).
+3. Optionally restate the old `TauSource`/`TauNewInd` names from the generic ones and drop the duplicates. Time it: this would remove about 20 s of duplicate proofs but requires moving TauCert's include.
+
+Estimate: born instance of the block equations and per-key facts, 1–2 runs; `born_copy_realization`, 2–4 runs (the hard part, see the run 70 blocker analysis); integration and switch, 1–2 runs.
+
+---
+
+**(run 70, 2026-11-18: item 2.4 inventory and generalisation plan written (below). Items 2.2/2.3 are BLOCKED: the per-key certificate route of run 67 (`hk_cert`/`hk_nok`) cannot be discharged for born fields that cycle back to another key's copy, so a new joint "born copy realization" model theorem is needed. Coordinator decision requested. No code change, no switch, no live-gate change. PA identical.)**
 
 Branch `setmodel-m6`, HEAD before this run `795d577d1`. The only commit is the handoff/README one (author/committer tabareau, no trailer).
 
