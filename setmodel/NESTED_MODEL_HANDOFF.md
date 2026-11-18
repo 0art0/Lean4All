@@ -1,3 +1,49 @@
+**RESUME HERE (run 61, 2026-11-18: decision F stage 3, step 1 DONE: CtorTyping `Section Copy` is generic (captures `kc`, base, view `vc`, container fact `mvp_ico`, lookup `hcpb` on the generic block). Step 2 (born-field typing) designed, NOT built; τ and gate not done. No switch, no freeze, no arm pair.)**
+
+Branch `setmodel-m6`, HEAD before this run `c28908d11`. Commit `74331b406` changes only `theories/NestedMvpCtorTyping.v`. No `Admitted`/`Axiom`/new `Parameter`/fuel. `Print Assumptions` byte-identical (`<scratch>/r61/verify/pa.sh`: `PA_IDENTICAL`). Full build green (344 s, -j16).
+
+#### What was built (run 61)
+- Before `Section Copy` (inside `Env`):
+  - `mvp_ico cmd k := mvp_icontainer cmd /\ ind_npars cmd = #|k.2|`. It is a Definition on purpose: as a bare conjunction, `lia` picked the section hypothesis up and every lemma proved with `lia` gained it as an argument.
+  - `mvp_copy_field_g kc base vc C cmd k q tc`: the r15 field with `#|kc|`, `base + b`, `mvp_cap_sort kc`, and `vc` in `mk_fixed`.
+  - `mvp_copy_constructor_g` (uses `mvp_copy_sorts_sh`).
+  - `mvp_copy_sorts_sh_length`.
+  - `mvp_copy_field_g_old` (reflexivity) and `mvp_copy_constructor_g_old` (by `mvp_copy_sorts_sh_eq`; the two sort Fixpoints are not delta-convertible).
+- `Section Copy` context: `ue hue k cmd (hico : mvp_ico cmd k) hcm hcons kc (hargs : mvp_args_capb .. kc k cmd)`. Further context added before `orig_occ_typed_g`:
+  - `base` and `vc`;
+  - `hvc` (`vc` preserves `nested_field_target target u o`);
+  - `hcpb b0 bc` (the body at `#|md|+(base+b0)` of `mt` has sort `mvp_cap_sort kc ui cmd bc.sort@[ui]` and indices `nested_binders_context (kc ++ mvp_copy_indices k bc)`).
+  - `caps` is a `Local Notation` for `kc`. A `Let` broke syntactic `destruct` matches.
+- Generic theorems: `copy_key_sort_wf_g`, `copy_arity_wf_g`, `copy_body_ishape_g`, `orig_occ_typed_g` (extra premise `base = mvp_base k`; it does not need `hico`), `copy_ncc_typed_r15_g`, `copy_ncc_indices_r15_g`. The fields use `mvp_copy_field_g`/`mvp_copy_sorts_sh`, and the sorts use `mvp_cap_sort kc`.
+- New `Section CopyOld` after `End Copy`, with the old context (`hk`, `mvp_key_caps`):
+  - `copy_icontainer` (old proof) and `copy_cpb_old` (via `mvp_compile_body` + `mvp_mt_old_body`);
+  - old-name restatements, all by `exact (generic args..)`: `copy_key_sort_wf`, `copy_arity_wf`, `copy_body_ishape`, `orig_occ_typed`, `copy_ncc_typed_r15`, `copy_ncc_indices_r15` (the last two after `rewrite -mvp_copy_constructor_g_old`);
+  - the old-only `copy_field_conv`, `copy_constructor_rel`, `copy_ncc_typed`, `copy_ncc_indices`, moved here unchanged.
+- Signature check: `About`/`Check` on all 625 names (`<scratch>/r61/verify/about.sh`, line numbers filtered). Every restated name is byte-identical, and so are all names used outside the file (`copy_declared`, `copy_onI`, `copy_body_ishape`).
+  - 65 internal `Section Copy` helpers changed signature (they gained `kc` and/or `hico` instead of `mvp_key_caps`/`hk`), e.g. `copy_caps_*`, `copy_arg_tgt_*`, `copy_beta_*`, `copy_fields_typed`, `copy_subslet_tgt`, `copy_target_tele`, `copy_key_sort_rel`.
+  - None of them is used outside the file; NestedMvpLamX.v mentions `copy_arg_tgt_lamupx` only in a comment.
+
+#### Timings (files alone, load ~0.6–1.1)
+CtorTyping 28.7/28.85 s against 28.2 at run 60 (+1.8% raw). Control Compile 13.71 (13.4–13.6), so about +1% normalised. No other file changed; gate untouched.
+
+#### Step 2 analysis (born-field case), NOT built
+In `copy_fields_typed`, `hrec` requires every field mentioning `C` to be `mk_rec`/`mk_pi`. A born field (`mk_fixed`, `mvp_born_at` = Some) needs a third case: the field's target is `mvp_born_ref` `tInd target (#|md|+base_in T k'+ind') uabs (params_at ++ map tRel (rev cs) ++ idx)`. Typing it through `mvp_type_iind` needs:
+1. a born-block lookup like `hcpb` for `k'` (from `mvp_copies_T` and `mvp_base_in`; mechanical);
+2. `mvp_bcaps T k' = bs`: from `mvp_born_closedb` (no duplicate key; the born step adds nothing, so every `mvp_badd` was a no-op) plus soundness of `mvp_binder_eqb`;
+3. capture arguments `tRel (rev cs)` typed against `bs`. The `mvp_born_capty` types are `mvp_lower`ed reducts read with `mvp_fix_red_b`, while the generic Copy fixed field uses `mvp_beta_or_b`, so this goes through `copy_field_conv`/`nfv_conv` plus lift/lower algebra;
+4. index arguments `idx`, which are target-free and so unchanged by `mvp_born_norm` (a lemma to prove), typed against `mvp_copy_indices k' bc'` with the captures substituted. Nothing in `mvp_born_okb_bsh` checks this. The expected index types depend on the NORMALISED uniform arguments (copy references), and the source typing of the field does not give that.
+   - DECISION NEEDED: add a decidable check to the born arm. The natural one is an `mvp_lead_instb_g`-style instance check of `idx` against the index telescope of the born copy, as for `mk_rec` fields (`hrec`). It only restricts the new born acceptance, not the old one. Run 59 tests need re-checking; Rose/Box and Rose2 have no indices, so they should pass.
+
+Later fields after a born field also need the `beta_fdl`/`hinv3` invariants extended: a born field's type is a target reference and is not captured. Also, the born-key copy fields (`mvp_copy_field_K`: `mvp_born_red` = `mvp_fix_red_b`, `mvp_view_ccK`) differ from `mvp_copy_field_g` (`mvp_beta_or_b`) in `mk_fixed`. This needs either a reduction-parametric field, or a `copy_field_conv`-style `nfv_conv` bridge; `hvc` with `vc := mvp_view_ccK` needs a target-preservation lemma.
+
+#### Resume point (exact)
+1. Decide the born index check (item 4 above). Define it next to `mvp_rec_fields_okb_b` in `NestedMvpBornChecks.v` and conjoin it in `mvp_container_capb_atl_bsh` (Born files are not gated yet). Re-run `ModelNestedBornChecksTests.v`.
+2. Generalise `copy_fields_typed`'s `hrec` to a sum with a born case carrying (lookup of `k'`, `bs = bcaps`, capture typing, index instance), and prove the born induction step through `mvp_type_iind`. Then derive the born case from `mvp_born_okb_bsh` (items 1–3).
+3. Make the field reduction a parameter, or bridge `mvp_fix_red_b`/`mvp_view_ccK`, for born keys.
+4. τ lemmas, then the gate (switch name `mvp_bkx` still to be checked free), as in the run 60 plan.
+
+Estimate: step 2 about 2–3 runs (including the new check); τ about 1; gate about 1.
+
 # Nested inductive set model continuation plan
 
 **RESUME HERE (run 60, 2026-11-18: decision F stage 3, step 1 PARTIAL: the CtorTyping `Env` section is generic in the copy list; the `Copy` section (key table, born fields), τ and the gate are NOT done. No switch, no freeze, no arm pair.)**
