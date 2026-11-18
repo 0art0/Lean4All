@@ -64,3 +64,22 @@ Example r64_born_ctors :
     [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
      (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r64_expected.
 Proof. vm_cast_no_check (@eq_refl _ r64_expected). Qed.
+
+(** Run 66: the born consistency conjunct [mvp_born_consb] on the same six
+    blocks.  It changes no verdict of [mvp_born_okb_bsh] above. *)
+Definition r66_expected := [true; true; true; true; true; true].
+
+Example r66_born_cons :
+  map (fun x => let b := mvp_bshare x.1 nm_source nmb_target x.2 in
+                mvp_born_consb x.1 x.2 b.(bsh_sh).(msh_keys) b.(bsh_T))
+    [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
+     (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r66_expected.
+Proof. vm_cast_no_check (@eq_refl _ r66_expected). Qed.
+
+(** Run 66: the born key conjunct [mvp_born_keyb] (shape, order, s2 and
+    the [mvp_beta_alt] key check, per born-table key) on the same blocks. *)
+Example r66_born_key :
+  map (fun x => mvp_born_keyb x.1 nm_source nmb_target x.2 (mvp_bshare x.1 nm_source nmb_target x.2))
+    [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
+     (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r66_expected.
+Proof. vm_cast_no_check (@eq_refl _ r66_expected). Qed.

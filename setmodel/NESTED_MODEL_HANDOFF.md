@@ -1,3 +1,31 @@
+**RESUME HERE (run 66, 2026-11-18: decision F stage 3, continued. Items 1 and 2 done; item 3 (τ) is stated and its reduction step is proved; the per-key model lemma is open. No switch, freeze or arm pair.)**
+
+Branch `setmodel-m6`, HEAD before this run `83847a0c1`. Commits (author/committer tabareau, no trailer): `6bd8e0b0e` (items 1+2) and the handoff commit (item 3).
+
+- **Item 1 (consistency and wf_sort of born keys).** Approved new restriction, born path only (no gate reads it). Both checks are decidable and documented in `NestedMvpBornChecks.v`. `mvp_born_okb_bsh` is now closedb → allb → ctorsb → **consb** → **keyb** → validb → capb.
+  - `mvp_born_consb Σ md keys T`: for every born-only key `k` of `T` (`existsb (k==) keys = false`) with a container `cmd`, it requires `mvp_poly_inst cmd.(ind_universes) k.1.2` (monomorphic with `u = []`, or polymorphic with the right length and no constraints), and every level of `k.1.2` must be in `mvp_levels md cmd`. Old keys keep `mvp_key_consistent` (source check).
+  - New file `NestedMvpBornCons.v`: `mvp_born_okb_bsh_inv` (the six projections), `mvp_born_consb_in`, `mvp_bshare_key_consistent` (old keys via `mvp_share_keys` + `mvp_key_consistent`; born keys via `mvp_poly_inst_sound` + `mvp_univ_okb_wf` + `mvp_key_levels`). It also has **`mvp_bshare_hkey`**, the full `hkey` of `born_ctor_any_typed` at `mvp_bshare` (wf_sort comes from `copy_body_sort_wf`).
+- **Item 2 (the remaining premises).** The born gate's beta check uses `mvp_beta_alt_mt`, but `hbk` needs `mvp_beta_alt`. These agree only at `mvp_compile`, so a second approved born-only check was needed:
+  - `mvp_born_keyb Σ kn target md b`: for every key of `T` with container `cmd`, at `ue := mvp_bkey_ue` (inlined), it requires `mvp_icontainer cmd`, `npars =? #|k.2|`, `mvp_copy_orderb`, `mvp_s2_key_okb … mvp_ssw`, and `mvp_beta_key_okb_wyl ue … (mvp_beta_alt ue …) (Some []) …`.
+  - New file `NestedMvpBornAll.v` contains `mvp_bkey_atl_inv`, `mvp_born_keyb_in`, `mvp_bshare_pre` (`hpre` from `mvp_born_pass_ext`) and **`mvp_bshare_ctor_typed`**: `mvp_born_okb_bsh D kn target md (mvp_bshare …)` ⇒ for every key `k ∈ mvp_bkeys T`, container, body `b0`, ctor `j`, the born constructor is `nested_constructor_typed` (the `born_ctor_any_typed` conclusion at `kcT := mvp_bcaps T`). Remaining premises are section variables: `wfΣt`, `wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa hsrc`, `hup hpxs`. Closed under the global context (Print Assumptions: primitives only).
+  - Tests (`ModelNestedBornChecksTests.v`): there is no verdict change. Rose/Box, Rose2 and W2 are still accepted; the other three are still refused. New examples `r66_born_cons` and `r66_born_key` are true on all six blocks.
+- **Item 3 (τ for born keys), against the model.** There is no syntactic τ. DESIGN §4 restated:
+  - *Per-key statement* (`mvp_born_key_den`, the born analogue of `tau_ref_stmt`): in the target environment of the born block (`g' := tau_target_genv_at gt tg mt_born caps`, `mt_born` = the `mvp_copies_T` block), a born container occurrence `tInd C u args` (`mvp_born_key d cty … = Some (ind',k',cs,bs)`, `k' ∈ mvp_bkeys Tf`) denotes the same set as `mvp_born_ref Tf d ind' k' (map tRel (rev cs) ++ skipn npars args)`.
+  - *Normalisation preserves the denotation* (**`mvp_born_norm_den`**, new file `NestedMvpBornDen.v`, PROVED): for any denotation `den` that is a congruence on `tInd` arguments and any relation `R` (refl/trans), `mvp_born_key_den` at the final table `Tf` implies `R (den t) (den (mvp_born_norm T d cty t).2)` whenever `Tf` extends the resulting table. The helpers are `mvp_badd_in`, `mvp_bkeys_prefix_in` and `mvp_born_ref_app`.
+  - The model instance (`den := interp g w E`, `R a b := ModelSets.Box (a ≡ b)`) was checked in scratch and typechecks. It belongs inside an `IZFU` functor of the τ chain:
+    ```
+    Lemma interp_tInd_cong g w E ind u l l' : Forall2 (fun a a' => ModelSets.Box (interp g w E a ≡ interp g w E a')) l l' ->
+      ModelSets.Box (interp g w E (tInd ind u l) ≡ interp g w E (tInd ind u l')).
+    Proof. intros h. cbn [interp]. constructor. apply fequal.
+      induction h as [|a a' l l' [e] _ IH]; [reflexivity|]. cbn. exact (fequal2 (fun x y => x :: y) e IH). Qed.
+    (* then *) @mvp_born_norm_den Σ target md _ (fun a b => ModelSets.Box (a ≡ b)) (fun x => ModelSets.box (eqS_refl x))
+       (fun x y z h1 h2 => match h1, h2 with ModelSets.box e1, ModelSets.box e2 => ModelSets.box (trans e1 e2) end)
+       (interp g w E) (interp_tInd_cong g w E) Tf d cty hk
+    ```
+  - No new model hypothesis and no public statement change so far.
+- **Open, exact resume point.** Prove `mvp_born_key_den` for `interp` at the born target genv: generalise `tau_inner_ref_interp` / `tau_container_field_transfer_core` (`ModelNestedTauSource.v`, Section TContainer, which fixes `mt := mvp_compile rest kn tg md`, bases `mvp_base_in (mvp_inner_keys …)`, certificates over `mvp_keys`) to `mt := mvp_copies_T` block, keys `mvp_bkeys T`, base `mvp_base_in (mvp_bkeys T)`. Prefer a new file over growing TauSource (19.3 s). After that come the gate-level consumers: the gate reading the born path (`mvp_bkx`), then the 22nd switch, freeze `_r66a`/next, and the arm pair.
+- Timings (s, `rocq c` alone, load ≈ 0.9–1.0): Compile 13.6 → 13.55/13.44 (control), BornChecks 12.37 → 12.47/12.43 (+0.5–0.8%), BornKey 4.15 → 4.14, BornOld 4.29 → 4.26. New: BornCons 4.14, BornAll 4.20, BornDen 4.01, BornChecksTests 4.29. PA_IDENTICAL (`<scratch>/r66/verify/pa.sh`).
+
 **RESUME HERE (run 65, 2026-11-18: decision F stage 3, continued. Items 1 and 2 done; item 3 (τ) not started. No switch, freeze or arm pair.)**
 
 Branch `setmodel-m6`, HEAD before this run `bfbb7b45d`. Commits (author/committer tabareau, no trailer):

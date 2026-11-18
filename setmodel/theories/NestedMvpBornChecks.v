@@ -571,10 +571,45 @@ Definition mvp_born_ctorsb (keys : list mvp_key) (T : mvp_btab) : bool :=
         b.(ind_ctors)) cmd.(ind_bodies)
     | None => true end) (mvp_bkeys T).
 
+(** Run 66: the instance of every born-only key (not among [keys]) is
+    consistent with no constraint: the container is monomorphic with the
+    empty instance, or polymorphic without constraints with an instance of
+    the right length whose levels lie in [mvp_levels md cmd]
+    ([mvp_poly_inst]; decidable; restricts only the born acceptance).  The
+    old keys get the consistency from the source check
+    ([mvp_key_consistent]). *)
+Definition mvp_born_consb (keys : list mvp_key) (T : mvp_btab) : bool :=
+  forallb (fun k => if existsb (fun k0 => k == k0) keys then true else
+    match mvp_container Σ k with
+    | Some cmd => if mvp_poly_inst cmd.(ind_universes) k.1.2
+        then forallb (mvp_univ_okb (mvp_levels md cmd)) k.1.2 else false
+    | None => true end) (mvp_bkeys T).
+
+(** Run 66: the shape of every key of the table, as the copy constructor
+    lemmas read it: an inductive container with as many parameters as the
+    key arguments ([mvp_icontainer]), the container order and second-stage
+    key checks of the gate ([mvp_copy_orderb], [mvp_s2_key_okb]), and the
+    β key check with the alternatives over the compiled block
+    ([mvp_beta_alt]) at the [ue] chosen by the born capture check
+    ([mvp_bkey_ue], inlined).  Decidable; restricts only the born
+    acceptance. *)
+Definition mvp_born_keyb (b : mvp_bshared) : bool :=
+  forallb (fun k => match mvp_container Σ k with
+    | Some cmd => let caps := mvp_bcaps b.(bsh_T) k in
+      let ue := if mvp_container_capb_atl_bsh b.(bsh_T) None k cmd b.(bsh_mt) caps then None else Some (mvp_levels md cmd) in
+      if mvp_icontainer cmd then if cmd.(ind_npars) =? #|k.2| then
+      if mvp_copy_orderb Σ k.1.1 cmd then
+      if mvp_s2_key_okb Σ target mvp_ssw k cmd then
+        mvp_beta_key_okb_wyl ue Σ target md true (mvp_beta_alt ue Σ target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+      else false else false else false else false
+    | None => true end) (mvp_bkeys b.(bsh_T)).
+
 Definition mvp_born_okb_bsh (b : mvp_bshared) : bool :=
   if mvp_born_closedb Σ target md b.(bsh_T) then
   if mvp_born_allb b.(bsh_T) then
   if mvp_born_ctorsb b.(bsh_sh).(msh_keys) b.(bsh_T) then
-  if mvp_copies_validb_bsh b then mvp_copy_capb_bsh b else false else false else false else false.
+  if mvp_born_consb b.(bsh_sh).(msh_keys) b.(bsh_T) then
+  if mvp_born_keyb b then
+  if mvp_copies_validb_bsh b then mvp_copy_capb_bsh b else false else false else false else false else false else false.
 
 End BornChecks.
