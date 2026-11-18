@@ -1,3 +1,45 @@
+**RESUME HERE (run 81, 2026-11-18). The model steps of the insertion layout are built (new file `theories/NestedMvpMutualizeKKModel.v`): the `new_ind_model` transport across the fresh tg, plus `mvp_kk_model_const`, `mvp_kk_model_kept` and `mvp_kk_model_repl`. The whole-environment fold is NOT built: wf of a re-checked renamed block is only at `mvp_true_pc`, while the model steps need pcuic wf of the env below (see "Fold"). PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
+
+## Run 81
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### New file `theories/NestedMvpMutualizeKKModel.v` [V]
+Module functor `NestedMvpMutualizeKKModel (Z) (C)`, opening `E := ModelNestedEnv Z C`, as the K model does.
+- Section Insert (`univs retro kn md x rest`, Σ = kn::rest, Σ′ = kn::x::rest):
+  - `kk_ins_declared_name`, `kk_ins_kn`, `kk_ins_minductive`, `kk_ins_inductive` (for `x.1 <> kn`).
+  - `new_ind_model_insert g g' (hx : x.1 <> kn) (hag : genv_agree (declared_name Σ) g' g) : new_ind_model Σ g kn -> new_ind_model Σ' g' kn`. The 19 fields are transported as in the old-block branch of `env_model_cons_ind`. Closedness comes from `ni_closed`/`ni_idxcl`. Freshness of x is not needed.
+- `nested_tau_step_at_base_agree g0 gt kn tg mt caps nb : genv_target_of tg g0 gt -> genv_agree (fun c => negb (tg == c)) (nested_tau_step_at gt gt …) (nested_tau_step_at g0 gt …)`.
+- `new_ind_model_of_realized Σ g kn : realized_env_model Σ g -> new_ind_model Σ g kn`. Every `ni_*` field is the corresponding `rm_*` field. With it, the transport goes through the K-step result (`nested_tau_cons_checked_gen_c`) and does not reopen `tau_new_ind_model`.
+- `kk_declared_name_cons_inv`.
+- Section KKModel (`cs`, mk := `mvp_mutualize_kk cs`):
+  - `mvp_kk_model_const univs retro rest kn cb g`: wf(pcuic) of `(kn,ConstantDecl cb)::d'`, `cst_quot = None -> cst_body <> None`, realized d' g ⟹ realized (mk (const::rest)).1 (`const_of g kn cb` …). This is the constant branch of `nested_env_model_n` through `G.realized_cons_const`. No alias is needed.
+  - `mvp_kk_model_kept`: same premises as `mvp_k_model_kept`, with md′ := `mvp_kk_ren (mk rest).2 kn md`. The result is the τ step (`nested_tau_cons_checked_gen_c`).
+  - `mvp_kk_model_repl`: premises are replb, wf(pcuic) Σ0, accepts pc, realized Σ0 g, on_udecl, fresh kn d′, on_inductive(pc), `mvp_closedb`, `mvp_tbl_fok`, `mvp_nested_cap_okb d' kn md'`, `mvp_s2_keys_okb`. It returns
+    `realized (tg::d') gT × realized (mk (kn::rest)).1 (nested_tau_step_at gT gT kn tg mt caps nb)`, with gT := `block_step g tg mt`. The tg part comes from `nested_target_step_cap_gen`. For kn, `env_model_cons_ind` is applied over rest := tg::d′ with g′ as above, and its `new_ind_model` comes from the K step over kn::d′ moved by `new_ind_model_insert`, which uses the base agreement weakened through `declared_name_fresh`.
+
+### Fold over the environment (NOT built): obstruction [I, from the statements]
+- `mvp_kk_model_kept` and `mvp_kk_model_repl` need `wf (pcuic) Σ0` of the env below the step. `mvp_kk_wf_kept_chk` (a re-checked renamed block) gives wf only at `mvp_true_pc`.
+- So a step above a renamed block cannot use the model steps as stated. This is the same reason `mvp_kk_lastb` (only the top block is renamed) was kept for wf in run 80. Under `mvp_kk_lastb` the renamed block is the top one, so nothing sits above it and the fold closes.
+- Next step: `mvp_kk_env_model` by induction on decls under `mvp_kk_lastb cs decls` (plus the per-block decidable checks, as booleans over the env).
+  - Invariant: `wf(pcuic) (mk decls').1 × realized (mk decls').1 g` for all strict suffixes.
+  - Below the top, only const / kept_fixed / repl occur. For kept_fixed (not renamed, `nestsb = false`), the model step is `mvp_kk_model_kept` with md′ = md. Its wf comes from `mvp_kk_wf_kept_fixed`.
+  - The top block is renamed: model by `mvp_kk_model_kept`, wf by `mvp_kk_wf_kept_chk` (not needed after the top).
+  - The per-step premises (on_inductive over d′, on_udecl, closedb, fresh) come from the source wf by weakening, as in `mvp_kk_wf_repl`.
+  - Estimate: 1 run.
+- Unverified [I]: `mvp_nested_cap_okb d' kn md'` / `mvp_s2_keys_okb` / `mvp_tbl_fok` for the renamed `typing` (it nests through tg, a compiled mutual block). These must be checked by evaluation on the real env (on the checks only, never `Eval vm_compute` of the environment). If they fail, the τ step for the renamed top needs a variant.
+
+### Remaining obligations for the connection to the public theorem about Σ [I]
+1. S1 alias (renamed top only): `interp g′ (mvp_rename (mvp_rho ρ) t) ≡ interp g t` for t in the source top block. This needs g′ at kn equal to g′ at tg through the copy = container set equality (tg leastness). On other blocks, terms are verbatim and `extends` gives the agreement.
+2. tg projection: from `realized Σ′ g′`, get the model of Σ = Σ′ minus tg (and with the source top instead of the renamed one), using g′ restricted to Σ's names. This is the V1 projection (never built). The agreement is `genv_agree (declared_name Σ)`, which holds since tg ∉ declared_name Σ.
+3. Then the public `NestedEnvConsistency` statement for Σ, unchanged.
+
+### Timings (uptime load ~0.3)
+New file NestedMvpMutualizeKKModel 6.01 s. Control NestedMvpCompile 13.37 s (run 80: 13.41 s). No existing `.v` file edited.
+
+### Verification
+Full `make -f Makefile.rocq -j 10` clean. `<scratch>/r81/verify/pa.sh`: PA_IDENTICAL (`cmp r81/verify/PA10.out r30/verify/PA10.out`). No Admitted/admit/Axiom/Parameter in the new file.
+
 **RESUME HERE (run 80, 2026-11-18). D79-1 done: conversion extended with δ inside product domains (typed-conversion soundness); the real `typing` block now passes 19/19 constructors. OBL-C solved by the INSERTION LAYOUT Σ′ = [ρ typing; arity_relevant; convSpec0; tg; Σ1] (user-approved): wf is built per step (new file `NestedMvpMutualizeKK.v`), condition R_K (`mvp_k_condb`) dropped for wf. The model of convSpec0 in Σ′ is NOT built (design + estimate below). PA byte-identical; no existing `.v` file edited; gate unchanged.**
 
 ## Run 80
