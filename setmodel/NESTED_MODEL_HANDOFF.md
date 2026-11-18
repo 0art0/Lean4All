@@ -1,3 +1,36 @@
+**RESUME HERE (run 67, 2026-11-18: decision F, τ for born keys. Item 1 is proved generically in `mt`, under per-key hypotheses (stated below). Item 2 is not done: the model has no born-block target step. Item 3 was not attempted: no switch, freeze or arm pair, and the gate is unchanged.)**
+
+Branch `setmodel-m6`, HEAD before this run `e6b74cfb6`. One commit (author/committer tabareau, no trailer).
+
+- **Item 1 (τ for born keys): proved generically.** Two new files; no existing file was edited apart from `_RocqProject.in`.
+  - `NestedMvpBornDenIn.v` (syntactic, 4.13 s). It provides `mvp_badd_in_pair`, `mvp_forallb2_binder_eq`, `mvp_bcaps_nodup` (`NoDup (mvp_bkeys T) -> In (k,bs) T -> mvp_bcaps T k = bs`), `mvp_born_key_den_in` and `mvp_born_norm_den_in`.
+    - `mvp_born_key_den_in` is `mvp_born_key_den` with the premise `In (k',bs) Tf` in place of `In k' (mvp_bkeys Tf)`. The model lemma needs `mvp_bcaps Tf k' = bs` to match the cap count of the copy.
+    - `mvp_born_norm_den_in` is the same reduction as `mvp_born_norm_den`, now from the `_in` per-key statement. `mvp_born_norm_den` itself is unchanged.
+  - `ModelNestedBornTau.v` (functor `ModelNestedBornTau (Z : IZFU) (C : ChoiceOp Z)`, which includes `ModelNestedTauSource`; inner module `BornTau`; 6.63 s). It also has a top-level `mvp_born_binders_nth` and `interp_tInd_cong`.
+    - Section `BornTau` takes a generic target block `mt` at `tg` (`gt hgt caps nopi sht blk modeled dt φ instt v valid`, `Bs Bsl fit`), the born data `Σ md Tf` with `hinst : abstract_instance mt.universes = mvp_instance md`, `hnp : mt.npars = mvp_npars md` and `hnd : NoDup (mvp_bkeys Tf)`, and per-key oracles `xokf nokf` with soundness `hk_xok hk_nok`.
+    - Per-key hypotheses: for every `k ∈ mvp_bkeys Tf` with `mvp_container Σ k = Some cmd`, it needs
+      - `hk_decl`: `declared_minductive Σt k.1.1 cmd`;
+      - `hk_cu`, `hk_inst`;
+      - `hk_free`: `tau_free` of the cap types `mvp_bcaps Tf k`;
+      - `hk_args`: `tau_key_args` of `k.2` against `rev cmd.params` with cap count `#|mvp_bcaps Tf k|`;
+      - `hk_cert`: `tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_bcopy_idx k cmd) #|bcaps| k.2 …`, where `mvp_bcopy_idx k cmd = map (fun b => #|md.bodies| + (mvp_base_in Σ (mvp_bkeys Tf) k + b)) (seq 0 #|cmd.bodies|)`;
+      - `hk_caps`: `caps j = #|mvp_bcaps Tf k|` on those indices.
+    - Hypotheses on the local environment `d cty E`:
+      - `hγ`: `E (d+i) ≡ penv gt w mt Bs i`;
+      - `hcty`: `cty i = Some b -> E i ∈ interp gt w junk (lift0 p b.nb_type)`.
+    - **`born_tau_key`**: `mvp_born_key_den_in Σ tg md (Box ∘ ≡) (interp g' w E) Tf d cty`, where `g' = tau_target_genv_at gt tg mt caps` and `w = subst_instance_valuation [] v`. The proof follows `tau_container_field_transfer_core`, using `tau_key_pars_fit_any`, `tau_icopies_corr`, `tau_copy_realization`, `interp_abstract` + `mvp_occ_captures_spec`, and `tau_rec_interp`.
+    - **`born_tau_norm`**: `interp g' w E t ≡ interp g' w E (mvp_born_norm Σ tg md T d cty t).2` whenever `Tf` extends the resulting table.
+  - Deviation from the brief: `mvp_born_key_den` exactly as stated (any `E`) is not true for `interp`. The copy's τ-image equals the container only when the parameters fit and the captured values lie in the cap types. The proved form therefore carries `hγ`/`hcty` and the per-key hypotheses as section hypotheses. TauSource is untouched, so its statements are byte-identical.
+- **Item 2 (gate consumers): not done. Missing pieces, in dependency order:**
+  1. A model of the born target step: an analogue of `nested_target_step_cap_gen` (`ModelNestedEnv.v:1065`) for `mvp_compile_born`/`mvp_copies_T`, giving `wf` and `realized_env_model` of `Σt` with the born block (`modeled`, `dt`), plus `tau_block_okb tg mt_born` and `tau_nopib`. Nothing model-side mentions `mvp_compile_born` yet, apart from the tests and this file.
+  2. A born certificate: an analogue of `tau_compile_icopies_certb` (`ModelNestedTauCert.v`, used at `ModelNestedEnv.v:1205`) that produces `hk_cert` at the indices `mvp_bcopy_idx`. It would be built from `mvp_bshare_ctor_typed` (the copy typing), with oracles `xokf/nokf` and their soundness.
+  3. `hk_args`/`hk_free` from the born key checks (`mvp_born_keyb`, `mvp_born_capb`; analogue of `tau_key_args_of_capb`), `hk_caps` from a born `caps` function (analogue of `mvp_caps_fn` over `mvp_bcaps`), and `hk_decl/hk_inst/hk_cu` from the container lookup plus `mvp_bshare_key_consistent`.
+  4. An analogue of `tau_env_model_cons` for the born block, consuming `born_tau_norm` at the constructor fields (instantiating `hγ`/`hcty` from the copy-local context).
+- **Item 3: not attempted** (its precondition, items 1 and 2 fully proved, is not met). `mvp_bkx` is still free. No gate term changed, so the real-block probes were not rerun; the gate baselines are unchanged by construction.
+- Timings (load average about 0.4): control `NestedMvpCompile` 13.44 s (baseline 13.5). New: `NestedMvpBornDenIn` 4.13 s, `ModelNestedBornTau` 6.63 s. No existing file changed.
+- PA: `r67/verify/pa.sh` prints PA_IDENTICAL. No Admitted/admit/Axiom/Parameter/fuel in the new files.
+- **Resume:** item 2.1, the born target step model (wf + `realized_env_model` + `tau_block_okb` for `mvp_compile_born`). Then 2.2 (the born cert from `mvp_bshare_ctor_typed`), then 2.3/2.4, and only then the `mvp_bkx` switch.
+
 **RESUME HERE (run 66, 2026-11-18: decision F stage 3, continued. Items 1 and 2 done; item 3 (τ) is stated and its reduction step is proved; the per-key model lemma is open. No switch, freeze or arm pair.)**
 
 Branch `setmodel-m6`, HEAD before this run `83847a0c1`. Commits (author/committer tabareau, no trailer): `6bd8e0b0e` (items 1+2) and the handoff commit (item 3).
