@@ -1,3 +1,76 @@
+**RESUME HERE (run 82, 2026-11-18). The whole-environment fold of the insertion layout is BUILT (new file `theories/NestedMvpMutualizeKKEnv.v`, theorem `mvp_kk_env_model`, under `mvp_kk_lastb` and a decidable per-step check `mvp_kk_envb`). On the real env, the top step's check is FALSE: the τ step for the renamed `typing` fails the same cap conjuncts as the live gate does on `typing` (fields, copies_valid, order; after zeta: fields 4 rows, copies_valid, order). This is the run 55 frontier (keys 9/10/14, `type_Conv` 8: decision F, a model change, or class (b) typing changes). So there is NO minimal τ variant without a new model hypothesis, and none was built. Step 3 was reduced (S1 alias = `GR.interp_rename` + a copy = container set equality) but not built. PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
+
+## Run 82
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### New file `theories/NestedMvpMutualizeKKEnv.v` (236 lines, 6.70 s) [V]
+- Outside the functor: `mvp_kk_freshb kn d` (boolean freshness) and `mvp_kk_freshb_spec`.
+- Functor `NestedMvpMutualizeKKEnv (Z) (C)`, opening `KM := NestedMvpMutualizeKKModel Z C`.
+- Section KKEnvB (`{orc}{ft}{hxf}{cf}`, univs retro cs), with `mk := @mvp_mutualize_kk hxf ft cs`. NB: always write `mk` with `@…hxf ft`. A bare `mvp_mutualize_kk cs` outside the section picks global instances (`mvp_ft_nil`), which caused 73 s compiles and mismatches.
+  - `mvp_kk_stepb rest x` checks, on d′ = (mk rest).1:
+    - freshb x.1 d′;
+    - for an inductive with md′ := `mvp_kk_ren (mk rest).2 kn md`: `mvp_s2_keys_okb`, `mvp_closedb`, `mvp_tbl_fok`, `mvp_nested_cap_okb d' kn md'`;
+    - if the block nests through a replaced name, also `negb replb && mvp_k_keptb_stdp (mk_global_env univs d' retro) kn md'`.
+  - `mvp_kk_envb pre base` folds `mvp_kk_stepb` over `pre ++ base`.
+- Section KKEnv:
+  - `mvp_kk_env_step univs retro rest x {hup}{hpxs}`: one step for a constant, a replaced block, or a kept block with `nestsb = false`. Invariant: wf(pcuic) × extends × ∑ g, realized.
+  - Helpers: `mvp_kk_wf_tail`, `mvp_kk_axf_tail`.
+  - `mvp_kk_env_plain`: the fold over a plain prefix.
+  - Theorem:
+    ```
+    mvp_kk_env_model univs retro base g0 kn dtop pre {hup}{hpxs} :
+      let decls := (kn, dtop) :: pre ++ base in
+      mvp_kk_lastb cs decls -> wf(pcuic) (mk base).1 -> extends base (mk base).1 ->
+      realized (mk base).1 g0 -> wf(pcuic) decls -> axiom_free decls ->
+      mvp_kk_envb univs retro cs ((kn, dtop) :: pre) base ->
+      wf (pc := mvp_true_pc) (mk decls).1 × ∑ g, realized (mk decls).1 g
+    ```
+    The top renamed block uses `mvp_kk_wf_kept_chk` (wf at `mvp_true_pc`) and `mvp_kk_model_kept` at pc := `mvp_true_pc`. Its on_inductive is extracted from that wf, so the model needs no pcuic wf above the top.
+  - `base` is an arbitrary suffix with an arbitrary model g0 (for example the empty env, or a suffix modeled by the live gate with mk base = base when nothing in it is replaced).
+- No Admitted/admit/Axiom/Parameter/fuel.
+
+### Real-env evaluation of the top step (probes, permissive oracle `orc_all` as in r78-r80) [V by vm_compute in scratch]
+Probes: `<scratch>/r82/q/R1..R8.v`, `S1.v`, `Z1..Z3.v`, `F1.v`, `F2.v`. Each probe evaluates only a list of booleans, with md′ := renamed `typing` over d′ = (mk el_rest_b).1. Each costs about 104 s, mostly building d′.
+- TRUE: freshb kn d′, `mvp_s2_keys_okb`, `mvp_closedb`, `mvp_tbl_fok`, `mvp_block_okb`, params are assumptions, monomorphic, `mvp_indexed_capb`, `mvp_nested_transfer_okb`.
+- FALSE:
+  - `mvp_source_shapeb`: only `type_Case`, whose let-in fields are `ptm` and `predctx`.
+  - `mvp_fields_okb`, `mvp_copies_validb` and `mvp_order_capb`: these two together took 1728 s.
+  - `mvp_deps_capb`.
+  - `mvp_copy_sorts_okb`/`mvp_copy_capb`: did not finish in 2700 s.
+  - Hence `mvp_nested_cap_okb` is false, so `mvp_kk_envb` is false at the top.
+- After the existing zeta pass (`mvp_zeta_block kn md' = Some mz`; `has_letb`, `nocase`, `zeta_freeb` are true):
+  - TRUE: `source_shapeb`, `deps_capb`, `indexed_capb`, `s2_keys`, `tbl_fok`, `mvp_caps_okb`.
+  - FALSE: `fields_okb` (rows `type_Prod` 7, `type_Lambda` 8, `type_LetIn` 9, `type_App` 9, which are exactly fields that the run 34 normalisation pass `mvp_nfl_on` rewrites); `copies_validb` (in `mvp_copies_validb_in`, 1617 s); `order_capb`.
+- Diagnosis [I]: the renaming itself is fine (keys, tbl and transfer pass). The τ step for the renamed top hits the same gaps as the live gate on `typing`: zeta, then the normalisation pass with the certificate table, then the run 55 frontier. Keys 9, 10, 14 and `type_Conv` 8 are not class (a); they need decision F (M1/M2), lifting the run 52 late-field restriction (a MODEL change), or G7g/G7h, or the class (b) `typing` changes.
+- So the minimal variant "zeta + norm, then τ" (composition of `zb_env_model_cons` and `nb_env_model_cons_tele` with `mvp_kk_model_kept`) would still not pass. It was not built, per the rule against new model hypotheses.
+
+### Step 3, connection to Σ (NOT built; reduction found) [I]
+1. S1 alias. `GR.interp_rename f g g' v γ t : genv_rename f g g' -> interp g v γ t ≡ interp g' v γ (nested_map_names f t)` (`ModelGenericBlockRealization.v`; there is also a `_on p` version for `ind_occ_ok p t`) is exactly the needed alias, with f := `mvp_rho ρ` and g = g′ = the Σ′ model.
+   - What is left is `genv_rename_on p (mvp_rho ρ) g' g'` at the replaced name kn0 (convSpec0) for i < nb.
+   - In the realized genv `nested_tau_step_at gT gT kn0 tg mt caps nb`, ctor and branch at kn0 are definitionally gT's at `(tg, i)`.
+   - ind at kn0 is `tau_ind gT tg mt caps i`, while tg reads `gT.(g_ind) (tg,i)`. So the single missing fact is the set equality copy = container: `tau_ind gT tg mt caps i u v args ≡ gT.(g_ind) (mkInd tg i) u v args` for i < nb, from the leastness of tg.
+   - p must exclude indices ≥ nb at kn0 (they read ∅); the source closedness gives this.
+2. tg projection (V1, never built): from `realized Σ′ g′`, get the model of Σ with `genv_agree (declared_name Σ)`. tg ∉ Σ; the top differs (source vs renamed) and needs item 1.
+3. The public `NestedEnvConsistency` statement for Σ, unchanged.
+None of this is useful on the real env until the top step's check passes.
+
+### Decisions needed
+- D82-1: the renamed `typing` cannot pass the τ cap checks for the reasons the live gate refuses `typing` (run 55 frontier). The layout is now complete except for this. Choose:
+  - (a) the run 55 class (b) `typing` changes;
+  - (b) decision F / M1–M2;
+  - (c) a model change lifting the run 52 late-field restriction (needs approval: new model hypothesis);
+  - (d) model the renamed top without the τ step. A kept top that nests through tg is accepted by R1′ (`mvp_k_keptb_stdp`) for wf. Its model would need a nested-through-a-plain-mutual-block model step that does not compile the top; no such step exists [I].
+
+### Timings (uptime load ~1-2)
+New file 6.70 s. Control NestedMvpCompile 13.10 s (run 81: 13.37 s). No existing `.v` edited.
+
+### Verification
+Full `make -f Makefile.rocq -j 10`: nothing left to build after the new file. `<scratch>/r82/verify/pa.sh`: PA_IDENTICAL (`cmp r82/verify/PA10.out r30/verify/PA10.out`).
+
+### Resume point
+Decide D82-1. Under (d), design the non-compiling model step for a top nesting through a plain mutual block (estimate 2–4 runs, feasibility unverified). Then step 3: copy = container (1–2 runs), V1 projection (1–2 runs).
+
 **RESUME HERE (run 81, 2026-11-18). The model steps of the insertion layout are built (new file `theories/NestedMvpMutualizeKKModel.v`): the `new_ind_model` transport across the fresh tg, plus `mvp_kk_model_const`, `mvp_kk_model_kept` and `mvp_kk_model_repl`. The whole-environment fold is NOT built: wf of a re-checked renamed block is only at `mvp_true_pc`, while the model steps need pcuic wf of the env below (see "Fold"). PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
 
 ## Run 81

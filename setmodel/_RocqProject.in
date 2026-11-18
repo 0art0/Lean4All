@@ -393,6 +393,7 @@ theories/NestedMvpConvP.v
 theories/NestedMvpMutualizeKKeptP.v
 theories/NestedMvpMutualizeKK.v
 theories/NestedMvpMutualizeKKModel.v
+theories/NestedMvpMutualizeKKEnv.v
 theories/NestedMvpMutualizeKIsoTests.v
 theories/ModelGenericBlocks.v
 theories/ModelNestedStep.v
