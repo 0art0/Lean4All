@@ -1,3 +1,53 @@
+**RESUME HERE (run 63, 2026-11-18: decision F stage 3, step 2 continued, PARTIAL. Built and proved: the two coordinator-approved born checks (sort `mvp_born_sortb`; captured earlier fields free of `C` in `mvp_born_capb`), a check on every born field (`mvp_born_allb`), the born-field case of the generic field induction (`copy_fields_typed_gb`), capture typing (`born_capture_typed`, `born_binders_typed`), the typing of an accepted born field at its copy sort (`born_field_typed`), and born-key copy fields as generic copy fields with a born override (`mvp_copy_field_b_gb`). NOT built: instantiating `copy_fields_typed_gb` on the born block (the constructor-level lemma for `mvp_copy_constructor_b`), the `mvp_args_capb`/`mvp_args_capb_mt` link (item 4). τ and gate not started. No switch, freeze or gate reading.)**
+
+Branch `setmodel-m6`, HEAD before this run `a950aafcf`. Commits (author/committer tabareau):
+- `8e3ba8d5b`: `mvp_born_sortb`, `mvp_born_capb`, `mvp_born_fieldb` (BornChecks).
+- `25fd4fea3`: `copy_fields_typed` generalised to `copy_fields_typed_gb` (CtorTyping): an override `fb` (`mvp_copy_field_gb`), the hypothesis `hborn` (`copy_born_ok`), and the copy-context invariant `copy_cinv4`.
+- `6034d5a7e`: born fields after the lead (`copy_nb`, `copy_born_lead`, `copy_born_beta`), the all-born-fields check `mvp_born_allb`, and the capture typing lemmas.
+- `2c3e8faac`: `born_noix_facts`, `born_field_typed` (BornTyping).
+- `d137447e7`: `mvp_view_ccK_target`, `mvp_copy_field_K_g`, `mvp_born_fb`, `mvp_copy_field_b_gb` (BornTyping).
+- A final commit holds this block and the README line.
+
+No `Admitted`/`Axiom`/new `Parameter`/fuel. `Print Assumptions` byte-identical (`<scratch>/r63/verify/pa.sh`: `PA_IDENTICAL`). Full build green. `ModelNestedBornChecksTests.v` re-run after each check change: same verdicts (`r59_born_checks` table and `r59_rose_old_refused` unchanged).
+
+#### Restrictions added (all decidable; they narrow only the new born acceptance `mvp_born_okb_bsh`, which no gate reads)
+1. `mvp_born_sortb q d r` (decision 1). σ := `mvp_copy_sort_sh target C cmd k kc q (mvp_set_sort d.sort@[k.1.2] d)`, the field sort `copy_fields_typed` gives the field. The check requires σ `==` `mvp_cap_sort (mvp_bcaps T k') k'.1.2 c' b.sort@[k'.1.2]` (the copy sort of the born key; `c'`/`b` read through `mvp_bcontainer`) and the relevance of σ to equal the relevance of `d.decl_sort` (the resort relation `lift_typing_resort` needs).
+2. `mvp_born_capb q idx`. For each captured `tRel i` with `i < q`, the field `dc := nth_error Tc (q-1-i)`:
+   - does not mention `C` (decision 2);
+   - is not itself born (`mvp_born_at .. = None`). A field free of `C` can still be born, e.g. `x : A` at `A := Box Tree`.
+   - has a born reduct `mvp_born_red` (which uses certificates) equal to the generic `mvp_beta_or_b` reduct (extra: "no certificate reduct on a captured field");
+   - has a closed reduct.
+   For each `i >= q`, `i - q < #|kc|` must hold (the born pass reads a truncated index) and the capture type must be closed. Closedness holds anyway for accepted tables (`copy_caps_closedb`); the check spares the lowering algebra.
+3. `mvp_born_fieldb` = ixb && sortb && capb.
+4. `mvp_born_allb T` (new conjunct of `mvp_born_okb_bsh`): every field of every copy for which `mvp_born_at` is `Some` passes `mvp_born_fieldb`. Reason: `mvp_rec_fields_okb_b` treats a field free of `C` as old, but `mvp_copy_field_b` makes it born. I added this as a separate conjunct so that `mvp_rec_fields_okb_b_of`/`mvp_container_capb_*_of` keep their statements.
+
+#### Deviation
+`copy_fields_typed` (internal; one caller, `copy_ncc_typed_r15_g`) is renamed to `copy_fields_typed_gb` and generalised. The new parameters are:
+- `fb`, `P`;
+- `hbg : copy_born_lead A fb g`: born fields sit at or after the lead `g`;
+- `hbnb : copy_born_beta A fb`: no β-field after a born field;
+- `hborn : copy_born_ok A fb P`.
+`hrec` gains `fb #|Ξ1| d.type = None`. `hinv3` is now under `copy_nb fb Ξ1`. The conclusion gains `copy_cinv4 fb P Ξ1 Ξc` and uses `mvp_copy_field_gb`. The caller passes `fb := fun _ _ => None`, `P := fun _ => False`. Helpers placed at top level so that `lia` does not capture section hypotheses: `mvp_lt_le_false`, `mvp_snoc_ge`/`_gt`, `mvp_inv_snoc`, `copy_nb`, `copy_nb_snoc`.
+
+#### Timings (alone, `rocq c`, load 0.3–1.0)
+CtorTyping 29.90 (28.8: +3.8%, sentence sum 26.97 vs 26.27: +2.7%), Compile 13.65 (control), BornChecks 12.34 (12.65 run 62; original 11.7: +5.5%), BornChecksTests 4.19, Born 5.23, BornTyping 5.13 (4.13 before: new lemmas only). Cap gate probe `NZG58`: total 179.0 s vs 180.7 s in run 58. I did not capture its `Time` line this run; it is inferred unchanged at about 55.5 s. No gate definition changed.
+
+#### Decisions needed
+- (a) Lead. Born fields can sit in the source lead (`mvp_slead`), e.g. the field `x : A` of `cons` at `A := Box Tree`. `copy_fields_typed_gb` requires `g <= position` of every born field and no β-field after a born field. For the born block either:
+  - take `g_b = min (mvp_slead, first born position)` and run the late checks on the fields in between, or
+  - refuse born fields in the lead (this probably refuses the Rose-over-Box tests).
+- (b) Certificate reducts. `mvp_copy_field_K_g`/`mvp_copy_field_b_gb` need `mvp_born_red = mvp_beta_or_b` on fixed fields. This holds via `mvp_fix_red_b_noentry` when `mvp_ftcert = None`, otherwise as a check. The other route is a `convSpec0` bridge, which is out of scope.
+
+#### Exact resume point
+1. New constructor lemma (BornTyping or a new file) for `mvp_copy_constructor_b` of a new key `k` of a closed table. Rewrite its fields with `mvp_copy_field_b_gb` (`hnew`, `hred`), then apply `copy_fields_typed_gb` with:
+   - `fb := mvp_born_fb k.1.1 cmd k (mvp_bcaps T k) (rev c.cstr_args)`, `P := fun _ => True`, `vc := mvp_view_ccK D md (bkeys T)` (`hvc` = `mvp_view_ccK_target`), `base := mvp_base_in D (bkeys T) k`;
+   - `hborn` from `born_field_typed`. Its `hfb` is by definition of `mvp_born_fb`, `hP` is trivial, `hpre` comes from `A = Ξ1 ++ d :: Ξ2`. It needs `hkey`, the per-key hypotheses for every key of the table: `consistent_instance_ext`, `mvp_args_capb`, `mvp_copy_ix_wb`, `wf_sort`;
+   - `hbg`/`hbnb` per decision (a);
+   - the remaining hypotheses as in `copy_ncc_typed_r15_g`, mirroring its bullets (copy them; `hrec` gets an extra `_`).
+   Old keys go through `mvp_copy_field_m_sh` (existing CopyOld bridge).
+2. Item 4: derive `mvp_args_capb ue D target md kn (bcaps T k') k' cmd'` (for `hkey`) from `mvp_args_capb_mt` on the born block.
+3. Then τ (next run), gate.
+
 **RESUME HERE (run 62, 2026-11-18: decision F stage 3, step 2 PARTIAL. Built and proved: the born index-instance check (`mvp_born_ixb`) and its soundness, typing of copy references on the generic block (`copy_ref_typed_g`), closed-table born-field lemmas, born copy lookup on `mvp_copies_T` (`mvp_block_T_body`), and the born-field reference typing lemma (`born_field_ref_typed`, new file `NestedMvpBornTyping.v`). NOT built: the capture typing link, the third `hrec` case, born-key copy fields. τ and gate not started. No switch, no freeze, no arm pair; the gate reads nothing new.)**
 
 Branch `setmodel-m6`, HEAD before this run `6c5de0b49`. Commits:
