@@ -1,3 +1,126 @@
+**RESUME HERE (run 76, 2026-11-18). Design K is implemented as a new translation, `mvp_mutualize_k`, with its basic lemmas, its wf steps, toy tests, and a committed real-environment measurement: exactly `convSpec0` is replaced, and R_K holds. S2 now depends on a strengthening lemma, whose form is recorded below for the pcuic work. One new obstruction (O-POS) needs a decision before S3. Gate unchanged. PA identical. Run 74's files are unchanged.**
+
+## Run 76: design K
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### Built [V]
+`theories/NestedMvpMutualizeK.v` (new file):
+- **Names traversal:**
+  - `mvp_k_names pi pe t` is a full traversal that mirrors `nested_map_names`, annotations included. `tInd` heads are checked by `pi`; `tConstruct`, `tCase` and `tProj` heads by `pe`.
+  - Context, constant and block versions: `mvp_k_cst_names`, `mvp_k_mib_names`.
+  - Fixpoint lemmas: `mvp_k_names_fix`, `mvp_k_ctx_fix(')`, `mvp_k_context_fix`, `mvp_k_cst_fix` (`rename_cst f cb = cb`) and `mvp_k_mib_fix` (`mvp_rename_mib f m = m`). Each holds when f fixes every name the predicates allow.
+  - `mvp_k_names_all`, `mvp_k_mib_names_all`, and `mvp_rename_mib_nil` (the empty ρ renames nothing).
+- **Containers:**
+  - `mvp_k_nest self t` (the same traversal as the run 75 scan) and `mvp_k_nest_mib`.
+  - `mvp_k_conts decls`: one linear pass over all blocks.
+- **Decision:**
+  - `mvp_k_replb cs kn md := kn ∈ cs && ~~ mvp_mu_plainb kn md`. It is decided on the **source** block, so the alias domain does not depend on Σ′.
+  - `mvp_k_repl cs decls`: the list of replaced names, computed by a plain filter.
+- **Condition R_K:**
+  - `mvp_k_condb cs decls := forallb (mvp_k_decl_okb (mvp_k_repl cs decls)) decls`.
+  - A constant mentions no replaced name anywhere.
+  - A block mentions a replaced name other than itself only under `tInd`.
+  - It is one global linear pass, structural, with no fuel.
+- **Translation:**
+  - `mvp_k_step` (replaced: renamed by ρ and compiled under `mvp_target_name`; kept: renamed by ρ under its own name).
+  - `Fixpoint mvp_mutualize_k cs decls`, which keeps constants verbatim.
+  - `mvp_env_k decls := (mvp_mutualize_k (mvp_k_conts decls) decls).1`, and `mvp_rho_k`.
+- **Lemmas:**
+  - `mvp_k_step_repl`, `mvp_k_step_kept`.
+  - `mvp_k_dom` (**alias domain = `mvp_k_repl`, an equality**), `mvp_k_cod`, `mvp_k_names_env`, `mvp_k_fresh`, `mvp_k_target_fresh`.
+  - `mvp_k_const_In`, `mvp_k_const_lookup` (constants carried verbatim).
+  - `mvp_k_alias`, `mvp_k_lookup`, `mvp_k_lookup_weaken(_const)`, `mvp_k_rho_other`.
+  - `mvp_k_norepl`: if nothing is replaced in decls, then ρ = [] and Σ′ = Σ. On the real environment this covers every declaration older than `convSpec0`.
+  - `mvp_k_const_fixed` / `mvp_k_condb_const`: under R_K, every constant is fixed by the aliases of any prefix (`rename_cst (mvp_rho ρ) cb = cb`). This gives `ra_constant` of `rename_agree`.
+  - `mvp_k_block_fixed`, `mvp_k_repl_app`.
+
+`theories/NestedMvpMutualizeKWf.v` (new file), the wf steps over Σ′rest := `(mvp_mutualize_k cs rest).1`:
+- `mvp_k_wf_norepl`: no replacement means wf Σ gives wf Σ′.
+- `mvp_k_wf_const`: wf Σ′rest, plus `fresh_global`, `on_udecl`, and **OBL-C** := `on_constant_decl (lift_typing typing) (Σ′rest, cst_universes cb) kn cb`, which is the *same* body over Σ′rest.
+- `mvp_k_wf_kept`: `replb = false`, plus wf Σ′rest, freshness, udecl, and **OBL-B** := `on_inductive (pc := pcuic_positivity_criterion) … (Σ′rest, _) kn (mvp_rename_mib (mvp_rho ρ) md)`. Plainness is not required.
+- `mvp_k_wf_repl`: as run 74's nested step (`mvp_compiled_target_environment_gen`), with premise `mvp_k_replb` and the same 11 boolean checks plus `on_inductive (pc := pc)`.
+
+`theories/NestedMvpMutualizeKTests.v` (toys, `vm_compute`):
+- **ListTree over list:** nothing is replaced, Σ′ = Σ, and R_K holds.
+- **A constant typed with the source nested ListTree:** kept verbatim, Σ′ = Σ, R_K holds.
+- **Rose/Box/Tree:**
+  - containers = [Rose; Box], repl = [Rose].
+  - Σ′ names = [Tree; tg(Rose); Box].
+  - The replaced Rose step's 12 checks pass. Its block equals run 74's.
+  - Tree is kept, renamed onto tg.
+  - R_K holds.
+- **A constant between Rose and Tree:**
+  - `Box nat`: R_K holds, and it is kept verbatim in Σ′.
+  - `Rose nat`: R_K fails, as expected.
+- **RoseL/list/Tree:** repl = [RoseL], 12 checks pass, R_K holds. Without Tree, RoseL is kept and Σ′ = Σ.
+
+`theories/NestedMvpMutualizeKScan.v` (real environment):
+- The environment is `(typing, typing_block) :: typing_environment.(declarations)`, the unelaborated one: 960 declarations, 34 container occurrences.
+- `r76_real_repl : mvp_k_repl … = [convSpec0]` and `r76_real_cond : mvp_k_condb … = true`. Only booleans and names are computed.
+- The scratch probe `<scratch>/r76/rm/ScanK.v` also shows:
+  - Non-plain blocks: `typing` (not a container), `convSpec0` (container), `term` (not a container).
+  - Declarations newer than `convSpec0`: one constant, `arity_relevant`, which does not mention `convSpec0`, and the `typing` block.
+  - Without `typing` on top, nothing is replaced. So `typing_block` is not in `typing_environment`; the gate adds it.
+
+So on the real environment, Σ′ = `[ρ typing; arity_relevant; tg := mvp_compile Σ1 convSpec0 tg convSpec0; Σ1]`. Here Σ1 = everything older than `convSpec0`, verbatim (`mvp_k_norepl`), and ρ = convSpec0 ↦ tg.
+
+### S2 now: obligations and the strengthening they need
+On the real environment there are exactly two non-trivial obligations:
+- **OBL-C(arity_relevant):** `on_constant_decl` over `tg :: Σ1`, from the source over `convSpec0 :: Σ1`. The constant does not mention `convSpec0` at all [V].
+- **OBL-B(typing):** `on_inductive` of `ρ typing` over `arity_relevant :: tg :: Σ1`, from the source over `arity_relevant :: convSpec0 :: Σ1`. `typing` mentions `convSpec0` only under `tInd` [V].
+
+Every other declaration is identical in Σ and Σ′ (`mvp_k_norepl`).
+
+**The strengthening form S2 needs (STR-K), to feed to the pcuic work:**
+
+Let Σ = Σ2 ++ (kn, InductiveDecl m) :: Σ1, with wf Σ. Let ρ := (kn ↦ tg), with tg fresh for Σ. Let Σ′ = ρΣ2 ++ (tg, InductiveDecl m′) :: Σ1, where m′ **agrees with m on arities**:
+- same `ind_finite`, `ind_npars`, `ind_params`, `ind_universes`, `ind_variance`;
+- for i < #|m.bodies|: same `ind_name`, `ind_type`, `ind_indices`, `ind_sort`, `ind_relevance`;
+- extra trailing bodies are allowed; constructors, projections and `ind_kelim` are unconstrained.
+
+Hypothesis **(NC)**: no declaration of Σ2 and none of Γ, t, T contain `tConstruct`, `tCase` or `tProj` on kn. Bodies of constants count too, because δ exposes them. `tInd kn` is allowed. Then:
+`Σ ; Γ ⊢ t : T` implies `Σ′ ; ρΓ ⊢ ρt : ρT`, together with the same for the `convSpec0`/cumulativity judgments and `wf_local`, and wf Σ′ (modulo O-POS below).
+
+It splits into three lemmas:
+- **(a) Constructor strengthening (the new pcuic lemma).** Under (NC), Σ ⊢ J implies Σ^ar ⊢ J, where Σ^ar := Σ2 ++ (kn, InductiveDecl (arities_decl m)) :: Σ1 (`arities_decl`: `Environment.v:1436`; no constructors, `ind_kelim := None`).
+  - This is where `conv_Trans` through a middle term that uses kn's constructors has to be eliminated. Confluence or a normal-form argument lives here; it is the reason F2 failed.
+  - For OBL-B the context is the block's own arities context. So J also ranges over constructor types typed in `Σ ,, arities(typing)`, and (NC) must hold for those.
+  - The variant with Σ2 = [] and kn absent from t, T, Γ (drop instead of swap) suffices for OBL-C(arity_relevant). It is (a) followed by the env weakening `tg :: Σ1 ⊇ Σ1`, with kn removed entirely, because the constant does not mention kn even under `tInd`.
+- **(b) Arity renaming Σ^ar → Σ′^ar.**
+  - This is the existing `typing_rename_inductives` (`NestedInductiveRenamingTyping.v`), with `rename_agree ρ`.
+  - `ra_constant` comes from `mvp_k_const_fixed` [V]. The `ra_inductive` of the kn entry is arity agreement of `arities_decl m′` with `arities_decl m`, extras allowed.
+  - `prefix_agree` and `rename_rec_agree` come via `rename_rec_agree_of_lengths` [I].
+  - Setmodel side, still to prove: the first #|md.bodies| bodies of `mvp_compile d' kn tg md` agree in arity with md [I: it is a `nested_declaration_block` built from `mvp_original_body`; check params and types].
+- **(c) Constructor extension Σ′^ar → Σ′.**
+  - Replace `arities_decl m′` by m′. This is monotone: no Construct, Case or Proj of tg occurs, and ι needs constructors.
+  - Side condition: the structural guard checker must be monotone under adding constructors to a declaration that previously had none (`check_recursivity_kind` only reads `ind_finite`, which is unchanged) [I].
+
+### (O-POS) New obstruction, needs a decision [V on the definition, I on the consequence]
+- `EnvironmentTyping.v:1808` `npa_nested` (production positivity) requires `container.(ind_bodies) = [body]`, a single-body container. tg is a mutual block with at least 2 bodies (`convSpec0` plus copies of `conv_prims` and `conv_ctx_inst`).
+- So a **kept** block that nests through a replaced container (real environment: `typing`) **cannot** satisfy `on_inductive (pc := pcuic_positivity_criterion)` over Σ′. OBL-B as stated in `mvp_k_wf_kept` is therefore unsatisfiable for exactly the blocks that matter.
+- **Mitigation.** The τ step `nested_tau_cons_checked_gen_c` (`ModelNestedEnv.v:1150`) takes `on_inductive (pc := pc)` for any pc with `accepts_production_positivity pc`. So `mvp_true_pc` (run 75) works for the block itself, and STR-K is needed without positivity.
+  - But the τ step's **prefix** premise is `wf (pcuic_positivity_criterion) rest`. Any declaration *after* such a kept block would need that.
+  - On the real environment, `typing` is the last declaration, so nothing follows [V]. On toys, Tree is last.
+  - In general, either (i) restrict K to "a kept block nesting through a replaced container is the last declaration" (decidable), or (ii) weaken the τ step's prefix premise to a permissive pc. (ii) changes a public statement, which is STOP-class.
+- **Recommendation:** (i).
+
+### Run 76 record
+- **Commits:** code commit `setmodel run 76: design K translation …`; the docs commit follows.
+- **Timings** (`rocq c` alone; uptime load average 1.3–1.7):
+  - New files: `NestedMvpMutualizeK` 8.34 s, `NestedMvpMutualizeKWf` 3.99 s, `NestedMvpMutualizeKTests` 4.41 s, `NestedMvpMutualizeKScan` 7.60 s.
+  - Control: `NestedMvpCompile` 13.12 s (13.37 s in run 75).
+  - No existing `.v` file changed. `_RocqProject.in` gains 4 lines.
+- **PA:** `<scratch>/r76/verify/PA10.out` is byte-identical to `r30/verify/PA10.out`.
+- **Next:**
+  1. Decide O-POS (recommended: (i) the last-declaration restriction, as a decidable conjunct of `mvp_k_condb`).
+  2. Restate OBL-B at `mvp_true_pc` (`mvp_k_wf_kept_tp`) and connect the kept step to `nested_tau_cons_checked_gen_c` over Σ′rest. This is S1: `realized_env_model` of Σ′ by induction, with `mvp_k_wf_repl` + `nested_target_step_cap_gen` for replaced blocks and τ for kept blocks.
+  3. Prove the arity agreement of `mvp_compile` originals ((b) setmodel side) and assemble (b) from `typing_rename_inductives`.
+  4. Wait for (a) and (c) from the pcuic strengthening work.
+  5. S3: the single fold and the gate arm, with the boolean checks of the τ step over Σ′rest (`mvp_s2_keys_okb`, `mvp_tbl_fok`, `mvp_nested_cap_okb`) on the real `typing` over `tg`. This is not measured yet, since it needs the elaborated environment.
+  6. Born `All`/`ctx_inst` keys (F3) independently.
+- **Estimate:** steps 1–3 take 2–3 runs. S2 assembly takes 1 run after (a)/(c) exist. S3 takes 2 runs. F3 takes 3–5 runs.
+
 **RESUME HERE (run 75, 2026-11-18). Constants design and real-environment measurement done (below). Stage 2a is built and committed: `NestedMvpMutualizePos.v`, the permissive positivity criterion, so the Σ′ step needs no positivity transport. Two findings change the V2 plan and need user decisions before S2(b) can go further:**
 - **(F1)** Strict D2 ("every nested block replaced") cannot keep the real environment's constants.
 - **(F2)** The arity-only typing transport planned in run 74 S2(b) cannot be proved in this fork as planned.
