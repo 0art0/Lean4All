@@ -604,12 +604,21 @@ Definition mvp_born_keyb (b : mvp_bshared) : bool :=
       else false else false else false else false
     | None => true end) (mvp_bkeys b.(bsh_T)).
 
+(** Run 69: the validity of the ORIGINAL constructors inside the born
+    block (the old [mvp_compile_valid] reads [mvp_fields_okb], which the
+    born-accepted blocks fail).  Decidable; restricts only the born
+    acceptance. *)
+Definition mvp_origs_validb_bsh (b : mvp_bshared) : bool :=
+  mvp_copies_validb_in kn target b.(bsh_mt) #|b.(bsh_sh).(msh_origs)| (mvp_npars md) b.(bsh_sh).(msh_origs).
+
 Definition mvp_born_okb_bsh (b : mvp_bshared) : bool :=
   if mvp_born_closedb Σ target md b.(bsh_T) then
   if mvp_born_allb b.(bsh_T) then
   if mvp_born_ctorsb b.(bsh_sh).(msh_keys) b.(bsh_T) then
   if mvp_born_consb b.(bsh_sh).(msh_keys) b.(bsh_T) then
   if mvp_born_keyb b then
-  if mvp_copies_validb_bsh b then mvp_copy_capb_bsh b else false else false else false else false else false else false.
+  if mvp_copies_validb_bsh b then
+  if mvp_copy_capb_bsh b then mvp_origs_validb_bsh b
+  else false else false else false else false else false else false else false.
 
 End BornChecks.

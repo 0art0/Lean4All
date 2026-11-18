@@ -31,6 +31,17 @@ Proof.
   rewrite /mvp_born_okb_bsh.
   case: mvp_born_closedb => //. case: mvp_born_allb => //. case: mvp_born_ctorsb => //.
   case: mvp_born_consb => //. case: mvp_born_keyb => //. case: mvp_copies_validb_bsh => //.
+  case: mvp_copy_capb_bsh => //.
+Qed.
+
+(** Run 69: the originals' validity conjunct. *)
+Lemma mvp_born_okb_bsh_origs D kn target md b : mvp_born_okb_bsh D kn target md b ->
+  mvp_origs_validb_bsh kn target md b.
+Proof.
+  rewrite /mvp_born_okb_bsh.
+  case: mvp_born_closedb => //. case: mvp_born_allb => //. case: mvp_born_ctorsb => //.
+  case: mvp_born_consb => //. case: mvp_born_keyb => //. case: mvp_copies_validb_bsh => //.
+  case: mvp_copy_capb_bsh => //.
 Qed.
 
 Lemma mvp_born_consb_in D md keys T k cmd : mvp_born_consb D md keys T ->

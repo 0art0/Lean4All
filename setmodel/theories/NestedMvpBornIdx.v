@@ -1,0 +1,219 @@
+(** * Decision F, item 2.1 (run 69): [ncc_indices] of the born copies
+
+    The born analogue of [copy_ncc_indices_r15_g]: the indices of the copy
+    constructor of a key of the born table instantiate the copy's index
+    telescope after all its fields.  For the generic-field form (born
+    override [mvp_born_fb]) this is [copy_ncc_indices_gen] at the
+    shortened lead [min gs gb] of [born_ctor_typed_gb]; for the table
+    constructor [mvp_copy_constructor_b] a new key is that form by
+    rewriting ([born_ctor_typed]) and an old key by conversion of the
+    field telescope ([born_ctor_old_typed]). *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICWeakeningEnv PCUICGuardSpecification.
+From MetaRocq.PCUIC Require PCUICContextConversionTyp.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
+  NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpCompile NestedMvpConv NestedMvpCvLead
+  NestedMvpTarget NestedMvpArgsMt NestedMvpTyping NestedMutualSyntax NestedMvpInfer NestedMvpILead NestedMvpIContainer
+  NestedMvpNorm NestedMvpNormPass NestedMvpNctConv NestedMvpXOracle NestedMvpShare
+  NestedMvpCtorTyping NestedMvpBorn NestedMvpBornChecks NestedMvpBornTyping NestedMvpBornCtor NestedMvpBornOld.
+From Stdlib Require Import ssreflect ssrbool.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+(** The [ncc_indices] judgement of a constructor view. *)
+Definition mvp_ncc_idx {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) target u o (Γ : context) (np : nat)
+  (V : nested_constructor_view) (I : context) : Type :=
+  ctx_inst (fun Γ t T => lift_typing typing Σ Γ (TermTyp t T))
+    (Γ ,,, List.rev (nested_constructor_fields target u o V))
+    (skipn np (nested_constructor_result V))
+    (List.rev (lift_context #|nested_constructor_fields target u o V| 0 I)).
+
+Section Conv.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect}.
+Context (Σ : global_env_ext) (wfΣ : wf Σ) (target : kername) (u : Instance.t) (o : nat).
+
+Lemma mvp_nct_wf ri s Γ V : nested_constructor_typed Σ target u o ri s Γ V -> wf_local Σ Γ ->
+  wf_local Σ (Γ ,,, List.rev (nested_constructor_fields target u o V)).
+Proof.
+  induction 1 as [Γ0 args hr|Γ0 na sA sB field rest hA hrest IH]; intros hw; cbn [nested_constructor_fields List.rev]; [exact hw|].
+  rewrite /app_context -app_assoc. exact (IH (localenv_cons_abs hw hA)).
+Qed.
+
+(** [ncc_indices] is invariant under conversion of the field types. *)
+Lemma mvp_ncc_idx_conv Γ np V V' I : ncv_rel Σ target u o V V' ->
+  wf_local Σ (Γ ,,, List.rev (nested_constructor_fields target u o V)) ->
+  mvp_ncc_idx Σ target u o Γ np V I -> mvp_ncc_idx Σ target u o Γ np V' I.
+Proof.
+  intros hr hw. rewrite /mvp_ncc_idx (ncv_rel_result _ _ _ _ _ _ hr) (ncv_rel_fields_length _ _ _ _ _ _ hr). intros h.
+  destruct (nconv_wf Σ wfΣ Γ _ _ (ncv_rel_nconv Σ target u o Γ V V' hr) hw) as [hw' hcc].
+  refine (mvp_ctx_inst_map _ _ _ _ _ _ h _).
+  intros t T0 [ht0 [s0 [hT hb]]]. cbn in ht0, hT.
+  split; [|exists s0; split; [|exact hb]]; cbn.
+  - exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣ) hcc hw' ht0).
+  - exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfΣ) hcc hw' hT).
+Qed.
+
+End Conv.
+
+Section BornIdx.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf}.
+Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect}.
+Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
+Let univs := md.(ind_universes).
+Let Σ : global_env_ext := (Σ0, univs).
+Let D := Σ0.(declarations).
+Context (ik keys : list mvp_key) (T : mvp_btab).
+Let cps := mvp_copies_T D target md ik keys T.
+Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md) cps.
+Let Σt := arities_env Σ target mt.
+Let uabs := abstract_ind_instance mt.
+Let o := #|mvp_originals D kn target md|.
+
+Context {hup : mvp_up_sound (global_constraints Σ0)} {hpxs : mvp_px_sound hxf}.
+Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
+  (fkn : fresh_global kn D) (ftg : fresh_global target D)
+  (onI : on_inductive (lift_typing typing) Σ kn md)
+  (hblk : mvp_block_okb md)
+  (hpa : forallb is_assumption md.(ind_params))
+  (hidx : mvp_indexed_capb D kn target md)
+  (hcps0 : md.(ind_bodies) = [] -> cps = [])
+  (hcpsa : forall i v, nth_error (mvp_copies D kn target md) i = Some v ->
+     ∑ v', (nth_error cps i = Some v') × (mvp_varity v' = mvp_varity v)).
+
+Local Notation kcT k := (mvp_bcaps T k).
+
+Local Notation born_gb_view k cmd c :=
+  (nested_parameters_prepend (kcT k)
+     (mvp_fields (mvp_copy_field_gb target md (kcT k) (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
+        (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) k.1.1 cmd k) 0
+     (mvp_copy_sorts_sh target k.1.1 cmd k (kcT k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args))))
+     (fun q => mvp_params_at (mvp_npars md) (#|kcT k| + q) ++ mvp_cap_args #|kcT k| q ++ mvp_copy_cindices k c q))).
+
+Lemma born_params_wf : wf_local Σt (nested_binders_context (mvp_params md)).
+Proof.
+  rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa).
+Qed.
+
+(** The generic-field form. *)
+Theorem born_ctor_idx_gb (wfΣt : wf Σt.1) ue (hue : mvp_ue_ok ue (global_ext_levels Σ))
+  (hkey : forall k' cmd' b0 bc', In k' (mvp_bkeys T) -> mvp_container D k' = Some cmd' ->
+     nth_error cmd'.(ind_bodies) b0 = Some bc' ->
+     {ue' : option LevelSet.t & mvp_ue_ok ue' (global_ext_levels Σ) /\
+     consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2 /\
+     mvp_args_capb_mt ue' D target md mt (kcT k') k' cmd' = true /\
+     mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue' D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2]})
+  k cmd (hico : mvp_ico cmd k) (hcm : mvp_container D k = Some cmd)
+  (hcons : consistent_instance_ext Σ cmd.(ind_universes) k.1.2)
+  (hargs : mvp_args_capb_mt ue D target md mt (kcT k) k cmd = true)
+  (hk : In k (mvp_bkeys T))
+  (hcl : mvp_born_closedb D target md T) (hall : mvp_born_allb D target md T)
+  (hctors : mvp_born_ctorsb D target md keys T)
+  (hrfb : mvp_rec_ctors_okb_b D target md T k (kcT k) cmd)
+  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_copy_orderb D k.1.1 cmd = true)
+  (hlead : mvp_copy_lead_cvb (mvp_copy_cvy D) D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx (mvp_copy_cv D) ue D k cmd)
+  (hbk : mvp_beta_key_okb_wyl ue D target md true (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
+     (mvp_cap_doms (kcT k)) k cmd = true)
+  (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
+  (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
+  b0 bc j c (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c) :
+  mvp_ncc_idx Σt target uabs o (nested_binders_context (mvp_params md)) #|mvp_params md|
+    (born_gb_view k cmd c) (nested_binders_context (kcT k ++ mvp_copy_indices k bc)).
+Proof.
+  have hnct := born_ctor_typed_gb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
+    wfΣt ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk hs2k hassum b0 bc j c hb hj.
+  have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
+  have hck : mvp_born_leadb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
+    (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
+  { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+    move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
+  move/andP: hck => [hlb _].
+  rewrite /mvp_born_leadb in hlb. move/andP: hlb => [hb1 hb2].
+  set (A := List.rev c.(cstr_args)) in *.
+  set (fb := mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) A) in *.
+  have hfbN : forall q t, fb q t = None <-> mvp_born_at D target md T k.1.1 cmd k (kcT k) A q t = None.
+  { intros q t. rewrite /fb /mvp_born_fb. destruct mvp_born_at as [[[[? ?] ?] ?]|]; split; intros h; try discriminate; reflexivity. }
+  set (gs := mvp_slead target mvp_ssw k 0 A) in *.
+  set (gb := mvp_born_first D target md T k.1.1 cmd k (kcT k) A 0 A) in *.
+  have hfbn : forall i d, i < Nat.min gs gb -> nth_error A i = Some d -> fb i d.(decl_type) = None.
+  { intros i d hi hn. apply (proj2 (hfbN _ _)).
+    have := mvp_born_first_lt _ _ _ _ _ _ _ _ _ 0 A i d hn (Nat.lt_le_trans _ _ _ hi (Nat.le_min_r _ _)). by rewrite Nat.add_0_l. }
+  have hlr : mvp_lead_instb_g (mvp_lead_cvic (mvp_copy_cvy D) D) (cmd.(ind_params) ,,, List.rev (firstn (Nat.min gs gb) A))
+      (#|A| - Nat.min gs gb) c.(cstr_indices) (mvp_index_tele (Nat.min gs gb) bc).
+  { destruct (Nat.lt_ge_cases gb gs) as [hgb|hgb].
+    - have -> : Nat.min gs gb = gb by lia.
+      rewrite (proj2 (Nat.leb_gt _ _) hgb) in hb2. move/andP: hb2 => [hfr _].
+      move/orP: hfr => [hfr|hbl].
+      + have hind : forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = [].
+        { intros cb hcb. move: hfr => /forallb_forall /(_ cb hcb) /andP [h _]. by destruct (ind_indices cb). }
+        have hci : c.(cstr_indices) = [].
+        { move: hfr => /forallb_forall /(_ bc hbI) /andP [_ /forallb_forall /(_ c hcI)]. by destruct (cstr_indices c). }
+        rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply mvp_lead_cvic_nil.
+      + have [_ h2] := mvp_lead_ctorb_at_g_spec _ k.1.1 cmd gb bc c hbl. exact h2.
+    - have -> : Nat.min gs gb = gs by lia.
+      exact (snd (copy_slead_instb Σ0 kn target md ue k cmd (kcT k) hlead hbk hs2k bc c hbI hcI)). }
+  exact (copy_ncc_indices_gen Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue
+    k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
+    (mvp_view_ccK_target Σ0 kn target md (mvp_bkeys T))
+    wfΣt hcix hassum b0 bc j c hb hj (Nat.min gs gb) fb (Nat.le_min_l _ _) hfbn hlr hnct).
+Qed.
+
+(** The table constructor [mvp_copy_constructor_b], old or new key. *)
+Theorem born_ctor_idx_any (wfΣt : wf Σt.1) ue (hue : mvp_ue_ok ue (global_ext_levels Σ))
+  (hkey : forall k' cmd' b0 bc', In k' (mvp_bkeys T) -> mvp_container D k' = Some cmd' ->
+     nth_error cmd'.(ind_bodies) b0 = Some bc' ->
+     {ue' : option LevelSet.t & mvp_ue_ok ue' (global_ext_levels Σ) /\
+     consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2 /\
+     mvp_args_capb_mt ue' D target md mt (kcT k') k' cmd' = true /\
+     mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue' D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2]})
+  (hpre : exists E, mvp_bkeys T = keys ++ E)
+  k cmd (hico : mvp_ico cmd k) (hcm : mvp_container D k = Some cmd)
+  (hcons : consistent_instance_ext Σ cmd.(ind_universes) k.1.2)
+  (hargs : mvp_args_capb_mt ue D target md mt (kcT k) k cmd = true)
+  (hk : In k (mvp_bkeys T))
+  (hcl : mvp_born_closedb D target md T) (hall : mvp_born_allb D target md T)
+  (hctors : mvp_born_ctorsb D target md keys T)
+  (hrfb : mvp_rec_ctors_okb_b D target md T k (kcT k) cmd)
+  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_copy_orderb D k.1.1 cmd = true)
+  (hlead : mvp_copy_lead_cvb (mvp_copy_cvy D) D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx (mvp_copy_cv D) ue D k cmd)
+  (hbk : mvp_beta_key_okb_wyl ue D target md true (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
+     (mvp_cap_doms (kcT k)) k cmd = true)
+  (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
+  (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
+  b0 bc j c (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c) :
+  mvp_ncc_idx Σt target uabs o (nested_binders_context (mvp_params md)) #|mvp_params md|
+    (mvp_copy_constructor_b D target md ik keys T k.1.1 cmd k (kcT k) c).2 (nested_binders_context (kcT k ++ mvp_copy_indices k bc)).
+Proof.
+  have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
+  have hg := born_ctor_idx_gb wfΣt ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk
+    hs2k hassum b0 bc j c hb hj.
+  destruct (existsb (fun k0 => k == k0) keys) eqn:hold.
+  - have hbase : mvp_base_in D keys k = mvp_base_in D (mvp_bkeys T) k.
+    { destruct hpre as [E ->]. symmetry. exact (mvp_base_in_app D keys E k (mvp_existsb_key_in k keys hold)). }
+    have hnct := born_ctor_typed_gb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
+      wfΣt ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk hs2k hassum b0 bc j c hb hj.
+    refine (mvp_ncc_idx_conv Σt wfΣt target uabs o _ _ _ _ _ _ (mvp_nct_wf Σt target uabs o _ _ _ _ hnct born_params_wf) hg).
+    cbn [snd mvp_copy_constructor_b]. apply ncv_rel_prepend, ncv_rel_mvp_fields. intros q t.
+    exact (mvp_copy_field_b_old_conv Σ0 kn target md ik keys T wfΣt k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) q t hold hbase).
+  - have hck : mvp_born_leadb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) bc c &&
+      (existsb (fun k0 => k == k0) keys || alli (mvp_born_redb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 (List.rev c.(cstr_args))).
+    { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
+      move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
+    rewrite hold /= in hck. move/andP: hck => [_ hred].
+    set (A := List.rev c.(cstr_args)) in *.
+    have ety : map decl_type (mvp_copy_sorts_sh target k.1.1 cmd k (kcT k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) =
+      map decl_type A.
+    { rewrite mvp_copy_sorts_sh_types. rewrite /mvp_inst_sorts map_rev map_map /=. by rewrite map_rev. }
+    have hfe : forall i d, nth_error A i = Some d ->
+      mvp_copy_field_b D target md ik keys T k.1.1 cmd k (kcT k) A (0 + i) d.(decl_type) =
+      mvp_copy_field_gb target md (kcT k) (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
+        (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) A) k.1.1 cmd k (0 + i) d.(decl_type).
+    { intros i d hd. apply mvp_copy_field_b_gb'; [exact hold|]. intros hn hfx.
+      have := alli_nth_spec _ _ _ _ _ hred hd. rewrite /mvp_born_redb hfx hn. intros h. exact (eqb_eq _ _ h). }
+    cbn [snd mvp_copy_constructor_b].
+    rewrite (mvp_fields_ext_types _ _ _ A _ 0 ety hfe). exact hg.
+Qed.
+
+End BornIdx.

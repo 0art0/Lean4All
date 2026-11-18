@@ -83,3 +83,13 @@ Example r66_born_key :
     [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
      (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r66_expected.
 Proof. vm_cast_no_check (@eq_refl _ r66_expected). Qed.
+
+(** Run 69: the originals' validity conjunct [mvp_origs_validb_bsh] (the
+    validity of the original constructors inside the born block) on the
+    same blocks.  It holds on the three accepted blocks, so the verdicts
+    of [mvp_born_okb_bsh] above are unchanged. *)
+Example r69_born_origs_valid :
+  map (fun x => mvp_origs_validb_bsh nm_source nmb_target x.2 (mvp_bshare x.1 nm_source nmb_target x.2))
+    [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
+     (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r66_expected.
+Proof. vm_cast_no_check (@eq_refl _ r66_expected). Qed.

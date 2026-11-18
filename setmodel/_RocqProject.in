@@ -332,6 +332,7 @@ theories/NestedMvpBornChecks.v
 theories/NestedMvpBornTyping.v
 theories/NestedMvpBornCtor.v
 theories/NestedMvpBornOld.v
+theories/NestedMvpBornIdx.v
 theories/NestedMvpBornKey.v
 theories/NestedMvpBornCons.v
 theories/NestedMvpBornAll.v
@@ -344,6 +345,7 @@ theories/NestedMvpRxMono.v
 theories/NestedMvpBodyCheck.v
 theories/NestedMvpBodyCheckTests.v
 theories/NestedMvpBornArity.v
+theories/NestedMvpBornBody.v
 theories/ModelNestedMvpCorr.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedNorm.v
@@ -389,6 +391,7 @@ theories/ModelTypedOccurrences.v
 theories/ModelNestedNormBlock.v
 theories/NestedMvpNormPassOn.v
 theories/ModelNestedZetaBlock.v
+theories/ModelNestedBornStep.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
