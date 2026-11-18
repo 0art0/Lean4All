@@ -1,0 +1,54 @@
+(* Distributed under the terms of the MIT license. *)
+(** Run 59 (decision F, stage 3, layer 1): tests of the decidable checks of
+    [NestedMvpBornChecks.v] over the born table (not read by any gate yet).
+    Per block: closure, born copies valid, born copy capture check, the
+    per-entry capture check, and the conjunction [mvp_born_okb_bsh].
+
+    - Accepted by the born checks: Rose over Box (the entry [SourceRose] is
+      refused by the OLD recursive-field check, its field [Box (Rose Tree)]
+      is a born-copy reference, accepted by [mvp_rec_fields_okb_b]), Rose2
+      (copies of copies), the run 57 block W2 (captures).
+    - Refused: the ill-ordered Rose2 environment (closure), W3 (nothing born,
+      invalid copies), W4 (the born copy field is a non-target beta-redex,
+      invalid copies). *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst.
+From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualSyntaxTests NestedMutualDeclarations
+  NestedMutualDeclarationsTests NestedMutualBoxTests NestedMvpIContainer NestedMvpCompile NestedMvpTarget
+  NestedRepeatedSpecializationTests NestedMvpCompileTests NestedMvpInfer NestedMvpBorn NestedMvpBornChecks ModelNestedBornTests.
+
+Local Open Scope bs_scope.
+#[local] Instance r59_hxf : mvp_hxf := @mvp_hkcusxwnoplcitbdergyaf_on config.prop_checker_flags.
+#[local] Existing Instance NestedMvpInfer.mvp_orc_none.
+#[local] Instance r59_ft : mvp_ftab := mvp_ft_nil.
+
+Definition r59_line (E : PCUICEnvironment.global_declarations) (md : PCUICEnvironment.mutual_inductive_body) :=
+  let b := mvp_bshare E nm_source nmb_target md in
+  (mvp_born_closedb E nmb_target md b.(bsh_T), mvp_copies_validb_bsh E nm_source nmb_target md b,
+   mvp_copy_capb_bsh E nm_source nmb_target md b,
+   map (fun e : mvp_key * list nested_binder => match mvp_container E e.1 with
+     | Some cmd => mvp_container_capb_bsh E nmb_target md b.(bsh_T) e.1 cmd b.(bsh_mt) e.2 | None => true end) b.(bsh_T),
+   mvp_born_okb_bsh E nm_source nmb_target md b).
+
+Definition r59_expected :=
+  [(true, true, true, [true; true], true);
+   (true, true, true, [true; true; true], true);
+   (true, true, true, [true; true; true], true);
+   (false, false, true, [true; true], false);
+   (true, false, false, [true], false);
+   (true, false, true, [true; true], false)].
+
+Example r59_born_checks :
+  map (fun x => r59_line x.1 x.2)
+    [(r56_E1, nrs_tree_block); (r56_E2, r56_tree2_block); (r57_E, r57_tree r57_w2_name);
+     (r56_Ebad, r56_tree2_block); (r57_E, r57_tree r57_w3_name); (r57_E, r57_tree r57_w4_name)] = r59_expected.
+Proof. vm_cast_no_check (@eq_refl _ r59_expected). Qed.
+
+(** The old recursive-field check refuses the Rose over Box entry that the
+    born one accepts. *)
+Example r59_rose_old_refused :
+  (match mvp_container r56_E1 (hd (todo "") (mvp_keys r56_E1 nm_source nmb_target nrs_tree_block)) with
+   | Some cmd => mvp_ctors_allb cmd (mvp_rec_fields_okb (hd (todo "") (mvp_keys r56_E1 nm_source nmb_target nrs_tree_block)).1.1 cmd 0)
+   | None => true end) = false.
+Proof. vm_cast_no_check (@eq_refl _ false). Qed.

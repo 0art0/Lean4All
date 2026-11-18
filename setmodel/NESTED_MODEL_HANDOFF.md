@@ -1,5 +1,41 @@
 # Nested inductive set model continuation plan
 
+**RESUME HERE (run 59, 2026-11-17: decision F stage 3, layer 1 only: born gate CHECKS (not read by the gate). No 22nd switch, no freeze, no arm pair: the consumers (constructor typing / τ for born copies, born-aware β/late fixpoints) are not built, and the staging rule forbids gate reading without them. New `NestedMvpBornChecks.v` (shared born record + born-aware cap checks + superset lemmas over the `_sh` checks) and `ModelNestedBornChecksTests.v`. Real block measured: two new blockers found (non-target β-redexes in born key arguments, the run 57 "W4" point, for BOTH born keys; β/late fixpoints of key 14 still read field 4 raw).)**
+
+Branch `setmodel-m6`, HEAD before this run `187be02fa`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r59/verify/pa.sh`: `PA_IDENTICAL`). No existing `.v` file edited (only the two new files + `_RocqProject.in`). Public statements unchanged; no switch name reserved yet (`mvp_bx` is TAKEN by an older switch: stage 3 needs another free name, e.g. `mvp_kx`).
+
+#### What was built (run 59)
+- `NestedMvpBornChecks.v` (section BornChecks, context `{orc}{ft}{hxf} Σ kn target md`):
+  - shared born record `mvp_bshared {bsh_sh; bsh_T; bsh_cps; bsh_mt}`, `mvp_bshare_of sh` (born pass run ONCE on the shared keys/caps table, originals reused from `msh_origs` since old offsets are unchanged), `mvp_bshare := mvp_bshare_of (mvp_share ..)`; equations `mvp_bshare_T` (= `mvp_btab_born`), `mvp_bshare_cps` (= `mvp_copies_born`), `mvp_bshare_mt` (= `mvp_compile_born`).
+  - born-aware recursive-field check `mvp_rec_fields_okb_b T C cmd k kc q F`: old test `no_ind_occ C ty || classify q ty <> mk_fixed`, else `isSome (mvp_born_at ..)` (the field is a born occurrence, turned into a copy reference by the compiler). `mvp_rec_fields_okb_b_of` (old → born).
+  - `mvp_rec_ctors_okb_b`, `mvp_container_capb_atl_bsh` / `mvp_container_capb_bsh` (the `_atl_sh` lazy-if chain with the rec-field link replaced; args via the existing `_mt` arms over the born mt and born caps), `mvp_ctors_allb_impl`, superset `mvp_container_capb_atl_bsh_of`, `mvp_container_capb_bsh_of`.
+  - gate-level conjuncts `mvp_copy_capb_bsh b` (forallb over the born table), `mvp_copies_validb_bsh b` (`mvp_copies_validb_in` over `bsh_mt` / `bsh_cps`), `mvp_born_okb_bsh b := if mvp_born_closedb .. then if copies_validb_bsh then copy_capb_bsh else false else false`.
+- `ModelNestedBornChecksTests.v`: Rose over Box, Rose2, run 57 W2 accepted by `mvp_born_okb_bsh`; ill-ordered env (Ebad), W3, W4 refused; the old rec-fields check refuses the Rose/Box first key (`vm_cast_no_check`).
+- Finding: NO new argument-cap arm is needed for the test blocks: born-key arguments (copy references `tInd target (j ≥ #bodies) ..` with params / captures) already pass the existing copyref `_mt` arms over `mvp_compile_born` (per-arg probes all true on Rose/Box, Rose2, W2). The only old cap link that refuses a parent key whose field became born is `mvp_rec_fields_okb` (born field = nested occurrence classified `mk_fixed`).
+
+#### Test-block results (probe `<scratch>/r59/rm/B4.v`; (closedb, copies_validb_bsh, copy_capb_bsh, born_okb))
+Rose/Box (T,T,T,T); Rose2 (T,T,T,T); W2 (T,T,T,T); Ebad (F,F,T,F); W3 (T,F,F,F); W4 (T,F,T,F). Old conjuncts on the same blocks: only `copies_validb` (and `copy_capb` on Rose/Box) false, all others true; so on these blocks a born gate = old conjuncts with copies_valid / copy_cap replaced by `mvp_born_okb_bsh`.
+
+#### Real block (probes `<scratch>/r59/rm/RZ*.v`, prefix of `<scratch>/r58/rm/NZC358.v`, record `..dergyaf_on`; 90 s vm)
+17 entries, closure TRUE, `copies_validb_bsh` FALSE, `copy_capb_bsh` FALSE.
+- Old keys 0-8, 11-13: cap true.
+- Key 9 `case_side_conditions` / key 10 `case_branch_typing` (8 caps each): args false in both modes (M1, unchanged); copy ctors invalid.
+- Key 14 `primitive_typing_hyps` (2 caps): copy constructor `prim_array_hyps` now VALID (field 4 is a born reference); ue mode args true, born rec-fields true, but β_y and β_wyl FALSE: the β fixpoints (and the late rule) still read field 4 raw as a late fixed field. Needed: born-aware β/late fixpoints (a born field counts as recursive, `mk_rec`-like, not late).
+- Born `All` (entry 15, caps [context; global_env_ext; array_model(Up term)]): args false in both modes. Arg 1 is `λ x:Up term. Up((λΣ.λΓ.λt.λT. Up(target/0 ..)) @ #2 @ #3 @ #0 @ (array_type @ Up term @ #1))`: a NON-TARGET β-redex (key 14's lambda argument substituted into `All`'s predicate position). `mvp_born_red` / `mvp_fix_red_b` reduces only target redexes. This is the run 57 W4 point, now confirmed on the real block.
+- Born `ctx_inst` (entry 16, 2 caps): args false; arg 0 `UpA(Π context. Π term. Π term. Sort, (λΣ.λΓ.λt.λT. Up(target/0 #7 #6 #3 #2 #1 #0)) @ #1)` (non-target β-redex inside `UpA`; also no `UpA` arm), arg 1 `#0` ok.
+So stage 3 on the real block needs (a) β-normalisation of born key arguments (compiler change in `NestedMvpBorn.v` + τ lemma: β preserves the denotation; internal), (b) born-aware β/late fixpoints for key 14, (c) an `UpA` argument arm for born ctx_inst (or a different normal form), on top of key 9/10 M1 args.
+
+#### Decidable restriction (new, not yet read by the gate)
+A parent copy field classified `mk_fixed` that mentions the container passes the born rec-field check iff `mvp_born_at` returns Some (born occurrence with a valid capture telescope); `mvp_born_closedb` must hold (no duplicate key, born step adds nothing).
+
+#### Timings (files alone, load ~0.9)
+New `NestedMvpBornChecks` 11.7 s, `ModelNestedBornChecksTests` 4.2 s; control `NestedMvpCompile` 13.4 (13.6). No existing file changed, so no existing timing changes. Gate cost unchanged (gate not modified).
+
+#### Next (exact resume point)
+1. Consumers, in this order: (i) generalise the CtorTyping Env copy chain (`mvp_copy_hyps`, `copy_ncc_typed`, section Copy whose context has `hk : In k (mvp_keys ..)` and `mvp_base`/`mvp_key_caps`) to an explicit table T (`mvp_bkeys T`, `mvp_bcaps T`, `mvp_base_in Σ (mvp_bkeys T)`), with mt := `mvp_compile_born`; (ii) the born-field case of `copy_fields_typed` (typed like `mk_rec` of the referenced copy; hypothesis from `mvp_rec_fields_okb_b`); (iii) τ: born-key substitution lemma (design §4) + `mvp_born_norm` preserves τ.
+2. Then the gate: 22nd switch (free name), arm = old conjuncts with `copies_validb`/`copy_capb` replaced by `if old then true else if sw then mvp_born_okb_bsh (mvp_bshare_of sh) else false` (superset immediate from `mvp_container_capb_bsh_of` and `mvp_compile_born_of_valid`), mono file, freeze `_r59a` (rename to the run actually doing it), tests from `ModelNestedBornChecksTests.v`.
+3. Real block additionally needs (a)-(c) above. Estimate: 3-5 runs for test blocks to be read by the gate; real block key 14 + born All/ctx_inst 2-3 more.
+
 **RESUME HERE (run 58, 2026-11-17: late-field model change (run 46 option (C) / run 52 cause 3), container side, β source. 21st switch `mvp_fx`; live record `mvp_hkcusxwnoplcitbdergyaf_on := mvp_fx_set true mvp_hkcusxwnoplcitbdergya_on`; arm pair `fplitbdergyaf/frlitbdergyaf` REPLACES `fplitbdergya/frlitbdergya` in `mvp_env_okb_n` (superset lemmas proved; `genv_checked_n` appends both pairs); previous gate frozen as `mvp_env_okb_n_r58a` / `genv_checked_n_r58a`. Real block: nothing flips. Key 14's β-check refusal (ue mode) is ENTIRELY the late rule (column "late ignored" true), but its late field 4 `All (λ x:Up term. Up(P ..)) (array_value @ Up term @ #3)` cannot be typed by `mvp_check` (`mvp_infer` has no tApp/tLambda case; no existing sound checker has tLambda) in ANY context, so the wider context does not help; after stage 3 field 4 becomes a born-copy reference (recursive, not fixed) and leaves the late rule entirely (inferred). Nothing else on the real block is refused only by late fields.)**
 
 Branch `setmodel-m6`, HEAD before this run `c3bd47efd`. No `Admitted`/`Axiom`/new `Parameter`/fuel; `Print Assumptions` byte-identical (`<scratch>/r58/verify/pa.sh`: `PA_IDENTICAL`). Not edited: `ModelNestedEnvTests.v`, `NestedEnvConsistency.v`, `NestedMvpNormPass.v`, `NestedMvpUpInd.v`, anything outside `setmodel/`. Public statements unchanged.
