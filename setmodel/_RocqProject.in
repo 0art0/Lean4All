@@ -338,7 +338,6 @@ theories/NestedMvpBornCons.v
 theories/NestedMvpBornAll.v
 theories/NestedMvpBornDen.v
 theories/NestedMvpBornDenIn.v
-theories/ModelNestedBornTau.v
 theories/NestedMvpDxMono.v
 theories/NestedMvpExMono.v
 theories/NestedMvpRxMono.v
@@ -388,6 +387,9 @@ theories/ModelNestedTauSource.v
 theories/ModelNestedTauNewInd.v
 theories/ModelNestedTauSourceG.v
 theories/ModelNestedTauNewIndG.v
+theories/ModelNestedBornInst.v
+theories/ModelNestedBornTau.v
+theories/ModelNestedBornReal.v
 theories/ModelNestedTauCert.v
 theories/ModelTypedOccurrences.v
 theories/ModelNestedNormBlock.v

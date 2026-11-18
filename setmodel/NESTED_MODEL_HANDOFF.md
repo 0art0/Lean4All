@@ -1,3 +1,199 @@
+**RESUME HERE (run 73, 2026-11-18: DESIGN AND INVENTORY ONLY, no `.v` change. Section "Explicit mutual encoding (run 73 design)" below. Nothing was switched, the live gate is unchanged, PA is unchanged. The user has to take decisions D1-D4 before run 74.)**
+
+## Explicit mutual encoding (run 73 design)
+
+Coordinator decision recorded at the start of the run: "equivalent" means **(E1)**, an isomorphism as in the PLDI paper, given by definable back-and-forth functions with both round trips. E2 and E3 get short notes only.
+
+Tags used below: [R] = read in source or the artifact this run; [V] = checked against the code by grep or reading; [I] = inferred, not checked by Rocq.
+
+### 1. PLDI: the translation and the equivalence
+
+Sources. I used the artifact `thomas-lamiaux/nested-eliminators` at commit `a911c18e1a17af81eeed15feffcabf786d20c9fa` (the commit the handoff cites), cloned under `scratchpad/r73/dl/ne`. **I could not read the paper itself.** HAL (hal-05366368v2) is behind an Anubis wall and the ACM PDF (doi 10.1145/3808322) returns 403. So I cannot quote its section numbers (§3.1, App. E) beyond what the handoff already cites.
+
+- **Translation** [R] (`formalization/Nested_to_mutual.v`, 361 lines).
+  - `nested_to_mutual mdecl` folds over the bodies with `nested_to_mutual_indb`. Each nested argument `C (… T …)` is replaced, through `specialize_argument` and `sub_uparam`, by a reference to a new body: a copy of the container `C` specialized at the uniform parameters.
+  - The new bodies are appended: the result has bodies `x.1 ++ x.2`, with the same uparams and nuparams.
+  - Containers that are themselves nested are specialized again ("repeated specialization").
+  - This is a meta-level function on `mutual_inductive_body`. In the paper it is implemented by the plugin merged into Rocq 9.2 (artifact README).
+- **What is proved about the translation** [R] (`Nested_to_mutual_proof.v`, 1430 lines).
+  - The only theorem is `pos_nested_to_mutual : positive_mutual_inductive_body mdecl -> positive_mutual_inductive_body (nested_to_mutual mdecl)`, i.e. positivity is preserved.
+  - There is **no typing-preservation proof and no general equivalence proof**.
+  - The README says guard checking is disabled in the formalization (recursion on the environment size).
+- **Equivalence** [R]. It is shown on examples only: `RoseTree.v` (238 lines), and `typing.v` (`typing_mut`/`All_mut`).
+  - The mutual encoding is `RoseTreeMut`/`list_RoseTreeMut`.
+  - `list_to_listMut : list (RoseTreeMut A) -> list_RoseTreeMut A` recurses on `list`. `listMut_to_list` recurses on the mutual block.
+  - Both round trips are proved as `eq` (`listMut_to_list_eq`, `list_to_listMut_eq`), plus a half-adjoint coherence `list_to_listMut_adj`.
+  - On top of this: `RoseTree' := RoseTreeMut` and `node' l := node_mut (list_to_listMut l)`. A derived eliminator `RoseTree_elim'` comes from the mutual scheme with motive `listϵ P (listMut_to_list l)`.
+  - Computation rules: the leaf rule holds by `reflexivity`. The node rule is only propositional: `Fail reflexivity`, then proved via the adjunction.
+  - **The iso relates the container instance at the completed mutual type (`list (RoseTreeMut A)`) to the copy (`list_RoseTreeMut A`). It does not relate the nested type to the mutual type.** The nested `RoseTree` is never related to `RoseTreeMut` by functions. Instead, `RoseTreeMut` with `node'` and `RoseTree_elim'` is offered as a replacement for it (E1 per container, plus E3).
+
+### 2. What the fork already has
+
+- **`mvp_compile` is already an explicit syntactic mutual block** [R/V].
+  - `NestedMvpCompile.v:4275`: `mvp_compile Σ kn target md` is a total function with no reduction. Originals are renamed `kn ↦ target`, and each distinct nested occurrence gets one copy of *every* body of its container (header comment of the file).
+  - `NestedMvpBorn.v:328`: `mvp_compile_born` is the repeated-specialization variant (born worklist, `mvp_born_pass`, `mvp_copies_born`). This is the analogue of PLDI's `nested_to_mutual` for containers that are themselves nested.
+  - So **the PLDI translation step exists** (per block). It is used next to the source block: the target gets a fresh name `mvp_target_name rest kn`.
+- **Typing of the translation (exists)** [V].
+  - `NestedMvpCtorTyping.v` (generic in the copy list).
+  - `mvp_compiled_target_environment_gen`.
+  - `ModelNestedEnv.nested_target_step_cap_gen` (line 1065). It gives `wf (Σ0 + (tg, mt))`, **`realized_env_model (Σ0 + (tg, mt)) (block_step g tg mt)`** through `G.realized_cons_block` (the plain mutual model), and `iblock_shape`.
+  - Born variant: `NestedMvpBornTyping/Ctor/All/Body.v` (`mvp_born_target_environment`, `mvp_born_bodies_check`) and `ModelNestedBornStep.nested_target_step_born_env` (wf, on_inductive, supported, plain, iblock_shape). The born `realized_cons_block` call inside the functor is still open (run 69).
+  - So the steps "translate, then prove the result well typed, then interpret it with the mutual model" **already exist**.
+- **Where the proof goes semantic** (the part that would be replaced) [V].
+  - In `ModelNestedEnv.nested_tau_cons_checked_gen_c` (about line 1150), the source `kn` is interpreted by `nested_tau_step g kn tg mt caps nb` (`ModelNestedTauGenv.v:121`), which aliases `kn` to the target bodies.
+  - `realized_env_model` of `kn :: rest` is then obtained by `tau_env_model_cons` (`ModelNestedTau*.v`, generic form `ModelNestedTauNewIndG.v`, `ModelNestedTauSourceG.v`). Its core is τ: "a copy denotes the set of its container at the completed type" (`tau_icopies_certb`, `tau_container_field_transfer_core`, `kx_real` used at `ModelNestedTauSourceG.v:767`).
+  - Born side: `ModelNestedBornInst.v`, `ModelNestedBornTau.v`, and `ModelNestedBornReal.v` (`born_copy_fwd` = ⊆ is done; ⊇ is blocked).
+  - **Exact cause of the run-72 block** [V/I].
+    - `nested_target_step_cap_gen` does produce a realized model of `Σ0 + (tg, mt)`, which includes `rm_rec` (leastness) for the **whole target block** `tg`.
+    - The step then returns `realized_env_model (kn :: rest)` only, and `tg` is not declared there. So the leastness of the target block is **thrown away**.
+    - `rm_rec` for the nested source `kn` is direct-only: `rec_step` gives IHs only for fields whose head is in the same block, see `rm_recarg` and `ModelFixOk`. For a nested source this is vacuous through containers.
+    - Later, Tree uses Rose as a container. ⊇ (`⟦Rose⟧(⟦Tree⟧) ⊆ ⟦RoseT⟧`) needs induction on `⟦Rose⟧`, which is gone.
+    - Why the model interface forces τ [V]: `realized_env_model` (`ModelRealizedEnvironment.v`) fixes `rm_ctor : g_ctor ≡ ctor_sem` (the canonical code `⟨tag k; enc bs⟩`, `ModelInductive.v:146-171`) and `rm_ind : g_ind ≡ ind_sem g mdecl idecl`. Here `ind_sem` interprets the *original* fields, so the container is applied to `⟦Rose⟧`.
+    - A non-identity iso therefore cannot be used as the interpretation of `node`. The model needs τ as a set equality, and the PLDI iso is identity on canonical codes.
+
+### 3. Candidate notions of equivalence
+
+**Fork guard** [R] (`safechecker/theories/template-typechecker/GuardChecker/PCUICFixShape.v`; the public theorems use `structural_guard_checker`, `PCUICStructuralGuard.v:103`).
+- A fixpoint must be recursor-shaped: a match on the decreasing argument, with recursive calls only on constructor fields whose head is `tInd` of the **same kername** (`ih_entries_at`).
+- Consequences [I]:
+  - Mutual blocks are fine.
+  - Recursion on an ordinary older container instance (`list (RoseMut A)`) is fine.
+  - **Recursion through a nested container is rejected.** For example, `Rose X -> RoseT` needs to recurse into `Box (Rose X)`.
+- The model's fix soundness (`ModelFixOk`/`ModelFixSol`) has the same direct-only shape.
+
+**(E1) Per-container iso inside the type theory (PLDI style).**
+- *What must be proved.* For each key `C(args[T])` of the block, with copy bodies `Cc_j`:
+  - `to_j : C_j(args[Tmut]) -> Cc_j` and `from_j : Cc_j -> C_j(args[Tmut])`;
+  - `from∘to = id` and `to∘from = id` as `eq` proofs;
+  - optionally the adjunction, which is not needed by the model.
+- *Guard.*
+  - If `C` is an ordinary (non-nested) inductive, `to` is recursion on `C` and `from` is mutual recursion on the target block, so both are accepted [I].
+  - If `C` is itself nested (Rose over Box, used by Tree), `to` must recurse through `Box` and is **rejected**. It becomes definable only if the earlier nested blocks are first replaced by their mutual encodings, i.e. an ordered translation Σ ↦ Σ′ in which every container is a mutual block (PLDI's repeated specialization, done environment-wide).
+  - So E1 is only possible in Σ′ (or in Σ⁺ below, using the target blocks). Changing the guard to allow nested recursion is a kernel and review-surface change, and its model soundness needs nested leastness again. Not recommended.
+- *What the model gets out of it.*
+  - Interpret `to`/`from` by soundness. Because `ctor_sem` is canonical, `⟦to_j⟧` acts as the identity on codes. But proving `⟦to⟧ x ≡ x` for a recursive container needs induction on the container block, and the TT round trips do not supply that.
+  - What E1 really contributes semantically is "`to` is well typed". Its model reading is exactly the ⊇ inclusion, proved by induction over a **mutual** block whose leastness the model has (`rm_rec` on `tg`/Σ′).
+  - Conclusion [I]: **the semantic content of the PLDI iso is "direct mutual induction on the container's encoding".** Once the encoding's leastness is kept (Σ⁺ or Σ′), the run-72 problem disappears. The TT terms are a certificate whose consumption still goes through that same induction.
+- *Two realizations.*
+  - **E1-sem**: the iso proved in the model as a set identity, in both directions, by mutual induction (`rm_rec` of the target block).
+  - **E1-syn**: the actual PCUIC terms `to`/`from`/round trips, generated per key, with generic typing and guard proofs. This needs an `eq` inductive in the environment. `eq` is modelable: Prop with indices, `ind_sem` gives {∅ | cindices ≡ iv}, so it is inhabited iff the two sides are equal [I]. `tUp` may be needed when the copy sort (`mvp_cap_sort`) differs from the container's sort [I, to check].
+- *Public theorems / PA.*
+  - Statements are unchanged: they are about Σ, `mvp_env_okb_n` and `genv_checked_n`, and the compiled block is internal (`NestedEnvConsistency.v`, Item 3 comment).
+  - `genv_checked_n` may change its definition behind the switch. `genv_checked_n_x` must stay true.
+  - PA stays closed: no axiom and no guard disabling is needed (the artifact disables the guard; we would not).
+- *Estimate.* E1-sem: 3–5 runs (plan below). E1-syn on top: 5–8 runs (generic typing of generated fixpoints and guard obligations for arbitrary blocks). It is not on the critical path of consistency.
+
+**(E2) Translation of terms and derivations Σ → Σ′** [I]. **Not viable for the public theorems.**
+- ι for a nested constructor becomes propositional: `case (node_mut (to l))` reduces to `branch (from (to l))`, which is not convertible to `branch l`. The artifact itself has `Fail reflexivity`.
+- So conversion, and hence typing, is not preserved.
+- Σ's constants that use `node` are ill-typed in Σ′, so Σ′ cannot keep Σ's constants verbatim.
+
+**(E3) Derived eliminators** [I]. These are a usability layer (PLDI §"usable"). They are irrelevant to the model: Σ has primitive case and fix, and the fork's fixes on nested types are direct-only anyway.
+
+### 4. Recommended plan
+
+Make the PLDI structure explicit, with E1 realized semantically: keep the leastness of the encodings and derive the iso from it.
+
+- **V1 (minimal, keeps born).**
+  - Strengthen the env-model invariant from `realized_env_model Σ g` to `realized_env_model Σ⁺ g`. Here Σ⁺ is Σ with each nested block's compiled target `tg` kept, interleaved in declaration order. The genv already contains `tg` through `block_step`; the step simply stops discarding it.
+  - Then:
+    - ⊇ is `rm_rec` on the container's target block `tg_C` (P 0 := ∈ copy j, ...);
+    - ⊆ is the existing `born_copy_fwd`;
+    - `kx_real` is discharged;
+    - project Σ⁺ ↦ Σ at the end.
+  - *Stages.*
+    - S1 (1 run): define `Σ⁺` (`mvp_plus`), lemmas that the realized model is preserved, and the projection `realized_env_model Σ⁺ g -> realized_env_model Σ g` (declared_* in Σ ⇒ in Σ⁺, plus fresh `tg`).
+    - S2 (1–2 runs): restate `nested_tau_cons_checked_gen_c` and the born step on Σ⁺. Prove ⊇ (`born_copy_bwd`) by mutual `rm_rec`, and instantiate `born_blocks_corr`.
+    - S3 (1 run): 22nd switch and gate arm, public `_n` theorems, PA check, timing per memory "setmodel-perf-preservation".
+  - Total 3–4 runs.
+  - *Check first* (S1, 1 hour): is the typing side of the born block compiled against `rest`, and are its keys on Σ-containers consistent with `tg_C`'s bodies? That is, copy `j` of the container at T versus body `j` of `tg_C` at T: same fields up to substitution [I].
+- **V2 (PLDI-shaped, larger).**
+  - An explicit inductive-only translated prefix `mvp_mutualize rest`, where each nested block becomes its compiled block, keeping its kername (decision D2).
+  - Compile later blocks against it with plain `mvp_compile`. Containers are then never nested, so the born machinery is unnecessary [I].
+  - Typing of the translated prefix reuses `mvp_compiled_target_environment_gen` with the new base.
+  - Then the same ⊇/⊆ argument as in V1. The gate must evaluate on Σ′: a new arm, with a performance risk.
+  - 5–7 runs.
+- **Optional S4 (E1-syn).** Generated `to`/`from`/round trips in Σ⁺ or Σ′ plus `eq`, as a PLDI-faithful certificate and regression. 5–8 runs.
+
+**Decisions for the user.**
+- D1: accept E1-sem (the iso as set identities proved by mutual induction in the model) as "the equivalence", or require E1-syn (TT terms), which costs +5–8 runs and does not change the consistency proof.
+- D2: V1 (invariant on Σ⁺, keep born; recommended) or V2 (explicit Σ′ translation, retire born).
+- D3: in V2, should a compiled block keep the source kername, or use a fresh target plus the existing alias `nested_tau_step`?
+- D4: is changing the definition of `genv_checked_n` (internal, behind a switch) acceptable, with the public statements unchanged?
+
+### 5. Reuse vs retire (nothing deleted this run)
+
+- **Reusable (both variants).**
+  - `NestedMvpCompile.v`, `NestedMvpCtorTyping.v`.
+  - `nested_target_step_cap_gen` and the plain mutual model (`G.realized_cons_block`).
+  - `ModelNestedTauGenv` (`nested_tau_step`, `block_step`).
+  - `ModelNestedTauSourceG`/`NewIndG` (the generic τ transfer; only the `kx_real` hypothesis changes provider).
+  - `ModelNestedBornInst`, `born_copy_fwd`/`born_copy_img_fwd` (⊆).
+  - `NestedRepeatedSpecialization*` (tests).
+  - Public `NestedEnvConsistency.v`.
+- **V1 keeps** the whole born line (`NestedMvpBorn*.v`, runs 56–71, `ModelNestedBornStep/Tau`).
+- **V2 retires** (eventually) the born worklist and checks (`NestedMvpBorn{,Checks,Cons,Key,Den,DenIn,Idx,Arity,Body,Ctor,Typing,All,Old}.v`, `ModelNestedBorn{Tau,Inst,Real}.v`). Their role is taken by ordered translation plus plain `mvp_compile`. Some lemmas (sorts, captures, index generalizations) remain usable.
+- **Both retire** the run-72 option (b) (an ∈-induction axiom) and option (c) (acyclic restriction); they are no longer needed.
+- **Unchanged constraints**: no axioms or admits, keep `direct_kernel_assumptions`, Rose/Box/Tree stays accepted, live gate default unchanged until the switch.
+
+---
+
+**RESUME HERE (run 72, 2026-11-18: items 1 and 2 DONE. Item 3 is PARTIAL: the forward half (⊆) of `born_copy_realization` is proved; the backward half (⊇) is BLOCKED and needs a coordinator decision (see "Blocker"). Item 4 was not started. Nothing switched, live gate unchanged, PA identical.)**
+
+Branch `setmodel-m6`, HEAD before this run `c60f6c79f`. Commits (author/committer tabareau, no trailer): `ae8d32d67` (BornInst), `10c52417d` (BornTau rebase), `b58923fbd` (BornReal forward half), then the handoff/README commit.
+
+### What was built
+- **`theories/ModelNestedBornInst.v`** (new, plain Section `BornInst`, context `{orc ft hxf} rest kn tg md`). This is the born instance of the syntactic generic hypotheses of `TContainerG`/`NewIndG`.
+  - `mvp_born_mt` is the explicit born block (the same term as in `ModelNestedBornStep.v`). `born_mt_eq : (mvp_bshare rest kn tg md).bsh_mt = mvp_born_mt …`.
+  - Block equations: `born_mt_params`, `born_mt_npars`, `born_mt_univ`, `born_mt_orig`, and `born_mt_copy` (old keys, via `mvp_block_T_body` and `mvp_base_in_app`/`mvp_bshare_pre`/`mvp_share_keys`, then `mvp_bshare_old_caps`).
+  - Section `Gate` (premise `hok : mvp_born_okb_bsh rest kn tg md b`; the capture check is projected out of `mvp_born_okb_bsh_inv`): `born_kx_cu`, `born_kx_ccl` (`mvp_bshare_hccl`), and `born_kx_args_lv G … (Subset (mvp_levels md cmd) G)`. The latter uses `mvp_bkey_ue` as the `ue`.
+  - `born_kx_args univs retro wfr hud fkn onI hok k cmd` takes `global_levels univs` via `mvp_key_levels`. This replaces the `global_ext_levels` conversion: the levels come from the container directly, without going through `mvp_bshare_hkx`.
+  - `nopi`/`orig_okb` are NOT in this file, because `tau_block_okb`/`tau_fields_okb` live inside functor `TauCorr`. Inside a functor, take them from `tau_block_okb tg mvp_born_mt = true` (andb_prop, exactly like `tau_compile_orig_okb`). The live gate already has `tau_block_okb tg mt` as a conjunct.
+  - Compile time 4.0 s.
+- **`ModelNestedBornTau.v`**: now does `Include ModelNestedTauNewIndG` (TauSource included once). Statements unchanged. Timing 6.68 s vs baseline 6.63.
+- **`theories/ModelNestedBornReal.v`** (new functor `ModelNestedBornReal`, which includes `ModelNestedBornTau`; module `BornReal`):
+  - Section `BKey` (one key, abstract born link `frec`): `bfield_corr` (fixed/rec case `frec j (map interp it) (interp tc)` instead of `≡ timg j _`), `bfield_link`, `bfields_corr`, `bctor_corr`, `bctors_corr`, `bblocks_corr`, `bfields_transport_fwd`, `bcopy_tele/tenv/firstn/skipn`, and `bkey_fwd_step` (one target constructor step lands in the container, closed with `iblock_closed`).
+  - Section `Joint`:
+    - Context: the target `kt mt selt sht declared_t ut instt caps nopi Bs Bs_length Bs_fit`, plus a key family `K : Set` with `kc cmd selc shc declared_c uc instc copies m caps_copies Kf adm adm_length Kf_length Kf_fit`.
+    - `blink j Is X := ∃ k' b' cs' Is', icopy_rel (copies k') b' j ∧ adm k' cs' ∧ Is ≡ cs' ++ Is' ∧ X ≡ iblock_original g (kc k') b' (uc k') v (Kf k' cs') Is'`.
+    - `born_blocks_corr := ∀ k cs, adm k cs -> bblocks_corr … (copies k) (m k) (Kf k cs) Bs cs blink`.
+    - **`born_copy_fwd : born_blocks_corr -> ∀ p, tau_rel … p -> born_fwd_pred p`** (one `nested_lfp_ind` over the target, joint over all keys).
+    - **`born_copy_img_fwd k cs b j Is y : born_blocks_corr -> adm k cs -> nth_error (copies k) b = Some j -> selt j = true -> y ∈ tau_img … j (cs ++ Is) -> y ∈ iblock_original g (kc k) b (uc k) v (Kf k cs) Is`**.
+  - Compile time 4.8 s. No axioms besides the standard primitive ones.
+
+### Statement planned for `born_copy_realization` (approved by the coordinator; NOT proved)
+Context: the same as Section `Joint`. Statement: `born_blocks_corr -> ∀ k cs b j Is, adm k cs -> nth_error (copies k) b = Some j -> tau_img … j (cs ++ Is) ≡ iblock_original g (kc k) b (uc k) v (Kf k cs) Is`.
+- ⊆ is `born_copy_img_fwd`: DONE.
+- ⊇ is BLOCKED (below).
+
+### Blocker (⊇): the coordinator must decide
+To show `y ∈ iblock_original (kc k) …` implies `y ∈ timg j (cs ++ Is)`, we need an induction on the container's values. Look at the Rose/Box cycle (`Rose A = leaf | node (Box (Rose A))`, `Tree = node (Rose Tree)`). A container field of `Box (Rose Tree)` is FIXED for Box, but its born copy refers back to the Rose copy. So the induction has to go through Box's values into Rose's values, which is nested induction on `Rose` itself. What the model gives:
+- `realized_env_model` has `rm_rec` (ModelFixOk `rec_step`/`rec_ih`), which covers only DIRECT recursive arguments (head `tInd` of the same kn). `iblock_least`/`iblock_fixed_point` inherit this limit.
+- `IZFU` has no ∈-induction or foundation, so a non-well-founded `Ω = node(box Ω)` in `g_ind Rose` cannot be excluded from the hypotheses.
+- `new_ind_model` (ModelNestedEnvCons) states nothing about nested leastness.
+
+So ⊇ cannot be proved without a new global model hypothesis, which is a STOP condition. Options:
+- (a) Add a nested-leastness field to the env model invariant: every nested container's denotation is the lfp of its nested operator, i.e. "realized through its own τ-copy". Previously added nested inductives satisfy it via `tau_copy_realization` when they are born through the pipeline; non-nested ones via `rm_rec`. This changes the invariant carried by `ModelNestedEnv`, which may affect public statements: check `NestedEnvConsistency.v`.
+- (b) An ∈-induction/foundation axiom in `IZFU`. This changes Print Assumptions.
+- (c) An acyclic restriction. Already rejected (Rose/Box must stay accepted).
+- (d) Avoid ⊇. I checked this in run 72, and it does NOT look viable. `kx_real` has exactly one use: `ModelNestedTauSourceG.v:767` (`e4`) inside `tau_container_field_transfer_core` (line ~700). There, at line ~820, it is consumed as a set EQUALITY `interp g' w Es t ≡ …` (`trans eS (sym e4)`). That field-transfer equality feeds the TauCorr field correspondence, which needs both directions. Weakening it would mean redoing the TauCorr/TauCopy correspondence with inclusions.
+- **Recommendation:** (a). It is the faithful fix: nested leastness is true in the intended model. Its cost is an invariant change in `ModelNestedEnv`. Before implementing, check that the public statements of `NestedEnvConsistency.v` are unaffected, i.e. that the invariant is internal to the `ModelNestedEnv` induction.
+
+### Remaining after a decision (inferred)
+- Instantiate `Joint` for the born table:
+  - `K` = born keys (it must be a `Set`; check the key type, or index keys by `nat` position in `mvp_bkeys`);
+  - `copies k` = `mvp_bcopy_idx` (BornTau);
+  - `Kf k cs` = the container parameters `map (interp g' w (tau_cap_env …)) k.2`;
+  - `adm` = the capture-fit premises of `kx_real`;
+  - `born_blocks_corr` from the born certificates. This is the generalisation of `tau_icopies_corr`, with `blink` for born fields resolved through `mvp_born_norm`, and is the largest remaining piece.
+- Then item 4 of the earlier runs: the 22nd switch.
+- Estimate: once (a) is decided, 2+ runs for the nested-leastness invariant; 2–3 runs for the instantiation of `born_blocks_corr`; 1–2 runs for integration.
+
+### Timings (load ~2.2)
+- BornInst 3.96 s (new), BornReal 4.80 s (new), BornTau 6.68 s (baseline 6.63).
+- Control `NestedMvpCompile` 12.91 s (~13.4).
+- No other file changed.
+
 **RESUME HERE (run 71, 2026-11-18: item 2.4 generalisation DONE for TContainer and NewInd, in new files `theories/ModelNestedTauSourceG.v` and `theories/ModelNestedTauNewIndG.v`. The old instance discharges every generic hypothesis, and the restated theorems are syntactically equal to the old ones. Old files untouched, nothing switched, live gate unchanged. PA identical.)**
 
 Branch `setmodel-m6`, HEAD before this run `604d55de3`. Commits (author/committer tabareau, no trailer): `b4f3425b5` (generic TContainerG), `48ae294ce` (old instance of TContainerG), `d20743450` (generic NewIndG + old instance), then the handoff/README commit.
