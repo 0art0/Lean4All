@@ -1,3 +1,41 @@
+**RESUME HERE (run 68, 2026-11-18: item 2.1 started. The born block's arity layer is proved: arity checks, wf of the born arities env, hcps0/hcpsa and the constructor parameters. The body checks (2.1 rest), 2.2–2.4 and item 3 are not done. No switch was added and the gate is unchanged.)**
+
+Branch `setmodel-m6`, HEAD before this run `723ca0481`. One commit (author/committer tabareau, no trailer).
+
+- **New file `theories/NestedMvpBornArity.v`** (4.48 s). It goes in `_RocqProject.in` after `NestedMvpBodyCheckTests.v`, because it imports `NestedMvpBodyCheck`. No existing file was edited.
+  - Generic part (any `D md ik keys T`):
+    - `mvp_copies_T_in_inv`: the `mvp_copies_in_inv` analogue for `mvp_copies_T` under `NoDup (mvp_bkeys T)`.
+    - `mvp_nth_varity_prefix`.
+    - **`mvp_born_parameters`**: `nested_constructor_parameters` for every constructor of `mvp_originals ++ mvp_copies_T … T`, for any table.
+    - `mvp_born_nodup`: `mvp_born_closedb -> NoDup (mvp_bkeys T)`.
+    - **`mvp_bshare_cps0` / `mvp_bshare_cpsa`**: they discharge the CtorTyping/BornAll section hypotheses `hcps0`/`hcpsa` at `cps := mvp_copies_T … (mvp_bshare …)` (`mvp_varity` agrees with `mvp_copies` on the old prefix). So `mvp_bshare_ctor_typed` now needs only `wfΣt`, which is provided next.
+  - Env part. Context: `wfp acc hud fkn ftg onI hpa hidx hsrc` and `hok : mvp_born_okb_bsh D kn target md (mvp_bshare …)`, with the same `Let`s as `NestedMvpBornAll`.
+    - `mvp_born_original_arity_check`.
+    - `mvp_born_copy_arity_check`: at index `#|md.bodies| + (mvp_base_in D (mvp_bkeys T) k + b0)`, built from `copy_arity_wf_g`/`copy_key_sort_wf_g` with the per-key facts from `hok`, as in `mvp_bshare_ctor_typed`.
+    - `mvp_born_arities_check`.
+    - **`mvp_born_target_arities_wf`** (pcuic positivity) and **`mvp_born_target_arities_wf_pc`**, i.e. `wf (arities_env Σ target mt).1`. This is the `wfΣt` that `mvp_bshare_ctor_typed` takes.
+- **Probe findings** (scratch `r68/probe/P1.v`, `P3.v`; test blocks only):
+  - The old cap-gate conjuncts on the three born-accepted blocks: all three **fail `mvp_fields_okb`**, and Rose/Box also fails `mvp_copy_sorts_okb`. They pass `copies_validb`, `order_capb`, `copy_capb`, `deps_capb`, `indexed_capb`, `caps_okb`, source shape and block shape.
+  - Consequence: the old proofs for the **originals** of the block cannot be reused in the born arm:
+    - `mvp_compile_valid` (needs `mvp_fields_okb`);
+    - `mvp_original_ncc_typed_g` (needs `hsorts` = `copy_sorts_okb`);
+    - `mvp_original_ncc_indices_g`.
+  - `nested_constructor_validb` holds on the originals of `bsh_mt` for all three blocks: `mvp_copies_validb_in kn tg b.bsh_mt #|msh_origs| npars (mvp_originals …) = true`, as is the same check on `bsh_cps`.
+  - Proposed new born-path restriction (decidable, not yet added): this originals validity check, as an extra born conjunct. It gives originals validity directly through `nested_constructor_validb_spec`, with no `mvp_fields_okb` needed.
+  - The originals' ncc typing/indices in the born block still need born variants (or a born replacement for `hsorts`). This is a design point for the coordinator.
+- **Not done (resume in this order):**
+  1. 2.1 body checks for the born block, i.e. `nested_mvp_body_check_of` per body:
+     - validity: copies from `mvp_copies_validb_bsh`, originals from the proposed check;
+     - parameters: done;
+     - ncc typing: copies via `mvp_bshare_ctor_typed` + `mvp_bshare_cps0/cpsa` + `mvp_born_target_arities_wf_pc`; originals need born variants;
+     - universe smallness: generalise `mvp_copy_universes_smaller(_id)` (BodyCheck 205/242) from `mvp_key_caps` to any `kc` through `mvp_copy_sorts_sh`;
+     - relevance: as in the old proof;
+     - ncc indices: born analogue of `copy_ncc_indices_r15_g`.
+  2. Then `itargetb`/positivity for `mvp_compile_born`, `wf` of the extended env, and `G.realized_cons_block`, as in `nested_target_step_cap_gen`.
+  3. Then 2.2 (born cert at `mvp_bcopy_idx`), 2.3, 2.4, and only then item 3.
+- Timings (load average 0.2–1.2): control `NestedMvpCompile` 13.46 s (baseline 13.45). New file `NestedMvpBornArity` 4.48 s. No existing file changed. No gate term changed, so the real-block probes were not rerun, and `ModelNestedBornChecksTests.v` verdicts are unchanged by construction.
+- PA: `r68/verify/pa.sh` prints PA_IDENTICAL. No Admitted/admit/Axiom/Parameter/fuel.
+
 **RESUME HERE (run 67, 2026-11-18: decision F, τ for born keys. Item 1 is proved generically in `mt`, under per-key hypotheses (stated below). Item 2 is not done: the model has no born-block target step. Item 3 was not attempted: no switch, freeze or arm pair, and the gate is unchanged.)**
 
 Branch `setmodel-m6`, HEAD before this run `e6b74cfb6`. One commit (author/committer tabareau, no trailer).

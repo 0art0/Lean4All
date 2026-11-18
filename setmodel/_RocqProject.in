@@ -343,6 +343,7 @@ theories/NestedMvpExMono.v
 theories/NestedMvpRxMono.v
 theories/NestedMvpBodyCheck.v
 theories/NestedMvpBodyCheckTests.v
+theories/NestedMvpBornArity.v
 theories/ModelNestedMvpCorr.v
 theories/ModelRealizedEnvironment.v
 theories/ModelNestedNorm.v
