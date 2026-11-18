@@ -1591,22 +1591,21 @@ Proof.
 Qed.
 
 Lemma cenv_at_good ns m ce : cenv_at ns m = Some ce ->
-  ce_good ce /\ List.length (ce_canon ce) <= 12.
+  ce_good ce /\ List.length (ce_canon ce) <= List.length ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns)) eqn:e1; [discriminate|].
+  unfold cenv_at.
   destruct (negb (N.shiftr m (N.of_nat (List.length ns)) =? 0)%N); [discriminate|].
   destruct (names_unique (map canon_name ns)) eqn:e3; [|discriminate]. intros [= <-].
   unfold ce_good. change (ce_canon {| ce_names := ns; ce_mask := m; ce_canon := map canon_name (unmasked_at ns m) |}) with (map canon_name (unmasked_at ns m)). apply names_unique_spec in e3. split; [split|].
   - rewrite map_map in e3 |- *. unfold unmasked_at. apply NoDup_map_snd_filter.
     rewrite map_snd_combine by (now rewrite length_seq). exact e3.
   - apply map_canon_name_idem.
-  - rewrite length_map. pose proof (unmasked_at_length ns m). apply Nat.ltb_ge in e1. lia.
+  - rewrite length_map. apply unmasked_at_length.
 Qed.
 
 Lemma cenv_at_fix ns m ce : cenv_at ns m = Some ce -> cenv_at (ce_canon ce) 0 = Some (ce_fix ce).
 Proof.
-  intros h. destruct (cenv_at_good ns m ce h) as ((hnd & hc) & hl). unfold cenv_at.
-  replace (Nat.ltb 12 (List.length (ce_canon ce))) with false by (symmetry; apply Nat.ltb_ge; lia).
+  intros h. destruct (cenv_at_good ns m ce h) as ((hnd & hc) & _). unfold cenv_at.
   rewrite N.shiftr_0_l. cbn [N.eqb negb orb]. rewrite hc.
   replace (names_unique (ce_canon ce)) with true by (symmetry; now apply names_unique_spec).
   cbn [negb]. unfold ce_fix. now rewrite unmasked_at_0, hc.
@@ -1618,7 +1617,7 @@ Theorem norm_xlev_idem ns m l l' :
 Proof.
   unfold norm_xlev. destruct (cenv_at ns m) as [ce|] eqn:e; [|discriminate]. intros h.
   assert (hc : ce_canon ce = map canon_name (unmasked_at ns m)).
-  { unfold cenv_at in e. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|].
+  { unfold cenv_at in e. destruct (negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) || _); [discriminate|].
     now injection e as <-. }
   rewrite <- hc, (cenv_at_fix ns m ce e). apply (ce_level_idem ce l); [|exact h]. exact (proj1 (cenv_at_good ns m ce e)).
 Qed.
@@ -1942,7 +1941,7 @@ Definition rec_key (r : xrec) : string := render_name (xrec_name r).
 
 Lemma cenv_at_0_canon ns ce : cenv_at ns 0 = Some ce -> ce_canon ce = map canon_name ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|]. intros [= <-].
+  unfold cenv_at. destruct (negb (N.eqb (N.shiftr 0 (N.of_nat (List.length ns))) 0) || _); [discriminate|]. intros [= <-].
   cbn [ce_canon]. now rewrite unmasked_at_0.
 Qed.
 

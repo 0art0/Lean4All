@@ -88,7 +88,7 @@ Lemma universe_context_spec ns m env uctx :
   env = e /\ exists cs, uctx = Polymorphic_ctx (nm, cs) /\
     forall c, UnivConstraintSet.In c cs <-> exists i, i < k /\ c = type1_le i.
 Proof.
-  unfold universe_context. destruct Nat.ltb; [discriminate|].
+  unfold universe_context.
   pose proof (uc_fold ns m 0 [] 0 [] UnivConstraintSet.empty) as h.
   destruct (ugen ns m 0 0) as [[e nm] k]. destruct h as (cs' & h & _ & hc).
   match goal with |- context [fold_left ?f ?l ?a] =>
@@ -301,7 +301,7 @@ Qed.
 
 Lemma cenv_at_eq ns m ce : cenv_at ns m = Some ce ->
   ce = {| ce_names := ns; ce_mask := m; ce_canon := map canon_name (unmasked_at ns m) |}.
-Proof. unfold cenv_at. destruct (_ || _ || _); [discriminate|]. now intros [= <-]. Qed.
+Proof. unfold cenv_at. destruct (_ || _); [discriminate|]. now intros [= <-]. Qed.
 
 Lemma read_level ns m ce l s x : cenv_at ns m = Some ce ->
   level (fst (fst (ugen ns m 0 0))) l = IOk s -> ce_level ce l = Some x -> lean_of_sort (bea ns m) s = Some x.
@@ -491,7 +491,7 @@ Lemma cenv_at_mask ns m ce : cenv_at ns 0 = Some ce -> N.shiftr m (N.of_nat (Lis
   exists ce', cenv_at ns m = Some ce'.
 Proof.
   unfold cenv_at. rewrite N.shiftr_0_l. intros h hm. rewrite hm. cbn [N.eqb negb orb] in h |- *.
-  rewrite orb_false_r in h |- *. destruct (Nat.ltb _ _ || _); [discriminate|]. now eexists.
+  destruct (names_unique (map canon_name ns)); cbn in h |- *; [now eexists|discriminate].
 Qed.
 
 Lemma name_of_binder_binder n : name_of_binder (binder n) = canon_name n.
@@ -814,7 +814,7 @@ Lemma read_ref ns m ce n us ss t xs :
 Proof.
   intros hce hss hxs. unfold tref. destruct (symbol_of syms n) as [s| |] eqn:hs; cbn [ibind]; try discriminate.
   pose proof (symbol_kinds ds n s hs) as hk.
-  destruct Nat.ltb; [discriminate|]. destruct (negb _) eqn:har; [discriminate|].
+   destruct (negb _) eqn:har; [discriminate|].
   apply negb_false_iff, Nat.eqb_eq in har.
   destruct (instance_of ss) as [u| |] eqn:hu; cbn [ibind]; try discriminate. intros [= <-] hpres.
   pose proof (read_instance _ _ _ _ _ _ _ hce hss hu hxs) as hri.
@@ -1472,7 +1472,7 @@ Lemma tr_refs env e t : core_e e -> tr (symbol_table ds) env e = IOk t -> Forall
 Proof.
   assert (href : forall n ss t, tref (symbol_table ds) n ss = IOk t -> Forall Pres (term_refs t) -> refs_ok t).
   { intros n ss t'. unfold tref. destruct (symbol_of _ n) as [s| |] eqn:hs; cbn [ibind]; try discriminate.
-    pose proof (symbol_kinds ds n s hs) as hk. destruct Nat.ltb; [discriminate|].
+    pose proof (symbol_kinds ds n s hs) as hk.
     destruct negb eqn:har; [discriminate|]. destruct instance_of; cbn [ibind]; try discriminate.
     intros [= <-] hp.
     destruct s as [c|i|i j|i r|q]; cbn [ref_term refs_ok ref_atom].
@@ -1600,7 +1600,7 @@ Lemma tr_shape syms env e t d :
 Proof.
   assert (href : forall n ss t, tref syms n ss = IOk t -> forall d, pclosed d t = true).
   { intros n ss t'. unfold tref. destruct (symbol_of syms n) as [s| |]; cbn [ibind]; try discriminate.
-    destruct Nat.ltb; [discriminate|]. destruct negb; [discriminate|].
+     destruct negb; [discriminate|].
     destruct instance_of; cbn [ibind]; try discriminate. intros [= <-] d0.
     destruct s; reflexivity. }
   induction e as [i|l|n us|f ihf a iha|n a iha b ihb|n a iha b ihb|n a iha v ihv b ihb|tn j c ihc|s|s] in t, d |- *;

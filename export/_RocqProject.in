@@ -22,7 +22,6 @@ theories/LeanStringPrimitiveTests.v
 theories/LeanTranslate.v
 theories/LeanNorm.v
 theories/LeanNormProps.v
-theories/LeanAccessibilityCompatibility.v
 theories/LeanStringComparison.v
 theories/LeanStringBridge.v
 theories/LeanStringConstruct.v

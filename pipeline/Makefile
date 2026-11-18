@@ -142,10 +142,12 @@ test: all cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_t
 	sh run_tests.sh
 	python3 test_streaming.py
 	python3 test_incremental.py
+	python3 test_universe_parameters.py
 	python3 test_incremental_rocq.py
 
 incremental-test: all
 	python3 test_incremental.py
+	python3 test_universe_parameters.py
 	python3 test_incremental_rocq.py
 
 clean:

@@ -636,7 +636,7 @@ In `export/theories`, closed under the global context (only the primitive types
   reads), or both read as declarations `ds`, `ds'` with normal forms that match one to one
   (`decls_equiv`: some permutation of `ds'` is pairwise `lean_decl_equiv` to `ds`, with the
   heads of `ds`). `lean_decl_equiv`: same kind; names `name_equiv` (they render alike,
-  `show_name`; `canon_name_equiv`); universe parameters pairwise `name_equiv`, at most 12 and
+  `show_name`; `canon_name_equiv`); universe parameters pairwise `name_equiv`, with no fixed count limit and
   distinct after `canon_name`; types, bodies, arities and rule right-hand sides `xequiv`; a
   constant has a body exactly when the other has (the `thm`/`opaque` flag is not compared);
   an inductive has the same numbers of parameters and indices and recursiveness, an arity
@@ -963,7 +963,7 @@ rules in the order of the constructors; declarations and recursors sorted by
 declarations whose meta object `lfile_of` never writes, so (R2) fails for certain:
 `print_no_normal_form`, `DialectSpec.lean_back_agrees_normal_form`; `--explain`
 names the declaration and the reason, or the clashing names) for a string
-literal, a malformed decimal natural literal, an unbound level, more than 12 universe parameters, a
+literal, a malformed decimal natural literal, an unbound level, a
 recursor whose rules are not one per constructor, two universe parameters of a declaration,
 or two declarations, constructors or recursors of the file, whose names are equal after
 `canon_name`; nor for two inputs whose normal form `resolve` would not read back
@@ -1021,13 +1021,3 @@ forces their projected byte list to match the payload. Imported helper names
 are not a source of authority for this equality. The public kernel checks the
 certificate, and no primitive type registration is introduced. String literals
 remain outside the ordinary `canon_x`/`lean_admissible` read-back fragment.
-
-
-### Opt-in accessibility equation assumption
-
-`--incremental --lean --assume-fixF-eq` replaces only the signature-checked
-`WellFounded.fixF_eq` theorem with an ordinary axiom of the same type. The
-original theorem body is not verified, and acceptance is explicitly reported
-in this extended theory. The output serializes the axiom with `body: null`;
-ordinary raw-environment replay checks it as such. This option does not
-extend the ordinary Lean read-back/admissibility theorem or SProp conversion.

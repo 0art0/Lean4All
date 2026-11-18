@@ -489,7 +489,6 @@ Fixpoint instance_of (us : list Sort.t) : ires Instance.t :=
   end.
 
 Definition universe_context (ns : list lean_name) (mask : N) : ires (uenv * universes_decl) :=
-  if Nat.ltb 12 (List.length ns) then IDecline "too many sort-polymorphic universes" else
   let '(env, _, names, cs) :=
     fold_left (fun '(env, index, names, cs) '(i, n) =>
       if N.testbit mask (N.of_nat i) then ((env ++ [(n, Sort.sSProp)])%list, index, names, cs)
@@ -976,7 +975,6 @@ Definition native_nat_value (ty : term) (value : N) : ires term :=
 
 Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
   mlet s := mlift (symbol_of n) in
-  if Nat.ltb 12 (List.length (symbol_univs s)) then mdecline "too many sort-polymorphic universes" else
   if negb (Nat.eqb (List.length us) (List.length (symbol_univs s))) then
     mreject ("universe arity mismatch for " ^ show_name n) else
   let mask := sort_mask us in
@@ -1406,7 +1404,7 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
   end.
 
 Definition initial (st : istate) (n : lean_name) (ns : list lean_name) : M istate :=
-  if Nat.ltb 12 (List.length ns) then mdecline "too many sort-polymorphic universes" else ensure st n 0.
+  ensure st n 0.
 
 Fixpoint step_import (st : istate) (ds : list xdecl) : M istate :=
   match ds with

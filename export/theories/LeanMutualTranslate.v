@@ -291,8 +291,7 @@ Definition mutual_reference st env n us : M (term * istate) :=
      mlet j := mlift (match mutual_member_index (xi_name i) members with
         Some j => IOk j | _ => IReject "missing mutual member" end) in
      mlet sorts := mlift (imap (level env) us) in
-     if negb (Nat.eqb (List.length sorts) (List.length (symbol_univs s))) ||
-        Nat.ltb 12 (List.length sorts) then mreject "mutual instance arity mismatch" else
+     if negb (Nat.eqb (List.length sorts) (List.length (symbol_univs s))) then mreject "mutual instance arity mismatch" else
      let mask := sort_mask sorts in
      mlet u := mlift (instance_of sorts) in
      mlet st := ensure st n mask in

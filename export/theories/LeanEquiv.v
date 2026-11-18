@@ -36,7 +36,7 @@
       are [xequiv] exactly when they have the same normal form
       ([canon_term]).
     - Declarations ([lean_decl_equiv H]): same kind; names [name_equiv];
-      universe parameters pairwise [name_equiv] (at most 12, distinct
+      universe parameters pairwise [name_equiv] (distinct
       after [canon_name]); types, bodies, arities, rule right-hand sides
       [xequiv]; for a constant, both or neither have a body, and the
       [def]/[thm]/[opaque] flag is not compared; for an inductive, the same
@@ -56,7 +56,7 @@
     [all], ...: [LeanNorm]) is not visible here: [lean_equiv] speaks of
     what [resolve] reads.  Whether a file has a normal form ([canon_x ds
     <> None]) is a side condition: unbound or [Prop] levels, string
-    literals, malformed decimal literals, more than 12 universe parameters,
+    literals, malformed decimal literals,
     names that clash after [canon_name], recursors without one rule per
     constructor, and the [lean_readable] checks ([LeanNorm]). *)
 From Stdlib Require Import List NArith Bool Lia Permutation Sorting.
@@ -99,7 +99,7 @@ Proof. unfold ce_fix, ce0. cbn. now rewrite map_canon_name_idem. Qed.
 
 Lemma cenv_at_ce0 ns ce : cenv_at ns 0 = Some ce -> ce = ce0 ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|]. intros [= <-].
+  unfold cenv_at. destruct (negb (N.eqb (N.shiftr 0 (N.of_nat (List.length ns))) 0) || _); [discriminate|]. intros [= <-].
   unfold ce0. now rewrite unmasked_at_0.
 Qed.
 
@@ -611,7 +611,7 @@ Qed.
 
 (** ** Declarations *)
 
-(** At most 12 universe parameters, distinct after [canon_name]. *)
+(** Universe parameters distinct after [canon_name]. *)
 Definition params_ok (ns : list lean_name) : Prop := cenv_at ns 0 <> None.
 
 Definition params_equiv (ns ns' : list lean_name) : Prop := Forall2 name_equiv ns ns'.
@@ -625,14 +625,12 @@ Proof.
 Qed.
 
 Lemma cenv_at_0_iff ns ce : cenv_at ns 0 = Some ce <->
-  ce = ce0 ns /\ List.length ns <= 12 /\ names_unique (map canon_name ns) = true.
+  ce = ce0 ns /\ names_unique (map canon_name ns) = true.
 Proof.
-  unfold cenv_at. rewrite N.shiftr_0_l. cbn [N.eqb negb orb]. rewrite orb_false_r.
-  destruct (Nat.ltb 12 (List.length ns)) eqn:e1; cbn [orb negb].
-  - apply Nat.ltb_lt in e1. split; [discriminate|lia].
-  - apply Nat.ltb_ge in e1. destruct (names_unique _); cbn [negb].
-    + unfold ce0. rewrite unmasked_at_0. split; [intros [= <-]; auto|intros (-> & _); reflexivity].
-    + split; [discriminate|intros (_ & _ & e); discriminate].
+  unfold cenv_at. rewrite N.shiftr_0_l. cbn [N.eqb negb orb].
+  destruct (names_unique _) eqn:hu; cbn [negb].
+  - unfold ce0. rewrite unmasked_at_0. split; [intros [= <-]; auto|intros (-> & _); reflexivity].
+  - split; [discriminate|intros (_ & e); discriminate].
 Qed.
 
 Lemma params_ok_iff ns : params_ok ns <-> cenv_at ns 0 = Some (ce0 ns).
@@ -646,9 +644,9 @@ Lemma params_transfer ns ns' :
   cenv_at ns 0 = Some (ce0 ns) /\ cenv_at ns' 0 = Some (ce0 ns') /\ map canon_name ns = map canon_name ns' /\
   ce_good (ce0 ns) /\ ce_good (ce0 ns').
 Proof.
-  intros hp he. apply params_ok_iff in hp. pose proof he as hl. apply Forall2_length in hl.
-  apply params_equiv_iff in he. pose proof hp as hp'. apply cenv_at_0_iff in hp' as (_ & h12 & hu).
-  assert (hp2 : cenv_at ns' 0 = Some (ce0 ns')) by (apply cenv_at_0_iff; rewrite <- he, <- hl; auto).
+  intros hp he. apply params_ok_iff in hp.
+  apply params_equiv_iff in he. pose proof hp as hp'. apply cenv_at_0_iff in hp' as (_ & hu).
+  assert (hp2 : cenv_at ns' 0 = Some (ce0 ns')) by (apply cenv_at_0_iff; rewrite <- he; auto).
   split; [exact hp|]. split; [exact hp2|]. split; [exact he|].
   split; [exact (cenv_at_good0 _ _ hp)|exact (cenv_at_good0 _ _ hp2)].
 Qed.

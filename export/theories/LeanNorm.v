@@ -45,7 +45,7 @@
       of the constructors; recursors are sorted by the rendering
       ([render_name]) of their names.  A declaration with an unbound or a
       [Prop] level, a string literal, a malformed decimal natural literal,
-      more than 12 universe parameters, a mask with a bit beyond them,
+      a mask with a bit beyond the universe parameters,
       universe parameter names that are equal after [canon_name], a
       constructor type with fewer products than parameters, or a recursor
       whose rules are not one per constructor has no normal form.
@@ -312,10 +312,9 @@ Record cenv := { ce_names : list lean_name; ce_mask : N; ce_canon : list lean_na
 Definition ce_level (ce : cenv) (l : xlev) : option xlev :=
   v <- eval_level (ce_names ce) (ce_mask ce) l ;; xlev_of (ce_canon ce) v.
 
-(** At most 12 parameters (as [universe_context]), no bit of [m] beyond
-    them, and distinct normal forms. *)
+(** No bit of [m] beyond the parameter list, and distinct normal forms. *)
 Definition cenv_at (ns : list lean_name) (m : N) : option cenv :=
-  if Nat.ltb 12 (List.length ns) || negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) ||
+  if negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) ||
      negb (names_unique (map canon_name ns)) then None
   else Some {| ce_names := ns; ce_mask := m; ce_canon := map canon_name (unmasked_at ns m) |}.
 
@@ -1566,7 +1565,6 @@ Definition decl_parts (d : xdecl) : list (list lean_name * list xexpr) :=
 
 Definition why_part (p : list lean_name * list xexpr) : option string :=
   let '(ns, es) := p in
-  if Nat.ltb 12 (List.length ns) then Some "more than 12 universe parameters" else
   match first_dup_from KernameSet.empty (map canon_name ns) with
   | Some n => Some ("universe parameters equal after canon_name: " ^ clashing n ns)
   | None =>

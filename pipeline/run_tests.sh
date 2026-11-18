@@ -468,8 +468,8 @@ python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./
 
 python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"
 
-python3 ../tools/lean-template-import/tests/test_accessibility_compatibility.py ./checker.exe ||
-    fail 'explicit accessibility compatibility assumption tests'
+python3 ../tools/lean-template-import/tests/test_fixpoint_proofs.py ./checker.exe ||
+    fail "nightly fixpoint proof tests"
 
 python3 ../tools/lean-template-import/tests/test_mutual_import.py ./checker.exe ||
   fail "production mutual-import regression tests"

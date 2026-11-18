@@ -295,3 +295,23 @@ Proof. vm_compute. reflexivity. Qed.
 
 Example explain_none : canon_x_explain [axiom_named c A] = "".
 Proof. vm_compute. reflexivity. Qed.
+
+(** Parameter counts and masks are not machine-word sized. *)
+Definition universe_parameters_65 : list lean_name :=
+  map (fun i => [NNum (N.of_nat i)]) (seq 0 65).
+
+Example universe_context_65 :
+  exists context, universe_context universe_parameters_65 (N.shiftl 1 64) = IOk context.
+Proof. vm_compute. eexists. reflexivity. Qed.
+
+Example normalization_65_high_mask :
+  exists ce, cenv_at universe_parameters_65 (N.shiftl 1 64) = Some ce.
+Proof. vm_compute. eexists. reflexivity. Qed.
+
+Example normalization_65_out_of_range :
+  cenv_at universe_parameters_65 (N.shiftl 1 65) = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Example normalization_many_duplicate_parameters :
+  cenv_at (universe_parameters_65 ++ universe_parameters_65) 0 = None.
+Proof. vm_compute. reflexivity. Qed.

@@ -2015,50 +2015,6 @@ build artifacts. The separate direct-environment smoke compiles 443 extracted
 OCaml files and passes. Validation snapshots record no source changes during the
 run; only this final benchmark/validation prose was appended afterward.
 
-## Explicit accessibility-equation compatibility assumption (2026-11-17)
-
-The older Lean `WellFounded.fixF_eq` proof requires unfolding a fixpoint
-whose structural argument is an SProp accessibility proof. Preserve PCUIC's
-reduction restriction. The new, opt-in incremental Lean entry
-`--assume-fixF-eq` instead imports that equation as a bodyless constant.
-This is an explicit additional assumption in the imported theory, not a
-verification of the old proof, not a conversion rule, and not a consistency
-claim about the extended theory. The CLI discloses that the original proof
-is not checked. Default import/check behavior is unchanged.
-
-`LeanAccessibilityCompatibility` checks the exact polymorphic equation
-signature, allowing binder/universe parameter renaming, and preserves the
-original name, universes and type. It changes only this named theorem;
-other signatures are rejected rather than postulated. The public kernel
-still checks the axiom type and every remaining declaration/body. Checked
-raw output contains `body: null` and replays as an environment containing
-that axiom. No new Rocq metatheory axiom is introduced. This mode is separate
-from the ordinary source/read-back theorem and requires incremental Lean
-input; ordinary diagnostics that would claim a source round trip remain
-excluded.
-
-`TemplateLeanAccessibilityCompatibility` proves successful input resolution
-and actual execution of the unchanged kernel checker; its checked-environment
-corollary reuses the existing kernel certificate. These guarantees concern
-the extended environment. They do not assert that the assumed equation is
-true or derived from choice. Importing newer Lean's graph/choice-based proof
-remains separate work.
-
-Validation: normal checker/export/legacy builds; 18 explicit-mode regressions
-including unchanged default rejection, malformed and near-matching signatures,
-forward dependencies, original proof replacement, late parse errors, dependent
-use and public raw replay; 413 exact batch/fused streaming comparisons; 71
-incremental Lean and 119 incremental Rocq cases; three independently checked
-kernel modules; 122-reference metatheorem audit with no additional Rocq
-assumptions. The imported equation is, deliberately, an additional input axiom.
-
-A separate 600-seconds-per-definition, no-global-deadline rerun of the 12
-previously rejected original CSLib closures finished: eight accepted under the
-explicit compatibility assumption; four timed out at
-`Real.commRing._proof_6`. Results are in
-`/home/rocq4lean/cslib-accessibility-compatibility-20261117`. These are not
-verification of the original `fixF_eq` proof or full CSLib acceptance.
-
 ### Inline substitution-safety summaries (2026-11-17)
 
 The current syntax-sharing profile spent substantial time repeatedly scanning
@@ -2273,3 +2229,49 @@ production progress instrumentation, a 24-GiB address-space limit and 600
 seconds independently per declaration or translation transaction, without a
 global deadline. Live progress/results are under `full-replay-unmodified/` in
 the same evidence directory; the previous run remains archived separately.
+
+## Universe parameter telescopes without a fixed count limit (2026-11-18)
+
+Removed the inherited twelve-parameter rejection from ordinary translation,
+initial imports, reference execution and mutual references. Normalization and
+read-back use the same unrestricted telescope policy. Universe instances must
+still have exactly the declared arity; masks must fit the parameter list, and
+canonical parameter names must remain distinct. Only referenced SProp masks are
+materialized; their arbitrary-precision representation has no machine-word cap.
+The normalization and read-back proofs were updated without a kernel universe
+rule change or new axioms. The canonical-parameter length bound now relates to
+the original telescope length rather than the constant twelve.
+
+The former 13-parameter decline fixture now expects acceptance. New public
+regressions exercise 13, 65 and 128 parameters, masks above 64 bits, exact
+ordinary/incremental checked output, raw replay, read-back fixpoints, and
+rejection of malformed instance arities and bodies. The genuine Lean nightly
+ManyUniverses fixture contains two mutual families with thirteen parameters and
+their recursors with fourteen. Kernel examples additionally retain rejection of
+out-of-range masks and duplicate parameters beyond the old limit.
+
+The unchanged named closure of Matrix.kroneckerMap_assoc from downstream CSLib
+b0acc7a5e2eaf68d5fc97ae71a631b65c9536ada (input SHA256
+12d25e441ef7f741d5f1db00f473f1c9c1d71d3df6aecee4c14f3fc77a853bdf)
+now ACCEPTs in ordinary and incremental mode, with its actual proof body;
+both outputs independently ACCEPT on raw kernel replay. No accessibility
+compatibility assumption was enabled. This is a named-closure regression, not
+a claim that the complete CSLib export has finished checking.
+
+## Remove the accessibility-equation compatibility path (2026-11-18)
+
+Removed the opt-in assumption introduced by
+`eb8ecd28464c4211a61acfb3c12175691cf7ec0d`: its signature recognizer,
+theorem-body erasure, specialized incremental checker, extracted entry point,
+`--assume-fixF-eq` CLI option, old Lean 4.34 fixture and compatibility tests.
+The ordinary and incremental pipelines now have no accessibility-equation
+axiom-import mode. The existing `tools/lean-arena-pipeline` integration is
+retained at the user's request, as is the current matched downstream setup.
+
+Replaced the old compatibility tests with the genuine nightly
+`WellFounded.fixF_eq` dependency closure (Lean commit
+`55069db87ef1cff027fd59149f022e63d6c5f1cf`, nightly 2026-11-17).
+Both normal modes must retain and check the theorem body; accepted outputs
+are rechecked through the raw Rocq pipeline. Replacing that proof with a sort
+must be rejected, and the removed CLI option must produce a usage error.
+The fixture retains its exporter and toolchain provenance in its metadata.

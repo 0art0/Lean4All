@@ -23,7 +23,7 @@ From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernel TemplateKernelViewErase
-  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateLeanAccessibilityCompatibility.
+  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -60,13 +60,6 @@ Definition incremental_main {tgc : TemplateGuardChecker} sprop s : partial check
  | Some DLean => incremental_lean_main sprop s
  | Some DRocq => incremental_rocq_main sprop s
  | _ => streamed_main sprop s
- end.
-
-(** Explicitly extended input theory; this is not the original Lean proof. *)
-Definition accessibility_main {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
- match detect_dialect s with
- | Some DLean => accessibility_lean_main sprop s
- | _ => p_ret (CheckDeclined "fixF_eq compatibility mode requires a Lean export")
  end.
 
 Theorem streamed_main_equiv {tgc : TemplateGuardChecker} sprop s :

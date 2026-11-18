@@ -285,7 +285,6 @@ Definition ref_term (s : symbol) (n : lean_name) (mask : N) (u : Instance.t) : t
 
 Definition tref (n : lean_name) (us : list Sort.t) : ires term :=
   ilet s := symbol_of syms n in
-  if Nat.ltb 12 (List.length (symbol_univs s)) then IDecline "" else
   if negb (Nat.eqb (List.length us) (List.length (symbol_univs s))) then IReject "" else
   ilet u := instance_of us in
   IOk (ref_term s n (sort_mask us) u).
@@ -2251,14 +2250,14 @@ Lemma rwp_reference st n us (P : term * istate -> Prop) :
 Proof.
   intros hi h. unfold reference. apply owp_mbind. unfold mlift. cbn [owp].
   destruct (symbol_of syms n) as [s| |] eqn:hs; cbn [okQ]; [|easy|easy].
-  destruct Nat.ltb eqn:h12; [exact I|]. destruct negb eqn:har; [exact I|].
+  destruct negb eqn:har; [exact I|].
   apply owp_mbind. destruct (instance_of us) as [u| |] eqn:hu; cbn [okQ owp]; [|easy|easy].
   apply rwp_ensure; [exact hi| |].
   { intros s' hs'. rewrite hs in hs'. injection hs' as <-. apply negb_false_iff, Nat.eqb_eq in har.
     rewrite <- har. apply sort_mask_shiftr. }
   intros st' hi' hx hf ho. apply owp_mret.
   assert (ht : tref syms n us = IOk (ref_term s n (sort_mask us) u)).
-  { unfold tref. rewrite hs. cbn [ibind]. rewrite h12, har, hu. reflexivity. }
+  { unfold tref. rewrite hs. cbn [ibind]. rewrite har, hu. reflexivity. }
   eapply h; [reflexivity|exact ht|exact hi'|exact hx|exact hf|].
   exact (owner_ref st' s n (sort_mask us) u hi' hs ho).
 Qed.
@@ -2273,7 +2272,7 @@ Proof. intros hs hz. induction k as [|k ih]; cbn [Nat.iter]; [exact hz|]. now ap
 Lemma tref_plain n us t : tref syms n us = IOk t -> plainb t = true.
 Proof.
   unfold tref. destruct (symbol_of syms n) as [s| |]; cbn [ibind]; try discriminate.
-  destruct Nat.ltb; [discriminate|]. destruct negb; [discriminate|].
+  destruct negb; [discriminate|].
   destruct (instance_of us); cbn [ibind]; try discriminate. intros [= <-]. apply plainb_ref_term.
 Qed.
 
@@ -2293,7 +2292,7 @@ Lemma native_nat_tref value ty t :
  t = tNat (ind (kn nat_name 0)) (NatLit.of_N value).
 Proof.
  unfold tref;destruct (symbol_of syms nat_name) as [symbol|err|err];cbn [ibind];try discriminate.
- destruct Nat.ltb;[discriminate|]. destruct negb;[discriminate|].
+ destruct negb;[discriminate|].
  change (IOk (ref_term symbol nat_name 0 []) = IOk ty ->
    native_nat_value ty value = IOk t ->
    t = tNat (ind (kn nat_name 0)) (NatLit.of_N value)).
@@ -3153,7 +3152,7 @@ Proof.
          cfresh st st1 /\ exists u, t = tInd (ind (kn (xi_name i) (sort_mask ius))) u) hi).
        intros s t st1 hs ht hi1 hx1 hf1 _. rewrite (symbol_of_ind i s hin hs) in hs. split; [exact hi1|].
        split; [exact hx1|]. split; [exact hf1|].
-       unfold tref in ht. rewrite hs in ht. cbn [ibind] in ht. destruct Nat.ltb; [discriminate|].
+       unfold tref in ht. rewrite hs in ht. cbn [ibind] in ht.
        destruct negb; [discriminate|].
        destruct instance_of as [u| |]; cbn [ibind] in ht; try discriminate. injection ht as <-.
        now exists u. }
@@ -3935,7 +3934,7 @@ Proof.
   - intros st st' [hq hd] hx. split; [exact (hQ _ _ hq hx)|exact (in_db_ext _ _ _ hx hd)].
   - intros r' hr'. apply hrs. now right.
   - apply owp_mbind. eapply owp_mono; [|exact h]. intros [st| |] hs; cbn [okQ] in hs |- *; [|easy|easy].
-    destruct hs as (h1 & h2 & h3). unfold initial. destruct Nat.ltb; [exact I|].
+    destruct hs as (h1 & h2 & h3). unfold initial.
     cbn [ensure owp]. split; [split; [exact h1|intros s' _; apply N.shiftr_0_l]|].
     intros [st'| |] h'; cbn [okQ owp] in h' |- *; [|easy|easy]. destruct h' as (h1' & h2' & _ & ho).
     split; [exact h1'|]. split; [exact (ext_trans _ _ _ h2 h2')|]. split; [exact (hQ _ _ h3 h2')|].
@@ -3954,7 +3953,7 @@ Proof.
   { intros st1 st2 n ho hx hk. destruct ho as [h|(i & j & hs & _)]; [exact (in_db_ext _ _ _ hx h)|].
     exfalso. exact (hk i j hs). }
   destruct d as [c|i|q].
-  - apply owp_mbind. unfold initial. destruct Nat.ltb; [exact I|].
+  - apply owp_mbind. unfold initial.
     cbn [ensure owp]. split; [split; [exact hi|intros s' _; apply N.shiftr_0_l]|].
     intros [st1| |] h1; cbn [okQ owp] in h1 |- *; [|easy|easy]. destruct h1 as (hi1 & hx1 & _ & hk).
     eapply owp_mono; [|exact (ih st1 hi1 (fun x h => hincl x (or_intror h)))].
@@ -3966,7 +3965,7 @@ Proof.
       apply (ctor_not_decl ds (XDConst c) i c' Hnames (hincl _ (or_introl eq_refl)) hi');
         [now apply nth_error_In in hc'|]. cbn. now rewrite e.
     + intros i r [e|hi'] hr; [discriminate|exact (hcovr i r hi' hr)].
-  - apply owp_mbind. unfold initial. destruct Nat.ltb; [exact I|].
+  - apply owp_mbind. unfold initial.
     cbn [ensure owp]. split; [split; [exact hi|intros s' _; apply N.shiftr_0_l]|].
     intros [st1| |] h1; cbn [okQ owp] in h1 |- *; [|easy|easy]. destruct h1 as (hi1 & hx1 & _ & hk).
     assert (hin : In (XDInd i) ds) by (apply hincl; now left).
@@ -3984,7 +3983,7 @@ Proof.
     + intros d' [<-|h]; [|exact (hcov d' h)]. exact (in_db_ext _ _ _ hx2 hki).
     + intros i' r [e|hi'] hr; [|exact (hcovr i' r hi' hr)]. injection e as <-.
       exact (in_db_ext _ _ _ hx2 (hkr r hr)).
-  - apply owp_mbind. unfold initial. destruct Nat.ltb; [exact I|].
+  - apply owp_mbind. unfold initial.
     cbn [ensure owp]. split; [split; [exact hi|intros s' _; apply N.shiftr_0_l]|].
     intros [st1| |] h1; cbn [okQ owp] in h1 |- *; [|easy|easy]. destruct h1 as (hi1 & hx1 & _ & hk).
     eapply owp_mono; [|exact (ih st1 hi1 (fun x h => hincl x (or_intror h)))].

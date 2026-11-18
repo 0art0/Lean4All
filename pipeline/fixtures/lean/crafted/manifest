@@ -69,7 +69,7 @@
 # round-trips, but is outside the proved fragment (not admissible:
 # LeanAdmissible.core_x).
 12_universes 0 ACCEPT
-13_universes 2 DECLINED
+13_universes 0 ACCEPT
 axiom 0 ACCEPT
 bad_bvar 1 REJECT
 bad_cidx 1 REJECT

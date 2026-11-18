@@ -602,7 +602,7 @@ Qed.
 
 Lemma cenv_unique ns m ce : cenv_at ns m = Some ce -> names_unique (map canon_name ns) = true.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb _ _ || _ || _) eqn:hb; [discriminate|]. intros _.
+  unfold cenv_at. destruct (_ || _) eqn:hb; [discriminate|]. intros _.
   apply orb_false_iff in hb as [_ hb]. now apply negb_false_iff in hb.
 Qed.
 
@@ -1526,7 +1526,7 @@ Proof.
   rewrite (imap_level_params env (xi_univs i) ius hius) in hth. cbn [ibind] in hth.
   unfold tref in hth. destruct (symbol_of (symbol_table ds) (xi_name i)) as [sy| |] eqn:hsy; cbn [ibind] in hth;
     try discriminate.
-  rewrite (symbol_of_ind ds Hnm i sy hi hsy) in hth. destruct Nat.ltb; [discriminate|].
+  rewrite (symbol_of_ind ds Hnm i sy hi hsy) in hth.
   destruct negb; [discriminate|].
   destruct (instance_of ius) as [u| |]; cbn [ibind] in hth; try discriminate. injection hth as <-.
   cbn [ref_term] in hde.
