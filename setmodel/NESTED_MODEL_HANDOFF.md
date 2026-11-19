@@ -1,3 +1,39 @@
+**RESUME HERE (run 85, 2026-11-19). D84-1 implemented; real born closure now TRUE; born compile over the bix table built and measured. New files `theories/NestedMvpBornIxK.v` (283 lines, 3.74 s) and `theories/ModelNestedBornIxKTests.v` (3.76 s), no admits, PA identical, gate unchanged. Key-only table (`mvp_badd_key`, walk `mvp_bixk_*`, `mvp_btab_bixk`, `mvp_bixk_closedb`) + decidable capture-conversion check `mvp_bixk_capsb` (per binder: syntactic equality, or both closed, both sorted by `mvp_infer_app`, and `mvp_cv_d2` from the occurrence type to the table type) with soundness `mvp_bixk_bcv_sound` / `mvp_bixk_tel_sound` (gives the `born_copy_ref_typed` All2 hypothesis in any extension Σt0 of Σ). Real env (d′, md′): 23 entries / 23 keys, `mvp_bixk_closedb` = true, `mvp_bixk_capsb` = true (the two `All` occurrences differ syntactically at capture 2, `mfixpoint` vs `list (def ..)`, accepted by d2). Born compile `mvp_bshare_bixk` / `mvp_bix_compile` (references = captures ++ moved ++ indices): consb, caps_okb_sh, copies_recb_sh, caps_closedb_k TRUE; allb, ctorsb(leadb), per-entry container_capb_bsh, copies_validb_in, origs FALSE (see §2). Next: decide D85-1 (born sort check up to universe comparison / cap lift) and D85-2 (= D84-2, born containers with indices: now the dominant failure); norm pass (D83-2) for validb/origs; moved-argument typing (§3, not started).**
+
+## Run 85
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### 1. Built [V]
+
+- `theories/NestedMvpBornIxK.v`: `mvp_badd_key` (add unless the key is present; keeps the first telescope), `mvp_badd_key_bcaps`; Section BornIxK: `mvp_bixk_norm(s)/_field/_at/_fields/_step/_pass`, `mvp_btab_bixk`, `mvp_bixk_closedb` (copy of the run 84 bix walk with key-only add). Section BixCompile: `mvp_copy_field_bixk` (born field via `mvp_bixk_at`, reference index = captures ++ moved ++ indices), `mvp_copy_constructor_bixk`, `mvp_copy_body_bixk`, `mvp_copies_of_bixk`, `mvp_copies_T_bixk`; `mvp_bshare_bixk` (record `mvp_bshared` over `mvp_share`), `mvp_bix_compile`. Section CapsCheck: `mvp_bixk_an`, `mvp_bixk_bcvb`, `mvp_bixk_telb`; `mvp_bixk_capsb lk wfu Σ kn target md T` = for every key, the entries the PAIR step `mvp_bix_step` would append on T have telescopes accepted by `mvp_bixk_telb` against `mvp_bcaps T key`. Section CapsSound: `mvp_bixk_bcv_sound`, `mvp_bixk_tel_sound` (via `mvp_cv_d2_sound`, `weakening_env_typing`, `weaken_ctx`, `substitution0`).
+- `theories/ModelNestedBornIxKTests.v`: `r85_bixk_dedup` (toy: N closes with capsb, N2 still refused), `r85_bixk_regression` (bixk table = bix table on all run 56/57 tests).
+- Open bridge [I]: `mvp_bixk_capsb` inspects the occurrences met by the pair step on the final table; that they are the occurrences met by the key-only walk/compile (same kc, same base index) is not proved yet.
+
+### 2. Real-env downstream checks on `mvp_bshare_bixk d′ kn tg md′` [V] (probes `<scratch>/r85/q/G_*.v`, `H_*.v`, ~125–140 s, 2.1 GB each)
+
+| check | result | cause |
+|---|---|---|
+| #T / closedb / capsb | 23 / T / T | |
+| #copies / #origs / #old keys | 27 / 1 / 9 | |
+| consb | T | |
+| caps_okb_sh, copies_recb_sh, caps_closedb_k | T, T, T | |
+| born_allb (bix version, H_bix) | F on case_side_conditions, primitive_typing_hyps, target (both instances each) | born fields: `mvp_born_ixb` F when the born container has indices (All_local_env 1, All 1, ctx_inst 2, All2 2, convSpec0 3, primitive_typing_hyps 1: D84-2); `mvp_born_sortb` F on EVERY failing field, including index-free containers case_side_conditions / case_branch_typing (9 captures). All sorts involved are `sType`; the mismatch is the syntactic universe equality σ (field copy sort) vs `mvp_cap_sort (bcaps T k′) ..` (sup over the capture sorts) [V failing fields, I universe reading] |
+| ctorsb (bix version) | leadb F on case_side_conditions, target; redb T | [I] the lead check requires the container at the first born field to be index-free or pass the container lead checks; same keys as allb |
+| run-57 allb/ctorsb against the bix table (G_allb/G_ctors) | same booleans as the bix versions | |
+| container_capb_bsh per entry | F for most keys | not diagnosed; it chains `mvp_rec_ctors_okb_b` (born field check, i.e. the allb failures) with args/lead/indices/beta checks [I] |
+| copies_validb_in, origs_validb_bsh | F, F | NORM PASS (run 82): every failing field is a constant field mentioning the target (code (10,4,0)) whose shape is an un-reduced β-redex `(fun ..) args` of a δ-unfolded predicate or a constant applied to such a lambda (`is_irrelevant (λ..)`, `on_def_type (λ..)`); origs fail exactly at type_Prod 7, type_Lambda 8, type_LetIn 9, type_App 9 (= run 82 rows) |
+| born_keyb | see §4 | |
+
+Separation: validb/origs are the run 82 norm-pass issue only. allb/leadb/capb are born-specific: (a) containers with indices (D84-2), (b) syntactic born sort check (new, D85-1).
+
+### 3. Moved-argument typing: not started (§1.5 of run 84 still the plan).
+
+### 4. Timings / checks
+- born_keyb (G_keyb): TIMEOUT at 1800 s (rc=124), unknown result (run 83: >740 s, unfinished). Needs a per-key split probe.
+- Timings (load ~2.0, 10:00): NestedMvpBornIxK 3.74 s, ModelNestedBornIxKTests 3.76 s, control NestedMvpCompile 12.33 s. No existing .v edited (only `_RocqProject.in` gains the two files).
+- PA: `r85/verify/pa.sh` PA_IDENTICAL.
+
 **RESUME HERE (run 84, 2026-11-19). INDICES approach: key formation built and measured; real env now FAILS ONLY on one δ-duplicate. New files `theories/NestedMvpBornIx.v` (274 lines, 3.88 s) and `theories/ModelNestedBornIxTests.v` (73 lines, 3.87 s). Born keys are now formed up to MOVED arguments: a non-recursive (target-free), varying (mentions a copy-local variable) container parameter argument becomes a fresh capture binder (= a leading index of the copy) whose type is the container parameter type at the earlier key arguments. Captures are listed in a canonical first-occurrence order. On the real renamed typing over d′ (probe E1, permissive oracle): 24 entries, 23 distinct keys, and NO key's step adds an entry (the run 83 growth 5→8→9→10 is gone). `mvp_bix_closedb` is still false only because entries 14/15 (`All`, 3 captures) have the same key and telescopes that differ in one capture type, `mfixpoint sort term` vs its δ-unfolding `list (def term)`. Decision D84-1 needed (δ-canonical capture types vs key-only dedup with a conversion side check). Next: D84-1, then the compile over the bix table (`mvp_bix_compile`: reference = `mvp_born_ref` with `mvp_bix_idx`), then the born typing obligation for moved arguments (§1.5). Gate unchanged, PA identical.**
 
 ## Run 84
