@@ -2481,3 +2481,74 @@ no proof substitutions or compatibility assumptions; live results are under
 `/home/rocq4lean/cslib-downstream-20261118/full-replay-exact-sharing`.
 Evidence and limits are in
 `/home/rocq4lean/cslib-exact-sharing-20261119/report.json`.
+
+## Decline expensive acceleration for tiny arithmetic (2026-11-19)
+
+`List.Perm.bagInter_right._proof_1_3` exposed an arithmetic scheduling cost:
+the normal isolated original-body check took 173.761245 seconds, whereas
+retaining the proof and disabling arithmetic acceleration took 2.629381 seconds.
+Instrumentation measured 1,261 whole-context validations, 187.623024 seconds of
+a 192.156479-second profiled body check, and 8,640,892 inference constructions
+inside those validations. Most occurred during selected execution rather than
+explicit conversion proposals.
+
+The worker driver now declines native execution and conversion proposals for
+small numeric/Boolean recipes: each operand and intermediate is at most 16 and
+recipe cost at most 16. Unknown scalar computations, large operands or hidden
+large intermediates, byte/Unicode paths and worker operations retain their
+existing selection. A surface-head check keeps unrelated syntax out of the
+estimate. This is advisory scheduling, not runtime fuel; existing source
+normalization assumptions and all actual carrier, typing, context and operation
+validation remain. No typing/conversion verdict is cached, and no proof is
+reduced by the estimator. There are no new axioms or termination assumptions.
+
+The separately extracted final evaluator checks the same original body in
+7.517836 seconds. Its instrumented variant performs 24 context validations
+(98.1% fewer), spending 4.701874 seconds and 180,883 inference constructions in
+them. These isolated checks import dependency views without replaying their
+proofs; they are not full closure acceptance. Whole/incremental computed-scalar
+and forged-small-operation tests pass, including changed actual function bodies
+and false result rejection. All 29 primitive-string checks pass. Scheduling
+proofs cover callback-free decline and cost/value boundaries. The normal
+production library checks the original body in 7.263222 seconds (19.519050
+seconds including import), about 24x faster than baseline, with peak sampled
+RSS 81,154,048 bytes under a 4 GiB address-space/3 GiB RSS stop. There are no
+diagnostic linking adapters or skipped proofs. The complete pipeline all/test
+target passed with zero main-suite failures: 421 streaming differential cases,
+71 incremental Lean cases, 119 incremental Rocq cases and the 13/65/128-parameter
+universe and genuine mutual telescope controls. Computed-scalar, Unicode,
+worker-equation and forged-function controls all passed. The separate
+polynomial CPU blocker did not finish within a
+240-second diagnostic bound and is not claimed fixed. Evidence:
+`/home/rocq4lean/cslib-baginter-perf-20261119`.
+
+## Recheck earlier slow CSLib declarations (2026-11-19)
+
+Paired isolated checks of eight earlier slow declarations use identical
+re-exported inputs and the same current native runtime. The baseline restores
+only the archived pre-scheduling-fix WorkerBackend module; all other native
+sources are byte-identical. Original type/body terms are checked against
+canonical dependency views; dependency proofs are not replayed, and this is
+not a complete CSLib acceptance result. There are no proof substitutions or
+compatibility flags. Each case has a 240-second diagnostic deadline, each
+process a 4 GiB address-space cap and 3 GiB RSS stop. All eight bodies passed.
+
+| Declaration | Baseline body (s) | Current body (s) | Ratio |
+| --- | ---: | ---: | ---: |
+| `List.Perm.bagInter_right._proof_1_3` | 181.522 | 8.135 | 22.31x |
+| `Finset.card_union_add_card_inter._proof_1_1` | 159.752 | 8.789 | 18.18x |
+| `Nat.instLocallyFiniteOrder._proof_8` | 91.115 | 21.398 | 4.26x |
+| `Nat.instLocallyFiniteOrder._proof_2` | 86.608 | 19.292 | 4.49x |
+| `Nat.instLocallyFiniteOrder._proof_4` | 59.545 | 12.860 | 4.63x |
+| `Nat.instLocallyFiniteOrder._proof_6` | 59.795 | 13.450 | 4.45x |
+| `Generated long string literal` | 34.879 | 36.630 | 0.95x |
+| `PPoly.natAbs_coeff_le._proof_1_3` | 145.682 | 158.504 | 0.92x |
+
+The string/Kronecker rows use a repeated paired run with identical target
+ordering and fresh processes. They are about 5%/9% slower, so the scheduling
+change is not a universal speedup. The six arithmetic-heavy cases improve by
+4.3--22.3x. Peak sampled RSS stayed below 140 MiB per process. No production
+implementation was changed for this measurement. The full CSLib run remains
+stopped at the separate MvPolynomial CPU blocker. Detailed inputs, hashes,
+per-case limits and both measurement sets are in
+`/home/rocq4lean/cslib-slow-recheck-20261119/report.json`.

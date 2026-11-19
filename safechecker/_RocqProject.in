@@ -214,6 +214,7 @@ theories/template-typechecker/TemplateNatCharacterArithmetic.v
 theories/template-typechecker/TemplateNatCharacterBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatWorkerBackend.v
 theories/template-typechecker/TemplateNatWorkerBackendProofs.v
+theories/template-typechecker/TemplateNatArithmeticSchedulingTests.v
 theories/template-typechecker/TemplateNatWorkerBranchTests.v
 theories/template-typechecker/TemplateNatWorkerUniverseTests.v
 theories/template-typechecker/TemplateNatBooleanValidation.v

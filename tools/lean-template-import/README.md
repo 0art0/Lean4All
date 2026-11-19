@@ -918,6 +918,18 @@ remains an ordinary definition: unfolding exposes the existing checked
 the reference reduction path. `test_native_arithmetic_unfolding.py` covers
 100-million numeral aliases, projection fields, successors and false claims.
 
+Small arithmetic uses a scheduling estimate before native execution or conversion
+proposals: operands, intermediate values and recipe size must remain within a
+small bound. Qualifying requests stay on the retained reduction path, avoiding
+whole-context revalidation for trivial operations. Unknown scalar computations,
+large arguments/intermediates and byte/worker recipes retain their existing
+checked path. The estimate inspects the head first and only declines proposals;
+successful native proposals still undergo all context, typing and equation checks.
+No typing or conversion verdict is cached. `TemplateNatArithmeticSchedulingTests`
+covers callback-free decline, cost/value boundaries and preserved large work;
+`test_computed_scalars.py` also checks false small-operation name hints against
+their actual bodies.
+
 Closed computed natural operands also remain available for checked scalar proposals.
 The validator checks in an empty context, so open operands keep their ordinary
 symbolic comparison path. Candidates alone do not select native arithmetic;

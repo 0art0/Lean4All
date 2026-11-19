@@ -1,5 +1,5 @@
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal TemplateNatCharacterArithmetic.
-From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal.
+From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator.
 (* Distributed under the terms of the MIT license. *)
 (** Arithmetic proposals are validated against the frozen reference backend.
     The executable driver carries no mathematical assumptions; its refinement
@@ -124,7 +124,67 @@ Definition arithmetic_compact_demand_selected declarations q :=
  match q with
  | split_local (request_whnf _ raw) => arithmetic_compact_demand declarations raw
  | _ => false end.
-Definition arithmetic_all_selected declarations q := arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected declarations q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected declarations q || arithmetic_combined_request_selected declarations q || arithmetic_worker_request_selected declarations q.
+(** A bounded *scheduling estimate*, never a conversion result. The retained
+    reducer is cheaper than revalidating a local context for a handful of tiny
+    arithmetic operations. Unknown scalar computations and worker/byte recipes
+    keep their existing certified path. Every operand, intermediate value and
+    expression cost must fit the bound, so a small final result cannot hide an
+    expensive power or shift. Hints only decline acceleration; all actual
+    typing, carrier, context and operation checks are unchanged. *)
+Definition arithmetic_small_estimate value cost :=
+ if NatLit.leb value (NatLit.of_N 16%N) && Nat.leb cost 16
+ then Some (value,cost) else None.
+Fixpoint arithmetic_small_expression expression : option (NatLit.natlit * nat) :=
+ match expression with
+ | arithmetic_literal _ value | arithmetic_checked_literal _ value _ =>
+   arithmetic_small_estimate value 1
+ | arithmetic_size_literal _ => None
+ | arithmetic_addition _ a b | arithmetic_multiplication _ a b |
+   arithmetic_power _ a b | arithmetic_subtraction _ a b |
+   arithmetic_shift_left _ a b =>
+   match arithmetic_small_expression a, arithmetic_small_expression b with
+   | Some (x,cx), Some (y,cy) =>
+     let operation := match expression with
+       | arithmetic_addition _ _ _ => NatLit.NatAdd
+       | arithmetic_multiplication _ _ _ => NatLit.NatMul
+       | arithmetic_power _ _ _ => NatLit.NatPow
+       | arithmetic_subtraction _ _ _ => NatLit.NatSub
+       | _ => NatLit.NatShiftLeft end in
+     match NatLit.nat_op_checked operation x y with
+     | Some (NatLit.RNat value) => arithmetic_small_estimate value (S (cx + cy))
+     | _ => None end
+   | _, _ => None end
+ end.
+Definition arithmetic_small_expression_hint expression :=
+ match arithmetic_small_expression expression with Some _ => true | None => false end.
+(** Inspect the head before scanning operands: unrelated records, proof
+    terms and workers must not pay for this scheduling estimate. *)
+Definition arithmetic_small_surface raw :=
+ match raw with
+ | Ast.tNat _ _ | Ast.tConstruct _ _ [] => true
+ | Ast.tApp function _ =>
+   arithmetic_addition_hint function || arithmetic_multiplication_hint function ||
+   arithmetic_power_hint function || arithmetic_subtraction_hint function ||
+   arithmetic_shift_left_hint function || arithmetic_numeral_hint function ||
+   match arithmetic_boolean_hint function with Some _ => true | None => false end
+ | _ => false end.
+Definition arithmetic_small_term_hint raw :=
+ if negb (arithmetic_small_surface raw) then false else
+ if arithmetic_character_demand raw || arithmetic_string_head_term raw then false else
+ match arithmetic_reify raw with
+ | Some expression => arithmetic_small_expression_hint expression
+ | None => match arithmetic_boolean_reify raw with
+   | Some (arithmetic_boolean_comparison _ _ a b) =>
+     arithmetic_small_expression_hint a && arithmetic_small_expression_hint b
+   | _ => false end
+ end.
+Definition arithmetic_small_request_hint (q : template_split_request) :=
+ match q with
+ | split_local (request_whnf _ raw) => arithmetic_small_term_hint raw
+ | split_compare _ _ _ _ _ _ lhs rhs =>
+   arithmetic_small_term_hint lhs && arithmetic_small_term_hint rhs
+ | _ => false end.
+Definition arithmetic_all_selected declarations q := if arithmetic_small_request_hint q then false else arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected declarations q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected declarations q || arithmetic_combined_request_selected declarations q || arithmetic_worker_request_selected declarations q.
 (** Expose a constructor projection before attempting a typed arithmetic
     probe. Re-inferring an already exposed dependent record can otherwise
     recompute large bounds in its proof fields. This only declines a
@@ -164,6 +224,7 @@ Fixpoint arithmetic_small_projection_redex raw :=
    | _ => arithmetic_small_projection_redex value end
  | _ => false end.
 Definition arithmetic_all_terms_selected declarations lhs rhs :=
+ if arithmetic_small_term_hint lhs && arithmetic_small_term_hint rhs then false else
  if (arithmetic_projection_redex lhs && negb (arithmetic_small_projection_redex lhs)) ||
     (arithmetic_projection_redex rhs && negb (arithmetic_small_projection_redex rhs)) then false
  else arithmetic_combined_terms_selected declarations lhs rhs || arithmetic_worker_terms_selected declarations lhs rhs.
