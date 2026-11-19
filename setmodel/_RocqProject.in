@@ -419,6 +419,7 @@ theories/ModelNestedNormBlock.v
 theories/NestedMvpNormPassOn.v
 theories/ModelNestedZetaBlock.v
 theories/ModelNestedBornStep.v
+theories/ModelNestedKKBorn.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v

@@ -1,3 +1,104 @@
+**RESUME HERE (run 83, 2026-11-19). Option (e) first layer BUILT, real env FAILS the born closure. New file `theories/ModelNestedKKBorn.v` (175 lines, 6.05 s): Σ″ = (kn, ρ md) :: (tg, born d′ kn tg (ρ md)) :: d′ (`mvp_kk_born_top`), the born step with the plain mutual model kept (`mvp_kkb_step`, via `nested_target_step_born_env` + `G.realized_cons_block`), the weakening of the re-checked top over tg (`mvp_kkb_top_wf`), and the composed layer `mvp_kkb_env_model` (wf(mvp_true_pc) Σ″ × ∑ g, realized ((tg, mt) :: d′) g × iblock_shape). On the real env the born compile of the renamed typing over d′ does NOT close: `mvp_born_closedb` is FALSE (33 table entries, only 25 distinct keys; and six keys on the compiled convSpec0 block "target" are never opened, and opening one adds 19 entries whose capture telescopes grow 5 → 8 → 9 …). This is the capture growth of keys 9/10 (a container under capturing binders), which is out of scope. So `mvp_born_okb_bsh` is false and so are fields/order/deps. PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
+
+## Run 83
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### 1. Design note: option (e) in the insertion layout
+- **Names and layout.** The KK fold below the top is unchanged. It gives d′ = (mvp_mutualize_kk cs (pre++base)).1 and ρ = its alias list. ρ = [convSpec0 ↦ tg0] on the real env, where tg0 is named "target" in d′.
+  - The top block kn (= `typing`) is renamed (md′ := `mvp_kk_ren ρ kn md`), as in run 80.
+  - It is born-compiled over d′ under the fresh name tg := `mvp_target_name d′ kn` (≠ kn, fresh in d′).
+  - Σ″ = (kn, md′) :: (tg, mt) :: d′ with mt := `mvp_kkb_mt d′ kn md′` = `mvp_compile_born d′ kn tg md′` (`mvp_kkb_mt_born`).
+  - Every KK declaration stays. kn itself stays declared above tg, so Σ″ stays an extension of the source names.
+- **lastb.** `mvp_kk_lastb` is unchanged: only the top may nest through a replaced name. The born path is taken exactly when `mvp_k_nestsb (map fst ρ) kn md` holds, which is where run 82's τ path was used. The top's per-step boolean is still `mvp_kk_stepb` (fresh, s2, closed, tbl, `mvp_nested_cap_okb`, keptb_stdp).
+  - It only feeds wf (`mvp_kk_wf_kept_chk`); the τ cap conjunct is no longer needed for the model.
+  - The born premises below replace it. A future `mvp_kkb_envb` should drop `mvp_nested_cap_okb` at the top and add the born checks (not done: no use while the born closure fails).
+- **wf.**
+  - md′ over d′ is wf at `mvp_true_pc` (`mvp_kk_wf_kept_chk`). Its on_inductive at `mvp_true_pc` feeds `nested_target_step_born_env` (pc := `mvp_true_pc`, pst trivial), which gives wf(pcuic) ((tg,mt)::d′).
+  - `mvp_kkb_top_wf` weakens the top over tg, giving wf(mvp_true_pc) Σ″.
+- **Model.** `mvp_kkb_step` composes `nested_target_step_born_env` with `G.realized_cons_block`. This closes the run 69 open item (the realized call inside a functor). The model of (tg, mt) is `block_step g tg mt`, a plain mutual block, so its leastness is `iblock_least` (`ModelNestedIndexedRealization.v:494`) on tg's own selection.
+  - kn is then modelled by aliasing: g(kn, i) := g(tg, i) for i < #|md.ind_bodies| (the originals come first in mt). This is the next layer.
+  - It needs, for every field of md′ whose type is a container occurrence, that the Σ-interpretation of the field equals the copy set: copy = container.
+- **copy = container, the exact statement for born blocks (V2).** Notation as in `ModelNestedBornReal.v` Section Joint. For every born key k of the closed table T, with container kc k, copy indices `copies k`, captures cs and indices Is:
+  ```
+  born_copy_realization : born_blocks_corr -> adm k cs -> nth_error (copies k) b = Some j -> selt j ->
+    tau_img … j (cs ++ Is) ≡ iblock_original g (kc k) b (uc k) v (Kf k cs) Is
+  ```
+  - Here Kf k cs is the container's parameter family: the key's uniform arguments, interpreted with the originals read from g(tg, ·) and the inner born keys read from their copies.
+  - ⊆ is `born_copy_fwd` / `born_copy_img_fwd` (run 72, from tg's leastness).
+- **⊇ induction principle (the run 72 blocker removed in V2).** In V2 every container occurrence inside a copy is itself a copy (the born table is closed). So no copy field is a container applied to a set that is not a copy, and the run 72 obstacle (nested leastness for Rose/Box-like containers) disappears.
+  - The induction is lexicographic:
+    - outer, on the born-key dependency order: k′ < k if k′ is born while opening k. This is acyclic because T is finite and closed, and is checked by `mvp_born_closedb` together with the walk order.
+    - inner, on the leastness of the plain container kc k in Σ: `iblock_least g (kc k) … (Kf k cs) Is x` gives `nested_lfp (iblock_operator …)`, and `nested_lfp` induction is applied with the predicate P_k (b, (Is, x)) := x ∈ tau_img (nth (copies k) b) (cs ++ Is).
+  - Closure step: a container constructor applied to fields in P (direct recursive fields) or in container sets of keys k′ < k (outer IH, turned into copy sets) is the image of the corresponding copy constructor. This is `born_copy_fwd`'s constructor correspondence `born_blocks_corr` read backwards.
+  - Containers are plain (gate-modelled) blocks with direct recursion only, so `iblock_least` suffices. No new model hypothesis [I].
+
+### 2. New file `theories/ModelNestedKKBorn.v` [V]
+- Outside the functor:
+  - `mvp_kkb_mt d' kn md'` (the born-step's block form);
+  - `mvp_kkb_mt_born : mvp_kkb_mt d' kn md' = mvp_compile_born d' kn (mvp_target_name d' kn) md'`;
+  - `mvp_kk_born_top cs rest kn md` (Σ″);
+  - `mvp_kkb_top_wf {pc}{pst} univs retro d' kn dc tg dt : kn <> tg -> wf(pc) ((kn,dc)::d') -> wf(pc) ((tg,dt)::d') -> wf(pc) ((kn,dc)::(tg,dt)::d')`.
+- Functor `ModelNestedKKBorn (Z)(C)` (opens `NestedMvpMutualizeKKEnv Z C`), Section KKBorn `{orc}{ft}{hxf}{cf}`:
+  - `mvp_kkb_step {pc}{pst} univs retro d' kn md' g {hup}{hpxs}`. Hypotheses: wf(pcuic) d′ → accepts pc → realized d′ g → on_udecl → fresh kn d′ → on_inductive(pc) d′ kn md′ → source/block/params/indexed/fields/order/copy_sorts/caps/deps → `mvp_born_okb_bsh d' kn tg md' (mvp_bshare …)`. Conclusion: wf(pcuic) ((tg,mt)::d′) × realized … (block_step g tg mt) × iblock_shape.
+  - `mvp_kkb_env_model cs univs retro base g0 kn md pre {hup}{hpxs}`. Hypotheses: those of `mvp_kk_env_model` with dtop := InductiveDecl md, plus `mvp_k_nestsb (map fst ρ) kn md` and the born premises on (d′, kn, tg, md′). Conclusion: wf(mvp_true_pc) (mvp_kk_born_top cs (pre++base) kn md) × ∑ g, realized ((tg,mt)::d′) g × iblock_shape mt.
+- Print Assumptions of `mvp_kkb_env_model`: only the ZF functor parameters and the Prim* axioms, as elsewhere.
+
+### 3. Real-env results (permissive oracle `orc_all`, boolean-only probes) [V by vm_compute]
+Probes: `<scratch>/r83/q/{B1..B5,B7,Z1..Z6,D1,D2}.v`, with output in `.out` next to each. Each takes about 140–190 s and 2.3 GB. Here d′ = (mk el_rest_b).1, md′ = the renamed typing, tg = mvp_target_name d′ kn, and b = mvp_bshare d′ kn tg X, with X = md′ (B) or the zeta'd mz (Z).
+
+| check | md′ (B) | mz (Z) |
+|---|---|---|
+| source_okb | F | T |
+| block_okb | T | T |
+| params assumptions | T | T |
+| born_closedb | F | F |
+| born_allb | F | F |
+| born_ctorsb | F | F |
+| born_consb | T | T |
+| born_keyb | not finished (>740 s, killed; moot) | not finished (moot) |
+| copies_validb_bsh | F | F |
+| copy_capb_bsh | F | F |
+| origs_validb_bsh | F | F |
+| copy_sorts_okb | – | T |
+| caps_okb | T | – |
+
+Known from run 82: fields_okb F (B and Z), order_capb F (B and Z), deps_capb F (B), T (Z).
+
+**Why `mvp_born_closedb` fails** (D1/D2, on md′):
+- 9 initial keys; the born pass ends with 33 entries but only 25 distinct keys.
+- Duplicates: the same key with a different capture telescope. `mvp_badd` keeps both. These are entries 11, 12 (= key 10, on "target"), 16, 17, 20, 24, 25, 27 (case_side_conditions, case_branch_typing, All, target).
+- Six entries are keys on the KK-compiled convSpec0 block "target" (d′ position 2), with 3–6 captures. Opening each grows T from 33 to 52. The new entries are again target keys with 6–10 captures, plus case_side_conditions/case_branch_typing/All/ctx_inst/primitive_typing_hyps/All2 with deeper captures.
+- So the capture telescope grows by about 3 per round: no finite born closure under the run 57 capture discipline [I: inferred from one round].
+- Cause [I]: convSpec0's compiled block takes the typing predicate as a uniform parameter and re-applies it under binders of its own constructors. Specialising it at a uniform argument that already captures copy-local variables captures those binders again. This is the "container under capturing lambdas" pattern (key 9) together with All2i's non-uniform counter (key 10) in `case_branch_typing`/`All2i`: OUT of scope per the user.
+- born_allb/ctorsb/copies_validb/copy_capb/origs_validb are evaluated on the non-closed table, so they are downstream of the same cause [I].
+
+### 4. ⊇ direction
+Not started in Rocq: it is moot on the real env until the born closure exists. The plan is in §1.
+
+### Timings (uptime load ~4.8)
+New file 6.05 s. Control NestedMvpCompile 12.33 s (run 82: 13.10 s). No existing `.v` edited.
+
+### Verification
+Full `make -f Makefile.rocq -j 10`: nothing else rebuilt. `<scratch>/r83/verify/pa.sh`: PA_IDENTICAL (`cmp r83/verify/PA10.out r30/verify/PA10.out`).
+
+### What keys 9/10 block (out of scope)
+- They block the born closure of the renamed typing over d′, and hence the whole option (e) chain on the real env: `mvp_born_okb_bsh` → `mvp_kkb_step` → `mvp_kkb_env_model` → copy = container.
+- Even with them solved, fields_okb/order_capb (run 82; the norm pass rows `type_Prod` 7 / `type_Lambda` 8 / `type_LetIn` 9 / `type_App` 9) remain premises of the born step. They would need the zeta + norm passes before the born compile (composition with `zb_env_model_cons` / `nb_env_model_cons_tele`, not done).
+
+### Decisions needed
+- D83-1: the born closure does not exist for the renamed typing because of capture growth (keys 9/10). Choose:
+  - (a) bring keys 9/10 into scope: a born key discipline that quotients captures, e.g. keys up to α-renaming and weakening of the capture telescope, or captures abstracted as a single Σ-type parameter;
+  - (b) change convSpec0's role: replace convSpec0 by a non-capturing form (class (b) typing change);
+  - (c) stop at the layer built here (sound and general; it applies to any top whose born closure exists).
+- D83-2 (only after D83-1): put zeta + norm before the born compile for fields/order.
+
+### Resume point
+After D83-1:
+- under (a), redesign `mvp_born_key` captures (2–4 runs), then rerun probes B1..B5/Z1..Z6;
+- then copy = container ⊇ by the §1 induction (1–2 runs);
+- the kn alias layer (1 run);
+- V1 projection (1–2 runs).
 **RESUME HERE (run 82, 2026-11-18). The whole-environment fold of the insertion layout is BUILT (new file `theories/NestedMvpMutualizeKKEnv.v`, theorem `mvp_kk_env_model`, under `mvp_kk_lastb` and a decidable per-step check `mvp_kk_envb`). On the real env, the top step's check is FALSE: the τ step for the renamed `typing` fails the same cap conjuncts as the live gate does on `typing` (fields, copies_valid, order; after zeta: fields 4 rows, copies_valid, order). This is the run 55 frontier (keys 9/10/14, `type_Conv` 8: decision F, a model change, or class (b) typing changes). So there is NO minimal τ variant without a new model hypothesis, and none was built. Step 3 was reduced (S1 alias = `GR.interp_rename` + a copy = container set equality) but not built. PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
 
 ## Run 82
