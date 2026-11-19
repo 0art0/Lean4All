@@ -1,3 +1,66 @@
+**RESUME HERE (run 89, 2026-11-19). D88-1 (B1) and D88-2 (a) (B2) built, additive, in two new files; real env re-measured: copies validity still F (49 -> 42 failing fields with the shipped λ-only generator, 38 with a probe-only λ-or-tUpA head filter). What is left is certificate COVERAGE (constant-headed fields need δ certificates), plus a new class [30;7] on 4 new born copies. No STOP condition was hit: no model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged. New files: `theories/NestedMvpBornStrip.v` (B1, 4.8 s) and `theories/NestedMvpBornStripC.v` (B2, 4.3 s), registered after NormGenCopy. No admits. Commits f1a6fa9e9 (B1) and b0f1b427e (B2). Next: decision D89-1 below.**
+
+## Run 89
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes are in `<scratch>/r89/q` (P1..P4, .vo deleted). Permissive oracle `mvp_orc_fas orc_all`, booleans/skeletons only.
+
+### 1. What was built [V]
+
+- `NestedMvpBornStrip.v` (B1):
+  - `mvp_red_sw Σ target sb t`: the old reduct `mvp_fix_red_b Σ target mvp_ssw t`, with the outer lift stripped when `sb && mvp_up_ref target r`.
+  - `mvp_src_sw ...`: `mvp_up_src r` in that case, otherwise the old `mvp_beta_src_b` / decl_sort.
+  - Soundness: generic `mvp_strip_typed_g` and `mvp_raise_typed_g`, valid for any Σ, re-proved from the CtorTyping strip/raise proofs. Then `mvp_red_sw_typed`: if the old reduct is typed at the old sort, the new reduct is typed at the new sort and its inhabitants raise to the old reduct.
+  - Compile variants, parametric in `sb`: `mvp_copy_field_m_sh_s`, `_K_s`, `_bixk_s`, `mvp_copy_sort(s)_sh_s`, constructor/body/copies_of/copies_T `_bixk_s`, `mvp_bshare_bixk_s sb`, and `mvp_bshare_bixk_ns sb lamonly` (ft := `mvp_ngen_copy_ft`).
+  - Each has a `_false` lemma returning the old `_u` / `_n` definition, all proved by refl.
+- `NestedMvpBornStripC.v` (B2, D88-2 (a)):
+  - `mvp_up_occ target r`: r is a lift of an inductive application mentioning the target. This generalizes `mvp_up_ref` (`mvp_up_ref_occ`).
+  - `mvp_red_sw2` / `mvp_src_sw2` and `mvp_red_sw2_typed`, as for B1.
+  - Switched born table walk `mvp_bixk_at_s2` ... `mvp_btab_bixk_s2` and `mvp_bixk_closedb_s2`. The walk reads the stripped reduct, so the lifted container occurrence becomes a born key.
+  - Compile `_s2` variants and `mvp_bshare_bixk_s2 sb` / `mvp_bshare_bixk_ns2 sb lamonly`.
+  - `_false` lemmas back to `mvp_btab_bixk` / `mvp_bshare_bixk_u` / `_n` (refl).
+  - The field view syntax is unchanged: the recorded lift is the strip itself, with the source sort as the field sort.
+- Not done: no born typing chain for the `_s`/`_s2` variants. `nfv_conv` / `ncv_rel` keep the field sort fixed, so a sort-changing field needs a new route through `mvp_red_sw(2)_typed` (multi-run). ctorsb / copy_capb_bsh were not restated and still use the old `mvp_born_red`.
+
+### 2. Real env [V] (d', md2 = `mvp_born_pre_env`)
+
+| run | generator | certs per round | table keys | copies | failing fields | origs | ctorsb | capb | time |
+|---|---|---|---|---|---|---|---|---|---|
+| 88 (old) | λ-only, 2 rounds | 27 / 54 | 30/36/36 | 40 | 49 (all [10;3]) | T | F | F | 923 s |
+| 89 P1: B1 | λ-only, 2 rounds | 27 / 54 | 30/36/36 | 40 | 47 (all [10;3]) | T | F | F | 924 s |
+| 89 P2: B1+B2 | λ-only, 3 rounds | 27 / 58 / 89 | 30/40/40/40 | 44 | 42 = 38 [10;3] + 4 [30;7] | T | F | F | 1278 s, 2.6 GB |
+| 89 P4: B1+B2 | λ or tUpA head (probe only), 3 rounds | 32 / 68 / 104 | 30/40/40/40 | 44 | 38 = 34 [10;3] + 4 [30;7] | T | F | F | 1311 s |
+
+`mvp_bixk_closedb_s2` = F in P2/P4 (not investigated).
+
+Fields fixed by B1 [V]: All_cons on copies 36/37.
+
+Fields fixed by B2 [V]:
+- case_side_info (copies 9, 24: the lifted `All_local_env_c` container)
+- pair (19:6, 23:7, 30:6, 31:7, 34:6, 35:6/7)
+- ctx_inst_ass 33/All2_cons
+
+Fields fixed by the tUpA head filter [V]: prim_array_hyps 29:4/5, ctx_inst_ass 32:8 and 38:8.
+
+Remaining 38 failing fields (P4), by class:
+- [10;3] with a constant head and no certificate (P3 skeletons) [V for the heads, I that δ fixes them]:
+  - conv_* on copies 15/20: 24 fields (`conv_branches`, `is_irrelevant`, ...)
+  - All_cons 26/27/28:4/5 (`on_def_type`/`on_def_body`/`on_obligation` applied to a lifted λ)
+  - pair 19:5, 23:6, 31:6, 35:6 (`tUp (tCase ..)` / `sigT` under lifts; double lifts on 27/31)
+  - ctx_inst_ass 39:8
+- case_branch_info 10:9 and 25:10 [10;3]: not stripped by B2, reduct not inspected this run [I: lifted `All_local_env` with a non-born container].
+- New [30;7] on new born copies 40–43 (`existT`, fields 6/7): `realargs_okb` fails on the container caps/indices of the new keys [V code, cause not inspected].
+
+Note: P3 field indices are the vdg index minus 2.
+
+### 3. Decisions needed
+
+- D89-1: the certificate generator coverage. The certified normaliser already has `nc_delta` and `nc_upab`.
+  - (a) Widen `mvp_ngen_copy_ents`: replace the `lamonly` head filter with "λ, tUpA, or constant head", at a bounded cost (lamonly=false timed out in run 88).
+  - (b) Per-constant δ-whitelist hints from `ks`.
+  - This is untrusted generator work only.
+- D89-2: whether to build the born typing chain for the `_s2` route (new field-sort route, multi-run) now, or after the copies check passes.
+- Open: [30;7] on the new B2 born keys; `mvp_bixk_closedb_s2` = F; target field 26 tUp-through-delta conversion (not started this run).
+
 **RESUME HERE (run 88, 2026-11-19). D87-1 (a) built as an instance of the existing certified hook; measured INSUFFICIENT on the real env; two blockers, one needs a decision (STOP rule: view/model change). New file `theories/NestedMvpNormGenCopy.v` (UNTRUSTED generator only, 3.93 s, no admits, registered after NormGen). Key fact: the born compile already replays per-term certificates through `mvp_ftab` (`mvp_fix_red`: if `mvp_beta` fails, look up `mvp_ftcert t` and replay `mvp_nred`; fallback t), and every born theorem (`mvp_born_target_environment`, `nested_target_step_born_env`, Born* files) is parametric in `{ft}` with NO hypothesis on it; old keys get soundness by `mvp_nred_sound` in `mvp_copy_field_m_sh_conv` (BornOld), new keys via `mvp_born_redb`. So D87-1 (a) needs no new compile code or soundness lemma: `mvp_ngen_copy_ents lamonly Σ target ks T` (key-specialised fixed field `subst (rev k.2) q (subst_instance k.1.2 tc)` + `mvp_ngen_full` certificate, skipped when `mvp_beta` reads it, optionally only for λ-headed terms), `mvp_ft_of_list`, `mvp_ngen_copy_ft` (two rounds over `mvp_btab_bixk`), `mvp_bshare_bixk_n := mvp_bshare_bixk_u (ft := mvp_ngen_copy_ft ..)` and `mvp_bshare_bixk_n_eq` (refl). Old statements untouched, PA identical, gate unchanged. Next: decision D88-1/D88-2 below.**
 
 ## Run 88
