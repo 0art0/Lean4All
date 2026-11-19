@@ -1,3 +1,41 @@
+**RESUME HERE (run 88, 2026-11-19). D87-1 (a) built as an instance of the existing certified hook; measured INSUFFICIENT on the real env; two blockers, one needs a decision (STOP rule: view/model change). New file `theories/NestedMvpNormGenCopy.v` (UNTRUSTED generator only, 3.93 s, no admits, registered after NormGen). Key fact: the born compile already replays per-term certificates through `mvp_ftab` (`mvp_fix_red`: if `mvp_beta` fails, look up `mvp_ftcert t` and replay `mvp_nred`; fallback t), and every born theorem (`mvp_born_target_environment`, `nested_target_step_born_env`, Born* files) is parametric in `{ft}` with NO hypothesis on it; old keys get soundness by `mvp_nred_sound` in `mvp_copy_field_m_sh_conv` (BornOld), new keys via `mvp_born_redb`. So D87-1 (a) needs no new compile code or soundness lemma: `mvp_ngen_copy_ents lamonly Σ target ks T` (key-specialised fixed field `subst (rev k.2) q (subst_instance k.1.2 tc)` + `mvp_ngen_full` certificate, skipped when `mvp_beta` reads it, optionally only for λ-headed terms), `mvp_ft_of_list`, `mvp_ngen_copy_ft` (two rounds over `mvp_btab_bixk`), `mvp_bshare_bixk_n := mvp_bshare_bixk_u (ft := mvp_ngen_copy_ft ..)` and `mvp_bshare_bixk_n_eq` (refl). Old statements untouched, PA identical, gate unchanged. Next: decision D88-1/D88-2 below.**
+
+## Run 88
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes `<scratch>/r88/q` (P14B..P19; .vo deleted), permissive oracle, booleans/skeletons only.
+
+### 1. Real env [V] (d', md2 = `mvp_born_pre_env`, lamonly = true)
+
+| item | value |
+|---|---|
+| certificates round 1 / total | 27 / 54 |
+| born table keys: ft_nil / round 1 / round 2 | 30 / 36 / 36 (normalised fields expose 6 new born containers) |
+| copies | 40 |
+| copies validity | F, 49 fields, all code [10;3] (constant view with target occurrence) |
+| origs validity | T |
+| ctorsb | F |
+| copy_capb_bsh | F |
+| probe time | 923 s, 2.4 GB (lamonly=false: timeout 1800 s) |
+
+Not re-measured this run: closedb/allb_cv (T except target 26, run 87), consb T (run 87), keyb (timeout in `mvp_beta_key_okb_wyl` keys 0..11, run 86).
+
+### 2. Why it is not enough [V for B2, I for B1]
+
+- Generated certificates are β-only (`nc_seq (nc_fun nc_beta) nc_beta`). Their reducts keep the lift that elaboration put inside the key λ.
+- B2 [V, P16/P17]: `case_side_info` / `case_branch_info` (copies 9, 10, 24, 25) reduce to `tUp S0 U' (tInd All_local_env_c [fun .. => target ..; Γ'])`. `All_local_env_c` is `Monomorphic_ctx`, has no variance, `ind_movable` is false and `mvp_tsorts` gives None. The lift really changes the sort (container sort = max of global levels, U' = a separate parameter level). Neither `nc_upind`, `nc_upinda` nor up_refl applies, and no conversion pushes this lift in. `nested_field_view` has no lifted-container constructor, so such a field can only be `nfv_constant` with a target occurrence, which is invalid. Fixing it needs a view/model change or an elaboration change. STOP rule.
+- B1 [I, P18 classification]: of the λ-headed fields mentioning the target, 120 reduce to `tUp _ _ (tInd target ..)`, a lifted recursive occurrence (mostly conv_* in copies 15/20, plus pair/All_cons/ctx_inst/All2/prim_array copies). `mvp_beta` strips such a lift (`mvp_strip_up`, ssw justification), but the certificate path does not. It is not verified field by field that these are exactly the remaining conv_*/pair/All mismatches.
+
+### 3. Decisions needed
+
+- D88-1 (B1): a born variant of `mvp_fix_red` that applies `mvp_strip_up` to a certificate reduct when it is `mvp_up_ref` (like `mvp_fix_red_b`), threaded through the born compile with typing via the ssw/_s2 lemmas. This means new compile code plus proofs in new files, a multi-run job (it changes which field the born typing reads, not the model).
+- D88-2 (B2): lifted container occurrences of a monomorphic container. Options: (a) a lifted-container field view (model change), (b) elaboration not lifting inside key λs when the container is monomorphic, (c) reject those blocks (narrows nothing live, but the real env stays rejected).
+
+### 4. Timings [V]
+`NestedMvpNormGenCopy.v` 3.93 s (new). No existing .v edited (only `_RocqProject.in`).
+
+### 5. Not started
+tUp conversion for target field 26; `mvp_beta_key_okb_wyl` performance on keys 0..11.
+
 **RESUME HERE (run 87, 2026-11-19). Coordinator steps 1-3 built (two new files, no admits, PA identical, gate unchanged). Measured on the real env: the born field check (ixcv + sort_u + capb) passes on every field except target field 26, and origs validity is now TRUE after the generated norm certificates. Still FALSE on the real env: copies validity, ctorsb and copy_capb. The cause is unnormalised copy fields (β-redexes created when the moved/key arguments are substituted into container predicates), and fixing it needs decision D87-1. Files: `theories/NestedMvpBornIxW.v` (4.15 s) and `theories/NestedMvpNormGen.v` (3.98 s, UNTRUSTED). `NestedMvpBornIxW.v`: D86-1 (b) born-only cap sort `mvp_cap_sort_okb_u` / `mvp_cap_sorts_okb_u` / `mvp_cap_sort_u` (adds the disjunct `mvp_upb nb_sort s`), with equality lemmas to the old definitions (`mvp_cap_sort_u_old`, `mvp_cap_sort_u_none`; old statements untouched) and soundness `mvp_cap_sort_okb_u_smaller` via `mvp_up_sound`. Born compile `mvp_copy_sort_sh_u`, `mvp_copy_body_bixk_u`, `mvp_copies_T_bixk_u`, `mvp_block_T_bixk_u_body`, `mvp_bshare_bixk_u`. Typing: `born_copy_ref_typed_u` (ctx_inst on `mvp_bixk_ixtele` -> born copy reference typed at `mvp_cap_sort_u`, via `mvp_type_iind` + `copy_target_tele`, without `copy_ref_typed_g`) and `born_copy_ref_typed_cv` (same, from `mvp_born_ixcvb` through `mvp_born_ixcvb_sound`: this connects the ixcvb ctx_inst to copy-reference typing). Field check `mvp_born_fieldb_cv` = `mvp_born_ixcv_at` (in place of `mvp_born_ixb`) && `mvp_born_sortb_u` && `mvp_born_capb_bixk`, plus `mvp_born_fields_okb_cv`, `mvp_born_allb_cv(_k)` and `mvp_born_fieldb_cv_inst`. `NestedMvpNormGen.v` (D86-2): structural, fuel-free certificate generator. Its output goes only into the certified pass. It does an environment walk over constants (unfold the head when it mentions kn), β, iota or iirr, upab, and upind/upinda. `mvp_born_pre_env rest kn md` = zeta, then `mvp_norm_block_g mvp_nfl_on` (the gate's pass) on the generated table. Next: D87-1, then the tUp conversion for target field 26 and keyb_wyl performance on keys 0..11.**
 
 ## Run 87

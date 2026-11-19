@@ -427,6 +427,7 @@ theories/ModelNestedBornIxKTests.v
 theories/NestedMvpBornIxC.v
 theories/NestedMvpBornIxW.v
 theories/NestedMvpNormGen.v
+theories/NestedMvpNormGenCopy.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
