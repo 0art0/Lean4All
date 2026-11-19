@@ -45,12 +45,12 @@ Example successor_candidate_checks_the_operand_family :
 Proof. vm_compute. reflexivity. Qed.
 
 Example exposed_projection_precedes_arithmetic_inference :
- arithmetic_all_terms_selected routing_exposed_projection
+ arithmetic_all_terms_selected [] routing_exposed_projection
    (Ast.tNat routing_natural (NatLit.of_N 110)) = false.
 Proof. reflexivity. Qed.
 
 Example exposed_projection_is_detected_on_either_side :
- arithmetic_all_terms_selected (Ast.tNat routing_natural (NatLit.of_N 110))
+ arithmetic_all_terms_selected [] (Ast.tNat routing_natural (NatLit.of_N 110))
    routing_exposed_projection = false.
 Proof. reflexivity. Qed.
 
@@ -65,7 +65,7 @@ Definition routing_byte_projection :=
      [Ast.tNat routing_natural (NatLit.of_N 256);
       Ast.tNat routing_natural (NatLit.of_N 109); R.value]).
 Example byte_projection_keeps_its_certified_worker_proposal :
- arithmetic_all_terms_selected routing_byte_projection
+ arithmetic_all_terms_selected [] routing_byte_projection
    (Ast.tNat routing_natural (NatLit.of_N 110)) = true.
 Proof. vm_compute. reflexivity. Qed.
 Example word_projection_keeps_the_large_bound_guard :
@@ -83,7 +83,7 @@ Example ordinary_arithmetic_driver_retains_recursive_policy :
 Proof. reflexivity. Qed.
 
 Example arithmetic_selector_declines_unrecognized_function :
- arithmetic_all_terms_selected (R.inner R.value) (R.inner R.alias) = false.
+ arithmetic_all_terms_selected R.routing_environment (R.inner R.value) (R.inner R.alias) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Example arithmetic_proposal_declines_below_lambda :

@@ -1856,11 +1856,11 @@ Definition map_const (g : constant_body -> constant_body) (d : global_decl) : gl
 
 Definition with_body (g : term -> term) (c : constant_body) : constant_body :=
   {| cst_type := cst_type c; cst_body := option_map g (cst_body c); cst_universes := cst_universes c;
-     cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c |}.
+     cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c; cst_abbrev := cst_abbrev c  |}.
 
 Definition with_type (ty : term) (c : constant_body) : constant_body :=
   {| cst_type := ty; cst_body := cst_body c; cst_universes := cst_universes c; cst_relevance := cst_relevance c;
-     cst_quot := cst_quot c ; cst_height := cst_height c |}.
+     cst_quot := cst_quot c ; cst_height := cst_height c; cst_abbrev := cst_abbrev c  |}.
 
 Definition decl_of (G : benv) (k : kername) : option constant_body :=
   match lookup G k with Some (ConstantDecl c) => Some c | _ => None end.
@@ -2001,7 +2001,7 @@ Definition quot_lift_with (type_from : kername) : option bool :=
   c <- decl_of G k ;;
   c' <- decl_of G type_from ;;
   Some (quot_const_ok k {| cst_type := cst_type c'; cst_body := cst_body c; cst_universes := cst_universes c;
-                           cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c |}).
+                           cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c; cst_abbrev := cst_abbrev c  |}).
 
 Example quot_lift_own : quot_lift_with (kn quot_lift_name 0) = Some true.
 Proof. vm_compute. reflexivity. Qed.
@@ -2205,7 +2205,7 @@ Definition copied (k k' : kername) (Σ : option global_env) : option global_env 
 
 Definition with_type_of (g : term -> term) (c : constant_body) : constant_body :=
   {| cst_type := g (cst_type c); cst_body := cst_body c; cst_universes := cst_universes c;
-     cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c |}.
+     cst_relevance := cst_relevance c; cst_quot := cst_quot c ; cst_height := cst_height c; cst_abbrev := cst_abbrev c  |}.
 
 (** Every applied constructor [c a ..] as [(fun a => c a) a ..], in
     products and applications. *)

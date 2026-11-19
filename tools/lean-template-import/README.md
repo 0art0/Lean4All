@@ -77,6 +77,26 @@ the checkout is `/home/rocq4lean/downstream-lean4` and artifact storage is
 `/dev/shm/cslib-downstream`. `/home/rocq4lean/cslib-current.ndjson` selects the
 fresh full export. Rerun preparation and export after temporary storage is cleared.
 
+## Lean kernel reducibility hints
+
+The importer retains `abbrev`, `regular h`, and `opaque` hints. Abbreviations
+are tried before regular definitions; two abbreviations expose their heads
+before speculative argument congruence. Regular definitions retain the source
+height ordering (`h + 1` in the target, reserving zero for deferred unfolding).
+Opaque hints and the independent irreducibility attribute defer speculative
+unfolding. All original bodies and the reference-comparison fallback remain.
+
+Checked raw environments carry optional `abbrev` and `height` metadata, so
+raw replay preserves this policy. Lean source normalization/read-back retains
+its existing semantic convention of erasing scheduling attributes; it does
+not promise the same scheduling metadata. Scheduling is never evidence of
+a typing or conversion result.
+
+`pipeline/test_lean_hints.py` checks a genuine nightly alias/large-recursion
+closure, source metadata, both readers, exact raw replay, and forged-body
+rejection. The kernel-checked `TemplateDeltaHintsTests.v` covers priority,
+symmetric ordering, regular heights and the zero-height guard.
+
 ## Lean irreducibility attributes
 
 Lean's `@[irreducible]` attribute is separate from the kernel `hints` field.
@@ -94,10 +114,10 @@ declarations receive the same scheduling preference. Their actual bodies
 remain in the imported environment and are still checked. Speculative argument
 comparisons abort before a WHNF request unfolds a height-zero definition.
 The whole probe declines, allowing lazy delta to choose its next unfolding;
-height orders the remaining candidates. An unsuccessful probe never decides
+abbreviation priority and regular heights order the remaining candidates. An unsuccessful probe never decides
 the final verdict. The retained reference comparator can unfold the definition
 if required; the attribute cannot authorize a conversion.
-Raw Rocq exports preserve the advisory height. Canonical Lean
+Raw Rocq exports preserve both advisory fields. Canonical Lean
 read-back comparison ignores the attribute, as it does kernel hints.
 
 ## Build and run

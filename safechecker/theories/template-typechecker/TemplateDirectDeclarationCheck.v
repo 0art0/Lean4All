@@ -37,7 +37,7 @@ Definition direct_constant_view declarations
      Ast.Env.cst_body := option_map (direct_cast_view declarations valid_instance) raw.(Ast.Env.cst_body);
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
      Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
-     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height) |}.
+     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height); Ast.Env.cst_abbrev := raw.(Ast.Env.cst_abbrev)  |}.
 
 Local Abbreviation lu := (Universe.make (LevelExpr.make (Level.lvar 0))).
 Local Abbreviation lv := (Universe.make (LevelExpr.make (Level.lvar 1))).
@@ -563,7 +563,7 @@ Proof.
   destruct (direct_quot_checks _ _ _ _ _ _ _ _ _ _) eqn:checks; [|discriminate].
   intros [= <-] plain.
   move: checks => /andP [hbody /andP [huniv /andP [hrel /andP [hsorts /andP [hnames hty]]]]].
-  destruct raw as [ty body univs rel quot height]; cbn in *. subst quot.
+  destruct raw as [ty body univs rel quot height abbrev]; cbn in *. subst quot.
   destruct body as [b|]; [discriminate|].
   apply sq.
   try (revert computed; rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated); intro computed).
@@ -572,7 +572,7 @@ Proof.
   have typed := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv names.
   apply eqb_eq in hrel. apply eqb_eq in hty.
   exists {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
-            cst_relevance := rel; cst_quot := Some k ; cst_height := height |}.
+            cst_relevance := rel; cst_quot := Some k ; cst_height := height; cst_abbrev := abbrev  |}.
   split.
   - split.
     + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. constructor; split; [exact I|exact hrel].
@@ -600,7 +600,7 @@ Proof.
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
   destruct sound as [[A [b [[typed erasedA] erasedb]]]]. apply sq.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
-    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height) |}. split.
+    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height); cst_abbrev := raw.(Ast.Env.cst_abbrev)  |}. split.
   - split; [|exact (box I)].
     destruct typed as [value [r [typeA [[equal rel]]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. constructor; split; [exact I|exact rel].

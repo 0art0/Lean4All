@@ -380,7 +380,7 @@ Example: `fun (x : nat) => x` is
 ## 11. Declaration lines
 
 ```
-{"rconst":{"body":e|null,"height":h,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
+{"rconst":{"body":e|null,"abbrev":true|false,"height":h,"name":n,"quot":"type"|"mk"|"lift"|"ind","relevance":..,"type":e,"univs":U}}
 {"rinductive":{"bodies":[IB..],"finite":"finite"|"cofinite"|"bifinite","name":n,"npars":p,"npars_rec":r,
                "params":CTX,"univs":U,"variance":null|["irrelevant"|"covariant"|"invariant"..]}}
 U   = "mono" | {"poly":{"cstrs":[C..],"names":[n..]}}
@@ -391,17 +391,20 @@ PB  = {"name":s,"relevance":..,"type":e}
 CTX = [{"body":e|null,"name":n,"relevance":..,"type":e}..]
 ```
 
-- **`height` is optional for constants** and defaults to zero. It is a natural-number
-  delta-unfolding hint, preserved by this format. Writers omit zero. Quotation and
-  Lean import assign a transparent definition one plus the largest referenced
-  definition height in its body; declarations without a body use zero. Lean
-  definitions exported with `"irreducible":true` and Lean opaque definitions
-  also use zero while retaining their bodies. Zero defers speculative delta
-  unfolding, including reference calls inside speculative argument probes.
-  Such a probe aborts before the marked definition's WHNF request; the
-  unrestricted final reference comparator can still unfold it. Hints
-  affect scheduling only: readers do not rely on their correctness for typing
-  or conversion.
+- **`height` is optional for constants** and defaults to zero. It is advisory
+  delta-scheduling metadata; zero defers speculative unfolding. Rocq quotation
+  computes dependency heights. Lean regular hints retain their relative order
+  as `h + 1`, abbreviations use positive height one, and opaque/irreducible
+  definitions use zero. Bodies remain present and reference comparison remains
+  available.
+- **`abbrev` is optional for constants** and defaults to false. A positive-height
+  abbreviation is unfolded before a regular definition regardless of regular
+  height; two abbreviations unfold together and skip speculative argument
+  congruence first. A zero-height declaration stays deferred even when marked
+  `abbrev`. The parser, checked views and printer preserve both fields exactly
+  for raw-environment replay. Neither field authorizes conversion or changes
+  the typing rules.
+
 - `npars_rec` records the recursively uniform parameter prefix; it is a required
   natural number no greater than `npars`. Quotation uses Rocq’s `mind_nparams_rec`.
 - `name` of a declaration is a kername name id. The names of bodies, constructors and

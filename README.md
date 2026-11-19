@@ -76,6 +76,20 @@ conversion independently. No typing or conversion verdict is cached.
 `pipeline/numeral_candidate_tests.exe` compares the reference computation and
 exercises alias/shadowing behavior, instance and prefix eviction, and GC.
 
+Demanded conversion prefers direct head dependencies and transparent projection
+wrappers before unrelated higher-height heads. Matching projection wrappers can
+defer argument congruence so an unfolding discards unused arguments first. The
+read-only observations inspect head spines, dictionary fields and one transparent
+projection alias; they do not evaluate fields or proofs. Unknown shapes keep the
+original height ordering, and height zero still defers speculative unfolding.
+Every selected step uses the original body; unsuccessful positive probes retain
+ordinary conversion. Soundness and progress reuse the existing demanded-step
+proofs, without new conversion rules, normalization assumptions or search fuel.
+The scheduling ideas follow the [Rocq kernel strategy work](https://github.com/theostos/rocq/commit/44740af89de678610705d8bd0433dc99e38bba8c),
+adapted to this checker rather than replacing the host Rocq kernel. Preference
+certificates and the genuine `ProjectionOrder` Lean fixture cover dependency
+direction, marked definitions, unused arguments and rejection of changed payloads.
+
 ## Layout
 
 | Directory | Content |

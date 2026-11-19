@@ -534,7 +534,7 @@ Definition direct_universe_decl univs : Ast.Env.global_declarations :=
   [(direct_universe_kn, Ast.Env.ConstantDecl
     {| Ast.Env.cst_type := Ast.tSort (Sort.sType direct_universe_var);
        Ast.Env.cst_body := None; Ast.Env.cst_universes := univs;
-       Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |})].
+       Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |})].
 Definition direct_universe_run univs inst :=
   direct_constant (direct_universe_decl univs)
     (direct_instanceb direct_universe_levels UnivConstraintSet.empty) direct_universe_kn inst.

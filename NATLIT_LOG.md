@@ -2552,3 +2552,109 @@ implementation was changed for this measurement. The full CSLib run remains
 stopped at the separate MvPolynomial CPU blocker. Detailed inputs, hashes,
 per-case limits and both measurement sets are in
 `/home/rocq4lean/cslib-slow-recheck-20261119/report.json`.
+
+## Prefer demanded projection and dependency unfolding (2026-11-19)
+
+Adapt the projection/dependency scheduling idea from theostos/rocq commit
+44740af89de678610705d8bd0433dc99e38bba8c to our existing Template machine.
+Read-only head-spine and projected dictionary-field observations prefer a direct
+head dependency or transparent projection wrapper over an unrelated higher-height
+head. Matching projection wrappers (including one transparent alias) defer the
+independent argument probe, allowing actual unfolding to discard unused arguments.
+Marked height-zero definitions remain deferred; unknown/symmetric observations
+keep height ordering. Every selected step unfolds the original body. Existing
+unfolding soundness, demanded head-work progress and optional-probe readiness
+proofs establish the new strategy without new conversion rules, axioms,
+normalization assumptions, proof reduction or typing/conversion verdict caches.
+
+Pure scheduling certificates cover misleading heights, direction/symmetry,
+projection contexts, alias observation and marked-definition protection. The
+original `ProjectionOrder` Lean fixture checks discarded arguments, retagged
+records, required marked-definition fallback and changed relevant payloads in
+whole/incremental modes with raw replay.
+
+Paired isolated original `MvPolynomial.optionEquivLeft._proof_1` diagnostics infer
+the declared type in 20.977949 seconds with the baseline and 0.176531 seconds with
+the final separately extracted strategy. Its original body still exceeds the
+300-second total diagnostic bound. Both retain original dependency views without
+replaying their proofs, and neither uses proof substitution or compatibility.
+Previously repaired controls still accept: `List.Perm.bagInter_right._proof_1_3`
+8.312844 seconds and `Finset.card_union_add_card_inter._proof_1_1` 9.118087 seconds
+for their original bodies in the same union import. Diagnostic processes have
+4 GiB address-space and 3 GiB RSS-stop limits; the polynomial profile peaks below
+212 MiB. The full original CSLib run remains stopped at its prior polynomial CPU
+limit. Evidence: `/home/rocq4lean/cslib-delta-scheduling-20261119`.
+
+The normal production library (no diagnostic linking adapters) confirms declared-
+type inference at 0.179464 seconds, approximately 117 times faster than the paired
+baseline. The original body did not finish in the 650-second total diagnostic
+bound, with peak sampled RSS 197,648,384 bytes (about189 MiB). Its CPU blocker
+remains unresolved; no complete dependency/kernel acceptance is claimed here.
+
+Complete all-plus-test validation passed (exit0): core/downstream correctness and
+execution proofs, new strategy certificates, genuine projection/irreducibility
+regressions, arithmetic/Unicode/forgery/worker controls, zero main-suite failures,
+421 exact streaming comparisons, 71 incremental Lean cases with raw replay,
+119 incremental Rocq cases with exact outputs/raw replay, and unbounded-universe
+controls13/65/128 including the genuine mutual telescope. The archived build/test
+log and SHA256 are in the evidence report. No full CSLib replay was restarted.
+
+### Preserve Lean reducibility hints in checked environments
+
+Lean imports now retain each definition's exported reducibility hint. Regular
+heights are stored as `h + 1`, abbreviations have a separate marker and positive
+height, and opaque-hinted or irreducible declarations retain zero-height
+speculative deferral. Bodies are still translated and kernel checked. Ordinary
+Rocq quotations and generated declarations default to a non-abbreviation marker.
+The optional raw `abbrev` field defaults to false, and checked-output replay
+preserves it alongside height. The extra constant-record field requires fresh
+native extraction and regeneration of old complete-environment Marshal snapshots.
+
+Focused delta comparison gives an eligible abbreviation priority over a regular
+head. Two abbreviation heads proceed to unfolding rather than first performing
+argument congruence; ordinary heads retain that probe. Zero-height eligibility
+and the retained reference comparison are unchanged. The soundness and progress
+proofs use the existing generic focused-unfolding lemmas. Neither the PCUIC
+conversion calculus nor kernel typing rules are broadened by these attributes.
+
+Operational metadata is copied through erasure, nameless conversion, Template
+translation, primitive typing witnesses and checked declaration views. Source
+Lean normalization/read-back deliberately retains its previous canonical policy
+(regular-zero definitions, opaque axioms/theorems): its semantic equivalence
+contract ignores scheduling hints. Exact raw replay retains the actual metadata.
+
+A genuine nightly fixture checks regular, abbreviation and irreducibility
+metadata, an enormous shared-body alias example, both importers, exact raw replay
+and rejection of an ill-typed abbreviation body. Six kernel-checked finite
+scheduling examples cover both directions, two abbreviations, regular ordering,
+zero-height deferral and argument-probe scheduling. Eight normal-kernel audits
+cover focused soundness, argument probes, typed totality, recursive soundness and
+completeness, normalization equivalence, read-back and reference translation;
+primitive names and full types agree with the existing reference controls.
+
+A same-fresh-backend control restores only the old imported dependency heights
+and false abbreviation markers. Its captured polynomial dictionary comparison
+succeeds in 9.934/9.947 seconds, versus 0.054/0.045 seconds with preserved hints.
+The captured equality comparison exceeds the control's 60-second comparison
+alarm, while the new scheduler succeeds in 0.019/0.010 seconds. These are isolated
+judgments against body-preserving structural dependency views, not a proof of
+full CSLib acceptance or dependency-proof replay.
+
+Final validation compiled Common/Template, PCUIC, export/read-back, production
+checker proofs and the set model normally. The complete runtime suite passed
+with `R4A_TIMEOUT=300`, including 425 exact streaming comparisons, 71 Lean and
+119 Rocq incremental/replay cases; the extracted-environment smoke compiled
+447 OCaml files. All 1,436 source hashes were unchanged during validation.
+The optional broader proof-test sweep retains four unchanged unfolding-order
+fixture failures; its dependent DeltaFocus fixture is blocked by DeltaHeights,
+and the unrelated optional quotient fixture was stopped after 619 CPU seconds.
+Coverage reports these six artifacts as unavailable rather than successful.
+The original polynomial proof still exceeds its 180-second declaration budget;
+the captured conversion improvements do not establish full-proof acceptance.
+
+The publication rebase also retains the concurrently added demanded projection
+and dependency preferences. An eligible explicit Lean abbreviation takes
+priority; otherwise those preferences still guide delta unfolding. Either
+policy can defer argument congruence. Two additional operational examples check
+both directions of this composition, and the upstream preference tests retain
+their original assertions with the new default metadata field.

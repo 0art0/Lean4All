@@ -12,7 +12,7 @@ let declaration i = Env.ConstantDecl {
   Env.cst_body = None; Env.cst_universes = Universes.Monomorphic_ctx;
   Env.cst_relevance = BasicAst.Relevant;
   Env.cst_quot = (if i mod 17 = 0 then Some Environment.QuotType else None);
-  Env.cst_height = Datatypes.O }
+  Env.cst_height = Datatypes.O; Env.cst_abbrev = false }
 let body name = { Env.ind_name = Byte_string.of_string name;
   Env.ind_indices = []; Env.ind_sort = Universes.Sort.type1;
   Env.ind_type = Rocq_tSort Universes.Sort.type1;

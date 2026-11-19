@@ -317,10 +317,10 @@ Theorem next_two_contexts_decreases Γ Δ t u next_t next_u final_t final_u work
 Proof.
  intros computed left_run right_run.
  unfold TemplateDeltaStrictNext.next_after_probe,TemplateDeltaStrictNext.next_with in computed.
- destruct (Nat.eqb (TemplateDeltaStrictFocus.height declarations universes t) 0),
-          (Nat.eqb (TemplateDeltaStrictFocus.height declarations universes u) 0);
- destruct (Nat.compare (TemplateDeltaStrictFocus.height declarations universes t)
-                       (TemplateDeltaStrictFocus.height declarations universes u));
+ destruct (Nat.eqb (TemplateDeltaStrictNext.priority_height declarations universes (t,u) t) 0),
+          (Nat.eqb (TemplateDeltaStrictNext.priority_height declarations universes (t,u) u) 0);
+ destruct (Nat.compare (TemplateDeltaStrictNext.priority_height declarations universes (t,u) t)
+                       (TemplateDeltaStrictNext.priority_height declarations universes (t,u) u));
  destruct (TemplateDeltaStrictFocus.unfold declarations universes t) as [raw_t|] eqn:step_t;
  destruct (TemplateDeltaStrictFocus.unfold declarations universes u) as [raw_u|] eqn:step_u;
  cbn in computed; try discriminate; injection computed as <- <-.

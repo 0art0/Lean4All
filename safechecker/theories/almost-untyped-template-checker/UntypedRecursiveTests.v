@@ -105,7 +105,7 @@ Definition recursive_declarations :=
       Ast.Env.cst_body := Some (Ast.tSort Sort.type0);
       Ast.Env.cst_universes := Monomorphic_ctx;
       Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None;
-      Ast.Env.cst_height := 1 |}) :: ld_declarations.
+      Ast.Env.cst_height := 1; Ast.Env.cst_abbrev := false  |}) :: ld_declarations.
 Definition recursive_domain := Ast.tSort Sort.type0.
 Definition recursive_lambda body := Ast.tLambda ld_name recursive_domain body.
 

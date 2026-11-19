@@ -89,6 +89,14 @@ Definition height declarations universes subject :=
    match template_lookup declarations name with
    | Some (Env.ConstantDecl body) => body.(Env.cst_height) | _ => 0 end
  | None => 0 end.
+(** Height zero remains deferred even when a hint marks an abbreviation. *)
+Definition abbreviation declarations universes subject : bool :=
+ match constant declarations universes subject with
+ | Some name =>
+   match template_lookup declarations name with
+   | Some (Env.ConstantDecl body) => body.(Env.cst_abbrev) && negb (Nat.eqb body.(Env.cst_height) 0)
+   | _ => false end
+ | None => false end.
 Definition next declarations universes := TemplateDeltaHeights.next_with
  (constant declarations universes) (height declarations universes)
  (unfold declarations universes).

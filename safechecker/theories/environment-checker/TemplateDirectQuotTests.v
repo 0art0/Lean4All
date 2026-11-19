@@ -87,7 +87,7 @@ Definition quot_test_constant k : Ast.Env.constant_body :=
      Ast.Env.cst_universes :=
        Polymorphic_ctx (repeat nAnon (PCUICEnvironment.quot_nlevels k), UnivConstraintSet.empty);
      Ast.Env.cst_relevance := relevance_of_sort (quot_sort quot_kn quot_mk_kn eq_kn k);
-     Ast.Env.cst_quot := Some k ; Ast.Env.cst_height := 0 |}.
+     Ast.Env.cst_quot := Some k ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}.
 
 Definition quot_test_retro : Retroknowledge.t :=
   {| Retroknowledge.retro_int63 := None; Retroknowledge.retro_float64 := None;
@@ -314,7 +314,7 @@ Definition quot_lift_wrong_codomain : Ast.Env.constant_body :=
        | t => t
        end;
      Ast.Env.cst_body := None; Ast.Env.cst_universes := c.(Ast.Env.cst_universes);
-     Ast.Env.cst_relevance := c.(Ast.Env.cst_relevance); Ast.Env.cst_quot := Some QuotLift ; Ast.Env.cst_height := c.(Ast.Env.cst_height) |}.
+     Ast.Env.cst_relevance := c.(Ast.Env.cst_relevance); Ast.Env.cst_quot := Some QuotLift ; Ast.Env.cst_height := c.(Ast.Env.cst_height); Ast.Env.cst_abbrev := c.(Ast.Env.cst_abbrev)  |}.
 
 Example quot_lift_wrong_codomain_differs :
   eqb quot_lift_wrong_codomain.(Ast.Env.cst_type) (quot_test_constant QuotLift).(Ast.Env.cst_type) = false.

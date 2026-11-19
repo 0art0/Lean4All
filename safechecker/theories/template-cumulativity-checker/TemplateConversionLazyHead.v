@@ -8,7 +8,8 @@ From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
   TemplateConversionTwoContexts TemplateConversionLazyDelta
   TemplateConversionLazyDeltaBackend TemplateConversionDeltaFree
-  TemplateConversionDeltaFocusStrictNext.
+  TemplateConversionDeltaFocusStrictNext TemplateConversionDeltaFocusStrict
+  TemplateConversionDeltaPreference.
 From Partial Require Import Util Partial PFix.
 Local Open Scope type_scope.
 
@@ -29,6 +30,9 @@ Definition probe_head (state : Ast.Env.context * bool) f g :=
 Definition probe_argument (Γ : Ast.Env.context) (t u : Ast.term) :=
  p_ret (Some ((Γ,true),Γ)).
 Definition arguments_only Γ t u : partial (option bool) :=
+ if (TemplateDeltaStrictFocus.abbreviation declarations universes t &&
+     TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
+    TemplateDeltaPreference.before_arguments declarations universes t u then p_ret None else
  TemplateLazyDelta.compare probe_reference
    (TemplateLazyDeltaBackend.same_constant universes)
    probe_head probe_argument t (Γ,false) u.

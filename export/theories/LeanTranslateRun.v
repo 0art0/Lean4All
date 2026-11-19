@@ -1955,7 +1955,7 @@ Definition quot_univs (m : N) (uctx : universes_decl) : universes_decl :=
     mask 0). *)
 Definition quot_prim_decl (kind : quot_kind) (uctx : universes_decl) : Env.constant_body :=
   {| Env.cst_type := quot_prim_type kind; Env.cst_body := None; Env.cst_universes := plain_universes uctx;
-     Env.cst_relevance := quot_prim_relevance kind; Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0 |}.
+     Env.cst_relevance := quot_prim_relevance kind; Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0; Env.cst_abbrev := false  |}.
 
 (** The quotient primitive [q] at the mask [m] ([build_quotient]): the
     kernel's primitive at mask 0, the definition [quot_sprop_def] up to

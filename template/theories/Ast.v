@@ -617,7 +617,9 @@ Module Env.
     cst_quot : option quot_kind;
     (** Definition dependency height, used only to choose delta-unfolding order.
         Opaque constants have height zero. The hint never changes conversion. *)
-    cst_height : nat }.
+    cst_height : nat;
+    (** Abbreviations are unfolded before ordinary definitions. Scheduling only. *)
+    cst_abbrev : bool }.
 
   Inductive global_decl :=
   | ConstantDecl : constant_body -> global_decl

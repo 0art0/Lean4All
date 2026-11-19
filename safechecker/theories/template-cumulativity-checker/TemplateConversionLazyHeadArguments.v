@@ -8,7 +8,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
-From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence.
+From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionDeltaFocusStrict TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
   UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
@@ -33,7 +33,7 @@ Import TemplateLazyDeltaCorrectness.
 Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionLazyDeltaSoundness.
-From MetaRocq.SafeChecker Require Import TemplateConversionLazyHead TemplateConversionLazyDeltaCompleteness.
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyHead TemplateConversionLazyDeltaCompleteness TemplateConversionDeltaPreference.
 
 Module TemplateLazyHeadArguments.
 Section Arguments.
@@ -76,6 +76,10 @@ Theorem arguments_only_sound Γ t u:
  neutral_sound(Σ:=Σ)Γ t u(Some true).
 Proof.
  unfold TemplateLazyHead.arguments_only.
+ destruct ((TemplateDeltaStrictFocus.abbreviation declarations universes t &&
+            TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
+           TemplateDeltaPreference.before_arguments declarations universes t u).
+ { intro computed; discriminate (hasdef_ret_inv _ _ computed). }
  destruct t;try(intro computed;discriminate(hasdef_ret_inv _ _ computed)).
  destruct args as[|x xs];[intro computed;discriminate(hasdef_ret_inv _ _ computed)|].
  destruct u;try(intro computed;discriminate(hasdef_ret_inv _ _ computed)).
@@ -149,6 +153,13 @@ Qed.
 
 Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain (Σ:=Σ) (related:=lazy_delta_base_types Σ)Γ t u):
  exists answer,TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u↦answer.
-Proof. exact(probe_ready(Γ,false)t u ready). Qed.
+Proof.
+ unfold TemplateLazyHead.arguments_only.
+ destruct ((TemplateDeltaStrictFocus.abbreviation declarations universes t &&
+            TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
+           TemplateDeltaPreference.before_arguments declarations universes t u).
+ - exists None. apply hasdef_ret.
+ - exact (probe_ready (Γ,false) t u ready).
+Qed.
 End Arguments.
 End TemplateLazyHeadArguments.

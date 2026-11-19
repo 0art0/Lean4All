@@ -265,7 +265,7 @@ Definition view_const_env : global_env_ext := empty_ext
        ConstantDecl {| cst_type := tSort Sort.type0; cst_body := None;
          cst_universes := Polymorphic_ctx ([nNamed "u"],
            UnivConstraintSet.empty);
-         cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |})];
+         cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |})];
      retroknowledge := Retroknowledge.empty |}.
 
 (** The instance names differ, but the environment equates them. These

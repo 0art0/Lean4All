@@ -114,14 +114,14 @@ Qed.
 
 Definition prim_scalar_decl : constant_body :=
   {| cst_type := tSort Sort.type0; cst_body := None;
-     cst_universes := Monomorphic_ctx; cst_relevance := rel_of_Type; cst_quot := None ; cst_height := 0 |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := rel_of_Type; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
 
 Definition prim_array_sort : sort := sType (Universe.of_level (Level.lvar 0)).
 
 Definition prim_array_decl : constant_body :=
   {| cst_type := tImpl (Sort.super prim_array_sort) (Sort.super prim_array_sort)
        (tSort prim_array_sort) (tSort prim_array_sort);
-     cst_body := None; cst_universes := Polymorphic_ctx array_uctx; cst_relevance := rel_of_Type; cst_quot := None ; cst_height := 0 |}.
+     cst_body := None; cst_universes := Polymorphic_ctx array_uctx; cst_relevance := rel_of_Type; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
 
 Lemma prim_scalar_decl_typed {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) (kn : kername) :
   on_constant_decl (lift_typing typing) (Σ, Monomorphic_ctx) kn prim_scalar_decl.

@@ -377,7 +377,7 @@ struct
 
   let mk_constant_body ty body uctx rel height =
     { MC.Ast.Env.cst_type = ty; MC.Ast.Env.cst_body = body; MC.Ast.Env.cst_universes = uctx;
-      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None; MC.Ast.Env.cst_height = height }
+      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None; MC.Ast.Env.cst_height = height; MC.Ast.Env.cst_abbrev = false }
 
   let mk_inductive_decl m = MC.Ast.Env.InductiveDecl m
   let mk_constant_decl c = MC.Ast.Env.ConstantDecl c

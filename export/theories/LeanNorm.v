@@ -495,7 +495,7 @@ Definition canon_decl_at (heads : KernameSet.t) (m : N) (d : xdecl) : option xde
       | None => Some None
       end) ;;
     Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty; xc_body := body;
-                     xc_theorem := false; xc_irreducible := false |})
+                     xc_theorem := false; xc_irreducible := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end |})
   | XDInd i =>
     ce <- cenv_at (xi_univs i) m ;;
     ty <- canon_term heads ce (xi_type i) ;;
@@ -683,10 +683,17 @@ Definition xrec_eqb (r r' : xrec) : bool :=
   Nat.eqb (xrec_nparams r) (xrec_nparams r') && Nat.eqb (xrec_nindices r) (xrec_nindices r') &&
   Nat.eqb (xrec_nmotives r) (xrec_nmotives r') && Nat.eqb (xrec_nminors r) (xrec_nminors r').
 
+Definition hints_eqb (a b : hints) : bool :=
+ match a,b with
+ | HAbbrev,HAbbrev | HOpaque,HOpaque => true
+ | HRegular n,HRegular m => N.eqb n m
+ | _,_ => false end.
+Lemma hints_eqb_eq a b : hints_eqb a b = true <-> a = b.
+Proof. destruct a,b; cbn; try (split; congruence). rewrite N.eqb_eq. split; congruence. Qed.
 Definition xconst_eqb (c c' : xconst) : bool :=
   name_eqb (xc_name c) (xc_name c') && list_eqb name_eqb (xc_univs c) (xc_univs c') &&
   xexpr_eqb (xc_type c) (xc_type c') && option_eqb xexpr_eqb (xc_body c) (xc_body c') &&
-  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c').
+  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c') && hints_eqb (xc_hints c) (xc_hints c').
 
 Definition xind_eqb (i i' : xind) : bool :=
   name_eqb (xi_name i) (xi_name i') && list_eqb name_eqb (xi_univs i) (xi_univs i') &&
@@ -720,7 +727,7 @@ Lemma xrec_eqb_eq r r' : xrec_eqb r r' = true <-> r = r'.
 Proof. destruct r, r'. unfold xrec_eqb. cbn. rewrite_eqbs. rewrite (list_eqb_eq _ _ _ xrule_eqb_eq). refl_eqb. Qed.
 
 Lemma xconst_eqb_eq c c' : xconst_eqb c c' = true <-> c = c'.
-Proof. destruct c, c'. unfold xconst_eqb. cbn. rewrite_eqbs. refl_eqb. Qed.
+Proof. destruct c, c'. unfold xconst_eqb. cbn. rewrite_eqbs. rewrite hints_eqb_eq. refl_eqb. Qed.
 
 Lemma xind_eqb_eq i i' : xind_eqb i i' = true <-> i = i'.
 Proof.
@@ -890,7 +897,7 @@ Definition emit_decl (s : ser) (d : xdecl) : ser :=
         push_decl s (LThm {| thm_name := n; thm_levelParams := lps; thm_type := ty; thm_value := v; thm_all := [n] |})
       else
         push_decl s (LDef {| def_name := n; def_levelParams := lps; def_type := ty; def_value := v;
-                             def_hints := HRegular 0; def_safety := SSafe; def_all := [n]; def_irreducible := xc_irreducible c |})
+                             def_hints := xc_hints c; def_safety := SSafe; def_all := [n]; def_irreducible := xc_irreducible c |})
     end
   | XDInd i =>
     let '(s, n) := emit_name s (xi_name i) in
