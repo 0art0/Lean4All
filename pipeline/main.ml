@@ -140,7 +140,13 @@ let run o input output =
   end;
   let sprop = o.prop <> Some true in
   let tgc = Driver.executable_template_guard in
-  let main = if o.incremental then Driver.incremental_main else Driver.streamed_main in
+  (* A requested output retains the original printing pipeline. *)
+  let main =
+    if o.incremental then
+      match output with
+      | None -> Driver.incremental_verdict
+      | Some _ -> Driver.incremental_main
+    else Driver.streamed_main in
   match execute (main tgc sprop s) with
   | CheckAccepted out ->
     write output out;

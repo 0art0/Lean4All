@@ -2658,3 +2658,54 @@ priority; otherwise those preferences still guide delta unfolding. Either
 policy can defer argument congruence. Two additional operational examples check
 both directions of this composition, and the upstream preference tests retain
 their original assertions with the new default metadata field.
+
+## Incremental verdicts without unused serialization (2026-11-19)
+
+The no-output incremental CLI now uses separate Lean and Rocq finalizers that
+return a verdict without constructing `print_env checked`. Requested output
+continues through the original printing entry point. The scanners, actual
+universe validation, declaration checks, progress observation, EOF acceptance
+and late-error precedence are retained. The ordinary nonincremental CLI is
+unchanged.
+
+`TemplateIncrementalVerdict` proves bidirectional execution correspondence to
+the existing incremental pipelines, preserving every outcome and diagnostic
+while discarding only an accepted payload. Acceptance corollaries reuse the
+existing kernel certificates and assumptions. The Driver dispatch has the
+same correspondence. This adds no checker rule, extraction override, cache,
+resource-policy change or new assumption.
+
+The public regression corpus compares output-requested and verdict-only
+runs for exact verdict/stdout/stderr and actual per-declaration progress,
+including both source dialects/sort modes, malformed and late records, genuine
+nightly arithmetic/strings/fixpoint proofs, mutual blocks and forged bodies.
+Requested checked output remains nonempty and selected accepted outputs are
+independently replayed through the raw no-output kernel path.
+
+Normal compilation checked the correspondence theorems and both acceptance
+corollaries; seven audited assumption maps match the original checked
+pipelines (five new targets and two controls). Final targeted validation
+passed 182 output/verdict/diagnostic/progress comparisons, 71 Lean and 119 Rocq
+incremental/replay cases, 425 exact streaming comparisons, the downstream-arena
+and strict-harness units, and the 447-file extracted-environment smoke. All
+1,443 source hashes were unchanged during validation. Coverage still lists
+only the six previously documented unavailable proof-test artifacts.
+
+Matched no-output benchmarks use the same checker backend before/after, with
+identical complete per-declaration event sequences (timing fields excluded).
+On the historical 1,000-record fixture, ABBA means were 10.663843 to 6.675919
+seconds; the 2,000-record single pair was 88.446790 to 79.254106 seconds.
+A genuine downstream b0acc7a5 prefix of 2,534 source records, SHA256
+`4d5f6b0d8087932de8285a7cad483b83a1c21fec64eb420bbd1bff4fcf1f4fc8`,
+accepted in 105.397449 versus 86.972610 seconds; observed peak RSS fell from
+3,195,992 to 136,508 KiB. This prefix completed 4,206 observed attempts and
+returned 3,235 checked target declarations in both runs. Requested-output
+controls remain byte-identical: 23,508,861 bytes, SHA256
+`22e8a7de56f60164390a5367f3fcb3b023287b0ec31d12b4c9e9cac6770e88c1`.
+
+The larger historical and downstream 3,000-record baseline attempts were
+stopped while checking `Nat.Internal.Linear.Expr.denote_toPoly_go`, before
+serialization; neither has a completed verdict or a claimed speedup. The
+2,534-record downstream prefix ends immediately before that declaration.
+Avoiding unused output does not resolve expensive individual proof checks or
+establish full CSLib acceptance.

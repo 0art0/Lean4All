@@ -23,7 +23,7 @@ From MetaRocq.PCUIC Require Import PCUICGuard.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernel TemplateKernelViewErase
-  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq.
+  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateIncrementalVerdict.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -61,6 +61,25 @@ Definition incremental_main {tgc : TemplateGuardChecker} sprop s : partial check
  | Some DRocq => incremental_rocq_main sprop s
  | _ => streamed_main sprop s
  end.
+
+(** No-output incremental checking runs the same parser and kernel, retaining
+    all diagnostics. Its acceptance payload is empty rather than serialized. *)
+Definition incremental_verdict {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
+ match detect_dialect s with
+ | Some DLean => incremental_lean_verdict sprop s
+ | Some DRocq => incremental_rocq_verdict sprop s
+ | _ => discard_run (streamed_main sprop s)
+ end.
+Theorem incremental_verdict_reference {tgc : TemplateGuardChecker} sprop s result :
+ incremental_verdict sprop s ↦ result <-> exists full,
+ incremental_main sprop s ↦ full /\ result = discard_checked_output full.
+Proof.
+ unfold incremental_verdict,incremental_main.
+ destruct (detect_dialect s) as [[]|].
+ - apply incremental_rocq_verdict_reference.
+ - apply incremental_lean_verdict_reference.
+ - apply discard_run_reference.
+Qed.
 
 Theorem streamed_main_equiv {tgc : TemplateGuardChecker} sprop s :
   streamed_main sprop s = run_unified_main sprop s.

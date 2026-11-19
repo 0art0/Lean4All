@@ -326,6 +326,7 @@ theories/pipeline/TemplateKernelViewTests.v
 theories/pipeline/TemplateLeanRoundtrip.v
 theories/pipeline/TemplateNestedExportPipeline.v
 theories/pipeline/TemplateIncrementalRocq.v
+theories/pipeline/TemplateIncrementalVerdict.v
 theories/pipeline/TemplateIncrementalLean.v
 theories/pipeline/TemplateQuoteTemplatePropTests.v
 theories/pipeline/TemplateQuoteTemplateTests.v

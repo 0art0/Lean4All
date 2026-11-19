@@ -153,12 +153,14 @@ test: all exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_
 	python3 test_universe_parameters.py
 	python3 test_lean_hints.py
 	python3 test_incremental_rocq.py
+	python3 test_incremental_verdict.py
 
 incremental-test: all
 	python3 test_incremental.py
 	python3 test_universe_parameters.py
 	python3 test_lean_hints.py
 	python3 test_incremental_rocq.py
+	python3 test_incremental_verdict.py
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
