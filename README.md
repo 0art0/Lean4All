@@ -186,6 +186,24 @@ instances still select transformation results. Hash collisions never establish
 syntax equality, typing or conversion, and the reference equality functions
 ignore the metadata fields.
 
+Native constructors reuse exactly matching immutable nodes through a bounded
+weak table. A matching hash is insufficient: constructor tags, binder names and
+relevance, universe data, case predicates and inversion data, branch contexts,
+recursive definitions and every other payload must match. Recursive children
+must already be physically identical. Primitive floating-point payloads use
+conservative physical identity, preserving signed zeros and NaN payloads.
+The table retains no discarded syntax and clears after one million insertions.
+
+Lifting, substitution and closedness checks memoize reference-computed results
+within one root call, keyed by exact node identity and binder depth; lifting
+and substitution also require the same parameter object. These scopes restore
+their previous state on return or exception and store at most 100,000 results.
+Capacity limits affect reuse only; uncached operations run the original body.
+This preserves shared graphs without evaluating proof terms or caching typing
+or conversion verdicts. Differential tests obtain the untouched recursive
+algorithms directly from the Rocq extraction, alongside collision, metadata,
+large shared-graph, weak-collection and capacity controls.
+
 
 A second native integer summarizes the exact substitution-safety predicate:
 it records the least de Bruijn cutoff for which the term is unchanged by

@@ -2441,3 +2441,43 @@ not final library acceptance; no additional proof was skipped or assumed.
 The supervisor had stopped updating its status before the checker exited;
 `full-replay-computed-scalars-integrated/result.json` explicitly reconstructs
 the final state from the event log and process-resource summary.
+
+## Bound exact native syntax sharing (2026-11-19)
+
+Native Template constructors now share only exact immutable syntax. Hashes and
+cached scope summaries select candidates; constructor tags, every payload field,
+binder annotations and relevance, universe instances, predicates, branches and
+recursive definitions must still match. Primitive floating-point payloads use
+physical identity to preserve signed zero and NaN distinctions. Unsupported
+constructor or nested-record schemas are rejected.
+
+The weak table clears after one million insertions. Per-root lifting,
+substitution and closedness caches retain at most 100,000 reference-computed
+results, keyed by exact input, parameters and binder depth; their scopes are
+restored even on exceptions. No typing or conversion verdict is cached, and no
+proof body is reduced by sharing. Rocq definitions and mathematical assumptions
+are unchanged; these optimizations remain within the trusted native runtime.
+
+Translation of the unchanged original source prefix through
+`MvPolynomial.optionEquivLeft._proof_1` completed in 357.825 seconds. Keeping
+both resolved source and all 40,551 translated declarations alive after major
+GC retained 66,642,400 words (about 0.50 GiB), versus the baseline
+1,100,748,876 words (8.20 GiB). Peak sampled RSS was 1,226,715,136 bytes. The
+diagnostic used a 12 GiB address-space limit and a 10 GiB RSS stop. It is a
+translation-memory result, not kernel acceptance of the dependency prefix.
+
+The isolated original helper still exceeded the 600-second diagnostic budget,
+with peak RSS 198,897,664 bytes, versus approximately 2.1 GiB before sharing.
+This fixes substantial syntax retention; it does not establish that the
+remaining expensive reference reduction finishes within the declaration budget.
+
+Native tests pass 18,486 payload, deliberate-collision, binder, original-algorithm
+differential, deeply shared DAG, weak-GC and capacity checks. Complete pipeline
+validation passed with zero main-suite failures, streaming/legacy equivalence,
+incremental Lean and Rocq replay, and unbounded-universe controls. An ordinary
+full original-source CSLib replay uses the production binary, a 12 GiB hard
+address-space limit, a 10 GiB RSS stop and 600 seconds per declaration. It has
+no proof substitutions or compatibility assumptions; live results are under
+`/home/rocq4lean/cslib-downstream-20261118/full-replay-exact-sharing`.
+Evidence and limits are in
+`/home/rocq4lean/cslib-exact-sharing-20261119/report.json`.

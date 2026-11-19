@@ -91,6 +91,11 @@ cached_term_hashes_tests.exe: _build/.stamp cached_term_hashes_tests.ml
 	cp cached_term_hashes_tests.ml _build/
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa cached_term_hashes_tests.ml -o ../$@
 
+exact_sharing_tests.exe: _build/.stamp exact_sharing_tests.ml prepare_reference_transforms.py prepare_term_test.py
+	python3 prepare_reference_transforms.py _build/reference_transforms.ml
+	cp exact_sharing_tests.ml _build/
+	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa reference_transforms.ml exact_sharing_tests.ml -o ../$@
+
 # Standalone carrier tests use exactly the same extraction directives as Driver.
 # They do not depend on extracting or compiling the checker.
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
@@ -126,7 +131,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 ../tools/tests/test_downstream_arena.py
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
@@ -137,6 +142,7 @@ test: all nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing
 	./syntax_summary_tests.exe
 	./nightly_decision_tests.exe ../tools/lean-template-import/tests/NightlyStringLiteral.ndjson
 	./cached_term_hashes_tests.exe
+	./exact_sharing_tests.exe
 	./declaration_index_tests.exe
 	./environment_preparation_tests.exe
 	./runtime_tests.exe
@@ -154,7 +160,7 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
+	  nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe exact_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
 .PHONY: all test natlit-test incremental-test clean

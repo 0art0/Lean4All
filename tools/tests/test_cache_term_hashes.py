@@ -70,6 +70,27 @@ let () =
             self.assertEqual(source.read_text(), original)
             self.assertFalse((directory / 'Ast.ml.new').exists())
 
+    def test_added_shared_record_field_leaves_source_intact(self):
+        for module, declaration in (
+                ('Ast', "type 'a predicate = { puinst: int; pparams: 'a list; "
+                        "pcontext: int list; preturn: 'a; pinvert: 'a list option; added: bool }\n"),
+                ('Ast', "type 'a branch = { bcontext: int list; bbody: 'a; added: bool }\n"),
+                ('TemplateBasicAst', "type 'a def = { dname: int; dtype: 'a; "
+                                     "dbody: 'a; rarg: int; added: bool }\n")):
+            with self.subTest(module=module, declaration=declaration):
+                with tempfile.TemporaryDirectory(prefix='rocq4all-sharing-schema-') as directory:
+                    directory = Path(directory)
+                    source = directory / (module + '.ml')
+                    source.write_text(declaration)
+                    subprocess.run(['ocamlc', '-bin-annot', '-c', source.name],
+                                   cwd=directory, check=True)
+                    result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                             str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                            cwd=directory, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
+                    self.assertEqual(source.read_text(), declaration)
+
 
 if __name__ == '__main__':
     unittest.main()

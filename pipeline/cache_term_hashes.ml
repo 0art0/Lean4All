@@ -30,6 +30,20 @@ let scan file action =
   signature=(fun self st -> let old= !current_env in current_env:=st.Typedtree.sig_final_env;incr depth;
    Tast_iterator.default_iterator.signature self st;decr depth;current_env:=old);
   type_declaration=(fun self d ->
+   (* The sharing predicate enumerates these records' fields. An added field
+      must fail closed rather than silently becoming irrelevant to equality. *)
+   let expected=match file,!depth,d.Typedtree.typ_name.txt with
+    | "Ast",1,"predicate" -> Some ["puinst";"pparams";"pcontext";"preturn";"pinvert"]
+    | "Ast",1,"branch" -> Some ["bcontext";"bbody"]
+    | "TemplateBasicAst",1,"def" -> Some ["dname";"dtype";"dbody";"rarg"]
+    | _ -> None in
+   (match expected with
+    | None -> ()
+    | Some expected ->
+      let actual=match d.Typedtree.typ_type.Types.type_kind with
+       | Types.Type_record(fields,_) -> Stdlib.List.map(fun field->Ident.name field.Types.ld_id)fields
+       | _ -> [] in
+      if actual<>expected then failwith("unsupported exact-sharing record schema "^file^"."^d.typ_name.txt));
    let own=file="Ast" && !depth=1 && d.Typedtree.typ_name.txt="term" in
    if own then root_type:=Some d.typ_id;
    let target=own || (match d.typ_type.Types.type_manifest with Some t->is_type file !current_env t|None->false)in
@@ -54,6 +68,46 @@ let write_atomic file printer value =
   Format.fprintf(Format.formatter_of_out_channel channel)"%a@." printer value;
   close_out channel;Sys.rename temporary file)
 let helper_source=ref ""
+(* Only top-level Ast.lift/subst/closedn are wrapped. Locally shadowed helpers and
+   similarly named PCUIC functions retain their original implementation. *)
+let share_transforms argument_name items =
+ let wrapped=Hashtbl.create 3 in
+ let ident n=Exp.ident(Location.mknoloc(Longident.Lident n)) in
+ let unit_expr=Exp.construct(Location.mknoloc(Longident.Lident "()"))None in
+ let memo scope parameter depth term body =
+   Exp.apply (ident "cached_transform")
+    (Stdlib.List.map(fun e->Nolabel,e)
+      [ident scope;parameter;ident depth;ident term;
+       Exp.fun_ Nolabel None (Pat.construct(Location.mknoloc(Longident.Lident "()")) None) body]) in
+ let binding v = match v.pvb_pat.ppat_desc with
+ | Ppat_var {txt=("lift"|"subst" as name);_} ->
+   let rec arguments names e = match e.pexp_desc with
+   | Pexp_fun(Nolabel,None,({ppat_desc=Ppat_var {txt=n;_};_} as p),body)
+       when Stdlib.List.length names < 3 ->
+       let inner=arguments (names@[n]) body in
+       {e with pexp_desc=Pexp_fun(Nolabel,None,p,inner)}
+   | _ -> (match names with
+     | [parameter;depth;term] ->
+       Hashtbl.replace wrapped name ();
+       let scope=if name="lift" then "cached_lift_scope" else "cached_subst_scope" in
+       memo scope (ident parameter) depth term e
+     | _ -> failwith("unsupported Ast."^name^" argument schema")) in
+   {v with pvb_expr=arguments [] v.pvb_expr}
+ | Ppat_var {txt="closedn";_} ->
+   (match v.pvb_expr.pexp_desc with
+    | Pexp_fun(Nolabel,None,({ppat_desc=Ppat_var {txt=depth;_};_} as p),({pexp_desc=Pexp_function _;_} as body)) ->
+      Hashtbl.replace wrapped "closedn" ();
+      let body=memo "cached_closed_scope" unit_expr depth argument_name
+        (Exp.apply body [Nolabel,ident argument_name]) in
+      let inner=Exp.fun_ Nolabel None (Pat.var(Location.mknoloc argument_name)) body in
+      {v with pvb_expr={v.pvb_expr with pexp_desc=Pexp_fun(Nolabel,None,p,inner)}}
+    | _ -> failwith "unsupported Ast.closedn argument schema")
+ | _ -> v in
+ let result=Stdlib.List.map(fun item->match item.pstr_desc with
+  | Pstr_value(kind,bindings)->{item with pstr_desc=Pstr_value(kind,Stdlib.List.map binding bindings)}
+  | _->item)items in
+ if Hashtbl.length wrapped<>3 then failwith "missing Ast.lift/subst/closedn definitions";
+ result
 let run file =
  let stem=Filename.remove_extension file in let module_name=String.capitalize_ascii(Filename.basename stem)in
  Hashtbl.clear exprs;Hashtbl.clear pats;Hashtbl.clear types;root_type:=None;
@@ -69,12 +123,17 @@ let run file =
    | Parser.EOF->()|_->tokens()in tokens());
  let rec fresh n=let name="Rocq4all_Cached_Term_Ast_"^string_of_int n in if Hashtbl.mem identifiers name then fresh(n+1)else name in
  let alias=fresh 0 in
+ let rec fresh_argument n=
+  let name="rocq4all_shared_input_"^string_of_int n in
+  if Hashtbl.mem identifiers name then fresh_argument(n+1)else name in
  if module_name="Ast" then begin
   let helpers=Parse.implementation(Lexing.from_string !helper_source)in
   Stdlib.List.iter(fun item->match item.pstr_desc with
    | Pstr_value(_,bindings)->Stdlib.List.iter(fun binding->match binding.pvb_pat.ppat_desc with
       | Ppat_var{txt=name;_} when Hashtbl.mem identifiers name->failwith("reserved term metadata helper "^name)
       | _->())bindings
+   | Pstr_module {pmb_name={txt=Some name;_};_} when Hashtbl.mem identifiers name->
+       failwith("reserved term metadata helper module "^name)
    | _->())helpers
  end;
  let mapper={Ast_mapper.default_mapper with
@@ -113,6 +172,7 @@ let run file =
     mapped::(helpers@Parse.implementation(Lexing.from_string code))
    | _->[mapped])items)}in
  let output=mapper.structure mapper original_source in
+ let output=if module_name="Ast" then share_transforms (fresh_argument 0) output else output in
  let output=if module_name="Ast" || (Hashtbl.length exprs=0 && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
  write_atomic file Pprintast.structure output;
  if Sys.file_exists(stem^".mli") then begin
@@ -123,7 +183,7 @@ let run file =
  let source=parse_file(stem^".mli")Parse.interface in let source=mapper.signature mapper source in
  let additions=Hashtbl.fold(fun n ts acc -> let ty=Stdlib.List.fold_right(fun a b->Typ.arrow Nolabel a b)ts termty in
  Sig.value(Val.mk(Location.mknoloc("cached_"^n))ty)::acc)constructors [] |> Stdlib.List.sort(fun a b -> match a.psig_desc,b.psig_desc with Psig_value a,Psig_value b -> String.compare a.pval_name.txt b.pval_name.txt | _ -> assert false) in
- let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\n")@additions in
+ let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\nval cached_intern_exact : term -> term\nval cached_intern_stats : unit -> int * int * int\n")@additions in
  write_atomic (stem^".mli") Pprintast.signature(source@(if module_name="Ast" then additions else []))
  end
 let ()=helper_source:=(let f=open_in Sys.argv.(1)in let s=really_input_string f(in_channel_length f)in close_in f;s);
