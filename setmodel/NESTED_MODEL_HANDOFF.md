@@ -1,3 +1,95 @@
+**RESUME HERE (run 91, 2026-11-19). D90-3 is built and works on the real env: `theories/NestedMvpBornFix.v` (new file, registered after NormGenWl) iterates the born walk until the table stops growing. The s3 table is closed (`mvp_bixk_closedb_s2` = true, was F), and the four existT [30;7] failures are gone. Copies validity is still F, with 15 failing fields, all [10;3]: the 11 old ones plus 4 new `pair` copies of the same β class. D90-1 and D90-2 were analysed and STOPPED, because each needs metatheory or model work beyond what was approved (see §3 and §4). Item 4 (tUp conversion for field 26) was not started. No model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged, no admits/fuel.**
+
+## Run 91
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes are in `<scratch>/r91/q`: Q1 (D90-3 measure), Q2 and Q3 (β/ι diagnostics). The .vo files were deleted. Permissive oracle `mvp_orc_fas orc_all`. Only booleans and skeletons were evaluated.
+
+### 1. Built [V] (commit ef93853a2)
+
+`NestedMvpBornFix.v` builds in 4.2 s standalone. No existing .v was edited.
+
+- Extension lemmas, with `mvp_bext T T' := exists l, T' = T ++ l`:
+  - `mvp_badd_key_ext`, `mvp_bixk_norm_ext` (by `term_forall_list_ind`), `mvp_bixk_norms_ext`, `mvp_bixk_field_ext`;
+  - `mvp_bixk_fields_s2_ext`, `mvp_bixk_step_s2_ext`, `mvp_bixk_steps_s2_ext`, `mvp_bixk_pass_s2_ext`.
+- The pass and the iteration:
+  - `mvp_bixk_pass_s3` returns the table and the leftover todo. `mvp_bixk_pass_s3_fst` proves that its first component is `mvp_bixk_pass_s2`.
+  - `mvp_bixk_iter_s3 Σc T todo` is structural on a copy of Σ, with no fuel. It stops when Σc is empty, todo is empty, or a pass adds no entry.
+- The new table and its link to the old one:
+  - `mvp_btab_bixk_s3` is the s2 table followed by the iteration on the leftover keys.
+  - `mvp_btab_bixk_s3_eq` and `mvp_btab_bixk_s3_ext` (the s3 table extends `mvp_btab_bixk_s2`).
+  - `mvp_btab_bixk_s3_nil`: no leftover keys implies s3 = s2.
+- The share and generator variants:
+  - `mvp_bshare_bixk_s3` and `_s3_nil`;
+  - `mvp_ngen_copy_ft_wl3_ks` and `mvp_ngen_copy_ft_wl3` (the run 90 3-round generator on the s3 table);
+  - `mvp_bshare_bixk_wl3` with `_eq`.
+- Closure is measured with the existing `mvp_bixk_closedb_s2`, applied to the s3 table.
+
+### 2. Real env (Q1, wl3/s3 route) [V]: 1075 s / 2.32 GB (run 90: 1085 s / 2.3 GB)
+
+| measure | run 90 | run 91 |
+|---|---|---|
+| ft certs | 70 | 70 |
+| table entries | 58 | 62 |
+| closedb | F | **T** |
+| copies | 62 | 66 |
+| copies validity | F | F |
+| origs | T | T |
+| ctorsb | F | F |
+| capb | F | F |
+
+Failing fields, all [10;3]:
+- case_branch_info 10:9 and 25:10 (D90-2);
+- pair 19:5 and 23:6 (ι);
+- pair 37:6 and 46:6, ctx_inst_ass 50:8 (β, class 2);
+- All3_cons 30:9, All_cons 31:4, 32:5, 34:4 (β, class 1);
+- NEW: pair 62:7, 63:8, 64:7, 65:8 (β, class 2, bdiag [T;T;T;F]).
+
+[30;7] (existT) is gone.
+
+Q2 and Q3 diagnostics on the s2 table: 1020 s and 1018 s, ~2.3 GB each.
+
+### 3. D90-1 analysis (STOP) [V facts, I conclusion]
+
+- **β class 1 (All3_cons, All_cons).**
+  - The node domain is `tUp s1' s1 A'`, where A' is the lambda's domain. The sorts really differ (e.g. All_Forall.534 vs a BasicAst.191.. max).
+  - The node codomain lifts the inner domains of the arity, and its tail sort differs.
+- **β class 2 (pair, ctx_inst_ass).**
+  - A is syntactically equal, but sA ≠ sA'.
+  - The codomains have the same shape (`tProd term (tSort _)`), but the tail sorts are different levels (EnvironmentTyping.526 vs PCUICCumulativitySpec.1440).
+- **What `conv_beta` needs.** The fork's `conv_beta` already lets the lambda's annotations differ, but it needs the body typed at the NODE codomain in the NODE context, `typing (Γ,,vass na sA A) t B`. `inversion_tLambda` only gives `t : B'` in `Γ,,vass na sA' A'`.
+- **Missing lemmas.** Transferring that typing needs results that exist neither in setmodel nor in pcuic:
+  - (a) context retyping along a `Chain` (from `x:A'` to `x:↑A'`, and a sort change of a vass when the type is equal);
+  - (b) an open-codomain `Chain`. `lagree_prod` only gives codomain chains under closed substitutions `a : A`.
+- **Universe check.** Class 2 also needs an `eq_sort`/`leq_sort` decision modulo constraints. That decision is Γ- and constraint-dependent, so the context-free certificate checker cannot make it.
+- **Why the suggested tools do not apply.** `mvp_cv_d2` is context-dependent (`mvp_check_app lk oki Γ`), so it cannot run in the born walk. `conv_App` needs `eq_sort` and conversion of the annotations, and `A' ≢ tUp A'` at different sorts.
+- **ι (pair 19/23).**
+  - The predicate params hold `tUp (tConst Sort.t)`, while `cstr_node_type` gives `tUp (tInd Sort.t_ [tUp .. NES.t])`. So `conv_iota_rel`'s syntactic equation fails by a δ (and an inner lift) inside pparams.
+  - Fixing it needs a new certified step: a conversion of the case predicate parameters (conv_Case param congruence, cf. `case_comparison_step`/`case_conv_boundary` in PCUICAnnotatedBeta.v), with its soundness proof. There is no such `mvp_nc` constructor today.
+- **Decision D91-1.** Approve either:
+  - (i) proving lemmas (a) and (b) in setmodel/, i.e. new metatheory (body retyping along Chain/lagree, building on `chain_retype`, `chain_collapse`, `lagree_prod`, `vass_s_resort`), plus a Γ-free sufficient check (e.g. "equal after erasing tUp, with sorts compared by the oracle"), whose soundness needs orc soundness threaded into the nred variant; or
+  - (ii) changing the elaborator or generator so that redexes are built with matching annotations.
+  - For ι, approve the case-params congruence step.
+
+### 4. D90-2 analysis (STOP) [I, code facts V]
+
+- `All2i` has the uniform params A, B, R and the nonuniform `n` (recursive call at `S n`).
+- **Key-specialised copies cannot handle `n`.** They would generate an unbounded key chain (n, S n, …), so `n` must become an INDEX of the copy, as the Coq kernel does. Today's copy telescope/arity equals the container's params-instantiated arity.
+- **What accepting `All2i` requires.**
+  - (1) `mvp_icontainer` must accept `ind_npars_rec < ind_npars`. Today it requires `ind_npars_rec = ind_npars` and `#|ind_params| = ind_npars`.
+  - (2) a copy arity with the nonuniform params prepended to the indices.
+  - (3) new model transfer proofs relating the copy at (key; n, idx) to the container at (key, n, idx). `mvp_icontainer_spec`/`ics_count` is consumed in ModelNestedBornTau.v:155, ModelNestedSourceTransfer.v:78/341, ModelNestedEnv.v:902/932/1201, ModelNestedTauSourceG.v:737/1972, ModelNestedTauSource.v:2250, and NestedMvpCompile.v:5237. Its `ics_uniform` field is unused elsewhere.
+- This is a model-side change (new transfer statements for nonuniform copies), so it was not built.
+- **Decision D91-2.** Approve the model-side generalisation of copies to nonuniform data parameters, or accept that `case_branch_info` stays outside the born route.
+
+### 5. Resume point
+
+D90-3 is done. Next, depending on the decisions:
+- D91-1 (β/ι modulo lifts: metatheory or elaborator choice);
+- D91-2 (nonuniform copies, model side);
+- then item 4 (field 26 tUp conversion).
+
+The `_s/_s2/_s3` typing chain is still deferred (D89-2). Measure new work with `<scratch>/r91/q/Q1.v` as the template (wl3/s3 route).
+
 **RESUME HERE (run 90, 2026-11-19). D89-1 (whitelist) is built as a new untrusted generator, `theories/NestedMvpNormGenWl.v`, which is additive and registered after NormGenCopy. Real env: copies validity is still F, but the failing fields drop from 38 (run 89 P4) to 15 = 11 [10;3] + 4 [30;7]. Run 90 classifies every remaining failure, and none can be fixed with the existing certified steps or the born route machinery. Three decisions are needed (D90-1..3 below). No STOP condition was hit: no model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged, no admits. The target field 26 tUp conversion is not started. The born typing chain for `_s/_s2` is still deferred (D89-2).**
 
 ## Run 90
