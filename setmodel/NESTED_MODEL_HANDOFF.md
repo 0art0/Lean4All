@@ -1,3 +1,58 @@
+**RESUME HERE (run 90, 2026-11-19). D89-1 (whitelist) is built as a new untrusted generator, `theories/NestedMvpNormGenWl.v`, which is additive and registered after NormGenCopy. Real env: copies validity is still F, but the failing fields drop from 38 (run 89 P4) to 15 = 11 [10;3] + 4 [30;7]. Run 90 classifies every remaining failure, and none can be fixed with the existing certified steps or the born route machinery. Three decisions are needed (D90-1..3 below). No STOP condition was hit: no model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged, no admits. The target field 26 tUp conversion is not started. The born typing chain for `_s/_s2` is still deferred (D89-2).**
+
+## Run 90
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes are in `<scratch>/r90/q`: Q1..Q6, Q4n (.vo files deleted). Permissive oracle `mvp_orc_fas orc_all`. Only booleans and skeletons were evaluated, never the elaborated environment.
+
+### 1. What was built [V]
+
+- `NestedMvpNormGenWl.v`, an UNTRUSTED generator (builds in 4.1 s standalone):
+  - `mvp_wl_default`, the whitelist: `conv_branches`, `is_irrelevant`, `on_def_type`, `on_def_body`, `on_obligation`, `is_relevant`, `conv_mfixpoint`, `conv_mfixpoint_up`, `conv_predicate`.
+  - `mvp_ncp_hdwl wl t`: strips `tUp` and accepts the heads tLambda, tUpA, tCase, or a whitelisted tConst.
+  - `mvp_ngen_copy_ents_wl`: new keys only, same skip rule as run 88.
+  - `mvp_ngen_copy_ft_wl_ks sb wl ks Σ kn target md`: 3 rounds over `mvp_btab_bixk_s2`.
+  - `mvp_ngen_copy_ft_wl`, with ks := `mvp_env_consts Σ`.
+  - `mvp_bshare_bixk_wl sb wl` := `mvp_bshare_bixk_s2 (ft := mvp_ngen_copy_ft_wl ..)`, plus `mvp_bshare_bixk_wl_eq` (refl).
+  - Certificates are replayed by the existing certified `mvp_nred` through the ft hook, so this adds no soundness obligation.
+- No existing `.v` was edited, so no timing deviation is possible.
+
+### 2. Real env table [V] (d', md2 = `mvp_born_pre_env`)
+
+| probe | ks | certs | keys | copies | failing | closedb_s2 | origs/ctorsb/capb | time / RSS |
+|---|---|---|---|---|---|---|---|---|
+| P4 (run 89) | all | 104 | 40 | 44 | 38 | F | T/F/F | 1311 s / 2.6 GB |
+| Q2 (run-89 wl, ks restricted to wl consts) | wl | 43 | 35 | 39 | more (lift_typing0 not unfolded) | T | - | 319 s / 2.1 GB |
+| Q1 (run-89 wl) | all | 47 | 45 | 49 | 33 | F | T/F/F | 781 s / 2.2 GB |
+| Q3 (+is_relevant, conv_mfixpoint(_up), tCase/tUp heads) | all | 67 | 58 | 58 | 16 | F | T/F/F | 1030 s / 2.3 GB |
+| Q6 (= shipped `mvp_wl_default`, +conv_predicate) | all | 70 | 58 | 62 | 15 | F | T/F/F | 1085 s / 2.3 GB |
+| Q4n (ft nil, pre_env + walk only) | - | 0 | - | - | - | - | - | 188 s / 2.0 GB |
+
+Cost bound: about 190 s for pre_env + walk, and the rest is the generator (O(|ks| x replay)). Q6 stays under P4 in both time and memory.
+
+The 15 failing fields in Q6 (copy:field):
+- [10;3]: case_branch_info 10:9 and 25:10; pair 19:5, 23:6, 37:6, 46:6; All3_cons 30:9; All_cons 31:4, 32:5, 34:4; ctx_inst_ass 50:8.
+- [30;7]: existT 58:6, 59:7, 60:6, 61:7, with code `[30; 62; 2; 7|8; 999; 1; 63]`, i.e. copy index 62 is out of range (62 copies).
+
+All conv_* fields are fixed.
+
+### 3. Diagnosis of the remaining failures [V, from probe booleans]
+
+- **β modulo lifts (All3_cons 30, All_cons 31/32/34, pair 37/46, ctx_inst_ass 50).** The reduct has a certificate but keeps a head β-redex. `mvp_nbeta` needs syntactic equality of relevance, sort annotation, domain and codomain. The probe checks (rel, sA, A, B) gave `[T;F;F;F]` for All3/All_cons, where the annotations are lifted and the λ's are not, and `[T;T;T;F]` for pair/ctx_inst_ass, where only the codomain differs. -> D90-1.
+- **iota modulo lifts (pair 19/23).** The reduct is `tUp(tCase(tCase judgment_ ctor))`. All `mvp_niota` conditions hold except `cstr_node_type .. == tInd ci_ind puinst (pparams ++ pindices)`, which fails because the params are lifted. -> D90-1.
+- **case_branch_info 10/25.** The field type is `All2i R n l l'`. For the key, all checks of `mvp_bix_key` hold except `mvp_icontainer`, which fails because `All2i` has a nonuniform parameter `n` (`ind_npars_rec <> ind_npars`). This is the G5 (a) deferral. -> D90-2.
+- **[30;7] existT 58..61 and closedb_s2 F.** These are sigT keys nested in sigT: keys 54..57 grow the table under `mvp_bixk_step_s2`. `mvp_bixk_pass_s2` walks the env once, newest first, and steps the keys of container c only at c's position. A key born later for an already-passed container (sigT) is never stepped, so its copy (62) is never created, and the existT copies point past the end. -> D90-3.
+
+### 4. Decisions needed
+
+- **D90-1**: a certified β/iota step modulo lift/annotation conversion in `mvp_nc`: β with annotations equal up to `tUp`/lift, and iota with `cstr_node_type` compared up to lifts. This is new soundness (conversion lemmas), but no model change.
+- **D90-2**: nonuniform container params in `mvp_icontainer` (All2i), i.e. revisit G5 (a). This is a model/acceptance change: STOP item.
+- **D90-3**: a born walk iterated to a fixpoint (repeat the pass while the table grows, with a measure, no fuel), or re-stepping a passed container's new keys. This means a new walk variant plus restated born theorems (`_s3`).
+- Then: the target field 26 tUp conversion, and D89-2 (typing chain) once validity passes.
+
+### 5. Verification [V]
+
+`make -f Makefile.rocq -j 8` OK. `Print Assumptions` PA10 byte-identical (`<scratch>/r90/verify/pa.sh`, cmp against r30). No Admitted/admit/Axiom/Parameter in the new file. `ModelNestedEnvTests.v`, `NestedEnvConsistency.v` and the live gate are untouched.
+
 **RESUME HERE (run 89, 2026-11-19). D88-1 (B1) and D88-2 (a) (B2) built, additive, in two new files; real env re-measured: copies validity still F (49 -> 42 failing fields with the shipped λ-only generator, 38 with a probe-only λ-or-tUpA head filter). What is left is certificate COVERAGE (constant-headed fields need δ certificates), plus a new class [30;7] on 4 new born copies. No STOP condition was hit: no model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged. New files: `theories/NestedMvpBornStrip.v` (B1, 4.8 s) and `theories/NestedMvpBornStripC.v` (B2, 4.3 s), registered after NormGenCopy. No admits. Commits f1a6fa9e9 (B1) and b0f1b427e (B2). Next: decision D89-1 below.**
 
 ## Run 89
