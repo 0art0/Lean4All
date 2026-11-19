@@ -1,3 +1,36 @@
+**RESUME HERE (run 87, 2026-11-19). Coordinator steps 1-3 built (two new files, no admits, PA identical, gate unchanged). Measured on the real env: the born field check (ixcv + sort_u + capb) passes on every field except target field 26, and origs validity is now TRUE after the generated norm certificates. Still FALSE on the real env: copies validity, ctorsb and copy_capb. The cause is unnormalised copy fields (β-redexes created when the moved/key arguments are substituted into container predicates), and fixing it needs decision D87-1. Files: `theories/NestedMvpBornIxW.v` (4.15 s) and `theories/NestedMvpNormGen.v` (3.98 s, UNTRUSTED). `NestedMvpBornIxW.v`: D86-1 (b) born-only cap sort `mvp_cap_sort_okb_u` / `mvp_cap_sorts_okb_u` / `mvp_cap_sort_u` (adds the disjunct `mvp_upb nb_sort s`), with equality lemmas to the old definitions (`mvp_cap_sort_u_old`, `mvp_cap_sort_u_none`; old statements untouched) and soundness `mvp_cap_sort_okb_u_smaller` via `mvp_up_sound`. Born compile `mvp_copy_sort_sh_u`, `mvp_copy_body_bixk_u`, `mvp_copies_T_bixk_u`, `mvp_block_T_bixk_u_body`, `mvp_bshare_bixk_u`. Typing: `born_copy_ref_typed_u` (ctx_inst on `mvp_bixk_ixtele` -> born copy reference typed at `mvp_cap_sort_u`, via `mvp_type_iind` + `copy_target_tele`, without `copy_ref_typed_g`) and `born_copy_ref_typed_cv` (same, from `mvp_born_ixcvb` through `mvp_born_ixcvb_sound`: this connects the ixcvb ctx_inst to copy-reference typing). Field check `mvp_born_fieldb_cv` = `mvp_born_ixcv_at` (in place of `mvp_born_ixb`) && `mvp_born_sortb_u` && `mvp_born_capb_bixk`, plus `mvp_born_fields_okb_cv`, `mvp_born_allb_cv(_k)` and `mvp_born_fieldb_cv_inst`. `NestedMvpNormGen.v` (D86-2): structural, fuel-free certificate generator. Its output goes only into the certified pass. It does an environment walk over constants (unfold the head when it mentions kn), β, iota or iirr, upab, and upind/upinda. `mvp_born_pre_env rest kn md` = zeta, then `mvp_norm_block_g mvp_nfl_on` (the gate's pass) on the generated table. Next: D87-1, then the tUp conversion for target field 26 and keyb_wyl performance on keys 0..11.**
+
+## Run 87
+
+Tags: [V] = checked by Rocq this run; [I] = inferred. Probes are in `<scratch>/r87/q` (P1..P13, booleans/skeletons only, permissive universe oracle).
+
+### 1. Real env [V]
+
+| check (d', md' renamed typing) | before pre-pass | after `mvp_born_pre_env` |
+|---|---|---|
+| bixk closure (23 keys), closedb | T | T |
+| inst `mvp_inst_check_cvi` with `mvp_cv_d2` | T except target 26 (x2) | T except target 26 (x2) |
+| ufreeb, ue = block levels | F (global levels appear) | F (same) |
+| `mvp_born_sortb_u`, orc none (= old check) | F on all | - |
+| `mvp_born_sortb_u`, permissive upb | T on all (1..8 upb pairs/field) | T on all 35 distinct rows |
+| `mvp_born_capb_bixk` | T | T |
+| pre-pass: zeta / table / norm_block_g | - | Some / generated / Some |
+| origs validity | F (type_Prod 7, Lambda 8, LetIn 9, App 9) | **T** |
+| copies validity (`mvp_copies_validb_in`) | F | F (~60 fields, all "constant view with target occurrence") |
+| ctorsb / copy_capb_bsh | F | F |
+| consb, caps_okb_sh | T | T |
+
+[I] With the real oracle `mvp_orc_check`, sortb_u holds iff the printed upb pairs (e.g. `Environment.8939 <= {0, BasicAst.191, .790, .791, EnvironmentTyping.1927}`) are in the global constraints. The probe cannot compute those constraints. The same applies to ufreeb with ue = global levels.
+
+### 2. Decision needed
+
+- D87-1: the failing copy fields are β-redexes that the born compile *creates*. `mvp_copy_field_bixk` substitutes key arguments, which are lambdas (`fun Σ Γ => All_local_env_c (fun .. => target ..) Γ`, `fun Σ Γ => lift_typing0 ..`), into container predicate parameters. The norm pass only covers md, so it never sees them. Options: (a) a certified normalisation of copy fields inside the born compile (cert table per copy field, soundness via conversion in the copy typing proofs); (b) pre-normalise each container/key at table build time. Both change the born compile/model and are outside run 87's approved scope.
+- tUp conversion for target field 26 and `mvp_beta_key_okb_wyl` keys 0..11 were not started.
+
+### 3. Timings [V]
+
+Load 0.81. NestedMvpBornIxW 4.15 s, NestedMvpNormGen 3.98 s (new files); control NestedMvpCompile 12.21 s. The only existing file edited is `_RocqProject.in` (2 registration lines).
+
 **RESUME HERE (run 86, 2026-11-19). D85-2 index check built and measured; D85-1 and D83-2 need decisions (not implementable within scope). New file `theories/NestedMvpBornIxC.v` (about 175 lines, 3.79 s, no admits): `mvp_born_ixargs`, `mvp_born_ixcb` + `mvp_born_ixcb_sound` (index args against `rev (mvp_key_indices k' bc)`, syntactic), `born_copy_ref_typed_ix` / `born_copy_ref_typed_ixc` (born copy reference with general indices via `copy_ref_typed_g`), and the measured design `mvp_bixk_ixtele T k' bc := rev (nested_binders_context (mvp_bcaps T k' ++ mvp_copy_indices k' bc))` (= captures ++ indices of `mvp_copy_body_bixk`), `mvp_born_ixcvb cv ue Γ T k' bc idx` (`mvp_inst_check_cvi` over the WHOLE bixk idx + ufreeb), `mvp_born_ixcvb_sound` (any `mvp_cv_sound` oracle -> `ctx_inst (typing Σ) Γ idx (mvp_bixk_ixtele ..)`). Real env (probes in `<scratch>/r86/q`, notes `<scratch>/r86/NOTES.txt`): with cv = `mvp_cv_d2 lkt mvp_poly_inst Σ` and Γ = params ,,, caps ,,, earlier copy fields, the index instance check passes on EVERY indexed born field except `target` field 26 (2 copies: `fst (tUp context) (tUp term) x : tUp context` vs `list (tUp context_decl ..)`, needs tUp-through-delta). The ufreeb side condition fails with ue None / block levels (global source levels appear); intended ue = the global level set (Some (global_ext_levels Σt), ue_ok trivial) [I, not measurable in the probe]. Next: wire `mvp_born_ixcvb` in place of `mvp_born_ixb` in the bixk field check (the typing side for moved arguments, run 84 §1.5, consumes exactly its ctx_inst), then decisions D86-1/D86-2 below. Gate unchanged, PA identical.**
 
 ## Run 86
