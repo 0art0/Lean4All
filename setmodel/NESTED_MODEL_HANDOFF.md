@@ -1,3 +1,82 @@
+**RESUME HERE (run 84, 2026-11-19). INDICES approach: key formation built and measured; real env now FAILS ONLY on one δ-duplicate. New files `theories/NestedMvpBornIx.v` (274 lines, 3.88 s) and `theories/ModelNestedBornIxTests.v` (73 lines, 3.87 s). Born keys are now formed up to MOVED arguments: a non-recursive (target-free), varying (mentions a copy-local variable) container parameter argument becomes a fresh capture binder (= a leading index of the copy) whose type is the container parameter type at the earlier key arguments. Captures are listed in a canonical first-occurrence order. On the real renamed typing over d′ (probe E1, permissive oracle): 24 entries, 23 distinct keys, and NO key's step adds an entry (the run 83 growth 5→8→9→10 is gone). `mvp_bix_closedb` is still false only because entries 14/15 (`All`, 3 captures) have the same key and telescopes that differ in one capture type, `mfixpoint sort term` vs its δ-unfolding `list (def term)`. Decision D84-1 needed (δ-canonical capture types vs key-only dedup with a conversion side check). Next: D84-1, then the compile over the bix table (`mvp_bix_compile`: reference = `mvp_born_ref` with `mvp_bix_idx`), then the born typing obligation for moved arguments (§1.5). Gate unchanged, PA identical.**
+
+## Run 84
+
+Tags: [V] = checked by Rocq this run; [I] = inferred.
+
+### 1. Design note: born keys up to moved (index) arguments
+
+1.1 **Movable argument (decidable).** Take a born occurrence `tInd ind u args` at copy depth d, whose container c (from `mvp_bcontainer`) has n = ind_npars. A parameter argument a ∈ firstn n args MOVES iff `mvp_bix_mvb d a := no_ind_occ target a && ~~ noccur_between 0 d a`, i.e. a is non-recursive (no target, so no induction-induction) and varies (mentions a copy-local variable: an earlier field, a capture or a binder of the copy constructor). All other parameter arguments are KEY arguments:
+- closed target-free arguments;
+- every argument that mentions the target, even if it also mentions local variables. Those local variables are captured as in run 57 (e.g. the predicate of `All`).
+
+Indices of the occurrence (skipn n args) must be target-free, as before.
+
+1.2 **Key.** The key is `(mind, u, mvp_bix_args …)` over the context params ,,, captures ,,, moved:
+- a key argument becomes `lift0 #|mvs| (mvp_abstract cs d a)`;
+- the j-th moved argument becomes the de Bruijn variable of the j-th moved binder.
+
+Here cs are the captured variables of the KEPT arguments only (moved positions are replaced by a closed hole, `mvp_bix_kept`). Occurrences that differ only in moved arguments therefore have the same key. **Canonical capture order:** with ≥ 2 captures, cs is listed in first-occurrence order in the key arguments (`mvp_bix_order`, traversal `mvp_bix_fo`; variables only under tCase/tFix/tCoFix/tPrim/tEvar keep their run 57 relative order at the end). This is needed because the same `All` predicate, re-read inside the compiled convSpec0 copy, listed its captures Σ/Γ in the opposite order (probe E2 of this run, 15 → 0 new entries after the fix). Any order is a valid telescope, because a capture type never mentions another capture (`mvp_born_capty`). With ≤ 1 capture nothing changes (`mvp_bix_order_le1`).
+
+1.3 **Copy telescope.** captures? ++ moved ++ container indices, i.e.
+- `nbv_captures := bs ++ ms`, where bs are the run 57 capture binders (types from the occurrence context, `mvp_born_binders`);
+- ms are the moved binders (`mvp_bix_binders`): binder j has type `subst (rev prev) 0 (subst_instance u (decl_type param_j))` and sort `subst_instance u decl_sort`, where prev are the earlier key arguments over the earlier moved binders. So the moved binder types are determined by the KEY, not by the occurrence. The key is refused (None) if a moved binder type mentions the target;
+- `nbv_indices := mvp_copy_indices k b` (container indices), unchanged.
+
+**The copy itself is literally the run 57 copy** of the container at the key: moved binders are capture binders, and captures already are the leading indices of a copy (`nested_parameters_prepend kc`, model `tau_img j (cs ++ Is)`). **No change to the generic block, to its typing or to the model.** `born_copy_realization` reads `cs` as the captures ++ moved arguments. No new model hypothesis and no public statement change.
+
+1.4 **References.** A born field/occurrence is replaced by the copy reference with arguments `mvp_bix_idx cs mvs c args = map tRel (rev cs) ++ mvs ++ skipn n args`: the captured variables, then the moved argument TERMS, then the occurrence indices.
+
+1.5 **Born typing (`born_field_ref_typed`, index check).** `born_copy_ref_typed` (NestedMvpBornTyping.v) already takes arbitrary capture arguments, typed by `All2 (fun a nb => Σt ;;; params ,,, Ξ |- a : nb.(nb_type)) args (mvp_bcaps T k')`. The new obligation is therefore per moved argument a_j: `a_j : ms_j[prev := earlier args]`. This is the container's own parameter typing at the occurrence, i.e. the occurrence is well typed: well-typedness of `tInd ind u args` gives the spine typing of its parameters against `ind_params` instantiated, and ms_j is exactly that type with the earlier KEY arguments, which are the abstracted occurrence arguments [I]. So `born_field_ref_typed` generalises from `map tRel (rev cs)` to `map tRel (rev cs) ++ mvs` by splitting the All2 (captures as in run 57, moved by inversion of the occurrence typing).
+
+`mvp_born_ixb` (refuses indexed born containers: `is_nil b.ind_indices`) is about the CONTAINER's indices, not the moved arguments. Moved arguments are capture arguments, so `hnil : bc'.ind_indices = []` and the existing `mvp_copy_ix_wb` stay as they are for this step. The sound replacement for indexed containers (passing `skipn n args`, typed against the instantiated `ind_indices`) is the same All2 argument and can be done later; the real-env born keys have no container indices (all `mvp_born_ixb` cases on the real table are indexless [I, run 83 table names]).
+
+1.6 **Dedup/closure and termination.** The table is a list of (key, telescope). `mvp_bix_step` adds a born key only if the identical pair is absent (`mvp_badd`, unchanged). `mvp_bix_pass` is the structural run 57 walk (newest-first over the env, no fuel). `mvp_bix_closedb` = keys distinct ∧ every step adds nothing. Termination is structural, as before; CLOSURE (a property checked, not assumed) holds when the key set is finite under the step. Moving all varying non-recursive arguments makes each born key a function of (container, closed/target arguments with captures in canonical positions), so nonuniform re-application under new binders (convSpec0's Γ) lands on the same key. What can still grow is only target-mentioning arguments (refused neighbour N2 below, as intended: no induction-induction).
+
+1.7 **Superset.** `mvp_bix_key_old` [V]: with no movable argument and ≤ 1 capture, `mvp_bix_key` = run 57 `mvp_born_key` (with `[]` moved). `r84_bix_regression` [V]: on every run 56/57 test environment (Rose/Box, Rose2, ill-ordered, ListTree, W2, W4, W3) the bix table equals the run 57 table (keys, binder types and sorts).
+
+### 2. Real-env measurement (probes in `<scratch>/r84/q/`, permissive oracle, ≈ 112 s / 2.0 GB each) [V]
+
+| probe | result |
+|---|---|
+| D3 (run 57 table) | "target" keys: 5 args [closed; closed; target; Σ local; Γ local]; case_* 12 args, 9 local target-free; mixed (target ∧ local) only in All/All2/ctx_inst/All_def_*/All_local_env |
+| E1a (bix, before order fix) | 24 entries, 23 keys, step of "target" adds 5 (All×4, All2) |
+| E2 | the 5 new entries = existing All/All2 predicates with captures Σ/Γ in reversed order |
+| E1b (bix + canonical order) | 24 entries, 23 distinct keys, **every step stable**; closedb false only by the duplicate key |
+| E3/E5 | duplicate = entries 14/15 (`All`, 3 captures): binder 2 type `list (def term)` vs `mfixpoint sort term` (δ), others identical |
+
+Run 83 → run 84: 33 entries / 25 keys / growing → 24 entries / 23 keys / step-stable.
+
+### 3. Built [V]
+- `theories/NestedMvpBornIx.v`: `mvp_bix_mvb`, `mvp_bix_hole`, `mvp_bix_kept`, `mvp_bix_args`, `mvp_bix_binders`, `mvp_bix_fo`, `mvp_bix_order`, `mvp_bix_order_le1`, `mvp_bix_key`, `mvp_bix_key_old`, `mvp_bix_idx`, `mvp_bix_norm(s)`, `mvp_bix_field`, `mvp_bix_at`, `mvp_bix_fields`, `mvp_bix_step`, `mvp_bix_pass`, `mvp_btab_bix`, `mvp_bix_closedb`.
+- `theories/ModelNestedBornIxTests.v`: `r84_bix_nonuniform`:
+  - nonuniform `N A n := c : A -> N A (S n) -> N A n` under `Tree := node (n : nat) (N Tree n)`: run 57 gives 2 entries, not closed; bix gives 1 entry, closed;
+  - refused neighbour `N2 A B := c : B -> N2 A (B -> A) -> N2 A B`: the varying argument mentions the target, so it stays a key argument; 2 entries, not closed, in both;
+  
+  and `r84_bix_regression`.
+- Not built: compile over the bix table, typing, gate. No gate change.
+
+### 4. Timings (uptime load ≈ 1.9–2.4) [V]
+NestedMvpCompile (control) 12.35 s; NestedMvpBornIx 3.88 s; ModelNestedBornIxTests 3.87 s. No existing file edited except `_RocqProject.in` (+2 lines).
+
+### 5. Verification [V]
+No Admitted/admit/Axiom/fuel/Parameter in the new files. `r84/verify/pa.sh`: `cmp PA10.out r30/verify/PA10.out` identical.
+
+### 6. Decisions needed
+- **D84-1 (δ-duplicate).** Same key, capture types equal up to δ. Options:
+  - (a) canonical capture types: δβ-normalise capture binder types with a reduction already proved sound for conversion before storing;
+  - (b) dedup by KEY only (first telescope wins) plus a decidable side check that the occurrence's capture types are convertible to the table's, used through type_Conv in `born_copy_ref_typed`'s All2.
+  
+  Recommendation: (b) with a syntactic-after-δ-unfolding check (small, local to the reference typing). Option (a) touches every capture type.
+- D84-2: container indices (`mvp_born_ixb` generalisation). Postpone, since the real table does not need it [I].
+
+### 7. Resume point
+1. D84-1;
+2. `mvp_bix_compile` (copy bodies over the bix table, references with `mvp_bix_idx`) plus the run 57/59 downstream checks on the bix table (born_allb, ctorsb, copies_validb, copy_capb, origs_validb) measured on the real env;
+3. born typing for moved arguments (§1.5).
+
+Estimate: 2–3 runs to a closed, checked real table; the run 82 norm-pass rows (fields_okb/order_capb) remain separate.
+
 **RESUME HERE (run 83, 2026-11-19). Option (e) first layer BUILT, real env FAILS the born closure. New file `theories/ModelNestedKKBorn.v` (175 lines, 6.05 s): Σ″ = (kn, ρ md) :: (tg, born d′ kn tg (ρ md)) :: d′ (`mvp_kk_born_top`), the born step with the plain mutual model kept (`mvp_kkb_step`, via `nested_target_step_born_env` + `G.realized_cons_block`), the weakening of the re-checked top over tg (`mvp_kkb_top_wf`), and the composed layer `mvp_kkb_env_model` (wf(mvp_true_pc) Σ″ × ∑ g, realized ((tg, mt) :: d′) g × iblock_shape). On the real env the born compile of the renamed typing over d′ does NOT close: `mvp_born_closedb` is FALSE (33 table entries, only 25 distinct keys; and six keys on the compiled convSpec0 block "target" are never opened, and opening one adds 19 entries whose capture telescopes grow 5 → 8 → 9 …). This is the capture growth of keys 9/10 (a container under capturing binders), which is out of scope. So `mvp_born_okb_bsh` is false and so are fields/order/deps. PA byte-identical; no existing `.v` edited (only `_RocqProject.in`); gate unchanged.**
 
 ## Run 83

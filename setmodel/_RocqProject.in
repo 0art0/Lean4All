@@ -420,6 +420,8 @@ theories/NestedMvpNormPassOn.v
 theories/ModelNestedZetaBlock.v
 theories/ModelNestedBornStep.v
 theories/ModelNestedKKBorn.v
+theories/NestedMvpBornIx.v
+theories/ModelNestedBornIxTests.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
