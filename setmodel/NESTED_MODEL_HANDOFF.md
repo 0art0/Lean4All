@@ -1,3 +1,52 @@
+**RESUME HERE (run 98, 2026-11-20).** One new file, registered after NestedMvpBornLevelsSrc.v (`_RocqProject.in`): `theories/NestedMvpBornPre.v`. No existing .v was edited, so there is no timing deviation. PA is byte-identical to r30 (`cmp`), the live gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Three probes were run, all with prop_checker_flags under orc_all/fas: R1 (timed out), R2 and R3.
+
+### 1. Built
+- **D97-1 (a): NOT built. It hit the STOP condition.**
+  - Field part (keys 26–30): `nested_field_view` (NestedMutualSyntax.v) has only nfv_constant/recursive/container/product. A lifted target reference `tUp cap σ (tInd target ..)` is not expressible:
+    - nfv_constant requires `nested_retained`, which forbids target occurrences;
+    - there is no lift constructor.
+  - A new constructor would mean editing NestedMutualSyntax.v and every match on the view: Compile, CtorTyping, Share, Born*, Strip*, and the model interpretations ModelNestedTauSource*/ModelNestedMvpCorr. Those are transitively imported by NestedEnvConsistency.v through ModelNestedEnv.
+  - A parallel view type plus declaration block would mean redoing the whole copy-typing chain.
+  - Arg part (6/7/55–57): key args come from `mvp_arg_k`/`mvp_arg_c` (NestedMvpCompile.v), which keep the source `tUp s0 s1`. Two problems:
+    - the copy sort `mvp_cap_sort_u (bcaps T k') ..` depends on table captures computed AFTER the keys (`mvp_occurrence_k`, NestedMvpShare.v), so inserting `tUp cs s0` at arg-compile time is circular;
+    - that compiler feeds the live gate.
+  - type_Up needs an exact inner sort, so no checker-only arm is sound.
+- **D97-2: built, `NestedMvpBornPre.v`.**
+  - Section Pre takes univs, retro, rest, kn, md0 (= md', the renamed kept top), md (= md2) and
+    `wft : wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((kn, InductiveDecl md0) :: rest) retro)`,
+    `hpre : mvp_born_pre_env rest kn md0 = Some md`.
+  - Lemmas:
+    - `mvp_born_pre_univ`;
+    - `mvp_born_pre_oi`: on_inductive of md2 at mvp_triv_pc, via `mvp_zeta_on_inductive` then `mvp_norm_g_on_inductive` with the arities equality;
+    - `mvp_born_pre_levels_global`: `mvp_tab_levels_s rest md0 md T ⊆ global_levels univs`;
+    - `mvp_born_pre_ue_ok`: the `mvp_ue_ok (Some Ls)` obligation that okb_n3s's copy_capb_n3_l/consb_l consumers need.
+  - **What remains:** `mvp_zeta_on_inductive` is stated at the DEFAULT criterion (its typing lemmas use `comparison_positivity_stable`). So `wft` is needed at pcuic_positivity_criterion for the renamed top over the mutualized rest d'. `mvp_kk_env_model` gives it only at mvp_true_pc, which does not transfer down.
+    - Options: a pc-generic zeta lemma (generalise Section ZetaOnInd over {pc}{pst}), or a pcuic-criterion KK-top statement.
+    - No theory consumes `mvp_born_okb_n3*` yet; only probes compose pre_env with the born checks.
+- Restrictions: none new. All are boolean and decidable; okb_n3s is unchanged from run 97.
+
+### 2. Real env (prop_checker_flags, orc_all/fas; scripts and outputs in S/r98/q)
+| probe | content | time | result |
+|---|---|---|---|
+| R1 | #T, #keys, Ls\L, 616∈Ls, allb_n3e_k@Ls, consb_l@Ls, closedb_n2/ctorsb_n3/keyb_n3 | >3600 s | **timeout, no data** |
+| R2 | per entry container_capb_n3_l@Ls and atl4@Ls (n4), plus copies_recb_sh/caps_closedb_k/copies_validb_bsh/origs_validb_bsh | 1477 s, 3.2 GB | 78 entries; cap_n3_l F on 67: 6,7,9,10,13–59,62–77; the same 67 F under n4 too; **n4 gains 0**; the four remaining copy/orig conjuncts all T |
+| R3 | #T, #keys, Ls\L, 616∈Ls, allb_n3e_k@Ls | 1474 s, 3.6 GB | Ls\L = **[]**, 616∈Ls = **false**; allb_n3e fails **7 keys [15;18;39;62;63;69;71]** (run 96 n3a@L: 15 keys) |
+- Passing container entries: 0,1,2,3,4,5,8,11,12,60,61. Entries 0 and 2 are new compared with run 96 (sprop flags: 69 F, 0/2 failing), which confirms the run 97 Box/sProp artifact reading.
+- `copy_capb_n3_l Ls` = F (67 entries), allb_n3e = F, so **okb_n3s = F**. consb_l, closedb_n2, ctorsb_n3 and keyb_n3 were not measured (R1 timeout); copies_validb_bsh and origs_validb_bsh are T.
+- **D97-2's level extension is empty in the real env.** md' contributes no level outside L, and 616 is not in Ls. So 616 is not a level of the source block md' either. Inferred: it comes only from the key instance (All3 key 26), and the lift chain of entry 41 still cannot be closed by any md0 choice. Adding key-instance levels is circular (run 97).
+- Keys dropped from the allb failure list compared with run 96: 26/27/28/30 (sortb) pass only because orc_all accepts every `mvp_upb` (the D97-1 strict gap is still there under a sound oracle), and 64–67 pass because of prop flags. The 7 remaining failures are the inst_check failures of run 94 Q17 (15/18 f26, 39 f4, 62/63 f1, 69/71 f0).
+
+### 3. Verified vs inferred
+- Verified: the R2/R3 numbers above; the D97-2 lemmas (compiled); PA cmp; the D97-1 blockers (code read: view type, arg compile order).
+- Inferred: 616 originates only in the key instance; keys 26–30 would fail under a sound oracle (as measured in run 97 Q1).
+
+### 4. Decisions needed
+- **D98-1 (D97-1).** (a) is infeasible within the rules. It needs either a new `nested_field_view` constructor (a public-chain change through ModelNestedEnv) or a two-pass compile (keys, then captures, then re-compile args with `tUp cs s0`), which changes the gate's compiler. Choose: (a') authorise a view extension or a two-pass compile; (b) take the copy sort as the declared template sort; (c) accept the refusal of 26–30/6/7/55–57.
+- **D98-2.** To consume NestedMvpBornPre: generalise `mvp_zeta_on_inductive` over the criterion (an edit to NestedMvpZetaTyping.v, needs a timing check) or provide the KK top at the pcuic criterion.
+- **D98-3.** The entry 41 / 616 level is not recoverable from md0. Refuse it, or add an oracle-certified key-instance level set (a new hypothesis, so it needs a decision).
+- The bulk of copy_capb failures (67 entries) dominates okb_n3s. A diagnosis probe for the per-entry cause at prop flags is the next measurement. One probe of the full okb takes more than 3600 s, so split by conjunct (allb ≈ 1470 s, cap ≈ 1480 s).
+- Open: D96-1; refuse 72–77.
+
 **RESUME HERE (run 97, 2026-11-20).** Two new files, registered after NestedMvpArgUp.v: `theories/NestedMvpBornSortEq.v` and `theories/NestedMvpBornLevelsSrc.v`. No existing .v was edited. PA is byte-identical, the gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Two probes were run: Q1 (diagnostic, finished) and Q2 (combined re-measure, **timed out at 3600 s, so no result**).
 
 ### 1. Built

@@ -444,6 +444,7 @@ theories/NestedMvpBornIxAll.v
 theories/NestedMvpArgUp.v
 theories/NestedMvpBornSortEq.v
 theories/NestedMvpBornLevelsSrc.v
+theories/NestedMvpBornPre.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
