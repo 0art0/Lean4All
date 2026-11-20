@@ -1,3 +1,67 @@
+**RESUME HERE (run 95, 2026-11-20). Two new files, `theories/NestedMvpBornLevels.v` (table-wide level set, D94-1) and `theories/NestedMvpBornIxAll.v` (whole-syntax universe test for the born index check), registered after NestedMvpBornChecksN3.v. No existing .v edited, PA identical, gate unchanged, no admits/axioms/fuel/new hypotheses. Main finding: the table level set alone changes nothing in allb_n3. Every remaining universe failure there is structural, i.e. tApp/tUp/λ/tCase refused by `mvp_levels_okb`, with no level outside the set. The new whole-syntax test removes that cause; it is proved sound but not yet re-measured on the real env, and no consumer reads it yet.**
+
+### 1. Built
+- `NestedMvpBornLevels.v` (D94-1):
+  - The table set:
+    - `mvp_tab_levels D md T` is the union of `mvp_levels md cmd` over the containers of `mvp_bkeys T`.
+    - Lemmas: `mvp_levels_sub_tab(_l)`, `mvp_tab_levels_l_sub`.
+    - `mvp_tab_levels_global` (tab ⊆ global_levels Σ0.(universes), through `mvp_key_levels`).
+    - `mvp_tab_ue_ok`: `mvp_ue_ok (Some tab) (global_ext_levels Σ)`, which is the `hue` obligation of `mvp_born_ixcvb_sound`/`mvp_ufreeb_wf`. Proved; nothing remains open for this obligation.
+  - Monotonicity: `mvp_univ_okb_mono`, `mvp_sort_okb_mono`, `mvp_levels_okb_mono`, `mvp_ufreeb_mono_set`, `mvp_ufreeb_tab_of_key`.
+  - Consistency conjunct:
+    - `mvp_born_consb_t` (consb at the table set).
+    - `mvp_born_consb_t_of_old` (the old consb implies the new one).
+    - `mvp_born_consb_t_in`.
+    - `mvp_born_consb_t_consistent` (born-only key ⇒ `consistent_instance_ext`, the analogue of the born branch of `mvp_bshare_key_consistent`).
+  - n3 checks at a given set L, computed once per table: `mvp_container_capb_n3_l` (None first, then Some L) with its `_ue` lemma, `mvp_copy_capb_n3_l`/`_t`, `mvp_born_allb_n3_t`, `mvp_born_okb_n3_t`.
+  - Whole-syntax universe test:
+    - `mvp_on_universes_mono` (fu-monotonicity of `on_universes`), with `mvp_on_sortb_mono` and `mvp_test_primu_mono`.
+    - `mvp_levels_all L t := on_universes (mvp_univ_okb L) closedu t` with `mvp_levels_all_wf` (⇒ `wf_universes` when L ⊆ global) and `mvp_levels_okb_all` (the old test implies the new one).
+    - `mvp_ufreeb_all ue` with `mvp_ufreeb_all_of` and `mvp_ufreeb_all_wf`.
+- `NestedMvpBornIxAll.v`:
+  - `mvp_born_ixcvb_a`: `mvp_born_ixcvb` with `mvp_ufreeb_all`. Lemmas: `_of` (old ⇒ new) and `mvp_born_ixcvb_a_sound`, which has exactly the statement and hypotheses of `mvp_born_ixcvb_sound`.
+  - n3 field chain over it: `mvp_born_fieldb_n3a`, `mvp_born_fields_okb_n3a`, `mvp_born_allb_n3a(_k)`. Lemmas: `_inst`/`_nth` (analogues of the n3 ones) and `_of` (old ⇒ new, at every level).
+  - `mvp_born_okb_n3a`: `okb_n3_t` with the new field check, plus `mvp_born_okb_n3a_of`.
+- Compile times (alone): Levels about 7.4 s, IxAll about 4 s. Build rc 0. PA10.out is cmp-identical to r30.
+
+### 2. Real env (probes in scratchpad r95/q, each about 1400 s / 2.7-2.8 GB, b-build dominated)
+| check | per-key set (run 94) | table set (run 95) |
+|---|---|---|
+| `LevelSet.cardinal tab` | - | 84 |
+| born-only keys failing consb | 16 (23-25,34,36-38,41-43,46,47,58-61) | **1 (key 41)** |
+| allb_n3 keys 6..39 (P2) | F [9;10;14..21;23;26..34;36..39] | identical |
+| allb_n3 keys 40+ (P3) | F [40..43;46;47;49..52;55..57;62..67;69;71] | identical |
+| container_capb_n3 failures | 71/78 args F at None | 69/78 F at L (pass: 1,3,4,5,8,11,12,60,61) |
+| `mvp_cap_tel_wb (Some L)` | binder_annot (tUp name) F at None | **passes on all 78** (P7) |
+| copies_recb_sh, caps_closedb_k | T | T |
+- P4 (allb diagnosis at L on keys 9-11, 15, 40, 41): 56 failing fields, all with sortb T and capb T, and only `ixcv` F. inst_check is T except 15 conv_iota_irrel field 26. All 108 offending idx/Δ terms have an EMPTY level difference with L. They fail only because `mvp_levels_okb`/`mvp_univ_free` refuse tApp/tUp/tLambda/tCase/... (`list (tUp (def ..))`, `binder_annot (tUp name)`, `predicate (tUp term)`, `prim_val (tUp term)`, ...). Inferred, not measured: `mvp_born_allb_n3a` at the table set removes all of these failures, leaving the inst_check failures (run 94 Q17: 15/18 f26, 39 All2_cons f4, 62/63 existT f1, 69/71 pair f0).
+
+### 3. D94-2 (arg classifier), diagnosis (P5, P7), no new arm built
+- binder_annot capture: solved at Some L by the existing `mvp_cap_tel_wb` (P7). No arm needed.
+- λ args `fun t => target i [rels]` (entries 1, 3, 8, 11): the r11 path compares against the uninstantiated dependent parameter type `Π(tRel 0).Sort`. Against `subst1 a0` the existing lamccopyref/arg_capb_mt arms pass on 1 and 3, and `mvp_dargs_capb_mt (Some L)` is TRUE on 1, 3, 8, 11. Already covered by the dargs path. No arm needed.
+- `tUp(tUp(target 0 ..))` (entries 0, 2, 4, 7): `mvp_upc (Some L)` strips them fine. The stripped term references an ORIGINAL body (index 0 < #md bodies), so `ccopyref` (copy refs only) refuses it; its other conjuncts (mind, instance, pars equation, sort) are true. Needed arm: `mvp_upc_wb` composed with the original-body reference arm (r9 style), plus its typing lemma (the sort-lift of the orig-ref typing, as for upcopy). This is general and needs no model change, but it is not built.
+- `tUp(target 2|4 ..)` (entries 6, 7, arg 2): a copy reference whose pars equation and sort test fail (#pars 7/8 vs 2 params + 5/6 caps; copy indices 5/6). The copy carries indices passed as extra pars. Not yet understood; may need the n3 index layout (`mvp_copy_indices`) in ccopyref. **Possible model-side question; STOPPED.**
+- `tUp(tUp unit)`, `Box (and True True)` (entries 0, 6): closed lifted/boxed types; would need upc ∘ closed-arg arm. tUpA args (entries 16, 22, 53): no arm exists (R3).
+- λ args with a tUp domain (26, 29, 39, 44): `mvp_ufreeb` F / `ufreeb_all` T, and the plain `mvp_check` cannot type tUp (needs the check_app/up checker).
+
+### 4. D94-3 (lead), diagnosis only (P6)
+- Key 9 (case_side_conditions ctor case_side_info): gb=3, g=12. Part 1 OK, index_freeb T. Fields 4, 5, 6, 8, 9, 10, 11 are non-born dependent Prop side conditions after the first born field (All2 over `pcontext (tUp ..)`, `is_true (is_allowed_ind_elimination ..)`, `eq` on relevance_of_family/isCoFinite/eta_record/pindices/psort). `mvp_copy_late_fieldb`/`late_field1b` accept none of them.
+- Keys 15/18 (conv, 21 ctors, index_freeb F):
+  - Part 1 fails: β (nested-recursive) fields after gb on 13 ctors. Examples: Case [23;24;30], beta [13..16], zeta [8;9], iota_rel [22;25], iota_irrel [19;22], quot_lift [28;29], quot_ind [26;27], η_fun [8..10], up_Prod [7], up_dom [7;8], upA_beta [15;16;18;19], Construct_irr [21;22].
+  - `lead_ctorb_at_g` is F on iota_irrel, quot_lift and quot_ind.
+  - Part 3: many late Prop fields are not accepted (relation params applied to universes, cmp_universe_instance, wf_sort/eq_sort/leq_sort, declared_constant, wf_fixpoint, primitive_invariants, eq on nth_error/length).
+- So the lead check would need (a) β-fields interleaved after the first born field and (b) a general late-field class: any non-born field with no_ind_occ whose type is typed in the copy context. Both are layout questions for the model's lead ordering, so they are a decision.
+
+### 5. Decisions needed
+- D95-1: move the consumers of `mvp_born_fieldb_n3_inst` (typing chain) to `mvp_born_fieldb_n3a_inst` / `mvp_born_ixcvb_a_sound`, and switch the gate route to `mvp_born_okb_n3a`. The statements match, so this should be mechanical. The first step is to re-measure allb_n3a at the table set (one probe).
+- D95-2: build the upc ∘ orig-ref arm and the upc ∘ closed arm (general). Investigate the copy-ref pars/sort mismatch on entries 6/7 (possible n3 index layout issue) before building anything there.
+- D95-3: the lead layout (β after born and the late-field class), per §4.
+- Key 41 consb: its instance has a level outside every container set. Check whether this is a real failure or needs the global set.
+
+### 6. Verified vs inferred
+- Verified: everything in §1 (Qed, build), every table entry in §2, and the P4/P5/P6/P7 diagnostics.
+- Inferred: that allb_n3a clears the 56 structural failures (P4 shows an empty level diff and the new test accepts the whole syntax, but there was no end-to-end run), and the arm designs in §3.
+
 **RESUME HERE (run 94, 2026-11-20). Built the n3 lead/reduct/container/key/field checks in one new file, `theories/NestedMvpBornChecksN3.v` (registered after NormGen3; 5.5 s compile). No existing .v edited, PA identical, gate unchanged, no admits/fuel/new hypotheses. Real env (route n3): the reduct side of `born_ctorsb` is now TRUE everywhere, and the n3 rec-field check is TRUE on all container entries. Still false: lead (4 keys), container args (71 entries, arg-classifier gap), born-field ixcv / consb (universe level set), keyb s2/order (14 keys). None of these is n3-specific. No fix applied: each one needs a design decision (§3).**
 
 ### 1. Built (`theories/NestedMvpBornChecksN3.v`, new)
