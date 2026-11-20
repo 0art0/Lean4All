@@ -464,6 +464,7 @@ python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py 
 
 python3 ../tools/lean-template-import/tests/test_reducibility_hints.py ./checker.exe || fail "Lean reducibility hint tests"
 python3 ../tools/lean-template-import/tests/test_projection_order.py ./checker.exe || fail "projection scheduling tests"
+python3 ../tools/lean-template-import/tests/test_nat_linear_scheduling.py ./checker.exe || fail "Nat-linear scheduling tests"
 
 python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./checker.exe || fail "checked numeral wrapper tests"
 python3 ../tools/lean-template-import/tests/test_computed_scalars.py ./checker.exe || fail "computed scalar operand tests"

@@ -2761,3 +2761,59 @@ sources were byte-identical across that rebase. The full original CSLib replay
 is restarted without skips or compatibility assumptions, with a 12 GiB hard
 address-space limit, proactive 10 GiB RSS stop, 600 seconds per declaration and
 an independent memory/supervisor watchdog.
+
+### Do not schedule computed producers as getters (2026-11-20)
+
+The original full replay exposed a regression at
+`Nat.Internal.Linear.Expr.denote_toPoly_go`: previous runs checked it in about
+0.12 seconds, while the nested-oracle replay reached the 600-second deadline.
+A genuine 477 KiB dependency export reproduces it. In same-runtime controls,
+disabling the extra oracle, abbreviation priority, arithmetic proposals or tiny
+arithmetic scheduling does not resolve it; disabling matching-head projection
+argument deferral does. The profile shows reference reduction through Nat.beq,
+not expensive arithmetic context validation.
+
+The captured deferred head is `Nat.mul`. Its body calls `Nat.brecOn`, whose
+implementation projects a computed recursion result. The one-alias projection
+observer incorrectly classifies this as a dictionary getter and suppresses
+ordinary argument congruence. The direct projection observer now accepts only projections of
+supplied variables or their projection paths. It does not strip producer-binding
+lets; case-encoded getters must scrutinize such a supplied source and return an
+actual constructor-bound field rather than an outer parameter. This is only a
+scheduling observation: original bodies, irreducibility protection, successful
+probe checks and ordinary fallback remain unchanged. Core soundness, progress
+and argument-readiness proofs compile with the existing assumptions.
+
+Pure certificates cover computed/let-bound producers, their aliases, preserved
+nested getters and constructor versus outer branch variables. A genuine Lean
+fixture includes the original Nat theorem and all of its dependency proofs;
+whole and incremental checks, raw replay and forged-proof rejection pass. The
+complete fixture is now part of the normal pipeline regression suite.
+
+The copied-runtime control checks the original Nat body in 0.109390 seconds and
+retains the polynomial body improvement (23.159149 seconds). These isolated body
+measurements import canonical dependency views rather than replaying their
+proofs. Native diagnostics use 4 GiB address space, a proactive 3 GiB RSS stop,
+an 8 GiB host reserve and disabled core dumps. Final integrated timings and
+pipeline validation are tracked in
+`/home/rocq4lean/cslib-nat-linear-regression-20261120`.
+
+The normal production library confirms 0.096981 seconds for the original Nat
+body and 23.270254 seconds for the polynomial body, with original dependency
+views and no linking adapters. The restarted full original CSLib run accepts
+`Nat.Internal.Linear.Expr.denote_toPoly_go@0` in 0.131509 seconds at the same
+checked prefix (3,235 before, 3,236 after) where the previous run timed out.
+It continues without skips or compatibility assumptions, with 12 GiB address
+space, an independent 10 GiB RSS watchdog and a 600-second declaration limit.
+
+The complete normal pipeline all-plus-test target exits zero. The main suite
+reports zero failures, including the new original-proof Nat regression, pure
+projection certificates, computed-scalar and tiny-operation forgery controls,
+Unicode, division/bitwise/GCD and open worker equations. Post-suite checks pass
+425 streaming comparisons with exact verdict/diagnostic/output equality,
+71 incremental Lean and 119 incremental Rocq cases with accepted raw replay,
+universes 13/65/128 and the genuine mutual telescope, and 182 verdict-only cases
+with matching diagnostics/progress, requested output and raw replay. Full logs,
+source/binary hashes and original-context timing events are archived in the
+evidence directory above. No full CSLib acceptance is claimed while its guarded
+original replay remains running.

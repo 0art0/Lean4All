@@ -40,17 +40,31 @@ Fixpoint projected_context (inside : delta_context) : bool :=
  | dc_hole => false
  end.
 
-Definition field_branch (branch : branch term) : bool :=
- match branch.(bbody) with tRel _ => true | _ => false end.
+(** A getter reads a supplied record (possibly through other projections),
+    rather than computing a producer and projecting its result. In particular,
+    the projection in a course-of-values recursor is not a dictionary getter. *)
+Fixpoint projection_source (source : term) : bool :=
+ match source with
+ | tRel _ => true
+ | tProj _ source | tCast source _ _ => projection_source source
+ | _ => false
+ end.
 
-(** Primitive projections and their case-encoded transparent wrappers should
-    expose their source before argument congruence computes discarded fields. *)
+Definition field_branch (branch : branch term) : bool :=
+ match branch.(bbody) with
+ | tRel index => Nat.ltb index (List.length branch.(bcontext))
+ | _ => false
+ end.
+
+(** Only expose genuine argument getters before argument congruence. A let-bound
+    source may itself be a computed producer, so it retains ordinary scheduling. *)
 Fixpoint projection_wrapper (body : term) : bool :=
  match body with
- | tLambda _ _ body | tLetIn _ _ _ body | tCast body _ _ => projection_wrapper body
+ | tLambda _ _ body | tCast body _ _ => projection_wrapper body
  | tApp function _ => projection_wrapper function
- | tProj _ _ => true
- | tCase _ _ _ branches =>
+ | tProj _ source => projection_source source
+ | tCase _ _ source branches =>
+     projection_source source &&
      match branches with [] => false | _ => forallb field_branch branches end
  | _ => false
  end.

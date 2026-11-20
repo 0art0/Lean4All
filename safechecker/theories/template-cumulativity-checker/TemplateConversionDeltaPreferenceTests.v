@@ -103,3 +103,35 @@ Example mutual_aliases_do_not_claim_a_direction :
    (dp_name "right",dp_decl (dp_const "left") 99)]
   template_exact_universes (dp_const "left") (dp_const "right") = None.
 Proof. vm_compute. reflexivity. Qed.
+
+
+Definition dp_computed_projection := tLambda dp_binder dp_sort
+ (tProj dp_projection (tApp (dp_const "producer") [tRel 0])).
+Definition dp_let_projection := tLambda dp_binder dp_sort
+ (tLetIn dp_binder (tApp (dp_const "producer") [tRel 0]) dp_sort
+   (tProj dp_projection (tRel 0))).
+Example computed_producer_is_not_an_argument_getter :
+ TemplateDeltaPreference.projection_wrapper dp_computed_projection = false.
+Proof. vm_compute. reflexivity. Qed.
+Example let_bound_producer_is_not_an_argument_getter :
+ TemplateDeltaPreference.projection_wrapper dp_let_projection = false.
+Proof. vm_compute. reflexivity. Qed.
+Example nested_argument_projections_remain_getters :
+ TemplateDeltaPreference.projection_wrapper
+  (tLambda dp_binder dp_sort (tProj dp_projection (tProj dp_projection (tRel 0)))) = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition dp_producer_aliases :=
+ [(dp_name "multiply",dp_decl (tLambda dp_binder dp_sort
+    (tApp (dp_const "recurse") [tRel 0])) 1);
+  (dp_name "recurse",dp_decl dp_computed_projection 1)].
+Example alias_of_a_projected_computation_keeps_argument_congruence :
+ TemplateDeltaPreference.before_arguments dp_producer_aliases template_exact_universes
+  (tApp (dp_const "multiply") [dp_sort])
+  (tApp (dp_const "multiply") [dp_sort]) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example outer_case_parameter_is_not_a_constructor_field :
+ TemplateDeltaPreference.field_branch {| bcontext := []; bbody := tRel 0 |} = false.
+Proof. reflexivity. Qed.
+Example constructor_field_remains_a_field_branch :
+ TemplateDeltaPreference.field_branch {| bcontext := [dp_binder]; bbody := tRel 0 |} = true.
+Proof. reflexivity. Qed.
