@@ -1,3 +1,79 @@
+**RESUME HERE (run 96, 2026-11-20). One new file, `theories/NestedMvpArgUp.v`, registered after NestedMvpBornIxAll.v. No existing .v was edited. PA is identical, the gate is unchanged, and there are no admits, axioms, fuel or new hypotheses. Two real-env probes were run (P1 and P3; the third was not used).**
+
+**Main findings.**
+- `mvp_born_allb_n3a` at the table set now fails on only 15 keys. In run 95 it failed on 39 keys, with allb_n3. The run 95 structural ufree failures are gone, as predicted.
+- The new lift-stripping arm is sound but gains nothing at the argument level on the real env. P3 shows why: every lifted arg either strips to something the inner classifier still refuses, or fails before stripping.
+
+### 1. Built
+- `NestedMvpArgUp.v` (D95-2 (a)+(b) as one GENERAL arm, no per-key logic):
+  - Checks (`Section ChecksN4`, context ue D target md mt):
+    - `mvp_upg_arg_mb caps ui a p := mvp_upc_wb ue (mvp_arg_capb_mt ue D target md mt caps ui) ui a p`. This strips a tUp chain (`mvp_upc`, sorts checked by `mvp_upb`/`mvp_ue_sortb`). It then runs the WHOLE existing classifier on the stripped term, at `vass _ _ (tSort s0)` with s0 closed. That covers original-body refs (cdirect/idirect/direct), closed args and copy refs alike.
+    - `mvp_arg_capb_n4 := mvp_arg_capb_mt || mvp_upg_arg_mb`.
+    - `mvp_args_r11_capb_n4`, `mvp_dargs_go_n4`, `mvp_dargs_capb_n4`, `mvp_args_capb_n4`.
+  - Lemmas:
+    - `mvp_args_capb_n4_of` (old implies new);
+    - `mvp_args_capb_n4_telescope`;
+    - `mvp_upg_arg_mb_inv`.
+  - Soundness (`Section SoundN4`, a replica of the Env+Copy contexts with `hargs4 : mvp_args_capb_n4 .. = true` in place of `hargs`):
+    - `copy_arg_tgt_mt_n4`: `copy_arg_tgt_g` instantiated at a parameter-free twin `cmd'` (ind_params := []) and `k' := (k.1, [])`. Its hargs then reduces to the caps telescope, so the inner arms are usable without the mt args hypothesis.
+    - `copy_arg_tgt_upg`: the new arm, via `copy_upc_typed` plus the inner arms at `tSort s0`.
+    - `copy_arg_tgt_n4_g`, `copy_dsubslet_n4`.
+    - `copy_subslet_tgt_n4 : subslet Σt (md.params ,,, Γc) (rev k.2) cmd.params@[ui]`. This is the n4 analogue of `copy_subslet_tgt`.
+  - Print Assumptions: only the primitive-type axioms.
+  - Restriction: decidable (boolean); documented here.
+- Not built: (c) tUpA arms. No existing arm types the inner (open) function of a `tUpA`, so a sound arm needs new typing lemmas. Not started.
+- Not wired end to end (DECISION D96-1): Section Copy of NestedMvpCtorTyping.v takes `hargs : mvp_args_capb_mt .. = true`, and downstream lemmas (ncc_typed, ...) consume it. `copy_subslet_tgt_n4` gives the subslet, but `copy_caps_ok` and the rest of Section Copy still need hargs. There are two options:
+  - (i) generalize Section Copy's hargs to n4 (statement edit of existing lemmas);
+  - (ii) add the arm inside `mvp_arg_capb_mt` (this changes the gate semantics and the `_orb` lemma).
+  Neither was done. The probe container check `atl4` (atl_n3 with args_n4) exists only in the probe P3.
+
+### 2. Real env (verified = measured by probe; inferred = by reading output/code)
+- P1 (1476 s, 3.2 GB; S/r96/q/P1.out). Measured at the table set L (84 levels):
+  - `mvp_bixk_closedb_n2` = T.
+  - `mvp_born_consb_t` = F, failing only key 41 (as in run 95).
+  - `mvp_born_allb_n3a_k` fails on 15 keys: [15;18;26;27;28;30;39;62;63;64;65;66;67;69;71].
+- Field breakdown for those 15 keys; flags are (ixcv, sortb, capb) (verified):
+  - 15/18 conv_iota_irrel q26: ixcv F, inst_check F, ufree fine. Real instance mismatch, the run 95 expected one.
+  - 26 All3_cons q6, and 27/28/30 All_cons q2: ixcv T, cap T, **sortb_n3 F**. This is a new class: the sort test, not the index test.
+  - 39 All2_cons q4: inst_check F, and one idx term `prod (tUp (Box ..)) ..` fails ufreeb_all.
+  - 62/63 existT q1: inst_check F, and idx `Box (and ..)` fails ufreeb_all.
+  - 64-67 existT q1: inst_check T but idx `Box (and ..)` fails ufreeb_all. That alone makes ixcv F. Inferred: Box's instance has a level outside L, or it is not closedu.
+  - 69/71 pair q0: inst_check F (the run 95 expected one).
+- P3 (1602 s; S/r96/q/P3.out, S/r96/q/P3.res).
+  - Measured:
+    - `mvp_copy_capb_n3_t` = F.
+    - Over all 78 table entries, `container_capb_n3_l || atl4 None || atl4 (Some L)` = F.
+    - Failing entries: 0,2,6,7,9,10,13..59,62..77. Only 1,3,4,5,8,11,12,60,61 pass, as in run 95.
+    - The args flag (mt at L, n4 at L) is T only on 14/15/18 (which fail elsewhere). On every other failing entry it is F for both, so **n4 gains 0 entries**.
+    - allb_n3a: same 15 keys as P1.
+  - Per lifted arg, after `mvp_upc` (verified fields; causes inferred):
+    - Entries 6/7, `tUp(target 2|4 [R..R0])`. Copy indices ARE passed as parameters, by design: `pars = params_at 2 #caps ++ rs`, and pars-eq = T. Instance-eq = T, **sort-eq = F**: the copy's ind_sort differs from the stripped sort s0. So this is NOT a parameter-layout or model question, only a sort comparison. Candidate general fix: accept `ind_sort <= s0` and type via cumulativity. Not built, not started.
+    - Entries 55-57 (upc ∘ original target 0): pars-eq T, sort-eq F, same class as 6/7. Entries 58/59: pars/sort/inst all T, but the inner classifier is still F. Inferred: rel_inst_check/ccap_typeb on the extra pars.
+    - 41, 72-77 (`tUp(tUp(target 0 ..))`): `mvp_upc` returns None. The sort chain is refused (upb/ue_sortb), so the arm never fires.
+    - Lifted closed types `tUp(sigT ..)`/`tUp(tUp(sigT ..))`/`tUp(tUp(All_local_env(_c) ..))` (17,19,32,33,42,43,46,47,69,71): upc ok, inner classifier F. Inferred: the λ inside sigT, or the universe check of `mvp_closed_arg_okb`.
+    - `Box (and ..)` (0,2): NOT lifted (noup = T), so (b) does not apply. The closed arm refuses it. Inferred: the same universe issue as allb keys 62-67.
+    - `tUp(tUp(tUp _))` arg 0 (19,33,43,47): upc None.
+    - tLet/app after upc (51,52,68,70): no arm.
+    - λ args with a tUp domain (9,10,13,20,21,26,29,34-40,44,45,49,50,62-67): the param type is a Pi, so upc does not apply. Open class.
+    - tUpA (16,22,31,35,53,54): no arm.
+
+### 3. Verified vs inferred
+- Verified: everything marked measured above; NestedMvpArgUp.v compiles with only primitive axioms; PA10.out cmp-identical to r30.
+- Inferred: the causes for 58/59, the closed-type refusals, and the Box universe levels.
+
+### 4. D95-3 lead layout (design only, nothing built)
+- Today a late fixed field after the first C-mentioning field must pass one of two checks. `mvp_copy_late_fieldb` types it in the params alone, after lowering by q. Option C `mvp_copy_late_field1b` types it in params ,,, Λ (the leading fields), after lowering by q-g.
+- Key 9's late Prop fields (4,5,6,8..11) and the β fields of 15/18 mention EARLIER late fixed fields, so neither lowering exists.
+- General class, design: "late field typed in params ,,, (all earlier FIXED fields)".
+  - Decidable side: a mask of the earlier recursive positions; require that the field does not mention them (noccur on those rels); strengthen by a selective lowering `mvp_lower_mask`; then `mvp_check` in params ,,, (earlier fixed fields, themselves selectively lowered).
+  - Soundness obligation: the copy constructor keeps every fixed field in place, and recursive fields are only retyped (container → copy). So the context of earlier fixed fields in the copy is the selective strengthening of the source one. This needs a strengthening lemma for non-contiguous masks (`typing_strengthen` iterated; exists for the contiguous case in `mvp_copy_late_term1b`'s proof).
+  - The lead checks (`mvp_lead_fieldsb_g`) would keep g = first C-field; the new class only widens the late-field disjunct.
+
+### 5. Decisions needed
+- D96-1: how to consume `mvp_args_capb_n4` (option (i) or (ii) above). Low value until an arm actually gains entries.
+- D96-2: the sort class. Entries 6/7/55-57, allb keys 26-30 (sortb_n3), and the upc None cases (41, 72-77) are all sort comparisons that are strict equalities. Should a cumulativity (`leq_sort`) arm be built? It needs no model change: type_Cumul plus `wf_sort` facts that exist. This is the best next lever.
+- D96-3: universe levels of `Box (and ..)`. Find out why its instance fails ufreeb_all at L (it is in allb 62-67 and args 0/2). Next probe: print the instance levels against L.
+
 **RESUME HERE (run 95, 2026-11-20). Two new files, `theories/NestedMvpBornLevels.v` (table-wide level set, D94-1) and `theories/NestedMvpBornIxAll.v` (whole-syntax universe test for the born index check), registered after NestedMvpBornChecksN3.v. No existing .v edited, PA identical, gate unchanged, no admits/axioms/fuel/new hypotheses. Main finding: the table level set alone changes nothing in allb_n3. Every remaining universe failure there is structural, i.e. tApp/tUp/λ/tCase refused by `mvp_levels_okb`, with no level outside the set. The new whole-syntax test removes that cause; it is proved sound but not yet re-measured on the real env, and no consumer reads it yet.**
 
 ### 1. Built
