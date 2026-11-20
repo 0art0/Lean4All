@@ -2817,3 +2817,42 @@ with matching diagnostics/progress, requested output and raw replay. Full logs,
 source/binary hashes and original-context timing events are archived in the
 evidence directory above. No full CSLib acceptance is claimed while its guarded
 original replay remains running.
+
+## Positive argument congruence for shared demanded heads (2026-11-20)
+
+The unchanged nightly `ENNReal.inv_two_add_inv_two` proof exceeded the existing
+180-second declaration budget. Its declared type checked in 0.010 seconds, but
+body conversion repeatedly unfolded common operator/getter abbreviations such
+as `HDiv.hDiv`, `HMul.hMul` and `HAdd.hAdd`. A 90-second body profile placed
+79.35% of inclusive CPU samples in arithmetic request selection and 45.23% of
+flat samples in kernel-name comparison; inclusive measurements overlap.
+
+`TemplateLazyHead.defer_arguments` now preserves positive argument congruence
+when the demanded constant names match, before considering abbreviation/getter
+deferral. Actual universe-instance and argument checks remain unchanged. A
+negative/unknown argument probe does not reject an application: original
+unfolding and retained conversion remain in charge, including noninjective
+getters. Different-head abbreviation/dependency priorities, zero-height
+restrictions, arithmetic proposals, reference validators and kernel rules are
+unchanged. Existing soundness and definedness proof statements are retained.
+
+Operational certificates cover shared abbreviations/getters, declined negative
+probes, mismatched universe instances and existing different-head ordering.
+The genuine nightly `SameHeadCongruence` fixture checks retained proofs around
+an enormous recursive getter, a dependent motive, a binder, unequal discarded
+arguments and a forged payload claim through both readers and exact raw replay.
+The original large ENNReal and polynomial closures are validated separately;
+structurally viewing their original dependencies does not replay their proofs.
+
+Final fresh-runtime validation checked the original `ENNReal.inv_two_add_inv_two`
+proof in 0.127993 seconds after 118 seconds of import/structural preparation; the
+previous isolated run exceeded 180 seconds of declaration checking. The original
+`MvPolynomial.optionEquivLeft._proof_1` still accepts in 24.134016 seconds. These
+isolated runs retain dependency bodies but do not replay their proofs. An invalid
+ENNReal proof body rejects. Normal production/model builds and six normal-kernel
+audits passed with identical 33 primitive assumption names and full types. The
+complete runtime pipeline passed with a 300-second regression budget: 429 exact
+batch/streaming comparisons, 71 Lean and 119 Rocq incremental/replay cases, and
+182 verdict/output/progress equivalence cases. Extracted-environment smoke passed.
+The six previously unavailable proof-test artifacts remain explicitly reported by
+coverage; this change does not claim a successful build of those fixtures.

@@ -76,9 +76,7 @@ Theorem arguments_only_sound Γ t u:
  neutral_sound(Σ:=Σ)Γ t u(Some true).
 Proof.
  unfold TemplateLazyHead.arguments_only.
- destruct ((TemplateDeltaStrictFocus.abbreviation declarations universes t &&
-            TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
-           TemplateDeltaPreference.before_arguments declarations universes t u).
+ destruct (TemplateLazyHead.defer_arguments declarations universes t u).
  { intro computed; discriminate (hasdef_ret_inv _ _ computed). }
  destruct t;try(intro computed;discriminate(hasdef_ret_inv _ _ computed)).
  destruct args as[|x xs];[intro computed;discriminate(hasdef_ret_inv _ _ computed)|].
@@ -155,9 +153,7 @@ Theorem arguments_only_ready Γ t u(ready:lazy_delta_domain (Σ:=Σ) (related:=l
  exists answer,TemplateLazyHead.arguments_only declarations universes argument_compare Γ t u↦answer.
 Proof.
  unfold TemplateLazyHead.arguments_only.
- destruct ((TemplateDeltaStrictFocus.abbreviation declarations universes t &&
-            TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
-           TemplateDeltaPreference.before_arguments declarations universes t u).
+ destruct (TemplateLazyHead.defer_arguments declarations universes t u).
  - exists None. apply hasdef_ret.
  - exact (probe_ready (Γ,false) t u ready).
 Qed.

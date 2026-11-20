@@ -29,10 +29,23 @@ Definition probe_head (state : Ast.Env.context * bool) f g :=
  TemplateLazyDeltaBackend.head_state declarations (fst state) f g.
 Definition probe_argument (Γ : Ast.Env.context) (t u : Ast.term) :=
  p_ret (Some ((Γ,true),Γ)).
+(** A shared demanded head gets a positive congruence attempt before delta
+    reduction, including abbreviations and getters. Otherwise unfolding the
+    same operation can expose expensive computations its equal arguments made
+    unnecessary. Failure still falls back to the original unfolding policy. *)
+Definition defer_arguments t u : bool :=
+ let same_head :=
+   match TemplateDeltaStrictFocus.constant declarations universes t,
+         TemplateDeltaStrictFocus.constant declarations universes u with
+   | Some left_name, Some right_name => eqb left_name right_name
+   | _, _ => false
+   end in
+ if same_head then false else
+ (TemplateDeltaStrictFocus.abbreviation declarations universes t &&
+  TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
+ TemplateDeltaPreference.before_arguments declarations universes t u.
 Definition arguments_only Γ t u : partial (option bool) :=
- if (TemplateDeltaStrictFocus.abbreviation declarations universes t &&
-     TemplateDeltaStrictFocus.abbreviation declarations universes u) ||
-    TemplateDeltaPreference.before_arguments declarations universes t u then p_ret None else
+ if defer_arguments t u then p_ret None else
  TemplateLazyDelta.compare probe_reference
    (TemplateLazyDeltaBackend.same_constant universes)
    probe_head probe_argument t (Γ,false) u.

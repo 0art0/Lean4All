@@ -62,3 +62,27 @@ Example lean_abbreviation_precedes_dependency_preference_right :
   (hint_const "alias",hint_const "abbr") =
  Some (hint_const "alias",subst_instance [] (tSort Sort.type1)).
 Proof. vm_compute. reflexivity. Qed.
+
+(** Positive congruence is tried before unfolding a common abbreviation. *)
+Example same_abbreviation_arguments_before_delta :
+ TemplateLazyHead.arguments_only hint_environment template_exact_universes
+  (fun _ _ _ => p_ret (Some true)) []
+  (tApp (hint_const "abbr") [tSort Sort.type1])
+  (tApp (hint_const "abbr") [tSort Sort.type0]) ↦ Some true.
+Proof. vm_compute. split; [repeat constructor | intros; reflexivity]. Qed.
+
+(** A negative argument comparison is only a declined proposal. *)
+Example same_abbreviation_negative_probe_is_not_rejection :
+ TemplateLazyHead.arguments_only hint_environment template_exact_universes
+  (fun _ _ _ => p_ret (Some false)) []
+  (tApp (hint_const "abbr") [tSort Sort.type1])
+  (tApp (hint_const "abbr") [tSort Sort.type0]) ↦ None.
+Proof. vm_compute. split; [repeat constructor | intros; reflexivity]. Qed.
+
+(** Matching names do not bypass universe-instance comparison. *)
+Example shared_head_mismatched_instances_decline :
+ TemplateLazyHead.arguments_only hint_environment template_exact_universes
+  (fun _ _ _ => p_ret (Some true)) []
+  (tApp (tConst (hint_key "abbr") [Universe.make LevelExpr.set]) [tSort Sort.type1])
+  (tApp (tConst (hint_key "abbr") [Universe.make LevelExpr.type1]) [tSort Sort.type1]) ↦ None.
+Proof. vm_compute. split; [repeat constructor | intros; reflexivity]. Qed.

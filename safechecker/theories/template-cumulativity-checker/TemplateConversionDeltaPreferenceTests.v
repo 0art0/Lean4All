@@ -51,10 +51,14 @@ Definition dp_wrapper := tLambda dp_binder dp_sort (tProj dp_projection (tRel 0)
 Definition dp_wrappers height := [(dp_name "field",dp_decl dp_wrapper height)].
 Definition dp_call argument := tApp (dp_const "field") [argument].
 
-Example wrapper_before_argument_comparison : forall argument_compare Γ t u,
+Example shared_wrapper_keeps_positive_argument_probe :
  TemplateLazyHead.arguments_only (dp_wrappers 1) template_exact_universes
-  argument_compare Γ (dp_call t) (dp_call u) = p_ret None.
-Proof. intros. reflexivity. Qed.
+  (fun _ _ _ => p_ret (Some true)) [] (dp_call dp_sort) (dp_call (tSort Sort.type1)) ↦ Some true.
+Proof. vm_compute. split; [repeat constructor | intros; reflexivity]. Qed.
+Example shared_wrapper_failed_probe_is_not_rejection :
+ TemplateLazyHead.arguments_only (dp_wrappers 1) template_exact_universes
+  (fun _ _ _ => p_ret (Some false)) [] (dp_call dp_sort) (dp_call (tSort Sort.type1)) ↦ None.
+Proof. vm_compute. split; [repeat constructor | intros; reflexivity]. Qed.
 Example marked_wrapper_keeps_argument_probe :
  TemplateDeltaPreference.before_arguments (dp_wrappers 0) template_exact_universes
   (dp_call dp_sort) (dp_call dp_sort) = false.

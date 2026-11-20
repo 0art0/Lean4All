@@ -80,8 +80,15 @@ fresh full export. Rerun preparation and export after temporary storage is clear
 ## Lean kernel reducibility hints
 
 The importer retains `abbrev`, `regular h`, and `opaque` hints. Abbreviations
-are tried before regular definitions; two abbreviations expose their heads
-before speculative argument congruence. Regular definitions retain the source
+are tried before regular definitions; two different abbreviation heads expose
+their bodies before speculative argument congruence. A shared demanded constant
+head first gets a positive argument-congruence attempt, even for getters and
+abbreviations. Failure retains the original unfolding fallback; neither a
+matching name nor a negative argument result establishes conversion. Universe
+instances are still compared by the original congruence checker.
+`SameHeadCongruence.lean` covers a huge getter, dependent motive transport,
+binder traversal, discarded arguments, raw replay and an invalid payload claim.
+Regular definitions retain the source
 height ordering (`h + 1` in the target, reserving zero for deferred unfolding).
 Opaque hints and the independent irreducibility attribute defer speculative
 unfolding. All original bodies and the reference-comparison fallback remain.

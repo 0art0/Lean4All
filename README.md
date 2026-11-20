@@ -83,8 +83,10 @@ conversion independently. No typing or conversion verdict is cached.
 exercises alias/shadowing behavior, instance and prefix eviction, and GC.
 
 Demanded conversion prefers direct head dependencies and transparent projection
-wrappers before unrelated higher-height heads. Matching projection wrappers can
-defer argument congruence so an unfolding discards unused arguments first. A
+wrappers before unrelated higher-height heads. When both demanded heads name
+the same constant, conversion first tries positive argument congruence, including
+abbreviations and getters. Unsuccessful argument comparisons retain ordinary
+unfolding, including getters that discard unequal arguments. A
 getter must project a supplied argument or its projection path, rather than a
 computed producer. In particular, projecting the course-of-values machinery in
 `Nat.brecOn` does not make `Nat.mul` a getter. Direct getter observations skip
