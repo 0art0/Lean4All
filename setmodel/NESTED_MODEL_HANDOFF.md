@@ -1,3 +1,65 @@
+**RESUME HERE (run 92, 2026-11-20). D91-1 and D91-2 are built and sound (4 + 1 new files, no existing .v edited, PA identical, gate unchanged, no admits/fuel/new hypotheses). On the real env, the 13 beta/iota fields and the 2 `case_branch_info` (All2i counter) fields of run 91 now pass. The nonuniform-index route creates new copies, and 2-4 `pair` fields of those copies fail [10;3] (the failing set moves, it does not shrink). Diagnosis: a beta redex whose lambda annotations differ from the node's by delta (`context` versus `list context_decl`), which `mvp_lrel`/`mvp_bdom` (lift-only) reject. Proposed general fix (D92-1): a certified delta-congruence leaf in `mvp_lrel`. Item 3 (tUp field 26) was not started.**
+
+## Run 92
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes are in `<scratch>/r92/q` (Q1, Q2, Q4, Q5 measure; Q3 and Q6 diagnose); the .vo files are deleted. Permissive oracle `mvp_orc_fas orc_all`. Only booleans and skeletons were evaluated.
+
+### 1. Built [V]
+
+Commits 56be80a50 (beta/iota) and 6ef30aba2 (nonuniform), plus a final commit adding the untrusted zeta generator.
+
+- `NestedMvpBetaChain.v`, D91-1 (a)-(c). Sort lemmas; `mvp_seqb` (eq_sort through the oracle, both ways) with `mvp_seqb_sound`.
+  - (a) Context retyping: `mvp_ctx_retype` (middle weakening + `substitution0` + `rel0_lift_subst`); `mvp_bdom`/`mvp_bdom_sound` (domain `A'` or `tUp^n A'`).
+  - (b) Sort-tracked chain `mvp_sch` (nil, conv, raise, lower, resort), with `mvp_sch_type`, `mvp_sch_trans`, `mvp_sch_prod` (a chain under a binder gives a product chain, through conv_Prod/conv_up_Prod/conv_up_up), and `mvp_sch_resort_end`.
+  - (c) `mvp_lrel sX X sY Y`, the decidable sufficient check, with `mvp_lrel_sound` (needs `mvp_up_sound`). `mvp_nbeta2` with `mvp_nbeta2_sound` (conv_beta + conv_retarget). No hNorm/hInj.
+- `NestedMvpNorm2.v`: certificates `mvp_nc2` = old `mvp_nc` + `nc2_beta2` + `nc2_fold k` (reverse delta at a monomorphic constant, empty instance) + `nc2_cstr n` (constructor-argument congruence) + congruences. `mvp_nred2_sound`: any cert replay is a `convSpec0`.
+  - D91-1 (d) iota is done WITHOUT a case-params congruence: the scrutinee's constructor parameters are folded/aligned to `pparams`, then the old `nc_iota` runs.
+- `NestedMvpBornBeta2.v`: `mvp_ftab2` hook, `mvp_hit_b2` (ft2 cert first, else the run 91 reducer), `mvp_hit_b2_typed` (sound). Route `_b2`/`_b3` (copies of StripC/BornFix). `mvp_bshare_bixk_b3_nil`: at ft2 nil it equals `mvp_bshare_bixk_s3` (refl).
+- `NestedMvpNormGen2.v` (UNTRUSTED): beta2/iota-alignment generator `mvp_ngen_copy_ft2_ks`, `mvp_bshare_bixk_wlb(_ks)`.
+- `NestedMvpBornNu.v`, D91-2.
+  - `mvp_icontainer_nu`: drops `ind_npars_rec = ind_npars` and requires the nonuniform params (`firstn (npars - npars_rec) ind_params`) to be non-arities, i.e. DATA. It comes with `icontainer_nu_spec`, `mvp_icontainer_nu_spec` (iff) and `mvp_icontainer_nu_of` (old implies new). The old `mvp_icontainer` and its spec are untouched.
+  - Keys: `mvp_bixn_key` moves every target-free argument at a nonuniform position (run 84 moved-argument mechanism, so it becomes a capture, i.e. a leading index of the copy). It falls back to `mvp_bix_key` when nothing moves and the container is uniform. `mvp_bixn_mvb_uniform`: same moving rule as run 84 on uniform positions.
+  - `mvp_bixn_norm`/`_norms`/`_field`; route `_n2`/`_n3` (the b2/b3 walk with the new field).
+  - Untrusted generators: `mvp_ngen_copy_ft_wln_ks`, `mvp_ngen_copy_ft2n_ks`, zeta fix-up `mvp_ngen2z_ents` / `mvp_ngen_copy_ft2nz_ks` / `mvp_ft2z_rounds` / `mvp_ngen_copy_ft2nzr_ks`; `mvp_bshare_bixk_wln(z)_ks`.
+- New lemmas print only the Prim/Uint63/Float axioms. Full build rc=0. PA10 cmp identical.
+- The model transfer proofs for the n3 route are NOT written. They belong to the born typing chain (`_s`/`_s2`/`_s3`/`_n3`), which was not to be built this run. `mvp_icontainer_nu_spec` is the interface they will consume.
+
+### 2. Real env [V]
+
+| measure | run 91 | Q1 (b3) | Q2 (n3) | Q4 (n3 + zeta) | Q5 (n3 + 5 zeta rounds) |
+|---|---|---|---|---|---|
+| ft / ft2 certs | 70 / - | 70 / 72 | 72 / 72 | 72 / 74 | 72 / 74 |
+| table entries | 62 | 70 | 74 | 78 | 78 |
+| closedb | T | T | T | T | T |
+| copies | 66 | 74 | 78 | 82 | 82 |
+| copies validity | F (15) | F (2: cbi 10, 25) | F (2: pair 55:12, 56:13) | F (4: pair 72:10/11, 74:11/12) | same as Q4 |
+| origs | T | T | T | T | T |
+| time / RSS | 1075 s / 2.32 GB | 1270 s / 2.34 GB | 1271 s / 2.36 GB | 1325 s / 2.38 GB | 1328 s / 2.38 GB |
+
+All failures are code [10;3]. Q2 shows that the case_branch_info fields pass with the n3 route.
+
+### 3. The remaining pattern [V shapes, I cause]
+
+- Q3, on the Q2 route: the two failing fields reduce to `tUp (tLetIn ..)`, i.e. a let left under a lift. The zeta generator fixes them; their reducts are `prod` instances, which give new keys and so new copies.
+- Q6, on the Q4 route: the new copies' `pair` fields reduce to a beta redex `tApp na sA sB A B (tLambda na' sA' sB' A' B' b) a` with bdiag (rel T, sA==sA' T, A==A' F, B==B' T/F, eu-equal F). In skeleton:
+  - A = `list (context_decl [sU t; sU term])` versus A' = `context` (copy 68);
+  - or A equal (`global_env_ext`) and B = `sP (list context_decl..) ..` versus B' = `sP context ..` (copy 70).
+- So the lambda and node annotations differ by DELTA (the constant `context` against its unfolding), not by lifts. `mvp_bdom`/`mvp_lrel` compare modulo lifts only, so no `nc2_beta2` can be emitted.
+- These redexes come from let-bound/defined helpers (`bbody`, `snd`) applied to `context`-typed data. Every new copy obtained by unfolding such a helper reproduces the mismatch, which is why the set moves instead of shrinking.
+
+### 4. Proposal D92-1 (general fix)
+
+- Add a delta leaf to `mvp_lrel` and `mvp_bdom`: X and Y are related when a structural, decidable delta-normalisation of both (unfolding monomorphic constants through `lk`, the same table `mvp_ndelta`/`mvp_nfold` use, under congruence) makes them equal.
+- Soundness: a `convSpec0` at the current sort, from `mvp_ndelta_sound` plus congruences (this is exactly the `conv` constructor of `mvp_sch`). It needs `hlk` in `mvp_lrel_sound`, which is already a section hypothesis of `mvp_nred2_sound`.
+- Equivalently and more simply: a cert step `nc2_dann` that delta-normalises the lambda's annotations A'/B' first (conv_Lambda congruence on the annotations is already admissible through `conv_Lambda`), then `nc2_beta2`.
+- Either one fixes every copy at once, so no per-copy generator rounds are needed.
+
+### 5. Resume point
+
+1. D92-1 as above (new file, new cert constructor, or `mvp_lrel2`), then extend the generator and re-measure with the Q5 template (`ft2 := mvp_ngen_copy_ft2nzr_ks (ft := ft) 5 ...`, route `mvp_bshare_bixk_n3`).
+2. Then tUp field 26.
+3. Then the typing chain over `_n3`, which needs the `mvp_icontainer_nu` model transfer.
+
 **RESUME HERE (run 91, 2026-11-19). D90-3 is built and works on the real env: `theories/NestedMvpBornFix.v` (new file, registered after NormGenWl) iterates the born walk until the table stops growing. The s3 table is closed (`mvp_bixk_closedb_s2` = true, was F), and the four existT [30;7] failures are gone. Copies validity is still F, with 15 failing fields, all [10;3]: the 11 old ones plus 4 new `pair` copies of the same β class. D90-1 and D90-2 were analysed and STOPPED, because each needs metatheory or model work beyond what was approved (see §3 and §4). Item 4 (tUp conversion for field 26) was not started. No model change, no new hypothesis, public statements unchanged, PA identical, gate unchanged, no admits/fuel.**
 
 ## Run 91
