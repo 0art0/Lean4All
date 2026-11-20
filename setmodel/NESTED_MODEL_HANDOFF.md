@@ -1,3 +1,75 @@
+**RESUME HERE (run 93, 2026-11-20). D92-1 is built and sound. Born copies validity is TRUE on the real env (route `mvp_bshare_bixk_n3`, ft2 `mvp_ngen_copy_ft2nfr_ks (ft := ft) 8`, permissive oracle). One existing .v was extended (`NestedMvpNorm2.v`, constructors appended, statement text unchanged, compile time unchanged); one new untrusted file. PA identical, gate unchanged, no admits/fuel/new hypotheses. Diagnosis only for item 2: `mvp_copy_capb_bsh` and `mvp_born_ctorsb` are false (see §3). Item 3 (tUp field 26) was not started. The typing chain was not built.**
+
+## Run 93
+
+Tags: [V] checked by Rocq this run, [I] inferred. Probes are in `<scratch>/r93/q`: Q1 and Q3 measure, Q2 diagnoses. The .vo files are deleted. Only booleans and skeletons were evaluated.
+
+### 1. Built [V]
+
+Commit ac3ff907e (certificates and generator), plus a final commit for the tolerant unfolding and these docs.
+
+- `NestedMvpNorm2.v` (EDITED, append only): three annotation-congruence constructors at the end of `mvp_nc2`, with arms in `mvp_nred2` and cases in `mvp_nred2_sound`.
+  - `nc2_ldom c`: rewrites the lambda domain A by c. Proof: `conv_Lambda`, IH on `unlift_TypUniv hj`, body kept by `mvp_nc_refl`.
+  - `nc2_lcod c`: rewrites the lambda codomain annotation B. Same proof, IH on hB.
+  - `nc2_pdom c`: rewrites the product domain. Proof: `conv_Prod` with the IH.
+  - Sorts are never rewritten; `mvp_lrel`/`mvp_seqb` still handle sort differences.
+  - All existing statement texts are byte-identical. The section hypotheses are the existing `hlk` and `hs`. `Print Assumptions mvp_nred2_sound` shows only the Prim/Float/Uint63/PrimString axioms. No other file matches exhaustively on `mvp_nc2`.
+  - Timing: 3.31 s / 3.28 s before, 3.38 s after. A second measurement taken under load gave 3.54 s, with the control at 13.79 s against a 12.53 s baseline, so the ratio is unchanged. Not a deviation.
+- `NestedMvpNormGen3.v` (NEW, UNTRUSTED), registered after `NestedMvpBornNu.v` in `_RocqProject.in`.
+  - `mvp_n2unf tgt a`: delta-unfolds constants in `a` through `lk` (the existing `mvp_ndelta`), under tUp/Prod/App/Ind congruence, until `a == tgt` (strict).
+  - `mvp_n2unfp tgt a`: the same, but tolerant. It never compares sorts and never fails; a mismatch gives id.
+  - `mvp_n2dann r`: walks tUp/fun down to the head redex `tApp .. A B (tLambda _ _ _ A' B' _) _` and emits `seq (fun (seq (ldom ca) (lcod cb))) nc2_beta2`.
+  - `mvp_n2fix`: zeta, else dann.
+  - `mvp_ngen2f_ents`, `mvp_ft2f_rounds nr`, `mvp_ngen_copy_ft2nfr_ks nr`, `mvp_bshare_bixk_wlnf_ks nr`.
+- PA10 cmp: identical, checked twice.
+
+Why the certificate step rather than a delta leaf in `mvp_lrel`:
+- It changes no statement and needs no new hypothesis; `mvp_lrel_sound` would have needed `hlk` added.
+- It reuses `conv_Lambda`'s annotation conversion, which already exists.
+- Every route that replays ft2 certs (b2/b3/n2/n3) inherits it automatically.
+- The delta-normalisation itself is untrusted, because any cert is checked by replay.
+
+### 2. Real env [V]
+
+| measure | run 92 Q5 | Q1 (strict unf, 8 rounds) | Q3 (tolerant unfp, 8 rounds) |
+|---|---|---|---|
+| ft / ft2 certs | 72 / 74 | 72 / 76 | 72 / 80 |
+| table entries | 78 | 78 | 78 |
+| closedb | T | T | T |
+| copies | 82 | 82 | 82 |
+| copies validity | F (4 pair) | F (2: pair 74:11/12) | **T** |
+| origs | T | T | T |
+| copy_capb_bsh | - | - | F |
+| born_ctorsb | - | - | F |
+| time / RSS | 1328 s / 2.38 GB | 1353 s / 2.39 GB | 1484 s / 2.47 GB (Q3 includes the item 2 diagnostics) |
+
+- Q2 (1307 s / 2.28 GB) diagnosed the Q1 leftovers: copy 70 has its B and B' differing by delta AND by sort annotations (s2 != s2', inner binder sorts). The strict `mvp_n2unf` therefore failed. The fix was the tolerant variant, whose sort differences are then accepted by `mvp_lrel`/`mvp_seqb`.
+- No new failing copies appeared. The copy count stayed at 82.
+
+### 3. Item 2 diagnosis (Q3) [V lists, I causes]
+
+- `mvp_copy_capb_bsh` = F.
+  - `mvp_copies_recb_sh` = T and `mvp_caps_closedb_k` = T.
+  - `mvp_container_capb_bsh` fails on 71 of 78 table entries. It passes only on entries 1, 3, 4, 5, 8, 11 and 12.
+- `mvp_born_ctorsb` = F. Failures are listed as (key index, key name): constructors, then which check fails.
+  - Lead check fails:
+    - 9 `case_side_conditions`: `case_side_info`
+    - 15 and 18 `target`: all 21 constructors
+  - Red check fails:
+    - 22 `conv_ctx_inst`
+    - 27, 28, 30, 44, 45 `All`: `All_cons`
+    - 31 `primitive_typing_hyps`
+    - 35, 53, 54 `ctx_inst`
+    - 40 `All2`: `All2_cons`
+  - Both checks fail: 20 `case_side_conditions`.
+- [I] Both checkers only read `ft` (the run 82 `mvp_born_red` reducer) and the old `mvp_container`/`mvp_icontainer`. They know neither the ft2 certificates (beta2/zeta/dann) nor `mvp_icontainer_nu`/`mvp_bixn_key`. The n3-route copies (nonuniform captures, ft2-normalised fields) are therefore judged with the old route's tools. The next step is probably `_n3` variants of these two checks that replay ft2 and use the nu container. They would be new definitions, which falls under the typing-chain decision.
+
+### 4. Resume point
+
+1. Decide whether to write `_n3` variants of `mvp_container_capb_bsh` / `mvp_born_leadb` / `mvp_born_redb` (ft2-aware, nu container), then re-measure them with Q3 (`<scratch>/r93/q/Q3.v`).
+2. tUp field 26.
+3. The typing chain for the n3 route (needs the transfer proofs for `nc2_ldom`/`lcod`/`pdom`; their soundness is already in `mvp_nred2_sound`).
+
 **RESUME HERE (run 92, 2026-11-20). D91-1 and D91-2 are built and sound (4 + 1 new files, no existing .v edited, PA identical, gate unchanged, no admits/fuel/new hypotheses). On the real env, the 13 beta/iota fields and the 2 `case_branch_info` (All2i counter) fields of run 91 now pass. The nonuniform-index route creates new copies, and 2-4 `pair` fields of those copies fail [10;3] (the failing set moves, it does not shrink). Diagnosis: a beta redex whose lambda annotations differ from the node's by delta (`context` versus `list context_decl`), which `mvp_lrel`/`mvp_bdom` (lift-only) reject. Proposed general fix (D92-1): a certified delta-congruence leaf in `mvp_lrel`. Item 3 (tUp field 26) was not started.**
 
 ## Run 92

@@ -27,7 +27,11 @@ Inductive mvp_nc2 : Type :=
 | nc2_ind (n : nat) (c : mvp_nc2)
 | nc2_scrut (c : mvp_nc2)
 | nc2_fold (k : kername)
-| nc2_cstr (n : nat) (c : mvp_nc2).
+| nc2_cstr (n : nat) (c : mvp_nc2)
+(* run 93 (D92-1): conversion of the annotations of a lambda or product *)
+| nc2_ldom (c : mvp_nc2)
+| nc2_lcod (c : mvp_nc2)
+| nc2_pdom (c : mvp_nc2).
 
 Section Red2.
 Context (lk : kername -> option global_decl) {nfl : mvp_nfl} {orc : mvp_orc}.
@@ -98,6 +102,21 @@ Fixpoint mvp_nred2 (c : mvp_nc2) (t : term) {struct c} : option term :=
       end
     | _ => None
     end
+  | nc2_ldom c =>
+    match t with
+    | tLambda na s s2 A B b => option_map (fun A' => tLambda na s s2 A' B b) (mvp_nred2 c A)
+    | _ => None
+    end
+  | nc2_lcod c =>
+    match t with
+    | tLambda na s s2 A B b => option_map (fun B' => tLambda na s s2 A B' b) (mvp_nred2 c B)
+    | _ => None
+    end
+  | nc2_pdom c =>
+    match t with
+    | tProd na s s2 A B => option_map (fun A' => tProd na s s2 A' B) (mvp_nred2 c A)
+    | _ => None
+    end
   end.
 
 (** On old certificates the replay is the run 16 replay. *)
@@ -135,7 +154,7 @@ Qed.
 Theorem mvp_nred2_sound c : forall Γ t t' Ty,
   Σ ;;; Γ |- t : Ty -> mvp_nred2 c t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  induction c as [c| |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH|k|n c IH]; intros Γ t t' Ty ht; cbn [mvp_nred2].
+  induction c as [c| |c1 IH1 c2 IH2|c IH|c IH|c IH|c IH|c IH|n c IH|c IH|k|n c IH|c IH|c IH|c IH]; intros Γ t t' Ty ht; cbn [mvp_nred2].
   - exact (mvp_nred_sound lk Σ wfΣ hlk c Γ t t' Ty ht).
   - exact (mvp_nbeta2_sound Σ wfΣ Γ t t' Ty ht).
   - destruct (mvp_nred2 c1 t) as [t1|] eqn:h1; [|discriminate]. intros h2.
@@ -215,6 +234,41 @@ Proof.
     refine (conv_Construct typing Σ Γ i k u u args _ mdecl idecl cdecl hw hd hc hc _ _).
     + reflexivity.
     + exact (mvp_nc_ctx_inst Σ Γ args _ hinst n a a' hn (fun T hT => IH _ _ _ _ hT ha')).
+  - destruct t as [| | | | | |na s s2 A B b| | | | | | | | | | |]; try discriminate.
+    destruct (mvp_nred2 c A) as [A'|] eqn:hA'; [|discriminate]. cbn. intros [= <-].
+    destruct (PCUICAlphaAdmissible.inversion_tLambda ht) as [hj [hB hb]].
+    refine (PCUICAlphaAdmissible.conv_retarget _ ht).
+    refine (conv_Lambda typing Σ Γ na na A A' B B s s s2 s2 b b _ _ _ _ _ hj _ _ (mvp_nc_refl Σ hb)).
+    + reflexivity.
+    + reflexivity.
+    + exact (mvp_wfs2 (unlift_TypUniv hj)).
+    + reflexivity.
+    + exact (mvp_wfs2 hB).
+    + exact (IH _ _ _ _ (unlift_TypUniv hj) hA').
+    + exact (mvp_nc_refl Σ hB).
+  - destruct t as [| | | | | |na s s2 A B b| | | | | | | | | | |]; try discriminate.
+    destruct (mvp_nred2 c B) as [B'|] eqn:hB'; [|discriminate]. cbn. intros [= <-].
+    destruct (PCUICAlphaAdmissible.inversion_tLambda ht) as [hj [hB hb]].
+    refine (PCUICAlphaAdmissible.conv_retarget _ ht).
+    refine (conv_Lambda typing Σ Γ na na A A B B' s s s2 s2 b b _ _ _ _ _ hj _ _ (mvp_nc_refl Σ hb)).
+    + reflexivity.
+    + reflexivity.
+    + exact (mvp_wfs2 (unlift_TypUniv hj)).
+    + reflexivity.
+    + exact (mvp_wfs2 hB).
+    + exact (mvp_nc_refl Σ (unlift_TypUniv hj)).
+    + exact (IH _ _ _ _ hB hB').
+  - destruct t as [| | | | |na s s2 A B| | | | | | | | | | | |]; try discriminate.
+    destruct (mvp_nred2 c A) as [A'|] eqn:hA'; [|discriminate]. cbn. intros [= <-].
+    destruct (PCUICAlphaAdmissible.inversion_tProd ht) as [hj hB].
+    refine (PCUICAlphaAdmissible.conv_retarget _ ht).
+    refine (conv_Prod typing Σ Γ na na A A' B B s s s2 s2 _ _ _ _ _ hj _ (mvp_nc_refl Σ hB)).
+    + reflexivity.
+    + reflexivity.
+    + exact (mvp_wfs2 (unlift_TypUniv hj)).
+    + reflexivity.
+    + exact (mvp_wfs2 hB).
+    + exact (IH _ _ _ _ (unlift_TypUniv hj) hA').
 Qed.
 
 End Sound.
