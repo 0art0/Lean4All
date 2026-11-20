@@ -438,6 +438,7 @@ theories/NestedMvpBornBeta2.v
 theories/NestedMvpNormGen2.v
 theories/NestedMvpBornNu.v
 theories/NestedMvpNormGen3.v
+theories/NestedMvpBornChecksN3.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v

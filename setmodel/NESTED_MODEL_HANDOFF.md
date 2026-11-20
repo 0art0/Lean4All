@@ -1,3 +1,56 @@
+**RESUME HERE (run 94, 2026-11-20). Built the n3 lead/reduct/container/key/field checks in one new file, `theories/NestedMvpBornChecksN3.v` (registered after NormGen3; 5.5 s compile). No existing .v edited, PA identical, gate unchanged, no admits/fuel/new hypotheses. Real env (route n3): the reduct side of `born_ctorsb` is now TRUE everywhere, and the n3 rec-field check is TRUE on all container entries. Still false: lead (4 keys), container args (71 entries, arg-classifier gap), born-field ixcv / consb (universe level set), keyb s2/order (14 keys). None of these is n3-specific. No fix applied: each one needs a design decision (§3).**
+
+### 1. Built (`theories/NestedMvpBornChecksN3.v`, new)
+- Generic checks over a born walk `bat` and a reduct `bred`: `mvp_born_first_g`, `mvp_born_leadb_g`, `mvp_born_redb_g`, `mvp_rec_fields_okb_g`, with `_none/_some/_nth/_spec` lemmas.
+- Link to the old checks (old statements untouched): `mvp_born_first_g_old`, `mvp_born_leadb_g_old` (equalities at `mvp_born_at`), `mvp_born_redb_g_old` (refl), `mvp_rec_fields_okb_b_g` (old `_b` implies `_g`).
+- n3 instances at `mvp_bixk_at_n2 sb` / `mvp_born_red_b2 sb`:
+  - Per key: `mvp_born_leadb_n3`, `mvp_born_redb_n3`, `mvp_rec_fields_okb_n3`.
+  - Container and table: `mvp_rec_ctors_okb_n3`, `mvp_container_capb_atl_n3`/`_n3`, `mvp_copy_capb_n3`.
+  - `mvp_born_ctorsb_n3` and `mvp_born_keyb_n3` (with `mvp_icontainer_nu`, lemma `mvp_born_keyb_n3_spec`).
+  - Born fields (run 85 cv shape): `mvp_born_sortb_n3`, `mvp_born_capb_n3`, `mvp_born_ixcv_at_n3`, `mvp_born_fieldb_n3`, `mvp_born_fields_okb_n3`, `mvp_born_allb_n3(_k) lk oki cv ue`. Lemmas `mvp_born_fieldb_n3_inst` and `_nth`.
+  - Conjunction: `mvp_born_okb_n3 lk oki cv ue b` (closedb_n2, allb_n3, ctorsb_n3, consb, keyb_n3, copies_validb_bsh, copy_capb_n3, origs).
+- Certified reducts (new, general):
+  - `mvp_red_ftcb` (old-table cert at a non-beta, non-lift field) and `mvp_red_certb` (= ft2 hit || ftcb).
+  - `mvp_born_redcb_n3 q d` = `redb_n3 || certb (field)`; this is what `ctorsb_n3` uses.
+  - `mvp_born_redcb_n3_nth`: at a non-born fixed field, reduct = `mvp_beta_or_b` \/ `certb`.
+- Soundness (Section HitSw, gc-generic):
+  - `mvp_red_sw_b2_of_ored` (strip step).
+  - `mvp_red_sw_b2_hit_typed`.
+  - `mvp_red_ftcb_typed` (via `mvp_nred_sound`).
+  - **`mvp_red_certb_typed`**: certified field -> `mvp_red_sw_b2` typed at `mvp_src_sw_b2`, and its inhabitants are inhabitants of the source field.
+- Field bridge: `mvp_copy_field_bixk_n2_gb` (n3 new-key copy field = `mvp_copy_field_gb .. mvp_born_fb_n3`, under hnew + hred).
+- Left for the typing chain:
+  - (a) a `born_ctor_typed` variant reading `mvp_born_redcb_n3_nth`. Its `certb` branch needs a copy-field typing lemma at the certified reduct, in the shape of `copy_ncc_typed_gen` but taking `mvp_red_certb_typed` instead of the `beta_or_b` equation.
+  - (b) consumers of `leadb_n3` via `mvp_born_leadb_g_spec`.
+  - (c) `mvp_born_allb_n3` via `mvp_born_ixcvb_sound`.
+
+### 2. Real env (Q3 template, n3 route, permissive oracle; each probe about 1400 s / 2.4 GB, Q17 2527 s / 4.2 GB)
+| conjunct | value | failing |
+|---|---|---|
+| bixk_closedb_n2 | T | |
+| copies_validb_bsh / origs | T / T (run 93) | |
+| ctorsb_n3: reduct (redcb) | T on every key | (run 93 failures 22,27,28,30,40,20 fixed by n3; 31,35,44,45,53,54,68,70 fixed by `certb`) |
+| ctorsb_n3: lead | F | keys 9, 20 (case_side_info), 15, 18 (all 21 conv ctors); identical under the old walk |
+| copy_capb_n3: rec_ctors_okb_n3 | T on all entries | |
+| copy_capb_n3: args_capb_mt | F | 71/78 entries, same set as run 93 (at Some levels, only 14, 15, 18 pass) |
+| born_consb | F | 16 new keys (23-25, 34, 36-38, 41-43, 46, 47, 58-61): `mvp_univ_okb (mvp_levels md cmd)` false on the 2-level instance |
+| keyb_n3 parts | F | copy_orderb F on 15, 16, 18; s2_key_okb F on 19, 33, 43, 47, 48, 72-77; icontainer_nu and npars T everywhere. The beta_key_wyl part was not measured (Q16, 20 keys, >3600 s timeout) |
+| allb_n3 (ue=None, cv=`mvp_copy_cvy`) | F | 150 born fields over 45 keys (all in Q11/Q12) |
+- allb_n3 parts (Q17), as [inst_check_cvi; ufree idx None; ufree Δ None; ufree idx Some L; ufree Δ Some L] with L = `mvp_levels md cmd`:
+  - inst_check passes on 143/150.
+  - Every other failure is universe-freeness: at None, idx or Δ is not level-free; at Some L, idx has levels outside L.
+  - Real inst-check failures: 15/18 conv_iota_irrel field 26 (likely the old "field 26 tUp" item), 39 All2_cons field 4, 62/63 existT field 1, 69/71 pair field 0.
+- Full Q6/Q10 (all conjuncts in one Eval) time out at 3600 s, mostly in keyb's beta_key_wyl.
+
+### 3. Decisions needed
+- **D94-1 (level set)**: consb and most allb failures come from one fixed level set L. Option: one global L (the levels of all containers in `bkeys`, all within `global_ext_levels`) passed as ue / used in consb. That means a new consb variant plus an `mvp_ue_ok` obligation for the larger L in the chain.
+- **D94-2 (arg classifier)**: `mvp_arg_capb_mt` rejects lifted args `tUp(tUp(target ..))`, lambda args `fun t => target i [rels]`, and `Box (and ..)`; `cap_binder_okb None` fails on `binder_annot`. This is a capability gap (run 94 D2 probe), not n3.
+- **D94-3 (lead)**: the late-field / ctor-lead checks for case_side_info and the conv ctors were already false under the old walk.
+- Typing chain for n3 (§1 a-c).
+
+### Resume point
+D94-1 first (cheap, general). Then re-run Q11/Q12/Q18 (in `<scratch>/r94/q`; template = Q9.v header). Then D94-2/3, then the typing chain.
+
 **RESUME HERE (run 93, 2026-11-20). D92-1 is built and sound. Born copies validity is TRUE on the real env (route `mvp_bshare_bixk_n3`, ft2 `mvp_ngen_copy_ft2nfr_ks (ft := ft) 8`, permissive oracle). One existing .v was extended (`NestedMvpNorm2.v`, constructors appended, statement text unchanged, compile time unchanged); one new untrusted file. PA identical, gate unchanged, no admits/fuel/new hypotheses. Diagnosis only for item 2: `mvp_copy_capb_bsh` and `mvp_born_ctorsb` are false (see §3). Item 3 (tUp field 26) was not started. The typing chain was not built.**
 
 ## Run 93
