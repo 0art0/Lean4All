@@ -110,6 +110,13 @@ replays in its underlying machine, and ordinary comparison handles declined
 probes. Soundness and readiness use the existing normalization and injectivity
 assumptions. There is no new conversion rule, fuel parameter or verdict cache.
 
+Closed relevant local definitions can also supply candidates for Boolean
+arithmetic. The checked proposal validates the local context, independently
+checks the original expression at its Boolean type, and confirms conversion to
+the candidate with the completed comparator before returning the computed
+Boolean. Irrelevant proofs and open definitions are not expanded. Candidate
+construction itself carries no authority to accept a conversion.
+
 ## Layout
 
 | Directory | Content |
@@ -260,7 +267,20 @@ this native representation pass, and compiles the result again. Native test
 sources use `pipeline/prepare_term_test.py` for the same translation. This is
 part of the existing trusted extraction/runtime boundary; it is not a new
 calculus rule or a proof of the OCaml compilation pass. NDJSON formats are
-unchanged. The internal native `Ast.term` constructor layout and Marshal
+unchanged.
+
+Two exact literal-demand bits share the scope-summary word. They follow the
+arithmetic dispatch traversal: a compact Nat is present, or a constant may
+provide a literal candidate. The Rocq `syntax_demand_fast_exact` theorem proves
+that a positive literal bit and the absence of both bits preserve the original
+scan for every constant-observation callback. Possible aliases still use the
+original declaration lookup. This removes repeated scans without changing
+selection, even for open terms containing closed computations; it adds no
+closedness-based scheduling gate or typing/conversion verdict cache. Native
+summary tests compare both bits and the optimized dispatch with independent
+recursive references across all constructors, scope overflow and shared DAGs.
+
+The internal native `Ast.term` constructor layout and Marshal
 snapshots are specific to this build; clients should use the generated
 `Ast.cached_Rocq_t*` constructors or the preparation script rather than assuming
 the original native layout.

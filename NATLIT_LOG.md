@@ -2856,3 +2856,112 @@ batch/streaming comparisons, 71 Lean and 119 Rocq incremental/replay cases, and
 182 verdict/output/progress equivalence cases. Extracted-environment smoke passed.
 The six previously unavailable proof-test artifacts remain explicitly reported by
 coverage; this change does not claim a successful build of those fixtures.
+
+## Cache exact literal demand in syntax metadata (2026-11-20)
+
+Pulled the other agent's `ea2a86ae2` same-head positive-congruence update before
+this integration. Compact arithmetic dispatch now consults two exact bits packed
+in the existing native scope-summary word: literal presence along its actual
+App/Proj/Let traversal, and constant-candidate presence along that same path.
+Binder types/bodies, case/fix/array payloads and let types are not added to that
+traversal. Possible aliases retain the original relevant-constant candidate
+lookup. Open terms with closed computations retain the same dispatch result.
+
+`syntax_demand_fast_exact` proves equality with the original callback-based walk
+for every callback; the backend's `arithmetic_compact_demand_exact` specializes
+it. Its primitive assumptions match the existing `syntax_summary_exact` theorem.
+No closedness scheduling gate, new axiom, proof reduction, fuel bound, typing or
+conversion verdict cache is introduced. Native accessors and constructor metadata
+remain part of the existing trusted extraction/runtime boundary; the representation
+uses the same two metadata fields and NDJSON is unchanged.
+
+Native differential tests compare literal/constant flags, original support
+metadata and both callback choices with independent recursive references,
+including open terms, noncanonical spines, overflow and deeply shared DAGs.
+The transformer rewrites only the intended root accessors and rejects changed
+accessor schemas before mutation; nested/local name collisions remain untouched.
+Five native-transform tool tests pass. Full checker tests and normal production
+benchmarks are recorded after completion below. Evidence:
+`/home/rocq4lean/cslib-literal-metadata-integration-20261120`.
+
+The normal production checker passes 105,364 syntax-summary/demand/reference/GC
+checks and 18,486 exact-sharing checks. In a matched same-executable control
+containing the other agent's congruence change on both sides, the original
+Kronecker helper body takes 15.136352s with the callback walk versus 12.317842s
+with metadata (1.229x). A normal-library original-body check takes 12.313287s;
+Nat-linear and polynomial controls take 0.122965s and 21.116579s respectively.
+These diagnostics import canonical dependency views without replaying their
+proofs; they are not full-library acceptance. Each uses 4GiB address space,
+3GiB RSS stop, no core dumps and an 8GiB host reserve. No proof/body replacement
+or compatibility flag is involved. Full runtime validation follows below.
+
+The complete pipeline all-plus-test build exits zero, with main suite failures:0.
+It includes original-proof Nat-linear, same-head/projection scheduling, literal
+hints, computed scalars, Unicode and genuine/forged worker controls; 429 exact
+streaming comparisons, 71 incremental Lean and 119 incremental Rocq cases with
+accepted raw replay; universe counts 13/65/128 plus genuine mutual telescope;
+and 182 verdict-only cases matching verdicts, diagnostics, progress and requested
+output/replay. All required checker proofs and new pure scheduling certificates
+compiled. The final test log and SHA256 are archived in the evidence report.
+The original full CSLib replay is resumed separately under the existing 12GiB
+address-space, independent 10GiB RSS/low-host-memory guard and 600s declaration
+budget, with unchanged input and no skipped proofs or compatibility assumptions.
+
+
+## Check closed local data before arithmetic evaluation (2026-11-20)
+
+The original `Polynomial.coeff_mul_X_pow._proof_1_1@0` stopped the full
+CSLib replay at its 600-second declaration deadline. Its reflected integer
+certificate left a closed local `m₁ := Mon.unit` as `#5` inside
+`Mon.code_k 2 #5`. The resulting apparent open operand prevented arithmetic
+reification, and ordinary unary Nat reduction encountered magnitudes up to
+`2^40`. Disabling arithmetic selection, conversion proposals, abbreviation
+priority, projection preferences or the extra oracle layer did not fix it.
+
+A declined Boolean WHNF proposal can now observe closed Relevant local data.
+It validates the original context and actual Boolean carrier/functions,
+evaluates the candidate, independently type-checks the original expression,
+and checks original-to-candidate conversion with the completed non-arithmetic
+comparator. Only a successful check may return the computed Boolean. Source
+soundness and totality reconstruct the original reference execution, without
+assuming candidate construction correct. Irrelevant proofs and open definitions
+are not expanded. Unrelated requests use the original proposal directly.
+Existing proposals, bodies, fallback, mathematical assumptions and SProp policy
+are preserved; no axioms, admissions, fuel or typing/conversion-result cache
+were added. The new soundness theorem has the same 33 named primitive
+assumptions as the existing Boolean-head proposal.
+
+The final normal production library checks the unchanged original helper body
+in 1.516945 seconds. This isolated benchmark imports canonical dependency views;
+it does not replay their proofs or establish full-library acceptance. It uses
+4 GiB address space, a proactive 3 GiB RSS stop, core dumps disabled and an
+8 GiB host reserve. A genuine fixture checks local monomial/numeral data and an
+unused opaque proof; whole/incremental modes, raw replay, final-proof-only data
+mutations and forged proofs are covered. Pure certificates also cover irrelevant
+and open-definition refusal and binder-depth preservation.
+
+Evidence: `/home/rocq4lean/cslib-coeff-mul-x-perf-20261120`.
+
+The preceding full-run timing log was also scanned for possible repeats. Three
+other named slow bodies present in this same genuine export were checked with
+the baseline and final libraries against identical imported source/tails:
+`OfSemiring.mul_helper@0` exceeds the 150-second diagnostic bound in both;
+private `KList.denote_eq._proof_1_1@0` takes 25.113869 versus 25.649108 seconds;
+private `PPoly.natAbs_coeff_le._proof_1_3@0` takes 117.765202 versus 125.148342
+seconds. No further instance of the repaired blocker is confirmed: these
+controls do not improve (about 2% and 6% slower, respectively). Generated long
+strings and choice-based `Infinite.natEmbeddingAux.eq_def` remain separate
+slow-case groups. This is not a claim that all old slow declarations are fixed.
+An initial unconditional fallback wrapper added measurable overhead; the final
+code adds that wrapper only for Boolean-operation WHNF requests.
+
+The full all-plus-test target completed with exit zero and no main-suite
+failures. All required new/downstream checker proofs and fixtures compiled;
+local-data tests passed both readers, raw replay and negative mutations.
+Existing Unicode, scalar, division/GCD/bitwise, forged-function/context and open
+worker-equation controls passed. Post-suite coverage passed 429 exact streaming
+comparisons, 71 incremental Lean and 119 incremental Rocq raw-replay cases,
+unbounded universes 13/65/128 with genuine 13/14 mutual telescopes, and 182
+verdict-only protocol/output/progress/raw-replay cases. Final logs and hashes
+are archived with the normal benchmark, named-assumption audit and similar-case
+comparison in the evidence directory.

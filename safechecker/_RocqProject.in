@@ -212,6 +212,8 @@ theories/template-typechecker/TemplateNatWorkerBooleanEvaluator.v
 theories/template-typechecker/TemplateNatBooleanHead.v
 theories/template-typechecker/TemplateNatBasicBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatBooleanHeadProposal.v
+theories/template-typechecker/TemplateNatLocalBooleanHeadProposal.v
+theories/template-typechecker/TemplateNatLocalBooleanHeadTests.v
 theories/template-typechecker/TemplateNatBooleanCheckedNumeral.v
 theories/template-typechecker/TemplateNatCharacterArithmetic.v
 theories/template-typechecker/TemplateNatCharacterBooleanHeadProposal.v

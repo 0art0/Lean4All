@@ -105,3 +105,91 @@ Proof.
  { apply summary_forallb_ext. intro x. exact (syntax_summary_exact k x). }
  now rewrite same.
 Defined.
+
+(** Exact syntax observations along the literal-dispatch traversal. These are
+    not whole-term occurrence tests: binders, casts and case bodies are not
+    visited by the reference dispatcher. Constants remain environment-dependent. *)
+Fixpoint syntax_demand_literal (t : term) : bool :=
+ match t with
+ | tNat _ _ => true
+ | tApp fn args => syntax_demand_literal fn || existsb syntax_demand_literal args
+ | tProj _ value => syntax_demand_literal value
+ | tLetIn _ value _ body => syntax_demand_literal value || syntax_demand_literal body
+ | _ => false end.
+Fixpoint syntax_demand_constant (t : term) : bool :=
+ match t with
+ | tConst _ _ => true
+ | tApp fn args => syntax_demand_constant fn || existsb syntax_demand_constant args
+ | tProj _ value => syntax_demand_constant value
+ | tLetIn _ value _ body => syntax_demand_constant value || syntax_demand_constant body
+ | _ => false end.
+Fixpoint syntax_demand_reference (constant : term -> bool) (t : term) : bool :=
+ match t with
+ | tNat _ _ => true
+ | tConst _ _ => constant t
+ | tApp fn args => syntax_demand_reference constant fn || existsb (syntax_demand_reference constant) args
+ | tProj _ value => syntax_demand_reference constant value
+ | tLetIn _ value _ body => syntax_demand_reference constant value || syntax_demand_reference constant body
+ | _ => false end.
+
+Lemma demand_exists_true {A} (f g : A -> bool) (xs : list A) (same : forall x, f x = true -> g x = true) :
+ existsb f xs = true -> existsb g xs = true.
+Proof.
+ induction xs as [|x xs ih]; cbn; [discriminate|].
+ intro yes. apply orb_true_iff in yes as [head|tail]; apply orb_true_iff.
+ - left; now apply same.
+ - right; now apply ih.
+Defined.
+Lemma demand_exists_empty {A} (f g h : A -> bool) (xs : list A)
+ (same : forall x, f x = false -> g x = false -> h x = false) :
+ existsb f xs = false -> existsb g xs = false -> existsb h xs = false.
+Proof.
+ induction xs as [|x xs ih]; cbn; [reflexivity|].
+ intros left right. apply orb_false_iff in left as [lf lt].
+ apply orb_false_iff in right as [rf rt]. apply orb_false_iff; split.
+ - now apply same.
+ - now apply ih.
+Defined.
+
+Fixpoint syntax_demand_literal_sound constant t {struct t} :
+ syntax_demand_literal t = true -> syntax_demand_reference constant t = true.
+Proof.
+ destruct t; cbn [syntax_demand_literal syntax_demand_reference]; try discriminate; try reflexivity.
+ - intro yes. apply orb_true_iff in yes as [found_head|found_args]; apply orb_true_iff.
+   + left. exact (syntax_demand_literal_sound constant _ found_head).
+   + right. exact (syntax_demand_literal_sound constant _ found_args).
+ - intro yes. apply orb_true_iff in yes as [found_head|found_args]; apply orb_true_iff.
+   + left. exact (syntax_demand_literal_sound constant _ found_head).
+   + right. eapply demand_exists_true; [|exact found_args].
+     intro x. exact (syntax_demand_literal_sound constant x).
+ - exact (syntax_demand_literal_sound constant _).
+Defined.
+
+Fixpoint syntax_demand_empty constant t {struct t} :
+ syntax_demand_literal t = false -> syntax_demand_constant t = false ->
+ syntax_demand_reference constant t = false.
+Proof.
+ destruct t; cbn [syntax_demand_literal syntax_demand_constant syntax_demand_reference];
+ try discriminate; try reflexivity.
+ - intros lit names. apply orb_false_iff in lit as [lv lb].
+   apply orb_false_iff in names as [cv cb]. apply orb_false_iff; split;
+   eapply syntax_demand_empty; eassumption.
+ - intros lit names. apply orb_false_iff in lit as [lf la].
+   apply orb_false_iff in names as [cf ca]. apply orb_false_iff; split.
+   + eapply syntax_demand_empty; eassumption.
+   + eapply demand_exists_empty; [|exact la|exact ca].
+     intro x. exact (syntax_demand_empty constant x).
+ - exact (syntax_demand_empty constant _).
+Defined.
+
+Definition syntax_demand_fast constant t :=
+ if syntax_demand_literal t then true else
+ if syntax_demand_constant t then syntax_demand_reference constant t else false.
+Lemma syntax_demand_fast_exact constant t :
+ syntax_demand_fast constant t = syntax_demand_reference constant t.
+Proof.
+ unfold syntax_demand_fast. destruct (syntax_demand_literal t) eqn:lit.
+ - symmetry. now apply syntax_demand_literal_sound.
+ - destruct (syntax_demand_constant t) eqn:names; [reflexivity|].
+   symmetry. now apply syntax_demand_empty.
+Qed.

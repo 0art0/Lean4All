@@ -1,5 +1,5 @@
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal.
-From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal.
+From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatLocalBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
 (** Source contracts for equation-validated arithmetic entry proposals.
     Actual declaration checks provide typed witnesses in a validated context.
@@ -426,11 +426,11 @@ Proof.
    apply arithmetic_validation_return_inv in first; discriminate.
  - now apply arithmetic_numeric_worker_proposal_reference.
 Qed.
-Lemma arithmetic_all_proposal_reference q result :
- arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+Lemma arithmetic_global_proposal_reference q result :
+ arithmetic_global_proposal declarations (template_universes Σ) valid_sort valid_instance q
   ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_all_proposal. intros observed.
+ unfold arithmetic_global_proposal. intros observed.
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest. injection rest as <-.
    pose proof (arithmetic_character_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
@@ -439,6 +439,22 @@ Proof.
    cbn [arithmetic_character_boolean_head_proposal] in first;
    apply arithmetic_validation_return_inv in first; discriminate.
  - now apply arithmetic_remaining_proposal_reference.
+Qed.
+Lemma arithmetic_all_proposal_reference q result :
+ arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+  ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_all_proposal. intros observed.
+ destruct (arithmetic_local_boolean_request q);
+ [|now apply arithmetic_global_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   now apply arithmetic_global_proposal_reference.
+ - pose proof (arithmetic_local_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+      valid_sort valid_instance sorts instances q result rest) as run.
+   destruct q as [request| | ]; [exact run| | ];
+   cbn [arithmetic_local_boolean_head_proposal] in rest;
+   apply arithmetic_validation_return_inv in rest; discriminate.
 Qed.
 Lemma arithmetic_probe_reference Γ t u answer :
  @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u

@@ -469,6 +469,7 @@ python3 ../tools/lean-template-import/tests/test_same_head_congruence.py ./check
 
 python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./checker.exe || fail "checked numeral wrapper tests"
 python3 ../tools/lean-template-import/tests/test_computed_scalars.py ./checker.exe || fail "computed scalar operand tests"
+python3 ../tools/lean-template-import/tests/test_local_arithmetic.py ./checker.exe || fail "local arithmetic tests"
 
 python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"
 python3 ../tools/lean-template-import/tests/test_nightly_decision_frames.py ./checker.exe || fail "nightly decision frame tests"

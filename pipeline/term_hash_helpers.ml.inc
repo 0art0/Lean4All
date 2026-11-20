@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-(* Inserted after Ast.term; child hashes and supportedness summaries are already present. *)
+(* Inserted after Ast.term; every child already carries exact metadata. *)
 let cached_hash = function
 | Rocq_tRel(h,s,_) -> h
 | Rocq_tVar(h,s,_) -> h
@@ -22,7 +22,7 @@ let cached_hash = function
 | Rocq_tString(h,s,_) -> h
 | Rocq_tArray(h,s,_,_,_,_) -> h
 | Rocq_tNat(h,s,_,_) -> h
-let cached_summary = function
+let cached_metadata = function
 | Rocq_tRel(h,s,_) -> s
 | Rocq_tVar(h,s,_) -> s
 | Rocq_tEvar(h,s,_,_) -> s
@@ -45,6 +45,14 @@ let cached_summary = function
 | Rocq_tArray(h,s,_,_,_,_) -> s
 | Rocq_tNat(h,s,_,_) -> s
 
+let cached_summary t = let payload=(cached_metadata t) lsr 2 in if payload=0 then -1 else if payload=1 then max_int else payload-2
+(* Two low bits describe the exact dispatch traversal; the upper payload is
+   0 for noncanonical spines, 1 for unknown range, or cutoff+2. Cutoffs are
+   bounded by cached_syntax_limit, including on 32-bit OCaml. *)
+let cached_literal_flags t=(cached_metadata t) land 3
+let cached_demand_literal t = cached_literal_flags t land 1 <> 0
+let cached_demand_constant t = cached_literal_flags t land 2 <> 0
+let cached_pack_summary summary flags = ((if summary<0 then 0 else if summary=max_int then 1 else summary+2) lsl 2) lor flags
 (* -1: noncanonical application spine; max_int: conservatively unknown range.
    Otherwise the integer is the exact least supportedness cutoff.  Oversized
    ranges are never truncated into a positive answer: the getter falls back. *)
@@ -103,7 +111,7 @@ let cached_same_branch b c=b.bcontext=c.bcontext && b.bbody==c.bbody
 let cached_same_def d e=d.dname=e.dname && d.dtype==e.dtype && d.dbody==e.dbody && d.rarg=e.rarg
 
 let cached_same_node a b =
- a == b || (cached_hash a = cached_hash b && cached_summary a = cached_summary b && match a,b with
+ a == b || (cached_hash a = cached_hash b && cached_metadata a = cached_metadata b && match a,b with
  | Rocq_tRel(_,_,a),Rocq_tRel(_,_,b) -> a=b
  | Rocq_tVar(_,_,a),Rocq_tVar(_,_,b) -> a=b
  | Rocq_tEvar(_,_,a,xs),Rocq_tEvar(_,_,b,ys) -> a=b && cached_same_children xs ys
@@ -139,52 +147,52 @@ let cached_intern_exact node =
    if !cached_intern_writes>=cached_intern_limit then (CachedExactTerms.clear cached_intern_table;cached_intern_writes:=0;incr cached_intern_clears);
    CachedExactTerms.add cached_intern_table node;incr cached_intern_writes;node
 
-let cached_Rocq_tRel x = cached_intern_exact ( Rocq_tRel(hash_mix 1(hash_meta x),(cached_syntax_rel 1 x),x))
+let cached_Rocq_tRel x = cached_intern_exact ( Rocq_tRel(hash_mix 1(hash_meta x),cached_pack_summary ((cached_syntax_rel 1 x)) (0),x))
 
-let cached_Rocq_tVar x = cached_intern_exact ( Rocq_tVar(hash_mix 2(hash_meta x),(0),x))
+let cached_Rocq_tVar x = cached_intern_exact ( Rocq_tVar(hash_mix 2(hash_meta x),cached_pack_summary 0 0,x))
 
-let cached_Rocq_tEvar i xs = cached_intern_exact ( Rocq_tEvar(hash_list(hash_mix 3(hash_meta i))xs,(cached_syntax_many xs),i,xs))
+let cached_Rocq_tEvar i xs = cached_intern_exact ( Rocq_tEvar(hash_list(hash_mix 3(hash_meta i))xs,cached_pack_summary ((cached_syntax_many xs)) (0),i,xs))
 
-let cached_Rocq_tSort s = cached_intern_exact ( Rocq_tSort(hash_mix 4(hash_meta s),(0),s))
+let cached_Rocq_tSort s = cached_intern_exact ( Rocq_tSort(hash_mix 4(hash_meta s),cached_pack_summary 0 0,s))
 
-let cached_Rocq_tCast a k b = cached_intern_exact ( Rocq_tCast(hash_mix(hash_mix(hash_mix 5(hash_meta k))(cached_hash a))(cached_hash b),(cached_syntax_join (cached_summary a) (cached_summary b)),a,k,b))
+let cached_Rocq_tCast a k b = cached_intern_exact ( Rocq_tCast(hash_mix(hash_mix(hash_mix 5(hash_meta k))(cached_hash a))(cached_hash b),cached_pack_summary ((cached_syntax_join (cached_summary a) (cached_summary b))) (0),a,k,b))
 
-let cached_Rocq_tProd n a b = cached_intern_exact ( Rocq_tProd(hash_mix(hash_mix(hash_mix 6(hash_meta n))(cached_hash a))(cached_hash b),(cached_syntax_join (cached_summary a) (cached_syntax_under 1 (cached_summary b))),n,a,b))
+let cached_Rocq_tProd n a b = cached_intern_exact ( Rocq_tProd(hash_mix(hash_mix(hash_mix 6(hash_meta n))(cached_hash a))(cached_hash b),cached_pack_summary ((cached_syntax_join (cached_summary a) (cached_syntax_under 1 (cached_summary b)))) (0),n,a,b))
 
-let cached_Rocq_tLambda n a b = cached_intern_exact ( Rocq_tLambda(hash_mix(hash_mix(hash_mix 7(hash_meta n))(cached_hash a))(cached_hash b),(cached_syntax_join (cached_summary a) (cached_syntax_under 1 (cached_summary b))),n,a,b))
+let cached_Rocq_tLambda n a b = cached_intern_exact ( Rocq_tLambda(hash_mix(hash_mix(hash_mix 7(hash_meta n))(cached_hash a))(cached_hash b),cached_pack_summary ((cached_syntax_join (cached_summary a) (cached_syntax_under 1 (cached_summary b)))) (0),n,a,b))
 
-let cached_Rocq_tLetIn n a b c = cached_intern_exact ( Rocq_tLetIn(hash_mix(hash_mix(hash_mix(hash_mix 8(hash_meta n))(cached_hash a))(cached_hash b))(cached_hash c),(cached_syntax_join (cached_syntax_join (cached_summary a) (cached_summary b)) (cached_syntax_under 1 (cached_summary c))),n,a,b,c))
+let cached_Rocq_tLetIn n a b c = cached_intern_exact ( Rocq_tLetIn(hash_mix(hash_mix(hash_mix(hash_mix 8(hash_meta n))(cached_hash a))(cached_hash b))(cached_hash c),cached_pack_summary ((cached_syntax_join (cached_syntax_join (cached_summary a) (cached_summary b)) (cached_syntax_under 1 (cached_summary c)))) (cached_literal_flags a lor cached_literal_flags c),n,a,b,c))
 
-let cached_Rocq_tApp f xs = cached_intern_exact ( Rocq_tApp(hash_list(hash_mix 9(cached_hash f))xs,((match f,xs with Rocq_tApp _,_ | _,[] -> -1 | _ -> cached_syntax_join (cached_summary f) (cached_syntax_many xs))),f,xs))
+let cached_Rocq_tApp f xs = cached_intern_exact ( Rocq_tApp(hash_list(hash_mix 9(cached_hash f))xs,cached_pack_summary (((match f,xs with Rocq_tApp _,_ | _,[] -> -1 | _ -> cached_syntax_join (cached_summary f) (cached_syntax_many xs)))) (Stdlib.List.fold_left(fun bits x->bits lor cached_literal_flags x)(cached_literal_flags f) xs),f,xs))
 
-let cached_Rocq_tConst k u = cached_intern_exact ( Rocq_tConst(hash_mix 10(hash_meta(k,u)),(0),k,u))
+let cached_Rocq_tConst k u = cached_intern_exact ( Rocq_tConst(hash_mix 10(hash_meta(k,u)),cached_pack_summary 0 2,k,u))
 
-let cached_Rocq_tInd i u = cached_intern_exact ( Rocq_tInd(hash_mix 11(hash_meta(i,u)),(0),i,u))
+let cached_Rocq_tInd i u = cached_intern_exact ( Rocq_tInd(hash_mix 11(hash_meta(i,u)),cached_pack_summary 0 0,i,u))
 
-let cached_Rocq_tConstruct i j u = cached_intern_exact ( Rocq_tConstruct(hash_mix 12(hash_meta(i,j,u)),(0),i,j,u))
+let cached_Rocq_tConstruct i j u = cached_intern_exact ( Rocq_tConstruct(hash_mix 12(hash_meta(i,j,u)),cached_pack_summary 0 0,i,j,u))
 
 let cached_Rocq_tCase ci p c bs = cached_intern_exact (
  let h=hash_mix 13(hash_meta(ci,p.puinst,p.pcontext,Stdlib.List.map(fun b->b.bcontext)bs))in
  let h=hash_list(hash_mix(hash_list h p.pparams)(cached_hash p.preturn))(match p.pinvert with None->[]|Some xs->xs)in
  let h=Stdlib.List.fold_left(fun h b->hash_mix h(cached_hash b.bbody))(hash_mix h(cached_hash c))bs in
- Rocq_tCase(h,(cached_syntax_case p c bs),ci,p,c,bs))
+ Rocq_tCase(h,cached_pack_summary ((cached_syntax_case p c bs)) (0),ci,p,c,bs))
 
-let cached_Rocq_tProj p c = cached_intern_exact ( Rocq_tProj(hash_mix(hash_mix 14(hash_meta p))(cached_hash c),(cached_summary c),p,c))
+let cached_Rocq_tProj p c = cached_intern_exact ( Rocq_tProj(hash_mix(hash_mix 14(hash_meta p))(cached_hash c),cached_pack_summary ((cached_summary c)) (cached_literal_flags c),p,c))
 
 let hash_defs h ds = Stdlib.List.fold_left(fun h d->hash_mix(hash_mix(hash_mix h(hash_meta(d.dname,d.rarg)))(cached_hash d.dtype))(cached_hash d.dbody))h ds
-let cached_Rocq_tFix ds i = cached_intern_exact ( Rocq_tFix(hash_defs(hash_mix 15(hash_meta i))ds,(cached_syntax_definitions ds),ds,i))
+let cached_Rocq_tFix ds i = cached_intern_exact ( Rocq_tFix(hash_defs(hash_mix 15(hash_meta i))ds,cached_pack_summary ((cached_syntax_definitions ds)) (0),ds,i))
 
-let cached_Rocq_tCoFix ds i = cached_intern_exact ( Rocq_tCoFix(hash_defs(hash_mix 16(hash_meta i))ds,(cached_syntax_definitions ds),ds,i))
+let cached_Rocq_tCoFix ds i = cached_intern_exact ( Rocq_tCoFix(hash_defs(hash_mix 16(hash_meta i))ds,cached_pack_summary ((cached_syntax_definitions ds)) (0),ds,i))
 
-let cached_Rocq_tInt x = cached_intern_exact ( Rocq_tInt(hash_mix 17(hash_meta x),(0),x))
+let cached_Rocq_tInt x = cached_intern_exact ( Rocq_tInt(hash_mix 17(hash_meta x),cached_pack_summary 0 0,x))
 
-let cached_Rocq_tFloat x = cached_intern_exact ( Rocq_tFloat(hash_mix 18(hash_meta x),(0),x))
+let cached_Rocq_tFloat x = cached_intern_exact ( Rocq_tFloat(hash_mix 18(hash_meta x),cached_pack_summary 0 0,x))
 
-let cached_Rocq_tString x = cached_intern_exact ( Rocq_tString(hash_mix 19(hash_meta x),(0),x))
+let cached_Rocq_tString x = cached_intern_exact ( Rocq_tString(hash_mix 19(hash_meta x),cached_pack_summary 0 0,x))
 
-let cached_Rocq_tArray u xs d t = cached_intern_exact ( Rocq_tArray(hash_mix(hash_mix(hash_list(hash_mix 20(hash_meta u))xs)(cached_hash d))(cached_hash t),(cached_syntax_join (cached_syntax_join (cached_syntax_many xs) (cached_summary d)) (cached_summary t)),u,xs,d,t))
+let cached_Rocq_tArray u xs d t = cached_intern_exact ( Rocq_tArray(hash_mix(hash_mix(hash_list(hash_mix 20(hash_meta u))xs)(cached_hash d))(cached_hash t),cached_pack_summary ((cached_syntax_join (cached_syntax_join (cached_syntax_many xs) (cached_summary d)) (cached_summary t))) (0),u,xs,d,t))
 
-let cached_Rocq_tNat i n = cached_intern_exact ( Rocq_tNat(hash_mix(hash_mix 21(hash_meta i))(Z.hash n),(0),i,n))
+let cached_Rocq_tNat i n = cached_intern_exact ( Rocq_tNat(hash_mix(hash_mix 21(hash_meta i))(Z.hash n),cached_pack_summary 0 1,i,n))
 
 (* Reuse only reference-computed lifting/substitution/closedness results within one root
    operation. Parameter identity and exact binder depth are part of the key.

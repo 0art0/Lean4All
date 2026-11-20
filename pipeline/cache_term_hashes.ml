@@ -108,6 +108,28 @@ let share_transforms argument_name items =
   | _->item)items in
  if Hashtbl.length wrapped<>3 then failwith "missing Ast.lift/subst/closedn definitions";
  result
+(* Metadata accessors are changed only at the source module's root. A nested
+   same-named helper or a changed argument schema must not be captured. *)
+let share_demand_getters alias items =
+ let rewritten=ref false in
+ let binding v = match v.pvb_pat.ppat_desc with
+ | Ppat_var {txt=("syntax_demand_literal"|"syntax_demand_constant" as name);_}->
+   let unary=match v.pvb_expr.pexp_desc with
+    | Pexp_function _ -> true
+    | Pexp_fun(Nolabel,None,{ppat_desc=Ppat_var _;_},body)->
+      (match body.pexp_desc with Pexp_fun _|Pexp_function _->false|_->true)
+    | _ -> false in
+   if not unary then failwith("unsupported literal-demand accessor schema "^name);
+   rewritten:=true;
+   let getter=if name="syntax_demand_literal" then "cached_demand_literal" else "cached_demand_constant" in
+   (match Parse.implementation(Lexing.from_string("let "^name^" term = "^alias^"."^getter^" term"))with
+    |[{pstr_desc=Pstr_value(_, [b]);_}]->{v with pvb_expr=b.pvb_expr}
+    |_->assert false)
+ |_->v in
+ let items=Stdlib.List.map(fun item->match item.pstr_desc with
+  |Pstr_value(recursive,bindings)->{item with pstr_desc=Pstr_value(recursive,Stdlib.List.map binding bindings)}
+  |_->item)items in
+ !rewritten,items
 let run file =
  let stem=Filename.remove_extension file in let module_name=String.capitalize_ascii(Filename.basename stem)in
  Hashtbl.clear exprs;Hashtbl.clear pats;Hashtbl.clear types;root_type:=None;
@@ -168,12 +190,13 @@ let run file =
    match i.pstr_desc with Pstr_type(_,ds)when module_name="Ast" && Stdlib.List.exists(fun d->Hashtbl.mem types(key d.ptype_loc))ds ->
     let b=Lexing.from_string !helper_source in Location.init b "__cached_hash_helpers.ml";let helpers=Parse.implementation b in
     let names=Hashtbl.fold(fun n _ acc->("let cached_"^n^" = cached_"^n)::acc)constructors[] |> Stdlib.List.sort String.compare in
-    let code="module "^alias^" = struct let cached_hash = cached_hash let cached_summary = cached_summary let cached_supported = cached_supported "^String.concat " " names^" end"in
+    let code="module "^alias^" = struct let cached_hash = cached_hash let cached_summary = cached_summary let cached_demand_literal = cached_demand_literal let cached_demand_constant = cached_demand_constant let cached_supported = cached_supported "^String.concat " " names^" end"in
     mapped::(helpers@Parse.implementation(Lexing.from_string code))
    | _->[mapped])items)}in
  let output=mapper.structure mapper original_source in
+ let demand_getters,output=if module_name="TemplateSyntaxSummary" then share_demand_getters alias output else false,output in
  let output=if module_name="Ast" then share_transforms (fresh_argument 0) output else output in
- let output=if module_name="Ast" || (Hashtbl.length exprs=0 && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
+ let output=if module_name="Ast" || (Hashtbl.length exprs=0 && not demand_getters && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
  write_atomic file Pprintast.structure output;
  if Sys.file_exists(stem^".mli") then begin
  Hashtbl.clear types;root_type:=None;
@@ -183,7 +206,7 @@ let run file =
  let source=parse_file(stem^".mli")Parse.interface in let source=mapper.signature mapper source in
  let additions=Hashtbl.fold(fun n ts acc -> let ty=Stdlib.List.fold_right(fun a b->Typ.arrow Nolabel a b)ts termty in
  Sig.value(Val.mk(Location.mknoloc("cached_"^n))ty)::acc)constructors [] |> Stdlib.List.sort(fun a b -> match a.psig_desc,b.psig_desc with Psig_value a,Psig_value b -> String.compare a.pval_name.txt b.pval_name.txt | _ -> assert false) in
- let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\nval cached_intern_exact : term -> term\nval cached_intern_stats : unit -> int * int * int\n")@additions in
+ let additions=Parse.interface(Lexing.from_string "val cached_hash : term -> int\nval cached_summary : term -> int\nval cached_demand_literal : term -> bool\nval cached_demand_constant : term -> bool\nval cached_supported : Datatypes.nat -> term -> (unit -> bool) -> bool\nval cached_intern_exact : term -> term\nval cached_intern_stats : unit -> int * int * int\n")@additions in
  write_atomic (stem^".mli") Pprintast.signature(source@(if module_name="Ast" then additions else []))
  end
 let ()=helper_source:=(let f=open_in Sys.argv.(1)in let s=really_input_string f(in_channel_length f)in close_in f;s);

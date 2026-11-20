@@ -539,3 +539,5 @@ Separate Extraction streamed_main incremental_main incremental_verdict TemplateN
   ImportUnified.reprint ImportUnified.detect_dialect
   bisect explain back_of plain_report lean_report export_tests
   TemplateSyntaxSummary.syntax_summary TemplateSyntaxSummary.summary_check.
+
+From MetaRocq.SafeChecker Require Import TemplateNatLocalBooleanHeadTests.

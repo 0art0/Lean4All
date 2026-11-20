@@ -60,3 +60,27 @@ Example small_expression_cost_is_bounded :
    let twice e := arithmetic_addition (scheduling_function "Nat.add") e e in
    twice (twice (twice (twice x)))) = false.
 Proof. reflexivity. Qed.
+
+(** The metadata shortcut preserves selection, including open terms and aliases.
+    These examples concern dispatch observations, not conversion acceptance. *)
+Example open_literal_demand declarations :
+ arithmetic_compact_demand declarations
+   (Ast.tApp (Ast.tRel 0) [scheduling_literal 1000000%N]) = true.
+Proof. reflexivity. Qed.
+Example literal_free_open_demand declarations :
+ arithmetic_compact_demand declarations (Ast.tApp (Ast.tRel 0) [Ast.tRel 1]) = false.
+Proof. reflexivity. Qed.
+Example alias_observation_is_retained declarations key instance :
+ arithmetic_compact_demand declarations (Ast.tConst key instance) =
+ arithmetic_compact_constant declarations (Ast.tConst key instance).
+Proof. reflexivity. Qed.
+Example binder_body_is_not_a_dispatch_occurrence declarations :
+ arithmetic_compact_demand declarations
+   (Ast.tLambda {|binder_name:=nAnon;binder_relevance:=Relevant|}
+      (scheduling_literal 1%N) (scheduling_literal 1000000%N)) = false.
+Proof. reflexivity. Qed.
+Example let_type_is_not_a_dispatch_occurrence declarations :
+ arithmetic_compact_demand declarations
+   (Ast.tLetIn {|binder_name:=nAnon;binder_relevance:=Relevant|}
+      (Ast.tRel 0) (scheduling_literal 1000000%N) (Ast.tRel 1)) = false.
+Proof. reflexivity. Qed.

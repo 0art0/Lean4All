@@ -1,5 +1,5 @@
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal TemplateNatCharacterArithmetic.
-From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator.
+From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator TemplateNatLocalBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
 (** Arithmetic proposals are validated against the frozen reference backend.
     The executable driver carries no mathematical assumptions; its refinement
@@ -7,7 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal Template
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Common Require NatLit.
-From MetaRocq.Template Require Import Ast TemplateBasicAst.
+From MetaRocq.Template Require Import Ast TemplateBasicAst TemplateSyntaxSummary.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require Import TemplateConversionPartial.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
@@ -69,10 +69,21 @@ Definition arithmetic_remaining_proposal declarations universes valid_sort valid
  p_bind (arithmetic_boolean_head_proposal declarations universes valid_sort valid_instance q)
   (fun result => match result with Some answer => p_ret (Some answer)
    | None => arithmetic_numeric_worker_proposal declarations universes valid_sort valid_instance q end).
-Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+Definition arithmetic_global_proposal declarations universes valid_sort valid_instance q :=
  p_bind (arithmetic_character_boolean_head_proposal declarations universes valid_sort valid_instance q)
   (fun result => match result with Some answer => p_ret (Some answer)
    | None => arithmetic_remaining_proposal declarations universes valid_sort valid_instance q end).
+(** No extra partial-computation wrapper for unrelated requests. *)
+Definition arithmetic_local_boolean_request q :=
+ match q with split_local (request_whnf _ raw) => arithmetic_local_boolean_surface raw
+ | _ => false end.
+(** Preserve existing proposals; a declined WHNF may try a checked local-data candidate. *)
+Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+ if arithmetic_local_boolean_request q then
+ p_bind (arithmetic_global_proposal declarations universes valid_sort valid_instance q)
+  (fun result => match result with Some answer => p_ret (Some answer)
+   | None => arithmetic_local_boolean_head_proposal declarations universes valid_sort valid_instance q end)
+ else arithmetic_global_proposal declarations universes valid_sort valid_instance q.
 (** Only schedules certified head execution; the proposal still has to prove
     its answer against the unchanged reference body. *)
 Fixpoint arithmetic_string_head_term (raw : Ast.term) : bool :=
@@ -106,20 +117,25 @@ Definition arithmetic_character_demand_selected q :=
     unfold recursive arithmetic before a nested head gets its native proposal.
     Selection supplies no answer: proposals still refine the reference graph,
     and declined proposals execute the unchanged reference body. *)
-Fixpoint arithmetic_compact_demand declarations (raw : Ast.term) : bool :=
+Definition arithmetic_compact_constant declarations (raw : Ast.term) : bool :=
  match raw with
- | Ast.tNat _ _ => true
  | Ast.tConst key _ => match template_lookup declarations key with
      | Some (Ast.Env.ConstantDecl cb) => match cb.(Ast.Env.cst_relevance) with
        | Relevant => match arithmetic_size_candidate declarations raw with
            Some _ => true | None => false end
        | _ => false end
      | _ => false end
- | Ast.tApp function arguments => arithmetic_compact_demand declarations function ||
-     existsb (arithmetic_compact_demand declarations) arguments
- | Ast.tProj _ value => arithmetic_compact_demand declarations value
- | Ast.tLetIn _ value _ body => arithmetic_compact_demand declarations value || arithmetic_compact_demand declarations body
  | _ => false end.
+Definition arithmetic_compact_demand_reference declarations :=
+ syntax_demand_reference (arithmetic_compact_constant declarations).
+(** Literal presence is a positive syntax observation. Absence of both literals
+    and constant candidates is a negative one; possible aliases still execute
+    the original environment-dependent walk. Both shortcuts are exact. *)
+Definition arithmetic_compact_demand declarations :=
+ syntax_demand_fast (arithmetic_compact_constant declarations).
+Lemma arithmetic_compact_demand_exact declarations raw :
+ arithmetic_compact_demand declarations raw = arithmetic_compact_demand_reference declarations raw.
+Proof. apply syntax_demand_fast_exact. Qed.
 Definition arithmetic_compact_demand_selected declarations q :=
  match q with
  | split_local (request_whnf _ raw) => arithmetic_compact_demand declarations raw

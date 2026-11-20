@@ -91,6 +91,37 @@ let () =
                     self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
                     self.assertEqual(source.read_text(), declaration)
 
+    def test_changed_demand_accessor_schema_leaves_source_intact(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-demand-schema-') as directory:
+            directory = Path(directory)
+            source = directory / 'TemplateSyntaxSummary.ml'
+            original = 'let syntax_demand_literal term extra = term || extra\n'
+            source.write_text(original)
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                     str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                    cwd=directory, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'unsupported literal-demand accessor schema', result.stderr)
+            self.assertEqual(source.read_text(), original)
+
+    def test_nested_demand_helpers_are_not_rewritten(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-demand-shadow-') as directory:
+            directory = Path(directory)
+            source = directory / 'TemplateSyntaxSummary.ml'
+            source.write_text("""
+module Inner = struct let syntax_demand_literal _ _ = 17 end
+let answer () = let syntax_demand_constant _ _ = 23 in
+  Inner.syntax_demand_literal () () + syntax_demand_constant () ()
+let () = assert (answer () = 40)
+""")
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                            str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                           cwd=directory, check=True)
+            subprocess.run(['ocamlc', source.name, '-o', 'shadow.exe'], cwd=directory, check=True)
+            subprocess.run([str(directory / 'shadow.exe')], check=True)
+
 
 if __name__ == '__main__':
     unittest.main()
