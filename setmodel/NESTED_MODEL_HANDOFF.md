@@ -1,3 +1,49 @@
+**RESUME HERE (run 97, 2026-11-20).** Two new files, registered after NestedMvpArgUp.v: `theories/NestedMvpBornSortEq.v` and `theories/NestedMvpBornLevelsSrc.v`. No existing .v was edited. PA is byte-identical, the gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Two probes were run: Q1 (diagnostic, finished) and Q2 (combined re-measure, **timed out at 3600 s, so no result**).
+
+### 1. Built
+- **`NestedMvpBornSortEq.v` (D96-2, sound part only).**
+  - Finding: a one-sided `leq_sort` arm is **unsound** for the compiled born field. The typing system has no subsumptive cumulativity rule (no `type_Cumul`):
+    - `type_Conv` reads a `convSpec0` conversion, and `conv_Sort` needs `eq_sort`;
+    - `type_Up` needs an explicit lift node and an exact inner sort;
+    - `type_local_ctx`/`TypUnivRel` require the declared sort exactly.
+    The run 96 note ("type_Cumul plus wf_sort") was wrong.
+  - Built instead: the two-sided arm `mvp_seqb s t` (`s == t || mvp_upb s t && mvp_upb t s`, reused from NestedMvpBetaChain.v). It is sound for `eq_sort` by antisymmetry.
+  - Definitions: `mvp_born_sortb_n3e` (+ `_of` from sortb_n3, `_sound`), `mvp_seqb_relevance`, `mvp_seqb_retype` (`X : tSort s` and `wf_sort s'` give `X : tSort s'`, via type_Conv + conv_Sort), `mvp_born_fieldb_n3e` / `fields_okb_n3e` / `allb_n3e(_k)` / `okb_n3e`, each implied by its n3a counterpart, plus `_inst` (same statement as n3a) and `_nth`.
+  - No n4 seqb argument arm was built: Q1 shows every argument sort mismatch is strict (below), so a two-sided arm cannot fire there.
+- **`NestedMvpBornLevelsSrc.v` (D96-3 / key 41).**
+  - `mvp_tab_levels_s D md0 md T` is `mvp_tab_levels D md T` united with the same set computed over a second declaration md0 (the source block before `mvp_born_pre_env`).
+  - Lemmas: `_sub`, `_global` and `_ue_ok`. They take the same facts for md0 as `mvp_tab_levels_global` takes for md: wf, on_udecl, fresh name, on_inductive.
+  - `mvp_born_consb_l D L` is the consistency conjunct at a given set. It comes with `_of_t` (implied by consb_t at any superset) and `_consistent` (sound at any global set).
+  - `mvp_born_okb_n3s md0` is okb_n3e at the extended set.
+  - Key instance levels are deliberately NOT added. consb checks the key instances against L, so adding them would make the check circular.
+- Restrictions: all boolean and decidable, documented here. Standalone compile is about 4 s per file. The make build is up to date.
+
+### 2. Real env (Q1: 1467 s, 3.6 GB, S/r97/q/Q1.out; run under orc_all/fas, default = sprop flags)
+- **Keys 26–30 sortb (verified).** σ is the container's own monomorphic level; cap is the instantiated copy sort.
+  - Key 27 All_cons: σ = Type(All_Forall.83), cap = Type(EnvironmentTyping.470), key instance [470;470]. Keys 28/30 are the same with 476 and PCUICFixObligation.77.
+  - Key 26 All3_cons: σ = Type(All_Forall.537), cap = Type(0 ⊔ 222 ⊔ 223 ⊔ 224 ⊔ CumulativitySpec.616).
+  - Relevance is equal in all cases.
+  - Inferred: this is a template-polymorphism instance against its declared level, so the gap is strict (instance ≤ declared), not an equality. The two-sided arm cannot close it under a sound oracle. Under orc_all it passes trivially, so a probe cannot measure it.
+- **Args 6/7 (verified).** `tUp s0 → 501 (target 2|4 ..)` with j = 2/4 ≥ #|md.bodies| = 1, so these are copies. The copy ind_sort is (0 ⊔ 513 ⊔ 520 ⊔ 2081), while s0 is a 12-level join containing it. Strict.
+- **Args 55–57 (verified).** Inner `tUp 82 → 632 (target 0 ..)`, an ORIGINAL body (j = 0). Its ind_sort is Typing.118 against s0 = 82. Strict.
+- **Args 72–77 (verified).** The chain `tUp 526→513 (tUp 118→1440 x)` is mis-chained: the inner s2 (1440) is not the outer s1 (526). mvp_upc rightly refuses it, because it would need a conversion 1440 = 526.
+- **Arg 41 (verified).** The inner tUp target sort CumulativitySpec.616 is **not in L** (all other checks T). 616 is also the second instance level of the All3 key 26. Inferred: 616 occurs only in the nested occurrences that `mvp_born_pre_env` replaced, so it is absent from md2. This is the consb_t key 41 failure too. Built: `mvp_tab_levels_s`. Not measured.
+- **D96-3 Box(and ..) (verified).** All its levels are in L (notL = [] for keys 62–67 and entries 0/2). The failure is **not a level omission**. on_universes's `on_sortb` rejects `sProp` when `use_sprop = true`, and the run 96/97 probes used `default_checker_flags = sprop_checker_flags`. The Prop annotations inside `Box (and ..)` therefore fail. The born test files (ModelNestedBornIxTests.v, ModelNestedBornIxKTests.v) use `prop_checker_flags`. Inferred: keys 62–67 (ix) and entries 0/2 pass the universe test at prop flags. **Probe artifact; no code fix.**
+- **Q2 (S/r97/q/Q2.v, prop flags; timed out, no data).** It measured allb n3a/n3e at L and Ls, consb_l, cap n3/n4 at L/Ls, the remaining okb conjuncts, okb_n3e and okb_n3s. Too much work for one 3600 s run (P1 + P3 alone take about 3100 s). Next run: split it into two probes. Q2.v is reusable as-is if trimmed.
+
+### 3. Verified vs inferred
+- Verified (Q1): every sort, level and chain value quoted in section 2.
+- Inferred: the template-strictness reading; 616 being lost in pre_env; Box passing at prop flags; the gains of okb_n3s.
+
+### 4. Decisions needed
+- **D97-1.** Strict sort gaps (keys 26–30 field sort; args 6/7/55–57) are sound only with an explicit `tUp` in the compiled term. The options:
+  - (a) the compile wraps a born field/arg whose copy sort is strictly below the declared one in `tUp cs σ` (a compile change, statements of nested_field_target and related lemmas change);
+  - (b) the copy sort is taken as the declared (template) sort, changing `mvp_cap_sort_u`/the copy ind_sort;
+  - (c) accept the refusal.
+- **D97-2.** Pipeline md0: should the pipeline pass the pre-pass block md' as md0 to okb_n3s? That needs on_inductive for md' (it is the source block, so expected to be available) at the consumer.
+- **D97-3.** The re-measure probe flags: use prop_checker_flags for the real env (as the born tests do).
+- Open from run 96: D96-1 (wiring n4 into Section Copy). Mis-chained lifts 72–77 need a conversion between unrelated levels: refuse (recommended).
+
 **RESUME HERE (run 96, 2026-11-20). One new file, `theories/NestedMvpArgUp.v`, registered after NestedMvpBornIxAll.v. No existing .v was edited. PA is identical, the gate is unchanged, and there are no admits, axioms, fuel or new hypotheses. Two real-env probes were run (P1 and P3; the third was not used).**
 
 **Main findings.**

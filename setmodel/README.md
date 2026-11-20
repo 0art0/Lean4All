@@ -2981,3 +2981,4 @@ fully checked Tree/List block. `ModelNestedPolynomialOpeningTests.v` connects
 that emission to covariance. This still requires an explicit source catalog;
 nested source fields such as `Box self`, general dependent captures/indices,
 and the full model correspondence remain outside this interface.
+Run 97 (2026-11-20): new NestedMvpBornSortEq.v (two-sided oracle sort test mvp_seqb for the born field, sound by antisymmetry + type_Conv/conv_Sort; one-sided leq shown unsound without a compile-time tUp, D97-1) and NestedMvpBornLevelsSrc.v (table level set extended with the source block, consb_l, okb_n3s; for level CumulativitySpec.616 lost in the pre-env, key 41). Real env (Q1): sort gaps 26-30/6/7/55-57 are strict; 72-77 mis-chained; Box(and..) failure is a probe artifact (sprop flags), not a level omission. Re-measure probe timed out. Gate unchanged, PA identical.
