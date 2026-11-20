@@ -146,6 +146,48 @@ Proof.
     (opaque_base_probe declarations universes) opaque_base_sound opaque_base_ready).
 Qed.
 
+Lemma opaque_nested_sound Γ t u :
+  opaque_nested_probe declarations universes Γ t u ↦ Some true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  intro computed. apply opaque_probe_replays in computed.
+  apply computational_pfix_graph_iff in computed.
+  exact (recursive_request_sound_with wfΣ hInj hHeads hNorm hComparison translated
+    (opaque_structural_probe declarations universes) opaque_structural_lazy_sound
+    (untyped_conv Γ t u) (Some true) computed).
+Qed.
+
+Lemma opaque_nested_ready : oracle_ready (opaque_nested_probe declarations universes).
+Proof.
+  intros Γ t u A B s r left right sortedL sortedR related.
+  destruct (recursive_defined_with wfΣ hInj hHeads hNorm hComparison translated
+    (opaque_structural_probe declarations universes) opaque_structural_lazy_sound opaque_structural_ready
+    Γ t u A B s r left right sortedL sortedR related) as [answer computed].
+  exact (opaque_probe_ready declarations _ _ _ _ answer computed).
+Qed.
+
+Lemma opaque_argument_sound Γ t u :
+  opaque_argument_probe declarations universes Γ t u ↦ Some true ->
+  comparison_sound (Σ := Σ) Γ t u (Some true).
+Proof.
+  exact (structural_arguments_sound wfΣ hInj hHeads hNorm hComparison
+    (opaque_nested_probe declarations universes) opaque_nested_sound Γ t u).
+Qed.
+
+Lemma opaque_argument_lazy_sound Γ t u :
+  opaque_argument_probe declarations universes Γ t u ↦ Some true ->
+  lazy_delta_comparison_sound (Σ := Σ) Γ t u.
+Proof.
+  intro computed. apply (structural_comparison_lazy wfΣ hInj hHeads hNorm hComparison).
+  exact (opaque_argument_sound Γ t u computed).
+Qed.
+
+Lemma opaque_argument_ready : oracle_ready (opaque_argument_probe declarations universes).
+Proof.
+  exact (structural_arguments_defined wfΣ hInj hHeads hNorm hComparison
+    (opaque_nested_probe declarations universes) opaque_nested_sound opaque_nested_ready).
+Qed.
+
 Theorem opaque_complete Γ t u A s
   (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
   exists answer, opaque_conversion declarations universes
@@ -153,7 +195,7 @@ Theorem opaque_complete Γ t u A s
     (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
 Proof.
   exact (untyped_complete_with wfΣ hInj hHeads hNorm hComparison translated
-    (opaque_structural_probe declarations universes) opaque_structural_lazy_sound opaque_structural_ready
+    (opaque_argument_probe declarations universes) opaque_argument_lazy_sound opaque_argument_ready
     Γ t u A s left right sorted).
 Qed.
 
@@ -164,7 +206,7 @@ Theorem opaque_types_complete Γ t u s r
     (answer = true <-> ∥ Chain Σ Γ t u ∥).
 Proof.
   exact (untyped_types_complete_with wfΣ hInj hHeads hNorm hComparison translated
-    (opaque_structural_probe declarations universes) opaque_structural_lazy_sound opaque_structural_ready
+    (opaque_argument_probe declarations universes) opaque_argument_lazy_sound opaque_argument_ready
     Γ t u s r left right).
 Qed.
 End Correctness.

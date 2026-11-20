@@ -2709,3 +2709,55 @@ serialization; neither has a completed verdict or a claimed speedup. The
 2,534-record downstream prefix ends immediately before that declaration.
 Avoiding unused output does not resolve expensive individual proof checks or
 establish full CSLib acceptance.
+
+### Keep nested argument comparisons lazy (2026-11-20)
+
+The original `MvPolynomial.optionEquivLeft._proof_1` body entered a weaker
+independent argument oracle that expanded polynomial/algebra dictionaries in the
+reference reducer. Its captured equality completes in the outer lazy comparator,
+but not in that weaker frontend within the diagnostic deadline. Disabling native
+arithmetic, selected backend execution or compact-demand dispatch did not resolve
+it; the profile recorded no arithmetic context validation at the stall.
+
+`UntypedOpaqueConversion` now gives argument probes another independent guarded
+recursive/structural comparison layer. The composition is finite and acyclic;
+none of its oracles calls the public comparator. Positive replay, structural
+soundness/readiness and generic recursive completeness prove the integration
+under the existing source, normalization, injectivity, guard and positivity
+assumptions. No new axiom, admission, fuel parameter, equality rule, verdict cache
+or SProp reduction is introduced. An isolated `Print Assumptions` audit exposes
+the same primitive assumptions for the new and earlier structural proposals.
+
+The normal production library checks the original polynomial body in 23.174829
+seconds (60.060679 seconds including import, peak sampled RSS 176,381,952 bytes),
+where the previous fresh runtime exceeded its 180-second diagnostic limit. This
+isolated test imports canonical dependency views without checking their proofs;
+it uses no source modification, compatibility assumption or linking adapter.
+The original bag-intersection and Finset cardinality controls still accept in
+8.815477 and 10.962767 seconds. These diagnostics are bounded at 4 GiB address
+space with a proactive 3 GiB RSS stop and an 8 GiB host-memory reserve.
+
+The complete original polynomial dependency replay and the full pipeline
+regressions are tracked separately in
+`/home/rocq4lean/cslib-nested-oracle-20261120`; their final results follow below.
+
+The complete original exported dependency closure returned `ACCEPT`: checked
+prefix 7,755, with 8,419 successful attempts including registration rechecks.
+An initial 3 GiB RSS guard stopped unused output construction after all kernel
+checks; repeating under the 12 GiB address-space / 10 GiB RSS limits completed
+with about 8.77 GiB peak RSS. After integrating upstream `d7c06c22b`'s proved
+verdict-only incremental path, the same original closure returned `ACCEPT` in
+240.899 seconds, the polynomial body took 23.823491 seconds, and peak sampled
+RSS fell to 319,248 KiB (about 312 MiB). No proof was skipped or replaced.
+
+The full pipeline regression target completed with zero main-suite failures,
+425 exact streaming comparisons, 71 incremental Lean cases, 119 incremental Rocq
+cases, and unbounded universe counts 13/65/128. Following integration of the
+output change, all affected protocol/streaming/incremental/universe checks were
+rerun, including 182 verdict-only cases checking identical verdicts, diagnostics,
+progress, requested output and raw replay. Genuine/adversarial computed scalars
+and Lean hint preservation were also rerun successfully. The runtime/correctness
+sources were byte-identical across that rebase. The full original CSLib replay
+is restarted without skips or compatibility assumptions, with a 12 GiB hard
+address-space limit, proactive 10 GiB RSS stop, 600 seconds per declaration and
+an independent memory/supervisor watchdog.

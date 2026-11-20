@@ -96,6 +96,14 @@ adapted to this checker rather than replacing the host Rocq kernel. Preference
 certificates and the genuine `ProjectionOrder` Lean fixture cover dependency
 direction, marked definitions, unused arguments and rejection of changed payloads.
 
+Nested argument probes retain an independent recursive comparison layer before
+falling back to eager reference reduction. This lets polynomial and dictionary
+arguments use the same lazy scheduling available to their enclosing comparison.
+The oracles form a finite, acyclic composition; each guarded positive result
+replays in its underlying machine, and ordinary comparison handles declined
+probes. Soundness and readiness use the existing normalization and injectivity
+assumptions. There is no new conversion rule, fuel parameter or verdict cache.
+
 ## Layout
 
 | Directory | Content |

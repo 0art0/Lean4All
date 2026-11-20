@@ -58,7 +58,23 @@ Definition opaque_structural_probe declarations universes
   TemplateStructuralArguments.run declarations universes
     (opaque_base_probe declarations universes).
 
+(** Keep a recursive comparison available inside argument probes as well.
+    Each oracle uses only the preceding independent oracle: this is a finite
+    composition, not a recursive call back to the public comparator. Without
+    this layer, nested polynomial/dictionary arguments can enter the eager
+    reference reducer even when the outer comparison can handle them lazily. *)
+Definition opaque_nested_probe declarations universes
+    `{backend : template_split_driver declarations universes} :=
+  opaque_positive_probe declarations
+    (UntypedRecursivePolicy.step_with declarations universes
+      (opaque_structural_probe declarations universes)).
+
+Definition opaque_argument_probe declarations universes
+    `{backend : template_split_driver declarations universes} :=
+  TemplateStructuralArguments.run declarations universes
+    (opaque_nested_probe declarations universes).
+
 Definition opaque_conversion declarations universes
     `{backend : template_split_driver declarations universes} :=
   untyped_recursive_conversion_with declarations universes
-    (opaque_structural_probe declarations universes).
+    (opaque_argument_probe declarations universes).
