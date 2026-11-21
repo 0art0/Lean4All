@@ -1,3 +1,59 @@
+**RESUME HERE (run 107, 2026-11-21).** Item 1 is partly done: all candidate sort pairs now have real-constraint verdicts, but the per-arg re-measurement did not run (both real-env probes ran out of memory). Items 2, 3 and 4 are diagnosed only: no sound fix exists with the existing lemmas and no new model hypothesis. One new file, `theories/NestedMvpOrcTab.v`, registered in `_RocqProject.in` and not wired into the gate. The gate is unchanged and PA10.out is byte-identical (`cmp`, `<scratch>/r107/verify/pa.sh`). No existing .v was edited, so there is nothing to time. No Admitted/admit/Axiom/Parameter/fuel and no model hypothesis were added. The new lemmas assume only the Prim axioms. `<scratch>` = `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad`.
+
+### 1. Built: `theories/NestedMvpOrcTab.v` (compiles in under 1 min)
+- `mvp_orc_tab ok tbl`: a lift oracle answered from a precomputed table (`upb` = membership in `ok`). Soundness:
+  - `mvp_up_tab_sound` / `mvp_up_tab_fas_sound`, from `mvp_tab_certb ϕ ok` (each pair passes `leq0_universe_check ϕ`).
+  - `mvp_up_tab_memo_le` / `mvp_up_memo_tab_le`: the table oracle and `mvp_orc_memo` have the same answers.
+- Restricted certification, which is much cheaper than querying the full ϕ:
+  - `mvp_restrict W ϕ`: the constraints whose levels all lie in W. `mvp_restrict_sub` shows it is a subset of ϕ.
+  - `mvp_tab_certw ϕ okw`: each pair certified against its own restricted set. `mvp_up_tabw_sound` / `mvp_up_tabw_fas_sound` go through `leq_sort_subset`, so the result is sound for ANY choice of W (W is only a heuristic).
+  - `mvp_tab_filterw ϕ V` (keep the candidates that certify) with `mvp_tab_filterw_cert` and `mvp_up_tab_filterw_sound`.
+  - A restricted "false" only means "unknown". The full ϕ check decides it.
+
+### 2. Item 1: real-oracle measurement (VERIFIED: pair verdicts; NOT RUN: per-arg counts)
+- Probe 1 (`<scratch>/r107/p1/P1.v`, 4 oracles in a single `Eval`) ran out of memory: 15.4 GB after 101 min, no output.
+- Probe 2 (`<scratch>/r107/p2/P2.v`, staged):
+  - Stage 1 ran in 1456 s and gave 130 candidate pairs. These are the deduplicated union of `gpairs` (collected under `orc_f`) over all args. The literal list is in `<scratch>/r107/p2/C.v` / `C.txt`.
+  - Stage 2 ran out of memory (15.4 GB, 27 min). The cause: `Definition V := Eval vm_compute in map (fun p => (p, wof p)) C` normalises the `is_ok` proof fields of the 130 LevelSets. Lesson: never store LevelSets or universes produced by vm_compute. Compute booleans only.
+- After the probes, a universe-only run was done (no block construction; `<scratch>/r107/u/Q.v`, 38 min, 1.7 GB):
+  - `mvp_tab_certw` with the W closure certifies **115 of the 130 pairs true**.
+  - The other 15 were checked with the full `leq0_universe_check` (`u/R.v`, 195 s for 10 pairs; the remaining 5 are the run-106 false ones). **All 15 are FALSE under the real constraints.** So the 130 candidates split into 115 true and 15 false.
+  - The certified table is in `<scratch>/r107/u/ok115.v` (`Definition ok115`, uses `mk` from `u/Q.v`).
+- The 15 false pairs (sorts written as level sets). They all have the shape "a single container/Datatypes level ≤ max(parameter levels)", i.e. the upward half of an `mvp_eqsb` equality:
+  - Datatypes.87 ≤ max(0, BasicAst.191/532/533/790/791, Universes.2081, PCUICPrimitive.76, MSetInterface.28)
+  - Datatypes.86 vs max(0, BasicAst.982), false in both directions
+  - All_Forall.439 ≤ max(0, BasicAst.191/790/791, Environment.84)
+  - All_Forall.440 ≤ max(0, BasicAst.191/790/791)
+  - All_Forall.534 and .535 ≤ max(0, BasicAst.191/790/791)
+  - All_Forall.82 ≤ max(0, BasicAst.191/532/533), and All_Forall.82 ≤ the 9-level max
+  - All_Forall.222 and .223 ≤ max(0, BasicAst.191/532/533), and both ≤ the 9-level max
+  - BasicAst.533 ≤ max(0, Universes.2081)
+  - MROption.137 ≤ Set+1
+- Per-arg attribution is NOT measured. Inferred: the 10 args failing under orc_all are a lower bound, and some of the 11 n9 gains (and possibly earlier gains) use the 15 false pairs.
+- Next step (one probe, about 50 min): paste `ok115` and the 15 false pairs as literals. Run only stage 3 of `p2/P2.v` (`per8`/`wargs8` with `o_tab := mvp_orc_fas (mvp_orc_tab ok115 [])` and `o_deny` = true except the 15). Print only `summ`. Do NOT `Eval` any set-valued definition. `mvp_up_tab_fas_sound` then needs `mvp_tab_certb`. Since that is too slow on the full ϕ, instead state the table as `okw` built with `mvp_tab_filterw` (proved certified).
+
+### 3. Item 2: code 81 (13/1, 24/1, 25/0, 25/1, 56/1). DIAGNOSED, not fixable with existing lemmas
+- `I "typing" 5/27/28/29` are references to COPIES of the target (index ≥ #md bodies). `mvp_swap kn target` maps them to `kn j`, which is absent from `arities_decl md` (that declaration only has the original bodies). The run-100 comment in NestedMvpArgSOpen.v already says this.
+- A general fix would type the argument in `arities_env Σ target mt0`, where mt0 is the checker's copy block, and transport the typing to the abstract `mt` of the soundness section. But the hypothesis `hcpsa` (NestedMvpCtorTyping.v around 804) only relates copies by `mvp_varity` (captures, indices, sort). Names, relevance, kelim and ctors may differ.
+- Every existing transport (`rename_mib_agree`, `inductive_lookup_agree`, `typing_rename_inductives`) needs identical bodies up to renaming. Relevance is read by conversion and typing (PCUICCumulativitySpec 1457/1499/2123).
+- So a fix needs either (a) a NEW large typing-transport lemma for arity environments that agree only on params, indices, sort and relevance (plus `hcpsa` extended with relevance, which is a model change), or (b) a strengthened `hcpsa`, which is a new model hypothesis and is forbidden. **Decision D107-1.**
+
+### 4. Item 3: Up(Ind def [X;X]) vs Ind def [U X; U X] (26/3, 27/1, 28/1, 30/1). DIAGNOSED, unsound with existing rules
+- `BasicAst.def` in the real env is `Monomorphic_ctx`, `ind_variance = None`, BiFinite (checked by a lookup Eval of that one declaration). `conv_up_Ind` requires `ind_variance = Some v` and `ind_movable`, so it does not apply in either direction. No other rule pushes a lift through an inductive.
+- The only remaining route is `conv_up_refl` (lifts between EQUAL sorts) on the outer lift and on the inner argument lifts. That needs All_Forall.82 = max(0, BasicAst.191/532/533), but All_Forall.82 ≤ that max is FALSE under the real constraints (pair list above). For the Env.470/All_Forall.83 variant both directions are true. **These args cannot pass soundly with the current theory rules.** Fixing them needs an elaboration change (no lift around `def`) or a theory rule, i.e. a decision.
+
+### 5. Item 4: 22/0 (code 110). DIAGNOSED
+- Node `UA (P context (P term (P X X))) (Lm context … (Lm term … (Lm X X X)))`. Code 110 means the inferred type of the lambda telescope `f` is not `==` to the `tUpA` annotation `T`. The diagnostic's `tdiff`, which ignores binder annotations, reports NO difference (`[None]`). So the two differ only in binder annotations (names and/or relevance) of the products.
+- Fix sketch, not done: in the `tUpA` case of the inference, accept `T` alpha-equal to `inf f` (eq up to binder names; same relevance), justified by `type_Conv` plus alpha conversion (`PCUICAlphaCase.alpha_convSpec0_closed`, as in NestedMvpRechainTyping.v). If the difference is relevance, it is not convertible and the elaboration must be fixed.
+
+### 6. Decisions
+- D107-1: item 2 needs a new transport lemma plus a relevance clause in `hcpsa` (a model change), or stays refused.
+- D107-2: item 3 (`def` has no variance) needs an elaboration or theory change, or stays refused.
+- D106-1/2 still open: wiring n9 is premature until stage 3 gives the real per-arg numbers.
+
+### 7. Timings
+P1 out of memory at 6102 s (15.4 GB); P2 out of memory at 1598 s (stage 1 = 1456 s); Q 2304 s (1.7 GB); R 195 s. New file under 1 min. PA check identical.
+
 **RESUME HERE (run 106, 2026-11-21).** Items 1, 2 and 4 are done and item 3 is diagnosed. The work is in five new files, none wired into the gate. Two real-env probes were run (P1: 54 min / 3.0 GB; P2: 94 min / 3.2 GB), both with prop_checker_flags and orc_f = fas(orc_all). The gate is unchanged and PA10.out is byte-identical (`cmp`, r106/verify/pa.sh). The only existing file touched is `_RocqProject.in` (registration); no existing .v was edited, so there are no timing deviations. No Admitted/admit/Axiom/Parameter/fuel and no model hypothesis were added. `Print Assumptions` of the new top lemmas shows only the Prim/Float/Uint63 axioms.
 
 ### 1. Built
