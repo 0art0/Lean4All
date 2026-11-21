@@ -1,3 +1,64 @@
+**RESUME HERE (run 104, 2026-11-21).** One diagnosis probe (P1) and one re-measure probe (P2) were run on the real block; 2 of the 3 allowed probes were used. Two compile-side pieces were built in new files and are NOT wired into the gate: the D103-1 rechain variant and the D102-2 environment level set. The gate is unchanged, PA10.out is byte-identical (`cmp`), and no existing .v file was edited (only `_RocqProject.in` gained 3 lines).
+
+### 1. Diagnosis (probe r104/q/Q1: 1550 s, 3.8 GB, prop_checker_flags, orc_all = upb always true)
+- 78 table entries, 214 args. With the run-102 L as is, 58 args fail `mvp_arg_capb_n6` and 30 entries have every arg passing: 0–5, 8, 9, 11, 12, 14, 15, 18, 23, 31, 34–38, 40, 44, 45, 53, 55, 57–61.
+- (a) Inner heads of the lifted args of entries 51/52/68/70 are not inductives:
+  - 51 and 52: a `tLetIn` (zeta redex of a let-bound `prod context term`).
+  - 68 and 70: a beta redex (`tApp` of a `tLambda`).
+  - The inferred inner sort is None, and the failure is delta under the lift (code 600): `U (Co "context")` against `list (U context_decl)`. Entry 70 also hits Environment.8939.
+  - Same class as C3; no rechain helps.
+- (b) C4 and C5 (16, 20, 21, 22, 27, 28, 30, 50, 54; 64–67) are all one mis-chain, inside argument bodies:
+  - On `lift_typing0`, the prod codomain carries `PCUICCumulativitySpec.1440+1` where `EnvironmentTyping.526+1` is expected (16 a0, 20 a1, 21 a1, 27 a1, 28 a1, 50 a2).
+  - 20 a2 and 21 a2: 1440+1 against the container param sort 1210+1 / 1236+1.
+  - 30 a1: PCUICFixObligation.77.
+  - 54 a0: Environment.8939.
+  - C5 (code 102): the inner `tUp` target is 1440 but the outer source is 526.
+  - 22 a0 (code 110, tUpA): tdiff ignoring names finds no difference, so this is probably only a binder-name mismatch in an `==` check [I].
+  - A top-level rechain does not reach these args. Fixing them needs a rechain under binders inside the arg.
+- (c) C2 levels (26 a3, 29 a2, 39 a2, 56 a1):
+  - The offending levels are PCUICCumulativitySpec 616, 639, 643, 645, 743, 747, 751, 754.
+  - [V] All are in `global_levels typing_environment.(universes)`. None is in the run-97 Ls nor in md0's levels.
+  - [V] They are written in constant bodies of the environment: 616 in `conv_branches`/`conv_branch`; 639/643/645 in `conv_mfixpoint`; 743/747/751/754 in `conv_mfixpoint_up`.
+  - So they are provably global (built: §3).
+  - Adding them (Le = L ∪ env levels) fixes only entry 41. The C2 entries stay blocked:
+    - key 26 a3 by template prod-sort strictness (the run-99 class);
+    - 29/39/56 by delta (`t_ (U t)` against a tConst).
+
+### 2. D103-1 built: NestedMvpRechain.v / ModelNestedRechain.v (new, not wired)
+- `mvp_rechain c u t` keeps the shape of the lift chain. The innermost lift becomes `tUp c u`, and every outer lift becomes `tUp u u`.
+- `mvp_rc_arg Σ tg mt ui p a` picks the sorts decidably and returns `a` unchanged otherwise:
+  - c is the declared sort of the inductive core at its instance (`mvp_rc_src`, from the target block or the env);
+  - u is the parameter's declared sort (`mvp_rc_tgt`).
+- Lemmas: `_noup`, `mvp_noup_rechain`, `mvp_strip_up_rechain`, `mvp_rechain_closed`, and the same four for `mvp_rc_arg`. `tau_interp_rechain` and `tau_interp_rc_arg` (functor over IZFU) state that the model reading is unchanged.
+- [V] Probe r104/q2/P2 (2772 s in total) re-measured the built `mvp_rc_arg` on every lift arg:
+  - failing args go from 58 to 47;
+  - all-args entries go from 30 to 37 (+6, 7, 48, 74, 75, 76, 77);
+  - with Le, 38 entries (+41).
+  - Fixed args: 6/1, 7/1, 33/0, 43/0, 47/0, 48/0-1, 74–77/0.
+- [V] The real constraints (`leq0_universe_check (global_constraints typing_environment)`, certified, 1317 s) accept all 17 distinct sort pairs these args need, both the new rechain pairs and their original chain pairs.
+- [I] So under a sound `mvp_orc_memo` with these pairs, the 11 args would pass as well. This was not run, because any other upb query inside the arg body is not covered.
+- Why not wired:
+  - Wiring needs a new compile switch threaded through `mvp_lcs` and the proofs that use it: ModelNestedTauSource(G), NestedMvpTarget, ModelNestedEnv, NestedMvpIContainer, NestedMvpUpIndA. It also needs a frozen `_r104a` gate.
+  - It still leaves 41 entries failing, so the real block cannot pass end to end. The coordinator should decide whether it is worth it (D104-1).
+
+### 3. D102-2 built: NestedMvpEnvLevels.v (new, not wired)
+- `mvp_env_levels D` is a fold of `mvp_lv` over constant types and bodies, plus `mvp_lv_block` over inductive blocks, seeded with lzero.
+- `mvp_env_levels_global`: on_global_univs and on_global_decls give ⊆ global_levels. It uses typing_wf_universes and `mvp_lv_sub` for constants, and `mvp_lv_block_sub` for inductives.
+- `mvp_tab_levels_e D md0 md T := mvp_tab_levels_s ∪ mvp_env_levels D`, with `_sub`, `_global` (same section hypotheses as `mvp_tab_levels_s_global`) and `_ue_ok`.
+- No new hypothesis and no axiom. Not wired: it gains 1 entry (41).
+
+### 4. Timings and checks
+- New files (`rocq c` alone): NestedMvpRechain 2.7 s, ModelNestedRechain 2.8 s, NestedMvpEnvLevels 4.2 s.
+- No existing file was edited, so the run-103 timings stand. `make -f Makefile.rocq -j 8`: nothing to rebuild.
+- PA identical.
+
+### 5. Decisions needed
+- D104-1: wire `mvp_rc_arg` behind a new switch, with a frozen `_r104a` gate and a memo oracle with the 17 pairs (+7 entries)?
+- D104-2: an inner rechain under binders for C4/C5 (the 1440/526 mis-chain inside arg bodies, about 15 args): which sort is the source of truth there, the outer source or the declared sort?
+- D104-3: wire `mvp_tab_levels_e` (+41 only)?
+- D104-4: a cheap check of the 22 a0 name-only tUpA mismatch.
+- The delta class (C3 plus group (a): 10, 21, 49, 51, 52, 62, 63, 68, 70, 29/39/56) remains the largest blocker.
+
 **RESUME HERE (run 103, 2026-11-21).** D99-1 is built and connected at the telescope level. D99-2 was measured on the real block and NOT built: the measurement refutes its premise for 29 of the 31 lift-headed failures (see section 2). The gate is unchanged, PA10 is identical (cmp against r30), and Print Assumptions is unchanged. Scratch is in scratchpad r103 (t/ holds the timings, q/Q1.v and Q1.res the probe, verify/pa.sh the PA check).
 
 ### 1. D99-1 (built)
