@@ -43,6 +43,7 @@ theories/ModelAbsSyntax.v
 theories/ModelAbsSem.v
 theories/SupportedSpec.v
 theories/SupportedPositivity.v
+theories/SupportedPositivityUp.v
 theories/NestedMutualSyntax.v
 theories/NestedHeadTranslation.v
 theories/NestedHeadTranslationRenaming.v
@@ -449,6 +450,7 @@ theories/NestedMvpZetaTypingG.v
 theories/NestedMvpBornPreG.v
 theories/NestedMvpBornUp.v
 theories/ModelNestedBornUp.v
+theories/ModelNestedPosUp.v
 theories/NestedMvpArgSOpen.v
 theories/NestedMvpInferZ.v
 theories/NestedMvpArgSOpenZ.v

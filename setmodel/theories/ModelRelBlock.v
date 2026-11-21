@@ -172,7 +172,7 @@ Lemma pos_shape_of_positive kn mdecl Γ t :
   mpos_arg kn mdecl Γ t -> no_ind_occ kn t = false -> prod_ind_shape kn t ->
   pos_shape kn #|mdecl.(ind_bodies)| (abstract_ind_instance mdecl) t.
 Proof.
-  induction 1 as [Γ ty hty|Γ l ind idecl hl hall [hk hn]|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH];
+  induction 1 as [Γ ty hty|Γ l ind idecl hl hall [hk hn]|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH|Γ su su' ty _ IH];
     cbn; intros hno hs; try discriminate.
   - congruence.
   - rw hk eqb_refl (proj2 (Nat.ltb_lt _ _) (nth_error_Some_length hn)) eqb_refl /=.

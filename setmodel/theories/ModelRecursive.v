@@ -86,7 +86,12 @@ Inductive mpos_arg (kn : kername) (mdecl : mutual_inductive_body) (Γ : context)
 | mpos_ass na sA sB ty ty' :
     no_ind_occ kn ty ->
     mpos_arg kn mdecl (vass na sA ty :: Γ) ty' ->
-    mpos_arg kn mdecl Γ (tProd na sA sB ty ty').
+    mpos_arg kn mdecl Γ (tProd na sA sB ty ty')
+(* run 103 (D99-1): an explicit universe lift of a positive argument; the
+   model erases lifts ([interp] of [tUp _ _ A] is [interp] of [A]). *)
+| mpos_up s s' ty :
+    mpos_arg kn mdecl Γ ty ->
+    mpos_arg kn mdecl Γ (tUp s s' ty).
 
 (** On an accepted recursive spine, a head step can only unfold a let.
     Preserve its shape and rebuild semantic positivity with [mpos_let]. *)
@@ -216,7 +221,7 @@ Section Positive.
     mpos_arg kn mdecl Γ t ->
     forall R R', fam_le R R' -> forall v γ, interp (gfam R) v γ t ⊂ interp (gfam R') v γ t.
   Proof.
-    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH];
+    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH|Γ su su' ty _ IH];
       intros R R' hR v γ x hx.
     - refine (transpS (fun X => x ∈ X) (interp_gfam_noocc R R' v γ ty _) hx).
       exact hty.
@@ -238,6 +243,7 @@ Section Positive.
         * intros a ha. have ha' := transpS (fun X => a ∈ X) (sym hA) ha.
           refine (transpS (fun X => setAppArr X (𝕍 _) x a ∈ _) hA _).
           exact (IH R R' hR v (scons a γ) _ (h2 a ha')).
+    - cbn in hx |- *. exact (IH R R' hR v γ x hx).
   Qed.
 End Positive.
 
@@ -388,7 +394,7 @@ Section Pos2.
   Lemma pos_arg_sub2 Γ t :
     mpos_arg kn mdecl Γ t -> forall γ, interp g1 v γ t ⊂ interp g2 v γ t.
   Proof.
-    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH];
+    induction 1 as [Γ ty hty|Γ l ind idecl hl hall hat|Γ na s b ty ty' T _ IH|Γ na sA sB ty ty' hty _ IH|Γ su su' ty _ IH];
       intros γ x hx.
     - exact (transpS (fun X => x ∈ X) (noocc_eq2 γ ty hty) hx).
     - destruct hat as [hkn _]. cbn in hx |- *.
@@ -409,6 +415,7 @@ Section Pos2.
         * intros a ha'. have ha'' := transpS (fun X => a ∈ X) (sym hA) ha'.
           refine (transpS (fun X => setAppArr X (𝕍 _) x a ∈ _) hA _).
           exact (IH (scons a γ) _ (h2 a ha'')).
+    - cbn in hx |- *. exact (IH γ x hx).
   Qed.
 
   Lemma postel_sub2 i T t :

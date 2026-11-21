@@ -1,3 +1,50 @@
+**RESUME HERE (run 103, 2026-11-21).** D99-1 is built and connected at the telescope level. D99-2 was measured on the real block and NOT built: the measurement refutes its premise for 29 of the 31 lift-headed failures (see section 2). The gate is unchanged, PA10 is identical (cmp against r30), and Print Assumptions is unchanged. Scratch is in scratchpad r103 (t/ holds the timings, q/Q1.v and Q1.res the probe, verify/pa.sh the PA check).
+
+### 1. D99-1 (built)
+- **ModelRecursive.v.** New constructor `mpos_up s s' ty : mpos_arg Γ ty -> mpos_arg Γ (tUp s s' ty)`, appended last so the old constructor numbering is unchanged.
+  - The semantic cases are trivial because `interp` erases tUp: `pos_arg_mono` and `pos_arg_sub2` get one line each.
+  - `ModelRelBlock.v` `pos_shape_of_positive` got a pattern extension only; its tUp case is closed by the existing discriminate.
+  - The old `mpos_of_positive` and `mpos_of_comparison` are unchanged. They still refuse tUp because the old `prod_ind_shape` precondition is false on it.
+- **SupportedPositivityUp.v (new).**
+  - `prod_ind_shape_u` = `prod_ind_shape` plus `tUp _ _ A => prod_ind_shape_u A`, recursing as `_u` under tProd and tLetIn.
+  - `plain_tel_u`.
+  - Lemmas: `_of` (old implies new), `_up`, `mkApps_app/_fix`, `_subst`, `_zeta` and `plain_tel_u_subst_values`.
+- **ModelNestedPosUp.v (new, functor over IZFU).**
+  - `mpos_of_positive_u`: the top-level lift rule `pos_arg_up` maps to `mpos_up`.
+  - `mpos_of_comparison_u`: `cpa_up` maps to `mpos_up`.
+  - `cpa_upA`, the arity lift, is still refused by discriminate. It is not of the form `forall Δ, I ..`.
+  - `postel_of_u`.
+  - The parallel constructor view `nested_constructor_view_u`, whose fields are run-99 `nested_field_view_u` (so `nfu_up` is allowed), with `_fields_u`, `_result_u`, `_valid_u` and the embeddings `_of` from the old view.
+  - `specialized_field_model_positive_u`, `specialized_constructor_model_telescope_u` (postel for lifted-field constructors), `_of_u` and `specialized_field_interpretation_monotone_mpos_u`.
+  - Every `postel` consumer (ModelBlocks, ModelGenericBlocks, ModelRelBlock) can now take a constructor with lifted fields.
+- **Not done.** Wiring this into a gate arm. That needs the gate compiler to emit `nfu_up` views, which is the D99-2 territory.
+- **Keys 26–30.** Their lift args all pass `mvp_arg_capb_n6` in Q1. They still fail on the universe oracle (template-instance strictness, and level 616 for key 26 is not in L). The oracle was not changed, so they stay open.
+
+### 2. D99-2 measurement (probe r103/q/Q1, prop_checker_flags, 1408 s, 2.9 GB)
+- **Method.** For every lift-headed argument of every born-table key (`bsh_T`, 78 entries):
+  - #ups;
+  - the inner head;
+  - the referenced body: j < 1000 is a target/copy body, 1000+ is an original;
+  - `s0 == sort of the referenced inductive`;
+  - `mvp_arg_capb_n6` at L, both as is and after re-sourcing the innermost lift to the referenced sort. The re-sourced check is the ideal two-pass.
+- **Result.** 68 lift-headed args. 31 fail as is; 29 still fail after re-sourcing. Re-sourcing fixes only entry 6 arg 1 and entry 7 arg 1 (copy refs to bodies 2 and 4, where s0 is not the copy sort). These are the run-97 args 6/7.
+- **The other 29 failures** fall into three groups:
+  - (a) Inner head not a tInd (tag 0): entries 51, 52, 68 and 70. There are 6 such args.
+  - (b) s0 already equals the referenced sort but the outer chain fails: ups 2–4. This covers 17, 19, 32, 33, 41–43, 46–48, 69, 71, and 72–77 (the run-97 mis-chaining, 1440 vs 526).
+  - (c) Single lifts onto originals with an exact source but a wrong target sort: for example 17/1, 19/1, 32/1 and 48/0-1.
+  - None of these are about the copy sort being unknown at key-compile time.
+- **Live gate.** It already has a container-copy re-sourcing (`lc`, `mvp_lcs`/`mvp_lc_sort`, run 41) that uses `mvp_cap_sort`. A new switch would only change this to the born `mvp_cap_sort_u`, for 2 args.
+- **Decision.** I did not add a new `mvp_hxf` field, an `_r103a` frozen gate or new arms. The cost would be the 27 records, the frozen gate and a new generic soundness chain over arg_k/inner_view/rewrap/lcs, for at most 2 args. Whether entries 6/7 would then pass whole is not known: other conjuncts may fail.
+
+### 3. Timings (`rocq c` alone, before -> after, s)
+ModelRecursive 4.02/4.05 -> 4.01; ModelRelBlock 7.27/7.28 -> 7.21; NestedMvpIContainer 5.64 -> 5.47; NestedMvpCompile 12.77/12.35 -> 12.13; NestedMvpTarget 35.75 -> 34.59; ModelNestedEnv 19.68/19.56 -> 19.47; ModelNestedEnvTests 103.53 -> 101.66; ModelNestedSyntax 3.25/3.27 -> 3.20; ModelNestedObservationMonotonicity 5.20/5.11 -> 4.99. All within 3%. The gate is unchanged, so gate evaluation is unchanged.
+
+### 4. Decisions needed
+- **D103-1. Groups (b)/(c), outer lift chains and target sorts.** Fixing them requires the lift chain to be recomputed from the param's declared sort. This means re-chaining every intermediate sort, not only the innermost source. Approve a "re-chain" compile (all lift sorts recomputed) instead of the D99-2 innermost re-source?
+- **D103-2. Group (a).** The tUp arg wraps a non-tInd head: entries 51, 52, 68 and 70. Diagnose with one more probe that prints the head?
+- **D103-3.** Still build the D99-2 switch for the 2 args 6/7 (born `mvp_cap_sort_u` re-source)? Only worth it if entries 6/7 pass otherwise. Check that first with a probe.
+- **D103-4.** Wire `specialized_constructor_model_telescope_u` into a gate arm. This needs the compiler to produce `nfu_up` fields, so it depends on D103-1 or D103-3.
+
 **RESUME HERE (run 102, 2026-11-21).** Diagnosis only (D101-1). Nothing was built: the classes found either need a decision (option (b), the level set, or a sort/inference question) or cannot be pinned down from the probe output. No .v file was added or edited, the gate is unchanged and PA10 is identical (cmp against r30). Probe scripts are in scratchpad r102/q (P1 = hdr.v + body.v + tail.v; output P1.res2; notes.txt).
 
 ### 1. Diagnosis (probe r102/q/P1, prop_checker_flags, 1421 s, 2.9 GB)
