@@ -1,3 +1,60 @@
+**RESUME HERE (run 99, 2026-11-21).** Four new files, registered after NestedMvpBornPre.v (`_RocqProject.in`): `NestedMvpZetaTypingG.v`, `NestedMvpBornPreG.v`, `NestedMvpBornUp.v`, `ModelNestedBornUp.v`. No existing .v was edited, so there is no timing deviation. New-file compile times (`rocq c` alone): 3.2 s, 4.1 s, 4.3 s, 4.0 s. PA is byte-identical to r30 (`cmp`), the live gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Two probes were run (P1, P2), both with prop_checker_flags under orc_all/fas; scripts and outputs are in S/r99/q.
+
+### 1. Built
+- **D98-2 (done).** `NestedMvpZetaTypingG.v`: `mvp_zeta_on_constructor_g`, `mvp_zeta_on_body_g` and `mvp_zeta_on_inductive_g`. These are the run-74 proofs with the input criterion abstracted as `{pc}{pst}` instead of being fixed at `comparison_positivity_stable`. The output criterion is still mvp_triv_pc.
+  - `NestedMvpBornPreG.v`: `mvp_triv_link_g`, `mvp_born_pre_univ_g`, `mvp_born_pre_oi_g`, `mvp_born_pre_levels_global_g`, `mvp_born_pre_ue_ok_g` at any `{pcd}{pstd}`, plus `mvp_born_pre_ue_ok_true` at `mvp_true_pc` (the criterion the KK layer provides).
+  - The originals (NestedMvpZetaTyping.v, NestedMvpBornPre.v) are untouched.
+- **D98-1 (a') (built as a parallel view; partly STOPPED).**
+  - `NestedMvpBornUp.v` adds the parallel view `nested_field_view_u` = `nfu_plain v | nfu_up s s' v`. `nested_field_view` itself is unchanged.
+  - Definitions on the view: `nfu_view` (forgets the lift), `nested_field_source_u`, and `nested_field_target_u` (wraps the target in `tUp s s'`).
+  - Conversion lemmas: `_plain` and `_source_u_view`.
+  - Typing: `nested_field_target_u_up_typed` (type_Up from the inner typing, `mvp_upb s s'` through `mvp_up_sound`, and `wf_sort s'`).
+  - Born layer (Section FieldU, the n3e contexts):
+    - `mvp_born_upb_n3` is the strict arm (`mvp_upb csort fsort` plus relevance), and `mvp_born_sortb_n3u := sortb_n3e || upb_n3`;
+    - `mvp_copy_field_bu` is the born compile, lifted exactly when sortb_n3e fails. `nfu_view` of it is `mvp_copy_field_bixk_n2` (`_bu_view`), and it is `nfu_plain` when sortb_n3e holds (`_bu_plain`);
+    - `mvp_born_lift_typed`: an accepted field with its copy ref typed at the copy sort gives the lifted target typed at the field sort, with relevance;
+    - `mvp_born_fieldb_n3u`, `mvp_born_fields_okb_n3u`, `mvp_born_allb_n3u(_k)` and `mvp_born_okb_n3u`, with `_inst/_sort/_nth` lemmas and `_of` lemmas (each n3e check implies its n3u twin).
+  - `ModelNestedBornUp.v` (a functor over IZFU): `interp_nested_field_target_u` (interp erases tUp) and `specialized_field_interpretation_monotone_u`, which reduces to the old theorem for `nfu_view`.
+  - **STOP point (a model hypothesis or a core model edit would be needed):** the copy-block positivity chain cannot consume an `nfu_up` field.
+    - `mpos_arg` (ModelRecursive.v:76) has no tUp constructor.
+    - `comparison_positive_argument` (EnvironmentTyping.v:1912) has no lift rule, and PCUICPositivityReduction strips tUp only under app/case/proj, not at the top level. So `tUp s σ (tInd copy ..)` is neither comparison-positive nor mpos.
+    - Consuming it needs (i) a new `mpos_arg` case `mpos_up` (a ModelRecursive.v edit that rebuilds the whole model; its semantic case is trivial because interp erases tUp) and (ii) a criterion that accepts a top-level lift (`positive_cstr_arg` already has `pos_arg_up`, but the comparison criterion does not). Not done.
+  - Restriction (decidable, documented): the lift arm fires only on a born field whose sort is not oracle-equal to the copy sort; it is trusted only through `mvp_upb`/`mvp_up_sound`.
+- **Args 6/7/55–57: not done.** A two-pass compile needs `mvp_arg_k`/`mvp_arg_c` (NestedMvpCompile.v, the live gate's compiler) to receive the table captures, so it cannot be built in new files only. Left as before.
+- **D98-3:** entry 41 is still refused.
+
+### 2. Real env (prop_checker_flags, orc_all/fas; S/r99/q)
+| probe | content | time | result |
+|---|---|---|---|
+| P1 | per container entry: first failing conjunct of `mvp_container_capb_atl_n3` at ue=None and ue=Some L (L = mvp_tab_levels); born field sort pairs (csort, fsort, sortb_n3e) for keys 26–30 | 1424 s, 2.8 GB | below |
+| P2 | per entry at None and Some L: #args, #params, cap_tel_wb, r11, dargs, and the failing arg positions with head tags | 1426 s, 2.8 GB | below |
+- **copy_capb classes (67 failing entries)** [V]. Conjuncts are numbered 1 closedu, 2 args_capb_mt, 3 rec_ctors_okb_n3, 4 rec_sorts, 5 lead_yb, 6 copy_indices_wb, 7 beta.
+  - At ue=None, all 67 fail at 2.
+  - At ue=Some L: 64 fail at 2 (args), 14 fails at 7 (beta key), and 15 and 18 fail at 5 (lead_yb).
+  - cap_tel_wb is true everywhere at L, and #args = #params everywhere.
+  - The 64 arg failures, classified by the head of the failing args at L:
+    - **tUp, 29 entries:** 6,7,17,19,23,32,33,41,42,43,46,47,48,51,52,55,57,58,59,68–77. These are source lifts on args, the 6/7/55–57 class: the copy-sort lift is missing;
+    - **tLambda, 24 entries:** 9,10,13,16,20,21,26,29,34,36–40,44,45,49,50,62–67. These are type-family args that no lambda arm accepts;
+    - **other head (tApp/…), 8 entries:** 22,27,28,30,31,35,53,54;
+    - **tInd, 2 entries:** 24,25;
+    - **tInd + tUp, 1 entry:** 56.
+- **Keys 26–30 sort pairs** [V]: one born field each. sortb_n3e is true under orc_all.
+  - key 26 q6: copy {0, PCUICCumulativitySpec.616, All_Forall.222/223/224} vs field All_Forall.537;
+  - key 27 q2: EnvironmentTyping.470 vs All_Forall.83;
+  - key 28 q2: EnvironmentTyping.476 vs All_Forall.83;
+  - **key 29 q4: All_Forall.224 vs All_Forall.224. Syntactically equal, so it passes under any oracle;**
+  - key 30 q2: PCUICFixObligation.77 vs All_Forall.83.
+  - [I] Under a sound oracle, the n3u arm accepts 27/28/30 iff ϕ ⊢ instance ≤ declared (the template direction). Key 26 also needs 616, which is not in L (run 98). A sound oracle on the real ϕ remains infeasible (run 86: 4991 constraints).
+
+### 3. Verified vs inferred
+- Verified: the compiled lemmas above; PA cmp; the P1/P2 tables; the build is up to date.
+- Inferred: keys 27/28/30 close under a sound oracle through the n3u arm (direction instance ≤ declared); "other" heads are tApp (tag 0 = not Rel/Sort/Prod/Lam/Let/Ind/Const/Up/Constructor).
+
+### 4. Decisions needed
+- **D99-1.** To consume `nfu_up` in the copy block: authorise (i) `mpos_up` in ModelRecursive.v (core model edit, full model rebuild; the semantic case is trivial) and (ii) a top-level-lift rule in the copy block's criterion (a comparison criterion variant or `positive_cstr_arg`). Without these, n3u/bu cannot be wired to the declaration block.
+- **D99-2.** Args: the 29 tUp-headed entries need the two-pass compile (captures before args), which touches the gate compiler (NestedMvpCompile.v `mvp_arg_k/c`). Authorise it or refuse those entries. The 24 lambda entries are the next arm to design (per-arg shape probe needed).
+- Open: D96-1; refuse 72–77 (subsumed in the tUp class above).
+
 **RESUME HERE (run 98, 2026-11-20).** One new file, registered after NestedMvpBornLevelsSrc.v (`_RocqProject.in`): `theories/NestedMvpBornPre.v`. No existing .v was edited, so there is no timing deviation. PA is byte-identical to r30 (`cmp`), the live gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Three probes were run, all with prop_checker_flags under orc_all/fas: R1 (timed out), R2 and R3.
 
 ### 1. Built
