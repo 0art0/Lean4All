@@ -1,3 +1,60 @@
+**RESUME HERE (run 100, 2026-11-21).** One new file, `theories/NestedMvpArgSOpen.v` (registered after `ModelNestedBornUp.v` in `_RocqProject.in`; `rocq c` alone about 11.8 s). No existing .v was edited, so there is no timing deviation. Live gate, NestedMvpCompile.v, ModelRecursive.v and the positivity criterion are untouched. No Admitted/admit/Axiom/Parameter: Print Assumptions of `copy_subslet_tgt_n5` shows only the primitive Int63/Float/String axioms. PA10.out is byte-identical (`cmp`) to r30. Probes (3 allowed, 2 used): S/r100/q/P1 (skeletons, 1410 s) and P3 (re-measure, 1452 s).
+
+### 1. Built
+- **Arm `mvp_sopen_arg_mb ue D kn target md caps ui a p`** (source-environment open arm). This is a general arm, not a per-entry patch. Requires `ue = Some L`. Let `a' := nested_map_names (mvp_swap kn target) a`. Every check is decidable:
+  - `closedn 0 T` (T = p.decl_type@[ui]);
+  - `mvp_levels_all L a'` and `mvp_levels_all L T` (the generic `on_universes` test, which covers all constructors, including tUpA, tLetIn and tCase);
+  - T infers to a sort `tSort s` in `D`, in context [];
+  - `mvp_check_cvi` of `a'` against T, in the source declarations `mvp_src_decls D kn md = (kn, InductiveDecl (arities_decl md)) :: D` (that is, `arities_env Σ kn md`), in `mvp_hole_pctx md caps`, with cv = `mvp_copy_dv`.
+- **What the arm covers that the old open arm did not:**
+  - arguments that mention the *original* target bodies (after renaming target to kn, those bodies are declared in Σs);
+  - arguments outside the fragment of `mvp_levels_xb` (tUpA, and anything else `mvp_infer_cv` types).
+- **Restrictions, all decidable:**
+  - The arm does not cover arguments that mention copy bodies (index at or beyond the number of originals; Σs has no such body).
+  - It does not cover tLetIn, tCase, tProj or tFix anywhere in the argument, because `mvp_infer_cv` has no such case.
+  - The parameter type must be closed (closedn 0) after dargs substitution.
+- **Soundness (Section SoundN5, n4 contexts plus `kn`):**
+  - `copy_arg_tgt_sopen`: typed in Σs via `mvp_infer_cv_sound` / `mvp_cmp_cv_sound` with `mvp_cv_d2_sound`, using `mvp_wf_source` and `copy_params_caps_wf0`; then moved to Σt via `mvp_typing_swap`; `rn a' = a` by `mvp_swap_invol` (the swap is an involution, via `nested_map_names_compose` / `nested_map_names_id`).
+  - The proofs need no new hypothesis.
+- **n5 layer:** `mvp_arg_capb_n5 = n4 || sopen`, plus `mvp_args_r11_capb_n5`, `mvp_dargs_go_n5`, `mvp_dargs_capb_n5` and `mvp_args_capb_n5`. Old-implies-new lemmas: `_n5_of` (from n4), `mvp_args_capb_n5_of_mt` and the telescope lemma. Soundness: `copy_arg_tgt_n5_g`, `copy_dsubslet_n5`, `copy_subslet_tgt_n5`.
+- **Interface:** the n5 checks take `{cf}` (because `mvp_levels_all` reads `use_sprop`) and `kn`.
+- **Not consumed yet.** Nothing outside the file calls `args_capb_n5`. Wiring it into an n5 copy_capb and born layer is the next step (it is a new layer, so it does not touch the live gate).
+
+### 2. Real env (prop_checker_flags, orc_f = mvp_orc_fas orc_all, level set L = mvp_tab_levels; S/r100/q)
+P1 skeletons of the 32 lambda- and other-headed failing args (all fail open_db, clamn and lamupx):
+
+| class | entries | shape | why the old arms refuse |
+|---|---|---|---|
+| A | 9, 10, 20, 21 | `fun Σ Γ => U (All_local_env_c (fun Γ t T => target ..) Γ)`, param type closed (`global_env_ext -> context -> Type`) | old open arm: target unknown in D (stages 1–5 pass; for 20/21 arg1, stage 6 levels_xb fails); lamd: tele_okb / tele_eqb fail |
+| B | 13, 26, 29, 34, 36–40, 44, 45, 49, 50, 62–67 | param type `P (R k) ..` (depends on earlier params); bodies are prod/Box eq/All2/LetIn/applied lambdas over target refs | closedn 0 T fails (stage 2); lam arms need A equal to a closed domain |
+| C | 16, 22, 31, 35, 53, 54 | tUpA arity lifts (`O` in the skeleton) against `context -> term -> term -> Type` | stage 6 only: levels_xb has no tUpA case |
+| D | 27, 28, 30 | `on_def_type (fun Γ => O) R1` and similar tApp, param type `P (R 0) S` | closedn 0 T fails |
+
+P3, copy_capb at L with the n5 arg check (cfirst chain unchanged otherwise): 67 failures before, **51** now (78 table entries).
+- **Newly passing (16):**
+  - 9, 34, 36, 37, 38, 40, 44, 45 (lambda);
+  - 31, 35, 53 (other);
+  - 5 entries outside the old 67 failures list from tUp/other classes (inferred: entries absent from the new list).
+- **Still failing at args (tag of the failing arg; code 8 = arm only):**
+  - lambda: 10, 13, 16, 20, 21, 26, 29, 39, 49, 50, 62–67;
+  - tUpA: 22, 54;
+  - tApp: 27, 28, 30;
+  - tInd: 24, 25, 56;
+  - tUp: 6, 7, 17, 19, 32, 33, 41 (code 10: dtype_wb also fails), 42, 43, 46–48, 51, 52, 68–77.
+- **Other conjuncts:** 14 fails at beta, 15 and 18 at lead_yb (as in run 99).
+
+### 3. Verified vs inferred
+- **Verified (compiled, Print Assumptions clean):** the arm, its inversion, the n5 old-implies-new lemmas, `copy_arg_tgt_sopen`, `copy_arg_tgt_n5_g`, `copy_dsubslet_n5`, `copy_subslet_tgt_n5`; PA identical; P1/P3 outputs.
+- **Inferred, not probed per entry:**
+  - Why the remaining class B/D args fail sopen. Likely causes: copy-body references, tLetIn (49/50), an open param type after substitution, or conversion beyond mvp_copy_dv.
+  - That 16/22/54 fail on a conversion or tUpA typing detail.
+  - Which 5 non-lambda entries newly pass (computed only as a set difference).
+
+### 4. Decisions needed
+- **D100-1:** whether to build the n5 copy_capb / born layer that consumes `args_capb_n5` (the arm is sound but not used by any gate).
+- **D100-2:** for the remaining lambda/tApp args, choose between (a) extending `mvp_infer_cv` with tLetIn (zeta), which edits NestedMvpConv.v and needs timing, and (b) a source environment that also declares the copy bodies (the arities of mt0), which needs the mt0 bodies to agree with Σt beyond sort and indices, possibly a new hypothesis. That is why it STOPPED here.
+- **Pending as before:** D99-1, D99-2 (the tUp class, 24 entries), D96-1, refuse 72–77, D98-3.
+
 **RESUME HERE (run 99, 2026-11-21).** Four new files, registered after NestedMvpBornPre.v (`_RocqProject.in`): `NestedMvpZetaTypingG.v`, `NestedMvpBornPreG.v`, `NestedMvpBornUp.v`, `ModelNestedBornUp.v`. No existing .v was edited, so there is no timing deviation. New-file compile times (`rocq c` alone): 3.2 s, 4.1 s, 4.3 s, 4.0 s. PA is byte-identical to r30 (`cmp`), the live gate is unchanged, and there are no admits, axioms, fuel, new Parameters or new model hypotheses. Two probes were run (P1, P2), both with prop_checker_flags under orc_all/fas; scripts and outputs are in S/r99/q.
 
 ### 1. Built
