@@ -1,3 +1,50 @@
+**RESUME HERE (run 106, 2026-11-21).** Items 1, 2 and 4 are done and item 3 is diagnosed. The work is in five new files, none wired into the gate. Two real-env probes were run (P1: 54 min / 3.0 GB; P2: 94 min / 3.2 GB), both with prop_checker_flags and orc_f = fas(orc_all). The gate is unchanged and PA10.out is byte-identical (`cmp`, r106/verify/pa.sh). The only existing file touched is `_RocqProject.in` (registration); no existing .v was edited, so there are no timing deviations. No Admitted/admit/Axiom/Parameter/fuel and no model hypothesis were added. `Print Assumptions` of the new top lemmas shows only the Prim/Float/Uint63 axioms.
+
+### 1. Built
+- `theories/NestedMvpRechainTyping.v` (item 1, typing side of the run 104/105 rechains). There is no new hypothesis: the section context is ZSound's, with `hup : mvp_up_sound`.
+  - Boolean side conditions: `mvp_rechain_eqb`, `mvp_rc_arg_eqb`, `mvp_rcd_eqb` and `mvp_rcd_arg_eqb`. Each one says every sort the rechain rewrites is `mvp_eqsb`-equal to the original.
+  - `mvp_rechain_typing` / `mvp_rc_arg_typing`: the rechained chain is well typed (type_Up with oracle leq).
+  - `mvp_rechain_eq_term`, `mvp_rc_arg_eq_term`, `mvp_rcd_eq_term` and `mvp_rcd_arg_eq_term`: under the eqb conditions, the result is `eq_term Σ` (universe-alpha) equal to the original.
+  - `mvp_rc_arg_conv` / `mvp_rcd_arg_conv`: convSpec0 between original and rechained when both are typed at A. This goes through `PCUICAlphaCase.alpha_convSpec0_closed`.
+  - `mvp_rcd_arg_retype`: `t : a` gives `t : rcd_arg a` by type_Conv.
+  - Limitation: the typing of the rcd result itself is not derived from the original's typing; the checker gets it by re-checking rd. The eqb conditions need **two-sided** sort equality, not just the upward lift.
+- `theories/NestedMvpInferS.v`: inference twin `mvp_infer_cvs` / `mvp_check_cvis`. It replaces the five syntactic sort checks of `mvp_infer_cvz` (Prod/Lambda/LetIn/App/Up) with two-sided `mvp_eqsb`.
+  - Soundness: `mvp_infer_cvs_sound` and `mvp_check_cvis_sound` (helper `mvp_tsrtb_sound` via type_Conv + conv_Sort).
+  - Coverage: `mvp_infer_cvs_of` / `mvp_check_cvis_of` (z ⇒ s).
+- `theories/NestedMvpArgSOpenZ8.v`: n8 args layer on infer_cvs, with oracle dv3. It has soundness (`copy_arg_tgt_sopenz8` … `copy_subslet_tgt_n8`) and coverage n7 ⇒ n8 (`mvp_args_capb_n8_of_n7`).
+- `theories/NestedMvpConvZT.v` (**the real C4 fix**):
+  - Cause: `mvp_zstepb` compares the ambient type Ty syntactically (zs_prod checks `tSort (sort_of_product s1 s2) == Ty`, and zs_sort/zs_up do the same). At App, Ty is built from the annotation's sorts (EnvironmentTyping.526), while the function type carries its own (CumulativitySpec.1440).
+  - `mvp_isrt T` gives T's intrinsic sort. `mvp_cv_zt` runs the trace checker at `s0 := isrt T` and requires `mvp_eqsb s0 s`. `mvp_cv_ztu` is the lowered variant. `mvp_cv_d4 := d3 || zt || ztu`.
+  - Soundness: `mvp_cv_zt_sound`, `mvp_cv_ztu_sound`, `mvp_cv_d4_sound`. B is retyped at s0 via type_Conv + conv_Sort.
+- `theories/NestedMvpArgSOpenZ9.v`: n9 args layer = n8 with oracle `mvp_copy_dv4` (cv_d4).
+  - Soundness: `copy_arg_tgt_sopenz9`, `copy_arg_tgt_n9_g`, `copy_dsubslet_n9`, `copy_subslet_tgt_n9`.
+  - Coverage n8 ⇒ n9 is NOT proved; it would need monotonicity of the inference in the oracle.
+
+### 2. Real-env numbers (verified, probes in r106/p1, r106/p2; upb-always-true oracle)
+- P1 (n8, two-sided inference sorts): 214 args, n7 Le rd 21 / n8 Le rd 21 failing; n8 Le a 25, n8 L rd 24. So **the inference's syntactic sort checks are not the C4 blocker** (same 21 args).
+- P2 (n9 = cv_d4): **n9 Le rd: 10 failing args, 69 / 78 entries pass all args** (n8: 21 / 61).
+  - Gained: 16/0, 20/1, 20/2, 21/1, 21/2, 50/2 (C4), 52/1, 70/0, 70/1 (group (a)), 54/0, 71/0.
+  - Still failing: 13/1, 22/0, 24/1, 25/0, 25/1, 26/3, 27/1, 28/1, 30/1, 56/1.
+- Sort pairs (item 4), checked with the proved `leq0_universe_check (global_constraints typing_environment)`:
+  - P1: all 19 rechain tUp pairs (s ≤ s') certified true (1700 s).
+  - P2: 30 pairs certified, 25 true and 5 false (4132 s). The 30 are the inference/ambient two-sided mismatch pairs collected on args n9 gains over n8, each in both directions, plus rechain pairs.
+  - The false ones, all one-way leq failures of an `eqsb` equality:
+    - All_Forall.440+1 ≤ max(0, BasicAst.191/790/791)+1
+    - All_Forall.439+1 ≤ max(0, BasicAst.191/790/791, Environment.84)+1
+    - Datatypes.86 vs max(0, BasicAst.982), false in BOTH directions
+    - Datatypes.87 ≤ max(0, BasicAst.191/532/533/790/791, Universes.2081, PCUICPrimitive.76, MSetInterface.28)
+  - Implication (inferred, not verified per arg): some of the 11 n9 gains rely on a two-sided sort equality that does **not** hold under the real constraints, so the real-oracle count lies between 10 and 21 failing. Pairs were pooled (dedup) so they were not attributed to args. The collector also over-approximates: it lists inference mismatches, not exactly the pairs the trace oracle uses.
+
+### 3. Open / diagnosis of the remaining 10 (P2 diag under dv4)
+- 13/1, 24/1, 25/0, 25/1, 56/1: ffail code 81 (ind body lookup fails) on `I "typing" n […]` in the source env (`mvp_src_decls`): the self/block inductive `typing` is not found at that index. This is a lookup/renaming issue, not conversion. Next: check which kername `typing` carries after kk_ren vs the source env's names.
+- 26/3, 27/1, 28/1, 30/1: the comparison fails structurally where the annotation is `tUp (Ind X)` and the inferred type is `Ind (tUp args)` (e.g. `P (I "def" [U X; U X]) So` vs `P (U (I "def" [X;X])) So`). The sorts involved are max(0, BasicAst.191/532/533…) vs All_Forall.82, and EnvironmentTyping.470/476 / FixObligation.77 +1 vs All_Forall.83+1. This needs an Up-over-Ind vs Ind-over-Up step (zs_upind generalisation) and the matching sort pairs. It is not cheap and was not done.
+- 22/0: ffail 110 (tUpA, lambda-telescope under U, i.e. `UA (P context …) (Lm …)`). Not done.
+- D106-1: wire n9 (+ rcd + RechainTyping eqb conditions) into a gate arm? Before that, the 5 failing pairs mean the gains must be re-measured under the real certified oracle (`mvp_orc_memo` on the real constraints) rather than orc_all.
+- D106-2: prove the n8 ⇒ n9 coverage (oracle monotonicity of the inference), or accept n9 as a separate alternative (n7 || n9).
+
+### 4. Timings
+P1 3240 s wall (res ~31 min + cert 1700 s); P2 5616 s wall (res ~25 min + cert 4132 s). Compile of the new files: each under 1 min. No existing .v was edited.
+
 **RESUME HERE (run 105, 2026-11-21).** Items 1 and 2 were built in four new files; nothing is wired into the gate. One real-env re-measure probe was run (P3, 1731 s, 3.0 GB, prop_checker_flags, orc_f = fas(orc_all), so upb is always true as in runs 102–104). The gate is unchanged and PA10.out is byte-identical (`cmp`, r105/verify/pa.sh). The only existing file touched is `_RocqProject.in` (registration); no existing .v was edited. No Admitted/admit/Axiom/Parameter/fuel was added, and no model hypothesis. `Print Assumptions` of the new top lemmas shows only the standard Prim/Uint63/Float/String axioms.
 
 ### 1. Built

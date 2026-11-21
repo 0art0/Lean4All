@@ -356,6 +356,11 @@ theories/SupportedNestedSpec.v
 theories/NestedMvpIContainer.v
 theories/NestedMvpRechain.v
 theories/NestedMvpRechainD.v
+theories/NestedMvpRechainTyping.v
+theories/NestedMvpInferS.v
+theories/NestedMvpArgSOpenZ8.v
+theories/NestedMvpConvZT.v
+theories/NestedMvpArgSOpenZ9.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
