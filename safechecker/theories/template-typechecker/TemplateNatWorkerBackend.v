@@ -200,7 +200,6 @@ Definition arithmetic_small_request_hint (q : template_split_request) :=
  | split_compare _ _ _ _ _ _ lhs rhs =>
    arithmetic_small_term_hint lhs && arithmetic_small_term_hint rhs
  | _ => false end.
-Definition arithmetic_all_selected declarations q := if arithmetic_small_request_hint q then false else arithmetic_compact_demand_selected declarations q || arithmetic_character_demand_selected q || arithmetic_character_boolean_head_selected declarations q || arithmetic_string_head_selected q || arithmetic_boolean_head_selected declarations q || arithmetic_combined_request_selected declarations q || arithmetic_worker_request_selected declarations q.
 (** Expose a constructor projection before attempting a typed arithmetic
     probe. Re-inferring an already exposed dependent record can otherwise
     recompute large bounds in its proof fields. This only declines a
@@ -239,10 +238,25 @@ Fixpoint arithmetic_small_projection_redex raw :=
    | (Ast.tConstruct _ _ _,bound::_) => arithmetic_small_bound_hint bound
    | _ => arithmetic_small_projection_redex value end
  | _ => false end.
+(** An incidental literal in an exposed record must not select independent
+    eager execution. Dedicated character, string and arithmetic recognizers
+    retain their original routing. *)
+Definition arithmetic_projection_before_arithmetic raw :=
+ arithmetic_projection_redex raw && negb (arithmetic_small_projection_redex raw).
+Definition arithmetic_projection_request_hint (q : template_split_request) :=
+ match q with
+ | split_local (request_whnf _ raw) => arithmetic_projection_before_arithmetic raw
+ | _ => false end.
+Definition arithmetic_all_selected declarations q :=
+ if arithmetic_small_request_hint q then false else
+ (negb (arithmetic_projection_request_hint q) && arithmetic_compact_demand_selected declarations q) || arithmetic_character_demand_selected q ||
+ arithmetic_character_boolean_head_selected declarations q || arithmetic_string_head_selected q ||
+ arithmetic_boolean_head_selected declarations q || arithmetic_combined_request_selected declarations q ||
+ arithmetic_worker_request_selected declarations q.
 Definition arithmetic_all_terms_selected declarations lhs rhs :=
  if arithmetic_small_term_hint lhs && arithmetic_small_term_hint rhs then false else
- if (arithmetic_projection_redex lhs && negb (arithmetic_small_projection_redex lhs)) ||
-    (arithmetic_projection_redex rhs && negb (arithmetic_small_projection_redex rhs)) then false
+ if arithmetic_projection_before_arithmetic lhs ||
+    arithmetic_projection_before_arithmetic rhs then false
  else arithmetic_combined_terms_selected declarations lhs rhs || arithmetic_worker_terms_selected declarations lhs rhs.
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=

@@ -36,4 +36,24 @@ def identity : Operation := ⟨fun value => value⟩
 
 theorem payloadControl : @Operation.apply identity 7 = 7 := rfl
 
+
+class Binary where
+  apply : Nat → Nat → Nat
+
+-- Two open method arguments must not be mistaken for an open dependent
+-- function prefix. The local-instance case must retain the same policy.
+noncomputable def binarySlow : Binary :=
+  ⟨fun x y => Nat.rec (x + y) (fun _ result => result) (2 ^ 8)⟩
+
+theorem binaryArguments (x y : Nat) :
+    @Binary.apply binarySlow (alias + x) y = @Binary.apply binarySlow (7 + x) y :=
+  congrArg (fun z => @Binary.apply binarySlow z y)
+    (show alias + x = 7 + x from rfl)
+
+theorem localInstance (x y : Nat) :
+    @Binary.apply binarySlow (alias + x) y = @Binary.apply binarySlow (7 + x) y :=
+  let op := binarySlow
+  (congrArg (fun z => @Binary.apply op z y = @Binary.apply op (7 + x) y)
+    (show alias + x = 7 + x from rfl)).mpr rfl
+
 end SameHeadCongruence

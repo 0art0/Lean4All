@@ -84,9 +84,16 @@ exercises alias/shadowing behavior, instance and prefix eviction, and GC.
 
 Demanded conversion prefers direct head dependencies and transparent projection
 wrappers before unrelated higher-height heads. When both demanded heads name
-the same constant, conversion first tries positive argument congruence, including
-abbreviations and getters. Unsuccessful argument comparisons retain ordinary
-unfolding, including getters that discard unequal arguments. A
+the same constant, positive argument congruence takes precedence over
+abbreviation/getter unfolding for closed applications, closed value prefixes,
+and function-valued getters with remaining method arguments. Other open
+dependent abbreviations keep unfolding first:
+comparing their recursive parameters eagerly can expand classical-choice
+packages unnecessarily. Closed type parameters alone do not qualify as a closed
+value prefix. The method observation checks the declared return telescope,
+so an arbitrary dependent value getter is not mistaken for a method. These are
+scheduling hints, not typing judgments. Unsuccessful argument comparisons retain
+ordinary unfolding, including getters that discard unequal arguments. A
 getter must project a supplied argument or its projection path, rather than a
 computed producer. In particular, projecting the course-of-values machinery in
 `Nat.brecOn` does not make `Nat.mul` a getter. Direct getter observations skip
@@ -116,6 +123,13 @@ checks the original expression at its Boolean type, and confirms conversion to
 the candidate with the completed comparator before returning the computed
 Boolean. Irrelevant proofs and open definitions are not expanded. Candidate
 construction itself carries no authority to accept a conversion.
+
+During local head execution, exposed constructor projections suppress broad
+literal-demand dispatch, so an incidental natural literal in an unrelated
+record field does not force independent eager execution. Dedicated character,
+string and arithmetic recognizers retain their original routing, as does the
+byte-sized projection exception. Arithmetic validators and ordinary reduction
+remain in charge.
 
 ## Layout
 

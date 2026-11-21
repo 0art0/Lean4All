@@ -4,6 +4,7 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticEvaluator
+ TemplateNatCharacterBooleanHeadProposal
  TemplateNatWorkerBackend TemplateConversion TemplateConversionTwoContexts TemplateConversionPartial.
 From Partial Require Import Partial.
 Import ListNotations.
@@ -84,3 +85,58 @@ Example let_type_is_not_a_dispatch_occurrence declarations :
    (Ast.tLetIn {|binder_name:=nAnon;binder_relevance:=Relevant|}
       (Ast.tRel 0) (scheduling_literal 1000000%N) (Ast.tRel 1)) = false.
 Proof. reflexivity. Qed.
+
+(** Exposed dependent records reduce before dispatch. These synthetic records
+    test observations only; successful proposals still validate actual types. *)
+Definition scheduling_record := mkInd (MPfile [], "SchedulingRecord") 0.
+Definition scheduling_projection :=
+ {| proj_ind := scheduling_record; proj_npars := 1; proj_arg := 0 |}.
+Definition scheduling_exposed_record bound :=
+ Ast.tProj scheduling_projection
+  (Ast.mkApps (Ast.tConstruct scheduling_record 0 [])
+   [bound; scheduling_add (scheduling_literal 1000000%N) (scheduling_literal 0%N)]).
+Definition scheduling_large_record := scheduling_exposed_record (Ast.tSort Sort.type0).
+Example exposed_record_has_incidental_literal declarations :
+ arithmetic_compact_demand declarations scheduling_large_record = true.
+Proof. reflexivity. Qed.
+Example exposed_record_head_keeps_retained_execution declarations context :
+ arithmetic_all_selected declarations (split_local (request_whnf context scheduling_large_record)) = false.
+Proof. reflexivity. Qed.
+Example exposed_record_comparison_keeps_retained_execution declarations universes
+ valid_sort valid_instance context :
+ (arithmetic_worker_driver declarations universes valid_sort valid_instance).(template_backend_conversion_probe)
+ context scheduling_large_record (scheduling_literal 1000000%N) = p_ret None.
+Proof. reflexivity. Qed.
+Example byte_sized_exposed_record_keeps_acceleration declarations context :
+ arithmetic_all_selected declarations
+  (split_local (request_whnf context (scheduling_exposed_record (scheduling_literal 256%N)))) = true.
+Proof. reflexivity. Qed.
+Example arithmetic_using_projection_keeps_acceleration declarations context :
+ arithmetic_all_selected declarations (split_local (request_whnf context
+  (scheduling_add scheduling_large_record (scheduling_literal 1000000%N)))) = true.
+Proof. reflexivity. Qed.
+Example blocked_projection_does_not_claim_a_redex :
+ arithmetic_projection_before_arithmetic (Ast.tProj scheduling_projection (Ast.tRel 0)) = false.
+Proof. reflexivity. Qed.
+Example dedicated_character_routing_is_preserved declarations q :
+ arithmetic_small_request_hint q = false ->
+ arithmetic_character_demand_selected q = true ->
+ arithmetic_all_selected declarations q = true.
+Proof.
+ intros small character. unfold arithmetic_all_selected.
+ rewrite small, character.
+ destruct (negb (arithmetic_projection_request_hint q) &&
+   arithmetic_compact_demand_selected declarations q); reflexivity.
+Qed.
+Example dedicated_string_routing_is_preserved declarations q :
+ arithmetic_small_request_hint q = false ->
+ arithmetic_string_head_selected q = true ->
+ arithmetic_all_selected declarations q = true.
+Proof.
+ intros small string. unfold arithmetic_all_selected.
+ rewrite small, string.
+ destruct (negb (arithmetic_projection_request_hint q) &&
+   arithmetic_compact_demand_selected declarations q),
+   (arithmetic_character_demand_selected q),
+   (arithmetic_character_boolean_head_selected declarations q); reflexivity.
+Qed.

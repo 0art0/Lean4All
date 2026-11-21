@@ -21,6 +21,9 @@ for row in rows:
 getter = next(row['def'] for row in rows if 'def' in row and
               names[row['def']['name']] == ('SameHeadCongruence', 'Operation', 'apply'))
 assert getter['hints'] == 'abbrev'
+assert {'binaryArguments', 'localInstance'} <= {
+    names[row['thm']['name']][-1] for row in rows if 'thm' in row
+}
 control = next(row['thm'] for row in rows if 'thm' in row and
                names[row['thm']['name']] == ('SameHeadCongruence', 'payloadControl'))
 expressions = {row['ie']: row for row in rows if 'ie' in row}
@@ -41,7 +44,7 @@ for mode in (['--lean'], ['--lean', '--incremental']):
             if 'in' in row:
                 value = row.get('str', row.get('num'))
                 output_names[row['in']] = output_names[value['pre']] + (value.get('str', value.get('i')),)
-        for label in ('shared', 'underBinder', 'motiveTransport', 'differentArguments', 'payloadControl'):
+        for label in ('shared', 'underBinder', 'motiveTransport', 'differentArguments', 'payloadControl', 'binaryArguments', 'localInstance'):
             expected = json.dumps(['SameHeadCongruence', label], separators=(',', ':')) + '@0'
             declarations = [row['rconst'] for row in checked if 'rconst' in row and
                             output_names[row['rconst']['name']][-1] == expected]
@@ -61,5 +64,5 @@ for mode in (['--lean'], ['--lean', '--incremental']):
         bad.write_text(''.join(json.dumps(row) + '\n' for row in forged))
         run([*mode, bad], 1)
         print('PASS same-head congruence:', ' '.join(mode),
-              '(huge getter, motive transport, binder, discarded arguments, exact replay, forgery)',
+              '(huge getter, motive transport, binder, multiple method arguments, local instance, discarded arguments, exact replay, forgery)',
               flush=True)
