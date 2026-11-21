@@ -355,9 +355,11 @@ theories/ModelNestedPolynomialSetsTests.v
 theories/SupportedNestedSpec.v
 theories/NestedMvpIContainer.v
 theories/NestedMvpRechain.v
+theories/NestedMvpRechainD.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
+theories/NestedMvpConvZ.v
 theories/NestedMvpCvLead.v
 theories/NestedMvpXOracle.v
 theories/NestedMvpXOracleTyp.v
@@ -410,6 +412,7 @@ theories/ModelNestedTauGenv.v
 theories/ModelNestedTauCorr.v
 theories/ModelNestedTauSource.v
 theories/ModelNestedRechain.v
+theories/ModelNestedRechainD.v
 theories/ModelNestedTauNewInd.v
 theories/ModelNestedTauSourceG.v
 theories/ModelNestedTauNewIndG.v
@@ -457,6 +460,7 @@ theories/ModelNestedPosUp.v
 theories/NestedMvpArgSOpen.v
 theories/NestedMvpInferZ.v
 theories/NestedMvpArgSOpenZ.v
+theories/NestedMvpArgSOpenZ7.v
 theories/NestedMvpBornN5.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v

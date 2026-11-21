@@ -1,3 +1,46 @@
+**RESUME HERE (run 105, 2026-11-21).** Items 1 and 2 were built in four new files; nothing is wired into the gate. One real-env re-measure probe was run (P3, 1731 s, 3.0 GB, prop_checker_flags, orc_f = fas(orc_all), so upb is always true as in runs 102–104). The gate is unchanged and PA10.out is byte-identical (`cmp`, r105/verify/pa.sh). The only existing file touched is `_RocqProject.in` (registration); no existing .v was edited. No Admitted/admit/Axiom/Parameter/fuel was added, and no model hypothesis. `Print Assumptions` of the new top lemmas shows only the standard Prim/Uint63/Float/String axioms.
+
+### 1. Built
+- `theories/NestedMvpConvZ.v`: a trace-checked conversion step.
+  - Trace type `mvp_zstep`: zs_delta_l, zs_delta_r, zs_delta_ul (δ under a left tUp), zs_ind, zs_app, zs_prod, zs_up, zs_upind, zs_sort.
+  - Untrusted generator `mvp_zgen` (extends `mvp_cong_gen` with Prod / Up / Up-Ind / Sort congruence and δ under a lift).
+  - Trusted checker `mvp_zcv` / `mvp_zstepb`, structural on the trace. Sort equality goes through `mvp_eqsb s s' := s == s' || (upb s s' && upb s' s)`.
+  - Oracles `mvp_cv_z` and `mvp_cv_zu` (the latter strips an outer inferable tUp first). The n7 oracle is `mvp_cv_d3 = d2 || z || d2u || zu`.
+  - Soundness: `mvp_zcv_sound` (convSpec0 form, via conv_Trans/Sym/Up/Ind/App/Prod/Sort/up_Ind and leq_sort_antisym), `mvp_cv_z_sound`, `mvp_cv_zu_sound`, `mvp_cv_d3_sound : mvp_cv_sound Σ (mvp_cv_d3 lk oki decls)`. The section context is the one of NestedMvpConvD's Sound section (wfΣ, hlk, hoki, hup).
+- `theories/NestedMvpArgSOpenZ7.v`: the n7 args layer.
+  - `mvp_copy_dv3`, `mvp_sopenz7_arg_mb`, and `mvp_arg_capb_n7 := n6 || sopenz7`, plus r11 / dargs / args variants.
+  - Old→new lemmas: `mvp_arg_capb_n7_of_n6`, `mvp_dargs_go_n7_of_n6`, `mvp_args_capb_n7_of_n6`, `mvp_args_capb_n7_telescope`.
+  - Section SoundN7, same context as SoundN6 with `hargs7`: `copy_arg_tgt_sopenz7`, `copy_arg_tgt_n7_g`, `copy_dsubslet_n7`, `copy_subslet_tgt_n7`.
+- `theories/NestedMvpRechainD.v` (item 2): `mvp_rcd`, a deep rechain under binders and inside app/ind/constructor args. The inner chain target is reset to the outer lift source: `tUp s s' (tUp c _ b)` becomes `tUp s s' (tUp c s b)`. Also `mvp_rcd_arg := mvp_rc_arg ∘ mvp_rcd` and `mvp_rcd_closed`.
+- `theories/ModelNestedRechainD.v`: functor with `tau_interp_rcd` and `tau_interp_rcd_arg` (interp unchanged, since interp ignores tUp sorts).
+
+### 2. Real-env numbers (P3, verified; probe in r105/q3)
+214 args, 78 entries. Columns are failing args / entries with all args passing:
+- n6 L a: 58 / 30 (reproduces run 104)
+- n6 L rc: 47 / 37 (reproduces run 104)
+- n7 L a: 52 / 35
+- n7 L rc: 38 / 44
+- **n7 L rd: 24 / 58**
+- **n7 Le rd: 21 / 61**
+- n6 L rd: 37 / 47
+
+Here rc = run-104 `mvp_rc_arg`, rd = `mvp_rcd_arg`, and Le = L ∪ env levels.
+- The 21 args still failing (n7 Le rd) are (entry, arg): 13/1, 16/0, 20/1, 20/2, 21/1, 21/2, 22/0, 24/1, 25/0, 25/1, 26/3, 27/1, 28/1, 30/1, 50/2, 52/1, 54/0, 56/1, 70/0, 70/1, 71/0.
+- The 26 args gained over n6 L rc include C3 (10a2, 49a2, 62a1, 63a1), group (a) 51a1, 68a0/a1, C5 64–67a1, and 29a2/39a2/41a1 (with Le).
+- Real constraints: `leq0_universe_check` gives CumulativitySpec.1440 ≤ EnvironmentTyping.526 and the converse both true, so 1440 = 526 (verified).
+- Caveat: as in runs 102–104, all numbers are under the upb-always-true oracle. The sort pairs used by rechain and eqsb still need to be validated by the certified checker before wiring (the 1440/526 pair is validated).
+
+### 3. Open
+- C4 entries 16/20/21/27/28/50 still fail even though the Prod/Sort congruence exists and eqsb is trivially true under orc_all. So the failure is not the sort comparison inside cv. Likely candidates (inferred, not verified):
+  - `mvp_infer_cvz` Prod requires inferred sorts equal to the annotations syntactically;
+  - the comparison is reached through a path that does not call the cv (e.g. Lambda/LetIn annotation check).
+
+  Next step: a cheap sdiag on 16a0 with the n7 oracle.
+- 52a1 and 70a0/a1 (group (a), tLetIn / beta inner heads) still fail; 51a1 and 68 pass.
+- 22a0 (binder-name/U placement), 26a3 (tUpA, code 110), 13/24/25/30/54/56/71: not analysed this run.
+- D105-1: wire n7 (`mvp_args_capb_n7`, rcd) into a gate arm? This needs a sound gate consumer of rd: an interp-unchanged lemma exists; a typing-side lemma is still needed, as for run-104 rc.
+- D105-2: certify the full set of sort pairs that rcd / eqsb rely on under the real constraints.
+
 **RESUME HERE (run 104, 2026-11-21).** One diagnosis probe (P1) and one re-measure probe (P2) were run on the real block; 2 of the 3 allowed probes were used. Two compile-side pieces were built in new files and are NOT wired into the gate: the D103-1 rechain variant and the D102-2 environment level set. The gate is unchanged, PA10.out is byte-identical (`cmp`), and no existing .v file was edited (only `_RocqProject.in` gained 3 lines).
 
 ### 1. Diagnosis (probe r104/q/Q1: 1550 s, 3.8 GB, prop_checker_flags, orc_all = upb always true)
