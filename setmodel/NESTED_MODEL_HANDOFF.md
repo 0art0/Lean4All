@@ -1,3 +1,96 @@
+**RESUME HERE (run 102, 2026-11-21).** Diagnosis only (D101-1). Nothing was built: the classes found either need a decision (option (b), the level set, or a sort/inference question) or cannot be pinned down from the probe output. No .v file was added or edited, the gate is unchanged and PA10 is identical (cmp against r30). Probe scripts are in scratchpad r102/q (P1 = hdr.v + body.v + tail.v; output P1.res2; notes.txt).
+
+### 1. Diagnosis (probe r102/q/P1, prop_checker_flags, 1421 s, 2.9 GB)
+For each failing non-tUp argument entry of copy_capb_n6 at L, the probe reports which sopenz sub-check fails first.
+- `#|md2 bodies| = 1`, so every body index ≥ 1 is a copy body.
+- On every diagnosed argument, the param type `T` is closed and `mvp_infer_cvz [] T = Some (tSort _)`. So "param type not closed" and "inference of T None" never occur.
+
+ffail codes (the first failing check in `mvp_infer_cvz` on the argument):
+- 615: tApp argument comparison.
+- 623: tApp function comparison.
+- 403: tLambda body comparison.
+- 137: tUpA, where the inferred type of f is not T.
+- 102: tUp, where the inner type is not `tSort s`.
+- 81: tInd body index out of range.
+
+| class | entries (arg) | first failing check |
+|---|---|---|
+| C1 copy-body ref (option (b)) | 13, 24, 25 (a0, a1), 56 | copyrefs nonempty (typing at body 5/27/28/29/60); code 81 |
+| C2 level outside L | 26 a3, 29 a2, 39 a2, 56 a1 | `mvp_levels_all L` false. Offenders: Box/eq nodes at sType levels PCUICCumulativitySpec.639 / .743 |
+| C3 delta under lift, visible | 10 a2 (403), 21 a2 (final check), 49 a2 (615), 62 a1, 63 a1 (615) | `Co context` vs `I list[context_decl [U t; U term]]`; `U (Co context)` vs `list [U context_decl]`; `judgment_[U (t_ [U X]); U term]` vs `judgment_[U (Co t); U term]` |
+| C4 same skeleton (the difference is in sorts/universes or deeper than printed) | 16 a0, 20 a1, 21 a1, 27 a1, 28 a1, 50 a2 (615 on `lift_typing0 ((fun ..) R R)`); 30 a1 (615 on_obligation); 20 a2 (final check); 22 a0 (137); 54 a0 (623, beta redex) | comparison false |
+| C5 tUp chain | 64, 65, 66, 67 a1 | 102: in `U (U (typing ..))` the inner lift's target sort is not syntactically the outer lift's source sort |
+
+### 2. Why nothing was built
+- C1 is option (b), copy bodies in the source env. Pending a decision.
+- C2 needs either extending L to the elaborated sType levels or a model hypothesis about those levels. Pending a decision.
+- C3: the existing trace generator `mvp_cong_gen` (NestedMvpConv.v, through `mvp_cv_ext` in `mvp_cv_d2`) already does lexicographic δ plus tInd/tApp congruence. Its trace language has no tUp or tProd step.
+  - The mismatches pair a bare `term`/`t` with `U term`/`U t`. Closing them needs `conv_up_refl` (equal sorts only) or `conv_up_Ind` (movable variance), not plain congruence.
+  - Whether a tUp-congruence step (conv_Up) would flip any entry cannot be decided from the skeletons, so I did not build it blind.
+  - Candidate if wanted: new file, extended step type with `cs_up` / `cs_prod`, soundness by conv_Up / conv_Prod / conv_Trans / conv_Sym and mvp_dbn_sound. All are existing lemmas.
+- C4: the difference is invisible at skeleton level. A deeper print (sorts, universe instances) is needed before any arm.
+- C5: an inference arm accepting `TA = tSort s0` against `s1` would need `eq_sort s0 s1` (type_Conv on sorts). Whether these are eq_sort or genuinely strict is not visible.
+
+### 3. Decisions needed
+- D102-1: option (b) for C1, or keep refusing.
+- D102-2: for C2, extend L with the elaborated sType levels, or refuse.
+- D102-3: authorise a deeper diagnosis probe printing the sorts and universes for C3/C4/C5. This is a prerequisite for any C3/C4/C5 arm.
+- Still open: D101-2 (wire born_okb_n6u into the soundness theorem), D99-1, D99-2, D96-1, refuse 72–77, D98-3.
+
+**RESUME HERE (run 101, 2026-11-21).** D100-1 and D100-2 (a) are built as three new files. No existing .v file was edited, there is no new hypothesis, the gate is unchanged and PA10 is identical. In the real env, at L, neither n5 nor n6 makes any entry pass: copy_capb still fails 51 of 78 entries. So the LetIn-aware inference makes none of the remaining args pass.
+
+### 1. Built
+- `theories/NestedMvpInferZ.v` (4.4 s): `mvp_infer_cvz` / `mvp_check_cviz`, a twin of `mvp_infer_cv` with a new tLetIn case:
+  - the binder relevance must match `relevance_of_sort s`;
+  - `B` must infer exactly `tSort s`, and `b` is checked against `B` via `mvp_cmp_cv`;
+  - `A` must infer `tSort sA` in `Γ ,, vdef na s b B`, and `t` is checked against `A` there;
+  - the result is `A{0 := b}`.
+  - Lemmas: `mvp_infer_cvz_of` and `mvp_check_cviz_of` (old success implies new success, same result), `mvp_inst_loopz_sound`, `mvp_infer_cvz_sound`, `mvp_check_cviz_sound` (soundness under the same Section Sound context as NestedMvpConv).
+  - tCase/tProj/tFix are still refused (inferring them is not cheap). NestedMvpConv.v is untouched.
+- `theories/NestedMvpArgSOpenZ.v` (5.4 s): arm `mvp_sopenz_arg_mb`, the sopen arm on the let-aware inference.
+  - n6 layer: `mvp_arg_capb_n6 = n5 || sopenz`, `mvp_args_capb_n6`.
+  - Old-implies-new: `mvp_sopenz_arg_mb_of`, `mvp_args_capb_n6_of_n5`.
+  - Soundness: `copy_subslet_tgt_n6`.
+  - Restrictions, all decidable: copy-body refs refused, param type closed, no tCase/tProj/tFix.
+- `theories/NestedMvpBornN5.v` (4.35 s): a generic acceptance layer, parameterised by the args check `acb`.
+  - Definitions: `mvp_container_capb_atl_g` (with `_inv`), `mvp_container_capb_g_l` (with `_ue`), `mvp_copy_capb_g_l` (with `_entry`), `mvp_born_okb_gu`.
+  - Monotonicity in `acb`: `_g_of`, `mvp_born_okb_gu_of`.
+  - The n3 versions are recovered by reflexivity: `mvp_born_okb_n3u_g`, `mvp_copy_capb_n3_l_g`.
+  - Instances: `mvp_container_capb_atl_n5/n6`, `mvp_copy_capb_n5_l/n6_l`, `mvp_born_okb_n5u/n6u`.
+  - Old-implies-new: `mvp_born_okb_n5u_of` (from n3u), `mvp_born_okb_n6u_of_n5`, `mvp_copy_capb_n5_l_of`, `mvp_copy_capb_n6_l_of_n5`.
+  - Soundness: `copy_subslet_tgt_atl_n5/n6`. Given atl_n5/n6 on an entry, they give the subslet in Σt via `copy_subslet_tgt_n5/n6`, under the SoundN5 context.
+  - Print Assumptions shows only the primitive axioms.
+- No soundness theorem consumes atl/born_okb n3+ yet (this was already true for n3u).
+- Commit 75f1679d1.
+
+### 2. Real env (prop_checker_flags, probe r101/q/P6.v, 1531 s, 2.8 GB)
+- copy_capb at L: n5 51/78 failures, n6 51/78. The library `mvp_container_capb_atl_n6` is false on all 51, matching the probe's replica.
+- The failing list is identical to run 100's:
+  - args:
+    - lambda: 10, 13, 16, 20, 21, 26, 29, 39, 49, 50, 62–67;
+    - tUpA: 22, 54;
+    - tApp: 27, 28, 30;
+    - tInd: 24, 25, 56;
+    - tUp: 6, 7, 17, 19, 32, 33, 41, 42, 43, 46–48, 51, 52, 68–77;
+  - beta: 14;
+  - lead_yb: 15, 18.
+- Only 1 of the 2 allowed probes was used. I did not spend the second one diagnosing which sopenz conjunct fails, because a full probe costs about 25 min.
+
+### 3. Verified vs inferred
+- Verified:
+  - the 3 files compile with no admit/Axiom/Parameter;
+  - old-implies-new and soundness are proved;
+  - PA10 is byte-identical to r30;
+  - n5 = n6 = 51 failures on the real env.
+- Inferred, not probed:
+  - The LetIn arms (49/50 and the other lambda args) are blocked by something other than LetIn inference. The likely causes are a copy-body ref in the arg, an open param type (`closedn 0 T`), or a level outside L.
+  - Option (b) (copy bodies in the source env) remains refused by the coordinator.
+
+### 4. Decisions needed
+- D101-1: should a run spend 1 probe on a per-conjunct sopenz diagnosis (closedn / levels_all / infer / check) for the lambda entries, before building more arms? Recommended.
+- D101-2: should the soundness theorem consume `mvp_born_okb_n6u` (wiring atl_n6 into the copy block of the model)? This depends on D99-1/D99-2 for the tUp entries.
+- Still pending: D99-1, D99-2, D96-1, refuse 72–77, D98-3.
+
 **RESUME HERE (run 100, 2026-11-21).** One new file, `theories/NestedMvpArgSOpen.v` (registered after `ModelNestedBornUp.v` in `_RocqProject.in`; `rocq c` alone about 11.8 s). No existing .v was edited, so there is no timing deviation. Live gate, NestedMvpCompile.v, ModelRecursive.v and the positivity criterion are untouched. No Admitted/admit/Axiom/Parameter: Print Assumptions of `copy_subslet_tgt_n5` shows only the primitive Int63/Float/String axioms. PA10.out is byte-identical (`cmp`) to r30. Probes (3 allowed, 2 used): S/r100/q/P1 (skeletons, 1410 s) and P3 (re-measure, 1452 s).
 
 ### 1. Built

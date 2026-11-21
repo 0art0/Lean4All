@@ -450,6 +450,9 @@ theories/NestedMvpBornPreG.v
 theories/NestedMvpBornUp.v
 theories/ModelNestedBornUp.v
 theories/NestedMvpArgSOpen.v
+theories/NestedMvpInferZ.v
+theories/NestedMvpArgSOpenZ.v
+theories/NestedMvpBornN5.v
 theories/ModelNestedEnv.v
 theories/ModelNestedEnvTests.v
 theories/ModelNestedZetaTests.v
