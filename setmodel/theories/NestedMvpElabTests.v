@@ -159,7 +159,8 @@ Example el_typing_ups :
   (#|mvp_block_ups typing_block|, #|mvp_env_ups el_rest0|,
    #|mvp_block_ups el_typing|, mvp_ups_trivial (mvp_block_ups el_typing),
    #|mvp_env_ups el_rest|, mvp_ups_trivial (mvp_env_ups el_rest))
-  = (0, 0, 469, 0, 2933, 0).
+  = (0, 0, 418, 0, 2698, 0).
+(* (0, 0, 469, 0, 2933, 0) before [BasicAst.def] was declared template. *)
 (* (0, 0, 469, 0, 2911, 0) before the recursive field of the curried containers of [typing] came last. *)
 (* (0, 0, 519, 0, 2790, 0) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.
@@ -304,7 +305,8 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, false, 2933, 9611, 0, true).
+  = (true, false, 2698, 9141, 0, true).
+(* (true, false, 2933, 9611, 0, true) before [BasicAst.def] was declared template. *)
 (* (true, false, 2911, 9589, 0, true) before the recursive field of the curried containers of [typing] came last. *)
 (* (true, false, 2790, 9468, 0, true) before the fixpoint premises of [typing] became the curried [All_def_type_c] / [All_def_body_c]. *)
 Proof. vm_compute. reflexivity. Qed.

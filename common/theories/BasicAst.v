@@ -102,7 +102,9 @@ Definition conv_pb_leqb (pb1 pb2 : conv_pb) : bool
   a fresh evar when encountering it. *)
 Definition fresh_evar_id : nat. Proof. exact 0. Qed.
 
-(* Parametrized by term because term is not yet defined *)
+(* Parametrized by term because term is not yet defined.
+   Explicitly template: Equations disables auto template polymorphism. *)
+#[universes(template)]
 Record def sort term := mkdef {
   dname : aname; (* the name, annotated with relevance **)
   dtype : term;
