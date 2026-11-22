@@ -49,7 +49,7 @@ Definition primitive_string_step syms (base : forall c, orec call cret (cret c))
          mlet translated := primitive_string_construct syms state points in
          let '(value,state) := translated in
          mlet value_type := infer state.(st_globals) [] value in
-         mlet certified := certify_primitive_string state payload value in
+         mlet certified := certify_primitive_string state source payload value in
          let '(checked,state) := certified in
          let declaration := {| Env.cst_type := value_type;
            Env.cst_body := Some checked; Env.cst_universes := Monomorphic_ctx;

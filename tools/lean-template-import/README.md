@@ -226,7 +226,13 @@ capacity truncation, and elaborates through the imported `Char.ofNatAux` and
 Each literal carries a local dependent identity certificate comparing its actual
 byte representation with the primitive payload through `List Nat`. Unicode
 scalars and their bounds are emitted as ordinary checked constants; expected
-bytes use compact natural literals. Checked open projection equations reuse
+bytes use compact natural literals behind ordinary list definitions of at most
+sixteen cells each. The certificate refers to the root definition instead of
+repeating the full expected list in its dependent type. Every block retains its
+body and is checked by the public kernel; changing a block's payload must still
+fail the original byte certificate. Character lists keep their original
+representation. This is a conservative bridge optimization, not a new primitive
+Lean string type or a typing shortcut. Checked open projection equations reuse
 verified remainder arithmetic. The certificate uses actual wrapper projections
 and no imported equality or string-operation oracle.
 Consequently changing an implementation while retaining a familiar helper name

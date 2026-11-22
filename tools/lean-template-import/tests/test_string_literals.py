@@ -49,6 +49,7 @@ def run(label, rows, expected, malformed=None):
             assert back.returncode == 0, (label, "raw kernel replay", back.stdout, back.stderr)
         COUNT += 1
         print(f"PASS {label}", flush=True)
+        return output if expected == 0 else []
 
 
 def literal(value, helper=None):
@@ -173,5 +174,58 @@ zero_character = [row for row in zero_character if not (
     "thm" in row and character_names[row["thm"]["name"]][:1] == ("CharOfNatBoundaries",) and
     character_names[row["thm"]["name"]][-1] not in zero_equations)]
 run("forged Char.ofNat retains its actual zero behavior", zero_character, 0)
+
+# Cross several block boundaries, including multibyte scalar boundaries.
+block_output = run("checked byte blocks across Unicode boundaries",
+                   literal("0123456789abcde" + "λ" + "0123456789abcd" + "🎉"), 0)
+raw_names = {row["in"]: row for row in block_output if "in" in row}
+def name_parts(n):
+    if n == 0:
+        return ()
+    row = raw_names[n]
+    kind = "str" if "str" in row else "num"
+    part = row[kind]
+    return name_parts(part["pre"]) + (part["str"] if kind == "str" else str(part["i"]),)
+
+# Modify only a retained block body; every dependency/type/certificate is kept.
+# The replacement remains a list of naturals, so rejection checks byte fidelity.
+block = next(row["rconst"] for row in block_output if "rconst" in row
+             and "LeanDirectStringByteLists" in name_parts(row["rconst"]["name"]))
+expressions = {row["ie"]: row for row in block_output if "ie" in row}
+body = expressions[block["body"]]
+head_application = expressions[body["app"]["fn"]]
+head = expressions[head_application["app"]["arg"]]
+assert "natLit" in head
+next_expr = max(expressions) + 1
+new_head = copy.deepcopy(head)
+new_head["ie"] = next_expr
+new_head["natLit"]["value"] = (new_head["natLit"]["value"] + 1) % 256
+new_application = copy.deepcopy(head_application)
+new_application["ie"] = next_expr + 1
+new_application["app"]["arg"] = next_expr
+new_body = copy.deepcopy(body)
+new_body["ie"] = next_expr + 2
+new_body["app"]["fn"] = next_expr + 1
+
+def reject_block(label, replacement, new_expressions):
+    global COUNT
+    decl_tags = {"rconst", "rinductive", "rquot"}
+    banks = [r for r in block_output if not (r.keys() & decl_tags)]
+    declarations = copy.deepcopy([r for r in block_output if r.keys() & decl_tags])
+    target = next(r["rconst"] for r in declarations if "rconst" in r
+                  and r["rconst"]["name"] == block["name"])
+    target["body"] = replacement
+    with tempfile.TemporaryDirectory(prefix="string-block-forgery-") as tmp:
+        source = Path(tmp) / "input.ndjson"
+        source.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n"
+                                  for r in banks + new_expressions + declarations))
+        p = subprocess.run([str(CHECKER), "--rocq", str(source)], capture_output=True,
+                           text=True, timeout=TIMEOUT)
+        assert p.returncode == 1, (label, p.returncode, p.stdout, p.stderr)
+    COUNT += 1
+    print(f"PASS {label}", flush=True)
+reject_block("changed byte-block payload rejects original certificate", next_expr + 2,
+             [new_head, new_application, new_body])
+reject_block("ill-typed byte-block body is rejected", head["ie"], [])
 
 print(f"all {COUNT} primitive-string bridge checks passed", flush=True)

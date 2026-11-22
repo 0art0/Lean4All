@@ -3226,3 +3226,55 @@ acceptance. The new collector uses 16 GiB virtual-address space but the same
 independent 10 GiB RSS stop and 8 GiB host reserve; the prior collector exhausted
 its 12 GiB address space below the RSS threshold. Original input and old results
 are preserved.
+
+## Share checked string byte certificates (2026-11-22)
+
+Upstream MetaRocq quotes primitive strings atomically and extracts their payloads
+and comparison through Pstring. The Lean bridge already uses that payload, but
+must check the original Lean String representation and its UTF-8 byte relation.
+An isolated generated LawfulOrderBEq message took35.622557s to check; sampled
+stacks included repeated structural views and constructor-telescope instantiation.
+
+The expected byte list is now emitted behind ordinary transparent definitions
+with at most16 constructor cells per body. The dependent identity certificate
+refers to the root definition. All block bodies, the original String value and
+the byte certificate remain kernel-checked. Character lists, the Lean String
+carrier/constructors, primitive payload, actual encoder and irrelevant validity
+proof treatment are unchanged. This is a conservative bridge optimization, not
+a new primitive typing/conversion rule. Sixteen is representation granularity,
+not a search limit; construction recurses over the complete payload.
+
+A first experiment also blocked character lists, but it regressed a Unicode
+boundary case3.24s to101.65s and timed out an existing string test. That variant
+was discarded. Same-executable controls that vary only the generated blocks
+accepted a long message in72.878600s with no blocks,45.491791s with byte-only
+blocks and71.452114s with character-only blocks. These complete incremental CLI
+checks include checking all generated helper declarations.
+
+The final normal checker accepted the same message in45.129833s against the
+original checker's72.337084s, and a LawfulOrderOrd message containing Unicode
+in28.942065s against53.302207s. The original generated declaration's isolated
+body check improved35.622557s to6.130659s, but that benchmark imports canonical
+dependency views without replaying their proofs; use complete CLI figures to
+assess overall benefit. No original declaration body was replaced or extra mathematical axiom introduced.
+
+Representation certificates cover empty/15/16/17/33-element lists, dependency
+order and actual retained bodies. Adversarial raw replay changes a byte-block
+payload while preserving its list type and original string certificate, and
+separately supplies an ill-typed block body; both reject. Multibyte scalars straddle
+16-byte boundaries. All29 original Unicode/forged-helper controls passed on the
+byte-only prototype; final normal suite validation follows in the evidence.
+
+Evidence: /home/rocq4lean/cslib-string-perf-20261122. The existing live conditional
+CSLib collector and independent memory watchdog were left untouched.
+
+The full export-library and normal pipeline all-plus-test builds finished with
+exit0 and zero main-suite failures. All32 primitive-string cases passed, as did
+429 exact streaming comparisons,71 incremental Lean and119 incremental Rocq
+cases with accepted raw replay,182 verdict-only protocol/output/replay cases,
+and universe parameters13/65/128 with the genuine13family/14recursor telescope.
+The final15/16/17 pure-boundary examples compiled separately, and the final
+multibyte-boundary/changed-payload/ill-typed-block cases were rerun successfully
+after their test-only strengthening. Runtime code was unchanged by that amendment.
+The archived pipeline log and provenance are in the evidence report. Existing
+conditional collection continues on its frozen older executable.

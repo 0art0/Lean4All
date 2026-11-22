@@ -24,6 +24,7 @@ theories/LeanNorm.v
 theories/LeanNormProps.v
 theories/LeanStringComparison.v
 theories/LeanStringBridge.v
+theories/LeanStringBlockTests.v
 theories/LeanStringConstruct.v
 theories/LeanStringTranslate.v
 theories/LeanStringNorm.v
