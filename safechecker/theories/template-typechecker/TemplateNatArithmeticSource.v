@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatClosedCertificate.
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatLocalBooleanHeadProposal.
 (* Distributed under the terms of the MIT license. *)
@@ -456,6 +457,24 @@ Proof.
    cbn [arithmetic_local_boolean_head_proposal] in rest;
    apply arithmetic_validation_return_inv in rest; discriminate.
 Qed.
+Lemma arithmetic_checked_proposal_reference q result :
+ arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance q
+   ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_checked_proposal;intro observed.
+ destruct arithmetic_certificate_request;[|now apply arithmetic_all_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest;injection rest as <-.
+   now apply arithmetic_all_proposal_reference.
+ - pose proof (arithmetic_closed_certificate_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+    valid_sort valid_instance sorts instances
+    (arithmetic_worker_frozen_backend wfΣ hInj hHeads hNorm hComparison declarations translated
+      valid_sort valid_instance sorts instances) eq_refl q result rest) as run.
+   destruct q as [request| | ];[exact run| | ];
+   cbn [arithmetic_closed_certificate] in rest;
+   apply arithmetic_validation_return_inv in rest;discriminate.
+Qed.
+
 Lemma arithmetic_probe_reference Γ t u answer :
  @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
@@ -464,7 +483,7 @@ Proof.
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
-   (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
+   (arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
   else p_ret None) ↦ Some answer -> retained Γ t u ↦ Some answer).
  destruct (arithmetic_all_terms_selected declarations t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
  unfold template_conversion_proposal_with. intro observed.
@@ -479,7 +498,7 @@ Proof.
  apply template_probe_bind_inv in rest as [[[b|]|] [proposed rest]].
  2,3: apply template_probe_return_inv in rest; discriminate.
  apply template_probe_return_inv in rest. injection rest as <-.
- exact (arithmetic_all_proposal_reference _ _ proposed).
+ exact (arithmetic_checked_proposal_reference _ _ proposed).
 Qed.
 
 Lemma arithmetic_probe_from_reference Γ t u result :
@@ -492,11 +511,11 @@ Proof.
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
-   (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
+   (arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
   else p_ret None) ↦ proposed).
  destruct (arithmetic_all_terms_selected declarations t u).
  - eapply template_conversion_proposal_total; [|exact computed].
-   eapply arithmetic_all_proposal_total; eassumption.
+   eapply arithmetic_checked_proposal_total; eassumption.
  - exists None. apply hasdef_ret.
 Qed.
 

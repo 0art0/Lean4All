@@ -162,14 +162,21 @@ Fixpoint arithmetic_worker_parse raw :=
        | _ => None end
      | None => None end end
    | _ => None end
- in match arithmetic_character_parse raw with
+ in let parsed := match arithmetic_character_parse raw with
  | Some expression =>
    if arithmetic_worker_has_scalar_operand expression then
      match dedicated tt with Some worker => Some worker
      | None => Some (worker_numeric expression) end
    else Some (worker_numeric expression)
  | None => dedicated tt
+ end
+ in match parsed with
+ | Some expression => Some expression
+ | None => match arithmetic_computed_scalar_candidate [] raw with
+   | Some _ => if Ast.closedn 0 raw then Some (worker_numeric (arithmetic_size_literal raw)) else None
+   | None => None end
  end.
+
 Fixpoint arithmetic_worker_projection_value raw :=
  match raw with
  | Ast.tProj projection value =>

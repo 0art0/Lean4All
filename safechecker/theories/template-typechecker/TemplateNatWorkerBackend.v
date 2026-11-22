@@ -1,5 +1,5 @@
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal TemplateNatCharacterArithmetic.
-From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator TemplateNatLocalBooleanHeadProposal.
+From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatBooleanEvaluator TemplateNatLocalBooleanHeadProposal TemplateNatClosedCertificate.
 (* Distributed under the terms of the MIT license. *)
 (** Arithmetic proposals are validated against the frozen reference backend.
     The executable driver carries no mathematical assumptions; its refinement
@@ -258,8 +258,24 @@ Definition arithmetic_all_terms_selected declarations lhs rhs :=
  if arithmetic_projection_before_arithmetic lhs ||
     arithmetic_projection_before_arithmetic rhs then false
  else arithmetic_combined_terms_selected declarations lhs rhs || arithmetic_worker_terms_selected declarations lhs rhs.
-Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
+Definition arithmetic_worker_frozen_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_all_proposal declarations universes valid_sort valid_instance)
    (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations).
+
+(** Acyclic: closed candidates execute the preceding, certified backend. *)
+Definition arithmetic_checked_proposal declarations universes valid_sort valid_instance q :=
+ if arithmetic_certificate_request declarations q then
+ p_bind (arithmetic_all_proposal declarations universes valid_sort valid_instance q) (fun result =>
+  match result with Some _ => p_ret result | None =>
+   arithmetic_closed_certificate declarations universes valid_sort valid_instance
+    (arithmetic_worker_frozen_driver declarations universes valid_sort valid_instance) q end)
+ else arithmetic_all_proposal declarations universes valid_sort valid_instance q.
+Definition arithmetic_checked_selected declarations q :=
+ arithmetic_all_selected declarations q || arithmetic_certificate_request declarations q.
+Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
+ template_split_driver declarations universes :=
+ template_shortcut_driver declarations universes (template_completed_backend declarations universes)
+  (arithmetic_checked_proposal declarations universes valid_sort valid_instance)
+   (arithmetic_checked_selected declarations) (arithmetic_all_terms_selected declarations).

@@ -1,4 +1,4 @@
-From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICCtxInst.
 From MetaRocq.Utils Require utils.

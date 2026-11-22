@@ -185,6 +185,43 @@ Fixpoint arithmetic_monomial_code_candidate ind base raw : option NatLit.natlit 
      else None
    | _,_,_ => None end
  | _ => None end.
+(** Read-only value proposals. Every result is checked against the original
+    Nat term by the existing numeral checker; hints establish no equations. *)
+Definition arithmetic_scalar_head_hint part (key : kername) :=
+ String.prefix part key.2.
+Fixpoint arithmetic_integer_magnitude_candidate
+ (scalar : Ast.term -> option (inductive * NatLit.natlit)) raw :=
+ match raw with
+ | Ast.tApp (Ast.tConstruct _ 0 []) [n] => scalar n
+ | Ast.tApp (Ast.tConstruct _ 1 []) [n] =>
+   match scalar n with Some (ind,n) =>
+    option_map (fun value => (ind,value))
+     (arithmetic_candidate_binary NatLit.NatAdd n (NatLit.of_N 1%N))
+   | None => None end
+ | Ast.tApp (Ast.tConst key _) arguments =>
+   match arguments with
+   | [_;n;_] => if arithmetic_numeral_hint (Ast.tConst key []) then scalar n
+     else if arithmetic_scalar_head_hint "[""Neg"",""neg""]@" key
+     then arithmetic_integer_magnitude_candidate scalar n else None
+   | [value;exponent] =>
+     if arithmetic_scalar_head_hint "[""Int"",""pow_k""]@" key then
+      match arithmetic_integer_magnitude_candidate scalar value, scalar exponent with
+      | Some (ind,value),Some (_,n) => option_map (fun value => (ind,value))
+          (arithmetic_candidate_binary NatLit.NatPow value n)
+      | _,_ => None end
+     else None
+   | _ => None end
+ | _ => None end.
+Fixpoint arithmetic_monomial_degree_candidate variable raw :=
+ match raw with
+ | Ast.tConstruct _ 0 [] => Some (NatLit.of_N 0%N)
+ | Ast.tApp (Ast.tConstruct _ 1 [])
+     [Ast.tApp (Ast.tConstruct _ 0 []) [x;k];tail] =>
+   match arithmetic_scalar_numeral x, arithmetic_scalar_numeral k with
+   | Some (_,x),Some (_,k) => if NatLit.eqb x variable then Some k
+      else arithmetic_monomial_degree_candidate variable tail
+   | _,_ => None end
+ | _ => None end.
 (** Observe wrapper syntax without reducing either its body or its arguments.
     Keeping argument observations separate also avoids evaluating proof terms. *)
 Fixpoint arithmetic_candidate_projection observations body arguments :=
@@ -203,7 +240,20 @@ Fixpoint arithmetic_computed_scalar_candidate declarations raw : option (inducti
  | Some value => Some value
  | None => match raw with
  | Ast.tApp (Ast.tConst key instance) arguments =>
-   if arithmetic_monomial_code_hint key then
+   if arithmetic_scalar_head_hint "[""Int"",""natAbs_k""]@" key ||
+      arithmetic_scalar_head_hint "[""Int"",""natAbs""]@" key then
+    match arguments with
+    | [value] => arithmetic_integer_magnitude_candidate
+        (arithmetic_computed_scalar_candidate declarations) value
+    | _ => None end
+   else if arithmetic_scalar_head_hint "[""Lean"",""Grind"",""CommRing"",""Mon"",""degreeOf_k""]@" key then
+    match arguments with
+    | [monomial;variable] => match arithmetic_scalar_numeral variable with
+      | Some (ind,n) => option_map (fun value => (ind,value))
+          (arithmetic_monomial_degree_candidate n monomial)
+      | None => None end
+    | _ => None end
+   else if arithmetic_monomial_code_hint key then
      match arguments with
      | [base;monomial] => match arithmetic_scalar_numeral base with
        | Some (ind,value) => match arithmetic_monomial_code_candidate ind value monomial with

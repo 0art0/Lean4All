@@ -1,4 +1,4 @@
-From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 (** * A direct Template environment walk
 

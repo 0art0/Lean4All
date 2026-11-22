@@ -1,4 +1,4 @@
-From MetaRocq.SafeChecker Require Import TemplateNatArithmeticDeclaration.
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 (** Exact acceptance on the ordinary-positivity fragment supported by the
     checker: the base worker accepts every well-formed environment of the

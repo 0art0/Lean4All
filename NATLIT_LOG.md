@@ -3100,3 +3100,129 @@ log and SHA256 are archived in the evidence report. There was no broad rollback
 of the nested oracle or same-head scheduling. The recovered embedding timings
 remain above the historical 23–30-second path; the measured polynomial, ENNReal,
 method, bagInter and Finset benefits are retained in the tested controls.
+
+### Check closed reflected certificates (2026-11-21)
+
+The original `Real.sin_pos_of_pos_of_le_one._proof_1_3@0` exceeded its
+600-second full-CSLib declaration bound.  A captured Boolean comparison
+contained local polynomial data in `Linarith.le_lt_combine_cert`; retained
+computation of that same certificate took seconds, while speculative delta
+reconstruction grew to nearly one megabyte after 1,000 steps.  Checking the
+closed local-data candidate exposed a second missed optimization in
+`cancel_var_cert`: integer remainder used a divisor represented by
+`Int.natAbs_k (Int.pow_k 6 (Mon.degreeOf_k ...))` rather than a literal six.
+
+The implementation adds read-only integer-magnitude and monomial-degree
+candidate observations, followed by the existing original-term numeral,
+carrier and function checks.  Existing worker parsers retain priority; a
+closed scalar candidate is considered only when those parsers decline.
+
+A new checked Boolean certificate path resolves transitive closed Relevant
+local data.  It independently checks the original context, original Boolean
+term and closed candidate; checks their conversion using the completed
+comparison; and positively checks the candidate's Boolean result using a
+frozen preceding arithmetic backend in the empty context.  False is returned
+only after a separate positive comparison with `Bool.false`, never merely
+because comparison with true failed.  Existing proposal successes retain
+priority.  Unrelated and primitive-Boolean requests keep their original path.
+
+Rocq soundness and totality proofs reconstruct execution of the original
+request using the existing typed comparison, weakening and Boolean reduction
+contracts.  The frozen backend composition is acyclic.  Candidate discovery
+is not a correctness assumption.  There are no new axioms, admissions, fuel
+limits, typing/conversion verdict caches or SProp proof reductions.  Separate
+assumption audits of the preceding local Boolean proposal and new certificate
+proposal have the same 33 qualified primitive assumptions.
+
+Genuine `ClosedCertificates` fixtures cover local/transitive data, both
+Boolean results, magnitude, remainder and computed-degree operands.  Pure
+scope tests cover Irrelevant/open definitions and binder depth; the Python
+regression checks both readers, requested raw replay, changed data and forged
+proof rejection.  Complete integrated validation and original-proof replay
+are recorded below after they finish.  Investigation/provenance artifacts are
+in `/home/rocq4lean/cslib-sin-positive-check-20261121`.
+
+Normal production-library original-body checks (without diagnostic linking
+adapters) accepted the sine helper in 133.295216 seconds, the coefficient
+helper in 1.203736 seconds, the polynomial helper in 20.540050 seconds and
+the Kronecker helper in 14.272487 seconds.  These isolated measurements retain
+original bodies and canonical dependency views but do not replay dependency
+proofs; an ordinary complete exported-dependency replay is tracked separately.
+All native measurements use bounded address space and proactive RSS stops.
+
+The complete original exported dependency closure returned ACCEPT, exit 0,
+in 871.527714 seconds: 11,256 checked declarations and 12,066 successful
+checks including rechecks.  The original sine helper itself took 140.577208
+seconds, below the previous 600-second deadline.  Peak sampled RSS was
+488,908 KiB (about 477 MiB), below the 3 GiB proactive stop and 4 GiB address
+space cap.  Original input and executable hashes remained unchanged.  No
+proof was skipped and no compatibility assumption was enabled.
+
+The normal-library regression controls also accepted Nat embedding in
+49.811743 seconds, ENNReal in 0.080609 seconds and Complex exponential in
+0.807874 seconds.  Complete all-plus-test validation exited 0 with main
+failures 0, 429 exact streaming comparisons, 71 incremental Lean and 119
+incremental Rocq cases with accepted raw replay, 182 verdict-only cases,
+universe counts 13/65/128 and the genuine mutual telescope.  Both new fixture
+readers passed genuine true/false certificates, raw replay, changed-data and
+forged-proof controls.  Existing arithmetic, Unicode, same-head, local-data,
+worker-equation and negative-function/instance tests passed.  The assumption
+audit, original-source timing receipts, complete closure receipt and archived
+pipeline log are retained with their hashes in the investigation directory.
+The full CSLib replay is a separate run and is not claimed accepted here.
+
+### Stage arithmetic context validation (2026-11-22)
+
+Investigated all seven original declarations recorded by the conditional timeout
+collector. The subsequence helpers reached a frozen context validator that
+unfolded `Nat.beq` on neighboring values near 100,000,000 (`fixedVar`), rather than
+using the already certified literal worker. Repeated context validation also
+accounted for much of the tree-balancing proof's inference work.
+
+Added a generic arithmetic stage with an explicit typed-context validation
+contract, and instantiated it using the preceding certified worker. Its own
+context validation remains reference-based, so execution is acyclic. Existing
+proposal, carrier, function, context and conversion checks are retained. The
+source refinement and completeness proofs compile with the existing assumptions;
+no axiom, admission, termination fuel, proof evaluation or verdict cache was
+introduced. The old/new constant-check soundness audits have the same 33 named
+primitive assumptions. Experimental inference-result memoization and alternative
+scalar/scheduling changes were not deployed.
+
+Original-body results under the normal staged driver, with canonical dependency
+views imported but not proof-replayed:
+
+| Previous timeout | Body result |
+| --- | --- |
+| subsequence `_proof_1_4` | accepted, 3.208498s |
+| subsequence `_proof_1_5` | accepted, 4.983943s |
+| `balanceL._proof_12` | accepted, 268.371316s |
+| `balanceL._proof_15` | accepted, 504.121185s |
+| `Complex.sin_bound._proof_1_4` | still exceeds 600s |
+| `Nat.even_add._proof_1_1` | still exceeds 600s |
+| `Nat.odd_add._proof_1_1` | still exceeds 600s |
+
+The complete original exported subsequence dependency closure separately returned
+ordinary `ACCEPT` in 83.580223s, peak sampled RSS 135,319,552 bytes, without timeout
+assumptions or compatibility transformations. No complete tree-balancing closure
+acceptance is claimed from the isolated body measurements. New genuine large-index
+context tests pass both readers and raw replay; changing the local family to an
+incompatible type is rejected.
+
+The final all-plus-test run exited zero: main suite zero failures, 429 exact
+streaming comparisons, 71 incremental Lean and 119 incremental Rocq raw-replay
+cases, universe parameters 13/65/128 and genuine 13-family/14-recursor mutual
+telescope, and 182 verdict-only/output/progress cases. Earlier proof-routing and
+finite-execution fixture failures were repaired; their logs are retained.
+
+Evidence, bounded diagnostics, unresolved-case captures and final test log:
+`/home/rocq4lean/cslib-seven-timeouts-20261121`. Original body diagnostics used
+4 GiB address-space/3 GiB RSS bounds; sine and parity remained CPU timeouts.
+The separate diagnostic timeout collector is rebuilt against this implementation
+and retested. Its next run retains only the three unresolved names as initial
+unchecked assumptions; it checks the other four again and records any additional
+timeouts. Collection remains conditional and never reports certified full CSLib
+acceptance. The new collector uses 16 GiB virtual-address space but the same
+independent 10 GiB RSS stop and 8 GiB host reserve; the prior collector exhausted
+its 12 GiB address space below the RSS threshold. Original input and old results
+are preserved.

@@ -213,6 +213,8 @@ theories/template-typechecker/TemplateNatBooleanHead.v
 theories/template-typechecker/TemplateNatBasicBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatBooleanHeadProposal.v
 theories/template-typechecker/TemplateNatLocalBooleanHeadProposal.v
+theories/template-typechecker/TemplateNatClosedCertificate.v
+theories/template-typechecker/TemplateNatClosedCertificateTests.v
 theories/template-typechecker/TemplateNatLocalBooleanHeadTests.v
 theories/template-typechecker/TemplateNatBooleanCheckedNumeral.v
 theories/template-typechecker/TemplateNatCharacterArithmetic.v
@@ -234,6 +236,9 @@ theories/template-typechecker/TemplateNatArithmeticBackendProofs.v
 theories/template-typechecker/TemplateNatBooleanBackendProofs.v
 theories/template-typechecker/TemplateNatArithmeticSource.v
 theories/template-typechecker/TemplateNatArithmeticDeclaration.v
+theories/template-typechecker/TemplateNatContextValidation.v
+theories/template-typechecker/TemplateNatContextStage.v
+theories/template-typechecker/TemplateNatStagedContext.v
 theories/template-typechecker/TemplateDirectCheckApplication.v
 theories/template-typechecker/TemplateDirectCheckCompleteness.v
 theories/template-typechecker/TemplateDirectCheckEliminations.v
