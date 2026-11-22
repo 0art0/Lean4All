@@ -1,3 +1,72 @@
+**RESUME HERE (run 110, 2026-11-22).** Results: template polymorphism is now supported in the comparison used by the per-arg check (meet-instance step). **No new typing rule, no model change, no new hypothesis.** On the real block, under the certified table (ok115 ++ C49, plus the reflexive pair), the check n9 || n10 gives **10 failing args / 214, 69 of 78 entries all-pass** (VERIFIED, P6, 1539 s, 2.95 GB). Run 109 gave 26 / 53. All 16 template-`option` args now pass without the false pair B2. This equals run 109's all-true-oracle bound. Gate unchanged (not wired), PA identical.
+
+### 1. Item 1: design (also in `<scratch>/r110/DESIGN.md`)
+- **Representation.**
+  - The quoter (`template/src/quoter.ml`) turns a Rocq template inductive into a `Polymorphic_ctx` cumulative block over its template levels.
+  - `ind_variance` is `Some (template_variance ..)`: a level is `Irrelevant` if it only bounds a parameter sort, and `Invariant` if it occurs in constructors, indices or projections.
+  - Every occurrence carries an explicit instance computed from the sorts of its parameter arguments. Prop-lowered occurrences become `@Prop` copies. The Ast has no template flag.
+  - Confirmed on the real env (probe r110/q1):
+    - `option`, `list`: 1 level, `[Irrelevant]`, `ind_sort = max(Set, lvar 0)`, movable.
+    - `prod`: `[Irrelevant; Irrelevant]`, `ind_sort = max(lvar0, lvar1)`.
+- **PCUIC (fork).**
+  - There is no cumulativity, and sorts convert only when equal. `conv_Ind` compares instances pointwise.
+  - `conv_up_Ind` (PCUICCumulativitySpec l.1803) relates `tUp (ind_sort@[u]) s' (tInd i u args)` and `tInd i u' args'` when:
+    - the instances agree off the Irrelevant positions;
+    - `up_shape args args'` holds;
+    - `ind_sort@[u] <= s'` and `ind_sort@[u'] = s'`.
+  - `eq_term` already ignores Irrelevant positions (`global_variance_gen`).
+- **What the 16 args compare.** The pure tracer of `mvp_infer_cvs` (probe r110/q3, args 0/1 and 2/1) finds one failing comparison per arg. It sits at an application domain inside inference of the arg, at sort {0,MROption.136}:
+  - inferred: `option@[{782}] (tUp {0,Universes.2081} {782} Sort.t)`
+  - expected: `option@[{136}] (tUp {0,Universes.2081} {136} Sort.t)`
+  - Here `Sort.t : Type@{0,2081}`.
+  - The two types live in different sorts. The only direct route is `conv_up_Ind` with `{0,782} <= {0,136}`, which is false.
+- **The rule (general, any variance block, so every template inductive the quoter emits).**
+  - Go through the MIDDLE type `M := tInd i w (strip-one-Up args)`. `w_j` is the Up source universe of an argument whose parameter is declared at `Type@{lvar j}`; otherwise `w_j` keeps `u_j`.
+  - Derivation:
+    - `t : T`
+    - `~> t : tUp sw su M` (by `conv_up_Ind`, `conv_Sym`, `type_Conv`)
+    - `~> t : M` (by `type_Lower`)
+    - `~> t : tUp sw su' M` (by `type_Raise`)
+    - `~> t : B` (by `conv_up_Ind`, `type_Conv`)
+  - Only `sw <= su` and `sw <= su'` are needed. Both follow from the typing of the args' own lifts, never from `su <= su'`.
+  - This is template re-instantiation as a meet through the parameters' level. It is sound by the existing rules alone.
+- **Set model.** No change is needed.
+  - `ModelSound` reads `conv_up_Ind` via `up_ind_sem`, which uses the existing env-model field `em_var`: `g_ind ind u v args ≡ g_ind ind u' v args` when the valuations agree off the irrelevant positions.
+  - Lifts are interpreted as the identity (`interp_up_at`), and `type_Raise`/`type_Lower` are already handled.
+  - So "interp of a template inductive is level-independent at Irrelevant positions" is exactly `em_var`, and the rule needs no new model lemma.
+
+### 2. Item 2: built (new files only, not wired)
+- `theories/NestedMvpConvTmpl.v`:
+  - Untrusted helpers: `mvp_tsrc`, `mvp_tpick`, `mvp_tinst`, `mvp_tstrip`.
+  - `mvp_ssub`: syntactic level-expr inclusion.
+  - `mvp_tups`: the args' lift pairs.
+  - `mvp_upw cs A B := upb A B || exists (C,D) in cs, A ⊆ C, upb C D, D ⊆ B`. This is needed because the table has `{0,2081} <= {136}` (the arg's own lift) but not `{0,2081} <= {0,136}`.
+  - `mvp_cv_tmpl`: the meet step. M, T and B are checked by the strict `mvp_check_app`.
+  - `mvp_cv_d5 := d4 || tmpl || (lowered T, then tmpl)`.
+  - Lemmas: `mvp_ssub_sound` (via `val_In_le`, `val_ge_caract`), `mvp_upw_sound` (via `mvp_up_sound` and `leq_sort` transitivity), `mvp_cv_tmpl_sound`, `mvp_cv_d5_sound : mvp_cv_sound Σ (mvp_cv_d5 ..)`.
+- `theories/NestedMvpArgSOpenZ10.v`:
+  - The Z9 arg check over `mvp_copy_dv5`: `mvp_sopenz10_arg_mb`, `mvp_arg_capb_n10`.
+  - The soundness chain is copied from Z9, up to `copy_subslet_tgt_n10`.
+  - n9 ⊆ n10 is NOT proved: the probe measures `n9 || n10`. Since d5 ⊇ d4, this is a mechanical lemma if wiring needs it.
+- Both files were added after Z9 in `_RocqProject.in`. No existing .v was edited, so no timing applies.
+- `Print Assumptions` of `mvp_cv_d5_sound` and `copy_subslet_tgt_n10` shows only primitive axioms. The PA script is byte-identical to PA10.
+
+### 3. Item 3: measurement
+- P6 (`<scratch>/r110/p6/P6.v`): the P5 template, with arg check `n9 || n10` and oracle refl || ok115 ++ C49.
+  - Result: **(78, (214, 10, 69, [13/1 22/0 24/1 25/0 25/1 26/3 27/1 28/1 30/1 56/1]))**, VERIFIED.
+  - The first P6 run, before `mvp_upw`, gave 26/53 unchanged. The cause was the missing table pair `{0,2081} <= {0,136}`, found by the cheap literal probe r110/q4 (13 s, closed T/B rebuilt against `rest`).
+- The remaining 10 are the non-template set of run 109.
+  - 22/0 is fixed by `mvp_infer_cva` (run 108), not wired.
+  - The other nine are open (see D107-1/D107-2).
+
+### Decisions needed
+- D110-1: wire `mvp_arg_capb_n10`, or a `d5` variant of whichever arg check the gate uses, into the gate? This needs the coverage lemma n9 ⊆ n10 and a gate-eval timing check.
+- D110-2: extend the meet step inside the ConvZ trace (`zs_ind`/`zs_upind`) so that nested occurrences, e.g. `list (option A)` at different instances, are covered too. Not needed for the real block now.
+- Older decisions still open: D107-1 (code 81), D107-2 (`def` has no variance), D108-1/2, D106-1/2. D109-1 is resolved by this run (option a', no false pair).
+
+### Next
+- Diagnose the remaining 9 args (13/1 24/1 25/0 25/1 26/3 27/1 28/1 30/1 56/1) with the r110/q3 tracer. It is cheap to point at any (entry, arg); about 24 min per probe, dominated by mkprep.
+
 **RESUME HERE (run 109, 2026-11-22).** Results: the exact list of `mvp_upb` queries made by the per-arg n9 check on the real block is now recorded. All but 2 of the queried pairs are certified. Under the certified table, **26 args fail and 53 entries pass entirely** (VERIFIED, real env, Rocq `vm_compute`). Of those 26, 16 fail only because they need a pair that is **false under the full constraints**: `BasicAst.782 <= MROption.136`, which is the cumulativity between two instances of `option` (D109-1). The other 10 are the all-true failing set (D107-1, D107-2, and 22/0 -> D108-2). No theory file changed. `Print Assumptions` is byte-identical (`<scratch>/r109/verify/pa.sh`, PA_IDENTICAL).
 
 ### 1. Item 1: recording oracle (untrusted diagnostic, cross-checked)

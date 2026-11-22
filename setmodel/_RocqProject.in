@@ -361,6 +361,8 @@ theories/NestedMvpInferS.v
 theories/NestedMvpArgSOpenZ8.v
 theories/NestedMvpConvZT.v
 theories/NestedMvpArgSOpenZ9.v
+theories/NestedMvpConvTmpl.v
+theories/NestedMvpArgSOpenZ10.v
 theories/NestedMvpOrcTab.v
 theories/NestedMvpInferA.v
 theories/NestedMvpILead.v
