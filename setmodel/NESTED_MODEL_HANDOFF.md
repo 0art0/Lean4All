@@ -1,3 +1,126 @@
+**RESUME HERE (run 112, 2026-11-22).** This run was diagnostics only: no .v in `theories/` was created or edited, the gate is unchanged (not wired), and PA is byte-identical to r30 (`cmp`). The recorder diagnostics are in `design/upb-recorder/r112/` (README below). There were 2 real-env Rocq probes:
+- Q1 timed out at 4000 s; it included keyb.
+- Q2 succeeded: 3014 s wall, 7.4 GB RSS, prop_checker_flags.
+4 universe-only certification runs (C1–C4) were done. Tags: [V] = Rocq-verified, [R] = recorder only (native OCaml extraction of the same Rocq functions), [I] = inferred.
+
+### 0. Headline
+- The born table must be built under `orc_f` (all-true oracle) and checked under the certified oracle. This is legitimate because `b` is untrusted input to `mvp_born_okb_gu`.
+  - Built under the certified oracle itself, the table has 70 entries (refl+ok115+C49+C111) or 77 entries (with cert3).
+  - In both cases `mvp_copies_validb_bsh` is false [R].
+  - Built under `orc_f`, it has 78 entries and copies_valid is true [V].
+- Certified oracle: `uo := refl || ok115 ++ C49 ++ C111 ++ NEW`.
+  - NEW = the 139 pairs of `design/upb-recorder/r112/certified_pairs.txt` (first 139 lines; 155 lines in total = cert4).
+  - Each pair is certified by `mvp_tab_certw phi [(p, wof cs p)]` [V]. `mvp_tab_certw` is a `forallb`, so certificates compose.
+- **8 recorded pairs are FALSE** under the real constraints [V]. They are listed in `false_pairs.txt` and include B2 (`{0,BasicAst.782} <= {0,MROption.136}`). Those needed by some check (minimal attribution, i.e. removing that one pair breaks the check):
+  - `{…,All_Forall.441, All_Forall.441+1,…} <= All_Forall.441`: needed by allb keys 49 and 50.
+  - `{…,PCUICCumulativitySpec.904, .911, .911+1,…} <= {.904,.911}`: needed by keys 36 and 38.
+  - `{…,.895, .902, .902+1,…} <= {.895,.902}`: needed by keys 34 and 37.
+  - These queries are of the form "copy sort (which contains a successor) ≤ field sort". They are false for every ϕ, so these keys cannot pass the n3u born field check under any sound oracle.
+- **New gap: rechain.** `mvp_args_capb_n11` (the acceptance) checks the raw key args `k.2`. The P8 metric and the recorder checked the rechained args `mvp_rcd_arg`. Entries 6 and 7 pass rechained but fail raw (cff code 25, i.e. forallb-args and dargs both false, tel ok) [V]. So P8's "70 entries all-pass" is 68 for the acceptance.
+- **Level set.** `mvp_born_okb_gu` hard-codes `L = mvp_tab_levels`. Entries 29, 39 and 41 fail at L and pass at `Le = L ∪ mvp_env_levels` [V] (args 29/2, 39/2, 41/1). A gu twin parametrised by the level set (using `mvp_tab_levels_e`, which already has `_ue_ok`) is needed.
+- **Non-monotone allb.** With cert4 (16 more true pairs), allb key 26 newly fails [R]. Use cert3 for the wiring table, or investigate.
+
+### 1. Per-conjunct status of `mvp_born_okb_gu` (acb := `mvp_args_capb_n11`) on the 78-entry table, oracle uo (cert3)
+| # | conjunct | failing keys/entries | tag | cause class |
+|---|---|---|---|---|
+| 1 | `mvp_bixk_closedb_n2` | none | V | – |
+| 2 | `mvp_born_allb_n3u` (at Some L) | keys 15 18 34 36 37 38 39 49 50 62 63 64 65 66 67 69 71 | V | 15 18 39 62 63 69 71 fail even under all-true (structural, born field check); 34 36 37 38 49 50 need false pairs (succ in copy sort); 64–67 pass only under all-true (they need false or unknown pairs) |
+| 3 | `mvp_born_ctorsb_n3` | lead fails at keys 9 15 18 20; red fails nowhere | V | lead (`mvp_born_leadb_n3`), oracle-independent |
+| 4 | `mvp_born_consb_t` | key 41 | V | D98-3 (entry 41 refused, poly_inst/univ_okb) |
+| 5 | `mvp_born_keyb_n3` | 1 3 13 (beta, ~440 s each native, 0 oracle queries); 5 14 (beta); 15 16 18 (copy_orderb); 19 33 43 47 48 72–77 (s2_key_okb) | R | Q1 with keyb timed out in Rocq. Each failure is oracle-independent or uses only certified pairs, except key 5 (1 uncertified query) |
+| 6 | `mvp_copies_validb_bsh` | none | V | (it fails when the table is built under the real oracle, see §0) |
+| 7 | `mvp_copy_capb_g_l L` | at L: 6 7 13 14 15 18 24–30 39 41 56; at Le: 6 7 13 14 15 18 24 25 26 27 28 30 56 | V | 6 7: rechain gap; 13 24 25 56: args D107-1; 26 27 28 30: args D111-1; 14: beta key (7); 15 18: lead_yb (5); 29 39 41: L vs Le only. recb && caps_closed: OK [V] |
+| 8 | `mvp_origs_validb_bsh` | none | V | – |
+| – | args n11 at Le (rechained, P8 metric) | 13/1 24/1 25/0 25/1 26/3 27/1 28/1 30/1 56/1 | V | same as P8 |
+| – | `mvp_born_okb_gu` | false | R | from conjuncts 2 and 3 |
+- Probe Q2 is `design/upb-recorder/r112/Q2_tail.v` (head = P8 header + `body.v` + `mid1.v`).
+  - Eval 1: closure/ctors/cons/copies/recb/origs/args/ctorsb/consb, 1885 s.
+  - Eval 2: allb_k and capb_Le, plus per-entry first failing conjunct (`cff`) at L and at Le, 1120 s.
+- The recorder lists agree exactly with Q2 on every conjunct both evaluated.
+
+### 2. Wiring plan
+- **Predicate the gate arm should read** (to build): `mvp_born_okb_gue Le acb := mvp_born_okb_gu` with `L` replaced by a parameter, instantiated at `Le := mvp_tab_levels_e`, `acb := mvp_args_capb_n11 ∘ rechain`, and the oracle `mvp_orc_tab (map fst okw)` with `okw` = cert3 witnesses (soundness by `mvp_up_tabw_sound`). The rechain is either `mvp_args_capb_n11` on `mvp_rcd_arg` with `mvp_rcd_arg_eqb` as the bridge, or the compiler emitting rechained keys. The table is built under `orc_f`.
+- **Existing soundness:**
+  - per-entry args: `copy_subslet_tgt_n11` (NestedMvpArgSOpenZ11.v), `copy_subslet_tgt_atl_n5/n6` (NestedMvpBornN5.v);
+  - `mvp_container_capb_g_l_ue` (ue ∈ {None, Some L});
+  - `mvp_tab_levels_e_ue_ok`; `mvp_up_tabw_sound`; `mvp_born_lift_typed` (n3u fields);
+  - telescope level: `mpos_up`, `specialized_constructor_model_telescope_u` (run 103).
+- **Missing:**
+  - (a) the gu-with-level-set layer and its `_of` lemmas;
+  - (b) a born-env theorem consuming gu: currently `nested_target_step_born_env`, `mvp_born_target_environment` and `mvp_kkb_step`/`mvp_kkb_env_model` all consume the old `mvp_born_okb_bsh` at `mvp_bshare` (not `mvp_bshare_bixk_n3`). This means re-proving the step with `copy_subslet_tgt_n11` in place of the old capb, a per-entry `copy_subslet_tgt` for the generic `atl_g` given an acb-soundness hypothesis, and a bixk-table bridge (`mvp_bixk_capsb`, open since l.1407);
+  - (c) consumption of `nfu_up` fields in the copy block (D99-1 telescope part is done; D99-2 compiler emission is not);
+  - (d) the born `realized_cons_block` call (open since run 69);
+  - (e) the extra old-chain hypotheses (`mvp_fields_okb`, `order_capb`, `copy_sorts_okb`, `caps_okb`, `deps_capb`, `indexed_capb`, `source_okb`, `block_okb`) must be checked on the real block or dropped by the new step theorem.
+- **Blocking failures:**
+  - args D107-1: entries 13 24 25 56;
+  - D111-1 (`def` template): 26 27 28 30;
+  - rechain: 6 7 (new, D112-1);
+  - lead/lead_yb/copy_orderb: keys 9 15 18 20 (+16), oracle-independent (D112-2);
+  - consb 41: D98-3;
+  - beta keys 1 3 5 13 14: D112-3;
+  - s2_key_okb 19 33 43 47 48 72–77: D112-4, oracle-independent;
+  - allb succ-pairs 34 36 37 38 49 50 (false under any ϕ: D112-5, a field-sort rule other than `mvp_upb csort fsort`);
+  - allb structural 15 18 39 62 63 69 71 and 64–67 (D112-5).
+
+### 3. Decisions needed
+- **D112-1:** add rechaining to the acceptance arg check (new layer) or make the compiler emit rechained args.
+- **D112-2:** whether to refuse keys 9/15/16/18/20 (lead/order).
+- **D112-3:** beta keys.
+- **D112-4:** s2 keys.
+- **D112-5:** the allb born-field sort rule for successor copy sorts.
+- **D112-6:** whether to fix the wiring oracle table at cert3 (139) or investigate the non-monotone key 26 under cert4.
+- Still open: D107-1, D111-1, D110-1/2, D98-3, D99-2.
+
+### 4. Recorder (design/upb-recorder/r112/)
+- Files: `body.v` (per-conjunct `chk`, `keyk`, `ctk`, `consk`, `argsf`, `capf`, `prep`), `mid1.v` (`cfa`/`cff`), `main_conj.ml` (`PREPALL=1` builds the table under all-true), `main_keyb.ml` (per-key keyb, alarm timeout), `build.sh`, `mk.sh` (certification probe generator), `mkq.sh` (Q generator), `certified_pairs.txt`, `false_pairs.txt`.
+- Build: Rec2.v = run-111 P8 header (l.1–176) + C49 + C111 + body.v + `Separate Extraction prepu chku ntab srt seqb tabs` (48 s). Then ocamlopt over the extracted files (18 min, 12 GB RSS; outputs deleted).
+
+**RESUME HERE (run 111, 2026-11-22).** Results: n9 ⊆ n10 coverage proven; n11 (n10 with the alpha-tolerant `mvp_infer_cva`) built, sound, with n10 ⊆ n11 coverage. On the real block, n11 under refl + ok115 + C49 gives **10 failing args / 69 entries** (same as n9||n10, VERIFIED P7). 22/0 still fails there because cva reaches **one new oracle query**: `PCUICCumulativitySpec.554 <= PCUICCumulativitySpec.82`. That pair is **certified** by `mvp_tab_certw` (VERIFIED, `cert111 = true`). With C111 added: **9 failing args / 214, 70 of 78 entries all-pass** (VERIFIED, P8); 22/0 now passes. D107-2 diagnosis: `BasicAst.def` is **not template in real Rocq**, so the quoter's monomorphic, variance-free output is faithful (see §3). Gate unchanged (not wired). No existing .v edited. PA identical.
+
+### 1. Item 1: coverage n9 ⊆ n10. `theories/NestedMvpArgCoverN10.v` (5.2 s, 1.69 GB)
+- `mvp_cmp_cv_mono`, `mvp_if_mono`, `mvp_infer_cvs_mono`, `mvp_check_cvis_mono`. These are monotonicity of S inference in the conversion parameter: `cv1 ⊆ cv2` gives `infer cv1 = Some T -> infer cv2 = Some T`.
+- `mvp_copy_dv5_of_dv4`, `mvp_sopenz10_of_z9`, `mvp_arg_capb_n10_of_n9`, `mvp_dargs_go_n10_of_n9`, `mvp_args_capb_n10_of_n9`.
+- `mvp_arg_capb_n9_or_n10 : n9 || n10 = n10`. So later a single arg check (n10, and with item 2, n11) can be used.
+
+### 2. Item 2: n11. `theories/NestedMvpArgSOpenZ11.v` (4.6 s) and `theories/NestedMvpArgCoverN11.v` (5.3 s)
+- Z11 is Z10 with `mvp_infer_cvs`/`mvp_check_cvis` replaced by `mvp_infer_cva`/`mvp_check_cvia`. It is used both for the parameter type and for the arg. `mvp_copy_dv5` is imported from Z10, not redefined.
+- Definitions: `mvp_sopenz11_arg_mb`, `mvp_arg_capb_n11 := n6 || sopenz11`, `mvp_dargs_go_n11`, `mvp_args_capb_n11`, `mvp_args_r11_capb_n11`, `mvp_dargs_capb_n11`.
+- Soundness: `copy_arg_tgt_sopenz11`, `copy_arg_tgt_n11_g`, `copy_dsubslet_n11`, `copy_subslet_tgt_n11`. These have the same hypotheses as n10. `Print Assumptions copy_subslet_tgt_n11` lists only the primitive-type axioms, the same list as for n10.
+- Coverage: `mvp_infer_cva_of_cvs`, `mvp_check_cvia_of_cvis`, `mvp_sopenz11_of_z10`, `mvp_arg_capb_n11_of_n10`, `mvp_arg_capb_n11_of_n9`, `mvp_dargs_go_n11_of_n10`, `mvp_args_capb_n11_of_n10`.
+- All three files are registered in `_RocqProject.in` after `NestedMvpInferA.v`. Nothing is wired.
+
+### 3. Item 3: D107-2 and template polymorphism
+- **Real Rocq: `def` is not template.** `About def` (rocq-dev) prints "def is not universe polymorphic", not "template universe polymorphic". The reason:
+  - Equations' prelude turns `Auto Template Polymorphism` off (it is on by default).
+  - Probe `<scratch>/r111/q1`: a record `bB (A : Type) := {_ : A; _ : nat}` is template on its own, but not after `From Equations Require Import Equations`.
+  - Every MetaRocq inductive declared after Equations is loaded is therefore monomorphic unless it has an explicit `#[universes(template)]`. `BasicAst.def` (common/theories/BasicAst.v l.106) has no attribute, and neither does `binder_annot`.
+- **Quoter output is faithful.** run 107 found `def` as `Monomorphic_ctx` with `ind_variance = None`, which is exactly the Rocq declaration. This is not a quoter or elaboration bug.
+- **What would be needed** (not done, outside setmodel/):
+  - Make `def` template in the source: `#[universes(template)] Record def ...`.
+  - Checked: with the explicit attribute the record is accepted as template on its two parameter levels (`def5` in q1/C.v). The sort stays `max(Set, binder_annot.u0, u0, u1)`, with `binder_annot.u0` fixed and global.
+  - The quoter would then emit `Polymorphic_ctx` with `[Irrelevant; Irrelevant]`, and run 110's `mvp_cv_tmpl` / `conv_up_Ind` step could apply to 26/3 27/1 28/1 30/1. It needs `ind_movable`: `ind_sort` contains a global level, so whether `ind_movable` accepts it is unchecked.
+  - This changes common/ and requires re-quoting the environment. Alternatively, mark `def` (and possibly `All`, `All2`, etc.) in a re-elaboration.
+  - No set-model rule can fix it with `ind_variance = None`: run 107 shows the only alternative, `conv_up_refl`, needs a false constraint.
+- The middle-type step therefore cannot apply (no variance). The D110-2 placement of the step inside the nested ConvZ trace was not attempted, because it is not cheap.
+
+### 4. Item 4: real-env probes (template r110/p6, prop_checker_flags)
+- **P7** (`<scratch>/r111/p7/P7.v`, 1479 s, 2.95 GB): n11 alone (it covers n9 and n10), refl || ok115 ++ C49. **(78, (214, 10, 69, [13/1 22/0 24/1 25/0 25/1 26/3 27/1 28/1 30/1 56/1]))**, VERIFIED.
+- **Q4/Q5** diagnosis of 22/0 under n11 (`<scratch>/r111/q4`, `q5`):
+  - The parameter type infers, but the arg's `mvp_infer_cva` fails at a single `tUpA`. There, Tf ≠ T, `mvp_anb Tf T` holds, `srt_is` holds and `arity_relevant` holds.
+  - The only failing conjunct is `mvp_upb s s'` with s = `PCUICCumulativitySpec.554`, s' = `PCUICCumulativitySpec.82`, which is not in ok115 ++ C49.
+  - The run 109 recorder only logged cvs queries.
+  - `mvp_tab_certw` on that pair with the closure witness gives true (Q5 and P8 `cert111`, VERIFIED).
+- **P8** (`<scratch>/r111/p8/P8.v`): n11 with refl || ok115 ++ C49 ++ C111. **(78, (214, 9, 70, [13/1 24/1 25/0 25/1 26/3 27/1 28/1 30/1 56/1]))**, VERIFIED (1462 s, 2.94 GB). Remaining: D107-1 (13/1 24/1 25/0 25/1 56/1) and D107-2 (26/3 27/1 28/1 30/1).
+
+### 5. Decisions needed
+- D111-1 (template `def`): either add `#[universes(template)]` to `BasicAst.def` (and other MetaRocq containers that hit D107-2) and re-quote, or accept 26/3 27/1 28/1 30/1 as out of reach. The set model cannot do it without variance.
+- D110-1 / D108-2 (wiring): wire n11 (one check now covers n9/n10/n11) with the table ok115 ++ C49 ++ C111.
+- D107-1 (13/1 24/1 25/0 25/1 56/1) is unchanged.
+
+### Next
+- If D111-1 is accepted: probe a re-quoted env with template `def`, and check `ind_movable` on `max(Set, binder_annot.u0, u0, u1)`.
+- Re-run the upb recorder with n11 (cva) to catch any other new queries.
+
 **RESUME HERE (run 110, 2026-11-22).** Results: template polymorphism is now supported in the comparison used by the per-arg check (meet-instance step). **No new typing rule, no model change, no new hypothesis.** On the real block, under the certified table (ok115 ++ C49, plus the reflexive pair), the check n9 || n10 gives **10 failing args / 214, 69 of 78 entries all-pass** (VERIFIED, P6, 1539 s, 2.95 GB). Run 109 gave 26 / 53. All 16 template-`option` args now pass without the false pair B2. This equals run 109's all-true-oracle bound. Gate unchanged (not wired), PA identical.
 
 ### 1. Item 1: design (also in `<scratch>/r110/DESIGN.md`)
