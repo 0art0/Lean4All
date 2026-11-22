@@ -1,3 +1,49 @@
+**RESUME HERE (run 113, 2026-11-22).** This run added 4 new files (registered in `_RocqProject.in` after NestedMvpArgCoverN11.v) and edited no existing .v, so no timing was needed. The gate is unchanged (not wired). PA is byte-identical to r30 (`cmp`, `<scratch>/r113/verify/pa.sh`), and the new lemmas depend only on primitive axioms. There was 1 real-env probe, P13 (`design/upb-recorder/r113/`): 3061 s wall, 4.6 GB RSS, prop_checker_flags. [V] = Rocq-verified, [I] = inferred.
+
+### 0. Headline
+- copy_capb at Le with the new raw-args arm n12 [V] fails at **14 15 18 26 27 28 30** (7 entries). Run 112 had 13 entries failing.
+  - 13 24 25 56 (D107-1) are fixed by the copy-arity source env.
+  - 6 7 also pass with RAW args, so the rechain gap is closed without rechaining.
+  - The remaining failures:
+    - 14 = beta key;
+    - 15 18 = lead_yb;
+    - 26 27 28 30 = D111-1 (`def` not template). Their only arg failures are 26/3 27/1 28/1 30/1.
+- Running the prep's level set `Le` against `mvp_tab_levels_e d' md' md2 (bsh_T b)` gives `LevelSet.equal = true` [V]. So the twin at `Lf := mvp_tab_levels_e d' md0 md` is exactly what the probes use.
+- The rechained variant adds nothing [V]: same 4 arg failures and same 7 copy_capb failures, and `mvp_rcd_args_eqb` fails at 28 entries. It also has no soundness (D113-1). So the twin to wire is `mvp_born_okb_gue (mvp_tab_levels_e ..) mvp_acb_n12`, which is sound.
+
+### 1. Item 1: copy arities (D107-1)
+- `NestedMvpCopyArity.v` holds the generalised agreements:
+  - `mvp_varity_r v := (mvp_varity v, nbv_relevance, nbv_name)`;
+  - `mvp_cpsa_r` (generalised hcpsa) with `mvp_cpsa_r_old` (recovers the old hcpsa);
+  - `mvp_mt0_r mt mt0` (each mt0 body has an mt body at the same index with equal `arities_body`, i.e. name, indices, sort, type and relevance) with `mvp_mt0_r_old` (recovers the old hmt0);
+  - `nested_declaration_body_arities`, `mvp_mt0_r_views`;
+  - `mvp_bshare_cpsa_r` (born copies satisfy cpsa_r).
+- Names are included because the abstract guard reads the annotation skeleton, which keeps ind_name. A names-agnostic typing transport is not derivable, so the agreement requires equal names. Born copies take name and relevance from the container, so the agreement holds there.
+- `NestedMvpSrcArity.v` builds the source block `mvp_src_block kn target md mt0`: md bodies ++ `rename_oib sw (arities_body b)` for the copies of mt0. Under `hmt0r : mvp_mt0_r mt mt0` it proves:
+  - `mvp_src_rename : rename_mib_agree sw (arities_decl mdS) (arities_decl mt)` (extra trailing bodies allowed);
+  - agree / prefix / rec, and `mvp_src_typing_swap` (typing transport source to target via `typing_rename_inductives`);
+  - `mvp_src_wf (wfΣt) : wf ΣS.1`, using a hand-built on_inductive (`on_ind_body_arity_shape`) whose copies are taken from wfΣt's on_ind_body of mt.
+  - No new global hypothesis.
+- `NestedMvpArgSOpenZ12.v`:
+  - `mvp_sopenz12_arg_mb` is z11 with `Ds := mvp_src_decls D kn (mvp_src_block kn target md mt0)`;
+  - `n12 := n11 || sopenz12`, plus `mvp_args_capb_n12`, `_of_n11` and `_telescope`;
+  - Section SoundN12 (as Z11's SoundN9 with `hmt0r` instead of hmt0) proves `copy_arg_tgt_sopenz12`, `copy_arg_tgt_n12_g` and `copy_subslet_tgt_n12 (wfΣt)`.
+
+### 2. Item 2: level-parametrised twin (D112-1)
+- `NestedMvpBornN12.v`:
+  - `mvp_born_okb_gue Lf acb` (L := `Lf b.bsh_T`);
+  - `mvp_born_okb_gu_gue` (the old statement is the instance `Lf := mvp_tab_levels Σ md`, by reflexivity);
+  - `mvp_born_okb_gue_of` (acb monotone), `mvp_born_okb_gue_copy`;
+  - `mvp_acb_n11`, `mvp_acb_n12`, `mvp_born_okb_gue_n12_of_n11`;
+  - rechained `mvp_rcd_key`, `mvp_rcd_args_eqb`, `mvp_acb_n12r := n12 || (eqb && n12 on rcd_key)`, `_n12r_of_n12`;
+  - per-entry soundness `copy_subslet_tgt_gue_n12` / `_ok`, under `hue : mvp_ue_ok (Some (Lf b.bsh_T)) ..` (give it by `mvp_tab_levels_e_ue_ok`) and `hmt0r : mvp_mt0_r mt b.bsh_mt` (from `mvp_bshare_cpsa_r`).
+- **D113-1 (deviation):** no soundness was given for the rechained disjunct. The checker types `mvp_rcd_arg a`, but the subslet needs `a`. `NestedMvpRechainTyping.v` only retypes terms into `rcd a`, and no typing transport along eq_term up to universes exists. P13 shows rechaining is not needed (6 7 pass raw), so either drop `mvp_acb_n12r` or leave it unused.
+
+### 3. Next (wiring, needs approval)
+- Wire `mvp_born_okb_gue (mvp_tab_levels_e d md0 md) mvp_acb_n12` with oracle `mvp_orc_tab (map fst okw)`. Soundness: `copy_subslet_tgt_gue_n12_ok` + `mvp_tab_levels_e_ue_ok` + `mvp_bshare_cpsa_r` + `mvp_up_tabw_sound`.
+- copy_capb would still fail at 14 15 18 26 27 28 30 (D111-1, beta key, lead_yb), and the other conjuncts at their run-112 points (allb 17 keys, ctors lead 9 15 18 20, consb 41).
+- Decisions open: D113-1 (drop the rechained twin?), D111-1, D112-2..6, D110-1/2, D98-3, D99-2. D107-1 and D112-1 are DONE (built, not wired).
+
 **RESUME HERE (run 112, 2026-11-22).** This run was diagnostics only: no .v in `theories/` was created or edited, the gate is unchanged (not wired), and PA is byte-identical to r30 (`cmp`). The recorder diagnostics are in `design/upb-recorder/r112/` (README below). There were 2 real-env Rocq probes:
 - Q1 timed out at 4000 s; it included keyb.
 - Q2 succeeded: 3014 s wall, 7.4 GB RSS, prop_checker_flags.

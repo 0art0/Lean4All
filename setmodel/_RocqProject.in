@@ -368,6 +368,10 @@ theories/NestedMvpInferA.v
 theories/NestedMvpArgCoverN10.v
 theories/NestedMvpArgSOpenZ11.v
 theories/NestedMvpArgCoverN11.v
+theories/NestedMvpCopyArity.v
+theories/NestedMvpSrcArity.v
+theories/NestedMvpArgSOpenZ12.v
+theories/NestedMvpBornN12.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
