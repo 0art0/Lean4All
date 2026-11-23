@@ -65,7 +65,7 @@ Qed.
 Lemma well_subst_extend_expanded {Γ Δ σ d d' t} :
  wf_local Σ (Δ ,, d') ->
  well_subst Σ Γ σ Δ ->
- typing Σ (Δ ,, d') t (lift0 1 (decl_type d).[σ]) ->
+ Σ ⨾ Δ ,, d' ⊢ t : (lift0 1 (decl_type d).[σ]) ->
  (forall b, decl_body d = Some b -> t = lift0 1 b.[σ]) ->
  well_subst Σ (Γ ,, d) (t ⋅ (σ ∘s ↑)) (Δ ,, d').
 Proof.
@@ -104,7 +104,7 @@ Local Arguments cs_wf {cf gc Σ Γ Γ' σ σ' Δ Δ'} _.
 Lemma conv_subst_extend_expanded {Γ σ d t} :
  conv_subst (Σ := Σ) Γ Γ σ ids Γ Γ ->
  wf_local Σ (Γ ,, d) ->
- convSpec0 typing Σ (Γ ,, d)  t (tRel 0) (lift0 1 (decl_type d).[σ]) ->
+ Σ ⨾ Γ ,, d ⊢ t ≡ tRel 0 : (lift0 1 (decl_type d).[σ]) ->
  (forall b, decl_body d = Some b -> t = lift0 1 b.[σ]) ->
  conv_subst (Σ := Σ) (Γ ,, d) (Γ ,, d) (t ⋅ (σ ∘s ↑)) ids (Γ ,, d) (Γ ,, d).
 Proof.

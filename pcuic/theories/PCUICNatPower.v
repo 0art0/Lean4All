@@ -36,14 +36,14 @@ Record arithmetic_power_equations Γ multiplication f := {
 }.
 
 Lemma arithmetic_power_conversion Γ multiplication f :
- wf_local Σ Γ -> typing Σ Γ multiplication (arithmetic_binary_type key) ->
- (forall a b, convSpec0 typing Σ Γ (arithmetic_call key multiplication
-   (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-   (tNat (mkInd key 0) (NatLit.mul a b)) (literal_nat_type key)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ multiplication : arithmetic_binary_type key ->
+ (forall a b, Σ ⨾ Γ ⊢ arithmetic_call key multiplication
+   (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+   tNat (mkInd key 0) (NatLit.mul a b) : literal_nat_type key) ->
  arithmetic_power_equations Γ multiplication f -> forall a b,
- convSpec0 typing Σ Γ
-  (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.pow a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢
+  arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.pow a b) : literal_nat_type key.
 Proof.
  intros local multiplication_typed multiplication_equations [zero step] a [b]. induction b using N.peano_rect.
  - rewrite binary_power_zero. exact (zero a).
@@ -74,7 +74,7 @@ Record arithmetic_open_power_equations multiplication f := {
 }.
 
 Lemma arithmetic_open_power_instances multiplication f :
- typing Σ [] multiplication (arithmetic_binary_type key) -> typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key -> Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_open_power_equations multiplication f ->
  forall Γ, wf_local Σ Γ -> arithmetic_power_equations Γ multiplication f.
 Proof.

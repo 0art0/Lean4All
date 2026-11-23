@@ -28,7 +28,7 @@ Context {cf : checker_flags} {gc : GuardChecker}
  (sprop_valid : wf_sort Σ sSProp).
 
 Lemma arithmetic_predicate_unary_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_predicate_unary_type key) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_predicate_unary_type key : tSort Sort.type1.
 Proof.
  intro local. unfold arithmetic_predicate_unary_type.
  replace (tSort Sort.type1) with
@@ -37,7 +37,7 @@ Proof.
  apply type_Sort; [exact (arithmetic_context view found Γ local)|exact sprop_valid].
 Qed.
 Lemma arithmetic_predicate_binary_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_predicate_binary_type key) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_predicate_binary_type key : tSort Sort.type1.
 Proof.
  intro local. unfold arithmetic_predicate_binary_type.
  replace (tSort Sort.type1) with
@@ -46,9 +46,9 @@ Proof.
  apply arithmetic_predicate_unary_sorted;exact (arithmetic_context view found Γ local).
 Qed.
 Lemma arithmetic_predicate_call_typing Γ f a b : wf_local Σ Γ ->
- typing Σ Γ f (arithmetic_predicate_binary_type key) ->
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ (arithmetic_predicate_call key f a b) (tSort sSProp).
+ Σ ⨾ Γ ⊢ f : arithmetic_predicate_binary_type key ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_predicate_call key f a b : tSort sSProp.
 Proof.
  intros local function first second. unfold arithmetic_predicate_call.
  change (typing Σ Γ (arithmetic_apply key (tSort sSProp)
@@ -61,8 +61,8 @@ Proof.
    apply arithmetic_predicate_unary_sorted;exact (arithmetic_context view found Γ local).
 Qed.
 Lemma arithmetic_predicate_closed_function Γ f :
- typing Σ [] f (arithmetic_predicate_binary_type key) -> wf_local Σ Γ ->
- typing Σ Γ f (arithmetic_predicate_binary_type key).
+ Σ ⨾ [] ⊢ f : arithmetic_predicate_binary_type key -> wf_local Σ Γ ->
+ Σ ⨾ Γ ⊢ f : arithmetic_predicate_binary_type key.
 Proof.
  intros typed local.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.

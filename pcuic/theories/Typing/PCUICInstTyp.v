@@ -44,8 +44,8 @@ Context `{cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma well_subst_Up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA A} :
   wf_local Σ (Δ ,, vass na sA A.[σ]) ->
-  Σ ;;; Δ ⊢s σ : Γ ->
-  Σ ;;; Δ ,, vass na sA A.[σ] ⊢s ⇑ σ : Γ ,, vass na sA A.
+  Σ ⨾ Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ,, vass na sA A.[σ] ⊢s ⇑ σ : Γ ,, vass na sA A.
 Proof using Type gcc positivity_stable.
   intros hΔ h. split.
   - intros [|n] decl e.
@@ -66,8 +66,8 @@ Qed.
 
 Lemma well_subst_Up' {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA t A} :
   wf_local Σ (Δ ,, vdef na sA t.[σ] A.[σ]) ->
-  Σ ;;; Δ ⊢s σ : Γ ->
-  Σ ;;; Δ ,, vdef na sA t.[σ] A.[σ] ⊢s ⇑ σ : Γ ,, vdef na sA t A.
+  Σ ⨾ Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ,, vdef na sA t.[σ] A.[σ] ⊢s ⇑ σ : Γ ,, vdef na sA t A.
 Proof using Type gcc positivity_stable.
   intros wf h. split.
   - intros [|n] decl e.
@@ -92,8 +92,8 @@ Qed.
 
 Lemma well_subst_app {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
-  Σ ;;; Δ ⊢s σ : Γ ->
-  Σ ;;; Δ ,,, inst_context σ Δ' ⊢s ⇑^#|Δ'| σ : Γ ,,, Δ'.
+  Σ ⨾ Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ,,, inst_context σ Δ' ⊢s ⇑^#|Δ'| σ : Γ ,,, Δ'.
 Proof using Type gcc positivity_stable.
   induction Δ' as [|[na [b|] ty] Δ']; simpl => hwf hsub.
   - eapply well_subst_ext; eauto.
@@ -118,8 +118,8 @@ Qed.
 
 Lemma well_subst_app_up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
-  Σ ;;; Δ ⊢s σ : Γ ->
-  Σ ;;; Δ ,,, inst_context σ Δ' ⊢s up #|Δ'| σ : Γ ,,, Δ'.
+  Σ ⨾ Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ,,, inst_context σ Δ' ⊢s up #|Δ'| σ : Γ ,,, Δ'.
 Proof using Type gcc positivity_stable.
   intros wf Hσ.
   eapply well_subst_ext.
@@ -227,16 +227,16 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
     same reason [PCUICRenameTyp]'s [rename_conv_pred] does. *)
 
 Definition inst_typing_pred (Γ : context) (t A : term) : Type :=
-  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ -> Σ ;;; Δ |- t.[σ] : A.[σ].
+  forall Δ σ, wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ -> Σ ⨾ Δ ⊢ t.[σ] : A.[σ].
 
 Definition inst_conv_pred (Γ : context)  (t u A : term) : Type :=
-  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ -> is_closed_context Γ ->
+  forall Δ σ, wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ -> is_closed_context Γ ->
     @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].
 
 Lemma wf_local_app_inst_P Γ Ξ :
   All_local_rel (lift_typing1 inst_typing_pred) Γ Ξ ->
   forall Δ σ,
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
 Proof using wfΣ gc gcc positivity_stable.
   intros X Δ σ hΔ hσ.
@@ -252,8 +252,8 @@ Qed.
 
 (** The instantiation instance of [lt_conj_map]. *)
 Lemma lt_inst {Γ j Δ σ} :
-  lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type) Γ j ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  lift_typing1 (fun Γ' t T => ((Σ ⨾ Γ' ⊢ t : T) × inst_typing_pred Γ' t T)%type) Γ j ->
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
 Proof using wfΣ gc.
   intros X hΔ hσ.
@@ -264,9 +264,9 @@ Qed.
     the induction principle hands over. *)
 Lemma wfl_inst {Γ Ξ Δ σ} :
   All_local_env
-    (lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type))
+    (lift_typing1 (fun Γ' t T => ((Σ ⨾ Γ' ⊢ t : T) × inst_typing_pred Γ' t T)%type))
     (Γ ,,, Ξ) ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
 Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
@@ -370,7 +370,7 @@ Lemma csc_inst {Γ ci p ps mdecl idecl indices Δ σ} :
     (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T)
     Σ Γ ci p ps mdecl idecl indices
     (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl (map (inst σ) indices)
     (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p)).
@@ -408,7 +408,7 @@ Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
     Σ Γ ci p ps mdecl idecl
     (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p)
     brs ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl
     (case_motive
@@ -497,13 +497,13 @@ Lemma conv_branches_inst {Γ p brs brs' typs Δ σ} :
          × on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext))%type) brs ->
   All3 (fun br br' ty =>
         (eq_context_upto_names br.(bcontext) br'.(bcontext)
-         × ((convSpec0 typing Σ (Γ ,,, inst_case_branch_context p br)
-               br.(bbody) br'.(bbody) ty)
+         × ((Σ ⨾ Γ ,,, inst_case_branch_context p br ⊢
+               br.(bbody) ≡ br'.(bbody) : ty)
             × inst_conv_pred (Γ ,,, inst_case_branch_context p br)
                 br.(bbody) br'.(bbody) ty))%type)
        brs brs' typs ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
-  conv_branches (fun Γ' t u A => convSpec0 typing Σ Γ'  t u A) Δ
+  wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
+  conv_branches (fun Γ' t u A => Σ ⨾ Γ' ⊢ t ≡ u : A) Δ
     (inst_predicate σ p) (map (inst_branch σ) brs) (map (inst_branch σ) brs')
     (map2 (fun br ty => inst (⇑^#|br.(bcontext)| σ) ty) brs typs).
 Proof using wfΣ gc gcc positivity_stable.
@@ -542,12 +542,12 @@ Lemma conv_iota_irrel_inst :
     (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     constructor_fields_are_proofs cdecl = true ->
     (* the scrutinee's type is a fully applied NODE, not a spine *)
-    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+    Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     inst_typing_pred Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T) Σ Γ
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
     inst_typing_pred (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun _ Δ' => All_local_env (lift_typing1 inst_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T)
@@ -555,7 +555,7 @@ Lemma conv_iota_irrel_inst :
     case_branch_typing (fun _ Δ' => All_local_env (lift_typing1 inst_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T)
       Σ Γ ci p ps mdecl idecl ptm brs ->
-    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+    Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
     inst_typing_pred Γ (case_type predctx p indices c) (tSort ps) ->
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
@@ -777,7 +777,7 @@ Lemma inst_prim_type σ p c :
 Proof. destruct p as [? []]; reflexivity. Qed.
 
 Lemma typing_convSpec0_inst :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> inst_typing_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> inst_typing_pred Γ t A)
   × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> inst_conv_pred Γ  t u A).
 Proof.
   apply (typing_convSpec0_ind Σ inst_typing_pred inst_conv_pred).
@@ -1794,16 +1794,16 @@ Qed.
 
 Lemma type_inst {Γ Δ σ t A} :
   wf_local Σ Δ ->
-  Σ ;;; Δ ⊢s σ : Γ ->
-  Σ ;;; Γ |- t : A ->
-  Σ ;;; Δ |- t.[σ] : A.[σ].
+  Σ ⨾ Δ ⊢s σ : Γ ->
+  Σ ⨾ Γ ⊢ t : A ->
+  Σ ⨾ Δ ⊢ t.[σ] : A.[σ].
 Proof using wfΣ gc gcc positivity_stable.
   intros hΔ hσ h. exact (fst typing_convSpec0_inst _ _ _ h _ _ hΔ hσ).
 Qed.
 
 Lemma convSpec0_inst {Γ Δ σ  t u A} :
   wf_local Σ Δ ->
-  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ⊢s σ : Γ ->
   is_closed_context Γ ->
   @convSpec0 cf gc typing Σ Γ  t u A ->
   @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].

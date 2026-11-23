@@ -74,8 +74,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_bound_result_sorted :
- typing Σ (arithmetic_worker_bound_context key bound order zero)
-  (arithmetic_worker_bound_result key bound subtract) (tSort sSProp).
+ Σ ⨾ arithmetic_worker_bound_context key bound order zero ⊢
+  arithmetic_worker_bound_result key bound subtract : tSort sSProp.
 Proof.
  pose proof arithmetic_worker_bound_context_wf as local.
  pose proof (arithmetic_worker_nat_variable _ 5 local eq_refl) as x.
@@ -89,7 +89,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_bound_signature_sorted :
- typing Σ [] (arithmetic_worker_bound_signature key bound order subtract zero) (tSort sSProp).
+ Σ ⨾ [] ⊢ arithmetic_worker_bound_signature key bound order subtract zero : tSort sSProp.
 Proof.
  pose proof arithmetic_worker_bound_context_wf as local.
  pose proof (type_it_mkProd_or_LetIn wfΣ
@@ -111,12 +111,12 @@ Definition arithmetic_worker_bound_apply mapper arguments :=
 
 Lemma arithmetic_worker_bound_application Γ mapper arguments :
  wf_local Σ Γ ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
  subslet Σ Γ (List.rev arguments) (arithmetic_worker_bound_context key bound order zero) ->
  ∑ sigma, make_context_subst (List.rev (arithmetic_worker_bound_context key bound order zero))
    arguments [] = Some sigma ×
- typing Σ Γ (arithmetic_worker_bound_apply mapper arguments)
-  (subst0 sigma (arithmetic_worker_bound_result key bound subtract)).
+ Σ ⨾ Γ ⊢ arithmetic_worker_bound_apply mapper arguments :
+  subst0 sigma (arithmetic_worker_bound_result key bound subtract).
 Proof.
  intros local typed supplied.
  pose proof arithmetic_worker_bound_context_wf as source.
@@ -140,12 +140,12 @@ Qed.
     witness, supplies the dependent call walk. No numerical bound is inferred. *)
 Lemma arithmetic_worker_bound_arguments Γ x y fuel hy hle hf :
  wf_local Σ Γ ->
- typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ hle (arithmetic_predicate_call key order y x) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ hle : arithmetic_predicate_call key order y x ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
  subslet Σ Γ [hf;hle;hy;fuel;y;x] (arithmetic_worker_bound_context key bound order zero).
 Proof.
  intros local tx ty tf thy thle thf.
@@ -180,10 +180,10 @@ Qed.
 
 Lemma arithmetic_worker_bound_point Γ mapper x y fuel hy hle hf :
  wf_local Σ Γ ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
  subslet Σ Γ [hf;hle;hy;fuel;y;x] (arithmetic_worker_bound_context key bound order zero) ->
- typing Σ Γ (arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf])
-  (arithmetic_predicate_call key bound (arithmetic_call key subtract x y) fuel).
+ Σ ⨾ Γ ⊢ arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf] :
+  arithmetic_predicate_call key bound (arithmetic_call key subtract x y) fuel.
 Proof.
  intros local typed supplied.
  destruct (arithmetic_worker_bound_application Γ mapper [x;y;fuel;hy;hle;hf]
@@ -208,14 +208,14 @@ Qed.
     recursive worker. No truth is extracted from that argument. *)
 Lemma arithmetic_worker_recursive_proof Γ mapper x y fuel hy hle hf :
  wf_local Σ Γ ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ x (literal_nat_type key) -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ hle (arithmetic_predicate_call key order y x) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
- typing Σ Γ (arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf])
-  (arithmetic_predicate_call key bound (arithmetic_call key subtract x y) fuel).
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ hle : arithmetic_predicate_call key order y x ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf] :
+  arithmetic_predicate_call key bound (arithmetic_call key subtract x y) fuel.
 Proof.
  intros local typed tx ty tf thy thle thf.
  apply arithmetic_worker_bound_point;[exact local|exact typed|].
@@ -229,15 +229,15 @@ Definition arithmetic_worker_recursive_call worker mapper x y fuel hy hle hf :=
 
 Lemma arithmetic_worker_recursive_call_typing Γ worker mapper x y fuel hy hle hf :
  wf_local Σ Γ ->
- typing Σ [] worker (arithmetic_worker_signature key bound zero) ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ x (literal_nat_type key) -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ hle (arithmetic_predicate_call key order y x) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
- typing Σ Γ (arithmetic_worker_recursive_call worker mapper x y fuel hy hle hf)
-  (literal_nat_type key).
+ Σ ⨾ [] ⊢ worker : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ hle : arithmetic_predicate_call key order y x ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_recursive_call worker mapper x y fuel hy hle hf :
+  literal_nat_type key.
 Proof.
  intros local worker_typed mapper_typed tx ty tf thy thle thf.
  pose proof (arithmetic_closed_function wfΣ Γ subtract subtract_typed local) as subtract_here.
@@ -256,15 +256,15 @@ Qed.
     proposition code while retaining the very same opaque bound proof. *)
 Lemma arithmetic_worker_recursive_arguments Γ mapper x y fuel hy hle hf result :
  wf_local Σ Γ ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ x (literal_nat_type key) -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ hle (arithmetic_predicate_call key order y x) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
- convSpec0 typing Σ Γ (arithmetic_call key subtract x y) result (literal_nat_type key) ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ hle : arithmetic_predicate_call key order y x ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
+ Σ ⨾ Γ ⊢ arithmetic_call key subtract x y ≡ result : literal_nat_type key ->
  let proof := arithmetic_worker_bound_apply mapper [x;y;fuel;hy;hle;hf] in
- typing Σ Γ proof (arithmetic_predicate_call key bound result fuel) ×
+ (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound result fuel) ×
  conv_subslet (Σ := Σ) Γ
   [proof;arithmetic_call key subtract x y;fuel;hy;y] [proof;result;fuel;hy;y]
   (arithmetic_worker_signature_context key bound zero).
@@ -297,9 +297,9 @@ Definition arithmetic_worker_positive_handler worker mapper a b fuel hy hf :=
     (lift0 1 hy) (tRel 0) (lift0 1 hf))).
 
 Lemma arithmetic_worker_closed_proof_weaken Γ P A proof :
- typing Σ Γ P (tSort sSProp) -> typing Σ [] A (tSort sSProp) ->
- typing Σ Γ proof A ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp P) (lift0 1 proof) A.
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ [] ⊢ A : tSort sSProp ->
+ Σ ⨾ Γ ⊢ proof : A ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp P ⊢ lift0 1 proof : A.
 Proof.
  intros source sorted typed.
  pose proof (arithmetic_proof_context Γ P source) as local.
@@ -310,14 +310,14 @@ Qed.
 
 Lemma arithmetic_worker_positive_handler_typing Γ worker mapper a b fuel hy hf :
  wf_local Σ Γ ->
- typing Σ [] worker (arithmetic_worker_signature key bound zero) ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
- typing Σ Γ (arithmetic_worker_positive_handler worker mapper a b fuel hy hf)
-  (arithmetic_continuation_type key (arithmetic_predicate_call key order
-    (tNat (mkInd key 0) b) (tNat (mkInd key 0) a))).
+ Σ ⨾ [] ⊢ worker : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_positive_handler worker mapper a b fuel hy hf :
+  arithmetic_continuation_type key (arithmetic_predicate_call key order
+    (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)).
 Proof.
  intros local worker_typed mapper_typed thy thf.
  set (x := tNat (mkInd key 0) a).
@@ -355,16 +355,16 @@ Qed.
     conversion can reconcile independently checked proof-domain codes. *)
 Lemma arithmetic_worker_positive_body_typing Γ worker mapper a b fuel hy hf :
  wf_local Σ Γ ->
- typing Σ [] worker (arithmetic_worker_signature key bound zero) ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp
-  (arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)))
+ Σ ⨾ [] ⊢ worker : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp
+  (arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)) ⊢
   (match arithmetic_worker_positive_handler worker mapper a b fuel hy hf with
-   | tLambda _ _ _ _ _ body => body | body => body end)
-  (literal_nat_type key).
+   | tLambda _ _ _ _ _ body => body | body => body end) :
+  literal_nat_type key.
 Proof.
  intros local worker_typed mapper_typed thy thf.
  set (x := tNat (mkInd key 0) a).
@@ -399,17 +399,17 @@ Qed.
 (** The remainder branch returns the recursive result directly. *)
 Lemma arithmetic_worker_recursive_body_typing Γ worker mapper a b fuel hy hf :
  wf_local Σ Γ ->
- typing Σ [] worker (arithmetic_worker_signature key bound zero) ->
- typing Σ [] mapper (arithmetic_worker_bound_signature key bound order subtract zero) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp
-  (arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)))
-  (arithmetic_worker_recursive_call worker mapper
+ Σ ⨾ [] ⊢ worker : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ [] ⊢ mapper : arithmetic_worker_bound_signature key bound order subtract zero ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp
+  (arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)) ⊢
+  arithmetic_worker_recursive_call worker mapper
    (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) (tNat (mkInd key 0) fuel)
-   (lift0 1 hy) (tRel 0) (lift0 1 hf))
-  (literal_nat_type key).
+   (lift0 1 hy) (tRel 0) (lift0 1 hf) :
+  literal_nat_type key.
 Proof.
  intros local worker_typed mapper_typed thy thf.
  set (x := tNat (mkInd key 0) a).

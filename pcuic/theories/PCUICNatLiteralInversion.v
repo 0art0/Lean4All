@@ -11,7 +11,7 @@ Definition literal_typing_metadata (Σ : global_env_ext) ind : Type :=
   (ind.(inductive_ind) = 0)}.
 
 Lemma literal_typed_metadata {cf : checker_flags} {gc : GuardChecker} :
- forall Σ Γ t A, typing Σ Γ t A ->
+ forall Σ Γ t A, Σ ⨾ Γ ⊢ t : A ->
  match t return Type with
  | tNat ind _ => literal_typing_metadata Σ ind
  | _ => unit

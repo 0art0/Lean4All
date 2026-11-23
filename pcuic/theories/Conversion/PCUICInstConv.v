@@ -36,7 +36,7 @@ Open Scope sigma_scope.
 
 Lemma subst_instance_to_extended_list u l
   : List.map (subst_instance u) (to_extended_list l)
-    = to_extended_list (subst_instance u l).
+    = to_extended_list l@[u].
 Proof.
   - unfold to_extended_list, to_extended_list_k.
     change [] with (List.map (subst_instance u) (@nil term)) at 2.
@@ -257,8 +257,8 @@ Qed.
 
 Lemma inst_subst_instance :
   forall u t σ,
-    (subst_instance u t).[subst_instance u ∘ σ] =
-    subst_instance u t.[σ].
+    t@[u].[subst_instance u ∘ σ] =
+    t.[σ]@[u].
 Proof.
   intros u t σ.
   rw /subst_instance /=.
@@ -1411,9 +1411,9 @@ Proof using Type.
 Qed.
 
 Lemma well_subst_ext Σ Δ σ σ' Γ :
-  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ⨾ Δ ⊢s σ : Γ ->
   σ ≐1 σ' ->
-  Σ ;;; Δ ⊢s σ' : Γ.
+  Σ ⨾ Δ ⊢s σ' : Γ.
 Proof using Type.
   intros Hσ eq. destruct Hσ as [typed_σ Hσ]. split.
   - intros n decl hnth. rw -(eq n).

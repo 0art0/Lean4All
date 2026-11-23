@@ -263,7 +263,7 @@ Proof.
   eapply on_free_vars_impl => //.
 Qed.
 
-Lemma on_free_vars_subst_instance {p u t} : on_free_vars p (subst_instance u t) = on_free_vars p t.
+Lemma on_free_vars_subst_instance {p u t} : on_free_vars p t@[u] = on_free_vars p t.
 Proof.
   rw /subst_instance /=. revert t p.
   apply: term_forall_list_ind; simpl => //; intros.
@@ -485,7 +485,7 @@ Qed.
 Lemma on_free_vars_subst1 (p : nat -> bool) s t :
   on_free_vars p s ->
   on_free_vars (shiftnP 1 p) t ->
-  on_free_vars p (subst1 s 0 t).
+  on_free_vars p (t {0 := s}).
 Proof.
   intros hs ht.
   rw /subst1.
@@ -757,7 +757,7 @@ Proof.
 Qed.
 
 Lemma on_free_vars_ctx_subst_instance P u Γ :
-  on_free_vars_ctx P (subst_instance u Γ) = on_free_vars_ctx P Γ.
+  on_free_vars_ctx P Γ@[u] = on_free_vars_ctx P Γ.
 Proof.
   rw /on_free_vars_ctx.
   rw /subst_instance -map_rev alli_map.

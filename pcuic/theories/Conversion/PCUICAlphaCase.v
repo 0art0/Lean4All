@@ -124,7 +124,7 @@ Qed.
     from it to the right instance is exactly this relation. *)
 Lemma ctx_data_cmp_at {u v} (X : context) :
   cmp_universe_instance (eq_universe Σ ) u v ->
-  ctx_data_cmp (subst_instance_at u v X) (subst_instance v X).
+  ctx_data_cmp (subst_instance_at u v X) X@[v].
 Proof using Type.
   intro hi. induction X as [|d X ih]; [constructor|].
   constructor; [|exact ih].
@@ -138,7 +138,7 @@ Lemma ctx_sorts_eq_app {Δ Δ' Ξ Ξ'} :
 Proof using Type. intros h h'. now apply All2_app. Qed.
 
 Lemma ctx_sorts_eq_at_rev {u v} (X : context) :
-  ctx_sorts_eq (subst_instance v X) (subst_instance_at u v X).
+  ctx_sorts_eq X@[v] (subst_instance_at u v X).
 Proof using Type.
   induction X as [|d X ih]; [constructor|].
   constructor; [|exact ih].
@@ -297,8 +297,7 @@ Lemma case_predicate_head_args {ind} {ui : Instance.t} {u pars}
     {Δpar Δidx : context} :
   context_assumptions Δpar = #|pars| -> subst_instance_instance u ui = u ->
   subst (List.rev pars) #|Δidx|
-    (subst_instance u
-       (tInd ind ui (to_extended_list (smash_context [] Δpar ,,, Δidx))))
+    (tInd ind ui (to_extended_list (smash_context [] Δpar ,,, Δidx)))@[u]
   = tInd ind u (map (lift0 #|Δidx|) pars ++ to_extended_list Δidx).
 Proof using Type.
   intros h eui. cbn.
@@ -403,14 +402,14 @@ Qed.
     compared at one context only, so the walk is zipped with this weaker
     relation. *)
 Definition cmp_at (Δ : context) (t t' : term) : Type :=
-  forall  A B, Σ ;;; Δ |- t : A -> Σ ;;; Δ |- t' : B ->
-    convSpec0 typing Σ Δ  t t' A.
+  forall  A B, Σ ⨾ Δ ⊢ t : A -> Σ ⨾ Δ ⊢ t' : B ->
+    Σ ⨾ Δ ⊢ t ≡ t' : A.
 
 Lemma ctx_inst_cmp_at {Δ args args' Ξ} :
   ctx_inst (typing Σ) Δ args Ξ ->
-  All (fun a => ∑ A, Σ ;;; Δ |- a : A) args' ->
+  All (fun a => ∑ A, Σ ⨾ Δ ⊢ a : A) args' ->
   All2 (cmp_at Δ) args args' ->
-  conv_ctx_inst (fun Δ0 t t' A => convSpec0 typing Σ Δ0  t t' A)
+  conv_ctx_inst (fun Δ0 t t' A => Σ ⨾ Δ0 ⊢ t ≡ t' : A)
     Δ args args' Ξ.
 Proof using Type.
   intro h. revert args'.
@@ -428,7 +427,7 @@ Proof using Type. intros  A B hl _. exact (conv_spec_refl _ _ _  _ _ hl). Qed.
 
 Lemma cmp_at_lift {Γ Δ a a' A} :
   wf_local Σ (Γ ,,, Δ) ->
-  Σ ;;; Γ |- a : A -> convSpec0 typing Σ Γ  a a' A ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ a ≡ a' : A ->
   cmp_at (Γ ,,, Δ) (lift0 #|Δ| a) (lift0 #|Δ| a').
 Proof using wfΣ gc gcc positivity_stable.
   intros hw ha c  A0 B0 hl hr.
@@ -438,7 +437,7 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma wf_local_vass_typ {Δ} {na : aname} {s T} :
-  wf_local Σ (Δ ,, vass na s T) -> Σ ;;; Δ |- T : tSort s.
+  wf_local Σ (Δ ,, vass na s T) -> Σ ⨾ Δ ⊢ T : tSort s.
 Proof using Type.
   intro h. apply All_local_env_tip in h as [_ hj]. exact (conv_boundary_vass_typ hj).
 Qed.
@@ -461,8 +460,8 @@ Lemma alpha_predicate_ctx_cc {Γ ind md id u v pars pars' sp sp'} :
   context_subst ((ind_params md)@[u]) pars sp ->
   context_subst ((ind_params md)@[v]) pars' sp' ->
   conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]) ->
-  All2 (fun a a' => ∑ A, (Σ ;;; Γ |- a : A)
-          × convSpec0 typing Σ Γ  a a' A) pars pars' ->
+  All2 (fun a a' => ∑ A, (Σ ⨾ Γ ⊢ a : A)
+          × Σ ⨾ Γ ⊢ a ≡ a' : A) pars pars' ->
   wf_local Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id)) ->
   wf_local Σ (Γ ,,, inst_case_context pars' v (ind_predicate_context ind md id)) ->
   conv_ctx Σ (Γ ,,, inst_case_context pars u (ind_predicate_context ind md id))
@@ -537,10 +536,10 @@ Qed.
 Lemma subst_context_params_expand_lets_gen u (md : mutual_inductive_body)
     (Ξ : context) params sparams :
   context_assumptions (ind_params md) = #|params| ->
-  context_subst (subst_instance u (ind_params md)) params sparams ->
-  subst_context sparams 0 (subst_instance u Ξ) =
+  context_subst (ind_params md)@[u] params sparams ->
+  subst_context sparams 0 Ξ@[u] =
   subst_context (List.rev params) 0
-    (subst_instance u (expand_lets_ctx (ind_params md) Ξ)).
+    (expand_lets_ctx (ind_params md) Ξ)@[u].
 Proof using Type.
   intros hnp hsub.
   assert (hcapars : context_assumptions (subst_instance u (ind_params md))
@@ -630,8 +629,8 @@ Lemma alpha_predicate_ctx_cc_names
   context_subst ((ind_params md)@[u]) pars sp ->
   context_subst ((ind_params md)@[v]) pars' sp' ->
   conv_subslet2 (Σ := Σ) Γ sp sp' ((ind_params md)@[u]) ((ind_params md)@[v]) ->
-  All2 (fun a a' => ∑ A, (Σ ;;; Γ |- a : A)
-          × convSpec0 typing Σ Γ  a a' A) pars pars' ->
+  All2 (fun a a' => ∑ A, (Σ ⨾ Γ ⊢ a : A)
+          × Σ ⨾ Γ ⊢ a ≡ a' : A) pars pars' ->
   eq_context_upto_names pctx (ind_predicate_context ind md id) ->
   eq_context_upto_names pctx' (ind_predicate_context ind md id) ->
   wf_local Σ (Γ ,,, inst_case_context pars u pctx) ->
@@ -720,18 +719,18 @@ Lemma alpha_branches {Γ ind md id p p' ps ps' ptm ptm' sp sp' n ctors brs brs'}
     eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cdecl) ×
     (let brctxty := case_branch_type ind md id p br ptm i cdecl in
      wf_local Σ (Γ ,,, brctxty.1)
-     × typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2
-     × typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps))) n ctors brs ->
+     × Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2
+     × Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort ps)) n ctors brs ->
   All2i (fun i cdecl br =>
     eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cdecl) ×
     (let brctxty := case_branch_type ind md id p' br ptm' i cdecl in
      wf_local Σ (Γ ,,, brctxty.1)
-     × typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2
-     × typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps'))) n ctors brs' ->
+     × Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2
+     × Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort ps')) n ctors brs' ->
   tCaseBrsProp (alpha_pred (Σ := Σ)) brs ->
   eq_branches (fun x y => eq_term empty_global_env Σ x y) brs brs' ->
   ∑ typs, conv_branches
-    (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs' typs.
+    (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A) Γ p brs brs' typs.
 Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ cu cv hi hnp hnp' hsp hsp' hsub hdecl hbrs.
   induction hbrs as [|i cdecl br ctors0 brs0 hhead htail ih]
@@ -780,7 +779,7 @@ Qed.
     comparison; the right one is what the comparison itself presupposes. *)
 Lemma ctx_inst_cmp_at_typed {Δ args args' Ξ} :
   ctx_inst (typing Σ) Δ args Ξ ->
-  All (fun a => ∑ A, Σ ;;; Δ |- a : A) args' ->
+  All (fun a => ∑ A, Σ ⨾ Δ ⊢ a : A) args' ->
   All2 (cmp_at Δ) args args' ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Δ args args' Ξ.
 Proof using wfΣ gc gcc positivity_stable.
@@ -800,17 +799,17 @@ Qed.
     own data; the indices and the sort it quantifies are pinned to the node by
     the side conditions. *)
 Lemma inversion_tCase {Γ ci p c brs T} :
-  Σ ;;; Γ |- tCase ci p c brs : T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   ∑ md id indices ps,
     declared_inductive Σ ci.(ci_ind) md id
-    × (Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) md id p
-         |- p.(preturn) : tSort ps)
-    × (Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))
+    × (Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p
+         ⊢ p.(preturn) : tSort ps)
+    × (Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))
     × case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
         indices (case_predicate_context ci.(ci_ind) md id p)
     × case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
         (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs
-    × (Σ ;;; Γ |- case_type (case_predicate_context ci.(ci_ind) md id p) p
+    × (Σ ⨾ Γ ⊢ case_type (case_predicate_context ci.(ci_ind) md id p) p
                     indices c : tSort ps).
 Proof using All.
   intro h. depind h; [|eauto..].
@@ -927,9 +926,9 @@ Qed.
     constraints are related by [convSpec0].  This is what the deleted rule
     [conv_Alpha] used to assert. *)
 Corollary alpha_convSpec0_closed {Γ  t u A} :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A ->
   eq_term empty_global_env Σ t u ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof using All. exact (alpha_convSpec0 alpha_case). Qed.
 
 End AlphaCase.

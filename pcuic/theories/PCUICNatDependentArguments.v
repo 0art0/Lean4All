@@ -17,9 +17,9 @@ Context {cf : checker_flags} {gc : GuardChecker}
     Only its assigned type is transported; its body is never inspected. *)
 Lemma arithmetic_dependent_argument Γ Ξ ss ss' na s A argument :
  wf_local Σ Γ ->
- typing Σ Ξ A (tSort s) ->
+ Σ ⨾ Ξ ⊢ A : tSort s ->
  conv_subslet (Σ := Σ) Γ ss ss' Ξ ->
- typing Σ Γ argument (subst0 ss A) ->
+ Σ ⨾ Γ ⊢ argument : subst0 ss A ->
  conv_subslet (Σ := Σ) Γ (argument :: ss) (argument :: ss')
    (Ξ ,, vass na s A).
 Proof.
@@ -38,9 +38,9 @@ Qed.
 Lemma arithmetic_dependent_equation Γ Ξ ss ss' lhs rhs T :
  wf_local Σ Γ ->
  conv_subslet (Σ := Σ) Γ ss ss' Ξ ->
- convSpec0 typing Σ Ξ lhs rhs T ->
+ Σ ⨾ Ξ ⊢ lhs ≡ rhs : T ->
  subst0 ss T = subst0 ss' T ->
- convSpec0 typing Σ Γ (subst0 ss lhs) (subst0 ss' rhs) (subst0 ss T).
+ Σ ⨾ Γ ⊢ subst0 ss lhs ≡ subst0 ss' rhs : subst0 ss T.
 Proof.
  intros local related equation types.
  pose proof (conv_typing wfΣ _ _ _ _ equation).1 as left_typed.
@@ -60,9 +60,9 @@ Proof.
 Qed.
 Lemma arithmetic_dependent_argument_sort Γ Ξ ss ss' na declared_sort actual_sort A argument :
  wf_local Σ Γ ->
- typing Σ Ξ A (tSort actual_sort) ->
+ Σ ⨾ Ξ ⊢ A : tSort actual_sort ->
  conv_subslet (Σ := Σ) Γ ss ss' Ξ ->
- typing Σ Γ argument (subst0 ss A) ->
+ Σ ⨾ Γ ⊢ argument : subst0 ss A ->
  conv_subslet (Σ := Σ) Γ (argument :: ss) (argument :: ss')
    (Ξ ,, vass na declared_sort A).
 Proof.

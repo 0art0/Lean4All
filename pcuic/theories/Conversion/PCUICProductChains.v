@@ -37,7 +37,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
         (hInj : DeepTypeCtorInjStatement Σ).
 
 Lemma vass_s_sorted {Γ} {na : aname} {A s} :
-  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ;;; Γ |- A : tSort s.
+  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof. intros (_ & s0 & hA & b). destruct b as [[e r]]. cbn in e. subst s0. exact hA. Qed.
 
 Lemma vass_s_rel {Γ} {na : aname} {A s} :
@@ -45,7 +45,7 @@ Lemma vass_s_rel {Γ} {na : aname} {A s} :
 Proof. intros (_ & s0 & hA & b). destruct b as [[e r]]. cbn in e, r. subst s0. exact r. Qed.
 
 Lemma vass_s_intro {Γ} {na : aname} {A s} :
-  Σ ;;; Γ |- A : tSort s -> relevance_of_sort s = na.(binder_relevance) ->
+  Σ ⨾ Γ ⊢ A : tSort s -> relevance_of_sort s = na.(binder_relevance) ->
   lift_typing typing Σ Γ (j_vass_s na A s).
 Proof.
   intros h r. split; [exact tt|]. exists s. split; [exact h|].
@@ -59,7 +59,7 @@ Proof.
 Qed.
 
 Lemma vass_s_resort {Γ} {na : aname} {A s s'} :
-  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ;;; Γ |- A : tSort s' ->
+  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ⨾ Γ ⊢ A : tSort s' ->
   lift_typing typing Σ Γ (j_vass_s na A s').
 Proof.
   intros h h'. apply (vass_s_intro h').
@@ -72,8 +72,8 @@ Qed.
 
 Lemma cod_resort {Γ} {na : aname} {sA A B sB sB'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB' ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB' ->
   cstep Σ Γ (tProd na sA sB A B) (tProd na sA sB' A B).
 Proof.
   intros hA hB hB'. eexists.
@@ -89,7 +89,7 @@ Qed.
 
 Lemma cod_raise {Γ} {na : aname} {sA A B s0 s1} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort s0 ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort s0 ->
   wf_sort Σ s1 -> leq_sort (global_ext_constraints Σ) s0 s1 ->
   Chain Σ Γ (tProd na sA s0 A B) (tProd na sA s1 A (tUp s0 s1 B)).
 Proof.
@@ -122,8 +122,8 @@ Lemma prod_cod_chain_of {Γ} {na : aname} {sA A B B'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   Chain Σ (Γ ,, vass na sA A) B B' ->
   forall sB sB',
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-  Σ ;;; Γ ,, vass na sA A |- B' : tSort sB' ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B' : tSort sB' ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na sA sB' A B').
 Proof.
   intros hA ch.
@@ -146,7 +146,7 @@ Qed.
 
 Lemma dom_resort {Γ} {na : aname} {sA sA' A k} :
   wf_sort Σ k ->
-  lift_typing typing Σ Γ (j_vass_s na A sA) -> Σ ;;; Γ |- A : tSort sA' ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) -> Σ ⨾ Γ ⊢ A : tSort sA' ->
   cstep Σ Γ (tProd na sA (Sort.super k) A (tSort k)) (tProd na sA' (Sort.super k) A (tSort k)).
 Proof.
   intros wk hA hA'. eexists.
@@ -164,7 +164,7 @@ Lemma prod_dom_chain_of {Γ} {na : aname} {k A A'} :
   wf_sort Σ k ->
   Chain Σ Γ A A' ->
   forall sA sA',
-  lift_typing typing Σ Γ (j_vass_s na A sA) -> Σ ;;; Γ |- A' : tSort sA' ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) -> Σ ⨾ Γ ⊢ A' : tSort sA' ->
   Chain Σ Γ (tProd na sA (Sort.super k) A (tSort k)) (tProd na sA' (Sort.super k) A' (tSort k)).
 Proof.
   intros wk ch.

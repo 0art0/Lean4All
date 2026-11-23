@@ -29,13 +29,13 @@ Section BetaStep.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_beta_step {Γ Δ na sd A t T s a} :
-  Σ ;;; (Γ ,, vass na sd A) ,,, Δ |- t : T ->
-  Σ ;;; (Γ ,, vass na sd A) ,,, Δ |- T : tSort s ->
-  Σ ;;; Γ |- a : A ->
-  convSpec0 typing Σ Γ
-    (tApp na sd (it_sort_of_prod Δ s) A (it_mkProd_or_LetIn Δ s T)
-      (it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t) a)
-    ((it_mkLambda_or_LetIn Δ T s t){0 := a})
+  Σ ⨾ (Γ ,, vass na sd A) ,,, Δ ⊢ t : T ->
+  Σ ⨾ (Γ ,, vass na sd A) ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ⊢ a : A ->
+  Σ ⨾ Γ ⊢
+    tApp na sd (it_sort_of_prod Δ s) A (it_mkProd_or_LetIn Δ s T)
+      (it_mkLambda_or_LetIn (Δ ++ [vass na sd A]) T s t) a ≡
+    ((it_mkLambda_or_LetIn Δ T s t){0 := a}) :
     ((it_mkProd_or_LetIn Δ s T){0 := a}).
 Proof using wfΣ gc gcc positivity_stable.
   intros ht hT ha.
@@ -138,11 +138,11 @@ Section BetaTelescope.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_zeta_step {Γ Δ na sd b A t T s} :
-  Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- t : T ->
-  Σ ;;; (Γ ,, vdef na sd b A) ,,, Δ |- T : tSort s ->
-  convSpec0 typing Σ Γ
-    (it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t)
-    ((it_mkLambda_or_LetIn Δ T s t){0 := b})
+  Σ ⨾ (Γ ,, vdef na sd b A) ,,, Δ ⊢ t : T ->
+  Σ ⨾ (Γ ,, vdef na sd b A) ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ⊢
+    it_mkLambda_or_LetIn (Δ ++ [vdef na sd b A]) T s t ≡
+    ((it_mkLambda_or_LetIn Δ T s t){0 := b}) :
     ((it_mkProd_or_LetIn Δ s T){0 := b}).
 Proof using wfΣ gc gcc positivity_stable.
   intros ht hT.
@@ -160,12 +160,12 @@ Qed.
 
 Lemma annotated_beta_telescope {Γ Δ args t T s} :
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  Σ ;;; Γ ,,, Δ |- t : T ->
-  Σ ;;; Γ ,,, Δ |- T : tSort s ->
+  Σ ⨾ Γ ,,, Δ ⊢ t : T ->
+  Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
   ∑ τ, make_context_subst (List.rev Δ) args [] = Some τ ×
-    convSpec0 typing Σ Γ
-      (mkApps (it_mkLambda_or_LetIn Δ T s t) (app_spine Δ s T args))
-      (subst0 τ t) (subst0 τ T).
+    Σ ⨾ Γ ⊢
+      mkApps (it_mkLambda_or_LetIn Δ T s t) (app_spine Δ s T args) ≡
+      subst0 τ t : subst0 τ T.
 Proof using wfΣ gc gcc positivity_stable.
   revert args t T s.
   refine (PCUICInduction.ctx_length_rev_ind (fun Δ => forall args t T s,
@@ -278,12 +278,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma case_type_beta {Γ ci p c indices ps md id τ} :
   let Δ := case_predicate_context ci.(ci_ind) md id p in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, Δ |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, Δ ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices Δ ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   context_subst Δ (indices ++ [c]) τ ->
-  convSpec0 typing Σ Γ  (case_type Δ p indices c)
-    (subst0 τ p.(preturn)) (tSort ps).
+  Σ ⨾ Γ ⊢ case_type Δ p indices c ≡
+    subst0 τ p.(preturn) : tSort ps.
 Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hτ.
   pose proof (hw := typing_wf_local hc).
@@ -300,13 +300,13 @@ Qed.
 Lemma case_type_scrutinee_conv {Γ ci p c c' indices ps md id} :
   let Δ := case_predicate_context ci.(ci_ind) md id p in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, Δ |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, Δ ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices Δ ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  convSpec0 typing Σ Γ  c c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-  convSpec0 typing Σ Γ  (case_type Δ p indices c)
-    (case_type Δ p indices c') (tSort ps).
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c ≡ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ case_type Δ p indices c ≡
+    case_type Δ p indices c' : tSort ps.
 Proof using wfΣ gc gcc positivity_stable.
   intros Δ hd hp hs hc hc' he.
   pose proof (hw := typing_wf_local hc).
@@ -333,25 +333,25 @@ Lemma case_result_type_conv {Γ ci p p' c c' indices indices' ps ps' md id
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     indices predctx ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     indices' predctx' ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
-  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ,,, Ξ ⊢ p'.(preturn) : tSort ps' ->
   conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
   conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) ≡ p'.(preturn) : tSort ps ->
   eq_sort Σ  ps' ps ->
-  convSpec0 typing Σ Γ
-    (case_type predctx p indices c) (case_type predctx' p' indices' c')
-    (tSort ps).
+  Σ ⨾ Γ ⊢
+    case_type predctx p indices c ≡ case_type predctx' p' indices' c' :
+    tSort ps.
 Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hc hret' hside' hc' hτ hτ' hsub
     hretΞ hcc hcc2 cret es.
@@ -391,25 +391,25 @@ Lemma case_conv_boundary {Γ ci p p' c c' brs' indices indices' ps ps' md id
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     indices predctx ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     indices' predctx' ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     (case_motive predctx' p') brs' ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
-  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ,,, Ξ ⊢ p'.(preturn) : tSort ps' ->
   conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
   conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) ≡ p'.(preturn) : tSort ps ->
   eq_sort Σ  ps' ps ->
-  Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c.
+  Σ ⨾ Γ ⊢ tCase ci p' c' brs' : case_type predctx p indices c.
 Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hc hret' hside' hbr' hc'
     hτ hτ' hsub hretΞ hcc hcc2 cret es.
@@ -431,36 +431,36 @@ Lemma case_comparison_step {Γ ci p p' c c' brs brs' indices indices'
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   let predctx' := case_predicate_context ci.(ci_ind) md id p' in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     (case_motive predctx p) brs ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     indices' predctx' ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' md id
     (case_motive predctx' p') brs' ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ indices') ->
   eq_sort Σ  ps ps' ->
-  conv_predicate (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  conv_predicate (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     (eq_universe Σ ) Γ p p'
     (List.rev (ind_telescope md id p.(puinst))) ps ->
-  convSpec0 typing Σ Γ  c c'
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  Σ ⨾ Γ ⊢ c ≡ c' :
+    tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     Γ p brs brs' typs ->
   context_subst predctx (indices ++ [c]) (c :: sind) ->
   context_subst predctx' (indices' ++ [c']) (c' :: sind') ->
   conv_subslet2 (Σ := Σ) Γ (c :: sind) (c' :: sind') predctx Ξ ->
-  Σ ;;; Γ ,,, Ξ |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ,,, Ξ ⊢ p'.(preturn) : tSort ps' ->
   conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
   conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn) (tSort ps) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) ≡ p'.(preturn) : tSort ps ->
   eq_sort Σ  ps' ps ->
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs')
-    (case_type predctx p indices c).
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' :
+    case_type predctx p indices c.
 Proof using wfΣ gc gcc positivity_stable.
   intros predctx predctx' hd hret hside hbr hc hret' hside' hbr' hc'
     esort cpred cscrut cbrs hτ hτ' hsub hretΞ hcc hcc2 cret es.

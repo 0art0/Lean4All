@@ -27,17 +27,17 @@ Context {cf : checker_flags} {gc : GuardChecker}
  (choice : N -> N -> term -> term -> term).
 
 Definition choice_handlers a b yes no : Type :=
- typing Σ Γ yes (arithmetic_continuation_type key (positive a b)) *
- typing Σ Γ no (arithmetic_continuation_type key (negative a b)).
+ (Σ ⨾ Γ ⊢ yes : arithmetic_continuation_type key (positive a b)) *
+ (Σ ⨾ Γ ⊢ no : arithmetic_continuation_type key (negative a b)).
 Definition choice_selected a b yes no : Type :=
  if natural_boolean_value operation (NatLit.of_N a) (NatLit.of_N b) then
-  ∑ proof, typing Σ Γ proof (positive a b) *
-   convSpec0 typing Σ Γ (choice a b yes no)
-    (arithmetic_proof_apply key (positive a b) yes proof) (literal_nat_type key)
+  ∑ proof, (Σ ⨾ Γ ⊢ proof : positive a b) *
+   (Σ ⨾ Γ ⊢ choice a b yes no ≡
+    arithmetic_proof_apply key (positive a b) yes proof : literal_nat_type key)
  else
-  ∑ proof, typing Σ Γ proof (negative a b) *
-   convSpec0 typing Σ Γ (choice a b yes no)
-    (arithmetic_proof_apply key (negative a b) no proof) (literal_nat_type key).
+  ∑ proof, (Σ ⨾ Γ ⊢ proof : negative a b) *
+   (Σ ⨾ Γ ⊢ choice a b yes no ≡
+    arithmetic_proof_apply key (negative a b) no proof : literal_nat_type key).
 
 Record arithmetic_choice_equations : Type := {
  choice_zero_zero : forall yes no, choice_handlers 0 0 yes no ->

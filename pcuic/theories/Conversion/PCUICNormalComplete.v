@@ -256,7 +256,7 @@ Definition fix_cases_property (j : normalization_judgment) : Type :=
         t = mkApps (tFix mfix idx) args ->
         unfold_fix mfix idx = Some (narg, fn) ->
         ∑ a, (nth_error args narg = Some a) *
-          ((∑ Targ, (typing Σ Γ a.(aa_arg) Targ)
+          ((∑ Targ, (Σ ⨾ Γ ⊢ a.(aa_arg) : Targ)
                     * is_relevant typing Σ Γ Targ) *
            ((is_constructor narg (map aa_arg args) = true)
             + (∑ a', whred1 Σ Γ a.(aa_arg) a')))
@@ -321,7 +321,7 @@ Definition quot_step_property (j : normalization_judgment) : Type :=
         ∑ m, (((decl.(cst_quot) = Some QuotLift) * (m = 5))
               + ((decl.(cst_quot) = Some QuotInd) * (m = 4)))
           * ∑ a, (nth_error args m = Some a)
-            * (∑ Tq, typing Σ Γ a.(aa_arg) Tq × is_relevant typing Σ Γ Tq)
+            * (∑ Tq, Σ ⨾ Γ ⊢ a.(aa_arg) : Tq × is_relevant typing Σ Γ Tq)
             * ((∑ mk u' decl' m1 m2 m3,
                   declared_constant Σ mk decl' * (decl'.(cst_quot) = Some QuotMk)
                   * (a.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3])
@@ -397,7 +397,7 @@ Definition DeepNormalComparisonComplete : Type :=
   forall Γ t u A n m nA mA s s',
     deep_normal Σ Γ t n A nA s ->
     deep_normal Σ Γ u m A mA s' ->
-    convSpec0 typing Σ Γ  t u A ->
+    Σ ⨾ Γ ⊢ t ≡ u : A ->
     normal_form_eqb Σ n m = true.
 
 (** * Weak-head determinism and normalization uniqueness *)
@@ -917,9 +917,9 @@ Qed.
     identifies forms convertible to sorts. Typing uniqueness also aligns the
     sort indices used by successive steps of the chain. *)
 Lemma retype_conv_at_sorts {Γ X r s} :
-  typing Σ Γ X (tSort r) -> typing Σ Γ X (tSort s) ->
-  forall  t u, convSpec0 typing Σ Γ  t u (tSort r) ->
-    convSpec0 typing Σ Γ  t u (tSort s).
+  Σ ⨾ Γ ⊢ X : tSort r -> Σ ⨾ Γ ⊢ X : tSort s ->
+  forall  t u, Σ ⨾ Γ ⊢ t ≡ u : tSort r ->
+    Σ ⨾ Γ ⊢ t ≡ u : tSort s.
 Proof.
   intros h h'  t u hc.
   exact (conversion_along_conv_path Γ  t u _ _
@@ -944,9 +944,9 @@ Qed.
 (** Normalize a type at its assigned sort and retain the conversion to its
     weak-head form. The sort of a sort is relevant, so this normalization
     follows the type structure. *)
-Lemma type_whnf_at {Γ A s} (hA : typing Σ Γ A (tSort s)) :
+Lemma type_whnf_at {Γ A s} (hA : Σ ⨾ Γ ⊢ A : tSort s) :
   ∑ A', whnf Σ Γ A' *
-        convSpec0 typing Σ Γ  A A' (tSort s).
+        (Σ ⨾ Γ ⊢ A ≡ A' : tSort s).
 Proof.
   assert (hS : typing Σ Γ (tSort s) (tSort (Sort.super s))).
   { apply type_Sort; [exact (typing_wf_local hA)|exact (typing_wf_sort _ hA)]. }
@@ -970,7 +970,7 @@ Qed.
     one, and the two sorts are comparable. *)
 Lemma whnf_conv_sort {Γ X s0 r} :
   whnf Σ Γ X ->
-  convSpec0 typing Σ Γ  (tSort s0) X (tSort r) ->
+  Σ ⨾ Γ ⊢ tSort s0 ≡ X : tSort r ->
   ∑ sx, (X = tSort sx) * eq_sort Σ  s0 sx.
 Proof.
   intros hw hc.
@@ -987,7 +987,7 @@ Qed.
 (** The sorts assigned to one type compare by typing uniqueness and sort
     coherence along the resulting conversion chain. *)
 Theorem sort_of_type_unique {Γ A s s'} :
-  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A : tSort s' ->
   eq_sort Σ  s s'.
 Proof.
   exact (sort_of_type_compare wfΣ hNorm hInj).
@@ -1010,7 +1010,7 @@ Proof. destruct s, s'; cbn; intro e; try reflexivity; discriminate e. Qed.
     does not is read through its head, so [dn_normal_proof] and
     [dn_normal_red] never both apply. *)
 Lemma sort_is_prop_unique {Γ A s s'} :
-  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A : tSort s' ->
   Sort.is_sprop s = Sort.is_sprop s'.
 Proof.
   intros h h'. exact (compare_sort_is_prop  _ _ (sort_of_type_unique h h')).
@@ -1019,7 +1019,7 @@ Qed.
 (** Along a chain the sorts of the two ends need not compare (a lift moves the
     sort), but they agree on relevance. *)
 Lemma chain_sort_indices {Γ A B s s'} :
-  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Chain Σ Γ A B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   relevance_of_sort s = relevance_of_sort s'.
 Proof. exact (chain_sort_relevance wfΣ hNorm hInj). Qed.
 
@@ -1027,7 +1027,7 @@ Proof. exact (chain_sort_relevance wfΣ hNorm hInj). Qed.
     fixpoint contraction at a relevant recursive argument from a stuck
     fixpoint at an irrelevant argument. *)
 Lemma term_relevance_unique {Γ t A B} :
-  typing Σ Γ t A -> typing Σ Γ t B ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B ->
   is_relevant typing Σ Γ A -> is_irrelevant typing Σ Γ B -> False.
 Proof.
   intros ht ht' [s [hs [hr]]] [s' [hs' [hr']]].
@@ -1287,7 +1287,7 @@ Lemma fix_contraction_not_whnf Γ mfix idx args narg fn a Targ :
   unfold_fix mfix idx = Some (narg, fn) ->
   is_constructor narg (map aa_arg args) = true ->
   nth_error args narg = Some a ->
-  typing Σ Γ a.(aa_arg) Targ ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
   is_relevant typing Σ Γ Targ ->
   whnf Σ Γ (mkApps (tFix mfix idx) args) -> False.
 Proof.
@@ -1326,7 +1326,7 @@ Qed.
 Lemma fix_argument_not_whnf Γ mfix idx pre a suffix narg fn Targ :
   unfold_fix mfix idx = Some (narg, fn) ->
   #|pre| = narg ->
-  typing Σ Γ a.(aa_arg) Targ ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
   is_relevant typing Σ Γ Targ ->
   (whnf Σ Γ a.(aa_arg) -> False) ->
   whnf Σ Γ (mkApps (tFix mfix idx) (pre ++ a :: suffix)) -> False.
@@ -1392,7 +1392,7 @@ Lemma quot_lift_contraction_not_whnf Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
-  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   whnf Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) -> False.
 Proof.
   intros d hk dmk hmk hspine harg hrel hw. quot_spine_not_whnf hw.
@@ -1401,7 +1401,7 @@ Qed.
 
 Lemma quot_lift_argument_not_whnf Γ lift u decl n1 n2 n3 n4 n5 n6 Tq :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
-  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   (whnf Σ Γ n6.(aa_arg) -> False) ->
   whnf Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) -> False.
 Proof.
@@ -1415,7 +1415,7 @@ Lemma quot_ind_contraction_not_whnf Γ ind u decl mk u' decl' n1 n2 n3 n4 n5
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
   principal_annotsb decl'.(cst_type)@[u'] [m1; m2; m3] = true ->
-  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   whnf Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) -> False.
 Proof.
   intros d hk dmk hmk hspine hprin harg hrel hw. quot_spine_not_whnf hw.
@@ -1424,7 +1424,7 @@ Qed.
 
 Lemma quot_ind_argument_not_whnf Γ ind u decl n1 n2 n3 n4 n5 Tq :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   (whnf Σ Γ n5.(aa_arg) -> False) ->
   whnf Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) -> False.
 Proof.
@@ -1957,9 +1957,9 @@ Lemma neutral_proj_components_unique
     (hterm : DeepNormalUnique)
     Γ p u params s md nparams nparams' nc nc' :
   deep_args Σ Γ params
-    (List.rev (subst_instance u (ind_params md : context))) nparams ->
+    (List.rev (ind_params md : context)@[u]) nparams ->
   deep_args Σ Γ params
-    (List.rev (subst_instance u (ind_params md : context))) nparams' ->
+    (List.rev (ind_params md : context)@[u]) nparams' ->
   normal_form_eqb Σ nc nc' = true ->
   normal_form_eqb Σ
     (nfProj p (normal_instance u) nparams s nc)
@@ -2643,8 +2643,8 @@ Qed.
 (** A primitive value is never typed at a product: its primitive type has a
     constant head, which product injectivity separates from any product. *)
 Lemma prim_not_at_product Γ p na sA sB A B r :
-  typing Σ Γ (tProd na sA sB A B) (tSort r) ->
-  typing Σ Γ (tPrim p) (tProd na sA sB A B) -> False.
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort r ->
+  Σ ⨾ Γ ⊢ tPrim p : tProd na sA sB A B -> False.
 Proof.
   intros sorted h.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
@@ -2669,8 +2669,8 @@ Proof.
 Qed.
 
 Lemma prim_not_at_ind Γ p i u args r :
-  typing Σ Γ (tInd i u args) (tSort r) ->
-  typing Σ Γ (tPrim p) (tInd i u args) -> False.
+  Σ ⨾ Γ ⊢ tInd i u args : tSort r ->
+  Σ ⨾ Γ ⊢ tPrim p : tInd i u args -> False.
 Proof.
   intros sorted h.
   assert (base : forall T, typing Σ Γ (tPrim p) T -> ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c ×
@@ -4999,7 +4999,7 @@ Definition TypeComparisonCompleteAt Γ A B : Type :=
     normal_form_eqb Σ nA nB = true.
 
 Lemma type_comparison_complete_at {Γ A B s} :
-  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s) ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s ->
   ComparisonCompleteAt Γ A B (tSort s) -> TypeComparisonCompleteAt Γ A B.
 Proof.
   intros hA hB hc nA nB σ σ' h h'.
@@ -5064,7 +5064,7 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 Lemma deep_normal_whnf_lifted_sort_type {Γ t n A nA s} :
   up_core_sort A <> None -> deep_normal_whnf Σ Γ t n A nA s ->
   ∑ R, deep_type_whnf Σ Γ t n R ×
-    (forall u, typing Σ Γ u A -> typing Σ Γ u (tSort R)).
+    (forall u, Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ u : tSort R).
 Proof.
   revert t n nA s. induction A; intros t0 n0 nA0 s0 hA cert.
   all: try (eexists; split;
@@ -5088,7 +5088,7 @@ Qed.
 Lemma deep_normal_whnf_structural_type {Γ t n A nA s} :
   structural_type_form n -> deep_normal_whnf Σ Γ t n A nA s ->
   ∑ R, deep_type_whnf Σ Γ t n R ×
-    (forall u, typing Σ Γ u A -> typing Σ Γ u (tSort R)).
+    (forall u, Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ u : tSort R).
 Proof.
   revert t n nA s. induction A; intros t0 n0 nA0 s0 shape cert.
   all: try (eexists; split;
@@ -5127,7 +5127,7 @@ Qed.
 (** A term certificate for a type can be read as type normalization even
     when its assigned type is only convertible to a universe. *)
 Lemma deep_normal_typed_at_sort {Γ t n A nA s R} :
-  deep_normal Σ Γ t n A nA s -> typing Σ Γ t (tSort R) ->
+  deep_normal Σ Γ t n A nA s -> Σ ⨾ Γ ⊢ t : tSort R ->
   ∑ R', deep_type Σ Γ t n R'.
 Proof.
   intros cert sorted. unfold deep_normal in cert. depelim cert.
@@ -5170,7 +5170,7 @@ Qed.
 Theorem deep_normal_structural_comparison {Γ t u A B n m nA nB s s' T} :
   structural_type_form n ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
-  convSpec0 typing Σ Γ  t u T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros shape left right converted.
@@ -5190,7 +5190,7 @@ Qed.
 Theorem deep_normal_structural_proof_comparison {Γ t u A B n m nA nB s s' T} :
   structural_type_form nA -> Sort.is_sprop s = true ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
-  convSpec0 typing Σ Γ  t u T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros shape proofSort left right converted.
@@ -5222,14 +5222,14 @@ Definition DeepTypeVassMove : Type :=
   forall Γ na na' s s' A A' B n m sB sB',
     eq_binder_annot na na' ->
     eq_sort Σ  s s' -> eq_sort Σ  sB sB' ->
-    convSpec0 typing Σ Γ  A A' (tSort s) ->
+    Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
     deep_type Σ (Γ ,, vass na s A) B n sB ->
     deep_type Σ (Γ ,, vass na' s' A') B m sB' ->
     normal_form_eqb Σ n m = true.
 
 Definition DeepNormalRetype : Type :=
   forall Γ t A B r n m nA nB s s',
-    convSpec0 typing Σ Γ  A B (tSort r) ->
+    Σ ⨾ Γ ⊢ A ≡ B : tSort r ->
     deep_normal Σ Γ t n A nA s ->
     deep_normal Σ Γ t m B nB s' ->
     normal_form_eqb Σ n m = true.
@@ -5239,16 +5239,16 @@ Definition DeepNormalRetype : Type :=
 Definition DeepNormalSubst : Type :=
   forall Γ (dd : context_decl) A u u' x x' C,
     PCUICSubslet.subslet Σ Γ [u] [dd] ->
-    convSpec0 typing Σ Γ  u u' A ->
-    convSpec0 typing Σ (Γ ,, dd)  x x' C ->
+    Σ ⨾ Γ ⊢ u ≡ u' : A ->
+    Σ ⨾ Γ ,, dd ⊢ x ≡ x' : C ->
     @ComparisonCompleteAt cf gc Σ Γ (x {0 := u}) (x' {0 := u'}) (C {0 := u}).
 
 Definition DeepNormalAppAnnot : Type :=
   forall Γ na na' sA sA' sB sB' A A' B B' f a T,
     eq_binder_annot na na' ->
     eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
-    convSpec0 typing Σ Γ  A A' (tSort sA) ->
-    convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
+    Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
+    Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
     @ComparisonCompleteAt cf gc Σ Γ (tApp na sA sB A B f a)
       (tApp na' sA' sB' A' B' f a) T.
 
@@ -5257,7 +5257,7 @@ Definition DeepNormalAppAnnot : Type :=
     proof terms use erased deep forms. *)
 Definition DeepCaseIota : Type :=
   forall Γ ci p p' c c' brs brs' A X Y n m nA mA s s',
-    convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') A ->
+    Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : A ->
     deep_red_term Σ Γ (tCase ci p c brs) X A s ->
     deep_red_term Σ Γ (tCase ci p' c' brs') Y A s' ->
     Sort.is_sprop s = false -> Sort.is_sprop s' = false ->
@@ -5269,7 +5269,7 @@ Definition DeepCaseIrrel : Type :=
   forall Γ ci p p' c c' brs brs' md id A n m nA mA s s',
     declared_inductive Σ ci.(ci_ind) md id ->
     id.(ind_relevance) = Irrelevant ->
-    convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') A ->
+    Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : A ->
     deep_normal Σ Γ (tCase ci p c brs) n A nA s ->
     deep_normal Σ Γ (tCase ci p' c' brs') m A mA s' ->
     normal_form_eqb Σ n m = true.
@@ -5278,9 +5278,9 @@ Definition DeepNormalProjAnnot : Type :=
   forall Γ pr md id cd pd uu uu' pars pars' sr sr' x T,
     declared_projection Σ pr md id cd pd ->
     cmp_universe_instance (eq_universe Σ ) uu uu' ->
-    conv_ctx_inst (fun Δ t v B => convSpec0 typing Σ Δ  t v B)
+    conv_ctx_inst (fun Δ t v B => Σ ⨾ Δ ⊢ t ≡ v : B)
       Γ pars pars'
-      (List.rev (subst_instance uu (md.(ind_params) : context))) ->
+      (List.rev (md.(ind_params) : context)@[uu]) ->
     eq_sort Σ  sr sr' ->
     @ComparisonCompleteAt cf gc Σ Γ (tProj pr uu pars sr x)
       (tProj pr uu' pars' sr' x) T.
@@ -5297,8 +5297,8 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (h
     The application results have a relevant type sort, including when the
     arguments themselves are proofs. *)
 Lemma comparison_complete_observe {Γ t u A B r n m nA nB s s'} :
-  convSpec0 typing Σ Γ  A B (tSort r) ->
-  convSpec0 typing Σ Γ  t u A ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort r ->
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m B nB s' ->
   normal_form_eqb Σ n m = true.
 Proof.
@@ -5457,7 +5457,7 @@ Proof.
 Qed.
 
 Lemma type_comparison_complete_of_conversion {Γ A B r} :
-  convSpec0 typing Σ Γ  A B (tSort r) ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort r ->
   @TypeComparisonCompleteAt cf gc Σ Γ A B.
 Proof.
   intro hc. destruct (conv_typing wfΣ Γ  A B _ hc) as [hA hB].

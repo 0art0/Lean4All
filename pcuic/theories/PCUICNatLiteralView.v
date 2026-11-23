@@ -15,8 +15,8 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}.
 
 Lemma literal_self_argument Γ key A (view : literal_self_view key A) :
- forall T t, typing Σ Γ A T ->
- typing Σ Γ t (tInd (mkInd key 0) [] []) -> typing Σ Γ t A.
+ forall T t, Σ ⨾ Γ ⊢ A : T ->
+ Σ ⨾ Γ ⊢ t : tInd (mkInd key 0) [] [] -> Σ ⨾ Γ ⊢ t : A.
 Proof.
  induction view as [|s s' A view ih];intros T t sorted typed;[exact typed|].
  destruct (inversion_tUp sorted) as [inner [target ordered]].
@@ -24,8 +24,8 @@ Proof.
 Qed.
 
 Lemma literal_self_argument_back Γ key A (view : literal_self_view key A) :
- forall T t, typing Σ Γ A T -> typing Σ Γ t A ->
- typing Σ Γ t (tInd (mkInd key 0) [] []).
+ forall T t, Σ ⨾ Γ ⊢ A : T -> Σ ⨾ Γ ⊢ t : A ->
+ Σ ⨾ Γ ⊢ t : tInd (mkInd key 0) [] [].
 Proof.
  induction view as [|s s' A view ih];intros T t sorted typed;[exact typed|].
  destruct (inversion_tUp sorted) as [inner [target ordered]].

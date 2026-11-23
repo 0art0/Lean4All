@@ -61,8 +61,8 @@ Qed.
 
 Lemma weakening_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
   wf_local Σ (Γ ,,, Γ'') ->
-  Σ ;;; Γ ,,, Γ' |- t : T ->
-  Σ ;;; Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ' |- lift #|Γ''| #|Γ'| t : lift #|Γ''| #|Γ'| T.
+  Σ ⨾ Γ ,,, Γ' ⊢ t : T ->
+  Σ ⨾ Γ ,,, Γ'' ,,, lift_context #|Γ''| 0 Γ' ⊢ lift #|Γ''| #|Γ'| t : lift #|Γ''| #|Γ'| T.
 Proof.
   intros wfext Ht.
   rw !lift_rename.
@@ -75,8 +75,8 @@ Qed.
 
 Lemma weakening_rename_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Γ' Γ''} {t T} :
   wf_local Σ (Γ ,,, Γ'') ->
-  Σ ;;; Γ ,,, Γ' |- t : T ->
-  Σ ;;; Γ ,,, Γ'' ,,, rename_context (lift_renaming #|Γ''| 0) Γ' |-
+  Σ ⨾ Γ ,,, Γ' ⊢ t : T ->
+  Σ ⨾ Γ ,,, Γ'' ,,, rename_context (lift_renaming #|Γ''| 0) Γ' ⊢
     rename (lift_renaming #|Γ''| #|Γ'|) t :
     rename (lift_renaming #|Γ''| #|Γ'|) T.
 Proof.
@@ -87,8 +87,8 @@ Qed.
 
 Lemma weakening {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ Γ' (t : term) T :
   wf Σ.1 -> wf_local Σ (Γ ,,, Γ') ->
-  Σ ;;; Γ |- t : T ->
-  Σ ;;; Γ ,,, Γ' |- lift0 #|Γ'| t : lift0 #|Γ'| T.
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ,,, Γ' ⊢ lift0 #|Γ'| t : lift0 #|Γ'| T.
 Proof.
   intros HΣ HΓΓ' H.
   eapply (weakening_typing (Γ' := [])); eauto.
@@ -99,15 +99,15 @@ Lemma weakening_length {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuar
   wf Σ.1 ->
   n = #|Γ'| ->
   wf_local Σ (Γ ,,, Γ') ->
-  Σ ;;; Γ |- t : T ->
-  Σ ;;; Γ ,,, Γ' |- (lift0 n) t : (lift0 n) T.
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ,,, Γ' ⊢ (lift0 n) t : (lift0 n) T.
 Proof. intros wfΣ ->; now apply weakening. Qed.
 
 Lemma weakening_gen : forall (cf : checker_flags) (gc : GuardChecker) (gcc : PCUICGuardSpecification.GuardCheckerCorrect) (Σ : global_env_ext)
   (Γ Γ' : context) (t T : term) n, n = #|Γ'| ->
   wf Σ ->
   wf_local Σ (Γ ,,, Γ') ->
-  Σ ;;; Γ |- t : T -> Σ ;;; Γ ,,, Γ' |- (lift0 n) t : (lift0 n) T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ,,, Γ' ⊢ (lift0 n) t : (lift0 n) T.
 Proof.
   intros; subst n; now apply weakening.
 Qed.
@@ -126,8 +126,8 @@ Qed.
 
 Lemma weaken_ctx {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} Δ :
   wf_local Σ Δ ->
-  Σ ;;; Γ |- t : T ->
-  Σ ;;; Δ ,,, Γ |- t : T.
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Δ ,,, Γ ⊢ t : T.
 Proof.
   intros wfΔ ty.
   epose proof (weakening_typing (Σ := Σ) (Γ := []) (Γ' := Γ) (Γ'' := Δ)) as X.
@@ -143,10 +143,10 @@ Qed.
     Δ is arbitrary here, it does not have to be the weakening of some other
     context.  [PCUICSubslet.subslet_well_subst] is exactly what this unblocks. *)
 Lemma shift_typing {cf} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T n Δ} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   wf_local Σ (Γ ,,, Δ) ->
   n = #|Δ| ->
-  Σ ;;; Γ ,,, Δ |- t.[↑^n] : T.[↑^n].
+  Σ ⨾ Γ ,,, Δ ⊢ t.[↑^n] : T.[↑^n].
 Proof.
   intros ht hΔ ->.
   eapply meta_conv_all. 3-4:now rw -rename_inst -lift0_rename.

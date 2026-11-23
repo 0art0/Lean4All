@@ -26,7 +26,7 @@ Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker}.
 
 Lemma ncf_self_sorted Γ : wf_local ncf_env Γ ->
- typing ncf_env Γ nr_Nat (tSort Sort.type1).
+ ncf_env ⨾ Γ ⊢ nr_Nat : tSort Sort.type1.
 Proof.
  intro local. change (typing ncf_env Γ (tInd (mkInd nr_nat 0) [] []) (tSort Sort.type1)).
  replace Sort.type1 with (subst_instance [] ncf_body.(ind_sort)) by
@@ -39,7 +39,7 @@ Proof.
 Qed.
 
 Example lifted_recursive_field_sorted :
- typing ncf_env [] ncf_field (tSort Sort.type1).
+ ncf_env ⨾ [] ⊢ ncf_field : tSort Sort.type1.
 Proof.
  unfold ncf_field. apply type_Up.
  - apply type_Up.
@@ -62,15 +62,15 @@ Example lifted_recursive_context_wellformed : wf_local ncf_env [ncf_arg].
 Proof. apply localenv_cons_abs;[constructor|exact ncf_field_domain]. Qed.
 
 Example lifted_constructor_type_sorted :
- typing ncf_env [] ncf_succ.(cstr_type)
-  (tSort (Sort.sort_of_product Sort.type1 Sort.type1)).
+ ncf_env ⨾ [] ⊢ ncf_succ.(cstr_type) :
+  tSort (Sort.sort_of_product Sort.type1 Sort.type1).
 Proof.
  apply type_Prod.
  - exact ncf_field_domain.
  - apply ncf_self_sorted. exact lifted_recursive_context_wellformed.
 Qed.
 
-Lemma ncf_zero_typed : typing ncf_env [] (tConstruct (mkInd nr_nat 0) 0 [] []) nr_Nat.
+Lemma ncf_zero_typed : ncf_env ⨾ [] ⊢ tConstruct (mkInd nr_nat 0) 0 [] [] : nr_Nat.
 Proof.
  eapply type_Construct with (mdecl:=ncf_decl) (idecl:=ncf_body) (cdecl:=nr_zero).
  - constructor.
@@ -80,7 +80,7 @@ Proof.
 Qed.
 
 Example zero_fills_lifted_recursive_field :
- typing ncf_env [] (tConstruct (mkInd nr_nat 0) 0 [] []) ncf_field.
+ ncf_env ⨾ [] ⊢ tConstruct (mkInd nr_nat 0) 0 [] [] : ncf_field.
 Proof.
  unfold ncf_field. apply type_Raise.
  - apply type_Raise.
@@ -97,8 +97,8 @@ Proof.
 Qed.
 
 Example lifted_successor_constructor_typed :
- typing ncf_env []
-  (tConstruct (mkInd nr_nat 0) 1 [] [tConstruct (mkInd nr_nat 0) 0 [] []]) nr_Nat.
+ ncf_env ⨾ [] ⊢
+  tConstruct (mkInd nr_nat 0) 1 [] [tConstruct (mkInd nr_nat 0) 0 [] []] : nr_Nat.
 Proof.
  eapply type_Construct with (mdecl:=ncf_decl) (idecl:=ncf_body) (cdecl:=ncf_succ).
  - constructor.
@@ -113,7 +113,7 @@ Qed.
     Unlike a boolean shape check, inversion rules out every typing derivation,
     in every environment and at every purported type. *)
 Example arity_disguised_recursive_field_untypable Σ Γ X :
- typing Σ Γ (tUpA nr_Nat Sort.type1 nr_Nat) X -> False.
+ Σ ⨾ Γ ⊢ tUpA nr_Nat Sort.type1 nr_Nat : X -> False.
 Proof.
  intro typed.
  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)

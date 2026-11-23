@@ -79,8 +79,8 @@ Record conv_subst (Γ Γ' : context) (σ σ' : nat -> term) (Δ Δ' : context) :
   cs_wf : wf_local Σ Δ ;
   cs_wf' : wf_local Σ Δ' ;
   cs_srcwf : wf_local Σ Γ' ;
-  cs_left : Σ ;;; Δ ⊢s σ : Γ ;
-  cs_right : Σ ;;; Δ' ⊢s σ' : Γ' ;
+  cs_left : Σ ⨾ Δ ⊢s σ : Γ ;
+  cs_right : Σ ⨾ Δ' ⊢s σ' : Γ' ;
   cs_cc : conv_ctx Σ Δ Δ' ;
   cs_src : conv_ctx Σ Γ' Γ ;
   cs_conv : forall x decl, nth_error Γ x = Some decl ->
@@ -109,8 +109,8 @@ Abbreviation sc_conj :=
 (** A plain typing gives the conjoined predicate PCUICInstTyp's transports
     ask for, since its second component is [type_inst] itself. *)
 Lemma inst_conj_of {Γ t T} :
-  Σ ;;; Γ |- t : T ->
-  ((Σ ;;; Γ |- t : T) × PCUICInstTyp.inst_typing_pred (Σ := Σ) Γ t T)%type.
+  Σ ⨾ Γ ⊢ t : T ->
+  ((Σ ⨾ Γ ⊢ t : T) × PCUICInstTyp.inst_typing_pred (Σ := Σ) Γ t T)%type.
 Proof using wfΣ gc gcc positivity_stable.
   intro ht. split; [exact ht|].
   intros Δ σ hΔ hσ. exact (type_inst (wfΣ := wfΣ) hΔ hσ ht).
@@ -120,7 +120,7 @@ Qed.
     [Δ'] by ordinary substitution and moved by the context relation, which is
     what that relation is in the record for. *)
 Lemma cs_src_typing {Γ Γ' t T σ σ' Δ Δ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') :
-  Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- t : T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   exact (context_conversion_typing (cs_src h) (cs_srcwf h)).
 Qed.
@@ -133,7 +133,7 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma cs_prime {Γ Γ' t T Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') :
-  Σ ;;; Γ |- t : T -> Σ ;;; Δ |- t.[σ'] : T.[σ'].
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Δ ⊢ t.[σ'] : T.[σ'].
 Proof using wfΣ gc gcc positivity_stable.
   intro ht.
   exact (context_conversion_typing (cs_cc h) (cs_wf h)
@@ -141,7 +141,7 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma lt_sc_inst {Γ j Δ σ} :
-  lift_typing1 (typing Σ) Γ j -> wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
+  lift_typing1 (typing Σ) Γ j -> wf_local Σ Δ -> Σ ⨾ Δ ⊢s σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
 Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
@@ -279,7 +279,7 @@ Qed.
     related.  The conversion is the induction hypothesis at the domain; the
     typing of the primed domain at [Δ] is [cs_prime]. *)
 Lemma cs_cc_vass {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ') {na : aname} {A s} :
-  Σ ;;; Γ |- A : tSort s ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   @convSpec0 cf gc typing Σ Δ  A.[σ] A.[σ'] (tSort s) ->
   conv_ctx Σ (Δ ,, vass na s A.[σ]) (Δ' ,, vass na s A.[σ']).
 Proof using wfΣ gc gcc positivity_stable.
@@ -295,7 +295,7 @@ Qed.
 Lemma conv_subst_Up {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ')
     {na : aname} {A s} :
   lift_typing1 (typing Σ) Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A : tSort s ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   @convSpec0 cf gc typing Σ Δ  A.[σ] A.[σ'] (tSort s) ->
   conv_subst (Γ ,, vass na s A) (Γ' ,, vass na s A) (⇑ σ) (⇑ σ')
     (Δ ,, vass na s A.[σ]) (Δ' ,, vass na s A.[σ']).
@@ -328,8 +328,8 @@ Qed.
 Lemma conv_subst_Up' {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ')
     {na : aname} {b B s} :
   lift_typing1 (typing Σ) Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
-  Σ ;;; Γ |- B : tSort s ->
-  Σ ;;; Γ |- b : B ->
+  Σ ⨾ Γ ⊢ B : tSort s ->
+  Σ ⨾ Γ ⊢ b : B ->
   @convSpec0 cf gc typing Σ Δ  B.[σ] B.[σ'] (tSort s) ->
   @convSpec0 cf gc typing Σ Δ  b.[σ] b.[σ'] B.[σ] ->
   conv_subst (Γ ,, vdef na s b B) (Γ' ,, vdef na s b B) (⇑ σ) (⇑ σ')
@@ -497,7 +497,7 @@ Ltac subst_fix_congr rule guard_inst guard_cc wf_inst :=
     | reflexivity ] ].
 
 Lemma typing_subst_congr_all :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> sc_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> sc_pred Γ t A)
   × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> sc_conv_pred Γ  t u A).
 Proof using All.
   apply (typing_convSpec0_ind Σ sc_pred sc_conv_pred).
@@ -1044,7 +1044,7 @@ Qed.
     This is the multi-hole generalisation of (G4) [conv_subst0], which is the
     one-hole case, and it is what [branch_spine_subst_stmt] waits on. *)
 Theorem typing_subst_congr {Γ t A} :
-  Σ ;;; Γ |- t : A ->
+  Σ ⨾ Γ ⊢ t : A ->
   forall Γ' Δ Δ' σ σ', conv_subst Γ Γ' σ σ' Δ Δ' ->
     @convSpec0 cf gc typing Σ Δ  t.[σ] t.[σ'] A.[σ].
 Proof using All.
@@ -1065,14 +1065,14 @@ Inductive conv_subslet (Γ : context) : list term -> list term -> context -> Typ
 | conv_subslet_nil : conv_subslet Γ [] [] []
 | conv_subslet_ass Δ s s' (na : aname) sT T a a' :
     conv_subslet Γ s s' Δ ->
-    Σ ;;; Γ |- a : subst0 s T ->
-    Σ ;;; Γ |- a' : subst0 s' T ->
+    Σ ⨾ Γ ⊢ a : subst0 s T ->
+    Σ ⨾ Γ ⊢ a' : subst0 s' T ->
     @convSpec0 cf gc typing Σ Γ  a a' (subst0 s T) ->
     conv_subslet Γ (a :: s) (a' :: s') (Δ ,, vass na sT T)
 | conv_subslet_def Δ s s' (na : aname) sT T b :
     conv_subslet Γ s s' Δ ->
-    Σ ;;; Γ |- subst0 s b : subst0 s T ->
-    Σ ;;; Γ |- subst0 s' b : subst0 s' T ->
+    Σ ⨾ Γ ⊢ subst0 s b : subst0 s T ->
+    Σ ⨾ Γ ⊢ subst0 s' b : subst0 s' T ->
     @convSpec0 cf gc typing Σ Γ  (subst0 s b) (subst0 s' b) (subst0 s T) ->
     conv_subslet Γ (subst0 s b :: s) (subst0 s' b :: s') (Δ ,, vdef na sT b T).
 Derive Signature for conv_subslet.
@@ -1193,8 +1193,8 @@ Qed.
     it carries the typing of BOTH sides, because the transport retypes the
     entries in both directions and [type_Conv] wants the two at one sort. *)
 Definition conv_typed2 (Γ' : context)  (t u A : term) : Type :=
-  ((@convSpec0 cf gc typing Σ Γ'  t u A) × (Σ ;;; Γ' |- t : A))
-  × (Σ ;;; Γ' |- u : A).
+  ((@convSpec0 cf gc typing Σ Γ'  t u A) × (Σ ⨾ Γ' ⊢ t : A))
+  × (Σ ⨾ Γ' ⊢ u : A).
 
 Definition conv_ctx_rel (Γ : context) (Ξ0 Ξ1 : context) : Type :=
   (* This file's own relation keeps a declaration's sort FIXED: the two
@@ -1210,7 +1210,7 @@ Lemma conv_subslet_ass_inv {Γ ss ss' Ξ} {na : aname} {sT T} :
   conv_subslet Γ ss ss' (Ξ ,, vass na sT T) ->
   ∑ a a' s0 s0', (ss = a :: s0) × (ss' = a' :: s0')
     × conv_subslet Γ s0 s0' Ξ
-    × (Σ ;;; Γ |- a : subst0 s0 T) × (Σ ;;; Γ |- a' : subst0 s0' T)
+    × (Σ ⨾ Γ ⊢ a : subst0 s0 T) × (Σ ⨾ Γ ⊢ a' : subst0 s0' T)
     × (@convSpec0 cf gc typing Σ Γ  a a' (subst0 s0 T)).
 Proof using Type.
   intro h. depelim h. eexists _, _, _, _.
@@ -1264,7 +1264,7 @@ Qed.
     parameters all want. *)
 Theorem typing_subst_congr_list {Γ Δ s s' u A} :
   wf_local Σ Γ -> conv_subslet Γ s s' Δ ->
-  Σ ;;; Γ ,,, Δ |- u : A ->
+  Σ ⨾ Γ ,,, Δ ⊢ u : A ->
   @convSpec0 cf gc typing Σ Γ  (subst0 s u) (subst0 s' u) (subst0 s A).
 Proof using All.
   intros wfΓ h hu.
@@ -1279,9 +1279,9 @@ Qed.
     need [wf_sort] of the codomain's sort, which [type_Sort] would have asked
     for and which only [PCUICWfUniverses.v] supplies. *)
 Corollary conv_subst0 {Γ} {na : aname} {A B sA s u u'} :
-  Σ ;;; Γ ,, vass na sA A |- B : tSort s ->
-  Σ ;;; Γ |- u : A ->
-  Σ ;;; Γ |- u' : A ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort s ->
+  Σ ⨾ Γ ⊢ u : A ->
+  Σ ⨾ Γ ⊢ u' : A ->
   @convSpec0 cf gc typing Σ Γ  u u' A ->
   @convSpec0 cf gc typing Σ Γ  (B {0 := u}) (B {0 := u'}) (tSort s).
 Proof using All.
@@ -1323,14 +1323,14 @@ Inductive conv_subslet2 (Γ : context)
 | conv_subslet2_nil : conv_subslet2 Γ [] [] [] []
 | conv_subslet2_ass Δ Δ' s s' (na na' : aname) sT sT' T T' a a' :
     conv_subslet2 Γ s s' Δ Δ' ->
-    Σ ;;; Γ |- a : subst0 s T ->
-    Σ ;;; Γ |- a' : subst0 s' T' ->
+    Σ ⨾ Γ ⊢ a : subst0 s T ->
+    Σ ⨾ Γ ⊢ a' : subst0 s' T' ->
     @convSpec0 cf gc typing Σ Γ  a a' (subst0 s T) ->
     conv_subslet2 Γ (a :: s) (a' :: s') (Δ ,, vass na sT T) (Δ' ,, vass na' sT' T')
 | conv_subslet2_def Δ Δ' s s' (na na' : aname) sT sT' T T' b b' :
     conv_subslet2 Γ s s' Δ Δ' ->
-    Σ ;;; Γ |- subst0 s b : subst0 s T ->
-    Σ ;;; Γ |- subst0 s' b' : subst0 s' T' ->
+    Σ ⨾ Γ ⊢ subst0 s b : subst0 s T ->
+    Σ ⨾ Γ ⊢ subst0 s' b' : subst0 s' T' ->
     @convSpec0 cf gc typing Σ Γ  (subst0 s b) (subst0 s' b') (subst0 s T) ->
     conv_subslet2 Γ (subst0 s b :: s) (subst0 s' b' :: s')
       (Δ ,, vdef na sT b T) (Δ' ,, vdef na' sT' b' T').
@@ -1405,7 +1405,7 @@ Theorem typing_subst_congr_list2 {Γ Δ Δ' s s' u A} :
   wf_local Σ Γ -> wf_local Σ (Γ ,,, Δ') ->
   conv_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ) ->
   conv_subslet2 Γ s s' Δ Δ' ->
-  Σ ;;; Γ ,,, Δ |- u : A ->
+  Σ ⨾ Γ ,,, Δ ⊢ u : A ->
   @convSpec0 cf gc typing Σ Γ  (subst0 s u) (subst0 s' u) (subst0 s A).
 Proof using All.
   intros wfΓ wfΔ' hcc h hu.
@@ -1434,12 +1434,12 @@ Qed.
 
 Lemma subslet_ass_inv {Γ ss Ξ} {na : aname} {sT T a} :
   subslet Σ Γ (a :: ss) (Ξ ,, vass na sT T) ->
-  subslet Σ Γ ss Ξ × (Σ ;;; Γ |- a : subst0 ss T).
+  subslet Σ Γ ss Ξ × (Σ ⨾ Γ ⊢ a : subst0 ss T).
 Proof using Type. intro h. depelim h. now split. Qed.
 
 Lemma subslet_def_inv {Γ ss Ξ} {na : aname} {sT b T x} :
   subslet Σ Γ (x :: ss) (Ξ ,, vdef na sT b T) ->
-  subslet Σ Γ ss Ξ × (Σ ;;; Γ |- subst0 ss b : subst0 ss T).
+  subslet Σ Γ ss Ξ × (Σ ⨾ Γ ⊢ subst0 ss b : subst0 ss T).
 Proof using Type. intro h. depelim h. now split. Qed.
 
 (** Two convertible contexts instantiated by the SAME arguments give two
@@ -1530,8 +1530,8 @@ Lemma conv_subst_Up2 {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ'
   eq_binder_annot na na' ->
   lift_typing1 (typing Σ) Γ (j_vass_s na A s) ->
   lift_typing1 (typing Σ) Γ (j_vass_s na' A' s) ->
-  Σ ;;; Γ |- A : tSort s ->
-  Σ ;;; Γ |- A' : tSort s ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
+  Σ ⨾ Γ ⊢ A' : tSort s ->
   @convSpec0 cf gc typing Σ Γ  A A' (tSort s) ->
   @convSpec0 cf gc typing Σ Δ  A.[σ] A'.[σ'] (tSort s) ->
   conv_subst (Γ ,, vass na s A) (Γ' ,, vass na' s A') (⇑ σ) (⇑ σ')
@@ -1568,8 +1568,8 @@ Lemma conv_subst_Up2' {Γ Γ' Δ Δ' σ σ'} (h : conv_subst Γ Γ' σ σ' Δ Δ
   eq_binder_annot na na' ->
   lift_typing1 (typing Σ) Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
   lift_typing1 (typing Σ) Γ (Judge (Some b') B' (Some s) (Some na'.(binder_relevance))) ->
-  Σ ;;; Γ |- B : tSort s ->
-  Σ ;;; Γ |- B' : tSort s ->
+  Σ ⨾ Γ ⊢ B : tSort s ->
+  Σ ⨾ Γ ⊢ B' : tSort s ->
   @convSpec0 cf gc typing Σ Γ  B B' (tSort s) ->
   @convSpec0 cf gc typing Σ Γ  b b' B ->
   @convSpec0 cf gc typing Σ Δ  B.[σ] B'.[σ'] (tSort s) ->

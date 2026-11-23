@@ -50,7 +50,7 @@ Example literal_variable_rejected : literal_readback nr_nat (tRel 0) = None.
 Proof. reflexivity. Qed.
 
 Lemma literal_fixture_typing {cf : checker_flags} {gc : GuardChecker} n :
- typing (nr_after_nat,Monomorphic_ctx) [] (literal_nat_expansion nr_nat n) nr_Nat.
+ (nr_after_nat,Monomorphic_ctx) ⨾ [] ⊢ literal_nat_expansion nr_nat n : nr_Nat.
 Proof.
  induction n.
  - eapply (literal_nat_zero_typing _ _ _ nt_view);[constructor|reflexivity].
@@ -66,5 +66,5 @@ Proof.
      apply ctx_inst_ass;[exact IHn|constructor].
 Qed.
 Example literal_three_has_nat_type {cf : checker_flags} {gc : GuardChecker} :
- typing (nr_after_nat,Monomorphic_ctx) [] (literal_denotation nr_nat (NatLit.of_N 3)) nr_Nat.
+ (nr_after_nat,Monomorphic_ctx) ⨾ [] ⊢ literal_denotation nr_nat (NatLit.of_N 3) : nr_Nat.
 Proof. apply literal_fixture_typing. Qed.

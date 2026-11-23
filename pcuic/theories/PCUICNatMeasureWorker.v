@@ -50,7 +50,7 @@ Qed.
 Lemma arithmetic_measure_variable Γ index :
  wf_local Σ Γ ->
  nth_error Γ index = Some (vass arithmetic_binder Sort.type1 (literal_nat_type key)) ->
- typing Σ Γ (tRel index) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ tRel index : literal_nat_type key.
 Proof.
  intros local lookup.
  change (typing Σ Γ (tRel index)
@@ -59,7 +59,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_bound_sorted :
- typing Σ (arithmetic_measure_context key) (arithmetic_measure_bound key bound) (tSort sSProp).
+ Σ ⨾ arithmetic_measure_context key ⊢ arithmetic_measure_bound key bound : tSort sSProp.
 Proof.
  unfold arithmetic_measure_bound.
  eapply (arithmetic_predicate_call_typing view found sprop_valid);
@@ -74,7 +74,7 @@ Lemma arithmetic_measure_worker_context_wf :
 Proof. apply arithmetic_proof_context. exact arithmetic_measure_bound_sorted. Qed.
 
 Lemma arithmetic_measure_worker_signature_sorted :
- typing Σ [] (arithmetic_measure_worker_signature key bound) (tSort Sort.type1).
+ Σ ⨾ [] ⊢ arithmetic_measure_worker_signature key bound : tSort Sort.type1.
 Proof.
  pose proof arithmetic_measure_worker_context_wf as local.
  pose proof (literal_rule_type_typing _ key md view local found) as result.
@@ -101,8 +101,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_prefix_arguments Γ fuel m n :
- wf_local Σ Γ -> typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ m (literal_nat_type key) -> typing Σ Γ n (literal_nat_type key) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m : literal_nat_type key -> Σ ⨾ Γ ⊢ n : literal_nat_type key ->
  subslet Σ Γ [n;m;fuel] (arithmetic_measure_context key).
 Proof.
  intros local tf tm tn.
@@ -110,9 +110,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_arguments Γ fuel m n proof :
- wf_local Σ Γ -> typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ m (literal_nat_type key) -> typing Σ Γ n (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound m fuel) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m : literal_nat_type key -> Σ ⨾ Γ ⊢ n : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound m fuel ->
  subslet Σ Γ [proof;n;m;fuel] (arithmetic_measure_worker_context key bound).
 Proof.
  intros local tf tm tn tp.
@@ -124,9 +124,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_application_typing Γ function arguments :
- wf_local Σ Γ -> typing Σ [] function (arithmetic_measure_worker_signature key bound) ->
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ function : arithmetic_measure_worker_signature key bound ->
  subslet Σ Γ (List.rev arguments) (arithmetic_measure_worker_context key bound) ->
- typing Σ Γ (arithmetic_measure_worker_application key bound function arguments) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_measure_worker_application key bound function arguments : literal_nat_type key.
 Proof.
  intros local typed substituted.
  assert (walk : ctx_inst (typing Σ) Γ arguments (List.rev (arithmetic_measure_worker_context key bound))).
@@ -146,10 +146,10 @@ Qed.
 (** Certified data conversions transport the same bound proof. *)
 Lemma arithmetic_measure_data_arguments Γ fuel fuel' m m' n n' proof :
  wf_local Σ Γ ->
- convSpec0 typing Σ Γ fuel fuel' (literal_nat_type key) ->
- convSpec0 typing Σ Γ m m' (literal_nat_type key) ->
- convSpec0 typing Σ Γ n n' (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound m fuel) ->
+ Σ ⨾ Γ ⊢ fuel ≡ fuel' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m ≡ m' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ n ≡ n' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound m fuel ->
  conv_subslet (Σ := Σ) Γ [proof;n;m;fuel] [proof;n';m';fuel']
   (arithmetic_measure_worker_context key bound).
 Proof.
@@ -170,10 +170,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_open_application function :
- typing Σ [] function (arithmetic_measure_worker_signature key bound) ->
- typing Σ (arithmetic_measure_worker_context key bound)
-  (arithmetic_measure_worker_application key bound function [tRel 3;tRel 2;tRel 1;tRel 0])
-  (literal_nat_type key).
+ Σ ⨾ [] ⊢ function : arithmetic_measure_worker_signature key bound ->
+ Σ ⨾ arithmetic_measure_worker_context key bound ⊢
+  arithmetic_measure_worker_application key bound function [tRel 3;tRel 2;tRel 1;tRel 0] :
+  literal_nat_type key.
 Proof.
  intros typed. pose proof arithmetic_measure_worker_context_wf as local.
  pose proof (ctx_inst_closed_self (wfΣ := wfΣ) (Γ := [])
@@ -187,8 +187,8 @@ Qed.
 
 
 Lemma arithmetic_measure_bounded_context_wf input upper :
- typing Σ (arithmetic_measure_context key) input (literal_nat_type key) ->
- typing Σ (arithmetic_measure_context key) upper (literal_nat_type key) ->
+ Σ ⨾ arithmetic_measure_context key ⊢ input : literal_nat_type key ->
+ Σ ⨾ arithmetic_measure_context key ⊢ upper : literal_nat_type key ->
  wf_local Σ (arithmetic_measure_bounded_context key bound input upper).
 Proof.
  intros ti tu. apply arithmetic_proof_context.
@@ -198,10 +198,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_bounded_arguments Γ input upper fuel m n proof :
- wf_local Σ Γ -> typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ m (literal_nat_type key) -> typing Σ Γ n (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound
-  (subst0 [n;m;fuel] input) (subst0 [n;m;fuel] upper)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m : literal_nat_type key -> Σ ⨾ Γ ⊢ n : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
+  (subst0 [n;m;fuel] input) (subst0 [n;m;fuel] upper) ->
  subslet Σ Γ [proof;n;m;fuel] (arithmetic_measure_bounded_context key bound input upper).
 Proof.
  intros local tf tm tn typed.
@@ -211,10 +211,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_bound_conversion Γ a a' b b' :
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- convSpec0 typing Σ Γ (arithmetic_predicate_call key bound a b)
-  (arithmetic_predicate_call key bound a' b') (tSort sSProp).
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_predicate_call key bound a b ≡
+  arithmetic_predicate_call key bound a' b' : tSort sSProp.
 Proof.
  intros first second.
  pose proof (typing_wf_local (conv_typing wfΣ _ _ _ _ first).1) as local.
@@ -229,10 +229,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_bound_transport Γ a a' b b' proof :
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound a b) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound a' b').
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound a b ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound a' b'.
 Proof.
  intros first second typed.
  pose proof (arithmetic_measure_bound_conversion Γ a a' b b' first second) as codes.

@@ -110,7 +110,7 @@ Lemma lt_ui {Γ j u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   lift_typing0 (typing (Σ.1, univs) Γ@[u])
     (Judge (option_map (subst_instance u) j.(j_term))
-           (subst_instance u j.(j_typ))
+           j.(j_typ)@[u]
            (option_map (subst_instance_sort u) j.(j_univ))
            j.(j_rel)).
 Proof using All.
@@ -148,7 +148,7 @@ Qed.
     congruences ask for the RIGHT node's sorts to be. *)
 Lemma wfsort_ui {Γ ty s u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  Σ ;;; Γ |- ty : tSort s -> wf_sort (Σ.1, univs) s@[u].
+  Σ ⨾ Γ ⊢ ty : tSort s -> wf_sort (Σ.1, univs) s@[u].
 Proof using All.
   intros cu h. eapply (wf_sort_subst_instance Σ); [exact wfΣ1| |exact cu].
   eapply typing_wf_sort; [exact wfΣ1|exact h].
@@ -565,7 +565,7 @@ Ltac uic_fix rule guard_ui wf_ui :=
   | exact (mfix_uic cu cu' hcmp wfΓ hmfixt hmfixb) ].
 
 Lemma uic_all :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> uic_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> uic_pred Γ t A)
   × (forall Γ  t v A,
        @convSpec0 cf gc typing Σ Γ  t v A -> uic_conv_pred Γ  t v A).
 Proof using All.
@@ -998,7 +998,7 @@ Theorem typing_univ_instance_congr {Γ t A u u' univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u' ->
   cmp_universe_instance
     (eq_universe (global_ext_constraints (Σ.1, univs)) ) u u' ->
-  Σ ;;; Γ |- t : A ->
+  Σ ⨾ Γ ⊢ t : A ->
   @convSpec0 cf gc typing (Σ.1, univs) Γ@[u]  t@[u] t@[u'] A@[u].
 Proof using All.
   intros cu cu' hcmp h. exact (fst uic_all _ _ _ h _ _ _ cu cu' hcmp).
@@ -1015,7 +1015,7 @@ Lemma typing_univ_instance_congr_decl {cf : checker_flags} {gc : GuardChecker} {
   (Σ : global_env_ext) Γ t A c decl u u' :
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Γ |- t : A ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Γ ⊢ t : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
   cmp_universe_instance (eq_universe Σ ) u u' ->
@@ -1053,7 +1053,7 @@ Qed.
 
 Theorem subst_instance_conv_decl {Γ Δ ss X A c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : A ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->
@@ -1080,10 +1080,10 @@ Qed.
 
 Lemma conv_boundary_decl_typing {Γ Δ t T c decl u} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- t : T ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ t : T ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   wf_local Σ Γ ->
-  Σ ;;; Γ ,,, Δ@[u] |- t@[u] : T@[u].
+  Σ ⨾ Γ ,,, Δ@[u] ⊢ t@[u] : T@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros look ht cu wfΓ.
   exact (weaken_ctx (Γ := Δ@[u]) Γ wfΓ
@@ -1092,7 +1092,7 @@ Qed.
 
 Lemma wfsort_decl {Δ ty sd c decl u} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   wf_sort Σ sd@[u].
 Proof using wfΣ gc gcc positivity_stable.
@@ -1113,7 +1113,7 @@ Lemma lt_ui_decl {Γ Δ j c decl u} :
   lift_typing1 (typing (Σ.1, universes_decl_of_decl decl)) Δ j ->
   lift_typing0 (typing Σ (Γ ,,, Δ@[u]))
     (Judge (option_map (subst_instance u) j.(j_term))
-           (subst_instance u j.(j_typ))
+           j.(j_typ)@[u]
            (option_map (subst_instance_sort u) j.(j_univ))
            j.(j_rel)).
 Proof using wfΣ gc gcc positivity_stable.
@@ -1132,7 +1132,7 @@ Qed.
     substitutes. *)
 Lemma instance_conv_decl_ctx {Γ Δ X A c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : A ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->
@@ -1221,12 +1221,12 @@ Qed.
     telescope before it substitutes. *)
 Lemma decl_type_at_left {Γ Δ ty sd c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
-  Σ ;;; Γ ,,, Δ@[u] |- ty@[v] : tSort sd@[u].
+  Σ ⨾ Γ ,,, Δ@[u] ⊢ ty@[v] : tSort sd@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros look hty cu cv hcmp wfΓ.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
@@ -1242,13 +1242,13 @@ Qed.
 
 Lemma decl_term_at_left {Γ Δ b ty sd c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- b : ty ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- ty : tSort sd ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ b : ty ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ ty : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->
   wf_local Σ Γ ->
-  Σ ;;; Γ ,,, Δ@[u] |- b@[v] : ty@[u].
+  Σ ⨾ Γ ,,, Δ@[u] ⊢ b@[v] : ty@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros look hb hty cu cv hcmp wfΓ.
   destruct (ctx_instances_cc look (typing_wf_local hty) cu cv hcmp wfΓ)
@@ -1275,7 +1275,7 @@ Qed.
     [decl_type_at_left] does that by a sort move. *)
 Theorem subst_instance_conv_decl2 {Γ Δ ss ss' X sd c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Δ |- X : tSort sd ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Δ ⊢ X : tSort sd ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->
@@ -1298,7 +1298,7 @@ Qed.
 (** With no substitution at all: the shape [normal_instance_conv] had. *)
 Corollary instance_conv_decl {Γ X A c decl u v} :
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; [] |- X : A ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ [] ⊢ X : A ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) v ->
   cmp_universe_instance (eq_universe Σ ) u v ->

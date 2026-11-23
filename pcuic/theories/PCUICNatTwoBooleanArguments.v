@@ -30,7 +30,7 @@ Proof.
  exact (arithmetic_boolean_argument_domain bview bfound _ local).
 Qed.
 Lemma arithmetic_nat_two_boolean_type_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_nat_two_boolean_type key boolean) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_nat_two_boolean_type key boolean : tSort Sort.type1.
 Proof.
  intro local.
  pose proof (literal_rule_type_typing _ key md view arithmetic_nat_two_boolean_context_wf found) as result.
@@ -45,17 +45,17 @@ Proof.
  rewrite sorts in sorted. exact (weaken_ctx (wfΣ := wfΣ) Γ local sorted).
 Qed.
 Lemma arithmetic_nat_two_boolean_arguments Γ n b c : wf_local Σ Γ ->
- typing Σ Γ n (literal_nat_type key) -> typing Σ Γ b (literal_nat_type boolean) ->
- typing Σ Γ c (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ n : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ c : literal_nat_type boolean ->
  subslet Σ Γ [c;b;n] (arithmetic_nat_two_boolean_context key boolean).
 Proof.
  intros local tn tb tc. constructor;[|exact tc].
  constructor;[|exact tb]. constructor;[constructor|exact tn].
 Qed.
 Lemma arithmetic_nat_two_boolean_arguments_conversion Γ n n' b b' c c' : wf_local Σ Γ ->
- convSpec0 typing Σ Γ n n' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type boolean) ->
- convSpec0 typing Σ Γ c c' (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ n ≡ n' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ c ≡ c' : literal_nat_type boolean ->
  conv_subslet (Σ := Σ) Γ [c;b;n] [c';b';n'] (arithmetic_nat_two_boolean_context key boolean).
 Proof.
  intros local numeric first second.
@@ -68,9 +68,9 @@ Proof.
  apply conv_subslet_refl;constructor.
 Qed.
 Lemma arithmetic_nat_two_boolean_call_typing Γ function n b c : wf_local Σ Γ ->
- typing Σ [] function (arithmetic_nat_two_boolean_type key boolean) ->
- typing Σ Γ n (literal_nat_type key) -> typing Σ Γ b (literal_nat_type boolean) -> typing Σ Γ c (literal_nat_type boolean) ->
- typing Σ Γ (arithmetic_nat_two_boolean_call key boolean function n b c) (literal_nat_type key).
+ Σ ⨾ [] ⊢ function : arithmetic_nat_two_boolean_type key boolean ->
+ Σ ⨾ Γ ⊢ n : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type boolean -> Σ ⨾ Γ ⊢ c : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ arithmetic_nat_two_boolean_call key boolean function n b c : literal_nat_type key.
 Proof.
  intros local typed tn tb tc. unfold arithmetic_nat_two_boolean_call.
  assert (walk : ctx_inst (typing Σ) Γ [n;b;c] (List.rev (arithmetic_nat_two_boolean_context key boolean))).
@@ -83,9 +83,9 @@ Proof.
   walk (weaken_ctx (wfΣ := wfΣ) Γ local typed) (arithmetic_nat_two_boolean_type_sorted Γ local)).
 Qed.
 Lemma arithmetic_nat_two_boolean_open_call function :
- typing Σ [] function (arithmetic_nat_two_boolean_type key boolean) ->
- typing Σ (arithmetic_nat_two_boolean_context key boolean)
-  (arithmetic_nat_two_boolean_call key boolean function (tRel 2) (tRel 1) (tRel 0)) (literal_nat_type key).
+ Σ ⨾ [] ⊢ function : arithmetic_nat_two_boolean_type key boolean ->
+ Σ ⨾ arithmetic_nat_two_boolean_context key boolean ⊢
+  arithmetic_nat_two_boolean_call key boolean function (tRel 2) (tRel 1) (tRel 0) : literal_nat_type key.
 Proof.
  intro typed. apply arithmetic_nat_two_boolean_call_typing;[exact arithmetic_nat_two_boolean_context_wf|exact typed| | |].
  - exact (type_Rel Σ _ 2 (vass arithmetic_binder Sort.type1 (literal_nat_type key))

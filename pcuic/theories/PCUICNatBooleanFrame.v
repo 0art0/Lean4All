@@ -41,17 +41,17 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (sprop_valid : wf_sort Σ sSProp).
 Lemma arithmetic_closed_code_function Γ domain f :
- wf_local Σ Γ -> typing Σ [] f (arithmetic_code_function_type domain) ->
- typing Σ Γ f (arithmetic_code_function_type domain).
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ f : arithmetic_code_function_type domain ->
+ Σ ⨾ Γ ⊢ f : arithmetic_code_function_type domain.
 Proof.
  intros local typed.
  pose proof (weaken_ctx (wfΣ := wfΣ) Γ local typed) as lifted.
  cbn [app_context] in lifted. exact lifted.
 Qed.
 Lemma arithmetic_code_application Γ domain f x :
- typing Σ Γ domain (tSort Sort.type1) ->
- typing Σ Γ f (arithmetic_code_function_type domain) -> typing Σ Γ x domain ->
- typing Σ Γ (arithmetic_code_apply domain f x) (tSort sSProp).
+ Σ ⨾ Γ ⊢ domain : tSort Sort.type1 ->
+ Σ ⨾ Γ ⊢ f : arithmetic_code_function_type domain -> Σ ⨾ Γ ⊢ x : domain ->
+ Σ ⨾ Γ ⊢ arithmetic_code_apply domain f x : tSort sSProp.
 Proof.
  intros sorted function argument.
  change (typing Σ Γ (arithmetic_code_apply domain f x) ((tSort sSProp){0:=x})).
@@ -59,8 +59,8 @@ Proof.
  apply type_Sort; [constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
 Qed.
 Lemma arithmetic_code_function_sorted Γ domain :
- typing Σ Γ domain (tSort Sort.type1) ->
- typing Σ Γ (arithmetic_code_function_type domain) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ domain : tSort Sort.type1 ->
+ Σ ⨾ Γ ⊢ arithmetic_code_function_type domain : tSort Sort.type1.
 Proof.
  intros sorted. unfold arithmetic_code_function_type.
  replace (tSort Sort.type1) with
@@ -69,8 +69,8 @@ Proof.
  apply type_Sort;[constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
 Qed.
 Lemma arithmetic_proof_map_sorted Γ P Q :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- typing Σ Γ (arithmetic_proof_map_type P Q) (tSort sSProp).
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ arithmetic_proof_map_type P Q : tSort sSProp.
 Proof.
  intros source target. unfold arithmetic_proof_map_type.
  change (typing Σ Γ (tProd arithmetic_proof_binder sSProp sSProp P (lift0 1 Q))
@@ -126,7 +126,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_boolean_frame_sorted :
- typing Σ [] (arithmetic_boolean_frame_type key boolean negate positive negative) (tSort Sort.type1).
+ Σ ⨾ [] ⊢ arithmetic_boolean_frame_type key boolean negate positive negative : tSort Sort.type1.
 Proof.
  pose proof arithmetic_boolean_frame_context_wf as local.
  pose proof (literal_rule_type_typing _ key md view local found) as result.
@@ -158,10 +158,10 @@ Context {cf : checker_flags} {gc : GuardChecker}
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Lemma arithmetic_boolean_boundary_typing key negate positive negative body bit :
- typing Σ (arithmetic_boolean_frame_context key boolean negate positive negative)
-  body (literal_nat_type key) ->
- typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
-  (arithmetic_boolean_boundary_body boolean bit body) (literal_nat_type key).
+ Σ ⨾ arithmetic_boolean_frame_context key boolean negate positive negative ⊢
+  body : literal_nat_type key ->
+ Σ ⨾ arithmetic_boolean_boundary_context key boolean negate positive negative bit ⊢
+  arithmetic_boolean_boundary_body boolean bit body : literal_nat_type key.
 Proof.
  intros typed.
  assert (p_local : wf_local Σ boolean_frame_p).
@@ -188,9 +188,9 @@ Section Handler.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 Lemma arithmetic_boolean_frame_handler key boolean negate positive negative bit :
  wf_local Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit) ->
- typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
-  (arithmetic_frame_handler key boolean negate bit)
-  (arithmetic_continuation_type key (arithmetic_frame_handler_domain boolean negate bit)).
+ Σ ⨾ arithmetic_boolean_boundary_context key boolean negate positive negative bit ⊢
+  arithmetic_frame_handler key boolean negate bit :
+  arithmetic_continuation_type key (arithmetic_frame_handler_domain boolean negate bit).
 Proof.
  intros local. destruct bit.
  - exact (type_Rel Σ _ 1 (vass arithmetic_binder Sort.type1
@@ -220,10 +220,10 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) (sprop_valid : wf_sort Σ sSProp).
 Lemma arithmetic_frame_handler_domain_sort key boolean negate positive negative bit :
- typing Σ [] negate (arithmetic_code_function_type (tSort sSProp)) ->
+ Σ ⨾ [] ⊢ negate : arithmetic_code_function_type (tSort sSProp) ->
  wf_local Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit) ->
- typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
-  (arithmetic_frame_handler_domain boolean negate bit) (tSort sSProp).
+ Σ ⨾ arithmetic_boolean_boundary_context key boolean negate positive negative bit ⊢
+  arithmetic_frame_handler_domain boolean negate bit : tSort sSProp.
 Proof.
  intros typed local.
  rewrite arithmetic_frame_handler_domain_closed by exact (subject_closed typed).
@@ -262,14 +262,14 @@ Context {cf : checker_flags} {gc : GuardChecker}
 Lemma arithmetic_frame_equation_instance Γ key boolean negate positive negative body bit
  ss no yes map_no map_yes P rhs :
  wf_local Σ Γ ->
- typing Σ (arithmetic_boolean_frame_context key boolean negate positive negative) body (literal_nat_type key) ->
+ Σ ⨾ arithmetic_boolean_frame_context key boolean negate positive negative ⊢ body : literal_nat_type key ->
  conv_subslet (Σ := Σ) Γ ss [no;yes;map_no;map_yes;arithmetic_boolean boolean bit;P]
   (arithmetic_boolean_frame_context key boolean negate positive negative) ->
  subslet Σ Γ [no;yes;map_no;map_yes;P]
   (arithmetic_boolean_boundary_context key boolean negate positive negative bit) ->
- convSpec0 typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
-  (arithmetic_boolean_boundary_body boolean bit body) rhs (literal_nat_type key) ->
- convSpec0 typing Σ Γ (subst0 ss body) (subst0 [no;yes;map_no;map_yes;P] rhs) (literal_nat_type key).
+ Σ ⨾ arithmetic_boolean_boundary_context key boolean negate positive negative bit ⊢
+  arithmetic_boolean_boundary_body boolean bit body ≡ rhs : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ subst0 ss body ≡ subst0 [no;yes;map_no;map_yes;P] rhs : literal_nat_type key.
 Proof.
  intros local typed related arguments equation.
  pose proof (weaken_ctx (wfΣ := wfΣ) Γ local typed) as here.

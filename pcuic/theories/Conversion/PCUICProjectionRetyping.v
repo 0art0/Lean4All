@@ -28,7 +28,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 Lemma projection_inductive_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :
-  ind_telescope md id u = subst_instance u md.(ind_params).
+  ind_telescope md id u = md.(ind_params)@[u].
 Proof.
   destruct (on_declared_projection declared) as [[_ _] [[[_ projections] _] _]].
   pose proof (empty := on_projs_noidx _ _ _ _ _ _ projections).
@@ -36,7 +36,7 @@ Proof.
 Qed.
 
 Lemma inductive_node_arguments {Γ ind u args T md id}
-    (declared : declared_inductive Σ ind md id) (typed : typing Σ Γ (tInd ind u args) T) :
+    (declared : declared_inductive Σ ind md id) (typed : Σ ⨾ Γ ⊢ tInd ind u args : T) :
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
 Proof.
   depind typed.
@@ -52,7 +52,7 @@ Proof.
 Qed.
 
 Lemma typing_at_head_type {Γ t A B} :
-  typing Σ Γ t A -> head_type Σ Γ t B -> typing Σ Γ t B.
+  Σ ⨾ Γ ⊢ t : A -> head_type Σ Γ t B -> Σ ⨾ Γ ⊢ t : B.
 Proof.
   intros typed canonical.
   destruct (typing_head_chain typed) as [C [source chain]].
@@ -64,12 +64,12 @@ Qed.
 (** The node's typing transported to the type read off the scrutinee's
     inferred instance and parameters, through projection congruence. *)
 Lemma projection_retyping_full {Γ p u pars s c T md id cd pd v args}
-  (typed : typing Σ Γ (tProj p u pars s c) T)
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : T)
   (declared : declared_projection Σ p md id cd pd)
-  (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
+  (exposed : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) v args) :
   (#|args| = md.(ind_npars)) *
-  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
-  (typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[v]) (tSort pd.(proj_sort)@[v]) *
+  (Σ ⨾ Γ ⊢ tProj p u pars s c : subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
+  ((Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pd.(proj_type)@[v] : tSort pd.(proj_sort)@[v]) *
    eq_sort Σ  s pd.(proj_sort)@[v]).
 Proof.
   destruct (annotated_projection_inversion typed)
@@ -117,21 +117,21 @@ Proof.
 Qed.
 
 Lemma projection_retyping {Γ p u pars s c T md id cd pd v args}
-  (typed : typing Σ Γ (tProj p u pars s c) T)
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : T)
   (declared : declared_projection Σ p md id cd pd)
-  (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
+  (exposed : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) v args) :
   (#|args| = md.(ind_npars)) *
-  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]).
+  (Σ ⨾ Γ ⊢ tProj p u pars s c : subst0 (c :: List.rev args) pd.(proj_type)@[v]).
 Proof. exact (projection_retyping_full typed declared exposed).1. Qed.
 
 (** The read type is sorted where the node's stored type is. *)
 Lemma projection_retyping_sorted {Γ p u pars s c md id cd pd v args}
-  (typed : typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev pars) pd.(proj_type)@[u]))
-  (sorted : typing Σ Γ (subst0 (c :: List.rev pars) pd.(proj_type)@[u]) (tSort s))
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+  (sorted : Σ ⨾ Γ ⊢ subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
   (declared : declared_projection Σ p md id cd pd)
-  (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
-  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
-  typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[v]) (tSort s).
+  (exposed : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) v args) :
+  (Σ ⨾ Γ ⊢ tProj p u pars s c : subst0 (c :: List.rev args) pd.(proj_type)@[v]) *
+  (Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pd.(proj_type)@[v] : tSort s).
 Proof.
   destruct (projection_retyping_full typed declared exposed)
     as [[_ retyped] [new_sorted sorts]].

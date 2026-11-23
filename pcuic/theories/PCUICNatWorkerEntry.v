@@ -22,8 +22,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (sprop_valid : wf_sort Σ sSProp) (bound : term)
  (bound_typed : typing Σ [] bound (arithmetic_predicate_binary_type key)).
 Lemma arithmetic_worker_initial_domain Γ : wf_local Σ Γ ->
- typing Σ (Γ ,, vass arithmetic_binder Sort.type1 (literal_nat_type key))
-  (arithmetic_predicate_call key bound (tRel 0) (literal_nat_next key (tRel 0))) (tSort sSProp).
+ Σ ⨾ Γ ,, vass arithmetic_binder Sort.type1 (literal_nat_type key) ⊢
+  arithmetic_predicate_call key bound (tRel 0) (literal_nat_next key (tRel 0)) : tSort sSProp.
 Proof.
  intros local.
  pose proof (arithmetic_context view found Γ local) as extended.
@@ -38,17 +38,17 @@ Proof.
    extended function variable successor).
 Qed.
 Lemma arithmetic_worker_initial_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_worker_initial_type key bound) (tSort sSProp).
+ Σ ⨾ Γ ⊢ arithmetic_worker_initial_type key bound : tSort sSProp.
 Proof.
  intros local. unfold arithmetic_worker_initial_type.
  apply type_Prod;[exact (arithmetic_domain view found Γ local)|].
  exact (arithmetic_worker_initial_domain Γ local).
 Qed.
 Lemma arithmetic_worker_initial_application Γ mapper x :
- wf_local Σ Γ -> typing Σ [] mapper (arithmetic_worker_initial_type key bound) ->
- typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ (arithmetic_worker_initial_apply key bound mapper x)
-  (arithmetic_predicate_call key bound x (literal_nat_next key x)).
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ mapper : arithmetic_worker_initial_type key bound ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_initial_apply key bound mapper x :
+  arithmetic_predicate_call key bound x (literal_nat_next key x).
 Proof.
  intros local typed tx.
  pose proof (weaken_ctx (wfΣ := wfΣ) Γ local typed) as function.

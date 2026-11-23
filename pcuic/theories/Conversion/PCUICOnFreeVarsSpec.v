@@ -950,15 +950,10 @@ Proof.
 
 Qed.
 
-(* [convSpec0] is parameterised by the [typing] relation and the notation of
-   PCUICCumulativitySpec.v leaves that parameter open; pin it here. *)
-#[warning="-notation-overridden"] Local Notation " Σ ;;; Γ ⊢ t =s u : A " :=
-  (@convSpec0 _ _ typing Σ Γ  t u A) (only parsing) : type_scope.
-
 Lemma convSpec0_is_open {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ  t u A} :
   is_closed_context Γ ->
-  Σ ;;; Γ ⊢ t =s u : A ->
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
   intros hΓ h.

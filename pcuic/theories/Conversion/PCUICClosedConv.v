@@ -113,7 +113,7 @@ Qed.
     rule carries: [type_Ind] and [type_Construct] both need exactly this. *)
 Lemma closedn_args_of_ctx_inst {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   {Γ args Δ} :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × (closedn #|Γ| t && closedn #|Γ| T))
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × (closedn #|Γ| t && closedn #|Γ| T))
     Γ args Δ ->
   forallb (closedn #|Γ|) args.
 Proof.

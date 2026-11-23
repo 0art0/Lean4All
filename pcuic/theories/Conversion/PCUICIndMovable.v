@@ -87,7 +87,7 @@ Proof. intro h. cbn. now rewrite Nat.sub_0_r h lift0_id. Qed.
 
 Lemma sort_typing_wf_sort {positivity_criterion : PositivityCriterion} {positivity_stable : PositivityStable}
     {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ s X :
-  Σ ;;; Γ |- tSort s : X -> wf_sort Σ s.
+  Σ ⨾ Γ ⊢ tSort s : X -> wf_sort Σ s.
 Proof.
   intro h. remember (tSort s) as t eqn:e.
   induction h; try discriminate; try exact (IHh1 e); try solve [eauto].
@@ -104,12 +104,12 @@ Lemma arity_raise_typing {positivity_criterion : PositivityCriterion} {positivit
   wf_local Σ Γ ->
   wf_sort Σ J -> leq_sort (global_ext_constraints Σ) a J ->
   wf_sort Σ K -> leq_sort (global_ext_constraints Σ) k K ->
-  Σ ;;; Γ |- g : tProd na a (Sort.super k) X (tSort k) ->
+  Σ ⨾ Γ ⊢ g : tProd na a (Sort.super k) X (tSort k) ->
   (lift_typing typing Σ Γ (j_vass_s na X a) ×
    lift_typing typing Σ Γ (j_vass_s na (tUp a J X) J) ×
    wf_sort Σ k ×
-   (Σ ;;; Γ |- g : tProd na J (Sort.super k) (tUp a J X) (tSort k)) ×
-   (Σ ;;; Γ |- tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g
+   (Σ ⨾ Γ ⊢ g : tProd na J (Sort.super k) (tUp a J X) (tSort k)) ×
+   (Σ ⨾ Γ ⊢ tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g
       : tProd na J (Sort.super K) (tUp a J X) (tSort K)))%type.
 Proof.
   intros wfΓ wJ lJ wK lK hi.
@@ -142,11 +142,11 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
         {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma arity_concl_subst_instance u (T : term) :
-  arity_concl (subst_instance u T) = option_map (subst_instance_sort u) (arity_concl T).
+  arity_concl T@[u] = option_map (subst_instance_sort u) (arity_concl T).
 Proof. induction T; cbn; auto. Qed.
 
 Lemma typed_arity_concl_wf (T : term) : forall Γ X l,
-  Σ ;;; Γ |- T : X -> arity_concl T = Some l -> wf_sort Σ l.
+  Σ ⨾ Γ ⊢ T : X -> arity_concl T = Some l -> wf_sort Σ l.
 Proof.
   induction T; intros Γ X l0 h e; cbn in e; try discriminate.
   - injection e as <-. exact (sort_typing_wf_sort _ _ _ h).

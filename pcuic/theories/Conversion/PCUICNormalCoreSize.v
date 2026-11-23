@@ -197,7 +197,7 @@ Qed.
 (** Removing root lifts preserves typability, with the inner assigned type. *)
 Lemma strip_up_typed {cf : checker_flags} {gc : GuardChecker}
  {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ t T} :
- typing Σ Γ t T -> ∑ T', typing Σ Γ (strip_up t) T'.
+ Σ ⨾ Γ ⊢ t : T -> ∑ T', Σ ⨾ Γ ⊢ strip_up t : T'.
 Proof.
  induction t in T |- *; intro h; cbn [strip_up]; try (now exists T).
  destruct (PCUICConversionBoundary.inversion_tUp h) as [code _]. exact (IHt _ code).

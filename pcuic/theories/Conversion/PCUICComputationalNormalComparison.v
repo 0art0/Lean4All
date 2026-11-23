@@ -63,10 +63,10 @@ Definition CompTypeComparisonAt (n : normal_form) : Type :=
   forall Γ Δ A B m S S',
     normal_ctx_bridge Σ Γ Δ ->
     forall (hA : deep_type Σ Γ A n S) (hB : deep_type Σ Δ B m S'),
-    typing Σ Γ A (tSort S) -> typing Σ Δ B (tSort S') ->
+    Σ ⨾ Γ ⊢ A : tSort S -> Σ ⨾ Δ ⊢ B : tSort S' ->
     normal_form_eqb Σ n m = true ->
     comp_residuals hA -> comp_residuals hB ->
-    convSpec0 typing Σ Γ  A B (tSort S).
+    Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 
 (** The residual walk, discharged from the environment's two properties.  It
     is what every consumer below passes while the threading is being carried
@@ -91,10 +91,10 @@ Proof. destruct e. exact (fun r => r). Qed.
     recorded sort is proof irrelevance, and it needs only that the sort is
     propositional, which the comparison preserves. *)
 Definition comp_sorted_at (Γ : context) (A : term) (s : sort) : Type :=
-  ∑ s0, typing Σ Γ A (tSort s0) × normal_sort_eqb Σ s0 s = true.
+  ∑ s0, Σ ⨾ Γ ⊢ A : tSort s0 × normal_sort_eqb Σ s0 s = true.
 
 Lemma comp_sorted_at_here {Γ A s} :
-  typing Σ Γ A (tSort s) -> comp_sorted_at Γ A s.
+  Σ ⨾ Γ ⊢ A : tSort s -> comp_sorted_at Γ A s.
 Proof. intro h. exists s. exact (h, normal_sort_eqb_refl Σ s). Qed.
 
 Lemma comp_sorted_at_eqb {Γ A s s'} :
@@ -110,11 +110,11 @@ Definition CompNormalComparisonAt (n : normal_form) : Type :=
     normal_ctx_bridge Σ Γ Δ ->
     forall (ht : deep_normal Σ Γ t n A nA s) (hu : deep_normal Σ Δ u m B mA s'),
     comp_sorted_at Γ A s -> comp_sorted_at Δ B s' ->
-    typing Σ Γ t A -> typing Σ Δ u B ->
+    Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Δ ⊢ u : B ->
     normal_form_eqb Σ n m = true ->
-    typing Σ Γ t T ->
+    Σ ⨾ Γ ⊢ t : T ->
     comp_residuals ht -> comp_residuals hu ->
-    convSpec0 typing Σ Γ  t u T.
+    Σ ⨾ Γ ⊢ t ≡ u : T.
 
 (** The weak-head layer of the normal judgement, asked exactly what the
     normal layer is: the reduction bridge below is what connects them. *)
@@ -124,11 +124,11 @@ Definition CompWhnfComparisonAt (n : normal_form) : Type :=
     forall (ht : deep_normal_whnf Σ Γ t n A nA s)
       (hu : deep_normal_whnf Σ Δ u m B mA s'),
     comp_sorted_at Γ A s -> comp_sorted_at Δ B s' ->
-    typing Σ Γ t A -> typing Σ Δ u B ->
+    Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Δ ⊢ u : B ->
     normal_form_eqb Σ n m = true ->
-    typing Σ Γ t T ->
+    Σ ⨾ Γ ⊢ t : T ->
     comp_residuals ht -> comp_residuals hu ->
-    convSpec0 typing Σ Γ  t u T.
+    Σ ⨾ Γ ⊢ t ≡ u : T.
 
 (** A neutral node is asked less than a normal one, and this is where the
     computational relation departs from the certificate development.  A
@@ -146,9 +146,9 @@ Definition CompNeutralComparisonAt (n : normal_form) : Type :=
     normal_ctx_bridge Σ Γ Δ ->
     forall (ht : deep_neutral Σ Γ t n A s) (hu : deep_neutral Σ Δ u m B s'),
     normal_form_eqb Σ n m = true ->
-    typing Σ Γ t T -> typing Σ Δ u T' ->
+    Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Δ ⊢ u : T' ->
     comp_residuals ht -> comp_residuals hu ->
-    convSpec0 typing Σ Γ  t u T.
+    Σ ⨾ Γ ⊢ t ≡ u : T.
 
 (** ** What the relation says about its own forms
 
@@ -247,8 +247,8 @@ Qed.
     the residual premises of the eliminators are properties of the
     environment. *)
 Lemma comp_deep_red_type_conv {Γ A A' S T} (h : deep_red_type Σ Γ A A' S) :
-  comp_residuals h -> typing Σ Γ A T ->
-  typing Σ Γ A' T × convSpec0 typing Σ Γ  A A' T.
+  comp_residuals h -> Σ ⨾ Γ ⊢ A : T ->
+  Σ ⨾ Γ ⊢ A' : T × Σ ⨾ Γ ⊢ A ≡ A' : T.
 Proof.
   unfold deep_red_type in h. depelim h.
   cbn [comp_residuals]. intros [hres _] ht.
@@ -264,15 +264,15 @@ Lemma comp_type_reduction_step {Γ Δ A A' B n m S S'}
     (hRed : deep_red_type Σ Γ A A' S) (hA' : deep_type_whnf Σ Γ A' n S)
     (hB : deep_type Σ Δ B m S') :
   normal_ctx_bridge Σ Γ Δ ->
-  typing Σ Γ A (tSort S) ->
-  typing Σ Δ B (tSort S') ->
+  Σ ⨾ Γ ⊢ A : tSort S ->
+  Σ ⨾ Δ ⊢ B : tSort S' ->
   normal_form_eqb Σ n m = true ->
   comp_residuals hRed -> comp_residuals hB ->
   (forall Δ0 X p R (hX : deep_type_whnf Σ Δ0 X p R),
-    normal_ctx_bridge Σ Γ Δ0 -> typing Σ Δ0 X (tSort R) ->
+    normal_ctx_bridge Σ Γ Δ0 -> Σ ⨾ Δ0 ⊢ X : tSort R ->
     normal_form_eqb Σ n p = true -> comp_residuals hX ->
-    convSpec0 typing Σ Γ  A' X (tSort S)) ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+    Σ ⨾ Γ ⊢ A' ≡ X : tSort S) ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm htA htB e hresRed hresB hWhnf.
   destruct (comp_deep_type_split hB hresB)
@@ -515,7 +515,7 @@ Definition CompTypeElUpperAt (n : normal_form) : Type :=
   forall Γ Δ A B m S S',
     normal_ctx_bridge Σ Γ Δ ->
     forall (hA : deep_type Σ Γ A n S) (hB : deep_type Σ Δ B m S'),
-    typing Σ Γ A (tSort S) -> typing Σ Δ B (tSort S') ->
+    Σ ⨾ Γ ⊢ A : tSort S -> Σ ⨾ Δ ⊢ B : tSort S' ->
     normal_type_el_eqb Σ S n S' m = true ->
     comp_residuals hA -> comp_residuals hB ->
     (∑ c, leq_sort (global_ext_constraints Σ) c S ×
@@ -523,13 +523,13 @@ Definition CompTypeElUpperAt (n : normal_form) : Type :=
     (forall U, wf_sort Σ U ->
       leq_sort (global_ext_constraints Σ) S U ->
       leq_sort (global_ext_constraints Σ) S' U ->
-      convSpec0 typing Σ Γ  (tUp S U A) (tUp S' U B) (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S U A ≡ tUp S' U B : tSort U).
 
 Definition CompTypeElContextComparisonAt (n : normal_form) : Type :=
   forall Γ Δ A B m S S',
     normal_ctx_bridge Σ Γ Δ ->
     forall (hA : deep_type Σ Γ A n S) (hB : deep_type Σ Δ B m S'),
-    typing Σ Γ A (tSort S) -> typing Σ Δ B (tSort S') ->
+    Σ ⨾ Γ ⊢ A : tSort S -> Σ ⨾ Δ ⊢ B : tSort S' ->
     normal_type_el_eqb Σ S n S' m = true ->
     comp_residuals hA -> comp_residuals hB ->
     Chain Σ Γ A B.
@@ -541,15 +541,15 @@ Definition CompTypeBothAt (n : normal_form) : Type :=
     tower collapses at any sort above its top. *)
 Lemma comp_deep_type_whnf_strip_up_conv m :
   forall Γ B S (hw : whnf Σ Γ B) (hB : deep_type_whnf Σ Γ B m S),
-  typing Σ Γ B (tSort S) -> comp_residuals hw -> comp_residuals hB ->
+  Σ ⨾ Γ ⊢ B : tSort S -> comp_residuals hw -> comp_residuals hB ->
   ∑ B0 (hw0 : whnf Σ Γ B0)
     (hB0 : deep_type_whnf Σ Γ B0 (nf_strip_up m) (nf_core_sort S m)),
-    typing Σ Γ B0 (tSort (nf_core_sort S m)) ×
+    Σ ⨾ Γ ⊢ B0 : tSort (nf_core_sort S m) ×
     leq_sort (global_ext_constraints Σ) (nf_core_sort S m) S ×
     comp_residuals hw0 × comp_residuals hB0 ×
     (forall U, wf_sort Σ U -> leq_sort (global_ext_constraints Σ) S U ->
-      convSpec0 typing Σ Γ  (tUp S U B) (tUp (nf_core_sort S m) U B0)
-        (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S U B ≡ tUp (nf_core_sort S m) U B0 :
+        tSort U).
 Proof.
   induction m; intros Γ B S hw hB htB rw rB.
   all: try (cbn [nf_strip_up nf_core_sort]; exists B, hw, hB;
@@ -949,8 +949,8 @@ Proof.
 Qed.
 
 Lemma comp_deep_red_term_conv {Γ t t' A s T} (h : deep_red_term Σ Γ t t' A s) :
-  comp_residuals h -> typing Σ Γ t T ->
-  typing Σ Γ t' T × convSpec0 typing Σ Γ  t t' T.
+  comp_residuals h -> Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ⊢ t' : T × Σ ⨾ Γ ⊢ t ≡ t' : T.
 Proof.
   unfold deep_red_term in h. depelim h.
   cbn [comp_residuals]. intros [hres _] ht.
@@ -963,11 +963,11 @@ Qed.
     body is the same and mentions no relation. *)
 Lemma comp_conversion_of_reducts {Γ Δ t u t' u' TL TR T} :
   normal_ctx_bridge Σ Γ Δ ->
-  typing Σ Γ t TL -> convSpec0 typing Σ Γ  t t' TL ->
-  typing Σ Δ u TR -> convSpec0 typing Σ Δ  u u' TR ->
-  convSpec0 typing Σ Γ  t' u' TL ->
-  typing Σ Γ t T ->
-  convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : TL -> Σ ⨾ Γ ⊢ t ≡ t' : TL ->
+  Σ ⨾ Δ ⊢ u : TR -> Σ ⨾ Δ ⊢ u ≡ u' : TR ->
+  Σ ⨾ Γ ⊢ t' ≡ u' : TL ->
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hm htTL cT huTR cW cMid hT.
   pose proof (normal_ctx_bridge_conv wfΣ hm cW) as cWΓ.
@@ -1211,10 +1211,10 @@ Proof.
 Qed.
 
 Lemma comp_eta_expansion_typing {Γ na sA sB Dom Cod f S} :
-  typing Σ Γ (tProd na sA sB Dom Cod) (tSort S) ->
-  typing Σ Γ f (tProd na sA sB Dom Cod) ->
-  typing Σ (Γ ,, vass na sA Dom)
-    (tApp na sA sB (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 f) (tRel 0)) Cod.
+  Σ ⨾ Γ ⊢ tProd na sA sB Dom Cod : tSort S ->
+  Σ ⨾ Γ ⊢ f : tProd na sA sB Dom Cod ->
+  Σ ⨾ Γ ,, vass na sA Dom ⊢
+    tApp na sA sB (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 f) (tRel 0) : Cod.
 Proof.
   intros hPi hf.
   pose proof (inversion_Prod_codom hPi) as tCod.
@@ -1753,7 +1753,7 @@ Definition comp_args_cons_property {j} (h : normal_derivation Σ j) : Type :=
         ∑ nhead nrest A nA s Ξ' (ha : deep_normal Σ Γ a nhead A nA s)
           (hrest : deep_args Σ Γ rest Ξ' nrest),
           (n = nfCons nhead nrest) ×
-          typing Σ Γ A (tSort s) × typing Σ Γ a A ×
+          Σ ⨾ Γ ⊢ A : tSort s × Σ ⨾ Γ ⊢ a : A ×
           comp_args_typing Γ rest Ξ' ×
           comp_residuals ha × comp_residuals hrest
   | _ => unit
@@ -1777,7 +1777,7 @@ Lemma comp_args_cons_parts {Γ args Ξ n a rest}
   ∑ nhead nrest A nA s Ξ' (ha : deep_normal Σ Γ a nhead A nA s)
     (hrest : deep_args Σ Γ rest Ξ' nrest),
     (n = nfCons nhead nrest) ×
-    typing Σ Γ A (tSort s) × typing Σ Γ a A ×
+    Σ ⨾ Γ ⊢ A : tSort s × Σ ⨾ Γ ⊢ a : A ×
     comp_args_typing Γ rest Ξ' ×
     comp_residuals ha × comp_residuals hrest.
 Proof.
@@ -1794,8 +1794,8 @@ Theorem comp_args_pairwise {Γ Δ args args' Ξ Ξ' n m}
   comp_args_comparison_sound n ->
   comp_args_typing Γ args Ξ -> comp_args_typing Δ args' Ξ' ->
   comp_residuals hn -> comp_residuals hn' ->
-  All2 (fun a b => forall T, typing Σ Γ a T ->
-    convSpec0 typing Σ Γ  a b T) args args'.
+  All2 (fun a b => forall T, Σ ⨾ Γ ⊢ a : T ->
+    Σ ⨾ Γ ⊢ a ≡ b : T) args args'.
 Proof.
   induction args as [|a rest ih] in args', Ξ, Ξ', n, m, hn, hn' |- *;
     intros hm e hsound hw hw' hres hres'; destruct args' as [|b rest'].
@@ -1862,7 +1862,7 @@ Definition comp_neutral_proj_inv_property {j} (h : normal_derivation Σ j)
       comp_residuals h ->
       ∑ u params c md id cd pd Tc src
         (hargs : deep_args Σ Γ params
-          (List.rev (subst_instance u (ind_params md : context))) nparams)
+          (List.rev (ind_params md : context)@[u]) nparams)
         (hc : deep_neutral Σ Γ c nc Tc src),
         (t = tProj p u params sp c) × (ni = normal_instance u) ×
         declared_projection Σ p md id cd pd ×
@@ -2381,8 +2381,8 @@ Definition comp_branch_typings (Γ : context) (ci : case_info)
   All2i (fun i cdecl br =>
     let brctxty := case_branch_type ci.(ci_ind) md id p br ptm i cdecl in
     wf_local Σ (Γ ,,, brctxty.1) ×
-    typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
-    typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort p.(psort)))
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2 ×
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort p.(psort))
     k ctors brs.
 
 Theorem comp_branches_comparison Γ Δ ci md id p p' :
@@ -2403,7 +2403,7 @@ Theorem comp_branches_comparison Γ Δ ci md id p p' :
     ctors brs ->
   comp_branch_typings Δ ci md id p' (case_predicate_term ci md id p') k
     ctors brs' ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     Γ p brs brs'
     (case_branch_types ci md id p (case_predicate_term ci md id p) k ctors brs).
 Proof.
@@ -3202,10 +3202,10 @@ Theorem comp_spine_comparison Γ Δ :
   comp_residuals hL -> comp_residuals hR ->
   normal_form_eqb Σ nargs nargs' = true ->
   comp_spine_comparison_sound nargs ->
-  typing Σ Γ (mkApps f args) T0 ->
-  typing Σ Δ (mkApps g args') T0' ->
-  convSpec0 typing Σ Γ  f g Tf ->
-  convSpec0 typing Σ Γ  (mkApps f args) (mkApps g args') T0.
+  Σ ⨾ Γ ⊢ mkApps f args : T0 ->
+  Σ ⨾ Δ ⊢ mkApps g args' : T0' ->
+  Σ ⨾ Γ ⊢ f ≡ g : Tf ->
+  Σ ⨾ Γ ⊢ mkApps f args ≡ mkApps g args' : T0.
 Proof.
   intro nargs. induction nargs;
     intros nargs' T T' A B args args' f g T0 T0' Tf hL hR
@@ -3401,7 +3401,7 @@ Theorem comp_mfix_comparison Γ Δ Ξ Ξ' :
   All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) Ξ' Δ) mfix' ->
   All2 (fun d d' =>
-    convSpec0 typing Σ (Γ ,,, Ξ)  d.(dbody) d'.(dbody)
+    Σ ⨾ Γ ,,, Ξ ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|Ξ| d.(dtype))) mfix mfix'.
 Proof.
   induction mfix as [|d ds ih];
@@ -3908,8 +3908,8 @@ Definition RecordEtaInstantiation : Type :=
   forall Γ ind md id cd u params x S,
     declared_constructor Σ (ind, 0) md id cd ->
     eta_record id = true ->
-    typing Σ Γ (tInd ind u params) (tSort S) ->
-    typing Σ Γ x (tInd ind u params) ->
+    Σ ⨾ Γ ⊢ tInd ind u params : tSort S ->
+    Σ ⨾ Γ ⊢ x : tInd ind u params ->
     ctx_inst (typing Σ) Γ
       (params ++ PCUICCumulativitySpec.record_projections ind md id u params x)
       (List.rev (cstr_telescope ind md cd u)).
@@ -4010,7 +4010,7 @@ Qed.
     its derivation carries. *)
 Lemma comp_deep_type_ind_sorting {Γ i u args n S T} :
   deep_type Σ Γ (tInd i u args) n S ->
-  typing Σ Γ (tInd i u args) T -> typing Σ Γ (tInd i u args) (tSort S).
+  Σ ⨾ Γ ⊢ tInd i u args : T -> Σ ⨾ Γ ⊢ tInd i u args : tSort S.
 Proof.
   intros h ht.
   destruct (typing_ind_args ht i u args eq_refl) as [md [id [hd [cu ha]]]].
@@ -4130,7 +4130,7 @@ Lemma comp_deep_normal_whnf_record_inv {Γ t n A nA s}
     (hargs : deep_args Σ Γ
       (params ++ PCUICCumulativitySpec.record_projections ind md' id' u params t)
       (List.rev (cstr_telescope ind md' cd' u)) nargs),
-    (typing Σ Γ t A -> typing Σ Γ t (tInd ind u params)) ×
+    (Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : tInd ind u params) ×
     declared_constructor Σ (ind, 0) md' id' cd' ×
     comp_residuals hargs.
 Proof.
@@ -4332,10 +4332,10 @@ Proof. exact snd. Qed.
     asks for, and the guard is a theorem rather than an assumption. *)
 Lemma comp_irrelevant_iota_guard_sorts {Γ ci p c brs}
     (d : irrelevant_case_data Σ Γ ci p c brs) {T} :
-  typing Σ Γ (tCase ci p c brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   wf_local Σ (ic_context d)
-  × typing Σ (ic_context d) (ic_left d) (tSort p.(psort))
-  × typing Σ (ic_context d) (ic_right d) (tSort p.(psort)).
+  × Σ ⨾ ic_context d ⊢ ic_left d : tSort p.(psort)
+  × Σ ⨾ ic_context d ⊢ ic_right d : tSort p.(psort).
 Proof.
   intro ht.
   destruct (annotated_case_parts ht)
@@ -4370,9 +4370,9 @@ Lemma comp_irrelevant_iota_guard {Γ ci p c brs}
     (hR : deep_type Σ (ic_context d) (ic_right d) nr p.(psort)) :
   CompTypeComparisonAt nl -> comp_residuals hL -> comp_residuals hR ->
   normal_form_eqb Σ nl nr = true ->
-  forall T, typing Σ Γ (tCase ci p c brs) T ->
-    convSpec0 typing Σ (ic_context d)  (ic_left d) (ic_right d)
-      (tSort p.(psort)).
+  forall T, Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
+    Σ ⨾ ic_context d ⊢ ic_left d ≡ ic_right d :
+      tSort p.(psort).
 Proof.
   intros hcmp resL resR e T ht.
   destruct (comp_irrelevant_iota_guard_sorts d ht) as [hw [htL htR]].
@@ -4396,10 +4396,10 @@ Lemma comp_prims_comparison {Γ Δ A B nA mA s s'} :
   comp_sorted_at Γ A s -> comp_sorted_at Δ B s' ->
   forall vs ws n m (hv : normal_derivation Σ (nj_prims Γ A nA s vs n))
     (hw : normal_derivation Σ (nj_prims Δ B mA s' ws m)),
-  All (fun v => typing Σ Γ v A) vs -> All (fun w => typing Σ Δ w B) ws ->
+  All (fun v => Σ ⨾ Γ ⊢ v : A) vs -> All (fun w => Σ ⨾ Δ ⊢ w : B) ws ->
   normal_form_eqb Σ n m = true -> comp_args_comparison_sound n ->
   comp_residuals hv -> comp_residuals hw ->
-  All2 (fun v w => convSpec0 typing Σ Γ  v w A) vs ws.
+  All2 (fun v w => Σ ⨾ Γ ⊢ v ≡ w : A) vs ws.
 Proof.
   intros hm sA sB vs. induction vs as [|v vs IH]; intros ws n m hv hw tv tw e hs rv rw.
   - depelim hv. depelim hw; [constructor|]. cbn in e; discriminate e.
@@ -4620,7 +4620,7 @@ Qed.
 Definition comp_sort_whnf_property {j} (h : normal_derivation Σ j) : Type :=
   match j with
   | nj_normal_whnf Γ t n A _ _ =>
-      forall S0, A = tSort S0 -> comp_residuals h -> typing Σ Γ t (tSort S0) ->
+      forall S0, A = tSort S0 -> comp_residuals h -> Σ ⨾ Γ ⊢ t : tSort S0 ->
       ∑ h' : deep_type_whnf Σ Γ t n S0, comp_residuals h'
   | _ => unit
   end.
@@ -4680,7 +4680,7 @@ Qed.
 Definition comp_sort_normal_property {j} (h : normal_derivation Σ j) : Type :=
   match j with
   | nj_normal Γ t n A _ _ =>
-      forall S0, A = tSort S0 -> comp_residuals h -> typing Σ Γ t (tSort S0) ->
+      forall S0, A = tSort S0 -> comp_residuals h -> Σ ⨾ Γ ⊢ t : tSort S0 ->
       ∑ h' : deep_type Σ Γ t n S0, comp_residuals h'
   | _ => unit
   end.
@@ -4714,7 +4714,7 @@ Qed.
 
 Lemma comp_sort_typed_normal_is_type {Γ t n S0 nS s'}
     (h : deep_normal Σ Γ t n (tSort S0) nS s') :
-  comp_residuals h -> typing Σ Γ t (tSort S0) ->
+  comp_residuals h -> Σ ⨾ Γ ⊢ t : tSort S0 ->
   ∑ h' : deep_type Σ Γ t n S0, comp_residuals h'.
 Proof. intros r ht. exact (comp_sort_typed_normal_gen h S0 eq_refl r ht). Qed.
 
@@ -4728,7 +4728,7 @@ Definition comp_args_ass_property {j} (h : normal_derivation Σ j) : Type :=
         ∑ a rest nhead nrest nA (ha : deep_normal Σ Γ a nhead A nA s)
           (hrest : deep_args Σ Γ rest (subst_telescope [a] 0 Δ) nrest),
           (args = a :: rest) × (n = nfCons nhead nrest) ×
-          typing Σ Γ A (tSort s) × typing Σ Γ a A ×
+          Σ ⨾ Γ ⊢ A : tSort s × Σ ⨾ Γ ⊢ a : A ×
           comp_args_typing Γ rest (subst_telescope [a] 0 Δ) ×
           comp_residuals ha × comp_residuals hrest
   | _ => unit
@@ -4775,13 +4775,13 @@ Definition comp_prod_normal_property {j} (h : normal_derivation Σ j) : Type :=
   match j with
   | nj_normal Γ g n T _ sA =>
       forall na a b X Y, T = tProd na a b X Y -> comp_residuals h ->
-      Sort.is_sprop sA = false -> typing Σ Γ g (tProd na a b X Y) ->
+      Sort.is_sprop sA = false -> Σ ⨾ Γ ⊢ g : tProd na a b X Y ->
       ∑ f1 r nD nC nb
         (hb : deep_normal Σ (Γ ,, vass na a X)
           (tApp na a b (lift0 1 X) (lift 1 1 Y) (lift0 1 f1) (tRel 0)) nb Y nC b),
         (n = nfLambda r a b nD nC nb) ×
-        convSpec0 typing Σ Γ g f1 (tProd na a b X Y) ×
-        typing Σ Γ f1 (tProd na a b X Y) × comp_residuals hb
+        Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b X Y ×
+        Σ ⨾ Γ ⊢ f1 : tProd na a b X Y × comp_residuals hb
   | _ => unit
   end.
 
@@ -4801,13 +4801,13 @@ Qed.
 
 Lemma comp_prod_normal {Γ g n T nA sA} (h : deep_normal Σ Γ g n T nA sA) na a b X Y :
   T = tProd na a b X Y -> comp_residuals h ->
-  Sort.is_sprop sA = false -> typing Σ Γ g (tProd na a b X Y) ->
+  Sort.is_sprop sA = false -> Σ ⨾ Γ ⊢ g : tProd na a b X Y ->
   ∑ f1 r nD nC nb
     (hb : deep_normal Σ (Γ ,, vass na a X)
       (tApp na a b (lift0 1 X) (lift 1 1 Y) (lift0 1 f1) (tRel 0)) nb Y nC b),
     (n = nfLambda r a b nD nC nb) ×
-    convSpec0 typing Σ Γ g f1 (tProd na a b X Y) ×
-    typing Σ Γ f1 (tProd na a b X Y) × comp_residuals hb.
+    Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b X Y ×
+    Σ ⨾ Γ ⊢ f1 : tProd na a b X Y × comp_residuals hb.
 Proof. exact (comp_prod_normal_gen h na a b X Y). Qed.
 
 (** ** Towers of lifts, for the plain derivations
@@ -4913,7 +4913,7 @@ Qed.
 Lemma comp_tower_sort_whnf X :
   forall Γ t n S nX s' (h : deep_normal_whnf Σ Γ t n X nX s'),
   PCUICEraseAnnotations.up_core X = tSort S -> comp_residuals h ->
-  typing Σ Γ t (tSort S) ->
+  Σ ⨾ Γ ⊢ t : tSort S ->
   ∑ h' : deep_type_whnf Σ Γ t n S, comp_residuals h'.
 Proof.
   induction X; intros Γ t0 nf0 S nX s0 h e r ht; cbn in e; try discriminate e.
@@ -4927,7 +4927,7 @@ Definition comp_tower_sort_normal_property {j} (h : normal_derivation Σ j) : Ty
   match j with
   | nj_normal Γ t n A _ sA =>
       forall S0, PCUICEraseAnnotations.up_core A = tSort S0 -> comp_residuals h ->
-      Sort.is_sprop sA = false -> typing Σ Γ t (tSort S0) ->
+      Sort.is_sprop sA = false -> Σ ⨾ Γ ⊢ t : tSort S0 ->
       ∑ h' : deep_type Σ Γ t n S0, comp_residuals h'
   | _ => unit
   end.
@@ -4951,7 +4951,7 @@ Qed.
 Lemma comp_tower_sort_normal_is_type {Γ t n T S0 nT s'}
     (h : deep_normal Σ Γ t n T nT s') :
   PCUICEraseAnnotations.up_core T = tSort S0 -> comp_residuals h ->
-  Sort.is_sprop s' = false -> typing Σ Γ t (tSort S0) ->
+  Sort.is_sprop s' = false -> Σ ⨾ Γ ⊢ t : tSort S0 ->
   ∑ h' : deep_type Σ Γ t n S0, comp_residuals h'.
 Proof. exact (comp_tower_sort_normal_gen h S0). Qed.
 
@@ -4961,15 +4961,15 @@ Definition comp_tower_prod_normal_property {j} (h : normal_derivation Σ j) : Ty
   | nj_normal Γ g n T _ sT =>
       forall na a b D C, PCUICEraseAnnotations.up_core T = tProd na a b D C ->
       comp_residuals h -> Sort.is_sprop sT = false ->
-      forall S', typing Σ Γ T (tSort S') -> typing Σ Γ g T ->
+      forall S', Σ ⨾ Γ ⊢ T : tSort S' -> Σ ⨾ Γ ⊢ g : T ->
       ∑ b' C' f1 r nD nC nb
         (hb : deep_normal Σ (Γ ,, vass na a D)
           (tApp na a b' (lift0 1 D) (lift 1 1 C') (lift0 1 f1) (tRel 0)) nb C' nC b'),
         (PCUICEraseAnnotations.up_core C' = PCUICEraseAnnotations.up_core C) ×
         (n = nfLambda r a b' nD nC nb) ×
-        convSpec0 typing Σ Γ T (tProd na a b' D C') (tSort S') ×
-        convSpec0 typing Σ Γ g f1 (tProd na a b' D C') ×
-        typing Σ Γ f1 (tProd na a b' D C') × comp_residuals hb
+        Σ ⨾ Γ ⊢ T ≡ tProd na a b' D C' : tSort S' ×
+        Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b' D C' ×
+        Σ ⨾ Γ ⊢ f1 : tProd na a b' D C' × comp_residuals hb
   | _ => unit
   end.
 
@@ -4994,15 +4994,15 @@ Qed.
 Lemma comp_tower_prod_normal {Γ g n T nA sT} (h : deep_normal Σ Γ g n T nA sT) na a b D C :
   PCUICEraseAnnotations.up_core T = tProd na a b D C ->
   comp_residuals h -> Sort.is_sprop sT = false ->
-  forall S', typing Σ Γ T (tSort S') -> typing Σ Γ g T ->
+  forall S', Σ ⨾ Γ ⊢ T : tSort S' -> Σ ⨾ Γ ⊢ g : T ->
   ∑ b' C' f1 r nD nC nb
     (hb : deep_normal Σ (Γ ,, vass na a D)
       (tApp na a b' (lift0 1 D) (lift 1 1 C') (lift0 1 f1) (tRel 0)) nb C' nC b'),
     (PCUICEraseAnnotations.up_core C' = PCUICEraseAnnotations.up_core C) ×
     (n = nfLambda r a b' nD nC nb) ×
-    convSpec0 typing Σ Γ T (tProd na a b' D C') (tSort S') ×
-    convSpec0 typing Σ Γ g f1 (tProd na a b' D C') ×
-    typing Σ Γ f1 (tProd na a b' D C') × comp_residuals hb.
+    Σ ⨾ Γ ⊢ T ≡ tProd na a b' D C' : tSort S' ×
+    Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b' D C' ×
+    Σ ⨾ Γ ⊢ f1 : tProd na a b' D C' × comp_residuals hb.
 Proof. exact (comp_tower_prod_normal_gen h na a b D C). Qed.
 
 Section CompWalk.
@@ -5021,17 +5021,17 @@ Lemma comp_indV_args_walk (tel : context) :
     movable_tel pre tel = true ->
     PCUICTowerNormal.walk_inv (Σ := Σ) u u' uJ Γ Δ pre s s' sJ sJ' ->
     ctx_inst (typing Σ) Γ (raise_args_from u uJ sJ tel args)
-      (subst_telescope sJ 0 (subst_instance uJ tel)) ->
+      (subst_telescope sJ 0 tel@[uJ]) ->
     ctx_inst (typing Σ) Γ (raise_args_from u' uJ sJ' tel args')
-      (subst_telescope sJ' 0 (subst_instance uJ tel)) ->
-    forall (ha : deep_args Σ Γ args (subst_telescope s 0 (subst_instance u tel)) n)
-      (hb : deep_args Σ Δ args' (subst_telescope s' 0 (subst_instance u' tel)) m),
-    comp_args_typing Γ args (subst_telescope s 0 (subst_instance u tel)) ->
-    comp_args_typing Δ args' (subst_telescope s' 0 (subst_instance u' tel)) ->
+      (subst_telescope sJ' 0 tel@[uJ]) ->
+    forall (ha : deep_args Σ Γ args (subst_telescope s 0 tel@[u]) n)
+      (hb : deep_args Σ Δ args' (subst_telescope s' 0 tel@[u']) m),
+    comp_args_typing Γ args (subst_telescope s 0 tel@[u]) ->
+    comp_args_typing Δ args' (subst_telescope s' 0 tel@[u']) ->
     comp_residuals ha -> comp_residuals hb ->
     normal_form_eqb Σ (el_args u tel n) (el_args u' tel m) = true ->
     comp_argsV_sound (el_args u tel n) ->
-    All2 (fun x y => forall T, typing Σ Γ x T -> convSpec0 typing Σ Γ x y T)
+    All2 (fun x y => forall T, Σ ⨾ Γ ⊢ x : T -> Σ ⨾ Γ ⊢ x ≡ y : T)
       (raise_args_from u uJ sJ tel args) (raise_args_from u' uJ sJ' tel args').
 Proof.
   induction tel as [|d tel0 ih];
@@ -5225,20 +5225,20 @@ Definition comp_indV_inv_property {j} (h : normal_derivation Σ j) : Type :=
   match j with
   | nj_type_whnf Γ T n S0 =>
       forall i s m a, n = nfIndV i s m a -> comp_residuals h ->
-      typing Σ Γ T (tSort S0) ->
+      Σ ⨾ Γ ⊢ T : tSort S0 ->
       ∑ u args mdecl idecl v nargs sl
         (hargs : deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs),
         declared_inductive Σ i mdecl idecl ×
         (ind_var i mdecl idecl = Some v) ×
         (m = masked_instance v u) ×
         (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
-        typing Σ Γ (tInd i u args) (tSort sl) ×
+        Σ ⨾ Γ ⊢ tInd i u args : tSort sl ×
         eq_sort Σ sl (subst_instance_sort u idecl.(ind_sort)) ×
         wf_sort Σ S0 ×
         leq_sort Σ sl S0 ×
         eq_sort Σ S0 s ×
         comp_residuals hargs ×
-        convSpec0 typing Σ Γ T (tUp sl S0 (tInd i u args)) (tSort S0)
+        Σ ⨾ Γ ⊢ T ≡ tUp sl S0 (tInd i u args) : tSort S0
   | _ => unit
   end.
 
@@ -5289,21 +5289,21 @@ Proof.
 Qed.
 
 Lemma comp_indV_side {Γ A i s m a S0} (hA : deep_type Σ Γ A (nfIndV i s m a) S0) :
-  comp_residuals hA -> typing Σ Γ A (tSort S0) ->
+  comp_residuals hA -> Σ ⨾ Γ ⊢ A : tSort S0 ->
   ∑ u args mdecl idecl v nargs sl
     (hargs : deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs),
     declared_inductive Σ i mdecl idecl ×
     (ind_var i mdecl idecl = Some v) ×
     (m = masked_instance v u) ×
     (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
-    typing Σ Γ (tInd i u args) (tSort sl) ×
+    Σ ⨾ Γ ⊢ tInd i u args : tSort sl ×
     eq_sort Σ S0 s ×
     wf_sort Σ S0 ×
     leq_sort Σ (subst_instance_sort u idecl.(ind_sort)) S0 ×
     comp_residuals hargs ×
     (forall U, wf_sort Σ U -> leq_sort Σ S0 U ->
-      convSpec0 typing Σ Γ (tUp S0 U A)
-        (tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args)) (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S0 U A ≡
+        tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args) : tSort U).
 Proof.
   intros res tA.
   destruct (comp_deep_type_split hA res) as [A' [hRed [hw [rRed rw]]]].
@@ -5326,13 +5326,13 @@ Lemma comp_indV_two_sides {Γ Δ A B i s s' m m' a a' S0 S1}
     (hB : deep_type Σ Δ B (nfIndV i s' m' a') S1) U :
   normal_ctx_bridge Σ Γ Δ ->
   comp_residuals hA -> comp_residuals hB ->
-  typing Σ Γ A (tSort S0) -> typing Σ Δ B (tSort S1) ->
+  Σ ⨾ Γ ⊢ A : tSort S0 -> Σ ⨾ Δ ⊢ B : tSort S1 ->
   normal_form_eqb Σ m m' = true ->
   normal_form_eqb Σ a a' = true ->
   comp_argsV_sound a ->
   (∑ c, leq_sort Σ c S0 × leq_sort Σ c S1) ×
   (wf_sort Σ U -> leq_sort Σ S0 U -> leq_sort Σ S1 U ->
-   convSpec0 typing Σ Γ (tUp S0 U A) (tUp S1 U B) (tSort U)).
+   Σ ⨾ Γ ⊢ tUp S0 U A ≡ tUp S1 U B : tSort U).
 Proof.
   intros hbr rA rB tA tB em ea hV.
   destruct (comp_indV_side hA rA tA)
@@ -5432,9 +5432,9 @@ Qed.
 (** The node as a term: it is a type at some sort, with residuals. *)
 Lemma comp_deep_normal_whnf_indV_inv {Γ t n A nA s0}
     (h : deep_normal_whnf Σ Γ t n A nA s0) :
-  forall i s m a T, n = nfIndV i s m a -> comp_residuals h -> typing Σ Γ t T ->
+  forall i s m a T, n = nfIndV i s m a -> comp_residuals h -> Σ ⨾ Γ ⊢ t : T ->
   ∑ S1 (hw : whnf Σ Γ t) (hT : deep_type_whnf Σ Γ t n S1),
-    typing Σ Γ t (tSort S1) × comp_residuals hw × comp_residuals hT.
+    Σ ⨾ Γ ⊢ t : tSort S1 × comp_residuals hw × comp_residuals hT.
 Proof.
   unfold deep_normal_whnf in h.
   remember (nj_normal_whnf Γ t n A nA s0) as j eqn:ej.
@@ -5697,8 +5697,8 @@ Theorem comp_deep_normal_comparison_sound
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Γ u m A mA s' ->
   normal_form_eqb Σ n m = true ->
   comp_sorted_at Γ A s -> comp_sorted_at Γ A s' ->
-  typing Σ Γ t A -> typing Σ Γ u A ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A ->
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   intros ht hu e hAs hAs' htA huA.
   pose proof (normal_derivation_comp_comparison_sound ht) as hs.
@@ -5719,7 +5719,7 @@ Proof.
 Qed.
 
 Theorem comp_whred_comparison_sound {Γ t u T} (hr : whred Σ Γ t u) :
-  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T × Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   exact (comp_residuals_whred_sound wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals hr)).

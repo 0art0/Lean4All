@@ -82,7 +82,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Lemma arithmetic_boolean_type_typing Γ : wf_local Σ Γ ->
- typing Σ Γ (literal_nat_type boolean) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ literal_nat_type boolean : tSort Sort.type1.
 Proof.
  intros local. pose proof (literal_header _ _ _ bview) as header.
  destruct header as (_ & _ & params & free & _ & indices & sort & rest).
@@ -95,7 +95,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_boolean_typing Γ value : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_boolean boolean value) (literal_nat_type boolean).
+ Σ ⨾ Γ ⊢ arithmetic_boolean boolean value : literal_nat_type boolean.
 Proof.
  intros local. pose proof (literal_header _ _ _ bview) as header.
  destruct header as (_ & _ & params & free & rest).
@@ -130,7 +130,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Lemma arithmetic_boolean_unary_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_boolean_unary_type key boolean) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_boolean_unary_type key boolean : tSort Sort.type1.
 Proof.
  intros local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
   by (rewrite sort_of_product_idem;reflexivity).
@@ -138,7 +138,7 @@ Proof.
  exact (arithmetic_boolean_type_typing bview bfound _ (arithmetic_context view found Γ local)).
 Qed.
 Lemma arithmetic_boolean_binary_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_boolean_binary_type key boolean) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_boolean_binary_type key boolean : tSort Sort.type1.
 Proof.
  intros local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
   by (rewrite sort_of_product_idem;reflexivity).
@@ -147,9 +147,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_boolean_call_typing Γ function a b :
- typing Σ Γ function (arithmetic_boolean_binary_type key boolean) ->
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ (arithmetic_boolean_call key boolean function a b) (literal_nat_type boolean).
+ Σ ⨾ Γ ⊢ function : arithmetic_boolean_binary_type key boolean ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_boolean_call key boolean function a b : literal_nat_type boolean.
 Proof.
  intros typed first second. pose proof (typing_wf_local typed) as local.
  change (typing Σ Γ (arithmetic_boolean_call key boolean function a b) ((literal_nat_type boolean){0 := b})).
@@ -166,11 +166,11 @@ Proof.
  - exact second.
 Qed.
 Lemma arithmetic_boolean_call_congruence Γ function a a' b b' :
- typing Σ Γ function (arithmetic_boolean_binary_type key boolean) ->
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function a b)
-  (arithmetic_boolean_call key boolean function a' b') (literal_nat_type boolean).
+ Σ ⨾ Γ ⊢ function : arithmetic_boolean_binary_type key boolean ->
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_boolean_call key boolean function a b ≡
+  arithmetic_boolean_call key boolean function a' b' : literal_nat_type boolean.
 Proof.
  intros typed first second. pose proof (typing_wf_local typed) as local.
  change (convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function a b)
@@ -188,8 +188,8 @@ Proof.
  - exact second.
 Qed.
 Lemma arithmetic_boolean_closed_function Γ function :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) -> wf_local Σ Γ ->
- typing Σ Γ function (arithmetic_boolean_binary_type key boolean).
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean -> wf_local Σ Γ ->
+ Σ ⨾ Γ ⊢ function : arithmetic_boolean_binary_type key boolean.
 Proof.
  intros typed local. pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.
  assert (extended : wf_local Σ ([] ,,, Γ)) by (rewrite app_context_nil_l;exact local).
@@ -217,8 +217,8 @@ Record arithmetic_boolean_equations Γ operation function := {
 
 Theorem arithmetic_boolean_conversion Γ operation function :
  wf_local Σ Γ -> arithmetic_boolean_equations Γ operation function -> forall a b,
- convSpec0 typing Σ Γ (arithmetic_boolean_call key boolean function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (arithmetic_boolean boolean (natural_boolean_value operation a b)) (literal_nat_type boolean).
+ Σ ⨾ Γ ⊢ arithmetic_boolean_call key boolean function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  arithmetic_boolean boolean (natural_boolean_value operation a b) : literal_nat_type boolean.
 Proof.
  intros local [zz zs sz ss] [a]. induction a using N.peano_rect;intros [b];induction b using N.peano_rect.
  - rewrite natural_boolean_zero_zero;exact zz.
@@ -244,16 +244,16 @@ Record arithmetic_open_boolean_equations operation function := {
    (arithmetic_boolean_open_right key boolean operation function boundary) (literal_nat_type boolean)
 }.
 Lemma arithmetic_boolean_open_instantiated operation function Γ a b :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) -> wf_local Σ Γ ->
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean -> wf_local Σ Γ ->
  arithmetic_open_boolean_equations operation function -> forall boundary,
- convSpec0 typing Σ Γ
-  (arithmetic_boolean_call key boolean function
+ Σ ⨾ Γ ⊢
+  arithmetic_boolean_call key boolean function
    (arithmetic_boolean_first key boundary (tNat (mkInd key 0) a))
-   (arithmetic_boolean_second key boundary (tNat (mkInd key 0) b)))
+   (arithmetic_boolean_second key boundary (tNat (mkInd key 0) b)) ≡
   (match boundary with boolean_ss => arithmetic_boolean_call key boolean function
     (tNat (mkInd key 0) a) (tNat (mkInd key 0) b)
-   | _ => arithmetic_boolean boolean (arithmetic_boolean_boundary_value operation boundary) end)
-  (literal_nat_type boolean).
+   | _ => arithmetic_boolean boolean (arithmetic_boolean_boundary_value operation boundary) end) :
+  literal_nat_type boolean.
 Proof.
  intros typed local [equations] boundary. pose (a' := tNat (mkInd key 0) a). pose (b' := tNat (mkInd key 0) b).
  assert (first : typing Σ Γ a' (literal_nat_type key)) by (now apply type_Nat with (view := view)).
@@ -267,7 +267,7 @@ Proof.
  rewrite !(inst_closed0 (arithmetic_two_subst a' b') function closed) in converted;exact converted.
 Qed.
 Lemma arithmetic_open_boolean_instances operation function :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) ->
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
  arithmetic_open_boolean_equations operation function -> forall Γ,
  wf_local Σ Γ -> arithmetic_boolean_equations Γ operation function.
 Proof.

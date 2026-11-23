@@ -48,7 +48,7 @@ Lemma arithmetic_context Γ : wf_local Σ Γ ->
 Proof. intro local. constructor; [exact local|now apply arithmetic_domain]. Qed.
 
 Lemma arithmetic_unary_type_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_unary_type key) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_unary_type key : tSort Sort.type1.
 Proof.
  intro local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
    by (rewrite sort_of_product_idem; reflexivity).
@@ -57,7 +57,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_binary_type_sorted Γ : wf_local Σ Γ ->
- typing Σ Γ (arithmetic_binary_type key) (tSort Sort.type1).
+ Σ ⨾ Γ ⊢ arithmetic_binary_type key : tSort Sort.type1.
 Proof.
  intro local. replace (tSort Sort.type1) with (tSort (Sort.sort_of_product Sort.type1 Sort.type1))
    by (rewrite sort_of_product_idem; reflexivity).
@@ -66,10 +66,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_call_typing Γ f a b :
- typing Σ Γ f (arithmetic_binary_type key) ->
- typing Σ Γ a (literal_nat_type key) ->
- typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ (arithmetic_call key f a b) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ f : arithmetic_binary_type key ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_call key f a b : literal_nat_type key.
 Proof.
  intros function first second. pose proof (typing_wf_local function) as local.
  change (typing Σ Γ (arithmetic_call key f a b) ((literal_nat_type key){0 := b})).
@@ -87,10 +87,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_apply_congruence Γ result f g a b :
- typing Σ (Γ ,, vass arithmetic_binder Sort.type1 (literal_nat_type key)) result (tSort Sort.type1) ->
- convSpec0 typing Σ Γ f g (tProd arithmetic_binder Sort.type1 Sort.type1 (literal_nat_type key) result) ->
- convSpec0 typing Σ Γ a b (literal_nat_type key) ->
- convSpec0 typing Σ Γ (arithmetic_apply key result f a) (arithmetic_apply key result g b) (result{0 := a}).
+ Σ ⨾ Γ ,, vass arithmetic_binder Sort.type1 (literal_nat_type key) ⊢ result : tSort Sort.type1 ->
+ Σ ⨾ Γ ⊢ f ≡ g : tProd arithmetic_binder Sort.type1 Sort.type1 (literal_nat_type key) result ->
+ Σ ⨾ Γ ⊢ a ≡ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_apply key result f a ≡ arithmetic_apply key result g b : (result{0 := a}).
 Proof.
  intros sorted functions arguments.
  pose proof (typing_wf_local (conv_typing wfΣ _ _ _ _ functions).1) as local.
@@ -108,10 +108,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_call_congruence Γ f a a' b b' :
- typing Σ Γ f (arithmetic_binary_type key) ->
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- convSpec0 typing Σ Γ (arithmetic_call key f a b) (arithmetic_call key f a' b') (literal_nat_type key).
+ Σ ⨾ Γ ⊢ f : arithmetic_binary_type key ->
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_call key f a b ≡ arithmetic_call key f a' b' : literal_nat_type key.
 Proof.
  intros function first second. pose proof (typing_wf_local function) as local.
  change (convSpec0 typing Σ Γ (arithmetic_call key f a b)
@@ -128,8 +128,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_self_conversion Γ A (self : literal_self_view key A) :
- forall T a b, typing Σ Γ A T ->
- convSpec0 typing Σ Γ a b (literal_nat_type key) -> convSpec0 typing Σ Γ a b A.
+ forall T a b, Σ ⨾ Γ ⊢ A : T ->
+ Σ ⨾ Γ ⊢ a ≡ b : literal_nat_type key -> Σ ⨾ Γ ⊢ a ≡ b : A.
 Proof.
  induction self as [|s s' A self ih]; intros T a b sorted converted; [exact converted|].
  destruct (inversion_tUp sorted) as [inner [target ordered]].
@@ -137,8 +137,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_successor_congruence Γ a b :
- convSpec0 typing Σ Γ a b (literal_nat_type key) ->
- convSpec0 typing Σ Γ (literal_nat_next key a) (literal_nat_next key b) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ a ≡ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ literal_nat_next key a ≡ literal_nat_next key b : literal_nat_type key.
 Proof.
  intros converted. pose proof (typing_wf_local (conv_typing wfΣ _ _ _ _ converted).1) as local.
  pose proof (literal_rule_declared_next _ _ view found) as declared.
@@ -164,9 +164,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_literal_call_typing Γ f a b :
- typing Σ Γ f (arithmetic_binary_type key) ->
- typing Σ Γ (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-   (literal_nat_type key).
+ Σ ⨾ Γ ⊢ f : arithmetic_binary_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) :
+   literal_nat_type key.
 Proof.
  intro function. apply arithmetic_call_typing; [exact function| |].
  all: eapply type_Nat with (view := view); [exact (typing_wf_local function)|exact found].
@@ -188,9 +188,9 @@ Record arithmetic_addition_equations Γ f := {
 Lemma arithmetic_addition_conversion Γ f :
  wf_local Σ Γ -> arithmetic_addition_equations Γ f ->
  forall a b,
- convSpec0 typing Σ Γ
-  (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.add a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢
+  arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.add a b) : literal_nat_type key.
 Proof.
  intros local [zero step] a [b]. induction b using N.peano_rect.
  - rewrite ((proj1 NatArithmetic.binary_addition_equations) a). exact (zero a).
@@ -210,8 +210,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_closed_function Γ f :
- typing Σ [] f (arithmetic_binary_type key) -> wf_local Σ Γ ->
- typing Σ Γ f (arithmetic_binary_type key).
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key -> wf_local Σ Γ ->
+ Σ ⨾ Γ ⊢ f : arithmetic_binary_type key.
 Proof.
  intros function local.
  pose proof (subject_closed (wfΣ := wfΣ) function) as closed.
@@ -231,7 +231,7 @@ Proof.
  apply arithmetic_context. apply arithmetic_context. constructor.
 Qed.
 Lemma arithmetic_two_first :
- typing Σ (arithmetic_two_context key) (tRel 1) (literal_nat_type key).
+ Σ ⨾ arithmetic_two_context key ⊢ tRel 1 : literal_nat_type key.
 Proof.
  change (typing Σ (arithmetic_two_context key) (tRel 1)
   (lift0 2 (literal_nat_type key))).
@@ -240,7 +240,7 @@ Proof.
   [apply arithmetic_two_context_wf|reflexivity].
 Qed.
 Lemma arithmetic_two_second :
- typing Σ (arithmetic_two_context key) (tRel 0) (literal_nat_type key).
+ Σ ⨾ arithmetic_two_context key ⊢ tRel 0 : literal_nat_type key.
 Proof.
  change (typing Σ (arithmetic_two_context key) (tRel 0)
   (lift0 1 (literal_nat_type key))).
@@ -262,7 +262,7 @@ Record arithmetic_open_addition_equations f := {
 }.
 
 Lemma arithmetic_two_substitution Γ a b :
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
  well_subst Σ (arithmetic_two_context key) (arithmetic_two_subst a b) Γ.
 Proof.
  intros first second. split.
@@ -282,7 +282,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_open_addition_instances f :
- typing Σ [] f (arithmetic_binary_type key) -> arithmetic_open_addition_equations f ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key -> arithmetic_open_addition_equations f ->
  forall Γ, wf_local Σ Γ -> arithmetic_addition_equations Γ f.
 Proof.
  intros function [zero step] Γ local.

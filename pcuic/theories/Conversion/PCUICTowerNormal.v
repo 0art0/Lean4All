@@ -50,7 +50,7 @@ Proof. destruct s, s'; cbn; intro l; try contradiction; reflexivity. Qed.
 
 (** The sort of a tower of lifts over a sort is not [SProp]. *)
 Lemma tower_sort_not_sprop T : forall Γ s S,
-  Σ ;;; Γ |- T : tSort s -> up_core T = tSort S -> Sort.is_sprop s = false.
+  Σ ⨾ Γ ⊢ T : tSort s -> up_core T = tSort S -> Sort.is_sprop s = false.
 Proof.
   induction T; intros Γ s0 S h e; cbn in e; try discriminate e.
   - noconf e.
@@ -64,7 +64,7 @@ Proof.
 Qed.
 
 Lemma tower_arity_not_sprop T : forall Γ s na sA sB D C l0,
-  Σ ;;; Γ |- T : tSort s -> up_core T = tProd na sA sB D C -> up_core C = tSort l0 ->
+  Σ ⨾ Γ ⊢ T : tSort s -> up_core T = tProd na sA sB D C -> up_core C = tSort l0 ->
   Sort.is_sprop s = false.
 Proof.
   induction T; intros Γ s0 na' sA' sB' D C l0 h e eC; cbn in e; try discriminate e.
@@ -112,7 +112,7 @@ Proof.
 Qed.
 
 Lemma chain_conv {Γ X Y t v} :
-  Chain Σ Γ X Y -> convSpec0 typing Σ Γ t v X -> convSpec0 typing Σ Γ t v Y.
+  Chain Σ Γ X Y -> Σ ⨾ Γ ⊢ t ≡ v : X -> Σ ⨾ Γ ⊢ t ≡ v : Y.
 Proof.
   intros ch h. exact (conv_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) t v h).
 Qed.
@@ -204,11 +204,11 @@ Lemma deep_normal_at_tower_prod_inv Γ g n T nA sT na a b D C :
   ∑ b' C' f1 r nD nC nb,
     (up_core C' = up_core C) ×
     (n = nfLambda r a b' nD nC nb) ×
-    convSpec0 typing Σ Γ T (tProd na a b' D C') (tSort sT) ×
-    convSpec0 typing Σ Γ g f1 (tProd na a b' D C') ×
+    Σ ⨾ Γ ⊢ T ≡ tProd na a b' D C' : tSort sT ×
+    Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b' D C' ×
     deep_normal Σ (Γ ,, vass na a D)
       (tApp na a b' (lift0 1 D) (lift 1 1 C') (lift0 1 f1) (tRel 0)) nb C' nC b' ×
-    typing Σ Γ g (tProd na a b' D C').
+    Σ ⨾ Γ ⊢ g : tProd na a b' D C'.
 Proof.
   intros h e l0 hl. unfold deep_normal in h. revert e. depelim h; intro e'.
   2:{ exfalso.
@@ -237,19 +237,19 @@ Qed.
 Lemma arity_raise_conv_e Γ na sD k k' K D D' g g' :
   lift_typing typing Σ Γ (j_vass_s na D sD) ->
   lift_typing typing Σ Γ (j_vass_s na D' sD) ->
-  convSpec0 typing Σ Γ D D' (tSort sD) ->
+  Σ ⨾ Γ ⊢ D ≡ D' : tSort sD ->
   wf_sort Σ k -> wf_sort Σ k' -> wf_sort Σ K ->
   leq_sort (global_ext_constraints Σ) k K -> leq_sort (global_ext_constraints Σ) k' K ->
-  typing Σ Γ g (tProd na sD (Sort.super k) D (tSort k)) ->
-  typing Σ Γ g' (tProd na sD (Sort.super k') D' (tSort k')) ->
-  convSpec0 typing Σ (Γ ,, vass na sD D)
-    (tUp k K (tApp na sD (Sort.super k) (lift0 1 D) (tSort k) (lift0 1 g) (tRel 0)))
-    (tUp k' K (tApp na sD (Sort.super k') (lift0 1 D') (tSort k') (lift0 1 g') (tRel 0)))
-    (tSort K) ->
-  convSpec0 typing Σ Γ
-    (tUpA (tProd na sD (Sort.super k) D (tSort k)) K g)
-    (tUpA (tProd na sD (Sort.super k') D' (tSort k')) K g')
-    (tProd na sD (Sort.super K) D (tSort K)).
+  Σ ⨾ Γ ⊢ g : tProd na sD (Sort.super k) D (tSort k) ->
+  Σ ⨾ Γ ⊢ g' : tProd na sD (Sort.super k') D' (tSort k') ->
+  Σ ⨾ Γ ,, vass na sD D ⊢
+    tUp k K (tApp na sD (Sort.super k) (lift0 1 D) (tSort k) (lift0 1 g) (tRel 0)) ≡
+    tUp k' K (tApp na sD (Sort.super k') (lift0 1 D') (tSort k') (lift0 1 g') (tRel 0)) :
+    tSort K ->
+  Σ ⨾ Γ ⊢
+    tUpA (tProd na sD (Sort.super k) D (tSort k)) K g ≡
+    tUpA (tProd na sD (Sort.super k') D' (tSort k')) K g' :
+    tProd na sD (Sort.super K) D (tSort K).
 Proof.
   intros hjD hjD' cD wk wk' wK lK lK' hg hg' cbody.
   pose proof (vass_s_wf hjD) as wfΓ1.
@@ -306,20 +306,20 @@ Qed.
 Lemma arity_walk_conv Γ na na' sD sa sa' b0 b0' k k' K Du Du' DJ DJ' C0 C0' a a' f1 f1' T :
   lift_typing typing Σ Γ (j_vass_s na DJ sD) ->
   lift_typing typing Σ Γ (j_vass_s na DJ' sD) ->
-  convSpec0 typing Σ Γ DJ DJ' (tSort sD) ->
+  Σ ⨾ Γ ⊢ DJ ≡ DJ' : tSort sD ->
   wf_sort Σ k -> wf_sort Σ k' -> wf_sort Σ K ->
   leq_sort (global_ext_constraints Σ) k K -> leq_sort (global_ext_constraints Σ) k' K ->
   Chain Σ Γ DJ Du ->
-  convSpec0 typing Σ Γ a f1 (tProd na sD (Sort.super k) DJ (tSort k)) ->
-  convSpec0 typing Σ Γ a' f1' (tProd na sD (Sort.super k') DJ' (tSort k')) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Du)
-    (tUp k K (tApp na sa b0 (lift0 1 Du) (lift 1 1 C0) (lift0 1 f1) (tRel 0)))
-    (tUp k' K (tApp na' sa' b0' (lift0 1 Du') (lift 1 1 C0') (lift0 1 f1') (tRel 0)))
-    (tSort K) ->
-  Σ ;;; Γ |- tUpA (tProd na sD (Sort.super k) DJ (tSort k)) K a : T ->
-  convSpec0 typing Σ Γ
-    (tUpA (tProd na sD (Sort.super k) DJ (tSort k)) K a)
-    (tUpA (tProd na sD (Sort.super k') DJ' (tSort k')) K a') T.
+  Σ ⨾ Γ ⊢ a ≡ f1 : tProd na sD (Sort.super k) DJ (tSort k) ->
+  Σ ⨾ Γ ⊢ a' ≡ f1' : tProd na sD (Sort.super k') DJ' (tSort k') ->
+  Σ ⨾ Γ ,, vass na sa Du ⊢
+    tUp k K (tApp na sa b0 (lift0 1 Du) (lift 1 1 C0) (lift0 1 f1) (tRel 0)) ≡
+    tUp k' K (tApp na' sa' b0' (lift0 1 Du') (lift 1 1 C0') (lift0 1 f1') (tRel 0)) :
+    tSort K ->
+  Σ ⨾ Γ ⊢ tUpA (tProd na sD (Sort.super k) DJ (tSort k)) K a : T ->
+  Σ ⨾ Γ ⊢
+    tUpA (tProd na sD (Sort.super k) DJ (tSort k)) K a ≡
+    tUpA (tProd na sD (Sort.super k') DJ' (tSort k')) K a' : T.
 Proof.
   intros hjD hjD' cD wk wk' wK lK lK' ch ca ca' hU hT.
   pose proof (conv_typing wfΣ _ _ _ _ ca) as [ha hf].
@@ -420,18 +420,18 @@ Qed.
 
 Lemma ctx_inst_cons_inv Γ y ys na sd T (tel : context) :
   ctx_inst (typing Σ) Γ (y :: ys) (vass na sd T :: tel) ->
-  (Σ ;;; Γ |- y : T) × ctx_inst (typing Σ) Γ ys (subst_telescope [y] 0 tel).
+  (Σ ⨾ Γ ⊢ y : T) × ctx_inst (typing Σ) Γ ys (subst_telescope [y] 0 tel).
 Proof. intro h. depelim h. split; assumption. Qed.
 
 (** What the walk reads at an arity entry: the canonical product the
     raised node is annotated with, and the chains reaching it. *)
 Lemma arity_entry_canon Γ ty s sJ na0 sA sB D C j l lA x w uJ Su SJ :
   up_core ty = tProd na0 sA sB D C -> up_core D = tRel j -> up_core C = tSort l ->
-  Σ ;;; Γ |- subst s 0 ty@[w] : tSort Su ->
-  Σ ;;; Γ |- subst sJ 0 ty@[uJ] : tSort SJ ->
+  Σ ⨾ Γ ⊢ subst s 0 ty@[w] : tSort Su ->
+  Σ ⨾ Γ ⊢ subst sJ 0 ty@[uJ] : tSort SJ ->
   nth_error s j = Some x ->
   nth_error sJ j = Some (tUp (subst_instance_sort w lA) (subst_instance_sort uJ lA) x) ->
-  Σ ;;; Γ |- x : tSort (subst_instance_sort w lA) ->
+  Σ ⨾ Γ ⊢ x : tSort (subst_instance_sort w lA) ->
   wf_sort Σ (subst_instance_sort uJ lA) ->
   leq_sort (global_ext_constraints Σ) (subst_instance_sort w lA) (subst_instance_sort uJ lA) ->
   lift_typing typing Σ Γ (j_vass_s na0 (subst0 sJ D@[uJ]) (subst_instance_sort uJ sA)) ×
@@ -507,13 +507,13 @@ Lemma walk_inv_nth Γ Δ pre s s' sJ sJ' j lA :
   ∑ x x', (nth_error s j = Some x) × (nth_error s' j = Some x') ×
     (nth_error sJ j = Some (tUp (subst_instance_sort u lA) (subst_instance_sort uJ lA) x)) ×
     (nth_error sJ' j = Some (tUp (subst_instance_sort u' lA) (subst_instance_sort uJ lA) x')) ×
-    typing Σ Γ x (tSort (subst_instance_sort u lA)) ×
-    typing Σ Δ x' (tSort (subst_instance_sort u' lA)) ×
+    Σ ⨾ Γ ⊢ x : tSort (subst_instance_sort u lA) ×
+    Σ ⨾ Δ ⊢ x' : tSort (subst_instance_sort u' lA) ×
     wf_sort Σ (subst_instance_sort uJ lA) ×
-    convSpec0 typing Σ Γ
-      (tUp (subst_instance_sort u lA) (subst_instance_sort uJ lA) x)
-      (tUp (subst_instance_sort u' lA) (subst_instance_sort uJ lA) x')
-      (tSort (subst_instance_sort uJ lA)).
+    Σ ⨾ Γ ⊢
+      tUp (subst_instance_sort u lA) (subst_instance_sort uJ lA) x ≡
+      tUp (subst_instance_sort u' lA) (subst_instance_sort uJ lA) x' :
+      tSort (subst_instance_sort uJ lA).
 Proof.
   intro h. induction h in j |- *; destruct j; cbn; try discriminate.
   - intro e. injection e as ->.
@@ -533,14 +533,14 @@ Lemma indV_args_walk (tel : context) :
     movable_tel pre tel = true ->
     walk_inv Γ Δ pre s s' sJ sJ' ->
     ctx_inst (typing Σ) Γ (raise_args_from u uJ sJ tel args)
-      (subst_telescope sJ 0 (subst_instance uJ tel)) ->
+      (subst_telescope sJ 0 tel@[uJ]) ->
     ctx_inst (typing Σ) Γ (raise_args_from u' uJ sJ' tel args')
-      (subst_telescope sJ' 0 (subst_instance uJ tel)) ->
-    deep_args Σ Γ args (subst_telescope s 0 (subst_instance u tel)) n ->
-    deep_args Σ Δ args' (subst_telescope s' 0 (subst_instance u' tel)) m ->
+      (subst_telescope sJ' 0 tel@[uJ]) ->
+    deep_args Σ Γ args (subst_telescope s 0 tel@[u]) n ->
+    deep_args Σ Δ args' (subst_telescope s' 0 tel@[u']) m ->
     normal_form_eqb Σ (el_args u tel n) (el_args u' tel m) = true ->
     argsV_sound (Σ := Σ) (el_args u tel n) ->
-    All2 (fun x y => forall T, typing Σ Γ x T -> convSpec0 typing Σ Γ x y T)
+    All2 (fun x y => forall T, Σ ⨾ Γ ⊢ x : T -> Σ ⨾ Γ ⊢ x ≡ y : T)
       (raise_args_from u uJ sJ tel args) (raise_args_from u' uJ sJ' tel args').
 Proof.
   induction tel as [|d tel0 ih];

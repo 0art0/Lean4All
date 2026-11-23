@@ -33,13 +33,13 @@ Record arithmetic_shift_left_equations Γ multiplication function := {
     (tNat (mkInd key 0) b)) (literal_nat_type key)
 }.
 Theorem arithmetic_shift_left_conversion Γ multiplication function :
- wf_local Σ Γ -> typing Σ Γ function (arithmetic_binary_type key) ->
- (forall a b,convSpec0 typing Σ Γ (arithmetic_call key multiplication
-    (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-    (tNat (mkInd key 0) (NatLit.mul a b)) (literal_nat_type key)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ function : arithmetic_binary_type key ->
+ (forall a b,Σ ⨾ Γ ⊢ arithmetic_call key multiplication
+    (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+    tNat (mkInd key 0) (NatLit.mul a b) : literal_nat_type key) ->
  arithmetic_shift_left_equations Γ multiplication function -> forall a b,
- convSpec0 typing Σ Γ (arithmetic_call key function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-   (tNat (mkInd key 0) (NatLit.shiftl a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_call key function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+   tNat (mkInd key 0) (NatLit.shiftl a b) : literal_nat_type key.
 Proof.
  intros local typed multiplication_correct [zero step] a [b];revert a.
  induction b using N.peano_rect;intro a.
@@ -64,8 +64,8 @@ Record arithmetic_open_shift_left_equations multiplication function := {
       (tNat (mkInd key 0) (NatLit.of_N 2)) (tRel 1)) (tRel 0)) (literal_nat_type key)
 }.
 Lemma arithmetic_open_shift_left_instances multiplication function :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) -> arithmetic_open_shift_left_equations multiplication function ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key -> arithmetic_open_shift_left_equations multiplication function ->
  forall Γ,wf_local Σ Γ -> arithmetic_shift_left_equations Γ multiplication function.
 Proof.
  intros multiplication_typed function_typed [zero step] Γ local.

@@ -63,7 +63,7 @@ Proof. apply decompose_app_rec_rename. Qed.
 
 Lemma rename_subst_instance :
   forall u t f,
-    rename f (subst_instance u t) = subst_instance u (rename f t).
+    rename f t@[u] = (rename f t)@[u].
 Proof.
   intros u t f.
   rw /subst_instance /=.
@@ -600,8 +600,8 @@ Context `{cf : checker_flags}.
 
 
 Lemma rename_context_subst_instance f u Γ :
-  rename_context f (subst_instance u Γ) =
-  subst_instance u (rename_context f Γ).
+  rename_context f Γ@[u] =
+  (rename_context f Γ)@[u].
 Proof using Type. unfold rename_context.
   (* A declaration records a SORT, so substituting an instance in a context maps
      the sorts too ([map_context_su]) and the generic fold/map interchange

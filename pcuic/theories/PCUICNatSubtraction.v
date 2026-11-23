@@ -24,7 +24,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (view : literal_nat_rule_view key md) (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
 Lemma arithmetic_closed_unary Γ f :
- typing Σ [] f (arithmetic_unary_type key) -> wf_local Σ Γ -> typing Σ Γ f (arithmetic_unary_type key).
+ Σ ⨾ [] ⊢ f : arithmetic_unary_type key -> wf_local Σ Γ -> Σ ⨾ Γ ⊢ f : arithmetic_unary_type key.
 Proof.
  intros typed local. pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.
  assert (extended : wf_local Σ ([] ,,, Γ)) by now rewrite app_context_nil_l.
@@ -34,8 +34,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_unary_application Γ f a :
- typing Σ Γ f (arithmetic_unary_type key) -> typing Σ Γ a (literal_nat_type key) ->
- typing Σ Γ (arithmetic_apply key (literal_nat_type key) f a) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ f : arithmetic_unary_type key -> Σ ⨾ Γ ⊢ a : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_apply key (literal_nat_type key) f a : literal_nat_type key.
 Proof.
  intros function argument. pose proof (typing_wf_local function) as local.
  change (typing Σ Γ (arithmetic_apply key (literal_nat_type key) f a) ((literal_nat_type key){0 := a})).
@@ -53,10 +53,10 @@ Record arithmetic_open_predecessor_equations p := {
 }.
 
 Lemma arithmetic_predecessor_conversion p :
- typing Σ [] p (arithmetic_unary_type key) -> arithmetic_open_predecessor_equations p ->
+ Σ ⨾ [] ⊢ p : arithmetic_unary_type key -> arithmetic_open_predecessor_equations p ->
  forall Γ, wf_local Σ Γ -> forall a,
- convSpec0 typing Σ Γ (arithmetic_apply key (literal_nat_type key) p (tNat (mkInd key 0) a))
-  (tNat (mkInd key 0) (nat_predecessor a)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_apply key (literal_nat_type key) p (tNat (mkInd key 0) a) ≡
+  tNat (mkInd key 0) (nat_predecessor a) : literal_nat_type key.
 Proof.
  intros typed [zero step] Γ local a.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.
@@ -104,12 +104,12 @@ Record arithmetic_subtraction_equations Γ p f := {
 }.
 
 Lemma arithmetic_subtraction_conversion Γ p f :
- wf_local Σ Γ -> typing Σ Γ p (arithmetic_unary_type key) ->
- (forall a, convSpec0 typing Σ Γ (arithmetic_apply key (literal_nat_type key) p (tNat (mkInd key 0) a))
-  (tNat (mkInd key 0) (nat_predecessor a)) (literal_nat_type key)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ p : arithmetic_unary_type key ->
+ (forall a, Σ ⨾ Γ ⊢ arithmetic_apply key (literal_nat_type key) p (tNat (mkInd key 0) a) ≡
+  tNat (mkInd key 0) (nat_predecessor a) : literal_nat_type key) ->
  arithmetic_subtraction_equations Γ p f -> forall a b,
- convSpec0 typing Σ Γ (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.sub a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.sub a b) : literal_nat_type key.
 Proof.
  intros local predecessor_typed predecessor_correct [zero step] a [b]. induction b using N.peano_rect.
  - rewrite binary_subtraction_zero. exact (zero a).
@@ -148,7 +148,7 @@ Record arithmetic_open_subtraction_equations predecessor f := {
 }.
 
 Lemma arithmetic_open_subtraction_instances predecessor f :
- typing Σ [] predecessor (arithmetic_unary_type key) -> typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key -> Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_open_subtraction_equations predecessor f ->
  forall Γ, wf_local Σ Γ -> arithmetic_subtraction_equations Γ predecessor f.
 Proof.

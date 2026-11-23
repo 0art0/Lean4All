@@ -210,7 +210,7 @@ Let hHeads : DeclarativeNeutralInjectivity Σ := comparison_neutral_injectivity 
     comparison up to lifts. *)
 Lemma computational_type_el_chain {Γ Γ' A B n m s s' s0 s0'} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
   normal_derivation Σ (nj_type Γ A n s) -> normal_derivation Σ (nj_type Γ' B m s') ->
   normal_type_el_eqb Σ s n s' m = true ->
   Chain Σ Γ A B.
@@ -230,7 +230,7 @@ Qed.
     lifts: completeness along chains. *)
 Lemma chain_computational_type_el {Γ Γ' A B n m s s' s0 s0'} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
   normal_derivation Σ (nj_type Γ A n s) -> normal_derivation Σ (nj_type Γ' B m s') ->
   Chain Σ Γ A B -> normal_type_el_eqb Σ s n s' m = true.
 Proof.
@@ -250,7 +250,7 @@ Qed.
 (** At equal sorts, chain related types have equal normal forms. *)
 Lemma chain_computational_type_eq {Γ Γ' A B n m s s'} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- B : tSort s' -> normal_sort_eqb Σ s s' = true ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ B : tSort s' -> normal_sort_eqb Σ s s' = true ->
   normal_derivation Σ (nj_type Γ A n s) -> normal_derivation Σ (nj_type Γ' B m s') ->
   Chain Σ Γ A B -> normal_form_eqb Σ n m = true.
 Proof.
@@ -335,7 +335,7 @@ Definition erasure_move (Γ Γ' : context) : Type :=
     [tApp (tUpA T s' g) a], whose steps include those of [g], a term whose
     erasure is the function part of [e]. *)
 Definition stuck_at (Γ' : context) (e : term) : Type :=
-  forall l u U u', e = mkApps (ea u) l -> Σ ;;; Γ' |- u : U -> whred1 Σ Γ' u u' ->
+  forall l u U u', e = mkApps (ea u) l -> Σ ⨾ Γ' ⊢ u : U -> whred1 Σ Γ' u u' ->
     ea u' = ea u.
 
 (** Two telescopes related entry by entry: assumption types by a Chain, and
@@ -346,7 +346,7 @@ Inductive tel_rel (Γ Γ' : context) : context -> context -> Type :=
 | tel_rel_nil : tel_rel Γ Γ' [] []
 | tel_rel_ass na s A Δ na' s' A' Δ' :
     Chain Σ Γ A A' ->
-    (forall a a', Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
+    (forall a a', Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ' ⊢ a' : A' ->
       convSpec0 typing Σ Γ  a a' A ->
       tel_rel Γ Γ' (subst_telescope [a] 0 Δ) (subst_telescope [a'] 0 Δ')) ->
     tel_rel Γ Γ' (vass na s A :: Δ) (vass na' s' A' :: Δ')
@@ -360,7 +360,7 @@ Derive Signature for tel_rel.
     records are only Chain related through their types, so their erasures
     may differ by lifts. *)
 Definition args_agree (Γ : context) (a a' : term) : Type :=
-  (ea a = ea a') + ∑ T, convSpec0 typing Σ Γ  a a' T.
+  (ea a = ea a') + ∑ T, Σ ⨾ Γ ⊢ a ≡ a' : T.
 
 Lemma args_agree_of_erase {Γ l l'} : map ea l = map ea l' -> All2 (args_agree Γ) l l'.
 Proof.
@@ -376,8 +376,8 @@ Definition branch_typings (Γ : context) ci md id (p : predicate term) k ctors b
   All2i (fun i cdecl br =>
     let brctxty := case_branch_type ci.(ci_ind) md id p br (case_predicate_term ci md id p) i cdecl in
     wf_local Σ (Γ ,,, brctxty.1) ×
-    Σ ;;; Γ ,,, brctxty.1 |- br.(bbody) : brctxty.2 ×
-    Σ ;;; Γ ,,, brctxty.1 |- brctxty.2 : tSort p.(psort))
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2 ×
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort p.(psort))
     k ctors brs.
 
 (** * Typed reductions of equal erasure in moved contexts
@@ -387,7 +387,7 @@ Definition branch_typings (Γ : context) ci md id (p : predicate term) k ctors b
     induction supplies for the steps of its reductions, from the
     subderivations of the steps. *)
 Definition step_keeps (Γ Γ' : context) (t t' : term) : Type :=
-  forall T u U, Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
+  forall T u U, Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U -> is_relevant typing Σ Γ' U ->
     whne Σ Γ' u -> ea t = ea u -> ea t' = ea t.
 
 Inductive kept_red (Γ Γ' : context) : term -> term -> Type :=
@@ -398,33 +398,33 @@ Inductive kept_red (Γ Γ' : context) : term -> term -> Type :=
 Definition erasure_property (j : normalization_judgment) : Type :=
   match j with
   | nj_whne Γ t => forall Γ' T,
-      erasure_move Γ Γ' -> Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T ->
+      erasure_move Γ Γ' -> Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
       stuck_at Γ' (ea t)
   | nj_whnf Γ t => forall Γ' T,
-      erasure_move Γ Γ' -> Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T ->
+      erasure_move Γ Γ' -> Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
       forall y, erased_step Σ (erase_context Γ') (ea t) y -> stuck_at Γ' (ea t)
   | nj_step Γ t t' => forall Γ', erasure_move Γ Γ' -> step_keeps Γ Γ' t t'
   | nj_red Γ t t1 => forall Γ', erasure_move Γ Γ' -> kept_red Γ Γ' t t1
   | nj_red_type Γ A A' s => forall Γ' B B' s' s0 s0',
       erasure_move Γ Γ' -> ea A = ea B ->
-      Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+      Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
       normal_derivation Σ (nj_red_type Γ' B B' s') -> ea A' = ea B'
   | nj_red_term Γ t t' A s => forall Γ' u u' B s' T U,
       erasure_move Γ Γ' -> ea t = ea u ->
-      Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T ->
-      Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
+      Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
+      Σ ⨾ Γ' ⊢ u : U -> is_relevant typing Σ Γ' U ->
       normal_derivation Σ (nj_red_term Γ' u u' B s') -> ea t' = ea u'
   | nj_type Γ A n s | nj_type_whnf Γ A n s => forall Γ' B m s' s0 s0',
       erasure_move Γ Γ' -> ea A = ea B ->
-      Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+      Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
       (normal_derivation Σ (nj_type Γ' B m s') +
        normal_derivation Σ (nj_type_whnf Γ' B m s')) ->
       normal_type_el_eqb Σ s n s' m = true
   | nj_normal Γ t n A nA s =>
       forall Γ' u m B mB s',
       erasure_move Γ Γ' -> ea t = ea u ->
-      Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- B : tSort s' ->
-      Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
+      Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ B : tSort s' ->
+      Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ' ⊢ u : B -> Chain Σ Γ A B ->
       (normal_derivation Σ (nj_normal Γ' u m B mB s') +
        (normal_derivation Σ (nj_normal_whnf Γ' u m B mB s') × Sort.is_sprop s' = false)) ->
       normal_form_eqb Σ n m = true
@@ -434,26 +434,26 @@ Definition erasure_property (j : normalization_judgment) : Type :=
       Sort.is_sprop s = false ->
       forall Γ' u m B mB s',
       erasure_move Γ Γ' -> ea t = ea u ->
-      Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- B : tSort s' ->
-      Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
+      Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ B : tSort s' ->
+      Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ' ⊢ u : B -> Chain Σ Γ A B ->
       (normal_derivation Σ (nj_normal Γ' u m B mB s') +
        (normal_derivation Σ (nj_normal_whnf Γ' u m B mB s') × Sort.is_sprop s' = false)) ->
       normal_form_eqb Σ n m = true
   | nj_neutral Γ t n A s =>
       (* A neutral is stuck, as its weak head normal form is. *)
       (forall Γ' T,
-        erasure_move Γ Γ' -> Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T ->
+        erasure_move Γ Γ' -> Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
         stuck_at Γ' (ea t)) ×
       (forall Γ' u m B s' T U,
       erasure_move Γ Γ' -> ea t = ea u ->
-      Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U ->
+      Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U ->
       normal_derivation Σ (nj_neutral Γ' u m B s') ->
       (normal_form_eqb Σ n m = true) × Chain Σ Γ A B)
   | nj_spine Γ h T args n T' => forall Γ' h' T2 args' m T2' U U',
       erasure_move Γ Γ' -> ea h = ea h' ->
       map erase_annot args = map erase_annot args' ->
-      Σ ;;; Γ |- mkApps h args : U -> Σ ;;; Γ |- h : T ->
-      Σ ;;; Γ' |- mkApps h' args' : U' -> Σ ;;; Γ' |- h' : T2 ->
+      Σ ⨾ Γ ⊢ mkApps h args : U -> Σ ⨾ Γ ⊢ h : T ->
+      Σ ⨾ Γ' ⊢ mkApps h' args' : U' -> Σ ⨾ Γ' ⊢ h' : T2 ->
       Chain Σ Γ T T2 ->
       normal_derivation Σ (nj_spine Γ' h' T2 args' m T2') ->
       (normal_form_eqb Σ n m = true) × Chain Σ Γ T' T2'
@@ -472,8 +472,8 @@ Definition erasure_property (j : normalization_judgment) : Type :=
       (normal_form_eqb Σ n m = true) × erasure_move (Γ ,,, Δ) (Γ' ,,, Δ')
   | nj_prims Γ A nA s values n => forall Γ' B mB s' values' m,
       erasure_move Γ Γ' -> map ea values = map ea values' ->
-      Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- B : tSort s' ->
-      All (fun v => Σ ;;; Γ |- v : A) values -> All (fun v => Σ ;;; Γ' |- v : B) values' ->
+      Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ B : tSort s' ->
+      All (fun v => Σ ⨾ Γ ⊢ v : A) values -> All (fun v => Σ ⨾ Γ' ⊢ v : B) values' ->
       Chain Σ Γ A B ->
       normal_derivation Σ (nj_prims Γ' B mB s' values' m) ->
       normal_form_eqb Σ n m = true
@@ -487,20 +487,20 @@ Definition erasure_property (j : normalization_judgment) : Type :=
   | nj_mfix Γ Ξ defs n => forall Γ' Ξ' defs' m,
       erasure_move Γ Γ' ->
       map erase_def defs = map erase_def defs' ->
-      All (fun d => Σ ;;; Γ |- d.(dtype) : tSort d.(dsort)) defs ->
-      All (fun d => Σ ;;; Γ' |- d.(dtype) : tSort d.(dsort)) defs' ->
+      All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) defs ->
+      All (fun d => Σ ⨾ Γ' ⊢ d.(dtype) : tSort d.(dsort)) defs' ->
       normal_derivation Σ (nj_mfix Γ' Ξ' defs' m) ->
       All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) defs defs' ×
       (erasure_move (Γ ,,, Ξ) (Γ' ,,, Ξ') -> #|Ξ| = #|Ξ'| ->
       wf_local Σ (Γ ,,, Ξ) ->
-      All (fun d => Σ ;;; Γ ,,, Ξ |- d.(dbody) : lift0 #|Ξ| d.(dtype)) defs ->
-      All (fun d => Σ ;;; Γ' ,,, Ξ' |- d.(dbody) : lift0 #|Ξ'| d.(dtype)) defs' ->
+      All (fun d => Σ ⨾ Γ ,,, Ξ ⊢ d.(dbody) : lift0 #|Ξ| d.(dtype)) defs ->
+      All (fun d => Σ ⨾ Γ' ,,, Ξ' ⊢ d.(dbody) : lift0 #|Ξ'| d.(dtype)) defs' ->
       normal_form_eqb Σ n m = true)
   end.
 
 (** The code under a lift is typed at the lift's source sort. *)
 Lemma up_code_typing {Γ s s' A T} :
-  Σ ;;; Γ |- tUp s s' A : T -> Σ ;;; Γ |- A : tSort s.
+  Σ ⨾ Γ ⊢ tUp s s' A : T -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof. clear -Σ. intro h. depind h; eauto. Qed.
 
 (** [not_up] also excludes an arity lift, which is neither a type nor a
@@ -509,7 +509,7 @@ Definition not_up (t : term) : Prop :=
   match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
 
 (** An arity lift is never a type: it is typed at a product. *)
-Lemma upA_not_type {Δ T s' f s} : Σ ;;; Δ |- tUpA T s' f : tSort s -> False.
+Lemma upA_not_type {Δ T s' f s} : Σ ⨾ Δ ⊢ tUpA T s' f : tSort s -> False.
 Proof.
   intro h.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts h)
@@ -522,9 +522,9 @@ Qed.
 
 Lemma type_whnf_peel_base {Γ' B m s' s0'} :
   not_up B ->
-  Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ' ⊢ B : tSort s0' ->
   normal_derivation Σ (nj_type_whnf Γ' B m s') ->
-  ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ;;; Γ' |- B0 : tSort s0) ×
+  ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ⨾ Γ' ⊢ B0 : tSort s0) ×
     normal_derivation Σ (nj_type_whnf Γ' B0 m0 s0) ×
     not_up B0 ×
     (forall phi sx x, normal_type_el_eqb phi sx x s' m = normal_type_el_eqb phi sx x s0 m0).
@@ -539,9 +539,9 @@ Qed.
     over a form whose subject is not a lift; the comparison up to lifts
     reads the form below the tower. *)
 Lemma type_whnf_peel {Γ' B m s' s0'} :
-  Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ' ⊢ B : tSort s0' ->
   normal_derivation Σ (nj_type_whnf Γ' B m s') ->
-  ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ;;; Γ' |- B0 : tSort s0) ×
+  ∑ B0 m0 s0, (ea B0 = ea B) × (Σ ⨾ Γ' ⊢ B0 : tSort s0) ×
     normal_derivation Σ (nj_type_whnf Γ' B0 m0 s0) ×
     not_up B0 ×
     (forall phi sx x, normal_type_el_eqb phi sx x s' m = normal_type_el_eqb phi sx x s0 m0).
@@ -560,12 +560,12 @@ Qed.
 (** * Lifts in function position and the peeling of steps under lifts *)
 
 Lemma up_typing_sort {Γ s s' X T} :
-  Σ ;;; Γ |- tUp s s' X : T -> Σ ;;; Γ |- tUp s s' X : tSort s'.
+  Σ ⨾ Γ ⊢ tUp s s' X : T -> Σ ⨾ Γ ⊢ tUp s s' X : tSort s'.
 Proof. clear -Σ. intro h. depind h; try solve [eauto]. eapply type_Up; eassumption. Qed.
 
 (** A lift is typed at a sort, never at a product, so it is never applied. *)
 Lemma app_head_not_up {Γ na sA sB A B f a U} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U -> match f with tUp _ _ _ => False | _ => True end.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U -> match f with tUp _ _ _ => False | _ => True end.
 Proof.
   intro h. pose proof (annotated_app_head h) as hf.
   destruct f; cbn; try exact I.
@@ -582,8 +582,8 @@ Qed.
     which keeps the erasure, or inside its function (note 94: the applied
     arity lift is an evaluation frame). *)
 Lemma spine_up_app_step {Γ na sA sB A B f a U v} :
-  (forall T f', Σ ;;; Γ |- f : T -> whred1 Σ Γ f f' -> ea f' = ea f) ->
-  spine_up_free f = false -> Σ ;;; Γ |- tApp na sA sB A B f a : U ->
+  (forall T f', Σ ⨾ Γ ⊢ f : T -> whred1 Σ Γ f f' -> ea f' = ea f) ->
+  spine_up_free f = false -> Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
   whred1 Σ Γ (tApp na sA sB A B f a) v -> ea v = ea (tApp na sA sB A B f a).
 Proof.
   intros Q sf h hs. destruct f; cbn in sf; try discriminate sf.
@@ -622,7 +622,7 @@ Qed.
     with a spine free of lifts whose erasure is a prefix of [e] extends to
     all typed terms. *)
 Lemma stuck_peel {Γ' e}
-  (P : forall l u U u', e = mkApps (ea u) l -> Σ ;;; Γ' |- u : U ->
+  (P : forall l u U u', e = mkApps (ea u) l -> Σ ⨾ Γ' ⊢ u : U ->
     is_true (spine_up_free u) -> whred1 Σ Γ' u u' -> ea u' = ea u) :
   stuck_at Γ' e.
 Proof.
@@ -649,7 +649,7 @@ Qed.
 (** An erasure that is not an application has no proper prefix. *)
 Lemma stuck_atom {Γ' e} :
   isApp e = false ->
-  (forall u U u', e = ea u -> Σ ;;; Γ' |- u : U -> is_true (spine_up_free u) ->
+  (forall u U u', e = ea u -> Σ ⨾ Γ' ⊢ u : U -> is_true (spine_up_free u) ->
     whred1 Σ Γ' u u' -> ea u' = ea u) ->
   stuck_at Γ' e.
 Proof.
@@ -726,7 +726,7 @@ Lemma relevance_sort_of_product sA sB :
 Proof. destruct sA, sB; reflexivity. Qed.
 
 Lemma relevant_or_irrelevant {Γ t T s} :
-  Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T -> Σ ;;; Γ |- T : tSort s ->
+  Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T -> Σ ⨾ Γ ⊢ T : tSort s ->
   isSortRel s Relevant.
 Proof.
   intros ht hr hs. destruct (relevance_of_sort s) eqn:e; [reflexivity|].
@@ -736,7 +736,7 @@ Qed.
 
 (** The function of an application at a relevant type has a relevant type. *)
 Lemma app_function_relevant {Γ na sA sB A B f a T} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : T -> is_relevant typing Σ Γ T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T -> is_relevant typing Σ Γ T ->
   is_relevant typing Σ Γ (tProd na sA sB A B).
 Proof.
   intros h hr.
@@ -777,8 +777,8 @@ Qed.
 
 Lemma whne_app_stuck {Γ Γ' na sA sB A B f a T} :
   whne Σ Γ f -> isFixApp f = false -> quot_eliminator_headb Σ f = false ->
-  (forall T', Σ ;;; Γ |- f : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea f)) ->
-  Σ ;;; Γ |- tApp na sA sB A B f a : T -> is_relevant typing Σ Γ T ->
+  (forall T', Σ ⨾ Γ ⊢ f : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea f)) ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T -> is_relevant typing Σ Γ T ->
   stuck_at Γ' (ea (tApp na sA sB A B f a)).
 Proof.
   intros wf hfix hq ih ht hr. refine (stuck_peel _). intros l v U v' ev h nv hs.
@@ -808,8 +808,8 @@ Qed.
 Lemma whne_case_stuck {Γ Γ' ci p c brs mdecl idecl T} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl -> idecl.(ind_relevance) = Relevant ->
   whne Σ Γ c ->
-  (forall T', Σ ;;; Γ |- c : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea c)) ->
-  Σ ;;; Γ |- tCase ci p c brs : T ->
+  (forall T', Σ ⨾ Γ ⊢ c : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea c)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   stuck_at Γ' (ea (tCase ci p c brs)).
 Proof.
   intros d hrel wc ih ht. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
@@ -911,7 +911,7 @@ Qed.
     fields of an [SProp] record are proofs, since a record has no indices to
     cover a data field. *)
 Lemma projection_record_relevant {Γ p u pars s c T} :
-  Σ ;;; Γ |- tProj p u pars s c : T -> is_relevant typing Σ Γ T ->
+  Σ ⨾ Γ ⊢ tProj p u pars s c : T -> is_relevant typing Σ Γ T ->
   is_relevant typing Σ Γ (tInd p.(proj_ind) u pars).
 Proof.
   intros h hr.
@@ -930,8 +930,8 @@ Qed.
 
 Lemma whne_proj_stuck {Γ Γ' p u pars s c T} :
   whne Σ Γ c ->
-  (forall T', Σ ;;; Γ |- c : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea c)) ->
-  Σ ;;; Γ |- tProj p u pars s c : T -> is_relevant typing Σ Γ T ->
+  (forall T', Σ ⨾ Γ ⊢ c : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea c)) ->
+  Σ ⨾ Γ ⊢ tProj p u pars s c : T -> is_relevant typing Σ Γ T ->
   stuck_at Γ' (ea (tProj p u pars s c)).
 Proof.
   intros wc ih ht hr. apply stuck_atom; [reflexivity|]. intros v U v' ev h nv hs.
@@ -1041,8 +1041,8 @@ Proof.
 Qed.
 
 Lemma fix_spine_relevance {Γ Γ' mfix mfix' idx args args' T T' narg fn a a'} :
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-  Σ ;;; Γ' |- mkApps (tFix mfix' idx) args' : T' ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
+  Σ ⨾ Γ' ⊢ mkApps (tFix mfix' idx) args' : T' ->
   erase_defs mfix' = erase_defs mfix ->
   unfold_fix mfix idx = Some (narg, fn) ->
   nth_error args narg = Some a -> nth_error args' narg = Some a' ->
@@ -1055,8 +1055,8 @@ Qed.
 Lemma whne_fix_stuck_stuck {Γ Γ' mfix idx args narg fn a T} :
   unfold_fix mfix idx = Some (narg, fn) -> nth_error (map aa_arg args) narg = Some a ->
   whne Σ Γ a ->
-  (forall T', Σ ;;; Γ |- a : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea a)) ->
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+  (forall T', Σ ⨾ Γ ⊢ a : T' -> is_relevant typing Σ Γ T' -> stuck_at Γ' (ea a)) ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
   stuck_at Γ' (ea (mkApps (tFix mfix idx) args)).
 Proof.
   intros hu hn wa ih ht. refine (stuck_peel _). intros l v U v' ev h nv hs.
@@ -1087,7 +1087,7 @@ Qed.
 Lemma whne_fix_irrel_stuck {Γ Γ' mfix idx args narg fn a T} :
   unfold_fix mfix idx = Some (narg, fn) -> nth_error args narg = Some a ->
   isSortRel a.(aa_sdom) Irrelevant ->
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
   stuck_at Γ' (ea (mkApps (tFix mfix idx) args)).
 Proof.
   intros hu hn hirr ht. refine (stuck_peel _). intros l v U v' ev h nv hs. exfalso.
@@ -1162,9 +1162,9 @@ Qed.
 Lemma whne_quot_lift_stuck {Γ Γ' lift u decl n1 n2 n3 n4 n5 n6 T} :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
   whne Σ Γ n6.(aa_arg) -> quot_mk_spineb Σ n6.(aa_arg) = false ->
-  (forall T', Σ ;;; Γ |- n6.(aa_arg) : T' -> is_relevant typing Σ Γ T' ->
+  (forall T', Σ ⨾ Γ ⊢ n6.(aa_arg) : T' -> is_relevant typing Σ Γ T' ->
     stuck_at Γ' (ea n6.(aa_arg))) ->
-  Σ ;;; Γ |- mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
   stuck_at Γ' (ea (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])).
 Proof.
   intros d hk wn hmk ih ht. refine (stuck_peel _). intros l v U v' ev h nv hs.
@@ -1195,7 +1195,7 @@ Qed.
 Lemma whne_quot_lift_irrel_stuck {Γ Γ' lift u decl n1 n2 n3 n4 n5 n6 T} :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
   isSortRel n6.(aa_sdom) Irrelevant ->
-  Σ ;;; Γ |- mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
   stuck_at Γ' (ea (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6])).
 Proof.
   intros d hk hi ht. exfalso. exact (quot_lift_irrelevant_absurd wfΣ hNorm hInj d hk ht hi).
@@ -1205,7 +1205,7 @@ Qed.
     relevant type, holds vacuously. *)
 Lemma quot_ind_relevant_absurd {Γ ind u decl n1 n2 n3 n4 n5 T} :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  Σ ;;; Γ |- mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
   is_relevant typing Σ Γ T -> False.
 Proof.
   intros d hk ht [s [hs [hr]]].
@@ -1219,7 +1219,7 @@ Qed.
 
 (** Two instances whose computational forms agree are convertible. *)
 Lemma type_sort_typing {Γ A n s s0} :
-  normal_derivation Σ (nj_type Γ A n s) -> Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ |- A : tSort s.
+  normal_derivation Σ (nj_type Γ A n s) -> Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof.
   intros d h.
   exact (ComputationalCertification.computational_derivation_certification
@@ -1227,7 +1227,7 @@ Proof.
 Qed.
 
 Lemma type_whnf_sort_typing {Γ A n s s0} :
-  normal_derivation Σ (nj_type_whnf Γ A n s) -> Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ |- A : tSort s.
+  normal_derivation Σ (nj_type_whnf Γ A n s) -> Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof.
   intros d h.
   exact (ComputationalCertification.computational_derivation_certification
@@ -1236,11 +1236,11 @@ Qed.
 
 Lemma computational_normal_conv {Γ Γ' a a' A A' n m nA nA' s s'} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ' ⊢ a' : A' ->
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_normal Γ a n A nA s) ->
   normal_derivation Σ (nj_type Γ' A' nA' s') -> normal_derivation Σ (nj_normal Γ' a' m A' nA' s') ->
   normal_form_eqb Σ n m = true ->
-  convSpec0 typing Σ Γ  a a' A.
+  Σ ⨾ Γ ⊢ a ≡ a' : A.
 Proof.
   intros mv ha ha' dA da dA' da' e.
   destruct (annotated_typing_boundary ha) as [s0 hA].
@@ -1262,11 +1262,11 @@ Qed.
 (** Two neutral forms compared equal are convertible, at the left type. *)
 Lemma computational_neutral_conv {Γ Γ' t u n m A B s s' T U} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U ->
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U ->
   normal_derivation Σ (nj_neutral Γ t n A s) ->
   normal_derivation Σ (nj_neutral Γ' u m B s') ->
   normal_form_eqb Σ n m = true ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   intros mv ht hu dt du e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1283,10 +1283,10 @@ Qed.
 (** Completeness: convertible terms have equal computational forms. *)
 Lemma conv_computational_normal_eq {Γ Γ' a a' A A' n m nA nA' s s' T} :
   normal_ctx_move Σ Γ' Γ ->
-  Σ ;;; Γ |- a : A -> Σ ;;; Γ' |- a' : A' ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ' ⊢ a' : A' ->
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_normal Γ a n A nA s) ->
   normal_derivation Σ (nj_type Γ' A' nA' s') -> normal_derivation Σ (nj_normal Γ' a' m A' nA' s') ->
-  convSpec0 typing Σ Γ  a a' T ->
+  Σ ⨾ Γ ⊢ a ≡ a' : T ->
   normal_form_eqb Σ n m = true.
 Proof.
   intros mv ha ha' dA da dA' da' cv.
@@ -1495,7 +1495,7 @@ Proof. intro e. exact (normal_ctx_shape_of_bodies (erase_bodies_of_context e)). 
 Lemma irrel_case_move {Γ Γ' ci p p' c c' brs brs' T T'}
     (d : irrelevant_case_data Σ Γ ci p c brs) (d' : irrelevant_case_data Σ Γ' ci p' c' brs') {np np'} :
   erasure_move Γ Γ' -> ea (tCase ci p c brs) = ea (tCase ci p' c' brs') ->
-  Σ ;;; Γ |- tCase ci p c brs : T -> Σ ;;; Γ' |- tCase ci p' c' brs' : T' ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T -> Σ ⨾ Γ' ⊢ tCase ci p' c' brs' : T' ->
   normal_derivation Σ (nj_args Γ (p.(pparams) ++ p.(pindices))
     (List.rev (ind_telescope d.(ic_mdecl) d.(ic_idecl) p.(puinst))) np) ->
   erasure_property (nj_args Γ (p.(pparams) ++ p.(pindices))
@@ -1609,7 +1609,7 @@ Qed.
     guard transports along the moved branch context. *)
 Lemma whne_case_irrel_stuck {Γ Γ' ci p c brs T} (d : irrelevant_case_data Σ Γ ci p c brs)
     {nl nr np} :
-  erasure_move Γ Γ' -> Σ ;;; Γ |- tCase ci p c brs : T ->
+  erasure_move Γ Γ' -> Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   normal_derivation Σ (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
   erasure_property (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
   normal_derivation Σ (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
@@ -1663,7 +1663,7 @@ Proof. intros mv w. exists Γ'. exact (mv, (normal_ctx_data_eq_refl, w)). Qed.
 
 Lemma context_type_strict {Γ Γ' A A' nA nA' s} :
   erasure_move Γ Γ' -> ea A = ea A' ->
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- A' : tSort s ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ A' : tSort s ->
   normal_derivation Σ (nj_type Γ A nA s) -> erasure_property (nj_type Γ A nA s) ->
   normal_derivation Σ (nj_type Γ' A' nA' s) ->
   normal_form_eqb Σ nA nA' = true.
@@ -1679,10 +1679,10 @@ Qed.
 
 Lemma context_type_conv {Γ Γ' A A' nA nA' s} :
   normal_ctx_move Σ Γ' Γ -> wf_local Σ Γ ->
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- A' : tSort s ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ A' : tSort s ->
   normal_derivation Σ (nj_type Γ A nA s) -> normal_derivation Σ (nj_type Γ' A' nA' s) ->
   normal_form_eqb Σ nA nA' = true ->
-  convSpec0 typing Σ Γ'  A' A (tSort s).
+  Σ ⨾ Γ' ⊢ A' ≡ A : tSort s.
 Proof.
   intros mv w tA tA' d d' e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1695,12 +1695,12 @@ Qed.
 
 Lemma context_body_conv {Γ Γ' A A' b b' nA nA' nb nb' s} :
   normal_ctx_move Σ Γ' Γ -> wf_local Σ Γ ->
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- A' : tSort s ->
-  Σ ;;; Γ |- b : A -> Σ ;;; Γ' |- b' : A' ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ A' : tSort s ->
+  Σ ⨾ Γ ⊢ b : A -> Σ ⨾ Γ' ⊢ b' : A' ->
   normal_derivation Σ (nj_normal Γ b nb A nA s) ->
   normal_derivation Σ (nj_normal Γ' b' nb' A' nA' s) ->
   normal_form_eqb Σ nb nb' = true ->
-  convSpec0 typing Σ Γ'  b' b A'.
+  Σ ⨾ Γ' ⊢ b' ≡ b : A'.
 Proof.
   intros mv w tA tA' tb tb' d d' e.
   pose proof (ComputationalCertification.computational_derivation_certification
@@ -1948,7 +1948,7 @@ Qed.
 Definition red_track_property (j : normalization_judgment) : Type :=
   match j with
   | nj_red Γ' u u1 => forall U e,
-      Σ ;;; Γ' |- u : U ->
+      Σ ⨾ Γ' ⊢ u : U ->
       erased_red Σ (erase_context Γ') (ea u) e -> stuck_at Γ' e ->
       (ea u1 = e) +
       (∑ y, erased_step Σ (erase_context Γ') (ea u1) y × erased_red Σ (erase_context Γ') y e)
@@ -1974,14 +1974,14 @@ Proof.
 Qed.
 
 Lemma red_track {Γ' u u1 U e} :
-  whred Σ Γ' u u1 -> Σ ;;; Γ' |- u : U ->
+  whred Σ Γ' u u1 -> Σ ⨾ Γ' ⊢ u : U ->
   erased_red Σ (erase_context Γ') (ea u) e -> stuck_at Γ' e ->
   (ea u1 = e) +
   (∑ y, erased_step Σ (erase_context Γ') (ea u1) y × erased_red Σ (erase_context Γ') y e).
 Proof. intro hr. exact (red_track_holds _ hr U e). Qed.
 
 
-Lemma sort_relevant {Γ A s} : Σ ;;; Γ |- A : tSort s -> is_relevant typing Σ Γ (tSort s).
+Lemma sort_relevant {Γ A s} : Σ ⨾ Γ ⊢ A : tSort s -> is_relevant typing Σ Γ (tSort s).
 Proof.
   intro h. exists (Sort.super s). split.
   - apply type_Sort; [exact (typing_wf_local h)|exact (typing_wf_sort wfΣ h)].
@@ -1990,15 +1990,15 @@ Qed.
 
 (** The pieces of a typed product. *)
 Lemma inversion_Prod_pieces {Γ na sA sB A B X} :
-  Σ ;;; Γ |- tProd na sA sB A B : X ->
-  lift_typing typing Σ Γ (j_vass_s na A sA) × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : X ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB).
 Proof.
   intro h. remember (tProd na sA sB A B) as t eqn:e.
   induction h; try discriminate; try exact (IHh1 e); try solve [eauto].
   injection e; intros; subst. split; assumption.
 Qed.
 
-Lemma inversion_Sort_wf {Γ s X} : Σ ;;; Γ |- tSort s : X -> wf_sort Σ s.
+Lemma inversion_Sort_wf {Γ s X} : Σ ⨾ Γ ⊢ tSort s : X -> wf_sort Σ s.
 Proof.
   intro h. remember (tSort s) as t eqn:e.
   induction h; try discriminate; try exact (IHh1 e); try solve [eauto].
@@ -2008,7 +2008,7 @@ Qed.
 (** A typed arity is a relevant type: its sort is a product ending in the
     successor of a sort. *)
 Lemma arity_relevant {Γ B s X} :
-  PCUICAst.arity_concl B = Some s -> Σ ;;; Γ |- B : X -> is_relevant typing Σ Γ B.
+  PCUICAst.arity_concl B = Some s -> Σ ⨾ Γ ⊢ B : X -> is_relevant typing Σ Γ B.
 Proof.
   induction B in Γ, s, X |- *; cbn; intros hc hB; try discriminate.
   - match goal with |- is_relevant _ _ _ (tSort ?u) =>
@@ -2029,8 +2029,8 @@ Qed.
     lift: the erasure of an arity lift is that of its function, itself a
     relevant weak head normal form (note 89). *)
 Lemma whnf_upA_peel {Γ u U} :
-  whnf Σ Γ u -> Σ ;;; Γ |- u : U -> is_relevant typing Σ Γ U ->
-  ∑ u0 U0, whnf Σ Γ u0 × (Σ ;;; Γ |- u0 : U0) × is_relevant typing Σ Γ U0
+  whnf Σ Γ u -> Σ ⨾ Γ ⊢ u : U -> is_relevant typing Σ Γ U ->
+  ∑ u0 U0, whnf Σ Γ u0 × (Σ ⨾ Γ ⊢ u0 : U0) × is_relevant typing Σ Γ U0
     × (ea u0 = ea u) × (match u0 with tUpA _ _ _ => False | _ => True end).
 Proof.
   induction u in U |- *; intros hw hu hr.
@@ -2053,8 +2053,8 @@ Qed.
 (** A step that a relevant weak head normal form of the same erasure in [Γ']
     sees through erasure keeps the erasure. *)
 Lemma whnf_step_keeps {Γ Γ' t t' u U e T} :
-  step_keeps Γ Γ' t t' -> Σ ;;; Γ |- t : T ->
-  whnf Σ Γ' u -> Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
+  step_keeps Γ Γ' t t' -> Σ ⨾ Γ ⊢ t : T ->
+  whnf Σ Γ' u -> Σ ⨾ Γ' ⊢ u : U -> is_relevant typing Σ Γ' U ->
   erased_step Σ (erase_context Γ') (ea u) e -> ea t = ea u -> ea t' = ea t.
 Proof.
   intros hk ht hw0 hu0 hr0 hs et.
@@ -2069,7 +2069,7 @@ Proof.
 Qed.
 
 Lemma red_refl_agreement {Γ' u u1 U e} :
-  whred Σ Γ' u u1 -> Σ ;;; Γ' |- u : U -> e = ea u ->
+  whred Σ Γ' u u1 -> Σ ⨾ Γ' ⊢ u : U -> e = ea u ->
   (forall y, erased_step Σ (erase_context Γ') e y -> stuck_at Γ' e) -> e = ea u1.
 Proof.
   unfold whred. intro hred. remember (nj_red Γ' u u1) as j eqn:ej.
@@ -2087,7 +2087,7 @@ Qed.
 
 Lemma kept_red_agreement {Γ Γ' t t1} (kr : kept_red Γ Γ' t t1) :
   forall T u u1 U, erase_bodies Γ = erase_bodies Γ' ->
-  Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U -> is_relevant typing Σ Γ' U ->
   whred Σ Γ' u u1 -> whnf Σ Γ' u1 -> ea t = ea u ->
   (forall y, erased_step Σ (erase_context Γ') (ea t1) y -> stuck_at Γ' (ea t1)) ->
   ea t1 = ea u1.
@@ -2160,8 +2160,8 @@ Proof. intros ih1 ih2 Γ' em. exact (kr_step _ _ _ _ _ hs (ih1 Γ' em) (ih2 Γ' 
 Lemma red_whnf_erasure {Γ Γ' t t1 u u1 T U} :
   erasure_property (nj_red Γ t t1) -> erasure_property (nj_whnf Γ t1) ->
   whred Σ Γ t t1 -> erasure_move Γ Γ' -> ea t = ea u ->
-  Σ ;;; Γ |- t : T -> is_relevant typing Σ Γ T ->
-  Σ ;;; Γ' |- u : U -> is_relevant typing Σ Γ' U ->
+  Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
+  Σ ⨾ Γ' ⊢ u : U -> is_relevant typing Σ Γ' U ->
   whred Σ Γ' u u1 -> whnf Σ Γ' u1 -> ea t1 = ea u1.
 Proof.
   intros ihr ihw hr em et ht hrt hu hru hr' hw'.
@@ -2283,11 +2283,11 @@ Qed.
     two contexts swapped; its congruence kinds meet the step's subderivation. *)
 
 Lemma swap_stuck {Γ t t' T e} :
-  whred1 Σ Γ t t' -> Σ ;;; Γ |- t : T -> stuck_at Γ e -> ea t = e -> ea t' = ea t.
+  whred1 Σ Γ t t' -> Σ ⨾ Γ ⊢ t : T -> stuck_at Γ e -> ea t = e -> ea t' = ea t.
 Proof. intros hs ht st et. exact (st [] t T t' (eq_sym et) ht hs). Qed.
 
 Lemma erasure_move_sym {Γ Γ' T t} :
-  Σ ;;; Γ |- t : T -> erasure_move Γ Γ' -> erasure_move Γ' Γ.
+  Σ ⨾ Γ ⊢ t : T -> erasure_move Γ Γ' -> erasure_move Γ' Γ.
 Proof.
   intros ht em. exact (normal_ctx_move_sym (typing_wf_local ht) em.1, eq_sym em.2).
 Qed.
@@ -2507,10 +2507,10 @@ Qed.
 Lemma fix_other_side {Γ Γ' mfix idx args narg fn a uu UU T} :
   unfold_fix mfix idx = Some (narg, fn) -> nth_error args narg = Some a ->
   isSortRel a.(aa_sdom) Relevant ->
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T -> Σ ;;; Γ' |- uu : UU ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T -> Σ ⨾ Γ' ⊢ uu : UU ->
   whne Σ Γ' uu -> ea (mkApps (tFix mfix idx) args) = ea uu ->
   ∑ b, (whne Σ Γ' b.(aa_arg)) * (ea b.(aa_arg) = ea a.(aa_arg)) *
-    (Σ ;;; Γ' |- b.(aa_arg) : b.(aa_dom)) * is_relevant typing Σ Γ' b.(aa_dom).
+    (Σ ⨾ Γ' ⊢ b.(aa_arg) : b.(aa_dom)) * is_relevant typing Σ Γ' b.(aa_dom).
 Proof.
   intros hf hn hrel ht hu wu eu.
   rw erase_mkApps in eu.
@@ -2576,11 +2576,11 @@ Qed.
 
 Lemma quot_lift_other_side {Γ' lift u decl n1 n2 n3 n4 n5 n6 uu UU} :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
-  Σ ;;; Γ' |- uu : UU -> whne Σ Γ' uu ->
+  Σ ⨾ Γ' ⊢ uu : UU -> whne Σ Γ' uu ->
   ea (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) = ea uu ->
   ∑ m6, (whne Σ Γ' m6.(aa_arg)) * (quot_mk_spineb Σ m6.(aa_arg) = false) *
     (ea m6.(aa_arg) = ea n6.(aa_arg)) *
-    (Σ ;;; Γ' |- m6.(aa_arg) : m6.(aa_dom)) * is_relevant typing Σ Γ' m6.(aa_dom).
+    (Σ ⨾ Γ' ⊢ m6.(aa_arg) : m6.(aa_dom)) * is_relevant typing Σ Γ' m6.(aa_dom).
 Proof.
   intros d hk hu wu eu. rw erase_mkApps in eu.
   destruct (erase_const_spine_inv uu lift u _ (whne_spine_up_free _ _ wu) (eq_sym eu))
@@ -2632,7 +2632,7 @@ Qed.
 
 Lemma quot_ind_other_side {Γ' ind u decl n1 n2 n3 n4 n5 uu UU} :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  Σ ;;; Γ' |- uu : UU -> is_relevant typing Σ Γ' UU -> whne Σ Γ' uu ->
+  Σ ⨾ Γ' ⊢ uu : UU -> is_relevant typing Σ Γ' UU -> whne Σ Γ' uu ->
   ea (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) = ea uu -> False.
 Proof.
   intros d hk hu hr wu eu. rw erase_mkApps in eu.
@@ -2849,7 +2849,7 @@ Qed.
     sorts. *)
 Lemma type_exact_sorts {Γ Γ' A B n m s s' s0 s0'} :
   erasure_move Γ Γ' ->
-  Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
   normal_derivation Σ (nj_type Γ A n s) -> normal_derivation Σ (nj_type Γ' B m s') ->
   normal_form_eqb Σ n m = true -> normal_sort_eqb Σ s s' = true.
 Proof.
@@ -2871,7 +2871,7 @@ Proof. destruct m; cbn; try discriminate; split; reflexivity. Qed.
 
 Lemma type_core_finish {Γ Γ' A B n m s s' s0 s0'} :
   erasure_move Γ Γ' ->
-  Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+  Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
   whnf Σ Γ A -> whnf Σ Γ' B ->
   normal_derivation Σ (nj_type_whnf Γ A n s) -> normal_derivation Σ (nj_type_whnf Γ' B m s') ->
   nf_el_core n = true -> nf_el_core m = true -> normal_form_eqb Σ n m = true ->
@@ -2890,7 +2890,7 @@ Qed.
 Definition type_whnf_core Γ A n s : Type :=
   forall Γ' B m s' s0 s0',
     erasure_move Γ Γ' -> ea A = ea B ->
-    Σ ;;; Γ |- A : tSort s0 -> Σ ;;; Γ' |- B : tSort s0' ->
+    Σ ⨾ Γ ⊢ A : tSort s0 -> Σ ⨾ Γ' ⊢ B : tSort s0' ->
     normal_derivation Σ (nj_type_whnf Γ' B m s') -> not_up B -> whnf Σ Γ' B ->
     normal_type_el_eqb Σ s n s' m = true.
 
@@ -3064,8 +3064,8 @@ Proof.
 Qed.
 
 Lemma prod_parts_typing {Γ na sA sB A B T} :
-  Σ ;;; Γ |- tProd na sA sB A B : T ->
-  (Σ ;;; Γ |- A : tSort sA) × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : T ->
+  (Σ ⨾ Γ ⊢ A : tSort sA) × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB).
 Proof.
   intro h.
   assert (hB : Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
@@ -3129,7 +3129,7 @@ Proof.
 Qed.
 
 Lemma relevant_type {Γ A s} :
-  Σ ;;; Γ |- A : tSort s -> Sort.is_sprop s = false -> is_relevant typing Σ Γ A.
+  Σ ⨾ Γ ⊢ A : tSort s -> Sort.is_sprop s = false -> is_relevant typing Σ Γ A.
 Proof.
   intros h hs. exists s. split; [exact h|]. constructor.
   destruct s; cbn in *; try reflexivity; discriminate hs.
@@ -3143,11 +3143,11 @@ Qed.
 
 (** The other side's weak head normal form at a tower of lifts is read at
     the type under the tower. *)
-Lemma normal_whnf_peel {Γ' Δ} (mv : forall X T, Σ ;;; Γ' |- X : T -> Σ ;;; Δ |- X : T)
+Lemma normal_whnf_peel {Γ' Δ} (mv : forall X T, Σ ⨾ Γ' ⊢ X : T -> Σ ⨾ Δ ⊢ X : T)
     B : forall u m mB s',
-  Σ ;;; Γ' |- B : tSort s' -> Sort.is_sprop s' = false ->
+  Σ ⨾ Γ' ⊢ B : tSort s' -> Sort.is_sprop s' = false ->
   normal_derivation Σ (nj_normal_whnf Γ' u m B mB s') ->
-  ∑ B0 mB0 s0, (Σ ;;; Γ' |- B0 : tSort s0) × Sort.is_sprop s0 = false ×
+  ∑ B0 mB0 s0, (Σ ⨾ Γ' ⊢ B0 : tSort s0) × Sort.is_sprop s0 = false ×
     normal_derivation Σ (nj_normal_whnf Γ' u m B0 mB0 s0) × not_up B0 ×
     Chain Σ Δ B B0.
 Proof.
@@ -3168,8 +3168,8 @@ Qed.
 Definition normal_whnf_core Γ t n A (nA : normal_form) s : Type :=
   forall Γ' u m B mB s',
     erasure_move Γ Γ' -> ea t = ea u ->
-    Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- B : tSort s' ->
-    Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
+    Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ B : tSort s' ->
+    Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ' ⊢ u : B -> Chain Σ Γ A B ->
     normal_derivation Σ (nj_normal_whnf Γ' u m B mB s') -> Sort.is_sprop s' = false ->
     not_up B -> normal_form_eqb Σ n m = true.
 
@@ -3210,7 +3210,7 @@ Qed.
 (** ** Sorts of erasure equal type codes *)
 
 Lemma ind_sort_of {Γ i u args s} :
-  Σ ;;; Γ |- tInd i u args : tSort s ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort s ->
   ∑ md id, declared_inductive Σ i md id × normal_sort_eqb Σ s id.(ind_sort)@[u] = true.
 Proof.
   intro h.
@@ -3229,7 +3229,7 @@ Qed.
 (** Two type codes in one context with equal erasures, one a sort or an
     inductive and the other no lift, live at comparable sorts. *)
 Lemma code_sorts_agree {Δ X Y sX sY} :
-  Σ ;;; Δ |- X : tSort sX -> Σ ;;; Δ |- Y : tSort sY ->
+  Σ ⨾ Δ ⊢ X : tSort sX -> Σ ⨾ Δ ⊢ Y : tSort sY ->
   ea X = ea Y -> not_up X -> not_up Y ->
   match X with tSort _ | tInd _ _ _ => True | _ => False end ->
   normal_sort_eqb Σ sX sY = true.
@@ -3251,10 +3251,10 @@ Qed.
 (** A stuck lift at a sort cannot have the erasure of a sort or an inductive
     read at the same sort: its code sits at the source sort, strictly below. *)
 Lemma up_code_clash {Δ t S s1 s2 A1 S2} :
-  Σ ;;; Δ |- t : tSort S -> not_up t -> value_former (ea t) = true ->
+  Σ ⨾ Δ ⊢ t : tSort S -> not_up t -> value_former (ea t) = true ->
   Chain Σ Δ (tSort S) (tSort S2) -> normal_sort_eqb Σ S2 s2 = true ->
   normal_sort_eqb Σ s1 s2 = false -> whnf Σ Δ (tUp s1 s2 A1) ->
-  Σ ;;; Δ |- A1 : tSort s1 -> ea A1 = ea t -> False.
+  Σ ⨾ Δ ⊢ A1 : tSort s1 -> ea A1 = ea t -> False.
 Proof.
   intros ht nt vt ch e2 ne w hA1 e.
   assert (ef : match A1 with tSort _ | tInd _ _ _ => True | _ => False end).
@@ -3276,7 +3276,7 @@ Proof. destruct T; cbn; try reflexivity; contradiction. Qed.
 
 (** A weak head normal type chained to a sort is a sort. *)
 Lemma sort_chain_sort {Δ S B sB} :
-  Σ ;;; Δ |- tSort S : tSort (Sort.super S) -> Σ ;;; Δ |- B : tSort sB ->
+  Σ ⨾ Δ ⊢ tSort S : tSort (Sort.super S) -> Σ ⨾ Δ ⊢ B : tSort sB ->
   TypingCertificates.whnf Σ Δ B -> not_up B -> Chain Σ Δ (tSort S) B -> ∑ S2, B = tSort S2.
 Proof.
   intros hS hB wB nB ch.
@@ -3526,7 +3526,7 @@ Qed.
     live at comparable sorts. *)
 Lemma neutral_code_sort {Γ Γ' A nA s u m S2 mS sU A' nA' s''} :
   erasure_move Γ Γ' -> ea A = ea u ->
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ' |- u : tSort S2 ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ' ⊢ u : tSort S2 ->
   normal_derivation Σ (nj_type_whnf Γ A nA s) -> erasure_property (nj_type_whnf Γ A nA s) ->
   match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end ->
   normal_derivation Σ (nj_type_whnf Γ' (tSort S2) mS sU) ->
@@ -3645,7 +3645,7 @@ Definition type_class (T : term) : nat * option inductive := core_class (lift_co
 (** A typed type that is not a sort lift is not a lift at all: an arity lift
     is never a type. *)
 Lemma not_up_of_type {Δ X s} :
-  match X with tUp _ _ _ => False | _ => True end -> Σ ;;; Δ |- X : tSort s -> not_up X.
+  match X with tUp _ _ _ => False | _ => True end -> Σ ⨾ Δ ⊢ X : tSort s -> not_up X.
 Proof.
   intros n h. destruct X; cbn in *; try exact I; try exact n.
   exact (upA_not_type h).
@@ -3683,7 +3683,7 @@ Proof.
 Qed.
 
 Lemma chain_type_class {Δ X Y sX} :
-  Σ ;;; Δ |- X : tSort sX -> TypingCertificates.whnf Σ Δ X -> TypingCertificates.whnf Σ Δ Y ->
+  Σ ⨾ Δ ⊢ X : tSort sX -> TypingCertificates.whnf Σ Δ X -> TypingCertificates.whnf Σ Δ Y ->
   Chain Σ Δ X Y -> type_class X = type_class Y.
 Proof.
   intros h wX wY ch.
@@ -3702,7 +3702,7 @@ Qed.
     certified weak head normal form. *)
 Lemma normal_whnf_type_cert {Δ u m B mB s'} :
   normal_derivation Σ (nj_normal_whnf Δ u m B mB s') -> not_up B ->
-  Σ ;;; Δ |- B : tSort s' -> TypingCertificates.whnf Σ Δ B.
+  Σ ⨾ Δ ⊢ B : tSort s' -> TypingCertificates.whnf Σ Δ B.
 Proof.
   intros d nu tB. depelim d; try solve [destruct nu].
   all: try solve [apply TypingCertificates.dn_whnf_sort | apply TypingCertificates.dn_whnf_prod
@@ -3894,7 +3894,7 @@ Proof.
 Qed.
 
 Lemma args_agree_of_conv_ctx_inst {Γ l l' Δ} :
-  conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ l l' Δ ->
+  conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) Γ l l' Δ ->
   All2 (args_agree Γ) l l'.
 Proof.
   induction 1; [constructor| |assumption].
@@ -4007,7 +4007,7 @@ Qed.
 (** The stored type of a primitive is a certified weak head normal form. *)
 Lemma prim_type_cert {Δ p c nA s s0} :
   normal_derivation Σ (nj_type_whnf Δ (prim_type p c) nA s) ->
-  Σ ;;; Δ |- prim_type p c : tSort s0 -> TypingCertificates.whnf Σ Δ (prim_type p c).
+  Σ ⨾ Δ ⊢ prim_type p c : tSort s0 -> TypingCertificates.whnf Σ Δ (prim_type p c).
 Proof.
   intros d t.
   refine (ComputationalCertification.computational_derivation_certification
@@ -4020,7 +4020,7 @@ Proof. destruct p as [[] []]; simp prim_type; reflexivity. Qed.
 
 Lemma prim_class_clash {Γ p c nA s B s0} :
   normal_derivation Σ (nj_type_whnf Γ (prim_type p c) nA s) ->
-  Σ ;;; Γ |- prim_type p c : tSort s0 -> TypingCertificates.whnf Σ Γ B ->
+  Σ ⨾ Γ ⊢ prim_type p c : tSort s0 -> TypingCertificates.whnf Σ Γ B ->
   Chain Σ Γ (prim_type p c) B -> type_class B = (3, None).
 Proof.
   intros d t w ch. rw -(prim_type_class p c).
@@ -4183,7 +4183,7 @@ Proof.
 Qed.
 
 Lemma cofix_typing_parts {Γ mfix idx U} :
-  Σ ;;; Γ |- tCoFix mfix idx : U ->
+  Σ ⨾ Γ ⊢ tCoFix mfix idx : U ->
   wf_local Σ Γ × cofix_guard Σ Γ mfix ×
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
@@ -4196,7 +4196,7 @@ Qed.
 
 Lemma def_body_typing {Γ mfix} :
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
-  All (fun d => Σ ;;; Γ ,,, fix_context mfix |- d.(dbody)
+  All (fun d => Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody)
     : lift0 #|fix_context mfix| d.(dtype)) mfix.
 Proof.
   intro h. eapply All_impl; [exact h|]. intros d hd. exact (unlift_TermTyp hd).
@@ -4553,7 +4553,7 @@ Lemma neutral_of_base {Γ t n A} :
   neutral_base Γ t n A ->
   forall Γ' u m B s' T U,
     erasure_move Γ Γ' -> ea t = ea u ->
-    Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U ->
+    Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U ->
     normal_derivation Σ (nj_neutral Γ' u m B s') ->
     (normal_form_eqb Σ n m = true) × Chain Σ Γ A B.
 Proof.
@@ -4580,7 +4580,7 @@ Proof.
 Qed.
 
 Lemma app_fix_clash {Γ na sA sB A B f a U mfix idx args} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U -> isFixApp f = false -> spine_up_free f ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U -> isFixApp f = false -> spine_up_free f ->
   ea (tApp na sA sB A B f a) = ea (mkApps (tFix mfix idx) args) -> False.
 Proof.
   intros h hfx hs e.
@@ -4663,9 +4663,9 @@ Lemma neutral_proj_erasure {Γ p u params s c mdecl idecl cdecl pdecl
   erasure_property (nj_whne Γ (tProj p u params s c)) ->
   normal_derivation Σ (nj_type Γ (tInd p.(proj_ind) u params) nI sr) ->
   normal_derivation Σ (nj_args Γ params
-    (List.rev (subst_instance u (ind_params mdecl : context))) nparams) ->
+    (List.rev (ind_params mdecl : context)@[u]) nparams) ->
   erasure_property (nj_args Γ params
-    (List.rev (subst_instance u (ind_params mdecl : context))) nparams) ->
+    (List.rev (ind_params mdecl : context)@[u]) nparams) ->
   normal_derivation Σ (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
   erasure_property (nj_neutral Γ c nc (tInd p.(proj_ind) u' args) src) ->
   normal_derivation Σ (nj_type Γ (subst0 (c :: List.rev params) pdecl.(proj_type)@[u]) nfield s) ->
@@ -4781,7 +4781,7 @@ Qed.
     a conversion of the two subjects, and both types are types of it. *)
 Lemma neutral_eqb_chain {Γ Γ' t u n m A B s s' T U} :
   erasure_move Γ Γ' ->
-  Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U ->
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U ->
   normal_derivation Σ (nj_neutral Γ t n A s) ->
   normal_derivation Σ (nj_neutral Γ' u m B s') ->
   normal_form_eqb Σ n m = true -> Chain Σ Γ A B.
@@ -5210,7 +5210,7 @@ Proof.
 Qed.
 
 Lemma fix_typing_parts {Γ mfix idx U} :
-  Σ ;;; Γ |- tFix mfix idx : U ->
+  Σ ⨾ Γ ⊢ tFix mfix idx : U ->
   wf_local Σ Γ × fix_guard Σ Γ mfix ×
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×

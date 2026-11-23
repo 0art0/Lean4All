@@ -20,11 +20,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 (** Fuel conversion retypes the same bound proof. No proof body is inspected
     and no numerical bound follows from inhabitation of its Source type. *)
 Lemma arithmetic_worker_fuel_conversion Γ y hy fuel fuel' x hf :
- wf_local Σ Γ -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- convSpec0 typing Σ Γ fuel fuel' (literal_nat_type key) ->
- typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x fuel) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ fuel ≡ fuel' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x fuel ->
  conv_subslet (Σ := Σ) Γ [hf;x;fuel;hy;y] [hf;x;fuel';hy;y]
   (arithmetic_worker_signature_context key bound zero).
 Proof.

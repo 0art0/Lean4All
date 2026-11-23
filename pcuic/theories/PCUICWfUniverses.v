@@ -72,7 +72,7 @@ Proof. clear positivity_stable; try clear positivity_criterion.
 Qed.
 
 Lemma In_subst_instance x u (l : Universe.t) :
-  LevelExprSet.In x (subst_instance u l) <->
+  LevelExprSet.In x l@[u] <->
   (exists x', LevelExprSet.In x' l /\
     LevelExprSet.In x (subst_instance_level_expr u x')).
 Proof. clear positivity_stable; try clear positivity_criterion.
@@ -259,7 +259,7 @@ Section CheckerFlags.
     wf Σ ->
     wf_universe Σ u ->
     wf_instance (Σ.1, univs) ui ->
-    wf_universe (Σ.1, univs) (subst_instance ui u).
+    wf_universe (Σ.1, univs) u@[ui].
   Proof using Type.
     intros wfΣ Hl Hu e [[l n] [inl eq]]%In_subst_instance.
     apply Universe.map_spec in eq as [e' [hin ->]]. cbn in *.
@@ -272,7 +272,7 @@ Section CheckerFlags.
     wf Σ ->
     wf_sort Σ s ->
     wf_instance (Σ.1, univs) u ->
-    wf_sort (Σ.1, univs) (subst_instance u s).
+    wf_sort (Σ.1, univs) s@[u].
   Proof using Type.
     destruct s as [| |t]; cbn; auto.
     apply wf_universe_subst_instance_univ.
@@ -378,7 +378,7 @@ Section CheckerFlags.
     on_udecl_prop Σ univs ->
     wf_instance (Σ, univs) u' ->
     wf_instance (Σ, φ) u ->
-    wf_instance (Σ, φ) (subst_instance u u').
+    wf_instance (Σ, φ) u'@[u].
   Proof using Type gcc positivity_stable.
     intros wfΣ onup Hs cu.
     destruct univs.
@@ -586,7 +586,7 @@ Section CheckerFlags.
     on_udecl_prop Σ.1 univs ->
     wf_instance Σ u  ->
     wf_universes (Σ.1, univs) t ->
-    wf_universes Σ (subst_instance u t).
+    wf_universes Σ t@[u].
   (** Two facts carry every case: a sort of the declaration's universes is well
       formed at the instance, and so is an instance of them.  What is left is
       the traversal, and the nodes that carry a list of plain terms or a sort
@@ -990,7 +990,7 @@ Section CheckerFlags.
     on_udecl_prop Σ.1 univs ->
     wf_instance Σ u ->
     wf_ctx_universes (Σ.1, univs) Δ ->
-    wf_ctx_universes Σ (subst_instance u Δ).
+    wf_ctx_universes Σ Δ@[u].
   Proof using Type gcc positivity_stable.
     intros wfΣ ond cu.
     rw /wf_ctx_universes /subst_instance /subst_instance_context /map_context_su
@@ -1559,7 +1559,7 @@ Qed.
 
   Lemma typing_wf_universes {Σ : global_env_ext} {Γ t T} :
     wf Σ ->
-    Σ ;;; Γ |- t : T -> wf_universes Σ t && wf_universes Σ T.
+    Σ ⨾ Γ ⊢ t : T -> wf_universes Σ t && wf_universes Σ T.
   Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     exact (env_prop_typing wf_types _ wfΣ _ _ _ Hty).
@@ -1567,7 +1567,7 @@ Qed.
 
   Lemma typing_sort_wf {Σ : global_env_ext} {Γ s T} :
     wf Σ ->
-    Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
+    Σ ⨾ Γ ⊢ tSort s : T -> wf_sort Σ s.
   Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [wfs _]%andb_and; auto.
@@ -1578,8 +1578,8 @@ Qed.
       in different local contexts. *)
   Lemma typing_propositional_exclusive {Σ : global_env_ext} {Γ Δ T U} :
     wf Σ ->
-    Σ ;;; Γ |- tSort sProp : T ->
-    Σ ;;; Δ |- tSort sSProp : U -> False.
+    Σ ⨾ Γ ⊢ tSort sProp : T ->
+    Σ ⨾ Δ ⊢ tSort sSProp : U -> False.
   Proof using Type gcc positivity_stable.
     intros wfΣ hProp hSProp.
     apply (wf_sort_propositional_exclusive Σ).
@@ -1588,7 +1588,7 @@ Qed.
 
   Lemma typing_wf_sort {Σ : global_env_ext} {Γ t s} :
     wf Σ ->
-    Σ ;;; Γ |- t : tSort s -> wf_sort Σ s.
+    Σ ⨾ Γ ⊢ t : tSort s -> wf_sort Σ s.
   Proof using Type gcc positivity_stable.
     intros wfΣ Hty.
     apply typing_wf_universes in Hty as [_ wfs]%andb_and; auto.

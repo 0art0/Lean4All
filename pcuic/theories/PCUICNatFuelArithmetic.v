@@ -21,8 +21,8 @@ Context {cf : checker_flags} {gc : GuardChecker}
 Definition fuel_number n := tNat (mkInd key 0) (NatLit.of_N n).
 
 Lemma fuel_successor_conversion n :
- convSpec0 typing Σ Γ (literal_nat_next key (fuel_number n))
-  (fuel_number (N.succ n)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ literal_nat_next key (fuel_number n) ≡
+  fuel_number (N.succ n) : literal_nat_type key.
 Proof.
  apply conv_Sym.
  pose proof (literal_rule_conversion wfΣ Γ key md view
@@ -37,26 +37,26 @@ Context (bound_code : N -> N -> term)
 
 Definition division_source_steps : Type :=
  forall fuel x proof, 0 < divisor -> x < N.succ fuel ->
- typing Σ Γ proof (bound_code x (N.succ fuel)) ->
+ Σ ⨾ Γ ⊢ proof : bound_code x (N.succ fuel) ->
  if N.leb divisor x then
-  ∑ recursive_proof, typing Σ Γ recursive_proof (bound_code (x-divisor) fuel) *
-   convSpec0 typing Σ Γ (worker (N.succ fuel) x proof)
-    (literal_nat_next key (worker fuel (x-divisor) recursive_proof)) (literal_nat_type key)
- else convSpec0 typing Σ Γ (worker (N.succ fuel) x proof) (fuel_number 0) (literal_nat_type key).
+  ∑ recursive_proof, (Σ ⨾ Γ ⊢ recursive_proof : bound_code (x-divisor) fuel) *
+   (Σ ⨾ Γ ⊢ worker (N.succ fuel) x proof ≡
+    literal_nat_next key (worker fuel (x-divisor) recursive_proof) : literal_nat_type key)
+ else (Σ ⨾ Γ ⊢ worker (N.succ fuel) x proof ≡ fuel_number 0 : literal_nat_type key).
 
 Definition remainder_source_steps : Type :=
  forall fuel x proof, 0 < divisor -> x < N.succ fuel ->
- typing Σ Γ proof (bound_code x (N.succ fuel)) ->
+ Σ ⨾ Γ ⊢ proof : bound_code x (N.succ fuel) ->
  if N.leb divisor x then
-  ∑ recursive_proof, typing Σ Γ recursive_proof (bound_code (x-divisor) fuel) *
-   convSpec0 typing Σ Γ (worker (N.succ fuel) x proof)
-    (worker fuel (x-divisor) recursive_proof) (literal_nat_type key)
- else convSpec0 typing Σ Γ (worker (N.succ fuel) x proof) (fuel_number x) (literal_nat_type key).
+  ∑ recursive_proof, (Σ ⨾ Γ ⊢ recursive_proof : bound_code (x-divisor) fuel) *
+   (Σ ⨾ Γ ⊢ worker (N.succ fuel) x proof ≡
+    worker fuel (x-divisor) recursive_proof : literal_nat_type key)
+ else (Σ ⨾ Γ ⊢ worker (N.succ fuel) x proof ≡ fuel_number x : literal_nat_type key).
 
 Theorem division_source_correct (steps : division_source_steps) :
  forall fuel x proof, 0 < divisor -> x < fuel ->
- typing Σ Γ proof (bound_code x fuel) ->
- convSpec0 typing Σ Γ (worker fuel x proof) (fuel_number (x/divisor)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ proof : bound_code x fuel ->
+ Σ ⨾ Γ ⊢ worker fuel x proof ≡ fuel_number (x/divisor) : literal_nat_type key.
 Proof.
  refine (N.peano_rect (fun fuel => forall x proof,
    0 < divisor -> x < fuel -> typing Σ Γ proof (bound_code x fuel) ->
@@ -77,8 +77,8 @@ Qed.
 
 Theorem remainder_source_correct (steps : remainder_source_steps) :
  forall fuel x proof, 0 < divisor -> x < fuel ->
- typing Σ Γ proof (bound_code x fuel) ->
- convSpec0 typing Σ Γ (worker fuel x proof) (fuel_number (x mod divisor)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ proof : bound_code x fuel ->
+ Σ ⨾ Γ ⊢ worker fuel x proof ≡ fuel_number (x mod divisor) : literal_nat_type key.
 Proof.
  refine (N.peano_rect (fun fuel => forall x proof,
    0 < divisor -> x < fuel -> typing Σ Γ proof (bound_code x fuel) ->

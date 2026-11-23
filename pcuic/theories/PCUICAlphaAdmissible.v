@@ -47,9 +47,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
     typing connects the two types by [Chain], including explicit lift
     coherence when needed. *)
 Lemma conv_retarget {Γ  t u A B} :
-  convSpec0 typing Σ Γ  t u A ->
-  Σ ;;; Γ |- t : B ->
-  convSpec0 typing Σ Γ  t u B.
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  Σ ⨾ Γ ⊢ t : B ->
+  Σ ⨾ Γ ⊢ t ≡ u : B.
 Proof using wfΣ gc gcc positivity_stable.
   intros h hB.
   pose proof (e := conv_typing wfΣ Γ  t u A h).
@@ -70,14 +70,14 @@ Definition alpha_ih (t u : term) :=
 
 (** ** The nodes no typing rule produces *)
 
-Lemma typing_tVar_absurd {Γ i A} : Σ ;;; Γ |- tVar i : A -> False.
+Lemma typing_tVar_absurd {Γ i A} : Σ ⨾ Γ ⊢ tVar i : A -> False.
 Proof using All. intro h. depind h; eauto. Qed.
 
-Lemma typing_tEvar_absurd {Γ n l A} : Σ ;;; Γ |- tEvar n l : A -> False.
+Lemma typing_tEvar_absurd {Γ n l A} : Σ ⨾ Γ ⊢ tEvar n l : A -> False.
 Proof using All. intro h. depind h; eauto. Qed.
 
 Lemma inversion_tPrim {Γ p T} :
-  Σ ;;; Γ |- tPrim p : T ->
+  Σ ⨾ Γ ⊢ tPrim p : T ->
   ∑ prim_ty cdecl, wf_local Σ Γ
     × primitive_constant Σ (prim_val_tag p) = Some prim_ty
     × declared_constant Σ prim_ty cdecl
@@ -95,7 +95,7 @@ Qed.
     term. *)
 
 Lemma inversion_tConst {Γ c ui T} :
-  Σ ;;; Γ |- tConst c ui : T ->
+  Σ ⨾ Γ ⊢ tConst c ui : T ->
   ∑ decl, wf_local Σ Γ × declared_constant Σ c decl
           × consistent_instance_ext Σ decl.(cst_universes) ui.
 Proof using All.
@@ -103,40 +103,40 @@ Proof using All.
 Qed.
 
 Lemma inversion_tProd {Γ na sA sB A B T} :
-  Σ ;;; Γ |- tProd na sA sB A B : T ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA)
-  × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB).
+  × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB).
 Proof using Type.
   clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [now split|eauto..].
 Qed.
 
 Lemma inversion_tLambda {Γ na sA sB A B t T} :
-  Σ ;;; Γ |- tLambda na sA sB A B t : T ->
+  Σ ⨾ Γ ⊢ tLambda na sA sB A B t : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA)
-  × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB)
-  × (Σ ;;; Γ ,, vass na sA A |- t : B).
+  × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+  × (Σ ⨾ Γ ,, vass na sA A ⊢ t : B).
 Proof using All.
   intro h. depind h; [split; [assumption|split; assumption]|eauto..].
 Qed.
 
 Lemma inversion_tApp {Γ na sA sB A B f a T} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA)
-  × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB)
-  × (Σ ;;; Γ |- f : tProd na sA sB A B)
-  × (Σ ;;; Γ |- a : A).
+  × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+  × (Σ ⨾ Γ ⊢ f : tProd na sA sB A B)
+  × (Σ ⨾ Γ ⊢ a : A).
 Proof using All.
   intro h.
   depind h; [split; [assumption|split; [assumption|split; assumption]]|eauto..].
 Qed.
 
 Lemma inversion_tLetIn {Γ na sB b B t T U} :
-  Σ ;;; Γ |- tLetIn na sB b B t T : U ->
+  Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ->
   ∑ sT, lift_typing typing Σ Γ
           (Judge (Some b) B (Some sB) (Some na.(binder_relevance)))
-        × (Σ ;;; Γ ,, vdef na sB b B |- T : tSort sT)
-        × (Σ ;;; Γ ,, vdef na sB b B |- t : T).
+        × (Σ ⨾ Γ ,, vdef na sB b B ⊢ T : tSort sT)
+        × (Σ ⨾ Γ ,, vdef na sB b B ⊢ t : T).
 Proof using Type.
   clear wfΣ gcc positivity_stable positivity_criterion.
   intro h. depind h; [|eauto..].
@@ -144,7 +144,7 @@ Proof using Type.
 Qed.
 
 Lemma inversion_tInd {Γ ind ui args T} :
-  Σ ;;; Γ |- tInd ind ui args : T ->
+  Σ ⨾ Γ ⊢ tInd ind ui args : T ->
   ∑ mdecl idecl, wf_local Σ Γ × declared_inductive Σ ind mdecl idecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui
     × ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl ui)).
@@ -157,7 +157,7 @@ Qed.
 (** A typed inductive node supplies one argument per telescope assumption.
     This fact uses typing alone, independently of positivity. *)
 Lemma typing_inductive_argument_count {Γ ind u args T} :
-  typing Σ Γ (tInd ind u args) T ->
+  Σ ⨾ Γ ⊢ tInd ind u args : T ->
   ∑ mib component, declared_inductive Σ ind mib component ×
     (#|args| = (context_assumptions mib.(ind_params) +
       context_assumptions component.(ind_indices))%nat).
@@ -174,7 +174,7 @@ Proof using Type.
 Qed.
 
 Lemma inversion_tConstruct {Γ ind k ui args T} :
-  Σ ;;; Γ |- tConstruct ind k ui args : T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k ui args : T ->
   ∑ mdecl idecl cdecl, wf_local Σ Γ
     × declared_constructor Σ (ind, k) mdecl idecl cdecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui
@@ -185,13 +185,13 @@ Proof using All.
 Qed.
 
 Lemma inversion_tProj {Γ pr u pars s c T} :
-  Σ ;;; Γ |- tProj pr u pars s c : T ->
+  Σ ⨾ Γ ⊢ tProj pr u pars s c : T ->
   ∑ md id cd pd, declared_projection Σ pr md id cd pd
     × consistent_instance_ext Σ md.(ind_universes) u
-    × (Σ ;;; Γ |- c : tInd pr.(proj_ind) u pars)
+    × (Σ ⨾ Γ ⊢ c : tInd pr.(proj_ind) u pars)
     × #|pars| = md.(ind_npars)
-    × ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params)))
-    × (Σ ;;; Γ |- subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
+    × ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u])
+    × (Σ ⨾ Γ ⊢ subst0 (c :: List.rev pars) pd.(proj_type)@[u] : tSort s)
     × eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s.
 Proof using All.
   intro h. depind h; [|eauto..].
@@ -200,18 +200,18 @@ Proof using All.
 Qed.
 
 Lemma inversion_tFix {Γ mfix n T} :
-  Σ ;;; Γ |- tFix mfix n : T ->
+  Σ ⨾ Γ ⊢ tFix mfix n : T ->
   ∑ decl, wf_local Σ Γ × fix_guard Σ Γ mfix × nth_error mfix n = Some decl
     × All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
     × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix
     × wf_fixpoint Σ mfix
-    × All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
+    × All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
 Proof using All.
   intro h. depind h; [|eauto..]. eexists; repeat split; eassumption.
 Qed.
 
 Lemma inversion_tCoFix {Γ mfix n T} :
-  Σ ;;; Γ |- tCoFix mfix n : T ->
+  Σ ⨾ Γ ⊢ tCoFix mfix n : T ->
   ∑ decl, wf_local Σ Γ × cofix_guard Σ Γ mfix × nth_error mfix n = Some decl
     × All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
     × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix
@@ -237,7 +237,7 @@ Lemma alpha_vass_cc {Γ} {na na' : aname} {sA sA' A A'} :
   eq_binder_annot na na' -> eq_sort Σ  sA sA' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   lift_typing typing Σ Γ (j_vass_s na' A' sA') ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
   conv_ctx Σ (Γ ,, vass na sA A) (Γ ,, vass na' sA' A')
   × wf_local Σ (Γ ,, vass na sA A).
 Proof using wfΣ gc gcc positivity_stable.
@@ -261,9 +261,9 @@ Lemma alpha_vass_typ {Γ} {na na' : aname} {sA sA' A A' t T} :
   eq_binder_annot na na' -> eq_sort Σ  sA sA' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   lift_typing typing Σ Γ (j_vass_s na' A' sA') ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
-  Σ ;;; Γ ,, vass na' sA' A' |- t : T ->
-  Σ ;;; Γ ,, vass na sA A |- t : T.
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
+  Σ ⨾ Γ ,, vass na' sA' A' ⊢ t : T ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cA ht.
   destruct (alpha_vass_cc eqna es hj hj' cA) as [hcc wf'].
@@ -278,8 +278,8 @@ Lemma alpha_vdef_cc {Γ} {na na' : aname} {sB sB' b b' B B'} :
     (Judge (Some b) B (Some sB) (Some na.(binder_relevance))) ->
   lift_typing typing Σ Γ
     (Judge (Some b') B' (Some sB') (Some na'.(binder_relevance))) ->
-  convSpec0 typing Σ Γ  B B' (tSort sB) ->
-  convSpec0 typing Σ Γ  b b' B ->
+  Σ ⨾ Γ ⊢ B ≡ B' : tSort sB ->
+  Σ ⨾ Γ ⊢ b ≡ b' : B ->
   conv_ctx Σ (Γ ,, vdef na sB b B) (Γ ,, vdef na' sB' b' B')
   × wf_local Σ (Γ ,, vdef na sB b B).
 Proof using wfΣ gc gcc positivity_stable.
@@ -311,10 +311,10 @@ Lemma alpha_vdef_typ {Γ} {na na' : aname} {sB sB' b b' B B' t T} :
     (Judge (Some b) B (Some sB) (Some na.(binder_relevance))) ->
   lift_typing typing Σ Γ
     (Judge (Some b') B' (Some sB') (Some na'.(binder_relevance))) ->
-  convSpec0 typing Σ Γ  B B' (tSort sB) ->
-  convSpec0 typing Σ Γ  b b' B ->
-  Σ ;;; Γ ,, vdef na' sB' b' B' |- t : T ->
-  Σ ;;; Γ ,, vdef na sB b B |- t : T.
+  Σ ⨾ Γ ⊢ B ≡ B' : tSort sB ->
+  Σ ⨾ Γ ⊢ b ≡ b' : B ->
+  Σ ⨾ Γ ,, vdef na' sB' b' B' ⊢ t : T ->
+  Σ ⨾ Γ ,, vdef na sB b B ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es hj hj' cB cb ht.
   destruct (alpha_vdef_cc eqna es hj hj' cB cb) as [hcc wf'].
@@ -325,7 +325,7 @@ Qed.
 Lemma judge_type_sorting {Γ} {na : aname} {s b B} :
   lift_typing typing Σ Γ
     (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
-  Σ ;;; Γ |- B : tSort s.
+  Σ ⨾ Γ ⊢ B : tSort s.
 Proof using Type.
   intros [_ (s0 & hB & [[e _]])]. cbn in e. subst s0. exact hB.
 Qed.
@@ -366,8 +366,8 @@ Lemma alpha_fix_context_cc_gen Γ :
   conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
   wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
   All2 (fun d d' =>
-    (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-    × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
+    (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+    × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
     × eq_binder_annot d.(dname) d'.(dname)
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
   conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
@@ -401,8 +401,8 @@ Qed.
 Lemma alpha_fix_context_cc {Γ mfix mfix'} :
   wf_local Σ (Γ ,,, fix_context mfix) ->
   All2 (fun d d' =>
-    (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-    × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
+    (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+    × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
     × eq_binder_annot d.(dname) d'.(dname)
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
   conv_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix').
@@ -417,8 +417,8 @@ Qed.
 
 Lemma alpha_Sort {Γ  s s' A B} :
   eq_sort Σ  s s' ->
-  Σ ;;; Γ |- tSort s : A -> Σ ;;; Γ |- tSort s' : B ->
-  convSpec0 typing Σ Γ  (tSort s) (tSort s') A.
+  Σ ⨾ Γ ⊢ tSort s : A -> Σ ⨾ Γ ⊢ tSort s' : B ->
+  Σ ⨾ Γ ⊢ tSort s ≡ tSort s' : A.
 Proof using wfΣ gc gcc positivity_stable.
   intros es hl hr.
   eapply conv_retarget; [|exact hl].
@@ -437,8 +437,8 @@ Qed.
 
 Lemma alpha_Const {Γ  c ui ui' A B} :
   cmp_universe_instance (eq_universe Σ ) ui ui' ->
-  Σ ;;; Γ |- tConst c ui : A -> Σ ;;; Γ |- tConst c ui' : B ->
-  convSpec0 typing Σ Γ  (tConst c ui) (tConst c ui') A.
+  Σ ⨾ Γ ⊢ tConst c ui : A -> Σ ⨾ Γ ⊢ tConst c ui' : B ->
+  Σ ⨾ Γ ⊢ tConst c ui ≡ tConst c ui' : A.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hl hr.
   destruct (inversion_tConst hl) as (decl & wfΓ & hdecl & cons).
@@ -462,9 +462,9 @@ Lemma alpha_Prod {Γ  na na' sA sA' sB sB' A A' B B' T T'} :
   eq_binder_annot na na' ->
   eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' ->
-  Σ ;;; Γ |- tProd na sA sB A B : T ->
-  Σ ;;; Γ |- tProd na' sA' sB' A' B' : T' ->
-  convSpec0 typing Σ Γ  (tProd na sA sB A B) (tProd na' sA' sB' A' B') T.
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : T ->
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T' ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB hl hr.
   destruct (inversion_tProd hl) as [hj hB].
@@ -485,9 +485,9 @@ Qed.
 Lemma alpha_Up {Γ  s s' t t' A A' T T'} :
   eq_sort Σ  s t -> eq_sort Σ  s' t' ->
   alpha_ih A A' ->
-  Σ ;;; Γ |- tUp s s' A : T ->
-  Σ ;;; Γ |- tUp t t' A' : T' ->
-  convSpec0 typing Σ Γ  (tUp s s' A) (tUp t t' A') T.
+  Σ ⨾ Γ ⊢ tUp s s' A : T ->
+  Σ ⨾ Γ ⊢ tUp t t' A' : T' ->
+  Σ ⨾ Γ ⊢ tUp s s' A ≡ tUp t t' A' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros es es' ihA hl hr.
   destruct (inversion_tUp hl) as (hA & ws' & l).
@@ -511,11 +511,11 @@ Definition alpha_pred (t : term) :=
     target sort; the node carries no other annotation, and its type
     [arity_up T s'] is built from [T]. *)
 Lemma inversion_tUpA {Γ T s' f X} :
-  Σ ;;; Γ |- tUpA T s' f : X ->
-  ∑ na sA sB A B s sT sU, (T = tProd na sA sB A B) × (Σ ;;; Γ |- f : T)
-    × (Σ ;;; Γ |- T : tSort sT) × (arity_concl B = Some s) × wf_sort Σ s'
+  Σ ⨾ Γ ⊢ tUpA T s' f : X ->
+  ∑ na sA sB A B s sT sU, (T = tProd na sA sB A B) × (Σ ⨾ Γ ⊢ f : T)
+    × (Σ ⨾ Γ ⊢ T : tSort sT) × (arity_concl B = Some s) × wf_sort Σ s'
     × leq_sort (global_ext_constraints Σ) s s'
-    × (Σ ;;; Γ |- arity_up T s' : tSort sU).
+    × (Σ ⨾ Γ ⊢ arity_up T s' : tSort sU).
 Proof using Type.
   intro h. clear wfΣ. remember (tUpA T s' f) as t eqn:e. induction h; try discriminate; try exact (IHh1 e).
   injection e; intros; subst. do 8 eexists. repeat split; eassumption.
@@ -557,9 +557,9 @@ Lemma alpha_UpA {Γ T T' s' t' f f' X X'} :
   PCUICInduction.arity_doms alpha_pred T ->
   eq_sort Σ s' t' ->
   alpha_ih T T' -> alpha_ih f f' ->
-  Σ ;;; Γ |- tUpA T s' f : X ->
-  Σ ;;; Γ |- tUpA T' t' f' : X' ->
-  convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T' t' f') X.
+  Σ ⨾ Γ ⊢ tUpA T s' f : X ->
+  Σ ⨾ Γ ⊢ tUpA T' t' f' : X' ->
+  Σ ⨾ Γ ⊢ tUpA T s' f ≡ tUpA T' t' f' : X.
 Proof using wfΣ gc gcc positivity_stable.
   intros eT hd es ihT ihf hl hr.
   destruct (inversion_tUpA hl)
@@ -582,10 +582,10 @@ Lemma alpha_Lambda {Γ  na na' sA sA' sB sB' A A' B B' t t' T T'} :
   eq_binder_annot na na' ->
   eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' -> alpha_ih t t' ->
-  Σ ;;; Γ |- tLambda na sA sB A B t : T ->
-  Σ ;;; Γ |- tLambda na' sA' sB' A' B' t' : T' ->
-  convSpec0 typing Σ Γ
-    (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t') T.
+  Σ ⨾ Γ ⊢ tLambda na sA sB A B t : T ->
+  Σ ⨾ Γ ⊢ tLambda na' sA' sB' A' B' t' : T' ->
+  Σ ⨾ Γ ⊢
+    tLambda na sA sB A B t ≡ tLambda na' sA' sB' A' B' t' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB iht hl hr.
   destruct (inversion_tLambda hl) as (hj & hB & ht).
@@ -613,10 +613,10 @@ Lemma alpha_App {Γ  na na' sA sA' sB sB' A A' B B' f f' a a' T T'} :
   eq_binder_annot na na' ->
   eq_sort Σ  sA sA' -> eq_sort Σ  sB sB' ->
   alpha_ih A A' -> alpha_ih B B' -> alpha_ih f f' -> alpha_ih a a' ->
-  Σ ;;; Γ |- tApp na sA sB A B f a : T ->
-  Σ ;;; Γ |- tApp na' sA' sB' A' B' f' a' : T' ->
-  convSpec0 typing Σ Γ
-    (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') T.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ->
+  Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f' a' : T' ->
+  Σ ⨾ Γ ⊢
+    tApp na sA sB A B f a ≡ tApp na' sA' sB' A' B' f' a' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna esA esB ihA ihB ihf iha hl hr.
   destruct (inversion_tApp hl) as (hj & hB & hf & ha).
@@ -645,10 +645,10 @@ Qed.
 Lemma alpha_LetIn {Γ  na na' sB sB' b b' B B' t t' T T' U U'} :
   eq_binder_annot na na' -> eq_sort Σ  sB sB' ->
   alpha_ih b b' -> alpha_ih B B' -> alpha_ih t t' -> alpha_ih T T' ->
-  Σ ;;; Γ |- tLetIn na sB b B t T : U ->
-  Σ ;;; Γ |- tLetIn na' sB' b' B' t' T' : U' ->
-  convSpec0 typing Σ Γ
-    (tLetIn na sB b B t T) (tLetIn na' sB' b' B' t' T') U.
+  Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ->
+  Σ ⨾ Γ ⊢ tLetIn na' sB' b' B' t' T' : U' ->
+  Σ ⨾ Γ ⊢
+    tLetIn na sB b B t T ≡ tLetIn na' sB' b' B' t' T' : U.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna es ihb ihB iht ihT hl hr.
   destruct (inversion_tLetIn hl) as (sT & hj & hT & ht).
@@ -682,7 +682,7 @@ Lemma alpha_mfixpoint {Γ mfix mfix'} :
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
-  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (eq_sort Σ ) Γ mfix mfix'.
 Proof using wfΣ gc gcc positivity_stable.
   intros wfΓ hty1 hbod1 hty2 hbod2 hall.
@@ -725,8 +725,8 @@ Lemma alpha_Fix {Γ  mfix mfix' idx T T'} :
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
-  Σ ;;; Γ |- tFix mfix idx : T -> Σ ;;; Γ |- tFix mfix' idx : T' ->
-  convSpec0 typing Σ Γ  (tFix mfix idx) (tFix mfix' idx) T.
+  Σ ⨾ Γ ⊢ tFix mfix idx : T -> Σ ⨾ Γ ⊢ tFix mfix' idx : T' ->
+  Σ ⨾ Γ ⊢ tFix mfix idx ≡ tFix mfix' idx : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1 & hob1).
@@ -741,8 +741,8 @@ Lemma alpha_CoFix {Γ  mfix mfix' idx T T'} :
     alpha_ih d.(dtype) d'.(dtype) × alpha_ih d.(dbody) d'.(dbody)
     × d.(rarg) = d'.(rarg) × eq_binder_annot d.(dname) d'.(dname)
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix' ->
-  Σ ;;; Γ |- tCoFix mfix idx : T -> Σ ;;; Γ |- tCoFix mfix' idx : T' ->
-  convSpec0 typing Σ Γ  (tCoFix mfix idx) (tCoFix mfix' idx) T.
+  Σ ⨾ Γ ⊢ tCoFix mfix idx : T -> Σ ⨾ Γ ⊢ tCoFix mfix' idx : T' ->
+  Σ ⨾ Γ ⊢ tCoFix mfix idx ≡ tCoFix mfix' idx : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hall hl hr.
   destruct (inversion_tCoFix hl) as (decl & wfΓ & g1 & hnth & hty1 & hbod1 & hwf1).
@@ -760,8 +760,8 @@ Qed.
     only need the right node's typing of each component. *)
 Lemma alpha_Prim {Γ  p p' T T'} :
   onPrims (fun t t' => alpha_ih t t') (eq_universe Σ ) p p' ->
-  Σ ;;; Γ |- tPrim p : T -> Σ ;;; Γ |- tPrim p' : T' ->
-  convSpec0 typing Σ Γ  (tPrim p) (tPrim p') T.
+  Σ ⨾ Γ ⊢ tPrim p : T -> Σ ⨾ Γ ⊢ tPrim p' : T' ->
+  Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hl hr.
   destruct (inversion_tPrim hl) as (prim_ty & cdecl & wfΓ & hprim & hdecl & hinv & hyps).
@@ -803,7 +803,7 @@ Qed.
 
 Lemma ctx_inst_args_typed {Γ args Δ} :
   ctx_inst (typing Σ) Γ args Δ ->
-  All (fun a => ∑ A, Σ ;;; Γ |- a : A) args.
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) args.
 Proof using Type.
   induction 1 as [|na s t i inst Δ0 hi hc ih|na s b t inst Δ0 hc ih];
     [constructor|constructor; [exists t; exact hi|exact ih]|exact ih].
@@ -811,9 +811,9 @@ Qed.
 
 Lemma alpha_ctx_inst {Γ args args' Δ} :
   ctx_inst (typing Σ) Γ args Δ ->
-  All (fun a => ∑ A, Σ ;;; Γ |- a : A) args' ->
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) args' ->
   All2 alpha_ih args args' ->
-  conv_ctx_inst (fun Δ0 t u A => convSpec0 typing Σ Δ0  t u A)
+  conv_ctx_inst (fun Δ0 t u A => Σ ⨾ Δ0 ⊢ t ≡ u : A)
     Γ args args' Δ.
 Proof using Type.
   intro h. revert args'.
@@ -830,8 +830,8 @@ Lemma alpha_Ind {Γ  i u u' args args' T T'} :
   cmp_global_instance empty_global_env (eq_universe Σ)
     (IndRef i) #|args| u u' ->
   All2 alpha_ih args args' ->
-  Σ ;;; Γ |- tInd i u args : T -> Σ ;;; Γ |- tInd i u' args' : T' ->
-  convSpec0 typing Σ Γ  (tInd i u args) (tInd i u' args') T.
+  Σ ⨾ Γ ⊢ tInd i u args : T -> Σ ⨾ Γ ⊢ tInd i u' args' : T' ->
+  Σ ⨾ Γ ⊢ tInd i u args ≡ tInd i u' args' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tInd hl) as (md & id & wfΓ & hdecl & cons & hci).
@@ -852,9 +852,9 @@ Lemma alpha_Construct {Γ  i k u u' args args' T T'} :
   cmp_global_instance empty_global_env (eq_universe Σ)
     (ConstructRef i k) #|args| u u' ->
   All2 alpha_ih args args' ->
-  Σ ;;; Γ |- tConstruct i k u args : T ->
-  Σ ;;; Γ |- tConstruct i k u' args' : T' ->
-  convSpec0 typing Σ Γ  (tConstruct i k u args) (tConstruct i k u' args') T.
+  Σ ⨾ Γ ⊢ tConstruct i k u args : T ->
+  Σ ⨾ Γ ⊢ tConstruct i k u' args' : T' ->
+  Σ ⨾ Γ ⊢ tConstruct i k u args ≡ tConstruct i k u' args' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eui hih hl hr.
   destruct (inversion_tConstruct hl) as (md & id & cd & wfΓ & hdecl & cons & hci).
@@ -886,10 +886,10 @@ Lemma alpha_Proj {Γ  pr u u' pars pars' s s' c c' T T'} :
   All2 alpha_ih pars pars' -> alpha_ih c c' ->
   cmp_universe_instance (eq_universe Σ ) u u' ->
   eq_sort Σ  s s' ->
-  Σ ;;; Γ |- tProj pr u pars s c : T ->
-  Σ ;;; Γ |- tProj pr u' pars' s' c' : T' ->
-  convSpec0 typing Σ Γ
-    (tProj pr u pars s c) (tProj pr u' pars' s' c') T.
+  Σ ⨾ Γ ⊢ tProj pr u pars s c : T ->
+  Σ ⨾ Γ ⊢ tProj pr u' pars' s' c' : T' ->
+  Σ ⨾ Γ ⊢
+    tProj pr u pars s c ≡ tProj pr u' pars' s' c' : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros ihpars ihc eui es hl hr.
   destruct (inversion_tProj hl)
@@ -1046,9 +1046,9 @@ Qed.
     often, the node congruence or the universe instance congruence that the use
     actually wanted. *)
 Corollary alpha_convSpec0 (hCase : AlphaCaseStatement) {Γ  t u A} :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A ->
   eq_term empty_global_env Σ t u ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof using All.
   intros hl hr he.
   exact (alpha_admissible_pred hCase t 0 u he Γ  A A hl hr).

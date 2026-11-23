@@ -36,9 +36,9 @@ Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtor
     chain related ([typing_unique]); [conv_app_step] then compares the two
     nodes at the left codomain, and [conversion_retype] at the given sort. *)
 Lemma app_annotations_conv Γ na sA sB A B na' sA' sB' A' B' f a s :
-  Σ ;;; Γ |- tApp na sA sB A B f a : tSort s ->
-  Σ ;;; Γ |- tApp na' sA' sB' A' B' f a : tSort s ->
-  convSpec0 typing Σ Γ (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f a) (tSort s).
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : tSort s ->
+  Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f a : tSort s ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a ≡ tApp na' sA' sB' A' B' f a : tSort s.
 Proof.
   intros h h'.
   destruct (inversion_App_parts h) as [_ [_ [hf ha]]].
@@ -50,8 +50,8 @@ Proof.
 Qed.
 
 Lemma app_annotations_chain Γ na sA sB A B na' sA' sB' A' B' f a s s' :
-  Σ ;;; Γ |- tApp na sA sB A B f a : tSort s ->
-  Σ ;;; Γ |- tApp na' sA' sB' A' B' f a : tSort s' ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : tSort s ->
+  Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f a : tSort s' ->
   Chain Σ Γ (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f a).
 Proof.
   intros h h'.
@@ -76,7 +76,7 @@ Proof. induction T; try reflexivity. cbn. assumption. Qed.
 Lemma up_core_not_up T s s' A : up_core T = tUp s s' A -> False.
 Proof. induction T; try discriminate. cbn. assumption. Qed.
 
-Lemma upA_not_sorted {Γ T s' f s} : Σ ;;; Γ |- tUpA T s' f : tSort s -> False.
+Lemma upA_not_sorted {Γ T s' f s} : Σ ⨾ Γ ⊢ tUpA T s' f : tSort s -> False.
 Proof.
   intro h.
   destruct (PCUICAlphaAdmissible.inversion_tUpA h)
@@ -88,7 +88,7 @@ Proof.
 Qed.
 
 Lemma sorted_ea_sort {Γ T s l} :
-  Σ ;;; Γ |- T : tSort s -> ea T = tSort l -> up_core T = tSort l.
+  Σ ⨾ Γ ⊢ T : tSort s -> ea T = tSort l -> up_core T = tSort l.
 Proof.
   intros h e. rewrite -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
@@ -99,7 +99,7 @@ Proof.
 Qed.
 
 Lemma sorted_ea_rel {Γ T s j} :
-  Σ ;;; Γ |- T : tSort s -> ea T = tRel j -> up_core T = tRel j.
+  Σ ⨾ Γ ⊢ T : tSort s -> ea T = tRel j -> up_core T = tRel j.
 Proof.
   intros h e. rewrite -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
@@ -110,7 +110,7 @@ Proof.
 Qed.
 
 Lemma sorted_ea_arity {Γ T s n a b j l} :
-  Σ ;;; Γ |- T : tSort s -> ea T = tProd n a b (tRel j) (tSort l) ->
+  Σ ⨾ Γ ⊢ T : tSort s -> ea T = tProd n a b (tRel j) (tSort l) ->
   ∑ na sA sB D C, (up_core T = tProd na sA sB D C) × (up_core D = tRel j) × (up_core C = tSort l).
 Proof.
   intros h e. rewrite -ea_up_core in e.

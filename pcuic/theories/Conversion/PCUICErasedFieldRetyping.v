@@ -51,7 +51,7 @@ Definition atom (X : term) : bool :=
     node of an inductive type. *)
 Lemma chain_former_atom_absurd {Γ W X s0} :
   (match W with tSort _ | tProd _ _ _ _ _ => True | _ => False end) ->
-  typing Σ Γ W (tSort s0) -> atom X = true -> whnf Σ Γ X -> Chain Σ Γ W X -> False.
+  Σ ⨾ Γ ⊢ W : tSort s0 -> atom X = true -> whnf Σ Γ X -> Chain Σ Γ W X -> False.
 Proof.
   intros hW h hX wX ch.
   assert (wW : whnf Σ Γ W).
@@ -73,7 +73,7 @@ Qed.
     variable or to a node of an inductive type, carries no lift: it is its
     own erasure (TO_REVIEW note 154.4). *)
 Lemma no_lift_at_atom {Γ t T X k} :
-  typing Σ Γ t T -> Chain Σ Γ T X -> atom X = true -> whnf Σ Γ X ->
+  Σ ⨾ Γ ⊢ t : T -> Chain Σ Γ T X -> atom X = true -> whnf Σ Γ X ->
   first_order k (ea t) = true -> ea t = t.
 Proof.
   intros h ch hX wX hfo.
@@ -102,9 +102,9 @@ Fixpoint upA_core (f : term) : term :=
     the application by [conv_upA_beta] and is then lowered (TO_REVIEW note
     156.4). *)
 Lemma app_upA_chain f : forall Γ σ k u na a b A B x S,
-  typing Σ Γ (tApp na a b A B (subst σ k f@[u]) x) (tSort S) ->
+  Σ ⨾ Γ ⊢ tApp na a b A B (subst σ k f@[u]) x : tSort S ->
   ∑ na' a' b' A' B' S',
-    typing Σ Γ (tApp na' a' b' A' B' (subst σ k (upA_core f)@[u]) x) (tSort S') ×
+    Σ ⨾ Γ ⊢ tApp na' a' b' A' B' (subst σ k (upA_core f)@[u]) x : tSort S' ×
     Chain Σ Γ (tApp na a b A B (subst σ k f@[u]) x)
       (tApp na' a' b' A' B' (subst σ k (upA_core f)@[u]) x).
 Proof.
@@ -147,7 +147,7 @@ Qed.
 (** A declared type whose erasure is accepted as closed is a tower of lifts
     over that erasure. *)
 Lemma core_first_order {Γ σ k0 u S ty k} :
-  typing Σ Γ (subst σ k0 ty@[u]) (tSort S) ->
+  Σ ⨾ Γ ⊢ subst σ k0 ty@[u] : tSort S ->
   first_order k (ea ty) = true -> up_core ty = ea ty.
 Proof.
   intros h. rewrite -ea_up_core.
@@ -176,8 +176,8 @@ Qed.
 
 (** From a chain between the cores to a chain between the two types. *)
 Lemma field_chain_of_core {Γ ty} {σ σ' : list term} {u u' S S'} :
-  typing Σ Γ (subst0 σ ty@[u]) (tSort S) ->
-  typing Σ Γ (subst0 σ' ty@[u']) (tSort S') ->
+  Σ ⨾ Γ ⊢ subst0 σ ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst0 σ' ty@[u'] : tSort S' ->
   Chain Σ Γ (subst0 σ (up_core ty)@[u]) (subst0 σ' (up_core ty)@[u']) ->
   Chain Σ Γ (subst0 σ ty@[u]) (subst0 σ' ty@[u']).
 Proof.
@@ -187,8 +187,8 @@ Proof.
 Qed.
 
 Lemma field_chain_atom {Γ ty} {fs ps ps' : list term} {u u' S S'} :
-  typing Σ Γ (subst0 (fs ++ ps) ty@[u]) (tSort S) ->
-  typing Σ Γ (subst0 (fs ++ ps') ty@[u']) (tSort S') ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps) ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps') ty@[u'] : tSort S' ->
   first_order #|fs| (ea ty) = true ->
   Chain Σ Γ (subst0 (fs ++ ps) ty@[u]) (subst0 (fs ++ ps') ty@[u']).
 Proof.
@@ -198,8 +198,8 @@ Proof.
 Qed.
 
 Lemma field_chain_var {Γ ty} {fs ps ps' : list term} {u u' S S'} j :
-  typing Σ Γ (subst0 (fs ++ ps) ty@[u]) (tSort S) ->
-  typing Σ Γ (subst0 (fs ++ ps') ty@[u']) (tSort S') ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps) ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps') ty@[u'] : tSort S' ->
   ea ty = tRel j -> #|fs| <= j -> j - #|fs| < #|ps| -> j - #|fs| < #|ps'| ->
   Chain Σ Γ (nth (j - #|fs|) ps (tRel 0)) (nth (j - #|fs|) ps' (tRel 0)) ->
   Chain Σ Γ (subst0 (fs ++ ps) ty@[u]) (subst0 (fs ++ ps') ty@[u']).
@@ -230,7 +230,7 @@ Qed.
 
 (** A lift at the head of a typed application is absurd. *)
 Lemma app_head_not_up {Γ na a b A B s s' g x T} :
-  typing Σ Γ (tApp na a b A B (tUp s s' g) x) T -> False.
+  Σ ⨾ Γ ⊢ tApp na a b A B (tUp s s' g) x : T -> False.
 Proof.
   intro h. destruct (inversion_App_parts h) as [hjA [hB [hf hx]]].
   destruct (inversion_tUp hf) as [hg [w l]].
@@ -243,7 +243,7 @@ Qed.
 (** The head of a typed application whose head erases to a variable: under
     its arity lifts it is that variable. *)
 Lemma app_head_core {Γ σ k u na a b A B f x T j} :
-  typing Σ Γ (tApp na a b A B (subst σ k (upA_core f)@[u]) x) T ->
+  Σ ⨾ Γ ⊢ tApp na a b A B (subst σ k (upA_core f)@[u]) x : T ->
   ea f = tRel j -> upA_core f = tRel j.
 Proof.
   intros h e. destruct (upA_core_shape f j e) as [e'|[s [s' [g e']]]]; [exact e'|].
@@ -254,7 +254,7 @@ Qed.
     variable whose type is an arity over a variable: it carries no lift
     (TO_REVIEW note 156). *)
 Lemma app_arg_literal {G u na a b A B f x S0 jP k dP nD aD bD D C jD} :
-  typing Σ G (tApp na a b A B f@[u] x) (tSort S0) ->
+  Σ ⨾ G ⊢ tApp na a b A B f@[u] x : tSort S0 ->
   ea f = tRel jP ->
   nth_error G jP = Some dP ->
   up_core dP.(decl_type) = tProd nD aD bD D C -> up_core D = tRel jD ->
@@ -285,14 +285,14 @@ Qed.
 (** The two readings of an arity field are related by a chain, given the
     chain of the parameter it applies. *)
 Lemma field_chain_arity {Γ ty} {fs ps ps' : list term} {u u' S S'} na a b A B f x jP :
-  typing Σ Γ (subst0 (fs ++ ps) ty@[u]) (tSort S) ->
-  typing Σ Γ (subst0 (fs ++ ps') ty@[u']) (tSort S') ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps) ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps') ty@[u'] : tSort S' ->
   up_core ty = tApp na a b A B f x ->
   ea f = tRel jP -> #|fs| <= jP -> jP - #|fs| < #|ps| -> jP - #|fs| < #|ps'| ->
   ea x = x -> first_order #|fs| x = true ->
   (forall x0 n1 a1 b1 A1 B1 S1 n2 a2 b2 A2 B2 S2,
-     typing Σ Γ (tApp n1 a1 b1 A1 B1 (nth (jP - #|fs|) ps (tRel 0)) x0) (tSort S1) ->
-     typing Σ Γ (tApp n2 a2 b2 A2 B2 (nth (jP - #|fs|) ps' (tRel 0)) x0) (tSort S2) ->
+     Σ ⨾ Γ ⊢ tApp n1 a1 b1 A1 B1 (nth (jP - #|fs|) ps (tRel 0)) x0 : tSort S1 ->
+     Σ ⨾ Γ ⊢ tApp n2 a2 b2 A2 B2 (nth (jP - #|fs|) ps' (tRel 0)) x0 : tSort S2 ->
      Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth (jP - #|fs|) ps (tRel 0)) x0)
        (tApp n2 a2 b2 A2 B2 (nth (jP - #|fs|) ps' (tRel 0)) x0)) ->
   Chain Σ Γ (subst0 (fs ++ ps) ty@[u]) (subst0 (fs ++ ps') ty@[u']).
@@ -320,7 +320,7 @@ Qed.
     lifts only go up. *)
 Lemma tower_var_leq t : forall Γ σ k u j s r,
   ea t = tRel j ->
-  typing Σ Γ (subst σ k t@[u]) (tSort s) -> typing Σ Γ (subst σ k (tRel j)) (tSort r) ->
+  Σ ⨾ Γ ⊢ subst σ k t@[u] : tSort s -> Σ ⨾ Γ ⊢ subst σ k (tRel j) : tSort r ->
   leq_sort Σ r s.
 Proof.
   induction t; intros Γ σ k0 w j s0 r e h hX; cbn in e; try discriminate e.
@@ -337,7 +337,7 @@ Qed.
     converts to the variable. *)
 Lemma tower_var_conv t : forall Γ σ k u j s r,
   ea t = tRel j ->
-  typing Σ Γ (subst σ k t@[u]) (tSort s) -> typing Σ Γ (subst σ k (tRel j)) (tSort r) ->
+  Σ ⨾ Γ ⊢ subst σ k t@[u] : tSort s -> Σ ⨾ Γ ⊢ subst σ k (tRel j) : tSort r ->
   eq_sort Σ r s ->
   conv Γ (subst σ k t@[u]) (subst σ k (tRel j)) (tSort s).
 Proof.
@@ -364,7 +364,7 @@ Qed.
     erases to a variable is that variable. *)
 Lemma atom_var_literal t : forall Γ σ k u j T X,
   ea t = tRel j ->
-  typing Σ Γ (subst σ k t@[u]) T -> Chain Σ Γ T X -> atom X = true -> whnf Σ Γ X ->
+  Σ ⨾ Γ ⊢ subst σ k t@[u] : T -> Chain Σ Γ T X -> atom X = true -> whnf Σ Γ X ->
   subst σ k t@[u] = subst σ k (tRel j).
 Proof.
   destruct t; intros Γ σ k0 w j T X e h ch hX wX; cbn in e; try discriminate e.
@@ -438,7 +438,7 @@ Qed.
 Lemma conv_ctx_inst_of_rconv {Γ args args' Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->
   All2 (rconv (Σ := Σ) Γ) args args' ->
-  conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ t v A) Γ args args' Ξ.
+  conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) Γ args args' Ξ.
 Proof.
   intro h.
   induction h as [|na sd t i inst Ξ' hi h ih|na sd b t inst Ξ' h ih] in args' |- *;
@@ -469,10 +469,10 @@ Lemma own_core_conv {Γ i mdecl idecl u} {fs ps : list term} {args0 S} :
   own_params mdecl idecl = true ->
   #|ps| = #|mdecl.(ind_params)| ->
   is_rels #|fs| #|mdecl.(ind_params)| (map ea args0) = true ->
-  ctx_inst (typing Σ) Γ (List.rev ps) (List.rev (subst_instance u mdecl.(ind_params))) ->
-  typing Σ Γ (tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0)) (tSort S) ->
-  convSpec0 typing Σ Γ (tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0))
-    (tInd i u (List.rev ps)) (tSort S).
+  ctx_inst (typing Σ) Γ (List.rev ps) (List.rev mdecl.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0) : tSort S ->
+  Σ ⨾ Γ ⊢ tInd i u (map (fun t => subst0 (fs ++ ps) t@[u]) args0) ≡
+    tInd i u (List.rev ps) : tSort S.
 Proof.
   intros hd ho hl hr hps h.
   destruct (PCUICAlphaAdmissible.inversion_tInd h) as (md' & id' & wfl & hd' & cu & hci).
@@ -503,7 +503,7 @@ Qed.
 
 (** ** The walk of the fields *)
 
-Lemma shape_app {Γ σ k u S ty} (h : typing Σ Γ (subst σ k ty@[u]) (tSort S)) n a b A B f x :
+Lemma shape_app {Γ σ k u S ty} (h : Σ ⨾ Γ ⊢ subst σ k ty@[u] : tSort S) n a b A B f x :
   ea ty = tApp n a b A B f x ->
   ∑ na sa sb A' B' f' x', (up_core ty = tApp na sa sb A' B' f' x') × (ea f' = f) × (ea x' = x).
 Proof.
@@ -516,7 +516,7 @@ Proof.
   cbn in ef, ex. do 7 eexists. split; [reflexivity|split; assumption].
 Qed.
 
-Lemma shape_ind {Γ σ k u S ty} (h : typing Σ Γ (subst σ k ty@[u]) (tSort S)) j uj args :
+Lemma shape_ind {Γ σ k u S ty} (h : Σ ⨾ Γ ⊢ subst σ k ty@[u] : tSort S) j uj args :
   ea ty = tInd j uj args ->
   ∑ args0, (up_core ty = tInd j uj args0) × (map ea args0 = args).
 Proof.
@@ -569,21 +569,21 @@ Lemma fields_retype {Γ own i mdecl idecl u u'} {ps ps' : list term} :
      option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) m)
        = Some (tProd n0 a0 b0 (tRel j) (tSort l)) ->
      forall x0 n1 a1 b1 A1 B1 S1 n2 a2 b2 A2 B2 S2,
-     typing Σ Γ (tApp n1 a1 b1 A1 B1 (nth m ps (tRel 0)) x0) (tSort S1) ->
-     typing Σ Γ (tApp n2 a2 b2 A2 B2 (nth m ps' (tRel 0)) x0) (tSort S2) ->
+     Σ ⨾ Γ ⊢ tApp n1 a1 b1 A1 B1 (nth m ps (tRel 0)) x0 : tSort S1 ->
+     Σ ⨾ Γ ⊢ tApp n2 a2 b2 A2 B2 (nth m ps' (tRel 0)) x0 : tSort S2 ->
      Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m ps (tRel 0)) x0)
        (tApp n2 a2 b2 A2 B2 (nth m ps' (tRel 0)) x0)) ->
   (own = true ->
      (own_params mdecl idecl = true) ×
-     ctx_inst (typing Σ) Γ (List.rev ps) (List.rev (subst_instance u mdecl.(ind_params))) ×
-     ctx_inst (typing Σ) Γ (List.rev ps') (List.rev (subst_instance u' mdecl.(ind_params))) ×
+     ctx_inst (typing Σ) Γ (List.rev ps) (List.rev mdecl.(ind_params)@[u]) ×
+     ctx_inst (typing Σ) Γ (List.rev ps') (List.rev mdecl.(ind_params)@[u']) ×
      Chain Σ Γ (tInd i u (List.rev ps)) (tInd i u' (List.rev ps'))) ->
   forall ftel fs fields,
   fields_ok own i mdecl #|fs| ftel = true ->
   All (fun d => field_literal d.(decl_type)) ftel ->
-  wf_local Σ (Γ ,,, List.rev (subst_telescope (fs ++ ps') 0 (subst_instance u' ftel))) ->
-  ctx_inst (typing Σ) Γ fields (subst_telescope (fs ++ ps) 0 (subst_instance u ftel)) ->
-  ctx_inst (typing Σ) Γ fields (subst_telescope (fs ++ ps') 0 (subst_instance u' ftel)).
+  wf_local Σ (Γ ,,, List.rev (subst_telescope (fs ++ ps') 0 ftel@[u'])) ->
+  ctx_inst (typing Σ) Γ fields (subst_telescope (fs ++ ps) 0 ftel@[u]) ->
+  ctx_inst (typing Σ) Γ fields (subst_telescope (fs ++ ps') 0 ftel@[u']).
 Proof.
   intros hdecl cu cu' hl hl' hsort harity hown.
   induction ftel as [|d ftel ih]; intros fs fields hok hlit hwf hc.
@@ -660,7 +660,7 @@ Qed.
 (** ** The argument of an arity field is literal *)
 
 Lemma shape_prod_typed {Γ T S} n a b j l :
-  typing Σ Γ T (tSort S) -> ea T = tProd n a b (tRel j) (tSort l) ->
+  Σ ⨾ Γ ⊢ T : tSort S -> ea T = tProd n a b (tRel j) (tSort l) ->
   ∑ na sA sB D C, (up_core T = tProd na sA sB D C) × (ea D = tRel j).
 Proof.
   intros h e. rewrite -ea_up_core in e.
@@ -673,7 +673,7 @@ Proof.
 Qed.
 
 Lemma shape_rel_typed {Γ T S} j :
-  typing Σ Γ T (tSort S) -> ea T = tRel j -> up_core T = tRel j.
+  Σ ⨾ Γ ⊢ T : tSort S -> ea T = tRel j -> up_core T = tRel j.
 Proof.
   intros h e. rewrite -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
@@ -684,7 +684,7 @@ Proof.
 Qed.
 
 Lemma app_arg_literal_tel {G u na a b A B f x S0 jP k dP n0 a0 b0 jD l} :
-  typing Σ G (tApp na a b A B f@[u] x) (tSort S0) ->
+  Σ ⨾ G ⊢ tApp na a b A B f@[u] x : tSort S0 ->
   ea f = tRel jP ->
   nth_error G jP = Some dP ->
   ea dP.(decl_type) = tProd n0 a0 b0 (tRel jD) (tSort l) ->
@@ -727,8 +727,8 @@ Qed.
 Lemma fields_literal_gen {own i mdecl u} (ftel : context) : forall G k,
   (forall m d, nth_error mdecl.(ind_params) m = Some d ->
      ∑ d', (nth_error G (k + m) = Some d') × (decl_body d' = None) ×
-           (decl_type d' = subst_instance u (decl_type d))) ->
-  wf_local Σ (G ,,, List.rev (subst_instance u ftel)) ->
+           (decl_type d' = (decl_type d)@[u])) ->
+  wf_local Σ (G ,,, List.rev ftel@[u]) ->
   fields_ok own i mdecl k ftel = true ->
   All (fun d => field_literal d.(decl_type)) ftel.
 Proof.
@@ -793,16 +793,16 @@ Lemma ctor_walk_retype {Γ own i k mdecl idecl cdecl u u'} {pars pars' fields : 
      option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) m)
        = Some (tProd n0 a0 b0 (tRel j) (tSort l)) ->
      forall x0 n1 a1 b1 A1 B1 S1 n2 a2 b2 A2 B2 S2,
-     typing Σ Γ (tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0) (tSort S1) ->
-     typing Σ Γ (tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0) (tSort S2) ->
+     Σ ⨾ Γ ⊢ tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0 : tSort S1 ->
+     Σ ⨾ Γ ⊢ tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0 : tSort S2 ->
      Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0)
        (tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0)) ->
   (own = true ->
      (own_params mdecl idecl = true) ×
-     ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u mdecl.(ind_params))) ×
+     ctx_inst (typing Σ) Γ pars (List.rev mdecl.(ind_params)@[u]) ×
      Chain Σ Γ (tInd i u pars) (tInd i u' pars')) ->
   fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args)) = true ->
-  ctx_inst (typing Σ) Γ pars' (List.rev (subst_instance u' mdecl.(ind_params))) ->
+  ctx_inst (typing Σ) Γ pars' (List.rev mdecl.(ind_params)@[u']) ->
   ctx_inst (typing Σ) Γ (pars ++ fields) (List.rev (cstr_telescope i mdecl cdecl u)) ->
   ctx_inst (typing Σ) Γ (pars' ++ fields) (List.rev (cstr_telescope i mdecl cdecl u')).
 Proof.
@@ -862,7 +862,7 @@ Qed.
 Lemma args_chain_sort_nth {Γ u u'} : forall tel s s' args args' m d l,
   context_assumptions tel = #|tel| ->
   args_chain Σ Γ u u' s s' tel args args' ->
-  ctx_inst (typing Σ) Γ args (subst_telescope s 0 (subst_instance u tel)) ->
+  ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel@[u]) ->
   nth_error tel m = Some d -> ea d.(decl_type) = tSort l ->
   Chain Σ Γ (nth m args (tRel 0)) (nth m args' (tRel 0)).
 Proof.
@@ -890,11 +890,11 @@ Qed.
 Lemma args_chain_arity_nth {Γ u u'} : forall tel s s' args args' m d n0 a0 b0 j l,
   context_assumptions tel = #|tel| ->
   args_chain Σ Γ u u' s s' tel args args' ->
-  ctx_inst (typing Σ) Γ args (subst_telescope s 0 (subst_instance u tel)) ->
+  ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel@[u]) ->
   nth_error tel m = Some d -> ea d.(decl_type) = tProd n0 a0 b0 (tRel j) (tSort l) ->
   forall x0 n1 a1 b1 A1 B1 S1 n2 a2 b2 A2 B2 S2,
-    typing Σ Γ (tApp n1 a1 b1 A1 B1 (nth m args (tRel 0)) x0) (tSort S1) ->
-    typing Σ Γ (tApp n2 a2 b2 A2 B2 (nth m args' (tRel 0)) x0) (tSort S2) ->
+    Σ ⨾ Γ ⊢ tApp n1 a1 b1 A1 B1 (nth m args (tRel 0)) x0 : tSort S1 ->
+    Σ ⨾ Γ ⊢ tApp n2 a2 b2 A2 B2 (nth m args' (tRel 0)) x0 : tSort S2 ->
     Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m args (tRel 0)) x0)
       (tApp n2 a2 b2 A2 B2 (nth m args' (tRel 0)) x0).
 Proof.
@@ -954,10 +954,10 @@ Lemma walk_atoms {G u} : forall tel pre σ args,
      ∑ x, (nth_error σ j = Some x) × (atom x = true) × whnf Σ G x) ->
   (forall m d a l, nth_error tel m = Some d -> nth_error args m = Some a ->
      ea d.(decl_type) = tSort l -> (atom a = true) × whnf Σ G a) ->
-  ctx_inst (typing Σ) G args (subst_telescope σ 0 (subst_instance u tel)) ->
+  ctx_inst (typing Σ) G args (subst_telescope σ 0 tel@[u]) ->
   forall m d a, nth_error tel m = Some d -> nth_error args m = Some a ->
     other_entry d.(decl_type) = true ->
-    ∑ T X, typing Σ G a T × Chain Σ G T X × (atom X = true) × whnf Σ G X.
+    ∑ T X, Σ ⨾ G ⊢ a : T × Chain Σ G T X × (atom X = true) × whnf Σ G X.
 Proof.
   induction tel as [|d0 tel ih]; intros pre σ args hmv hpre hargs hc m d a hm ha ho.
   - destruct m; discriminate hm.
@@ -1242,7 +1242,7 @@ Qed.
 Lemma node_ctx_inst :
   ctx_inst (typing Σ) Γ (pars ++ idx)
     (subst_telescope [] 0
-       (subst_instance u (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))))).
+       (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))@[u]).
 Proof using hci.
   rewrite subst_telescope_empty -rev_subst_instance. exact hci.
 Qed.
@@ -1262,8 +1262,8 @@ Lemma node_arity_chain m n0 a0 b0 j l :
   option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) m)
     = Some (tProd n0 a0 b0 (tRel j) (tSort l)) ->
   forall x0 n1 a1 b1 A1 B1 S1 n2 a2 b2 A2 B2 S2,
-  typing Σ Γ (tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0) (tSort S1) ->
-  typing Σ Γ (tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0) (tSort S2) ->
+  Σ ⨾ Γ ⊢ tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0 : tSort S1 ->
+  Σ ⨾ Γ ⊢ tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0 : tSort S2 ->
   Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0)
     (tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0).
 Proof using hl hl' hnp hni hci hch wfΣ hNorm hInj gcc positivity_stable.
@@ -1314,7 +1314,7 @@ Lemma index_agree {Γ mdecl u u'} {ps ps' fs : list term} {t q T} :
   ea t = t ->
   index_ok mdecl #|fs| t = true ->
   rconv (Σ := Σ) Γ (subst0 (fs ++ ps) t@[u]) q ->
-  typing Σ Γ (subst0 (fs ++ ps) t@[u]) T ->
+  Σ ⨾ Γ ⊢ subst0 (fs ++ ps) t@[u] : T ->
   rconv (Σ := Σ) Γ q (subst0 (fs ++ ps') t@[u']).
 Proof.
   intros hl hl' hpar elit hok hq hT. unfold index_ok in hok. rewrite elit in hok.
@@ -1343,7 +1343,7 @@ Lemma indices_agree {Γ mdecl u u'} {ps ps' fs : list term} :
   All (fun t => ea t = t) cidx ->
   forallb (index_ok mdecl #|fs|) cidx = true ->
   All2 (rconv (Σ := Σ) Γ) (map (fun t => subst0 (fs ++ ps) t@[u]) cidx) pidx ->
-  All (fun a => ∑ T, typing Σ Γ a T) (map (fun t => subst0 (fs ++ ps) t@[u]) cidx) ->
+  All (fun a => ∑ T, Σ ⨾ Γ ⊢ a : T) (map (fun t => subst0 (fs ++ ps) t@[u]) cidx) ->
   All2 (rconv (Σ := Σ) Γ) pidx (map (fun t => subst0 (fs ++ ps') t@[u']) cidx).
 Proof.
   intros hl hl' hpar.
@@ -1375,11 +1375,11 @@ Lemma ctor_align_parts {Γ i k mdecl idecl cdecl u u'} {pars pars' fields idx' :
   args_chain Σ Γ u u' [] [] (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices)))
     (pars ++ cidx) (pars' ++ idx') ->
   Chain Σ Γ (tInd i u (pars ++ cidx)) (tInd i u' (pars' ++ idx')) ->
-  ctx_inst (typing Σ) Γ pars' (List.rev (subst_instance u' mdecl.(ind_params))) ->
+  ctx_inst (typing Σ) Γ pars' (List.rev mdecl.(ind_params)@[u']) ->
   ctx_inst (typing Σ) Γ (pars ++ fields) (List.rev (cstr_telescope i mdecl cdecl u)) ->
-  All (fun a => ∑ T, typing Σ Γ a T) cidx ->
+  All (fun a => ∑ T, Σ ⨾ Γ ⊢ a : T) cidx ->
   ctx_inst (typing Σ) Γ (pars' ++ fields) (List.rev (cstr_telescope i mdecl cdecl u'))
-  × typing Σ Γ (tConstruct i k u' (pars' ++ fields)) (tInd i u' (pars' ++ nidx))
+  × Σ ⨾ Γ ⊢ tConstruct i k u' (pars' ++ fields) : tInd i u' (pars' ++ nidx)
   × All2 (rconv (Σ := Σ) Γ) idx' nidx.
 Proof.
   intros wfΓ hdc hm cu cu' hl hl' cidx nidx hch chn hp hcw hty.

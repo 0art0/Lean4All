@@ -90,7 +90,7 @@ Proof.
   rw nth_error_map. destruct (nth_error σ (n - k)); cbn; [now rw erase_lift|reflexivity].
 Qed.
 
-Lemma erase_subst_instance u t : ea (subst_instance u t) = subst_instance u (ea t).
+Lemma erase_subst_instance u t : ea t@[u] = (ea t)@[u].
 Proof.
   induction t using term_forall_list_ind; cbn in *;
     autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch,

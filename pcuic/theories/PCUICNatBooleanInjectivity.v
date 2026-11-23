@@ -16,7 +16,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (found : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Theorem arithmetic_boolean_injective Γ left right T :
- convSpec0 typing Σ Γ (arithmetic_boolean boolean left) (arithmetic_boolean boolean right) T -> left = right.
+ Σ ⨾ Γ ⊢ arithmetic_boolean boolean left ≡ arithmetic_boolean boolean right : T -> left = right.
 Proof.
  pose proof (literal_declared_zero _ _ _ view found) as zero.
  pose proof (literal_declared_next _ _ _ view found) as next.

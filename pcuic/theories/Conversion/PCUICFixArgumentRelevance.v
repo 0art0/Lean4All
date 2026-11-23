@@ -108,23 +108,23 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma annotated_let_inversion {Γ na s b B t A U} :
-  typing Σ Γ (tLetIn na s b B t A) U ->
+  Σ ⨾ Γ ⊢ tLetIn na s b B t A : U ->
   lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ×
-  (∑ sA, typing Σ (Γ ,, vdef na s b B) A (tSort sA)) ×
-  typing Σ (Γ ,, vdef na s b B) t A.
+  (∑ sA, Σ ⨾ Γ ,, vdef na s b B ⊢ A : tSort sA) ×
+  Σ ⨾ Γ ,, vdef na s b B ⊢ t : A.
 Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
 
 Lemma annotated_app_inversion {Γ na sA sB A B f a U} :
-  typing Σ Γ (tApp na sA sB A B f a) U ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ×
-  typing Σ (Γ ,, vass na sA A) B (tSort sB) ×
-  typing Σ Γ f (tProd na sA sB A B) × typing Σ Γ a A.
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ×
+  Σ ⨾ Γ ⊢ f : tProd na sA sB A B × Σ ⨾ Γ ⊢ a : A.
 Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
 
 Lemma annotated_fix_inversion {Γ mfix idx U} :
-  typing Σ Γ (tFix mfix idx) U ->
-  ∑ d s, (nth_error mfix idx = Some d) × typing Σ Γ (tFix mfix idx) d.(dtype) ×
-    typing Σ Γ d.(dtype) (tSort s) × wf_fixpoint Σ mfix.
+  Σ ⨾ Γ ⊢ tFix mfix idx : U ->
+  ∑ d s, (nth_error mfix idx = Some d) × Σ ⨾ Γ ⊢ tFix mfix idx : d.(dtype) ×
+    Σ ⨾ Γ ⊢ d.(dtype) : tSort s × wf_fixpoint Σ mfix.
 Proof using Type.
   clear wfΣ hInj hHeads hNorm. intro h. depind h; try solve [eauto].
   match goal with
@@ -138,8 +138,8 @@ Qed.
 (** A well-sorted type whose telescope has a [k]-th binder converts, by
     unfolding its leading local definitions, to a product exposing it. *)
 Lemma telescope_expose n : forall Γ t S k na,
-  leading_lets t = n -> typing Σ Γ t (tSort S) -> telescope_binder k t = Some na ->
-  ∑ na0 sA sB A B S', typing Σ Γ (tProd na0 sA sB A B) (tSort S') ×
+  leading_lets t = n -> Σ ⨾ Γ ⊢ t : tSort S -> telescope_binder k t = Some na ->
+  ∑ na0 sA sB A B S', Σ ⨾ Γ ⊢ tProd na0 sA sB A B : tSort S' ×
     Chain Σ Γ t (tProd na0 sA sB A B) ×
     match k with 0 => na0 = na | S k => telescope_binder k B = Some na end.
 Proof using wfΣ hInj hNorm gc pc pst gcc.
@@ -174,7 +174,7 @@ Qed.
 
 (** The target of a chain is a type when its source is. *)
 Lemma chain_target_sorted {Γ A B} (ch : Chain Σ Γ A B) :
-  forall s, typing Σ Γ A (tSort s) -> ∑ s', typing Σ Γ B (tSort s').
+  forall s, Σ ⨾ Γ ⊢ A : tSort s -> ∑ s', Σ ⨾ Γ ⊢ B : tSort s'.
 Proof using wfΣ gc pc pst gcc.
   induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
     intros s hA.
@@ -187,7 +187,7 @@ Qed.
 (** A type is related by lowering steps to its stripped form, which is a
     type too. *)
 Lemma strip_up_chain {Γ D s} :
-  typing Σ Γ D (tSort s) -> ∑ s', typing Σ Γ (strip_up D) (tSort s') × Chain Σ Γ D (strip_up D).
+  Σ ⨾ Γ ⊢ D : tSort s -> ∑ s', Σ ⨾ Γ ⊢ strip_up D : tSort s' × Chain Σ Γ D (strip_up D).
 Proof using Type.
   clear wfΣ hInj hHeads hNorm.
   induction D in s |- *; intros sorted; cbn [strip_up]; try (exists s; split; [exact sorted|apply chain_nil]).
@@ -197,18 +197,18 @@ Proof using Type.
 Qed.
 
 Lemma annotated_prod_inversion {Γ na sA sB A B U} :
-  typing Σ Γ (tProd na sA sB A B) U ->
-  lift_typing typing Σ Γ (j_vass_s na A sA) × typing Σ (Γ ,, vass na sA A) B (tSort sB).
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : U ->
+  lift_typing typing Σ Γ (j_vass_s na A sA) × Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB.
 Proof using Type. clear wfΣ hInj hHeads hNorm. intro h. depind h; eauto. Qed.
 
 (** Walking an application spine, the argument at the [k]-th binder of a type
     related by a chain to the head's type has that binder's relevance. *)
 Lemma spine_binder_relevance args : forall Γ f U Q S k na a Targ T,
-  typing Σ Γ (mkApps f args) T ->
-  typing Σ Γ f U -> typing Σ Γ Q (tSort S) -> Chain Σ Γ U Q ->
+  Σ ⨾ Γ ⊢ mkApps f args : T ->
+  Σ ⨾ Γ ⊢ f : U -> Σ ⨾ Γ ⊢ Q : tSort S -> Chain Σ Γ U Q ->
   telescope_binder k Q = Some na -> nth_error args k = Some a ->
-  typing Σ Γ a.(aa_arg) Targ ->
-  ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
+  ∑ s, Σ ⨾ Γ ⊢ Targ : tSort s × isSortRel s na.(binder_relevance).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   induction args as [|b args ih]; intros Γ f U Q S k na a Targ T typed head sorted chUQ binder selected argument;
     [destruct k; discriminate|].
@@ -241,10 +241,10 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
 Qed.
 
 Theorem fix_argument_relevance {Γ mfix idx args T d a Targ na} :
-  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T -> nth_error mfix idx = Some d ->
   telescope_binder d.(rarg) d.(dtype) = Some na -> nth_error args d.(rarg) = Some a ->
-  typing Σ Γ a.(aa_arg) Targ ->
-  ∑ s, typing Σ Γ Targ (tSort s) × isSortRel s na.(binder_relevance).
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
+  ∑ s, Σ ⨾ Γ ⊢ Targ : tSort s × isSortRel s na.(binder_relevance).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared binder selected argument.
   destruct (annotated_mkApps_head typed) as [V head].
@@ -255,7 +255,7 @@ Proof using wfΣ hInj hNorm gc pc pst gcc.
 Qed.
 
 Lemma sort_relevance_unique {Γ A s s'} :
-  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A : tSort s' -> relevance_of_sort s = relevance_of_sort s'.
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros h h'. eapply compare_sort_relevance.
   exact (sort_of_type_compare wfΣ hNorm hInj h h').
@@ -265,8 +265,8 @@ Qed.
     has the recursive binder, and its relevance is that of any sort of the
     recursive argument's type. *)
 Theorem fix_argument_binder {Γ mfix idx args T d a Targ s} :
-  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
-  nth_error args d.(rarg) = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T -> nth_error mfix idx = Some d ->
+  nth_error args d.(rarg) = Some a -> Σ ⨾ Γ ⊢ a.(aa_arg) : Targ -> Σ ⨾ Γ ⊢ Targ : tSort s ->
   ∑ na, (telescope_binder d.(rarg) d.(dtype) = Some na) ×
     (na.(binder_relevance) = relevance_of_sort s).
 Proof using wfΣ hInj hNorm gc pc pst gcc.
@@ -285,8 +285,8 @@ Qed.
     instantiated domain. *)
 Lemma spine_path_argument {Q args k a D} :
   PCUICNormalComparisonInduction.instantiated_telescope_argument Q args k a D ->
-  forall Γ f U S T, typing Σ Γ (mkApps f args) T -> typing Σ Γ f U ->
-  typing Σ Γ Q (tSort S) -> Chain Σ Γ U Q -> typing Σ Γ a.(aa_arg) D.
+  forall Γ f U S T, Σ ⨾ Γ ⊢ mkApps f args : T -> Σ ⨾ Γ ⊢ f : U ->
+  Σ ⨾ Γ ⊢ Q : tSort S -> Chain Σ Γ U Q -> Σ ⨾ Γ ⊢ a.(aa_arg) : D.
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros path. induction path as [na sa sb X Y c rest|na sa sb X Y c rest k selected A path IH
     |na sd b X Y R rest k selected A path IH|s0 s1 X rest k selected A path IH];
@@ -318,9 +318,9 @@ Qed.
 (** The recursive argument of a typed fixpoint application is typed at an
     inductive type: the guard reads an inductive domain through the lifts. *)
 Theorem fix_argument_inductive {Γ mfix idx args T d a} :
-  typing Σ Γ (mkApps (tFix mfix idx) args) T -> nth_error mfix idx = Some d ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T -> nth_error mfix idx = Some d ->
   nth_error args d.(rarg) = Some a ->
-  ∑ ind u pars, typing Σ Γ a.(aa_arg) (tInd ind u pars).
+  ∑ ind u pars, Σ ⨾ Γ ⊢ a.(aa_arg) : tInd ind u pars.
 Proof using wfΣ hInj hNorm gc pc pst gcc.
   intros typed declared selected.
   destruct (annotated_mkApps_head typed) as [V head].

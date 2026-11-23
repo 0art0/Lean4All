@@ -161,7 +161,7 @@ Proof.
 Qed.
 
 Definition complete_ty {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
-  forall Σ', completes Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+  forall Σ', completes Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t : T.
 
 Definition complete_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
   (t u A : term) : Type :=
@@ -412,7 +412,7 @@ Section Helpers.
 
   Lemma obs_cp Γ mfix : fix_guard Σ Γ mfix ->
     All (fun ob => TPc Σ Γ (ob_lambda ob) (ob_pi ob) × TPc Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
-    All (fun ob => (Σx ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σx ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
+    All (fun ob => (Σx ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σx ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
   Proof using cf gc gcc Σ0 φ Σ' ext.
     destruct ext. intros hg H.
     eapply (PCUICGuardObligations.fix_obligations_All_arities (Σ, φ) kn md Γ mfix d hg).
@@ -465,7 +465,7 @@ Ltac spec_ih :=
   end.
 
 Theorem completion_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ0 : global_env) (φ : universes_decl) :
-  (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> complete_ty (Σ0, φ) Γ t T)
+  (forall Γ t T, (Σ0, φ) ⨾ Γ ⊢ t : T -> complete_ty (Σ0, φ) Γ t T)
   × (forall Γ  t u A, @convSpec0 cf gc typing (Σ0, φ) Γ  t u A ->
        complete_cu (Σ0, φ) Γ  t u A).
 Proof.
@@ -566,7 +566,7 @@ Qed.
 
 Lemma typing_complete {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn md Γ t T} :
   wf Σ -> declared_minductive Σ kn md -> md.(ind_bodies) <> [] ->
-  arities_env Σ kn md ;;; Γ |- t : T -> Σ ;;; Γ |- t : T.
+  arities_env Σ kn md ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t : T.
 Proof.
   intros hw hd hn ht.
   pose proof (hl := hd).
@@ -581,8 +581,8 @@ Qed.
 
 Lemma conv_complete {cf} {gc : GuardChecker} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} {kn md Γ  t u T} :
   wf Σ -> declared_minductive Σ kn md -> md.(ind_bodies) <> [] ->
-  convSpec0 typing (arities_env Σ kn md) Γ  t u T ->
-  convSpec0 typing Σ Γ  t u T.
+  arities_env Σ kn md ⨾ Γ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hw hd hn ht.
   pose proof (hl := hd).

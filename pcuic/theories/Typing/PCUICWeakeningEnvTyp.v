@@ -38,7 +38,7 @@ Lemma extends_wf_local_gen `{cf : checker_flags} {gc : GuardChecker} R Σ Γ (wf
          forall Σ' : global_env,
            wf Σ' ->
            R Σ Σ' ->
-           (Σ', Σ.2);;; Γ0 |- t : T
+           (Σ', Σ.2)⨾ Γ0 ⊢ t : T
       ) Γ wfΓ ->
     forall Σ' : global_env, wf Σ' -> R Σ Σ' -> wf_local (Σ', Σ.2) Γ.
 Proof.
@@ -371,7 +371,7 @@ Qed.
     what lets the arities environments be the target, since the one of the target
     is never well formed, and it is all the proof ever needed. *)
 Definition weaken_ty {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context) (t T : term) : Type :=
-  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t : T.
 
 Definition weaken_cu {cf} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
   (t u A : term) : Type :=
@@ -644,7 +644,7 @@ Section Helpers.
 
   Lemma obs_wk Γ mfix : fix_guard Σ Γ mfix ->
     All (fun ob => TPw Σ Γ (ob_lambda ob) (ob_pi ob) × TPw Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
-    All (fun ob => (Σx ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σx ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
+    All (fun ob => (Σx ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σx ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σx mfix).
   Proof using cf gc gcc Σ0 φ Σ' ext.
     intros hg H. rw (PCUICGuardObligations.fix_obligation_list_agree Σ Σx Γ mfix ext hg).
     eapply All_impl; tea. intros ob [[_ IH1] [_ IH2]]. split; [now apply IH1|now apply IH2].
@@ -690,7 +690,7 @@ Ltac spec_ih :=
   end.
 
 Theorem weakening_env_all {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ0 : global_env) (φ : universes_decl) :
-  (forall Γ t T, (Σ0, φ) ;;; Γ |- t : T -> weaken_ty (Σ0, φ) Γ t T)
+  (forall Γ t T, (Σ0, φ) ⨾ Γ ⊢ t : T -> weaken_ty (Σ0, φ) Γ t T)
   × (forall Γ  t u A, @convSpec0 cf gc typing (Σ0, φ) Γ  t u A ->
        weaken_cu (Σ0, φ) Γ  t u A).
 Proof using Type.
@@ -775,8 +775,8 @@ Qed.
 
 (** The core, along LOOKUP AGREEMENT and with nothing asked of the target. *)
 Lemma weakening_env_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t T :
-  Σ ;;; Γ |- t : T ->
-  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+  Σ ⨾ Γ ⊢ t : T ->
+  forall Σ', lookup_agree Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t : T.
 Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 
 Lemma weakening_env_convSpec0_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ  t u A :
@@ -787,8 +787,8 @@ Proof. destruct Σ as [Σ1 φ1]. apply weakening_env_all. Qed.
 (** The [extends] form, which is what the rest of the tree uses: a well formed
     target turns an extension into lookup agreement. *)
 Lemma weakening_env_typing {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t T :
-  Σ ;;; Γ |- t : T ->
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T.
+  Σ ⨾ Γ ⊢ t : T ->
+  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t : T.
 Proof.
   intros h Σ' wfΣ' ext. eapply weakening_env_typing_lookup; tea.
   now eapply extends_lookup_agree.
@@ -803,8 +803,8 @@ Proof.
 Qed.
 
 Lemma weakening_env_convSpec {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ t u A :
-  Σ ;;; Γ |- t =s u : A ->
-  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t =s u : A.
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  forall Σ', wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t ≡ u : A.
 Proof. apply weakening_env_convSpec0. Qed.
 
 Lemma weakening_env_lift_typing_lookup {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) Γ j :
@@ -837,7 +837,7 @@ Qed.
 (** ** [weakening_env] as an [env_prop], the statement upstream states. *)
 Lemma weakening_env {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
   env_prop (fun Σ Γ t T =>
-              forall Σ', wf Σ -> wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ;;; Γ |- t : T)
+              forall Σ', wf Σ -> wf Σ' -> extends Σ.1 Σ' -> (Σ', Σ.2) ⨾ Γ ⊢ t : T)
            (fun Σ Γ j =>
               forall Σ', wf Σ -> wf Σ' -> extends Σ.1 Σ' -> lift_typing typing (Σ', Σ.2) Γ j)
            (fun Σ Γ =>

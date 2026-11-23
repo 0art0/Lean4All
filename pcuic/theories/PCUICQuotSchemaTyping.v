@@ -39,7 +39,7 @@ Proof. destruct e as [t n]; unfold LevelExpr.add; cbn; f_equal; lia. Qed.
 
 Lemma subst_instance_lvar u n x :
   nth_error u n = Some x ->
-  subst_instance u (Universe.make (LevelExpr.make (Level.lvar n))) = x.
+  (Universe.make (LevelExpr.make (Level.lvar n)))@[u] = x.
 Proof.
   intros h. apply Universe.equal_exprsets => l.
   rw subst_instance_universe_make'. cbn. rw h.
@@ -54,7 +54,7 @@ Lemma subst_instance_universe_lvar u n x :
 Proof. exact (subst_instance_lvar u n x). Qed.
 
 Lemma subst_instance_type1 u :
-  subst_instance u (Universe.make LevelExpr.type1) = Universe.make LevelExpr.type1.
+  (Universe.make LevelExpr.type1)@[u] = Universe.make LevelExpr.type1.
 Proof. apply closedu_subst_instance_universe; reflexivity. Qed.
 
 Lemma subst_instance_sort_lu u x :
@@ -80,7 +80,7 @@ Proof. apply subst_instance_univ_super. Qed.
 
 Lemma quot_type_subst_lu quot quot_mk eq k :
   k <> QuotLift ->
-  subst_instance [lu] (quot_type quot quot_mk eq k) = quot_type quot quot_mk eq k.
+  (quot_type quot quot_mk eq k)@[[lu]] = quot_type quot quot_mk eq k.
 Proof.
   intros hk. destruct k; try contradiction.
   all: unfold quot_type; cbv zeta.
@@ -93,7 +93,7 @@ Proof.
 Qed.
 
 Lemma quot_type_subst_luv quot quot_mk eq k :
-  subst_instance [lu; lv] (quot_type quot quot_mk eq k) = quot_type quot quot_mk eq k.
+  (quot_type quot quot_mk eq k)@[[lu; lv]] = quot_type quot quot_mk eq k.
 Proof.
   destruct k.
   all: unfold quot_type; cbv zeta.
@@ -115,38 +115,38 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma type_Rel' Γ n decl T :
   wf_local Σ Γ -> nth_error Γ n = Some decl ->
-  T = lift0 (S n) decl.(decl_type) -> Σ ;;; Γ |- tRel n : T.
+  T = lift0 (S n) decl.(decl_type) -> Σ ⨾ Γ ⊢ tRel n : T.
 Proof. intros wf h ->. now econstructor. Qed.
 
 Lemma type_Sort' Γ s T :
-  wf_local Σ Γ -> wf_sort Σ s -> T = tSort (Sort.super s) -> Σ ;;; Γ |- tSort s : T.
+  wf_local Σ Γ -> wf_sort Σ s -> T = tSort (Sort.super s) -> Σ ⨾ Γ ⊢ tSort s : T.
 Proof. intros wf h ->. now constructor. Qed.
 
 Lemma type_Prod' Γ na A B s1 s2 T :
   lift_typing typing Σ Γ (j_vass_s na A s1) ->
-  Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
-  T = tSort (Sort.sort_of_product s1 s2) -> Σ ;;; Γ |- tProd na s1 s2 A B : T.
+  Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
+  T = tSort (Sort.sort_of_product s1 s2) -> Σ ⨾ Γ ⊢ tProd na s1 s2 A B : T.
 Proof. intros hA hB ->. now econstructor. Qed.
 
 Lemma type_App' Γ t na A B sA sB u T :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-  Σ ;;; Γ |- t : tProd na sA sB A B ->
-  Σ ;;; Γ |- u : A ->
-  T = B {0 := u} -> Σ ;;; Γ |- tApp na sA sB A B t u : T.
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ u : A ->
+  T = B {0 := u} -> Σ ⨾ Γ ⊢ tApp na sA sB A B t u : T.
 Proof. intros hA hB ht hu ->. now econstructor. Qed.
 
 Lemma type_Const' Γ cst u decl T :
   wf_local Σ Γ -> declared_constant Σ cst decl ->
   consistent_instance_ext Σ decl.(cst_universes) u ->
-  T = decl.(cst_type)@[u] -> Σ ;;; Γ |- tConst cst u : T.
+  T = decl.(cst_type)@[u] -> Σ ⨾ Γ ⊢ tConst cst u : T.
 Proof. intros wf h hu ->. now econstructor. Qed.
 
 Lemma type_Ind' Γ ind u args mdecl idecl T :
   wf_local Σ Γ -> declared_inductive Σ ind mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
-  T = tSort (idecl.(ind_sort)@[u]) -> Σ ;;; Γ |- tInd ind u args : T.
+  T = tSort (idecl.(ind_sort)@[u]) -> Σ ⨾ Γ ⊢ tInd ind u args : T.
 Proof. intros wf h hu hargs ->. now econstructor. Qed.
 End PrimedRules.
 
@@ -195,7 +195,7 @@ Lemma quot_const_typed c d k Γ :
   wf_local Σ Γ -> declared_constant Σ c d ->
   d.(cst_type) = quot_type quot quot_mk eq k -> k <> QuotLift ->
   quot_universes k d.(cst_universes) -> wf_universe Σ lu ->
-  Σ ;;; Γ |- tConst c [lu] : quot_type quot quot_mk eq k.
+  Σ ⨾ Γ ⊢ tConst c [lu] : quot_type quot quot_mk eq k.
 Proof.
   intros wfΓ hd hty hk hun hu.
   rw -(quot_type_subst_lu quot quot_mk eq k hk) -hty.
@@ -231,7 +231,7 @@ Qed.
 (** Instantiating the telescope of the equality type with a type and two of
     its terms. *)
 Lemma ctx_inst_eq_telescope Γ n0 s0 n1 s1 n2 s2 A a b s :
-  Σ ;;; Γ |- A : tSort s -> Σ ;;; Γ |- a : A -> Σ ;;; Γ |- b : A ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ b : A ->
   ctx_inst (typing Σ) Γ [A; a; b]
     [vass n2 s2 (tSort s); vass n1 s1 (tRel 0); vass n0 s0 (tRel 1)].
 Proof.
@@ -248,9 +248,9 @@ Qed.
 (** The equality type applied to a type and two of its terms. *)
 Lemma eq_ind_typed Γ A a b :
   quot_eq_shape Σ.1 (Some eq) -> wf_universe Σ lv ->
-  wf_local Σ Γ -> Σ ;;; Γ |- A : tSort (sType lv) ->
-  Σ ;;; Γ |- a : A -> Σ ;;; Γ |- b : A ->
-  Σ ;;; Γ |- tInd (mkInd eq 0) [lv] [A; a; b] : tSort sSProp.
+  wf_local Σ Γ -> Σ ⨾ Γ ⊢ A : tSort (sType lv) ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ b : A ->
+  Σ ⨾ Γ ⊢ tInd (mkInd eq 0) [lv] [A; a; b] : tSort sSProp.
 Proof.
   intros hshape hv wfΓ hA ha hb.
   destruct (quot_eq_declared hshape)
@@ -313,7 +313,7 @@ Lemma quot_schema_typed k kn :
   wf_sort Σ sSProp -> wf_sort Σ (sType lu) ->
   (k = QuotLift -> wf_sort Σ (sType lv)) ->
   quot_names_kinds Σ.1 kn k ->
-  Σ ;;; [] |- quot_type quot quot_mk eq k : tSort (quot_sort quot quot_mk eq k).
+  Σ ⨾ [] ⊢ quot_type quot quot_mk eq k : tSort (quot_sort quot quot_mk eq k).
 Proof.
   intros hsprop hu hv hn.
   have hnil : wf_local Σ [] by constructor.

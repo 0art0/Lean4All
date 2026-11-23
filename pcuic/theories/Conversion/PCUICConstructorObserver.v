@@ -548,9 +548,9 @@ Lemma declared_observer_inductive_telescope_variables {Γ ind md id u} :
   wf_local Σ Γ -> declared_inductive Σ ind md id ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   assumption_context md.(ind_params) -> assumption_context id.(ind_indices) ->
-  typing Σ (Γ ,,, ind_telescope md id u)
-    (tInd ind u (to_extended_list (ind_telescope md id u)))
-    (tSort id.(ind_sort)@[u]).
+  Σ ⨾ Γ ,,, ind_telescope md id u ⊢
+    tInd ind u (to_extended_list (ind_telescope md id u)) :
+    tSort id.(ind_sort)@[u].
 Proof.
   intros wfΓ declared consistent parameters indices.
   assert (assumptions : assumption_context (ind_telescope md id u)).
@@ -569,9 +569,9 @@ Lemma declared_observer_constructor_variables {Γ ind k md id cd u} :
   wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   md.(ind_params) = [] -> assumption_context cd.(cstr_args) ->
-  typing Σ (Γ ,,, cd.(cstr_args)@[u])
-    (tConstruct ind k u (to_extended_list cd.(cstr_args)@[u]))
-    (cstr_node_type ind md cd u (to_extended_list cd.(cstr_args)@[u])).
+  Σ ⨾ Γ ,,, cd.(cstr_args)@[u] ⊢
+    tConstruct ind k u (to_extended_list cd.(cstr_args)@[u]) :
+    cstr_node_type ind md cd u (to_extended_list cd.(cstr_args)@[u]).
 Proof.
   intros wfΓ declared consistent noParameters assumptions.
   pose proof (conv_boundary_cstr_telescope (Γ := []) localenv_nil declared consistent) as wfFields.
@@ -605,7 +605,7 @@ Proof.
 Qed.
 
 Lemma declared_observer_inductive_walk {Γ ind md id u indices c} :
-  declared_inductive Σ ind md id -> typing Σ Γ c (tInd ind u indices) ->
+  declared_inductive Σ ind md id -> Σ ⨾ Γ ⊢ c : tInd ind u indices ->
   ctx_inst (typing Σ) Γ indices (List.rev (ind_telescope md id u)).
 Proof.
   intros declared typed.
@@ -896,13 +896,13 @@ Lemma declared_observer_constructor_with_lets
   wf_local Σ Γ -> declared_constructor Σ (ind, k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
-  typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
-    (tConstruct ind k u
-      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
-    (tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
+  Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢
+    tConstruct ind k u
+      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)) :
+    tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
       map (subst (List.rev pars) #|cd.(cstr_args)|)
         (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
-          cd.(cstr_indices)@[u]))).
+          cd.(cstr_indices)@[u])).
 Proof.
   intros wfΓ declared consistent parameters.
   pose proof (conv_boundary_cstr_telescope (Γ := []) localenv_nil declared consistent) as wfTelescope.
@@ -984,13 +984,13 @@ Lemma declared_observer_constructor_parameter_lets
   consistent_instance_ext Σ md.(ind_universes) u ->
   assumption_context cd.(cstr_args) ->
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
-  typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
-    (tConstruct ind k u
-      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
-    (tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
+  Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢
+    tConstruct ind k u
+      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)) :
+    tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
       map (subst (List.rev pars) #|cd.(cstr_args)|)
         (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
-          cd.(cstr_indices)@[u]))).
+          cd.(cstr_indices)@[u])).
 Proof.
   intros wfΓ declared consistent _ parameters.
   exact (declared_observer_constructor_with_lets wfΓ declared consistent parameters).
@@ -1004,11 +1004,11 @@ Lemma declared_observer_constructor_parameter_instance
   consistent_instance_ext Σ md.(ind_universes) u ->
   assumption_context md.(ind_params) -> assumption_context cd.(cstr_args) ->
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
-  typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd))
-    (tConstruct ind k u
-      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)))
-    (tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
-      map (subst (List.rev pars) #|cd.(cstr_args)|) cd.(cstr_indices)@[u])).
+  Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢
+    tConstruct ind k u
+      (map (lift0 #|cd.(cstr_args)|) pars ++ to_extended_list cd.(cstr_args)) :
+    tInd ind u (map (lift0 #|cd.(cstr_args)|) pars ++
+      map (subst (List.rev pars) #|cd.(cstr_args)|) cd.(cstr_indices)@[u]).
 Proof.
   intros wfΓ declared consistent parameterAssumptions fields parameters.
   pose proof (declared_observer_constructor_parameter_lets wfΓ declared consistent
@@ -1021,9 +1021,9 @@ Lemma declared_observer_constructor_indices {Γ ind ctor md id cd u} :
   wf_local Σ Γ -> declared_constructor Σ (ind, ctor) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   md.(ind_params) = [] -> assumption_context cd.(cstr_args) ->
-  typing Σ (Γ ,,, cd.(cstr_args)@[u])
-    (tConstruct ind ctor u (to_extended_list cd.(cstr_args)))
-    (tInd ind u cd.(cstr_indices)@[u]).
+  Σ ⨾ Γ ,,, cd.(cstr_args)@[u] ⊢
+    tConstruct ind ctor u (to_extended_list cd.(cstr_args)) :
+    tInd ind u cd.(cstr_indices)@[u].
 Proof.
   intros wfΓ declared consistent noParameters fields.
   pose proof (declared_observer_constructor_parameter_instance (pars := []) wfΓ declared consistent
@@ -1040,7 +1040,7 @@ Qed.
 
 Lemma constructor_observer_parameters {Γ ind k md id cd u args T} :
   declared_constructor Σ (ind, k) md id cd ->
-  typing Σ Γ (tConstruct ind k u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : T ->
   ctx_inst (typing Σ) Γ (firstn md.(ind_npars) args)
     (List.rev md.(ind_params)@[u]).
 Proof.
@@ -1066,8 +1066,8 @@ Lemma declared_observer_field_parameter_lets
   forall parameters : ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]),
   let Δ := inst_case_context pars u (cstr_branch_context ind md cd) in
   let A := subst (ctx_inst_sub parameters) #|cd.(cstr_args)| (lift0 (S field) d.(decl_type)@[u]) in
-  typing Σ (Γ ,,, Δ) A (tSort d.(decl_sort)@[u]) ×
-  typing Σ (Γ ,,, Δ) (tRel field) A.
+  (Σ ⨾ Γ ,,, Δ ⊢ A : tSort d.(decl_sort)@[u]) ×
+  Σ ⨾ Γ ,,, Δ ⊢ tRel field : A.
 Proof.
   intros wfΓ declared selected consistent parameters Δ A.
   pose proof (declared_observer_branch_context wfΓ declared consistent parameters) as wfBranch.
@@ -1106,8 +1106,8 @@ Lemma declared_observer_field_parameter_instance
   ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
   let Δ := inst_case_context pars u (cstr_branch_context ind md cd) in
   let A := subst (List.rev pars) #|cd.(cstr_args)| (lift0 (S field) d.(decl_type)@[u]) in
-  typing Σ (Γ ,,, Δ) A (tSort d.(decl_sort)@[u]) ×
-  typing Σ (Γ ,,, Δ) (tRel field) A.
+  (Σ ⨾ Γ ,,, Δ ⊢ A : tSort d.(decl_sort)@[u]) ×
+  Σ ⨾ Γ ,,, Δ ⊢ tRel field : A.
 Proof.
   intros wfΓ declared selected consistent parameterAssumptions fields parameters Δ A.
   pose proof (declared_observer_field_parameter_lets wfΓ declared selected consistent parameters)
@@ -1127,7 +1127,7 @@ Qed.
     the scrutinee is built with a different constructor. *)
 Lemma constructor_observer_branch_contexts {Γ ind k md id cd u args T} :
   declared_constructor Σ (ind, k) md id cd ->
-  typing Σ Γ (tConstruct ind k u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : T ->
   forall j branchDecl, nth_error id.(ind_ctors) j = Some branchDecl ->
   wf_local Σ (Γ ,,, inst_case_context (firstn md.(ind_npars) args) u
     (cstr_branch_context ind md branchDecl)).
@@ -1227,7 +1227,7 @@ Proof.
 Qed.
 
 Lemma observer_tag_payload_typed {Γ} : wf_local Σ Γ -> forall hit,
-  typing Σ Γ (observer_tag_payload hit) (tSort observer_tag_sort).
+  Σ ⨾ Γ ⊢ observer_tag_payload hit : tSort observer_tag_sort.
 Proof.
   intros wfΓ hit.
   pose proof (type_Sort Σ Γ Sort.type0 wfΓ (wf_sort_type0 Σ)) as typed0.
@@ -1254,11 +1254,11 @@ Lemma constant_observer_branch_type
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) ->
   wf_local Σ (Γ ,,, oldtype.1) ->
-  typing Σ (Γ ,,, oldtype.1) oldtype.2 (tSort ps) ->
-  typing Σ Γ X (tSort sx) ->
-  typing Σ (Γ ,,, newtype.1) newtype.2 (tSort sx) ×
-  convSpec0 typing Σ (Γ ,,, newtype.1)  newtype.2
-    (lift0 #|br.(bcontext)| X) (tSort sx).
+  Σ ⨾ Γ ,,, oldtype.1 ⊢ oldtype.2 : tSort ps ->
+  Σ ⨾ Γ ⊢ X : tSort sx ->
+  Σ ⨾ Γ ,,, newtype.1 ⊢ newtype.2 : tSort sx ×
+  Σ ⨾ Γ ,,, newtype.1 ⊢ newtype.2 ≡
+    (lift0 #|br.(bcontext)| X) : tSort sx.
 Proof.
   intros predctx oldtype q newtype declared selected side alpha wfBranch sorted typedX.
   set (n := #|cd.(cstr_args)|).
@@ -1309,11 +1309,11 @@ Theorem constant_case_observer_typing
   let q := constant_observer_predicate predctx p X sx in
   let ci' := mk_case_info ci.(ci_ind) ci.(ci_npar) (relevance_of_sort sx) in
   declared_inductive Σ ci.(ci_ind) md id ->
-  typing Σ Γ (tCase ci p c brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ X (tSort sx) ->
-  (forall i, typing Σ Γ (values i) X) ->
-  typing Σ Γ (tCase ci' q c (constant_observer_branches brs values)) X.
+  Σ ⨾ Γ ⊢ X : tSort sx ->
+  (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢ tCase ci' q c (constant_observer_branches brs values) : X.
 Proof.
   intros predctx q ci' declared typed allowed typedX typedValues.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
@@ -1371,11 +1371,11 @@ Qed.
 
 Lemma constructor_at_parameterized_family {Γ ind k md id cd u args T} :
   declared_constructor Σ (ind, k) md id cd ->
-  typing Σ Γ (tConstruct ind k u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : T ->
   consistent_instance_ext Σ md.(ind_universes) u ×
   (#|firstn md.(ind_npars) args| = md.(ind_npars) ×
-  typing Σ Γ (tConstruct ind k u args)
-    (tInd ind u (firstn md.(ind_npars) args ++ cstr_node_indices ind md cd u args))).
+  Σ ⨾ Γ ⊢ tConstruct ind k u args :
+    tInd ind u (firstn md.(ind_npars) args ++ cstr_node_indices ind md cd u args)).
 Proof.
   intros declared typed.
   pose proof (constructor_instance_consistent declared typed) as consistent.
@@ -1394,10 +1394,10 @@ Qed.
 
 Lemma constructor_at_indexed_family {Γ ind k md id cd u args T} :
   declared_constructor Σ (ind, k) md id cd ->
-  typing Σ Γ (tConstruct ind k u args) T -> md.(ind_params) = [] ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : T -> md.(ind_params) = [] ->
   consistent_instance_ext Σ md.(ind_universes) u ×
-  typing Σ Γ (tConstruct ind k u args)
-    (tInd ind u (cstr_node_indices ind md cd u args)).
+  Σ ⨾ Γ ⊢ tConstruct ind k u args :
+    tInd ind u (cstr_node_indices ind md cd u args).
 Proof.
   intros declared typed noParameters.
   pose proof (constructor_instance_consistent declared typed) as consistent.
@@ -1421,10 +1421,10 @@ Theorem parameterized_case_observer_typing_from_bodies_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
-    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+    Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢ bodies k cd : (lift0 #|cd.(cstr_args)| X)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies) : X.
 Proof.
   intros p ci declared consistent parameterCount finite noEta
     allowed typedC typedX typedBodies.
@@ -1601,10 +1601,10 @@ Theorem parameterized_case_observer_typing_from_bodies_with_index_lets
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
-    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+    Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢ bodies k cd : (lift0 #|cd.(cstr_args)| X)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies) : X.
 Proof.
   intros p ci declared consistent parameterCount _ finite noEta allowed
     typedC typedX typedBodies.
@@ -1623,10 +1623,10 @@ Theorem parameterized_case_observer_typing_from_bodies_parameter_lets
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
-    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+    Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢ bodies k cd : (lift0 #|cd.(cstr_args)| X)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies) : X.
 Proof.
   intros p ci declared consistent parameterCount _ fields finite noEta allowed
     typedC typedX typedBodies.
@@ -1645,10 +1645,10 @@ Theorem parameterized_case_observer_typing_from_bodies
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
-    typing Σ (Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd)) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+    Σ ⨾ Γ ,,, inst_case_context pars u (cstr_branch_context ind md cd) ⊢ bodies k cd : (lift0 #|cd.(cstr_args)| X)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies) : X.
 Proof.
   intros p ci declared consistent parameterCount parameterAssumptions indexAssumptions
     fields finite noEta allowed typedC typedX typedBodies.
@@ -1666,10 +1666,10 @@ Theorem indexed_case_observer_typing_from_bodies
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u indices) -> typing Σ Γ X (tSort sx) ->
+  Σ ⨾ Γ ⊢ c : tInd ind u indices -> Σ ⨾ Γ ⊢ X : tSort sx ->
   (forall k cd, nth_error id.(ind_ctors) k = Some cd ->
-    typing Σ (Γ ,,, cd.(cstr_args)@[u]) (bodies k cd) (lift0 #|cd.(cstr_args)| X)) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies)) X.
+    Σ ⨾ Γ ,,, cd.(cstr_args)@[u] ⊢ bodies k cd : (lift0 #|cd.(cstr_args)| X)) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches_from_bodies ind md id bodies) : X.
 Proof.
   intros p ci declared consistent noParameters indexAssumptions fields finite noEta
     allowed typedC typedX typedBodies.
@@ -1696,11 +1696,11 @@ Theorem constructor_spine_observer_typing_parameter_lets
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
-    (inst_case_context pars u (cstr_branch_context ind md cd)) (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
-  typing Σ Γ (constructor_spine_observer ind md id cd ctor u pars indices c handler)
-    (tSort observer_tag_sort).
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
+    (inst_case_context pars u (cstr_branch_context ind md cd)) (Sort.super observer_tag_sort) (tSort observer_tag_sort) ->
+  Σ ⨾ Γ ⊢ constructor_spine_observer ind md id cd ctor u pars indices c handler :
+    tSort observer_tag_sort.
 Proof.
   intros declared consistent parameterCount indicesAssumptions fields
     finite noEta allowed typedC typedHandler.
@@ -1764,12 +1764,12 @@ Theorem constant_spine_observer_typing_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ X : tSort sx -> Σ ⨾ Γ ⊢ fallback : X ->
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd)) sx
-    (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
-  typing Σ Γ (constant_spine_observer ind md id cd ctor u pars indices c X sx handler fallback) X.
+    (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X) ->
+  Σ ⨾ Γ ⊢ constant_spine_observer ind md id cd ctor u pars indices c X sx handler fallback : X.
 Proof.
   intros declared consistent parameterCount finite noEta allowed typedC typedX typedFallback typedHandler.
   pose proof (typing_wf_local typedC) as wfΓ.
@@ -1843,10 +1843,10 @@ Theorem parameterized_field_type_observer_typing
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  typing Σ Γ (parameterized_field_type_observer ind md id ctor field d u pars indices c fallback)
-    (tSort d.(decl_sort)@[u]).
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ⊢ parameterized_field_type_observer ind md id ctor field d u pars indices c fallback :
+    tSort d.(decl_sort)@[u].
 Proof.
   intros declared selected consistent parameterCount parameterAssumptions indicesAssumptions fields
     finite noEta allowed typedC typedFallback.
@@ -1896,8 +1896,8 @@ Theorem indexed_field_type_observer_typing
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
-  typing Σ Γ c (tInd ind u indices) -> typing Σ Γ fallback (tSort sf) ->
-  typing Σ Γ (tCase ci p c branches) (tSort sf).
+  Σ ⨾ Γ ⊢ c : tInd ind u indices -> Σ ⨾ Γ ⊢ fallback : tSort sf ->
+  Σ ⨾ Γ ⊢ tCase ci p c branches : tSort sf.
 Proof.
   intros sf p ci branches declared selected consistent noParameters indicesAssumptions fields
     finite noEta allowed typedC typedFallback.
@@ -1939,9 +1939,9 @@ Theorem indexed_field_value_motive_typing
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  typing Σ (Γ ,,, case_predicate_context ind md id p) p.(preturn)
-    (tSort d.(decl_sort)@[u]).
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ,,, case_predicate_context ind md id p ⊢ p.(preturn) :
+    tSort d.(decl_sort)@[u].
 Proof.
   intros p declared selected consistent noParameters indexAssumptions fields finite noEta
     allowed typedFallback.
@@ -2058,13 +2058,13 @@ Lemma indexed_field_value_motive_application
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
-  typing Σ Γ fallback (tSort sf) -> wf_local Σ (Γ ,,, Θ) ->
+  Σ ⨾ Γ ⊢ fallback : tSort sf -> wf_local Σ (Γ ,,, Θ) ->
   ctx_inst (typing Σ) (Γ ,,, Θ) (indices ++ [c]) (List.rev Π) ->
-  convSpec0 typing Σ (Γ ,,, Θ)
-    (mkApps (lift0 #|Θ| (case_motive Π p))
-      (app_spine (lift_context #|Θ| 0 Π) (Sort.super sf) (tSort sf) (indices ++ [c])))
-    (indexed_field_type_observer ind md id ctor field d u indices c (lift0 #|Θ| fallback))
-    (tSort sf).
+  Σ ⨾ Γ ,,, Θ ⊢
+    mkApps (lift0 #|Θ| (case_motive Π p))
+      (app_spine (lift_context #|Θ| 0 Π) (Sort.super sf) (tSort sf) (indices ++ [c])) ≡
+    indexed_field_type_observer ind md id ctor field d u indices c (lift0 #|Θ| fallback) :
+    tSort sf.
 Proof.
   intros sf p Π declared selected consistent noParameters indexAssumptions fields finite noEta
     allowed typedFallback wfExtended walk.
@@ -2113,9 +2113,9 @@ Theorem parameterized_case_observer_typing_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
-  (forall i, typing Σ Γ (values i) X) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
+  (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches ind md id values) : X.
 Proof.
   intros p ci declared consistent parameterCount finite noEta allowed typedC typedX typedValues.
   pose proof (declared_observer_inductive_walk declared typedC) as walk.
@@ -2150,9 +2150,9 @@ Theorem parameterized_case_observer_typing_parameter_lets
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u (pars ++ indices)) -> typing Σ Γ X (tSort sx) ->
-  (forall i, typing Σ Γ (values i) X) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
+  Σ ⨾ Γ ⊢ c : tInd ind u (pars ++ indices) -> Σ ⨾ Γ ⊢ X : tSort sx ->
+  (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches ind md id values) : X.
 Proof.
   intros p ci declared consistent parameterCount _ _ finite noEta allowed
     typedC typedX typedValues.
@@ -2170,9 +2170,9 @@ Theorem indexed_case_observer_typing
   (forall k cd, nth_error id.(ind_ctors) k = Some cd -> assumption_context cd.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ c (tInd ind u indices) -> typing Σ Γ X (tSort sx) ->
-  (forall i, typing Σ Γ (values i) X) ->
-  typing Σ Γ (tCase ci p c (unindexed_observer_branches ind md id values)) X.
+  Σ ⨾ Γ ⊢ c : tInd ind u indices -> Σ ⨾ Γ ⊢ X : tSort sx ->
+  (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢ tCase ci p c (unindexed_observer_branches ind md id values) : X.
 Proof.
   intros p ci declared consistent noParameters indexAssumptions fields finite noEta
     allowed typedC typedX typedValues.
@@ -2190,7 +2190,7 @@ Proof.
 Qed.
 
 Lemma constructor_case_branch_data {Γ ci p k u args brs T} :
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
   ∑ br, nth_error brs k = Some br ×
     (#|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat).
 Proof.
@@ -2356,13 +2356,13 @@ Lemma indexed_field_type_observer_reduction (injective : DeepTypeCtorInjStatemen
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ (tConstruct ind ctor u args) (tInd ind u indices) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  convSpec0 typing Σ Γ
-    (indexed_field_type_observer ind md id ctor field d u indices
-      (tConstruct ind ctor u args) fallback)
-    (subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])))
-    (tSort d.(decl_sort)@[u]).
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : tInd ind u indices ->
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ⊢
+    indexed_field_type_observer ind md id ctor field d u indices
+      (tConstruct ind ctor u args) fallback ≡
+    subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])) :
+    tSort d.(decl_sort)@[u].
 Proof.
   intros declared selected relevant consistent noParameters indicesAssumptions fields finite noEta
     allowed typedConstructor typedFallback.
@@ -2410,11 +2410,11 @@ Lemma indexed_field_type_observer_other_reduction (injective : DeepTypeCtorInjSt
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ (tConstruct ind k u args) (tInd ind u indices) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  convSpec0 typing Σ Γ
-    (indexed_field_type_observer ind md id ctor field d u indices
-      (tConstruct ind k u args) fallback) fallback (tSort d.(decl_sort)@[u]).
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : tInd ind u indices ->
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ⊢
+    indexed_field_type_observer ind md id ctor field d u indices
+      (tConstruct ind k u args) fallback ≡ fallback : tSort d.(decl_sort)@[u].
 Proof.
   intros declared selected atConstructor different relevant consistent noParameters indicesAssumptions
     fields finite noEta allowed typedConstructor typedFallback.
@@ -2458,11 +2458,11 @@ Theorem indexed_field_value_selected_branch (injective : DeepTypeCtorInjStatemen
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  typing Σ (Γ ,,, cd.(cstr_args)@[u]) (tRel field)
-    (indexed_field_type_observer ind md id ctor field d u cd.(cstr_indices)@[u]
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ,,, cd.(cstr_args)@[u] ⊢ tRel field :
+    indexed_field_type_observer ind md id ctor field d u cd.(cstr_indices)@[u]
       (tConstruct ind ctor u (to_extended_list cd.(cstr_args)))
-      (lift0 #|cd.(cstr_args)| fallback)).
+      (lift0 #|cd.(cstr_args)| fallback).
 Proof.
   intros declared selected relevant consistent noParameters indexAssumptions fields finite noEta
     allowed typedFallback.
@@ -2504,11 +2504,11 @@ Theorem indexed_field_value_other_branch (injective : DeepTypeCtorInjStatement �
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) -> typing Σ Γ value fallback ->
-  typing Σ (Γ ,,, branchDecl.(cstr_args)@[u]) (lift0 #|branchDecl.(cstr_args)| value)
-    (indexed_field_type_observer ind md id ctor field d u branchDecl.(cstr_indices)@[u]
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] -> Σ ⨾ Γ ⊢ value : fallback ->
+  Σ ⨾ Γ ,,, branchDecl.(cstr_args)@[u] ⊢ (lift0 #|branchDecl.(cstr_args)| value) :
+    indexed_field_type_observer ind md id ctor field d u branchDecl.(cstr_indices)@[u]
       (tConstruct ind k u (to_extended_list branchDecl.(cstr_args)))
-      (lift0 #|branchDecl.(cstr_args)| fallback)).
+      (lift0 #|branchDecl.(cstr_args)| fallback).
 Proof.
   intros declared selected atConstructor different relevant consistent noParameters indexAssumptions
     fields finite noEta allowed typedFallback typedValue.
@@ -2546,10 +2546,10 @@ Theorem indexed_field_value_observer_typing (injective : DeepTypeCtorInjStatemen
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sf ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super sf) ->
-  typing Σ Γ c (tInd ind u indices) -> typing Σ Γ fallback (tSort sf) ->
-  typing Σ Γ value fallback ->
-  typing Σ Γ (indexed_field_value_observer ind md id ctor field d u indices c fallback value)
-    (indexed_field_type_observer ind md id ctor field d u indices c fallback).
+  Σ ⨾ Γ ⊢ c : tInd ind u indices -> Σ ⨾ Γ ⊢ fallback : tSort sf ->
+  Σ ⨾ Γ ⊢ value : fallback ->
+  Σ ⨾ Γ ⊢ indexed_field_value_observer ind md id ctor field d u indices c fallback value :
+    indexed_field_type_observer ind md id ctor field d u indices c fallback.
 Proof.
   intros sf p ci declaredCtor atField relevant consistent noParameters indexAssumptions fieldAssumptions
     finite noEta allowedValue allowedType typedC typedFallback typedValue.
@@ -2720,10 +2720,10 @@ Lemma constructor_observer_field_typing
   nth_error cd.(cstr_args) field = Some d ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   md.(ind_params) = [] -> assumption_context cd.(cstr_args) ->
-  typing Σ Γ (tConstruct ind ctor u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : T ->
   nth_error (List.rev args) field = Some value ->
   let A := subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])) in
-  typing Σ Γ A (tSort d.(decl_sort)@[u]) × typing Σ Γ value A.
+  (Σ ⨾ Γ ⊢ A : tSort d.(decl_sort)@[u]) × Σ ⨾ Γ ⊢ value : A.
 Proof.
   intros declared selected consistent noParameters assumptions typedConstructor atValue A.
   pose proof (typing_wf_local typedConstructor) as wfΓ.
@@ -2773,9 +2773,9 @@ Theorem indexed_constructor_field_values_convert (injective : DeepTypeCtorInjSta
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
   nth_error (List.rev args) field = Some value ->
   nth_error (List.rev args') field = Some value' ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  ∑ T, convSpec0 typing Σ Γ  value value' T.
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  ∑ T, Σ ⨾ Γ ⊢ value ≡ value' : T.
 Proof.
   intros declared selected relevant noParameters indexAssumptions fields finite noEta
     allowedValue allowedType atValue atValue' converted.
@@ -2828,7 +2828,7 @@ Qed.
 Lemma constructor_observer_spine_length {Γ ind ctor md id cd u args T} :
   declared_constructor Σ (ind, ctor) md id cd ->
   md.(ind_params) = [] -> assumption_context cd.(cstr_args) ->
-  typing Σ Γ (tConstruct ind ctor u args) T -> #|args| = #|cd.(cstr_args)|.
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : T -> #|args| = #|cd.(cstr_args)|.
 Proof.
   intros declared noParameters assumptions typed.
   pose proof (PCUICComputationalNormalSound.ComputationalSoundness.constructor_telescope_typing
@@ -2852,9 +2852,9 @@ Theorem indexed_constructor_arguments_convert (injective : DeepTypeCtorInjStatem
   (forall field d, nth_error cd.(cstr_args) field = Some d ->
     is_allowed_ind_elimination id.(ind_kelim) d.(decl_sort)@[u] ×
     is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u])) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args'.
 Proof.
   intros declared relevant noParameters indexAssumptions fields finite noEta allowed converted.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [typed typed'].
@@ -2887,13 +2887,13 @@ Theorem indexed_constructor_field_types_convert (injective : DeepTypeCtorInjStat
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super d.(decl_sort)@[u]) ->
-  typing Σ Γ fallback (tSort d.(decl_sort)@[u]) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  convSpec0 typing Σ Γ
-    (subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])))
-    (subst0 (List.rev args') (lift0 (S field) (d.(decl_type)@[u])))
-    (tSort d.(decl_sort)@[u]).
+  Σ ⨾ Γ ⊢ fallback : tSort d.(decl_sort)@[u] ->
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  Σ ⨾ Γ ⊢
+    subst0 (List.rev args) (lift0 (S field) (d.(decl_type)@[u])) ≡
+    subst0 (List.rev args') (lift0 (S field) (d.(decl_type)@[u])) :
+    tSort d.(decl_sort)@[u].
 Proof.
   intros declared selected relevant noParameters indicesAssumptions fields finite noEta
     allowed typedFallback converted.
@@ -2948,15 +2948,15 @@ Qed.
 Theorem constructor_case_fields_convert (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k u u' args args' brs br oldT md id U m n field field'} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k u' args') U ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : oldT ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k u' args' : U ->
   nth_error brs k = Some br ->
   nth_error (to_extended_list br.(bcontext)) m = Some (tRel n) ->
   br.(bbody) = tRel n ->
   nth_error (List.skipn ci.(ci_npar) args) m = Some field ->
   nth_error (List.skipn ci.(ci_npar) args') m = Some field' ->
-  convSpec0 typing Σ Γ  field field' oldT.
+  Σ ⨾ Γ ⊢ field ≡ field' : oldT.
 Proof.
   intros declared relevant typed converted selected variable body fieldAt fieldAt'.
   assert (matches : convSpec0 typing Σ Γ
@@ -2983,12 +2983,12 @@ Lemma constructor_observer_reduction (injective : DeepTypeCtorInjStatement Σ) (
   let q := constant_observer_predicate predctx p X sx in
   let ci' := mk_case_info ci.(ci_ind) ci.(ci_npar) (relevance_of_sort sx) in
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
-  convSpec0 typing Σ Γ
-    (tCase ci' q (tConstruct ci.(ci_ind) k u args) (constant_observer_branches brs values))
-    (values k) X.
+  Σ ⨾ Γ ⊢ X : tSort sx -> (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢
+    tCase ci' q (tConstruct ci.(ci_ind) k u args) (constant_observer_branches brs values) ≡
+    values k : X.
 Proof.
   intros predctx q ci' declared relevant typed allowed typedX typedValues.
   destruct (constructor_case_branch_data typed) as (br & selected & arity).
@@ -3006,12 +3006,12 @@ Theorem constructor_observer_values_convert (injective : DeepTypeCtorInjStatemen
     {Γ ci p k k' u u' args args' brs oldT md id X sx U}
     (values : nat -> term) :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ X (tSort sx) -> (forall i, typing Σ Γ (values i) X) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
-  convSpec0 typing Σ Γ  (values k) (values k') X.
+  Σ ⨾ Γ ⊢ X : tSort sx -> (forall i, Σ ⨾ Γ ⊢ values i : X) ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k' u' args' : U ->
+  Σ ⨾ Γ ⊢ values k ≡ values k' : X.
 Proof.
   intros declared relevant typed allowed typedX typedValues converted.
   assert (oldMatches : convSpec0 typing Σ Γ
@@ -3045,10 +3045,10 @@ Qed.
 Theorem constructor_tags_equal_from_case (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k k' u u' args args' brs oldT md id U} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k' u' args' : U ->
   k = k'.
 Proof.
   intros declared relevant typed allowed converted.
@@ -3074,9 +3074,9 @@ Qed.
 Theorem constructor_neutral_distinct_from_case (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn Σ)
     {Γ ci p k u args brs oldT md id U neutral} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ci.(ci_ind) k u args) neutral U ->
+  Σ ⨾ Γ ⊢ tConstruct ci.(ci_ind) k u args ≡ neutral : U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant typed allowed converted neutralHead.
@@ -3121,9 +3121,9 @@ Theorem constructor_parameters_convert (injective : DeepTypeCtorInjStatement Σ)
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd ->
   declared_constructor Σ (ind, ctor') md id cd' ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor' u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (firstn md.(ind_npars) args) (firstn md.(ind_npars) args') +
   (∑ v, ind_var ind md id = Some v).
 Proof.
@@ -3150,7 +3150,7 @@ Qed.
 
 Lemma constructor_parameter_only_spine {Γ ind ctor md id cd u args T} :
   declared_constructor Σ (ind, ctor) md id cd -> cd.(cstr_args) = [] ->
-  typing Σ Γ (tConstruct ind ctor u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : T ->
   firstn md.(ind_npars) args = args.
 Proof.
   intros declared noFields typed.
@@ -3167,9 +3167,9 @@ Theorem constructor_parameter_only_arguments_convert (injective : DeepTypeCtorIn
     {Γ ind ctor ctor' md id cd cd' u u' args args' U} :
   declared_constructor Σ (ind, ctor) md id cd -> cd.(cstr_args) = [] ->
   declared_constructor Σ (ind, ctor') md id cd' -> cd'.(cstr_args) = [] ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor' u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args' +
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor' u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args' +
   (∑ v, ind_var ind md id = Some v).
 Proof.
   intros declared noFields declared' noFields' converted.
@@ -3187,7 +3187,7 @@ Theorem parameterized_constructor_tags_equal_with_lets (injective : DeepTypeCtor
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ tConstruct ind k' u' args' : U ->
   k = k'.
 Proof.
   intros declared relevant finite noEta allowed converted.
@@ -3214,7 +3214,7 @@ Theorem parameterized_constructor_tags_equal (injective : DeepTypeCtorInjStateme
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ tConstruct ind k' u' args' : U ->
   k = k'.
 Proof.
   intros declared relevant indexAssumptions fields finite noEta allowed converted.
@@ -3238,7 +3238,7 @@ Theorem parameterized_constructor_neutral_distinct_with_lets (injective : DeepTy
   declared_constructor Σ (ind, k) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ neutral : U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant finite noEta allowed converted stuck.
@@ -3265,7 +3265,7 @@ Theorem parameterized_constructor_neutral_distinct (injective : DeepTypeCtorInjS
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ neutral : U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant indexAssumptions fields finite noEta allowed converted stuck.
@@ -3294,7 +3294,7 @@ Theorem indexed_constructor_tags_equal (injective : DeepTypeCtorInjStatement Σ)
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k' u' args') U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ tConstruct ind k' u' args' : U ->
   k = k'.
 Proof.
   intros declared relevant noParameters indices fields finite noEta allowed converted.
@@ -3310,7 +3310,7 @@ Theorem indexed_constructor_neutral_distinct (injective : DeepTypeCtorInjStateme
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) neutral U ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ neutral : U ->
   whne Σ Γ neutral -> False.
 Proof.
   intros declared relevant noParameters indices fields finite noEta allowed converted stuck.

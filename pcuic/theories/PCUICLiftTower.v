@@ -36,14 +36,14 @@ Section LiftTower.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
   {Σ : global_env_ext}.
 
-Lemma up_core_typed {Γ T s} : Σ ;;; Γ |- T : tSort s -> ∑ s0, Σ ;;; Γ |- up_core T : tSort s0.
+Lemma up_core_typed {Γ T s} : Σ ⨾ Γ ⊢ T : tSort s -> ∑ s0, Σ ⨾ Γ ⊢ up_core T : tSort s0.
 Proof.
   induction T in s |- *; intro h; try (exists s; exact h).
   cbn. destruct (inversion_tUp h) as [hA _]. exact (IHT _ hA).
 Qed.
 
 Lemma tower_lower {Γ t T s} :
-  Σ ;;; Γ |- T : tSort s -> Σ ;;; Γ |- t : T -> Σ ;;; Γ |- t : up_core T.
+  Σ ⨾ Γ ⊢ T : tSort s -> Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t : up_core T.
 Proof.
   induction T in s |- *; intros h ht; try exact ht.
   cbn. destruct (inversion_tUp h) as [hA [w l]].
@@ -51,21 +51,21 @@ Proof.
 Qed.
 
 Lemma tower_raise {Γ t T s} :
-  Σ ;;; Γ |- T : tSort s -> Σ ;;; Γ |- t : up_core T -> Σ ;;; Γ |- t : T.
+  Σ ⨾ Γ ⊢ T : tSort s -> Σ ⨾ Γ ⊢ t : up_core T -> Σ ⨾ Γ ⊢ t : T.
 Proof.
   induction T in s |- *; intros h ht; try exact ht.
   cbn in ht. destruct (inversion_tUp h) as [hA [w l]].
   exact (type_Raise _ _ _ _ _ _ (IHT _ hA ht) hA w l).
 Qed.
 
-Lemma chain_to_core {Γ T s} : Σ ;;; Γ |- T : tSort s -> Chain Σ Γ T (up_core T).
+Lemma chain_to_core {Γ T s} : Σ ⨾ Γ ⊢ T : tSort s -> Chain Σ Γ T (up_core T).
 Proof.
   induction T in s |- *; intro h; try apply chain_nil.
   cbn. destruct (inversion_tUp h) as [hA [w l]].
   exact (chain_lower hA w l (IHT _ hA)).
 Qed.
 
-Lemma chain_from_core {Γ T s} : Σ ;;; Γ |- T : tSort s -> Chain Σ Γ (up_core T) T.
+Lemma chain_from_core {Γ T s} : Σ ⨾ Γ ⊢ T : tSort s -> Chain Σ Γ (up_core T) T.
 Proof.
   induction T in s |- *; intro h; try apply chain_nil.
   cbn. destruct (inversion_tUp h) as [hA [w l]].
@@ -74,7 +74,7 @@ Qed.
 
 (** Two typed towers over one core are chain related. *)
 Lemma chain_same_core {Γ T T' s s'} :
-  Σ ;;; Γ |- T : tSort s -> Σ ;;; Γ |- T' : tSort s' -> up_core T = up_core T' ->
+  Σ ⨾ Γ ⊢ T : tSort s -> Σ ⨾ Γ ⊢ T' : tSort s' -> up_core T = up_core T' ->
   Chain Σ Γ T T'.
 Proof.
   intros h h' e.

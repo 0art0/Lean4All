@@ -41,19 +41,19 @@ Context {cf : checker_flags} {gc : GuardChecker}
  (view : literal_nat_rule_view key md)
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
-Lemma arithmetic_proof_domain Γ P : typing Σ Γ P (tSort sSProp) ->
+Lemma arithmetic_proof_domain Γ P : Σ ⨾ Γ ⊢ P : tSort sSProp ->
  lift_typing typing Σ Γ (j_vass_s arithmetic_proof_binder P sSProp).
 Proof.
  intro typed. split; [exact tt|]. exists sSProp. split; [exact typed|].
  constructor. split; reflexivity.
 Qed.
-Lemma arithmetic_proof_context Γ P : typing Σ Γ P (tSort sSProp) ->
+Lemma arithmetic_proof_context Γ P : Σ ⨾ Γ ⊢ P : tSort sSProp ->
  wf_local Σ (Γ ,, vass arithmetic_proof_binder sSProp P).
 Proof.
  intro typed. constructor; [exact (typing_wf_local typed)|now apply arithmetic_proof_domain].
 Qed.
-Lemma arithmetic_continuation_sorted Γ P : typing Σ Γ P (tSort sSProp) ->
- typing Σ Γ (arithmetic_continuation_type key P) (tSort Sort.type1).
+Lemma arithmetic_continuation_sorted Γ P : Σ ⨾ Γ ⊢ P : tSort sSProp ->
+ Σ ⨾ Γ ⊢ arithmetic_continuation_type key P : tSort Sort.type1.
 Proof.
  intro typed. unfold arithmetic_continuation_type.
  change (typing Σ Γ (tProd arithmetic_proof_binder sSProp Sort.type1 P (literal_nat_type key))
@@ -62,9 +62,9 @@ Proof.
  apply (literal_rule_type_typing _ key md view); [now apply arithmetic_proof_context|exact found].
 Qed.
 Lemma arithmetic_proof_application_typing Γ P f proof :
- typing Σ Γ P (tSort sSProp) ->
- typing Σ Γ f (arithmetic_continuation_type key P) -> typing Σ Γ proof P ->
- typing Σ Γ (arithmetic_proof_apply key P f proof) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ P : tSort sSProp ->
+ Σ ⨾ Γ ⊢ f : arithmetic_continuation_type key P -> Σ ⨾ Γ ⊢ proof : P ->
+ Σ ⨾ Γ ⊢ arithmetic_proof_apply key P f proof : literal_nat_type key.
 Proof.
  intros sorted function argument.
  change (typing Σ Γ (arithmetic_proof_apply key P f proof) ((literal_nat_type key){0:=proof})).
@@ -72,9 +72,9 @@ Proof.
  apply (literal_rule_type_typing _ key md view); [now apply arithmetic_proof_context|exact found].
 Qed.
 Lemma arithmetic_proof_map_typing Γ P Q mapper proof :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- typing Σ Γ mapper (arithmetic_proof_map_type P Q) -> typing Σ Γ proof P ->
- typing Σ Γ (arithmetic_proof_map_apply P Q mapper proof) Q.
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ mapper : arithmetic_proof_map_type P Q -> Σ ⨾ Γ ⊢ proof : P ->
+ Σ ⨾ Γ ⊢ arithmetic_proof_map_apply P Q mapper proof : Q.
 Proof.
  intros source target function argument.
  pose proof (weakening (gcc := gcc) Σ Γ [vass arithmetic_proof_binder sSProp P]
@@ -87,13 +87,13 @@ Proof.
 Qed.
 
 Lemma arithmetic_continuation_body_typing Γ P Q f mapper :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- typing Σ Γ f (arithmetic_continuation_type key Q) ->
- typing Σ Γ mapper (arithmetic_proof_map_type P Q) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp P)
-  (arithmetic_proof_apply key (lift0 1 Q) (lift0 1 f)
-    (arithmetic_proof_map_apply (lift0 1 P) (lift0 1 Q) (lift0 1 mapper) (tRel 0)))
-  (literal_nat_type key).
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ f : arithmetic_continuation_type key Q ->
+ Σ ⨾ Γ ⊢ mapper : arithmetic_proof_map_type P Q ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp P ⊢
+  arithmetic_proof_apply key (lift0 1 Q) (lift0 1 f)
+    (arithmetic_proof_map_apply (lift0 1 P) (lift0 1 Q) (lift0 1 mapper) (tRel 0)) :
+  literal_nat_type key.
 Proof.
  intros source target function transform.
  pose proof (arithmetic_proof_context Γ P source) as extended.
@@ -118,11 +118,11 @@ Proof.
 Qed.
 
 Lemma arithmetic_continuation_composition_typing Γ P Q f mapper :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- typing Σ Γ f (arithmetic_continuation_type key Q) ->
- typing Σ Γ mapper (arithmetic_proof_map_type P Q) ->
- typing Σ Γ (arithmetic_continuation_compose key P Q f mapper)
-   (arithmetic_continuation_type key P).
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ f : arithmetic_continuation_type key Q ->
+ Σ ⨾ Γ ⊢ mapper : arithmetic_proof_map_type P Q ->
+ Σ ⨾ Γ ⊢ arithmetic_continuation_compose key P Q f mapper :
+   arithmetic_continuation_type key P.
 Proof.
  intros source target function transform.
  unfold arithmetic_continuation_compose. apply type_Lambda.
@@ -132,13 +132,13 @@ Proof.
 Qed.
 
 Lemma arithmetic_continuation_composition_conversion Γ P Q f mapper proof :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- typing Σ Γ f (arithmetic_continuation_type key Q) ->
- typing Σ Γ mapper (arithmetic_proof_map_type P Q) -> typing Σ Γ proof P ->
- convSpec0 typing Σ Γ
-  (arithmetic_proof_apply key P (arithmetic_continuation_compose key P Q f mapper) proof)
-  (arithmetic_proof_apply key Q f (arithmetic_proof_map_apply P Q mapper proof))
-  (literal_nat_type key).
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ f : arithmetic_continuation_type key Q ->
+ Σ ⨾ Γ ⊢ mapper : arithmetic_proof_map_type P Q -> Σ ⨾ Γ ⊢ proof : P ->
+ Σ ⨾ Γ ⊢
+  arithmetic_proof_apply key P (arithmetic_continuation_compose key P Q f mapper) proof ≡
+  arithmetic_proof_apply key Q f (arithmetic_proof_map_apply P Q mapper proof) :
+  literal_nat_type key.
 Proof.
  intros source target function transform argument.
  rewrite <- (arithmetic_continuation_beta_syntax key P Q f mapper proof).

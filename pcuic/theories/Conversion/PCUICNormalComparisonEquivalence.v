@@ -77,7 +77,7 @@ Theorem certified_normal_comparison_iff
     (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (hu : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj Γ t u A n m nA mA s s' ht hu).
@@ -90,15 +90,15 @@ Qed.
     premises. Certification is obtained from well-formedness and [DeepTypeCtorInjStatement]. *)
 Theorem normal_derivation_comparison_iff
     {Γ t u A n m nA mA s s'}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s))
-    (hAs' : typing Σ Γ A (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s)
+    (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   split.
   - intro e.
@@ -128,7 +128,7 @@ Theorem certified_normal_comparison_iff_from_injectivity
     (ht : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (hu : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (certified_normal_comparison_iff wfΣ normalizes injective
     (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity) ht hu).
@@ -140,14 +140,14 @@ Theorem normal_derivation_comparison_iff_from_injectivity
     (injective : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Γ t u A n m nA mA s s'}
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (normal_derivation_comparison_iff wfΣ normalizes injective hHeads
     (joint_steps_certified_neutral_app wfΣ normalizes injective headInjectivity)
@@ -166,7 +166,7 @@ Definition computational_whred_joinable Γ t u : Type :=
     PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_red Γ u v).
 
 Lemma certify_computational_joinable {Γ t u A B} :
-  typing Σ Γ t A -> typing Σ Γ u B ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   computational_whred_joinable Γ t u -> whred_joinable (Σ := Σ) Γ t u.
 Proof.
   intros typed typed' [v [left right]]. exists v. split.
@@ -180,8 +180,8 @@ Theorem normal_derivation_joinable_comparison
     {Γ t u A B n m nA mA s s'}
     (terms : computational_whred_joinable Γ t u)
     (types : computational_whred_joinable Γ A B)
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u B)
-    (hAs : typing Σ Γ A (tSort s)) (hBs : typing Σ Γ B (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : B)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hBs : Σ ⨾ Γ ⊢ B : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
@@ -200,13 +200,13 @@ Theorem normal_derivation_joinable_comparison_iff
     {Γ t u A B n m nA mA s s'}
     (terms : computational_whred_joinable Γ t u)
     (types : computational_whred_joinable Γ A B)
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u B)
-    (hAs : typing Σ Γ A (tSort s)) (hBs : typing Σ Γ B (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : B)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hBs : Σ ⨾ Γ ⊢ B : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
-  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
+  (normal_form_eqb Σ n m = true) <~> Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   split.
   - intro equal.
@@ -233,7 +233,7 @@ Theorem certified_neutral_reduction_congruence_comparison
     (congruence : neutral_reduction_congruence Σ Γ t u)
     (neutral : TypingCertificates.whne Σ Γ t)
     (neutral' : TypingCertificates.whne Σ Γ u)
-    (sorted : typing Σ Γ t (tSort R)) (sorted' : typing Σ Γ u (tSort R'))
+    (sorted : Σ ⨾ Γ ⊢ t : tSort R) (sorted' : Σ ⨾ Γ ⊢ u : tSort R')
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m B mA s') :
   normal_form_eqb Σ n m = true.
@@ -255,14 +255,14 @@ Theorem normal_derivation_neutral_reduction_congruence_comparison_iff
     (congruence : neutral_reduction_congruence Σ Γ t u)
     (neutral : PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_whne Γ t))
     (neutral' : PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_whne Γ u))
-    (sorted : typing Σ Γ t (tSort R)) (sorted' : typing Σ Γ u (tSort R'))
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u B)
-    (hAs : typing Σ Γ A (tSort s)) (hBs : typing Σ Γ B (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ t : tSort R) (sorted' : Σ ⨾ Γ ⊢ u : tSort R')
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : B)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hBs : Σ ⨾ Γ ⊢ B : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
-  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
+  (normal_form_eqb Σ n m = true) <~> Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   pose proof (computational_normal_certification wfΣ hNorm hInj hHeads
     _ _ _ _ _ _ ht hAs hn) as left.
@@ -285,9 +285,9 @@ Theorem normal_derivation_cofix_reduction_congruence_comparison_iff
     {Γ defs defs' idx args args' nds mds nargs margs A B nA mA s s'}
     (blocks : All2 (mfix_entry_reduction_congruence Σ Γ (fix_context defs)) defs defs')
     (spines : All2 (spine_entry_reduction_congruence Σ Γ) args args')
-    (ht : typing Σ Γ (mkApps (tCoFix defs idx) args) A)
-    (hu : typing Σ Γ (mkApps (tCoFix defs' idx) args') B)
-    (hAs : typing Σ Γ A (tSort s)) (hBs : typing Σ Γ B (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args : A)
+    (hu : Σ ⨾ Γ ⊢ mkApps (tCoFix defs' idx) args' : B)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hBs : Σ ⨾ Γ ⊢ B : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (mkApps (tCoFix defs idx) args)
         (nfCoFix idx nds nargs) A nA s))
@@ -295,8 +295,8 @@ Theorem normal_derivation_cofix_reduction_congruence_comparison_iff
       (PCUICDeepNormal.nj_normal Γ (mkApps (tCoFix defs' idx) args')
         (nfCoFix idx mds margs) B mA s')) :
   (normal_form_eqb Σ (nfCoFix idx nds nargs) (nfCoFix idx mds margs) = true) <~>
-  convSpec0 typing Σ Γ
-    (mkApps (tCoFix defs idx) args) (mkApps (tCoFix defs' idx) args') A.
+  Σ ⨾ Γ ⊢
+    mkApps (tCoFix defs idx) args ≡ mkApps (tCoFix defs' idx) args' : A.
 Proof.
   pose proof (computational_normal_certification wfΣ hNorm hInj hHeads
     _ _ _ _ _ _ ht hAs hn) as left.
@@ -343,11 +343,11 @@ Context (hInj : DeepTypeCtorInjStatement Σ) (hNeutral : DeclarativeNeutralInjec
 Theorem certified_structural_type_valued_comparison_iff
     {Γ t u A n m nA mA s s' R}
     (shape : structural_type_value_form n)
-    (sorted : typing Σ Γ t (tSort R))
+    (sorted : Σ ⨾ Γ ⊢ t : tSort R)
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj Γ t u A n m nA mA s s' left right).
@@ -361,16 +361,16 @@ Qed.
 Theorem normal_derivation_structural_type_valued_comparison_iff
     {Γ t u A n m nA mA s s' R}
     (shape : structural_type_value_form n)
-    (sorted : typing Σ Γ t (tSort R))
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s))
-    (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ t : tSort R)
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s)
+    (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (certified_structural_type_valued_comparison_iff shape sorted
     (computational_normal_certification wfΣ hNorm hInj hNeutral Γ t A n nA s ht hAs hn)
@@ -381,16 +381,16 @@ Qed.
 Corollary normal_derivation_type_value_formb_comparison_iff
     {Γ t u A n m nA mA s s' R}
     (shape : structural_type_value_formb n = true)
-    (sorted : typing Σ Γ t (tSort R))
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u A)
-    (hAs : typing Σ Γ A (tSort s))
-    (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ t : tSort R)
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s)
+    (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (normal_derivation_structural_type_valued_comparison_iff
     (structural_type_value_formb_sound n shape) sorted ht hu hAs hAs' hn hm).
@@ -405,7 +405,7 @@ Theorem certified_structural_proof_comparison_iff
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m B mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   split.
   - intro equal.
@@ -425,15 +425,15 @@ Theorem normal_derivation_structural_proof_comparison_iff
     {Γ t u A B n m nA mA s s'}
     (shape : structural_type_value_form nA)
     (proofSort : Sort.is_sprop s = true)
-    (ht : typing Σ Γ t A) (hu : typing Σ Γ u B)
-    (hAs : typing Σ Γ A (tSort s))
-    (hBs : typing Σ Γ B (tSort s'))
+    (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ ⊢ u : B)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s)
+    (hBs : Σ ⨾ Γ ⊢ B : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ u m B mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (certified_structural_proof_comparison_iff shape proofSort
     (computational_normal_certification wfΣ hNorm hInj hNeutral Γ t A n nA s ht hAs hn)
@@ -450,8 +450,8 @@ Theorem certify_computational_projection_step
     {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     {Γ p u pars s args u' arg T}
-    (ht : typing Σ Γ
-      (tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)) T)
+    (ht : Σ ⨾ Γ ⊢
+      tProj p u pars s (tConstruct p.(proj_ind) 0 u' args) : T)
     (hnth : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg)
     (eu : normal_form_eqb Σ (normal_instance u) (normal_instance u') = true) :
   TypingCertificates.whred1 Σ Γ
@@ -483,11 +483,11 @@ Theorem certified_empty_case_comparison_iff
     {Γ ci p c c' n m A nA mA s s' R md id}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (empty : id.(ind_ctors) = []) (irrelevant : id.(ind_relevance) = Irrelevant)
-    (sorted : typing Σ Γ (tCase ci p c []) (tSort R))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R)
     (left : TypingCertificates.deep_normal Σ Γ (tCase ci p c []) n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ (tCase ci p c' []) m A mA s') :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c []) (tCase ci p c' []) A.
+  Σ ⨾ Γ ⊢ tCase ci p c [] ≡ tCase ci p c' [] : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
@@ -502,16 +502,16 @@ Theorem normal_derivation_empty_case_comparison_iff
     {Γ ci p c c' n m A nA mA s s' R md id}
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (empty : id.(ind_ctors) = []) (irrelevant : id.(ind_relevance) = Irrelevant)
-    (sorted : typing Σ Γ (tCase ci p c []) (tSort R))
-    (ht : typing Σ Γ (tCase ci p c []) A)
-    (hu : typing Σ Γ (tCase ci p c' []) A)
-    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R)
+    (ht : Σ ⨾ Γ ⊢ tCase ci p c [] : A)
+    (hu : Σ ⨾ Γ ⊢ tCase ci p c' [] : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c []) n A nA s))
     (hm : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c' []) m A mA s')) :
   (normal_form_eqb Σ n m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c []) (tCase ci p c' []) A.
+  Σ ⨾ Γ ⊢ tCase ci p c [] ≡ tCase ci p c' [] : A.
 Proof.
   exact (certified_empty_case_comparison_iff declared empty irrelevant sorted
     (computational_normal_certification wfΣ hNorm hInj hHeads _ _ _ _ _ _ ht hAs hn)
@@ -526,7 +526,7 @@ Theorem certified_empty_case_return_comparison_iff
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (empty : id.(ind_ctors) = []) (irrelevant : id.(ind_relevance) = Irrelevant)
     (shape : structural_type_value_form nret)
-    (sorted : typing Σ Γ (tCase ci p c []) (tSort R))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R)
     (left : TypingCertificates.deep_normal Σ Γ (tCase ci p c [])
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
         (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A nA s)
@@ -535,8 +535,8 @@ Theorem certified_empty_case_return_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c [])
-    (tCase ci (predicate_with_return p r') c' []) A.
+  Σ ⨾ Γ ⊢ tCase ci p c [] ≡
+    tCase ci (predicate_with_return p r') c' [] : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
@@ -563,10 +563,10 @@ Theorem normal_derivation_empty_case_return_comparison_iff
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (empty : id.(ind_ctors) = []) (irrelevant : id.(ind_relevance) = Irrelevant)
     (shape : structural_type_value_form nret)
-    (sorted : typing Σ Γ (tCase ci p c []) (tSort R))
-    (ht : typing Σ Γ (tCase ci p c []) A)
-    (hu : typing Σ Γ (tCase ci (predicate_with_return p r') c' []) A)
-    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R)
+    (ht : Σ ⨾ Γ ⊢ tCase ci p c [] : A)
+    (hu : Σ ⨾ Γ ⊢ tCase ci (predicate_with_return p r') c' [] : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c [])
         (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
@@ -577,8 +577,8 @@ Theorem normal_derivation_empty_case_return_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c [])
-    (tCase ci (predicate_with_return p r') c' []) A.
+  Σ ⨾ Γ ⊢ tCase ci p c [] ≡
+    tCase ci (predicate_with_return p r') c' [] : A.
 Proof.
   exact (certified_empty_case_return_comparison_iff injective
     declared empty irrelevant shape sorted
@@ -601,7 +601,7 @@ Theorem certified_relevant_case_comparison_iff
     (neutral : TypingCertificates.whne Σ Γ c)
     (neutral' : TypingCertificates.whne Σ Γ c')
     (shape : structural_neutral_form nc)
-    (sorted : typing Σ Γ (tCase ci p c brs) (tSort R))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c brs : tSort R)
     (left : TypingCertificates.deep_normal Σ Γ (tCase ci p c brs)
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
         (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) A nA s)
@@ -609,7 +609,7 @@ Theorem certified_relevant_case_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs) A.
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p c' brs : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
@@ -634,10 +634,10 @@ Theorem normal_derivation_relevant_case_comparison_iff
     (neutral : PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_whne Γ c))
     (neutral' : PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_whne Γ c'))
     (shape : structural_neutral_form nc)
-    (sorted : typing Σ Γ (tCase ci p c brs) (tSort R))
-    (ht : typing Σ Γ (tCase ci p c brs) A)
-    (hu : typing Σ Γ (tCase ci p c' brs) A)
-    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c brs : tSort R)
+    (ht : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
+    (hu : Σ ⨾ Γ ⊢ tCase ci p c' brs : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c brs)
         (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
@@ -647,7 +647,7 @@ Theorem normal_derivation_relevant_case_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs) A.
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p c' brs : A.
 Proof.
   exact (certified_relevant_case_comparison_iff declared relevant
     (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj injective neutral
@@ -668,7 +668,7 @@ Theorem certified_relevant_case_branches_comparison_iff
     (neutral' : TypingCertificates.whne Σ Γ c')
     (branchShape : structural_branch_forms nbs)
     (shape : structural_neutral_form nc)
-    (sorted : typing Σ Γ (tCase ci p c brs) (tSort R))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c brs : tSort R)
     (left : TypingCertificates.deep_normal Σ Γ (tCase ci p c brs)
       (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
         (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) A nA s)
@@ -676,7 +676,7 @@ Theorem certified_relevant_case_branches_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs') A.
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p c' brs' : A.
 Proof.
   split.
   - exact (deep_normal_comparison_sound wfΣ hNorm hInj _ _ _ _ _ _ _ _ _ _ left right).
@@ -702,10 +702,10 @@ Theorem normal_derivation_relevant_case_branches_comparison_iff
     (neutral' : PCUICDeepNormal.normal_derivation Σ (PCUICDeepNormal.nj_whne Γ c'))
     (branchShape : structural_branch_forms nbs)
     (shape : structural_neutral_form nc)
-    (sorted : typing Σ Γ (tCase ci p c brs) (tSort R))
-    (ht : typing Σ Γ (tCase ci p c brs) A)
-    (hu : typing Σ Γ (tCase ci p c' brs') A)
-    (hAs : typing Σ Γ A (tSort s)) (hAs' : typing Σ Γ A (tSort s'))
+    (sorted : Σ ⨾ Γ ⊢ tCase ci p c brs : tSort R)
+    (ht : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
+    (hu : Σ ⨾ Γ ⊢ tCase ci p c' brs' : A)
+    (hAs : Σ ⨾ Γ ⊢ A : tSort s) (hAs' : Σ ⨾ Γ ⊢ A : tSort s')
     (hn : PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ (tCase ci p c brs)
         (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
@@ -715,7 +715,7 @@ Theorem normal_derivation_relevant_case_branches_comparison_iff
   (normal_form_eqb Σ
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nbs nc nfNil) m = true) <~>
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p c' brs') A.
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p c' brs' : A.
 Proof.
   exact (certified_relevant_case_branches_comparison_iff declared relevant
     (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj injective neutral

@@ -125,9 +125,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 (** The empty telescope: a code below [tSort c] is lifted to [tSort c]; the
     lift is erased, so the elaboration has the same erasure. *)
 Lemma sort_elaboration {Γ t0 X a c} :
-  typing Σ Γ t0 X -> Chain Σ Γ X (tSort a) ->
+  Σ ⨾ Γ ⊢ t0 : X -> Chain Σ Γ X (tSort a) ->
   wf_sort Σ c -> leq_sort (global_ext_constraints Σ) a c ->
-  ∑ t', (erase_annotations t' = erase_annotations t0) × typing Σ Γ t' (tSort c).
+  ∑ t', (erase_annotations t' = erase_annotations t0) × Σ ⨾ Γ ⊢ t' : tSort c.
 Proof.
   intros typed ch w l.
   exists (tUp a c t0). split; [reflexivity|].
@@ -137,7 +137,7 @@ Qed.
 (** The target of a chain is a type when its source is (as
     [chain_target_sorted], without that file's injectivity context). *)
 Lemma chain_target_sorted_any {Γ A B} (ch : Chain Σ Γ A B) :
-  forall s, typing Σ Γ A (tSort s) -> ∑ s', typing Σ Γ B (tSort s').
+  forall s, Σ ⨾ Γ ⊢ A : tSort s -> ∑ s', Σ ⨾ Γ ⊢ B : tSort s'.
 Proof.
   induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH|A s0 s1 B h w l ch IH];
     intros s hA.
@@ -151,9 +151,9 @@ Qed.
     whose type is chain related to the domain: the body of its eta
     expansion. *)
 Lemma eta_body_typing {Γ t0 na sD sX D X' na' sD' D'} :
-  typing Σ Γ t0 (tProd na sD sX D X') -> Chain Σ Γ D' D ->
+  Σ ⨾ Γ ⊢ t0 : tProd na sD sX D X' -> Chain Σ Γ D' D ->
   lift_typing typing Σ Γ (j_vass_s na' D' sD') ->
-  ∑ sA sB A B, typing Σ (Γ ,, vass na' sD' D') (tApp na sA sB A B (lift0 1 t0) (tRel 0)) X'.
+  ∑ sA sB A B, Σ ⨾ Γ ,, vass na' sD' D' ⊢ tApp na sA sB A B (lift0 1 t0) (tRel 0) : X'.
 Proof.
   intros ht cd hD'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sp hp].
@@ -172,8 +172,8 @@ Qed.
 (** Every raise of the type of a term has an elaboration: a lift at a final
     sort, an eta expansion at each product of the raised telescope. *)
 Theorem raise_elaboration {Γ X A} : Raise Σ Γ X A ->
-  forall t0 s, typing Σ Γ t0 X -> typing Σ Γ A (tSort s) ->
-  ∑ t', eta_up t0 t' × typing Σ Γ t' A.
+  forall t0 s, Σ ⨾ Γ ⊢ t0 : X -> Σ ⨾ Γ ⊢ A : tSort s ->
+  ∑ t', eta_up t0 t' × Σ ⨾ Γ ⊢ t' : A.
 Proof.
   induction 1 as [Γ X A ch|Γ X A a b ch ch' w l|Γ X A na sD sX D X' na' sD' sA D' A' ch cd ch' r IH];
     intros t0 s ht hA.
@@ -233,7 +233,7 @@ Proof.
 Qed.
 
 Lemma raise_substitution0 {Γ na sA A a X B} :
-  typing Σ Γ a A ->
+  Σ ⨾ Γ ⊢ a : A ->
   Raise Σ (Γ ,, vass na sA A) X B ->
   Raise Σ Γ (X {0 := a}) (B {0 := a}).
 Proof.
@@ -342,11 +342,11 @@ Qed.
 (** A raise between products: the domains are related by a chain, and the
     codomains by a raise at every argument. *)
 Lemma raise_prod_inv {Γ na sD sX D X na' sD' sA D' A s s'} :
-  typing Σ Γ (tProd na sD sX D X) (tSort s) ->
-  typing Σ Γ (tProd na' sD' sA D' A) (tSort s') ->
+  Σ ⨾ Γ ⊢ tProd na sD sX D X : tSort s ->
+  Σ ⨾ Γ ⊢ tProd na' sD' sA D' A : tSort s' ->
   Raise Σ Γ (tProd na sD sX D X) (tProd na' sD' sA D' A) ->
   Chain Σ Γ D' D ×
-  (forall a, typing Σ Γ a D' -> Raise Σ Γ (X {0 := a}) (A {0 := a})).
+  (forall a, Σ ⨾ Γ ⊢ a : D' -> Raise Σ Γ (X {0 := a}) (A {0 := a})).
 Proof.
   intros h h' r.
   remember (tProd na sD sX D X) as P0 eqn:eP. remember (tProd na' sD' sA D' A) as Q0 eqn:eQ.
@@ -375,8 +375,8 @@ Qed.
 (** The codomains of a raise between products are related under the left
     binder. *)
 Lemma raise_prod_codomain {Γ na sD sX D X na' sD' sA D' A s s'} :
-  typing Σ Γ (tProd na sD sX D X) (tSort s) ->
-  typing Σ Γ (tProd na' sD' sA D' A) (tSort s') ->
+  Σ ⨾ Γ ⊢ tProd na sD sX D X : tSort s ->
+  Σ ⨾ Γ ⊢ tProd na' sD' sA D' A : tSort s' ->
   wf_local Σ (Γ ,, vass na sD D) ->
   Raise Σ Γ (tProd na sD sX D X) (tProd na' sD' sA D' A) ->
   Chain Σ Γ D' D × Raise Σ (Γ ,, vass na sD D) X A.
@@ -402,7 +402,7 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** A weak head normal type raised into a product is a product. *)
 Lemma raise_prod_target {Γ H na sa sb A B s} :
-  typing Σ Γ H (tSort s) -> whnf Σ Γ H ->
+  Σ ⨾ Γ ⊢ H : tSort s -> whnf Σ Γ H ->
   Raise Σ Γ H (tProd na sa sb A B) ->
   ∑ na' sa' sb' A' B', H = tProd na' sa' sb' A' B'.
 Proof.
@@ -431,8 +431,8 @@ Qed.
 
 (** A weak head normal type raised from a product is a product. *)
 Lemma raise_prod_source {Γ H na sa sb A B s s0} :
-  typing Σ Γ (tProd na sa sb A B) (tSort s0) ->
-  typing Σ Γ H (tSort s) -> whnf Σ Γ H ->
+  Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s0 ->
+  Σ ⨾ Γ ⊢ H : tSort s -> whnf Σ Γ H ->
   Raise Σ Γ (tProd na sa sb A B) H ->
   ∑ na' sa' sb' A' B', H = tProd na' sa' sb' A' B'.
 Proof.
@@ -449,7 +449,7 @@ Qed.
 
 (** A raise into an inductive type is a chain. *)
 Lemma raise_ind_chain {Γ X i u l s} :
-  typing Σ Γ (tInd i u l) (tSort s) ->
+  Σ ⨾ Γ ⊢ tInd i u l : tSort s ->
   Raise Σ Γ X (tInd i u l) -> Chain Σ Γ X (tInd i u l).
 Proof.
   intros h r. remember (tInd i u l) as Q eqn:eQ.

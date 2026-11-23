@@ -39,14 +39,14 @@ Record arithmetic_shift_right_equations Γ division f := {
 }.
 
 Lemma arithmetic_shift_right_conversion Γ division f :
- wf_local Σ Γ -> typing Σ Γ division (arithmetic_binary_type key) ->
- (forall a b, ∥ convSpec0 typing Σ Γ (arithmetic_call key division
-   (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-   (tNat (mkInd key 0) (NatLit.div a b)) (literal_nat_type key) ∥) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ division : arithmetic_binary_type key ->
+ (forall a b, ∥ Σ ⨾ Γ ⊢ arithmetic_call key division
+   (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+   tNat (mkInd key 0) (NatLit.div a b) : literal_nat_type key ∥) ->
  arithmetic_shift_right_equations Γ division f -> forall a b,
- ∥ convSpec0 typing Σ Γ
-  (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.shiftr a b)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+  arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.shiftr a b) : literal_nat_type key ∥.
 Proof.
  intros local division_typed division_equations [zero step] a [b]. induction b using N.peano_ind.
  - apply sq;rewrite binary_shift_right_zero;exact (zero a).
@@ -80,7 +80,7 @@ Record arithmetic_open_shift_right_equations division f := {
 }.
 
 Lemma arithmetic_open_shift_right_instances division f :
- typing Σ [] division (arithmetic_binary_type key) -> typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key -> Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_open_shift_right_equations division f ->
  forall Γ, wf_local Σ Γ -> arithmetic_shift_right_equations Γ division f.
 Proof.

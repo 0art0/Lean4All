@@ -49,10 +49,10 @@ Proof. rw ob_pi_inst rename_inst //. Qed.
 
 (** ** Universe instantiation *)
 
-Lemma ob_lambda_si u ob : ob_lambda (si_ob u ob) = subst_instance u (ob_lambda ob).
+Lemma ob_lambda_si u ob : ob_lambda (si_ob u ob) = (ob_lambda ob)@[u].
 Proof. rw /ob_lambda /si_ob /= subst_instance_it_mkLambda_or_LetIn //. Qed.
 
-Lemma ob_pi_si u ob : ob_pi (si_ob u ob) = subst_instance u (ob_pi ob).
+Lemma ob_pi_si u ob : ob_pi (si_ob u ob) = (ob_pi ob)@[u].
 Proof. rw /ob_pi /si_ob /= subst_instance_it_mkProd_or_LetIn //. Qed.
 
 (* [PCUICUnivSubstitutionConv.subst_instance_it_sort_of_prod], which comes after

@@ -178,7 +178,7 @@ Qed.
     [PCUICInductives.arity_spine_case_predicate]. *)
 Lemma case_predicate_head_subst {ind u pars indices sind} {Δpar Δidx : context} :
   context_assumptions Δpar = #|pars| ->
-  context_subst (subst_context (List.rev pars) 0 (subst_instance u Δidx)) indices sind ->
+  context_subst (subst_context (List.rev pars) 0 Δidx@[u]) indices sind ->
   subst0 sind
     (subst (List.rev pars) #|Δidx|
        (tInd ind u (to_extended_list (smash_context [] Δpar ,,, Δidx))))
@@ -226,7 +226,7 @@ Lemma inst_case_ind_predicate_context (ind : inductive) mdecl idecl pars u :
                    (smash_context [] (ind_params mdecl)
                     ,,, expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))))
   :: subst_context (List.rev pars) 0
-       (subst_instance u (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))).
+       (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[u].
 Proof.
   rw /inst_case_context /ind_predicate_context /=.
   rw subst_context_snoc /snoc /subst_decl /map_decl /=.
@@ -265,8 +265,7 @@ Lemma predicate_spine_subst_split {Γ ci p indices mdecl idecl} :
     × subslet Σ Γ sind Δidx
     × eq_context_upto_names Δidx
         (subst_context (List.rev p.(pparams)) 0
-           (subst_instance p.(puinst)
-              (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
+           (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[p.(puinst)])
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
 Proof using wfΣ gc gcc positivity_stable.
@@ -357,7 +356,7 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                        mdecl idecl indices predctx ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ∑ (na : aname) (sd : sort) (ty : term) (Δidx : context) (sind : list term),
     (predctx = Δidx ,, vass na sd ty)
     × context_subst Δidx indices sind
@@ -365,8 +364,7 @@ Lemma case_predicate_spine_subst_split {Γ ci p c indices ps mdecl idecl} :
     × subslet Σ Γ sind Δidx
     × eq_context_upto_names Δidx
         (subst_context (List.rev p.(pparams)) 0
-           (subst_instance p.(puinst)
-              (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
+           (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[p.(puinst)])
     × (subst0 sind ty
        = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)).
 Proof using wfΣ gc gcc positivity_stable.
@@ -384,7 +382,7 @@ Lemma predicate_ctx_inst {Γ ci p c indices md id} :
   wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) ->
   eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id) ->
   ctx_inst (typing Σ) Γ (p.(pparams) ++ indices) (List.rev (ind_telescope md id p.(puinst))) ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
 Proof using wfΣ gc gcc positivity_stable.
@@ -401,7 +399,7 @@ Lemma case_predicate_ctx_inst {Γ ci p c indices ps md id} :
   wf_local Σ Γ -> declared_inductive Σ ci.(ci_ind) md id ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p) ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   ctx_inst (typing Σ) Γ (indices ++ [c])
     (List.rev (case_predicate_context ci.(ci_ind) md id p)).
 Proof using wfΣ gc gcc positivity_stable.

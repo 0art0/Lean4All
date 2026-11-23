@@ -44,7 +44,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Lemma arithmetic_worker_nat_variable Γ index :
  wf_local Σ Γ ->
  nth_error Γ index = Some (vass arithmetic_binder Sort.type1 (literal_nat_type key)) ->
- typing Σ Γ (tRel index) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ tRel index : literal_nat_type key.
 Proof.
  intros local lookup.
  change (typing Σ Γ (tRel index)
@@ -54,8 +54,8 @@ Qed.
 
 Lemma arithmetic_worker_positive_sorted Γ :
  wf_local Σ Γ ->
- typing Σ Γ (tRel 0) (literal_nat_type key) ->
- typing Σ Γ (arithmetic_worker_positive key bound zero) (tSort sSProp).
+ Σ ⨾ Γ ⊢ tRel 0 : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_positive key bound zero : tSort sSProp.
 Proof.
  intros local variable. unfold arithmetic_worker_positive.
  eapply (arithmetic_predicate_call_typing view found sprop_valid);[exact local| | |exact variable].
@@ -65,9 +65,9 @@ Qed.
 
 Lemma arithmetic_worker_bound_sorted Γ :
  wf_local Σ Γ ->
- typing Σ Γ (tRel 0) (literal_nat_type key) ->
- typing Σ Γ (tRel 1) (literal_nat_type key) ->
- typing Σ Γ (arithmetic_worker_bound key bound) (tSort sSProp).
+ Σ ⨾ Γ ⊢ tRel 0 : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ tRel 1 : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_worker_bound key bound : tSort sSProp.
 Proof.
  intros local first second. unfold arithmetic_worker_bound.
  eapply (arithmetic_predicate_call_typing view found sprop_valid);
@@ -78,10 +78,10 @@ Qed.
 (** Retype an opaque recursive-bound proof after its data arguments convert;
     its body need never be reduced. This compares proposition codes only. *)
 Lemma arithmetic_worker_predicate_conversion Γ a a' b b' :
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- convSpec0 typing Σ Γ (arithmetic_predicate_call key bound a b)
-  (arithmetic_predicate_call key bound a' b') (tSort sSProp).
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ arithmetic_predicate_call key bound a b ≡
+  arithmetic_predicate_call key bound a' b' : tSort sSProp.
 Proof.
  intros first second.
  pose proof (typing_wf_local (conv_typing wfΣ _ _ _ _ first).1) as local.
@@ -96,10 +96,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_opaque_argument Γ a a' b b' proof :
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound a b) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound a' b').
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound a b ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound a' b'.
 Proof.
  intros first second typed.
  pose proof (arithmetic_worker_predicate_conversion Γ a a' b b' first second) as codes.
@@ -142,7 +142,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_signature_sorted :
- typing Σ [] (arithmetic_worker_signature key bound zero) (tSort Sort.type1).
+ Σ ⨾ [] ⊢ arithmetic_worker_signature key bound zero : tSort Sort.type1.
 Proof.
  pose proof arithmetic_worker_signature_context_wf as local.
  assert (result : typing Σ (arithmetic_worker_signature_context key bound zero)
@@ -164,16 +164,16 @@ Definition arithmetic_worker_application f arguments :=
   Sort.type1 (literal_nat_type key) arguments).
 
 Lemma arithmetic_worker_function_in_context Γ f :
- wf_local Σ Γ -> typing Σ [] f (arithmetic_worker_signature key bound zero) ->
- typing Σ Γ f (arithmetic_worker_signature key bound zero).
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ Γ ⊢ f : arithmetic_worker_signature key bound zero.
 Proof.
  intros local typed. exact (weaken_ctx (wfΣ := wfΣ) Γ local typed).
 Qed.
 
 Lemma arithmetic_worker_application_typing Γ f arguments :
- wf_local Σ Γ -> typing Σ [] f (arithmetic_worker_signature key bound zero) ->
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
  ctx_inst (typing Σ) Γ arguments (List.rev (arithmetic_worker_signature_context key bound zero)) ->
- typing Σ Γ (arithmetic_worker_application f arguments) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_worker_application f arguments : literal_nat_type key.
 Proof.
  intros local typed walk.
  pose proof (arithmetic_worker_function_in_context Γ f local typed) as function.
@@ -211,10 +211,10 @@ Qed.
 
 Lemma arithmetic_worker_prefix_arguments Γ y hy fuel x :
  wf_local Σ Γ ->
- typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ x (literal_nat_type key) ->
+ Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
  subslet Σ Γ [x;fuel;hy;y] (List.skipn 1 (arithmetic_worker_signature_context key bound zero)).
 Proof.
  intros local ty thy tf tx.
@@ -237,11 +237,11 @@ Qed.
 
 Lemma arithmetic_worker_arguments Γ y hy fuel x hf :
  wf_local Σ Γ ->
- typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x fuel) ->
+ Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x fuel ->
  subslet Σ Γ [hf;x;fuel;hy;y] (arithmetic_worker_signature_context key bound zero).
 Proof.
  intros local ty thy tf tx thf.
@@ -257,11 +257,11 @@ Qed.
     dependent bound argument unchanged. Its proof body is never inspected. *)
 Lemma arithmetic_worker_input_conversion Γ y hy fuel x x' hf :
  wf_local Σ Γ ->
- typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- convSpec0 typing Σ Γ x x' (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x fuel) ->
+ Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ x ≡ x' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x fuel ->
  conv_subslet (Σ := Σ) Γ [hf;x;fuel;hy;y] [hf;x';fuel;hy;y]
   (arithmetic_worker_signature_context key bound zero).
 Proof.
@@ -288,11 +288,11 @@ Qed.
 
 Lemma arithmetic_worker_step_arguments Γ y hy fuel x hf :
  wf_local Σ Γ ->
- typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero y) ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
+ Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
  subslet Σ Γ [hf;x;fuel;hy;y] (arithmetic_worker_step_context key bound zero).
 Proof.
  intros local ty thy tf tx thf.
@@ -322,18 +322,18 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_substituted_application Γ f arguments :
- wf_local Σ Γ -> typing Σ [] f (arithmetic_worker_signature key bound zero) ->
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
  subslet Σ Γ (List.rev arguments) (arithmetic_worker_signature_context key bound zero) ->
- typing Σ Γ (arithmetic_worker_application f arguments) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ arithmetic_worker_application f arguments : literal_nat_type key.
 Proof.
  intros local typed substituted. apply arithmetic_worker_application_typing;
  [exact local|exact typed|now apply arithmetic_worker_walk_of_substitution].
 Qed.
 Lemma arithmetic_worker_open_application f :
- typing Σ [] f (arithmetic_worker_signature key bound zero) ->
- typing Σ (arithmetic_worker_signature_context key bound zero)
-  (arithmetic_worker_application f (to_extended_list (arithmetic_worker_signature_context key bound zero)))
-  (literal_nat_type key).
+ Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ arithmetic_worker_signature_context key bound zero ⊢
+  arithmetic_worker_application f (to_extended_list (arithmetic_worker_signature_context key bound zero)) :
+  literal_nat_type key.
 Proof.
  intros typed. apply arithmetic_worker_application_typing;
  [exact arithmetic_worker_signature_context_wf|exact typed|].
@@ -344,11 +344,11 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_open_step_application f :
- typing Σ [] f (arithmetic_worker_signature key bound zero) ->
- typing Σ (arithmetic_worker_step_context key bound zero)
-  (arithmetic_worker_application f
-    [tRel 4;tRel 3;literal_nat_next key (tRel 2);tRel 1;tRel 0])
-  (literal_nat_type key).
+ Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
+ Σ ⨾ arithmetic_worker_step_context key bound zero ⊢
+  arithmetic_worker_application f
+    [tRel 4;tRel 3;literal_nat_next key (tRel 2);tRel 1;tRel 0] :
+  literal_nat_type key.
 Proof.
  intros typed. pose proof arithmetic_worker_step_context_wf as local.
  assert (y : typing Σ (arithmetic_worker_step_context key bound zero) (tRel 4) (literal_nat_type key))

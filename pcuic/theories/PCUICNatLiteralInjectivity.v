@@ -33,8 +33,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
  (heads : DeclarativeNeutralInjectivity Σ).
 
 Lemma literal_views_convert Γ ind left right T :
- convSpec0 typing Σ Γ (tNat ind left) (tNat ind right) T ->
- convSpec0 typing Σ Γ (nat_literal_view ind left) (nat_literal_view ind right) T.
+ Σ ⨾ Γ ⊢ tNat ind left ≡ tNat ind right : T ->
+ Σ ⨾ Γ ⊢ nat_literal_view ind left ≡ nat_literal_view ind right : T.
 Proof.
  intro converted. destruct (conv_typing wfΣ _ _ _ _ converted) as [hl hr].
  eapply conv_Trans; [exact (typing_closed_context hl)| |].
@@ -47,9 +47,9 @@ Qed.
 Lemma literal_numerals_injective Γ key md (view : literal_nat_rule_view key md)
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)) :
  forall n m T,
- convSpec0 typing Σ Γ
-  (tNat (mkInd key 0) (NatLit.of_N (N.of_nat n)))
-  (tNat (mkInd key 0) (NatLit.of_N (N.of_nat m))) T -> n = m.
+ Σ ⨾ Γ ⊢
+  tNat (mkInd key 0) (NatLit.of_N (N.of_nat n)) ≡
+  tNat (mkInd key 0) (NatLit.of_N (N.of_nat m)) : T -> n = m.
 Proof.
  pose proof (literal_rule_declared_zero _ _ view found) as zero.
  pose proof (literal_rule_declared_next _ _ view found) as next.
@@ -87,7 +87,7 @@ Proof.
 Qed.
 
 Theorem literal_conversion_injective Γ ind left right T :
- convSpec0 typing Σ Γ (tNat ind left) (tNat ind right) T -> left = right.
+ Σ ⨾ Γ ⊢ tNat ind left ≡ tNat ind right : T -> left = right.
 Proof.
  intro converted. pose proof (conv_typing wfΣ _ _ _ _ converted).1 as typed.
  destruct (literal_typed_metadata _ _ _ _ typed) as [md [[view found] member]].
@@ -99,7 +99,7 @@ Proof.
  now apply N2Nat.inj in same.
 Qed.
 Lemma literal_not_a_sort Γ ind value s :
- typing Σ Γ (tNat ind value) (tSort s) -> False.
+ Σ ⨾ Γ ⊢ tNat ind value : tSort s -> False.
 Proof.
  intro typed.
  destruct (literal_typed_metadata _ _ _ _ typed) as [md [[view found] member]].
@@ -112,7 +112,7 @@ Proof.
  discriminate impossible.
 Qed.
 Lemma literal_not_a_product Γ ind value na sa sb domain codomain :
- typing Σ Γ (tNat ind value) (tProd na sa sb domain codomain) -> False.
+ Σ ⨾ Γ ⊢ tNat ind value : tProd na sa sb domain codomain -> False.
 Proof.
  intro typed.
  destruct (literal_typed_metadata _ _ _ _ typed) as [md [[view found] member]].

@@ -37,7 +37,7 @@ Inductive subs {cf:checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ 
 | emptys : subs Σ Γ [] []
 (* A declaration records the sort of its type, which the substitution moves
      through unchanged, so each constructor carries it. *)
-| cons_ass Δ s na sT t T : subs Σ Γ s Δ -> Σ ;;; Γ |- t : subst0 s T ->
+| cons_ass Δ s na sT t T : subs Σ Γ s Δ -> Σ ⨾ Γ ⊢ t : subst0 s T ->
     subs Σ Γ (t :: s) (Δ ,, vass na sT T).
 
 (** Well-typed substitution into a context with let-ins *)
@@ -45,11 +45,11 @@ Inductive subs {cf:checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ 
 Inductive subslet {cf:checker_flags} {gc : GuardChecker} Σ (Γ : context) : list term -> context -> Type :=
 | emptyslet : subslet Σ Γ [] []
 | cons_let_ass Δ s na sT t T : subslet Σ Γ s Δ ->
-              Σ ;;; Γ |- t : subst0 s T ->
+              Σ ⨾ Γ ⊢ t : subst0 s T ->
              subslet Σ Γ (t :: s) (Δ ,, vass na sT T)
 | cons_let_def Δ s na sT t T :
     subslet Σ Γ s Δ ->
-    Σ ;;; Γ |- subst0 s t : subst0 s T ->
+    Σ ⨾ Γ ⊢ subst0 s t : subst0 s T ->
     subslet Σ Γ (subst0 s t :: s) (Δ ,, vdef na sT t T).
 
 Derive Signature for subslet.
@@ -57,7 +57,7 @@ Derive Signature for subslet.
 
 Lemma subslet_def {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ Δ s na sT t T t'} :
   subslet Σ Γ s Δ ->
-  Σ;;; Γ |- subst0 s t : subst0 s T ->
+  Σ⨾ Γ ⊢ subst0 s t : subst0 s T ->
   t' = subst0 s t ->
   subslet Σ Γ (t' :: s) (Δ ,, vdef na sT t T).
 Proof.
@@ -65,7 +65,7 @@ Proof.
 Qed.
 
 Lemma subslet_ass_tip {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ na sT t T} :
-  Σ;;; Γ |- t : T ->
+  Σ⨾ Γ ⊢ t : T ->
   subslet Σ Γ [t] [vass na sT T].
 Proof.
   intros; repeat constructor.
@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Lemma subslet_def_tip {cf} {gc : GuardChecker} {Σ : global_env_ext} {Γ na sT t T} :
-  Σ;;; Γ |- t : T ->
+  Σ⨾ Γ ⊢ t : T ->
   subslet Σ Γ [t] [vdef na sT t T].
 Proof.
   intros; apply subslet_def; try constructor.
@@ -87,7 +87,7 @@ Lemma subslet_nth_error {cf:checker_flags} {gc : GuardChecker} {Σ Γ s Δ decl 
   nth_error Δ n = Some decl ->
   ∑ t, nth_error s n = Some t ×
   let ty := subst0 (skipn (S n) s) (decl_type decl) in
-  Σ ;;; Γ |- t : ty ×
+  Σ ⨾ Γ ⊢ t : ty ×
   match decl_body decl return Type with
   | Some t' =>
     let b := subst0 (skipn (S n) s) t' in
@@ -396,7 +396,7 @@ Qed.
 Lemma usubst_well_subst {cf:checker_flags} {gc : GuardChecker} {Σ} {Γ σ Δ} :
   usubst Γ σ Δ ->
   (forall x decl, nth_error Γ x = Some decl ->
-    Σ ;;; Δ |- σ x : (decl.(decl_type)).[↑^(S x) ∘s σ]) ->
+    Σ ⨾ Δ ⊢ σ x : (decl.(decl_type)).[↑^(S x) ∘s σ]) ->
   well_subst Σ Γ σ Δ.
 Proof.
   intros us hty. split; eauto.

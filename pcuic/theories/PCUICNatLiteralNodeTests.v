@@ -29,7 +29,7 @@ Example compact_literal_lift_identity n k : lift n k node_term = node_term.
 Proof. reflexivity. Qed.
 Example compact_literal_substitution_identity s k : subst s k node_term = node_term.
 Proof. reflexivity. Qed.
-Example compact_literal_universe_substitution_identity u : subst_instance u node_term = node_term.
+Example compact_literal_universe_substitution_identity u : node_term@[u] = node_term.
 Proof. reflexivity. Qed.
 Example compact_literal_keeps_named_dependency : no_ind_occ nr_nat node_term = false.
 Proof. vm_compute. reflexivity. Qed.
@@ -44,14 +44,14 @@ Example compact_literal_families_distinguished :
           (tNat (mkInd nr_bool 0) (NatLit.of_N 1)) = false.
 Proof. vm_compute. reflexivity. Qed.
 Example compact_literal_large_node_typing {cf : checker_flags} {gc : GuardChecker} :
- typing (nr_after_nat,Monomorphic_ctx) [] node_term nr_Nat.
+ (nr_after_nat,Monomorphic_ctx) ⨾ [] ⊢ node_term : nr_Nat.
 Proof.
  eapply (@type_Nat cf gc (nr_after_nat,Monomorphic_ctx) [] nr_nat node_large
    nr_nat_decl (literal_nat_rule_view_of_block _ _ node_nat_view));[constructor|reflexivity].
 Qed.
 
 Definition compact_literal_derivation {cf : checker_flags} {gc : GuardChecker} value :
- typing (nr_after_nat,Monomorphic_ctx) [] (tNat (mkInd nr_nat 0) value) nr_Nat.
+ (nr_after_nat,Monomorphic_ctx) ⨾ [] ⊢ tNat (mkInd nr_nat 0) value : nr_Nat.
 Proof.
  eapply (@type_Nat cf gc (nr_after_nat,Monomorphic_ctx) [] nr_nat value
    nr_nat_decl (literal_nat_rule_view_of_block _ _ node_nat_view));[constructor|reflexivity].
@@ -81,8 +81,8 @@ Example strict_registration_remains_singleton :
  PCUICLiteralRegistration.shapeb LiteralNat nr_nat node_extended_decl = false.
 Proof. reflexivity. Qed.
 Example compact_literal_with_unrelated_trailing_member {cf : checker_flags} {gc : GuardChecker} :
- typing (add_global_decl nr_before (nr_nat,InductiveDecl node_extended_decl),Monomorphic_ctx)
-  [] (tNat (mkInd nr_nat 0) (NatLit.of_N 7)) nr_Nat.
+ (add_global_decl nr_before (nr_nat,InductiveDecl node_extended_decl),Monomorphic_ctx) ⨾
+  [] ⊢ tNat (mkInd nr_nat 0) (NatLit.of_N 7) : nr_Nat.
 Proof.
  eapply (@type_Nat cf gc _ [] nr_nat _ node_extended_decl node_extended_view);
  [constructor|reflexivity].

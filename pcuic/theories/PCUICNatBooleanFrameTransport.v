@@ -19,7 +19,7 @@ Lemma arithmetic_frame_boolean_arguments Γ key boolean negate positive negative
  wf_local Σ (arithmetic_boolean_frame_context key boolean negate positive negative) ->
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
    (arithmetic_boolean_frame_context key boolean negate positive negative) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  conv_subslet (Σ := Σ) Γ [no;yes;map_no;map_yes;b;P]
    [no;yes;map_no;map_yes;arithmetic_boolean boolean bit;P]
    (arithmetic_boolean_frame_context key boolean negate positive negative).
@@ -112,15 +112,15 @@ Context {cf : checker_flags} {gc : GuardChecker}
 Theorem arithmetic_frame_converted_boundary Γ key boolean negate positive negative
  body bit P b map_yes map_no yes no rhs :
  wf_local Σ Γ ->
- typing Σ (arithmetic_boolean_frame_context key boolean negate positive negative)
-   body (literal_nat_type key) ->
+ Σ ⨾ arithmetic_boolean_frame_context key boolean negate positive negative ⊢
+   body : literal_nat_type key ->
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
    (arithmetic_boolean_frame_context key boolean negate positive negative) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
- convSpec0 typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
-   (arithmetic_boolean_boundary_body boolean bit body) rhs (literal_nat_type key) ->
- convSpec0 typing Σ Γ (subst0 [no;yes;map_no;map_yes;b;P] body)
-   (subst0 [no;yes;map_no;map_yes;P] rhs) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
+ Σ ⨾ arithmetic_boolean_boundary_context key boolean negate positive negative bit ⊢
+   arithmetic_boolean_boundary_body boolean bit body ≡ rhs : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ subst0 [no;yes;map_no;map_yes;b;P] body ≡
+   subst0 [no;yes;map_no;map_yes;P] rhs : literal_nat_type key.
 Proof.
  intros local typed arguments comparison equation.
  pose proof (arithmetic_frame_boolean_arguments wfΣ _ _ _ _ _ _ _ _ _ _ _ _ _

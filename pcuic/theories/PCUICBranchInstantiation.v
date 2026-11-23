@@ -183,7 +183,7 @@ Proof using Type.
 Qed.
 
 Lemma inversion_tConstruct_decl {Γ ind k ui args T} :
-  Σ ;;; Γ |- tConstruct ind k ui args : T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k ui args : T ->
   ∑ mdecl idecl cdecl, declared_constructor Σ (ind, k) mdecl idecl cdecl
     × consistent_instance_ext Σ mdecl.(ind_universes) ui.
 Proof using wfΣ gc.
@@ -197,7 +197,7 @@ Qed.
     declaration it names is the one declaredness already fixes. *)
 Lemma constructor_instance_consistent {Γ ind k ui args T md' id' cd'} :
   declared_constructor Σ (ind, k) md' id' cd' ->
-  Σ ;;; Γ |- tConstruct ind k ui args : T ->
+  Σ ⨾ Γ ⊢ tConstruct ind k ui args : T ->
   consistent_instance_ext Σ md'.(ind_universes) ui.
 Proof using wfΣ gc.
   intros hd h.
@@ -213,16 +213,16 @@ Lemma iota_rel_conv_boundary {Γ ci md id cd k u args p ps brs br indices} :
   let ptm := case_motive predctx p in
   declared_inductive Σ ci.(ci_ind) md id ->
   cmp_universe_instance (eq_universe Σ ) u p.(puinst) ->
-  Σ ;;; Γ |- tConstruct ci.(ci_ind) k u args :
+  Σ ⨾ Γ ⊢ tConstruct ci.(ci_ind) k u args :
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   nth_error id.(ind_ctors) k = Some cd ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ci.(ci_ind) md cd p.(puinst))) ->
   cstr_node_type ci.(ci_ind) md cd p.(puinst) args =
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
-  Σ ;;; Γ |- case_type predctx p indices (tConstruct ci.(ci_ind) k u args) : tSort ps ->
+  Σ ⨾ Γ ⊢ case_type predctx p indices (tConstruct ci.(ci_ind) k u args) : tSort ps ->
   nth_error brs k = Some br ->
   conv_boundary (Σ := Σ) Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
     (iota_red ci.(ci_npar) p args br)

@@ -146,7 +146,7 @@ Proof.
 Qed.
 
 Lemma nested_map_names_instance f t u :
- nested_map_names f (subst_instance u t) = subst_instance u (nested_map_names f t).
+ nested_map_names f t@[u] = (nested_map_names f t)@[u].
 Proof.
  induction t using term_forall_list_ind; cbn in *;
  autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch, map_decl_su, map_decl in *;
@@ -220,8 +220,8 @@ Proof.
 Qed.
 
 Lemma nested_map_names_instance_context f u Γ :
- map_context (nested_map_names f) (subst_instance u Γ) =
- subst_instance u (map_context (nested_map_names f) Γ).
+ map_context (nested_map_names f) Γ@[u] =
+ (map_context (nested_map_names f) Γ)@[u].
 Proof.
  change (map (map_decl (nested_map_names f))
  (map (map_decl_su (fun s : Sort.t => subst_instance u s) (fun t : term => subst_instance u t)) Γ) =

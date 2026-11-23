@@ -25,7 +25,7 @@ Lemma conv_boundary_Prim Γ p p' prim_ty cdecl :
   primitive_invariants (prim_val_tag p) cdecl ->
   primitive_typing_hyps typing Σ Γ p ->
   primitive_typing_hyps typing Σ Γ p' ->
-  conv_prims (fun Δ t u A => convSpec0 typing Σ Δ  t u A × conv_boundary (Σ := Σ) Δ t u A)
+  conv_prims (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A × conv_boundary (Σ := Σ) Δ t u A)
     (eq_universe Σ ) Γ p p' ->
   conv_boundary (Σ := Σ) Γ (tPrim p) (tPrim p') (prim_type p prim_ty).
 Proof.
@@ -77,8 +77,8 @@ Qed.
 
 (** A code of a sort is a code of any sort equal to it. *)
 Lemma conv_boundary_sort_retype {Γ X a b} :
-  Σ ;;; Γ |- X : tSort a -> wf_sort Σ b -> eq_sort Σ  a b ->
-  Σ ;;; Γ |- X : tSort b.
+  Σ ⨾ Γ ⊢ X : tSort a -> wf_sort Σ b -> eq_sort Σ  a b ->
+  Σ ⨾ Γ ⊢ X : tSort b.
 Proof.
   intros h wb e.
   pose proof (wfΓ := typing_wf_local h).
@@ -89,13 +89,13 @@ Proof.
 Qed.
 
 Lemma conv_boundary_Raise {Γ t u A s s'} :
-  conv_boundary (Σ := Σ) Γ t u A -> Σ ;;; Γ |- A : tSort s -> wf_sort Σ s' ->
+  conv_boundary (Σ := Σ) Γ t u A -> Σ ⨾ Γ ⊢ A : tSort s -> wf_sort Σ s' ->
   leq_sort (global_ext_constraints Σ) s s' ->
   conv_boundary (Σ := Σ) Γ t u (tUp s s' A).
 Proof. intros [ht hu] hA ws l. split; eapply type_Raise; eassumption. Qed.
 
 Lemma conv_boundary_Lower {Γ t u A s s'} :
-  conv_boundary (Σ := Σ) Γ t u (tUp s s' A) -> Σ ;;; Γ |- A : tSort s -> wf_sort Σ s' ->
+  conv_boundary (Σ := Σ) Γ t u (tUp s s' A) -> Σ ⨾ Γ ⊢ A : tSort s -> wf_sort Σ s' ->
   leq_sort (global_ext_constraints Σ) s s' ->
   conv_boundary (Σ := Σ) Γ t u A.
 Proof. intros [ht hu] hA ws l. split; eapply type_Lower; eassumption. Qed.
@@ -115,7 +115,7 @@ Proof.
 Qed.
 
 Lemma conv_boundary_up_refl {Γ A s s'} :
-  Σ ;;; Γ |- A : tSort s -> wf_sort Σ s' -> eq_sort Σ  s s' ->
+  Σ ⨾ Γ ⊢ A : tSort s -> wf_sort Σ s' -> eq_sort Σ  s s' ->
   conv_boundary (Σ := Σ) Γ (tUp s s' A) A (tSort s').
 Proof.
   intros hA ws' e. split.
@@ -124,7 +124,7 @@ Proof.
 Qed.
 
 Lemma conv_boundary_up_up {Γ A s s' s''} :
-  Σ ;;; Γ |- A : tSort s -> wf_sort Σ s' -> wf_sort Σ s'' ->
+  Σ ⨾ Γ ⊢ A : tSort s -> wf_sort Σ s' -> wf_sort Σ s'' ->
   leq_sort (global_ext_constraints Σ) s s' -> leq_sort (global_ext_constraints Σ) s' s'' ->
   conv_boundary (Σ := Σ) Γ (tUp s' s'' (tUp s s' A)) (tUp s s'' A) (tSort s'').
 Proof.
@@ -135,7 +135,7 @@ Qed.
 
 Lemma conv_boundary_up_Prod {Γ na A B sA sB s'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
   wf_sort Σ s' ->
   leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s' ->
   conv_boundary (Σ := Σ) Γ (tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B))
@@ -161,8 +161,8 @@ Qed.
 
 Lemma conv_boundary_up_dom {Γ na A B s1 s1' s2} :
   lift_typing typing Σ Γ (j_vass_s na A s1) ->
-  Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
-  Σ ;;; Γ ,, vass na s1' (tUp s1 s1' A) |- B : tSort s2 ->
+  Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
+  Σ ⨾ Γ ,, vass na s1' (tUp s1 s1' A) ⊢ B : tSort s2 ->
   wf_sort Σ s1' -> wf_sort Σ (Sort.sort_of_product s1' s2) ->
   leq_sort (global_ext_constraints Σ) s1 s1' ->
   conv_boundary (Σ := Σ) Γ (tProd na s1' s2 (tUp s1 s1' A) B)

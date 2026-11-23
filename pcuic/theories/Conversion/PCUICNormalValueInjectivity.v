@@ -66,8 +66,8 @@ Context (injective : DeepTypeCtorInjStatement Σ) (hNorm : DeepNormalizationIn �
     a chain.  The conversion derivation is unrestricted, including
     transitivity, symmetry, and changes of type. *)
 Lemma converted_types_chain {Γ t u T A B} :
-  convSpec0 typing Σ Γ  t u T ->
-  typing Σ Γ t A -> typing Σ Γ u B -> Chain Σ Γ A B.
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> Chain Σ Γ A B.
 Proof.
   intros converted left right.
   destruct (conv_typing wfΣ _  _ _ _ converted) as [leftAtT rightAtT].
@@ -81,9 +81,9 @@ Qed.
     product with a lifted codomain both type a function (TO_REVIEW 1.12,
     note 18). *)
 Lemma converted_types_agree {Γ t u T A B s} :
-  convSpec0 typing Σ Γ  t u T ->
-  typing Σ Γ t A -> typing Σ Γ u B ->
-  typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   whnf Σ Γ A -> whnf Σ Γ B ->
   lagree (Σ := Σ) Γ A B.
 Proof.
@@ -94,9 +94,9 @@ Qed.
 
 (** Lift-free non-product endpoint types keep constructor agreement. *)
 Lemma converted_core_types_agree {Γ t u T A B s s'} :
-  convSpec0 typing Σ Γ  t u T ->
-  typing Σ Γ t A -> typing Σ Γ u B ->
-  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   whnf Σ Γ A -> whnf Σ Γ B ->
   is_prod A = false -> lift_core A = A -> lift_core B = B ->
   deep_type_ctor_agree Σ Γ  A B.
@@ -160,7 +160,7 @@ Qed.
 
 Lemma positive_type_not_product {Γ t A na sa sb X Y} :
   declarative_positive_type Σ Γ A ->
-  typing Σ Γ t A -> typing Σ Γ t (tProd na sa sb X Y) -> False.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : tProd na sa sb X Y -> False.
 Proof.
   intros positive atPositive atProduct.
   destruct (annotated_typing_boundary atProduct) as [r sortedProduct].
@@ -176,7 +176,7 @@ Qed.
 Lemma positive_type_not_eta_record {Γ t A i u args md id} :
   declarative_positive_type Σ Γ A ->
   declared_inductive Σ i md id -> eta_record id = true ->
-  typing Σ Γ t A -> typing Σ Γ t (tInd i u args) -> False.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : tInd i u args -> False.
 Proof.
   intros positive declared eta atPositive atRecord.
   destruct (annotated_typing_boundary atPositive) as [s sortedPositive].
@@ -199,7 +199,7 @@ Proof.
 Qed.
 
 Lemma positive_type_relevant {Γ A s} :
-  declarative_positive_type Σ Γ A -> typing Σ Γ A (tSort s) ->
+  declarative_positive_type Σ Γ A -> Σ ⨾ Γ ⊢ A : tSort s ->
   is_relevant typing Σ Γ A.
 Proof.
   intros positive sorted.
@@ -223,7 +223,7 @@ Qed.
 Lemma positive_type_not_irrelevant (normalizes : DeepNormalizationIn Σ)
     {Γ t A B} :
   declarative_positive_type Σ Γ A ->
-  typing Σ Γ t A -> typing Σ Γ t B ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B ->
   is_irrelevant typing Σ Γ B -> False.
 Proof.
   intros positive atPositive atIrrelevant irrelevant.
@@ -248,7 +248,7 @@ Qed.
     from its non-record declaration and uniqueness of the scrutinee's type. *)
 Lemma nonrecord_term_not_projection_scrutinee {Γ c i u args md id p v pars s T} :
   declared_inductive Σ i md id -> eta_record id = false ->
-  typing Σ Γ c (tInd i u args) -> typing Σ Γ (tProj p v pars s c) T -> False.
+  Σ ⨾ Γ ⊢ c : tInd i u args -> Σ ⨾ Γ ⊢ tProj p v pars s c : T -> False.
 Proof.
   intros declared nonrecord typed projected.
   destruct (annotated_projection_inversion projected)
@@ -276,9 +276,9 @@ Qed.
 Lemma converted_nonrecord_term_not_projection_scrutinee
     {Γ c c' i u args md id p v pars s T U} :
   declared_inductive Σ i md id -> eta_record id = false ->
-  typing Σ Γ c (tInd i u args) ->
-  convSpec0 typing Σ Γ  c c' U ->
-  typing Σ Γ (tProj p v pars s c') T -> False.
+  Σ ⨾ Γ ⊢ c : tInd i u args ->
+  Σ ⨾ Γ ⊢ c ≡ c' : U ->
+  Σ ⨾ Γ ⊢ tProj p v pars s c' : T -> False.
 Proof.
   intros declared nonrecord typed converted projected.
   pose proof (conversion_retype wfΣ converted typed) as atInductive.
@@ -290,7 +290,7 @@ Qed.
     the coinductive type by conversion. *)
 Lemma cofinite_term_not_case_scrutinee {Γ c i u args md id ci p brs T} :
   declared_inductive Σ i md id -> md.(ind_finite) = CoFinite ->
-  typing Σ Γ c (tInd i u args) -> typing Σ Γ (tCase ci p c brs) T -> False.
+  Σ ⨾ Γ ⊢ c : tInd i u args -> Σ ⨾ Γ ⊢ tCase ci p c brs : T -> False.
 Proof.
   intros declared cofinite typed eliminated.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts eliminated)
@@ -318,9 +318,9 @@ Qed.
 Lemma converted_cofinite_term_not_case_scrutinee
     {Γ c c' i u args md id ci p brs T U} :
   declared_inductive Σ i md id -> md.(ind_finite) = CoFinite ->
-  typing Σ Γ c (tInd i u args) ->
-  convSpec0 typing Σ Γ  c c' U ->
-  typing Σ Γ (tCase ci p c' brs) T -> False.
+  Σ ⨾ Γ ⊢ c : tInd i u args ->
+  Σ ⨾ Γ ⊢ c ≡ c' : U ->
+  Σ ⨾ Γ ⊢ tCase ci p c' brs : T -> False.
 Proof.
   intros declared cofinite typed converted eliminated.
   pose proof (conversion_retype wfΣ converted typed) as atInductive.
@@ -331,10 +331,10 @@ Qed.
 (** Preserve the declaration and the typing at the constructor's own type
     when stripping trailing changes of type. *)
 Lemma constructor_principal_type {Γ i k u args T} :
-  typing Σ Γ (tConstruct i k u args) T ->
+  Σ ⨾ Γ ⊢ tConstruct i k u args : T ->
   ∑ md id cd,
     declared_constructor Σ (i, k) md id cd ×
-    typing Σ Γ (tConstruct i k u args) (cstr_node_type i md cd u args) ×
+    Σ ⨾ Γ ⊢ tConstruct i k u args : cstr_node_type i md cd u args ×
     Chain Σ Γ (cstr_node_type i md cd u args) T.
 Proof.
   intro typed.
@@ -351,14 +351,14 @@ Definition constructor_result_arguments i md cd u args :=
     cstr_node_indices i md cd u args.
 
 Theorem converted_constructor_results {Γ i i' k k' u u' args args' T} :
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i' k' u' args') T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i' k' u' args' : T ->
   ∑ md id cd cd',
     (i = i') ×
     declared_constructor Σ (i, k) md id cd ×
     declared_constructor Σ (i', k') md id cd' ×
     ((cmp_universe_instance (eq_universe Σ ) u u' ×
-      conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
+      conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A)
         Γ (constructor_result_arguments i md cd u args)
         (constructor_result_arguments i' md cd' u' args')
         (List.rev (ind_telescope md id u))) +
@@ -414,8 +414,8 @@ Proof.
 Qed.
 
 Corollary converted_constructor_inductives {Γ i i' k k' u u' args args' T} :
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i' k' u' args') T -> i = i'.
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i' k' u' args' : T -> i = i'.
 Proof.
   intro converted.
   destruct (converted_constructor_results converted)
@@ -424,8 +424,8 @@ Proof.
 Qed.
 
 Corollary converted_constructor_instances {Γ i i' k k' u u' args args' T} :
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i' k' u' args') T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i' k' u' args' : T ->
   cmp_universe_instance (eq_universe Σ ) u u' +
   (∑ md id v, declared_inductive Σ i md id × (ind_var i md id = Some v) ×
      cmp_universe_instance_variance (eq_universe Σ) v u u').
@@ -443,7 +443,7 @@ Qed.
     remains true when its applications and assigned type use conversions. *)
 Theorem cofix_inductive_type_cofinite {Γ defs idx spine i u args md id} :
   declared_inductive Σ i md id ->
-  typing Σ Γ (mkApps (tCoFix defs idx) spine) (tInd i u args) ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) spine : tInd i u args ->
   md.(ind_finite) = CoFinite.
 Proof.
   intros declared typed.
@@ -476,9 +476,9 @@ Qed.
 Corollary converted_cofix_not_case_scrutinee
     {Γ defs idx spine c i u args md id ci p brs T U} :
   declared_inductive Σ i md id ->
-  typing Σ Γ (mkApps (tCoFix defs idx) spine) (tInd i u args) ->
-  convSpec0 typing Σ Γ  (mkApps (tCoFix defs idx) spine) c U ->
-  typing Σ Γ (tCase ci p c brs) T -> False.
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) spine : tInd i u args ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) spine ≡ c : U ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T -> False.
 Proof.
   intros declared typed converted eliminated.
   exact (converted_cofinite_term_not_case_scrutinee declared
@@ -488,9 +488,9 @@ Qed.
 Corollary converted_nonrecord_cofix_not_projection_scrutinee
     {Γ defs idx spine c i u args md id p v pars s T U} :
   declared_inductive Σ i md id -> eta_record id = false ->
-  typing Σ Γ (mkApps (tCoFix defs idx) spine) (tInd i u args) ->
-  convSpec0 typing Σ Γ  (mkApps (tCoFix defs idx) spine) c U ->
-  typing Σ Γ (tProj p v pars s c) T -> False.
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) spine : tInd i u args ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) spine ≡ c : U ->
+  Σ ⨾ Γ ⊢ tProj p v pars s c : T -> False.
 Proof.
   intros declared nonrecord typed converted projected.
   exact (converted_nonrecord_term_not_projection_scrutinee
@@ -500,8 +500,8 @@ Qed.
 Theorem converted_constructor_cofix_cofinite
     {Γ i k u args defs idx spine T md id cd} :
   declared_constructor Σ (i, k) md id cd ->
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (mkApps (tCoFix defs idx) spine) T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ mkApps (tCoFix defs idx) spine : T ->
   md.(ind_finite) = CoFinite.
 Proof.
   intros declared converted.
@@ -523,8 +523,8 @@ Corollary finite_constructor_not_cofix
     {Γ i k u args defs idx spine T md id cd} :
   declared_constructor Σ (i, k) md id cd ->
   isCoFinite md.(ind_finite) = false ->
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (mkApps (tCoFix defs idx) spine) T -> False.
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ mkApps (tCoFix defs idx) spine : T -> False.
 Proof.
   intros declared finite converted.
   rw (converted_constructor_cofix_cofinite declared converted) in finite.
@@ -537,10 +537,10 @@ Lemma constructor_case_iota {Γ ci p k u args brs br md id T} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_relevance) = Relevant -> nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
-  convSpec0 typing Σ Γ
-    (tCase ci p (tConstruct ci.(ci_ind) k u args) brs)
-    (iota_red ci.(ci_npar) p args br) T.
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
+  Σ ⨾ Γ ⊢
+    tCase ci p (tConstruct ci.(ci_ind) k u args) brs ≡
+    iota_red ci.(ci_npar) p args br : T.
 Proof.
   intros declared relevant selected arity typed.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts typed)
@@ -560,11 +560,11 @@ Theorem converted_constructor_case_results
   nth_error brs k = Some br -> nth_error brs k' = Some br' ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
   #|args'| = (ci.(ci_npar) + context_assumptions br'.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
-  convSpec0 typing Σ Γ
-    (iota_red ci.(ci_npar) p args br) (iota_red ci.(ci_npar) p args' br') T.
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k' u' args' : U ->
+  Σ ⨾ Γ ⊢
+    iota_red ci.(ci_npar) p args br ≡ iota_red ci.(ci_npar) p args' br' : T.
 Proof.
   intros declared relevant selected selected' arity arity' typed converted.
   assert (matches : convSpec0 typing Σ Γ
@@ -589,13 +589,13 @@ Corollary constructor_eliminator_field_conversion
   nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
   #|args'| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k u' args') U ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k u' args' : U ->
   assumption_context br.(bcontext) -> br.(bbody) = tRel n ->
   nth_error (List.rev (List.skipn ci.(ci_npar) args)) n = Some field ->
   nth_error (List.rev (List.skipn ci.(ci_npar) args')) n = Some field' ->
-  convSpec0 typing Σ Γ  field field' T.
+  Σ ⨾ Γ ⊢ field ≡ field' : T.
 Proof.
   intros declared relevant selected arity arity' typed converted assumptions body fieldAt fieldAt'.
   pose proof (converted_constructor_case_results declared relevant selected selected
@@ -614,9 +614,9 @@ Theorem constructor_eliminator_sort_product_no_confusion
   nth_error brs k = Some br -> nth_error brs k' = Some br' ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
   #|args'| = (ci.(ci_npar) + context_assumptions br'.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) (tSort R) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ci.(ci_ind) k u args) (tConstruct ci.(ci_ind) k' u' args') U ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : tSort R ->
+  Σ ⨾ Γ ⊢
+    tConstruct ci.(ci_ind) k u args ≡ tConstruct ci.(ci_ind) k' u' args' : U ->
   assumption_context br.(bcontext) -> assumption_context br'.(bcontext) ->
   br.(bbody) = lift0 (context_assumptions br.(bcontext)) (tSort Q) ->
   br'.(bbody) = lift0 (context_assumptions br'.(bcontext)) (tProd na sa sb A B) ->
@@ -645,8 +645,8 @@ Theorem constructor_eliminator_neutral_no_confusion
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
   nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) (tSort R) ->
-  convSpec0 typing Σ Γ  (tConstruct ci.(ci_ind) k u args) neutral U ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : tSort R ->
+  Σ ⨾ Γ ⊢ tConstruct ci.(ci_ind) k u args ≡ neutral : U ->
   whne Σ Γ neutral -> assumption_context br.(bcontext) ->
   br.(bbody) = lift0 (context_assumptions br.(bcontext)) (tSort Q) ->
   False.

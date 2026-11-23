@@ -63,7 +63,7 @@ Lemma erase_context_length Γ : #|erase_context Γ| = #|Γ|.
 Proof. unfold erase_context, erase_context_with, map_context_su. now rw length_map. Qed.
 
 Lemma erase_context_subst_instance u Γ :
-  erase_context (subst_instance u Γ) = subst_instance u (erase_context Γ).
+  erase_context Γ@[u] = (erase_context Γ)@[u].
 Proof.
   unfold erase_context in *.
   induction Γ as [|[na b ty s] Γ IH]; [reflexivity|].

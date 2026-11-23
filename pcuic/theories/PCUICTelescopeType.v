@@ -64,8 +64,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** ** One declaration *)
 Lemma type_mkProd_or_LetIn {Γ d B sB} :
   on_local_decl (lift_typing typing Σ) Γ d ->
-  typing Σ (Γ ,, d) B (tSort sB) ->
-  typing Σ Γ (mkProd_or_LetIn d sB B) (tSort (sort_of_prod_or_LetIn d sB)).
+  Σ ⨾ Γ ,, d ⊢ B : tSort sB ->
+  Σ ⨾ Γ ⊢ mkProd_or_LetIn d sB B : tSort (sort_of_prod_or_LetIn d sB).
 Proof.
   intros hd hB. destruct d as [na [b|] ty ds]; cbn in hd |- *.
   - (* a let: substituting into a sort changes nothing *)
@@ -78,8 +78,8 @@ Qed.
 Lemma type_it_mkProd_or_LetIn (Δ : context) :
   forall Γ B sB,
     wf_local Σ (Γ ,,, Δ) ->
-    typing Σ (Γ ,,, Δ) B (tSort sB) ->
-    typing Σ Γ (it_mkProd_or_LetIn Δ sB B) (tSort (it_sort_of_prod Δ sB)).
+    Σ ⨾ Γ ,,, Δ ⊢ B : tSort sB ->
+    Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ sB B : tSort (it_sort_of_prod Δ sB).
 Proof.
   induction Δ as [|d Δ ih]; intros Γ B sB hw hB.
   - exact hB.
@@ -129,8 +129,8 @@ Definition ind_arity_sort (params indices : context) (s : Sort.t) : Sort.t :=
 
 Lemma type_ind_arity {params indices s} :
   wf_local Σ (params ,,, indices) -> wf_sort Σ s ->
-  typing Σ [] (ind_arity params indices s)
-    (tSort (ind_arity_sort params indices s)).
+  Σ ⨾ [] ⊢ ind_arity params indices s :
+    tSort (ind_arity_sort params indices s).
 Proof.
   intros hw hs.
   assert (hw0 : wf_local Σ ([] ,,, params ,,, indices)).

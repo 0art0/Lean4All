@@ -36,12 +36,12 @@ Record arithmetic_multiplication_equations Γ addition f := {
 }.
 
 Lemma arithmetic_multiplication_conversion Γ addition f :
- wf_local Σ Γ -> typing Σ Γ addition (arithmetic_binary_type key) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ addition : arithmetic_binary_type key ->
  arithmetic_addition_equations (Σ := Σ) (key := key) Γ addition ->
  arithmetic_multiplication_equations Γ addition f -> forall a b,
- convSpec0 typing Σ Γ
-  (arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.mul a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢
+  arithmetic_call key f (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.mul a b) : literal_nat_type key.
 Proof.
  intros local addition_typed addition_equations [zero step] a [b]. induction b using N.peano_rect.
  - rewrite binary_multiplication_zero. exact (zero a).
@@ -73,7 +73,7 @@ Record arithmetic_open_multiplication_equations addition f := {
 }.
 
 Lemma arithmetic_open_multiplication_instances addition f :
- typing Σ [] addition (arithmetic_binary_type key) -> typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ addition : arithmetic_binary_type key -> Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_open_multiplication_equations addition f ->
  forall Γ, wf_local Σ Γ -> arithmetic_multiplication_equations Γ addition f.
 Proof.

@@ -473,7 +473,7 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
     the comment on [convSpec0_rename] below. *)
 
 Definition rename_typing_pred (Γ : context) (t A : term) : Type :=
-  forall P Δ f, renaming (shiftnP #|Γ| P) Σ Γ Δ f -> Σ ;;; Δ |- rename f t : rename f A.
+  forall P Δ f, renaming (shiftnP #|Γ| P) Σ Γ Δ f -> Σ ⨾ Δ ⊢ rename f t : rename f A.
 
 Definition rename_conv_pred (Γ : context)  (t u A : term) : Type :=
   forall P Δ f, renaming (shiftnP #|Γ| P) Σ Γ Δ f -> is_closed_context Γ ->
@@ -505,7 +505,7 @@ Qed.
     of [lt_conj_map], kept as an abbreviation because the fifteen call sites
     would otherwise all repeat the same implication. *)
 Lemma lt_rename {Γ j P Δ f} :
-  lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type) Γ j ->
+  lift_typing1 (fun Γ' t T => ((Σ ⨾ Γ' ⊢ t : T) × rename_typing_pred Γ' t T)%type) Γ j ->
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
   lift_typing0 (typing Σ Δ) (judgment_map (rename f) j).
 Proof.
@@ -519,7 +519,7 @@ Qed.
     [wf_local_app_renaming] does the renaming. *)
 Lemma wfl_ren {Γ Ξ P Δ f} :
   All_local_env
-    (lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))
+    (lift_typing1 (fun Γ' t T => ((Σ ⨾ Γ' ⊢ t : T) × rename_typing_pred Γ' t T)%type))
     (Γ ,,, Ξ) ->
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
   wf_local Σ (Δ ,,, rename_context f Ξ).
@@ -749,7 +749,7 @@ Qed.
 Lemma case_open_facts_typing {Γ ci p ps mdecl idecl indices brs} :
   is_closed_context Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl indices
     (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
@@ -789,13 +789,13 @@ Lemma conv_branches_rename {Γ p brs brs' typs P Δ f} :
          × on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext))%type) brs ->
   All3 (fun br br' ty =>
         (eq_context_upto_names br.(bcontext) br'.(bcontext)
-         × ((convSpec0 typing Σ (Γ ,,, inst_case_branch_context p br)
-               br.(bbody) br'.(bbody) ty)
+         × ((Σ ⨾ Γ ,,, inst_case_branch_context p br ⊢
+               br.(bbody) ≡ br'.(bbody) : ty)
             × rename_conv_pred (Γ ,,, inst_case_branch_context p br)
                 br.(bbody) br'.(bbody) ty))%type)
        brs brs' typs ->
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
-  conv_branches (fun Γ' t u A => convSpec0 typing Σ Γ'  t u A) Δ
+  conv_branches (fun Γ' t u A => Σ ⨾ Γ' ⊢ t ≡ u : A) Δ
     (rename_predicate f p) (map (rename_branch f) brs) (map (rename_branch f) brs')
     (map2 (fun br ty => rename (shiftn #|br.(bcontext)| f) ty) brs typs).
 Proof.
@@ -836,12 +836,12 @@ Lemma conv_iota_irrel_rename :
     (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     constructor_fields_are_proofs cdecl = true ->
     (* the scrutinee's type is a fully applied NODE, not a spine *)
-    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+    Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     rename_typing_pred Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant (fun (_ : global_env_ext) Δ' t T => ren_conj Δ' t T) Σ Γ
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
     rename_typing_pred (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun _ Δ' => All_local_env (lift_typing1 ren_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => ren_conj Δ' t T)
@@ -849,7 +849,7 @@ Lemma conv_iota_irrel_rename :
     case_branch_typing (fun _ Δ' => All_local_env (lift_typing1 ren_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => ren_conj Δ' t T)
       Σ Γ ci p ps mdecl idecl ptm brs ->
-    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+    Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
     rename_typing_pred Γ (case_type predctx p indices c) (tSort ps) ->
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
@@ -1083,7 +1083,7 @@ Lemma rename_prim_type f p c :
 Proof. destruct p as [? []]; reflexivity. Qed.
 
 Lemma typing_convSpec0_rename :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> rename_typing_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> rename_typing_pred Γ t A)
   × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> rename_conv_pred Γ  t u A).
 Proof.
   apply (typing_convSpec0_ind Σ rename_typing_pred rename_conv_pred).
@@ -2166,8 +2166,8 @@ Qed.
 
 Lemma typing_rename_P {P Γ Δ f t A} :
   renaming (shiftnP #|Γ| P) Σ Γ Δ f ->
-  Σ ;;; Γ |- t : A ->
-  Σ ;;; Δ |- rename f t : rename f A.
+  Σ ⨾ Γ ⊢ t : A ->
+  Σ ⨾ Δ ⊢ rename f t : rename f A.
 Proof.
   intros hf h. exact (fst typing_convSpec0_rename _ _ _ h _ _ _ hf).
 Qed.
@@ -2184,8 +2184,8 @@ Qed.
 Lemma typing_rename {Γ Δ f t A} :
   wf_local Σ Δ ->
   renaming_closed Γ Δ f ->
-  Σ ;;; Γ |- t : A ->
-  Σ ;;; Δ |- rename f t : rename f A.
+  Σ ⨾ Γ ⊢ t : A ->
+  Σ ⨾ Δ ⊢ rename f t : rename f A.
 Proof.
   intros hΔ hf h.
   eapply (typing_rename_P (P := fun _ => false)); [|exact h].

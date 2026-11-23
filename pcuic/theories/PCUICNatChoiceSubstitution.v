@@ -23,9 +23,9 @@ Section Substitution.
 Context {cf : checker_flags} {gc : GuardChecker}
  {Σ : global_env_ext} {key : kername}.
 Lemma arithmetic_choice_substitution Γ a b yes no P Q :
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ yes (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
- typing Σ Γ no (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ yes : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ no : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
  well_subst Σ (arithmetic_choice_context key P Q)
   (arithmetic_choice_subst a b yes no) Γ.
 Proof.
@@ -61,12 +61,12 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {Σ : global_env_ext} (wfΣ : wf Σ) {key md}
  (view : literal_nat_rule_view key md)
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
-Lemma arithmetic_handler_domain Γ A : typing Σ Γ A (tSort Sort.type1) ->
+Lemma arithmetic_handler_domain Γ A : Σ ⨾ Γ ⊢ A : tSort Sort.type1 ->
  lift_typing typing Σ Γ (j_vass_s arithmetic_binder A Sort.type1).
 Proof. intro typed. split;[exact tt|]. exists Sort.type1;split;[exact typed|]. constructor;split;reflexivity. Qed.
 Lemma arithmetic_choice_context_wf P Q :
- typing Σ (arithmetic_two_context key) P (tSort sSProp) ->
- typing Σ (arithmetic_two_context key) Q (tSort sSProp) ->
+ Σ ⨾ arithmetic_two_context key ⊢ P : tSort sSProp ->
+ Σ ⨾ arithmetic_two_context key ⊢ Q : tSort sSProp ->
  wf_local Σ (arithmetic_choice_context key P Q).
 Proof.
  intros positive negative.
@@ -81,9 +81,9 @@ Proof.
  constructor;[exact yes_local|now apply arithmetic_handler_domain].
 Qed.
 Lemma arithmetic_choice_function_sorted P Q :
- typing Σ (arithmetic_two_context key) P (tSort sSProp) ->
- typing Σ (arithmetic_two_context key) Q (tSort sSProp) ->
- typing Σ [] (arithmetic_choice_function_type key P Q) (tSort Sort.type1).
+ Σ ⨾ arithmetic_two_context key ⊢ P : tSort sSProp ->
+ Σ ⨾ arithmetic_two_context key ⊢ Q : tSort sSProp ->
+ Σ ⨾ [] ⊢ arithmetic_choice_function_type key P Q : tSort Sort.type1.
 Proof.
  intros positive negative.
  pose proof (arithmetic_choice_context_wf P Q positive negative) as local.
@@ -117,11 +117,11 @@ Context {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma arithmetic_choice_body_typing key P Q body Γ a b yes no :
- typing Σ (arithmetic_choice_context key P Q) body (literal_nat_type key) ->
+ Σ ⨾ arithmetic_choice_context key P Q ⊢ body : literal_nat_type key ->
  wf_local Σ Γ ->
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ yes (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
- typing Σ Γ no (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ yes : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ no : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
  typing Σ Γ body.[arithmetic_choice_subst a b yes no] (literal_nat_type key).
 Proof.
  intros body_typed local first second positive negative.
@@ -131,11 +131,11 @@ Proof.
  exact result.
 Qed.
 Lemma arithmetic_choice_equation_instance key P Q lhs rhs Γ a b yes no :
- convSpec0 typing Σ (arithmetic_choice_context key P Q) lhs rhs (literal_nat_type key) ->
+ Σ ⨾ arithmetic_choice_context key P Q ⊢ lhs ≡ rhs : literal_nat_type key ->
  wf_local Σ Γ ->
- typing Σ Γ a (literal_nat_type key) -> typing Σ Γ b (literal_nat_type key) ->
- typing Σ Γ yes (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
- typing Σ Γ no (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ yes : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ no : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
  convSpec0 typing Σ Γ lhs.[arithmetic_choice_subst a b yes no]
   rhs.[arithmetic_choice_subst a b yes no] (literal_nat_type key).
 Proof.
@@ -158,16 +158,16 @@ Context {cf : checker_flags} {gc : GuardChecker}
  (view : literal_nat_rule_view key md)
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 Lemma arithmetic_choice_instantiation_congruence P Q body Γ a b yes no a' b' yes' no' :
- typing Σ (arithmetic_two_context key) P (tSort sSProp) ->
- typing Σ (arithmetic_two_context key) Q (tSort sSProp) ->
- typing Σ (arithmetic_choice_context key P Q) body (literal_nat_type key) ->
+ Σ ⨾ arithmetic_two_context key ⊢ P : tSort sSProp ->
+ Σ ⨾ arithmetic_two_context key ⊢ Q : tSort sSProp ->
+ Σ ⨾ arithmetic_choice_context key P Q ⊢ body : literal_nat_type key ->
  wf_local Σ Γ ->
  well_subst Σ (arithmetic_choice_context key P Q) (arithmetic_choice_subst a b yes no) Γ ->
  well_subst Σ (arithmetic_choice_context key P Q) (arithmetic_choice_subst a' b' yes' no') Γ ->
- convSpec0 typing Σ Γ a a' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type key) ->
- convSpec0 typing Σ Γ yes yes' (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
- convSpec0 typing Σ Γ no no' (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ a ≡ a' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ yes ≡ yes' : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
+ Σ ⨾ Γ ⊢ no ≡ no' : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
  convSpec0 typing Σ Γ body.[arithmetic_choice_subst a b yes no]
   body.[arithmetic_choice_subst a' b' yes' no'] (literal_nat_type key).
 Proof.

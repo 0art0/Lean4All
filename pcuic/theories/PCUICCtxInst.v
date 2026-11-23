@@ -269,7 +269,7 @@ Proof using Type.
 Qed.
 
 Lemma ctx_inst_ass {Γ args na s t} (c : ctx_inst (typing Σ) Γ args [vass na s t]) :
-  ∑ i, ((args = [i]) * (typing Σ Γ i t) * (ctx_inst_sub c = [i]))%type.
+  ∑ i, ((args = [i]) * (Σ ⨾ Γ ⊢ i : t) * (ctx_inst_sub c = [i]))%type.
 Proof using Type.
   depelim c; simpl in *.
   depelim c. exists i; constructor; auto.
@@ -406,7 +406,7 @@ Qed.
     reflexivity, which is what a congruence with unchanged arguments wants. *)
 Lemma conv_ctx_inst_refl {Γ args Ξ} :
   ctx_inst (typing Σ) Γ args Ξ ->
-  conv_ctx_inst (fun Δ t w A => convSpec0 typing Σ Δ  t w A) Γ args args Ξ.
+  conv_ctx_inst (fun Δ t w A => Σ ⨾ Δ ⊢ t ≡ w : A) Γ args args Ξ.
 Proof using Type.
   induction 1 as [|na sd t i inst Ξ' hi h ih|na sd b t inst Ξ' h ih];
     [constructor| |].
