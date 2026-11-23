@@ -3390,3 +3390,64 @@ Also published the separate historical timeout inventory at
 classification and an original-proof exporter generator. It explicitly marks
 conditional/incomplete collection and representative-profile limitations.
 The frozen collector and its memory watchdog were not modified or restarted.
+
+## Reuse exact context prefixes and structural views (2026-11-23)
+
+Successful whole-context validation reuse left parity repeatedly checking
+slightly extended prefixes. Native extraction now also shares successful
+`direct_context` sort-list observations for an empty outer context. Every actual
+execution input is part of the key: declarations, universe comparison,
+signature backend, split backend, sort and instance validators, guard and every
+raw context field. Failures/exceptions are not retained. Immutable completed
+signature closures and driver records are shared only by exact construction
+inputs; no functions are compared extensionally. A separate bounded weak cache
+reuses pure `direct_cast_view` results. This does not cache term-inference or
+conversion answers, change a Rocq typing rule, reduce SProp proofs or add a
+mathematical assumption. These realizations remain in the trusted native
+extraction boundary.
+
+Native transformation is limited to the enumerated root functions and rejects
+unsupported argument schemas. Tests cover all inputs, nonempty outer contexts,
+failures/exceptions, weak collection, capacity eviction, hash-bucket dispersion,
+changed namespaces and local-name/eta hygiene. The full existing kernel,
+arithmetic, Unicode and forged-implementation controls are retained.
+
+Original-body measurements on unchanged grouped exports and their canonical
+original dependency views (not dependency-proof replay) were:
+
+| Declaration | Before | After |
+| --- | ---: | ---: |
+| private `Nat.even_add._proof_1_1@0` | >60s | 23.733s |
+| private `Nat.odd_add._proof_1_1@0` | 48.550s | 11.847s |
+| `Std.DTreeMap.Internal.Impl.balance!_eq_balanceₘ@0` | 65.323s | 25.343s |
+| private `balanceL._proof_12@0` | 132.129s | 133.993s |
+| private `balanceL._proof_15@0` | 259.860s | 263.031s |
+
+The two balanceL controls show no meaningful gain. A sampled
+`balanced_doubleL._proof_1_1@0` still exceeded600s and a `link2._proof_40@0`
+exceeded180s; the remaining tree family is not claimed fixed. Bounded per-root
+syntactic-equality sharing did not fix those cases and was not deployed.
+A too-small initial view hash caused collisions; final code uses a bounded hash
+that includes enough node metadata, with a bucket-dispersion regression test.
+
+An ordinary original parity dependency replay independently accepted the even
+helper in26.261s at checked prefix3763, but its600s total diagnostic budget
+expired later at the previously expensive `OfSemiring.mul_helper@0`, before the
+odd helper. It therefore does not establish ACCEPT for that complete export.
+No proof was skipped or replaced. Native body/closure diagnostics used4GiB
+address-space and3GiB RSS limits, an8GiB host reserve, disabled core dumps and
+bounded CPU/wall time. Evidence is under
+`/home/rocq4lean/cslib-parity-tree-20261123`. The existing frozen full-CSLib
+collector and memory watchdog were not modified or restarted.
+
+Final all-plus-test target exited0 with main-suite failures0. Exact-input
+context/pure-view tests, weak collection/capacity/hash-dispersion tests and nine
+native transformation/schema/hygiene tests passed. Existing checked-context,
+invalid-local-type, scalar/worker/Unicode/forgery controls passed, followed by
+429 exact streaming comparisons,71 incremental Lean and119 incremental Rocq
+accepted-raw-replay cases,182 verdict-only cases preserving diagnostics,
+progress and requested output/replay, universe counts13/65/128 and the genuine
+13-family/14-recursor mutual telescope. Initial unit-test-only API mistakes
+(`List.init` qualification and inspecting a hidden functor hash) were repaired
+before this successful complete run. No source typing/completeness assumption
+was added. Validation and original-body receipts are archived beside the report.

@@ -296,6 +296,7 @@ def build_probe(directory, *, probe_source=PROBE, probe_main=MAIN):
         ("Declaration_index_cache", ["declaration_index_cache.ml"]),
         ("Environment_preparation_cache", ["environment_preparation_cache.ml"]),
         ("Context_evidence", ["context_evidence.ml"]),
+        ("Context_prefix", ["context_prefix.ml"]),
         ("Syntax_sharing", ["syntax_sharing.ml"]),
         ("Lean_name_key_cache", ["lean_name_key_cache.ml", "lean_name_key_cache.mli"]),
         ("Numeral_candidate_cache", ["numeral_candidate_cache.ml", "numeral_candidate_cache.mli"]),

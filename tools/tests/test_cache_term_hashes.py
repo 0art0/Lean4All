@@ -91,6 +91,43 @@ let () =
                     self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
                     self.assertEqual(source.read_text(), declaration)
 
+    def test_context_prefix_root_scope_and_eta_hygiene(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-prefix-scope-') as directory:
+            directory = Path(directory)
+            (directory / 'Context_prefix.ml').write_text(
+                'let share a b c d e f g h i compute = compute ()\n')
+            source = directory / 'TemplateDirectDeclarationCheck.ml'
+            source.write_text("""
+module Rocq4all_Context_Reference_0 = struct let n = 3 end
+module Nested = struct let direct_context n = n + 2 end
+let direct_context a b c d e f g h = function
+ | [] -> a + Rocq4all_Context_Reference_0.n
+ | x::_ -> let direct_context n = n + 4 in direct_context x
+let () = assert (direct_context 1 0 0 0 0 0 0 0 [] = 4);
+ assert (direct_context 0 0 0 0 0 0 0 0 [7] = 11);
+ assert (Nested.direct_context 3 = 5)
+""")
+            subprocess.run(['ocamlc','-bin-annot','-c',source.name],cwd=directory,check=True)
+            subprocess.run([str(PIPELINE/'cache_term_hashes.exe'),
+                str(PIPELINE/'term_hash_helpers.ml.inc'),source.name],cwd=directory,check=True)
+            subprocess.run(['ocamlc','Context_prefix.ml',source.name,'-o','test.exe'],
+                cwd=directory,check=True)
+            subprocess.run([str(directory/'test.exe')],cwd=directory,check=True)
+
+    def test_context_prefix_schema_fails_before_rewrite(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-prefix-schema-') as directory:
+            directory = Path(directory)
+            source = directory / 'TemplateDirectDeclarationCheck.ml'
+            original = 'let direct_context a b = a + b\n'
+            source.write_text(original)
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                     str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                    cwd=directory, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'unsupported context sharing argument schema', result.stderr)
+            self.assertEqual(source.read_text(), original)
+
     def test_context_evidence_rejects_added_context_fields(self):
         with tempfile.TemporaryDirectory(prefix='rocq4all-context-schema-') as directory:
             directory = Path(directory)

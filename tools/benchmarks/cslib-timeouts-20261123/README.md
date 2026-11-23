@@ -55,3 +55,12 @@ The regular checker can then check the resulting source with
 per-declaration and memory safeguards in `tools/downstream-arena/arena.py`.
 A timeout is not proof rejection; diagnostic imported-dependency body profiles
 are not complete dependency-proof validation.
+
+## Subsequent parity and tree measurements
+
+The 2026-11-23 context-prefix/structural-view follow-up in `NATLIT_LOG.md`
+records original even/odd helper bodies at23.7s/11.8s and the large
+`balance!_eq_balanceₘ` body at25.3s. Those are imported-dependency body benchmarks,
+not a new successful full-CSLib replay. Two balanceL controls did not improve;
+rotation and link helpers remain unresolved. The archived inventory and its
+manifest remain historical and unchanged.

@@ -132,6 +132,51 @@ let share_demand_getters alias items =
   |Pstr_value(recursive,bindings)->{item with pstr_desc=Pstr_value(recursive,Stdlib.List.map binding bindings)}
   |_->item)items in
  !rewritten,items
+(* Root-only exact reference sharing; every runtime argument is a key.
+   Unsupported arities fail before rewriting the file. No nested names match. *)
+let share_context_operations module_name fresh_arg identifiers items =
+ let targets=match module_name with
+ | "TemplateDirectDeclarationCheck" -> ["direct_context",9,"share"]
+ | "TemplateDirectConversionModel" -> ["completed_direct_signatures",1,"signatures"]
+ | "TemplateConversionTwoContexts" -> ["template_completed_backend",2,"completed"]
+ | "TemplateNatWorkerBackend" -> ["arithmetic_worker_driver",4,"worker"]
+ | "TemplateDirectCheckEliminations" -> ["direct_cast_view",4,"view"]
+ | _ -> [] in
+ if targets=[] then items else begin
+ if Hashtbl.mem identifiers "Context_prefix" then failwith "reserved context sharing module Context_prefix";
+ let rec fresh n=let x="Rocq4all_Context_Reference_"^string_of_int n in
+  if Hashtbl.mem identifiers x then fresh(n+1)else x in
+ let alias=fresh 0 and count=ref 0 in
+ let ident n=Exp.ident(Location.mknoloc(Longident.Lident n))in
+ let wrap helper arguments body =
+  Exp.apply (Exp.ident(Location.mknoloc(Longident.Ldot(Longident.Lident alias,helper))))
+   (Stdlib.List.map(fun n->Nolabel,ident n)arguments @
+    [Nolabel,Exp.fun_ Nolabel None (Pat.construct(Location.mknoloc(Longident.Lident "()"))None)body]) in
+ let binding b=match b.pvb_pat.ppat_desc with
+ |Ppat_var{txt=name;_}->(match Stdlib.List.find_opt(fun(n,_,_)->n=name)targets with
+  |None->b|Some(_,arity,helper)->
+   incr count;
+   let rec descend arguments e =
+    if Stdlib.List.length arguments=arity then
+     (if name<>"completed_direct_signatures" && (match e.pexp_desc with Pexp_fun _|Pexp_function _->true|_->false)
+      then failwith("unsupported context sharing argument schema "^module_name^"."^name);
+      wrap helper arguments e) else
+    match e.pexp_desc with
+    |Pexp_fun(Nolabel,None,({ppat_desc=Ppat_var{txt=n;_};_}as p),body)->
+      {e with pexp_desc=Pexp_fun(Nolabel,None,p,descend(arguments@[n])body)}
+    |Pexp_function _ when Stdlib.List.length arguments=arity-1 ->
+      Exp.fun_ Nolabel None(Pat.var(Location.mknoloc fresh_arg))
+       (wrap helper (arguments@[fresh_arg]) (Exp.apply e [Nolabel,ident fresh_arg]))
+    |_->failwith("unsupported context sharing argument schema "^module_name^"."^name) in
+   {b with pvb_expr=descend [] b.pvb_expr})
+ |_->b in
+ let result=Stdlib.List.map(fun item->match item.pstr_desc with
+ |Pstr_value(kind,bindings)->{item with pstr_desc=Pstr_value(kind,Stdlib.List.map binding bindings)}
+ |_->item)items in
+ if !count=0 then items else
+ let declarations=Parse.implementation(Lexing.from_string("module "^alias^" = Context_prefix"))in
+ declarations@result
+ end
 let run file =
  let stem=Filename.remove_extension file in let module_name=String.capitalize_ascii(Filename.basename stem)in
  Hashtbl.clear exprs;Hashtbl.clear pats;Hashtbl.clear types;root_type:=None;
@@ -199,6 +244,7 @@ let run file =
  let demand_getters,output=if module_name="TemplateSyntaxSummary" then share_demand_getters alias output else false,output in
  let output=if module_name="Ast" then share_transforms (fresh_argument 0) output else output in
  let output=if module_name="Ast" || (Hashtbl.length exprs=0 && not demand_getters && module_name<>"Syntax_sharing") then output else Parse.implementation(Lexing.from_string("module "^alias^" = Ast"))@output in
+ let output=share_context_operations module_name (fresh_argument 0) identifiers output in
  write_atomic file Pprintast.structure output;
  if Sys.file_exists(stem^".mli") then begin
  Hashtbl.clear types;root_type:=None;

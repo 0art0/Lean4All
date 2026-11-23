@@ -336,3 +336,13 @@ A miss runs the original validator. This reuses established context evidence,
 not term inference or conversion answers, and extends the existing trusted
 native reference-observation sharing boundary. Changed context-record schemas
 are rejected by the native transformer.
+
+Arithmetic context extension also reuses successfully computed sort lists for
+exact context prefixes. The native pass wraps only the original `direct_context`
+function, with all its inputs in the key and an empty outer context; a changed
+backend, signature, universe comparison, guard or validity callback cannot reuse
+that evidence. Immutable completed signatures and backend records are shared by
+exact construction inputs to keep identity stable. Pure `direct_cast_view`
+results use separate bounded weak sharing. Neither term-inference results nor
+conversion answers are cached. Unknown function schemas fail before native
+rewriting; locally shadowed helpers retain their implementation.
