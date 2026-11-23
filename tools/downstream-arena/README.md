@@ -107,3 +107,11 @@ interpolation is performed. The supported verdict protocol is stdout `ACCEPT`/0,
 `REJECT`/1, `DECLINED`/2 or `PARSE ERROR`/2; inconsistent exits, signals and errors
 are reported separately. Only an expected verdict plus successful requested replay
 makes a case pass. Timeout cleanup terminates only the runner's own process group.
+
+## Historical timeout inventory
+
+The [2026-11-23 CSLib timeout inventory](../benchmarks/cslib-timeouts-20261123/README.md)
+contains all 64 recorded timeout specializations (22 source declarations), the
+original observed/assumed ledgers, source/checker provenance, classification,
+representative profile evidence and an original-proof exporter generator. It is
+an incomplete conditional collector run, not full-library kernel acceptance.

@@ -1,0 +1,56 @@
+[
+  {
+    "timestamp_unix_seconds": 1795373952.676205,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@3",
+    "checked_prefix": 67664,
+    "completed_attempts": 68635,
+    "elapsed_seconds": 33009.547322,
+    "declaration_seconds": 593.578108
+  },
+  {
+    "timestamp_unix_seconds": 1795377780.994915,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@3",
+    "checked_prefix": 67819,
+    "completed_attempts": 68790,
+    "elapsed_seconds": 36837.866032,
+    "declaration_seconds": 582.106696
+  },
+  {
+    "timestamp_unix_seconds": 1795402344.646403,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@2",
+    "checked_prefix": 70115,
+    "completed_attempts": 71086,
+    "elapsed_seconds": 61401.51752,
+    "declaration_seconds": 591.860219
+  },
+  {
+    "timestamp_unix_seconds": 1795403429.130559,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@2",
+    "checked_prefix": 70120,
+    "completed_attempts": 71091,
+    "elapsed_seconds": 62486.001676,
+    "declaration_seconds": 593.276946
+  },
+  {
+    "timestamp_unix_seconds": 1795406140.599582,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@2",
+    "checked_prefix": 70143,
+    "completed_attempts": 71114,
+    "elapsed_seconds": 65197.470699,
+    "declaration_seconds": 586.396012
+  },
+  {
+    "timestamp_unix_seconds": 1795409929.528152,
+    "event": "checked",
+    "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@2",
+    "checked_prefix": 70298,
+    "completed_attempts": 71269,
+    "elapsed_seconds": 68986.399269,
+    "declaration_seconds": 596.467605
+  }
+]
