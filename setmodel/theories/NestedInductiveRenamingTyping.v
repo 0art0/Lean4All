@@ -118,12 +118,12 @@ Proof.
 Qed.
 
 Lemma ctxi_rn Γ args Δ :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args Δ ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × rename_ty Γ t T) Γ args Δ ->
   ctx_inst (typing Σx) (rnc Γ) (map rn args) (rnc Δ).
 Proof. apply rename_ctx_inst. now intros t T [_ h]. Qed.
 
 Lemma ctxi_rev_rn Γ args Δ :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args (List.rev Δ) ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × rename_ty Γ t T) Γ args (List.rev Δ) ->
   ctx_inst (typing Σx) (rnc Γ) (map rn args) (List.rev (rnc Δ)).
 Proof.
   intros h. have e : List.rev (rnc Δ) = rnc (List.rev Δ).
@@ -395,8 +395,8 @@ Lemma rename_ob_pi_sort ob : ob_pi_sort (rename_ob ob) = ob_pi_sort ob.
 Proof. rewrite /ob_pi_sort /= rename_it_sort_of_prod //. Qed.
 
 Lemma obs_rn Γ mfix : fix_guard Σ Γ mfix ->
-  All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob × rename_ty Γ (ob_lambda ob) (ob_pi ob)) *
-     (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob) × rename_ty Γ (ob_pi ob) (tSort (ob_pi_sort ob))))
+  All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob × rename_ty Γ (ob_lambda ob) (ob_pi ob)) *
+     (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob) × rename_ty Γ (ob_pi ob) (tSort (ob_pi_sort ob))))
     (guard_obligations Σ mfix) ->
   All (on_obligation (typing Σx) (rnc Γ)) (guard_obligations Σx (map (nested_map_def f) mfix)).
 Proof.
@@ -619,7 +619,7 @@ Ltac rnsimpl := rewrite /rename_ty /rename_cu /=;
   rewrite ?(nested_map_names_lift f) ?(nested_map_names_subst f) ?(nested_map_names_instance f) ?map_app /=.
 
 Theorem typing_rename_all :
-  (forall Γ t T, Σ ;;; Γ |- t : T -> rename_ty Γ t T) ×
+  (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> rename_ty Γ t T) ×
   (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> rename_cu Γ  t u A).
 Proof.
   apply typing_convSpec0_ind.
@@ -981,12 +981,12 @@ Proof.
 Qed.
 
 Corollary typing_rename_inductives Γ t T :
-  Σ ;;; Γ |- t : T -> Σx ;;; rnc Γ |- rn t : rn T.
+  Σ ⨾ Γ ⊢ t : T -> Σx ⨾ rnc Γ ⊢ rn t : rn T.
 Proof. exact (fst typing_rename_all Γ t T). Qed.
 
 Corollary convSpec0_rename_inductives Γ  t u A :
-  convSpec0 typing Σ Γ  t u A ->
-  convSpec0 typing Σx (rnc Γ)  (rn t) (rn u) (rn A).
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  Σx ⨾ rnc Γ ⊢ rn t ≡ rn u : rn A.
 Proof. exact (snd typing_rename_all Γ  t u A). Qed.
 
 Corollary wf_local_rename_inductives Γ :

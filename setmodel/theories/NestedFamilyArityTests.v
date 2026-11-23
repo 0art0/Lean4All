@@ -46,7 +46,7 @@ Example nfa_parameter_let_expanded :
 Proof. reflexivity. Qed.
 Example nfa_residual_instantiation :
  subst_context [tRel 0] 0 (nested_family_residual_indices [] 1 nfa_args ngc_container nfa_body) =
- subst_context [tRel 0;tRel 1] 0 (subst_instance [] (expand_lets_ctx nui_parameters nfa_indices)).
+ subst_context [tRel 0;tRel 1] 0 (expand_lets_ctx nui_parameters nfa_indices)@[[]].
 Proof. exact (nested_family_indices_complete [] 1 nfa_args ngc_container nfa_body). Qed.
 Example nfa_candidate_argument_count :
  context_assumptions (nested_family_capture_context [false;true;false] cp_context []

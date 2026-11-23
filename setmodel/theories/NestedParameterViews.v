@@ -122,7 +122,7 @@ Proof.
  - now rw IH.
 Qed.
 Lemma parameter_view_universes_term v : forall u,
- parameter_view_term (parameter_view_universes u v) = subst_instance u (parameter_view_term v).
+ parameter_view_term (parameter_view_universes u v) = (parameter_view_term v)@[u].
 Proof.
  revert v. fix IH 1. intros v u. destruct v; cbn; try reflexivity.
  - f_equal. rw map_app map_map. f_equal.
@@ -247,7 +247,7 @@ Fixpoint parameter_constructor_universes u c :=
      (subst_instance u b) (subst_instance u A) (subst_instance u T) (parameter_constructor_universes u rest)
  end.
 Lemma parameter_constructor_universes_term c u :
- parameter_constructor_term (parameter_constructor_universes u c) = subst_instance u (parameter_constructor_term c).
+ parameter_constructor_term (parameter_constructor_universes u c) = (parameter_constructor_term c)@[u].
 Proof. induction c; cbn; [reflexivity|now rw parameter_view_universes_term IHc|now rw IHc]. Qed.
 Definition parameter_constructor_specialize u uniform actuals source :=
  parameter_constructor_subst (List.rev (firstn uniform actuals)) #|skipn uniform actuals|

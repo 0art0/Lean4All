@@ -141,8 +141,8 @@ Let stage := (mk_global_env ContextSet.empty
 Let g := gAr ngp_env.1.(declarations) ngp_tree ngp_tree_block nested_unit_family.
 Theorem checked_projection_application_unit_table Γ T v E :
  satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
- typing stage Γ (tInd ngp_copy.(nncopy_ind) ngp_copy.(nncopy_instance)
-   ngp_copy.(nncopy_arguments)) T ->
+ stage ⨾ Γ ⊢ tInd ngp_copy.(nncopy_ind) ngp_copy.(nncopy_instance)
+   ngp_copy.(nncopy_arguments) : T ->
  ind_sem g ngp_family_block ngp_family_body [] v
    (generic_constructor_arguments ngp_copy g v E) ≡
  Constructors.observed_constructor_family 1

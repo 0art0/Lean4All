@@ -45,7 +45,7 @@ Proof. apply anc_product; [apply anc_closed; reflexivity|]. apply anc_recursive;
 Lemma ncp_declared : declared_constructor ncp_env.1 (mkInd nm_target 0,0) ncp_block ncp_body ncp_ctor.
 Proof. split; [split; [now left|reflexivity]|reflexivity]. Qed.
 Context {gcc : GuardCheckerCorrect} (wfenv : wf ncp_env.1).
-Lemma ncp_typed : ∑ T, typing ncp_env [nested_binder_decl nmd_parameter] ncp_source T.
+Lemma ncp_typed : ∑ T, ncp_env ⨾ [nested_binder_decl nmd_parameter] ⊢ ncp_source : T.
 Proof. exact (nested_declared_constructor_source_typed (Σ:=ncp_env) (wfΣ:=wfenv) nm_target ncp_block ncp_body ncp_ctor 0 ncp_declared). Qed.
 End Source.
 Module ModelNestedConstructorParameterLetsTests (Import Z : IZFU).
@@ -59,7 +59,7 @@ Context {cf : checker_flags} (wfenv : wf ncp_env.1) (modeled : env_model ncp_env
 Let g := genv_of ncp_env.1.(declarations).
 Example ncp_checked_fits v E values :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] ->
  ctor_fits g (subst_instance_valuation [] v) ncp_block ncp_body [E 0] [] 0 values ↔
  nested_constructor_observation (nested_marker_env g ngh_self (mkInd nm_target 0) [] [tRel 0]
    (subst_env g v [tRel 0] 0 E)) v E (nested_constructor_instance [] [tRel 0] ngh_abstracted) values [].
@@ -82,7 +82,7 @@ Proof.
 Qed.
 Example ncp_residual_fits v E values :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] ->
  ctor_fits g (subst_instance_valuation [] v) ncp_block ncp_body [E 0] [] 0 values ↔
  nested_constructor_observation (nested_marker_env g ngh_self (mkInd nm_target 0) [] []
    (subst_env g v [tRel 0] 0 E)) v E (nested_constructor_instance [] [tRel 0] ncp_residual) values [E 0].
@@ -105,14 +105,14 @@ Proof.
 Qed.
 Example ncp_checked_witness v E x :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) -> x ∈ E 0 ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] -> x ∈ E 0 ->
  nested_constructor_observation (nested_marker_env g ngh_self (mkInd nm_target 0) [] [tRel 0]
    (subst_env g v [tRel 0] 0 E)) v E (nested_constructor_instance [] [tRel 0] ngh_abstracted) [x] [].
 Proof. intros hv hE hx. apply (fstS (ncp_checked_fits v E [x] hv hE)).
  split; [reflexivity|]. split; [split; [exact hx|exact ttS]|reflexivity]. Qed.
 Example ncp_checked_container v E x :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] ->
  x ∈ ind_sem g ncp_block ncp_body [] v [E 0] ↔
  nested_abstracted_constructor_values
    (nested_marker_env g ngh_self (mkInd nm_target 0) [] [tRel 0] (subst_env g v [tRel 0] 0 E)) v E ncp_body

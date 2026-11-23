@@ -196,8 +196,8 @@ Proof.
    exact (block_ok_arities univs retro kn md rest wfbase modeled legal checked).
 Qed.
 Theorem nested_checked_unit_arity_sound φ :
- (forall Γ t T, typing (stage,φ) Γ t T -> Pty (stage,φ) nested_checked_unit_genv Γ t T) ×
- (forall Γ  t u A, convSpec0 typing (stage,φ) Γ  t u A ->
+ (forall Γ t T, (stage,φ) ⨾ Γ ⊢ t : T -> Pty (stage,φ) nested_checked_unit_genv Γ t T) ×
+ (forall Γ  t u A, (stage,φ) ⨾ Γ ⊢ t ≡ u : A ->
    Pcm (stage,φ) nested_checked_unit_genv Γ  t u A).
 Proof.
  apply (arities_rec_sound univs retro kn md rest φ nested_unit_family
@@ -358,7 +358,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (g : genv)
  (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 Lemma nested_head_reduction_interpretation Γ t u A :
- positivity_reduction Σ Γ t u -> typing Σ Γ t A ->
+ positivity_reduction Σ Γ t u -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E t ≡ interp g v E u.
 Proof.
@@ -368,7 +368,7 @@ Proof.
  exact (sndS (sound v E hv hE)).
 Qed.
 Lemma nested_binder_reduction_interpretation Γ t u A :
- nested_binder_reduction Σ Γ t u -> typing Σ Γ t A ->
+ nested_binder_reduction Σ Γ t u -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E t ≡ interp g v E u.
 Proof.
@@ -381,7 +381,7 @@ Qed.
    interpretation of the original root. This does not require the original
    root to pass the literal lexical capture check. *)
 Theorem nested_reduced_capture_interpretation Γ t reduct A roots protected mask :
- positivity_reduction Σ Γ t reduct -> typing Σ Γ t A ->
+ positivity_reduction Σ Γ t reduct -> Σ ⨾ Γ ⊢ t : A ->
  capture_prune Γ roots protected = Some mask -> In reduct roots ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E t ≡
@@ -402,7 +402,7 @@ Qed.
 (* Uniform parameters are read through explicit lifts, which are semantically
    the identity; see TO_REVIEW note 77. *)
 Lemma nested_up_reduct_typed Γ t r :
- up_reduct Σ Γ t r -> forall A, typing Σ Γ t A -> ∑ B, typing Σ Γ r B.
+ up_reduct Σ Γ t r -> forall A, Σ ⨾ Γ ⊢ t : A -> ∑ B, Σ ⨾ Γ ⊢ r : B.
 Proof.
  induction 1 as [a b red|s s' a b rest IH|T0 s' a b rest IH|a b c first IH1 second IH2]; intros T ht.
  - exists T. exact (conv_typing wfΣ _  _ _ _ (nested_head_reduction_comparison wfΣ hInj hHeads hNorm Γ a b red T ht)).2.
@@ -412,7 +412,7 @@ Proof.
  - destruct (IH1 _ ht) as [B hb]. exact (IH2 _ hb).
 Qed.
 Lemma nested_up_reduct_interpretation Γ t r A :
- up_reduct Σ Γ t r -> typing Σ Γ t A ->
+ up_reduct Σ Γ t r -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E t ≡ interp g v E r.
 Proof.
@@ -430,7 +430,7 @@ Lemma nested_up_of_interpretation v E p r :
 Proof. induction 1; cbn [interp]; [reflexivity|assumption|assumption]. Qed.
 Lemma nested_uniform_prefix_interpretation Γ actual formal :
  All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) actual formal ->
- All (fun t => ∑ A, typing Σ Γ t A) actual ->
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) actual ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  map (interp g v E) actual ≡ map (interp g v E) formal.
 Proof.
@@ -447,7 +447,7 @@ Theorem nested_modeled_binder_reduction {cf : checker_flags} (Σ : global_env_ex
  (wfΣ : wf Σ) (modeled : env_model Σ.1)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} Γ t u A :
- nested_binder_reduction Σ Γ t u -> typing Σ Γ t A ->
+ nested_binder_reduction Σ Γ t u -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->
  interp (genv_of Σ.1.(declarations)) v E t ≡ interp (genv_of Σ.1.(declarations)) v E u.

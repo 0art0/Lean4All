@@ -126,7 +126,7 @@ Example nca_instantiated_box v E values result :
  satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v
    (subst_env (genv_of ngh_env.1.(declarations)) v [tRel 0] 0 E)
-   (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+   [nested_binder_decl nmd_parameter]@[[]] ->
  nested_constructor_observation (genv_of ngh_env.1.(declarations)) v E
    (nested_constructor_instance [] [tRel 0] nab_source) values (E 0 :: result) ↔
  nested_constructor_observation

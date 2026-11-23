@@ -1321,7 +1321,7 @@ Fixpoint type_spine (t : term) : bool :=
 Lemma type_spine_lift n k t : type_spine (lift n k t) = type_spine t.
 Proof. induction t in k |- *; cbn; auto. Qed.
 
-Lemma type_spine_subst_instance u t : type_spine (subst_instance u t) = type_spine t.
+Lemma type_spine_subst_instance u t : type_spine t@[u] = type_spine t.
 Proof. induction t; cbn; auto. Qed.
 
 Lemma type_spine_subst l k t : type_spine (subst l k t) -> type_spine t.
@@ -1483,7 +1483,7 @@ Lemma recarg_corr g (hg : genv_ok g) (P : kername -> bool) v ind mdecl cdecl p b
   let w := subst_instance_valuation p.(puinst) v in
   let E := tenv g w (ctel cdecl) (penv g w mdecl (map (interp g v N) p.(pparams))) bs in
   let BE := ctx_env #|cdecl.(cstr_args)| (map E (seq 0 #|cdecl.(cstr_args)|)) N in
-  context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) cs ->
+  context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) cs ->
   tclosed P 0 (List.rev mdecl.(ind_params)) -> tclosed P #|mdecl.(ind_params)| (List.rev cdecl.(cstr_args)) ->
   #|bnames| = #|cdecl.(cstr_args)| ->
   nth_error (case_branch_context ind mdecl p bnames cdecl) q = Some decl ->

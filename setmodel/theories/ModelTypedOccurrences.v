@@ -24,7 +24,7 @@ Definition decl_indb (Σ : global_env) (ind : inductive) : bool :=
   end.
 
 Lemma ctx_inst_ind_occ {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {p Γ args Δ} :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × ind_occ_ok p t) Γ args Δ ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × ind_occ_ok p t) Γ args Δ ->
   forallb (ind_occ_ok p) args.
 Proof. induction 1; cbn; auto. now rw t0.2. Qed.
 
@@ -86,7 +86,7 @@ Proof.
 Qed.
 
 Lemma typed_ind_occ_ok {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t T :
-  wf Σ.1 -> Σ ;;; Γ |- t : T -> ind_occ_ok (decl_indb Σ.1) t.
+  wf Σ.1 -> Σ ⨾ Γ ⊢ t : T -> ind_occ_ok (decl_indb Σ.1) t.
 Proof. intros wfΣ ty. exact (env_prop_typing typecheck_ind_occ_ok Σ wfΣ Γ t T ty). Qed.
 
 

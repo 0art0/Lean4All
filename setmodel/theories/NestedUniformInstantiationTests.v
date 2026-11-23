@@ -44,6 +44,6 @@ Example nui_generic_telescope_instance :
  nested_constructor_instance [] [nm_type]
    (nested_uniform_source 1 nui_parameters Sort.type0 nui_source) =
  it_mkProd_or_LetIn (nested_uniform_context [] 1 [nm_type;nm_term] nui_parameters)
-   (subst_instance [] Sort.type0)
+   Sort.type0@[[]]
    (nested_uniform_instance [] 1 [nm_type;nm_term] nui_source).
 Proof. apply (nested_uniform_source_instance [] 1 [nm_type;nm_term] nui_parameters Sort.type0 nui_source). reflexivity. Qed.

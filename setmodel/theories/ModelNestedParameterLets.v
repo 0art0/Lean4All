@@ -28,7 +28,7 @@ Proof.
 Qed.
 
 Lemma nested_expanded_actual_fits g v u params actual s fields indices E bs wanted :
- context_subst (subst_instance u params) actual s ->
+ context_subst params@[u] actual s ->
  nested_actual_fits g v u actual (expand_lets_ctx params fields)
    (map (expand_lets_k params #|fields|) indices) E bs wanted ↔
  nested_bound_fits g v u fields indices (subst_env g v s 0 E) bs wanted.
@@ -53,9 +53,9 @@ Proof.
 Qed.
 
 Theorem nested_parameter_lets_source_fits g v u nrec params actual s fields indices E bs wanted :
- context_subst (subst_instance u params) actual s ->
+ context_subst params@[u] actual s ->
  nested_bound_fits g v u fields indices
-   (tenv g v (List.rev (subst_instance u params)) E (map (interp g v E) actual)) bs wanted ↔
+   (tenv g v (List.rev params@[u]) E (map (interp g v E) actual)) bs wanted ↔
  nested_parameter_lets_fits g v u nrec params actual fields indices E bs wanted.
 Proof.
  intro substituted.
@@ -78,7 +78,7 @@ Definition nested_parameter_lets_constructor g v u nrec params actual
 
 Theorem nested_parameter_lets_model_fits g v u nrec md body k cd actual s E bs wanted :
  genv_ok g -> nth_error body.(ind_ctors) k = Some cd ->
- context_subst (subst_instance u md.(ind_params)) actual s ->
+ context_subst md.(ind_params)@[u] actual s ->
  tclosed (fun _ => true) 0 (List.rev md.(ind_params)) ->
  tclosed (fun _ => true) #|md.(ind_params)| (List.rev cd.(cstr_args)) ->
  All (wfm (fun _ => true) (#|cd.(cstr_args)| + #|md.(ind_params)|)) cd.(cstr_indices) ->

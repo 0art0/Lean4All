@@ -155,7 +155,7 @@ Proof. vm_compute. reflexivity. Qed.
 (** The copy body lives in the instantiated sort [Set]. *)
 Example nmc_ulisttree_copy_sort :
   option_map nbv_sort (nth_error (mvp_copies nmc_ulist_env nm_source nmb_target nmc_ulisttree_block) 0) =
-  Some (subst_instance [nmc_uset] nmc_us).
+  Some nmc_us@[[nmc_uset]].
 Proof. vm_compute. reflexivity. Qed.
 (** The same list at the open level [u] is not closed: rejected. *)
 Definition nmc_uopen_view :=

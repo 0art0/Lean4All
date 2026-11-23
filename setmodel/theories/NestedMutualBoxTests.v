@@ -34,7 +34,7 @@ Proof. intro small. apply ncv_valid_argument; [now apply nmb_ref_valid|construct
 Section Checking.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 Let staged := arities_env Σ nmb_target nmb_block.
-Lemma nmb_family_typed Γ i : i < 2 -> wf_local staged Γ -> typing staged Γ (nmb_family i) (tSort Sort.type0).
+Lemma nmb_family_typed Γ i : i < 2 -> wf_local staged Γ -> staged ⨾ Γ ⊢ nmb_family i : tSort Sort.type0.
 Proof.
  intros small hw. replace Sort.type0 with (subst_instance_sort [] Sort.type0) by
    (apply closedu_subst_instance_univ; reflexivity).

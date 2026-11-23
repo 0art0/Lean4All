@@ -789,7 +789,7 @@ Qed.
 Theorem env_model_wf_gen {cf : checker_flags} (P : global_declarations -> term -> Prop) univs retro decls :
   retro = Retroknowledge.empty ->
   (forall Σr φ T s, env_model Σr -> wf Σr -> P Σr.(declarations) T ->
-     (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T) ->
+     (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T) ->
   on_global_univs univs ->
   on_global_decls (lift_typing typing) univs retro decls ->
   only_supported (mk_global_env univs decls retro) ->

@@ -235,8 +235,8 @@ Context (R : vfam) (invariant : vfam_inv R)
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
 Theorem uniform_candidate_staged_sound n prefix :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A ->
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A ->
    Pcm Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ  t u A).
 Proof.
  destruct (nested_recursive_stage_model univs retro kn md rest wfbase fresh modeled legal checked)
@@ -249,8 +249,8 @@ Proof.
  exact (uniform_checked_parameter_fit _ R _ args fit).
 Qed.
 Theorem uniform_original_staged_sound :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr rest kn md R) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ (gAr rest kn md R) Γ  t u A).
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr rest kn md R) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ (gAr rest kn md R) Γ  t u A).
 Proof.
  destruct (nested_recursive_stage_model univs retro kn md rest wfbase fresh modeled legal checked)
    as [valid modeled_stage].
@@ -261,7 +261,7 @@ Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjecti
 Theorem uniform_checked_source_locality j marker u n variables Γ source target T
  (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ (mkInd kn j) marker u n
    (map tRel variables) Γ source target)
- (typed : typing Σ Γ source T) (shape : nested_constructor_telescope (mkInd kn j) source)
+ (typed : Σ ⨾ Γ ⊢ source : T) (shape : nested_constructor_telescope (mkInd kn j) source)
  (fresh_marker : fresh_global marker.(inductive_mind) stage.(declarations))
  (different : kn <> marker.(inductive_mind))
  (count : n = #|variables|)
@@ -319,8 +319,8 @@ Proof.
  exact (uniform_checked_parameter_fit R L _ args fitted).
 Qed.
 Theorem uniform_below_staged_sound n prefix :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A ->
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A ->
    Pcm Σ (gAr rest kn md (uniform_candidate n prefix R)) Γ  t u A).
 Proof. exact (uniform_candidate_staged_sound R invariant uniform_below_fibre_small n prefix). Qed.
 End BelowModeled.
@@ -348,8 +348,8 @@ Context (R : vfam) (invariant : vfam_inv R)
    fib (bbnd md (subst_instance_valuation u v)) (R (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
 Theorem uniform_source_candidate_staged_sound n prefix :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A ->
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A ->
    Pcm Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ  t u A).
 Proof.
  destruct (nested_recursive_stage_model univs retro kn md rest wfbase fresh modeled legal checked)
@@ -362,8 +362,8 @@ Proof.
  exact (uniform_source_checked_parameter_fit completed _ R _ args fit).
 Qed.
 Theorem uniform_source_original_staged_sound :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr_source completed rest kn md R) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ (gAr_source completed rest kn md R) Γ  t u A).
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr_source completed rest kn md R) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ (gAr_source completed rest kn md R) Γ  t u A).
 Proof.
  destruct (nested_recursive_stage_model univs retro kn md rest wfbase fresh modeled legal checked)
    as [valid modeled_stage].
@@ -393,8 +393,8 @@ Proof.
  exact (uniform_source_checked_parameter_fit completed R L _ args fitted).
 Qed.
 Theorem uniform_source_below_staged_sound n prefix :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A ->
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A ->
    Pcm Σ (gAr_source completed rest kn md (uniform_candidate n prefix R)) Γ  t u A).
 Proof. exact (uniform_source_candidate_staged_sound completed R invariant uniform_source_below_fibre_small n prefix). Qed.
 End SourceBelowModeled.

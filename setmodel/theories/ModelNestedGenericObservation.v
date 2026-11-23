@@ -88,7 +88,7 @@ Proof.
 Qed.
 Theorem nested_residual_parameters_satisfied g v u nrec actual params E :
  #|actual| = context_assumptions params ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance u (smash_context [] params)) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] params)@[u] ->
  tsat g v (List.rev (nested_uniform_context u nrec actual params)) E
    (map (interp g v E) (skipn nrec actual)).
 Proof.
@@ -128,8 +128,8 @@ Proof.
 Qed.
 Theorem nested_residual_marker_satisfied g marker owner ui formal root v u nrec actual params E :
  #|actual| = context_assumptions params -> All (no_ind_occ marker.(inductive_mind)) actual ->
- test_context (no_ind_occ marker.(inductive_mind)) (subst_instance u (smash_context [] params)) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance u (smash_context [] params)) ->
+ test_context (no_ind_occ marker.(inductive_mind)) (smash_context [] params)@[u] ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] params)@[u] ->
  tsat (nested_marker_env g marker owner ui formal root) v (List.rev (nested_uniform_context u nrec actual params)) E
    (map (interp (nested_marker_env g marker owner ui formal root) v E) (skipn nrec actual)).
 Proof.
@@ -148,7 +148,7 @@ Theorem nested_source_parameters_fit g v u actual md E indices :
  genv_ok g -> md.(ind_npars) = context_assumptions md.(ind_params) ->
  #|actual| = context_assumptions md.(ind_params) ->
  tclosed (fun _ => true) 0 (List.rev md.(ind_params)) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance u (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[u] ->
  pars_fit g md (subst_instance_valuation u v) (map (interp g v E) actual ++ indices).
 Proof.
  intros good parameters count scoped satisfied.
@@ -173,7 +173,7 @@ Theorem nested_generic_observation_supplied g v u nrec actual params s marker ab
  #|actual| = context_assumptions params -> nested_constructor_telescope marker abstracted ->
  forall E values result,
  nested_constructor_observation g v E
-   (it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) (subst_instance u s)
+   (it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) s@[u]
      (nested_uniform_instance u nrec actual abstracted))
    (map (interp g v E) (skipn nrec actual) ++ values) result ↔
  (tsat g v (List.rev (nested_uniform_context u nrec actual params)) E
@@ -209,7 +209,7 @@ Definition nested_generic_observed_values g v E body targets residual result x :
 Theorem nested_generic_observed_constructors g v u nrec actual params s marker body targets E result x :
  #|actual| = context_assumptions params -> All (nested_constructor_telescope marker) targets ->
  nested_generic_observed_values g v E body
-   (map (fun target => it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) (subst_instance u s)
+   (map (fun target => it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) s@[u]
      (nested_uniform_instance u nrec actual target)) targets)
    (map (interp g v E) (skipn nrec actual)) result x ↔
  (tsat g v (List.rev (nested_uniform_context u nrec actual params)) E
@@ -253,10 +253,10 @@ Let alias v E := nested_actual_marker_environment g kn md marker nrec instance a
 Theorem nested_generic_container_observation v E indices x :
  md.(ind_npars) = context_assumptions md.(ind_params) ->
  satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  nested_generic_observed_values (alias v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (alias v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ indices) x ↔
  (tsat (alias v E) v (List.rev (nested_uniform_context instance nrec actual md.(ind_params))) E
@@ -281,11 +281,11 @@ Qed.
 Theorem nested_generic_container_source v E indices x :
  md.(ind_npars) = context_assumptions md.(ind_params) ->
  satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  x ∈ ind_sem g md body instance v (map (interp g v E) actual ++ indices) ↔
  nested_generic_observed_values (alias v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (alias v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ indices) x.
 Proof.
@@ -323,14 +323,14 @@ Theorem nested_modeled_generic_application kn md body marker nrec instance actua
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
      (nested_constructor_source kn md body cd) target ×
-   (∑ T, typing (base,md.(ind_universes)) (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) T))
+   (∑ T, (base,md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢ nested_constructor_source kn md body cd : T))
    body.(ind_ctors) targets ->
  forall v E x, satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  x ∈ interp g v E (tInd (mkInd kn 0) instance (actual ++ indices)) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.

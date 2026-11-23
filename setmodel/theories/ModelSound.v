@@ -289,7 +289,7 @@ Definition projs_ok (idecl : one_inductive_body) (x : ZFSet) : SProp :=
          Sort.is_propositional pdecl.(proj_sort) -> dnth i (psnd x) ≡ ∅.
 
 Lemma proj_inv {cf : checker_flags} (Σ : global_env_ext) Γ p u pars s c T :
-  Σ ;;; Γ |- tProj p u pars s c : T ->
+  Σ ⨾ Γ ⊢ tProj p u pars s c : T ->
   ∑ mdecl idecl cdecl pdecl, declared_projection Σ p mdecl idecl cdecl pdecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) u ×
     eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s.
@@ -616,7 +616,7 @@ Qed.
     check accepts as the block's own. *)
 Definition par_stmt {cf : checker_flags} (Σ : global_env_ext) (g : genv)
     (irr : nat -> bool) (own : inductive -> Instance.t -> bool) : SProp :=
-  forall Γ t T w w' γ, Σ ;;; Γ |- t : T -> irr_agree irr w w' ->
+  forall Γ t T w w' γ, Σ ⨾ Γ ⊢ t : T -> irr_agree irr w w' ->
     satisfies w (global_ext_constraints Σ) -> satisfies w' (global_ext_constraints Σ) ->
     irr_free irr own t -> sat_ctx g w γ Γ -> sat_ctx g w' γ Γ ->
     interp g w γ t ≡ interp g w' γ t.
@@ -848,7 +848,7 @@ Section Sound.
   Qed.
 
   Lemma conv_ctx_inst_eq Γ args args' T :
-    conv_ctx_inst (fun Δ t u A => (convSpec0 typing Σ Δ  t u A × Pcu Δ  t u A)%type)
+    conv_ctx_inst (fun Δ t u A => (Σ ⨾ Δ ⊢ t ≡ u : A × Pcu Δ  t u A)%type)
       Γ args args' T ->
     Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
            map (interp g v γ) args ≡ map (interp g v γ) args').
@@ -1045,7 +1045,7 @@ Section Sound.
   Qed.
 
   Lemma cstr_telescope_eq ind mdecl cdecl u :
-    cstr_telescope ind mdecl cdecl u = subst_instance u (mdecl.(ind_params) ,,, cdecl.(cstr_args)).
+    cstr_telescope ind mdecl cdecl u = (mdecl.(ind_params) ,,, cdecl.(cstr_args))@[u].
   Proof.
     unfold cstr_telescope, app_context.
     now rw /subst_instance /subst_instance_context /map_context_su map_app.
@@ -1081,7 +1081,7 @@ Section Sound.
 
   Lemma tele_split v u mdecl Δ γ av :
     mdecl.(ind_npars) = context_assumptions mdecl.(ind_params) ->
-    tsat g v (List.rev (subst_instance u (mdecl.(ind_params) ,,, Δ))) γ av ->
+    tsat g v (List.rev (mdecl.(ind_params) ,,, Δ)@[u]) γ av ->
     tsat g (subst_instance_valuation u v) (List.rev mdecl.(ind_params)) γ
       (firstn mdecl.(ind_npars) av) ∧
     tsat g (subst_instance_valuation u v) (List.rev Δ)
@@ -1109,7 +1109,7 @@ Section Sound.
     wfm (declared_name Σ) (#|cdecl.(cstr_args)| + #|mdecl.(ind_params)|) t ->
     let v' := subst_instance_valuation u v in
     let av := map (interp g v γ) args in
-    interp g v γ (subst0 (List.rev args) (expand_lets (cstr_telescope ind mdecl cdecl u) (subst_instance u t))) ≡
+    interp g v γ (subst0 (List.rev args) (expand_lets (cstr_telescope ind mdecl cdecl u) t@[u])) ≡
     interp g v' (tenv g v' (ctel cdecl) (penv g v' mdecl (firstn mdecl.(ind_npars) av))
                     (skipn mdecl.(ind_npars) av)) t.
   Proof.
@@ -1315,7 +1315,7 @@ Section Sound.
   Lemma ind_inst_params_subst Γ mdecl idecl pu pp idx :
     #|pp| = context_assumptions mdecl.(ind_params) ->
     ctx_inst (typing Σ) Γ (pp ++ idx) (List.rev (ind_telescope mdecl idecl pu)) ->
-    ∑ s, context_subst (subst_instance pu mdecl.(ind_params)) pp s.
+    ∑ s, context_subst mdecl.(ind_params)@[pu] pp s.
   Proof.
     intros hl h. unfold ind_telescope, app_context in h.
     rw /subst_instance /subst_instance_context /map_context_su map_app List.rev_app_distr in h.
@@ -1386,7 +1386,7 @@ Section Sound.
     let v' := subst_instance_valuation p.(puinst) v in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     nth_error idecl.(ind_ctors) k = Some cdecl ->
-    context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+    context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
     #|p.(pparams)| = mdecl.(ind_npars) ->
     #|p.(pcontext)| = S #|idecl.(ind_indices)| ->
     #|indices| = context_assumptions idecl.(ind_indices) ->
@@ -1445,7 +1445,7 @@ Section Sound.
     let v' := subst_instance_valuation p.(puinst) v in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
     nth_error idecl.(ind_ctors) k = Some cdecl ->
-    context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+    context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
     eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) mdecl cdecl) ->
     All_local_env (lift_typing1 TPΓ) (Γ ,,, brctx) ->
     satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
@@ -1684,7 +1684,7 @@ Section Sound.
   Lemma icbc_branch_env v γ ci mdecl idecl p br k cdecl s bs :
     declared_inductive Σ ci mdecl idecl ->
     nth_error idecl.(ind_ctors) k = Some cdecl ->
-    context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+    context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
     eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl) ->
     forall i, tenv g v (List.rev (inst_case_branch_context p br)) γ bs i ≡
               branch_env v mdecl cdecl p.(puinst) (map (interp g v γ) p.(pparams)) bs γ i.
@@ -1799,7 +1799,7 @@ Section Sound.
        body_shape_map_tel body_shape_rev List.rev_involutive. reflexivity.
   Qed.
 
-  Lemma body_shape_subst_instance u Δ : body_shape (subst_instance u Δ) = body_shape Δ.
+  Lemma body_shape_subst_instance u Δ : body_shape Δ@[u] = body_shape Δ.
   Proof.
     unfold body_shape. rw /subst_instance /subst_instance_context /map_context_su map_map.
     apply map_ext. intros [? [] ? ?]; reflexivity.
@@ -2097,7 +2097,7 @@ Section Sound.
     #|bs| = context_assumptions cdecl.(cstr_args) ->
     tsat g (subst_instance_valuation u v) (ctel cdecl) (penv g (subst_instance_valuation u v) mdecl pv) bs ->
     E 0 ≡ ctor_val idecl 0 bs -> (forall i, i < #|pv| -> E (S i) ≡ nth i (List.rev pv) ∅) ->
-    nth p.(proj_arg) bs ∅ ∈ interp g v E (subst_instance u pdecl.(proj_type)) ∧
+    nth p.(proj_arg) bs ∅ ∈ interp g v E pdecl.(proj_type)@[u] ∧
     (Sort.is_propositional pdecl.(proj_sort) -> nth p.(proj_arg) bs ∅ ≡ ∅).
   Proof.
     intros hdp hu hv hpv hp hbl hbs hE0 hEp.
@@ -2726,7 +2726,7 @@ Section Sound.
     eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
     #|args| = mdecl.(ind_npars) ->
     Mem Γ c (tInd p.(proj_ind) u args) ->
-    Mem Γ (tProj p u args s c) (subst0 (c :: List.rev args) (subst_instance u pdecl.(proj_type))).
+    Mem Γ (tProj p u args s c) (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]).
   Proof.
     intros hdp hu hs hl [hc]. destruct (proj_shape _ _ _ _ _ hdp) as [hcs [hk hps]].
     pose proof hdp as [[hd _] _].
@@ -3252,8 +3252,8 @@ Section Sound.
   (** ** Soundness *)
 
   Theorem model_sound :
-    (forall Γ t T, Σ ;;; Γ |- t : T -> PtyX Γ t T) ×
-    (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Γ  t u A).
+    (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> PtyX Γ t T) ×
+    (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Γ  t u A).
   Proof.
     apply (typing_convSpec0_ind Σ PtyX Pcm).
     - (* type_Rel *)
@@ -3889,8 +3889,8 @@ Section Sound.
   Qed.
 
   Corollary model_sound_pty :
-    (forall Γ t T, Σ ;;; Γ |- t : T -> Pty Γ t T) ×
-    (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Γ  t u A).
+    (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Γ t T) ×
+    (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Γ  t u A).
   Proof. split; [intros Γ t T h; exact (model_sound.1 Γ t T h).1|exact model_sound.2]. Qed.
 
 
@@ -3916,7 +3916,7 @@ Section Sound.
 
     Abbreviation TPP := (fun Δ t (T : term) => ((Σ ;;; Δ |- t : T) × Ppar Δ t)%type).
 
-    Lemma par_mem {Γ t T} : Σ ;;; Γ |- t : T ->
+    Lemma par_mem {Γ t T} : Σ ⨾ Γ ⊢ t : T ->
       forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
         interp g v γ t ∈ interp g v γ T.
     Proof. intros h. destruct (model_sound_pty.1 Γ t T h) as [_ [hm _]]. exact hm. Qed.
@@ -4017,8 +4017,8 @@ Section Sound.
     Qed.
 
     Theorem irr_parametric_aux :
-      (forall Γ t T, Σ ;;; Γ |- t : T -> Ppar Γ t) ×
-      (forall Γ t u A, convSpec0 typing Σ Γ t u A -> True).
+      (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Ppar Γ t) ×
+      (forall Γ t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> True).
     Proof.
       apply (typing_convSpec0_ind Σ (fun Γ t _ => Ppar Γ t) (fun _ _ _ _ => True)).
       all: try solve [intros; exact I].
@@ -4256,8 +4256,8 @@ Section Sound.
   (** Soundness and parametricity together, for the places that establish
       the hypotheses of this section once. *)
   Definition sound_par : Type :=
-    ((forall Γ t T, Σ ;;; Γ |- t : T -> Pty Γ t T) ×
-     (forall Γ t u A, convSpec0 typing Σ Γ t u A -> Pcm Γ t u A)) ×
+    ((forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Γ t T) ×
+     (forall Γ t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Γ t u A)) ×
     (forall irr own, own_stmt Σ g irr own -> Box (par_stmt Σ g irr own)).
 
   Corollary model_sound_par : sound_par.
@@ -4272,7 +4272,7 @@ Context (irr : nat -> bool) (own : inductive -> Instance.t -> bool).
 Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 Context (hpar : par_stmt Σ g irr own).
 
-Lemma par_mem' {Γ t T} : Σ ;;; Γ |- t : T ->
+Lemma par_mem' {Γ t T} : Σ ⨾ Γ ⊢ t : T ->
   forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
     interp g v γ t ∈ interp g v γ T.
 Proof. intros h. destruct (hsnd Γ t T h) as [_ [hm _]]. exact hm. Qed.

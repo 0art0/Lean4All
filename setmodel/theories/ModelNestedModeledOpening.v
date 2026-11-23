@@ -63,7 +63,7 @@ Proof.
  intros [tail head]. split; [apply IHassumptions; exact tail|]. split; [exact head|exact ttS].
 Qed.
 Lemma nested_typed_parameter_assignment {cf : checker_flags} Σ g
- (sound : forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) Γ Δ actual :
+ (sound : forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ g Γ t T) Γ Δ actual :
  assumption_context Δ ->
  ctx_inst (typing Σ) Γ actual (List.rev Δ) ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
@@ -82,7 +82,7 @@ Proof.
  intro i. exact (sym (nested_residual_substitution_environment g v Δ actual E assumptions count i)).
 Qed.
 Lemma nested_typed_smashed_assignment {cf : checker_flags} Σ g
- (sound : forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) Γ Δ actual :
+ (sound : forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ g Γ t T) Γ Δ actual :
  ctx_inst (typing Σ) Γ actual (List.rev Δ) ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] Δ).
@@ -118,11 +118,11 @@ Theorem nested_modeled_generic_opening kn md body marker nrec instance actual in
      (nested_constructor_source kn md body cd) target)
    body.(ind_ctors) targets ->
  forall v E x, satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  x ∈ interp g v E (tInd (mkInd kn 0) instance (actual ++ indices)) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.
@@ -146,7 +146,7 @@ Qed.
 Theorem nested_typed_generic_opening Γ kn md body marker nrec instance actual indices targets :
  declared_inductive base (mkInd kn 0) md body -> ind_informative body ->
  consistent_instance_ext Σ md.(ind_universes) instance -> fresh_global marker.(inductive_mind) base.(declarations) ->
- ctx_inst (typing Σ) Γ actual (List.rev (subst_instance instance md.(ind_params))) ->
+ ctx_inst (typing Σ) Γ actual (List.rev md.(ind_params)@[instance]) ->
  All2 (fun cd target =>
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
@@ -157,7 +157,7 @@ Theorem nested_typed_generic_opening Γ kn md body marker nrec instance actual i
  x ∈ interp g v E (tInd (mkInd kn 0) instance (actual ++ indices)) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.
@@ -178,10 +178,10 @@ Qed.
 
 Lemma nested_application_parameters Γ kn md body instance args T :
  declared_inductive base (mkInd kn 0) md body ->
- typing Σ Γ (tInd (mkInd kn 0) instance args) T ->
+ Σ ⨾ Γ ⊢ tInd (mkInd kn 0) instance args : T ->
  consistent_instance_ext Σ md.(ind_universes) instance ×
  ctx_inst (typing Σ) Γ (firstn (context_assumptions md.(ind_params)) args)
-   (List.rev (subst_instance instance md.(ind_params))).
+   (List.rev md.(ind_params)@[instance]).
 Proof.
  intros declared typed.
  destruct (typing_ind_args typed (mkInd kn 0) instance args eq_refl)
@@ -201,7 +201,7 @@ Theorem nested_typed_application_opening Γ kn md body marker nrec instance args
  let indices := skipn (context_assumptions md.(ind_params)) args in
  declared_inductive base (mkInd kn 0) md body -> ind_informative body ->
  fresh_global marker.(inductive_mind) base.(declarations) ->
- typing Σ Γ (tInd (mkInd kn 0) instance args) T ->
+ Σ ⨾ Γ ⊢ tInd (mkInd kn 0) instance args : T ->
  All2 (fun cd target =>
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
@@ -212,7 +212,7 @@ Theorem nested_typed_application_opening Γ kn md body marker nrec instance args
  x ∈ interp g v E (tInd (mkInd kn 0) instance args) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.
@@ -247,7 +247,7 @@ Context {I : Set} (kn : kername) (md : mutual_inductive_body) (body : one_induct
     depends on the recursive family belongs to the surrounding block proof. *)
 Definition nested_opening_admissible Q i : SProp :=
  sat_ctx g (v i) (subst_env g (v i) (List.rev (actual i)) 0 (E Q i))
-   (subst_instance instance (smash_context [] md.(ind_params))).
+   (smash_context [] md.(ind_params))@[instance].
 Definition nested_modeled_source_operator Q (ix : I * ZFSet) : SProp :=
  nested_opening_admissible Q ix.1 ∧
  ix.2 ∈ interp g (v ix.1) (E Q ix.1) (tInd (mkInd kn 0) instance (actual ix.1 ++ indices ix.1)).
@@ -256,7 +256,7 @@ Definition nested_modeled_opened_operator Q (ix : I * ZFSet) : SProp :=
  let alias := nested_actual_marker_environment g kn md marker nrec instance (actual ix.1) (v ix.1) (E Q ix.1) in
  nested_generic_observed_values alias (v ix.1) (E Q ix.1) body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec (actual ix.1) md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec (actual ix.1) target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec (actual ix.1) target)) targets)
    (map (interp alias (v ix.1) (E Q ix.1)) (skipn nrec (actual ix.1)))
    (skipn nrec (map (interp g (v ix.1) (E Q ix.1)) (actual ix.1)) ++
       map (interp g (v ix.1) (E Q ix.1)) (indices ix.1)) ix.2.

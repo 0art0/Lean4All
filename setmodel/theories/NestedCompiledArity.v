@@ -23,7 +23,7 @@ Lemma nested_arity_lift t n k : nested_telescope_arity (lift n k t) = nested_tel
 Proof. induction t using term_forall_list_ind in k |- *; cbn; auto. all: try (f_equal; auto). Qed.
 Lemma nested_arity_rename t f : nested_telescope_arity (rename f t) = nested_telescope_arity t.
 Proof. induction t using term_forall_list_ind in f |- *; cbn; auto; f_equal; auto. Qed.
-Lemma nested_arity_instance t u : nested_telescope_arity (subst_instance u t) = nested_telescope_arity t.
+Lemma nested_arity_instance t u : nested_telescope_arity t@[u] = nested_telescope_arity t.
 Proof. induction t using term_forall_list_ind; cbn; auto; f_equal; auto. Qed.
 Lemma nested_arity_subst ind t values k : nested_constructor_telescope ind t ->
  nested_telescope_arity (subst values k t) = nested_telescope_arity t.

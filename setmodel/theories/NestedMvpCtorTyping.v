@@ -157,7 +157,7 @@ Lemma mvp_occ_sorts_nth Σ kn target g q Ξ1 d Ξ2 ind k :
   mvp_occ_sorts_okb Σ kn target g q (Ξ1 ++ d :: Ξ2) ->
   mvp_occurrence Σ kn target g (q + #|Ξ1|) d.(decl_type) = Some (ind, k) ->
   ∑ cmd bc, (mvp_container Σ k = Some cmd) × (nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc) ×
-    (subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort)).
+    (bc.(ind_sort)@[k.1.2] = d.(decl_sort)).
 Proof.
   induction Ξ1 as [|x Ξ1 IH] in q |- *; cbn.
   - rewrite Nat.add_0_r => /andP [h _] ho. rewrite ho in h.
@@ -168,7 +168,7 @@ Proof.
 Qed.
 
 Lemma lift_typing_retype {cf : checker_flags} {gc : GuardChecker} (Σ1 Σ2 : global_env_ext) Γ1 Γ2 T T' s r :
-  lift_typing typing Σ1 Γ1 (TypUnivRel T s r) -> Σ2 ;;; Γ2 |- T' : tSort s ->
+  lift_typing typing Σ1 Γ1 (TypUnivRel T s r) -> Σ2 ⨾ Γ2 ⊢ T' : tSort s ->
   lift_typing typing Σ2 Γ2 (TypUnivRel T' s r).
 Proof.
   intros [_ [s' [_ hb]]] ht. split; [exact tt|]. cbn in hb. destruct hb as [[e hr]]. subst s'.
@@ -176,7 +176,7 @@ Proof.
 Qed.
 
 Lemma lift_typing_retype_inst {cf : checker_flags} {gc : GuardChecker} (Σ1 Σ2 : global_env_ext) Γ1 Γ2 T T' s r (u : Instance.t) :
-  lift_typing typing Σ1 Γ1 (TypUnivRel T s r) -> Σ2 ;;; Γ2 |- T' : tSort s@[u] ->
+  lift_typing typing Σ1 Γ1 (TypUnivRel T s r) -> Σ2 ⨾ Γ2 ⊢ T' : tSort s@[u] ->
   lift_typing typing Σ2 Γ2 (TypUnivRel T' s@[u] r).
 Proof.
   intros [_ [s' [_ hb]]] ht. split; [exact tt|]. cbn in hb. destruct hb as [[e hr]]. subst s'.
@@ -186,7 +186,7 @@ Qed.
 (** G5: a term judgment (with the sort of its type) carried along a map of
     typings that sends sorts to sorts. *)
 Lemma lift_TermTyp_map {cf : checker_flags} {gc : GuardChecker} (Σ1 Σ2 : global_env_ext) Γ1 Γ2 (f : term -> term) t T :
-  (forall a A, Σ1 ;;; Γ1 |- a : A -> Σ2 ;;; Γ2 |- f a : f A) ->
+  (forall a A, Σ1 ⨾ Γ1 ⊢ a : A -> Σ2 ⨾ Γ2 ⊢ f a : f A) ->
   (forall s, ∑ s', f (tSort s) = tSort s') ->
   lift_typing typing Σ1 Γ1 (TermTyp t T) -> lift_typing typing Σ2 Γ2 (TermTyp (f t) (f T)).
 Proof.
@@ -209,7 +209,7 @@ Proof. intros w. split; [exact w|]. intros c hc. cbn in hc. now apply UnivConstr
 
 (** Monomorphic typing holds under any universe declaration. *)
 Lemma mono_typing_transfer Σ0 φ Γ t T : wf Σ0 ->
-  (Σ0, Monomorphic_ctx) ;;; Γ |- t : T -> (Σ0, φ) ;;; Γ |- t : T.
+  (Σ0, Monomorphic_ctx) ⨾ Γ ⊢ t : T -> (Σ0, φ) ⨾ Γ ⊢ t : T.
 Proof.
   intros w h0. have wk := mono_wf_ext_wk Σ0 w.
   have h1 := typing_subst_instance' Σ0 φ Γ t T [] Monomorphic_ctx wk h0 eq_refl.
@@ -226,7 +226,7 @@ Qed.
     environment, under any universe declaration. *)
 Lemma mono_complete_typing Σ0 φ C cmd Γ t T : wf Σ0 -> declared_minductive Σ0 C cmd ->
   cmd.(ind_bodies) <> [] ->
-  arities_env (Σ0, Monomorphic_ctx) C cmd ;;; Γ |- t : T -> (Σ0, φ) ;;; Γ |- t : T.
+  arities_env (Σ0, Monomorphic_ctx) C cmd ⨾ Γ ⊢ t : T -> (Σ0, φ) ⨾ Γ ⊢ t : T.
 Proof.
   intros w hd hne ht.
   exact (mono_typing_transfer Σ0 φ Γ t T w (typing_complete (Σ := (Σ0, Monomorphic_ctx)) w hd hne ht)).
@@ -236,7 +236,7 @@ Qed.
     instance, holds in the full environment. *)
 Lemma poly_complete_typing Σ0 φ C cmd Γ t T u : wf Σ0 -> declared_minductive Σ0 C cmd ->
   cmd.(ind_bodies) <> [] -> consistent_instance_ext (Σ0, φ) cmd.(ind_universes) u ->
-  arities_env (Σ0, cmd.(ind_universes)) C cmd ;;; Γ |- t : T -> (Σ0, φ) ;;; Γ@[u] |- t@[u] : T@[u].
+  arities_env (Σ0, cmd.(ind_universes)) C cmd ⨾ Γ ⊢ t : T -> (Σ0, φ) ⨾ Γ@[u] ⊢ t@[u] : T@[u].
 Proof.
   intros w hd hne hu ht.
   have h := typing_complete (Σ := (Σ0, cmd.(ind_universes))) w hd hne ht.
@@ -245,7 +245,7 @@ Qed.
 
 (** Closed assumption arguments of sort type form a substitution. *)
 Lemma subslet_sorts Σ Γ (l : list term) (ps : context) :
-  All2 (fun a p => p.(decl_body) = None × ∑ s, p.(decl_type) = tSort s × Σ ;;; Γ |- a : tSort s) l ps ->
+  All2 (fun a p => p.(decl_body) = None × ∑ s, p.(decl_type) = tSort s × Σ ⨾ Γ ⊢ a : tSort s) l ps ->
   subslet Σ Γ l ps.
 Proof.
   induction 1 as [|a p l ps [hb [s [hp ha]]] _ IH]; [constructor|].
@@ -280,7 +280,7 @@ Qed.
     the key universe instance and the key parameter substitution. *)
 Lemma mvp_copy_indices_context (k : mvp_key) b :
   (forall d, In d b.(ind_indices) -> d.(decl_body) = None) ->
-  nested_binders_context (mvp_copy_indices k b) = subst_context (List.rev k.2) 0 (subst_instance k.1.2 b.(ind_indices)).
+  nested_binders_context (mvp_copy_indices k b) = subst_context (List.rev k.2) 0 b.(ind_indices)@[k.1.2].
 Proof.
   rewrite /nested_binders_context /mvp_copy_indices.
   induction (ind_indices b) as [|[na [bd|] T s] I IH]; intros ha; [reflexivity| |].
@@ -525,7 +525,7 @@ Proof.
   - exact (NoDup_on_global_decls _ _ _ _ wfΣ0.2).
 Qed.
 
-Lemma mvp_typing_swap Γ t T : Σs ;;; Γ |- t : T -> Σt ;;; nested_map_context sw Γ |- rn t : rn T.
+Lemma mvp_typing_swap Γ t T : Σs ⨾ Γ ⊢ t : T -> Σt ⨾ nested_map_context sw Γ ⊢ rn t : rn T.
 Proof.
   exact (typing_rename_inductives sw Σs.1 univs Σt.1 mvp_agree (mvp_swap_injective kn target)
     mvp_prefix_agree mvp_rec_agree mvp_fresh_target Γ t T).
@@ -557,7 +557,7 @@ Qed.
 Lemma mvp_sort_id s : wf_sort Σ s -> s@[uabs] = s.
 Proof. intros h. exact (abstract_sort_identity Σ s mvp_wf_ext_wk h). Qed.
 
-Lemma mvp_params_inst : subst_instance uabs md.(ind_params) = md.(ind_params).
+Lemma mvp_params_inst : md.(ind_params)@[uabs] = md.(ind_params).
 Proof. exact (abstract_typed_context_identity Σ _ mvp_wf_ext_wk mvp_params_wf). Qed.
 
 Lemma mvp_consistent : consistent_instance_ext Σt mt.(ind_universes) uabs.
@@ -576,7 +576,7 @@ Proof. by rewrite /mvp_params List.length_rev length_map. Qed.
 
 Lemma mvp_type_ind Ξ j b : nth_error mt.(ind_bodies) j = Some b -> b.(ind_indices) = [] ->
   wf_sort Σ b.(ind_sort) -> wf_local Σt (md.(ind_params) ,,, Ξ) ->
-  Σt ;;; md.(ind_params) ,,, Ξ |- tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ|) : tSort b.(ind_sort).
+  Σt ⨾ md.(ind_params) ,,, Ξ ⊢ tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ|) : tSort b.(ind_sort).
 Proof.
   intros hb hi hs hw.
   have hci : ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) (mvp_params_at #|md.(ind_params)| #|Ξ|)
@@ -595,8 +595,8 @@ Qed.
 Lemma mvp_type_iind Ξ j b idx : nth_error mt.(ind_bodies) j = Some b ->
   wf_sort Σ b.(ind_sort) -> wf_local Σt (md.(ind_params) ,,, Ξ) ->
   ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) idx
-    (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|Ξ|)) 0 (List.rev (subst_instance uabs b.(ind_indices)))) ->
-  Σt ;;; md.(ind_params) ,,, Ξ |- tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ| ++ idx) : tSort b.(ind_sort).
+    (subst_telescope (List.rev (mvp_params_at #|md.(ind_params)| #|Ξ|)) 0 (List.rev b.(ind_indices)@[uabs])) ->
+  Σt ⨾ md.(ind_params) ,,, Ξ ⊢ tInd (mkInd target j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ| ++ idx) : tSort b.(ind_sort).
 Proof.
   intros hb hs hw hix.
   have hpar : ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) (mvp_params_at #|md.(ind_params)| #|Ξ|)
@@ -615,7 +615,7 @@ Proof.
   change (ind_sort (arities_body b)) with (ind_sort b) in ht. now rewrite mvp_sort_id in ht.
 Qed.
 
-Lemma mvp_wf_sort_source Γ T s : Σs ;;; Γ |- T : tSort s -> wf_sort Σ s.
+Lemma mvp_wf_sort_source Γ T s : Σs ⨾ Γ ⊢ T : tSort s -> wf_sort Σ s.
 Proof. intros h. exact (typing_wf_sort mvp_wf_source h). Qed.
 
 Lemma mvp_fixes_target_kn : fixes_names Σs.1 (fun k => if k == target then kn else k).
@@ -625,7 +625,7 @@ Proof.
   exact mvp_lookup_target.
 Qed.
 
-Lemma mvp_field_rename Γ t s : Σs ;;; Γ |- t : tSort s ->
+Lemma mvp_field_rename Γ t s : Σs ⨾ Γ ⊢ t : tSort s ->
   nested_map_names (mvp_rename kn target) t = rn t.
 Proof.
   intros h. symmetry. apply mvp_swap_rename.
@@ -669,7 +669,7 @@ Qed.
 (** *** G4: typing facts of the source constructor conclusion *)
 
 Lemma mvp_concl_typed i b j c : nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) j = Some c ->
-  Σs ;;; md.(ind_params) ,,, c.(cstr_args) |- cstr_concl kn md i c : tSort b.(ind_sort).
+  Σs ⨾ md.(ind_params) ,,, c.(cstr_args) ⊢ cstr_concl kn md i c : tSort b.(ind_sort).
 Proof.
   intros hb hj.
   destruct (All2_nth_sig _ _ _ _ _ hj (onConstructors (mvp_source_body _ _ hb))) as [cu [_ oc]].
@@ -820,7 +820,7 @@ Lemma mvp_fields_typed (wfΣt : wf Σt.1) (A : context) (g : nat) (res : nat -> 
      mvp_occurrence D kn target g #|Ξ1| d.(decl_type) = Some (ind, k) -> #|Ξc| = #|Ξ1| ->
      wf_local Σt (md.(ind_params) ,,, Ξc) ->
      (∑ Ξr, Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A))) ->
-     Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
+     Σt ⨾ md.(ind_params) ,,, Ξc ⊢ nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
        tSort d.(decl_sort))
   (hres : forall Ξ, #|Ξ| = #|A| -> wf_local Σt (md.(ind_params) ,,, Ξ) ->
      (#|A| <= g -> Ξ = nested_map_context sw (List.rev A)) ->
@@ -891,7 +891,7 @@ Qed.
 
 Lemma mvp_type_ind_src Ξ j b : nth_error md.(ind_bodies) j = Some b -> b.(ind_indices) = [] ->
   wf_local Σs (md.(ind_params) ,,, Ξ) ->
-  Σs ;;; md.(ind_params) ,,, Ξ |- tInd (mkInd kn j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ|) : tSort b.(ind_sort).
+  Σs ⨾ md.(ind_params) ,,, Ξ ⊢ tInd (mkInd kn j) uabs (mvp_params_at #|md.(ind_params)| #|Ξ|) : tSort b.(ind_sort).
 Proof.
   intros hb hi hw.
   have hci : ctx_inst (typing Σs) (md.(ind_params) ,,, Ξ) (mvp_params_at #|md.(ind_params)| #|Ξ|)
@@ -962,7 +962,7 @@ Lemma copy_params_closed : closed_ctx cmd.(ind_params).
 Proof. exact (closed_wf_local (Σ := (Σ0, cmd.(ind_universes))) wfΣ0 (onParams copy_onI)). Qed.
 
 (** G2: the container's staged typing, read at the occurrence instance. *)
-Lemma copy_inst_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ;;; Γ |- t : T -> Σ ;;; Γ@[ui] |- t@[ui] : T@[ui].
+Lemma copy_inst_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ⨾ Γ ⊢ t : T -> Σ ⨾ Γ@[ui] ⊢ t@[ui] : T@[ui].
 Proof. intros hne ht. exact (@poly_complete_typing _ _ _ pst gcc Σ0 univs C cmd Γ t T ui wfΣ0 copy_declared hne hcons ht). Qed.
 
 Lemma copy_swap_target : sw target = kn.
@@ -976,7 +976,7 @@ Qed.
 Lemma copy_arg_src a p : mvp_arg_okb target md ui a p = true ->
   rn (rn a) = a ×
   (p.(decl_type)@[ui] = tSort (match p.(decl_type)@[ui] with tSort s => s | _ => Sort.type0 end) ×
-  Σs ;;; md.(ind_params) |- rn a : tSort (match p.(decl_type)@[ui] with tSort s => s | _ => Sort.type0 end)).
+  Σs ⨾ md.(ind_params) ⊢ rn a : tSort (match p.(decl_type)@[ui] with tSort s => s | _ => Sort.type0 end)).
 Proof.
   destruct a; try discriminate. destruct ind as [m j]. rw /mvp_arg_okb /=.
   destruct (m == target) eqn:e1; [|discriminate]. apply eqb_eq in e1. subst m.
@@ -1019,8 +1019,8 @@ Proof.
 Qed.
 
 Lemma copy_lead_term Ξ t T :
-  Σ ;;; cmd.(ind_params)@[ui] ,,, Ξ |- t : T ->
-  Σt ;;; md.(ind_params) ,,, subst_context (List.rev k.2) 0 Ξ |- subst (List.rev k.2) #|Ξ| t : subst (List.rev k.2) #|Ξ| T.
+  Σ ⨾ cmd.(ind_params)@[ui] ,,, Ξ ⊢ t : T ->
+  Σt ⨾ md.(ind_params) ,,, subst_context (List.rev k.2) 0 Ξ ⊢ subst (List.rev k.2) #|Ξ| t : subst (List.rev k.2) #|Ξ| T.
 Proof.
   intros h1.
   have [htf hTf] := typing_fixed Σ _ _ _ sw wfΣ0 h1 mvp_swap_fixes.
@@ -1043,8 +1043,8 @@ Proof.
 Qed.
 
 Lemma copy_lead Ξ T s :
-  Σ ;;; cmd.(ind_params)@[ui] ,,, Ξ |- T : tSort s ->
-  Σt ;;; md.(ind_params) ,,, subst_context (List.rev k.2) 0 Ξ |- subst (List.rev k.2) #|Ξ| T : tSort s.
+  Σ ⨾ cmd.(ind_params)@[ui] ,,, Ξ ⊢ T : tSort s ->
+  Σt ⨾ md.(ind_params) ,,, subst_context (List.rev k.2) 0 Ξ ⊢ subst (List.rev k.2) #|Ξ| T : tSort s.
 Proof. intros h. exact (copy_lead_term Ξ T (tSort s) h). Qed.
 
 (** G1 x G2: a container typing in the container's own universe context
@@ -1053,10 +1053,10 @@ Proof. intros h. exact (copy_lead_term Ξ T (tSort s) h). Qed.
     abstract universe variables) and then instantiated. *)
 Let Σu : global_env_ext := (Σ0, cmd.(ind_universes)).
 
-Lemma copy_univ_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ;;; Γ |- t : T -> Σu ;;; Γ |- t : T.
+Lemma copy_univ_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ⨾ Γ ⊢ t : T -> Σu ⨾ Γ ⊢ t : T.
 Proof. intros hne ht. exact (typing_complete (Σ := Σu) wfΣ0 copy_declared hne ht). Qed.
 
-Lemma copy_univ_inst Γ t T : Σu ;;; Γ |- t : T -> Σ ;;; Γ@[ui] |- t@[ui] : T@[ui].
+Lemma copy_univ_inst Γ t T : Σu ⨾ Γ ⊢ t : T -> Σ ⨾ Γ@[ui] ⊢ t@[ui] : T@[ui].
 Proof.
   intros ht.
   exact (typing_subst_instance_decl Σ Γ t T C (InductiveDecl cmd) ui wfΣ0
@@ -1070,7 +1070,7 @@ Qed.
     under [ui] and is well formed after the target parameters. *)
 Lemma copy_indices_wf b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_ctx_check (lookup_global D) mvp_mono_inst [] bc.(ind_indices) ->
-  (nested_binders_context (mvp_copy_indices k bc) = subst_instance ui bc.(ind_indices)) ×
+  (nested_binders_context (mvp_copy_indices k bc) = bc.(ind_indices)@[ui]) ×
   wf_local Σ (md.(ind_params) ,,, nested_binders_context (mvp_copy_indices k bc)).
 Proof.
   intros hb hc.
@@ -1141,7 +1141,7 @@ Qed.
 Lemma copy_indices_facts b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_ctx_check (lookup_global D) mvp_mono_inst [] bc.(ind_indices) ->
   closedn_ctx 0 bc.(ind_indices) × (forallb (fun d => wf_universes Σu d.(decl_type)) bc.(ind_indices)) ×
-  wf_local Σ (subst_instance ui bc.(ind_indices)).
+  wf_local Σ bc.(ind_indices)@[ui].
 Proof.
   intros hb hc.
   pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives copy_onI) hb) as ob.
@@ -1167,8 +1167,8 @@ Qed.
 Lemma copy_target_tele b0 bc n d : nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_ctx_check (lookup_global D) mvp_mono_inst [] bc.(ind_indices) ->
   subst_telescope (List.rev (mvp_params_at n d)) 0
-    (List.rev (subst_instance uabs (nested_binders_context ([] ++ mvp_copy_indices k bc)))) =
-  List.rev (subst_instance ui bc.(ind_indices)).
+    (List.rev (nested_binders_context ([] ++ mvp_copy_indices k bc))@[uabs]) =
+  List.rev bc.(ind_indices)@[ui].
 Proof.
   intros hb hc. destruct (copy_indices_facts _ _ hb hc) as (hcl & _ & hwi).
   rewrite app_nil_l (fst (copy_indices_wf _ _ hb hc)).
@@ -1186,11 +1186,11 @@ Lemma copy_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc :
   mvp_lead_instb D (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
-  wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ))) ->
+  wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 Λ@[ui])) ->
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
-    (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)))
-    (map (fun t => subst (List.rev k.2) (#|Λ| + #|Ξ'|) (subst_instance ui t)) idx)
-    (List.rev (subst_instance ui bc.(ind_indices))).
+    (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 Λ@[ui]))
+    (map (fun t => subst (List.rev k.2) (#|Λ| + #|Ξ'|) t@[ui]) idx)
+    (List.rev bc.(ind_indices)@[ui]).
 Proof.
   intros hb hc hl hwl hu hw.
   destruct (copy_indices_facts _ _ hb hc) as (hcl & huI & _).
@@ -1253,12 +1253,12 @@ Lemma orig_index_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) idx b0 bc :
   mvp_ctx_check (lookup_global D) mvp_mono_inst [] bc.(ind_indices) ->
   forallb (mvp_lower_okb #|Ξr|) idx ->
   mvp_inst_check (mvp_ext_lookup D kn md) (mvp_src_oki md) (md.(ind_params) ,,, Γ0)
-    (map (mvp_lower #|Ξr|) idx) (List.rev (subst_instance ui bc.(ind_indices))) ->
+    (map (mvp_lower #|Ξr|) idx) (List.rev bc.(ind_indices)@[ui]) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
   forallb (wf_universes Σs) idx ->
   wf_local Σt (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) ->
   ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
-    (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) (map rn idx) (List.rev (subst_instance ui bc.(ind_indices))).
+    (md.(ind_params) ,,, (Ξr ++ nested_map_context sw Γ0)) (map rn idx) (List.rev bc.(ind_indices)@[ui]).
 Proof.
   intros hb hc hlow hck hwl hu hw.
   destruct (copy_indices_facts _ _ hb hc) as (hcl & _ & hwi).
@@ -1305,13 +1305,13 @@ Qed.
     typed at its source sort. *)
 Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
   A = Ξ1 ++ d :: Ξ2 ->
-  Σs ;;; md.(ind_params) ,,, List.rev Ξ1 |- d.(decl_type) : tSort d.(decl_sort) ->
+  Σs ⨾ md.(ind_params) ,,, List.rev Ξ1 ⊢ d.(decl_type) : tSort d.(decl_sort) ->
   mvp_occurrence D kn target g #|Ξ1| d.(decl_type) = Some (ind, k) ->
-  nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort) ->
+  nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> bc.(ind_sort)@[k.1.2] = d.(decl_sort) ->
   mvp_ctx_check (lookup_global D) mvp_mono_inst [] bc.(ind_indices) ->
   mvp_orig_instb D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) d.(decl_type) ->
   #|Ξc| = #|Ξ1| -> Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A)) -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
-  Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
+  Σt ⨾ md.(ind_params) ,,, Ξc ⊢ nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
     tSort d.(decl_sort).
 Proof.
   intros eA hty ho hbc hs hc hinst hl eΞ hw.
@@ -1364,7 +1364,7 @@ Proof.
 Qed.
 
 Lemma prod_dom_rel {Σ' : global_env_ext} {Γ na s1 s2 A B T} :
-  Σ' ;;; Γ |- tProd na s1 s2 A B : T -> isSortRel s1 na.(binder_relevance).
+  Σ' ⨾ Γ ⊢ tProd na s1 s2 A B : T -> isSortRel s1 na.(binder_relevance).
 Proof.
   intros h. remember (tProd na s1 s2 A B) as t eqn:et. induction h; try discriminate; [|eauto|eauto|eauto].
   injection et as -> -> -> -> ->.
@@ -1383,7 +1383,7 @@ Qed.
 Lemma copy_late_typed (wfΣt : wf Σt.1) Ξc T s :
   mvp_copy_late_termb D cmd #|Ξc| T s -> wf_universes Σu T -> wf_local Σu cmd.(ind_params) ->
   wf_local Σt (md.(ind_params) ,,, Ξc) ->
-  Σt ;;; md.(ind_params) ,,, Ξc |- subst (List.rev k.2) #|Ξc| T@[ui] : tSort s@[ui].
+  Σt ⨾ md.(ind_params) ,,, Ξc ⊢ subst (List.rev k.2) #|Ξc| T@[ui] : tSort s@[ui].
 Proof.
   intros hl8 hu0 hwp hw. rw /mvp_copy_late_termb in hl8.
   destruct (andb_prop _ _ hl8) as [el' hc]. apply eqb_eq in el'.
@@ -1452,13 +1452,13 @@ Lemma copy_fields_typed (wfΣt : wf Σt.1) (A : context) (res : nat -> list term
        mvp_lead_instb D (cmd.(ind_params) ,,, List.rev (firstn (mvp_lead C A) A)) (S (#|Ξ1| - mvp_lead C A)) idx
           (mvp_index_tele (mvp_lead C A) cb)))
   (hres : forall Ξ', #|Ξ'| = #|A| - mvp_lead C A ->
-     wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui (List.rev (firstn (mvp_lead C A) A))))) ->
+     wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (List.rev (firstn (mvp_lead C A) A))@[ui])) ->
      nested_constructor_typed Σt target uabs o ri s
-       (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui (List.rev (firstn (mvp_lead C A) A)))))
+       (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (List.rev (firstn (mvp_lead C A) A))@[ui]))
        (ncv_result (res #|A|))) :
   forall T Ξ1 Ξc, A = Ξ1 ++ T -> #|Ξc| = #|Ξ1| -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
-  (#|Ξ1| <= mvp_lead C A -> Ξc = subst_context (List.rev k.2) 0 (subst_instance ui (List.rev Ξ1))) ->
-  (mvp_lead C A <= #|Ξ1| -> ∑ Ξ', Ξc = Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui (List.rev (firstn (mvp_lead C A) A)))) ->
+  (#|Ξ1| <= mvp_lead C A -> Ξc = subst_context (List.rev k.2) 0 (List.rev Ξ1)@[ui]) ->
+  (mvp_lead C A <= #|Ξ1| -> ∑ Ξ', Ξc = Ξ' ++ subst_context (List.rev k.2) 0 (List.rev (firstn (mvp_lead C A) A))@[ui]) ->
   nested_constructor_typed Σt target uabs o ri s (md.(ind_params) ,,, Ξc)
     (mvp_fields (mvp_copy_field D kn target md C cmd k) #|Ξ1| (mvp_inst_sorts ui T) res).
 Proof.
@@ -1761,7 +1761,7 @@ Qed.
 
 Lemma copy_rev_mapi_vass (L : context) : (forall d, In d L -> d.(decl_body) = None) ->
   List.rev (mapi_rec (fun i d => vass d.(decl_name) d.(decl_sort)@[ui] (subst (List.rev k.2) i d.(decl_type)@[ui])) L 0) =
-  subst_context (List.rev k.2) 0 (subst_instance ui (List.rev L)).
+  subst_context (List.rev k.2) 0 (List.rev L)@[ui].
 Proof.
   induction L as [|d L IH] using rev_ind; intros hb; [reflexivity|].
   rewrite mapi_rec_app List.rev_app_distr IH; [intros e he; apply hb; apply in_or_app; now left|].

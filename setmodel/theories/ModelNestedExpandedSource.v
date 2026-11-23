@@ -25,7 +25,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
 (** Material reduction is a typed conversion: binder steps by the safechecker
     theorem, lifts by [conv_Up] and [conv_UpA]. *)
 Theorem material_reduction_comparison Γ t u (reduced : material_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+ forall T, Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
  induction reduced; intros X typed.
  - exact (nested_binder_reduction_comparison (gcc:=gcc) (pst:=@comparison_positivity_stable _ _ gcc) wfΣ hInj hHeads hNorm _ _ _ n _ typed).
@@ -66,7 +66,7 @@ Qed.
 Lemma expanded_source_observation heads Γ marker u source expanded
  (checked : generic_container_expansion_using abstracts Σ owner md heads Γ marker u source expanded) :
  nested_constructor_telescope marker source ->
- forall A, typing Σ Γ source A -> forall v E values result,
+ forall A, Σ ⨾ Γ ⊢ source : A -> forall v E values result,
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  nested_constructor_observation g v E source values result ↔
  nested_constructor_observation g v E
@@ -110,7 +110,7 @@ Proof.
 Qed.
 Theorem expanded_source_guard_factorization heads Γ marker u source expanded
  (checked : generic_container_expansion_using abstracts Σ owner md heads Γ marker u source expanded)
- A (shape : nested_constructor_telescope marker source) (typed : typing Σ Γ source A)
+ A (shape : nested_constructor_telescope marker source) (typed : Σ ⨾ Γ ⊢ source : A)
  v E values result (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) :
  nested_constructor_observation g v E source values result ↔
  expanded_constructor_fields g v E owner (abstract_ind_instance md) expanded values ∧
@@ -127,8 +127,8 @@ Theorem expanded_constructor_fits heads body k cd i expanded
  (checked : generic_container_expansion_using abstracts Σ owner md heads md.(ind_params)
    (mkInd owner i) (abstract_ind_instance md)
    (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd)) expanded)
- A (typed : typing Σ md.(ind_params)
-   (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd)) A)
+ A (typed : Σ ⨾ md.(ind_params) ⊢
+   it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd) : A)
  v pv values indices (count : #|pv| = context_assumptions md.(ind_params))
  (hv : satisfies v (global_ext_constraints Σ))
  (hE : sat_ctx g v (penv g v md pv) md.(ind_params)) :
@@ -160,8 +160,8 @@ Theorem expanded_family_source_values heads body i expansions
    generic_container_expansion_using abstracts Σ owner md heads md.(ind_params)
      (mkInd owner i) (abstract_ind_instance md)
      (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd)) expanded ×
-   (∑ A, typing Σ md.(ind_params)
-     (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd)) A))
+   (∑ A, Σ ⨾ md.(ind_params) ⊢
+     it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl owner md i cd) : A))
    body.(ind_ctors) expansions)
  v pv indices x (npars : md.(ind_npars) = context_assumptions md.(ind_params))
  (count : #|pv| = md.(ind_npars))

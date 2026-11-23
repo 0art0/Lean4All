@@ -15,7 +15,7 @@ Definition npl_fields : context :=
 Definition npl_indices := [tRel 0;tRel 1;tRel 2;tRel 3].
 Definition npl_actual := [tRel 0].
 Definition npl_substitution := [tRel 0;tRel 0].
-Lemma npl_substituted u : context_subst (subst_instance u npl_params) npl_actual npl_substitution.
+Lemma npl_substituted u : context_subst npl_params@[u] npl_actual npl_substitution.
 Proof.
  change (context_subst (subst_instance u npl_params) npl_actual
    (mk_ctx_subst (subst_instance u npl_params) npl_actual)).
@@ -33,7 +33,7 @@ Definition npl_constructor : constructor_body :=
        (tInd (mkInd nm_target 0) [] (tRel 3 :: npl_indices)) |}.
 Definition npl_mixed_params := vass nm_name Sort.type1 (tSort Sort.type0) :: npl_params.
 Definition npl_mixed_actual := [tRel 1;tRel 0].
-Example npl_mixed_substitution : mk_ctx_subst (subst_instance [] npl_mixed_params) npl_mixed_actual =
+Example npl_mixed_substitution : mk_ctx_subst npl_mixed_params@[[]] npl_mixed_actual =
  [tRel 0;tRel 1;tRel 1].
 Proof. reflexivity. Qed.
 Module ModelNestedParameterLetsTests (Import Z : IZFU).
@@ -50,7 +50,7 @@ Example npl_residual_fit g v A x : x ∈ A ->
 Proof. intro hx. split; [reflexivity|]. split; [split; [exact hx|exact ttS]|reflexivity]. Qed.
 Example npl_source_fit g v A x : x ∈ A ->
  nested_bound_fits g v [] npl_fields npl_indices
-   (tenv g v (List.rev (subst_instance [] npl_params)) (scons A (fun _ => ∅)) [A]) [x] [x;x;A;A].
+   (tenv g v (List.rev npl_params@[[]]) (scons A (fun _ => ∅)) [A]) [x] [x;x;A;A].
 Proof.
  intro hx. apply (sndS (nested_parameter_lets_source_fits g v [] 1 npl_params npl_actual npl_substitution
    npl_fields npl_indices (scons A (fun _ => ∅)) [x] [x;x;A;A] (npl_substituted []))).
@@ -88,7 +88,7 @@ Example npl_fixed_and_residual g v A B x : x ∈ B ->
 Proof. intro hx. split; [reflexivity|]. split; [split; [exact hx|exact ttS]|reflexivity]. Qed.
 Example npl_mixed_source g v A B x : x ∈ B ->
  nested_bound_fits g v [] npl_fields [tRel 0;tRel 1;tRel 2;tRel 3;tRel 4]
-   (tenv g v (List.rev (subst_instance [] npl_mixed_params))
+   (tenv g v (List.rev npl_mixed_params@[[]])
      (scons B (scons A (fun _ => ∅))) [A;B]) [x] [x;x;B;A;A].
 Proof.
  intro hx.

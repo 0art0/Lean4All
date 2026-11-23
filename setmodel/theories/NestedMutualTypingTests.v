@@ -14,7 +14,7 @@ Section Rose.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 Let staged := arities_env Σ nm_target nmd_rose.
 Lemma nmt_rose_family Γ i : i < 2 -> wf_local staged Γ ->
- typing staged Γ (tInd (mkInd nm_target i) [] []) (tSort Sort.type0).
+ staged ⨾ Γ ⊢ tInd (mkInd nm_target i) [] [] : tSort Sort.type0.
 Proof.
  intros small hw. replace Sort.type0 with (subst_instance_sort [] Sort.type0) by (apply closedu_subst_instance_univ; reflexivity).
  destruct i as [|[|i]]; [| |lia].
@@ -48,8 +48,8 @@ Proof.
    apply nct_result. apply nmt_rose_family; [lia|rose_context].
 Qed.
 Theorem nmt_rose_constructor_typing :
- Alli (fun i body => All (fun c => typing staged [] c.(cstr_type)
-   (tSort (it_sort_of_prod nmd_rose.(ind_params) (it_sort_of_prod c.(cstr_args) body.(ind_sort)))))
+ Alli (fun i body => All (fun c => staged ⨾ [] ⊢ c.(cstr_type) :
+   tSort (it_sort_of_prod nmd_rose.(ind_params) (it_sort_of_prod c.(cstr_args) body.(ind_sort))))
    body.(ind_ctors)) 0 nmd_rose.(ind_bodies).
 Proof.
  destruct (nmt_rose_views [] localenv_nil) as [[node nil] cons].
@@ -57,7 +57,7 @@ Proof.
  all: eapply nested_declaration_constructor_typed; [constructor; constructor|eassumption].
 Qed.
 Theorem nmt_rose_arity_typing :
- All (fun body => typing Σ [] body.(ind_type) (tSort body.(ind_type_sort))) nmd_rose.(ind_bodies).
+ All (fun body => Σ ⨾ [] ⊢ body.(ind_type) : tSort body.(ind_type_sort)) nmd_rose.(ind_bodies).
 Proof.
  repeat first [apply All_cons | apply All_nil].
  all: apply type_Sort; [constructor|apply wf_sort_type0].
@@ -85,7 +85,7 @@ Proof.
 Qed.
 Lemma nmt_capture_context : wf_local Σ [nested_binder_decl nmt_capture].
 Proof. apply localenv_cons_abs; [constructor|apply nmt_capture_binder; constructor]. Qed.
-Lemma nmt_capture_argument : typing Σ [nested_binder_decl nmt_capture] (tRel 0) (tSort Sort.type0).
+Lemma nmt_capture_argument : Σ ⨾ [nested_binder_decl nmt_capture] ⊢ tRel 0 : tSort Sort.type0.
 Proof. eapply type_Rel with (n := 0) (decl := nested_binder_decl nmt_capture); [apply nmt_capture_context|reflexivity]. Qed.
 Lemma nmt_capture_repeated_substitution :
  subslet Σ [nested_binder_decl nmt_capture] [tRel 0;tRel 0] nmt_original_parameters.
@@ -105,8 +105,8 @@ Example nmt_capture_substituted_indices :
  nested_binders_context nmt_capture_view.(nbv_indices) = subst_context [tRel 0;tRel 0] 0 nmt_original_indices.
 Proof. reflexivity. Qed.
 Theorem nmt_capture_specialized_arity {gcc : GuardCheckerCorrect} (wfΣ : wf Σ) :
- typing Σ [] (ind_type (nested_declaration_body nm_target [] 1 [] 1 nmt_capture_view))
-   (tSort (ind_type_sort (nested_declaration_body nm_target [] 1 [] 1 nmt_capture_view))).
+ Σ ⨾ [] ⊢ ind_type (nested_declaration_body nm_target [] 1 [] 1 nmt_capture_view) :
+   tSort (ind_type_sort (nested_declaration_body nm_target [] 1 [] 1 nmt_capture_view)).
 Proof.
  eapply nested_declaration_specialized_arity_typed with
   (formal_parameters := nmt_original_parameters) (original_indices := nmt_original_indices)

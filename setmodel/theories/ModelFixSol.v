@@ -991,8 +991,8 @@ Section Prems.
       block.  The model reads the obligations through this lemma only. *)
   Lemma fix_prems_obligation_types Γ mfix obs :
     fix_prems Σ g Γ mfix -> FixShape.fix_obligations Σ mfix = Some obs ->
-    All (fun ob => ((Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × Pty Σ g Γ (ob_lambda ob) (ob_pi ob)) ×
-                   ((Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob)) × Pty Σ g Γ (ob_pi ob) (tSort (ob_pi_sort ob)))) obs.
+    All (fun ob => ((Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × Pty Σ g Γ (ob_lambda ob) (ob_pi ob)) ×
+                   ((Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) × Pty Σ g Γ (ob_pi ob) (tSort (ob_pi_sort ob)))) obs.
   Proof.
     intros (_ & _ & _ & _ & _ & hobs) ho. rw PCUICStructuralGuard.structural_obligations_spec in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
     eapply All_impl; [exact hobs|]. intros ob [h1 h2]. exact (tpx_tp Σ g h1, tpx_tp Σ g h2).

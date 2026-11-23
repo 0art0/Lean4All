@@ -602,7 +602,7 @@ Lemma interp_agree g v v' t γ :
 Proof. intros hg hv. destruct (interp_agree_box g v v' t hg hv) as [h]. apply h. Qed.
 
 Lemma nth_subst_instance_val u u' i v :
-  val v (nth i (subst_instance u u') Universe.zero) =
+  val v (nth i u'@[u] Universe.zero) =
   val (subst_instance_valuation u v) (nth i u' Universe.zero).
 Proof.
   rw /subst_instance /subst_instance_instance.
@@ -617,12 +617,12 @@ Lemma is_propositional_subst_instance u s :
 Proof. now destruct s. Qed.
 
 Lemma inst_agree_subst_instance u u' v :
-  inst_agree (subst_instance u u') u' v (subst_instance_valuation u v).
+  inst_agree u'@[u] u' v (subst_instance_valuation u v).
 Proof. split; [reflexivity|]. intros i. apply nth_subst_instance_val. Qed.
 
 Lemma interp_subst_instance_box g v u t :
   genv_ok g ->
-  Box (forall γ, interp g v γ (subst_instance u t) ≡ interp g (subst_instance_valuation u v) γ t).
+  Box (forall γ, interp g v γ t@[u] ≡ interp g (subst_instance_valuation u v) γ t).
 Proof.
   intros hg.
   induction t using term_forall_list_ind; constructor; intros γ;
@@ -688,7 +688,7 @@ Qed.
 
 Lemma interp_subst_instance g v u t γ :
   genv_ok g ->
-  interp g v γ (subst_instance u t) ≡ interp g (subst_instance_valuation u v) γ t.
+  interp g v γ t@[u] ≡ interp g (subst_instance_valuation u v) γ t.
 Proof. intros hg. destruct (interp_subst_instance_box g v u t hg) as [h]. apply h. Qed.
 
 (** A universe-closed instance reads the same under every outer instance. *)
@@ -703,7 +703,7 @@ Proof.
 Qed.
 
 Lemma interp_closedu_instance g ui u v γ t : genv_ok g -> closedu_instance 0 ui ->
-  interp g (subst_instance_valuation u v) γ (subst_instance ui t) ≡ interp g (subst_instance_valuation ui v) γ t.
+  interp g (subst_instance_valuation u v) γ t@[ui] ≡ interp g (subst_instance_valuation ui v) γ t.
 Proof.
   intros hg hc. refine (trans (interp_subst_instance g _ ui t γ hg) _).
   exact (interp_agree g _ _ t γ hg (vagree_closedu_instance ui u v hc)).
@@ -748,7 +748,7 @@ Proof.
   all: try solve_all.
 Qed.
 
-Lemma wfm_subst_instance P k u t : wfm P k t -> wfm P k (subst_instance u t).
+Lemma wfm_subst_instance P k u t : wfm P k t -> wfm P k t@[u].
 Proof.
   induction t using term_forall_list_ind in k |- *; cbn; rtoProp; intuition eauto.
   all: try (rw forallb_map; solve_all).

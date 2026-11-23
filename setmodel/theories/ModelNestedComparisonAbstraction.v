@@ -100,7 +100,7 @@ Proof.
 Defined.
 Theorem nested_comparison_abstraction_instantiated parameters Γ source target
  (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
- T (typed : typing Σ Γ source T) s :
+ T (typed : Σ ⨾ Γ ⊢ source : T) s :
  All (no_ind_occ marker.(inductive_mind)) s ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx g v (subst_env g v s 0 E) Γ ->
@@ -121,7 +121,7 @@ Theorem nested_modeled_comparison_abstraction {cf : checker_flags} (Σ : global_
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target ->
- typing Σ Γ source T ->
+ Σ ⨾ Γ ⊢ source : T ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->
  interp (genv_of Σ.1.(declarations)) v E source ≡
@@ -215,7 +215,7 @@ Proof.
 Defined.
 Theorem nested_comparison_constructor_instantiated parameters Γ source target
  (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
- T (typed : typing Σ Γ source T) (shape : nested_constructor_telescope owner source) s :
+ T (typed : Σ ⨾ Γ ⊢ source : T) (shape : nested_constructor_telescope owner source) s :
  All (no_ind_occ marker.(inductive_mind)) s ->
  forall v E values result, satisfies v (global_ext_constraints Σ) ->
  sat_ctx g v (subst_env g v s 0 E) Γ ->
@@ -247,7 +247,7 @@ Theorem nested_modeled_comparison_constructor_abstraction {cf : checker_flags} (
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target ->
- typing Σ Γ source T -> nested_constructor_telescope owner source ->
+ Σ ⨾ Γ ⊢ source : T -> nested_constructor_telescope owner source ->
  forall v E values result, satisfies v (global_ext_constraints Σ) ->
  sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->
  nested_constructor_observation (genv_of Σ.1.(declarations)) v E source values
@@ -262,20 +262,20 @@ Proof.
 Qed.
 Theorem nested_declared_comparison_observation {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (conversion_sound : forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ g Γ  t u A)
  owner marker nrec (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)) name decl u0 formal Γ source target T instance actual :
  lookup_env Σ.1 name = Some decl ->
  consistent_instance_ext Σ (universes_decl_of_decl decl) instance ->
  comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,universes_decl_of_decl decl) owner marker u0 nrec formal Γ source target ->
- typing (Σ.1,universes_decl_of_decl decl) Γ source T ->
+ (Σ.1,universes_decl_of_decl decl) ⨾ Γ ⊢ source : T ->
  nested_constructor_telescope owner source ->
  All (no_ind_occ marker.(inductive_mind)) actual ->
  forall v E values result, satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance Γ) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) Γ@[instance] ->
  nested_constructor_observation g v E (nested_constructor_instance instance actual source) values
    (map (interp g v (subst_env g v (List.rev actual) 0 E)) (map (subst_instance instance) formal) ++ result) ↔
  nested_constructor_observation
-   (nested_marker_env g marker owner (subst_instance instance u0)
+   (nested_marker_env g marker owner u0@[instance]
      (map (subst_instance instance) formal) (subst_env g v (List.rev actual) 0 E)) v E
    (nested_constructor_instance instance actual target) values result.
 Proof.
@@ -289,7 +289,7 @@ Proof.
 Qed.
 Theorem nested_instantiated_comparison_fits {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} (g : genv)
- (conversion_sound : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A)
+ (conversion_sound : forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ g Γ  t u A)
  kn md body k cd marker nrec instance actual target T :
  lookup_env Σ kn = Some (InductiveDecl md) -> nth_error body.(ind_ctors) k = Some cd ->
  consistent_instance_ext Σ md.(ind_universes) instance ->
@@ -297,12 +297,12 @@ Theorem nested_instantiated_comparison_fits {cf : checker_flags} {Σ : global_en
  comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,md.(ind_universes)) (mkInd kn 0) marker (abstract_ind_instance md) nrec
    (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
    (nested_constructor_source kn md body cd) target ->
- typing (Σ.1, md.(ind_universes)) (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) T ->
+ (Σ.1, md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢ nested_constructor_source kn md body cd : T ->
  genv_ok g -> tclosed (fun _ => true) 0 (List.rev md.(ind_params)) ->
  wfm (fun _ => true) #|md.(ind_params)| (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl kn md 0 cd)) ->
  All (no_ind_occ marker.(inductive_mind)) actual -> #|actual| = context_assumptions md.(ind_params) ->
  forall v E values indices, satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  ctor_fits g (subst_instance_valuation instance v) md body (map (interp g v E) actual) indices k values ↔
  nested_constructor_observation
    (nested_marker_env g marker (mkInd kn 0) instance
@@ -364,7 +364,7 @@ Definition nested_comparison_marker_environment v E :=
    (subst_env g v (List.rev actual) 0 E).
 Theorem nested_instantiated_comparison_values v E indices x :
  satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  is_ctor_val g (subst_instance_valuation instance v) md body (map (interp g v E) actual) indices x ↔
  nested_abstracted_constructor_values (nested_comparison_marker_environment v E) v E body
    (map (nested_constructor_instance instance actual) targets)
@@ -389,7 +389,7 @@ Qed.
 Theorem nested_instantiated_comparison_container v E indices x :
  md.(ind_npars) = context_assumptions md.(ind_params) ->
  satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance (smash_context [] md.(ind_params))) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) (smash_context [] md.(ind_params))@[instance] ->
  x ∈ ind_sem g md body instance v (map (interp g v E) actual ++ indices) ↔
  nested_abstracted_constructor_values (nested_comparison_marker_environment v E) v E body
    (map (nested_constructor_instance instance actual) targets)

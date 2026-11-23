@@ -851,7 +851,7 @@ Proof.
  exact (vagree_closedu_instance uc ut v closed_uc).
 Qed.
 
-Lemma gr_closedu_instance_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Lemma gr_closedu_instance_lvl s : lvl wt s@[uc] = lvl wc s.
 Proof.
  unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
  now rw (to_csort_agree _ _ s gr_closedu_instance_vagree).
@@ -868,7 +868,7 @@ Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters).
 (** Fixed fields: interpretation commutes with the parameter substitution. *)
 Lemma nested_fixed_field_corr q tc : wfm (fun _ => true) (q + md.(ind_npars)) tc ->
  interp g wc (block_env g md uc v As q) tc ≡
- interp g wt (block_env g mt ut v Bs q) (subst (List.rev args) q (subst_instance uc tc)).
+ interp g wt (block_env g mt ut v Bs q) (subst (List.rev args) q tc@[uc]).
 Proof.
  intros closed. apply sym. refine (trans (interp_subst g wt _ _ _ _) _).
  refine (trans (interp_subst_instance g wt uc tc _ (rm_ok _ _ modeled)) _).
@@ -985,7 +985,7 @@ Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters g md mt v uc ut args As Bs).
 
-Lemma icorr_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Lemma icorr_lvl s : lvl wt s@[uc] = lvl wc s.
 Proof.
  unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
  now rw (to_csort_agree _ _ s (vagree_closedu_instance uc ut v closed_uc)).

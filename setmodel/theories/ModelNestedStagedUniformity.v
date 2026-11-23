@@ -97,7 +97,7 @@ Proof.
 Qed.
 Lemma staged_uniform_interpretation : forall parameters Γ source,
  staged_uniform_source (convSpec0 typing) Σ owner u n parameters Γ source ->
- forall T, typing Σ Γ source T -> forall v E,
+ forall T, Σ ⨾ Γ ⊢ source : T -> forall v E,
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> sat_ctx g' v E Γ ->
  (forall args, g.(g_ind) owner u v (map (interp g v E) parameters ++ args) ≡
    g'.(g_ind) owner u v (map (interp g v E) parameters ++ args)) ->
@@ -187,7 +187,7 @@ Proof.
  - cbn [interp]. exact IH.
 Qed.
 Lemma staged_type_proof_conflict Γ t s
- (typed : typing Σ Γ t (tSort s)) (proof : staged_proof (convSpec0 typing) Σ Γ t)
+ (typed : Σ ⨾ Γ ⊢ t : tSort s) (proof : staged_proof (convSpec0 typing) Σ Γ t)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) : FalseS.
 Proof.
  destruct proof as [A [term proposition]].
@@ -207,7 +207,7 @@ Qed.
 
 Theorem staged_uniform_observation : forall parameters Γ source,
  staged_uniform_source (convSpec0 typing) Σ owner u n parameters Γ source ->
- forall s, typing Σ Γ source (tSort s) -> nested_constructor_telescope owner source ->
+ forall s, Σ ⨾ Γ ⊢ source : tSort s -> nested_constructor_telescope owner source ->
  forall v E values result,
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> sat_ctx g' v E Γ ->
  (forall args, g.(g_ind) owner u v (map (interp g v E) parameters ++ args) ≡
@@ -282,7 +282,7 @@ Context (R : vfam) (invariant : vfam_inv R)
 Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ}.
 Theorem staged_checked_source_locality j u n variables Γ source T
  (abstraction : staged_uniform_source (convSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
- (typed : typing Σ Γ source T) (count : n = #|variables|)
+ (typed : Σ ⨾ Γ ⊢ source : T) (count : n = #|variables|)
  (original_context : Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true) Γ)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx (gAr rest kn md R) v E Γ) :
  interp (gAr rest kn md R) v E source ≡
@@ -312,7 +312,7 @@ Proof.
 Qed.
 Theorem staged_checked_observation_locality j u n variables Γ source s
  (abstraction : staged_uniform_source (convSpec0 typing) Σ (mkInd kn j) u n (map tRel variables) Γ source)
- (typed : typing Σ Γ source (tSort s))
+ (typed : Σ ⨾ Γ ⊢ source : tSort s)
  (shape : nested_constructor_telescope (mkInd kn j) source) (count : n = #|variables|)
  (original_context : Forall (fun d => no_ind_occ kn d.(decl_type) /\ option_default (no_ind_occ kn) d.(decl_body) true) Γ)
  v E values result (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx (gAr rest kn md R) v E Γ) :

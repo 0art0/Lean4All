@@ -28,7 +28,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
 Theorem capture_typing_restore mask Γ t A :
  capture_dependencies mask Γ -> wf_local Σ Γ ->
  on_free_vars (capture_selected mask) t -> on_free_vars (capture_selected mask) A ->
- typing Σ (capture_context mask Γ) (capture_term mask t) (capture_term mask A) -> typing Σ Γ t A.
+ Σ ⨾ capture_context mask Γ ⊢ capture_term mask t : capture_term mask A -> Σ ⨾ Γ ⊢ t : A.
 Proof.
  intros dependencies context_ok term_ok type_ok typed.
  pose proof (typing_rename (wfΣ := wfΣ) context_ok (capture_embedding_renaming _ _ dependencies) typed) as restored.
@@ -38,8 +38,8 @@ Theorem capture_conversion_restore mask Γ  t u A :
  capture_dependencies mask Γ -> wf_local Σ Γ ->
  on_free_vars (capture_selected mask) t -> on_free_vars (capture_selected mask) u ->
  on_free_vars (capture_selected mask) A ->
- convSpec0 typing Σ (capture_context mask Γ)  (capture_term mask t) (capture_term mask u) (capture_term mask A) ->
- convSpec0 typing Σ Γ  t u A.
+ Σ ⨾ capture_context mask Γ ⊢ capture_term mask t ≡ capture_term mask u : capture_term mask A ->
+ Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
  intros dependencies context_ok left_ok right_ok type_ok compared.
  assert (renamed : renaming (shiftnP #|capture_context mask Γ| xpred0) Σ
@@ -55,7 +55,7 @@ Proof.
 Qed.
 Theorem capture_prune_typing_restore Γ roots protected mask t A :
  capture_prune Γ roots protected = Some mask -> wf_local Σ Γ -> In t roots -> In A roots ->
- typing Σ (capture_context mask Γ) (capture_term mask t) (capture_term mask A) -> typing Σ Γ t A.
+ Σ ⨾ capture_context mask Γ ⊢ capture_term mask t : capture_term mask A -> Σ ⨾ Γ ⊢ t : A.
 Proof.
  intros computed context_ok term_member type_member typed.
  pose proof (capture_prune_valid _ _ _ _ computed) as checked.
@@ -67,8 +67,8 @@ Qed.
 Theorem capture_variable_typed mask Γ i d :
  capture_dependencies mask Γ -> capture_selected mask i -> nth_error Γ i = Some d ->
  wf_local Σ (capture_context mask Γ) ->
- typing Σ (capture_context mask Γ) (capture_term mask (tRel i))
-   (capture_term mask (lift0 (S i) d.(decl_type))).
+ Σ ⨾ capture_context mask Γ ⊢ capture_term mask (tRel i) :
+   capture_term mask (lift0 (S i) d.(decl_type)).
 Proof.
  intros dependencies selected found context_ok.
  unfold capture_term. rw (lift0_rename _ _) (rename_compose _ _ _).
@@ -79,9 +79,9 @@ Qed.
 Theorem capture_local_unfolding mask Γ i d body  :
  capture_dependencies mask Γ -> capture_selected mask i -> nth_error Γ i = Some d -> d.(decl_body) = Some body ->
  wf_local Σ (capture_context mask Γ) ->
- convSpec0 typing Σ (capture_context mask Γ)
-   (capture_term mask (tRel i)) (capture_term mask (lift0 (S i) body))
-   (capture_term mask (lift0 (S i) d.(decl_type))).
+ Σ ⨾ capture_context mask Γ ⊢
+   capture_term mask (tRel i) ≡ capture_term mask (lift0 (S i) body) :
+   capture_term mask (lift0 (S i) d.(decl_type)).
 Proof.
  intros dependencies selected found defined context_ok.
  unfold capture_term. rw !(lift0_rename _ _) !(rename_compose _ _ _).

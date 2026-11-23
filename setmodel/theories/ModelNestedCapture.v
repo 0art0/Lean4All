@@ -47,7 +47,7 @@ Qed.
 (** Universe substitution changes the capture's valuation. The remaining
     semantic parameters X and index j are held fixed by this equation. *)
 Lemma interpreted_capture_universe_substitution X g v env u capture j (hg : genv_ok g) :
- nested_lfp (captured_operator G X) (interp g v env (subst_instance u capture),j) ↔
+ nested_lfp (captured_operator G X) (interp g v env capture@[u],j) ↔
  nested_lfp (G X (interp g (subst_instance_valuation u v) env capture)) j.
 Proof.
  refine (transpS (fun e => nested_lfp (captured_operator G X) (e,j) ↔

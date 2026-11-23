@@ -5,15 +5,41 @@ Goal: write the statements of lemmas, theorems and root definitions with the
 notations of the development, and give typing and conversion UTF-8 notations.
 Only readability changes: no statement changes meaning (see section 6).
 
+## 0. State of the base tip
+
+Built at `06a74bff8` before any change (per file cap 1800 s, 48 GB):
+utils, common, pcuic, template, export and setmodel are green. safechecker
+is red in six leaf test files, which no other file depends on; 385 of its
+392 files compile. The refactor leaves these six files untouched, and its
+pass criterion for safechecker is: the same six failures and no others.
+
+| File (safechecker/theories) | Error at base |
+|---|---|
+| template-cumulativity-checker/TemplateConversionDeltaHeightsTests.v | line 42, characters 72-83: `Unable to unify "Some (TemplateDeltaHeights.T.tConst (MPfile [], "base") [], ...)"` |
+| template-cumulativity-checker/TemplateRecursiveExecutionTests.v | line 19, characters 7-29: `arguments_under_lambda` has type `untyped_conversion ... ↦ Some true`, expected `(if template_backend_prefer_split then ... else ...) ↦ ...` |
+| template-cumulativity-checker/TemplateProductionComparisonTests.v | line 22, characters 49-78: `Unable to unify "defined (untyped_recursive_run ?Σ ?universes ?q) /\ ..."` |
+| almost-untyped-template-checker/UntypedNestedArgumentTests.v | line 128, characters 22-33: `Unable to unify "Some (tSort ...)"` |
+| template-typechecker/TemplateNatWorkerParsingTests.v | line 20, characters 7-18: `Unable to unify "None" with "arithmetic_worker_parse (tApp (tConst (MPfile [], "unrelated") []) arguments)"` |
+| environment-checker/TemplateDirectQuotTests.v | no error message: killed by the 1800 s per file cap of the build (make error 143) |
+
+The first five are unification failures of computed test values and are
+deterministic: TemplateNatWorkerParsingTests.v, compiled alone, fails with the
+same message after 4 seconds, far from any time or memory cap. The sixth is
+an effect of the build settings, not an error of the file.
+
 ## 1. Notations: old and new
 
 | Relation | Old notation | New notation (printing) | Kept, only parsing |
 |---|---|---|---|
-| `typing Σ Γ t T` | `Σ ;;; Γ \|- t : T` (PCUICTyping.v:71, 317) | `Σ ;;; Γ ⊢ t : T` | `Σ ;;; Γ \|- t : T` |
-| `convSpec0 typing Σ Γ t u A` | `Σ ;;; Γ \|- t =s u : A` (PCUICTyping.v:323, expanded to `convSpec`) | `Σ ;;; Γ ⊢ t ≡ u : A` | `Σ ;;; Γ \|- t =s u : A`, `Σ ;;; Γ ⊢ t =s u : A` |
-| `convSpec0 ?typing Σ Γ t u A` inside the inductive | `Σ ;;; Γ ⊢ t =s u : A` (PCUICCumulativitySpec.v:434, 1866) | `Σ ;;; Γ ⊢ t ≡ u : A` | `Σ ;;; Γ ⊢ t =s u : A` |
+| `typing Σ Γ t T` | `Σ ;;; Γ \|- t : T` (PCUICTyping.v:71, 317) | `Σ ⨾ Γ ⊢ t : T` | `Σ ;;; Γ \|- t : T` |
+| `convSpec0 typing Σ Γ t u A` | `Σ ;;; Γ \|- t =s u : A` (PCUICTyping.v:323, expanded to `convSpec`) | `Σ ⨾ Γ ⊢ t ≡ u : A` | `Σ ;;; Γ \|- t =s u : A`, `Σ ;;; Γ ⊢ t =s u : A` |
+| `convSpec0 ?typing Σ Γ t u A` inside the inductive | `Σ ;;; Γ ⊢ t =s u : A` (PCUICCumulativitySpec.v:434, 1866) | `Σ ⨾ Γ ⊢ t ≡ u : A` | `Σ ;;; Γ ⊢ t =s u : A` |
 | `conv_context _ cmp_decl_sort Σ Γ Δ` | `Σ ⊢ Γ =s Δ` (PCUICCumulativitySpec.v:1885) | `Σ ⊢ Γ ≡ Δ` | `Σ ⊢ Γ =s Δ` |
-| `well_subst Σ Γ σ Δ` | `Σ ;;; Δ ⊢ σ : Γ` (Syntax/PCUICInstDef.v:76) | `Σ ;;; Δ ⊢ σ :s Γ` | none (renamed) |
+| `well_subst Σ Γ σ Δ` | `Σ ;;; Δ ⊢ σ : Γ` (Syntax/PCUICInstDef.v:76) | `Σ ⨾ Δ ⊢s σ : Γ` | `Σ ;;; Δ ⊢s σ : Γ` (the old text itself is gone: it is the grammar of typing) |
+
+These are all the notations of the tree that use `;;;`, apart from the one
+of common described below. The mixed forms `Σ ;;; Γ ⊢ t : T` and
+`Σ ;;; Γ ⊢ t ≡ u : A` are not declared.
 
 All are at level 50 with their arguments at the next level, as before.
 
@@ -45,14 +71,33 @@ Corrected figure: the form `;;; ... |-` occurs on about 1300 lines of the tree
 
 ## 2. Decisions to review
 
-**Decision (coordinator, to review): the well_subst notation is renamed.**
+**RULED: the well_subst notation is renamed to `⊢s`.**
+Ruling (user, 2026-11-22): "I prefer ⊢s for substitution".
 `Σ ;;; Δ ⊢ σ : Γ` was already the notation of `well_subst`, with exactly the
 grammar wanted for typing, so the two cannot coexist. Old text:
 `Notation "Σ ;;; Δ ⊢ σ : Γ" := (well_subst Σ Γ σ Δ) (at level 50, Δ, σ, Γ at next level).`
-New text: the same with `"Σ ;;; Δ ⊢ σ :s Γ"`. Its 43 uses in 8 pcuic files
-are rewritten, proof scripts included, in a commit of their own. An
-alternative name is `Σ ;;; Δ ⊢s σ : Γ`; changing the name later is a
-mechanical rename.
+New text: the same with `"Σ ;;; Δ ⊢s σ : Γ"`. Its 59 occurrences in 8 pcuic
+files are rewritten, proof scripts included, in a commit of their own (the
+separator ruling below then makes the printed form `Σ ⨾ Δ ⊢s σ : Γ`). `⊢s`
+is one token; no text of the tree had `⊢` directly followed by `s` before,
+so no other site had to be touched. A variable named `s` after the typing
+turnstile must be written with a space, `⊢ s`.
+
+**RULED: the separator `;;;` becomes `⨾`.**
+Ruling (user, 2026-11-22): "go with B".
+The printing notations use the single character `⨾` (U+2A3E, Z notation
+relational composition) in place of `;;;`. Every `;;;` form is kept as
+`only parsing`, so proof scripts are not rewritten; statements and the rule
+definitions of `typing` and `convSpec0` are rewritten to the new form.
+Scratch test (on the base build): `⨾` is a token of its own, `Σ⨾Γ` and
+`(Σ0, φ)⨾[]⊢t:A` parse; old and new forms coexist at level 50; Rocq prints
+`Σ ⨾ Γ ⊢ t : A`, `Σ ⨾ Γ ⊢ t ≡ u : A`, `Σ ⨾ Δ ⊢s σ : Γ`; an ltac pattern
+written with `;;; |-` matches a goal printed with `⨾ ⊢`.
+Typing the character: it has no ASCII input, so use an editor abbreviation.
+Emacs: `C-x 8 RET 2A3E`, or an abbrev or `quail` rule mapping `\;;` to `⨾`.
+VS Code: a snippet or the `unicode-latex` style extension with a custom
+entry (the LaTeX name is `\fcmp`). Vim: `:digraph` or `:inoremap`. In a
+proof script the old `;;;` forms always work.
 
 **Decision (to review): the conversion notation expands to `convSpec0 typing`.**
 Outside the inductive, the old `Σ ;;; Γ |- t =s u : A` expanded to
@@ -175,3 +220,114 @@ functors (setmodel) cannot be reached by a qualified name; for those the
 same commands are injected after the proof in a scratch copy of the file,
 compiled before and after. Every package is then rebuilt in full, and no
 `Admitted`, `admit` or `Axiom` is added.
+
+## 7. Result
+
+Commits, on top of `06a74bff8`: the survey, the `⊢s` rename, pcuic (two
+commits), template, safechecker, setmodel. common, utils and export are
+untouched.
+
+### Counts in statement text, before and after
+
+Columns: pcuic / template / safechecker / setmodel.
+
+| form | before | after |
+|---|---|---|
+| typing notation (`;;; |- :` before, `⨾ ⊢ :` after) | 913 / 0 / 54 / 130 | 2320 / 8 / 3692 / 237 |
+| `typing` written plainly (every form, partial applications included) | 3243 / 9 / 4809 / 220 | 1060 / 0 / 446 / 73 |
+| conversion notation (`|- =s` before, `⨾ ⊢ ≡` after) | 4 / 0 / 0 / 0 | 777 / 1 / 735 / 40 |
+| `convSpec0` written plainly | 784 / 1 / 813 / 94 | 6 / 0 / 74 / 54 |
+| `x@[u]` | 572 / 0 / 96 / 32 | 909 / 1 / 432 / 226 |
+| `subst_instance` written plainly | 390 / 1 / 386 / 179 | 56 / 0 / 54 / 12 |
+| `M {j := N}` | 103 / 0 / 13 / 2 | 106 / 0 / 13 / 2 |
+| `,,,` | 903 / 0 / 724 / 100 | 903 / 0 / 727 / 100 |
+| `lift0` | 323 / 0 / 286 / 37 | 323 / 0 / 296 / 38 |
+| `wf_local` | 817 / 1 / 512 / 79 | 821 / 1 / 512 / 79 |
+| `⊢s` (well_subst) | 35 as `⊢ σ : Γ` | 35 / 0 / 0 / 0 |
+
+The old ASCII forms `;;; |- :` and `|- =s` no longer occur in any statement;
+they remain in proof scripts, where they parse to the same terms.
+
+Rewrites applied by the script: pcuic typing 1529, convSpec0 779,
+subst_instance 337, wf_local 30, subst1 3, separator 3403; template typing 8,
+convSpec0 1, subst_instance 1; safechecker typing 3634, convSpec0 739,
+subst_instance 336, lift0 10, app_context 3, separator 54; setmodel typing 107,
+convSpec0 40, subst_instance 194, lift0 1, separator 130.
+
+### What stays plain, and why
+
+All remaining plain occurrences are positions where the notation does not
+apply:
+
+- `typing` passed as an argument or partially applied: `lift_typing typing Σ Γ j`
+  (348 / 0 / 272 / 147), `case_side_conditions ... typing Σ Γ ...`,
+  `ctx_inst (typing Σ)`, `on_obligation (typing Σ) Γ`,
+  `All_local_env_over (typing Σ)`, `All_local_env (lift_typing ...)` as an
+  argument.
+- `(convSpec0 typing)` passed as an argument, for example
+  `constructor_uniform (convSpec0 typing)` (2 / 0 / 71 / 54).
+- `subst_instance` partially applied or under `map`, and explicit `@typing cf gc`.
+- 15 pcuic statements in which `typing` is a bound variable (a section
+  `Context` or a lemma binder): the notations pin the global `typing`, so using
+  them there would change the meaning. They are in `PCUICCumulativitySpec.v`
+  (`is_relevant`, `is_irrelevant`, `convSpec`, `conv_spec_refl`,
+  `convSpec0_ind_all`, `convSpec0_rect`, `convSpec0_rec`, `convSpec0_ind`),
+  `PCUICCumulSize.v` (`is_relevant_size`, `is_irrelevant_size`, `csc_size`,
+  `cbt_size`), `Conversion/PCUICOnFreeVarsSpec.v` (`case_open_facts`,
+  `convSpec0_is_open_gen`) and `PCUICTyping.v` (`primitive_typing_hyps_size`).
+- The six safechecker test files that are red at the base tip (section 0) are
+  left untouched; one of them holds one rewritable statement.
+- Declarations that are not statements: `Context`, `Variable`, `Hypothesis`,
+  `Instance`, `Equations`, `Fixpoint`, and, outside pcuic, inductive
+  constructors and record fields.
+
+### Decision to review: the parameterised conversion notation has its own scope
+
+Inside `PCUICCumulativitySpec.v` the conversion notation leaves `typing` as a
+hole (the judgment is still a parameter there). Declared in `type_scope` it
+competed with the pinned notation of `PCUICTyping.v` under the same string, and
+the last import won (`Conversion/PCUICNormalCertificate.v` failed with "Cannot
+infer this placeholder"). The parameterised notation now lives in
+`conv_spec_scope`, opened locally in `PCUICCumulativitySpec.v` only. The local
+override in `Conversion/PCUICOnFreeVarsSpec.v` became dead and was removed.
+
+### Proofs touched
+
+None. No proof script was edited for the statement rewrite. The `⊢s` rename
+did rewrite the 59 uses of the old notation, proof scripts included, because
+the old string had to be freed.
+
+### Two rewriter bugs, found by the build and repaired
+
+- `subst_instance u t.[σ]` was first rewritten to `t@[u].[σ]`, which reads
+  differently. Two statements were hit (`shift_subst_instance`,
+  `inst_subst_instance`); both failed to compile and were restored to their
+  meaning by hand. The tokenizer now treats `.[` as a postfix.
+- When dropping the parentheses of `f(subst_instance u t)` the separating space
+  was lost (`ft@[u]`). 26 sites in safechecker `nested-checker` files; all
+  were unbound identifiers or lexical errors, and were repaired.
+
+Both classes are also covered by the comparison below, which would have shown
+any silent change.
+
+### Verification performed
+
+- Before and after the rewrite, for each of the 4206 rewritten statements and
+  for each of the 75 roots and open assumptions, `Check @name` (or `Print name`
+  for a definition whose body was rewritten) under `Set Printing All`, compared
+  with `diff`. Statements inside functors of setmodel (226, plus 13 roots) were
+  printed by compiling an instrumented scratch copy of their file.
+- Roots: identical in all three packages (pcuic 8, safechecker 35, setmodel 32).
+- Statements: identical, except three pcuic files. `PCUICTyping.v` (2
+  statements) and `Typing/PCUICWeakeningEnvTyp.v` (1) show `convSpec0` where
+  `convSpec` was printed: the five old uses of the `|- =s` notation, one delta
+  step, as decided in section 2. `PCUICCumulSize.v` prints
+  `PCUICTyping.All_local_env` for `PCUICCumulativitySpec.All_local_env`, two
+  names of the same constant (checked with `Locate` and `constr_eq`).
+- The two names of `TemplateConversionDeltaHeightsTests.v` cannot be printed,
+  before or after: the file is red at the base tip and was not changed.
+- Builds: utils, common, pcuic, template, export, setmodel green; safechecker
+  shows exactly the six failures of section 0 and no other.
+- No `Admitted`, `admit` or `Axiom` appears in the diff.
+- `make -C pipeline test` passes on the final tip (exit 0). It was not run at
+  the base tip.

@@ -68,7 +68,7 @@ Qed.
 (** The values of a declaration's parameter context, lets included, at the
     parameters [pp] of a match and its instance [pu]. *)
 Lemma ext_params_sem v pu params pp s γ :
-  context_subst (subst_instance pu params) pp s ->
+  context_subst params@[pu] pp s ->
   tclosed P 0 (List.rev params) ->
   forall i, i < #|params| ->
   interp g (subst_instance_valuation pu v) (subst_env g v (List.rev pp) 0 γ)
@@ -98,7 +98,7 @@ Qed.
 (** A context of the declaration, over its parameters, instantiated at the
     parameters and instance of a match. *)
 Lemma inst_expand_sem v pu params pp s Δ γ bs :
-  context_subst (subst_instance pu params) pp s ->
+  context_subst params@[pu] pp s ->
   tclosed P 0 (List.rev params) ->
   tclosed P #|params| (List.rev Δ) ->
   let v' := subst_instance_valuation pu v in
@@ -166,7 +166,7 @@ Qed.
 
 Lemma branch_ctx_sem v ci mdecl cdecl p (bnames : list aname) s γ bs :
   #|bnames| = #|cdecl.(cstr_args)| ->
-  context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+  context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
   tclosed P 0 (List.rev mdecl.(ind_params)) ->
   tclosed P #|mdecl.(ind_params)| (List.rev cdecl.(cstr_args)) ->
   let v' := subst_instance_valuation p.(puinst) v in
@@ -190,7 +190,7 @@ Qed.
 
 Lemma inst_case_branch_ctx_sem v ci mdecl cdecl p br s γ bs :
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci mdecl cdecl) ->
-  context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+  context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
   tclosed P 0 (List.rev mdecl.(ind_params)) ->
   tclosed P #|mdecl.(ind_params)| (List.rev cdecl.(cstr_args)) ->
   let v' := subst_instance_valuation p.(puinst) v in
@@ -229,7 +229,7 @@ Proof.
 Qed.
 
 Lemma branch_index_sem v mdecl cdecl pp pu s γ vals bs t :
-  context_subst (subst_instance pu mdecl.(ind_params)) pp s ->
+  context_subst mdecl.(ind_params)@[pu] pp s ->
   tclosed P 0 (List.rev mdecl.(ind_params)) ->
   wfm P (#|cdecl.(cstr_args)| + #|mdecl.(ind_params)|) t ->
   let v' := subst_instance_valuation pu v in
@@ -237,8 +237,8 @@ Lemma branch_index_sem v mdecl cdecl pp pu s γ vals bs t :
   (forall i, i < #|cdecl.(cstr_args)| -> nth i vals ∅ ≡ tenv g v' (ctel cdecl) E bs i) ->
   interp g v (ctx_env #|cdecl.(cstr_args)| vals γ)
     (subst (List.rev pp) #|cdecl.(cstr_args)|
-       (expand_lets_k (subst_instance pu mdecl.(ind_params)) #|cdecl.(cstr_args)|
-          (subst_instance pu t))) ≡
+       (expand_lets_k mdecl.(ind_params)@[pu] #|cdecl.(cstr_args)|
+          t@[pu])) ≡
   interp g v' (tenv g v' (ctel cdecl) E bs) t.
 Proof.
   intros hcs hcp ht v' E hvals.
@@ -292,7 +292,7 @@ Qed.
 
 Lemma inst_agree_abstract pu univs v :
   #|pu| = #|abstract_instance univs| ->
-  inst_agree (subst_instance pu (abstract_instance univs : Instance.t)) pu v v.
+  inst_agree (abstract_instance univs : Instance.t)@[pu] pu v v.
 Proof.
   intros hl. split; [reflexivity|]. intros i.
   rw nth_subst_instance_val.
@@ -357,7 +357,7 @@ Proof.
 Qed.
 
 Lemma pred_ctx_sem v ci mdecl idecl p s γ iv cv :
-  context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) s ->
+  context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) s ->
   tclosed P 0 (List.rev mdecl.(ind_params)) ->
   tclosed P #|mdecl.(ind_params)| (List.rev idecl.(ind_indices)) ->
   #|p.(pcontext)| = S #|idecl.(ind_indices)| ->

@@ -28,7 +28,7 @@ Proof.
  - apply anc_recursive; [cbn; constructor|constructor; [constructor; reflexivity|constructor]].
 Qed.
 Lemma nro_arguments {cf : checker_flags} {gc : GuardChecker} :
- ctx_inst (typing nro_env) [] [nro_actual] (List.rev (subst_instance [] ncp_params)).
+ ctx_inst (typing nro_env) [] [nro_actual] (List.rev ncp_params@[[]]).
 Proof.
  constructor; [|constructor; constructor].
  eapply type_Ind with (mdecl:=arities_decl nmd_rose)
@@ -39,8 +39,8 @@ Proof.
  - constructor.
 Qed.
 Lemma nro_application {cf : checker_flags} {gc : GuardChecker} :
- typing nro_env [] (tInd (mkInd nm_target 0) [] [nro_actual])
-   (tSort (subst_instance_sort [] Sort.type0)).
+ nro_env ⨾ [] ⊢ tInd (mkInd nm_target 0) [] [nro_actual] :
+   tSort (subst_instance_sort [] Sort.type0).
 Proof.
  eapply type_Ind with (mdecl:=ncp_block) (idecl:=ncp_body).
  - constructor.
@@ -96,7 +96,7 @@ Example nro_opening_at_recursive_family v E x :
    (nested_actual_marker_environment nro_interpretation nm_target ncp_block ngh_self 0 [] [nro_actual] v E)
    v E ncp_body
    [it_mkProd_or_LetIn (nested_uniform_context [] 0 [nro_actual] ncp_params)
-     (subst_instance [] ncp_body.(ind_sort)) (nested_uniform_instance [] 0 [nro_actual] ncp_residual)]
+     ncp_body.(ind_sort)@[[]] (nested_uniform_instance [] 0 [nro_actual] ncp_residual)]
    [interp nro_interpretation v E nro_actual] [interp nro_interpretation v E nro_actual] x.
 Proof.
  intro hv.
@@ -114,7 +114,7 @@ Example nro_typed_application v E x :
    (nested_actual_marker_environment nro_interpretation nm_target ncp_block ngh_self 0 [] [nro_actual] v E)
    v E ncp_body
    [it_mkProd_or_LetIn (nested_uniform_context [] 0 [nro_actual] ncp_params)
-     (subst_instance [] ncp_body.(ind_sort)) (nested_uniform_instance [] 0 [nro_actual] ncp_residual)]
+     ncp_body.(ind_sort)@[[]] (nested_uniform_instance [] 0 [nro_actual] ncp_residual)]
    [interp nro_interpretation v E nro_actual] [interp nro_interpretation v E nro_actual] x.
 Proof.
  intro hv.

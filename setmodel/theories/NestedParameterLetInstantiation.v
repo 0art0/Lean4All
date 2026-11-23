@@ -8,9 +8,9 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From Stdlib Require Import ssreflect.
 Set Default Goal Selector "!".
 Lemma nested_parameter_lets_fields u params actual s fields :
- context_subst (subst_instance u params) actual s ->
- subst_context s 0 (subst_instance u fields) =
- subst_context (List.rev actual) 0 (subst_instance u (expand_lets_ctx params fields)).
+ context_subst params@[u] actual s ->
+ subst_context s 0 fields@[u] =
+ subst_context (List.rev actual) 0 (expand_lets_ctx params fields)@[u].
 Proof.
  intro substituted. rw (context_subst_subst_extended_subst _ _ _ substituted).
  rw subst_context_map_subst_expand_lets.
@@ -18,16 +18,16 @@ Proof.
  - now rw subst_instance_expand_lets_ctx.
 Qed.
 Lemma nested_parameter_lets_instance u params k t :
- subst_instance u (expand_lets_k params k t) =
- expand_lets_k (subst_instance u params) k (subst_instance u t).
+ (expand_lets_k params k t)@[u] =
+ expand_lets_k params@[u] k t@[u].
 Proof.
  unfold expand_lets_k. rw subst_instance_subst subst_instance_extended_subst subst_instance_lift.
  now rw context_assumptions_subst_instance subst_instance_length.
 Qed.
 Lemma nested_parameter_lets_result u params actual s k t :
- context_subst (subst_instance u params) actual s ->
- subst s k (subst_instance u t) =
- subst (List.rev actual) k (subst_instance u (expand_lets_k params k t)).
+ context_subst params@[u] actual s ->
+ subst s k t@[u] =
+ subst (List.rev actual) k (expand_lets_k params k t)@[u].
 Proof.
  intro substituted. rw (context_subst_subst_expand_lets _ _ _ _ _ substituted).
  now rw nested_parameter_lets_instance.

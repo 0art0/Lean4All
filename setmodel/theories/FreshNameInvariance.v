@@ -467,7 +467,7 @@ Context `{cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}.
 
 (** A renaming fixing every declared name fixes every well-typed term and its
     type. *)
-Theorem typing_fixed (Σ : global_env_ext) Γ t T f : wf Σ.1 -> Σ ;;; Γ |- t : T ->
+Theorem typing_fixed (Σ : global_env_ext) Γ t T f : wf Σ.1 -> Σ ⨾ Γ ⊢ t : T ->
   fixes_names Σ.1 f -> nested_map_names f t = t /\ nested_map_names f T = T.
 Proof.
   intros wfΣ ht hf. destruct (env_prop_typing fixed_env_prop _ wfΣ _ _ _ ht f hf). now split.

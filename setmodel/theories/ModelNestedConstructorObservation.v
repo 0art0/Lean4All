@@ -228,7 +228,7 @@ Lemma nested_instance_arguments g v u E args : genv_ok g ->
 Proof. intro good. induction args; cbn; [reflexivity|]. apply fequal2; [apply interp_subst_instance, good|exact IHargs]. Qed.
 Theorem nested_observation_instance g v u ind t : genv_ok g -> nested_constructor_telescope ind t ->
  forall E values result,
- nested_constructor_observation g v E (subst_instance u t) values result ↔
+ nested_constructor_observation g v E t@[u] values result ↔
  nested_constructor_observation g (subst_instance_valuation u v) E t values result.
 Proof.
  intros good shape. induction shape; intros E values result; cbn.
@@ -251,7 +251,7 @@ Proof.
 Qed.
 Theorem nested_observation_instantiated_source g v u md body kn k cd actual substitution E values indices :
  genv_ok g -> nth_error body.(ind_ctors) k = Some cd ->
- context_subst (subst_instance u md.(ind_params)) actual substitution ->
+ context_subst md.(ind_params)@[u] actual substitution ->
  tclosed (fun _ => true) 0 (List.rev md.(ind_params)) ->
  wfm (fun _ => true) #|md.(ind_params)|
    (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl kn md 0 cd)) ->

@@ -23,10 +23,10 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (owner marker : inductive) (u : Instance.t) (nrec : nat)
  (fresh : fresh_global marker.(inductive_mind) Σ.1.(declarations)).
 Lemma nested_ctx_arguments_typed Γ args Δ : ctx_inst (typing Σ) Γ args Δ ->
- All (fun t => ∑ A, typing Σ Γ t A) args.
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) args.
 Proof. induction 1; [constructor|constructor; [now exists t|assumption]|assumption]. Qed.
-Lemma nested_ind_arguments_typed Γ ind ui args T : typing Σ Γ (tInd ind ui args) T ->
- All (fun t => ∑ A, typing Σ Γ t A) args.
+Lemma nested_ind_arguments_typed Γ ind ui args T : Σ ⨾ Γ ⊢ tInd ind ui args : T ->
+ All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) args.
 Proof.
  intro typed. destruct (typing_ind_args typed ind ui args eq_refl) as [md [body [_ [_ inst]]]].
  exact (nested_ctx_arguments_typed _ _ _ inst).
@@ -100,7 +100,7 @@ Proof.
 Defined.
 Theorem nested_abstraction_instantiated parameters Γ source target
  (abstraction : abstract_nested_constructor Σ owner marker u nrec parameters Γ source target)
- T (typed : typing Σ Γ source T) s :
+ T (typed : Σ ⨾ Γ ⊢ source : T) s :
  All (no_ind_occ marker.(inductive_mind)) s ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx g v (subst_env g v s 0 E) Γ ->
@@ -121,7 +121,7 @@ Theorem nested_modeled_abstraction {cf : checker_flags} (Σ : global_env_ext)
  owner marker u nrec parameters Γ source target T :
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source target ->
- typing Σ Γ source T ->
+ Σ ⨾ Γ ⊢ source : T ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
  sat_ctx (genv_of Σ.1.(declarations)) v E Γ ->
  interp (genv_of Σ.1.(declarations)) v E source ≡

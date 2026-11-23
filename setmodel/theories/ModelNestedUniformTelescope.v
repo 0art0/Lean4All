@@ -30,7 +30,7 @@ Proof.
 Qed.
 
 Lemma nested_uniform_fields_satisfaction g v u nrec actual fields E bs :
- tsat g v (List.rev (subst_context (List.rev actual) 0 (subst_instance u fields))) E bs ↔
+ tsat g v (List.rev (subst_context (List.rev actual) 0 fields@[u])) E bs ↔
  tsat g v (List.rev (nested_uniform_fields u nrec actual fields))
    (subst_env g v (List.rev (skipn nrec actual)) 0 E) bs.
 Proof.
@@ -38,8 +38,8 @@ Proof.
 Qed.
 
 Lemma nested_uniform_result_interpretation g v u nrec actual fields E bs t :
- interp g v (tenv g v (List.rev (subst_context (List.rev actual) 0 (subst_instance u fields))) E bs)
-   (subst (List.rev actual) #|fields| (subst_instance u t)) ≡
+ interp g v (tenv g v (List.rev (subst_context (List.rev actual) 0 fields@[u])) E bs)
+   (subst (List.rev actual) #|fields| t@[u]) ≡
  interp g v (tenv g v (List.rev (nested_uniform_fields u nrec actual fields))
    (subst_env g v (List.rev (skipn nrec actual)) 0 E) bs)
    (nested_uniform_result u nrec actual #|fields| t).
@@ -52,10 +52,10 @@ Qed.
 
 Definition nested_actual_fits g v u actual fields indices E bs wanted : SProp :=
  #|bs| ≡ context_assumptions fields ∧
- tsat g v (List.rev (subst_context (List.rev actual) 0 (subst_instance u fields))) E bs ∧
+ tsat g v (List.rev (subst_context (List.rev actual) 0 fields@[u])) E bs ∧
  map (fun t => interp g v (tenv g v
-   (List.rev (subst_context (List.rev actual) 0 (subst_instance u fields))) E bs)
-   (subst (List.rev actual) #|fields| (subst_instance u t))) indices ≡ wanted.
+   (List.rev (subst_context (List.rev actual) 0 fields@[u])) E bs)
+   (subst (List.rev actual) #|fields| t@[u])) indices ≡ wanted.
 Definition nested_generic_fits g v u nrec actual fields indices E bs wanted : SProp :=
  #|bs| ≡ context_assumptions fields ∧
  tsat g v (List.rev (nested_uniform_fields u nrec actual fields))
@@ -86,9 +86,9 @@ Proof.
 Qed.
 (** The source telescope with parameters supplied through its environment. *)
 Definition nested_bound_fits g v u fields indices E bs wanted : SProp :=
- #|bs| ≡ context_assumptions fields ∧ tsat g v (List.rev (subst_instance u fields)) E bs ∧
- map (fun t => interp g v (tenv g v (List.rev (subst_instance u fields)) E bs)
-   (subst_instance u t)) indices ≡ wanted.
+ #|bs| ≡ context_assumptions fields ∧ tsat g v (List.rev fields@[u]) E bs ∧
+ map (fun t => interp g v (tenv g v (List.rev fields@[u]) E bs)
+   t@[u]) indices ≡ wanted.
 
 Lemma nested_actual_bound_fits g v u actual fields indices E bs wanted :
  nested_actual_fits g v u actual fields indices E bs wanted ↔
@@ -225,7 +225,7 @@ Qed.
 
 Theorem nested_uniform_model_constructor_fits g v u nrec md body k cd actual E bs wanted :
  genv_ok g -> nth_error body.(ind_ctors) k = Some cd ->
- context_subst (subst_instance u md.(ind_params)) actual (List.rev actual) ->
+ context_subst md.(ind_params)@[u] actual (List.rev actual) ->
  tclosed (fun _ => true) 0 (List.rev md.(ind_params)) ->
  tclosed (fun _ => true) #|md.(ind_params)| (List.rev cd.(cstr_args)) ->
  All (wfm (fun _ => true) (#|cd.(cstr_args)| + #|md.(ind_params)|)) cd.(cstr_indices) ->

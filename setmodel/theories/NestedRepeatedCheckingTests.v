@@ -28,7 +28,7 @@ Section Checking.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 Let staged := arities_env Σ nrs_target nrs_mutual.
 Lemma nrs_family_typed Γ i : i < 3 -> wf_local staged Γ ->
- typing staged Γ (nrs_family i) (tSort Sort.type0).
+ staged ⨾ Γ ⊢ nrs_family i : tSort Sort.type0.
 Proof.
  intros small hw. replace Sort.type0 with (subst_instance_sort [] Sort.type0) by
    (apply closedu_subst_instance_univ; reflexivity).

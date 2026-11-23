@@ -26,7 +26,7 @@ Lemma mvp_arg_ok_compiled Σ kn target md ui a p : kn <> target ->
   exists j body, a = tInd (mkInd target j) (Instance.of_level_instance (abstract_instance (mvp_compile Σ kn target md).(ind_universes)))
       (mvp_params_at (mvp_compile Σ kn target md).(ind_npars) 0) /\
     nth_error (mvp_compile Σ kn target md).(ind_bodies) j = Some body /\
-    subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
+    p.(decl_type)@[ui] = tSort body.(ind_sort) /\ p.(decl_body) = None.
 Proof.
   intros ne (j & b & -> & hb & ht & _) hp.
   eexists j, _. split; [|split; [exact (mvp_compile_original_body Σ kn target md j b hb)|split; [exact ht|exact hp]]].
@@ -63,7 +63,7 @@ Let w := subst_instance_valuation u v.
 (** A direct occurrence of target body [j] at its parameters. *)
 Definition mvp_target_arg (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   exists j body, a = tInd (mkInd kt j) (abstract_instance mt.(ind_universes)) (container_args mt.(ind_npars) 0) /\
-    nth_error mt.(ind_bodies) j = Some body /\ subst_instance ui p.(decl_type) = tSort body.(ind_sort) /\ p.(decl_body) = None.
+    nth_error mt.(ind_bodies) j = Some body /\ p.(decl_type)@[ui] = tSort body.(ind_sort) /\ p.(decl_body) = None.
 
 Lemma mvp_target_arg_small Bs j body : #|Bs| = mt.(ind_npars) -> pars_fit g mt w Bs ->
   nth_error mt.(ind_bodies) j = Some body ->

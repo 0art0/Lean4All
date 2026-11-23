@@ -14,7 +14,7 @@ Include ModelNestedObservationMonotonicity.ModelNestedObservationMonotonicity Z 
 Import L.
 Set Default Goal Selector "!".
 Lemma projected_parameter_substitution g v E u container args prefix i :
- genv_ok g -> context_subst (subst_instance u container.(ind_params)) args prefix ->
+ genv_ok g -> context_subst container.(ind_params)@[u] args prefix ->
  tclosed (fun _ => true) 0 (ptel container) -> i < #|container.(ind_params)| ->
  penv g (subst_instance_valuation u v) container (map (interp g v E) args) i ≡
  interp g v E (nth i prefix (tRel 0)).
@@ -51,7 +51,7 @@ Let actual := firstn block.(ind_npars) copy.(nncopy_arguments).
 Theorem nested_generic_projection_index_substitution g v E p pu params sort i prefix :
  uov_type _ view = tProj p pu params sort (tRel i) ->
  Sort.is_propositional sort = false -> genv_ok g ->
- context_subst (subst_instance copy.(nncopy_instance) block.(ind_params)) actual prefix ->
+ context_subst block.(ind_params)@[copy.(nncopy_instance)] actual prefix ->
  tclosed (fun _ => true) 0 (ptel block) -> i < #|block.(ind_params)| ->
  nested_generic_observation_index Σ owner md copy origin view g v E ≡
  dnth p.(proj_arg) (psnd (interp g v E (nth i prefix (tRel 0)))).
@@ -69,7 +69,7 @@ Theorem nested_generic_projection_substitution_candidates rest X Y v E p pu para
  uov_type _ view = tProj p pu params sort (tRel i) ->
  Sort.is_propositional sort = false ->
  genv_ok (gAr rest owner md X) -> genv_ok (gAr rest owner md Y) ->
- context_subst (subst_instance copy.(nncopy_instance) block.(ind_params)) actual prefix ->
+ context_subst block.(ind_params)@[copy.(nncopy_instance)] actual prefix ->
  tclosed (fun _ => true) 0 (ptel block) -> i < #|block.(ind_params)| ->
  no_ind_occ owner (nth i prefix (tRel 0)) ->
  nested_generic_observation_index Σ owner md copy origin view (gAr rest owner md X) v E ≡
@@ -89,7 +89,7 @@ Theorem nested_generic_projection_substitution_source rest X Y v E p pu params s
  uov_type _ view = tProj p pu params sort (tRel i) ->
  Sort.is_propositional sort = false ->
  genv_ok (gAr rest owner md X) -> genv_ok (gAr rest owner md Y) ->
- context_subst (subst_instance copy.(nncopy_instance) block.(ind_params)) actual prefix ->
+ context_subst block.(ind_params)@[copy.(nncopy_instance)] actual prefix ->
  tclosed (fun _ => true) 0 (ptel block) -> i < #|block.(ind_params)| ->
  no_ind_occ owner (nth i prefix (tRel 0)) ->
  ind_sem (gAr rest owner md X) block (gco_body _ _ _ _ origin) copy.(nncopy_instance) v

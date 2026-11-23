@@ -62,7 +62,7 @@ Section Typed.
 Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
  (hsnd : forall Γ t A, typing Σ Γ t A -> Pty Σ g Γ t A)
  (hconv : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
-Lemma recursive_rebuild_typed t Γ A : recursive_relevant_spine t -> typing Σ Γ t A ->
+Lemma recursive_rebuild_typed t Γ A : recursive_relevant_spine t -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> recursive_rebuild_ready g v t E.
 Proof.
  induction t in Γ,A |- *; cbn [recursive_relevant_spine]; try discriminate; [|intros; exact ttS].

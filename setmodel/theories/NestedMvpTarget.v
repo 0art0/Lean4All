@@ -246,7 +246,7 @@ Proof.
 Qed.
 
 Lemma noccur_between_subst_instance k n t ui :
-  noccur_between k n (subst_instance ui t) = noccur_between k n t.
+  noccur_between k n t@[ui] = noccur_between k n t.
 Proof.
   revert k.
   induction t in |- * using term_forall_list_ind; intros;
@@ -1554,7 +1554,7 @@ Definition mvp_arg_okb (ui : Instance.t) (a : term) (p : context_decl) : bool :=
 
 Definition mvp_arg_ok (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   exists j b, a = tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| 0) /\
-    nth_error md.(ind_bodies) j = Some b /\ subst_instance ui p.(decl_type) = tSort b.(ind_sort) /\
+    nth_error md.(ind_bodies) j = Some b /\ p.(decl_type)@[ui] = tSort b.(ind_sort) /\
     b.(ind_indices) = [].
 
 Lemma mvp_arg_okb_spec ui a p : reflect (mvp_arg_ok ui a p) (mvp_arg_okb ui a p).

@@ -94,7 +94,7 @@ Proof.
    apply/andP; split; [exact (p _ hx)|exact (IHX hl)].
 Qed.
 
-Lemma rigid_source_subst_instance u t : rigid_source ok t -> rigid_source ok (subst_instance u t).
+Lemma rigid_source_subst_instance u t : rigid_source ok t -> rigid_source ok t@[u].
 Proof.
  induction t using term_forall_list_ind; intros h; cbn [rigid_source] in h;
    try discriminate h; cbn; try reflexivity.
@@ -123,7 +123,7 @@ Proof.
  apply/andP; split; [exact (rigid_source_subst _ _ _ hσ _ hd)|exact (IH hΓ)].
 Qed.
 
-Lemma rigid_context_subst_instance u Γ : rigid_context Γ -> rigid_context (subst_instance u Γ).
+Lemma rigid_context_subst_instance u Γ : rigid_context Γ -> rigid_context Γ@[u].
 Proof.
  induction Γ as [|d Γ IH]; [reflexivity|]. cbn. move=> /andP [hd hΓ].
  apply/andP; split; [exact (rigid_source_subst_instance _ _ _ hd)|exact (IH hΓ)].
