@@ -51,7 +51,7 @@ Proof.
     valid_sort valid_instance sorts instances _ guard_valid [] localenv_nil raw). }
  destruct correct as [[ss|] [executed sound]].
  - destruct sound as [[Γ [[local erased] sizes]]].
-   unfold arithmetic_context_validate.
+   unfold arithmetic_context_validate, arithmetic_share_context, arithmetic_context_validate_reference; cbn [proj1_sig].
    destruct (arithmetic_context_same (direct_context_view declarations valid_instance raw) raw) eqn:same.
    + exists (Some tt). split.
      * eapply direct_bind_some; [exact executed|]. apply hasdef_ret.

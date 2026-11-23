@@ -20,11 +20,27 @@ Local Open Scope type_scope.
 
 From MetaRocq.SafeChecker Require Import TemplateNatContextValidation TemplateNatContextStage.
 
+Definition arithmetic_stage_context_reference declarations universes valid_sort valid_instance context :=
+ arithmetic_context_with_backend declarations universes
+  (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance)
+  valid_sort valid_instance context.
+
+(** A separate evidence namespace for this fixed, acyclic validation stage.
+    Its proof-bearing input excludes evidence from a different backend. *)
+Definition arithmetic_share_stage_context declarations universes valid_sort valid_instance context
+ (checked : {result : partial (option unit) |
+   result = arithmetic_stage_context_reference declarations universes valid_sort valid_instance context}) :
+ partial (option unit) := proj1_sig checked.
+Lemma arithmetic_share_stage_context_exact declarations universes valid_sort valid_instance context checked :
+ arithmetic_share_stage_context declarations universes valid_sort valid_instance context checked =
+ arithmetic_stage_context_reference declarations universes valid_sort valid_instance context.
+Proof. exact (proj2_sig checked). Qed.
+
 Definition arithmetic_stage_context : arithmetic_context_validation := {|
  arithmetic_stage_validate := fun declarations universes valid_sort valid_instance context =>
-  arithmetic_context_with_backend declarations universes
-   (TemplateNatWorkerBackend.arithmetic_worker_driver declarations universes valid_sort valid_instance)
-   valid_sort valid_instance context |}.
+  arithmetic_share_stage_context declarations universes valid_sort valid_instance context
+   (@exist _ (fun result => result = arithmetic_stage_context_reference declarations universes valid_sort valid_instance context)
+     (arithmetic_stage_context_reference declarations universes valid_sort valid_instance context) eq_refl) |}.
 
 Definition direct_arithmetic_constant_check declarations universes valid_sort valid_instance guard retro kn raw :=
  @TemplateNatContextStage.direct_arithmetic_constant_check arithmetic_stage_context declarations universes

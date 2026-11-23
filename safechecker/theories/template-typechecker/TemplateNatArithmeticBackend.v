@@ -26,11 +26,29 @@ Qed.
 Lemma arithmetic_context_same_sound lhs rhs : arithmetic_context_same lhs rhs = true -> lhs = rhs.
 Proof. intros same. apply arithmetic_context_code_injective. now apply eqb_eq. Qed.
 
-Definition arithmetic_context_validate declarations universes valid_sort valid_instance context :=
+Definition arithmetic_context_validate_reference declarations universes valid_sort valid_instance context :=
  direct_bind (direct_context declarations universes valid_sort valid_instance
    (fun _ _ _ => false) [] context) (fun _ =>
   p_ret (if arithmetic_context_same (direct_context_view declarations valid_instance context) context
     then Some tt else None)).
+(** A context certificate is obtained only from the original validation.
+    The equality-bearing argument fixes the computation for all namespace
+    inputs. Native reuse may retain successful evidence for that exact input;
+    it cannot supply a result from another validator or context. *)
+Definition arithmetic_share_context declarations universes valid_sort valid_instance context
+ (checked : {result : partial (option unit) |
+   result = arithmetic_context_validate_reference declarations universes valid_sort valid_instance context}) :
+ partial (option unit) := proj1_sig checked.
+
+Lemma arithmetic_share_context_exact declarations universes valid_sort valid_instance context checked :
+ arithmetic_share_context declarations universes valid_sort valid_instance context checked =
+ arithmetic_context_validate_reference declarations universes valid_sort valid_instance context.
+Proof. exact (proj2_sig checked). Qed.
+
+Definition arithmetic_context_validate declarations universes valid_sort valid_instance context :=
+ arithmetic_share_context declarations universes valid_sort valid_instance context
+  (@exist _ (fun result => result = arithmetic_context_validate_reference declarations universes valid_sort valid_instance context) (arithmetic_context_validate_reference declarations universes valid_sort valid_instance context) eq_refl).
+
 Definition arithmetic_is_call expression :=
  (** Scalar candidates also include unrelated type applications. Let ordinary
      delta reduction handle them alone; numeric operations and Boolean heads

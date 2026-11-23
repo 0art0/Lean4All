@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := context_evidence.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -87,6 +87,10 @@ $(addsuffix .exe,$(NATIVE_UNIT_TESTS)): %.exe: _build/.stamp %.ml cache_term_has
 	python3 prepare_term_test.py $*.ml _build/$*.ml
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa $*.ml -o ../$@
 
+context_evidence_tests.exe: _build/.stamp context_evidence_tests.ml
+	cp context_evidence_tests.ml _build/
+	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa context_evidence_tests.ml -o ../$@
+
 cached_term_hashes_tests.exe: _build/.stamp cached_term_hashes_tests.ml
 	cp cached_term_hashes_tests.ml _build/
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa cached_term_hashes_tests.ml -o ../$@
@@ -104,7 +108,7 @@ NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/N
 SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../template/theories/TemplateSyntaxSummary.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline SyntaxSharingExtract.v
 
-DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo
+DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticBackend.vo ../safechecker/theories/template-typechecker/TemplateNatStagedContext.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline DeclarationIndexExtract.v
 
 extracted_natlit/.stamp: NatLitNative.v NatLitExtract.vo Makefile ../Makefile.conf
@@ -131,7 +135,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all context_evidence_tests.exe exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 ../tools/tests/test_downstream_arena.py
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
@@ -144,6 +148,7 @@ test: all exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_
 	./cached_term_hashes_tests.exe
 	./exact_sharing_tests.exe
 	./declaration_index_tests.exe
+	./context_evidence_tests.exe
 	./environment_preparation_tests.exe
 	./runtime_tests.exe
 	./natlit_tests.exe

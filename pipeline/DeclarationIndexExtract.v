@@ -1,5 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require TemplateNatArithmeticEvaluator TemplateDeclarationIndex TemplateLiteralIndex TemplateEnvironmentPreparationCorrect TemplateConversion TemplateStaged.
+From MetaRocq.SafeChecker Require TemplateNatArithmeticBackend TemplateNatStagedContext TemplateNatArithmeticEvaluator TemplateDeclarationIndex TemplateLiteralIndex TemplateEnvironmentPreparationCorrect TemplateConversion TemplateStaged.
 From Stdlib Require Extraction.
 
 (** The selected AVL lookup is proved pointwise equal to the list reference.
@@ -44,3 +44,12 @@ Extract Constant LeanTranslate.name_key_shared => "Lean_name_key_cache.share".
     conversion validation remain in the arithmetic evaluator. *)
 Extract Constant TemplateNatArithmeticEvaluator.arithmetic_size_candidate_shared =>
   "Numeral_candidate_cache.share".
+
+(** Reuse only evidence obtained from the fixed reference validator. Each
+    source argument carries equality to that exact computation; native keys
+    include environment, universe/sort/instance validators and all context
+    fields. Failed validation is never evidence. *)
+Extract Constant TemplateNatArithmeticBackend.arithmetic_share_context =>
+ "Context_evidence.share".
+Extract Constant TemplateNatStagedContext.arithmetic_share_stage_context =>
+ "Context_evidence.share_stage".

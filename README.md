@@ -325,3 +325,14 @@ reference algorithm. This prevents large closed natural-number tests in context
 types from falling into unary reference reduction. All original context, carrier,
 function and conversion checks remain; the stage adds no acceptance cache or
 mathematical assumption.
+
+Successful arithmetic context evidence is reused through two separate fixed
+reference hooks, for the base and staged validators. Each Rocq hook accepts a
+computation accompanied by equality to that exact validator. Native reuse keys
+include the physical declaration prefix, universe comparison and sort/instance
+callbacks, and every context name/relevance/body/type field. Weak context and
+environment tables are bounded; failed or interrupted validation is never stored.
+A miss runs the original validator. This reuses established context evidence,
+not term inference or conversion answers, and extends the existing trusted
+native reference-observation sharing boundary. Changed context-record schemas
+are rejected by the native transformer.

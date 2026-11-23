@@ -3334,3 +3334,59 @@ Universe counts 13/65/128 and the genuine mutual telescope checks passed.
 The sine control retained its original body and accepted in 130.953078s
 (imported dependency views, not dependency-proof replay). The existing frozen
 conditional CSLib collector and its independent memory watchdog were untouched.
+
+### Reuse established arithmetic-context evidence (2026-11-23)
+
+The list-count timeout profile repeatedly ran the same full context validators.
+Added separate equality-bearing reference hooks for the original and preceding-
+stage validators. Their Rocq computations remain exactly the original context
+checks. The native realizations reuse only successful observations for matching
+immutable inputs: declaration prefix, universe comparison, sort/instance
+callbacks, and every local name/relevance/type/body field. Base and staged
+namespaces are distinct. Failure and interruption never create evidence; a miss
+runs the unchanged validator. No term-inference or conversion answers are stored.
+
+The trusted native realization uses weak environment/context keys, at most eight
+live environment buckets per layer, four callback namespaces per environment,
+and 512 context entries per namespace, with cleanup/eviction. Binder names use
+byte-wise slice comparison rather than comparing entire mapped source buffers.
+The native transformer rejects additions/changes to the enumerated context and
+binder record fields. Mock-runtime tests cover changed fields and namespaces,
+stage separation, equivalent name encodings, failure/exception handling, weak
+collection (including callback/environment cycles), and capacity eviction. These
+mock observations are not synthetic kernel typing witnesses.
+
+The original private `List.count_offDiag_eq_mul_sub_ite._proof_1_3@0` body now
+checks in 10.233146 seconds through the normal production library. The unchanged
+profiled path exceeded its 60-second body bound; disabling acceleration entirely
+had checked it in 2.095526 seconds, so the remaining first-time validation costs
+are not eliminated. A same-runtime preliminary experiment measured 44.375439s
+with only base evidence reuse and 7.405470s with both layers. Isolated timings
+import/canonicalize dependency views rather than checking their proofs. Separately,
+the ordinary production CLI checked the complete original exported OffDiag
+closure and returned ACCEPT in 197.702946s, peak RSS 208,154,624 bytes, with no
+skipped proofs or compatibility options. These are not full CSLib acceptance.
+The sampled even-add and tree bodies still exceeded their 60-second bounds;
+this is not a repair of all timeout families.
+
+Both modified reference correctness proofs and the downstream checker proof
+chain compiled. The old/new named primitive assumption sets match (33 names);
+no new mathematical axiom, admission, fuel bound or SProp proof reduction was
+introduced. The new runtime extends the existing trusted reference-observation
+sharing boundary. During the full test target, normal runtime/native/arithmetic/
+string/forgery groups passed; two standalone worker extractions initially failed
+to link because their helper omitted the new runtime module. Fixed that helper,
+then reran both complete worker-equation and measure-worker-equation suites:
+both passed. All post-suite checks passed: 429 exact streaming comparisons,
+71 incremental Lean and 119 incremental Rocq cases with accepted raw replay,
+182 verdict-only cases, universe counts 13/65/128 and the genuine mutual telescope.
+Seven native-transform/schema tests and the new evidence-runtime tests passed.
+The initial failed-target log and successful affected-suite/post-suite logs are
+archived under `/home/rocq4lean/cslib-context-evidence-20261123` with hashes.
+
+Also published the separate historical timeout inventory at
+`tools/benchmarks/cslib-timeouts-20261123`: all 64 recorded specializations,
+22 source declarations, raw observed/assumed ledgers, versioned provenance,
+classification and an original-proof exporter generator. It explicitly marks
+conditional/incomplete collection and representative-profile limitations.
+The frozen collector and its memory watchdog were not modified or restarted.

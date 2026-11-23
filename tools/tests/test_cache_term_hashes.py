@@ -91,6 +91,34 @@ let () =
                     self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
                     self.assertEqual(source.read_text(), declaration)
 
+    def test_context_evidence_rejects_added_context_fields(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-context-schema-') as directory:
+            directory = Path(directory)
+            source = directory / 'TemplateBasicAst.ml'
+            original = "type 't context_decl = {decl_name:int;decl_body:'t option;decl_type:'t;extra:bool}\n"
+            source.write_text(original)
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                     str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                    cwd=directory, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
+            self.assertEqual(source.read_text(), original)
+
+    def test_context_evidence_rejects_added_binder_fields(self):
+        with tempfile.TemporaryDirectory(prefix='rocq4all-binder-schema-') as directory:
+            directory = Path(directory)
+            source = directory / 'BasicAst.ml'
+            original = "type 'a binder_annot = {binder_name:'a;binder_relevance:int;extra:bool}\n"
+            source.write_text(original)
+            subprocess.run(['ocamlc', '-bin-annot', '-c', source.name], cwd=directory, check=True)
+            result = subprocess.run([str(PIPELINE / 'cache_term_hashes.exe'),
+                                     str(PIPELINE / 'term_hash_helpers.ml.inc'), source.name],
+                                    cwd=directory, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'unsupported exact-sharing record schema', result.stderr)
+            self.assertEqual(source.read_text(), original)
+
     def test_changed_demand_accessor_schema_leaves_source_intact(self):
         with tempfile.TemporaryDirectory(prefix='rocq4all-demand-schema-') as directory:
             directory = Path(directory)
