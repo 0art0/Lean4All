@@ -44,8 +44,8 @@ Context `{cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma well_subst_Up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA A} :
   wf_local Σ (Δ ,, vass na sA A.[σ]) ->
-  Σ ;;; Δ ⊢ σ : Γ ->
-  Σ ;;; Δ ,, vass na sA A.[σ] ⊢ ⇑ σ : Γ ,, vass na sA A.
+  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ;;; Δ ,, vass na sA A.[σ] ⊢s ⇑ σ : Γ ,, vass na sA A.
 Proof using Type gcc positivity_stable.
   intros hΔ h. split.
   - intros [|n] decl e.
@@ -66,8 +66,8 @@ Qed.
 
 Lemma well_subst_Up' {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ na sA t A} :
   wf_local Σ (Δ ,, vdef na sA t.[σ] A.[σ]) ->
-  Σ ;;; Δ ⊢ σ : Γ ->
-  Σ ;;; Δ ,, vdef na sA t.[σ] A.[σ] ⊢ ⇑ σ : Γ ,, vdef na sA t A.
+  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ;;; Δ ,, vdef na sA t.[σ] A.[σ] ⊢s ⇑ σ : Γ ,, vdef na sA t A.
 Proof using Type gcc positivity_stable.
   intros wf h. split.
   - intros [|n] decl e.
@@ -92,8 +92,8 @@ Qed.
 
 Lemma well_subst_app {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
-  Σ ;;; Δ ⊢ σ : Γ ->
-  Σ ;;; Δ ,,, inst_context σ Δ' ⊢ ⇑^#|Δ'| σ : Γ ,,, Δ'.
+  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ;;; Δ ,,, inst_context σ Δ' ⊢s ⇑^#|Δ'| σ : Γ ,,, Δ'.
 Proof using Type gcc positivity_stable.
   induction Δ' as [|[na [b|] ty] Δ']; simpl => hwf hsub.
   - eapply well_subst_ext; eauto.
@@ -118,8 +118,8 @@ Qed.
 
 Lemma well_subst_app_up {Σ : global_env_ext} {wfΣ : wf Σ} {Γ Δ σ Δ'} :
   wf_local Σ (Δ ,,, inst_context σ Δ') ->
-  Σ ;;; Δ ⊢ σ : Γ ->
-  Σ ;;; Δ ,,, inst_context σ Δ' ⊢ up #|Δ'| σ : Γ ,,, Δ'.
+  Σ ;;; Δ ⊢s σ : Γ ->
+  Σ ;;; Δ ,,, inst_context σ Δ' ⊢s up #|Δ'| σ : Γ ,,, Δ'.
 Proof using Type gcc positivity_stable.
   intros wf Hσ.
   eapply well_subst_ext.
@@ -227,16 +227,16 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
     same reason [PCUICRenameTyp]'s [rename_conv_pred] does. *)
 
 Definition inst_typing_pred (Γ : context) (t A : term) : Type :=
-  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ -> Σ ;;; Δ |- t.[σ] : A.[σ].
+  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ -> Σ ;;; Δ |- t.[σ] : A.[σ].
 
 Definition inst_conv_pred (Γ : context)  (t u A : term) : Type :=
-  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ -> is_closed_context Γ ->
+  forall Δ σ, wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ -> is_closed_context Γ ->
     @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].
 
 Lemma wf_local_app_inst_P Γ Ξ :
   All_local_rel (lift_typing1 inst_typing_pred) Γ Ξ ->
   forall Δ σ,
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
 Proof using wfΣ gc gcc positivity_stable.
   intros X Δ σ hΔ hσ.
@@ -253,7 +253,7 @@ Qed.
 (** The instantiation instance of [lt_conj_map]. *)
 Lemma lt_inst {Γ j Δ σ} :
   lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type) Γ j ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
 Proof using wfΣ gc.
   intros X hΔ hσ.
@@ -266,7 +266,7 @@ Lemma wfl_inst {Γ Ξ Δ σ} :
   All_local_env
     (lift_typing1 (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × inst_typing_pred Γ' t T)%type))
     (Γ ,,, Ξ) ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
 Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
@@ -370,7 +370,7 @@ Lemma csc_inst {Γ ci p ps mdecl idecl indices Δ σ} :
     (fun (_ : global_env_ext) Δ' t T => inst_conj Δ' t T)
     Σ Γ ci p ps mdecl idecl indices
     (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl (map (inst σ) indices)
     (case_predicate_context ci.(ci_ind) mdecl idecl (inst_predicate σ p)).
@@ -408,7 +408,7 @@ Lemma cbt_inst {Γ ci p ps mdecl idecl brs Δ σ} :
     Σ Γ ci p ps mdecl idecl
     (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p)
     brs ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Δ ci
     (inst_predicate σ p) ps mdecl idecl
     (case_motive
@@ -502,7 +502,7 @@ Lemma conv_branches_inst {Γ p brs brs' typs Δ σ} :
             × inst_conv_pred (Γ ,,, inst_case_branch_context p br)
                 br.(bbody) br'.(bbody) ty))%type)
        brs brs' typs ->
-  wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   conv_branches (fun Γ' t u A => convSpec0 typing Σ Γ'  t u A) Δ
     (inst_predicate σ p) (map (inst_branch σ) brs) (map (inst_branch σ) brs')
     (map2 (fun br ty => inst (⇑^#|br.(bcontext)| σ) ty) brs typs).
@@ -520,7 +520,7 @@ Proof using wfΣ gc gcc positivity_stable.
   assert (hwfb : wf_local Σ (Δ ,,, inst_context σ (inst_case_branch_context p br)))
     by exact (wfl_inst wfbr' hΔ hσ).
   assert (hsubb : Σ ;;; Δ ,,, inst_context σ (inst_case_branch_context p br)
-                    ⊢ ⇑^#|inst_case_branch_context p br| σ
+                    ⊢s ⇑^#|inst_case_branch_context p br| σ
                     : Γ ,,, inst_case_branch_context p br)
     by now apply well_subst_app.
   specialize (ihbod _ _ hwfb hsubb hclb).
@@ -651,11 +651,11 @@ Proof.
   (* the two substitutions the induction hypotheses are applied at *)
   assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
     by exact (wfl_inst wfpctx hΔ hσ).
-  assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
+  assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢s ⇑^#|predctx| σ : Γ ,,, predctx)
     by now apply well_subst_app.
   assert (wfcbty' : wf_local Σ (Δ ,,, inst_context σ cbty.1))
     by exact (wfl_inst hwfbrctx hΔ hσ).
-  assert (hsubcbty : Σ ;;; Δ ,,, inst_context σ cbty.1 ⊢ ⇑^#|cbty.1| σ : Γ ,,, cbty.1)
+  assert (hsubcbty : Σ ;;; Δ ,,, inst_context σ cbty.1 ⊢s ⇑^#|cbty.1| σ : Γ ,,, cbty.1)
     by now apply well_subst_app.
   assert (hclcbty : is_closed_context (Γ ,,, cbty.1)).
   { pose proof (wfl_conj_impl Σ _ hwfbrctx (fun _ _ _ ht _ => ht)) as hwf.
@@ -701,7 +701,7 @@ Ltac inst_fix_context_premises Γ Δ σ hΔ hσ wfc mfix wffc hsubf :=
   assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
     by exact (wfl_inst wfc hΔ hσ);
   assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                    ⊢ up #|mfix| σ : Γ ,,, fix_context mfix)
+                    ⊢s up #|mfix| σ : Γ ,,, fix_context mfix)
     by (rw -(fix_context_length mfix);
         eapply (well_subst_app_up (Δ' := fix_context mfix)); tea).
 
@@ -763,7 +763,7 @@ Ltac inst_fix_conv rule guard_inst wf_inst :=
     [ exact (icty _ _ hΔ hσ hΓ)
     | rw hlen inst_fix_context_up;
       assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                         ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
+                         ⊢s ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
         by (now apply well_subst_app);
       specialize (icbod _ _ wffc hsubf2 hfc);
       rw fix_context_length in icbod;
@@ -893,7 +893,7 @@ Proof.
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
       by exact (wfl_inst wfpctx hΔ hσ).
-    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
+    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢s ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
     simpl.
     (* the type of a match applies the motive to a COMPUTED spine *)
@@ -954,7 +954,7 @@ Proof.
     assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
       by exact (wfl_inst wffixctx hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+                      ⊢s up #|mfix| σ : Γ ,,, fix_context mfix).
     { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     cbn. eapply meta_conv.
@@ -1201,13 +1201,13 @@ Proof.
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
       by exact (wfl_inst wfpctx hΔ hσ).
-    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
+    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢s ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
     (* the same two facts at the MIRROR predicate [p'] *)
     set (predctx2 := case_predicate_context ci.(ci_ind) mdecl idecl p') in *.
     assert (wfpctx2' : wf_local Σ (Δ ,,, inst_context σ predctx2))
       by exact (wfl_inst wfpctx2 hΔ hσ).
-    assert (hsubp2 : Σ ;;; Δ ,,, inst_context σ predctx2 ⊢ ⇑^#|predctx2| σ
+    assert (hsubp2 : Σ ;;; Δ ,,, inst_context σ predctx2 ⊢s ⇑^#|predctx2| σ
                        : Γ ,,, predctx2)
       by now apply well_subst_app.
     simpl.
@@ -1259,7 +1259,7 @@ Proof.
                   (Δ ,,, inst_context σ (PCUICCases.inst_case_predicate_context p)))
           by exact (wfl_inst wficp hΔ hσ).
         assert (hsub2 : Σ ;;; Δ ,,, inst_context σ (PCUICCases.inst_case_predicate_context p)
-                          ⊢ ⇑^#|PCUICCases.inst_case_predicate_context p| σ
+                          ⊢s ⇑^#|PCUICCases.inst_case_predicate_context p| σ
                           : Γ ,,, PCUICCases.inst_case_predicate_context p)
           by now apply well_subst_app.
         specialize (ihpret _ _ wf2 hsub2 hcl2).
@@ -1315,13 +1315,13 @@ Proof.
     assert (wffc : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix)))
       by exact (wfl_inst wfc1 hΔ hσ).
     assert (hsubf : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+                      ⊢s up #|mfix| σ : Γ ,,, fix_context mfix).
     { rw -(fix_context_length mfix).
       eapply (well_subst_app_up (Δ' := fix_context mfix)); tea. }
     assert (wffc' : wf_local Σ (Δ ,,, inst_context σ (fix_context mfix')))
       by exact (wfl_inst wfc2 hΔ hσ).
     assert (hsubf' : Σ ;;; Δ ,,, inst_context σ (fix_context mfix')
-                       ⊢ up #|mfix'| σ : Γ ,,, fix_context mfix').
+                       ⊢s up #|mfix'| σ : Γ ,,, fix_context mfix').
     { rw -(fix_context_length mfix').
       eapply (well_subst_app_up (Δ' := fix_context mfix')); tea. }
     cbn. change ((dtype decl).[σ])
@@ -1358,7 +1358,7 @@ Proof.
       * exact (icty _ _ hΔ hσ hΓ).
       * rw hlen inst_fix_context_up.
         assert (hsubf2 : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                           ⊢ ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
+                           ⊢s ⇑^#|fix_context mfix| σ : Γ ,,, fix_context mfix)
           by now apply well_subst_app.
         specialize (icbod _ _ wffc hsubf2 hfc).
         rw fix_context_length in icbod.
@@ -1463,7 +1463,7 @@ Proof.
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
       by exact (wfl_inst wfpctx hΔ hσ).
-    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢ ⇑^#|predctx| σ : Γ ,,, predctx)
+    assert (hsubp : Σ ;;; Δ ,,, inst_context σ predctx ⊢s ⇑^#|predctx| σ : Γ ,,, predctx)
       by now apply well_subst_app.
     assert (hlentel : #|args| = context_assumptions
                                   (cstr_telescope ci.(ci_ind) mdecl cdecl p.(puinst))).
@@ -1794,7 +1794,7 @@ Qed.
 
 Lemma type_inst {Γ Δ σ t A} :
   wf_local Σ Δ ->
-  Σ ;;; Δ ⊢ σ : Γ ->
+  Σ ;;; Δ ⊢s σ : Γ ->
   Σ ;;; Γ |- t : A ->
   Σ ;;; Δ |- t.[σ] : A.[σ].
 Proof using wfΣ gc gcc positivity_stable.
@@ -1803,7 +1803,7 @@ Qed.
 
 Lemma convSpec0_inst {Γ Δ σ  t u A} :
   wf_local Σ Δ ->
-  Σ ;;; Δ ⊢ σ : Γ ->
+  Σ ;;; Δ ⊢s σ : Γ ->
   is_closed_context Γ ->
   @convSpec0 cf gc typing Σ Γ  t u A ->
   @convSpec0 cf gc typing Σ Δ  t.[σ] u.[σ] A.[σ].

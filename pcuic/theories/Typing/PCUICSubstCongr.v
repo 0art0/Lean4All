@@ -79,8 +79,8 @@ Record conv_subst (Γ Γ' : context) (σ σ' : nat -> term) (Δ Δ' : context) :
   cs_wf : wf_local Σ Δ ;
   cs_wf' : wf_local Σ Δ' ;
   cs_srcwf : wf_local Σ Γ' ;
-  cs_left : Σ ;;; Δ ⊢ σ : Γ ;
-  cs_right : Σ ;;; Δ' ⊢ σ' : Γ' ;
+  cs_left : Σ ;;; Δ ⊢s σ : Γ ;
+  cs_right : Σ ;;; Δ' ⊢s σ' : Γ' ;
   cs_cc : conv_ctx Σ Δ Δ' ;
   cs_src : conv_ctx Σ Γ' Γ ;
   cs_conv : forall x decl, nth_error Γ x = Some decl ->
@@ -141,7 +141,7 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma lt_sc_inst {Γ j Δ σ} :
-  lift_typing1 (typing Σ) Γ j -> wf_local Σ Δ -> Σ ;;; Δ ⊢ σ : Γ ->
+  lift_typing1 (typing Σ) Γ j -> wf_local Σ Δ -> Σ ;;; Δ ⊢s σ : Γ ->
   lift_typing0 (typing Σ Δ) (judgment_map (inst σ) j).
 Proof using wfΣ gc gcc positivity_stable.
   intros X hΔ hσ.
@@ -438,11 +438,11 @@ Ltac subst_fix_congr rule guard_inst guard_cc wf_inst :=
   pose proof (wfcR' := cs_wf' hfc);
   destruct (context_conversion_wf_local (cs_cc h) (cs_wf h) wfcR') as [wfcR ccR];
   assert (hsubL : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                    ⊢ up #|mfix| σ : Γ ,,, fix_context mfix)
+                    ⊢s up #|mfix| σ : Γ ,,, fix_context mfix)
     by (rw -(fix_context_length mfix);
         exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcL (cs_left h)));
   assert (hsubR : Σ ;;; Δ' ,,, inst_context σ' (fix_context mfix)
-                    ⊢ up #|mfix| σ' : Γ' ,,, fix_context mfix)
+                    ⊢s up #|mfix| σ' : Γ' ,,, fix_context mfix)
     by (rw -(fix_context_length mfix);
         exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcR' (cs_right h)));
   destruct (context_conversion_wf_local (cs_src h) (cs_srcwf h)
@@ -835,11 +835,11 @@ Proof using All.
     pose proof (wfcR' := cs_wf' hfc).
     destruct (context_conversion_wf_local (cs_cc h) (cs_wf h) wfcR') as [wfcR ccR].
     assert (hsubL : Σ ;;; Δ ,,, inst_context σ (fix_context mfix)
-                      ⊢ up #|mfix| σ : Γ ,,, fix_context mfix).
+                      ⊢s up #|mfix| σ : Γ ,,, fix_context mfix).
     { rw -(fix_context_length mfix).
       exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcL (cs_left h)). }
     assert (hsubR : Σ ;;; Δ' ,,, inst_context σ' (fix_context mfix)
-                      ⊢ up #|mfix| σ' : Γ' ,,, fix_context mfix).
+                      ⊢s up #|mfix| σ' : Γ' ,,, fix_context mfix).
     { rw -(fix_context_length mfix).
       exact (well_subst_app_up (Σ := Σ) (wfΣ := wfΣ) wfcR' (cs_right h)). }
     destruct (context_conversion_wf_local (cs_src h) (cs_srcwf h)

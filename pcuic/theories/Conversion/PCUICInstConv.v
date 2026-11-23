@@ -1411,9 +1411,9 @@ Proof using Type.
 Qed.
 
 Lemma well_subst_ext Σ Δ σ σ' Γ :
-  Σ ;;; Δ ⊢ σ : Γ ->
+  Σ ;;; Δ ⊢s σ : Γ ->
   σ ≐1 σ' ->
-  Σ ;;; Δ ⊢ σ' : Γ.
+  Σ ;;; Δ ⊢s σ' : Γ.
 Proof using Type.
   intros Hσ eq. destruct Hσ as [typed_σ Hσ]. split.
   - intros n decl hnth. rw -(eq n).

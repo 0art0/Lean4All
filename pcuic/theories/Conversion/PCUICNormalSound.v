@@ -80,7 +80,7 @@ Qed.
 Lemma normal_chain_swap_ids {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Θ na na' s s' A A'} :
   wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
-  Σ ;;; (Γ ,, vass na s A ,,, Θ) ⊢ ids : (Γ ,, vass na' s' A' ,,, Θ).
+  Σ ;;; (Γ ,, vass na s A ,,, Θ) ⊢s ids : (Γ ,, vass na' s' A' ,,, Θ).
 Proof.
   intros hw ch.
   assert (hsame : forall x decl, x <> #|Θ| ->
@@ -232,7 +232,7 @@ Proof. intros h ht hb. constructor; [exact (ht, hb)|exact h]. Qed.
 
 Lemma normal_ctx_data_eq_identity {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Γ Δ} :
-  normal_ctx_data_eq Γ Δ -> wf_local Σ Δ -> Σ ;;; Δ ⊢ ids : Γ.
+  normal_ctx_data_eq Γ Δ -> wf_local Σ Δ -> Σ ;;; Δ ⊢s ids : Γ.
 Proof.
   intros he hw. split.
   - intros x decl hn. rw subst_ids.

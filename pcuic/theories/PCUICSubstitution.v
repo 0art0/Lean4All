@@ -38,7 +38,7 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 Lemma inst_wf_local {Γ Ξ Δ σ} :
   wf_local Σ (Γ ,,, Ξ) ->
   wf_local Σ Δ ->
-  Σ ;;; Δ ⊢ σ : Γ ->
+  Σ ;;; Δ ⊢s σ : Γ ->
   wf_local Σ (Δ ,,, inst_context σ Ξ).
 Proof using wfΣ gc gcc positivity_stable.
   intros wf hΔ hσ.
@@ -61,7 +61,7 @@ Proof using wfΣ gc gcc positivity_stable.
   assert (wfΓ : wf_local Σ Γ).
   { apply All_local_env_app_inv in wf as [wf' _].
     now apply All_local_env_app_inv in wf' as [? _]. }
-  assert (hσ : Σ ;;; Γ ⊢ (s ⋅n ids) : Γ ,,, Γ').
+  assert (hσ : Σ ;;; Γ ⊢s (s ⋅n ids) : Γ ,,, Γ').
   { epose proof (subslet_well_subst (Δ := []) hs) as h.
     cbn in h. specialize (h wfΓ).
     eapply well_subst_ext; [exact h|exact (Upn_0 _)]. }
