@@ -1,3 +1,66 @@
+**RESUME HERE (run 115, 2026-11-23).** Four new files, no existing .v edited (so no timing needed); `_RocqProject.in` +4 lines. The gate is unchanged (nothing wired). PA is byte-identical to r30 (`<scratch>/r115/verify/pa.sh`, `cmp` passed, re-run after the last edit). `Print Assumptions` of `mvp_cv_d7_sound`, `copy_subslet_tgt_gue_n13_ok`, `mvp_born_okb_gue_n13_of_n12` lists primitive int/float/string axioms only. One real-env Rocq probe (P16, prop_checker_flags, 1735 s, 4.8 GB). Recorder sources and outputs: `design/upb-recorder/r115/`.
+
+[V] = Rocq-verified on the real env (P16); [R] = native recorder only (untrusted; it reproduced P16 exactly on the five conjuncts P16 measured).
+
+### 0. What was built
+- **`NestedMvpNormGen4.v`** (D114-1, untrusted generator, no soundness needed). Copy of the run 108 generator with one more arm: `tInd i u'` against `tUp _ _ (tInd i u _)` emits `nc2_old (nc_upind mask)` (mask = positions where the instances differ), replayed by the certified `mvp_nupind`. Builder `mvp_ngen_copy_ft2nfr4_ks`; also `mvp_c6gen` used by the oracle below. The certificates are replayed by the existing `mvp_nred2`, so the trusted base is unchanged.
+- **`NestedMvpConvCert.v`** (D114-2). Conversion oracles checked by certificate replay:
+  - `mvp_cv_c6`: normalise the inferred type `T` towards `B` with a generated certificate, then accept syntactic equality or equality up to binder names (`mvp_anb`) at equal sorts.
+  - `mvp_cv_c7`: unfold the head constant of the expected type `B` and contract its spine (`mvp_c7dl`), normalise towards `T`, then compare with the inner oracle `mvp_cv_d6u := d6 || mvp_cv_upnd`.
+  - `mvp_cv_d6 := d5 || c6`, `mvp_cv_d7 := d6 || c7 d6u`; `mvp_cv_d6_of_d5`, `mvp_cv_d7_of_d6`.
+  - Soundness: `mvp_cv_c6_sound`, `mvp_cv_c7_sound`, `mvp_cv_d6_sound`, `mvp_cv_d6u_sound`, **`mvp_cv_d7_sound decls : mvp_cv_sound Σ (mvp_cv_d7 lk oki decls)`**, same section context as `mvp_cv_d5_sound`. Proofs use `mvp_nred2_sound`, `conv_typing`, `type_Conv`, `alpha_convSpec0_closed`, `mvp_infer_cvs_sound`, `mvp_cv_upnd_sound`.
+- **`NestedMvpArgSOpenZ13.v`**. `mvp_arg_capb_n13 := n12 || mvp_sopenz13_arg_mb` (the Z12 arm with `mvp_copy_dv7` in place of dv5). Old-implies-new: `mvp_arg_capb_n13_of_n12`, `mvp_dargs_go_n13_of_n12`, `mvp_args_capb_n13_of_n12`. Soundness chain `copy_arg_tgt_sopenz13`, `copy_arg_tgt_n13_g`, `copy_dsubslet_n13`, `copy_subslet_tgt_n13` (the n12 case reuses `copy_arg_tgt_n12_g` at the parameter-free twin key).
+- **`NestedMvpBornN13.v`**. `mvp_acb_n13`, `mvp_acb_n13_of_n12`, `mvp_born_okb_gue_n13_of_n12`, per-entry soundness `copy_subslet_tgt_gue_n13` / `_ok`.
+- No new model hypothesis, no public statement changed, no `Admitted` / `Axiom` / `Parameter` / fuel.
+
+### 1. Real-env numbers
+- Table under orc_f: **78 entries** (was 75) [V]. Entries 0–54 keep their r114 numbers; r114 entry n >= 55 is now n+3. The three new entries are read as **55, 56, 57** (all `prod` keys): they are the only entries whose `mvp_cap_tel_wb` is false, and every r114 failure from 59 on reappears shifted by 3 (64 -> 67, 74 -> 77). This is an inference from `keys.out`, not a key-by-key comparison with r114. They appear because the All2 copy fields are now normalised and expose their `prod` occurrences.
+- Universe table re-certified (`mvp_tab_certw`, universe-only): 19 new queries, 13 true, 6 false. **cert4.txt = 302 certified pairs, false4.txt = 23 false pairs** (false2 plus `All_Forall.222/223 <= BasicAst.532/533`, four singletons and two set forms). Fixed point: the all-true recording has no uncertified query outside false4 [R].
+- P16 [V], under cert4: `Some (78, copies_valid [], capb_Le [11;12;14;15;18;26;27;28;29;30;39;47;55;56;57;67;77], args_n13 [2603;2701;2801;2902;3001;4700;4701;5500;6701;7700], recb [], origs [])`.
+
+| conjunct | result | failing keys / entries | basis |
+|---|---|---|---|
+| copies_valid | **passes** (D114-1 closed) | | [V] |
+| recb / caps_closed, origs | pass | | [V] |
+| copy_capb at Le (n13) | fails | 11 12 14 15 18 26 27 28 29 30 39 47 55 56 57 67 77 | [V] |
+| raw n13 args | fail | 2603 2701 2801 2902 3001 4700 4701 5500 6701 7700 | [V] |
+| closure, ctors red | pass | | [R] |
+| allb at Le | fails | 15 18 26 34 36 37 38 39 49 50 55 56 57 62 63 64 65 66 67 69 71 | [R] |
+| ctors lead | fails | 9 15 18 20 | [R] |
+| cons | fails | 41 | [R] |
+| keyb, full GUE | not re-run | | |
+
+- D114-2 gain: only **3902** (now passes the raw check [V]). The other nine r114 arg failures remain (6401 -> 6701, 7400 -> 7700) and **5500** is new (new entry). GUE stays false.
+
+### 2. Where the 10 args fail now [R, `DIAG=pr`, terms not committed]
+- **Class A, 7 args: 2801 2902 4700 4701 5500 6701 7700.** Inference of the argument stops at the same leaf in all seven: the application `fix_context m` with `m = Rel 1`. Sorts and the function comparison pass; the argument comparison fails:
+  - argument type: `list@[{0,191,644,2081}] (def@[[644],[0,2081]] [Sort.t, term])`;
+  - expected domain: `mfixpoint (Up({0,2081} -> {643}) Sort.t) term`, which `c7` unfolds to `list@[{0,191,643,644}] (def@[[644],[643]] [Up({0,2081} -> {643}) Sort.t, term])`.
+  - So the expected type is the *lift* of the argument's type through two nested template inductives. `mvp_cv_upnd` does not apply: it handles the opposite orientation (the inferred type carries the lifted instance) and the same outer instance.
+  - Rule that would close it: `type_Raise` to `Up(s1 -> s2, list@l1 (def@u ..))`, then `conv_up_Ind` on `list` and on `def` (two `nc_upind` steps), then compare. The universe fact `{0,2081} <= {643}` is already in cert4. This fits the existing rules; no new hypothesis is expected. Not built in this run.
+  - The seven have different parameter types, so a later leaf can still fail once this one passes (2801 has the class B parameter type).
+- **Class B, 3 args: 2603 2701 3001** (the r113 failures 26/3 27/1 30/1). Inference succeeds; the final comparison fails. Inferred `Prod(x, X, Sort s1)` against the parameter type `Prod(_, Up(sX -> {c1}) X, Sort {c2})`, where c1, c2 are the container's own template levels (`All_Forall.82/83` for `All`, `534..537` for `All3`) and s1 is the predicate's sort (`EnvironmentTyping.470`, `PCUICFixObligation.77`, `{0,PCUICCumulativitySpec.616,All_Forall.222..224}`).
+  - This is not a conversion: the codomains are two different sorts and the domains differ by a lift. No conversion oracle can close it soundly.
+  - Closing it needs either a coerced argument in the key (`fun x : Up X => Up (P x)`, justified by `type_Lower` / `type_Raise`) or the container's template levels instantiated at the argument's sorts. Both change how key arguments are represented: **D115-1**.
+
+### 3. The 17 capb failures [cf9.out, keys.out; V for the list, R for the sub-check]
+First failing sub-check of `mvp_args_capb_n13` at Le (both passes must fail): r11 = first argument failing against the uninstantiated parameter; dgo = the dependent pass.
+- **11 12 15 18**: `mvp_lead_yb` (11 `All_def_type_c`, 12 `All_def_body_c`, 15 / 18 the target). Unchanged from r114.
+- **14**: `atl` (beta key, `primitive_typing_hyps`). Unchanged.
+- **26** (`All3`): arg 3, class B. **30** (`All`): arg 1, class B.
+- **27 28** (`All`): arg 1 (27 class B, 28 class A); the dependent pass stops earlier, at `mvp_ddeps_okb` of parameter 1.
+- **29 39** (`All2`): the dependent pass stops at `mvp_dtype_wb` of the instantiated parameter 2; the r11 pass fails at arg 2. 2902 is class A. For 39 the raw argument now passes, so 39 is blocked by `mvp_dtype_wb` alone.
+- **47 77** (`prod`): arg 0, class A (47 also arg 1). **67** (`sigT`): arg 1, class A.
+- **55** (`prod`, new): arg 0, class A, and `mvp_cap_tel_wb` false. **56 57** (`prod`, new): all arguments pass; `mvp_cap_tel_wb` false is the only failure.
+- Not diagnosed further: why `mvp_ddeps_okb` (27 28), `mvp_dtype_wb` (29 39) and `mvp_cap_tel_wb` (55 56 57) fail. allb also newly fails on 39 [R], not investigated.
+
+### 4. Decisions needed
+- **D115-1**: class B (2603 2701 3001, then probably 2801): coerce the key argument or instantiate the template levels. Changes the key representation; may touch the statement the argument soundness needs (`a' : T`).
+- **D115-2**: approve the class A arm (raise through nested template inductives, section 2). Existing rules only; expected to clear the first failing leaf of 7 args.
+- **D115-3**: the non-argument sub-checks `mvp_ddeps_okb` / `mvp_dtype_wb` / `mvp_cap_tel_wb` block 27 28 29 39 55 56 57 even when the arguments pass; they need a diagnosis pass (recorder `DIAG=keys` gives the code, not the cause).
+- Carried over: D113-1, D112-2..6, D110-1/2, D98-3, D99-2, and the r114 classes for allb / lead / cons / keyb (section 3 of the run 114 block; add 3 to entry numbers >= 55).
+- Reproduction: `design/upb-recorder/r115/README.md`. The recorder build takes ~12 min; extracted OCaml and executables were deleted from scratch.
+
 **RESUME HERE (run 114, 2026-11-23).** No theory change: no .v under `theories/` was created or edited, so no timing was needed. The gate is unchanged (not wired). PA is byte-identical to r30 (`<scratch>/r114/verify/pa.sh`, `cmp` passed). Everything from this run is in `design/upb-recorder/r114/` (see its README). There were 2 real-env Rocq probes, both with prop_checker_flags:
 - P14: 1485 s, 4.7 GB.
 - P15: 1385 s, 5.5 GB.

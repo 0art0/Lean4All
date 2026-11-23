@@ -1,0 +1,13 @@
+PREP ntab 78 (0s)
+ARG 2603 code 6 tmpl [] strip []
+ARG 2701 code 6 tmpl [] strip []
+ARG 2801 code 5 tmpl [] strip []
+ARG 2902 code 5 tmpl [] strip []
+ARG 3001 code 6 tmpl [] strip []
+ARG 4700 code 5 tmpl [] strip []
+ARG 4701 code 5 tmpl [] strip []
+ARG 5500 code 5 tmpl [] strip []
+ARG 6701 code 5 tmpl [] strip []
+ARG 7700 code 5 tmpl [] strip []
+C 9 origs: fails [] queries 0 uncert 0 (1.2s)
+TOTAL uncert distinct 0

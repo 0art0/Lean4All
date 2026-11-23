@@ -372,6 +372,8 @@ theories/NestedMvpCopyArity.v
 theories/NestedMvpSrcArity.v
 theories/NestedMvpArgSOpenZ12.v
 theories/NestedMvpBornN12.v
+theories/NestedMvpArgSOpenZ13.v
+theories/NestedMvpBornN13.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
@@ -461,6 +463,8 @@ theories/NestedMvpBornBeta2.v
 theories/NestedMvpNormGen2.v
 theories/NestedMvpBornNu.v
 theories/NestedMvpNormGen3.v
+theories/NestedMvpNormGen4.v
+theories/NestedMvpConvCert.v
 theories/NestedMvpBornChecksN3.v
 theories/NestedMvpBornLevels.v
 theories/NestedMvpBornIxAll.v
