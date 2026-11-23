@@ -205,6 +205,10 @@ Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D
 Let Σt := arities_env Σ target mt.
 Let uabs := abstract_ind_instance mt.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
+(* Run 117 (T3 / D116-3): the conversion oracle of the index test is a
+   parameter, with its soundness [mvp_cvx_sound] (NestedMvpCtorTyping.v);
+   both implicit, the instance [mvp_copy_cv D] being found by a hint. *)
+Context {cvx : context -> Sort.t -> term -> term -> bool} {hcvx : mvp_cvx_sound Σ0 cvx}.
 Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hpa : forallb is_assumption md.(ind_params)).
@@ -213,7 +217,7 @@ Lemma mvp_bixk_ixtele_split ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cm
   (hc : mvp_container D k' = Some cmd')
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
   (hb : nth_error cmd'.(ind_bodies) b0 = Some bc')
-  (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc') :
+  (hix : mvp_copy_ix_wb mvp_wx cvx ue D k' bc') :
   mvp_bixk_ixtele T k' bc' = map nested_binder_decl (mvp_bcaps T k') ++ List.rev (mvp_key_indices k' bc').
 Proof.
   have e := fst (copy_indices_wf Σ0 kn md wfΣ0 onI ue hue k' cmd' hc hcons b0 bc' hb hix).
@@ -236,7 +240,7 @@ Theorem born_copy_ref_typed_u ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' 
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
   (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
   (hb : nth_error cmd'.(ind_bodies) b0 = Some bc')
-  (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
+  (hix : mvp_copy_ix_wb mvp_wx cvx ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context) idx
   (hw : wf_local Σt (md.(ind_params) ,,, Ξ))
   (hi : ctx_inst (typing Σt) (md.(ind_params) ,,, Ξ) idx (mvp_bixk_ixtele T k' bc')) :
@@ -262,7 +266,7 @@ Theorem born_copy_ref_typed_cv (wfΣt : wf Σt) {hupt : mvp_up_sound (global_con
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
   (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
   (hb : nth_error cmd'.(ind_bodies) b0 = Some bc')
-  (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
+  (hix : mvp_copy_ix_wb mvp_wx cvx ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context) idx
   (hw : wf_local Σt (md.(ind_params) ,,, Ξ))
   (hck : mvp_born_ixcvb (lookup_env Σt.1) oki cv ue (md.(ind_params) ,,, Ξ) T k' bc' idx) :

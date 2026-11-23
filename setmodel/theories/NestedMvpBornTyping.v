@@ -33,6 +33,10 @@ Let mt := nested_declaration_block target univs (mvp_params md) (mvp_originals D
 Let Σt := arities_env Σ target mt.
 Let uabs := abstract_ind_instance mt.
 Context {hup : mvp_up_sound (global_constraints Σ0)}.
+(* Run 117 (T3 / D116-3): the conversion oracle of the index test is a
+   parameter, with its soundness [mvp_cvx_sound] (NestedMvpCtorTyping.v);
+   both implicit, the instance [mvp_copy_cv D] being found by a hint. *)
+Context {cvx : context -> Sort.t -> term -> term -> bool} {hcvx : mvp_cvx_sound Σ0 cvx}.
 Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hpa : forallb is_assumption md.(ind_params)).
@@ -44,7 +48,7 @@ Lemma born_copy_ref_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) k' cmd'
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
   (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
   (hb : nth_error cmd'.(ind_bodies) b0 = Some bc') (hnil : bc'.(ind_indices) = [])
-  (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
+  (hix : mvp_copy_ix_wb mvp_wx cvx ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context) args
   (hw : wf_local Σt (md.(ind_params) ,,, Ξ))
   (ha : All2 (fun a nb => Σt ;;; md.(ind_params) ,,, Ξ |- a : nb.(nb_type)) args (mvp_bcaps T k')) :
@@ -72,7 +76,7 @@ Theorem born_field_ref_typed ind' k' cs cmd' bc' ue (hue : mvp_ue_ok ue (global_
   (hb' : nth_error cmd'.(ind_bodies) ind'.(inductive_ind) = Some bc') (hnil : bc'.(ind_indices) = [])
   (hcons : consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2)
   (hargs : mvp_args_capb_mt ue D target md mt (mvp_bcaps T k') k' cmd' = true)
-  (hix : mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue D k' bc')
+  (hix : mvp_copy_ix_wb mvp_wx cvx ue D k' bc')
   (hs : wf_sort Σ bc'.(ind_sort)@[k'.1.2]) (Ξ : context)
   (hw : wf_local Σt (md.(ind_params) ,,, Ξ))
   (hca : All2 (fun a nb => Σt ;;; md.(ind_params) ,,, Ξ |- a : nb.(nb_type)) (map tRel (List.rev cs)) (mvp_bcaps T k')) :
@@ -197,7 +201,7 @@ Theorem born_field_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ))
      {ue' : option LevelSet.t & mvp_ue_ok ue' (global_ext_levels Σ) /\
      consistent_instance_ext Σ cmd'.(ind_universes) k'.1.2 /\
      mvp_args_capb_mt ue' D target md mt (mvp_bcaps T k') k' cmd' = true /\
-     mvp_copy_ix_wb mvp_wx (mvp_copy_cv D) ue' D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2]})
+     mvp_copy_ix_wb mvp_wx cvx ue' D k' bc' /\ wf_sort Σ bc'.(ind_sort)@[k'.1.2]})
   k cmd bc c q d T' ind' k' idx
   (hcl : mvp_born_closedb D target md T) (hk : In k (mvp_bkeys T)) (hc : mvp_container D k = Some cmd)
   (hbc : In bc cmd.(ind_bodies)) (hcc : In c bc.(ind_ctors))

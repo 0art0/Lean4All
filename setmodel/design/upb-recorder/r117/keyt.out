@@ -1,0 +1,1095 @@
+PREP ntab 78 (0s)
+KEYT 0 sub 0 start
+KEYT 0 sub 0 = false (0.0s)
+KEYT 0 sub 1 start
+KEYT 0 sub 1 = true (0.0s)
+KEYT 0 sub 2 start
+KEYT 0 sub 2 = true (0.0s)
+KEYT 0 sub 3 start
+KEYT 0 sub 3 = true (0.0s)
+KEYT 0 sub 4 start
+KEYT 0 sub 4 = true (0.0s)
+KEYT 0 sub 5 start
+KEYT 0 sub 5 = true (0.0s)
+KEYT 0 sub 6 start
+KEYT 0 sub 6 = true (0.0s)
+KEYT 1 sub 0 start
+KEYT 1 sub 0 = false (0.0s)
+KEYT 1 sub 1 start
+KEYT 1 sub 1 = true (0.0s)
+KEYT 1 sub 2 start
+KEYT 1 sub 2 = true (0.0s)
+KEYT 1 sub 3 start
+KEYT 1 sub 3 = true (0.0s)
+KEYT 1 sub 4 start
+KEYT 1 sub 4 = true (0.0s)
+KEYT 1 sub 5 start
+KEYT 1 sub 5 = false (0.0s)
+KEYT 1 sub 6 start
+KEYT 1 sub 6 = false (457.6s)
+KEYT 2 sub 0 start
+KEYT 2 sub 0 = false (0.0s)
+KEYT 2 sub 1 start
+KEYT 2 sub 1 = true (0.0s)
+KEYT 2 sub 2 start
+KEYT 2 sub 2 = true (0.0s)
+KEYT 2 sub 3 start
+KEYT 2 sub 3 = true (0.0s)
+KEYT 2 sub 4 start
+KEYT 2 sub 4 = true (0.0s)
+KEYT 2 sub 5 start
+KEYT 2 sub 5 = true (0.0s)
+KEYT 2 sub 6 start
+KEYT 2 sub 6 = true (0.0s)
+KEYT 3 sub 0 start
+KEYT 3 sub 0 = false (0.0s)
+KEYT 3 sub 1 start
+KEYT 3 sub 1 = true (0.0s)
+KEYT 3 sub 2 start
+KEYT 3 sub 2 = true (0.0s)
+KEYT 3 sub 3 start
+KEYT 3 sub 3 = true (0.0s)
+KEYT 3 sub 4 start
+KEYT 3 sub 4 = true (0.0s)
+KEYT 3 sub 5 start
+KEYT 3 sub 5 = false (0.0s)
+KEYT 3 sub 6 start
+KEYT 3 sub 6 = false (445.3s)
+KEYT 4 sub 0 start
+KEYT 4 sub 0 = false (0.0s)
+KEYT 4 sub 1 start
+KEYT 4 sub 1 = true (0.0s)
+KEYT 4 sub 2 start
+KEYT 4 sub 2 = true (0.0s)
+KEYT 4 sub 3 start
+KEYT 4 sub 3 = true (0.0s)
+KEYT 4 sub 4 start
+KEYT 4 sub 4 = true (0.0s)
+KEYT 4 sub 5 start
+KEYT 4 sub 5 = true (0.0s)
+KEYT 4 sub 6 start
+KEYT 4 sub 6 = true (0.0s)
+KEYT 5 sub 0 start
+KEYT 5 sub 0 = false (0.0s)
+KEYT 5 sub 1 start
+KEYT 5 sub 1 = true (0.0s)
+KEYT 5 sub 2 start
+KEYT 5 sub 2 = true (0.0s)
+KEYT 5 sub 3 start
+KEYT 5 sub 3 = true (0.0s)
+KEYT 5 sub 4 start
+KEYT 5 sub 4 = true (0.0s)
+KEYT 5 sub 5 start
+KEYT 5 sub 5 = false (0.0s)
+KEYT 5 sub 6 start
+KEYT 5 sub 6 = true (0.0s)
+KEYT 6 sub 0 start
+KEYT 6 sub 0 = false (0.0s)
+KEYT 6 sub 1 start
+KEYT 6 sub 1 = true (0.0s)
+KEYT 6 sub 2 start
+KEYT 6 sub 2 = true (0.0s)
+KEYT 6 sub 3 start
+KEYT 6 sub 3 = true (0.0s)
+KEYT 6 sub 4 start
+KEYT 6 sub 4 = true (0.0s)
+KEYT 6 sub 5 start
+KEYT 6 sub 5 = true (0.0s)
+KEYT 6 sub 6 start
+KEYT 6 sub 6 = true (0.0s)
+KEYT 7 sub 0 start
+KEYT 7 sub 0 = false (0.0s)
+KEYT 7 sub 1 start
+KEYT 7 sub 1 = true (0.0s)
+KEYT 7 sub 2 start
+KEYT 7 sub 2 = true (0.0s)
+KEYT 7 sub 3 start
+KEYT 7 sub 3 = true (0.0s)
+KEYT 7 sub 4 start
+KEYT 7 sub 4 = true (0.0s)
+KEYT 7 sub 5 start
+KEYT 7 sub 5 = true (0.0s)
+KEYT 7 sub 6 start
+KEYT 7 sub 6 = true (0.0s)
+KEYT 8 sub 0 start
+KEYT 8 sub 0 = false (0.0s)
+KEYT 8 sub 1 start
+KEYT 8 sub 1 = true (0.0s)
+KEYT 8 sub 2 start
+KEYT 8 sub 2 = true (0.0s)
+KEYT 8 sub 3 start
+KEYT 8 sub 3 = true (0.0s)
+KEYT 8 sub 4 start
+KEYT 8 sub 4 = true (0.0s)
+KEYT 8 sub 5 start
+KEYT 8 sub 5 = false (0.0s)
+KEYT 8 sub 6 start
+KEYT 8 sub 6 = true (0.0s)
+KEYT 9 sub 0 start
+KEYT 9 sub 0 = false (0.0s)
+KEYT 9 sub 1 start
+KEYT 9 sub 1 = true (0.0s)
+KEYT 9 sub 2 start
+KEYT 9 sub 2 = true (0.0s)
+KEYT 9 sub 3 start
+KEYT 9 sub 3 = true (0.0s)
+KEYT 9 sub 4 start
+KEYT 9 sub 4 = true (0.0s)
+KEYT 9 sub 5 start
+KEYT 9 sub 5 = true (0.0s)
+KEYT 9 sub 6 start
+KEYT 9 sub 6 = true (0.0s)
+KEYT 10 sub 0 start
+KEYT 10 sub 0 = false (0.0s)
+KEYT 10 sub 1 start
+KEYT 10 sub 1 = true (0.0s)
+KEYT 10 sub 2 start
+KEYT 10 sub 2 = true (0.0s)
+KEYT 10 sub 3 start
+KEYT 10 sub 3 = true (0.0s)
+KEYT 10 sub 4 start
+KEYT 10 sub 4 = true (0.0s)
+KEYT 10 sub 5 start
+KEYT 10 sub 5 = true (0.0s)
+KEYT 10 sub 6 start
+KEYT 10 sub 6 = true (0.0s)
+KEYT 11 sub 0 start
+KEYT 11 sub 0 = false (0.0s)
+KEYT 11 sub 1 start
+KEYT 11 sub 1 = true (0.0s)
+KEYT 11 sub 2 start
+KEYT 11 sub 2 = true (0.0s)
+KEYT 11 sub 3 start
+KEYT 11 sub 3 = true (0.0s)
+KEYT 11 sub 4 start
+KEYT 11 sub 4 = true (0.0s)
+KEYT 11 sub 5 start
+KEYT 11 sub 5 = false (0.0s)
+KEYT 11 sub 6 start
+KEYT 11 sub 6 = false (0.0s)
+KEYT 12 sub 0 start
+KEYT 12 sub 0 = false (0.0s)
+KEYT 12 sub 1 start
+KEYT 12 sub 1 = true (0.0s)
+KEYT 12 sub 2 start
+KEYT 12 sub 2 = true (0.0s)
+KEYT 12 sub 3 start
+KEYT 12 sub 3 = true (0.0s)
+KEYT 12 sub 4 start
+KEYT 12 sub 4 = true (0.0s)
+KEYT 12 sub 5 start
+KEYT 12 sub 5 = false (0.0s)
+KEYT 12 sub 6 start
+KEYT 12 sub 6 = false (0.0s)
+KEYT 13 sub 0 start
+KEYT 13 sub 0 = false (0.0s)
+KEYT 13 sub 1 start
+KEYT 13 sub 1 = true (0.0s)
+KEYT 13 sub 2 start
+KEYT 13 sub 2 = true (0.0s)
+KEYT 13 sub 3 start
+KEYT 13 sub 3 = true (0.0s)
+KEYT 13 sub 4 start
+KEYT 13 sub 4 = true (0.0s)
+KEYT 13 sub 5 start
+KEYT 13 sub 5 = false (0.0s)
+KEYT 13 sub 6 start
+KEYT 13 sub 6 = false (440.0s)
+KEYT 14 sub 0 start
+KEYT 14 sub 0 = false (0.0s)
+KEYT 14 sub 1 start
+KEYT 14 sub 1 = true (0.0s)
+KEYT 14 sub 2 start
+KEYT 14 sub 2 = true (0.0s)
+KEYT 14 sub 3 start
+KEYT 14 sub 3 = true (0.0s)
+KEYT 14 sub 4 start
+KEYT 14 sub 4 = true (0.0s)
+KEYT 14 sub 5 start
+KEYT 14 sub 5 = false (0.0s)
+KEYT 14 sub 6 start
+KEYT 14 sub 6 = false (0.0s)
+KEYT 15 sub 0 start
+KEYT 15 sub 0 = false (0.0s)
+KEYT 15 sub 1 start
+KEYT 15 sub 1 = true (0.0s)
+KEYT 15 sub 2 start
+KEYT 15 sub 2 = true (0.0s)
+KEYT 15 sub 3 start
+KEYT 15 sub 3 = false (0.0s)
+KEYT 15 sub 4 start
+KEYT 15 sub 4 = true (0.0s)
+KEYT 15 sub 5 start
+KEYT 15 sub 5 = false (0.0s)
+KEYT 15 sub 6 start
+KEYT 15 sub 6 = false (0.0s)
+KEYT 16 sub 0 start
+KEYT 16 sub 0 = false (0.0s)
+KEYT 16 sub 1 start
+KEYT 16 sub 1 = true (0.0s)
+KEYT 16 sub 2 start
+KEYT 16 sub 2 = true (0.0s)
+KEYT 16 sub 3 start
+KEYT 16 sub 3 = false (0.0s)
+KEYT 16 sub 4 start
+KEYT 16 sub 4 = true (0.0s)
+KEYT 16 sub 5 start
+KEYT 16 sub 5 = true (0.0s)
+KEYT 16 sub 6 start
+KEYT 16 sub 6 = true (0.0s)
+KEYT 17 sub 0 start
+KEYT 17 sub 0 = false (0.0s)
+KEYT 17 sub 1 start
+KEYT 17 sub 1 = true (0.0s)
+KEYT 17 sub 2 start
+KEYT 17 sub 2 = true (0.0s)
+KEYT 17 sub 3 start
+KEYT 17 sub 3 = true (0.0s)
+KEYT 17 sub 4 start
+KEYT 17 sub 4 = true (0.0s)
+KEYT 17 sub 5 start
+KEYT 17 sub 5 = true (0.0s)
+KEYT 17 sub 6 start
+KEYT 17 sub 6 = true (0.0s)
+KEYT 18 sub 0 start
+KEYT 18 sub 0 = false (0.0s)
+KEYT 18 sub 1 start
+KEYT 18 sub 1 = true (0.0s)
+KEYT 18 sub 2 start
+KEYT 18 sub 2 = true (0.0s)
+KEYT 18 sub 3 start
+KEYT 18 sub 3 = false (0.0s)
+KEYT 18 sub 4 start
+KEYT 18 sub 4 = true (0.0s)
+KEYT 18 sub 5 start
+KEYT 18 sub 5 = false (0.0s)
+KEYT 18 sub 6 start
+KEYT 18 sub 6 = false (0.0s)
+KEYT 19 sub 0 start
+KEYT 19 sub 0 = false (0.0s)
+KEYT 19 sub 1 start
+KEYT 19 sub 1 = true (0.0s)
+KEYT 19 sub 2 start
+KEYT 19 sub 2 = true (0.0s)
+KEYT 19 sub 3 start
+KEYT 19 sub 3 = true (0.0s)
+KEYT 19 sub 4 start
+KEYT 19 sub 4 = true (0.0s)
+KEYT 19 sub 5 start
+KEYT 19 sub 5 = true (0.0s)
+KEYT 19 sub 6 start
+KEYT 19 sub 6 = true (0.0s)
+KEYT 20 sub 0 start
+KEYT 20 sub 0 = false (0.0s)
+KEYT 20 sub 1 start
+KEYT 20 sub 1 = true (0.0s)
+KEYT 20 sub 2 start
+KEYT 20 sub 2 = true (0.0s)
+KEYT 20 sub 3 start
+KEYT 20 sub 3 = true (0.0s)
+KEYT 20 sub 4 start
+KEYT 20 sub 4 = true (0.0s)
+KEYT 20 sub 5 start
+KEYT 20 sub 5 = true (0.0s)
+KEYT 20 sub 6 start
+KEYT 20 sub 6 = true (0.0s)
+KEYT 21 sub 0 start
+KEYT 21 sub 0 = false (0.0s)
+KEYT 21 sub 1 start
+KEYT 21 sub 1 = true (0.0s)
+KEYT 21 sub 2 start
+KEYT 21 sub 2 = true (0.0s)
+KEYT 21 sub 3 start
+KEYT 21 sub 3 = true (0.0s)
+KEYT 21 sub 4 start
+KEYT 21 sub 4 = true (0.0s)
+KEYT 21 sub 5 start
+KEYT 21 sub 5 = true (0.0s)
+KEYT 21 sub 6 start
+KEYT 21 sub 6 = true (0.0s)
+KEYT 22 sub 0 start
+KEYT 22 sub 0 = false (0.0s)
+KEYT 22 sub 1 start
+KEYT 22 sub 1 = true (0.0s)
+KEYT 22 sub 2 start
+KEYT 22 sub 2 = true (0.0s)
+KEYT 22 sub 3 start
+KEYT 22 sub 3 = true (0.0s)
+KEYT 22 sub 4 start
+KEYT 22 sub 4 = true (0.0s)
+KEYT 22 sub 5 start
+KEYT 22 sub 5 = true (0.0s)
+KEYT 22 sub 6 start
+KEYT 22 sub 6 = true (0.0s)
+KEYT 23 sub 0 start
+KEYT 23 sub 0 = false (0.0s)
+KEYT 23 sub 1 start
+KEYT 23 sub 1 = true (0.0s)
+KEYT 23 sub 2 start
+KEYT 23 sub 2 = true (0.0s)
+KEYT 23 sub 3 start
+KEYT 23 sub 3 = true (0.0s)
+KEYT 23 sub 4 start
+KEYT 23 sub 4 = true (0.0s)
+KEYT 23 sub 5 start
+KEYT 23 sub 5 = true (0.0s)
+KEYT 23 sub 6 start
+KEYT 23 sub 6 = true (0.0s)
+KEYT 24 sub 0 start
+KEYT 24 sub 0 = false (0.0s)
+KEYT 24 sub 1 start
+KEYT 24 sub 1 = true (0.0s)
+KEYT 24 sub 2 start
+KEYT 24 sub 2 = true (0.0s)
+KEYT 24 sub 3 start
+KEYT 24 sub 3 = true (0.0s)
+KEYT 24 sub 4 start
+KEYT 24 sub 4 = true (0.0s)
+KEYT 24 sub 5 start
+KEYT 24 sub 5 = true (0.0s)
+KEYT 24 sub 6 start
+KEYT 24 sub 6 = true (0.0s)
+KEYT 25 sub 0 start
+KEYT 25 sub 0 = false (0.0s)
+KEYT 25 sub 1 start
+KEYT 25 sub 1 = true (0.0s)
+KEYT 25 sub 2 start
+KEYT 25 sub 2 = true (0.0s)
+KEYT 25 sub 3 start
+KEYT 25 sub 3 = true (0.0s)
+KEYT 25 sub 4 start
+KEYT 25 sub 4 = true (0.0s)
+KEYT 25 sub 5 start
+KEYT 25 sub 5 = true (0.0s)
+KEYT 25 sub 6 start
+KEYT 25 sub 6 = true (0.0s)
+KEYT 26 sub 0 start
+KEYT 26 sub 0 = false (0.0s)
+KEYT 26 sub 1 start
+KEYT 26 sub 1 = true (0.0s)
+KEYT 26 sub 2 start
+KEYT 26 sub 2 = true (0.0s)
+KEYT 26 sub 3 start
+KEYT 26 sub 3 = true (0.0s)
+KEYT 26 sub 4 start
+KEYT 26 sub 4 = true (0.0s)
+KEYT 26 sub 5 start
+KEYT 26 sub 5 = true (0.0s)
+KEYT 26 sub 6 start
+KEYT 26 sub 6 = true (0.0s)
+KEYT 27 sub 0 start
+KEYT 27 sub 0 = false (0.0s)
+KEYT 27 sub 1 start
+KEYT 27 sub 1 = true (0.0s)
+KEYT 27 sub 2 start
+KEYT 27 sub 2 = true (0.0s)
+KEYT 27 sub 3 start
+KEYT 27 sub 3 = true (0.0s)
+KEYT 27 sub 4 start
+KEYT 27 sub 4 = true (0.0s)
+KEYT 27 sub 5 start
+KEYT 27 sub 5 = true (0.0s)
+KEYT 27 sub 6 start
+KEYT 27 sub 6 = true (0.0s)
+KEYT 28 sub 0 start
+KEYT 28 sub 0 = false (0.0s)
+KEYT 28 sub 1 start
+KEYT 28 sub 1 = true (0.0s)
+KEYT 28 sub 2 start
+KEYT 28 sub 2 = true (0.0s)
+KEYT 28 sub 3 start
+KEYT 28 sub 3 = true (0.0s)
+KEYT 28 sub 4 start
+KEYT 28 sub 4 = true (0.0s)
+KEYT 28 sub 5 start
+KEYT 28 sub 5 = true (0.0s)
+KEYT 28 sub 6 start
+KEYT 28 sub 6 = true (0.0s)
+KEYT 29 sub 0 start
+KEYT 29 sub 0 = false (0.0s)
+KEYT 29 sub 1 start
+KEYT 29 sub 1 = true (0.0s)
+KEYT 29 sub 2 start
+KEYT 29 sub 2 = true (0.0s)
+KEYT 29 sub 3 start
+KEYT 29 sub 3 = true (0.0s)
+KEYT 29 sub 4 start
+KEYT 29 sub 4 = true (0.0s)
+KEYT 29 sub 5 start
+KEYT 29 sub 5 = true (0.0s)
+KEYT 29 sub 6 start
+KEYT 29 sub 6 = true (0.0s)
+KEYT 30 sub 0 start
+KEYT 30 sub 0 = false (0.0s)
+KEYT 30 sub 1 start
+KEYT 30 sub 1 = true (0.0s)
+KEYT 30 sub 2 start
+KEYT 30 sub 2 = true (0.0s)
+KEYT 30 sub 3 start
+KEYT 30 sub 3 = true (0.0s)
+KEYT 30 sub 4 start
+KEYT 30 sub 4 = true (0.0s)
+KEYT 30 sub 5 start
+KEYT 30 sub 5 = true (0.0s)
+KEYT 30 sub 6 start
+KEYT 30 sub 6 = true (0.0s)
+KEYT 31 sub 0 start
+KEYT 31 sub 0 = false (0.0s)
+KEYT 31 sub 1 start
+KEYT 31 sub 1 = true (0.0s)
+KEYT 31 sub 2 start
+KEYT 31 sub 2 = true (0.0s)
+KEYT 31 sub 3 start
+KEYT 31 sub 3 = true (0.0s)
+KEYT 31 sub 4 start
+KEYT 31 sub 4 = true (0.0s)
+KEYT 31 sub 5 start
+KEYT 31 sub 5 = true (0.0s)
+KEYT 31 sub 6 start
+KEYT 31 sub 6 = true (0.0s)
+KEYT 32 sub 0 start
+KEYT 32 sub 0 = false (0.0s)
+KEYT 32 sub 1 start
+KEYT 32 sub 1 = true (0.0s)
+KEYT 32 sub 2 start
+KEYT 32 sub 2 = true (0.0s)
+KEYT 32 sub 3 start
+KEYT 32 sub 3 = true (0.0s)
+KEYT 32 sub 4 start
+KEYT 32 sub 4 = true (0.0s)
+KEYT 32 sub 5 start
+KEYT 32 sub 5 = true (0.0s)
+KEYT 32 sub 6 start
+KEYT 32 sub 6 = true (0.0s)
+KEYT 33 sub 0 start
+KEYT 33 sub 0 = false (0.0s)
+KEYT 33 sub 1 start
+KEYT 33 sub 1 = true (0.0s)
+KEYT 33 sub 2 start
+KEYT 33 sub 2 = true (0.0s)
+KEYT 33 sub 3 start
+KEYT 33 sub 3 = true (0.0s)
+KEYT 33 sub 4 start
+KEYT 33 sub 4 = true (0.0s)
+KEYT 33 sub 5 start
+KEYT 33 sub 5 = true (0.0s)
+KEYT 33 sub 6 start
+KEYT 33 sub 6 = true (0.0s)
+KEYT 34 sub 0 start
+KEYT 34 sub 0 = false (0.0s)
+KEYT 34 sub 1 start
+KEYT 34 sub 1 = true (0.0s)
+KEYT 34 sub 2 start
+KEYT 34 sub 2 = true (0.0s)
+KEYT 34 sub 3 start
+KEYT 34 sub 3 = true (0.0s)
+KEYT 34 sub 4 start
+KEYT 34 sub 4 = true (0.0s)
+KEYT 34 sub 5 start
+KEYT 34 sub 5 = true (0.0s)
+KEYT 34 sub 6 start
+KEYT 34 sub 6 = true (0.0s)
+KEYT 35 sub 0 start
+KEYT 35 sub 0 = false (0.0s)
+KEYT 35 sub 1 start
+KEYT 35 sub 1 = true (0.0s)
+KEYT 35 sub 2 start
+KEYT 35 sub 2 = true (0.0s)
+KEYT 35 sub 3 start
+KEYT 35 sub 3 = true (0.0s)
+KEYT 35 sub 4 start
+KEYT 35 sub 4 = true (0.0s)
+KEYT 35 sub 5 start
+KEYT 35 sub 5 = true (0.0s)
+KEYT 35 sub 6 start
+KEYT 35 sub 6 = true (0.0s)
+KEYT 36 sub 0 start
+KEYT 36 sub 0 = false (0.0s)
+KEYT 36 sub 1 start
+KEYT 36 sub 1 = true (0.0s)
+KEYT 36 sub 2 start
+KEYT 36 sub 2 = true (0.0s)
+KEYT 36 sub 3 start
+KEYT 36 sub 3 = true (0.0s)
+KEYT 36 sub 4 start
+KEYT 36 sub 4 = true (0.0s)
+KEYT 36 sub 5 start
+KEYT 36 sub 5 = true (0.0s)
+KEYT 36 sub 6 start
+KEYT 36 sub 6 = true (0.0s)
+KEYT 37 sub 0 start
+KEYT 37 sub 0 = false (0.0s)
+KEYT 37 sub 1 start
+KEYT 37 sub 1 = true (0.0s)
+KEYT 37 sub 2 start
+KEYT 37 sub 2 = true (0.0s)
+KEYT 37 sub 3 start
+KEYT 37 sub 3 = true (0.0s)
+KEYT 37 sub 4 start
+KEYT 37 sub 4 = true (0.0s)
+KEYT 37 sub 5 start
+KEYT 37 sub 5 = true (0.0s)
+KEYT 37 sub 6 start
+KEYT 37 sub 6 = true (0.0s)
+KEYT 38 sub 0 start
+KEYT 38 sub 0 = false (0.0s)
+KEYT 38 sub 1 start
+KEYT 38 sub 1 = true (0.0s)
+KEYT 38 sub 2 start
+KEYT 38 sub 2 = true (0.0s)
+KEYT 38 sub 3 start
+KEYT 38 sub 3 = true (0.0s)
+KEYT 38 sub 4 start
+KEYT 38 sub 4 = true (0.0s)
+KEYT 38 sub 5 start
+KEYT 38 sub 5 = true (0.0s)
+KEYT 38 sub 6 start
+KEYT 38 sub 6 = true (0.0s)
+KEYT 39 sub 0 start
+KEYT 39 sub 0 = false (0.0s)
+KEYT 39 sub 1 start
+KEYT 39 sub 1 = true (0.0s)
+KEYT 39 sub 2 start
+KEYT 39 sub 2 = true (0.0s)
+KEYT 39 sub 3 start
+KEYT 39 sub 3 = true (0.0s)
+KEYT 39 sub 4 start
+KEYT 39 sub 4 = true (0.0s)
+KEYT 39 sub 5 start
+KEYT 39 sub 5 = true (0.0s)
+KEYT 39 sub 6 start
+KEYT 39 sub 6 = true (0.0s)
+KEYT 40 sub 0 start
+KEYT 40 sub 0 = false (0.0s)
+KEYT 40 sub 1 start
+KEYT 40 sub 1 = true (0.0s)
+KEYT 40 sub 2 start
+KEYT 40 sub 2 = true (0.0s)
+KEYT 40 sub 3 start
+KEYT 40 sub 3 = true (0.0s)
+KEYT 40 sub 4 start
+KEYT 40 sub 4 = true (0.0s)
+KEYT 40 sub 5 start
+KEYT 40 sub 5 = true (0.0s)
+KEYT 40 sub 6 start
+KEYT 40 sub 6 = true (0.0s)
+KEYT 41 sub 0 start
+KEYT 41 sub 0 = false (0.0s)
+KEYT 41 sub 1 start
+KEYT 41 sub 1 = true (0.0s)
+KEYT 41 sub 2 start
+KEYT 41 sub 2 = true (0.0s)
+KEYT 41 sub 3 start
+KEYT 41 sub 3 = true (0.0s)
+KEYT 41 sub 4 start
+KEYT 41 sub 4 = true (0.0s)
+KEYT 41 sub 5 start
+KEYT 41 sub 5 = true (0.0s)
+KEYT 41 sub 6 start
+KEYT 41 sub 6 = true (0.0s)
+KEYT 42 sub 0 start
+KEYT 42 sub 0 = false (0.0s)
+KEYT 42 sub 1 start
+KEYT 42 sub 1 = true (0.0s)
+KEYT 42 sub 2 start
+KEYT 42 sub 2 = true (0.0s)
+KEYT 42 sub 3 start
+KEYT 42 sub 3 = true (0.0s)
+KEYT 42 sub 4 start
+KEYT 42 sub 4 = true (0.0s)
+KEYT 42 sub 5 start
+KEYT 42 sub 5 = true (0.0s)
+KEYT 42 sub 6 start
+KEYT 42 sub 6 = true (0.0s)
+KEYT 43 sub 0 start
+KEYT 43 sub 0 = false (0.0s)
+KEYT 43 sub 1 start
+KEYT 43 sub 1 = true (0.0s)
+KEYT 43 sub 2 start
+KEYT 43 sub 2 = true (0.0s)
+KEYT 43 sub 3 start
+KEYT 43 sub 3 = true (0.0s)
+KEYT 43 sub 4 start
+KEYT 43 sub 4 = true (0.0s)
+KEYT 43 sub 5 start
+KEYT 43 sub 5 = true (0.0s)
+KEYT 43 sub 6 start
+KEYT 43 sub 6 = true (0.0s)
+KEYT 44 sub 0 start
+KEYT 44 sub 0 = false (0.0s)
+KEYT 44 sub 1 start
+KEYT 44 sub 1 = true (0.0s)
+KEYT 44 sub 2 start
+KEYT 44 sub 2 = true (0.0s)
+KEYT 44 sub 3 start
+KEYT 44 sub 3 = true (0.0s)
+KEYT 44 sub 4 start
+KEYT 44 sub 4 = true (0.0s)
+KEYT 44 sub 5 start
+KEYT 44 sub 5 = true (0.0s)
+KEYT 44 sub 6 start
+KEYT 44 sub 6 = true (0.0s)
+KEYT 45 sub 0 start
+KEYT 45 sub 0 = false (0.0s)
+KEYT 45 sub 1 start
+KEYT 45 sub 1 = true (0.0s)
+KEYT 45 sub 2 start
+KEYT 45 sub 2 = true (0.0s)
+KEYT 45 sub 3 start
+KEYT 45 sub 3 = true (0.0s)
+KEYT 45 sub 4 start
+KEYT 45 sub 4 = true (0.0s)
+KEYT 45 sub 5 start
+KEYT 45 sub 5 = true (0.0s)
+KEYT 45 sub 6 start
+KEYT 45 sub 6 = true (0.0s)
+KEYT 46 sub 0 start
+KEYT 46 sub 0 = false (0.0s)
+KEYT 46 sub 1 start
+KEYT 46 sub 1 = true (0.0s)
+KEYT 46 sub 2 start
+KEYT 46 sub 2 = true (0.0s)
+KEYT 46 sub 3 start
+KEYT 46 sub 3 = true (0.0s)
+KEYT 46 sub 4 start
+KEYT 46 sub 4 = true (0.0s)
+KEYT 46 sub 5 start
+KEYT 46 sub 5 = true (0.0s)
+KEYT 46 sub 6 start
+KEYT 46 sub 6 = true (0.0s)
+KEYT 47 sub 0 start
+KEYT 47 sub 0 = false (0.0s)
+KEYT 47 sub 1 start
+KEYT 47 sub 1 = true (0.0s)
+KEYT 47 sub 2 start
+KEYT 47 sub 2 = true (0.0s)
+KEYT 47 sub 3 start
+KEYT 47 sub 3 = true (0.0s)
+KEYT 47 sub 4 start
+KEYT 47 sub 4 = true (0.0s)
+KEYT 47 sub 5 start
+KEYT 47 sub 5 = true (0.0s)
+KEYT 47 sub 6 start
+KEYT 47 sub 6 = true (0.0s)
+KEYT 48 sub 0 start
+KEYT 48 sub 0 = false (0.0s)
+KEYT 48 sub 1 start
+KEYT 48 sub 1 = true (0.0s)
+KEYT 48 sub 2 start
+KEYT 48 sub 2 = true (0.0s)
+KEYT 48 sub 3 start
+KEYT 48 sub 3 = true (0.0s)
+KEYT 48 sub 4 start
+KEYT 48 sub 4 = true (0.0s)
+KEYT 48 sub 5 start
+KEYT 48 sub 5 = true (0.0s)
+KEYT 48 sub 6 start
+KEYT 48 sub 6 = true (0.0s)
+KEYT 49 sub 0 start
+KEYT 49 sub 0 = false (0.0s)
+KEYT 49 sub 1 start
+KEYT 49 sub 1 = true (0.0s)
+KEYT 49 sub 2 start
+KEYT 49 sub 2 = true (0.0s)
+KEYT 49 sub 3 start
+KEYT 49 sub 3 = true (0.0s)
+KEYT 49 sub 4 start
+KEYT 49 sub 4 = true (0.0s)
+KEYT 49 sub 5 start
+KEYT 49 sub 5 = true (0.0s)
+KEYT 49 sub 6 start
+KEYT 49 sub 6 = true (0.0s)
+KEYT 50 sub 0 start
+KEYT 50 sub 0 = false (0.0s)
+KEYT 50 sub 1 start
+KEYT 50 sub 1 = true (0.0s)
+KEYT 50 sub 2 start
+KEYT 50 sub 2 = true (0.0s)
+KEYT 50 sub 3 start
+KEYT 50 sub 3 = true (0.0s)
+KEYT 50 sub 4 start
+KEYT 50 sub 4 = true (0.0s)
+KEYT 50 sub 5 start
+KEYT 50 sub 5 = true (0.0s)
+KEYT 50 sub 6 start
+KEYT 50 sub 6 = true (0.0s)
+KEYT 51 sub 0 start
+KEYT 51 sub 0 = false (0.0s)
+KEYT 51 sub 1 start
+KEYT 51 sub 1 = true (0.0s)
+KEYT 51 sub 2 start
+KEYT 51 sub 2 = true (0.0s)
+KEYT 51 sub 3 start
+KEYT 51 sub 3 = true (0.0s)
+KEYT 51 sub 4 start
+KEYT 51 sub 4 = true (0.0s)
+KEYT 51 sub 5 start
+KEYT 51 sub 5 = true (0.0s)
+KEYT 51 sub 6 start
+KEYT 51 sub 6 = true (0.0s)
+KEYT 52 sub 0 start
+KEYT 52 sub 0 = false (0.0s)
+KEYT 52 sub 1 start
+KEYT 52 sub 1 = true (0.0s)
+KEYT 52 sub 2 start
+KEYT 52 sub 2 = true (0.0s)
+KEYT 52 sub 3 start
+KEYT 52 sub 3 = true (0.0s)
+KEYT 52 sub 4 start
+KEYT 52 sub 4 = true (0.0s)
+KEYT 52 sub 5 start
+KEYT 52 sub 5 = true (0.0s)
+KEYT 52 sub 6 start
+KEYT 52 sub 6 = true (0.0s)
+KEYT 53 sub 0 start
+KEYT 53 sub 0 = false (0.0s)
+KEYT 53 sub 1 start
+KEYT 53 sub 1 = true (0.0s)
+KEYT 53 sub 2 start
+KEYT 53 sub 2 = true (0.0s)
+KEYT 53 sub 3 start
+KEYT 53 sub 3 = true (0.0s)
+KEYT 53 sub 4 start
+KEYT 53 sub 4 = true (0.0s)
+KEYT 53 sub 5 start
+KEYT 53 sub 5 = true (0.0s)
+KEYT 53 sub 6 start
+KEYT 53 sub 6 = true (0.0s)
+KEYT 54 sub 0 start
+KEYT 54 sub 0 = false (0.0s)
+KEYT 54 sub 1 start
+KEYT 54 sub 1 = true (0.0s)
+KEYT 54 sub 2 start
+KEYT 54 sub 2 = true (0.0s)
+KEYT 54 sub 3 start
+KEYT 54 sub 3 = true (0.0s)
+KEYT 54 sub 4 start
+KEYT 54 sub 4 = true (0.0s)
+KEYT 54 sub 5 start
+KEYT 54 sub 5 = true (0.0s)
+KEYT 54 sub 6 start
+KEYT 54 sub 6 = true (0.0s)
+KEYT 55 sub 0 start
+KEYT 55 sub 0 = false (0.0s)
+KEYT 55 sub 1 start
+KEYT 55 sub 1 = true (0.0s)
+KEYT 55 sub 2 start
+KEYT 55 sub 2 = true (0.0s)
+KEYT 55 sub 3 start
+KEYT 55 sub 3 = true (0.0s)
+KEYT 55 sub 4 start
+KEYT 55 sub 4 = true (0.0s)
+KEYT 55 sub 5 start
+KEYT 55 sub 5 = true (0.0s)
+KEYT 55 sub 6 start
+KEYT 55 sub 6 = true (0.0s)
+KEYT 56 sub 0 start
+KEYT 56 sub 0 = false (0.0s)
+KEYT 56 sub 1 start
+KEYT 56 sub 1 = true (0.0s)
+KEYT 56 sub 2 start
+KEYT 56 sub 2 = true (0.0s)
+KEYT 56 sub 3 start
+KEYT 56 sub 3 = true (0.0s)
+KEYT 56 sub 4 start
+KEYT 56 sub 4 = true (0.0s)
+KEYT 56 sub 5 start
+KEYT 56 sub 5 = true (0.0s)
+KEYT 56 sub 6 start
+KEYT 56 sub 6 = true (0.0s)
+KEYT 57 sub 0 start
+KEYT 57 sub 0 = false (0.0s)
+KEYT 57 sub 1 start
+KEYT 57 sub 1 = true (0.0s)
+KEYT 57 sub 2 start
+KEYT 57 sub 2 = true (0.0s)
+KEYT 57 sub 3 start
+KEYT 57 sub 3 = true (0.0s)
+KEYT 57 sub 4 start
+KEYT 57 sub 4 = true (0.0s)
+KEYT 57 sub 5 start
+KEYT 57 sub 5 = true (0.0s)
+KEYT 57 sub 6 start
+KEYT 57 sub 6 = true (0.0s)
+KEYT 58 sub 0 start
+KEYT 58 sub 0 = false (0.0s)
+KEYT 58 sub 1 start
+KEYT 58 sub 1 = true (0.0s)
+KEYT 58 sub 2 start
+KEYT 58 sub 2 = true (0.0s)
+KEYT 58 sub 3 start
+KEYT 58 sub 3 = true (0.0s)
+KEYT 58 sub 4 start
+KEYT 58 sub 4 = true (0.0s)
+KEYT 58 sub 5 start
+KEYT 58 sub 5 = true (0.0s)
+KEYT 58 sub 6 start
+KEYT 58 sub 6 = true (0.0s)
+KEYT 59 sub 0 start
+KEYT 59 sub 0 = false (0.0s)
+KEYT 59 sub 1 start
+KEYT 59 sub 1 = true (0.0s)
+KEYT 59 sub 2 start
+KEYT 59 sub 2 = true (0.0s)
+KEYT 59 sub 3 start
+KEYT 59 sub 3 = true (0.0s)
+KEYT 59 sub 4 start
+KEYT 59 sub 4 = true (0.0s)
+KEYT 59 sub 5 start
+KEYT 59 sub 5 = true (0.0s)
+KEYT 59 sub 6 start
+KEYT 59 sub 6 = true (0.0s)
+KEYT 60 sub 0 start
+KEYT 60 sub 0 = false (0.0s)
+KEYT 60 sub 1 start
+KEYT 60 sub 1 = true (0.0s)
+KEYT 60 sub 2 start
+KEYT 60 sub 2 = true (0.0s)
+KEYT 60 sub 3 start
+KEYT 60 sub 3 = true (0.0s)
+KEYT 60 sub 4 start
+KEYT 60 sub 4 = true (0.0s)
+KEYT 60 sub 5 start
+KEYT 60 sub 5 = true (0.0s)
+KEYT 60 sub 6 start
+KEYT 60 sub 6 = true (0.0s)
+KEYT 61 sub 0 start
+KEYT 61 sub 0 = false (0.0s)
+KEYT 61 sub 1 start
+KEYT 61 sub 1 = true (0.0s)
+KEYT 61 sub 2 start
+KEYT 61 sub 2 = true (0.0s)
+KEYT 61 sub 3 start
+KEYT 61 sub 3 = true (0.0s)
+KEYT 61 sub 4 start
+KEYT 61 sub 4 = true (0.0s)
+KEYT 61 sub 5 start
+KEYT 61 sub 5 = true (0.0s)
+KEYT 61 sub 6 start
+KEYT 61 sub 6 = true (0.0s)
+KEYT 62 sub 0 start
+KEYT 62 sub 0 = false (0.0s)
+KEYT 62 sub 1 start
+KEYT 62 sub 1 = true (0.0s)
+KEYT 62 sub 2 start
+KEYT 62 sub 2 = true (0.0s)
+KEYT 62 sub 3 start
+KEYT 62 sub 3 = true (0.0s)
+KEYT 62 sub 4 start
+KEYT 62 sub 4 = true (0.0s)
+KEYT 62 sub 5 start
+KEYT 62 sub 5 = true (0.0s)
+KEYT 62 sub 6 start
+KEYT 62 sub 6 = true (0.0s)
+KEYT 63 sub 0 start
+KEYT 63 sub 0 = false (0.0s)
+KEYT 63 sub 1 start
+KEYT 63 sub 1 = true (0.0s)
+KEYT 63 sub 2 start
+KEYT 63 sub 2 = true (0.0s)
+KEYT 63 sub 3 start
+KEYT 63 sub 3 = true (0.0s)
+KEYT 63 sub 4 start
+KEYT 63 sub 4 = true (0.0s)
+KEYT 63 sub 5 start
+KEYT 63 sub 5 = true (0.0s)
+KEYT 63 sub 6 start
+KEYT 63 sub 6 = true (0.0s)
+KEYT 64 sub 0 start
+KEYT 64 sub 0 = false (0.0s)
+KEYT 64 sub 1 start
+KEYT 64 sub 1 = true (0.0s)
+KEYT 64 sub 2 start
+KEYT 64 sub 2 = true (0.0s)
+KEYT 64 sub 3 start
+KEYT 64 sub 3 = true (0.0s)
+KEYT 64 sub 4 start
+KEYT 64 sub 4 = true (0.0s)
+KEYT 64 sub 5 start
+KEYT 64 sub 5 = true (0.0s)
+KEYT 64 sub 6 start
+KEYT 64 sub 6 = true (0.0s)
+KEYT 65 sub 0 start
+KEYT 65 sub 0 = false (0.0s)
+KEYT 65 sub 1 start
+KEYT 65 sub 1 = true (0.0s)
+KEYT 65 sub 2 start
+KEYT 65 sub 2 = true (0.0s)
+KEYT 65 sub 3 start
+KEYT 65 sub 3 = true (0.0s)
+KEYT 65 sub 4 start
+KEYT 65 sub 4 = true (0.0s)
+KEYT 65 sub 5 start
+KEYT 65 sub 5 = true (0.0s)
+KEYT 65 sub 6 start
+KEYT 65 sub 6 = true (0.0s)
+KEYT 66 sub 0 start
+KEYT 66 sub 0 = false (0.0s)
+KEYT 66 sub 1 start
+KEYT 66 sub 1 = true (0.0s)
+KEYT 66 sub 2 start
+KEYT 66 sub 2 = true (0.0s)
+KEYT 66 sub 3 start
+KEYT 66 sub 3 = true (0.0s)
+KEYT 66 sub 4 start
+KEYT 66 sub 4 = true (0.0s)
+KEYT 66 sub 5 start
+KEYT 66 sub 5 = true (0.0s)
+KEYT 66 sub 6 start
+KEYT 66 sub 6 = true (0.0s)
+KEYT 67 sub 0 start
+KEYT 67 sub 0 = false (0.0s)
+KEYT 67 sub 1 start
+KEYT 67 sub 1 = true (0.0s)
+KEYT 67 sub 2 start
+KEYT 67 sub 2 = true (0.0s)
+KEYT 67 sub 3 start
+KEYT 67 sub 3 = true (0.0s)
+KEYT 67 sub 4 start
+KEYT 67 sub 4 = true (0.0s)
+KEYT 67 sub 5 start
+KEYT 67 sub 5 = true (0.0s)
+KEYT 67 sub 6 start
+KEYT 67 sub 6 = true (0.0s)
+KEYT 68 sub 0 start
+KEYT 68 sub 0 = false (0.0s)
+KEYT 68 sub 1 start
+KEYT 68 sub 1 = true (0.0s)
+KEYT 68 sub 2 start
+KEYT 68 sub 2 = true (0.0s)
+KEYT 68 sub 3 start
+KEYT 68 sub 3 = true (0.0s)
+KEYT 68 sub 4 start
+KEYT 68 sub 4 = true (0.0s)
+KEYT 68 sub 5 start
+KEYT 68 sub 5 = true (0.0s)
+KEYT 68 sub 6 start
+KEYT 68 sub 6 = true (0.0s)
+KEYT 69 sub 0 start
+KEYT 69 sub 0 = false (0.0s)
+KEYT 69 sub 1 start
+KEYT 69 sub 1 = true (0.0s)
+KEYT 69 sub 2 start
+KEYT 69 sub 2 = true (0.0s)
+KEYT 69 sub 3 start
+KEYT 69 sub 3 = true (0.0s)
+KEYT 69 sub 4 start
+KEYT 69 sub 4 = true (0.0s)
+KEYT 69 sub 5 start
+KEYT 69 sub 5 = true (0.0s)
+KEYT 69 sub 6 start
+KEYT 69 sub 6 = true (0.0s)
+KEYT 70 sub 0 start
+KEYT 70 sub 0 = false (0.0s)
+KEYT 70 sub 1 start
+KEYT 70 sub 1 = true (0.0s)
+KEYT 70 sub 2 start
+KEYT 70 sub 2 = true (0.0s)
+KEYT 70 sub 3 start
+KEYT 70 sub 3 = true (0.0s)
+KEYT 70 sub 4 start
+KEYT 70 sub 4 = true (0.0s)
+KEYT 70 sub 5 start
+KEYT 70 sub 5 = true (0.0s)
+KEYT 70 sub 6 start
+KEYT 70 sub 6 = true (0.0s)
+KEYT 71 sub 0 start
+KEYT 71 sub 0 = false (0.0s)
+KEYT 71 sub 1 start
+KEYT 71 sub 1 = true (0.0s)
+KEYT 71 sub 2 start
+KEYT 71 sub 2 = true (0.0s)
+KEYT 71 sub 3 start
+KEYT 71 sub 3 = true (0.0s)
+KEYT 71 sub 4 start
+KEYT 71 sub 4 = true (0.0s)
+KEYT 71 sub 5 start
+KEYT 71 sub 5 = true (0.0s)
+KEYT 71 sub 6 start
+KEYT 71 sub 6 = true (0.0s)
+KEYT 72 sub 0 start
+KEYT 72 sub 0 = false (0.0s)
+KEYT 72 sub 1 start
+KEYT 72 sub 1 = true (0.0s)
+KEYT 72 sub 2 start
+KEYT 72 sub 2 = true (0.0s)
+KEYT 72 sub 3 start
+KEYT 72 sub 3 = true (0.0s)
+KEYT 72 sub 4 start
+KEYT 72 sub 4 = true (0.0s)
+KEYT 72 sub 5 start
+KEYT 72 sub 5 = true (0.0s)
+KEYT 72 sub 6 start
+KEYT 72 sub 6 = true (0.0s)
+KEYT 73 sub 0 start
+KEYT 73 sub 0 = false (0.0s)
+KEYT 73 sub 1 start
+KEYT 73 sub 1 = true (0.0s)
+KEYT 73 sub 2 start
+KEYT 73 sub 2 = true (0.0s)
+KEYT 73 sub 3 start
+KEYT 73 sub 3 = true (0.0s)
+KEYT 73 sub 4 start
+KEYT 73 sub 4 = true (0.0s)
+KEYT 73 sub 5 start
+KEYT 73 sub 5 = true (0.0s)
+KEYT 73 sub 6 start
+KEYT 73 sub 6 = true (0.0s)
+KEYT 74 sub 0 start
+KEYT 74 sub 0 = false (0.0s)
+KEYT 74 sub 1 start
+KEYT 74 sub 1 = true (0.0s)
+KEYT 74 sub 2 start
+KEYT 74 sub 2 = true (0.0s)
+KEYT 74 sub 3 start
+KEYT 74 sub 3 = true (0.0s)
+KEYT 74 sub 4 start
+KEYT 74 sub 4 = true (0.0s)
+KEYT 74 sub 5 start
+KEYT 74 sub 5 = true (0.0s)
+KEYT 74 sub 6 start
+KEYT 74 sub 6 = true (0.0s)
+KEYT 75 sub 0 start
+KEYT 75 sub 0 = false (0.0s)
+KEYT 75 sub 1 start
+KEYT 75 sub 1 = true (0.0s)
+KEYT 75 sub 2 start
+KEYT 75 sub 2 = true (0.0s)
+KEYT 75 sub 3 start
+KEYT 75 sub 3 = true (0.0s)
+KEYT 75 sub 4 start
+KEYT 75 sub 4 = true (0.0s)
+KEYT 75 sub 5 start
+KEYT 75 sub 5 = true (0.0s)
+KEYT 75 sub 6 start
+KEYT 75 sub 6 = true (0.0s)
+KEYT 76 sub 0 start
+KEYT 76 sub 0 = false (0.0s)
+KEYT 76 sub 1 start
+KEYT 76 sub 1 = true (0.0s)
+KEYT 76 sub 2 start
+KEYT 76 sub 2 = true (0.0s)
+KEYT 76 sub 3 start
+KEYT 76 sub 3 = true (0.0s)
+KEYT 76 sub 4 start
+KEYT 76 sub 4 = true (0.0s)
+KEYT 76 sub 5 start
+KEYT 76 sub 5 = true (0.0s)
+KEYT 76 sub 6 start
+KEYT 76 sub 6 = true (0.0s)
+KEYT 77 sub 0 start
+KEYT 77 sub 0 = false (0.0s)
+KEYT 77 sub 1 start
+KEYT 77 sub 1 = true (0.0s)
+KEYT 77 sub 2 start
+KEYT 77 sub 2 = true (0.0s)
+KEYT 77 sub 3 start
+KEYT 77 sub 3 = true (0.0s)
+KEYT 77 sub 4 start
+KEYT 77 sub 4 = true (0.0s)
+KEYT 77 sub 5 start
+KEYT 77 sub 5 = true (0.0s)
+KEYT 77 sub 6 start
+KEYT 77 sub 6 = true (0.0s)
+Fatal error: exception Invalid_argument("index out of bounds")
+EXIT 2

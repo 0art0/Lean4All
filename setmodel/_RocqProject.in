@@ -313,6 +313,7 @@ theories/NestedMvpCompile.v
 theories/NestedMvpCompileTests.v
 theories/NestedMvpShare.v
 theories/FreshNameInvariance.v
+theories/NestedMvpCapSort.v
 theories/NestedMvpTarget.v
 theories/NestedMvpArgsMt.v
 theories/NestedMvpLamX.v
@@ -320,6 +321,7 @@ theories/NestedMvpShareChecks.v
 theories/NestedMvpTyping.v
 theories/NestedMvpInfer.v
 theories/NestedMvpReannot.v
+theories/NestedMvpElabEta.v
 theories/NestedMvpElab.v
 theories/NestedMvpElabD.v
 theories/NestedMvpCtorTyping.v
@@ -378,6 +380,8 @@ theories/NestedMvpArgSOpenZ14.v
 theories/NestedMvpBornN14.v
 theories/NestedMvpArgSOpenD15.v
 theories/NestedMvpBornN15.v
+theories/NestedMvpBornGx.v
+theories/NestedMvpBornGxS.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v

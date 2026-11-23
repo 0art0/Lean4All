@@ -1,0 +1,4 @@
+Finished transaction in 101.223 secs (101.074u,0.136s) (successful)
+cres = [true; false]
+     : list bool
+EXIT 0

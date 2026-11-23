@@ -893,7 +893,7 @@ Lemma tau_caps_free ue (hue : mvp_ue_ok ue (global_levels univs)) capsk : mvp_ca
 Proof.
  intros h. apply forallb_forall. intros B hB. apply in_map_iff in hB as [nb [<- hnb]].
  have hb := mvp_cap_tel_wb_in ue rest _ _ nb h hnb.
- destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[hfree hck]|[L [eL [hlv hck]]]]]]].
+ destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[hfree hck]|[L [eL [hlv [hck|hck]]]]]]]].
  - exact (tau_free_of_check ue hue _ _ hck hfree).
  - (* run 32 (N4): typed by the application-aware inference *)
    have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
@@ -901,6 +901,11 @@ Proof.
    exact (tau_free_of_typing _ _
      (NestedMvpInfer.mvp_check_app_sound _ _ (Σr, φ) (fun _ => eq_refl) (NestedMvpInfer.mvp_poly_inst_sound _) (hup := hup)
         [] _ _ hck localenv_nil (NestedMvpInfer.mvp_levels_wb_wf _ L _ hL hlv))).
+ - (* run 117 (T2): the recorded sort is equal to the inferred one for the oracle *)
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { intros l hl. apply LevelSet.union_spec. right. move: hue. rewrite eL. intros hue. exact (hue l hl). }
+   exact (tau_free_of_typing _ _
+     (NestedMvpCapSort.mvp_cap_sort_cvb_sound (lookup_global rest) (Σr, φ) (fun _ => eq_refl) (hup := hup) L _ _ hL hlv hck)).
 Qed.
 
 (** Run 15 (K'): an argument accepted by the opaque-key (hole) arm has the

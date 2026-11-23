@@ -13,7 +13,7 @@ From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLiftSubst PCUICClosed PCUICInductiveRenamingFacts PCUICInductiveRenaming.
 From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMutualSyntax NestedMutualDeclarations
- NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpInferX NestedMvpXOracle.
+ NestedSupportedTarget NestedMvpCompile ModelNestedBlockRealization NestedMvpInfer NestedMvpILead NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpInferX NestedMvpXOracle NestedMvpCapSort.
 Set Default Goal Selector "!".
 
 (** ** [noccur_between] under renaming, lifting and substitution *)
@@ -3472,7 +3472,13 @@ Qed.
     oracle [mvp_poly_inst].  Examples: a captured field of type
     [binder_annot (Up name)] or [list term] (a polymorphic container at a
     declared level).  The tests are nested [if]s, cheapest first, because
-    [vm_compute] is call-by-value. *)
+    [vm_compute] is call-by-value.
+
+    Run 117 (T2): when the inferred type is not literally the recorded
+    sort, one more alternative, [mvp_cap_sort_cvb] (NestedMvpCapSort.v):
+    the inferred type is a sort equal to the recorded one for the oracle
+    (e.g. inferred [Type{0, BasicAst.191, l}], recorded [Type{l}]).  It is
+    evaluated only where the binder was refused before. *)
 Definition mvp_cap_binder_wb (nb : nested_binder) : bool :=
   if mvp_cap_binder_okb nb then true
   else match ue with
@@ -3481,7 +3487,8 @@ Definition mvp_cap_binder_wb (nb : nested_binder) : bool :=
          if mvp_levels_wb L nb.(nb_type) then
          if closedn 0 nb.(nb_type) then
          if relevance_of_sort nb.(nb_sort) == nb.(nb_name).(binder_relevance) then
-           mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort))
+           if mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) then true
+           else mvp_cap_sort_cvb (lookup_global D) L nb.(nb_type) nb.(nb_sort)
          else false else false else false else false
        | None => false
        end.
@@ -3517,7 +3524,8 @@ Lemma mvp_cap_binder_wb_inv nb : mvp_cap_binder_wb nb ->
   (((mvp_ufreeb ue nb.(nb_type) = true) ×
     (mvp_check (lookup_global D) mvp_mono_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true)) +
    (∑ L, (ue = Some L) × (mvp_levels_wb L nb.(nb_type) = true) ×
-         (mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true))).
+         ((mvp_check_app (lookup_global D) mvp_poly_inst [] nb.(nb_type) (tSort nb.(nb_sort)) = true) +
+          (mvp_cap_sort_cvb (lookup_global D) L nb.(nb_type) nb.(nb_sort) = true)))).
 Proof.
   rewrite /mvp_cap_binder_wb. destruct (mvp_cap_binder_okb nb) eqn:e.
   - intros _. move: e. rewrite /mvp_cap_binder_okb.
@@ -3528,7 +3536,9 @@ Proof.
     destruct (mvp_levels_wb L (nb_type nb)) eqn:h2; [|discriminate].
     destruct (closedn 0 (nb_type nb)) eqn:h3; [|discriminate].
     destruct (relevance_of_sort (nb_sort nb) == binder_relevance (nb_name nb)) eqn:h5; [|discriminate].
-    intros h4. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; exists L; split; [reflexivity|split; [exact h2|exact h4]]]]].
+    destruct (mvp_check_app (lookup_global D) mvp_poly_inst [] (nb_type nb) (tSort (nb_sort nb))) eqn:h4.
+    + intros _. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; exists L; split; [reflexivity|split; [exact h2|left; reflexivity]]]]].
+    + intros h6. split; [reflexivity|split; [reflexivity|split; [exact (eqb_eq _ _ h5)|right; exists L; split; [reflexivity|split; [exact h2|right; exact h6]]]]].
 Qed.
 
 (** G7b-1 (B9): a direct key argument at closed index arguments: an

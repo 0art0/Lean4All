@@ -19,6 +19,11 @@
     - keeps [t] when [T] and [E] are equal, or equal up to their outer lifts;
     - gives [tUp b a t] when [T] is [tSort b], [E] is [tSort a] and
       [b <> a]: a lift from a sort to the same sort is never emitted;
+    - run 117: eta-expands a function [t] that is not a lambda when [E]
+      is a product whose domain is the domain of [T] under lifts
+      ([mvp_elab_eta] of [NestedMvpElabEta.v]: the binder takes the
+      expected domain and the body [t x] is coerced to the expected
+      codomain), the form a lambda [fun x => t x] gets at the same place;
     - keeps [t] otherwise.
 
     Everything here is total and structural, without fuel.
@@ -26,8 +31,9 @@
     Nothing of the gate nor of any theorem depends on this file: the pass is
     not trusted, and the gate checks its output like any other block.  What
     is proved is the pin: the pass changes nothing but annotations and
-    lifts ([mvp_pin_erase], which overwrites the annotation slots and
-    removes the lifts, is invariant: [mvp_elab_tm_pin],
+    lifts and, since run 117, eta-expansions ([mvp_pin_erase] of
+    [NestedMvpElabEta.v], which overwrites the annotation slots, removes
+    the lifts and contracts the eta-redexes, is invariant: [mvp_elab_tm_pin],
     [mvp_elab_block_pin], [mvp_elab_env_pin]).  The boolean [mvp_pin_blockb]
     is the same comparison between two given blocks; it is the check used
     by the tests.  [mvp_ups]/[mvp_block_ups] collect the lifts of a term and
@@ -38,28 +44,17 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICTyping PCUICCumulativitySpec.
 From MetaRocq.PCUIC Require Import PCUICCases.
 From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpReannot.
+From MetaRocq.SetModel Require Export NestedMvpElabEta.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
 Import PCUICAst PCUICEnvironment.
 
-(** ** The pin: erasure of the annotation slots and of the lifts *)
-Fixpoint mvp_pin_erase (t : term) : term :=
-  match t with
-  | tProd na _ _ A B => tProd na ae_sort ae_sort (mvp_pin_erase A) (mvp_pin_erase B)
-  | tLambda na _ _ A _ b => tLambda na ae_sort ae_sort (mvp_pin_erase A) ae_term (mvp_pin_erase b)
-  | tLetIn na _ b B t _ => tLetIn na ae_sort (mvp_pin_erase b) (mvp_pin_erase B) (mvp_pin_erase t) ae_term
-  | tApp _ _ _ _ _ f a => tApp ae_name ae_sort ae_sort ae_term ae_term (mvp_pin_erase f) (mvp_pin_erase a)
-  | tInd i u args => tInd i u (map mvp_pin_erase args)
-  | tConstruct i c u args => tConstruct i c u (map mvp_pin_erase args)
-  | tUp _ _ A => mvp_pin_erase A
-  (* run 23 (ruling 2): the arity lift is erased to its body, like FAS's [trans] *)
-  | tUpA _ _ f => mvp_pin_erase f
-  (* run 25: the branches and the scrutinee of a [match] *)
-  | tCase ci p c brs =>
-    tCase ci p (mvp_pin_erase c) (map (fun br => {| bcontext := br.(bcontext); bbody := mvp_pin_erase br.(bbody) |}) brs)
-  | t => t
-  end.
+(** ** The pin: erasure of the annotation slots and of the lifts
+
+    Run 117: the erasure [mvp_pin_erase] is defined in
+    [NestedMvpElabEta.v]; the name is kept here. *)
+Notation mvp_pin_erase := NestedMvpElabEta.mvp_pin_erase (only parsing).
 
 Definition mvp_pin_decl (d : context_decl) : context_decl :=
   {| decl_name := d.(decl_name); decl_body := option_map mvp_pin_erase d.(decl_body);
@@ -179,9 +174,11 @@ Fixpoint mvp_elab_coerce (t : term) (T : option term) (E : term) {struct t} : te
              end
            (* run 23 (ruling 2): an arity used at its lift along [arity_up] *)
            | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
+             (* run 117 (D116-1): otherwise the eta step, when the domains
+                agree up to their lifts *)
              match arity_concl E with
-             | Some a => if arity_up T0 a == E then tUpA T0 a t else t
-             | None => t
+             | Some a => if arity_up T0 a == E then tUpA T0 a t else mvp_elab_eta t T0 E
+             | None => mvp_elab_eta t T0 E
              end
            | _, _ => t
            end
@@ -476,8 +473,8 @@ Proof.
                end
              | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
                match arity_concl E with
-               | Some a => if arity_up T0 a == E then tUpA T0 a t0 else t0
-               | None => t0
+               | Some a => if arity_up T0 a == E then tUpA T0 a t0 else mvp_elab_eta t0 T0 E
+               | None => mvp_elab_eta t0 T0 E
                end
              | _, _ => t0
              end
@@ -489,7 +486,8 @@ Proof.
     destruct T0; try reflexivity; destruct E; try reflexivity.
     - now destruct (_ == _).
     - now destruct (mvp_strip_up _).
-    - destruct (arity_concl _); [|reflexivity]. now destruct (_ == _). }
+    - destruct (arity_concl _); [|apply mvp_elab_eta_pin].
+      destruct (_ == _); [reflexivity|apply mvp_elab_eta_pin]. }
   induction t; intros T E; try exact (hd _ T E).
   destruct E; try exact (hd _ T _).
   cbn [mvp_elab_coerce]. match goal with |- context [if ?c then _ else _] => destruct c eqn:e end;

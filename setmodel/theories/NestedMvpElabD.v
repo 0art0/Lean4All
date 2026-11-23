@@ -98,8 +98,8 @@ Fixpoint mvp_elabd_coerce (t : term) (T : option term) (E : term) {struct t} : t
            (* run 23 (ruling 2): an arity used at its lift along [arity_up] *)
            | tProd _ _ _ _ _, tProd _ _ _ _ _ =>
              match arity_concl E with
-             | Some a => if arity_up T0 a == E then tUpA T0 a t else t
-             | None => t
+             | Some a => if arity_up T0 a == E then tUpA T0 a t else mvp_elab_eta t T0 E
+             | None => mvp_elab_eta t T0 E
              end
            | _, _ => t
            end

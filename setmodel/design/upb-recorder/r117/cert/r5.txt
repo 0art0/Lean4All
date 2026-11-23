@@ -1,0 +1,1 @@
+T mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.644", 0); (Level.level "MetaRocq.Common.Universes.2081", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)]
