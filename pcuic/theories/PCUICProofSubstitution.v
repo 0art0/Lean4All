@@ -127,7 +127,7 @@ Qed.
 Lemma well_subst_def_conv {Γ Δ na sd b A σ} :
   wf_local Σ (Γ ,, vdef na sd b A) -> wf_local Σ Δ ->
   Σ ⨾ Δ ⊢s σ : Γ ,, vdef na sd b A ->
-  convSpec0 typing Σ Δ  (σ 0) b.[↑ ∘s σ] A.[↑ ∘s σ].
+  Σ ⨾ Δ ⊢ σ 0 ≡ b.[↑ ∘s σ] : A.[↑ ∘s σ].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hΔ hσ.
   assert (hc : convSpec0 typing Σ (Γ ,, vdef na sd b A)  (tRel 0)

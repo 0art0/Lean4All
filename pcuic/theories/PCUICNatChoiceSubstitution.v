@@ -122,7 +122,7 @@ Lemma arithmetic_choice_body_typing key P Q body Γ a b yes no :
  Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
  Σ ⨾ Γ ⊢ yes : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
  Σ ⨾ Γ ⊢ no : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
- typing Σ Γ body.[arithmetic_choice_subst a b yes no] (literal_nat_type key).
+ Σ ⨾ Γ ⊢ body.[arithmetic_choice_subst a b yes no] : literal_nat_type key.
 Proof.
  intros body_typed local first second positive negative.
  pose proof (type_inst (wfΣ := wfΣ) local
@@ -136,8 +136,8 @@ Lemma arithmetic_choice_equation_instance key P Q lhs rhs Γ a b yes no :
  Σ ⨾ Γ ⊢ a : literal_nat_type key -> Σ ⨾ Γ ⊢ b : literal_nat_type key ->
  Σ ⨾ Γ ⊢ yes : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
  Σ ⨾ Γ ⊢ no : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
- convSpec0 typing Σ Γ lhs.[arithmetic_choice_subst a b yes no]
-  rhs.[arithmetic_choice_subst a b yes no] (literal_nat_type key).
+ Σ ⨾ Γ ⊢ lhs.[arithmetic_choice_subst a b yes no] ≡
+  rhs.[arithmetic_choice_subst a b yes no] : literal_nat_type key.
 Proof.
  intros converted local first second positive negative.
  pose proof (conv_typing wfΣ _ _ _ _ converted).1 as left_typed.
@@ -168,8 +168,8 @@ Lemma arithmetic_choice_instantiation_congruence P Q body Γ a b yes no a' b' ye
  Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type key ->
  Σ ⨾ Γ ⊢ yes ≡ yes' : (arithmetic_continuation_type key P.[arithmetic_two_subst a b]) ->
  Σ ⨾ Γ ⊢ no ≡ no' : (arithmetic_continuation_type key Q.[arithmetic_two_subst a b]) ->
- convSpec0 typing Σ Γ body.[arithmetic_choice_subst a b yes no]
-  body.[arithmetic_choice_subst a' b' yes' no'] (literal_nat_type key).
+ Σ ⨾ Γ ⊢ body.[arithmetic_choice_subst a b yes no] ≡
+  body.[arithmetic_choice_subst a' b' yes' no'] : literal_nat_type key.
 Proof.
  intros positive negative typed local left right first second yes_conv no_conv.
  pose proof (arithmetic_choice_context_wf wfΣ view found P Q positive negative) as source_local.
