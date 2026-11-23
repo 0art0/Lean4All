@@ -131,8 +131,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (division_typed : typing Σ [] division (arithmetic_binary_type key)).
 
 Lemma arithmetic_bit_recursive_type_sorted :
- typing Σ (arithmetic_measure_step_context key bound true)
-  (arithmetic_bit_recursive_type key bound division) (tSort sSProp).
+ Σ ⨾ arithmetic_measure_step_context key bound true ⊢
+  arithmetic_bit_recursive_type key bound division : tSort sSProp.
 Proof.
  pose proof (arithmetic_measure_step_context_wf wfΣ view found bound true sprop_valid bound_typed) as local.
  unfold arithmetic_bit_recursive_type.
@@ -150,8 +150,8 @@ Theorem arithmetic_bit_recursive_check_correct proof :
  exists result, arithmetic_bit_recursive_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) (trans bound) (trans division) proof ↦ result /\
  match result with None => True | Some _ =>
- ∥ ∑ recovered, typing Σ (arithmetic_measure_step_context key bound true)
-  recovered (arithmetic_bit_recursive_type key bound division) * (trans recovered = proof) ∥ end.
+ ∥ ∑ recovered, (Σ ⨾ arithmetic_measure_step_context key bound true ⊢
+  recovered : arithmetic_bit_recursive_type key bound division) * (trans recovered = proof) ∥ end.
 Proof.
  unfold arithmetic_bit_recursive_check.
  rewrite <- arithmetic_measure_step_context_erasure, <- arithmetic_bit_recursive_type_erasure.

@@ -73,11 +73,11 @@ Qed.
 
 Lemma delta_height_progress
  (ready : forall Γ t u A B s r,
-  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort r ->
   related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
- Γ t u A B s r (left : typing Σ Γ t A) (right : typing Σ Γ u B)
- (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ Γ t u A B s r (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+ (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
  (relatedAB : related Γ A B) :
  exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -96,15 +96,15 @@ Qed.
 
 Lemma delta_height_common
  (ready : forall Γ t u A B s r,
-  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort r ->
   related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
- (ordinary : forall Γ t u A s, typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+ (ordinary : forall Γ t u A s, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ A : tSort s ->
    exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥))
- Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥))
+ Γ t u A s (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   destruct (delta_height_progress ready Γ t u A A s s left right sorted sorted (related_base _ _ _ (inl (chain_nil _ _ _))))
     as [answer computed]. exists answer. split; [exact computed|]. split.
@@ -126,13 +126,13 @@ Proof.
 Qed.
 Lemma delta_height_types
  (ready : forall Γ t u A B s r,
-  typing Σ Γ t A -> typing Σ Γ u B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort r) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort r ->
   related Γ A B ->
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer)
- (types : forall Γ X Y a b, typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+ (types : forall Γ X Y a b, Σ ⨾ Γ ⊢ X : tSort a -> Σ ⨾ Γ ⊢ Y : tSort b ->
   exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥))
- Γ t u a b (left : typing Σ Γ t (tSort a)) (right : typing Σ Γ u (tSort b)) :
+ Γ t u a b (left : Σ ⨾ Γ ⊢ t : tSort a) (right : Σ ⨾ Γ ⊢ u : tSort b) :
  exists answer : bool, run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
    (answer = true <-> ∥ Chain Σ Γ t u ∥).
 Proof.
@@ -198,8 +198,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation argument_reference := (TemplateLazyDeltaBackend.compare reference declarations universes).
 Lemma height_argument_ready Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, argument_reference (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -209,10 +209,10 @@ Proof.
     Γ t u A B s r left right sortedL sortedR related).
 Qed.
 Theorem delta_height_inferred_common Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer : bool,
     TemplateDeltaHeights.compare argument_reference declarations (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   eapply delta_height_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact constants|exact (fun _ _ _ x => x)| | |
     exact left|exact right|exact sorted].
@@ -221,7 +221,7 @@ Proof.
       exact ordinary_complete|exact types_complete].
 Qed.
 Theorem delta_height_inferred_types Γ X Y a b
-    (left : typing Σ Γ X (tSort a)) (right : typing Σ Γ Y (tSort b)) :
+    (left : Σ ⨾ Γ ⊢ X : tSort a) (right : Σ ⨾ Γ ⊢ Y : tSort b) :
   exists answer : bool,
     TemplateDeltaHeights.compare argument_reference declarations (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ X Y ∥).
@@ -234,11 +234,11 @@ Proof.
 Qed.
 (** Probe original subarguments with the height-aware oracle as well. *)
 Theorem height_lazy_inferred_common Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare (TemplateDeltaHeights.compare argument_reference declarations)
       declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   eapply lazy_delta_inferred_common; [exact wfΣ|exact hInj|exact hHeads|exact hNorm|exact hComparison| | |
     exact left|exact right|exact sorted].
@@ -246,7 +246,7 @@ Proof.
   - exact delta_height_inferred_types.
 Qed.
 Theorem height_lazy_inferred_types Γ X Y a b
-    (left : typing Σ Γ X (tSort a)) (right : typing Σ Γ Y (tSort b)) :
+    (left : Σ ⨾ Γ ⊢ X : tSort a) (right : Σ ⨾ Γ ⊢ Y : tSort b) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare (TemplateDeltaHeights.compare argument_reference declarations)
       declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\

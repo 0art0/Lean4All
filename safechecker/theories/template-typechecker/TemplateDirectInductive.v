@@ -301,7 +301,7 @@ Definition All_tl {A} {P : A -> Type} {x l} (h : All P (x :: l)) : All P l :=
 
 Definition direct_positive_constructor_input {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
     kn ninds npars u (cd : constructor_body) (data : direct_constructor_data) : Type :=
-  (∑ s, typing Σ [] cd.(cstr_type) (tSort s)) *
+  (∑ s, Σ ⨾ [] ⊢ cd.(cstr_type) : tSort s) *
   (trans_constructor_body kn ninds npars u cd = data.(direct_constructor_checked)) *
   constructor_spine_shaped cd.(cstr_type).
 

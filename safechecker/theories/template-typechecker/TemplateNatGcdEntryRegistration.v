@@ -94,8 +94,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Lemma arithmetic_gcd_entry_counter_typed eager :
- typing Σ [] eager (arithmetic_unary_type key) ->
- typing Σ (arithmetic_two_context key) (arithmetic_gcd_entry_counter key eager) (literal_nat_type key).
+ Σ ⨾ [] ⊢ eager : arithmetic_unary_type key ->
+ Σ ⨾ arithmetic_two_context key ⊢ arithmetic_gcd_entry_counter key eager : literal_nat_type key.
 Proof.
  intro typed. change (typing Σ (arithmetic_two_context key)
   (arithmetic_gcd_entry_counter key eager) ((literal_nat_type key){0:=literal_nat_next key (tRel 1)})).
@@ -107,13 +107,13 @@ Proof.
  - exact (literal_rule_next_typing wfΣ _ key md view _ (arithmetic_two_context_wf view found) found (arithmetic_two_first view found)).
 Qed.
 Lemma arithmetic_gcd_entry_proof_check_correct (sprop_valid : wf_sort Σ sSProp) bound eager proof :
- typing Σ [] bound (arithmetic_predicate_binary_type key) ->
- typing Σ [] eager (arithmetic_unary_type key) ->
+ Σ ⨾ [] ⊢ bound : arithmetic_predicate_binary_type key ->
+ Σ ⨾ [] ⊢ eager : arithmetic_unary_type key ->
  arithmetic_unit_validation_spec
  (arithmetic_gcd_entry_proof_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans bound) (trans eager) proof)
- (∥ ∑ source, typing Σ (arithmetic_two_context key) source
-   (arithmetic_gcd_entry_proof_type key bound eager) * (trans source = proof) ∥).
+ (∥ ∑ source, (Σ ⨾ arithmetic_two_context key ⊢ source :
+   arithmetic_gcd_entry_proof_type key bound eager) * (trans source = proof) ∥).
 Proof.
  intros bound_typed eager_typed. unfold arithmetic_gcd_entry_proof_check.
  rewrite <- arithmetic_gcd_entry_proof_type_erasure.

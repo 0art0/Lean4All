@@ -74,7 +74,7 @@ Theorem arithmetic_measure_function_check_correct raw_function :
  arithmetic_measure_function_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans bound) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_measure_worker_signature key bound) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_measure_worker_signature key bound) * (trans f = raw_function) ∥ end.
 Proof.
  unfold arithmetic_measure_function_check. rewrite <- arithmetic_measure_signature_erasure.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -87,7 +87,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_measure_call_arguments_conversion Γ function arguments arguments' :
- wf_local Σ Γ -> typing Σ [] function (arithmetic_measure_worker_signature key bound) ->
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ function : arithmetic_measure_worker_signature key bound ->
  conv_subslet (Σ := Σ) Γ arguments arguments' (arithmetic_measure_worker_context key bound) ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (List.map trans arguments) 0

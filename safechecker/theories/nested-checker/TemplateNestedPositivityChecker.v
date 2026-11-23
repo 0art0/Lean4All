@@ -1686,12 +1686,12 @@ Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConve
 Local Open Scope type_scope.
 Lemma nested_template_constructor_fields_restored ind inst md raw cd
  (translated:trans_minductive_body ind.(inductive_mind) md=Some raw)
- (identity:subst_instance inst (abstract_ind_instance md)=inst) :
+ (identity:(abstract_ind_instance md)@[inst]=inst) :
  template_subst_context (template_inductive_subst ind inst raw) #|md.(ind_params)|
  (TemplateBasicAst.map_context (subst_instance inst)
   (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd).(Ast.Env.cstr_args)) =
- trans_local (subst_instance inst cd.(cstr_args)).
+ trans_local cd.(cstr_args)@[inst].
 Proof.
  unfold template_inductive_subst.
  fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
@@ -1703,7 +1703,7 @@ Proof.
 Qed.
 Theorem nested_template_fields_context_trans ind md cd rawmd inst params names
  (block:trans_minductive_body ind.(inductive_mind) md=Some rawmd)
- (identity:subst_instance inst (abstract_ind_instance md)=inst)
+ (identity:(abstract_ind_instance md)@[inst]=inst)
  (parameter_count:#|params|=context_assumptions md.(ind_params))
  (names_length:#|names|= #|cd.(cstr_args)|) :
  template_fields_context ind inst rawmd
@@ -1791,7 +1791,7 @@ Lemma nested_declared_iota_trans declarations ci p args brs md body cd br k rawm
  (lookup:template_inductive declarations ci.(ci_ind)=Some(rawmd,rawbody))
  (constructor:nth_error body.(ind_ctors) k=Some cd)
  (branch:nth_error brs k=Some br)
- (identity:subst_instance p.(puinst) (abstract_ind_instance md)=p.(puinst))
+ (identity:(abstract_ind_instance md)@[p.(puinst)]=p.(puinst))
  (parameters:#|p.(pparams)|=context_assumptions md.(ind_params))
  (arity:#|args|=(ci.(ci_npar)+context_assumptions cd.(cstr_args))%nat)
  (names:#|br.(bcontext)|= #|cd.(cstr_args)|) :

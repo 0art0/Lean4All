@@ -54,7 +54,7 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
 
 (** Two sorts of one type have the same relevance. *)
 Lemma sort_agree Γ A s s' :
-  typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> relevance_of_sort s = relevance_of_sort s'.
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A : tSort s' -> relevance_of_sort s = relevance_of_sort s'.
 Proof.
   intros left right.
   exact (compare_sort_relevance  _ _ (sort_of_type_compare wfΣ hNorm hInj left right)).
@@ -62,7 +62,7 @@ Qed.
 
 (** The sort of an arity is relevant, so a function into a sort is relevant. *)
 Lemma arity_sort_relevant T : forall Γ s sT, arity_concl T = Some s ->
-  typing Σ Γ T (tSort sT) -> relevance_of_sort sT = Relevant.
+  Σ ⨾ Γ ⊢ T : tSort sT -> relevance_of_sort sT = Relevant.
 Proof.
   induction T; intros Γ s0 sT hc hT; try discriminate hc.
   - rewrite (sort_agree _ _ _ _ hT
@@ -82,9 +82,9 @@ Proof. induction T; cbn; auto. Qed.
 (** The declared relevance of a projection is that of its declared sort. *)
 Lemma projection_sort_relevance {Γ p md id cd pd u pars c}
   (hd : declared_projection Σ p md id cd pd)
-  (hc : typing Σ Γ c (tInd p.(proj_ind) u pars))
+  (hc : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u pars)
   (hlen : #|pars| = md.(ind_npars))
-  (hi : ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params)))) :
+  (hi : ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u])) :
   relevance_of_sort pd.(proj_sort) = pd.(proj_relevance).
 Proof.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
@@ -123,8 +123,8 @@ Theorem relevance_typed_view {cf : checker_flags} {gc : GuardChecker}{pc:Positiv
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (view : template_environment_view Σ declarations)
-  Γ t A (typed : typing Σ Γ t A) :
-  forall s, typing Σ Γ A (tSort s) ->
+  Γ t A (typed : Σ ⨾ Γ ⊢ t : A) :
+  forall s, Σ ⨾ Γ ⊢ A : tSort s ->
   Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
 Proof.
   induction typed;
@@ -292,8 +292,8 @@ Theorem relevance_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCr
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
-  Γ t A (typed : typing Σ Γ t A) :
-  forall s, typing Σ Γ A (tSort s) ->
+  Γ t A (typed : Σ ⨾ Γ ⊢ t : A) :
+  forall s, Σ ⨾ Γ ⊢ A : tSort s ->
   Untyped.template_relevance declarations (trans_local Γ) (trans t) = Some (relevance_of_sort s).
 Proof.
   exact (relevance_typed_view wfΣ hInj hNorm
@@ -307,7 +307,7 @@ Lemma is_proof_typed_view {cf : checker_flags} {gc : GuardChecker}{pc:Positivity
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (view : template_environment_view Σ declarations)
-  Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s)) :
+  Γ t A s (typed : Σ ⨾ Γ ⊢ t : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   Untyped.is_proof declarations (trans_local Γ) (trans t) = Untyped.pure (Some (Sort.is_sprop s)).
 Proof.
   unfold Untyped.is_proof. rewrite (relevance_typed_view wfΣ hInj hNorm view Γ t A typed s sorted).
@@ -318,7 +318,7 @@ Lemma is_proof_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCrite
   {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   {declarations : Ast.Env.global_declarations}
   (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
-  Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s)) :
+  Γ t A s (typed : Σ ⨾ Γ ⊢ t : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   Untyped.is_proof declarations (trans_local Γ) (trans t) = Untyped.pure (Some (Sort.is_sprop s)).
 Proof.
   unfold Untyped.is_proof. rewrite (relevance_typed wfΣ hInj hNorm translated Γ t A typed s sorted).

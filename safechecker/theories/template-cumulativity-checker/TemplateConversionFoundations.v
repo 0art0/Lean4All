@@ -82,15 +82,15 @@ Proof.
 Qed.
 
 Lemma template_subst_instance_mkApps u f args :
-  subst_instance u (Ast.mkApps f args) =
-  Ast.mkApps (subst_instance u f) (map (subst_instance u) args).
+  (Ast.mkApps f args)@[u] =
+  Ast.mkApps f@[u] (map (subst_instance u) args).
 Proof.
   destruct args; [reflexivity|]. destruct f;
     cbn [Ast.mkApps subst_instance Ast.subst_instance_constr]; try reflexivity.
   now rw map_app.
 Qed.
 
-Lemma trans_subst_instance t u : trans (subst_instance u t) = subst_instance u (trans t).
+Lemma trans_subst_instance t u : trans t@[u] = (trans t)@[u].
 Proof.
   induction t in u |- * using term_forall_list_ind;
     cbn [subst_instance PCUICAst.subst_instance_constr trans Ast.subst_instance_constr];
@@ -136,7 +136,7 @@ Lemma trans_local_definition na s b A Γ :
 Proof. reflexivity. Qed.
 
 Lemma trans_decl_subst_instance u d :
-  trans_decl (subst_instance u d) =
+  trans_decl d@[u] =
     TemplateBasicAst.map_decl (subst_instance u) (trans_decl d).
 Proof.
   destruct d as [na [body|] A s];
@@ -146,7 +146,7 @@ Proof.
 Qed.
 
 Lemma trans_local_subst_instance u Γ :
-  trans_local (subst_instance u Γ) =
+  trans_local Γ@[u] =
     TemplateBasicAst.map_context (subst_instance u) (trans_local Γ).
 Proof.
   change (map trans_decl (map (subst_instance u) Γ) =
@@ -316,8 +316,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The direct evaluator's relevance read agrees with the sort of the
     recursive argument's type, for every typed fixpoint application. *)
 Lemma template_fix_relevance_typed {Γ ds idx args T narg body a Targ s} :
-  typing Σ Γ (mkApps (tFix ds idx) args) T -> unfold_fix ds idx = Some (narg, body) ->
-  nth_error args narg = Some a -> typing Σ Γ a.(aa_arg) Targ -> typing Σ Γ Targ (tSort s) ->
+  Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T -> unfold_fix ds idx = Some (narg, body) ->
+  nth_error args narg = Some a -> Σ ⨾ Γ ⊢ a.(aa_arg) : Targ -> Σ ⨾ Γ ⊢ Targ : tSort s ->
   template_fix_relevance (map template_erased_definition ds) idx = Some (relevance_of_sort s).
 Proof.
   intros typed unfolded selected argument sorted.
@@ -401,7 +401,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     fixed by the source node. Reversing its typed conversion chain retypes
     the original subject, so no new annotated subject is constructed. *)
 Lemma template_source_head_typing {Γ t A B} :
-  typing Σ Γ t A -> head_type Σ Γ t B -> typing Σ Γ t B.
+  Σ ⨾ Γ ⊢ t : A -> head_type Σ Γ t B -> Σ ⨾ Γ ⊢ t : B.
 Proof.
   intros typed canonical.
   destruct (typing_head_chain typed) as [C [source chain]].
@@ -420,10 +420,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     codomain sorts compare because both are sorts of the same type. *)
 Lemma product_codomain_cstep {Γ na sA A B Y sB sY r}
     (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
-    (domain : typing Σ Γ A (tSort sA))
-    (c : convSpec0 typing Σ (Γ ,, vass na sA A)  B Y (tSort r))
-    (hB : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-    (hY : typing Σ (Γ ,, vass na sA A) Y (tSort sY)) :
+    (domain : Σ ⨾ Γ ⊢ A : tSort sA)
+    (c : Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ Y : tSort r)
+    (hB : Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+    (hY : Σ ⨾ Γ ,, vass na sA A ⊢ Y : tSort sY) :
   cstep Σ Γ (tProd na sA sB A B) (tProd na sA sY A Y).
 Proof.
   pose proof (c' := conversion_retype wfΣ c hB).
@@ -441,8 +441,8 @@ Qed.
     the lifts, pull the outer lift back out and drop it. *)
 Lemma product_codomain_raise {Γ na sA A X s s'}
     (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
-    (domain : typing Σ Γ A (tSort sA))
-    (hX : typing Σ (Γ ,, vass na sA A) X (tSort s))
+    (domain : Σ ⨾ Γ ⊢ A : tSort sA)
+    (hX : Σ ⨾ Γ ,, vass na sA A ⊢ X : tSort s)
     (w : wf_sort Σ s') (l : leq_sort (global_ext_constraints Σ) s s') :
   Chain Σ Γ (tProd na sA s A X) (tProd na sA s' A (tUp s s' X)).
 Proof.
@@ -472,10 +472,10 @@ Qed.
     a chain, whatever the codomain sorts. *)
 Lemma product_codomain_chain {Γ na sA A}
     (judge : lift_typing typing Σ Γ (j_vass_s na A sA))
-    (domain : typing Σ Γ A (tSort sA)) {B C}
+    (domain : Σ ⨾ Γ ⊢ A : tSort sA) {B C}
     (ch : Chain Σ (Γ ,, vass na sA A) B C) :
-  forall sB sC, typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
-  typing Σ (Γ ,, vass na sA A) C (tSort sC) ->
+  forall sB sC, Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ C : tSort sC ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na sA sC A C).
 Proof.
   induction ch as [X|X Y Z [r c] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH];
@@ -501,11 +501,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_retyping {Γ na sA sB readA readB A B}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (codomain : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (read_domain : typing Σ Γ A (tSort readA))
-  (read_codomain : typing Σ (Γ ,, vass na sA A) B (tSort readB)) :
-  typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product readA readB)).
+  (domain : Σ ⨾ Γ ⊢ A : tSort sA) (relevance : isSortRel sA na.(binder_relevance))
+  (codomain : Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+  (read_domain : Σ ⨾ Γ ⊢ A : tSort readA)
+  (read_codomain : Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort readB) :
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort (Sort.sort_of_product readA readB).
 Proof.
   assert (judge : lift_typing typing Σ Γ (j_vass_s na A sA)).
   { split; [exact tt|]. exists sA. split; [exact domain|now split]. }
@@ -522,12 +522,12 @@ Proof.
 Qed.
 
 Lemma template_lambda_retyping {Γ na sA sB sC A B C body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (cached : typing Σ (Γ ,, vass na sA A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vass na sA A) body B)
-  (inferred : typing Σ (Γ ,, vass na sA A) C (tSort sC))
-  (inferred_body : typing Σ (Γ ,, vass na sA A) body C) :
-  typing Σ Γ (tLambda na sA sB A B body) (tProd na sA sC A C).
+  (domain : Σ ⨾ Γ ⊢ A : tSort sA) (relevance : isSortRel sA na.(binder_relevance))
+  (cached : Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+  (typed_body : Σ ⨾ Γ ,, vass na sA A ⊢ body : B)
+  (inferred : Σ ⨾ Γ ,, vass na sA A ⊢ C : tSort sC)
+  (inferred_body : Σ ⨾ Γ ,, vass na sA A ⊢ body : C) :
+  Σ ⨾ Γ ⊢ tLambda na sA sB A B body : tProd na sA sC A C.
 Proof.
   assert (judge : lift_typing typing Σ Γ (j_vass_s na A sA)).
   { split; [exact tt|]. exists sA. split; [exact domain|now split]. }
@@ -538,13 +538,13 @@ Proof.
 Qed.
 
 Lemma template_let_retyping {Γ na sA sB sC A B C a body}
-  (domain : typing Σ Γ A (tSort sA)) (relevance : isSortRel sA na.(binder_relevance))
-  (value : typing Σ Γ a A)
-  (cached : typing Σ (Γ ,, vdef na sA a A) B (tSort sB))
-  (typed_body : typing Σ (Γ ,, vdef na sA a A) body B)
-  (inferred : typing Σ (Γ ,, vdef na sA a A) C (tSort sC))
-  (inferred_body : typing Σ (Γ ,, vdef na sA a A) body C) :
-  typing Σ Γ (tLetIn na sA a A body B) (subst0 [a] C).
+  (domain : Σ ⨾ Γ ⊢ A : tSort sA) (relevance : isSortRel sA na.(binder_relevance))
+  (value : Σ ⨾ Γ ⊢ a : A)
+  (cached : Σ ⨾ Γ ,, vdef na sA a A ⊢ B : tSort sB)
+  (typed_body : Σ ⨾ Γ ,, vdef na sA a A ⊢ body : B)
+  (inferred : Σ ⨾ Γ ,, vdef na sA a A ⊢ C : tSort sC)
+  (inferred_body : Σ ⨾ Γ ,, vdef na sA a A ⊢ body : C) :
+  Σ ⨾ Γ ⊢ tLetIn na sA a A body B : subst0 [a] C.
 Proof.
   assert (judge : lift_typing typing Σ Γ
     (Judge (Some a) A (Some sA) (Some na.(binder_relevance)))).
@@ -570,10 +570,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     the cache comparisons; typing uniqueness transfers the resulting type. *)
 Lemma template_application_retyping
   {Γ na na' sA sA' sB sB' A A' B B' f a}
-  (old_head : typing Σ Γ f (tProd na sA sB A B))
-  (argument : typing Σ Γ a A)
-  (new_head : typing Σ Γ f (tProd na' sA' sB' A' B')) :
-  typing Σ Γ (tApp na sA sB A B f a) (subst0 [a] B').
+  (old_head : Σ ⨾ Γ ⊢ f : tProd na sA sB A B)
+  (argument : Σ ⨾ Γ ⊢ a : A)
+  (new_head : Σ ⨾ Γ ⊢ f : tProd na' sA' sB' A' B') :
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : subst0 [a] B'.
 Proof.
   pose proof (agreed := reconstructed_application_conversion wfΣ hInj hNorm
     (conv_Refl typing Σ Γ  f _ old_head)
@@ -589,7 +589,7 @@ End Applications.
 Section ReaderBounds.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Lemma template_typed_rel_lookup {Γ i A} (typed : typing Σ Γ (tRel i) A) :
+Lemma template_typed_rel_lookup {Γ i A} (typed : Σ ⨾ Γ ⊢ tRel i : A) :
   {d : context_decl & nth_error Γ i = Some d}.
 Proof.
   destruct (typing_head_chain typed) as [C [head chain]].
@@ -603,14 +603,14 @@ End ReaderBounds.
 (** A head whose type is read without recursion has it read exactly. *)
 Definition template_immediate_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   declarations Γ t : Type :=
-  {C : term & (typing Σ Γ t C) *
+  {C : term & (Σ ⨾ Γ ⊢ t : C) *
     (template_immediate_type declarations (trans_local Γ) (trans t) = Some (trans C))}.
 
 Section StableReaders.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Theorem template_rel_immediate_complete declarations {Γ i A}
-  (typed : typing Σ Γ (tRel i) A) :
+  (typed : Σ ⨾ Γ ⊢ tRel i : A) :
   template_immediate_complete Σ declarations Γ (tRel i).
 Proof.
   destruct (template_typed_rel_lookup typed) as [d selected].
@@ -622,7 +622,7 @@ Proof.
 Qed.
 
 Theorem template_sort_immediate_complete declarations {Γ s A}
-  (typed : typing Σ Γ (tSort s) A) :
+  (typed : Σ ⨾ Γ ⊢ tSort s : A) :
   template_immediate_complete Σ declarations Γ (tSort s).
 Proof.
   exists (tSort (Sort.super s)). split; [|reflexivity].
@@ -630,7 +630,7 @@ Proof.
 Qed.
 
 Theorem template_fix_immediate_complete declarations {Γ ds idx A}
-  (typed : typing Σ Γ (tFix ds idx) A) :
+  (typed : Σ ⨾ Γ ⊢ tFix ds idx : A) :
   template_immediate_complete Σ declarations Γ (tFix ds idx).
 Proof.
   destruct (inversion_tFix typed) as [d [context [guard [selected rest]]]].
@@ -639,7 +639,7 @@ Proof.
 Qed.
 
 Theorem template_cofix_immediate_complete declarations {Γ ds idx A}
-  (typed : typing Σ Γ (tCoFix ds idx) A) :
+  (typed : Σ ⨾ Γ ⊢ tCoFix ds idx : A) :
   template_immediate_complete Σ declarations Γ (tCoFix ds idx).
 Proof.
   destruct (inversion_tCoFix typed) as [d [context [guard [selected rest]]]].
@@ -881,7 +881,7 @@ Proof.
 Qed.
 
 Theorem template_constant_immediate_complete {Γ kn inst A}
-  (typed : typing Σ Γ (tConst kn inst) A) :
+  (typed : Σ ⨾ Γ ⊢ tConst kn inst : A) :
   template_immediate_complete Σ declarations Γ (tConst kn inst).
 Proof.
   destruct (typing_head_chain typed) as [C [head chain]]. depelim head.
@@ -946,7 +946,7 @@ Qed.
 Lemma template_immediate_bare_inductive Γ ind inst md id :
   declared_inductive Σ ind md id ->
   template_immediate_type declarations (trans_local Γ) (Ast.tInd ind inst) =
-    Some (trans (subst_instance inst id.(ind_type))).
+    Some (trans id.(ind_type)@[inst]).
 Proof.
   intro declared. destruct (template_declared_inductive declared) as [rmd [rid [[block body] lookup]]].
   rw /template_immediate_type /= lookup /=.
@@ -1026,8 +1026,8 @@ Proof.
 Qed.
 
 Lemma template_name_block_instance kn count k u inst t :
-  subst_instance inst (name_inductive_block kn count k u t) =
-    name_inductive_block kn count k (subst_instance inst u) (subst_instance inst t).
+  (name_inductive_block kn count k u t)@[inst] =
+    name_inductive_block kn count k u@[inst] t@[inst].
 Proof.
   induction t in k |- * using TemplateSyntaxEquality.term_forall_list_rect;
     cbn [subst_instance Ast.subst_instance_constr name_inductive_block];
@@ -1077,7 +1077,7 @@ Qed.
 
 Lemma template_name_block_context_instance kn count base u inst ctx :
   TemplateBasicAst.map_context (subst_instance inst) (name_block_context kn count base u ctx) =
-  name_block_context kn count base (subst_instance inst u)
+  name_block_context kn count base u@[inst]
     (TemplateBasicAst.map_context (subst_instance inst) ctx).
 Proof.
   unfold name_block_context, TemplateBasicAst.map_context.
@@ -1096,7 +1096,7 @@ Theorem template_constructor_fields_restored {cf : checker_flags} {Σ : global_e
     (TemplateBasicAst.map_context (subst_instance inst)
       (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
         (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd).(Ast.Env.cstr_args)) =
-  trans_local (subst_instance inst cd.(cstr_args)).
+  trans_local cd.(cstr_args)@[inst].
 Proof.
   unfold template_inductive_subst.
   fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
@@ -1116,7 +1116,7 @@ Theorem template_constructor_type_restored {cf : checker_flags} {Σ : global_env
   TemplateConversion.template_constructor_type ind inst raw
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) =
-    trans (subst_instance inst cd.(cstr_type)).
+    trans cd.(cstr_type)@[inst].
 Proof.
   unfold TemplateConversion.template_constructor_type, template_inductive_subst.
   change (Ast.subst (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)) 0
@@ -1139,7 +1139,7 @@ Theorem template_immediate_constructor_type Γ ind k inst md id cd :
   declared_constructor Σ (ind,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) inst ->
   template_immediate_type declarations (trans_local Γ) (Ast.tConstruct ind k inst) =
-    Some (trans (subst_instance inst cd.(cstr_type))).
+    Some (trans cd.(cstr_type)@[inst]).
 Proof.
   intros declared consistent.
   destruct (template_declared_constructor wfΣ translated declared) as [raw [block lookup]].
@@ -1205,7 +1205,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** Projection typing forces agreement of the two universe instances. This
     check is not needed in the raw projection evaluator. *)
 Lemma template_projection_instance_agreement {Γ p u pars s args inst T}
-  (typed : typing Σ Γ (tProj p u pars s (tConstruct p.(proj_ind) 0 inst args)) T) :
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s (tConstruct p.(proj_ind) 0 inst args) : T) :
   normal_form_eqb Σ (normal_instance u) (normal_instance inst) = true.
 Proof.
   destruct (annotated_projection_inversion typed)
@@ -1308,7 +1308,7 @@ Theorem template_indices_context_trans kn md id rawmd rawid inst params
   (block : trans_minductive_body kn md = Some rawmd)
   (body : trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
     (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
-  (arguments : ctx_inst (typing Σ) Γ params (List.rev (subst_instance inst md.(ind_params)))) :
+  (arguments : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[inst])) :
   template_indices_context inst rawmd rawid (map trans params) =
     Some (trans_local (inst_case_context params inst (expand_lets_ctx md.(ind_params) id.(ind_indices)))).
 Proof.
@@ -1327,7 +1327,7 @@ Qed.
 Theorem template_fields_context_trans ind md cd rawmd inst params names
   (block : trans_minductive_body ind.(inductive_mind) md = Some rawmd)
   (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
-  (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance inst md.(ind_params))))
+  (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[inst]))
   (names_length : #|names| = #|cd.(cstr_args)|) :
   template_fields_context ind inst rawmd
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
@@ -1354,7 +1354,7 @@ Qed.
 Corollary template_fields_context_branch ind md cd rawmd p br
   (block : trans_minductive_body ind.(inductive_mind) md = Some rawmd)
   (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]))
   (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd)) :
   template_fields_context ind p.(puinst) rawmd
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
@@ -1464,7 +1464,7 @@ Lemma template_case_parameters {Γ ci p ps md id indices}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p)) :
-  ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))).
+  ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]).
 Proof.
   destruct side.
   assert (size : context_assumptions (List.rev (subst_instance p.(puinst) md.(ind_params))) = #|p.(pparams)|).
@@ -1527,7 +1527,7 @@ Qed.
     kernel's annotated case result itself. *)
 Theorem template_case_motive_application {Γ ci p c indices ps md id rawmd rawid}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (scrutinee : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))
+  (scrutinee : Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))
   (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p))
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
@@ -1548,8 +1548,8 @@ Qed.
 
 Theorem template_case_motive_sound {Γ ci p c indices ps md id rawmd rawid}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (returned : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort ps))
-  (scrutinee : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)))
+  (returned : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort ps)
+  (scrutinee : Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))
   (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p))
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
@@ -1557,7 +1557,7 @@ Theorem template_case_motive_sound {Γ ci p c indices ps md id rawmd rawid}
     (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
   {C : term &
     (template_motive_application ci rawmd rawid (template_erased_predicate p) (map trans indices) (trans c) = Some (trans C)) *
-    convSpec0 typing Σ Γ  (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c) C (tSort ps)}.
+    (Σ ⨾ Γ ⊢ case_type (case_predicate_context ci.(ci_ind) md id p) p indices c ≡ C : tSort ps)}.
 Proof.
   exists (case_type (case_predicate_context ci.(ci_ind) md id p) p indices c). split.
   - exact (template_case_motive_application declared scrutinee side block body).
@@ -1574,7 +1574,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The reader instantiates the motive at the indices the match stores, so a
     typed match is read in one step with no recursive premise. *)
 Theorem template_case_immediate_complete {Γ ci p c brs T}
-  (typed : typing Σ Γ (tCase ci p c brs) T) :
+  (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) :
   template_immediate_complete Σ declarations Γ (tCase ci p c brs).
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
@@ -1633,7 +1633,7 @@ Qed.
 (** Well-typed iota redexes always pass the constraint-aware instance test. *)
 Lemma template_iota_instance_agreement {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
   (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) {Γ ci p brs k inst args T}
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T) :
+  (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : T) :
   template_masked_compare (template_universes Σ) ci.(ci_ind) inst p.(puinst) = Some true.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
@@ -1650,15 +1650,15 @@ Lemma template_constructor_indices_trans {cf : checker_flags} {gc : GuardChecker
   ind inst md raw cd params
   (translated : trans_minductive_body ind.(inductive_mind) md = Some raw)
   (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
-  (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance inst md.(ind_params)))) :
+  (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[inst])) :
   let rawcd := trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
     (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd in
   let n := #|cd.(cstr_args)| in
   map (fun t => Ast.subst (map trans (ctx_inst_sub parameters)) n
     (Ast.subst (template_inductive_subst ind inst raw) (#|raw.(Ast.Env.ind_params)| + n)
-      (subst_instance inst t))) rawcd.(Ast.Env.cstr_indices) =
+      t@[inst])) rawcd.(Ast.Env.cstr_indices) =
   map trans (map (subst (List.rev params) n)
-    (map (expand_lets_k (subst_instance inst md.(ind_params)) n)
+    (map (expand_lets_k md.(ind_params)@[inst] n)
       (map (subst_instance inst) cd.(cstr_indices)))).
 Proof.
   intros rawcd n.
@@ -1695,14 +1695,14 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Theorem template_branch_application_trans ci md cd rawmd rawid p br k ptm
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
   (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]))
   (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
   (motive : template_motive ci rawmd rawid (template_erased_predicate p) = Some (trans ptm)) :
   let n := #|cd.(cstr_args)| in
   let capp := tConstruct ci.(ci_ind) k p.(puinst)
     (map (lift0 n) p.(pparams) ++ to_extended_list cd.(cstr_args)) in
   let indices := map (subst (List.rev p.(pparams)) n)
-    (map (expand_lets_k (subst_instance p.(puinst) md.(ind_params)) n)
+    (map (expand_lets_k md.(ind_params)@[p.(puinst)] n)
       (map (subst_instance p.(puinst)) cd.(cstr_indices))) in
   template_branch_application ci rawmd rawid (template_erased_predicate p)
     (trans_constructor_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
@@ -1766,7 +1766,7 @@ Local Open Scope type_scope.
     about a call returning [None]. *)
 Definition template_verdict {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   Γ A t u (answer : bool) : Prop :=
-  answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥.
+  answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 
 Lemma template_trans_eta na sa sb A B t :
   trans (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)) =
@@ -1786,9 +1786,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     [tProd na Type5 Type1 Type4 (tUp Type0 Type1 nat)] are convertible at
     [Type5], while [nat] and [tUp Type0 Type1 nat] are not convertible. *)
 Theorem template_products_conversion_parts {Γ na na' sa sa' sb sb' A A' B B' T U}
-  (left : typing Σ Γ (tProd na sa sb A B) T)
-  (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
-  ∥ convSpec0 typing Σ Γ  (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥ ->
+  (left : Σ ⨾ Γ ⊢ tProd na sa sb A B : T)
+  (right : Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : U) :
+  ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B ≡ tProd na' sa' sb' A' B' : T ∥ ->
   eq_binder_annot na na' /\
     ∥ PCUICConversionChain.Chain Σ Γ A A' ∥ /\
     ∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sa A) B B' ∥.
@@ -1804,12 +1804,12 @@ Proof.
 Qed.
 
 Theorem template_products_conversion_of_parts {Γ na na' sa sa' sb sb' A A' B B' T U}
-  (left : typing Σ Γ (tProd na sa sb A B) T)
-  (right : typing Σ Γ (tProd na' sa' sb' A' B') U) :
+  (left : Σ ⨾ Γ ⊢ tProd na sa sb A B : T)
+  (right : Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : U) :
   eq_binder_annot na na' /\
-    ∥ convSpec0 typing Σ Γ  A A' (tSort sa) ∥ /\
-    ∥ convSpec0 typing Σ (Γ ,, vass na sa A)  B B' (tSort sb) ∥ ->
-  ∥ convSpec0 typing Σ Γ  (tProd na sa sb A B) (tProd na' sa' sb' A' B') T ∥.
+    ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sa ∥ /\
+    ∥ Σ ⨾ Γ ,, vass na sa A ⊢ B ≡ B' : tSort sb ∥ ->
+  ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B ≡ tProd na' sa' sb' A' B' : T ∥.
 Proof.
   pose proof (inv_left := inversion_tProd left).
   pose proof (inv_right := inversion_tProd right).

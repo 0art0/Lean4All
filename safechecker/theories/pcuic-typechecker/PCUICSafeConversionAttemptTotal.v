@@ -319,7 +319,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Opaque Acc_intro_generator.
 (** A product is as relevant as its codomain. *)
 Lemma product_codomain_relevance {Γ na sa sb A B S}
-    (typed : ∥ typing Σ Γ (tProd na sa sb A B) (tSort S) ∥) :
+    (typed : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort S ∥) :
   relevance_of_sort S = relevance_of_sort sb.
 Proof.
  destruct wfΣ as [w], hInj as [inj], hNorm as [norm], typed as [typed].
@@ -670,8 +670,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
-Lemma projection_pair_steps Δ t u A s (typed : ∥ typing Σ Δ u A ∥)
- (sorted : ∥ typing Σ Δ A (tSort s) ∥) (nonproof : Sort.is_sprop s = false)
+Lemma projection_pair_steps Δ t u A s (typed : ∥ Σ ⨾ Δ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Δ ⊢ A : tSort s ∥) (nonproof : Sort.is_sprop s = false)
  (pair : match t,u with tProj _ _ _ _ (tConstruct _ _ _ _), tProj _ _ _ _ (tConstruct _ _ _ _) => true | _,_ => false end = true) :
  guarded_head_step_using wfΣ hInj hHeads hNorm hComparison empty_guards Δ u A typed <> None.
 Proof.

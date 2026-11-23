@@ -78,7 +78,7 @@ Proof.
   (untyped_frontend_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u computed)
   left right related).
 Qed.
-Lemma recursive_operand_relevant Γ t A (typed:typing Σ Γ t A) :
+Lemma recursive_operand_relevant Γ t A (typed:Σ ⨾ Γ ⊢ t : A) :
  Untyped.template_relevance declarations (trans_local Γ) (trans t)=Some Relevant ->
  is_relevant typing Σ Γ A.
 Proof.

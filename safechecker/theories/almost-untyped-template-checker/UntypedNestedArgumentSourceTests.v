@@ -27,7 +27,7 @@ Proof.
  refine (tt, (Sort.super s; (type_Sort _ _ _ local valid, box (conj eq_refl _)))).
  apply relevance_super.
 Qed.
-Lemma callback_typed Γ (local : wf_local Σ Γ) : typing Σ Γ callback (P.tSort callback_sort).
+Lemma callback_typed Γ (local : wf_local Σ Γ) : Σ ⨾ Γ ⊢ callback : P.tSort callback_sort.
 Proof.
  apply type_Prod.
  - exact (sort_judgment Γ Sort.type0 local (wf_sort_type0 Σ)).
@@ -35,14 +35,14 @@ Proof.
    apply localenv_cons_abs; [exact local|].
    exact (sort_judgment Γ Sort.type0 local (wf_sort_type0 Σ)).
 Qed.
-Lemma fbody_typed Γ (local : wf_local Σ Γ) : typing Σ Γ fbody ftype.
+Lemma fbody_typed Γ (local : wf_local Σ Γ) : Σ ⨾ Γ ⊢ fbody : ftype.
 Proof.
  pose proof (sort_judgment Γ s1 local (wf_sort_super (wf_sort_type0 Σ))) as domain.
  pose proof (localenv_cons_abs local domain) as extended.
  apply type_Lambda; [exact domain| |]; apply type_Sort;
  first [exact extended|apply wf_sort_type0|apply wf_sort_super; apply wf_sort_type0].
 Qed.
-Lemma hbody_typed Γ (local : wf_local Σ Γ) : typing Σ Γ hbody htype.
+Lemma hbody_typed Γ (local : wf_local Σ Γ) : Σ ⨾ Γ ⊢ hbody : htype.
 Proof.
  assert (domain : lift_typing typing Σ Γ (j_vass_s N.na callback callback_sort)).
  { split; [exact tt|]. exists callback_sort. split; [exact (callback_typed Γ local)|].

@@ -114,9 +114,9 @@ Lemma trans_lift_core H : trans (lift_core H) = trans H.
 Proof. destruct H; reflexivity. Qed.
 
 (** The weak head normal form the algorithm computes, without its lifts. *)
-Lemma template_join_head Γ X s (typed : typing Σ Γ X (tSort s)) :
+Lemma template_join_head Γ X s (typed : Σ ⨾ Γ ⊢ X : tSort s) :
  ∑ H sH, (run (split_local (request_whnf (trans_local Γ) (trans X))) ↦ Some (trans H)) ×
-   typing Σ Γ H (tSort sH) × C.whnf Σ Γ H × not_up H × Chain Σ Γ X H.
+   Σ ⨾ Γ ⊢ H : tSort sH × C.whnf Σ Γ H × not_up H × Chain Σ Γ X H.
 Proof.
  destruct (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison environment head_rule Γ X s typed)
    as [H0 [[conv0 wh0] graph0]].
@@ -134,8 +134,8 @@ Proof.
 Qed.
 
 (** Two chained types convert at the algorithm's type comparison. *)
-Lemma template_join_types_conv Γ D E sD sE (hD : typing Σ Γ D (tSort sD))
-  (hE : typing Σ Γ E (tSort sE)) : Chain Σ Γ D E ->
+Lemma template_join_types_conv Γ D E sD sE (hD : Σ ⨾ Γ ⊢ D : tSort sD)
+  (hE : Σ ⨾ Γ ⊢ E : tSort sE) : Chain Σ Γ D E ->
  template_types_conv run (trans_local Γ) (trans D) (trans E) ↦ Some true.
 Proof.
  intros ch.
@@ -176,12 +176,12 @@ Ltac join_start runX runY :=
 Definition join_goal (n : normal_form) : Prop :=
  forall Γ Δ X Y A sX sY sA,
   normal_ctx_move Σ Δ Γ ->
-  typing Σ Γ X (tSort sX) -> typing Σ Γ Y (tSort sY) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ Y : tSort sY -> Σ ⨾ Γ ⊢ A : tSort sA ->
   C.deep_type Σ Δ A n sA ->
   Raise Σ Γ X A -> Raise Σ Γ Y A ->
   exists P, graph (template_join_step run) (join_types (trans_local Γ) (trans X) (trans Y))
      (Some (Some (trans P))) /\
-   ∥ ∑ sP, typing Σ Γ P (tSort sP) × Raise Σ Γ X P × Raise Σ Γ Y P × Raise Σ Γ P A ∥.
+   ∥ ∑ sP, Σ ⨾ Γ ⊢ P : tSort sP × Raise Σ Γ X P × Raise Σ Γ Y P × Raise Σ Γ P A ∥.
 
 Lemma template_join_step_complete n :
  (forall r sa sb nA nB, n = nfProd r sa sb nA nB -> join_goal nB) -> join_goal n.
@@ -295,8 +295,8 @@ Context (cumul_compare_total : forall Γ D E sD sE,
 Section CumulComplete.
 Import PCUICConversionBoundary PCUICConversionChain PCUICChainCollapse PCUICArityRaise PCUICRaiseJoin PCUICErasureNormalDeterminism PCUICNormalStructuralComplete PartialFixpoint TemplateConversionCumul.
 
-Lemma cumul_types_conv Γ D E sD sE (hD : typing Σ Γ D (tSort sD))
-  (hE : typing Σ Γ E (tSort sE)) : Chain Σ Γ D E ->
+Lemma cumul_types_conv Γ D E sD sE (hD : Σ ⨾ Γ ⊢ D : tSort sD)
+  (hE : Σ ⨾ Γ ⊢ E : tSort sE) : Chain Σ Γ D E ->
  template_types_conv cumul_run (trans_local Γ) (trans D) (trans E) ↦ Some true.
 Proof.
  intros ch. destruct (cumul_compare_total Γ D E sD sE hD hE) as [answer [computed agrees]].
@@ -345,7 +345,7 @@ Ltac conv_start runX runA :=
 Definition conv_goal (n : normal_form) : Prop :=
  forall Γ Δ X A T sX sA sT,
   normal_ctx_move Σ Δ Γ ->
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> typing Σ Γ T (tSort sT) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA -> Σ ⨾ Γ ⊢ T : tSort sT ->
   C.deep_type Σ Δ T n sT -> Chain Σ Γ A T -> Raise Σ Γ X A ->
   exists plan, graph (template_cumul_policy_step universes cumul_run cumul_probe)
     (cumul_types (trans_local Γ) (trans X) (trans A)) (Some (Some plan)) /\
@@ -446,8 +446,8 @@ Proof.
  injection e as <- <- <- <- <-. assumption.
 Qed.
 
-Lemma cumul_types_total Γ D E sD sE (hD : typing Σ Γ D (tSort sD))
-  (hE : typing Σ Γ E (tSort sE)) :
+Lemma cumul_types_total Γ D E sD sE (hD : Σ ⨾ Γ ⊢ D : tSort sD)
+  (hE : Σ ⨾ Γ ⊢ E : tSort sE) :
  exists answer, template_types_conv cumul_run (trans_local Γ) (trans D) (trans E) ↦ Some answer /\
    (answer = true -> ∥ Chain Σ Γ D E ∥).
 Proof.
@@ -472,7 +472,7 @@ Qed.
 Definition conv_total_goal (n : normal_form) : Prop :=
  forall Γ Δ X A T sX sA sT,
   normal_ctx_move Σ Δ Γ ->
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> typing Σ Γ T (tSort sT) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA -> Σ ⨾ Γ ⊢ T : tSort sT ->
   C.deep_type Σ Δ T n sT -> Chain Σ Γ A T ->
   exists r, graph (template_cumul_policy_step universes cumul_run cumul_probe)
     (cumul_types (trans_local Γ) (trans X) (trans A)) (Some r).
@@ -562,7 +562,7 @@ End CumulComplete.
 
 (** The Cumul comparison accepts every raise. *)
 Theorem template_cumul_certified_complete Γ X A sX sA :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA -> PCUICArityRaise.Raise Σ Γ X A ->
   exists plan, TemplateConversionCumul.template_cumul_policy_with universes cumul_run cumul_probe (trans_local Γ) (trans X) (trans A)
     ↦ Some (Some plan).
 Proof.
@@ -576,7 +576,7 @@ Proof.
 Qed.
 
 Theorem template_cumul_certified_total Γ X A sX sA :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA ->
   exists r, TemplateConversionCumul.template_cumul_policy_with universes cumul_run cumul_probe (trans_local Γ) (trans X) (trans A)
     ↦ Some r.
 Proof.
@@ -593,7 +593,7 @@ End CertifiedCumul.
 
 (** The retained reference instance of the certified cumulative walker. *)
 Lemma template_reference_types_total Γ D E sD sE
- (hD : typing Σ Γ D (tSort sD)) (hE : typing Σ Γ E (tSort sE)) :
+ (hD : Σ ⨾ Γ ⊢ D : tSort sD) (hE : Σ ⨾ Γ ⊢ E : tSort sE) :
  exists answer, template_types_conv run (trans_local Γ) (trans D) (trans E) ↦ Some answer /\
    (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ D E ∥).
 Proof.
@@ -607,7 +607,7 @@ Proof.
 Qed.
 
 Theorem template_backend_conv_complete Γ X A sX sA :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA -> PCUICArityRaise.Raise Σ Γ X A ->
   exists plan, TemplateConversionCumul.template_cumul_with universes run (trans_local Γ) (trans X) (trans A)
     ↦ Some (Some plan).
 Proof.
@@ -615,7 +615,7 @@ Proof.
 Qed.
 
 Theorem template_backend_conv_total Γ X A sX sA :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA ->
   exists r, TemplateConversionCumul.template_cumul_with universes run (trans_local Γ) (trans X) (trans A)
     ↦ Some r.
 Proof.
@@ -632,11 +632,11 @@ Section Homogeneous.
 Import PCUICConversionChain PCUICArityRaise PCUICChainCollapse.
 
 Theorem infer_template_conversion_backend_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
  infer_template_conversion_with run (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  destruct left as [left], right as [right], sorted as [sorted].
  destruct (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison environment head_rule leaves t Γ A left)
@@ -715,7 +715,7 @@ Proof.
 Qed.
 
 (** The inferred sort of a type has the family of its assigned sort. *)
-Lemma template_type_sort_head {Γ X a} (hX : typing Σ Γ X (tSort a)) :
+Lemma template_type_sort_head {Γ X a} (hX : Σ ⨾ Γ ⊢ X : tSort a) :
  ∑ SX h, graph body (split_local (request_infer (trans_local Γ) (trans X))) (Some (trans SX)) ×
    (run (split_local (request_whnf (trans_local Γ) (trans SX))) ↦ Some (T.tSort h)) ×
    sort_family_of h = sort_family_of a.
@@ -735,7 +735,7 @@ Proof.
 Qed.
 
 Theorem infer_template_conversion_backend_types {Γ X Y a b}
- (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort a) (hY : Σ ⨾ Γ ⊢ Y : tSort b) :
  exists answer,
  infer_template_conversion_with run (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
  (answer = true <-> ∥ Chain Σ Γ X Y ∥).
@@ -784,9 +784,9 @@ End Types.
 Lemma partial_value_unique {X} (u : partial X) x y : u ↦ x -> u ↦ y -> x = y.
 Proof. intros [d ex] [_ ey]. now rewrite -(ex d) -(ey d). Qed.
 
-Lemma template_backend_conv_head Γ A s (typed : typing Σ Γ A (tSort s)) :
+Lemma template_backend_conv_head Γ A s (typed : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, run (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof.
  destruct (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison environment head_rule Γ A s typed)
    as [H [[conv _] graphed]].
@@ -794,8 +794,8 @@ Proof.
  apply sq. split; [exact (conv_typing wfΣ _  _ _ _ conv).2|exact conv].
 Qed.
 
-Lemma template_backend_conv_conv Γ B A sB sA (hB : typing Σ Γ B (tSort sB))
-  (hA : typing Σ Γ A (tSort sA)) :
+Lemma template_backend_conv_conv Γ B A sB sA (hB : Σ ⨾ Γ ⊢ B : tSort sB)
+  (hA : Σ ⨾ Γ ⊢ A : tSort sA) :
   TemplateConversionCumul.template_cumul_conv run (trans_local Γ) (trans B) (trans A) ↦ Some true ->
   ∥ PCUICConversionChain.Chain Σ Γ B A ∥.
 Proof.
@@ -812,7 +812,7 @@ Proof.
 Qed.
 
 Theorem template_backend_conv_sound {Γ B A sB sA plan} :
-  typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ B : tSort sB -> Σ ⨾ Γ ⊢ A : tSort sA ->
   TemplateConversionCumul.template_cumul_with universes run (trans_local Γ) (trans B) (trans A)
     ↦ Some (Some plan) ->
   TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
@@ -839,11 +839,11 @@ Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPar
   (model := TemplateConversionSplitTypes.TemplateConversionTwoContextsLocalModel.template_split_local_model declarations universes) (TemplateConversionFoundations.TemplateConversionEnvironment.template_universes_quot_complete Σ declarations translated).
 
 Theorem infer_template_conversion_split_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
  infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule
    (template_split_completed_leaves wfΣ translated)
@@ -852,15 +852,15 @@ Proof.
 Qed.
 
 Corollary infer_template_conversion_split_defined {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  defined (infer_template_conversion_split declarations universes (trans_local Γ) (trans t) (trans u)).
 Proof.
  destruct (infer_template_conversion_split_total left right sorted) as [answer [[terminates result] agrees]].
  exact terminates.
 Qed.
 Theorem infer_template_conversion_split_types {Γ X Y a b}
- (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort a) (hY : Σ ⨾ Γ ⊢ Y : tSort b) :
  exists answer,
  infer_template_conversion_split declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
  (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
@@ -872,7 +872,7 @@ Proof.
 Qed.
 
 Theorem template_split_conv_complete {Γ X A sX sA}
- (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) (r : PCUICArityRaise.Raise Σ Γ X A) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort sX) (hA : Σ ⨾ Γ ⊢ A : tSort sA) (r : PCUICArityRaise.Raise Σ Γ X A) :
  exists plan, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
 Proof.
@@ -881,7 +881,7 @@ Proof.
 Qed.
 
 Theorem template_split_conv_total {Γ X A sX sA}
- (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort sX) (hA : Σ ⨾ Γ ⊢ A : tSort sA) :
  exists r, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some r.
 Proof.
@@ -890,7 +890,7 @@ Proof.
 Qed.
 
 Theorem template_split_conv_sound {Γ B A sB sA plan}
- (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
+ (hB : Σ ⨾ Γ ⊢ B : tSort sB) (hA : Σ ⨾ Γ ⊢ A : tSort sA)
  (run : TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
  TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.

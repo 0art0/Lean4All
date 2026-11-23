@@ -72,10 +72,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
 Lemma shift_left_equation_typing multiplication function successor :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
- typing Σ (arithmetic_two_context key) (arithmetic_source_left key function successor) (literal_nat_type key) *
- typing Σ (arithmetic_two_context key) (shift_left_source_right key multiplication function successor) (literal_nat_type key).
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_source_left key function successor : literal_nat_type key) *
+ (Σ ⨾ arithmetic_two_context key ⊢ shift_left_source_right key multiplication function successor : literal_nat_type key).
 Proof.
  intros multiplication_typed function_typed.
  pose proof (arithmetic_two_context_wf view found) as local.
@@ -93,13 +93,13 @@ Proof.
 Qed.
 
 Lemma shift_left_equation_sound multiplication function successor :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  shift_left_equation_check declarations (template_universes Σ) (mkInd key 0)
    (trans multiplication) (trans function) successor ↦ Some true ->
- ∥ convSpec0 typing Σ (arithmetic_two_context key)
-   (arithmetic_source_left key function successor)
-   (shift_left_source_right key multiplication function successor) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ arithmetic_two_context key ⊢
+   arithmetic_source_left key function successor ≡
+   shift_left_source_right key multiplication function successor : literal_nat_type key ∥.
 Proof.
  intros multiplication_typed function_typed observed.
  destruct (shift_left_equation_typing multiplication function successor multiplication_typed function_typed) as [left right].
@@ -121,8 +121,8 @@ Proof.
 Qed.
 
 Lemma shift_left_equations_sound multiplication function :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  shift_left_equations_check declarations (template_universes Σ) (mkInd key 0)
    (trans multiplication) (trans function) ↦ Some tt ->
  ∥ arithmetic_open_shift_left_equations (Σ := Σ) (key := key) multiplication function ∥.
@@ -138,8 +138,8 @@ Proof.
               arithmetic_open_shift_left_successor := step |}).
 Qed.
 Lemma shift_left_equation_total multiplication function successor :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  exists answer, shift_left_equation_check declarations (template_universes Σ) (mkInd key 0)
   (trans multiplication) (trans function) successor ↦ Some answer.
 Proof.
@@ -156,8 +156,8 @@ Proof.
 Qed.
 
 Lemma shift_left_equations_total multiplication function :
- typing Σ [] multiplication (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  exists result, shift_left_equations_check declarations (template_universes Σ) (mkInd key 0)
   (trans multiplication) (trans function) ↦ result.
 Proof.
@@ -179,11 +179,11 @@ Theorem arithmetic_shift_left_validation_sound raw_addition raw_multiplication r
  arithmetic_validate_shift_left declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) raw_addition raw_multiplication raw_function ↦ Some tt ->
  ∥ ∑ addition, ∑ multiplication, ∑ function,
-  (((typing Σ [] addition (arithmetic_binary_type key) * (trans addition = raw_addition)) *
+  ((((Σ ⨾ [] ⊢ addition : arithmetic_binary_type key) * (trans addition = raw_addition)) *
     arithmetic_open_addition_equations (Σ := Σ) (key := key) addition) *
-   ((typing Σ [] multiplication (arithmetic_binary_type key) * (trans multiplication = raw_multiplication)) *
+   (((Σ ⨾ [] ⊢ multiplication : arithmetic_binary_type key) * (trans multiplication = raw_multiplication)) *
     arithmetic_open_multiplication_equations (Σ := Σ) (key := key) addition multiplication)) *
-   ((typing Σ [] function (arithmetic_binary_type key) * (trans function = raw_function)) *
+   (((Σ ⨾ [] ⊢ function : arithmetic_binary_type key) * (trans function = raw_function)) *
     arithmetic_open_shift_left_equations (Σ := Σ) (key := key) multiplication function) ∥.
 Proof.
  intros observed. unfold arithmetic_validate_shift_left in observed.

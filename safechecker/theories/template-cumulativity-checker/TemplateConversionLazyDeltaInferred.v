@@ -65,8 +65,8 @@ Proof.
 Qed.
 
 Lemma lazy_delta_inferred_reference_defined Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (comparable : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -78,10 +78,10 @@ Proof.
 Qed.
 
 Theorem lazy_delta_inferred_common Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (lazy_delta_complete (related_base := fun _ _ _ x => x) wfΣ hInj hHeads hNorm hComparison reference
     lazy_delta_inferred_reference_sound
@@ -90,7 +90,7 @@ Proof.
 Qed.
 
 Theorem lazy_delta_inferred_types Γ X Y a b
-    (left : typing Σ Γ X (tSort a)) (right : typing Σ Γ Y (tSort b)) :
+    (left : Σ ⨾ Γ ⊢ X : tSort a) (right : Σ ⨾ Γ ⊢ Y : tSort b) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).

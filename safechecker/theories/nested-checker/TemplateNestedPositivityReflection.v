@@ -47,14 +47,14 @@ Proof.
 Qed.
 
 Lemma nested_positivity_reduction_typing Γ t u (reduces : positivity_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> typing Σ Γ u T.
+ forall T, Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T.
 Proof.
  induction reduces as [t|t next u step rest ih]; intros T typed; [exact typed|].
  exact (ih T (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1).
 Qed.
 Theorem nested_uniform_reduction_simulate Γ t result
  (reduces : positivity_reduction Σ Γ t result) :
- forall T, typing Σ Γ t T ->
+ forall T, Σ ⨾ Γ ⊢ t : T ->
  nested_uniform_reduction declarations (trans t) (trans result).
 Proof.
  induction reduces as [t|t next result step rest ih]; intros T typed.
@@ -67,8 +67,8 @@ Proof.
 Qed.
 
 Theorem nested_up_reduct_simulate Γ t result (reduces : up_reduct Σ Γ t result) :
- forall T, typing Σ Γ t T ->
- nested_uniform_reduction declarations (trans t) (trans result) * ∑ U, typing Σ Γ result U.
+ forall T, Σ ⨾ Γ ⊢ t : T ->
+ nested_uniform_reduction declarations (trans t) (trans result) * ∑ U, Σ ⨾ Γ ⊢ result : U.
 Proof.
  induction reduces as [a b red|s s' a b red ih|upT s' a b red ih|a b c ab ihab bc ihbc]; intros T typed.
  - split; [exact (nested_uniform_reduction_simulate _ _ _ red _ typed)|].
@@ -240,7 +240,7 @@ Proof. intro checked. inversion checked; subst; split; assumption. Qed.
 Section TypedInputs.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
 Lemma nested_ctx_inst_terms Γ args Δ : ctx_inst (typing Σ) Γ args Δ ->
- All (fun t => ∑ T, typing Σ Γ t T) args.
+ All (fun t => ∑ T, Σ ⨾ Γ ⊢ t : T) args.
 Proof.
  intro checked. induction checked.
  - constructor.
@@ -250,12 +250,12 @@ Qed.
 End TypedInputs.
 Section TypedInputInversions.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}.
-Lemma nested_inductive_arguments {Γ ind u args T} : typing Σ Γ (tInd ind u args) T ->
- All (fun t => ∑ T, typing Σ Γ t T) args.
+Lemma nested_inductive_arguments {Γ ind u args T} : Σ ⨾ Γ ⊢ tInd ind u args : T ->
+ All (fun t => ∑ T, Σ ⨾ Γ ⊢ t : T) args.
 Proof. intro checked. depind checked; eauto using nested_ctx_inst_terms. Qed.
 Lemma nested_lambda_inputs {Γ na sa sb A B b T} :
- typing Σ Γ (tLambda na sa sb A B b) T ->
- lift_typing typing Σ Γ (j_vass_s na A sa) * typing Σ (vass na sa A :: Γ) b B.
+ Σ ⨾ Γ ⊢ tLambda na sa sb A B b : T ->
+ lift_typing typing Σ Γ (j_vass_s na A sa) * (Σ ⨾ (vass na sa A :: Γ) ⊢ b : B).
 Proof. intro checked. depind checked; eauto. Qed.
 End TypedInputInversions.
 
@@ -295,7 +295,7 @@ Proof. rw !map_map. apply map_ext. intro t. apply trans_lift. Qed.
 
 (* The body of a typed arity lift is typed at its stored arity. *)
 Lemma nested_typed_upA_body {cf:checker_flags}{gc:GuardChecker}{Σ:global_env_ext}{Γ T s' f X} :
- typing Σ Γ (tUpA T s' f) X -> typing Σ Γ f T.
+ Σ ⨾ Γ ⊢ tUpA T s' f : X -> Σ ⨾ Γ ⊢ f : T.
 Proof.
  intro typed.
  destruct(PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
@@ -311,7 +311,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
 
 Theorem nested_abstraction_trans : forall parameters Γ source output,
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
- forall T, typing Σ Γ source T ->
+ forall T, Σ ⨾ Γ ⊢ source : T ->
  nested_raw_abstraction declarations owner marker u nrec (map trans parameters) (trans source) (trans output).
 Proof.
  fix reflect 5. intros parameters Γ source output abstraction T typed.
@@ -379,7 +379,7 @@ Local Open Scope type_scope.
 
 Lemma nested_constructor_instance_trans u parameters abstracted :
  trans (nested_constructor_instance u parameters abstracted) =
- Ast.subst0 (List.rev (map trans parameters)) (subst_instance u (trans abstracted)).
+ Ast.subst0 (List.rev (map trans parameters)) (trans abstracted)@[u].
 Proof.
  unfold nested_constructor_instance. rw trans_subst trans_subst_instance map_rev. reflexivity.
 Qed.
@@ -540,9 +540,9 @@ Corollary nested_typed_constructor_instance_closed
  owner marker v nrec parameters source_context source abstracted u actual Γ T
  (abstracts : abstract_nested_constructor Σ owner marker v nrec parameters
    source_context source abstracted)
- (typed : typing Σ source_context source T)
+ (typed : Σ ⨾ source_context ⊢ source : T)
  (count : #|actual| = #|source_context|)
- (arguments : All (fun a => ∑ A, typing Σ Γ a A) actual) :
+ (arguments : All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) actual) :
  closedn #|Γ| (nested_constructor_instance u actual abstracted).
 Proof.
  eapply nested_constructor_instance_closed; [exact abstracts| |].
@@ -670,14 +670,14 @@ Proof. destruct t; cbn; tauto. Qed.
     reduct, which has a smaller lift debt. *)
 Lemma nested_abstraction_descent_reflect_unlifted source raw
  (step:nested_abstraction_descent declarations raw source) :
- forall Γ original T, typing Σ Γ original T -> trans original=source ->
+ forall Γ original T, Σ ⨾ Γ ⊢ original : T -> trans original=source ->
  match original with tUp _ _ _ | tUpA _ _ _ => False | _ => True end ->
  (forall result U, (lift_debt result < lift_debt original)%nat ->
-   typing Σ Γ result U -> trans result = source ->
+   Σ ⨾ Γ ⊢ result : U -> trans result = source ->
    ∥ ∑ Δ child V, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,result) *
-     typing Σ Δ child V * (trans child=raw) ∥) ->
+     (Σ ⨾ Δ ⊢ child : V) * (trans child=raw) ∥) ->
  ∥ ∑ Δ child U, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,original) *
-   typing Σ Δ child U * (trans child=raw) ∥.
+   (Σ ⨾ Δ ⊢ child : U) * (trans child=raw) ∥.
 Proof.
  destruct step; intros Γ original T typed erased root silent.
  all: pose proof (nested_normalization_surface_unlifted original root) as core.
@@ -741,9 +741,9 @@ Qed.
     the lift debt, which a silent step decreases. *)
 Lemma nested_abstraction_descent_reflect source raw
  (step:nested_abstraction_descent declarations raw source) :
- forall Γ t T, typing Σ Γ t T -> trans t=source ->
+ forall Γ t T, Σ ⨾ Γ ⊢ t : T -> trans t=source ->
  ∥ ∑ Δ child U, clos_trans _ (nested_source_descent Σ) (Δ,child) (Γ,t) *
-   typing Σ Δ child U * (trans child=raw) ∥.
+   (Σ ⨾ Δ ⊢ child : U) * (trans child=raw) ∥.
 Proof.
  intros Γ t T typed erased.
  pose (n := S (lift_debt t)).
@@ -769,7 +769,7 @@ Qed.
 
 Theorem nested_source_accessibility_trans Γ t
  (accessible:Acc(nested_source_descent Σ) (Γ,t)) :
- forall T, typing Σ Γ t T -> Acc(nested_abstraction_descent declarations) (trans t).
+ forall T, Σ ⨾ Γ ⊢ t : T -> Acc(nested_abstraction_descent declarations) (trans t).
 Proof.
  remember (Γ,t) as state eqn:state_eq in accessible.
  revert Γ t state_eq.
@@ -783,8 +783,8 @@ Qed.
 
 (** Uniformity only needs head-reduction accessibility, without the stronger
     descent through computational children required by abstraction. *)
-Lemma nested_surface_core_typed Γ t T : typing Σ Γ t T ->
- ∑ U, typing Σ Γ (source_surface_core t) U.
+Lemma nested_surface_core_typed Γ t T : Σ ⨾ Γ ⊢ t : T ->
+ ∑ U, Σ ⨾ Γ ⊢ source_surface_core t : U.
 Proof.
  revert T. induction t; intros T typed; try (exists T; exact typed).
  - destruct (source_surface_core_sorted wfΣ hInj hNorm typed) as [s0 sorted]. exists (tSort s0). exact sorted.
@@ -795,7 +795,7 @@ Qed.
 
 Lemma nested_reduction_accessibility_trans Γ t
  (accessible:Acc (nested_head_descent Σ Γ) t) :
- forall T, typing Σ Γ t T ->
+ forall T, Σ ⨾ Γ ⊢ t : T ->
  Acc (fun next source => direct_positivity_reduct declarations source=Some next) (trans t).
 Proof.
  induction accessible as [t children ih]. intros T typed.
@@ -839,7 +839,7 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ).
 
 Lemma positivity_head_chain_accessible Γ : forall t u,
- C.whred Σ Γ t u -> C.whnf Σ Γ u -> forall T, typing Σ Γ t T ->
+ C.whred Σ Γ t u -> C.whnf Σ Γ u -> forall T, Σ ⨾ Γ ⊢ t : T ->
  Acc(fun next source=>∥ positivity_step Σ Γ source next ∥) t.
 Proof.
  fix build 3. intros t u steps head T typed. unfold C.whred in steps. depelim steps.
@@ -861,7 +861,7 @@ Proof.
  eapply positivity_head_chain_accessible; eassumption.
 Qed.
 Theorem positivity_typed_nonproof_accessible Γ t A s
- (typed:typing Σ Γ t A)(sorted:typing Σ Γ A (tSort s))(nonproof:Sort.is_sprop s=false) :
+ (typed:Σ ⨾ Γ ⊢ t : A)(sorted:Σ ⨾ Γ ⊢ A : tSort s)(nonproof:Sort.is_sprop s=false) :
  Acc(fun next source=>∥ positivity_step Σ Γ source next ∥) t.
 Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nA [n normal]].
@@ -869,7 +869,7 @@ Proof.
 Qed.
 
 Theorem positivity_typed_prop_accessible (prop_mode:use_sprop=false) Γ t T
- (typed:typing Σ Γ t T) :
+ (typed:Σ ⨾ Γ ⊢ t : T) :
  Acc(fun next source=>∥ positivity_step Σ Γ source next ∥) t.
 Proof.
  destruct(annotated_typing_boundary (wfΣ:=wfΣ) typed) as [s sorted].
@@ -1078,11 +1078,11 @@ Proof.
 Qed.
 
 (** The sort of an arity is never [sSProp]. *)
-Lemma nested_sort_wf Γ s T : typing Σ Γ (tSort s) T -> wf_sort Σ s.
+Lemma nested_sort_wf Γ s T : Σ ⨾ Γ ⊢ tSort s : T -> wf_sort Σ s.
 Proof. intro h. depind h; eauto. Qed.
 
 Lemma arity_sorted_nonproof T : forall Γ s sT, arity_concl T = Some s ->
- typing Σ Γ T (tSort sT) -> Sort.is_sprop sT = false.
+ Σ ⨾ Γ ⊢ T : tSort sT -> Sort.is_sprop sT = false.
 Proof.
  induction T; intros Γ s0 sT concl typed; cbn [arity_concl] in concl; try discriminate concl.
  - rewrite (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj typed
@@ -1126,8 +1126,8 @@ Qed.
 
 (** The body of a typed arity lift is a typed non-proof: its type is the
     stored arity, whose sort is never [sSProp] (TO_REVIEW note 108). *)
-Lemma upA_body_typed_nonproof Γ T s' f X : typing Σ Γ (tUpA T s' f) X ->
- ∑ sT, typing Σ Γ f T * typing Σ Γ T (tSort sT) * (sT <> sSProp).
+Lemma upA_body_typed_nonproof Γ T s' f X : Σ ⨾ Γ ⊢ tUpA T s' f : X ->
+ ∑ sT, (Σ ⨾ Γ ⊢ f : T) * (Σ ⨾ Γ ⊢ T : tSort sT) * (sT <> sSProp).
 Proof.
  intro typed.
  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
@@ -2186,7 +2186,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (view:template_environment_view Σ declarations).
 
 Lemma nested_typed_constructor_count Γ ind k u args T
- (typed:typing Σ Γ (tConstruct ind k u args) T) :
+ (typed:Σ ⨾ Γ ⊢ tConstruct ind k u args : T) :
  nested_template_constructor_count declarations ind k (map trans args)=true.
 Proof.
  destruct(inversion_tConstruct_decl (wfΣ:=wfΣ) typed)
@@ -2207,7 +2207,7 @@ Proof.
 Qed.
 
 Lemma nested_typed_iota_guard Γ ci p k u args brs T
- (typed:typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T) :
+ (typed:Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T) :
  nested_template_reduction_guard declarations
    (trans(tCase ci p (tConstruct ci.(ci_ind) k u args) brs))=true.
 Proof.
@@ -2237,7 +2237,7 @@ Proof.
  rw npars instance length_map parameter_count !Nat.eqb_refl eqb_refl. reflexivity.
 Qed.
 (** A typed step that is not silent is simulated by the ordinary reducer. *)
-Lemma nested_real_step_trans Γ t u (step:positivity_step Σ Γ t u) T (typed:typing Σ Γ t T)
+Lemma nested_real_step_trans Γ t u (step:positivity_step Σ Γ t u) T (typed:Σ ⨾ Γ ⊢ t : T)
  (real:positivity_drop step=false) :
  direct_positivity_reduct declarations (trans t)=Some(trans u).
 Proof.
@@ -2248,7 +2248,7 @@ Qed.
     A silent step (the drop or the push of an arity lift, TO_REVIEW notes 98
     and 101) leaves the erasure alone and says nothing about its guard. *)
 Theorem nested_typed_reduction_guard Γ t u (step:positivity_step Σ Γ t u) :
- forall T, typing Σ Γ t T -> positivity_drop step=false ->
+ forall T, Σ ⨾ Γ ⊢ t : T -> positivity_drop step=false ->
  nested_template_reduction_guard declarations (trans t)=true.
 Proof.
  induction step; intros result_type typed real; cbn[positivity_drop] in real; try discriminate real.
@@ -2305,7 +2305,7 @@ Qed.
 (** A silent step keeps the erasure; every other typed step is a step of the
     guarded reducer. *)
 Theorem nested_positivity_step_trans Γ t u (step:positivity_step Σ Γ t u)
- T (typed:typing Σ Γ t T) :
+ T (typed:Σ ⨾ Γ ⊢ t : T) :
  if positivity_drop step then trans u=trans t
  else nested_template_reduct declarations (trans t)=Some(trans u).
 Proof.

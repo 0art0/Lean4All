@@ -126,7 +126,7 @@ Lemma block_definitions Γ ds0 es0
  All (on_def_body (lift_typing1 (typing Σ)) (fix_context es0) Γ) es ->
  ∥ All2 (fun d d' =>
      PCUICConversionChain.Chain Σ Γ d.(dtype) d'.(dtype)
-     × convSpec0 typing Σ (Γ ,,, fix_context ds0)  d.(dbody) d'.(dbody) (lift0 #|fix_context ds0| d.(dtype))
+     × Σ ⨾ Γ ,,, fix_context ds0 ⊢ d.(dbody) ≡ d'.(dbody) : (lift0 #|fix_context ds0| d.(dtype))
      × Box (d.(rarg) = d'.(rarg))
      × Box (eq_binder_annot d.(dname) d'.(dname))
      × Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds es ∥.

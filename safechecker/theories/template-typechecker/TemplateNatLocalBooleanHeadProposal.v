@@ -79,7 +79,7 @@ Lemma arithmetic_local_boolean_check_correct boolean bmd
  exists answer, arithmetic_numeral_term_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd boolean 0) (trans_local Γ) raw ↦ answer /\
  match answer with None => True | Some _ =>
-  ∥ ∑ source, typing Σ Γ source (literal_nat_type boolean) * (trans source = raw) ∥ end.
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type boolean) * (trans source = raw) ∥ end.
 Proof.
  intro local. unfold arithmetic_numeral_term_check.
  change (Ast.tInd (mkInd boolean 0) []) with (trans (literal_nat_type boolean)).

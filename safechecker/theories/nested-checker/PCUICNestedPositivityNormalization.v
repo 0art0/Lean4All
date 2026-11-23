@@ -185,8 +185,8 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)(hNorm:C.DeepNormalizationIn Σ)
  (hCompare:DeclarativeComparisonInjectivity Σ).
 Lemma nested_lambda_domain_rank Γ na sa sb A B b na' sa' sb' A' B' s nA
- (typed:typing Σ Γ (tLambda na sa sb A B b) (tProd na' sa' sb' A' B'))
- (sorted:typing Σ Γ (tProd na' sa' sb' A' B') (tSort s))
+ (typed:Σ ⨾ Γ ⊢ tLambda na sa sb A B b : tProd na' sa' sb' A' B')
+ (sorted:Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort s)
  (normal:C.deep_type Σ Γ A' nA sa') :
  ∑ n nS, C.deep_normal Σ Γ A n (tSort sa) nS (Sort.super sa) * (nested_positive_size n=nested_positive_size nA).
 Proof.
@@ -207,7 +207,7 @@ Qed.
 Definition nested_term_below Γ t bound :=
  ∑ n A nA s, C.deep_normal Σ Γ t n A nA s * (nested_positive_size n<bound).
 Lemma nested_lambda_not_ind Γ na sa sb A B b ind u args
- (typed:typing Σ Γ (tLambda na sa sb A B b) (tInd ind u args)) : False.
+ (typed:Σ ⨾ Γ ⊢ tLambda na sa sb A B b : tInd ind u args) : False.
 Proof.
  destruct(ComputationalSoundness.annotated_lambda_parts typed) as [dom [cod body]].
  pose proof(ComputationalSoundness.annotated_lambda_principal_typing typed) as principal.
@@ -219,7 +219,7 @@ Qed.
     lambda this proposition is a product, whose domain and codomain bound the
     recursive visits even when the body itself inhabits SProp. *)
 Lemma nested_lambda_proof_children Γ na sa sb A B b T nT
- (typed:typing Σ Γ(tLambda na sa sb A B b)T)
+ (typed:Σ ⨾ Γ ⊢ tLambda na sa sb A B b : T)
  (normal:C.deep_type Σ Γ T nT sSProp):
  nested_term_below Γ A(nested_positive_size(nfProof nT)) *
  (∑ Δ,nested_term_below Δ b(nested_positive_size(nfProof nT))).
@@ -318,12 +318,12 @@ Proof.
 Qed.
 
 Lemma nested_product_sorted Γ na sa sb A B T
- (typed:typing Σ Γ (tProd na sa sb A B) T) :
- typing Σ Γ (tProd na sa sb A B) (tSort(Sort.sort_of_product sa sb)).
+ (typed:Σ ⨾ Γ ⊢ tProd na sa sb A B : T) :
+ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort(Sort.sort_of_product sa sb).
 Proof. depind typed; first [apply type_Prod; assumption|eauto]. Qed.
 Lemma nested_inductive_sorted Γ ind u args T
- (typed:typing Σ Γ (tInd ind u args) T) :
- ∑ s, typing Σ Γ (tInd ind u args) (tSort s).
+ (typed:Σ ⨾ Γ ⊢ tInd ind u args : T) :
+ ∑ s, Σ ⨾ Γ ⊢ tInd ind u args : tSort s.
 Proof. depind typed; first [eexists; eapply type_Ind; eassumption|eauto]. Qed.
 Lemma nested_normal_prop_sort (prop_mode:use_sprop=false) Γ t n T nT s
  (cert:C.deep_normal Σ Γ t n T nT s) : Sort.is_sprop s=false.
@@ -376,7 +376,7 @@ Qed.
 (** Certificates of convertible terms have forms of one lift free size. *)
 Lemma nested_normal_core_conv Γ t u n A nA s m B mB s' T0
  (one:C.deep_normal Σ Γ t n A nA s)(two:C.deep_normal Σ Γ u m B mB s')
- (conv:convSpec0 typing Σ Γ t u T0) : nested_positive_size n=nested_positive_size m.
+ (conv:Σ ⨾ Γ ⊢ t ≡ u : T0) : nested_positive_size n=nested_positive_size m.
 Proof.
  destruct(joint_comparison_induction wfΣ hNorm hInj hCompare(S(nf_size n))) as [_ [terms _]].
  apply(nested_positive_nf_eqb_core_size Σ).
@@ -384,7 +384,7 @@ Proof.
    (normal_ctx_bridge_refl(typing_wf_local(C.deep_normal_soundness Σ _ _ _ _ _ _ one))) one two conv).
 Qed.
 Lemma nested_normal_core_retype Γ f n T nT s U su
- (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U)(sorted:typing Σ Γ U (tSort su)) :
+ (normal:C.deep_normal Σ Γ f n T nT s)(typed:Σ ⨾ Γ ⊢ f : U)(sorted:Σ ⨾ Γ ⊢ U : tSort su) :
  ∑ m nU, C.deep_normal Σ Γ f m U nU su * (nested_positive_size m=nested_positive_size n).
 Proof.
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nU [m retyped]].
@@ -616,7 +616,7 @@ Proof.
      (eq_trans core_child core_same) eq_refl).
 Qed.
 Theorem nested_typed_prop_source_accessible (prop_mode:use_sprop=false) Γ t T
- (typed:typing Σ Γ t T) : Acc(nested_source_descent Σ)(Γ,t).
+ (typed:Σ ⨾ Γ ⊢ t : T) : Acc(nested_source_descent Σ)(Γ,t).
 Proof.
  destruct(annotated_typing_boundary (wfΣ:=wfΣ) typed) as [s sorted].
  destruct(@C.deep_type_normalization_in _ _ Σ hNorm _ _ _ _ typed sorted) as [nT [n normal]].
@@ -679,8 +679,8 @@ Lemma nested_checking_prefix_sources (prefix:global_env) name md body
  (formed:on_inductive (lift_typing typing) (prefix,md.(ind_universes)) name md)
  (selected:nth_error md.(ind_bodies) 0=Some body) :
  wf(arities_env (prefix,md.(ind_universes)) name md) *
- All(fun cd=>∑ T, typing (arities_env (prefix,md.(ind_universes)) name md)
-   (smash_context [] md.(ind_params)) (nested_constructor_source name md body cd) T)
+ All(fun cd=>∑ T, arities_env (prefix,md.(ind_universes)) name md ⨾
+   smash_context [] md.(ind_params) ⊢ nested_constructor_source name md body cd : T)
  body.(ind_ctors).
 Proof.
  assert(staged:wf(arities_env (prefix,md.(ind_universes)) name md)).
@@ -705,8 +705,8 @@ Theorem nested_declared_constructor_sources_prefix (Σ:global_env) name md body
  ((lookup_env prefix name=None) *
  (strictly_extends_decls prefix Σ *
  (wf(arities_env (prefix,md.(ind_universes)) name md) *
- All(fun cd=>∑ T, typing (arities_env (prefix,md.(ind_universes)) name md)
-   (smash_context [] md.(ind_params)) (nested_constructor_source name md body cd) T)
+ All(fun cd=>∑ T, arities_env (prefix,md.(ind_universes)) name md ⨾
+   smash_context [] md.(ind_params) ⊢ nested_constructor_source name md body cd : T)
  body.(ind_ctors)))).
 Proof.
  destruct declared as [mind selected].
@@ -724,7 +724,7 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  {Σ:global_env_ext} (valid:wf Σ) name md
  (fresh:lookup_env Σ name=None) (staged:wf(arities_env Σ name md)).
 Lemma nested_original_owner_absent_step Γ source target T
- (typed:typing (arities_env Σ name md) Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (step:positivity_step (arities_env Σ name md) Γ source target)
  (absent:no_ind_occ name source) : no_ind_occ name target.
 Proof.
@@ -733,7 +733,7 @@ Proof.
 Qed.
 Lemma nested_original_owner_absent_reduction (injectivity:DeepTypeCtorInjStatement(arities_env Σ name md)) (heads:DeclarativeNeutralInjectivity(arities_env Σ name md))
  (normalization:C.DeepNormalizationIn(arities_env Σ name md)) Γ source target T
- (typed:typing (arities_env Σ name md) Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (reduced:positivity_reduction (arities_env Σ name md) Γ source target)
  (absent:no_ind_occ name source) : no_ind_occ name target.
 Proof.
@@ -773,7 +773,7 @@ Proof.
 Qed.
 Theorem nested_original_abstraction_step : forall parameters Γ source output,
  abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ source output ->
- forall T, typing (arities_env Σ name md) Γ source T ->
+ forall T, arities_env Σ name md ⨾ Γ ⊢ source : T ->
  forall target, positivity_step (arities_env Σ name md) Γ source target ->
  ∑ result,
  positivity_reduction (arities_env Σ name md) Γ output result *
@@ -820,7 +820,7 @@ Theorem nested_original_abstraction_reduction (injectivity:DeepTypeCtorInjStatem
  Γ source target (steps:positivity_reduction (arities_env Σ name md) Γ source target) :
  forall parameters output,
  abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ source output ->
- forall T, typing (arities_env Σ name md) Γ source T ->
+ forall T, arities_env Σ name md ⨾ Γ ⊢ source : T ->
  ∑ result,
  positivity_reduction (arities_env Σ name md) Γ output result *
  abstract_nested_constructor (arities_env Σ name md) (mkInd name 0) marker u nrec parameters Γ target result.
@@ -981,8 +981,8 @@ Qed.
 Theorem nested_metadata_arities_substitution_completed Γ t result instance values offset
  (steps:positivity_reduction(arities_env Σ name md) Γ t result)
  (metadata:nested_reduction_metadata(arities_env Σ name md).1 t) :
- positivity_reduction completed Γ (subst values offset (subst_instance instance t))
-   (subst values offset (subst_instance instance result)).
+ positivity_reduction completed Γ (subst values offset t@[instance])
+   (subst values offset result@[instance]).
 Proof.
  revert metadata. induction steps as [t|t middle result step steps ih]; intro metadata; [constructor|].
  eapply pos_red_step.
@@ -1003,7 +1003,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (completed:global_env_ext)(wfCompleted:wf completed)(extension:extends Σ.1 completed.1).
 Theorem nested_original_instantiated_output_reduction marker u nrec parameters Γ source output T target
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0) marker u nrec parameters Γ source output)
- (typed:typing(arities_env Σ name md)Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (steps:positivity_reduction(arities_env Σ name md)Γ source target)
  instance actual Δ :
  ∑ result,
@@ -1021,7 +1021,7 @@ Proof.
 Qed.
 Theorem nested_original_instantiated_positive_residual marker u nrec parameters Γ source output T target
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0) marker u nrec parameters Γ source output)
- (typed:typing(arities_env Σ name md)Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (steps:positivity_reduction(arities_env Σ name md)Γ source target)
  instance actual Δ current block heads head head_instance
  (positive:nested_positive_container completed current block heads Δ head head_instance
@@ -1037,7 +1037,7 @@ Proof.
 Qed.
 Theorem nested_original_instantiated_argument_residual marker u nrec parameters Γ source output T target
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0) marker u nrec parameters Γ source output)
- (typed:typing(arities_env Σ name md)Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (steps:positivity_reduction(arities_env Σ name md)Γ source target)
  instance actual Δ current block heads
  (fresh_current:lookup_env completed current=None)
@@ -1241,11 +1241,11 @@ Theorem nested_original_parameter_reduction marker u nrec parameters Γ source o
  offset index instance actual parameter Δ
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0)marker u nrec
    parameters Γ source output)
- (typed:typing(arities_env Σ name md)Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (steps:positivity_reduction(arities_env Σ name md)Γ source(tRel(offset+index)))
  (selected:nth_error(List.rev actual)index=Some parameter):
  positivity_reduction completed Δ
-   (subst(List.rev actual)offset(subst_instance instance output))(lift0 offset parameter).
+   (subst(List.rev actual)offset output@[instance])(lift0 offset parameter).
 Proof.
  destruct(nested_original_abstraction_reduction valid name md fresh staged marker u nrec
    injectivity neutral_heads staged_normalization Γ source(tRel(offset+index))steps parameters output abstraction T typed)
@@ -1297,13 +1297,13 @@ Theorem nested_original_parameter_descent marker u nrec parameters Γ source out
  index instance rootΓ Ξ ind actual n A nA s count parameter
  (abstraction:abstract_nested_constructor(arities_env Σ name md)(mkInd name 0)marker u nrec
    parameters Γ source output)
- (typed:typing(arities_env Σ name md)Γ source T)
+ (typed:arities_env Σ name md ⨾ Γ ⊢ source : T)
  (steps:positivity_reduction(arities_env Σ name md)Γ source(tRel(#|Ξ|+index)))
  (normal:C.deep_normal completed rootΓ(tInd ind instance actual)n A nA s)
  (selected:nth_error(List.rev(firstn count actual))index=Some parameter)
  (local:wf_local completed(rootΓ,,,Ξ)):
  positivity_reduction completed(rootΓ,,,Ξ)
-   (subst(List.rev(firstn count actual))#|Ξ|(subst_instance instance output))
+   (subst(List.rev(firstn count actual))#|Ξ|output@[instance])
    (lift0 #|Ξ| parameter) *
  nested_term_below(Σ:=completed)(rootΓ,,,Ξ)(lift0 #|Ξ| parameter)(nested_positive_size n).
 Proof.
@@ -1321,7 +1321,7 @@ Theorem nested_typed_actual_parameter_rank
  {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
  Γ Ξ ind u args T count index parameter
- (typed:typing Σ Γ(tInd ind u args)T)
+ (typed:Σ ⨾ Γ ⊢ tInd ind u args : T)
  (selected:nth_error(List.rev(firstn count args))index=Some parameter)
  (local:wf_local Σ(Γ,,,Ξ)):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
@@ -1370,7 +1370,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  {Σ:global_env_ext}(valid:wf Σ)(injectivity:DeepTypeCtorInjStatement Σ)
  (normalization:C.DeepNormalizationIn Σ)(comparison:DeclarativeComparisonInjectivity Σ).
 Lemma nested_normal_rank_retype Γ f n T nT s U
- (normal:C.deep_normal Σ Γ f n T nT s)(typed:typing Σ Γ f U):
+ (normal:C.deep_normal Σ Γ f n T nT s)(typed:Σ ⨾ Γ ⊢ f : U):
  ∑ m nU su, C.deep_normal Σ Γ f m U nU su * (nested_positive_size m=nested_positive_size n).
 Proof.
  destruct(annotated_typing_boundary(wfΣ:=valid)typed)as[su sorted].
@@ -1391,7 +1391,7 @@ Qed.
     the canonical fresh variables used by function certificates. *)
 Lemma nested_normal_rank_conversion Γ f g T n A nA s
  (normal:C.deep_normal Σ Γ f n A nA s)
- (converted:convSpec0 typing Σ Γ  f g T):
+ (converted:Σ ⨾ Γ ⊢ f ≡ g : T):
  ∑ m nB, C.deep_normal Σ Γ g m A nB s * (nested_positive_size m=nested_positive_size n).
 Proof.
  pose proof(C.deep_normal_soundness Σ _ _ _ _ _ _ normal)as typed.
@@ -1408,7 +1408,7 @@ Proof.
 Qed.
 Lemma nested_term_below_conversion Γ f g T bound
  (below:nested_term_below(Σ:=Σ)Γ f bound)
- (converted:convSpec0 typing Σ Γ  f g T):
+ (converted:Σ ⨾ Γ ⊢ f ≡ g : T):
  nested_term_below(Σ:=Σ)Γ g bound.
 Proof.
  destruct below as[n[A[nA[s[normal smaller]]]]].
@@ -1460,7 +1460,7 @@ Proof.
 Qed.
 Lemma nested_fresh_application_below Γ f na sa sb A B bound
  (below:nested_term_below(Σ:=Σ)Γ f bound)
- (typed:typing Σ Γ f(tProd na sa sb A B)):
+ (typed:Σ ⨾ Γ ⊢ f : tProd na sa sb A B):
  nested_term_below(Σ:=Σ)(Γ,,vass na sa A)
    (tApp na sa sb(lift0 1 A)(lift 1 1 B)(lift0 1 f)(tRel 0))bound.
 Proof.
@@ -1516,7 +1516,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Lemma nested_parameter_residual_expansion Γ f Δ source result T
  (residual:nested_parameter_residual Σ Γ f Δ result)
  (reduces:positivity_reduction Σ Δ source result)
- (typed:typing Σ Δ source T):
+ (typed:Σ ⨾ Δ ⊢ source : T):
  nested_parameter_residual Σ Γ f Δ source.
 Proof.
  induction reduces in residual,typed|-*.
@@ -1528,8 +1528,8 @@ Qed.
 
 Lemma nested_parameter_residual_identity_application Γ f Δ na sa A arg T
  (residual:nested_parameter_residual Σ Γ f Δ arg)
- (typed:typing Σ Δ
-   (tApp na sa sa A(lift0 1 A)(tLambda na sa sa A(lift0 1 A)(tRel 0))arg)T):
+ (typed:Σ ⨾ Δ ⊢
+   tApp na sa sa A(lift0 1 A)(tLambda na sa sa A(lift0 1 A)(tRel 0))arg : T):
  nested_parameter_residual Σ Γ f Δ
    (tApp na sa sa A(lift0 1 A)(tLambda na sa sa A(lift0 1 A)(tRel 0))arg).
 Proof.
@@ -1544,8 +1544,8 @@ Qed.
 
 Lemma nested_parameter_residual_constant_application Γ f Δ na sa sb A B value arg T
  (residual:nested_parameter_residual Σ Γ f Δ value)
- (typed:typing Σ Δ
-   (tApp na sa sb A B(tLambda na sa sb A B(lift0 1 value))arg)T):
+ (typed:Σ ⨾ Δ ⊢
+   tApp na sa sb A B(tLambda na sa sb A B(lift0 1 value))arg : T):
  nested_parameter_residual Σ Γ f Δ
    (tApp na sa sb A B(tLambda na sa sb A B(lift0 1 value))arg).
 Proof.
@@ -1608,7 +1608,7 @@ Theorem nested_typed_higher_order_parameter_rank
  {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
  Γ ind u args T count index parameter
- (typed:typing Σ Γ(tInd ind u args)T)
+ (typed:Σ ⨾ Γ ⊢ tInd ind u args : T)
  (selected:nth_error(List.rev(firstn count args))index=Some parameter):
  ∥∑ n nT s, C.deep_normal Σ Γ(tInd ind u args)n T nT s *
    (forall Δ target,nested_parameter_residual Σ Γ parameter Δ target ->
@@ -1630,7 +1630,7 @@ Qed.
 Corollary nested_typed_parameter_application_frontier_accessible
  {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(valid:wf Σ)(assumptions:direct_kernel_assumptions)
- Γ f T(typed:typing Σ Γ f T):
+ Γ f T(typed:Σ ⨾ Γ ⊢ f : T):
  Acc(fun child parent=>∥nested_parameter_application_frontier Σ child parent∥)(Γ,f).
 Proof.
  destruct(kernel_injectivity assumptions Σ valid)as[injectivity].
@@ -1757,7 +1757,7 @@ Proof.
    + exact(lifts_ih (nested_root_lifts child) ltac:(lia) child m U nU su next child_sort ltac:(lia)
        (eq_trans core_child core_same) eq_refl).
 Qed.
-Theorem nested_typed_source_accessible Γ t T(typed:typing Σ Γ t T):
+Theorem nested_typed_source_accessible Γ t T(typed:Σ ⨾ Γ ⊢ t : T):
  Acc(nested_typed_source_descent Σ)(Γ,t).
 Proof.
  destruct(annotated_typing_boundary(wfΣ:=valid)typed)as[s sorted].
@@ -1824,8 +1824,8 @@ Qed.
 (** A sorted type stays sorted along the type descent, so its type
     descent is part of the typed source descent. *)
 Lemma nested_type_descent_sorted Γ t s Δ child
- (typed:typing Σ Γ t(tSort s))(edge:nested_type_descent Σ(Δ,child)(Γ,t)):
- ∥∑ s',typing Σ Δ child(tSort s')∥.
+ (typed:Σ ⨾ Γ ⊢ t : tSort s)(edge:nested_type_descent Σ(Δ,child)(Γ,t)):
+ ∥∑ s',Σ ⨾ Δ ⊢ child : tSort s'∥.
 Proof.
  depelim edge.
  - apply sq. eexists. exact(unlift_TypUniv(PCUICAnnotatedSpine.annotated_prod_decl typed)).
@@ -1835,7 +1835,7 @@ Proof.
  - exfalso. exact(PCUICErasureNormalDeterminism.upA_not_type valid normalization injectivity typed).
 Qed.
 Theorem nested_sorted_type_accessible(comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ t s
- (typed:typing Σ Γ t(tSort s)):
+ (typed:Σ ⨾ Γ ⊢ t : tSort s):
  Acc(nested_type_descent Σ)(Γ,t).
 Proof.
  pose proof(nested_typed_source_accessible
@@ -1899,7 +1899,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (normalization:TypingCertificates.DeepNormalizationIn Σ)
  (comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 Theorem nested_constructor_type_accessible ind Γ t T
- (shape:nested_constructor_telescope ind t)(typed:typing Σ Γ t T):
+ (shape:nested_constructor_telescope ind t)(typed:Σ ⨾ Γ ⊢ t : T):
  Acc(nested_type_descent Σ)(Γ,t).
 Proof.
  remember(nested_constructor_leading_lets t)as bound eqn:rank.
@@ -2302,7 +2302,7 @@ Lemma nested_restored_skeleton_parameters n parameters:
  map annotation_skeleton(map(lift n 0)parameters)=map(lift n 0)(map annotation_skeleton parameters).
 Proof. rw !map_map. apply map_ext. intro t. apply annotation_skeleton_lift. Qed.
 Lemma nested_restored_skeleton_parameters_comp n parameters:
- map(fun t=>annotation_skeleton(lift n 0 t))parameters=
+ map(fun t=>annotation_skeleton(lift0 n t))parameters=
  map(lift n 0)(map annotation_skeleton parameters).
 Proof. rw -(map_map (lift n 0) annotation_skeleton). apply nested_restored_skeleton_parameters. Qed.
 Ltac restored_skeleton_child :=
@@ -2638,7 +2638,7 @@ Context(injectivity:DeepTypeCtorInjStatement Σ)(heads:DeclarativeNeutralInjecti
  (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_source_descent_typing Γ source Δ child T
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))
- (typed:typing Σ Γ source T):∥∑ U,typing Σ Δ child U∥.
+ (typed:Σ ⨾ Γ ⊢ source : T):∥∑ U,Σ ⨾ Δ ⊢ child : U∥.
 Proof.
  dependent destruction edge.
  - apply sq. eexists. exact(unlift_TypUniv(annotated_prod_decl typed)).
@@ -2658,12 +2658,12 @@ Qed.
 Theorem nested_representative_source_descent entries Γ source Δ child represented_context representative T
  (edge:nested_source_descent Σ(Δ,child)(Γ,source))
  (fresh:All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries)
- (typed:typing Σ represented_context representative T)
+ (typed:Σ ⨾ represented_context ⊢ representative : T)
  (same:lift_erasure(nested_restore_markers entries source)representative)
  (depth:#|represented_context|=#|Γ|):
  ∥∑ entries' Δ' child' U,
  All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries' *
- (typing Σ Δ' child' U *
+ ((Σ ⨾ Δ' ⊢ child' : U) *
   (lift_erasure(nested_restore_markers entries' child)child' * (#|Δ'|=#|Δ|)))∥.
 Proof.
  destruct(nested_restorations_source_descent entries Γ source Δ child edge fresh)

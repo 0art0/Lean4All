@@ -43,7 +43,7 @@ Context (positive_argument : typing Σ Γ hy (arithmetic_predicate_call key boun
 Definition registered_worker_value fuel x proof :=
  Ast.mkApps (trans worker) [trans (number divisor);trans hy;trans (number fuel);trans (number x);proof].
 Definition registered_worker_bound x fuel raw_proof : Prop :=
- ∥ ∑ proof, typing Σ Γ proof (arithmetic_predicate_call key bound (number x) (number fuel)) *
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number x) (number fuel)) *
   (trans proof = raw_proof) ∥.
 
 Lemma arithmetic_registered_worker_steps :
@@ -103,12 +103,12 @@ Qed.
 (** The compact result is a conversion of the fully typed actual worker
     application, not just an equation between raw syntax witnesses. *)
 Theorem arithmetic_registered_division_call_correct fuel x proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number x) (number fuel)) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number x) (number fuel) ->
  (0 < divisor)%N -> (x < fuel)%N ->
- ∥ convSpec0 typing Σ Γ
-   (arithmetic_worker_application (key := key) bound zero worker
-    [number divisor;hy;number fuel;number x;proof])
-   (number (N.div x divisor)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+   arithmetic_worker_application (key := key) bound zero worker
+    [number divisor;hy;number fuel;number x;proof] ≡
+   number (N.div x divisor) : literal_nat_type key ∥.
 Proof.
  intros typed positive bounded.
  assert (zero_typed : typing Σ [] zero (literal_nat_type key))
@@ -134,13 +134,13 @@ Qed.
 (** The checked initial map constructs the opaque bound argument; the
     numerical initial bound is derived from successor, never from that proof. *)
 Theorem arithmetic_registered_division_initial_worker initial_map x :
- typing Σ [] initial_map (arithmetic_worker_initial_type key bound) ->
+ Σ ⨾ [] ⊢ initial_map : arithmetic_worker_initial_type key bound ->
  (0 < divisor)%N ->
  let initial := arithmetic_worker_initial_apply key bound initial_map (number x) in
- ∥ convSpec0 typing Σ Γ
-   (arithmetic_worker_application (key := key) bound zero worker
-    [number divisor;hy;literal_nat_next key (number x);number x;initial])
-   (number (N.div x divisor)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+   arithmetic_worker_application (key := key) bound zero worker
+    [number divisor;hy;literal_nat_next key (number x);number x;initial] ≡
+   number (N.div x divisor) : literal_nat_type key ∥.
 Proof.
  intros initial_typed positive;cbn zeta.
  set (initial := arithmetic_worker_initial_apply key bound initial_map (number x)).
@@ -209,7 +209,7 @@ Context (positive_argument : typing Σ Γ hy (arithmetic_predicate_call key boun
 Definition registered_remainder_value fuel x proof :=
  Ast.mkApps (trans worker) [trans (number divisor);trans hy;trans (number fuel);trans (number x);proof].
 Definition registered_remainder_bound x fuel raw_proof : Prop :=
- ∥ ∑ proof, typing Σ Γ proof (arithmetic_predicate_call key bound (number x) (number fuel)) *
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number x) (number fuel)) *
   (trans proof = raw_proof) ∥.
 
 Lemma arithmetic_registered_remainder_steps :
@@ -269,12 +269,12 @@ Qed.
 (** The compact result is a conversion of the fully typed actual worker
     application, not just an equation between raw syntax witnesses. *)
 Theorem arithmetic_registered_remainder_call_correct fuel x proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number x) (number fuel)) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number x) (number fuel) ->
  (0 < divisor)%N -> (x < fuel)%N ->
- ∥ convSpec0 typing Σ Γ
-   (arithmetic_worker_application (key := key) bound zero worker
-    [number divisor;hy;number fuel;number x;proof])
-   (number (N.modulo x divisor)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+   arithmetic_worker_application (key := key) bound zero worker
+    [number divisor;hy;number fuel;number x;proof] ≡
+   number (N.modulo x divisor) : literal_nat_type key ∥.
 Proof.
  intros typed positive bounded.
  assert (zero_typed : typing Σ [] zero (literal_nat_type key))
@@ -300,13 +300,13 @@ Qed.
 (** The checked initial map constructs the opaque bound argument; the
     numerical initial bound is derived from successor, never from that proof. *)
 Theorem arithmetic_registered_remainder_initial_worker initial_map x :
- typing Σ [] initial_map (arithmetic_worker_initial_type key bound) ->
+ Σ ⨾ [] ⊢ initial_map : arithmetic_worker_initial_type key bound ->
  (0 < divisor)%N ->
  let initial := arithmetic_worker_initial_apply key bound initial_map (number x) in
- ∥ convSpec0 typing Σ Γ
-   (arithmetic_worker_application (key := key) bound zero worker
-    [number divisor;hy;literal_nat_next key (number x);number x;initial])
-   (number (N.modulo x divisor)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+   arithmetic_worker_application (key := key) bound zero worker
+    [number divisor;hy;literal_nat_next key (number x);number x;initial] ≡
+   number (N.modulo x divisor) : literal_nat_type key ∥.
 Proof.
  intros initial_typed positive;cbn zeta.
  set (initial := arithmetic_worker_initial_apply key bound initial_map (number x)).

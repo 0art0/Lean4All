@@ -60,7 +60,7 @@ Proof.
  eapply (arithmetic_worker_arguments_substitute wfΣ);[exact local| |reflexivity|exact points|exact (entry_arguments_typed _ _ _ _ certificate)].
  exact (typing_wf_local (checked_frame_body_typed _ _ _ _ frame)).
 Qed.
-Lemma arithmetic_worker_entry_call_erasure function T first x divisor : typing Σ [] function T ->
+Lemma arithmetic_worker_entry_call_erasure function T first x divisor : Σ ⨾ [] ⊢ function : T ->
  Ast.subst (map trans [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x]) 0
   (arithmetic_raw_call (trans function) (Ast.tNat (mkInd key 0) first) (Ast.tRel 0)) =
  trans (arithmetic_boolean_call key boolean function (tNat (mkInd key 0) first) (tNat (mkInd key 0) divisor)).
@@ -80,8 +80,8 @@ Theorem arithmetic_worker_entry_comparison e
  Γ x divisor P b map_yes map_no yes no :
  entry_source_arguments _ _ _ _ certificate = [P;b;map_yes;map_no;yes;no] ->
  wf_local Σ Γ ->
- ∥ convSpec0 typing Σ Γ (subst0 [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x] b)
-  (arithmetic_boolean boolean (NatLit.leb (NatLit.of_N 1) divisor)) (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ Γ ⊢ subst0 [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x] b ≡
+  arithmetic_boolean boolean (NatLit.leb (NatLit.of_N 1) divisor) : literal_nat_type boolean ∥.
 Proof.
  intros shape local.
  set (base := entry_registered_worker _ _ _ _ certificate).
@@ -127,8 +127,8 @@ Theorem arithmetic_worker_entry_frame_select e
    (checked_frame_negate _ _ _ _ frame) (checked_frame_positive _ _ _ _ frame)
    (checked_frame_negative _ _ _ _ frame)) ->
  ∥ ∑ argument,
-  typing Σ Γ argument domain * typing Σ Γ domain (tSort sSProp) *
-  typing Σ Γ (if bit then point_term yes else point_term no) (arithmetic_continuation_type key domain) *
+  (Σ ⨾ Γ ⊢ argument : domain) * (Σ ⨾ Γ ⊢ domain : tSort sSProp) *
+  (Σ ⨾ Γ ⊢ (if bit then point_term yes else point_term no) : arithmetic_continuation_type key domain) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans (map point_term [no;yes;map_no;map_yes;b;P])) 0 e.(entry_registration).(registration_frame))
    (Ast.mkApps (trans (if bit then point_term yes else point_term no)) [trans argument]) ∥.
@@ -215,10 +215,10 @@ Lemma arithmetic_worker_entry_body_typed e
  let base := entry_registered_worker _ _ _ _ certificate in
  let descriptor := recursive_signature Σ key _ _ _ _ _ _ (registered_dependencies _ _ _ _ base) in
  let bound := arithmetic_entry_source_bound base in
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp
-  (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)))
-  (arithmetic_worker_entry_body bound (checked_worker_function Σ key _ _ descriptor)
-    (entry_source_initial _ _ _ _ certificate) x divisor) (literal_nat_type key).
+ (Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp
+  (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) ⊢
+  arithmetic_worker_entry_body bound (checked_worker_function Σ key _ _ descriptor)
+    (entry_source_initial _ _ _ _ certificate) x divisor : literal_nat_type key).
 Proof.
  cbn zeta;intros local.
  set (base := entry_registered_worker _ _ _ _ certificate).
@@ -335,7 +335,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_entry_body_substitution bound worker initial x divisor proof Tw Ti :
- typing Σ [] worker Tw -> typing Σ [] initial Ti ->
+ Σ ⨾ [] ⊢ worker : Tw -> Σ ⨾ [] ⊢ initial : Ti ->
  Ast.subst [trans proof] 0 (trans (arithmetic_worker_entry_body bound worker initial x divisor)) =
  trans (arithmetic_worker_application (key := key) bound (tNat (mkInd key 0) (NatLit.of_N 0)) worker
   [tNat (mkInd key 0) divisor;proof;literal_nat_next key (tNat (mkInd key 0) x);tNat (mkInd key 0) x;

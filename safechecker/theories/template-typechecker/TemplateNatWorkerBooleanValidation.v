@@ -69,10 +69,10 @@ Context {retro : RetroknowledgeWellformed Σ}
 Lemma arithmetic_worker_boolean_validation_sound operation raw_function a b :
  arithmetic_worker_validate_boolean declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) operation raw_function a b ↦ Some tt ->
- ∥ ∑ function, (typing Σ [] function (arithmetic_boolean_binary_type key boolean) *
-  (trans function = raw_function)) * convSpec0 typing Σ []
-   (arithmetic_boolean_call key boolean function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-   (arithmetic_boolean boolean (natural_boolean_value operation a b)) (literal_nat_type boolean) ∥.
+ ∥ ∑ function, ((Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean) *
+  (trans function = raw_function)) * (Σ ⨾ [] ⊢
+   arithmetic_boolean_call key boolean function (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+   arithmetic_boolean boolean (natural_boolean_value operation a b) : literal_nat_type boolean) ∥.
 Proof.
  unfold arithmetic_worker_validate_boolean.
  destruct (arithmetic_worker_boolean_point operation a b) as [bit|] eqn:point;intro accepted.

@@ -182,7 +182,7 @@ Proof. induction t; cbn [strip_up trans]; try reflexivity. exact IHt. Qed.
 Lemma strip_up_not_up t : match strip_up t with tUp _ _ _ => False | _ => True end.
 Proof. induction t; cbn [strip_up]; try exact I. exact IHt. Qed.
 
-Lemma strip_up_typing {Γ t T} : typing Σ Γ t T -> ∑ T', typing Σ Γ (strip_up t) T'.
+Lemma strip_up_typing {Γ t T} : Σ ⨾ Γ ⊢ t : T -> ∑ T', Σ ⨾ Γ ⊢ strip_up t : T'.
 Proof.
  induction t in T |- *; intros typed; try exact (T; typed).
  cbn [strip_up]. exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp typed))).
@@ -193,7 +193,7 @@ Qed.
 Local Notation up_not_prod := (UntypedSpineNormal.up_not_prod wfΣ hNorm hInj).
 
 (** The head of a typed application is not a lift: it has a product type. *)
-Lemma spine_head_unlifted {t Γ T} : typing Σ Γ t T -> (spine t).2 <> [] ->
+Lemma spine_head_unlifted {t Γ T} : Σ ⨾ Γ ⊢ t : T -> (spine t).2 <> [] ->
  strip_up (spine t).1 = (spine t).1.
 Proof.
  induction t in Γ, T |- *; intros h app; try (exfalso; apply app; reflexivity).
@@ -204,7 +204,7 @@ Proof.
 Qed.
 
 Lemma up_not_ind {Γ s s' X i u l} :
- typing Σ Γ (tUp s s' X) (tInd i u l) -> False.
+ Σ ⨾ Γ ⊢ tUp s s' X : tInd i u l -> False.
 Proof.
  intro h. destruct (inversion_tUp h) as [hX [w l']].
  pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ h (type_Up _ _ _ _ _ hX w l')).
@@ -223,7 +223,7 @@ Qed.
 
 (** The subject of a typed projection is not a lift: it has an inductive type. *)
 Lemma proj_subject_unlifted {Γ p u pars s c T} :
- typing Σ Γ (tProj p u pars s c) T -> strip_up c = c.
+ Σ ⨾ Γ ⊢ tProj p u pars s c : T -> strip_up c = c.
 Proof.
  intros h. destruct (PCUICAlphaAdmissible.inversion_tProj h) as (md & id & cd & pd & _ & _ & hc & _).
  destruct c; try reflexivity. exfalso. exact (up_not_ind hc).
@@ -231,7 +231,7 @@ Qed.
 
 (** A term at an inductive type is plain: a spine over an arity lift has an
     arity as its type. *)
-Lemma ind_typed_plain {Γ c i u l} : typing Σ Γ c (tInd i u l) -> plain c.
+Lemma ind_typed_plain {Γ c i u l} : Σ ⨾ Γ ⊢ c : tInd i u l -> plain c.
 Proof.
  intro h. unfold plain. rewrite <- spine_app_head.
  rewrite <- (spine_mkApps c) in h.
@@ -240,7 +240,7 @@ Proof.
    (PCUICConversionChain.chain_nil _ _ _)).
 Qed.
 
-Lemma ind_typed_spine_plain {Γ c i u l} : typing Σ Γ c (tInd i u l) -> spine_plain c.
+Lemma ind_typed_spine_plain {Γ c i u l} : Σ ⨾ Γ ⊢ c : tInd i u l -> spine_plain c.
 Proof.
  intro h. unfold spine_plain.
  assert (e : strip_up c = c) by (destruct c; try reflexivity; exfalso; exact (up_not_ind h)).
@@ -251,7 +251,7 @@ Qed.
 Lemma untyped_stuck_app1 x y : Untyped.untyped_stuck (Ast.mkApps x [y]) = Untyped.untyped_stuck x.
 Proof. destruct x; reflexivity. Qed.
 
-Lemma stuck_strip_up {Γ t T} : typing Σ Γ t T -> spine_plain t -> Untyped.untyped_stuck (trans t) = true ->
+Lemma stuck_strip_up {Γ t T} : Σ ⨾ Γ ⊢ t : T -> spine_plain t -> Untyped.untyped_stuck (trans t) = true ->
  TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.template_stuck_shape (strip_up t) = true.
 Proof.
  revert Γ T. induction t; intros Γ T h pl st; cbn [trans strip_up] in st |- *; try discriminate; try reflexivity.
@@ -300,7 +300,7 @@ Qed.
 
 (** A typed ordinary application is, below its lifts, the translation of its
     spine. *)
-Lemma ordinary_application_origin {Γ t0 T0 f xs} (typed0 : typing Σ Γ t0 T0) (pl : spine_plain t0)
+Lemma ordinary_application_origin {Γ t0 T0 f xs} (typed0 : Σ ⨾ Γ ⊢ t0 : T0) (pl : spine_plain t0)
  (erased : trans t0 = Ast.tApp f xs) (ordinary : template_global_head f = false) :
  ((spine (strip_up t0)).2 <> []) × (trans (spine (strip_up t0)).1 = f) ×
  (map (fun a => trans a.(aa_arg)) (spine (strip_up t0)).2 = xs).
@@ -327,8 +327,8 @@ Qed.
 Lemma application_spine_conversion_with Γ h k args args'
  (related : term -> term -> Prop)
  (convert_related : forall a b, related a b -> forall A B,
-   typing Σ Γ a A -> typing Σ Γ b B -> PCUICConversionChain.Chain Σ Γ A B ->
-   ∥ convSpec0 typing Σ Γ a b A ∥)
+   Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ b : B -> PCUICConversionChain.Chain Σ Γ A B ->
+   ∥ Σ ⨾ Γ ⊢ a ≡ b : A ∥)
  (heads : template_heterogeneous_conversion Σ Γ h k)
  (arguments : All2 (fun a b => related a.(aa_arg) b.(aa_arg)) args args') :
  template_heterogeneous_conversion Σ Γ (mkApps h args) (mkApps k args').
@@ -388,8 +388,8 @@ Qed.
 Lemma inductive_nodes_conversion Γ i v v' args args' A B
  (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
  (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
- (left : typing Σ Γ (tInd i v args) A) (right : typing Σ Γ (tInd i v' args') B) :
- ∥ convSpec0 typing Σ Γ  (tInd i v args) (tInd i v' args') A ∥.
+ (left : Σ ⨾ Γ ⊢ tInd i v args : A) (right : Σ ⨾ Γ ⊢ tInd i v' args' : B) :
+ ∥ Σ ⨾ Γ ⊢ tInd i v args ≡ tInd i v' args' : A ∥.
 Proof.
  destruct (inversion_tInd left) as [mdecl [idecl [local [declared [consistent walkL]]]]].
  destruct (inversion_tInd right) as [mdecl' [idecl' [_ [declared' [consistent' walkR]]]]].
@@ -413,8 +413,8 @@ Qed.
 Lemma constructor_nodes_conversion Γ i k v v' args args' A B
  (instances : cmp_universe_instance (compare_universe Σ Conv) v v')
  (pairs : All2 (untyped_convertible (Σ := Σ) Γ) args args')
- (left : typing Σ Γ (tConstruct i k v args) A) (right : typing Σ Γ (tConstruct i k v' args') B) :
- ∥ convSpec0 typing Σ Γ  (tConstruct i k v args) (tConstruct i k v' args') A ∥.
+ (left : Σ ⨾ Γ ⊢ tConstruct i k v args : A) (right : Σ ⨾ Γ ⊢ tConstruct i k v' args' : B) :
+ ∥ Σ ⨾ Γ ⊢ tConstruct i k v args ≡ tConstruct i k v' args' : A ∥.
 Proof.
  destruct (inversion_tConstruct (wfΣ := wfΣ) left) as [mdecl [idecl [cdecl [local [declared [consistent walkL]]]]]].
  destruct (inversion_tConstruct (wfΣ := wfΣ) right) as [mdecl' [idecl' [cdecl' [_ [declared' [consistent' walkR]]]]]].
@@ -455,8 +455,8 @@ Qed.
     (TO_REVIEW note 163). *)
 Lemma untyped_movable_walk Γ u u' (wfl : wf_local Σ Γ) tel : forall pre s s' args args',
  movable_tel pre tel = true -> PCUICSafeConversionNodeWalk.walk_inv (Σ := Σ) Γ pre s s' ->
- ctx_inst (typing Σ) Γ args (subst_telescope s 0 (subst_instance u tel)) ->
- ctx_inst (typing Σ) Γ args' (subst_telescope s' 0 (subst_instance u' tel)) ->
+ ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel@[u]) ->
+ ctx_inst (typing Σ) Γ args' (subst_telescope s' 0 tel@[u']) ->
  All2 (untyped_convertible (Σ := Σ) Γ) args args' ->
  ∥ PCUICSafeConversionElChains.args_goal (Σ := Σ) Γ u u' s s' tel args args' ∥.
 Proof.
@@ -522,7 +522,7 @@ Proof.
 Qed.
 
 Lemma neutral_of_typed_head {Γ x y} :
- (forall A, typing Σ Γ x A -> neutral_convertible (Σ := Σ) Γ x y) -> neutral_convertible (Σ := Σ) Γ x y.
+ (forall A, Σ ⨾ Γ ⊢ x : A -> neutral_convertible (Σ := Σ) Γ x y) -> neutral_convertible (Σ := Σ) Γ x y.
 Proof.
  intro h. destruct x; cbn [neutral_convertible] in h |- *;
    try (intros zA zB zl zr; apply (h zA zl zA zB zl zr)).
@@ -604,7 +604,7 @@ Proof.
 Qed.
 
 Lemma constructor_neutral_of_typed_right {Γ i k v args y} :
- (forall B, typing Σ Γ y B -> neutral_convertible (Σ := Σ) Γ (tConstruct i k v args) y) ->
+ (forall B, Σ ⨾ Γ ⊢ y : B -> neutral_convertible (Σ := Σ) Γ (tConstruct i k v args) y) ->
  neutral_convertible (Σ := Σ) Γ (tConstruct i k v args) y.
 Proof.
  cbn [neutral_convertible]. intro h. split.
@@ -708,7 +708,7 @@ Qed.
 (** At the head of an ordinary application, [neutral_convertible] is the
     heterogeneous conversion: the head is not an inductive or constructor
     node (an applied node has no prefix, and a bare one is a global head). *)
-Lemma neutral_ordinary_head {Γ x y T args} (typed : typing Σ Γ (mkApps x args) T) (nonempty : args <> [])
+Lemma neutral_ordinary_head {Γ x y T args} (typed : Σ ⨾ Γ ⊢ mkApps x args : T) (nonempty : args <> [])
  (plain : match x with tUpA _ _ _ => False | _ => True end)
  (ordinary : template_global_head (trans x) = false) :
  neutral_convertible (Σ := Σ) Γ x y -> template_heterogeneous_conversion Σ Γ x y.
@@ -720,7 +720,7 @@ Qed.
 (** The subject of a projection is typed at a record type; a record has no
     variance, so a constructor subject is compared heterogeneously. *)
 Lemma neutral_projection_subject {Γ x y p u pars md id cd pd}
- (dp : declared_projection Σ p md id cd pd) (tx : typing Σ Γ x (tInd p.(proj_ind) u pars)) :
+ (dp : declared_projection Σ p md id cd pd) (tx : Σ ⨾ Γ ⊢ x : tInd p.(proj_ind) u pars) :
  neutral_convertible (Σ := Σ) Γ x y -> template_heterogeneous_conversion Σ Γ x y.
 Proof.
  destruct x; cbn [neutral_convertible]; intro h; try exact h.

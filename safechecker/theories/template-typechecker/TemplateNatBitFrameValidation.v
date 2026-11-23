@@ -69,7 +69,7 @@ Lemma arithmetic_nat_two_boolean_function_check_correct function :
  exists result, arithmetic_nat_two_boolean_function_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) (mkInd boolean 0) function ↦ result /\
  match result with None => True | Some _ =>
- ∥ ∑ source, typing Σ [] source (arithmetic_nat_two_boolean_type key boolean) * (trans source = function) ∥ end.
+ ∥ ∑ source, (Σ ⨾ [] ⊢ source : arithmetic_nat_two_boolean_type key boolean) * (trans source = function) ∥ end.
 Proof.
  unfold arithmetic_nat_two_boolean_function_check.
  change (arithmetic_raw_nat_two_boolean_type (mkInd key 0) (mkInd boolean 0))

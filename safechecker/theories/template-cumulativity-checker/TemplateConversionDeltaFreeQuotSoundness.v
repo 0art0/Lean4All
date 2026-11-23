@@ -43,7 +43,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma constant_spine_unlifted Γ t T name instance raw_arguments
- (typed : typing Σ Γ t T) (unlifted : strip_up t = t)
+ (typed : Σ ⨾ Γ ⊢ t : T) (unlifted : strip_up t = t)
  (plain : UntypedSpineNormal.spine_plain t)
  (erased : trans t = Ast.tApp (Ast.tConst name instance) raw_arguments) :
  ∑ arguments, t = mkApps (tConst name instance) arguments ×
@@ -65,7 +65,7 @@ Qed.
 
 Lemma up_not_quot Γ s s' X quot instance decl arguments :
  declared_constant Σ quot decl -> decl.(cst_quot) = Some QuotType ->
- typing Σ Γ (tUp s s' X) (mkApps (tConst quot instance) arguments) -> False.
+ Σ ⨾ Γ ⊢ tUp s s' X : mkApps (tConst quot instance) arguments -> False.
 Proof.
  intros declared kind typed.
  destruct (inversion_tUp typed) as [inside [valid ordered]].
@@ -93,7 +93,7 @@ Proof.
 Qed.
 
 Lemma arity_not_neutral Γ Y T sY s
- (sorted : typing Σ Γ Y (tSort sY)) (arity : PCUICAst.arity_concl Y = Some s)
+ (sorted : Σ ⨾ Γ ⊢ Y : tSort sY) (arity : PCUICAst.arity_concl Y = Some s)
  (neutral : TypingCertificates.whne Σ Γ T) (related : Chain Σ Γ Y T) : False.
 Proof.
  destruct Y; try discriminate arity.
@@ -117,7 +117,7 @@ Qed.
 
 Lemma quot_typed_spine_plain Γ t quot instance decl arguments
  (declared : declared_constant Σ quot decl) (kind : decl.(cst_quot) = Some QuotType)
- (typed : typing Σ Γ t (mkApps (tConst quot instance) arguments)) :
+ (typed : Σ ⨾ Γ ⊢ t : mkApps (tConst quot instance) arguments) :
  UntypedSpineNormal.spine_plain t.
 Proof.
  assert (unlifted : strip_up t = t).
@@ -173,7 +173,7 @@ Lemma lift_redex_source Γ lift u decl mk instance declmk
  (declaredmk : declared_constant Σ mk declmk) (kindmk : declmk.(cst_quot)=Some QuotMk)
  (matched : n6.(aa_arg)=mkApps(tConst mk instance)[m1;m2;m3])
  (handler : quot_function_domain decl.(cst_type) u n1 n2 n3 = Some(tProd na sA sB domain codomain))
- (typed : typing Σ Γ (mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix)) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix) : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant (TemplatePartial.call_whnf (trans_local Γ)
    (Ast.mkApps (trans n4.(aa_arg)) (trans m3.(aa_arg)::map(fun a=>trans a.(aa_arg))suffix))) (Some raw)) :
@@ -213,7 +213,7 @@ Theorem quot_lift_dispatch
  (constants:template_constants_translated Σ declarations)
  Γ name instance cb arguments A raw
  (declared:declared_constant Σ name cb)(kind:cb.(cst_quot)=Some QuotLift)
- (typed:typing Σ Γ(mkApps(tConst name instance)arguments)A)
+ (typed:Σ ⨾ Γ ⊢ mkApps(tConst name instance)arguments : A)
  (relevant:is_relevant typing Σ Γ A):
  under invariant(TemplatePartial.p_quot_step declarations(trans_local Γ)
   (trans(tConst name instance))(trans_constant_body cb)instance

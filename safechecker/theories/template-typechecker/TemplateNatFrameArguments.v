@@ -120,7 +120,7 @@ Corollary arithmetic_frame_arguments_body_instance raw_negate raw_positive raw_n
  arithmetic_frame_arguments_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) raw_negate raw_positive raw_negative (trans_local Γ) arguments
   ↦ Some result ->
- ∥ ∑ body, (Σ ;;; Γ |- body : literal_nat_type key) *
+ ∥ ∑ body, (Σ ⨾ Γ ⊢ body : literal_nat_type key) *
   (trans body = Ast.subst (List.rev arguments) 0 raw_body) ∥.
 Proof.
  intros local observed.

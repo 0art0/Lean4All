@@ -162,7 +162,7 @@ Proof.
 Qed.
 
 Theorem source_typed_total Γ t u A B :
- typing Σ Γ t A -> typing Σ Γ u B -> is_relevant typing Σ Γ A -> is_relevant typing Σ Γ B ->
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> is_relevant typing Σ Γ A -> is_relevant typing Σ Γ B ->
  lazy_delta_base_types Σ Γ A B ->
  exists answer, @TemplateLazyHead.run declarations universes backend argument_compare
    (trans_local Γ) (trans t) (trans u) ↦ answer.

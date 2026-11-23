@@ -31,7 +31,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 (** The pass runs on terms that have SOME type. The type is never computed
     here: the hypothesis only justifies the reducer's termination. *)
-Definition typed_term Γ t : Prop := ∥ ∑ T, typing Σ Γ t T ∥.
+Definition typed_term Γ t : Prop := ∥ ∑ T, Σ ⨾ Γ ⊢ t : T ∥.
 
 End CacheArguments.
 
@@ -113,8 +113,8 @@ Definition principal_type (Σ : global_env_ext) (Γ : context) (t : term) : opti
 Section Principal.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Lemma principal_type_complete {Γ t A} (ht : typing Σ Γ t A) :
-  { T : term & (principal_type Σ Γ t = Some T) * typing Σ Γ t T }.
+Lemma principal_type_complete {Γ t A} (ht : Σ ⨾ Γ ⊢ t : A) :
+  { T : term & (principal_type Σ Γ t = Some T) * (Σ ⨾ Γ ⊢ t : T) }.
 Proof.
   induction ht; cbn [principal_type].
   - eexists. split; [now rw e|]. now eapply type_Rel.
@@ -150,8 +150,8 @@ Proof.
   - eexists. split;[reflexivity|]. eapply type_Nat with (view := view);eassumption.
 Qed.
 
-Definition principal_type_typing {Γ t A T} (ht : typing Σ Γ t A)
-    (computed : principal_type Σ Γ t = Some T) : typing Σ Γ t T.
+Definition principal_type_typing {Γ t A T} (ht : Σ ⨾ Γ ⊢ t : A)
+    (computed : principal_type Σ Γ t = Some T) : Σ ⨾ Γ ⊢ t : T.
 Proof.
   destruct (principal_type_complete ht) as [T' [eq ht']].
   rw computed in eq. inversion eq; subst. exact ht'.
@@ -175,7 +175,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** Retyping along an exposure, whose certificate carries the conversion at
     every sort of the exposed type. *)
 Lemma transport_exposed_type {Γ t A A'}
-    (ht : ∥ typing Σ Γ t A ∥) (exposed : ∥ exposed_head Σ Γ A A' ∥) : ∥ typing Σ Γ t A' ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (exposed : ∥ exposed_head Σ Γ A A' ∥) : ∥ Σ ⨾ Γ ⊢ t : A' ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h]. destruct exposed as [[convs _]].
   destruct (annotated_typing_boundary (wfΣ := w) h) as [s hA].
@@ -185,13 +185,13 @@ Qed.
 
 (** ** Reading sorts from principal types and certified head exposure. *)
 Definition is_type (Γ : context) (A : term) : Prop :=
-  ∥ ∑ s : sort, typing Σ Γ A (tSort s) ∥.
+  ∥ ∑ s : sort, Σ ⨾ Γ ⊢ A : tSort s ∥.
 
-Definition is_type_of_typing {Γ t A} (ht : ∥ typing Σ Γ t A ∥) : is_type Γ A :=
+Definition is_type_of_typing {Γ t A} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) : is_type Γ A :=
   sq2 (fun w h => annotated_typing_boundary (wfΣ := w) h) wfΣ ht.
 
 Definition read_type_sort (Γ : context) (A : term) (hA : is_type Γ A) :
-    option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }).
+    option ({ s : sort & ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ }).
 Proof.
   refine (from_some (principal_type Σ Γ A) _). intros T reading.
   assert (hAT : ∥ typing Σ Γ A T ∥).
@@ -214,13 +214,13 @@ Defined.
 (** Read the assigned type's sort from its annotations. Typing boundaries are
     used only to justify that reading, never to choose the returned sort. *)
 Definition computed_assigned_sort {Γ t A}
-    (ht : ∥ typing Σ Γ t A ∥) :
-    option ({ s : sort & ∥ typing Σ Γ A (tSort s) ∥ }) :=
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
+    option ({ s : sort & ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ }) :=
   read_type_sort Γ A (is_type_of_typing ht).
 
 Definition inferred_term (Γ : context) (raw : Ast.term) : Type :=
   { t : term & { A : term &
-    ∥ typing Σ Γ t A * template_adaptation raw (trans t) ∥ } }.
+    ∥ (Σ ⨾ Γ ⊢ t : A) * template_adaptation raw (trans t) ∥ } }.
 
 End Exposure.
 
@@ -232,11 +232,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (normalize : annotated_head_exposure Σ).
 
 Definition checked_term (Γ : context) (raw : Ast.term) (A : term) : Type :=
-  { t : term & ∥ typing Σ Γ t A * template_adaptation raw (trans t) ∥ }.
+  { t : term & ∥ (Σ ⨾ Γ ⊢ t : A) * template_adaptation raw (trans t) ∥ }.
 
-Definition align_type_sort {Γ A s s'} (hA : ∥ typing Σ Γ A (tSort s) ∥)
+Definition align_type_sort {Γ A s s'} (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (hs' : wf_sort Σ s') (equal : normal_sort_eqb Σ s s' = true) :
-    ∥ typing Σ Γ A (tSort s') ∥.
+    ∥ Σ ⨾ Γ ⊢ A : tSort s' ∥.
 Proof.
   destruct wfΣ as [wfΣ']. destruct hA as [hA'].
   apply sq. eapply type_Conv; [exact hA'| |].
@@ -248,8 +248,8 @@ Defined.
 
 (** The sort a sort lives at, which is what the conversion checker is called
     with when two TYPES are compared. *)
-Definition sort_of_sort {Γ A s} (hA : ∥ typing Σ Γ A (tSort s) ∥) :
-    ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥.
+Definition sort_of_sort {Γ A s} (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    ∥ Σ ⨾ Γ ⊢ tSort s : tSort (Sort.super s) ∥.
 Proof.
   destruct wfΣ as [wfΣ']. destruct hA as [hA'].
   apply sq. apply type_Sort;
@@ -259,7 +259,7 @@ Defined.
 (** Equality of the inferred and expected types succeeds without reduction or
     normalization. Otherwise sorts are exposed and the safe comparator checks
     conversion before constructing a type conversion. *)
-Definition check_inferred {Γ raw A s} (expected : ∥ typing Σ Γ A (tSort s) ∥)
+Definition check_inferred {Γ raw A s} (expected : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (inferred : inferred_term (Σ := Σ) Γ raw) :
     option (checked_term Γ raw A).
 Proof.
@@ -330,7 +330,7 @@ Defined.
 
 Definition telescope_argument_context {Γ Δ na A sd arg}
     (hw : wf_local Σ (Γ ,,, List.rev (vass na sd A :: Δ)))
-    (ha : typing Σ Γ arg A) : wf_local Σ (Γ ,,, List.rev (subst_telescope [arg] 0 Δ)).
+    (ha : Σ ⨾ Γ ⊢ arg : A) : wf_local Σ (Γ ,,, List.rev (subst_telescope [arg] 0 Δ)).
 Proof.
   rw reverse_subst_telescope. eapply (substitution_wf_local (wfΣ := wfΣ) (Γ' := [vass na sd A])); [exact (subslet_ass_tip ha)|].
   cbn in hw. rw /app_context -app_assoc in hw. exact hw.
@@ -355,8 +355,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Definition metadata_result Γ t := { A : term & ∥ typing Σ Γ t A ∥ }.
 
-Definition check_metadata_inferred {Γ t A s} (expected : ∥ typing Σ Γ A (tSort s) ∥)
-    (inferred : metadata_result Γ t) : option (∥ typing Σ Γ t A ∥).
+Definition check_metadata_inferred {Γ t A s} (expected : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
+    (inferred : metadata_result Γ t) : option (∥ Σ ⨾ Γ ⊢ t : A ∥).
 Proof.
   destruct inferred as [I ht].
   destruct (check_inferred wfΣ hInj hHeads hNorm hComparison normalize expected
@@ -372,7 +372,7 @@ End MetadataChecking.
 
 Lemma typed_inductive_arguments {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind u args T md id}
-    (declared : declared_inductive Σ ind md id) (typed : typing Σ Γ (tInd ind u args) T) :
+    (declared : declared_inductive Σ ind md id) (typed : Σ ⨾ Γ ⊢ tInd ind u args : T) :
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id u)).
 Proof.
   depind typed.

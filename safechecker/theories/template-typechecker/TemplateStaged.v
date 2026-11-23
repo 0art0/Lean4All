@@ -770,7 +770,7 @@ Lemma staged_split_inductive_reader {cf : checker_flags} {gc : GuardChecker} {pc
     (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
     universes Γ ind inst md id (declared : declared_inductive Σ ind md id) :
   staged_split_run raw universes (split_local (request_infer Γ (Ast.tInd ind inst))) ↦
-    Some (trans (subst_instance inst id.(ind_type))).
+    Some (trans id.(ind_type)@[inst]).
 Proof.
   pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) declared).
   apply staged_split_graph_value. unfold graph. cbn [staged_split_step].
@@ -783,7 +783,7 @@ Lemma staged_split_constant_reader {cf : checker_flags} {gc : GuardChecker} {pc 
     (wfΣ : wf Σ) raw (translated : staged_declarations_translation Σ.1.(PCUICEnvironment.declarations) raw)
     universes Γ kn inst cb (declared : declared_constant Σ kn cb) :
   staged_split_run raw universes (split_local (request_infer Γ (Ast.tConst kn inst))) ↦
-    Some (trans (subst_instance inst cb.(cst_type))).
+    Some (trans cb.(cst_type)@[inst]).
 Proof.
   pose proof (source := declared_constant_to_gen (wfΣ := wfΣ) declared).
   apply staged_split_graph_value. unfold graph.
@@ -921,9 +921,9 @@ Qed.
 Lemma template_generic_typed_telescope {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ tel s T args
     (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
-    (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
+    (sorted : Σ ⨾ Γ ⊢ it_mkProd_or_LetIn tel s T : tSort (it_sort_of_prod tel s)) :
   exists C,
-    ∥ convSpec0 typing Σ Γ  C (subst0 (ctx_inst_sub arguments) T) (tSort s) ∥ /\
+    ∥ Σ ⨾ Γ ⊢ C ≡ subst0 (ctx_inst_sub arguments) T : tSort s ∥ /\
     exec (TemplatePartial.p_apply_type TemplatePartial.call_whnf (trans_local Γ)
       (trans (it_mkProd_or_LetIn tel s T)) (map trans args)) (Some (trans C)).
 Proof.
@@ -980,7 +980,7 @@ Qed.
 Lemma staged_delta_prefix Γ kn cb value inst :
   declared_constant Σ kn cb -> cb.(cst_body) = Some value ->
   template_generic_prefix declarations universes (trans_local Γ)
-    (trans (tConst kn inst)) (trans (subst_instance inst value)).
+    (trans (tConst kn inst)) (trans value@[inst]).
 Proof.
   intros declared defined result execution. rw trans_subst_instance in execution.
   eapply template_generic_whnf_constant with (cb := trans_constant_body cb).
@@ -993,7 +993,7 @@ Lemma staged_bare_constructor_reader Γ ind k inst md id cd
     (declared : declared_constructor Σ (ind,k) md id cd)
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   graph body (split_local (request_infer Γ (Ast.tConstruct ind k inst)))
-    (Some (trans (subst_instance inst cd.(cstr_type)))).
+    (Some (trans cd.(cstr_type)@[inst])).
 Proof.
   pose proof (source := declared_constructor_to_gen (wfΣ := wfΣ) declared).
   destruct (staged_constructor_translation _ _ _ _ _ _ _ translated
@@ -1009,11 +1009,11 @@ Qed.
     result nor the source typing derivation becomes part of the executable
     reader. *)
 Definition staged_reader_complete Γ t : Prop :=
-  exists T, ∥ typing Σ Γ t T ∥ /\
+  exists T, ∥ Σ ⨾ Γ ⊢ t : T ∥ /\
     graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans T)).
 
 Theorem staged_inductive_reader_total Γ ind inst args A
-    (typed : typing Σ Γ (tInd ind inst args) A) :
+    (typed : Σ ⨾ Γ ⊢ tInd ind inst args : A) :
   staged_reader_complete Γ (tInd ind inst args).
 Proof.
   destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
@@ -1036,8 +1036,8 @@ Proof.
 Qed.
 
 Corollary staged_inductive_reader_value Γ ind inst args A
-    (typed : typing Σ Γ (tInd ind inst args) A) :
-  exists T, ∥ typing Σ Γ (tInd ind inst args) T ∥ /\
+    (typed : Σ ⨾ Γ ⊢ tInd ind inst args : A) :
+  exists T, ∥ Σ ⨾ Γ ⊢ tInd ind inst args : T ∥ /\
     staged_split_run ds universes
       (split_local (request_infer (trans_local Γ) (trans (tInd ind inst args)))) ↦ Some (trans T).
 Proof.
@@ -1045,7 +1045,7 @@ Proof.
   exists T. split; [exact checked|now apply staged_split_graph_value].
 Qed.
 Theorem staged_constructor_reader_total Γ ind k inst args A
-    (typed : typing Σ Γ (tConstruct ind k inst args) A) :
+    (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : A) :
   staged_reader_complete Γ (tConstruct ind k inst args).
 Proof.
   destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
@@ -1065,8 +1065,8 @@ Proof.
 Qed.
 
 Corollary staged_constructor_reader_value Γ ind k inst args A
-    (typed : typing Σ Γ (tConstruct ind k inst args) A) :
-  exists T, ∥ typing Σ Γ (tConstruct ind k inst args) T ∥ /\
+    (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : A) :
+  exists T, ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : T ∥ /\
     staged_split_run ds universes
       (split_local (request_infer (trans_local Γ) (trans (tConstruct ind k inst args)))) ↦ Some (trans T).
 Proof.
@@ -1079,7 +1079,7 @@ Lemma staged_reader_result_sound Γ t raw :
   staged_reader_complete Γ t ->
   staged_split_run ds universes
     (split_local (request_infer (trans_local Γ) (trans t))) ↦ Some raw ->
-  exists T, ∥ typing Σ Γ t T ∥ /\ trans T = raw.
+  exists T, ∥ Σ ⨾ Γ ⊢ t : T ∥ /\ trans T = raw.
 Proof.
   intros [T [typed complete]] execution.
   pose proof (same := graph_functional body _ _ _ complete
@@ -1095,8 +1095,8 @@ Corollary arities_inductive_reader_value {cf : checker_flags} {gc : GuardChecker
     (Σ : global_env_ext) raw kn md
     (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some raw)
     (wfAr : wf (arities_env Σ kn md)) universes Γ ind inst args A
-    (typed : typing (arities_env Σ kn md) Γ (tInd ind inst args) A) :
-  exists T, ∥ typing (arities_env Σ kn md) Γ (tInd ind inst args) T ∥ /\
+    (typed : arities_env Σ kn md ⨾ Γ ⊢ tInd ind inst args : A) :
+  exists T, ∥ arities_env Σ kn md ⨾ Γ ⊢ tInd ind inst args : T ∥ /\
     staged_split_run (stage_arities raw kn (trans_mutual_signature md)) universes
       (split_local (request_infer (trans_local Γ) (trans (tInd ind inst args)))) ↦ Some (trans T).
 Proof.
@@ -1213,7 +1213,7 @@ Proof.
 Qed.
 
 Lemma staged_typed_case_eliminable Γ ci p c brs T md id
-    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
     (declared : declared_inductive Σ ci.(ci_ind) md id) : id.(ind_kelim) <> None.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
@@ -1240,7 +1240,7 @@ Proof.
 Qed.
 
 Lemma staged_typed_case_congruence Γ ci p c c' brs md id T
-    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
     (declared : declared_inductive Σ ci.(ci_ind) md id) (relevant : id.(ind_relevance) = Relevant)
     (prefix : template_generic_prefix declarations universes (trans_local Γ) (trans c) (trans c')) :
   template_generic_prefix declarations universes (trans_local Γ)
@@ -1284,7 +1284,7 @@ Lemma staged_iota Γ ci p c brs md id cd br k inst args result
  (branch : nth_error brs k = Some br)
  (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
  (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
- (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+ (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]))
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
  (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (exposed : template_local_call (request_whnf (trans_local Γ) (trans c))
@@ -1315,7 +1315,7 @@ Theorem staged_typed_iota
  (relevant : id.(ind_relevance) = Relevant)
  (branch : nth_error brs k = Some br)
  (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat)
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) T)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : T)
  (instances : template_masked_compare universes ci.(ci_ind) inst p.(puinst) = Some true)
  (reduced : template_local_call (request_whnf (trans_local Γ) (trans (iota_red ci.(ci_npar) p args br))) result) :
  template_local_call (request_whnf (trans_local Γ)
@@ -1347,7 +1347,7 @@ Proof.
 Qed.
 Theorem staged_singleton_simulation Γ ci p c brs T
  (d : D.irrelevant_case_data Σ Γ ci p c brs)
- (typed : typing Σ Γ (tCase ci p c brs) T) guard result
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) guard result
  (compared : template_local_call (request_compare (trans_local (D.ic_context d))
    (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (trans (D.ic_left d)) (trans (D.ic_right d))) (Some guard))
@@ -1462,7 +1462,7 @@ Theorem staged_ranked_singleton_step Γ ci p c brs
  (forall Δ t (query : template_head_task (Σ := Σ) Δ t),
     template_partial_obligation_lt (partial_evaluation (task_head Δ t query))
       (partial_evaluation parent) ->
-    forall A, typing Σ Δ t A -> template_local_call (request_whnf (trans_local Δ) (trans t))
+    forall A, Σ ⨾ Δ ⊢ t : A -> template_local_call (request_whnf (trans_local Δ) (trans t))
       (Some (trans query.(head_task_end)))) ->
  template_local_call (request_whnf (trans_local Γ) (trans (tCase ci p c brs))) (Some (trans w)).
 Proof.
@@ -1677,7 +1677,7 @@ Qed.
 (** A sorted arity is a relevant type: its sort is a product sort ending in
     the successor of a sort. *)
 Lemma staged_arity_nonproof B : forall Γ s sT, arity_concl B = Some s ->
- typing Σ Γ B (tSort sT) -> Sort.is_sprop sT = false.
+ Σ ⨾ Γ ⊢ B : tSort sT -> Sort.is_sprop sT = false.
 Proof.
  induction B; intros Γ s0 sT concl typed; cbn [arity_concl] in concl; try discriminate concl.
  - match type of typed with typing _ _ (tSort ?k) _ =>
@@ -1695,7 +1695,7 @@ Proof.
 Qed.
 
 Lemma staged_arity_relevant B Γ s sT : arity_concl B = Some s ->
- typing Σ Γ B (tSort sT) -> is_relevant typing Σ Γ B.
+ Σ ⨾ Γ ⊢ B : tSort sT -> is_relevant typing Σ Γ B.
 Proof.
  intros concl typed. exists sT. split; [exact typed|constructor].
  pose proof (staged_arity_nonproof B _ _ _ concl typed) as e.
@@ -1708,7 +1708,7 @@ Qed.
 Lemma staged_certified_whnf_endpoint_bounded n : forall Γ t (normal : C.whnf Σ Γ t),
  csize normal <= n ->
  template_partial_endpoint_guards (S (csize normal)) -> forall T,
- typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+ Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
  induction n as [n IH] using Wf_nat.lt_wf_ind.
@@ -1750,7 +1750,7 @@ Qed.
 
 Theorem staged_certified_whnf_endpoint Γ t (normal : C.whnf Σ Γ t)
  (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ t T) (relevant : is_relevant typing Σ Γ T) :
+ (typed : Σ ⨾ Γ ⊢ t : T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans t)).
 Proof.
  exact (staged_certified_whnf_endpoint_bounded _ Γ t normal (le_n _) ready T typed relevant).
@@ -1759,7 +1759,7 @@ Qed.
 Corollary staged_contracted_endpoint Γ t u
  (trace : template_head_contractions Σ Γ t u) (normal : C.whnf Σ Γ u)
  (ready : template_partial_endpoint_guards (S (csize normal))) T
- (typed : typing Σ Γ u T) (relevant : is_relevant typing Σ Γ T) :
+ (typed : Σ ⨾ Γ ⊢ u : T) (relevant : is_relevant typing Σ Γ T) :
  template_local_call (request_whnf (trans_local Γ) (trans t)) (Some (trans u)).
 Proof.
  apply (staged_contractions_prefix wfΣ ds translated universes Γ t u trace).
@@ -1809,7 +1809,7 @@ Context `{model : template_local_model declarations universes}.
 
 Theorem staged_wrap_reducing_case Γ w ci p c brs T md id
   (declared : declared_inductive Σ ci.(ci_ind) md id)
-  (relevant : id.(ind_relevance) = Relevant) (typed_child : typing Σ Γ c T)
+  (relevant : id.(ind_relevance) = Relevant) (typed_child : Σ ⨾ Γ ⊢ c : T)
   (ready : template_wrap_ready (Σ := Σ) w (tCase ci p c brs))
   (parent : template_head_task (Σ := Σ) Γ (template_wrap w (tCase ci p c brs)))
   (inner : template_head_task (Σ := Σ) Γ c)
@@ -2193,7 +2193,7 @@ Qed.
 Corollary staged_head_body_terminates Γ t
  (parent : template_head_task (Σ := Σ) Γ t)
  (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
-   template_partial_head_call_progress child) A (typed : typing Σ Γ t A) (rel : is_relevant typing Σ Γ A) :
+   template_partial_head_call_progress child) A (typed : Σ ⨾ Γ ⊢ t : A) (rel : is_relevant typing Σ Γ A) :
  template_local_run (request_whnf (trans_local Γ) (trans t))
    ↦ Some (trans parent.(head_task_end)).
 Proof.
@@ -2213,7 +2213,7 @@ Corollary staged_split_head_body_terminates {cf : checker_flags} {gc : GuardChec
     Γ t (parent : template_head_task (Σ := Σ) Γ t)
     (earlier : forall child, template_task_lt child (task_head Γ t parent) ->
       template_partial_head_call_progress (model := staged_split_local_model ds (template_universes Σ)) child)
-    A (typed : typing Σ Γ t A) (rel : is_relevant typing Σ Γ A) :
+    A (typed : Σ ⨾ Γ ⊢ t : A) (rel : is_relevant typing Σ Γ A) :
   staged_split_run ds (template_universes Σ)
     (split_local (request_whnf (trans_local Γ) (trans t))) ↦ Some (trans parent.(head_task_end)).
 Proof.
@@ -2269,7 +2269,7 @@ Lemma staged_infer_source_constant Γ kn cb inst :
  declared_constant Σ kn cb ->
  template_local_call
    (request_infer (trans_local Γ) (trans (tConst kn inst)))
-   (Some (trans (subst_instance inst cb.(cst_type)))).
+   (Some (trans cb.(cst_type)@[inst])).
 Proof.
  intro declared. apply (template_local_returns_graph (request_infer (trans_local Γ) (trans (tConst kn inst))) eq_refl).
  change (template_local_exec
@@ -2283,7 +2283,7 @@ Qed.
 
 Lemma staged_principal_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (typed : typing Σ Γ (tCase ci p c brs) T) :
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) :
  template_local_call (request_infer (trans_local Γ) (trans (tCase ci p c brs)))
    (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
 Proof.
@@ -2359,17 +2359,17 @@ Let model := staged_principal_reader_model wfΣ ds translated universes.
 Theorem staged_certified_neutral_reader Γ f n A s
  (cert : C.deep_neutral Σ Γ f n A s) :
  {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
-   typing Σ Γ f T *
+   (Σ ⨾ Γ ⊢ f : T) *
    {W : term & {s0 : sort & principal_exposure W A s0 s *
    {trace : C.whred Σ Γ T W &
-     (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
+     ((Σ ⨾ Γ ⊢ T : tSort s0) * (csize trace < csize cert)) *
      (forall evidence : template_partial_evidence (Σ := Σ),
        csize cert <= comparison_forest_size evidence.1 ->
        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
          template_partial_evidence_lt
            (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
            evidence ->
-         forall u, typing Σ Δ U (tSort u) ->
+         forall u, Σ ⨾ Δ ⊢ U : tSort u ->
          graph body (split_local (request_whnf (trans_local Δ) (trans U)))
            (Some (trans query.(head_task_end)))) ->
        graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}}}.
@@ -2391,7 +2391,7 @@ Theorem staged_certified_spine_reader Γ h T args n R
  (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
    template_partial_evidence_lt
      (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
-   forall u, typing Σ Δ U (tSort u) ->
+   forall u, Σ ⨾ Δ ⊢ U : tSort u ->
    graph body (split_local (request_whnf (trans_local Δ) (trans U)))
      (Some (trans query.(head_task_end)))) :
  orec_returns body (template_split_import
@@ -2419,7 +2419,7 @@ Definition staged_principal_progress (request : template_principal_obligation (�
  match request with
  | principal_core q => core_progress q
  | principal_read Γ f =>
-     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
+     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * (Σ ⨾ Γ ⊢ f : T) ∥ /\
        graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T))
  | principal_apply Γ T args =>
      exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
@@ -2433,7 +2433,7 @@ Definition staged_principal_progress (request : template_principal_obligation (�
 Theorem staged_principal_simulation_induction
  (head_progress : forall Γ U (query : template_head_task (Σ := Σ) Γ U),
    core_progress (partial_evaluation (task_head Γ U query)) ->
-   forall u, typing Σ Γ U (tSort u) ->
+   forall u, Σ ⨾ Γ ⊢ U : tSort u ->
    graph body (split_local (request_whnf (trans_local Γ) (trans U))) (Some (trans query.(head_task_end))))
  (step : forall parent evidence, template_partial_represents parent evidence ->
    (forall child residual, template_principal_represents child residual ->
@@ -2595,11 +2595,11 @@ Proof.
 Qed.
 
 Theorem isconv_template_staged_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
  isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
    problem_type := A; problem_sort := s; problem_kind := CompareValue;
@@ -2610,8 +2610,8 @@ Proof.
 Qed.
 
 Corollary isconv_template_staged_defined {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  defined (isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u)).
 Proof.
  destruct (isconv_template_staged_total left right sorted) as [answer [[terminates result] agrees]].
@@ -2622,8 +2622,8 @@ Qed.
     normalization supplies accessibility; the returned boolean is precisely
     the certified checker's verdict. *)
 Theorem isconv_template_staged_certified_agreement {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦
  Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)).
 Proof.
@@ -2635,10 +2635,10 @@ Proof.
 Qed.
 
 Corollary isconv_template_staged_iff {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  (isconv_template_staged ds universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some true) <->
- ∥ convSpec0 typing Σ Γ  t u A ∥.
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
  destruct (isconv_template_staged_total left right sorted) as [answer [computed agrees]].
  split.
@@ -2646,13 +2646,13 @@ Proof.
    apply agrees. specialize (result terminates). specialize (accepts terminates). congruence.
  - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
-Theorem staged_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H : term & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
+Theorem staged_type_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
+ {H : term & (Σ ⨾ Γ ⊢ A ≡ H : tSort s) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof. exact (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison environment head_rule Γ A s sorted). Qed.
 
 Definition staged_structural_reader_complete Γ t : Type :=
- {X : term & typing Σ Γ t X * graph body
+ {X : term & (Σ ⨾ Γ ⊢ t : X) * graph body
    (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
 
 Lemma staged_structural_reader_immediate Γ t
@@ -2665,7 +2665,7 @@ Proof.
 Qed.
 
 Lemma staged_structural_prim_reader_total Γ p A
- (typed : typing Σ Γ (tPrim p) A) : staged_structural_reader_complete Γ (tPrim p).
+ (typed : Σ ⨾ Γ ⊢ tPrim p : A) : staged_structural_reader_complete Γ (tPrim p).
 Proof.
  destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
  exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
@@ -2694,7 +2694,7 @@ Proof.
 Qed.
 
 Lemma staged_structural_inductive_reader_total Γ ind inst args A
- (typed : typing Σ Γ (tInd ind inst args) A) : staged_structural_reader_complete Γ (tInd ind inst args).
+ (typed : Σ ⨾ Γ ⊢ tInd ind inst args : A) : staged_structural_reader_complete Γ (tInd ind inst args).
 Proof.
  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
@@ -2720,7 +2720,7 @@ Proof.
 Qed.
 
 Lemma staged_structural_constructor_reader_total Γ ind k inst args A
- (typed : typing Σ Γ (tConstruct ind k inst args) A) : staged_structural_reader_complete Γ (tConstruct ind k inst args).
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : A) : staged_structural_reader_complete Γ (tConstruct ind k inst args).
 Proof.
  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
@@ -2745,7 +2745,7 @@ Qed.
 (** Inference recurses only into source subterms. The normalization calls
     needed to expose their inferred types have already been proved total. *)
 
-Lemma staged_leaves Γ t T (typed : typing Σ Γ t T) (leaf : template_split_leaf t) :
+Lemma staged_leaves Γ t T (typed : Σ ⨾ Γ ⊢ t : T) (leaf : template_split_leaf t) :
  staged_structural_reader_complete Γ t.
 Proof.
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
@@ -2803,31 +2803,31 @@ Qed.
 
 (** The structural readers of the staged checker, elaborating at every type
     between the inferred and the assigned one. *)
-Theorem staged_reader_full_total t Γ T (typed : typing Σ Γ t T) :
+Theorem staged_reader_full_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) :
  template_backend_reader_full (backend := staged_backend) Γ t T.
 Proof. exact (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison environment head_rule staged_leaves t Γ T typed). Qed.
 
-Theorem staged_reader_total t Γ T (typed : typing Σ Γ t T) :
+Theorem staged_reader_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) :
  template_backend_reader_complete (backend := staged_backend) Γ t T.
 Proof. exact (template_backend_reader_total wfΣ hInj hHeads hNorm hComparison environment head_rule staged_leaves t Γ T typed). Qed.
 
-Theorem staged_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+Theorem staged_sort_total {Γ A s} (typed : Σ ⨾ Γ ⊢ A : tSort s) :
  template_backend_sort_complete (backend := staged_backend) Γ A s.
 Proof. exact (template_backend_sort_total wfΣ hInj hHeads hNorm hComparison environment head_rule staged_leaves typed). Qed.
 
 Theorem infer_template_conversion_staged_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
  infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison environment head_rule staged_leaves
    (fun Γ t u A s left right sorted => isconv_template_staged_total left right sorted) left right sorted).
 Qed.
 
 Theorem infer_template_conversion_staged_types {Γ X Y a b}
- (hX : typing Σ Γ X (tSort a)) (hY : typing Σ Γ Y (tSort b)) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort a) (hY : Σ ⨾ Γ ⊢ Y : tSort b) :
  exists answer,
  infer_template_conversion_staged ds universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
  (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).
@@ -2837,8 +2837,8 @@ Proof.
 Qed.
 
 Corollary infer_template_conversion_staged_defined {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  defined (infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u)).
 Proof.
  destruct (infer_template_conversion_staged_total left right sorted) as [answer [[terminates result] agrees]].
@@ -2846,8 +2846,8 @@ Proof.
 Qed.
 
 Theorem infer_template_conversion_staged_certified_agreement {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦
  Some (conversion_answer (isconv_term_view (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) left right sorted)).
 Proof.
@@ -2859,10 +2859,10 @@ Proof.
 Qed.
 
 Corollary infer_template_conversion_staged_iff {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  (infer_template_conversion_staged ds universes (trans_local Γ) (trans t) (trans u) ↦ Some true) <->
- ∥ convSpec0 typing Σ Γ  t u A ∥.
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
  destruct (infer_template_conversion_staged_total left right sorted) as [answer [computed agrees]].
  split.
@@ -2871,7 +2871,7 @@ Proof.
  - intro converted. pose proof (proj2 agrees converted) as same. now rw same in computed.
 Qed.
 Theorem staged_conv_complete {Γ X A sX sA}
- (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) (r : PCUICArityRaise.Raise Σ Γ X A) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort sX) (hA : Σ ⨾ Γ ⊢ A : tSort sA) (r : PCUICArityRaise.Raise Σ Γ X A) :
  exists plan, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
 Proof.
@@ -2880,7 +2880,7 @@ Proof.
 Qed.
 
 Theorem staged_conv_total {Γ X A sX sA}
- (hX : typing Σ Γ X (tSort sX)) (hA : typing Σ Γ A (tSort sA)) :
+ (hX : Σ ⨾ Γ ⊢ X : tSort sX) (hA : Σ ⨾ Γ ⊢ A : tSort sA) :
  exists r, TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans X) (trans A) ↦ Some r.
 Proof.
@@ -2889,7 +2889,7 @@ Proof.
 Qed.
 
 Theorem staged_conv_sound {Γ B A sB sA plan}
- (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
+ (hB : Σ ⨾ Γ ⊢ B : tSort sB) (hA : Σ ⨾ Γ ⊢ A : tSort sA)
  (run : TemplateConversionCumul.template_backend_cumul declarations universes
    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
  TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.

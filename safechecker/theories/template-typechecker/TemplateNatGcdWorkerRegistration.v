@@ -126,8 +126,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (remainder_typed : typing Σ [] remainder (arithmetic_binary_type key)).
 
 Lemma arithmetic_gcd_recursive_type_sorted :
- typing Σ (arithmetic_measure_step_context key bound true)
-  (arithmetic_gcd_recursive_type key bound remainder) (tSort sSProp).
+ Σ ⨾ arithmetic_measure_step_context key bound true ⊢
+  arithmetic_gcd_recursive_type key bound remainder : tSort sSProp.
 Proof.
  pose proof (arithmetic_measure_step_context_wf wfΣ view found bound true sprop_valid bound_typed) as local.
  unfold arithmetic_gcd_recursive_type.
@@ -145,8 +145,8 @@ Theorem arithmetic_gcd_recursive_check_correct proof :
  exists result, arithmetic_gcd_recursive_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) (trans bound) (trans remainder) proof ↦ result /\
  match result with None => True | Some _ =>
- ∥ ∑ recovered, typing Σ (arithmetic_measure_step_context key bound true)
-  recovered (arithmetic_gcd_recursive_type key bound remainder) * (trans recovered = proof) ∥ end.
+ ∥ ∑ recovered, (Σ ⨾ arithmetic_measure_step_context key bound true ⊢
+  recovered : arithmetic_gcd_recursive_type key bound remainder) * (trans recovered = proof) ∥ end.
 Proof.
  unfold arithmetic_gcd_recursive_check.
  rewrite <- arithmetic_measure_step_context_erasure, <- arithmetic_gcd_recursive_type_erasure.

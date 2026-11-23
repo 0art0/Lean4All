@@ -134,8 +134,8 @@ Record case_annotation_constraints ci (p : predicate term) ps md id indices := {
 
 (** The sort a sort lives at.  The conversion checker compares two TYPES at
     this sort, and takes the certificate propositionally. *)
-Definition sort_sorting {Γ s A} (h : typing Σ Γ A (tSort s)) :
-    ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥.
+Definition sort_sorting {Γ s A} (h : Σ ⨾ Γ ⊢ A : tSort s) :
+    ∥ Σ ⨾ Γ ⊢ tSort s : tSort (Sort.super s) ∥.
 Proof.
   apply sq. apply type_Sort;
     [exact (typing_wf_local h)|exact (typing_wf_sort wfΣ h)].
@@ -342,30 +342,30 @@ Inductive annotation_derivation : elaboration_judgment -> Type :=
 
 (** A sorted domain provides the binder judgement, including relevance. *)
 Definition recovered_assumption {Γ : context} {na : aname} {A : term} {s : sort}
-    (hA : typing Σ Γ A (tSort s)) (hr : isSortRel s na.(binder_relevance)) :
+    (hA : Σ ⨾ Γ ⊢ A : tSort s) (hr : isSortRel s na.(binder_relevance)) :
     lift_typing typing Σ Γ (j_vass_s na A s).
 Proof.
   split; [exact tt|]. exists s. split; [exact hA|]. constructor; split; [reflexivity|exact hr].
 Defined.
 
 Definition recovered_definition {Γ : context} {na : aname} {value A : term} {s : sort}
-    (hA : typing Σ Γ A (tSort s)) (hr : isSortRel s na.(binder_relevance))
-    (hb : typing Σ Γ value A) :
+    (hA : Σ ⨾ Γ ⊢ A : tSort s) (hr : isSortRel s na.(binder_relevance))
+    (hb : Σ ⨾ Γ ⊢ value : A) :
     lift_typing typing Σ Γ (Judge (Some value) A (Some s) (Some na.(binder_relevance))).
 Proof.
   split; [exact hb|]. exists s. split; [exact hA|]. constructor; split; [reflexivity|exact hr].
 Defined.
 
 Definition recovered_body {Γ : context} {na : aname} {value A : term} {s : sort}
-    (hA : typing Σ Γ A (tSort s)) (hr : isSortRel s na.(binder_relevance))
-    (hb : typing Σ Γ value A) :
+    (hA : Σ ⨾ Γ ⊢ A : tSort s) (hr : isSortRel s na.(binder_relevance))
+    (hb : Σ ⨾ Γ ⊢ value : A) :
     lift_typing typing Σ Γ (TermTypRel value A na.(binder_relevance)).
 Proof.
   split; [exact hb|]. exists s. split; [exact hA|]. constructor; split; [exact I|exact hr].
 Defined.
 
 Lemma recovered_product_codom {Γ na sA sB A B U}
-    (ht : typing Σ Γ (tProd na sA sB A B) U) :
-  typing Σ (Γ ,, vass na sA A) B (tSort sB).
+    (ht : Σ ⨾ Γ ⊢ tProd na sA sB A B : U) :
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB.
 Proof using Type. clear wfΣ hInj hHeads hNorm hComparison. depind ht; eauto. Qed.
 End Bidirectional.

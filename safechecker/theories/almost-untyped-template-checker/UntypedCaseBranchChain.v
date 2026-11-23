@@ -69,24 +69,24 @@ Lemma case_branch_type_params_chain (w : wf Σ) {Γ} {ci : case_info}
         (forget_types br.(bcontext)) cd
         ,,, case_branch_spine_tel ci.(ci_ind) md id p' cd))
     (* the two returns, and their comparison in the LEFT predicate context *)
-    (hretL : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
-    (hretR : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p')
-      p'.(preturn) (tSort p'.(psort)))
+    (hretL : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort))
+    (hretR : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p' ⊢
+      p'.(preturn) : tSort p'.(psort))
     (cret : PCUICConversionChain.Chain Σ
       (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
       p.(preturn) p'.(preturn))
     (* each branch type's sorting, in its own branch context *)
-    (hsortedL : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd)
+    (hsortedL : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-      (tSort p.(psort)))
-    (hsortedR : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
-        (forget_types br'.(bcontext)) cd)
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+      tSort p.(psort))
+    (hsortedR : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p'
+        (forget_types br'.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p' br'
-        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-      (tSort p'.(psort)))
+        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+      tSort p'.(psort))
     (* and the two spines, related *)
     (hsub : forall τL τR,
       make_context_subst (List.rev (case_branch_spine_tel ci.(ci_ind) md id p cd))

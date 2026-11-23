@@ -83,12 +83,12 @@ Definition comparable_join Γ t u A B (c : comparable_types Γ A B) : Prop :=
  end.
 
 Definition untyped_convertible Γ t u : Prop :=
- forall A B, typing Σ Γ t A -> typing Σ Γ u B -> forall c : comparable_types Γ A B,
+ forall A B, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> forall c : comparable_types Γ A B,
  comparable_join Γ t u A B c.
 
 (** A typed conversion gives an erased join. Conversion between type
     codes at a sort also gives a [Chain] step, as [comparable_conv] records. *)
-Lemma conversion_join {Γ t u A} : convSpec0 typing Σ Γ  t u A ->
+Lemma conversion_join {Γ t u A} : Σ ⨾ Γ ⊢ t ≡ u : A ->
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u.
 Proof.
  intros c A' B' left right. apply sq. exists u, u. split; [|split].
@@ -97,7 +97,7 @@ Proof.
  - reflexivity.
 Qed.
 
-Definition comparable_conv {Γ A B s} (c : convSpec0 typing Σ Γ  A B (tSort s)) :
+Definition comparable_conv {Γ A B s} (c : Σ ⨾ Γ ⊢ A ≡ B : tSort s) :
  comparable_types Γ A B :=
  inl (inl (PCUICConversionChain.chain_cons (s; c) (PCUICConversionChain.chain_nil _ _ _))).
 
@@ -149,8 +149,8 @@ Qed.
 
 (** A join is stable under conversion of either side at its own type. *)
 Lemma join_conversion {Γ t t0 u u0} :
- (forall A, typing Σ Γ t A -> convSpec0 typing Σ Γ t t0 A) ->
- (forall B, typing Σ Γ u B -> convSpec0 typing Σ Γ u u0 B) ->
+ (forall A, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t ≡ t0 : A) ->
+ (forall B, Σ ⨾ Γ ⊢ u : B -> Σ ⨾ Γ ⊢ u ≡ u0 : B) ->
  join Γ Γ t0 u0 -> join Γ Γ t u.
 Proof.
  intros ct cu j A B left right.
@@ -165,18 +165,18 @@ Qed.
 (** Weak head normalisation is only asked of terms whose type's sort is not
     [SProp]: the proof check comes first. *)
 Definition whnf_sound Γ' t' (r : option Ast.term) : Prop :=
- forall Γ t A s, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+ forall Γ t A s, Γ' = trans_local Γ -> t' = trans t -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s ->
  Sort.is_sprop s = false ->
- forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × convSpec0 typing Σ Γ  t t0 A ∥.
+ forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × Σ ⨾ Γ ⊢ t ≡ t0 : A ∥.
 
 Definition infer_sound Γ' t' (r : option Ast.term) : Prop :=
- forall Γ t A, Γ' = trans_local Γ -> t' = trans t -> typing Σ Γ t A ->
- forall X, r = Some X -> ∥ ∑ t0 X0, (trans t0 = trans t) × typing Σ Γ t0 X0 × (trans X0 = X) ×
+ forall Γ t A, Γ' = trans_local Γ -> t' = trans t -> Σ ⨾ Γ ⊢ t : A ->
+ forall X, r = Some X -> ∥ ∑ t0 X0, (trans t0 = trans t) × Σ ⨾ Γ ⊢ t0 : X0 × (trans X0 = X) ×
    PCUICArityRaise.Raise Σ Γ X0 A ∥.
 
 Definition sort_sound Γ' A' (r : option sort) : Prop :=
- forall Γ A s0, Γ' = trans_local Γ -> A' = trans A -> typing Σ Γ A (tSort s0) ->
- forall s, r = Some s -> ∥ ∑ A0, (trans A0 = trans A) × typing Σ Γ A0 (tSort s) ×
+ forall Γ A s0, Γ' = trans_local Γ -> A' = trans A -> Σ ⨾ Γ ⊢ A : tSort s0 ->
+ forall s, r = Some s -> ∥ ∑ A0, (trans A0 = trans A) × Σ ⨾ Γ ⊢ A0 : tSort s ×
    leq_sort (global_ext_constraints Σ) s s0 ∥.
 
 Local Abbreviation split := (@template_split_body declarations universes backend).
@@ -273,8 +273,8 @@ Qed.
 (** At chain related types the join is a conversion at the left type. *)
 Lemma untyped_convertible_conversion
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) {Γ t u A B} :
- untyped_convertible Γ t u -> typing Σ Γ t A -> typing Σ Γ u B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ convSpec0 typing Σ Γ  t u A ∥.
+ untyped_convertible Γ t u -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
  intros h left right ch.
  exact (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
@@ -287,11 +287,11 @@ Context (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjec
 Local Notation uc := PCUICEraseAnnotations.up_core.
 Local Notation SL := TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts.
 
-Lemma typed_sort {Γ t T} : typing Σ Γ t T -> ∑ s, typing Σ Γ T (tSort s).
+Lemma typed_sort {Γ t T} : Σ ⨾ Γ ⊢ t : T -> ∑ s, Σ ⨾ Γ ⊢ T : tSort s.
 Proof. exact (PCUICAnnotatedTypingBoundary.annotated_typing_boundary (wfΣ := wfΣ)). Qed.
 
 (** A type is chain related to the core of its tower of lifts. *)
-Lemma chain_up_core {Γ T s} : typing Σ Γ T (tSort s) -> PCUICConversionChain.Chain Σ Γ (uc T) T.
+Lemma chain_up_core {Γ T s} : Σ ⨾ Γ ⊢ T : tSort s -> PCUICConversionChain.Chain Σ Γ (uc T) T.
 Proof.
  induction T in s |- *; intro h; try exact (PCUICConversionChain.chain_nil _ _ _).
  cbn [PCUICEraseAnnotations.up_core]. destruct (PCUICConversionBoundary.inversion_tUp h) as [hA [w l]].
@@ -299,7 +299,7 @@ Proof.
    (PCUICConversionChain.chain_raise hA w l (PCUICConversionChain.chain_nil _ _ _))).
 Qed.
 
-Lemma arity_chain_sort_absurd {Γ T S s na sA sB D C} : typing Σ Γ T (tSort S) ->
+Lemma arity_chain_sort_absurd {Γ T S s na sA sB D C} : Σ ⨾ Γ ⊢ T : tSort S ->
  uc T = tProd na sA sB D C -> PCUICConversionChain.Chain Σ Γ T (tSort s) -> False.
 Proof.
  intros hT e ch. destruct (PCUICLiftTower.up_core_typed hT) as [s0 h0].
@@ -308,8 +308,8 @@ Proof.
 Qed.
 
 (** An inductive node is never chain related to a type whose core is a product. *)
-Lemma ind_chain_arity_absurd {Γ i u args T S s na sA sB D C} : typing Σ Γ (tInd i u args) (tSort S) ->
- typing Σ Γ T (tSort s) -> uc T = tProd na sA sB D C ->
+Lemma ind_chain_arity_absurd {Γ i u args T S s na sA sB D C} : Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
+ Σ ⨾ Γ ⊢ T : tSort s -> uc T = tProd na sA sB D C ->
  PCUICConversionChain.Chain Σ Γ (tInd i u args) T -> False.
 Proof.
  intros hI hT e ch.
@@ -324,7 +324,7 @@ Qed.
     chain related types they are convertible, at two sorts the [Chain] is the
     property itself, and they are never typed at arities. *)
 Lemma type_chain_convertible {Γ t u s s'} : PCUICConversionChain.Chain Σ Γ t u ->
- typing Σ Γ t (tSort s) -> typing Σ Γ u (tSort s') -> untyped_convertible Γ t u.
+ Σ ⨾ Γ ⊢ t : tSort s -> Σ ⨾ Γ ⊢ u : tSort s' -> untyped_convertible Γ t u.
 Proof.
  intros ch ht hu A B left right c.
  destruct c as [[chAB|(sx & sy & eA & eB)]|(na & sA & sB & D & C & na' & sA' & sB' & D' & C' & l & l' & ((((eA & eC) & eB) & eC') & dom))];
@@ -375,7 +375,7 @@ Proof.
 Qed.
 
 (** An inductive node under lifts has a type chain related to a sort. *)
-Lemma ind_under_lifts_sorted {Γ t T i v args} : typing Σ Γ t T -> SL t = tInd i v args ->
+Lemma ind_under_lifts_sorted {Γ t T i v args} : Σ ⨾ Γ ⊢ t : T -> SL t = tInd i v args ->
  ∑ s, PCUICConversionChain.Chain Σ Γ T (tSort s).
 Proof.
  induction t in T |- *; intros h e; cbn [TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts] in e;
@@ -397,8 +397,8 @@ Qed.
 
 (** A term whose type is chain related to a sort is chain related to its
     core below the lifts, which is typed at a sort. *)
-Lemma lifts_at_sort {Γ t T s} : typing Σ Γ t T -> PCUICConversionChain.Chain Σ Γ T (tSort s) ->
- PCUICConversionChain.Chain Σ Γ (SL t) t × ∑ s0, typing Σ Γ (SL t) (tSort s0).
+Lemma lifts_at_sort {Γ t T s} : Σ ⨾ Γ ⊢ t : T -> PCUICConversionChain.Chain Σ Γ T (tSort s) ->
+ PCUICConversionChain.Chain Σ Γ (SL t) t × ∑ s0, Σ ⨾ Γ ⊢ SL t : tSort s0.
 Proof.
  induction t in T, s |- *; intros h ch; cbn [TemplateConversionSplitNeutrals.TemplateConversionPartialSoundness.strip_lifts].
  all: try solve [exact (PCUICConversionChain.chain_nil _ _ _, (s; PCUICChainCollapse.chain_retype wfΣ ch h))].
@@ -429,8 +429,8 @@ Proof.
 Qed.
 
 (** A constructor node is typed at a type chain related to an inductive type. *)
-Lemma construct_family {Γ i k v args T} : typing Σ Γ (tConstruct i k v args) T ->
- ∑ a S, PCUICConversionChain.Chain Σ Γ T (tInd i v a) × typing Σ Γ (tInd i v a) (tSort S).
+Lemma construct_family {Γ i k v args T} : Σ ⨾ Γ ⊢ tConstruct i k v args : T ->
+ ∑ a S, PCUICConversionChain.Chain Σ Γ T (tInd i v a) × Σ ⨾ Γ ⊢ tInd i v a : tSort S.
 Proof.
  intro h. destruct (PCUICAlphaAdmissible.inversion_tConstruct (wfΣ := wfΣ) h) as (md & id & cd & wfl & d & ci & ok).
  destruct (PCUICConstructorObserver.constructor_at_parameterized_family (wfΣ := wfΣ) d h) as [_ [_ fam]].
@@ -439,7 +439,7 @@ Proof.
 Qed.
 
 (** No lift sits above a term typed at an inductive type. *)
-Lemma lifts_at_ind {Γ t T i v a} : typing Σ Γ t T -> PCUICConversionChain.Chain Σ Γ T (tInd i v a) -> SL t = t.
+Lemma lifts_at_ind {Γ t T i v a} : Σ ⨾ Γ ⊢ t : T -> PCUICConversionChain.Chain Σ Γ T (tInd i v a) -> SL t = t.
 Proof.
  intros h ch. destruct t; try reflexivity; exfalso;
    destruct (PCUICComputationalNormalSound.ComputationalSoundness.typing_principal h) as [H0 [hh [hH ch0]]]; depelim hh.
@@ -453,7 +453,7 @@ Proof.
 Qed.
 
 (** A constructor node is never below a lift. *)
-Lemma construct_under_lifts {Γ t T i k v args} : typing Σ Γ t T -> SL t = tConstruct i k v args ->
+Lemma construct_under_lifts {Γ t T i k v args} : Σ ⨾ Γ ⊢ t : T -> SL t = tConstruct i k v args ->
  t = tConstruct i k v args.
 Proof.
  induction t in T |- *; intros h e; cbn [SL] in e; try exact e.
@@ -471,7 +471,7 @@ Qed.
 
 (** The types of a constructor node and of any other term are comparable
     only by a chain. *)
-Lemma construct_comparable {Γ i k v args A B} : typing Σ Γ (tConstruct i k v args) A ->
+Lemma construct_comparable {Γ i k v args A B} : Σ ⨾ Γ ⊢ tConstruct i k v args : A ->
  forall c : comparable_types Γ A B, ∑ ch, c = inl (inl ch).
 Proof.
  intros left c. destruct (construct_family left) as (a & S & chI & hI).

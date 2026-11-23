@@ -179,12 +179,12 @@ Proof.
 Qed.
 
 Lemma arithmetic_code_function_check_correct domain raw_function :
- typing Σ [] domain (tSort Sort.type1) ->
+ Σ ⨾ [] ⊢ domain : tSort Sort.type1 ->
  exists result,
  arithmetic_code_function_check declarations (template_universes Σ) valid_sort valid_instance
   (trans domain) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_code_function_type domain) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_code_function_type domain) * (trans f = raw_function) ∥ end.
 Proof.
  intros domain_sorted. unfold arithmetic_code_function_check.
  destruct (valid_sort sSProp) eqn:valid;[|exists None;split;[apply hasdef_ret|exact I]].
@@ -205,14 +205,14 @@ Context {key md} (view : literal_nat_rule_view key md)
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 Lemma arithmetic_frame_body_check_correct negate positive negative raw_body :
  wf_sort Σ sSProp ->
- typing Σ [] negate (arithmetic_code_function_type (tSort sSProp)) ->
- typing Σ [] positive (arithmetic_code_function_type (literal_nat_type boolean)) ->
- typing Σ [] negative (arithmetic_code_function_type (literal_nat_type boolean)) ->
+ Σ ⨾ [] ⊢ negate : arithmetic_code_function_type (tSort sSProp) ->
+ Σ ⨾ [] ⊢ positive : arithmetic_code_function_type (literal_nat_type boolean) ->
+ Σ ⨾ [] ⊢ negative : arithmetic_code_function_type (literal_nat_type boolean) ->
  exists result,
  arithmetic_frame_body_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) (trans negate) (trans positive) (trans negative) raw_body ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ body, typing Σ (arithmetic_boolean_frame_context key boolean negate positive negative) body (literal_nat_type key) *
+  ∥ ∑ body, (Σ ⨾ arithmetic_boolean_frame_context key boolean negate positive negative ⊢ body : literal_nat_type key) *
    (trans body = raw_body) ∥ end.
 Proof.
  intros sprop_valid nt pt qt.
@@ -253,10 +253,10 @@ Local Arguments checked_frame_negative {raw_negate raw_positive raw_negative raw
 Local Arguments checked_frame_body {raw_negate raw_positive raw_negative raw_body} _.
 
 Lemma arithmetic_code_function_accepted domain raw_function answer :
- typing Σ [] domain (tSort Sort.type1) ->
+ Σ ⨾ [] ⊢ domain : tSort Sort.type1 ->
  arithmetic_code_function_check declarations (template_universes Σ) valid_sort valid_instance
   (trans domain) raw_function ↦ Some answer ->
- ∥ ∑ f, typing Σ [] f (arithmetic_code_function_type domain) * (trans f = raw_function) ∥.
+ ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_code_function_type domain) * (trans f = raw_function) ∥.
 Proof.
  intros sorted observed.
  destruct (arithmetic_code_function_check_correct domain raw_function sorted) as [result [run correct]].
@@ -304,12 +304,12 @@ Proof.
  repeat split;assumption.
 Qed.
 Lemma arithmetic_opaque_proof_check_correct Γ P raw :
- typing Σ Γ P (tSort sSProp) ->
+ Σ ⨾ Γ ⊢ P : tSort sSProp ->
  exists result,
   direct_check declarations (template_universes Σ) (trans_local Γ)
    (arithmetic_frame_infer declarations (template_universes Σ) valid_sort valid_instance raw (trans_local Γ))
    (trans P) ↦ result /\
-  match result with None => True | Some _ => ∥ ∑ proof, typing Σ Γ proof P * (trans proof = raw) ∥ end.
+  match result with None => True | Some _ => ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : P) * (trans proof = raw) ∥ end.
 Proof.
  intros sorted.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -321,11 +321,11 @@ Proof.
 Qed.
 
 Lemma arithmetic_opaque_proof_accepted Γ P raw answer :
- typing Σ Γ P (tSort sSProp) ->
+ Σ ⨾ Γ ⊢ P : tSort sSProp ->
  direct_check declarations (template_universes Σ) (trans_local Γ)
   (arithmetic_frame_infer declarations (template_universes Σ) valid_sort valid_instance raw (trans_local Γ))
   (trans P) ↦ Some answer ->
- ∥ ∑ proof, typing Σ Γ proof P * (trans proof = raw) ∥.
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : P) * (trans proof = raw) ∥.
 Proof.
  intros sorted observed.
  destruct (arithmetic_opaque_proof_check_correct Γ P raw sorted) as [result [run correct]].
@@ -341,13 +341,13 @@ Definition arithmetic_frame_boundary_certificate raw_negate raw_positive raw_neg
  let qt := checked_frame_negative certificate in
  let body := checked_frame_body certificate in
  ∑ proof,
-   typing Σ (arithmetic_boolean_boundary_context key boolean nt pt qt bit)
-    proof (arithmetic_frame_handler_domain boolean nt bit) *
+   (Σ ⨾ arithmetic_boolean_boundary_context key boolean nt pt qt bit ⊢
+    proof : arithmetic_frame_handler_domain boolean nt bit) *
    (trans proof = raw_proof) *
-   convSpec0 typing Σ (arithmetic_boolean_boundary_context key boolean nt pt qt bit)
-    (arithmetic_boolean_boundary_body boolean bit body)
-    (arithmetic_proof_apply key (arithmetic_frame_handler_domain boolean nt bit)
-      (arithmetic_frame_handler key boolean nt bit) proof) (literal_nat_type key).
+   (Σ ⨾ arithmetic_boolean_boundary_context key boolean nt pt qt bit ⊢
+    arithmetic_boolean_boundary_body boolean bit body ≡
+    arithmetic_proof_apply key (arithmetic_frame_handler_domain boolean nt bit)
+      (arithmetic_frame_handler key boolean nt bit) proof : literal_nat_type key).
 
 Lemma arithmetic_frame_boundary_check_sound raw_negate raw_positive raw_negative raw_body
  (certificate : arithmetic_frame_body_certificate raw_negate raw_positive raw_negative raw_body) bit raw_proof :
@@ -436,11 +436,11 @@ Lemma arithmetic_checked_frame_case raw_negate raw_positive raw_negative raw_bod
   (arithmetic_boolean_boundary_context key boolean (checked_frame_negate certificate)
     (checked_frame_positive certificate) (checked_frame_negative certificate) bit) ->
  ∥ ∑ proof, (trans proof = raw_proof) *
-  convSpec0 typing Σ Γ (subst0 ss (checked_frame_body certificate))
-   (subst0 [no;yes;map_no;map_yes;P]
+  (Σ ⨾ Γ ⊢ subst0 ss (checked_frame_body certificate) ≡
+   subst0 [no;yes;map_no;map_yes;P]
     (arithmetic_proof_apply key (arithmetic_frame_handler_domain boolean (checked_frame_negate certificate) bit)
-     (arithmetic_frame_handler key boolean (checked_frame_negate certificate) bit) proof))
-   (literal_nat_type key) ∥.
+     (arithmetic_frame_handler key boolean (checked_frame_negate certificate) bit) proof) :
+   literal_nat_type key) ∥.
 Proof.
  intros checked local related arguments.
  destruct checked as [proof [[proof_typed proof_erased] equation]].
@@ -561,13 +561,13 @@ Lemma arithmetic_checked_frame_data_conversion raw_negate raw_positive raw_negat
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
   (arithmetic_boolean_frame_context key boolean (checked_frame_negate certificate)
     (checked_frame_positive certificate) (checked_frame_negative certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  ∥ ∑ proof, (trans proof = raw_proof) *
-  convSpec0 typing Σ Γ (subst0 [no;yes;map_no;map_yes;b;P] (checked_frame_body certificate))
-   (subst0 [no;yes;map_no;map_yes;P]
+  (Σ ⨾ Γ ⊢ subst0 [no;yes;map_no;map_yes;b;P] (checked_frame_body certificate) ≡
+   subst0 [no;yes;map_no;map_yes;P]
     (arithmetic_proof_apply key (arithmetic_frame_handler_domain boolean (checked_frame_negate certificate) bit)
-     (arithmetic_frame_handler key boolean (checked_frame_negate certificate) bit) proof))
-   (literal_nat_type key) ∥.
+     (arithmetic_frame_handler key boolean (checked_frame_negate certificate) bit) proof) :
+   literal_nat_type key) ∥.
 Proof.
  intros checked local arguments comparison.
  destruct checked as [proof [[proof_typed proof_erased] equation]].

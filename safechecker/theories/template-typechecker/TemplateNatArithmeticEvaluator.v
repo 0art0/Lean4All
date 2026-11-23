@@ -746,8 +746,8 @@ Proof.
 Qed.
 Lemma arithmetic_value_in_context expression ind value Γ :
  arithmetic_value_correct expression ind value -> wf_local Σ Γ ->
- ∥ ∑ t, (typing Σ Γ t (tInd ind [] []) * (trans t = arithmetic_expression_raw expression)) *
-   convSpec0 typing Σ Γ t (tNat ind value) (tInd ind [] []) ∥.
+ ∥ ∑ t, ((Σ ⨾ Γ ⊢ t : tInd ind [] []) * (trans t = arithmetic_expression_raw expression)) *
+   (Σ ⨾ Γ ⊢ t ≡ tNat ind value : tInd ind [] []) ∥.
 Proof.
  intros [[t [[typed erased] converted]]] local.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.

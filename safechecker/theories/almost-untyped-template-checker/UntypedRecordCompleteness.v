@@ -200,8 +200,8 @@ Ltac refute_non_record declared heta :=
     operand's fresh certificate at the inductive is a record node whose
     argument certificates bound the projections' forms. *)
 Lemma record_complete (i : head_input (Σ := Σ) (declarations := declarations)) ind inst args mdecl idecl rmd rid count npars instance
- (convI : convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) (tInd ind inst args) (tSort i.(hi_s)))
- (sortedI : typing Σ i.(hi_Γ) (tInd ind inst args) (tSort i.(hi_s)))
+ (convI : Σ ⨾ i.(hi_Γ) ⊢ i.(hi_A) ≡ tInd ind inst args : tSort i.(hi_s))
+ (sortedI : Σ ⨾ i.(hi_Γ) ⊢ tInd ind inst args : tSort i.(hi_s))
  (declared : declared_inductive Σ ind mdecl idecl) (heta : eta_record idecl = true)
  (block : trans_minductive_body ind.(inductive_mind) mdecl = Some rmd)
  (one : trans_one_ind_body ind.(inductive_mind) count npars instance idecl = Some rid) :
@@ -305,9 +305,9 @@ Definition completeness_from_neutral (no : untyped_neutral_case_obligations) :
 
 (** Completeness of the checker, up to the neutral head case. *)
 Theorem untyped_complete_from_neutral (no : untyped_neutral_case_obligations) Γ t u A s
- (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof. exact (untyped_engine_complete wfΣ hInj hHeads hNorm hComparison (completeness_from_neutral no) Γ t u A s left right sorted). Qed.
 
 End Record.

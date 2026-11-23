@@ -123,7 +123,7 @@ Proof.
 Qed.
 
 Lemma plain_view_instance u t :
-  plain_view (subst_instance u t) = subst_instance u (plain_view t).
+  plain_view t@[u] = (plain_view t)@[u].
 Proof.
   induction t using term_forall_list_ind; cbn in *;
     autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch in *;
@@ -216,7 +216,7 @@ Proof.
 Qed.
 
 Lemma plain_view_context_instance u Γ :
-  plain_view_context (subst_instance u Γ) = subst_instance u (plain_view_context Γ).
+  plain_view_context Γ@[u] = (plain_view_context Γ)@[u].
 Proof.
   rw /plain_view_context. unfold subst_instance; cbn.
   unfold subst_instance_context, map_context, map_context_su. rw !map_map. apply map_ext.

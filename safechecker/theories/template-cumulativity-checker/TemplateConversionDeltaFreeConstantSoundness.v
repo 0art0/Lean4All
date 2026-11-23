@@ -48,7 +48,7 @@ Local Abbreviation invariant := (call_invariant (Σ:=Σ) declarations).
 
 Lemma quot_ind_dispatch Γ name instance cb arguments A raw
  (declared : declared_constant Σ name cb) (kind : cb.(cst_quot)=Some QuotInd)
- (typed : typing Σ Γ (mkApps (tConst name instance) arguments) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps (tConst name instance) arguments : A)
  (relevant : is_relevant typing Σ Γ A) :
  under invariant (TemplatePartial.p_quot_step declarations (trans_local Γ)
    (trans(tConst name instance)) (trans_constant_body cb) instance
@@ -90,7 +90,7 @@ Variable quot_lift_dispatch : forall Γ name instance cb arguments A raw,
  result (Σ:=Σ) Γ (mkApps(tConst name instance) arguments) A (Some raw).
 
 Theorem constant_dispatch Γ name instance arguments A raw
- (typed : typing Σ Γ (mkApps(tConst name instance) arguments) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps(tConst name instance) arguments : A)
  (relevant : is_relevant typing Σ Γ A) :
  under invariant (TemplateDeltaFree.application_step declarations universes
    (trans_local Γ) (trans(tConst name instance))

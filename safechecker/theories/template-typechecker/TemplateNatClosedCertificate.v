@@ -120,13 +120,13 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
    (template_completed_backend declarations (template_universes Σ)).(template_split_body)).
 
 Lemma arithmetic_frozen_values {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
   frozen.(template_split_execute)
    (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u))
     ↦ Some answer /\
-  (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+  (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ;problem_left := t;problem_right := u;
   problem_type := A;problem_sort := s;problem_kind := CompareValue;
@@ -140,10 +140,10 @@ Qed.
 Lemma arithmetic_frozen_boolean_correct boolean bmd
  (view : literal_block_view LiteralBool boolean bmd)
  (found : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) source
- (typed : typing Σ [] source (literal_nat_type boolean)) :
+ (typed : Σ ⨾ [] ⊢ source : literal_nat_type boolean) :
  exists result, arithmetic_frozen_boolean declarations (template_universes Σ) frozen boolean (trans source) ↦ result /\
  match result with None => True | Some bit =>
-   ∥ convSpec0 typing Σ [] source (arithmetic_boolean boolean bit) (literal_nat_type boolean) ∥ end.
+   ∥ Σ ⨾ [] ⊢ source ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ∥ end.
 Proof.
  destruct (arithmetic_frozen_values (sq typed)
    (sq (arithmetic_boolean_typing view found [] true ltac:(constructor)))
@@ -170,8 +170,8 @@ Lemma arithmetic_closed_boolean_value boolean bmd
    (mkInd boolean 0) [] candidate ↦ Some tt ->
  arithmetic_frozen_boolean declarations (template_universes Σ) frozen boolean candidate ↦ Some bit ->
  forall Γ, wf_local Σ Γ ->
- ∥ ∑ source, ((typing Σ Γ source (literal_nat_type boolean)) * (trans source = candidate)) *
-   convSpec0 typing Σ Γ source (arithmetic_boolean boolean bit) (literal_nat_type boolean) ∥.
+ ∥ ∑ source, ((Σ ⨾ Γ ⊢ source : literal_nat_type boolean) * (trans source = candidate)) *
+   (Σ ⨾ Γ ⊢ source ≡ arithmetic_boolean boolean bit : literal_nat_type boolean) ∥.
 Proof.
  intros checked compared Γ local.
  destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated

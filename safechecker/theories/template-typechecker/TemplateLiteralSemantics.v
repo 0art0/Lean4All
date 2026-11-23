@@ -15,7 +15,7 @@ Definition literal_environment_semantics {cf : checker_flags} {gc : GuardChecker
  (env : global_env) requests : Prop :=
  forall u Γ key value, requested requests LiteralNat = Some key ->
  wf_local (env,u) Γ ->
- ∥ typing (env,u) Γ (literal_denotation key value) (literal_nat_type key) ∥.
+ ∥ (env,u) ⨾ Γ ⊢ literal_denotation key value : literal_nat_type key ∥.
 
 Theorem direct_literal_environment_semantics {cf : checker_flags} {gc : GuardChecker}
  {pc : PositivityCriterion} {pst : PositivityStable}
@@ -49,7 +49,7 @@ Corollary literal_environment_readback_typing {cf : checker_flags} {gc : GuardCh
  env requests (semantics : literal_environment_semantics env requests) u Γ key t value :
  requested requests LiteralNat = Some key -> wf_local (env,u) Γ ->
  literal_readback key t = Some value ->
- ∥ typing (env,u) Γ t (literal_nat_type key) ∥.
+ ∥ (env,u) ⨾ Γ ⊢ t : literal_nat_type key ∥.
 Proof.
  intros selected local recognized.
  rewrite <- (literal_readback_exact _ _ _ recognized).

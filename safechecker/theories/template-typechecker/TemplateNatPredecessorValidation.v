@@ -57,9 +57,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
 Lemma predecessor_equation_typing predecessor successor :
- typing Σ [] predecessor (arithmetic_unary_type key) ->
- typing Σ (arithmetic_two_context key) (predecessor_source_left successor key predecessor) (literal_nat_type key) *
- typing Σ (arithmetic_two_context key) (predecessor_source_right successor key) (literal_nat_type key).
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key ->
+ (Σ ⨾ arithmetic_two_context key ⊢ predecessor_source_left successor key predecessor : literal_nat_type key) *
+ (Σ ⨾ arithmetic_two_context key ⊢ predecessor_source_right successor key : literal_nat_type key).
 Proof.
  intros typed. pose proof (arithmetic_two_context_wf view found) as local.
  pose proof (arithmetic_closed_unary wfΣ _ predecessor typed local) as function.
@@ -74,10 +74,10 @@ Proof.
 Qed.
 
 Lemma predecessor_equation_sound predecessor successor :
- typing Σ [] predecessor (arithmetic_unary_type key) ->
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key ->
  predecessor_equation_check declarations (template_universes Σ) (mkInd key 0) (trans predecessor) successor ↦ Some true ->
- ∥ convSpec0 typing Σ (arithmetic_two_context key)
-  (predecessor_source_left successor key predecessor) (predecessor_source_right successor key) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ arithmetic_two_context key ⊢
+  predecessor_source_left successor key predecessor ≡ predecessor_source_right successor key : literal_nat_type key ∥.
 Proof.
  intros typed observed.
  destruct (predecessor_equation_typing predecessor successor typed) as [left right].
@@ -97,7 +97,7 @@ Proof.
 Qed.
 
 Lemma predecessor_equations_sound predecessor :
- typing Σ [] predecessor (arithmetic_unary_type key) ->
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key ->
  predecessor_equations_check declarations (template_universes Σ) (mkInd key 0) (trans predecessor) ↦ Some tt ->
  ∥ arithmetic_open_predecessor_equations (Σ := Σ) (key := key) predecessor ∥.
 Proof.
@@ -112,7 +112,7 @@ Proof.
 Qed.
 
 Lemma predecessor_equation_total predecessor successor :
- typing Σ [] predecessor (arithmetic_unary_type key) -> exists answer,
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key -> exists answer,
  predecessor_equation_check declarations (template_universes Σ) (mkInd key 0) (trans predecessor) successor ↦ Some answer.
 Proof.
  intros typed. destruct (predecessor_equation_typing predecessor successor typed) as [left right].
@@ -124,7 +124,7 @@ Proof.
 Qed.
 
 Lemma predecessor_equations_total predecessor :
- typing Σ [] predecessor (arithmetic_unary_type key) -> exists result,
+ Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key -> exists result,
  predecessor_equations_check declarations (template_universes Σ) (mkInd key 0) (trans predecessor) ↦ result.
 Proof.
  intros typed. unfold predecessor_equations_check.
@@ -143,7 +143,7 @@ Context (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance
 
 Theorem arithmetic_predecessor_validation_sound raw :
  arithmetic_validate_predecessor declarations (template_universes Σ) valid_sort valid_instance (mkInd key 0) raw ↦ Some tt ->
- ∥ ∑ predecessor, (typing Σ [] predecessor (arithmetic_unary_type key) * (trans predecessor = raw)) *
+ ∥ ∑ predecessor, ((Σ ⨾ [] ⊢ predecessor : arithmetic_unary_type key) * (trans predecessor = raw)) *
    arithmetic_open_predecessor_equations (Σ := Σ) (key := key) predecessor ∥.
 Proof.
  intros observed. unfold arithmetic_validate_predecessor, direct_bind in observed.

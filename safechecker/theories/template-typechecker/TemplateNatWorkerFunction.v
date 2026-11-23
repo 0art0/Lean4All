@@ -101,7 +101,7 @@ Theorem arithmetic_worker_function_check_correct raw_function :
  arithmetic_worker_function_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans bound) (trans zero) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_worker_signature key bound zero) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero) * (trans f = raw_function) ∥ end.
 Proof.
  unfold arithmetic_worker_function_check. rewrite <- arithmetic_worker_signature_erasure.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -113,7 +113,7 @@ Proof.
     valid_sort valid_instance sorts instances [] raw_function localenv_nil).
 Qed.
 Lemma arithmetic_worker_call_arguments_conversion Γ f arguments arguments' :
- wf_local Σ Γ -> typing Σ [] f (arithmetic_worker_signature key bound zero) ->
+ wf_local Σ Γ -> Σ ⨾ [] ⊢ f : arithmetic_worker_signature key bound zero ->
  conv_subslet (Σ := Σ) Γ arguments arguments' (arithmetic_worker_signature_context key bound zero) ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (List.map trans arguments) 0
@@ -294,11 +294,11 @@ Theorem arithmetic_worker_registered_step_instances raw_bound raw_worker raw_rhs
  ∥ ∑ descriptor : arithmetic_worker_signature_witness Σ key raw_bound raw_worker,
   let bound := checked_worker_bound_function Σ key raw_bound raw_worker descriptor in
   forall Γ y hy fuel x hf,
-  wf_local Σ Γ -> typing Σ Γ y (literal_nat_type key) ->
-  typing Σ Γ hy (arithmetic_predicate_call key bound
-    (tNat (mkInd key 0) (NatLit.of_N 0)) y) ->
-  typing Σ Γ fuel (literal_nat_type key) -> typing Σ Γ x (literal_nat_type key) ->
-  typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
+  wf_local Σ Γ -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+  Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+    (tNat (mkInd key 0) (NatLit.of_N 0)) y ->
+  Σ ⨾ Γ ⊢ fuel : literal_nat_type key -> Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+  Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans [hf;x;fuel;hy;y]) 0 (arithmetic_raw_worker_step_lhs (mkInd key 0) raw_worker))
    (Ast.subst (map trans [hf;x;fuel;hy;y]) 0 raw_rhs) ∥.

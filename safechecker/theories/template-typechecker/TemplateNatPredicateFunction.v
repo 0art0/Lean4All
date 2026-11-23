@@ -53,7 +53,7 @@ Theorem arithmetic_predicate_function_check_correct raw_function :
  arithmetic_predicate_function_check declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_predicate_binary_type key) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_predicate_binary_type key) * (trans f = raw_function) ∥ end.
 Proof.
  unfold arithmetic_predicate_function_check.
  destruct (valid_sort sSProp) eqn:sprop.

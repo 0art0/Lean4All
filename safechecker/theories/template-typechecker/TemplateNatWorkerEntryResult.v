@@ -84,7 +84,7 @@ Theorem arithmetic_worker_entry_selected_start e
  let bound := arithmetic_entry_source_bound base in
  let points := [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x] in
  ∥ ∑ argument,
-  typing Σ Γ argument (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) *
+  (Σ ⨾ Γ ⊢ argument : arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans (map (subst0 points) (List.rev (entry_source_arguments _ _ _ _ certificate))))
     0 e.(entry_registration).(registration_frame))
@@ -260,12 +260,12 @@ Qed.
 Theorem arithmetic_worker_entry_call_correct e
  (certificate : arithmetic_worker_entry_certificate Σ key boolean e) Γ x divisor :
  wf_local Σ Γ ->
- ∥ convSpec0 typing Σ Γ
-   (arithmetic_call key (entry_source_function _ _ _ _ certificate)
-     (tNat (mkInd key 0) (NatLit.of_N x)) (tNat (mkInd key 0) (NatLit.of_N divisor)))
-   (tNat (mkInd key 0) (NatLit.of_N
-     (if e.(entry_registration).(registration_quotient) then (x / divisor)%N else (x mod divisor)%N)))
-   (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+   arithmetic_call key (entry_source_function _ _ _ _ certificate)
+     (tNat (mkInd key 0) (NatLit.of_N x)) (tNat (mkInd key 0) (NatLit.of_N divisor)) ≡
+   tNat (mkInd key 0) (NatLit.of_N
+     (if e.(entry_registration).(registration_quotient) then (x / divisor)%N else (x mod divisor)%N)) :
+   literal_nat_type key ∥.
 Proof.
  intros local.
  pose proof (arithmetic_worker_entry_numerical e certificate Γ x divisor local) as numeric.

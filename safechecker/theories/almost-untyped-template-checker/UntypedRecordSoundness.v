@@ -123,7 +123,7 @@ Qed.
     checker compares the projections, which this lemma turns into the
     specification's [conv_η_record] through the telescope walk; otherwise it
     compares the two neutrals. *)
-Lemma trans_prod_inv {Γ s} t na A B : typing Σ Γ t (tSort s) -> trans t = Ast.tProd na A B ->
+Lemma trans_prod_inv {Γ s} t na A B : Σ ⨾ Γ ⊢ t : tSort s -> trans t = Ast.tProd na A B ->
  ∑ sa sb C D, (strip_up t = tProd na sa sb C D) × (trans C = A) × (trans D = B).
 Proof.
  induction t in s |- *; intros ht; cbn; try discriminate.
@@ -142,9 +142,9 @@ Definition product_default_hook Γ' t' u' : Prop :=
  forall Γ t u X Y s na sa C na' sa' sb' D' B,
    Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
    Ast.isLambda t' || Ast.isLambda u' = false ->
-   typing Σ Γ t X -> typing Σ Γ u Y ->
+   Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ u : Y ->
    wf_local Σ (Γ ,, vass na sa C) -> PCUICConversionChain.Chain Σ Γ C D' ->
-   typing Σ Γ t (tProd na' sa' sb' D' B) -> typing Σ Γ (tProd na' sa' sb' D' B) (tSort s) ->
+   Σ ⨾ Γ ⊢ t : tProd na' sa' sb' D' B -> Σ ⨾ Γ ⊢ tProd na' sa' sb' D' B : tSort s ->
    under (Untyped.conv (Ast.Env.vass na (trans C) :: trans_local Γ)
      (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 (trans t)) [Ast.tRel 0]) (Ast.mkApps (TemplateSyntaxSharing.shared_lift 1 0 (trans u)) [Ast.tRel 0])) (Some true) ->
    forall comparable : comparable_types (Σ := Σ) Γ X Y, comparable_join (Σ := Σ) Γ t u X Y comparable.
@@ -153,7 +153,7 @@ Definition product_default_hook Γ' t' u' : Prop :=
     Raised from a product, the assigned type is chain related to a product
     whose domain is chain related to the inferred one. *)
 Lemma raise_prod_split {Γ na sa sb C D sP A} :
- typing Σ Γ (tProd na sa sb C D) (tSort sP) -> PCUICArityRaise.Raise Σ Γ (tProd na sa sb C D) A ->
+ Σ ⨾ Γ ⊢ tProd na sa sb C D : tSort sP -> PCUICArityRaise.Raise Σ Γ (tProd na sa sb C D) A ->
  ∑ na' sa' sb' D' B, PCUICConversionChain.Chain Σ Γ A (tProd na' sa' sb' D' B) × PCUICConversionChain.Chain Σ Γ C D'.
 Proof.
  intros h r. remember (tProd na sa sb C D) as Q eqn:eQ.
@@ -172,7 +172,7 @@ Qed.
 
 (** Raised from an inductive type, the assigned type is chain related to it. *)
 Lemma raise_from_ind {Γ i ui l s A} :
- typing Σ Γ (tInd i ui l) (tSort s) -> PCUICArityRaise.Raise Σ Γ (tInd i ui l) A ->
+ Σ ⨾ Γ ⊢ tInd i ui l : tSort s -> PCUICArityRaise.Raise Σ Γ (tInd i ui l) A ->
  PCUICConversionChain.Chain Σ Γ (tInd i ui l) A.
 Proof.
  intros h r. remember (tInd i ui l) as Q eqn:eQ.
@@ -205,7 +205,7 @@ Proof.
  unfold spine_plain. induction t; cbn; intro pl; try reflexivity; [exact (IHt pl)|contradiction].
 Qed.
 
-Lemma surface_core_strip_up_sorted {Γ s} t : typing Σ Γ t (tSort s) -> source_surface_core t = strip_up t.
+Lemma surface_core_strip_up_sorted {Γ s} t : Σ ⨾ Γ ⊢ t : tSort s -> source_surface_core t = strip_up t.
 Proof.
  induction t in s |- *; cbn; intro ht; try reflexivity.
  - exact (IHt _ (fst (PCUICConversionBoundary.inversion_tUp ht))).
@@ -213,8 +213,8 @@ Proof.
 Qed.
 
 (** A type and the type it lifts, read through its lifts, are chain related. *)
-Lemma chain_strip_up Γ A s0 : typing Σ Γ A (tSort s0) ->
- ∑ s, typing Σ Γ (strip_up A) (tSort s) × PCUICConversionChain.Chain Σ Γ A (strip_up A).
+Lemma chain_strip_up Γ A s0 : Σ ⨾ Γ ⊢ A : tSort s0 ->
+ ∑ s, Σ ⨾ Γ ⊢ strip_up A : tSort s × PCUICConversionChain.Chain Σ Γ A (strip_up A).
 Proof.
  induction A in s0 |- *; intros h; cbn [strip_up];
    try (exists s0; exact (h, PCUICConversionChain.chain_nil _ _ _)).

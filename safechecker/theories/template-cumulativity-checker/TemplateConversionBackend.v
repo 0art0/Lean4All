@@ -165,7 +165,7 @@ Lemma template_backend_constructor_reader {cf : checker_flags} {gc : GuardChecke
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   graph (@template_split_body declarations universes backend)
     (split_local (request_infer Γ (Ast.tConstruct ind k inst)))
-    (Some (trans (subst_instance inst cd.(cstr_type)))).
+    (Some (trans cd.(cstr_type)@[inst])).
 Proof.
   destruct (template_view_constructor _ _ view ind k md id cd declared)
     as [rmd [rid [[block one] lookup]]].

@@ -63,8 +63,8 @@ Let reference_obligations :=
    (engine_correct := UntypedCompletenessSteps.reference_execution_correct wfΣ hInj hHeads hNorm hComparison translated) wfΣ hInj hHeads hNorm hComparison translated)).
 
 Lemma untyped_lazy_delta_reference_defined Γ t u A B s r
-  (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-  (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+  (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+  (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
   (comparable : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -77,10 +77,10 @@ Proof.
 Qed.
 
 Theorem untyped_argument_complete Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     untyped_argument_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   eapply (@lazy_delta_complete cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison
     declarations (untyped_reference_conversion declarations universes) _ (lazy_delta_base_types Σ) (fun _ _ _ x => x) _ _
@@ -91,8 +91,8 @@ Proof.
   - exact (UntypedGlobalCompleteness.untyped_reference_complete wfΣ hInj hHeads hNorm hComparison translated).
 Qed.
 Lemma untyped_argument_defined Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, untyped_argument_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -104,18 +104,18 @@ Proof.
   - exact untyped_lazy_delta_reference_defined.
 Qed.
 Theorem untyped_height_complete Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (delta_height_common wfΣ hInj hHeads hNorm
     (source_constants _ _ _ translated)
     _ (lazy_delta_base_types Σ) (fun _ _ _ x => x) untyped_argument_defined untyped_argument_complete Γ t u A s left right sorted).
 Qed.
 Lemma untyped_height_defined Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool, untyped_height_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
 Proof.
@@ -124,10 +124,10 @@ Proof.
     _ (lazy_delta_base_types Σ) untyped_argument_defined Γ t u A B s r left right sortedL sortedR related).
 Qed.
 Theorem untyped_frontend_complete Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   eapply (@lazy_delta_complete cf gc pc pst gcc Σ wfΣ hInj hHeads hNorm hComparison
     declarations (untyped_height_conversion declarations universes) _ (lazy_delta_base_types Σ) (fun _ _ _ x => x) _ _
@@ -140,7 +140,7 @@ Qed.
 (** On well-typed comparisons the optimization preserves both verdicts, not
     just successful reference executions. *)
 Theorem untyped_frontend_agrees_with_reference Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     untyped_frontend_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.

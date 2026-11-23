@@ -65,8 +65,8 @@ Lemma arithmetic_mod_comparison e function
  (certificate : arithmetic_mod_certificate Σ key boolean e function)
  x divisor P b map_yes map_no yes no :
  mod_source_arguments _ _ _ _ _ certificate = [P;b;map_yes;map_no;yes;no] ->
- ∥ convSpec0 typing Σ [] (subst0 [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x] b)
-  (arithmetic_boolean boolean (NatLit.leb divisor (NatLit.succ x))) (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ [] ⊢ subst0 [tNat (mkInd key 0) divisor;tNat (mkInd key 0) x] b ≡
+  arithmetic_boolean boolean (NatLit.leb divisor (NatLit.succ x)) : literal_nat_type boolean ∥.
 Proof.
  intros shape.
  set (base := entry_registered_worker _ _ _ _ (mod_core_certificate _ _ _ _ _ certificate)).
@@ -133,7 +133,7 @@ Definition arithmetic_mod_branch_value e function
  else next.
 Lemma arithmetic_mod_branch_typed e function
  (certificate : arithmetic_mod_certificate Σ key boolean e function) x divisor bit :
- typing Σ [] (arithmetic_mod_branch_value e function certificate x divisor bit) (literal_nat_type key).
+ Σ ⨾ [] ⊢ arithmetic_mod_branch_value e function certificate x divisor bit : literal_nat_type key.
 Proof.
  assert (tx : typing Σ [] (tNat (mkInd key 0) x) (literal_nat_type key))
   by exact (type_Nat Σ [] key x md view localenv_nil found).
@@ -277,10 +277,10 @@ Qed.
 Theorem arithmetic_mod_call_correct e function
  (certificate : arithmetic_mod_certificate Σ key boolean e function) x divisor :
  e.(entry_registration).(registration_quotient) = false ->
- ∥ convSpec0 typing Σ []
-  (arithmetic_call key (mod_source_function _ _ _ _ _ certificate)
-    (tNat (mkInd key 0) (NatLit.of_N x)) (tNat (mkInd key 0) (NatLit.of_N divisor)))
-  (tNat (mkInd key 0) (NatLit.of_N (x mod divisor))) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ [] ⊢
+  arithmetic_call key (mod_source_function _ _ _ _ _ certificate)
+    (tNat (mkInd key 0) (NatLit.of_N x)) (tNat (mkInd key 0) (NatLit.of_N divisor)) ≡
+  tNat (mkInd key 0) (NatLit.of_N (x mod divisor)) : literal_nat_type key ∥.
 Proof.
  intros role.
  set (f := mod_source_function _ _ _ _ _ certificate).

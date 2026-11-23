@@ -127,7 +127,7 @@ Proof.
   - apply kx_defs_map; [|assumption]. solve_all; cbn in *; rtoProp; try split; eauto.
 Qed.
 
-Lemma exportable_subst_instance u t : exportable t -> exportable (subst_instance u t).
+Lemma exportable_subst_instance u t : exportable t -> exportable t@[u].
 Proof.
   change (exportable t -> exportable (Ast.subst_instance_constr u t)).
   induction t using template_term_ind; cbn [subst_instance subst_instance_constr exportable];

@@ -146,10 +146,10 @@ Proof.
 Qed.
 
 Lemma movable_final_raise_typing Γ f na sA k A K
- (typed : typing Σ Γ f (tProd na sA (Sort.super k) A (tSort k)))
+ (typed : Σ ⨾ Γ ⊢ f : tProd na sA (Sort.super k) A (tSort k))
  (upper : wf_sort Σ K) (below : leq_sort (global_ext_constraints Σ) k K) :
- typing Σ Γ (tUpA (tProd na sA (Sort.super k) A (tSort k)) K f)
-   (tProd na sA (Sort.super K) A (tSort K)).
+ Σ ⨾ Γ ⊢ tUpA (tProd na sA (Sort.super k) A (tSort k)) K f :
+   tProd na sA (Sort.super K) A (tSort K).
 Proof.
  destruct (annotated_typing_boundary typed) as [sP sorted].
  destruct (PCUICAlphaAdmissible.inversion_tProd sorted) as [domain codomain].
@@ -248,7 +248,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 Lemma movable_sort_boundary {Γ k T} :
- typing Σ Γ (tSort k) T -> wf_local Σ Γ × wf_sort Σ k.
+ Σ ⨾ Γ ⊢ tSort k : T -> wf_local Σ Γ × wf_sort Σ k.
 Proof. intro h. clear -h. depind h; first [split; assumption|eauto]. Qed.
 
 (** Universe substitution preserves the family of a declared sort, so
@@ -271,9 +271,9 @@ Proof.
 Qed.
 
 Lemma movable_arity_concrete Γ f T U na a b D C k
- (typed : typing Σ Γ f T) (sorted : typing Σ Γ T (tSort U))
+ (typed : Σ ⨾ Γ ⊢ f : T) (sorted : Σ ⨾ Γ ⊢ T : tSort U)
  (product : up_core T = tProd na a b D C) (codomain : up_core C = tSort k) :
- typing Σ Γ f (tProd na a (Sort.super k) D (tSort k)).
+ Σ ⨾ Γ ⊢ f : tProd na a (Sort.super k) D (tSort k).
 Proof.
  destruct (up_core_typed sorted) as [sP product_sort]. rw product in product_sort.
  destruct (PCUICAlphaAdmissible.inversion_tProd product_sort) as [domain cod].
@@ -288,11 +288,11 @@ Proof.
 Qed.
 
 Lemma movable_arity_eta_annotations Γ f T U na a b D C k
- (typed : typing Σ Γ f T) (sorted : typing Σ Γ T (tSort U))
+ (typed : Σ ⨾ Γ ⊢ f : T) (sorted : Σ ⨾ Γ ⊢ T : tSort U)
  (product : up_core T = tProd na a b D C) (codomain : up_core C = tSort k) :
- convSpec0 typing Σ (Γ ,, vass na a D)
-   (tApp na a b (lift0 1 D) (lift 1 1 C) (lift0 1 f) (tRel 0))
-   (tApp na a (Sort.super k) (lift0 1 D) (tSort k) (lift0 1 f) (tRel 0)) (tSort k).
+ Σ ⨾ Γ ,, vass na a D ⊢
+   tApp na a b (lift0 1 D) (lift 1 1 C) (lift0 1 f) (tRel 0) ≡
+   tApp na a (Sort.super k) (lift0 1 D) (tSort k) (lift0 1 f) (tRel 0) : tSort k.
 Proof.
  destruct (up_core_typed sorted) as [sP product_sort]. rw product in product_sort.
  destruct (PCUICAlphaAdmissible.inversion_tProd product_sort) as [domain cod].
@@ -308,8 +308,8 @@ Proof.
 Qed.
 
 Lemma movable_arity_body_concrete Γ f g T T' U U' na a b D C k a' b' D' C' k'
- (typedL : typing Σ Γ f T) (sortedL : typing Σ Γ T (tSort U))
- (typedR : typing Σ Γ g T') (sortedR : typing Σ Γ T' (tSort U'))
+ (typedL : Σ ⨾ Γ ⊢ f : T) (sortedL : Σ ⨾ Γ ⊢ T : tSort U)
+ (typedR : Σ ⨾ Γ ⊢ g : T') (sortedR : Σ ⨾ Γ ⊢ T' : tSort U')
  (productL : up_core T = tProd na a b D C) (codomainL : up_core C = tSort k)
  (productR : up_core T' = tProd na a' b' D' C') (codomainR : up_core C' = tSort k')
  (domains : Chain Σ Γ D D') :
@@ -345,7 +345,7 @@ Lemma movable_final_raised_compare bound
  Γ f g na a a' k k' D D' K n nT s
  (normal : C.deep_normal Σ Γ f n (tProd na a (Sort.super k) D (tSort k)) nT s)
  (nonproof : Sort.is_sprop s = false)
- (typedR : typing Σ Γ g (tProd na a' (Sort.super k') D' (tSort k')))
+ (typedR : Σ ⨾ Γ ⊢ g : tProd na a' (Sort.super k') D' (tSort k'))
  (domains : Chain Σ Γ D D')
  (upper : wf_sort Σ K)
  (belowL : leq_sort (global_ext_constraints Σ) k K)

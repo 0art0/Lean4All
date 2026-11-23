@@ -60,7 +60,7 @@ Section Closed.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
-Lemma arithmetic_worker_substitute_closed proof term T : typing Σ [] term T ->
+Lemma arithmetic_worker_substitute_closed proof term T : Σ ⨾ [] ⊢ term : T ->
  Ast.subst [trans proof] 0 (trans term) = trans term.
 Proof.
  intros typed.
@@ -71,7 +71,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_positive_substitution key worker mapper subtract a b fuel hy hf proof Tw Tm Ts :
- typing Σ [] worker Tw -> typing Σ [] mapper Tm -> typing Σ [] subtract Ts ->
+ Σ ⨾ [] ⊢ worker : Tw -> Σ ⨾ [] ⊢ mapper : Tm -> Σ ⨾ [] ⊢ subtract : Ts ->
  Ast.subst [trans proof] 0
   (arithmetic_raw_positive_body key (trans worker) (trans mapper) (trans subtract) a b fuel (trans hy) (trans hf)) =
  Ast.mkApps (Ast.tConstruct (mkInd key 0) 1 [])
@@ -143,22 +143,22 @@ Theorem arithmetic_worker_selected_positive Γ boolean
   (arithmetic_boolean_frame_context key boolean
     (checked_frame_negate _ _ _ _ certificate) (checked_frame_positive _ _ _ _ certificate)
     (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean true) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean true : literal_nat_type boolean ->
  arithmetic_worker_codes_certificate (Σ := Σ) Γ (trans P)
   (trans (arithmetic_predicate_call key order (tNat (mkInd key 0) divisor) (tNat (mkInd key 0) a))) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero (tNat (mkInd key 0) divisor)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-    (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero (tNat (mkInd key 0) divisor) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+    (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
  trans yes = trans (arithmetic_worker_positive_handler (key := key) bound order subtract zero
    worker mapper a divisor fuel hy hf) ->
  ∥ ∑ argument,
-  typing Σ Γ argument (arithmetic_predicate_call key order
+  (Σ ⨾ Γ ⊢ argument : arithmetic_predicate_call key order
     (tNat (mkInd key 0) divisor) (tNat (mkInd key 0) a)) *
-  typing Σ Γ
-   (arithmetic_worker_bound_apply (key := key) bound order subtract zero mapper
+  (Σ ⨾ Γ ⊢
+   arithmetic_worker_bound_apply (key := key) bound order subtract zero mapper
     [tNat (mkInd key 0) a;tNat (mkInd key 0) divisor;tNat (mkInd key 0) fuel;
-     hy;argument;hf])
-   (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
+     hy;argument;hf] :
+   arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
     (tNat (mkInd key 0) fuel)) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (List.map trans [no;yes;map_no;map_yes;b;P]) 0 raw_body)

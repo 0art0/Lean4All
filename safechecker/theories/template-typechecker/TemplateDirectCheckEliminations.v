@@ -229,11 +229,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma direct_inductive_parameter_head Γ ind md id u params
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
-  typing Σ (Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)))
-    (tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
-      to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))))
-    (tSort id.(ind_sort)@[u]).
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
+  Σ ⨾ Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)) ⊢
+    tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
+      to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))) :
+    tSort id.(ind_sort)@[u].
 Proof.
   pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared instance).1).
   pose proof (closed := (conv_boundary_ind_telescope (wfΣ := wfΣ) localenv_nil declared instance).1).
@@ -265,7 +265,7 @@ Qed.
 Lemma direct_predicate_context_wf Γ ind md id u params
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
   wf_local Σ (Γ ,,, inst_case_context params u (ind_predicate_context ind md id)).
 Proof.
   exact (recovered_predicate_context_wf wfΣ wfΓ declared instance parameters
@@ -278,17 +278,17 @@ Lemma direct_branch_type_sorting Γ ci md id p i cd br
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
     (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
     (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
-    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
+      (List.rev md.(ind_params)@[p.(puinst)]))
+    (returns : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort))
     (cached : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
     (wfBranch : wf_local Σ
       (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)) :
-    typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).1)
+    Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).1 ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).2
-      (tSort p.(psort)).
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).2 :
+      tSort p.(psort).
 Proof.
   pose (Δ := case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd).
   pose (nargs := #|cd.(cstr_args)|).
@@ -341,7 +341,7 @@ Lemma direct_predicate_context_trans {Γ ci p md id rawmd rawid}
  (cons : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
  (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
  (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-   (List.rev (subst_instance p.(puinst) md.(ind_params))))
+   (List.rev md.(ind_params)@[p.(puinst)]))
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
@@ -389,7 +389,7 @@ Lemma direct_case_arguments {Γ ind md id u args rawparams rawindices}
     (count : #|rawparams| = md.(ind_npars)) :
   ∑ params indices,
     ((args = params ++ indices) * (map trans params = rawparams) * (map trans indices = rawindices)) *
-    ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))).
+    ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u]).
 Proof.
   unfold ind_telescope in typed.
   rw subst_instance_app_ctx /app_context rev_app_distr in typed.
@@ -518,7 +518,7 @@ Lemma direct_case_branches_correct Γ ci md id p rawmd rawid cds (k : nat) input
     (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
     (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
-    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
+    (returns : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort p.(psort))
     (constructors : forall j cd, nth_error cds j = Some cd -> declared_constructor Σ (ci.(ci_ind), Nat.add k j) md id cd)
     (correct : All (fun i : direct_case_branch => forall Δ, wf_local Σ (Γ ,,, Δ) ->
       direct_check_contract (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) inputs) :
@@ -852,7 +852,7 @@ Proof.
 Qed.
 
 Lemma direct_projection_result_sound Γ p c H s A
-    (typed : typing Σ Γ c H) (sorted : typing Σ Γ H (tSort s))
+    (typed : Σ ⨾ Γ ⊢ c : H) (sorted : Σ ⨾ Γ ⊢ H : tSort s)
     (computed : direct_projection_result declarations p (trans c) (trans H) = Some A) :
   direct_inference_spec (Σ := Σ) Γ (Ast.tProj p (trans c)) (Some A).
 Proof.
@@ -1340,7 +1340,7 @@ Local Abbreviation universes := (template_universes Σ).
 Definition direct_adapted_spec Γ raw result : Prop :=
   match result with
   | None => True
-  | Some A => ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) * (trans T = A) ∥
+  | Some A => ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) * (trans T = A) ∥
   end.
 Definition direct_adapted_correct Γ raw (inferred : partial (option Ast.term)) : Prop :=
   exists result, inferred ↦ result /\ direct_adapted_spec Γ raw result.
@@ -1556,7 +1556,7 @@ Qed.
 
 Corollary template_direct_infer_terms_sound raw Γ A (wfΓ : wf_local Σ Γ) :
   template_direct_infer_terms declarations universes valid_sort valid_instance guard raw (trans_local Γ) ↦ Some A ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) * (trans T = A) ∥.
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. destruct (template_direct_infer_terms_correct raw Γ wfΓ) as [answer [computed sound]].
   pose proof (same := direct_hasdef_unique _ _ _ computed accepted). subst answer. exact sound.

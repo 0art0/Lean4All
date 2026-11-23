@@ -65,15 +65,15 @@ Local Abbreviation nf_core_size := PCUICNormalCoreSize.nf_core_size.
 
 (** ** Typing shapes of the saturated nodes *)
 
-Lemma ind_sorted {Γ ind ui args T} : typing Σ Γ (tInd ind ui args) T -> ∑ s, typing Σ Γ (tInd ind ui args) (tSort s).
+Lemma ind_sorted {Γ ind ui args T} : Σ ⨾ Γ ⊢ tInd ind ui args : T -> ∑ s, Σ ⨾ Γ ⊢ tInd ind ui args : tSort s.
 Proof. intro h. depind h; try solve [eexists; econstructor; eassumption]; eauto. Qed.
 
 Lemma construct_at_ind {Γ i k u args T} :
-  typing Σ Γ (tConstruct i k u args) T -> ∑ v params, typing Σ Γ (tConstruct i k u args) (tInd i v params).
+  Σ ⨾ Γ ⊢ tConstruct i k u args : T -> ∑ v params, Σ ⨾ Γ ⊢ tConstruct i k u args : tInd i v params.
 Proof. intro h. depind h; try solve [do 2 eexists; eapply type_Construct; eassumption]; eauto. Qed.
 
 Lemma ind_not_product Γ t i u args na sA sB A B :
-  typing Σ Γ t (tInd i u args) -> typing Σ Γ t (tProd na sA sB A B) -> False.
+  Σ ⨾ Γ ⊢ t : tInd i u args -> Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> False.
 Proof.
   intros hI hP.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [r hI'].
@@ -132,8 +132,8 @@ Lemma ind_movable_accepted bound
  (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ ind u u' args args' md id v s s'
  (declared : declared_inductive Σ ind md id) (variance : ind_var ind md id = Some v)
- (typedL : typing Σ Γ (tInd ind u args) (tSort s))
- (typedR : typing Σ Γ (tInd ind u' args') (tSort s'))
+ (typedL : Σ ⨾ Γ ⊢ tInd ind u args : tSort s)
+ (typedR : Σ ⨾ Γ ⊢ tInd ind u' args' : tSort s')
  (bounds : All (fun x => ∑ A nA so m, C.deep_normal Σ Γ x m A nA so × nf_core_size m < bound) args)
  (related : PCUICConversionChain.Chain Σ Γ (tInd ind u args) (tInd ind u' args')) :
  exec (Untyped.neutral_step declarations universes (trans_local Γ)
@@ -167,12 +167,12 @@ Qed.
 Lemma ind_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ ind ui args Y TX TY mdecl idecl :
   declared_inductive Σ ind mdecl idecl ->
-  typing Σ Γ (tInd ind ui args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tInd ind ui args : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tInd ind ui args)) (trans Y)) (Some answer) /\
     ((∑ ui' args', (Y = tInd ind ui' args') × cmp_universe_instance (compare_universe Σ Conv) ui ui' ×
-       conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ args args'
+       conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) Γ args args'
          (List.rev (ind_telescope mdecl idecl ui))) -> answer = true).
 Proof.
   intros declared typedX typedY normalY certs.
@@ -313,8 +313,8 @@ Definition construct_positive Γ i k ui args Y
 Lemma construct_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ i k ui args Y mdecl idecl cdecl A s :
   declared_constructor Σ (i,k) mdecl idecl cdecl ->
-  typing Σ Γ (tConstruct i k ui args) A -> typing Σ Γ Y A ->
-  typing Σ Γ A (tSort s) -> Sort.is_sprop s = false -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tConstruct i k ui args : A -> Σ ⨾ Γ ⊢ Y : A ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Sort.is_sprop s = false -> C.whnf Σ Γ Y ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) args ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tConstruct i k ui args)) (trans Y)) (Some answer) /\
@@ -472,8 +472,8 @@ Ltac refute_cofix_spine :=
 (** The weak-head node of the left operand at the weak-head type [H], with
     the size of the parent's form and a relevant sort. *)
 Lemma top_node (i : head_input (Σ := Σ) (declarations := declarations)) H :
-  convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
-  typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+  Σ ⨾ i.(hi_Γ) ⊢ i.(hi_A) ≡ H : tSort i.(hi_s) ->
+  Σ ⨾ i.(hi_Γ) ⊢ H : tSort i.(hi_s) -> C.whnf Σ i.(hi_Γ) H ->
   ∑ n nH s, C.deep_normal_whnf Σ i.(hi_Γ) i.(hi_t) n H nH s × (nf_core_size n = nf_core_size i.(hi_n)) × (Sort.is_sprop s = false).
 Proof.
   intros convH sortedH normalH.
@@ -503,7 +503,7 @@ Qed.
 
 Lemma head_answer_of_step (i : head_input (Σ := Σ) (declarations := declarations)) answer :
   exec (Untyped.neutral_step declarations universes (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))) (Some answer) ->
-  (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true) ->
+  (∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> answer = true) ->
   head_answer i (Untyped.neutral (trans_local i.(hi_Γ)) (trans i.(hi_t)) (trans i.(hi_u))).
 Proof.
   intros e c. exists answer. split; [exact (exec_neutral _ _ _ _ (neutral_graph _ _ _ _ e))|exact c].
@@ -942,7 +942,7 @@ Proof.
 Qed.
 
 (** A literal is never a type. *)
-Lemma prim_not_at_sort Γ p r : typing Σ Γ (tPrim p) (tSort r) -> False.
+Lemma prim_not_at_sort Γ p r : Σ ⨾ Γ ⊢ tPrim p : tSort r -> False.
 Proof.
   intro h. destruct (prim_typing_hyps_of h) as (c & cd & hc & hd & hinv & hyps).
   pose proof (wfΓ := typing_wf_local h).
@@ -957,13 +957,13 @@ Qed.
 
 (** Comparing the elements of two arrays, all at the two (convertible) element types. *)
 Lemma values_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
-  Γ A A' s s' (sortedA : typing Σ Γ A (tSort s)) (sortedA' : typing Σ Γ A' (tSort s'))
+  Γ A A' s s' (sortedA : Σ ⨾ Γ ⊢ A : tSort s) (sortedA' : Σ ⨾ Γ ⊢ A' : tSort s')
   (chT : PCUICConversionChain.Chain Σ Γ A A') :
-  forall xs ys, All (fun x => typing Σ Γ x A) xs -> All (fun y => typing Σ Γ y A') ys ->
+  forall xs ys, All (fun x => Σ ⨾ Γ ⊢ x : A) xs -> All (fun y => Σ ⨾ Γ ⊢ y : A') ys ->
   All (fun x => ∑ nA m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
   exists answer,
     exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
-    (All2 (fun x y => convSpec0 typing Σ Γ  x y A) xs ys -> answer = true).
+    (All2 (fun x y => Σ ⨾ Γ ⊢ x ≡ y : A) xs ys -> answer = true).
 Proof.
   induction xs as [|x xs IH]; intros ys typedL typedR certs; destruct ys as [|y ys]; cbn [map Untyped.all_conv].
   - exists true. split; [unfold Untyped.pure; apply returns_ret|reflexivity].
@@ -987,7 +987,7 @@ Qed.
 (** Comparing a literal with a weak head normal form through [neutral_step]. *)
 Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ p Y TX TY :
-  typing Σ Γ (tPrim p) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tPrim p : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   (forall a, p = (primArray; primArrayModel a) ->
     (∑ nTy m, C.deep_normal Σ Γ a.(array_type) m (tSort (sType a.(array_universe))) nTy
        (Sort.super (sType a.(array_universe))) × nf_core_size m < bound) ×
@@ -997,7 +997,7 @@ Lemma prim_complete bound (ih : forall child, task_size child < bound -> @task_p
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tPrim p)) (trans Y)) (Some answer) /\
     ((∑ p', (Y = tPrim p') ×
-        conv_prims (fun Δ t v A => convSpec0 typing Σ Δ  t v A) (compare_universe Σ Conv) Γ p p') ->
+        conv_prims (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) (compare_universe Σ Conv) Γ p p') ->
       answer = true).
 Proof.
   intros typedX typedY normalY certs.
@@ -1214,10 +1214,10 @@ Definition tops_complete : untyped_neutral_top_obligations (Σ := Σ) (declarati
      top_prim := top_prim_complete |}.
 
 (** Completeness of the untyped checker. *)
-Theorem untyped_engine_complete Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+Theorem untyped_engine_complete Γ t u A s (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (untyped_complete_from_tops wfΣ hInj hHeads hNorm hComparison translated tops_complete Γ t u A s left right sorted).
 Qed.
@@ -1233,11 +1233,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   .
 Context `{backend : template_split_backend declarations (template_universes Σ)}.
 Context (translated : untyped_source_contract Σ declarations backend).
-Theorem untyped_reference_complete Γ t u A s (left : typing Σ Γ t A)
- (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+Theorem untyped_reference_complete Γ t u A s (left : Σ ⨾ Γ ⊢ t : A)
+ (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer, untyped_reference_conversion declarations (template_universes Σ)
    (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (untyped_engine_complete (pst := pst)
    (engine := reference_execution declarations (template_universes Σ))

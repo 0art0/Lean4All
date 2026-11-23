@@ -103,10 +103,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** For a typed application the declared relevance is the relevance of the
     recursive argument's type. No type of the argument is inferred. *)
 Lemma template_typed_fix_relevance {Γ ds idx args T narg body a Targ r}
- (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
+ (typed : Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T)
  (unfolded : unfold_fix ds idx = Some (narg, body))
- (selected : nth_error args narg = Some a) (argument : typing Σ Γ a.(aa_arg) Targ)
- (sorted : ∑ s, typing Σ Γ Targ (tSort s) × Box (isSortRel s r)) :
+ (selected : nth_error args narg = Some a) (argument : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ)
+ (sorted : ∑ s, Σ ⨾ Γ ⊢ Targ : tSort s × Box (isSortRel s r)) :
  template_fix_relevance (map template_erased_definition ds) idx = Some r.
 Proof.
  destruct sorted as [s [sorted [relevance]]].
@@ -163,7 +163,7 @@ Arguments query_form {Γ A s} _.
 Arguments query_reduction {Γ A s} _.
 Arguments query_normal {Γ A s} _.
 Lemma template_query_conversion {Γ A s} (q : template_type_query Γ A s) :
- convSpec0 typing Σ Γ  A q.(query_head) (tSort s).
+ Σ ⨾ Γ ⊢ A ≡ q.(query_head) : tSort s.
 Proof. destruct q as [H n reduction normal]. unfold C.deep_red_type in reduction. depelim reduction. assumption. Qed.
 
 Lemma template_query_steps {Γ A s} (q : template_type_query Γ A s) :
@@ -175,7 +175,7 @@ Lemma template_query_head_normal {Γ A s} (q : template_type_query Γ A s) :
 Proof. exact (deep_type_red_whnf q.(query_reduction)). Qed.
 
 Context (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
-Lemma template_query_of_typing Γ A s (typed : typing Σ Γ A (tSort s)) : template_type_query Γ A s.
+Lemma template_query_of_typing Γ A s (typed : Σ ⨾ Γ ⊢ A : tSort s) : template_type_query Γ A s.
 Proof.
  destruct (certified_type_normalization wfΣ hNorm Γ A s typed) as [n cert].
  unfold C.deep_type in cert. depelim cert.
@@ -313,7 +313,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma template_head_step_preserves_typing {Γ t u A}
- (typed : typing Σ Γ t A) (step : C.whred1 Σ Γ t u) : typing Σ Γ u A.
+ (typed : Σ ⨾ Γ ⊢ t : A) (step : C.whred1 Σ Γ t u) : Σ ⨾ Γ ⊢ u : A.
 Proof.
  pose proof (computed := certified_head_derivation_computation wfΣ hNorm hInj hHeads
    (certified_type_computation wfΣ hNorm hInj hHeads hComparison)
@@ -959,10 +959,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_relevant_argument Γ x : Type :=
-  ∑ T, typing Σ Γ x T * is_relevant typing Σ Γ T.
+  ∑ T, (Σ ⨾ Γ ⊢ x : T) * is_relevant typing Σ Γ T.
 
 Lemma template_relevant_not_irrelevant {Γ x T} (relevant : template_relevant_argument Γ x)
-  (typed : typing Σ Γ x T) (irrelevant : is_irrelevant typing Σ Γ T) : False.
+  (typed : Σ ⨾ Γ ⊢ x : T) (irrelevant : is_irrelevant typing Σ Γ T) : False.
 Proof.
   destruct relevant as [U [typedU [s [sortedU [relevantU]]]]].
   destruct irrelevant as [s' [sortedT [irrelevantT]]].

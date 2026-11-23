@@ -95,13 +95,13 @@ Lemma nested_typed_generic_field_sound heads bound rec depth ind marker u md nre
  (forall abstracted,
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted ->
    nested_typed_generic_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
-     (Ast.subst0(List.rev actual)(subst_instance u (nested_template_generic_source md nrec abstracted))) ->
+     (Ast.subst0(List.rev actual) (nested_template_generic_source md nrec abstracted)@[u]) ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
    (orec_bind(search ind marker md nrec
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))))source
      (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound rec depth marker u true
-       (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret))k).
+       (Ast.subst0(List.rev actual) abstracted@[u]))o_ret))k).
 Proof.
  intros failed accepted. unfold search, nested_generic_constructor_search.
  set(formal:=firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))).

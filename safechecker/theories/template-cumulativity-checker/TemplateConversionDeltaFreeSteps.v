@@ -59,8 +59,8 @@ Proof.
 Qed.
 
 Lemma result_strip_lifts Γ source A raw:
- typing Σ Γ source A -> is_relevant typing Σ Γ A ->
- (forall B, typing Σ Γ (strip_lifts source) B ->
+ Σ ⨾ Γ ⊢ source : A -> is_relevant typing Σ Γ A ->
+ (forall B, Σ ⨾ Γ ⊢ strip_lifts source : B ->
    is_relevant typing Σ Γ B -> result (Σ:=Σ) Γ (strip_lifts source) B (Some raw)) ->
  result (Σ:=Σ) Γ source A (Some raw).
 Proof.
@@ -98,7 +98,7 @@ Proof.
 Qed.
 
 Lemma application_dispatch_plain Γ source A raw_head raw_arguments raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (unlifted : match source with tUp _ _ _ => False | _ => True end)
  (head_unraised : match (decompose_app source).1 with
                   | tUpA _ _ _ => False | _ => True end)
@@ -149,7 +149,7 @@ Qed.
 (** Pushing applied arity lifts exposes the annotated spine while preserving
     its translation. The caller therefore needs no plain-spine hypothesis. *)
 Lemma application_dispatch Γ source A raw_head raw_arguments raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (unlifted : match source with tUp _ _ _ => False | _ => True end)
  (ordinary : template_global_head raw_head = false)
  (decomposed : AstUtils.decompose_app (trans source) = (raw_head,raw_arguments)) :
@@ -186,7 +186,7 @@ Proof.
  rewrite ?app_nil_r; reflexivity.
 Qed.
 Lemma application_head Γ head arguments A raw
- (typed : typing Σ Γ (mkApps head arguments) A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A) (relevant : is_relevant typing Σ Γ A)
  (nonempty : arguments <> []) :
  under invariant (TemplateDeltaFree.whnf_application declarations universes
    (trans_local Γ) (trans head) (map (fun a => trans a.(aa_arg)) arguments)) (Some raw) ->
@@ -222,7 +222,7 @@ Proof.
 Qed.
 
 Lemma application_source_plain Γ source A raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (application : isApp source = true)
  (head_unraised : match (decompose_app source).1 with
                   | tUpA _ _ _ => False | _ => True end) :
@@ -243,7 +243,7 @@ Proof.
 Qed.
 
 Lemma application_source Γ source A raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (application : isApp source = true) :
  under invariant (TemplateDeltaFree.step declarations universes
    (request_whnf (trans_local Γ) (trans source))) (Some raw) ->
@@ -298,7 +298,7 @@ Proof.
    cbn [AstUtils.decompose_app TemplateDeltaFree.application_step TemplatePartial.p_application_step] in last;
    depelim last; reflexivity.
 Qed.
-Lemma result_retype Γ source A B answer (typed : typing Σ Γ source B) :
+Lemma result_retype Γ source A B answer (typed : Σ ⨾ Γ ⊢ source : B) :
  result (Σ:=Σ) Γ source A answer -> result (Σ:=Σ) Γ source B answer.
 Proof.
  intros [[target [erased [checked converted]]]].
@@ -308,7 +308,7 @@ Proof.
 Qed.
 
 Lemma primitive_follow Γ source middle A raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (step : PCUICDeepNormal.whred1 Σ Γ source middle) :
  under invariant (TemplatePartial.call_whnf (trans_local Γ) (trans middle)) (Some raw) ->
  result (Σ:=Σ) Γ source A (Some raw).
@@ -328,7 +328,7 @@ Context (environment : template_environment_view Σ declarations)
  ∥ convSpec0 typing Σ Δ X Y (tSort s) ∥).
 
 Lemma step_head_success Γ source A raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A) :
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A) :
  under invariant (TemplateDeltaFree.step declarations universes
    (request_whnf (trans_local Γ) (trans source))) (Some raw) ->
  result (Σ:=Σ) Γ source A (Some raw).
@@ -420,7 +420,7 @@ Proof.
  exact (graph_induction (TemplateDeltaFree.step declarations universes) invariant step_invariant q answer).
 Qed.
 Theorem expose_sound Γ source A raw
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A) :
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A) :
  TemplateDeltaFree.expose declarations universes (trans_local Γ) (trans source) ↦ Some raw ->
  result (Σ:=Σ) Γ source A (Some raw).
 Proof.

@@ -61,11 +61,11 @@ Let head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadPr
 Let leaves := template_split_completed_leaves wfΣ translated.
 
 Lemma arithmetic_backend_values Γ t u A s
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer, @template_backend_run declarations (template_universes Σ) certified_backend
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u)) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;

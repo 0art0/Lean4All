@@ -227,9 +227,9 @@ Proof.
 Qed.
 
 Lemma native_read_typed_total :
- (forall shape Γ t A, typing Σ Γ t A ->
+ (forall shape Γ t A, Σ ⨾ Γ ⊢ t : A ->
    exists result, native_read declarations native_normalize shape (trans_local Γ) (trans t) ↦ result) /\
- (forall shapes Γ terms, All (fun t => ∑ A, typing Σ Γ t A) terms ->
+ (forall shapes Γ terms, All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) terms ->
    exists result, native_read_arguments declarations native_normalize shapes (trans_local Γ) (map trans terms) ↦ result).
 Proof.
  apply native_shape_mutind.

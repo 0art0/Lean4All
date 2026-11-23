@@ -151,7 +151,7 @@ Proof.
 Qed.
 
 Lemma ctx_inst_typed {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable} {Σ : global_env_ext} Γ xs Δ :
-  ctx_inst (typing Σ) Γ xs Δ -> All (fun x => ∑ A, typing Σ Γ x A) xs.
+  ctx_inst (typing Σ) Γ xs Δ -> All (fun x => ∑ A, Σ ⨾ Γ ⊢ x : A) xs.
 Proof.
   induction 1.
   - constructor.
@@ -371,7 +371,7 @@ Qed.
 (** ** Strengthening a type certificate under a telescope *)
 
 Lemma type_certificate_strengthening_ctx Γ Δ Ξ A s m s' :
-  wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) -> typing Σ (Γ ,,, Ξ) A (tSort s) ->
+  wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) -> Σ ⨾ Γ ,,, Ξ ⊢ A : tSort s ->
   C.deep_type Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) (lift #|Δ| #|Ξ| A) m s' ->
   ∑ m' nA, C.deep_normal Σ (Γ ,,, Ξ) A m' (tSort s) nA (Sort.super s) × nf_core_size m' = nf_core_size m.
 Proof.
@@ -409,7 +409,7 @@ Lemma telescope_walk bound
  ctx_inst (typing Σ) Γ ys (subst_telescope σ' 0 Ξ) ->
  All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs ->
  exists answer, exec (Untyped.all_conv (trans_local Γ) (map trans xs) (map trans ys)) (Some answer) /\
-   (All2 (fun x y => ∑ A, convSpec0 typing Σ (Γ ,,, Δ0)  (lift0 #|Δ0| x) (lift0 #|Δ0| y) A) xs ys -> answer = true).
+   (All2 (fun x y => ∑ A, Σ ⨾ Γ ,,, Δ0 ⊢ (lift0 #|Δ0| x) ≡ (lift0 #|Δ0| y) : A) xs ys -> answer = true).
 Proof.
  induction Ξ as [|[na [b|] T sd] Ξ ihΞ]; intros Δ σ σ' xs ys hw hsub typed typed' certs.
  - cbn in typed, typed'. inversion typed; inversion typed'. subst.
@@ -523,11 +523,11 @@ Qed.
 
 Lemma branch_types_chain Γ ci md id p p' c c' brs brs' T U k cd br br'
  (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
- (ht : typing Σ Γ (tCase ci p c brs) T) (hu : typing Σ Γ (tCase ci p' c' brs') U)
+ (ht : Σ ⨾ Γ ⊢ tCase ci p c brs : T) (hu : Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U)
  (cacheP : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
  (cacheP' : eq_context_upto_names p'.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
- (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
- (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
+ (hret : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort p.(psort))
+ (hret' : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p' ⊢ p'.(preturn) : tSort p'.(psort))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
  (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
@@ -536,12 +536,12 @@ Lemma branch_types_chain Γ ci md id p p' c c' brs brs' T U k cd br br'
  (cache' : eq_context_upto_names br'.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
  (wL : wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd))
  (wR : wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd))
- (sortL : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
-   (case_branch_type ci.(ci_ind) md id p br (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-   (tSort p.(psort)))
- (sortR : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd)
-   (case_branch_type ci.(ci_ind) md id p' br' (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-   (tSort p'.(psort)))
+ (sortL : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd ⊢
+   (case_branch_type ci.(ci_ind) md id p br (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+   tSort p.(psort))
+ (sortR : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd ⊢
+   (case_branch_type ci.(ci_ind) md id p' br' (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+   tSort p'.(psort))
  (ccb : conv_ctx Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
    (Γ ,,, case_branch_context ci.(ci_ind) md p' (forget_types br'.(bcontext)) cd)) :
  ∥ PCUICConversionChain.Chain Σ (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
@@ -564,7 +564,7 @@ Lemma branches_walk bound
  (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci md id p p' c c' brsAll brsAll' T U rmd rid
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (ht : typing Σ Γ (tCase ci p c brsAll) T) (hu : typing Σ Γ (tCase ci p' c' brsAll') U)
+ (ht : Σ ⨾ Γ ⊢ tCase ci p c brsAll : T) (hu : Σ ⨾ Γ ⊢ tCase ci p' c' brsAll' : U)
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rmd)
  (one : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid)
@@ -572,8 +572,8 @@ Lemma branches_walk bound
    (case_predicate_context ci.(ci_ind) md id p))
  (side' : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' p'.(psort) md id p'.(pindices)
    (case_predicate_context ci.(ci_ind) md id p'))
- (hret : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
- (hret' : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) (tSort p'.(psort)))
+ (hret : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort p.(psort))
+ (hret' : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p' ⊢ p'.(preturn) : tSort p'.(psort))
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
  (walk : conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))))
@@ -587,12 +587,12 @@ Lemma branches_walk bound
  (forall i cd, nth_error ctors i = Some cd -> nth_error id.(ind_ctors) (k + i) = Some cd) ->
  All2i (fun i cdecl br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cdecl) ×
    (let brctxty := case_branch_type ci.(ci_ind) md id p br ptm i cdecl in
-    wf_local Σ (Γ ,,, brctxty.1) × (typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
-    typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort p.(psort))))) k ctors brs ->
+    wf_local Σ (Γ ,,, brctxty.1) × (Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2 ×
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort p.(psort)))) k ctors brs ->
  All2i (fun i cdecl br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cdecl) ×
    (let brctxty := case_branch_type ci.(ci_ind) md id p' br ptm' i cdecl in
-    wf_local Σ (Γ ,,, brctxty.1) × (typing Σ (Γ ,,, brctxty.1) br.(bbody) brctxty.2 ×
-    typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort p'.(psort))))) k ctors brs' ->
+    wf_local Σ (Γ ,,, brctxty.1) × (Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2 ×
+    Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort p'.(psort)))) k ctors brs' ->
  Forall2 wf_branch ctors brs ->
  All2i (fun i cdecl br =>
    let cbty := case_branch_type ci.(ci_ind) md id pL br ptmL i cdecl in
@@ -601,7 +601,7 @@ Lemma branches_walk bound
  exists answer,
    exec (Untyped.case_branches (trans_local Γ) ci rmd rid (template_erased_predicate p) k
      (map template_erased_branch brs) (map template_erased_branch brs')) (Some answer) /\
-   (forall typs, conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) (Γ ,,, Δ) pL
+   (forall typs, conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A) (Γ ,,, Δ) pL
       (map (lift_branch #|Δ|) brs) (map (lift_branch #|Δ|) brs') typs -> answer = true).
 Proof.
  intros ptm ptm' pL ptmL k ctors brs brs' nth hL. revert brs' nth.
@@ -693,7 +693,7 @@ Qed.
 
 Lemma args_strengthen bound Γ Δ xs :
   wf_local Σ (Γ ,,, Δ) ->
-  All (fun x => ∑ A, typing Σ Γ x A) xs ->
+  All (fun x => ∑ A, Σ ⨾ Γ ⊢ x : A) xs ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ (Γ ,,, Δ) x m A nA s × nf_core_size m < bound) (map (lift0 #|Δ|) xs) ->
   All (fun x => ∑ A nA s m, C.deep_normal Σ Γ x m A nA s × nf_core_size m < bound) xs.
 Proof.
@@ -709,7 +709,7 @@ Qed.
 
 Lemma case_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
-  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
@@ -901,7 +901,7 @@ Qed.
 
 Lemma case_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) ci p c brs Y TX TY :
-  typing Σ Γ (tCase ci p c brs) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   case_certs (Γ ,,, Δ) bound ci (lift_predicate #|Δ| p) (lift0 #|Δ| c) (map (lift_branch #|Δ|) brs) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCase ci p c brs)) (trans Y)) (Some answer) /\
@@ -936,7 +936,7 @@ Qed.
 Lemma case_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps (tCase ci p c brs) args : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -1051,7 +1051,7 @@ Qed.
 Lemma case_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ ci p c brs args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tCase ci p c brs) args) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps (tCase ci p c brs) args : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps (tCase ci p c brs) args) -> C.whnf Σ Γ Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tCase ci p c brs) args)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -1073,9 +1073,9 @@ Definition neutral_shapes_complete : untyped_neutral_shape_obligations (Σ := Σ
 
 (** Completeness of the checker, up to the global-head obligations. *)
 Theorem untyped_complete_from_tops (tops : untyped_neutral_top_obligations (Σ := Σ) (declarations := declarations))
-  Γ t u A s (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+  Γ t u A s (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (untyped_complete_from_obligations wfΣ hInj hHeads hNorm hComparison translated neutral_shapes_complete tops
     Γ t u A s left right sorted).

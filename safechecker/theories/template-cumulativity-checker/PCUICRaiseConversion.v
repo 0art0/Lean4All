@@ -33,14 +33,14 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Notation conv Γ t u A := (convSpec0 typing Σ Γ  t u A).
 
 Lemma raise_coherence {Γ t u T U} : ea t = ea u ->
-  typing Σ Γ t T -> typing Σ Γ u U -> Chain Σ Γ T U -> conv Γ t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : U -> Chain Σ Γ T U -> conv Γ t u T.
 Proof.
   intros e ht hu ch.
   eapply erasure_coherence; try eassumption.
   exact (normal_ctx_move_refl (typing_wf_local ht), eq_refl).
 Qed.
 
-Lemma raise_trans {Γ t u v A} : typing Σ Γ t A -> conv Γ t u A -> conv Γ u v A -> conv Γ t v A.
+Lemma raise_trans {Γ t u v A} : Σ ⨾ Γ ⊢ t : A -> conv Γ t u A -> conv Γ u v A -> conv Γ t v A.
 Proof.
   intros ht h1 h2. eapply conv_Trans; [exact (typing_closed_context (wfΣ := wfΣ) ht)|exact h1|exact h2].
 Qed.
@@ -51,10 +51,10 @@ Proof. intro h. exact (conv_Sym _ _ _  _ _ _ h). Qed.
 (** The application of a weakened term of product type to the new variable,
     with the product's own annotations. *)
 Lemma raise_eta_app {Γ t0 na sD sX D X' na' sD' D'} :
-  typing Σ Γ t0 (tProd na sD sX D X') -> Chain Σ Γ D' D ->
+  Σ ⨾ Γ ⊢ t0 : tProd na sD sX D X' -> Chain Σ Γ D' D ->
   lift_typing typing Σ Γ (j_vass_s na' D' sD') ->
-  typing Σ (Γ ,, vass na' sD' D')
-    (tApp na sD sX (lift0 1 D) (lift 1 1 X') (lift0 1 t0) (tRel 0)) X'.
+  Σ ⨾ Γ ,, vass na' sD' D' ⊢
+    tApp na sD sX (lift0 1 D) (lift 1 1 X') (lift0 1 t0) (tRel 0) : X'.
 Proof.
   intros ht cd hD'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sp hp].
@@ -72,7 +72,7 @@ Qed.
 (** Weakening a conversion at a product and applying both sides to the new
     variable. *)
 Lemma raise_eta_congr {Γ x y na sD sX D X' na' sD' D'} :
-  typing Σ Γ x (tProd na sD sX D X') -> Chain Σ Γ D' D ->
+  Σ ⨾ Γ ⊢ x : tProd na sD sX D X' -> Chain Σ Γ D' D ->
   lift_typing typing Σ Γ (j_vass_s na' D' sD') ->
   conv Γ x y (tProd na sD sX D X') ->
   conv (Γ ,, vass na' sD' D')
@@ -88,7 +88,7 @@ Proof.
 Qed.
 
 Theorem raise_conversion {Γ P A} : Raise Σ Γ P A ->
-  forall x'' y'' x y, typing Σ Γ x'' P -> typing Σ Γ y'' P -> typing Σ Γ x A -> typing Σ Γ y A ->
+  forall x'' y'' x y, Σ ⨾ Γ ⊢ x'' : P -> Σ ⨾ Γ ⊢ y'' : P -> Σ ⨾ Γ ⊢ x : A -> Σ ⨾ Γ ⊢ y : A ->
   ea x'' = ea x -> ea y'' = ea y ->
   (conv Γ x'' y'' P -> conv Γ x y A) * (conv Γ x y A -> conv Γ x'' y'' P).
 Proof.

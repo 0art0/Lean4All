@@ -180,11 +180,11 @@ Proof. intro wfΓ. exact (localenv_cons_abs wfΓ (typed_test_domain Γ wfΓ)). Q
 Lemma typed_test_context_wf : wf_local Σ typed_test_context.
 Proof. apply typed_test_extend. apply typed_test_extend. constructor. Qed.
 
-Definition typed_test_left : typing Σ typed_test_context (tRel 0) (tSort Sort.type0) :=
+Definition typed_test_left : Σ ⨾ typed_test_context ⊢ tRel 0 : tSort Sort.type0 :=
   type_Rel Σ typed_test_context 0 typed_test_decl typed_test_context_wf eq_refl.
-Definition typed_test_right : typing Σ typed_test_context (tRel 1) (tSort Sort.type0) :=
+Definition typed_test_right : Σ ⨾ typed_test_context ⊢ tRel 1 : tSort Sort.type0 :=
   type_Rel Σ typed_test_context 1 typed_test_decl typed_test_context_wf eq_refl.
-Definition typed_test_sorted : typing Σ typed_test_context (tSort Sort.type0) (tSort (Sort.super Sort.type0)) :=
+Definition typed_test_sorted : Σ ⨾ typed_test_context ⊢ tSort Sort.type0 : tSort (Sort.super Sort.type0) :=
   type_Sort Σ typed_test_context Sort.type0 typed_test_context_wf (wf_sort_type0 Σ).
 
 Definition typed_test_beta :=
@@ -193,14 +193,14 @@ Definition typed_test_beta :=
     (tRel 0).
 
 Definition typed_test_beta_codomain :
-  typing Σ (typed_test_decl :: typed_test_context) (tSort Sort.type0) (tSort (Sort.super Sort.type0)) :=
+  Σ ⨾ (typed_test_decl :: typed_test_context) ⊢ tSort Sort.type0 : tSort (Sort.super Sort.type0) :=
   type_Sort Σ _ Sort.type0 (typed_test_extend _ typed_test_context_wf) (wf_sort_type0 Σ).
 Definition typed_test_beta_body :
-  typing Σ (typed_test_decl :: typed_test_context) (tRel 0) (tSort Sort.type0) :=
+  Σ ⨾ (typed_test_decl :: typed_test_context) ⊢ tRel 0 : tSort Sort.type0 :=
   type_Rel Σ _ 0 typed_test_decl (typed_test_extend _ typed_test_context_wf) eq_refl.
 
 Definition typed_test_beta_conversion :
-  convSpec0 typing Σ typed_test_context  typed_test_beta (tRel 0) (tSort Sort.type0) :=
+  Σ ⨾ typed_test_context ⊢ typed_test_beta ≡ tRel 0 : tSort Sort.type0 :=
   conv_beta typing Σ typed_test_context  typed_test_name (tSort Sort.type0) (tRel 0) (tRel 0)
     (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
     typed_test_name (tSort Sort.type0) (tSort Sort.type0) (Sort.super Sort.type0) (Sort.super Sort.type0)
@@ -213,7 +213,7 @@ Context (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : Declarativ
   (hNorm : TypingCertificates.DeepNormalizationIn Σ)
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
-Definition typed_test_beta_typed : typing Σ typed_test_context typed_test_beta (tSort Sort.type0) :=
+Definition typed_test_beta_typed : Σ ⨾ typed_test_context ⊢ typed_test_beta : tSort Sort.type0 :=
   (conv_typing wfΣ _  _ _ _ typed_test_beta_conversion).1.
 
 (** Two successive head contractions exercise the general surface trace
@@ -225,7 +225,7 @@ Definition typed_test_two_beta :=
       (tSort Sort.type0) (tSort Sort.type0) (tRel 0)) typed_test_beta.
 
 Definition typed_test_two_beta_typed :
-  typing Σ typed_test_context typed_test_two_beta (tSort Sort.type0) :=
+  Σ ⨾ typed_test_context ⊢ typed_test_two_beta : tSort Sort.type0 :=
   type_App Σ typed_test_context _ typed_test_name (tSort Sort.type0) (tSort Sort.type0)
     (Sort.super Sort.type0) (Sort.super Sort.type0) typed_test_beta
     (typed_test_domain _ typed_test_context_wf) typed_test_beta_codomain
@@ -239,7 +239,7 @@ Definition typed_test_function_decl := vass typed_test_name typed_test_arrow_sor
 Definition typed_test_function_context := [typed_test_function_decl; typed_test_function_decl].
 
 Lemma typed_test_arrow_sorted Γ (wfΓ : wf_local Σ Γ) :
-  typing Σ Γ typed_test_arrow (tSort typed_test_arrow_sort).
+  Σ ⨾ Γ ⊢ typed_test_arrow : tSort typed_test_arrow_sort.
 Proof.
   exact (type_Prod Σ Γ typed_test_name (tSort Sort.type0) (tSort Sort.type0)
     (Sort.super Sort.type0) (Sort.super Sort.type0) (typed_test_domain Γ wfΓ)
@@ -256,7 +256,7 @@ Qed.
 Lemma typed_test_function_context_wf : wf_local Σ typed_test_function_context.
 Proof. apply typed_test_function_extend. apply typed_test_function_extend. constructor. Qed.
 
-Definition typed_test_function_left : typing Σ typed_test_function_context (tRel 0) typed_test_arrow :=
+Definition typed_test_function_left : Σ ⨾ typed_test_function_context ⊢ tRel 0 : typed_test_arrow :=
   type_Rel Σ _ 0 typed_test_function_decl typed_test_function_context_wf eq_refl.
 Definition typed_test_function_sorted := typed_test_arrow_sorted _ typed_test_function_context_wf.
 Definition typed_test_eta_body index :=
@@ -264,10 +264,10 @@ Definition typed_test_eta_body index :=
     (tSort Sort.type0) (tSort Sort.type0) (tRel (S index)) (tRel 0).
 
 Definition typed_test_eta_body_left :
-  typing Σ (typed_test_decl :: typed_test_function_context) (typed_test_eta_body 0) (tSort Sort.type0) :=
+  Σ ⨾ (typed_test_decl :: typed_test_function_context) ⊢ typed_test_eta_body 0 : tSort Sort.type0 :=
   ComputationalComparison.comp_eta_expansion_typing wfΣ typed_test_function_sorted typed_test_function_left.
 Definition typed_test_eta_codomain :
-  typing Σ (typed_test_decl :: typed_test_function_context) (tSort Sort.type0) (tSort (Sort.super Sort.type0)) :=
+  Σ ⨾ (typed_test_decl :: typed_test_function_context) ⊢ tSort Sort.type0 : tSort (Sort.super Sort.type0) :=
   type_Sort Σ _ Sort.type0 (typed_test_extend _ typed_test_function_context_wf) (wf_sort_type0 Σ).
 
 Context (guards : forall kind Γ ds, {guard kind Σ Γ ds} + {~ guard kind Σ Γ ds}).

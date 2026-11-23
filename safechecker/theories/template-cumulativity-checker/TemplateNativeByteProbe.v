@@ -152,7 +152,7 @@ Proof.
 Qed.
 
 Lemma native_byte_probe_ready Γ t u A B :
- typing Σ Γ t A -> typing Σ Γ u B ->
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
  exists answer, native_byte_probe declarations universes (trans_local Γ) (trans t) (trans u) ↦ answer.
 Proof.
  intros typedL typedR. unfold native_byte_probe.

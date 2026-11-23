@@ -432,7 +432,7 @@ Lemma direct_positivity_iota_trans Γ ci p args brs md id cd br k
   (branch : nth_error brs k = Some br)
   (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
   (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]))
   (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat) :
   direct_positivity_iota declarations ci (template_erased_predicate p)
     (map trans args) (map template_erased_branch brs) k =
@@ -456,9 +456,9 @@ Qed.
 
 Lemma direct_positivity_delta Γ kn inst cb body T
   (declared : lookup_env Σ kn = Some (ConstantDecl cb))
-  (hasbody : cb.(cst_body) = Some body) (typed : typing Σ Γ (tConst kn inst) T) :
+  (hasbody : cb.(cst_body) = Some body) (typed : Σ ⨾ Γ ⊢ tConst kn inst : T) :
   direct_positivity_reduct declarations (trans (tConst kn inst)) =
-  Some (trans (subst_instance inst body)).
+  Some (trans body@[inst]).
 Proof.
   cbn [trans direct_positivity_reduct].
   rw (template_positivity_constant _ _ view _ _ (declared_constant_from_gen declared)).
@@ -538,7 +538,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Theorem direct_positivity_step_trans Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T ->
+  forall T, Σ ⨾ Γ ⊢ t : T ->
   if positivity_drop step then trans u = trans t
   else direct_positivity_reduct declarations (trans t) = Some (trans u).
 Proof.
@@ -700,7 +700,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Lemma direct_positive_iota_progress Γ ci p k u args brs T md id
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T)
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (relevant : id.(ind_relevance) = Relevant) :
   ∑ result, positivity_step Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) result.
@@ -733,16 +733,16 @@ Qed.
 
 (** A term typed at an inductive type, or at a product, is not a type lift. *)
 Lemma typed_inductive_root {Γ t i u args} :
-  typing Σ Γ t (tInd i u args) -> match t with tUp _ _ _ => False | _ => True end.
+  Σ ⨾ Γ ⊢ t : tInd i u args -> match t with tUp _ _ _ => False | _ => True end.
 Proof. intro typed. destruct t; try exact I. exact (typed_up_inductive wfΣ hInj hNorm typed). Qed.
 
 Lemma typed_product_root {Γ t na sa sb A B} :
-  typing Σ Γ t (tProd na sa sb A B) -> match t with tUp _ _ _ => False | _ => True end.
+  Σ ⨾ Γ ⊢ t : tProd na sa sb A B -> match t with tUp _ _ _ => False | _ => True end.
 Proof. intro typed. destruct t; try exact I. exact (typed_up_product wfΣ hInj hNorm typed). Qed.
 
 (** A product is a type, not a function; an arity lift is a function, not a type. *)
 Lemma typed_product_not_function {Γ na sa sb A B na' sa' sb' A' B'} :
-  typing Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B') -> False.
+  Σ ⨾ Γ ⊢ tProd na sa sb A B : tProd na' sa' sb' A' B' -> False.
 Proof.
   intro typed.
   pose proof (type_Prod _ _ _ _ _ _ _ (ComputationalSoundness.inversion_Prod_dom typed)
@@ -752,7 +752,7 @@ Proof.
     (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ rebuilt typed)).
 Qed.
 
-Lemma typed_upA_not_sort {Γ T s' f s} : typing Σ Γ (tUpA T s' f) (tSort s) -> False.
+Lemma typed_upA_not_sort {Γ T s' f s} : Σ ⨾ Γ ⊢ tUpA T s' f : tSort s -> False.
 Proof.
   intro typed.
   destruct (PCUICAnnotatedTypingUnique.typing_head_chain typed) as [X [head ch]].
@@ -764,7 +764,7 @@ Proof.
     (typing_wf_sort wfΣ typed) (PCUICConversionChain.chain_sym ch)).
 Qed.
 
-Lemma typed_sort_root {Γ t s} : typing Σ Γ t (tSort s) ->
+Lemma typed_sort_root {Γ t s} : Σ ⨾ Γ ⊢ t : tSort s ->
   match t with tUp _ _ _ => False | _ => True end ->
   match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
 Proof.
@@ -773,7 +773,7 @@ Qed.
 
 (** A typed term that is not a type lift, and whose core below the lifts is a
     product or an inductive, is that core: an arity lift is over a function. *)
-Lemma typed_root_core {Γ t T} (typed : typing Σ Γ t T)
+Lemma typed_root_core {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T)
   (root : match t with tUp _ _ _ => False | _ => True end)
   (saturated : match source_surface_core t with
      | tInd _ _ _ | tProd _ _ _ _ _ => True | _ => False end) :
@@ -791,7 +791,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_fix_progress Γ ds idx args T raw
-  (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
+  (typed : Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T)
   (recurse : forall n a raw,
     nth_error args n = Some a -> match a.(aa_arg) with tUp _ _ _ => False | _ => True end ->
     direct_positivity_reduct declarations (trans a.(aa_arg)) = Some raw ->
@@ -839,7 +839,7 @@ Qed.
     (then the readback step is the one of an application the caller sees:
     a beta step, or the silent push of an arity lift, TO_REVIEW note 98). *)
 Lemma direct_positive_progress t : forall Γ T xs raw,
-  typing Σ Γ t T -> match t with tUp _ _ _ => False | _ => True end ->
+  Σ ⨾ Γ ⊢ t : T -> match t with tUp _ _ _ => False | _ => True end ->
   direct_positivity_reduct declarations (Ast.mkApps (trans t) xs) = Some raw ->
   ∥ (∑ result, positivity_step Σ Γ t result) + (pos_lift_value t = true) ∥.
 Proof.
@@ -981,7 +981,7 @@ Qed.
 (** The readback step of a typed term that is not a type lift is reflected by
     a positivity step: a silent one, erased, or one with the same reduct. *)
 Theorem direct_positivity_reduct_sound Γ t T raw
-  (typed : typing Σ Γ t T) (root : match t with tUp _ _ _ => False | _ => True end)
+  (typed : Σ ⨾ Γ ⊢ t : T) (root : match t with tUp _ _ _ => False | _ => True end)
   (reduces : direct_positivity_reduct declarations (trans t) = Some raw) :
   ∥ ∑ result (step : positivity_step Σ Γ t result),
       if positivity_drop step then trans result = trans t else trans result = raw ∥.
@@ -1001,10 +1001,10 @@ Qed.
     the real step, whose result erases to the Template reduct. *)
 Lemma direct_positivity_reduct_real_ind Γ (P : term -> Prop) raw next
   (reduces : direct_positivity_reduct declarations raw = Some next)
-  (up : forall s s' A T, typing Σ Γ (tUp s s' A) T -> P A -> P (tUp s s' A))
-  (expand : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> P u -> P t)
-  (child : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
-  forall t T, trans t = raw -> typing Σ Γ t T -> P t.
+  (up : forall s s' A T, Σ ⨾ Γ ⊢ tUp s s' A : T -> P A -> P (tUp s s' A))
+  (expand : forall t u T, Σ ⨾ Γ ⊢ t : T -> positivity_step Σ Γ t u -> P u -> P t)
+  (child : forall t u T, Σ ⨾ Γ ⊢ t : T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
+  forall t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> P t.
 Proof.
   intros t. remember (lift_debt t) as n eqn:debt. revert t debt.
   induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
@@ -1172,7 +1172,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (kn : kername) (u : Instance.t) (arities : list nat).
 Let worker := direct_positivity_body declarations kn u arities.
 
-Lemma direct_positivity_unlifted_total Γ t s (typed : typing Σ Γ t (tSort s))
+Lemma direct_positivity_unlifted_total Γ t s (typed : Σ ⨾ Γ ⊢ t : tSort s)
   (root : match t with tUp _ _ _ => False | _ => True end)
   (product : forall na sa sb A B, t = tProd na sa sb A B -> forall kind,
     exists answer, graph worker (direct_positive_request kind (trans t)) answer)
@@ -1291,7 +1291,7 @@ Proof.
   all: exact (direct_positivity_unlifted_total _ _ _ typed I product next kind).
 Qed.
 
-Theorem direct_positivity_typed_total Γ t s kind (typed : typing Σ Γ t (tSort s)) :
+Theorem direct_positivity_typed_total Γ t s kind (typed : Σ ⨾ Γ ⊢ t : tSort s) :
   exists answer, graph worker (direct_positive_request kind (trans t)) answer.
 Proof.
   destruct (comparison_type_normalization wfΣ hNorm typed) as [n cert].
@@ -1399,7 +1399,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (kn : kername) (md : mutual_inductive_body).
 Let worker := direct_positivity_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
 
-Lemma direct_positive_closed Γ t T (typed : typing Σ Γ t T) :
+Lemma direct_positive_closed Γ t T (typed : Σ ⨾ Γ ⊢ t : T) :
   template_no_ind_occ kn (trans t) = true -> no_block_occ kn Γ t.
 Proof.
   intro free. unfold no_block_occ. apply/andP. split.
@@ -1417,7 +1417,7 @@ Proof.
   constructor. unfold no_block_occ. rw -no_ind_occ_trans. now apply/andP.
 Qed.
 
-Lemma direct_positive_occurrence_sound Γ t T (typed : typing Σ Γ t T)
+Lemma direct_positive_occurrence_sound Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (root : match t with tUp _ _ _ => False | _ => True end) :
   direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (trans t) = true ->
   positive_cstr_arg Σ kn md Γ t.
@@ -1438,7 +1438,7 @@ Proof.
   exact (subject_closed (wfΣ := wfΣ) typed).
 Qed.
 
-Lemma direct_positive_conclusion_sound i Γ t T (typed : typing Σ Γ t T)
+Lemma direct_positive_conclusion_sound i Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (shaped : constructor_spine_shaped t) :
   direct_positive_conclusion kn (abstract_ind_instance md) i (trans t) = true ->
   positive_cstr Σ kn md i Γ t.
@@ -1457,16 +1457,16 @@ Qed.
 
 Definition direct_positive_post (q : direct_positivity_request) (answer : bool) : Prop :=
   match q with
-  | positive_argument_request raw => forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  | positive_argument_request raw => forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
       answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥
-  | positive_constructor_request i raw => forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  | positive_constructor_request i raw => forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
       constructor_spine_shaped t -> answer = true -> ∥ positive_cstr Σ kn md i Γ t ∥
   end.
 
 Lemma direct_positive_argument_peel raw (answer : bool)
-  (unlifted : forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  (unlifted : forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
      match t with tUp _ _ _ => False | _ => True end -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥) :
-  forall Γ t T, trans t = raw -> typing Σ Γ t T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
+  forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intros Γ t. induction t; intros T erased typed accepted; try exact (unlifted _ _ _ erased typed I accepted).
   match goal with ih : forall T : term, _ |- _ =>
@@ -1478,9 +1478,9 @@ Qed.
     the lift debt bounds (TO_REVIEW note 98). *)
 Lemma direct_positive_reduct_peel raw next (answer : bool)
   (reduces : direct_positivity_reduct declarations raw = Some next)
-  (child : forall Γ t T, trans t = next -> typing Σ Γ t T -> answer = true ->
+  (child : forall Γ t T, trans t = next -> Σ ⨾ Γ ⊢ t : T -> answer = true ->
      ∥ positive_cstr_arg Σ kn md Γ t ∥) :
-  forall Γ t T, trans t = raw -> typing Σ Γ t T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
+  forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intros Γ t. remember (lift_debt t) as n eqn:debt. revert t debt.
   induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
@@ -1560,14 +1560,14 @@ Proof.
       apply sq. now apply pos_let.
 Qed.
 
-Theorem direct_positive_argument_sound Γ t T (typed : typing Σ Γ t T) :
+Theorem direct_positive_argument_sound Γ t T (typed : Σ ⨾ Γ ⊢ t : T) :
   graph worker (positive_argument_request (trans t)) true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intro execution.
   exact (funind_graph worker _ _ _ _ direct_positive_worker_sound I execution Γ t T eq_refl typed eq_refl).
 Qed.
 
-Theorem direct_positive_constructor_sound i Γ t T (typed : typing Σ Γ t T)
+Theorem direct_positive_constructor_sound i Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (shaped : constructor_spine_shaped t) :
   graph worker (positive_constructor_request i (trans t)) true -> ∥ positive_cstr Σ kn md i Γ t ∥.
 Proof.
@@ -1639,7 +1639,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_step_complete Γ t result (step : positivity_step Σ Γ t result) T
-  (typed : typing Σ Γ t T)
+  (typed : Σ ⨾ Γ ⊢ t : T)
   (accepted : graph worker (positive_argument_request (trans result)) true) :
   graph worker (positive_argument_request (trans t)) true.
 Proof.
@@ -1664,7 +1664,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_reduction_complete Γ t result (red : positivity_reduction Σ Γ t result) :
-  forall T, typing Σ Γ t T -> graph worker (positive_argument_request (trans result)) true ->
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_argument_request (trans result)) true ->
   graph worker (positive_argument_request (trans t)) true.
 Proof.
   induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
@@ -1673,7 +1673,7 @@ Proof.
 Qed.
 
 Theorem direct_positive_argument_complete Γ t (positive : positive_cstr_arg Σ kn md Γ t) :
-  forall T, typing Σ Γ t T -> graph worker (positive_argument_request (trans t)) true.
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_argument_request (trans t)) true.
 Proof.
   induction positive as
     [Γ ty free|Γ l ind idecl count free declared|Γ na s b ty ty' T positive ih|
@@ -1703,7 +1703,7 @@ Proof.
 Qed.
 
 Theorem direct_positive_constructor_complete i Γ t (positive : positive_cstr Σ kn md i Γ t) :
-  forall T, typing Σ Γ t T -> graph worker (positive_constructor_request i (trans t)) true.
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_constructor_request i (trans t)) true.
 Proof.
   induction positive as [Γ l free|Γ na s b ty ty' T positive ih|Γ na sa sb ty ty' argument positive ih]; intros result_type typed.
   - unfold graph, worker. cbn [direct_positivity_body].
@@ -1752,7 +1752,7 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
   (kn : kername) (md : mutual_inductive_body).
 
 Theorem check_template_direct_positive_argument_spec Γ t T
-  (typed : typing Σ Γ t T) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) None (trans t) certificate = true <->
   ∥ positive_cstr_arg Σ kn md Γ t ∥.
@@ -1767,7 +1767,7 @@ Proof.
 Qed.
 
 Theorem check_template_direct_positive_constructor_spec i Γ t T
-  (typed : typing Σ Γ t T) (shaped : constructor_spine_shaped t) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) (shaped : constructor_spine_shaped t) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) (Some i) (trans t) certificate = true <->
   ∥ positive_cstr Σ kn md i Γ t ∥.
@@ -1785,7 +1785,7 @@ Qed.
     resulting positivity judgment uses the completed declaration prefix. *)
 Corollary check_template_direct_positive_constructor_prefix (prefix : global_env_ext)
   (reflects : positivity_environment_prefix prefix Σ) i Γ t T
-  (typed : typing Σ Γ t T) (shaped : constructor_spine_shaped t) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) (shaped : constructor_spine_shaped t) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) (Some i) (trans t) certificate = true ->
   ∥ positive_cstr prefix kn md i Γ t ∥.

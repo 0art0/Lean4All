@@ -47,7 +47,7 @@ Lemma arithmetic_worker_code_check Γ raw : wf_local Σ Γ -> wf_sort Σ sSProp 
  exists answer, direct_check declarations (template_universes Σ) (trans_local Γ)
   (arithmetic_frame_infer declarations (template_universes Σ) valid_sort valid_instance raw (trans_local Γ))
   (Ast.tSort sSProp) ↦ answer /\
- (answer = Some tt -> ∥∑ code, typing Σ Γ code (tSort sSProp) * (trans code = raw)∥).
+ (answer = Some tt -> ∥∑ code, (Σ ⨾ Γ ⊢ code : tSort sSProp) * (trans code = raw)∥).
 Proof.
  intros local sprop.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -72,7 +72,7 @@ Lemma arithmetic_worker_code_accepted Γ raw answer :
  direct_check declarations (template_universes Σ) (trans_local Γ)
   (arithmetic_frame_infer declarations (template_universes Σ) valid_sort valid_instance raw (trans_local Γ))
   (Ast.tSort sSProp) ↦ Some answer ->
- ∥∑ code, typing Σ Γ code (tSort sSProp) * (trans code = raw)∥.
+ ∥∑ code, (Σ ⨾ Γ ⊢ code : tSort sSProp) * (trans code = raw)∥.
 Proof.
  intros local sorted observed;destruct answer.
  destruct (arithmetic_worker_code_check Γ raw local sorted) as [result [run sound]].
@@ -149,8 +149,8 @@ Qed.
 
 Theorem arithmetic_worker_codes_realize Γ lhs rhs
  (certificate : arithmetic_worker_codes_certificate Γ lhs rhs) P Q :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- trans P = lhs -> trans Q = rhs -> ∥convSpec0 typing Σ Γ P Q (tSort sSProp)∥.
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ trans P = lhs -> trans Q = rhs -> ∥Σ ⨾ Γ ⊢ P ≡ Q : tSort sSProp∥.
 Proof.
  intros typedP typedQ erasedP erasedQ.
  destruct certificate as [left right typedL typedR [erasedL erasedR] equation].

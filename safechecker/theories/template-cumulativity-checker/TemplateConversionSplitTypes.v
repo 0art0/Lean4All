@@ -244,7 +244,7 @@ Variable earlier : forall child residual, child.(origin_request).(problem_kind) 
 Definition template_split_chain_bodies Ξ mfix (ds es : mfixpoint) : Type :=
   All2 (fun d d' =>
     PCUICConversionChain.Chain Σ Ξ d.(dtype) d'.(dtype) ×
-    convSpec0 typing Σ (Ξ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+    Σ ⨾ Ξ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|fix_context mfix| d.(dtype)) ×
     Box (d.(rarg) = d'.(rarg)) ×
     Box (eq_binder_annot d.(dname) d'.(dname)) ×
@@ -274,7 +274,7 @@ Lemma template_split_recursive_body_entry d e nT nTl nx nU nUl ny
  exists answer, exec (template_split_definition_body_check
    (template_erased_definition d) (template_erased_definition e)) (Some answer) /\
  (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype) ×
-   convSpec0 typing Σ (Γ ,,, fix_context block)  d.(dbody) e.(dbody)
+   Σ ⨾ Γ ,,, fix_context block ⊢ d.(dbody) ≡ e.(dbody) :
      (lift0 #|fix_context block| d.(dtype)) ×
    Box (d.(rarg) = e.(rarg)) × Box (eq_binder_annot d.(dname) e.(dname)) ×
    Box (relevance_of_sort d.(dsort) = relevance_of_sort e.(dsort)) ∥).
@@ -529,7 +529,7 @@ Theorem template_split_case_branches_agreement brs : forall brs' k ctors n m
    (template_erased_predicate p) (template_erased_predicate p') k
    (map template_erased_branch brs) (map template_erased_branch brs')) (Some answer) /\
    (answer = true <-> ∥ ∑ typs, conv_branches
-     (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ p brs brs' typs ∥).
+     (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A) Γ p brs brs' typs ∥).
 Proof.
  induction brs as [|br brs ih]; intros brs' k ctors n m left right judgesL judgesR judgesOwn bounded.
  - depelim left. depelim right. exists true. split; [constructor|].
@@ -687,12 +687,12 @@ Theorem template_split_inductive_node_agreement ind inst args md id n T
  (declared : declared_inductive Σ ind md id)
  (hv : ind_var ind md id = None)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (typed : typing Σ Γ (tInd ind inst args) T)
+ (typed : Σ ⨾ Γ ⊢ tInd ind inst args : T)
  (left : C.deep_args Σ Γ args (List.rev (ind_telescope md id inst)) n)
  ind' inst' args' md' id' m U
  (declared' : declared_inductive Σ ind' md' id')
  (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (own : typing Σ Δ (tInd ind' inst' args') U)
+ (own : Σ ⨾ Δ ⊢ tInd ind' inst' args' : U)
  (right : C.deep_args Σ Δ args' (List.rev (ind_telescope md' id' inst')) m)
  (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
  exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
@@ -732,13 +732,13 @@ Theorem template_split_constructor_node_agreement ind k inst args md id cd n T
  (declared : declared_constructor Σ (ind,k) md id cd)
  (hv : ind_var ind md id = None)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (typed : typing Σ Γ (tConstruct ind k inst args) T)
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : T)
  (left : C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd inst)) n)
  ind' k' inst' args' md' id' cd' m U
  (declared' : declared_constructor Σ (ind',k') md' id' cd')
  (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (common_typed : typing Σ Γ (tConstruct ind' k' inst' args') T)
- (own : typing Σ Δ (tConstruct ind' k' inst' args') U)
+ (common_typed : Σ ⨾ Γ ⊢ tConstruct ind' k' inst' args' : T)
+ (own : Σ ⨾ Δ ⊢ tConstruct ind' k' inst' args' : U)
  (right : C.deep_args Σ Δ args' (List.rev (cstr_telescope ind' md' cd' inst')) m)
  (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
  exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
@@ -931,7 +931,7 @@ Lemma template_split_retained_stopped_type (p : view_problem (Σ := Σ)) certifi
  (earlier : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  graph body (split_local (request_whnf (trans_local p.(problem_context)) (trans p.(problem_type))))
    (Some (trans p.(problem_type))).
@@ -1002,7 +1002,7 @@ Theorem template_split_positive_neutral_value_agreement (parent : origin_view_pr
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Γ Δ t u residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) residual ->
@@ -1145,7 +1145,7 @@ Theorem template_split_neutral_types_agreement (p : template_type_origin (Σ := 
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Γ Δ t u residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Γ Δ t u) residual ->
@@ -1320,7 +1320,7 @@ Theorem template_split_constructor_agreement (parent : origin_view_problem (Σ :
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t)))
      (Some (trans query.(head_task_end))))
@@ -1532,7 +1532,7 @@ Theorem template_split_constructor_frame_agreement {cf : checker_flags} {gc : Gu
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t)))
      (Some (trans query.(head_task_end))))
@@ -1587,8 +1587,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma template_split_case_right_parameters {Γ ci p p' c c' brs brs' md id T U}
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (left : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
- (right : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+ (right : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥) :
  ∥ ctx_inst (typing Σ) Γ (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥.
 Proof.
@@ -1605,12 +1605,12 @@ Qed.
 Lemma template_split_case_right_scrutinee {Γ ci p p' c c' brs brs' md id T U}
  (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (left : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
- (right : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
- (indices : ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A) Γ
+ (left : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+ (right : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
+ (indices : ∥ conv_ctx_inst (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A) Γ
    (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
    (List.rev (ind_telescope md id p.(puinst))) ∥) :
- ∥ typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
+ ∥ Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥.
 Proof.
  destruct (case_instance_consistent (sq wfΣ) declared left) as [cu].
  destruct (case_instance_consistent (sq wfΣ) declared right) as [cu'].
@@ -1678,11 +1678,11 @@ Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' p
  (left : C.deep_neutral Σ Γ t n A s) (right : C.deep_neutral Σ Δ u m B r)
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (declared : declared_inductive Σ ind md id)
  (nonrecord : eta_record id = false)
- (typedL : typing Σ Γ t (tInd ind inst params))
- (typedR : typing Σ Δ u (tInd ind inst' params'))
- (common : typing Σ Γ u (tInd ind inst params))
- (sortedL : typing Σ Γ (tInd ind inst params) (tSort (subst_instance_sort inst id.(ind_sort))))
- (sortedR : typing Σ Δ (tInd ind inst' params') (tSort (subst_instance_sort inst' id.(ind_sort))))
+ (typedL : Σ ⨾ Γ ⊢ t : tInd ind inst params)
+ (typedR : Σ ⨾ Δ ⊢ u : tInd ind inst' params')
+ (common : Σ ⨾ Γ ⊢ u : tInd ind inst params)
+ (sortedL : Σ ⨾ Γ ⊢ tInd ind inst params : tSort (subst_instance_sort inst id.(ind_sort)))
+ (sortedR : Σ ⨾ Δ ⊢ tInd ind inst' params' : tSort (subst_instance_sort inst' id.(ind_sort)))
  (positiveL : declarative_positive_type Σ Γ (tInd ind inst params))
  (positiveR : declarative_positive_type Σ Δ (tInd ind inst' params'))
  (nonproofL : Sort.is_sprop (subst_instance_sort inst id.(ind_sort)) = false)
@@ -1691,7 +1691,7 @@ Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' p
  (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
    template_partial_evidence_lt
      (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall S, typing Σ Ξ V S -> is_relevant typing Σ Ξ S ->
+   forall S, Σ ⨾ Ξ ⊢ V : S -> is_relevant typing Σ Ξ S ->
    graph body (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
  (earlier_neutrals : forall Ξ Ω x y residual,
    template_partial_represents (Σ := Σ) (partial_neutral_between Ξ Ω x y) residual ->
@@ -1701,7 +1701,7 @@ Theorem template_split_case_neutral_scrutinees Γ Δ t u ind inst params inst' p
    (split_compare (trans_local Γ) (trans (tInd ind inst params)) (subst_instance_sort inst id.(ind_sort))
      (trans_local Δ) (trans (tInd ind inst' params')) (subst_instance_sort inst' id.(ind_sort))
      (trans t) (trans u)) (Some answer) /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u (tInd ind inst params) ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : tInd ind inst params ∥).
 Proof.
  destruct (template_split_retained_neutral_stop _ left) as [stopL sizeL].
  destruct (template_split_retained_neutral_stop _ right) as [stopR sizeR].
@@ -2051,11 +2051,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma template_split_inductive_conversion_iff Γ ind inst args ind' inst' args' md id s r
  (declared : declared_inductive Σ ind md id)
  (hv : ind_var ind md id = None)
- (left : typing Σ Γ (tInd ind inst args) (tSort s))
- (right : typing Σ Γ (tInd ind' inst' args') (tSort r)) :
- ∥ convSpec0 typing Σ Γ  (tInd ind inst args) (tInd ind' inst' args') (tSort s) ∥ <->
+ (left : Σ ⨾ Γ ⊢ tInd ind inst args : tSort s)
+ (right : Σ ⨾ Γ ⊢ tInd ind' inst' args' : tSort r) :
+ ∥ Σ ⨾ Γ ⊢ tInd ind inst args ≡ tInd ind' inst' args' : tSort s ∥ <->
  template_global_head_agree Σ (Ast.tInd ind inst) (Ast.tInd ind' inst') /\
- ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A)
+ ∥ conv_ctx_inst (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A)
    Γ args args' (List.rev (ind_telescope md id inst)) ∥.
 Proof.
  split.
@@ -2102,7 +2102,7 @@ Theorem template_split_type_inductives_agreement (parent : template_type_origin 
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t)))
      (Some (trans query.(head_task_end))))
@@ -2342,7 +2342,7 @@ Theorem template_split_exposed_types_agreement (parent : template_type_origin (�
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t)))
      (Some (trans query.(head_task_end))))
@@ -2597,7 +2597,7 @@ Let body := @template_split_body declarations (template_universes Σ) backend.
 (** A neutral type and a canonical type former are never related by a chain:
     the chain collapses to a conversion of their cores, which are themselves. *)
 Lemma template_split_mixed_chain_absurd Γ X Y s0
- (typedY : typing Σ Γ Y (tSort s0)) (canonical : template_split_canonical_type X = true)
+ (typedY : Σ ⨾ Γ ⊢ Y : tSort s0) (canonical : template_split_canonical_type X = true)
  (neutral : C.whne Σ Γ Y) (headX : C.whnf Σ Γ X)
  (chain : PCUICConversionChain.Chain Σ Γ Y X) : False.
 Proof.
@@ -2619,7 +2619,7 @@ Theorem template_split_mixed_types_agreement (p : template_type_origin (Σ := Σ
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  template_split_type_agreement wfΣ hInj hHeads hNorm hComparison declarations p.
 Proof.
@@ -2714,7 +2714,7 @@ Defined.
 Lemma template_split_guarded_neutral_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) Γ t T
- (typed : ∥ typing Σ Γ t T ∥) (neutral : C.whne Σ Γ t) :
+ (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (neutral : C.whne Σ Γ t) :
  guarded_neutral_head_typed (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) t typed <> None.
 Proof.
  unfold guarded_neutral_head_typed.
@@ -2754,7 +2754,7 @@ Qed.
 Lemma template_split_stopped_type_shape {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ)
  (hComparison : DeclarativeComparisonInjectivity Σ) Γ t S
- (typed : typing Σ Γ t (tSort S)) (stopped : C.whnf Σ Γ t) :
+ (typed : Σ ⨾ Γ ⊢ t : tSort S) (stopped : C.whnf Σ Γ t) :
  template_split_canonical_type t = true \/ ∥ C.whne Σ Γ t ∥ \/
    exists s s' X, t = tUp s s' X.
 Proof.
@@ -2856,7 +2856,7 @@ Proof.
 Qed.
 
 Definition template_type_lift_left (parent : template_type_origin (Σ := Σ)) X s
- (typed : ∥ typing Σ parent.(types_left).(problem_context) X (tSort s) ∥) : template_type_origin (Σ := Σ) :=
+ (typed : ∥ Σ ⨾ parent.(types_left).(problem_context) ⊢ X : tSort s ∥) : template_type_origin (Σ := Σ) :=
  {| types_left := template_type_self wfΣ _ X s typed;
     types_right := parent.(types_right);
     types_left_sort := s; types_right_sort := parent.(types_right_sort);
@@ -2865,7 +2865,7 @@ Definition template_type_lift_left (parent : template_type_origin (Σ := Σ)) X 
     types_contexts := parent.(types_contexts) |}.
 
 Definition template_type_lift_right (parent : template_type_origin (Σ := Σ)) Y s
- (typed : ∥ typing Σ parent.(types_right).(problem_context) Y (tSort s) ∥) : template_type_origin (Σ := Σ) :=
+ (typed : ∥ Σ ⨾ parent.(types_right).(problem_context) ⊢ Y : tSort s ∥) : template_type_origin (Σ := Σ) :=
  {| types_left := parent.(types_left);
     types_right := template_type_self wfΣ _ Y s typed;
     types_left_sort := parent.(types_left_sort); types_right_sort := s;
@@ -3087,7 +3087,7 @@ Qed.
 Lemma template_split_type_endpoint Γ t u S n (normal : C.deep_type Σ Γ t n S)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_type Σ Γ u n S,
-   ∥ convSpec0 typing Σ Γ  t u (tSort S) ∥ /\
+   ∥ Σ ⨾ Γ ⊢ t ≡ u : tSort S ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  unfold C.deep_type in normal. depelim normal. depelim normal1.
@@ -3112,7 +3112,7 @@ Lemma template_split_normal_type_endpoint Γ t u S ns n nS
  (normal : C.deep_normal Σ Γ t n (tSort S) nS ns) (nonproof : Sort.is_sprop ns = false)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_normal Σ Γ u n (tSort S) nS ns,
-   ∥ convSpec0 typing Σ Γ  t u (tSort S) ∥ /\
+   ∥ Σ ⨾ Γ ⊢ t ≡ u : tSort S ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
@@ -3147,9 +3147,9 @@ Lemma template_split_sorted_endpoint_represents (p : view_problem (Σ := Σ)) ce
  (represented : view_problem_represents p certificate)
  (trace : C.whred Σ p.(problem_context) p.(problem_left) u)
  (head : C.whnf Σ p.(problem_context) u) :
- exists (typed : ∥ typing Σ p.(problem_context) u p.(problem_type) ∥) residual,
+ exists (typed : ∥ Σ ⨾ p.(problem_context) ⊢ u : p.(problem_type) ∥) residual,
    view_problem_represents (view_problem_after_left_step p u typed) residual /\
-   ∥ convSpec0 typing Σ p.(problem_context)  p.(problem_left) u p.(problem_type) ∥ /\
+   ∥ Σ ⨾ p.(problem_context) ⊢ p.(problem_left) ≡ u : p.(problem_type) ∥ /\
    comparison_certificate_size residual <= comparison_certificate_size certificate /\
    (p.(problem_left) <> u -> comparison_certificate_size residual < comparison_certificate_size certificate).
 Proof.
@@ -3173,8 +3173,8 @@ End Representations.
 
 Definition template_split_type_endpoints {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
  (p : template_type_origin (Σ := Σ)) t u
- (typedL : ∥ typing Σ p.(types_left).(problem_context) t p.(types_left).(problem_type) ∥)
- (typedR : ∥ typing Σ p.(types_right).(problem_context) u p.(types_right).(problem_type) ∥) :
+ (typedL : ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ t : p.(types_left).(problem_type) ∥)
+ (typedR : ∥ Σ ⨾ p.(types_right).(problem_context) ⊢ u : p.(types_right).(problem_type) ∥) :
  template_type_origin (Σ := Σ) :=
  {| types_left := view_problem_after_left_step p.(types_left) t typedL;
     types_right := view_problem_after_left_step p.(types_right) u typedR;
@@ -3193,10 +3193,10 @@ Context `{backend : template_split_backend declarations universes}.
 Let body := @template_split_body declarations universes backend.
 
 Lemma template_split_type_endpoints_conversion (p : template_type_origin (Σ := Σ)) t u
- (left : ∥ convSpec0 typing Σ p.(types_left).(problem_context)
-   p.(types_left).(problem_left) t p.(types_left).(problem_type) ∥)
- (right : ∥ convSpec0 typing Σ p.(types_right).(problem_context)
-   p.(types_right).(problem_left) u p.(types_right).(problem_type) ∥) :
+ (left : ∥ Σ ⨾ p.(types_left).(problem_context) ⊢
+   p.(types_left).(problem_left) ≡ t : p.(types_left).(problem_type) ∥)
+ (right : ∥ Σ ⨾ p.(types_right).(problem_context) ⊢
+   p.(types_right).(problem_left) ≡ u : p.(types_right).(problem_type) ∥) :
  ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context)
    p.(types_left).(problem_left) p.(types_right).(problem_left) ∥ <->
  ∥ PCUICConversionChain.Chain Σ p.(types_left).(problem_context) t u ∥.
@@ -3226,7 +3226,7 @@ Theorem template_split_reducing_types_agreement (p : template_type_origin (Σ :=
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
    template_partial_represents (partial_comparison (simulation_types child)) residual ->
@@ -3351,7 +3351,7 @@ Lemma template_split_normal_value_endpoint Γ t u n A nA s
  (normal : C.deep_normal Σ Γ t n A nA s) (nonproof : Sort.is_sprop s = false)
  (trace : C.whred Σ Γ t u) (head : C.whnf Σ Γ u) :
  exists residual : C.deep_normal Σ Γ u n A nA s,
-   ∥ convSpec0 typing Σ Γ  t u A ∥ /\
+   ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ /\
    csize residual <= csize normal /\ (t <> u -> csize residual < csize normal).
 Proof.
  pose proof (source := C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
@@ -3380,9 +3380,9 @@ Theorem template_split_value_endpoint_represents (p : view_problem (Σ := Σ)) c
  (represented : view_problem_represents p certificate)
  (trace : C.whred Σ p.(problem_context) p.(problem_left) u)
  (head : C.whnf Σ p.(problem_context) u) :
- exists (typed : ∥ typing Σ p.(problem_context) u p.(problem_type) ∥) residual,
+ exists (typed : ∥ Σ ⨾ p.(problem_context) ⊢ u : p.(problem_type) ∥) residual,
    view_problem_represents (view_problem_after_left_step p u typed) residual /\
-   ∥ convSpec0 typing Σ p.(problem_context)  p.(problem_left) u p.(problem_type) ∥ /\
+   ∥ Σ ⨾ p.(problem_context) ⊢ p.(problem_left) ≡ u : p.(problem_type) ∥ /\
    comparison_certificate_size residual <= comparison_certificate_size certificate /\
    (p.(problem_left) <> u -> comparison_certificate_size residual < comparison_certificate_size certificate).
 Proof.
@@ -3406,10 +3406,10 @@ End Endpoints.
 
 Definition template_split_value_endpoints {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (parent : origin_view_problem (Σ := Σ)) t u
- (typedL : ∥ typing Σ parent.(origin_request).(problem_context) t parent.(origin_request).(problem_type) ∥)
- (typedR : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) ∥)
- (convertedR : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
-   parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥) : origin_view_problem :=
+ (typedL : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ t : parent.(origin_request).(problem_type) ∥)
+ (typedR : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type) ∥)
+ (convertedR : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢
+   parent.(origin_request).(problem_right) ≡ u : parent.(request_origin).(origin_type) ∥) : origin_view_problem :=
  origin_after_right_step (sq wfΣ) (origin_after_left_step parent t typedL) u typedR convertedR.
 
 Section Origins.
@@ -3429,14 +3429,14 @@ Qed.
 
 Lemma template_split_value_endpoints_conversion (parent : origin_view_problem (Σ := Σ))
  t u typedL typedR convertedR
- (convertedL : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-   parent.(origin_request).(problem_left) t parent.(origin_request).(problem_type) ∥) :
+ (convertedL : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+   parent.(origin_request).(problem_left) ≡ t : parent.(origin_request).(problem_type) ∥) :
  let child := template_split_value_endpoints wfΣ parent t u typedL typedR convertedR in
- ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-   parent.(origin_request).(problem_left) parent.(origin_request).(problem_right)
+ ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+   parent.(origin_request).(problem_left) ≡ parent.(origin_request).(problem_right) :
    parent.(origin_request).(problem_type) ∥ <->
- ∥ convSpec0 typing Σ child.(origin_request).(problem_context)
-   child.(origin_request).(problem_left) child.(origin_request).(problem_right)
+ ∥ Σ ⨾ child.(origin_request).(problem_context) ⊢
+   child.(origin_request).(problem_left) ≡ child.(origin_request).(problem_right) :
    child.(origin_request).(problem_type) ∥.
 Proof.
  intro child.
@@ -3462,12 +3462,12 @@ Theorem template_split_retained_value_endpoints (parent : origin_view_problem (�
  (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
  (queryL : template_head_task (Σ := Σ) parent.(origin_request).(problem_context) parent.(origin_request).(problem_left))
  (queryR : template_head_task (Σ := Σ) parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)) :
- exists (typedL : ∥ typing Σ parent.(origin_request).(problem_context) queryL.(head_task_end)
+ exists (typedL : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ queryL.(head_task_end) :
    parent.(origin_request).(problem_type) ∥)
- (typedR : ∥ typing Σ parent.(request_origin).(origin_context) queryR.(head_task_end)
+ (typedR : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ queryR.(head_task_end) :
    parent.(request_origin).(origin_type) ∥)
- (convertedR : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
-   parent.(origin_request).(problem_right) queryR.(head_task_end) parent.(request_origin).(origin_type) ∥),
+ (convertedR : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢
+   parent.(origin_request).(problem_right) ≡ queryR.(head_task_end) : parent.(request_origin).(origin_type) ∥),
  let child := template_split_value_endpoints wfΣ parent queryL.(head_task_end) queryR.(head_task_end) typedL typedR convertedR in
  exists residual,
    template_partial_represents (partial_comparison (simulation_value child)) (residual,0) /\
@@ -3475,10 +3475,10 @@ Theorem template_split_retained_value_endpoints (parent : origin_view_problem (�
    ((parent.(origin_request).(problem_left) <> queryL.(head_task_end) \/
      parent.(origin_request).(problem_right) <> queryR.(head_task_end)) ->
      template_partial_evidence_lt (residual,0) evidence) /\
-   (∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-      parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥ <->
-    ∥ convSpec0 typing Σ child.(origin_request).(problem_context)
-      child.(origin_request).(problem_left) child.(origin_request).(problem_right) child.(origin_request).(problem_type) ∥).
+   (∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+      parent.(origin_request).(problem_left) ≡ parent.(origin_request).(problem_right) : parent.(origin_request).(problem_type) ∥ <->
+    ∥ Σ ⨾ child.(origin_request).(problem_context) ⊢
+      child.(origin_request).(problem_left) ≡ child.(origin_request).(problem_right) : child.(origin_request).(problem_type) ∥).
 Proof.
  destruct represented as [[left [right [forest [repL repR]]]] syntax].
  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
@@ -3533,8 +3533,8 @@ Local Open Scope type_scope.
 Module C := TypingCertificates.
 
 Lemma template_split_instance_telescope_shape tel inst inst' :
- Forall2 template_split_telescope_shape (List.rev (subst_instance inst tel))
-   (List.rev (subst_instance inst' tel)).
+ Forall2 template_split_telescope_shape (List.rev tel@[inst])
+   (List.rev tel@[inst']).
 Proof.
  apply Forall2_rev. induction tel as [|[na [b|] A s] tel ih]; constructor; try exact ih;
    split; reflexivity.
@@ -3645,8 +3645,8 @@ Theorem template_split_record_walk_agreement (parent : origin_view_problem (Σ :
      (trans_local (List.rev (cstr_telescope ind md cd inst')))
      (map trans (args ++ PCUICCumulativitySpec.record_projections ind md id inst args parent.(origin_request).(problem_left)))
      (map trans (args' ++ PCUICCumulativitySpec.record_projections ind md id inst' args' parent.(origin_request).(problem_right)))) (Some answer) /\
-   (answer = true <-> ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-     parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type) ∥).
+   (answer = true <-> ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+     parent.(origin_request).(problem_left) ≡ parent.(origin_request).(problem_right) : parent.(origin_request).(problem_type) ∥).
 Proof.
  pose proof parent.(origin_request).(problem_left_typed) as ht. rw shape in ht.
  pose proof parent.(origin_request).(problem_right_typed) as hu. rw shape in hu.
@@ -3734,7 +3734,7 @@ Theorem template_split_record_agreement (parent : origin_view_problem (Σ := Σ)
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
    template_partial_represents (partial_comparison (simulation_value child)) residual ->
@@ -3861,7 +3861,7 @@ Theorem template_split_record_frame_agreement {cf : checker_flags} {gc : GuardCh
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations (template_universes Σ) backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier : forall child residual, child.(origin_request).(problem_kind) = CompareValue ->
@@ -3913,7 +3913,7 @@ Local Abbreviation universes := (template_universes Σ).
     strict agreement, which the computational comparison turns into a Chain. *)
 Lemma erased_type_chain {Γ X Y sX sY} :
  PCUICEraseAnnotations.erase_annotations X = PCUICEraseAnnotations.erase_annotations Y ->
- Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
+ Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
 Proof.
  intros erased tX tY.
  pose proof (hSX := type_Sort Σ Γ sX (typing_wf_local tX) (PCUICWfUniverses.typing_wf_sort wfΣ tX)).
@@ -3935,7 +3935,7 @@ Qed.
 (** An erased join between two types gives a Chain between them. *)
 Lemma erased_join_type_chain {Γ X Y sX sY} :
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ X Y ->
- Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥.
+ Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ Y : tSort sY -> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥.
 Proof.
  intros join tX tY.
  destruct (join _ _ tX tY) as [[X' [Y' [cX [cY e]]]]].
@@ -4052,7 +4052,7 @@ Qed.
 Lemma template_stuck_head_types_chain {Γ t u T U} :
  match t with tRel _ | tConst _ _ | tCase _ _ _ _ | tFix _ _ | tCoFix _ _ => True | _ => False end ->
  template_stuck_shape u = true -> PCUICEraseAnnotations.erase_annotations t = PCUICEraseAnnotations.erase_annotations u ->
- Σ ;;; Γ |- t : T -> Σ ;;; Γ |- u : U -> PCUICConversionChain.Chain Σ Γ T U.
+ Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : U -> PCUICConversionChain.Chain Σ Γ T U.
 Proof.
  intros head stuck erased left right.
  assert (heads : forall H H', PCUICAnnotatedTypingUnique.head_type Σ Γ t H ->

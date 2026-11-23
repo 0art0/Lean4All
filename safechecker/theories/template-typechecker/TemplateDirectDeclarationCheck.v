@@ -329,8 +329,8 @@ Qed.
     telescopes of an inductive are elaborated this way, which is what
     [surface_inductives] records. Their sorts are not the inferred ones, and
     nothing reads them. *)
-Lemma surface_sorted {Γ A s} : typing Σ Γ A (tSort s) ->
-  ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
+Lemma surface_sorted {Γ A s} : Σ ⨾ Γ ⊢ A : tSort s ->
+  ∑ s0, (Σ ⨾ Γ ⊢ source_surface_core A : tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
 Proof.
   revert s. induction A; intros s0 h; try (exists s0; split; [exact h|reflexivity]).
   2: { exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h). }
@@ -424,7 +424,7 @@ Proof. unfold trans_decl; cbn. intros nu h. apply eqb_eq in h. now apply trans_s
     a single index of type [tRel 1] over two parameters. *)
 Definition inductive_surface (m : mutual_inductive_body) : Prop :=
   forall b, List.In b m.(ind_bodies) ->
-    Logic.and (Forall (fun d => not_up d.(decl_type)) (app_context m.(ind_params) b.(ind_indices)))
+    Logic.and (Forall (fun d => not_up d.(decl_type)) (m.(ind_params) ,,, b.(ind_indices)))
       (forall c i d, List.In c b.(ind_ctors) -> c.(cstr_args) = [] -> c.(cstr_indices) = [i] ->
         b.(ind_indices) = [d] -> d.(decl_type) = tRel 1 ->
         option_map decl_body (nth_error m.(ind_params) 1) = Some None -> not_up i).
@@ -613,7 +613,7 @@ End Correctness.
     form without a lift, is not chained to a sort. *)
 Lemma surface_parameter_index {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) Γ t :
-  option_map decl_body (nth_error Γ 1) = Some None -> typing Σ Γ t (tRel 1) -> not_up t.
+  option_map decl_body (nth_error Γ 1) = Some None -> Σ ⨾ Γ ⊢ t : tRel 1 -> not_up t.
 Proof.
   intros assumption typed. destruct t; cbn; try exact I.
   2: { pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).

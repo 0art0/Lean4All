@@ -56,9 +56,9 @@ Theorem arithmetic_worker_frame_selected Γ P b bit map_yes map_no yes no raw_pr
  wf_local Σ Γ ->
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
    (arithmetic_boolean_frame_context key boolean nt pt qt) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  ∥ ∑ argument,
-    typing Σ Γ argument (if bit then P else arithmetic_code_apply (tSort sSProp) nt P) *
+    (Σ ⨾ Γ ⊢ argument : (if bit then P else arithmetic_code_apply (tSort sSProp) nt P)) *
     (trans argument = Ast.subst (List.map trans [no;yes;map_no;map_yes;P]) 0 raw_proof) *
     arithmetic_worker_conversion Σ Γ key
      (Ast.subst (List.map trans [no;yes;map_no;map_yes;b;P]) 0 raw_body)
@@ -109,13 +109,13 @@ Theorem arithmetic_worker_frame_selected_typed Γ P b bit map_yes map_no yes no 
  wf_local Σ Γ ->
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
    (arithmetic_boolean_frame_context key boolean nt pt qt) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  let domain := if bit then P else arithmetic_code_apply (tSort sSProp) nt P in
  ∥ ∑ argument,
-   (typing Σ Γ argument domain *
+   ((Σ ⨾ Γ ⊢ argument : domain) *
      (trans argument = Ast.subst (List.map trans [no;yes;map_no;map_yes;P]) 0 raw_proof)) *
-   (typing Σ Γ domain (tSort sSProp) *
-    typing Σ Γ (if bit then yes else no) (arithmetic_continuation_type key domain)) *
+   ((Σ ⨾ Γ ⊢ domain : tSort sSProp) *
+    (Σ ⨾ Γ ⊢ (if bit then yes else no) : arithmetic_continuation_type key domain)) *
    arithmetic_worker_conversion Σ Γ key
     (Ast.subst (List.map trans [no;yes;map_no;map_yes;b;P]) 0 raw_body)
     (Ast.mkApps (trans (if bit then yes else no)) [trans argument]) ∥.
@@ -177,10 +177,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
     canonical annotations of the verified lambda. Typed erasure coherence
     connects them; beta reduces only the enclosing data-valued lambda. *)
 Lemma arithmetic_worker_handler_erased_beta Γ P function body proof :
- typing Σ Γ P (tSort sSProp) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp P) body (literal_nat_type key) ->
- typing Σ Γ function (arithmetic_continuation_type key P) ->
- typing Σ Γ proof P ->
+ Σ ⨾ Γ ⊢ P : tSort sSProp ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp P ⊢ body : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ function : arithmetic_continuation_type key P ->
+ Σ ⨾ Γ ⊢ proof : P ->
  trans function = Ast.tLambda arithmetic_proof_binder (trans P) (trans body) ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.mkApps (trans function) [trans proof])
@@ -224,10 +224,10 @@ Qed.
 (** Transport both the handler and its opaque argument after a checked
     conversion of their proposition codes. The term itself stays unchanged. *)
 Lemma arithmetic_worker_continuation_retype Γ P Q function proof :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- convSpec0 typing Σ Γ P Q (tSort sSProp) ->
- typing Σ Γ function (arithmetic_continuation_type key P) -> typing Σ Γ proof P ->
- typing Σ Γ function (arithmetic_continuation_type key Q) * typing Σ Γ proof Q.
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ P ≡ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ function : arithmetic_continuation_type key P -> Σ ⨾ Γ ⊢ proof : P ->
+ (Σ ⨾ Γ ⊢ function : arithmetic_continuation_type key Q) * (Σ ⨾ Γ ⊢ proof : Q).
 Proof.
  intros sortedP sortedQ codes function_typed argument.
  assert (products : convSpec0 typing Σ Γ
@@ -256,10 +256,10 @@ Qed.
     its proof binder. This handles beta-equivalent predicate presentations
     without reducing either old or new proof arguments. *)
 Lemma arithmetic_worker_handler_body_context Γ P Q body :
- typing Σ Γ P (tSort sSProp) -> typing Σ Γ Q (tSort sSProp) ->
- convSpec0 typing Σ Γ P Q (tSort sSProp) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp P) body (literal_nat_type key) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp Q) body (literal_nat_type key).
+ Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
+ Σ ⨾ Γ ⊢ P ≡ Q : tSort sSProp ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp P ⊢ body : literal_nat_type key ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp Q ⊢ body : literal_nat_type key.
 Proof.
  intros sortedP sortedQ codes typed.
  assert (related : conv_ctx Σ
@@ -285,7 +285,7 @@ Theorem arithmetic_worker_frame_constant_branch Γ boolean
     (checked_frame_negate _ _ _ _ certificate)
     (checked_frame_positive _ _ _ _ certificate)
     (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  trans (if bit then yes else no) = Ast.tLambda arithmetic_proof_binder
   (trans (if bit then P else arithmetic_code_apply (tSort sSProp)
     (checked_frame_negate _ _ _ _ certificate) P)) (Ast.tNat (mkInd key 0) value) ->
@@ -323,8 +323,8 @@ Theorem arithmetic_worker_frame_checked_constant Γ boolean
   (arithmetic_boolean_frame_context key boolean
     (checked_frame_negate _ _ _ _ certificate) (checked_frame_positive _ _ _ _ certificate)
     (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
- typing Σ Γ Q (tSort sSProp) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ Q : tSort sSProp ->
  arithmetic_worker_codes_certificate (Σ := Σ) Γ
   (trans (if bit then P else arithmetic_code_apply (tSort sSProp)
     (checked_frame_negate _ _ _ _ certificate) P)) (trans Q) ->
@@ -366,15 +366,15 @@ Theorem arithmetic_worker_frame_checked_handler Γ boolean
   (arithmetic_boolean_frame_context key boolean
     (checked_frame_negate _ _ _ _ certificate) (checked_frame_positive _ _ _ _ certificate)
     (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
- typing Σ Γ Q (tSort sSProp) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ Q : tSort sSProp ->
  arithmetic_worker_codes_certificate (Σ := Σ) Γ
   (trans (if bit then P else arithmetic_code_apply (tSort sSProp)
     (checked_frame_negate _ _ _ _ certificate) P)) (trans Q) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp Q) body (literal_nat_type key) ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp Q ⊢ body : literal_nat_type key ->
  trans (if bit then yes else no) = Ast.tLambda arithmetic_proof_binder (trans Q) (trans body) ->
  ∥ ∑ argument,
-  typing Σ Γ argument Q *
+  (Σ ⨾ Γ ⊢ argument : Q) *
   (trans argument = Ast.subst (List.map trans [no;yes;map_no;map_yes;P]) 0 raw_proof) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (List.map trans [no;yes;map_no;map_yes;b;P]) 0 raw_body)

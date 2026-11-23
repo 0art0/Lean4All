@@ -43,9 +43,9 @@ Proof.
  try rewrite !AstUtils.mkApps_app;reflexivity.
 Qed.
 Lemma arithmetic_bit_frame_arguments n n' b b' c c' :
- convSpec0 typing Σ Γ n n' (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type boolean) ->
- convSpec0 typing Σ Γ c c' (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ n ≡ n' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type boolean ->
+ Σ ⨾ Γ ⊢ c ≡ c' : literal_nat_type boolean ->
  Ast.mkApps e.(bit_frame_function) [trans n;trans b;trans c] ≈
  Ast.mkApps e.(bit_frame_function) [trans n';trans b';trans c'].
 Proof.

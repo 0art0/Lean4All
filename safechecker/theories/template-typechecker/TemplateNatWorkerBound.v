@@ -74,8 +74,8 @@ Lemma arithmetic_recursive_bound_check_correct raw_mapper :
  arithmetic_recursive_bound_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans bound) (trans order) (trans subtract) (trans zero) raw_mapper ↦ result /\
  match result with
- | Some _ => ∥ ∑ mapper, typing Σ [] mapper
-     (arithmetic_worker_bound_signature key bound order subtract zero) * (trans mapper = raw_mapper) ∥
+ | Some _ => ∥ ∑ mapper, (Σ ⨾ [] ⊢ mapper :
+     arithmetic_worker_bound_signature key bound order subtract zero) * (trans mapper = raw_mapper) ∥
  | None => True
  end.
 Proof.

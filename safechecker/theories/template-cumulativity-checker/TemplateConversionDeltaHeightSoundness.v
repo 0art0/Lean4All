@@ -64,9 +64,9 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (constants : template_constants_translated Σ declarations).
 
 Lemma converted_application_head {Γ na sa sb D B f f' a A} :
-  typing Σ Γ (tApp na sa sb D B f a) A ->
-  convSpec0 typing Σ Γ f f' (tProd na sa sb D B) ->
-  convSpec0 typing Σ Γ (tApp na sa sb D B f a) (tApp na sa sb D B f' a) A.
+  Σ ⨾ Γ ⊢ tApp na sa sb D B f a : A ->
+  Σ ⨾ Γ ⊢ f ≡ f' : tProd na sa sb D B ->
+  Σ ⨾ Γ ⊢ tApp na sa sb D B f a ≡ tApp na sa sb D B f' a : A.
 Proof.
   intros typed converted. destruct (inversion_App_parts typed) as (hj & hB & hf & ha).
   eapply (conversion_retype wfΣ); [|exact typed].
@@ -82,9 +82,9 @@ Proof.
   - exact converted.
   - exact (conv_Refl typing Σ Γ a D ha).
 Qed.
-Lemma unfold_head_sound t Γ A : typing Σ Γ t A ->
+Lemma unfold_head_sound t Γ A : Σ ⨾ Γ ⊢ t : A ->
   forall raw, unfold_head declarations (trans t) = Some raw ->
-  ∑ u, trans u = raw × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+  ∑ u, trans u = raw × Σ ⨾ Γ ⊢ u : A × Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   revert Γ A. induction t; intros Γ result typed raw executed;
     try solve [cbn [trans unfold_head] in executed; discriminate].
@@ -141,17 +141,17 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
  (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma application_beta_sound {Γ na sa sb D B nl slA slB DL BL body a A} :
-  typing Σ Γ (tApp na sa sb D B (tLambda nl slA slB DL BL body) a) A ->
-  typing Σ Γ (body{0 := a}) A ×
-  convSpec0 typing Σ Γ (tApp na sa sb D B (tLambda nl slA slB DL BL body) a) (body{0 := a}) A.
+  Σ ⨾ Γ ⊢ tApp na sa sb D B (tLambda nl slA slB DL BL body) a : A ->
+  Σ ⨾ Γ ⊢ (body{0 := a}) : A ×
+  Σ ⨾ Γ ⊢ tApp na sa sb D B (tLambda nl slA slB DL BL body) a ≡ (body{0 := a}) : A.
 Proof.
   apply (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads).
   apply PCUICDeepNormal.dn_beta.
 Qed.
 Lemma beta_apply_single_sound {Γ na sa sb D B f a A} :
-  typing Σ Γ (tApp na sa sb D B f a) A ->
-  ∑ u, trans u = beta_apply (trans f) [trans a] × typing Σ Γ u A ×
-    convSpec0 typing Σ Γ (tApp na sa sb D B f a) u A.
+  Σ ⨾ Γ ⊢ tApp na sa sb D B f a : A ->
+  ∑ u, trans u = beta_apply (trans f) [trans a] × Σ ⨾ Γ ⊢ u : A ×
+    Σ ⨾ Γ ⊢ tApp na sa sb D B f a ≡ u : A.
 Proof.
   (* The head is read below its lifts, as the translation erases them: a
      lambda below an arity lift contracts, the lift moving to the reduct by
@@ -175,8 +175,8 @@ Proof.
   - rewrite eu, <- erased. rewrite trans_subst. reflexivity.
   - split; [exact (snd (conv_typing wfΣ _ _ _ _ converted))|exact converted].
 Qed.
-Lemma expose_beta_sound t Γ A : typing Σ Γ t A ->
-  ∑ u, trans u = expose_beta (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+Lemma expose_beta_sound t Γ A : Σ ⨾ Γ ⊢ t : A ->
+  ∑ u, trans u = expose_beta (trans t) × Σ ⨾ Γ ⊢ u : A × Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   revert Γ A. induction t; intros Γ result typed;
     try solve [match type of typed with typing _ _ ?source _ =>
@@ -218,11 +218,11 @@ Proof.
     split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
 Lemma projection_source_sound {Γ p u pars s c A v rawargs raw}
- (typed : typing Σ Γ (tProj p u pars s c) A)
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : A)
  (head : AstUtils.decompose_app (trans c) = (Ast.tConstruct p.(proj_ind) 0 v,rawargs))
  (field : nth_error rawargs (p.(proj_npars) + p.(proj_arg)) = Some raw) :
- ∑ target, trans target = raw × typing Σ Γ target A ×
-   convSpec0 typing Σ Γ (tProj p u pars s c) target A.
+ ∑ target, trans target = raw × Σ ⨾ Γ ⊢ target : A ×
+   Σ ⨾ Γ ⊢ tProj p u pars s c ≡ target : A.
 Proof.
  destruct (annotated_projection_inversion typed) as [md [id [cd [pd [decl [valid [scrutinee rest]]]]]]].
  destruct (TemplateConversionSimulations.TemplateConversionSimulation.template_trans_constructor_inv
@@ -254,8 +254,8 @@ Proof.
  destruct (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads step typed)
    as [checked converted]. exists arg. repeat split; assumption || reflexivity.
 Qed.
-Lemma prepare_zeta_sound t Γ A : typing Σ Γ t A ->
-  ∑ u, trans u = prepare_zeta (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+Lemma prepare_zeta_sound t Γ A : Σ ⨾ Γ ⊢ t : A ->
+  ∑ u, trans u = prepare_zeta (trans t) × Σ ⨾ Γ ⊢ u : A × Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
  revert Γ A. induction t; intros Γ result typed;
    try solve [match type of typed with typing _ _ ?source _ =>
@@ -311,8 +311,8 @@ Proof.
    split; [exact erased|].
    split; [exact (snd (conv_typing wfΣ _ _ _ _ whole))|exact whole].
 Qed.
-Lemma prepare_head_sound t Γ A : typing Σ Γ t A ->
- ∑ u, trans u = prepare_head (trans t) × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
+Lemma prepare_head_sound t Γ A : Σ ⨾ Γ ⊢ t : A ->
+ ∑ u, trans u = prepare_head (trans t) × Σ ⨾ Γ ⊢ u : A × Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
  intro typed. unfold prepare_head. destruct (head_needs_preparation (trans t));
  [|exists t; split; [reflexivity|split; [exact typed|now apply conv_Refl]]].
@@ -333,16 +333,16 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (constants : template_constants_translated Σ declarations).
 Definition rewrites Γ A t raw :=
   ∑ u, trans u = raw × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
-Lemma rewrites_refl Γ A t : typing Σ Γ t A -> rewrites Γ A t (trans t).
+Lemma rewrites_refl Γ A t : Σ ⨾ Γ ⊢ t : A -> rewrites Γ A t (trans t).
 Proof. intro typed. exists t. split; [reflexivity|split; [exact typed|now apply conv_Refl]]. Qed.
-Lemma rewrites_trans {Γ A t middle raw} : convSpec0 typing Σ Γ t middle A ->
+Lemma rewrites_trans {Γ A t middle raw} : Σ ⨾ Γ ⊢ t ≡ middle : A ->
   rewrites Γ A middle raw -> rewrites Γ A t raw.
 Proof.
   intros first [last [erased [typed step]]]. exists last. split; [exact erased|].
   split; [exact typed|]. eapply conv_Trans;
     [exact (typing_closed_context (fst (conv_typing wfΣ _ _ _ _ first)))|exact first|exact step].
 Qed.
-Lemma unfold_prepared_sound t Γ A : typing Σ Γ t A -> forall raw,
+Lemma unfold_prepared_sound t Γ A : Σ ⨾ Γ ⊢ t : A -> forall raw,
   unfold_head declarations (trans t) = Some raw -> rewrites Γ A t (prepare_head raw).
 Proof.
   intros typed raw computed.
@@ -353,7 +353,7 @@ Proof.
   eapply rewrites_trans; [exact first|]. exists last. split;
     [now rewrite <- erased|split; assumption].
 Qed.
-Lemma next_sound t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B ->
+Lemma next_sound t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   forall q, next declarations (trans t,trans u) = Some q ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
@@ -364,7 +364,7 @@ Proof.
   - now apply unfold_prepared_sound.
 Qed.
 Lemma steps_sound p q (path : steps declarations p q) :
-  forall t u Γ A B, p = (trans t,trans u) -> typing Σ Γ t A -> typing Σ Γ u B ->
+  forall t u Γ A B, p = (trans t,trans u) -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
   induction path as [p|p q step|p r q step rest IH]; intros t u Γ A B erased left right; subst p.
@@ -376,7 +376,7 @@ Proof.
     destruct (IH t1 u1 Γ A B at_r ct1 cu1) as [tailL tailR].
     split; eapply rewrites_trans; eassumption.
 Qed.
-Theorem schedule_sound t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B ->
+Theorem schedule_sound t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   forall q, schedule declarations (trans t,trans u) = Some q ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.

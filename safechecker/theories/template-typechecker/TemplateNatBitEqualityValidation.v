@@ -67,7 +67,7 @@ Theorem arithmetic_bit_boolean_function_check_correct raw_function :
  arithmetic_bit_boolean_function_check declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) (mkInd boolean 0) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_boolean_binary_type key boolean) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_boolean_binary_type key boolean) * (trans f = raw_function) ∥ end.
 Proof.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
  pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
@@ -83,13 +83,13 @@ Proof.
 Qed.
 
 Lemma arithmetic_bit_boolean_equation_correct function bit :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) ->
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
  exists result, arithmetic_bit_boolean_equation declarations (template_universes Σ)
   (mkInd key 0) (mkInd boolean 0) (trans function) bit ↦ result /\
- (result = Some true -> ∥ convSpec0 typing Σ []
-  (arithmetic_boolean_call key boolean function
-   (tNat (mkInd key 0) (NatLit.of_N (if bit then 1 else 0))) (tNat (mkInd key 0) (NatLit.of_N 1)))
-  (arithmetic_boolean boolean bit) (literal_nat_type boolean) ∥).
+ (result = Some true -> ∥ Σ ⨾ [] ⊢
+  arithmetic_boolean_call key boolean function
+   (tNat (mkInd key 0) (NatLit.of_N (if bit then 1 else 0))) (tNat (mkInd key 0) (NatLit.of_N 1)) ≡
+  arithmetic_boolean boolean bit : literal_nat_type boolean ∥).
 Proof.
  intro typed.
  assert (left : typing Σ [] (arithmetic_boolean_call key boolean function
@@ -108,7 +108,7 @@ Qed.
 Lemma arithmetic_bit_boolean_validation_sound raw_function :
  arithmetic_bit_validate_boolean declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) raw_function ↦ Some tt ->
- ∥ ∑ function, (typing Σ [] function (arithmetic_boolean_binary_type key boolean) *
+ ∥ ∑ function, ((Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean) *
   (trans function = raw_function)) * arithmetic_bit_parity_equations (Σ := Σ) key boolean function ∥.
 Proof.
  intro accepted;unfold arithmetic_bit_validate_boolean,direct_bind in accepted.

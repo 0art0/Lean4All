@@ -388,7 +388,7 @@ Proof. induction u; cbn [strip_up]; try reflexivity. cbn [erase_annotations]. ex
 Lemma trans_strip_up u : trans (strip_up u) = trans u.
 Proof. induction u; cbn [strip_up]; try reflexivity. cbn [trans]. exact IHu. Qed.
 
-Lemma strip_up_typed {Γ u U} : Σ ;;; Γ |- u : U -> ∑ U', Σ ;;; Γ |- strip_up u : U'.
+Lemma strip_up_typed {Γ u U} : Σ ⨾ Γ ⊢ u : U -> ∑ U', Σ ⨾ Γ ⊢ strip_up u : U'.
 Proof.
  induction u in U |- *; intro h; try (exists U; exact h).
  cbn [strip_up]. exact (IHu _ (fst (PCUICConversionBoundary.inversion_tUp h))).
@@ -404,7 +404,7 @@ Proof.
    [exact IHu|exact IHu2].
 Qed.
 
-Lemma core_typed {Γ u U} : Σ ;;; Γ |- u : U -> ∑ U', Σ ;;; Γ |- source_surface_core u : U'.
+Lemma core_typed {Γ u U} : Σ ⨾ Γ ⊢ u : U -> ∑ U', Σ ⨾ Γ ⊢ source_surface_core u : U'.
 Proof.
  induction u in U |- *; intro h; try (exists U; exact h).
  - cbn [source_surface_core]. exact (IHu _ (fst (PCUICConversionBoundary.inversion_tUp h))).
@@ -429,10 +429,10 @@ Lemma All2i_cons_r_inv {A B} {R : nat -> A -> B -> Type} {n l y ys} :
 Proof. intro h. depelim h. eexists _, _. split; [reflexivity|split; assumption]. Qed.
 
 Definition agreement_ih (t : term) : Type :=
- forall u Γ Γ' T U, trans t = trans u -> Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> ea t = ea u.
+ forall u Γ Γ' T U, trans t = trans u -> Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U -> ea t = ea u.
 
 Lemma ea_list_agree xs : forall ys Γ Γ', All agreement_ih xs ->
- All (fun a => ∑ A, Σ ;;; Γ |- a : A) xs -> All (fun a => ∑ A, Σ ;;; Γ' |- a : A) ys ->
+ All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) xs -> All (fun a => ∑ A, Σ ⨾ Γ' ⊢ a : A) ys ->
  map trans xs = map trans ys -> map ea xs = map ea ys.
 Proof.
  induction xs as [|x xs IH]; intros [|y ys] Γ Γ' ih tx ty e; try discriminate e; [reflexivity|].
@@ -443,8 +443,8 @@ Qed.
 
 Lemma ea_branches_agree ci md : forall brs n ctors brs',
  All (fun b => agreement_ih b.(bbody)) brs ->
- All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ;;; Δ |- br.(bbody) : T) n ctors brs ->
- All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ;;; Δ |- br.(bbody) : T) n ctors brs' ->
+ All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ⨾ Δ ⊢ br.(bbody) : T) n ctors brs ->
+ All2i (fun i cd br => eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cd) × ∑ Δ T, Σ ⨾ Δ ⊢ br.(bbody) : T) n ctors brs' ->
  All2 (fun b b' => map decl_name b.(bcontext) = map decl_name b'.(bcontext) /\ trans b.(bbody) = trans b'.(bbody)) brs brs' ->
  map (fun b => {| bcontext := erase_context_with erase_annotations b.(bcontext); bbody := ea b.(bbody) |}) brs =
  map (fun b => {| bcontext := erase_context_with erase_annotations b.(bcontext); bbody := ea b.(bbody) |}) brs'.
@@ -461,8 +461,8 @@ Qed.
 
 Lemma ea_defs_agree : forall m m',
  All (fun d => agreement_ih d.(dtype) × agreement_ih d.(dbody)) m ->
- All (fun d => (∑ Γ T, Σ ;;; Γ |- d.(dtype) : T) × (∑ Γ T, Σ ;;; Γ |- d.(dbody) : T)) m ->
- All (fun d => (∑ Γ T, Σ ;;; Γ |- d.(dtype) : T) × (∑ Γ T, Σ ;;; Γ |- d.(dbody) : T)) m' ->
+ All (fun d => (∑ Γ T, Σ ⨾ Γ ⊢ d.(dtype) : T) × (∑ Γ T, Σ ⨾ Γ ⊢ d.(dbody) : T)) m ->
+ All (fun d => (∑ Γ T, Σ ⨾ Γ ⊢ d.(dtype) : T) × (∑ Γ T, Σ ⨾ Γ ⊢ d.(dbody) : T)) m' ->
  All2 (fun d d' => d.(dname) = d'.(dname) /\ trans d.(dtype) = trans d'.(dtype) /\ trans d.(dbody) = trans d'.(dbody) /\ d.(rarg) = d'.(rarg)) m m' ->
  map (map_def_su (S := sort) (fun _ => er_sort) erase_annotations erase_annotations) m =
  map (map_def_su (S := sort) (fun _ => er_sort) erase_annotations erase_annotations) m'.
@@ -479,7 +479,7 @@ Qed.
 
 Lemma template_erasure_agreement t :
  forall u Γ Γ' T U, trans t = trans u ->
- Σ ;;; Γ |- t : T -> Σ ;;; Γ' |- u : U -> ea t = ea u.
+ Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ' ⊢ u : U -> ea t = ea u.
 Proof.
  induction t using term_forall_list_ind;
  intros other Γ Γ' T U erased left right.
@@ -629,8 +629,8 @@ Proof.
 Qed.
 
 Theorem template_erasure_structural_coherence {Γ t u A B} :
- trans t = trans u -> Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ convSpec0 typing Σ Γ  t u A ∥.
+ trans t = trans u -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
  intros erased left right ch. sq.
  eapply PCUICCertifiedNormalComputation.erasure_coherence; try eassumption.
@@ -643,8 +643,8 @@ Qed.
     is converted back to its own term. *)
 Theorem template_erased_join_conversion {Γ t u A B} :
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u ->
- Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : B -> PCUICConversionChain.Chain Σ Γ A B ->
- ∥ convSpec0 typing Σ Γ  t u A ∥.
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
  intros join left right ch.
  destruct (join _ _ left right) as [[t' [u' [ct [cu e]]]]].

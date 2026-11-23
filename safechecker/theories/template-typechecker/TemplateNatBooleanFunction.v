@@ -53,7 +53,7 @@ Theorem arithmetic_boolean_function_check_correct raw_function :
  arithmetic_boolean_function_check declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) (mkInd boolean 0) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_boolean_binary_type key boolean) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_boolean_binary_type key boolean) * (trans f = raw_function) ∥ end.
 Proof.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
  pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.

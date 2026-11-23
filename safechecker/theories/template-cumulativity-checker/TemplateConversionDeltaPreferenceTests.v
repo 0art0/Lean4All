@@ -41,7 +41,7 @@ Example zero_priority_is_never_promoted :
 Proof. vm_compute. reflexivity. Qed.
 Example marked_alias_is_deferred :
  TemplateDeltaStrictNext.next_after_probe dp_marked template_exact_universes
-  (dp_const "alias",dp_const "base") = Some (dp_const "alias",subst_instance [] dp_sort).
+  (dp_const "alias",dp_const "base") = Some (dp_const "alias",dp_sort@[[]]).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition dp_projection : projection :=
@@ -83,7 +83,7 @@ Definition dp_projection_pair :=
  [(dp_name "field",dp_decl dp_wrapper 1); (dp_name "other",dp_decl dp_sort 99)].
 Example projection_wrapper_exposes_before_larger_unrelated_head :
  TemplateDeltaStrictNext.next_after_probe dp_projection_pair template_exact_universes
-  (dp_const "field",dp_const "other") = Some (subst_instance [] dp_wrapper,dp_const "other").
+  (dp_const "field",dp_const "other") = Some (dp_wrapper@[[]],dp_const "other").
 Proof. vm_compute. reflexivity. Qed.
 
 Definition dp_dictionary := tApp (tConstruct dp_projection.(proj_ind) 0 []) [dp_const "base"].

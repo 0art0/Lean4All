@@ -51,7 +51,7 @@ Lemma arithmetic_worker_term_check_correct Γ term :
  exists result, arithmetic_worker_term_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) (trans_local Γ) term ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ source, typing Σ Γ source (literal_nat_type key) * (trans source = term) ∥ end.
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥ end.
 Proof.
  intros local. unfold arithmetic_worker_term_check.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -66,7 +66,7 @@ Lemma arithmetic_worker_term_accepted Γ term result :
  wf_local Σ Γ ->
  arithmetic_worker_term_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans_local Γ) term ↦ Some result ->
- ∥ ∑ source, typing Σ Γ source (literal_nat_type key) * (trans source = term) ∥.
+ ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥.
 Proof.
  intros local observed. destruct (arithmetic_worker_term_check_correct Γ term local)
   as [answer [execution correct]].
@@ -282,9 +282,9 @@ Lemma arithmetic_worker_certificate_instance
  (certificate : arithmetic_worker_equation_certificate (Σ := Σ) (key := key) context lhs rhs)
  Γ sigma : wf_local Σ Γ ->
  well_subst Σ (checked_worker_context _ _ _ certificate) sigma Γ ->
- convSpec0 typing Σ Γ
-  (inst sigma (checked_worker_left _ _ _ certificate))
-  (inst sigma (checked_worker_right _ _ _ certificate)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢
+  inst sigma (checked_worker_left _ _ _ certificate) ≡
+  inst sigma (checked_worker_right _ _ _ certificate) : literal_nat_type key.
 Proof.
  intros local arguments.
  change (convSpec0 typing Σ Γ

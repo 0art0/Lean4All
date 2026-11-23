@@ -880,7 +880,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_partial_product_global reverse Γ f na sa sb A B g
- (typed : typing Σ Γ f (tProd na sa sb A B)) (global : template_global_head g = true)
+ (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) (global : template_global_head g = true)
  (accepted : (if reverse then template_partial_shortcut g (trans f)
    else template_partial_shortcut (trans f) g) = true) : False.
 Proof.
@@ -897,7 +897,7 @@ Qed.
     saturated global node. The function may be an application or an arity
     lift, both of which [trans] flattens into the spine. *)
 Lemma template_partial_function_global reverse f : forall Γ na sa sb A B g ys l
- (typed : typing Σ Γ f (tProd na sa sb A B)) (nonempty : l <> [])
+ (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) (nonempty : l <> [])
  (global : template_global_head g = true)
  (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (Ast.mkApps (trans f) l)
    else template_partial_structure (Ast.mkApps (trans f) l) (Ast.mkApps g ys)) = true), False.
@@ -937,7 +937,7 @@ Qed.
 
 Lemma template_partial_application_global reverse Γ f args T g ys
  (not_app : isApp f = false) (nonempty : args <> [])
- (typed : typing Σ Γ (mkApps f args) T) (global : template_global_head g = true)
+ (typed : Σ ⨾ Γ ⊢ mkApps f args : T) (global : template_global_head g = true)
  (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (trans (mkApps f args))
    else template_partial_structure (trans (mkApps f args)) (Ast.mkApps g ys)) = true) : False.
 Proof.
@@ -951,7 +951,7 @@ Proof.
 Qed.
 
 Lemma template_partial_source_application_global reverse Γ t T g ys
- (app : isApp t = true) (typed : typing Σ Γ t T) (global : template_global_head g = true)
+ (app : isApp t = true) (typed : Σ ⨾ Γ ⊢ t : T) (global : template_global_head g = true)
  (accepted : (if reverse then template_partial_structure (Ast.mkApps g ys) (trans t)
    else template_partial_structure (trans t) (Ast.mkApps g ys)) = true) : False.
 Proof.
@@ -994,9 +994,9 @@ Qed.
 (** An arity lift is erased like a lift: a join carries over to a lifted
     function by the congruence of arity lifts, at the stored arity. *)
 Lemma join_upA_congruence {Γ T s' f f' A}
- (typed : typing Σ Γ (tUpA T s' f) A)
- (conv : forall X, typing Σ Γ f X -> convSpec0 typing Σ Γ f f' X) :
- convSpec0 typing Σ Γ (tUpA T s' f) (tUpA T s' f') A.
+ (typed : Σ ⨾ Γ ⊢ tUpA T s' f : A)
+ (conv : forall X, Σ ⨾ Γ ⊢ f : X -> Σ ⨾ Γ ⊢ f ≡ f' : X) :
+ Σ ⨾ Γ ⊢ tUpA T s' f ≡ tUpA T s' f' : A.
 Proof.
  destruct (PCUICComputationalNormalSound.ComputationalSoundness.inversion_tUpA_parts typed)
    as (na & sA & sB & D & B & s & sT & sU & -> & hf & hT & hc & ws' & l & hU).
@@ -1267,7 +1267,7 @@ Lemma template_split_infer_source_rel Γ i d :
  nth_error Γ i = Some d ->
  graph (@template_split_body declarations universes backend)
    (split_local (request_infer (trans_local Γ) (trans (tRel i))))
-   (Some (trans (lift (S i) 0 d.(decl_type)))).
+   (Some (trans (lift0 (S i) d.(decl_type)))).
 Proof.
  intro found. apply (orec_returns_graph _ (split_local (request_infer (trans_local Γ) (trans (tRel i))))); try template_split_unfold backend.
  try template_split_unfold backend.
@@ -1283,7 +1283,7 @@ Lemma template_split_infer_source_constant Γ kn cb inst :
  declared_constant Σ kn cb ->
  graph (@template_split_body declarations universes backend)
    (split_local (request_infer (trans_local Γ) (trans (tConst kn inst))))
-   (Some (trans (subst_instance inst cb.(cst_type)))).
+   (Some (trans cb.(cst_type)@[inst])).
 Proof.
  intro declared. apply (orec_returns_graph _ (split_local (request_infer (trans_local Γ) (trans (tConst kn inst))))); try template_split_unfold backend.
  try template_split_unfold backend.
@@ -1298,7 +1298,7 @@ Qed.
 
 Lemma template_split_case_reader Γ ci p c brs md id T
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (typed : typing Σ Γ (tCase ci p c brs) T) :
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) :
  graph body (split_local (request_infer (trans_local Γ) (trans (tCase ci p c brs))))
    (Some (trans (PCUICNormalSyntax.case_result_type ci md id p p.(pindices) c))).
 Proof.
@@ -1375,17 +1375,17 @@ Let model := template_split_reader_model wfΣ translated universes.
 Theorem template_split_certified_neutral_reader Γ f n A s
  (cert : C.deep_neutral Σ Γ f n A s) :
  {T : term & {source : template_principal_source (Σ := Σ) Γ f T &
-   typing Σ Γ f T *
+   (Σ ⨾ Γ ⊢ f : T) *
    {W : term & {s0 : sort & principal_exposure W A s0 s *
    {trace : C.whred Σ Γ T W &
-     (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
+     ((Σ ⨾ Γ ⊢ T : tSort s0) * (csize trace < csize cert)) *
      (forall evidence : template_partial_evidence (Σ := Σ),
        csize cert <= comparison_forest_size evidence.1 ->
        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
          template_partial_evidence_lt
            (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query))
            evidence ->
-         forall u, typing Σ Δ U (tSort u) ->
+         forall u, Σ ⨾ Δ ⊢ U : tSort u ->
          graph body (split_local (request_whnf (trans_local Δ) (trans U)))
            (Some (trans query.(head_task_end)))) ->
        graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T)))}}}}}.
@@ -1407,7 +1407,7 @@ Theorem template_split_certified_spine_reader Γ h T args n R
  (earlier : forall Δ U (query : template_head_task (Σ := Σ) Δ U),
    template_partial_evidence_lt
      (template_task_forest (task_head Δ U query), template_task_syntax (task_head Δ U query)) evidence ->
-   forall u, typing Σ Δ U (tSort u) ->
+   forall u, Σ ⨾ Δ ⊢ U : tSort u ->
    graph body (split_local (request_whnf (trans_local Δ) (trans U)))
      (Some (trans query.(head_task_end)))) :
  orec_returns body (template_split_import
@@ -1830,7 +1830,7 @@ Lemma template_split_infer_bare_inductive Γ ind inst md id
  (declared : declared_inductive Σ ind md id) :
  graph body (split_local (request_infer (trans_local Γ) (Ast.tInd ind inst)))
    (Some (trans (it_mkProd_or_LetIn (ind_telescope md id inst)
-     (Sort.super (subst_instance inst id.(ind_sort))) (tSort (subst_instance inst id.(ind_sort)))))).
+     (Sort.super id.(ind_sort)@[inst]) (tSort id.(ind_sort)@[inst])))).
 Proof using wfΣ translated backend source_reader gc pc pst gcc.
  rw -(template_inductive_arity wfΣ declared).
  eapply template_view_inductive_reader. exact declared.
@@ -1841,8 +1841,8 @@ Lemma template_split_infer_bare_constructor Γ ind k inst md id cd
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
  graph body (split_local (request_infer (trans_local Γ) (Ast.tConstruct ind k inst)))
    (Some (trans (it_mkProd_or_LetIn (cstr_telescope ind md cd inst)
-     (subst_instance inst id.(ind_sort))
-     (subst_instance inst (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd))))).
+     id.(ind_sort)@[inst]
+     (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[inst]))).
 Proof.
  rw -(template_constructor_arity wfΣ declared).
  eapply template_backend_constructor_reader; eassumption.
@@ -1921,7 +1921,7 @@ Lemma template_split_retained_stopped_head (p : view_problem (Σ := Σ)) certifi
  (earlier : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end)))) :
  graph body (split_local (request_whnf (trans_local p.(problem_context)) (trans p.(problem_left))))
    (Some (trans p.(problem_left))).
@@ -1975,8 +1975,8 @@ Definition template_split_value_agreement {cf : checker_flags} {gc : GuardChecke
      (trans p.(request_origin).(origin_type)) p.(request_origin).(origin_sort)
      (trans p.(origin_request).(problem_left)) (trans p.(origin_request).(problem_right))) (Some answer) /\
    (answer = true <->
-     ∥ convSpec0 typing Σ p.(origin_request).(problem_context)
-       p.(origin_request).(problem_left) p.(origin_request).(problem_right)
+     ∥ Σ ⨾ p.(origin_request).(problem_context) ⊢
+       p.(origin_request).(problem_left) ≡ p.(origin_request).(problem_right) :
        p.(origin_request).(problem_type) ∥).
 
 Lemma template_native_disjoint_shortcut_false left right :
@@ -2090,12 +2090,12 @@ Variable earlier : forall child residual,
 Theorem template_split_retained_argument_agreement Γ Δ a b A B s r nA nB na nb
  (left : C.deep_normal Σ Γ a na A nA s) (right : C.deep_normal Σ Δ b nb B nB r)
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
- (common : ∥ typing Σ Γ b A ∥) (sorts : relevance_of_sort s = relevance_of_sort r)
+ (common : ∥ Σ ⨾ Γ ⊢ b : A ∥) (sorts : relevance_of_sort s = relevance_of_sort r)
  (smaller : csize left + csize right < comparison_forest_size evidence.1) :
  exists answer, graph body
    (split_compare (trans_local Γ) (trans A) s (trans_local Δ) (trans B) r
      (trans a) (trans b)) (Some answer) /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ  a b A ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ a ≡ b : A ∥).
 Proof.
  pose (typedL := C.deep_normal_soundness Σ _ _ _ _ _ _ left).
  pose (typedR := C.deep_normal_soundness Σ _ _ _ _ _ _ right).
@@ -2132,14 +2132,14 @@ Theorem template_split_prefix_argument_agreement (wfΣ : wf Σ)
  (right : C.deep_normal Σ Δ b nb B nB r)
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (prefix : ∥ conv_subslet2 (Σ := Σ) Γ values values' Ξ Ξ ∥)
- (domain : ∥ typing Σ (Γ ,,, Ξ) A (tSort s) ∥)
- (right_common : ∥ typing Σ Γ b (subst0 values' A) ∥)
+ (domain : ∥ Σ ⨾ Γ ,,, Ξ ⊢ A : tSort s ∥)
+ (right_common : ∥ Σ ⨾ Γ ⊢ b : subst0 values' A ∥)
  (sorts : relevance_of_sort s = relevance_of_sort r)
  (smaller : csize left + csize right < comparison_forest_size evidence.1) :
  exists answer, graph body
    (split_compare (trans_local Γ) (trans (subst0 values A)) s
      (trans_local Δ) (trans B) r (trans a) (trans b)) (Some answer) /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ  a b (subst0 values A) ∥) /\
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ a ≡ b : subst0 values A ∥) /\
    (answer = true -> ∥ conv_subslet2 (Σ := Σ) Γ (a :: values) (b :: values')
      (Ξ ,, vass binder s A) (Ξ ,, vass binder s A) ∥).
 Proof.
@@ -2156,8 +2156,8 @@ End Arguments.
     records it. *)
 Lemma template_split_origin_sorts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : C.DeepNormalizationIn Σ) {Γ Δ b A B s r}
- (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ typing Σ Γ b A ∥)
- (own : typing Σ Δ b B) (sortedA : typing Σ Γ A (tSort s)) (sortedB : typing Σ Δ B (tSort r)) :
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ Σ ⨾ Γ ⊢ b : A ∥)
+ (own : Σ ⨾ Δ ⊢ b : B) (sortedA : Σ ⨾ Γ ⊢ A : tSort s) (sortedB : Σ ⨾ Δ ⊢ B : tSort r) :
  relevance_of_sort s = relevance_of_sort r.
 Proof.
  destruct contexts as [c], common as [cm].
@@ -2170,7 +2170,7 @@ Lemma template_split_argument_relevance {cf : checker_flags} {gc : GuardChecker}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hNorm : C.DeepNormalizationIn Σ)
  Γ Δ a b A B s r nA nB na nb
  (left : C.deep_normal Σ Γ a na A nA s) (right : C.deep_normal Σ Δ b nb B nB r)
- (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ typing Σ Γ b A ∥) :
+ (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (common : ∥ Σ ⨾ Γ ⊢ b : A ∥) :
  Sort.is_sprop s = Sort.is_sprop r.
 Proof.
  pose proof (template_split_origin_sorts wfΣ hInj hNorm contexts common
@@ -2685,7 +2685,7 @@ Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma template_split_conversion_heterogeneous Γ t u A
- (converted : ∥ convSpec0 typing Σ Γ  t u A ∥) :
+ (converted : ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) :
  template_heterogeneous_conversion Σ Γ t u.
 Proof.
  intros B D left right. destruct converted as [converted]. apply sq.
@@ -2695,12 +2695,12 @@ Qed.
 Lemma template_split_spine_argument_common Γ Δ h k na sa sb D E nb sc sd F G sT sU b
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (heads : template_heterogeneous_conversion Σ Γ h k)
- (left : typing Σ Γ h (tProd na sa sb D E))
- (right : typing Σ Δ k (tProd nb sc sd F G))
- (sorted_left : typing Σ Γ (tProd na sa sb D E) (tSort sT))
- (sorted_right : typing Σ Δ (tProd nb sc sd F G) (tSort sU))
- (domain : typing Σ Γ D (tSort sa)) (argument : typing Σ Δ b F) :
- eq_binder_annot na nb /\ ∥ typing Σ Γ b D ∥.
+ (left : Σ ⨾ Γ ⊢ h : tProd na sa sb D E)
+ (right : Σ ⨾ Δ ⊢ k : tProd nb sc sd F G)
+ (sorted_left : Σ ⨾ Γ ⊢ tProd na sa sb D E : tSort sT)
+ (sorted_right : Σ ⨾ Δ ⊢ tProd nb sc sd F G : tSort sU)
+ (domain : Σ ⨾ Γ ⊢ D : tSort sa) (argument : Σ ⨾ Δ ⊢ b : F) :
+ eq_binder_annot na nb /\ ∥ Σ ⨾ Γ ⊢ b : D ∥.
 Proof.
  destruct contexts as [contexts].
  pose proof (right_common := EC.ctx_moves_typing wfΣ contexts right).

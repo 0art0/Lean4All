@@ -1238,9 +1238,9 @@ Proof.
 Qed.
 Lemma arithmetic_worker_value_in_context expression ind value :
  arithmetic_worker_value_correct expression ind value -> forall Γ,wf_local Σ Γ ->
- ∥ ∑ source, (typing Σ Γ source (tInd ind [] []) *
+ ∥ ∑ source, ((Σ ⨾ Γ ⊢ source : tInd ind [] []) *
    (trans source = arithmetic_worker_expression_raw expression)) *
-   convSpec0 typing Σ Γ source (tNat ind value) (tInd ind [] []) ∥.
+   (Σ ⨾ Γ ⊢ source ≡ tNat ind value : tInd ind [] []) ∥.
 Proof.
  intros [[source [[typed erased] converted]]] Γ local.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.

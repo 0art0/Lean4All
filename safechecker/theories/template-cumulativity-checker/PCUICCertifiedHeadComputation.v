@@ -27,10 +27,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : C.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma certified_argument_relevance Γ (a : app_annot) T r :
-  typing Σ Γ a.(aa_arg) T ->
-  typing Σ Γ a.(aa_arg) a.(aa_dom) ->
-  typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ->
-  (∑ s, typing Σ Γ T (tSort s) * Box (relevance_of_sort s = r)) ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : T ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : a.(aa_dom) ->
+  Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom) ->
+  (∑ s, (Σ ⨾ Γ ⊢ T : tSort s) * Box (relevance_of_sort s = r)) ->
   isSortRel a.(aa_sdom) r.
 Proof.
   intros inferred annotated sorted [s [sortedT [relevant]]].
@@ -41,7 +41,7 @@ Qed.
 
 Lemma certified_case_constraints Γ ci p c brs md id T :
   declared_inductive Σ ci.(ci_ind) md id ->
-  typing Σ Γ (tCase ci p c brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   normal_case_constraints Σ ci p p.(psort) md id.
 Proof.
   intros declared source.
@@ -85,8 +85,8 @@ Defined.
     movable block (TO_REVIEW notes 141 and 146). *)
 Lemma chain_nodes_iota_instance Γ ind u v args args' r r' md id :
   declared_inductive Σ ind md id ->
-  typing Σ Γ (tInd ind u args) (tSort r) ->
-  typing Σ Γ (tInd ind v args') (tSort r') ->
+  Σ ⨾ Γ ⊢ tInd ind u args : tSort r ->
+  Σ ⨾ Γ ⊢ tInd ind v args' : tSort r' ->
   PCUICConversionChain.Chain Σ Γ (tInd ind u args) (tInd ind v args') ->
   PCUICDeepNormal.iota_instance_eqb Σ ind md id u v = true.
 Proof.
@@ -114,7 +114,7 @@ Qed.
 
 Lemma certified_constructor_instance Γ ind k u args v indices md id :
   declared_inductive Σ ind md id ->
-  typing Σ Γ (tConstruct ind k u args) (tInd ind v indices) ->
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : tInd ind v indices ->
   PCUICDeepNormal.iota_instance_eqb Σ ind md id u v = true.
 Proof.
   intros declared typed.
@@ -128,10 +128,10 @@ Qed.
 
 Definition certified_head_computation (j : C.normalization_judgment) : Type :=
   match j with
-  | C.nj_step Γ t u => forall T, typing Σ Γ t T -> whred1 Σ Γ t u
-  | C.nj_red Γ t u => forall T, typing Σ Γ t T -> whred Σ Γ t u
-  | C.nj_whne Γ t => forall T, typing Σ Γ t T -> whne Σ Γ t
-  | C.nj_whnf Γ t => forall T, typing Σ Γ t T -> whnf Σ Γ t
+  | C.nj_step Γ t u => forall T, Σ ⨾ Γ ⊢ t : T -> whred1 Σ Γ t u
+  | C.nj_red Γ t u => forall T, Σ ⨾ Γ ⊢ t : T -> whred Σ Γ t u
+  | C.nj_whne Γ t => forall T, Σ ⨾ Γ ⊢ t : T -> whne Σ Γ t
+  | C.nj_whnf Γ t => forall T, Σ ⨾ Γ ⊢ t : T -> whnf Σ Γ t
   | C.nj_red_type Γ A B s => deep_red_type Σ Γ A B s
   | C.nj_red_term Γ t u A s => deep_red_term Σ Γ t u A s
   | _ => unit
@@ -246,15 +246,15 @@ Proof.
     apply dn_whnf_upA. exact (IHcert _ hf).
 Qed.
 Corollary certified_whred_computation Γ t u T
-    (cert : C.whred Σ Γ t u) (typed : typing Σ Γ t T) : whred Σ Γ t u.
+    (cert : C.whred Σ Γ t u) (typed : Σ ⨾ Γ ⊢ t : T) : whred Σ Γ t u.
 Proof. exact (certified_head_derivation_computation _ cert T typed). Qed.
 
 Corollary certified_whne_computation Γ t T
-    (cert : C.whne Σ Γ t) (typed : typing Σ Γ t T) : whne Σ Γ t.
+    (cert : C.whne Σ Γ t) (typed : Σ ⨾ Γ ⊢ t : T) : whne Σ Γ t.
 Proof. exact (certified_head_derivation_computation _ cert T typed). Qed.
 
 Corollary certified_whnf_computation Γ t T
-    (cert : C.whnf Σ Γ t) (typed : typing Σ Γ t T) : whnf Σ Γ t.
+    (cert : C.whnf Σ Γ t) (typed : Σ ⨾ Γ ⊢ t : T) : whnf Σ Γ t.
 Proof. exact (certified_head_derivation_computation _ cert T typed). Qed.
 
 Corollary certified_red_type_computation Γ A B s

@@ -102,7 +102,7 @@ End Requests.
 Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Definition template_type_self Γ A s (typed : ∥ typing Σ Γ A (tSort s) ∥) : view_problem (Σ := Σ).
+Definition template_type_self Γ A s (typed : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) : view_problem (Σ := Σ).
 Proof.
   refine {| problem_context := Γ; problem_left := A; problem_right := A;
     problem_type := tSort s; problem_sort := Sort.super s; problem_kind := CompareValue;
@@ -111,13 +111,13 @@ Proof.
 Defined.
 
 Lemma template_type_origin_left (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_left).(problem_context) p.(types_left).(problem_left) (tSort p.(types_left_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_left).(problem_left) : tSort p.(types_left_sort) ∥.
 Proof. pose proof p.(types_left).(problem_left_typed) as typed. now rw p.(types_left_shape) in typed. Qed.
 Lemma template_type_origin_right (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_right).(problem_context) p.(types_right).(problem_left) (tSort p.(types_right_sort)) ∥.
+  ∥ Σ ⨾ p.(types_right).(problem_context) ⊢ p.(types_right).(problem_left) : tSort p.(types_right_sort) ∥.
 Proof. pose proof p.(types_right).(problem_left_typed) as typed. now rw p.(types_right_shape) in typed. Qed.
 Lemma template_type_origin_right_common (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_left).(problem_context) p.(types_right).(problem_left) (tSort p.(types_right_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_right).(problem_left) : tSort p.(types_right_sort) ∥.
 Proof.
   pose proof (template_type_origin_left p) as [left].
   pose proof (template_type_origin_right p) as [right].
@@ -136,8 +136,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation universes := (template_universes Σ).
 
 Definition template_type_origin_conversion (p : template_type_origin (Σ := Σ)) : Prop :=
-  ∥ convSpec0 typing Σ p.(types_left).(problem_context)  p.(types_left).(problem_left)
-    p.(types_right).(problem_left) (tSort p.(types_left_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_left).(problem_left) ≡
+    p.(types_right).(problem_left) : tSort p.(types_left_sort) ∥.
 
 (** This decision is used only in the simulation proof. Sort agreement makes
     the request a usual annotated comparison; disagreement refutes conversion

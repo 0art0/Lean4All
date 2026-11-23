@@ -36,8 +36,8 @@ Local Instance guard_reader : template_split_source_reader Σ declarations (temp
  := source_reader Σ declarations backend source.
 
 Lemma source_chain_at_common_sort Γ X Y s
- (left : typing Σ Γ X (tSort s)) (right : typing Σ Γ Y (tSort s)) :
- ∥ Chain Σ Γ X Y ∥ -> ∥ convSpec0 typing Σ Γ X Y (tSort s) ∥.
+ (left : Σ ⨾ Γ ⊢ X : tSort s) (right : Σ ⨾ Γ ⊢ Y : tSort s) :
+ ∥ Chain Σ Γ X Y ∥ -> ∥ Σ ⨾ Γ ⊢ X ≡ Y : tSort s ∥.
 Proof.
  intro related.
  have sorted : typing Σ Γ (tSort s) (tSort (Sort.super s)).
@@ -51,11 +51,11 @@ Proof.
 Qed.
 
 Theorem source_singleton_guard Γ X Y s
- (left : typing Σ Γ X (tSort s)) (right : typing Σ Γ Y (tSort s))
+ (left : Σ ⨾ Γ ⊢ X : tSort s) (right : Σ ⨾ Γ ⊢ Y : tSort s)
  (computed : template_execution_call body
    (request_compare (trans_local Γ) (Ast.tSort Sort.type0) (Sort.super Sort.type0)
       (trans X) (trans Y)) (Some true)) :
- ∥ convSpec0 typing Σ Γ X Y (tSort s) ∥.
+ ∥ Σ ⨾ Γ ⊢ X ≡ Y : tSort s ∥.
 Proof.
  pose (parent := {| types_left := template_type_self wfΣ Γ X s (sq left);
                    types_right := template_type_self wfΣ Γ Y s (sq right);

@@ -31,7 +31,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma case_constructor_branch {Γ ci p k inst args brs A md id br}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (branch : nth_error brs k = Some br) :
  ∑ cd, nth_error id.(ind_ctors) k = Some cd ×
@@ -68,7 +68,7 @@ Proof.
 Qed.
 
 Lemma singleton_data {Γ ci p c brs A md id cd br}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (irrelevant : id.(ind_relevance) = Irrelevant)
  (elimination : id.(ind_kelim) = Some IntoAny)
@@ -97,11 +97,11 @@ Proof.
 Defined.
 
 Lemma result_singleton {Γ ci p c brs A}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (data : D.irrelevant_case_data Σ Γ ci p c brs)
  (fields : constructor_fields_are_proofs data.(D.ic_cdecl) = true)
- (guard : convSpec0 typing Σ (D.ic_context data) (D.ic_left data) (D.ic_right data)
-    (tSort p.(psort))) :
+ (guard : Σ ⨾ D.ic_context data ⊢ D.ic_left data ≡ D.ic_right data :
+    tSort p.(psort)) :
  TemplateDeltaFreeSource.result (Σ := Σ) Γ (tCase ci p c brs) A (Some (trans (D.ic_reduct data))).
 Proof.
  pose proof (ComputationalSoundness.irrelevant_iota_step_comparison_sound
@@ -111,7 +111,7 @@ Proof.
 Qed.
 
 Lemma iota_raw_substitution {Γ ci p k inst args brs A md id cd br rawmd fields values}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (constructor : nth_error id.(ind_ctors) k = Some cd)
  (branch : nth_error brs k = Some br)
@@ -148,7 +148,7 @@ Qed.
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma result_iota {Γ ci p k inst args brs A md id br}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (relevant : id.(ind_relevance) = Relevant)
  (branch : nth_error brs k = Some br)
@@ -167,7 +167,7 @@ Context {declarations : Ast.Env.global_declarations}
  `{backend : template_split_backend declarations (template_universes Σ)}.
 
 Lemma under_iota_reduct {Γ ci p k inst args brs A md id br raw}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (relevant : id.(ind_relevance) = Relevant)
@@ -192,7 +192,7 @@ Proof.
 Qed.
 
 Lemma under_iota_values {Γ ci p k inst args brs A md id cd br rawmd fields values raw}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (relevant : id.(ind_relevance) = Relevant)
@@ -220,7 +220,7 @@ Qed.
 (** Typing already supplies the agreement needed by the iota conversion.
     This form also covers the runtime's masked instance guard. *)
 Lemma under_iota_values_typed {Γ ci p k inst args brs A md id cd br rawmd fields values raw}
- (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k inst args) brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k inst args) brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (relevant : id.(ind_relevance) = Relevant)
@@ -253,12 +253,12 @@ Proof.
 Qed.
 
 Lemma under_singleton_finish {Γ ci p c brs A raw}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (data : D.irrelevant_case_data Σ Γ ci p c brs)
  (proofs : constructor_fields_are_proofs data.(D.ic_cdecl) = true)
- (guard : convSpec0 typing Σ (D.ic_context data) (D.ic_left data) (D.ic_right data)
-    (tSort p.(psort))) :
+ (guard : Σ ⨾ D.ic_context data ⊢ D.ic_left data ≡ D.ic_right data :
+    tSort p.(psort)) :
  let rawcd := trans_constructor_body ci.(ci_ind).(inductive_mind)
    #|data.(D.ic_mdecl).(ind_bodies)| #|data.(D.ic_mdecl).(ind_params)|
    (Instance.of_level_instance (abstract_instance data.(D.ic_mdecl).(ind_universes))) data.(D.ic_cdecl) in
@@ -302,7 +302,7 @@ Context (guard_sound : forall Δ X Y s,
  ∥ convSpec0 typing Σ Δ X Y (tSort s) ∥).
 
 Lemma under_singleton_case {Γ ci p c brs A raw}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (data : D.irrelevant_case_data Σ Γ ci p c brs) :
  TemplateDeltaFreeSource.under (TemplateDeltaFreeSource.call_invariant declarations)
@@ -359,7 +359,7 @@ Proof.
 Qed.
 
 Lemma under_relevant_case {Γ ci p c brs A md id raw}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (relevant_result : is_relevant typing Σ Γ A)
  (declared : declared_inductive Σ ci.(ci_ind) md id)
  (relevant : id.(ind_relevance) = Relevant) :
@@ -432,7 +432,7 @@ Proof.
 Qed.
 
 Lemma under_case {Γ ci p c brs A raw}
- (typed : typing Σ Γ (tCase ci p c brs) A)
+ (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : A)
  (relevant_result : is_relevant typing Σ Γ A) :
  TemplateDeltaFreeSource.under (TemplateDeltaFreeSource.call_invariant declarations)
   (TemplatePartial.p_case_step declarations (template_universes Σ)

@@ -117,13 +117,13 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition result Γ source A (answer : option Ast.term) : Prop :=
- ∥ ∑ target, ((answer = Some (trans target)) * (typing Σ Γ target A *
-   convSpec0 typing Σ Γ source target A))%type ∥.
-Lemma result_refl Γ source A (typed : typing Σ Γ source A) :
+ ∥ ∑ target, ((answer = Some (trans target)) * ((Σ ⨾ Γ ⊢ target : A) *
+   (Σ ⨾ Γ ⊢ source ≡ target : A)))%type ∥.
+Lemma result_refl Γ source A (typed : Σ ⨾ Γ ⊢ source : A) :
  result Γ source A (Some (trans source)).
 Proof. apply sq. exists source. split; [reflexivity|split; [exact typed|now apply conv_Refl]]. Qed.
 Lemma result_conversion Γ source middle A answer
- (first : convSpec0 typing Σ Γ source middle A) :
+ (first : Σ ⨾ Γ ⊢ source ≡ middle : A) :
  result Γ middle A answer -> result Γ source A answer.
 Proof.
  intros [[target [erased [typed last]]]]. apply sq. exists target.
@@ -132,8 +132,8 @@ Proof.
  exact (typing_closed_context (fst (conv_typing wfΣ _ _ _ _ first))).
 Qed.
 Lemma result_context inside Γ subject A raw
- (typed : typing Σ Γ (TemplateDeltaFocusSource.fill inside subject) A)
- (converted : forall B, typing Σ Γ subject B -> result Γ subject B (Some raw)) :
+ (typed : Σ ⨾ Γ ⊢ TemplateDeltaFocusSource.fill inside subject : A)
+ (converted : forall B, Σ ⨾ Γ ⊢ subject : B -> result Γ subject B (Some raw)) :
  result Γ (TemplateDeltaFocusSource.fill inside subject) A
    (Some (TemplateDeltaFocus.plug (TemplateDeltaFocusSource.erase inside) raw)).
 Proof.
@@ -153,7 +153,7 @@ Qed.
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 Lemma result_step Γ source middle A answer
- (typed : typing Σ Γ source A) (step : PCUICDeepNormal.whred1 Σ Γ source middle) :
+ (typed : Σ ⨾ Γ ⊢ source : A) (step : PCUICDeepNormal.whred1 Σ Γ source middle) :
  result Γ middle A answer -> result Γ source A answer.
 Proof.
  intro continued.
@@ -168,7 +168,7 @@ Qed.
     Saturated source globals are excluded by the raw head, and typing excludes
     ordinary universe lifts in the function position. *)
 Lemma ordinary_spine_origin Γ source A raw_head raw_arguments
- (typed : typing Σ Γ source A)
+ (typed : Σ ⨾ Γ ⊢ source : A)
  (unlifted : match source with tUp _ _ _ => False | _ => True end)
  (head_unraised : match (decompose_app source).1 with
                   | tUpA _ _ _ => False | _ => True end)
@@ -206,7 +206,7 @@ Proof.
 Qed.
 
 Lemma result_surface_step Γ source A raw
- (typed : typing Σ Γ source A)
+ (typed : Σ ⨾ Γ ⊢ source : A)
  (computed : template_surface_step (trans source) = Some raw) :
  result Γ source A (Some raw).
 Proof.
@@ -219,7 +219,7 @@ Proof.
  split; [exact (snd (conv_typing wfΣ _ _ _ _ converted))|exact converted].
 Qed.
 Lemma result_projection Γ p u pars s subject A instance args raw
- (typed : typing Σ Γ (tProj p u pars s subject) A)
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
  (head : AstUtils.decompose_app (trans subject) = (Ast.tConstruct p.(proj_ind) 0 instance,args))
  (selected : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some raw) :
  result Γ (tProj p u pars s subject) A (Some raw).
@@ -238,7 +238,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
 
 Definition head_preserves raw_context raw_source answer : Prop :=
  forall Γ source A, raw_context = trans_local Γ -> raw_source = trans source ->
- typing Σ Γ source A -> is_relevant typing Σ Γ A -> answer = None \/ result (Σ:=Σ) Γ source A answer.
+ Σ ⨾ Γ ⊢ source : A -> is_relevant typing Σ Γ A -> answer = None \/ result (Σ:=Σ) Γ source A answer.
 Definition call_invariant (q : template_request) (answer : template_response q) : Prop :=
  graph (TemplateDeltaFree.step declarations (template_universes Σ)) q answer /\
  match q as query return template_response query -> Prop with
@@ -250,7 +250,7 @@ Definition call_invariant (q : template_request) (answer : template_response q) 
  end answer.
 
 Lemma under_head_call Γ source A answer
- (typed : typing Σ Γ source A) (relevant : is_relevant typing Σ Γ A)
+ (typed : Σ ⨾ Γ ⊢ source : A) (relevant : is_relevant typing Σ Γ A)
  (success : answer <> None) :
  under call_invariant (TemplatePartial.call_whnf (trans_local Γ) (trans source)) answer ->
  result (Σ:=Σ) Γ source A answer.

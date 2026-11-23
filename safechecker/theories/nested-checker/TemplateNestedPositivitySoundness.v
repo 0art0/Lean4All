@@ -425,13 +425,13 @@ Lemma nested_typed_exhaustive_field_sound heads bound rec depth ind marker u md 
  (forall abstracted,
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted ->
    nested_typed_raw_constructor declarations constraints kn instance arities((marker,u)::heads) rec depth marker u true
-     (Ast.subst0(List.rev actual)(subst_instance u abstracted)) ->
+     (Ast.subst0(List.rev actual) abstracted@[u]) ->
    orec_ind_step q(fun _=>True)post(k true)) ->
  orec_ind_step q(fun _=>True)post
    (orec_bind(search ind marker md nrec
      (firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))))source
      (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound rec depth marker u true
-       (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret))k).
+       (Ast.subst0(List.rev actual) abstracted@[u]))o_ret))k).
 Proof.
  intros failed accepted.
  set(formal:=firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars))))).
@@ -782,7 +782,7 @@ Lemma nested_sprop_same (r s:sort) (same:Sort.is_sprop r=Sort.is_sprop s): r=sSP
 Proof. destruct r,s;cbn in *;split;intro e;first[reflexivity|discriminate]. Qed.
 (** Note 72: a raise keeps the proof status of its ends. *)
 Lemma nested_raise_sprop Γ X T (raised:PCUICArityRaise.Raise Σ Γ X T):
- forall s s':sort,typing Σ Γ X(tSort s)->typing Σ Γ T(tSort s')->Sort.is_sprop s=Sort.is_sprop s'.
+ forall s s':sort,Σ ⨾ Γ ⊢ X : tSort s->Σ ⨾ Γ ⊢ T : tSort s'->Sort.is_sprop s=Sort.is_sprop s'.
 Proof.
  induction raised as[Γ X T c|Γ X T a b c c' w l|Γ X T na sD sX D X' na' sD' sA D' A' c cd c' r IH];
    intros s s' hX hT.
@@ -811,8 +811,8 @@ Proof.
    rewrite PCUICArityRaise.rel0_lift_subst in codX. cbn in codX.
    exact(IH _ _ codX codA).
 Qed.
-Lemma nested_source_sort_total Γ t T(typed:typing Σ Γ t T):
- ∥∑ A s r,typing Σ Γ t A * typing Σ Γ A(tSort s) *
+Lemma nested_source_sort_total Γ t T(typed:Σ ⨾ Γ ⊢ t : T):
+ ∥∑ A s r,(Σ ⨾ Γ ⊢ t : A) * (Σ ⨾ Γ ⊢ A : tSort s) *
  (nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some r) * (Sort.is_sprop r=Sort.is_sprop s)∥.
 Proof.
  destruct(template_split_reader_total wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated _ _ _ typed)
@@ -828,15 +828,15 @@ Proof.
  - rw -(nested_raise_sprop _ _ _ raised _ _ sortedX sortedT).
    exact(TemplateConversionAgreements.TemplateConversionPositive.template_is_sprop_relevance _ _(leq_relevance_eq below)).
 Qed.
-Lemma nested_source_sort_reflect Γ t T s(typed:typing Σ Γ t T)
+Lemma nested_source_sort_reflect Γ t T s(typed:Σ ⨾ Γ ⊢ t : T)
  (classified:nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some s):
- ∥∑ A s',typing Σ Γ t A * typing Σ Γ A(tSort s') * (Sort.is_sprop s=Sort.is_sprop s')∥.
+ ∥∑ A s',(Σ ⨾ Γ ⊢ t : A) * (Σ ⨾ Γ ⊢ A : tSort s') * (Sort.is_sprop s=Sort.is_sprop s')∥.
 Proof.
  destruct(nested_source_sort_total Γ t T typed)as[[A[s'[r[[[inferred sorted]execution]same]]]]].
  pose proof(nested_partial_result_unique _ _ _ execution classified)as e.
  injection e as e. subst r. apply sq. exists A,s'. split;[split|];assumption.
 Qed.
-Lemma nested_source_nonproof_reflect Γ t T s(typed:typing Σ Γ t T)
+Lemma nested_source_nonproof_reflect Γ t T s(typed:Σ ⨾ Γ ⊢ t : T)
  (classified:nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some s)(nonproof:s<>sSProp):
  ∥nested_typed_nonproof Σ Γ t∥.
 Proof.
@@ -844,8 +844,8 @@ Proof.
  apply sq. exists A,s'. split;[split;assumption|].
  intro e. apply nonproof. exact(proj2(nested_sprop_same _ _ same) e).
 Qed.
-Lemma nested_source_proof_classified Γ t P(typed:typing Σ Γ t P)
- (sorted:typing Σ Γ P(tSort sSProp)):
+Lemma nested_source_proof_classified Γ t P(typed:Σ ⨾ Γ ⊢ t : P)
+ (sorted:Σ ⨾ Γ ⊢ P : tSort sSProp):
  nested_source_sort_with run(trans_local Γ)(trans t) ↦ Some sSProp.
 Proof.
  destruct(nested_source_sort_total Γ t P typed)as[[A[s0[s[[[inferred sortedA]computed]agree]]]]].
@@ -870,8 +870,8 @@ Proof.
 Qed.
 Lemma nested_typed_parameters_weaken Γ na s A parameters
  (local:wf_local Σ(vass na s A::Γ))
- (typed:All(fun t=>∑ T,typing Σ Γ t T)parameters):
- All(fun t=>∑ T,typing Σ(vass na s A::Γ)t T)(map(lift 1 0)parameters).
+ (typed:All(fun t=>∑ T,Σ ⨾ Γ ⊢ t : T)parameters):
+ All(fun t=>∑ T,Σ ⨾ (vass na s A::Γ) ⊢ t : T)(map(lift 1 0)parameters).
 Proof.
  apply All_map. eapply All_impl;[exact typed|]. intros t[T checked].
  exists(lift0 1 T). exact(weakening Σ Γ [vass na s A] t T wfΣ local checked).
@@ -879,7 +879,7 @@ Qed.
 
 Lemma nested_formal_variables_typed Γ variables(local:wf_local Σ Γ)
  (bounded:forall index,In index variables->index<#|Γ|):
- All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables).
+ All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables).
 Proof.
  induction variables as[|index variables ih];cbn;[constructor|]. constructor.
  - destruct(nth_error Γ index)as[decl|]eqn:lookup.
@@ -888,7 +888,7 @@ Proof.
  - apply ih. intros i member. apply bounded. now right.
 Qed.
 Lemma nested_formal_prefix_typed Γ count(local:wf_local Σ Γ):
- All(fun a=>∑ A,typing Σ Γ a A)(map tRel(firstn count(List.rev(seq 0 #|Γ|)))).
+ All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel(firstn count(List.rev(seq 0 #|Γ|)))).
 Proof.
  apply nested_formal_variables_typed;[exact local|]. intros i member.
  assert(whole:In i(List.rev(seq 0 #|Γ|))).
@@ -900,7 +900,7 @@ Qed.
     the typing the uniformity walk needs. *)
 Lemma nested_parameter_instance_uniform_typed owner u Γ nrec inputs parameters T
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ parameters)
- (typed:typing Σ Γ (tInd owner u inputs) T):
+ (typed:Σ ⨾ Γ ⊢ tInd owner u inputs : T):
  nested_uniform_typed Σ Γ (firstn nrec inputs) parameters.
 Proof.
  destruct instance as (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
@@ -924,8 +924,8 @@ Qed.
 (** Erasure drops lifts: an abstraction of the lift core of a typed
     non-proof source abstracts the source itself, one [tanc_up] per lift. *)
 Lemma nested_typed_peel_lifts owner marker u nrec parameters Γ R : forall t T,
- typing Σ Γ t T -> nested_typed_nonproof Σ Γ t ->
- (forall U, typing Σ Γ (source_surface_core t) U -> nested_typed_nonproof Σ Γ (source_surface_core t) ->
+ Σ ⨾ Γ ⊢ t : T -> nested_typed_nonproof Σ Γ t ->
+ (forall U, Σ ⨾ Γ ⊢ source_surface_core t : U -> nested_typed_nonproof Σ Γ (source_surface_core t) ->
    ∥ ∑ result, typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ (source_surface_core t) result *
      (trans result = R) ∥) ->
  ∥ ∑ result, typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t result *
@@ -960,8 +960,8 @@ Context(owner marker:inductive)(u:Instance.t)(nrec:nat).
 Theorem nested_typed_raw_abstraction_reflect : forall rawΓ parameters source output,
  nested_typed_raw_abstraction declarations run owner marker u nrec rawΓ parameters source output ->
  forall variables, parameters = map Ast.tRel variables ->
- forall Γ t T, typing Σ Γ t T -> trans t = source -> rawΓ=trans_local Γ ->
- All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables) ->
+ forall Γ t T, Σ ⨾ Γ ⊢ t : T -> trans t = source -> rawΓ=trans_local Γ ->
+ All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables) ->
  nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables) ->
  ∥ ∑ result, typed_abstract_nested_constructor Σ owner marker u nrec (map tRel variables) Γ t result *
        (trans result = output) ∥.
@@ -1093,8 +1093,8 @@ Proof.
 Qed.
 
 Theorem nested_typed_abstraction_execution_reflect Γ t T variables output
- (typed:typing Σ Γ t T)
- (params:All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables))
+ (typed:Σ ⨾ Γ ⊢ t : T)
+ (params:All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables))
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables))
  (execution:nested_typed_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel variables)(trans t) ↦ Some output):
@@ -1105,8 +1105,8 @@ Proof.
  exact(nested_typed_raw_abstraction_reflect _ _ _ _ abstracted variables eq_refl Γ t T typed eq_refl eq_refl params instance).
 Qed.
 Theorem nested_typed_abstraction_execution_common Γ t T variables output
- (typed:typing Σ Γ t T)
- (params:All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables))
+ (typed:Σ ⨾ Γ ⊢ t : T)
+ (params:All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables))
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables))
  (execution:nested_typed_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel variables)(trans t) ↦ Some output):
@@ -1118,14 +1118,14 @@ Proof.
  apply sq. exists result. split;[eapply nested_typed_abstraction_to_common;exact abstracted|exact erased].
 Qed.
 Theorem nested_typed_abstraction_execution_restored Γ t T variables output
- (typed:typing Σ Γ t T)(fresh:lookup_env Σ marker.(inductive_mind)=None)
- (params:All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables))
+ (typed:Σ ⨾ Γ ⊢ t : T)(fresh:lookup_env Σ marker.(inductive_mind)=None)
+ (params:All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables))
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables))
  (execution:nested_typed_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel variables)(trans t) ↦ Some output):
  ∥∑ result,(trans result=output) *
-   typing Σ Γ(nested_restore_marker marker owner(map tRel variables)result)T *
-   convSpec0 typing Σ Γ  t(nested_restore_marker marker owner(map tRel variables)result)T∥.
+   (Σ ⨾ Γ ⊢ nested_restore_marker marker owner(map tRel variables)result : T) *
+   (Σ ⨾ Γ ⊢ t ≡ nested_restore_marker marker owner(map tRel variables)result : T)∥.
 Proof.
  destruct(nested_typed_abstraction_execution_reflect Γ t T variables output typed params instance execution)
    as[[result[abstracted erased]]].
@@ -1135,8 +1135,8 @@ Proof.
 Qed.
 Theorem nested_typed_candidate_search_reflect {Q R}(worker:forall q:Q,orec Q R(R q))
  Γ t T variables(check:Ast.term->orec Q R bool)
- (typed:typing Σ Γ t T)
- (params:All(fun a=>∑ A,typing Σ Γ a A)(map tRel variables))
+ (typed:Σ ⨾ Γ ⊢ t : T)
+ (params:All(fun a=>∑ A,Σ ⨾ Γ ⊢ a : A)(map tRel variables))
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel variables))
  (execution:orec_returns worker(nested_typed_candidate_preferred declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel variables)(trans t)check)true):
@@ -1150,19 +1150,19 @@ Proof.
  apply sq. exists result. split;[exact witness|now rw erased].
 Qed.
 Theorem nested_typed_formal_abstraction_restored Γ t T output
- (typed:typing Σ Γ t T)(fresh:lookup_env Σ marker.(inductive_mind)=None)
+ (typed:Σ ⨾ Γ ⊢ t : T)(fresh:lookup_env Σ marker.(inductive_mind)=None)
  (instance:nested_parameter_instance (Σ:=Σ) owner u Γ (map tRel(firstn nrec(List.rev(seq 0 #|Γ|)))))
  (execution:nested_typed_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map Ast.tRel(firstn nrec(List.rev(seq 0 #|Γ|))))(trans t) ↦ Some output):
  ∥∑ result,(trans result=output) *
-   typing Σ Γ(nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result)T *
-   convSpec0 typing Σ Γ  t(nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result)T∥.
+   (Σ ⨾ Γ ⊢ nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result : T) *
+   (Σ ⨾ Γ ⊢ t ≡ nested_restore_marker marker owner(map tRel(firstn nrec(List.rev(seq 0 #|Γ|))))result : T)∥.
 Proof.
  eapply nested_typed_abstraction_execution_restored;[exact typed|exact fresh| |exact instance|exact execution].
  exact(nested_formal_prefix_typed Γ nrec(typing_wf_local typed)).
 Qed.
 Theorem nested_typed_proof_abstraction_total Γ t P parameters
- (typed:typing Σ Γ t P)(sorted:typing Σ Γ P(tSort sSProp)):
+ (typed:Σ ⨾ Γ ⊢ t : P)(sorted:Σ ⨾ Γ ⊢ P : tSort sSProp):
  nested_typed_abstraction declarations run owner marker u nrec(trans_local Γ)parameters(trans t) ↦
    (if template_no_ind_occ owner.(inductive_mind)(trans t)then Some(trans t)else None).
 Proof.
@@ -1182,7 +1182,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
     normalization of its assigned type are needed; the proof may have no
     selected-head accessibility witness. *)
 Theorem nested_kernel_proof_abstraction_total owner marker u nrec Γ t P parameters
- (typed:typing Σ Γ t P)(sorted:typing Σ Γ P(tSort sSProp)):
+ (typed:Σ ⨾ Γ ⊢ t : P)(sorted:Σ ⨾ Γ ⊢ P : tSort sSProp):
  nested_typed_abstraction declarations(nested_completed_reader declarations(template_universes Σ))
    owner marker u nrec(trans_local Γ)parameters(trans t) ↦
    (if template_no_ind_occ owner.(inductive_mind)(trans t)then Some(trans t)else None).
@@ -1277,7 +1277,7 @@ Proof.
 Qed.
 Theorem nested_typed_abstraction_trans:forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
- forall T,typing Σ Γ source T ->
+ forall T,Σ ⨾ Γ ⊢ source : T ->
  ∥nested_typed_raw_abstraction declarations run owner marker u nrec
    (trans_local Γ)(map trans parameters)(trans source)(trans output)∥.
 Proof.
@@ -1620,8 +1620,8 @@ Lemma nested_original_comparison_abstraction_trans name container body rawmd raw
  (block:trans_minductive_body name container=Some rawmd)
  (parameters:container.(ind_npars)=context_assumptions container.(ind_params))
  (metadata:trans_one_ind_body name 1 #|container.(ind_params)| (abstract_ind_instance container) body=Some rawbody)
- (typed:∑ T, typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source name container body cd) T)
+ (typed:∑ T, (Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source name container body cd : T)
  (abstraction:comparison_abstract_nested_constructor (convSpec0 typing) (Σ.1,container.(ind_universes)) (mkInd name 0) marker (abstract_ind_instance container) nrec
    (firstn nrec(to_extended_list(smash_context [] container.(ind_params))))
    (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) output) :
@@ -1669,7 +1669,7 @@ Lemma nested_typed_opening_payload_trans name u ps container body rawmd rawbody 
    ∥ check(trans(nested_constructor_instance u ps abstracted)) ∥) :
  ∥ All(fun source=>∑ abstracted,
   nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) marker rawmd nrec source abstracted *
-  check(Ast.subst0(List.rev(map trans ps))(subst_instance u abstracted)))
+  check(Ast.subst0(List.rev(map trans ps)) abstracted@[u]))
   (map(nested_template_source (mkInd name 0) rawmd) rawbody.(Ast.Env.ind_ctors)) ∥.
 Proof.
  destruct(nested_translated_block_data _ _ _ block) as [params [instance npars]].
@@ -1791,8 +1791,8 @@ Lemma nested_original_typed_abstraction_reflect name md body cd raw marker nrec 
  (block:trans_minductive_body name md=Some raw)
  (count:context_assumptions md.(ind_params)=md.(ind_npars))
  {ind other}(declared:declared_inductive Σ.1 ind md other)(named:ind.(inductive_mind)=name)
- (typed:typing (Σ.1,md.(ind_universes)) (smash_context [] md.(ind_params))
-   (nested_constructor_source name md body cd) T)
+ (typed:(Σ.1,md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢
+   nested_constructor_source name md body cd : T)
  (abstraction:nested_typed_constructor_abstraction declarations (nested_positivity_environment_of Σ.1)
    (mkInd name 0) marker raw nrec
    (nested_template_source (mkInd name 0) raw
@@ -1875,8 +1875,8 @@ Lemma nested_typed_instantiated_field_reflect signature name container body cd r
  (length_actual:#|ps|=#|smash_context [] container.(ind_params)|)
  (actual_saturated:forallb(nested_head_saturated signature) ps)
  (closed_arguments:forallb(closedn #|Γ|) ps)
- (typed:typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source name container body cd) T)
+ (typed:(Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source name container body cd : T)
  (original:nested_typed_constructor_abstraction declarations(nested_positivity_environment_of Σ.1)
    (mkInd name 0)(mkInd marker 0)rawmd nrec
    (nested_template_source (mkInd name 0) rawmd
@@ -1886,7 +1886,7 @@ Lemma nested_typed_instantiated_field_reflect signature name container body cd r
      (firstn nrec (to_extended_list(smash_context [] container.(ind_params))))
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
    (trans(nested_constructor_instance u ps abstracted)=
-     Ast.subst0 (List.rev(map trans ps)) (subst_instance u raw_abstracted)) *
+     Ast.subst0 (List.rev(map trans ps)) raw_abstracted@[u]) *
    closedn #|Γ| (nested_constructor_instance u ps abstracted) *
    nested_head_saturated (nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec))
      (nested_constructor_instance u ps abstracted) *
@@ -2241,7 +2241,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : P
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem template_nested_typed_argument_sound Γ t T
- (typed:typing (arities_env Σ kn md) Γ t T)
+ (typed:arities_env Σ kn md ⨾ Γ ⊢ t : T)
  (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_argument [] None (nested_rec_flags Σ Γ) #|Γ| (trans t)) ↦ true) :
  ∥ comparison_positive_argument (convSpec0 typing) Σ kn md [] Γ t ∥.
@@ -2254,7 +2254,7 @@ Proof.
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) All_nil).
 Qed.
 Theorem template_nested_typed_constructor_sound i t T
- (typed:typing (arities_env Σ kn md) [] t T)
+ (typed:arities_env Σ kn md ⨾ [] ⊢ t : T)
  (shape:nested_constructor_telescope(mkInd kn i) t)
  (execution:template_nested_typed_exhaustive declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_constructor [] None [] 0 (mkInd kn i) (abstract_ind_instance md) false (trans t)) ↦ true) :
@@ -2268,7 +2268,7 @@ Proof.
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) shape).
 Qed.
 Definition nested_typed_constructor_input i (raw:Ast.Env.constructor_body) (cd:constructor_body) : Type :=
- (∑ T, typing (arities_env Σ kn md) [] cd.(cstr_type) T) *
+ (∑ T, arities_env Σ kn md ⨾ [] ⊢ cd.(cstr_type) : T) *
  (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd=raw) *
  nested_constructor_telescope(mkInd kn i) cd.(cstr_type).

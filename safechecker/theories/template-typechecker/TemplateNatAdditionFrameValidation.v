@@ -49,7 +49,7 @@ Context {retro : RetroknowledgeWellformed Σ}
 Lemma arithmetic_addition_frame_sound raw_function :
  arithmetic_validate_addition_frame declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) raw_function ↦ Some tt ->
- ∥ ∑ f, (typing Σ [] f (arithmetic_binary_type key) * (trans f = raw_function)) *
+ ∥ ∑ f, ((Σ ⨾ [] ⊢ f : arithmetic_binary_type key) * (trans f = raw_function)) *
         arithmetic_open_addition_equations (Σ := Σ) (key := key) f ∥.
 Proof.
  intros executed. unfold arithmetic_validate_addition_frame, direct_bind in executed.

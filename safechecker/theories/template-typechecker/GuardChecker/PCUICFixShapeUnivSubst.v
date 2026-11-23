@@ -25,18 +25,18 @@ Proof. destruct l; reflexivity. Qed.
 Section UnivSubst.
   Context (u : Instance.t).
 
-  Lemma strip_up_si t : strip_up (subst_instance u t) = subst_instance u (strip_up t).
+  Lemma strip_up_si t : strip_up t@[u] = (strip_up t)@[u].
   Proof. induction t; cbn; auto. Qed.
 
   Lemma strip_up_s_si t s :
-    strip_up_s (subst_instance u t) (subst_instance_sort u s) =
-    let '(T, s') := strip_up_s t s in (subst_instance u T, subst_instance_sort u s').
+    strip_up_s t@[u] (subst_instance_sort u s) =
+    let '(T, s') := strip_up_s t s in (T@[u], subst_instance_sort u s').
   Proof. induction t in s |- *; cbn; auto. Qed.
 
   Lemma map_strip_up_si l : map strip_up (map (subst_instance u) l) = map (subst_instance u) (map strip_up l).
   Proof. rw !map_map. apply map_ext => x. apply strip_up_si. Qed.
 
-  Lemma strip_lifts_si t : strip_lifts (subst_instance u t) = subst_instance u (strip_lifts t).
+  Lemma strip_lifts_si t : strip_lifts t@[u] = (strip_lifts t)@[u].
   Proof. induction t; cbn; auto. Qed.
 
   Lemma map_strip_lifts_si l :
@@ -45,7 +45,7 @@ Section UnivSubst.
 
   Lemma strip_prods_si n t Δ T :
     strip_prods n t = Some (Δ, T) ->
-    strip_prods n (subst_instance u t) = Some (subst_instance u Δ, subst_instance u T).
+    strip_prods n t@[u] = Some (Δ@[u], T@[u]).
   Proof.
     induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
     rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | nlit_ind nlit_value ]; try discriminate. cbn.
@@ -55,8 +55,8 @@ Section UnivSubst.
 
   Lemma strip_prods_s_si n t z Δ T z' :
     strip_prods_s n t z = Some (Δ, T, z') ->
-    strip_prods_s n (subst_instance u t) (subst_instance_sort u z) =
-    Some (subst_instance u Δ, subst_instance u T, subst_instance_sort u z').
+    strip_prods_s n t@[u] (subst_instance_sort u z) =
+    Some (Δ@[u], T@[u], subst_instance_sort u z').
   Proof.
     induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
     rw strip_up_si. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | nlit_ind nlit_value ]; try discriminate. cbn.
@@ -65,7 +65,7 @@ Section UnivSubst.
   Qed.
 
   Lemma strip_lambdas_si n t b :
-    strip_lambdas n t = Some b -> strip_lambdas n (subst_instance u t) = Some (subst_instance u b).
+    strip_lambdas n t = Some b -> strip_lambdas n t@[u] = Some b@[u].
   Proof.
     induction n in t, b |- *; cbn; [now intros [= <-]|].
     destruct t; try discriminate. cbn. apply IHn.
@@ -73,7 +73,7 @@ Section UnivSubst.
 
   Lemma peel_lambdas_si t n ci p c brs :
     peel_lambdas t = (n, tCase ci p c brs) ->
-    peel_lambdas (subst_instance u t) = (n, subst_instance u (tCase ci p c brs)).
+    peel_lambdas t@[u] = (n, (tCase ci p c brs)@[u]).
   Proof.
     induction t in n |- *; cbn [peel_lambdas]; try (intros [= <- ?]; discriminate).
     - intros h. destruct (peel_lambdas t3) as [n' c'] eqn:e in h. injection h as <- ->.
@@ -83,7 +83,7 @@ Section UnivSubst.
     - intros [= <- <- <- <-]. subst. reflexivity.
   Qed.
 
-  Lemma proprods_si m t : proprods m (subst_instance u t) = proprods m t.
+  Lemma proprods_si m t : proprods m t@[u] = proprods m t.
   Proof.
     induction m in t |- *; [reflexivity|]. cbn [proprods]. rw strip_up_si.
     destruct (strip_up t); try reflexivity.
@@ -91,7 +91,7 @@ Section UnivSubst.
     rw is_propositional_subst_instance_univ. f_equal. apply IHm.
   Qed.
 
-  Lemma relprods_si m t : relprods m (subst_instance u t) = relprods m t.
+  Lemma relprods_si m t : relprods m t@[u] = relprods m t.
   Proof.
     induction m in t |- *; [reflexivity|]. cbn [relprods]. rw strip_up_si.
     destruct (strip_up t); try reflexivity.
@@ -99,7 +99,7 @@ Section UnivSubst.
     rw is_propositional_subst_instance_univ. f_equal. apply IHm.
   Qed.
 
-  Lemma sorted_prods_si b m t : sorted_prods b m (subst_instance u t) = sorted_prods b m t.
+  Lemma sorted_prods_si b m t : sorted_prods b m t@[u] = sorted_prods b m t.
   Proof. rw /sorted_prods proprods_si relprods_si //. Qed.
 
   Lemma lower_list_si n l : lower_list n (map (subst_instance u) l) = map (subst_instance u) (lower_list n l).
@@ -108,10 +108,10 @@ Section UnivSubst.
     clear. induction n; cbn; [reflexivity|]. f_equal. exact IHn.
   Qed.
 
-  Lemma firstn_si n (Γ : context) : firstn n (subst_instance u Γ) = subst_instance u (firstn n Γ).
+  Lemma firstn_si n (Γ : context) : firstn n Γ@[u] = (firstn n Γ)@[u].
   Proof. rw /subst_instance /= /subst_instance_context /map_context_su firstn_map //. Qed.
 
-  Lemma types_si (Γ : context) : map decl_type (subst_instance u Γ) = map (subst_instance u) (map decl_type Γ).
+  Lemma types_si (Γ : context) : map decl_type Γ@[u] = map (subst_instance u) (map decl_type Γ).
   Proof.
     rw /subst_instance /= /subst_instance_context /map_context_su !map_map.
     apply map_ext => d. reflexivity.
@@ -119,7 +119,7 @@ Section UnivSubst.
 
   Lemma indices_ok_si mdecl ind ui fp P D :
     indices_ok mdecl ind ui fp P D ->
-    indices_ok mdecl ind (subst_instance u ui) (map (subst_instance u) fp) P (subst_instance u D).
+    indices_ok mdecl ind ui@[u] (map (subst_instance u) fp) P D@[u].
   Proof.
     rw /indices_ok. destruct nth_error as [idecl|]; [|discriminate].
     move/andP => [/andP [hb hc] he0]. have he := eqb_eq _ _ he0. rw hb length_map hc /=.
@@ -214,8 +214,8 @@ Section AbstractSI.
 
   Lemma abstract_si t : forall k stk t',
     abstract nloc nfix nih call k stk t = Some t' ->
-    abstract nloc nfix nih call' k (map (subst_instance u) stk) (subst_instance u t) =
-    Some (subst_instance u t').
+    abstract nloc nfix nih call' k (map (subst_instance u) stk) t@[u] =
+    Some t'@[u].
   Proof.
     induction t using term_forall_list_ind; intros k stk t' h.
     all: cbn [abstract] in h; cbn [abstract subst_instance subst_instance_constr].
@@ -297,7 +297,7 @@ End AbstractSI.
 
 (** ** Induction hypotheses under universe instantiation *)
 
-Lemma subst_instance_context_length u (Γ : context) : #|subst_instance u Γ| = #|Γ|.
+Lemma subst_instance_context_length u (Γ : context) : #|Γ@[u]| = #|Γ|.
 Proof. rw /subst_instance /= /subst_instance_context /map_context_su length_map //. Qed.
 
 Section IHSI.
@@ -305,7 +305,7 @@ Section IHSI.
 
   Lemma subst_instance_app_spine' Δ s T args :
     map (subst_instance u) (app_spine Δ s T args) =
-    app_spine (subst_instance u Δ) (subst_instance u s) (subst_instance u T)
+    app_spine Δ@[u] s@[u] T@[u]
       (map (subst_instance u) args).
   Proof.
     rw /app_spine. change (map (subst_instance u) (app_spine_tel (List.rev Δ) s T [] args))
@@ -321,8 +321,8 @@ Section IHSI.
        ih_idx := map (subst_instance u) e.(ih_idx); ih_ysort := subst_instance_sort u e.(ih_ysort) |}.
 
   Lemma ih_entry_for_si npars nidx nB m q Δ sI iT args' k' sh :
-    ih_entry_for npars nidx nB m q (subst_instance u Δ) (subst_instance_sort u sI)
-      (subst_instance u iT) (map (subst_instance u) args')
+    ih_entry_for npars nidx nB m q Δ@[u] (subst_instance_sort u sI)
+      iT@[u] (map (subst_instance u) args')
       k' (si_shape u sh) =
     si_ih (ih_entry_for npars nidx nB m q Δ sI iT args' k' sh).
   Proof.
@@ -348,8 +348,8 @@ Section IHSI2.
   Context (u : Instance.t).
 
   Lemma ih_entries_for_si npars nidx nB m ind' Δ sI iT args' l k' q :
-    ih_entries_for npars nidx nB m ind' (subst_instance u Δ) (subst_instance_sort u sI)
-      (subst_instance u iT) (map (subst_instance u) args')
+    ih_entries_for npars nidx nB m ind' Δ@[u] (subst_instance_sort u sI)
+      iT@[u] (map (subst_instance u) args')
       k' (map (si_shape u) l) q =
     map (si_ih u) (ih_entries_for npars nidx nB m ind' Δ sI iT args' k' l q).
   Proof.
@@ -360,7 +360,7 @@ Section IHSI2.
 
   Lemma ih_entries_at_si kn npars nidx nB m q dd decl shapes l :
     ih_entries_at kn npars shapes nidx nB m q dd decl = Some l ->
-    ih_entries_at kn npars (map (si_shape u) shapes) nidx nB m q dd (subst_instance u decl) =
+    ih_entries_at kn npars (map (si_shape u) shapes) nidx nB m q dd decl@[u] =
     Some (map (si_ih u) l).
   Proof.
     rw /ih_entries_at.
@@ -383,7 +383,7 @@ Section IHSI2.
   Lemma ih_entries_from_si kn npars nidx nB brctx shapes dctx :
     forall m q l, #|brctx| = m + #|dctx| ->
     ih_entries_from kn npars shapes nidx nB brctx m dctx q = Some l ->
-    ih_entries_from kn npars (map (si_shape u) shapes) nidx nB (subst_instance u brctx) m dctx q =
+    ih_entries_from kn npars (map (si_shape u) shapes) nidx nB brctx@[u] m dctx q =
     Some (map (si_ih u) l).
   Proof.
     induction dctx as [|dd dctx IH]; intros m q l hm; cbn.
@@ -412,7 +412,7 @@ Section IHSI2.
     find_ih k nih m k' spine idx bargs rest l q = Some t ->
     find_ih k nih m k' (map (subst_instance u) spine) (map (subst_instance u) idx)
       (map (subst_instance u) bargs) (map (subst_instance u) rest)
-      (map (si_ih u) l) q = Some (subst_instance u t).
+      (map (si_ih u) l) q = Some t@[u].
   Proof.
     induction l in q |- *; cbn [find_ih map]; [discriminate|].
     cbn [si_ih ih_pos ih_def ih_tele ih_idx ih_sort ih_ysort].
@@ -433,7 +433,7 @@ Section IHSI2.
   Lemma branch_call_si nB nF nR nI nIs ihs k k' stk t :
     branch_call nB nF nR nI nIs ihs k k' stk = Some t ->
     branch_call nB nF nR nI nIs (map (si_ih u) ihs) k k' (map (subst_instance u) stk) =
-    Some (subst_instance u t).
+    Some t@[u].
   Proof.
     rw /branch_call !length_map.
     set (nI' := nth k' nIs 0).
@@ -460,8 +460,8 @@ Section IHSI2.
   Qed.
 
   Lemma ih_context_si brctx ihs :
-    ih_context (subst_instance u brctx) (map (si_ih u) ihs) =
-    subst_instance u (ih_context brctx ihs).
+    ih_context brctx@[u] (map (si_ih u) ihs) =
+    (ih_context brctx ihs)@[u].
   Proof.
     rw /ih_context /subst_instance /= /subst_instance_context /map_context_su map_rev !map_map.
     f_equal. apply map_ext => e.
@@ -478,9 +478,9 @@ End IHSI2.
     the blocks a lookup [lk] answers. *)
 Lemma subst_instance_case_branch_type_lk u (ci : case_info) mdecl idecl p predctx br i cdecl :
   case_branch_type ci mdecl idecl
-     (subst_instance u p)
+     p@[u]
      (map_branch (subst_instance u) id br)
-     (case_motive (subst_instance u predctx) (subst_instance u p)) i cdecl =
+     (case_motive predctx@[u] p@[u]) i cdecl =
   map_pair (subst_instance u) (subst_instance u)
   (case_branch_type ci mdecl idecl p br (case_motive predctx p) i cdecl).
 Proof.
@@ -529,7 +529,7 @@ Lemma branch_obligation_si u kn mdecl idecl nfix
   wf_branch cdecl br ->
   branch_obligation kn mdecl idecl nfix shapes sh p' c cdecl br = Some ob ->
   branch_obligation kn mdecl idecl nfix (map (si_shape u) shapes) (si_shape u sh)
-    (subst_instance u p') c cdecl (map_branch (subst_instance u) id br) = Some (si_ob u ob).
+    p'@[u] c cdecl (map_branch (subst_instance u) id br) = Some (si_ob u ob).
 Proof.
   intros wfb.
   set (ci := {| ci_ind := sh.(fs_ind); ci_npar := 0; ci_relevance := Relevant |}).
@@ -575,7 +575,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_motive_return u nidx nrest t :
-  subst_instance u (motive_return nidx nrest t) = motive_return nidx nrest (subst_instance u t).
+  (motive_return nidx nrest t)@[u] = motive_return nidx nrest t@[u].
 Proof.
   rw /motive_return subst_instance_subst subst_instance_lift. f_equal.
   rw /subst_instance /subst_instance_list map_app !map_map //.
@@ -667,7 +667,7 @@ Proof. exact (fix_obligations_lk_si _ mfix u obs). Qed.
 
 Lemma structural_fix_guard_subst_instance (Σ : global_env_ext) Γ mfix u univs :
   @fix_guard structural_guard_checker Σ Γ mfix ->
-  @fix_guard structural_guard_checker (Σ.1, univs) (subst_instance u Γ) (subst_instance_mfix mfix u).
+  @fix_guard structural_guard_checker (Σ.1, univs) Γ@[u] (subst_instance_mfix mfix u).
 Proof.
   rw /fix_guard !structural_guard_spec /= /skeleton_accepted guard_skeleton_subst_instance_mfix.
   destruct fix_obligations_lk eqn:e; [|intros; discriminate].

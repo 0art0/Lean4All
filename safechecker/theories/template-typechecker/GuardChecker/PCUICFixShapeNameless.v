@@ -52,7 +52,7 @@ Proof.
     rw /map_def_anon /map_def /=. f_equal; solve_all.
 Qed.
 
-Lemma nl_subst_instance u t : nl (subst_instance u t) = subst_instance u (nl t).
+Lemma nl_subst_instance u t : nl t@[u] = (nl t)@[u].
 Proof.
   unfold subst_instance; cbn.
   induction t using term_forall_list_ind; cbn; try congruence.
@@ -165,7 +165,7 @@ Lemma nlctx_subst_context s k Γ :
   nlctx (subst_context s k Γ) = subst_context (map nl s) k (nlctx Γ).
 Proof. apply nlctx_fold_context_k => i x. apply nl_subst. Qed.
 
-Lemma nlctx_subst_instance u Γ : nlctx (subst_instance u Γ) = subst_instance u (nlctx Γ).
+Lemma nlctx_subst_instance u Γ : nlctx Γ@[u] = (nlctx Γ)@[u].
 Proof.
   rw /nlctx /subst_instance /= /subst_instance_context /map_context_su !map_map.
   apply map_ext => d. rw /map_decl_anon /map_decl_su /=. f_equal.

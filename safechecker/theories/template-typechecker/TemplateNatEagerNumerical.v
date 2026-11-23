@@ -35,7 +35,7 @@ Let frame_typed := eager_frame_typed _ certificate.
 Local Abbreviation number n := (tNat (mkInd key 0) n).
 Local Notation "l ≈ r" := (arithmetic_worker_conversion Σ Γ key l r) (at level 70).
 
-Lemma arithmetic_eager_closed_call_substitution points f T arguments : typing Σ [] f T ->
+Lemma arithmetic_eager_closed_call_substitution points f T arguments : Σ ⨾ [] ⊢ f : T ->
  Ast.subst (map trans points) 0 (Ast.mkApps (trans f) arguments) =
  Ast.mkApps (trans f) (map (Ast.subst (map trans points) 0) arguments).
 Proof.
@@ -43,8 +43,8 @@ Proof.
  now rewrite (arithmetic_worker_point_closed_substitution wfΣ points 0 f T typed).
 Qed.
 Lemma arithmetic_eager_frame_arguments n b b' :
- typing Σ Γ n (literal_nat_type key) ->
- convSpec0 typing Σ Γ b b' (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ n : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ b ≡ b' : literal_nat_type boolean ->
  arithmetic_raw_call e.(eager_frame) (trans n) (trans b) ≈
  arithmetic_raw_call e.(eager_frame) (trans n) (trans b').
 Proof.
@@ -67,7 +67,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_eager_point_equation n :
- ∥ typing Σ Γ (number n) (literal_nat_type key) ∥ ->
+ ∥ Σ ⨾ Γ ⊢ number n : literal_nat_type key ∥ ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.mkApps e.(eager_function) [trans (number n)])
   (arithmetic_raw_call e.(eager_frame) (trans (number n))
@@ -140,9 +140,9 @@ Proof.
    [exact selected|exact (arithmetic_eager_point_boundary n true)].
 Qed.
 Theorem arithmetic_eager_call_correct n :
- ∥ convSpec0 typing Σ Γ
-  (arithmetic_apply key (literal_nat_type key) function (number n))
-  (number n) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢
+  arithmetic_apply key (literal_nat_type key) function (number n) ≡
+  number n : literal_nat_type key ∥.
 Proof.
  assert (tn : typing Σ Γ (number n) (literal_nat_type key)) by exact (type_Nat Σ Γ key n md view local found).
  assert (applied : typing Σ Γ (arithmetic_apply key (literal_nat_type key) function (number n))

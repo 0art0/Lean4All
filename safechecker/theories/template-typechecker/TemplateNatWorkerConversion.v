@@ -44,7 +44,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Local Notation "l ≈ r" := (arithmetic_worker_conversion Σ Γ key l r) (at level 70).
 
 Lemma arithmetic_worker_conversion_refl t raw :
- typing Σ Γ t (literal_nat_type key) -> trans t = raw -> raw ≈ raw.
+ Σ ⨾ Γ ⊢ t : literal_nat_type key -> trans t = raw -> raw ≈ raw.
 Proof.
  intros typed erased;apply sq.
  refine {| worker_conversion_left := t; worker_conversion_right := t |};
@@ -76,9 +76,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_conversion_realize l r left right :
- l ≈ r -> typing Σ Γ left (literal_nat_type key) ->
- typing Σ Γ right (literal_nat_type key) -> trans left = l -> trans right = r ->
- ∥ convSpec0 typing Σ Γ left right (literal_nat_type key) ∥.
+ l ≈ r -> Σ ⨾ Γ ⊢ left : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ right : literal_nat_type key -> trans left = l -> trans right = r ->
+ ∥ Σ ⨾ Γ ⊢ left ≡ right : literal_nat_type key ∥.
 Proof.
  intros [[l' r' equation el er]] left_typed right_typed erased_left erased_right.
  pose proof (conv_typing wfΣ _ _ _ _ equation) as [tl tr].
@@ -95,9 +95,9 @@ Qed.
 (** Retype an unchanged opaque proof when independently checked proposition
     codes have the same erasure. This compares codes, never proof bodies. *)
 Lemma arithmetic_worker_opaque_erasure proof P Q :
- typing Σ Γ proof P -> typing Σ Γ P (tSort sSProp) ->
- typing Σ Γ Q (tSort sSProp) -> trans P = trans Q ->
- ∥ typing Σ Γ proof Q ∥.
+ Σ ⨾ Γ ⊢ proof : P -> Σ ⨾ Γ ⊢ P : tSort sSProp ->
+ Σ ⨾ Γ ⊢ Q : tSort sSProp -> trans P = trans Q ->
+ ∥ Σ ⨾ Γ ⊢ proof : Q ∥.
 Proof.
  intros typed sorted sorted' erased.
  destruct (template_erasure_structural_coherence wfΣ hInj hHeads hNorm hComparison
@@ -192,7 +192,7 @@ Lemma arithmetic_worker_argument_conversion
  {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ) Γ context key body raw_body arguments arguments' :
- wf_local Σ Γ -> typing Σ context body (literal_nat_type key) -> trans body = raw_body ->
+ wf_local Σ Γ -> Σ ⨾ context ⊢ body : literal_nat_type key -> trans body = raw_body ->
  conv_subslet (Σ := Σ) Γ arguments arguments' context ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (map trans arguments) 0 raw_body)
@@ -221,7 +221,7 @@ Lemma arithmetic_worker_checked_frame
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
   (arithmetic_boolean_frame_context key boolean (checked_frame_negate _ _ _ _ certificate)
    (checked_frame_positive _ _ _ _ certificate) (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (map trans [no;yes;map_no;map_yes;b;P]) 0 raw_body)
   (Ast.subst (map trans [no;yes;map_no;map_yes;P]) 0
@@ -345,8 +345,8 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_conversion_typed_result source raw value :
- typing Σ Γ source (literal_nat_type key) -> trans source = raw -> raw ≈ number value ->
- ∥ convSpec0 typing Σ Γ source (tNat (mkInd key 0) (NatLit.of_N value)) (literal_nat_type key) ∥.
+ Σ ⨾ Γ ⊢ source : literal_nat_type key -> trans source = raw -> raw ≈ number value ->
+ ∥ Σ ⨾ Γ ⊢ source ≡ tNat (mkInd key 0) (NatLit.of_N value) : literal_nat_type key ∥.
 Proof.
  intros typed erased converted.
  eapply (arithmetic_worker_conversion_realize wfΣ hInj hHeads hNorm hComparison);
@@ -366,9 +366,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
     surrounding Nat-valued lambda is reduced; the proof is substituted, never
     inspected or reduced. This is the beta step after finite-frame selection. *)
 Lemma arithmetic_worker_handler_beta Γ P body proof :
- typing Σ Γ P (tSort sSProp) ->
- typing Σ (Γ ,, vass arithmetic_proof_binder sSProp P) body (literal_nat_type key) ->
- typing Σ Γ proof P ->
+ Σ ⨾ Γ ⊢ P : tSort sSProp ->
+ Σ ⨾ Γ ,, vass arithmetic_proof_binder sSProp P ⊢ body : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : P ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.mkApps (Ast.tLambda arithmetic_proof_binder (trans P) (trans body)) [trans proof])
   (Ast.subst [trans proof] 0 (trans body)).

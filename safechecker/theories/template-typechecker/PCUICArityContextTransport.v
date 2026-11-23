@@ -101,10 +101,10 @@ Lemma conv_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc 
     (source : wf_local Σ (Γ ,,, source_telescope))
     (target : wf_local Σ (Γ ,,, ind_telescope md body u))
     (related : conv_ctx Σ (Γ ,,, ind_telescope md body u) (Γ ,,, source_telescope))
-    (arguments : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
+    (arguments : conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       Γ args args' (List.rev source_telescope)) :
-  convSpec0 typing Σ Γ  (tInd ind u args) (tInd ind u' args')
-    (tSort body.(ind_sort)@[u]).
+  Σ ⨾ Γ ⊢ tInd ind u args ≡ tInd ind u' args' :
+    tSort body.(ind_sort)@[u].
 Proof.
   eapply conv_Ind; try eassumption.
   eapply (conv_ctx_inst_telescope_conversion w base
@@ -227,7 +227,7 @@ Lemma type_ind_converted_telescope {cf : checker_flags} {gc : GuardChecker} {pc 
     (target : wf_local Σ (Γ ,,, ind_telescope md body u))
     (related : conv_ctx Σ (Γ ,,, ind_telescope md body u) (Γ ,,, source_telescope))
     (arguments : ctx_inst (typing Σ) Γ args (List.rev source_telescope)) :
-  typing Σ Γ (tInd ind u args) (tSort body.(ind_sort)@[u]).
+  Σ ⨾ Γ ⊢ tInd ind u args : tSort body.(ind_sort)@[u].
 Proof.
   eapply type_Ind; [exact base|exact declared|exact consistent|].
   eapply (ctx_inst_telescope_conversion w base

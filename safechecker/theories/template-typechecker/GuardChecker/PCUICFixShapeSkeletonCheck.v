@@ -62,7 +62,7 @@ Proof. apply rsc_fold => i t. apply skel_lift. Qed.
 Lemma rsc_subst_context s k Γ : rsc (subst_context s k Γ) = subst_context (map sk s) k (rsc Γ).
 Proof. apply rsc_fold => i t. apply skel_subst. Qed.
 
-Lemma rsc_subst_instance u Γ : rsc (subst_instance u Γ) = subst_instance u (rsc Γ).
+Lemma rsc_subst_instance u Γ : rsc Γ@[u] = (rsc Γ)@[u].
 Proof.
   rw /recursive_skeleton_context /subst_instance /subst_instance_context /map_context_su !map_map.
   apply map_ext => d. rw /map_decl_su /=. f_equal.
@@ -600,7 +600,7 @@ Section Phi.
     all: unfold id; p2_ih.
   Qed.
 
-  Lemma HC_lift k m x : HC k x -> HC (k + m) (lift m 0 x).
+  Lemma HC_lift k m x : HC k x -> HC (k + m) (lift0 m x).
   Proof.
     intros hc j l' e hin ie hn.
     rw (mkApps_decompose_app x) in e. destruct (decompose_app x) as [h l] eqn:ex. cbn [fst snd] in e.

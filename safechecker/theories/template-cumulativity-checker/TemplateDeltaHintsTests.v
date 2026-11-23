@@ -55,12 +55,12 @@ Definition hint_dependency_environment : Env.global_declarations :=
 Example lean_abbreviation_precedes_dependency_preference :
  TemplateDeltaStrictNext.next_after_probe hint_dependency_environment template_exact_universes
   (hint_const "abbr",hint_const "alias") =
- Some (subst_instance [] (tSort Sort.type1),hint_const "alias").
+ Some ((tSort Sort.type1)@[[]],hint_const "alias").
 Proof. vm_compute. reflexivity. Qed.
 Example lean_abbreviation_precedes_dependency_preference_right :
  TemplateDeltaStrictNext.next_after_probe hint_dependency_environment template_exact_universes
   (hint_const "alias",hint_const "abbr") =
- Some (hint_const "alias",subst_instance [] (tSort Sort.type1)).
+ Some (hint_const "alias",(tSort Sort.type1)@[[]]).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Positive congruence is tried before unfolding a common abbreviation. *)

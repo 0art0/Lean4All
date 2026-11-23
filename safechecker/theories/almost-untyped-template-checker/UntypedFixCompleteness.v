@@ -190,7 +190,7 @@ Qed.
 (** A value's certificate under a lifted telescope. *)
 Lemma certificate_strengthening_ctx Γ Δ Ξ a A s m T nT sT :
   wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) ->
-  typing Σ (Γ ,,, Ξ) a A -> typing Σ (Γ ,,, Ξ) A (tSort s) ->
+  Σ ⨾ Γ ,,, Ξ ⊢ a : A -> Σ ⨾ Γ ,,, Ξ ⊢ A : tSort s ->
   C.deep_normal Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) (lift #|Δ| #|Ξ| a) m T nT sT ->
   ∑ m' nA, C.deep_normal Σ (Γ ,,, Ξ) a m' A nA s × nf_core_size m' = nf_core_size m.
 Proof.
@@ -211,7 +211,7 @@ Qed.
 
 (** A type's certificate, from the type certificate of its lifting. *)
 Lemma type_certificate_strengthening Γ Δ A s m s' :
-  wf_local Σ (Γ ,,, Δ) -> typing Σ Γ A (tSort s) ->
+  wf_local Σ (Γ ,,, Δ) -> Σ ⨾ Γ ⊢ A : tSort s ->
   C.deep_type Σ (Γ ,,, Δ) (lift0 #|Δ| A) m s' ->
   ∑ m' nA, C.deep_normal Σ Γ A m' (tSort s) nA (Sort.super s) × nf_core_size m' = nf_core_size m.
 Proof.
@@ -237,7 +237,7 @@ Qed.
     up to lifts by the chain of the liftings; that comparison is invariant
     under an injective renaming; and its soundness gives the chain. *)
 Lemma chain_strengthening Γ Δ Ξ A B s s' :
-  wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) -> typing Σ (Γ ,,, Ξ) A (tSort s) -> typing Σ (Γ ,,, Ξ) B (tSort s') ->
+  wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) -> Σ ⨾ Γ ,,, Ξ ⊢ A : tSort s -> Σ ⨾ Γ ,,, Ξ ⊢ B : tSort s' ->
   PCUICConversionChain.Chain Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) (lift #|Δ| #|Ξ| A) (lift #|Δ| #|Ξ| B) ->
   PCUICConversionChain.Chain Σ (Γ ,,, Ξ) A B.
 Proof.
@@ -266,15 +266,15 @@ Proof.
 Qed.
 
 Lemma chain_strengthening0 Γ Δ A B s s' :
-  wf_local Σ (Γ ,,, Δ) -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  wf_local Σ (Γ ,,, Δ) -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   PCUICConversionChain.Chain Σ (Γ ,,, Δ) (lift0 #|Δ| A) (lift0 #|Δ| B) -> PCUICConversionChain.Chain Σ Γ A B.
 Proof. intros w a b ch. exact (chain_strengthening Γ Δ [] A B s s' w a b ch). Qed.
 
 (** A lifted operand never agrees with a neutral spine; the checker sees its
     lifted type through the erasure of [tUp]. *)
 Lemma spine_progress_lift_cases Γ Δ extra Z args Y TY :
-  isApp Z = false -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
-  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
+  isApp Z = false -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
+  (forall Y' TY', Σ ⨾ Γ ⊢ Y' : TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
     neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps Z args) Y') ->
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps Z args) Y.
 Proof.
@@ -389,7 +389,7 @@ Lemma bodies_walk bound (ih : forall child, task_size child < bound -> @task_pro
   (hwL : wf_local Σ (Γ ,,, fix_context ds0))
   (wfΞ : wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0))) :
   forall ds es,
-  All2 (fun d e => typing Σ (Γ ,,, fix_context ds0) e.(dbody) (lift0 #|fix_context ds0| d.(dtype))) ds es ->
+  All2 (fun d e => Σ ⨾ Γ ,,, fix_context ds0 ⊢ e.(dbody) : (lift0 #|fix_context ds0| d.(dtype))) ds es ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds0) Γ) ds ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context es0) Γ) es ->
@@ -398,8 +398,8 @@ Lemma bodies_walk bound (ih : forall child, task_size child < bound -> @task_pro
   exists answer,
     exec (Untyped.all_pairs (body_check (trans_local Γ) (map template_erased_definition ds0))
       (map template_erased_definition ds) (map template_erased_definition es)) (Some answer) /\
-    (All2 (fun d e => ∑ T, convSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0))
-       (lift #|Δ| #|fix_context ds0| d.(dbody)) (lift #|Δ| #|fix_context ds0| e.(dbody)) T) ds es -> answer = true).
+    (All2 (fun d e => ∑ T, Σ ⨾ (Γ ,,, Δ ,,, lift_context #|Δ| 0 (fix_context ds0)) ⊢
+       (lift #|Δ| #|fix_context ds0| d.(dbody)) ≡ (lift #|Δ| #|fix_context ds0| e.(dbody)) : T) ds es -> answer = true).
 Proof.
   assert (context : template_fix_context (map template_erased_definition ds0) ++ trans_local Γ
     = trans_local (Γ ,,, fix_context ds0)).
@@ -504,7 +504,7 @@ Qed.
 (** Two bare fixpoints: the checker's [recursive_block] against the agreement of the lifted heads. *)
 Lemma fix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
-  typing Σ Γ (tFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+  Σ ⨾ Γ ⊢ tFix mfix idx : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tFix mfix idx)) (trans Y)) (Some answer) /\
@@ -540,7 +540,7 @@ Qed.
 
 Lemma fix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
-  typing Σ Γ (tFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tFix mfix idx : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tFix mfix idx)) (trans Y)) (Some answer) /\
@@ -561,7 +561,7 @@ Qed.
 Lemma fix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ mfix idx args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps (tFix mfix idx) args) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tFix mfix idx) args)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -668,7 +668,7 @@ Qed.
 Lemma fix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih (Σ := Σ) (declarations := declarations) bound k) Γ Δ mfix idx args Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tFix mfix idx) args) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps (tFix mfix idx) args) -> C.whnf Σ Γ Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps (tFix mfix idx) args)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -715,7 +715,7 @@ Qed.
 
 Lemma cofix_heads_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
-  typing Σ Γ (tCoFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+  Σ ⨾ Γ ⊢ tCoFix mfix idx : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCoFix mfix idx)) (trans Y)) (Some answer) /\
@@ -751,7 +751,7 @@ Qed.
 
 Lemma cofix_heads_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ (wfExtended : wf_local Σ (Γ ,,, Δ)) mfix idx Y TX TY :
-  typing Σ Γ (tCoFix mfix idx) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ tCoFix mfix idx : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   exists answer,
     exec (Untyped.neutral_step declarations universes (trans_local Γ) (trans (tCoFix mfix idx)) (trans Y)) (Some answer) /\
@@ -771,7 +771,7 @@ Qed.
 Lemma cofix_shape_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ mfix idx args Y extra TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tCoFix mfix idx) args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix mfix idx) args : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   All (spine_certificate (Σ := Σ) (Γ ,,, Δ) bound) (map (map_annot_k (lift #|Δ|) 0) args) ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCoFix mfix idx) args) Y.
@@ -871,7 +871,7 @@ Qed.
 Lemma cofix_shape_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   Γ Δ mfix idx args Y extra TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps (tCoFix mfix idx) args) TX -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix mfix idx) args : TX -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   All (spine_certificate (Σ := Σ) (Γ ,,, Δ) bound) (map (map_annot_k (lift #|Δ|) 0) args) ->
   All (definition_certificate (Γ ,,, Δ) (fix_context (lift_mfix #|Δ| mfix)) bound) (lift_mfix #|Δ| mfix) ->
   neutral_progress (Σ := Σ) (declarations := declarations) Γ Δ extra (mkApps (tCoFix mfix idx) args) Y.

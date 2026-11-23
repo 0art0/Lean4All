@@ -57,11 +57,11 @@ Definition eq_binder_annot_dec {A B} (b : binder_annot A) (b' : binder_annot B) 
 
 (** A sort is typed by its successor wherever the context is well formed. *)
 Lemma sort_of_sort_typing {Γ s} (wfΓ : ∥ wf_local Σ Γ ∥) (ws : wf_sort Σ s) :
-  ∥ typing Σ Γ (tSort s) (tSort (Sort.super s)) ∥.
+  ∥ Σ ⨾ Γ ⊢ tSort s : tSort (Sort.super s) ∥.
 Proof. destruct wfΓ as [w]. exact (sq (type_Sort Σ Γ s w ws)). Qed.
 
 (** The context of a typing, as a proposition. *)
-Lemma typing_context {Γ t A} (h : ∥ typing Σ Γ t A ∥) : ∥ wf_local Σ Γ ∥.
+Lemma typing_context {Γ t A} (h : ∥ Σ ⨾ Γ ⊢ t : A ∥) : ∥ wf_local Σ Γ ∥.
 Proof. destruct h as [h0]. exact (sq (typing_wf_local h0)). Qed.
 
 (** ** Retargeting, which every node's right endpoint needs
@@ -80,9 +80,9 @@ Proof. destruct h as [h0]. exact (sq (typing_wf_local h0)). Qed.
     paid in [Prop]. *)
 
 Definition retarget_sort {Γ A' sA sA'}
-    (hA' : ∥ typing Σ Γ A' (tSort sA') ∥)
+    (hA' : ∥ Σ ⨾ Γ ⊢ A' : tSort sA' ∥)
     (sorts : compare_sort Σ Conv sA sA') (ws : wf_sort Σ sA) :
-    ∥ typing Σ Γ A' (tSort sA) ∥.
+    ∥ Σ ⨾ Γ ⊢ A' : tSort sA ∥.
 Proof.
   destruct wfΣ as [w]. destruct hA' as [h].
   apply sq. eapply typing_sort_move.
@@ -97,9 +97,9 @@ Definition carry_binder {Γ na na' sA sA' A A' t T}
     (annots : eq_binder_annot na na') (sortsA : compare_sort Σ Conv sA sA')
     (hjA : ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥)
     (hjA' : ∥ lift_typing typing Σ Γ (j_vass_s na' A' sA') ∥)
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥)
-    (ht : ∥ typing Σ (Γ ,, vass na' sA' A') t T ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) t T ∥.
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥)
+    (ht : ∥ Σ ⨾ Γ ,, vass na' sA' A' ⊢ t : T ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ t : T ∥.
 Proof.
   destruct wfΣ as [w]. destruct hjA as [hj]. destruct hjA' as [hj'].
   destruct domains as [cA]. destruct ht as [h].
@@ -113,7 +113,7 @@ Qed.
     computation. *)
 
 Definition app_binder {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
     ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -121,32 +121,32 @@ Proof.
 Qed.
 
 Definition app_domain {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
-    ∥ typing Σ Γ A (tSort sA) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ A : tSort sA ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (conv_boundary_vass_typ (inversion_tApp (wfΣ := w) h).1)).
 Qed.
 
 Definition app_codomain {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (inversion_tApp (wfΣ := w) h).2.1).
 Qed.
 
 Definition app_head {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
-    ∥ typing Σ Γ f (tProd na sA sB A B) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ f : tProd na sA sB A B ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (inversion_tApp (wfΣ := w) h).2.2.1).
 Qed.
 
 Definition app_argument {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
-    ∥ typing Σ Γ a A ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ a : A ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (inversion_tApp (wfΣ := w) h).2.2.2).
@@ -156,19 +156,19 @@ Qed.
     by the right node's OWN derivation, at a sort the comparison only says is
     equal to the left's; the codomain lives under the RIGHT binder. *)
 Definition app_right_domain {Γ na' sA' sB' A' B' f' a' T sA}
-    (hu : ∥ typing Σ Γ (tApp na' sA' sB' A' B' f' a') T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f' a' : T ∥)
     (sorts : compare_sort Σ Conv sA sA') (ws : wf_sort Σ sA) :
-    ∥ typing Σ Γ A' (tSort sA) ∥ :=
+    ∥ Σ ⨾ Γ ⊢ A' : tSort sA ∥ :=
   retarget_sort (app_domain hu) sorts ws.
 
 Definition app_right_codomain {Γ na na' sA sA' sB sB' A A' B' f' a' T}
-    (hu : ∥ typing Σ Γ (tApp na' sA' sB' A' B' f' a') T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f' a' : T ∥)
     (hjA : ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA')
     (sortsB : compare_sort Σ Conv sB sB') (wsB : wf_sort Σ sB)
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) B' (tSort sB) ∥ :=
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B' : tSort sB ∥ :=
   retarget_sort
     (carry_binder annots sortsA hjA (app_binder hu) domains (app_codomain hu))
     sortsB wsB.
@@ -177,15 +177,15 @@ Definition app_right_codomain {Γ na na' sA sA' sB sB' A A' B' f' a' T}
     is the product congruence, which the domains' and codomains' conversions
     supply. *)
 Definition app_right_head {Γ na na' sA sA' sB sB' A A' B B' f' a' T}
-    (hu : ∥ typing Σ Γ (tApp na' sA' sB' A' B' f' a') T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f' a' : T ∥)
     (hjA : ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥)
-    (hB : ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥)
+    (hB : ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA') (wsA' : wf_sort Σ sA')
     (sortsB : compare_sort Σ Conv sB sB') (wsB' : wf_sort Σ sB')
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥)
-    (codomains : ∥ convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ∥) :
-    ∥ typing Σ Γ f' (tProd na sA sB A B) ∥.
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥)
+    (codomains : ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ∥) :
+    ∥ Σ ⨾ Γ ⊢ f' : tProd na sA sB A B ∥.
 Proof.
   destruct wfΣ as [w]. destruct hu as [h]. destruct hjA as [hj]. destruct hB as [hB0].
   destruct domains as [cA]. destruct codomains as [cB].
@@ -203,10 +203,10 @@ Qed.
 (** The right argument is typed at the right domain, and the domains' own
     conversion moves it to the left one. *)
 Definition app_right_argument {Γ na' sA' sB' A A' B' f' a' T sA}
-    (hu : ∥ typing Σ Γ (tApp na' sA' sB' A' B' f' a') T ∥)
-    (hA : ∥ typing Σ Γ A (tSort sA) ∥)
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥) :
-    ∥ typing Σ Γ a' A ∥.
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sA' sB' A' B' f' a' : T ∥)
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort sA ∥)
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥) :
+    ∥ Σ ⨾ Γ ⊢ a' : A ∥.
 Proof.
   destruct wfΣ as [w]. destruct hu as [h]. destruct hA as [hA0].
   destruct domains as [cA].
@@ -220,8 +220,8 @@ Qed.
 (** The left product, sorted, which is the type the two heads are compared
     at. *)
 Definition app_product_sorting {Γ na sA sB A B f a T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥) :
-    ∥ typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB)) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort (Sort.sort_of_product sA sB) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   pose proof (inv := inversion_tApp (wfΣ := w) h).
@@ -232,16 +232,16 @@ Qed.
     [B{0 := a}]; [conv_retarget] reads it at the type the caller asked about,
     which is a type of the same left endpoint. *)
 Definition app_conversion {Γ na na' sA sA' sB sB' A A' B B' f f' a a' T}
-    (ht : ∥ typing Σ Γ (tApp na sA sB A B f a) T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA') (wsA' : wf_sort Σ sA')
     (sortsB : compare_sort Σ Conv sB sB') (wsB' : wf_sort Σ sB')
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥)
-    (codomains : ∥ convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ∥)
-    (heads : ∥ convSpec0 typing Σ Γ  f f' (tProd na sA sB A B) ∥)
-    (arguments : ∥ convSpec0 typing Σ Γ  a a' A ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') T ∥.
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥)
+    (codomains : ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ∥)
+    (heads : ∥ Σ ⨾ Γ ⊢ f ≡ f' : tProd na sA sB A B ∥)
+    (arguments : ∥ Σ ⨾ Γ ⊢ a ≡ a' : A ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tApp na sA sB A B f a ≡ tApp na' sA' sB' A' B' f' a' : T ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   destruct domains as [cA]. destruct codomains as [cB].
@@ -260,7 +260,7 @@ Qed.
     where the recursive calls need them. *)
 
 Definition prod_binder {Γ na sA sB A B T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥) :
     ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -268,35 +268,35 @@ Proof.
 Qed.
 
 Definition prod_domain {Γ na sA sB A B T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥) :
-    ∥ typing Σ Γ A (tSort sA) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ A : tSort sA ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (conv_boundary_vass_typ (inversion_tProd h).1)).
 Qed.
 
 Definition prod_codomain {Γ na sA sB A B T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   exact (sq (inversion_tProd h).2).
 Qed.
 
 Definition prod_right_domain {Γ na' sA' sB' A' B' T sA}
-    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T ∥)
     (sorts : compare_sort Σ Conv sA sA') (ws : wf_sort Σ sA) :
-    ∥ typing Σ Γ A' (tSort sA) ∥ :=
+    ∥ Σ ⨾ Γ ⊢ A' : tSort sA ∥ :=
   retarget_sort (prod_domain hu) sorts ws.
 
 Definition prod_right_codomain {Γ na na' sA sA' sB sB' A A' B' T}
-    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T ∥)
     (hjA : ∥ lift_typing typing Σ Γ (j_vass_s na A sA) ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA')
     (sortsB : compare_sort Σ Conv sB sB') (wsB : wf_sort Σ sB)
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) B' (tSort sB) ∥ :=
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B' : tSort sB ∥ :=
   retarget_sort
     (carry_binder annots sortsA hjA (prod_binder hu) domains (prod_codomain hu))
     sortsB wsB.
@@ -304,14 +304,14 @@ Definition prod_right_codomain {Γ na na' sA sA' sB sB' A A' B' T}
 (** The certificate, read at the type the caller asked about: the rule's own
     conclusion is at the product's computed sort. *)
 Definition prod_conversion {Γ na na' sA sA' sB sB' A A' B B' T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA') (wsA' : wf_sort Σ sA')
     (sortsB : compare_sort Σ Conv sB sB') (wsB' : wf_sort Σ sB')
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥)
-    (codomains : ∥ convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥.
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥)
+    (codomains : ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : T ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   destruct domains as [cA]. destruct codomains as [cB].
@@ -326,10 +326,10 @@ Qed.
     codomains are only related by a [Chain] (conversion up to lift insertion),
     as in [dtca_Prod] ([conv_up_dom]). *)
 Definition prod_components_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
-    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : T ∥) :
     (∥ PCUICConversionChain.Chain Σ Γ A A' ∥) *
     (∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sA A) B B' ∥).
 Proof.
@@ -369,10 +369,10 @@ Definition proj_iota_reduct {Γ p inst pars s ind inst' args arg T}
     (hind : ind = p.(proj_ind))
     (hnth : nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg)
     (hinst : normal_form_eqb Σ (normal_instance inst) (normal_instance inst') = true)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s (tConstruct ind 0 inst' args)) T ∥) :
-    ∥ typing Σ Γ arg T
-      × convSpec0 typing Σ Γ
-          (tProj p inst pars s (tConstruct ind 0 inst' args)) arg T ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s (tConstruct ind 0 inst' args) : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ arg : T
+      × Σ ⨾ Γ ⊢
+          tProj p inst pars s (tConstruct ind 0 inst' args) ≡ arg : T ∥.
 Proof.
   subst ind.
   destruct wfΣ as [w]. destruct hInj as [inj]. destruct hHeads as [quot]. destruct hNorm as [norm].
@@ -390,7 +390,7 @@ Qed.
     it. Everything the walk needs comes off each side's own typing. *)
 Definition ind_node_data {Γ ind inst args md id T}
     (hd : declared_inductive Σ ind md id)
-    (ht : ∥ typing Σ Γ (tInd ind inst args) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tInd ind inst args : T ∥) :
     ∥ consistent_instance_ext Σ md.(ind_universes) inst
       × ctx_inst (typing Σ) Γ args (List.rev (ind_telescope md id inst)) ∥.
 Proof.
@@ -417,13 +417,13 @@ Proof. subst inst'. reflexivity. Qed.
 Definition ind_conversion {Γ ind ind' inst inst' args args' md id T}
     (family : ind' = ind)
     (hd : declared_inductive Σ ind md id)
-    (ht : ∥ typing Σ Γ (tInd ind inst args) T ∥)
-    (hu : ∥ typing Σ Γ (tInd ind' inst' args') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tInd ind inst args : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tInd ind' inst' args' : T ∥)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
-    (walk : ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A)
+    (walk : ∥ conv_ctx_inst (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A)
         Γ args args' (List.rev (ind_telescope md id inst)) ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tInd ind inst args) (tInd ind' inst' args') T ∥.
+    ∥ Σ ⨾ Γ ⊢
+        tInd ind inst args ≡ tInd ind' inst' args' : T ∥.
 Proof.
   subst ind'.
   destruct (ind_node_data hd ht) as [[cu _]].
@@ -440,8 +440,8 @@ Qed.
 Definition ind_right_arguments {Γ ind ind' inst inst' args args' md id T T'}
     (family : ind' = ind) (hd : declared_inductive Σ ind md id)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
-    (ht : ∥ typing Σ Γ (tInd ind inst args) T ∥)
-    (hu : ∥ typing Σ Γ (tInd ind' inst' args') T' ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tInd ind inst args : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tInd ind' inst' args' : T' ∥) :
     ∥ ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope md id inst)) ∥.
 Proof.
   subst ind'. destruct (ind_node_data hd ht) as [[cu _]].
@@ -471,8 +471,8 @@ Qed.
     [conv_subslet2_ass] takes. *)
 Definition prefix_left_sorting {Γ Δ s s' T sd}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (hT : ∥ typing Σ (Γ ,,, Δ) T (tSort sd) ∥) :
-    ∥ typing Σ Γ (subst0 s T) (tSort sd) ∥.
+    (hT : ∥ Σ ⨾ Γ ,,, Δ ⊢ T : tSort sd ∥) :
+    ∥ Σ ⨾ Γ ⊢ subst0 s T : tSort sd ∥.
 Proof.
   destruct wfΣ as [w]. destruct hsub as [hs]. destruct hT as [h].
   pose proof (hl := substitution_prop (wfΣ := w) (Γ := Γ) (Δ := [])
@@ -485,8 +485,8 @@ Qed.
     comparisons relate. *)
 Definition prefix_head_conversion {Γ Δ s s' T sd}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (hT : ∥ typing Σ (Γ ,,, Δ) T (tSort sd) ∥) :
-    ∥ convSpec0 typing Σ Γ  (subst0 s T) (subst0 s' T) (tSort sd) ∥.
+    (hT : ∥ Σ ⨾ Γ ,,, Δ ⊢ T : tSort sd ∥) :
+    ∥ Σ ⨾ Γ ⊢ subst0 s T ≡ subst0 s' T : tSort sd ∥.
 Proof.
   destruct wfΣ as [w]. destruct hsub as [hs]. destruct hT as [h].
   pose proof (wfΓ := (All_local_env_app_inv (typing_wf_local h)).1).
@@ -497,9 +497,9 @@ Qed.
 
 Definition prefix_right_head {Γ Δ s s' T sd a'}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (hT : ∥ typing Σ (Γ ,,, Δ) T (tSort sd) ∥)
-    (h : ∥ typing Σ Γ a' (subst0 s' T) ∥) :
-    ∥ typing Σ Γ a' (subst0 s T) ∥.
+    (hT : ∥ Σ ⨾ Γ ,,, Δ ⊢ T : tSort sd ∥)
+    (h : ∥ Σ ⨾ Γ ⊢ a' : subst0 s' T ∥) :
+    ∥ Σ ⨾ Γ ⊢ a' : subst0 s T ∥.
 Proof.
   destruct (prefix_left_sorting hsub hT) as [hleft].
   destruct (prefix_head_conversion hsub hT) as [hc].
@@ -513,9 +513,9 @@ Qed.
     is what [case_predicate_conv_subslet] and the universe instance transports
     consume. *)
 Definition prefix_typed_step {Γ s T a a'}
-    (ha : ∥ typing Σ Γ a (subst0 s T) ∥)
-    (ha' : ∥ typing Σ Γ a' (subst0 s T) ∥)
-    (conv : ∥ convSpec0 typing Σ Γ  a a' (subst0 s T) ∥) :
+    (ha : ∥ Σ ⨾ Γ ⊢ a : subst0 s T ∥)
+    (ha' : ∥ Σ ⨾ Γ ⊢ a' : subst0 s T ∥)
+    (conv : ∥ Σ ⨾ Γ ⊢ a ≡ a' : subst0 s T ∥) :
     ∥ typed_conv (Σ := Σ) Γ a a' (subst0 s T) ∥.
 Proof.
   destruct ha as [h]. destruct ha' as [h']. destruct conv as [c].
@@ -524,9 +524,9 @@ Qed.
 
 Definition prefix_extend {Γ Δ s s' T sd a a'} {na : aname}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (ha : ∥ typing Σ Γ a (subst0 s T) ∥)
-    (ha' : ∥ typing Σ Γ a' (subst0 s' T) ∥)
-    (conv : ∥ convSpec0 typing Σ Γ  a a' (subst0 s T) ∥) :
+    (ha : ∥ Σ ⨾ Γ ⊢ a : subst0 s T ∥)
+    (ha' : ∥ Σ ⨾ Γ ⊢ a' : subst0 s' T ∥)
+    (conv : ∥ Σ ⨾ Γ ⊢ a ≡ a' : subst0 s T ∥) :
     ∥ conv_subslet2 (Σ := Σ) Γ (a :: s) (a' :: s')
         (Δ ,, vass na sd T) (Δ ,, vass na sd T) ∥.
 Proof.
@@ -541,7 +541,7 @@ Qed.
     regroups [Γ ,,, Δ ,,, rev (d :: tel)] as [Γ ,,, (Δ ,, d) ,,, rev tel]. *)
 Definition prefix_head_sorted {Γ Δ tel} {na : aname} {sd T}
     (h : ∥ wf_local Σ (Γ ,,, Δ ,,, List.rev (vass na sd T :: tel)) ∥) :
-    ∥ typing Σ (Γ ,,, Δ) T (tSort sd) ∥.
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ T : tSort sd ∥.
 Proof.
   destruct h as [hw]. cbn in hw.
   rw /app_context -app_assoc in hw.
@@ -560,7 +560,7 @@ Qed.
 
 Definition prefix_head_let {Γ Δ tel} {na : aname} {sd body T}
     (h : ∥ wf_local Σ (Γ ,,, Δ ,,, List.rev (vdef na sd body T :: tel)) ∥) :
-    ∥ typing Σ (Γ ,,, Δ) body T ∥.
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ body : T ∥.
 Proof.
   destruct h as [hw]. cbn in hw.
   rw /app_context -app_assoc in hw.
@@ -574,11 +574,11 @@ Qed.
     assumption case uses, applied to the body rather than to an argument. *)
 Definition prefix_let_sides {Γ Δ s s' body T}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (hbody : ∥ typing Σ (Γ ,,, Δ) body T ∥) :
-    ∥ typing Σ Γ (subst0 s body) (subst0 s T)
-      × typing Σ Γ (subst0 s' body) (subst0 s' T)
-      × convSpec0 typing Σ Γ  (subst0 s body) (subst0 s' body)
-          (subst0 s T) ∥.
+    (hbody : ∥ Σ ⨾ Γ ,,, Δ ⊢ body : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ subst0 s body : subst0 s T
+      × Σ ⨾ Γ ⊢ subst0 s' body : subst0 s' T
+      × Σ ⨾ Γ ⊢ subst0 s body ≡ subst0 s' body :
+          subst0 s T ∥.
 Proof.
   destruct wfΣ as [w]. destruct hsub as [hs]. destruct hbody as [h].
   pose proof (wfΓ := (All_local_env_app_inv (typing_wf_local h)).1).
@@ -593,7 +593,7 @@ Qed.
 
 Definition prefix_extend_def {Γ Δ s s' body T sd} {na : aname}
     (hsub : ∥ conv_subslet2 (Σ := Σ) Γ s s' Δ Δ ∥)
-    (hbody : ∥ typing Σ (Γ ,,, Δ) body T ∥) :
+    (hbody : ∥ Σ ⨾ Γ ,,, Δ ⊢ body : T ∥) :
     ∥ conv_subslet2 (Σ := Σ) Γ (subst0 s body :: s) (subst0 s' body :: s')
         (Δ ,, vdef na sd body T) (Δ ,, vdef na sd body T) ∥.
 Proof.
@@ -710,20 +710,20 @@ Proof. destruct h as [h]. depelim h. now apply sq. Qed.
     lifting does not touch a sort. *)
 Definition def_type_typing {Γ d}
     (h : ∥ on_def_type (lift_typing1 (typing Σ)) Γ d ∥) :
-    ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥.
+    ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥.
 Proof.
   destruct h as [[_ (s0 & hA & [[e _]])]]. cbn in e. subst s0. exact (sq hA).
 Qed.
 
 Definition def_body_typing {Γ Δ d}
     (h : ∥ on_def_body (lift_typing1 (typing Σ)) Δ Γ d ∥) :
-    ∥ typing Σ (Γ ,,, Δ) d.(dbody) (lift0 #|Δ| d.(dtype)) ∥.
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ d.(dbody) : (lift0 #|Δ| d.(dtype)) ∥.
 Proof. destruct h as [[hb _]]. exact (sq hb). Qed.
 
 Definition def_lifted_sorting {Γ Δ d}
-    (hbody : ∥ typing Σ (Γ ,,, Δ) d.(dbody) (lift0 #|Δ| d.(dtype)) ∥)
-    (htype : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥) :
-    ∥ typing Σ (Γ ,,, Δ) (lift0 #|Δ| d.(dtype)) (tSort d.(dsort)) ∥.
+    (hbody : ∥ Σ ⨾ Γ ,,, Δ ⊢ d.(dbody) : (lift0 #|Δ| d.(dtype)) ∥)
+    (htype : ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥) :
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ (lift0 #|Δ| d.(dtype)) : tSort d.(dsort) ∥.
 Proof.
   destruct wfΣ as [w]. destruct hbody as [hb]. destruct htype as [h].
   pose proof (hl := weakening_typing (wfΣ := w) (Γ := Γ) (Γ' := [])
@@ -745,8 +745,8 @@ Qed.
     so nothing names the sort a recursive call on the two result types, or on
     the two bodies, would be made at. *)
 Definition letin_node_data {Γ na sB b B t T U}
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B t T) U ∥) :
-    ∥ (typing Σ Γ b B) × (typing Σ Γ B (tSort sB)) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ∥) :
+    ∥ (Σ ⨾ Γ ⊢ b : B) × (Σ ⨾ Γ ⊢ B : tSort sB) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   destruct (inversion_tLetIn h) as (sT & hj & hT & htt).
@@ -754,16 +754,16 @@ Proof.
 Qed.
 
 Definition letin_definition_typing {Γ na sB b B t T U}
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B t T) U ∥) :
-    ∥ typing Σ Γ b B ∥ := map_squash fst (letin_node_data ht).
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ∥) :
+    ∥ Σ ⨾ Γ ⊢ b : B ∥ := map_squash fst (letin_node_data ht).
 
 Definition letin_type_typing {Γ na sB b B t T U}
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B t T) U ∥) :
-    ∥ typing Σ Γ B (tSort sB) ∥ := map_squash snd (letin_node_data ht).
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ∥) :
+    ∥ Σ ⨾ Γ ⊢ B : tSort sB ∥ := map_squash snd (letin_node_data ht).
 
 Definition letin_type_sorting {Γ na sB b B t T U}
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B t T) U ∥) :
-    ∥ typing Σ Γ (tSort sB) (tSort (Sort.super sB)) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ∥) :
+    ∥ Σ ⨾ Γ ⊢ tSort sB : tSort (Sort.super sB) ∥.
 Proof.
   destruct wfΣ as [w]. destruct (letin_type_typing ht) as [h]. apply sq.
   apply type_Sort; [exact (typing_wf_local h)|exact (typing_wf_sort w h)].
@@ -773,16 +773,16 @@ Qed.
     its definition, read at the LEFT node's type. *)
 Definition letin_right_type_typing {Γ na' sB sB' b' B' t' T' U}
     (esort : sB' = sB)
-    (hu : ∥ typing Σ Γ (tLetIn na' sB' b' B' t' T') U ∥) :
-    ∥ typing Σ Γ B' (tSort sB) ∥.
+    (hu : ∥ Σ ⨾ Γ ⊢ tLetIn na' sB' b' B' t' T' : U ∥) :
+    ∥ Σ ⨾ Γ ⊢ B' : tSort sB ∥.
 Proof. rw -esort. exact (letin_type_typing hu). Qed.
 
 Definition letin_right_definition_moved {Γ na na' sB sB' b b' B B' t t' T T' U U'}
     (esort : sB' = sB)
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B t T) U ∥)
-    (hu : ∥ typing Σ Γ (tLetIn na' sB' b' B' t' T') U' ∥)
-    (types : ∥ convSpec0 typing Σ Γ  B B' (tSort sB) ∥) :
-    ∥ typing Σ Γ b' B ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B t T : U ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tLetIn na' sB' b' B' t' T' : U' ∥)
+    (types : ∥ Σ ⨾ Γ ⊢ B ≡ B' : tSort sB ∥) :
+    ∥ Σ ⨾ Γ ⊢ b' : B ∥.
 Proof.
   destruct wfΣ as [w].
   destruct (letin_definition_typing hu) as [hb'].
@@ -795,12 +795,12 @@ Qed.
 Definition letin_conversion {Γ na na' sB sB' b b' B B' x x' T T' U}
     (ename : eq_binder_annot na na') (esort : sB' = sB)
     (ebody : x' = x) (ecodom : T' = T)
-    (ht : ∥ typing Σ Γ (tLetIn na sB b B x T) U ∥)
-    (hu : ∥ typing Σ Γ (tLetIn na' sB' b' B' x' T') U ∥)
-    (defs : ∥ convSpec0 typing Σ Γ  b b' B ∥)
-    (types : ∥ convSpec0 typing Σ Γ  B B' (tSort sB) ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tLetIn na sB b B x T) (tLetIn na' sB' b' B' x' T') U ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tLetIn na sB b B x T : U ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tLetIn na' sB' b' B' x' T' : U ∥)
+    (defs : ∥ Σ ⨾ Γ ⊢ b ≡ b' : B ∥)
+    (types : ∥ Σ ⨾ Γ ⊢ B ≡ B' : tSort sB ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tLetIn na sB b B x T ≡ tLetIn na' sB' b' B' x' T' : U ∥.
 Proof.
   destruct wfΣ as [w]. subst x' T'.
   destruct (letin_right_type_typing esort hu) as [hB'].
@@ -838,11 +838,11 @@ Definition definition_metadata (d d' : def Sort.t term) : Type :=
 (** A definition's type comparison determines its binder's context relation. *)
 Definition def_type_relation {Γ d d'}
     (e : ∥ definition_metadata d d' ∥)
-    (types : ∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype)
-        (tSort d.(dsort)) ∥)
-    (htype' : ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥) :
-    ∥ (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-      × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
+    (types : ∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) :
+        tSort d.(dsort) ∥)
+    (htype' : ∥ Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort) ∥) :
+    ∥ (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+      × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
       × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort) ∥.
 Proof.
@@ -856,8 +856,8 @@ Lemma recursive_contexts_conv_gen (w : wf Σ) Γ :
   conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ->
   wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
   All2 (fun d d' =>
-    (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-    × (Σ ;;; Γ |- d'.(dtype) : tSort d.(dsort))
+    (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+    × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
     × eq_binder_annot d.(dname) d'.(dname)
     × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ->
   conv_ctx Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
@@ -890,8 +890,8 @@ Qed.
 Definition recursive_contexts_conv {Γ mfix mfix'}
     (hwL : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
     (relation : ∥ All2 (fun d d' =>
-        (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-        × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
+        (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+        × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
         × eq_binder_annot d.(dname) d'.(dname)
         × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ∥) :
     ∥ conv_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥.
@@ -907,8 +907,8 @@ Qed.
 Definition fix_contexts_conv {Γ mfix mfix'}
     (hwL : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
     (relation : ∥ All2 (fun d d' =>
-        (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-        × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
+        (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+        × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
         × eq_binder_annot d.(dname) d'.(dname)
         × compare_sort Σ Conv d.(dsort) d'.(dsort)) mfix mfix' ∥) :
     ∥ conv_ctx Σ (Γ ,,, fix_context mfix) (Γ ,,, fix_context mfix') ∥.
@@ -926,14 +926,14 @@ Definition def_body_moved {Γ mfix mfix' d d'}
       (Γ ,,, fix_context mfix') ∥)
     (hwL : ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥)
     (elen : #|fix_context mfix'| = #|fix_context mfix|)
-    (htypeL : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥)
-    (hbodyL : ∥ typing Σ (Γ ,,, fix_context mfix) d.(dbody)
+    (htypeL : ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥)
+    (hbodyL : ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) :
         (lift0 #|fix_context mfix| d.(dtype)) ∥)
-    (types : ∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype)
-        (tSort d.(dsort)) ∥)
-    (hbody' : ∥ typing Σ (Γ ,,, fix_context mfix') d'.(dbody)
+    (types : ∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) :
+        tSort d.(dsort) ∥)
+    (hbody' : ∥ Σ ⨾ Γ ,,, fix_context mfix' ⊢ d'.(dbody) :
         (lift0 #|fix_context mfix'| d'.(dtype)) ∥) :
-    ∥ typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d'.(dbody) :
         (lift0 #|fix_context mfix| d.(dtype)) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ccfix as [cc].
@@ -957,12 +957,12 @@ Qed.
 (** A definition's comparison, with the TYPE compared rather than equal. *)
 Definition def_comparison_types {Γ Δ d d'}
     (e : ∥ definition_metadata d d' ∥)
-    (types : ∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype)
-        (tSort d.(dsort)) ∥)
-    (bodies : ∥ convSpec0 typing Σ (Γ ,,, Δ)
-        d.(dbody) d'.(dbody) (lift0 #|Δ| d.(dtype)) ∥) :
-    ∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort))
-      × convSpec0 typing Σ (Γ ,,, Δ)  d.(dbody) d'.(dbody)
+    (types : ∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) :
+        tSort d.(dsort) ∥)
+    (bodies : ∥ Σ ⨾ Γ ,,, Δ ⊢
+        d.(dbody) ≡ d'.(dbody) : (lift0 #|Δ| d.(dtype)) ∥) :
+    ∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort)
+      × Σ ⨾ Γ ,,, Δ ⊢ d.(dbody) ≡ d'.(dbody) :
           (lift0 #|Δ| d.(dtype))
       × Box (d.(rarg) = d'.(rarg))
       × Box (eq_binder_annot d.(dname) d'.(dname))
@@ -977,9 +977,9 @@ Qed.
     and the sort's own typing, which the recursive call on the two types
     takes. *)
 Definition def_type_moved {Γ d d'} (e : ∥ definition_metadata d d' ∥)
-    (htype : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥)
-    (htype' : ∥ typing Σ Γ d'.(dtype) (tSort d'.(dsort)) ∥) :
-    ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥.
+    (htype : ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥)
+    (htype' : ∥ Σ ⨾ Γ ⊢ d'.(dtype) : tSort d'.(dsort) ∥) :
+    ∥ Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort) ∥.
 Proof.
   destruct e as [[rarg [annots sorts]]].
   destruct wfΣ as [w], htype as [h], htype' as [h'].
@@ -989,8 +989,8 @@ Proof.
 Qed.
 
 Definition def_sort_typing {Γ d}
-    (htype : ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥) :
-    ∥ typing Σ Γ (tSort d.(dsort)) (tSort (Sort.super d.(dsort))) ∥.
+    (htype : ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥) :
+    ∥ Σ ⨾ Γ ⊢ tSort d.(dsort) : tSort (Sort.super d.(dsort)) ∥.
 Proof.
   destruct wfΣ as [w]. destruct htype as [h]. apply sq.
   apply type_Sort; [exact (typing_wf_local h)|exact (typing_wf_sort w h)].
@@ -1006,7 +1006,7 @@ Qed.
 
 (** The block's own context, well formed, and the two blocks' lengths. *)
 Definition fix_block_context_wf {Γ mfix idx T}
-    (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tFix mfix idx : T ∥) :
     ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -1016,7 +1016,7 @@ Proof.
 Qed.
 
 Definition cofix_block_context_wf {Γ mfix idx T}
-    (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx : T ∥) :
     ∥ wf_local Σ (Γ ,,, fix_context mfix) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -1031,11 +1031,11 @@ Qed.
     type, which [conv_retarget] reads where the caller wants it. *)
 Definition fix_conversion {Γ mfix mfix' idx idx' T}
     (eidx : idx' = idx)
-    (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tFix mfix' idx') T ∥)
-    (defs : ∥ conv_mfixpoint (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+    (ht : ∥ Σ ⨾ Γ ⊢ tFix mfix idx : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tFix mfix' idx' : T ∥)
+    (defs : ∥ conv_mfixpoint (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
         (compare_sort Σ Conv) Γ mfix mfix' ∥) :
-    ∥ convSpec0 typing Σ Γ  (tFix mfix idx) (tFix mfix' idx') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tFix mfix idx ≡ tFix mfix' idx' : T ∥.
 Proof.
   subst idx'.
   destruct wfΣ as [w]. destruct ht as [h]. destruct hu as [h'].
@@ -1052,11 +1052,11 @@ Qed.
 
 Definition cofix_conversion {Γ mfix mfix' idx idx' T}
     (eidx : idx' = idx)
-    (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tCoFix mfix' idx') T ∥)
-    (defs : ∥ conv_mfixpoint (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCoFix mfix' idx' : T ∥)
+    (defs : ∥ conv_mfixpoint (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
         (compare_sort Σ Conv) Γ mfix mfix' ∥) :
-    ∥ convSpec0 typing Σ Γ  (tCoFix mfix idx) (tCoFix mfix' idx') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx ≡ tCoFix mfix' idx' : T ∥.
 Proof.
   subst idx'.
   destruct wfΣ as [w]. destruct ht as [h]. destruct hu as [h'].
@@ -1075,7 +1075,7 @@ Qed.
     them: the left block's types and bodies, and the right block's bodies read
     in the LEFT block's context, which the shapes make the same. *)
 Definition fix_block_data {Γ mfix idx T}
-    (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tFix mfix idx : T ∥) :
     ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
       × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥.
 Proof.
@@ -1085,7 +1085,7 @@ Proof.
 Qed.
 
 Definition cofix_block_data {Γ mfix idx T}
-    (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx : T ∥) :
     ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
       × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥.
 Proof.
@@ -1095,13 +1095,13 @@ Proof.
 Qed.
 
 Definition fix_block_data_at {Γ mfix idx idx' T} (eidx : idx' = idx)
-    (hu : ∥ typing Σ Γ (tFix mfix idx') T ∥) :
+    (hu : ∥ Σ ⨾ Γ ⊢ tFix mfix idx' : T ∥) :
     ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
       × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥.
 Proof. subst idx'. exact (fix_block_data hu). Qed.
 
 Definition cofix_block_data_at {Γ mfix idx idx' T} (eidx : idx' = idx)
-    (hu : ∥ typing Σ Γ (tCoFix mfix idx') T ∥) :
+    (hu : ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx' : T ∥) :
     ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix
       × All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥.
 Proof. subst idx'. exact (cofix_block_data hu). Qed.
@@ -1120,7 +1120,7 @@ Proof. destruct h as [h]. depelim h. exact (sq p, sq h). Qed.
     unfolded and normalized. *)
 Definition const_node_data {Γ c inst decl T}
     (hd : declared_constant Σ c decl)
-    (ht : ∥ typing Σ Γ (tConst c inst) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tConst c inst : T ∥) :
     ∥ wf_local Σ Γ × consistent_instance_ext Σ decl.(cst_universes) inst ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -1135,10 +1135,10 @@ Qed.
 Definition const_conversion {Γ c c' inst inst' decl T}
     (family : c' = c)
     (hd : declared_constant Σ c decl)
-    (ht : ∥ typing Σ Γ (tConst c inst) T ∥)
-    (hu : ∥ typing Σ Γ (tConst c' inst') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tConst c inst : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tConst c' inst' : T ∥)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst') :
-    ∥ convSpec0 typing Σ Γ  (tConst c inst) (tConst c' inst') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tConst c inst ≡ tConst c' inst' : T ∥.
 Proof.
   subst c'.
   destruct (const_node_data hd ht) as [[wfΓ cu]].
@@ -1161,16 +1161,16 @@ Qed.
     which is what reads the rule's conclusion where it is needed. *)
 Definition proj_node_data {Γ p inst pars s c md id cd pd T}
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥) :
     ∥ consistent_instance_ext Σ md.(ind_universes) inst
-      × (typing Σ Γ c (tInd p.(proj_ind) inst pars))
+      × (Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) inst pars)
       × (#|pars| = md.(ind_npars))
       × ctx_inst (typing Σ) Γ pars
-          (List.rev (subst_instance inst md.(ind_params)))
-      × (typing Σ Γ (subst0 (c :: List.rev pars) pd.(proj_type)@[inst]) (tSort s))
+          (List.rev md.(ind_params)@[inst])
+      × (Σ ⨾ Γ ⊢ subst0 (c :: List.rev pars) pd.(proj_type)@[inst] : tSort s)
       × compare_sort Σ Conv (subst_instance_sort inst pd.(proj_sort)) s
-      × (forall v, typing Σ Γ v (subst0 (c :: List.rev pars) pd.(proj_type)@[inst]) ->
-          typing Σ Γ v T) ∥.
+      × (forall v, Σ ⨾ Γ ⊢ v : subst0 (c :: List.rev pars) pd.(proj_type)@[inst] ->
+          Σ ⨾ Γ ⊢ v : T) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
   destruct (annotated_projection_inversion h)
@@ -1184,9 +1184,9 @@ Qed.
     block's own sort. *)
 Definition proj_scrutinee_sorting {Γ p inst pars s c md id cd pd T}
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥) :
-    ∥ typing Σ Γ (tInd p.(proj_ind) inst pars)
-        (tSort id.(ind_sort)@[inst]) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ tInd p.(proj_ind) inst pars :
+        tSort id.(ind_sort)@[inst] ∥.
 Proof.
   destruct (proj_node_data hd ht) as [[_ [hc _]]].
   destruct wfΣ as [w].
@@ -1196,17 +1196,17 @@ Qed.
 
 Definition proj_scrutinee {Γ p inst pars s c md id cd pd T}
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥) :
-    ∥ typing Σ Γ c (tInd p.(proj_ind) inst pars) ∥ :=
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) inst pars ∥ :=
   map_squash (fun d => d.2.1) (proj_node_data hd ht).
 
 Definition proj_right_parameters {Γ p p' inst inst' pars pars' s s' c c' md id cd pd T}
     (family : p' = p)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
-    (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥) :
-    ∥ ctx_inst (typing Σ) Γ pars' (List.rev (subst_instance inst md.(ind_params))) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProj p' inst' pars' s' c' : T ∥) :
+    ∥ ctx_inst (typing Σ) Γ pars' (List.rev md.(ind_params)@[inst]) ∥.
 Proof.
   subst p'.
   destruct wfΣ as [w].
@@ -1227,11 +1227,11 @@ Definition proj_right_scrutinee {Γ p p' inst inst' pars pars' s s' c c' md id c
     (family : p' = p)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
-    (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥)
-    (walk : ∥ conv_ctx_inst (fun Ξ a b B => convSpec0 typing Σ Ξ  a b B)
-        Γ pars pars' (List.rev (subst_instance inst md.(ind_params))) ∥) :
-    ∥ typing Σ Γ c' (tInd p.(proj_ind) inst pars) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProj p' inst' pars' s' c' : T ∥)
+    (walk : ∥ conv_ctx_inst (fun Ξ a b B => Σ ⨾ Ξ ⊢ a ≡ b : B)
+        Γ pars pars' (List.rev md.(ind_params)@[inst]) ∥) :
+    ∥ Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) inst pars ∥.
 Proof.
   subst p'.
   destruct (proj_node_data hd ht) as [[cu [hc _]]].
@@ -1254,14 +1254,14 @@ Definition proj_conversion {Γ p p' inst inst' pars pars' s s' c c' md id cd pd 
     (family : p' = p)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥)
-    (hu : ∥ typing Σ Γ (tProj p' inst' pars' s' c') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProj p' inst' pars' s' c' : T ∥)
     (sorts : compare_sort Σ Conv s s') (ws' : wf_sort Σ s')
-    (walk : ∥ conv_ctx_inst (fun Ξ a b B => convSpec0 typing Σ Ξ  a b B)
-        Γ pars pars' (List.rev (subst_instance inst md.(ind_params))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) inst pars) ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tProj p inst pars s c) (tProj p' inst' pars' s' c') T ∥.
+    (walk : ∥ conv_ctx_inst (fun Ξ a b B => Σ ⨾ Ξ ⊢ a ≡ b : B)
+        Γ pars pars' (List.rev md.(ind_params)@[inst]) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' : tInd p.(proj_ind) inst pars ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tProj p inst pars s c ≡ tProj p' inst' pars' s' c' : T ∥.
 Proof.
   subst p'.
   destruct (proj_node_data hd ht) as [[cu [hc [hlen [hip [hsf [hcompat hr]]]]]]].
@@ -1289,12 +1289,12 @@ Qed.
 Definition vdef_body_typing {Γ} {na : aname} {sd body ty}
     (hj : lift_typing typing Σ Γ
       (Judge (Some body) ty (Some sd) (Some na.(binder_relevance)))) :
-    typing Σ Γ body ty := hj.1.
+    Σ ⨾ Γ ⊢ body : ty := hj.1.
 
 Definition vdef_type_typing {Γ} {na : aname} {sd body ty}
     (hj : lift_typing typing Σ Γ
       (Judge (Some body) ty (Some sd) (Some na.(binder_relevance)))) :
-    typing Σ Γ ty (tSort sd).
+    Σ ⨾ Γ ⊢ ty : tSort sd.
 Proof.
   destruct hj as [_ (s0 & hA & [[e _]])]. cbn in e. subst s0. exact hA.
 Qed.
@@ -1302,10 +1302,10 @@ Qed.
 Lemma it_mkLambda_or_LetIn_conv (w : wf Σ) Γ (l : context) :
   forall T s t t',
   wf_local Σ (Γ ,,, l) ->
-  typing Σ (Γ ,,, l) T (tSort s) ->
-  convSpec0 typing Σ (Γ ,,, l)  t t' T ->
-  convSpec0 typing Σ Γ
-    (it_mkLambda_or_LetIn l T s t) (it_mkLambda_or_LetIn l T s t')
+  Σ ⨾ Γ ,,, l ⊢ T : tSort s ->
+  Σ ⨾ Γ ,,, l ⊢ t ≡ t' : T ->
+  Σ ⨾ Γ ⊢
+    it_mkLambda_or_LetIn l T s t ≡ it_mkLambda_or_LetIn l T s t' :
     (it_type_of_lambda_or_LetIn l (T, s)).1.
 Proof.
   induction l as [|d l ih]; intros T s t t' hw hT hc; [exact hc|].
@@ -1418,14 +1418,14 @@ Lemma conv_app_spine_sort (w : wf Σ) {Γ Δ args f f' ps} :
   wf_local Σ (Γ ,,, Δ) ->
   wf_sort Σ ps ->
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  typing Σ Γ f (it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps)) ->
-  typing Σ Γ f' (it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps)) ->
-  convSpec0 typing Σ Γ  f f'
-    (it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps)) ->
-  convSpec0 typing Σ Γ
-    (mkApps f (app_spine Δ (Sort.super ps) (tSort ps) args))
-    (mkApps f' (app_spine Δ (Sort.super ps) (tSort ps) args))
-    (tSort ps).
+  Σ ⨾ Γ ⊢ f : it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps) ->
+  Σ ⨾ Γ ⊢ f' : it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps) ->
+  Σ ⨾ Γ ⊢ f ≡ f' :
+    it_mkProd_or_LetIn Δ (Sort.super ps) (tSort ps) ->
+  Σ ⨾ Γ ⊢
+    mkApps f (app_spine Δ (Sort.super ps) (tSort ps) args) ≡
+    mkApps f' (app_spine Δ (Sort.super ps) (tSort ps) args) :
+    tSort ps.
 Proof.
   intros hwf ws walk hf hf' he.
   pose proof (hss := type_Sort Σ (Γ ,,, Δ) ps hwf ws).
@@ -1443,11 +1443,11 @@ Qed.
     product, so the conversion is retyped. *)
 Lemma it_mkLambda_or_LetIn_conv_prod (w : wf Σ) {Γ} {l : context} {ps t t'}
     (hwf : wf_local Σ (Γ ,,, l)) (ws : wf_sort Σ ps)
-    (hc : convSpec0 typing Σ (Γ ,,, l)  t t' (tSort ps)) :
-  convSpec0 typing Σ Γ
-    (it_mkLambda_or_LetIn l (tSort ps) (Sort.super ps) t)
-    (it_mkLambda_or_LetIn l (tSort ps) (Sort.super ps) t')
-    (it_mkProd_or_LetIn l (Sort.super ps) (tSort ps)).
+    (hc : Σ ⨾ Γ ,,, l ⊢ t ≡ t' : tSort ps) :
+  Σ ⨾ Γ ⊢
+    it_mkLambda_or_LetIn l (tSort ps) (Sort.super ps) t ≡
+    it_mkLambda_or_LetIn l (tSort ps) (Sort.super ps) t' :
+    it_mkProd_or_LetIn l (Sort.super ps) (tSort ps).
 Proof.
   pose proof (hss := type_Sort Σ (Γ ,,, l) ps hwf ws).
   eapply conv_Conv.
@@ -1469,29 +1469,29 @@ Lemma case_branch_type_body_conv (w : wf Σ) {Γ} {ci : case_info}
       (cstr_branch_context ci.(ci_ind) md cd))
     (ws : wf_sort Σ p.(psort))
     (hwfp : wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p))
-    (hL : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      t (tSort p.(psort)))
-    (hR : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      t' (tSort p.(psort)))
-    (hc : convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-       t t' (tSort p.(psort)))
+    (hL : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      t : tSort p.(psort))
+    (hR : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      t' : tSort p.(psort))
+    (hc : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+       t ≡ t' : tSort p.(psort))
     (hwfb : wf_local Σ (Γ ,,,
       case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd))
-    (hsorted : typing Σ (Γ ,,,
-        case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+    (hsorted : Σ ⨾ Γ ,,,
+        case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
         (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) md id p)
-          (tSort p.(psort)) (Sort.super p.(psort)) t) k cd).2
-      (tSort p.(psort))) :
-  convSpec0 typing Σ (Γ ,,,
-      case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+          (tSort p.(psort)) (Sort.super p.(psort)) t) k cd).2 :
+      tSort p.(psort)) :
+  Σ ⨾ Γ ,,,
+      case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd ⊢
     (case_branch_type ci.(ci_ind) md id p br
       (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) md id p)
-        (tSort p.(psort)) (Sort.super p.(psort)) t) k cd).2
+        (tSort p.(psort)) (Sort.super p.(psort)) t) k cd).2 ≡
     (case_branch_type ci.(ci_ind) md id p br
       (it_mkLambda_or_LetIn (case_predicate_context ci.(ci_ind) md id p)
-        (tSort p.(psort)) (Sort.super p.(psort)) t') k cd).2
-    (tSort p.(psort)).
+        (tSort p.(psort)) (Sort.super p.(psort)) t') k cd).2 :
+    tSort p.(psort).
 Proof.
   set (predctx := case_predicate_context ci.(ci_ind) md id p) in *.
   set (brctx := case_branch_context ci.(ci_ind) md p
@@ -1578,27 +1578,27 @@ Lemma case_branch_type_conv (w : wf Σ) {Γ} {ci : case_info} {md id p p' br k c
       (cstr_branch_context ci.(ci_ind) md cd))
     (ws : wf_sort Σ p.(psort))
     (hwfp : wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p))
-    (hL : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
-    (hR : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p'.(preturn) (tSort p.(psort)))
-    (hret : convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-       p.(preturn) p'.(preturn) (tSort p.(psort)))
+    (hL : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort))
+    (hR : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p'.(preturn) : tSort p.(psort))
+    (hret : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+       p.(preturn) ≡ p'.(preturn) : tSort p.(psort))
     (hwfb : wf_local Σ (Γ ,,,
       case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd))
-    (hsorted : typing Σ (Γ ,,,
-        case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)
+    (hsorted : Σ ⨾ Γ ,,,
+        case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-      (tSort p.(psort))) :
-  convSpec0 typing Σ (Γ ,,,
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+      tSort p.(psort)) :
+  Σ ⨾ Γ ,,,
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).1)
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).1 ⊢
     (case_branch_type ci.(ci_ind) md id p br
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 ≡
     (case_branch_type ci.(ci_ind) md id p' br
-      (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-    (tSort p.(psort)).
+      (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+    tSort p.(psort).
 Proof.
   rw case_branch_type_fst
     (case_branch_type_fields (ci := ci) (md := md) (id := id) (br := br)
@@ -1661,24 +1661,24 @@ Lemma case_branch_type_params_conv (w : wf Σ) {Γ} {ci : case_info}
         (forget_types br.(bcontext)) cd
         ,,, case_branch_spine_tel ci.(ci_ind) md id p' cd))
     (* the two returns, and their comparison in the LEFT predicate context *)
-    (hretL : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
-    (hretR : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p')
-      p'.(preturn) (tSort p'.(psort)))
-    (cret : convSpec0 typing Σ
-      (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) p'.(preturn) (tSort p.(psort)))
+    (hretL : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort))
+    (hretR : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p' ⊢
+      p'.(preturn) : tSort p'.(psort))
+    (cret : Σ ⨾
+      Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) ≡ p'.(preturn) : tSort p.(psort))
     (* each branch type's sorting, in its own branch context *)
-    (hsortedL : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd)
+    (hsortedL : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-      (tSort p.(psort)))
-    (hsortedR : typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
-        (forget_types br'.(bcontext)) cd)
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+      tSort p.(psort))
+    (hsortedR : Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p'
+        (forget_types br'.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p' br'
-        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-      (tSort p'.(psort)))
+        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+      tSort p'.(psort))
     (* and the two spines, related *)
     (hsub : forall τL τR,
       make_context_subst (List.rev (case_branch_spine_tel ci.(ci_ind) md id p cd))
@@ -1690,14 +1690,14 @@ Lemma case_branch_type_params_conv (w : wf Σ) {Γ} {ci : case_info}
           (forget_types br.(bcontext)) cd) τL τR
         (case_branch_spine_tel ci.(ci_ind) md id p cd)
         (case_branch_spine_tel ci.(ci_ind) md id p' cd)) :
-  convSpec0 typing Σ
-    (Γ ,,, case_branch_context ci.(ci_ind) md p
-      (forget_types br.(bcontext)) cd)
+  Σ ⨾
+    Γ ,,, case_branch_context ci.(ci_ind) md p
+      (forget_types br.(bcontext)) cd ⊢
     (case_branch_type ci.(ci_ind) md id p br
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 ≡
     (case_branch_type ci.(ci_ind) md id p' br'
-      (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-    (tSort p.(psort)).
+      (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+    tSort p.(psort).
 Proof.
   set (n := #|cd.(cstr_args)|) in *.
   set (predctxL := case_predicate_context ci.(ci_ind) md id p) in *.
@@ -1825,11 +1825,11 @@ Qed.
 Definition ind_node_conv_walk_at (w : wf Σ) {Γ ind u u' args args' md id s s'}
     (hd : declared_inductive Σ ind md id)
     (einst : PCUICEquality.cmp_universe_instance (eq_universe Σ) u u')
-    (hL : typing Σ Γ (tInd ind u args) (tSort s))
-    (hR : typing Σ Γ (tInd ind u' args') (tSort s'))
-    (hconv : convSpec0 typing Σ Γ
-      (tInd ind u args) (tInd ind u' args') (tSort s)) :
-    ∥ conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ
+    (hL : Σ ⨾ Γ ⊢ tInd ind u args : tSort s)
+    (hR : Σ ⨾ Γ ⊢ tInd ind u' args' : tSort s')
+    (hconv : Σ ⨾ Γ ⊢
+      tInd ind u args ≡ tInd ind u' args' : tSort s) :
+    ∥ conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
   destruct hInj as [inj]. destruct hNorm as [norm]. destruct hComparison as [comp].
@@ -1841,10 +1841,10 @@ Definition ind_node_arguments_moved {Γ ind ind' u u' args args' md id A}
     (family : ind' = ind)
     (hd : declared_inductive Σ ind md id)
     (einst : PCUICEquality.cmp_universe_instance (eq_universe Σ) u u')
-    (hL : ∥ typing Σ Γ (tInd ind u args) A ∥)
-    (hR : ∥ typing Σ Γ (tInd ind' u' args') A ∥)
-    (hconv : ∥ convSpec0 typing Σ Γ
-      (tInd ind u args) (tInd ind' u' args') A ∥) :
+    (hL : ∥ Σ ⨾ Γ ⊢ tInd ind u args : A ∥)
+    (hR : ∥ Σ ⨾ Γ ⊢ tInd ind' u' args' : A ∥)
+    (hconv : ∥ Σ ⨾ Γ ⊢
+      tInd ind u args ≡ tInd ind' u' args' : A ∥) :
     ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
         (List.rev (ind_telescope md id u)) ∥.
 Proof.
@@ -1862,11 +1862,11 @@ Qed.
 
 Definition ind_node_conv_walk (w : wf Σ) {Γ ind u args args' md id s s'}
     (hd : declared_inductive Σ ind md id)
-    (hL : typing Σ Γ (tInd ind u args) (tSort s))
-    (hR : typing Σ Γ (tInd ind u args') (tSort s'))
-    (hconv : convSpec0 typing Σ Γ
-      (tInd ind u args) (tInd ind u args') (tSort s)) :
-    ∥ conv_ctx_inst (fun Δ t v A => convSpec0 typing Σ Δ  t v A) Γ
+    (hL : Σ ⨾ Γ ⊢ tInd ind u args : tSort s)
+    (hR : Σ ⨾ Γ ⊢ tInd ind u args' : tSort s')
+    (hconv : Σ ⨾ Γ ⊢
+      tInd ind u args ≡ tInd ind u args' : tSort s) :
+    ∥ conv_ctx_inst (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A) Γ
         args args' (List.rev (ind_telescope md id u)) ∥.
 Proof.
   refine (ind_node_conv_walk_at w hd _ hL hR hconv).
@@ -1970,10 +1970,10 @@ Qed.
 Definition branch_judgement Γ (ci : case_info) md id p ps ptm i cdecl br : Type :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci md cdecl)
   × (wf_local Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-     × (typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-          br.(bbody) (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2
-        × typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-            (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 (tSort ps))).
+     × (Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+          br.(bbody) : (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2
+        × Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+            (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 : tSort ps)).
 
 Definition case_branches_judgements {Γ} {ci : case_info} {md id p ps ptm brs}
     (h : ∥ case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
@@ -2006,10 +2006,10 @@ Proof. destruct h as [[_ [hwf _]]]. exact (sq hwf). Qed.
 
 Definition branch_body_typing {Γ} {ci : case_info} {md id p ps ptm i cdecl br}
     (h : ∥ branch_judgement Γ ci md id p ps ptm i cdecl br ∥) :
-    ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-        br.(bbody) (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥
-    × ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-        (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 (tSort ps) ∥
+    ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+        br.(bbody) : (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥
+    × ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+        (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 : tSort ps ∥
     × ∥ eq_context_upto_names br.(bcontext)
         (cstr_branch_context ci md cdecl) ∥.
 Proof.
@@ -2020,10 +2020,10 @@ Qed.
 (** The right branch's body, read where the left branch's is. *)
 Definition branch_body_moved {Γ} {ci : case_info} {md id p ptm i cdecl br br'}
     (econtext : br'.(bcontext) = br.(bcontext))
-    (h : ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br' ptm i cdecl).1)
-        br'.(bbody) (case_branch_type ci.(ci_ind) md id p br' ptm i cdecl).2 ∥) :
-    ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-        br'.(bbody) (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
+    (h : ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br' ptm i cdecl).1 ⊢
+        br'.(bbody) : (case_branch_type ci.(ci_ind) md id p br' ptm i cdecl).2 ∥) :
+    ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+        br'.(bbody) : (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
 Proof.
   unfold case_branch_type, case_branch_type_gen in *.
   rw econtext in h. exact h.
@@ -2042,35 +2042,35 @@ Definition branch_body_moved_frame {Γ} {ci : case_info}
     (hd : ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥)
     (cache : ∥ eq_context_upto_names p.(pcontext)
       (ind_predicate_context ci.(ci_ind) md id) ∥)
-    (hL : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)) ∥)
-    (hR : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p'.(preturn) (tSort p.(psort)) ∥)
-    (hret : ∥ convSpec0 typing Σ
-      (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (hL : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort) ∥)
+    (hR : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p'.(preturn) : tSort p.(psort) ∥)
+    (hret : ∥ Σ ⨾
+      Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (alpha : ∥ eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cdecl) ∥)
     (hwfb : ∥ wf_local Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
         (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
         i cdecl).1) ∥)
-    (hsorted : ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+    (hsorted : ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-          i cdecl).1)
+          i cdecl).1 ⊢
         (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-          i cdecl).2 (tSort p.(psort)) ∥)
-    (h : ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
+          i cdecl).2 : tSort p.(psort) ∥)
+    (h : ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
           i cdecl).2 ∥) :
-    ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+    ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
           i cdecl).2 ∥.
@@ -2091,13 +2091,13 @@ Qed.
 (** One branch's comparison, from its body's. *)
 Definition branch_comparison {Γ} {ci : case_info} {md id p ptm i cdecl br br'}
     (econtext : br'.(bcontext) = br.(bcontext))
-    (bodies : ∥ convSpec0 typing Σ
-        (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-        br.(bbody) br'.(bbody)
+    (bodies : ∥ Σ ⨾
+        Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+        br.(bbody) ≡ br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥)
     (econtexts : ∥ eq_context_upto_names br.(bcontext)
         (cstr_branch_context ci md cdecl) ∥) :
-    ∥ conv_branch (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p br br'
+    ∥ conv_branch (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p br br'
         (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
 Proof.
   destruct wfΣ as [w]. destruct bodies as [c]. destruct econtexts as [ec].
@@ -2109,15 +2109,15 @@ Qed.
 (** Branch caches may choose different binder names. Their own typing
     certificates identify both caches with the declared constructor context. *)
 Definition branch_comparison_alpha {Γ} {ci : case_info} {md id p ptm i cdecl br br'}
-    (bodies : ∥ convSpec0 typing Σ
-        (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-        br.(bbody) br'.(bbody)
+    (bodies : ∥ Σ ⨾
+        Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+        br.(bbody) ≡ br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥)
     (left_cache : ∥ eq_context_upto_names br.(bcontext)
         (cstr_branch_context ci md cdecl) ∥)
     (right_cache : ∥ eq_context_upto_names br'.(bcontext)
         (cstr_branch_context ci md cdecl) ∥) :
-    ∥ conv_branch (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p br br'
+    ∥ conv_branch (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p br br'
         (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
 Proof.
   destruct bodies as [c], left_cache as [ecL], right_cache as [ecR].
@@ -2132,10 +2132,10 @@ Definition branch_body_conversion_inverse
     {Γ ci md id p ps ptm i cdecl br br' ty}
     (judge : ∥ branch_judgement Γ ci md id p ps ptm i cdecl br ∥)
     (converted : ∥ conv_branch
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p br br' ty ∥) :
-    ∥ convSpec0 typing Σ
-      (Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1)
-      br.(bbody) br'.(bbody)
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p br br' ty ∥) :
+    ∥ Σ ⨾
+      Γ ,,, (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).1 ⊢
+      br.(bbody) ≡ br'.(bbody) :
       (case_branch_type ci.(ci_ind) md id p br ptm i cdecl).2 ∥.
 Proof.
   destruct wfΣ as [w].
@@ -2148,12 +2148,12 @@ Qed.
 
 Definition branch_comparisons_cons_inverse {Γ p br br' brs brs'}
     (converted : ∥ ∑ typs, conv_branches
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B)
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B)
       Γ p (br :: brs) (br' :: brs') typs ∥) :
     (∥ ∑ ty, conv_branch
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p br br' ty ∥) ×
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p br br' ty ∥) ×
     (∥ ∑ typs, conv_branches
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥).
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥).
 Proof.
   destruct converted as [[typs converted]]. depelim converted.
   split; apply sq; eexists; eassumption.
@@ -2179,10 +2179,10 @@ Qed.
     inversion's existentials are never computed. *)
 Definition case_node_data {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ (typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-         p.(preturn) (tSort p.(psort)))
-      × (typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ (Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+         p.(preturn) : tSort p.(psort))
+      × (Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
       × case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort)
           md id p.(pindices) (case_predicate_context ci.(ci_ind) md id p)
       × case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort)
@@ -2209,9 +2209,9 @@ Qed.
     block's own sort, which the checker can compute. *)
 Definition case_scrutinee_sorting {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ typing Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
-        (tSort id.(ind_sort)@[p.(puinst)]) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) :
+        tSort id.(ind_sort)@[p.(puinst)] ∥.
 Proof.
   destruct (case_node_data hd ht) as [[_ [hc _]]].
   destruct wfΣ as [w].
@@ -2227,7 +2227,7 @@ Definition case_branches_refl {Γ ci p ps md id ptm brs}
     (hbr : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
         ptm brs) :
     ∑ typs, conv_branches
-      (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs typs.
+      (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A) Γ p brs brs typs.
 Proof.
   destruct hbr as [wf_brs brsty]. clear wf_brs.
   induction brsty as [|i cdecl br ctors brs' hhead htail ih].
@@ -2244,19 +2244,19 @@ Qed.
 Definition case_conversion {Γ ci p p' c c' brs brs' md id T}
     (eframe : pred_frame p' = pred_frame p)
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : T ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c'
-        (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+        tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (branches : ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥) :
-    ∥ convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') T ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥) :
+    ∥ Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : T ∥.
 Proof.
   destruct (case_node_data hd ht) as [[hret [hc [hside hbr]]]].
   destruct (case_node_data hd hu) as [[hret' [hc' [hside' hbr']]]].
@@ -2303,8 +2303,8 @@ Qed.
     and the certificate read at the right node as the caller wrote it. *)
 Definition case_scrutinee {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥ :=
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥ :=
   map_squash (fun d => d.2.1) (case_node_data hd ht).
 
 (** The parameters and indices of each side, as the walk takes them, and the
@@ -2312,7 +2312,7 @@ Definition case_scrutinee {Γ ci p c brs md id T}
     instance, which the shape makes the left's. *)
 Definition case_parameters {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ ctx_inst (typing Σ) Γ (p.(pparams) ++ p.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥.
 Proof.
@@ -2325,8 +2325,8 @@ Definition case_right_parameters {Γ ci ci'} {p p' : predicate term}
     {c brs c' brs' md id T}
     (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥) :
     ∥ ctx_inst (typing Σ) Γ (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥.
 Proof.
@@ -2349,7 +2349,7 @@ Qed.
 
 Definition case_telescope_wf {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ wf_local Σ (Γ ,,, List.rev
         (List.rev (ind_telescope md id p.(puinst)))) ∥.
 Proof.
@@ -2366,7 +2366,7 @@ Qed.
 Definition case_right_branches {Γ ci ci' p' c' brs' md id T}
     (einfo : ci' = ci)
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥) :
     ∥ All2i (branch_judgement Γ ci md id p' p'.(psort)
         (case_motive (case_predicate_context ci.(ci_ind) md id p') p'))
         0 id.(ind_ctors) brs' ∥.
@@ -2382,12 +2382,12 @@ Qed.
 Definition case_right_scrutinee_moved {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
-    (indices : ∥ conv_ctx_inst (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
+    (indices : ∥ conv_ctx_inst (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B)
         Γ (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
-    ∥ typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
+    ∥ Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥.
 Proof.
   subst ci'.
   destruct (case_node_data hd ht) as [[_ [hc [hside _]]]].
@@ -2410,17 +2410,17 @@ Qed.
     context, which the frame makes the right node's own. *)
 Definition case_return {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) (tSort p.(psort)) ∥ :=
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) : tSort p.(psort) ∥ :=
   map_squash (fun d => d.1) (case_node_data hd ht).
 
 Definition case_right_return {Γ ci ci' p p' c' brs' md id T}
     (einfo : ci' = ci) (eframe : pred_frame p' = pred_frame p)
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
-    ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p'.(preturn) (tSort p.(psort)) ∥.
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥) :
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p'.(preturn) : tSort p.(psort) ∥.
 Proof.
   subst ci'.
   rw -(pred_frame_predicate_context (ci := ci) (md := md) (id := id) eframe)
@@ -2430,9 +2430,9 @@ Qed.
 
 Definition case_return_sorting {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        (tSort p.(psort)) (tSort (Sort.super p.(psort))) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        tSort p.(psort) : tSort (Sort.super p.(psort)) ∥.
 Proof.
   destruct wfΣ as [w]. destruct (case_return hd ht) as [hret]. apply sq.
   apply type_Sort; [exact (typing_wf_local hret)|exact (typing_wf_sort w hret)].
@@ -2440,7 +2440,7 @@ Qed.
 
 Definition case_predicate_cache {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ eq_context_upto_names p.(pcontext)
         (ind_predicate_context ci.(ci_ind) md id) ∥.
 Proof.
@@ -2452,10 +2452,10 @@ Qed.
 Definition case_returns_refl {Γ ci p p' c brs md id T}
     (ereturn : p'.(preturn) = p.(preturn))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥.
 Proof.
   destruct (case_return hd ht) as [hret]. apply sq.
   rw ereturn. exact (conv_Refl typing Σ _  _ _ hret).
@@ -2464,20 +2464,20 @@ Qed.
 Definition case_node_conversion {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci) (eframe : pred_frame p' = pred_frame p)
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c'
-        (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+        tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (branches : ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tCase ci p c brs) (tCase ci' p' c' brs') T ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥.
 Proof.
   subst ci'.
   exact (case_conversion eframe hd ht hu indices scrutinees returns branches).
@@ -2507,7 +2507,7 @@ Qed.
     nothing has to be moved. *)
 Definition case_npars {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ context_assumptions md.(ind_params) = #|p.(pparams)| ∥.
 Proof.
   destruct wfΣ as [w]. destruct (case_node_data hd ht) as [[_ [_ [hside _]]]].
@@ -2519,7 +2519,7 @@ Qed.
 
 Definition case_instance_consistent {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ consistent_instance_ext Σ md.(ind_universes) p.(puinst) ∥.
 Proof.
   destruct (case_node_data hd ht) as [[_ [_ [hside _]]]]. apply sq.
@@ -2529,9 +2529,9 @@ Qed.
 (** The parameters alone, split off the walk the node carries. *)
 Definition case_parameters_only {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ ctx_inst (typing Σ) Γ p.(pparams)
-        (List.rev (subst_instance p.(puinst) md.(ind_params))) ∥.
+        (List.rev md.(ind_params)@[p.(puinst)]) ∥.
 Proof.
   destruct (case_parameters hd ht) as [full]. destruct (case_npars hd ht) as [hnp].
   apply sq.
@@ -2548,8 +2548,8 @@ Qed.
 Definition case_predicate_ctx_conv {Γ ci p p' c c' brs brs' md id T U}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
@@ -2602,7 +2602,7 @@ Qed.
     right one either. *)
 Definition case_predicate_length {Γ ci p c brs md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ #|case_predicate_context ci.(ci_ind) md id p| = S #|id.(ind_indices)| ∥.
 Proof.
   destruct (case_node_data hd ht) as [[_ [_ [hside _]]]]. apply sq.
@@ -2624,8 +2624,8 @@ Definition case_branch_ctx_conv {Γ ci p p' c c' brs brs' md id T U k cd br br'}
       (forget_types br.(bcontext)) cd) ∥)
     (hwfR : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
       (forget_types br'.(bcontext)) cd) ∥)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
@@ -2756,17 +2756,17 @@ Qed.
     for. *)
 Definition branch_conclusion_data (w : wf Σ) {Γ ci p c brs md id T k cd br}
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (alphaL : ∥ eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cd) ∥)
     (hwfL : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
       (forget_types br.(bcontext)) cd) ∥) :
-    ∥ (typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-          (forget_types br.(bcontext)) cd)
-        (tInd ci.(ci_ind) p.(puinst)
+    ∥ (Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+          (forget_types br.(bcontext)) cd ⊢
+        tInd ci.(ci_ind) p.(puinst)
           (map (lift0 #|cd.(cstr_args)|) p.(pparams)
-            ++ branch_indices ci.(ci_ind) md p cd))
-        (tSort id.(ind_sort)@[p.(puinst)]))
+            ++ branch_indices ci.(ci_ind) md p cd) :
+        tSort id.(ind_sort)@[p.(puinst)])
       × ctx_inst (typing Σ) (Γ ,,, case_branch_context ci.(ci_ind) md p
           (forget_types br.(bcontext)) cd)
           (map (lift0 #|cd.(cstr_args)|) p.(pparams)
@@ -2804,7 +2804,7 @@ Qed.
 Definition branch_node_typing (w : wf Σ) {Γ} {ci : case_info}
     {md id p c brs T k cd br}
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (alphaL : ∥ eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cd) ∥)
     (hwfL : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
@@ -2812,15 +2812,15 @@ Definition branch_node_typing (w : wf Σ) {Γ} {ci : case_info}
     (hwfptel : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
       (forget_types br.(bcontext)) cd
       ,,, case_branch_spine_tel ci.(ci_ind) md id p cd) ∥)
-    (hsortedL : ∥ typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd)
+    (hsortedL : ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-      (tSort p.(psort)) ∥) :
-    ∥ typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd) (branch_node ci.(ci_ind) p k cd)
-        (tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
-          ++ branch_indices ci.(ci_ind) md p cd)) ∥.
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+      tSort p.(psort) ∥) :
+    ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢ branch_node ci.(ci_ind) p k cd :
+        tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
+          ++ branch_indices ci.(ci_ind) md p cd) ∥.
 Proof.
   destruct (branch_conclusion_data w hd ht alphaL hwfL) as [[_ walkInd]].
   destruct (case_node_data (proj1 hd) ht) as [[_ [hc [hside _]]]].
@@ -2873,8 +2873,8 @@ Definition branch_node_conv (w : wf Σ) {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T U k cd br}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
@@ -2884,15 +2884,15 @@ Definition branch_node_conv (w : wf Σ) {Γ} {ci : case_info}
       (forget_types br.(bcontext)) cd) ∥)
     (elenb : #|case_branch_context ci.(ci_ind) md p
       (forget_types br.(bcontext)) cd| = #|cd.(cstr_args)|)
-    (nodeL : ∥ typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd) (branch_node ci.(ci_ind) p k cd)
-        (tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
-          ++ branch_indices ci.(ci_ind) md p cd)) ∥) :
-    ∥ convSpec0 typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd)
-        (branch_node ci.(ci_ind) p k cd) (branch_node ci.(ci_ind) p' k cd)
-        (tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
-          ++ branch_indices ci.(ci_ind) md p cd)) ∥.
+    (nodeL : ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢ branch_node ci.(ci_ind) p k cd :
+        tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
+          ++ branch_indices ci.(ci_ind) md p cd) ∥) :
+    ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢
+        branch_node ci.(ci_ind) p k cd ≡ branch_node ci.(ci_ind) p' k cd :
+        tInd ci.(ci_ind) p.(puinst) (map (lift0 #|cd.(cstr_args)|) p.(pparams)
+          ++ branch_indices ci.(ci_ind) md p cd) ∥.
 Proof.
   destruct (branch_conclusion_data w hd ht alphaL hwfL) as [[hIndL _]].
   destruct (case_instance_consistent (proj1 hd) ht) as [cu].
@@ -2948,8 +2948,8 @@ Definition case_branch_spine_params (w : wf Σ) {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T U k cd br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_constructor Σ (ci.(ci_ind), k) md id cd)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
@@ -2967,16 +2967,16 @@ Definition case_branch_spine_params (w : wf Σ) {Γ} {ci : case_info}
     (hwfptelR : ∥ wf_local Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
       (forget_types br'.(bcontext)) cd
       ,,, case_branch_spine_tel ci.(ci_ind) md id p' cd) ∥)
-    (hsortedL : ∥ typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p
-        (forget_types br.(bcontext)) cd)
+    (hsortedL : ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p
+        (forget_types br.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2
-      (tSort p.(psort)) ∥)
-    (hsortedR : ∥ typing Σ (Γ ,,, case_branch_context ci.(ci_ind) md p'
-        (forget_types br'.(bcontext)) cd)
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 :
+      tSort p.(psort) ∥)
+    (hsortedR : ∥ Σ ⨾ Γ ,,, case_branch_context ci.(ci_ind) md p'
+        (forget_types br'.(bcontext)) cd ⊢
       (case_branch_type ci.(ci_ind) md id p' br'
-        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2
-      (tSort p'.(psort)) ∥) :
+        (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd).2 :
+      tSort p'.(psort) ∥) :
     ∥ (conv_ctx Σ
          (Γ ,,, case_branch_context ci.(ci_ind) md p
            (forget_types br.(bcontext)) cd
@@ -3159,13 +3159,13 @@ Definition case_right_return_frame {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥) :
-    ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p'.(preturn) (tSort p.(psort)) ∥.
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p'.(preturn) : tSort p.(psort) ∥.
 Proof.
   subst ci'. destruct wfΣ as [w].
   destruct (case_predicate_ctx_conv einst hd ht hu indices) as [ccp].
@@ -3183,9 +3183,9 @@ Qed.
 Definition case_branches_same {Γ ci p c brs brs' md id T}
     (ebrs : brs' = brs)
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
     ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥.
 Proof.
   destruct (case_node_data hd ht) as [[_ [_ [_ hbr]]]]. apply sq.
   rw ebrs. exact (case_branches_refl hbr).
@@ -3193,8 +3193,8 @@ Qed.
 
 (** The right node, read at the left node's case info. *)
 Definition case_node_moved {Γ ci ci' p' c' brs' T} (einfo : ci' = ci)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥) :
-    ∥ typing Σ Γ (tCase ci p' c' brs') T ∥.
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : T ∥.
 Proof. subst ci'. exact hu. Qed.
 
 (** The right branch's body, read at the LEFT branch's type, with the RETURN
@@ -3204,31 +3204,31 @@ Definition branch_body_moved_dep {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T U i cdecl br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (judgeL : ∥ branch_judgement Γ ci md id p p.(psort)
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
       i cdecl br ∥)
     (judgeR : ∥ branch_judgement Γ ci md id p' p'.(psort)
       (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
       i cdecl br' ∥)
-    (h : ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
+    (h : ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
           i cdecl).2 ∥) :
-    ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+    ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
           i cdecl).2 ∥.
@@ -3281,16 +3281,16 @@ Definition branch_body_moved_raised {Γ} {ci : case_info}
     {md id p p' c c' brs brs' T U i cdecl br br'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : ∥ declared_constructor Σ (ci.(ci_ind), i) md id cdecl ∥)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
-        (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
-        (tSort (Sort.sup p.(psort) p'.(psort))) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn) ≡
+        tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn) :
+        tSort (Sort.sup p.(psort) p'.(psort)) ∥)
     (common : ∥ ∑ s, leq_sort (global_ext_constraints Σ) s p.(psort) ×
         leq_sort (global_ext_constraints Σ) s p'.(psort) ∥)
     (judgeL : ∥ branch_judgement Γ ci md id p p.(psort)
@@ -3299,17 +3299,17 @@ Definition branch_body_moved_raised {Γ} {ci : case_info}
     (judgeR : ∥ branch_judgement Γ ci md id p' p'.(psort)
       (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
       i cdecl br' ∥)
-    (h : ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
+    (h : ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p' br'
           (case_motive (case_predicate_context ci.(ci_ind) md id p') p')
           i cdecl).2 ∥) :
-    ∥ typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+    ∥ Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
-          i cdecl).1)
-        br'.(bbody)
+          i cdecl).1 ⊢
+        br'.(bbody) :
         (case_branch_type ci.(ci_ind) md id p br
           (case_motive (case_predicate_context ci.(ci_ind) md id p) p)
           i cdecl).2 ∥.
@@ -3360,19 +3360,19 @@ Qed.
 Definition case_frame_conversion {Γ ci p p' c c' brs brs' md id T U}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') U ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c'
-        (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+        tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (branches : ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥) :
-    ∥ convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') T ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥) :
+    ∥ Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : T ∥.
 Proof.
   destruct (case_node_data hd ht) as [[hret [hc [hside hbr]]]].
   destruct (case_node_data hd hu) as [[hret' [hc' [hside' hbr']]]].
@@ -3409,23 +3409,23 @@ Qed.
 Definition case_raised_conversion {Γ ci p p' c c' brs brs' md id T T'}
     (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T' ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : T' ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c'
-        (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
-        (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
-        (tSort (Sort.sup p.(psort) p'.(psort))) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+        tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn) ≡
+        tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn) :
+        tSort (Sort.sup p.(psort) p'.(psort)) ∥)
     (common : ∥ ∑ s, leq_sort (global_ext_constraints Σ) s p.(psort) ×
         leq_sort (global_ext_constraints Σ) s p'.(psort) ∥)
     (branches : ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥) :
-    ∥ convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') T ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥) :
+    ∥ Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : T ∥.
 Proof.
   destruct (case_node_data hd ht) as [[hret [hc [hside hbr]]]].
   destruct (case_node_data hd hu) as [[hret' [hc' [hside' hbr']]]].
@@ -3462,20 +3462,20 @@ Definition case_frame_node_conversion {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci) (einst : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (esorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (indices : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
         (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
         (List.rev (ind_telescope md id p.(puinst))) ∥)
-    (scrutinees : ∥ convSpec0 typing Σ Γ  c c'
-        (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (returns : ∥ convSpec0 typing Σ
-        (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-        p.(preturn) p'.(preturn) (tSort p.(psort)) ∥)
+    (scrutinees : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+        tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (returns : ∥ Σ ⨾
+        Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+        p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥)
     (branches : ∥ ∑ typs, conv_branches
-        (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tCase ci p c brs) (tCase ci' p' c' brs') T ∥.
+        (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥) :
+    ∥ Σ ⨾ Γ ⊢
+        tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥.
 Proof.
   subst ci'.
   exact (case_frame_conversion einst esorts hd ht hu indices scrutinees
@@ -3488,7 +3488,7 @@ Qed.
     the block's parameters and the constructor's own arguments. *)
 Definition construct_node_data {Γ ind k inst args md id cd T}
     (hd : declared_constructor Σ (ind, k) md id cd)
-    (ht : ∥ typing Σ Γ (tConstruct ind k inst args) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : T ∥) :
     ∥ consistent_instance_ext Σ md.(ind_universes) inst
       × ctx_inst (typing Σ) Γ args
           (List.rev (cstr_telescope ind md cd inst)) ∥.
@@ -3502,13 +3502,13 @@ Qed.
 Definition construct_conversion {Γ ind ind' k k' inst inst' args args' md id cd T}
     (family : ind' = ind) (index : k' = k)
     (hd : declared_constructor Σ (ind, k) md id cd)
-    (ht : ∥ typing Σ Γ (tConstruct ind k inst args) T ∥)
-    (hu : ∥ typing Σ Γ (tConstruct ind' k' inst' args') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tConstruct ind' k' inst' args' : T ∥)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
-    (walk : ∥ conv_ctx_inst (fun Ξ a b B => convSpec0 typing Σ Ξ  a b B)
+    (walk : ∥ conv_ctx_inst (fun Ξ a b B => Σ ⨾ Ξ ⊢ a ≡ b : B)
         Γ args args' (List.rev (cstr_telescope ind md cd inst)) ∥) :
-    ∥ convSpec0 typing Σ Γ
-        (tConstruct ind k inst args) (tConstruct ind' k' inst' args') T ∥.
+    ∥ Σ ⨾ Γ ⊢
+        tConstruct ind k inst args ≡ tConstruct ind' k' inst' args' : T ∥.
 Proof.
   subst ind' k'.
   destruct (construct_node_data hd ht) as [[cu _]].
@@ -3529,7 +3529,7 @@ Proof. destruct h as [h]. depelim h. apply sq. assumption. Qed.
 
 Definition ctx_inst_ass_head {Γ na sd T Δ a args}
     (h : ∥ ctx_inst (typing Σ) Γ (a :: args) (vass na sd T :: Δ) ∥) :
-    ∥ typing Σ Γ a T ∥.
+    ∥ Σ ⨾ Γ ⊢ a : T ∥.
 Proof. destruct h as [h]. depelim h. apply sq. assumption. Qed.
 
 Definition ctx_inst_ass_tail {Γ na sd T Δ a args}
@@ -3552,7 +3552,7 @@ Qed.
     context it reverses to. *)
 Definition ind_telescope_wf {Γ ind inst args md id T}
     (hd : declared_inductive Σ ind md id)
-    (ht : ∥ typing Σ Γ (tInd ind inst args) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tInd ind inst args : T ∥) :
     ∥ wf_local Σ (Γ ,,, List.rev (List.rev (ind_telescope md id inst))) ∥.
 Proof.
   destruct (ind_node_data hd ht) as [[cu _]].
@@ -3563,7 +3563,7 @@ Qed.
 
 Definition construct_telescope_wf {Γ ind k inst args md id cd T}
     (hd : declared_constructor Σ (ind, k) md id cd)
-    (ht : ∥ typing Σ Γ (tConstruct ind k inst args) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : T ∥) :
     ∥ wf_local Σ (Γ ,,, List.rev (List.rev (cstr_telescope ind md cd inst))) ∥.
 Proof.
   destruct (construct_node_data hd ht) as [[cu _]].
@@ -3574,9 +3574,9 @@ Qed.
 
 Definition proj_telescope_wf {Γ p inst pars s c md id cd pd T}
     (hd : declared_projection Σ p md id cd pd)
-    (ht : ∥ typing Σ Γ (tProj p inst pars s c) T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tProj p inst pars s c : T ∥) :
     ∥ wf_local Σ (Γ ,,, List.rev
-        (List.rev (subst_instance inst md.(ind_params)))) ∥.
+        (List.rev md.(ind_params)@[inst])) ∥.
 Proof.
   destruct (proj_node_data hd ht) as [[cu [hc _]]].
   destruct wfΣ as [w].
@@ -3595,7 +3595,7 @@ Qed.
 Definition record_eta_walk {Γ ind md id cd inst args t}
     (hd : declared_constructor Σ (ind, 0) md id cd)
     (heta : eta_record id = true)
-    (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst args ∥) :
     ∥ ctx_inst (typing Σ) Γ
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
       (List.rev (cstr_telescope ind md cd inst)) ∥.
@@ -3615,7 +3615,7 @@ Qed.
 
 Definition record_eta_telescope_wf {Γ ind md id cd inst args t}
     (hd : declared_constructor Σ (ind, 0) md id cd)
-    (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst args ∥) :
     ∥ wf_local Σ (Γ ,,, List.rev (List.rev (cstr_telescope ind md cd inst))) ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h].
@@ -3629,13 +3629,13 @@ Qed.
 Definition record_eta_conversion_walk {Γ ind md id cd inst args t u}
     (hd : declared_constructor Σ (ind, 0) md id cd)
     (heta : eta_record id = true)
-    (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥)
-    (hu : ∥ typing Σ Γ u (tInd ind inst args) ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst args ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ u : tInd ind inst args ∥)
     (walk : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args u)
       (List.rev (cstr_telescope ind md cd inst)) ∥) :
-    ∥ convSpec0 typing Σ Γ  t u (tInd ind inst args) ∥.
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : tInd ind inst args ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h1]. destruct hu as [h2].
   destruct walk as [cw].
@@ -3657,9 +3657,9 @@ Qed.
 Definition record_eta_conversion_walk_inverse {Γ ind md id cd inst args t u}
     (hd : declared_constructor Σ (ind, 0) md id cd)
     (heta : eta_record id = true)
-    (ht : ∥ typing Σ Γ t (tInd ind inst args) ∥)
-    (hu : ∥ typing Σ Γ u (tInd ind inst args) ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  t u (tInd ind inst args) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst args ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ u : tInd ind inst args ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢ t ≡ u : tInd ind inst args ∥) :
     ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args u)
@@ -3688,7 +3688,7 @@ Qed.
 Definition conversion_pair Γ a b := ∑ T, convSpec0 typing Σ Γ  a b T.
 
 Lemma telescope_conversion_pairs Γ args args' tel
-    (walk : conv_ctx_inst (fun Δ a b T => convSpec0 typing Σ Δ  a b T) Γ args args' tel) :
+    (walk : conv_ctx_inst (fun Δ a b T => Σ ⨾ Δ ⊢ a ≡ b : T) Γ args args' tel) :
     All2 (conversion_pair Γ) args args'.
 Proof.
  induction walk as [|na sd T a b rest rest' tel converted walk IH|na sd body T rest rest' tel walk IH].
@@ -3742,10 +3742,10 @@ Qed.
 Definition record_eta_annotations {Γ ind md id cd inst inst' args args' t}
     (declared : declared_constructor Σ (ind,0) md id cd)
     (record : eta_record id = true)
-    (typed : ∥ typing Σ Γ t (tInd ind inst args) ∥)
-    (ownTyped : ∥ typing Σ Γ t (tInd ind inst' args') ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst args ∥)
+    (ownTyped : ∥ Σ ⨾ Γ ⊢ t : tInd ind inst' args' ∥)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
-    (parameters : ∥ conv_ctx_inst (fun Δ a b T => convSpec0 typing Σ Δ  a b T) Γ args args'
+    (parameters : ∥ conv_ctx_inst (fun Δ a b T => Σ ⨾ Δ ⊢ a ≡ b : T) Γ args args'
       (List.rev (ind_telescope md id inst)) ∥) :
     ∥ All2 (conversion_pair Γ)
       (args ++ PCUICCumulativitySpec.record_projections ind md id inst args t)
@@ -3771,8 +3771,8 @@ Qed.
     binder, which is what a congruence for [tLambda] would have done. *)
 
 Definition eta_codomain {Γ na sA sB A B s}
-    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A) B (tSort sB) ∥.
+    (hT : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ∥.
 Proof.
   destruct wfΣ as [w]. destruct hT as [h].
   exact (sq (inversion_tProd h).2).
@@ -3782,10 +3782,10 @@ Qed.
     the function is weakened under the binder and applied to [tRel 0], and
     [(lift 1 1 B){0 := tRel 0}] is [B]. *)
 Definition eta_expansion_typing {Γ na sA sB A B t s}
-    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥)
-    (ht : ∥ typing Σ Γ t (tProd na sA sB A B) ∥) :
-    ∥ typing Σ (Γ ,, vass na sA A)
-        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)) B ∥.
+    (hT : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tProd na sA sB A B ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢
+        tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0) : B ∥.
 Proof.
   destruct wfΣ as [w]. destruct hT as [hT0]. destruct ht as [ht0].
   exact (sq (ComputationalComparison.comp_eta_expansion_typing w hT0 ht0)).
@@ -3794,16 +3794,16 @@ Qed.
 (** Changing the product annotations used for eta expansion preserves its
     conversion class. The expanded function and argument stay the same. *)
 Definition eta_expansion_annotations {Γ na sa sb A B na' sa' sb' A' B' u s}
-    (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
-    (typed : ∥ typing Σ Γ u (tProd na sa sb A B) ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ u : tProd na sa sb A B ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB' : wf_sort Σ sb')
-    (domains : ∥ convSpec0 typing Σ Γ  A A' (tSort sa) ∥)
-    (codomains : ∥ convSpec0 typing Σ (Γ ,, vass na sa A)  B B' (tSort sb) ∥) :
-    ∥ convSpec0 typing Σ (Γ ,, vass na sa A)
-      (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))
-      (tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0)) B ∥.
+    (domains : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sa ∥)
+    (codomains : ∥ Σ ⨾ Γ ,, vass na sa A ⊢ B ≡ B' : tSort sb ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sa A ⊢
+      tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) ≡
+      tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0) : B ∥.
 Proof.
  pose (body := eta_expansion_typing sorted typed).
  pose (head := app_head body). pose (arg := app_argument body).
@@ -3829,13 +3829,13 @@ Qed.
     weakening carries the functions' conversion and the application
     congruence closes it. *)
 Definition eta_fun_conversion_inverse {Γ na sA sB A B t u s}
-    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥)
-    (ht : ∥ typing Σ Γ t (tProd na sA sB A B) ∥)
-    (hu : ∥ typing Σ Γ u (tProd na sA sB A B) ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  t u (tProd na sA sB A B) ∥) :
-    ∥ convSpec0 typing Σ (Γ ,, vass na sA A)
-        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
-        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ∥.
+    (hT : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tProd na sA sB A B ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ u : tProd na sA sB A B ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢ t ≡ u : tProd na sA sB A B ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢
+        tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0) ≡
+        tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) : B ∥.
 Proof.
   pose proof (hA := prod_domain hT).
   pose proof (hB := eta_codomain (sB := sB) hT).
@@ -3869,13 +3869,13 @@ Proof.
 Qed.
 
 Definition eta_fun_conversion {Γ na sA sB A B t u s}
-    (hT : ∥ typing Σ Γ (tProd na sA sB A B) (tSort s) ∥)
-    (ht : ∥ typing Σ Γ t (tProd na sA sB A B) ∥)
-    (hu : ∥ typing Σ Γ u (tProd na sA sB A B) ∥)
-    (bodies : ∥ convSpec0 typing Σ (Γ ,, vass na sA A)
-        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
-        (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0)) B ∥) :
-    ∥ convSpec0 typing Σ Γ  t u (tProd na sA sB A B) ∥.
+    (hT : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : tProd na sA sB A B ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ u : tProd na sA sB A B ∥)
+    (bodies : ∥ Σ ⨾ Γ ,, vass na sA A ⊢
+        tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0) ≡
+        tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) : B ∥) :
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : tProd na sA sB A B ∥.
 Proof.
   destruct wfΣ as [w]. destruct hT as [hT0]. destruct ht as [ht0].
   destruct hu as [hu0]. destruct bodies as [c].
@@ -3887,8 +3887,8 @@ Definition construct_right_arguments {Γ ind ind' k k' inst inst' args args' md 
     (family : ind' = ind) (index : k' = k)
     (hd : declared_constructor Σ (ind, k) md id cd)
     (instances : cmp_universe_instance (compare_universe Σ Conv) inst inst')
-    (ht : ∥ typing Σ Γ (tConstruct ind k inst args) T ∥)
-    (hu : ∥ typing Σ Γ (tConstruct ind' k' inst' args') T ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tConstruct ind' k' inst' args' : T ∥) :
     ∥ ctx_inst (typing Σ) Γ args' (List.rev (cstr_telescope ind md cd inst)) ∥.
 Proof.
   subst ind' k'. destruct (construct_node_data hd ht) as [[cu _]].
@@ -3904,13 +3904,13 @@ Qed.
 
 Lemma case_annotation_conversion {Γ ci p p' c c' brs brs' md id T}
     (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci p' c' brs' : T ∥)
     (pars : p'.(pparams) = p.(pparams)) (indices : p'.(pindices) = p.(pindices))
     (returns : p'.(preturn) = p.(preturn)) (scrutinee : c' = c) (branches : brs' = brs)
     (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) :
-    ∥ convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : T ∥.
 Proof.
   destruct (case_predicate_cache hd ht) as [cacheL].
   destruct (case_predicate_cache hd hu) as [cacheR].
@@ -3930,13 +3930,13 @@ Qed.
 
 Definition case_annotation_node_conversion {Γ ci ci' p p' c c' brs brs' md id T}
     (family : ci' = ci) (hd : declared_inductive Σ ci.(ci_ind) md id)
-    (ht : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hu : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (pars : p'.(pparams) = p.(pparams)) (indices : p'.(pindices) = p.(pindices))
     (returns : p'.(preturn) = p.(preturn)) (scrutinee : c' = c) (branches : brs' = brs)
     (sorts : compare_sort Σ Conv p.(psort) p'.(psort))
     (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst)) :
-    ∥ convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci' p' c' brs') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥.
 Proof.
   subst ci'. exact (case_annotation_conversion hd ht hu pars indices returns scrutinee branches sorts instances).
 Qed.

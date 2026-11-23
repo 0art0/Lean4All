@@ -284,7 +284,7 @@ Proof.
 Qed.
 
 Lemma declaration_signature_constructor_sound i cd T
- (typed:typing stagedΣ [] cd.(cstr_type) T)
+ (typed:stagedΣ ⨾ [] ⊢ cd.(cstr_type) : T)
  (shape:nested_constructor_shape kn md i cd)
  (execution:declaration_uniform_signature_constructor declarations (nested_positivity_environment_of Σ) kn
    (trans_mutual_signature md) i
@@ -316,7 +316,7 @@ Qed.
 (** Totality: on a typed constructor of the recorded shape, the staged check
     terminates. *)
 Lemma declaration_signature_constructor_total i cd T
- (typed:typing stagedΣ [] cd.(cstr_type) T)
+ (typed:stagedΣ ⨾ [] ⊢ cd.(cstr_type) : T)
  (shape:nested_constructor_shape kn md i cd) :
  exists result, declaration_uniform_signature_constructor declarations (nested_positivity_environment_of Σ) kn
    (trans_mutual_signature md) i
@@ -343,7 +343,7 @@ Qed.
 (** Completeness: a constructor whose type is uniform is accepted by every
     completed run of the staged check. *)
 Lemma declaration_signature_constructor_complete i cd T result
- (typed:typing stagedΣ [] cd.(cstr_type) T)
+ (typed:stagedΣ ⨾ [] ⊢ cd.(cstr_type) : T)
  (shape:nested_constructor_shape kn md i cd)
  (uniform:constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type))
  (bounded:md.(ind_npars_rec)<=md.(ind_npars))

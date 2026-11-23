@@ -53,8 +53,8 @@ Proof.
 Qed.
 Lemma arithmetic_boolean_checked_numeral_sound ind raw value :
  arithmetic_boolean_checked_numeral declarations (template_universes Σ) valid_sort valid_instance ind raw value ↦ Some tt ->
- ∥ ∑ source, (typing Σ [] source (tInd ind [] []) * (trans source = raw)) *
-   convSpec0 typing Σ [] source (tNat ind value) (tInd ind [] []) ∥.
+ ∥ ∑ source, ((Σ ⨾ [] ⊢ source : tInd ind [] []) * (trans source = raw)) *
+   (Σ ⨾ [] ⊢ source ≡ tNat ind value : tInd ind [] []) ∥.
 Proof.
  unfold arithmetic_boolean_checked_numeral.
  destruct template_nat_literal_type as [A|] eqn:native;

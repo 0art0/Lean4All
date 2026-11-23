@@ -166,9 +166,9 @@ Proof.
 Qed.
 Lemma nested_metadata_instance_step_trans Γ t result instance
  (step:positivity_step Σ Γ t result) (metadata:nested_reduction_metadata Σ.1 t) :
- (trans(subst_instance instance result)=trans(subst_instance instance t)) +
- (nested_template_reduct declarations(trans(subst_instance instance t))=
- Some(trans(subst_instance instance result))).
+ (trans result@[instance]=trans t@[instance]) +
+ (nested_template_reduct declarations(trans t@[instance])=
+ Some(trans result@[instance])).
 Proof.
  eapply nested_metadata_step_trans.
  - exact(nested_positivity_step_instance Σ instance Γ t result step).
@@ -176,8 +176,8 @@ Proof.
 Qed.
 Theorem nested_metadata_instance_reduction_trans Γ t result instance
  (steps:positivity_reduction Σ Γ t result) (metadata:nested_reduction_metadata Σ.1 t) :
- nested_uniform_reduction declarations (trans(subst_instance instance t))
-   (trans(subst_instance instance result)).
+ nested_uniform_reduction declarations (trans t@[instance])
+   (trans result@[instance]).
 Proof.
  eapply nested_metadata_reduction_trans.
  - exact(nested_positivity_reduction_instance Σ instance Γ t result steps).
@@ -289,7 +289,7 @@ Let worker := nested_typed_exhaustive_body declarations constraints kn (abstract
 
 
 Lemma nested_typed_exhaustive_ordinary_reduction_complete heads bound rec (closed:nested_opened kn heads=false) Γ t result (red:positivity_reduction Σ Γ t result) :
- forall T, typing Σ Γ t T -> graph worker (nt_argument heads bound rec #|Γ| (trans result)) true ->
+ forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (nt_argument heads bound rec #|Γ| (trans result)) true ->
  graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
 Proof.
  induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
@@ -303,7 +303,7 @@ Proof.
 Qed.
 
 Theorem nested_typed_exhaustive_ordinary_argument_complete heads bound (closed:nested_opened kn heads=false) Γ t (positive:positive_cstr_arg Σ kn md Γ t) :
- forall rec T, typing Σ Γ t T -> graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
+ forall rec T, Σ ⨾ Γ ⊢ t : T -> graph worker (nt_argument heads bound rec #|Γ| (trans t)) true.
 Proof.
  induction positive as
    [Γ ty free|Γ args ind body count free declared|Γ na s b ty ty' T positive ih|
@@ -328,7 +328,7 @@ Proof.
 Qed.
 Theorem nested_typed_exhaustive_ordinary_constructor_complete heads bound (closed:nested_opened kn heads=false) reduce i Γ t
  (positive:positive_cstr Σ kn md i Γ t) :
- forall rec T, typing Σ Γ t T ->
+ forall rec T, Σ ⨾ Γ ⊢ t : T ->
  graph worker (nt_constructor heads bound rec #|Γ| (mkInd kn i) (abstract_ind_instance md) reduce (trans t)) true.
 Proof.
  induction positive as [Γ args free|Γ na s b ty ty' T positive ih|Γ na sa sb ty ty' argument positive ih];
@@ -352,7 +352,7 @@ Proof.
 Qed.
 
 Corollary template_nested_typed_exhaustive_ordinary_argument_complete Γ t T
- (typed:typing Σ Γ t T) (positive:positive_cstr_arg Σ kn md Γ t) :
+ (typed:Σ ⨾ Γ ⊢ t : T) (positive:positive_cstr_arg Σ kn md Γ t) :
  template_nested_typed_exhaustive declarations constraints kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies)) (nt_argument [] None (nested_rec_flags Σ Γ) #|Γ| (trans t)) ↦ true.
 Proof.
@@ -361,7 +361,7 @@ Proof.
 Qed.
 
 Corollary template_nested_typed_exhaustive_ordinary_constructor_complete i t T
- (typed:typing Σ [] t T) (positive:positive_cstr Σ kn md i [] t) :
+ (typed:Σ ⨾ [] ⊢ t : T) (positive:positive_cstr Σ kn md i [] t) :
  template_nested_typed_exhaustive_constructor declarations constraints kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies)) i (trans t) ↦ true.
 Proof.
@@ -664,7 +664,7 @@ Lemma nested_typed_exhaustive_constructors_post heads bound rec depth ind marker
  nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted *
  nested_orec_post post(nested_template_call(nt_constructor((marker,u)::heads) bound
    (nested_template_open_flags declarations u md nrec actual rec) (md.(Ast.Env.ind_npars) - nrec + depth) marker u true
-   (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual))(subst_instance u abstracted)))o_ret)(fun accepted=>accepted=true))sources):
+   (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual)) abstracted@[u]))o_ret)(fun accepted=>accepted=true))sources):
  nested_orec_post post(nested_exhaustive_constructors_with declarations search
    heads bound rec depth ind marker u md nrec actual sources)(fun accepted=>accepted=true).
 Proof.

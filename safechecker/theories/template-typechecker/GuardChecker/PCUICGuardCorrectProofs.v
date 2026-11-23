@@ -295,7 +295,7 @@ Qed.
 
 (** No derivation types [annotation_mismatch], whatever the guard. *)
 Lemma typing_annotation_mismatch {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ A} :
-  Σ ;;; Γ |- ob_lambda annotation_mismatch : A -> False.
+  Σ ⨾ Γ ⊢ ob_lambda annotation_mismatch : A -> False.
 Proof. intro h. cbn in h. depind h; eauto. Qed.
 
 (** ** The structural guard *)
@@ -354,7 +354,7 @@ Qed.
     check. *)
 
 Lemma typed_obligations_real (Σ : global_env_ext) Γ mfix {P : fix_obligation -> Type} :
-  (forall ob, P ob -> Σ ;;; Γ |- ob_lambda ob : ob_pi ob) ->
+  (forall ob, P ob -> Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) ->
   All P (guard_obligations Σ mfix) ->
   ∑ obs, fix_obligations Σ.1 mfix = Some obs.
 Proof.

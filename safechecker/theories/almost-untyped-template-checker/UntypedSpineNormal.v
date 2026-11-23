@@ -55,9 +55,9 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** A lift at an arity is congruent for conversion. *)
 Lemma up_at_comparison_sound {Γ P s' t t' T} :
-  typing Σ Γ (up_at P s' t) T ->
-  (forall U, typing Σ Γ t U -> convSpec0 typing Σ Γ t t' U) ->
-  convSpec0 typing Σ Γ (up_at P s' t) (up_at P s' t') T.
+  Σ ⨾ Γ ⊢ up_at P s' t : T ->
+  (forall U, Σ ⨾ Γ ⊢ t : U -> Σ ⨾ Γ ⊢ t ≡ t' : U) ->
+  Σ ⨾ Γ ⊢ up_at P s' t ≡ up_at P s' t' : T.
 Proof.
   destruct P; cbn [up_at]; intros ht ih;
     first [exact (ComputationalSoundness.up_step_comparison_sound wfΣ ht ih)
@@ -66,7 +66,7 @@ Qed.
 
 (** The body of a typed lift is typed. *)
 Lemma up_at_inner_typed {Γ P s' t T} :
-  typing Σ Γ (up_at P s' t) T -> ∑ U, typing Σ Γ t U.
+  Σ ⨾ Γ ⊢ up_at P s' t : T -> ∑ U, Σ ⨾ Γ ⊢ t : U.
 Proof.
   destruct P; cbn [up_at]; intros ht;
     first [exact (_; (inversion_tUp ht).1)
@@ -75,7 +75,7 @@ Proof.
 Qed.
 
 (** The core below the root lifts of a typed term is typed. *)
-Lemma strip_lifts_typing {Γ t T} : typing Σ Γ t T -> ∑ T', typing Σ Γ (strip_lifts t) T'.
+Lemma strip_lifts_typing {Γ t T} : Σ ⨾ Γ ⊢ t : T -> ∑ T', Σ ⨾ Γ ⊢ strip_lifts t : T'.
 Proof.
  induction t in T |- *; intros typed; try exact (T; typed).
  - cbn [strip_lifts]. exact (IHt _ (fst (inversion_tUp typed))).
@@ -87,7 +87,7 @@ Qed.
 
 (** A sort lift does not have a product type. *)
 Lemma up_not_prod {Γ s s' X na sA sB A B} :
-  typing Σ Γ (tUp s s' X) (tProd na sA sB A B) -> False.
+  Σ ⨾ Γ ⊢ tUp s s' X : tProd na sA sB A B -> False.
 Proof.
   intro h. destruct (inversion_tUp h) as [hX [w l]].
   pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ h (type_Up _ _ _ _ _ hX w l)).
@@ -103,9 +103,9 @@ Qed.
 Lemma push_root_lifts g :
   plain (strip_lifts g) ->
   forall Γ na sA sB A B a T,
-  typing Σ Γ (tApp na sA sB A B g a) T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B g a : T ->
   ∑ r, (trans r = trans (tApp na sA sB A B g a))
-     × convSpec0 typing Σ Γ (tApp na sA sB A B g a) r T
+     × Σ ⨾ Γ ⊢ tApp na sA sB A B g a ≡ r : T
      × plain (strip_lifts r).
 Proof.
   induction g; intros pl Γ na0 sA0 sB0 A0 B0 a0 T0 ht.
@@ -128,8 +128,8 @@ Qed.
 
 (** Spine normalisation: every typed term is convertible to a term with the
     same translation whose core below the root lifts is plain. *)
-Theorem spine_normal t : forall Γ T, typing Σ Γ t T ->
-  ∑ r, (trans r = trans t) × convSpec0 typing Σ Γ t r T × plain (strip_lifts r).
+Theorem spine_normal t : forall Γ T, Σ ⨾ Γ ⊢ t : T ->
+  ∑ r, (trans r = trans t) × Σ ⨾ Γ ⊢ t ≡ r : T × plain (strip_lifts r).
 Proof.
   induction t; intros Γ T0 ht.
   all: try solve [eexists; split; [reflexivity|split; [apply conv_Refl; exact ht|exact I]]].

@@ -189,10 +189,10 @@ Proof.
 Qed.
 
 Theorem opaque_complete Γ t u A s
-  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+  (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer, opaque_conversion declarations universes
     (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (untyped_complete_with wfΣ hInj hHeads hNorm hComparison translated
     (opaque_argument_probe declarations universes) opaque_argument_lazy_sound opaque_argument_ready
@@ -200,7 +200,7 @@ Proof.
 Qed.
 
 Theorem opaque_types_complete Γ t u s r
-  (left : typing Σ Γ t (tSort s)) (right : typing Σ Γ u (tSort r)) :
+  (left : Σ ⨾ Γ ⊢ t : tSort s) (right : Σ ⨾ Γ ⊢ u : tSort r) :
   exists answer, opaque_conversion declarations universes
     (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     (answer = true <-> ∥ Chain Σ Γ t u ∥).

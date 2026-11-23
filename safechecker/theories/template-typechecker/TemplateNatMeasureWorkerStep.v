@@ -76,7 +76,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 
 
 Lemma arithmetic_measure_step_context_wf bound positive :
- wf_sort Σ sSProp -> typing Σ [] bound (arithmetic_predicate_binary_type key) ->
+ wf_sort Σ sSProp -> Σ ⨾ [] ⊢ bound : arithmetic_predicate_binary_type key ->
  wf_local Σ (arithmetic_measure_step_context key bound positive).
 Proof.
  intros sprop_valid bound_typed.
@@ -138,11 +138,11 @@ Theorem arithmetic_measure_step_instances raw_bound raw_worker positive raw_rhs 
  ∥ ∑ descriptor : arithmetic_measure_signature_witness Σ key raw_bound raw_worker,
   let bound := checked_measure_bound_function Σ key raw_bound raw_worker descriptor in
   forall Γ fuel x n proof,
-  wf_local Σ Γ -> typing Σ Γ fuel (literal_nat_type key) ->
-  typing Σ Γ x (literal_nat_type key) -> typing Σ Γ n (literal_nat_type key) ->
-  typing Σ Γ proof (arithmetic_predicate_call key bound
+  wf_local Σ Γ -> Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+  Σ ⨾ Γ ⊢ x : literal_nat_type key -> Σ ⨾ Γ ⊢ n : literal_nat_type key ->
+  Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
    (if positive then literal_nat_next key x else tNat (mkInd key 0) (NatLit.of_N 0))
-   (literal_nat_next key fuel)) ->
+   (literal_nat_next key fuel) ->
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans [proof;n;x;fuel]) 0 (arithmetic_raw_measure_step_lhs (mkInd key 0) raw_worker positive))
    (Ast.subst (map trans [proof;n;x;fuel]) 0 raw_rhs) ∥.

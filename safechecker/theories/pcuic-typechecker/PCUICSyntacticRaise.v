@@ -70,7 +70,7 @@ Proof.
 Qed.
 
 Lemma syn_substitution0 {Γ na sA A a X B} :
-  typing Σ Γ a A ->
+  Σ ⨾ Γ ⊢ a : A ->
   SynRaise Σ (Γ ,, vass na sA A) X B ->
   SynRaise Σ Γ (X {0 := a}) (B {0 := a}).
 Proof.

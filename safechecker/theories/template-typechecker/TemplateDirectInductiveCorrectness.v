@@ -49,7 +49,7 @@ Lemma direct_finished_block_surface {cf : checker_flags} {gc : GuardChecker} {pc
     (Σ : global_env_ext) kn md completed (wfAr : wf (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md)) (hInj : DeepTypeCtorInjStatement (arities_env Σ kn md))
     (surfaceMd : forall b, In b md.(ind_bodies) ->
-      Forall (fun d => not_up d.(decl_type)) (app_context md.(ind_params) b.(ind_indices)))
+      Forall (fun d => not_up d.(decl_type)) (md.(ind_params) ,,, b.(ind_indices)))
     (same : All2 direct_same_signature md.(ind_bodies) completed)
     (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 completed) :
   inductive_surface (direct_source_finished_block md completed).

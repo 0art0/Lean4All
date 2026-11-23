@@ -62,8 +62,8 @@ Definition ordinary_template_head (raw : Ast.term) :=
 
 Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ t T} (typed : typing Σ Γ t T) :
-  forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T) :
+  forall na sA sB A B, Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
     ordinary_template_head (application_head (trans t)).
 Proof.
   depind typed; cbn [trans application_head ordinary_template_head];

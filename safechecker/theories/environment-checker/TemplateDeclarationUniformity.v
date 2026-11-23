@@ -519,8 +519,8 @@ Lemma declaration_uniform_source_typed
  (Σ : global_env_ext) kn md i body cd sorts
  (formed : wf (arities_env Σ kn md))
  (checked : on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices) cd sorts) :
- ∑ T, typing (arities_env Σ kn md) (smash_context [] md.(ind_params))
-   (uniform_constructor_source kn md i body cd) T.
+ ∑ T, arities_env Σ kn md ⨾ smash_context [] md.(ind_params) ⊢
+   uniform_constructor_source kn md i body cd : T.
 Proof.
  destruct (on_ctype checked) as [_ [s [typed _]]].
  rw checked.(cstr_eq) in typed.

@@ -49,12 +49,12 @@ Local Notation "l ≈ q" := (arithmetic_worker_conversion Σ Γ key l q) (at lev
 Local Abbreviation counter m :=
  (arithmetic_apply key (literal_nat_type key) eager_value (literal_nat_next key (number m))).
 
-Lemma arithmetic_bit_entry_number_typed n : typing Σ Γ (number n) (literal_nat_type key).
+Lemma arithmetic_bit_entry_number_typed n : Σ ⨾ Γ ⊢ number n : literal_nat_type key.
 Proof. exact (type_Nat Σ Γ key _ md view local found). Qed.
 Lemma arithmetic_bit_entry_points m n : subslet Σ Γ [number n;number m] (arithmetic_two_context key).
 Proof. constructor;[constructor;[constructor|apply arithmetic_bit_entry_number_typed]|apply arithmetic_bit_entry_number_typed]. Qed.
 Lemma arithmetic_bit_entry_initial_at_point m n :
- ∥ ∑ proof, typing Σ Γ proof (arithmetic_predicate_call key bound (number m) (counter m)) *
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number m) (counter m)) *
   (trans proof = Ast.subst (map trans [number n;number m]) 0 r.(bit_entry_initial_proof)) ∥.
 Proof.
  set (points := [number n;number m]).
@@ -79,7 +79,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_bit_entry_counter_conversion m :
- ∥ convSpec0 typing Σ Γ (counter m) (number (N.succ m)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ counter m ≡ number (N.succ m) : literal_nat_type key ∥.
 Proof.
  pose proof (arithmetic_bit_successor_number wfΣ view found Γ local m) as successor.
  assert (here : typing Σ Γ eager_value (arithmetic_unary_type key)) by exact (weaken_ctx (wfΣ := wfΣ) Γ local eager_typed).
@@ -142,8 +142,8 @@ Proof.
 Qed.
 
 Theorem arithmetic_bit_entry_call_correct m n :
- ∥ convSpec0 typing Σ Γ (arithmetic_call key public (number m) (number n))
-  (number (bit_result r.(bit_entry_worker).(bit_worker_frame).(bit_frame_operation) m n)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_call key public (number m) (number n) ≡
+  number (bit_result r.(bit_entry_worker).(bit_worker_frame).(bit_frame_operation) m n) : literal_nat_type key ∥.
 Proof.
  pose proof (arithmetic_call_typing view found Γ public _ _
   (arithmetic_closed_function wfΣ Γ public public_typed local)

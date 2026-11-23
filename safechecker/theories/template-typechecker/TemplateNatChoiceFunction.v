@@ -64,13 +64,13 @@ Context {retro : RetroknowledgeWellformed Σ}
  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
 
 Theorem arithmetic_choice_function_check_correct P Q
- (positive : typing Σ (arithmetic_two_context key) P (tSort sSProp))
- (negative : typing Σ (arithmetic_two_context key) Q (tSort sSProp)) raw_function :
+ (positive : Σ ⨾ arithmetic_two_context key ⊢ P : tSort sSProp)
+ (negative : Σ ⨾ arithmetic_two_context key ⊢ Q : tSort sSProp) raw_function :
  exists result,
  arithmetic_choice_function_check declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) (trans P) (trans Q) raw_function ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ f, typing Σ [] f (arithmetic_choice_function_type key P Q) * (trans f = raw_function) ∥ end.
+  ∥ ∑ f, (Σ ⨾ [] ⊢ f : arithmetic_choice_function_type key P Q) * (trans f = raw_function) ∥ end.
 Proof.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
  pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.

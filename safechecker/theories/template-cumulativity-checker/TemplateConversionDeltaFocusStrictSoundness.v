@@ -17,9 +17,9 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (constants : template_constants_translated Σ declarations).
-Theorem unfold_sound universes t Γ A : typing Σ Γ t A -> forall raw,
+Theorem unfold_sound universes t Γ A : Σ ⨾ Γ ⊢ t : A -> forall raw,
  TemplateDeltaStrictFocus.unfold declarations universes (trans t) = Some raw ->
- ∑ target, trans target = raw × typing Σ Γ target A × convSpec0 typing Σ Γ t target A.
+ ∑ target, trans target = raw × Σ ⨾ Γ ⊢ target : A × Σ ⨾ Γ ⊢ t ≡ target : A.
 Proof.
  intros typed raw computed.
  exact (TemplateDeltaFocusSource.unfold_focus_sound wfΣ constants _ _ _ typed _
@@ -27,7 +27,7 @@ Proof.
 Qed.
 Context (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
-Lemma unfold_prepared_sound universes t Γ A : typing Σ Γ t A -> forall raw,
+Lemma unfold_prepared_sound universes t Γ A : Σ ⨾ Γ ⊢ t : A -> forall raw,
  TemplateDeltaStrictFocus.unfold declarations universes (trans t) = Some raw ->
  TemplateDeltaFocusSource.rewrites (Σ := Σ) Γ A t (TemplateDeltaHeights.prepare_head raw).
 Proof.
@@ -35,7 +35,7 @@ Proof.
  eapply (TemplateDeltaFocusSource.unfold_focused_prepared_sound wfΣ hNorm hInj hHeads constants);
  [exact typed|]. exact (TemplateDeltaStrictFocus.unfold_forget _ _ _ _ computed).
 Qed.
-Theorem next_sound universes t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B -> forall q,
+Theorem next_sound universes t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> forall q,
  TemplateDeltaStrictFocus.next declarations universes (trans t, trans u) = Some q ->
  TemplateDeltaFocusSource.rewrites (Σ := Σ) Γ A t q.1 × TemplateDeltaFocusSource.rewrites (Σ := Σ) Γ B u q.2.
 Proof.

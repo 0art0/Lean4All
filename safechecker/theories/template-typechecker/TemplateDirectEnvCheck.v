@@ -183,7 +183,7 @@ Qed.
 Lemma direct_constant_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     ty s crel s0 :
-  Σ ;;; [] |- ty : tSort s -> relevance_of_sort s = crel -> Σ ;;; [] |- ty : tSort s0 ->
+  Σ ⨾ [] ⊢ ty : tSort s -> relevance_of_sort s = crel -> Σ ⨾ [] ⊢ ty : tSort s0 ->
   relevance_of_sort s0 = rel_of_Type -> crel = rel_of_Type.
 Proof.
   intros h1 e h2 e0. rw -e -e0.

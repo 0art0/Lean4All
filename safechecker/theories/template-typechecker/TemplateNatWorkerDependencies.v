@@ -71,7 +71,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
 Lemma arithmetic_worker_order_accepted raw :
  arithmetic_predicate_function_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) raw ↦ Some tt ->
- ∥ ∑ order, typing Σ [] order (arithmetic_predicate_binary_type key) * (trans order = raw) ∥.
+ ∥ ∑ order, (Σ ⨾ [] ⊢ order : arithmetic_predicate_binary_type key) * (trans order = raw) ∥.
 Proof.
  intros observed.
  destruct (arithmetic_predicate_function_check_correct wfΣ hInj hHeads hNorm hComparison
@@ -224,9 +224,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_dependencies_subtract Γ a b : wf_local Σ Γ ->
- convSpec0 typing Σ Γ
-  (arithmetic_call key subtract (tNat (mkInd key 0) a) (tNat (mkInd key 0) b))
-  (tNat (mkInd key 0) (NatLit.sub a b)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢
+  arithmetic_call key subtract (tNat (mkInd key 0) a) (tNat (mkInd key 0) b) ≡
+  tNat (mkInd key 0) (NatLit.sub a b) : literal_nat_type key.
 Proof.
  intros local.
  apply (arithmetic_subtraction_conversion wfΣ view found Γ predecessor subtract local).
@@ -241,13 +241,13 @@ Qed.
     Nothing here inspects that proof or infers a numerical bound from it. *)
 Lemma arithmetic_worker_dependencies_recursive Γ a b fuel hy hle hf :
  wf_local Σ Γ ->
- typing Σ Γ fuel (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b)) ->
- typing Σ Γ hle (arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a) (literal_nat_next key fuel)) ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound zero (tNat (mkInd key 0) b) ->
+ Σ ⨾ Γ ⊢ hle : arithmetic_predicate_call key order (tNat (mkInd key 0) b) (tNat (mkInd key 0) a) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a) (literal_nat_next key fuel) ->
  let x := tNat (mkInd key 0) a in let y := tNat (mkInd key 0) b in
  let proof := arithmetic_worker_bound_apply (key := key) bound order subtract zero mapper [x;y;fuel;hy;hle;hf] in
- typing Σ Γ proof (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a b)) fuel) ×
+ (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a b)) fuel) ×
  arithmetic_worker_conversion Σ Γ key
   (Ast.mkApps (trans worker)
     [trans y;trans hy;trans fuel;trans (arithmetic_call key subtract x y);trans proof])

@@ -33,8 +33,8 @@ Theorem arithmetic_worker_frame_data_branch Γ boolean
   (arithmetic_boolean_frame_context key boolean
    (checked_frame_negate _ _ _ _ certificate) (checked_frame_positive _ _ _ _ certificate)
    (checked_frame_negative _ _ _ _ certificate)) ->
- convSpec0 typing Σ Γ b (arithmetic_boolean boolean bit) (literal_nat_type boolean) ->
- typing Σ [] value (literal_nat_type key) ->
+ Σ ⨾ Γ ⊢ b ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ->
+ Σ ⨾ [] ⊢ value : literal_nat_type key ->
  trans (if bit then yes else no) = Ast.tLambda arithmetic_proof_binder
   (trans (if bit then P else arithmetic_code_apply (tSort sSProp)
     (checked_frame_negate _ _ _ _ certificate) P)) (trans value) ->

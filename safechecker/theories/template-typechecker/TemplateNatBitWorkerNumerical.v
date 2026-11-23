@@ -55,17 +55,17 @@ Let frame := bit_frame_source_function _ frame_certificate.
 Let frame_typed := bit_frame_function_typed _ frame_certificate.
 Let operation := r.(bit_worker_frame).(bit_frame_operation).
 Definition arithmetic_bit_bound_proof m fuel raw : Prop :=
- ∥ ∑ proof, typing Σ Γ proof (arithmetic_predicate_call key bound (number m) (number fuel)) *
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number m) (number fuel)) *
   (trans proof = raw) ∥.
 Definition arithmetic_bit_worker_value fuel m n proof :=
  Ast.mkApps r.(bit_function_term) [trans (number fuel);trans (number m);trans (number n);proof].
 
-Lemma arithmetic_bit_number_typed n : typing Σ Γ (number n) (literal_nat_type key).
+Lemma arithmetic_bit_number_typed n : Σ ⨾ Γ ⊢ number n : literal_nat_type key.
 Proof. exact (type_Nat Σ Γ key _ md view local found). Qed.
 
 Lemma arithmetic_bit_remainder_conversion n m :
- ∥ convSpec0 typing Σ Γ (arithmetic_call key remainder (number n) (number m))
-  (number (n mod m)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_call key remainder (number n) (number m) ≡
+  number (n mod m) : literal_nat_type key ∥.
 Proof.
  destruct (arithmetic_mod_call_correct wfΣ hInj hHeads hNorm hComparison view found bview bfound
   r.(bit_remainder_core) r.(bit_remainder) modulus n m
@@ -93,10 +93,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_bit_data_conversion fuel fuel' m m' n n' proof :
- convSpec0 typing Σ Γ fuel fuel' (literal_nat_type key) ->
- convSpec0 typing Σ Γ m m' (literal_nat_type key) ->
- convSpec0 typing Σ Γ n n' (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound m fuel) ->
+ Σ ⨾ Γ ⊢ fuel ≡ fuel' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m ≡ m' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ n ≡ n' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound m fuel ->
  Ast.mkApps r.(bit_function_term) [trans fuel;trans m;trans n;trans proof] ≈
  Ast.mkApps r.(bit_function_term) [trans fuel';trans m';trans n';trans proof].
 Proof.
@@ -109,15 +109,15 @@ Proof.
 Qed.
 
 Lemma arithmetic_bit_division_conversion a b :
- ∥ convSpec0 typing Σ Γ (arithmetic_call key division (number a) (number b))
-   (number (a/b)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_call key division (number a) (number b) ≡
+   number (a/b) : literal_nat_type key ∥.
 Proof.
  pose proof (arithmetic_worker_entry_call_correct wfΣ hInj hHeads hNorm hComparison view found bview bfound
   r.(bit_division) division_certificate Γ a b local) as converted.
  rewrite (bit_division_role _ _ _ _ certificate) in converted;exact converted.
 Qed.
 Lemma arithmetic_bit_successor_number n :
- convSpec0 typing Σ Γ (literal_nat_next key (number n)) (number (N.succ n)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ literal_nat_next key (number n) ≡ number (N.succ n) : literal_nat_type key.
 Proof.
  pose proof (literal_rule_conversion wfΣ Γ key md view (NatLit.succ (NatLit.of_N n)) local found) as converted.
  unfold nat_literal_view in converted;rewrite NatLit.pred_view_succ in converted.
@@ -127,9 +127,9 @@ Definition arithmetic_bit_x c x := match c with bit_worker_left => 0 | _ => N.su
 Definition arithmetic_bit_y c n := match c with bit_worker_left => n | bit_worker_right => 0 | bit_worker_step => N.succ n end.
 Definition arithmetic_bit_point_y c n := match c with bit_worker_right => 0 | _ => n end.
 Lemma arithmetic_bit_point_arguments c fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
   (if arithmetic_bit_worker_positive c then literal_nat_next key (number x) else number 0)
-  (literal_nat_next key (number fuel))) ->
+  (literal_nat_next key (number fuel)) ->
  subslet Σ Γ [proof;number (arithmetic_bit_point_y c n);number x;number fuel]
   (arithmetic_measure_step_context key bound (arithmetic_bit_worker_positive c)).
 Proof.
@@ -140,9 +140,9 @@ Proof.
   rewrite !Nat.sub_0_r;cbn [nth_error];try rewrite !lift0_p;exact typed.
 Qed.
 Lemma arithmetic_bit_step_at_point c fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
   (if arithmetic_bit_worker_positive c then literal_nat_next key (number x) else number 0)
-  (literal_nat_next key (number fuel))) ->
+  (literal_nat_next key (number fuel)) ->
  Ast.subst (map trans [proof;number (arithmetic_bit_point_y c n);number x;number fuel]) 0
   (arithmetic_raw_bit_worker_lhs (mkInd key 0) r.(bit_function_term) c) ≈
  Ast.subst (map trans [proof;number (arithmetic_bit_point_y c n);number x;number fuel]) 0
@@ -153,9 +153,9 @@ Proof.
   exact (TemplateNatBitWorkerRegistration.bit_worker_equations _ _ _ _ certificate c)].
 Qed.
 Lemma arithmetic_bit_mapper_at_point fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
-  (literal_nat_next key (number x)) (literal_nat_next key (number fuel))) ->
- ∥ ∑ recursive, typing Σ Γ recursive (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
+  (literal_nat_next key (number x)) (literal_nat_next key (number fuel)) ->
+ ∥ ∑ recursive, (Σ ⨾ Γ ⊢ recursive : arithmetic_predicate_call key bound
   (arithmetic_call key division (literal_nat_next key (number x)) (number 2)) (number fuel)) *
   (trans recursive = Ast.subst (map trans [proof;number n;number x;number fuel]) 0 r.(bit_recursive_proof)) ∥.
 Proof.
@@ -185,10 +185,10 @@ Qed.
 
 
 Lemma arithmetic_bit_parity_conversion n :
- ∥ convSpec0 typing Σ Γ
-  (arithmetic_boolean_call key boolean equal
-   (arithmetic_call key remainder (number n) (number 2)) (number 1))
-  (arithmetic_boolean boolean (N.odd n)) (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ Γ ⊢
+  arithmetic_boolean_call key boolean equal
+   (arithmetic_call key remainder (number n) (number 2)) (number 1) ≡
+  arithmetic_boolean boolean (N.odd n) : literal_nat_type boolean ∥.
 Proof.
  destruct (arithmetic_bit_remainder_conversion n 2) as [modded].
  pose proof (arithmetic_boolean_closed_function wfΣ Γ equal equal_typed local) as equal_here.
@@ -231,7 +231,7 @@ Proof.
   rewrite <- !TemplateConversionTranslation.trans_lift;rewrite !lift0_p;reflexivity.
 Qed.
 Lemma arithmetic_bit_zero_left fuel n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number 0) (number (N.succ fuel))) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number 0) (number (N.succ fuel)) ->
  arithmetic_bit_worker_value (N.succ fuel) 0 n (trans proof) ≈
  trans (number (if bit_function operation false true then n else 0)).
 Proof.
@@ -252,7 +252,7 @@ Proof.
    [exact (arithmetic_bit_data_conversion _ _ _ _ _ _ proof expose zero same typed)|exact equation].
 Qed.
 Lemma arithmetic_bit_zero_right fuel x proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel))) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel)) ->
  arithmetic_bit_worker_value (N.succ fuel) (N.succ x) 0 (trans proof) ≈
  trans (number (if bit_function operation true false then N.succ x else 0)).
 Proof.
@@ -281,7 +281,7 @@ Qed.
 Definition arithmetic_bit_half x := arithmetic_call key division (literal_nat_next key (number x)) (number 2).
 Definition arithmetic_bit_parity x := arithmetic_boolean_call key boolean equal
  (arithmetic_call key remainder (literal_nat_next key (number x)) (number 2)) (number 1).
-Lemma arithmetic_bit_half_typed x : typing Σ Γ (arithmetic_bit_half x) (literal_nat_type key).
+Lemma arithmetic_bit_half_typed x : Σ ⨾ Γ ⊢ arithmetic_bit_half x : literal_nat_type key.
 Proof.
  apply (arithmetic_call_typing view found).
  - exact (arithmetic_closed_function wfΣ Γ division division_typed local).
@@ -325,7 +325,7 @@ Qed.
 
 
 Lemma arithmetic_bit_half_conversion x :
- ∥ convSpec0 typing Σ Γ (arithmetic_bit_half x) (number (N.succ x/2)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_bit_half x ≡ number (N.succ x/2) : literal_nat_type key ∥.
 Proof.
  destruct (arithmetic_bit_division_conversion (N.succ x) 2) as [computed].
  apply sq;eapply conv_Trans;[exact (wf_local_closed_context (wfΣ := wfΣ) local)| |exact computed].
@@ -334,8 +334,8 @@ Proof.
   apply arithmetic_bit_successor_number|apply conv_Refl;apply arithmetic_bit_number_typed].
 Qed.
 Lemma arithmetic_bit_successor_parity x :
- ∥ convSpec0 typing Σ Γ (arithmetic_bit_parity x) (arithmetic_boolean boolean (N.odd (N.succ x)))
-  (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_bit_parity x ≡ arithmetic_boolean boolean (N.odd (N.succ x)) :
+  literal_nat_type boolean ∥.
 Proof.
  destruct (arithmetic_bit_parity_conversion (N.succ x)) as [computed].
  apply sq;eapply conv_Trans;[exact (wf_local_closed_context (wfΣ := wfΣ) local)| |exact computed].
@@ -346,7 +346,7 @@ Proof.
   apply arithmetic_bit_successor_number|apply conv_Refl;apply arithmetic_bit_number_typed].
 Qed.
 Lemma arithmetic_bit_positive_point fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel))) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel)) ->
  exists recursive, arithmetic_bit_bound_proof (N.succ x/2) fuel recursive /\
  (forall answer, arithmetic_bit_worker_value fuel (N.succ x/2) (N.succ n/2) recursive ≈ trans (number answer) ->
   arithmetic_bit_worker_value (N.succ fuel) (N.succ x) (N.succ n) (trans proof) ≈
@@ -431,10 +431,10 @@ Corollary arithmetic_registered_bit_initial_correct m n raw :
 Proof. apply arithmetic_registered_bit_worker_correct;exact (N.lt_succ_diag_r m). Qed.
 Theorem arithmetic_registered_bit_call_correct fuel m n proof :
  m < fuel ->
- typing Σ Γ proof (arithmetic_predicate_call key bound (number m) (number fuel)) ->
- ∥ convSpec0 typing Σ Γ
-  (arithmetic_measure_worker_application key bound function [number fuel;number m;number n;proof])
-  (number (bit_result operation m n)) (literal_nat_type key) ∥.
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number m) (number fuel) ->
+ ∥ Σ ⨾ Γ ⊢
+  arithmetic_measure_worker_application key bound function [number fuel;number m;number n;proof] ≡
+  number (bit_result operation m n) : literal_nat_type key ∥.
 Proof.
  intros bounded typed.
  assert (arguments : subslet Σ Γ [proof;number n;number m;number fuel]

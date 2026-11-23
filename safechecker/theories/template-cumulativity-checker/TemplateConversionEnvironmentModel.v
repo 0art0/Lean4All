@@ -56,7 +56,7 @@ Qed.
 
 Lemma template_typed_case_eliminable {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ ci p c brs T md id
-    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
     (declared : declared_inductive Σ ci.(ci_ind) md id) : id.(ind_kelim) <> None.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)

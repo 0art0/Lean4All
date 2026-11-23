@@ -22,7 +22,7 @@ Definition CertifiedTypeComputationAtIndex {cf : checker_flags} {gc : GuardCheck
 (** Translation at any sort at which the source type is well typed. *)
 Definition CertifiedTypeComputation {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) : Type :=
   forall Γ A n s requested,
-    TypingCertificates.deep_type Σ Γ A n s -> typing Σ Γ A (tSort requested) ->
+    TypingCertificates.deep_type Σ Γ A n s -> Σ ⨾ Γ ⊢ A : tSort requested ->
     deep_type Σ Γ A n requested.
 
 Definition computational_decl_relevance (d : context_decl) : Prop :=
@@ -52,7 +52,7 @@ Definition certified_type_computation_at_sort
     {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     Γ A n s requested (cert : TypingCertificates.deep_type Σ Γ A n s)
-    (normal : deep_type Σ Γ A n s) (sorted : typing Σ Γ A (tSort requested)) :
+    (normal : deep_type Σ Γ A n s) (sorted : Σ ⨾ Γ ⊢ A : tSort requested) :
     deep_type Σ Γ A n requested.
 Proof.
   apply (computational_type_at_sort Γ A n s normal requested).

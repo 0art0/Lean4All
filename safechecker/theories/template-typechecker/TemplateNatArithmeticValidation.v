@@ -137,10 +137,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
 Lemma arithmetic_source_equation_typing f :
- typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  forall successor,
- typing Σ (arithmetic_two_context key) (arithmetic_source_left key f successor) (literal_nat_type key) *
- typing Σ (arithmetic_two_context key) (arithmetic_source_right key f successor) (literal_nat_type key).
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_source_left key f successor : literal_nat_type key) *
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_source_right key f successor : literal_nat_type key).
 Proof.
  intros function successor.
  pose proof (arithmetic_two_context_wf view found) as local.
@@ -158,12 +158,12 @@ Proof.
 Qed.
 
 Theorem arithmetic_addition_equation_check_sound f successor :
- typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_addition_equation_check declarations (template_universes Σ)
   (mkInd key 0) (trans f) successor ↦ Some true ->
- ∥ convSpec0 typing Σ (arithmetic_two_context key)
-   (arithmetic_source_left key f successor) (arithmetic_source_right key f successor)
-   (literal_nat_type key) ∥.
+ ∥ Σ ⨾ arithmetic_two_context key ⊢
+   arithmetic_source_left key f successor ≡ arithmetic_source_right key f successor :
+   literal_nat_type key ∥.
 Proof.
  intros function checked.
  destruct (arithmetic_source_equation_typing f function successor) as [left right].
@@ -184,7 +184,7 @@ Proof.
 Qed.
 
 Theorem arithmetic_addition_validation_sound f :
- typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  arithmetic_validate_addition_equations declarations (template_universes Σ)
    (mkInd key 0) (trans f) ↦ Some tt ->
  ∥ arithmetic_open_addition_equations (Σ := Σ) (key := key) f ∥.
@@ -208,7 +208,7 @@ Proof. reflexivity. Qed.
 Theorem arithmetic_full_addition_validation_sound raw_function :
  arithmetic_validate_addition_term declarations (template_universes Σ)
    valid_sort valid_instance (mkInd key 0) raw_function ↦ Some tt ->
- ∥ ∑ f, (typing Σ [] f (arithmetic_binary_type key) * (trans f = raw_function)) *
+ ∥ ∑ f, ((Σ ⨾ [] ⊢ f : arithmetic_binary_type key) * (trans f = raw_function)) *
         arithmetic_open_addition_equations (Σ := Σ) (key := key) f ∥.
 Proof.
  intros executed. unfold arithmetic_validate_addition_term in executed.
@@ -243,7 +243,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_addition_equation_check_total f successor :
- typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  exists answer, arithmetic_addition_equation_check declarations (template_universes Σ)
    (mkInd key 0) (trans f) successor ↦ Some answer.
 Proof.
@@ -257,7 +257,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_addition_equations_total f :
- typing Σ [] f (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ f : arithmetic_binary_type key ->
  exists result, arithmetic_validate_addition_equations declarations (template_universes Σ)
     (mkInd key 0) (trans f) ↦ result.
 Proof.

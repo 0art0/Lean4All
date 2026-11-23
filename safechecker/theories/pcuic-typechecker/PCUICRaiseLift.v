@@ -39,7 +39,7 @@ Definition raise_factor Γ X A :=
     Chain Σ Γ X P × Chain Σ Γ (arity_up P b) A.
 
 Lemma raise_lift_form {Γ X A} : Raise Σ Γ X A ->
-  forall sX sA, typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+  forall sX sA, Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA ->
   Chain Σ Γ X A + raise_factor Γ X A.
 Proof.
   intro r.
@@ -92,7 +92,7 @@ Qed.
     product whose codomain is such an arity.  This is the side condition of
     [type_UpA] (TO_REVIEW note 112). *)
 Lemma arity_sort_nonpropositional P : forall Γ a sP, arity_concl P = Some a ->
-  typing Σ Γ P (tSort sP) -> Sort.is_propositional sP = false.
+  Σ ⨾ Γ ⊢ P : tSort sP -> Sort.is_propositional sP = false.
 Proof.
   induction P; intros Γ a sP hc hP; cbn [arity_concl] in hc; try discriminate hc.
   - pose proof (sort_of_type_compare wfΣ hNorm hInj hP
@@ -106,7 +106,7 @@ Proof.
 Qed.
 
 Lemma typed_arity_relevant P : forall Γ a sP, arity_concl P = Some a ->
-  typing Σ Γ P (tSort sP) -> arity_relevant P.
+  Σ ⨾ Γ ⊢ P : tSort sP -> arity_relevant P.
 Proof.
   induction P; intros Γ a sP hc hP; cbn [arity_concl] in hc; try discriminate hc; [reflexivity|].
   destruct (inversion_tProd hP) as [ltD cod]. cbn [arity_relevant].
@@ -116,8 +116,8 @@ Qed.
 (** A term reaches every type raised from its type under at most one lift
     node, which the translation to Template erases. *)
 Theorem raise_lift {Γ t X A sA} :
-  typing Σ Γ t X -> typing Σ Γ A (tSort sA) -> Raise Σ Γ X A ->
-  ∑ t', typing Σ Γ t' A × ((t' = t) + (∑ P b, t' = up_at P b t)).
+  Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ A : tSort sA -> Raise Σ Γ X A ->
+  ∑ t', Σ ⨾ Γ ⊢ t' : A × ((t' = t) + (∑ P b, t' = up_at P b t)).
 Proof.
   intros ht hA r.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [sX hX].
@@ -130,7 +130,7 @@ Qed.
 
 (** Raises are closed under the lift of their target. *)
 Lemma raise_arity_up P : forall Γ X s s' sX sP,
-  typing Σ Γ X (tSort sX) -> typing Σ Γ P (tSort sP) -> arity_concl P = Some s ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ P : tSort sP -> arity_concl P = Some s ->
   wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
   Raise Σ Γ X P -> Raise Σ Γ X (arity_up P s').
 Proof.

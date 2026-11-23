@@ -44,17 +44,17 @@ Local Abbreviation number n := (tNat (mkInd key 0) (NatLit.of_N n)).
 Local Notation "l ≈ q" := (arithmetic_worker_conversion Σ Γ key l q) (at level 70).
 
 Definition arithmetic_gcd_bound_proof m fuel raw : Prop :=
- ∥ ∑ proof, typing Σ Γ proof (arithmetic_predicate_call key bound (number m) (number fuel)) *
+ ∥ ∑ proof, (Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number m) (number fuel)) *
   (trans proof = raw) ∥.
 Definition arithmetic_gcd_worker_value fuel m n proof :=
  Ast.mkApps r.(gcd_function) [trans (number fuel);trans (number m);trans (number n);proof].
 
-Lemma arithmetic_gcd_number_typed n : typing Σ Γ (number n) (literal_nat_type key).
+Lemma arithmetic_gcd_number_typed n : Σ ⨾ Γ ⊢ number n : literal_nat_type key.
 Proof. exact (type_Nat Σ Γ key _ md view local found). Qed.
 
 Lemma arithmetic_gcd_remainder_conversion n m :
- ∥ convSpec0 typing Σ Γ (arithmetic_call key remainder (number n) (number m))
-  (number (n mod m)) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ Γ ⊢ arithmetic_call key remainder (number n) (number m) ≡
+  number (n mod m) : literal_nat_type key ∥.
 Proof.
  destruct (arithmetic_mod_call_correct wfΣ hInj hHeads hNorm hComparison view found bview bfound
   r.(gcd_remainder_core) r.(gcd_remainder) modulus n m
@@ -82,10 +82,10 @@ Proof.
 Qed.
 
 Lemma arithmetic_gcd_data_conversion fuel fuel' m m' n n' proof :
- convSpec0 typing Σ Γ fuel fuel' (literal_nat_type key) ->
- convSpec0 typing Σ Γ m m' (literal_nat_type key) ->
- convSpec0 typing Σ Γ n n' (literal_nat_type key) ->
- typing Σ Γ proof (arithmetic_predicate_call key bound m fuel) ->
+ Σ ⨾ Γ ⊢ fuel ≡ fuel' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ m ≡ m' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ n ≡ n' : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound m fuel ->
  Ast.mkApps r.(gcd_function) [trans fuel;trans m;trans n;trans proof] ≈
  Ast.mkApps r.(gcd_function) [trans fuel';trans m';trans n';trans proof].
 Proof.
@@ -97,9 +97,9 @@ Proof.
  now rewrite !arithmetic_gcd_substitution in converted.
 Qed.
 Lemma arithmetic_gcd_point_arguments (positive : bool) fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
   (if positive then literal_nat_next key (number x) else number 0)
-  (literal_nat_next key (number fuel))) ->
+  (literal_nat_next key (number fuel)) ->
  subslet Σ Γ [proof;number n;number x;number fuel]
   (arithmetic_measure_step_context key bound positive).
 Proof.
@@ -111,9 +111,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_gcd_step_at_point (positive : bool) fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
   (if positive then literal_nat_next key (number x) else number 0)
-  (literal_nat_next key (number fuel))) ->
+  (literal_nat_next key (number fuel)) ->
  Ast.subst (map trans [proof;number n;number x;number fuel]) 0
   (arithmetic_raw_measure_step_lhs (mkInd key 0) r.(gcd_function) positive) ≈
  Ast.subst (map trans [proof;number n;number x;number fuel]) 0
@@ -127,9 +127,9 @@ Proof.
 Qed.
 
 Lemma arithmetic_gcd_mapper_at_point fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound
-  (literal_nat_next key (number x)) (literal_nat_next key (number fuel))) ->
- ∥ ∑ recursive, typing Σ Γ recursive (arithmetic_predicate_call key bound
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound
+  (literal_nat_next key (number x)) (literal_nat_next key (number fuel)) ->
+ ∥ ∑ recursive, (Σ ⨾ Γ ⊢ recursive : arithmetic_predicate_call key bound
   (arithmetic_call key remainder (number n) (literal_nat_next key (number x))) (number fuel)) *
   (trans recursive = Ast.subst (map trans [proof;number n;number x;number fuel]) 0 r.(gcd_recursive_proof)) ∥.
 Proof.
@@ -157,7 +157,7 @@ Proof.
    now rewrite (gcd_mapper_erased _ _ _ _ certificate).
 Qed.
 Lemma arithmetic_gcd_successor_number n :
- convSpec0 typing Σ Γ (literal_nat_next key (number n)) (number (N.succ n)) (literal_nat_type key).
+ Σ ⨾ Γ ⊢ literal_nat_next key (number n) ≡ number (N.succ n) : literal_nat_type key.
 Proof.
  pose proof (literal_rule_conversion wfΣ Γ key md view (NatLit.succ (NatLit.of_N n)) local found) as converted.
  unfold nat_literal_view in converted;rewrite NatLit.pred_view_succ in converted.
@@ -211,7 +211,7 @@ Proof.
   rewrite <- !TemplateConversionTranslation.trans_lift;rewrite !lift0_p;reflexivity.
 Qed.
 Lemma arithmetic_gcd_positive_point fuel x n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel))) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number (N.succ x)) (number (N.succ fuel)) ->
  exists recursive_proof, arithmetic_gcd_bound_proof (n mod N.succ x) fuel recursive_proof /\
   arithmetic_gcd_worker_value (N.succ fuel) (N.succ x) n (trans proof) ≈
   arithmetic_gcd_worker_value fuel (n mod N.succ x) (N.succ x) recursive_proof.
@@ -249,7 +249,7 @@ Proof.
     (conv_Refl _ _ _ _ _ (arithmetic_gcd_number_typed fuel)) computed input mapped).
 Qed.
 Lemma arithmetic_gcd_zero_point fuel n proof :
- typing Σ Γ proof (arithmetic_predicate_call key bound (number 0) (number (N.succ fuel))) ->
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number 0) (number (N.succ fuel)) ->
  arithmetic_gcd_worker_value (N.succ fuel) 0 n (trans proof) ≈ trans (number n).
 Proof.
  intros typed.
@@ -291,10 +291,10 @@ Corollary arithmetic_registered_gcd_initial_correct m n raw :
 Proof. apply arithmetic_registered_gcd_worker_correct;exact (N.lt_succ_diag_r m). Qed.
 Theorem arithmetic_registered_gcd_call_correct fuel m n proof :
  m < fuel ->
- typing Σ Γ proof (arithmetic_predicate_call key bound (number m) (number fuel)) ->
- ∥ convSpec0 typing Σ Γ
-  (arithmetic_measure_worker_application key bound function [number fuel;number m;number n;proof])
-  (number (N.gcd m n)) (literal_nat_type key) ∥.
+ Σ ⨾ Γ ⊢ proof : arithmetic_predicate_call key bound (number m) (number fuel) ->
+ ∥ Σ ⨾ Γ ⊢
+  arithmetic_measure_worker_application key bound function [number fuel;number m;number n;proof] ≡
+  number (N.gcd m n) : literal_nat_type key ∥.
 Proof.
  intros bounded typed.
  assert (arguments : subslet Σ Γ [proof;number n;number m;number fuel]

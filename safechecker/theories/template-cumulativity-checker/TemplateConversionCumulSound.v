@@ -124,7 +124,7 @@ Definition cumul_sound Γ B A plan : Prop :=
 Definition cumul_post (q : template_cumul_request) (r : template_cumul_response q) : Prop :=
   forall Γ B A sB sA plan,
     q = cumul_types (trans_local Γ) (trans B) (trans A) ->
-    typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+    Σ ⨾ Γ ⊢ B : tSort sB -> Σ ⨾ Γ ⊢ A : tSort sA ->
     r = Some (Some plan) -> cumul_sound Γ B A plan.
 
 Lemma value_of {X} (u : partial X) h x : u ↦ x -> value u h = x.
@@ -133,9 +133,9 @@ Proof. intros [_ e]. apply e. Qed.
 (** The head of a type: a type in weak head normal form without a lift at
     its root, related to it by a chain. *)
 Lemma cumul_head_view {Γ B sB h HB} :
-  typing Σ Γ B (tSort sB) ->
+  Σ ⨾ Γ ⊢ B : tSort sB ->
   value (run (split_local (request_whnf (trans_local Γ) (trans B)))) h = Some HB ->
-  ∥ ∑ H s, (trans H = HB) × typing Σ Γ H (tSort s) × Chain Σ Γ B H × (strip_up H = H)
+  ∥ ∑ H s, (trans H = HB) × Σ ⨾ Γ ⊢ H : tSort s × Chain Σ Γ B H × (strip_up H = H)
     × arity_unlifted H ∥.
 Proof.
   intros typed computed.
@@ -156,7 +156,7 @@ Proof.
 Qed.
 
 Lemma chain_sorted_target {Γ B A} (ch : Chain Σ Γ B A) s :
-  typing Σ Γ B (tSort s) -> ∑ s', typing Σ Γ A (tSort s').
+  Σ ⨾ Γ ⊢ B : tSort s -> ∑ s', Σ ⨾ Γ ⊢ A : tSort s'.
 Proof. exact (chain_target_sorted_any wfΣ ch s). Qed.
 
 (** Two types related by a chain: the plan [cumul_conv]. *)
@@ -166,7 +166,7 @@ Proof.
 Qed.
 
 Lemma chain_sort_step {Γ b a s} :
-  typing Σ Γ (tSort b) (tSort s) -> wf_sort Σ a ->
+  Σ ⨾ Γ ⊢ tSort b : tSort s -> wf_sort Σ a ->
   eq_sort (global_ext_constraints Σ) b a -> Chain Σ Γ (tSort b) (tSort a).
 Proof.
   intros hb wa e. refine (chain_cons (Sort.super a; _) (chain_nil _ _ _)).
@@ -248,7 +248,7 @@ Proof.
 Qed.
 
 Theorem template_cumul_sound {Γ B A sB sA plan} :
-  typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ B : tSort sB -> Σ ⨾ Γ ⊢ A : tSort sA ->
   template_cumul_with (template_universes Σ) run (trans_local Γ) (trans B) (trans A)
     ↦ Some (Some plan) ->
   cumul_sound Γ B A plan.
@@ -273,7 +273,7 @@ Proof.
 Qed.
 
 Theorem template_cumul_policy_sound probe {Γ B A sB sA plan} :
-  typing Σ Γ B (tSort sB) -> typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ B : tSort sB -> Σ ⨾ Γ ⊢ A : tSort sA ->
   template_cumul_policy_with (template_universes Σ) run probe
     (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan) ->
   cumul_sound Γ B A plan.

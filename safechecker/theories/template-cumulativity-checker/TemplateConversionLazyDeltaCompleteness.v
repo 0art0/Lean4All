@@ -253,8 +253,8 @@ Proof.
 Qed.
 
 Theorem lazy_delta_defined Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (related_types : related Γ A B) :
   exists answer : bool,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer.
@@ -278,10 +278,10 @@ Proof.
 Qed.
 
 Theorem lazy_delta_complete Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   destruct (reference_complete Γ t u A s left right sorted) as [original [original_run complete]].
   unfold TemplateLazyDeltaBackend.compare.
@@ -307,10 +307,10 @@ Proof.
 Qed.
 Theorem lazy_delta_types_complete
     (types_complete : forall Γ X Y a b,
-      typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+      Σ ⨾ Γ ⊢ X : tSort a -> Σ ⨾ Γ ⊢ Y : tSort b ->
       exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
         (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥))
-    Γ X Y a b (left : typing Σ Γ X (tSort a)) (right : typing Σ Γ Y (tSort b)) :
+    Γ X Y a b (left : Σ ⨾ Γ ⊢ X : tSort a) (right : Σ ⨾ Γ ⊢ Y : tSort b) :
   exists answer,
     TemplateLazyDeltaBackend.compare reference declarations universes (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
     (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥).

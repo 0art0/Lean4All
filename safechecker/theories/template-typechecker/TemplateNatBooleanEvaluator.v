@@ -189,8 +189,8 @@ Proof.
 Qed.
 Lemma arithmetic_boolean_value_in_context expression value :
  arithmetic_boolean_value_correct expression value -> forall Γ,wf_local Σ Γ ->
- ∥ ∑ t, ((typing Σ Γ t (literal_nat_type boolean)) * (trans t = arithmetic_boolean_expression_raw expression)) *
-    convSpec0 typing Σ Γ t (arithmetic_boolean boolean value) (literal_nat_type boolean) ∥.
+ ∥ ∑ t, ((Σ ⨾ Γ ⊢ t : literal_nat_type boolean) * (trans t = arithmetic_boolean_expression_raw expression)) *
+    (Σ ⨾ Γ ⊢ t ≡ arithmetic_boolean boolean value : literal_nat_type boolean) ∥.
 Proof.
  intros [[t [[typed erased] converted]]] Γ local.
  pose proof (subject_closed (wfΣ := wfΣ) typed) as closed.

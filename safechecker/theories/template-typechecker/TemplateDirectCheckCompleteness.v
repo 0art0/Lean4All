@@ -40,14 +40,14 @@ Local Open Scope type_scope.
     inference on [trans t] returns [trans B] for a sorted [B] raising to [A]. *)
 Definition direct_inference_accepts {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} Σ Γ t
     (inferred : partial (option Ast.term)) : Prop :=
-  exists A B s, ∥ typing Σ Γ t A * typing Σ Γ B (tSort s) * PCUICArityRaise.Raise Σ Γ B A ∥ /\
+  exists A B s, ∥ (Σ ⨾ Γ ⊢ t : A) * (Σ ⨾ Γ ⊢ B : tSort s) * PCUICArityRaise.Raise Σ Γ B A ∥ /\
     inferred ↦ Some (trans B).
 
 (** A checker accepts [t] when it accepts [trans t] against the translation
     of every sorted type of [t]. *)
 Definition direct_check_accepted {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} Σ Γ t
     (checker : Ast.term -> partial (option unit)) : Prop :=
-  forall A s, typing Σ Γ t A -> typing Σ Γ A (tSort s) -> checker (trans A) ↦ Some tt.
+  forall A s, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s -> checker (trans A) ↦ Some tt.
 
 Section Acceptance.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
@@ -61,7 +61,7 @@ Local Abbreviation universes := (template_universes Σ).
 
 (** A type chaining to a sort exposes that sort. *)
 Lemma direct_head_sort_accepts Γ X sx a
-    (sortedX : typing Σ Γ X (tSort sx)) (chain : Chain Σ Γ X (tSort a)) :
+    (sortedX : Σ ⨾ Γ ⊢ X : tSort sx) (chain : Chain Σ Γ X (tSort a)) :
   exists a', direct_head declarations universes (trans_local Γ) (trans X) ↦ Some (Ast.tSort a') /\
     compare_sort Σ Conv a' a /\ wf_sort Σ a'.
 Proof using All.
@@ -91,7 +91,7 @@ Qed.
 (** The check accepts an inferred type raising to the expected one: the
     comparison at Cumul is complete for raises. *)
 Lemma direct_check_raise_accepts Γ B A sB s inferred
-    (sortedB : typing Σ Γ B (tSort sB)) (sorted : typing Σ Γ A (tSort s))
+    (sortedB : Σ ⨾ Γ ⊢ B : tSort sB) (sorted : Σ ⨾ Γ ⊢ A : tSort s)
     (raised : PCUICArityRaise.Raise Σ Γ B A)
     (executed : inferred ↦ Some (trans B)) :
   direct_check declarations universes (trans_local Γ) inferred (trans A) ↦ Some tt.
@@ -103,7 +103,7 @@ Proof using All.
 Qed.
 
 Lemma direct_sort_accepts Γ t s inferred
-    (typed : typing Σ Γ t (tSort s))
+    (typed : Σ ⨾ Γ ⊢ t : tSort s)
     (accepted : direct_inference_accepts Σ Γ t inferred) :
   exists r, direct_sort declarations universes (trans_local Γ) inferred ↦ Some r /\
     leq_sort (global_ext_constraints Σ) r s /\ wf_sort Σ r.
@@ -342,8 +342,8 @@ Lemma direct_case_accepts valid_instance
     (declared : declared_inductive Σ ci.(ci_ind) md id)
     (side : case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id p.(pindices)
       (case_predicate_context ci.(ci_ind) md id p))
-    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
-    (typedc : typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))))
+    (returns : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort p.(psort))
+    (typedc : Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)))
     (typedbrs : case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p p.(psort) md id
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p) brs)
     (args_ready : All2 (fun a input => trans a = input.1 /\
@@ -448,8 +448,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation universes := (template_universes Σ).
 
 Lemma direct_product_accepts Γ na A B sa sb domain codomain
-    (typedA : typing Σ Γ A (tSort sa))
-    (typedB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
+    (typedA : Σ ⨾ Γ ⊢ A : tSort sa)
+    (typedB : Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb)
     (rel : relevance_of_sort sa = na.(binder_relevance))
     (acceptedA : direct_inference_accepts Σ Γ A domain)
     (acceptedB : direct_inference_accepts Σ (Γ ,, vass na sa A) B (codomain tt)) :
@@ -479,9 +479,9 @@ Proof using All.
 Qed.
 
 Lemma direct_lambda_accepts Γ na A b B sa sb domain body
-    (typedA : typing Σ Γ A (tSort sa))
-    (sortedB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
-    (typedb : typing Σ (Γ ,, vass na sa A) b B)
+    (typedA : Σ ⨾ Γ ⊢ A : tSort sa)
+    (sortedB : Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb)
+    (typedb : Σ ⨾ Γ ,, vass na sa A ⊢ b : B)
     (rel : relevance_of_sort sa = na.(binder_relevance))
     (acceptedA : direct_inference_accepts Σ Γ A domain)
     (acceptedb : direct_inference_accepts Σ (Γ ,, vass na sa A) b (body tt)) :
@@ -510,9 +510,9 @@ Proof using All.
 Qed.
 
 Lemma direct_let_accepts Γ na b A t B sa sB declared_type bound body
-    (typedA : typing Σ Γ A (tSort sa)) (typedb : typing Σ Γ b A)
-    (sortedB : typing Σ (Γ ,, vdef na sa b A) B (tSort sB))
-    (typedt : typing Σ (Γ ,, vdef na sa b A) t B)
+    (typedA : Σ ⨾ Γ ⊢ A : tSort sa) (typedb : Σ ⨾ Γ ⊢ b : A)
+    (sortedB : Σ ⨾ Γ ,, vdef na sa b A ⊢ B : tSort sB)
+    (typedt : Σ ⨾ Γ ,, vdef na sa b A ⊢ t : B)
     (rel : relevance_of_sort sa = na.(binder_relevance))
     (acceptedA : direct_inference_accepts Σ Γ A declared_type)
     (acceptedb : direct_check_accepted Σ Γ b bound)
@@ -541,9 +541,9 @@ Proof using All.
     eapply direct_bind_some; [exact readt|]. cbn [trans]. rw trans_subst. apply hasdef_ret.
 Qed.
 
-Lemma direct_check_all_accepts Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_check_all_accepts Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   forall xs values,
-    All2 (fun x v => typing Σ Γ x A × direct_check_accepted Σ Γ x v) xs values ->
+    All2 (fun x v => Σ ⨾ Γ ⊢ x : A × direct_check_accepted Σ Γ x v) xs values ->
     direct_check_all values (trans A) ↦ Some tt.
 Proof using All.
   intros xs values walk.
@@ -581,13 +581,13 @@ Qed.
 (** The product view of a type raising to a product exposes a product
     raising to it. *)
 Lemma direct_product_view_accepts Γ X sX na sa sb A B sP
-    (sortedX : typing Σ Γ X (tSort sX))
-    (sortedP : typing Σ Γ (tProd na sa sb A B) (tSort sP))
+    (sortedX : Σ ⨾ Γ ⊢ X : tSort sX)
+    (sortedP : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort sP)
     (raised : PCUICArityRaise.Raise Σ Γ X (tProd na sa sb A B)) :
   exists na' sa' sb' A' B' sH,
     (direct_product_view declarations universes (trans_local Γ) (trans X)
       ↦ Some (Ast.tProd na' (trans A') (trans B'))) /\
-    ∥ typing Σ Γ (tProd na' sa' sb' A' B') (tSort sH) *
+    ∥ (Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort sH) *
       PCUICArityRaise.Raise Σ Γ (tProd na' sa' sb' A' B') (tProd na sa sb A B) ∥.
 Proof using All.
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ X sX sortedX)
@@ -608,7 +608,7 @@ Proof using All.
 Qed.
 
 Lemma direct_apply_accepts Γ na sa sb A B f a inferred argument
-    (typedf : typing Σ Γ f (tProd na sa sb A B)) (typeda : typing Σ Γ a A)
+    (typedf : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) (typeda : Σ ⨾ Γ ⊢ a : A)
     (acceptedf : direct_inference_accepts Σ Γ f inferred)
     (accepteda : direct_check_accepted Σ Γ a argument) :
   direct_inference_accepts Σ Γ (tApp na sa sb A B f a)
@@ -656,9 +656,9 @@ Qed.
 
 Lemma direct_projection_accepts Γ p u args s c md id cd pd inferred
     (declared : declared_projection Σ p md id cd pd)
-    (typedc : typing Σ Γ c (tInd p.(proj_ind) u args))
-    (typed : typing Σ Γ (tProj p u args s c) (subst0 (c :: List.rev args) pd.(proj_type)@[u]))
-    (sorted : typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) (tSort s))
+    (typedc : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args)
+    (typed : Σ ⨾ Γ ⊢ tProj p u args s c : subst0 (c :: List.rev args) pd.(proj_type)@[u])
+    (sorted : Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s)
     (accepted : direct_inference_accepts Σ Γ c inferred) :
   direct_inference_accepts Σ Γ (tProj p u args s c)
     (direct_projection declarations universes (trans_local Γ) p (trans c) inferred).
@@ -719,11 +719,11 @@ Qed.
 (** The projection's inferred type is a type of the projection. *)
 Lemma direct_projection_exact Γ p u args s c md id cd pd inferred
     (declared : declared_projection Σ p md id cd pd)
-    (typedc : typing Σ Γ c (tInd p.(proj_ind) u args))
-    (typed : typing Σ Γ (tProj p u args s c) (subst0 (c :: List.rev args) pd.(proj_type)@[u]))
-    (sorted : typing Σ Γ (subst0 (c :: List.rev args) pd.(proj_type)@[u]) (tSort s))
+    (typedc : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args)
+    (typed : Σ ⨾ Γ ⊢ tProj p u args s c : subst0 (c :: List.rev args) pd.(proj_type)@[u])
+    (sorted : Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s)
     (accepted : direct_inference_accepts Σ Γ c inferred) :
-  exists B, ∥ typing Σ Γ (tProj p u args s c) B ∥ /\
+  exists B, ∥ Σ ⨾ Γ ⊢ tProj p u args s c : B ∥ /\
     direct_projection declarations universes (trans_local Γ) p (trans c) inferred ↦ Some (trans B).
 Proof using All.
   destruct accepted as [Ac [X [sx [[[[typedAc sortedX] raisedc]] readc]]]].
@@ -1056,11 +1056,11 @@ Definition direct_check_term (settings : direct_complete_settings Σ) :=
     returns a sorted [B] raising to [A]. *)
 Definition direct_ready_spec (settings : direct_complete_settings Σ) Γ t A : Prop :=
   exists B sB,
-    ∥ typing Σ Γ B (tSort sB) * Raise Σ Γ B A ∥ /\
+    ∥ (Σ ⨾ Γ ⊢ B : tSort sB) * Raise Σ Γ B A ∥ /\
     direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B).
 
 Definition direct_ready_at (settings : direct_complete_settings Σ) Γ t A : Type :=
-  typing Σ Γ t A *
+  (Σ ⨾ Γ ⊢ t : A) *
   (@direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures)
     settings.(direct_complete_instance) (trans t) = trans t) *
   direct_ready_spec settings Γ t A.
@@ -1093,14 +1093,14 @@ Proof.
     Γ B A' sB s _ hB sorted (raise_chain_right Σ raised c) run).
 Qed.
 
-Lemma direct_ready_raised settings Γ t A B sB (typed : typing Σ Γ t A)
-    (hB : typing Σ Γ B (tSort sB))
+Lemma direct_ready_raised settings Γ t A B sB (typed : Σ ⨾ Γ ⊢ t : A)
+    (hB : Σ ⨾ Γ ⊢ B : tSort sB)
     (run : direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B))
     (raised : Raise Σ Γ B A) :
   direct_ready_spec settings Γ t A.
 Proof. exists B, sB. split; [exact (sq (hB, raised))|exact run]. Qed.
 
-Lemma direct_ready_accepted settings Γ t A (typed : typing Σ Γ t A)
+Lemma direct_ready_accepted settings Γ t A (typed : Σ ⨾ Γ ⊢ t : A)
     (accepted : direct_inference_accepts Σ Γ t (direct_infer_with settings (trans t) (trans_local Γ))) :
   direct_ready_spec settings Γ t A.
 Proof.
@@ -1116,7 +1116,7 @@ Definition direct_erasure_complete {cf : checker_flags} {gc : GuardChecker} {pc 
   forall settings : direct_complete_settings Σ, direct_ready_at settings Γ t A.
 
 Definition direct_complete_judgment {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ (j : judgment) : Type :=
-  {s : sort & typing Σ Γ j.(j_typ) (tSort s) * direct_erasure_complete Σ Γ j.(j_typ) (tSort s)} *
+  {s : sort & (Σ ⨾ Γ ⊢ j.(j_typ) : tSort s) * direct_erasure_complete Σ Γ j.(j_typ) (tSort s)} *
   option_default (fun t => direct_erasure_complete Σ Γ t j.(j_typ)) j.(j_term) unit.
 
 Lemma direct_complete_judgment_intro {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ j} :
@@ -1137,7 +1137,7 @@ Definition direct_check_inputs (settings : direct_complete_settings Σ) Γ (args
   map (fun a => (direct_view_with settings a, direct_check_term settings a (trans_local Γ))) args.
 
 Lemma direct_arguments_ready {Γ args Δ}
-    (typed : ctx_inst (fun Γ t A => typing Σ Γ t A * direct_erasure_complete Σ Γ t A) Γ args Δ)
+    (typed : ctx_inst (fun Γ t A => (Σ ⨾ Γ ⊢ t : A) * direct_erasure_complete Σ Γ t A) Γ args Δ)
     (settings : direct_complete_settings Σ) : All (fun a => {A & direct_ready_at settings Γ a A}) args.
 Proof.
   induction typed as [|na s A a args Δ [ha ready] tail ih|na s b A args Δ tail ih].
@@ -1177,7 +1177,7 @@ Ltac ready_fields settings :=
   pose proof (translated := settings.(direct_complete_translation));
   pose proof (conversion := settings.(direct_complete_conversion)).
 
-Lemma direct_ready_chain (settings : direct_complete_settings Σ) Γ t A B (typed : typing Σ Γ t B) (c : Chain Σ Γ A B) :
+Lemma direct_ready_chain (settings : direct_complete_settings Σ) Γ t A B (typed : Σ ⨾ Γ ⊢ t : B) (c : Chain Σ Γ A B) :
   direct_ready_at settings Γ t A -> direct_ready_at settings Γ t B.
 Proof.
   intros [[_ view] spec]. split; [split; [exact typed|exact view]|].
@@ -1187,7 +1187,7 @@ Proof.
 Qed.
 
 Lemma direct_ready_up (settings : direct_complete_settings Σ) Γ A s s' (ws' : wf_sort Σ s') (l : leq_sort (global_ext_constraints Σ) s s')
-    (typedUp : typing Σ Γ (tUp s s' A) (tSort s')) :
+    (typedUp : Σ ⨾ Γ ⊢ tUp s s' A : tSort s') :
   direct_ready_at settings Γ A (tSort s) -> direct_ready_at settings Γ (tUp s s' A) (tSort s').
 Proof.
   ready_fields settings.
@@ -1205,8 +1205,8 @@ Qed.
 (** An arity lift is invisible in Template: the type inferred for the lifted
     term raises to the lifted arity. *)
 Lemma direct_ready_upA (settings : direct_complete_settings Σ) Γ T s s' f sT sU
-    (typedUp : typing Σ Γ (tUpA T s' f) (arity_up T s'))
-    (hT : typing Σ Γ T (tSort sT)) (hU : typing Σ Γ (arity_up T s') (tSort sU))
+    (typedUp : Σ ⨾ Γ ⊢ tUpA T s' f : arity_up T s')
+    (hT : Σ ⨾ Γ ⊢ T : tSort sT) (hU : Σ ⨾ Γ ⊢ arity_up T s' : tSort sU)
     (concl : arity_concl T = Some s) (ws' : wf_sort Σ s')
     (l : leq_sort (global_ext_constraints Σ) s s') :
   direct_ready_at settings Γ f T -> direct_ready_at settings Γ (tUpA T s' f) (arity_up T s').
@@ -1220,9 +1220,9 @@ Proof.
   exact (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj T Γ X s s' sX sT hX hT concl ws' l raised).
 Qed.
 
-Lemma direct_ready_typed (settings : direct_complete_settings Σ) Γ t A (typed : typing Σ Γ t A)
+Lemma direct_ready_typed (settings : direct_complete_settings Σ) Γ t A (typed : Σ ⨾ Γ ⊢ t : A)
     (view : direct_view_with settings (trans t) = trans t)
-    (inferred : exists B, ∥ typing Σ Γ t B ∥ /\
+    (inferred : exists B, ∥ Σ ⨾ Γ ⊢ t : B ∥ /\
       direct_infer_with settings (trans t) (trans_local Γ) ↦ Some (trans B)) :
   direct_ready_at settings Γ t A.
 Proof.
@@ -1234,7 +1234,7 @@ Proof.
   exact (direct_ready_raised settings Γ t A B sB typed hB run (raise_chain _ _ _ _ c)).
 Qed.
 
-Lemma direct_ready_sorted_at (settings : direct_complete_settings Σ) Γ t A (typed : typing Σ Γ t A)
+Lemma direct_ready_sorted_at (settings : direct_complete_settings Σ) Γ t A (typed : Σ ⨾ Γ ⊢ t : A)
     (view : direct_view_with settings (trans t) = trans t)
     (accepted : direct_inference_accepts Σ Γ t (direct_infer_with settings (trans t) (trans_local Γ))) :
   direct_ready_at settings Γ t A.
@@ -1244,8 +1244,8 @@ Proof.
 Qed.
 
 Lemma direct_ready_lambda (settings : direct_complete_settings Σ) Γ na A b B sa sb
-    (typed : typing Σ Γ (tLambda na sa sb A B b) (tProd na sa sb A B))
-    (typedA : typing Σ Γ A (tSort sa)) (sortedB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
+    (typed : Σ ⨾ Γ ⊢ tLambda na sa sb A B b : tProd na sa sb A B)
+    (typedA : Σ ⨾ Γ ⊢ A : tSort sa) (sortedB : Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb)
     (rel : relevance_of_sort sa = na.(binder_relevance))
     (readyA : direct_ready_at settings Γ A (tSort sa))
     (readyb : direct_ready_at settings (Γ ,, vass na sa A) b B) :
@@ -1277,8 +1277,8 @@ Proof.
 Qed.
 
 Lemma direct_ready_let (settings : direct_complete_settings Σ) Γ na b A t B sa sb
-    (typed : typing Σ Γ (tLetIn na sa b A t B) (B {0 := b}))
-    (typedA : typing Σ Γ A (tSort sa)) (sortedB : typing Σ (Γ ,, vdef na sa b A) B (tSort sb))
+    (typed : Σ ⨾ Γ ⊢ tLetIn na sa b A t B : (B {0 := b}))
+    (typedA : Σ ⨾ Γ ⊢ A : tSort sa) (sortedB : Σ ⨾ Γ ,, vdef na sa b A ⊢ B : tSort sb)
     (rel : relevance_of_sort sa = na.(binder_relevance))
     (readyA : direct_ready_at settings Γ A (tSort sa))
     (readyb : direct_ready_at settings Γ b A)
@@ -1315,8 +1315,8 @@ Proof.
 Qed.
 
 Lemma direct_ready_app (settings : direct_complete_settings Σ) Γ f na A B sA sB a
-    (typed : typing Σ Γ (tApp na sA sB A B f a) (B {0 := a}))
-    (hf : typing Σ Γ f (tProd na sA sB A B)) (ha : typing Σ Γ a A)
+    (typed : Σ ⨾ Γ ⊢ tApp na sA sB A B f a : (B {0 := a}))
+    (hf : Σ ⨾ Γ ⊢ f : tProd na sA sB A B) (ha : Σ ⨾ Γ ⊢ a : A)
     (readyf : direct_ready_at settings Γ f (tProd na sA sB A B))
     (readya : direct_ready_at settings Γ a A) :
   direct_ready_at settings Γ (tApp na sA sB A B f a) (B {0 := a}).
@@ -1357,8 +1357,8 @@ End ReadyCases.
 Definition direct_complete_branch_condition {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} Σ Γ ci p ps md id ptm i cd br : Type :=
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) *
   let cbty := case_branch_type ci.(ci_ind) md id p br ptm i cd in
-  (unit * ((typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 * direct_erasure_complete Σ (Γ ,,, cbty.1) br.(bbody) cbty.2) *
-    (typing Σ (Γ ,,, cbty.1) cbty.2 (tSort ps) * direct_erasure_complete Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))).
+  (unit * (((Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) : cbty.2) * direct_erasure_complete Σ (Γ ,,, cbty.1) br.(bbody) cbty.2) *
+    ((Σ ⨾ Γ ,,, cbty.1 ⊢ cbty.2 : tSort ps) * direct_erasure_complete Σ (Γ ,,, cbty.1) cbty.2 (tSort ps)))).
 
 Lemma direct_branches_ready {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ ci p md id k cds brs}
     (typed : All2i (direct_complete_branch_condition Σ Γ ci p p.(psort) md id
@@ -1420,7 +1420,7 @@ Proof.
 Qed.
 
 Lemma direct_ready_retype {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ}
-    (settings : direct_complete_settings Σ) Γ t A B (hA : typing Σ Γ t A) (hB : typing Σ Γ t B) :
+    (settings : direct_complete_settings Σ) Γ t A B (hA : Σ ⨾ Γ ⊢ t : A) (hB : Σ ⨾ Γ ⊢ t : B) :
   direct_ready_at settings Γ t A -> direct_ready_at settings Γ t B.
 Proof.
   exact (direct_ready_chain settings Γ t A B hB
@@ -1696,7 +1696,7 @@ Proof.
 Qed.
 
 Theorem template_direct_infer_terms_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
-    (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
+    (settings : direct_complete_settings Σ) (typed : Σ ⨾ Γ ⊢ t : A) :
   direct_ready settings Γ t.
 Proof.
   exact (direct_ready_at_ready settings _ _ _ (env_prop_typing direct_erasure_complete_env Σ
@@ -1705,7 +1705,7 @@ Qed.
 
 (** The full readiness: inference returns a sorted type raising to [A]. *)
 Theorem template_direct_terms_ready {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
-    (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
+    (settings : direct_complete_settings Σ) (typed : Σ ⨾ Γ ⊢ t : A) :
   direct_ready_at settings Γ t A.
 Proof.
   exact (env_prop_typing direct_erasure_complete_env Σ settings.(direct_complete_environment)
@@ -1714,20 +1714,20 @@ Qed.
 
 
 Corollary direct_cast_view_typed_erasure {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
-    (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
+    (settings : direct_complete_settings Σ) (typed : Σ ⨾ Γ ⊢ t : A) :
   @direct_cast_view settings.(direct_complete_declarations) settings.(direct_complete_signatures) settings.(direct_complete_instance) (trans t) = trans t.
 Proof. exact (template_direct_infer_terms_complete settings typed).1. Qed.
 
 (** The inferred type need not reproduce the source's annotations: it is a
     sorted type that raises to the assigned type (TO_REVIEW 64). *)
 Corollary template_direct_infer_terms_complete_conversion {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ Γ t A}
-    (settings : direct_complete_settings Σ) (typed : typing Σ Γ t A) :
+    (settings : direct_complete_settings Σ) (typed : Σ ⨾ Γ ⊢ t : A) :
   exists T s,
     @template_direct_infer_terms settings.(direct_complete_declarations) (template_universes Σ)
       settings.(direct_complete_signatures) settings.(direct_complete_backend)
       settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
       (trans t) (trans_local Γ) ↦ Some (trans T) /\
-    ∥ typing Σ Γ T (tSort s) ∥ /\ ∥ Raise Σ Γ T A ∥.
+    ∥ Σ ⨾ Γ ⊢ T : tSort s ∥ /\ ∥ Raise Σ Γ T A ∥.
 Proof.
   destruct (template_direct_terms_ready settings typed) as [_ [T [s [[[sorted raised]] computed]]]].
   exists T, s. split; [exact computed|]. split; [exact (sq sorted)|exact (sq raised)].
@@ -1755,12 +1755,12 @@ Local Definition public_direct_settings : direct_complete_settings Σ := {|
 |}.
 
 Theorem infer_template_direct_guarded_complete Γ t A
-    (typed : typing Σ Γ t A)
+    (typed : Σ ⨾ Γ ⊢ t : A)
     (certificate : direct_guarded_certificate declarations (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard (trans_local Γ)) :
   exists T s,
     infer_template_direct_guarded declarations (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard
       (trans t) (trans_local Γ) certificate = Some (trans T) /\
-    ∥ typing Σ Γ T (tSort s) ∥ /\ ∥ Raise Σ Γ T A ∥.
+    ∥ Σ ⨾ Γ ⊢ T : tSort s ∥ /\ ∥ Raise Σ Γ T A ∥.
 Proof.
   destruct (template_direct_infer_terms_complete_conversion public_direct_settings typed)
     as [T [s [computed spec]]].

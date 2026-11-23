@@ -154,8 +154,8 @@ Qed.
 (** Function eta compares the applications under the binder. Its certificate
     is already a recursive premise, despite the larger source syntax. *)
 Lemma function_eta_comparison_child Γ na sA sB f A B S nA nB nf
-    (typed : typing Σ Γ f (tProd na sA sB A B))
-    (sorted : typing Σ Γ (tProd na sA sB A B) (tSort S))
+    (typed : Σ ⨾ Γ ⊢ f : tProd na sA sB A B)
+    (sorted : Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S)
     (sorts : normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true)
     (domain : CC.deep_type Σ Γ A nA sA)
     (codomain : CC.deep_type Σ (Γ ,, vass na sA A) B nB sB)
@@ -178,7 +178,7 @@ Qed.
 Lemma record_eta_comparison_child Γ t ind md id cd u params nI s nargs
     (declared : declared_constructor Σ (ind, 0) md id cd)
     (record : eta_record id = true)
-    (typed : typing Σ Γ t (tInd ind u params))
+    (typed : Σ ⨾ Γ ⊢ t : tInd ind u params)
     (type_cert : CC.deep_type_whnf Σ Γ (tInd ind u params) nI s)
     (fields : CC.deep_args Σ Γ
       (params ++ record_projections ind md id u params t)
@@ -264,7 +264,7 @@ Qed.
     cached universe equalities. Its retained size is unchanged. *)
 Lemma deep_type_whnf_reindex_sort Γ A n source_sort target_sort
     (normal : CC.deep_type_whnf Σ Γ A n source_sort)
-    (target : typing Σ Γ A (tSort target_sort))
+    (target : Σ ⨾ Γ ⊢ A : tSort target_sort)
     (equal : normal_sort_eqb Σ source_sort target_sort = true) :
   exists moved : CC.deep_type_whnf Σ Γ A n target_sort,
     comparison_certificate_size (pack_comparison_certificate moved) =
@@ -301,7 +301,7 @@ Qed.
 
 Lemma deep_type_reindex_sort (w : wf Σ) Γ A n source_sort target_sort
     (normal : CC.deep_type Σ Γ A n source_sort)
-    (target : typing Σ Γ A (tSort target_sort))
+    (target : Σ ⨾ Γ ⊢ A : tSort target_sort)
     (equal : normal_sort_eqb Σ source_sort target_sort = true) :
   exists moved : CC.deep_type Σ Γ A n target_sort,
     comparison_certificate_size (pack_comparison_certificate moved) =

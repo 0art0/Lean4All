@@ -211,9 +211,9 @@ Qed.
 
 Lemma try_application_components_with_origins_total
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -511,7 +511,7 @@ Proof.
  - contradiction.
 Qed.
 Lemma positive_neutral_of_tag Γ t A s
- (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (nonproof : Sort.is_sprop s = false) (positive : ∥ declarative_positive_type Σ Γ A ∥)
  (head : ∥ TypingCertificates.whnf Σ Γ t ∥) (tag : source_head_tag t = 6) :
  ∥ TypingCertificates.whne Σ Γ t ∥.
@@ -528,7 +528,7 @@ Proof.
    cbn in nonfunction. contradiction.
 Qed.
 Lemma neutral_type_positive_in_context Γ Δ A s
- (typed : ∥ typing Σ Γ A (tSort s) ∥) (ownTyped : ∥ typing Σ Δ A (tSort s) ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (ownTyped : ∥ Σ ⨾ Δ ⊢ A : tSort s ∥)
  (head : ∥ TypingCertificates.whne Σ Γ A ∥)
  (nonproof : Sort.is_sprop s = false) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) :
  ∥ declarative_positive_type Σ Δ A ∥.
@@ -579,7 +579,7 @@ Qed.
 
 
 Lemma typed_type_head_certificate Γ A s
- (typed : ∥ typing Σ Γ A (tSort s) ∥) (head : ∥ TypingCertificates.whnf Σ Γ A ∥) :
+ (typed : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (head : ∥ TypingCertificates.whnf Σ Γ A ∥) :
  ∥ ∑ n, TypingCertificates.deep_type_whnf Σ Γ A n s ∥.
 Proof.
  pose proof hNorm as [norm]. pose proof wfΣ as [w]. pose proof typed as [source].
@@ -804,8 +804,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
 Lemma head_shapes_disagreeing_types_total Γ t u S s
- (ht : ∥ typing Σ Γ t (tSort S) ∥) (hu : ∥ typing Σ Γ u (tSort S) ∥)
- (hs : ∥ typing Σ Γ (tSort S) (tSort s) ∥) (different : type_formers_disagree (Σ := Σ) t u = true) :
+ (ht : ∥ Σ ⨾ Γ ⊢ t : tSort S ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : tSort S ∥)
+ (hs : ∥ Σ ⨾ Γ ⊢ tSort S : tSort s ∥) (different : type_formers_disagree (Σ := Σ) t u = true) :
  try_head_shapes wfΣ hInj hHeads hNorm hComparison Γ t u (tSort S) s ht hu hs <> None.
 Proof.
  assert (rejected : reject_disagreeing_types wfΣ hInj ht hu <> None).
@@ -819,7 +819,7 @@ Proof.
  destruct (reject_disagreeing_types wfΣ hInj ht hu) as [[error no]|]; [discriminate|exfalso; apply rejected; reflexivity].
 Qed.
 Lemma typed_constructor_family Γ ind k inst args target result_inst params
- (typed : ∥ typing Σ Γ (tConstruct ind k inst args) (tInd target result_inst params) ∥) :
+ (typed : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : tInd target result_inst params ∥) :
  ind = target /\ exists md id cd, declared_constructor Σ (ind,k) md id cd.
 Proof.
  destruct wfΣ as [w], hInj as [inj], hNorm as [norm], typed as [typed].
@@ -848,9 +848,9 @@ Lemma head_shapes_distinct_constructors_total Γ ind k k' inst inst' args args' 
  (declared : declared_constructor Σ (ind,k) md id cd)
  (declared' : declared_constructor Σ (ind,k') md id cd') (nonrecord : eta_record id = false)
  (nonproof : Sort.is_sprop s = false) (different : eqb k k' = false)
- (ht : ∥ typing Σ Γ (tConstruct ind k inst args) (tInd ind result_inst params) ∥)
- (hu : ∥ typing Σ Γ (tConstruct ind k' inst' args') (tInd ind result_inst params) ∥)
- (hs : ∥ typing Σ Γ (tInd ind result_inst params) (tSort s) ∥) :
+ (ht : ∥ Σ ⨾ Γ ⊢ tConstruct ind k inst args : tInd ind result_inst params ∥)
+ (hu : ∥ Σ ⨾ Γ ⊢ tConstruct ind k' inst' args' : tInd ind result_inst params ∥)
+ (hs : ∥ Σ ⨾ Γ ⊢ tInd ind result_inst params : tSort s ∥) :
  try_head_shapes wfΣ hInj hHeads hNorm hComparison Γ _ _ _ _ ht hu hs <> None.
 Proof.
  assert (rejected : reject_distinct_constructors wfΣ hInj hHeads hNorm hComparison ht hu hs <> None).
@@ -904,8 +904,8 @@ Qed.
 
 
 Lemma head_shapes_sorts_total Γ sl sr A s
- (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
- (hs : ∥ typing Σ Γ A (tSort s) ∥) :
+ (ht : ∥ Σ ⨾ Γ ⊢ tSort sl : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ tSort sr : A ∥)
+ (hs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  try_head_shapes wfΣ hInj hHeads hNorm hComparison Γ _ _ _ _ ht hu hs <> None.
 Proof. unfold try_head_shapes, try_sort_conversion. discriminate. Qed.
 Lemma failed_head_tags_agree (guards : typed_view_attempt (Σ := Σ)) (parent : origin_view_problem (Σ := Σ))
@@ -930,8 +930,8 @@ Proof.
 Qed.
 
 Lemma failed_head_formers_agree Γ t u S s
- (ht : ∥ typing Σ Γ t (tSort S) ∥) (hu : ∥ typing Σ Γ u (tSort S) ∥)
- (hs : ∥ typing Σ Γ (tSort S) (tSort s) ∥)
+ (ht : ∥ Σ ⨾ Γ ⊢ t : tSort S ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : tSort S ∥)
+ (hs : ∥ Σ ⨾ Γ ⊢ tSort S : tSort s ∥)
  (failed : try_head_shapes wfΣ hInj hHeads hNorm hComparison Γ t u (tSort S) s ht hu hs = None) :
  type_formers_disagree (Σ := Σ) t u = false.
 Proof.
@@ -946,7 +946,7 @@ Proof.
  - exfalso. match goal with l : lift_pair _ _ _ _ |- _ => depelim l end.
 Qed.
 Lemma product_annotation_sorts_wf Γ na sa sb dom cod S
- (typed : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥) : wf_sort Σ sa /\ wf_sort Σ sb.
+ (typed : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : tSort S ∥) : wf_sort Σ sa /\ wf_sort Σ sb.
 Proof.
  pose proof wfΣ as [w]. pose proof (prod_domain wfΣ typed) as [domain].
  pose proof (prod_codomain wfΣ typed) as [codomain].
@@ -1136,7 +1136,7 @@ Lemma hn_guards_coverage st below :
 Proof. unfold hn_guards. apply el_discover_coverage. Qed.
 
 Lemma hn_normalize_total st below accessible s
- (sorted : ∥ typing Σ st.(hn_context) st.(hn_type) (tSort s) ∥) (nonproof : Sort.is_sprop s = false) :
+ (sorted : ∥ Σ ⨾ st.(hn_context) ⊢ st.(hn_type) : tSort s ∥) (nonproof : Sort.is_sprop s = false) :
  hn_normalize wfΣ hInj hHeads hNorm hComparison guards parent supported later st below accessible <> None.
 Proof.
  revert st below accessible sorted. fix IH 3. intros st below [lower] sorted. cbn [hn_normalize].
@@ -1400,20 +1400,20 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Opaque Acc_intro_generator.
 Lemma try_chained_application_components_with_origins_total
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       application_request_component Γ na sa sb dom cod f a q ->
       application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> option (retained_view_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (compare_total : forall q o l r, compare q o l r <> None)
@@ -1503,20 +1503,20 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Opaque Acc_intro_generator.
 Lemma try_chained_product_components_with_origins_total
     {Γ na sa sb dom cod na' sa' sb' dom' cod' S}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') (tSort S) ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : tSort S ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : tSort S ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' dom' cod' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
     (compare_total : forall q o l r, compare q o l r <> None)
@@ -1604,7 +1604,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Local Opaque Acc_intro_generator.
-Lemma guarded_opaque_cofix_spine_total guards Γ t T (typed : ∥ typing Σ Γ t T ∥) ds idx args
+Lemma guarded_opaque_cofix_spine_total guards Γ t T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) ds idx args
  (spine : decompose_app t = (tCoFix ds idx,args)) :
  guarded_opaque_head_using wfΣ hInj hHeads hNorm hComparison guards t typed <> None.
 Proof.

@@ -40,15 +40,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 (** The exposure certificate of a type that is already weak-head normal. *)
 Lemma exposure_refl Γ A :
-  forall s, typing Σ Γ A (tSort s) ->
-    typing Σ Γ A (tSort s) * convSpec0 typing Σ Γ  A A (tSort s).
+  forall s, Σ ⨾ Γ ⊢ A : tSort s ->
+    (Σ ⨾ Γ ⊢ A : tSort s) * (Σ ⨾ Γ ⊢ A ≡ A : tSort s).
 Proof. intros s hA. exact (hA, conv_Refl typing Σ Γ  A (tSort s) hA). Qed.
 
 (** Retype a term along an exposure of its type. *)
-Lemma exposed_transport_cert {Γ t A X} (ht : typing Σ Γ t A)
-    (convs : forall s, typing Σ Γ A (tSort s) ->
-      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  A X (tSort s)) :
-    typing Σ Γ t X.
+Lemma exposed_transport_cert {Γ t A X} (ht : Σ ⨾ Γ ⊢ t : A)
+    (convs : forall s, Σ ⨾ Γ ⊢ A : tSort s ->
+      (Σ ⨾ Γ ⊢ X : tSort s) * (Σ ⨾ Γ ⊢ A ≡ X : tSort s)) :
+    Σ ⨾ Γ ⊢ t : X.
 Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) ht) as [s hA].
   destruct (convs s hA) as [hX conv].
@@ -66,9 +66,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     agreement of their weak-head constructors.  (Without that premise the
     statement is false: [t : nat] and [t : tUp Set Type1 nat].) *)
 Lemma inferred_type_head_agreement {Γ t I E X}
-    (inferred : typing Σ Γ t I) (assigned : typing Σ Γ t E)
-    (convs : forall s, typing Σ Γ I (tSort s) ->
-      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  I X (tSort s))
+    (inferred : Σ ⨾ Γ ⊢ t : I) (assigned : Σ ⨾ Γ ⊢ t : E)
+    (convs : forall s, Σ ⨾ Γ ⊢ I : tSort s ->
+      (Σ ⨾ Γ ⊢ X : tSort s) * (Σ ⨾ Γ ⊢ I ≡ X : tSort s))
     (normal : TypingCertificates.whnf Σ Γ X)
     (expected_normal : TypingCertificates.whnf Σ Γ E)
     (core : PCUICChainCollapse.lift_core X = X)
@@ -84,10 +84,10 @@ Qed.
 (** A function's inferred head is a product even if its initially inferred
     type differs from the product supplied by declarative typing. *)
 Lemma inferred_product_head {Γ t I na sA sB A B X}
-    (inferred : typing Σ Γ t I)
-    (assigned : typing Σ Γ t (tProd na sA sB A B))
-    (convs : forall s, typing Σ Γ I (tSort s) ->
-      typing Σ Γ X (tSort s) * convSpec0 typing Σ Γ  I X (tSort s))
+    (inferred : Σ ⨾ Γ ⊢ t : I)
+    (assigned : Σ ⨾ Γ ⊢ t : tProd na sA sB A B)
+    (convs : forall s, Σ ⨾ Γ ⊢ I : tSort s ->
+      (Σ ⨾ Γ ⊢ X : tSort s) * (Σ ⨾ Γ ⊢ I ≡ X : tSort s))
     (normal : TypingCertificates.whnf Σ Γ X)
     (core : PCUICChainCollapse.lift_core X = X) :
     {na' & {sA' & {sB' & {A' & {B' & X = tProd na' sA' sB' A' B'}}}}}.
@@ -266,8 +266,8 @@ Section AssignmentAgreement.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Lemma reconstructed_subject_retype {Γ t t' A B}
-    (subjects : convSpec0 typing Σ Γ  t t' A)
-    (assigned : typing Σ Γ t B) : convSpec0 typing Σ Γ  t t' B.
+    (subjects : Σ ⨾ Γ ⊢ t ≡ t' : A)
+    (assigned : Σ ⨾ Γ ⊢ t : B) : Σ ⨾ Γ ⊢ t ≡ t' : B.
 Proof.
   exact (conversion_retype wfΣ subjects assigned).
 Qed.
@@ -281,9 +281,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** A reconstruction typed at an inductive type agrees with the reference
     one: chains between inductive types collapse to conversions. *)
 Lemma reconstructed_inductive_conversion {Γ t t' i u l i' u' l'}
-    (subjects : convSpec0 typing Σ Γ  t t' (tInd i u l))
-    (assigned : typing Σ Γ t' (tInd i' u' l')) :
-  {s & convSpec0 typing Σ Γ  (tInd i u l) (tInd i' u' l') (tSort s)} +
+    (subjects : Σ ⨾ Γ ⊢ t ≡ t' : tInd i u l)
+    (assigned : Σ ⨾ Γ ⊢ t' : tInd i' u' l') :
+  {s & Σ ⨾ Γ ⊢ tInd i u l ≡ tInd i' u' l' : tSort s} +
   var_nodes (Σ := Σ) Γ (tInd i u l) (tInd i' u' l').
 Proof.
   pose proof (endpoints := conv_typing wfΣ Γ  t t' _ subjects).
@@ -298,11 +298,11 @@ Qed.
     congruence from the two typings of the reconstructed function. *)
 Lemma reconstructed_application_conversion
     {Γ na na' sA sA' sB sB' A A' B B' f f' a a'}
-    (heads : convSpec0 typing Σ Γ  f f' (tProd na sA sB A B))
-    (arguments : convSpec0 typing Σ Γ  a a' A)
-    (new_head : typing Σ Γ f' (tProd na' sA' sB' A' B')) :
-  convSpec0 typing Σ Γ
-    (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (subst0 [a] B).
+    (heads : Σ ⨾ Γ ⊢ f ≡ f' : tProd na sA sB A B)
+    (arguments : Σ ⨾ Γ ⊢ a ≡ a' : A)
+    (new_head : Σ ⨾ Γ ⊢ f' : tProd na' sA' sB' A' B') :
+  Σ ⨾ Γ ⊢
+    tApp na sA sB A B f a ≡ tApp na' sA' sB' A' B' f' a' : subst0 [a] B.
 Proof.
   pose proof (hf' := (conv_typing wfΣ _  _ _ _ heads).2).
   pose proof (hc := typing_unique wfΣ Γ f' _ _ hf' new_head).
@@ -341,7 +341,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma reconstruction_context_assumption {Γ Γ' na na' s s' A A'}
     (contexts : conv_ctx Σ Γ Γ') (names : eq_binder_annot na na')
     (sorts : compare_sort Σ Conv s s')
-    (domains : convSpec0 typing Σ Γ  A A' (tSort s)) :
+    (domains : Σ ⨾ Γ ⊢ A ≡ A' : tSort s) :
   conv_ctx Σ (Γ ,, vass na s A) (Γ' ,, vass na' s' A').
 Proof.
   constructor; [exact contexts|].
@@ -352,8 +352,8 @@ Qed.
 Lemma reconstruction_context_definition {Γ Γ' na na' s s' b b' A A'}
     (contexts : conv_ctx Σ Γ Γ') (names : eq_binder_annot na na')
     (sorts : compare_sort Σ Conv s s')
-    (values : convSpec0 typing Σ Γ  b b' A)
-    (domains : convSpec0 typing Σ Γ  A A' (tSort s)) :
+    (values : Σ ⨾ Γ ⊢ b ≡ b' : A)
+    (domains : Σ ⨾ Γ ⊢ A ≡ A' : tSort s) :
   conv_ctx Σ (Γ ,, vdef na s b A) (Γ' ,, vdef na' s' b' A').
 Proof.
   constructor; [exact contexts|].
@@ -370,8 +370,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The two reconstructed domains determine convertible binder sorts and
     therefore the same relevance. *)
 Lemma reconstructed_domain_sort {Γ A A' s s'}
-    (domains : convSpec0 typing Σ Γ  A A' (tSort s))
-    (sorted : typing Σ Γ A' (tSort s')) : compare_sort Σ Conv s s'.
+    (domains : Σ ⨾ Γ ⊢ A ≡ A' : tSort s)
+    (sorted : Σ ⨾ Γ ⊢ A' : tSort s') : compare_sort Σ Conv s s'.
 Proof.
   exact (sort_of_type_unique wfΣ hNorm hInj
     (conv_typing wfΣ Γ  A A' (tSort s) domains).2 sorted).
@@ -379,14 +379,14 @@ Qed.
 
 Lemma reconstructed_product_conversion
     {Γ na sA sA' sB sB' A A' B B'}
-    (old_domain : typing Σ Γ A (tSort sA))
-    (new_domain : typing Σ Γ A' (tSort sA'))
+    (old_domain : Σ ⨾ Γ ⊢ A : tSort sA)
+    (new_domain : Σ ⨾ Γ ⊢ A' : tSort sA')
     (relevance : isSortRel sA na.(binder_relevance))
-    (domains : convSpec0 typing Σ Γ  A A' (tSort sA))
-    (new_codom : typing Σ (Γ ,, vass na sA' A') B' (tSort sB'))
-    (codomains : convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB)) :
-  convSpec0 typing Σ Γ
-    (tProd na sA sB A B) (tProd na sA' sB' A' B') (tSort (Sort.sort_of_product sA sB)).
+    (domains : Σ ⨾ Γ ⊢ A ≡ A' : tSort sA)
+    (new_codom : Σ ⨾ Γ ,, vass na sA' A' ⊢ B' : tSort sB')
+    (codomains : Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB) :
+  Σ ⨾ Γ ⊢
+    tProd na sA sB A B ≡ tProd na sA' sB' A' B' : tSort (Sort.sort_of_product sA sB).
 Proof.
   pose proof (sorts := reconstructed_domain_sort domains new_domain).
   pose proof (old_decl := recovered_assumption old_domain relevance).
@@ -408,16 +408,16 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma reconstructed_let_conversion
     {Γ na sA sA' sB A A' B B' value value' body body'}
-    (old_domain : typing Σ Γ A (tSort sA))
-    (new_domain : typing Σ Γ A' (tSort sA'))
+    (old_domain : Σ ⨾ Γ ⊢ A : tSort sA)
+    (new_domain : Σ ⨾ Γ ⊢ A' : tSort sA')
     (relevance : isSortRel sA na.(binder_relevance))
-    (domains : convSpec0 typing Σ Γ  A A' (tSort sA))
-    (values : convSpec0 typing Σ Γ  value value' A)
-    (old_codom : typing Σ (Γ ,, vdef na sA value A) B (tSort sB) )
-    (bodies : convSpec0 typing Σ (Γ ,, vdef na sA value A)  body body' B)
-    (new_body : typing Σ (Γ ,, vdef na sA' value' A') body' B') :
-  convSpec0 typing Σ Γ
-    (tLetIn na sA value A body B) (tLetIn na sA' value' A' body' B') (subst0 [value] B).
+    (domains : Σ ⨾ Γ ⊢ A ≡ A' : tSort sA)
+    (values : Σ ⨾ Γ ⊢ value ≡ value' : A)
+    (old_codom : Σ ⨾ Γ ,, vdef na sA value A ⊢ B : tSort sB )
+    (bodies : Σ ⨾ Γ ,, vdef na sA value A ⊢ body ≡ body' : B)
+    (new_body : Σ ⨾ Γ ,, vdef na sA' value' A' ⊢ body' : B') :
+  Σ ⨾ Γ ⊢
+    tLetIn na sA value A body B ≡ tLetIn na sA' value' A' body' B' : subst0 [value] B.
 Proof.
   pose proof (sorts := reconstructed_domain_sort wfΣ hInj hNorm domains new_domain).
   pose proof (old_value := (conv_typing wfΣ Γ  value value' A values).1).
@@ -494,7 +494,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hComparison : DeclarativeComparisonInjectivity Σ) (normalize : annotated_head_exposure (Σ)).
 
 Lemma sort_assigned_not_product {Γ t s na sA sB A B}
-    (typed : typing Σ Γ t (tSort s)) (function : typing Σ Γ t (tProd na sA sB A B)) : False.
+    (typed : Σ ⨾ Γ ⊢ t : tSort s) (function : Σ ⨾ Γ ⊢ t : tProd na sA sB A B) : False.
 Proof.
   destruct (inferred_product_head wfΣ hInj hNorm typed function
     (exposure_refl Γ (tSort s)) (TypingCertificates.dn_whnf_sort Σ Γ s) eq_refl)
@@ -502,7 +502,7 @@ Proof.
 Qed.
 
 Lemma inductive_assigned_not_product {Γ t ind u args na sA sB A B}
-    (typed : typing Σ Γ t (tInd ind u args)) (function : typing Σ Γ t (tProd na sA sB A B)) : False.
+    (typed : Σ ⨾ Γ ⊢ t : tInd ind u args) (function : Σ ⨾ Γ ⊢ t : tProd na sA sB A B) : False.
 Proof.
   destruct (inferred_product_head wfΣ hInj hNorm typed function
     (exposure_refl Γ (tInd ind u args)) (TypingCertificates.dn_whnf_ind Σ Γ ind u args) eq_refl)
@@ -556,11 +556,11 @@ Lemma reconstructed_branch_spine {Γ ci md id p Δ indices c}
     (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
     (hwPredicate : wf_local Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p))
     (hwΔ : wf_local Σ (Γ ,,, Δ))
-    (conclusion : typing Σ (Γ ,,, Δ)
-      (tInd ci.(ci_ind) p.(puinst) (map (lift0 #|Δ|) p.(pparams) ++ indices))
-      (tSort id.(ind_sort)@[p.(puinst)]))
-    (constructor : typing Σ (Γ ,,, Δ) c
-      (tInd ci.(ci_ind) p.(puinst) (map (lift0 #|Δ|) p.(pparams) ++ indices))) :
+    (conclusion : Σ ⨾ Γ ,,, Δ ⊢
+      tInd ci.(ci_ind) p.(puinst) (map (lift0 #|Δ|) p.(pparams) ++ indices) :
+      tSort id.(ind_sort)@[p.(puinst)])
+    (constructor : Σ ⨾ Γ ,,, Δ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (map (lift0 #|Δ|) p.(pparams) ++ indices)) :
     ctx_inst (typing Σ) (Γ ,,, Δ) (indices ++ [c])
       (List.rev (lift_context #|Δ| 0 (case_predicate_context ci.(ci_ind) md id p))).
 Proof.
@@ -661,7 +661,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     telescope consists precisely of their parameters. *)
 Lemma projection_parameter_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :
-  ind_telescope md id u = subst_instance u md.(ind_params).
+  ind_telescope md id u = md.(ind_params)@[u].
 Proof.
   destruct (on_declared_projection declared) as [[_ _] [[[_ projections] _] _]].
   pose proof (empty := on_projs_noidx _ _ _ _ _ _ projections).

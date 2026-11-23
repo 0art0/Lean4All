@@ -38,7 +38,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma projection_cofix_source Γ p u pars s subject A raw_definitions index raw_arguments rarg raw_body
- (typed : typing Σ Γ (tProj p u pars s subject) A)
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
  (head : AstUtils.decompose_app (trans subject) =
    (Ast.tCoFix raw_definitions index,raw_arguments))
  (unfolded : template_unfold true raw_definitions index = Some (rarg,raw_body)) :
@@ -84,7 +84,7 @@ Proof.
 Qed.
 
 Lemma spine_head_source Γ head arguments A raw
- (typed : typing Σ Γ (mkApps head arguments) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplatePartial.call_whnf (trans_local Γ) (trans head)) (Some raw)) :
@@ -105,7 +105,7 @@ Proof.
 Qed.
 
 Lemma spine_argument_source Γ head before arg after A raw
- (typed : typing Σ Γ (mkApps head (before ++ arg :: after)) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps head (before ++ arg :: after) : A)
  (argument_relevant : is_relevant typing Σ Γ arg.(aa_dom))
  (execution : under invariant
    (TemplatePartial.call_whnf (trans_local Γ) (trans arg.(aa_arg))) (Some raw)) :
@@ -130,7 +130,7 @@ Proof.
    exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
 Lemma lambda_dispatch Γ na sa sb domain codomain body arguments A raw
- (typed : typing Σ Γ (mkApps (tLambda na sa sb domain codomain body) arguments) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps (tLambda na sa sb domain codomain body) arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplateDeltaFree.application_step declarations (template_universes Σ)
@@ -148,13 +148,13 @@ Proof.
 Qed.
 
 Lemma result_spine_refl Γ head arguments A
- (typed : typing Σ Γ (mkApps head arguments) A) :
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A) :
  result (Σ:=Σ) Γ (mkApps head arguments) A
    (Some (Ast.mkApps (trans head) (map (fun a => trans a.(aa_arg)) arguments))).
 Proof. rewrite <- trans_mkApps. now apply result_refl. Qed.
 
 Lemma fix_dispatch Γ definitions index arguments A raw
- (typed : typing Σ Γ (mkApps (tFix definitions index) arguments) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps (tFix definitions index) arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplateDeltaFree.application_step declarations (template_universes Σ)
@@ -235,7 +235,7 @@ Proof.
 Qed.
 
 Lemma projection_dispatch Γ p u pars s subject A raw
- (typed : typing Σ Γ (tProj p u pars s subject) A)
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
   (TemplatePartial.whnf_step declarations (template_universes Σ) (trans_local Γ)

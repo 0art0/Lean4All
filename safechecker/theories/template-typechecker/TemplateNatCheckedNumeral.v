@@ -47,7 +47,7 @@ Lemma arithmetic_numeral_term_check_correct Γ term :
  exists result, arithmetic_numeral_term_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd key 0) (trans_local Γ) term ↦ result /\
  match result with None => True | Some _ =>
-  ∥ ∑ source, typing Σ Γ source (literal_nat_type key) * (trans source = term) ∥ end.
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥ end.
 Proof.
  intros local. unfold arithmetic_numeral_term_check.
  pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
@@ -62,7 +62,7 @@ Lemma arithmetic_numeral_term_accepted Γ term result :
  wf_local Σ Γ ->
  arithmetic_numeral_term_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans_local Γ) term ↦ Some result ->
- ∥ ∑ source, typing Σ Γ source (literal_nat_type key) * (trans source = term) ∥.
+ ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥.
 Proof.
  intros local observed. destruct (arithmetic_numeral_term_check_correct Γ term local)
   as [answer [execution correct]].
@@ -83,8 +83,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
 Lemma arithmetic_checked_numeral_sound ind raw value :
  arithmetic_checked_numeral declarations (template_universes Σ) valid_sort valid_instance ind raw value ↦ Some tt ->
- ∥ ∑ source, (typing Σ [] source (tInd ind [] []) * (trans source = raw)) *
-   convSpec0 typing Σ [] source (tNat ind value) (tInd ind [] []) ∥.
+ ∥ ∑ source, ((Σ ⨾ [] ⊢ source : tInd ind [] []) * (trans source = raw)) *
+   (Σ ⨾ [] ⊢ source ≡ tNat ind value : tInd ind [] []) ∥.
 Proof.
  unfold arithmetic_checked_numeral.
  destruct template_nat_literal_type as [A|] eqn:native;

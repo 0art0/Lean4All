@@ -447,9 +447,9 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
  (hComparison : PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ).
 Lemma nested_inductive_arguments_conversion Γ ind u args args' T
- (typed:typing Σ Γ (tInd ind u args)T)
- (related:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)args args'):
- convSpec0 typing Σ Γ (tInd ind u args)(tInd ind u args')T.
+ (typed:Σ ⨾ Γ ⊢ tInd ind u args : T)
+ (related:All2(fun a b=>forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ b : A)args args'):
+ Σ ⨾ Γ ⊢ tInd ind u args ≡ tInd ind u args' : T.
 Proof.
  depind typed.
  - eapply conv_Ind;try eassumption.
@@ -467,7 +467,7 @@ Qed.
 
 Lemma nested_uniform_arguments_conversion Γ nrec args parameters
  (uniform:All2(positivity_reduction Σ Γ)(firstn nrec args)parameters):
- All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
+ All2(fun a b=>forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ b : A)
    args (parameters++skipn nrec args).
 Proof.
  assert(tail:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
@@ -497,8 +497,8 @@ Proof. induction 1; cbn; congruence. Qed.
 
 (** Note 59: a chain of lifts over [p] collapses to one lift. *)
 Lemma nested_up_of_collapse Γ p w :
- forall s0 s, up_of p w -> typing Σ Γ p (tSort s0) -> typing Σ Γ w (tSort s) ->
- leq_sort Σ s0 s × convSpec0 typing Σ Γ  w (tUp s0 s p) (tSort s).
+ forall s0 s, up_of p w -> Σ ⨾ Γ ⊢ p : tSort s0 -> Σ ⨾ Γ ⊢ w : tSort s ->
+ leq_sort Σ s0 s × Σ ⨾ Γ ⊢ w ≡ tUp s0 s p : tSort s.
 Proof.
  induction w;intros z0 z up tp tw;
  match goal with |- _ × convSpec0 _ _ _  ?w _ _ => destruct(eqb_specT p w)as[same|other] end;
@@ -532,7 +532,7 @@ Qed.
     to [p].  With arity lifts in the chain (TO_REVIEW.md, 106) this is lift
     coherence: both terms have one erasure. *)
 Lemma nested_up_of_squeeze Γ p w A (up:up_of p w) :
- typing Σ Γ w A -> typing Σ Γ p A -> convSpec0 typing Σ Γ  w p A.
+ Σ ⨾ Γ ⊢ w : A -> Σ ⨾ Γ ⊢ p : A -> Σ ⨾ Γ ⊢ w ≡ p : A.
 Proof.
  intros tw tp.
  eapply(PCUICCertifiedNormalComputation.erasure_coherence wfΣ hNorm hInj hHeads hComparison).
@@ -544,9 +544,9 @@ Proof.
 Qed.
 
 (** Lifting a conversion [a ~ r] through the lifts of [up_of a a']. *)
-Lemma nested_up_of_congruence Γ a r (h:forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a r A) a' :
- up_of a a' -> forall A,typing Σ Γ a' A ->
- ∑ w,up_of r w × typing Σ Γ w A × convSpec0 typing Σ Γ  a' w A.
+Lemma nested_up_of_congruence Γ a r (h:forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ r : A) a' :
+ up_of a a' -> forall A,Σ ⨾ Γ ⊢ a' : A ->
+ ∑ w,up_of r w × Σ ⨾ Γ ⊢ w : A × Σ ⨾ Γ ⊢ a' ≡ w : A.
 Proof.
  induction a';intros up A ta';
  match goal with |- ∑ _, _ × _ × convSpec0 _ _ _  ?w _ _ => destruct(eqb_specT a w)as[same|other] end;
@@ -581,8 +581,8 @@ Proof.
 Qed.
 
 Lemma nested_up_reduct_conversion Γ a r (red:up_reduct Σ Γ a r) :
- forall a',up_of a a' -> forall A,typing Σ Γ a' A ->
- ∑ w,up_of r w × typing Σ Γ w A × convSpec0 typing Σ Γ  a' w A.
+ forall a',up_of a a' -> forall A,Σ ⨾ Γ ⊢ a' : A ->
+ ∑ w,up_of r w × Σ ⨾ Γ ⊢ w : A × Σ ⨾ Γ ⊢ a' ≡ w : A.
 Proof.
  induction red as [a b reduced|s s' a b red IH|upT s' a b red IH|a b d red1 IH1 red2 IH2];intros a' up A ta'.
  - exact(nested_up_of_congruence Γ a b
@@ -597,8 +597,8 @@ Qed.
 
 (** A uniform argument reaching lifts of its parameter converts to it when both share a type. *)
 Lemma nested_uniform_pair_conversion Γ a p A0
- (pair:∑ r,up_reduct Σ Γ a r * up_of p r)(ta:typing Σ Γ a A0)(tp:typing Σ Γ p A0) :
- forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a p A.
+ (pair:∑ r,up_reduct Σ Γ a r * up_of p r)(ta:Σ ⨾ Γ ⊢ a : A0)(tp:Σ ⨾ Γ ⊢ p : A0) :
+ forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ p : A.
 Proof.
  intros A ta'. destruct pair as [r[red up]].
  destruct(nested_up_reduct_conversion Γ a r red a (up_of_refl a) A ta')as[w[upw[tw c]]].
@@ -616,7 +616,7 @@ Lemma nested_parameter_walk Γ (base:wf_local Σ Γ) Ξ :
  PCUICTyping.ctx_inst (typing Σ) Γ args (subst_telescope σ 0 Ξ) ->
  PCUICTyping.ctx_inst (typing Σ) Γ (parameters ++ extra) (subst_telescope σ 0 Ξ) ->
  All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) (firstn #|parameters| args) parameters ->
- All2 (fun a p => forall A, typing Σ Γ a A -> convSpec0 typing Σ Γ  a p A)
+ All2 (fun a p => forall A, Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ a ≡ p : A)
    (firstn #|parameters| args) parameters.
 Proof.
  induction Ξ as [|d Ξ ih]; intros Δ σ args parameters extra source subs targs tparams pairs.
@@ -653,7 +653,7 @@ Proof.
        [exact source'|econstructor;[exact subs|exact t0|exact t0|now apply conv_Refl]|exact targs|exact moved|exact pairs].
 Qed.
 
-Lemma nested_ind_typing_inversion Γ ind u args T (typed:typing Σ Γ (tInd ind u args) T):
+Lemma nested_ind_typing_inversion Γ ind u args T (typed:Σ ⨾ Γ ⊢ tInd ind u args : T):
  ∑ mdecl idecl, declared_inductive Σ ind mdecl idecl ×
    consistent_instance_ext Σ mdecl.(ind_universes) u ×
    PCUICTyping.ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)).
@@ -689,9 +689,9 @@ Proof. revert l;induction n;intros [|a l];cbn;f_equal;auto. Qed.
 
 Lemma nested_parameter_instance_conversion owner u Γ nrec args parameters T
  (instance:nested_parameter_instance owner u Γ parameters)
- (typed:typing Σ Γ (tInd owner u args) T)
+ (typed:Σ ⨾ Γ ⊢ tInd owner u args : T)
  (uniform:All2 (fun a p => ∑ r, up_reduct Σ Γ a r * up_of p r) (firstn nrec args) parameters):
- All2 (fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
+ All2 (fun a b=>forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ b : A)
    args (parameters ++ skipn nrec args).
 Proof.
  destruct instance as (mdecl&idecl&Ξp&Ξr&extra&decl&split&inst).
@@ -728,8 +728,8 @@ Theorem nested_abstraction_restoration owner marker u nrec
  forall parameters Γ source output,
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
  nested_parameter_instance owner u Γ parameters ->
- forall T,typing Σ Γ source T -> no_ind_occ marker.(inductive_mind)source ->
- convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
+ forall T,Σ ⨾ Γ ⊢ source : T -> no_ind_occ marker.(inductive_mind)source ->
+ Σ ⨾ Γ ⊢ source ≡ nested_restore_marker marker owner parameters output : T.
 Proof.
  fix restore 5. intros parameters Γ source output abstraction instance T typed missing.
  destruct abstraction as [parameters Γ t absent
@@ -821,8 +821,8 @@ Corollary nested_fresh_abstraction_restoration owner marker u nrec parameters Γ
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (abstraction:abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
  (instance:nested_parameter_instance owner u Γ parameters)
- (typed:typing Σ Γ source T):
- convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
+ (typed:Σ ⨾ Γ ⊢ source : T):
+ Σ ⨾ Γ ⊢ source ≡ nested_restore_marker marker owner parameters output : T.
 Proof.
  eapply nested_abstraction_restoration;[exact fresh|exact abstraction|exact instance|exact typed|].
  eapply typing_undeclared_inductive_absent;eassumption.
@@ -831,8 +831,8 @@ Corollary nested_fresh_abstraction_restoration_typing owner marker u nrec parame
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (abstraction:abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
  (instance:nested_parameter_instance owner u Γ parameters)
- (typed:typing Σ Γ source T):
- typing Σ Γ(nested_restore_marker marker owner parameters output)T.
+ (typed:Σ ⨾ Γ ⊢ source : T):
+ Σ ⨾ Γ ⊢ nested_restore_marker marker owner parameters output : T.
 Proof.
  eapply conv_typing;[exact wfΣ|].
  eapply nested_fresh_abstraction_restoration;eassumption.
@@ -909,14 +909,14 @@ Section NonproofChain.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:GuardCheckerCorrect}
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ)(hHeads:DeclarativeNeutralInjectivity Σ)
  (hNorm:PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
-Lemma nested_up_body_nonproof Γ s s' A T : typing Σ Γ (tUp s s' A) T -> nested_typed_nonproof Σ Γ A.
+Lemma nested_up_body_nonproof Γ s s' A T : Σ ⨾ Γ ⊢ tUp s s' A : T -> nested_typed_nonproof Σ Γ A.
 Proof.
  intro typed. destruct (PCUICConversionBoundary.inversion_tUp typed) as [typedA _].
  exists (tSort s), (Sort.super s). split; [split; [exact typedA|]|].
  - apply type_Sort; [exact (typing_wf_local typedA)|exact (PCUICWfUniverses.typing_wf_sort wfΣ typedA)].
  - destruct s; cbn; discriminate.
 Qed.
-Lemma nested_upA_body_nonproof Γ T s' f X : typing Σ Γ (tUpA T s' f) X -> nested_typed_nonproof Σ Γ f.
+Lemma nested_upA_body_nonproof Γ T s' f X : Σ ⨾ Γ ⊢ tUpA T s' f : X -> nested_typed_nonproof Σ Γ f.
 Proof.
  intro typed. destruct (upA_body_typed_nonproof wfΣ hInj hHeads hNorm _ _ _ _ _ typed) as [sT body].
  exists T, sT. exact body.
@@ -928,7 +928,7 @@ Proof.
  split; [split; [|exact sorted]|exact nonproof].
  exact (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ step _ typed).1.
 Qed.
-Lemma nested_core_nonproof Γ t : forall T, typing Σ Γ t T ->
+Lemma nested_core_nonproof Γ t : forall T, Σ ⨾ Γ ⊢ t : T ->
  nested_typed_nonproof Σ Γ t -> nested_typed_nonproof Σ Γ (TemplateConversionSimulations.TemplateConversionReduction.source_surface_core t).
 Proof.
  induction t; intros X typed nonproof; try exact nonproof; cbn [TemplateConversionSimulations.TemplateConversionReduction.source_surface_core].
@@ -1014,7 +1014,7 @@ Proof.
 Qed.
 Lemma nested_typed_uniform_arguments_conversion Γ nrec args parameters
  (uniform:nested_typed_uniform_parameters Σ Γ(firstn nrec args)parameters):
- All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
+ All2(fun a b=>forall A,Σ ⨾ Γ ⊢ a : A->Σ ⨾ Γ ⊢ a ≡ b : A)
  args(parameters++skipn nrec args).
 Proof.
  assert(prefix:All2(fun a b=>forall A,typing Σ Γ a A->convSpec0 typing Σ Γ  a b A)
@@ -1031,8 +1031,8 @@ Theorem nested_typed_abstraction_restoration owner marker u nrec
  (fresh:lookup_env Σ marker.(inductive_mind)=None):
  forall parameters Γ source output,
  typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
- forall T,typing Σ Γ source T -> no_ind_occ marker.(inductive_mind)source ->
- convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
+ forall T,Σ ⨾ Γ ⊢ source : T -> no_ind_occ marker.(inductive_mind)source ->
+ Σ ⨾ Γ ⊢ source ≡ nested_restore_marker marker owner parameters output : T.
 Proof.
  fix restore 5. intros parameters Γ source output abstraction T typed missing.
  destruct abstraction as [parameters Γ t absent
@@ -1123,8 +1123,8 @@ Qed.
 Corollary nested_fresh_typed_abstraction_restoration owner marker u nrec parameters Γ source output T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (abstraction:typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
- (typed:typing Σ Γ source T):
- convSpec0 typing Σ Γ  source(nested_restore_marker marker owner parameters output)T.
+ (typed:Σ ⨾ Γ ⊢ source : T):
+ Σ ⨾ Γ ⊢ source ≡ nested_restore_marker marker owner parameters output : T.
 Proof.
  eapply nested_typed_abstraction_restoration;[exact fresh|exact abstraction|exact typed|].
  eapply typing_undeclared_inductive_absent;eassumption.
@@ -1132,8 +1132,8 @@ Qed.
 Corollary nested_fresh_typed_abstraction_restoration_typing owner marker u nrec parameters Γ source output T
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (abstraction:typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ source output)
- (typed:typing Σ Γ source T):
- typing Σ Γ(nested_restore_marker marker owner parameters output)T.
+ (typed:Σ ⨾ Γ ⊢ source : T):
+ Σ ⨾ Γ ⊢ nested_restore_marker marker owner parameters output : T.
 Proof.
  eapply conv_typing;[exact wfΣ|].
  eapply nested_fresh_typed_abstraction_restoration;eassumption.
@@ -1146,8 +1146,8 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm:TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_typed_nonproof_excludes_proof Γ t P
- (nonproof:nested_typed_nonproof Σ Γ t)(proof:typing Σ Γ t P)
- (proposition:typing Σ Γ P(tSort sSProp)):False.
+ (nonproof:nested_typed_nonproof Σ Γ t)(proof:Σ ⨾ Γ ⊢ t : P)
+ (proposition:Σ ⨾ Γ ⊢ P : tSort sSProp):False.
 Proof.
  destruct nonproof as[A[s[[typed sorted]different]]].
  eapply(term_relevance_unique wfΣ hNorm hInj typed proof).
@@ -1156,7 +1156,7 @@ Proof.
 Qed.
 Theorem nested_typed_proof_abstraction_identity owner marker u nrec parameters Γ t output P
  (abstracted:typed_abstract_nested_constructor Σ owner marker u nrec parameters Γ t output):
- typing Σ Γ t P -> typing Σ Γ P(tSort sSProp) -> output=t.
+ Σ ⨾ Γ ⊢ t : P -> Σ ⨾ Γ ⊢ P : tSort sSProp -> output=t.
 Proof.
  destruct abstracted;intros typed sorted;[reflexivity|..].
  all: exfalso;eapply nested_typed_nonproof_excludes_proof;eassumption.
@@ -1164,15 +1164,15 @@ Qed.
 Theorem nested_common_proof_abstraction_identity owner marker u nrec parameters Γ t output P
  (abstracted:comparison_abstract_nested_constructor(convSpec0 typing)
    Σ owner marker u nrec parameters Γ t output):
- typing Σ Γ t P -> typing Σ Γ P(tSort sSProp) -> output=t.
+ Σ ⨾ Γ ⊢ t : P -> Σ ⨾ Γ ⊢ P : tSort sSProp -> output=t.
 Proof.
  apply(nested_typed_proof_abstraction_identity owner marker u nrec parameters Γ t output P).
  eapply nested_common_abstraction_to_typed;[exact wfΣ|exact abstracted].
 Qed.
 End ProofOpacity.
 Lemma nested_uniform_proof_parameter {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
- Σ Γ p q P(typed_p:typing Σ Γ p P)(typed_q:typing Σ Γ q P)
- (sorted:typing Σ Γ P(tSort sSProp)):
+ Σ Γ p q P(typed_p:Σ ⨾ Γ ⊢ p : P)(typed_q:Σ ⨾ Γ ⊢ q : P)
+ (sorted:Σ ⨾ Γ ⊢ P : tSort sSProp):
  nested_typed_uniform_parameters Σ Γ[p][q].
 Proof.
  constructor;[|constructor]. exists P. apply conv_PI;[exact typed_p|exact typed_q|].
@@ -1195,13 +1195,13 @@ Lemma nested_restoration_instance_parameters instance parameters n:
  map(lift n 0)(map(subst_instance instance)parameters).
 Proof. rw !map_map. apply map_ext. intro t. apply subst_instance_lift. Qed.
 Lemma nested_restoration_instance_parameters_comp instance parameters n:
- map(fun t=>lift n 0(subst_instance instance t))parameters=
+ map(fun t=>lift0 n t@[instance])parameters=
  map(subst_instance instance)(map(lift n 0)parameters).
 Proof. rw !map_map. apply map_ext. intro t. symmetry. apply subst_instance_lift. Qed.
 Lemma nested_restore_marker_instance marker owner t:
  forall instance parameters,
- nested_restore_marker marker owner(map(subst_instance instance)parameters)(subst_instance instance t)=
- subst_instance instance(nested_restore_marker marker owner parameters t).
+ nested_restore_marker marker owner(map(subst_instance instance)parameters) t@[instance]=
+ (nested_restore_marker marker owner parameters t)@[instance].
 Proof.
  induction t using term_forall_list_ind;intros instance parameters;cbn;
  unfold map_def,map_branch,map_predicate in *;cbn in *;
@@ -1257,7 +1257,7 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_restoration_lift_parameters n k b parameters:
- map(fun t=>lift b 0(lift n k t))parameters=
+ map(fun t=>lift0 b (lift n k t))parameters=
  map(lift n(b+k))(map(lift b 0)parameters).
 Proof.
  rw map_map. apply map_ext. intro t. rw permute_lift;[lia|]. now rw Nat.add_comm.
@@ -1286,7 +1286,7 @@ Proof.
 Qed.
 
 Lemma nested_restoration_substitution_parameters values k b parameters:
- map(fun t=>lift b 0(subst values k t))parameters=
+ map(fun t=>lift0 b (subst values k t))parameters=
  map(subst values(b+k))(map(lift b 0)parameters).
 Proof.
  rw map_map. apply map_ext. intro t. rw commut_lift_subst_rec;[lia|]. now rw Nat.add_comm.
@@ -1373,7 +1373,7 @@ Lemma nested_restore_prefix_lifts b k parameters:
  map(lift b 0)(map(lift k 0)parameters)=map(lift(b+k)0)parameters.
 Proof. rw map_map. apply map_ext. intro t. apply simpl_lift;lia. Qed.
 Lemma nested_restore_prefix_lifts_comp b k parameters:
- map(fun t=>lift b 0(lift k 0 t))parameters=map(lift(b+k)0)parameters.
+ map(fun t=>lift0 b (lift0 k t))parameters=map(lift(b+k)0)parameters.
 Proof. rw -(map_map (lift k 0) (lift b 0)). apply nested_restore_prefix_lifts. Qed.
 Lemma nested_restore_prefix_substitution values k parameters:
  map(subst values k)(map annotation_skeleton(map(lift(k+#|values|)0)parameters))=
@@ -1598,7 +1598,7 @@ Lemma nested_restored_delta_step Γ name u declaration body
  (declared:declared_constant Σ name declaration)(value:declaration.(cst_body)=Some body)
  (closed:closed body):
  ∑ st:positivity_step Σ Γ(nested_restore_marker marker owner parameters(tConst name u))
-   (nested_restore_marker marker owner parameters(subst_instance u body)),positivity_drop st=false.
+   (nested_restore_marker marker owner parameters body@[u]),positivity_drop st=false.
 Proof.
  rw (nested_restore_marker_absent marker owner (subst_instance u body) parameters).
  - rw no_ind_occ_subst_instance. eapply declared_constant_body_fresh_absent;

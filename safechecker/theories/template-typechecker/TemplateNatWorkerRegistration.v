@@ -298,11 +298,11 @@ Theorem arithmetic_worker_registration_instance r
  let descriptor := recursive_signature Σ key _ _ _ _ _ _
    (registered_dependencies _ _ _ _ certificate) in
  let bound := checked_worker_bound_function Σ key _ _ descriptor in
- wf_local Σ Γ -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) y) ->
- typing Σ Γ fuel (literal_nat_type key) -> typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key -> Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (map trans [hf;x;fuel;hy;y]) 0
    (arithmetic_raw_worker_step_lhs (mkInd key 0) r.(registration_worker)))
@@ -327,11 +327,11 @@ Theorem arithmetic_worker_registered_frame_arguments r
    (registered_dependencies _ _ _ _ certificate) in
  let bound := checked_worker_bound_function Σ key _ _ descriptor in
  let frame := registered_frame_body _ _ _ _ certificate in
- wf_local Σ Γ -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) y) ->
- typing Σ Γ fuel (literal_nat_type key) -> typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key -> Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
  subslet Σ Γ (map (subst0 [hf;x;fuel;hy;y]) (List.rev (registered_arguments _ _ _ _ certificate)))
   (arithmetic_boolean_frame_context key boolean
    (checked_frame_negate _ _ _ _ frame) (checked_frame_positive _ _ _ _ frame)
@@ -358,14 +358,14 @@ Theorem arithmetic_worker_registered_frame_body_instance r
    (registered_dependencies _ _ _ _ certificate) in
  let bound := checked_worker_bound_function Σ key _ _ descriptor in
  let frame := registered_frame_body _ _ _ _ certificate in
- wf_local Σ Γ -> typing Σ Γ y (literal_nat_type key) ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) y) ->
- typing Σ Γ fuel (literal_nat_type key) -> typing Σ Γ x (literal_nat_type key) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound x (literal_nat_next key fuel)) ->
- typing Σ Γ
-  (subst0 (map (subst0 [hf;x;fuel;hy;y]) (List.rev (registered_arguments _ _ _ _ certificate)))
-   (checked_frame_body _ _ _ _ frame)) (literal_nat_type key).
+ wf_local Σ Γ -> Σ ⨾ Γ ⊢ y : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) y ->
+ Σ ⨾ Γ ⊢ fuel : literal_nat_type key -> Σ ⨾ Γ ⊢ x : literal_nat_type key ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound x (literal_nat_next key fuel) ->
+ Σ ⨾ Γ ⊢
+  subst0 (map (subst0 [hf;x;fuel;hy;y]) (List.rev (registered_arguments _ _ _ _ certificate)))
+   (checked_frame_body _ _ _ _ frame) : literal_nat_type key.
 Proof.
  cbn zeta;intros local ty thy tf tx thf.
  pose proof (arithmetic_worker_registered_frame_arguments r certificate Γ y hy fuel x hf

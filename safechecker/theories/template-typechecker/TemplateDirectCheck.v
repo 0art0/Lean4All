@@ -423,7 +423,7 @@ Local Abbreviation check := (direct_check declarations universes).
 Definition direct_inference_spec Γ raw result : Prop :=
   match result with
   | None => True
-  | Some A => ∥ ∑ t T, typing Σ Γ t T * (trans t = raw) * (trans T = A) ∥
+  | Some A => ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * (trans t = raw) * (trans T = A) ∥
   end.
 
 Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) : Prop :=
@@ -431,16 +431,16 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
 
 (** The existing head totality theorem applies to every call made by the
     new checker once its preceding inference has succeeded. *)
-Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
-Lemma direct_product_view_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_product_view_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, direct_product_view declarations universes (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   destruct (direct_head_total _ _ _ sorted) as [H [run rest]].
   unfold direct_product_view. revert run. destruct (trans A) eqn:shape; intros run;
@@ -454,7 +454,7 @@ Lemma direct_sort_correct Γ raw inferred
   exists result, sort_of (trans_local Γ) inferred ↦ result /\
     match result with
     | None => True
-    | Some s => ∥ ∑ A, typing Σ Γ A (tSort s) * (trans A = raw) ∥
+    | Some s => ∥ ∑ A, (Σ ⨾ Γ ⊢ A : tSort s) * (trans A = raw) ∥
     end.
 Proof.
   destruct correct as [[A|] [computed sound]].
@@ -474,7 +474,7 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
-Lemma direct_chain_surface_core Γ H s : typing Σ Γ H (tSort s) -> Chain Σ Γ H (source_surface_core H).
+Lemma direct_chain_surface_core Γ H s : Σ ⨾ Γ ⊢ H : tSort s -> Chain Σ Γ H (source_surface_core H).
 Proof.
   revert s. induction H; intros s0 h; try apply chain_nil.
   - cbn [source_surface_core].
@@ -484,12 +484,12 @@ Proof.
 Qed.
 
 Lemma direct_check_correct Γ raw inferred A s
-    (sorted : typing Σ Γ A (tSort s))
+    (sorted : Σ ⨾ Γ ⊢ A : tSort s)
     (correct : direct_inference_correct Γ raw inferred) :
   exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
     match result with
     | None => True
-    | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
+    | Some _ => ∥ ∑ t, (Σ ⨾ Γ ⊢ t : A) * (trans t = raw) ∥
     end.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
   destruct correct as [[B|] [computed sound]].
@@ -516,11 +516,11 @@ Qed.
     run terminates, and acceptance yields an annotated term of that type
     erasing to the checked raw term. *)
 Definition direct_check_contract Γ raw (checker : T.term -> partial (option unit)) : Prop :=
-  forall A s, typing Σ Γ A (tSort s) ->
+  forall A s, Σ ⨾ Γ ⊢ A : tSort s ->
     exists result, checker (trans A) ↦ result /\
       match result with
       | None => True
-      | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
+      | Some _ => ∥ ∑ t, (Σ ⨾ Γ ⊢ t : A) * (trans t = raw) ∥
       end.
 
 Lemma direct_check_contract_of Γ raw inferred
@@ -532,7 +532,7 @@ Qed.
 
 Lemma direct_check_lambda_correct Γ (wfΓ : wf_local Σ Γ) na rawD rawb domain body fallback
     (domain_correct : direct_inference_correct Γ rawD domain)
-    (body_correct : forall s D, typing Σ Γ D (tSort s) -> trans D = rawD ->
+    (body_correct : forall s D, Σ ⨾ Γ ⊢ D : tSort s -> trans D = rawD ->
       isSortRel s na.(binder_relevance) ->
       direct_check_contract (Γ ,, vass na s D) rawb (body (trans_local (Γ ,, vass na s D))))
     (fallback_correct : direct_check_contract Γ (T.tLambda na rawD rawb) fallback) :
@@ -603,7 +603,7 @@ Lemma direct_check_let_correct Γ (wfΓ : wf_local Σ Γ) na rawb rawD rawt decl
     (type_correct : direct_inference_correct Γ rawD declared_type)
     (bound_correct : direct_check_contract Γ rawb bound)
     (body_correct : forall s b D,
-      typing Σ Γ D (tSort s) -> typing Σ Γ b D ->
+      Σ ⨾ Γ ⊢ D : tSort s -> Σ ⨾ Γ ⊢ b : D ->
       trans D = rawD -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
       direct_check_contract (Γ ,, vdef na s b D) rawt (body (trans_local (Γ ,, vdef na s b D)))) :
   direct_check_contract Γ (T.tLetIn na rawb rawD rawt)
@@ -646,7 +646,7 @@ Qed.
 Lemma direct_product_correct Γ na rawA rawB domain codomain
     (domain_correct : direct_inference_correct Γ rawA domain)
     (codomain_correct : forall sa A,
-      typing Σ Γ A (tSort sa) -> trans A = rawA ->
+      Σ ⨾ Γ ⊢ A : tSort sa -> trans A = rawA ->
       isSortRel sa na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vass na sa A) rawB (codomain tt)) :
   direct_inference_correct Γ (T.tProd na rawA rawB)
@@ -683,7 +683,7 @@ Qed.
 Lemma direct_lambda_correct Γ na rawA rawb domain body
     (domain_correct : direct_inference_correct Γ rawA domain)
     (body_correct : forall sa A,
-      typing Σ Γ A (tSort sa) -> trans A = rawA ->
+      Σ ⨾ Γ ⊢ A : tSort sa -> trans A = rawA ->
       isSortRel sa na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vass na sa A) rawb (body tt)) :
   direct_inference_correct Γ (T.tLambda na rawA rawb)
@@ -716,7 +716,7 @@ Lemma direct_let_correct Γ na rawb rawA rawt declared_type bound body
     (type_correct : direct_inference_correct Γ rawA declared_type)
     (bound_correct : direct_check_contract Γ rawb bound)
     (body_correct : forall s b A,
-      typing Σ Γ A (tSort s) -> typing Σ Γ b A ->
+      Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ b : A ->
       trans A = rawA -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vdef na s b A) rawt (body tt)) :
   direct_inference_correct Γ (T.tLetIn na rawb rawA rawt)
@@ -804,11 +804,11 @@ Qed.
 Definition direct_typed_preimage Γ (result : option T.term) : Prop :=
   match result with
   | None => True
-  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) ∥
+  | Some P => ∥ ∑ Pp sP, (Σ ⨾ Γ ⊢ Pp : tSort sP) * (trans Pp = P) ∥
   end.
 
 Lemma direct_interpolate_leaf Γc Γq Cp sC Qp sQ
-    (hC : typing Σ Γc Cp (tSort sC)) (hQ : typing Σ Γq Qp (tSort sQ)) :
+    (hC : Σ ⨾ Γc ⊢ Cp : tSort sC) (hQ : Σ ⨾ Γq ⊢ Qp : tSort sQ) :
   exists result,
     (let* HC := head (trans_local Γc) (trans Cp) in
      let* HQ := head (trans_local Γq) (trans Qp) in
@@ -833,7 +833,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
 Qed.
 
 Lemma direct_interpolate_correct C : forall Γc Γq Cp sC Qp sQ,
-  typing Σ Γc Cp (tSort sC) -> typing Σ Γq Qp (tSort sQ) -> trans Cp = C ->
+  Σ ⨾ Γc ⊢ Cp : tSort sC -> Σ ⨾ Γq ⊢ Qp : tSort sQ -> trans Cp = C ->
   exists result, direct_interpolate declarations universes (trans_local Γc) (trans_local Γq) C (trans Qp)
     ↦ result /\ direct_typed_preimage Γc result.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
@@ -868,14 +868,14 @@ Definition direct_spine_target Γ Ap (arguments : list (T.term * (T.term -> part
     (result : option T.term) : Prop :=
   match result with
   | None => True
-  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) *
-      (forall h, typing Σ Γ h Pp ->
-        ∥ ∑ t, typing Σ Γ t Ap * (trans t = T.mkApps (trans h) (map fst arguments)) ∥) ∥
+  | Some P => ∥ ∑ Pp sP, (Σ ⨾ Γ ⊢ Pp : tSort sP) * (trans Pp = P) *
+      (forall h, Σ ⨾ Γ ⊢ h : Pp ->
+        ∥ ∑ t, (Σ ⨾ Γ ⊢ t : Ap) * (trans t = T.mkApps (trans h) (map fst arguments)) ∥) ∥
   end.
 
-Lemma direct_spine_interpolant_correct Γ Ap sA (sortedA : typing Σ Γ Ap (tSort sA)) arguments :
+Lemma direct_spine_interpolant_correct Γ Ap sA (sortedA : Σ ⨾ Γ ⊢ Ap : tSort sA) arguments :
   All (fun a => direct_check_contract Γ a.1 a.2) arguments ->
-  forall Xp sX, typing Σ Γ Xp (tSort sX) ->
+  forall Xp sX, Σ ⨾ Γ ⊢ Xp : tSort sX ->
   exists result, direct_spine_interpolant declarations universes (trans_local Γ) (trans Xp) arguments (trans Ap)
     ↦ result /\ direct_spine_target Γ Ap arguments result.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
@@ -1056,12 +1056,12 @@ Proof.
   - rewrite prim_type_equation_3. reflexivity.
 Qed.
 
-Lemma direct_check_all_correct Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_check_all_correct Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   forall xs values, All2 (fun x v => direct_check_contract Γ x v) xs values ->
   exists result, direct_check_all values (trans A) ↦ result /\
     match result with
     | None => True
-    | Some _ => ∥ ∑ xs', All (fun x => typing Σ Γ x A) xs' * (map trans xs' = xs) ∥
+    | Some _ => ∥ ∑ xs', All (fun x => Σ ⨾ Γ ⊢ x : A) xs' * (map trans xs' = xs) ∥
     end.
 Proof.
   intros xs values walk. induction walk as [|x v xs values correct _ IH].
@@ -1147,7 +1147,7 @@ Lemma direct_constant_complete kn inst cb
     (declared : declared_constant Σ kn cb)
     (consistent : consistent_instance_ext Σ cb.(cst_universes) inst) :
   direct_constant declarations valid_instance kn inst ↦
-    Some (trans (subst_instance inst cb.(cst_type))).
+    Some (trans cb.(cst_type)@[inst]).
 Proof.
   unfold direct_constant. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations signatures translated) _ _ declared).
   cbn [trans_constant_body E.cst_universes E.cst_type].
@@ -1158,7 +1158,7 @@ Corollary template_direct_constant_complete Γ kn inst cb
     (declared : declared_constant Σ kn cb)
     (consistent : consistent_instance_ext Σ cb.(cst_universes) inst) :
   template_direct_infer declarations universes valid_sort valid_instance
-    (Ast.tConst kn inst) Γ ↦ Some (trans (subst_instance inst cb.(cst_type))).
+    (Ast.tConst kn inst) Γ ↦ Some (trans cb.(cst_type)@[inst]).
 Proof. now apply direct_constant_complete. Qed.
 
 
@@ -1265,7 +1265,7 @@ Qed.
 
 Corollary template_direct_infer_sound raw Γ A (wfΓ : wf_local Σ Γ) :
   template_direct_infer declarations universes valid_sort valid_instance raw (trans_local Γ) ↦ Some A ->
-  ∥ ∑ t T, typing Σ Γ t T * (trans t = raw) * (trans T = A) ∥.
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * (trans t = raw) * (trans T = A) ∥.
 Proof.
   intro accepted. destruct (template_direct_infer_correct raw Γ wfΓ) as [result [computed sound]].
   pose proof (same := direct_hasdef_unique _ _ _ computed accepted).
@@ -1681,7 +1681,7 @@ Lemma direct_inductive_head_sound Γ ind inst md id rmd rid
     (body : trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid) :
   let result := direct_inductive_head rmd rid ind inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tInd ind inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose (Δ := ind_telescope md id inst).
@@ -1706,7 +1706,7 @@ Lemma direct_constructor_head_sound Γ ind k inst md id cd rmd
   let result := direct_constructor_head rmd
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) ind k inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared consistent).
@@ -1726,7 +1726,7 @@ Lemma direct_signature_head_sound Γ ind inst md id
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   let result := direct_signature_head (trans_mutual_signature md) (trans_inductive_signature id) ind inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tInd ind inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose (Δ := ind_telescope md id inst).
@@ -1746,7 +1746,7 @@ Qed.
 
 Theorem direct_global_head_sound Γ raw view A (wfΓ : wf_local Σ Γ) :
   direct_global_head declarations valid_instance raw = Some (view, A) ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) *
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) *
       (trans t = view) * (trans T = A) ∥.
 Proof.
   destruct raw; cbn [direct_global_head]; try discriminate.

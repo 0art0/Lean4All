@@ -30,7 +30,7 @@ Theorem direct_block_constructor_complete kn ninds i u params indices cd s r
     (wfindices : wf_local Σ (params ,,, indices))
     (inst : ctx_inst (typing Σ) (params ,,, cd.(cstr_args)) cd.(cstr_indices)
       (List.rev (lift_context #|cd.(cstr_args)| 0 indices)))
-    (typed : typing Σ [] cd.(cstr_type) (tSort r))
+    (typed : Σ ⨾ [] ⊢ cd.(cstr_type) : tSort r)
     (shape : cd.(cstr_type) = cstr_canonical u kn i params cd.(cstr_args) cd.(cstr_indices) s)
     (arity : context_assumptions cd.(cstr_args) = cd.(cstr_arity)) :
   exists ss, direct_block_constructor declarations universes
@@ -62,7 +62,7 @@ Theorem direct_block_constructors_complete kn ninds i u params indices s cds
     (ready : All (fun cd => wf_local Σ (params ,,, cd.(cstr_args)) *
       ctx_inst (typing Σ) (params ,,, cd.(cstr_args)) cd.(cstr_indices)
         (List.rev (lift_context #|cd.(cstr_args)| 0 indices)) *
-      (∑ r, typing Σ [] cd.(cstr_type) (tSort r)) *
+      (∑ r, Σ ⨾ [] ⊢ cd.(cstr_type) : tSort r) *
       (cd.(cstr_type) = cstr_canonical u kn i params cd.(cstr_args) cd.(cstr_indices) s) *
       (context_assumptions cd.(cstr_args) = cd.(cstr_arity))) cds) :
   exists datas, direct_block_constructors declarations universes

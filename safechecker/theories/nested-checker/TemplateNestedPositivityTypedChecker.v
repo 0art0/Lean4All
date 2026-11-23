@@ -98,7 +98,7 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
 
 (** Pairs already known to be convertible are uniformly typed. *)
 Lemma nested_uniform_typed_of_conversions Γ args parameters
- (pairs:All2(fun a b=>∑ A,convSpec0 typing Σ Γ  a b A)args parameters):
+ (pairs:All2(fun a b=>∑ A,Σ ⨾ Γ ⊢ a ≡ b : A)args parameters):
  nested_uniform_typed Σ Γ args parameters.
 Proof.
  induction pairs as[|a b args parameters[A same]pairs ih];[constructor|].

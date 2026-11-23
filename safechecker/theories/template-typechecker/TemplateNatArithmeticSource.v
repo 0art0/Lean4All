@@ -75,11 +75,11 @@ Let head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadPr
 Let leaves := template_split_completed_leaves wfΣ translated.
 
 Lemma arithmetic_backend_values Γ t u A s
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer, @template_backend_run declarations (template_universes Σ) certified_backend
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u)) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;
@@ -141,7 +141,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_reference_of_split Γ t u A s answer :
- typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ A : tSort s ->
  graph (TemplateSplit.step declarations (template_universes Σ))
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u))
   (Some answer) -> retained (trans_local Γ) (trans t) (trans u) ↦ Some answer.

@@ -41,8 +41,8 @@ Lemma movable_ind_arguments_complete bound
  Γ ind u u' args args' md id v s s' n n'
  (declared : declared_inductive Σ ind md id)
  (variance : ind_var ind md id = Some v)
- (typedL : typing Σ Γ (tInd ind u args) (tSort s))
- (typedR : typing Σ Γ (tInd ind u' args') (tSort s'))
+ (typedL : Σ ⨾ Γ ⊢ tInd ind u args : tSort s)
+ (typedR : Σ ⨾ Γ ⊢ tInd ind u' args' : tSort s')
  (left : C.deep_args Σ Γ args (List.rev (ind_telescope md id u)) n)
  (right : C.deep_args Σ Γ args' (List.rev (ind_telescope md id u')) n')
  (bounds : All (fun x => ∑ A nA so m,

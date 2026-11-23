@@ -91,9 +91,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (bfound : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)).
 
 Lemma arithmetic_boolean_endpoint_typing operation function boundary :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) ->
- typing Σ (arithmetic_two_context key) (arithmetic_boolean_open_left key boolean function boundary) (literal_nat_type boolean) *
- typing Σ (arithmetic_two_context key) (arithmetic_boolean_open_right key boolean operation function boundary) (literal_nat_type boolean).
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_boolean_open_left key boolean function boundary : literal_nat_type boolean) *
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_boolean_open_right key boolean operation function boundary : literal_nat_type boolean).
 Proof.
  intros typed. pose proof (arithmetic_two_context_wf view found) as local.
  pose proof (arithmetic_boolean_closed_function wfΣ _ _ typed local) as here.
@@ -112,12 +112,12 @@ Proof.
     exact (arithmetic_boolean_call_typing view found bview bfound _ _ _ _ here first second)].
 Qed.
 Lemma arithmetic_boolean_equation_sound operation function boundary :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) ->
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
  arithmetic_boolean_equation_check declarations (template_universes Σ) (mkInd key 0) (mkInd boolean 0)
   operation (trans function) boundary ↦ Some true ->
- ∥ convSpec0 typing Σ (arithmetic_two_context key)
-   (arithmetic_boolean_open_left key boolean function boundary)
-   (arithmetic_boolean_open_right key boolean operation function boundary) (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ arithmetic_two_context key ⊢
+   arithmetic_boolean_open_left key boolean function boundary ≡
+   arithmetic_boolean_open_right key boolean operation function boundary : literal_nat_type boolean ∥.
 Proof.
  intros typed observed. destruct (arithmetic_boolean_endpoint_typing operation function boundary typed) as [left right].
  pose proof (arithmetic_boolean_type_typing bview bfound _ (typing_wf_local left)) as sorted.
@@ -134,7 +134,7 @@ Proof.
  injection same as accepted;exact (proj1 agrees accepted).
 Qed.
 Lemma arithmetic_boolean_equation_total operation function boundary :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) -> exists answer,
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean -> exists answer,
  arithmetic_boolean_equation_check declarations (template_universes Σ) (mkInd key 0) (mkInd boolean 0)
   operation (trans function) boundary ↦ Some answer.
 Proof.
@@ -147,7 +147,7 @@ Proof.
  rewrite <- (arithmetic_context_erasure key), <- le, <- re;exact execution.
 Qed.
 Lemma arithmetic_boolean_list_total operation function boundaries :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) -> exists result,
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean -> exists result,
  arithmetic_boolean_check_list declarations (template_universes Σ) (mkInd key 0) (mkInd boolean 0)
   operation (trans function) boundaries ↦ result.
 Proof.
@@ -158,7 +158,7 @@ Proof.
    + exists None;cbn [arithmetic_boolean_check_list];eapply hasdef_bind;[exact checked|apply hasdef_ret].
 Qed.
 Lemma arithmetic_boolean_equations_sound operation function :
- typing Σ [] function (arithmetic_boolean_binary_type key boolean) ->
+ Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean ->
  arithmetic_boolean_check_list declarations (template_universes Σ) (mkInd key 0) (mkInd boolean 0)
   operation (trans function) arithmetic_boolean_boundaries ↦ Some tt ->
  ∥ arithmetic_open_boolean_equations (Σ := Σ) (key := key) (boolean := boolean) operation function ∥.
@@ -180,7 +180,7 @@ Context (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance
 Theorem arithmetic_boolean_validation_sound operation raw_function :
  arithmetic_validate_boolean declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (mkInd boolean 0) operation raw_function ↦ Some tt ->
- ∥ ∑ function, (typing Σ [] function (arithmetic_boolean_binary_type key boolean) * (trans function = raw_function)) *
+ ∥ ∑ function, ((Σ ⨾ [] ⊢ function : arithmetic_boolean_binary_type key boolean) * (trans function = raw_function)) *
   arithmetic_open_boolean_equations (Σ := Σ) (key := key) (boolean := boolean) operation function ∥.
 Proof.
  intros observed;unfold arithmetic_validate_boolean in observed.

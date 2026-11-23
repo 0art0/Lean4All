@@ -69,10 +69,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (found : lookup_env Σ.1 key = Some (InductiveDecl md)).
 
 Lemma shift_right_equation_typing division function successor :
- typing Σ [] division (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
- typing Σ (arithmetic_two_context key) (arithmetic_source_left key function successor) (literal_nat_type key) *
- typing Σ (arithmetic_two_context key) (shift_right_source_right key division function successor) (literal_nat_type key).
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
+ (Σ ⨾ arithmetic_two_context key ⊢ arithmetic_source_left key function successor : literal_nat_type key) *
+ (Σ ⨾ arithmetic_two_context key ⊢ shift_right_source_right key division function successor : literal_nat_type key).
 Proof.
  intros division_typed function_typed.
  pose proof (arithmetic_two_context_wf view found) as local.
@@ -89,13 +89,13 @@ Proof.
 Qed.
 
 Lemma shift_right_equation_sound division function successor :
- typing Σ [] division (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  shift_right_equation_check declarations (template_universes Σ) (mkInd key 0)
    (trans division) (trans function) successor ↦ Some true ->
- ∥ convSpec0 typing Σ (arithmetic_two_context key)
-   (arithmetic_source_left key function successor)
-   (shift_right_source_right key division function successor) (literal_nat_type key) ∥.
+ ∥ Σ ⨾ arithmetic_two_context key ⊢
+   arithmetic_source_left key function successor ≡
+   shift_right_source_right key division function successor : literal_nat_type key ∥.
 Proof.
  intros division_typed function_typed observed.
  destruct (shift_right_equation_typing division function successor division_typed function_typed) as [left right].
@@ -117,8 +117,8 @@ Proof.
 Qed.
 
 Lemma shift_right_equations_sound division function :
- typing Σ [] division (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  shift_right_equations_check declarations (template_universes Σ) (mkInd key 0)
    (trans division) (trans function) ↦ Some tt ->
  ∥ arithmetic_open_shift_right_equations (Σ := Σ) (key := key) division function ∥.
@@ -134,8 +134,8 @@ Proof.
               arithmetic_open_shift_right_successor := step |}).
 Qed.
 Lemma shift_right_equation_total division function successor :
- typing Σ [] division (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  exists answer, shift_right_equation_check declarations (template_universes Σ) (mkInd key 0)
   (trans division) (trans function) successor ↦ Some answer.
 Proof.
@@ -152,8 +152,8 @@ Proof.
 Qed.
 
 Lemma shift_right_equations_total division function :
- typing Σ [] division (arithmetic_binary_type key) ->
- typing Σ [] function (arithmetic_binary_type key) ->
+ Σ ⨾ [] ⊢ division : arithmetic_binary_type key ->
+ Σ ⨾ [] ⊢ function : arithmetic_binary_type key ->
  exists result, shift_right_equations_check declarations (template_universes Σ) (mkInd key 0)
   (trans division) (trans function) ↦ result.
 Proof.
@@ -177,7 +177,7 @@ Theorem arithmetic_shift_right_validation_sound raw_division raw_function :
   (mkInd key 0) (mkInd boolean 0) raw_division raw_function ↦ Some tt ->
  ∥ ∑ certificate : arithmetic_worker_entry_certificate Σ key boolean
      (arithmetic_worker_entry_candidate_in declarations (mkInd key 0) (mkInd boolean 0) raw_division true),
-    ∑ function, (typing Σ [] function (arithmetic_binary_type key) * (trans function = raw_function)) *
+    ∑ function, ((Σ ⨾ [] ⊢ function : arithmetic_binary_type key) * (trans function = raw_function)) *
       arithmetic_open_shift_right_equations (Σ := Σ) (key := key)
         (entry_source_function _ _ _ _ certificate) function ∥.
 Proof.

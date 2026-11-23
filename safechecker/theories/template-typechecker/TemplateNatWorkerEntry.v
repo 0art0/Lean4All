@@ -54,8 +54,8 @@ Lemma arithmetic_initial_bound_check_correct raw_mapper :
  arithmetic_initial_bound_check declarations (template_universes Σ) valid_sort valid_instance
   (mkInd key 0) (trans bound) raw_mapper ↦ result /\
  match result with
- | Some _ => ∥ ∑ mapper, typing Σ [] mapper
-     (arithmetic_worker_initial_type key bound) * (trans mapper = raw_mapper) ∥
+ | Some _ => ∥ ∑ mapper, (Σ ⨾ [] ⊢ mapper :
+     arithmetic_worker_initial_type key bound) * (trans mapper = raw_mapper) ∥
  | None => True
  end.
 Proof.

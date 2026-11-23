@@ -193,11 +193,11 @@ Proof.
 Qed.
 
 Corollary typed_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ⨾ Γ ⊢ t : T -> pcuic_supported t.
 Proof. intros wfΣ hfree ty. exact (env_prop_typing typing_supported Σ wfΣ Γ t T ty hfree). Qed.
 
 Corollary typing_trans_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ⨾ Γ ⊢ t : T -> exportable (trans t).
 Proof. rw trans_supported. apply typed_supported. Qed.
 
 (** ** Substitution, lifting and contexts *)

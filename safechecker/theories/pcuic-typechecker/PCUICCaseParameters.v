@@ -33,8 +33,8 @@ Local Open Scope sigma_scope.
     context, and the index variables, which the context itself types. *)
 Lemma lift_typed_certificates {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ args} Δ (hwΔ : wf_local Σ (Γ ,,, Δ))
-    (certificates : All (fun a => ∑ A, typing Σ Γ a A) args) :
-    All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (map (lift0 #|Δ|) args).
+    (certificates : All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) args) :
+    All (fun a => ∑ A, Σ ⨾ Γ ,,, Δ ⊢ a : A) (map (lift0 #|Δ|) args).
 Proof.
   induction certificates as [|arg args [A ht] tail ih]; cbn; [constructor|].
   constructor; [|exact ih].
@@ -43,7 +43,7 @@ Qed.
 
 Lemma to_extended_list_typed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ}
     (Δ Ξ : context) (size : #|Ξ| = #|Δ|) (hwΔ : wf_local Σ (Γ ,,, Δ)) :
-    All (fun a => ∑ A, typing Σ (Γ ,,, Δ) a A) (to_extended_list Ξ).
+    All (fun a => ∑ A, Σ ⨾ Γ ,,, Δ ⊢ a : A) (to_extended_list Ξ).
 Proof.
   pose proof (shapes := to_extended_list_lift_above Ξ).
   induction (to_extended_list Ξ) as [|a l ih] in shapes |- *; [constructor|].
@@ -61,7 +61,7 @@ Qed.
 Lemma typed_constructor_arguments {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ ind k u args T md id cd}
     (declared : declared_constructor Σ (ind, k) md id cd)
-    (typed : typing Σ Γ (tConstruct ind k u args) T) :
+    (typed : Σ ⨾ Γ ⊢ tConstruct ind k u args : T) :
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope ind md cd u)).
 Proof.
   depind typed.
@@ -112,9 +112,9 @@ Qed.
 Lemma recovered_declaration_term_conversion {Γ Ξ Θ s s' t T}
     (hwΓ : wf_local Σ Γ)
     (substitutions : conv_subslet2 (Σ := Σ) Γ s s' Ξ Ξ)
-    (typed : typing Σ (Γ ,,, Ξ ,,, Θ) t T) :
-    convSpec0 typing Σ (Γ ,,, subst_context s 0 Θ)
-      (subst s #|Θ| t) (subst s' #|Θ| t) (subst s #|Θ| T).
+    (typed : Σ ⨾ Γ ,,, Ξ ,,, Θ ⊢ t : T) :
+    Σ ⨾ Γ ,,, subst_context s 0 Θ ⊢
+      (subst s #|Θ| t) ≡ (subst s' #|Θ| t) : (subst s #|Θ| T).
 Proof.
   pose proof (hw := typing_wf_local typed).
   pose proof (hwΞ := (All_local_env_app_inv hw).1).
@@ -134,12 +134,12 @@ Qed.
 
 Lemma constructor_conclusion_parameter_substitution {ind md cd u params s}
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : context_subst (subst_instance u md.(ind_params)) params s) :
+    (parameters : context_subst md.(ind_params)@[u] params s) :
     subst s #|cd.(cstr_args)|
       ((cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[u]) =
     tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
       map (subst (List.rev params) #|cd.(cstr_args)|)
-        (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
+        (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
           (map (subst_instance u) cd.(cstr_indices)))).
 Proof.
   unfold cstr_concl. cbn -[subst_instance_instance abstract_ind_instance].
@@ -161,17 +161,17 @@ Lemma reconstructed_branch_conclusion_conversion {Γ ind k md id cd u params par
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (parameters : conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
-      (List.rev (subst_instance u md.(ind_params)))) :
-    convSpec0 typing Σ (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd))
-      (tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
+      (List.rev md.(ind_params)@[u])) :
+    Σ ⨾ Γ ,,, inst_case_context params u (cstr_branch_context ind md cd) ⊢
+      tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
         map (subst (List.rev params) #|cd.(cstr_args)|)
-          (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
-            (map (subst_instance u) cd.(cstr_indices)))))
-      (tInd ind u (map (lift0 #|cd.(cstr_args)|) params' ++
+          (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+            (map (subst_instance u) cd.(cstr_indices)))) ≡
+      tInd ind u (map (lift0 #|cd.(cstr_args)|) params' ++
         map (subst (List.rev params') #|cd.(cstr_args)|)
-          (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
-            (map (subst_instance u) cd.(cstr_indices)))))
-      (tSort id.(ind_sort)@[u]).
+          (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+            (map (subst_instance u) cd.(cstr_indices)))) :
+      tSort id.(ind_sort)@[u].
 Proof.
   pose proof (conclusion := conv_boundary_cstr_conclusion (wfΣ := wfΣ) hwΓ declared instance).
   unfold cstr_telescope in conclusion. rw app_context_assoc in conclusion.
@@ -196,21 +196,21 @@ Lemma reconstructed_branch_conclusion_conversion_sub {Γ ind k md id cd u params
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
     (count : context_assumptions md.(ind_params) = #|params|)
-    (sub : context_subst (subst_instance u md.(ind_params)) params s)
-    (sub' : context_subst (subst_instance u md.(ind_params)) params' s')
+    (sub : context_subst md.(ind_params)@[u] params s)
+    (sub' : context_subst md.(ind_params)@[u] params' s')
     (compared : conv_subslet2 (Σ := Σ) Γ s s'
-      (subst_instance u md.(ind_params)) (subst_instance u md.(ind_params))) :
-    convSpec0 typing Σ
-      (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd))
-      (tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
+      md.(ind_params)@[u] md.(ind_params)@[u]) :
+    Σ ⨾
+      Γ ,,, inst_case_context params u (cstr_branch_context ind md cd) ⊢
+      tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
         map (subst (List.rev params) #|cd.(cstr_args)|)
-          (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
-            (map (subst_instance u) cd.(cstr_indices)))))
-      (tInd ind u (map (lift0 #|cd.(cstr_args)|) params' ++
+          (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+            (map (subst_instance u) cd.(cstr_indices)))) ≡
+      tInd ind u (map (lift0 #|cd.(cstr_args)|) params' ++
         map (subst (List.rev params') #|cd.(cstr_args)|)
-          (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
-            (map (subst_instance u) cd.(cstr_indices)))))
-      (tSort id.(ind_sort)@[u]).
+          (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+            (map (subst_instance u) cd.(cstr_indices)))) :
+      tSort id.(ind_sort)@[u].
 Proof.
   pose proof (conclusion := conv_boundary_cstr_conclusion (wfΣ := wfΣ) hwΓ
     declared instance).
@@ -232,13 +232,13 @@ Qed.
 Definition recovered_branch_conclusion {Γ ind k md id cd u params}
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
-    typing Σ (Γ ,,, inst_case_context params u (cstr_branch_context ind md cd))
-      (tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
+    Σ ⨾ Γ ,,, inst_case_context params u (cstr_branch_context ind md cd) ⊢
+      tInd ind u (map (lift0 #|cd.(cstr_args)|) params ++
         map (subst (List.rev params) #|cd.(cstr_args)|)
-          (map (expand_lets_k (subst_instance u md.(ind_params)) #|cd.(cstr_args)|)
-            (map (subst_instance u) cd.(cstr_indices)))))
-      (tSort id.(ind_sort)@[u]).
+          (map (expand_lets_k md.(ind_params)@[u] #|cd.(cstr_args)|)
+            (map (subst_instance u) cd.(cstr_indices)))) :
+      tSort id.(ind_sort)@[u].
 Proof.
   pose proof (conclusion := conv_boundary_cstr_conclusion (wfΣ := wfΣ) hwΓ declared instance).
   unfold cstr_telescope in conclusion. rw app_context_assoc in conclusion.

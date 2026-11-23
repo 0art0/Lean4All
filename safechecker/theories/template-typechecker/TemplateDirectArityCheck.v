@@ -199,7 +199,7 @@ Theorem direct_arities_correct kn raw
         wf (arities_env Σ kn m) * (trans_mutual_signature m = signature) *
         (m.(ind_universes) = Σ.2) *
         (forall b, In b m.(ind_bodies) ->
-          Forall (fun d => not_up d.(decl_type)) (app_context m.(ind_params) b.(ind_indices))) ∥
+          Forall (fun d => not_up d.(decl_type)) (m.(ind_params) ,,, b.(ind_indices))) ∥
     end.
 Proof.
   unfold direct_arities, direct_arities_with_universe_check.

@@ -175,8 +175,8 @@ Proof.
 Qed.
 
 Lemma recursive_probe_with_defined Γ t u A B s r
- (left:typing Σ Γ t A)(right:typing Σ Γ u B)
- (sortedL:typing Σ Γ A(tSort s))(sortedR:typing Σ Γ B(tSort r))
+ (left:Σ ⨾ Γ ⊢ t : A)(right:Σ ⨾ Γ ⊢ u : B)
+ (sortedL:Σ ⨾ Γ ⊢ A : tSort s)(sortedR:Σ ⨾ Γ ⊢ B : tSort r)
  (related:lazy_delta_base_types Σ Γ A B):
  exists observed,UntypedRecursive.probe_with declarations universes argument_compare(trans_local Γ)(trans t)(trans u)↦observed.
 Proof.
@@ -204,8 +204,8 @@ Proof.
 Qed.
 
 Lemma recursive_proposal_defined Γ t u A B s r
- (left : typing Σ Γ t A) (right : typing Σ Γ u B)
- (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+ (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
  (related : lazy_delta_base_types Σ Γ A B) :
  exists observed : option bool,
  @template_backend_conversion_probe declarations universes backend
@@ -218,7 +218,7 @@ Proof.
 Qed.
 
 Lemma native_retained_complete Γ t u A B answer
- (left : typing Σ Γ t A) (right : typing Σ Γ u B)
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
  (related : lazy_delta_base_types Σ Γ A B)
  (execution : orec_returns (native_recursive_step declarations universes argument_compare)
    (Untyped.step declarations universes (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer))
@@ -302,10 +302,10 @@ Proof.
 Defined.
 
 Theorem untyped_complete_with Γ t u A s
- (left : typing Σ Γ t A) (right : typing Σ Γ u A)
- (sorted : typing Σ Γ A (tSort s)) :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A)
+ (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer, native_recursive_conversion declarations universes argument_compare (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (UntypedGlobalCompleteness.untyped_engine_complete
    (engine := native_recursive_execution declarations universes argument_compare)
@@ -313,7 +313,7 @@ Proof.
    wfΣ hInj hHeads hNorm hComparison translated Γ t u A s left right sorted).
 Qed.
 Theorem untyped_lazy_delta_agrees_with_reference_with Γ t u A s
-    (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer,
     untyped_reference_conversion declarations universes (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
     native_recursive_conversion declarations universes argument_compare (trans_local Γ) (trans t) (trans u) ↦ Some answer.
@@ -328,8 +328,8 @@ Proof.
   subst answer. exists original. now split.
 Qed.
 Lemma recursive_values_complete_with Γ t u A B s r
- (left : typing Σ Γ t A) (right : typing Σ Γ u B)
- (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+ (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
  (related : lazy_delta_base_types Σ Γ A B) :
  exists answer,
   native_recursive_conversion declarations universes argument_compare
@@ -364,8 +364,8 @@ Proof.
  - now split.
 Qed.
 Lemma recursive_defined_with Γ t u A B s r
- (left : typing Σ Γ t A) (right : typing Σ Γ u B)
- (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+ (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
  (related : lazy_delta_base_types Σ Γ A B) :
  exists answer, native_recursive_conversion declarations universes argument_compare
   (trans_local Γ) (trans t) (trans u) ↦ Some answer.
@@ -374,7 +374,7 @@ Proof.
   as [answer [computed _]]. now exists answer.
 Qed.
 Theorem untyped_types_complete_with Γ t u s r
- (left : typing Σ Γ t (tSort s)) (right : typing Σ Γ u (tSort r)) :
+ (left : Σ ⨾ Γ ⊢ t : tSort s) (right : Σ ⨾ Γ ⊢ u : tSort r) :
  exists answer, native_recursive_conversion declarations universes argument_compare
   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
   (answer=true <-> ∥ Chain Σ Γ t u ∥).
@@ -410,10 +410,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  (source : untyped_source_contract Σ declarations backend).
 Local Abbreviation universes := (template_universes Σ).
 Theorem native_opaque_complete Γ t u A s
- (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer, native_opaque_conversion declarations universes
   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
-  (answer=true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+  (answer=true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (untyped_complete_with wfΣ hInj hHeads hNorm hComparison source
   (opaque_argument_probe declarations universes)
@@ -422,7 +422,7 @@ Proof.
   Γ t u A s left right sorted).
 Qed.
 Theorem native_opaque_types_complete Γ t u s r
- (left : typing Σ Γ t (tSort s)) (right : typing Σ Γ u (tSort r)) :
+ (left : Σ ⨾ Γ ⊢ t : tSort s) (right : Σ ⨾ Γ ⊢ u : tSort r) :
  exists answer, native_opaque_conversion declarations universes
   (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
   (answer=true <-> ∥ Chain Σ Γ t u ∥).

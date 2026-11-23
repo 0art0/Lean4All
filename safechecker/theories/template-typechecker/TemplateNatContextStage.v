@@ -955,7 +955,7 @@ Lemma arithmetic_local_boolean_check_correct boolean bmd
  exists answer, arithmetic_numeral_term_check declarations (template_universes Σ)
   valid_sort valid_instance (mkInd boolean 0) (trans_local Γ) raw ↦ answer /\
  match answer with None => True | Some _ =>
-  ∥ ∑ source, typing Σ Γ source (literal_nat_type boolean) * (trans source = raw) ∥ end.
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type boolean) * (trans source = raw) ∥ end.
 Proof.
  intro local. unfold arithmetic_numeral_term_check.
  change (Ast.tInd (mkInd boolean 0) []) with (trans (literal_nat_type boolean)).
@@ -1098,13 +1098,13 @@ Context {validation_correct : arithmetic_context_validation_correct
  wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances}.
 Local Notation arithmetic_context_validate := arithmetic_stage_validate.
 Lemma arithmetic_frozen_values {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
   frozen.(template_split_execute)
    (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u))
     ↦ Some answer /\
-  (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+  (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ;problem_left := t;problem_right := u;
   problem_type := A;problem_sort := s;problem_kind := CompareValue;
@@ -1118,10 +1118,10 @@ Qed.
 Lemma arithmetic_frozen_boolean_correct boolean bmd
  (view : literal_block_view LiteralBool boolean bmd)
  (found : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) source
- (typed : typing Σ [] source (literal_nat_type boolean)) :
+ (typed : Σ ⨾ [] ⊢ source : literal_nat_type boolean) :
  exists result, arithmetic_frozen_boolean declarations (template_universes Σ) frozen boolean (trans source) ↦ result /\
  match result with None => True | Some bit =>
-   ∥ convSpec0 typing Σ [] source (arithmetic_boolean boolean bit) (literal_nat_type boolean) ∥ end.
+   ∥ Σ ⨾ [] ⊢ source ≡ arithmetic_boolean boolean bit : literal_nat_type boolean ∥ end.
 Proof.
  destruct (arithmetic_frozen_values (sq typed)
    (sq (arithmetic_boolean_typing view found [] true ltac:(constructor)))
@@ -1148,8 +1148,8 @@ Lemma arithmetic_closed_boolean_value boolean bmd
    (mkInd boolean 0) [] candidate ↦ Some tt ->
  arithmetic_frozen_boolean declarations (template_universes Σ) frozen boolean candidate ↦ Some bit ->
  forall Γ, wf_local Σ Γ ->
- ∥ ∑ source, ((typing Σ Γ source (literal_nat_type boolean)) * (trans source = candidate)) *
-   convSpec0 typing Σ Γ source (arithmetic_boolean boolean bit) (literal_nat_type boolean) ∥.
+ ∥ ∑ source, ((Σ ⨾ Γ ⊢ source : literal_nat_type boolean) * (trans source = candidate)) *
+   (Σ ⨾ Γ ⊢ source ≡ arithmetic_boolean boolean bit : literal_nat_type boolean) ∥.
 Proof.
  intros checked compared Γ local.
  destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated
@@ -1657,11 +1657,11 @@ Let head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadPr
 Let leaves := template_split_completed_leaves wfΣ translated.
 
 Lemma arithmetic_backend_values Γ t u A s
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer, @template_backend_run declarations (template_universes Σ) certified_backend
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u)) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;
@@ -1723,7 +1723,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_reference_of_split Γ t u A s answer :
- typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ A : tSort s ->
  graph (TemplateSplit.step declarations (template_universes Σ))
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u))
   (Some answer) -> retained (trans_local Γ) (trans t) (trans u) ↦ Some answer.
@@ -2171,11 +2171,11 @@ Let head_rule := TemplateConversionPartialProofs.TemplateConversionPartialHeadPr
 Let leaves := template_split_completed_leaves wfΣ translated.
 
 Lemma arithmetic_backend_values Γ t u A s
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer, @template_backend_run declarations (template_universes Σ) certified_backend
   (split_compare (trans_local Γ) (trans A) s (trans_local Γ) (trans A) s (trans t) (trans u)) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
     problem_type := A; problem_sort := s; problem_kind := CompareValue;

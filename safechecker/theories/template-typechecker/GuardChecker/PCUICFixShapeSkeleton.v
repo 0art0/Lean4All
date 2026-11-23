@@ -74,7 +74,7 @@ Qed.
 #[local] Hint Rewrite subst_instance_sort_type0 : map.
 
 Lemma annotation_skeleton_subst_instance u t :
-  annotation_skeleton (subst_instance u t) = subst_instance u (annotation_skeleton t).
+  annotation_skeleton t@[u] = (annotation_skeleton t)@[u].
 Proof.
   induction t using term_forall_list_ind; cbn in *;
     autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch in *;

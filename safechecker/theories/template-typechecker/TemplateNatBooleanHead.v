@@ -91,8 +91,8 @@ Lemma boolean_conversion_reduction
  (injective : DeepTypeCtorInjStatement Σ)
  (heads : DeclarativeComparisonInjectivity Σ)
  Γ t value (local : wf_local Σ Γ)
- (typed : typing Σ Γ t boolean_type)
- (converted : convSpec0 typing Σ Γ t (arithmetic_boolean boolean value) boolean_type) :
+ (typed : Σ ⨾ Γ ⊢ t : boolean_type)
+ (converted : Σ ⨾ Γ ⊢ t ≡ arithmetic_boolean boolean value : boolean_type) :
  ∑ T, deep_red_term Σ Γ t (arithmetic_boolean boolean value) T Sort.type1.
 Proof.
  pose proof (arithmetic_boolean_type_typing view found Γ local) as sorted.

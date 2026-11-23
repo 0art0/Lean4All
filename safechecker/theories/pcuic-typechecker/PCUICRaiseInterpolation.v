@@ -37,8 +37,8 @@ Proof.
 Qed.
 
 (** Every sorted type has a weak head normal form it chains to. *)
-Lemma type_whnf_chain {Γ P s} : typing Σ Γ P (tSort s) ->
-  ∑ H, Chain Σ Γ P H × whnf Σ Γ H × typing Σ Γ H (tSort s).
+Lemma type_whnf_chain {Γ P s} : Σ ⨾ Γ ⊢ P : tSort s ->
+  ∑ H, Chain Σ Γ P H × whnf Σ Γ H × Σ ⨾ Γ ⊢ H : tSort s.
 Proof.
   intro h.
   destruct (comparison_type_normalization wfΣ hNorm h) as [n cert].
@@ -50,7 +50,7 @@ Qed.
 
 (** Raises are antisymmetric up to chains. *)
 Lemma raise_antisym {Γ X P sX sP} :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ P (tSort sP) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ P : tSort sP ->
   Raise Σ Γ X P -> Raise Σ Γ P X -> Chain Σ Γ X P.
 Proof.
   intros hX hP r. revert sX sP hX hP.
@@ -86,8 +86,8 @@ Qed.
 
 (** A term whose type is a sort reaches every type raised from it by a lift. *)
 Lemma interpolate_sort {Γ t X x P} :
-  typing Σ Γ t X -> Chain Σ Γ X (tSort x) -> Raise Σ Γ X P ->
-  ∑ c, typing Σ Γ (tUp x c t) P.
+  Σ ⨾ Γ ⊢ t : X -> Chain Σ Γ X (tSort x) -> Raise Σ Γ X P ->
+  ∑ c, Σ ⨾ Γ ⊢ tUp x c t : P.
 Proof.
   intros ht cx r.
   pose proof (chain_retype wfΣ cx ht) as htx.
@@ -99,15 +99,15 @@ Qed.
 
 (** A term reaches every type between its type and a chained one. *)
 Lemma interpolate_chain {Γ X P T sX sP} :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ P (tSort sP) ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ P : tSort sP ->
   Raise Σ Γ X P -> Raise Σ Γ P T -> Chain Σ Γ X T -> Chain Σ Γ X P.
 Proof.
   intros hX hP r r' c. exact (raise_antisym hX hP r (raise_chain_right Σ r' (chain_sym c))).
 Qed.
 
 Lemma subst_sorted {Γ Γ' Δ s t u} : subslet Σ Γ s Γ' ->
-  typing Σ (Γ ,,, Γ' ,,, Δ) t (tSort u) ->
-  typing Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| t) (tSort u).
+  Σ ⨾ Γ ,,, Γ' ,,, Δ ⊢ t : tSort u ->
+  Σ ⨾ Γ ,,, subst_context s 0 Δ ⊢ (subst s #|Δ| t) : tSort u.
 Proof.
   intros hs h.
   exact (substitution_prop hs (substitution_wf_local hs (typing_wf_local h)) h).
@@ -117,12 +117,12 @@ Qed.
     its two sides. *)
 Lemma raise_interpolate {Γ Γ' Δ s B' B P sB' sB sP} :
   subslet Σ Γ s Γ' ->
-  typing Σ (Γ ,,, Γ' ,,, Δ) B' (tSort sB') -> typing Σ (Γ ,,, Γ' ,,, Δ) B (tSort sB) ->
-  typing Σ (Γ ,,, subst_context s 0 Δ) P (tSort sP) ->
+  Σ ⨾ Γ ,,, Γ' ,,, Δ ⊢ B' : tSort sB' -> Σ ⨾ Γ ,,, Γ' ,,, Δ ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,,, subst_context s 0 Δ ⊢ P : tSort sP ->
   Raise Σ (Γ ,,, Γ' ,,, Δ) B' B ->
   Raise Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| B') P ->
   Raise Σ (Γ ,,, subst_context s 0 Δ) P (subst s #|Δ| B) ->
-  ∑ Pb sPb, typing Σ (Γ ,,, Γ' ,,, Δ) Pb (tSort sPb) ×
+  ∑ Pb sPb, Σ ⨾ Γ ,,, Γ' ,,, Δ ⊢ Pb : tSort sPb ×
     Raise Σ (Γ ,,, Γ' ,,, Δ) B' Pb × Raise Σ (Γ ,,, Γ' ,,, Δ) Pb B ×
     Chain Σ (Γ ,,, subst_context s 0 Δ) (subst s #|Δ| Pb) P.
 Proof.
@@ -191,10 +191,10 @@ Qed.
 (** A type between a product and a product of the same domain is a product
     whose codomain lies between theirs. *)
 Lemma interpolate_product {Γ na sa sX sb A Xb B P sP s1 s2} :
-  typing Σ Γ (tProd na sa sX A Xb) (tSort s1) -> typing Σ Γ (tProd na sa sb A B) (tSort s2) ->
-  typing Σ Γ P (tSort sP) ->
+  Σ ⨾ Γ ⊢ tProd na sa sX A Xb : tSort s1 -> Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s2 ->
+  Σ ⨾ Γ ⊢ P : tSort sP ->
   Raise Σ Γ (tProd na sa sX A Xb) P -> Raise Σ Γ P (tProd na sa sb A B) ->
-  ∑ P1 sP1, typing Σ (Γ ,, vass na sa A) P1 (tSort sP1) ×
+  ∑ P1 sP1, Σ ⨾ Γ ,, vass na sa A ⊢ P1 : tSort sP1 ×
     Raise Σ (Γ ,, vass na sa A) Xb P1 × Raise Σ (Γ ,, vass na sa A) P1 B ×
     Chain Σ Γ (tProd na sa sP1 A P1) P.
 Proof.

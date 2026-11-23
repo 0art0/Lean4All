@@ -62,7 +62,7 @@ Qed.
 Lemma arithmetic_worker_point_comparison_typed Γ negate positive negative P b map_yes map_no yes no :
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
   (arithmetic_boolean_frame_context key boolean negate positive negative) ->
- typing Σ Γ b (literal_nat_type boolean).
+ Σ ⨾ Γ ⊢ b : literal_nat_type boolean.
 Proof.
  intros arguments.
  destruct (subslet_ass_inv arguments) as [tail0 rest0].
@@ -74,7 +74,7 @@ Proof.
  exact result.
 Qed.
 Lemma arithmetic_worker_point_call_erasure function T hy hf fuel a divisor :
- typing Σ [] function T ->
+ Σ ⨾ [] ⊢ function : T ->
  Ast.subst (map trans [hf;tNat (mkInd key 0) a;fuel;hy;tNat (mkInd key 0) divisor]) 0
    (arithmetic_raw_call (trans function) (Ast.tRel 4) (Ast.tRel 1)) =
  trans (arithmetic_boolean_call key boolean function
@@ -105,8 +105,8 @@ Theorem arithmetic_worker_registered_comparison r
    (checked_frame_negate _ _ _ _ (registered_frame_body _ _ _ _ certificate))
    (checked_frame_positive _ _ _ _ (registered_frame_body _ _ _ _ certificate))
    (checked_frame_negative _ _ _ _ (registered_frame_body _ _ _ _ certificate))) ->
- ∥ convSpec0 typing Σ Γ (subst0 points b)
-   (arithmetic_boolean boolean (NatLit.leb divisor a)) (literal_nat_type boolean) ∥.
+ ∥ Σ ⨾ Γ ⊢ subst0 points b ≡
+   arithmetic_boolean boolean (NatLit.leb divisor a) : literal_nat_type boolean ∥.
 Proof.
  cbn zeta;intros shape local arguments.
  pose (function := registered_comparison _ _ _ _ certificate).
@@ -137,7 +137,7 @@ Qed.
 Lemma arithmetic_worker_point_proposition_typed Γ negate positive negative P b map_yes map_no yes no :
  subslet Σ Γ [no;yes;map_no;map_yes;b;P]
   (arithmetic_boolean_frame_context key boolean negate positive negative) ->
- typing Σ Γ P (tSort sSProp).
+ Σ ⨾ Γ ⊢ P : tSort sSProp.
 Proof.
  intros arguments.
  destruct (subslet_ass_inv arguments) as [tail0 rest0].
@@ -165,8 +165,8 @@ Theorem arithmetic_worker_registered_frame_select r
    (checked_frame_negate _ _ _ _ frame) (checked_frame_positive _ _ _ _ frame)
    (checked_frame_negative _ _ _ _ frame)) ->
  ∥ ∑ argument,
-  typing Σ Γ argument domain * typing Σ Γ domain (tSort sSProp) *
-  typing Σ Γ (if bit then point_term yes else point_term no) (arithmetic_continuation_type key domain) *
+  (Σ ⨾ Γ ⊢ argument : domain) * (Σ ⨾ Γ ⊢ domain : tSort sSProp) *
+  (Σ ⨾ Γ ⊢ (if bit then point_term yes else point_term no) : arithmetic_continuation_type key domain) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans (map point_term [no;yes;map_no;map_yes;b;P])) 0 r.(registration_frame))
    (Ast.mkApps (trans (if bit then point_term yes else point_term no)) [trans argument]) ∥.
@@ -249,7 +249,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_point_closed_substitution points k function T :
- typing Σ [] function T ->
+ Σ ⨾ [] ⊢ function : T ->
  Ast.subst (map trans points) k (trans function) = trans function.
 Proof.
  intros typed;rewrite <- TemplateConversionTranslation.trans_subst.
@@ -258,7 +258,7 @@ Proof.
 Qed.
 
 Lemma arithmetic_worker_point_closed_lift points function T :
- typing Σ [] function T ->
+ Σ ⨾ [] ⊢ function : T ->
  Ast.subst (map trans points) 1 (Ast.lift0 1 (trans function)) = trans function.
 Proof.
  intros typed;rewrite <- TemplateConversionTranslation.trans_lift.
@@ -349,17 +349,17 @@ Theorem arithmetic_worker_registered_positive r
  let points := [hf;tNat (mkInd key 0) a;tNat (mkInd key 0) fuel;hy;tNat (mkInd key 0) divisor] in
  r.(registration_quotient) = true -> NatLit.leb divisor a = true ->
  wf_local Σ Γ ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
  ∥ ∑ argument,
-  typing Σ Γ argument (arithmetic_predicate_call key order
+  (Σ ⨾ Γ ⊢ argument : arithmetic_predicate_call key order
     (tNat (mkInd key 0) divisor) (tNat (mkInd key 0) a)) *
-  typing Σ Γ (arithmetic_worker_bound_apply (key := key) bound order subtract
+  (Σ ⨾ Γ ⊢ arithmetic_worker_bound_apply (key := key) bound order subtract
     (tNat (mkInd key 0) (NatLit.of_N 0)) mapper
-    [tNat (mkInd key 0) a;tNat (mkInd key 0) divisor;tNat (mkInd key 0) fuel;hy;argument;hf])
-   (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
+    [tNat (mkInd key 0) a;tNat (mkInd key 0) divisor;tNat (mkInd key 0) fuel;hy;argument;hf] :
+   arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
     (tNat (mkInd key 0) fuel)) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans (map (subst0 points) (List.rev (registered_arguments _ _ _ _ certificate))))
@@ -513,17 +513,17 @@ Theorem arithmetic_worker_registered_division_positive_step r
  let points := [hf;tNat (mkInd key 0) a;tNat (mkInd key 0) fuel;hy;tNat (mkInd key 0) divisor] in
  r.(registration_quotient) = true -> NatLit.leb divisor a = true ->
  wf_local Σ Γ ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
  ∥ ∑ argument,
-  typing Σ Γ argument (arithmetic_predicate_call key order
+  (Σ ⨾ Γ ⊢ argument : arithmetic_predicate_call key order
     (tNat (mkInd key 0) divisor) (tNat (mkInd key 0) a)) *
-  typing Σ Γ (arithmetic_worker_bound_apply (key := key) bound order subtract
+  (Σ ⨾ Γ ⊢ arithmetic_worker_bound_apply (key := key) bound order subtract
     (tNat (mkInd key 0) (NatLit.of_N 0)) mapper
-    [tNat (mkInd key 0) a;tNat (mkInd key 0) divisor;tNat (mkInd key 0) fuel;hy;argument;hf])
-   (arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
+    [tNat (mkInd key 0) a;tNat (mkInd key 0) divisor;tNat (mkInd key 0) fuel;hy;argument;hf] :
+   arithmetic_predicate_call key bound (tNat (mkInd key 0) (NatLit.sub a divisor))
     (tNat (mkInd key 0) fuel)) *
   arithmetic_worker_conversion Σ Γ key
    (Ast.subst (map trans points) 0
@@ -556,10 +556,10 @@ Theorem arithmetic_worker_registered_stopping_step r
  let bound := checked_worker_bound_function Σ key _ _ descriptor in
  let points := [hf;tNat (mkInd key 0) a;tNat (mkInd key 0) fuel;hy;tNat (mkInd key 0) divisor] in
  NatLit.leb divisor a = false -> wf_local Σ Γ ->
- typing Σ Γ hy (arithmetic_predicate_call key bound
-   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor)) ->
- typing Σ Γ hf (arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
-   (literal_nat_next key (tNat (mkInd key 0) fuel))) ->
+ Σ ⨾ Γ ⊢ hy : arithmetic_predicate_call key bound
+   (tNat (mkInd key 0) (NatLit.of_N 0)) (tNat (mkInd key 0) divisor) ->
+ Σ ⨾ Γ ⊢ hf : arithmetic_predicate_call key bound (tNat (mkInd key 0) a)
+   (literal_nat_next key (tNat (mkInd key 0) fuel)) ->
  arithmetic_worker_conversion Σ Γ key
   (Ast.subst (map trans points) 0 (arithmetic_raw_worker_step_lhs (mkInd key 0) r.(registration_worker)))
   (Ast.tNat (mkInd key 0) (if r.(registration_quotient) then NatLit.of_N 0 else a)).
