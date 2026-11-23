@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
 (** A marked WHNF request aborts even without a termination certificate for
     the machine or its body. Positive heights retain the original request. *)
@@ -41,6 +42,9 @@ Qed.
     retaining their generic recursive-machine certificates. *)
 Ltac test_opaque_delta_step :=
   lazymatch goal with
+  | |- native_opaque_conversion _ _ _ _ _ ↦ _ =>
+      unfold native_opaque_conversion, native_recursive_conversion;
+      apply native_recursive_graph_value; recursive_graph
   | |- opaque_conversion _ _ _ _ _ ↦ _ =>
       unfold opaque_conversion, untyped_recursive_conversion_with;
       apply untyped_recursive_graph_value_with; recursive_graph

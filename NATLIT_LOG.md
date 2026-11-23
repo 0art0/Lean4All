@@ -3278,3 +3278,59 @@ multibyte-boundary/changed-payload/ill-typed-block cases were rerun successfully
 after their test-only strengthening. Runtime code was unchanged by that amendment.
 The archived pipeline log and provenance are in the evidence report. Existing
 conditional collection continues on its frozen older executable.
+
+### Compare observed byte data through native strings (2026-11-23)
+
+Added a proved positive conversion shortcut for the byte lists in imported
+string certificates. A finite recognizer observes actual relevant constructor
+heads through the existing arithmetic-aware backend. It retains original
+constructor identities, universe instances and argument observations; it never
+identifies Lean's String carrier with Rocq's primitive carrier. Packing the
+observed bytes into a primitive string is checked by exact readback. Positive
+`PrimString.compare` equality then implies equality of the observed constructor
+data and ordinary conversion of the original terms. Unknown data, mismatches
+and unsupported shapes retain the original comparator. The recognition bounds
+only cause decline; they are not evaluation fuel or termination assumptions.
+
+The reader's original-graph refinement, typed definedness, constructor/head
+soundness, positive payload comparison and whole untyped engine soundness and
+completeness are proved under the preceding normalization, injectivity and
+source contracts. No axiom, admission, conversion rule, typing/conversion
+verdict cache or SProp proof reduction was added. The public old/new completeness
+assumption audits have the same 33 primitive assumptions. The other agent's
+nested-recursive-helper import change (`57c4462f5`) is preserved.
+
+Initial scheduling is deliberately limited to syntactically observed ASCII
+expected-byte blocks. The observation inspects retained data, not merely a
+literal's name; the name only supplies an attempt hint. Multibyte, unknown or
+larger cases use ordinary conversion. Direct codec tests cover UTF-8 bytes,
+NUL, 255, unequal values, malformed fields, distinct carriers and checked-pack
+refusal at 256. Original UTF-8 validity, character/string interfaces and the
+byte certificate are still checked. Existing altered-interface and changed-byte
+negative controls remain essential.
+
+Controlled normalizer experiments rejected plain unaccelerated list exposure:
+it improved the older regression message but slowed matched-nightly messages
+and timed out on multibyte data. The final path uses the preceding checked
+arithmetic-aware backend. In the same diagnostic executable the matched-nightly
+two-message input took 7.183615s with native comparison disabled and 3.123059s
+with this normalization. The final normal production checker takes 3.003431s
+for the same input, 2.502961s for the multibyte boundary input (ordinary fallback)
+and 42.042s for the older Lean 4.34 regression message. These are complete
+ordinary incremental source checks including generated helpers. They are not
+isolated-body timings. The original polynomial control also accepts in
+20.521482s; its diagnostic imports canonical dependency views rather than
+replaying their proofs. Evidence and exact receipts are in
+`/home/rocq4lean/cslib-native-byte-compare-20261123`.
+
+Final validation: the required source proofs and finite-execution fixtures
+rebuilt, and the complete pipeline all-plus-test run exited zero with no main
+suite failures. All 32 primitive-string genuine/negative controls passed,
+including wrong ordinary Unicode, forged character/byte/string functions,
+multibyte block boundaries and changed/ill-typed certificate blocks. Streaming
+passed 429 exact verdict/diagnostic/output comparisons; incremental Lean passed
+71 accepted-raw-replay cases, Rocq incremental 119, and verdict-only 182 cases.
+Universe counts 13/65/128 and the genuine mutual telescope checks passed.
+The sine control retained its original body and accepted in 130.953078s
+(imported dependency views, not dependency-proof replay). The existing frozen
+conditional CSLib collector and its independent memory watchdog were untouched.

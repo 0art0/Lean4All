@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
 
 (** Arithmetic algorithms and refinement proofs parameterized by a context
@@ -2203,19 +2204,19 @@ Proof.
      (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
  { intros Γ X Y a b hX hY.
-   change (exists answer, opaque_conversion declarations (template_universes Σ)
+   change (exists answer, native_opaque_conversion declarations (template_universes Σ)
      (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
-   exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
+   exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances) Γ X Y a b hX hY). }
  constructor.
  - exact heads.
  - intros Γ t u A s [left] [right] [sorted].
-   change (exists answer, opaque_conversion declarations (template_universes Σ)
+   change (exists answer, native_opaque_conversion declarations (template_universes Σ)
      (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
      (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
-   exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
+   exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances) Γ t u A s left right sorted).
  - exact types.

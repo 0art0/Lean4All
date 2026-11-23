@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
 (** Typed operational contracts shared by direct checking over completed
     environments and environments with pending inductive signatures. *)
@@ -53,7 +54,7 @@ Definition infer_template_backend_conversion declarations universes
     `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   if template_backend_prefer_split then
     infer_template_backend_conversion_reference declarations universes Γ t u
-  else @opaque_conversion declarations universes backend Γ t u.
+  else @native_opaque_conversion declarations universes backend Γ t u.
 
 (** Cumulativity probes conversion before exposing heads at every recursive
     call. Domain and terminal comparisons use the production comparator. *)
@@ -257,18 +258,18 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    change (exists answer, opaque_conversion declarations (template_universes Σ)
+    change (exists answer, native_opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
        (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
-    exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    change (exists answer, opaque_conversion declarations (template_universes Σ)
+    change (exists answer, native_opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
        (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
-    exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm declarations (template_completed_backend declarations (template_universes Σ)) heads types).
@@ -303,12 +304,12 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    exact (UntypedOpaqueCorrectness.opaque_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    exact (UntypedOpaqueCorrectness.opaque_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).

@@ -246,6 +246,21 @@ cannot change literal bytes silently. The public kernel checks the certificate;
 the result remains an ordinary Lean `String`, so existing primitive-free export
 and model contracts are retained. SProp validity evidence remains opaque.
 
+A proved positive conversion shortcut can compare the resulting byte-list
+views through native `PrimString.compare`. Its reader observes original WHNF
+steps through the existing arithmetic-aware backend, preserves constructor and
+universe identities, and collects byte values
+only from those observed constructors. Native packing is checked by exact
+readback; positive payload equality implies the same observed constructor data
+and hence ordinary conversion. Unknown data, mismatches and unsupported shapes
+retain the existing comparator. No equality is authorized by a generated name.
+The initial scheduling policy attempts this on syntactically observed ASCII
+expected blocks only: multibyte payloads retain ordinary conversion because
+forcing their logical encoding can be slower. These are optional recognition
+bounds, not a termination assumption or a new Lean-string primitive. Original
+UTF-8 checks, interface definitions and byte certificates remain mandatory.
+
+
 `LeanStringPrimitive.decode_correct` and `source_decode_exact` prove scalar
 validity and exact byte re-encoding. `LeanStringNorm` derives string-freedom from
 successful ordinary canonicalization; `LeanImport.import_ordinary` preserves

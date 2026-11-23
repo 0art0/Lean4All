@@ -1,3 +1,5 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
+From MetaRocq.SafeChecker Require Import TemplateNativeByteProbe.
 (** Recursive comparisons retain the argument-first probe below binders. *)
 From MetaRocq.Utils Require Import utils PartialFixpoint.
 From MetaRocq.Common Require Import BasicAst Universes.
@@ -12,6 +14,40 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
 From Partial Require Import Util Partial PFix.
 Import ListNotations MRMonadNotation.
 Open Scope bs_scope.
+
+Lemma test_native_enter_with ds uv
+ `{backend : template_split_driver ds uv} argument_compare Γ t u observed result
+ (hint : TemplateNativeByteProbe.native_byte_pair_hint t u = None)
+ (binary : template_native_disjoint t u = false)
+ (passed : @template_backend_conversion_probe ds uv backend Γ t u ↦ None)
+ (probed : UntypedRecursive.probe_with ds uv argument_compare Γ t u ↦ observed) :
+ (match observed with
+ | Some true => result = Some true
+ | _ => orec_returns (native_recursive_step ds uv argument_compare)
+       (Untyped.step ds uv (untyped_conv Γ t u)) result
+ end) -> graph (native_recursive_step ds uv argument_compare) (untyped_conv Γ t u) result.
+Proof.
+ intro tail. unfold graph. cbn [native_recursive_step]. rewrite hint.
+ cbn [UntypedRecursive.step_with].
+ rewrite binary.
+ refine (@grd_graph untyped_request untyped_response
+   (native_recursive_step ds uv argument_compare) (untyped_conv Γ t u)
+   _ _ result (proj1 passed) _).
+ rewrite (proj2 passed (proj1 passed)).
+ refine (@grd_graph untyped_request untyped_response
+   (native_recursive_step ds uv argument_compare) (untyped_conv Γ t u)
+   (defined (UntypedRecursive.probe_with ds uv argument_compare Γ t u)) _ result (proj1 probed) _).
+ change (@orec_graph untyped_request untyped_response
+   (native_recursive_step ds uv argument_compare) (untyped_conv Γ t u)
+   (match value (UntypedRecursive.probe_with ds uv argument_compare Γ t u) (proj1 probed) with
+   | Some true => o_ret (Some true)
+   | _ => Untyped.step ds uv (untyped_conv Γ t u)
+   end) result).
+ rewrite (proj2 probed (proj1 probed)). destruct observed as [[|]|]; cbn in tail.
+ - subst result. constructor.
+ - now apply orec_returns_graph.
+ - now apply orec_returns_graph.
+Qed.
 
 Ltac recursive_probe :=
  lazymatch goal with
@@ -80,6 +116,17 @@ with recursive_tree :=
 
 with recursive_graph :=
  first [lazymatch goal with
+   | |- @graph _ _ (@native_recursive_step ?ds ?uv ?backend ?argument) (untyped_conv ?ctx ?t ?u) ?answer =>
+       let certificate := constr:(ltac:(eexists;
+         recursive_probe_with ds uv backend argument ctx t u) :
+        {observed : option bool & @UntypedRecursive.probe_with ds uv backend argument ctx t u ↦ observed}) in
+       let accepted := eval vm_compute in (projT1 certificate) in
+       let observed_run := constr:(projT2 certificate) in
+       eapply test_native_enter_with with (observed:=accepted);
+         [vm_compute; reflexivity | vm_compute; reflexivity | apply hasdef_ret | exact observed_run
+         | cbn beta iota zeta; first [reflexivity|recursive_tree]]
+   end
+ | lazymatch goal with
    | |- @graph _ _ ?body (untyped_conv ?ctx ?t ?u) ?answer =>
      let reduced := eval cbv beta delta [UntypedRecursive.step UntypedRecursive.base_step] in body in
      change (graph reduced (untyped_conv ctx t u) answer);

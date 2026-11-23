@@ -543,3 +543,5 @@ Separate Extraction streamed_main incremental_main incremental_verdict TemplateN
 From MetaRocq.SafeChecker Require Import TemplateNatLocalBooleanHeadTests.
 
 From MetaRocq.SafeChecker Require Import TemplateNatClosedCertificateTests.
+
+From MetaRocq.SafeChecker Require Import TemplateNativeBytesTests.
