@@ -244,7 +244,8 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
   let group := combine rec_keys bodies in
   let primary_keys := map (fun m => kn_rec (xi_name m ++ [NStr "rec"])%list mask) members in
   let primary := filter (fun kd => existsb (Kername.eqb (fst kd)) primary_keys) group in
-  let auxiliary := filter (fun kd => negb (existsb (Kername.eqb (fst kd)) primary_keys)) group in
+  mlet auxiliary := order_nested_helpers (st_globals st)
+    (filter (fun kd => negb (existsb (Kername.eqb (fst kd)) primary_keys)) group) in
   (** Container majors belong to different inductive blocks. Close those
       helpers inside the primary mutual fixpoint, preserving the kernel's
       same-block restriction and leaving primary calls for simultaneous closure. *)
@@ -267,7 +268,8 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
       Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |}))) st (combine (seq 0 (List.length primary)) primary) in
   mlet (_, st) := smap (fun st kd =>
     let '(k,d) := kd in
-    mlet body := mlift (close_nested_rec (S (List.length auxiliary)) auxiliary kd) in
+    mlet body := mlift (close_nested_rec (S (List.length auxiliary))
+      (pending_nested_helpers (st_globals st) auxiliary) kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;

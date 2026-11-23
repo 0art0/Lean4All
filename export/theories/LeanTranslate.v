@@ -1216,13 +1216,16 @@ Fixpoint all_some {A} (l : list (option A)) : option (list A) :=
     singleton, the elimination of the major premise) under the
     abstractions over the products [ds] of its type [ty], under a fixpoint
     for a recursive inductive. *)
+Definition recursor_eta_record (d : Env.one_inductive_body) : bool :=
+  match Env.ind_ctors d, Env.ind_indices d with
+  | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
+  | _, _ => false
+  end.
+
 Definition rec_body (env : uenv) (i : xind) (r : xrec) (k : kername) (ii : inductive)
     (m : Env.mutual_inductive_body) (d : Env.one_inductive_body) (ty : term) (ds : Env.context)
     (total prefix ni : nat) (p : predicate term) (branches : list (branch term)) : ires term :=
-  let eta := match Env.ind_ctors d, Env.ind_indices d with
-    | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
-    | _, _ => false
-    end in
+  let eta := recursor_eta_record d in
   ilet indexed_fields := (match Env.ind_ctors d, branches with
     | [cd], [_] =>
       let nf := List.length (Env.cstr_args cd) in
@@ -1545,6 +1548,34 @@ Definition nested_rec_body (i : xind) (env : uenv) (st : istate) (r : xrec) (ty 
     ii mb ib ty ds total prefix ni p branches) in
   mret ({| dname := binder (xrec_name r); dtype := ty; dbody := body; rarg := total - 1 |}, st).
 
+(** Emit recursive container helpers before eta-record wrappers. Closing an
+    Array wrapper as the outermost Bekic fixpoint would recurse on an eta
+    record, which the kernel correctly forbids. Completed helpers are ordinary
+    earlier definitions; temporary signatures must still be closed locally. *)
+Definition nested_rec_is_record (g : genv) (d : def term) : M bool :=
+  let '(ds, _) := products (dtype d) in
+  mlet major := mlift (nth_i ds (rarg d)) in
+  mlet major_type := whnf g (decl_type major) in
+  let '(head, _) := deapp major_type in
+  match head with
+  | tInd ii _ => mlet (_, ib) := mlift (idecl g ii) in mret (recursor_eta_record ib)
+  | _ => mdecline "nested recursor major premise is not inductive"
+  end.
+
+Definition order_nested_helpers (g : genv) (group : list (kername * def term))
+    : M (list (kername * def term)) :=
+  mlet tagged := mmap (fun kd =>
+    mlet record := nested_rec_is_record g (snd kd) in mret (record, kd)) group in
+  mret (map snd (filter (fun kd => negb (fst kd)) tagged) ++
+        map snd (filter fst tagged))%list.
+
+Definition pending_nested_helpers (g : genv) (group : list (kername * def term)) :=
+  filter (fun kd =>
+    match KernameMap.find (fst kd) g with
+    | Some (Env.ConstantDecl cb) => match Env.cst_body cb with Some _ => false | None => true end
+    | _ => true
+    end) group.
+
 Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_decl)
     (mask : N) (i : xind) : M istate :=
   let main := kn_rec (nested_rec_name (xi_name i) 0) mask in
@@ -1559,10 +1590,13 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
   if existsb (fun d => existsb (fun k => bad_self_reference k own (dbody d)) rec_keys) bodies
   then mdecline "universe-changing nested recursor call" else
   let group := combine rec_keys bodies in
-  let auxiliaries := filter (fun kd => negb (Kername.eqb (fst kd) main)) group in
+  mlet auxiliaries := order_nested_helpers (st_globals st)
+    (filter (fun kd => negb (Kername.eqb (fst kd) main)) group) in
+  let group := (filter (fun kd => Kername.eqb (fst kd) main) group ++ auxiliaries)%list in
   mlet (_, st) := smap (fun st kd =>
     let '(k, d) := kd in
-    let available := if Kername.eqb k main then group else auxiliaries in
+    let available := if Kername.eqb k main then group
+      else pending_nested_helpers (st_globals st) auxiliaries in
     mlet body := mlift (close_nested_rec (S (List.length rs)) available kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in

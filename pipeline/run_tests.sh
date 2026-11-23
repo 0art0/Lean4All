@@ -482,6 +482,8 @@ python3 ../tools/lean-template-import/tests/test_fixpoint_proofs.py ./checker.ex
 
 python3 ../tools/lean-template-import/tests/test_mutual_import.py ./checker.exe ||
   fail "production mutual-import regression tests"
+python3 ../tools/lean-template-import/tests/test_nested_record_recursors.py ./checker.exe ||
+  fail "nested record recursor regression tests"
 python3 ../tools/lean-template-import/tests/test_verified_division.py ./checker.exe ||
   fail "verified division, remainder and right shift: actual Lean, forged bodies and fallbacks"
 

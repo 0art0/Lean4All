@@ -7,7 +7,13 @@ proof. Lean nested eliminators (`rec`, `rec_1`, ...) are translated together:
 container helpers are placed inside the main recursive definition, recursive
 containers use their own fixpoints, and record containers use projections.
 This preserves the kernel restriction that a fixpoint recurses over one
-inductive block. Temporary recursor signatures are never emitted as axioms.
+inductive block. When emitting auxiliary definitions, recursive inductive helpers
+precede record wrappers, and later helpers reuse already completed definitions.
+This avoids introducing a forbidden fixpoint over an eta record such as `Array`
+in the nightly `Lean.Elab.InfoTree.rec_4` container pattern. The single and mutual
+variants, helper-order permutations and malformed controls are covered by
+`tests/NestedRecordRecursors.lean` and `tests/test_nested_record_recursors.py`.
+Temporary recursor signatures are never emitted as axioms.
 `pipeline/fixtures/lean/NestedPipeline.ndjson`, exported with Lean 4.34.1 from
 `tests/NestedPipeline.lean`, exercises Box, List, repeated nesting, indexed
 containers and universe-polymorphic parameters. Its eight `rfl` computation

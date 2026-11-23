@@ -1278,7 +1278,7 @@ Lemma rec_body_spec env i r k ii mb b ty ds total prefix ni p brs B0 :
        Y = subst0 (List.rev fs) (bbody br)) \/
      Y = tCase {| ci_ind := ii; ci_npar := Env.ind_npars mb; ci_relevance := Relevant |} p (rel 0) brs).
 Proof.
-  unfold rec_body.
+  unfold rec_body, recursor_eta_record.
   set (eta := match Env.ind_ctors b, Env.ind_indices b with
     | [cd], [] => Nat.eqb (List.length (Env.ind_projs b)) (List.length (Env.cstr_args cd)) | _,
       _ => false end).
