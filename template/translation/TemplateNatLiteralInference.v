@@ -26,7 +26,7 @@ Lemma template_nat_literal_type_sound {cf : checker_flags} {gc : GuardChecker}
  (hInj : PCUICNormalInjectivity.DeepTypeCtorInjStatement Σ) ds Γ ind value A :
  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some ds ->
  wf_local Σ Γ -> template_nat_literal_type ds ind = Some A ->
- ∥ typing Σ Γ (PCUICAst.tNat ind value) (PCUICAst.tInd ind [] []) *
+ ∥ (Σ ⨾ Γ ⊢ PCUICAst.tNat ind value : PCUICAst.tInd ind [] []) *
     (trans (PCUICAst.tInd ind [] []) = A) ∥.
 Proof.
  intros translated local accepted. destruct ind as [key member].
@@ -59,7 +59,7 @@ Qed.
 Lemma template_nat_literal_type_complete {cf : checker_flags} {gc : GuardChecker}
  (Σ : global_env_ext) ds Γ ind value A :
  trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some ds ->
- typing Σ Γ (PCUICAst.tNat ind value) A ->
+ Σ ⨾ Γ ⊢ PCUICAst.tNat ind value : A ->
  template_nat_literal_type ds ind = Some (Ast.tInd ind []).
 Proof.
  intros translated typed.

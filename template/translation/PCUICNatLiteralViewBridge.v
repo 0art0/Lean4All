@@ -44,7 +44,7 @@ Fixpoint literal_self_no_arity_lift (A : PCUICAst.term) : bool :=
  end.
 
 Lemma literal_self_guard_instance u A :
- literal_self_no_arity_lift (subst_instance u A) = literal_self_no_arity_lift A.
+ literal_self_no_arity_lift A@[u] = literal_self_no_arity_lift A.
 Proof. induction A; cbn; try reflexivity; assumption. Qed.
 
 Lemma literal_self_sorted_guard {cf : checker_flags} {gc : GuardChecker}
@@ -52,7 +52,7 @@ Lemma literal_self_sorted_guard {cf : checker_flags} {gc : GuardChecker}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : PE.global_env_ext}
  (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ)
  (hInj : DeepTypeCtorInjStatement Σ) Γ A s :
- typing Σ Γ A (PCUICAst.tSort s) -> literal_self_no_arity_lift A = true.
+ Σ ⨾ Γ ⊢ A : PCUICAst.tSort s -> literal_self_no_arity_lift A = true.
 Proof.
  revert s. induction A; intros result_sort typed; cbn; try reflexivity.
  - destruct (inversion_tUp typed) as [inner rest]. exact (IHA _ inner).

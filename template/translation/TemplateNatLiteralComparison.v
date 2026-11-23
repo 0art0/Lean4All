@@ -47,7 +47,7 @@ Context {cf : checker_flags} {gc : GuardChecker}
 (** A lift erased to literal syntax would have a literal as its code;
     actual typing rules this out. *)
 Lemma typed_native_erasure : forall source Γ A,
- typing Σ Γ source A -> forall ind value,
+ Σ ⨾ Γ ⊢ source : A -> forall ind value,
  trans source = Ast.tNat ind value -> source = tNat ind value.
 Proof.
  fix recurse 1. intros source Γ A typed ind' value' erased.
@@ -72,7 +72,7 @@ Proof.
 Qed.
 
 Lemma template_native_disjoint_code_false Γ left right s :
- typing Σ Γ left (tSort s) -> template_native_disjoint (trans left) (trans right) = false.
+ Σ ⨾ Γ ⊢ left : tSort s -> template_native_disjoint (trans left) (trans right) = false.
 Proof.
  intro typed. destruct (template_native_disjoint (trans left) (trans right)) eqn:binary; [|reflexivity].
  exfalso. destruct (template_native_disjoint_spec _ _ binary) as [ind [a [b [el rest]]]].
@@ -81,7 +81,7 @@ Proof.
 Qed.
 
 Lemma template_native_disjoint_function_false Γ left right na sa sb domain codomain :
- typing Σ Γ left (tProd na sa sb domain codomain) ->
+ Σ ⨾ Γ ⊢ left : tProd na sa sb domain codomain ->
  template_native_disjoint (trans left) (trans right) = false.
 Proof.
  intro typed. destruct (template_native_disjoint (trans left) (trans right)) eqn:binary; [|reflexivity].
@@ -91,9 +91,9 @@ Proof.
 Qed.
 
 Theorem template_native_disjoint_not_convertible Γ left right A :
- typing Σ Γ left A -> typing Σ Γ right A ->
+ Σ ⨾ Γ ⊢ left : A -> Σ ⨾ Γ ⊢ right : A ->
  template_native_disjoint (trans left) (trans right) = true ->
- convSpec0 typing Σ Γ left right A -> False.
+ Σ ⨾ Γ ⊢ left ≡ right : A -> False.
 Proof.
  intros typedL typedR disjoint converted.
  destruct (template_native_disjoint_spec _ _ disjoint) as [ind [a [b [el [er different]]]]].
