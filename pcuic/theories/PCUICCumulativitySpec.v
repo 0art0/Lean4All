@@ -957,9 +957,28 @@ Definition arity_field_ok (mdecl : mutual_inductive_body) (k : nat) (ty : term) 
   | _ => false
   end.
 
+(** A constant at a universe closed instance.  Like the nodes accepted by
+    [first_order], it mentions neither the block's parameters nor its
+    universe levels.  It is accepted as the type of a constructor field only:
+    in the telescope of the parameters and indices, an entry of another type
+    must be typed by a variable or an inductive node in weak head normal
+    form, which a constant is not (see [pcuic/MOVABLE_DESIGN.md]). *)
+Definition closed_const (e : term) : bool :=
+  match e with
+  | tConst _ uj => closedu_instance 0 uj
+  | _ => false
+  end.
+
+(** The closed field types: those of [first_order] and the closed constants. *)
+Definition field_atom (k : nat) (e : term) : bool :=
+  first_order k e || closed_const e.
+
+Lemma first_order_field_atom k e : first_order k e = true -> field_atom k e = true.
+Proof. unfold field_atom. intros ->. reflexivity. Qed.
+
 Definition field_ok (own : bool) (i : inductive) (mdecl : mutual_inductive_body)
     (k : nat) (ty : term) : bool :=
-  first_order k (ea ty)
+  field_atom k (ea ty)
   || arity_field_ok mdecl k ty
   || match ea ty with
      | tRel j =>
@@ -1044,6 +1063,15 @@ Proof.
   destruct e; try discriminate; cbn; [reflexivity| |].
   all: match goal with |- context [match ?l with _ => _ end] => destruct l end; try discriminate.
   all: intro h; cbn; f_equal; apply closedu_subst_instance_instance; exact h.
+Qed.
+
+(** The same for a closed field type. *)
+Lemma field_atom_subst_instance u k e : field_atom k e = true -> e@[u] = e.
+Proof.
+  unfold field_atom. intro h. apply orb_true_iff in h as [h|h].
+  - exact (first_order_subst_instance u k e h).
+  - destruct e; try discriminate h. cbn in h |- *. f_equal.
+    apply closedu_subst_instance_instance; exact h.
 Qed.
 
 Lemma entry_movable_inv pre ty : entry_movable pre ty = true ->

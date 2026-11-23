@@ -1,0 +1,9 @@
+PREP ntab 75 (0s)
+FV copy 33 All2
+  ctor All2_nil: 
+  ctor All2_cons: f7 code 104 
+FV copy 43 All2
+  ctor All2_nil: 
+  ctor All2_cons: f6 code 104 
+%!C 4 cons_k: fails [41] queries 0 uncert 0 (1.8s)
+TOTAL uncert distinct 0

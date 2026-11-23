@@ -162,8 +162,8 @@ Lemma field_ok_rename own i m m' k ty : rename_mib_agree m m' ->
   field_ok own (nested_map_inductive f i) m' k (rn ty) = true.
 Proof.
   intros agree. unfold field_ok.
-  rw nested_map_names_erase first_order_rename (arity_field_ok_rename _ _ _ _ agree).
-  destruct (first_order k (ea ty)); [reflexivity|].
+  rw nested_map_names_erase field_atom_rename (arity_field_ok_rename _ _ _ _ agree).
+  destruct (field_atom k (ea ty)); [reflexivity|].
   destruct (arity_field_ok m k ty); [reflexivity|]. cbn [orb].
   generalize (ea ty). intro e. destruct e.
   1:{ cbn. rewrite (rma_params _ _ agree) /nested_map_context /map_context nth_error_map.

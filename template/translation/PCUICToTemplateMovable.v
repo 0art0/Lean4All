@@ -27,7 +27,8 @@ Inductive mv_head :=
 | hd_sort
 | hd_ind (i : inductive) (u : Instance.t)
 | hd_cstr (u : Instance.t)
-| hd_other.
+| hd_other
+| hd_const (u : Instance.t).
 
 Inductive mv_atom := at_rel (j : nat) | at_node (c : bool) | at_other.
 
@@ -38,7 +39,8 @@ Inductive mv_shape :=
 | sh_ind (i : inductive) (u : Instance.t) (args : list (option nat))
 | sh_cstr (c : bool)
 | sh_app (j : nat) (x : mv_atom)
-| sh_other.
+| sh_other
+| sh_const (c : bool).
 
 Definition hd_atom (h : mv_head) : mv_atom :=
   match h with
@@ -57,6 +59,7 @@ Definition hd_shape (h : mv_head) : mv_shape :=
   | hd_ind i u => sh_ind i u []
   | hd_cstr u => sh_cstr (closedu_instance 0 u)
   | hd_other => sh_other
+  | hd_const u => sh_const (closedu_instance 0 u)
   end.
 
 (** * The test on shapes *)
@@ -71,6 +74,12 @@ Definition sh_first_order (k : nat) (s : mv_shape) : bool :=
   | sh_cstr c => c
   | _ => false
   end.
+
+Definition sh_closed_const (s : mv_shape) : bool :=
+  match s with sh_const c => c | _ => false end.
+
+Definition sh_field_atom (k : nat) (s : mv_shape) : bool :=
+  sh_first_order k s || sh_closed_const s.
 
 Definition sh_entry_movable (pre : list mv_shape) (s : mv_shape) : bool :=
   match s with
@@ -115,7 +124,7 @@ Section Fields.
     end.
 
   Definition sh_field_ok (k : nat) (s : mv_shape) : bool :=
-    sh_first_order k s
+    sh_field_atom k s
     || sh_arity_field k s
     || match s with
        | sh_rel j =>
@@ -189,6 +198,7 @@ Definition p_head (e : term) : mv_head :=
   | tSort _ => hd_sort
   | tInd i u [] => hd_ind i u
   | tConstruct _ _ u [] => hd_cstr u
+  | tConst _ u => hd_const u
   | _ => hd_other
   end.
 
@@ -218,6 +228,12 @@ Ltac dt :=
 
 Lemma p_first_order k e : first_order k e = sh_first_order k (p_shape e).
 Proof. destruct e; dt; reflexivity. Qed.
+
+Lemma p_field_atom k e : field_atom k e = sh_field_atom k (p_shape e).
+Proof.
+  unfold field_atom, sh_field_atom. rewrite p_first_order. f_equal.
+  unfold closed_const, sh_closed_const. destruct e; dt; reflexivity.
+Qed.
 
 Lemma p_atom_first_order k e : first_order k e = at_first_order k (hd_atom (p_head e)).
 Proof. destruct e; dt; reflexivity. Qed.
@@ -296,7 +312,7 @@ Lemma p_field_ok own i mdecl k ty :
   sh_field_ok own i (p_u0 mdecl) (p_params mdecl) k (p_shape (ea ty)).
 Proof.
   unfold field_ok, sh_field_ok.
-  rw p_first_order p_arity_field_ok. f_equal.
+  rw p_field_atom p_arity_field_ok. f_equal.
   destruct (ea ty) eqn:E; try (rw p_own_occurrence; dt; reflexivity).
   cbn. rw p_params_nth. destruct (nth_error (ind_params mdecl) (n - k)) as [d|]; cbn; [|reflexivity].
   f_equal. apply p_is_sort.
@@ -404,6 +420,7 @@ Section TemplateReading.
     | T.tSort _ => hd_sort
     | T.tInd i u => hd_ind i u
     | T.tConstruct _ _ u => hd_cstr u
+    | T.tConst _ u => hd_const u
     | _ => hd_other
     end.
 
@@ -677,7 +694,7 @@ Definition nz (s : mv_shape) : mv_shape :=
   match s with sh_ind _ _ (_ :: _) => sh_other | s => s end.
 Definition nzd (d : bool * mv_shape) : bool * mv_shape := (d.1, nz d.2).
 
-Ltac ds s := destruct s as [| | |? ? [|? ?]| | |].
+Ltac ds s := destruct s as [| | |? ? [|? ?]| | | |].
 
 Lemma flat_rel_nz t sf sr : flat_rel t sf sr -> nz sf = nz sr.
 Proof.
@@ -768,7 +785,7 @@ Proof.
   intro h. induction h as [|[bf sf] [br sr] Ff Fr [h1 h2] _ ih] in k |- *; [reflexivity|].
   cbn [sh_fields_ok fst snd] in *. subst br. rw ih. do 2 f_equal.
   destruct h2 as [->|[-> [j [u [l [-> [hne hbad]]]]]]]; [reflexivity|].
-  destruct l as [|a l]; [now elim hne|]. unfold sh_field_ok. cbn [sh_first_order sh_arity_field sh_own orb].
+  destruct l as [|a l]; [now elim hne|]. unfold sh_field_ok. cbn [sh_field_atom sh_first_order sh_closed_const sh_arity_field sh_own orb].
   destruct own; [|reflexivity]. cbn [andb].
   destruct (eqb_spec j i) as [e|]; [|reflexivity]. cbn [andb].
   destruct (eqb u u0); [|reflexivity]. cbn [andb].

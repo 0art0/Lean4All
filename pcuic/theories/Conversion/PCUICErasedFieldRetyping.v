@@ -197,6 +197,41 @@ Proof.
   apply chain_nil.
 Qed.
 
+(** The same for a closed field type, which may also be a closed constant. *)
+Lemma core_field_atom {Γ σ k0 u S ty k} :
+  typing Σ Γ (subst σ k0 ty@[u]) (tSort S) ->
+  field_atom k (ea ty) = true -> up_core ty = ea ty.
+Proof.
+  intros h hf. unfold field_atom in hf. apply orb_true_iff in hf as [hf|hf].
+  - exact (core_first_order h hf).
+  - rewrite -ea_up_core in hf |- *.
+    destruct (up_core ty) eqn:E; try discriminate hf.
+    all: try solve [exfalso; exact (up_core_not_up _ _ _ _ E)].
+    all: try solve [exfalso; exact (core_not_upA wfΣ hNorm hInj h _ _ _ E)].
+    all: reflexivity.
+Qed.
+
+Lemma field_atom_subst_eq e : forall (fs ps ps' : list term) u u',
+  field_atom #|fs| e = true -> subst0 (fs ++ ps) e@[u] = subst0 (fs ++ ps') e@[u'].
+Proof.
+  intros fs ps ps' u u' h.
+  pose proof h as h0. unfold field_atom in h0. apply orb_true_iff in h0 as [h0|h0].
+  - exact (first_order_subst_eq e fs ps ps' u u' h0).
+  - rewrite (field_atom_subst_instance u _ _ h) (field_atom_subst_instance u' _ _ h).
+    destruct e; try discriminate h0. reflexivity.
+Qed.
+
+Lemma field_chain_field_atom {Γ ty} {fs ps ps' : list term} {u u' S S'} :
+  typing Σ Γ (subst0 (fs ++ ps) ty@[u]) (tSort S) ->
+  typing Σ Γ (subst0 (fs ++ ps') ty@[u']) (tSort S') ->
+  field_atom #|fs| (ea ty) = true ->
+  Chain Σ Γ (subst0 (fs ++ ps) ty@[u]) (subst0 (fs ++ ps') ty@[u']).
+Proof.
+  intros h h' hfo. apply (field_chain_of_core h h').
+  rewrite (core_field_atom h hfo) (field_atom_subst_eq _ fs ps ps' u u' hfo).
+  apply chain_nil.
+Qed.
+
 Lemma field_chain_var {Γ ty} {fs ps ps' : list term} {u u' S S'} j :
   typing Σ Γ (subst0 (fs ++ ps) ty@[u]) (tSort S) ->
   typing Σ Γ (subst0 (fs ++ ps') ty@[u']) (tSort S') ->
@@ -609,9 +644,9 @@ Proof.
         rewrite -(subst_app_telescope [_] (fs ++ ps') 0).
         exact (ih (i0 :: fs) inst hok hlit hwf' hc). }
     unfold field_ok in hd.
-    destruct (first_order #|fs| (ea ty)) eqn:hfo; [|
+    destruct (field_atom #|fs| (ea ty)) eqn:hfo; [|
       destruct (arity_field_ok mdecl #|fs| ty) eqn:har; [|cbn in hd]].
-    + exact (field_chain_atom hT1 hT2 hfo).
+    + exact (field_chain_field_atom hT1 hT2 hfo).
     + destruct (arity_field_ok_inv _ _ _ har)
         as (n & a & b & A & B & jP & x & n0 & a0 & b0 & j & l & E & hfx & hle & hp & hjl).
       destruct (shape_app hT1 _ _ _ _ _ _ _ E)
@@ -744,7 +779,7 @@ Proof.
   cbn. intros na1 a1 b1 A1 B1 f x ec.
   pose proof (ea_up_core ty) as E0. rewrite ec in E0. cbn in E0.
   unfold field_ok in hd. rewrite -E0 in hd.
-  cbn [first_order orb] in hd.
+  cbn [field_atom first_order closed_const orb] in hd.
   destruct (arity_field_ok mdecl k ty) eqn:har.
   2:{ cbn in hd. rewrite andb_false_r in hd. discriminate hd. }
   destruct (arity_field_ok_inv _ _ _ har)

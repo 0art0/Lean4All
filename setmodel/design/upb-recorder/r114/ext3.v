@@ -1,0 +1,12 @@
+Definition prepf := @prep orc_f tt.
+Definition argdgu (P : PT) (only : list nat) (u : sort -> sort -> bool) :=
+  let '(d', tg, md2, ft, ft2, b, md') := P in @argdg (orcu u) d' kn tg md2 md' b only.
+From Stdlib Require Extraction ExtrOcamlBasic ExtrOcamlChar ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
+Extract Inductive bytestring.String.t => "Byte_string.t"
+  [ "Byte_string.empty" "Byte_string.cons" ] "Byte_string.case".
+Extract Constant bytestring.String.append => "Byte_string.append".
+Extract Constant bytestring.String.eqb => "Byte_string.eqb".
+Extract Constant bytestring.String.compare =>
+  "(fun a b -> match Byte_string.compare a b with 0 -> Eq | n -> if n < 0 then Lt else Gt)".
+Set Extraction Output Directory "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r114/rec/ext".
+Separate Extraction prepf chku argdgu cvdg fvdg argtu fvtu cffu defmov ntab srt seqb.

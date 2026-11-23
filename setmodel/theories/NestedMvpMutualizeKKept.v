@@ -15,15 +15,18 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPosit
   PCUICGuardSpecification.
 From MetaRocq.PCUIC Require PCUICWeakeningEnvTyp.
 From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
-From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpConvD NestedMvpMutualize
+From MetaRocq.SetModel Require Import NestedMvpIContainer NestedMvpCompile NestedMvpInfer NestedMvpConv NestedMvpConvD NestedMvpConvUpN NestedMvpMutualize
   NestedMvpMutualizeK NestedMvpMutualizePos NestedMvpMutualizeKLast NestedMvpMutualizeKCheck.
 Set Default Goal Selector "!".
 
 (** The conversion oracle of the check: the gate's delta oracle, with the
-    lifted-type fallback ([mvp_late_cve] at [ex := true] uses the same two). *)
+    lifted-type fallback ([mvp_late_cve] at [ex := true] uses the same two),
+    then the nested lifted-argument step [mvp_cv_upnd]
+    ([NestedMvpConvUpN.v], needed since [BasicAst.def] is template). *)
 Definition mvp_k_cv {orc : mvp_orc} (lk : kername -> option global_decl) (decls : global_declarations)
   : context -> Sort.t -> term -> term -> bool :=
-  fun Γ s T B => mvp_cv_d2 lk mvp_poly_inst decls Γ s T B || mvp_cv_d2u lk mvp_poly_inst decls Γ s T B.
+  fun Γ s T B => mvp_cv_d2 lk mvp_poly_inst decls Γ s T B || mvp_cv_d2u lk mvp_poly_inst decls Γ s T B
+    || mvp_cv_upnd lk mvp_poly_inst Γ s T B.
 
 Lemma mvp_k_cv_sound {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   {pst : PositivityStable} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) (wfΣ : wf Σ) lk
@@ -33,7 +36,9 @@ Proof.
   intros Γ s T B. unfold mvp_k_cv.
   destruct (mvp_cv_d2 lk mvp_poly_inst decls Γ s T B) eqn:h1; cbn; intros h.
   - exact (mvp_cv_d2_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h1).
-  - exact (mvp_cv_d2u_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h).
+  - destruct (mvp_cv_d2u lk mvp_poly_inst decls Γ s T B) eqn:h2; cbn in h.
+    + exact (mvp_cv_d2u_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h2).
+    + exact (mvp_cv_upnd_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) Γ s T B h).
 Qed.
 
 (** The check at its standard oracles over an environment [Σ0]. *)

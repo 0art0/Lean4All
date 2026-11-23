@@ -1,3 +1,86 @@
+**RESUME HERE (run 114, 2026-11-23).** No theory change: no .v under `theories/` was created or edited, so no timing was needed. The gate is unchanged (not wired). PA is byte-identical to r30 (`<scratch>/r114/verify/pa.sh`, `cmp` passed). Everything from this run is in `design/upb-recorder/r114/` (see its README). There were 2 real-env Rocq probes, both with prop_checker_flags:
+- P14: 1485 s, 4.7 GB.
+- P15: 1385 s, 5.5 GB.
+
+[V] = Rocq-verified on the real env; [R] = native recorder (untrusted, but it reproduced P14 and P15 exactly).
+
+### 0. Headline
+- After the re-quote, the born table built under orc_f has **75 entries** (was 78) [V].
+- The certified universe table is re-done, and the old ok115/C49/C111/r112 tables are retired. **cert2.txt (289 pairs)** is certified by `mvp_tab_certw` in universe-only runs. **false2.txt lists 17 pairs** that are false under the full constraints. This is a fixed point: every uncertified query of every conjunct is in false2 [R].
+- **GUE (`mvp_born_okb_gue` at `mvp_tab_levels_e`, n12) is false** [V, P15]. Status of the conjuncts under cert2:
+
+| conjunct | result | failing keys / entries | basis |
+|---|---|---|---|
+| closure | passes | | [V] |
+| allb at Le | fails | 15 18 26 34 36 37 38 49 50 59 60 61 62 63 64 66 68 | [V] |
+| ctors lead | fails | 9 15 18 20 | [V] |
+| ctors red | passes | | [V] |
+| cons | fails | 41 | [V] |
+| keyb | fails | see the item 3 breakdown | [R], 1298 s natively |
+| copies_valid | **FAILS (new)** | | [V] |
+| copy_capb at Le | fails | **11 12 14 15 18 26 27 28 29 30 39 47 64 74** | [V] |
+| recb / caps_closed | passes | | [V] |
+| origs | passes | | [V] |
+
+- Raw n12 arg failures [V]: **2603 2701 2801 2902 3001 3902 4700 4701 6401 7400** (entry*100+arg).
+
+### 1. Item 2: do 26/3 27/1 28/1 30/1 pass now? No [V].
+- `ind_movable def && ind_variance def <> None` now holds (`defmov = Some true` [R]). But the template step is never reached:
+  - 2603, 2701 and 3001 (also 3902) are code 6: `mvp_cmp_cv` fails, the inferred type is not Up, and it is not a tInd/tInd pair.
+  - 2801 (also 2902, 4700, 4701, 6401, 7400) is code 5: inference of a' returns None.
+  - In every case the tmpl component list is empty [R, arg1.out].
+- The terms are dumped in `pr` mode (`<scratch>/r114/rec/pr.out`, 400 KB, not committed):
+  - 2603: a' = `Lambda(br : branch term, ..)`, a relation into a Sort.
+  - 2701 / 2801: a' = App of on_def_type / lift_typing over `def` at instance `[[BasicAst.644],[0,Universes.2081]]`, against T = `Prod(_, Up(.., All_Forall.82, Ind def ..), Sort All_Forall.83)`. Inference fails at a Lambda Γ containing an `UpA(..)`.
+  - 3001: on_obligation App; inference fails at the Lambda Σ.
+  - 2902 / 3902: a' = Lambda over `Up(.. All_Forall.222, Ind def [[644],[0,2081]])`, while T's domain is `Ind def [[All_Forall.222],[All_Forall.222]]`.
+  - 4700 / 4701 / 7400: nested Up(Up(Up(.. typing ..))) chains against a Sort.
+  - 6401: Lambda s : Sort.t over prod of Up typing.
+- In short, these failures come from inference and comparison at the Lambda / Up level (conversion under binders of template instances of `def`). They do not come from the tInd/tInd template step that `ind_movable` gates. The template step has to be reachable under Lambda / Up-wrapped arguments (for example, comparing the domains of Prod and Lambda through `mvp_cv_tmpl`, or an Up-aware inference). That is a design choice: **D114-2**.
+- First failing capb sub-check per entry [R, cf.out]. Codes: 2 args, 5 lead_yb, 7 atl.
+  - 26 27 28 29 30 39 47 64 74 fail at args (code 2), both without levels and at Le.
+  - 11 12 15 18 fail at lead_yb (code 5) at Le.
+  - 14 fails at atl (beta key, code 7).
+  - Compared with run 113 (14 15 18 26 27 28 30 on the old numbering), 11 12 29 39 47 64 74 are new. They come from the re-quote: `def` is now template, so its instances changed. These numbers are on the new 75-entry numbering.
+
+### 2. New: copies_valid fails [V]
+- Copies 33 and 43 (both `All2`) fail at All2_cons: field f7 (resp. f6) gets code 104, meaning it is classified as a *constant* field that mentions the target [R, fv.out].
+- The field is an unreduced beta-redex `R x y` over binders typed `def`, with differing template annotations (`Ind def [[All_Forall.223],..]` applied to a lambda over `Ind def [[All_Forall.222],..]`). Because of the beta-redex, `nested_field_validb` does not see a recursive or container head.
+- This failure is new since the re-quote. **D114-1**: beta-normalise the copy fields (or let the field view see through head beta-redexes) before checking validity.
+
+### 3. Item 3: the other conjuncts under cert2
+- **allb** [V]. Per-pair attribution (attr.out [R]: each false pair flipped to true alone):
+  - **Structural** (they fail even with an all-true oracle): 15 18 59 60 63 64 66 68.
+  - **Caused by false succ-pairs**:
+    - 49 50 by `All_Forall.441+1 <= 441` (false2 #4), plus #11 / #12 one each;
+    - 36 38 by `PCUICCumulativitySpec.927+1 <= {920,927}` (#5), plus #13 / #15;
+    - 34 37 by `.918+1 <= {911,918}` (#6), plus #14 / #16;
+    - 26 by `{0,All_Forall.222..224}+1 <= {0,PCUICCumulativitySpec.616..}` (#7), or #17.
+  - 61 62 fail under cert2 even though no single flip fixes them. They need several pairs at once, or pairs that are not in false2.
+  - All of the succ-pairs are field sorts with successor levels, like B2 / D112 in run 112. They are false in the real constraints, so this allb cannot pass on these keys by certification alone.
+- **ctors lead** [V]: 9 15 18 20. They are universe-independent (same result with an all-true oracle). Red passes.
+- **consb** [V]: key 41 (D98-3, unchanged).
+- **keyb** [R] (code = key*10+c):
+  - beta (c=5) on keys **1 3 11 12 13 14**;
+  - copy_orderb (c=3) on **15 16 18**;
+  - s2_key_okb (c=4) on **19 33 43 47 48 69 70 71 72 73 74**.
+  - One query was uncertified (`{0,BasicAst.191,820,821} <= Datatypes.197`). It was answered false and only affects the beta check.
+- Remaining work by class:
+  - field sorts with successor levels (allb 26 34 36 37 38 49 50, 61 62);
+  - structural allb (15 18 59 60 63 64 66 68);
+  - lead / copy order on keys 9 15 18 20 (lead) and 15 16 18 (copy order), with lead_yb also hitting capb 11 12 15 18;
+  - beta keys 1 3 11–14;
+  - s2 keys 19 33 43 47 48 69–74;
+  - args at the Lambda/Up level (D114-2);
+  - copies_valid (D114-1);
+  - consb 41.
+
+### 4. Decisions needed
+- **D114-1**: the beta-redex copy field (All2_cons) makes copies_valid fail. Either normalise when the copy is built or extend the field view.
+- **D114-2**: make the template step reachable under Lambda / Up-wrapped args (the n12 arm fails at inference or comparison before reaching tInd/tInd).
+- Carried over: D113-1, D112-2..6, D110-1/2, D98-3, D99-2. D111-1 is answered by the re-quote (`def` is template and movable) but has no effect on arguments 26/3 27/1 28/1 30/1.
+- Reproduction: `run_build4.sh` builds the recorder in ~20 min. Do not commit the extracted ext/ or the .exe files (they were deleted from scratch).
+
 **RESUME HERE (run 113, 2026-11-22).** This run added 4 new files (registered in `_RocqProject.in` after NestedMvpArgCoverN11.v) and edited no existing .v, so no timing was needed. The gate is unchanged (not wired). PA is byte-identical to r30 (`cmp`, `<scratch>/r113/verify/pa.sh`), and the new lemmas depend only on primitive axioms. There was 1 real-env probe, P13 (`design/upb-recorder/r113/`): 3061 s wall, 4.6 GB RSS, prop_checker_flags. [V] = Rocq-verified, [I] = inferred.
 
 ### 0. Headline

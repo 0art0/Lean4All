@@ -88,6 +88,13 @@ Proof.
  all: match goal with |- context [map _ ?l] => destruct l; reflexivity end.
 Qed.
 
+Lemma field_atom_rename f k e :
+  PCUICCumulativitySpec.field_atom k (nested_map_names f e) = PCUICCumulativitySpec.field_atom k e.
+Proof.
+  unfold PCUICCumulativitySpec.field_atom. rewrite first_order_rename. f_equal.
+  destruct e; reflexivity.
+Qed.
+
 (** Movability of a telescope ([PCUICCumulativitySpec.movable_tel]) does not
     read the names of the inductives. *)
 Lemma entry_movable_rename f pre ty :
