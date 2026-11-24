@@ -28,7 +28,18 @@ Extract Constant TemplateSyntaxSharing.syntax_branch => "(fun mapped k b -> Synt
 
 From MetaRocq.SafeChecker Require TemplateSyntaxSharingScope.
 Extract Constant TemplateSyntaxSharingScope.template_syntax_scope =>
- "(fun p -> { p with Partial.value = (fun ready -> Syntax_sharing.with_scope (fun () -> p.Partial.value ready)) })".
+ "(fun p -> { p with Partial.value = (fun ready -> Syntax_sharing.with_scope (fun () -> Whnf_memo.with_scope (fun () -> p.Partial.value ready))) })".
+
+(* Replay of completed weak-head answers within one declaration scope.
+   TemplateConversionWhnfReplay.v proves that the split reference graph gives
+   one answer to a weak-head request and that a step returning that answer
+   runs as the reference step. Trusted: a key match of whnf_memo.ml implies
+   Rocq equality of declarations, universe comparison, context and term, and
+   an entry is written only with the answer returned by a completed run of
+   the reference tree for its key. *)
+From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionWhnfReplay.
+Extract Constant TemplateConversionPartial.TemplatePartial.whnf_share =>
+ "(fun declarations universes context term reference -> Whnf_memo.share declarations universes context term reference)".
 
 Extract Constant TemplateSyntaxSharing.syntax_node_rel => "Syntax_sharing.smart_node_rel".
 Extract Constant TemplateSyntaxSharing.syntax_node_var => "Syntax_sharing.smart_node_var".
@@ -53,3 +64,11 @@ Extract Constant TemplateSyntaxSharing.syntax_node_apps => "Syntax_sharing.smart
 Extract Constant TemplateSyntaxSharing.syntax_share_instance => "Syntax_sharing.universe_instance".
 
 Extract Constant TemplateSyntaxSharing.syntax_share_supported => "Syntax_sharing.supported".
+
+(** Term equality answers [true] on physically equal terms before running the
+    reference comparison. Trusted: OCaml physical equality of two extracted
+    terms implies their equality as Rocq terms; the answer [true] is then the
+    reference answer by [TemplateSyntaxEquality.eqb_template_term_physical]. *)
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+Extract Inlined Constant TemplateSyntaxEquality.template_physical_shortcut =>
+ "(fun x y reference -> x == y || reference ())".

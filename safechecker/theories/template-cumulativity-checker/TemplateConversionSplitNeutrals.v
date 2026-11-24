@@ -523,7 +523,7 @@ Lemma template_split_sorts_compute Γ Δ x y :
    (Some (normal_sort_eqb Σ x y)).
 Proof.
  assert (shortcut : template_partial_shortcut (Ast.tSort x) (Ast.tSort y) = eqb x y).
- { cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term template_surface_step].
+ { cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term TemplateSyntaxEquality.template_physical_shortcut template_surface_step].
    destruct (eqb x y); reflexivity. }
  destruct (eqb x y) eqn:same.
  - apply ReflectEq.eqb_eq in same. subst y. rw normal_sort_eqb_refl.
@@ -2447,7 +2447,7 @@ Proof.
  change (orec_returns body (TemplateSplit.neutral_step declarations universes
      (trans_local Γ) (trans_local Δ) (Ast.tRel i) (Ast.tRel j)) (Some (Nat.eqb i j))).
    unfold TemplateSplit.neutral_step.
-   cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term template_surface_step].
+   cbn [template_partial_shortcut TemplateSyntaxEquality.eqb_template_term TemplateSyntaxEquality.template_physical_shortcut template_surface_step].
    destruct (eqb i j) eqn:same.
    + apply ReflectEq.eqb_eq in same. subst j. rw Nat.eqb_refl. constructor.
    + constructor.

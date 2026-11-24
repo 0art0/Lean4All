@@ -1050,7 +1050,7 @@ Lemma template_generic_whnf_atomic_spine Γ head args :
 Proof.
  intro atom. destruct head; try contradiction; destruct args as [|arg args];
    try (apply template_generic_whnf_leaf; exact I).
- all: partial_execution; cbn [TemplatePartial.step TemplatePartial.whnf_step T.mkApps].
+ all: partial_execution; cbn [TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.whnf_step T.mkApps].
  all: eapply template_generic_bind;
    [apply template_generic_head, template_generic_whnf_leaf; exact I|template_local_constructor].
 Qed.
@@ -1059,7 +1059,7 @@ Lemma template_generic_whnf_nat Γ ind value :
  template_local_call (request_whnf Γ (T.tNat ind value))
    (Some (T.native_nat_constructor ind value)).
 Proof.
- partial_execution. cbn [TemplatePartial.step TemplatePartial.whnf_step].
+ partial_execution. cbn [TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.whnf_step].
  apply template_generic_head. unfold T.native_nat_constructor.
  destruct (NatLit.pred_view value).
  - apply template_generic_whnf_atomic_spine. exact I.

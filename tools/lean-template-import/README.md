@@ -1095,3 +1095,91 @@ most 32,768 entries, discarded on return or exception. Capacity eviction continu
 ordinary execution: it is not reduction fuel. This stores head observations,
 not inferred types or conversion verdicts, and remains part of the trusted
 native realization, like existing exact syntax and context sharing.
+
+Every reference WHNF request is also replayed within one declaration. The
+source hook `TemplatePartial.whnf_share` is the identity on the reference
+request body; `TemplateConversionWhnfReplay.v` proves that a WHNF request has at
+most one answer in the reference request graph and that a body returning such
+an answer directly has the same graph as the reference body. The native table
+`Whnf_memo` is keyed by the physical identity of the declarations and of the
+universe comparison, by the whole local context (names by value, every type
+and body by physical identity) and by the physical identity of the term. The
+staged request body, whose inductive signatures differ from the reference
+ones, announces its staged declarations through `TemplateStaged.staged_whnf_graph`
+and they are a further key component, so two request graphs never share an
+answer (`staged_whnf_answer_unique` is the uniqueness statement there). The
+table holds at most 1,048,576 answers before it is emptied, and is discarded
+at the end of each declaration together with the syntax tables. No answer is
+assumed for a term in another context.
+
+The lemmas of `TemplateConversionWhnfReplay.v` are about one fixed body. What
+is trusted is larger, and has three parts.
+
+1. A key match means equal Rocq inputs.
+2. An invariant of the execution: whoever resumes the continuation of a
+   request passes it an answer that the graph of the body in force gives to
+   that request. The table writes an entry when the continuation placed after
+   the reference tree of a request is resumed, with the value that tree
+   returned; under the invariant this value is the answer of the reference
+   graph for the key. The interpreters and tree transformers of the extracted
+   checker keep it: `PFix.orec_inst` (the fixpoint of `computational_pfix`)
+   and the interpreter of `whnf_evidence.ml` answer a request with a run of
+   the same body on it; `template_split_import` and `untyped_split_import`
+   rename requests and pass answers unchanged; `Untyped.step` answers an
+   imported request with a run of the template body of its backend;
+   `RequestGuard.lift` resumes a continuation only with the value of a guarded
+   run that succeeded, an answer of the unguarded graph by
+   `RequestGuard.run_replays`, and otherwise drops it, which stores nothing. A
+   new interpreter must give the same guarantee: it may resume a continuation
+   any number of times or never, but only with an answer of the graph of the
+   body in force. One that feeds default, approximated or foreign answers must
+   run outside a declaration scope, or announce its body as the staged one
+   does.
+3. Every body in force inside a declaration scope has the reference graph,
+   apart from the announced staged one. For the bodies of the natural number
+   backends (`TemplateNatContextStage.v`, `TemplateNatBooleanBackend.v`,
+   `TemplateNatWorkerBackend.v`, `TemplateNatArithmeticBackend.v`,
+   `TemplateNatBooleanCheckedNumeral.v`), which answer selected requests by a
+   certified proposal, this is `CertifiedShortcut.shortcut_run_reference`,
+   under the soundness and totality of the proposal; these are proved for a
+   well formed environment under the open assumptions. The identity of the
+   proposal and the `valid_sort` and `valid_instance` parameters it reads are
+   deliberately not key components: a sound proposal returns reference answers
+   whatever they are, so an answer computed while a proposal answered a nested
+   request is a reference answer and is replayed to the reference runs of the
+   same declaration. This widens the blast radius of an unsound proposal:
+   without the table its wrong answer reaches only the runs that select it;
+   with the table, every WHNF answer computed above it in that declaration is
+   stored and reaches every later request with the same key, also in runs
+   that never consult the proposal.
+
+One difference with the Rocq function is known and left in place. A replayed answer
+is a tree that returns at once, with none of the requests of the reference
+tree, so the statement about bodies above does not extend to a guarded tree:
+`RequestGuard.lift` declines when it meets a forbidden request, and the Rocq
+guarded run of a WHNF request declines if its execution meets one, where the
+extracted run succeeds with the reference answer when the table already holds
+it. The outcome of an opaque probe
+(`UntypedOpaqueConversion.opaque_positive_probe`) therefore depends on what
+the table holds. Verdicts do not: only the answer `true` of a probe is used, a
+guarded run that succeeds returns the answer of the unguarded graph with or
+without the table, and the retained unguarded comparison decides every other
+case. Bypassing the table while a guarded tree is built restores the Rocq
+behaviour; it was measured and not adopted, because nearly all WHNF requests
+of the heavy declarations are issued below a probe (the bypass multiplies
+their checking time by 2 to 6.5). `pipeline/whnf_memo_tests.ml` pins this
+behaviour with the extracted guard.
+
+`ROCQ4ALL_WHNF_MEMO_CHECK=1` puts the table in check mode: a hit is not
+replayed, the reference tree runs again, and its answer is compared with the
+stored one by `eqb_template_term`; a difference is reported on stderr and ends
+the checker with exit code 4. A run in check mode costs what a run without the
+table costs. `make -C pipeline test-whnf-memo-check` runs the pipeline test
+script in this mode.
+
+Syntactic term equality likewise
+answers `true` at once on physically equal terms
+(`TemplateSyntaxEquality.template_physical_shortcut`, justified by
+`eqb_template_term_physical`); the trusted part is that physical equality of
+extracted terms implies their Rocq equality. Advisory term hashes are never
+used to answer `false`.

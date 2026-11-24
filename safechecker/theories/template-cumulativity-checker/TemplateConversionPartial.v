@@ -377,10 +377,20 @@ Definition whnf_step Γ t : action T.term :=
 
 End Algorithm.
 
+(** Extraction point for the replay of completed weak-head answers. In Rocq
+    it runs the reference step. The extracted checker may return an answer
+    that an earlier completed run of the same reference step gave for the
+    same declarations, universe comparison, context and term; see
+    TemplateConversionWhnfReplay.v for the statements this relies on. *)
+Definition whnf_share (Σ : E.global_declarations) (universes : template_universe_comparison)
+ (Γ : E.context) (t : T.term)
+ (reference : unit -> orec template_request template_response (option T.term)) :
+ orec template_request template_response (option T.term) := reference tt.
+
 Definition step Σ universes (q : template_request) :
  orec template_request template_response (template_response q) :=
  match q with
- | request_whnf Γ t => whnf_step Σ universes Γ t
+ | request_whnf Γ t => whnf_share Σ universes Γ t (fun _ => whnf_step Σ universes Γ t)
  | request_infer Γ t => p_infer_step Σ universes call_whnf sort_of infer Γ t
  | request_sort Γ A =>
    let* sortType := infer Γ A in let* sortHead := call_whnf Γ sortType in

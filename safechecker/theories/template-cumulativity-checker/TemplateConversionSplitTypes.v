@@ -2988,7 +2988,7 @@ Lemma template_split_type_worker_shortcut Γ Δ t u
 Proof.
  destruct t; destruct u; try (apply template_backend_neutral;
    apply template_split_neutral_shortcut; exact shortcut).
- - cbn [template_partial_shortcut eqb_template_term template_surface_step] in shortcut.
+ - cbn [template_partial_shortcut eqb_template_term TemplateSyntaxEquality.template_physical_shortcut template_surface_step] in shortcut.
    destruct (eqb s s0) eqn:same; [|discriminate shortcut].
    apply ReflectEq.eqb_eq in same. subst s0.
    change (exec (TemplateSplit.pure (Some (normal_sort_eqb Σ s s))) (Some true)).

@@ -1269,7 +1269,7 @@ Lemma template_split_sort_read Γ A X s
 Proof.
  apply (orec_returns_graph body (split_local (request_sort Γ A))).
  change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
- cbn [TemplatePartial.step].
+ cbn [TemplatePartial.step TemplatePartial.whnf_share].
  eapply template_split_import_action_bind; [apply template_split_import_infer; exact read|].
  eapply template_split_import_action_bind; [apply template_split_import_head; exact exposed|constructor].
 Qed.
@@ -1381,7 +1381,7 @@ Lemma template_backend_sort_read Γ A X s
 Proof.
  apply (orec_returns_graph body (split_local (request_sort Γ A))). template_split_unfold backend.
  change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
- cbn [TemplatePartial.step].
+ cbn [TemplatePartial.step TemplatePartial.whnf_share].
  eapply (template_backend_import_action_bind declarations universes); [apply (template_backend_import_infer declarations universes); exact read|].
  eapply (template_backend_import_action_bind declarations universes); [apply (template_backend_import_head declarations universes); exact exposed|constructor].
 Qed.

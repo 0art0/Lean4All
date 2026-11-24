@@ -1544,7 +1544,7 @@ Proof.
    unfold TemplateSplit.neutral_step; rw shortcut; constructor end].
  all: eapply template_split_application_heads_false; [exact shortcut|].
  all: apply (orec_returns_graph body (split_neutral _ _ _ _)); try template_split_unfold backend;
-   cbn [TemplateSplit.step TemplateSplit.neutral_step template_partial_shortcut eqb_template_term template_surface_step]; constructor.
+   cbn [TemplateSplit.step TemplateSplit.neutral_step template_partial_shortcut eqb_template_term TemplateSyntaxEquality.template_physical_shortcut template_surface_step]; constructor.
 Qed.
 
 Theorem template_split_constructor_opaque_graph {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}

@@ -86,7 +86,17 @@ Proof.
   now destruct (f a b).
 Qed.
 
+(** The reference answer of the term equality. Extraction replaces this
+    constant by a test of physical equality of [x] and [y] placed before
+    [reference]: two terms that are one heap value are equal, and
+    [eqb_template_term_physical] below proves that the reference answer is
+    then [true]. A differing cached hash is NOT used to answer [false]: the
+    native hash is advisory and is not a function of the Rocq term. *)
+Definition template_physical_shortcut (x y : term) (reference : unit -> bool) : bool :=
+  reference tt.
+
 Fixpoint eqb_template_term (x y : term) : bool :=
+  template_physical_shortcut x y (fun _ =>
   match x, y with
   | tNat ind value, tNat ind' value' => eqb ind ind' &&& eqb value value'
   | tRel n, tRel m => eqb n m
@@ -129,7 +139,7 @@ Fixpoint eqb_template_term (x y : term) : bool :=
       eqb u u' &&& lazy_forallb2 eqb_template_term xs xs' &&
       eqb_template_term d d' &&& eqb_template_term A A'
   | _, _ => false
-  end.
+  end).
 
 Local Ltac finish_reflection :=
   cbn; rw ?andb_false_r ?andb_true_r; cbn;
@@ -155,7 +165,7 @@ Local Ltac compare_lists :=
 Lemma eqb_template_term_spec x y : reflectProp (x = y) (eqb_template_term x y).
 Proof.
   induction x using term_forall_list_rect in y |- *; destruct y;
-    cbn [eqb_template_term]; rw ?lazy_forallb2_forallb2; try solve [constructor; discriminate].
+    cbn [eqb_template_term template_physical_shortcut]; rw ?lazy_forallb2_forallb2; try solve [constructor; discriminate].
   - compare_field.
   - compare_field.
   - compare_field.
@@ -227,6 +237,15 @@ Proof.
     compare_terms. compare_terms.
   - compare_field. compare_field.
 Qed.
+
+(** The justification of the extraction of [template_physical_shortcut]:
+    on equal terms the reference computation answers [true]. *)
+Lemma eqb_template_term_physical x y : x = y -> eqb_template_term x y = true.
+Proof. intros <-. destruct (eqb_template_term_spec x x); [reflexivity|contradiction]. Qed.
+
+Lemma template_physical_shortcut_exact x y reference :
+  template_physical_shortcut x y reference = reference tt.
+Proof. reflexivity. Qed.
 
 #[global] Instance template_term_reflect : ReflectEq term :=
   {| eqb := eqb_template_term; eqb_spec := eqb_template_term_spec |}.

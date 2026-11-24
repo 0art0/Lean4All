@@ -299,6 +299,7 @@ def build_probe(directory, *, probe_source=PROBE, probe_main=MAIN):
         ("Context_prefix", ["context_prefix.ml"]),
         ("Whnf_evidence", ["context_evidence.ml", "whnf_evidence.ml"]),
         ("Syntax_sharing", ["syntax_sharing.ml"]),
+        ("Whnf_memo", ["syntax_sharing.ml", "whnf_memo.ml"]),
         ("Lean_name_key_cache", ["lean_name_key_cache.ml", "lean_name_key_cache.mli"]),
         ("Numeral_candidate_cache", ["numeral_candidate_cache.ml", "numeral_candidate_cache.mli"]),
     ]:

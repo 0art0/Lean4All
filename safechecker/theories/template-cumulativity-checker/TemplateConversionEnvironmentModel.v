@@ -83,7 +83,7 @@ Definition template_completed_source_reader {cf : checker_flags} {gc : GuardChec
 Proof.
   constructor. intros Γ ind inst md id declared.
   destruct (template_declared_inductive wfΣ translated declared) as [rmd [rid [[block one] lookup]]].
-  unfold graph. cbn [template_completed_backend template_reference_backend template_backend_driver template_split_body TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  unfold graph. cbn [template_completed_backend template_reference_backend template_backend_driver template_split_body TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   rw lookup /=. rw (template_translated_inductive_type _ _ _ _ _ _ one) trans_subst_instance.
   constructor.
 Qed.

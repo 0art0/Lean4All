@@ -111,7 +111,7 @@ Proof.
  destruct shape as [atom [rebuilt atom_self]].
  pose proof (continued := orec_graph_returns reference _ _ _ self).
  rewrite template_split_body_step in continued by reflexivity.
- cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_step
+ cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.whnf_step
  TemplatePartial.action_bind TemplatePartial.lift_option TemplatePartial.call_whnf
  orec_bind template_split_import] in continued.
  destruct (orec_returns_call_inv reference _ _ _ continued) as [value [called continued']].

@@ -37,7 +37,7 @@ ifeq '$(METAROCQ_CONFIG)' 'local'
 endif
 
 PKGS := rocq-runtime.kernel,unix,zarith
-SHELL_ML := whnf_evidence.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
+SHELL_ML := whnf_evidence.ml whnf_memo.ml context_evidence.ml context_prefix.ml declaration_progress.ml declaration_progress.mli numeral_candidate_cache.ml numeral_candidate_cache.mli lean_name_key_cache.ml lean_name_key_cache.mli environment_preparation_cache.ml syntax_sharing.ml declaration_index_cache.ml byte_string.ml natlit_glue.ml shell.ml main.ml export_tests.ml
 
 all: checker.exe export_tests.exe
 
@@ -87,6 +87,10 @@ $(addsuffix .exe,$(NATIVE_UNIT_TESTS)): %.exe: _build/.stamp %.ml cache_term_has
 	python3 prepare_term_test.py $*.ml _build/$*.ml
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa $*.ml -o ../$@
 
+whnf_memo_tests.exe: _build/.stamp whnf_memo_tests.ml
+	cp whnf_memo_tests.ml _build/
+	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa whnf_memo_tests.ml -o ../$@
+
 whnf_evidence_tests.exe: _build/.stamp whnf_evidence_tests.ml
 	cp whnf_evidence_tests.ml _build/
 	cd _build && ocamlfind ocamlopt -w -a -package $(PKGS) -linkpkg pipeline.cmxa whnf_evidence_tests.ml -o ../$@
@@ -113,7 +117,7 @@ exact_sharing_tests.exe: _build/.stamp exact_sharing_tests.ml prepare_reference_
 NatLitExtract.vo: NatLitExtract.v Makefile ../Makefile.conf ../common/theories/NatLit.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline NatLitExtract.v
 
-SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../template/theories/TemplateSyntaxSummary.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo
+SyntaxSharingExtract.vo: SyntaxSharingExtract.v Makefile ../Makefile.conf ../template/theories/TemplateSyntaxSharing.vo ../template/theories/TemplateSyntaxSummary.vo ../template/translation/TemplateSyntaxEquality.vo ../safechecker/theories/template-typechecker/TemplateSyntaxSharingScope.vo ../safechecker/theories/template-cumulativity-checker/TemplateConversionWhnfReplay.vo
 	rocq compile $(RFLAGS) -R . MetaRocq.Pipeline SyntaxSharingExtract.v
 
 DeclarationIndexExtract.vo: DeclarationIndexExtract.v Makefile ../Makefile.conf ../safechecker/theories/template-cumulativity-checker/TemplateDeclarationIndex.vo ../safechecker/theories/template-cumulativity-checker/TemplateLiteralIndex.vo ../safechecker/theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo ../export/theories/LeanTranslate.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticEvaluator.vo ../safechecker/theories/template-typechecker/TemplateNatArithmeticBackend.vo ../safechecker/theories/template-typechecker/TemplateNatStagedContext.vo
@@ -143,7 +147,7 @@ legacy_checker.exe: _build/.stamp main.ml
 	sed 's/Driver.streamed_main/TemplateNestedExportPipeline.run_unified_main/g' main.ml > _build/main_legacy.ml
 	cd _build && ocamlfind ocamlopt -package $(PKGS) -linkpkg pipeline.cmxa main_legacy.ml -o ../$@
 
-test: all whnf_evidence_tests.exe context_prefix_tests.exe context_evidence_tests.exe exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
+test: all whnf_evidence_tests.exe whnf_memo_tests.exe context_prefix_tests.exe context_evidence_tests.exe exact_sharing_tests.exe nightly_decision_tests.exe cached_term_hashes_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe numeral_candidate_tests.exe declaration_index_tests.exe environment_preparation_tests.exe lean_name_key_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe
 	python3 ../tools/tests/test_downstream_arena.py
 	python3 -m unittest discover -s ../tools/tests -p test_pipeline_harness.py
 	python3 -m unittest discover -s ../tools/tests -p test_hoist_bytestring_literals.py
@@ -157,6 +161,7 @@ test: all whnf_evidence_tests.exe context_prefix_tests.exe context_evidence_test
 	./exact_sharing_tests.exe
 	./declaration_index_tests.exe
 	./whnf_evidence_tests.exe
+	./whnf_memo_tests.exe
 	./context_prefix_tests.exe
 	./context_evidence_tests.exe
 	./environment_preparation_tests.exe
@@ -179,7 +184,13 @@ incremental-test: all
 
 clean:
 	rm -rf extracted extracted_ref extracted_natlit _build _build_ref tests checker.exe export_tests.exe \
-	  whnf_evidence_tests.exe nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe exact_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
+	  whnf_evidence_tests.exe whnf_memo_tests.exe nightly_decision_tests.exe declaration_index_tests.exe syntax_sharing_tests.exe syntax_summary_tests.exe cached_term_hashes_tests.exe exact_sharing_tests.exe environment_preparation_tests.exe runtime_tests.exe natlit_tests.exe legacy_checker.exe lean_name_key_tests.exe numeral_candidate_tests.exe hoist_bytestring_literals.exe cache_term_hashes.exe \
 	  *.vo *.vok *.vos *.glob .*.aux
 
-.PHONY: all test natlit-test incremental-test clean
+# The pipeline test script with the replay table of weak-head answers in
+# check mode (whnf_memo.ml): every hit is recomputed and compared, and a
+# difference ends the checker with exit code 4, which fails the script.
+test-whnf-memo-check: all
+	ROCQ4ALL_WHNF_MEMO_CHECK=1 sh run_tests.sh
+
+.PHONY: all test test-whnf-memo-check natlit-test incremental-test clean

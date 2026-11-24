@@ -171,7 +171,7 @@ Proof.
     as [rmd [rid [[block one] lookup]]].
   apply (orec_returns_graph _ (split_local (request_infer Γ (Ast.tConstruct ind k inst)))).
   template_split_unfold backend.
-  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   unfold template_constructor. rw lookup /=.
   rw (template_translated_inductive_constructors _ _ _ _ _ _ one)
     nth_error_map (proj2 (declared_constructor_to_gen (wfΣ := wfΣ) declared)) /=.

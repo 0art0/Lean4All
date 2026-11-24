@@ -34,6 +34,11 @@ Extract Constant TemplateStaged.template_share_completed_view =>
 Extract Constant TemplateDirectEnvCheck.direct_freshb =>
   "(fun name declarations -> match TemplateDeclarationIndex.template_shared_lookup declarations name with None -> true | Some _ -> false)".
 
+(* The staged request body announces its staged declarations to the replay of
+   weak-head answers (whnf_memo.ml), whose key contains their identity. *)
+Extract Constant TemplateStaged.staged_whnf_graph =>
+ "(fun staged run -> Whnf_memo.with_graph staged run)".
+
 (** Resolved Lean names are immutable. Share only a key computed by the Rocq
     reference renderer; [name_key_shared] requires that equality as a proof. *)
 From MetaRocq.Export Require LeanTranslate.

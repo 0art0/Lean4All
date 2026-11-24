@@ -105,6 +105,7 @@ theories/template-cumulativity-checker/TemplateConversionSplitTypes.v
 theories/template-cumulativity-checker/TemplateConversionSplitValues.v
 theories/template-cumulativity-checker/TemplateConversionTestFixtures.v
 theories/template-cumulativity-checker/TemplateConversionTwoContexts.v
+theories/template-cumulativity-checker/TemplateConversionWhnfReplay.v
 theories/template-cumulativity-checker/TemplateCertifiedConversionProbe.v
 theories/template-cumulativity-checker/TemplateCertifiedStrategy.v
 theories/template-cumulativity-checker/TemplateNatLiteralPerformanceTests.v

@@ -311,4 +311,151 @@ It should be profiled before any option of section 5 is implemented for the
 sake of this proof.
 
 These numbers bound what a rule inside whnf (options A, B) gives. Option C
-was not prototyped.
+was not prototyped at the time; section 8 does it.
+
+## 8. Option C: design, prototype, and where it stops (2026-11-24)
+
+Status: designed and prototyped in scratch (unverified OCaml outside the
+repository). Not implemented in Rocq: its soundness needs one theorem the
+repository does not have (8.5). Nothing of option C is in the checker.
+
+### 8.1 The evaluator
+
+The evaluator is a second body over the request language of
+`TemplatePartial.step`. It does not copy `whnf_step`; it wraps it at request
+level, so the reference step is unchanged and its roots are untouched.
+
+- `request_whnf Γ (tConst op u)` with `op` a registered operation returns
+  the constant itself instead of unfolding it.
+- For any other weak-head request it runs the reference `whnf_step`. Nested
+  requests issued by that step are answered by the evaluator body again, so
+  the native case applies at every depth.
+- When the answer is `mkApps (tConst op u) [a; b]` with `op` registered, it
+  runs the literal loop on `a` and on `b` (weak-head request, then `tNat`,
+  the zero constructor, or the successor constructor applied to a term the
+  loop accepts). If both are literals and `NatLit.nat_op_checked` accepts
+  the sizes, the answer is the literal result (through
+  `native_nat_constructor`, so that no `tNat` is returned as a head, as in
+  `whnf_step`) or the Bool constructor. Otherwise it unfolds `op` and
+  requests the weak head of the body applied to `a` and `b`.
+
+Registered operations in the prototype: `Nat.add`, `sub`, `mul`, `div`,
+`mod`, `pow`, `beq`, `ble`, `shiftLeft`, `shiftRight`. The two shifts are
+necessary: without them the sine proof stalls inside the unary unfolding of
+`Nat.shiftLeft` at its 258th evaluator request (`Bool` constructor against
+`Int.beq'`).
+
+### 8.2 Which requests it answers
+
+It is a proposal of the existing shortcut driver
+(`template_shortcut_driver`), next to `arithmetic_checked_proposal`. It
+answers `split_compare Γ A s Γ A s t u` when `A` is the registered Nat or
+Bool inductive and one side is a literal form (a `tNat`, a Nat or Bool
+constructor, a successor application, `OfNat.ofNat _ (tNat n) _`, or a
+registered operation applied to two arguments) while the other side is
+reducible (application, constant, match, projection, let). It evaluates
+both sides and answers `Some (Some (NatLit.eqb a b))` on two Nat literals,
+the equality of the two Bool constructors on Bool, and declines otherwise.
+The `OfNat.ofNat` and operation forms are necessary: without them the
+probe at `Nat.mul x 100000 =?= OfNat.ofNat Nat 100000 inst` is not selected
+and three reproducers (S1.q5, S3.g6, S3.g7) keep timing out.
+
+A proposal that declines after a long evaluation costs that evaluation, and
+a proposal that does not return makes the request not return. The prototype
+shows no such case on the 38 reproducers and the 105-entry manifest.
+
+### 8.3 Soundness statement
+
+`proposal_sound (TemplateSplit.step Σ universes) evaluator_proposal`, with
+`proposal_total`, as for `arithmetic_worker_compare_proposal_sound`. Given
+that, `template_shortcut_backend` applies unchanged and no root statement
+moves. The proof would follow the existing one: validate the context
+(`arithmetic_context_validated`), show that each evaluated side is
+convertible to its literal at the registered type, then conclude with the
+reference completeness (`template_split_value_total`) and
+`literal_conversion_injective`.
+
+### 8.4 Registration
+
+Once per environment, by conversion checking each operation's defining
+equations against its actual body, giving the `arithmetic_*_equations`
+records of PCUICNatArithmetic.v and its twins (`arithmetic_open_addition_
+equations`, `arithmetic_addition_conversion`, and the multiplication,
+power, shift, subtraction and Boolean files). The evaluator needs the closed
+instances only (`op (tNat a) (tNat b) ≡ tNat (f a b)`), in the validated
+context.
+
+### 8.5 Where it stops
+
+The step "each evaluated side is convertible to its literal" needs:
+
+> If every nested request of `whnf_step Σ universes Γ t` is answered by an
+> oracle whose weak-head answers are convertible to their inputs (and whose
+> inference, sort and comparison answers are sound), then the answer of
+> `whnf_step` is convertible to `t`.
+
+The repository has no such step-local statement. What it proves about weak
+heads is about the whole reference graph: `obligation_whnf` of
+`untyped_soundness_obligations`, and the totality theorems of
+TemplateConversionSplitTotality.v, are of the form "the reference graph on
+the translation of `t` returns the translation of the PCUIC head normal
+form". The evaluator runs `whnf_step` under another body, so these do not
+apply to it. The missing theorem covers beta, delta, let, fixpoint
+unfolding, matches (including the singleton rule and its comparison),
+projections and quotients, each on Template terms against typed PCUIC
+conversion. It is a new development of the size of a soundness proof for
+the reducer, not an assumption that can be discharged from what exists.
+Landing option C without it would add an assumption, which is excluded.
+
+### 8.6 A weaker variant that existing theorems cover
+
+Variant C': the native case applies only to registered operations that are
+syntactically visible in the compared terms; every other subterm is
+evaluated by the unmodified reference weak head followed by the literal
+loop. Its soundness follows from `obligation_whnf` on the reference graph
+plus the closed `arithmetic_*_conversion` instances and congruence. It is
+close to what the existing tree arithmetic worker already does, so it
+belongs with that layer (TemplateNat* files, under active change by another
+line of work) and was not written here.
+
+### 8.7 Composition
+
+With the proposal layers: the evaluator is tried after
+`arithmetic_checked_proposal` declines, on a wider term selection, with the
+request-level selection unchanged. With the weak-head replay
+(`TemplatePartial.whnf_share`, pipeline/whnf_memo.ml): reference requests
+and evaluator requests have different graphs, so their answers must not
+share entries; the prototype puts one bit in the key. Replay inside the
+evaluator needs the uniqueness of the evaluator graph, which
+`graph_functional` gives for any body.
+
+### 8.8 Prototype measurements
+
+Scratch prototype on the extracted code of a8d77169b, 300 s budget, single
+runs on a shared machine. "eq" is the physical equality answer of
+`eqb_template_term`, "replay" is the weak-head replay at step level (the
+prototype one, global table), C is the evaluator of 8.1 and 8.2 with the
+wide selection. Times in seconds.
+
+| target | base | eq | eq + replay | C + eq + replay | C' + eq + replay |
+|---|---|---|---|---|---|
+| `link2._proof_40` | 16.4 | 16.2 | | 7.9 | 7.7 |
+| `o3` | 0.66 | 0.66 | | | 0.46 |
+| `o4` | timeout | 289.9 | 43.9 | 1.64 | 5.4 |
+| `balance!_eq_balanceₘ` | 24.8 | 21.8 | | | 21.3 |
+| `Complex.sin_bound._proof_1_4` | timeout | timeout | timeout | 32.6 | timeout (150 s) |
+
+Sine ablation (C with the wide selection): C alone, C + eq, C + eq with
+replay restricted to evaluator requests: timeout. C + replay: 79.2. C + eq
++ replay: 32.6. C + eq with the upstream per-root table made persistent
+instead of the step-level replay: 157.5. So sine needs the evaluator (with
+the shifts) and the step-level replay together.
+
+Reproducers (38 files, 60 s each): base 26 accepted, 12 timeouts. C + eq +
+replay with the narrow selection: 35 accepted; the three left (S1.q5,
+S3.g6, S3.g7) are accepted in 0.03 s each with the wide selection. C' + eq
++ replay: S1.p5, q5, r5, S2.e5, S3.d5, d6, g6 newly accepted; O1.o4, O1.o5,
+S1.m5, S2.w5, S3.g7 still time out. No verdict flip against base, and the
+manifest stays at 105 of 105, in the configurations run (narrow C; C' was
+measured under load and three of its timeouts were load: O1.o2 runs in 17 s
+alone).

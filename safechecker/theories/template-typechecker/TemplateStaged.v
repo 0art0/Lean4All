@@ -685,6 +685,13 @@ Import ssreflect ssrbool.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
+(** The staged request body answers the signatures of pending inductives
+    itself, so its graph is not the reference graph of the completed view. This
+    identity announces the staged declarations to the replay of weak-head
+    answers ([TemplatePartial.whnf_share]), which keeps the answers of one
+    staging apart from those of another and from the reference ones. *)
+Definition staged_whnf_graph {A} (ds : template_staged_declarations) (run : unit -> A) : A :=
+  run tt.
 Definition staged_split_step ds universes :=
   let completed := staged_completed_view ds in
   fun q : template_split_request =>
@@ -692,7 +699,7 @@ Definition staged_split_step ds universes :=
   | split_local (request_infer _ (Ast.tInd ind inst)) =>
       o_ret (option_map (fun mdid => subst_instance inst mdid.2.(signature_type))
         (staged_signature ds ind))
-  | q => TemplateSplit.step completed universes q
+  | q => staged_whnf_graph ds (fun _ => TemplateSplit.step completed universes q)
   end.
 Definition staged_split_backend ds universes :
     template_split_backend (staged_completed_view ds) universes.
@@ -704,14 +711,22 @@ Defined.
 
 Definition staged_split_run ds universes q := computational_pfix (staged_split_step ds universes) q.
 
+(** One staging gives one answer to a weak-head request: an answer recorded
+    under the identity of [ds] is the answer of every later run under it. *)
+Lemma staged_whnf_answer_unique ds universes Γ t answer answer' :
+  graph (staged_split_step ds universes) (split_local (request_whnf Γ t)) answer ->
+  graph (staged_split_step ds universes) (split_local (request_whnf Γ t)) answer' ->
+  answer = answer'.
+Proof. apply graph_functional. Qed.
+
 Lemma staged_split_step_completed ds universes q :
   staged_split_step (stage_completed ds) universes q = TemplateSplit.step ds universes q.
 Proof.
   destruct q as [q| |]; [destruct q as [Γ t|Γ t|Γ t| |]| |];
-    try (cbn [staged_split_step]; now rw staged_completed_view_completed).
-  destruct t; try (cbn [staged_split_step]; now rw staged_completed_view_completed).
-  cbn [staged_split_step]. rw staged_signature_completed.
-  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+    try (cbn [staged_split_step staged_whnf_graph]; now rw staged_completed_view_completed).
+  destruct t; try (cbn [staged_split_step staged_whnf_graph]; now rw staged_completed_view_completed).
+  cbn [staged_split_step staged_whnf_graph]. rw staged_signature_completed.
+  cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   match goal with
   | |- context [template_inductive ds ?ind] => destruct (template_inductive ds ind) as [[md id]|]
   end; reflexivity.
@@ -773,7 +788,7 @@ Lemma staged_split_inductive_reader {cf : checker_flags} {gc : GuardChecker} {pc
     Some (trans id.(ind_type)@[inst]).
 Proof.
   pose proof (source := declared_inductive_to_gen (wfΣ := wfΣ) declared).
-  apply staged_split_graph_value. unfold graph. cbn [staged_split_step].
+  apply staged_split_graph_value. unfold graph. cbn [staged_split_step staged_whnf_graph].
   rw (staged_signature_translation _ _ _ _ _ translated (proj1 source) (proj2 source)).
   cbn [option_map trans_inductive_signature signature_type snd].
   rw trans_subst_instance. constructor.
@@ -787,7 +802,7 @@ Lemma staged_split_constant_reader {cf : checker_flags} {gc : GuardChecker} {pc 
 Proof.
   pose proof (source := declared_constant_to_gen (wfΣ := wfΣ) declared).
   apply staged_split_graph_value. unfold graph.
-  cbn [staged_split_step TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  cbn [staged_split_step staged_whnf_graph TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   rw staged_completed_view_lookup (staged_constant_translation _ _ _ _ translated source).
   cbn [TemplatePartial.lift_option TemplatePartial.action_bind orec_bind trans_constant_body Ast.Env.cst_type].
   rw trans_subst_instance. constructor.
@@ -998,7 +1013,7 @@ Proof.
   pose proof (source := declared_constructor_to_gen (wfΣ := wfΣ) declared).
   destruct (staged_constructor_translation _ _ _ _ _ _ _ translated
     (proj1 (proj1 source)) (proj2 (proj1 source)) (proj2 source)) as [rmd [block found]].
-  unfold graph. cbn [body staged_split_step TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  unfold graph. cbn [body staged_split_step staged_whnf_graph TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   rw staged_completed_view_constructor found. cbn [option_map fst snd].
   cbn [TemplatePartial.action_bind TemplatePartial.lift_option orec_bind].
   rw (template_constructor_type_restored ind inst md rmd cd block consistent).
