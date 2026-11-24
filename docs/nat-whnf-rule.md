@@ -758,3 +758,50 @@ fixpoint cases.
 5. **Fuel in extraction.** The budget is a `nat` in Rocq; its extracted
    representation and the replay table of 8.7 (keyed separately from the
    reference) are step 2 matters.
+
+### 9.7 Status of the proof (2026-11-24)
+
+Proved, compiled, without `Admitted` and without new assumptions (files in
+`safechecker/theories/almost-untyped-template-checker/`):
+
+- `OracleWhnfStatement.v`: `whnf_stable`, `oracle_answer`, `oracle_run`, the
+  statement `whnf_step_oracle_sound_statement` (a definition), inversion of
+  executions, `reaches` and its closure under conversion, weak head steps and
+  the two lift nodes.
+- `OracleWhnfAtoms.v`: `typed_relevant`, `reaches_lifts`, and the cases of a
+  variable, a constant, a let and a literal (`step_rel`, `step_const`,
+  `step_let`, `step_nat`, `step_same`).
+- `OracleWhnfApp.v`: the application case. `spine_head` replaces the head
+  atom of a Template spine by the oracle's answer through application nodes
+  and lifts; `beta_head` and `beta_spine` contract a lambda, also below arity
+  lifts (`upA_beta_step_comparison_sound`); `application_step` and `step_app`
+  conclude for every head but a fixpoint and a registered quotient constant.
+- `OracleWhnfSoundness.v`:
+
+  ```
+  Theorem whnf_step_oracle_sound_modulo :
+   fix_heads_sound -> quot_heads_sound -> proj_step_sound -> case_step_sound ->
+   whnf_step_oracle_sound_statement.
+  ```
+
+Not proved: the four premises. Each is the soundness of one group of rules of
+`whnf_step` at a typed relevant source, stated on the same execution relation:
+
+- `fix_heads_sound`: `p_application_step` at a `tFix` head (whnf of the
+  recursive argument, a congruence at an inner spine position, then
+  `conv_fix`, whose relevance side condition must be read off the typing).
+- `quot_heads_sound`: `p_application_step` at a registered quotient constant
+  (`p_quot_step`).
+- `proj_step_sound`: `tProj` (scrutinee congruence is
+  `projection_scrutinee_comparison_sound`; the constructor rule needs the side
+  conditions of `dn_proj`, instance agreement included, from the typing of
+  the redex; the cofixpoint rule).
+- `case_step_sound`: `tCase` (the singleton rule is vacuous under an oracle
+  that never answers a comparison `true`; relevant iota needs the side
+  conditions of `dn_iota`).
+
+In all four the difficulty is the one named in 9.6: the Template step tests
+erased data only, and the PCUIC rule's side conditions have to be recovered
+from the typing of the source. No counterexample is known; none of them is
+established either. Until they are proved the evaluator of step 2 must not be
+plugged in as a certified proposal.
