@@ -364,6 +364,9 @@ theories/almost-untyped-template-checker/UntypedMovableConstructors.v
 theories/almost-untyped-template-checker/UntypedGlobalCompleteness.v
 theories/almost-untyped-template-checker/UntypedHeadCompleteness.v
 theories/almost-untyped-template-checker/UntypedLocalSoundness.v
+theories/almost-untyped-template-checker/OracleWhnfStatement.v
+theories/almost-untyped-template-checker/OracleWhnfAtoms.v
+theories/almost-untyped-template-checker/OracleWhnfApp.v
 theories/almost-untyped-template-checker/UntypedNeutralCompleteness.v
 theories/almost-untyped-template-checker/UntypedNeutralSoundness.v
 theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
