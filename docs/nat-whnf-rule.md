@@ -784,24 +784,55 @@ Proved, compiled, without `Admitted` and without new assumptions (files in
    whnf_step_oracle_sound_statement.
   ```
 
-Not proved: the four premises. Each is the soundness of one group of rules of
-`whnf_step` at a typed relevant source, stated on the same execution relation:
+The four premises of that conditional theorem are proved as well, and the
+theorem holds without premises:
 
-- `fix_heads_sound`: `p_application_step` at a `tFix` head (whnf of the
-  recursive argument, a congruence at an inner spine position, then
-  `conv_fix`, whose relevance side condition must be read off the typing).
-- `quot_heads_sound`: `p_application_step` at a registered quotient constant
-  (`p_quot_step`).
-- `proj_step_sound`: `tProj` (scrutinee congruence is
-  `projection_scrutinee_comparison_sound`; the constructor rule needs the side
-  conditions of `dn_proj`, instance agreement included, from the typing of
-  the redex; the cofixpoint rule).
-- `case_step_sound`: `tCase` (the singleton rule is vacuous under an oracle
-  that never answers a comparison `true`; relevant iota needs the side
-  conditions of `dn_iota`).
+```
+Theorem whnf_step_oracle_sound : whnf_step_oracle_sound_statement.
+```
 
-In all four the difficulty is the one named in 9.6: the Template step tests
-erased data only, and the PCUIC rule's side conditions have to be recovered
-from the typing of the source. No counterexample is known; none of them is
-established either. Until they are proved the evaluator of step 2 must not be
-plugged in as a certified proposal.
+that is, for every `Γ t r`, an execution `oracle_run (TemplatePartial.whnf_step
+declarations universes Γ t) r` gives `whnf_sound Γ t r /\ whnf_stable t r`. Its
+`Print Assumptions` lists Rocq's primitive integer, float and string axioms
+only. The oracle definition of section 9.2 is unchanged.
+
+How the four premises were obtained. The source preservation of the opaque
+weak head exposure (`TemplateConversionDeltaFree*Soundness.v`,
+`TemplateConversionDeltaFreeApplications.v`, `TemplateConversionDeltaFreeSteps.v`)
+already dispatches the projection, case, fixpoint and quotient steps of the
+reference `whnf_step` at typed relevant sources, side conditions of the PCUIC
+rules included (instance agreement through `chain_ind_collapse`, relevance of
+the recursive argument, the quotient typing). Those proofs use their call
+invariant in two places only: a nested whnf answer preserves its source
+(`under_head_call`), and a singleton guard answered `true` is a conversion.
+Since existing statements must not change, five files are copies of them with
+the invariant replaced by a predicate `P` and those two facts as hypotheses
+`head_call` and `compare_call`:
+
+- `OracleWhnfApplications.v` (lambda, fixpoint and projection dispatch),
+- `OracleWhnfCase.v` (`under_case`),
+- `OracleWhnfQuot.v` (`quot_lift_dispatch`),
+- `OracleWhnfConstant.v` (`constant_dispatch`, restated on the reference
+  application step: a constant with a body at the head of a spine is stuck in
+  both),
+- `OracleWhnfSteps.v` (`application_dispatch`).
+
+`OracleWhnfSoundness.v` instantiates them at `P := oracle_answer`:
+`oracle_head_call` from the oracle's `whnf_sound`, `oracle_compare_call`
+vacuously, since the oracle never answers a comparison `true`; then
+`proj_sound`, `case_sound` and `dispatch_sound` (every head but an inductive
+or a constructor atom) discharge the premises. The nine files have 2366
+lines.
+
+Debt recorded: the five copies duplicate about 1500 lines. Abstracting the
+invariant in the original files (their statements would gain a parameter)
+removes the copies; this was not done because it edits existing statements.
+
+Not done:
+
+- the evaluator, its fuel induction (`nat_eval_sound`), the Nat rule from the
+  `arithmetic_*_conversion` lemmas, the proposal, registration and extraction
+  (step 2);
+- div and mod: no PCUIC lemma exists for them (`pcuic/theories/PCUICNat*.v`
+  covers add, mul, pow, sub, shiftLeft, shiftRight and the Boolean tests);
+  they are left out of the first evaluator.

@@ -327,4 +327,18 @@ Proof.
    exact (application_step h atomh fixes quots Γ _ _ w t0 rel0 e0 tail eq_refl).
 Qed.
 
+(** ** Projection congruence, for the projection step *)
+
+Lemma reaches_proj Γ p u pars s c w : reaches (Σ := Σ) Γ c w ->
+ reaches (Σ := Σ) Γ (tProj p u pars s c) (Ast.tProj p w).
+Proof.
+ intros reached T typed.
+ destruct (PCUICAnnotatedProjection.annotated_projection_inversion typed)
+   as [md [id [cd [pd [hd [cu [hct _]]]]]]].
+ destruct (reached _ hct) as [[c0 [e conversion]]]. constructor.
+ exists (tProj p u pars s c0). split; [cbn [trans]; rewrite e; reflexivity|].
+ apply (ComputationalSoundness.projection_scrutinee_comparison_sound wfΣ typed).
+ intros A hA. exact (conv_at wfΣ _ _ _ _ _ conversion hA).
+Qed.
+
 End App.
