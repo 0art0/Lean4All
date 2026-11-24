@@ -382,6 +382,8 @@ theories/NestedMvpArgSOpenD15.v
 theories/NestedMvpBornN15.v
 theories/NestedMvpBornGx.v
 theories/NestedMvpBornGxS.v
+theories/NestedMvpBornLx.v
+theories/NestedMvpBornKeyS.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v

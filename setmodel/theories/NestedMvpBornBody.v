@@ -304,7 +304,7 @@ Proof.
     destruct (nth_error bc.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     exact (born_ctor_idx_any (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx
       (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) wfΣt _ hue hkey (mvp_bshare_pre D kn target md)
-      k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk hs2k hassum b0 bc j c' hb hc).
+      k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix (mvp_beta_key_okb_wylx_of _ _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c' hb hc).
 Qed.
 
 

@@ -97,6 +97,12 @@ Context {hup : mvp_up_sound (global_constraints Σ0)} {hpxs : mvp_px_sound hxf}.
    parameter, with its soundness [mvp_cvx_sound] (NestedMvpCtorTyping.v);
    both implicit, the instance [mvp_copy_cv D] being found by a hint. *)
 Context {cvx : context -> Sort.t -> term -> term -> bool} {hcvx : mvp_cvx_sound Σ0 cvx}.
+(* Run 118 (D117-2): likewise the conversion oracle of the lead check, sound
+   ([hcvl]) and at least as strong as the gate's [mvp_copy_cvy D]
+   ([hcvl_of]); implicit, the instances at [mvp_copy_cvy D] being found by
+   hints. *)
+Context {cvl : context -> Sort.t -> term -> term -> bool} {hcvl : mvp_cvx_sound Σ0 cvl}
+  {hcvl_of : mvp_cvy_le D cvl}.
 Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (fkn : fresh_global kn D) (ftg : fresh_global target D)
   (onI : on_inductive (lift_typing typing) Σ kn md)
@@ -127,8 +133,8 @@ Theorem born_ctor_old_typed (wfΣt : wf Σt.1) ue (hue : mvp_ue_ok ue (global_ex
   (hctors : mvp_born_ctorsb D target md keys T)
   (hrfb : mvp_rec_ctors_okb_b D target md T k (kcT k) cmd)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_copy_orderb D k.1.1 cmd = true)
-  (hlead : mvp_copy_lead_cvb (mvp_copy_cvy D) D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_wyl ue D target md true (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
+  (hlead : mvp_copy_lead_cvb cvl D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
+  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
      (mvp_cap_doms (kcT k)) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
@@ -141,7 +147,7 @@ Theorem born_ctor_old_typed (wfΣt : wf Σt.1) ue (hue : mvp_ue_ok ue (global_ex
 Proof.
   have hbase : mvp_base_in D keys k = mvp_base_in D (mvp_bkeys T) k.
   { destruct hpre as [E ->]. symmetry. exact (mvp_base_in_app D keys E k (mvp_existsb_key_in k keys hold)). }
-  have hg := born_ctor_typed_gb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
+  have hg := born_ctor_typed_gb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) (hcvl := hcvl) (hcvl_of := hcvl_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
     wfΣt ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hctors hrfb hrs hro hlead hcix hbk hs2k hassum b0 bc j c hb hj.
   refine (nct_conv Σt wfΣt _ _ _ _ _ _ _ hg _ _ _ _ _).
   - cbn [snd mvp_copy_constructor_b]. apply ncv_rel_prepend, ncv_rel_mvp_fields. intros q t.
@@ -168,8 +174,8 @@ Theorem born_ctor_any_typed (wfΣt : wf Σt.1) ue (hue : mvp_ue_ok ue (global_ex
   (hctors : mvp_born_ctorsb D target md keys T)
   (hrfb : mvp_rec_ctors_okb_b D target md T k (kcT k) cmd)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_copy_orderb D k.1.1 cmd = true)
-  (hlead : mvp_copy_lead_cvb (mvp_copy_cvy D) D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_wyl ue D target md true (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
+  (hlead : mvp_copy_lead_cvb cvl D k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
+  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn (kcT k) k cmd) (Some []) #|kcT k|
      (mvp_cap_doms (kcT k)) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))

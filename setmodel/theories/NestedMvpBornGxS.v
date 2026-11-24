@@ -156,13 +156,16 @@ Definition born_field_typed_cv8 kn target md ik keys T :=
     (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0) Σ0 kn target md ik keys T wfΣ0.
 Definition born_ctor_idx_any_cv8 kn target md ik keys T :=
   born_ctor_idx_any (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
-    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0) Σ0 kn target md ik keys T wfΣ0.
+    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
+    (cvl := mvp_copy_cvy Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 Definition born_ctor_typed_cv8 kn target md ik keys T :=
   born_ctor_typed (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
-    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0) Σ0 kn target md ik keys T wfΣ0.
+    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
+    (cvl := mvp_copy_cvy Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 Definition born_ctor_any_typed_cv8 kn target md ik keys T :=
   born_ctor_any_typed (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
-    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0) Σ0 kn target md ik keys T wfΣ0.
+    (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
+    (cvl := mvp_copy_cvy Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 End Consumers8.
 
 Section SoundGx.
