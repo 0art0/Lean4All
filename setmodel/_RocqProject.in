@@ -36,6 +36,7 @@ theories/ModelGenericLexicalCaptures.v
 theories/ModelGenericHeadCapturesTests.v
 theories/NestedUnaryObservations.v
 theories/ModelInductive.v
+theories/ModelFibreSmall.v
 theories/ModelNestedSourceIndexGuard.v
 theories/ModelNestedSourceIndexGuardTests.v
 theories/ModelCase.v
@@ -324,6 +325,8 @@ theories/NestedMvpReannot.v
 theories/NestedMvpElabEta.v
 theories/NestedMvpElab.v
 theories/NestedMvpElabD.v
+theories/NestedMvpLateG.v
+theories/NestedMvpBetaMt.v
 theories/NestedMvpCtorTyping.v
 theories/NestedMvpOxMono.v
 theories/NestedMvpTxMono.v
@@ -334,6 +337,7 @@ theories/NestedMvpFxMono.v
 theories/NestedMvpBorn.v
 theories/NestedMvpBornChecks.v
 theories/NestedMvpBornTyping.v
+theories/NestedMvpBornLeadX.v
 theories/NestedMvpBornCtor.v
 theories/NestedMvpBornOld.v
 theories/NestedMvpBornIdx.v
@@ -384,6 +388,8 @@ theories/NestedMvpBornGx.v
 theories/NestedMvpBornGxS.v
 theories/NestedMvpBornLx.v
 theories/NestedMvpBornKeyS.v
+theories/NestedMvpInferP.v
+theories/NestedMvpBornLp.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
@@ -461,6 +467,7 @@ theories/NestedMvpBornIxK.v
 theories/ModelNestedBornIxKTests.v
 theories/NestedMvpBornIxC.v
 theories/NestedMvpBornIxW.v
+theories/NestedMvpBornSortA.v
 theories/NestedMvpNormGen.v
 theories/NestedMvpNormGenCopy.v
 theories/NestedMvpBornStrip.v
@@ -477,6 +484,7 @@ theories/NestedMvpNormGen4.v
 theories/NestedMvpConvCert.v
 theories/NestedMvpConvRup.v
 theories/NestedMvpBornChecksN3.v
+theories/NestedMvpBornLeadGx.v
 theories/NestedMvpBornLevels.v
 theories/NestedMvpBornIxAll.v
 theories/NestedMvpArgUp.v

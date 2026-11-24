@@ -1,0 +1,290 @@
+     = Some
+         (78, 59, 64,
+          [(11, false,
+            [(2, [(Level.level "MetaRocq.Common.Environment.8941", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.Common.BasicAst.191", 0);
+                (Level.level "MetaRocq.Common.BasicAst.643", 0);
+                (Level.level "MetaRocq.Common.BasicAst.644", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.227", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.233", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.Common.BasicAst.191", 0);
+                (Level.level "MetaRocq.Common.BasicAst.643", 0);
+                (Level.level "MetaRocq.Common.BasicAst.644", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.227", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.233", 0)]))],
+            0);
+           (12, false,
+            [(2, [(Level.level "MetaRocq.Common.Environment.8941", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.Common.BasicAst.191", 0);
+                (Level.level "MetaRocq.Common.BasicAst.643", 0);
+                (Level.level "MetaRocq.Common.BasicAst.644", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.244", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.250", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.643", 0);
+               (Level.level "MetaRocq.Common.BasicAst.644", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.Common.BasicAst.191", 0);
+                (Level.level "MetaRocq.Common.BasicAst.643", 0);
+                (Level.level "MetaRocq.Common.BasicAst.644", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.244", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.250", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.Common.BasicAst.191", 0);
+                (Level.level "MetaRocq.Common.BasicAst.643", 0);
+                (Level.level "MetaRocq.Common.BasicAst.644", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.244", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICTyping.250", 0)]))],
+            0);
+           (23, false,
+            [(2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.Universes.2081", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0);
+               (Level.level "Stdlib.MSets.MSetInterface.28", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0);
+               (Level.level "Stdlib.MSets.MSetInterface.28", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2, [(Level.level "MetaRocq.Common.Environment.8941", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+               (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+               (Level.level "MetaRocq.Utils.All_Forall.224", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]))],
+            1);
+           (24, false,
+            [(2, [(Level.level "MetaRocq.Common.Environment.8941", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0);
+               (Level.level "Stdlib.MSets.MSetInterface.28", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.BasicAst.191", 0);
+               (Level.level "MetaRocq.Common.BasicAst.820", 0);
+               (Level.level "MetaRocq.Common.BasicAst.821", 0);
+               (Level.level "Stdlib.MSets.MSetInterface.28", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.lzero, 0);
+               (Level.level "MetaRocq.Common.Universes.2081", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]));
+             (2,
+              [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0)],
+              (2,
+               [(Level.lzero, 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.554", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.564", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.222", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.223", 0);
+                (Level.level "MetaRocq.Utils.All_Forall.224", 0)]))],
+            1);
+           (41, true, [], 1); (51, true, [], 1); (
+           52, true, [], 1); (55, true, [], 1); (57, true, [], 1);
+           (58, false,
+            [(2,
+              [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.918", 0)],
+              (2,
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.918", 0)]))],
+            1);
+           (59, false,
+            [(2,
+              [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.927", 0)],
+              (2,
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.927", 0)]))],
+            1);
+           (60, false,
+            [(2,
+              [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.918", 0)],
+              (2,
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.918", 0)]))],
+            1);
+           (61, false,
+            [(2,
+              [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.927", 0)],
+              (2,
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0);
+                (Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.927", 0)]))],
+            1);
+           (72, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1);
+           (73, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1);
+           (74, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1);
+           (75, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1);
+           (76, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1);
+           (77, false,
+            [(2, [(Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)],
+              (2,
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0);
+                (Level.level "MetaRocq.Common.EnvironmentTyping.524", 0)]))],
+            1)],
+          [23; 24; 41; 51; 52; 55; 57; 58; 59; 60; 61; 72; 73; 74; 75; 76; 77])
+     : option
+         ((((nat × nat) × nat)
+           × list
+               (((nat × bool)
+                 × list
+                     ((nat × list (Level.t × nat))
+                      × nat × list (Level.t × nat)))
+                × nat))
+          × list nat)
+Finished transaction in 1078.742 secs (1077.298u,1.327s) (successful)
+	Command being timed: "timeout 12600 rocq c -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common -R ../pcuic/theories MetaRocq.PCUIC -R ../safechecker/theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker -R ../safechecker/theories/pcuic-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/template-cumulativity-checker MetaRocq.SafeChecker -R ../safechecker/theories/template-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/nested-checker MetaRocq.SafeChecker -R ../safechecker/theories/environment-checker MetaRocq.SafeChecker -R ../safechecker/theories/pipeline MetaRocq.SafeChecker -R ../template/theories MetaRocq.Template -R ../template/translation MetaRocq.TemplatePCUIC -R theories MetaRocq.SetModel /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r119/q/P21.v -o /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r119/q/P21.vo"
+	User time (seconds): 1087.44
+	System time (seconds): 2.22
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 18:09.79
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2217708
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1129389
+	Voluntary context switches: 3
+	Involuntary context switches: 5949
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4256
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+EXIT 0

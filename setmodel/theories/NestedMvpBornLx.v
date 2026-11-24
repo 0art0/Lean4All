@@ -63,13 +63,13 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCl
 From MetaRocq.SetModel Require Import SupportedNestedSpec
   NestedMutualDeclarations NestedMutualSyntax NestedMutualTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer
-  NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpConv
+  NestedMvpCtorTyping NestedMvpLateG NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpConv
   NestedMvpBornIxC NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpShareChecks NestedMvpBornChecksN3
   NestedMvpBornLevels NestedMvpBornIxAll NestedMvpBetaChain NestedMvpBornSortEq NestedMvpBornUp
   NestedMvpArgsMt NestedMvpArgUp NestedMvpArgSOpen NestedMvpArgSOpenZ NestedMvpBornN5
   NestedMvpRechainD NestedMvpRechainTyping NestedMvpArgSOpenZ11 NestedMvpCopyArity NestedMvpArgSOpenZ12
   NestedMvpBornN12 NestedMvpArgSOpenZ13 NestedMvpBornN13 NestedMvpArgSOpenZ14 NestedMvpBornN14 NestedMvpArgSOpenD15 NestedMvpBornN15 NestedMvpConvRup NestedMvpBornGx NestedMvpILead
-  NestedMvpBornTyping NestedMvpBornIdx NestedMvpBornCtor NestedMvpBornOld NestedMvpBornGxS.
+  NestedMvpBornTyping NestedMvpBornIdx NestedMvpBornCtor NestedMvpBornOld NestedMvpBornGxS NestedMvpBornLeadX NestedMvpBornLeadGx.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -77,18 +77,21 @@ Section LX.
 Context {cf : checker_flags} {orc : mvp_orc} {ft : mvp_ftab} {ft2 : mvp_ftab2} {hxf : mvp_hxf}.
 Context (sb : bool) (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
 Context (acb : option LevelSet.t -> mutual_inductive_body -> list nested_binder -> mvp_key -> mutual_inductive_body -> bool).
-Context (icv lcv : context -> Sort.t -> term -> term -> bool).
+Context (icv : context -> Sort.t -> term -> term -> bool).
+(* Run 119: the lead test at an abstract instance check [lic], the late
+   fields at an abstract sort check [lsc] (NestedMvpLateG.v). *)
+Context (lic : context -> list term -> context -> bool) (lsc : context -> term -> Sort.t -> bool).
 
 Definition mvp_lead_xb (C : kername) (cmd : mutual_inductive_body) : bool :=
-  if mvp_lead_yb mvp_yx Σ C cmd then true else mvp_copy_lead_cvb lcv Σ C cmd.
+  if mvp_lead_yb mvp_yx Σ C cmd then true else mvp_copy_lead_gb lic C cmd.
 
 Lemma mvp_lead_xb_of_yb C cmd : mvp_lead_yb mvp_yx Σ C cmd -> mvp_lead_xb C cmd.
 Proof. rw /mvp_lead_xb. by move=> ->. Qed.
 
-Lemma mvp_lead_xb_inv (hle : mvp_cvy_le Σ lcv) C cmd : mvp_lead_xb C cmd -> mvp_copy_lead_cvb lcv Σ C cmd.
+Lemma mvp_lead_xb_inv (hle : mvp_lic_le Σ lic) C cmd : mvp_lead_xb C cmd -> mvp_copy_lead_gb lic C cmd.
 Proof.
   rw /mvp_lead_xb. destruct (mvp_lead_yb mvp_yx Σ C cmd) eqn:e.
-  - intros _. exact (mvp_copy_lead_cvb_mono _ _ hle Σ C cmd (mvp_lead_yb_cvy mvp_yx Σ C cmd e)).
+  - intros _. exact (mvp_copy_lead_gb_mono _ _ hle C cmd (mvp_lead_yb_cvy mvp_yx Σ C cmd e)).
   - intros h. exact h.
 Qed.
 
@@ -104,7 +107,7 @@ Definition mvp_container_capb_atl_lx (T : mvp_btab) (ue : option LevelSet.t) (k 
     else if (if mvp_bx then
       mvp_beta_key_okb_wyl ue Σ target md mvp_yx (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
     else false) then true
-    else mvp_beta_key_okb_wylr lcv ue Σ target md (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
+    else mvp_beta_key_okb_wylr_g lic lsc ue Σ target md (mvp_beta_alt_mt ue Σ target md mt caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd
   else false else false else false else false else false else false.
 
 Lemma mvp_container_capb_atl_lx_inv T ue k cmd mt caps : mvp_container_capb_atl_lx T ue k cmd mt caps ->
@@ -174,7 +177,7 @@ Definition mvp_born_okb_gulx (kb : mvp_bshared -> bool) (Lf : mvp_btab -> LevelS
   let L := Lf b.(bsh_T) in
   if mvp_bixk_closedb_n2 sb Σ target md b.(bsh_T) then
   if mvp_born_allb_n3u sb Σ target md lk oki cv (Some L) b then
-  if mvp_born_ctorsb_n3 sb Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T) then
+  if mvp_born_ctorsb_n3x sb lic lsc Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T) then
   if mvp_born_consb_t Σ md b.(bsh_sh).(msh_keys) b.(bsh_T) then
   if kb b then
   if mvp_copies_validb_bsh Σ kn target md b then
@@ -186,7 +189,8 @@ Lemma mvp_born_okb_gulx_of_guex Lf lk oki cv b :
   mvp_born_okb_gulx (mvp_born_keyb_n3 sb Σ kn target md) Lf lk oki cv b.
 Proof.
   rw /mvp_born_okb_guex /mvp_born_okb_gulx. cbv zeta.
-  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //. case: mvp_born_ctorsb_n3 => //.
+  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //.
+  destruct (mvp_born_ctorsb_n3 sb Σ target md _ _) eqn:ec; [|done]. rw (mvp_born_ctorsb_n3x_of sb lic lsc Σ target md _ _ ec).
   case: mvp_born_consb_t => //. case: mvp_born_keyb_n3 => //. case: mvp_copies_validb_bsh => //.
   destruct (mvp_copy_capb_gx_l sb Σ kn target md acb icv _ b) eqn:e; [|done].
   by rw (mvp_copy_capb_lx_l_of_gx _ _ e).
@@ -196,7 +200,7 @@ Lemma mvp_born_okb_gulx_copy kb Lf lk oki cv b :
   mvp_born_okb_gulx kb Lf lk oki cv b -> mvp_copy_capb_lx_l (Lf b.(bsh_T)) b.
 Proof.
   rw /mvp_born_okb_gulx. cbv zeta.
-  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //. case: mvp_born_ctorsb_n3 => //.
+  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //. case: mvp_born_ctorsb_n3x => //.
   case: mvp_born_consb_t => //. case: (kb b) => //. case: mvp_copies_validb_bsh => //.
   by case: mvp_copy_capb_lx_l.
 Qed.
@@ -205,14 +209,14 @@ Qed.
 Lemma mvp_born_okb_gulx_inv kb Lf lk oki cv b : mvp_born_okb_gulx kb Lf lk oki cv b ->
   [/\ mvp_bixk_closedb_n2 sb Σ target md b.(bsh_T),
       mvp_born_allb_n3u sb Σ target md lk oki cv (Some (Lf b.(bsh_T))) b,
-      mvp_born_ctorsb_n3 sb Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T),
+      mvp_born_ctorsb_n3x sb lic lsc Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T),
       mvp_born_consb_t Σ md b.(bsh_sh).(msh_keys) b.(bsh_T) &
       kb b] /\
   [/\ mvp_copies_validb_bsh Σ kn target md b, mvp_copy_capb_lx_l (Lf b.(bsh_T)) b &
       mvp_origs_validb_bsh kn target md b].
 Proof.
   rw /mvp_born_okb_gulx. cbv zeta.
-  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //. case: mvp_born_ctorsb_n3 => //.
+  case: mvp_bixk_closedb_n2 => //. case: mvp_born_allb_n3u => //. case: mvp_born_ctorsb_n3x => //.
   case: mvp_born_consb_t => //. case: (kb b) => //. case: mvp_copies_validb_bsh => //.
   by case: mvp_copy_capb_lx_l.
 Qed.
@@ -250,13 +254,13 @@ Context (acb : option LevelSet.t -> mutual_inductive_body -> list nested_binder 
 (** The acceptance at the certified oracles: index oracle [mvp_copy_dv8],
     lead oracle and born-field index oracle [mvp_copy_cvy8]. *)
 Definition mvp_born_okb_gul8 (kb : mvp_bshared -> bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared) : bool :=
-  mvp_born_okb_gulx sb Σ kn target md acb (mvp_copy_dv8 Σ) (mvp_copy_cvy8 Σ) kb Lf
+  mvp_born_okb_gulx sb Σ kn target md acb (mvp_copy_dv8 Σ) (mvp_lead_cvic (mvp_copy_cvy8 Σ) Σ) (mvp_lsc0 Σ) kb Lf
     (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy8 Σ) b.
 
 Lemma mvp_born_okb_gul8_of_gue8 Lf b :
   mvp_born_okb_gue8 sb Σ kn target md acb Lf (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy8 Σ) b ->
   mvp_born_okb_gul8 (mvp_born_keyb_n3 sb Σ kn target md) Lf b.
-Proof. exact (mvp_born_okb_gulx_of_guex sb Σ kn target md acb _ _ Lf _ _ _ b). Qed.
+Proof. exact (mvp_born_okb_gulx_of_guex sb Σ kn target md acb _ _ _ Lf _ _ _ b). Qed.
 End L8.
 
 Section WithOrcL.
@@ -289,18 +293,24 @@ Context (Σ0 : global_env) {hup : mvp_up_sound (global_constraints Σ0)} {hpxs :
 Definition born_ctor_idx_any_lv8 kn target md ik keys T :=
   born_ctor_idx_any (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
-    (cvl := mvp_copy_cvy8 Σ0.(declarations)) (hcvl := mvp_cvx_sound_cvy8 Σ0 wfΣ0)
-    (hcvl_of := mvp_cvy_le_cvy8 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
+    (lic := mvp_lead_cvic (mvp_copy_cvy8 Σ0.(declarations)) Σ0.(declarations))
+    (hlic := mvp_lic_sound_cvic Σ0 wfΣ0 _ (mvp_cvx_sound_cvy8 Σ0 wfΣ0))
+    (hlic_of := mvp_lic_le_cvic _ _ (mvp_cvy_le_cvy8 Σ0.(declarations)))
+    (lsc := mvp_lsc0 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 Definition born_ctor_typed_lv8 kn target md ik keys T :=
   born_ctor_typed (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
-    (cvl := mvp_copy_cvy8 Σ0.(declarations)) (hcvl := mvp_cvx_sound_cvy8 Σ0 wfΣ0)
-    (hcvl_of := mvp_cvy_le_cvy8 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
+    (lic := mvp_lead_cvic (mvp_copy_cvy8 Σ0.(declarations)) Σ0.(declarations))
+    (hlic := mvp_lic_sound_cvic Σ0 wfΣ0 _ (mvp_cvx_sound_cvy8 Σ0 wfΣ0))
+    (hlic_of := mvp_lic_le_cvic _ _ (mvp_cvy_le_cvy8 Σ0.(declarations)))
+    (lsc := mvp_lsc0 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 Definition born_ctor_any_typed_lv8 kn target md ik keys T :=
   born_ctor_any_typed (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv8 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv8 Σ0 wfΣ0)
-    (cvl := mvp_copy_cvy8 Σ0.(declarations)) (hcvl := mvp_cvx_sound_cvy8 Σ0 wfΣ0)
-    (hcvl_of := mvp_cvy_le_cvy8 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
+    (lic := mvp_lead_cvic (mvp_copy_cvy8 Σ0.(declarations)) Σ0.(declarations))
+    (hlic := mvp_lic_sound_cvic Σ0 wfΣ0 _ (mvp_cvx_sound_cvy8 Σ0 wfΣ0))
+    (hlic_of := mvp_lic_le_cvic _ _ (mvp_cvy_le_cvy8 Σ0.(declarations)))
+    (lsc := mvp_lsc0 Σ0.(declarations)) Σ0 kn target md ik keys T wfΣ0.
 End Consumers8.
 
 Section SoundLx.
@@ -326,31 +336,32 @@ Context (hcps0 : md.(ind_bodies) = [] -> cps = [])
      ∑ v', (nth_error cps i = Some v') × (mvp_varity v' = mvp_varity v)).
 
 Section Entry.
-Context (icv lcv : context -> Sort.t -> term -> term -> bool)
+Context (icv : context -> Sort.t -> term -> term -> bool)
+  (lic : context -> list term -> context -> bool) (lsc : context -> term -> Sort.t -> bool)
   (hicv : forall φ : universes_decl, mvp_cv_sound (Σ0, φ) icv)
-  (hlcv : mvp_cvy_le D lcv).
+  (hlic : mvp_lic_le D lic).
 Context (sb : bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared)
   (hmt0r : mvp_mt0_r mt b.(bsh_mt))
   (hue : mvp_ue_ok (Some (Lf b.(bsh_T))) (global_ext_levels Σ))
-  (hcap : mvp_copy_capb_lx_l sb D kn target md (mvp_acb_n15 D kn target md) icv lcv (Lf b.(bsh_T)) b).
+  (hcap : mvp_copy_capb_lx_l sb D kn target md (mvp_acb_n15 D kn target md) icv lic lsc (Lf b.(bsh_T)) b).
 Context (e : mvp_key * list nested_binder) (he : In e b.(bsh_T))
   (cmd : mutual_inductive_body)
   (hico : mvp_ico cmd e.1) (hcm : mvp_container D e.1 = Some cmd)
   (hcons : consistent_instance_ext Σ cmd.(ind_universes) e.1.1.2).
 
-(** The hypothesis [hlead] of the consumer theorems at [cvl := lcv]. *)
-Lemma copy_lead_gulx : mvp_copy_lead_cvb lcv D e.1.1.1 cmd.
+(** The hypothesis [hlead] of the consumer theorems at [lic]. *)
+Lemma copy_lead_gulx : mvp_copy_lead_gb lic e.1.1.1 cmd.
 Proof.
-  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ b e cmd hcap he hcm) as [ue [_ hatl]].
-  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ hatl) as [_ [_ [hl _]]].
-  exact (mvp_lead_xb_inv D lcv hlcv _ _ hl).
+  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ _ b e cmd hcap he hcm) as [ue [_ hatl]].
+  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ _ hatl) as [_ [_ [hl _]]].
+  exact (mvp_lead_xb_inv D lic hlic _ _ hl).
 Qed.
 
 Lemma copy_subslet_tgt_gulx_n15 (wfΣt : wf Σt.1) :
   subslet Σt (md.(ind_params) ,,, nested_binders_context e.2) (List.rev e.1.2) cmd.(ind_params)@[e.1.1.2].
 Proof.
-  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ b e cmd hcap he hcm) as [ue [hue' hatl]].
-  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ hatl) as [_ [hargs _]].
+  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ _ b e cmd hcap he hcm) as [ue [hue' hatl]].
+  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ _ hatl) as [_ [hargs _]].
   have hueo : mvp_ue_ok ue (global_ext_levels Σ).
   { destruct hue' as [->| ->]; [exact I|exact hue]. }
   exact (copy_subslet_tgt_n15 (hup := hup) (hpxs := hpxs) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx
@@ -366,8 +377,8 @@ Lemma copy_ix_facts_gulx b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
    mvp_key_indices e.1 bc = subst_instance e.1.1.2 bc.(ind_indices)).
 Proof.
   intros hb.
-  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ b e cmd hcap he hcm) as [ue [hue' hatl]].
-  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ hatl) as [_ [_ [_ hix]]].
+  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ _ b e cmd hcap he hcm) as [ue [hue' hatl]].
+  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ _ hatl) as [_ [_ [_ hix]]].
   have hueo : mvp_ue_ok ue (global_ext_levels Σ).
   { destruct hue' as [->| ->]; [exact I|exact hue]. }
   destruct (mvp_copy_indices_xb_inv D icv ue e.1 cmd hix) as [h|h].
@@ -382,9 +393,9 @@ Lemma copy_ix_wb_gulx :
   {ue | (ue = None \/ ue = Some (Lf b.(bsh_T))) /\
         mvp_copy_indices_wb mvp_wx (mvp_cv_or (mvp_copy_cv D) icv) ue D e.1 cmd}.
 Proof.
-  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ b e cmd hcap he hcm) as [ue [hueo hat]].
+  destruct (mvp_copy_capb_lx_l_entry sb D kn target md _ _ _ _ _ b e cmd hcap he hcm) as [ue [hueo hat]].
   exists ue. split; [exact hueo|].
-  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ hat) as [_ [_ [_ hx]]].
+  destruct (mvp_container_capb_atl_lx_inv sb D target md _ _ _ _ _ _ _ _ _ _ hat) as [_ [_ [_ hx]]].
   exact (mvp_copy_indices_xb_or D icv ue e.1 cmd hx).
 Qed.
 End Entry.
@@ -400,14 +411,14 @@ Context (e : mvp_key * list nested_binder) (he : In e b.(bsh_T))
   (hico : mvp_ico cmd e.1) (hcm : mvp_container D e.1 = Some cmd)
   (hcons : consistent_instance_ext Σ cmd.(ind_universes) e.1.1.2).
 
-Let hcap := mvp_born_okb_gulx_copy sb D kn target md _ _ _ kb Lf _ _ _ b hok.
+Let hcap := mvp_born_okb_gulx_copy sb D kn target md _ _ _ _ kb Lf _ _ _ b hok.
 
 Theorem copy_lead_gul8_ok : mvp_copy_lead_cvb (mvp_copy_cvy8 D) D e.1.1.1 cmd.
-Proof. exact (copy_lead_gulx _ _ (mvp_cvy_le_cvy8 D) sb Lf b hcap e he cmd hcm). Qed.
+Proof. exact (copy_lead_gulx _ _ _ (mvp_lic_le_cvic _ _ (mvp_cvy_le_cvy8 D)) sb Lf b hcap e he cmd hcm). Qed.
 
 Theorem copy_subslet_tgt_gul8_n15_ok (wfΣt : wf Σt.1) :
   subslet Σt (md.(ind_params) ,,, nested_binders_context e.2) (List.rev e.1.2) cmd.(ind_params)@[e.1.1.2].
-Proof. exact (copy_subslet_tgt_gulx_n15 _ _ sb Lf b hmt0r hue hcap e he cmd hico hcm hcons wfΣt). Qed.
+Proof. exact (copy_subslet_tgt_gulx_n15 _ _ _ sb Lf b hmt0r hue hcap e he cmd hico hcm hcons wfΣt). Qed.
 
 Theorem copy_ix_facts_gul8_ok b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
   (forall d, In d bc.(ind_indices) -> d.(decl_body) = None) × closedn_ctx 0 (mvp_key_indices e.1 bc) ×
@@ -416,12 +427,12 @@ Theorem copy_ix_facts_gul8_ok b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
   (mvp_ctx_check_app (lookup_global D) mvp_poly_inst [] bc.(ind_indices) ->
    mvp_key_indices e.1 bc = subst_instance e.1.1.2 bc.(ind_indices)).
 Proof.
-  exact (copy_ix_facts_gulx _ _ (mvp_copy_dv8_sound Σ0 wfΣ0) sb Lf b hue hcap e he cmd hcm hcons b0 bc).
+  exact (copy_ix_facts_gulx _ _ _ (mvp_copy_dv8_sound Σ0 wfΣ0) sb Lf b hue hcap e he cmd hcm hcons b0 bc).
 Qed.
 
 Theorem copy_ix_wb_gul8_ok :
   {ue | (ue = None \/ ue = Some (Lf b.(bsh_T))) /\ mvp_copy_indices_wb mvp_wx (mvp_copy_cv8 D) ue D e.1 cmd}.
-Proof. exact (copy_ix_wb_gulx _ _ sb Lf b hcap e he cmd hcm). Qed.
+Proof. exact (copy_ix_wb_gulx _ _ _ sb Lf b hcap e he cmd hcm). Qed.
 End Ok8.
 End SoundLx.
 End WithOrcL.

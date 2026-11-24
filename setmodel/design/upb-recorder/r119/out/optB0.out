@@ -1,0 +1,9 @@
+PREP ntab 78 (0s)
+OPTB ob=false init table 16 todo 16
+OPTB pass 1: table 16 -> 72, todo 11 (0.7s)
+OPTB pass 2: table 72 -> 78, todo 0 (0.8s)
+OPTB stop: todo empty after 2 passes, table 78
+OPTB terminated=true same-keys-as-real-table=true real ntab 78
+OPTB closed (one more pass over all keys adds nothing)=true (0.8s)
+OPTB done (1.0s)
+Fatal error: exception Invalid_argument("index out of bounds")

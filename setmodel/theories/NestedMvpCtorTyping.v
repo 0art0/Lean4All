@@ -23,7 +23,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpXOracleTyp NestedMvpShare.
-From MetaRocq.SetModel Require Import NestedMvpCapSort.
+From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpBetaMt.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Section WithOrc1.
@@ -863,6 +863,66 @@ Proof.
   - move=> _. move: e. rewrite /mvp_beta_key_okb_wyl. move/andP => [h1 h2]. split; [exact h1|left; exact h2].
   - destruct (mvp_ctors_allb cmd _) eqn:e1; [|discriminate]. destruct fd; [|discriminate]. destruct mvp_extb; [|discriminate].
     intros h. split; [reflexivity|right; exact h].
+Qed.
+
+(** Run 119 (D118-4, D118-6): the lead check and the late-field check of
+    the copy typing are abstract (NestedMvpLateG.v): an instance check
+    [lic] and a sort check [lsc], each sound in every extension of the
+    environment.  The checks of run 118 are the instances at
+    [mvp_lead_cvic cvl Σ] ([mvp_lic_sound_cvic], [mvp_lic_le_cvic]) and at
+    the strict check [mvp_lsc0 Σ] ([mvp_lsc_sound_lsc0]). *)
+Class mvp_lic_sound {cf : checker_flags} {gc : GuardChecker} (Σ0 : global_env)
+  (lic : context -> list term -> context -> bool) : Type :=
+  mvp_lic_sound_at : forall (φ : universes_decl) Γ ts Δ, lic Γ ts Δ -> wf_local (Σ0, φ) Γ ->
+    forallb (wf_universes (Σ0, φ)) ts -> forallb (fun d => wf_universes (Σ0, φ) d.(decl_type)) Δ ->
+    ctx_inst (fun Γ t T => lift_typing typing (Σ0, φ) Γ (TermTyp t T)) Γ ts Δ.
+
+Lemma mvp_lic_sound_cvic {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect} (Σ0 : global_env) {hup : mvp_up_sound (global_constraints Σ0)} (wfΣ0 : wf Σ0)
+  (cvl : context -> Sort.t -> term -> term -> bool) (hcvl : mvp_cvx_sound Σ0 cvl) :
+  mvp_lic_sound Σ0 (mvp_lead_cvic cvl Σ0.(declarations)).
+Proof.
+  intros φ Γ ts Δ hck hwl hu huΔ.
+  exact (mvp_inst_check_cvi_sound (lookup_global Σ0.(declarations)) mvp_poly_inst (Σ0, φ) wfΣ0 (fun _ => eq_refl)
+    (mvp_poly_inst_sound (Σ0, φ)) _ (hcvl φ) _ _ _ hck hwl hu huΔ).
+Qed.
+
+Lemma mvp_lic_le_cvic (Σ : global_declarations) (cvl : context -> Sort.t -> term -> term -> bool)
+  (h : mvp_cvy_le Σ cvl) : mvp_lic_le Σ (mvp_lead_cvic cvl Σ).
+Proof. intros Γ ts Δ. exact (mvp_lead_cvic_mono _ _ h Σ Γ ts Δ). Qed.
+
+Class mvp_lsc_sound {cf : checker_flags} {gc : GuardChecker} (Σ0 : global_env)
+  (lsc : context -> term -> Sort.t -> bool) : Type :=
+  mvp_lsc_sound_at : forall (φ : universes_decl) Γ T s, lsc Γ T s -> wf_local (Σ0, φ) Γ ->
+    wf_universes (Σ0, φ) T -> (Σ0, φ) ;;; Γ |- T : tSort s.
+
+Lemma mvp_lsc_sound_lsc0 {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {gcc : GuardCheckerCorrect} (Σ0 : global_env) : mvp_lsc_sound Σ0 (mvp_lsc0 Σ0.(declarations)).
+Proof.
+  intros φ Γ T s hc hw hu.
+  exact (mvp_check_sound (lookup_global Σ0.(declarations)) mvp_mono_inst (Σ0, φ) (fun _ => eq_refl)
+    (mvp_mono_inst_sound (Σ0, φ)) _ _ _ hc hw hu).
+Qed.
+#[local] Hint Extern 0 (mvp_lic_sound _ (mvp_lead_cvic _ _)) => (eapply mvp_lic_sound_cvic; first [eassumption|typeclasses eauto]) : typeclass_instances.
+#[local] Hint Extern 0 (mvp_lic_le _ (mvp_lead_cvic _ _)) => (apply mvp_lic_le_cvic; typeclasses eauto) : typeclass_instances.
+#[local] Hint Extern 0 (mvp_lsc_sound _ (mvp_lsc0 _)) => (exact (mvp_lsc_sound_lsc0 _)) : typeclass_instances.
+#[local] Hint Extern 0 (mvp_lsc_le _ (mvp_lsc0 _)) => (exact (mvp_lsc_le_refl _)) : typeclass_instances.
+
+(** The β-lead test and the β key check of run 118 are the abstract ones
+    at [mvp_lead_cvic cvl Σ]; the key check implies the abstract one at
+    any late-field check. *)
+Lemma mvp_blead_gb_cvx cvl Σ target k cmd :
+  mvp_blead_gb (mvp_lead_cvic cvl Σ) target k cmd = mvp_blead_cvxb cvl Σ target k cmd.
+Proof. reflexivity. Qed.
+
+Lemma mvp_beta_key_okb_wylx_g_of_x cvl lsc ue Σ target md alt fd m cd k cmd :
+  mvp_beta_key_okb_wylx cvl ue Σ target md alt fd m cd k cmd = true ->
+  mvp_beta_key_okb_wylx_g (mvp_lead_cvic cvl Σ) lsc ue Σ target md alt fd m cd k cmd = true.
+Proof.
+  rewrite /mvp_beta_key_okb_wylx /mvp_beta_key_okb_wylx_g /mvp_beta_key_okb_wylr /mvp_beta_key_okb_wylr_g.
+  destruct (mvp_beta_key_okb_wyl ue Σ target md true alt fd m cd k cmd); [done|].
+  destruct (mvp_ctors_allb cmd _) eqn:e1; [|discriminate].
+  rewrite (mvp_late_lt_allb lsc _ _ _ _ _ _ _ _ _ _ e1). exact id.
 Qed.
 
 Section Env.
@@ -1916,12 +1976,18 @@ Proof.
 Qed.
 
 (** Run 9, stage 3 (ML1): the same for a reduct ending in a reference to a
-    copy of the compiled block ([mvp_beta_redcb]). *)
-Lemma mvp_beta_redc_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) t :
-  forall Ξ s, mvp_beta_redcb ue D target md kn #|Ξ| t s ->
+    copy of the compiled block ([mvp_beta_redcb]).
+    Run 119 (D118-2): stated at a reference block [mtb] whose bodies agree
+    with the generic block in sort and indices ([hmtb]); the statement at
+    [mvp_compile] is the instance at [mvp_mt_old_body], below. *)
+Lemma mvp_beta_redc_typed_mt (mtb : mutual_inductive_body)
+  (hmtb : forall i b, nth_error mtb.(ind_bodies) i = Some b ->
+    ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) × (b'.(ind_indices) = b.(ind_indices)))
+  ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) t :
+  forall Ξ s, mvp_beta_redcb_mt ue D target md mtb #|Ξ| t s ->
   wf_local Σt (md.(ind_params) ,,, Ξ) -> Σt ;;; md.(ind_params) ,,, Ξ |- t : tSort s.
 Proof.
-  induction t; intros Ξ s0 h hw; cbn [mvp_beta_redcb] in h; try discriminate.
+  induction t; intros Ξ s0 h hw; cbn [mvp_beta_redcb_mt] in h; try discriminate.
   - move: h => /andP [/andP [/andP [/andP [/andP [/andP [hcu hfree] hcl] hck] hr] hs] hT].
     have ht0 : Σ ;;; [] |- t1 : tSort sA.
     { exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] t1 _ hck localenv_nil (mvp_ufreeb_wf Σ ue t1 hue hfree)). }
@@ -1937,8 +2003,8 @@ Proof.
     have eu : ui = mvp_instance md by move: hu; case: eqb_spec.
     have ep : args = mvp_params_at #|md.(ind_params)| #|Ξ| by move: hp; case: eqb_spec.
     subst mind ui args.
-    destruct (nth_error (mvp_compile D kn target md).(ind_bodies) i) as [b|] eqn:e; [|discriminate].
-    have [bm [em' [esb' eib']]] := mvp_mt_old_body _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
+    destruct (nth_error mtb.(ind_bodies) i) as [b|] eqn:e; [|discriminate].
+    have [bm [em' [esb' eib']]] := hmtb _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
     move: hb => /andP [hsb hi].
     have es : ind_sort b = s0 by move: hsb; case: eqb_spec.
     have hws : wf_sort Σ (ind_sort b).
@@ -1951,12 +2017,15 @@ Qed.
     indexed copy at variables of the capture telescope
     ([mvp_beta_redccb]); the reduct is typed after the captures and the
     binders [Ξ] (earlier fields and products of the reduct). *)
-Lemma mvp_beta_redcc_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) caps t :
-  forall Ξ s, mvp_beta_redccb ue D target md kn caps #|Ξ| t s ->
+Lemma mvp_beta_redcc_typed_mt (mtb : mutual_inductive_body)
+  (hmtb : forall i b, nth_error mtb.(ind_bodies) i = Some b ->
+    ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) × (b'.(ind_indices) = b.(ind_indices)))
+  ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) caps t :
+  forall Ξ s, mvp_beta_redccb_mt ue D target md mtb caps #|Ξ| t s ->
   wf_local Σt (md.(ind_params) ,,, (Ξ ++ nested_binders_context caps)) ->
   Σt ;;; md.(ind_params) ,,, (Ξ ++ nested_binders_context caps) |- t : tSort s.
 Proof.
-  induction t; intros Ξ s0 h hw; cbn [mvp_beta_redccb] in h; try discriminate.
+  induction t; intros Ξ s0 h hw; cbn [mvp_beta_redccb_mt] in h; try discriminate.
   - move: h => /andP [/andP [/andP [/andP [/andP [/andP [hcu hfree] hcl] hck] hr] hs] hT].
     have ht0 : Σ ;;; [] |- t1 : tSort sA.
     { exact (mvp_check_sound _ _ Σ (fun _ => eq_refl) (mvp_mono_inst_sound Σ) [] t1 _ hck localenv_nil (mvp_ufreeb_wf Σ ue t1 hue hfree)). }
@@ -1972,8 +2041,8 @@ Proof.
     have em : mind = target by move: hm; case: eqb_spec.
     have eu : ui = mvp_instance md by move: hu; case: eqb_spec.
     subst mind ui.
-    destruct (nth_error (mvp_compile D kn target md).(ind_bodies) i) as [b|] eqn:e; [|discriminate].
-    have [bm [em' [esb' eib']]] := mvp_mt_old_body _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
+    destruct (nth_error mtb.(ind_bodies) i) as [b|] eqn:e; [|discriminate].
+    have [bm [em' [esb' eib']]] := hmtb _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
     move: hb => /andP [/andP [hsb hp] hc].
     have es : ind_sort b = s0 by move: hsb; case: eqb_spec.
     have el : #|Ξ| + #|caps| = #|Ξ ++ nested_binders_context caps|
@@ -1992,6 +2061,19 @@ Proof.
     rewrite -es. change (mvp_instance md) with uabs.
     apply (mvp_type_iind (Ξ ++ nested_binders_context caps) i _ _ e hws hw). exact hci.
 Qed.
+
+(** The two statements at the compiled block of the gate, as before run 119:
+    the instances at [mvp_compile] ([mvp_mt_old_body]). *)
+Lemma mvp_beta_redc_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) t :
+  forall Ξ s, mvp_beta_redcb ue D target md kn #|Ξ| t s ->
+  wf_local Σt (md.(ind_params) ,,, Ξ) -> Σt ;;; md.(ind_params) ,,, Ξ |- t : tSort s.
+Proof. exact (mvp_beta_redc_typed_mt (mvp_compile D kn target md) mvp_mt_old_body ue hue wfΣt t). Qed.
+
+Lemma mvp_beta_redcc_typed ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) (wfΣt : wf Σt.1) caps t :
+  forall Ξ s, mvp_beta_redccb ue D target md kn caps #|Ξ| t s ->
+  wf_local Σt (md.(ind_params) ,,, (Ξ ++ nested_binders_context caps)) ->
+  Σt ;;; md.(ind_params) ,,, (Ξ ++ nested_binders_context caps) |- t : tSort s.
+Proof. exact (mvp_beta_redcc_typed_mt (mvp_compile D kn target md) mvp_mt_old_body ue hue wfΣt caps t). Qed.
 
 Lemma ctx_inst_weaken_ctx (Γ Ξ : context) ts Δ : wf Σt.1 -> wf_local Σt (Γ ,,, Ξ) ->
   (forall d, In d Δ -> d.(decl_body) = None) ->
@@ -2079,7 +2161,15 @@ Context (ue : option LevelSet.t) (hue : mvp_ue_ok ue (global_ext_levels Σ))
   (mt0 : mutual_inductive_body)
   (hmt0 : forall i b, nth_error mt0.(ind_bodies) i = Some b ->
     ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) × (b'.(ind_indices) = b.(ind_indices)))
-  (hargs : mvp_args_capb_mt ue D target md mt0 kc k cmd = true).
+  (hargs : mvp_args_capb_mt ue D target md mt0 kc k cmd = true)
+  (mtb : mutual_inductive_body)
+  (hmtb : forall i b, nth_error mtb.(ind_bodies) i = Some b ->
+    ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) × (b'.(ind_indices) = b.(ind_indices))).
+(** Run 119 (D118-2, first half): the β alternatives of the key are read in
+    a reference block [mtb] whose bodies agree with [mt] in sort and
+    indices ([hmtb]), as [mt0] for the key arguments: [mvp_compile] for
+    the present statements ([mvp_mt_old_body]; [mvp_beta_alt_mt] is then
+    [mvp_beta_alt] by conversion, [mvp_beta_alt_mt_eq]). *)
 (** Run 65 (decision F, option (i)): the key arguments are read in a block
     [mt0] whose bodies agree with [mt] in sort and indices ([hmt0]):
     [mvp_compile] for the old keys ([mvp_mt_old_body]; [hargs] is then
@@ -3048,7 +3138,7 @@ Qed.
 Lemma copy_beta_redlc_leaf_typed {aok : term -> bool} {xok : term -> term -> bool} (wfΣt : wf Σt.1) X Ξ doms s0 t' :
   mvp_is_app X = true ->
   (forall x A, xok x A = true -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- x : A) ->
-  mvp_beta_redlcb ue D target md kn caps #|Ξ| X s0 = true ->
+  mvp_beta_redlcb_mt ue D target md mtb caps #|Ξ| X s0 = true ->
   mvp_beta_okb aok xok doms X = true ->
   mvp_beta target X = Some t' ->
   (forall i A, nth_error doms i = Some A -> closedn 0 A -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- tRel i : A) ->
@@ -3056,22 +3146,22 @@ Lemma copy_beta_redlc_leaf_typed {aok : term -> bool} {xok : term -> term -> boo
   Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- t' : tSort s0.
 Proof.
   intros happ hxok. revert happ. induction X; intros happ hc hok hb hinv hw; try discriminate happ.
-  - clear IHX1 IHX2 IHX3 IHX4. cbn [mvp_beta_redlcb] in hc. cbn [mvp_beta] in hb. rewrite hb in hc.
+  - clear IHX1 IHX2 IHX3 IHX4. cbn [mvp_beta_redlcb_mt] in hc. cbn [mvp_beta] in hb. rewrite hb in hc.
     cbn [mvp_beta_okb] in hok.
     destruct (mvp_beta_leaf_inv _ _ _ hb) as (b' & ind0 & u0 & pars0 & hlb & hsb & _ & _).
     rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hlb hsb) in hok.
     have hinv' := hinv.
     have hloc := copy_loc_arg_typed _ doms hw hxok hinv' _ _ _ _ hok.
     clear hok hinv hinv' hb hlb hsb.
-    destruct (mvp_beta_redlc_indb_inv ue D target md kn caps _ _ _ _ hc) as (ind & u & pars & ->).
-    cbn [mvp_beta_redlc_indb] in hc.
+    destruct (mvp_beta_redlc_indb_mt_inv ue target md mtb caps _ _ _ _ hc) as (ind & u & pars & ->).
+    cbn [mvp_beta_redlc_indb_mt] in hc.
     move: hc => /andP [/andP [/andP [/andP [hm hu] hj] hfs] hb].
     destruct ind as [mind i]. cbn [inductive_mind inductive_ind] in hm, hb |- *.
     have em : mind = target by move: hm; case: eqb_spec.
     have eu : u = mvp_instance md by move: hu; case: eqb_spec.
     subst mind u.
-    destruct (nth_error (mvp_compile D kn target md).(ind_bodies) i) as [b|] eqn:e; [|discriminate].
-    have [bm [em' [esb' eib']]] := mvp_mt_old_body _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
+    destruct (nth_error mtb.(ind_bodies) i) as [b|] eqn:e; [|discriminate].
+    have [bm [em' [esb' eib']]] := hmtb _ _ e. rewrite -esb' -eib' in hb. clear e esb' eib' b. rename bm into b, em' into e.
     move: hb => /andP [/andP [hsb hp] hc].
     have es : ind_sort b = s0 by move: hsb; case: eqb_spec.
     have el : #|Ξ| + #|caps| = #|Ξ ++ nested_binders_context caps|
@@ -3098,7 +3188,7 @@ Qed.
     (indices at local binders whose closed domain is the index type). *)
 Lemma copy_beta_redlc_typed {aok : term -> bool} {xok : term -> term -> bool} (wfΣt : wf Σt.1)
   (hxok : forall Γ x A, wf_local Σt Γ -> xok x A = true -> Σt ;;; Γ |- x : A) X : forall Ξ doms s t',
-  mvp_beta_redlcb ue D target md kn caps #|Ξ| X s = true ->
+  mvp_beta_redlcb_mt ue D target md mtb caps #|Ξ| X s = true ->
   mvp_beta_okb aok xok doms X = true ->
   mvp_beta target X = Some t' ->
   (forall i A, nth_error doms i = Some A -> closedn 0 A -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- tRel i : A) ->
@@ -3106,7 +3196,7 @@ Lemma copy_beta_redlc_typed {aok : term -> bool} {xok : term -> term -> bool} (w
   Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- t' : tSort s.
 Proof.
   induction X; intros Ξ doms s0 t' hc hok hb hinv hw; try solve [cbn in hc; discriminate].
-  - cbn [mvp_beta_redlcb] in hc. cbn [mvp_beta_okb] in hok. cbn [mvp_beta] in hb.
+  - cbn [mvp_beta_redlcb_mt] in hc. cbn [mvp_beta_okb] in hok. cbn [mvp_beta] in hb.
     move: hc => /andP [/andP [/andP [/andP [/andP [/andP [hcu hfree] hcl] hck] hr] hs] hT].
     destruct (mvp_beta target X2) as [t2|] eqn:eb2; [|discriminate]. cbn in hb. injection hb as <-.
     have ht0 : Σ ;;; [] |- X1 : tSort sA.
@@ -3160,7 +3250,7 @@ Proof.
 Qed.
 
 Lemma copy_beta_redlc_typed_w {aok : term -> bool} (wfΣt : wf Σt.1) X Ξ doms s0 t' :
-  mvp_beta_redlcb ue D target md kn caps #|Ξ| X s0 = true ->
+  mvp_beta_redlcb_mt ue D target md mtb caps #|Ξ| X s0 = true ->
   mvp_beta_okb aok (mvp_beta_xokw ue D doms X) doms X = true ->
   mvp_beta target X = Some t' ->
   (forall i A, nth_error doms i = Some A -> closedn 0 A -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- tRel i : A) ->
@@ -3179,14 +3269,14 @@ Qed.
     expects for a lifted β-field.  Read by [mvp_beta_alt] behind
     [mvp_gx] (run 49). *)
 Lemma copy_beta_lcup_typed_w {aok : term -> bool} (wfΣt : wf Σt.1) X Ξ doms s0 t' :
-  mvp_beta_lcupb ue D target md kn caps #|Ξ| X s0 = true ->
+  mvp_beta_lcupb_mt ue D target md mtb caps #|Ξ| X s0 = true ->
   mvp_beta_okb aok (mvp_beta_xokw ue D doms X) doms X = true ->
   mvp_beta target X = Some t' ->
   (forall i A, nth_error doms i = Some A -> closedn 0 A -> Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- tRel i : A) ->
   wf_local Σt (md.(ind_params) ,,, (Ξ ++ Γc)) ->
   Σt ;;; md.(ind_params) ,,, (Ξ ++ Γc) |- t' : tSort (match mvp_beta_src target X with Some b => b | None => s0 end).
 Proof.
-  intros hc hok hb hinv hw. destruct (mvp_beta_lcupb_inv _ _ _ _ _ _ _ _ _ hc) as (b & -> & _ & hr).
+  intros hc hok hb hinv hw. destruct (mvp_beta_lcupb_mt_inv ue D target md mtb _ _ _ _ hc) as (b & -> & _ & hr).
   exact (copy_beta_redlc_typed_w wfΣt X Ξ doms b t' hr hok hb hinv hw).
 Qed.
 
@@ -3815,16 +3905,22 @@ Let Σu : global_env_ext := (Σ0, cmd.(ind_universes)).
     [mvp_cvx_sound_copy_cv]. *)
 Context {cvx : context -> Sort.t -> term -> term -> bool} {hcvx : mvp_cvx_sound Σ0 cvx}.
 
-(** Run 118 (D117-2): the conversion oracle of the lead check
-    ([mvp_copy_lead_cvb], [mvp_lead_instb_g], [mvp_lead_fieldb_g]) is a
-    variable of the rest of this section as well: sound in every extension
-    of [Σ0] ([hcvl]) and at least as strong as the oracle [mvp_copy_cvy D]
-    of the gate ([hcvl_of]; the β-lead tests of the key are stated with
-    that one).  All three are implicit: a caller that passes the lead check
-    with [mvp_copy_cvy D] gets the former statement, the instances being
-    found by the hints [mvp_cvx_sound_copy_cvy] and [mvp_cvy_le_refl]. *)
-Context {cvl : context -> Sort.t -> term -> term -> bool} {hcvl : mvp_cvx_sound Σ0 cvl}
-  {hcvl_of : mvp_cvy_le D cvl}.
+(** Run 118 (D117-2), run 119 (D118-4): the instance check of the lead
+    check ([mvp_copy_lead_gb], [mvp_lead_instb_g], [mvp_lead_fieldb_g]) is
+    a variable [lic] of the rest of this section as well: sound in every
+    extension of [Σ0] ([hlic]) and at least as strong as the check
+    [mvp_lead_cvic (mvp_copy_cvy D) D] of the gate ([hlic_of]; the β-lead
+    tests of the key are stated with that one).  All three are implicit: a
+    caller that passes the lead check with [mvp_lead_cvic cvl D] for a
+    sound oracle [cvl] above [mvp_copy_cvy D] gets the statement of run
+    118, the instances being found by the hints ([mvp_lic_sound_cvic],
+    [mvp_lic_le_cvic]). *)
+Context {lic : context -> list term -> context -> bool} {hlic : mvp_lic_sound Σ0 lic}
+  {hlic_of : mvp_lic_le D lic}.
+(** Run 119 (D118-6): so is the late-field check, a sort check [lsc]
+    ([hlsc], [hlsc_of]); the strict check of the gate is [mvp_lsc0 D]. *)
+Context {lsc : context -> term -> Sort.t -> bool} {hlsc : mvp_lsc_sound Σ0 lsc}
+  {hlsc_of : mvp_lsc_le D lsc}.
 
 Lemma copy_univ_typing Γ t T : cmd.(ind_bodies) <> [] -> Σc ;;; Γ |- t : T -> Σu ;;; Γ |- t : T.
 Proof. intros hne ht. exact (typing_complete (Σ := Σu) wfΣ0 copy_declared hne ht). Qed.
@@ -4085,7 +4181,7 @@ Proof. intros hin. exact (copy_cap_typed nb hin).2.1. Qed.
 Lemma copy_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
-  mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
+  mvp_lead_instb_g lic (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
   wf_local Σt (md.(ind_params) ,,, (Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ) ++ Γc)) ->
@@ -4100,7 +4196,7 @@ Proof.
   { intros d hd. apply in_rev in hd. rewrite lift_context_alt in hd. apply In_nth_error in hd as [i hi].
     rewrite nth_error_mapi in hi. destruct (nth_error bc.(ind_indices) i) as [e|] eqn:he; cbn in hi; [|discriminate].
     injection hi as <-. cbn. now rewrite (ha0 e (nth_error_In _ _ he)). }
-  move: hl. rewrite /mvp_lead_instb_g /mvp_lead_cvic /mvp_index_tele => /andP [hlow hck].
+  move: hl. rewrite /mvp_lead_instb_g /mvp_index_tele => /andP [hlow hck].
   have hlow' : forall t, In t idx -> lift0 #|Ξ'| (mvp_lower #|Ξ'| t) = t.
   { intros t ht. apply eqb_eq. exact (proj1 (forallb_forall _ _) hlow t ht). }
   have hu' : forallb (wf_universes Σu) (map (mvp_lower #|Ξ'|) idx).
@@ -4110,9 +4206,7 @@ Proof.
   { rewrite forallb_rev lift_context_alt. apply forallb_forall. intros d hd. apply In_nth_error in hd as [i hi].
     rewrite nth_error_mapi in hi. destruct (nth_error bc.(ind_indices) i) as [e|] eqn:he; cbn in hi; [|discriminate].
     injection hi as <-. rewrite [wf_universes _ _]wf_universes_lift. exact (proj1 (forallb_forall _ _) huI e (nth_error_In _ _ he)). }
-  pose proof (mvp_inst_check_cvi_sound (lookup_global D) mvp_poly_inst Σu wfΣ0 (fun _ => eq_refl) (mvp_poly_inst_sound Σu) _
-    (hcvl _)
-    _ _ _ hck hwl hu' huΔ) as ci.
+  pose proof (hlic _ _ _ _ hck hwl hu' huΔ) as ci.
   have ci1 := copy_lead_inst wfΣt Λ _ _ ha ci.
   have hw1 : wf_local Σt (md.(ind_params) ,,, (subst_context (List.rev k.2) 0 (subst_instance ui Λ) ++ Γc) ,,, Ξ')
     by move: hw; rewrite /app_context -(app_assoc Ξ').
@@ -4353,16 +4447,15 @@ Proof.
 Qed.
 
 Lemma copy_late_typed (wfΣt : wf Σt.1) Ξc T s :
-  mvp_copy_late_termb D cmd #|Ξc| T s -> wf_universes Σu T -> wf_local Σu cmd.(ind_params) ->
+  mvp_late_termb_g lsc cmd #|Ξc| T s -> wf_universes Σu T -> wf_local Σu cmd.(ind_params) ->
   wf_local Σt (md.(ind_params) ,,, (Ξc ++ Γc)) ->
   Σt ;;; md.(ind_params) ,,, (Ξc ++ Γc) |- subst (List.rev k.2) #|Ξc| T@[ui] : tSort s@[ui].
 Proof.
-  intros hl8 hu0 hwp hw. rw /mvp_copy_late_termb in hl8.
+  intros hl8 hu0 hwp hw. rw /mvp_late_termb_g in hl8.
   destruct (andb_prop _ _ hl8) as [el' hc]. apply eqb_eq in el'.
   set (T' := mvp_lower #|Ξc| T) in el', hc.
   have hu : is_true (wf_universes Σu T') by rewrite -el' wf_universes_lift in hu0; exact hu0.
-  have hs := mvp_check_sound (lookup_global D) mvp_mono_inst Σu (fun _ => eq_refl) (mvp_mono_inst_sound Σu)
-    _ _ _ hc hwp hu.
+  have hs := hlsc _ _ _ _ hc hwp hu.
   have hi := copy_univ_inst _ _ _ hs. cbn [subst_instance subst_instance_constr] in hi.
   change (cmd.(ind_params)@[ui]) with (cmd.(ind_params)@[ui] ,,, []) in hi.
   have h2 := copy_lead wfΣt [] _ _ hi. cbn in h2.
@@ -4378,17 +4471,16 @@ Qed.
     in the copy after the copies [subst_context (rev k.2) 0 Λ@[ui]] of the
     leading fields and the further fields [Ξ'']. *)
 Lemma copy_late1_typed (wfΣt : wf Σt.1) Ξ'' Λ T s :
-  mvp_copy_late_term1b D cmd Λ #|Ξ''| T s -> wf_universes Σu T -> wf_local Σu (cmd.(ind_params) ,,, Λ) ->
+  mvp_late_term1b_g lsc cmd Λ #|Ξ''| T s -> wf_universes Σu T -> wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   wf_local Σt (md.(ind_params) ,,, ((Ξ'' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc)) ->
   Σt ;;; md.(ind_params) ,,, ((Ξ'' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc) |-
     subst (List.rev k.2) (#|Ξ''| + #|Λ|) T@[ui] : tSort s@[ui].
 Proof.
-  intros hl8 hu0 hwp hw. rewrite /mvp_copy_late_term1b in hl8.
+  intros hl8 hu0 hwp hw. rewrite /mvp_late_term1b_g in hl8.
   destruct (andb_prop _ _ hl8) as [el' hc]. apply eqb_eq in el'.
   set (T' := mvp_lower #|Ξ''| T) in el', hc.
   have hu : is_true (wf_universes Σu T') by rewrite -el' wf_universes_lift in hu0; exact hu0.
-  have hs := mvp_check_sound (lookup_global D) mvp_mono_inst Σu (fun _ => eq_refl) (mvp_mono_inst_sound Σu)
-    _ _ _ hc hwp hu.
+  have hs := hlsc _ _ _ _ hc hwp hu.
   have hi := copy_univ_inst _ _ _ hs. cbn [subst_instance subst_instance_constr] in hi.
   rewrite subst_instance_app_ctx in hi.
   have h2 := copy_lead wfΣt (subst_instance ui Λ) _ _ hi. rewrite subst_instance_length in h2. cbn in h2.
@@ -4439,7 +4531,7 @@ Qed.
 Lemma copy_cap_index_inst_lift (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
-  mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
+  mvp_lead_instb_g lic (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
   wf_local Σt (md.(ind_params) ,,, ((Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc)) ->
@@ -4465,7 +4557,7 @@ Qed.
 Lemma copy_cap_index_inst (wfΣt : wf Σt.1) (Λ Ξ' : context) idx b0 bc q :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
-  mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
+  mvp_lead_instb_g lic (cmd.(ind_params) ,,, Λ) #|Ξ'| idx (mvp_index_tele #|Λ| bc) ->
   wf_local Σu (cmd.(ind_params) ,,, Λ) ->
   forallb (wf_universes Σu) idx ->
   wf_local Σt (md.(ind_params) ,,, ((Ξ' ++ subst_context (List.rev k.2) 0 (subst_instance ui Λ)) ++ Γc)) ->
@@ -4519,7 +4611,7 @@ Lemma copy_fields_typed_gb (wfΣt : wf Σt.1) (A : context) (g g1 : nat) (hg1 : 
      mvp_s2_relb (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) d = true)
   (hlate : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 -> no_ind_occ C d.(decl_type) -> fb #|Ξ1| d.(decl_type) = None ->
      mvp_beta target (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) = None ->
-     g < #|Ξ1| -> mvp_copy_late_fieldb D cmd #|Ξ1| d || mvp_copy_late_field1b D cmd (List.rev (firstn g1 A)) g1 #|Ξ1| d)
+     g < #|Ξ1| -> mvp_late_fieldb_g lsc cmd #|Ξ1| d || mvp_late_field1b_g lsc cmd (List.rev (firstn g1 A)) g1 #|Ξ1| d)
   (hbeta : forall Ξ1 d Ξ2 t', A = Ξ1 ++ d :: Ξ2 -> no_ind_occ C d.(decl_type) ->
      mvp_beta target (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) = Some t' ->
      mvp_beta_okb (mvp_beta_aok (Some []))
@@ -4528,16 +4620,16 @@ Lemma copy_fields_typed_gb (wfΣt : wf Σt.1) (A : context) (g g1 : nat) (hg1 : 
        (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) = true /\
      (negb (isSome (mvp_beta_src target (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]))) &&
       mvp_beta_redb ue D target md (#|caps| + #|Ξ1|) t' d.(decl_sort)@[ui] ||
-      mvp_beta_alt ue D target md kn caps k cmd #|Ξ1| (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) d.(decl_sort)@[ui]) = true)
+      mvp_beta_alt_mt ue D target md mtb caps k cmd #|Ξ1| (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) d.(decl_sort)@[ui]) = true)
   (hrec : forall Ξ1 d Ξ2, A = Ξ1 ++ d :: Ξ2 -> no_ind_occ C d.(decl_type) = false ->
      fb #|Ξ1| d.(decl_type) = None ->
      (∑ b idx cb, (cls #|Ξ1| d.(decl_type) = mk_rec b idx) × ((nth_error cmd.(ind_bodies) b = Some cb) ×
        ((cb.(ind_sort) = d.(decl_sort)) ×
-        mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn (g) A)) (#|Ξ1| - g) idx
+        mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn (g) A)) (#|Ξ1| - g) idx
           (mvp_index_tele (g) cb)))) +
      (∑ na s1 s2 X b idx cb, (cls #|Ξ1| d.(decl_type) = mk_pi na s1 s2 X b idx) × (nth_error cmd.(ind_bodies) b = Some cb) ×
        (cb.(ind_sort) = s2) × (Sort.sort_of_product s1 s2 = d.(decl_sort)) × mvp_copy_late_termb D cmd #|Ξ1| X s1 ×
-       mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn (g) A)) (S (#|Ξ1| - g)) idx
+       mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn (g) A)) (S (#|Ξ1| - g)) idx
           (mvp_index_tele (g) cb)))
   (hborn : copy_born_ok A fb P)
   (hres : forall Ξ', #|Ξ'| = #|A| - g ->
@@ -4676,7 +4768,7 @@ Proof.
             have h1 := copy_univ_typing _ _ _ hne hty.
             have hu : is_true (wf_universes Σu d.(decl_type))
               by exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σu) wfΣ0 h1))).
-            destruct (mvp_copy_late_fieldb D cmd #|Ξ1| d) eqn:hl0.
+            destruct (mvp_late_fieldb_g lsc cmd #|Ξ1| d) eqn:hl0.
             { have hwp : wf_local Σu cmd.(ind_params) by exact (wf_local_app_l _ _ _ (typing_wf_local h1)).
               rewrite -hl in hl0.
               have h := copy_late_typed wfΣt Ξc d.(decl_type) d.(decl_sort) hl0 hu hwp hw.
@@ -4703,7 +4795,7 @@ Proof.
             { rewrite eΞ -/Λ eΛ subst_instance_app_ctx subst_context_app /Ξ'' Nat.add_0_r /app_context app_assoc. reflexivity. }
             have hlΞ'' : #|Ξ''| = #|Ξ1| - g1.
             { have := f_equal (@length _) eΞc. rewrite length_app subst_context_length subst_instance_length hlΛ1 hl. lia. }
-            rewrite /mvp_copy_late_field1b -hlΞ'' in hl8.
+            rewrite /mvp_late_field1b_g -hlΞ'' in hl8.
             rewrite eΞc in hw |- *.
             have h := copy_late1_typed wfΣt Ξ'' Λ1 d.(decl_type) d.(decl_sort) hl8 hu hwp hw.
             rewrite hlΞ'' hlΛ1 in h. rewrite /X. have -> : #|Ξ1| = #|Ξ1| - g1 + g1 by lia. exact h. }
@@ -4726,9 +4818,9 @@ Proof.
           have hrel0 : relevance_of_sort σX = relevance_of_sort d.(decl_sort).
           { rewrite -eri /σX. destruct (mvp_beta_src target X) as [b0|] eqn:esrc; [|reflexivity].
             exact (leq_relevance_eq (mvp_up_chain_leq _ (mvp_up_sound_ext Σ hup) _ _
-              (mvp_beta_alt_up ue D target md kn caps k cmd #|Ξ1| X _ b0 hr esrc))). }
+              (mvp_beta_alt_mt_up ue D target md mtb caps k cmd #|Ξ1| X _ b0 hr esrc))). }
           split; [|exact hrel0].
-          rewrite mvp_beta_alt_orb in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
+          rewrite mvp_beta_alt_mt_orb in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
           { (* run 49 (route G): the lifted local-index alternative, typed
                at the source of the innermost lift *)
             move: hr => /andP [_ hrd].
@@ -4740,7 +4832,7 @@ Proof.
               (copy_beta_fdoms_inv Ξc _ efl hw hinv3b) hw). }
           apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
           { (* run 27 (C3): indices at earlier fields with closed domain *)
-            move: hr; rewrite /mvp_beta_lccopyb => /andP [/andP [_ hns] hrd].
+            move: hr; rewrite /mvp_beta_lccopyb_mt => /andP [/andP [_ hns] hrd].
             have esrc : mvp_beta_src target X = None by move: hns; rewrite /X; destruct (mvp_beta_src target _).
             rewrite /σX esrc. change (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) with X in hrd.
             have eq1 : #|Ξc| = #|Ξ1| by move: hlc; rewrite length_app copy_caps_len; lia.
@@ -4748,19 +4840,19 @@ Proof.
             have efl : #|mvp_beta_fdl target k 0 Ξ1 []| = #|Ξc| by rewrite mvp_beta_fdl_length eq1 /=; lia.
             exact (copy_beta_redlc_typed_w wfΣt X Ξc _ _ t' hrd hokb eb
               (copy_beta_fdoms_inv Ξc _ efl hw hinv3b) hw). }
-          rewrite /mvp_beta_alt_r26 in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
+          rewrite /mvp_beta_alt_r26_mt in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
           { (* run 11 (C4): the reduct ends in a reference to an indexed copy *)
-            move: hr; rewrite /mvp_beta_ccopyb => /andP [hns hrd].
+            move: hr; rewrite /mvp_beta_ccopyb_mt => /andP [hns hrd].
             have esrc : mvp_beta_src target X = None by move: hns; rewrite /X; destruct (mvp_beta_src target _).
             rewrite /σX esrc. change (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) with X in hrd. rewrite eb in hrd.
             have eq1 : #|Ξc| = #|Ξ1| by move: hlc; rewrite length_app copy_caps_len; lia.
-            rewrite -eq1 in hrd. exact (mvp_beta_redcc_typed ue hue wfΣt caps t' Ξc _ hrd hw). }
-          rewrite /mvp_beta_alt_r10 in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
+            rewrite -eq1 in hrd. exact (mvp_beta_redcc_typed_mt mtb hmtb ue hue wfΣt caps t' Ξc _ hrd hw). }
+          rewrite /mvp_beta_alt_r10_mt in hr. apply Bool.orb_true_elim in hr. destruct hr as [hr|hr]; cycle 1.
           { (* run 9 stage 3: the reduct ends in a reference to a copy *)
-            move: hr; rewrite /mvp_beta_copyb => /andP [hns hrd].
+            move: hr; rewrite /mvp_beta_copyb_mt => /andP [hns hrd].
             have esrc : mvp_beta_src target X = None by move: hns; rewrite /X; destruct (mvp_beta_src target _).
             rewrite /σX esrc. change (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) with X in hrd. rewrite eb in hrd.
-            rewrite -hlc in hrd. exact (mvp_beta_redc_typed ue hue wfΣt t' (Ξc ++ Γc) _ hrd hw). }
+            rewrite -hlc in hrd. exact (mvp_beta_redc_typed_mt mtb hmtb ue hue wfΣt t' (Ξc ++ Γc) _ hrd hw). }
           rewrite /mvp_beta_alt_r9 in hr.
           have eq1 : #|Ξc| = #|Ξ1| by move: hlc; rewrite length_app copy_caps_len; lia.
           have hr' : mvp_beta_clamb ue D target md caps ui (combine k.2 (List.rev cmd.(ind_params))) (#|caps| + #|Ξc|) X
@@ -4855,7 +4947,7 @@ Proof.
         have huidx : forallb (wf_universes Σu) idx.
         { move: huB. rewrite /wf_universes /= forallb_app => /andP [_ /andP [_ h]]. exact h. }
         rewrite -hl in hlX.
-        have hX := copy_late_typed wfΣt Ξc X s1 hlX huX hwp hw. rewrite hl in hX.
+        have hX := copy_late_typed wfΣt Ξc X s1 (mvp_late_termb_g_of D lsc hlsc_of cmd _ X s1 hlX) huX hwp hw. rewrite hl in hX.
         have hr : isSortRel s1@[ui] na.(binder_relevance) by rewrite eB in htyi; exact (prod_dom_rel htyi).
         set (X' := subst (List.rev k.2) #|Ξ1| X@[ui]) in ef, hX |- *.
         have hlX' : lift_typing typing Σt (md.(ind_params) ,,, (Ξc ++ Γc)) (j_vass_s na X' s1@[ui]).
@@ -5002,9 +5094,9 @@ Proof.
 Qed.
 
 Theorem copy_ncc_typed_gen (wfΣt : wf Σt.1)
-  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
-  (hlead : mvp_copy_lead_cvb cvl D C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+  (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_order_gb lsc ue D target C k cmd = true)
+  (hlead : mvp_copy_lead_gb lic C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
+  (hbk : mvp_beta_key_okb_wylx_g lic lsc ue D target md (mvp_beta_alt_mt ue D target md mtb caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c)
@@ -5012,14 +5104,14 @@ Theorem copy_ncc_typed_gen (wfΣt : wf Σt.1)
   (hgs : g <= mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args)))
   (hglead : g < mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args)) ->
     (forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
-      mvp_lead_fieldb_g (mvp_lead_cvic cvl D) C cmd (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args)))) g #|Ξ1| d.(decl_type)) ×
-    mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
+      mvp_lead_fieldb_g lic C cmd (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args)))) g #|Ξ1| d.(decl_type)) ×
+    mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
       (#|List.rev c.(cstr_args)| - g) c.(cstr_indices) (mvp_index_tele g bc))
   (hglate : g < mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args)) ->
     forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 -> no_ind_occ C d.(decl_type) -> fb #|Ξ1| d.(decl_type) = None ->
      mvp_beta target (subst (List.rev k.2) #|Ξ1| d.(decl_type)@[ui]) = None -> g < #|Ξ1| ->
      let g1 := Nat.min (mvp_slead target true k 0 (List.rev c.(cstr_args))) g in
-     mvp_copy_late_fieldb D cmd #|Ξ1| d || mvp_copy_late_field1b D cmd (List.rev (firstn g1 (List.rev c.(cstr_args)))) g1 #|Ξ1| d)
+     mvp_late_fieldb_g lsc cmd #|Ξ1| d || mvp_late_field1b_g lsc cmd (List.rev (firstn g1 (List.rev c.(cstr_args)))) g1 #|Ξ1| d)
   (hrf : forall q d, nth_error (List.rev c.(cstr_args)) q = Some d -> no_ind_occ C d.(decl_type) = false ->
      fb q d.(decl_type) = None -> cls q d.(decl_type) <> mk_fixed)
   (hbg : copy_born_lead (List.rev c.(cstr_args)) fb g) (hbnb : copy_born_beta (List.rev c.(cstr_args)) fb)
@@ -5042,7 +5134,7 @@ Proof.
   have hcixb := mvp_copy_indices_wb_spec _ _ ue D k cmd hcix.
   destruct (mvp_copy_lead_gb_spec _ C cmd hlead bc c hbI hcI) as [hlf hlr].
   (* G6: the lead stops at the first β-field *)
-  have [hbf hbfree0] := mvp_beta_key_okb_wylx_inv _ _ _ _ _ _ _ _ _ _ _ hbk.
+  have [hbf hbfree0] := mvp_beta_key_okb_wylx_g_inv _ _ _ _ _ _ _ _ _ _ _ _ hbk.
   have hbc := proj1 (mvp_ctors_allb_spec cmd _) hbf bc c hbI hcI.
   (* Run 30 (S2): the lead also stops at the first S2 field (a lifted
      reference to the block, whose copy field is the body of the lift);
@@ -5051,8 +5143,8 @@ Proof.
   have [hs2g hs2f] := mvp_s2_key_okb_spec D target mvp_ssw k cmd hs2k bc c hbI hcI.
   set (gs := mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) in *.
   have [hlf0 hlr0] : (forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
-      mvp_lead_fieldb_g (mvp_lead_cvic cvl D) C cmd (cmd.(ind_params) ,,, List.rev (firstn gs (List.rev c.(cstr_args)))) gs #|Ξ1| d.(decl_type)) ×
-    mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn gs (List.rev c.(cstr_args))))
+      mvp_lead_fieldb_g lic C cmd (cmd.(ind_params) ,,, List.rev (firstn gs (List.rev c.(cstr_args)))) gs #|Ξ1| d.(decl_type)) ×
+    mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn gs (List.rev c.(cstr_args))))
       (#|List.rev c.(cstr_args)| - gs) c.(cstr_indices) (mvp_index_tele gs bc).
   { destruct (mvp_cmd_index_freeb cmd) eqn:hfr.
     - have hind : forall cb, In cb cmd.(ind_bodies) -> cb.(ind_indices) = [].
@@ -5061,19 +5153,19 @@ Proof.
       { apply mvp_index_free_of. apply forallb_forall => cb hcb. by rewrite (hind cb hcb). }
       have hci : c.(cstr_indices) = [].
       { move: hfr => /forallb_forall /(_ bc hbI) /andP [_ /forallb_forall /(_ c hcI)]. by destruct (cstr_indices c). }
-      split; [intros; apply mvp_lead_fieldb_g_free; [intros; apply mvp_lead_cvic_nil|exact hfree|exact hind]|].
-      rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply mvp_lead_cvic_nil.
+      split; [intros; apply mvp_lead_fieldb_g_free; [intros; apply (mvp_lic_le_nil D lic hlic_of)|exact hfree|exact hind]|].
+      rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply (mvp_lic_le_nil D lic hlic_of).
     - have eg0 : gs = mvp_blead target k 0 (List.rev c.(cstr_args)) by destruct hs2g as [h|h]; [discriminate|exact h].
       set (gb := mvp_blead target k 0 (List.rev c.(cstr_args))) in eg0.
       rewrite eg0. clear eg0.
-      have hbfree : mvp_beta_idx_okb D target (Some []) k cmd \/ mvp_blead_cvxb cvl D target k cmd.
+      have hbfree : mvp_beta_idx_okb D target (Some []) k cmd \/ mvp_blead_gb lic target k cmd.
       { destruct hbfree0 as [h|h]; [|right; exact h].
         move: h => /mvp_beta_idx_okb_y_inv [h|[_ [_ h]]]; [left; exact h|right].
-        exact (mvp_blead_cvxb_mono _ _ hcvl_of D target k cmd h). }
+        exact (mvp_blead_gb_mono (mvp_lead_cvic (mvp_copy_cvy D) D) lic hlic_of target k cmd h). }
       move: hbfree => [hbfree|hbly]; last first.
       { (* run 53: the β-lead checks with the δβ oracle [mvp_copy_cvy];
-           run 118: or with the lead oracle [cvl] *)
-        have hbl' : mvp_lead_ctorb_at_g (mvp_lead_cvic cvl D) C cmd gb bc c.
+           run 118, 119: or with the lead check [lic] *)
+        have hbl' : mvp_lead_ctorb_at_g lic C cmd gb bc c.
         { by move: hbly => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). }
         have [h1 h2] := mvp_lead_ctorb_at_g_spec _ C cmd gb bc c hbl'. split; [exact h1|exact h2]. }
       move: hbfree. rewrite /mvp_beta_idx_okb hfr /=. move/orP => [hbfree|hbl].
@@ -5081,16 +5173,16 @@ Proof.
         have eg : gb = mvp_lead C (List.rev c.(cstr_args)) := mvp_blead_no_beta target k 0 _ hnb.
         rewrite eg. split; [exact hlf|exact hlr].
       + (* G7c-2b: the lead checks were asked at the β-lead *)
-        have hbl' : mvp_lead_ctorb_at_g (mvp_lead_cvic cvl D) C cmd gb bc c.
+        have hbl' : mvp_lead_ctorb_at_g lic C cmd gb bc c.
         { move/orP: hbl => [hbl|/andP [_ hbl]];
             move: hbl => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI) hbl.
-          - exact (mvp_lead_ctorb_at_cv_of_app cvl D C cmd gb bc c (mvp_lead_ctorb_at_app D C cmd gb bc c hbl)).
+          - exact (mvp_lead_ctorb_at_g_mono _ _ hlic_of C cmd gb bc c (mvp_lead_ctorb_at_cv_of_app (mvp_copy_cvy D) D C cmd gb bc c (mvp_lead_ctorb_at_app D C cmd gb bc c hbl))).
           - (* gate gap (c-idx): the lead checks with the conversion oracle *)
-            exact (mvp_lead_ctorb_at_g_mono _ _ (mvp_lead_cvic_mono _ _ (fun Γ0 s0 T0 B0 h0 => hcvl_of Γ0 s0 T0 B0 (mvp_copy_cvy_of D Γ0 s0 T0 B0 h0)) D) C cmd gb bc c hbl). }
+            exact (mvp_lead_ctorb_at_g_mono _ _ (fun Γ0 ts0 Δ0 h0 => hlic_of Γ0 ts0 Δ0 (mvp_lead_cvic_mono _ _ (mvp_copy_cvy_of D) D Γ0 ts0 Δ0 h0)) C cmd gb bc c hbl). }
         have [h1 h2] := mvp_lead_ctorb_at_g_spec _ C cmd gb bc c hbl'. split; [exact h1|exact h2]. }
   have [hlf' hlr'] : (forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
-      mvp_lead_fieldb_g (mvp_lead_cvic cvl D) C cmd (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args)))) g #|Ξ1| d.(decl_type)) ×
-    mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
+      mvp_lead_fieldb_g lic C cmd (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args)))) g #|Ξ1| d.(decl_type)) ×
+    mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
       (#|List.rev c.(cstr_args)| - g) c.(cstr_indices) (mvp_index_tele g bc).
   { destruct (Nat.lt_ge_cases g gs) as [hlt|hge]; [exact (hglead hlt)|].
     have -> : g = gs by lia. split; [exact hlf0|exact hlr0]. }
@@ -5124,14 +5216,15 @@ Proof.
     have hgt' : mvp_slead target mvp_ssw k 0 (Ξ1 ++ d :: Ξ2) < #|Ξ1| by rewrite -eA; exact hgt.
     have hge' : mvp_slead target mvp_ssw k 0 (Ξ1 ++ d :: Ξ2) <= #|Ξ1| by exact (Nat.lt_le_incl _ _ hgt').
     destruct (mvp_slead_stop target mvp_ssw k 0 Ξ1 d Ξ2 hge' hd hib (or_intror hgt')) as [h|[h|h]].
-    + apply/orP; left. exact (mvp_copy_orderb_spec D C cmd hro bc c hbI hcI Ξ1 d Ξ2 eA hd h).
+    + (* run 119: the general order test, old or in the leading fields *)
+      destruct (mvp_order_gb_spec lsc ue D hlsc_of target C k cmd hro bc c hbI hcI Ξ1 d Ξ2 eA hd h) as [hl|hl]; apply/orP; [left|right]; exact hl.
     + (* run 58: the late-field test of the β arm, old or in the leading fields *)
-      have := proj2 (mvp_beta_fieldsb_wl_spec ue D target md _ (mvp_beta_alt ue D target md kn caps k cmd) #|caps| (mvp_cap_doms caps) k _ (Some []) false 0 hbc Ξ1 d Ξ2 eA) hd hib ltac:(by rewrite h).
-      rewrite Nat.add_0_l. move/mvp_copy_late_lt_spec => [hl|hl]; apply/orP; [left|right]; exact hl.
+      have := proj2 (mvp_beta_fieldsb_wl_spec ue D target md _ (mvp_beta_alt_mt ue D target md mtb caps k cmd) #|caps| (mvp_cap_doms caps) k _ (Some []) false 0 hbc Ξ1 d Ξ2 eA) hd hib ltac:(by rewrite h).
+      rewrite Nat.add_0_l. move/(mvp_late_lt_g_spec lsc ue D hlsc_of target cmd k _ _ _) => [hl|hl]; apply/orP; [left|right]; exact hl.
     + (* a field after an S2 field is a late field *)
-      apply/orP; left. exact (proj2 (hs2f Ξ1 d Ξ2 eA) hd hib h).
+      apply/orP; left. exact (mvp_late_fieldb_g_of D lsc hlsc_of cmd _ d (proj2 (hs2f Ξ1 d Ξ2 eA) hd hib h)).
   - intros Ξ1 d Ξ2 t' eA hd hbt.
-    have hf := proj1 (mvp_beta_fieldsb_wl_spec ue D target md _ (mvp_beta_alt ue D target md kn caps k cmd) #|caps| (mvp_cap_doms caps) k _ (Some []) false 0 hbc Ξ1 d Ξ2 eA).
+    have hf := proj1 (mvp_beta_fieldsb_wl_spec ue D target md _ (mvp_beta_alt_mt ue D target md mtb caps k cmd) #|caps| (mvp_cap_doms caps) k _ (Some []) false 0 hbc Ξ1 d Ξ2 eA).
     exact (mvp_beta_fieldb_w_some ue D target md _ _ _ _ k _ d t' hf hbt).
   - intros Ξ1 d Ξ2 eA hd hfb.
     have hn : nth_error (List.rev c.(cstr_args)) #|Ξ1| = Some d by rw eA nth_error_app2 // Nat.sub_diag.
@@ -5145,7 +5238,7 @@ Proof.
       * exfalso.
         destruct (proj1 (mvp_rec_sorts_okb_spec C cmd 0 _) (proj1 (mvp_ctors_allb_spec cmd _) hrs bc c hbI hcI) _ d b idx hn hcl)
           as [cb' [e1 e2]]. congruence.
-    + right. have hpi := mvp_copy_orderb_pi D C cmd hro bc c hbI hcI Ξ1 d Ξ2 na s1 s2 X b idx eA hcl.
+    + right. have hpi := mvp_order_gb_pi lsc ue D target C k cmd hro bc c hbI hcI Ξ1 d Ξ2 na s1 s2 X b idx eA hcl.
       destruct (nth_error cmd.(ind_bodies) b) as [cb|] eqn:hcb.
       * destruct hpi as [hlX hex].
         have [e1 e2] : cb.(ind_sort) = s2 /\ Sort.sort_of_product s1 s2 = d.(decl_sort).
@@ -5185,8 +5278,8 @@ Qed.
 (** Run 64: the instance without born fields (statement unchanged). *)
 Theorem copy_ncc_typed_r15_g (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
-  (hlead : mvp_copy_lead_cvb cvl D C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+  (hlead : mvp_copy_lead_gb lic C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
+  (hbk : mvp_beta_key_okb_wylx_g lic lsc ue D target md (mvp_beta_alt_mt ue D target md mtb caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
@@ -5195,7 +5288,7 @@ Theorem copy_ncc_typed_r15_g (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_r
     (nested_binders_context (mvp_params md)) (mvp_copy_constructor_g kc base vc C cmd k c).2.
 Proof.
   intros hb hj.
-  refine (copy_ncc_typed_gen wfΣt hrs hro hlead hcix hbk hs2k hassum b0 bc j c hb hj
+  refine (copy_ncc_typed_gen wfΣt hrs (mvp_order_gb_of lsc ue D target C k cmd hro) hlead hcix hbk hs2k hassum b0 bc j c hb hj
     (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) (fun _ _ => None) (fun _ => False) (le_n _)
     (fun h => False_rect _ (Nat.lt_irrefl _ h)) (fun h => False_rect _ (Nat.lt_irrefl _ h)) _
     (fun _ _ _ v _ e => False_ind _ (eq_ind None (fun o => match o with None => True | Some _ => False end) I _ e))
@@ -5282,16 +5375,16 @@ Qed.
 
 (** Run 69: the lead checks at the S2/β-lead (extracted from
     [copy_ncc_indices_r15_g]). *)
-Lemma copy_slead_instb (hlead : mvp_copy_lead_cvb cvl D C cmd)
-  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+Lemma copy_slead_instb (hlead : mvp_copy_lead_gb lic C cmd)
+  (hbk : mvp_beta_key_okb_wylx_g lic lsc ue D target md (mvp_beta_alt_mt ue D target md mtb caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true) bc c (hbI : In bc cmd.(ind_bodies)) (hcI : In c bc.(ind_ctors)) :
   (forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
-      mvp_lead_fieldb_g (mvp_lead_cvic cvl D) C cmd (cmd.(ind_params) ,,, List.rev (firstn (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) (List.rev c.(cstr_args)))) (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) #|Ξ1| d.(decl_type)) ×
-    mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) (List.rev c.(cstr_args))))
+      mvp_lead_fieldb_g lic C cmd (cmd.(ind_params) ,,, List.rev (firstn (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) (List.rev c.(cstr_args)))) (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) #|Ξ1| d.(decl_type)) ×
+    mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) (List.rev c.(cstr_args))))
       (#|List.rev c.(cstr_args)| - (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args)))) c.(cstr_indices) (mvp_index_tele (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) bc).
 Proof.
   destruct (mvp_copy_lead_gb_spec _ C cmd hlead bc c hbI hcI) as [hlf hlr].
-  have [hbf hbfree0] := mvp_beta_key_okb_wylx_inv _ _ _ _ _ _ _ _ _ _ _ hbk.
+  have [hbf hbfree0] := mvp_beta_key_okb_wylx_g_inv _ _ _ _ _ _ _ _ _ _ _ _ hbk.
   have [hs2g hs2f] := mvp_s2_key_okb_spec D target mvp_ssw k cmd hs2k bc c hbI hcI.
   set (g := mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))).
   destruct (mvp_cmd_index_freeb cmd) eqn:hfr.
@@ -5301,19 +5394,19 @@ Proof.
       { apply mvp_index_free_of. apply forallb_forall => cb hcb. by rewrite (hind cb hcb). }
       have hci : c.(cstr_indices) = [].
       { move: hfr => /forallb_forall /(_ bc hbI) /andP [_ /forallb_forall /(_ c hcI)]. by destruct (cstr_indices c). }
-      split; [intros; apply mvp_lead_fieldb_g_free; [intros; apply mvp_lead_cvic_nil|exact hfree|exact hind]|].
-      rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply mvp_lead_cvic_nil.
+      split; [intros; apply mvp_lead_fieldb_g_free; [intros; apply (mvp_lic_le_nil D lic hlic_of)|exact hfree|exact hind]|].
+      rewrite hci /mvp_index_tele (hind bc hbI). apply mvp_lead_instb_g_nil. intros; apply (mvp_lic_le_nil D lic hlic_of).
     - have eg0 : g = mvp_blead target k 0 (List.rev c.(cstr_args)) by destruct hs2g as [h|h]; [discriminate|exact h].
       set (gb := mvp_blead target k 0 (List.rev c.(cstr_args))) in eg0.
       rewrite eg0. clear eg0.
-      have hbfree : mvp_beta_idx_okb D target (Some []) k cmd \/ mvp_blead_cvxb cvl D target k cmd.
+      have hbfree : mvp_beta_idx_okb D target (Some []) k cmd \/ mvp_blead_gb lic target k cmd.
       { destruct hbfree0 as [h|h]; [|right; exact h].
         move: h => /mvp_beta_idx_okb_y_inv [h|[_ [_ h]]]; [left; exact h|right].
-        exact (mvp_blead_cvxb_mono _ _ hcvl_of D target k cmd h). }
+        exact (mvp_blead_gb_mono (mvp_lead_cvic (mvp_copy_cvy D) D) lic hlic_of target k cmd h). }
       move: hbfree => [hbfree|hbly]; last first.
       { (* run 53: the β-lead checks with the δβ oracle [mvp_copy_cvy];
-           run 118: or with the lead oracle [cvl] *)
-        have hbl' : mvp_lead_ctorb_at_g (mvp_lead_cvic cvl D) C cmd gb bc c.
+           run 118, 119: or with the lead check [lic] *)
+        have hbl' : mvp_lead_ctorb_at_g lic C cmd gb bc c.
         { by move: hbly => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). }
         have [h1 h2] := mvp_lead_ctorb_at_g_spec _ C cmd gb bc c hbl'. split; [exact h1|exact h2]. }
       move: hbfree. rewrite /mvp_beta_idx_okb hfr /=. move/orP => [hbfree|hbl].
@@ -5321,12 +5414,12 @@ Proof.
         have eg : gb = mvp_lead C (List.rev c.(cstr_args)) := mvp_blead_no_beta target k 0 _ hnb.
         rewrite eg. split; [exact hlf|exact hlr].
       + (* G7c-2b: the lead checks were asked at the β-lead *)
-        have hbl' : mvp_lead_ctorb_at_g (mvp_lead_cvic cvl D) C cmd gb bc c.
+        have hbl' : mvp_lead_ctorb_at_g lic C cmd gb bc c.
         { move/orP: hbl => [hbl|/andP [_ hbl]];
             move: hbl => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI) hbl.
-          - exact (mvp_lead_ctorb_at_cv_of_app cvl D C cmd gb bc c (mvp_lead_ctorb_at_app D C cmd gb bc c hbl)).
+          - exact (mvp_lead_ctorb_at_g_mono _ _ hlic_of C cmd gb bc c (mvp_lead_ctorb_at_cv_of_app (mvp_copy_cvy D) D C cmd gb bc c (mvp_lead_ctorb_at_app D C cmd gb bc c hbl))).
           - (* gate gap (c-idx): the lead checks with the conversion oracle *)
-            exact (mvp_lead_ctorb_at_g_mono _ _ (mvp_lead_cvic_mono _ _ (fun Γ0 s0 T0 B0 h0 => hcvl_of Γ0 s0 T0 B0 (mvp_copy_cvy_of D Γ0 s0 T0 B0 h0)) D) C cmd gb bc c hbl). }
+            exact (mvp_lead_ctorb_at_g_mono _ _ (fun Γ0 ts0 Δ0 h0 => hlic_of Γ0 ts0 Δ0 (mvp_lead_cvic_mono _ _ (mvp_copy_cvy_of D) D Γ0 ts0 Δ0 h0)) C cmd gb bc c hbl). }
         have [h1 h2] := mvp_lead_ctorb_at_g_spec _ C cmd gb bc c hbl'. split; [exact h1|exact h2].
 Qed.
 
@@ -5340,7 +5433,7 @@ Theorem copy_ncc_indices_gen (wfΣt : wf Σt.1) (hcix : mvp_copy_indices_wb mvp_
   (g : nat) (fb : nat -> term -> option nested_field_view)
   (hgs : g <= (mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))))
   (hfbn : forall i d, i < g -> nth_error (List.rev c.(cstr_args)) i = Some d -> fb i d.(decl_type) = None)
-  (hlr' : mvp_lead_instb_g (mvp_lead_cvic cvl D) (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
+  (hlr' : mvp_lead_instb_g lic (cmd.(ind_params) ,,, List.rev (firstn g (List.rev c.(cstr_args))))
       (#|List.rev c.(cstr_args)| - g) c.(cstr_indices) (mvp_index_tele g bc))
   (hnct : nested_constructor_typed Σt target uabs o (#|md.(ind_bodies)| + (base + b0))
     (mvp_cap_sort caps ui cmd bc.(ind_sort)@[ui])
@@ -5423,8 +5516,8 @@ Qed.
     [copy_ncc_indices_gen] at the S2/β-lead, no override). *)
 Theorem copy_ncc_indices_r15_g (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_copy_orderb D C cmd = true)
-  (hlead : mvp_copy_lead_cvb cvl D C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_wylx cvl ue D target md (mvp_beta_alt ue D target md kn caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
+  (hlead : mvp_copy_lead_gb lic C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
+  (hbk : mvp_beta_key_okb_wylx_g lic lsc ue D target md (mvp_beta_alt_mt ue D target md mtb caps k cmd) (Some []) #|caps| (mvp_cap_doms caps) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c : nth_error cmd.(ind_bodies) b0 = Some bc -> nth_error bc.(ind_ctors) j = Some c ->
@@ -5518,9 +5611,9 @@ Theorem copy_ncc_typed_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec
     (nested_binders_context (mvp_params md)) (mvp_copy_constructor_r15 D kn target md C cmd k c).2.
 Proof.
   rewrite -mvp_copy_constructor_g_old.
-  exact (copy_ncc_typed_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_base D kn target md k)
+  exact (copy_ncc_typed_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
-           wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_of _ _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
+           wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
 Qed.
 
 Theorem copy_ncc_indices_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec_fields_okb C cmd 0) = true)
@@ -5538,9 +5631,9 @@ Theorem copy_ncc_indices_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_r
        (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)))).
 Proof.
   rewrite -mvp_copy_constructor_g_old.
-  exact (copy_ncc_indices_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_base D kn target md k)
+  exact (copy_ncc_indices_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
-           wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_of _ _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
+           wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
 Qed.
 
 (** Run 16: the copy constructor with the certificate table is related
@@ -6093,3 +6186,9 @@ End WithOrc1.
 (** Run 118 (D117-2): likewise for the lead oracle of the gate, [mvp_copy_cvy]. *)
 #[export] Hint Extern 0 (mvp_cvx_sound _ (mvp_copy_cvy _)) => (eapply mvp_cvx_sound_copy_cvy; eassumption) : typeclass_instances.
 #[export] Hint Extern 0 (mvp_cvy_le _ (mvp_copy_cvy _)) => (exact (mvp_cvy_le_refl _)) : typeclass_instances.
+(** Run 119 (D118-4, D118-6): likewise for the lead check at an oracle
+    and for the strict late-field check of the gate. *)
+#[export] Hint Extern 0 (mvp_lic_sound _ (mvp_lead_cvic _ _)) => (eapply mvp_lic_sound_cvic; first [eassumption|typeclasses eauto]) : typeclass_instances.
+#[export] Hint Extern 0 (mvp_lic_le _ (mvp_lead_cvic _ _)) => (apply mvp_lic_le_cvic; typeclasses eauto) : typeclass_instances.
+#[export] Hint Extern 0 (mvp_lsc_sound _ (mvp_lsc0 _)) => (exact (mvp_lsc_sound_lsc0 _)) : typeclass_instances.
+#[export] Hint Extern 0 (mvp_lsc_le _ (mvp_lsc0 _)) => (exact (mvp_lsc_le_refl _)) : typeclass_instances.

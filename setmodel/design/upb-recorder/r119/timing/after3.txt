@@ -1,0 +1,7 @@
+after3 NestedMvpBornLx run1 3.76 user 4.52 real 1692568 KB
+after3 NestedMvpBornLx run2 3.72 user 4.49 real 1692432 KB
+after3 NestedMvpBornKeyS run1 3.24 user 3.99 real 1692296 KB
+after3 NestedMvpBornKeyS run2 3.25 user 3.99 real 1692184 KB
+after3 NestedMvpBornLp run1 4.63 user 5.39 real 1693784 KB
+after3 NestedMvpBornLp run2 4.66 user 5.38 real 1693520 KB
+DONE

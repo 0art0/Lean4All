@@ -1,0 +1,23 @@
+before NestedMvpCtorTyping run1 27.14 user 28.02 real 1731196 KB
+before NestedMvpCtorTyping run2 27.17 user 28.06 real 1731468 KB
+before NestedMvpBornOld run1 3.22 user 3.87 real 1412040 KB
+before NestedMvpBornOld run2 3.23 user 3.88 real 1412224 KB
+before NestedMvpBornCtor run1 4.52 user 5.18 real 1415144 KB
+before NestedMvpBornCtor run2 4.56 user 5.20 real 1415348 KB
+before NestedMvpBornIdx run1 3.54 user 4.15 real 1413840 KB
+before NestedMvpBornIdx run2 3.56 user 4.15 real 1413832 KB
+before NestedMvpBornGxS run1 3.42 user 4.18 real 1691420 KB
+before NestedMvpBornGxS run2 3.38 user 4.16 real 1691684 KB
+before NestedMvpBornLx run1 3.77 user 4.53 real 1691848 KB
+before NestedMvpBornLx run2 3.75 user 4.47 real 1691920 KB
+before NestedMvpBornKeyS run1 3.36 user 4.02 real 1691760 KB
+before NestedMvpBornKeyS run2 3.28 user 4.01 real 1691632 KB
+before NestedMvpBornAll run1 3.17 user 3.80 real 1413644 KB
+before NestedMvpBornAll run2 3.16 user 3.76 real 1413680 KB
+before NestedMvpBornBody run1 5.22 user 5.85 real 1420576 KB
+before NestedMvpBornBody run2 5.19 user 5.85 real 1420588 KB
+before NestedMvpBornChecksN3 run1 4.38 user 5.11 real 1681636 KB
+before NestedMvpBornChecksN3 run2 4.38 user 5.11 real 1681440 KB
+before NestedMvpBornChecks run1 11.07 user 11.72 real 1404552 KB
+before NestedMvpBornChecks run2 11.06 user 11.67 real 1404592 KB
+DONE

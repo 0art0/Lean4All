@@ -1,0 +1,13 @@
+final2 NestedMvpBornCtor run1 4.97 user 5.70 real 1415752 KB
+final2 NestedMvpBornCtor run2 4.95 user 6.03 real 1415172 KB
+final2 NestedMvpBornAll run1 3.35 user 3.97 real 1414412 KB
+final2 NestedMvpBornAll run2 3.39 user 4.07 real 1414296 KB
+final2 NestedMvpBornBody run1 5.45 user 6.17 real 1421220 KB
+final2 NestedMvpBornBody run2 5.48 user 6.15 real 1421044 KB
+final2 NestedMvpBornCtor run1 4.91 user 5.59 real 1415260 KB
+final2 NestedMvpBornCtor run2 4.94 user 5.61 real 1415648 KB
+final2 NestedMvpBornAll run1 3.35 user 4.00 real 1414408 KB
+final2 NestedMvpBornAll run2 3.34 user 3.98 real 1414428 KB
+final2 NestedMvpBornBody run1 5.42 user 6.07 real 1421048 KB
+final2 NestedMvpBornBody run2 5.49 user 6.18 real 1421144 KB
+DONE
