@@ -459,3 +459,302 @@ S1.m5, S2.w5, S3.g7 still time out. No verdict flip against base, and the
 manifest stays at 105 of 105, in the configurations run (narrow C; C' was
 measured under load and three of its timeouts were load: O1.o2 runs in 17 s
 alone).
+
+## 9. The oracle-soundness theorem for option C: statement and plan (2026-11-24)
+
+User ruling of 2026-11-24: develop the theorem that section 8.5 lacks. This
+section fixes the statement before any code. Nothing here changes a root
+statement, adds an assumption, or weakens an existing lemma; the reference
+reduction (`TemplatePartial.whnf_step`, `TemplatePartial.step`) is not edited.
+
+### 9.1 What the proposal obligations actually need
+
+The proposal is consumed by `template_shortcut_driver`
+(`TemplateCertifiedStrategy.v`), which asks for
+
+    proposal_sound (@template_split_body _ _ reference) proposal
+    proposal_total proposal
+
+with (`utils/theories/CertifiedShortcut.v`)
+
+    proposal_sound := forall a result, proposal a ↦ Some result -> graph reference a result
+    proposal_total := forall a, defined (proposal a)
+
+Three facts follow from these definitions.
+
+1. `proposal_total` has no typing hypothesis. The evaluator must therefore
+   terminate on every input, typed or not: it carries a step budget. Since
+   `whnf_step` contains no guard node (`o_grd`), the evaluator can be a plain
+   Rocq function, structurally recursive on a fuel, that interprets the
+   request tree of `whnf_step`. The proposal is then `p_ret` of a total
+   function and `proposal_total` is immediate (`hasdef_ret`), plus the
+   existing totality of the validation steps
+   (`arithmetic_context_validate_correct`,
+   `arithmetic_numeral_term_check_correct`). No completeness of the evaluator
+   is needed: when it runs out of budget or does not reach two literals, the
+   proposal declines (`Some None` is never produced; it answers `None`) and
+   `shortcut_body` runs the reference.
+
+2. `proposal_sound` asks that the answer be in the reference graph. The
+   proposal answers `split_compare Γ A s Γ A s t u` with
+   `Some (NatLit.eqb a b)`, for `true` and for `false` alike. The existing
+   lemma `arithmetic_worker_evaluated_comparison`
+   (`TemplateNatWorkerBackendProofs.v`) already turns
+
+       value_correct t ind a   and   value_correct u ind b
+
+   (a typed PCUIC preimage of each side, convertible to the literal) into
+   graph membership of `Some (NatLit.eqb a b)`: the answer `true` by
+   conversion transitivity, the answer `false` by
+   `literal_conversion_injective`, and membership in the graph (rather than
+   mere truth of the answer) by reference completeness,
+   `template_split_value_total`. So the `false` answer and the graph
+   membership cost nothing new. What is new is only
+
+       evaluator Γ' t' = literal a,  t typed at the literal type, trans t = t'
+       ->  Σ ⨾ Γ ⊢ t ≡ tNat ind a : literal_nat_type
+
+   that is: **the evaluator's output is PCUIC-convertible to its input, at
+   typed inputs.**
+
+3. That statement cannot be obtained from the reference's whole-graph
+   theorems. Reference soundness of whnf (`untyped_local_sound`,
+   `UntypedLocalSoundness.v`) is derived from totality
+   (`source_value_head_total`) and `graph_functional`: it speaks of the one
+   answer the reference returns, and the evaluator's answers are different
+   terms (a literal where the reference has an unfolded recursor). A check of
+   the evaluator's answer by the reference comparison would cost what the
+   proposal is meant to avoid. So the evaluator's soundness has to be proved
+   on the evaluator, and since the evaluator is `whnf_step` whose nested
+   requests are answered by the evaluator itself, the induction on the fuel
+   needs exactly a step-local statement: one execution of `whnf_step` whose
+   nested answers are sound returns a sound answer. There is no such lemma
+   today (the per-step lemmas inside `TemplateConversionPartialProofs.v`
+   are forward: from a PCUIC step to a Template execution, for completeness).
+
+A cheaper statement does exist for a weaker evaluator (section 8.6, C'),
+not for this one.
+
+### 9.2 The theorem
+
+Soundness of one whnf answer is the existing notion
+(`UntypedConversionSoundness.v:167`), kept with its side condition (the
+normalization assumption does not reduce proofs, so the statement is at
+relevant types, as for the reference):
+
+    Definition whnf_sound (Γ' : Ast.context) (t' : Ast.term) (r : option Ast.term) : Prop :=
+      forall Γ t A s, Γ' = trans_local Γ -> t' = trans t ->
+        Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s -> Sort.is_sprop s = false ->
+        forall w, r = Some w -> ∥ ∑ t0, (trans t0 = w) × Σ ⨾ Γ ⊢ t ≡ t0 : A ∥.
+
+A fully applied `tInd` or `tConstruct` node translates to an application
+whose head atom has no typed preimage, so `whnf_sound` says nothing about the
+answer on that head; the oracle must leave such atoms alone:
+
+    Definition whnf_stable (t' : Ast.term) (r : option Ast.term) : Prop :=
+      match t' with
+      | Ast.tInd _ _ | Ast.tConstruct _ _ _ => forall w, r = Some w -> w = t'
+      | _ => True
+      end.
+
+An oracle is an answer relation on requests. It is sound when its whnf
+answers are sound and stable and it never accepts a comparison (the
+evaluator answers every `request_compare` with `None`, as
+`TemplatePartial.step` does, so the singleton rule of a match never fires
+inside the evaluator; the prototype measured in 8.8 already ran this way):
+
+    Definition oracle_sound (call : forall q, template_response q -> Prop) : Prop :=
+      (forall Γ t r, call (request_whnf Γ t) r -> whnf_sound Γ t r /\ whnf_stable t r) /\
+      (forall Γ A s t u r, call (request_compare Γ A s t u) r -> r <> Some true).
+
+**Theorem (step-local soundness of the reference whnf step under an oracle).**
+In the section context of the existing soundness files (`wfΣ`, `hInj`,
+`hHeads`, `hNorm`, `hComparison`, `translated : trans_global_decls
+Σ.1.(declarations) = Some declarations`, `universes = template_universes Σ`):
+
+    Theorem whnf_step_oracle_sound call : oracle_sound call ->
+      forall Γ t r,
+        template_exec_with call (fun _ _ => True)
+          (TemplatePartial.whnf_step declarations universes Γ t) r ->
+        whnf_sound Γ t r /\ whnf_stable t r.
+
+`template_exec_with` (`TemplateConversionVerdicts.v:160`) is the existing
+execution relation of a request tree against an answer relation. The
+hypotheses `hInj`, `hHeads`, `hNorm`, `hComparison` are the ones every
+existing proposal proof already takes; no new one.
+
+**Corollary (the evaluator).** With `nat_eval ops fuel Γ t : option Ast.term`
+the evaluator of 8.1 (a `Fixpoint` on `fuel`), and `ops_registered Σ ops`
+the registration evidence of 9.4:
+
+    Theorem nat_eval_sound ops fuel Γ t : ops_registered Σ ops ->
+      whnf_sound Γ t (nat_eval ops fuel Γ t) /\ whnf_stable t (nat_eval ops fuel Γ t).
+
+By induction on `fuel`: the nested answers are `nat_eval ops fuel'` at a
+smaller fuel, sound by the induction hypothesis, so the theorem applies to
+the `whnf_step` layer; the three evaluator rules of 8.1 are added on top
+(9.3, last block).
+
+**Corollary (the proposal).** `proposal_sound (TemplateSplit.step declarations
+universes) nat_eval_proposal` and `proposal_total nat_eval_proposal`, in the
+form `template_shortcut_driver` takes, by 9.1.
+
+### 9.3 Proof plan, case by case
+
+Two existing results carry every reduction case.
+
+* `computation_step_sound`
+  (`pcuic/theories/Conversion/PCUICComputationalNormalCertification.v:153`):
+  `whred1 Σ Γ t u -> Σ ⨾ Γ ⊢ t : T -> (Σ ⨾ Γ ⊢ u : T) × (Σ ⨾ Γ ⊢ t ≡ u : T)`.
+  A PCUIC weak head step (`whred1`, a `normal_derivation` of `nj_step`,
+  `PCUICDeepNormal.v:911`), lift steps included, is a typed conversion.
+* The erasure simulation (`PCUICErasureSimulation.v`): `erase_step` maps a
+  `whred1` step to either an erasure-preserving step or an `erased_step`;
+  `erased_step_unique`. With `hNorm`, a typed term at a relevant type has a
+  `whred` sequence to a weak head normal form, whose erasure is stuck
+  (`erasure_normal_determinism`, `PCUICErasureNormalDeterminism.v:5375`).
+
+So for a typed PCUIC term `T0` whose translation is a Template redex with
+contractum `c'`, the PCUIC reduct `T1` with `trans T1 = c'` and
+`T0 ≡ T1` is obtained either directly (build the `dn_*` step: beta, zeta,
+rel, delta, projection, where the PCUIC redex is syntactically forced by the
+inversion lemmas below) or by extraction (the first step of the normal
+derivation of `T0` that changes the erasure; uniqueness of erased steps
+identifies its result). The trans equations for the contracta are the
+existing `template_partial_simulate_{beta,zeta,rel,delta,projection,
+cofix_projection,constructor}` (`TemplateConversionPartialProofs.v:1452-1554`).
+
+Backward inversion of `trans` (from the shape of the Template term to the
+PCUIC term below its lifts) exists piecewise in
+`almost-untyped-template-checker`: `trans_rel_inv`, `trans_const_inv`,
+`trans_proj_inv` (`UntypedNeutralSoundness.v`), `trans_case_inv`
+(`UntypedCaseAssembly.v`), `trans_fix_inv`, `trans_cofix_inv`
+(`UntypedFixSoundness.v`), `lambda_source`
+(`UntypedConversionStepSoundness.v:315`), `trans_construct_shape`,
+`trans_ind_shape` (`UntypedGlobalCompleteness.v`), `typed_trans_shape`
+(`UntypedHeadCompleteness.v`). Execution inversion:
+`template_exec_with_inv`, `_bind_inv`, `_action_inv`, `_head_inv`
+(`TemplateConversionPartialProofs.v:414-468`); the proof has the shape of
+`template_whnf_invariant_holds` (same file, :798), a per-step invariant
+proved by cases on `whnf_step`.
+
+Cases of `whnf_step Γ' t'` with `t' = trans t`, `t` typed at a relevant type:
+
+| Template case | result | argument |
+|---|---|---|
+| `tRel k`, body | oracle on the lifted body | `trans_rel_inv`; `dn_rel` step; `computation_step_sound`; oracle soundness at the reduct; transitivity |
+| `tRel k`, no body; `tConst` without body; atoms; default | `Some t'` | reflexivity; stability holds by `w = t'` |
+| `tConst kn u`, body | oracle on the instantiated body | `trans_const_inv`; `translated` to read the PCUIC declaration (`template_partial_simulate_delta`); `dn_delta` |
+| `tLetIn` | oracle on the substituted body | let inversion; `dn_zeta`; `template_partial_simulate_zeta` |
+| `tCast` | oracle on the inner term | no PCUIC term translates to a cast: vacuous |
+| `tNat ind n` | oracle on `native_nat_constructor ind n` | `dn_nat_literal` (`tNat ind n` steps to `nat_literal_view ind n`), whose translation is the Template constructor form |
+| `tApp f args`, head answer `f'` | `p_application_step` on the regrouped spine | spine inversion of `t` through lifts (`typed_trans_shape`, `template_mkApps_components_typed`); if the PCUIC head is a term, oracle soundness on it and congruence of the spine (the function type of a relevant application is relevant: `app_function_relevant`); if the node is a fully applied `tInd` or `tConstruct`, stability gives `f' = f` and the answer is `t'` |
+| ... beta | oracle on the contractum | `lambda_source`; first erasure-changing step of the spine is `es_beta`; extraction |
+| ... `Quot.lift`, `Quot.ind` | oracle on the applied function | oracle on the matched argument (relevance from `template_quot_relevance`), congruence, then `es_quot_lift` / `es_quot_ind` by extraction; `p_quot_mk_spine` mirrors `quot_mk_spineb` |
+| ... `tFix` | oracle on the unfolded body | `trans_fix_inv`; oracle on the recursive argument (relevance from `template_fix_relevance`), congruence (`es_fix_arg` is the PCUIC counterpart); constructor head by `trans_construct_shape`; `es_fix` by extraction |
+| ... other head | `Some (mkApps f' args)` | congruence only |
+| `tCase`, irrelevant singleton | `None` or `Some t'` | the guard is a compare request, never `Some true` under `oracle_sound`; reflexivity |
+| `tCase`, relevant | iota on the oracle's scrutinee | `trans_case_inv`; oracle on the scrutinee (a relevant inductive type), congruence of the match in its scrutinee; `es_iota` by extraction; `template_masked_compare`, `template_fields_context`, `template_context_values` against `iota_red` as in `template_generic_whnf_case` |
+| `tCase`, stuck | `Some (tCase ci p c' brs)` | congruence |
+| `tProj`, constructor | oracle on the field | `trans_proj_inv`; oracle on the record (relevant by `projection_record_relevant`), congruence; `es_proj` |
+| `tProj`, cofix | oracle on the unfolded projection | `trans_cofix_inv`; `es_cofix_proj` |
+| `tProj`, stuck | `Some (tProj pr c')` | congruence |
+
+Evaluator rules on top (corollary `nat_eval_sound`):
+
+1. `request_whnf Γ (tConst op u)` with `op` registered: answer `Some t'`,
+   reflexivity.
+2. answer `mkApps (tConst op u) [a; b]` and both arguments evaluate to
+   literals `m`, `n`: the arguments are typed at the literal type (spine
+   inversion of the typed preimage, type of the registered constant), the
+   literal loop gives `a ≡ tNat ind m` and `b ≡ tNat ind n` (whnf soundness,
+   then `tNat` versus zero and successor constructors: `dn_nat_literal`
+   backwards, `PCUICNatLiteralView`, `literal_nat_next`), congruence of the
+   application, and the closed instance of the registered operation:
+   `arithmetic_addition_conversion` (`PCUICNatArithmetic.v:188`) and its
+   twins in `PCUICNatMultiplication`, `PCUICNatPower`, `PCUICNatSubtraction`,
+   `PCUICNatShiftLeft`, `PCUICNatShiftRight`, and `PCUICNatBoolean` for the
+   Boolean tests; `nat_op_checked_spec` (`NatLit.v`) relates the guarded
+   operation to `nat_op_eval`.
+3. otherwise unfold `op`: the delta case above, under the spine.
+
+`div` and `mod` have no PCUIC lemma today (no `PCUICNatDivision`); they are
+left out of the first version and listed in 9.6.
+
+### 9.4 Registration, once per environment
+
+For each operation the evidence is the existing record on the closed
+constant `f := tConst op []`: a typing `Σ ⨾ [] ⊢ f :
+arithmetic_binary_type key` and `arithmetic_open_addition_equations f`
+(respectively the multiplication, power, subtraction, shift and Boolean
+records). `arithmetic_open_addition_instances` turns it into
+`arithmetic_addition_equations Γ f` for every well formed `Γ`, so the
+evaluator needs no per-firing validation of the operation.
+
+The check that produces the evidence is the existing validator
+(`arithmetic_validate_addition_frame` and its twins,
+`TemplateNatCheckedNumeral.v` and the `TemplateNat*` stage files), run once
+on the empty context when the environment summary is built, next to the two
+checks that are already once-per-environment
+(`template/theories/TemplateNatRegistration.v`: literal shapes; quotient
+constants). The summary stores the list `ops : list (kername × nat_op)` of
+names that passed; `ops_registered Σ ops` is the proposition "every entry of
+`ops` has its record", proved by the validators' existing correctness
+lemmas. The proposal receives `ops` as data and `ops_registered` as a
+section hypothesis discharged where the environment is assembled, like
+`translated`.
+
+What stays per firing: the request's context and the two sides must have
+typed PCUIC preimages (`arithmetic_context_validate`,
+`arithmetic_numeral_term_check`), because `proposal_sound` quantifies over
+all requests, typed or not. This is one inference per side per firing. The
+prototype did not pay it (see risks).
+
+### 9.5 Size and files
+
+New files (no existing proof is restructured):
+
+| file | content | estimate |
+|---|---|---|
+| `safechecker/theories/almost-untyped-template-checker/OracleWhnfStatement.v` | `whnf_stable`, `oracle_sound`, statement | 60 lines |
+| `.../OracleWhnfInversion.v` | spine inversion through lifts, congruences in head, scrutinee, record, recursive argument | 500 to 800 |
+| `.../OracleWhnfReducts.v` | reduct extraction from the normal derivation; one lemma per contraction | 800 to 1200 |
+| `.../OracleWhnfSoundness.v` | the theorem, by cases on `whnf_step` | 700 to 1000 |
+| `safechecker/theories/template-typechecker/TemplateNatEvaluator.v` | `nat_eval`, literal loop, selection | 250 |
+| `.../TemplateNatEvaluatorProofs.v` | `nat_eval_sound`, proposal soundness and totality | 600 to 900 |
+| `.../TemplateNatEvaluatorRegistration.v` | `ops_registered`, once-per-environment check | 300 |
+
+Existing files touched in step 2 only: `TemplateNatContextStage.v` (compose
+the proposal and its selection in `arithmetic_worker_driver`), the
+environment summary that stores `ops`, extraction lists, `_RocqProject`.
+Total: 3000 to 4500 lines of proof, the bulk in the application, match and
+fixpoint cases.
+
+### 9.6 Risks
+
+1. **Size.** The backward direction (Template redex to PCUIC step) has not
+   been written anywhere in the development; every case meets lifts
+   (`tUp`, `tUpA`) and annotated spines. The quotient and fixpoint cases
+   have side conditions on erased data (relevance) that the Template step
+   re-checks with `template_quot_relevance` and `template_fix_relevance`;
+   their agreement with the PCUIC conditions is used forward today and is
+   needed backward.
+2. **Truth of the theorem.** No counterexample is known: every rule of
+   `whnf_step` mirrors a conversion rule, and an unnormalized oracle answer
+   only makes the step stop earlier (a stuck result is sound by
+   congruence). The point to watch is a Template side check weaker than the
+   PCUIC side condition at typed inputs (iota's `template_masked_compare`,
+   the two relevance readers); if one is found the theorem needs an extra
+   check in the evaluator, not a change of the reference.
+3. **Per-firing typing cost.** `proposal_sound` gives no typing of the
+   request, so the proposal re-infers both sides, as the arithmetic
+   proposals do (about 3550 re-validations in sine today). The probe has
+   already inferred both types before it calls the proposal; passing that
+   evidence would need a typed variant of `proposal_sound` in
+   `template_shortcut_driver` (a change of an internal statement, not of a
+   root). Measured timings of 8.8 are a lower bound until then.
+4. **Operations without lemmas.** `div`, `mod` need PCUIC equations
+   (`PCUICNatDivision`) before they can be registered.
+5. **Fuel in extraction.** The budget is a `nat` in Rocq; its extracted
+   representation and the replay table of 8.7 (keyed separately from the
+   reference) are step 2 matters.
