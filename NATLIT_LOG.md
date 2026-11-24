@@ -3451,3 +3451,67 @@ progress and requested output/replay, universe counts13/65/128 and the genuine
 (`List.init` qualification and inspecting a hidden functor hash) were repaired
 before this successful complete run. No source typing/completeness assumption
 was added. Validation and original-body receipts are archived beside the report.
+
+## Share original WHNF work in tree arithmetic (2026-11-24)
+
+After exact context-prefix and cast-view sharing, the remaining rotation and
+link2 profiles spent almost no time validating contexts. Actual reference
+reduction still dominated: roughly40–49million local steps in90seconds.
+Capturing the stopped inner requests found small original
+`Lean.Omega.tidyConstraint` computations, including normalization of
+`[0,0,-3,-3,4]` and `[-8,1,1,0]`. Their standalone original computations finish,
+but repeated head evaluation across the generated proof is costly. Caching
+pure telescope/carrier discovery did not fix either body.
+
+A new source sharing hook requires its supplied partial value to equal the
+original computational fixed point for the exact request body. Its equality
+lemma depends only on the three existing primitive carrier types. Native
+extraction reuses successful original WHNF observations within one root force
+of that fixed body. Context fields and raw-term identity determine keys; the
+body fixes all global/universe/proposal inputs. Inference, sort, neutral and
+conversion responses are not cached, nor are WHNF failures or exceptions.
+The local table is allocated only when nested head requests occur, has a 32,768
+entry cap, and is discarded on return/exception. Eviction continues original
+execution rather than bounding search. No Rocq typing/conversion/reduction rule,
+mathematical axiom, termination assumption, fuel or proof reduction was added.
+This is a trusted native reference-result realization, like the existing exact
+syntax/context sharing; the native implementation is covered by differential
+and negative tests, not claimed extracted machine-code verification.
+
+A same-executable repeated comparison using the same interpreter and original
+inputs accepted link2 in14.060777s and the rotation in67.969027s with reuse;
+with reuse disabled both exceeded120s. Final normal-library original-body
+checks accepted `link2._proof_40@0` in16.058338s and
+`balanced_doubleL._proof_1_1@0` in76.956749s, versus the previous180/600second
+bounds. The even-add control remained24.588669s. These body checks preserve
+original terms and canonical dependency views but do not replay their proofs.
+Native diagnostics use4GiB address-space/3GiB RSS bounds, an8GiB host reserve,
+no cores and bounded CPU/wall time. Existing full collector/watchdog unchanged.
+Evidence: `/home/rocq4lean/cslib-tree-followup-20261124`.
+
+Complete ordinary checks of the unchanged original grouped exports returned
+ACCEPT without skipped proofs or compatibility: operations138.131s/110.4MiB
+peak RSS; balancing946.29s/169.7MiB. Their declaration telemetry also records
+`link2._proof_40@0`17.414775s and the rotation85.546239s in original checked
+prefixes, rather than merely imported views. A final hash refinement makes
+semantically equal binder-name representations hash consistently; all names,
+relevance, type and body fields remain equality checks. The balancing sampling
+supervisor was interrupted by a tool-server restart, so an independent
+identity-checked RSS/host/time guard was reattached; hard AS/CPU limits persisted.
+Completion was recovered from native progress, exact ACCEPT stdout and the
+`/usr/bin/time` exit/resource receipt. No memory stop occurred.
+
+The same server restart interrupted the make parent after the main suite had
+passed through complete worker-equation checks, with no FAIL reported. Native
+reference/GC/capacity/collision/context/scope tests passed. The remaining full
+measure-worker validator and every post-suite script were rerun successfully:
+429 exact streaming comparisons,71 incremental Lean/119 incremental Rocq raw
+replays,182 verdict-only cases,13/65/128 universe parameters and genuine13/14
+mutual telescope. The initial interrupted make is not reported as exit0.
+Existing32 string/UTF-8/interface-forgery/byte-block tests and new whole/incremental
+Omega constraints, raw replay and false-result rejection passed. Normal original
+polynomial, embedding and Complex.exp_zero controls also accepted. The existing
+collector was untouched; these exported groups do not establish full CSLib
+acceptance. Follow-up results are in the published timeout inventory directory
+as `whnf-followup.json`; historical timeout ledgers remain unchanged. The manifest additionally tracks
+the updated README and new follow-up receipt.

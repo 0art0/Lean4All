@@ -21,9 +21,11 @@
     "assumptions-summary.json": "ff9bfd803e75ab1f80b08fb72fd4457552f9ddca72a5d4317ee82c6c32948721",
     "classification.json": "21c32517fcf5934de39752cb23738b445a17b6e5b73fb3e51151e2ef0a4f1f50",
     "assumed-timeouts.jsonl": "e00f58421e4789f5302d022cd3c21b07213b963d3b56cb7ee89e6d54bd3f96d7",
-    "README.md": "ea3d3bfe1978b9475aa5970788208cbd61e1c0d046bca42237a177ae4954dc7f",
+    "README.md": "88ba6fa84fbce2997eb5191ff3f7c2e11b3260964548cf4c105c8d9ad6b5dc09",
     "result.json": "908bec90e57bb6d05c75fa720ba28b82306211581c36a11c547c2a2ab109c8ea",
-    "successful-alternative-specializations.json": "96f413b15306dc4df250fcc63eba79660cafafb05c2916e80acebf03d4e056c3"
+    "successful-alternative-specializations.json": "96f413b15306dc4df250fcc63eba79660cafafb05c2916e80acebf03d4e056c3",
+    "whnf-followup.json": "864a399108df23b6fd4ac158020e68d7bccc6b362a895b102e967474754af2ba"
   },
-  "exporter_generator_validation": "generated driver typechecked with pinned matched nightly/exporter; no export/proof verdict claimed"
+  "exporter_generator_validation": "generated driver typechecked with pinned matched nightly/exporter; no export/proof verdict claimed",
+  "followup_note": "Original historical timeout/profile records unchanged. README checksum refreshed and separate 2026-11-24 original-export replay receipt added."
 }

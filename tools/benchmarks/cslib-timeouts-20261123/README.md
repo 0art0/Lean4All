@@ -62,5 +62,13 @@ The 2026-11-23 context-prefix/structural-view follow-up in `NATLIT_LOG.md`
 records original even/odd helper bodies at23.7s/11.8s and the large
 `balance!_eq_balanceₘ` body at25.3s. Those are imported-dependency body benchmarks,
 not a new successful full-CSLib replay. Two balanceL controls did not improve;
-rotation and link helpers remain unresolved. The archived inventory and its
-manifest remain historical and unchanged.
+rotation and link helpers remain unresolved. The archived timeout records remain historical; later follow-ups do not revise
+those records.
+
+The 2026-11-24 WHNF-sharing follow-up is recorded separately in
+[`whnf-followup.json`](whnf-followup.json). Original operations and balancing
+groups, including their dependency proofs, now return ACCEPT. It lists exactly
+which prior timeout specializations were checked, without changing historical
+ledgers or claiming a full-CSLib result. The optimization shares only original
+successful head observations inside a fixed execution body; it does not cache
+inferred types or conversion answers.
