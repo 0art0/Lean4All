@@ -390,19 +390,27 @@ Definition arithmetic_checked_proposal declarations universes valid_sort valid_i
  else arithmetic_all_proposal declarations universes valid_sort valid_instance q.
 
 (** The native weak head evaluator is tried last, on comparisons at an
-    inductive type whose sides match its trigger, once every earlier
-    proposal has declined. *)
+    inductive type whose sides match its trigger.  On such a request it is
+    tried first, since it declines quickly; the earlier proposals are then
+    tried only on the requests they were already selected for. *)
 Definition arithmetic_oracle_fuel : nat := Nat.pow 2 20.
 Definition arithmetic_oracle_request (q : template_split_request) : bool :=
  match q with
  | split_compare _ (Ast.tInd _ []) _ _ _ _ lhs rhs => oracle_trigger lhs rhs
  | _ => false end.
+Definition arithmetic_oracle_fallback declarations (q : template_split_request) : bool :=
+ arithmetic_checked_selected declarations q ||
+ match q with
+ | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_all_terms_selected declarations lhs rhs
+ | _ => false end.
 Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance q :=
  if arithmetic_oracle_request q then
- p_bind (arithmetic_checked_proposal declarations universes valid_sort valid_instance q) (fun result =>
+ p_bind (oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
+    declarations universes valid_sort valid_instance arithmetic_oracle_fuel q) (fun result =>
   match result with Some _ => p_ret result | None =>
-   oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
-    declarations universes valid_sort valid_instance arithmetic_oracle_fuel q end)
+   if arithmetic_oracle_fallback declarations q
+   then arithmetic_checked_proposal declarations universes valid_sort valid_instance q
+   else p_ret None end)
  else arithmetic_checked_proposal declarations universes valid_sort valid_instance q.
 Definition arithmetic_oracle_selected declarations q :=
  arithmetic_checked_selected declarations q || arithmetic_oracle_request q.
@@ -1686,37 +1694,38 @@ Proof.
  destruct arithmetic_oracle_request;[|now eapply arithmetic_checked_proposal_sound].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [run rest]].
  - apply arithmetic_validation_return_inv in rest;injection rest as <-.
-   now eapply arithmetic_checked_proposal_sound.
- - eapply (oracle_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+   eapply (oracle_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances _
      (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances)).
-   exact rest.
+   exact run.
+ - destruct arithmetic_oracle_fallback.
+   + now eapply arithmetic_checked_proposal_sound.
+   + apply arithmetic_validation_return_inv in rest;discriminate rest.
 Qed.
 Lemma arithmetic_oracle_proposal_total :
  proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance).
 Proof.
  intro q;unfold arithmetic_oracle_proposal.
  destruct arithmetic_oracle_request;[|now apply arithmetic_checked_proposal_total].
- pose proof (arithmetic_checked_proposal_total q) as first.
- assert (run_first : arithmetic_checked_proposal declarations (template_universes Σ)
-   valid_sort valid_instance q ↦ value _ first)
-   by (split;[exact first|intros other;apply unique_value]).
- assert (runs : exists result, p_bind (arithmetic_checked_proposal declarations (template_universes Σ)
-   valid_sort valid_instance q) (fun result => match result with Some _ => p_ret result | None =>
-   oracle_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
-    declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel q end) ↦ result).
- { destruct (value _ first) as [answer|] eqn:first_value.
+ pose proof (oracle_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
+   valid_sort valid_instance sorts instances _
+   (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances)
+   (fun raw => let (result, both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
+     declarations translated valid_sort valid_instance sorts instances raw in
+     ex_intro _ result (proj1 both)) arithmetic_oracle_fuel q) as first.
+ pose proof (arithmetic_checked_proposal_total q) as second.
+ match goal with |- context [p_bind ?p ?k] =>
+  assert (runs : exists result, p_bind p k ↦ result) end.
+ { match goal with |- exists result, p_bind ?p ?k ↦ result =>
+    assert (run_first : p ↦ value _ first) by (split;[exact first|intros other;apply unique_value]) end.
+   destruct (value _ first) as [answer|] eqn:first_value.
    - exists (Some answer). eapply hasdef_bind;[exact run_first|]. apply hasdef_ret.
-   - pose proof (oracle_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances _
-       (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
-         valid_sort valid_instance sorts instances)
-       (fun raw => let (result, both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
-         declarations translated valid_sort valid_instance sorts instances raw in
-         ex_intro _ result (proj1 both)) arithmetic_oracle_fuel q) as second.
-     exists (value _ second). eapply hasdef_bind;[exact run_first|].
-     split;[exact second|intros other;apply unique_value]. }
+   - destruct arithmetic_oracle_fallback.
+     + exists (value _ second). eapply hasdef_bind;[exact run_first|].
+       split;[exact second|intros other;apply unique_value].
+     + exists None. eapply hasdef_bind;[exact run_first|]. apply hasdef_ret. }
  destruct runs as [result [defined observed]];exact defined.
 Qed.
 Definition arithmetic_worker_certified_backend :
@@ -2193,24 +2202,20 @@ Proof.
  destruct arithmetic_oracle_request;[|now apply arithmetic_checked_proposal_reference].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest;injection rest as <-.
-   now apply arithmetic_checked_proposal_reference.
- - destruct q as [request|context A s context' B r lhs rhs|context context' lhs rhs];
-    try (cbn [oracle_proposal] in rest; apply arithmetic_validation_return_inv in rest; discriminate rest).
+   destruct q as [request|context A s context' B r lhs rhs|context context' lhs rhs];
+    try (cbn [oracle_proposal] in first; apply arithmetic_validation_return_inv in first; discriminate first).
    destruct (oracle_proposal_inv wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances _
        (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
-         valid_sort valid_instance sorts instances) _ _ _ _ _ _ _ _ _ _ rest)
-     as [Γ [ind [left [right [a [b [[[local [typed_left [typed_right [converted_left converted_right]]]]]
-        [-> [-> [-> [-> [-> [-> [left_sort [right_sort ->]]]]]]]]]]]]]]].
-   pose proof (conv_typing wfΣ _ _ _ _ converted_left).2 as typed_native.
-   destruct (literal_typed_metadata Σ Γ (tNat ind a) (tInd ind [] []) typed_native)
-     as [md [[view found] member]].
-   destruct ind as [key index]; cbn in member; subst index.
-   pose proof (literal_rule_type_typing Γ key md view local found) as sorted.
+         valid_sort valid_instance sorts instances) _ _ _ _ _ _ _ _ _ _ first)
+     as [[Γ [T [left [right [verdict [[[local [typed_left [typed_right sorted]]]]
+        [execution [-> [-> [-> [-> ->]]]]]]]]]]] [-> [-> [left_sort right_sort]]]].
    cbn [arithmetic_reference_response].
    eapply arithmetic_reference_of_split; [exact typed_left|exact typed_right|exact sorted|].
-   exact (oracle_literal_comparison wfΣ hInj hHeads hNorm hComparison declarations translated
-     Γ (mkInd key 0) left right a b local typed_left typed_right converted_left converted_right).
+   exact execution.
+ - destruct arithmetic_oracle_fallback.
+   + now apply arithmetic_checked_proposal_reference.
+   + apply arithmetic_validation_return_inv in rest;discriminate rest.
 Qed.
 
 Lemma arithmetic_probe_reference Γ t u answer :

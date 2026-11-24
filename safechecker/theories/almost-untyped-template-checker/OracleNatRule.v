@@ -39,6 +39,7 @@ From Equations.Prop Require Import DepElim.
 Import TemplateDeltaFreeSource.
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfSoundness.
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfEvaluator OracleNatSpine.
+From MetaRocq.PCUIC Require PCUICGlobalEnv PCUICNatLiteralView.
 From MetaRocq.PCUIC Require Import PCUICNatLiteralShape PCUICNatLiteralSyntax PCUICNatLiteralTyping PCUICNatArithmetic PCUICNatBoolean.
 From MetaRocq.Common Require NatLit NatRegistration.
 
@@ -96,10 +97,30 @@ Proof.
 Qed.
 
 Section Rule.
-Context (ops : kername -> option op_kind) (ind boolean : inductive).
+Context (ops : kername -> option op_kind) (ind boolean : inductive) (depth : nat).
 
-Definition eval_literal (eval : Ast.Env.context -> Ast.term -> option Ast.term) Γ a : option NatLit.natlit :=
- match eval Γ a with Some w => read_literal ind w | None => None end.
+(** A literal is read through successors: when the answer is the successor
+    of a term that is not a literal, the argument is evaluated in turn.
+    [depth] bounds the number of successors crossed. *)
+Fixpoint eval_literal (depth : nat) (eval : Ast.Env.context -> Ast.term -> option Ast.term) Γ a
+  : option NatLit.natlit :=
+ match depth with
+ | 0 => None
+ | S depth =>
+   match eval Γ a with
+   | Some w =>
+     match read_literal ind w with
+     | Some v => Some v
+     | None =>
+       match w with
+       | Ast.tApp (Ast.tConstruct i 1 []) [x] =>
+         if eqb i ind then option_map NatLit.succ (eval_literal depth eval Γ x) else None
+       | _ => None
+       end
+     end
+   | None => None
+   end
+ end.
 
 Definition nat_rule (eval : Ast.Env.context -> Ast.term -> option Ast.term) (Γ : Ast.Env.context)
   (w : Ast.term) : rule_answer :=
@@ -107,9 +128,9 @@ Definition nat_rule (eval : Ast.Env.context -> Ast.term -> option Ast.term) (Γ 
  | Some (kn, a, b) =>
    match ops kn with
    | Some kind =>
-     match eval_literal eval Γ a with
+     match eval_literal depth eval Γ a with
      | Some va =>
-       match eval_literal eval Γ b with
+       match eval_literal depth eval Γ b with
        | Some vb =>
          match kind with
          | op_nat f =>
@@ -171,11 +192,92 @@ Proof.
    wfΣ hInj hHeads hNorm hComparison same left right (PCUICConversionChain.chain_nil _ _ _)).
 Qed.
 
-Lemma eval_literal_sound eval : eval_sound (Σ := Σ) eval -> forall Γ a0 v,
- Σ ⨾ Γ ⊢ a0 : nat -> eval_literal (mkInd key 0) eval (trans_local Γ) (trans a0) = Some v ->
+Lemma bare_next_untyped Γ : forall h T, Σ ⨾ Γ ⊢ h : T ->
+ trans h = Ast.tConstruct (mkInd key 0) 1 [] -> False.
+Proof.
+ induction h; intros T typed e; trans_shape e.
+ all: lazymatch type of typed with
+ | typing _ _ (tUp _ _ _) _ =>
+   destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _]; exact (IHh _ inner e)
+ | typing _ _ (tUpA _ _ _) _ =>
+   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & _);
+   exact (IHh2 _ hg e)
+ | _ => idtac
+ end.
+ destruct args as [|a0 args]; [|destruct args; cbn in e; discriminate e].
+ cbn in e. injection e as -> -> ->.
+ destruct (PCUICAlphaAdmissible.inversion_tConstruct typed) as (md' & body' & ctor' & local & declared & instance & inst).
+ pose proof (literal_rule_declared_next _ _ view found) as declared0.
+ pose proof (dg := declared). pose proof (dg0 := declared0).
+ unshelve eapply declared_constructor_to_gen in dg; tea.
+ unshelve eapply declared_constructor_to_gen in dg0; tea.
+ destruct (PCUICGlobalEnv.declared_constructor_inj dg dg0) as [? [? ?]]. subst md' body' ctor'.
+ clear dg dg0.
+ pose proof view.(literal_rule_header _ _) as header.
+ destruct header as [_ [_ [params _]]].
+ pose proof view.(literal_rule_next_view _ _) as field.
+ destruct field as [d args no_body _ _].
+ unfold cstr_telescope in inst. rewrite params, args in inst.
+ destruct d as [na bo A sd]. cbn in no_body. subst bo. cbn in inst.
+ inversion inst.
+Qed.
+
+Lemma successor_source Γ : forall t x, Σ ⨾ Γ ⊢ t : nat ->
+ trans t = Ast.tApp (Ast.tConstruct (mkInd key 0) 1 []) [x] ->
+ ∥ ∑ x0, (Σ ⨾ Γ ⊢ x0 : nat) × (trans x0 = x) ∥.
+Proof.
+ intros t x typed e. pose proof (local := typing_wf_local typed).
+ destruct (PCUICAnnotatedTypingUnique.typing_head_chain typed) as [H [head ch]].
+ destruct t; trans_shape e.
+ all: lazymatch type of typed with
+ | typing _ _ (tUp _ _ _) _ =>
+   exfalso; destruct (PCUICConversionBoundary.inversion_tUp typed) as [_ [ws _]];
+   inversion head; subst;
+   exact (TemplateConversionSimulation.chain_sort_inductive_absurd wfΣ hInj hNorm local ws ch)
+ | typing _ _ (tUpA _ _ _) _ =>
+   exfalso; destruct (ComputationalSoundness.inversion_tUpA_parts typed)
+     as (na1 & sA1 & sB1 & A1 & B1 & s1 & sT & sU & eP & hg & hP & hc & ws' & ls & hU);
+   inversion head; subst; cbn in ch, hU;
+   exact (PCUICChainCollapse.chain_prod_ind_absurd wfΣ hNorm hInj hU ch)
+ | typing _ _ (tApp _ _ _ _ _ _ _) _ =>
+   exfalso;
+   destruct (mkApps_last_inv _ _ (Ast.tConstruct (mkInd key 0) 1 []) [x] (trans_not_empty_app _) eq_refl e) as [l' [el ef]];
+   destruct l' as [|y l']; [|destruct l'; discriminate el];
+   destruct (PCUICAlphaAdmissible.inversion_tApp typed) as [hj [hB [hf ha]]];
+   exact (bare_next_untyped Γ _ _ hf ef)
+ | _ => idtac
+ end.
+ destruct args as [|a0 args]; [discriminate e|]. cbn in e.
+   injection e as ei ek eu ex eargs. destruct args; [|discriminate eargs]. clear eargs. subst.
+   destruct (PCUICAlphaAdmissible.inversion_tConstruct typed) as (md' & body' & ctor' & _ & declared & instance & inst).
+   pose proof (literal_rule_declared_next _ _ view found) as declared0.
+   pose proof (dg := declared). pose proof (dg0 := declared0).
+   unshelve eapply declared_constructor_to_gen in dg; tea.
+   unshelve eapply declared_constructor_to_gen in dg0; tea.
+   destruct (PCUICGlobalEnv.declared_constructor_inj dg dg0) as [? [? ?]]. subst md' body' ctor'.
+   clear dg dg0.
+   pose proof view.(literal_rule_header _ _) as header.
+   destruct header as [_ [_ [params _]]].
+   pose proof view.(literal_rule_next_view _ _) as field.
+   destruct field as [d args no_body indices self].
+   destruct d as [na bo A sd]; cbn in no_body, self, args; subst bo.
+   pose proof (PCUICConversionBoundary.conv_boundary_cstr_telescope (wfΣ := wfΣ) local declared instance) as fields.
+   unfold cstr_telescope in fields, inst. rewrite params, args in fields, inst.
+   change (wf_local Σ (Γ ,, vass na sd@[[]] A@[[]])) in fields.
+   destruct (All_local_env_tip fields).2 as [_ [s [sorted _]]].
+   change (ctx_inst (typing Σ) Γ [a0] [vass na sd@[[]] A@[[]]]) in inst.
+   inversion inst; subst. constructor. exists a0. split; [|reflexivity].
+   exact (PCUICNatLiteralView.literal_self_argument_back Γ key _
+     (literal_self_instance key A self []) _ a0 sorted ltac:(eassumption)).
+Qed.
+
+Lemma eval_literal_sound eval : eval_sound (Σ := Σ) eval -> forall depth Γ a0 v,
+ Σ ⨾ Γ ⊢ a0 : nat -> eval_literal (mkInd key 0) depth eval (trans_local Γ) (trans a0) = Some v ->
  ∥ Σ ⨾ Γ ⊢ a0 ≡ lit v : nat ∥.
 Proof.
- intros sound Γ a0 v typed evaluated. unfold eval_literal in evaluated.
+ intros sound depth. induction depth as [|depth ih]; intros Γ a0 v typed evaluated; [discriminate evaluated|].
+ cbn [eval_literal] in evaluated.
  destruct (eval (trans_local Γ) (trans a0)) as [w|] eqn:answer; [|discriminate].
  pose proof (local := typing_wf_local typed).
  pose proof (sorted := literal_rule_type_typing Γ key md view local found).
@@ -183,26 +285,43 @@ Proof.
    as [[t0 [e conversion]]].
  pose proof (typed0 := (conv_typing wfΣ _ _ _ _ conversion).2).
  pose proof (closed := typing_closed_context (wfΣ := wfΣ) typed).
- pose proof (canonical := literal_rule_conversion wfΣ Γ key md view v local found).
- destruct (conv_typing wfΣ _ _ _ _ canonical) as [typed_lit typed_view].
- destruct (read_literal_inv _ _ _ evaluated) as [shape|shape].
- - destruct (coherent Γ t0 (lit v) nat ltac:(rewrite e; exact shape) typed0 typed_lit) as [same].
-   constructor. exact (conv_Trans _ _ _ _ _ _ _ closed conversion same).
- - destruct (coherent Γ t0 (nat_literal_view (mkInd key 0) v) nat
-     ltac:(rewrite e, trans_nat_literal_view; exact shape) typed0 typed_view) as [same].
+ destruct (read_literal (mkInd key 0) w) as [v'|] eqn:read.
+ - injection evaluated as ->.
+   pose proof (canonical := literal_rule_conversion wfΣ Γ key md view v local found).
+   destruct (conv_typing wfΣ _ _ _ _ canonical) as [typed_lit typed_view].
+   destruct (read_literal_inv _ _ _ read) as [shape|shape].
+   + destruct (coherent Γ t0 (lit v) nat ltac:(rewrite e; exact shape) typed0 typed_lit) as [same].
+     constructor. exact (conv_Trans _ _ _ _ _ _ _ closed conversion same).
+   + destruct (coherent Γ t0 (nat_literal_view (mkInd key 0) v) nat
+       ltac:(rewrite e, trans_nat_literal_view; exact shape) typed0 typed_view) as [same].
+     constructor. refine (conv_Trans _ _ _ _ _ _ _ closed conversion _).
+     refine (conv_Trans _ _ _ _ _ _ _ closed same _). apply conv_Sym. exact canonical.
+ - repeat match type of evaluated with context [match ?x with _ => _ end] =>
+     destruct x eqn:?; try discriminate evaluated end.
+   match goal with h : eqb ?i _ = true |- _ => apply (@eqb_eq inductive _ i) in h; subst i end.
+   destruct (successor_source Γ t0 _ typed0 e) as [[x0 [typedx ex]]]. subst.
+   match type of evaluated with option_map _ ?r = _ => destruct r as [p|] eqn:inner; [|discriminate evaluated] end.
+   cbn in evaluated. injection evaluated as <-.
+   destruct (ih Γ x0 p typedx inner) as [cx].
+   pose proof (next := arithmetic_successor_congruence wfΣ view found Γ _ _ cx).
+   pose proof (typed_next := (conv_typing wfΣ _ _ _ _ next).1).
+   destruct (coherent Γ t0 (literal_nat_next key x0) nat ltac:(rewrite e; reflexivity) typed0 typed_next) as [same].
+   pose proof (canonical := literal_rule_conversion wfΣ Γ key md view (NatLit.succ p) local found).
+   unfold nat_literal_view in canonical. rewrite NatLit.pred_view_succ in canonical.
    constructor. refine (conv_Trans _ _ _ _ _ _ _ closed conversion _).
-   refine (conv_Trans _ _ _ _ _ _ _ closed same _). apply conv_Sym. exact canonical.
+   refine (conv_Trans _ _ _ _ _ _ _ closed same _).
+   refine (conv_Trans _ _ _ _ _ _ _ closed next _). apply conv_Sym. exact canonical.
 Qed.
 
-Theorem nat_rule_sound ops : ops_registered ops ->
- rule_sound (Σ := Σ) (nat_rule ops (mkInd key 0) (mkInd boolean 0)).
+Theorem nat_rule_sound ops depth : ops_registered ops ->
+ rule_sound (Σ := Σ) (nat_rule ops (mkInd key 0) (mkInd boolean 0) depth).
 Proof.
  intros registered eval sound Γ t w relevant e. unfold nat_rule.
  destruct (rule_args w) as [[[kn a] b]|] eqn:args; [|exact I].
  apply rule_args_inv in args.
  destruct (ops kn) as [kind|] eqn:op; [|exact I].
- destruct (eval_literal _ eval (trans_local Γ) a) as [va|] eqn:left; [|exact I].
- destruct (eval_literal _ eval (trans_local Γ) b) as [vb|] eqn:right; [|exact I].
+ destruct (eval_literal _ depth eval (trans_local Γ) a) as [va|] eqn:left; [|exact I].
+ destruct (eval_literal _ depth eval (trans_local Γ) b) as [vb|] eqn:right; [|exact I].
  destruct (registered kn kind op) as [evidence].
  destruct relevant as (T & s & typed & sorted & nonprop).
  pose proof (local := typing_wf_local typed).
@@ -220,8 +339,8 @@ Proof.
  - destruct (binary_spine wfΣ hInj hNorm key key Γ (Ast.tConst kn []) eq_refl I
      (head key _ (function Γ local) eq_refl) t [a; b] T typed e) as [[[a0 [b0 [ta [ea [tb eb]]]]] ch]].
    subst a b.
-   destruct (eval_literal_sound eval sound Γ a0 va ta left) as [ca].
-   destruct (eval_literal_sound eval sound Γ b0 vb tb right) as [cb].
+   destruct (eval_literal_sound eval sound depth Γ a0 va ta left) as [ca].
+   destruct (eval_literal_sound eval sound depth Γ b0 vb tb right) as [cb].
    destruct (calls Γ local va vb r computed) as [numeric].
    pose proof (call := arithmetic_call_typing view found Γ _ a0 b0 (function Γ local) ta tb).
    pose proof (callT := PCUICChainCollapse.chain_retype wfΣ (PCUICConversionChain.chain_sym ch) call).
@@ -236,8 +355,8 @@ Proof.
  - destruct (binary_spine wfΣ hInj hNorm key boolean Γ (Ast.tConst kn []) eq_refl I
      (head boolean _ (function Γ local) eq_refl) t [a; b] T typed e) as [[[a0 [b0 [ta [ea [tb eb]]]]] ch]].
    subst a b.
-   destruct (eval_literal_sound eval sound Γ a0 va ta left) as [ca].
-   destruct (eval_literal_sound eval sound Γ b0 vb tb right) as [cb].
+   destruct (eval_literal_sound eval sound depth Γ a0 va ta left) as [ca].
+   destruct (eval_literal_sound eval sound depth Γ b0 vb tb right) as [cb].
    destruct (calls Γ local va vb r computed) as [numeric].
    pose proof (congruence := arithmetic_boolean_call_congruence wfΣ view found bview bfound Γ _ _ _ _ _ (function Γ local) ca cb).
    pose proof (call := (conv_typing wfΣ _ _ _ _ congruence).1).

@@ -3,15 +3,15 @@
     The registry runs the existing validators of the arithmetic operations
     once, on the empty context, and records which of them succeeded.  A
     recorded operation satisfies [op_registered], the hypothesis of
-    [nat_rule_sound].  Division, modulo and right shift are not registered
-    here. *)
+    [nat_rule_sound].  Division, modulo and right shift are registered
+    through the worker entry certificates. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes NatRegistration.
 From MetaRocq.Common Require NatLit.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPrimitiveFree
- PCUICNatLiteralShape PCUICNatLiteralSyntax PCUICNatLiteralTyping
+ PCUICAnnotatedCumulTyping PCUICNatLiteralShape PCUICNatLiteralSyntax PCUICNatLiteralTyping
  PCUICNatArithmetic PCUICNatMultiplication PCUICNatPower PCUICNatShiftLeft
- PCUICNatSubtraction PCUICNatBoolean PCUICWeakeningTyp PCUICClosedTyp PCUICLiftSubst.
+ PCUICNatSubtraction PCUICNatShiftRight PCUICNatBoolean PCUICWeakeningTyp PCUICClosedTyp PCUICLiftSubst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
  PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.Template Require Import AstUtils.
@@ -21,14 +21,18 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
  TemplateNatBinaryFunction TemplateNatAdditionFrameValidation
  TemplateNatMultiplicationValidation TemplateNatPowerValidation
  TemplateNatShiftLeftValidation TemplateNatSubtractionValidation
- TemplateNatBooleanValidation.
+ TemplateNatBooleanValidation TemplateNatWorkerRegistration TemplateNatWorkerCandidates
+ TemplateNatWorkerEntryRegistration TemplateNatWorkerEntryResult
+ TemplateNatModWrapperRegistration TemplateNatModWrapperResult
+ TemplateNatShiftRightValidation.
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfEvaluator OracleNatSpine OracleNatRule.
 From Partial Require Import Util Partial.
 Local Open Scope type_scope.
 
 Record oracle_flags := {
   flag_add : bool; flag_mul : bool; flag_pow : bool; flag_shl : bool;
-  flag_sub : bool; flag_beq : bool; flag_ble : bool }.
+  flag_sub : bool; flag_beq : bool; flag_ble : bool;
+  flag_div : bool; flag_mod : bool; flag_shr : bool }.
 
 Definition oracle_name (ind : inductive) (name : string) : kername :=
  (ind.(inductive_mind).1, name).
@@ -40,6 +44,10 @@ Definition oracle_pred ind := oracle_name ind "[""Nat"",""pred""]@0".
 Definition oracle_sub ind := oracle_name ind "[""Nat"",""sub""]@0".
 Definition oracle_beq ind := oracle_name ind "[""Nat"",""beq""]@0".
 Definition oracle_ble ind := oracle_name ind "[""Nat"",""ble""]@0".
+Definition oracle_div ind := oracle_name ind "[""Nat"",""div""]@0".
+Definition oracle_mod ind := oracle_name ind "[""Nat"",""mod""]@0".
+Definition oracle_modcore ind := oracle_name ind "[""Nat"",""modCore""]@0".
+Definition oracle_shr ind := oracle_name ind "[""Nat"",""shiftRight""]@0".
 
 Definition oracle_probe (p : partial (option unit)) : partial bool :=
  p_bind p (fun r => p_ret (match r with Some _ => true | None => false end)).
@@ -63,8 +71,18 @@ Definition oracle_registration declarations universes valid_sort valid_instance
    valid_sort valid_instance ind boolean natural_equal (c (oracle_beq ind)))) (fun beq =>
  p_bind (oracle_probe (arithmetic_validate_boolean declarations universes
    valid_sort valid_instance ind boolean natural_less_equal (c (oracle_ble ind)))) (fun ble =>
+ p_bind (oracle_probe (arithmetic_worker_entry_check declarations universes
+   valid_sort valid_instance ind boolean
+   (arithmetic_worker_entry_candidate_in declarations ind boolean (c (oracle_div ind)) true))) (fun div =>
+ p_bind (oracle_probe (arithmetic_mod_check declarations universes
+   valid_sort valid_instance ind boolean
+   (arithmetic_worker_entry_candidate_in declarations ind boolean (c (oracle_modcore ind)) false)
+   (c (oracle_mod ind)))) (fun md =>
+ p_bind (oracle_probe (arithmetic_validate_shift_right declarations universes
+   valid_sort valid_instance ind boolean (c (oracle_div ind)) (c (oracle_shr ind)))) (fun shr =>
  p_ret {| flag_add := add; flag_mul := mul; flag_pow := pow; flag_shl := shl;
-          flag_sub := sub; flag_beq := beq; flag_ble := ble |}))))))).
+          flag_sub := sub; flag_beq := beq; flag_ble := ble;
+          flag_div := div; flag_mod := md; flag_shr := shr |})))))))))).
 
 (** The guarded value of a numeric operation. *)
 Definition oracle_checked (op : NatLit.nat_op) (a b : NatLit.natlit) : option NatLit.natlit :=
@@ -84,6 +102,9 @@ Definition oracle_ops (ind : inductive) (flags : oracle_flags) (kn : kername) : 
  else if flags.(flag_sub) && eqb kn (oracle_sub ind) then Some (op_nat (oracle_checked NatLit.NatSub))
  else if flags.(flag_beq) && eqb kn (oracle_beq ind) then Some (op_bool (oracle_checked_bool NatLit.NatBeq))
  else if flags.(flag_ble) && eqb kn (oracle_ble ind) then Some (op_bool (oracle_checked_bool NatLit.NatBle))
+ else if flags.(flag_div) && eqb kn (oracle_div ind) then Some (op_nat (oracle_checked NatLit.NatDiv))
+ else if flags.(flag_mod) && eqb kn (oracle_mod ind) then Some (op_nat (oracle_checked NatLit.NatMod))
+ else if flags.(flag_shr) && eqb kn (oracle_shr ind) then Some (op_nat (oracle_checked NatLit.NatShiftRight))
  else None.
 
 Lemma oracle_checked_spec op a b r :
@@ -289,6 +310,89 @@ Proof.
  constructor. exact (oracle_bool_registered kn op operation f typed erased value laws).
 Qed.
 
+Lemma oracle_division_correct e
+ (certificate : arithmetic_worker_entry_certificate Σ key boolean e) :
+ e.(entry_registration).(registration_quotient) = true ->
+ forall Γ, wf_local Σ Γ -> forall a b,
+ ∥ Σ ⨾ Γ ⊢ arithmetic_call key (entry_source_function _ _ _ _ certificate) (lit a) (lit b) ≡
+     lit (NatLit.div a b) : literal_nat_type key ∥.
+Proof.
+ intros role Γ local a b.
+ pose proof (arithmetic_worker_entry_call_correct wfΣ hInj hHeads hNorm hComparison view found
+   bview bfound e certificate Γ (NatLit.to_N a) (NatLit.to_N b) local) as correct.
+ rewrite role in correct. rewrite !NatLit.of_N_to_N in correct. exact correct.
+Qed.
+
+Lemma oracle_division_registered :
+ run_of arithmetic_worker_entry_check nat bool_ind
+   (arithmetic_worker_entry_candidate_in declarations nat bool_ind (c (oracle_div nat)) true) ↦ Some tt ->
+ ∥ op_registered (Σ := Σ) (key := key) (boolean := boolean) (oracle_div nat)
+   (op_nat (oracle_checked NatLit.NatDiv)) ∥.
+Proof.
+ intro run.
+ destruct (arithmetic_worker_entry_check_sound wfΣ hInj hHeads hNorm hComparison translated
+   view found bview bfound valid_sort valid_instance sorts instances _ run) as [certificate].
+ constructor.
+ eapply (oracle_nat_registered _ NatLit.NatDiv NatLit.div _
+   (entry_function_typed _ _ _ _ certificate) (entry_function_erased _ _ _ _ certificate)); [reflexivity|].
+ exact (oracle_division_correct _ certificate eq_refl).
+Qed.
+
+Lemma oracle_closed_conversion Γ t u :
+ Σ ⨾ [] ⊢ t ≡ u : literal_nat_type key -> wf_local Σ Γ ->
+ Σ ⨾ Γ ⊢ t ≡ u : literal_nat_type key.
+Proof.
+ intros converted local.
+ destruct (conv_typing wfΣ _ _ _ _ converted) as [typed_left typed_right].
+ pose proof (subject_closed (wfΣ := wfΣ) typed_left) as closed_left.
+ pose proof (subject_closed (wfΣ := wfΣ) typed_right) as closed_right.
+ assert (extended : wf_local Σ ([] ,,, Γ)) by (rewrite app_context_nil_l; exact local).
+ pose proof (weakening_convSpec0 (wfΣ := wfΣ) (Γ := []) (Γ' := []) (Γ'' := Γ)
+    extended eq_refl converted) as weakened.
+ rewrite !app_context_nil_l in weakened. cbn [app_context] in weakened.
+ rewrite (lift_closed _ 0 t closed_left), (lift_closed _ 0 u closed_right) in weakened.
+ cbn [literal_nat_type lift0 lift] in weakened. exact weakened.
+Qed.
+
+Lemma oracle_modulo_registered :
+ run_of arithmetic_mod_check nat bool_ind
+   (arithmetic_worker_entry_candidate_in declarations nat bool_ind (c (oracle_modcore nat)) false)
+   (c (oracle_mod nat)) ↦ Some tt ->
+ ∥ op_registered (Σ := Σ) (key := key) (boolean := boolean) (oracle_mod nat)
+   (op_nat (oracle_checked NatLit.NatMod)) ∥.
+Proof.
+ intro run.
+ destruct (arithmetic_mod_check_sound wfΣ hInj hHeads hNorm hComparison translated
+   view found bview bfound valid_sort valid_instance sorts instances _ _ run) as [certificate].
+ constructor.
+ eapply (oracle_nat_registered _ NatLit.NatMod NatLit.modulo _
+   (mod_function_typed _ _ _ _ _ certificate) (mod_function_erased _ _ _ _ _ certificate)); [reflexivity|].
+ intros Γ local a b.
+ pose proof (arithmetic_mod_call_correct wfΣ hInj hHeads hNorm hComparison view found bview bfound
+   _ _ certificate (NatLit.to_N a) (NatLit.to_N b) eq_refl) as correct.
+ rewrite !NatLit.of_N_to_N in correct. destruct correct as [correct]. constructor.
+ exact (oracle_closed_conversion Γ _ _ correct local).
+Qed.
+
+Lemma oracle_shift_right_registered :
+ run_of arithmetic_validate_shift_right nat bool_ind (c (oracle_div nat)) (c (oracle_shr nat)) ↦ Some tt ->
+ ∥ op_registered (Σ := Σ) (key := key) (boolean := boolean) (oracle_shr nat)
+   (op_nat (oracle_checked NatLit.NatShiftRight)) ∥.
+Proof.
+ intro run.
+ destruct (arithmetic_shift_right_validation_sound wfΣ hInj hHeads hNorm hComparison translated
+   view found bview bfound valid_sort valid_instance sorts instances _ _ run)
+   as [[certificate [f [[typed erased] laws]]]].
+ constructor.
+ eapply (oracle_nat_registered _ NatLit.NatShiftRight NatLit.shiftr f typed erased); [reflexivity|].
+ intros Γ local a b.
+ exact (arithmetic_shift_right_conversion wfΣ view found Γ _ f local
+   (arithmetic_closed_function wfΣ Γ _ (entry_function_typed _ _ _ _ certificate) local)
+   (oracle_division_correct _ certificate eq_refl Γ local)
+   (arithmetic_open_shift_right_instances wfΣ view found _ f
+     (entry_function_typed _ _ _ _ certificate) typed laws Γ local) a b).
+Qed.
+
 Theorem oracle_registration_sound flags :
  run_of oracle_registration nat bool_ind ↦ flags ->
  ops_registered (Σ := Σ) (key := key) (boolean := boolean) (oracle_ops nat flags).
@@ -300,7 +404,7 @@ Proof.
    apply arithmetic_validation_bind_inv in run; destruct run as [b [first run]]
  end.
  apply arithmetic_validation_return_inv in run. subst flags.
- intros kn kind. unfold oracle_ops. cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble].
+ intros kn kind. unfold oracle_ops. cbn [flag_add flag_mul flag_pow flag_shl flag_sub flag_beq flag_ble flag_div flag_mod flag_shr].
  repeat match goal with
  | |- (if ?flag && eqb kn ?name then _ else _) = _ -> _ =>
    let h := fresh "h" in
@@ -317,6 +421,9 @@ Proof.
      (oracle_probe_true _ first4)).
  - exact (oracle_boolean_registered natural_less_equal NatLit.NatBle _ (fun _ _ => eq_refl)
      (oracle_probe_true _ first5)).
+ - exact (oracle_division_registered (oracle_probe_true _ first6)).
+ - exact (oracle_modulo_registered (oracle_probe_true _ first7)).
+ - exact (oracle_shift_right_registered (oracle_probe_true _ first8)).
 Qed.
 
 Theorem oracle_registration_total :
@@ -343,11 +450,22 @@ Proof.
  destruct (oracle_probe_total _ (arithmetic_boolean_validation_total wfΣ hInj hHeads hNorm
    hComparison translated view found bview bfound valid_sort valid_instance sorts instances
    natural_less_equal (c (oracle_ble nat)))) as [b7 r7].
+ destruct (oracle_probe_total _ (arithmetic_worker_entry_check_total wfΣ hInj hHeads hNorm
+   hComparison translated view found bview bfound valid_sort valid_instance sorts instances
+   (arithmetic_worker_entry_candidate_in declarations nat bool_ind (c (oracle_div nat)) true))) as [b8 r8].
+ destruct (oracle_probe_total _ (arithmetic_mod_check_total wfΣ hInj hHeads hNorm
+   hComparison translated view found bview bfound valid_sort valid_instance sorts instances
+   (arithmetic_worker_entry_candidate_in declarations nat bool_ind (c (oracle_modcore nat)) false)
+   (c (oracle_mod nat)))) as [b9 r9].
+ destruct (oracle_probe_total _ (arithmetic_shift_right_validation_total wfΣ hInj hHeads hNorm
+   hComparison translated view found bview bfound valid_sort valid_instance sorts instances
+   (c (oracle_div nat)) (c (oracle_shr nat)))) as [b10 r10].
  eexists.
  eapply hasdef_bind; [exact r1|]. eapply hasdef_bind; [exact r2|].
  eapply hasdef_bind; [exact r3|]. eapply hasdef_bind; [exact r4|].
  eapply hasdef_bind; [exact r5|]. eapply hasdef_bind; [exact r6|].
- eapply hasdef_bind; [exact r7|]. apply hasdef_ret.
+ eapply hasdef_bind; [exact r7|]. eapply hasdef_bind; [exact r8|].
+ eapply hasdef_bind; [exact r9|]. eapply hasdef_bind; [exact r10|]. apply hasdef_ret.
 Qed.
 
 End Correctness.
