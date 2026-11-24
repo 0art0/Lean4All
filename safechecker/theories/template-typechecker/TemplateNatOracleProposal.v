@@ -55,15 +55,25 @@ Definition oracle_eval declarations universes ind flags fuel :=
  evaluator declarations universes (oracle_keep ind flags)
    (nat_rule (oracle_ops ind flags) ind (oracle_boolean ind)) fuel.
 
+(** Hooks for extraction, identities here: the registration is replayed for
+    the same environment, and the evaluator calls of one comparison are
+    made under the announcement of the rule in force
+    (pipeline/oracle_memo.ml). *)
+Definition oracle_registration_share (declarations : Ast.Env.global_declarations)
+  (universes : template_universe_comparison) (ind boolean : inductive)
+  (registration : partial oracle_flags) : partial oracle_flags := registration.
+Definition oracle_rule_scope {X} (ind : inductive) (flags : oracle_flags) (run : unit -> X) : X := run tt.
+
 Definition oracle_compare declarations universes ind flags fuel context lhs rhs
   : option (option bool) :=
+ oracle_rule_scope ind flags (fun _ =>
  let eval := oracle_eval declarations universes ind flags fuel in
  match eval_literal ind eval context lhs with
  | Some a =>
    match eval_literal ind eval context rhs with
    | Some b => Some (Some (NatLit.eqb a b))
    | None => None end
- | None => None end.
+ | None => None end).
 
 Definition oracle_proposal (validate : Ast.Env.context -> partial (option unit))
   declarations universes valid_sort valid_instance (fuel : nat)
@@ -83,8 +93,9 @@ Definition oracle_proposal (validate : Ast.Env.context -> partial (option unit))
             ind context lhs) (fun _ =>
          direct_bind (arithmetic_numeral_term_check declarations universes valid_sort valid_instance
             ind context rhs) (fun _ =>
-         p_bind (oracle_registration declarations universes valid_sort valid_instance
-            ind (oracle_boolean ind)) (fun flags =>
+         p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
+           (oracle_registration declarations universes valid_sort valid_instance
+            ind (oracle_boolean ind))) (fun flags =>
           p_ret (oracle_compare declarations universes ind flags fuel context lhs rhs)))))
        | _, _ => p_ret None
        end
@@ -198,7 +209,7 @@ Proof.
  apply arithmetic_validation_bind_inv in observed.
  destruct observed as [flags [registered observed]].
  apply arithmetic_validation_return_inv in observed.
- unfold oracle_compare in observed.
+ unfold oracle_registration_share in registered. unfold oracle_compare, oracle_rule_scope in observed.
  destruct (eval_literal ind _ context lhs) as [a|] eqn:left_literal; [|discriminate observed].
  destruct (eval_literal ind _ context rhs) as [b|] eqn:right_literal; [|discriminate observed].
  injection observed as <-.
@@ -280,7 +291,7 @@ Proof.
      bview bfound valid_sort valid_instance sorts instances) as [flags run_flags].
    eexists. eapply direct_bind_some; [exact run_context|].
    eapply direct_bind_some; [exact run_left|]. eapply direct_bind_some; [exact run_right|].
-   eapply hasdef_bind; [exact run_flags|]. apply hasdef_ret. }
+   unfold oracle_registration_share. eapply hasdef_bind; [exact run_flags|]. apply hasdef_ret. }
  destruct runs as [result [defined result_value]]. exact defined.
 Qed.
 

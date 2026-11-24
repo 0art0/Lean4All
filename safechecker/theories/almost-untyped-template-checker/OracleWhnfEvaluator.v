@@ -93,6 +93,12 @@ Fixpoint interpret (reply : forall q, template_response q) {X}
 Definition keep_term (keep : kername -> bool) (t : Ast.term) : bool :=
  match t with Ast.tConst kn _ => keep kn | _ => false end.
 
+(** Sharing hook of the evaluator: the identity here.  Extraction may
+    replace it by a replay of completed answers (pipeline/oracle_memo.ml). *)
+Definition eval_share (declarations : Ast.Env.global_declarations)
+  (universes : template_universe_comparison) (Γ : Ast.Env.context) (t : Ast.term)
+  (reference : unit -> option Ast.term) : option Ast.term := reference tt.
+
 Section Evaluator.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
  (keep : kername -> bool)
@@ -103,6 +109,7 @@ Fixpoint evaluator (fuel : nat) (Γ : Ast.Env.context) (t : Ast.term) : option A
  | 0 => None
  | S fuel =>
    if keep_term keep t then Some t else
+   eval_share declarations universes Γ t (fun _ =>
    match interpret (oracle_reply (evaluator fuel)) (TemplatePartial.whnf_step declarations universes Γ t) with
    | Some (Some w) =>
      match w with
@@ -115,7 +122,7 @@ Fixpoint evaluator (fuel : nat) (Γ : Ast.Env.context) (t : Ast.term) : option A
      | _ => Some w
      end
    | _ => None
-   end
+   end)
  end.
 End Evaluator.
 
@@ -162,6 +169,7 @@ Proof.
      assert (rel : typed_relevant (Σ := Σ) Γ t) by (exists A, s; repeat split; assumption).
      cbn [evaluator] in er. destruct (keep_term keep (trans t)).
      { injection er as <-. apply reaches_refl. }
+     unfold eval_share in er.
      destruct (interpret _ _) as [[w1|]|] eqn:run; try discriminate er.
      apply (interpret_run _ _ _ _ (oracle_reply_sound _ IH)) in run.
      destruct (whnf_step_oracle_sound wfΣ hInj hHeads hNorm translated _ _ _ run) as [sound _].

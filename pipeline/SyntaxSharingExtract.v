@@ -72,3 +72,19 @@ Extract Constant TemplateSyntaxSharing.syntax_share_supported => "Syntax_sharing
 From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 Extract Inlined Constant TemplateSyntaxEquality.template_physical_shortcut =>
  "(fun x y reference -> x == y || reference ())".
+
+(* Replay tables of the native weak head evaluator (oracle_memo.ml). The three
+   constants are identities in Rocq. Trusted: a key match of oracle_memo.ml
+   implies Rocq equality of declarations, universe comparison, rule, context
+   and term; the validity tests of a registration are determined by the
+   declarations and the universe comparison; the evaluator is monotone in
+   its fuel, so a replayed answer is an answer of the evaluator at some
+   fuel, which [evaluator_sound] covers at every fuel. *)
+From MetaRocq.UntypedSafeChecker Require OracleWhnfEvaluator.
+From MetaRocq.SafeChecker Require TemplateNatOracleProposal.
+Extract Constant OracleWhnfEvaluator.eval_share =>
+ "(fun declarations universes context term reference -> Oracle_memo.share declarations universes context term reference)".
+Extract Constant TemplateNatOracleProposal.oracle_registration_share =>
+ "(fun declarations universes ind boolean registration -> Oracle_memo.registration declarations universes ind boolean registration)".
+Extract Constant TemplateNatOracleProposal.oracle_rule_scope =>
+ "(fun ind flags run -> Oracle_memo.with_rule ind flags run)".
