@@ -373,6 +373,11 @@ theories/almost-untyped-template-checker/OracleWhnfQuot.v
 theories/almost-untyped-template-checker/OracleWhnfConstant.v
 theories/almost-untyped-template-checker/OracleWhnfSteps.v
 theories/almost-untyped-template-checker/OracleWhnfSoundness.v
+theories/almost-untyped-template-checker/OracleWhnfEvaluator.v
+theories/almost-untyped-template-checker/OracleNatSpine.v
+theories/almost-untyped-template-checker/OracleNatRule.v
+theories/template-typechecker/TemplateNatOracleRegistry.v
+theories/template-typechecker/TemplateNatOracleProposal.v
 theories/almost-untyped-template-checker/UntypedNeutralCompleteness.v
 theories/almost-untyped-template-checker/UntypedNeutralSoundness.v
 theories/almost-untyped-template-checker/UntypedRecordCompleteness.v
