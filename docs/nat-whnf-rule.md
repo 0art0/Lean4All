@@ -828,11 +828,151 @@ Debt recorded: the five copies duplicate about 1500 lines. Abstracting the
 invariant in the original files (their statements would gain a parameter)
 removes the copies; this was not done because it edits existing statements.
 
+Superseded "Not done" list: see section 9.8.
+
+### 9.8 The evaluator, its rule, the proposal and the wiring (2026-11-24)
+
+Proved, compiled, without `Admitted` and without new assumptions.
+
+`almost-untyped-template-checker/OracleWhnfEvaluator.v`: the fuelled
+evaluator `evaluator declarations universes keep rule fuel Γ t` and
+`evaluator_sound : rule_sound rule -> forall fuel, eval_sound (evaluator ...)`.
+
+`OracleNatSpine.v`: `binary_spine` (a typed source whose translation is a
+head applied to two arguments has typed argument sources and a type chained
+to the result type, lifts in the spine being absurd) and `binary_const` (a
+term typed at a binary function type whose translation is a constant is that
+constant).
+
+`OracleNatRule.v`: the rule. On an answer `tApp (tConst kn []) [a; b]` with
+`kn` registered, both arguments are evaluated and read back as literals
+(`tNat`, zero, and successors, crossed recursively by `eval_literal depth`);
+the registered function computes the literal answer.
+
+```
+Theorem nat_rule_sound ops depth : ops_registered ops ->
+ rule_sound (nat_rule ops (mkInd key 0) (mkInd boolean 0) depth).
+```
+
+`ops_registered ops` asks, for each registered constant, its typing at the
+binary type in every well formed context and the conversion of its call on
+two literals to the computed literal. The rule declines (`rule_none`) in
+every other case: there is no `rule_continue` fallback, the stuck application
+is the answer.
+
+`template-typechecker/TemplateNatOracleRegistry.v`: `oracle_registration`
+runs the existing validators and returns ten flags (add, mul, pow, shiftLeft,
+sub, beq, ble, div, mod, shiftRight);
+
+```
+Theorem oracle_registration_sound flags :
+ oracle_registration declarations (template_universes Σ) valid_sort valid_instance
+   (mkInd key 0) (mkInd boolean 0) ↦ flags ->
+ ops_registered (oracle_ops (mkInd key 0) flags).
+Theorem oracle_registration_total : exists flags, oracle_registration ... ↦ flags.
+```
+
+Division, modulo and right shift, announced as left out in 9.7, are
+registered: the Template layer has their conversions (worker entry
+certificates, `arithmetic_worker_entry_call_correct`,
+`arithmetic_mod_call_correct`, `arithmetic_shift_right_conversion`). The
+size guards are those of `NatLit.nat_op_checked`. Registration is a
+computation inside the proposal, not a hypothesis: no theorem gains a
+premise. Once per environment is obtained at run time by the identity hook
+`oracle_registration_share` (below).
+
+`TemplateNatOracleProposal.v`: `oracle_proposal validate declarations
+universes valid_sort valid_instance fuel`. It answers `split_compare` at the
+Nat inductive (answer `NatLit.eqb a b` on two literals) and at the Bool
+inductive (answer `Bool.eqb` on two constructors), when the trigger holds
+(one side of literal shape: a literal, a Nat or Bool constructor, a literal
+under `OfNat.ofNat`, or a registered operation applied to two arguments; the
+other side an application, constant, case, projection or let). Before
+evaluating it validates the context and obtains a typed source of each side
+with `arithmetic_numeral_term_check` (risk 9.6.3).
+
+```
+Theorem oracle_proposal_sound fuel :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ)) (proposal fuel).
+Theorem oracle_proposal_total fuel : proposal_total (proposal fuel).
+```
+
+Statement changed during the work (a lemma of this branch only):
+`oracle_proposal_inv`. Old conclusion: `exists Γ ind left right a b`, typed
+sides at `tInd ind [] []`, conversions of the sides to `tNat ind a` and
+`tNat ind b`, the request components equal to their translations, and
+`result = Some (NatLit.eqb a b)`. New conclusion: `oracle_answer_evidence
+context A lhs rhs result /\ context' = context /\ B = A /\ Sort.is_sprop s =
+false /\ Sort.is_sprop r = false`, where the evidence is a typed pair of
+sources at a type `T` of sort `type1` together with the reference graph of
+their comparison answering `result`. Reason: Boolean answers.
+
+Wiring, `TemplateNatContextStage.v` (edits to an existing file):
+`arithmetic_oracle_fuel`, `arithmetic_oracle_request`,
+`arithmetic_oracle_fallback`, `arithmetic_oracle_proposal`,
+`arithmetic_oracle_selected`, `arithmetic_oracle_terms_selected`, their
+soundness, totality and reference lemmas. Two definitions changed:
+
+- `arithmetic_worker_driver`, old: `template_shortcut_driver ...
+  (arithmetic_checked_proposal ...) (arithmetic_checked_selected declarations)
+  (arithmetic_all_terms_selected declarations)`; new: the same with
+  `arithmetic_oracle_proposal`, `arithmetic_oracle_selected`,
+  `arithmetic_oracle_terms_selected`;
+- `arithmetic_worker_certified_backend`, likewise.
+
+No theorem statement of that file changed. Order: on a request with the
+trigger that the earlier proposals (`arithmetic_checked_proposal`) were
+already selected for, they are tried first and the evaluator's proposal when
+they decline; on the other requests of the trigger only the evaluator's
+proposal is tried. Reasons, both measured. The earlier proposals cost about
+0.5 s each on the requests the wider trigger adds, whereas the evaluator's
+proposal declines there in well under a millisecond: trying them on every
+request of the trigger took `o4` from 43 s to 159 s. Conversely the
+evaluator must not go first on the requests of the earlier proposals: it
+unfolds operations it has no registration for (`Nat.modCore`, `Nat.land`),
+and two tests of `make -C pipeline test` (`modCore_million`, `land_huge`)
+then exceeded their 120 s limit.
+
+`arithmetic_oracle_fuel` is `Nat.tail_mul 1024 1024`: the extracted constant
+is evaluated when the program starts, and `Nat.pow 2 20` on unary numbers
+overflowed a default 8 MB system stack.
+
+Replay hooks (identities in Rocq, realized in `pipeline/oracle_memo.ml`
+through `pipeline/SyntaxSharingExtract.v`): `eval_share` around the
+evaluator body, `oracle_registration_share` around the registration,
+`oracle_rule_scope` around a comparison. Evaluator entries have their own
+table, keyed by environment, rule, context and term; they are never read by
+the weak head memo of the reference graph, and conversely (8.7). Trusted on
+the OCaml side: key equality as in `whnf_memo.ml`; the validity tests are
+determined by the declarations and the universe comparison; the evaluator is
+monotone in its fuel.
+
+Measurements (seconds, 300 s limit; before = bec9ff2bc):
+
+| target | before | after | scratch prototype |
+|---|---|---|---|
+| `link2._proof_40` | 7.43 | 8.20 | 7.87 |
+| `o3` | 0.48 | 0.52 | |
+| `o4` | 43.0 | 44.5 | 1.64 |
+| `balance!_eq_balanceₘ` | 19.96 | 21.54 | |
+| `Complex.sin_bound._proof_1_4` | timeout | 33.0 | 32.6 |
+
+The sine gain is reproduced. The `o4` gain is not. Diagnosis: the comparison
+that matters there is `HDiv.hDiv Nat Nat Nat _ lit (Nat.succ p) =?= lit`
+where `p` is a projection of an already unfolded body of `Nat.add` or
+`Nat.mul` (their structural recursion, a `tFix` under projections of
+`PProd`). `arithmetic_numeral_term_check` cannot infer a type for such a
+term, so the proposal has no typed source for that side and declines before
+evaluating; the reference then unfolds `Nat.div` (270 weak head requests of
+about 0.2 s). The scratch prototype had no typing step. Closing the gap
+needs a typed source for mid-reduction terms: either the inference used for
+typed sources learns fixpoints, or the proposal is given the typing of the
+request by its caller (a change of `proposal_sound`, which has no typing
+hypothesis today).
+
 Not done:
 
-- the evaluator, its fuel induction (`nat_eval_sound`), the Nat rule from the
-  `arithmetic_*_conversion` lemmas, the proposal, registration and extraction
-  (step 2);
-- div and mod: no PCUIC lemma exists for them (`pcuic/theories/PCUICNat*.v`
-  covers add, mul, pow, sub, shiftLeft, shiftRight and the Boolean tests);
-  they are left out of the first evaluator.
+- the `rule_continue` fallback of 8.1 (unfolding a registered operation when
+  its arguments are not literals);
+- replaying evaluator answers at the step level inside the reference graph;
+- the duplication debt of 9.7.

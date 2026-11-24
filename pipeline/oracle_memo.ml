@@ -23,7 +23,11 @@
    Evaluator entries live in their own table: they are never read by
    [Whnf_memo.share] and reference answers are never read here. *)
 
+(* Counters, for measurements only. A comparison is declined when the
+   evaluator does not bring both sides to literals. *)
 let requests = ref 0 and hits = ref 0 and registrations = ref 0
+let comparisons = ref 0 and declined = ref 0
+let registration_seconds = ref 0. and comparison_seconds = ref 0.
 let stats () = !requests, !hits, !registrations
 
 let last_registration : (Obj.t * Obj.t * Obj.t * Obj.t * Obj.t) option ref = ref None
@@ -35,7 +39,9 @@ let registration declarations universes ind boolean (p : 'a Partial.partial) : '
         when d == Obj.repr declarations && u == Obj.repr universes
              && i = Obj.repr ind && b = Obj.repr boolean -> Obj.obj flags
       | _ ->
+          let started = Unix.gettimeofday () in
           let flags = p.Partial.value ready in
+          registration_seconds := !registration_seconds +. Unix.gettimeofday () -. started;
           incr registrations;
           last_registration := Some (Obj.repr declarations, Obj.repr universes,
                                      Obj.repr ind, Obj.repr boolean, Obj.repr flags);
@@ -45,7 +51,12 @@ let rule : Obj.t option ref = ref None
 let with_rule ind flags run =
   let outer = !rule in
   rule := Some (Obj.repr (ind, flags));
-  Fun.protect ~finally:(fun () -> rule := outer) run
+  incr comparisons;
+  let started = Unix.gettimeofday () in
+  let result = Fun.protect ~finally:(fun () -> rule := outer;
+    comparison_seconds := !comparison_seconds +. Unix.gettimeofday () -. started) run in
+  if Obj.is_int (Obj.repr result) then incr declined;
+  result
 
 module Request = struct
   type t = int * int * Ast.term
