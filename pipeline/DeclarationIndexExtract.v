@@ -53,3 +53,8 @@ Extract Constant TemplateNatArithmeticBackend.arithmetic_share_context =>
  "Context_evidence.share".
 Extract Constant TemplateNatStagedContext.arithmetic_share_stage_context =>
  "Context_evidence.share_stage".
+
+(** Per-execution reuse of actual original WHNF observations; all other
+    requests and cache misses execute the same fixed request body. *)
+From MetaRocq.SafeChecker Require Import TemplateCertifiedStrategy.
+Extract Constant TemplateCertifiedStrategy.template_share_whnf => "Whnf_evidence.share".

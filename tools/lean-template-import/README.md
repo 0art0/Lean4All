@@ -1084,3 +1084,14 @@ removed. `test_fixpoint_proofs.py` checks the genuine nightly dependency
 closure, retains the theorem body, replays both checked outputs and rejects a
 corrupted proof. Older exports that require inaccessible proof reduction must
 be regenerated with the pinned downstream toolchain.
+
+Selected arithmetic head execution also reuses successful original WHNF
+observations inside one fixed request-body execution. The source sharing hook
+requires equality to the original computational fixed point. Native keys include
+the exact raw term and every local-context field; the immutable request body
+fixes the environment, universes and proposal strategy. Other request kinds,
+failures and exceptions are not cached. Each root force has its own table of at
+most 32,768 entries, discarded on return or exception. Capacity eviction continues
+ordinary execution: it is not reduction fuel. This stores head observations,
+not inferred types or conversion verdicts, and remains part of the trusted
+native realization, like existing exact syntax and context sharing.

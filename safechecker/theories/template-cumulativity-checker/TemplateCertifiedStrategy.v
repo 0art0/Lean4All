@@ -4,6 +4,19 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTw
  TemplateCertifiedConversionProbe.
 From Partial Require Import Util Partial PFix.
 
+(** Exact reference execution. Native extraction may reuse a completed WHNF
+    observation only within this fixed request body. The supplied result is
+    constrained by equality to the original computational fixed point. *)
+Definition template_share_whnf
+ (body : forall q, orec template_split_request template_split_response
+   (template_split_response q)) (q : template_split_request)
+ (checked : { result : partial (template_split_response q) |
+    result = computational_pfix body q }) := proj1_sig checked.
+
+Lemma template_share_whnf_exact body q checked :
+ template_share_whnf body q checked = computational_pfix body q.
+Proof. exact (proj2_sig checked). Qed.
+
 Definition template_shortcut_driver declarations universes
  (reference : template_split_driver declarations universes)
  (proposal : forall q, partial (option (template_split_response q)))
@@ -18,7 +31,12 @@ Definition template_shortcut_driver declarations universes
         template_conversion_proposal_with (@template_split_execute _ _ reference) proposal Γ t u
       else p_ret None;
     template_split_body := @template_split_body _ _ reference;
-    template_split_execute := shortcut_run (@template_split_body _ _ reference) proposal selected |}.
+    template_split_execute := fun q =>
+      template_share_whnf
+        (shortcut_body (@template_split_body _ _ reference) proposal selected) q
+        (@exist _ (fun result => result = computational_pfix
+          (shortcut_body (@template_split_body _ _ reference) proposal selected) q)
+          (shortcut_run (@template_split_body _ _ reference) proposal selected q) eq_refl) |}.
 
 Definition template_shortcut_backend declarations universes
  (reference : template_split_backend declarations universes)
