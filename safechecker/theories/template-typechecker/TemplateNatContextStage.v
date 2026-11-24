@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatZeroHead.
 From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
 
@@ -351,20 +352,31 @@ Definition arithmetic_global_proposal declarations universes valid_sort valid_in
    | None => arithmetic_remaining_proposal declarations universes valid_sort valid_instance q end).
 (** No extra partial-computation wrapper for unrelated requests. *)
 
-Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+Definition arithmetic_nonzero_proposal declarations universes valid_sort valid_instance q :=
  if arithmetic_local_boolean_request q then
  p_bind (arithmetic_global_proposal declarations universes valid_sort valid_instance q)
   (fun result => match result with Some answer => p_ret (Some answer)
    | None => arithmetic_local_boolean_head_proposal declarations universes valid_sort valid_instance q end)
  else arithmetic_global_proposal declarations universes valid_sort valid_instance q.
+
+(** A zero head is an exact reference WHNF, not a replacement of lazy positive
+    constructor fields. A declined validation resumes the unchanged proposals. *)
+Definition arithmetic_all_proposal declarations universes valid_sort valid_instance q :=
+ if arithmetic_zero_head_selected q then
+ p_bind (arithmetic_zero_head_proposal declarations universes valid_sort valid_instance q)
+  (fun result => match result with Some answer => p_ret (Some answer)
+   | None => arithmetic_nonzero_proposal declarations universes valid_sort valid_instance q end)
+ else arithmetic_nonzero_proposal declarations universes valid_sort valid_instance q.
 (** Only schedules certified head execution; the proposal still has to prove
     its answer against the unchanged reference body. *)
 
 Definition arithmetic_worker_frozen_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
- template_shortcut_driver declarations universes (template_completed_backend declarations universes)
+ template_reselect_driver declarations universes
+ (template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_all_proposal declarations universes valid_sort valid_instance)
-   (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations).
+   (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations))
+ (arithmetic_execution_selected (arithmetic_all_selected declarations)).
 
 (** Acyclic: closed candidates execute the preceding, certified backend. *)
 
@@ -378,9 +390,11 @@ Definition arithmetic_checked_proposal declarations universes valid_sort valid_i
 
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
  template_split_driver declarations universes :=
- template_shortcut_driver declarations universes (template_completed_backend declarations universes)
+ template_reselect_driver declarations universes
+ (template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_checked_proposal declarations universes valid_sort valid_instance)
-   (arithmetic_checked_selected declarations) (arithmetic_all_terms_selected declarations).
+   (arithmetic_checked_selected declarations) (arithmetic_all_terms_selected declarations))
+ (arithmetic_execution_selected (arithmetic_checked_selected declarations)).
 
 Definition direct_arithmetic_constant_check declarations universes valid_sort valid_instance
  guard retro kn raw :=
@@ -1536,11 +1550,11 @@ Proof.
  destruct runs as [result [defined observed]]. exact defined.
 Qed.
 
-Lemma arithmetic_all_proposal_sound :
+Lemma arithmetic_nonzero_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
-  (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+  (arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance).
 Proof.
- intros q result observed. unfold arithmetic_all_proposal in observed.
+ intros q result observed. unfold arithmetic_nonzero_proposal in observed.
  destruct (arithmetic_local_boolean_request q);
  [|exact (arithmetic_global_proposal_sound q result observed)].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
@@ -1549,30 +1563,65 @@ Proof.
  - exact (arithmetic_local_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances q result rest).
 Qed.
-Lemma arithmetic_all_proposal_total :
- proposal_total (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Lemma arithmetic_nonzero_proposal_total :
+ proposal_total (arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance).
 Proof.
- intro q. unfold arithmetic_all_proposal.
+ intro q. unfold arithmetic_nonzero_proposal.
  destruct (arithmetic_local_boolean_request q) eqn:eligible;
  [|apply arithmetic_global_proposal_total].
  pose proof (arithmetic_global_proposal_total q) as ready.
  assert (first : arithmetic_global_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ value _ ready)
    by (split;[exact ready|intros other;apply unique_value]).
- assert (runs : exists result, arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ result).
- { unfold arithmetic_all_proposal. rewrite eligible. destruct (value _ ready) as [answer|].
+ assert (runs : exists result, arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ result).
+ { unfold arithmetic_nonzero_proposal. rewrite eligible. destruct (value _ ready) as [answer|].
    - exists (Some answer). eapply hasdef_bind;[exact first|apply hasdef_ret].
    - pose proof (arithmetic_local_boolean_head_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
        valid_sort valid_instance sorts instances q) as second.
      exists (value _ second). eapply hasdef_bind;[exact first|]. split;[exact second|intros other;apply unique_value]. }
  destruct runs as [result [defined observed]].
- unfold arithmetic_all_proposal in defined. rewrite eligible in defined. exact defined.
+ unfold arithmetic_nonzero_proposal in defined. rewrite eligible in defined. exact defined.
+Qed.
+
+Lemma arithmetic_all_proposal_sound :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+  (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Proof.
+ intros q result observed. unfold arithmetic_all_proposal in observed.
+ destruct arithmetic_zero_head_selected; [|exact (arithmetic_nonzero_proposal_sound q result observed)].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   exact (arithmetic_zero_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances q answer first).
+ - exact (arithmetic_nonzero_proposal_sound q result rest).
+Qed.
+Lemma arithmetic_all_proposal_total :
+ proposal_total (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance).
+Proof.
+ intro q; unfold arithmetic_all_proposal.
+ destruct arithmetic_zero_head_selected; [|apply arithmetic_nonzero_proposal_total].
+ pose proof (arithmetic_zero_head_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances q) as ready.
+ assert (first : arithmetic_zero_head_proposal declarations (template_universes Σ) valid_sort valid_instance q ↦ value _ ready)
+  by (split;[exact ready|intros other;apply unique_value]).
+ assert (runs : exists result,
+  p_bind (arithmetic_zero_head_proposal declarations (template_universes Σ) valid_sort valid_instance q)
+   (fun result => match result with Some answer => p_ret (Some answer)
+    | None => arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance q end) ↦ result).
+ { destruct (value _ ready) as [answer|].
+   - exists (Some answer). eapply hasdef_bind;[exact first|apply hasdef_ret].
+   - pose proof (arithmetic_nonzero_proposal_total q) as second.
+     exists (value _ second). eapply hasdef_bind;[exact first|].
+     split;[exact second|intros other;apply unique_value]. }
+ destruct runs as [result [defined observed]]. exact defined.
 Qed.
 Definition arithmetic_worker_frozen_backend : template_split_backend declarations (template_universes Σ) :=
- template_shortcut_backend declarations (template_universes Σ)
+ template_reselect_backend declarations (template_universes Σ)
+ (template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance)
    (arithmetic_all_selected declarations) (arithmetic_all_terms_selected declarations)
-   arithmetic_all_proposal_sound arithmetic_all_proposal_total.
+   arithmetic_all_proposal_sound arithmetic_all_proposal_total)
+ (arithmetic_execution_selected (arithmetic_all_selected declarations)).
 
 Lemma arithmetic_checked_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
@@ -1610,11 +1659,13 @@ Proof.
 Qed.
 Definition arithmetic_worker_certified_backend :
  template_split_backend declarations (template_universes Σ) :=
- @template_shortcut_backend declarations (template_universes Σ)
+ template_reselect_backend declarations (template_universes Σ)
+ (@template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance)
   (arithmetic_checked_selected declarations) (arithmetic_all_terms_selected declarations)
-  arithmetic_checked_proposal_sound arithmetic_checked_proposal_total.
+  arithmetic_checked_proposal_sound arithmetic_checked_proposal_total)
+ (arithmetic_execution_selected (arithmetic_checked_selected declarations)).
 End Stage6.
 End ProofStage6.
 Import ProofStage6.
@@ -2023,11 +2074,11 @@ Proof.
    apply arithmetic_validation_return_inv in first; discriminate.
  - now apply arithmetic_remaining_proposal_reference.
 Qed.
-Lemma arithmetic_all_proposal_reference q result :
- arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+Lemma arithmetic_nonzero_proposal_reference q result :
+ arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance q
   ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_all_proposal. intros observed.
+ unfold arithmetic_nonzero_proposal. intros observed.
  destruct (arithmetic_local_boolean_request q);
  [|now apply arithmetic_global_proposal_reference].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
@@ -2038,6 +2089,21 @@ Proof.
    destruct q as [request| | ]; [exact run| | ];
    cbn [arithmetic_local_boolean_head_proposal] in rest;
    apply arithmetic_validation_return_inv in rest; discriminate.
+Qed.
+Lemma arithmetic_all_proposal_reference q result :
+ arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+  ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_all_proposal. intros observed.
+ destruct arithmetic_zero_head_selected; [|now apply arithmetic_nonzero_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   pose proof (arithmetic_zero_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+      valid_sort valid_instance sorts instances q answer first) as run.
+   destruct q as [request| | ]; [exact run| | ];
+   cbn [arithmetic_zero_head_proposal] in first;
+   apply arithmetic_validation_return_inv in first; discriminate.
+ - now apply arithmetic_nonzero_proposal_reference.
 Qed.
 Lemma arithmetic_checked_proposal_reference q result :
  arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance q

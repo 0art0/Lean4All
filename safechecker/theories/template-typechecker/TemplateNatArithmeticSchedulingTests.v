@@ -125,6 +125,7 @@ Example dedicated_character_routing_is_preserved declarations q :
 Proof.
  intros small character. unfold arithmetic_all_selected.
  rewrite small, character.
+ destruct (TemplateNatZeroHead.arithmetic_zero_head_selected q); [reflexivity|].
  destruct (negb (arithmetic_projection_request_hint q) &&
    arithmetic_compact_demand_selected declarations q); reflexivity.
 Qed.
@@ -135,6 +136,7 @@ Example dedicated_string_routing_is_preserved declarations q :
 Proof.
  intros small string. unfold arithmetic_all_selected.
  rewrite small, string.
+ destruct (TemplateNatZeroHead.arithmetic_zero_head_selected q); [reflexivity|].
  destruct (negb (arithmetic_projection_request_hint q) &&
    arithmetic_compact_demand_selected declarations q),
    (arithmetic_character_demand_selected q),

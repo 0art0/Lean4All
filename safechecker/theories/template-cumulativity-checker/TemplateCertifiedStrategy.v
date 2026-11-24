@@ -17,6 +17,31 @@ Lemma template_share_whnf_exact body q checked :
  template_share_whnf body q checked = computational_pfix body q.
 Proof. exact (proj2_sig checked). Qed.
 
+(** Outer execution routing and inner proposal scheduling are independent.
+    In particular a declined arithmetic proposal may still need the certified
+    executor for recursive requests beneath an ordinary projection. *)
+Definition template_reselect_driver declarations universes
+ (reference : template_split_driver declarations universes)
+ (selected : template_split_request -> bool) :
+ template_split_driver declarations universes :=
+ {| template_backend_completed := @template_backend_completed _ _ reference;
+    template_backend_prefer_split := @template_backend_prefer_split _ _ reference;
+    template_backend_execute_selected := selected;
+    template_backend_conversion_probe := @template_backend_conversion_probe _ _ reference;
+    template_split_body := @template_split_body _ _ reference;
+    template_split_execute := @template_split_execute _ _ reference |}.
+
+Definition template_reselect_backend declarations universes
+ (reference : template_split_backend declarations universes)
+ (selected : template_split_request -> bool) :
+ template_split_backend declarations universes.
+Proof.
+ refine {| template_backend_driver := template_reselect_driver _ _ reference selected |}.
+ - exact (@template_split_body_step _ _ reference).
+ - exact (@template_split_execute_graph _ _ reference).
+ - exact (@template_split_graph_execute _ _ reference).
+Defined.
+
 Definition template_shortcut_driver declarations universes
  (reference : template_split_driver declarations universes)
  (proposal : forall q, partial (option (template_split_response q)))

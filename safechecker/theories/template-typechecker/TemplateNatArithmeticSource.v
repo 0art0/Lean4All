@@ -21,7 +21,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionFoundations TemplateConversionSplitTypes TemplateConversionOrigins
  TemplateConversionSplitNeutrals PCUICSafeConversionView TemplateNatArithmeticValidation
  TemplateNatArithmeticEvaluator TemplateNatBooleanEvaluator TemplateNatWorkerEvaluator TemplateNatArithmeticBackend
- TemplateNatArithmeticBackendProofs TemplateNatBooleanBackend TemplateNatBooleanBackendProofs TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness TemplateCertifiedConversionProbe.
+ TemplateNatArithmeticBackendProofs TemplateNatBooleanBackend TemplateNatBooleanBackendProofs TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateNatZeroHead TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness TemplateCertifiedConversionProbe.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedSource UntypedGlobalCompleteness UntypedRecursiveCompleteness.
 From Partial Require Import Partial Util PFix.
 Import TemplateConversionTwoContextsInferredTotal TemplateConversionTwoContextsLocalModel.
@@ -441,11 +441,11 @@ Proof.
    apply arithmetic_validation_return_inv in first; discriminate.
  - now apply arithmetic_remaining_proposal_reference.
 Qed.
-Lemma arithmetic_all_proposal_reference q result :
- arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+Lemma arithmetic_nonzero_proposal_reference q result :
+ arithmetic_nonzero_proposal declarations (template_universes Σ) valid_sort valid_instance q
   ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_all_proposal. intros observed.
+ unfold arithmetic_nonzero_proposal. intros observed.
  destruct (arithmetic_local_boolean_request q);
  [|now apply arithmetic_global_proposal_reference].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
@@ -456,6 +456,21 @@ Proof.
    destruct q as [request| | ]; [exact run| | ];
    cbn [arithmetic_local_boolean_head_proposal] in rest;
    apply arithmetic_validation_return_inv in rest; discriminate.
+Qed.
+Lemma arithmetic_all_proposal_reference q result :
+ arithmetic_all_proposal declarations (template_universes Σ) valid_sort valid_instance q
+  ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_all_proposal. intros observed.
+ destruct arithmetic_zero_head_selected; [|now apply arithmetic_nonzero_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   pose proof (arithmetic_zero_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+      valid_sort valid_instance sorts instances q answer first) as run.
+   destruct q as [request| | ]; [exact run| | ];
+   cbn [arithmetic_zero_head_proposal] in first;
+   apply arithmetic_validation_return_inv in first; discriminate.
+ - now apply arithmetic_nonzero_proposal_reference.
 Qed.
 Lemma arithmetic_checked_proposal_reference q result :
  arithmetic_checked_proposal declarations (template_universes Σ) valid_sort valid_instance q

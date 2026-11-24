@@ -12,7 +12,7 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversionBackend TemplateCertifiedStrategy
- TemplateNatArithmeticEvaluator TemplateNatWorkerBackend.
+ TemplateNatArithmeticEvaluator TemplateNatWorkerBackend TemplateNatZeroHead.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
  UntypedRecursiveTests UntypedNestedArgumentFixtures.
 From Partial Require Import Util Partial PFix.
@@ -76,6 +76,44 @@ Definition routing_arithmetic_driver :=
  arithmetic_worker_driver R.routing_environment template_exact_universes
    (fun _ => false) (fun _ _ => false).
 Local Existing Instance routing_arithmetic_driver.
+
+(** The proposal still declines expensive projection inference, but execution
+    keeps the arithmetic-aware recursive driver underneath the projection. *)
+Example exposed_projection_retains_certified_execution :
+ @template_backend_execute_selected R.routing_environment template_exact_universes
+   routing_arithmetic_driver (split_local (request_whnf [] routing_exposed_projection)) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition routing_subtraction a b :=
+ Ast.tApp (Ast.tConst (R.kn "[""Nat"",""sub""]@0") [])
+  [Ast.tNat routing_natural (NatLit.of_N a); Ast.tNat routing_natural (NatLit.of_N b)].
+
+Example zero_subtraction_is_scheduled :
+ arithmetic_zero_head_selected
+  (split_local (request_whnf [] (routing_subtraction 32 67108864))) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example small_zero_subtraction_retains_reference_path :
+ arithmetic_zero_head_selected
+  (split_local (request_whnf [] (routing_subtraction 2 8))) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+Example positive_subtraction_keeps_its_lazy_constructor_fields :
+ arithmetic_zero_head_selected
+  (split_local (request_whnf [] (routing_subtraction 67108864 32))) = false.
+Proof. vm_compute. reflexivity. Qed.
+
+(** Recognizing a subtraction-shaped name is insufficient. This environment
+    contains no such operation, so the independent semantic validator declines. *)
+Example undeclared_subtraction_does_not_supply_a_zero_head :
+ arithmetic_zero_head_proposal [] template_exact_universes
+  (fun _ => false) (fun _ _ => false)
+  (split_local (request_whnf [] (routing_subtraction 32 67108864))) ↦ None.
+Proof.
+ vm_compute. split.
+ - exists (ex_intro _ I I), I. exact I.
+ - intros _. reflexivity.
+Qed.
 
 Example ordinary_arithmetic_driver_retains_recursive_policy :
  @template_backend_prefer_split R.routing_environment template_exact_universes

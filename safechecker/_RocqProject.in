@@ -220,6 +220,8 @@ theories/template-typechecker/TemplateNatLocalBooleanHeadTests.v
 theories/template-typechecker/TemplateNatBooleanCheckedNumeral.v
 theories/template-typechecker/TemplateNatCharacterArithmetic.v
 theories/template-typechecker/TemplateNatCharacterBooleanHeadProposal.v
+theories/template-typechecker/TemplateNatZeroNumeral.v
+theories/template-typechecker/TemplateNatZeroHead.v
 theories/template-typechecker/TemplateNatWorkerBackend.v
 theories/template-typechecker/TemplateNatWorkerBackendProofs.v
 theories/template-typechecker/TemplateNatArithmeticSchedulingTests.v
