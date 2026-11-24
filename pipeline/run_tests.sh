@@ -24,6 +24,9 @@
 #   6. the crafted Lean exports of fixtures/lean/crafted, against the
 #      verdicts of their manifest (the original differential expectations
 #      plus documented supported-feature updates, see the manifest);
+#   6b. the arithmetic exports of fixtures/lean/oracle, which reach the
+#      native weak head evaluator: accepted, and rejected once a literal
+#      of a statement is changed;
 #   7. --bisect names the failing declaration, an accepted Rocq file is
 #      reported (stderr) as plain, admissible or neither, an accepted Lean
 #      export as admissible (its round trip proved; --explain compares the
@@ -228,6 +231,35 @@ while read -r name code verdict; do
   got=$?
   [ "$got" -eq "$code" ] || fail "$name: exit code $got, expected $code"
 done < fixtures/lean/crafted/manifest
+
+# Arithmetic on projected operands (fixtures/lean/oracle): these inputs reach
+# the native weak head evaluator, which the other inputs do not. The export
+# is accepted and the evaluator must have received requests; each variant
+# changes one literal of a statement (two for the size cap) and is rejected.
+oracle=fixtures/lean/oracle/oracle_arith.ndjson
+expect oracle_arith sprop ACCEPT $oracle
+oracle_requests=$(ROCQ4ALL_ORACLE_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
+  tests/out/oracle_arith.out 2>&1 > /dev/null | sed -n 's/^ORACLE MEMO requests=\([0-9]*\) .*/\1/p')
+printf '%-26s requests   %s\n' oracle_arith "${oracle_requests:-none}"
+[ "${oracle_requests:-0}" -gt 0 ] || fail "oracle_arith: the evaluator received no request"
+while read -r name old new old2 new2; do
+  sed "s/\"natVal\":\"$old\"}/\"natVal\":\"$new\"}/" $oracle > "tests/out/oracle_$name.ndjson"
+  if [ -n "$old2" ]; then
+    sed -i "s/\"natVal\":\"$old2\"}/\"natVal\":\"$new2\"}/" "tests/out/oracle_$name.ndjson"
+  fi
+  if cmp -s $oracle "tests/out/oracle_$name.ndjson"; then fail "oracle_$name: no literal changed"; fi
+  expect "oracle_$name" sprop REJECT "tests/out/oracle_$name.ndjson"
+done <<'ORACLE'
+beq 123456788 123456789
+le 223456788 23456788
+div 141093 141094
+lt 1000004 1000003
+pow_mod 698635 698636
+mod 654 655
+sub 987000 987001
+succ 42 43
+cap 213 1048576 203 1048565
+ORACLE
 
 # --bisect on a checker rejection: the ill-typed constant of bad_ill_typed.
 timeout "$LIMIT" ./checker.exe --bisect tests/bad_ill_typed.ndjson > /dev/null 2> tests/out/bisect

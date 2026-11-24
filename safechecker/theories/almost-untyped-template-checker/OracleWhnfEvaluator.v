@@ -1,12 +1,10 @@
-(** * Soundness of the weak head step under an oracle: assembly
+(** * The fuelled weak head evaluator of the oracle
 
-    docs/nat-whnf-rule.md, section 9. [whnf_step_oracle_sound_modulo] proves
-    the statement [whnf_step_oracle_sound_statement] from four premises that
-    are NOT proved: the unfolding of a fixpoint at a constructor
-    ([fix_heads_sound]), the two quotient rules ([quot_heads_sound]), the
-    projection step ([proj_step_sound]) and the case step
-    ([case_step_sound]). The variable, constant, let, literal and
-    application cases, with beta under lifts, are proved. *)
+    docs/nat-whnf-rule.md, sections 8.1 and 9. Nothing is left as a premise
+    here: the soundness of the weak head step under an oracle is
+    [OracleWhnfSoundness.whnf_step_oracle_sound], and [evaluator_sound]
+    below holds at every fuel for any sound rule. The description of the
+    evaluator follows the imports. *)
 From MetaRocq.PCUIC Require Import PCUICPrimitiveFree.
 From MetaRocq.UntypedSafeChecker Require Import UntypedSource.
 From MetaRocq.Utils Require Import utils.
@@ -53,7 +51,8 @@ From MetaRocq.UntypedSafeChecker Require Import OracleWhnfApp.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionDeltaFreeSoundness TemplateConversionEnvironmentModel
  TemplateConversionSimulations.
-From MetaRocq.UntypedSafeChecker Require OracleWhnfApplications OracleWhnfCase OracleWhnfQuot OracleWhnfConstant OracleWhnfSteps.
+From MetaRocq.SafeChecker Require TemplateConversionDeltaFreeApplications TemplateConversionDeltaFreeCaseSoundness
+ TemplateConversionDeltaFreeQuotSoundness TemplateConversionDeltaFreeConstantSoundness TemplateConversionDeltaFreeSteps.
 From Equations.Prop Require Import DepElim.
 Import TemplateDeltaFreeSource.
 

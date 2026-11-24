@@ -367,11 +367,6 @@ theories/almost-untyped-template-checker/UntypedLocalSoundness.v
 theories/almost-untyped-template-checker/OracleWhnfStatement.v
 theories/almost-untyped-template-checker/OracleWhnfAtoms.v
 theories/almost-untyped-template-checker/OracleWhnfApp.v
-theories/almost-untyped-template-checker/OracleWhnfApplications.v
-theories/almost-untyped-template-checker/OracleWhnfCase.v
-theories/almost-untyped-template-checker/OracleWhnfQuot.v
-theories/almost-untyped-template-checker/OracleWhnfConstant.v
-theories/almost-untyped-template-checker/OracleWhnfSteps.v
 theories/almost-untyped-template-checker/OracleWhnfSoundness.v
 theories/almost-untyped-template-checker/OracleWhnfEvaluator.v
 theories/almost-untyped-template-checker/OracleNatSpine.v
