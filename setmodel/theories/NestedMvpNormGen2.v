@@ -144,7 +144,9 @@ Definition mvp_ngen2_ents {orc : mvp_orc} {ft : mvp_ftab} (wl : list ident) (Σ 
         (combine (seq 0 #|Tc|) Tc)) b.(ind_ctors)) cmd.(ind_bodies)
    | None => [] end) (mvp_bkeys T).
 
-Definition mvp_ft2_of_list (l : list (term × mvp_nc2)) : mvp_ftab2 := {| mvp_ftl2 := l |}.
+Definition mvp_ft2_of_list (l : list (term × mvp_nc2)) : mvp_ftab2 := {| mvp_ftl2 := l ; mvp_ftk := false |}.
+(** The same table with the mode flag [kb] (run 120). *)
+Definition mvp_ft2_of_list_k (kb : bool) (l : list (term × mvp_nc2)) : mvp_ftab2 := {| mvp_ftl2 := l ; mvp_ftk := kb |}.
 
 (** Two rounds over the new born table (the first over the run 91 table). *)
 Definition mvp_ngen_copy_ft2_ks {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} (sb : bool) (wl : list ident)

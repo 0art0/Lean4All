@@ -432,3 +432,140 @@ only one of the four that is additive.
 Which realisation of (A): A-par, A-pcuic or A-sem; or B. The layers
 built in run 119 serve A-pcuic and A-sem. For the acceptance of the
 reference block alone, B and A-par need no change in the model.
+
+## 10. Option B, built (run 120, decision D119-5)
+
+Decision D119-5: B. The layers of (A) from run 119
+(`NestedMvpBornSortA.v`, `ModelFibreSmall.v`) stay in the tree, unused;
+no realisation of (A) is built.
+
+### 10.1 What is built
+
+B is a mode of the key of the born table, not a second table
+construction.
+
+- `NestedMvpBornBeta2.v`: the second field table `mvp_ftab2` carries a
+  mode flag `mvp_ftk : bool`, off by default.
+- `NestedMvpBornNu.v`: the run 107 key is renamed `mvp_bixn_key0`;
+  `mvp_bixn_tyv pars j` says that parameter `j` of the container has a
+  sort as declared type; `mvp_bixn_mvb_b` is the movable test of B;
+  `mvp_bixn_kept_b`, `mvp_bixn_mvs_b`, `mvp_bixn_args_b`,
+  `mvp_bixn_binders_b`, `mvp_bixn_key_b` are the key over that test;
+  `mvp_bixn_key := if mvp_ftk then mvp_bixn_key_b else mvp_bixn_key0`,
+  with `mvp_bixn_key_off` (flag off: the run 107 key, by computation) and
+  `mvp_bixn_mvb_b_le` (B moves no more than the run 107 rule).
+- `NestedMvpNormGen2.v`: `mvp_ft2_of_list_k kb l`.
+- `NestedMvpBornKb.v` (new): `mvp_ft2_setk`, the generators in mode `kb`
+  (`mvp_ngen_copy_ft_wln_ks_k`, `mvp_ngen_copy_ft2n_ks_k`,
+  `mvp_ft2f4_rounds_k`, `mvp_ngen_copy_ft2nfr4_ks_k`), their `_off`
+  lemmas, and the table `mvp_bshare_bixk_n3_k`.
+
+Every check and every soundness theorem downstream of the key is stated
+for an arbitrary `ft2`. The acceptance under B is therefore the same
+definition (`mvp_born_okb_gul9`, and `mvp_born_okb_gul10` of
+`NestedMvpBornL10.v`) at a table with `mvp_ftk = true`, and its consumers
+(`born_ctor_*_lv9`, `born_ctor_*_lv10`) apply unchanged: no proof
+downstream of the key was edited. `NestedMvpTarget.v`,
+`ModelNestedEnv.v`, `ModelNestedEnvTests.v` and
+`NestedEnvConsistency.v` do not depend on the two edited key files: the
+live gate is the same computation.
+
+### 10.2 The rule: hybrid, not pure B
+
+Pure B (an argument at a sort-typed parameter is never moved) loses an
+input that the moving rule accepts. Test WB (scratch, the wrappers of
+the run 56/57/84 test environments): a field `P2 (Dq n m) Tree` where
+the local `m : Pair2 nat n` has a type that depends on the local `n`.
+Under pure B `m` must be captured, `mvp_born_capty` gives `None` for a
+capture whose type mentions another local, and the field is not born.
+Under the moving rule the whole argument is replaced by one moved
+`Type` binder and the field is born.
+
+The rule built is therefore the hybrid (`mvp_bixn_mvb_b`): at a
+sort-typed parameter a varying argument is KEPT when all its local
+variables are capturable (`cty i = Some _`) and MOVED, as before, when
+one is not. Measured on the test environments 0-8 (the born test
+environments of runs 56, 57, 84) and on the wrappers WA-WD: the tables
+of both modes are identical on 0-8; under the hybrid WA captures
+`n : nat` in place of a `Type` binder, WB is born as under the moving
+rule, WC has 3 entries and WD 4, as before. No positive test is lost.
+The files `ModelNestedBorn*Tests.v` do not use the `_n2`/`_n3`
+construction and are not concerned.
+
+### 10.3 Termination and growth
+
+- The table construction (`mvp_bixk_iter_n3`) is a structural recursion
+  on a copy of the environment, whatever the movable test: no fuel, and
+  nothing in it depends on the mode. A table that is not closed within
+  that bound is refused by `mvp_bixk_closedb_n2`, in both modes. The
+  acceptance stays a total boolean.
+- What can grow under B: a kept argument is part of the key, so an
+  argument that varies along the recursion of the container gives one
+  key per shape where the moving rule gives one key in all. On the tests
+  the number of keys is the same in both modes (WC: two `P2` keys under
+  each rule, WD: two). The number of keys is bounded by the closure test
+  above; an input whose kept arguments do not stabilise within the bound
+  is refused, where the moving rule accepted it. No such input is among
+  the tests or on the reference block.
+- What pure B would refuse and the hybrid does not: a target-free
+  argument at a sort-typed uniform parameter that mentions a local whose
+  type depends on another local (WB). The hybrid moves exactly there, and
+  for such a field the copy sort is again one universe up (section 1):
+  the phenomenon of this document is removed where the captures exist,
+  not everywhere.
+
+### 10.4 Measurement on the reference block (recorder, untrusted)
+
+Recorder of run 120 (`design/upb-recorder/r120/`), universe table
+certified to a fixed point in both modes: 383 certified true pairs (the
+377 of run 119 and 6 new ones asked under the hybrid), 79 certified
+false pairs, no new pair in a second round of either mode.
+
+The hybrid table has 78 entries, as the moving one, and the same
+numbering: 59 entries have the same key and the same record at the same
+index; the 19 entries 23 24 25 41 51 52 55-61 72-77 have, at the same
+index, the key in which the moved type binder is replaced by the kept
+argument (one capture fewer in most; 25 and 56 keep their count). 400
+captures become 383. No capture sort with `+1` is left, and the copy
+sort equals the body sort on all 78 entries (moving: it differs on 41 51
+52 55 57-61 72-77).
+
+| conjunct | moving, gul9 | moving, gul10 | hybrid B, gul9 | hybrid B, gul10 |
+|---|---|---|---|---|
+| closure, ctors red, cons, copies_valid, recb, origs, args | pass | pass | pass | pass |
+| allb | 15 18 26 34 36-39 49 50 62-67 | 26 34 36-39 49 50 62-67 | 15 18 | none |
+| capb (first failing sub-check: lead) | 11 15 18 | 11 15 18 | 11 15 18 | 11 15 18 |
+| ctors lead | 15 18 | 15 18 | 15 18 | 15 18 |
+| key check, alternatives in `msh_mt` | 1 3 11 13 15 18 | same | 1 3 11 13 15 18 | same |
+| key check, alternatives in `bsh_mt` | 11 15 18 | same | 11 15 18 | same |
+
+The sort failures of allb (the D118-1 keys 26 34 36-39 49 50 62-67) are
+gone under B; the index conversion failures of 15 and 18 are gone under
+the extended raise check of `NestedMvpConvRup2.v` (gul10), in both
+modes. What is left is independent of the copy sort: entry 11 (the
+lowering of the tail of a `cons` index fails on a delta-unfolded
+argument, handoff run 120 section 2), entries 15 and 18 (projections,
+solved later in the run by the projection annotation; `conv_iota_irrel`;
+β fields after a born field), and the key check read at `msh_mt` (solved
+by reading it at the born block, `mvp_born_okb_gul11`).
+
+### 10.5 Cost
+
+Isolated compile times of the 43 files downstream of
+`NestedMvpBornBeta2.v`, before and after: no file above +3% (largest:
+`NestedMvpSrcArity` +2.3%), total 173.5 s to 168.8 s. `Print
+Assumptions` of the public theorems: identical. No public statement, no
+model statement, copy = container and the planned link back to Σ are
+untouched.
+
+### 10.6 Rocq probe
+
+P24 (`design/upb-recorder/r120/P24.out`, 6258 s, 6.3 GB), the acceptance
+evaluated by `vm_compute` on the table in mode kb under the 383 certified
+pairs, after the projection annotation, confirms every list of the
+hybrid columns above: 78 entries; closure, ctors red, cons,
+copies_valid, recb, origs, args pass; allb fails on 15 18 with the gul9
+oracle and on no entry with the gul10 oracle; capb fails on 11 15 18,
+ctors lead on 15 18; the key check fails on 1 3 11 13 15 18 read at
+`msh_mt` and on 11 15 18 read at the born block. `mvp_born_okb_gul9`,
+`gul10`, `gul10b` and `gul11` are false on entries 11 15 18 only.

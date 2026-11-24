@@ -1,0 +1,23 @@
+P0s PCUICNativeTypingData run1 92.66 user 94.08 real 3262220 KB
+P0s PCUICNativeTypingData run2 94.61 user 96.10 real 3262560 KB
+P0s PCUICNativeTypingCompact run1 3.13 user 3.60 real 1056484 KB
+P0s PCUICNativeTypingCompact run2 3.15 user 3.62 real 1056900 KB
+P0s PCUICNativeTypingTactics run1 8.19 user 8.80 real 1378772 KB
+P0s PCUICNativeTypingTactics run2 8.20 user 8.83 real 1378452 KB
+P0s PCUICNativeTypingBasicPositivityTests run1 95.55 user 96.89 real 2885728 KB
+P0s PCUICNativeTypingBasicPositivityTests run2 93.91 user 97.07 real 2885956 KB
+P0s PCUICNativeTypingCasePositivityTests run1 265.44 user 271.25 real 5707836 KB
+P0s PCUICNativeTypingCasePositivityTests run2 261.36 user 266.44 real 5570248 KB
+P0s PCUICNativeTypingPositivityTests run1 124.14 user 125.66 real 3044340 KB
+P0s PCUICNativeTypingPositivityTests run2 125.84 user 127.39 real 2942452 KB
+P0s PCUICNativeTypingConversionFields0Tests run1 160.85 user 163.38 real 3333340 KB
+P0s PCUICNativeTypingConversionFields0Tests run2 160.48 user 162.28 real 3373892 KB
+P0s PCUICNativeTypingConversionFields1Tests run1 139.14 user 140.90 real 3326512 KB
+P0s PCUICNativeTypingConversionFields1Tests run2 137.36 user 139.15 real 3338072 KB
+P0s PCUICNativeTypingConversionFields2Tests run1 125.67 user 129.20 real 3523600 KB
+P0s PCUICNativeTypingConversionFields2Tests run2 130.09 user 133.27 real 3502844 KB
+P0s PCUICNativeTypingConversionFields3Tests run1 123.70 user 125.36 real 3236368 KB
+P0s PCUICNativeTypingConversionFields3Tests run2 117.76 user 119.40 real 3262984 KB
+P0s TemplateNestedKernelTests run1 5.51 user 6.25 real 1457024 KB
+P0s TemplateNestedKernelTests run2 5.54 user 6.22 real 1457040 KB
+DONE

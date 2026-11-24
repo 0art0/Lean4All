@@ -95,7 +95,7 @@ Qed.
 Section BornNu.
 Context {hxf : mvp_hxf}.
 Context (Σ : global_declarations) (kn target : kername) (md : mutual_inductive_body).
-Context {ft : mvp_ftab}.
+Context {ft : mvp_ftab} {ft2 : mvp_ftab2}.
 
 (** Argument [a] at parameter position [j] of a container with [nr]
     uniform parameters, at copy depth [d]. *)
@@ -140,7 +140,7 @@ Fixpoint mvp_bixn_binders (nr d : nat) (u : Instance.t) (cs : list nat) (r j : n
   | _ :: _, [] => None
   end.
 
-Definition mvp_bixn_key (d : nat) (cty : nat -> option nested_binder) (t : term)
+Definition mvp_bixn_key0 (d : nat) (cty : nat -> option nested_binder) (t : term)
   : option (inductive * mvp_key * list nat * list nested_binder * list term) :=
   match t with
   | tInd ind u args =>
@@ -173,6 +173,142 @@ Definition mvp_bixn_key (d : nat) (cty : nat -> option nested_binder) (t : term)
     end
   | _ => None
   end.
+
+(** ** Run 120 (D118-1, option B): type-valued arguments are not moved
+
+    With the mode flag [mvp_ftk] on, an argument at a parameter whose
+    declared type is a sort is not moved by the run 84 rule when its local
+    variables can be captured: it stays in the key and its local variables
+    are ordinary captures, so that no capture binder lives one universe
+    above the container and the copy keeps the container's sort.  Nonuniform parameters still move (the
+    recursion of the container changes them).  With the flag off the key is
+    the run 107 one ([mvp_bixn_key0]). *)
+Definition mvp_bixn_tyv (pars : context) (j : nat) : bool :=
+  match nth_error pars j with
+  | Some dc => match dc.(decl_type) with tSort _ => true | _ => false end
+  | None => false
+  end.
+
+Section KeyB.
+Context (cty : nat -> option nested_binder).
+
+(** Every copy-local variable of [a] has a representable capture type
+    ([cty], i.e. [mvp_born_capty]: closed up to the parameters and
+    target-free). *)
+Definition mvp_bixn_capb (d : nat) (a : term) : bool :=
+  forallb (fun i => if noccur_between i 1 a then true else
+                    match cty i with Some _ => true | None => false end) (seq 0 d).
+
+(** A varying argument at a sort-typed parameter is kept when its local
+    variables can be captured; otherwise it moves as before (keeping it
+    would refuse the occurrence: [mvp_born_binders] fails). *)
+Definition mvp_bixn_mvb_b (pars : context) (nr d j : nat) (a : term) : bool :=
+  (if mvp_bixn_tyv pars j then
+     (if mvp_bix_mvb target d a then negb (mvp_bixn_capb d a) else false)
+   else mvp_bix_mvb target d a) || ((nr <=? j) && no_ind_occ target a).
+
+(** Option B moves no more than the run 107 rule. *)
+Lemma mvp_bixn_mvb_b_le pars nr d j a : mvp_bixn_mvb_b pars nr d j a -> mvp_bixn_mvb nr d j a.
+Proof.
+  rw /mvp_bixn_mvb_b /mvp_bixn_mvb. destruct mvp_bixn_tyv; [|done].
+  by destruct (mvp_bix_mvb target d a).
+Qed.
+
+Fixpoint mvp_bixn_kept_b (pars : context) (nr d j : nat) (ps : list term) : list term :=
+  match ps with
+  | [] => []
+  | a :: ps => (if mvp_bixn_mvb_b pars nr d j a then mvp_bix_hole else a) :: mvp_bixn_kept_b pars nr d (S j) ps
+  end.
+
+Fixpoint mvp_bixn_mvs_b (pars : context) (nr d j : nat) (ps : list term) : list term :=
+  match ps with
+  | [] => []
+  | a :: ps => (if mvp_bixn_mvb_b pars nr d j a then [a] else []) ++ mvp_bixn_mvs_b pars nr d (S j) ps
+  end.
+
+Fixpoint mvp_bixn_args_b (pars : context) (nr d p : nat) (cs : list nat) (r j : nat) (ps : list term) : list term :=
+  match ps with
+  | [] => []
+  | a :: ps =>
+    if mvp_bixn_mvb_b pars nr d j a then tRel (p - 1 - r) :: mvp_bixn_args_b pars nr d p cs (S r) (S j) ps
+    else lift0 p (mvp_abstract cs d a) :: mvp_bixn_args_b pars nr d p cs r (S j) ps
+  end.
+
+Fixpoint mvp_bixn_binders_b (pars0 : context) (nr d : nat) (u : Instance.t) (cs : list nat) (r j : nat)
+  (prev : list term) (ps : list term) (pars : context) : option (list nested_binder) :=
+  match ps, pars with
+  | [], _ => Some []
+  | a :: ps, dc :: pars =>
+    if mvp_bixn_mvb_b pars0 nr d j a then
+      match mvp_bixn_binders_b pars0 nr d u cs (S r) (S j) (map (lift0 1) prev ++ [tRel 0]) ps pars with
+      | Some bs => Some ({| nb_name := dc.(decl_name); nb_sort := subst_instance u dc.(decl_sort);
+                            nb_type := subst (List.rev prev) 0 (subst_instance u dc.(decl_type)) |} :: bs)
+      | None => None
+      end
+    else mvp_bixn_binders_b pars0 nr d u cs r (S j) (prev ++ [lift0 r (mvp_abstract cs d a)]) ps pars
+  | _ :: _, [] => None
+  end.
+
+End KeyB.
+
+(** Three cases: nothing varies (the run 84 key); every varying argument is
+    type-valued and kept (the run 57 capture key, captures in the run 84
+    canonical order); otherwise the run 107 key over the option B test. *)
+Definition mvp_bixn_key_b (d : nat) (cty : nat -> option nested_binder) (t : term)
+  : option (inductive * mvp_key * list nat * list nested_binder * list term) :=
+  match t with
+  | tInd ind u args =>
+    if ind.(inductive_mind) == target then None else
+    match mvp_bcontainer Σ ind with
+    | Some (c, b) =>
+      let n := c.(ind_npars) in
+      let nr := c.(ind_npars_rec) in
+      let ps := firstn n args in
+      let pars := List.rev c.(ind_params) in
+      if forallb (fun a => negb (mvp_bix_mvb target d a)) ps && (nr =? n) then
+        mvp_bix_key Σ target d cty t
+      else if forallb (fun ja : nat * term => negb (mvp_bixn_mvb_b cty pars nr d ja.1 ja.2))
+                (combine (seq 0 #|ps|) ps) && (nr =? n) then
+        match mvp_born_key Σ target d cty t with
+        | Some (ind', k', cs0, bs0) =>
+          if #|cs0| <=? 1 then Some (ind', k', cs0, bs0, []) else
+          let cs := mvp_bix_order d ps cs0 in
+          match mvp_born_binders cty 0 (List.rev cs) with
+          | Some bs => Some (ind', (ind.(inductive_mind), u, map (mvp_abstract cs d) ps), cs, bs, [])
+          | None => None
+          end
+        | None => None
+        end
+      else
+      if mvp_icontainer_nu c && (#|args| =? n + #|b.(ind_indices)|) &&
+         existsb (fun a => negb (no_ind_occ target a)) ps &&
+         forallb (no_ind_occ target) (skipn n args)
+      then
+        let kept := mvp_bixn_kept_b cty pars nr d 0 ps in
+        let cs := mvp_bix_order d kept (mvp_occ_captures Σ d (tInd ind u (kept ++ skipn n args))) in
+        let mvs := mvp_bixn_mvs_b cty pars nr d 0 ps in
+        match mvp_born_binders cty 0 (List.rev cs),
+              mvp_bixn_binders_b cty pars nr d u cs 0 0 [] ps pars with
+        | Some bs, Some ms =>
+          if forallb (fun nb => no_ind_occ target nb.(nb_type)) ms then
+            Some (ind, (ind.(inductive_mind), u, mvp_bixn_args_b cty pars nr d #|mvs| cs 0 0 ps), cs, bs ++ ms, mvs)
+          else None
+        | _, _ => None
+        end
+      else None
+    | None => None
+    end
+  | _ => None
+  end.
+
+(** The key of the table: the mode flag of the second field table selects
+    the rule (off: the run 107 computation, unchanged). *)
+Definition mvp_bixn_key (d : nat) (cty : nat -> option nested_binder) (t : term)
+  : option (inductive * mvp_key * list nat * list nested_binder * list term) :=
+  if mvp_ftk then mvp_bixn_key_b d cty t else mvp_bixn_key0 d cty t.
+
+Lemma mvp_bixn_key_off d cty t : mvp_ftk = false -> mvp_bixn_key d cty t = mvp_bixn_key0 d cty t.
+Proof. rw /mvp_bixn_key. by move=> ->. Qed.
 
 Fixpoint mvp_bixn_norm (T : mvp_btab) (d : nat) (cty : nat -> option nested_binder) (t : term) {struct t}
   : mvp_btab * term :=

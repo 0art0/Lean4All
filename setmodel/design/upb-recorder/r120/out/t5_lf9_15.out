@@ -1,0 +1,18 @@
+PREP ntab 78 (46s)
+LF9 15 conv_Case nargs=31 gb=21 g=20 g1=20 beta-after-gb=[23 24 30] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_beta nargs=17 gb=12 g=13 g1=12 beta-after-gb=[13 14 15 16] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_zeta nargs=10 gb=7 g=8 g1=7 beta-after-gb=[8 9] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_iota_rel nargs=28 gb=18 g=17 g1=17 beta-after-gb=[22 25] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_iota_irrel nargs=29 gb=18 g=17 g1=17 beta-after-gb=[19 22] index_free=0 lead_at_gb(cvy8)=0 lead_at_gb(lic9)=0 late-failing=[]
+LF9 15 conv_quot_lift nargs=30 gb=27 g=26 g1=26 beta-after-gb=[28 29] index_free=0 lead_at_gb(cvy8)=0 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_quot_ind nargs=28 gb=25 g=24 g1=24 beta-after-gb=[26 27] index_free=0 lead_at_gb(cvy8)=0 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_η_fun nargs=12 gb=7 g=8 g1=7 beta-after-gb=[8 9 10] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_up_Prod nargs=10 gb=6 g=7 g1=6 beta-after-gb=[7] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_up_dom nargs=12 gb=6 g=7 g1=6 beta-after-gb=[7 8] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_upA_beta nargs=20 gb=14 g=15 g1=14 beta-after-gb=[15 16 18 19] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+LF9 15 conv_Construct_irr nargs=24 gb=13 g=21 g1=13 beta-after-gb=[21 22] index_free=0 lead_at_gb(cvy8)=1 lead_at_gb(lic9)=1 late-failing=[]
+STR lf9 15 done (0.2s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 48.54 s 212920 KB
+RUN EXIT 2

@@ -93,6 +93,9 @@ Fixpoint mvp_pin_erase (t : term) : term :=
   (* run 25: the branches and the scrutinee of a [match] *)
   | tCase ci p c brs =>
     tCase ci p (mvp_pin_erase c) (map (fun br => {| bcontext := br.(bcontext); bbody := mvp_pin_erase br.(bbody) |}) brs)
+  (* run 120 (D119-1): the instance, the parameters and the sort of a
+     projection are annotation slots *)
+  | tProj p _ _ _ c => tProj p [] [] ae_sort (mvp_pin_erase c)
   | t => t
   end.
 

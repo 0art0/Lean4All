@@ -1,0 +1,17 @@
+PREP ntab 78 (48s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 0 info: bodies=1 ctors=45 npars=5 nparams=5 letfields=0 zeta_some=1 nests_through_replaced=0 fresh=1
+STR kkz 0 done (0.0s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 1 source_shapeb=1
+STR kkz 1 done (0.0s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 2 source_okb=1
+STR kkz 2 done (0.0s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 3 block_okb=0
+STR kkz 3 done (0.0s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 4 params_assumptions=1
+STR kkz 4 done (0.0s)
+KK KKC z=1 MetaRocq.PCUIC.PCUICCumulativitySpec.convSpec0 check 9 monomorphicb=1
+STR kkz 9 done (0.0s)
+C 0 closure: fails [] queries 4 uncert 0 (1.7s)
+TOTAL uncert distinct 0
+TIME 50.38 s 212760 KB
+RUN EXIT 0

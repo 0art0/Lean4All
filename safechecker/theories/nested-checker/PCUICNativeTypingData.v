@@ -177,12 +177,19 @@ Definition annotate_constructor kn ninds npars u (cd : NT.Env.constructor_body) 
     NEP.cstr_indices := map annotate named.(NT.Env.cstr_indices);
     NEP.cstr_type := annotate named.(NT.Env.cstr_type);
     NEP.cstr_arity := named.(NT.Env.cstr_arity) |}.
+(** The projections of a primitive record are translated like its
+    constructor arguments.  Template Rocq stores no sort for a projection:
+    [proj_sort] is the placeholder, filled in by the re-annotation pass of
+    the set model (the sort of the constructor argument). *)
+Definition annotate_projection (p : NT.Env.projection_body) : NEP.projection_body :=
+ {| NEP.proj_name := p.(NT.Env.proj_name); NEP.proj_relevance := p.(NT.Env.proj_relevance);
+    NEP.proj_type := annotate p.(NT.Env.proj_type); NEP.proj_sort := witness_sort |}.
 Definition annotate_body kn ninds npars u (b : NT.Env.one_inductive_body) : NEP.one_inductive_body :=
  {| NEP.ind_name := b.(NT.Env.ind_name); NEP.ind_indices := map annotate_decl b.(NT.Env.ind_indices);
     NEP.ind_sort := native_compact_sort b.(NT.Env.ind_sort); NEP.ind_type := annotate b.(NT.Env.ind_type);
     NEP.ind_type_sort := witness_sort; NEP.ind_kelim := Some b.(NT.Env.ind_kelim);
     NEP.ind_ctors := map (annotate_constructor kn ninds npars u) b.(NT.Env.ind_ctors);
-    NEP.ind_projs := []; NEP.ind_relevance := b.(NT.Env.ind_relevance) |}.
+    NEP.ind_projs := map annotate_projection b.(NT.Env.ind_projs); NEP.ind_relevance := b.(NT.Env.ind_relevance) |}.
 Definition annotate_block kn (md : NT.Env.mutual_inductive_body) : NEP.mutual_inductive_body :=
  {| NEP.ind_finite := md.(NT.Env.ind_finite); NEP.ind_npars := md.(NT.Env.ind_npars); NEP.ind_npars_rec := md.(NT.Env.ind_npars_rec);
     NEP.ind_params := map annotate_decl md.(NT.Env.ind_params);

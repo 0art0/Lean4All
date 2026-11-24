@@ -1,0 +1,2 @@
+F sProp | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.644", 0)]
+T mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.644", 0); (Level.level "MetaRocq.Common.BasicAst.820", 0); (Level.level "MetaRocq.Common.BasicAst.821", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.644", 0)]

@@ -1,0 +1,24 @@
+PREP ntab 78 (50s)
+L11 ctors_lead11: fails [15 18]
+L8 ct11 queries 25 uncert 0 (0.2s)
+L12 ctors_lead_x2: fails []
+L8 ct12 queries 32 uncert 0 (0.3s)
+L12 ctors_lead_x (full): fails [15 18]
+L8 ct12x queries 13 uncert 0 (0.1s)
+KEYS11B key 15 failing subchecks [5]
+KEYS11B key 18 failing subchecks [5]
+L8 keys11b queries 102 uncert 1 (1.2s)
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+L12 key_okb_gb (msh_mt): fails [1 3 13 15 18]
+L8 keys12 queries 91 uncert 1 (1.3s)
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+L12 key_okb_gb (bsh_mt): fails [15 18]
+L8 keys12b queries 91 uncert 1 (1.3s)
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+BF12B key 15 refused_old 6 refused_born 6 differ 0
+BF12B key 18 refused_old 6 refused_born 6 differ 0
+L8 bf12b queries 50 uncert 0 (2.4s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 59.37 s 222756 KB
+RUN EXIT 2

@@ -26,8 +26,11 @@ Set Default Goal Selector "!".
 Import PCUICEnvironment.
 
 (** ** The second table *)
-Class mvp_ftab2 := { mvp_ftl2 : list (term × mvp_nc2) }.
-#[global] Instance mvp_ft2_nil : mvp_ftab2 | 100 := {| mvp_ftl2 := [] |}.
+(** [mvp_ftk] (run 120) is the mode flag of the born key of
+    [NestedMvpBornNu.v]: on, arguments at sort-typed parameters are not
+    moved (D118-1, option B); off, the run 107 key. *)
+Class mvp_ftab2 := { mvp_ftl2 : list (term × mvp_nc2) ; mvp_ftk : bool }.
+#[global] Instance mvp_ft2_nil : mvp_ftab2 | 100 := {| mvp_ftl2 := [] ; mvp_ftk := false |}.
 
 Definition mvp_ft2cert {ft2 : mvp_ftab2} (t : term) : option mvp_nc2 :=
   option_map snd (find (fun p => p.1 == t) mvp_ftl2).

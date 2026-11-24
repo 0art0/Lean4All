@@ -1,0 +1,35 @@
+PREP ntab 78 (48s)
+L11 allb11: fails []
+L8 al11 queries 194 uncert 2 (2.5s)
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+L11 cap11: fails [15 18]
+L8 cap11 queries 159 uncert 4 (2.7s)
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.812", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.MROption.136", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+CFL11 entry 15 none 2 Le 5
+CFL11 entry 18 none 2 Le 5
+L8 cfl11 queries 159 uncert 4 (3.8s)
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.812", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.MROption.136", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+L11 ctors_lead11: fails [15 18]
+L8 ct11 queries 25 uncert 0 (0.2s)
+KEYS11 key 1 failing subchecks [5]
+KEYS11 key 3 failing subchecks [5]
+KEYS11 key 13 failing subchecks [5]
+KEYS11 key 15 failing subchecks [5]
+KEYS11 key 18 failing subchecks [5]
+L8 keys11 queries 102 uncert 1 (1.1s)
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+KEYS11B key 15 failing subchecks [5]
+KEYS11B key 18 failing subchecks [5]
+L8 keys11b queries 102 uncert 1 (1.1s)
+ALLUN mk [(Level.level "MetaRocq.Common.BasicAst.643", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.Universes.2081", 0)]
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 62.01 s 232492 KB
+RUN EXIT 2

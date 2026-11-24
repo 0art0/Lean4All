@@ -1,0 +1,249 @@
+# Run 121 — T5: from "the acceptance is true on the real block" to "`mvp_env_okb_n` accepts `typing`"
+
+Reading and analysis only.  Every link below gives: what exists (file, theorem, hypotheses),
+what is missing, an honest size estimate, and what it depends on.  "Routine" means: the
+statement is known and the proof follows an existing pattern in the development; "design"
+means that a choice has to be made before any line is written.  Sizes are lines of Rocq.
+
+The inventory of what still makes the acceptance false is `R121-inventory.md` (classes c1–c6).
+This document starts where that one stops, but §0 recalls the prerequisites, because three of
+them (c2, c5, c6) are not checker extensions of the kind done in runs 113–121.
+
+## 0. Prerequisite: the acceptance is true (not reached in run 121)
+
+| class | status after run 121 | what is left | size |
+|---|---|---|---|
+| c1 entry 11 (`Sort.t` unfolded) | arm `mvp_cv_d10` proved (`NestedMvpConvD10.v`), acceptance `mvp_born_okb_gul12/gul13` (`NestedMvpBornL11.v`) | nothing in the theory; table re-certification | done |
+| c3 beta field after a born field (15, 18; 29 fields in 12 ctors) | step (a): `copy_fields_typed_gbl` over an abstract field-domain list and guard (`NestedMvpCtorTyping.v`) | step (b) up to the constructor, done after this table was written: `mvp_beta_fdl_b`, `copy_fields_typed_gbb`, `copy_ncc_typed_genl`/`genb`, `mvp_beta_fieldsb_wlb`, `mvp_beta_key_okb_gb`, `mvp_born_leadb_x2`, `born_ctor_typed_gb_mtl`, `born_ctor_typed_gb_mtb` (`NestedMvpBornFields.v`, `NestedMvpBornCtorB.v`); remaining: the n3 form of the lead check without conjunct 1, the call sites of `NestedMvpBornMt.v` over `born_ctor_typed_gb_mtb`, key check + acceptance + consumers, measurement | 300–500, routine, 3–5 h |
+| c6 open beta arguments (15, 18; 6 fields, 7 arguments) | diagnosed (new class) | c6a: projection-aware level test and inference in the open-argument oracle (`mvp_xoko_g`), 5 arguments; c6b: `conv_delta` field 5, finer strengthening than `mvp_xo_drop_g`, 2 arguments.  `mvp_beta_xokw` is called inside `mvp_beta_fieldb_w` (gate file): needs an additive parametrised copy of the `_w` family (fieldb, fieldsb, key check, cap) and of its model-side lemmas (`tau_xoko_mem`, `tau_xokw_mem`) | 600–1000; c6a routine, c6b small design question (which prefix of the domains may be kept); D121-3 |
+| c2 `conv_iota_irrel` (15, 18) | premise of T2 refuted: in the compiled block the trailing lets are assumptions | design decision D121-1 (zeta pre-pass on replaced containers + inferable expanded index, or keep let bodies in the compiled block, or reorder the source) | open design; ≥ 500 whichever option |
+| c5 replaced step of `convSpec0` | measured for the first time: `mvp_nested_cap_okb` false (`source_shapeb`, `block_okb`, `fields_okb`, `copies_validb`) | design decision D121-2 (see link L7) | open design |
+| c4 `hcpsa` | copy route: removable (approved, not done); originals route: still false on the real table | T4 (i) mechanical, ~100 lemmas, 26 files to retime; (ii) restate `mvp_original_field` / `orig_occ_typed_g` over `mvp_cap_sort_u` | (i) 150 edits, routine; (ii) 200–400, small design question |
+
+## 1. The chain
+
+Notation: Σ1 = environment before `convSpec0`; d′ = `(mvp_mutualize_kk cs rest).1` (KK
+translation of the rest, containing the compiled block `tg0` of `convSpec0`); md′ = the top
+block `typing` renamed (`mvp_kk_ren`) and zeta'd; `b` = born table
+`mvp_bshare_bixk_n3_k`; `mt` = born block; Σ″ = `(kn, md′) :: (tg, mt) :: d′`.
+
+### L1. One acceptance predicate (consolidation)
+
+- Exists: the generic `mvp_born_okb_gulx sb Σ kn target md acb icv lic lsc kb Lf lk oki cv b`
+  (`NestedMvpBornLx.v`), of which gul9/10/10b/12/12b are instances; lazy disjunctions
+  gul11, gul13; `_of_` lemmas and `mvp_born_okb_gul13_inv`; generic monotonicity in the
+  oracles (`NestedMvpBornL10.v`, Sections `MonoCv`, `MonoAcc`); argument check
+  `mvp_args_capb_n15`; conversion `mvp_cv_d10`.
+- Missing: nothing mathematical.  The final predicate should be defined ONCE, after c2/c3/c6
+  are closed, as `mvp_born_okb_gulx` at the last oracles with the key check read at `bsh_mt`
+  (the `b` forms: `gul12b`); the lazy `if old then true else new` towers (gul8…gul13,
+  n5…n15, d2…d10) are needed only where an old acceptance is already consumed, which is
+  nowhere in the gate.  Recommended: keep the towers as they are (they are proved) and name
+  the top `mvp_born_okb_final`, with one lemma `mvp_born_okb_final_inv` returning the eight
+  conjuncts at the final oracles.
+- Size: 60–100, routine.  Depends on: c2/c3/c6 arms existing.
+
+### L2. Acceptance ⇒ every constructor of the born block is typed
+
+- Exists: `born_ctor_any_typed_lv11(_mt)`, `born_ctor_typed_lv11(_mt)`,
+  `born_ctor_idx_any_lv11(_mt)` (`NestedMvpBornL11.v`), instances of `born_ctor_any_typed`
+  (`NestedMvpBornOld.v:168`) / `born_ctor_any_typed_mt` (`NestedMvpBornMt.v:208`).  Their
+  hypotheses are the per-conjunct facts (`ik keys T`, cap, lead, key checks) plus the
+  section context of `NestedMvpCtorTyping.v`, which contains `hcpsa` (c4).
+- Missing: (i) `hcpsa` removed from the copy route (T4 i) and discharged or restated on the
+  originals route (T4 ii); (ii) a body-level theorem in the style of
+  `mvp_born_bodies_check` (`NestedMvpBornBody.v:416`) taking the FINAL acceptance at the
+  table `mvp_bshare_bixk_n3_k`: today `mvp_born_copy_body_check`, `mvp_born_copies_valid`,
+  `mvp_born_originals_valid`, `mvp_born_params_valid`, `mvp_born_itargetb` all take
+  `hok : mvp_born_okb_bsh D kn target md b` with `b := mvp_bshare …` (old acceptance, old
+  table).
+- Size: (ii) 300–500, routine (re-run the proofs of `NestedMvpBornBody.v` with the new
+  consumers; the table is abstract in most lemmas).  Depends on: L1, c4.
+
+### L3. Born-env step theorem at the new acceptance
+
+- Exists: `mvp_born_target_environment` (`NestedMvpBornBody.v:443`) and
+  `nested_target_step_born_env` (`ModelNestedBornStep.v:17`).  Hypotheses: wf Σ0,
+  `accepts_production_positivity pc`, `on_udecl`, fresh `kn`/`target`, `on_inductive kn md`,
+  `mvp_source_okb md`, `mvp_block_okb md`, parameters are assumptions, `mvp_indexed_capb`,
+  `mvp_fields_okb`, `mvp_order_capb`, `mvp_copy_sorts_okb`, `mvp_caps_okb`, `mvp_deps_gokb`,
+  and `mvp_born_okb_bsh rest kn target md (mvp_bshare rest kn target md)`.  Conclusion: wf of
+  `(target, mt) :: rest`, `on_inductive target mt`, supported/plain, `iblock_shape`.
+- Missing: the same theorem with (a) the final acceptance at `mvp_bshare_bixk_n3_k`
+  (the bixk-table bridge `mvp_bixk_capsb`, `NestedMvpBornIxK.v:231`, open since run 99);
+  (b) WITHOUT the old-chain hypotheses that are false on the real top block: run 82/83
+  measured on the zeta'd `typing` block `mvp_fields_okb` false (4 rows), `mvp_order_capb`
+  false, `mvp_deps_capb` false, `mvp_copy_sorts_okb` / `mvp_caps_okb` not finished in
+  2700 s.  Each use of these in `NestedMvpBornBody.v` (`hord`, `hsorts`, `hcaps`, `hdeps`,
+  `hfo`) has to be replaced by the corresponding conjunct of the acceptance (order =
+  `mvp_order_gb` in the key check; sorts = `mvp_cap_sorts_okb_u`; deps/fields = the born
+  `allb` and `itargetb` facts).
+- Size: 500–900.  (a) routine; (b) contains one real question: `mvp_born_itargetb` needs
+  `mvp_fields_okb` and `mvp_deps_gokb` to prove the positivity side (`itargetb`) of the born
+  block — whether the born acceptance already implies it has NOT been checked.  Depends on:
+  L2.
+
+### L3b. Lifted fields in the born block (what is left of D99: emission of `nfu_up`)
+
+- Exists (run 103, D99-1): `mpos_up` in `ModelRecursive.v`, `SupportedPositivityUp.v`
+  (`prod_ind_shape_u`, `plain_tel_u`), `ModelNestedPosUp.v` (`nested_constructor_view_u`
+  with `nfu_up` fields, `specialized_constructor_model_telescope_u`): the model side
+  accepts a constructor with lifted fields.
+- Missing: the born block `mt` is built by `nested_declaration_block` from
+  `nested_field_view` (no `nfu_up`), and `mvp_born_target_environment` concludes
+  `supported_decl`/`plain_decl`/`iblock_shape` for that block.  The new acceptance accepts
+  born fields under lifts (arms n3u…n15).  It has not been checked whether the block that
+  the born compiler emits for those fields is still `supported`/`plain` in the old sense
+  (then nothing is missing) or needs the `_u` views (then `nested_declaration_block`,
+  the body check and `realized_cons_block` must be instantiated at the `_u` view).
+- Size: 0 or 300–700; one measurement decides (evaluate `supported_decl`-side booleans on
+  the born block of the real table in the recorder).  Not done in run 121.
+
+### L4. The universe table inside the theorem (certified oracle)
+
+- Exists: `mvp_tab_certw` (`NestedMvpOrcTab.v:79`), `mvp_up_tabw_sound` (:82): a table
+  certified by the kernel-side check gives `mvp_up_sound`; the gate-side consistency
+  theorems already take a table (`checked_consistency_gen_nu`, `checked_empty_inductive_nu`,
+  `NestedEnvConsistency.v:214/225`, arguments `pairs tbl ncs`).
+- Missing: the final list of pairs as a Rocq definition next to the gate tests (today: 383
+  pairs in the recorder's `cert.txt` + the pairs added in run 121), and the statement that
+  the acceptance is evaluated with `mvp_orc_tab` of exactly that list.
+- Size: 50 + the data.  Routine.  Cost: certifying the table is a few minutes of
+  `vm_compute`; it is NOT part of the gate evaluation if stated as a separate boolean
+  hypothesis `mvp_tab_certw … = true` (as `_nu` does).
+
+### L5. Model of the born block (realisation)
+
+- Exists: `mvp_kkb_step` (`ModelNestedKKBorn.v:85`) = `nested_target_step_born_env` +
+  `G.realized_cons_block`; `mvp_kkb_top_wf` (:57); `mvp_kkb_env_model` (:121): from
+  `mvp_kk_envb univs retro cs ((kn, md) :: pre) base`, the old-chain checks and
+  `mvp_born_okb_bsh`, concludes wf (at `mvp_true_pc`) of Σ″ and a realised model `g` of
+  `(tg, mt) :: d′` with `iblock_shape`.
+- Missing: restate over L3 (mechanical once L3 exists: the proof is two applications).
+- Size: 80–150, routine.  Depends on: L3, L7 (the hypothesis `mvp_kk_envb` on d′).
+
+### L6. `kn` itself: container ⊆ copy and ⊇ (aliasing)
+
+- Exists: `born_copy_fwd` (`ModelNestedBornReal.v:265`), `born_copy_img_fwd` (:282): the
+  image of a born copy is included in the container's interpretation (⊆).  The top block
+  `kn` (which nests through the replaced name) is to be modelled by aliasing
+  `g(kn, i) := g(tg, i)`.
+- Missing: the converse inclusion (⊇), i.e. `tau_img … j (cs ++ Is) ≡ iblock_original g
+  (kc k) b (uc k) v (Kf k cs) Is`; planned proof: lexicographic induction (born-key order,
+  then `iblock_least` of the plain container).  Then `realized` for the `kn` declaration
+  from the alias (constructors of `kn` typed in Σ″ and interpreted through `tg`).
+- Size: ⊇ 600–1200, NOT routine (the induction measure across born keys has never been
+  written; this is the main open mathematical item of the model side).  Alias step
+  200–400, routine after ⊇.  Depends on: L5.  Open question: with the copy sorts as they
+  are on the real table (18 old born copies have the container sort, D119-5), is copy =
+  container still the right statement, or copy ≅ container up to the sort lift?  This must
+  be answered before starting.
+
+### L7. The rest of the environment: `mvp_kk_envb` on d′ (includes NEW class c5)
+
+- Exists: `mvp_kk_env_model` (`NestedMvpMutualizeKKEnv.v:192`): needs `mvp_kk_lastb`,
+  wf/extends/realised base, wf + `axiom_free` decls, and
+  `mvp_kk_envb univs retro cs ((kn, dtop) :: pre) base`, whose per-step boolean
+  `mvp_kk_stepb` asks, for every inductive, fresh ∧ `mvp_s2_keys_okb` ∧ `mvp_closedb` ∧
+  `mvp_tbl_fok` ∧ `mvp_nested_cap_okb`.
+- Missing: on the replaced container `convSpec0` this boolean is FALSE (run 121, recorder):
+  let-bound fields (11), `mvp_block_okb` (`ind_npars_rec` 4 vs 5 parameters), `mvp_fields_okb`,
+  `mvp_copies_validb`; four conjuncts not evaluated.  So the compiled block `tg0` of
+  `convSpec0` is in d′ without any theorem that d′ is well-formed or has a model; the
+  handoff (run 80) already notes "the model of convSpec0 in Σ′ is NOT built".  Options
+  (D121-2): (A) treat `convSpec0` by the born path too (it is a nested block whose
+  containers are plain): needs the born acceptance on a second block, with its own table
+  and probe; (B) relax the old capture gate for a replaced step (non-uniform parameter,
+  zeta pre-pass, `fields_okb`/`copies_validb` causes still to be diagnosed); (C) change the
+  source (`PCUICCumulativitySpec.v`) so that `convSpec0` fits — outside `setmodel/`.
+- Size: not estimable before the decision; (A) is at least the size of what was done for
+  `typing` in the checker (no new theory, a new measurement campaign); (B) ≥ 500 with open
+  causes.  This link is independent of L1–L6 and can be worked in parallel.
+
+### L8. Link back to Σ (the user-facing statement is about the original environment)
+
+- Exists: `mvp_kkb_top_wf`, the KK step theorems (wf/extends of the translated environment),
+  `checked_model_n`, `checked_consistency_gen_n(u)`, `checked_empty_inductive_n(u)`
+  (`NestedEnvConsistency.v:176–225`, not to be edited) which follow the arms of
+  `mvp_env_okb_n` through `genv_checked_n`.
+- Missing: an arm of `genv_checked_n` for the born top step: from the model of Σ″ to the
+  statement about the source environment (typing in Σ implies typing in Σ″ under the
+  renaming ρ; consistency is then inherited).  The existing arms do this for the old
+  capture path (`mvp_nested_f_okb` etc.); the born arm needs the same three facts
+  (translation preserves typing, the model of the translated environment, the empty type
+  stays empty) with the born block in place of the compiled one.
+- Size: 300–600, routine by analogy with the `fplitbdergyaf` arm, provided L5–L7 give the
+  same shape of conclusion (wf + realised + `iblock_shape`).  Depends on: L5, L6, L7.
+
+### L9. Wiring in the gate; the two-pass compile switch (D99-2)
+
+- Exists: `mvp_env_okb_n` (`ModelNestedEnv.v:8004`) is a lazy chain of arms
+  (`mvp_block_okb_n_r22 || mvp_nested_f_okb || mvp_nested_fc_okb`, then `fu fs fw fp fr
+  fplitbder frlitbder fpl frl fplc frlc fplitbdergyaf frlitbdergyaf`).
+- Missing: (i) a last arm `if <all old arms> then true else mvp_kkb_envb …` evaluating, on
+  a declaration that nests through a replaced name, the KK translation, the table and the
+  final acceptance.  The arm must be added in a NEW file wrapping `mvp_env_okb_n`
+  (`mvp_env_okb_nb := if mvp_env_okb_n … then true else …`), since `ModelNestedEnv.v` and
+  the consistency file are frozen; the theorems of `NestedEnvConsistency.v` are then
+  re-stated for `_nb` in a new file.  The live arms keep their computation by construction.
+  (ii) D99-2 as written in run 99 (two-pass compile: captures before arguments, in
+  `mvp_arg_k/c` of `NestedMvpCompile.v`): run 103 measured that re-sourcing fixes 2 of the
+  31 lift-headed arguments only, and since run 115–120 the raw-argument conjunct passes on
+  all 78 entries with `mvp_args_capb_n15` on the mode-kb table (P24).  So the switch is NOT
+  needed for the acceptance any more; what remains of D99 is the emission side (link L3b).
+  Proposal: close D99-2 as "not needed", confirm D120-5 (mode kb is the wired table).
+- Size: 200–400, routine.  Depends on: L8.
+
+### L10. Cost of evaluating the acceptance in the gate
+
+- Measured: P24 (run 120) evaluates the acceptance conjuncts in 6258 s, 6.3 GB; the present
+  gate evaluation is about 102 s; building Σ′ alone is 103 s (mostly the compile of
+  `convSpec0`).  The recorder (extracted OCaml) evaluates all conjuncts on the 78 entries in a few minutes, so
+  the cost is `vm_compute` on large terms and repeated work (each of the ~25 probe components
+  recomputes `prep`; the inventory conjuncts recompute the same inference per arm of the
+  lazy towers), not the algorithm.
+- Missing: (i) a profile per conjunct in Rocq (never done: P24 measures the sum); (ii) the
+  lazy towers gulN/nN/dN evaluate the failing old arms first on the three hard entries —
+  the final predicate (L1) should call the last arm directly; (iii) sharing of the table
+  and of `prep` across conjuncts (`let`-bound once).
+- Constraint: the present gate time must not change.  Since the new arm is evaluated only
+  when all old arms fail (L9), the existing tests are unaffected by construction; the
+  `typing` test itself is NEW and will cost what the acceptance costs.  Realistic target
+  after (ii)–(iii): 15–30 minutes and < 8 GB for the `typing` test — to be kept OUT of
+  `ModelNestedEnvTests.v` (frozen), in a separate test file not built by default.
+- Size: 100–200 of restructuring, routine; one decision: is a test of that duration
+  acceptable in the default build (D121-4)?
+
+### L11. The final switch
+
+- `mvp_env_okb_nb` accepts the elaborated `typing` block: one `vm_compute` test (L10), then
+  `checked_consistency_gen_nu`-style theorem instantiated on it.  No further proof.
+- Depends on: everything above, and on §0.
+
+## 2. Summary
+
+| link | exists | missing | size | kind |
+|---|---|---|---|---|
+| §0 c3 (b) | `copy_fields_typed_gbl`, `copy_fields_typed_gbb`, `copy_ncc_typed_genb`, `mvp_beta_key_okb_gb`, `mvp_born_leadb_x2`, `born_ctor_typed_gb_mtb` (added after this document was first committed) | acceptance chain above the born constructor theorem | 300–500 | routine |
+| §0 c6 | diagnosis | parametrised `_w` family + projection-aware oracle | 600–1000 | routine + small design (c6b) |
+| §0 c2 | diagnosis | D121-1 | ≥ 500 | **design** |
+| §0 c4 | diagnosis, approval for (i) | T4 (i), (ii) | 150 edits + 200–400 | routine / small design |
+| L1 | generic `gulx`, towers | final name + inversion | 60–100 | routine |
+| L2 | per-constructor consumers | body-level theorems at the final acceptance | 300–500 | routine |
+| L3 | born-env theorem at the old acceptance | new acceptance, drop old-chain hypotheses | 500–900 | routine + one unchecked point (`itargetb`) |
+| L3b | D99-1 model side | emission of lifted fields in the born block | 0 or 300–700 | one measurement decides |
+| L4 | `mvp_tab_certw`, `_nu` theorems | table as data | 50 + data | routine |
+| L5 | `mvp_kkb_step`, `mvp_kkb_env_model` | restate over L3 | 80–150 | routine |
+| L6 | ⊆ (`born_copy_fwd`) | ⊇ and alias of `kn` | 800–1600 | **open** (induction measure; copy sort) |
+| L7 | `mvp_kk_env_model` | replaced step of `convSpec0` (c5) | not estimable | **design** (D121-2) |
+| L8 | old-path arms of `genv_checked_n` | born arm | 300–600 | routine |
+| L9 | lazy gate chain | wrapper gate `_nb` + restated consistency theorems | 200–400 | routine |
+| L10 | P24 = 6258 s | restructure evaluation, separate test file | 100–200 | routine + decision D121-4 |
+| L11 | — | one test | — | — |
+
+Total of the routine part: about 2 800–4 900 lines.  Three items are not routine and decide
+whether the chain closes at all: **c2/D121-1** (the compiled container loses let bodies),
+**L7/D121-2** (the container `convSpec0` itself is not accepted by any gate), **L6** (copy ⊇
+container).  None of the three is a universe or conversion question of the kind closed in
+runs 113–121; the runs since 113 have been converging on the acceptance of the *top* block
+only, and run 121 shows that this is one of four independent fronts.

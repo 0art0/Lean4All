@@ -1,0 +1,57 @@
+     = (961, [(MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "app_annot_")], true)
+     : (nat × list kername) × bool
+Finished transaction in 3.593 secs (3.586u,0.006s) (successful)
+     = (0, 0, 0, 0, [])
+     : (((nat × nat) × nat) × nat) × list term
+Finished transaction in 9.164 secs (9.125u,0.037s) (successful)
+     = [(MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "convSpec0",
+         28, 0);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "aa_arg", 1, 0);
+        (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"], "mkApp", 6, 0)]
+     : list ((kername × nat) × nat)
+Finished transaction in 0.021 secs (0.021u,0.s) (successful)
+     = [("app_annot_", 1,
+         [("aa_name", "aname", [("0", 0)]); ("aa_sdom", "t", [("0", 0)]);
+          ("aa_scod", "t", [("0", 0)]); ("aa_dom", "Rel1", [("0", 0)]);
+          ("aa_cod", "Rel1", [("0", 0)]); ("aa_arg", "Rel1", [("0", 0)])],
+         [[[("0", 0)]; [("0", 0)]; [("0", 0)]; [("0", 0)]; [(
+           "0", 0)]; [("0", 0)]]])]
+     : list
+         (((ident × nat) × list ((ident × string) × list (string × nat)))
+          × list (list (list (string × nat))))
+Finished transaction in 0.002 secs (0.002u,0.s) (successful)
+     = [("app_annot_", 1,
+         [("aa_name", "aname",
+           [("0", 0); ("MetaRocq.Common.BasicAst.191", 0)]);
+          ("aa_sdom", "t", [("0", 0); ("MetaRocq.Common.Universes.2081", 0)]);
+          ("aa_scod", "t", [("0", 0); ("MetaRocq.Common.Universes.2081", 0)]);
+          ("aa_dom", "Rel1", [("MetaRocq.PCUIC.PCUICAst.89", 0)]);
+          ("aa_cod", "Rel1", [("MetaRocq.PCUIC.PCUICAst.89", 0)]);
+          ("aa_arg", "Rel1", [("MetaRocq.PCUIC.PCUICAst.89", 0)])],
+         [[[("MetaRocq.PCUIC.PCUICAst.89", 0)];
+           [("MetaRocq.PCUIC.PCUICAst.89", 0)];
+           [("MetaRocq.PCUIC.PCUICAst.89", 0)];
+           [("0", 0); ("MetaRocq.Common.Universes.2081", 0)];
+           [("0", 0); ("MetaRocq.Common.Universes.2081", 0)];
+           [("0", 0); ("MetaRocq.Common.BasicAst.191", 0)]]])]
+     : list
+         (((ident × nat) × list ((ident × string) × list (string × nat)))
+          × list (list (list (string × nat))))
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+     = ([(5, 1, 0, [], [("0", 0)])],
+        [(5, 1, 0, ["Rel1"], [("MetaRocq.PCUIC.PCUICAst.89", 0)])],
+        [(5, 1, 0, ["Rel1"], [("MetaRocq.PCUIC.PCUICAst.89", 0)]);
+         (0, 1, 0, ["?"], [("0", 0); ("MetaRocq.Common.BasicAst.191", 0)]);
+         (1, 1, 0, ["?"], [("0", 0); ("MetaRocq.Common.Universes.2081", 0)]);
+         (2, 1, 0, ["?"], [("0", 0); ("MetaRocq.Common.Universes.2081", 0)]);
+         (3, 1, 0, ["?"], [("MetaRocq.PCUIC.PCUICAst.89", 0)]);
+         (4, 1, 0, ["?"], [("MetaRocq.PCUIC.PCUICAst.89", 0)]);
+         (5, 1, 0, ["?"], [("MetaRocq.PCUIC.PCUICAst.89", 0)])])
+     : (list ((((nat × nat) × nat) × list string) × list (string × nat))
+        × list ((((nat × nat) × nat) × list string) × list (string × nat)))
+       × list ((((nat × nat) × nat) × list string) × list (string × nat))
+Finished transaction in 0.028 secs (0.028u,0.s) (successful)
+     = (true, true, true, true, true)
+     : (((bool × bool) × bool) × bool) × bool
+Finished transaction in 11.444 secs (11.392u,0.05s) (successful)
+PjProbe 27.67 user 28.70 real 1964176 KB

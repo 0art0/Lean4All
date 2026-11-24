@@ -1,0 +1,28 @@
+NestedMvpCtorTyping before run1 29.71 s 1718272 KB
+NestedMvpCtorTyping before run2 29.62 s 1715884 KB
+NestedMvpCtorTyping after1 run1 31.78 s 1717020 KB
+NestedMvpCtorTyping after1 run2 30.40 s 1717292 KB
+NestedMvpCtorTyping beforeQ run1 28.92 s 1718076 KB
+NestedMvpCtorTyping afterQ run1 29.13 s 1719332 KB
+NestedMvpCtorTyping beforeQ run2 28.82 s 1715712 KB
+NestedMvpCtorTyping afterQ run2 29.11 s 1716948 KB
+--- second edit (T3 b1: gbb), before = state of fa0536d12
+NestedMvpCtorTyping beforeQ run1 30.14 s 1719540 KB
+NestedMvpCtorTyping afterQ run1 29.52 s 1730080 KB
+NestedMvpCtorTyping beforeQ run2 29.03 s 1717148 KB
+NestedMvpCtorTyping afterQ run2 29.31 s 1728068 KB
+--- third edit (T3 b2: genl/genb), before = state of 573f87078
+NestedMvpCtorTyping beforeQ run1 29.18 s 1730032 KB
+NestedMvpCtorTyping afterQ run1 29.28 s 1729892 KB
+NestedMvpCtorTyping beforeQ run2 29.18 s 1728324 KB
+NestedMvpCtorTyping afterQ run2 29.48 s 1727996 KB
+--- fourth timed edit (T3 b4): NestedMvpBornCtor.v, before = state of c4190dcc9
+NestedMvpBornCtor beforeQ run1 5.41 s 1415788 KB
+NestedMvpBornCtor afterQ run1 5.66 s 1416548 KB
+NestedMvpBornCtor beforeQ run2 5.38 s 1415764 KB
+NestedMvpBornCtor afterQ run2 5.67 s 1416776 KB
+NestedMvpBornCtor beforeQ run1 5.38 s 1415544 KB
+NestedMvpBornCtor afterQ run1 5.52 s 1416704 KB
+NestedMvpBornCtor beforeQ run2 5.38 s 1415588 KB
+NestedMvpBornCtor afterQ run2 5.53 s 1416588 KB
+--- the first pair above (5.41/5.38 -> 5.66/5.67, +5.0%) was with born_ctor_typed_gb_mtb inside the file: SUPERSEDED; the second pair (5.38/5.38 -> 5.52/5.53, +2.7%) is the committed state (mtb moved to the new file NestedMvpBornCtorB.v)

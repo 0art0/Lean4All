@@ -1,0 +1,21 @@
+P1 NestedMvpElabEta run1 6.69 user 7.17 real 1025316 KB
+P1 NestedMvpElabEta run2 6.69 user 7.18 real 1024884 KB
+P1 NestedMvpElab run1 3.19 user 3.66 real 1027616 KB
+P1 NestedMvpElab run2 3.22 user 3.66 real 1027384 KB
+P1 NestedMvpElabD run1 2.67 user 3.14 real 1022532 KB
+P1 NestedMvpElabD run2 2.68 user 3.13 real 1022756 KB
+P1 NestedMvpElabTests run1 62.05 user 63.03 real 2043640 KB
+P1 NestedMvpElabTests run2 62.11 user 63.29 real 2043060 KB
+P1 NestedMvpElabDTests run1 25.49 user 26.36 real 1943892 KB
+P1 NestedMvpElabDTests run2 25.62 user 26.48 real 1944012 KB
+P1 NestedMvpReannotTests run1 53.47 user 55.67 real 1916680 KB
+P1 NestedMvpReannotTests run2 53.17 user 54.04 real 1917060 KB
+P1 NestedMvpMutualizeKScan run1 6.59 user 7.24 real 1452976 KB
+P1 NestedMvpMutualizeKScan run2 6.59 user 7.27 real 1453116 KB
+P1 NestedMvpMutualizeKLastTests run1 6.87 user 7.56 real 1633580 KB
+P1 NestedMvpMutualizeKLastTests run2 6.87 user 7.58 real 1626276 KB
+P1 ModelNestedUpIndTests run1 5.31 user 6.12 real 1868204 KB
+P1 ModelNestedUpIndTests run2 5.27 user 6.11 real 1867920 KB
+P1 ModelNestedEnvTests run1 102.61 user 103.65 real 2009772 KB
+P1 ModelNestedEnvTests run2 104.09 user 105.12 real 2009996 KB
+DONE

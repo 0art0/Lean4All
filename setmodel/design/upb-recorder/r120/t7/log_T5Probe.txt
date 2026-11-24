@@ -1,0 +1,16 @@
+     = ([],
+        ["CTOR convSpec0.conv_iota_irrel nargs=29"; "  ARG 0 ci";
+         "  ARG 1 mdecl"; "  ARG 2 idecl"; "  ARG 3 cdecl";
+         "  ARG 4 indices"; "  ARG 5 c"; "  ARG 6 p"; "  ARG 7 ps";
+         "  ARG 8 brs"; "  ARG 9 br"; "  ARG 10 s"; "  ARG 11 predctx LET";
+         "  ARG 12 ptm LET"; "  ARG 13 _"; "  ARG 14 _"; "  ARG 15 _";
+         "  ARG 16 _"; "  ARG 17 _"; "  ARG 18 _"; "  ARG 19 _";
+         "  ARG 20 _"; "  ARG 21 _"; "  ARG 22 _"; "  ARG 23 _";
+         "  ARG 24 _"; "  ARG 25 cbty LET"; "  ARG 26 _";
+         "  ARG 27 ci_br LET"; "  ARG 28 get_proj LET";
+         "  IDX free<1=false free<2=false free<3=false free<4=false";
+         "  IDX free<1=true free<2=true free<3=true free<4=true";
+         "  IDX free<1=false free<2=false free<3=false free<4=false"])
+     : list string × list string
+Finished transaction in 3.318 secs (3.313u,0.003s) (successful)
+T5Probe 6.80 user 7.56 real 1871368 KB
