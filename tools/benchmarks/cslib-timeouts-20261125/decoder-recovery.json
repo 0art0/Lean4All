@@ -1,0 +1,412 @@
+{
+  "source_commit": "84f4ee2b07bb839249f2d691d08de7813d0f4945",
+  "baseline_source_commit": "320c83982b8031793d694f6d025b18a13911da40",
+  "checker_sha256": "e2e794ba54d8cbbdead245ee7bd657c324f1f7e50a483bc6621622e229730f91",
+  "change": "Checked exact multiplication-origin recovery only after existing raw-numeral and addition-origin checks decline; original arithmetic reification and independent zero result validation remain mandatory.",
+  "prior_full_run_timeouts": [
+    {
+      "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0",
+      "seconds": 600.015136,
+      "limit_seconds": 600.0,
+      "reason": "declaration_deadline",
+      "kind": "constant",
+      "original_declaration": "unchecked-000001",
+      "body_retained": true,
+      "proof_dumped": false,
+      "source_reference": {
+        "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+        "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+        "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0"
+      },
+      "canonical_view_installed": true,
+      "assumption": "original declaration is well-formed; its checking did not finish"
+    },
+    {
+      "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+      "seconds": 600.000988,
+      "limit_seconds": 600.0,
+      "reason": "declaration_deadline",
+      "kind": "constant",
+      "original_declaration": "unchecked-000002",
+      "body_retained": true,
+      "proof_dumped": false,
+      "source_reference": {
+        "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+        "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+        "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0"
+      },
+      "canonical_view_installed": true,
+      "assumption": "original declaration is well-formed; its checking did not finish"
+    }
+  ],
+  "production_proofs": "passed",
+  "routing_regressions": "passed",
+  "native_tests": {
+    "passed": true,
+    "complete": true,
+    "steps": [
+      {
+        "step": "native-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "-j2",
+          "test"
+        ],
+        "exit_code": 0,
+        "seconds": 1301.9043663721532
+      },
+      {
+        "step": "native-memo-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "test-whnf-memo-check"
+        ],
+        "exit_code": 0,
+        "seconds": 1171.981120660901
+      }
+    ]
+  },
+  "original_dependency_replays": {
+    "decoder": {
+      "state": "passed",
+      "receipt": "/home/rocq4lean/cslib-decoder-fix-20261125/decoder-closure/original-closure/result.json",
+      "input_sha256": "aab6e8d4e51aa726a18105a22e19009555a8ac6ad5fb0b75fd85512588067c71",
+      "cache_verification": true,
+      "targets": [
+        {
+          "timestamp_unix_seconds": 1795625576.242166,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0",
+          "checked_prefix": 2367,
+          "completed_attempts": 3092,
+          "elapsed_seconds": 47.511217,
+          "declaration_seconds": 0.87315
+        },
+        {
+          "timestamp_unix_seconds": 1795625597.840716,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+          "checked_prefix": 2369,
+          "completed_attempts": 3094,
+          "elapsed_seconds": 69.109766,
+          "declaration_seconds": 21.323261
+        }
+      ],
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 69.18238625023514,
+      "timeout": false,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "memory_limit_gib": 4,
+      "sampled_max_process_rss_kib": 436960,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null,
+      "checked_prefix": 2369,
+      "completed_attempts": 3094,
+      "skipped_proofs": [],
+      "compatibility_assumptions": []
+    },
+    "utf8": {
+      "state": "passed",
+      "receipt": "/home/rocq4lean/cslib-decoder-fix-20261125/utf8-closure/original-closure/result.json",
+      "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+      "cache_verification": true,
+      "targets": [
+        {
+          "timestamp_unix_seconds": 1795625574.621864,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_2\"]@0",
+          "checked_prefix": 2358,
+          "completed_attempts": 3083,
+          "elapsed_seconds": 45.914126,
+          "declaration_seconds": 0.000216
+        },
+        {
+          "timestamp_unix_seconds": 1795625574.626088,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_3\"]@0",
+          "checked_prefix": 2360,
+          "completed_attempts": 3085,
+          "elapsed_seconds": 45.91835,
+          "declaration_seconds": 0.000212
+        },
+        {
+          "timestamp_unix_seconds": 1795625574.850505,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_proof_1_4\"]@0",
+          "checked_prefix": 2362,
+          "completed_attempts": 3087,
+          "elapsed_seconds": 46.142766,
+          "declaration_seconds": 0.203233
+        },
+        {
+          "timestamp_unix_seconds": 1795625575.164236,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_proof_1_5\"]@0",
+          "checked_prefix": 2363,
+          "completed_attempts": 3088,
+          "elapsed_seconds": 46.456497,
+          "declaration_seconds": 0.288887
+        },
+        {
+          "timestamp_unix_seconds": 1795625575.1915,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_6\"]@0",
+          "checked_prefix": 2375,
+          "completed_attempts": 3100,
+          "elapsed_seconds": 46.483762,
+          "declaration_seconds": 0.000272
+        },
+        {
+          "timestamp_unix_seconds": 1795625575.372644,
+          "event": "checked",
+          "declaration": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+          "checked_prefix": 2376,
+          "completed_attempts": 3101,
+          "elapsed_seconds": 46.664905,
+          "declaration_seconds": 0.147342
+        }
+      ],
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 46.72153174132109,
+      "timeout": false,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "memory_limit_gib": 4,
+      "sampled_max_process_rss_kib": 138928,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null,
+      "checked_prefix": 2376,
+      "completed_attempts": 3101,
+      "skipped_proofs": [],
+      "compatibility_assumptions": []
+    },
+    "operations": {
+      "state": "passed",
+      "receipt": "/home/rocq4lean/cslib-decoder-fix-20261125/operations-closure/original-closure/result.json",
+      "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+      "cache_verification": true,
+      "targets": [],
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 144.40098741278052,
+      "timeout": false,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "memory_limit_gib": 4,
+      "sampled_max_process_rss_kib": 315684,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null,
+      "checked_prefix": 1927,
+      "completed_attempts": 2173,
+      "skipped_proofs": [],
+      "compatibility_assumptions": []
+    },
+    "exp-zero": {
+      "state": "passed",
+      "receipt": "/home/rocq4lean/cslib-decoder-fix-20261125/exp-zero-closure/original-closure/result.json",
+      "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+      "cache_verification": true,
+      "targets": [
+        {
+          "timestamp_unix_seconds": 1795626699.375064,
+          "event": "checked",
+          "declaration": "[\"Complex\",\"exp_zero\"]@0",
+          "checked_prefix": 20803,
+          "completed_attempts": 21622,
+          "elapsed_seconds": 1170.558245,
+          "declaration_seconds": 0.855397
+        }
+      ],
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 1170.669183768332,
+      "timeout": false,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "memory_limit_gib": 4,
+      "sampled_max_process_rss_kib": 827496,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null,
+      "checked_prefix": 20803,
+      "completed_attempts": 21622,
+      "skipped_proofs": [],
+      "compatibility_assumptions": []
+    }
+  },
+  "performance_scope": "Original types/bodies against canonical dependency views; not dependency-proof replay. Same harness and original inputs, three repetitions before/after; compare medians.",
+  "performance": [
+    {
+      "group": "exp-zero",
+      "name": "[\"Complex\",\"exp_zero\"]@0",
+      "before": [
+        0.768823,
+        0.768022,
+        0.77541
+      ],
+      "after": [
+        0.732112,
+        0.75402,
+        0.765967
+      ],
+      "before_median_seconds": 0.768823,
+      "after_median_seconds": 0.75402,
+      "median_change_percent": -1.9254106601909737
+    },
+    {
+      "group": "utf8",
+      "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0",
+      "before": [
+        0.356096,
+        0.359226,
+        0.350459
+      ],
+      "after": [
+        0.39382,
+        0.35778,
+        0.363237
+      ],
+      "before_median_seconds": 0.356096,
+      "after_median_seconds": 0.363237,
+      "median_change_percent": 2.0053581056793446
+    },
+    {
+      "group": "utf8",
+      "name": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+      "before": [
+        0.120308,
+        0.117605,
+        0.109791
+      ],
+      "after": [
+        0.114869,
+        0.116257,
+        0.115691
+      ],
+      "before_median_seconds": 0.117605,
+      "after_median_seconds": 0.115691,
+      "median_change_percent": -1.6274818247523526
+    },
+    {
+      "group": "operations",
+      "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+      "before": [
+        11.636901,
+        13.243587,
+        13.754578
+      ],
+      "after": [
+        11.785833,
+        12.719701,
+        13.262407
+      ],
+      "before_median_seconds": 13.243587,
+      "after_median_seconds": 12.719701,
+      "median_change_percent": -3.9557711970329423
+    },
+    {
+      "group": "operations",
+      "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+      "before": [
+        8.774725,
+        9.230549,
+        8.709958
+      ],
+      "after": [
+        9.013064,
+        9.22379,
+        9.024421
+      ],
+      "before_median_seconds": 8.774725,
+      "after_median_seconds": 9.024421,
+      "median_change_percent": 2.8456276407522685
+    },
+    {
+      "group": "operations",
+      "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+      "before": [
+        17.905101,
+        18.257365,
+        17.488238
+      ],
+      "after": [
+        17.332691,
+        18.416572,
+        18.015187
+      ],
+      "before_median_seconds": 17.905101,
+      "after_median_seconds": 18.015187,
+      "median_change_percent": 0.6148303771087438
+    }
+  ],
+  "body_diagnostics": {
+    "original-bodies": {
+      "scope": "original type/body checking with canonical dependency views; not dependency proof replay",
+      "results": [
+        "RESULT 0 accepted 0.001294 0.601070 0.604784",
+        "RESULT 1 accepted 0.001120 16.642358 16.643556"
+      ],
+      "receipt": {
+        "returncode": 0,
+        "seconds": 18.52252484112978,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 521474048,
+        "executable": "/home/rocq4lean/cslib-decoder-fix-20261125/body.exe",
+        "input": "/home/rocq4lean/cslib-forty-timeout-audit-20261125/utf8/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    },
+    "verified-original-bodies": {
+      "scope": "original type/body checking with canonical dependency views; not dependency proof replay",
+      "results": [
+        "RESULT 0 accepted 0.001847 1.684877 1.690265",
+        "RESULT 1 accepted 0.001161 23.410163 23.411397"
+      ],
+      "receipt": {
+        "returncode": 0,
+        "seconds": 26.52962687239051,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 537026560,
+        "executable": "/home/rocq4lean/cslib-decoder-fix-20261125/body.exe",
+        "input": "/home/rocq4lean/cslib-forty-timeout-audit-20261125/utf8/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    }
+  },
+  "semantic_probe": {
+    "returncode": 0,
+    "seconds": 38.04131580982357,
+    "stop_reason": null,
+    "address_space_bytes": 4294967296,
+    "rss_safety_limit_bytes": 3221225472,
+    "maximum_sampled_rss_bytes": 506978304,
+    "executable": "/home/rocq4lean/cslib-decoder-fix-20261125/zero_probe.exe",
+    "input": "/home/rocq4lean/cslib-forty-timeout-audit-20261125/utf8/Target.ndjson",
+    "scope": "Diagnostic only, no dependency acceptance claimed."
+  },
+  "semantic_probe_code": "decoder_zero_recovery_probe.ml",
+  "semantic_probe_code_sha256": "c02b34e93189aba8e2907d409fca56805cd7fc8e667b303421b7c54c9e0f2402",
+  "full_cslib": "remains stopped at user request"
+}
