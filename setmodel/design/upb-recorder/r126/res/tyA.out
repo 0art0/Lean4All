@@ -1,0 +1,34 @@
+PREP ntab 78 (47s)
+PREPU oracle calls 1350 distinct 130
+R TY39 key=9 c=case_side_info q=3 ok=0
+R TY39 key=9 c=case_side_info q=7 ok=0
+STR ty9 9/1 done (260.4s) oracle calls so far 18 distinct 3
+R TY39 key=9 c=case_side_info q=3 ok=1
+R TY39 key=9 c=case_side_info q=7 ok=1
+STR ty9 9/2 done (260.7s) oracle calls so far 86 distinct 11
+R TY39 key=16 c=localenv_cons_abs q=5 ok=1
+R TY39 key=16 c=localenv_cons_def q=6 ok=1
+STR ty9 16/1 done (280.2s) oracle calls so far 88 distinct 12
+R TY39 key=16 c=localenv_cons_abs q=5 ok=1
+R TY39 key=16 c=localenv_cons_def q=6 ok=1
+STR ty9 16/2 done (280.0s) oracle calls so far 90 distinct 12
+R TY39 key=17 c=pair q=1 ok=1
+STR ty9 17/2 done (57.9s) oracle calls so far 90 distinct 12
+R TY39 key=10 c=case_branch_info q=1 ok=1
+STR ty9 10/2 done (57.9s) oracle calls so far 93 distinct 15
+R TY39 key=14 c=prim_array_hyps q=4 ok=1
+STR ty9 14/2 done (115.6s) oracle calls so far 102 distinct 18
+C 0 closure: fails [] queries 4 uncert 0 (1.5s)
+C 1 allb_k: fails [15 18 55 56 57 69 71] queries 146 uncert 2 (1.8s)
+C 2 ctors_lead: fails [9 15 18 20] queries 13 uncert 0 (1.5s)
+C 3 ctors_red: fails [] queries 13 uncert 0 (1.4s)
+C 4 cons_k: fails [] queries 0 uncert 0 (1.9s)
+C 5 keyb_k: fails [15 35 115 125 135 145 153 163 183] queries 47 uncert 0 (1348.2s)
+C 6 copies_valid: fails [] queries 0 uncert 0 (1.3s)
+C 7 capb_Le: fails [11 12 14 15 18 29 39] queries 153 uncert 3 (2.5s)
+C 8 recb_capsclosed: fails [] queries 0 uncert 0 (1.3s)
+C 9 origs: fails [] queries 0 uncert 0 (1.3s)
+C 10 GUE: fails [0] queries 79 uncert 0 (1.6s)
+C 11 args_Le: fails [] queries 144 uncert 3 (2.3s)
+C 12 allb: fails [0] queries 75 uncert 0 (1.4s)
+C 13 ctorsb: fails [0] queries 0 uncert 0 (1.3s)

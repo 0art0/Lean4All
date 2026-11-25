@@ -1,0 +1,89 @@
+PREP ntab 78 (47s)
+PREPU oracle calls 1350 distinct 130
+R AC42 key=0 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=1 ncaps=5 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=2 ncaps=7 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=3 ncaps=6 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=4 ncaps=3 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=5 ncaps=1 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=6 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=7 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=8 ncaps=2 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=9 ncaps=8 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=10 ncaps=8 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=11 ncaps=2 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=12 ncaps=3 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=13 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=14 ncaps=2 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=15 ncaps=2 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=16 ncaps=1 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=17 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=18 ncaps=2 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=19 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=20 ncaps=9 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=21 ncaps=9 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=22 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=23 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=24 ncaps=5 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=25 ncaps=7 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=26 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=27 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=28 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=29 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=30 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=31 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=32 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=33 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=34 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=35 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=36 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=37 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=38 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=39 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=40 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=41 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=42 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=43 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=44 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=45 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=46 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=47 ncaps=4 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=48 ncaps=3 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=49 ncaps=8 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=50 ncaps=9 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=51 ncaps=10 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=52 ncaps=11 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=53 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=54 ncaps=2 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=55 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=56 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=57 ncaps=4 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=58 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=59 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=60 ncaps=4 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=61 ncaps=4 mtN=0 mtL=1 n15N=0 n15L=1
+R AC42 key=62 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=63 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=64 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=65 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=66 ncaps=3 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=67 ncaps=4 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=68 ncaps=10 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=69 ncaps=10 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=70 ncaps=11 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=71 ncaps=11 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=72 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=73 ncaps=7 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=74 ncaps=6 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=75 ncaps=7 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=76 ncaps=4 mtN=0 mtL=0 n15N=0 n15L=1
+R AC42 key=77 ncaps=5 mtN=0 mtL=0 n15N=0 n15L=1
+STR ac2 0 done (2.7s) oracle calls so far 16595 distinct 144
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.812", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.MROption.136", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+C 0 closure: fails [] queries 4 uncert 0 (1.5s)
+C 1 allb_k: fails [15 18 55 56 57 69 71] queries 146 uncert 2 (1.8s)
+C 2 ctors_lead: fails [9 15 18 20] queries 13 uncert 0 (1.5s)
+C 3 ctors_red: fails [] queries 13 uncert 0 (1.5s)
+C 4 cons_k: fails [] queries 0 uncert 0 (1.9s)

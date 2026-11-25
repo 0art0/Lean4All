@@ -1,0 +1,90 @@
+PREP ntab 78 (47s)
+PREPU oracle calls 1350 distinct 130
+R TY41 key=0 ok=1
+R TY41 key=1 ok=1
+R TY41 key=2 ok=1
+R TY41 key=3 ok=1
+R TY41 key=4 ok=1
+R TY41 key=5 ok=1
+R TY41 key=6 ok=1
+R TY41 key=7 ok=1
+R TY41 key=8 ok=1
+R TY41 key=9 ok=1
+R TY41 key=10 ok=1
+R TY41 key=11 ok=1
+R TY41 key=12 ok=1
+R TY41 key=13 ok=1
+R TY41 key=14 ok=1
+R TY41 key=15 ok=1
+R TY41 key=16 ok=1
+R TY41 key=17 ok=1
+R TY41 key=18 ok=1
+R TY41 key=19 ok=1
+R TY41 key=20 ok=1
+R TY41 key=21 ok=1
+R TY41 key=22 ok=1
+R TY41 key=23 ok=1
+R TY41 key=24 ok=1
+R TY41 key=25 ok=1
+R TY41 key=26 ok=1
+R TY41 key=27 ok=1
+R TY41 key=28 ok=1
+R TY41 key=29 ok=1
+R TY41 key=30 ok=1
+R TY41 key=31 ok=1
+R TY41 key=32 ok=1
+R TY41 key=33 ok=1
+R TY41 key=34 ok=1
+R TY41 key=35 ok=1
+R TY41 key=36 ok=1
+R TY41 key=37 ok=1
+R TY41 key=38 ok=1
+R TY41 key=39 ok=1
+R TY41 key=40 ok=1
+R TY41 key=41 ok=1
+R TY41 key=42 ok=1
+R TY41 key=43 ok=1
+R TY41 key=44 ok=1
+R TY41 key=45 ok=1
+R TY41 key=46 ok=1
+R TY41 key=47 ok=1
+R TY41 key=48 ok=1
+R TY41 key=49 ok=1
+R TY41 key=50 ok=1
+R TY41 key=51 ok=1
+R TY41 key=52 ok=1
+R TY41 key=53 ok=1
+R TY41 key=54 ok=1
+R TY41 key=55 ok=1
+R TY41 key=56 ok=1
+R TY41 key=57 ok=1
+R TY41 key=58 ok=1
+R TY41 key=59 ok=1
+R TY41 key=60 ok=1
+R TY41 key=61 ok=1
+R TY41 key=62 ok=1
+R TY41 key=63 ok=1
+R TY41 key=64 ok=1
+R TY41 key=65 ok=1
+R TY41 key=66 ok=1
+R TY41 key=67 ok=1
+R TY41 key=68 ok=1
+R TY41 key=69 ok=1
+R TY41 key=70 ok=1
+R TY41 key=71 ok=1
+R TY41 key=72 ok=1
+R TY41 key=73 ok=1
+R TY41 key=74 ok=1
+R TY41 key=75 ok=1
+R TY41 key=76 ok=1
+R TY41 key=77 ok=1
+STR tya 0/77 done (2.4s) oracle calls so far 2977 distinct 97
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+C 0 closure: fails [] queries 4 uncert 0 (1.5s)
+C 1 allb_k: fails [15 18 55 56 57 69 71] queries 146 uncert 2 (1.8s)
+C 2 ctors_lead: fails [9 15 18 20] queries 13 uncert 0 (1.5s)
+C 3 ctors_red: fails [] queries 13 uncert 0 (1.5s)
+C 4 cons_k: fails [] queries 0 uncert 0 (1.9s)
+C 5 keyb_k: fails [15 35 115 125 135 145 153 163 183] queries 47 uncert 0 (1347.6s)
+C 6 copies_valid: fails [] queries 0 uncert 0 (1.3s)

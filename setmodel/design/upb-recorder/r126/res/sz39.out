@@ -1,0 +1,264 @@
+PREP ntab 78 (48s)
+PREPU oracle calls 1350 distinct 130
+STR ty9 0/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 1/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 2/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 3/0 done (10.0s) oracle calls so far 0 distinct 0
+STR ty9 4/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 5/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 6/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 7/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 8/0 done (9.9s) oracle calls so far 0 distinct 0
+R TY39 key=9 c=case_side_info q=3 size=101
+R TY39 key=9 c=case_side_info q=7 size=117
+STR ty9 9/0 done (29.3s) oracle calls so far 0 distinct 0
+R TY39 key=10 c=case_branch_info q=1 size=18
+STR ty9 10/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 11/0 done (10.0s) oracle calls so far 0 distinct 0
+STR ty9 12/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 13/0 done (10.0s) oracle calls so far 0 distinct 0
+R TY39 key=14 c=prim_array_hyps q=4 size=24
+STR ty9 14/0 done (19.6s) oracle calls so far 0 distinct 0
+R TY39 key=15 c=conv_Ind q=7 size=5
+R TY39 key=15 c=conv_Construct q=9 size=5
+R TY39 key=15 c=conv_Sort q=2 size=5
+R TY39 key=15 c=conv_Const q=4 size=5
+R TY39 key=15 c=conv_App q=19 size=8
+R TY39 key=15 c=conv_App q=21 size=92
+R TY39 key=15 c=conv_Lambda q=17 size=8
+R TY39 key=15 c=conv_Lambda q=19 size=92
+R TY39 key=15 c=conv_Lambda q=20 size=91
+R TY39 key=15 c=conv_Prod q=15 size=8
+R TY39 key=15 c=conv_Prod q=17 size=92
+R TY39 key=15 c=conv_LetIn q=16 size=9
+R TY39 key=15 c=conv_LetIn q=19 size=106
+R TY39 key=15 c=conv_LetIn q=20 size=105
+R TY39 key=15 c=conv_Case q=21 size=12
+R TY39 key=15 c=conv_Case q=22 size=12
+R TY39 key=15 c=conv_Case q=25 size=12
+R TY39 key=15 c=conv_Case q=26 size=12
+R TY39 key=15 c=conv_Case q=27 size=10
+R TY39 key=15 c=conv_Case q=29 size=9
+R TY39 key=15 c=conv_Fix q=5 size=5
+R TY39 key=15 c=conv_Fix q=8 size=6
+R TY39 key=15 c=conv_Fix q=9 size=7
+R TY39 key=15 c=conv_Fix q=10 size=6
+R TY39 key=15 c=conv_Fix q=11 size=7
+R TY39 key=15 c=conv_Fix q=14 size=8
+R TY39 key=15 c=conv_Fix q=15 size=60
+R TY39 key=15 c=conv_Fix q=16 size=60
+R TY39 key=15 c=conv_CoFix q=5 size=5
+R TY39 key=15 c=conv_CoFix q=8 size=6
+R TY39 key=15 c=conv_CoFix q=9 size=7
+R TY39 key=15 c=conv_CoFix q=10 size=6
+R TY39 key=15 c=conv_CoFix q=11 size=7
+R TY39 key=15 c=conv_CoFix q=14 size=8
+R TY39 key=15 c=conv_Prim q=4 size=5
+R TY39 key=15 c=conv_Prim q=8 size=6
+R TY39 key=15 c=conv_Prim q=9 size=6
+R TY39 key=15 c=conv_beta q=12 size=8
+R TY39 key=15 c=conv_zeta q=7 size=9
+R TY39 key=15 c=conv_rel q=3 size=5
+R TY39 key=15 c=conv_iota_rel q=18 size=8
+R TY39 key=15 c=conv_iota_rel q=20 size=82
+R TY39 key=15 c=conv_iota_rel q=23 size=12
+R TY39 key=15 c=conv_iota_rel q=24 size=12
+R TY39 key=15 c=conv_iota_irrel q=21 size=8
+R TY39 key=15 c=conv_iota_irrel q=23 size=12
+R TY39 key=15 c=conv_iota_irrel q=24 size=12
+R TY39 key=15 c=conv_iota_irrel q=28 size=232
+R TY39 key=15 c=conv_fix q=13 size=6
+R TY39 key=15 c=conv_proj q=16 size=68
+R TY39 key=15 c=conv_quot_lift q=27 size=6
+R TY39 key=15 c=conv_quot_ind q=25 size=6
+R TY39 key=15 c=conv_PI q=5 size=6
+R TY39 key=15 c=conv_η_fun q=7 size=8
+R TY39 key=15 c=conv_η_fun q=11 size=223
+R TY39 key=15 c=conv_up_Prod q=6 size=8
+R TY39 key=15 c=conv_up_dom q=6 size=8
+R TY39 key=15 c=conv_fix_up q=6 size=7
+R TY39 key=15 c=conv_cofix_up q=6 size=7
+R TY39 key=15 c=conv_upA_beta q=14 size=8
+R TY39 key=15 c=conv_up_Ind q=9 size=5
+R TY39 key=15 c=conv_up_Ind q=16 size=54
+R TY39 key=15 c=conv_up_Ind q=17 size=54
+R TY39 key=15 c=conv_Construct_irr q=13 size=5
+R TY39 key=15 c=conv_prims_array q=5 size=42
+STR ty9 15/0 done (640.6s) oracle calls so far 0 distinct 0
+R TY39 key=16 c=localenv_cons_abs q=5 size=8
+R TY39 key=16 c=localenv_cons_def q=6 size=9
+STR ty9 16/0 done (29.2s) oracle calls so far 0 distinct 0
+R TY39 key=17 c=pair q=1 size=8
+STR ty9 17/0 done (19.6s) oracle calls so far 0 distinct 0
+R TY39 key=18 c=conv_Ind q=7 size=5
+R TY39 key=18 c=conv_Construct q=9 size=5
+R TY39 key=18 c=conv_Sort q=2 size=5
+R TY39 key=18 c=conv_Const q=4 size=5
+R TY39 key=18 c=conv_App q=19 size=8
+R TY39 key=18 c=conv_App q=21 size=92
+R TY39 key=18 c=conv_Lambda q=17 size=8
+R TY39 key=18 c=conv_Lambda q=19 size=92
+R TY39 key=18 c=conv_Lambda q=20 size=91
+R TY39 key=18 c=conv_Prod q=15 size=8
+R TY39 key=18 c=conv_Prod q=17 size=92
+R TY39 key=18 c=conv_LetIn q=16 size=9
+R TY39 key=18 c=conv_LetIn q=19 size=106
+R TY39 key=18 c=conv_LetIn q=20 size=105
+R TY39 key=18 c=conv_Case q=21 size=12
+R TY39 key=18 c=conv_Case q=22 size=12
+R TY39 key=18 c=conv_Case q=25 size=12
+R TY39 key=18 c=conv_Case q=26 size=12
+R TY39 key=18 c=conv_Case q=27 size=10
+R TY39 key=18 c=conv_Case q=29 size=9
+R TY39 key=18 c=conv_Fix q=5 size=5
+R TY39 key=18 c=conv_Fix q=8 size=6
+R TY39 key=18 c=conv_Fix q=9 size=7
+R TY39 key=18 c=conv_Fix q=10 size=6
+R TY39 key=18 c=conv_Fix q=11 size=7
+R TY39 key=18 c=conv_Fix q=14 size=8
+R TY39 key=18 c=conv_Fix q=15 size=60
+R TY39 key=18 c=conv_Fix q=16 size=60
+R TY39 key=18 c=conv_CoFix q=5 size=5
+R TY39 key=18 c=conv_CoFix q=8 size=6
+R TY39 key=18 c=conv_CoFix q=9 size=7
+R TY39 key=18 c=conv_CoFix q=10 size=6
+R TY39 key=18 c=conv_CoFix q=11 size=7
+R TY39 key=18 c=conv_CoFix q=14 size=8
+R TY39 key=18 c=conv_Prim q=4 size=5
+R TY39 key=18 c=conv_Prim q=8 size=6
+R TY39 key=18 c=conv_Prim q=9 size=6
+R TY39 key=18 c=conv_beta q=12 size=8
+R TY39 key=18 c=conv_zeta q=7 size=9
+R TY39 key=18 c=conv_rel q=3 size=5
+R TY39 key=18 c=conv_iota_rel q=18 size=8
+R TY39 key=18 c=conv_iota_rel q=20 size=82
+R TY39 key=18 c=conv_iota_rel q=23 size=12
+R TY39 key=18 c=conv_iota_rel q=24 size=12
+R TY39 key=18 c=conv_iota_irrel q=21 size=8
+R TY39 key=18 c=conv_iota_irrel q=23 size=12
+R TY39 key=18 c=conv_iota_irrel q=24 size=12
+R TY39 key=18 c=conv_iota_irrel q=28 size=232
+R TY39 key=18 c=conv_fix q=13 size=6
+R TY39 key=18 c=conv_proj q=16 size=68
+R TY39 key=18 c=conv_quot_lift q=27 size=6
+R TY39 key=18 c=conv_quot_ind q=25 size=6
+R TY39 key=18 c=conv_PI q=5 size=6
+R TY39 key=18 c=conv_η_fun q=7 size=8
+R TY39 key=18 c=conv_η_fun q=11 size=223
+R TY39 key=18 c=conv_up_Prod q=6 size=8
+R TY39 key=18 c=conv_up_dom q=6 size=8
+R TY39 key=18 c=conv_fix_up q=6 size=7
+R TY39 key=18 c=conv_cofix_up q=6 size=7
+R TY39 key=18 c=conv_upA_beta q=14 size=8
+R TY39 key=18 c=conv_up_Ind q=9 size=5
+R TY39 key=18 c=conv_up_Ind q=16 size=54
+R TY39 key=18 c=conv_up_Ind q=17 size=54
+R TY39 key=18 c=conv_Construct_irr q=13 size=5
+R TY39 key=18 c=conv_prims_array q=5 size=42
+STR ty9 18/0 done (638.8s) oracle calls so far 0 distinct 0
+R TY39 key=19 c=pair q=1 size=9
+STR ty9 19/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=20 c=case_side_info q=3 size=61
+R TY39 key=20 c=case_side_info q=7 size=117
+STR ty9 20/0 done (29.2s) oracle calls so far 0 distinct 0
+R TY39 key=21 c=case_branch_info q=1 size=19
+STR ty9 21/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=22 c=conv_ctx_inst_ass q=8 size=8
+STR ty9 22/0 done (19.6s) oracle calls so far 0 distinct 0
+R TY39 key=23 c=pair q=1 size=101
+STR ty9 23/0 done (19.4s) oracle calls so far 0 distinct 0
+STR ty9 24/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 25/0 done (9.8s) oracle calls so far 0 distinct 0
+R TY39 key=26 c=All3_cons q=6 size=9
+STR ty9 26/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=27 c=All_cons q=2 size=6
+STR ty9 27/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=28 c=All_cons q=2 size=7
+STR ty9 28/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=29 c=All2_cons q=4 size=8
+STR ty9 29/0 done (19.4s) oracle calls so far 0 distinct 0
+R TY39 key=30 c=All_cons q=2 size=6
+STR ty9 30/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=31 c=prim_array_hyps q=4 size=24
+STR ty9 31/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=32 c=pair q=1 size=8
+STR ty9 32/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=33 c=pair q=1 size=9
+STR ty9 33/0 done (19.4s) oracle calls so far 0 distinct 0
+R TY39 key=34 c=existT q=1 size=9
+STR ty9 34/0 done (19.4s) oracle calls so far 0 distinct 0
+STR ty9 35/0 done (9.8s) oracle calls so far 0 distinct 0
+R TY39 key=36 c=existT q=1 size=9
+STR ty9 36/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=37 c=existT q=1 size=7
+STR ty9 37/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=38 c=existT q=1 size=7
+STR ty9 38/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=39 c=All2_cons q=4 size=7
+STR ty9 39/0 done (19.6s) oracle calls so far 0 distinct 0
+R TY39 key=40 c=All2_cons q=4 size=23
+STR ty9 40/0 done (19.4s) oracle calls so far 0 distinct 0
+R TY39 key=41 c=pair q=1 size=110
+STR ty9 41/0 done (19.4s) oracle calls so far 0 distinct 0
+R TY39 key=42 c=pair q=1 size=8
+STR ty9 42/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=43 c=pair q=1 size=9
+STR ty9 43/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 44/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 45/0 done (9.8s) oracle calls so far 0 distinct 0
+R TY39 key=46 c=pair q=1 size=6
+STR ty9 46/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=47 c=pair q=1 size=7
+STR ty9 47/0 done (19.6s) oracle calls so far 0 distinct 0
+STR ty9 48/0 done (9.8s) oracle calls so far 0 distinct 0
+R TY39 key=49 c=All2i_cons q=4 size=13
+R TY39 key=49 c=All2i_cons q=5 size=14
+STR ty9 49/0 done (29.3s) oracle calls so far 0 distinct 0
+R TY39 key=50 c=All2i_cons q=4 size=14
+R TY39 key=50 c=All2i_cons q=5 size=15
+STR ty9 50/0 done (29.1s) oracle calls so far 0 distinct 0
+R TY39 key=51 c=pair q=1 size=13
+STR ty9 51/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=52 c=pair q=1 size=14
+STR ty9 52/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 53/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 54/0 done (9.9s) oracle calls so far 0 distinct 0
+R TY39 key=55 c=pair q=0 size=224
+STR ty9 55/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=56 c=pair q=0 size=100
+STR ty9 56/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=57 c=pair q=0 size=165
+STR ty9 57/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 58/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 59/0 done (9.9s) oracle calls so far 0 distinct 0
+STR ty9 60/0 done (9.8s) oracle calls so far 0 distinct 0
+STR ty9 61/0 done (9.9s) oracle calls so far 0 distinct 0
+R TY39 key=62 c=existT q=1 size=9
+STR ty9 62/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=63 c=existT q=1 size=10
+STR ty9 63/0 done (19.4s) oracle calls so far 0 distinct 0
+R TY39 key=64 c=existT q=1 size=9
+STR ty9 64/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=65 c=existT q=1 size=10
+STR ty9 65/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=66 c=existT q=1 size=7
+STR ty9 66/0 done (19.5s) oracle calls so far 0 distinct 0
+R TY39 key=67 c=existT q=1 size=8
+STR ty9 67/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 68/0 done (9.9s) oracle calls so far 0 distinct 0
+R TY39 key=69 c=pair q=0 size=272
+STR ty9 69/0 done (19.5s) oracle calls so far 0 distinct 0
+STR ty9 70/0 done (9.8s) oracle calls so far 32 distinct 4
+R TY39 key=71 c=pair q=0 size=218
+STR ty9 71/0 done (19.5s) oracle calls so far 32 distinct 4
+STR ty9 72/0 done (9.8s) oracle calls so far 32 distinct 4
+STR ty9 73/0 done (9.9s) oracle calls so far 32 distinct 4
+STR ty9 74/0 done (9.7s) oracle calls so far 32 distinct 4
+STR ty9 75/0 done (9.9s) oracle calls so far 32 distinct 4
+STR ty9 76/0 done (9.8s) oracle calls so far 32 distinct 4
+STR ty9 77/0 done (9.9s) oracle calls so far 32 distinct 4
+C 0 closure: fails [] queries 4 uncert 0 (1.5s)
+C 1 allb_k: fails [15 18 55 56 57 69 71] queries 146 uncert 2 (1.8s)
+C 2 ctors_lead: fails [9 15 18 20] queries 13 uncert 0 (1.5s)
+C 3 ctors_red: fails [] queries 13 uncert 0 (1.4s)
+C 4 cons_k: fails [] queries 0 uncert 0 (1.8s)

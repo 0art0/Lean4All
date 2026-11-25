@@ -311,3 +311,14 @@ L2 is still open; the n2 copy route is built up to the per-constructor assembly.
 | L2e originals | D124-2 measured [R]: `mvp_key_caps = mvp_bcaps T` on the 16 old keys only (62 born keys differ) | originals lemma with two cap lists | 300–500 |
 | c4 `hcpsa` | removed from the copy and born-final routes (`mvp_wf_source`, `mvp_swap_invol` proofs) | genuine only on the old route (`mvp_mt_old_body`) | - |
 | T4 | not started | after assembly and L2e | 200–300 |
+
+### 3.3 Update after run 126 (2026-11-25)
+
+Details in the run 126 block of `NESTED_MODEL_HANDOFF.md`.
+
+| sub-link | state after run 126 | what is left | size |
+|---|---|---|---|
+| L2d born fields | evaluable check `mvp_born_tyck_c` (one pass per constructor, `mvp_lv_univb` universe test) with `mvp_born_tyck_c_spec` [V]; bundle `mvp_born_tyck_allb` true on 78/78 keys [R] | Rocq-verify in the long tests | - |
+| assembly | BLOCKED: `hargs : mvp_args_capb_mt` (Section Copy context) false on 64/78 keys [R]; the acceptance gives only `mvp_args_capb_n15` (78/78) | decision D126-1 (parametrise Section Copy by the argument facts it uses: telescope + `subslet`), D126-2 (one ue vs key/entry ue) | D126-1 ~1 run; assembly 300–500; D126-2 100–200 |
+| L2e originals | behind D126-1 (`orig_occ_typed_g_tb` is in Section Copy) | two cap lists | 300–500 |
+| T4 | not started | after assembly and L2e | 200–300 |

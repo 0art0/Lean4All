@@ -1,0 +1,22 @@
+PREP ntab 78 (51s)
+PREPU oracle calls 1350 distinct 130
+R TY40 key=0 ctors=1 fails=
+R TY40 key=1 ctors=1 fails=
+R TY40 key=2 ctors=1 fails=
+R TY40 key=3 ctors=1 fails=
+R TY40 key=4 ctors=1 fails=
+R TY40 key=5 ctors=3 fails=
+R TY40 key=6 ctors=1 fails=
+R TY40 key=7 ctors=1 fails=
+R TY40 key=8 ctors=3 fails=
+R TY40 key=9 ctors=1 fails=
+R TY40 key=10 ctors=1 fails=
+R TY40 key=11 ctors=2 fails=
+R TY40 key=12 ctors=2 fails=
+R TY40 key=13 ctors=2 fails=
+R TY40 key=14 ctors=4 fails=
+STR tyc 0/14 done (20.9s) oracle calls so far 93 distinct 27
+Fatal error: exception Failure("int_of_string")
+Command exited with non-zero status 2
+TIME 73.02 s 232476 KB
+RUN EXIT 2
