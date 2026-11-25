@@ -84,6 +84,36 @@ Example exposed_projection_retains_certified_execution :
    routing_arithmetic_driver (split_local (request_whnf [] routing_exposed_projection)) = true.
 Proof. vm_compute. reflexivity. Qed.
 
+(** A large literal in an unrelated record must not reopen eager execution.
+    This is the route that made Complex.exp_zero unfold rational arithmetic. *)
+Definition routing_record := {| inductive_mind := R.kn "Rat"; inductive_ind := 0 |}.
+Definition routing_record_projection :=
+ Ast.tProj {| proj_ind := routing_record; proj_npars := 1; proj_arg := 0 |}
+   (Ast.tApp (Ast.tConstruct routing_record 0 [])
+     [Ast.tNat routing_natural (NatLit.of_N 4294967296);
+      Ast.tNat routing_natural (NatLit.of_N 109); R.value]).
+Example general_record_keeps_argument_first_execution :
+ @template_backend_execute_selected R.routing_environment template_exact_universes
+   routing_arithmetic_driver (split_local (request_whnf [] routing_record_projection)) = false.
+Proof. vm_compute. reflexivity. Qed.
+Example exported_fin_name_retains_certified_execution :
+ arithmetic_execution_selected (fun _ => false)
+   (split_local (request_whnf []
+     (Ast.tProj {| proj_ind := {| inductive_mind := R.kn "[""Fin""]@0"; inductive_ind := 0 |};
+                    proj_npars := 1; proj_arg := 0 |}
+       (Ast.tApp (Ast.tConstruct routing_fin 0 [])
+         [Ast.tNat routing_natural (NatLit.of_N 4294967296);
+          Ast.tNat routing_natural (NatLit.of_N 109); R.value])))) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example narrowing_preserves_an_already_selected_request :
+ arithmetic_execution_selected (fun _ => true)
+   (split_local (request_whnf [] routing_record_projection)) = true.
+Proof. reflexivity. Qed.
+Example nested_fin_projection_retains_certified_execution :
+ arithmetic_execution_selected (fun _ => false)
+   (split_local (request_whnf [] (Ast.tProj routing_fin_projection routing_exposed_projection))) = true.
+Proof. vm_compute. reflexivity. Qed.
+
 Definition routing_subtraction a b :=
  Ast.tApp (Ast.tConst (R.kn "[""Nat"",""sub""]@0") [])
   [Ast.tNat routing_natural (NatLit.of_N a); Ast.tNat routing_natural (NatLit.of_N b)].

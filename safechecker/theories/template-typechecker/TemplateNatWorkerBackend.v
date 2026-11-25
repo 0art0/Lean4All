@@ -257,11 +257,25 @@ Definition arithmetic_projection_request_hint (q : template_split_request) :=
  match q with
  | split_local (request_whnf _ raw) => arithmetic_projection_before_arithmetic raw
  | _ => false end.
-(** Keep constructor projection reduction in the certified executor even when
-    eager arithmetic inference is deliberately declined. The proposal selector
-    remains unchanged, including its large-bound guard. *)
+(** Retain arithmetic-aware recursion beneath scalar Fin projections. General
+    record projections must keep argument-first conversion: eagerly executing
+    them can unfold unrelated rational computations because of incidental
+    literals in their fields. Names here only select the existing certified
+    executor; the proposal selector and its large-bound guard stay unchanged. *)
+Fixpoint arithmetic_fin_projection_hint (raw : Ast.term) : bool :=
+ match raw with
+ | Ast.tProj projection value =>
+   let name := projection.(proj_ind).(inductive_mind).2 in
+   eqb name "Fin" || String.prefix "Fin@" name ||
+   String.prefix "[""Fin""]@" name || arithmetic_fin_projection_hint value
+ | _ => false end.
+Definition arithmetic_scalar_projection_request_hint (q : template_split_request) :=
+ match q with
+ | split_local (request_whnf _ raw) =>
+   arithmetic_projection_before_arithmetic raw && arithmetic_fin_projection_hint raw
+ | _ => false end.
 Definition arithmetic_execution_selected selected q :=
- selected q || arithmetic_projection_request_hint q.
+ selected q || arithmetic_scalar_projection_request_hint q.
 Definition arithmetic_all_selected declarations q :=
  arithmetic_zero_head_selected q ||
  if arithmetic_small_request_hint q then false else
