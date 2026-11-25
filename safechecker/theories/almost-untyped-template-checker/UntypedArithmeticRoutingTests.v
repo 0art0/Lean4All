@@ -12,7 +12,7 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTestFixtures TemplateConversionTwoContexts TemplateConversionBackend TemplateCertifiedStrategy
- TemplateNatArithmeticEvaluator TemplateNatWorkerBackend TemplateNatZeroHead.
+ TemplateNatArithmeticEvaluator TemplateNatWorkerBackend TemplateNatZeroHead TemplateNatZeroNumeral.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
  UntypedRecursiveTests UntypedNestedArgumentFixtures.
 From Partial Require Import Util Partial PFix.
@@ -139,6 +139,55 @@ Example undeclared_subtraction_does_not_supply_a_zero_head :
  arithmetic_zero_head_proposal [] template_exact_universes
   (fun _ => false) (fun _ _ => false)
   (split_local (request_whnf [] (routing_subtraction 32 67108864))) ↦ None.
+Proof.
+ vm_compute. split.
+ - exists (ex_intro _ I I), I. exact I.
+ - intros _. reflexivity.
+Qed.
+
+(** Nomination never replaces the independent source/head certificate. *)
+Definition routing_lazy_product first previous :=
+ Ast.tApp (Ast.tConstruct routing_natural 1 [])
+  [Ast.tApp (Ast.tProj routing_fin_projection R.value)
+    [Ast.tApp (Ast.tProj routing_fin_projection
+       (Ast.tApp R.f [Ast.tNat routing_natural (NatLit.of_N previous)])) [first]]].
+Definition routing_successor n :=
+ Ast.tApp (Ast.tConstruct routing_natural 1 []) [Ast.tNat routing_natural (NatLit.of_N n)].
+Definition routing_product a b :=
+ Ast.tApp (Ast.tConst (R.kn "[""Nat"",""mul""]@0") []) [a;b].
+Definition routing_zero_test lhs rhs :=
+ Ast.tApp (Ast.tConst (R.kn "[""Nat"",""sub""]@0") []) [lhs;rhs].
+
+Example decoder_two_byte_operand_is_nominated :
+ arithmetic_zero_operand_candidate (routing_lazy_product (routing_successor 63) 30) =
+ Some (routing_natural,NatLit.of_N 1984).
+Proof. vm_compute. reflexivity. Qed.
+Example decoder_three_byte_operand_is_nominated :
+ arithmetic_zero_operand_candidate (routing_lazy_product (routing_successor 4095) 14) =
+ Some (routing_natural,NatLit.of_N 61440).
+Proof. vm_compute. reflexivity. Qed.
+Example multiplication_nomination_checks_the_family :
+ arithmetic_zero_multiplication_observation
+  (routing_lazy_product (Ast.tNat routing_fin (NatLit.of_N 64)) 30) = None.
+Proof. vm_compute. reflexivity. Qed.
+Example large_multiplication_nomination_keeps_its_cost_bound :
+ arithmetic_zero_multiplication_observation (routing_lazy_product (routing_successor 65535) 1) = None.
+Proof. vm_compute. reflexivity. Qed.
+Example decoder_zero_test_preserves_arithmetic_operations :
+ match arithmetic_zero_head_reify
+   (routing_zero_test (routing_lazy_product (routing_successor 4095) 14)
+     (routing_product (Ast.tNat routing_natural (NatLit.of_N 1))
+       (Ast.tNat routing_natural (NatLit.of_N 1114112)))) with
+ | Some (arithmetic_subtraction _ _ (arithmetic_multiplication _ _ _)) => true
+ | _ => false end = true.
+Proof. vm_compute. reflexivity. Qed.
+Example forged_product_shape_does_not_supply_a_certificate :
+ arithmetic_zero_head_proposal [] template_exact_universes
+  (fun _ => false) (fun _ _ => false)
+  (split_local (request_whnf []
+   (routing_zero_test (routing_lazy_product (routing_successor 4095) 14)
+     (routing_product (Ast.tNat routing_natural (NatLit.of_N 1))
+       (Ast.tNat routing_natural (NatLit.of_N 1114112)))))) ↦ None.
 Proof.
  vm_compute. split.
  - exists (ex_intro _ I I), I. exact I.

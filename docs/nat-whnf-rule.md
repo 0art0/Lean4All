@@ -1747,8 +1747,9 @@ their form, and the proposal is still total on all requests because the
 generic inference is total for every guard that satisfies
 `direct_recursive_guard_spec`.
 
-New definitions (file `TemplateNatCheckedNumeral.v`, next to the ones they
-generalize):
+New definitions (`arithmetic_guarded_frame_infer` and its correctness in
+`TemplateNatBooleanFrameValidation.v`, the check and its two lemmas in
+`TemplateNatCheckedNumeral.v`, next to the ones they generalize):
 
 ```coq
 Definition arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard raw Γ :=
@@ -1783,7 +1784,8 @@ Lemma arithmetic_guarded_term_accepted Γ term result :
 ```
 
 The Boolean family gets the same generalization of
-`arithmetic_local_boolean_check_correct`.
+`arithmetic_local_boolean_check_correct`, as the local lemma
+`oracle_guarded_boolean_check_correct` of `TemplateNatOracleProposal.v`.
 
 Changed signatures (a `guard` argument is added, nothing else):
 
@@ -1816,3 +1818,27 @@ the reference graph and the graph is functional.
 **Not addressed by this fix.** `rule_continue` stays unimplemented, the 26
 evaluation declines of `o4` stay, and the three review statements that
 time out before the evaluator is reached (9.10) are a different cause.
+
+**Implemented.** The fix is in place as stated. Besides the signatures
+above, `arithmetic_direct_check_model` and `arithmetic_staged_context_driver`
+of `TemplateNatStagedContext.v` take the guard (and, for the model, its
+specification); their callers pass the guard they already hold
+(`direct_complete_guard` with `direct_complete_guard_sound`, and
+`direct_env_guard`). No root statement changes, and the assumptions of the 35
+roots are unchanged. Measured on the production checker, base
+`a6d7bf1a0` against the fix, seconds, the five runs in parallel:
+
+| case | before | after |
+|---|---|---|
+| `link2._proof_40` | 7.77 | 8.17 |
+| `o3` | 0.52 | 0.55 |
+| `o4` | 46.04 | 1.74 |
+| balance | 21.78 | 21.89 |
+| sine | 32.56 | 33.90 |
+
+On `o4` the evaluator now sees 322 comparison requests and declines 26, all
+at evaluation. The cost is the guarded inference on the operands that the
+former check refused at once: it is visible on sine (583 requests, all
+answered, about 1.3 s more) and on `link2._proof_40` (about 0.4 s more).
+The 38 reproducers keep their verdicts (32 accepted, 6 timeouts at 150 s),
+and the three statements of 9.10 still time out.

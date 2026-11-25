@@ -407,33 +407,33 @@ Definition arithmetic_oracle_fallback declarations (q : template_split_request) 
  match q with
  | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_all_terms_selected declarations lhs rhs
  | _ => false end.
-Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance q :=
+Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q :=
  if arithmetic_oracle_request q then
   if arithmetic_oracle_fallback declarations q then
    p_bind (arithmetic_checked_proposal declarations universes valid_sort valid_instance q) (fun result =>
     match result with Some _ => p_ret result | None =>
      oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
-      declarations universes valid_sort valid_instance arithmetic_oracle_fuel q end)
+      guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel q end)
   else oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
-   declarations universes valid_sort valid_instance arithmetic_oracle_fuel q
+   guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel q
  else arithmetic_checked_proposal declarations universes valid_sort valid_instance q.
 Definition arithmetic_oracle_selected declarations q :=
  arithmetic_checked_selected declarations q || arithmetic_oracle_request q.
 Definition arithmetic_oracle_terms_selected declarations lhs rhs :=
  arithmetic_all_terms_selected declarations lhs rhs || oracle_trigger lhs rhs.
 
-Definition arithmetic_worker_driver declarations universes valid_sort valid_instance :
+Definition arithmetic_worker_driver declarations universes valid_sort valid_instance guard :
  template_split_driver declarations universes :=
  template_reselect_driver declarations universes
  (template_shortcut_driver declarations universes (template_completed_backend declarations universes)
-  (arithmetic_oracle_proposal declarations universes valid_sort valid_instance)
+  (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard)
    (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations))
  (arithmetic_execution_selected (arithmetic_oracle_selected declarations)).
 
 Definition direct_arithmetic_constant_check declarations universes valid_sort valid_instance
  guard retro kn raw :=
  p_bind (direct_constant_declaration declarations universes
-  (backend := arithmetic_worker_driver declarations universes valid_sort valid_instance)
+  (backend := arithmetic_worker_driver declarations universes valid_sort valid_instance guard)
   valid_sort valid_instance guard retro kn raw) (fun primary => match primary with
  | Some _ => p_ret (Some (direct_constant_view declarations valid_instance raw))
  | None => p_ret None
@@ -1355,7 +1355,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  declarations (translated : trans_global_decls Σ.1.(PCUICEnvironment.declarations) = Some declarations)
  valid_sort valid_instance
  (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
- (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u).
+ (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u)
+ guard (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard).
 
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
@@ -1694,17 +1695,17 @@ Qed.
 Lemma arithmetic_oracle_layer_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
   (oracle_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
-    declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
+    guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
 Proof.
  exact (oracle_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances _
      (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances) arithmetic_oracle_fuel).
+       valid_sort valid_instance sorts instances) guard guard_valid arithmetic_oracle_fuel).
 Qed.
 Lemma arithmetic_oracle_layer_total :
  proposal_total
   (oracle_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
-    declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
+    guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
 Proof.
  exact (oracle_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
    valid_sort valid_instance sorts instances _
@@ -1712,11 +1713,11 @@ Proof.
      valid_sort valid_instance sorts instances)
    (fun raw => let (result, both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
      declarations translated valid_sort valid_instance sorts instances raw in
-     ex_intro _ result (proj1 both)) arithmetic_oracle_fuel).
+     ex_intro _ result (proj1 both)) guard guard_valid arithmetic_oracle_fuel).
 Qed.
 Lemma arithmetic_oracle_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
-  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance).
+  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
 Proof.
  intros q result observed. unfold arithmetic_oracle_proposal in observed.
  destruct arithmetic_oracle_request;[|now eapply arithmetic_checked_proposal_sound].
@@ -1727,7 +1728,7 @@ Proof.
  - now eapply arithmetic_oracle_layer_sound.
 Qed.
 Lemma arithmetic_oracle_proposal_total :
- proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance).
+ proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
 Proof.
  intro q;unfold arithmetic_oracle_proposal.
  destruct arithmetic_oracle_request;[|now apply arithmetic_checked_proposal_total].
@@ -1749,7 +1750,7 @@ Definition arithmetic_worker_certified_backend :
  template_reselect_backend declarations (template_universes Σ)
  (@template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
-  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance)
+  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard)
   (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations)
   arithmetic_oracle_proposal_sound arithmetic_oracle_proposal_total)
  (arithmetic_execution_selected (arithmetic_oracle_selected declarations)).
@@ -1769,7 +1770,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
  valid_sort valid_instance
  (sorts : forall s, valid_sort s = true <-> wf_sort Σ s)
  (instances : forall uctx u, valid_instance uctx u = true <-> consistent_instance_ext Σ uctx u)
-.
+ guard (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard).
 
 Context {context_validation : arithmetic_context_validation}.
 Context {validation_correct : arithmetic_context_validation_correct
@@ -1777,7 +1778,7 @@ Context {validation_correct : arithmetic_context_validation_correct
 Local Notation arithmetic_context_validate := arithmetic_stage_validate.
 Local Instance certified_backend : template_split_backend declarations (template_universes Σ) :=
  arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
-   declarations translated valid_sort valid_instance sorts instances.
+   declarations translated valid_sort valid_instance sorts instances guard guard_valid.
 Local Instance certified_source_reader : template_split_source_reader Σ declarations
  (template_universes Σ) certified_backend.
 Proof.
@@ -2212,7 +2213,7 @@ Qed.
 
 Lemma arithmetic_oracle_layer_reference q result :
  oracle_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
-   declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel q
+   guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel q
    ↦ Some result -> arithmetic_reference_response q result.
 Proof.
  intro first.
@@ -2221,7 +2222,7 @@ Proof.
  destruct (oracle_proposal_inv wfΣ hInj hHeads hNorm hComparison declarations translated
      valid_sort valid_instance sorts instances _
      (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances) _ _ _ _ _ _ _ _ _ _ first)
+       valid_sort valid_instance sorts instances) guard guard_valid _ _ _ _ _ _ _ _ _ _ first)
    as [[Γ [T [left [right [verdict [[[local [typed_left [typed_right sorted]]]]
       [execution [-> [-> [-> [-> ->]]]]]]]]]]] [-> [-> [left_sort right_sort]]]].
  cbn [arithmetic_reference_response].
@@ -2229,7 +2230,7 @@ Proof.
  exact execution.
 Qed.
 Lemma arithmetic_oracle_proposal_reference q result :
- arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance q
+ arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
    ↦ Some result -> arithmetic_reference_response q result.
 Proof.
  unfold arithmetic_oracle_proposal;intro observed.
@@ -2249,7 +2250,7 @@ Proof.
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
-   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
+   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   else p_ret None) ↦ Some answer -> retained Γ t u ↦ Some answer).
  destruct (arithmetic_oracle_terms_selected declarations t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
  unfold template_conversion_proposal_with. intro observed.
@@ -2277,7 +2278,7 @@ Proof.
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
-   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance) Γ t u
+   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   else p_ret None) ↦ proposed).
  destruct (arithmetic_oracle_terms_selected declarations t u).
  - eapply template_conversion_proposal_total; [|exact computed].
@@ -2337,7 +2338,7 @@ Context {validation_correct : arithmetic_context_validation_correct
 Local Notation arithmetic_context_validate := arithmetic_stage_validate.
 Local Instance certified_backend : template_split_backend declarations (template_universes Σ) :=
  arithmetic_worker_certified_backend wfΣ hInj hHeads hNorm hComparison
-   declarations translated valid_sort valid_instance sorts instances.
+   declarations translated valid_sort valid_instance sorts instances guard guard_valid.
 Local Instance certified_source_reader : template_split_source_reader Σ declarations
  (template_universes Σ) certified_backend.
 Proof.
@@ -2393,7 +2394,7 @@ Proof.
      (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
    exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances) Γ X Y a b hX hY). }
+       valid_sort valid_instance sorts instances guard guard_valid) Γ X Y a b hX hY). }
  constructor.
  - exact heads.
  - intros Γ t u A s [left] [right] [sorted].
@@ -2402,7 +2403,7 @@ Proof.
      (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
    exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
      (arithmetic_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances) Γ t u A s left right sorted).
+       valid_sort valid_instance sorts instances guard guard_valid) Γ t u A s left right sorted).
  - exact types.
  - exact (direct_cumul_complete wfΣ hInj hNorm declarations certified_backend heads types).
  - exact (direct_cumul_total wfΣ hInj hNorm declarations certified_backend heads types).

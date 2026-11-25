@@ -30,13 +30,52 @@ Definition arithmetic_zero_numeral_origin declarations ind value :=
    Some (Ast.tApp addition [Ast.tNat ind previous; Ast.tNat ind (NatLit.of_N 1)])
  | _, _ => None end.
 
+(** Only nominate the multiplication source of this exposed successor. The
+    first argument must retain its constructor syntax: replacing [S 63] by
+    compact [64] can change the lazy reference head. Both the nominated value
+    and exact head are checked below; this observation supplies no evidence.
+    The bound limits scheduling cost, not proof search or semantic evaluation. *)
+Definition arithmetic_zero_multiplication_observation (raw : Ast.term) :=
+ match raw with
+ | Ast.tApp (Ast.tConstruct ind 1 [])
+    [Ast.tApp (Ast.tProj _ _) [Ast.tApp (Ast.tProj _ product) [first]]] =>
+   match rev (snd (AstUtils.decompose_app product)), arithmetic_scalar_numeral first with
+   | Ast.tNat other previous :: _, Some (family,n) =>
+     let next := NatLit.succ previous in
+     let value := NatLit.mul n next in
+     if eqb ind family && eqb ind other && NatLit.leb value (NatLit.of_N 65536)
+     then Some (ind,value,first,next) else None
+   | _, _ => None end
+ | _ => None end.
+
+Definition arithmetic_zero_multiplication_origin declarations ind raw value :=
+ match arithmetic_zero_multiplication_observation raw,
+       arithmetic_multiplication_dependency declarations with
+ | Some (other,n,first,next), Some multiplication =>
+   if eqb ind other && NatLit.eqb n value
+   then Some (Ast.tApp multiplication [first; Ast.tNat ind next]) else None
+ | _, _ => None end.
+
+Definition arithmetic_numeral_origin_check declarations universes valid_sort valid_instance
+ ind origin raw value :=
+ match origin with
+ | Some candidate => arithmetic_numeral_head_check declarations universes valid_sort valid_instance
+    ind candidate raw value
+ | None => p_ret None end.
+
+(** Preserve both existing successful checks before trying the new origin. *)
 Definition arithmetic_zero_numeral_check declarations universes valid_sort valid_instance ind raw value :=
  p_bind (arithmetic_checked_numeral declarations universes valid_sort valid_instance ind raw value)
   (fun checked => match checked with
    | Some _ => p_ret (Some tt)
-   | None => match arithmetic_zero_numeral_origin declarations ind value with
-     | Some candidate => arithmetic_numeral_head_check declarations universes valid_sort valid_instance ind candidate raw value
-     | None => p_ret None end end).
+   | None => p_bind
+     (arithmetic_numeral_origin_check declarations universes valid_sort valid_instance ind
+       (arithmetic_zero_numeral_origin declarations ind value) raw value)
+     (fun recovered => match recovered with
+      | Some _ => p_ret (Some tt)
+      | None => arithmetic_numeral_origin_check declarations universes valid_sort valid_instance ind
+         (arithmetic_zero_multiplication_origin declarations ind raw value) raw value
+      end) end).
 
 Definition arithmetic_zero_evaluate declarations universes valid_sort valid_instance :=
  arithmetic_evaluate_with declarations universes valid_sort valid_instance
@@ -112,6 +151,24 @@ Proof.
  - exists None. unfold arithmetic_numeral_head_check. now apply direct_bind_none.
 Qed.
 
+Lemma arithmetic_numeral_origin_check_sound ind origin raw value :
+ arithmetic_numeral_origin_check declarations (template_universes Σ) valid_sort valid_instance ind origin raw value ↦ Some tt ->
+ ∥ ∑ source, ((Σ ⨾ [] ⊢ source : tInd ind [] []) * (trans source = raw)) *
+   (Σ ⨾ [] ⊢ source ≡ tNat ind value : tInd ind [] []) ∥.
+Proof.
+ destruct origin; cbn [arithmetic_numeral_origin_check].
+ - apply arithmetic_numeral_head_check_sound.
+ - intro observed. apply arithmetic_validation_return_inv in observed; discriminate.
+Qed.
+
+Lemma arithmetic_numeral_origin_check_total ind origin raw value :
+ exists result, arithmetic_numeral_origin_check declarations (template_universes Σ) valid_sort valid_instance ind origin raw value ↦ result.
+Proof.
+ destruct origin; cbn [arithmetic_numeral_origin_check].
+ - apply arithmetic_numeral_head_check_total.
+ - exists None. apply hasdef_ret.
+Qed.
+
 Lemma arithmetic_zero_numeral_check_sound ind raw value :
  arithmetic_zero_numeral_check declarations (template_universes Σ) valid_sort valid_instance ind raw value ↦ Some tt ->
  ∥ ∑ source, ((Σ ⨾ [] ⊢ source : tInd ind [] []) * (trans source = raw)) *
@@ -120,9 +177,9 @@ Proof.
  unfold arithmetic_zero_numeral_check. intro observed.
  apply arithmetic_validation_bind_inv in observed as [[[]|] [checked observed]].
  - eapply arithmetic_checked_numeral_sound; eauto.
- - destruct arithmetic_zero_numeral_origin as [candidate|];
-    [eapply arithmetic_numeral_head_check_sound; exact observed|
-     apply arithmetic_validation_return_inv in observed; discriminate].
+ - apply arithmetic_validation_bind_inv in observed as [[[]|] [recovered observed]].
+   + eapply arithmetic_numeral_origin_check_sound; exact recovered.
+   + eapply arithmetic_numeral_origin_check_sound; exact observed.
 Qed.
 
 Lemma arithmetic_zero_numeral_check_total ind raw value :
@@ -132,10 +189,14 @@ Proof.
  destruct (arithmetic_checked_numeral_total wfΣ hInj hHeads hNorm hComparison translated
   valid_sort valid_instance sorts instances ind raw value) as [[[]|] checked].
  - exists (Some tt). eapply hasdef_bind; [exact checked|apply hasdef_ret].
- - destruct arithmetic_zero_numeral_origin as [candidate|].
-   + destruct (arithmetic_numeral_head_check_total ind candidate raw value) as [result run].
-     exists result. eapply hasdef_bind; [exact checked|exact run].
-   + exists None. eapply hasdef_bind; [exact checked|apply hasdef_ret].
+ - destruct (arithmetic_numeral_origin_check_total ind
+     (arithmetic_zero_numeral_origin declarations ind value) raw value) as [[[]|] recovered].
+   + exists (Some tt). eapply hasdef_bind; [exact checked|].
+     eapply hasdef_bind; [exact recovered|apply hasdef_ret].
+   + destruct (arithmetic_numeral_origin_check_total ind
+       (arithmetic_zero_multiplication_origin declarations ind raw value) raw value) as [result run].
+     exists result. eapply hasdef_bind; [exact checked|].
+     eapply hasdef_bind; [exact recovered|exact run].
 Qed.
 
 Lemma arithmetic_zero_evaluate_sound expression ind value :

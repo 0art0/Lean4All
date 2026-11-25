@@ -135,16 +135,33 @@ From Partial Require Import Partial Util PFix.
 Fixpoint arithmetic_zero_operand_candidate raw :=
  match arithmetic_scalar_numeral raw with
  | Some value => Some value
- | None => match raw with
-   | Ast.tApp (Ast.tConstruct ind 1 []) [value] =>
-     match arithmetic_zero_operand_candidate value with
-     | Some (other,n) => if eqb ind other then Some (ind,NatLit.succ n) else None
-     | None => None end
-   | Ast.tApp (Ast.tProj _ _) [value] => arithmetic_zero_operand_candidate value
-   | _ => None end end.
+ | None => match arithmetic_zero_multiplication_observation raw with
+   | Some (ind,n,_,_) => Some (ind,n)
+   | None => match raw with
+     | Ast.tApp function args =>
+       if arithmetic_addition_hint function || arithmetic_multiplication_hint function then
+         match rev (map arithmetic_zero_operand_candidate args) with
+         | Some (j,b) :: Some (i,a) :: _ =>
+           if eqb i j then Some (i, if arithmetic_addition_hint function
+             then NatLit.add a b else NatLit.mul a b) else None
+         | _ => None end
+       else match function,args with
+         | Ast.tConstruct ind 1 [], [value] =>
+           match arithmetic_zero_operand_candidate value with
+           | Some (other,n) => if eqb ind other then Some (ind,NatLit.succ n) else None
+           | None => None end
+         | Ast.tProj _ _, [value] => arithmetic_zero_operand_candidate value
+         | _, _ => None end
+     | _ => None end end end.
+
+(** Preserve named arithmetic as operations for the independent evaluator;
+    do not retype a whole arithmetic expression as an atomic numeral. *)
+Definition arithmetic_zero_expression_candidate raw :=
+ if arithmetic_addition_hint raw || arithmetic_multiplication_hint raw || arithmetic_subtraction_hint raw
+ then None else arithmetic_zero_operand_candidate raw.
 
 Definition arithmetic_zero_head_reify raw :=
- match arithmetic_parse_with arithmetic_zero_operand_candidate raw with
+ match arithmetic_parse_with arithmetic_zero_expression_candidate raw with
  | Some expression => if eqb_template_term (arithmetic_expression_raw expression) raw
    then Some expression else None
  | None => None end.

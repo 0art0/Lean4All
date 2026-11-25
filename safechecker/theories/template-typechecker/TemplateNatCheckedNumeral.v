@@ -9,7 +9,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate
  PCUICNormalInjectivity PCUICNormalComparisonInduction.
 From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
- TemplateDirectCheck TemplateDirectConversionModel TemplateConversionEnvironmentModel
+ TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel TemplateConversionEnvironmentModel
  TemplateConversionSplitInferred TemplateConversionSplitTotality TemplateNatArithmeticValidation
  TemplateNatBooleanFrameValidation.
 From Partial Require Import Util Partial.
@@ -19,6 +19,14 @@ Definition arithmetic_numeral_term_check declarations universes valid_sort valid
  ind context term :=
  direct_check declarations universes context
   (arithmetic_frame_infer declarations universes valid_sort valid_instance term context)
+  (Ast.tInd ind []).
+
+(** The typed source check of a term that may contain fixpoints: the frame
+    inference runs with the recursion guard of the caller. *)
+Definition arithmetic_guarded_term_check declarations universes valid_sort valid_instance
+ guard ind context term :=
+ direct_check declarations universes context
+  (arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard term context)
   (Ast.tInd ind []).
 
 Definition arithmetic_checked_numeral declarations universes valid_sort valid_instance ind raw value : partial (option unit) :=
@@ -69,6 +77,39 @@ Proof.
  pose proof (direct_hasdef_unique _ _ _ execution observed) as same.
  subst answer. exact correct.
 Qed.
+
+Section Guarded.
+Context guard (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard).
+
+Lemma arithmetic_guarded_term_check_correct Γ term :
+ wf_local Σ Γ ->
+ exists result, arithmetic_guarded_term_check declarations (template_universes Σ)
+  valid_sort valid_instance guard (mkInd key 0) (trans_local Γ) term ↦ result /\
+ match result with None => True | Some _ =>
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥ end.
+Proof.
+ intros local. unfold arithmetic_guarded_term_check.
+ pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
+ pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
+ change (Ast.tInd (mkInd key 0) []) with (trans (literal_nat_type key)).
+ eapply direct_check_correct with (Γ := Γ) (A := literal_nat_type key) (s := Sort.type1); eauto.
+ - exact (literal_rule_type_typing Γ key md view local found).
+ - eapply arithmetic_guarded_frame_infer_correct; eauto.
+Qed.
+
+Lemma arithmetic_guarded_term_accepted Γ term result :
+ wf_local Σ Γ ->
+ arithmetic_guarded_term_check declarations (template_universes Σ) valid_sort valid_instance
+  guard (mkInd key 0) (trans_local Γ) term ↦ Some result ->
+ ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥.
+Proof.
+ intros local observed. destruct (arithmetic_guarded_term_check_correct Γ term local)
+  as [answer [execution correct]].
+ pose proof (direct_hasdef_unique _ _ _ execution observed) as same.
+ subst answer. exact correct.
+Qed.
+
+End Guarded.
 
 End Correctness.
 Section Correctness.

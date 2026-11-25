@@ -39,6 +39,15 @@ Definition arithmetic_frame_infer declarations universes valid_sort valid_instan
   template_direct_infer_casts declarations universes valid_sort valid_instance raw Γ
  else p_ret None.
 
+(** The same frame inference with the recursion guard of the caller. The
+    guard is consulted only at fixpoint and cofixpoint nodes; with the
+    constant [false] guard this is [arithmetic_frame_infer]. *)
+Definition arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance
+ (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool) raw Γ :=
+ if eqb_template_term (direct_cast_view declarations valid_instance raw) raw then
+  template_direct_infer_terms declarations universes valid_sort valid_instance guard raw Γ
+ else p_ret None.
+
 Definition arithmetic_code_function_check declarations universes
  (valid_sort : sort -> bool) valid_instance domain raw_function :=
  if valid_sort sSProp then
@@ -174,6 +183,22 @@ Proof.
    pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
    pose proof (template_direct_infer_casts_view_correct wfΣ hInj hNorm hComparison
     environment comparison valid_sort valid_instance sorts instances raw Γ local) as inferred.
+   rewrite same in inferred. exact inferred.
+ - exists None. split;[apply hasdef_ret|exact I].
+Qed.
+
+Lemma arithmetic_guarded_frame_infer_correct guard
+ (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) Γ raw :
+ wf_local Σ Γ ->
+ direct_inference_correct (Σ := Σ) Γ raw
+  (arithmetic_guarded_frame_infer declarations (template_universes Σ) valid_sort valid_instance guard raw (trans_local Γ)).
+Proof.
+ intros local. unfold arithmetic_guarded_frame_infer.
+ destruct (eqb_template_term_spec (direct_cast_view declarations valid_instance raw) raw) as [same|different].
+ - pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
+   pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
+   pose proof (template_direct_infer_terms_view_correct wfΣ hInj hNorm hComparison
+    environment comparison valid_sort valid_instance sorts instances guard guard_valid raw Γ local) as inferred.
    rewrite same in inferred. exact inferred.
  - exists None. split;[apply hasdef_ret|exact I].
 Qed.

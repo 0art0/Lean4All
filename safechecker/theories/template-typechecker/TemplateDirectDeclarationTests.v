@@ -91,7 +91,7 @@ Ltac declaration_graph :=
       unfold shortcut_run;
       refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       solve_partial_graph
-  | |- @template_backend_run ?ds ?universes (TemplateNatContextStage.arithmetic_worker_driver _ _ _ _) ?request ↦ _ =>
+  | |- @template_backend_run ?ds ?universes (TemplateNatContextStage.arithmetic_worker_driver _ _ _ _ _) ?request ↦ _ =>
       unfold template_backend_run;
       cbn [TemplateNatContextStage.arithmetic_worker_driver
         TemplateNatContextStage.arithmetic_worker_frozen_driver arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver

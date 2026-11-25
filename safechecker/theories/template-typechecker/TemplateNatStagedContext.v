@@ -46,8 +46,8 @@ Definition direct_arithmetic_constant_check declarations universes valid_sort va
  @TemplateNatContextStage.direct_arithmetic_constant_check arithmetic_stage_context declarations universes
  valid_sort valid_instance guard retro kn raw.
 
-Definition arithmetic_staged_context_driver declarations universes valid_sort valid_instance :=
- @TemplateNatContextStage.arithmetic_worker_driver arithmetic_stage_context declarations universes valid_sort valid_instance.
+Definition arithmetic_staged_context_driver declarations universes valid_sort valid_instance guard :=
+ @TemplateNatContextStage.arithmetic_worker_driver arithmetic_stage_context declarations universes valid_sort valid_instance guard.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -71,9 +71,10 @@ Proof.
   (TemplateNatArithmeticDeclaration.arithmetic_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison
    declarations translated valid_sort valid_instance sorts instances) raw).
 Qed.
-Definition arithmetic_direct_check_model : direct_check_model Σ :=
+Definition arithmetic_direct_check_model guard
+ (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard) : direct_check_model Σ :=
  TemplateNatContextStage.ProofStage8.arithmetic_direct_check_model wfΣ hInj hHeads hNorm hComparison
- declarations translated valid_sort valid_instance sorts instances (context_validation := arithmetic_stage_context).
+ declarations translated valid_sort valid_instance sorts instances guard guard_valid (context_validation := arithmetic_stage_context).
 Definition direct_arithmetic_constant_check_correct guard guard_valid :=
  TemplateNatContextStage.ProofStage8.direct_arithmetic_constant_check_correct wfΣ hInj hHeads hNorm hComparison
  declarations translated valid_sort valid_instance sorts instances guard guard_valid (context_validation := arithmetic_stage_context).
@@ -94,7 +95,8 @@ Definition arithmetic_complete_settings {cf : checker_flags} {gc : GuardChecker}
   settings.(direct_complete_model).(direct_model_comparison)
   settings.(direct_complete_declarations) translated
   settings.(direct_complete_sort) settings.(direct_complete_instance)
-  settings.(direct_complete_sorts) settings.(direct_complete_instances);
+  settings.(direct_complete_sorts) settings.(direct_complete_instances)
+  settings.(direct_complete_guard) settings.(direct_complete_guard_sound);
  direct_complete_sort := settings.(direct_complete_sort);
  direct_complete_instance := settings.(direct_complete_instance);
  direct_complete_sorts := settings.(direct_complete_sorts);

@@ -18,7 +18,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateSyntaxEqualit
  TemplateNatBooleanType TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionSplitNeutrals TemplateConversionSplitTotality
- TemplateDirectCheck TemplateNatArithmeticValidation TemplateNatArithmeticBackend
+ TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel TemplateNatBooleanFrameValidation TemplateNatArithmeticValidation TemplateNatArithmeticBackend
  TemplateNatCheckedNumeral TemplateCertifiedStrategy TemplateNatOracleRegistry
  TemplateNatLocalBooleanHeadProposal.
 From MetaRocq.PCUIC Require Import PCUICNatBoolean PCUICNatBooleanInjectivity.
@@ -107,6 +107,7 @@ Definition oracle_compare_boolean declarations universes ind flags fuel context 
 (** One run at the natural number type [ind] ([boolean = false]) or at its
     Boolean companion ([boolean = true]). *)
 Definition oracle_run (validate : Ast.Env.context -> partial (option unit))
+  (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   declarations universes valid_sort valid_instance (fuel : nat) (boolean : bool)
   (ind : inductive) context lhs rhs : partial (option (option bool)) :=
  let family := if boolean then oracle_boolean ind else ind in
@@ -114,10 +115,10 @@ Definition oracle_run (validate : Ast.Env.context -> partial (option unit))
        template_boolean_literal_type declarations (oracle_boolean ind) with
  | Some _, Some _ =>
    direct_bind (validate context) (fun _ =>
-   direct_bind (arithmetic_numeral_term_check declarations universes valid_sort valid_instance
-      family context lhs) (fun _ =>
-   direct_bind (arithmetic_numeral_term_check declarations universes valid_sort valid_instance
-      family context rhs) (fun _ =>
+   direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
+      guard family context lhs) (fun _ =>
+   direct_bind (arithmetic_guarded_term_check declarations universes valid_sort valid_instance
+      guard family context rhs) (fun _ =>
    p_bind (oracle_registration_share declarations universes ind (oracle_boolean ind)
      (oracle_registration declarations universes valid_sort valid_instance
       ind (oracle_boolean ind))) (fun flags =>
@@ -127,6 +128,7 @@ Definition oracle_run (validate : Ast.Env.context -> partial (option unit))
  end.
 
 Definition oracle_proposal (validate : Ast.Env.context -> partial (option unit))
+  (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   declarations universes valid_sort valid_instance (fuel : nat)
   (q : template_split_request) : partial (option (template_split_response q)) :=
  match q as q return partial (option (template_split_response q)) with
@@ -137,10 +139,10 @@ Definition oracle_proposal (validate : Ast.Env.context -> partial (option unit))
     | Ast.tInd ind [] =>
       if oracle_trigger lhs rhs then
        if eqb ind (oracle_boolean (oracle_natural ind)) then
-        oracle_run validate declarations universes valid_sort valid_instance fuel true
+        oracle_run validate guard declarations universes valid_sort valid_instance fuel true
           (oracle_natural ind) context lhs rhs
        else
-        oracle_run validate declarations universes valid_sort valid_instance fuel false
+        oracle_run validate guard declarations universes valid_sort valid_instance fuel false
           ind context lhs rhs
       else p_ret None
     | _ => p_ret None
@@ -165,7 +167,28 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (validate : Ast.Env.context -> partial (option unit))
   (validated : forall raw, validate raw ↦ Some tt ->
     ∥ ∑ Γ, wf_local Σ Γ * (trans_local Γ = raw) ∥)
-  (validate_total : forall raw, exists result, validate raw ↦ result).
+  (validate_total : forall raw, exists result, validate raw ↦ result)
+  (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
+  (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard).
+
+(** The typed source check at the Boolean companion. *)
+Lemma oracle_guarded_boolean_check_correct boolean bmd
+ (view : literal_block_view LiteralBool boolean bmd)
+ (found : lookup_env Σ.1 boolean = Some (InductiveDecl bmd)) Γ raw :
+ wf_local Σ Γ ->
+ exists answer, arithmetic_guarded_term_check declarations (template_universes Σ)
+  valid_sort valid_instance guard (mkInd boolean 0) (trans_local Γ) raw ↦ answer /\
+ match answer with None => True | Some _ =>
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type boolean) * (trans source = raw) ∥ end.
+Proof.
+ intro local. unfold arithmetic_guarded_term_check.
+ change (Ast.tInd (mkInd boolean 0) []) with (trans (literal_nat_type boolean)).
+ pose proof (completed_direct_environment_contract wfΣ declarations translated) as environment.
+ pose proof (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison declarations translated) as comparison.
+ eapply direct_check_correct with (Γ := Γ) (A := literal_nat_type boolean) (s := Sort.type1); eauto.
+ - exact (arithmetic_boolean_type_typing view found Γ local).
+ - eapply arithmetic_guarded_frame_infer_correct; eauto.
+Qed.
 
 (** Two typed terms convertible to literals compare as the literals do. *)
 Lemma oracle_literal_comparison Γ ind left right a b :
@@ -276,9 +299,9 @@ Proof.
  rewrite <- answer_equal. exact execution.
 Qed.
 
-Local Notation run := (oracle_run validate declarations (template_universes Σ)
+Local Notation run := (oracle_run validate guard declarations (template_universes Σ)
   valid_sort valid_instance).
-Local Notation proposal := (oracle_proposal validate declarations (template_universes Σ)
+Local Notation proposal := (oracle_proposal validate guard declarations (template_universes Σ)
   valid_sort valid_instance).
 
 (** What an answer carries: typed sources of both sides at one type, and
@@ -331,12 +354,10 @@ Proof.
    destruct (eval_boolean _ _ (trans_local Γ) lhs) as [a|] eqn:left_literal; [|discriminate observed].
    destruct (eval_boolean _ _ (trans_local Γ) rhs) as [b|] eqn:right_literal; [|discriminate observed].
    injection observed as <-.
-   destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated
-     valid_sort valid_instance sorts instances _ bmd bview bfound Γ lhs local) as [left_answer [left_run left_source]].
+   destruct (oracle_guarded_boolean_check_correct _ bmd bview bfound Γ lhs local) as [left_answer [left_run left_source]].
    pose proof (direct_hasdef_unique _ _ _ left_run left_checked) as ->.
    destruct left_source as [[left [typed_left erased_left]]].
-   destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated
-     valid_sort valid_instance sorts instances _ bmd bview bfound Γ rhs local) as [right_answer [right_run right_source]].
+   destruct (oracle_guarded_boolean_check_correct _ bmd bview bfound Γ rhs local) as [right_answer [right_run right_source]].
    pose proof (direct_hasdef_unique _ _ _ right_run right_checked) as ->.
    destruct right_source as [[right [typed_right erased_right]]].
    subst lhs rhs.
@@ -352,11 +373,11 @@ Proof.
    destruct (eval_literal _ _ _ (trans_local Γ) lhs) as [a|] eqn:left_literal; [|discriminate observed].
    destruct (eval_literal _ _ _ (trans_local Γ) rhs) as [b|] eqn:right_literal; [|discriminate observed].
    injection observed as <-.
-   destruct (arithmetic_numeral_term_accepted wfΣ hInj hHeads hNorm hComparison translated
-     valid_sort valid_instance sorts instances view found Γ lhs left_result local left_checked)
+   destruct (arithmetic_guarded_term_accepted wfΣ hInj hHeads hNorm hComparison translated
+     valid_sort valid_instance sorts instances view found guard guard_valid Γ lhs left_result local left_checked)
      as [[left [typed_left erased_left]]].
-   destruct (arithmetic_numeral_term_accepted wfΣ hInj hHeads hNorm hComparison translated
-     valid_sort valid_instance sorts instances view found Γ rhs right_result local right_checked)
+   destruct (arithmetic_guarded_term_accepted wfΣ hInj hHeads hNorm hComparison translated
+     valid_sort valid_instance sorts instances view found guard guard_valid Γ rhs right_result local right_checked)
      as [[right [typed_right erased_right]]].
    subst lhs rhs.
    destruct (eval_literal_sound wfΣ hInj hHeads hNorm hComparison view found _ eval_sound fuel Γ left a
@@ -432,14 +453,13 @@ Proof.
  destruct (oracle_registration_total wfΣ hInj hHeads hNorm hComparison translated view found
    bview bfound valid_sort valid_instance sorts instances) as [flags run_flags].
  assert (checks : forall raw, exists answer,
-   arithmetic_numeral_term_check declarations (template_universes Σ) valid_sort valid_instance
-     (if boolean then oracle_boolean (mkInd key 0) else mkInd key 0) (trans_local Γ) raw ↦ answer).
+   arithmetic_guarded_term_check declarations (template_universes Σ) valid_sort valid_instance
+     guard (if boolean then oracle_boolean (mkInd key 0) else mkInd key 0) (trans_local Γ) raw ↦ answer).
  { intro raw. destruct boolean.
-   - destruct (arithmetic_local_boolean_check_correct wfΣ hInj hHeads hNorm hComparison declarations translated
-       valid_sort valid_instance sorts instances _ bmd bview bfound Γ raw local) as [answer [ran _]].
+   - destruct (oracle_guarded_boolean_check_correct _ bmd bview bfound Γ raw local) as [answer [ran _]].
      exists answer. exact ran.
-   - destruct (arithmetic_numeral_term_check_correct wfΣ hInj hHeads hNorm hComparison translated
-       valid_sort valid_instance sorts instances view found Γ raw local) as [answer [ran _]].
+   - destruct (arithmetic_guarded_term_check_correct wfΣ hInj hHeads hNorm hComparison translated
+       valid_sort valid_instance sorts instances view found guard guard_valid Γ raw local) as [answer [ran _]].
      exists answer. exact ran. }
  destruct (checks lhs) as [[left_result|] run_left].
  2: { exists None. eapply direct_bind_some; [exact run_context|]. now apply direct_bind_none. }

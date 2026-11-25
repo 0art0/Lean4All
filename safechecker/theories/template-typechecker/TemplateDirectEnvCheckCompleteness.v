@@ -72,7 +72,8 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose (settings := {| direct_complete_model := arithmetic_direct_check_model wfΣ hInj hHeads hNorm hComparison decls translated
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
-      (direct_sortb_spec Σ) (direct_instanceb_spec _ _);
+      (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
+      (guard (direct_raw_ext Σ decls)) (resources.(direct_env_guard) _ _ wfΣ translated);
     direct_complete_sort := direct_sortb use_sprop (global_ext_levels Σ);
     direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
     direct_complete_sorts := direct_sortb_spec Σ;
