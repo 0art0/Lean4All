@@ -19,7 +19,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCl
   PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax NestedMutualTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
-  NestedMvpCtorTyping NestedMvpLateG NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornLeadX NestedMvpBornTyping NestedMvpBornFields.
+  NestedMvpCtorTyping NestedMvpLateG NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornLeadX NestedMvpBornTyping NestedMvpBornFields
+  NestedMvpXOracle NestedMvpBetaX.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -154,7 +155,13 @@ Local Notation kcT k := (mvp_bcaps T k).
     [G := copy_nb fb]; the instance at the born-aware list
     [mvp_beta_fdl_b], where a β-field may follow a born field, is
     [born_ctor_typed_gb_mtb] (NestedMvpBornCtorB.v). *)
-Theorem born_ctor_typed_gb_mtl (wfΣt : wf Σt.1)
+(** Run 122 (T2, class c6): the theorem reads the β-field test over an
+    abstract open-argument oracle [xo] ([mvp_beta_fieldb_x],
+    NestedMvpBetaX.v) with its soundness [mvp_xo_sound]
+    (NestedMvpCtorTyping.v); [born_ctor_typed_gb_mtl], statement
+    unchanged, is the instance at the gate's oracle. *)
+Theorem born_ctor_typed_gb_mtlx {xo : list term -> term -> term -> bool}
+  (hxo : mvp_xo_sound Σ0 kn target md cps xo) (wfΣt : wf Σt.1)
   (mtb : mutual_inductive_body)
   (hmtb : forall i b, nth_error mtb.(ind_bodies) i = Some b ->
      ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) ×
@@ -184,7 +191,7 @@ Theorem born_ctor_typed_gb_mtl (wfΣt : wf Σt.1)
         (e = mvp_beta_fdom target k #|Ξ1| d)))
   (hbfree0 : mvp_beta_idx_okb_y D target true (Some []) k cmd = true \/ mvp_blead_gb lic target k cmd = true)
   (hbc : forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
-     mvp_beta_fieldb_w ue D target md (mvp_beta_alt_mt ue D target md mtb (kcT k) k cmd) (Some (L Ξ1)) #|kcT k|
+     mvp_beta_fieldb_x xo ue D target md (mvp_beta_alt_mt ue D target md mtb (kcT k) k cmd) (Some (L Ξ1)) #|kcT k|
        (mvp_cap_doms (kcT k)) k #|Ξ1| d /\
      (no_ind_occ k.1.1 d.(decl_type) -> mvp_is_betab target k #|Ξ1| d = false ->
       negb (mvp_no_betab target k 0 Ξ1) -> mvp_late_lt_g lsc ue D target cmd k (List.rev c.(cstr_args)) #|Ξ1| d))
@@ -213,12 +220,12 @@ Proof.
   { intros q t. rewrite /fb /mvp_born_fb. destruct mvp_born_at as [[[[? ?] ?] ?]|]; split; intros h; try discriminate; reflexivity. }
   set (gs := mvp_slead target mvp_ssw k 0 A) in *.
   set (gb := mvp_born_first D target md T k.1.1 cmd k (kcT k) A 0 A) in *.
-  refine (copy_ncc_typed_genl Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue
+  refine (copy_ncc_typed_genlx Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs
     mtb hmtb (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
     (mvp_view_ccK_target Σ0 kn target md (mvp_bkeys T))
     (fun b0 bc hb => mvp_block_T_body D kn target md univs ik keys T k cmd b0 bc hk hcm hb)
-    wfΣt hrs hro hlead hcix hbfree0 hs2k hassum b0 bc j c hb hj (Nat.min gs gb) fb (fun _ => True) L G hLlen hGL hbc
+    hxo wfΣt hrs hro hlead hcix hbfree0 hs2k hassum b0 bc j c hb hj (Nat.min gs gb) fb (fun _ => True) L G hLlen hGL hbc
     (Nat.le_min_l _ _) _ _ _ _ hGb _).
   - (* the lead checks at the shortened lead *)
     intros hlt. change (Nat.min gs gb < gs) in hlt. have hgb : gb < gs by lia.
@@ -265,6 +272,13 @@ Proof.
       (fun j0 hj0 => ltac:(change (nth_error A j0 = nth_error Ξ1 j0); rewrite eA nth_error_app1 //)) (fun _ _ => I)
       (fun j0 dj _ hN => proj2 (hfbN _ _) hN) hw hinv).
 Qed.
+
+(** The instance at the gate's open-argument oracle: the statement of
+    runs 121 and before. *)
+Definition born_ctor_typed_gb_mtl (wfΣt : wf Σt.1) mtb hmtb ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) :=
+  born_ctor_typed_gb_mtlx (xo := mvp_xoko D ue)
+    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue) wfΣt mtb hmtb ue hue.
+
 
 Theorem born_ctor_typed_gb_mt (wfΣt : wf Σt.1)
   (mtb : mutual_inductive_body)

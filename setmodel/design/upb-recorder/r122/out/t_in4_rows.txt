@@ -1,0 +1,52 @@
+INV INFO|0|old=1 ncaps=0 kue=Some index_free=0 capN=FAIL capS=FAIL allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=FAIL KEY Ind(MetaRocq.PCUIC.PCUICCumulativitySpec.conv_ctx_inst,0,[],[Lambda(Γ,Const(MetaRocq.PCUIC.PCUICAst.PCUICEnvironment.context,[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.P
+INV CTOR|0|conv_ctx_inst_nil|nargs=0 lead=0 blead=0 slead=0 gb=0 born=[] beta=[] rec=[] let=[]
+INV CTOR|0|conv_ctx_inst_ass|nargs=10 lead=9 blead=8 slead=8 gb=10 born=[] beta=[8] rec=[9] let=[]
+INV CTOR|0|conv_ctx_inst_def|nargs=8 lead=7 blead=7 slead=7 gb=8 born=[] beta=[] rec=[7] let=[]
+INV ROW|0|-|-|capN.args|
+INV ROW|0|conv_ctx_inst_ass|8|capN.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=0 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(12),Rel(11),Rel(10),Rel(9),Rel(8),Rel(4),Rel(3),Rel(5)]) s=Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]) X=App(Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82])),App(Ind(MetaRocq.PCUIC.PCUICAst
+INV ROW|0|conv_ctx_inst_ass|8|capS.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=0 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(12),Rel(11),Rel(10),Rel(9),Rel(8),Rel(4),Rel(3),Rel(5)]) s=Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]) X=App(Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82])),App(Ind(MetaRocq.PCUIC.PCUICAst
+INV ROW|0|conv_ctx_inst_ass|8|key.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=0 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(12),Rel(11),Rel(10),Rel(9),Rel(8),Rel(4),Rel(3),Rel(5)]) s=Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]) X=App(Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82])),App(Ind(MetaRocq.PCUIC.PCUICAst.
+INV INFO|1|old=1 ncaps=1 kue=Some index_free=0 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(MetaRocq.Utils.All_Forall.All3,0,[],[Up(Type([0,MetaRocq.Common.BasicAst.191,MetaRocq.Common.BasicAst.820,MetaRocq.Common.BasicAst.821]),Type([MetaRocq.Utils.All_Forall.534]),Ind(MetaRocq.PCUIC.PCUICAst.branch,0,[],[Up(Type([MetaRocq.Common.Basi
+INV CTOR|1|All3_nil|nargs=0 lead=0 blead=0 slead=0 gb=0 born=[] beta=[] rec=[] let=[]
+INV CTOR|1|All3_cons|nargs=8 lead=7 blead=7 slead=7 gb=6 born=[6] beta=[] rec=[7] let=[]
+INV ROW|1|-|-|capN.args|
+INV ROW|1|-|-|capN.indices|
+INV INFO|2|old=1 ncaps=1 kue=Some index_free=0 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(MetaRocq.Utils.All_Forall.All2,0,[],[Ind(MetaRocq.Common.BasicAst.def,0,[[MetaRocq.Utils.All_Forall.222],[MetaRocq.Utils.All_Forall.222]],[Up(Type([0,MetaRocq.Common.Universes.2081]),Type([MetaRocq.Utils.All_Forall.222]),Const(MetaRocq.Common.Un
+INV CTOR|2|All2_nil|nargs=0 lead=0 blead=0 slead=0 gb=0 born=[] beta=[] rec=[] let=[]
+INV CTOR|2|All2_cons|nargs=6 lead=5 blead=5 slead=5 gb=4 born=[4] beta=[] rec=[5] let=[]
+INV ROW|2|-|-|capN.args|
+INV ROW|2|-|-|capN.indices|
+INV INFO|3|old=1 ncaps=0 kue=Some index_free=0 capN=FAIL capS=FAIL allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=FAIL KEY Ind(MetaRocq.PCUIC.PCUICCumulativitySpec.conv_prims,0,[],[Lambda(Γ,Const(MetaRocq.PCUIC.PCUICAst.PCUICEnvironment.context,[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUI
+INV CTOR|3|conv_prims_int|nargs=1 lead=1 blead=1 slead=1 gb=1 born=[] beta=[] rec=[] let=[]
+INV CTOR|3|conv_prims_float|nargs=1 lead=1 blead=1 slead=1 gb=1 born=[] beta=[] rec=[] let=[]
+INV CTOR|3|conv_prims_string|nargs=1 lead=1 blead=1 slead=1 gb=1 born=[] beta=[] rec=[] let=[]
+INV CTOR|3|conv_prims_array|nargs=6 lead=6 blead=3 slead=3 gb=5 born=[5] beta=[3 4] rec=[] let=[]
+INV ROW|3|-|-|capN.args|
+INV ROW|3|conv_prims_array|3|capN.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(7),Rel(6),Rel(5),Rel(4),Rel(3),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRoc
+INV ROW|3|conv_prims_array|4|capN.beta.fieldb_w|isbeta=1 afterborn=0 seen=1 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(8),Rel(7),Rel(6),Rel(5),Rel(4),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRoc
+INV ROW|3|conv_prims_array|3|capS.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(7),Rel(6),Rel(5),Rel(4),Rel(3),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRoc
+INV ROW|3|conv_prims_array|4|capS.beta.fieldb_w|isbeta=1 afterborn=0 seen=1 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(8),Rel(7),Rel(6),Rel(5),Rel(4),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRoc
+INV ROW|3|conv_prims_array|3|key.beta.fieldb_w|isbeta=1 afterborn=0 seen=0 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(7),Rel(6),Rel(5),Rel(4),Rel(3),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRocq
+INV ROW|3|conv_prims_array|4|key.beta.fieldb_w|isbeta=1 afterborn=0 seen=1 src=1 single=1 okb=0 redb=0 alt=0 REDUCT=Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(8),Rel(7),Rel(6),Rel(5),Rel(4),App(Ind(MetaRocq.PCUIC.utils.PCUICPrimitive.array_model,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.utils.PCUICPrimitive.76]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Up(Type([MetaRocq
+INV INFO|4|old=1 ncaps=0 kue=Some index_free=0 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(MetaRocq.Utils.All_Forall.All2,0,[],[Ind(MetaRocq.Common.BasicAst.def,0,[[MetaRocq.Utils.All_Forall.222],[MetaRocq.Utils.All_Forall.222]],[Up(Type([0,MetaRocq.Common.Universes.2081]),Type([MetaRocq.Utils.All_Forall.222]),Const(MetaRocq.Common.Un
+INV CTOR|4|All2_nil|nargs=0 lead=0 blead=0 slead=0 gb=0 born=[] beta=[] rec=[] let=[]
+INV CTOR|4|All2_cons|nargs=6 lead=5 blead=5 slead=5 gb=4 born=[4] beta=[] rec=[5] let=[]
+INV ROW|4|-|-|capN.args|
+INV ROW|4|-|-|capN.indices|
+INV INFO|5|old=0 ncaps=1 kue=Some index_free=0 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(MetaRocq.Utils.All_Forall.All2,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.Utils.All_Forall.222]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[])),Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.Utils.All_Forall.223]),Ind(MetaR
+INV CTOR|5|All2_nil|nargs=0 lead=0 blead=0 slead=0 gb=0 born=[] beta=[] rec=[] let=[]
+INV CTOR|5|All2_cons|nargs=6 lead=5 blead=5 slead=5 gb=6 born=[] beta=[] rec=[5] let=[]
+INV ROW|5|-|-|capN.args|
+INV ROW|5|-|-|capN.indices|
+INV INFO|6|old=0 ncaps=4 kue=Some index_free=1 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(Corelib.Init.Datatypes.prod,0,[[MetaRocq.Utils.All_Forall.537],[MetaRocq.Utils.All_Forall.537]],[Up(Type([0,MetaRocq.Utils.All_Forall.222,MetaRocq.Utils.All_Forall.223,MetaRocq.Utils.All_Forall.224]),Type([MetaRocq.Utils.All_Forall.537]),Ind(Met
+INV CTOR|6|pair|nargs=2 lead=2 blead=2 slead=1 gb=2 born=[] beta=[] rec=[] let=[]
+INV ROW|6|-|-|capN.args|
+INV INFO|7|old=0 ncaps=3 kue=Some index_free=1 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(Corelib.Init.Datatypes.prod,0,[[MetaRocq.Utils.All_Forall.224],[MetaRocq.Utils.All_Forall.224]],[Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.632]),Type([MetaRocq.Utils.All_Forall.224]),Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]),Type([M
+INV CTOR|7|pair|nargs=2 lead=2 blead=2 slead=0 gb=2 born=[] beta=[] rec=[] let=[]
+INV ROW|7|-|-|capN.args|
+INV INFO|8|old=0 ncaps=3 kue=Some index_free=1 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(Corelib.Init.Datatypes.prod,0,[[MetaRocq.Utils.All_Forall.224],[MetaRocq.Utils.All_Forall.224]],[Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.632]),Type([MetaRocq.Utils.All_Forall.224]),Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]),Type([M
+INV CTOR|8|pair|nargs=2 lead=2 blead=2 slead=0 gb=2 born=[] beta=[] rec=[] let=[]
+INV ROW|8|-|-|capN.args|
+INV INFO|9|old=0 ncaps=2 kue=Some index_free=1 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(Corelib.Init.Datatypes.prod,0,[[MetaRocq.Utils.All_Forall.224],[MetaRocq.Utils.All_Forall.224]],[Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.746]),Type([MetaRocq.Utils.All_Forall.224]),Up(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]),Type([M
+INV CTOR|9|pair|nargs=2 lead=2 blead=2 slead=0 gb=2 born=[] beta=[] rec=[] let=[]
+INV ROW|9|-|-|capN.args|

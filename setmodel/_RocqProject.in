@@ -395,6 +395,10 @@ theories/NestedMvpBornMt.v
 theories/NestedMvpBornL11.v
 theories/NestedMvpBornFields.v
 theories/NestedMvpBornCtorB.v
+theories/NestedMvpBornLeadGx2.v
+theories/NestedMvpBornMtB.v
+theories/NestedMvpBornL12.v
+theories/NestedMvpBornL15.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
@@ -403,6 +407,9 @@ theories/NestedMvpConvZ.v
 theories/NestedMvpCvLead.v
 theories/NestedMvpXOracle.v
 theories/NestedMvpXOracleTyp.v
+theories/NestedMvpBetaX.v
+theories/NestedMvpXOracleS.v
+theories/NestedMvpXOracleSTyp.v
 theories/NestedMvpUpInd.v
 theories/NestedMvpUpIndA.v
 theories/NestedMvpNorm.v
@@ -459,6 +466,7 @@ theories/ModelNestedTauNewIndG.v
 theories/ModelNestedBornInst.v
 theories/ModelNestedBornTau.v
 theories/ModelNestedBornReal.v
+theories/ModelNestedBornRealBwd.v
 theories/ModelNestedTauCert.v
 theories/ModelTypedOccurrences.v
 theories/ModelNestedNormBlock.v

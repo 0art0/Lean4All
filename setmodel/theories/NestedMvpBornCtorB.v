@@ -18,7 +18,8 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCl
   PCUICGuardSpecification.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax NestedMutualTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
-  NestedMvpCtorTyping NestedMvpLateG NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornLeadX NestedMvpBornTyping NestedMvpBornFields NestedMvpBornCtor.
+  NestedMvpCtorTyping NestedMvpLateG NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornLeadX NestedMvpBornTyping NestedMvpBornFields NestedMvpBornCtor
+  NestedMvpXOracle NestedMvpBetaX.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -66,7 +67,12 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
 
 Local Notation kcT k := (mvp_bcaps T k).
 
-Theorem born_ctor_typed_gb_mtb (wfΣt : wf Σt.1)
+(** Run 122 (T2, class c6): the theorem over an abstract open-argument
+    oracle [xo] with its soundness [mvp_xo_sound]; the key check is
+    [mvp_beta_key_okb_gbx xo].  [born_ctor_typed_gb_mtb] below, statement
+    unchanged, is the instance at the gate's oracle. *)
+Theorem born_ctor_typed_gb_mtbx {xo : list term -> term -> term -> bool}
+  (hxo : mvp_xo_sound Σ0 kn target md cps xo) (wfΣt : wf Σt.1)
   (mtb : mutual_inductive_body)
   (hmtb : forall i b, nth_error mtb.(ind_bodies) i = Some b ->
      ∑ b', (nth_error mt.(ind_bodies) i = Some b') × (b'.(ind_sort) = b.(ind_sort)) ×
@@ -87,7 +93,7 @@ Theorem born_ctor_typed_gb_mtb (wfΣt : wf Σt.1)
   (hrfb : mvp_rec_ctors_okb_b D target md T k (kcT k) cmd)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_order_gb lsc ue D target k.1.1 k cmd = true)
   (hlead : mvp_copy_lead_gb lic k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hbk : mvp_beta_key_okb_gb ue D target md lic lsc (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k))
+  (hbk : mvp_beta_key_okb_gbx ue D target md xo lic lsc (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k))
      (mvp_beta_alt_mt ue D target md mtb (kcT k) k cmd) (Some []) #|kcT k| (mvp_cap_doms (kcT k)) k cmd = true)
   (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
@@ -108,14 +114,18 @@ Proof.
   { move: hctors => /forallb_forall /(_ k hk). rewrite hcm.
     move=> /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI). exact. }
   move/andP: hck => [hb2 _].
-  have [hbfree0 hbc] := mvp_beta_key_okb_gb_hbc _ _ _ _ _ _ _ _ _ _ _ _ hbk.
-  refine (born_ctor_typed_gb_mtl (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) (hlic := hlic) (hlic_of := hlic_of)
-    (hlsc := hlsc) (hlsc_of := hlsc_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa wfΣt mtb hmtb ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hrfb hrs hro hlead hcix
+  have [hbfree0 hbc] := mvp_beta_key_okb_gbx_hbc _ _ _ _ _ _ _ _ _ _ _ _ _ hbk.
+  refine (born_ctor_typed_gb_mtlx (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) (hlic := hlic) (hlic_of := hlic_of)
+    (hlsc := hlsc) (hlsc_of := hlsc_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa hxo wfΣt mtb hmtb ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hrfb hrs hro hlead hcix
     hs2k hassum b0 bc j c hb hj
     (fun Ξ1 => mvp_beta_fdl_b target k (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 Ξ1 [])
     (fun _ => True) _ _ hbfree0 (hbc bc c hbI hcI) hb2 (fun _ _ _ _ _ _ => I)).
   - intros Ξ1. exact (@mvp_beta_fdl_b_len0 orc hxf Σ0 kn target md ue k cmd (kcT k) mt 0 _ Ξ1).
   - apply mvp_beta_fdl_b_gl.
 Qed.
+
+Definition born_ctor_typed_gb_mtb (wfΣt : wf Σt.1) mtb hmtb ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) :=
+  born_ctor_typed_gb_mtbx (xo := mvp_xoko D ue)
+    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue) wfΣt mtb hmtb ue hue.
 
 End BornCtorB.

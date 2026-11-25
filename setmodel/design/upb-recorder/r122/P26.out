@@ -1,0 +1,38 @@
+     = Some
+         (78,
+          ([], true, [15; 18], [],
+           ([(15, [5]); (18, [5])], [], [(1, [5]); (3, [5]); (13, [5])]),
+           (false, false, false, true, false), (false, true)))
+     : option
+         (nat
+          × (((((list nat × bool) × list nat) × list nat)
+              × (list (nat × list nat) × list (nat × list nat))
+                × list (nat × list nat))
+             × (((bool × bool) × bool) × bool) × bool)
+            × bool × bool)
+Finished transaction in 14250.613 secs (14242.451u,6.562s) (successful)
+Command exited with non-zero status 124
+	Command being timed: "timeout 12600 rocq c -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common -R ../pcuic/theories MetaRocq.PCUIC -R ../safechecker/theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker -R ../safechecker/theories/pcuic-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/template-cumulativity-checker MetaRocq.SafeChecker -R ../safechecker/theories/template-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/nested-checker MetaRocq.SafeChecker -R ../safechecker/theories/environment-checker MetaRocq.SafeChecker -R ../safechecker/theories/pipeline MetaRocq.SafeChecker -R ../template/theories MetaRocq.Template -R ../template/translation MetaRocq.TemplatePCUIC -R theories MetaRocq.SetModel /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r122/q/P26.v -o /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r122/q/P26.vo"
+	User time (seconds): 14252.79
+	System time (seconds): 8.90
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:58:05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6005416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2459307
+	Voluntary context switches: 4
+	Involuntary context switches: 78032
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4712
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 124
+EXIT 124
