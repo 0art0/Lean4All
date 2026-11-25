@@ -296,3 +296,18 @@ L2 is still open; details in the run 124 block of `NESTED_MODEL_HANDOFF.md`.
 | L2d bixk bridge | not started; `mvp_copy_field_bixk_n2_gb` exists | needs L2b (its `hred` is the failing fixed-arm equality) | 300–600 |
 | L2e originals | sort step proved: `orig_occ_typed_g_tb`, `mvp_orig_sort_u_eq` (lift arm equal to the body sort from soundness of the test alone), `orig_occ_resort`; [R] the 24 references are oracle-equal under cert417 | caps of the original (`mvp_key_caps`) vs of the copy (`mvp_bcaps T`) (D124-2); assembly needs c4 | 200–400 + c4 |
 | T4 | not started | after L2b, L2d, L2e | 200–300 |
+
+### 3.2 Update after run 125 (2026-11-25)
+
+L2 is still open; the n2 copy route is built up to the per-constructor assembly. Details in the run 125 block of `NESTED_MODEL_HANDOFF.md`.
+
+| sub-link | state after run 125 | what is left | size |
+|---|---|---|---|
+| L2a cap test | done for the emitted copy body: smallness, `check_ind_sorts`, arity, validity, parameters, indices (`mvp_born_final_copy_body_check`, `NestedMvpBornBodyFinal.v`) given per-constructor typing/indices and `mvp_fix_leqb` | discharge from the acceptance (row "assembly") | - |
+| L2b fixed arm | done (D124-1): `copy_fix_ok` hypothesis in Section CopyF, n2 discharge `copy_fix_ok_n2` from `mvp_fix_n2b` [R: 214/214 constructors at lead `min gs gn`] | - | - |
+| L2c born lift | void on `typing` (0/179) | decidable hypothesis at T4 | 20 |
+| L2d bixk bridge | done for the constructor: `born_ctor_typed_n2(_old)`, `born_ctor_idx_n2`; born fields by the decidable check `mvp_born_tyck` in the exact copy context (route B; G2/G3 make the n3u index check unusable) [R: 3/3 on keys <= 17] | - | - |
+| assembly | not started: hypotheses of `born_ctor_typed_n2` from `mvp_born_okb_final` at lead `min gs gn` (analogue of `born_ctor_typed_gb_mtlx`) | new decidable checks listed in the handoff | 300–500 |
+| L2e originals | D124-2 measured [R]: `mvp_key_caps = mvp_bcaps T` on the 16 old keys only (62 born keys differ) | originals lemma with two cap lists | 300–500 |
+| c4 `hcpsa` | removed from the copy and born-final routes (`mvp_wf_source`, `mvp_swap_invol` proofs) | genuine only on the old route (`mvp_mt_old_body`) | - |
+| T4 | not started | after assembly and L2e | 200–300 |

@@ -116,7 +116,7 @@ Proof.
   move/andP: hck => [hb2 _].
   have [hbfree0 hbc] := mvp_beta_key_okb_gbx_hbc _ _ _ _ _ _ _ _ _ _ _ _ _ hbk.
   refine (born_ctor_typed_gb_mtlx (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs) (hcvx := hcvx) (hlic := hlic) (hlic_of := hlic_of)
-    (hlsc := hlsc) (hlsc_of := hlsc_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa hxo wfΣt mtb hmtb ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hrfb hrs hro hlead hcix
+    (hlsc := hlsc) (hlsc_of := hlsc_of) Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hxo wfΣt mtb hmtb ue hue hkey k cmd hico hcm hcons hargs hk hcl hall hrfb hrs hro hlead hcix
     hs2k hassum b0 bc j c hb hj
     (fun Ξ1 => mvp_beta_fdl_b target k (mvp_born_fb Σ0 target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args))) 0 Ξ1 [])
     (fun _ => True) _ _ hbfree0 (hbc bc c hbI hcI) hb2 (fun _ _ _ _ _ _ => I)).
@@ -126,6 +126,6 @@ Qed.
 
 Definition born_ctor_typed_gb_mtb (wfΣt : wf Σt.1) mtb hmtb ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) :=
   born_ctor_typed_gb_mtbx (xo := mvp_xoko D ue)
-    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue) wfΣt mtb hmtb ue hue.
+    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue) wfΣt mtb hmtb ue hue.
 
 End BornCtorB.

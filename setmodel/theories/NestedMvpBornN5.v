@@ -258,7 +258,7 @@ Lemma copy_subslet_tgt_atl_n5 (wfΣt : wf (arities_env (Σ0, md.(ind_universes))
     (md.(ind_params) ,,, nested_binders_context kc) (List.rev k.2) cmd.(ind_params)@[k.1.2].
 Proof.
   have hargs := mvp_container_capb_atl_n5_args sb D kn target md T ue k cmd mt0 kc hatl.
-  eapply (copy_subslet_tgt_n5 (orc := orc) (ft := ft) (hxf := hxf)); eassumption.
+  eapply (copy_subslet_tgt_n5 (orc := orc) (hxf := hxf)); eassumption.
 Qed.
 End SoundAtlN5.
 
@@ -302,7 +302,7 @@ Lemma copy_subslet_tgt_atl_n6 (wfΣt : wf (arities_env (Σ0, md.(ind_universes))
     (md.(ind_params) ,,, nested_binders_context kc) (List.rev k.2) cmd.(ind_params)@[k.1.2].
 Proof.
   have hargs := mvp_container_capb_atl_n6_args sb D kn target md T ue k cmd mt0 kc hatl.
-  eapply (copy_subslet_tgt_n6 (orc := orc) (ft := ft) (hxf := hxf)); eassumption.
+  eapply (copy_subslet_tgt_n6 (orc := orc) (hxf := hxf)); eassumption.
 Qed.
 End SoundAtlN6.
 End WithOrcS.

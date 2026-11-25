@@ -1,0 +1,23 @@
+Run 125 recorder probes (UNTRUSTED, exploration only). Build/run exactly as in ../r124/README
+(gen.sh, run_build5.sh, build4.sh; runr.sh NAME 1 PREPU=1 DIAG=str:MODE:0 --), table cert417
+(= ../r123/cert cert397 + the 23 smm_pairs). Files here are the r124 working copy plus:
+
+diag34.v  kc34u (mode kc4): D124-2, mvp_key_caps k vs table caps mvp_bcaps T k.
+          fx34u (mode fx4): mvp_fix_n2b on every non-born fixed field of the emitted table,
+          lead g = min(slead, born_first_g over mvp_bixk_at_n2).
+diag35.v  ld35u (mode ld5): per constructor gs/gb/gn (first_n2), mvp_born_leadb_n2, leadb_gx,
+          and mvp_fix_n2b at g = min gs gn.
+diag36.v  ty36u (mode ty6): mvp_born_tyck on every born field of the new keys (too slow: >50 min,
+          no output).  diag37.v ty37u (mode ty7): same restricted to table keys <= 17.
+diag38.v  lq38u (mode lq8): mvp_fix_leqb / src = s on every fixed field. NOT BUILT, not run.
+
+Results (res/):
+- kc4.out: keys 0..15 (the old keys) satisfy mvp_key_caps k = mvp_bcaps T k (16/16); the 62
+  born keys 16..77 have mvp_key_caps = [] against non-empty table caps. So D124-2's equality
+  holds on old keys only (fails on 62/78 entries).
+- fx4_fail.out: 1404/1415 non-born fixed fields pass mvp_fix_n2b at g = min(gs, gb); the 11
+  failures (keys 31 q2,q3; 35 q6; 44 q2; 45 q2; 53 q6; 54 q6; 68 q0,q1; 70 q0,q1) fail only the
+  lead clause (q<g but reduct /= X).
+- ld5.out: at g = min(gs, gn) mvp_fix_n2b holds on 214/214 constructors; min gs gn = min gs gb
+  on 206/214, mvp_born_leadb_n2 true on the 8 others; leadb_n2 false on 45 (all with gn = gs).
+- ty7.out: mvp_born_tyck true on the 3 born fields of keys 16..17 (3/3). Remaining keys untested.

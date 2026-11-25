@@ -119,7 +119,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) {hup : mvp_up_sound (global_constraints Σ0)} {hpxs : mvp_px_sound hxf} (wfΣ0 : wf Σ0).
 
-Definition born_ctor_idx_any_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 hcpsa wfΣt mtb hmtb ue hue :=
+Definition born_ctor_idx_any_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 wfΣt mtb hmtb ue hue :=
   born_ctor_idx_any_mtb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv10 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := mvp_lic_p (mvp_copy_cvy10 Σ0.(declarations)) Σ0.(declarations))
@@ -129,11 +129,11 @@ Definition born_ctor_idx_any_lv15 kn target md ik keys T hud fkn ftg onI hblk hp
     (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
-    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue)
+    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 
-Definition born_ctor_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 hcpsa wfΣt mtb hmtb ue hue :=
+Definition born_ctor_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 wfΣt mtb hmtb ue hue :=
   born_ctor_typed_mtb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv10 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := mvp_lic_p (mvp_copy_cvy10 Σ0.(declarations)) Σ0.(declarations))
@@ -143,11 +143,11 @@ Definition born_ctor_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa 
     (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
-    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue)
+    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 
-Definition born_ctor_any_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 hcpsa wfΣt mtb hmtb ue hue :=
+Definition born_ctor_any_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 wfΣt mtb hmtb ue hue :=
   born_ctor_any_typed_mtb (pst := pst) (gcc := gcc) (hup := hup) (hpxs := hpxs)
     (cvx := mvp_copy_cv10 Σ0.(declarations)) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := mvp_lic_p (mvp_copy_cvy10 Σ0.(declarations)) Σ0.(declarations))
@@ -157,7 +157,7 @@ Definition born_ctor_any_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk 
     (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
-    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue)
+    Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 End Consumers15.

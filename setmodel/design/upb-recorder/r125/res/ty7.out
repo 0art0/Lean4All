@@ -1,0 +1,24 @@
+PREP ntab 78 (49s)
+PREPU oracle calls 1350 distinct 130
+R TY37 key=16 c=localenv_cons_abs q=5 ok=1
+R TY37 key=16 c=localenv_cons_def q=6 ok=1
+R TY37 key=17 c=pair q=1 ok=1
+STR ty7 0 done (303.3s) oracle calls so far 2 distinct 1
+C 0 closure: fails [] queries 4 uncert 0 (1.5s)
+C 1 allb_k: fails [15 18 55 56 57 69 71] queries 146 uncert 2 (1.9s)
+UQ 1 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+UQ 1 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+C 2 ctors_lead: fails [9 15 18 20] queries 13 uncert 0 (1.5s)
+C 3 ctors_red: fails [] queries 13 uncert 0 (1.5s)
+C 4 cons_k: fails [] queries 0 uncert 0 (1.9s)
+C 5 keyb_k: fails [15 35 115 125 135 145 153 163 183] queries 47 uncert 0 (1365.6s)
+C 6 copies_valid: fails [] queries 0 uncert 0 (1.3s)
+C 7 capb_Le: fails [11 12 14 15 18 29 39] queries 153 uncert 3 (2.6s)
+UQ 7 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.812", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.MROption.136", 0)]
+UQ 7 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+UQ 7 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.532", 0); (Level.level "MetaRocq.Common.BasicAst.533", 0)]
+C 8 recb_capsclosed: fails [] queries 0 uncert 0 (1.3s)
+C 9 origs: fails [] queries 0 uncert 0 (1.3s)
+Command terminated by signal 15
+TIME 1734.20 s 239120 KB
+RUN EXIT 143

@@ -314,6 +314,7 @@ theories/NestedMvpCompile.v
 theories/NestedMvpCompileTests.v
 theories/NestedMvpShare.v
 theories/NestedMvpCapT.v
+theories/NestedMvpFixT.v
 theories/FreshNameInvariance.v
 theories/NestedMvpCapSort.v
 theories/NestedMvpTarget.v
@@ -508,6 +509,18 @@ theories/NestedMvpConvRup.v
 theories/NestedMvpConvRup2.v
 theories/NestedMvpConvD10.v
 theories/NestedMvpBornChecksN3.v
+theories/NestedMvpFixN2.v
+theories/NestedMvpBornN2Bridge.v
+theories/NestedMvpBornLeadN2.v
+theories/NestedMvpBornFieldCk.v
+theories/NestedMvpBornCtorN2.v
+theories/NestedMvpBornBodyN2.v
+theories/NestedMvpFixLeq.v
+theories/NestedMvpBodySortsN2.v
+theories/NestedMvpBornArityN2.v
+theories/NestedMvpBornValidN2.v
+theories/NestedMvpBornArityFinal.v
+theories/NestedMvpBornBodyFinal.v
 theories/NestedMvpBornLeadGx.v
 theories/NestedMvpBornLevels.v
 theories/NestedMvpBornIxAll.v

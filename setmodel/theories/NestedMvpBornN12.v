@@ -170,7 +170,7 @@ Proof.
   have hueo : mvp_ue_ok ue (global_ext_levels Σ).
   { destruct hue' as [->| ->]; [exact I|exact hue]. }
   exact (copy_subslet_tgt_n12 (hup := hup) (hpxs := hpxs) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx
-    hcps0 hcpsa ue hueo e.1 cmd hico hcm hcons e.2 b.(bsh_mt) hmt0r hargs wfΣt).
+    hcps0 ue hueo e.1 cmd hico hcm hcons e.2 b.(bsh_mt) hmt0r hargs wfΣt).
 Qed.
 
 (** From the twin acceptance itself. *)
@@ -185,7 +185,7 @@ Proof.
   have hueo : mvp_ue_ok ue (global_ext_levels Σ).
   { destruct hue' as [->| ->]; [exact I|exact hue]. }
   exact (copy_subslet_tgt_n12 (hup := hup) (hpxs := hpxs) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx
-    hcps0 hcpsa ue hueo e.1 cmd hico hcm hcons e.2 b.(bsh_mt) hmt0r hargs wfΣt).
+    hcps0 ue hueo e.1 cmd hico hcm hcons e.2 b.(bsh_mt) hmt0r hargs wfΣt).
 Qed.
 End SoundGueN12.
 End WithOrcS.

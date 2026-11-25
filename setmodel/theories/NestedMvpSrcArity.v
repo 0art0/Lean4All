@@ -105,7 +105,7 @@ Proof.
   rw (nested_map_names_compose sw sw (fun k => k)).
   - intros x. rw /sw /mvp_swap.
     destruct (eqb_spec x kn) as [->|nk].
-    + destruct (eqb_spec target kn) as [->|nt]; [reflexivity|]. rw eqb_refl. reflexivity.
+    + destruct (eqb_spec target kn) as [etk|nt]; [by rewrite etk|]. rw eqb_refl. reflexivity.
     + destruct (eqb_spec x target) as [->|nt].
       * rw eqb_refl. reflexivity.
       * destruct (eqb_spec x kn); [congruence|]. destruct (eqb_spec x target); [congruence|reflexivity].

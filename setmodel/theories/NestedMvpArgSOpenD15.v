@@ -271,7 +271,7 @@ Proof.
     destruct (copy_dtype_cv_ok _ hT) as [hcu hpt].
     have hpt' : copy_ptype_ok Σ0 kn target md ((mvp_inst_decl ui prev p).(decl_type)@[ui])
       by rw (PCUICUnivSubst.closedu_subst_instance ui _ hcu); exact hpt.
-    destruct (copy_arg_tgt_n14_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue k' cmd' kc mt0 hmt0r copy_n15_twin_args14 wfΣt a _ hpt' ha) as [_ hta].
+    destruct (copy_arg_tgt_n14_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k' cmd' kc mt0 hmt0r copy_n15_twin_args14 wfΣt a _ hpt' ha) as [_ hta].
     rw (PCUICUnivSubst.closedu_subst_instance ui _ hcu) in hta.
     destruct p as [na [bd|] ty srt]; [discriminate hass|].
     have hs' := cons_let_ass _ _ _ _ na (subst_instance_sort ui srt) a (subst_instance ui ty) hs hta.
@@ -288,7 +288,7 @@ Lemma copy_subslet_tgt_n15 (wfΣt : wf Σt.1) : subslet Σt (md.(ind_params) ,,,
 Proof.
   have hg := hargs15. rw /mvp_args_capb_n15 in hg.
   destruct (mvp_args_capb_n14 ue D kn target md mt0 kc k cmd) eqn:h14.
-  - exact (copy_subslet_tgt_n14 Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue k cmd
+  - exact (copy_subslet_tgt_n14 Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k cmd
       hico hcm hcons kc mt0 hmt0r h14 wfΣt).
   - rw /mvp_dargs_capb_n15 in hg.
     destruct (mvp_dargs_go_n15 ue D kn target md mt0 kc k.1.2 [] [] k.2 (List.rev cmd.(ind_params))) eqn:hd; [|discriminate hg].

@@ -174,7 +174,7 @@ Proof.
   rw (nested_map_names_compose sw sw (fun k => k)).
   - intros x. rw /sw /mvp_swap.
     destruct (eqb_spec x kn) as [->|nk].
-    + destruct (eqb_spec target kn) as [->|nt]; [reflexivity|]. rw eqb_refl. reflexivity.
+    + destruct (eqb_spec target kn) as [etk|nt]; [by rewrite etk|]. rw eqb_refl. reflexivity.
     + destruct (eqb_spec x target) as [->|nt].
       * rw eqb_refl. reflexivity.
       * destruct (eqb_spec x kn); [congruence|]. destruct (eqb_spec x target); [congruence|reflexivity].
@@ -201,7 +201,7 @@ Proof.
       T [] _ hinf localenv_nil hwT). }
   have hTΓ : Σ ;;; md.(ind_params) ,,, Γc |- T : tSort s := @copy_closed_0 cf gc pc gcc Σ0 md wfΣ0 _ T (tSort s) hT0 cT eq_refl hw.
   have [hfT _] := typing_fixed Σ _ _ _ sw wfΣ0 hT0 (mvp_swap_fixes Σ0 kn target fkn ftg).
-  have wfs : wf Σs.1 := @mvp_wf_source orc ft hxf cf gc pc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hidx hcpsa.
+  have wfs : wf Σs.1 := @mvp_wf_source cf gc pc Σ0 kn md wfΣ0 hud fkn onI.
   pose proof (PCUICWeakeningEnvTyp.weaken_wf_local Σ Σs.1 _ wfΣ0 (nested_arities_extends Σ kn md) wfs hw) as hws.
   change (wf_local Σs (mvp_hole_pctx md kc)) in hws.
   pose proof (weakening_env_typing Σ _ _ _ hTΓ Σs.1 wfs (nested_arities_extends Σ kn md)) as hTs.
@@ -230,7 +230,7 @@ Lemma copy_arg_tgt_n7_g (wfΣt : wf Σt.1) a p : copy_ptype_ok Σ0 kn target md 
 Proof.
   intros hp. rw /mvp_arg_capb_n7.
   destruct (mvp_arg_capb_n6 ue D kn target md mt0 kc ui a p) eqn:h => /= h'.
-  - exact (copy_arg_tgt_n6_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue k' cmd'
+  - exact (copy_arg_tgt_n6_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k' cmd'
       kc mt0 hmt0 copy_n7_twin_args6 wfΣt a p hp h).
   - exact (copy_arg_tgt_sopenz7 wfΣt a p h').
 Qed.

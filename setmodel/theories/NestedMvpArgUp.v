@@ -166,7 +166,7 @@ Lemma copy_arg_tgt_mt_n4 (wfΣt : wf Σt.1) a p : copy_ptype_ok Σ0 kn target md
   mvp_arg_capb_mt ue D target md mt0 kc ui a p = true ->
   closedn 0 (p.(decl_type)@[ui]) × Σt ;;; md.(ind_params) ,,, Γc |- a : p.(decl_type)@[ui].
 Proof.
-  exact (copy_arg_tgt_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue k' cmd' kc mt0 hmt0
+  exact (copy_arg_tgt_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k' cmd' kc mt0 hmt0
     copy_n4_twin_args wfΣt a p).
 Qed.
 

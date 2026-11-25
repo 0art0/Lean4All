@@ -183,7 +183,7 @@ Proof.
   rw (nested_map_names_compose sw sw (fun k => k)).
   - intros x. rw /sw /mvp_swap.
     destruct (eqb_spec x kn) as [->|nk].
-    + destruct (eqb_spec target kn) as [->|nt]; [reflexivity|]. rw eqb_refl. reflexivity.
+    + destruct (eqb_spec target kn) as [etk|nt]; [by rewrite etk|]. rw eqb_refl. reflexivity.
     + destruct (eqb_spec x target) as [->|nt].
       * rw eqb_refl. reflexivity.
       * destruct (eqb_spec x kn); [congruence|]. destruct (eqb_spec x target); [congruence|reflexivity].
@@ -239,7 +239,7 @@ Lemma copy_arg_tgt_n12_g (wfΣt : wf Σt.1) a p : copy_ptype_ok Σ0 kn target md
 Proof.
   intros hp. rw /mvp_arg_capb_n12.
   destruct (mvp_arg_capb_n11 ue D kn target md mt0 kc ui a p) eqn:h => /= h'.
-  - exact (copy_arg_tgt_n11_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue k' cmd'
+  - exact (copy_arg_tgt_n11_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k' cmd'
       kc mt0 (mvp_mt0_r_old _ _ hmt0r) copy_n12_twin_args11 wfΣt a p hp h).
   - exact (copy_arg_tgt_sopenz12 wfΣt a p h').
 Qed.

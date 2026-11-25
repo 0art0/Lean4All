@@ -48,14 +48,14 @@ Lemma mvp_xoko_x_sound ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) :
 Proof.
   intros wfΣt Γ doms x A hw hinv h. rw /mvp_xoko_x in h.
   destruct (mvp_xoko D ue doms x A) eqn:e.
-  - exact (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa ue hue wfΣt Γ doms x A hw hinv e).
+  - exact (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue wfΣt Γ doms x A hw hinv e).
   - destruct (mvp_xoko_s_typed Σ wfΣ0 D (fun _ => eq_refl) ue hue doms x A h)
       as (Γ0 & x0 & em & eb & -> & hcx & hcA & hw0 & ht).
     have hcl : forall d, In d Γ0 -> closedn 0 d.(decl_type) /\ d.(decl_body) = None.
     { intros d hd. split; [|exact (eb d hd)]. apply (mvp_wfu_closed 0).
       have hin : In d.(decl_type) (filter (mvp_wfu 0) doms) by rw -em; exact (in_map decl_type _ _ hd).
       exact (proj2 (proj1 (filter_In _ _ _) hin)). }
-    apply (mvp_xs_typed_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 hcpsa wfΣt Γ Γ0 _ x0 A
+    apply (mvp_xs_typed_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt Γ Γ0 _ x0 A
       ht hw0 hcx hcA hcl hw).
     have hs := mvp_xs_sel_spec mvp_wfu doms []. cbn in hs. rw -em in hs.
     have aux : forall sel (G : context), All2 (fun j B => nth_error doms j = Some B) sel (map decl_type G) ->
