@@ -283,3 +283,16 @@ Two facts found on the way change the reading of §1.
    built under the checking oracle is the same block and is accepted
    (`tests-long/TypingAcceptanceOne.v`).  The body-level theorem (L2) can only be stated with
    one oracle (decision D123-2).
+
+### 3.1 Update after run 124 (2026-11-25)
+
+L2 is still open; details in the run 124 block of `NESTED_MODEL_HANDOFF.md`.
+
+| sub-link | state after run 124 | what is left | size |
+|---|---|---|---|
+| L2a cap test | Section Copy of `NestedMvpCtorTyping.v` parametric (CopyT: `cso`, abstract sorts list `csl`), BornBody smallness lemmas parametric, oracle test a sound instance (`mvp_cso_sound_u`) | body check of BornBody, born constructor chain (BornTyping/BornCtor) instantiated at the oracle test; Section Env (`hcpsa`, c4) | 200–400 + c4 (~100 sites) |
+| L2b fixed arm | measured [R]: 29 fixed fields where the n2 sort differs from the generic oracle sort; on all of them the n2 field term differs too (up-marker stripped); 6 have sorts incomparable for the oracle | abstract the fixed arm (term, sort, typing) of `copy_fields_typed_gbl_t`, discharge with the HitSw lemmas of `NestedMvpBornChecksN3.v` (decision D124-1) | 500–900 |
+| L2c born lift | void on `typing` (0/179) | decidable hypothesis at T4 | 20 |
+| L2d bixk bridge | not started; `mvp_copy_field_bixk_n2_gb` exists | needs L2b (its `hred` is the failing fixed-arm equality) | 300–600 |
+| L2e originals | sort step proved: `orig_occ_typed_g_tb`, `mvp_orig_sort_u_eq` (lift arm equal to the body sort from soundness of the test alone), `orig_occ_resort`; [R] the 24 references are oracle-equal under cert417 | caps of the original (`mvp_key_caps`) vs of the copy (`mvp_bcaps T`) (D124-2); assembly needs c4 | 200–400 + c4 |
+| T4 | not started | after L2b, L2d, L2e | 200–300 |

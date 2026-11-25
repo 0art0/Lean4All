@@ -1,0 +1,16 @@
+Run 124 recorder (native, UNTRUSTED). Base: ../r123 (same pipeline: gen.sh -> Rec3.v, run_build5.sh,
+runr.sh; paths were changed to the run-124 scratch). New probes (str modes, 3 letters):
+  diag31.v  srt  per key: syntactic mvp_cap_sorts_okb vs oracle mvp_cap_sorts_okb_u; per copy field:
+                 classify arm, n2 sort vs syntactic mvp_copy_sorts_sh vs generic mvp_copy_sorts_sh_t mvp_cap_sort_okb_u
+  diag32.v  fx3  the fixed fields where the n2 sort differs from the generic one: born, hit, up-occ,
+                 reduct equality (mvp_red_sw_b2 vs mvp_beta_or_b), oracle relations
+  diag33.v  cso  mvp_copy_sorts_okb (syntactic) and mvp_copy_sorts_okb_u (oracle) on the pre-env block md2
+Results (res/, with cert397 unless stated):
+  srt.out   78 keys: syntactic okb false on 78, oracle okb true on 78. 1680 copy fields: rec 86, pi 0,
+            fixed 1594, born 179. n2 sort <> syntactic sort on 115 fields; <> generic oracle sort on 29
+            (all fixed fields; 11 non-born of them differ even up to the oracle).
+  fx.out    the 29: all up-occ=1, beta_src=None, red_eq=0 (the n2 reduct strips an up marker, the old one
+            does not); 11 non-born: 5 with sa <= sg, 6 incomparable for the oracle.
+  smm.out   orig->copy 24 refs, 24 syntactically different, 24 not oracle-equal under cert397;
+  smm2.out  same under cert417 (= cert397 + r123/cert/smm_pairs.txt, 23 lines, all T): 0 not oracle-equal.
+  cso_*.out syn=1 u=1 under both tables.
