@@ -173,11 +173,18 @@ let new_scope () = {
   answers = Requests.create 4096 }
 
 (* One table per checked declaration. A nested scope is the enclosing one. *)
+(* The scope of this table is also the scope of the table of argument
+   comparisons (argument_memo.ml), which reads [active], [environment] and
+   [context] and is dropped through [scope_end]. That table holds conversion
+   answers and has its own justification in its header. *)
+(* [scope_end] runs when the scope ends, also by an exception: the tables
+   that live in the same scope (argument_memo.ml) are dropped there. *)
+let scope_end : (unit -> unit) ref = ref (fun () -> ())
 let with_scope run = match !active with
   | Some _ -> run ()
   | None ->
       active := Some (new_scope ());
-      Fun.protect ~finally:(fun () -> active := None) run
+      Fun.protect ~finally:(fun () -> active := None; !scope_end ()) run
 
 (* The staged declarations of the request body in force, if it is a staged
    one. The step of a request is computed synchronously inside [with_graph],

@@ -442,6 +442,7 @@ theories/template-cumulativity-checker/TemplateMovableMaskTests.v
 
 theories/template-cumulativity-checker/TemplateConversionRequestGuard.v
 theories/almost-untyped-template-checker/UntypedOpaqueConversion.v
+theories/almost-untyped-template-checker/UntypedOpaqueReplay.v
 theories/almost-untyped-template-checker/UntypedOpaqueCorrectness.v
 theories/template-cumulativity-checker/TemplateNativeConstructorSoundness.v
 theories/template-cumulativity-checker/TemplateNativeData.v
