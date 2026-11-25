@@ -322,3 +322,16 @@ Details in the run 126 block of `NESTED_MODEL_HANDOFF.md`.
 | assembly | BLOCKED: `hargs : mvp_args_capb_mt` (Section Copy context) false on 64/78 keys [R]; the acceptance gives only `mvp_args_capb_n15` (78/78) | decision D126-1 (parametrise Section Copy by the argument facts it uses: telescope + `subslet`), D126-2 (one ue vs key/entry ue) | D126-1 ~1 run; assembly 300–500; D126-2 100–200 |
 | L2e originals | behind D126-1 (`orig_occ_typed_g_tb` is in Section Copy) | two cap lists | 300–500 |
 | T4 | not started | after assembly and L2e | 200–300 |
+
+### 3.4 Update after run 127 (2026-11-25)
+
+Details in the run 127 block of `NESTED_MODEL_HANDOFF.md`.
+
+| sub-link | state after run 127 | what is left | size |
+|---|---|---|---|
+| D126-1 | done (c): Section CopyA in `NestedMvpCtorTyping.v` takes the telescope and the (boxed) substitution as hypotheses; old names re-derived at `mvp_args_capb_mt`, About diff empty; n15 twins `born_ctor_*_n15*` [V] | - | - |
+| D126-2 | done: theorem ue = entry ue; `mvp_order_gb_shape`, `mvp_cap_tel_wb_none/_below`, `mvp_copy_indices_wb_none` (`NestedMvpUeMono.v`) [V] | - | - |
+| assembly | done: `born_ctor_typed_n15_x`, `born_ctor_idx_n15_l` (`NestedMvpBornCtorAsm.v`) [V] | - | - |
+| L2e originals | done: `mvp_original_ncc_typed_bx/_indices_bx` (`NestedMvpBornOrigBx.v`), caps equated on old keys by the check `mvp_born_oldkeyb` [V] | - | - |
+| T4 | done modulo bundle: `mvp_born_final_bodies_of`, `nested_target_step_born_final_u`, `mvp_kkb_step_final_u`, `mvp_kkb_env_model_final_u`, `mvp_kkb_cert_bodies_u` [V] | bundle `mvp_born_final_extrab` FALSE on `typing` [vm]: `mvp_orig_orderb` (late part), `mvp_copy_orderb` 3 keys, `mvp_icontainer` 2 keys, `mvp_fix_leqb` 20 ctors; weaken these premises | 100–300 each |
+| remaining | (A′) non-uniform parameters (`mvp_icontainer`), L6, wiring | - | (A′) 1–2 runs |

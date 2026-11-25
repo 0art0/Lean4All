@@ -517,6 +517,13 @@ theories/NestedMvpUnivL.v
 theories/NestedMvpBornFieldCkC.v
 theories/NestedMvpBornTyckAll.v
 theories/NestedMvpBornCtorN2.v
+theories/NestedMvpUeMono.v
+theories/NestedMvpBornCtorN15.v
+theories/NestedMvpBornCtorAsm.v
+theories/NestedMvpBornOrigBx.v
+theories/NestedMvpBornBodiesFinal.v
+theories/NestedMvpBornFinalStepU.v
+theories/ModelNestedKKBornFinalU.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpBodySortsN2.v

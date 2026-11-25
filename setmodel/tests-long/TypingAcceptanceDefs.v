@@ -631,3 +631,32 @@ Proof.
   destruct P as [[[[[[[d' tg] md2] ft] ft2] b] md']|]; [|discriminate].
   exact (@part_full (orcu uo) ft ft2 d' tg md2 md' b).
 Qed.
+
+(** ** Run 127: the bundle of the added decidable checks of the born step
+
+    [mvp_born_final_extrab] (NestedMvpBornFinalStepU.v) is what
+    [nested_target_step_born_final_u] needs beyond the acceptance.
+    [extra_of] reads it on the prepared born data (one oracle);
+    [extra_u_of] states it at the step (no evaluation). *)
+From MetaRocq.SetModel Require Import NestedMvpBornFinalStepU.
+
+Definition extra_of (P : option PT) : bool :=
+  match P with
+  | Some (d', tg, md2, ft, ft2, b, md') => @mvp_born_final_extrab_at _ (orcu uo) ft ft2 _ true d' kn tg md2 b
+  | None => false
+  end.
+
+Lemma extra_u_of (d' : global_declarations) (md' : mutual_inductive_body) :
+  extra_of (prep_at (orcu uo) d' md') = true ->
+  match mvp_born_pre_env d' kn md' with
+  | Some md2 =>
+    let tg := mvp_target_name d' kn in
+    @mvp_born_final_extrab _ (orcu uo) (typing_ftf d' kn tg md2) (typing_ft2f (orcu uo) d' kn tg md2) _
+      true d' kn tg md2 = true
+  | None => False
+  end.
+Proof.
+  unfold extra_of, prep_at.
+  destruct (mvp_born_pre_env d' kn md') as [md2|]; [|discriminate].
+  exact (fun h => h).
+Qed.
