@@ -399,6 +399,7 @@ theories/NestedMvpBornLeadGx2.v
 theories/NestedMvpBornMtB.v
 theories/NestedMvpBornL12.v
 theories/NestedMvpBornL15.v
+theories/NestedMvpBornFinal.v
 theories/NestedMvpILead.v
 theories/NestedMvpConv.v
 theories/NestedMvpConvD.v
@@ -474,6 +475,10 @@ theories/NestedMvpNormPassOn.v
 theories/ModelNestedZetaBlock.v
 theories/ModelNestedBornStep.v
 theories/ModelNestedKKBorn.v
+theories/NestedMvpBornFinalStep.v
+theories/ModelNestedKKBornFinal.v
+theories/ModelNestedKKBornFold.v
+theories/ModelNestedKKBornFoldTests.v
 theories/NestedMvpBornIx.v
 theories/ModelNestedBornIxTests.v
 theories/NestedMvpBornIxK.v

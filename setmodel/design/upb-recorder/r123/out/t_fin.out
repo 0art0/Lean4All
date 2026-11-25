@@ -1,0 +1,25 @@
+PREP ntab 10 (9s)
+R FIN levels card=205
+STR fin 0 done (0.7s)
+R FIN closedb_n2=1
+STR fin 1 done (0.0s)
+R FIN allb_n3u=1
+STR fin 2 done (0.7s)
+R FIN ctorsb_n3x2=1
+STR fin 3 done (0.0s)
+R FIN consb_t=1
+STR fin 4 done (0.3s)
+R FIN keyb_bgb=0
+STR fin 5 done (0.0s)
+R FIN copies_validb=1
+STR fin 6 done (0.0s)
+R FIN copy_capb_lb_l=0
+STR fin 7 done (0.7s)
+R FIN origs_validb=0
+STR fin 8 done (0.0s)
+R FIN gul15b=0
+STR fin 9 done (1.0s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 13.80 s 199044 KB
+RUN EXIT 2

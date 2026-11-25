@@ -1,0 +1,7 @@
+PREP ntab 10 (9s)
+R OLD deps_gokb_true=1 deps_gokb_false=0
+STR old 6 done (0.0s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 10.41 s 199432 KB
+RUN EXIT 2

@@ -1,0 +1,7 @@
+PREP ntab 78 (50s)
+R FIN levels card=205
+STR fin 0 done (1.3s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 53.60 s 212988 KB
+RUN EXIT 2

@@ -1,0 +1,55 @@
+# Long tests of run 123: /usr/bin/time summaries and the Qed lines above 1 s (rocq c -time)
+== TypingAcceptance
+START 2026-11-25 03:36:32
+WALL 4336.64 s USER 4332.98 s MAXRSS 3205932 KB
+EXIT 0
+END 2026-11-25 04:48:49
+Chars 4937 - 4941 [Qed.] 4332.127 secs (4329.442u,2.443s)
+== TypingAcceptanceOne
+START 2026-11-25 03:36:32
+WALL 4341.00 s USER 4337.18 s MAXRSS 3192152 KB
+EXIT 0
+END 2026-11-25 04:48:53
+Chars 2200 - 2204 [Qed.] 4336.507 secs (4333.621u,2.665s)
+== TypingAcceptanceP0
+START 2026-11-25 03:36:32
+WALL 2246.61 s USER 2243.25 s MAXRSS 3051856 KB
+EXIT 0
+END 2026-11-25 04:13:59
+Chars 757 - 761 [Qed.] 2241.898 secs (2239.491u,2.309s)
+== TypingAcceptanceP1
+START 2026-11-25 03:36:32
+WALL 1973.43 s USER 1970.46 s MAXRSS 2305744 KB
+EXIT 0
+END 2026-11-25 04:09:26
+Chars 706 - 710 [Qed.] 1968.852 secs (1966.779u,1.965s)
+== TypingAcceptanceP2
+START 2026-11-25 03:36:32
+WALL 2309.75 s USER 2306.40 s MAXRSS 2849608 KB
+EXIT 0
+END 2026-11-25 04:15:02
+Chars 711 - 715 [Qed.] 2305.094 secs (2302.693u,2.318s)
+== TypingAcceptancePar
+START 2026-11-25 04:15:07
+WALL 4.34 s USER 3.46 s MAXRSS 1985924 KB
+EXIT 0
+END 2026-11-25 04:15:11
+== monolithic draft of TypingAcceptance.v (definitions inline, two oracles)
+START 2026-11-25 02:50:39
+	User time (seconds): 4397.96
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:13:35
+	Maximum resident set size (kbytes): 3190116
+	Exit status: 0
+EXIT 0
+END 2026-11-25 04:04:14
+Chars 114099 - 114103 [Qed.] 4406.852 secs (4390.336u,16.334s)
+== conjunct probes (probes/conj_tail.v; i = 8 is the preparation alone)
+b0: START 02:56:47 Finished transaction in 1186.292 secs (1184.248u,1.996s) (successful) c = true WALL 1195.22 s USER 1192.23 s MAXRSS 2816356 KB EXIT 03:16:42 
+b1: START 02:56:47 Finished transaction in 1159.865 secs (1158.517u,1.301s) (successful) c = true WALL 1168.73 s USER 1166.50 s MAXRSS 2244828 KB EXIT 03:16:16 
+b2: START 02:56:47 Finished transaction in 1245.338 secs (1243.256u,1.998s) (successful) c = true WALL 1254.26 s USER 1251.26 s MAXRSS 2849600 KB EXIT 03:17:41 
+b3: START 02:56:47 Finished transaction in 1518.379 secs (1516.969u,1.348s) (successful) c = true WALL 1527.24 s USER 1524.97 s MAXRSS 2245960 KB EXIT 03:22:14 
+b4: START 02:56:47 Finished transaction in 1169.056 secs (1167.143u,1.862s) (successful) c = true WALL 1177.97 s USER 1175.11 s MAXRSS 2448824 KB EXIT 03:16:25 
+b5: START 02:56:47 Finished transaction in 2057.352 secs (2055.677u,1.59s) (successful) c = true WALL 2066.26 s USER 2063.72 s MAXRSS 2320868 KB EXIT 03:31:13 
+b6: START 02:56:47 Finished transaction in 1159.884 secs (1158.506u,1.324s) (successful) c = true WALL 1168.92 s USER 1166.66 s MAXRSS 2219440 KB EXIT 03:16:16 
+b7: START 02:56:47 Finished transaction in 2409. secs (2406.274u,2.584s) (successful) c = true WALL 2417.92 s USER 2414.29 s MAXRSS 2858360 KB EXIT 03:37:05 
+b8: START 02:56:47 Finished transaction in 1157.168 secs (1155.753u,1.362s) (successful) c = true WALL 1166.07 s USER 1163.77 s MAXRSS 2218468 KB EXIT 03:16:13 

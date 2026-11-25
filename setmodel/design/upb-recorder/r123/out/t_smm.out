@@ -1,0 +1,16 @@
+PREP ntab 10 (9s)
+R SMM bodies=11 origs=1 product_fields_into_block=0 (to copies 0)
+R SMM orig->orig total=28 neq=0 neq_oracle=0
+R SMM orig->copy total=10 neq=3 neq_oracle=3
+R SMM copy->orig total=8 neq=0 neq_oracle=0
+R SMM copy->copy total=11 neq=0 neq_oracle=0
+R SMM neq body=0 ctor=conv_Case ref=2 oracle_eq=0
+R SMM neq body=0 ctor=conv_Fix ref=3 oracle_eq=0
+R SMM neq body=0 ctor=conv_CoFix ref=3 oracle_eq=0
+STR smm 0 done (0.0s)
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.644", 0); (Level.level "MetaRocq.Common.Universes.2081", 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0); (Level.level "MetaRocq.Utils.All_Forall.224", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.All_Forall.222", 0); (Level.level "MetaRocq.Utils.All_Forall.223", 0); (Level.level "MetaRocq.Utils.All_Forall.224", 0)]
+ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.820", 0); (Level.level "MetaRocq.Common.BasicAst.821", 0); (Level.level "MetaRocq.Utils.All_Forall.534", 0); (Level.level "MetaRocq.Utils.All_Forall.535", 0); (Level.level "MetaRocq.Utils.All_Forall.536", 0); (Level.level "MetaRocq.Utils.All_Forall.537", 0); (Level.level "Stdlib.MSets.MSetInterface.28", 0)] | mk [(Level.lzero, 0); (Level.level "MetaRocq.Utils.All_Forall.534", 0); (Level.level "MetaRocq.Utils.All_Forall.535", 0); (Level.level "MetaRocq.Utils.All_Forall.536", 0); (Level.level "MetaRocq.Utils.All_Forall.537", 0)]
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 10.28 s 198948 KB
+RUN EXIT 2

@@ -1,0 +1,7 @@
+PREP ntab 78 (58s)
+R FIN ctorsb_n3x2=1
+STR fin 3 done (0.6s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 60.96 s 213320 KB
+RUN EXIT 2

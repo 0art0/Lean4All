@@ -1,0 +1,7 @@
+PREP ntab 78 (50s)
+R FIN copies_validb=1
+STR fin 6 done (0.0s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 52.23 s 212900 KB
+RUN EXIT 2

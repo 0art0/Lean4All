@@ -10,7 +10,28 @@ Makefile.rocq: _RocqProject
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all
+.PHONY: install html clean mrproper all long-test long-test-par
+
+# Long tests (NOT part of the default build; see the header of
+# tests-long/TypingAcceptance.v for what is checked and the run 123 block of
+# NESTED_MODEL_HANDOFF.md for the cost: 72 min and 3.2 GB for each of the two
+# files of long-test, 38.5 min of wall time for long-test-par).  The rule does
+# not track theories/: remove tests-long/*.vo to force a re-run.
+#   make long-test          the acceptance of typing, two oracles and one oracle
+#   make -j3 long-test-par  the one-oracle statement in three parallel parts
+LONGT = tests-long
+LONGDEFS = $(LONGT)/TypingAcceptanceDefs.vo
+LONGPARTS = $(LONGT)/TypingAcceptanceP0.vo $(LONGT)/TypingAcceptanceP1.vo $(LONGT)/TypingAcceptanceP2.vo
+
+long-test: $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo
+
+long-test-par: $(LONGT)/TypingAcceptancePar.vo
+
+$(LONGT)/%.vo: $(LONGT)/%.v | coq
+	rocq c $$(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $(LONGT) "" $<
+
+$(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo $(LONGPARTS): $(LONGDEFS)
+$(LONGT)/TypingAcceptancePar.vo: $(LONGDEFS) $(LONGPARTS)
 
 install: Makefile.rocq
 	$(MAKE) -f Makefile.rocq install

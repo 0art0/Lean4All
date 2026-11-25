@@ -247,3 +247,39 @@ whether the chain closes at all: **c2/D121-1** (the compiled container loses let
 container).  None of the three is a universe or conversion question of the kind closed in
 runs 113–121; the runs since 113 have been converging on the acceptance of the *top* block
 only, and run 121 shows that this is one of four independent fronts.
+
+## 3. Status after run 123 (2026-11-25), link by link
+
+Run 123 built what is additive above the acceptance and measured the rest.  Details,
+statements and numbers: `NESTED_MODEL_HANDOFF.md`, run 123 block.  The estimate of L2 in §1–§2
+was wrong; the table below replaces the rows L1–L11 of §2.
+
+| link | state after run 123 | what is left | revised size | kind |
+|---|---|---|---|---|
+| L1 | done: `mvp_born_okb_final`, `_inv`, `_of`, `_entry`, `_key`, `_copy` (`NestedMvpBornFinal.v`) | — | — | — |
+| L2 | NOT done; isolated as the named premise `mvp_born_final_bodies` | L2a the typing chain at the oracle sort test (`mvp_cap_sort_u`); L2b at the fixed-field sort of the `n2` compile; L2c the born lift (`copy_born_ok` at the lifted sort; void on `typing`); L2d the bixk-table bridge; L2e the originals' annotations of fields into a copy | L2a + L2b: a generalisation of Section Copy of `NestedMvpCtorTyping.v` (3700 lines) and of the 32 files that mention the lifted-sort functions (254 occurrences); L2d 300–600; L2e 200–400 | **decision D123-1**, then several runs |
+| L3 | done conditionally on L2: `nested_target_step_born_final` (`NestedMvpBornFinalStep.v`), no old-chain hypothesis; `itargetb` settled (copies half from the acceptance, originals half the boolean `mvp_born_origs_itargetb`) | nothing of its own | — | — |
+| L3b | measured: 0 of 179 born fields of `typing` take the lift arm | nothing for `typing`; in general part of L2c | 0 | — |
+| L4 | done as data: `cert397.txt`, the oracle of `tests-long/` | the soundness instance of the table (`mvp_tab_certw`) at the use site (L9/L11) | 50 | routine |
+| L5 | done conditionally on L2: `mvp_kkb_step_final`, `mvp_kkb_env_model_final` (`ModelNestedKKBornFinal.v`) | — | — | — |
+| L6 | not built; it is the field `kbc_tau` of `mvp_kkb_cert` | as in `R122-L6.md` §4.3 items 7–10, PLUS the block equations of Section NewIndG (`ModelNestedTauNewIndG.v`) on the emitted block: that section is stated for the flat keys and requires `mvp_deps_capb`, `mvp_fields_okb`, `mvp_caps_okb`, `Monomorphic_ctx`, ... | 800–1600 + 300–600 | **open** + decision D123-4 |
+| L7 | born arm done as a frame: `mvp_mutualize_kkb`, `mvp_kkb_envb`, `mvp_kkb_env_model_fold` over per-step certificates (`ModelNestedKKBornFold.v`) | the two certificate fields per replaced step (L2, L6); `convSpec0` (D122-1) | as L2 + L6 | **design** (D122-1) |
+| L8 | not started | unchanged | 300–600 | routine |
+| L9 | not started | unchanged | 200–400 | routine |
+| L10 | done: tests outside the default build (`tests-long/`, `make long-test`, `make -j3 long-test-par`), final arm called directly, one evaluation, profile per conjunct in the VM | the preparation (18 min in the VM) is the floor of any split | — | see handoff |
+| L11 | not reached | unchanged | — | — |
+
+Two facts found on the way change the reading of §1.
+
+1. **The consumers type another compile.**  The `_lv15` / `_mtb` theorems conclude about the
+   old born compile (`mvp_copies_T`, `mvp_copy_constructor_b`, sorts `mvp_cap_sort` with a
+   syntactic test, false on 78 / 78 real entries); the accepted table emits
+   `mvp_copies_T_bixk_n2` with the oracle test.  L2 is therefore not "body-level corollaries"
+   but the typing chain itself at other sorts.
+2. **One oracle, not two.**  Since run 112 the block is built under the all-true oracle and
+   checked under the certified table.  Then no check compares the capture sorts of a copy with
+   the sort of its body: the acceptance of run 122 (384 pairs) held on a block that the
+   one-oracle construction refuses (entries 11, 12, 23, 24).  With the 397 pairs the block
+   built under the checking oracle is the same block and is accepted
+   (`tests-long/TypingAcceptanceOne.v`).  The body-level theorem (L2) can only be stated with
+   one oracle (decision D123-2).

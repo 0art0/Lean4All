@@ -1,0 +1,8 @@
+PREP ntab 78 (49s)
+PREPU oracle calls 1350 distinct 130
+R SAME mt_eq=1 bodies=83/83 ntab=78/78 md2_eq=1 diff_bodies=[]
+STR sam 0 done (51.7s) oracle calls so far 0 distinct 0
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 102.27 s 243780 KB
+RUN EXIT 2

@@ -1,0 +1,7 @@
+PREP ntab 10 (9s)
+R OLD order_capb=0
+STR old 3 done (0.0s)
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 10.30 s 199412 KB
+RUN EXIT 2
