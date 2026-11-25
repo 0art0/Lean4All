@@ -1678,3 +1678,141 @@ statements time out before the evaluator is reached, with `Nat.sub`,
 `Nat.pow` and `Nat.shiftLeft` on projected operands (`s0`, `p1`, `sl` of
 `OracleArith.lean`); they are left out of the export. The false variants of
 `p1` and `sl` therefore get no verdict either (timeout, not ACCEPT).
+
+### 9.11 The o4 gap: the typed source check rejects every fixpoint
+
+`o4` (the synthetic four variable omega certificate, standing for the
+`tree_omega` family) takes about 47 s in production and 1.64 s in the
+unverified prototype of section 8. This section records where the time goes,
+measured on an instrumented scratch copy of the extracted checker at
+`976418c91` (counters around the four stages of `oracle_run`; the checker
+logic is unchanged in the mode called production below).
+
+**Measurement.** One declaration, `o4`, 45.6 s on the instrumented copy.
+
+| stage of `oracle_run` | calls | outcome | seconds |
+|---|---|---|---|
+| context validation | 628 | 628 accepted | 0.004 |
+| typed source of the left side | 628 | 284 accepted, 344 declined | 0.12 (both sides) |
+| typed source of the right side | 284 | 284 accepted | |
+| registration | 284 | 1 computed, others shared | 0.06 |
+| evaluation and literal comparison | 284 | 258 answered, 26 declined | 0.03 |
+
+The evaluator itself is not the cost: it answers 258 requests in 0.03 s.
+All the remaining time is the reference reduction that runs after the 344
+declines of the typed source check, which unfolds `Nat.div` and its
+companions structurally.
+
+**Reason of the 344 declines.** `oracle_run` asks
+`arithmetic_numeral_term_check` for a typed preimage of each side. That
+check is `direct_check` over `arithmetic_frame_infer`, which is
+`template_direct_infer_casts`, which is `template_direct_infer_terms`
+instantiated with the guard `fun _ _ _ => false`. Its `tFix` case,
+`direct_recursive`, answers `None` when the guard answers `false`. So the
+check declines every term that contains a fixpoint node, whatever its
+typing. The sides of the requests that matter here are terms in the middle
+of a reduction: operands that carry the unfolded bodies of `Nat.add`,
+`Nat.mul` and of the well founded recursion under `Nat.div`, all of which
+contain `tFix`.
+
+Re-running the same 344 terms through `template_direct_infer_terms` with
+the guard of the declaration check (`template_recursive_guard`, the one the
+enclosing `direct_arithmetic_constant_check` already holds) gives a typed
+source for every one of them: no failure of the cast view, of inference or
+of the final cumulativity. The same holds on the other benchmarks.
+
+| declaration | proposal runs | typed source declines (left, right) | accepted with the real guard | answered | evaluation declines |
+|---|---|---|---|---|---|
+| `o4` | 628 | 344, 0 | 344 | 258 | 26 |
+| `link2._proof_40` | 1434 | 400, 20 | 420 | 952 | 62 |
+| balance | 82 | 8, 6 | 14 | 23 | 45 |
+| sine | 579 | 273, 0 | 273 | 306 | 0 |
+
+**What must be answered.** With the real guard in the typed source check
+(scratch copy, same evaluator, same trigger) `o4` is accepted in 1.56 s:
+322 proposal runs instead of 628, 38 of them rescued by the guard, 296
+answered, 26 evaluation declines. Skipping the typed source check
+altogether (unsound, measured only as a lower bound) gives 1.48 s with the
+same counts. So the 26 evaluation declines, the missing `rule_continue`
+and the narrow trigger are not what separates production from the
+prototype on this declaration; the reject all guard is. Cost of the guarded
+inference on the rescued terms: 0.06 s on `o4`, 0.27 s on `link2._proof_40`
+(7.38 s to 7.45 s), 0.02 s on balance (21.1 s to 21.3 s), 1.33 s on sine
+(9.4 s to 10.8 s, 273 more requests answered by the evaluator).
+
+**Fix.** The typed source check of the evaluator proposal takes the guard
+of its caller instead of the constant `false` guard. No statement of the
+shortcut interface changes: `proposal_sound` and `proposal_total` keep
+their form, and the proposal is still total on all requests because the
+generic inference is total for every guard that satisfies
+`direct_recursive_guard_spec`.
+
+New definitions (file `TemplateNatCheckedNumeral.v`, next to the ones they
+generalize):
+
+```coq
+Definition arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard raw Γ :=
+ if eqb_template_term (direct_cast_view declarations valid_instance raw) raw then
+  template_direct_infer_terms declarations universes valid_sort valid_instance guard raw Γ
+ else p_ret None.
+
+Definition arithmetic_guarded_term_check declarations universes valid_sort valid_instance
+ guard ind context term :=
+ direct_check declarations universes context
+  (arithmetic_guarded_frame_infer declarations universes valid_sort valid_instance guard term context)
+  (Ast.tInd ind []).
+```
+
+Statements, under the section hypotheses of
+`arithmetic_numeral_term_check_correct` extended with
+`guard (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard)`:
+
+```coq
+Lemma arithmetic_guarded_term_check_correct Γ term :
+ wf_local Σ Γ ->
+ exists result, arithmetic_guarded_term_check declarations (template_universes Σ)
+  valid_sort valid_instance guard (mkInd key 0) (trans_local Γ) term ↦ result /\
+ match result with None => True | Some _ =>
+  ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥ end.
+
+Lemma arithmetic_guarded_term_accepted Γ term result :
+ wf_local Σ Γ ->
+ arithmetic_guarded_term_check declarations (template_universes Σ) valid_sort valid_instance
+  guard (mkInd key 0) (trans_local Γ) term ↦ Some result ->
+ ∥ ∑ source, (Σ ⨾ Γ ⊢ source : literal_nat_type key) * (trans source = term) ∥.
+```
+
+The Boolean family gets the same generalization of
+`arithmetic_local_boolean_check_correct`.
+
+Changed signatures (a `guard` argument is added, nothing else):
+
+```coq
+oracle_run validate guard declarations universes valid_sort valid_instance fuel boolean ind context lhs rhs
+oracle_proposal validate guard declarations universes valid_sort valid_instance fuel q
+arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q
+arithmetic_worker_driver declarations universes valid_sort valid_instance guard   (* the one of TemplateNatContextStage *)
+```
+
+and the theorems keep their text, in sections that now also assume
+`guard (guard_valid : direct_recursive_guard_spec (Σ := Σ) guard)`:
+
+```coq
+Theorem oracle_proposal_sound fuel :
+ proposal_sound (template_split_graph declarations (template_universes Σ))
+  (oracle_proposal validate guard declarations (template_universes Σ) valid_sort valid_instance fuel).
+Theorem oracle_proposal_total fuel :
+ proposal_total (oracle_proposal validate guard declarations (template_universes Σ) valid_sort valid_instance fuel).
+```
+
+`direct_arithmetic_constant_check` passes the guard it already receives to
+its backend, and its correctness lemma already assumes
+`direct_recursive_guard_spec` of that guard, so no theorem above the stage
+gains a hypothesis. The trusted OCaml surface does not change: the guard is
+the executable guard the declaration check already calls, and the replay
+hooks are untouched. A verdict cannot change, since a proposal answer is in
+the reference graph and the graph is functional.
+
+**Not addressed by this fix.** `rule_continue` stays unimplemented, the 26
+evaluation declines of `o4` stay, and the three review statements that
+time out before the evaluator is reached (9.10) are a different cause.
