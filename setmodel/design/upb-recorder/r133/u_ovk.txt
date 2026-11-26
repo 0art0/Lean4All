@@ -1,0 +1,8 @@
+PREP ntab 10 (8s)
+OVK OVK top npars=4 npars_rec=4 nparams=4 block_okb=1 source_okb=1 params_assum=1 origs_valid=0 origs=1
+OVK OVK ctor=conv_Case bad=24:const(closed=1,nosrc=1,notg=0)
+STR ovk 0 done (0.0s) oracle calls so far 0 distinct 0
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 9.55 s 200172 KB
+RUN EXIT 2

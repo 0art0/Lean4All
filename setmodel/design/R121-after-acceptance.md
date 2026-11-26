@@ -392,3 +392,13 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / conv_Case field 24 | G1 at the elaborator built and reverted: no-op on the real environment (0/961 declarations change [V]); the lift-of-lambda is created by the NormGen δβ of `conv_predicate`, and the certified reducer already has the push step (`nc_eta ; nc_lam (nc_upab ; nc_beta)`). G2 designed (R132-G2 §2: inner recogniser twins with `npars + #indices`, target-free indices, old names as special cases) | D132-1 (G1′ in the certificate generator), then G1′ + G2a–d | 1450–2850 |
 | F4 / A′ A4–A5 | A5 constructor content now supplied by A3; left: wf side conditions, `cunivs`/`ind_sort`, assembling `on_inductive` | - | A4 850–1450, A5 400–800 |
 | L7 born arm (A6) | not started | - | 800–1500 |
+
+### 3.10 Update after run 133 (2026-11-26)
+
+| Link | Status | Ref | Remaining (lines) |
+|---|---|---|---|
+| F4 / conv_Case field 24, G1 | done in the untrusted generator: `mvp_born_pre_env_upa` (`NestedMvpNormGenUpA.v`). After it, K is a λ^4 with `kax=1` [recorder]. Soundness is free (certified replay) | `36f17eda0` | 0 |
+| F4 / field 24, G2 recognise/compile | twins `mvp_inner_occ_ix`, `mvp_key_args_ok_ix`, `mvp_iocc_ix` (`NestedMvpIContainerIx.v`) and `mvp_arg_c_ix` (`NestedMvpCompileIx.v`), all equal to the old definitions when gsw=false [V] | `7a04ef3dd` | 0 |
+| F4 / field 24, G2 born share | computational twin `mvp_bshare_bixk_n3_ix` (`NestedMvpShareIx.v`) with gsw-off equality [V]. convSpec0 as a top block under A′: fields_bad=0, origs_valid=1, all 10 `fin` conjuncts 1 [recorder, cert417]; gul15b and every conjunct true [V, vm, oracle orc_f] | `f356efaaf` | proofs: D133-1, (c) 1500–3000 or (a) 3000–8000 |
+| F4 / A′ A4 | core `tau_source_realization_np` [V] (`ModelNestedTauSourceNp.v`). Left: `sctors_corr_np` from the md′ compile (400–800), NewIndG `_np` (300–600), `nested_tau_step_at_np` (~150) | `185139e95` | 850–1550 |
+| F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |

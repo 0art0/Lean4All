@@ -1,0 +1,17 @@
+PREP ntab 10 (8s)
+FC ctor=conv_Case
+FC iocc=0 head=Ind(Corelib.Init.Datatypes.prod,2) npars=2 nidx=0 icont=1 noocc=0 kax=0 ixu=0 uxa=0 upi=0 iog=0 upg=0
+FC arg Ind(MetaRocq.PCUIC.PCUICCumulativitySpec.conv_ctx_inst,5) npars=2 nidx=3 icont=1 noocc=0 kax=0 ixu=0 uxa=0 upi=0 iog=0 upg=0
+FC   sub other noocc=0 kax=1 ixu=0 uxa=0 upi=0 iog=0 upg=0 T=Lambda(_,Const(MetaRocq.PCUIC.PCUICAst.PCUICEnvironment.context,[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]))))),Lambda(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PC
+FC   sub Rel noocc=1 kax=1 ixu=0 uxa=1 upi=0 iog=0 upg=0 T=Rel(23)
+FC   sub other noocc=1 kax=0 ixu=0 uxa=1 upi=0 iog=0 upg=0 T=App(Ind(Corelib.Init.Datatypes.list,0,[[Corelib.Init.Datatypes.201]],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([Corelib.Init.Datatypes.201]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Ind(Corelib.Init.Datatypes.list,0,[[Corelib.Init.Datatypes.201]],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([Corelib.Init.Datatypes.201]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),App(Ind(Corelib.Init.Dat
+FC   sub other noocc=1 kax=0 ixu=0 uxa=1 upi=0 iog=0 upg=0 T=App(Ind(Corelib.Init.Datatypes.list,0,[[Corelib.Init.Datatypes.201]],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([Corelib.Init.Datatypes.201]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Ind(Corelib.Init.Datatypes.list,0,[[Corelib.Init.Datatypes.201]],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([Corelib.Init.Datatypes.201]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),App(Ind(Corelib.Init.Dat
+FC   sub other noocc=1 kax=0 ixu=0 uxa=1 upi=0 iog=0 upg=0 T=App(Ind(Corelib.Init.Datatypes.list,0,[[Stdlib.Lists.List.970]],[Up(Type([0,MetaRocq.Common.BasicAst.191,MetaRocq.Common.BasicAst.820,MetaRocq.Common.BasicAst.821]),Type([Stdlib.Lists.List.970]),Ind(MetaRocq.Common.BasicAst.context_decl,0,[],[Up(Type([0,MetaRocq.Common.Universes.2081]),Type([MetaRocq.Common.BasicAst.820]),Const(MetaRocq.Common.Universes.Sort.t,[])),Up(Type([MetaRocq.Common.BasicAs
+FC arg Ind(Corelib.Init.Datatypes.prod,2) npars=2 nidx=0 icont=1 noocc=0 kax=0 ixu=1 uxa=0 upi=0 iog=1 upg=0
+FC   sub Ind(MetaRocq.Utils.MRSquash.Box,1) npars=1 nidx=0 icont=1 noocc=1 kax=0 ixu=0 uxa=1 upi=0 iog=0 upg=0 T=Ind(MetaRocq.Utils.MRSquash.Box,0,[[MetaRocq.PCUIC.PCUICCumulativitySpec.564]],[App(Const(MetaRocq.Common.Universes.Instance.t,[]),Sort(Prop),App(Const(MetaRocq.Common.Universes.Instance.t,[]),Prod(_,Const(MetaRocq.Common.Universes.Instance.t,[]),Sort(Prop)),App(Prod(_,Ind(MetaRocq.Common.Universes.Universe.NES.t,0,[],[]),Prod(_,Ind(MetaRocq.Common.Universes.Universe.NES.t,0,[],[]),Sort(Prop))),Pr
+FC   sub Ind(Corelib.Init.Datatypes.prod,2) npars=2 nidx=0 icont=1 noocc=0 kax=0 ixu=1 uxa=0 upi=0 iog=1 upg=0 T=Ind(Corelib.Init.Datatypes.prod,0,[[0,MetaRocq.Utils.All_Forall.222,MetaRocq.Utils.All_Forall.223,MetaRocq.Utils.All_Forall.224],[MetaRocq.PCUIC.PCUICCumulativitySpec.554]],[Ind(MetaRocq.Utils.All_Forall.All2,0,[],[Up(Type([0,MetaRocq.Common.BasicAst.191,MetaRocq.Common.BasicAst.820,MetaRocq.Common.BasicAst.821]),Type([MetaRocq.Utils.All_Forall.222]),Ind(MetaRocq.Common.BasicAst.context_decl,0,[],
+STR fc3 0/12/24 done (0.0s) oracle calls so far 0 distinct 0
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 9.94 s 199940 KB
+RUN EXIT 2

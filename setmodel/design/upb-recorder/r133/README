@@ -1,0 +1,7 @@
+Run 133 recorder archive (recorder-only unless stated otherwise).
+The recorder is the r132 one with three extra flags: UPA=1 (mvp_born_pre_env_upa, G1), IX=1 (mvp_bshare_bixk_n3_ix, G2), and diag39.v (ix3/scx modes).
+Run as: CERT=$S/r124/cert/cert417.txt ./runr.sh OUT 1 TOPC=1 APR=1 UPA=1 [IX=1] DIAG=str:<mode>:<arg> -- 99
+sc_u.txt, fc_u.txt, u_ovk.txt, u_tbk.txt, u_is4.txt : UPA only (after G1). Field 24 is the only bad field; K has kax=1.
+ix1.txt, scx1.txt : field 24 has ioccix=1 and is the only non-iocc field.
+f_ovk_ix.txt, f_tbk_ix.txt, f_is4_ix.txt, f_fin_ix.txt : UPA+IX. origs_valid=1, fields_bad=0, all 10 fin conjuncts 1.
+vm_ProbeIx3_tail.v, vm_ProbeIx4_tail.v : Rocq vm probes (oracle orc_f); they are head3z+body3 with the flags as Definitions (aflag uflag xflag cflag true, zflag false), lines 1-180 of r133/rec, followed by these tails. Outputs: vm_probe3.txt, vm_probe4.txt.

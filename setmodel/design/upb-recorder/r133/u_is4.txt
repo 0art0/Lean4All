@@ -1,0 +1,7 @@
+PREP ntab 10 (8s)
+IVS INFO|0|old=1 ncaps=1 kue=Some index_free=0 capN=FAIL capS=pass allb=pass ctorslead=pass ctorsred=pass key.order=pass key.s2=pass key.beta=pass KEY Ind(MetaRocq.PCUIC.PCUICCumulativitySpec.conv_ctx_inst,0,[],[Lambda(Γ,Const(MetaRocq.PCUIC.PCUICAst.PCUICEnvironment.context,[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]))))),Lambda(t,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82])))),Lambda(u,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Prod(_,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82]))),Lambda(A,Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),Sort(Type([MetaRocq.PCUIC.PCUICCumulativitySpec.82])),Ind(.mvp.mvp.mvp.mvp.mvp.target,0,[],[Rel(8),Rel(7),Rel(6),Rel(5),Rel(3),Rel(2),Rel(1),Rel(0)]))))),Rel(0)])
+STR is4 0 done (0.7s) oracle calls so far 160 distinct 2
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 10.31 s 200308 KB
+RUN EXIT 2

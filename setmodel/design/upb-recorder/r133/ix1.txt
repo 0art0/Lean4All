@@ -1,0 +1,11 @@
+PREP ntab 10 (8s)
+IX ctor=conv_Case
+IX field Ind(Corelib.Init.Datatypes.prod,2) npars=2 nidx=0 icont=1 ioix=0 upix=0 iocc=0 ioccix=1
+IX keys_ix(all)=1 kaok_ix(all)=1 kaok(all)=0 gsw=1 sw=1
+IX arg Ind(MetaRocq.PCUIC.PCUICCumulativitySpec.conv_ctx_inst,5) npars=2 nidx=3 icont=1 ioix=1 upix=0 iocc=1 ioccix=1
+IX arg Ind(Corelib.Init.Datatypes.prod,2) npars=2 nidx=0 icont=1 ioix=1 upix=0 iocc=1 ioccix=1
+STR ix3 0/12/24 done (0.0s) oracle calls so far 0 distinct 0
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 9.54 s 199592 KB
+RUN EXIT 2

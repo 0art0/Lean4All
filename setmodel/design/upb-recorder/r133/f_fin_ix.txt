@@ -1,0 +1,20 @@
+R FIN levels card=205
+TIME 11.57 s 200080 KB
+R FIN closedb_n2=1
+TIME 10.79 s 200096 KB
+R FIN allb_n3u=1
+TIME 11.67 s 200280 KB
+R FIN ctorsb_n3x2=1
+TIME 10.71 s 200096 KB
+R FIN consb_t=1
+TIME 11.13 s 200508 KB
+R FIN keyb_bgb=1
+TIME 11.16 s 200280 KB
+R FIN copies_validb=1
+TIME 10.75 s 200472 KB
+R FIN copy_capb_lb_l=1
+TIME 11.86 s 200568 KB
+R FIN origs_validb=1
+TIME 10.77 s 200280 KB
+R FIN gul15b=1
+TIME 12.89 s 200320 KB
