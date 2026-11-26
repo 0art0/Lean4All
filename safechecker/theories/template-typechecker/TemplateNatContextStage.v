@@ -422,13 +422,53 @@ Definition arithmetic_oracle_selected declarations q :=
 Definition arithmetic_oracle_terms_selected declarations lhs rhs :=
  arithmetic_all_terms_selected declarations lhs rhs || oracle_trigger lhs rhs.
 
+(** A specialized OfNat index nominates its carrier. The oracle still checks
+    both original terms at that carrier; the nomination is not typing evidence.
+    Existing arithmetic requests keep their original probe and priority. *)
+Definition arithmetic_specialized_numeral raw :=
+ match raw with
+ | Ast.tApp (Ast.tConst name _) [Ast.tInd carrier []; Ast.tNat ind _; _] =>
+   eq_inductive carrier ind && String.prefix "[""OfNat"",""ofNat""]@" name.2 &&
+   negb (eqb name.2 "[""OfNat"",""ofNat""]@0")
+ | _ => false end.
+Definition arithmetic_literal_carrier lhs rhs :=
+ match arithmetic_scalar_numeral lhs with
+ | Some (ind, _) => Some ind
+ | None => match arithmetic_scalar_numeral rhs with
+   | Some (ind, _) => Some ind | None => None end
+ end.
+Definition arithmetic_inference_probe declarations universes valid_sort valid_instance guard Γ t u :=
+ if arithmetic_oracle_terms_selected declarations t u then
+  template_conversion_proposal_with
+   (@template_split_execute declarations universes (template_completed_backend declarations universes))
+   (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard) Γ t u
+ else p_ret None.
+Definition arithmetic_literal_frontend declarations universes valid_sort valid_instance guard
+ (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) Γ t u :=
+ if (arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
+    negb (arithmetic_all_terms_selected declarations t u) then
+  match arithmetic_literal_carrier t u with
+  | Some ind =>
+    p_bind (oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
+      guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel
+      (split_compare Γ (Ast.tInd ind []) Sort.type1 Γ (Ast.tInd ind []) Sort.type1 t u))
+      (fun result => match result with
+       | Some (Some true) => p_ret (Some true)
+       | _ => reference Γ t u end)
+  | None => reference Γ t u
+  end
+ else reference Γ t u.
+
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance guard :
  template_split_driver declarations universes :=
- template_reselect_driver declarations universes
+ template_reprobe_driver declarations universes
+ (template_reselect_driver declarations universes
  (template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard)
    (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations))
- (arithmetic_execution_selected (arithmetic_oracle_selected declarations)).
+ (arithmetic_execution_selected (arithmetic_oracle_selected declarations)))
+ (arithmetic_literal_frontend declarations universes valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations universes valid_sort valid_instance guard)).
 
 Definition direct_arithmetic_constant_check declarations universes valid_sort valid_instance
  guard retro kn raw :=
@@ -1747,13 +1787,16 @@ Proof.
 Qed.
 Definition arithmetic_worker_certified_backend :
  template_split_backend declarations (template_universes Σ) :=
- template_reselect_backend declarations (template_universes Σ)
+ template_reprobe_backend declarations (template_universes Σ)
+ (template_reselect_backend declarations (template_universes Σ)
  (@template_shortcut_backend declarations (template_universes Σ)
   (template_completed_backend declarations (template_universes Σ))
   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard)
   (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations)
   arithmetic_oracle_proposal_sound arithmetic_oracle_proposal_total)
- (arithmetic_execution_selected (arithmetic_oracle_selected declarations)).
+ (arithmetic_execution_selected (arithmetic_oracle_selected declarations)))
+ (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)).
 End Stage6.
 End ProofStage6.
 Import ProofStage6.
@@ -2242,8 +2285,8 @@ Proof.
  - now apply arithmetic_oracle_layer_reference.
 Qed.
 
-Lemma arithmetic_probe_reference Γ t u answer :
- @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+Lemma arithmetic_inference_probe_reference Γ t u answer :
+ arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
 Proof.
  change ((if arithmetic_oracle_terms_selected declarations t u then
@@ -2268,10 +2311,10 @@ Proof.
  exact (arithmetic_oracle_proposal_reference _ _ proposed).
 Qed.
 
-Lemma arithmetic_probe_from_reference Γ t u result :
+Lemma arithmetic_inference_probe_from_reference Γ t u result :
  infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
- exists proposed, @template_backend_conversion_probe declarations (template_universes Σ)
-  certified_backend Γ t u ↦ proposed.
+ exists proposed, arithmetic_inference_probe declarations (template_universes Σ)
+  valid_sort valid_instance guard Γ t u ↦ proposed.
 Proof.
  intro computed.
  change (exists proposed, (if arithmetic_oracle_terms_selected declarations t u then
@@ -2284,6 +2327,57 @@ Proof.
  - eapply template_conversion_proposal_total; [|exact computed].
    eapply arithmetic_oracle_proposal_total; eassumption.
  - exists None. apply hasdef_ret.
+Qed.
+
+Lemma arithmetic_probe_reference Γ t u answer :
+ @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+  ↦ Some answer -> retained Γ t u ↦ Some answer.
+Proof.
+ change (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
+   Γ t u ↦ Some answer -> retained Γ t u ↦ Some answer).
+ unfold arithmetic_literal_frontend.
+ destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
+   negb (arithmetic_all_terms_selected declarations t u)) eqn:selected; [|now apply arithmetic_inference_probe_reference].
+ destruct (arithmetic_literal_carrier t u) as [ind|]; [|now apply arithmetic_inference_probe_reference].
+ intro observed. apply arithmetic_validation_bind_inv in observed as [result [first rest]].
+ destruct result as [[verdict|]|]; try (now apply arithmetic_inference_probe_reference).
+ destruct verdict; [|now apply arithmetic_inference_probe_reference].
+ apply arithmetic_validation_return_inv in rest; injection rest as <-.
+ exact (arithmetic_oracle_layer_reference _ _ first).
+Qed.
+
+Lemma arithmetic_probe_from_reference Γ t u result :
+ infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
+ exists proposed, @template_backend_conversion_probe declarations (template_universes Σ)
+  certified_backend Γ t u ↦ proposed.
+Proof.
+ intro computed.
+ change (exists proposed, arithmetic_literal_frontend declarations (template_universes Σ)
+  valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
+  Γ t u ↦ proposed).
+ unfold arithmetic_literal_frontend.
+ destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
+   negb (arithmetic_all_terms_selected declarations t u)) eqn:selected.
+ 2: now apply arithmetic_inference_probe_from_reference with (result := result).
+ destruct (arithmetic_literal_carrier t u) as [ind|].
+ 2: now apply arithmetic_inference_probe_from_reference with (result := result).
+ assert (ready : defined (oracle_proposal
+  (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+  guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel
+  (split_compare Γ (Ast.tInd ind []) Sort.type1 Γ (Ast.tInd ind []) Sort.type1 t u))).
+ { eapply arithmetic_oracle_layer_total; eassumption. }
+ assert (first : _ ↦ value _ ready) by (split; [exact ready|intros other; apply unique_value]).
+ destruct (value _ ready) as [[verdict|]|] eqn:answer.
+ - destruct verdict.
+   + exists (Some true). eapply hasdef_bind; [exact first|apply hasdef_ret].
+   + destruct (arithmetic_inference_probe_from_reference Γ t u result computed) as [out rest].
+     exists out. eapply hasdef_bind; eassumption.
+ - destruct (arithmetic_inference_probe_from_reference Γ t u result computed) as [out rest].
+   exists out. eapply hasdef_bind; eassumption.
+ - destruct (arithmetic_inference_probe_from_reference Γ t u result computed) as [out rest].
+   exists out. eapply hasdef_bind; eassumption.
 Qed.
 
 Definition arithmetic_untyped_source : untyped_source_contract Σ declarations certified_backend.

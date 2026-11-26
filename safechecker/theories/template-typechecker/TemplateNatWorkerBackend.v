@@ -274,8 +274,22 @@ Definition arithmetic_scalar_projection_request_hint (q : template_split_request
  | split_local (request_whnf _ raw) =>
    arithmetic_projection_before_arithmetic raw && arithmetic_fin_projection_hint raw
  | _ => false end.
+(** Open modular expressions need lazy function-head comparison before WHNF:
+    unfolding the modulus can otherwise evaluate an unrelated closed UInt32
+    subtraction before exposing the same function on the other side. This
+    only changes routing, not the proposals or their semantic validators. *)
+Definition arithmetic_open_modular_request (q : template_split_request) :=
+ match q with
+ | split_local (request_whnf _ raw) =>
+   match fst (AstUtils.decompose_app raw) with
+   | Ast.tConst name _ =>
+     (String.prefix "[""HMod"",""hMod""]@" name.2 ||
+      String.prefix "[""UInt32"",""toNat""]@" name.2) && negb (Ast.closedn 0 raw)
+   | _ => false end
+ | _ => false end.
 Definition arithmetic_execution_selected selected q :=
- selected q || arithmetic_scalar_projection_request_hint q.
+ negb (arithmetic_open_modular_request q) &&
+ (selected q || arithmetic_scalar_projection_request_hint q).
 Definition arithmetic_all_selected declarations q :=
  arithmetic_zero_head_selected q ||
  if arithmetic_small_request_hint q then false else

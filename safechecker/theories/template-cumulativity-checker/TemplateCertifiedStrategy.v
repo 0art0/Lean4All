@@ -42,6 +42,31 @@ Proof.
  - exact (@template_split_graph_execute _ _ reference).
 Defined.
 
+(** A probe changes speculative conversion only; the reference body and its
+    certified executor are retained verbatim. Probe soundness is supplied by
+    the source contract of the caller. *)
+Definition template_reprobe_driver declarations universes
+ (reference : template_split_driver declarations universes)
+ (probe : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) :
+ template_split_driver declarations universes :=
+ {| template_backend_completed := @template_backend_completed _ _ reference;
+    template_backend_prefer_split := @template_backend_prefer_split _ _ reference;
+    template_backend_execute_selected := @template_backend_execute_selected _ _ reference;
+    template_backend_conversion_probe := probe;
+    template_split_body := @template_split_body _ _ reference;
+    template_split_execute := @template_split_execute _ _ reference |}.
+
+Definition template_reprobe_backend declarations universes
+ (reference : template_split_backend declarations universes)
+ (probe : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) :
+ template_split_backend declarations universes.
+Proof.
+ refine {| template_backend_driver := template_reprobe_driver _ _ reference probe |}.
+ - exact (@template_split_body_step _ _ reference).
+ - exact (@template_split_execute_graph _ _ reference).
+ - exact (@template_split_graph_execute _ _ reference).
+Defined.
+
 Definition template_shortcut_driver declarations universes
  (reference : template_split_driver declarations universes)
  (proposal : forall q, partial (option (template_split_response q)))

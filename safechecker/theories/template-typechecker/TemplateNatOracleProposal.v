@@ -19,7 +19,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateSyntaxEqualit
 From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionOrigins TemplateConversionSplitNeutrals TemplateConversionSplitTotality
  TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel TemplateNatBooleanFrameValidation TemplateNatArithmeticValidation TemplateNatArithmeticBackend
- TemplateNatCheckedNumeral TemplateCertifiedStrategy TemplateNatOracleRegistry
+ TemplateNatCheckedNumeral TemplateNatArithmeticEvaluator TemplateCertifiedStrategy TemplateNatOracleRegistry
  TemplateNatLocalBooleanHeadProposal.
 From MetaRocq.PCUIC Require Import PCUICNatBoolean PCUICNatBooleanInjectivity.
 From MetaRocq.UntypedSafeChecker Require Import OracleWhnfStatement OracleWhnfEvaluator OracleNatSpine OracleNatRule.
@@ -42,7 +42,10 @@ Definition oracle_literal_shape (t : Ast.term) : bool :=
  | Ast.tConstruct ind _ args => String.eqb ind.(inductive_mind).2 "[""Nat""]@0" ||
      (String.eqb ind.(inductive_mind).2 "[""Bool""]@0" && match args with [] => true | _ => false end)
  | Ast.tApp (Ast.tConstruct ind _ _) _ => String.eqb ind.(inductive_mind).2 "[""Nat""]@0"
- | Ast.tApp (Ast.tConst kn _) [_; Ast.tNat _ _; _] => String.eqb kn.2 "[""OfNat"",""ofNat""]@0"
+ | Ast.tApp (Ast.tConst kn _ as function) [carrier; Ast.tNat ind _; _] =>
+   String.eqb kn.2 "[""OfNat"",""ofNat""]@0" ||
+   (match carrier with Ast.tInd other [] => eq_inductive ind other | _ => false end &&
+    arithmetic_numeral_hint function)
  | Ast.tApp (Ast.tConst kn _) [_; _] => oracle_operation_name kn.2
  | _ => false end.
 Definition oracle_work_shape (t : Ast.term) : bool :=

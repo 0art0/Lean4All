@@ -312,3 +312,18 @@ Proof.
    R.valid_environment R.environment R.declaration R.universe].
  recursive_probe.
 Qed.
+
+(** A selected open modular application must expose function heads lazily;
+    closed computations and scalar projection routing retain their priority. *)
+Definition routing_modular_function :=
+ Ast.tConst (MPfile [], "[""HMod"",""hMod""]@7") [].
+Definition routing_modular_open := Ast.tApp routing_modular_function [Ast.tRel 0; R.value].
+Definition routing_modular_closed := Ast.tApp routing_modular_function [R.value; R.value].
+Example open_modular_request_keeps_lazy_head_search :
+ arithmetic_execution_selected (fun _ => true)
+  (split_local (request_whnf [] routing_modular_open)) = false.
+Proof. reflexivity. Qed.
+Example closed_modular_request_keeps_certified_execution :
+ arithmetic_execution_selected (fun _ => true)
+  (split_local (request_whnf [] routing_modular_closed)) = true.
+Proof. reflexivity. Qed.
