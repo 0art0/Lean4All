@@ -1,0 +1,7 @@
+PREP ntab 10 (8s)
+SC conv_Case q=24 Ind(Corelib.Init.Datatypes.prod,2)
+STR sc3 x done (0.0s) oracle calls so far 0 distinct 0
+Fatal error: exception Invalid_argument("index out of bounds")
+Command exited with non-zero status 2
+TIME 9.54 s 199908 KB
+RUN EXIT 2

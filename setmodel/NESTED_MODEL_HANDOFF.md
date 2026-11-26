@@ -1,4 +1,62 @@
-**RESUME HERE (run 129, 2026-11-26).** F1 is closed: a new sound conversion arm (`mvp_cv_d11`) plus a late check that uses it (`mvp_orig_orderb3`); new bundle `mvp_born_final_extrab3`, step `nested_target_step_born_final_u3`. **On `typing` all 12 conjuncts of extrab3 are true [vm, cert419 = cert417 + 2 certified pairs]; only `mvp_born_final_icontb` (F4) stays false.** The A′ measurement (recorder only) shows that A′ alone does **not** remove the key-graph cycle. The plan is in `design/R129-Aprime-plan.md`. Not wired, PA identical, no existing theory file edited.
+**RESUME HERE (run 130, 2026-11-26).** A′ layers A1/A2 are built (`NestedMvpNonUniform.v`, new, additive), plus the context-identity helpers for A3. **The conv_Case residual is NOT a check to generalise: it needs two new recogniser classes (with compile and model support), so run 130 stops on a decision (D130-1 below).** A3 is also larger than planned (D130-2). Nothing wired, PA identical, no existing `.v` edited.
+
+### 0. What was built (one new file, `theories/NestedMvpNonUniform.v`, 297 lines, 3.8 s)
+- The source transform `mvp_np_md md := if mvp_np_okb md then mvp_np_md_raw md else md`. Here `mvp_np_k = npars - npars_rec`, `mvp_np_gs = firstn k params` (the innermost k parameters, i.e. the non-uniform ones), `mvp_np_params = skipn k params`, and `mvp_np_okb = 0<k && npars = #params && all params assumptions`. The raw transform sets npars := npars_rec and params := skipn k. Each body gets indices `++ gs`. Each constructor gets `cstr_args ++ gs`, `cstr_indices := to_extended_list_k gs #|args| ++ cstr_indices` and `cstr_arity + #|gs|`. `ind_type` and `cstr_type` are unchanged. It is exactly the run 129 emulation `apr_md`: the recorder now uses the theory definition and reproduces the r129 numbers.
+- Old statements as special cases: `mvp_np_md_id` (np_okb false), `mvp_np_md_k0` (npars <= npars_rec, which covers every uniform block), `mvp_np_md_of_block_okb` (`mvp_block_okb md -> mvp_np_md md = md`).
+- A1: `mvp_block_okb_np := mvp_block_okb (mvp_np_md md)`, `mvp_block_okb_np_of` (old → np), `mvp_block_okb_np_spec` (under np_okb: Finite and variance None), `mvp_block_okb_np_cases`.
+- A2: Section BornNp: `mvp_compile_born_np := mvp_compile_born Σ kn target (mvp_np_md md)`, `mvp_compile_born_np_of` (= old compile when `mvp_block_okb`), `mvp_compile_born_np_k0`.
+- Layout lemmas: field equations of `mvp_np_md`, `mvp_np_params_split` (`params' ,,, gs = params`), the telescope, type and name lemmas, `mvp_np_ctor_args_length`, and `mvp_np_cstr_concl` (the conclusion `cstr_concl` of md′ over params′ ,,, (args ++ gs) is the one of md).
+- A3 helpers (commit 2): `mvp_np_ctx_shift` (`params' ,,, (Δ ++ gs) = params ,,, Δ`), `mvp_np_ctor_ctx`, `mvp_np_body_ctx`, `mvp_np_md_params`, `mvp_np_gs_assumptions`, `mvp_np_ctor_assumptions`.
+- Commits: `d660c78a9` (A1/A2), `1c01dcc93` (A3 helpers), plus the docs commit.
+
+### 1. conv_Case field 24: cause (recorder only; `design/upb-recorder/r130/`)
+- A scan of every source field (MD2, after `mvp_born_pre_env`) of convSpec0 under A′ that mentions the target, is not a direct occurrence and fails `mvp_iocc`: exactly ONE field, conv_Case field 24 (`sc_convSpec0_apr1.txt`).
+- That field is the δ-unfolded `conv_predicate` (R122 called it "the case predicate / case_info field". It is not a closed constant, the normaliser has unfolded it):
+  `prod (conv_ctx_inst (UpA (λ Γ t u A. convSpec0 P1..P4 Γ t u A)) Γ (pparams++pindices) (p'.pparams++p'.pindices) ptel) (prod (Box ..) (prod (eq_context_upto_names ..) (convSpec0 P1..P4 (Γ ,,, ctx) ..)))`.
+- `mvp_iocc` on the outer `prod` fails because its first key argument A is neither of the two shapes the recognisers accept (`fc_convCase_f24.txt`):
+  1. **Lifted lambda key (G1).** The `conv_ctx_inst` key argument R is `tUp s s' (tLambda ..)`, a lambda over a direct occurrence under an explicit lift (inserted by the elaborator: Type@{554} → Type@{82}). `lam_occ_arg`, `mvp_opq_arg(_p)` and `mvp_opq_arg_r16` need a `tLambda` head. `mvp_up_direct` / `mvp_ux_arg` need a lift around a DIRECT occurrence. `mvp_lam_up_inner_u` is a lambda around a lift, not a lift around a lambda. So `kax=0`.
+  2. **Indexed inner occurrence (G2).** `conv_ctx_inst` has 2 parameters and 3 indices. Every inner-occurrence recogniser (`mvp_inner_occ`, `_u`, `_g`, `mvp_up_inner_*`, `mvp_lam_inner_occ`) requires `is_nil ind_indices` (NestedMvpIContainer.v:501, 541, 570, 1050, 1134). The indices are target-free but open (they mention the fields p, p', ptel).
+- The keys 0 (`conv_ctx_inst`) and 3 (`conv_prims`) of the born table come from OTHER fields, where the lambda key is not lifted. They pass.
+- Not convSpec0-specific: any constructor field that is a container applied to an indexed inductive whose parameter is a lifted relation over the block hits the same gap.
+
+### 2. Why it is not "generalise a check" (decision D130-1)
+- Accepting the field needs G1 and G2 in the recogniser lattice (`mvp_key_args_ok`, gate-evaluated, NestedMvpIContainer.v:1194). Then the compiler must build the copy of `prod` whose first field is an indexed `conv_ctx_inst` occurrence with open indices. The born copies support top-level indexed occurrences with captures (run 57), but not inner ones in the copy reference (`mvp_arg_c` passes no indices). The model must also realise it (`classify_ifield`, the τ realisation of inner copies).
+- Wiring a new recogniser into the gate needs either:
+  - (a) a 22nd switch in `mvp_hxf` (class change, non-additive: every instance changes), or
+  - (b) a twin chain `mvp_key_args_ok2` → `mvp_iocc2` → `mvp_occurrence_k2` → `mvp_original_field_sh2` → `mvp_originals2` → born compile → every born-chain theorem (a parallel A5).
+- Estimates: G1 alone ~300–600 lines (recogniser, compile reads the lambda under the lift as `mvp_rewrap` does for lifted inner occurrences, model reads a lift as its body). G2 ~1200–2500 lines (copy reference with index arguments, inner born copies of indexed containers, model). Both are needed for this field.
+- Options for the user:
+  - (i) G1+G2 by route (b), additive, about 2 runs.
+  - (ii) Change the elaboration so that the lambda key is not lifted (lift inside the lambda body; this removes G1, not G2). It changes the elaborator's output, so it would need gate timing evidence.
+  - (iii) A source-level split of `prod` fields into consecutive fields in the born compile (removes G2 for this shape). A new model transfer is needed.
+
+### 3. A3 is larger than planned (decision D130-2)
+- The plan reused `rename_mib_agree` (PCUICInductiveRenaming.v:77) for the arities environment. That needs `ind_npars`, `ind_params` and the bodies unchanged up to renaming, and A′ changes all three. So on_cargs / on_cindices / ind_sorts of md (typed in `arities_env Σ kn md`) do not transfer to md′ by existing theory.
+- What is needed is a new regrouping invariance theorem: typing in `arities_env Σ kn md` ⇒ typing in `arities_env Σ kn md′`. It is only true when the constructor types contain no `tCase` / `tProj` on kn, since those read `ind_npars`. That needs a new decidable side check. Size: like `NestedInductiveRenamingTyping.v` (984 lines), so ~800–1200 lines.
+- Positivity of md′ cannot come from the abstract `pc`: `positive_constructor_complete` needs equal `arities_decl` and `ind_realargs`. It is not needed, though: the born target's positivity comes through `accepts_production_positivity` as now. So the A5 twins must take `on_inductive md` (not md′) and transfer per use site, with the contexts matching by `mvp_np_ctx_shift`. The use sites of on_inductive fields on the born route are BornCtorAsm:270 (on_cargs), BornOrigBx:127/202/226/271, BornOrigCv:285/360/384/429 (on_cargs, on_cindices), BornBody:274/306/428, BodyFinal{,U2}, BodiesFinal{,U3} (ind_sorts).
+
+### 4. Measurements (all RECORDER ONLY, real `mvp_np_md`; no boolean newly true, so no vm probe)
+- convSpec0 as top block (TOPC=1 APR=1), identical to the r129 emulation:
+  - `block_okb` = 1 and `source_okb` = 1 (npars 4 = npars_rec 4);
+  - is4: 10/10 entries pass capS / allb / ctorslead / ctorsred / key.order / key.s2 / key.beta (capN fails as before, it is the non-oracle arm);
+  - tbk: `fields_bad = 1` (body 0, ctor 12, field 24, code 4);
+  - ovk: `origs_valid = 0` on the same field;
+  - born key graph: keys=10, edges=5, acyclic, maxrank 2.
+- typing (APR=1): 77 keys, 79 copies, 115 edges, cyclic, the same 13 keys on/above a cycle as r129 (15 21–25 28 38–40 54–56). The born arm of L7 would replace key 15's container by the born block of convSpec0, which is refused on field 24, so A6 cannot remove the cycle before D130-1.
+- `mvp_born_final_icontb` on typing: unchanged (false on the 2 convSpec0 keys); not re-probed.
+
+### 5. Timing, deviations, remaining
+- New file `NestedMvpNonUniform.v`: 3.83 / 3.86 s isolated. No existing `.v` edited. No gate file depends on it, so gate evaluation is unchanged. `make -j8` passes. PA_IDENTICAL.
+- Deviation: A3–A6 not built. The time box was not used up: stopped on D130-1/D130-2, because the plan's premise (A′ makes convSpec0 pass up to one residual that a generalised check removes) does not hold.
+- Remaining layers (revised):
+  - G1+G2 (D130-1): 1500–3100 lines;
+  - A3 regrouping invariance + side check: 800–1200;
+  - A4 model: 850–1450 (unchanged);
+  - A5 born-chain twins taking on_inductive md: 600–1000;
+  - A6 born arm of L7: 800–1500.
+  - Total ~4500–8250 lines.
+
+**Run 129 (2026-11-26).** F1 is closed: a new sound conversion arm (`mvp_cv_d11`) plus a late check that uses it (`mvp_orig_orderb3`); new bundle `mvp_born_final_extrab3`, step `nested_target_step_born_final_u3`. **On `typing` all 12 conjuncts of extrab3 are true [vm, cert419 = cert417 + 2 certified pairs]; only `mvp_born_final_icontb` (F4) stays false.** The A′ measurement (recorder only) shows that A′ alone does **not** remove the key-graph cycle. The plan is in `design/R129-Aprime-plan.md`. Not wired, PA identical, no existing theory file edited.
 
 ### 0. What was built (all additive, in new files)
 - `NestedMvpConvRup3.v` (252 lines): `mvp_ru3_upr` (the new arm: `tUp sa sb a` vs `tUp X sb ae`, decided by the old `mvp_ru2 ae Γ X sa a` read backwards; sound by `conv_Sym`, `conv_Up`, `conv_up_up`, `conv_Trans`), `mvp_ru3` (= `mvp_ru2`, else the arm, else the `tInd`/`tUp` cases of `mvp_ru2`, recursing through `mvp_ru3` in the arguments), `mvp_cv_rup3`, `mvp_cv_rupd3` (one δβ step `mvp_dbn` on the inferred side, then `mvp_ru3`), `mvp_cv_d11 := mvp_cv_d10 or mvp_cv_rupd3`; `mvp_cv_d11_of_d10`, `mvp_ru3_of_ru2`, `mvp_ru3_upr_sound`, `mvp_ru3_sound`, `mvp_cv_rup3_sound`, `mvp_cv_rupd3_sound`, `mvp_cv_d11_sound : mvp_cv_sound Σ (mvp_cv_d11 decls)`.

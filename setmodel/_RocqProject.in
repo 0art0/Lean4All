@@ -532,6 +532,7 @@ theories/ModelNestedKKBornFinalU2.v
 theories/NestedMvpBornBodiesFinalU3.v
 theories/NestedMvpBornFinalStepU3.v
 theories/ModelNestedKKBornFinalU3.v
+theories/NestedMvpNonUniform.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v

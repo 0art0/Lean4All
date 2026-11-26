@@ -358,3 +358,15 @@ Details in the run 129 block of `NESTED_MODEL_HANDOFF.md`, `design/R129-Aprime-p
 | universe table | cert419 = cert417 + 2 pairs (`{0,191,643,644} <= L400`, `<= {0,L400}`), certified in Rocq [vm, run 123 script] | the long test P0–P2 still uses cert397 | - |
 | bundle | `mvp_born_final_extrab3` + `mvp_born_final_icontb`; `nested_target_step_born_final_u3`, `mvp_kkb_*_u3` [V]; on `typing` all 12 conjuncts true [kernel, `tests-long/TypingAcceptanceP3.v`, cert419, 35 min, 2.9 GB], icontb false | F4 | - |
 | F4 / A′ | measured [recorder]: convSpec0 becomes uniform (`mvp_block_okb` true, entries 0/3 pass) but the typing key graph stays cyclic (keys 15+18 merge into an OLD compile) | A′ (A1–A6) + born arm of L7 | 2700–5200 lines |
+
+### 3.7 Update after run 130 (2026-11-26)
+
+Details in the run 130 block of `NESTED_MODEL_HANDOFF.md` and `design/upb-recorder/r130/README`.
+
+| sub-link | state after run 130 | what is left | size |
+|---|---|---|---|
+| F4 / A′ A1, A2 | done: `mvp_np_md`, `mvp_block_okb_np`, `mvp_compile_born_np` (`NestedMvpNonUniform.v`), old statements as special cases [V]; recorder with the real definition = r129 emulation | - | - |
+| F4 / conv_Case field 24 | diagnosed [recorder]: δ-unfolded `conv_predicate`, `prod` whose key argument is the INDEXED container `conv_ctx_inst` applied to a LIFTED lambda over the block; no recogniser covers either (G1 lifted lambda key, G2 indexed inner occurrence) | decision D130-1 (new switch vs twin chain vs elaboration/split) | 1500–3100 lines |
+| F4 / A′ A3 | context identities only (`mvp_np_ctx_shift`); `rename_mib_agree` does not apply (npars/params differ) | regrouping invariance of `arities_env` + side check "no tCase/tProj on kn" (D130-2) | 800–1200 |
+| F4 / A′ A4–A5 | not started; A5 must take `on_inductive md` (positivity of md′ is not derivable from abstract `pc`, not needed via `accepts_production_positivity`) | - | 1450–2450 |
+| L7 born arm (A6) | not started; cannot remove the typing cycle before D130-1 (its container would be the born block of convSpec0, refused on field 24) | - | 800–1500 |
