@@ -1,4 +1,44 @@
-**RESUME HERE (run 130, 2026-11-26).** A′ layers A1/A2 are built (`NestedMvpNonUniform.v`, new, additive), plus the context-identity helpers for A3. **The conv_Case residual is NOT a check to generalise: it needs two new recogniser classes (with compile and model support), so run 130 stops on a decision (D130-1 below).** A3 is also larger than planned (D130-2). Nothing wired, PA identical, no existing `.v` edited.
+**RESUME HERE (run 131, 2026-11-26).** A3 (D130-2) stopped at its own stop condition: the side check is **false on convSpec0**. A derivation-transport invariance `arities_env Σ kn md ⇒ arities_env Σ kn (mvp_np_md md)` **cannot be proved under the abstract guard interface, whatever syntactic side condition is used**. The decidable re-check that replaces it fails on 6 constructors of convSpec0 because the existing inference is incomplete. Decision D131-1 is needed (see §3). D130-1 (G1/G2) is still open and was not touched.
+
+### 0. What was built (2 new files, additive; PA identical; no existing `.v` edited)
+- `theories/NestedMvpNonUniformTyping.v` (3.75 s), Rocq-verified:
+  - `mvp_np_on_ind_body_arities` and `mvp_np_on_inductive_arities`: `on_inductive Σ kn md -> on_inductive Σ kn (arities_decl (mvp_np_md md))`. Arity and sort equalities come from `mvp_np_arity_eq`/`mvp_np_sort_eq`, onParams from the prefix `params'` of `params' ,,, gs`, and onNpars from `mvp_np_gs_assumptions`.
+  - `mvp_np_wf_arities_env`, the twin of `wf_arities_env` for md′. When `mvp_np_okb` is false it is the old `on_inductive_arities` (special case through `mvp_np_md_id`).
+- `theories/NestedMvpNonUniformCheck.v` (3.89 s), definitions only: `mvp_np_recheckb D kn m` / `mvp_np_checkb D kn md` re-infer every constructor field telescope (`args ++ gs` over `params'`) and the indices (`mvp_inst_loop`) of md′ with `mvp_infer_cva`/`mvp_check_cvia` in `mvp_src_decls D kn md′`, with the oracle `mvp_copy_dv5`. Its soundness proof was NOT written because the check is false on convSpec0.
+- Commit `22bb1a47d`.
+
+### 1. Why no transport theorem (reasoning about the pcuic interfaces; not a Rocq statement)
+- Every constructor field and index term of md′ is the same term, in the same context (`mvp_np_ctx_shift`), as in md. `tInd kn` has the same type and the same `ind_telescope` in both environments. `arities_body` removes constructors, projections and `ind_kelim`, so neither environment allows tCase or tProj on kn. The only thing that can tell the two derivations apart is the guard.
+- `type_Fix`/`type_CoFix` read `fix_guard Σ`, `cofix_guard Σ` and `guard_obligations Σ` as abstract functions of the whole environment. Fix-free target terms still have derivations that contain fix/cofix nodes: intermediate terms of `conv_Trans` in `convSpec0`, and typing premises of `conv_Refl`/`conv_Conv`. So no syntactic condition on the constructor types (no tCase/tProj/tFix) controls the derivation.
+- None of the `GuardCheckerCorrect` laws relates two environments whose declarations of kn differ in npars, params or indices:
+  - `environment_reannotation` needs equal `guard_block_skeleton`, which keeps npars, params and indices;
+  - `rename_inductives` needs `rename_mib_agree`, i.e. equal npars and params;
+  - `extends`/`complete` only add or remove whole declarations.
+  The routes tried all fail: complete+extends, a double declaration, and renaming to a fresh name.
+- The minimal condition is therefore not syntactic. It is either a new guard law (pcuic, out of scope) or a re-check.
+
+### 2. The re-check on convSpec0 (recorder only; `design/upb-recorder/r131/`)
+- `mvp_np_recheckb` on convSpec0 as top block (TOPC=1 APR=1) is **false** with both the cert oracle and the permissive `orc_f`. 40 of 46 constructors pass, including conv_Case. The index telescope is fine everywhere. The 6 failures, with their minimal failing subterms (diag37):
+  - conv_fix f13, conv_quot_lift f24, conv_quot_ind f23: a `tProj` of the record `app_annot_` (not the block). `mvp_infer_cva` has no projection case.
+  - conv_Fix f7, conv_CoFix f7: an `App` node whose subterms all infer but whose argument comparison (`mvp_cmp_cv` with `mvp_copy_dv5`) fails. The cause was not isolated further.
+  - conv_iota_irrel f16 (a let field): no failing subterm, but the top-level comparison fails.
+
+### 3. Decision D131-1 (needed before A3 can be finished)
+- (a) Add a guard law to `GuardCheckerCorrect` (pcuic) for "regrouping invariance": the guard does not depend on how the parameters of a block are split between params and indices. The A3 transport is then direct (~600–900 lines in setmodel). This edits pcuic and the guard interface, so it needs the user.
+- (b) Extend the setmodel inference: a `tProj` case (needs `declared_projection` handling, ~300–500 lines with soundness), plus better application and let comparison for the 3 other failures (unknown, needs diagnosis first). Then write the re-check soundness (~400–600 lines). Total ~900–1600 lines, and the result is not guaranteed for the elaborated env.
+- (c) Restrict A′ to blocks whose fields pass the re-check. convSpec0 would not be covered, which defeats the purpose.
+- A4 and A5 depend on A3 only through `on_cargs`/`on_cindices` of md′ (A5 use sites). A4 (model layer for md′) could start independently of D131-1 if the coordinator wants it, but its acceptance on convSpec0 still waits on D130-1 and D131-1.
+
+### 4. Remaining sizes (revised)
+- G1+G2 (D130-1): 1500–3100.
+- A3 rest: (a) 600–900 or (b) 900–1600+.
+- A4: 850–1450.
+- A5: 600–1000.
+- A6: 800–1500.
+
+---
+
+**(run 130, 2026-11-26).** A′ layers A1/A2 are built (`NestedMvpNonUniform.v`, new, additive), plus the context-identity helpers for A3. **The conv_Case residual is NOT a check to generalise: it needs two new recogniser classes (with compile and model support), so run 130 stops on a decision (D130-1 below).** A3 is also larger than planned (D130-2). Nothing wired, PA identical, no existing `.v` edited.
 
 ### 0. What was built (one new file, `theories/NestedMvpNonUniform.v`, 297 lines, 3.8 s)
 - The source transform `mvp_np_md md := if mvp_np_okb md then mvp_np_md_raw md else md`. Here `mvp_np_k = npars - npars_rec`, `mvp_np_gs = firstn k params` (the innermost k parameters, i.e. the non-uniform ones), `mvp_np_params = skipn k params`, and `mvp_np_okb = 0<k && npars = #params && all params assumptions`. The raw transform sets npars := npars_rec and params := skipn k. Each body gets indices `++ gs`. Each constructor gets `cstr_args ++ gs`, `cstr_indices := to_extended_list_k gs #|args| ++ cstr_indices` and `cstr_arity + #|gs|`. `ind_type` and `cstr_type` are unchanged. It is exactly the run 129 emulation `apr_md`: the recorder now uses the theory definition and reproduces the r129 numbers.

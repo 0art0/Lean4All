@@ -370,3 +370,14 @@ Details in the run 130 block of `NESTED_MODEL_HANDOFF.md` and `design/upb-record
 | F4 / A′ A3 | context identities only (`mvp_np_ctx_shift`); `rename_mib_agree` does not apply (npars/params differ) | regrouping invariance of `arities_env` + side check "no tCase/tProj on kn" (D130-2) | 800–1200 |
 | F4 / A′ A4–A5 | not started; A5 must take `on_inductive md` (positivity of md′ is not derivable from abstract `pc`, not needed via `accepts_production_positivity`) | - | 1450–2450 |
 | L7 born arm (A6) | not started; cannot remove the typing cycle before D130-1 (its container would be the born block of convSpec0, refused on field 24) | - | 800–1500 |
+
+### 3.8 Update after run 131 (2026-11-26)
+
+Details in the run 131 block of `NESTED_MODEL_HANDOFF.md` and `design/upb-recorder/r131/README`.
+
+| sub-link | state after run 131 | what is left | size |
+|---|---|---|---|
+| F4 / A′ A3 | `mvp_np_on_inductive_arities`, `mvp_np_wf_arities_env` (`NestedMvpNonUniformTyping.v`) [V]. Transport `arities_env md ⇒ arities_env md′` not provable under the abstract guard (any syntactic side check); re-check `mvp_np_checkb` (`NestedMvpNonUniformCheck.v`) false on convSpec0 [recorder]: 6/46 ctors (tProj of `app_annot_`; App/let comparison) | D131-1: (a) new guard regrouping law in pcuic, or (b) tProj case + comparison fixes in `mvp_infer_cva` + soundness | (a) 600–900, (b) 900–1600+ |
+| F4 / conv_Case field 24 | unchanged (D130-1) | G1 + G2 | 1500–3100 |
+| F4 / A′ A4–A5 | not started; A5 needs `on_cargs`/`on_cindices` of md′ from A3 | - | 1450–2450 |
+| L7 born arm (A6) | not started | - | 800–1500 |
