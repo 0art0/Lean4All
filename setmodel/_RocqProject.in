@@ -544,6 +544,12 @@ theories/NestedMvpIContainerIx.v
 theories/NestedMvpCompileIx.v
 theories/NestedMvpShareIx.v
 theories/ModelNestedTauSourceNp.v
+theories/NestedMvpBornFinalStepIx.v
+theories/NestedMvpBodyCheckAr.v
+theories/NestedMvpBornArIx.v
+theories/NestedMvpBornCopiesG.v
+theories/ModelNestedTauSctorsNp.v
+theories/ModelNestedTauNewIndNp.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v

@@ -402,3 +402,16 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / field 24, G2 born share | computational twin `mvp_bshare_bixk_n3_ix` (`NestedMvpShareIx.v`) with gsw-off equality [V]. convSpec0 as a top block under A′: fields_bad=0, origs_valid=1, all 10 `fin` conjuncts 1 [recorder, cert417]; gul15b and every conjunct true [V, vm, oracle orc_f] | `f356efaaf` | proofs: D133-1, (c) 1500–3000 or (a) 3000–8000 |
 | F4 / A′ A4 | core `tau_source_realization_np` [V] (`ModelNestedTauSourceNp.v`). Left: `sctors_corr_np` from the md′ compile (400–800), NewIndG `_np` (300–600), `nested_tau_step_at_np` (~150) | `185139e95` | 850–1550 |
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
+
+### 3.11 Update after run 134 (2026-11-26)
+
+| Link | Status | Ref | Remaining (lines) |
+|---|---|---|---|
+| F4 / field 24, G2 born share, T0 | D133-1: option (d) (source rewrite) rejected as not general. The inner indexed occurrence is a key argument of another container, and no type-preserving source rewrite lifts it to top level except container-specific uncurrying, which changes constructor arity and so the model. The compile-level reading of (d) is G2b's `mvp_arg_c_ix`. Option (c) taken | - | - |
+| F4 / G2 born step | `nested_target_step_born_final_g` for any share whose block is built from its own originals; the instance at the G2 share is `nested_target_step_born_final_ix`, and the old share is a special case [V] (`NestedMvpBornFinalStepIx.v`). The body premise `mvp_born_final_bodies_g` stays open for G2 | `ac8748615` | - |
+| F4 / G2 copies | arities transfer: the G2 block has the arities of the old originals over the G2 copies [V] (`NestedMvpBornArIx.v`); `ar_body_check(s)` transfers body checks between blocks with equal arities [V] (`NestedMvpBodyCheckAr.v`); `mvp_born_g_copies_bodies` gives the copies for any share whose block is old originals over its own copies, with key consistency from `consb_t []` [V] (`NestedMvpBornCopiesG.v`). Its premises at b′ hold on convSpec0 [V vm, cert419], except `hidx` | `1b9a700b0` `513b54b3a` `7b0300baa` | blocked by `hidx` (D134-1) |
+| F4 / extrab3 under A′ | **new negative finding** [V vm, cert419]: `mvp_indexed_capb`, `mvp_orig_orderb3` and `mvp_born_oldkeyb` are false on convSpec0. `indexed_capb` fails only because conv_Fix/conv_CoFix fail the result-index instance check at the late oracle `mvp_late_cve`; this is independent of G2 (it happens with the old first occurrence too). These three had never been evaluated under A′ | - | D134-1 / D134-2 |
+| F4 / G2 originals (field 24 arm) | not started | - | 1000–2000 |
+| F4 / A′ A4 | (i) `sctors_corr_np_of(_np_md)` [V] (`ModelNestedTauSctorsNp.v`), reading the non-uniform correspondence off the md′ one. (ii) core `tau_sem_nil_np` [V] (`ModelNestedTauNewIndNp.v`), with the transfer facts as named hypotheses. Left: discharging cap_shape/capix_val/Cap_fixed from the md′ compile (100–250), the rest of the `_np` new_ind_model record (ni_sub needs Gs fitness from target membership, ni_rec, ni_small, ni_cidx, ni_ctor; 400–800), and the step (~150) | `0dfc433b3` `91d66d505` | 650–1200 |
+| F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
+
