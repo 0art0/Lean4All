@@ -1,0 +1,29 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+     = Some
+         (true,
+          [[2; 2; 2; 2; 1; 1; 2; 2; 2; 2; 2; 2; 1; 1; 1; 1; 1; 2; 2; 2; 2; 2;
+            2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 1; 1; 2; 2; 2;
+            1]])
+     : option (bool × list (list nat))
+Finished transaction in 253.058 secs (252.751u,0.273s) (successful)
+     = Some
+         (true, false,
+          [(14, "conv_Fix", 15, [], [15]); (15, "conv_CoFix", 15, [], [15]);
+           (39, "conv_fix_up", 7, [], [7]); (40, "conv_cofix_up", 7, [], [7])])
+     : option
+         ((bool × bool)
+          × list ((((nat × ident) × nat) × list nat) × list nat))
+Finished transaction in 5.752 secs (5.732u,0.018s) (successful)

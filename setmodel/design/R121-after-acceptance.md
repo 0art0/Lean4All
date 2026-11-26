@@ -415,3 +415,15 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A4 | (i) `sctors_corr_np_of(_np_md)` [V] (`ModelNestedTauSctorsNp.v`), reading the non-uniform correspondence off the md′ one. (ii) core `tau_sem_nil_np` [V] (`ModelNestedTauNewIndNp.v`), with the transfer facts as named hypotheses. Left: discharging cap_shape/capix_val/Cap_fixed from the md′ compile (100–250), the rest of the `_np` new_ind_model record (ni_sub needs Gs fitness from target membership, ni_rec, ni_small, ni_cidx, ni_ctor; 400–800), and the step (~150) | `0dfc433b3` `91d66d505` | 650–1200 |
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
+
+### 3.12 Update after run 135 (2026-11-26)
+
+| Link | Status | Ref | Remaining (lines) |
+|---|---|---|---|
+| F4 / D134-1 indexed check | `mvp_indexed_capb3` at `mvp_late_cv3`, true on convSpec0 [V vm cert419], implied by capb [V]; the copy tower (`mvp_born_ix_copies_bodies3`), the originals lemmas and the old born step (`nested_target_step_born_final_u3x`) at capb3 [V] via generated twins I3/I4/I5 | `904414297` `d210a7324` `9679e1e5b` `5872fc08b` `9fb9460cc` | - |
+| F4 / D134-2 | orderb3 lead part false at ctors 14/15/39/40 [vm]; `mvp_orig_orderb4` (lead at cv3) true [vm], implied by orderb3 [V]; `mvp_born_oldkeyb_ix` true [vm] [V def + `_at`] | `c21c3c915` | - |
+| F4 / G2 copies | done at capb3 [V] | `3f4a0c2a2` `d210a7324` | - |
+| F4 / G2 originals (field 24 arm) | not started; needs ix order checks, ctor-level twin over `mvp_original_field_sh_ix`, IXN arm | - | 1500–3000 |
+| F4 / A′ A4 | done: `np_new_ind_model`, `np_env_model_cons`, `np_env_model_cons_compile_b` [V]; residual = uniform TCompileInst premises at md0 + decidable hw0 (true [vm]) | `66272f7ad` .. `668e80623` | - |
+| F4 / A′ A5 | `np_on_inductive_b` and `nested_target_step_born_final_np` [V]; side checks checkb2/wfub/sideb true [vm]; bodies premise waits on G2 originals at md′ | `aee7526fe` .. `8b2baafe9` | - |
+| F4 / A6 | waits on G2 originals | - | 800–1500 |

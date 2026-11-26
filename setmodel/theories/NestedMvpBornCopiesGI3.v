@@ -1,0 +1,246 @@
+(* Run 135: generated twin of NestedMvpBornCopiesG at mvp_indexed_capb3. *)
+(** * Run 134 (T1, D133-1 (c), layer 2c): the copies of a born block, for
+    any share whose block is built from the OLD originals
+
+    The copies part of [mvp_born_final_bodies_of_u2]
+    (NestedMvpBornBodiesFinalU2.v) with the share [b] a parameter instead of
+    [mvp_bshare_bixk_n3]: [b] has the copies [mvp_copies_T_bixk_n2] of its
+    own keys and table, a declared block [bsh_mt b] equal to the block of
+    the old originals over those copies, and [#|msh_origs| = o].  The key
+    consistency is read from [mvp_born_consb_t D md [] T] (every key of the
+    table checked for its instance) instead of the old keys.  Instance:
+    the G2 share with its declared block replaced by [mvp_bix_mt_old]
+    (NestedMvpBornArIx.v); the copies then transfer to the G2 block by
+    [ar_body_check].  Additive; the proofs are those of the old files. *)
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
+  PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
+  NestedMutualTyping NestedMutualChecking NestedStagedTyping
+  NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
+  NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornIxW NestedMvpBornNu
+  NestedMvpArgSOpenD15 NestedMvpBornBeta2 NestedMvpBornKey NestedMvpBornGxS NestedMvpBornL11 NestedMvpBornN15
+  NestedMvpBornFinal NestedMvpBornArityN2 NestedMvpBornArityFinal NestedMvpBornArity NestedMvpBornLevels
+  NestedMvpBodyCheck NestedMvpBornCtorN2 NestedMvpBornFinalStep
+  NestedMvpCapT NestedMvpBornOrigBx NestedMvpBornValidN2 NestedMvpBornCtorAsm NestedMvpBornBodyFinal
+  NestedMvpBornTyckAll NestedMvpBornFieldCkC NestedMvpUeMono NestedMvpBornCtorN15
+  NestedMvpBornLp NestedMvpEnvLevels NestedMvpFixLeq NestedMvpFixN2 NestedMvpBornLeadN2 NestedMvpBornLeadGx2 NestedMvpBornLx
+  NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
+  NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SetModel Require Import NestedMvpBornBodiesFinal NestedMvpBornBodiesFinalU2 NestedMvpBornBodyFinalU2 NestedMvpBornValidN2 NestedMvpBornArityFinal NestedMvpBornLevels.
+From MetaRocq.PCUIC Require Import PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionConv.
+From MetaRocq.SetModel Require Import NestedMvpBodyCheck NestedMvpFixLeq NestedMvpBodySortsN2 NestedMvpFixLeq2 NestedMvpBodySortsU2 NestedMvpBornArityN2.
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SetModel Require Import NestedMvpBornCopiesG NestedMvpIndexed3 NestedMvpXOracleSTypI3 NestedMvpSrcArityI3 NestedMvpCtorTypingI3 NestedMvpArgUpI3 NestedMvpArgSOpenZI3 NestedMvpArgSOpenZ11I3 NestedMvpArgSOpenZ12I3 NestedMvpArgSOpenZ13I3 NestedMvpArgSOpenZ14I3 NestedMvpArgSOpenD15I3 NestedMvpBornCtorAsmI3 NestedMvpBodyCheckI3 NestedMvpBornBodiesFinalI3.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+Section CopiesG.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab} {ft2 : mvp_ftab2} {cf : checker_flags}
+  {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : GuardCheckerCorrect}.
+Context (Σ0 : global_env) (kn target : kername) (md : mutual_inductive_body).
+Local Abbreviation univs := (md.(ind_universes)) (only parsing).
+Local Abbreviation Σ := ((Σ0, univs)) (only parsing).
+Local Notation D := Σ0.(declarations).
+Context (sb : bool) (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared).
+Local Abbreviation T := (b.(bsh_T)) (only parsing).
+Local Abbreviation ik := (b.(bsh_sh).(msh_ik)) (only parsing).
+Local Abbreviation keys := (b.(bsh_sh).(msh_keys)) (only parsing).
+Local Abbreviation cps := (mvp_copies_T_bixk_n2 sb D target md ik keys T) (only parsing).
+Local Abbreviation mt := (nested_declaration_block target univs (mvp_params md) (mvp_originals D kn target md) cps) (only parsing).
+Local Abbreviation o := (#|mvp_originals D kn target md|) (only parsing).
+Local Abbreviation Σt := (arities_env Σ target mt) (only parsing).
+Context (ecps : b.(bsh_cps) = cps) (emt : b.(bsh_mt) = mt) (eo : #|msh_origs (bsh_sh b)| = o)
+  (hcs0 : mvp_born_consb_t D md [] T).
+Context {hup : mvp_up_sound (global_constraints Σ0)}.
+Context (wfp : wf (positivity_criterion := pcuic_positivity_criterion) Σ0)
+  (acc : accepts_production_positivity pc).
+Local Abbreviation wfΣ0 := (wf_production_transfer acc Σ0 wfp) (only parsing).
+Let wfΣ0__h := wfΣ0.
+Context (hud : on_udecl Σ0.(universes) univs)
+  (fkn : fresh_global kn D) (ftg : fresh_global target D)
+  (onI : on_inductive (lift_typing typing) Σ kn md)
+  (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md)
+  (hpa : forallb is_assumption md.(ind_params))
+  (hidx : mvp_indexed_capb3 D kn target md)
+  (hue : mvp_ue_ok (Some (Lf T)) (global_ext_levels Σ))
+  (hok : mvp_born_okb_final sb D kn target md Lf b).
+Local Abbreviation mvp_bixk_g_nodup := (NestedMvpBornCopiesG.mvp_bixk_g_nodup (orc:=orc) (hxf:=hxf) (ft:=ft) (ft2:=ft2) (cf:=cf) Σ0 kn target md sb Lf b hok) (only parsing).
+Local Abbreviation mvp_bixk_g_key_consistent := (NestedMvpBornCopiesG.mvp_bixk_g_key_consistent (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn md b hcs0 wfp acc hud fkn onI) (only parsing).
+
+Lemma mvp_born_g_arities_check : Alli (nested_arity_check Σ target mt o (mvp_params md)) 0
+  (mvp_originals D kn target md ++ cps).
+Proof.
+  have hnd := mvp_bixk_g_nodup.
+  apply forall_nth_error_Alli. intros r view hr. cbn [Nat.add].
+  destruct (lt_dec r o) as [lt|ge].
+  - rewrite nth_error_app_lt // in hr. rewrite /mvp_originals nth_error_map in hr.
+    destruct (nth_error md.(ind_bodies) r) as [bo|] eqn:hb; [|discriminate]. injection hr as <-.
+    exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa hidx r bo hb).
+  - rewrite nth_error_app_ge in hr; [lia|].
+    destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
+    subst view.
+    have -> : r = #|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0).
+    { rewrite -er. move: ge. rewrite  mvp_originals_length. lia. }
+    exact (mvp_born_final_arity_check Σ0 kn target md wfΣ0 onI hpa sb Lf b hue hok ik keys wfp mt o _ k cmd hin hc
+      (mvp_bixk_g_key_consistent k cmd hin hc) b0 bc hb).
+Qed.
+
+Lemma mvp_born_g_target_arities_wf : wf (positivity_criterion := pcuic_positivity_criterion) (arities_env Σ target mt).1.
+Proof.
+  have h := mvp_born_g_arities_check. have ht := mvp_params_typed_ext Σ0 kn md onI hpa.
+  idtac. move: wfp ftg hud h ht. clear.
+  destruct Σ0 as [u r rt]. cbn. intros wfΣ0' ftg' hud' h ht.
+  exact (nested_arities_env_wf_of_arities u rt r target md.(ind_universes) (mvp_params md) _ _ wfΣ0' ftg' hud' ht h).
+Qed.
+
+Lemma mvp_born_g_target_arities_wf_pc : wf Σt.1.
+Proof. exact (wf_production_transfer acc _ mvp_born_g_target_arities_wf). Qed.
+Local Abbreviation mvp_born_g_copies_valid := (NestedMvpBornCopiesG.mvp_born_g_copies_valid (orc:=orc) (hxf:=hxf) (ft:=ft) (ft2:=ft2) (cf:=cf) Σ0 kn target md sb Lf b ecps emt eo hok) (only parsing).
+Local Abbreviation mvp_born_g_copy_body_check := (NestedMvpBornCopiesG.mvp_born_g_copy_body_check (orc:=orc) (hxf:=hxf) (ft:=ft) (ft2:=ft2) (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn target md sb Lf b ecps emt eo (hup:=hup) wfp acc onI hpa hue hok) (only parsing).
+
+Section CopiesU.
+Context {hpxs : mvp_px_sound hxf} (hcps0b : mvp_born_cps0b md cps)
+  (hicb : mvp_born_keys_icontb D b) (hkeys : mvp_born_keys_chkb2 sb D target md b)
+  (htyall : mvp_born_tyck_allb sb D target md (mvp_tab_levels_e D md md T) b).
+
+Local Abbreviation hcps0 := (mvp_born_cps0b_spec md cps hcps0b) (only parsing).
+Let hcps0__h := hcps0.
+Local Abbreviation wfΣt := (mvp_born_g_target_arities_wf_pc) (only parsing).
+Let wfΣt__h := wfΣt.
+Local Notation lic10 := (mvp_lic_p (mvp_copy_cvy10 D) D).
+Local Notation lsc10 := (mvp_lsc_p (mvp_copy_cvy10 D) D).
+
+Lemma mvp_born_g_copy_ctor k cmd b0 bc j c (hk : In k (mvp_bkeys T)) (hcm : mvp_container D k = Some cmd)
+  (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c) :
+  let c' := mvp_copy_constructor_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) c in
+  nested_constructor_typed Σt target (abstract_ind_instance mt) o
+    (#|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0))
+    (mvp_cap_sort_u (mvp_bcaps T k) k.1.2 cmd bc.(ind_sort)@[k.1.2])
+    (nested_binders_context (mvp_params md)) c'.2 ×
+  ctx_inst (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T))
+     (nested_binders_context (mvp_params md) ,,,
+       List.rev (nested_constructor_fields target (abstract_ind_instance mt) o c'.2))
+     (skipn #|mvp_params md| (nested_constructor_result c'.2))
+     (List.rev (lift_context #|nested_constructor_fields target (abstract_ind_instance mt) o c'.2| 0
+       (nested_body_indices (mvp_copy_body_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc)))).
+Proof.
+  cbv zeta.
+  have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
+  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rewrite hcm in hkc.
+  move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] hbase0] hctors].
+  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rewrite hcm).
+  have hico : mvp_ico cmd k := conj hic hnp.
+  have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
+  have [_ _ hrok hs2k _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
+  have [[_ _ hctorsb _ _] _] := mvp_born_okb_final_inv sb D kn target md Lf b hok.
+  destruct (mvp_born_okb_final_entry sb D kn target md Lf b (k, mvp_bcaps T k) cmd hok (mvp_bcaps_in T k hk) hcm)
+    as [ua [hua [[_ hargs hrec hrs] [hlx hix hbk]]]].
+  cbn [fst snd] in hargs, hrec, hrs, hlx, hix, hbk. rewrite emt in hargs hbk.
+  have hueA : mvp_ue_ok ua (global_ext_levels Σ) by destruct hua as [->| ->]; [exact I|exact hue].
+  have hro : mvp_order_gb lsc10 ua D target k.1.1 k cmd.
+  { destruct hua as [->| ->].
+    - move: hrok hord0. cbv zeta. case: mvp_container_capb_atl_n3 => /= h1 h2; [exact h1|exact h2].
+    - move: hrok. cbv zeta. apply mvp_order_gb_shape. by case: mvp_container_capb_atl_n3. }
+  have hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args).
+  { intros bc1 c1 hb1 hc1.
+    move: (proj1 hico). rewrite /mvp_icontainer => /andP [_ /forallb_forall /(_ bc1 hb1)] /andP [_ /forallb_forall /(_ c1 hc1) h].
+    exact h. }
+  move: (hctors) => /forallb_forall /(_ bc hbI) /forallb_forall /(_ c hcI).
+  rewrite /mvp_born_ctor_chkb2. cbv zeta.
+  move=> /andP [/andP [/andP [/andP [hpi hld] hn2] hlr] _].
+  have hlg := mvp_born_leadb_at_n2 lic10 lsc10 target k.1.1 cmd k _ _ _ _ bc c
+    (proj1 (mvp_born_ctorsb_n3x2_at sb lic10 lsc10 D target md (mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D)) (mvp_lsc_le_p _ _)
+      keys T k cmd bc c hctorsb hk hcm hbI hcI)) hld.
+  set (vc := mvp_born_tyck_vc D md b k).
+  have hvc : forall u v, nested_field_target target u o (vc v) = nested_field_target target u o v.
+  { intros u v. rewrite /vc /mvp_born_tyck_vc. case: existsb.
+    - exact (mvp_view_c_sh_target Σ0 kn target md _ _ T u v).
+    - exact (mvp_view_ccK_target _ _ _ _ _ u v). }
+  have hF : forall F, mvp_fields (mvp_copy_field_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args))) 0
+       (mvp_copy_sorts_sh_n2 sb D target k.1.1 cmd k (mvp_bcaps T k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) F =
+     mvp_fields (mvp_copy_field_gbft target md mvp_cap_sort_okb_u (mvp_red_sw_b2 D target sb) (mvp_bcaps T k)
+       (mvp_base_in D (mvp_bkeys T) k) vc (mvp_born_fb_n3 sb D target md T k.1.1 cmd k (mvp_bcaps T k) (List.rev c.(cstr_args)))
+       k.1.1 cmd k) 0
+       (mvp_copy_sorts_sh_n2 sb D target k.1.1 cmd k (mvp_bcaps T k) 0 (List.rev (mvp_inst_sorts k.1.2 c.(cstr_args)))) F.
+  { intros F. rewrite /vc /mvp_born_tyck_vc. destruct (existsb _ (msh_keys (bsh_sh b))) eqn:he.
+    - move: hbase0. rewrite he /= => /Nat.eqb_eq hbase.
+      exact (mvp_fields_bixk_n2_gbft_old_l sb D target md ik keys T _ _ _ _ _ _ _ _ F he hbase hpi).
+    - exact (mvp_fields_bixk_n2_gbft_l sb D target md ik keys T _ _ _ _ _ _ _ _ F he hpi). }
+  have hL : LevelSet.Subset (mvp_tab_levels_e D md md T) (global_ext_levels Σt).
+  { exact (mvp_tab_levels_e_ue_ok Σ0 kn kn md md wfΣ0 hud fkn onI hud fkn onI T _ Σt.1 eq_refl). }
+  have hty := mvp_born_tyck_allb_at sb D target md _ b k cmd bc c htyall hk hcm hbI hcI.
+  cbv zeta in hty. rewrite emt eo in hty.
+  pose proof (born_ctor_typed_n15_x (pst := pst) (gcc := gcc) sb Σ0 kn target md ik keys T
+    (hup := hup) (hpxs := hpxs) (cvx := mvp_copy_cv10 D) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
+    (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
+    (hlic_of := mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D))
+    (lsc := lsc10) (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0)) (hlsc_of := mvp_lsc_le_p _ _)
+    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    (cv := mvp_copy_dv10 Σt.1.(declarations)) (mvp_copy_dv10_sound (pst := pst) (gcc := gcc) (hup := hup) Σt.1 wfΣt Σt.2)
+    ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs hk vc hvc hrs hro
+    (mvp_lead_xb_inv D _ (mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D)) _ _ hlx)
+    (mvp_copy_indices_xb_or D _ ua k cmd hix) hs2k hassum hrec hbk b0 bc j c hb hj hF hlg hn2
+    (fun Ξ1 d Ξ2 v eA hfb => mvp_born_tyck_c_spec Σ0 kn target md cps k cmd _ _ _ _ _ _ _ _ _ hL _ _ hty Ξ1 d Ξ2 v eA hfb)) as hct.
+  split; [exact hct|].
+  exact (born_ctor_idx_n15_l (pst := pst) (gcc := gcc) sb Σ0 kn target md ik keys T
+    (hup := hup) (hpxs := hpxs) (cvx := mvp_copy_cv10 D) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
+    (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
+    (lsc := lsc10)
+    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs vc hvc
+    (mvp_copy_indices_xb_or D _ ua k cmd hix) hassum b0 bc j c hb hj hF hlr hct).
+Qed.
+
+Lemma mvp_born_g_copy_body k cmd b0 bc (hk : In k (mvp_bkeys T)) (hcm : mvp_container D k = Some cmd)
+  (hb : nth_error cmd.(ind_bodies) b0 = Some bc) :
+  nested_body_check Σ kn target mt o (mvp_params md) (#|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0))
+    (mvp_copy_body_bixk_n2 sb D target md ik keys T k.1.1 cmd k (mvp_bcaps T k) bc).
+Proof.
+  have hkc := proj1 (forallb_forall _ _) hkeys k hk. rewrite hcm in hkc.
+  move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] _] hctors].
+  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rewrite hcm).
+  have hico : mvp_ico cmd k := conj hic hnp.
+  have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
+  have [_ _ hrok _ _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
+  destruct (mvp_born_okb_final_entry sb D kn target md Lf b (k, mvp_bcaps T k) cmd hok (mvp_bcaps_in T k hk) hcm)
+    as [ua [hua _]].
+  have hro : mvp_order_gb lsc10 ua D target k.1.1 k cmd.
+  { destruct hua as [->| ->].
+    - move: hrok hord0. cbv zeta. case: mvp_container_capb_atl_n3 => /= h1 h2; [exact h1|exact h2].
+    - move: hrok. cbv zeta. apply mvp_order_gb_shape. by case: mvp_container_capb_atl_n3. }
+  have hcc := mvp_born_g_copy_ctor k cmd b0 bc _ _ hk hcm hb.
+  apply (mvp_born_g_copy_body_check k cmd b0 bc hk hcm hico hcons hb (mvp_copy_pi_prop_of_order_gb _ _ _ _ _ _ _ hro)).
+  - intros c hc i d hd.
+    move: (hctors) => /forallb_forall /(_ bc (nth_error_In _ _ hb)) /forallb_forall /(_ c hc).
+    rewrite /mvp_born_ctor_chkb2. cbv zeta. move=> /andP [_ hfl].
+    have h := alli_nth_spec _ _ _ _ _ hfl hd. rewrite Nat.add_0_l in h. exact h.
+  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rewrite nth_error_map in hj.
+    destruct (nth_error bc.(ind_ctors) j) as [c|] eqn:hc; [|discriminate]. injection hj as <-.
+    exact (fst (hcc j c hc)).
+  - apply forall_nth_error_All. intros j c' hj. cbn in hj. rewrite nth_error_map in hj.
+    destruct (nth_error bc.(ind_ctors) j) as [c|] eqn:hc; [|discriminate]. injection hj as <-.
+    exact (snd (hcc j c hc)).
+Qed.
+
+(** Every copy of the block passes [nested_body_check] (over the block of
+    the old originals). *)
+Theorem mvp_born_g_copies_bodies : Alli (nested_body_check Σ kn target mt o (mvp_params md)) o cps.
+Proof.
+  have hnd := mvp_bixk_g_nodup.
+  apply forall_nth_error_Alli. intros r view hr.
+  destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
+  subst view.
+  have -> : o + r = #|md.(ind_bodies)| + (mvp_base_in D (mvp_bkeys T) k + b0).
+  { rewrite -er  mvp_originals_length. lia. }
+  exact (mvp_born_g_copy_body k cmd b0 bc hin hc hb).
+Qed.
+End CopiesU.
+
+End CopiesG.
+Local Abbreviation mvp_bixk_g_nodup := (NestedMvpBornCopiesG.mvp_bixk_g_nodup) (only parsing).
+Local Abbreviation mvp_bixk_g_key_consistent := (NestedMvpBornCopiesG.mvp_bixk_g_key_consistent) (only parsing).
+Local Abbreviation mvp_born_g_copies_valid := (NestedMvpBornCopiesG.mvp_born_g_copies_valid) (only parsing).
+Local Abbreviation mvp_born_g_copy_body_check := (NestedMvpBornCopiesG.mvp_born_g_copy_body_check) (only parsing).
