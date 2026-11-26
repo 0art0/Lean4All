@@ -1,0 +1,20 @@
+Run 128 probes (Rocq vm_compute, prop_checker_flags), see design/R128-extra-false.md.
+Compile from setmodel/ (opam switch rocq-dev, OCAMLPATH with ../template), with
+  rocq c $(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q tests-long "" -Q <dir> "" X.v
+Cert417.v (not archived, 116 KB, regenerable) = first 23 lines of F1c.v, then
+  Definition NEW4 : list (sort*sort) := [ ... ] built by sed from design/upb-recorder/r124/cert/cert417.txt
+  (each line "mk [...] | mk [...]" -> "(mk [...], mk [...]);"), and
+  Definition uo4 s s' := (s == s') || existsb (fun p => (p.1 == s) && (p.2 == s')) NEW4.
+All probes except F1.v use orcu uo4 (cert417); F1.v used orcu uo (cert397).
+
+F1.v   / f1.out   late fields failing mvp_late_fieldb_d: body 0, ctors 11 12, fields 7 10 (167 s, 2.0 GB)
+F1c.v  / f1c.out  same with [late_fieldb_d; lsc_p cvy10; lsc0; infer_cvp; infer_cv] (cert397)
+F1e.v  / f1e.out  F1c with cert417: field 10 passes lsc_p cvy10, field 7 fails everything (164 s, 2.06 GB)
+F1f.v  / f1f.out  failure trace of field 7 (cert417): argument conversion of nth_error (~150 s)
+Mfx.v             body of mfixpoint (fun S T => list (def S T)) (106 s)
+F23e.v / f23e.head.out  F2 (copy_late_fieldsb) and F3 (fix_leqb) failures per key (18.5 min, 2.26 GB)
+F3h.v  / f3h.out  F3 detail: levels of src and s, tUp spines of t and r
+F3v.v  / f3v.out  mvp_fix_leqb2 on every field of every key: Some [] = holds everywhere (1103 s, 2.25 GB)
+B2.v   / b2.out   the 12 conjuncts of mvp_born_final_extrab2_at + mvp_born_keys_icontb (2105 s, 2.9 GB):
+                  [T;T;T;F(orig_orderb);T;T;T;T;T;T;T(keys_chkb2);T(tyck_allb); F(icontb)]
+cond.py           condenser of verbose universe output

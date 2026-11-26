@@ -335,3 +335,15 @@ Details in the run 127 block of `NESTED_MODEL_HANDOFF.md`.
 | L2e originals | done: `mvp_original_ncc_typed_bx/_indices_bx` (`NestedMvpBornOrigBx.v`), caps equated on old keys by the check `mvp_born_oldkeyb` [V] | - | - |
 | T4 | done modulo bundle: `mvp_born_final_bodies_of`, `nested_target_step_born_final_u`, `mvp_kkb_step_final_u`, `mvp_kkb_env_model_final_u`, `mvp_kkb_cert_bodies_u` [V] | bundle `mvp_born_final_extrab` FALSE on `typing` [vm]: `mvp_orig_orderb` (late part), `mvp_copy_orderb` 3 keys, `mvp_icontainer` 2 keys, `mvp_fix_leqb` 20 ctors; weaken these premises | 100–300 each |
 | remaining | (A′) non-uniform parameters (`mvp_icontainer`), L6, wiring | - | (A′) 1–2 runs |
+
+### 3.5 Update after run 128 (2026-11-26)
+
+Details in the run 128 block of `NESTED_MODEL_HANDOFF.md` and in `design/R128-extra-false.md`.
+
+| sub-link | state after run 128 | what is left | size |
+|---|---|---|---|
+| F2 `mvp_copy_orderb` | (a), done: only its pi conjunct was used; replaced by `mvp_copy_pi_prop`, derived from the `mvp_order_gb` already given by the acceptance; `mvp_born_key_chkb2` drops the check [V] | - | - |
+| F3 `mvp_fix_leqb` | (a), done: `mvp_fix_leqb2` also accepts a `tUp` spine chain (`mvp_up_chainb2`); true on every field of `typing` [vm, cert417] | - | - |
+| F4 `mvp_icontainer` | split off: `mvp_born_keys_icontb` / `mvp_born_final_icontb`, a separate premise of the `_u2` theorems; false on keys 49, 50 [vm] | (A′) | 1–2 runs |
+| F1 `mvp_orig_orderb` | **(b), stopped**: late fields 7 and 10 of `type_Fix`/`type_CoFix`; field 10 passes the `lsc10` oracle, field 7 (`nth_error mfix n = Some decl`) needs a conversion `mfixpoint (tUp S) T` vs `list (tUp (def S T))` that no checker has [vm] | late check over `lsc10` plus a δ/`tUp`-through-`def` conversion with its soundness proof | 300–600 |
+| bundle | `mvp_born_final_extrab2` + `mvp_born_final_icontb`; `nested_target_step_born_final_u2`, `mvp_kkb_*_u2` [V]; on `typing` all conjuncts true except `mvp_orig_orderb` (F1) and icontb (F4) [vm, cert417] | F1, F4 | - |

@@ -1,0 +1,326 @@
+     = Some
+         [(0, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true)])]);
+          (2, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true)])]);
+          (4, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               true)]);
+            (1, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               true)])]);
+          (7, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true)])]);
+          (19, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (33, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (43, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.1246", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.1246", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (47, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.478", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.478", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.505", 0)],
+               true);
+              ([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.513", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (48, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)]);
+            (1, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.83", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICFixObligation.77", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (58, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0)],
+             [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (59, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0)],
+             [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (60, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0)],
+             [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.911", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (61, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0)],
+             [],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.920", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (70, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [true; true; false; true; true; true],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.441", 0)],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1257", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.441", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1257", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.441", 0)], true)]);
+            (1, 2, [true; true; false; true; true; true],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Utils.All_Forall.441", 0)],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1257", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.441", 0)], true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)],
+             [([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1257", 0)],
+               [(Level.level "MetaRocq.Utils.All_Forall.441", 0)], true)])]);
+          (72, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (73, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (74, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (75, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (76, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])]);
+          (77, (MPfile ["Datatypes"; "Init"; "Corelib"], "prod"), 0, 0, [],
+           [(0, 2, [false; false; true; false; false; false],
+             [(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+             [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)], [],
+             [([(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.517", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               [(Level.level "MetaRocq.Common.EnvironmentTyping.530", 0)],
+               true);
+              ([(Level.level "MetaRocq.PCUIC.PCUICTyping.118", 0)],
+               [(Level.level "MetaRocq.PCUIC.PCUICCumulativitySpec.1473", 0)],
+               true)])])]
+     : option
+         (list
+            (((((nat × kername) × nat) × nat) × list (nat × list bool))
+             × list
+                 ((((((nat × nat) × list bool) × list (Level.t × nat))
+                    × list (Level.t × nat))
+                   × list
+                       ((list (Level.t × nat) × list (Level.t × nat)) × bool))
+                  × list
+                      ((list (Level.t × nat) × list (Level.t × nat)) × bool))))
+Finished transaction in 1102.337 secs (1100.695u,1.484s) (successful)
+Error: The section D needs to be closed.
+
+Command exited with non-zero status 1
+	Command being timed: "timeout 3500 rocq c -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common -R ../pcuic/theories MetaRocq.PCUIC -R ../safechecker/theories/almost-untyped-template-checker MetaRocq.UntypedSafeChecker -R ../safechecker/theories/pcuic-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/template-cumulativity-checker MetaRocq.SafeChecker -R ../safechecker/theories/template-typechecker MetaRocq.SafeChecker -R ../safechecker/theories/nested-checker MetaRocq.SafeChecker -R ../safechecker/theories/environment-checker MetaRocq.SafeChecker -R ../safechecker/theories/pipeline MetaRocq.SafeChecker -R ../template/theories MetaRocq.Template -R ../template/translation MetaRocq.TemplatePCUIC -R theories MetaRocq.SetModel -Q tests-long  -Q /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r128/p  /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r128/p/F3h.v -o /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r128/p/F3h.vo"
+	User time (seconds): 1104.22
+	System time (seconds): 2.42
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 18:26.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2259220
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 580097
+	Voluntary context switches: 3
+	Involuntary context switches: 7127
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 96
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1
