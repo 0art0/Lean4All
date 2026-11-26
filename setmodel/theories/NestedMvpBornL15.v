@@ -130,7 +130,7 @@ Definition born_ctor_idx_any_lv15 kn target md ik keys T hud fkn ftg onI hblk hp
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
     Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 
 Definition born_ctor_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 wfΣt mtb hmtb ue hue :=
@@ -144,7 +144,7 @@ Definition born_ctor_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa 
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
     Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 
 Definition born_ctor_any_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk hpa hidx hcps0 wfΣt mtb hmtb ue hue :=
@@ -158,6 +158,6 @@ Definition born_ctor_any_typed_lv15 kn target md ik keys T hud fkn ftg onI hblk 
     (hlsc_of := mvp_lsc_le_p _ _)
     (xo := mvp_xoko_x Σ0.(declarations) ue)
     Σ0 kn target md ik keys T wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0
-    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue)
+    (mvp_xoko_x_sound Σ0 kn target md _ wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue)
     wfΣt mtb hmtb ue hue.
 End Consumers15.

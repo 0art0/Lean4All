@@ -94,7 +94,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb Σ0.(declarations) kn target md).
+  (hidx : mvp_indexed_asmb orc hxf md).
 Context (hcps0 : md.(ind_bodies) = [] -> cps = []).
 Context (mt0 : mutual_inductive_body) (hmt0r : mvp_mt0_r mt mt0).
 Let mdS := mvp_src_block kn target md mt0.

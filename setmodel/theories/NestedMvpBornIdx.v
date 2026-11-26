@@ -111,7 +111,7 @@ Local Notation born_gb_view k cmd c :=
 
 Lemma born_params_wf : wf_local Σt (nested_binders_context (mvp_params md)).
 Proof.
-  rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0).
+  rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
 Qed.
 
 (** The generic-field form. *)
@@ -172,7 +172,7 @@ Proof.
           hbl. exact h2.
     - have -> : Nat.min gs gb = gs by lia.
       exact (snd (copy_slead_instb Σ0 target md ue k cmd (kcT k) (mvp_compile D kn target md) hlead hbk hs2k bc c hbI hcI)). }
-  exact (copy_ncc_indices_gen Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue
+  exact (copy_ncc_indices_gen Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
     (mvp_view_ccK_target Σ0 kn target md (mvp_bkeys T))
     wfΣt hcix hassum b0 bc j c hb hj (Nat.min gs gb) fb (Nat.le_min_l _ _) hfbn hlr hnct).

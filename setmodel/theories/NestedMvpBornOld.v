@@ -159,9 +159,9 @@ Proof.
   refine (nct_conv Σt wfΣt _ _ _ _ _ _ _ hg _ _ _ _ _).
   - cbn [snd mvp_copy_constructor_b]. apply ncv_rel_prepend, ncv_rel_mvp_fields. intros q t.
     exact (mvp_copy_field_b_old_conv wfΣt k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)) q t hold hbase).
-  - rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0).
+  - rewrite (mvp_params_context md hpa). exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
   - apply PCUICContextConversionTyp.conv_ctx_refl. rewrite (mvp_params_context md hpa).
-    exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0).
+    exact (mvp_params_wf_target Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0).
 Qed.
 
 (** Every key of the table, old or new. *)

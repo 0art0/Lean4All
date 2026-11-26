@@ -67,7 +67,7 @@ Proof.
     (eq_sym (mvp_bshare_ix_arities sb D kn target md))).
   exact (mvp_born_g_copies_bodies (pst := pst) (gcc := gcc) Σ0 kn target md sb Lf mvp_bshare_ix_old
     eq_refl eq_refl (mvp_bshare_ix_origs_length sb D kn target md) hcs0 (hup := hup) wfp acc hud fkn ftg onI
-    hblk hpa hidx hue hok hc0 hic hk2 hty).
+    hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hue hok hc0 hic hk2 hty).
 Qed.
 
 End CopiesIx.

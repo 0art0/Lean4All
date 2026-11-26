@@ -164,7 +164,7 @@ Proof.
   rewrite /mvp_copy_constructor_bixk_n2 /=.
   rewrite hF.
   rewrite mvp_cap_sort_u_t.
-  exact (copy_ncc_typed_genlx_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue
+  exact (copy_ncc_typed_genlx_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (cso:=cso)
     (mvp_base_in D (mvp_bkeys T) k) vc
     hvc
@@ -335,7 +335,7 @@ Theorem born_ctor_idx_n2_g (wfΣt : wf Σt.1)
        (nested_binders_context (kcT k ++ mvp_copy_indices k bc)))).
 Proof.
   move: hnct. rewrite /mvp_copy_constructor_bixk_n2 /= !hF mvp_cap_sort_u_t => hnct.
-  exact (copy_ncc_indices_gen_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue
+  exact (copy_ncc_indices_gen_f Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs (cso:=cso)
     (mvp_base_in D (mvp_bkeys T) k) vc hvc
     (fxt:=fxt) (fxs:=fxs) (csf:=mvp_copy_sorts_sh_n2 sb D target k.1.1 cmd k (kcT k))

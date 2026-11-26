@@ -2,7 +2,7 @@
     Twin of [mvp_born_ix_copies_bodies] (NestedMvpBornCopiesIx.v) whose
     indexed premise is [mvp_indexed_capb3] (NestedMvpIndexed3.v), true on
     convSpec0 under A', instead of [mvp_indexed_capb] (false there).  It
-    goes through the generated twins NestedMvp*I3.v of the copy tower.
+    goes through the copy tower (indexed hypothesis weakened in place, run 136).
     Additive. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
@@ -21,7 +21,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
   NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
 From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx
-  NestedMvpIndexed3 NestedMvpBornCopiesGI3.
+  NestedMvpIndexed3 NestedMvpBornCopiesG.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -59,9 +59,9 @@ Proof.
   rewrite (mvp_bshare_ix_origs_length sb D kn target md).
   apply (ar_body_checks (mvp_bix_mt_old sb D kn target md) bx.(bsh_mt)
     (eq_sym (mvp_bshare_ix_arities sb D kn target md))).
-  exact (NestedMvpBornCopiesGI3.mvp_born_g_copies_bodies (pst := pst) (gcc := gcc) Σ0 kn target md sb Lf (mvp_bshare_ix_old Σ0 kn target md sb)
+  exact (NestedMvpBornCopiesG.mvp_born_g_copies_bodies (pst := pst) (gcc := gcc) Σ0 kn target md sb Lf (mvp_bshare_ix_old Σ0 kn target md sb)
     eq_refl eq_refl (mvp_bshare_ix_origs_length sb D kn target md) hcs0 (hup := hup) wfp acc hud fkn ftg onI
-    hblk hpa hidx hue hok hc0 hic hk2 hty).
+    hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hue hok hc0 hic hk2 hty).
 Qed.
 
 End CopiesIx3.

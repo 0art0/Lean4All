@@ -416,6 +416,14 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
 
+### 3.13 Update after run 136 (2026-11-26)
+
+| Item | Status |
+|---|---|
+| G2 originals (field-24 arm) | done [V]: `mvp_born_ix_final_bodies_g`, `nested_target_step_born_final_np_ix`; premises vm-true |
+| In-place weakening | CtorTyping Env + copy tower at `mvp_indexed_asmb`; I3 twins deleted; I4/I5 remain (oracle cv3), 300–600 lines |
+| A6 | key graph acyclic under the born route [vm]; fold parked (elaboration of the bodies application) |
+
 ### 3.12 Update after run 135 (2026-11-26)
 
 | Link | Status | Ref | Remaining (lines) |

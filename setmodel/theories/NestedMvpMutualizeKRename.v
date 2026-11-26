@@ -60,26 +60,26 @@ Lemma mvp_k_copies_nil : md'.(ind_bodies) = [] -> mvp_copies d' kn tg md' = [].
 Proof. intros hb. by rw /mvp_copies /mvp_keys /mvp_inner_keys hb. Qed.
 
 Lemma mvp_k_repl_arities : rename_mib_agree sw (arities_decl md') (arities_decl mt).
-Proof. exact (mvp_rename_arities Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa hidx). Qed.
+Proof. exact (mvp_rename_arities Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)). Qed.
 
 Let Σs := arities_env (Σ0, md'.(ind_universes)) kn md'.
 Let Σt := arities_env (Σ0, md'.(ind_universes)) tg mt.
 
 Lemma mvp_k_repl_agree : rename_agree sw Σs.1 Σt.1.
-Proof. exact (mvp_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa hidx). Qed.
+Proof. exact (mvp_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)). Qed.
 
 Lemma mvp_k_repl_prefix : forall k m m', lookup_env Σs.1 k = Some (InductiveDecl m) ->
   lookup_env Σt.1 (sw k) = Some (InductiveDecl m') -> uniform_prefix (sw k) m' = uniform_prefix k m.
-Proof. exact (mvp_prefix_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa hidx). Qed.
+Proof. exact (mvp_prefix_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)). Qed.
 
 Lemma mvp_k_repl_rec : rename_rec_agree sw Σs.1 Σt.1.
-Proof. exact (mvp_rec_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa hidx mvp_k_copies_nil). Qed.
+Proof. exact (mvp_rec_agree Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) mvp_k_copies_nil). Qed.
 
 Lemma mvp_k_repl_fresh : NoDup (map fst Σt.1.(declarations)).
 Proof. exact (mvp_fresh_target Σ0 kn tg md' _ wfΣ0 ftg). Qed.
 
 Lemma mvp_k_repl_typing_swap Γ t T : Σs ;;; Γ |- t : T ->
   Σt ;;; nested_map_context sw Γ |- nested_map_names sw t : nested_map_names sw T.
-Proof. exact (mvp_typing_swap Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa hidx mvp_k_copies_nil Γ t T). Qed.
+Proof. exact (mvp_typing_swap Σ0 kn tg md' _ wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) mvp_k_copies_nil Γ t T). Qed.
 
 End KRename.

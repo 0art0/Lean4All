@@ -246,7 +246,7 @@ Proof.
     { exact (mvp_infer_cv_sound (lookup_global (mvp_src_decls D kn md)) mvp_poly_inst Σs wfs (fun _ => eq_refl)
         (mvp_poly_inst_sound Σs) (hup := hup) _ hcvss a' _ _ ha hws hwa). }
     exact (mvp_cmp_cv_sound Σs _ hcvss _ s a' T0 T hc hws ta hTs). }
-  have h5 := mvp_typing_swap Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0 _ _ _ hA0.
+  have h5 := mvp_typing_swap Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 _ _ _ hA0.
   rw hfT (mvp_params_app Σ0 kn target md wfΣ0 fkn ftg onI)
     (@copy_caps_fixed orc hxf cf gc pc Σ0 kn target md hup wfΣ0 fkn ftg ue hue k' cmd' kc mt0 copy_n5_twin_args) in h5.
   rw /a' mvp_swap_invol in h5. exact (h5 gcc).
@@ -259,7 +259,7 @@ Proof.
   intros hp. rw /mvp_arg_capb_n5.
   destruct (mvp_arg_capb_n4 ue D target md mt0 kc ui a p) eqn:h => /= h'.
   - have hargs4 : mvp_args_capb_n4 ue D target md mt0 kc k' cmd' = true := copy_n5_twin_args4.
-    exact (copy_arg_tgt_n4_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k' cmd'
+    exact (copy_arg_tgt_n4_g Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue k' cmd'
       kc mt0 hmt0 hargs4 wfΣt a p hp h).
   - exact (copy_arg_tgt_sopen wfΣt a p h').
 Qed.

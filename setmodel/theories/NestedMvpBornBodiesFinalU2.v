@@ -210,7 +210,7 @@ Proof.
     (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (hlic_of := mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D))
     (lsc := lsc10) (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0)) (hlsc_of := mvp_lsc_le_p _ _)
-    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 wfΣt
     (cv := mvp_copy_dv10 Σt.1.(declarations)) (mvp_copy_dv10_sound (pst := pst) (gcc := gcc) (hup := hup) Σt.1 wfΣt Σt.2)
     ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs hk vc hvc hrs hro
     (mvp_lead_xb_inv D _ (mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D)) _ _ hlx)
@@ -221,7 +221,7 @@ Proof.
     (hup := hup) (hpxs := hpxs) (cvx := mvp_copy_cv10 D) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (lsc := lsc10)
-    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 wfΣt
     ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs vc hvc
     (mvp_copy_indices_xb_or D _ ua k cmd hix) hassum b0 bc j c hb hj hF hlr hct).
 Qed.

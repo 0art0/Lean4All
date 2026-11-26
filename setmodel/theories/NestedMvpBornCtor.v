@@ -220,7 +220,7 @@ Proof.
   { intros q t. rewrite /fb /mvp_born_fb. destruct mvp_born_at as [[[[? ?] ?] ?]|]; split; intros h; try discriminate; reflexivity. }
   set (gs := mvp_slead target mvp_ssw k 0 A) in *.
   set (gb := mvp_born_first D target md T k.1.1 cmd k (kcT k) A 0 A) in *.
-  refine (copy_ncc_typed_genlx Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue
+  refine (copy_ncc_typed_genlx Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue
     k cmd hico hcm hcons (kcT k) mt (fun i b h => existT _ b (h, (eq_refl, eq_refl))) hargs
     mtb hmtb (mvp_base_in D (mvp_bkeys T) k) (mvp_view_ccK D md (mvp_bkeys T))
     (mvp_view_ccK_target Σ0 kn target md (mvp_bkeys T))
@@ -277,7 +277,7 @@ Qed.
     runs 121 and before. *)
 Definition born_ctor_typed_gb_mtl (wfΣt : wf Σt.1) mtb hmtb ue (hue : mvp_ue_ok ue (global_ext_levels Σ)) :=
   born_ctor_typed_gb_mtlx (xo := mvp_xoko D ue)
-    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue) wfΣt mtb hmtb ue hue.
+    (mvp_xoko_sound Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 ue hue) wfΣt mtb hmtb ue hue.
 
 
 Theorem born_ctor_typed_gb_mt (wfΣt : wf Σt.1)

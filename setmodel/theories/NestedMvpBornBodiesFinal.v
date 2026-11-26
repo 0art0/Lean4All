@@ -203,7 +203,7 @@ Proof.
   destruct (lt_dec r o) as [lt|ge].
   - rewrite nth_error_app_lt // in hr. rewrite /mvp_originals nth_error_map in hr.
     destruct (nth_error md.(ind_bodies) r) as [bo|] eqn:hb; [|discriminate]. injection hr as <-.
-    exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa hidx r bo hb).
+    exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) r bo hb).
   - rewrite nth_error_app_ge in hr; [lia|].
     destruct (mvp_copies_T_bixk_n2_in_inv sb D kn target md ik keys T _ _ hnd hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
     subst view.
@@ -267,7 +267,7 @@ Proof.
     destruct (Sort.is_propositional _); [discriminate|reflexivity]. }
   have ob := mvp_source_body Σ0 kn md onI i bo hb.
   have har : nested_arity_check Σ target mt o (mvp_params md) i (mvp_original_body D kn target md bo)
-    := mvp_original_arity_check (ft := ft) (mvp_pst := pst) (gcc := gcc) Σ0 kn target md wfp acc fkn onI hpa hidx i bo hb.
+    := mvp_original_arity_check (ft := ft) (mvp_pst := pst) (gcc := gcc) Σ0 kn target md wfp acc fkn onI hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) i bo hb.
   apply (nested_mvp_body_check_of Σ kn target univs (mvp_params md) _ _ i _ hr).
   - exact (fst har).
   - exact (All_nth_error _ _ _ _ _ (mvp_born_final_originals_valid sb D kn target md Lf hok) hor).
@@ -291,7 +291,7 @@ Proof.
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error bo.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     have hpl : #|mvp_params md| = #|md.(ind_params)| by rewrite /mvp_params List.length_rev length_map.
-    rewrite (mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI hidx i bo hb) (mvp_params_context md hpa) hpl.
+    rewrite (mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb_asmb _ _ _ _ hidx) i bo hb) (mvp_params_context md hpa) hpl.
     exact (mvp_original_ncc_indices_bx (pst := pst) (gcc := gcc) sb Σ0 kn target md ik keys T
       (hup := hup) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx hcps0
       wfΣt hord hsorts hccl mvp_born_final_hkx hcaps hdeps i bo j c' hb hc).
@@ -375,7 +375,7 @@ Proof.
     (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (hlic_of := mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D))
     (lsc := lsc10) (hlsc := mvp_lsc_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0)) (hlsc_of := mvp_lsc_le_p _ _)
-    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 wfΣt
     (cv := mvp_copy_dv10 Σt.1.(declarations)) (mvp_copy_dv10_sound (pst := pst) (gcc := gcc) (hup := hup) Σt.1 wfΣt Σt.2)
     ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs hk vc hvc hrs hro
     (mvp_lead_xb_inv D _ (mvp_lic_le_p _ _ (mvp_cvy_le_cvy10 D)) _ _ hlx)
@@ -386,7 +386,7 @@ Proof.
     (hup := hup) (hpxs := hpxs) (cvx := mvp_copy_cv10 D) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0)
     (lic := lic10) (hlic := mvp_lic_sound_p Σ0 wfΣ0 _ (mvp_cvx_sound_cvy10 Σ0 wfΣ0))
     (lsc := lsc10)
-    wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 wfΣt
+    wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0 wfΣt
     ua hueA k cmd hico hcm hcons ua (or_intror eq_refl) hargs vc hvc
     (mvp_copy_indices_xb_or D _ ua k cmd hix) hassum b0 bc j c hb hj hF hlr hct).
 Qed.

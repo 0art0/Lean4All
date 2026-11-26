@@ -81,26 +81,26 @@ Let copy_nct_wf := @copy_nct_wf hxf cf gc Σ0 kn target md cps.
 Let mvp_body_sort_wf := @mvp_body_sort_wf cf gc pc pst gcc Σ0 kn md wfΣ0 onI.
 Let mvp_cindices_rename := @mvp_cindices_rename hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI.
 Let mvp_concl_typed := @mvp_concl_typed hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa hidx hcps0.
+Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
 Let mvp_indices_closed := @mvp_indices_closed cf gc pc Σ0 kn md wfΣ0 onI.
 Let mvp_indices_fixed := @mvp_indices_fixed cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
 Let mvp_indices_inst := @mvp_indices_inst hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI.
 Let mvp_key_consistent := @mvp_key_consistent hxf cf gc pc Σ0 kn target md wfΣ0 onI hsrc.
 Let mvp_lead_wf_src := @mvp_lead_wf_src hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
 Let mvp_mt_original_body := @mvp_mt_original_body hxf Σ0 kn target md cps.
-Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI hidx.
+Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb_asmb _ _ _ _ hidx).
 Let mvp_original_fields_length := @mvp_original_fields_length hxf Σ0 kn target md cps.
 Let mvp_original_fields_prefix := @mvp_original_fields_prefix hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_original_fields_swap := @mvp_original_fields_swap hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_params_app := @mvp_params_app cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
-Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
 Let mvp_source_body := @mvp_source_body cf gc pc Σ0 kn md onI.
 Let mvp_type_iind := @mvp_type_iind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
 Let mvp_type_ind := @mvp_type_ind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
-Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
 Let mvp_wf_source := @mvp_wf_source cf gc pc Σ0 kn md wfΣ0 hud fkn onI.
-Let orig_res_inst := @orig_res_inst orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
+Let orig_res_inst := @orig_res_inst orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
 
 Local Notation mvp_fix_inv := (@NestedMvpCtorTyping.mvp_fix_inv hxf Σ0 kn target md).
 Local Notation mvp_fix_inv_cons := (@NestedMvpCtorTyping.mvp_fix_inv_cons hxf Σ0 kn target md).
@@ -341,7 +341,7 @@ Proof.
     have hnp1 : Sort.is_propositional bc.(ind_sort)@[k.1.2] = false.
     { move: hnp => /forallb_forall /(_ bc hbcI). by case: Sort.is_propositional. }
     have hws : wf_sort Σ bc.(ind_sort)@[k.1.2] by rewrite hs; exact (mvp_wf_sort_source _ _ _ hty).
-    have ht := orig_occ_typed_g_t_ag (pst:=pst) (gcc:=gcc) (hup:=hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa hidx hcps0
+    have ht := orig_occ_typed_g_t_ag (pst:=pst) (gcc:=gcc) (hup:=hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0
       ue hue k cmd hcm hcons (mvp_bcaps T k) mt hcapsA (cso:=mvp_cap_sort_okb_u) (cvx:=cvx) (hcvx:=hcvx)
       (mvp_base_in D (mvp_bkeys T) k)
       (fun b0 bc0 h => mvp_block_T_bixk_n2_body sb D kn target md ik keys univs T k cmd b0 bc0 hkb hcm h)

@@ -158,7 +158,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb Σ0.(declarations) kn target md).
+  (hidx : mvp_indexed_asmb orc hxf md).
 Context (hcps0 : md.(ind_bodies) = [] -> cps = [])
   (hcpsa : forall i v, nth_error (mvp_copies Σ0.(declarations) kn target md) i = Some v ->
      ∑ v', (nth_error cps i = Some v') × (mvp_varity v' = mvp_varity v)).
@@ -233,7 +233,7 @@ Proof.
       T [] _ hinf localenv_nil hwT). }
   have hTΓ : Σ ;;; md.(ind_params) ,,, Γc |- T : tSort s := @copy_closed_0 cf gc pc gcc Σ0 md wfΣ0 _ T (tSort s) hT0 cT eq_refl hw.
   have [hfT _] := typing_fixed Σ _ _ _ sw wfΣ0 hT0 (mvp_swap_fixes Σ0 kn target fkn ftg).
-  have wfs : wf ΣS.1 := @mvp_src_wf orc hxf cf gc pc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hpa hidx mt0 hmt0r wfΣt.
+  have wfs : wf ΣS.1 := @mvp_src_wf orc hxf cf gc pc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hpa mt0 hmt0r wfΣt.
   pose proof (PCUICWeakeningEnvTyp.weaken_wf_local Σ ΣS.1 _ wfΣ0 (nested_arities_extends Σ kn mdS) wfs hw) as hws.
   change (wf_local ΣS (mvp_hole_pctx md kc)) in hws.
   pose proof (weakening_env_typing Σ _ _ _ hTΓ ΣS.1 wfs (nested_arities_extends Σ kn mdS)) as hTs.

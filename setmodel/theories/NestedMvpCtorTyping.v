@@ -937,6 +937,20 @@ Proof.
   rewrite (mvp_late_lt_allb lsc _ _ _ _ _ _ _ _ _ _ e1). exact id.
 Qed.
 
+(** Run 136 (in-place weakening): the part of the indexed check read by
+    the environment section below, the index telescopes are assumptions.
+    Implied by [mvp_indexed_capb] ([mvp_indexed_capb_asmb]) and by its late
+    twin [mvp_indexed_capb3] (NestedMvpIndexed3.v). *)
+Definition mvp_indexed_asmb (orc' : mvp_orc) (hxf' : mvp_hxf) (md : mutual_inductive_body) : bool :=
+  forallb (fun b => forallb is_assumption b.(ind_indices)) md.(ind_bodies).
+
+Lemma mvp_indexed_asmb_spec o x md : mvp_indexed_asmb o x md -> forall b, In b md.(ind_bodies) ->
+  forallb is_assumption b.(ind_indices).
+Proof. move=> /forallb_forall h b hb. exact (h b hb). Qed.
+
+Lemma mvp_indexed_capb_asmb Σ kn target md : mvp_indexed_capb Σ kn target md -> mvp_indexed_asmb orc hxf md.
+Proof. intros h. apply/forallb_forall => b hb. exact (mvp_indexed_capb_assumptions _ _ _ _ h b hb). Qed.
+
 Section Env.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
@@ -962,7 +976,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb Σ0.(declarations) kn target md).
+  (hidx : mvp_indexed_asmb orc hxf md).
 (* Run 60: the copy list keeps the arity of every old copy (it may change
    their constructors and append copies). *)
 Context (hcps0 : md.(ind_bodies) = [] -> cps = [])
@@ -1106,7 +1120,7 @@ Proof. exact (mvp_indices_fixed_by sw i b mvp_swap_fixes). Qed.
 Lemma mvp_original_body_indices i b : nth_error md.(ind_bodies) i = Some b ->
   nested_body_indices (mvp_original_body Σ0.(declarations) kn target md b) = b.(ind_indices).
 Proof.
-  intros hb. have ha := mvp_indexed_capb_assumptions _ _ _ _ hidx b (nth_error_In _ _ hb).
+  intros hb. have ha := mvp_indexed_asmb_spec _ _ _ hidx b (nth_error_In _ _ hb).
   rewrite -(mvp_indices_fixed_by _ _ _ mvp_rename_fixes hb).
   rewrite /nested_body_indices /= /mvp_original_indices /nested_binders_context map_rev List.rev_involutive map_map.
   move: ha. clear. induction (ind_indices b) as [|[na [bd|] T s] Δ IH]; cbn; [reflexivity|discriminate|].
@@ -2941,7 +2955,7 @@ Proof.
     { intros t ht. move: (proj1 (forallb_forall _ _) hix t ht) => /andP [_ h]. exact h. }
     have hass : forall d, In d (List.rev b.(ind_indices)) -> d.(decl_body) = None.
     { intros d hd. apply in_rev in hd.
-      have := proj1 (forallb_forall _ _) (mvp_indexed_capb_assumptions _ _ _ _ hidx b (nth_error_In _ _ hb)) d hd.
+      have := proj1 (forallb_forall _ _) (mvp_indexed_asmb_spec _ _ _ hidx b (nth_error_In _ _ hb)) d hd.
       rewrite /is_assumption. now destruct (decl_body d). }
     have huΔ : forallb (fun d => wf_universes Σ d.(decl_type)) (List.rev b.(ind_indices)).
     { rewrite forallb_rev. have h := wf_local_decl_universes Σ wfΣ0 _ (mvp_indices_wf _ _ hb).
@@ -7272,7 +7286,7 @@ Lemma orig_res_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) g n idx i b :
 Proof.
   intros hb <- <- hlow hck hwl hu hw.
   have hass : forall d, In d b.(ind_indices) -> d.(decl_body) = None.
-  { intros d hd. have := proj1 (forallb_forall _ _) (mvp_indexed_capb_assumptions _ _ _ _ hidx b (nth_error_In _ _ hb)) d hd.
+  { intros d hd. have := proj1 (forallb_forall _ _) (mvp_indexed_asmb_spec _ _ _ hidx b (nth_error_In _ _ hb)) d hd.
     rewrite /is_assumption. now destruct (decl_body d). }
   have ha : forall d, In d (List.rev (lift_context #|Γ0| 0 b.(ind_indices))) -> d.(decl_body) = None.
   { intros d hd. apply in_rev in hd. rewrite lift_context_alt in hd. apply In_nth_error in hd as [m hm].
@@ -7341,7 +7355,7 @@ Qed.
     from the born capture check.  [mvp_original_ncc_typed_g] is restated
     below with its old statement. *)
 
-Theorem mvp_original_ncc_typed_gb {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+Theorem mvp_original_ncc_typed_gb {wd : bool} (wfΣt : wf Σt.1) (hidxr : mvp_indexed_capb D kn target md) (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hccl : mvp_caps_closedb D kn target md = true)
   (hkx : forall k cmd, In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
      {ue : option LevelSet.t & {mt0 : mutual_inductive_body & mvp_ue_ok ue (global_ext_levels Σ) /\
@@ -7412,7 +7426,7 @@ Proof.
       (copy_cpb_old k cmd hk hcm) eq_refl wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr
       hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw).
   - intros Ξ hl hw hinv hpre. have hc := mvp_mt_original_body _ _ hb.
-    have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b hbI.
+    have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidxr b hbI.
     destruct (ind_indices b) as [|d0 ids] eqn:hi0.
     + (* index-free body: [type_Ind] on the parameters *)
       have hi : ind_indices b = [] by exact hi0.
@@ -7465,19 +7479,19 @@ Proof.
   - intros p d hp. destruct p; discriminate.
 Qed.
 
-Theorem mvp_original_ncc_typed_g {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+Theorem mvp_original_ncc_typed_g {wd : bool} (wfΣt : wf Σt.1) (hidxr : mvp_indexed_capb D kn target md) (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hcopy : mvp_copy_capb D kn target md) (hcaps : mvp_caps_okb D kn target md) (hdeps : mvp_deps_gokb wd D kn target md)
   i b j c :
   nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) j = Some c ->
   nested_constructor_typed Σt target uabs o i b.(ind_sort) (nested_binders_context (mvp_params md))
     (mvp_original_constructor D kn target md c).2.
 Proof.
-  exact (mvp_original_ncc_typed_gb (wd := wd) wfΣt hord hsorts (proj2 (proj2 (mvp_copy_capb_spec D kn target md hcopy)))
+  exact (mvp_original_ncc_typed_gb (wd := wd) wfΣt hidxr hord hsorts (proj2 (proj2 (mvp_copy_capb_spec D kn target md hcopy)))
     (mvp_copy_capb_kx hcopy) hcaps hdeps i b j c).
 Qed.
 
 (** The indices of an original constructor ([ncc_indices]). *)
-Lemma mvp_original_ncc_indices_gb {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md)
+Lemma mvp_original_ncc_indices_gb {wd : bool} (wfΣt : wf Σt.1) (hidxr : mvp_indexed_capb D kn target md) (hord : mvp_order_capb D kn target md)
   (hsorts : mvp_copy_sorts_okb D kn target md) (hccl : mvp_caps_closedb D kn target md = true)
   (hkx : forall k cmd, In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
      {ue : option LevelSet.t & {mt0 : mutual_inductive_body & mvp_ue_ok ue (global_ext_levels Σ) /\
@@ -7499,7 +7513,7 @@ Proof.
   { cbn [snd mvp_original_constructor]. rewrite mvp_fields_result.
     rewrite skipn_all_app_eq; [by rewrite mvp_params_at_length|]. exact (mvp_cindices_rename _ _ _ _ hb hj). }
   rewrite eres.
-  have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b (nth_error_In _ _ hb).
+  have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidxr b (nth_error_In _ _ hb).
   destruct (ind_indices b) as [|d0 ids] eqn:hi.
   - cbn. cbn in hci. have hl := ctx_inst_length (cf := config.default_checker_flags) hci. cbn in hl.
     destruct (cstr_indices c); [apply ctx_inst_nil|discriminate].
@@ -7509,7 +7523,7 @@ Proof.
       have hri : mvp_res_inst_cvib (mvp_late_cve mvp_ex D kn md) D kn md b c.
       { destruct hor as [h|h]; [discriminate|]. destruct (h c (nth_error_In _ _ hj)) as [h'|h']; [lia|exact h']. }
       have [hlow hck] := andb_prop _ _ hri.
-      have hnct := mvp_original_ncc_typed_gb wfΣt hord hsorts hccl hkx hcaps hdeps i b j c hb hj.
+      have hnct := mvp_original_ncc_typed_gb wfΣt hidxr hord hsorts hccl hkx hcaps hdeps i b j c hb hj.
       have hwF := copy_nct_wf _ _ _ _ hnct ltac:(rewrite mvp_params_context; exact mvp_params_wf_target).
       rewrite mvp_params_context in hwF.
       destruct (mvp_original_fields_prefix _ _ _ _ hb hj ltac:(lia)) as [Ξr [eF hlr]].
@@ -7537,7 +7551,7 @@ Proof.
     intros t T h. exact (mvp_lift_typing_swap _ _ h).
 Qed.
 
-Lemma mvp_original_ncc_indices_g {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md)
+Lemma mvp_original_ncc_indices_g {wd : bool} (wfΣt : wf Σt.1) (hidxr : mvp_indexed_capb D kn target md) (hord : mvp_order_capb D kn target md)
   (hsorts : mvp_copy_sorts_okb D kn target md) (hcopy : mvp_copy_capb D kn target md)
   (hcaps : mvp_caps_okb D kn target md) (hdeps : mvp_deps_gokb wd D kn target md)
   i b j c : nth_error md.(ind_bodies) i = Some b -> nth_error b.(ind_ctors) j = Some c ->
@@ -7547,7 +7561,7 @@ Lemma mvp_original_ncc_indices_g {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_orde
     (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_original_constructor D kn target md c).2| 0
       b.(ind_indices))).
 Proof.
-  exact (mvp_original_ncc_indices_gb (wd := wd) wfΣt hord hsorts (proj2 (proj2 (mvp_copy_capb_spec D kn target md hcopy)))
+  exact (mvp_original_ncc_indices_gb (wd := wd) wfΣt hidxr hord hsorts (proj2 (proj2 (mvp_copy_capb_spec D kn target md hcopy)))
     (mvp_copy_capb_kx hcopy) hcaps hdeps i b j c).
 Qed.
 
@@ -7679,8 +7693,8 @@ Theorem mvp_original_ncc_typed {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_
   nested_constructor_typed Σt target uabs o i b.(ind_sort) (nested_binders_context (mvp_params md))
     (mvp_original_constructor D kn target md c).2.
 Proof.
-  intros h1 h2. exact (mvp_original_ncc_typed_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx
-    mvp_copies_nil0 mvp_copies_arity0 wfΣt hord hsorts hcopy hcaps hdeps i b j c h1 h2).
+  intros h1 h2. exact (mvp_original_ncc_typed_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)
+    mvp_copies_nil0 mvp_copies_arity0 wfΣt hidx hord hsorts hcopy hcaps hdeps i b j c h1 h2).
 Qed.
 
 Lemma mvp_original_ncc_indices {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md)
@@ -7693,8 +7707,8 @@ Lemma mvp_original_ncc_indices {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_order_
     (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_original_constructor D kn target md c).2| 0
       b.(ind_indices))).
 Proof.
-  intros h1 h2. exact (mvp_original_ncc_indices_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx
-    mvp_copies_nil0 mvp_copies_arity0 wfΣt hord hsorts hcopy hcaps hdeps i b j c h1 h2).
+  intros h1 h2. exact (mvp_original_ncc_indices_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)
+    mvp_copies_nil0 mvp_copies_arity0 wfΣt hidx hord hsorts hcopy hcaps hdeps i b j c h1 h2).
 Qed.
 
 Theorem mvp_copy_ncc_typed (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target md) (hcopy : mvp_copy_capb D kn target md)
@@ -7705,7 +7719,7 @@ Theorem mvp_copy_ncc_typed (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn target
     (mvp_key_sort D kn target md k cmd bc.(ind_sort)@[k.1.2])
     (nested_binders_context (mvp_params md)) (mvp_copy_constructor D kn target md k.1.1 cmd k c).2.
 Proof.
-  intros h1 h2 h3 h4. exact (mvp_copy_ncc_typed_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg onI hsrc hblk hpa hidx
+  intros h1 h2 h3 h4. exact (mvp_copy_ncc_typed_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)
     mvp_copies_nil0 mvp_copies_arity0 wfΣt hord hcopy hs2 k cmd b0 bc j c h1 h2 h3 h4).
 Qed.
 
@@ -7720,7 +7734,7 @@ Theorem mvp_copy_ncc_indices (wfΣt : wf Σt.1) (hord : mvp_order_capb D kn targ
      (List.rev (lift_context #|nested_constructor_fields target uabs o (mvp_copy_constructor D kn target md k.1.1 cmd k c).2| 0
        (nested_body_indices (mvp_copy_body D kn target md k.1.1 cmd k bc)))).
 Proof.
-  intros h1 h2 h3 h4. exact (mvp_copy_ncc_indices_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg onI hsrc hblk hpa hidx
+  intros h1 h2 h3 h4. exact (mvp_copy_ncc_indices_g Σ0 kn target md (mvp_copies D kn target md) wfΣ0 hud fkn ftg onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx)
     mvp_copies_nil0 mvp_copies_arity0 wfΣt hord hcopy hs2 k cmd b0 bc j c h1 h2 h3 h4).
 Qed.
 

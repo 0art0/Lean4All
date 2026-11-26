@@ -1,0 +1,35 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r136/vm/Probe136c.v", line 625, characters 0-474:
+Warning: To avoid stack overflow, large numbers in nat are interpreted as
+applications of Init.Nat.of_num_uint. [abstract-large-number,numbers,default]
+     = (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "convSpec0",
+        true)
+     : kername × bool
+Finished transaction in 244.079 secs (243.518u,0.524s) (successful)
+     = Some
+         (77, 79, 115, false, 77,
+          [0; 1; 0; 1; 0; 0; 2; 2; 0; 1; 4; 0; 0; 1; 1; 77; 3; 2; 2; 4; 7;
+           77; 77; 77; 77; 77; 3; 3; 77; 1; 1; 2; 2; 1; 0; 1; 1; 1; 77; 77;
+           77; 2; 2; 0; 0; 2; 2; 0; 3; 6; 2; 5; 0; 0; 77; 77; 77; 0; 0; 0; 0;
+           1; 1; 1; 1; 1; 1; 0; 1; 0; 4; 0; 0; 0; 0; 0; 0])
+     : option (((((nat × nat) × nat) × bool) × nat) × list nat)
+Finished transaction in 800.09 secs (799.428u,0.591s) (successful)
+     = Some
+         (65, 79, 94, true, 8,
+          [0; 1; 0; 1; 0; 0; 2; 2; 0; 1; 4; 0; 0; 1; 1; 8; 3; 2; 2; 4; 7; 3;
+           3; 1; 1; 2; 2; 1; 0; 1; 1; 1; 2; 2; 0; 0; 2; 2; 0; 3; 6; 2; 5; 0;
+           0; 0; 0; 0; 0; 1; 1; 1; 1; 1; 1; 0; 1; 0; 4; 0; 0; 0; 0; 0; 0])
+     : option (((((nat × nat) × nat) × bool) × nat) × list nat)
+Finished transaction in 770.552 secs (769.495u,0.996s) (successful)

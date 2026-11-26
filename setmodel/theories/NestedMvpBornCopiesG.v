@@ -61,7 +61,7 @@ Context (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb D kn target md)
+  (hidx : mvp_indexed_asmb orc hxf md)
   (hue : mvp_ue_ok (Some (Lf T)) (global_ext_levels Σ))
   (hok : mvp_born_okb_final sb D kn target md Lf b).
 

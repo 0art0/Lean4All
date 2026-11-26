@@ -139,7 +139,7 @@ Context (hud : on_udecl Σ0.(universes) univs)
 
 Lemma mvp_born_original_arity_check i bo : nth_error md.(ind_bodies) i = Some bo ->
   nested_arity_check Σ target mt o (mvp_params md) i (mvp_original_body D kn target md bo).
-Proof. intros hb. exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa hidx i bo hb). Qed.
+Proof. intros hb. exact (mvp_original_arity_check Σ0 kn target md wfp acc fkn onI hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) i bo hb). Qed.
 
 Lemma mvp_born_copy_arity_check k cmd b0 bc : In k (mvp_bkeys T) -> mvp_container D k = Some cmd ->
   nth_error cmd.(ind_bodies) b0 = Some bc ->

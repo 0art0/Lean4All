@@ -479,7 +479,7 @@ Context (hud : on_udecl Σ0.(universes) md.(ind_universes))
   (fkn : fresh_global kn D) (ftg : fresh_global target D) (ne : kn <> target)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md) (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb D kn target md)
+  (hidx : mvp_indexed_asmb orc hxf md)
   (hfo : mvp_fields_okb D kn target md) (hcv : mvp_copies_validb D kn target md)
   (hord : mvp_order_capb D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hcopy : mvp_copy_capb D kn target md) {wd : bool} (hdeps : mvp_deps_gokb wd D kn target md)
@@ -573,6 +573,10 @@ Qed.
 Lemma mvp_target_arities_wf_pc : wf (arities_env Σ target mt).1.
 Proof. exact (wf_production_transfer acc _ mvp_target_arities_wf). Qed.
 
+(** Run 136: the body checks read the full indexed check (validity of the
+    compiled block); the arity part above only the assumption part. *)
+Context (hidxc : mvp_indexed_capb D kn target md).
+
 Lemma mvp_original_body_check i b : nth_error md.(ind_bodies) i = Some b ->
   nested_body_check Σ kn target mt o (mvp_params md) i (mvp_original_body D kn target md b).
 Proof.
@@ -591,11 +595,11 @@ Proof.
   apply (nested_mvp_body_check_of Σ kn target md.(ind_universes) (mvp_params md) _ _ i _ hr).
   - apply (nested_declaration_arity_typed Σ wfp); [|exact (mvp_body_sort_wf Σ0 kn md wfΣ0 onI i b hb)].
     rewrite nested_binders_context_app. exact (mvp_original_arity_wf i b hb).
-  - exact (All_nth_error _ _ _ _ _ (mvp_compile_valid D kn target md ne hsrc hfo hcv hidx) hr).
+  - exact (All_nth_error _ _ _ _ _ (mvp_compile_valid D kn target md ne hsrc hfo hcv hidxc) hr).
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error b.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx mvp_target_arities_wf_pc hord hsorts
+    exact (mvp_original_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidxc mvp_target_arities_wf_pc hord hsorts
       hcopy (proj1 (andb_prop _ _ hcv)) hdeps i b j c' hb hc).
   - cbn [mvp_original_body nbv_constructors nbv_sort nbv_elimination].
     apply (mvp_check_ind_sorts_gen Σ Σ _ _ _ _ _ _ _ _ _ hnp hnp (ind_sorts ob)).
@@ -612,7 +616,7 @@ Proof.
     destruct (nth_error b.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     have hpl : #|mvp_params md| = #|md.(ind_params)| by rewrite /mvp_params List.length_rev length_map.
     rewrite (mvp_original_indices_eq i b hb) mvp_params_context // hpl.
-    exact (mvp_original_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx mvp_target_arities_wf_pc hord hsorts
+    exact (mvp_original_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidxc mvp_target_arities_wf_pc hord hsorts
       hcopy (proj1 (andb_prop _ _ hcv)) hdeps i b j c' hb hc).
 Qed.
 Lemma mvp_copy_body_check k cmd b0 bc : In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
@@ -637,11 +641,11 @@ Proof.
   - apply (nested_declaration_arity_typed Σ wfp); [|exact (@mvp_copy_sort_wf _ ft _ cf gc _ mvp_pst gcc Σ0 kn target md hup wfΣ0 hud fkn onI hsrc hord hcopy hs2 k cmd b0 bc hk hcm hb)].
     cbn. apply (mvp_copy_arity_wf k cmd b0 bc hk hcm hb).
     exact (mvp_copy_indices_wb_spec _ _ _ D k cmd (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj1 (mvp_copy_capb_spec D kn target md hcopy) k cmd hk hcm))))))) b0 bc hb).
-  - exact (All_nth_error _ _ _ _ _ (mvp_compile_valid D kn target md ne hsrc hfo hcv hidx) hr).
+  - exact (All_nth_error _ _ _ _ _ (mvp_compile_valid D kn target md ne hsrc hfo hcv hidxc) hr).
   - exact (All_nth_error _ _ _ _ _ (mvp_compile_parameters D kn target md) hr).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error bc.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_copy_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hidx mvp_target_arities_wf_pc hord
+    exact (mvp_copy_ncc_typed Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hidxc mvp_target_arities_wf_pc hord
       hcopy hs2 k cmd b0 bc j c' hk hcm hb hc).
   - cbn [mvp_copy_body nbv_constructors nbv_sort nbv_elimination].
     have wk : wf_ext_wk (positivity_criterion := pcuic_positivity_criterion) (Σ0, cmd.(ind_universes)).
@@ -701,7 +705,7 @@ Proof.
     move: hr'. now destruct (ind_sort bc).
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error bc.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
-    exact (mvp_copy_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hidx mvp_target_arities_wf_pc hord
+    exact (mvp_copy_ncc_indices Σ0 kn target md wfΣ0 hud fkn ftg onI hsrc hblk hpa hidxc mvp_target_arities_wf_pc hord
       hcopy hs2 k cmd b0 bc j c' hk hcm hb hc).
 Qed.
 Lemma mvp_bodies_check : Alli (nested_body_check Σ kn target mt o (mvp_params md)) 0
@@ -775,6 +779,7 @@ Theorem mvp_compiled_target_environment_gen {cf : checker_flags} {gc : GuardChec
    forall sel, iblock_shape mt sel).
 Proof.
   intros Σ0 mt wfp acc hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2.
+  have hidxa := mvp_indexed_capb_asmb _ _ _ _ hidx.
   apply (nested_compiled_target_environment_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
     (mvp_originals (hxf:=hxf) rest kn target md) (mvp_copies (hxf:=hxf) rest kn target md)); [exact wfp|exact ftg|exact hud|..].
   - eapply mvp_params_valid; eassumption.
@@ -830,6 +835,7 @@ Proof.
   intros Σ0 mt wfΣ0 model hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps.
   (* Run 30: the switch is off at [mvp_hx_off], the S2 check is [true] *)
   have hs2 : mvp_s2_keys_okb (orc:=orc) (hxf:=mvp_hx_off) rest kn target md = true := eq_refl.
+  have hidxa := mvp_indexed_capb_asmb (hxf:=mvp_hx_off) _ _ _ _ hidx.
   apply (nested_compiled_target_model_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
     (mvp_originals (hxf:=mvp_hx_off) rest kn target md) (mvp_copies (hxf:=mvp_hx_off) rest kn target md)); [exact wfΣ0|exact model|exact ftg|exact hud|..].
   - eapply (mvp_params_valid (hxf:=mvp_hx_off) (pc := pcuic_positivity_criterion) Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.

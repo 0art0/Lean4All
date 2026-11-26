@@ -11,7 +11,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpTarget NestedMvpBornGxS NestedMvpBornOrigCv.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpTarget NestedMvpBornGxS NestedMvpBornOrigCv NestedMvpCtorTyping.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 
@@ -50,4 +50,6 @@ Lemma mvp_indexed_capb3_assumptions Σ kn target md : mvp_indexed_capb3 Σ kn ta
   forallb is_assumption b.(ind_indices).
 Proof. rewrite /mvp_indexed_capb3. move=> /forallb_forall h b hb. by move: (h b hb) => /andP [/andP [-> _] _]. Qed.
 
+Lemma mvp_indexed_capb3_asmb Σ kn target md : mvp_indexed_capb3 Σ kn target md -> mvp_indexed_asmb orc hxf md.
+Proof. intros h. apply/forallb_forall => b hb. exact (mvp_indexed_capb3_assumptions _ _ _ _ h b hb). Qed.
 End Indexed3.

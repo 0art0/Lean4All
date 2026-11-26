@@ -208,7 +208,7 @@ Theorem mvp_born_original_ncc_typed {wd : bool} (hord : mvp_order_capb D kn targ
     (mvp_original_constructor D kn target md c).2.
 Proof.
   exact (mvp_original_ncc_typed_gb (pst := pst) (gcc := gcc) (hup := hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne
-    onI hsrc hblk hpa hidx (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) wfΣt hord hsorts
+    onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) wfΣt hidx hord hsorts
     (mvp_bshare_hccl D kn target md hcpb) mvp_bshare_hkx hcaps hdeps i bo j c).
 Qed.
 
@@ -223,7 +223,7 @@ Lemma mvp_born_original_ncc_indices {wd : bool} (hord : mvp_order_capb D kn targ
       bo.(ind_indices))).
 Proof.
   exact (mvp_original_ncc_indices_gb (pst := pst) (gcc := gcc) (hup := hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne
-    onI hsrc hblk hpa hidx (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) wfΣt hord hsorts
+    onI hsrc hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) (mvp_bshare_cps0 D kn target md) (mvp_bshare_cpsa D kn target md) wfΣt hidx hord hsorts
     (mvp_bshare_hccl D kn target md hcpb) mvp_bshare_hkx hcaps hdeps i bo j c).
 Qed.
 
@@ -438,7 +438,7 @@ Proof.
   - apply forall_nth_error_All. intros j c hj. cbn in hj. rewrite nth_error_map in hj.
     destruct (nth_error bo.(ind_ctors) j) as [c'|] eqn:hc; [|discriminate]. injection hj as <-.
     have hpl : #|mvp_params md| = #|md.(ind_params)| by rewrite /mvp_params List.length_rev length_map.
-    rewrite (mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI hidx i bo hb) (mvp_params_context md hpa) hpl.
+    rewrite (mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb_asmb _ _ _ _ hidx) i bo hb) (mvp_params_context md hpa) hpl.
     exact (mvp_born_original_ncc_indices hord hsorts hcaps hdeps i bo j c' hb hc).
 Qed.
 

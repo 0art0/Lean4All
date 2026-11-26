@@ -91,7 +91,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb D kn target md)
+  (hidx : mvp_indexed_asmb orc hxf md)
   (hcps0 : md.(ind_bodies) = [] -> cps = []).
 
 Local Notation kcT k := (mvp_bcaps T k).
