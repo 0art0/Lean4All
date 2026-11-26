@@ -2248,7 +2248,7 @@ Lemma rwp_reference st n us (P : term * istate -> Prop) :
      cfresh st st' -> Forall (ref_ok st') (term_refs t) -> P (t, st')) ->
   rwp (reference syms st n us) (okQ P).
 Proof.
-  intros hi h. unfold reference. apply owp_mbind. unfold mlift. cbn [owp].
+  intros hi h. unfold reference. change kn_shared with kn; change kn_rec_shared with kn_rec. apply owp_mbind. unfold mlift. cbn [owp].
   destruct (symbol_of syms n) as [s| |] eqn:hs; cbn [okQ]; [|easy|easy].
   destruct negb eqn:har; [exact I|].
   apply owp_mbind. destruct (instance_of us) as [u| |] eqn:hu; cbn [okQ owp]; [|easy|easy].
@@ -3512,7 +3512,7 @@ Qed.
 Lemma step_ensure_ok st n mask : Inv st -> mask_ok n mask ->
   rwp (step_ensure syms st n mask) (run_post (CEnsure st n mask)).
 Proof.
-  intros hi hmk. unfold step_ensure. cbn [run_post].
+  intros hi hmk. unfold step_ensure. change kn_shared with kn; change kn_rec_shared with kn_rec. cbn [run_post].
   destruct (KernameSet.mem (kn n mask) (st_done st)) eqn:hd.
   { apply owp_mret. split; [exact hi|]. split; [apply ext_refl|]. split; [apply cfresh_refl|].
     left. left. now apply KernameSet.mem_spec. }

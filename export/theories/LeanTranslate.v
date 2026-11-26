@@ -133,6 +133,19 @@ Definition name_key (n : lean_name) : kername :=
 Lemma name_key_exact n : name_key n = (MPfile [], render_name n).
 Proof. reflexivity. Qed.
 
+(** The kernel names of a reference, read off the shared key of the name:
+    [name_key n] already holds [render_name n], and its computation is shared
+    by [name_key_shared], so a reference does not render its name again. Both
+    are [kn] and [kn_rec] by computation; no extraction directive is added. *)
+Definition kn_shared (n : lean_name) (mask : N) : kername :=
+  (MPfile ["LeanDirect"], snd (name_key n) ^ "@" ^ string_of_N mask).
+Definition kn_rec_shared (n : lean_name) (mask : N) : kername :=
+  (MPdot (MPfile ["LeanDirect"]) "Rec", snd (name_key n) ^ "@" ^ string_of_N mask).
+Lemma kn_shared_exact n mask : kn_shared n mask = kn n mask.
+Proof. reflexivity. Qed.
+Lemma kn_rec_shared_exact n mask : kn_rec_shared n mask = kn_rec n mask.
+Proof. reflexivity. Qed.
+
 Record rstate := {
   rs_names : PositiveMap.t lean_name; rs_levels : PositiveMap.t xlev; rs_exprs : PositiveMap.t xexpr;
   rs_reserved : KernameSet.t; rs_decls : list xdecl (* newest first *) }.
@@ -981,11 +994,11 @@ Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term 
   mlet u := mlift (instance_of us) in
   mlet st := ensure st n mask in
   let t := match s with
-    | SymC _ => tConst (kn n mask) u
-    | SymR _ _ => tConst (kn_rec n mask) u
-    | SymI _ => tInd (ind (kn n mask)) u
-    | SymK i k => tConstruct (ind (kn (xi_name i) mask)) k u
-    | SymQ _ => tConst (kn n mask) u
+    | SymC _ => tConst (kn_shared n mask) u
+    | SymR _ _ => tConst (kn_rec_shared n mask) u
+    | SymI _ => tInd (ind (kn_shared n mask)) u
+    | SymK i k => tConstruct (ind (kn_shared (xi_name i) mask)) k u
+    | SymQ _ => tConst (kn_shared n mask) u
     end in
   mret (t, st).
 
@@ -1378,7 +1391,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
     Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical); Env.cst_abbrev := false  |})).
 
 Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
-  let key := kn n mask in
+  let key := kn_shared n mask in
   if KernameSet.mem key (st_done st) then mret st else
   mlet s := mlift (symbol_of n) in
   match s with
@@ -1389,7 +1402,7 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
          before their constructor/rule bodies are translated.  [key] keys
          the bookkeeping of [n] at [mask]; the declaration of a recursor is
          named [kn_rec n mask]. *)
-      let declared := match s with SymR _ _ => kn_rec n mask | _ => key end in
+      let declared := match s with SymR _ _ => kn_rec_shared n mask | _ => key end in
       if KernameMap.mem declared (st_globals st) then mret st else mreject ("cyclic dependency " ^ show_name n)
     else
       let st := set_busy st (KernameSet.add key (st_busy st)) in
@@ -1612,10 +1625,10 @@ Definition step_nested_ensure (st : istate) (n : lean_name) (mask : N) : M istat
   match symbol_of n with
   | IOk (SymR i r) =>
     if ordinary_inductive_recursors i then step_ensure st n mask else
-    let key := kn n mask in
+    let key := kn_shared n mask in
     if KernameSet.mem key (st_done st) then mret st else
     if KernameSet.mem key (st_busy st) then
-      if KernameMap.mem (kn_rec n mask) (st_globals st) then mret st
+      if KernameMap.mem (kn_rec_shared n mask) (st_globals st) then mret st
       else mreject "cyclic nested recursor signature" else
     mlet (env, uctx) := mlift (universe_context (xrec_univs r) mask) in
     build_nested_recursors st env uctx mask i

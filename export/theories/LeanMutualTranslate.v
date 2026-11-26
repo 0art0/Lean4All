@@ -310,18 +310,18 @@ Definition mutual_ensure st n mask : M istate :=
  | Some i => match mutual_group_for groups (xi_name i) with
    | None => step_nested_ensure syms st n mask
    | Some members =>
-     let key := kn n mask in
+     let key := kn_shared n mask in
      if KernameSet.mem key (st_done st) then mret st else
      mlet first := mlift (nth_i members 0) in
      match s with
      | SymR _ r =>
        if KernameSet.mem key (st_busy st) then
-         if KernameMap.mem (kn_rec n mask) (st_globals st) then mret st
+         if KernameMap.mem (kn_rec_shared n mask) (st_globals st) then mret st
          else mreject "cyclic mutual recursor signature" else
        mlet (env,uctx) := mlift (universe_context (xrec_univs r) mask) in
        build_mutual_recursors st env uctx mask (mutual_with_recs first (flat_map xi_recs members)) members
      | _ =>
-       let owner := kn (xi_name first) mask in
+       let owner := kn_shared (xi_name first) mask in
        if KernameSet.mem owner (st_busy st) then
          if KernameMap.mem owner (st_globals st) then mret st else mreject "cyclic mutual arity" else
        mlet (env,uctx) := mlift (universe_context (xi_univs first) mask) in
