@@ -357,7 +357,7 @@ Lemma completed_direct_signature_lookup declarations ind :
     staged_signature (stage_completed declarations) ind.
 Proof.
   cbn [direct_signature_lookup completed_direct_signatures].
-  unfold staged_signature. rw staged_lookup_completed.
+  rewrite staged_signature_exact. unfold staged_signature_reference. rw staged_lookup_completed.
   unfold template_inductive. destruct (template_lookup declarations ind.(inductive_mind)) as [[cb|md]|];
     try reflexivity.
   cbn. rw nth_error_map.

@@ -327,7 +327,7 @@ Qed.
 Lemma kx_staged_signature ds ind s :
   staged_exportable ds -> staged_signature ds ind = Some s -> signature_exportable s.
 Proof.
-  intros hds. unfold staged_signature.
+  intros hds. rewrite staged_signature_exact. unfold staged_signature_reference.
   destruct (staged_lookup ds (inductive_mind ind)) as [d|] eqn:look; [|discriminate].
   pose proof (kx_staged_lookup _ _ _ hds look) as hd.
   assert (hsig : forall m, match d with
