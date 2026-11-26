@@ -240,6 +240,7 @@ theories/template-typechecker/TemplateNatBooleanBackendProofs.v
 theories/template-typechecker/TemplateNatArithmeticSource.v
 theories/template-typechecker/TemplateNatArithmeticDeclaration.v
 theories/template-typechecker/TemplateNatContextValidation.v
+theories/template-typechecker/TemplateNatOracleBooleanHead.v
 theories/template-typechecker/TemplateNatContextStage.v
 theories/template-typechecker/TemplateNatStagedContext.v
 theories/template-typechecker/TemplateDirectCheckApplication.v

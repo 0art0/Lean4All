@@ -37,7 +37,7 @@ From MetaRocq.SafeChecker Require Import PCUICSafeConversionView TemplateConvers
  TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateNatArithmeticValidation
  TemplateNatArithmeticEvaluator TemplateNatArithmeticBackend TemplateCertifiedStrategy.
 From MetaRocq.SafeChecker Require Import TemplateNatClosedCertificate.
-From MetaRocq.SafeChecker Require Import TemplateNatOracleProposal.
+From MetaRocq.SafeChecker Require Import TemplateNatOracleProposal TemplateNatOracleBooleanHead.
 From MetaRocq.SafeChecker Require Import TemplateNatCharacterBooleanHeadProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatBooleanHeadProposal TemplateNatLocalBooleanHeadProposal.
 From MetaRocq.Utils Require Import utils PartialFixpoint.
@@ -407,7 +407,7 @@ Definition arithmetic_oracle_fallback declarations (q : template_split_request) 
  match q with
  | split_compare _ _ _ _ _ _ lhs rhs => arithmetic_all_terms_selected declarations lhs rhs
  | _ => false end.
-Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q :=
+Definition arithmetic_oracle_comparison_proposal declarations universes valid_sort valid_instance guard q :=
  if arithmetic_oracle_request q then
   if arithmetic_oracle_fallback declarations q then
    p_bind (arithmetic_checked_proposal declarations universes valid_sort valid_instance q) (fun result =>
@@ -417,8 +417,19 @@ Definition arithmetic_oracle_proposal declarations universes valid_sort valid_in
   else oracle_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
    guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel q
  else arithmetic_checked_proposal declarations universes valid_sort valid_instance q.
+(** Closed large integer decisions use an independently checked Boolean
+    head. Ordinary proposals and their priority remain the fallback. *)
+Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q :=
+ if oracle_boolean_head_selected q then
+  p_bind (oracle_boolean_head_proposal
+    (arithmetic_context_validate declarations universes valid_sort valid_instance)
+    guard declarations universes valid_sort valid_instance arithmetic_oracle_fuel q)
+    (fun answer => match answer with
+     | Some _ => p_ret answer
+     | None => arithmetic_oracle_comparison_proposal declarations universes valid_sort valid_instance guard q end)
+ else arithmetic_oracle_comparison_proposal declarations universes valid_sort valid_instance guard q.
 Definition arithmetic_oracle_selected declarations q :=
- arithmetic_checked_selected declarations q || arithmetic_oracle_request q.
+ arithmetic_checked_selected declarations q || arithmetic_oracle_request q || oracle_boolean_head_selected q.
 Definition arithmetic_oracle_terms_selected declarations lhs rhs :=
  arithmetic_all_terms_selected declarations lhs rhs || oracle_trigger lhs rhs.
 
@@ -1755,11 +1766,34 @@ Proof.
      declarations translated valid_sort valid_instance sorts instances raw in
      ex_intro _ result (proj1 both)) guard guard_valid arithmetic_oracle_fuel).
 Qed.
-Lemma arithmetic_oracle_proposal_sound :
+Lemma arithmetic_boolean_head_layer_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
-  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+  (oracle_boolean_head_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+    guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
 Proof.
- intros q result observed. unfold arithmetic_oracle_proposal in observed.
+ exact (oracle_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances _
+     (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
+       valid_sort valid_instance sorts instances) guard guard_valid arithmetic_oracle_fuel).
+Qed.
+Lemma arithmetic_boolean_head_layer_total :
+ proposal_total
+  (oracle_boolean_head_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+    guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel).
+Proof.
+ exact (oracle_boolean_head_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated
+   valid_sort valid_instance sorts instances _
+   (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances)
+   (fun raw => let (result, both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
+     declarations translated valid_sort valid_instance sorts instances raw in
+     ex_intro _ result (proj1 both)) guard guard_valid arithmetic_oracle_fuel).
+Qed.
+Lemma arithmetic_oracle_comparison_proposal_sound :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+  (arithmetic_oracle_comparison_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Proof.
+ intros q result observed. unfold arithmetic_oracle_comparison_proposal in observed.
  destruct arithmetic_oracle_request;[|now eapply arithmetic_checked_proposal_sound].
  destruct arithmetic_oracle_fallback;[|now eapply arithmetic_oracle_layer_sound].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [run rest]].
@@ -1767,10 +1801,10 @@ Proof.
    now eapply arithmetic_checked_proposal_sound.
  - now eapply arithmetic_oracle_layer_sound.
 Qed.
-Lemma arithmetic_oracle_proposal_total :
- proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Lemma arithmetic_oracle_comparison_proposal_total :
+ proposal_total (arithmetic_oracle_comparison_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
 Proof.
- intro q;unfold arithmetic_oracle_proposal.
+ intro q;unfold arithmetic_oracle_comparison_proposal.
  destruct arithmetic_oracle_request;[|now apply arithmetic_checked_proposal_total].
  pose proof (arithmetic_oracle_layer_total q) as second.
  destruct arithmetic_oracle_fallback;[|exact second].
@@ -1784,6 +1818,33 @@ Proof.
    - exists (value _ second). eapply hasdef_bind;[exact run_first|].
      split;[exact second|intros other;apply unique_value]. }
  destruct runs as [result [defined observed]];exact defined.
+Qed.
+Lemma arithmetic_oracle_proposal_sound :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Proof.
+ intros q result observed. unfold arithmetic_oracle_proposal in observed.
+ destruct oracle_boolean_head_selected; [|now eapply arithmetic_oracle_comparison_proposal_sound].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest; injection rest as <-.
+   now eapply arithmetic_boolean_head_layer_sound.
+ - now eapply arithmetic_oracle_comparison_proposal_sound.
+Qed.
+Lemma arithmetic_oracle_proposal_total :
+ proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Proof.
+ intro q. unfold arithmetic_oracle_proposal.
+ destruct oracle_boolean_head_selected; [|now apply arithmetic_oracle_comparison_proposal_total].
+ pose proof (arithmetic_boolean_head_layer_total q) as first.
+ pose proof (arithmetic_oracle_comparison_proposal_total q) as second.
+ assert (run_first : _ ↦ value _ first) by (split; [exact first|intros other; apply unique_value]).
+ match goal with |- context [p_bind ?p ?k] =>
+  assert (runs : exists result, p_bind p k ↦ result) end.
+ { destruct (value _ first) as [answer|] eqn:first_value.
+   - exists (Some answer). eapply hasdef_bind; [exact run_first|]. apply hasdef_ret.
+   - exists (value _ second). eapply hasdef_bind; [exact run_first|].
+     split; [exact second|intros other; apply unique_value]. }
+ destruct runs as [result [ready returned]]. exact ready.
 Qed.
 Definition arithmetic_worker_certified_backend :
  template_split_backend declarations (template_universes Σ) :=
@@ -2272,11 +2333,11 @@ Proof.
  eapply arithmetic_reference_of_split; [exact typed_left|exact typed_right|exact sorted|].
  exact execution.
 Qed.
-Lemma arithmetic_oracle_proposal_reference q result :
- arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
+Lemma arithmetic_oracle_comparison_proposal_reference q result :
+ arithmetic_oracle_comparison_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
    ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_oracle_proposal;intro observed.
+ unfold arithmetic_oracle_comparison_proposal;intro observed.
  destruct arithmetic_oracle_request;[|now apply arithmetic_checked_proposal_reference].
  destruct arithmetic_oracle_fallback;[|now apply arithmetic_oracle_layer_reference].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
@@ -2285,6 +2346,31 @@ Proof.
  - now apply arithmetic_oracle_layer_reference.
 Qed.
 
+Lemma arithmetic_boolean_head_layer_reference q result :
+ oracle_boolean_head_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+   guard declarations (template_universes Σ) valid_sort valid_instance arithmetic_oracle_fuel q
+   ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ intro observed.
+ pose proof (oracle_boolean_head_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated
+   valid_sort valid_instance sorts instances _
+   (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances) guard guard_valid arithmetic_oracle_fuel q result observed) as run.
+ destruct q as [request| | ]; [exact run| | ];
+   cbn [oracle_boolean_head_proposal] in observed;
+   apply arithmetic_validation_return_inv in observed; discriminate observed.
+Qed.
+Lemma arithmetic_oracle_proposal_reference q result :
+ arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
+   ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_oracle_proposal; intro observed.
+ destruct oracle_boolean_head_selected; [|now eapply arithmetic_oracle_comparison_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest; injection rest as <-.
+   now eapply arithmetic_boolean_head_layer_reference.
+ - now eapply arithmetic_oracle_comparison_proposal_reference.
+Qed.
 Lemma arithmetic_inference_probe_reference Γ t u answer :
  arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.

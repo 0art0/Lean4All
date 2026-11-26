@@ -5,7 +5,7 @@ From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticEvaluator
  TemplateNatCharacterBooleanHeadProposal
- TemplateNatWorkerBackend TemplateNatOracleProposal TemplateConversion TemplateConversionTwoContexts TemplateConversionPartial.
+ TemplateNatWorkerBackend TemplateNatOracleBooleanHead TemplateNatOracleProposal TemplateConversion TemplateConversionTwoContexts TemplateConversionPartial.
 From Partial Require Import Partial.
 Import ListNotations.
 Local Open Scope bs_scope.
@@ -168,3 +168,32 @@ Example legacy_numeral_nomination_is_preserved :
  oracle_literal_shape (Ast.tApp (scheduling_function "[""OfNat"",""ofNat""]@0")
   [Ast.tInd scheduling_other_carrier []; scheduling_literal 55296%N; scheduling_function "instance"]) = true.
 Proof. reflexivity. Qed.
+
+(** Large closed decisions only nominate the independently checked evaluator. *)
+Definition scheduling_integer_decision prop lhs rhs :=
+ Ast.tApp (scheduling_function "[""Decidable"",""decide""]@0")
+  [prop; Ast.tApp (scheduling_function "[""Int"",""decLe""]@0") [lhs; rhs]].
+Definition scheduling_closed_decision := scheduling_integer_decision (Ast.tSort Sort.type1)
+ (scheduling_literal 1114112%N) (scheduling_literal 65536%N).
+Example large_closed_integer_decision_is_selected :
+ oracle_boolean_head_selected (split_local (request_whnf [] scheduling_closed_decision)) = true.
+Proof. reflexivity. Qed.
+Example small_integer_decision_retains_existing_execution :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_integer_decision (Ast.tSort Sort.type1) (scheduling_literal 65535%N)
+   (scheduling_literal 1114112%N)))) = false.
+Proof. reflexivity. Qed.
+Example open_proof_argument_does_not_select_the_closed_decision_path :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_integer_decision (Ast.tRel 0) (scheduling_literal 1114112%N)
+   (scheduling_literal 65536%N)))) = false.
+Proof. reflexivity. Qed.
+Example undeclared_names_cannot_supply_a_boolean_head :
+ oracle_boolean_head_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) []
+ template_exact_universes (fun _ => false) (fun _ _ => false) 4
+ (split_local (request_whnf [] scheduling_closed_decision)) ↦ None.
+Proof.
+ vm_compute. split.
+ - exists I. exact I.
+ - intros _. reflexivity.
+Qed.
