@@ -329,31 +329,22 @@ Definition nested_template_absent kn depth t :=
     first), the executable counterpart of [nested_rec_flags]. *)
 Definition nested_template_declared (declarations : Ast.Env.global_declarations) (name : kername) : bool :=
   existsb (fun kd => eqb kd.1 name) declarations.
-(** The checker tests declaredness against a set of the declared names,
-    built once per run by the request dispatchers: scanning the declaration
-    list at every binder dominated the inspection cost. *)
-Definition nested_declared_set (declarations : Ast.Env.global_declarations) : KernameSet.t :=
-  fold_left (fun set kd => KernameSet.add kd.1 set) declarations KernameSet.empty.
+(** The checker tests declaredness through the shared declaration index
+    ([template_shared_lookup], proved equal to the list lookup): rebuilding
+    a set of the declared names on every run dominated the inspection cost,
+    while the index of an environment is computed once and extended
+    incrementally when the environment grows. *)
+Definition nested_declared_set (declarations : Ast.Env.global_declarations) (name : kername) : bool :=
+  match template_shared_lookup declarations name with Some _ => true | None => false end.
 Lemma nested_declared_set_mem declarations name :
-  KernameSet.mem name (nested_declared_set declarations) = nested_template_declared declarations name.
+  nested_declared_set declarations name = nested_template_declared declarations name.
 Proof.
-  unfold nested_declared_set, nested_template_declared.
-  enough (forall set, KernameSet.mem name (fold_left (fun set kd => KernameSet.add kd.1 set) declarations set) =
-    KernameSet.mem name set || existsb (fun kd => eqb kd.1 name) declarations) as h.
-  { rewrite h. now rewrite KernameSetFact.empty_b. }
-  induction declarations as [|kd declarations ih]; intro set; cbn.
-  - now rewrite orb_false_r.
-  - rewrite ih, KernameSetFact.add_b.
-    match goal with |- ((?b || _) || _) = _ => assert (hb : b = (kd.1 == name)); [|rewrite hb] end.
-    + unfold KernameSetFact.eqb.
-      destruct (eqb_spec kd.1 name) as [<-|ne];
-        repeat match goal with |- context [if ?c then _ else _] => destruct c end;
-        try contradiction; try reflexivity; symmetry; apply eqb_refl.
-    + destruct (KernameSet.mem name set); cbn [orb];
-        [now rewrite orb_true_r|rewrite orb_false_r; reflexivity].
+  unfold nested_declared_set, nested_template_declared. rewrite template_shared_lookup_correct.
+  induction declarations as [|[kn d] declarations ih]; cbn [template_lookup_list existsb fst]; [reflexivity|].
+  destruct (eqb kn name); cbn [orb]; [reflexivity|exact ih].
 Qed.
-Definition nested_template_recursive_in (declared : KernameSet.t) (A : Ast.term) : bool :=
-  negb (template_all_ind_occ (fun name => KernameSet.mem name declared) A).
+Definition nested_template_recursive_in (declared : kername -> bool) (A : Ast.term) : bool :=
+  negb (template_all_ind_occ (fun name => declared name) A).
 Definition nested_template_recursive declarations (A : Ast.term) : bool :=
   nested_template_recursive_in (nested_declared_set declarations) A.
 (** [t] mentions no recursive enclosing binder ([nested_capture_free_flags]). *)
@@ -366,17 +357,17 @@ Fixpoint nested_template_capture_free (rec : list bool) (k : nat) (t : Ast.term)
 (** Recursive flags are closed under dependency: a new binder is recursive
     when its type mentions an undeclared name or an earlier recursive binder
     ([nested_rec_flag]). *)
-Definition nested_template_binder_flag_in (declared : KernameSet.t) (rec : list bool) (A : Ast.term) : bool :=
+Definition nested_template_binder_flag_in (declared : kername -> bool) (rec : list bool) (A : Ast.term) : bool :=
   nested_template_recursive_in declared A || negb (nested_template_capture_free rec 0 A).
 Definition nested_template_binder_flag declarations rec (A : Ast.term) : bool :=
   nested_template_binder_flag_in (nested_declared_set declarations) rec A.
-Definition nested_template_decl_flag_in (declared : KernameSet.t) (rec : list bool) (d : Ast.Env.context_decl) : bool :=
+Definition nested_template_decl_flag_in (declared : kername -> bool) (rec : list bool) (d : Ast.Env.context_decl) : bool :=
   nested_template_binder_flag_in declared rec d.(TemplateBasicAst.decl_type) ||
   match d.(TemplateBasicAst.decl_body) with
   | Some b => nested_template_binder_flag_in declared rec b
   | None => false
   end.
-Fixpoint nested_template_rec_flags_ext (declared : KernameSet.t) (rec : list bool) (Δ : Ast.Env.context) : list bool :=
+Fixpoint nested_template_rec_flags_ext (declared : kername -> bool) (rec : list bool) (Δ : Ast.Env.context) : list bool :=
   match Δ with
   | [] => rec
   | d :: Δ => let fs := nested_template_rec_flags_ext declared rec Δ in nested_template_decl_flag_in declared fs d :: fs
