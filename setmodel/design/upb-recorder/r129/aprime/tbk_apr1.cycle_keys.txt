@@ -1,0 +1,13 @@
+TBK KGE 15 bodies=3 rank=77 -> [17,18,24,25,29,26,27,28,30,32,33,35,19,20,36,37,38,31,34,16,39] .mvp.mvp.mvp.mvp.mvp.target nargs=4
+TBK KGE 21 bodies=1 rank=77 -> [15] MetaRocq.PCUIC.PCUICCumulativitySpec.conv_ctx_inst nargs=2
+TBK KGE 22 bodies=1 rank=77 -> [15] Corelib.Init.Datatypes.prod nargs=2Î
+TBK KGE 23 bodies=1 rank=77 -> [22] Corelib.Init.Datatypes.prod nargs=2
+TBK KGE 24 bodies=1 rank=77 -> [21,23] Corelib.Init.Datatypes.prod nargs=2
+TBK KGE 25 bodies=1 rank=77 -> [40] MetaRocq.Utils.All_Forall.All3 nargs=4
+TBK KGE 28 bodies=1 rank=77 -> [55] MetaRocq.Utils.All_Forall.All2 nargs=3
+TBK KGE 38 bodies=1 rank=77 -> [56] MetaRocq.Utils.All_Forall.All2 nargs=3
+TBK KGE 39 bodies=1 rank=77 -> [15] MetaRocq.Utils.All_Forall.All2 nargs=3
+TBK KGE 40 bodies=1 rank=77 -> [15] Corelib.Init.Datatypes.prod nargs=2
+TBK KGE 54 bodies=1 rank=77 -> [15] Corelib.Init.Datatypes.prod nargs=2
+TBK KGE 55 bodies=1 rank=77 -> [15,54] Corelib.Init.Datatypes.prod nargs=2
+TBK KGE 56 bodies=1 rank=77 -> [15] Corelib.Init.Datatypes.prod nargs=2

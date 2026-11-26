@@ -347,3 +347,14 @@ Details in the run 128 block of `NESTED_MODEL_HANDOFF.md` and in `design/R128-ex
 | F4 `mvp_icontainer` | split off: `mvp_born_keys_icontb` / `mvp_born_final_icontb`, a separate premise of the `_u2` theorems; false on keys 49, 50 [vm] | (A′) | 1–2 runs |
 | F1 `mvp_orig_orderb` | **(b), stopped**: late fields 7 and 10 of `type_Fix`/`type_CoFix`; field 10 passes the `lsc10` oracle, field 7 (`nth_error mfix n = Some decl`) needs a conversion `mfixpoint (tUp S) T` vs `list (tUp (def S T))` that no checker has [vm] | late check over `lsc10` plus a δ/`tUp`-through-`def` conversion with its soundness proof | 300–600 |
 | bundle | `mvp_born_final_extrab2` + `mvp_born_final_icontb`; `nested_target_step_born_final_u2`, `mvp_kkb_*_u2` [V]; on `typing` all conjuncts true except `mvp_orig_orderb` (F1) and icontb (F4) [vm, cert417] | F1, F4 | - |
+
+### 3.6 Update after run 129 (2026-11-26)
+
+Details in the run 129 block of `NESTED_MODEL_HANDOFF.md`, `design/R129-Aprime-plan.md` and `design/upb-recorder/r129/README`.
+
+| sub-link | state after run 129 | what is left | size |
+|---|---|---|---|
+| F1 `mvp_orig_orderb` | done: `mvp_orig_orderb3` uses `mvp_late_cv3 = late_cve or mvp_cv_d11` (`NestedMvpConvRup3.v`, `NestedMvpBornOrigCv.v`) [V]; true on `typing` [vm, cert419] | - | - |
+| universe table | cert419 = cert417 + 2 pairs (`{0,191,643,644} <= L400`, `<= {0,L400}`), certified in Rocq [vm, run 123 script] | the long test P0–P2 still uses cert397 | - |
+| bundle | `mvp_born_final_extrab3` + `mvp_born_final_icontb`; `nested_target_step_born_final_u3`, `mvp_kkb_*_u3` [V]; on `typing` all 12 conjuncts true [kernel, `tests-long/TypingAcceptanceP3.v`, cert419, 35 min, 2.9 GB], icontb false | F4 | - |
+| F4 / A′ | measured [recorder]: convSpec0 becomes uniform (`mvp_block_okb` true, entries 0/3 pass) but the typing key graph stays cyclic (keys 15+18 merge into an OLD compile) | A′ (A1–A6) + born arm of L7 | 2700–5200 lines |

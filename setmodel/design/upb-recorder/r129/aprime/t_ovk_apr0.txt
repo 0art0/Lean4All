@@ -1,0 +1,3 @@
+PREP ntab 10 (8s)
+OVK OVK top npars=5 npars_rec=4 nparams=5 block_okb=0 source_okb=1 params_assum=1 origs_valid=0 origs=1
+OVK OVK ctor=conv_Case bad=23:const(closed=1,nosrc=1,notg=0)

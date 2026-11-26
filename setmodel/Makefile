@@ -18,20 +18,23 @@ coq: Makefile.rocq
 # files of long-test, 38.5 min of wall time for long-test-par).  The rule does
 # not track theories/: remove tests-long/*.vo to force a re-run.
 #   make long-test          the acceptance of typing, two oracles and one oracle
-#   make -j3 long-test-par  the one-oracle statement in three parallel parts
+#   make -j4 long-test-par  the one-oracle statement in three parallel parts,
+#                           and part 3 (the run 129 bundle extrab3, 419-pair table)
 LONGT = tests-long
 LONGDEFS = $(LONGT)/TypingAcceptanceDefs.vo
 LONGPARTS = $(LONGT)/TypingAcceptanceP0.vo $(LONGT)/TypingAcceptanceP1.vo $(LONGT)/TypingAcceptanceP2.vo
 
 long-test: $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo
 
-long-test-par: $(LONGT)/TypingAcceptancePar.vo
+long-test-par: $(LONGT)/TypingAcceptancePar.vo $(LONGT)/TypingAcceptanceP3.vo
 
 $(LONGT)/%.vo: $(LONGT)/%.v | coq
 	rocq c $$(grep -v '^#' metarocq-config) -R theories MetaRocq.SetModel -Q $(LONGT) "" $<
 
 $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo $(LONGPARTS): $(LONGDEFS)
 $(LONGT)/TypingAcceptancePar.vo: $(LONGDEFS) $(LONGPARTS)
+$(LONGT)/TypingAcceptanceDefs3.vo: $(LONGDEFS)
+$(LONGT)/TypingAcceptanceP3.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
 
 install: Makefile.rocq
 	$(MAKE) -f Makefile.rocq install

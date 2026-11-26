@@ -1,0 +1,6 @@
+PREP ntab 10 (8s)
+TBK TBK closedu_md=1 no_projs_md=1
+TBK TBK nopi=1 fields_bad=1 closedu_mt=1 bodies=11 npars=4
+TBK TBK body=0 ctor=12 field=24 code=4
+TBK KGR keys=10 copies=10 edges=5 bad_edges=0 acyclic=1 maxrank=2 keys_with_edges=5
+TBK KGR ranks 0 1 2 1 1 0 0 0 1 0

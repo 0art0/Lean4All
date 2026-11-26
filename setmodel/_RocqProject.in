@@ -508,6 +508,7 @@ theories/NestedMvpConvCert.v
 theories/NestedMvpConvRup.v
 theories/NestedMvpConvRup2.v
 theories/NestedMvpConvD10.v
+theories/NestedMvpConvRup3.v
 theories/NestedMvpBornChecksN3.v
 theories/NestedMvpFixN2.v
 theories/NestedMvpBornN2Bridge.v
@@ -521,12 +522,16 @@ theories/NestedMvpUeMono.v
 theories/NestedMvpBornCtorN15.v
 theories/NestedMvpBornCtorAsm.v
 theories/NestedMvpBornOrigBx.v
+theories/NestedMvpBornOrigCv.v
 theories/NestedMvpBornBodiesFinal.v
 theories/NestedMvpBornBodiesFinalU2.v
 theories/NestedMvpBornFinalStepU.v
 theories/NestedMvpBornFinalStepU2.v
 theories/ModelNestedKKBornFinalU.v
 theories/ModelNestedKKBornFinalU2.v
+theories/NestedMvpBornBodiesFinalU3.v
+theories/NestedMvpBornFinalStepU3.v
+theories/ModelNestedKKBornFinalU3.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v

@@ -1,0 +1,5 @@
+PREP ntab 78 (46s)
+TBK TBK closedu_md=1 no_projs_md=1
+TBK TBK nopi=1 fields_bad=0 closedu_mt=1 bodies=83 npars=2
+TBK KGR keys=78 copies=82 edges=180 bad_edges=0 acyclic=0 maxrank=78 keys_with_edges=53
+TBK KGR ranks 0 1 0 1 0 0 2 2 0 1 4 0 0 1 1 78 3 2 78 2 4 7 78 78 78 78 78 3 3 78 1 1 2 2 1 0 1 1 1 78 78 78 2 2 0 0 2 2 0 3 6 2 5 0 0 78 78 78 0 0 0 0 1 1 1 1 1 1 0 1 0 4 0 0 0 0 0 0
