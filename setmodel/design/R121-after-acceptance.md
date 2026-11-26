@@ -381,3 +381,14 @@ Details in the run 131 block of `NESTED_MODEL_HANDOFF.md` and `design/upb-record
 | F4 / conv_Case field 24 | unchanged (D130-1) | G1 + G2 | 1500–3100 |
 | F4 / A′ A4–A5 | not started; A5 needs `on_cargs`/`on_cindices` of md′ from A3 | - | 1450–2450 |
 | L7 born arm (A6) | not started | - | 800–1500 |
+
+### 3.9 Update after run 132 (2026-11-26)
+
+Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` and `design/upb-recorder/r132/README`.
+
+| sub-link | state after run 132 | what is left | size |
+|---|---|---|---|
+| F4 / A′ A3 | done (D131-1 (b)): `mvp_np_checkb2` (`NestedMvpNonUniformCheck2.v`: `mvp_infer_cvap` with tProj arm, oracle `mvp_cv_d11 ∪ mvp_cv_ptmpl`, relevance conjunct) true on convSpec0 [V, vm 14.3 s]; `mvp_np_checkb2_sound` (`NestedMvpNonUniformCheck2Sound.v`) [V] gives `sorts_local_ctx`/`ctx_inst` constructor content of md′ in its arities env | - | 0 |
+| F4 / conv_Case field 24 | G1 at the elaborator built and reverted: no-op on the real environment (0/961 declarations change [V]); the lift-of-lambda is created by the NormGen δβ of `conv_predicate`, and the certified reducer already has the push step (`nc_eta ; nc_lam (nc_upab ; nc_beta)`). G2 designed (R132-G2 §2: inner recogniser twins with `npars + #indices`, target-free indices, old names as special cases) | D132-1 (G1′ in the certificate generator), then G1′ + G2a–d | 1450–2850 |
+| F4 / A′ A4–A5 | A5 constructor content now supplied by A3; left: wf side conditions, `cunivs`/`ind_sort`, assembling `on_inductive` | - | A4 850–1450, A5 400–800 |
+| L7 born arm (A6) | not started | - | 800–1500 |

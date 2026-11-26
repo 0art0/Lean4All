@@ -1,3 +1,36 @@
+**RESUME HERE (run 132, 2026-11-26).** D131-1 (b) done: the A3 re-check is extended (tProj inference, oracle d11 ∪ product-template oracle, relevance conjunct), **true on convSpec0 (Rocq vm)** and **proved sound** (it yields `on_cargs`-shaped `sorts_local_ctx` and `on_cindices`-shaped `ctx_inst` for md′ in its arities environment). G1 as approved (elaborator) is a **no-op on the real environment** (Rocq vm: 0/961 declarations change), so it was reverted, not committed. The lift-of-lambda only exists after the NormGen δβ of `conv_predicate`. Decision **D132-1** is needed (see §3 and `design/R132-G2.md`). G2: design note only.
+
+### 0. What was built (commit `893021b71`; 4 new files, no existing `.v` edited; PA identical)
+- `theories/NestedMvpInferAP.v`: `mvp_infer_cvap`/`mvp_check_cviap` are `mvp_infer_cva` plus the tProj arm of `mvp_infer_cvp`. Soundness `mvp_infer_cvap_sound`/`mvp_check_cviap_sound` combines the SoundA proof with the SoundP tProj case.
+- `theories/NestedMvpConvPTmpl.v`: a new sound oracle `mvp_cv_ptmpl` (`mvp_cv_ptmpl_sound : mvp_cv_sound Σ (mvp_cv_ptmpl lk oki)`). It compares `Π x:A. Ind i@u args` with `Π x:A. Ind i@w m` when the codomain is a movable template inductive at a lower sort with lifted (`mvp_up_shapeb`) arguments. Proof chain: conv_up_Ind under conv_Prod, then conv_up_Prod, type_Conv, type_Lower.
+- `theories/NestedMvpNonUniformCheck2.v`: `mvp_np_declb2/telb2/ctorb2`, `mvp_np_recheckb2 D kn m`, `mvp_np_checkb2 D kn md := recheckb2 D kn (mvp_np_md md)`. These are twins of run 131 with `mvp_infer_cvap`, the oracle `mvp_cv_d11 ∪ mvp_cv_ptmpl`, and the extra conjunct `relevance_of_sort decl_sort == binder_relevance` (needed by `lift_typing`). Run 131's `NestedMvpNonUniformCheck.v` is unchanged.
+- `theories/NestedMvpNonUniformCheck2Sound.v`: `mvp_np_declb2_sound`, `mvp_np_telb2_sound` (giving `sorts_local_ctx … Γ Δ (mvp_np_sorts Δ) × wf_local (Γ,,,Δ)`), `mvp_np_inst2_sound`, **`mvp_np_ctorb2_sound`**, **`mvp_np_recheckb2_sound`** and **Corollary `mvp_np_checkb2_sound`**. The corollary holds for Σ with `Σ.1.declarations = mvp_src_decls D kn (mvp_np_md md)`, `wf Σ`, `mvp_up_sound`. From the boolean, `In b`, `In c`, `wf_local params'` and `wf_universes` side conditions on the fields/indices, it gives `sorts_local_ctx (lift_typing typing) Σ params' cstr_args (mvp_np_sorts cstr_args) × ctx_inst (TermTyp) (params' ,,, cstr_args) cstr_indices (rev (lift_context #args 0 ind_indices))`, the A5 constructor content (`on_cargs` up to `cunivs := mvp_np_sorts`, `on_cindices`). Print Assumptions: only the primitive-type axioms.
+- Timings: InferAP 3 s, PTmpl 3.3 s, Check2/Check2Sound a few s each.
+
+### 1. Diagnosis of the 6 run-131 failures (recorder, `design/upb-recorder/r132/README`)
+- conv_fix f13, conv_quot_lift f24, conv_quot_ind f23: tProj of `app_annot_`, now inferred by the tProj arm.
+- conv_Fix / conv_CoFix f7, plus their index instantiation, which also failed (inst=0, new finding): fixed by the oracle d11 (which extends dv5).
+- conv_iota_irrel f16 (let): `Π x:term. list@970[Up term]` vs `Π x:term. list@644[term]`. No existing oracle compared it, so the new `mvp_cv_ptmpl` was added.
+- Result: `recheck2=1`, 45/45 constructors [recorder]. `mvp_np_checkb2 = true` on convSpec0 [Rocq vm, 14.3 s, `upb-recorder/r132/vm_ProbeNp2.v`]. The old `mvp_np_checkb` is still false [Rocq vm].
+
+### 2. G1 (D130-1): built, measured, reverted
+- Built: `mvp_upa_push` (push `tUpA (Π…) a (λ…)` into the lambda telescope, lifted domain/arity, `tUp` on the body), a `tUpA` arm in `mvp_elab_tm`, pin lemma `mvp_upa_push_pin`. Timing NestedMvpElab.v old 3.58–3.61 s vs new 3.58–3.62 s (3 runs each, after reordering the match to `f, T`; the first version cost +3–4 %). Gate `ModelNestedEnvTests.v` 102.15/101.73 s old vs 102.15/101.88 s new (it depends on no Elab/NormGen file). All `NestedMvpElabTests.v` pins held, no pin changed.
+- Rocq vm (`upb-recorder/r132/g1_PinDiff.v`): **0 of 961 elaborated declarations change**, `mvp_pin_envb = true`. The field-24 key `tUpA T a (λ…)` is created by the δβ of `conv_predicate` in the NormGen certificate pipeline (whitelist `NestedMvpNormGenWl.v`), whose constant body has `tUpA T a (tRel k)`. Patch archived as `upb-recorder/r132/g1_elab_upa_push.patch`. Not committed.
+- The certified reducer already proves the push (`nc_eta ; nc_lam (nc_upab ; nc_beta)`, NestedMvpNorm.v:236–243). Only the untrusted generator must emit it. That is G1′ in `design/R132-G2.md` §1.
+
+### 3. Decision needed
+- **D132-1**: move G1 from the elaborator to the certificate generator (new file `NestedMvpNormGenUpA.v`, untrusted, additive, gate-independent, 150–300 lines). There is no elaborator-level alternative.
+
+### 4. Measurements (convSpec0 top block, TOPC=1 APR=1, recorder; unchanged from r130)
+block_okb=1; is4 10/10 pass; tbk fields_bad=1 (conv_Case f24 code 4); origs_valid=0 (same field); key graph keys=10 edges=5 acyclic maxrank 2; re-check2 = 1.
+
+### 5. Remaining (sizes)
+- G1′ generator 150–300; G2a recogniser twins 400–700; G2b compiler twin 200–350; G2c model arm 500–1100; G2d born wiring 200–400 (R132-G2 §2.5).
+- A4 850–1450; A5 600–1000, now reduced: the constructor content comes from `mvp_np_checkb2_sound`. Left are the wf_universes/wf_local side conditions, `cunivs`/`ind_sort` compatibility and assembling `on_inductive`, about 400–800. A6 800–1500.
+
+### 6. Verification
+`make -j8` ok; `make -f Makefile.rocq -q real-all` exit 0; PA script prints `PA_IDENTICAL`; no existing theory file edited at HEAD (the Elab edit reverted).
+
 **RESUME HERE (run 131, 2026-11-26).** A3 (D130-2) stopped at its own stop condition: the side check is **false on convSpec0**. A derivation-transport invariance `arities_env Σ kn md ⇒ arities_env Σ kn (mvp_np_md md)` **cannot be proved under the abstract guard interface, whatever syntactic side condition is used**. The decidable re-check that replaces it fails on 6 constructors of convSpec0 because the existing inference is incomplete. Decision D131-1 is needed (see §3). D130-1 (G1/G2) is still open and was not touched.
 
 ### 0. What was built (2 new files, additive; PA identical; no existing `.v` edited)

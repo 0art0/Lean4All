@@ -1,0 +1,26 @@
+Run 132 probes.  Recorder: r131 recorder (r124 sources) + diag38.v (paths r132; build gen.sh +
+run_build5.sh).  Runs: CERT=r124/cert/cert417.txt runr.sh OUT 1 TOPC=1 APR=1 DIAG=str:<mode>:<arg> -- 99.
+New modes: rc2/rf2 (mvp_np_recheckb2 per constructor, cert oracle / orc_f), mf8 i/q (minimal
+failing subterms of mvp_infer_cvap with node details: APP, LET, LAM, PROJ).
+
+Recorder only:
+- Diagnosis of the 6 run-131 re-check failures:
+  conv_fix f13, conv_quot_lift f24, conv_quot_ind f23: tProj of record app_annot_ (no tProj arm
+    in mvp_infer_cva)  -> fixed by mvp_infer_cvap (tProj arm of mvp_infer_cvp);
+  conv_Fix / conv_CoFix field 7 and their index instantiation (inst=0 in run 131): the App
+    node's comparisons need oracle steps beyond mvp_copy_dv5 -> fixed by mvp_cv_d11;
+  conv_iota_irrel field 16 (let): body type Π x:term. list@{970}[Up 644→970 term] against the
+    declared Π x:term. list@{644}[term]: a lifted template inductive under a product, which no
+    oracle compared -> fixed by the new sound oracle mvp_cv_ptmpl (NestedMvpConvPTmpl.v).
+- f_rf2.txt: recheck2=1, all 45 constructors ok (relevance conjunct included).
+- f_tbk.txt, f_ovk.txt, f_sc3.txt, f_is4.txt: convSpec0 as top block (TOPC=1 APR=1), identical
+  to r130: block_okb=1, is4 10/10 capS..key.beta pass, fields_bad=1 (body 0 ctor 12 conv_Case
+  field 24 code 4), origs_valid=0 same field, key graph keys=10 edges=5 acyclic maxrank 2.
+
+Rocq-verified (vm_compute, prop_checker_flags, orc_f):
+- vm_ProbeNp2.v: on convSpec0 of el_rest_b (D = the declarations after it):
+  mvp_np_okb = true, mvp_np_checkb2 = true (14.3 s), run-131 mvp_np_checkb = false (6.7 s).
+- g1_PinDiff.v: the D130-1 elaborator change (g1_elab_upa_push.patch, NOT committed) against the
+  old elaborator on the real environment: (961, 961, 0) declarations changed, pin_envb = true.
+  The lift-of-lambda of field 24 appears only after the NormGen δβ of conv_predicate
+  (see design/R132-G2.md §1).

@@ -535,6 +535,10 @@ theories/ModelNestedKKBornFinalU3.v
 theories/NestedMvpNonUniform.v
 theories/NestedMvpNonUniformCheck.v
 theories/NestedMvpNonUniformTyping.v
+theories/NestedMvpInferAP.v
+theories/NestedMvpConvPTmpl.v
+theories/NestedMvpNonUniformCheck2.v
+theories/NestedMvpNonUniformCheck2Sound.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v
