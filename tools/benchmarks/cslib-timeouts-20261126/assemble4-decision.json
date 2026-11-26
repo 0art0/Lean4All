@@ -1,0 +1,874 @@
+{
+  "implementation": "249035ca614f234b844201df1018530d8776a46b",
+  "baseline": {
+    "baseline_source": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+    "baseline_checkout": "fb30e30530289e1b6f2e9ec997149551fbc95fd9",
+    "baseline_body_sha256": "dd40562d48c9e290c8eb1935946b82f62fbeafabad6e31aba67bba0d9d0e799b",
+    "input_sha256": "a5e8dd6257d3a82c213cd95ef784ad9e59b89297a51d1d2bf7734b606aea8857",
+    "full_cslib": "Stopped at user request; no automatic restart",
+    "scope": "Original types/bodies with canonical dependency views for body diagnostics; independent no-skip original dependency replays for ACCEPT"
+  },
+  "checker": {
+    "source_commit": "249035ca614f234b844201df1018530d8776a46b",
+    "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+    "production_proofs": "passed",
+    "native_build": "passed"
+  },
+  "scope": {
+    "genuine_replays": "Original declarations and all exported dependencies checked, no timeout assumptions or skipped proofs; reference/oracle/argument memo verification enabled. Existing guard, normalization, injectivity and extraction contracts remain.",
+    "body_diagnostics": "Original type/body checking against canonical dependency views; not independent dependency acceptance.",
+    "full_cslib": "Stopped at user request and not restarted."
+  },
+  "algorithm": {
+    "selected": "Closed exported Decidable.decide with Int.decLe, two exposed scalar magnitude nominations each at least 65536. Names and magnitudes only schedule checks.",
+    "evidence": "Independently validated context, actual Bool/Nat metadata, guarded typing of the original Bool term, independently registered arithmetic rules and evaluated value. Existing normalization/injectivity gives exact nullary Bool WHNF and original reference graph.",
+    "unchanged": "Positive Nat lazy constructor fields; existing proposal/fallback order on other requests; guard policy; no new primitive, extraction override, axiom or SProp proof evaluation."
+  },
+  "workflow_steps": [
+    {
+      "step": "production-proofs",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "safechecker",
+        "-f",
+        "Makefile.safechecker",
+        "-j3",
+        "theories/almost-untyped-template-checker/UntypedArithmeticRoutingTests.vo",
+        "theories/almost-untyped-template-checker/UntypedOpaqueReplay.vo",
+        "theories/environment-checker/GuardChecker/TemplateDirectUnguardedGuard.vo",
+        "theories/environment-checker/TemplateDirectKernelEnvironment.vo",
+        "theories/environment-checker/TemplateNestedKernel.vo",
+        "theories/environment-checker/TemplateNestedKernelTests.vo",
+        "theories/pipeline/TemplateExportPipeline.vo",
+        "theories/pipeline/TemplateIncrementalLean.vo",
+        "theories/pipeline/TemplateIncrementalRocq.vo",
+        "theories/pipeline/TemplateIncrementalVerdict.vo",
+        "theories/pipeline/TemplateKernelViewErase.vo",
+        "theories/pipeline/TemplateNestedExportPipeline.vo",
+        "theories/pipeline/TemplateRocqRoundtrip.vo",
+        "theories/template-cumulativity-checker/TemplateCertifiedStrategy.vo",
+        "theories/template-cumulativity-checker/TemplateNativeBytesTests.vo",
+        "theories/template-typechecker/TemplateDirectDeclarationTests.vo",
+        "theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo",
+        "theories/template-typechecker/TemplateGuardSpecification.vo",
+        "theories/template-typechecker/TemplateNatArithmeticSchedulingTests.vo",
+        "theories/template-typechecker/TemplateNatClosedCertificateTests.vo",
+        "theories/template-typechecker/TemplateNatContextStage.vo",
+        "theories/template-typechecker/TemplateNatLocalBooleanHeadTests.vo",
+        "theories/template-typechecker/TemplateNatArithmeticSchedulingTests.vo",
+        "theories/almost-untyped-template-checker/UntypedArithmeticRoutingTests.vo"
+      ],
+      "exit_code": 0,
+      "seconds": 249.98937513772398
+    },
+    {
+      "step": "native-build",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "pipeline",
+        "-W",
+        "SyntaxSharingExtract.v",
+        "-W",
+        "DeclarationIndexExtract.v",
+        "-j2"
+      ],
+      "exit_code": 0,
+      "seconds": 210.69881978724152
+    },
+    {
+      "step": "link-body",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "ocamlfind",
+        "ocamlopt",
+        "-g",
+        "-w",
+        "-a",
+        "-package",
+        "rocq-runtime.kernel,unix,zarith",
+        "-linkpkg",
+        "-I",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build/pipeline.cmxa",
+        "/home/rocq4lean/cslib-assemble4-fix-20261126/body.ml",
+        "-o",
+        "/home/rocq4lean/cslib-assemble4-fix-20261126/body.exe"
+      ],
+      "exit_code": 0,
+      "seconds": 0.47214364167302847
+    },
+    {
+      "step": "link-semantic_probe",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "ocamlfind",
+        "ocamlopt",
+        "-g",
+        "-w",
+        "-a",
+        "-package",
+        "rocq-runtime.kernel,unix,zarith",
+        "-linkpkg",
+        "-I",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build/pipeline.cmxa",
+        "/home/rocq4lean/cslib-assemble4-fix-20261126/semantic_probe.ml",
+        "-o",
+        "/home/rocq4lean/cslib-assemble4-fix-20261126/semantic_probe.exe"
+      ],
+      "exit_code": 0,
+      "seconds": 0.49513309728354216
+    },
+    {
+      "step": "native-tests",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "pipeline",
+        "-j2",
+        "test"
+      ],
+      "exit_code": 0,
+      "seconds": 1312.4115731138736
+    }
+  ],
+  "native_tests": {
+    "passed": true,
+    "complete": true,
+    "steps": [
+      {
+        "step": "native-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "-j2",
+          "test"
+        ],
+        "exit_code": 0,
+        "seconds": 1312.4115731138736
+      }
+    ],
+    "reference_cache_verification": "enabled on all six genuine original dependency replays and the separate original assemble4 body"
+  },
+  "original_dependency_replays": {
+    "assemble4": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 45.51726842299104,
+      "input": "/home/rocq4lean/cslib-assemble4-profile-20261126/Target.ndjson",
+      "input_sha256": "a5e8dd6257d3a82c213cd95ef784ad9e59b89297a51d1d2bf7734b606aea8857",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/Target.ndjson",
+        "input_sha256": "a5e8dd6257d3a82c213cd95ef784ad9e59b89297a51d1d2bf7734b606aea8857",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137783,
+        "supervisor_pid": 137699,
+        "started_unix_seconds": 1795714030.266031,
+        "independent_guard_pid": 137785
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795714075.771332,
+        "event": "checked",
+        "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₄\",\"_proof_4\"]@0",
+        "checked_prefix": 2373,
+        "completed_attempts": 3172,
+        "elapsed_seconds": 45.501611,
+        "declaration_seconds": 0.493058
+      },
+      "selected_checked_events": [
+        {
+          "timestamp_unix_seconds": 1795714056.952757,
+          "event": "checked",
+          "declaration": "[\"ByteArray\",\"utf8DecodeChar?\",\"assemble₄Unchecked\"]@0",
+          "checked_prefix": 1464,
+          "completed_attempts": 2263,
+          "elapsed_seconds": 26.683037,
+          "declaration_seconds": 0.000738
+        },
+        {
+          "timestamp_unix_seconds": 1795714075.771332,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₄\",\"_proof_4\"]@0",
+          "checked_prefix": 2373,
+          "completed_attempts": 3172,
+          "elapsed_seconds": 45.501611,
+          "declaration_seconds": 0.493058
+        }
+      ],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 140492
+    },
+    "char": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/char-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 2.926431060768664,
+      "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-string-mode-closure/Target.ndjson",
+      "input_sha256": "2751fca9e2124a7fd902a39c10da2a1c8c2f06727327de56b1f29a6e46d3708a",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/char-closure/Target.ndjson",
+        "input_sha256": "2751fca9e2124a7fd902a39c10da2a1c8c2f06727327de56b1f29a6e46d3708a",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/char-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/char-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/char-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137772,
+        "supervisor_pid": 137701,
+        "started_unix_seconds": 1795714030.2445087,
+        "independent_guard_pid": 137773
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795714033.126084,
+        "event": "checked",
+        "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "checked_prefix": 513,
+        "completed_attempts": 602,
+        "elapsed_seconds": 2.878628,
+        "declaration_seconds": 0.043691
+      },
+      "selected_checked_events": [
+        {
+          "timestamp_unix_seconds": 1795714033.126084,
+          "event": "checked",
+          "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+          "checked_prefix": 513,
+          "completed_attempts": 602,
+          "elapsed_seconds": 2.878628,
+          "declaration_seconds": 0.043691
+        }
+      ],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 63880
+    },
+    "decoder": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/decoder-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 66.92652726918459,
+      "input": "/home/rocq4lean/cslib-decoder-fix-20261125/decoder-closure/Target.ndjson",
+      "input_sha256": "aab6e8d4e51aa726a18105a22e19009555a8ac6ad5fb0b75fd85512588067c71",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/decoder-closure/Target.ndjson",
+        "input_sha256": "aab6e8d4e51aa726a18105a22e19009555a8ac6ad5fb0b75fd85512588067c71",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/decoder-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/decoder-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/decoder-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137782,
+        "supervisor_pid": 137702,
+        "started_unix_seconds": 1795714030.264268,
+        "independent_guard_pid": 137784
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795714097.111939,
+        "event": "checked",
+        "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+        "checked_prefix": 2369,
+        "completed_attempts": 3094,
+        "elapsed_seconds": 66.844486,
+        "declaration_seconds": 19.633703
+      },
+      "selected_checked_events": [
+        {
+          "timestamp_unix_seconds": 1795714077.167828,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0",
+          "checked_prefix": 2367,
+          "completed_attempts": 3092,
+          "elapsed_seconds": 46.900375,
+          "declaration_seconds": 0.826691
+        },
+        {
+          "timestamp_unix_seconds": 1795714097.111939,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+          "checked_prefix": 2369,
+          "completed_attempts": 3094,
+          "elapsed_seconds": 66.844486,
+          "declaration_seconds": 19.633703
+        }
+      ],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 453328
+    },
+    "utf8": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/utf8-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 46.715371802449226,
+      "input": "/home/rocq4lean/cslib-utf8-fix-20261124/Target.ndjson",
+      "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/utf8-closure/Target.ndjson",
+        "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/utf8-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/utf8-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/utf8-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137780,
+        "supervisor_pid": 137703,
+        "started_unix_seconds": 1795714030.2613113,
+        "independent_guard_pid": 137781
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795714076.91678,
+        "event": "checked",
+        "declaration": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "checked_prefix": 2376,
+        "completed_attempts": 3101,
+        "elapsed_seconds": 46.652492,
+        "declaration_seconds": 0.118239
+      },
+      "selected_checked_events": [
+        {
+          "timestamp_unix_seconds": 1795714075.985842,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0",
+          "checked_prefix": 2331,
+          "completed_attempts": 3056,
+          "elapsed_seconds": 45.721554,
+          "declaration_seconds": 0.495563
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.253789,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_2\"]@0",
+          "checked_prefix": 2358,
+          "completed_attempts": 3083,
+          "elapsed_seconds": 45.989502,
+          "declaration_seconds": 0.000232
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.256415,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_3\"]@0",
+          "checked_prefix": 2360,
+          "completed_attempts": 3085,
+          "elapsed_seconds": 45.992128,
+          "declaration_seconds": 0.000215
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.456207,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_proof_1_4\"]@0",
+          "checked_prefix": 2362,
+          "completed_attempts": 3087,
+          "elapsed_seconds": 46.191919,
+          "declaration_seconds": 0.18068
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.74386,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_proof_1_5\"]@0",
+          "checked_prefix": 2363,
+          "completed_attempts": 3088,
+          "elapsed_seconds": 46.479572,
+          "declaration_seconds": 0.263477
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.76535,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"Char\",\"utf8Size_eq_three_iff\",\"_simp_1_6\"]@0",
+          "checked_prefix": 2375,
+          "completed_attempts": 3100,
+          "elapsed_seconds": 46.501063,
+          "declaration_seconds": 0.000251
+        },
+        {
+          "timestamp_unix_seconds": 1795714076.91678,
+          "event": "checked",
+          "declaration": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+          "checked_prefix": 2376,
+          "completed_attempts": 3101,
+          "elapsed_seconds": 46.652492,
+          "declaration_seconds": 0.118239
+        }
+      ],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 137944
+    },
+    "operations": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/operations-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 138.24812605325133,
+      "input": "/home/rocq4lean/cslib-timeout-classification-20261123/operations/Targets.ndjson",
+      "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/operations-closure/Target.ndjson",
+        "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/operations-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/operations-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/operations-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137786,
+        "supervisor_pid": 137704,
+        "started_unix_seconds": 1795714030.2716155,
+        "independent_guard_pid": 137787
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795714168.457207,
+        "event": "checked",
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@0",
+        "checked_prefix": 1927,
+        "completed_attempts": 2173,
+        "elapsed_seconds": 138.182199,
+        "declaration_seconds": 21.759698
+      },
+      "selected_checked_events": [],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 314672
+    },
+    "exp-zero": {
+      "receipt": "/home/rocq4lean/cslib-assemble4-fix-20261126/exp-zero-closure/original-closure/result.json",
+      "verdict": "ACCEPT",
+      "seconds": 1199.7708214214072,
+      "input": "/home/rocq4lean/cslib-complex-exp-zero-20261121/Target.ndjson",
+      "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+      "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/exp-zero-closure/Target.ndjson",
+        "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+        "checker_commit": "249035ca614f234b844201df1018530d8776a46b",
+        "checker_sha256": "ca609332862748117ce412bfc0506025a8b67b7d888918c1e3d5c1c5a9978fc4",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-assemble4-fix-20261126/exp-zero-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-assemble4-fix-20261126/exp-zero-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-assemble4-fix-20261126/exp-zero-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 137816,
+        "supervisor_pid": 137705,
+        "started_unix_seconds": 1795714030.3707714,
+        "independent_guard_pid": 137817
+      },
+      "final_event": {
+        "timestamp_unix_seconds": 1795715230.06949,
+        "event": "checked",
+        "declaration": "[\"Complex\",\"exp_zero\"]@0",
+        "checked_prefix": 20803,
+        "completed_attempts": 21622,
+        "elapsed_seconds": 1199.69568,
+        "declaration_seconds": 0.836032
+      },
+      "selected_checked_events": [
+        {
+          "timestamp_unix_seconds": 1795715230.06949,
+          "event": "checked",
+          "declaration": "[\"Complex\",\"exp_zero\"]@0",
+          "checked_prefix": 20803,
+          "completed_attempts": 21622,
+          "elapsed_seconds": 1199.69568,
+          "declaration_seconds": 0.836032
+        }
+      ],
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "timeout_assumptions": [],
+      "sampled_peak_rss_kib": 837032
+    }
+  },
+  "original_body_diagnostics": {
+    "original-body": {
+      "log": "/home/rocq4lean/cslib-assemble4-fix-20261126/original-body.log",
+      "rows": [
+        {
+          "status": "accepted",
+          "type_seconds": 0.001437,
+          "body_seconds": 0.343952,
+          "total_seconds": 0.349318
+        }
+      ],
+      "safety": {
+        "returncode": 0,
+        "seconds": 1.0015985434874892,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 66154496,
+        "executable": "/home/rocq4lean/cslib-assemble4-fix-20261126/body.exe",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    },
+    "verified-original-body": {
+      "log": "/home/rocq4lean/cslib-assemble4-fix-20261126/verified-original-body.log",
+      "rows": [
+        {
+          "status": "accepted",
+          "type_seconds": 0.000863,
+          "body_seconds": 0.796515,
+          "total_seconds": 0.799896
+        }
+      ],
+      "safety": {
+        "returncode": 0,
+        "seconds": 1.5022101029753685,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 83292160,
+        "executable": "/home/rocq4lean/cslib-assemble4-fix-20261126/body.exe",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    },
+    "semantic-probes": {
+      "log": "/home/rocq4lean/cslib-assemble4-fix-20261126/semantic-probes.log",
+      "rows": [
+        {
+          "status": "accepted",
+          "type_seconds": 0.000825,
+          "body_seconds": 0.24351,
+          "total_seconds": 0.246824
+        }
+      ],
+      "safety": {
+        "returncode": 0,
+        "seconds": 1.001708826981485,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 72884224,
+        "executable": "/home/rocq4lean/cslib-assemble4-fix-20261126/semantic_probe.exe",
+        "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    }
+  },
+  "frozen_baseline_body": {
+    "status": "accepted",
+    "type_seconds": 0.000765,
+    "body_seconds": 543.395472,
+    "total_seconds": 543.398566
+  },
+  "alternating_original_body_performance": {
+    "passed": true,
+    "scope": "Original-body diagnostics with canonical dependency views; alternating frozen baseline and new binaries, all rows explicitly accepted",
+    "results": [
+      {
+        "group": "exp-zero",
+        "name": "[\"Complex\",\"exp_zero\"]@0",
+        "before": [
+          0.713398,
+          0.721439,
+          0.724218
+        ],
+        "after": [
+          0.711739,
+          0.743827,
+          0.716622
+        ],
+        "before_median": 0.721439,
+        "after_median": 0.716622,
+        "change_percent": -0.6676933184926348
+      },
+      {
+        "group": "utf8",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0",
+        "before": [
+          0.353057,
+          0.356983,
+          0.353165
+        ],
+        "after": [
+          0.345749,
+          0.356408,
+          0.35515
+        ],
+        "before_median": 0.353165,
+        "after_median": 0.35515,
+        "change_percent": 0.5620602268061603
+      },
+      {
+        "group": "utf8",
+        "name": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "before": [
+          0.103695,
+          0.103965,
+          0.100981
+        ],
+        "after": [
+          0.102424,
+          0.107693,
+          0.104122
+        ],
+        "before_median": 0.103695,
+        "after_median": 0.104122,
+        "change_percent": 0.41178456048991396
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+        "before": [
+          11.481488,
+          11.454026,
+          11.614794
+        ],
+        "after": [
+          11.051999,
+          11.690347,
+          11.237905
+        ],
+        "before_median": 11.481488,
+        "after_median": 11.237905,
+        "change_percent": -2.1215281503582206
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+        "before": [
+          8.358558,
+          8.467261,
+          8.332178
+        ],
+        "after": [
+          8.155388,
+          8.51045,
+          8.665013
+        ],
+        "before_median": 8.358558,
+        "after_median": 8.51045,
+        "change_percent": 1.817203398002376
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+        "before": [
+          16.228839,
+          16.126524,
+          16.098107
+        ],
+        "after": [
+          15.98567,
+          15.98504,
+          16.49664
+        ],
+        "before_median": 16.126524,
+        "after_median": 15.98567,
+        "change_percent": -0.8734306289439608
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+        "before": [
+          33.894304,
+          31.346528,
+          30.898776
+        ],
+        "after": [
+          30.315523,
+          31.584633,
+          30.577276
+        ],
+        "before_median": 31.346528,
+        "after_median": 30.577276,
+        "change_percent": -2.454026168384571
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+        "before": [
+          35.309946,
+          33.11941,
+          32.597238
+        ],
+        "after": [
+          32.950212,
+          33.976557,
+          32.824716
+        ],
+        "before_median": 33.11941,
+        "after_median": 32.950212,
+        "change_percent": -0.5108726272599728
+      },
+      {
+        "group": "char-lower",
+        "name": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "before": [
+          0.039325,
+          0.038192,
+          0.039113
+        ],
+        "after": [
+          0.0394,
+          0.038435,
+          0.037566
+        ],
+        "before_median": 0.039113,
+        "after_median": 0.038435,
+        "change_percent": -1.7334390100478214
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0",
+        "before": [
+          0.617575,
+          0.631744,
+          0.574156
+        ],
+        "after": [
+          0.602976,
+          0.598729,
+          0.56215
+        ],
+        "before_median": 0.617575,
+        "after_median": 0.598729,
+        "change_percent": -3.0516131643929967
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+        "before": [
+          17.355671,
+          16.04738,
+          15.42639
+        ],
+        "after": [
+          16.773798,
+          15.876986,
+          15.658265
+        ],
+        "before_median": 16.04738,
+        "after_median": 15.876986,
+        "change_percent": -1.0618181908822466
+      }
+    ]
+  },
+  "sine_original_body_performance": {
+    "passed": true,
+    "scope": "Original body with canonical dependencies, not dependency acceptance",
+    "before": [
+      6.401793,
+      6.302055,
+      6.226486
+    ],
+    "after": [
+      6.403289,
+      6.241131,
+      6.20649
+    ],
+    "before_median": 6.302055,
+    "after_median": 6.241131,
+    "change_percent": -0.9667322801848011
+  },
+  "probe_source_sha256": "8b80a0bcf5b31c18385b724e41205e0dbbe5d32373f2d2c535391182501dcddc",
+  "recorded_probe_execution": {
+    "safety": {
+      "returncode": 0,
+      "seconds": 1.0016176737844944,
+      "stop_reason": null,
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "maximum_sampled_rss_bytes": 72507392,
+      "executable": "/home/rocq4lean/cslib-assemble4-fix-20261126/recorded-probe.exe",
+      "input": "/home/rocq4lean/cslib-assemble4-fix-20261126/assemble4-closure/Target.ndjson",
+      "scope": "Diagnostic only, no dependency acceptance claimed."
+    },
+    "rows": [
+      {
+        "status": "accepted",
+        "type_seconds": 0.000919,
+        "body_seconds": 0.237439,
+        "total_seconds": 0.24109
+      }
+    ],
+    "log": "/home/rocq4lean/cslib-assemble4-fix-20261126/recorded-probe.log"
+  },
+  "recorded_probe_sha256": "2c1b0edc25ea37f83451169671e89a3580796d457e2243494c5cc81aa68c92e4"
+}
