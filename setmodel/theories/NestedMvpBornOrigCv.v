@@ -45,6 +45,26 @@ Definition mvp_orig_orderb3 {orc : mvp_orc} {hxf : mvp_hxf} (Σ : global_declara
   mvp_late_okb_d mvp_dx (mvp_late_cv3 Σ kn md) Σ kn target md &&
   mvp_orig_lead_dvb mvp_dx (mvp_late_cve mvp_ex Σ kn md) (mvp_gate_cv Σ kn md) Σ kn target md.
 
+(** Run 137: the shape of [mvp_indexed_cvb] at any late oracle (was
+    [mvp_indexed_capb3_spec], NestedMvpIndexed3.v, now its instance). *)
+Lemma mvp_indexed_cvb_spec {orc : mvp_orc} {hxf : mvp_hxf} cv Σ kn target md : mvp_indexed_cvb cv Σ kn target md ->
+  forall b, In b md.(ind_bodies) ->
+  (forall d, In d b.(ind_indices) -> d.(decl_body) = None) /\
+  (forall c t, In c b.(ind_ctors) -> In t c.(cstr_indices) ->
+     closedn (#|md.(ind_params)| + #|c.(cstr_args)|) t /\ no_ind_occ kn t /\ no_ind_occ target t) /\
+  (b.(ind_indices) = [] \/
+   forall c, In c b.(ind_ctors) -> #|c.(cstr_args)| <= mvp_first_occ Σ kn (List.rev c.(cstr_args)) \/
+     mvp_res_inst_cvib cv Σ kn md b c).
+Proof.
+  move=> /forallb_forall h b hb.
+  move: (h b hb) => /andP [/andP [/forallb_forall ha /forallb_forall hr] hn].
+  split; [|split].
+  - intros d hd. move: (ha d hd). rewrite /is_assumption. now destruct (decl_body d).
+  - intros c t hc ht. move: (hr c hc) => /forallb_forall /(_ t ht) /andP [/andP [h1 h2] h3]. easy.
+  - move/orP: hn => [hn|/forallb_forall hc]; [left; now destruct (ind_indices b)|right].
+    intros c hc'. move: (hc c hc') => /orP [hle|hr']; [left; now apply Nat.leb_le|right; exact hr'].
+Qed.
+
 Section OrigCv.
 Context {orc : mvp_orc} {ft : mvp_ftab} {ft2 : mvp_ftab2} {hxf : mvp_hxf}.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -70,7 +90,7 @@ Context (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) univs)
   (onI : on_inductive (lift_typing typing) Σ kn md)
   (hsrc : mvp_source_okb md) (hblk : mvp_block_okb md)
   (hpa : forallb is_assumption md.(ind_params))
-  (hidx : mvp_indexed_capb Σ0.(declarations) kn target md).
+  (hidx : mvp_indexed_asmb orc hxf md).
 Context (hcps0 : md.(ind_bodies) = [] -> cps = []).
 
 Let mvp_params_context := @mvp_params_context md hpa.
@@ -81,26 +101,26 @@ Let copy_nct_wf := @copy_nct_wf hxf cf gc Σ0 kn target md cps.
 Let mvp_body_sort_wf := @mvp_body_sort_wf cf gc pc pst gcc Σ0 kn md wfΣ0 onI.
 Let mvp_cindices_rename := @mvp_cindices_rename hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI.
 Let mvp_concl_typed := @mvp_concl_typed hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
+Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa hidx hcps0.
 Let mvp_indices_closed := @mvp_indices_closed cf gc pc Σ0 kn md wfΣ0 onI.
 Let mvp_indices_fixed := @mvp_indices_fixed cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
 Let mvp_indices_inst := @mvp_indices_inst hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI.
 Let mvp_key_consistent := @mvp_key_consistent hxf cf gc pc Σ0 kn target md wfΣ0 onI hsrc.
 Let mvp_lead_wf_src := @mvp_lead_wf_src hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
+Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
 Let mvp_mt_original_body := @mvp_mt_original_body hxf Σ0 kn target md cps.
-Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb_asmb _ _ _ _ hidx).
+Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI hidx.
 Let mvp_original_fields_length := @mvp_original_fields_length hxf Σ0 kn target md cps.
 Let mvp_original_fields_prefix := @mvp_original_fields_prefix hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_original_fields_swap := @mvp_original_fields_swap hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_params_app := @mvp_params_app cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
-Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
+Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
 Let mvp_source_body := @mvp_source_body cf gc pc Σ0 kn md onI.
 Let mvp_type_iind := @mvp_type_iind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
 Let mvp_type_ind := @mvp_type_ind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
-Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
+Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
 Let mvp_wf_source := @mvp_wf_source cf gc pc Σ0 kn md wfΣ0 hud fkn onI.
-Let orig_res_inst := @orig_res_inst orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0.
+Let orig_res_inst_cv := @orig_res_inst_cv orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
 
 Local Notation mvp_fix_inv := (@NestedMvpCtorTyping.mvp_fix_inv hxf Σ0 kn target md).
 Local Notation mvp_fix_inv_cons := (@NestedMvpCtorTyping.mvp_fix_inv_cons hxf Σ0 kn target md).
@@ -264,7 +284,9 @@ Proof.
         -- apply mvp_fix_inv_cons; [exact hfx|]. intros _. symmetry. exact (mvp_field_rename _ _ _ hty).
 Qed.
 
-Theorem mvp_original_ncc_typed_cv {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_orig_orderb3 D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
+Theorem mvp_original_ncc_typed_cvl {wd : bool} (cvl : context -> Sort.t -> term -> term -> bool) (hcvl : mvp_cv_sound Σs cvl)
+  (wfΣt : wf Σt.1) (hlate : mvp_late_okb_d mvp_dx (mvp_late_cv3 D kn md) D kn target md)
+  (hlead : mvp_orig_lead_cvb cvl D kn target md) (hix : mvp_indexed_cvb cvl D kn target md) (hsorts : mvp_copy_sorts_okb D kn target md)
   (hccl : mvp_caps_closedb D kn target md = true)
   (hkx : forall k cmd, In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
      {ue : option LevelSet.t & mvp_ue_ok ue (global_ext_levels Σ) /\
@@ -295,7 +317,7 @@ Proof.
   - intros Ξ1 d Ξ2 e. apply (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 e). apply hbody. rewrite e.
     apply in_or_app. right. now left.
   - intros Ξ1 d Ξ2 eA hle hn.
-    apply (mvp_late_okb_d_spec _ _ D kn target md (proj1 (andb_prop _ _ hord)) b c hbI hcI #|Ξ1| d); [|exact hle|exact hn].
+    apply (mvp_late_okb_d_spec _ _ D kn target md hlate b c hbI hcI #|Ξ1| d); [|exact hle|exact hn].
     rewrite eA nth_error_app2 // Nat.sub_diag. reflexivity.
   - intros Ξ1 d Ξ2 ind k eA ho. apply (mvp_keys_complete D kn target md b c #|Ξ1| d ind k hbI hcI); [|exact ho].
     rewrite eA nth_error_app2 // Nat.sub_diag. reflexivity.
@@ -314,7 +336,7 @@ Proof.
     have hbd : d.(decl_body) = None. { apply hbody. rewrite eA. apply in_or_app. right. now left. }
     pose proof (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 eA hbd) as [_ [s' [hty [[es _]]]]]. cbn in es, hty. subst s'.
     have hinst := mvp_orig_lead_cvb_spec _ D kn target md
-      (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ D kn md) _ _ _ _ (proj2 (andb_prop _ _ hord))) b c hbI hcI #|Ξ1| d (ind, k) hn ho.
+      hlead b c hbI hcI #|Ξ1| d (ind, k) hn ho.
     have hceq := proj2 (mvp_caps_okb_spec D kn target md b c #|Ξ1| d ind k hcaps hbI hcI hn ho).
     rewrite hkc in hceq.
     have hcap : forall j0, In j0 (mvp_occ_captures D #|Ξ1| d.(decl_type)) -> j0 < #|Ξ1| /\
@@ -341,11 +363,11 @@ Proof.
     have hnp1 : Sort.is_propositional bc.(ind_sort)@[k.1.2] = false.
     { move: hnp => /forallb_forall /(_ bc hbcI). by case: Sort.is_propositional. }
     have hws : wf_sort Σ bc.(ind_sort)@[k.1.2] by rewrite hs; exact (mvp_wf_sort_source _ _ _ hty).
-    have ht := orig_occ_typed_g_t_ag (pst:=pst) (gcc:=gcc) (hup:=hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb_asmb _ _ _ _ hidx) hcps0
+    have ht := orig_occ_typed_g_t_ag_cv (pst:=pst) (gcc:=gcc) (hup:=hup) Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hblk hpa hidx hcps0
       ue hue k cmd hcm hcons (mvp_bcaps T k) mt hcapsA (cso:=mvp_cap_sort_okb_u) (cvx:=cvx) (hcvx:=hcvx)
       (mvp_base_in D (mvp_bkeys T) k)
       (fun b0 bc0 h => mvp_block_T_bixk_n2_body sb D kn target md ik keys univs T k cmd b0 bc0 hkb hcm h)
-      (eq_sym heb) wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw.
+      cvl hcvl (eq_sym heb) wfΣt _ _ Ξ1 d Ξ2 ind bc Ξc Ξr hfx hcap hceq eA hty ho hbc hs hcixb hinst hl eΞ hw.
     rewrite -hs in ht.
     refine (orig_occ_resort (hup := mvp_up_sound_ext Σt hup)
       (hc := mvp_cso_sound_u _ (hup := mvp_up_sound_ext Σt hup)) Σt wfΣt mvp_cap_sort_okb_u _ _
@@ -353,7 +375,7 @@ Proof.
     + unfold NestedMvpBetaChain.mvp_seqb. apply/orP. left. by apply/eqb_spec.
     + exact (copy_key_sort_wf_g_ag Σ0 md wfΣ0 ue hue k cmd (mvp_bcaps T k) hcapsA _ hws).
   - intros Ξ hl hw hinv hpre. have hc := mvp_mt_original_body _ _ hb.
-    have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b hbI.
+    have [_ [_ hor]] := mvp_indexed_cvb_spec _ _ _ _ _ hix b hbI.
     destruct (ind_indices b) as [|d0 ids] eqn:hi0.
     + (* index-free body: [type_Ind] on the parameters *)
       have hi : ind_indices b = [] by exact hi0.
@@ -365,7 +387,7 @@ Proof.
     + destruct (le_lt_dec #|cstr_args c| (mvp_first_occ D kn (List.rev (cstr_args c)))) as [hle|hgt]; cycle 1.
       { (* G7a: indexed body with a genuine occurrence: the result indices
            are checked in the leading prefix *)
-        have hri : mvp_res_inst_cvib (mvp_late_cve mvp_ex D kn md) D kn md b c.
+        have hri : mvp_res_inst_cvib cvl D kn md b c.
         { destruct hor as [h|h]; [discriminate|]. destruct (h c hcI) as [h'|h']; [lia|exact h']. }
         have [hlow hck] := andb_prop _ _ hri.
         constructor. rewrite (mvp_cindices_rename _ _ _ _ hb hj) -hl.
@@ -383,7 +405,7 @@ Proof.
         have hu : forallb (wf_universes Σs) c.(cstr_indices).
         { refine (ctx_inst_forallb _ _ _ _ _ _ (on_cindices oc)). intros t T0 ht.
           exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σs) mvp_wf_source (unlift_TermTyp ht)))). }
-        have ci := orig_res_inst wfΣt _ Ξr _ _ _ i b hb hg hlr hlow hck (mvp_lead_wf_src _ _ _ _ _ hb hj) hu hw.
+        have ci := orig_res_inst_cv cvl hcvl wfΣt _ Ξr _ _ _ i b hb hg hlr hlow hck (mvp_lead_wf_src _ _ _ _ _ hb hj) hu hw.
         have e : #|Ξr ++ nested_map_context sw
             (List.rev (firstn (mvp_first_occ D kn (List.rev (cstr_args c))) (List.rev (cstr_args c))))| =
           #|List.rev (cstr_args c)| - mvp_first_occ D kn (List.rev (cstr_args c)) + mvp_first_occ D kn (List.rev (cstr_args c)).
@@ -407,7 +429,9 @@ Proof.
 Qed.
 
 
-Lemma mvp_original_ncc_indices_cv {wd : bool} (wfΣt : wf Σt.1) (hord : mvp_orig_orderb3 D kn target md)
+Lemma mvp_original_ncc_indices_cvl {wd : bool} (cvl : context -> Sort.t -> term -> term -> bool) (hcvl : mvp_cv_sound Σs cvl)
+  (wfΣt : wf Σt.1) (hlate : mvp_late_okb_d mvp_dx (mvp_late_cv3 D kn md) D kn target md)
+  (hlead : mvp_orig_lead_cvb cvl D kn target md) (hix : mvp_indexed_cvb cvl D kn target md)
   (hsorts : mvp_copy_sorts_okb D kn target md) (hccl : mvp_caps_closedb D kn target md = true)
   (hkx : forall k cmd, In k (mvp_keys D kn target md) -> mvp_container D k = Some cmd ->
      {ue : option LevelSet.t & mvp_ue_ok ue (global_ext_levels Σ) /\
@@ -433,17 +457,17 @@ Proof.
   { cbn [snd mvp_original_constructor]. rewrite mvp_fields_result.
     rewrite skipn_all_app_eq; [by rewrite mvp_params_at_length|]. exact (mvp_cindices_rename _ _ _ _ hb hj). }
   rewrite eres.
-  have [_ [_ hor]] := mvp_indexed_capb_spec _ _ _ _ hidx b (nth_error_In _ _ hb).
+  have [_ [_ hor]] := mvp_indexed_cvb_spec _ _ _ _ _ hix b (nth_error_In _ _ hb).
   destruct (ind_indices b) as [|d0 ids] eqn:hi.
   - cbn. cbn in hci. have hl := ctx_inst_length (cf := config.default_checker_flags) hci. cbn in hl.
     destruct (cstr_indices c); [apply ctx_inst_nil|discriminate].
   - rewrite -hi. rewrite -hi in hci.
     destruct (le_lt_dec #|cstr_args c| (mvp_first_occ D kn (List.rev (cstr_args c)))) as [hle|hgt]; cycle 1.
     { (* G7a: genuine occurrence in an indexed body *)
-      have hri : mvp_res_inst_cvib (mvp_late_cve mvp_ex D kn md) D kn md b c.
+      have hri : mvp_res_inst_cvib cvl D kn md b c.
       { destruct hor as [h|h]; [discriminate|]. destruct (h c (nth_error_In _ _ hj)) as [h'|h']; [lia|exact h']. }
       have [hlow hck] := andb_prop _ _ hri.
-      have hnct := mvp_original_ncc_typed_cv wfΣt hord hsorts hccl hkx hcaps hdeps i b j c hb hj.
+      have hnct := mvp_original_ncc_typed_cvl cvl hcvl wfΣt hlate hlead hix hsorts hccl hkx hcaps hdeps i b j c hb hj.
       have hwF := copy_nct_wf _ _ _ _ hnct ltac:(rewrite mvp_params_context; exact mvp_params_wf_target).
       rewrite mvp_params_context in hwF.
       destruct (mvp_original_fields_prefix _ _ _ _ hb hj ltac:(lia)) as [Ξr [eF hlr]].
@@ -455,7 +479,7 @@ Proof.
       have hu : forallb (wf_universes Σs) c.(cstr_indices).
       { refine (ctx_inst_forallb _ _ _ _ _ _ hci). intros t T0 ht.
         exact (proj1 (andb_prop _ _ (typing_wf_universes (Σ := Σs) mvp_wf_source (unlift_TermTyp ht)))). }
-      have ci := orig_res_inst wfΣt _ Ξr _ _ _ i b hb hg hlr hlow hck (mvp_lead_wf_src _ _ _ _ _ hb hj) hu hwF.
+      have ci := orig_res_inst_cv cvl hcvl wfΣt _ Ξr _ _ _ i b hb hg hlr hlow hck (mvp_lead_wf_src _ _ _ _ _ hb hj) hu hwF.
       have e : #|List.rev (cstr_args c)| - mvp_first_occ D kn (List.rev (cstr_args c)) +
         mvp_first_occ D kn (List.rev (cstr_args c)) = #|cstr_args c| by rewrite List.length_rev; lia.
       rewrite e in ci. exact ci. }
@@ -471,5 +495,19 @@ Proof.
     intros t T0 h. exact (mvp_lift_typing_swap _ _ h).
 Qed.
 
+
+(** The run 134 forms: the instances at [mvp_late_cve] under
+    [mvp_orig_orderb3] and [mvp_indexed_capb]. *)
+Definition mvp_original_ncc_typed_cv {wd : bool} (hidxc : mvp_indexed_capb D kn target md) (wfΣt : wf Σt.1)
+  (hord : mvp_orig_orderb3 D kn target md) :=
+  @mvp_original_ncc_typed_cvl wd _ mvp_late_cv_sound wfΣt (proj1 (andb_prop _ _ hord))
+    (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ D kn md) _ _ _ _ (proj2 (andb_prop _ _ hord)))
+    (mvp_indexed_capb_late _ _ _ _ hidxc).
+
+Definition mvp_original_ncc_indices_cv {wd : bool} (hidxc : mvp_indexed_capb D kn target md) (wfΣt : wf Σt.1)
+  (hord : mvp_orig_orderb3 D kn target md) :=
+  @mvp_original_ncc_indices_cvl wd _ mvp_late_cv_sound wfΣt (proj1 (andb_prop _ _ hord))
+    (mvp_orig_lead_dvb_late _ _ _ (mvp_gate_cv_late_e _ D kn md) _ _ _ _ (proj2 (andb_prop _ _ hord)))
+    (mvp_indexed_capb_late _ _ _ _ hidxc).
 
 End OrigCv.

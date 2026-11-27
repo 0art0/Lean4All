@@ -1,6 +1,6 @@
 (** * Run 136: the G2 (ix) originals of the born block -- field typing
 
-    Twin of [mvp_fields_typed_cv] (NestedMvpBornOrigCvI4.v) over the ix
+    Twin of [mvp_fields_typed_cv] (NestedMvpBornOrigCv.v) over the ix
     occurrence [mvp_occurrence_k_ix] (NestedMvpShareIx.v): the fields of
     [mvp_original_constructor_sh_ix].  The proof is the original one with
     the occurrence, field view and sort read through the ix pieces; the
@@ -28,8 +28,8 @@ From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpCapTSound NestedMvpOrigSortU NestedMvpBornIxW NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornCtorN2 NestedMvpBorn NestedMvpBornTyping.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpBornOrigBx NestedMvpConvRup3 NestedMvpBornGxS.
-From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpIndexed3 NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpBornTwinsIx NestedMvpCtorTypingI4.
-From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpCtorTypingIx NestedMvpBornOrigCvI4.
+From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpIndexed3 NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpBornTwinsIx.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpCtorTypingIx.
 Set Default Goal Selector "!".
 
 Section OrigCv.
@@ -68,26 +68,26 @@ Let copy_nct_wf := @copy_nct_wf hxf cf gc Σ0 kn target md cps.
 Let mvp_body_sort_wf := @mvp_body_sort_wf cf gc pc pst gcc Σ0 kn md wfΣ0 onI.
 Let mvp_cindices_rename := @mvp_cindices_rename hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI.
 Let mvp_concl_typed := @mvp_concl_typed hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa hidx hcps0.
+Let mvp_fields_typed := @mvp_fields_typed orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg ne onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0.
 Let mvp_indices_closed := @mvp_indices_closed cf gc pc Σ0 kn md wfΣ0 onI.
 Let mvp_indices_fixed := @mvp_indices_fixed cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
 Let mvp_indices_inst := @mvp_indices_inst hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI.
 Let mvp_key_consistent := @mvp_key_consistent hxf cf gc pc Σ0 kn target md wfΣ0 onI hsrc.
 Let mvp_lead_wf_src := @mvp_lead_wf_src hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud fkn onI.
-Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_lift_typing_swap := @mvp_lift_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0.
 Let mvp_mt_original_body := @mvp_mt_original_body hxf Σ0 kn target md cps.
-Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI hidx.
+Let mvp_original_body_indices := @mvp_original_body_indices orc hxf cf gc pc Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb3_asmb _ _ _ _ hidx).
 Let mvp_original_fields_length := @mvp_original_fields_length hxf Σ0 kn target md cps.
 Let mvp_original_fields_prefix := @mvp_original_fields_prefix hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_original_fields_swap := @mvp_original_fields_swap hxf cf gc pc Σ0 kn target md cps wfΣ0 hud fkn ftg ne onI hsrc.
 Let mvp_params_app := @mvp_params_app cf gc pc Σ0 kn target md wfΣ0 fkn ftg onI.
-Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_params_wf_target := @mvp_params_wf_target orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0.
 Let mvp_source_body := @mvp_source_body cf gc pc Σ0 kn md onI.
 Let mvp_type_iind := @mvp_type_iind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
 Let mvp_type_ind := @mvp_type_ind hxf cf gc pc pst gcc Σ0 kn target md cps wfΣ0 hud onI hpa.
-Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0.
+Let mvp_typing_swap := @mvp_typing_swap orc hxf cf gc pc gcc Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0.
 Let mvp_wf_source := @mvp_wf_source cf gc pc Σ0 kn md wfΣ0 hud fkn onI.
-Let orig_res_inst := @orig_res_inst orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0.
+Let orig_res_inst := @orig_res_inst_cv orc hxf cf gc pc pst gcc Σ0 kn target md cps hup wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0 (mvp_late_cv3 D kn md) (@mvp_late_cv3_sound orc hxf cf gc pc pst gcc Σ0 kn md hup wfΣ0 hud fkn onI).
 
 Local Notation mvp_fix_inv := (@NestedMvpCtorTyping.mvp_fix_inv hxf Σ0 kn target md).
 Local Notation mvp_fix_inv_cons := (@NestedMvpCtorTyping.mvp_fix_inv_cons hxf Σ0 kn target md).

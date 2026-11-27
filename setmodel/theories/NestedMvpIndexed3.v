@@ -36,15 +36,7 @@ Lemma mvp_indexed_capb3_spec Σ kn target md : mvp_indexed_capb3 Σ kn target md
   (b.(ind_indices) = [] \/
    forall c, In c b.(ind_ctors) -> #|c.(cstr_args)| <= mvp_first_occ Σ kn (List.rev c.(cstr_args)) \/
      mvp_res_inst_cvib (mvp_late_cv3 Σ kn md) Σ kn md b c).
-Proof.
-  rewrite /mvp_indexed_capb3. move=> /forallb_forall h b hb.
-  move: (h b hb) => /andP [/andP [/forallb_forall ha /forallb_forall hr] hn].
-  split; [|split].
-  - intros d hd. move: (ha d hd). rewrite /is_assumption. now destruct (decl_body d).
-  - intros c t hc ht. move: (hr c hc) => /forallb_forall /(_ t ht) /andP [/andP [h1 h2] h3]. easy.
-  - move/orP: hn => [hn|/forallb_forall hc]; [left; now destruct (ind_indices b)|right].
-    intros c hc'. move: (hc c hc') => /orP [hle|hr']; [left; now apply Nat.leb_le|right; exact hr'].
-Qed.
+Proof. exact (mvp_indexed_cvb_spec _ Σ kn target md). Qed.
 
 Lemma mvp_indexed_capb3_assumptions Σ kn target md : mvp_indexed_capb3 Σ kn target md -> forall b, In b md.(ind_bodies) ->
   forallb is_assumption b.(ind_indices).

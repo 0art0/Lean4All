@@ -1,3 +1,73 @@
+**RESUME HERE (run 137, 2026-11-27).** Goal: remove the I4/I5 twins in place, finish the A6 born fold, design and start L6. Not wired, PA identical, `make -q real-all` = 0, gate ModelNestedEnvTests 101.5–102.5 s (baseline 102–108).
+
+### 0. Probes (vm, prop_checker_flags, cert419 `orcu uo419`, real env without A′ flag (the fold applies `mvp_np_md` itself); archive `design/upb-recorder/r137/`)
+- 137a (870 s), convSpec0 step of `mvp_mutualize_kkbx`: `mvp_kk_freshb` = true, `mvp_kkbx_born_okb` = false. The probe used `ContextSet.empty` universes; see 137e/f.
+- 137e (872 s), the conjuncts one by one: `np_okb` = true; all **20 stepchk conjuncts true** (bodies_g + step_ix premises on the born ix block of the fold).
+- 137f (432 s), with the real `typing_environment` universes: `np_wfub` = true, `np_sideb` = true. `mvp_np_checkb2` is **false under cert419** and **true under `orc_f`** (upb ≡ true), both on the fold env and on `rest0`. So the decidable part of the A6 step is all true on convSpec0 except the upb queries of `np_checkb2`, which cert419 lacks (recorder task: certify them and extend the table).
+- 137b (3743 s), typing top of the fold: freshb = true, `mvp_k_keptb_stdp` = false (the top is a replaced block, so the kept check does not apply), `bokb0` = false (empty universes; same artefact as 137a).
+- 137d (275 s), convSpec0 born block rank: 14 keys, 15 bodies, **maxrank 2, `mvp_brank_okb` = true**, 18 links.
+- 137c (born block rank at typing's top): still running at handoff (>2.5 h). Log `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r137/vm/Probe137c.log`; source archived.
+- 137g (per-key copy certificates on convSpec0, plain vs `_l` with `born_lok`): still running at handoff (>1.5 h). Log `/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r137/vm/Probe137g.log`; source archived.
+
+### 1. Proved [V] (commits 42435abd5, ca265a5a1, cea9faf56, 255d9ebc0, d6634bc7d, 587fb7a71, 44064ef41, 1c7c4d2aa, bb62091d9)
+- **I4/I5 twins deleted (18 files + `NestedMvpBornFinalStepU3x.v`, −9997 lines).**
+  - In place in CtorTyping: `orig_index_inst_cv`, `orig_occ_typed_g_tb_ag_cv`, `orig_occ_typed_g_t_ag_cv` and `orig_res_inst_cv` take `(cv) (hcv : mvp_cv_sound Σs cv)`. The old names are Definitions at `mvp_late_cv_sound`.
+  - BornOrigCv: section `hidx` is now `mvp_indexed_asmb`, and there is a new `mvp_indexed_cvb_spec`. `mvp_original_ncc_typed_cvl` / `_indices_cvl` are generic in `cvl` (hlate at cv3, hlead, hix). The old `_cv` names are instances (extra `hidxc : capb`).
+  - Indexed3's spec now goes through `mvp_indexed_cvb_spec`. CtorTypingIx, BornOrigIx and BornBodiesIx are re-pointed to the original names at cv3 (`mvp_late_cv3_sound`).
+  - BornBodiesFinal/U2/U3 are kept as they are, since their I5 twins only served the dead U3x.
+- **A6 fold: `ModelNestedKKBornFoldIx.v`.**
+  - The fold is `mvp_mutualize_kkbx`: born compile at replaced steps, upa pre-env on `mvp_np_md md'`, block `mvp_bshare_bixk_n3_ix`.
+  - `mvp_kkbx_born_okb` is the decidable acceptance (np checks + 20 stepchk conjuncts).
+  - The core `mvp_kkbx_born_core` runs the A′/ix route (`np_on_inductive_b`, `mvp_born_ix_final_bodies_g`, `nested_target_step_born_final_ix`) and is generic in the positivity criterion.
+  - The environment theorem is `mvp_kkbx_env_model_fold`, with the top at `mvp_true_pc`.
+  - The only named model premise is the L6 field `kbx_tau` of `mvp_kkbx_cert` (the born block's NewInd step).
+  - Fix of the stall: the parked file had a separate data oracle `orc0`, which the bodies lemma does not take. The block of `realized_cons_block` is now given explicitly.
+- In place: `np_on_inductive(_t/_b)` (NpOnInd, NpIndSorts, NpIndSortsB) are generic in the positivity criterion via the class `MvpNpPos` (instance `mvp_np_pos_pcuic`). BornPreG is generic in the pass through `mvp_born_pre_ex` (a Type sigma); `mvp_born_pre_env_ex` and the fold's `mvp_born_pre_env_upa_ex` are adapters. Its upa copy section in the fold was removed.
+- **L6** (design `design/R137-L6.md`):
+  - item 9: `NestedMvpBornRank.v`, the born-link graph, ranks and `mvp_brank_okb_spec`;
+  - item 7, syntactic half: `NestedMvpBornInstIx.v`, the block equations of the emitted ix block;
+  - item 8 stage A, in place: `TauCopy.BCorr`, the field correspondence generic in the link. TCopy t* and BornReal/Bwd b* are instances;
+  - item 8 stage B, in place: TauCorr `tau_*_certb_l lok` and `tau_icopies_corr_l` at `frec`. `tau_icopies_corr` is the instance at `lok = false`;
+  - `ModelNestedBornCorrR.v`:
+    - `born_blocks_corr_r_of_cert` and `born_copy_realization_of_cert`;
+    - the born key family (`born_fam_adm`, `born_fam_Kf`, fit/length/Ks facts) and `born_fam_realization` (the `kx_real` shape);
+    - the ranked oracle `born_lok` with `born_lok_sound`, which leaves one denotational premise `hk_den`;
+  - in place in BornTau: `born_tau_key_den`, the certificate-free denotation of a key occurrence (`iblock_original` at the capture values), factored out of `born_tau_key`.
+
+### 2. Open
+- `hk_den` discharge, 300–600 lines. The target field of a born link is `nfv_container ind' k' …` from `mvp_bixk_at_n2` (`mvp_copy_field_bixk_n2`). This needs a spec of `mvp_bixk_at_n2` (born ref of the normalised `tau_spec q tc`), plus a match of the field environment `tau_mix q Ec Et` with the born context (`d`, `cty`, `hγ`, `hcty`), then `born_tau_key_den`.
+- Per-key facts on the emitted block (decl, cu, inst, free, args, caps), 150–300 lines. Then TContainerG/NewIndG over the abstract key layer (800–1500), L6b (150–400) and L6c (300–600). Total 1700–3400 (R137-L6 §4).
+- Recorder: certify the upb queries of `mvp_np_checkb2` on convSpec0 and extend cert419.
+- Decision: the extra conjuncts of the born acceptance (R137-L6 §4: tau_block_okb, closedu, no_projs, mono, bounded/indices/params_noocb, `mvp_brank_okb`, per-key `tau_icopies_certb_l … born_lok`) would extend `mvp_kkbx_born_okb` (internal).
+- Small duplication: `born_tau_key_den` and `born_tau_key` share their ~20-line inversion prefix.
+
+### 3. Timings (isolated `rocq c`, s, before → after)
+| file | before | after |
+| --- | --- | --- |
+| NestedMvpCtorTyping | 31.79 | 31.84 / 31.85 |
+| NestedMvpBornOrigCv | 9.55 | 9.45 / 9.37 |
+| NestedMvpIndexed3 | 4.13 | 4.03 |
+| NestedMvpBornBodiesFinalU3 | 4.31 | 4.34 |
+| NestedMvpCtorTypingIx | 6.54 | 6.43 |
+| NestedMvpBornOrigIx | 10.28 | 10.20 |
+| NestedMvpBornBodiesIx | 8.43 | 8.29 |
+| NestedMvpNpOnInd | 4.24 | 4.18 |
+| NestedMvpNpIndSorts | 4.09 | 4.01 |
+| NestedMvpNpIndSortsB | 4.02 | 3.99 |
+| NestedMvpBornFinalStepNp | 4.15 | 4.12 |
+| NestedMvpBornFinalStepNpIx | 4.07 | 3.99 |
+| NestedMvpBornPreG | 3.96 | 4.05 (+2.2%) |
+| ModelNestedKKBornFinalU / U2 / U3 | 6.11 / 6.12 / 6.11 | 6.17 / 6.15 / 6.15 |
+| ModelNestedKKBornFold | 6.46 | 6.42 |
+| ModelNestedTauCopy | 5.68 | 5.78 (+1.7%) |
+| ModelNestedTauCorr | 7.91 | 7.76 (A), 7.92 / 7.89 (B) |
+| ModelNestedBornReal | 4.56 | 4.43 |
+| ModelNestedBornRealBwd | 5.45 | 5.18 |
+| ModelNestedBornTau | 6.24 / 6.57 (back to back) | 6.33 / 6.36 |
+| gate ModelNestedEnvTests | 102–108 baseline | 102.55 / 102.54 (layer 1), 101.46 / 101.99 (stage A), 102.38 / 101.89 (stage B) |
+
+The new files are ModelNestedKKBornFoldIx 7.03, NestedMvpBornRank 3.96, NestedMvpBornInstIx 4.00 and ModelNestedBornCorrR 4.66, about 19.7 s added in total. The deleted I4/I5 twins (19 files, including CtorTypingI4 with 2061 lines and CtorTypingI5 with 4050 lines) remove far more compile time than that; they were not timed one by one. U3x alone was 4.21 s.
+
 **RESUME HERE (run 136, 2026-11-26).** Goal: G2 (ix) originals with the field-24 arm and `mvp_born_final_bodies_g` for the ix share; mid-run PRIORITY CHANGE from the coordinator: weaken in place and delete the generated twins. Not wired, PA identical, `make -q real-all` = 0, gate ModelNestedEnvTests 103.5 s (baseline 102–108).
 
 ### 0. Probes (vm, prop_checker_flags, cert419 `orcu uo419`, convSpec0 under A′; archive `design/upb-recorder/r136/`)

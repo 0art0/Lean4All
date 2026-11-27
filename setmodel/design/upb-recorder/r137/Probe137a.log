@@ -1,0 +1,21 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+     = (MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "convSpec0",
+        [(MPfile ["PCUICCumulativitySpec"; "PCUIC"; "MetaRocq"], "convSpec0")],
+        [], 961, 959)
+     : (((kername × list kername) × list kername) × nat) × nat
+Finished transaction in 12.354 secs (12.316u,0.036s) (successful)
+     = (true, false)
+     : bool × bool
+Finished transaction in 870.245 secs (868.149u,2.035s) (successful)

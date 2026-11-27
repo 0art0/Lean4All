@@ -416,6 +416,14 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
 
+### 3.14 Update after run 137 (2026-11-27)
+
+| Item | Status |
+|---|---|
+| I4/I5 twins | deleted (19 files); `orig_*_cv` and `mvp_original_ncc_*_cvl` generic in the late oracle, in place |
+| A6 | fold proved [V] (`mvp_kkbx_env_model_fold`, top at `mvp_true_pc`); premise L6 `kbx_tau`; decidable part true on convSpec0 [vm] except `np_checkb2` under cert419 (true under `orc_f`) |
+| L6 | design R137-L6.md; rank (item 9), instance (item 7), link-generic certificate (item 8, in place), ranked realization [V] up to `hk_den`; remaining 1700–3400 lines |
+
 ### 3.13 Update after run 136 (2026-11-26)
 
 | Item | Status |

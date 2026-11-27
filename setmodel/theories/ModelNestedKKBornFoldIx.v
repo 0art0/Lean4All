@@ -1,0 +1,501 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Runs 136–137 (A6, born arm of link L7 under A′ with the G2 share): the fold
+    with the born G2 (ix) compile at the replaced steps
+
+    [mvp_mutualize_kkbx] is [mvp_mutualize_kkb] (ModelNestedKKBornFold.v)
+    with one change at a replaced step: the renamed source block [md'] is
+    first made uniform ([mvp_np_md], A′), then passed through the
+    pre-environment pass with the extended table
+    ([mvp_born_pre_env_upa]), and the block put at the fresh name is the
+    G2 share [mvp_bshare_bixk_n3_ix] of the result.  This is the layout of
+    the acceptance probes of runs 133–136 on [convSpec0].
+    - [mvp_born_pre_env_upa_ex]: the pass with the extended table is an
+      instance of [mvp_born_pre_ex], so the universe and [on_inductive]
+      facts come from NestedMvpBornPreG.v (generalised in place, run 137);
+    - [mvp_kkbx_born_okb]: the decidable checks of a replaced step: the A′
+      side checks ([mvp_np_okb], [mvp_np_checkb2], [mvp_np_wfub],
+      [mvp_np_sideb]) and the premises of [mvp_born_ix_final_bodies_g] and
+      of [nested_target_step_born_final_ix] at the pass result;
+    - [mvp_kkbx_cert]: the per-step certificate: [mvp_ue_ok] of the level
+      table (a Prop) and the model link L6 ([kbx_tau]); the body check is
+      NOT a field any more (discharged by [mvp_born_ix_final_bodies_g]);
+    - [mvp_kkbx_born_core], [mvp_kkbx_env_step], [mvp_kkbx_env_plain]: the
+      fold below the top;
+    - [mvp_kkbx_env_model_fold]: the top, kept, renamed, re-checked
+      ([mvp_k_keptb_stdp]) and compiled the same A′/ix way: the core is
+      generic in the criterion (the A′ re-check [np_on_inductive_b] is
+      generic through [MvpNpPos], NestedMvpNpOnInd.v), so it runs at
+      [mvp_true_pc] for the top. *)
+From Equations Require Import Equations.
+From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityDefault PCUICWeakeningEnvTyp
+  PCUICWfUniverses PCUICGuardSpecification PCUICUnivSubstitutionConv.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect.
+From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
+From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp ModelSound
+  ModelGlobal ModelInductive ConsistencySpec ModelTypedOccurrences ModelNestedTau ModelNestedNewInd
+  SupportedSpec SupportedNestedSpec NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpInfer
+  NestedSupportedTarget NestedMvpBodyCheck NestedMvpConv NestedMvpConvD
+  ModelNestedGenv ModelNestedEnv NestedMvpMutualize NestedMvpMutualizeK NestedMvpMutualizePos
+  NestedMvpMutualizeKWf NestedMvpMutualizeKLast NestedMvpMutualizeKCheck NestedMvpMutualizeKKept
+  NestedMvpMutualizeKKeptP NestedMvpMutualizeKK NestedMvpMutualizeKKModel
+  NestedMvpMutualizeKKEnv NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornBody
+  ModelNestedBlockRealization ModelNestedBornStep NestedMutualDeclarations
+  NestedMvpNormPass NestedMvpNormGen NestedMvpBornPreG
+  NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn
+  ModelNestedKKBornFinal.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
+  PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
+  NestedMutualTyping NestedMutualChecking NestedStagedTyping
+  NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
+  NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornIxW NestedMvpBornNu
+  NestedMvpArgSOpenD15 NestedMvpBornBeta2 NestedMvpBornKey NestedMvpBornGxS NestedMvpBornL11 NestedMvpBornN15
+  NestedMvpBornFinal NestedMvpBornArityN2 NestedMvpBornArityFinal NestedMvpBornArity NestedMvpBornLevels
+  NestedMvpBodyCheck NestedMvpBornCtorN2 NestedMvpBornFinalStep
+  NestedMvpCapT NestedMvpBornOrigBx NestedMvpBornValidN2 NestedMvpBornCtorAsm NestedMvpBornBodyFinal
+  NestedMvpBornTyckAll NestedMvpBornFieldCkC NestedMvpUeMono NestedMvpBornCtorN15
+  NestedMvpBornLp NestedMvpEnvLevels NestedMvpFixLeq NestedMvpFixN2 NestedMvpBornLeadN2 NestedMvpBornLeadGx2 NestedMvpBornLx
+  NestedMvpBornN2Bridge NestedMvpBornOld NestedMvpBornTyping NestedMvpBornChecksN3 NestedMvpLateG NestedMvpBornCtor
+  NestedMvpBornBodiesFinal NestedMvpFixLeq2 NestedMvpBornBodyFinalU2.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx
+  NestedMvpIndexed3.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuardCorrect PCUICStructuralGuard.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedGenv NestedSupportedTarget NestedMvpNonUniform NestedMvpNonUniformCheck2 NestedMvpNpOnInd NestedMvpNpIndSortsB NestedMvpBornFinalStepNp NestedMvpBornFinalStepIx.
+From MetaRocq.SetModel Require Import NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpBornOrigIx NestedMvpBornTwinsIx NestedMvpBornBodiesIx NestedMvpIndexed3 NestedMvpBornOrigCv NestedMvpBornCopiesIx NestedMvpBornBodiesFinalU2.
+From MetaRocq.SafeChecker Require Import PCUICStructuralGuard.
+From MetaRocq.SetModel Require Import ModelNestedKKBornFold NestedMvpNormGenUpA NestedMvpNormGenUpA NestedMvpNonUniform NestedMvpNonUniformCheck2 NestedMvpNpOnInd NestedMvpNpIndSortsB
+  NestedMvpCompileIx NestedMvpShareIx NestedMvpBornFinalStepIx NestedMvpBornCopiesIx NestedMvpBornBodiesFinalU2 NestedMvpIndexed3
+  NestedMvpOrigIxChecks NestedMvpBornOrigCv NestedMvpBornTwinsIx NestedMvpBornBodiesIx NestedMvpBornTyckAll NestedMvpBornBodiesFinal NestedMvpEnvLevels
+  NestedMvpZeta NestedMvpZetaTypingG NestedMvpNormPassOn.
+Set Default Goal Selector "!".
+Import PCUICEnvironment.
+
+(** The A′ pass with the extended table is an instance of
+    [mvp_born_pre_ex] (NestedMvpBornPreG.v). *)
+Lemma mvp_born_pre_env_upa_ex rest kn md0 md : mvp_born_pre_env_upa rest kn md0 = Some md -> mvp_born_pre_ex rest kn md0 md.
+Proof.
+  rw /mvp_born_pre_env_upa. destruct (mvp_zeta_block kn md0) as [md1|] eqn:hz; [|discriminate].
+  intros hn. eexists md1, _. split; [exact hz|exact hn].
+Qed.
+
+
+(** ** The fold *)
+Section KKBXFoldDef.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {ft : mvp_ftab}.
+Context (sb : bool)
+  (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
+  (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2)
+  (cs : list kername).
+
+(** The pre-environment pass of a replaced step, after the non-uniform
+    parameters are made indices ([mvp_np_md], A′) and with the extended
+    candidate table ([mvp_born_pre_env_upa]). *)
+Definition mvp_kkbx_pre (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) :
+  option mutual_inductive_body :=
+  mvp_born_pre_env_upa d' kn (mvp_np_md md').
+
+(** The born data of the pre-environment block [md2] over [d'], under the
+    tables of the step. *)
+Definition mvp_kkbx_bshare (d' : global_declarations) (kn : kername) (md2 : mutual_inductive_body) : mvp_bshared :=
+  let tg := mvp_target_name d' kn in
+  mvp_bshare_bixk_n3_ix (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) sb d' kn tg md2.
+
+(** The block of a replaced step.  When the pre-environment pass fails the
+    plain compile is kept (the check of the fold refuses that step). *)
+Definition mvp_kkbx_block (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body)
+  : mutual_inductive_body :=
+  match mvp_kkbx_pre d' kn md' with
+  | Some md2 => (mvp_kkbx_bshare d' kn md2).(bsh_mt)
+  | None => mvp_compile d' kn (mvp_target_name d' kn) md'
+  end.
+
+Definition mvp_kkbx_fstep (d' : global_declarations) (ρ : list (kername × kername))
+  (kn : kername) (md : mutual_inductive_body) : global_declarations × list (kername × kername) :=
+  let md' := mvp_kk_ren ρ kn md in
+  if mvp_k_replb cs kn md then
+    let tg := mvp_target_name d' kn in
+    ((kn, InductiveDecl md') :: (tg, InductiveDecl (mvp_kkbx_block d' kn md')) :: d', (kn, tg) :: ρ)
+  else ((kn, InductiveDecl md') :: d', ρ).
+
+Fixpoint mvp_mutualize_kkbx (decls : global_declarations)
+  : global_declarations × list (kername × kername) :=
+  match decls with
+  | [] => ([], [])
+  | (kn, ConstantDecl cb) :: rest =>
+    let r := mvp_mutualize_kkbx rest in ((kn, ConstantDecl cb) :: r.1, r.2)
+  | (kn, InductiveDecl md) :: rest =>
+    let r := mvp_mutualize_kkbx rest in mvp_kkbx_fstep r.1 r.2 kn md
+  end.
+
+Lemma mvp_kkbx_fstep_repl d' ρ kn md :
+  mvp_k_replb cs kn md ->
+  mvp_kkbx_fstep d' ρ kn md =
+  ((kn, InductiveDecl (mvp_kk_ren ρ kn md)) ::
+   (mvp_target_name d' kn, InductiveDecl (mvp_kkbx_block d' kn (mvp_kk_ren ρ kn md))) :: d',
+   (kn, mvp_target_name d' kn) :: ρ).
+Proof. intros h. by rw /mvp_kkbx_fstep h. Qed.
+
+Lemma mvp_kkbx_fstep_kept d' ρ kn md :
+  mvp_k_replb cs kn md = false ->
+  mvp_kkbx_fstep d' ρ kn md = ((kn, InductiveDecl (mvp_kk_ren ρ kn md)) :: d', ρ).
+Proof. intros h. by rw /mvp_kkbx_fstep h. Qed.
+
+(** The alias domain is the list of replaced names, as for the plain fold. *)
+Lemma mvp_kkbx_dom decls : map fst (mvp_mutualize_kkbx decls).2 = mvp_k_repl cs decls.
+Proof.
+  induction decls as [|[kn [cb|md]] rest IH]; cbn; [reflexivity|exact IH|].
+  rw /mvp_kkbx_fstep. case: mvp_k_replb => /=; by rw IH.
+Qed.
+
+End KKBXFoldDef.
+
+(** ** The decidable checks of a replaced step *)
+Section KKBXBornOk.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {cf : checker_flags}.
+Context (sb : bool) (wd : bool).
+
+(** The premises of [mvp_born_ix_final_bodies_g] and of
+    [nested_target_step_born_final_ix] at the pass result [md2]. *)
+Definition mvp_kkbx_stepchk {ft : mvp_ftab} {ft2 : mvp_ftab2} (Σ0 : global_env) (kn tg : kername)
+  (md2 : mutual_inductive_body) (Lf : mvp_btab -> LevelSet.t) : bool :=
+  let D := Σ0.(declarations) in
+  let b := mvp_bshare_bixk_n3_ix (orc := orc) sb D kn tg md2 in
+  let bo := mvp_bshare_ix_old (orc := orc) Σ0 kn tg md2 sb in
+  let ik := mvp_inner_keys_ix D kn tg md2 in
+  forallb is_assumption md2.(ind_params) &&
+  mvp_born_origs_itargetb_g tg md2 b.(bsh_sh).(msh_origs) &&
+  mvp_born_okb_final sb D kn tg md2 Lf b &&
+  mvp_source_okb md2 && mvp_block_okb md2 && mvp_indexed_capb3 D kn tg md2 &&
+  mvp_born_consb_t D md2 [] b.(bsh_T) &&
+  mvp_born_okb_final sb D kn tg md2 Lf bo &&
+  mvp_born_cps0b md2 b.(bsh_cps) &&
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_icontb D bo &&
+  NestedMvpBornBodiesFinalU2.mvp_born_keys_chkb2 sb D tg md2 bo &&
+  mvp_born_tyck_allb sb D tg md2 (mvp_tab_levels_e D md2 md2 b.(bsh_T)) bo &&
+  mvp_late_okb_ix D kn tg md2 ik mvp_dx (mvp_late_cv3 D kn md2) &&
+  mvp_orig_lead_ix D kn tg md2 ik (mvp_late_cv3 D kn md2) &&
+  mvp_copy_sorts_ix D kn tg md2 ik &&
+  mvp_caps_closed_ix D kn tg md2 ik &&
+  mvp_caps_ok_ix D kn tg md2 ik && mvp_deps_gokb_ix D kn tg md2 ik wd &&
+  mvp_indexed_cvb_ix D kn tg md2 (mvp_late_cv3 D kn md2) &&
+  mvp_born_oldkeyb_ix D kn tg md2 b.(bsh_T).
+
+Context
+  (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
+  (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2)
+  (Lff : global_declarations -> kername -> mutual_inductive_body -> mutual_inductive_body -> mvp_btab -> LevelSet.t).
+
+Definition mvp_kkbx_born_okb (univs : ContextSet.t) (retro : Retroknowledge.t)
+  (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
+  let Σ0 := mk_global_env univs d' retro in
+  mvp_np_okb md' && mvp_np_checkb2 d' kn md' &&
+  mvp_np_wfub (arities_env (Σ0, md'.(ind_universes)) kn (mvp_np_md md')) (mvp_np_md md') &&
+  mvp_np_sideb (global_ext_constraints (Σ0, md'.(ind_universes))) md' &&
+  match mvp_kkbx_pre d' kn md' with
+  | Some md2 =>
+    let tg := mvp_target_name d' kn in
+    mvp_kkbx_stepchk (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) Σ0 kn tg md2 (Lff d' kn md' md2)
+  | None => false
+  end.
+End KKBXBornOk.
+
+Module ModelNestedKKBornFoldIx (Import Z : IZFU) (Import C : ChoiceOp Z).
+Module Import BX := ModelNestedKKBornFold.ModelNestedKKBornFold Z C.
+Import BX.BF BX.BF.KE BX.BF.KE.KM BX.BF.KE.KM.E BX.BF.KE.KM.E.TauGenv BX.BF.KE.KM.E.L.
+
+Section KKBXFold.
+Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf} {cf : checker_flags}.
+Context (sb : bool) (wd : bool)
+  (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
+  (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2)
+  (Lff : global_declarations -> kername -> mutual_inductive_body -> mutual_inductive_body -> mvp_btab -> LevelSet.t)
+  (cs : list kername).
+Local Abbreviation mkb := (mvp_mutualize_kkbx (orc := orc) sb ftf ft2f cs).
+Local Abbreviation blk := (mvp_kkbx_block (orc := orc) sb ftf ft2f).
+Local Abbreviation bokb := (mvp_kkbx_born_okb (orc := orc) sb wd ftf ft2f Lff).
+
+#[local] Instance mvp_kkbxd_pst : PositivityStable := PCUICWeakeningEnvTyp.comparison_positivity_stable.
+#[local] Instance mvp_kkbxd_true_pst : @PositivityStable mvp_true_pc.
+Proof. constructor; intros; exact tt. Qed.
+#[local] Instance mvp_kkbxd_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ _ _ => tt.
+
+(** *** The per-step certificate of a replaced step *)
+Record mvp_kkbx_cert (univs : ContextSet.t) (retro : Retroknowledge.t) (d' : global_declarations)
+  (kn : kername) (md' : mutual_inductive_body) : Type := {
+  kbx_md2 : mutual_inductive_body;
+  kbx_pre : mvp_kkbx_pre d' kn md' = Some kbx_md2;
+  (** the level table covers the levels of the emitted block (a Prop, as
+      [hue] of the born step) *)
+  kbx_ue :
+    let tg := mvp_target_name d' kn in
+    mvp_ue_ok (Some (Lff d' kn md' kbx_md2
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f d' kn kbx_md2).(bsh_T)))
+      (global_ext_levels (mk_global_env univs d' retro, kbx_md2.(ind_universes)));
+  (** link L6 (with the A′ and pre-environment passes) *)
+  kbx_tau : forall g : genv,
+    let tg := mvp_target_name d' kn in
+    let mt := blk d' kn md' in
+    realized_env_model (mk_global_env univs d' retro) g ->
+    realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) (block_step g tg mt) ->
+    ∑ g' : genv, realized_env_model
+      (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g' }.
+
+(** The A′ on_inductive, the pass, the born G2 step with its bodies, then
+    the certificate. *)
+Lemma mvp_kkbx_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} {hnposd : MvpNpPos pcd} {hpxs : mvp_px_sound hxf} univs retro d' kn md' (g : genv)
+  {hup : mvp_up_sound univs.2} :
+  let Σ0 := mk_global_env univs d' retro in
+  let tg := mvp_target_name d' kn in
+  let mt := blk d' kn md' in
+  wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
+  wf (positivity_criterion := pcd) (mk_global_env univs ((kn, InductiveDecl md') :: d') retro) ->
+  realized_env_model Σ0 g ->
+  bokb univs retro d' kn md' ->
+  mvp_kkbx_cert univs retro d' kn md' ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((tg, InductiveDecl mt) :: d') retro) ×
+  ∑ g' : genv, realized_env_model
+    (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d') retro) g'.
+Proof.
+  intros Σ0 tg mt w wk Rg hok [md2 hpre hue htau].
+  have [fkn [hud onI]] : fresh_global kn d' × on_udecl univs md'.(ind_universes) ×
+    on_inductive (pc := pcd) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md'.
+  { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on]. split; [exact f|]. split; [exact hud'|exact on]. }
+  move: hok htau. rw /mvp_kkbx_born_okb /mt /mvp_kkbx_block hpre. fold Σ0 tg.
+  move=> /andP [/andP [/andP [/andP [hnp hchk] hwu] hside] hck] htau.
+  have wd0 : wf (positivity_criterion := pcd) Σ0.
+  { destruct wk as [hu hd]. cbn in hd. depelim hd. split; [exact hu|exact hd]. }
+  have onIn := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcd) (pst := pstd) (hnpos := hnposd) (gcc := structural_guard_checker_correct)
+    Σ0 kn md' hnp (hup := hup) wd0 hud fkn onI hchk hwu hside.
+  have eun := mvp_np_md_universes md'.
+  have wn : wf (positivity_criterion := pcd)
+    (mk_global_env univs ((kn, InductiveDecl (mvp_np_md md')) :: d') retro).
+  { have wd1 := wd0. destruct wd1 as [hu hd]. split; [exact hu|]. cbn. constructor; [exact hd|].
+    constructor; [exact fkn| |]; cbn; rw eun; [exact hud|exact onIn]. }
+  have hpx := mvp_born_pre_env_upa_ex d' kn (mvp_np_md md') md2 hpre.
+  have onI2 := mvp_born_pre_oi_g (gcc := structural_guard_checker_correct) (pcd := pcd)
+    (pstd := pstd) univs retro d' kn (mvp_np_md md') md2 wn hpx.
+  have hu2 : md2.(ind_universes) = (mvp_np_md md').(ind_universes)
+    := mvp_born_pre_univ_g d' kn (mvp_np_md md') md2 hpx.
+  rw eun in hu2, onI2. rw -hu2 in onI2, hud.
+  move: hck. rw /mvp_kkbx_stepchk. cbn zeta.
+  move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [/andP [hpa hit] hfin] hsrc] hblk] hidx] hcs0] hok] hc0] hic] hk2] hty] hlate] hlead] hsorts] hccl] hcaps] hdeps] hidxi] hokk].
+  have ftg : fresh_global tg d' := mvp_target_name_fresh d' kn.
+  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq d' kn (eq_sym e'))).
+  have hbod := mvp_born_ix_final_bodies_g (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2)
+    (gc := structural_guard_checker) (pc := mvp_triv_pc) (pst := mvp_triv_pst) (gcc := structural_guard_checker_correct)
+    Σ0 kn tg md2 sb (Lff d' kn md' md2) hcs0 w mvp_triv_accepts hud fkn ftg ne onI2 hsrc hblk hpa hidx hue hok hc0 hic hk2 hty
+    (wd := wd) hlate hlead hsorts hccl hcaps hdeps hidxi hokk.
+  destruct (nested_target_step_born_final_ix (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) orc (pc := mvp_triv_pc)
+    sb (Lff d' kn md' md2) univs retro d' kn md2 w mvp_triv_accepts hud fkn onI2 hpa hit hfin (hbod hup hpxs))
+    as [wft [onT [[hsup hpl] hsh]]].
+  split; [exact wft|].
+  exact (htau g Rg (G.realized_cons_block univs retro tg (bsh_mt (mvp_bshare_bixk_n3_ix (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) sb d' kn tg md2)) d' g w ftg Rg hud onT hsup hpl)).
+Qed.
+
+(** *** The decidable check of the fold *)
+Definition mvp_kkbx_stepb univs retro (rest : global_declarations) (x : kername × global_decl) : bool :=
+  let d' := (mkb rest).1 in
+  let ρ := (mkb rest).2 in
+  mvp_kk_freshb x.1 d' &&
+  match x.2 with
+  | ConstantDecl _ => true
+  | InductiveDecl md =>
+    let kn := x.1 in
+    let md' := mvp_kk_ren ρ kn md in
+    let tg := mvp_target_name d' kn in
+    if mvp_k_replb cs kn md then bokb univs retro d' kn md'
+    else
+      mvp_s2_keys_okb d' kn tg md' &&
+      mvp_closedb (declared_name (mk_global_env ContextSet.empty ((kn, InductiveDecl md') :: d') Retroknowledge.empty)) md' &&
+      mvp_tbl_fok d' tg md' kn && mvp_nested_cap_okb d' kn md'
+  end.
+
+Fixpoint mvp_kkbx_envb univs retro (pre base : global_declarations) : bool :=
+  match pre with
+  | [] => true
+  | x :: pre' => mvp_kkbx_stepb univs retro (pre' ++ base) x && mvp_kkbx_envb univs retro pre' base
+  end.
+
+(** The certificates of the replaced steps of [pre]. *)
+Definition mvp_kkbx_step_certT univs retro (rest : global_declarations) (x : kername × global_decl) : Type :=
+  match x.2 with
+  | InductiveDecl md =>
+    if mvp_k_replb cs x.1 md
+    then mvp_kkbx_cert univs retro (mkb rest).1 x.1 (mvp_kk_ren (mkb rest).2 x.1 md)
+    else unit
+  | ConstantDecl _ => unit
+  end.
+
+Fixpoint mvp_kkbx_certs univs retro (pre base : global_declarations) : Type :=
+  match pre with
+  | [] => unit
+  | x :: pre' => mvp_kkbx_step_certT univs retro (pre' ++ base) x × mvp_kkbx_certs univs retro pre' base
+  end.
+
+Definition mvp_kkbx_fixP (rest : global_declarations) (x : kername × global_decl) : Prop :=
+  match x.2 with InductiveDecl md => mvp_k_nestsb (map fst (mkb rest).2) x.1 md = false | _ => True end.
+
+
+Lemma mvp_kkbx_model_const univs retro d' kn cb (g : genv) :
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((kn, ConstantDecl cb) :: d') retro) ->
+  (cb.(cst_quot) = None -> cb.(cst_body) <> None) ->
+  realized_env_model (mk_global_env univs d' retro) g ->
+  realized_env_model (mk_global_env univs ((kn, ConstantDecl cb) :: d') retro)
+    (mk_genv (const_of g kn cb) g.(g_ind) g.(g_ctor) g.(g_branch)).
+Proof.
+  intros [hu hdecls] haf0 IH.
+  have er := rm_prim_free _ _ IH. cbn in er. subst retro.
+  cbn in hdecls. inversion hdecls as [|? ? ? hrest hd]; subst.
+  have wfr : wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs d' Retroknowledge.empty)
+    by (split; [exact hu|exact hrest]).
+  pose proof (kn_fresh _ _ _ _ _ _ hd) as hfresh. pose proof (on_udecl_udecl _ _ _ _ _ _ hd) as hud.
+  pose proof (on_global_decl_d _ _ _ _ _ _ hd) as hon. cbn in hud, hon.
+  apply (G.realized_cons_const univs Retroknowledge.empty kn cb d' _ _ wfr eq_refl hfresh IH).
+  unfold on_constant_decl in hon. destruct hon as [hon [hquot]]. destruct hon as [hbody' [s [hty _]]].
+  cbn in hbody', hty.
+  destruct (realized_sound_in _ _ (cst_universes cb) _ IH wfr eq_refl) as [snd _].
+  destruct (snd [] _ _ hty) as [hwty [_ hhd]].
+  have noq : cst_quot cb = None.
+  { destruct (cst_quot cb) as [k|] eqn:hk; [|reflexivity].
+    destruct (quot_decl_info _ _ _ _ hquot hk) as [_ [hs _]]. cbn in hs. discriminate. }
+  destruct (cst_body cb) as [b|] eqn:hb; cbn in hbody'; [|elim (haf0 noq); reflexivity].
+  destruct (snd [] _ _ hbody') as [hwb [hsem]].
+  split; [exact hud|]. split; [exact hwty|]. split; [intros b' e; rw hb in e; injection e as <-; exact hwb|].
+  split; [intros k hk; rw noq in hk; discriminate|].
+  split; [constructor; intros hk; rw noq in hk; discriminate|].
+  constructor. intros v hv. unfold const_val. rw hb. exact (hsem v (fun _ => ∅) hv ttS).
+Qed.
+
+(** *** One step below the top *)
+Lemma mvp_kkbx_env_step univs retro rest x {hup : mvp_up_sound univs.2} {hpxs : mvp_px_sound hxf} :
+  mvp_kkbx_fixP rest x ->
+  mvp_kkbx_stepb univs retro rest x ->
+  mvp_kkbx_step_certT univs retro rest x ->
+  mvp_kk_axP x ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (x :: rest) retro) ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (mkb rest).1 retro) ->
+  extends (mk_global_env univs rest retro) (mk_global_env univs (mkb rest).1 retro) ->
+  forall g : genv, realized_env_model (mk_global_env univs (mkb rest).1 retro) g ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (mkb (x :: rest)).1 retro) ×
+  extends (mk_global_env univs (x :: rest) retro) (mk_global_env univs (mkb (x :: rest)).1 retro) ×
+  ∑ g' : genv, realized_env_model (mk_global_env univs (mkb (x :: rest)).1 retro) g'.
+Proof.
+  destruct x as [kn [cb|md]]; intros hfix hst hcert hax wfs wf0 ext g IH;
+    move: hst; rw /mvp_kkbx_stepb; cbn [fst snd]; move=> /andP [/mvp_kk_freshb_spec fkn hst].
+  - have [w e] := mvp_kk_wf_weaken_ext univs retro rest (mkb rest).1 kn _ wfs wf0 ext fkn.
+    split; [exact w|]. split; [exact e|].
+    eexists. exact (mvp_kkbx_model_const univs retro _ kn cb g w hax IH).
+  - have md'e : mvp_kk_ren (mkb rest).2 kn md = md
+      by rw /mvp_kk_ren (hfix : mvp_k_nestsb (map fst (mkb rest).2) kn md = false).
+    have [wk ek] := mvp_kk_wf_weaken_ext univs retro rest (mkb rest).1 kn _ wfs wf0 ext fkn.
+    move: hst hcert. rw /mvp_kkbx_step_certT. cbn [fst snd mvp_mutualize_kkbx].
+    case hr: (mvp_k_replb cs kn md).
+    + rw (mvp_kkbx_fstep_repl (orc := orc) sb ftf ft2f cs _ _ kn md hr) md'e. cbn [fst].
+      set d' := (mkb rest).1. set tg := mvp_target_name d' kn. set mt := blk d' kn md.
+      intros hok c.
+      have [wft [g' Rg']] := mvp_kkbx_born_core (pcd := pcuic_positivity_criterion) (pstd := mvp_kkbxd_pst) (hnposd := mvp_np_pos_pcuic) (hpxs := hpxs) (hup := hup)
+        univs retro d' kn md g wf0 wk IH hok c.
+      have ne : tg <> kn := mvp_target_name_neq d' kn.
+      have fkn2 : fresh_global kn ((tg, InductiveDecl mt) :: d') by constructor; [exact ne|exact fkn].
+      have ext2 := mvp_kk_ext_cons_fresh univs retro rest d' (tg, InductiveDecl mt) ext.
+      have [w2 e2] := mvp_kk_wf_weaken_ext univs retro rest ((tg, InductiveDecl mt) :: d') kn _ wfs wft ext2 fkn2.
+      split; [exact w2|]. split; [exact e2|]. exists g'. exact Rg'.
+    + rw (mvp_kkbx_fstep_kept (orc := orc) sb ftf ft2f cs _ _ kn md hr) md'e. cbn [fst].
+      move=> /andP [/andP [/andP [hs2 clo] htbl] hck] _.
+      split; [exact wk|]. split; [exact ek|].
+      have wk' := wk. destruct wk' as [hu hd]. cbn in hd. depelim hd. destruct o as [_ ud hud onI].
+      eexists.
+      exact (nested_tau_cons_checked_gen_c (pc := pcuic_positivity_criterion) (pst := mvp_kkbxd_pst) (hup := hup) (hpxs := hpxs)
+        univs retro (mkb rest).1 kn md g hs2 wf0 (fun _ _ _ _ _ h => h) fkn IH hud onI clo htbl hck).
+Qed.
+
+(** *** The fold below the top *)
+Lemma mvp_kkbx_env_plain univs retro base (g0 : genv) {hup : mvp_up_sound univs.2} {hpxs : mvp_px_sound hxf}
+  (R : list kername) :
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (mkb base).1 retro) ->
+  extends (mk_global_env univs base retro) (mk_global_env univs (mkb base).1 retro) ->
+  realized_env_model (mk_global_env univs (mkb base).1 retro) g0 ->
+  forall pre,
+  incl (mvp_k_repl cs (pre ++ base)) R -> forallb (mvp_kk_plainb R) pre ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (pre ++ base) retro) ->
+  axiom_free (mk_global_env univs (pre ++ base) retro) ->
+  mvp_kkbx_envb univs retro pre base ->
+  mvp_kkbx_certs univs retro pre base ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (mkb (pre ++ base)).1 retro) ×
+  extends (mk_global_env univs (pre ++ base) retro) (mk_global_env univs (mkb (pre ++ base)).1 retro) ×
+  ∑ g : genv, realized_env_model (mk_global_env univs (mkb (pre ++ base)).1 retro) g.
+Proof.
+  intros wfb extb Rb. induction pre as [|x pre IHp]; cbn [app]; intros inc hpl wfs haf hb hc.
+  - split; [exact wfb|]. split; [exact extb|]. exists g0; exact Rb.
+  - move: hpl hb hc; cbn [forallb mvp_kkbx_envb mvp_kkbx_certs]; move=> /andP [hpx hpl] /andP [hst hb] [cx hc].
+    have inc' : incl (mvp_k_repl cs (pre ++ base)) R
+      := fun k hk => inc k (mvp_k_repl_app cs [x] (pre ++ base) k hk).
+    have [haf' hax] := mvp_kk_axf_tail univs retro x (pre ++ base) haf.
+    have hfix : mvp_kkbx_fixP (pre ++ base) x.
+    { destruct x as [kn [cb|md]]; [exact I|]. cbn [mvp_kkbx_fixP fst snd]. move: hpx. rw /mvp_kk_plainb /=. case hn: mvp_k_nestsb => //= _.
+      refine (mvp_kk_nestsb_mono _ _ kn md _ hn). intros k. rw mvp_kkbx_dom. exact (inc' k). }
+    have [w [e [g Rg]]] := IHp inc' hpl (mvp_kk_wf_tail univs retro x _ wfs) haf' hb hc.
+    exact (mvp_kkbx_env_step univs retro (pre ++ base) x hfix hst cx hax wfs w e g Rg).
+Qed.
+
+(** *** The whole fold: the born top
+
+    As in [mvp_kkb_env_model_fold]: below the newest declaration no block
+    nests through a replaced name; the replaced blocks are compiled the born
+    way through the A'/ix step ([mvp_kkbx_born_core]); the newest block is
+    kept, renamed, re-checked ([mvp_k_keptb_stdp], positivity only at
+    [mvp_true_pc]) and compiled the born way at the fresh name.  The only
+    non-decidable per-step premises are the L6 fields [kbx_tau] of the
+    certificates. *)
+Theorem mvp_kkbx_env_model_fold univs retro base (g0 : genv) kn md pre
+  {hup : mvp_up_sound univs.2} {hpxs : mvp_px_sound hxf} :
+  let decls := (kn, InductiveDecl md) :: pre ++ base in
+  let r := mkb (pre ++ base) in
+  let d' := r.1 in
+  let md' := mvp_kk_ren r.2 kn md in
+  let tg := mvp_target_name d' kn in
+  let mt := blk d' kn md' in
+  let top := (kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: d' in
+  mvp_kk_lastb cs decls ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs (mkb base).1 retro) ->
+  extends (mk_global_env univs base retro) (mk_global_env univs (mkb base).1 retro) ->
+  realized_env_model (mk_global_env univs (mkb base).1 retro) g0 ->
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
+  axiom_free (mk_global_env univs decls retro) ->
+  mvp_kkbx_envb univs retro pre base ->
+  mvp_kkbx_certs univs retro pre base ->
+  mvp_kk_freshb kn d' ->
+  mvp_k_keptb_stdp (mk_global_env univs d' retro) kn md' ->
+  bokb univs retro d' kn md' ->
+  mvp_kkbx_cert univs retro d' kn md' ->
+  wf (positivity_criterion := mvp_true_pc) (mk_global_env univs top retro) ×
+  ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
+Proof.
+  intros decls r d' md' tg mt top hl wfb extb Rb wfs haf hb hc hfr hk hok c.
+  move: hl; rw /decls /mvp_kk_lastb; cbn [tl]; rw forallb_app => /andP [hpl _].
+  have inc : incl (mvp_k_repl cs (pre ++ base)) (mvp_k_repl cs ((kn, InductiveDecl md) :: pre ++ base))
+    := fun k hk' => mvp_k_repl_app cs [(kn, InductiveDecl md)] (pre ++ base) k hk'.
+  have [haf' hax] := mvp_kk_axf_tail univs retro (kn, InductiveDecl md) (pre ++ base) haf.
+  have [w [e [g Rg]]] := mvp_kkbx_env_plain univs retro base g0 _ wfb extb Rb pre inc hpl
+    (mvp_kk_wf_tail univs retro _ _ wfs) haf' hb hc.
+  have fkn := mvp_kk_freshb_spec _ _ hfr.
+  have wfs' : wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs ((kn, InductiveDecl md) :: pre ++ base) retro) := wfs.
+  destruct wfs' as [hu hd]. depelim hd. destruct o as [_ ud hud on].
+  have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs ((kn, InductiveDecl md') :: d') retro)
+    := mvp_kk_wf_kept_chk_g (hup := hup) univs retro (pre ++ base) d' r.2 kn md w fkn hud on hk.
+  have [wft [g' Rg']] := mvp_kkbx_born_core (pcd := mvp_true_pc) (pstd := mvp_kkbxd_true_pst) (hnposd := mvp_kkbxd_true_npos) (hpxs := hpxs) (hup := hup)
+    univs retro d' kn md' g w wT Rg hok c.
+  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq d' kn (eq_sym e'))).
+  split.
+  - exact (mvp_kkb_top_wf (pc := mvp_true_pc) (pst := mvp_kkbxd_true_pst) univs retro d' kn _ tg _ ne wT
+      (wf_production_transfer mvp_true_pc_accepts _ wft)).
+  - exists g'. exact Rg'.
+Qed.
+
+End KKBXFold.
+End ModelNestedKKBornFoldIx.

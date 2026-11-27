@@ -74,7 +74,7 @@ Theorem nested_target_step_born_final_np
    (forall sel, iblock_shape mt sel)).
 Proof.
   intros Σ0 md' tg b mt hok hup wfΣ0 hud fkn onI hchk hwu hside hit hfin hbod.
-  have onI' := @np_on_inductive_b orc cf structural_guard_checker pst structural_guard_checker_correct Σ0 kn md hok hup wfΣ0 hud fkn onI hchk hwu hside.
+  have onI' := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcuic_positivity_criterion) (pst := pst) (hnpos := mvp_np_pos_pcuic) (gcc := structural_guard_checker_correct) Σ0 kn md hok (hup := hup) wfΣ0 hud fkn onI hchk hwu hside.
   have e := mvp_np_md_universes md.
   have := nested_target_step_born_final_ix orc0 (pc := pcuic_positivity_criterion) sb Lf univs retro rest kn md'
     wfΣ0 (fun _ _ _ _ _ h => h) ltac:(rewrite /md' e; exact hud) fkn ltac:(rewrite /md' e; exact onI')

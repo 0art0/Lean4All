@@ -29,10 +29,18 @@ Definition mvp_np_wfub {cf : checker_flags} (Σ : global_env_ext) (m : mutual_in
     forallb (mvp_np_wfud Σ) (lift_context #|c.(cstr_args)| 0 b.(ind_indices)) &&
     forallb (wf_universes Σ) c.(cstr_indices)) b.(ind_ctors)) m.(ind_bodies).
 
+(** The positivity transfer to the regrouped block, as a class over the
+    criterion: [pcuic_positivity_criterion] by [mvp_np_positive], and any
+    criterion that accepts everything. *)
+Class MvpNpPos {cf : checker_flags} {gc : GuardChecker} (pc : PositivityCriterion) :=
+  mvp_np_pos : forall Σ kn md i t, @positive_constructor pc Σ kn md i t ->
+    @positive_constructor pc Σ kn (mvp_np_md md) i t.
+#[export] Instance mvp_np_pos_pcuic {cf : checker_flags} {gc : GuardChecker} : MvpNpPos pcuic_positivity_criterion :=
+  mvp_np_positive.
+
 Section OnInd.
-Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pst : PositivityStable}
-  {gcc : GuardCheckerCorrect}.
-#[local] Existing Instance pcuic_positivity_criterion.
+Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {hnpos : MvpNpPos pc} {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true).
 Let Σ : global_env_ext := (Σ0, md.(ind_universes)).
 Let md' := mvp_np_md md.
@@ -117,7 +125,7 @@ Proof.
     (fun c => mvp_np_sorts (mvp_np_ctor gs c).(cstr_args)) np_wf_params np_indices_wf np_body_sort_wf).
   - intros b c hb hc. exact (np_chk b c hb hc).1.
   - intros b c hb hc. exact (np_chk b c hb hc).2.
-  - intros i b c cu hb hc oc. apply mvp_np_positive. exact (on_ctype_positive oc).
+  - intros i b c cu hb hc oc. apply hnpos. exact (on_ctype_positive oc).
   - exact hprojs.
   - exact hsorts.
 Qed.

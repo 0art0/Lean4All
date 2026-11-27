@@ -52,8 +52,8 @@ Lemma mvp_kkb_cert_bodies_u2 {pcd : PositivityCriterion} {pstd : PositivityStabl
 Proof.
   intros Σ0 tg w wk hpre hok hx hic.
   have onI2 := mvp_born_pre_oi_g (gcc := structural_guard_checker_correct) (pcd := pcd) (pstd := pstd)
-    univs retro d' kn md' md2 wk hpre.
-  have hu2 := mvp_born_pre_univ_g d' kn md' md2 hpre.
+    univs retro d' kn md' md2 wk (mvp_born_pre_env_ex _ _ _ _ hpre).
+  have hu2 := mvp_born_pre_univ_g d' kn md' md2 (mvp_born_pre_env_ex _ _ _ _ hpre).
   have [fkn [hud oi0]] : fresh_global kn d' × (on_udecl univs md'.(ind_universes) ×
       on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md').
   { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on].

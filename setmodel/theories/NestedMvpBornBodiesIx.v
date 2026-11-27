@@ -19,7 +19,7 @@ From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpShareIx Nested
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.SetModel Require Import NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpCtorTypingIx NestedMvpBornOrigIx NestedMvpBornTwinsIx NestedMvpBodyCheck NestedMvpBornValidN2 NestedMvpConvRup3 NestedMvpBornCopiesIx3.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpBornOrigCvI4 NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx NestedMvpBornFinalStepIx.
+From MetaRocq.SetModel Require Import NestedMvpBornOrigCv NestedMvpCompileIx NestedMvpShareIx NestedMvpBornArIx NestedMvpBodyCheckAr NestedMvpBornCopiesG NestedMvpBornCopiesIx NestedMvpBornFinalStepIx.
 From Stdlib Require Import Lia.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -218,7 +218,7 @@ Proof.
     have hpl : #|mvp_params md| = #|md.(ind_params)| by rewrite /mvp_params List.length_rev length_map.
     change (nested_body_indices (mvp_original_body_sh_ix D kn target md ik keys tbl bv)) with
       (nested_body_indices (mvp_original_body D kn target md bv)).
-    rewrite (NestedMvpCtorTypingI4.mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI hidx i bv hb) (mvp_params_context md hpa) hpl.
+    rewrite (NestedMvpCtorTyping.mvp_original_body_indices Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb3_asmb _ _ _ _ hidx) i bv hb) (mvp_params_context md hpa) hpl.
     exact (mvp_original_ncc_indices_ix (pst := pst) (gcc := gcc) sb Σ0 kn target md ik keys T
       (hup := hup) (hcvx := mvp_cvx_sound_cv10 Σ0 wfΣ0) wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx hcps0
       tbl wfΣt hlate hlead hsorts hccl mvp_born_ix_hkx htbl hcaps hdeps hidxi i bv j c' hb hc).

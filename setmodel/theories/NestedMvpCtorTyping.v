@@ -4449,11 +4449,13 @@ Qed.
     [params ,,, Γ0] after lowering the [Ξr] later fields) instantiate the
     container's index telescope under [ui] in the target, after
     [Ξr ++ Γ0] renamed. *)
-Lemma orig_index_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) idx b0 bc :
+(** Run 137: generic in the late oracle [cv] (sound on the source arities
+    environment); [orig_index_inst] is the instance at [mvp_late_cve]. *)
+Lemma orig_index_inst_cv (cv : context -> Sort.t -> term -> term -> bool) (hcv : mvp_cv_sound Σs cv) (wfΣt : wf Σt.1) (Γ0 Ξr : context) idx b0 bc :
   nth_error cmd.(ind_bodies) b0 = Some bc ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
   forallb (mvp_lower_okb #|Ξr|) idx ->
-  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cve mvp_ex D kn md) (md.(ind_params) ,,, Γ0)
+  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst cv (md.(ind_params) ,,, Γ0)
     (map (mvp_lower #|Ξr|) idx) (List.rev (mvp_key_indices k bc)) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
   forallb (wf_universes Σs) idx ->
@@ -4475,7 +4477,7 @@ Proof.
   have huΔ : forallb (fun d => wf_universes Σs d.(decl_type)) (List.rev (mvp_key_indices k bc))
     by rewrite forallb_rev; exact (wf_local_decl_universes Σs mvp_wf_source _ hwis).
   pose proof (mvp_inst_check_cvi_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _
-    mvp_late_cv_sound
+    hcv
     _ _ _ hck hwl hu' huΔ) as ci.
   have ci1 := rename_ctx_inst sw (fun Γ t T => lift_typing typing Σs Γ (TermTyp t T))
       (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T)) _ (nested_map_context sw (md.(ind_params) ,,, Γ0)) _ _
@@ -4501,6 +4503,7 @@ Proof.
   destruct d' as [na bd T s']; cbn in hb0 |- *. subst bd. split; [reflexivity|split; [reflexivity|]].
   rewrite lift_closed //.
 Qed.
+Definition orig_index_inst := orig_index_inst_cv _ mvp_late_cv_sound.
 
 (** Run 61: the copies of the key sit at [base] in the generic block, at
     the sort and indices of the copy body (captures [caps]); their fixed
@@ -4538,7 +4541,7 @@ Qed.
     typed at its source sort. *)
 (** Run 124 (L2e): [orig_occ_typed_g_t_ag] without the syntactic sort equation;
     the occurrence is typed at the lifted sort of the copy body.  *)
-Lemma orig_occ_typed_g_tb_ag (eb : base = mvp_base D kn target md k) (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
+Lemma orig_occ_typed_g_tb_ag_cv (cv : context -> Sort.t -> term -> term -> bool) (hcv : mvp_cv_sound Σs cv) (eb : base = mvp_base D kn target md k) (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
   mvp_fix_inv g Ξ1 Ξc ->
   (forall j, In j (mvp_occ_captures D #|Ξ1| d.(decl_type)) -> j < #|Ξ1| /\
      exists e, nth_error Ξ1 (#|Ξ1| - S j) = Some e /\
@@ -4549,7 +4552,7 @@ Lemma orig_occ_typed_g_tb_ag (eb : base = mvp_base D kn target md k) (wfΣt : wf
   mvp_occurrence D kn target md g #|Ξ1| d.(decl_type) = Some (ind, k) ->
   nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> wf_sort Σ bc.(ind_sort)@[ui] ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
-  mvp_orig_inst_cvb (mvp_late_cve mvp_ex D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
+  mvp_orig_inst_cvb cv D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
   #|Ξc| = #|Ξ1| -> Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A)) -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
     tSort (mvp_cap_sort_t cso caps ui cmd bc.(ind_sort)@[ui]).
@@ -4616,10 +4619,11 @@ Proof.
     { intros n. rewrite -nested_map_names_lift lift_closed //. }
     rewrite e1 in ht. rewrite /mvp_lower subst_closedn; [exact hcl|]. rewrite e1. exact ht.
   - rewrite -hlr in hlow hck. rewrite eΞ in hw |- *.
-    refine (ctx_inst_impl _ _ _ _ _ (orig_index_inst wfΣt _ Ξr _ _ bc hbc hc hlow hck hwΓ0 hu hw) (fun t T h => unlift_TermTyp h)).
+    refine (ctx_inst_impl _ _ _ _ _ (orig_index_inst_cv cv hcv wfΣt _ Ξr _ _ bc hbc hc hlow hck hwΓ0 hu hw) (fun t T h => unlift_TermTyp h)).
 Qed.
+Definition orig_occ_typed_g_tb_ag := orig_occ_typed_g_tb_ag_cv _ mvp_late_cv_sound.
 
-Lemma orig_occ_typed_g_t_ag (eb : base = mvp_base D kn target md k) (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
+Lemma orig_occ_typed_g_t_ag_cv (cv : context -> Sort.t -> term -> term -> bool) (hcv : mvp_cv_sound Σs cv) (eb : base = mvp_base D kn target md k) (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
   mvp_fix_inv g Ξ1 Ξc ->
   (forall j, In j (mvp_occ_captures D #|Ξ1| d.(decl_type)) -> j < #|Ξ1| /\
      exists e, nth_error Ξ1 (#|Ξ1| - S j) = Some e /\
@@ -4630,15 +4634,16 @@ Lemma orig_occ_typed_g_t_ag (eb : base = mvp_base D kn target md k) (wfΣt : wf 
   mvp_occurrence D kn target md g #|Ξ1| d.(decl_type) = Some (ind, k) ->
   nth_error cmd.(ind_bodies) ind.(inductive_ind) = Some bc -> subst_instance k.1.2 bc.(ind_sort) = d.(decl_sort) ->
   mvp_copy_ix_wb mvp_wx cvx ue D k bc ->
-  mvp_orig_inst_cvb (mvp_late_cve mvp_ex D kn md) D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
+  mvp_orig_inst_cvb cv D kn md (md.(ind_params) ,,, List.rev (firstn g A)) (#|Ξ1| - g) k d.(decl_type) ->
   #|Ξc| = #|Ξ1| -> Ξc = Ξr ++ nested_map_context sw (List.rev (firstn g A)) -> wf_local Σt (md.(ind_params) ,,, Ξc) ->
   Σt ;;; md.(ind_params) ,,, Ξc |- nested_field_target target uabs o (mvp_original_field D kn target md g #|Ξ1| d.(decl_type)) :
     tSort (mvp_cap_sort_t cso caps ui cmd d.(decl_sort)).
 Proof.
   intros hfx hcap hceq eA hty ho hbc hs hc hinst hl eΞ hw. rewrite -hs.
-  refine (orig_occ_typed_g_tb_ag eb wfΣt A g Ξ1 d Ξ2 ind bc Ξc Ξr hfx hcap hceq eA hty ho hbc _ hc hinst hl eΞ hw).
+  refine (orig_occ_typed_g_tb_ag_cv cv hcv eb wfΣt A g Ξ1 d Ξ2 ind bc Ξc Ξr hfx hcap hceq eA hty ho hbc _ hc hinst hl eΞ hw).
   rewrite hs. exact (mvp_wf_sort_source _ _ _ hty).
 Qed.
+Definition orig_occ_typed_g_t_ag := orig_occ_typed_g_t_ag_cv _ mvp_late_cv_sound.
 Local Notation cls q t := (mvp_classify C (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) (mvp_icounts cmd) q t).
 
 Lemma copy_classify_fixed q t : no_ind_occ C t -> cls q t = mk_fixed.
@@ -7271,10 +7276,10 @@ End CopyOld.
     arities environment, in [params ,,, Γ0] after lowering the [Ξr] later
     fields), instantiate the body's index telescope in the target, after
     [Ξr ++ Γ0] renamed. *)
-Lemma orig_res_inst (wfΣt : wf Σt.1) (Γ0 Ξr : context) g n idx i b :
+Lemma orig_res_inst_cv (cv : context -> Sort.t -> term -> term -> bool) (hcv : mvp_cv_sound Σs cv) (wfΣt : wf Σt.1) (Γ0 Ξr : context) g n idx i b :
   nth_error md.(ind_bodies) i = Some b -> #|Γ0| = g -> #|Ξr| = n ->
   forallb (mvp_lower_okb n) idx ->
-  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst (mvp_late_cve mvp_ex D kn md)
+  mvp_inst_check_cvi (mvp_ext_lookup D kn md) mvp_poly_inst cv
     (md.(ind_params) ,,, Γ0)
     (map (mvp_lower n) idx) (List.rev (lift_context g 0 b.(ind_indices))) ->
   wf_local Σs (md.(ind_params) ,,, Γ0) ->
@@ -7305,7 +7310,7 @@ Proof.
   { rewrite forallb_rev. have h := wf_local_decl_universes Σs mvp_wf_source _ (hwl2 _).
     rewrite /app_context forallb_app in h. exact (proj1 (andb_prop _ _ (h _))). }
   pose proof (mvp_inst_check_cvi_sound _ _ Σs mvp_wf_source (fun k => mvp_ext_lookup_spec Σ kn md k) (mvp_poly_inst_sound Σs) _
-    mvp_late_cv_sound
+    hcv
     _ _ _ hck hwl hu' huΔ) as ci.
   have ci1 := rename_ctx_inst sw (fun Γ t T => lift_typing typing Σs Γ (TermTyp t T))
       (fun Γ t T => lift_typing typing Σt Γ (TermTyp t T)) _ (nested_map_context sw (md.(ind_params) ,,, Γ0)) _ _
@@ -7331,6 +7336,7 @@ Proof.
     destruct x as [na [bd|] T s']; rewrite /lift_decl /map_decl /= !simpl_lift; try lia; reflexivity. }
   rewrite eΔ in ci2. exact ci2.
 Qed.
+Definition orig_res_inst := orig_res_inst_cv _ mvp_late_cv_sound.
 
 (** Run 69: the copy facts [hkx] of [mvp_original_ncc_typed_gb] from the
     old copy capture check. *)

@@ -81,7 +81,7 @@ Theorem nested_target_step_born_final_np_ix
 Proof.
   intros Σ0 md' tg b bo ik mt hok hup wfΣ0 hud fkn onI hchk hwu hside hit hfin
     hsrc hblk hidx hue hcs0 hokb hc0 hic hk2 hty hlate hlead hsorts hccl hcaps hdeps hidxi hokk.
-  have onI' := @np_on_inductive_b orc cf structural_guard_checker pst structural_guard_checker_correct Σ0 kn md hok hup wfΣ0 hud fkn onI hchk hwu hside.
+  have onI' := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcuic_positivity_criterion) (pst := pst) (hnpos := mvp_np_pos_pcuic) (gcc := structural_guard_checker_correct) Σ0 kn md hok (hup := hup) wfΣ0 hud fkn onI hchk hwu hside.
   have e := mvp_np_md_universes md.
   have hud' : on_udecl univs md'.(ind_universes) by rewrite /md' e.
   have onI2 : on_inductive (pc := pcuic_positivity_criterion) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md'

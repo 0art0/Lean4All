@@ -57,63 +57,15 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
 Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 
-(** The field correspondence; a container-fixed field that is a target
-    reference is related by [frec] (instead of [TauCopy]'s
-    [interp tc ≡ timg j _]). *)
-Definition bfield_corr q (Ec Et : nat -> ZFSet) (tc tt : term) : SProp :=
- match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc,
-       classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
- | ik_rec b ic, ik_rec j it => icopy_rel copies b j ∧ map (interp g wt Et) it ≡ cs ++ map (interp g wc Ec) ic
- | ik_fixed, ik_rec j it => frec j (map (interp g wt Et) it) (interp g wc Ec tc)
- | ik_fixed, ik_fixed => interp g wc Ec tc ≡ interp g wt Et tt
- | _, _ => FalseS
- end.
-Definition bfield_link q (Ec : nat -> ZFSet) (tc tt : term) (a a' : ZFSet) : SProp :=
- match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc with
- | ik_fixed => (a' ∈ interp g wc Ec tc) ∧
-     match classify_ifield kt selt (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
-     | ik_fixed => a' ≡ a
-     | _ => TrueS
-     end
- | _ => TrueS
- end.
-Fixpoint bfields_corr q (Tc Tt : context) (ic it : list term) (Ec Et : nat -> ZFSet) : SProp :=
- match Tc, Tt with
- | [], [] => skipn m (map (interp g wt Et) it) ≡ map (interp g wc Ec) ic
- | c :: Tc, t :: Tt => bfield_corr q Ec Et c.(decl_type) t.(decl_type) ∧
-    forall a a', bfield_link q Ec c.(decl_type) t.(decl_type) a a' ->
-      bfields_corr (S q) Tc Tt ic it (scons a' Ec) (scons a Et)
- | _, _ => FalseS
- end.
-Definition bctor_corr (cc ct : constructor_body) : SProp :=
- (forall P vs vs', tau_fields g kt mt selt ut v P 0 (penv g wt mt Bs) (firstn m (List.rev ct.(cstr_args))) vs vs' ->
-    vs' ≡ vs) ∧
- ((forall P, tau_fields g kt mt selt ut v P 0 (penv g wt mt Bs) (firstn m (List.rev ct.(cstr_args))) cs cs) ∧
- ((forall values, #|values| ≡ #|List.rev ct.(cstr_args)| ->
-    firstn m (cindices g wt mt ct Bs values) ≡ firstn m values) ∧
-  bfields_corr 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) cc.(cstr_indices) ct.(cstr_indices)
-    (penv g wc cmd Ks) (tenv g wt (firstn m (List.rev ct.(cstr_args))) (penv g wt mt Bs) cs))).
-Fixpoint bctors_corr (Cc Ct : list constructor_body) : SProp :=
- match Cc, Ct with
- | [], [] => TrueS
- | c :: Cc, t :: Ct => bctor_corr c t ∧ bctors_corr Cc Ct
- | _, _ => FalseS
- end.
-Definition bblocks_corr : SProp := forall b j, nth_error copies b = Some j ->
- if selc b && selt j then
-   match nth_error cmd.(ind_bodies) b, nth_error mt.(ind_bodies) j with
-   | Some bc, Some bt => bctors_corr bc.(ind_ctors) bt.(ind_ctors)
-   | _, _ => FalseS
-   end
- else FalseS.
-
-Lemma bctors_corr_right Cc Ct k ct : bctors_corr Cc Ct -> nth_error Ct k = Some ct ->
- match nth_error Cc k with Some cc => bctor_corr cc ct | None => FalseS end.
-Proof.
- revert Ct k. induction Cc as [|c Cc IH]; intros [|t Ct] k h e; cbn in h; try (destruct h; fail).
- - destruct k; discriminate.
- - destruct h as [h1 h2]. destruct k as [|k]; cbn in e |- *; [injection e as <-; exact h1|exact (IH Ct k h2 e)].
-Qed.
+Local Notation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Notation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
+Local Notation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Notation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bctors_corr_right := (TauCopy.bctors_corr_right g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+(** The field correspondence [bfield_corr] … [bblocks_corr] (generic in the
+    link [frec] of born fields) lives in [ModelNestedTauCopy] (run 137). *)
 
 Let imem (bx : nat * (list ZFSet * ZFSet)) : SProp := bx.2.2 ∈ iblock_original g kc bx.1 uc v Ks bx.2.1.
 
@@ -132,18 +84,18 @@ Proof.
  - destruct corr.
  - destruct corr.
  - destruct values as [|a values]; destruct values' as [|a' values']; cbn in fields; try (destruct fields; fail).
-   inversion nc as [|? ? bd nc']; subst. inversion nt as [|? ? be nt']; subst.
+   have bd := Forall_inv nc. have nc' := Forall_inv_tail nc. have be := Forall_inv nt. have nt' := Forall_inv_tail nt.
    cbn. rewrite bd be. cbn.
    destruct corr as [fc rest]. destruct fields as [ff fr].
    assert (fld : iblock_field g kc cmd selc uc v imem q Ec d.(decl_type) a').
-   { unfold bfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
+   { unfold TauCopy.bfield_corr, iblock_field, tau_field in *. fold wc wt in ff |- *.
      destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
        destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
      + destruct fc as [cr ei]. exact (icopy_rel_elim copies b j _ cr (fun eb => step j _ a a' ff b _ eb ei)).
      + exact (hfrec j _ a a' _ fc ff).
      + destruct ff as [ha ea]. apply (transpS (fun x => x ∈ _) (sym ea)). exact (transpS (fun X => a ∈ X) (sym fc) ha). }
    assert (lk : bfield_link q Ec d.(decl_type) e.(decl_type) a a').
-   { unfold bfield_link, iblock_field, tau_field in *. fold wc in fld.
+   { unfold TauCopy.bfield_link, iblock_field, tau_field in *. fold wc in fld.
      destruct (classify_ifield kc selc _ _ q _); [constructor|constructor|].
      split; [exact fld|].
      destruct (classify_ifield kt selt _ _ (q + m) _); try constructor. exact (sndS ff). }
@@ -257,7 +209,7 @@ Definition blink (j : nat) (Is : list ZFSet) (X : ZFSet) : SProp :=
 (** The joint correspondence certificate: every key, at every admissible
     capture, corresponds block-wise to the target, born fields via [blink]. *)
 Definition born_blocks_corr : SProp := forall k cs (h : adm k cs),
- bblocks_corr g (kc k) (cmd k) (selc k) kt mt selt v (uc k) ut (copies k) (m k) (Kf k cs) Bs cs blink.
+ TauCopy.bblocks_corr g (kc k) (cmd k) (selc k) kt mt selt v (uc k) ut (copies k) (m k) (Kf k cs) Bs cs blink.
 
 Definition born_fwd_pred (p : tau_point) : SProp := forall k cs b Is, adm k cs ->
  nth_error (copies k) b = Some p.1 -> p.2.1 ≡ cs ++ Is -> p.2.2.2 ∈ iblock_original g (kc k) b (uc k) v (Kf k cs) Is.

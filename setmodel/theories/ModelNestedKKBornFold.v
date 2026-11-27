@@ -255,8 +255,8 @@ Lemma mvp_kkb_born_core {pcd : PositivityCriterion} {pstd : PositivityStable} un
 Proof.
   intros Σ0 tg mt w wk Rg hok [md2 hpre hbod htau].
   have onI2 := mvp_born_pre_oi_g (gcc := structural_guard_checker_correct) (pcd := pcd) (pstd := pstd)
-    univs retro d' kn md' md2 wk hpre.
-  have hu2 := mvp_born_pre_univ_g d' kn md' md2 hpre.
+    univs retro d' kn md' md2 wk (mvp_born_pre_env_ex _ _ _ _ hpre).
+  have hu2 := mvp_born_pre_univ_g d' kn md' md2 (mvp_born_pre_env_ex _ _ _ _ hpre).
   have [fkn hud] : fresh_global kn d' × on_udecl univs md'.(ind_universes).
   { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on]. split; [exact f|exact hud']. }
   move: hok htau. rw /mvp_kkb_born_okb /mt /mvp_kkb_block hpre. fold tg.

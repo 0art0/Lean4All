@@ -60,9 +60,8 @@ End Sorts.
 (** The regrouped block is well formed when every body lives in [Type] and
     the moved parameters' sorts are smaller than each body's sort. *)
 Section OnIndT.
-Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pst : PositivityStable}
-  {gcc : GuardCheckerCorrect}.
-#[local] Existing Instance pcuic_positivity_criterion.
+Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
+  {hnpos : MvpNpPos pc} {gcc : GuardCheckerCorrect}.
 Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true).
 Context {hup : mvp_up_sound (global_constraints Σ0)}
   (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) md.(ind_universes))

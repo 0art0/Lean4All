@@ -373,6 +373,66 @@ Definition tau_icopies_certb : bool :=
    | None => true
    end) (seq 0 #|copies|).
 
+(** Run 137 (L6 item 8): the born link.  On the emitted born layout a
+    container field that is fixed for the container (an occurrence of another
+    key's container) may be a target reference to that key's copy; [lok] is
+    the checked oracle of this case, read by the model through the link
+    [frec] of [bfield_corr].  The certificates [tau_*_certb_l lok] extend
+    [tau_*_certb] by this case only ([tau_*_certb_l_of]). *)
+Definition tau_blink_certb (lok : list term -> nat -> term -> term -> bool) (fd : list term) q (tc tt : term) : bool :=
+ match classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc,
+       classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt with
+ | ik_fixed, ik_rec _ _ => tau_free tg (q + cmd.(ind_npars)) tc && lok fd q tc tt
+ | _, _ => false
+ end.
+Definition tau_ifield_certb_l lok fd q tc tt : bool := tau_ifield_certb fd q tc tt || tau_blink_certb lok fd q tc tt.
+Fixpoint tau_ifields_certb_l lok (fd : list term) q (Tc Tt : context) (ic it : list term) : bool :=
+ match Tc, Tt with
+ | [], [] => tau_idx_certb q ic it
+ | c :: Tc, t :: Tt => tau_ifield_certb_l lok fd q c.(decl_type) t.(decl_type) &&
+     tau_ifields_certb_l lok (tau_fdom q c.(decl_type) :: fd) (S q) Tc Tt ic it
+ | _, _ => false
+ end.
+Definition tau_ictor_certb_l lok (cc ct : constructor_body) : bool :=
+ (map decl_type (firstn m (List.rev ct.(cstr_args))) == capTs) &&
+ (#|ct.(cstr_args)| == m + #|cc.(cstr_args)|) &&
+ tau_ifields_certb_l lok [] 0 (List.rev cc.(cstr_args)) (skipn m (List.rev ct.(cstr_args))) cc.(cstr_indices) ct.(cstr_indices).
+Fixpoint tau_ictors_certb_l lok (Cc Ct : list constructor_body) : bool :=
+ match Cc, Ct with
+ | [], [] => true
+ | c :: Cc, t :: Ct => tau_ictor_certb_l lok c t && tau_ictors_certb_l lok Cc Ct
+ | _, _ => false
+ end.
+Definition tau_icopies_certb_l lok : bool :=
+ forallb (fun b => match nth_error copies b with
+   | Some j => selc b && match nth_error cmd.(ind_bodies) b, nth_error mt.(ind_bodies) j with
+                        | Some bc, Some bt => tau_ictors_certb_l lok bc.(ind_ctors) bt.(ind_ctors)
+                        | _, _ => false
+                        end
+   | None => true
+   end) (seq 0 #|copies|).
+Lemma tau_ifields_certb_l_of lok Tc : forall Tt fd q ic it,
+ tau_ifields_certb fd q Tc Tt ic it = true -> tau_ifields_certb_l lok fd q Tc Tt ic it = true.
+Proof.
+ induction Tc as [|c Tc IH]; intros [|t Tt] fd q ic it h; cbn in h |- *; try exact h.
+ apply andb_prop in h as [h1 h2]. rewrite /tau_ifield_certb_l h1 (IH _ _ _ _ _ h2). reflexivity.
+Qed.
+Lemma tau_ictors_certb_l_of lok Cc : forall Ct, tau_ictors_certb Cc Ct = true -> tau_ictors_certb_l lok Cc Ct = true.
+Proof.
+ induction Cc as [|c Cc IH]; intros [|t Ct] h; cbn in h |- *; try exact h.
+ apply andb_prop in h as [h1 h2]. rewrite (IH _ h2) andb_true_r.
+ unfold tau_ictor_certb in h1. unfold tau_ictor_certb_l.
+ apply andb_prop in h1 as [h0 h1]. rewrite h0 (tau_ifields_certb_l_of _ _ _ _ _ _ _ h1). reflexivity.
+Qed.
+Lemma tau_icopies_certb_l_of lok : tau_icopies_certb = true -> tau_icopies_certb_l lok = true.
+Proof.
+ unfold tau_icopies_certb, tau_icopies_certb_l. intros h. apply forallb_forall. intros b hb.
+ have hc := proj1 (forallb_forall _ _) h b hb. cbn in hc |- *.
+ destruct (nth_error copies b); [|reflexivity]. destruct (selc b); [|exact hc]. cbn in hc |- *.
+ destruct (nth_error cmd.(ind_bodies) b); [|exact hc]. destruct (nth_error mt.(ind_bodies) _); [|exact hc].
+ exact (tau_ictors_certb_l_of _ _ _ hc).
+Qed.
+
 (** The copy environment [Ec] and the target environment [Et] at depth [q]. *)
 Definition tau_ienv_rel q (R : list nat) (Ec Et : nat -> ZFSet) : SProp :=
  (forall i, i < q -> existsb (Nat.eqb i) R = false -> Ec i ≡ Et i) ∧
@@ -489,11 +549,32 @@ Proof.
             (tau_free_interp gt tg mt caps ut v _ _ Et tfree)))).
 Qed.
 
-Lemma tau_ifield_corr_of_cert fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
- tau_ifield_certb fd q tc tt = true -> tau_field_okb tg mt (q + m) R tt = true ->
- tfield_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Bs cs q Ec Et tc tt.
+(** Run 137 (L6 item 8): the correspondence for a link [frec] of born
+    fields; the τ-image link ([hfrec]) and the born link oracle [lok]
+    ([hlok]).  [tau_icopies_corr] below is the instance at the τ-image link
+    and [lok := fun _ _ _ _ => false]. *)
+Section BLink.
+Context (frec : nat -> list ZFSet -> ZFSet -> SProp)
+ (hfrec : forall j Is X, X ≡ tau_img gt tg mt xpredT caps ut v Bs j Is -> frec j Is X)
+ (lok : list term -> nat -> term -> term -> bool)
+ (hlok : forall fd q R Ec Et tc tt j it, tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
+    tau_field_okb tg mt (q + m) R tt = true ->
+    classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc = ik_fixed ->
+    classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt = ik_rec j it ->
+    tau_free tg (q + cmd.(ind_npars)) tc = true -> lok fd q tc tt = true ->
+    frec j (map (interp gt wt Et) it) (interp gt wc Ec tc)).
+
+Lemma tau_ifield_corr_of_cert_l fd q R Ec Et tc tt : tau_ienv_rel q R Ec Et -> #|fd| = q -> tau_fd_inv fd Ec ->
+ tau_ifield_certb_l lok fd q tc tt = true -> tau_field_okb tg mt (q + m) R tt = true ->
+ bfield_corr gt kc cmd selc tg mt xpredT v uc ut copies m cs frec q Ec Et tc tt.
 Proof.
- intros rel fl fi cert ok. unfold tau_ifield_certb in cert. unfold tfield_corr.
+ intros rel fl fi cert ok. unfold tau_ifield_certb_l in cert. apply orb_prop in cert as [cert|cert].
+ 2:{ unfold tau_blink_certb in cert. unfold bfield_corr.
+     destruct (classify_ifield kc selc (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q tc) as [b ic| |] eqn:kindc;
+       destruct (classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) tt) as [j it| |] eqn:kindt;
+       try discriminate cert.
+     apply andb_prop in cert as [free lk]. exact (hlok fd q R Ec Et tc tt j it rel fl fi ok kindc kindt free lk). }
+ unfold tau_ifield_certb in cert. unfold bfield_corr.
  have central := tau_field_interp gt hgt tg mt caps nopi count pars ut v ut_length Bs Bs_length (q + m) R
    (tau_mix q Ec Et) Et tt ok (tau_ienv_shift q R Ec Et rel) (tau_mix_rel q R Ec Et rel).
  unfold tau_field_okb in ok. apply andb_prop in ok as [noR ok].
@@ -505,27 +586,28 @@ Proof.
    apply (tau_idx_corr q R Ec Et ic it rel hi). apply forallb_forall. intros t hin.
    rewrite (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))).
    exact (proj1 (forallb_forall _ _) ok t hin).
- - apply andb_prop in cert as [free be].
+ - apply andb_prop in cert as [free be]. apply hfrec.
    exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta fd q R Ec Et tc tt rel fl fi be) central)).
  - destruct central.
  - apply andb_prop in cert as [free be].
    exact (trans (tau_ifixed_corr q R Ec Et tc rel free) (trans (tau_spec_beta fd q R Ec Et tc tt rel fl fi be) central)).
 Qed.
 
-Lemma tau_ienv_rel_scons fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_ifield_certb fd q tc tt = true ->
+Lemma tau_ienv_rel_scons_l fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_ifield_certb_l lok fd q tc tt = true ->
  tfield_link gt kc cmd selc tg mt xpredT v uc m q Ec tc tt a a' ->
  tau_ienv_rel (S q) (tau_bump (tau_field_recb tg mt (q + m) tt) R) (scons a' Ec) (scons a Et).
 Proof.
  intros [ha [hc ht]] cert lk. split; [|split; [exact hc|exact ht]].
  intros [|i] bound hi; unfold tau_bump in hi; rewrite existsb_app in hi; apply orb_false_elim in hi as [h1 h2].
- - cbn. unfold tau_field_recb in h1. unfold tau_ifield_certb in cert. unfold tfield_link in lk.
+ - cbn. unfold tau_field_recb in h1. unfold tau_ifield_certb_l, tau_ifield_certb, tau_blink_certb in cert.
+   unfold tfield_link, bfield_link in lk.
    destruct (classify_ifield kc selc _ _ q tc); destruct (classify_ifield tg xpredT _ _ (q + m) tt);
      cbn in h1, cert; try discriminate; exact (sndS lk).
  - cbn. rewrite existsb_eqb_map_S in h2. exact (ha i ltac:(lia) h2).
 Qed.
 
-Lemma tau_fd_inv_scons fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_fd_inv fd Ec ->
- tau_ifield_certb fd q tc tt = true ->
+Lemma tau_fd_inv_scons_l fd q R Ec Et tc tt a a' : tau_ienv_rel q R Ec Et -> tau_fd_inv fd Ec ->
+ tau_ifield_certb_l lok fd q tc tt = true ->
  tfield_link gt kc cmd selc tg mt xpredT v uc m q Ec tc tt a a' ->
  tau_fd_inv (tau_fdom q tc :: fd) (scons a' Ec).
 Proof.
@@ -533,28 +615,30 @@ Proof.
  injection hn as <-. unfold tau_fdom, mvp_fdom in hB |- *.
  destruct (no_ind_occ kc tc) eqn:hno; [|discriminate hB]. cbn [andb] in hB |- *.
  destruct (mvp_beta tg (tau_spec q tc)) eqn:hb; [discriminate hB|].
- unfold tfield_link in lk. unfold tau_ifield_certb in cert.
+ unfold tfield_link, bfield_link in lk. unfold tau_ifield_certb_l, tau_ifield_certb, tau_blink_certb in cert.
  rewrite (no_ind_occ_fixed kc selc _ _ q tc hno) in lk, cert.
- apply andb_prop in cert as [free _].
+ have free : tau_free tg (q + cmd.(ind_npars)) tc = true.
+ { apply orb_prop in cert as [c|c]; [exact (proj1 (andb_prop _ _ c))|].
+   destruct (classify_ifield tg _ _ _ _ tt); try discriminate c. exact (proj1 (andb_prop _ _ c)). }
  have mem := transpS (fun X => a' ∈ X) (tau_ifixed_corr q R Ec Et tc rel free) (fstS lk).
  refine (transpS (fun X => a' ∈ X) _ mem).
  apply (interp_closed g' wt 0 (tau_spec q tc) _ _ _ (mvp_wfu_wfm 0 _ hB)). intros n0 b0. lia.
 Qed.
 
-Lemma tau_ifields_corr_of_cert Tc : forall Tt fd q R ic it Ec Et, tau_ienv_rel q R Ec Et ->
+Lemma tau_ifields_corr_of_cert_l Tc : forall Tt fd q R ic it Ec Et, tau_ienv_rel q R Ec Et ->
  #|fd| = q -> tau_fd_inv fd Ec ->
- tau_ifields_certb fd q Tc Tt ic it = true -> tau_fields_okb tg mt (q + m) R Tt it = true ->
- tfields_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Bs cs q Tc Tt ic it Ec Et.
+ tau_ifields_certb_l lok fd q Tc Tt ic it = true -> tau_fields_okb tg mt (q + m) R Tt it = true ->
+ bfields_corr gt kc cmd selc tg mt xpredT v uc ut copies m cs frec q Tc Tt ic it Ec Et.
 Proof.
  induction Tc as [|c Tc IH]; intros [|t Tt] fd q R ic it Ec Et rel fl fi cert ok; cbn in cert; try discriminate cert.
  - cbn in ok |- *. have e := tau_idx_corr q R Ec Et ic it rel cert ok.
    refine (transpS (fun l => skipn m l ≡ map (interp gt wc Ec) ic) (sym e) _).
    rewrite (skipn_app_exact cs _ m cs_length). reflexivity.
  - cbn in ok. apply andb_prop in cert as [fc rc]. apply andb_prop in ok as [fo ro]. cbn. split.
-   + exact (tau_ifield_corr_of_cert fd q R Ec Et _ _ rel fl fi fc fo).
+   + exact (tau_ifield_corr_of_cert_l fd q R Ec Et _ _ rel fl fi fc fo).
    + intros a a' lk.
-     exact (IH Tt (tau_fdom q c.(decl_type) :: fd) (S q) _ ic it _ _ (tau_ienv_rel_scons fd q R Ec Et _ _ a a' rel fc lk)
-       (f_equal S fl) (tau_fd_inv_scons fd q R Ec Et _ _ a a' rel fi fc lk) rc ro).
+     exact (IH Tt (tau_fdom q c.(decl_type) :: fd) (S q) _ ic it _ _ (tau_ienv_rel_scons_l fd q R Ec Et _ _ a a' rel fc lk)
+       (f_equal S fl) (tau_fd_inv_scons_l fd q R Ec Et _ _ a a' rel fi fc lk) rc ro).
 Qed.
 (** *** Constructors *)
 Lemma tau_fields_fixed_eq g sel u w (T : context) : Forall (fun d => tau_free tg 0 d.(decl_type) = true) T ->
@@ -581,7 +665,7 @@ Proof.
  - apply IH; [now injection len|]. intros p d' hp. exact (fit (S p) d' hp).
 Qed.
 
-Lemma tau_ifields_cert_indices Tc : forall Tt fd q ic it, tau_ifields_certb fd q Tc Tt ic it = true ->
+Lemma tau_ifields_cert_indices_l Tc : forall Tt fd q ic it, tau_ifields_certb_l lok fd q Tc Tt ic it = true ->
  it = mvp_cap_args m (q + #|Tc|) ++ map (tau_spec (q + #|Tc|)) ic.
 Proof.
  induction Tc as [|c Tc IH]; intros [|t Tt] fd q ic it cert; cbn in cert; try discriminate cert.
@@ -621,14 +705,14 @@ Proof.
    change (skipn (S k) (d :: T)) with (skipn k T). rewrite -Nat.add_succ_comm. apply IH; [exact free'|lia|exact ok].
 Qed.
 
-Lemma tau_ictor_corr_of_cert cc ct : Forall (fun d => d.(decl_body) = None) (List.rev ct.(cstr_args)) ->
+Lemma tau_ictor_corr_of_cert_l cc ct : Forall (fun d => d.(decl_body) = None) (List.rev ct.(cstr_args)) ->
  tau_fields_okb tg mt 0 [] (List.rev ct.(cstr_args)) ct.(cstr_indices) = true ->
- tau_ictor_certb cc ct = true ->
- tctor_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Ks Bs cs cc ct.
+ tau_ictor_certb_l lok cc ct = true ->
+ bctor_corr gt kc cmd selc tg mt xpredT v uc ut copies m Ks Bs cs frec cc ct.
 Proof.
- intros nolet ok cert. unfold tau_ictor_certb in cert.
+ intros nolet ok cert. unfold tau_ictor_certb_l in cert.
  apply andb_prop in cert as [cert fc]. apply andb_prop in cert as [eT len]. apply eqb_eq in eT. apply eqb_eq in len.
- unfold tctor_corr. set (T := firstn m (List.rev ct.(cstr_args))) in *.
+ unfold bctor_corr. set (T := firstn m (List.rev ct.(cstr_args))) in *.
  assert (Tlen : #|T| = m). { unfold T. rewrite firstn_length List.length_rev. lia. }
  assert (Tfree : Forall (fun d => tau_free tg 0 d.(decl_type) = true) T).
  { apply Forall_forall. intros d hin. apply (proj1 (forallb_forall _ _) capTs_free). rewrite -eT. now apply in_map. }
@@ -639,10 +723,10 @@ Proof.
  - intro P. apply (tau_fields_fixed_refl gt ut v T Tfree P 0 _ cs); [lia|].
    intros p d hp. apply cs_fit. rewrite -eT nth_error_map hp. reflexivity.
  - intros values vlen. apply eqS_nat in vlen. rewrite List.length_rev in vlen.
-   have ei := tau_ifields_cert_indices _ _ _ _ _ _ fc. rewrite List.length_rev in ei. cbn in ei.
+   have ei := tau_ifields_cert_indices_l _ _ _ _ _ _ fc. rewrite List.length_rev in ei. cbn in ei.
    unfold cindices. rewrite ei map_app (firstn_app_exact _ _ m); [now rewrite length_map cap_args_length|].
    exact (tau_cap_indices_interp ct _ values nolet len vlen).
- - refine (tau_ifields_corr_of_cert _ _ [] 0 [] _ _ _ _ _ eq_refl _ fc _).
+ - refine (tau_ifields_corr_of_cert_l _ _ [] 0 [] _ _ _ _ _ eq_refl _ fc _).
    + split; [intros i bound; lia|split; [intro i; reflexivity|]].
      intro i. cbn. unfold tau_cap_env. destruct (Nat.ltb_spec i m) as [lt|ge].
      * assert (b1 : #|cs| = #|T|) by lia. assert (b2 : i < #|T|) by lia.
@@ -654,34 +738,45 @@ Proof.
    + apply (tau_fields_okb_skip m 0 _ _ Tfree); [rewrite List.length_rev; lia|exact ok].
 Qed.
 
-Lemma tau_ictors_corr_of_cert Cc : forall Ct,
+Lemma tau_ictors_corr_of_cert_l Cc : forall Ct,
  Forall (fun ct => Forall (fun d => d.(decl_body) = None) (List.rev ct.(cstr_args)) /\
    tau_fields_okb tg mt 0 [] (List.rev ct.(cstr_args)) ct.(cstr_indices) = true) Ct ->
- tau_ictors_certb Cc Ct = true -> tctors_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Ks Bs cs Cc Ct.
+ tau_ictors_certb_l lok Cc Ct = true -> bctors_corr gt kc cmd selc tg mt xpredT v uc ut copies m Ks Bs cs frec Cc Ct.
 Proof.
  induction Cc as [|c Cc IH]; intros [|t Ct] hok cert; cbn in cert; try discriminate cert; cbn; [exact ttS|].
  apply andb_prop in cert as [c1 c2]. inversion hok as [|? ? [h1 h2] hr]; subst.
- split; [exact (tau_ictor_corr_of_cert c t h1 h2 c1)|exact (IH Ct hr c2)].
+ split; [exact (tau_ictor_corr_of_cert_l c t h1 h2 c1)|exact (IH Ct hr c2)].
 Qed.
 
-(** The copies of a compiled block with captures correspond to the container. *)
-Theorem tau_icopies_corr : tau_block_okb tg mt = true -> tau_icopies_certb = true ->
- tblocks_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Ks Bs cs.
+(** The copies correspond to the container through the link [frec]. *)
+Theorem tau_icopies_corr_l : tau_block_okb tg mt = true -> tau_icopies_certb_l lok = true ->
+ bblocks_corr gt kc cmd selc tg mt xpredT v uc ut copies m Ks Bs cs frec.
 Proof.
- intros okb cert b j hb. unfold tau_icopies_certb in cert.
+ intros okb cert b j hb. unfold tau_icopies_certb_l in cert.
  assert (hin : In b (seq 0 #|copies|)).
  { apply in_seq. split; [lia|]. cbn. apply nth_error_Some. congruence. }
  have hc := proj1 (forallb_forall _ _) cert b hin.
  cbn in hc. rewrite hb in hc. apply andb_prop in hc as [sb hc]. rewrite sb. cbn.
  destruct (nth_error cmd.(ind_bodies) b) as [bc|]; [|discriminate hc].
  destruct (nth_error mt.(ind_bodies) j) as [bt|] eqn:hj; [|discriminate hc].
- apply tau_ictors_corr_of_cert; [|exact hc].
+ apply tau_ictors_corr_of_cert_l; [|exact hc].
  apply Forall_forall. intros ct hct. destruct (In_nth_error _ _ hct) as [k hk].
  split.
  - exact (proj2 (ibs_bodies _ _ sht j bt hj) k ct hk eq_refl).
  - unfold tau_block_okb in okb. apply andb_prop in okb as [_ okb].
    have h1 := proj1 (forallb_forall _ _) okb bt (nth_error_In _ _ hj). cbn in h1.
    exact (proj1 (forallb_forall _ _) h1 ct hct).
+Qed.
+End BLink.
+
+(** The copies of a compiled block with captures correspond to the container. *)
+Theorem tau_icopies_corr : tau_block_okb tg mt = true -> tau_icopies_certb = true ->
+ tblocks_corr gt kc cmd selc tg mt xpredT v uc ut caps copies m Ks Bs cs.
+Proof.
+ intros okb cert.
+ exact (tau_icopies_corr_l (fun j Is X => X ≡ tau_img gt tg mt xpredT caps ut v Bs j Is) (fun _ _ _ h => h)
+   (fun _ _ _ _ => false) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h => match diff_false_true h with end)
+   okb (tau_icopies_certb_l_of _ cert)).
 Qed.
 End CopyCert.
 

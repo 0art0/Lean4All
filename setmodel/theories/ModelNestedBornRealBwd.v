@@ -62,20 +62,14 @@ Context {cf : checker_flags} (Σ : global_env) (g : genv) (modeled : realized_en
 Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 Let trel := tau_rel g kt mt selt caps ut v Bs.
-Local Notation bfield_corr := (bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bfield_link := (bfield_link g kc cmd selc kt mt selt v uc m).
-Local Notation bfields_corr := (bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
-Local Notation bctor_corr := (bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bctors_corr := (bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
-Local Notation bblocks_corr := (bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bfield_corr := (TauCopy.bfield_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Notation bfield_link := (TauCopy.bfield_link g kc cmd selc kt mt selt v uc m).
+Local Notation bfields_corr := (TauCopy.bfields_corr g kc cmd selc kt mt selt v uc ut copies m cs frec).
+Local Notation bctor_corr := (TauCopy.bctor_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bctors_corr := (TauCopy.bctors_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
+Local Notation bblocks_corr := (TauCopy.bblocks_corr g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
 
-Lemma bctors_corr_left Cc Ct k cc : bctors_corr Cc Ct -> nth_error Cc k = Some cc ->
- match nth_error Ct k with Some ct => bctor_corr cc ct | None => FalseS end.
-Proof.
- revert Ct k. induction Cc as [|c Cc IH]; intros [|t Ct] k h e; cbn in h; try (destruct h; fail).
- - destruct k; discriminate.
- - destruct h as [h1 h2]. destruct k as [|k]; cbn in e |- *; [injection e as <-; exact h1|exact (IH Ct k h2 e)].
-Qed.
+Local Notation bctors_corr_left := (TauCopy.bctors_corr_left g kc cmd selc kt mt selt v uc ut copies m Ks Bs cs frec).
 
 (** From container fields whose recursive arguments satisfy [Pc] to target
     fields in the τ relation.  [hfrec] turns a member of a linked set into
@@ -101,7 +95,7 @@ Proof.
    destruct corr as [fc rest]. destruct fields as [ff fr].
    assert (ex : exS ZFSet (fun a => tau_field g kt mt selt ut v trel (q + m) Et e.(decl_type) a a' ∧
                                    bfield_link q Ec d.(decl_type) e.(decl_type) a a')).
-   { unfold BornReal.bfield_corr, BornReal.bfield_link, iblock_field, tau_field in *. fold wc wt in ff |- *.
+   { unfold TauCopy.bfield_corr, TauCopy.bfield_link, iblock_field, tau_field in *. fold wc wt in ff |- *.
      destruct (classify_ifield kc selc _ _ q _) as [b ic'|na s1 s2 X b ic'|] eqn:ecl;
        destruct (classify_ifield kt selt _ _ (q + m) _) as [j it'|na' s1' s2' X' j it'|] eqn:etl; try solve [destruct fc].
      + destruct fc as [cr ei].
@@ -227,7 +221,7 @@ Definition blink_r (n : nat) (j : nat) (Is : list ZFSet) (X : ZFSet) : SProp :=
     corresponds block-wise to the target; its born fields point to keys of
     smaller rank or to bodies read through their τ-image. *)
 Definition born_blocks_corr_r : SProp := forall k cs (h : adm k cs),
- bblocks_corr g (kc k) (cmd k) (selc k) kt mt selt v (uc k) ut (copies k) (m k) (Kf k cs) Bs cs (blink_r (rk k)).
+ TauCopy.bblocks_corr g (kc k) (cmd k) (selc k) kt mt selt v (uc k) ut (copies k) (m k) (Kf k cs) Bs cs (blink_r (rk k)).
 
 Definition born_fwd_pred_r (p : tau_point) : SProp := forall k cs b Is, adm k cs ->
  nth_error (copies k) b = Some p.1 -> p.2.1 ≡ cs ++ Is -> p.2.2.2 ∈ iblock_original g (kc k) b (uc k) v (Kf k cs) Is.

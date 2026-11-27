@@ -17,10 +17,24 @@ From MetaRocq.Common Require Import config BasicAst Universes Environment Enviro
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICWfUniverses.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpInfer NestedMvpCtorTyping
   NestedMvpNormPass NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping NestedMvpZetaTypingG NestedMvpNormGen
-  NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornLevelsSrc NestedMvpBornPre NestedMvpMutualizePos.
+  NestedMvpShare NestedMvpBorn NestedMvpBornLevels NestedMvpBornLevelsSrc NestedMvpBornPre NestedMvpMutualizePos NestedMvpNorm.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
+
+(** Run 137: the lemmas only use that the block is the zeta block followed
+    by the generic normalisation pass with SOME table, so they are stated
+    over [mvp_born_pre_ex]; [mvp_born_pre_env] (and the A′ pass with the
+    extended table, ModelNestedKKBornFoldIx.v) are instances. *)
+Definition mvp_born_pre_ex (rest : global_declarations) (kn : kername) (md0 md : mutual_inductive_body) : Type :=
+  ∑ md1 ncs, (mvp_zeta_block kn md0 = Some md1) ×
+    (mvp_norm_block_g mvp_nfl_on (mvp_norm_lk rest kn md1) ncs kn md1 = Some md).
+
+Lemma mvp_born_pre_env_ex rest kn md0 md : mvp_born_pre_env rest kn md0 = Some md -> mvp_born_pre_ex rest kn md0 md.
+Proof.
+  rw /mvp_born_pre_env. destruct (mvp_zeta_block kn md0) as [md1|] eqn:hz; [|discriminate].
+  intros hn. eexists md1, _. split; [exact hz|exact hn].
+Qed.
 
 Section PreG.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
@@ -30,7 +44,7 @@ Context (univs : ContextSet.t) (retro : Retroknowledge.t) (rest : global_declara
 Let Σr := mk_global_env univs rest retro.
 Let φ := md0.(ind_universes).
 Context (wft : wf (positivity_criterion := pcd) (mk_global_env univs ((kn, InductiveDecl md0) :: rest) retro))
-  (hpre : mvp_born_pre_env rest kn md0 = Some md).
+  (hpre : mvp_born_pre_ex rest kn md0 md).
 
 Lemma mvp_triv_link_g Σ kn' md' i T :
   positive_constructor (PositivityCriterion:=pcd) Σ kn' md' i T ->
@@ -56,15 +70,13 @@ Qed.
 
 Lemma mvp_born_pre_univ_g : md.(ind_universes) = φ.
 Proof.
-  move: hpre. rw /mvp_born_pre_env. destruct (mvp_zeta_block kn md0) as [md1|] eqn:hz; [|discriminate].
-  intros hn. destruct (mvp_norm_block_g_inv _ _ _ _ _ _ hn) as [_ [e5 _ _ _ _]].
+  move: hpre => [md1 [ncs [hz hn]]]. destruct (mvp_norm_block_g_inv _ _ _ _ _ _ hn) as [_ [e5 _ _ _ _]].
   destruct (mvp_zeta_block_inv _ _ _ hz) as [_ [_ [_ [_ [e [_ _]]]]]]. now rw e5 e.
 Qed.
 
 Lemma mvp_born_pre_oi_g : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, φ) kn md.
 Proof.
-  move: hpre. rw /mvp_born_pre_env. destruct (mvp_zeta_block kn md0) as [md1|] eqn:hz; [|discriminate].
-  intros hn.
+  move: hpre => [md1 [ncs [hz hn]]].
   have wfp0 : wf (positivity_criterion := pcd) (arities_env (Σr, φ) kn md0).1
     := wf_arities_env (positivity_criterion := pcd) (unbox wfp.1) wfp.2 fkn hud0 (on_global_decl_d _ _ _ _ _ _ dat).
   have wfa0 : wf (positivity_criterion := mvp_triv_pc) (arities_env (Σr, φ) kn md0).1
@@ -106,4 +118,4 @@ Lemma mvp_born_pre_ue_ok_true {cf : checker_flags} {gc : GuardChecker} {gcc : Gu
   (hpre : mvp_born_pre_env rest kn md0 = Some md) (T : mvp_btab) (φt : universes_decl) (Σt : global_env) :
   Σt.(universes) = univs ->
   mvp_ue_ok (Some (mvp_tab_levels_s rest md0 md T)) (global_ext_levels (Σt, φt)).
-Proof. exact (mvp_born_pre_ue_ok_g (pcd := mvp_true_pc) univs retro rest kn md0 md wft hpre T φt Σt). Qed.
+Proof. exact (mvp_born_pre_ue_ok_g (pcd := mvp_true_pc) univs retro rest kn md0 md wft (mvp_born_pre_env_ex _ _ _ _ hpre) T φt Σt). Qed.

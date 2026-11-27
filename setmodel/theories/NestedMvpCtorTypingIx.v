@@ -1,4 +1,4 @@
-(* Run 136: the section context of NestedMvpCtorTypingI4 (lemmas abbreviated to it) and the typing of an original
+(* Run 136: the section context of NestedMvpCtorTyping (lemmas abbreviated to it; the run 135 I4 twin was removed in run 137) and the typing of an original
    occurrence field of the G2 (ix) share: [orig_occ_typed_ix_tb], [orig_occ_typed_ix]. *)
 (* Distributed under the terms of the MIT license. *)
 (** * Typing of the compiled original constructors (route (b), step (b2))
@@ -28,7 +28,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
 From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpBetaMt.
 From MetaRocq.SetModel Require Import NestedMvpCapT NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
-From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpIndexed3 NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpBornTwinsIx NestedMvpCtorTypingI4 NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks.
+From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpIndexed3 NestedMvpBornGxS NestedMvpConvRup3 NestedMvpBornOrigCv NestedMvpBornTwinsIx NestedMvpCompileIx NestedMvpShareIx NestedMvpOrigIxChecks.
 Set Default Goal Selector "!".
 
 Section WithOrc1.
@@ -255,28 +255,28 @@ Local Abbreviation mvp_indices_fixed := (NestedMvpCtorTyping.mvp_indices_fixed (
 
 (** The compiled original carries the (renamed, hence unchanged) source
     index telescope. *)
-Local Abbreviation mvp_original_body_indices := (NestedMvpCtorTypingI4.mvp_original_body_indices (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md wfΣ0 fkn onI hidx) (only parsing).
+Local Abbreviation mvp_original_body_indices := (NestedMvpCtorTyping.mvp_original_body_indices (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md wfΣ0 fkn onI (mvp_indexed_capb3_asmb _ _ _ _ hidx)) (only parsing).
 Local Abbreviation mvp_npars_eq := (NestedMvpCtorTyping.mvp_npars_eq (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md onI hblk) (only parsing).
 Local Abbreviation mvp_source_body := (NestedMvpCtorTyping.mvp_source_body (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn md onI) (only parsing).
 
-Local Abbreviation mvp_rename_arities := (NestedMvpCtorTypingI4.mvp_rename_arities (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx) (only parsing).
+Local Abbreviation mvp_rename_arities := (NestedMvpCtorTyping.mvp_rename_arities (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx)) (only parsing).
 Local Abbreviation mvp_swap_kn := (NestedMvpCtorTyping.mvp_swap_kn kn target) (only parsing).
 Local Abbreviation mvp_swap_to_target := (NestedMvpCtorTyping.mvp_swap_to_target kn target) (only parsing).
 Local Abbreviation mvp_lookup_target := (NestedMvpCtorTyping.mvp_lookup_target Σ0 target ftg) (only parsing).
 Local Abbreviation mvp_rename_base := (NestedMvpCtorTyping.mvp_rename_base (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target wfΣ0 fkn ftg) (only parsing).
 
-Local Abbreviation mvp_agree := (NestedMvpCtorTypingI4.mvp_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx) (only parsing).
+Local Abbreviation mvp_agree := (NestedMvpCtorTyping.mvp_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx)) (only parsing).
 
-Local Abbreviation mvp_prefix_agree := (NestedMvpCtorTypingI4.mvp_prefix_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx) (only parsing).
+Local Abbreviation mvp_prefix_agree := (NestedMvpCtorTyping.mvp_prefix_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx)) (only parsing).
 
-Local Abbreviation mvp_rec_agree := (NestedMvpCtorTypingI4.mvp_rec_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0) (only parsing).
+Local Abbreviation mvp_rec_agree := (NestedMvpCtorTyping.mvp_rec_agree (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 Local Abbreviation mvp_fresh_target := (NestedMvpCtorTyping.mvp_fresh_target (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md cps wfΣ0 ftg) (only parsing).
 
-Local Abbreviation mvp_typing_swap := (NestedMvpCtorTypingI4.mvp_typing_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0) (only parsing).
+Local Abbreviation mvp_typing_swap := (NestedMvpCtorTyping.mvp_typing_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 
-Local Abbreviation mvp_lift_typing_swap := (NestedMvpCtorTypingI4.mvp_lift_typing_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0) (only parsing).
+Local Abbreviation mvp_lift_typing_swap := (NestedMvpCtorTyping.mvp_lift_typing_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 
-Local Abbreviation mvp_wf_local_swap := (NestedMvpCtorTypingI4.mvp_wf_local_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa hidx hcps0) (only parsing).
+Local Abbreviation mvp_wf_local_swap := (NestedMvpCtorTyping.mvp_wf_local_swap (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 (** *** Universes: the abstract instance acts as the identity *)
 
 Local Notation uabs := (abstract_ind_instance mt).
@@ -298,7 +298,7 @@ Local Abbreviation mvp_field_rename := (NestedMvpCtorTyping.mvp_field_rename (cf
 Local Abbreviation mvp_params_app := (NestedMvpCtorTyping.mvp_params_app (cf:=cf) (gc:=gc) (pc:=pc) Σ0 kn target md wfΣ0 fkn ftg onI) (only parsing).
 Local Abbreviation mvp_body_sort_wf := (NestedMvpCtorTyping.mvp_body_sort_wf (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn md wfΣ0 onI) (only parsing).
 
-Local Abbreviation mvp_params_wf_target := (NestedMvpCtorTypingI4.mvp_params_wf_target (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0) (only parsing).
+Local Abbreviation mvp_params_wf_target := (NestedMvpCtorTyping.mvp_params_wf_target (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (gcc:=gcc) Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0) (only parsing).
 
 Local Notation D := Σ0.(declarations).
 Local Notation o := #|mvp_originals D kn target md|.
@@ -530,7 +530,7 @@ Local Abbreviation copy_caps_closedb_ag := (NestedMvpCtorTyping.copy_caps_closed
     [params ,,, Γ0] after lowering the [Ξr] later fields) instantiate the
     container's index telescope under [ui] in the target, after
     [Ξr ++ Γ0] renamed. *)
-Local Abbreviation orig_index_inst := (NestedMvpCtorTypingI4.orig_index_inst (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn target md cps (hup:=hup) wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k cmd hcm hcons (cvx:=cvx) (hcvx:=hcvx)) (only parsing).
+Local Abbreviation orig_index_inst := (NestedMvpCtorTyping.orig_index_inst_cv (orc:=orc) (hxf:=hxf) (cf:=cf) (gc:=gc) (pc:=pc) (pst:=pst) (gcc:=gcc) Σ0 kn target md cps (hup:=hup) wfΣ0 hud fkn ftg onI hblk hpa (mvp_indexed_capb3_asmb _ _ _ _ hidx) hcps0 ue hue k cmd hcm hcons (cvx:=cvx) (hcvx:=hcvx) (mvp_late_cv3 Σ0.(declarations) kn md) (mvp_late_cv3_sound (pst:=pst) (gcc:=gcc) Σ0 kn md (hup:=hup) wfΣ0 hud fkn onI)) (only parsing).
 
 (** Run 61: the copies of the key sit at [base] in the generic block, at
     the sort and indices of the copy body (captures [caps]); their fixed
