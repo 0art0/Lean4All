@@ -280,3 +280,53 @@ Proof.
  - exists I. exact I.
  - intros _. reflexivity.
 Qed.
+
+(** Execution routing is separate from arithmetic evidence. In particular, a
+    numeral inside a real/algebraic operation does not justify eagerly reducing
+    that operation. Polymorphic scalar methods still retain their data carrier. *)
+From MetaRocq.SafeChecker Require TemplateNatContextStage.
+Definition scheduling_execution_nat :=
+ Ast.tInd (mkInd (MPfile [], "[""Nat""]@0") 0) [].
+Definition scheduling_execution_real :=
+ Ast.tInd (mkInd (MPfile [], "[""Real""]@0") 0) [].
+Definition scheduling_execution_poly :=
+ Ast.tProd (mkBindAnn nAnon Relevant) (Ast.tSort Sort.type1) (Ast.tRel 0).
+Example native_polymorphic_method_retains_execution :
+ TemplateNatContextStage.arithmetic_native_execution_result []
+ scheduling_execution_poly [scheduling_execution_nat] = true.
+Proof. reflexivity. Qed.
+Example real_polymorphic_method_defers_execution :
+ TemplateNatContextStage.arithmetic_native_execution_result []
+ scheduling_execution_poly [scheduling_execution_real] = false.
+Proof. reflexivity. Qed.
+Definition scheduling_execution_complex_context :=
+ [Ast.Env.vass (mkBindAnn nAnon Relevant)
+  (Ast.tInd (mkInd (MPfile [], "[""Complex""]@0") 0) [])].
+Example real_certificate_context_retains_previous_execution :
+ TemplateNatContextStage.arithmetic_data_execution_selected [] (fun _ => true)
+ (split_local (request_whnf [Ast.Env.vass (mkBindAnn nAnon Relevant) scheduling_execution_real]
+  (Ast.mkApps (scheduling_function "[""unrelated"",""algebraic""]@0")
+    [Ast.tRel 0; scheduling_literal 65536%N]))) = true.
+Proof. reflexivity. Qed.
+Example open_unrelated_data_does_not_inherit_numeral_execution :
+ TemplateNatContextStage.arithmetic_data_execution_selected [] (fun _ => true)
+ (split_local (request_whnf scheduling_execution_complex_context
+  (Ast.mkApps (scheduling_function "[""unrelated"",""algebraic""]@0")
+    [Ast.tRel 0; scheduling_literal 65536%N]))) = false.
+Proof. reflexivity. Qed.
+Example non_lean_execution_keeps_its_previous_policy :
+ TemplateNatContextStage.arithmetic_data_execution_selected [] (fun _ => true)
+ (split_local (request_whnf [] (scheduling_function "ordinary_rocq_function"))) = true.
+Proof. reflexivity. Qed.
+Example primitive_string_alias_retains_execution :
+ TemplateNatContextStage.arithmetic_data_execution_selected [] (fun _ => true)
+ (split_local (request_whnf []
+  (Ast.tConst (MPfile ["LeanDirectStringLiterals"], "literal") []))) = true.
+Proof. reflexivity. Qed.
+
+Example closed_algebraic_data_retains_previous_execution :
+ TemplateNatContextStage.arithmetic_data_execution_selected [] (fun _ => true)
+ (split_local (request_whnf []
+  (Ast.mkApps (scheduling_function "[""unrelated"",""algebraic""]@0")
+    [scheduling_literal 65536%N]))) = true.
+Proof. reflexivity. Qed.

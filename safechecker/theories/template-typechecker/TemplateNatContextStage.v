@@ -480,6 +480,60 @@ Definition arithmetic_literal_frontend declarations universes valid_sort valid_i
   end
  else reference Γ t u.
 
+(** Closed computations retain their previous execution policy. For open
+    terms, outer execution is useful for scalar data, not for unfolding arbitrary
+    algebraic structures merely because their syntax contains a numeral.
+    These name/type observations only defer execution. Every shortcut retains
+    its independent source checks and the original comparison fallback. *)
+Definition arithmetic_native_execution_name (key : kername) :=
+ let name := snd key in
+ existsb (fun n => String.prefix n name)
+ ["[""Nat""]@"%bs; "[""Bool""]@"%bs; "[""UInt8""]@"%bs;
+  "[""UInt16""]@"%bs; "[""UInt32""]@"%bs; "[""UInt64""]@"%bs;
+  "[""USize""]@"%bs; "[""BitVec""]@"%bs; "[""Fin""]@"%bs;
+  "[""Char""]@"%bs; "[""String""]@"%bs].
+Definition arithmetic_native_execution_carrier raw :=
+ match fst (AstUtils.decompose_app raw) with
+ | Ast.tInd ind _ => arithmetic_native_execution_name ind.(inductive_mind)
+ | Ast.tConst key _ => arithmetic_native_execution_name key
+ | _ => false end.
+Fixpoint arithmetic_native_execution_result bindings ty args :=
+ match ty,args with
+ | Ast.tProd _ _ body, arg :: rest =>
+   arithmetic_native_execution_result (arg :: bindings) body rest
+ | Ast.tRel n, _ =>
+   match nth_error bindings n with
+   | Some raw => arithmetic_native_execution_carrier raw | None => false end
+ | _, _ => arithmetic_native_execution_carrier ty end.
+(** Complex-valued contexts need lazy exposure of open algebraic methods.
+    Other contexts retain the preceding execution policy, including real
+    arithmetic certificates. This observation only changes scheduling. *)
+Definition arithmetic_complex_execution_context (context : Ast.Env.context) :=
+ existsb (fun declaration =>
+  let '(head,_) := AstUtils.decompose_app declaration.(TemplateBasicAst.decl_type) in
+  match head with
+  | Ast.tInd ind _ => String.prefix "[""Complex""]@"%bs ind.(inductive_mind).2
+  | _ => false end) context.
+Definition arithmetic_data_execution_hint declarations q :=
+ match q with
+ | split_local (request_whnf context raw) =>
+   if negb (arithmetic_complex_execution_context context) || Ast.closedn 0 raw || oracle_zero_head_selected q || arithmetic_zero_head_selected q ||
+      arithmetic_fin_projection_hint raw || arithmetic_string_head_selected q then true else
+   let '(head,args) := AstUtils.decompose_app raw in
+   match head with
+   | Ast.tConst key _ =>
+     if negb (String.prefix "["%bs key.2) then true else
+     match template_lookup declarations key with
+     | Some (Ast.Env.ConstantDecl cb) =>
+       arithmetic_native_execution_result [] cb.(Ast.Env.cst_type) args
+     | _ => false end
+   | Ast.tRel _ => true
+   | _ => false end
+ | _ => true end.
+Definition arithmetic_data_execution_selected declarations selected q :=
+ if arithmetic_data_execution_hint declarations q
+ then arithmetic_execution_selected selected q else false.
+
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance guard :
  template_split_driver declarations universes :=
  template_reprobe_driver declarations universes
@@ -487,7 +541,7 @@ Definition arithmetic_worker_driver declarations universes valid_sort valid_inst
  (template_shortcut_driver declarations universes (template_completed_backend declarations universes)
   (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard)
    (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations))
- (arithmetic_execution_selected (arithmetic_oracle_selected declarations)))
+ (arithmetic_data_execution_selected declarations (arithmetic_oracle_selected declarations)))
  (arithmetic_literal_frontend declarations universes valid_sort valid_instance guard
    (arithmetic_inference_probe declarations universes valid_sort valid_instance guard)).
 
@@ -1915,7 +1969,7 @@ Definition arithmetic_worker_certified_backend :
   (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard)
   (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations)
   arithmetic_oracle_proposal_sound arithmetic_oracle_proposal_total)
- (arithmetic_execution_selected (arithmetic_oracle_selected declarations)))
+ (arithmetic_data_execution_selected declarations (arithmetic_oracle_selected declarations)))
  (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
    (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)).
 End Stage6.
