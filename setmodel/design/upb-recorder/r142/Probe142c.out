@@ -1,0 +1,4 @@
+     = Some (14, true, true, true, true, true)
+     : option (((((nat × bool) × bool) × bool) × bool) × bool)
+Finished transaction in 272.54 secs (272.065u,0.452s) (successful)
+Probe142c.v rc=0 284.274868929

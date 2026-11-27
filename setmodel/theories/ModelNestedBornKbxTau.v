@@ -11,7 +11,7 @@ From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpIContainer NestedM
 From MetaRocq.SetModel Require Import NestedMvpNpCapSyn NestedMvpNpCapSynIx NestedMvpShare NestedMvpShareIx NestedMvpBorn.
 From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpOrigIxChecks NestedMvpBornTwinsIx NestedMvpBornNoInner.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelGenericBlockRealization ModelNestedFieldOkG ModelNestedNewInd ModelNestedIndexedRealization.
-From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr NestedMvpXOracle ModelNestedTauCapNp ModelNestedTauIdxNp.
+From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr NestedMvpXOracle ModelNestedTauNp.
 From MetaRocq.SetModel Require Import ModelNestedBornBlock.
 From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbx ModelNestedBornKbxNp ModelNestedKKBornFoldIx NestedMvpNormGenUpA NestedMvpBornBeta2 NestedMvpBornInstIx NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
 From MetaRocq.SetModel Require Import ModelNestedEnvCons NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock ModelNestedEnv.
@@ -31,7 +31,7 @@ Set Default Goal Selector "!".
     facts) and at the two pre-environment passes (decidable [hX]/[hpre]:
     the commutation of [mvp_np_md] with zeta/norm, R141-L6c option (i)).
     The per-key facts that depend on the environment model are stated for
-    every model of [rest]. *)
+    every model of [rest] (run 142: and of its target extension). *)
 Module ModelNestedBornKbxTau (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedBornKbxNp.ModelNestedBornKbxNp Z C.
 Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.TauSource FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
@@ -100,12 +100,12 @@ Context (xokf : mvp_key -> list term -> term -> term -> term -> bool)
 Hypothesis hnd : NoDup (mvp_bkeys Tf).
 Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk rk = true.
 Hypothesis hrdok : forall k fd q tc, rdok k fd q tc = true -> BornDen.born_rdalt tg Tf xokf nokf rdf k fd q tc = true.
-Hypothesis hk_xok : forall g0, realized_env_model Σr g0 -> let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+Hypothesis hk_xok : forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) -> let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall k D X γ x A,
   (mvp_is_app X = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
      γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
   xokf k D X x A = true -> interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
-Hypothesis hk_nok : forall g0, realized_env_model Σr g0 -> let gt := block_step g0 tg mt in let g' := tau_target_genv_at gt tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+Hypothesis hk_nok : forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) -> let gt := block_step g0 tg mt in let g' := tau_target_genv_at gt tg mt caps in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
   forall k D γ t t',
   (forall i B, nth_error D i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
@@ -173,7 +173,7 @@ Proof.
     (born_bix_mt_orig (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md)
     btof hbtof modeled wfr modeled0 fkn sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu xokf nokf rdf rdok dk rk hnd hokb
-    hrdok (hk_xok g0 modeled0) (hk_nok g0 modeled0) hk_decl hk_inst hk_free hk_args hk_caps
+    hrdok (hk_xok g0 modeled0 modeled) (hk_nok g0 modeled0 modeled) hk_decl hk_inst hk_free hk_args hk_caps
     md' md1 _ hu hrest hud hon hnc hz bkt_hn ne mono' hnov' cl1 clA cl1' clo).
 Qed.
 

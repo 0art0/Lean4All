@@ -18,12 +18,12 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelInterp M
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
   NestedMvpCompile NestedMvpInfer NestedMvpIContainer NestedMvpTarget NestedMvpNonUniform NestedMvpNpCapSyn.
 From MetaRocq.PCUIC Require Import PCUICInductiveRenaming.
-From MetaRocq.SetModel Require Import ModelNestedIndexedRealization ModelNestedTauCapNpC.
+From MetaRocq.SetModel Require Import ModelNestedIndexedRealization ModelNestedTauNp.
 
 Set Default Goal Selector "!".
 
 Module ModelNestedTauCapNpB (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedTauCapNpC.ModelNestedTauCapNpC Z C.
+Include ModelNestedTauNp.ModelNestedTauNp Z C.
 Import L.
 Import TauCapNpC.
 

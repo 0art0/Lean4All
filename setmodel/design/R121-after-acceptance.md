@@ -423,6 +423,16 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.19 Update after run 142 (2026-11-27)
+
+- The np Include chain is merged into one file (ModelNestedTauNp.v), which recovers the run 141 load-time regression.
+- TauSource oracle soundness (tau_xokw_mem, tau_nok_sound) is generalised over the target block mt. `born_kbx_tau_orc` instantiates born_kbx_tau at the typed oracles (no untyped hit) with the key-wise facts discharged by `born_kfactsb` (true on convSpec0 [vm]) and `born_kcapsb`.
+- Remaining:
+  - hokb: keys 5/8 need the applied-hole nok rule (R142-key5-8.md), keys 6/9 need inner normalisation and the view branch;
+  - hk_args (born args chain);
+  - the structural context for the cert.
+- See NESTED_MODEL_HANDOFF run 142.
+
 ### 3.18 Update after run 141 (2026-11-27)
 
 - Model chain linearised: KM.E := ModelNestedBornNp, which sits on top of born on top of np on top of BornPass.

@@ -1,0 +1,10 @@
+     = Some
+         [("conv_ctx_inst", 0, 0); ("prod", 2, 3); (
+          "prod", 2, 3); ("conv_ctx_inst", 0, 0); (
+          "prod", 2, 3); ("All3", 0, 0); ("All2", 0, 0);
+          ("conv_prims", 0, 0); ("All2", 0, 0); ("All2", 0, 0);
+          ("prod", 2, 3); ("prod", 2, 3); ("prod", 2, 3); (
+          "prod", 2, 3)]
+     : option (list ((ident × nat) × nat))
+Finished transaction in 273.478 secs (273.u,0.449s) (successful)
+Probe142b.v rc=0 285.504508440

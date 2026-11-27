@@ -32,7 +32,7 @@ From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedInd
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
 (* run 72: based on [ModelNestedTauNewIndG] so that [TauSource] is included once in the [ModelNestedEnv] chain. *)
-From MetaRocq.SetModel Require Import ModelNestedTauNewIndG ModelNestedTauNpCompileB.
+From MetaRocq.SetModel Require Import ModelNestedTauNewIndG ModelNestedTauNp.
 
 Set Default Goal Selector "!".
 
@@ -52,7 +52,7 @@ Proof.
 Qed.
 
 Module ModelNestedBornTau (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedTauNpCompileB.ModelNestedTauNpCompileB Z C.
+Include ModelNestedTauNp.ModelNestedTauNp Z C.
 Import L.
 Import Tau.
 Import TauCopy.

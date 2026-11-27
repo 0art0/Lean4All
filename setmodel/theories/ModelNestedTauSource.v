@@ -789,6 +789,523 @@ Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
 Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
 (* Run 27: the run 26 hypothesis [mvp_cx = false] is gone: the lambda case
    of [tau_inner_arg] also reads the C3 capture [0] (the lambda variable). *)
+(** Run 142: the oracle soundness facts below ([tau_xokw_mem],
+    [tau_nok_sound] and the lemmas they use) do not depend on the target
+    block being [mvp_compile]: they are stated in [TContainerMt] for any
+    target block [mt] (the born route instantiates it with its own block),
+    and the original names below are thin instances at [mvp_compile]. *)
+Section TContainerMt.
+Context (mt : mutual_inductive_body).
+Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
+Let Σr := mk_global_env univs rest retro.
+Let g' := tau_target_genv_at gt tg mt caps.
+Let gs := nested_tau_step_at g0 gt kn tg mt caps #|md.(ind_bodies)|.
+Context (tgof : genv_target_of tg g0 gt) (modeled : realized_env_model Σt gt)
+  (wfr : wf Σr) (modeled0 : realized_env_model Σr g0)
+  (ne : kn <> tg) (ftg : fresh_global tg rest)
+  (sht : iblock_shape mt xpredT)
+  (mono : md.(ind_universes) = Monomorphic_ctx)
+  (copy : mvp_copy_capb rest kn tg md = true)
+  (keys_consistent : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
+     consistent_instance_ext (mk_global_env univs rest retro, md.(ind_universes)) cmd.(ind_universes) k.1.2)
+  (keys_levels : forall k cmd, In k (mvp_keys rest kn tg md) -> mvp_container rest k = Some cmd ->
+     LevelSet.Subset (mvp_levels md cmd) (global_levels univs))
+  φ v (valid : satisfies v (global_ext_constraints (Σt, φ)))
+  (blk : tau_block_okb tg mt = true).
+Let w := subst_instance_valuation [] v.
+Let np := #|md.(ind_params)|.
+
+Lemma tau_lookup_rest_mt c d : lookup_global rest c = Some d -> lookup_global (declarations Σt) c = Some d.
+Proof.
+ intros h. cbn. case: eqb_spec => [e|_]; [|exact h]. subst c.
+ move: ftg => /fresh_global_iff_lookup_global_None. congruence.
+Qed.
+
+(** A term checked in the rest of the environment does not mention the target. *)
+Lemma tau_free_of_check_mt ue (hue : mvp_ue_ok ue (global_levels univs)) x T :
+  mvp_check (lookup_global rest) mvp_mono_inst [] x T -> mvp_ufreeb ue x -> tau_free tg 0 x = true.
+Proof.
+ intros hck hfree.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ have ht : (Σr, φ) ;;; [] |- x : T.
+ { exact (mvp_check_sound _ _ (Σr, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _ hck localenv_nil (mvp_ufreeb_wf _ ue x hue' hfree)). }
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
+ unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
+ intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
+ exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
+Qed.
+
+(** E2 stage 1b: the same from a typing derivation. *)
+Lemma tau_free_of_typing_mt x T : (Σr, φ) ;;; [] |- x : T -> tau_free tg 0 x = true.
+Proof.
+ intros ht.
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
+ unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
+ intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
+ exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
+Qed.
+
+(** Run 14 (X): an argument accepted by the closed-argument oracle
+    [mvp_xokb] denotes an element of its domain, in the target environment
+    read through τ, at any instance (both are universe-closed). *)
+Lemma tau_xtype_free_mt ue (hue : mvp_ue_ok ue (global_levels univs)) A :
+  mvp_xtypeb ue rest A = true -> tau_free tg 0 A = true.
+Proof.
+ rewrite /mvp_xtypeb. case/andP => hfA.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ case ei : (mvp_infer (lookup_global rest) mvp_mono_inst [] A) => [T|]; [|discriminate].
+ destruct T; try discriminate. move=> _.
+ exact (tau_free_of_typing_mt A _ (mvp_infer_sound _ _ (Σr, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) A [] _ ei localenv_nil
+     (mvp_ufreeb_wf _ ue A hue' hfA))).
+Qed.
+
+Lemma tau_xok_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut γ x A :
+  mvp_xokb ue rest x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ rewrite /mvp_xokb /mvp_xtypeb.
+ move=> h.
+ destruct (andb_prop _ _ h) as [h1 hxt]. destruct (andb_prop _ _ h1) as [h2 hck].
+ destruct (andb_prop _ _ h2) as [h3 _]. destruct (andb_prop _ _ h3) as [h4 hcuA].
+ destruct (andb_prop _ _ h4) as [h5 _]. destruct (andb_prop _ _ h5) as [hcu hfx].
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ have hueT : mvp_ue_ok ue (global_ext_levels (Σt, φ)) := hue'.
+ have freex := tau_free_of_check_mt ue hue x A hck hfx.
+ have freeA := tau_xtype_free_mt ue hue A hxt.
+ have ht : (Σt, φ) ;;; [] |- x : A.
+ { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _
+     (mvp_check_mono _ _ _ tau_lookup_rest_mt _ _ _ hck) localenv_nil (mvp_ufreeb_wf _ ue x hueT hfx)). }
+ destruct ((realized_sound_in Σt gt φ Σr modeled wfr eq_refl).1 [] x _ ht) as [_ hb].
+ destruct hb as [hm _].
+ have mm := hm v γ valid ttS.
+ have e1 := interp_subst_instance gt v ut x γ (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance ut x hcu) in e1.
+ have e2 := interp_subst_instance gt v ut A γ (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance ut A hcuA) in e2.
+ have mm' := transp2S (fun X Y => X ∈ Y) e1 e2 mm.
+ refine (transp2S (fun X Y => X ∈ Y) (sym (interp_genv g' gt _ 0 x γ _ freex (tau_target_genv_at_agree gt tg mt caps)))
+   (sym (interp_genv g' gt _ 0 A γ _ freeA (tau_target_genv_at_agree gt tg mt caps))) mm').
+Qed.
+
+(** The capture telescope of a key is free of the target. *)
+Lemma tau_caps_free_mt ue (hue : mvp_ue_ok ue (global_levels univs)) capsk : mvp_cap_tel_wb ue rest mvp_wx capsk = true ->
+  forallb (tau_free tg 0) (map nb_type capsk) = true.
+Proof.
+ intros h. apply forallb_forall. intros B hB. apply in_map_iff in hB as [nb [<- hnb]].
+ have hb := mvp_cap_tel_wb_in ue rest _ _ nb h hnb.
+ destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[hfree hck]|[L [eL [hlv [hck|hck]]]]]]]].
+ - exact (tau_free_of_check_mt ue hue _ _ hck hfree).
+ - (* run 32 (N4): typed by the application-aware inference *)
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { intros l hl. apply LevelSet.union_spec. right. move: hue. rewrite eL. intros hue. exact (hue l hl). }
+   exact (tau_free_of_typing_mt _ _
+     (NestedMvpInfer.mvp_check_app_sound _ _ (Σr, φ) (fun _ => eq_refl) (NestedMvpInfer.mvp_poly_inst_sound _) (hup := hup)
+        [] _ _ hck localenv_nil (NestedMvpInfer.mvp_levels_wb_wf _ L _ hL hlv))).
+ - (* run 117 (T2): the recorded sort is equal to the inferred one for the oracle *)
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { intros l hl. apply LevelSet.union_spec. right. move: hue. rewrite eL. intros hue. exact (hue l hl). }
+   exact (tau_free_of_typing_mt _ _
+     (NestedMvpCapSort.mvp_cap_sort_cvb_sound (lookup_global rest) (Σr, φ) (fun _ => eq_refl) (hup := hup) L _ _ hL hlv hck)).
+Qed.
+
+(** Run 15 (K'): an argument accepted by the opaque-key (hole) arm has the
+    semantic hole form: the inferencer's typing of [a0] under the hole is
+    read in [Σr], hence target-free, and moved to [Σt] by lookup agreement. *)
+Lemma tau_lookup_agree_mt : PCUICWeakeningEnv.lookup_agree Σr Σt.
+Proof.
+ split; cbn.
+ - apply incl_cs_refl.
+ - intros c d h. exact (tau_lookup_rest_mt c d h).
+ - intros x hx. right. exact hx.
+ - apply Retroknowledge.extends_refl.
+Qed.
+
+(** Run 44 (B'): a term typed in the environment without the block reads
+    the same in the target environment through τ at any instance (when it
+    is universe-closed): it does not mention the target. *)
+Lemma tau_reinterp_mt ut Γ x T γ : (Σr, φ) ;;; Γ |- x : T -> closedu 0 x = true ->
+  interp g' (subst_instance_valuation ut v) γ x ≡ interp gt v γ x.
+Proof.
+ intros ht hcu.
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 Γ x _ ht).1.
+ have free : wfm (fun c => negb (c == tg)) #|Γ| x = true.
+ { refine (wfm_impl _ _ _ x _ hw). intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e). }
+ have e1 := interp_subst_instance gt v ut x γ (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance ut x hcu) in e1.
+ exact (trans (interp_genv g' gt _ #|Γ| x γ _ free (tau_target_genv_at_agree gt tg mt caps)) (sym e1)).
+Qed.
+
+Lemma tau_reinterp0_mt ut B T γ1 γ2 : (Σr, φ) ;;; [] |- B : T -> closedu 0 B = true ->
+  interp g' (subst_instance_valuation ut v) γ1 B ≡ interp gt v γ2 B.
+Proof.
+ intros ht hcu.
+ have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] B _ ht).1.
+ refine (trans (tau_reinterp_mt ut [] B T γ1 ht hcu) _).
+ refine (interp_closed gt v 0 B γ1 γ2 _ hw _).
+ intros n hn. destruct (Nat.nlt_0_r _ hn).
+Qed.
+
+Lemma tau_sat_ctx_of_mt Γ0 : forall γ0, (forall d, In d Γ0 -> d.(decl_body) = None) ->
+  (forall i d, nth_error Γ0 i = Some d -> γ0 i ∈ interp gt v (fun k => γ0 (S i + k)) d.(decl_type)) ->
+  sat_ctx gt v γ0 Γ0.
+Proof.
+ induction Γ0 as [|d Γ0 IH]; intros γ0 hb hm; cbn [sat_ctx]; [exact ttS|].
+ refine (mkAndS (IH (fun n => γ0 (S n)) (fun d' hd => hb d' (or_intror hd)) (fun i d' hn => hm (S i) d' hn))
+   (mkAndS (hm 0 d eq_refl) _)).
+ have e := hb d (or_introl eq_refl). destruct (decl_body d); [discriminate e|exact ttS].
+Qed.
+
+Lemma mvp_xo_rels_nth_mt n k : forall i, i < k -> nth i (mvp_xo_rels n k) (tRel 0) = tRel (n + i).
+Proof.
+ induction k in n |- *; intros i hi; [lia|]. destruct i; cbn.
+ - by rewrite Nat.add_0_r.
+ - rewrite IHk; [lia|]. f_equal. lia.
+Qed.
+
+(** Run 44 (B'): an argument accepted by the open-argument oracle
+    [mvp_xoko] denotes an element of its domain, as soon as the variables
+    of the usable entries of [doms] denote elements of these entries. *)
+Lemma tau_xoko_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
+  (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_xoko rest ue doms x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hd h.
+ have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
+ { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
+ destruct (mvp_xoko_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
+     (Σr, φ) wfr rest (fun _ => eq_refl) ue hue' doms x A h)
+   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
+ set (wt := subst_instance_valuation ut v) in *.
+ set (γ0 := fun i => γ (n + i)).
+ have htT : (Σt, φ) ;;; Γ0 |- x0 : A.
+ { exact (PCUICWeakeningEnvTyp.weakening_env_typing_lookup
+     (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct) (Σr, φ) _ _ _ ht Σt tau_lookup_agree_mt). }
+ destruct ((realized_sound_in Σt gt φ Σr modeled wfr eq_refl).1 Γ0 x0 _ htT) as [hwx hb].
+ destruct hb as [hm _].
+ assert (sat : sat_ctx gt v γ0 Γ0).
+ { apply tau_sat_ctx_of_mt; [exact eb|]. intros i d hn.
+   have hB : nth_error (skipn n doms) i = Some d.(decl_type) by rewrite -em nth_error_map hn.
+   have hin := nth_error_In _ _ hB.
+   destruct (tl _ hin) as [sB tB].
+   have hcu := proj1 (forallb_forall _ _) hcul _ hin.
+   have hwf := proj1 (forallb_forall _ _) hwfu _ hin.
+   rewrite nth_error_skipn in hB.
+   exact (transpS (fun Y => γ0 i ∈ Y) (tau_reinterp0_mt ut _ _ junk _ tB hcu) (hd (n + i) _ hB hwf)). }
+ have mm := hm v γ0 valid sat.
+ assert (ex1 : interp g' wt γ x ≡ interp gt v γ0 x0).
+ { rewrite ex. refine (trans (interp_subst g' wt _ 0 x0 γ) _).
+   refine (trans _ (tau_reinterp_mt ut Γ0 x0 A γ0 ht hcux)).
+   refine (interp_closed g' wt #|Γ0| x0 _ _ (fun _ => true) (wfm_impl _ _ _ x0 (fun _ _ => eq_refl) hwx) _).
+   intros i hi. unfold subst_env. cbn [Nat.ltb Nat.leb].
+   rewrite Nat.sub_0_r mvp_xo_rels_len (proj2 (Nat.ltb_lt _ _) hi) (mvp_xo_rels_nth_mt n _ i hi). reflexivity. }
+ assert (eA1 : interp g' wt γ A ≡ interp gt v γ0 A).
+ { refine (trans _ (tau_reinterp_mt ut Γ0 A _ γ0 tA hcuA)).
+   refine (interp_closed g' wt 0 A γ γ0 _ (mvp_wfu_wfm 0 A hwA) _).
+   intros i hi. destruct (Nat.nlt_0_r _ hi). }
+ exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) mm).
+Qed.
+
+(** The oracle of the β-field check ([mvp_beta_xokw]): the closed oracle,
+    or the open one at a leaf. *)
+Lemma tau_xokw_mem_mt ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms X γ x A :
+  (mvp_is_app X = true -> forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
+  mvp_beta_xokw ue rest doms X x A = true ->
+  interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
+Proof.
+ intros hD. rewrite /mvp_beta_xokw.
+ destruct (mvp_xokb ue rest x A) eqn:e1; [intros _; exact (tau_xok_mem_mt ue hue ut γ x A e1)|].
+ destruct (mvp_is_app X) eqn:e2; [|discriminate].
+ exact (tau_xoko_mem_mt ue hue ut doms γ x A (hD eq_refl)).
+Qed.
+(** Run 16 (table): the reduction oracle of the copy-field table is sound as
+    an equality of denotations in the target environment read through τ.  The
+    certificate is replayed in [Σr] under the hole binder ([mvp_nred_sound]),
+    read in the model [g0] of [Σr], and moved to [g'] through target
+    freeness; the hole is filled by a small value ([hX]). *)
+Lemma tau_nok_sound_r16_mt
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  γ t t' : mvp_nokb rest tg md t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof.
+ rewrite /mvp_nokb. destruct (mvp_ftcert t) as [c|]; [|discriminate]. intros h.
+ destruct (mvp_tbl_redb_inv _ _ _ _ _ _ h) as (j & b & t0 & t0' & hb & hp & -> & -> & c1 & cu & cu' & hi & hs & [T hT] & hr).
+ set (H := mvp_hole_ref tg md 0 j).
+ have ht : (Σr, φ) ;;; [mvp_hole_decl b.(ind_sort)] |- t0 : T.
+ { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) [] _ _ _ hs localenv_nil hT). }
+ have hconv : convSpec0 typing (Σr, φ) [mvp_hole_decl b.(ind_sort)] t0 t0' T.
+ { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ have ht' : (Σr, φ) ;;; [mvp_hole_decl b.(ind_sort)] |- t0' : T.
+ { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
+ have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
+ have f1 : wfm (fun c => negb (tg == c)) 1 t0.
+ { refine (wfm_impl _ _ 1 t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have f1' : wfm (fun c => negb (tg == c)) 1 t0'.
+ { refine (wfm_impl _ _ 1 t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have tf1 : tau_free tg 1 t0 = true.
+ { unfold tau_free. refine (wfm_impl _ _ 1 t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ have tf1' : tau_free tg 1 t0' = true.
+ { unfold tau_free. refine (wfm_impl _ _ 1 t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
+ refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
+ set (X := interp g' w γ H).
+ refine (trans (tau_free_interp gt tg mt caps [] v 1 t0 _ tf1) _).
+ refine (trans _ (sym (tau_free_interp gt tg mt caps [] v 1 t0' _ tf1'))).
+ have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
+ have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
+ refine (trans (sym e0) (trans _ e0')).
+ refine (trans (sym (interp_genv g0 gt v 1 t0 (scons X γ) _ f1 (sndS tgof))) _).
+ refine (trans _ (interp_genv g0 gt v 1 t0' (scons X γ) _ f1' (sndS tgof))).
+ destruct (conv0 _ _ _ _ hconv) as [hc].
+ assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
+ { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
+   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
+ assert (hsat : sat_ctx g0 v (scons X γ) [mvp_hole_decl b.(ind_sort)]).
+ { cbn [sat_ctx mvp_hole_decl decl_type decl_body vass].
+   refine (mkAndS ttS (mkAndS _ ttS)).
+   exact (transpS (fun Y => X ∈ Y) (sym eS) (hX j b γ hp hb)). }
+ exact (sndS (hc v (scons X γ) valid hsat)).
+Qed.
+
+(** Run 17 (M3a): two syntactic facts of the domain fragment [mvp_wfct]. *)
+Lemma tau_wfct_wfm_mt (P : kername -> bool) k t : (forall c, c <> tg -> P c) -> mvp_wfct tg k t -> wfm P k t.
+Proof.
+ intros hP. induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
+ - move/andP: h => [h1 h2]. apply/andP; split; auto.
+ - apply hP. intros e. by rewrite e eqb_refl in h.
+ - move/andP: h => [hn ha]. apply/andP; split.
+   + apply hP. intros e. by rewrite e eqb_refl in hn.
+   + match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in ha |- *; [reflexivity|].
+     move/andP: ha => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+Qed.
+
+Lemma tau_wfct_wfc_mt k t : mvp_wfct tg k t -> mvp_wfc k t.
+Proof.
+ induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h; try reflexivity.
+ - move/andP: h => [h1 h2]. apply/andP; split; auto.
+ - move/andP: h => [_ ha].
+   match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in ha |- *; [reflexivity|].
+   move/andP: ha => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
+Qed.
+
+Lemma tau_ne_tg_mt (c : kername) : c <> tg -> negb (c == tg).
+Proof. intros hc. destruct (c == tg) eqn:e; [|reflexivity]. exfalso. apply hc. exact (eqb_eq _ _ e). Qed.
+
+(** The untrusted domain context is satisfied by an environment inhabiting
+    its (closed) entries. *)
+Lemma tau_dctx_sat_mt γ Dl : (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
+  sat_ctx g0 v γ (mvp_dctx rest Dl).
+Proof.
+ induction Dl as [|B Dl IH] in γ |- *; intros h; cbn [mvp_dctx]; [exact ttS|].
+ destruct (mvp_infer_l _ _ _ _ B) as [[]|].
+ all: refine (mkAndS (IH (fun n => γ (S n)) (fun i B' ρ hn => h (S i) B' ρ hn)) (mkAndS (h 0 B _ eq_refl) ttS)).
+Qed.
+
+(** A closed entry of the replay prefix, inhabited in the target model read
+    through τ, is inhabited in the model [g0] of [Σr]. *)
+Lemma tau_dom_g0_mt Dl i B ρ γ : nth_error (mvp_dpre tg Dl) i = Some B ->
+  (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  γ i ∈ interp g0 v ρ B.
+Proof.
+ intros hn mem. destruct (mvp_dpre_nth tg Dl i B hn) as [hD hok]. apply andb_prop in hok as [hwf hcu].
+ have m0 := mem i B hD (tau_wfct_wfc_mt 0 B hwf).
+ have tf : tau_free tg 0 B = true.
+ { apply (tau_wfct_wfm_mt _ 0 B); [|exact hwf]. intros c hne. by destruct (eqb_spec c tg). }
+ have f : wfm (fun c => negb (tg == c)) 0 B.
+ { apply (tau_wfct_wfm_mt _ 0 B); [|exact hwf]. intros c hne. destruct (eqb_spec tg c) as [e|]; [exfalso; exact (hne (eq_sym e))|reflexivity]. }
+ have e1 := tau_free_interp gt tg mt caps [] v 0 B junk tf.
+ have e2 := interp_subst_instance gt v [] B junk (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] B hcu) in e2.
+ have e3 := interp_genv g0 gt v 0 B junk _ f (sndS tgof).
+ have e4 := interp_closed g0 v 0 B junk ρ _ f (fun n hn => match Nat.nlt_0_r n hn with end).
+ exact (transpS (fun Y => γ i ∈ Y) (trans e1 (trans (sym e2) (trans (sym e3) e4))) m0).
+Qed.
+
+(** Run 17 (M3a): the oracle read by the certificate, with the domain
+    entries of the earlier fields: the run 16 replay ([tau_nok_sound_r16_mt])
+    or the replay under the untrusted context of the closed prefix of the
+    entries, which the environment satisfies ([tau_dctx_sat_mt]). *)
+Lemma tau_nok_sound_r17_mt
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  mvp_nokdb_r17 rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof.
+ intros mem. rewrite /mvp_nokdb_r17. destruct (mvp_ftcert t) as [c|] eqn:ec; [|discriminate].
+ intros h. apply orb_prop in h as [h|h].
+ { apply (tau_nok_sound_r16_mt hX). by rewrite /mvp_nokb ec. }
+ destruct (mvp_tbl_dredb_inv _ _ _ _ _ _ _ h) as (j & b & t0 & t0' & hb & hp & -> & -> & cu & cu' & hi & hs & hwc & [T hT] & hr).
+ set (H := mvp_hole_ref tg md 0 j).
+ set (Γd := mvp_dctx rest (mvp_dpre tg Dl)).
+ have wfd : wf_local (Σr, φ) Γd.
+ { have w0 := mvp_wfctx_l_sound (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) (fun _ => eq_refl)
+     (fun ud u h => mvp_mono_inst_sound _ ud u h) (fun s h => mvp_sort_free_wf_sort _ s h) [] Γd localenv_nil hwc.
+   by rewrite app_context_nil_l in w0. }
+ have ht : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0 : T.
+ { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) Γd _ _ _ hs wfd hT). }
+ have hconv : convSpec0 typing (Σr, φ) (Γd ,, mvp_hole_decl b.(ind_sort)) t0 t0' T.
+ { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ have ht' : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0' : T.
+ { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
+ have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
+ have f1 : wfm (fun c => negb (tg == c)) (S #|Γd|) t0.
+ { refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have f1' : wfm (fun c => negb (tg == c)) (S #|Γd|) t0'.
+ { refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have tf1 : tau_free tg (S #|Γd|) t0 = true.
+ { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ have tf1' : tau_free tg (S #|Γd|) t0' = true.
+ { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
+ refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
+ set (X := interp g' w γ H).
+ refine (trans (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0 _ tf1) _).
+ refine (trans _ (sym (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0' _ tf1'))).
+ have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
+ have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
+ refine (trans (sym e0) (trans _ e0')).
+ refine (trans (sym (interp_genv g0 gt v (S #|Γd|) t0 (scons X γ) _ f1 (sndS tgof))) _).
+ refine (trans _ (interp_genv g0 gt v (S #|Γd|) t0' (scons X γ) _ f1' (sndS tgof))).
+ destruct (conv0 _ _ _ _ hconv) as [hc].
+ assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
+ { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
+   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
+ assert (hsat : sat_ctx g0 v (scons X γ) (Γd ,, mvp_hole_decl b.(ind_sort))).
+ { refine (mkAndS (tau_dctx_sat_mt γ (mvp_dpre tg Dl) (fun i B ρ hn => tau_dom_g0_mt Dl i B ρ γ hn mem)) (mkAndS _ ttS)).
+   cbn [mvp_hole_decl decl_type vass].
+   exact (transpS (fun Y => X ∈ Y) (sym eS) (hX j b γ hp hb)). }
+ exact (sndS (hc v (scons X γ) valid hsat)).
+Qed.
+
+(** Run 18 (M3b): the domain context extended by a tail; the closed
+    entries do not read the environment past the head. *)
+Lemma tau_dctx_sat_app_mt γ Dl Γt : sat_ctx g0 v (fun n => γ (#|Dl| + n)) Γt ->
+  (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
+  sat_ctx g0 v γ (mvp_dctx rest Dl ++ Γt).
+Proof.
+ induction Dl as [|B Dl IH] in γ |- *; intros ht h; cbn [mvp_dctx]; [exact ht|].
+ destruct (mvp_infer_l _ _ _ _ B) as [[]|]; cbn [app].
+ all: refine (mkAndS (IH (fun n => γ (S n)) ht (fun i B' ρ hn => h (S i) B' ρ hn)) (mkAndS (h 0 B _ eq_refl) ttS)).
+Qed.
+
+(** Run 18 (M3b): the oracle with the replay under the block parameters.
+    Past the domain entries the environment is a parameter environment [P]
+    which satisfies the parameters in [g0] ([hPs]) and at which the direct
+    hole reference is small ([hXP]). *)
+Lemma tau_nok_sound_mt
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  (P : nat -> ZFSet)
+  (hXP : forall n j b γ, (forall i, γ (n + i) ≡ P i) -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md n j) ∈ interp_sort w b.(ind_sort))
+  (hPs : forall γ, forallb is_assumption md.(ind_params) -> forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) ->
+     (forall i, γ i ≡ P i) -> sat_ctx gt v γ md.(ind_params))
+  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  (forall i, γ (#|Dl| + i) ≡ P i) ->
+  mvp_nokdb rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof.
+ intros mem hP. rewrite mvp_nokdb_orb. destruct (mvp_ftcert t) as [c|] eqn:ec; [|discriminate].
+ intros h. apply orb_prop in h as [h|hd].
+ { apply (tau_nok_sound_r17_mt hX Dl γ t t' mem). by rewrite /mvp_nokdb_r17 ec. }
+ apply andb_prop in hd as [_ hd].
+ destruct (mvp_tbl_dpredb_inv _ _ _ _ _ _ _ hd) as (j & b & t0 & t0' & hb & hl & -> & -> & cu & cu' & hi & hs & ha & hcu & hwc & [T hT] & hr).
+ set (H := mvp_hole_ref tg md #|Dl| j).
+ set (Γd := md.(ind_params) ,,, mvp_dctx rest (mvp_dpre tg Dl)).
+ have wfd : wf_local (Σr, φ) Γd.
+ { have w0 := mvp_wfctx_l_sound (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) (fun _ => eq_refl)
+     (fun ud u h => mvp_mono_inst_sound _ ud u h) (fun s h => mvp_sort_free_wf_sort _ s h) [] Γd localenv_nil hwc.
+   by rewrite app_context_nil_l in w0. }
+ have ht : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0 : T.
+ { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) Γd _ _ _ hs wfd hT). }
+ have hconv : convSpec0 typing (Σr, φ) (Γd ,, mvp_hole_decl b.(ind_sort)) t0 t0' T.
+ { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ have ht' : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0' : T.
+ { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
+     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
+     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
+ destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
+ have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
+ have f1 : wfm (fun c => negb (tg == c)) (S #|Γd|) t0.
+ { refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have f1' : wfm (fun c => negb (tg == c)) (S #|Γd|) t0'.
+ { refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
+ have tf1 : tau_free tg (S #|Γd|) t0 = true.
+ { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ have tf1' : tau_free tg (S #|Γd|) t0' = true.
+ { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
+   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
+ change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
+ refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
+ set (X := interp g' w γ H).
+ refine (trans (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0 _ tf1) _).
+ refine (trans _ (sym (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0' _ tf1'))).
+ have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
+ have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
+ rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
+ refine (trans (sym e0) (trans _ e0')).
+ refine (trans (sym (interp_genv g0 gt v (S #|Γd|) t0 (scons X γ) _ f1 (sndS tgof))) _).
+ refine (trans _ (interp_genv g0 gt v (S #|Γd|) t0' (scons X γ) _ f1' (sndS tgof))).
+ destruct (conv0 _ _ _ _ hconv) as [hc].
+ assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
+ { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
+   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
+ assert (hsat : sat_ctx g0 v (scons X γ) (Γd ,, mvp_hole_decl b.(ind_sort))).
+ { assert (hP' : forall i, γ (#|mvp_dpre tg Dl| + i) ≡ P i) by (rewrite hl; exact hP).
+   have wfp : wf_local (Σr, φ) md.(ind_params) := (All_local_env_app_inv wfd).1.
+   have tcl := wfl_tclosed (Σr, φ) g0 snd0 _ wfp.
+   have tcl' : tclosed (fun c => negb (tg == c)) 0 (List.rev md.(ind_params)).
+   { refine (tclosed_impl _ _ 0 _ _ tcl). intros c0 hc0. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
+     exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc0 (eq_sym e)). }
+   refine (mkAndS (tau_dctx_sat_app_mt γ (mvp_dpre tg Dl) md.(ind_params)
+     (sat_ctx_genv _ gt g0 v _ _ (genv_agree_sym _ _ _ (sndS tgof)) tcl' (hPs _ ha hcu hP')) (fun i B ρ hn => tau_dom_g0_mt Dl i B ρ γ hn mem)) (mkAndS _ ttS)).
+   cbn [mvp_hole_decl decl_type vass].
+   exact (transpS (fun Y => X ∈ Y) (sym eS) (hXP #|Dl| j b γ hP hb)). }
+ exact (sndS (hc v (scons X γ) valid hsat)).
+Qed.
+
+End TContainerMt.
+
 Let mt := mvp_compile rest kn tg md.
 Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let Σr := mk_global_env univs rest retro.
@@ -809,219 +1326,116 @@ Context (tgof : genv_target_of tg g0 gt) (modeled : realized_env_model Σt gt)
 Let w := subst_instance_valuation [] v.
 Let np := #|md.(ind_params)|.
 
-Lemma tau_lookup_rest c d : lookup_global rest c = Some d -> lookup_global (declarations Σt) c = Some d.
-Proof.
- intros h. cbn. case: eqb_spec => [e|_]; [|exact h]. subst c.
- move: ftg => /fresh_global_iff_lookup_global_None. congruence.
-Qed.
 
-(** A term checked in the rest of the environment does not mention the target. *)
+(** Thin instances at [mt := mvp_compile rest kn tg md] (run 142). *)
+Lemma tau_lookup_rest c d : lookup_global rest c = Some d -> lookup_global (declarations Σt) c = Some d.
+Proof. intros; eapply tau_lookup_rest_mt; eassumption. Qed.
+
 Lemma tau_free_of_check ue (hue : mvp_ue_ok ue (global_levels univs)) x T :
   mvp_check (lookup_global rest) mvp_mono_inst [] x T -> mvp_ufreeb ue x -> tau_free tg 0 x = true.
-Proof.
- intros hck hfree.
- have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
- { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- have ht : (Σr, φ) ;;; [] |- x : T.
- { exact (mvp_check_sound _ _ (Σr, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _ hck localenv_nil (mvp_ufreeb_wf _ ue x hue' hfree)). }
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
- unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
- intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
- exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
-Qed.
+Proof. intros; eapply tau_free_of_check_mt; eassumption. Qed.
 
-(** E2 stage 1b: the same from a typing derivation. *)
 Lemma tau_free_of_typing x T : (Σr, φ) ;;; [] |- x : T -> tau_free tg 0 x = true.
-Proof.
- intros ht.
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] x _ ht).1.
- unfold tau_free. refine (wfm_impl _ _ 0 x _ hw).
- intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
- exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e).
-Qed.
+Proof. intros; eapply tau_free_of_typing_mt; eassumption. Qed.
 
-(** Run 14 (X): an argument accepted by the closed-argument oracle
-    [mvp_xokb] denotes an element of its domain, in the target environment
-    read through τ, at any instance (both are universe-closed). *)
 Lemma tau_xtype_free ue (hue : mvp_ue_ok ue (global_levels univs)) A :
   mvp_xtypeb ue rest A = true -> tau_free tg 0 A = true.
-Proof.
- rewrite /mvp_xtypeb. case/andP => hfA.
- have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
- { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- case ei : (mvp_infer (lookup_global rest) mvp_mono_inst [] A) => [T|]; [|discriminate].
- destruct T; try discriminate. move=> _.
- exact (tau_free_of_typing A _ (mvp_infer_sound _ _ (Σr, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) A [] _ ei localenv_nil
-     (mvp_ufreeb_wf _ ue A hue' hfA))).
-Qed.
+Proof. intros; eapply tau_xtype_free_mt; eassumption. Qed.
 
 Lemma tau_xok_mem ue (hue : mvp_ue_ok ue (global_levels univs)) ut γ x A :
   mvp_xokb ue rest x A = true ->
   interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
-Proof.
- rewrite /mvp_xokb /mvp_xtypeb.
- move=> h.
- destruct (andb_prop _ _ h) as [h1 hxt]. destruct (andb_prop _ _ h1) as [h2 hck].
- destruct (andb_prop _ _ h2) as [h3 _]. destruct (andb_prop _ _ h3) as [h4 hcuA].
- destruct (andb_prop _ _ h4) as [h5 _]. destruct (andb_prop _ _ h5) as [hcu hfx].
- have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
- { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- have hueT : mvp_ue_ok ue (global_ext_levels (Σt, φ)) := hue'.
- have freex := tau_free_of_check ue hue x A hck hfx.
- have freeA := tau_xtype_free ue hue A hxt.
- have ht : (Σt, φ) ;;; [] |- x : A.
- { exact (mvp_check_sound _ _ (Σt, φ) (fun _ => eq_refl) (mvp_mono_inst_sound _) [] x _
-     (mvp_check_mono _ _ _ tau_lookup_rest _ _ _ hck) localenv_nil (mvp_ufreeb_wf _ ue x hueT hfx)). }
- destruct ((realized_sound_in Σt gt φ Σr modeled wfr eq_refl).1 [] x _ ht) as [_ hb].
- destruct hb as [hm _].
- have mm := hm v γ valid ttS.
- have e1 := interp_subst_instance gt v ut x γ (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance ut x hcu) in e1.
- have e2 := interp_subst_instance gt v ut A γ (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance ut A hcuA) in e2.
- have mm' := transp2S (fun X Y => X ∈ Y) e1 e2 mm.
- refine (transp2S (fun X Y => X ∈ Y) (sym (interp_genv g' gt _ 0 x γ _ freex (tau_target_genv_at_agree gt tg mt caps)))
-   (sym (interp_genv g' gt _ 0 A γ _ freeA (tau_target_genv_at_agree gt tg mt caps))) mm').
-Qed.
+Proof. intros; eapply tau_xok_mem_mt; eassumption. Qed.
 
-Lemma tau_target_npars : mt.(ind_npars) = np.
-Proof. by rw /mt /= /mvp_params List.length_rev length_map. Qed.
-
-(** The capture telescope of a key is free of the target. *)
 Lemma tau_caps_free ue (hue : mvp_ue_ok ue (global_levels univs)) capsk : mvp_cap_tel_wb ue rest mvp_wx capsk = true ->
   forallb (tau_free tg 0) (map nb_type capsk) = true.
-Proof.
- intros h. apply forallb_forall. intros B hB. apply in_map_iff in hB as [nb [<- hnb]].
- have hb := mvp_cap_tel_wb_in ue rest _ _ nb h hnb.
- destruct (mvp_cap_binder_wb_inv ue rest nb hb) as [_ [_ [_ [[hfree hck]|[L [eL [hlv [hck|hck]]]]]]]].
- - exact (tau_free_of_check ue hue _ _ hck hfree).
- - (* run 32 (N4): typed by the application-aware inference *)
-   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
-   { intros l hl. apply LevelSet.union_spec. right. move: hue. rewrite eL. intros hue. exact (hue l hl). }
-   exact (tau_free_of_typing _ _
-     (NestedMvpInfer.mvp_check_app_sound _ _ (Σr, φ) (fun _ => eq_refl) (NestedMvpInfer.mvp_poly_inst_sound _) (hup := hup)
-        [] _ _ hck localenv_nil (NestedMvpInfer.mvp_levels_wb_wf _ L _ hL hlv))).
- - (* run 117 (T2): the recorded sort is equal to the inferred one for the oracle *)
-   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
-   { intros l hl. apply LevelSet.union_spec. right. move: hue. rewrite eL. intros hue. exact (hue l hl). }
-   exact (tau_free_of_typing _ _
-     (NestedMvpCapSort.mvp_cap_sort_cvb_sound (lookup_global rest) (Σr, φ) (fun _ => eq_refl) (hup := hup) L _ _ hL hlv hck)).
-Qed.
+Proof. intros; eapply tau_caps_free_mt; eassumption. Qed.
 
-(** Run 15 (K'): an argument accepted by the opaque-key (hole) arm has the
-    semantic hole form: the inferencer's typing of [a0] under the hole is
-    read in [Σr], hence target-free, and moved to [Σt] by lookup agreement. *)
 Lemma tau_lookup_agree : PCUICWeakeningEnv.lookup_agree Σr Σt.
-Proof.
- split; cbn.
- - apply incl_cs_refl.
- - intros c d h. exact (tau_lookup_rest c d h).
- - intros x hx. right. exact hx.
- - apply Retroknowledge.extends_refl.
-Qed.
+Proof. intros; eapply tau_lookup_agree_mt; eassumption. Qed.
 
-(** Run 44 (B'): a term typed in the environment without the block reads
-    the same in the target environment through τ at any instance (when it
-    is universe-closed): it does not mention the target. *)
 Lemma tau_reinterp ut Γ x T γ : (Σr, φ) ;;; Γ |- x : T -> closedu 0 x = true ->
   interp g' (subst_instance_valuation ut v) γ x ≡ interp gt v γ x.
-Proof.
- intros ht hcu.
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 Γ x _ ht).1.
- have free : wfm (fun c => negb (c == tg)) #|Γ| x = true.
- { refine (wfm_impl _ _ _ x _ hw). intros c hc. destruct (eqb_spec c tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c ftg hc e). }
- have e1 := interp_subst_instance gt v ut x γ (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance ut x hcu) in e1.
- exact (trans (interp_genv g' gt _ #|Γ| x γ _ free (tau_target_genv_at_agree gt tg mt caps)) (sym e1)).
-Qed.
+Proof. intros; eapply tau_reinterp_mt; eassumption. Qed.
 
 Lemma tau_reinterp0 ut B T γ1 γ2 : (Σr, φ) ;;; [] |- B : T -> closedu 0 B = true ->
   interp g' (subst_instance_valuation ut v) γ1 B ≡ interp gt v γ2 B.
-Proof.
- intros ht hcu.
- have hw := ((realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl).1 [] B _ ht).1.
- refine (trans (tau_reinterp ut [] B T γ1 ht hcu) _).
- refine (interp_closed gt v 0 B γ1 γ2 _ hw _).
- intros n hn. destruct (Nat.nlt_0_r _ hn).
-Qed.
+Proof. intros; eapply tau_reinterp0_mt; eassumption. Qed.
 
 Lemma tau_sat_ctx_of Γ0 : forall γ0, (forall d, In d Γ0 -> d.(decl_body) = None) ->
   (forall i d, nth_error Γ0 i = Some d -> γ0 i ∈ interp gt v (fun k => γ0 (S i + k)) d.(decl_type)) ->
   sat_ctx gt v γ0 Γ0.
-Proof.
- induction Γ0 as [|d Γ0 IH]; intros γ0 hb hm; cbn [sat_ctx]; [exact ttS|].
- refine (mkAndS (IH (fun n => γ0 (S n)) (fun d' hd => hb d' (or_intror hd)) (fun i d' hn => hm (S i) d' hn))
-   (mkAndS (hm 0 d eq_refl) _)).
- have e := hb d (or_introl eq_refl). destruct (decl_body d); [discriminate e|exact ttS].
-Qed.
+Proof. intros; eapply tau_sat_ctx_of_mt; eassumption. Qed.
 
 Lemma mvp_xo_rels_nth n k : forall i, i < k -> nth i (mvp_xo_rels n k) (tRel 0) = tRel (n + i).
-Proof.
- induction k in n |- *; intros i hi; [lia|]. destruct i; cbn.
- - by rewrite Nat.add_0_r.
- - rewrite IHk; [lia|]. f_equal. lia.
-Qed.
+Proof. intros; eapply mvp_xo_rels_nth_mt; eassumption. Qed.
 
-(** Run 44 (B'): an argument accepted by the open-argument oracle
-    [mvp_xoko] denotes an element of its domain, as soon as the variables
-    of the usable entries of [doms] denote elements of these entries. *)
 Lemma tau_xoko_mem ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms γ x A :
   (forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
      γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
   mvp_xoko rest ue doms x A = true ->
   interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
-Proof.
- intros hd h.
- have hue' : mvp_ue_ok ue (global_ext_levels (Σr, φ)).
- { destruct ue as [L|]; [|exact I]. intros l hl. apply LevelSet.union_spec. right. exact (hue l hl). }
- destruct (mvp_xoko_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)) (hup := hup)
-     (Σr, φ) wfr rest (fun _ => eq_refl) ue hue' doms x A h)
-   as (n & Γ0 & x0 & em & eb & ex & hcx & hwfu & hcul & hcux & hcuA & hcA & hwA & hw0 & ht & [s tA] & tl).
- set (wt := subst_instance_valuation ut v) in *.
- set (γ0 := fun i => γ (n + i)).
- have htT : (Σt, φ) ;;; Γ0 |- x0 : A.
- { exact (PCUICWeakeningEnvTyp.weakening_env_typing_lookup
-     (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct) (Σr, φ) _ _ _ ht Σt tau_lookup_agree). }
- destruct ((realized_sound_in Σt gt φ Σr modeled wfr eq_refl).1 Γ0 x0 _ htT) as [hwx hb].
- destruct hb as [hm _].
- assert (sat : sat_ctx gt v γ0 Γ0).
- { apply tau_sat_ctx_of; [exact eb|]. intros i d hn.
-   have hB : nth_error (skipn n doms) i = Some d.(decl_type) by rewrite -em nth_error_map hn.
-   have hin := nth_error_In _ _ hB.
-   destruct (tl _ hin) as [sB tB].
-   have hcu := proj1 (forallb_forall _ _) hcul _ hin.
-   have hwf := proj1 (forallb_forall _ _) hwfu _ hin.
-   rewrite nth_error_skipn in hB.
-   exact (transpS (fun Y => γ0 i ∈ Y) (tau_reinterp0 ut _ _ junk _ tB hcu) (hd (n + i) _ hB hwf)). }
- have mm := hm v γ0 valid sat.
- assert (ex1 : interp g' wt γ x ≡ interp gt v γ0 x0).
- { rewrite ex. refine (trans (interp_subst g' wt _ 0 x0 γ) _).
-   refine (trans _ (tau_reinterp ut Γ0 x0 A γ0 ht hcux)).
-   refine (interp_closed g' wt #|Γ0| x0 _ _ (fun _ => true) (wfm_impl _ _ _ x0 (fun _ _ => eq_refl) hwx) _).
-   intros i hi. unfold subst_env. cbn [Nat.ltb Nat.leb].
-   rewrite Nat.sub_0_r mvp_xo_rels_len (proj2 (Nat.ltb_lt _ _) hi) (mvp_xo_rels_nth n _ i hi). reflexivity. }
- assert (eA1 : interp g' wt γ A ≡ interp gt v γ0 A).
- { refine (trans _ (tau_reinterp ut Γ0 A _ γ0 tA hcuA)).
-   refine (interp_closed g' wt 0 A γ γ0 _ (mvp_wfu_wfm 0 A hwA) _).
-   intros i hi. destruct (Nat.nlt_0_r _ hi). }
- exact (transp2S (fun X Y => X ∈ Y) (sym ex1) (sym eA1) mm).
-Qed.
+Proof. intros; eapply tau_xoko_mem_mt; eassumption. Qed.
 
-(** The oracle of the β-field check ([mvp_beta_xokw]): the closed oracle,
-    or the open one at a leaf. *)
 Lemma tau_xokw_mem ue (hue : mvp_ue_ok ue (global_levels univs)) ut doms X γ x A :
   (mvp_is_app X = true -> forall i B, nth_error doms i = Some B -> mvp_wfu 0 B = true ->
      γ i ∈ interp g' (subst_instance_valuation ut v) junk B) ->
   mvp_beta_xokw ue rest doms X x A = true ->
   interp g' (subst_instance_valuation ut v) γ x ∈ interp g' (subst_instance_valuation ut v) γ A.
-Proof.
- intros hD. rewrite /mvp_beta_xokw.
- destruct (mvp_xokb ue rest x A) eqn:e1; [intros _; exact (tau_xok_mem ue hue ut γ x A e1)|].
- destruct (mvp_is_app X) eqn:e2; [|discriminate].
- exact (tau_xoko_mem ue hue ut doms γ x A (hD eq_refl)).
-Qed.
+Proof. intros; eapply tau_xokw_mem_mt; eassumption. Qed.
+
+Lemma tau_nok_sound_r16
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  γ t t' : mvp_nokb rest tg md t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof. intros; eapply tau_nok_sound_r16_mt; eassumption. Qed.
+
+Lemma tau_wfct_wfm (P : kername -> bool) k t : (forall c, c <> tg -> P c) -> mvp_wfct tg k t -> wfm P k t.
+Proof. intros; eapply tau_wfct_wfm_mt; eassumption. Qed.
+
+Lemma tau_wfct_wfc k t : mvp_wfct tg k t -> mvp_wfc k t.
+Proof. intros; eapply tau_wfct_wfc_mt; eassumption. Qed.
+
+Lemma tau_ne_tg (c : kername) : c <> tg -> negb (c == tg).
+Proof. intros; eapply tau_ne_tg_mt; eassumption. Qed.
+
+Lemma tau_dctx_sat γ Dl : (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
+  sat_ctx g0 v γ (mvp_dctx rest Dl).
+Proof. intros; eapply tau_dctx_sat_mt; eassumption. Qed.
+
+Lemma tau_dom_g0 Dl i B ρ γ : nth_error (mvp_dpre tg Dl) i = Some B ->
+  (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  γ i ∈ interp g0 v ρ B.
+Proof. intros; eapply tau_dom_g0_mt; eassumption. Qed.
+
+Lemma tau_nok_sound_r17
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  mvp_nokdb_r17 rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof. intros; eapply tau_nok_sound_r17_mt; eassumption. Qed.
+
+Lemma tau_dctx_sat_app γ Dl Γt : sat_ctx g0 v (fun n => γ (#|Dl| + n)) Γt ->
+  (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
+  sat_ctx g0 v γ (mvp_dctx rest Dl ++ Γt).
+Proof. intros; eapply tau_dctx_sat_app_mt; eassumption. Qed.
+
+Lemma tau_nok_sound
+  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
+  (P : nat -> ZFSet)
+  (hXP : forall n j b γ, (forall i, γ (n + i) ≡ P i) -> nth_error md.(ind_bodies) j = Some b ->
+     interp g' w γ (mvp_hole_ref tg md n j) ∈ interp_sort w b.(ind_sort))
+  (hPs : forall γ, forallb is_assumption md.(ind_params) -> forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) ->
+     (forall i, γ i ≡ P i) -> sat_ctx gt v γ md.(ind_params))
+  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
+  (forall i, γ (#|Dl| + i) ≡ P i) ->
+  mvp_nokdb rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
+Proof. intros; eapply tau_nok_sound_mt; eassumption. Qed.
+
+Lemma tau_target_npars : mt.(ind_npars) = np.
+Proof. by rw /mt /= /mvp_params List.length_rev length_map. Qed.
+
 
 (** The hole of an accepted opaque-key argument is target-free outside the
     hole variable. *)
@@ -1431,284 +1845,6 @@ Lemma tau_open_of_mb capsk ui a p : mvp_open_arg_mb rest md capsk ui a p = true 
   tau_open_arg Σt tg mt φ #|capsk| (map nb_type capsk) ui a p.
 Proof. intros hh. exact (tau_open_of_typed capsk ui a p (tau_open_typed capsk ui a p hh)). Qed.
 
-(** Run 16 (table): the reduction oracle of the copy-field table is sound as
-    an equality of denotations in the target environment read through τ.  The
-    certificate is replayed in [Σr] under the hole binder ([mvp_nred_sound]),
-    read in the model [g0] of [Σr], and moved to [g'] through target
-    freeness; the hole is filled by a small value ([hX]). *)
-Lemma tau_nok_sound_r16
-  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
-     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
-  γ t t' : mvp_nokb rest tg md t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
-Proof.
- rewrite /mvp_nokb. destruct (mvp_ftcert t) as [c|]; [|discriminate]. intros h.
- destruct (mvp_tbl_redb_inv _ _ _ _ _ _ h) as (j & b & t0 & t0' & hb & hp & -> & -> & c1 & cu & cu' & hi & hs & [T hT] & hr).
- set (H := mvp_hole_ref tg md 0 j).
- have ht : (Σr, φ) ;;; [mvp_hole_decl b.(ind_sort)] |- t0 : T.
- { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) [] _ _ _ hs localenv_nil hT). }
- have hconv : convSpec0 typing (Σr, φ) [mvp_hole_decl b.(ind_sort)] t0 t0' T.
- { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- have ht' : (Σr, φ) ;;; [mvp_hole_decl b.(ind_sort)] |- t0' : T.
- { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
- have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
- have f1 : wfm (fun c => negb (tg == c)) 1 t0.
- { refine (wfm_impl _ _ 1 t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have f1' : wfm (fun c => negb (tg == c)) 1 t0'.
- { refine (wfm_impl _ _ 1 t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have tf1 : tau_free tg 1 t0 = true.
- { unfold tau_free. refine (wfm_impl _ _ 1 t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- have tf1' : tau_free tg 1 t0' = true.
- { unfold tau_free. refine (wfm_impl _ _ 1 t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
- refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
- set (X := interp g' w γ H).
- refine (trans (tau_free_interp gt tg mt caps [] v 1 t0 _ tf1) _).
- refine (trans _ (sym (tau_free_interp gt tg mt caps [] v 1 t0' _ tf1'))).
- have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
- have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
- refine (trans (sym e0) (trans _ e0')).
- refine (trans (sym (interp_genv g0 gt v 1 t0 (scons X γ) _ f1 (sndS tgof))) _).
- refine (trans _ (interp_genv g0 gt v 1 t0' (scons X γ) _ f1' (sndS tgof))).
- destruct (conv0 _ _ _ _ hconv) as [hc].
- assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
- { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
-   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
- assert (hsat : sat_ctx g0 v (scons X γ) [mvp_hole_decl b.(ind_sort)]).
- { cbn [sat_ctx mvp_hole_decl decl_type decl_body vass].
-   refine (mkAndS ttS (mkAndS _ ttS)).
-   exact (transpS (fun Y => X ∈ Y) (sym eS) (hX j b γ hp hb)). }
- exact (sndS (hc v (scons X γ) valid hsat)).
-Qed.
-
-(** Run 17 (M3a): two syntactic facts of the domain fragment [mvp_wfct]. *)
-Lemma tau_wfct_wfm (P : kername -> bool) k t : (forall c, c <> tg -> P c) -> mvp_wfct tg k t -> wfm P k t.
-Proof.
- intros hP. induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h.
- - move/andP: h => [h1 h2]. apply/andP; split; auto.
- - apply hP. intros e. by rewrite e eqb_refl in h.
- - move/andP: h => [hn ha]. apply/andP; split.
-   + apply hP. intros e. by rewrite e eqb_refl in hn.
-   + match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in ha |- *; [reflexivity|].
-     move/andP: ha => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
-Qed.
-
-Lemma tau_wfct_wfc k t : mvp_wfct tg k t -> mvp_wfc k t.
-Proof.
- induction t using PCUICInduction.term_forall_list_ind in k |- *; cbn; intros h; try discriminate h; try exact h; try reflexivity.
- - move/andP: h => [h1 h2]. apply/andP; split; auto.
- - move/andP: h => [_ ha].
-   match goal with hA : All _ _ |- _ => induction hA as [|x l hx hA IH] end; cbn in ha |- *; [reflexivity|].
-   move/andP: ha => [h1 h2]. apply/andP; split; [exact (hx k h1)|exact (IH h2)].
-Qed.
-
-Lemma tau_ne_tg (c : kername) : c <> tg -> negb (c == tg).
-Proof. intros hc. destruct (c == tg) eqn:e; [|reflexivity]. exfalso. apply hc. exact (eqb_eq _ _ e). Qed.
-
-(** The untrusted domain context is satisfied by an environment inhabiting
-    its (closed) entries. *)
-Lemma tau_dctx_sat γ Dl : (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
-  sat_ctx g0 v γ (mvp_dctx rest Dl).
-Proof.
- induction Dl as [|B Dl IH] in γ |- *; intros h; cbn [mvp_dctx]; [exact ttS|].
- destruct (mvp_infer_l _ _ _ _ B) as [[]|].
- all: refine (mkAndS (IH (fun n => γ (S n)) (fun i B' ρ hn => h (S i) B' ρ hn)) (mkAndS (h 0 B _ eq_refl) ttS)).
-Qed.
-
-(** A closed entry of the replay prefix, inhabited in the target model read
-    through τ, is inhabited in the model [g0] of [Σr]. *)
-Lemma tau_dom_g0 Dl i B ρ γ : nth_error (mvp_dpre tg Dl) i = Some B ->
-  (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
-  γ i ∈ interp g0 v ρ B.
-Proof.
- intros hn mem. destruct (mvp_dpre_nth tg Dl i B hn) as [hD hok]. apply andb_prop in hok as [hwf hcu].
- have m0 := mem i B hD (tau_wfct_wfc 0 B hwf).
- have tf : tau_free tg 0 B = true.
- { apply (tau_wfct_wfm _ 0 B); [|exact hwf]. intros c hne. by destruct (eqb_spec c tg). }
- have f : wfm (fun c => negb (tg == c)) 0 B.
- { apply (tau_wfct_wfm _ 0 B); [|exact hwf]. intros c hne. destruct (eqb_spec tg c) as [e|]; [exfalso; exact (hne (eq_sym e))|reflexivity]. }
- have e1 := tau_free_interp gt tg mt caps [] v 0 B junk tf.
- have e2 := interp_subst_instance gt v [] B junk (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] B hcu) in e2.
- have e3 := interp_genv g0 gt v 0 B junk _ f (sndS tgof).
- have e4 := interp_closed g0 v 0 B junk ρ _ f (fun n hn => match Nat.nlt_0_r n hn with end).
- exact (transpS (fun Y => γ i ∈ Y) (trans e1 (trans (sym e2) (trans (sym e3) e4))) m0).
-Qed.
-
-(** Run 17 (M3a): the oracle read by the certificate, with the domain
-    entries of the earlier fields: the run 16 replay ([tau_nok_sound_r16])
-    or the replay under the untrusted context of the closed prefix of the
-    entries, which the environment satisfies ([tau_dctx_sat]). *)
-Lemma tau_nok_sound_r17
-  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
-     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
-  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
-  mvp_nokdb_r17 rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
-Proof.
- intros mem. rewrite /mvp_nokdb_r17. destruct (mvp_ftcert t) as [c|] eqn:ec; [|discriminate].
- intros h. apply orb_prop in h as [h|h].
- { apply (tau_nok_sound_r16 hX). by rewrite /mvp_nokb ec. }
- destruct (mvp_tbl_dredb_inv _ _ _ _ _ _ _ h) as (j & b & t0 & t0' & hb & hp & -> & -> & cu & cu' & hi & hs & hwc & [T hT] & hr).
- set (H := mvp_hole_ref tg md 0 j).
- set (Γd := mvp_dctx rest (mvp_dpre tg Dl)).
- have wfd : wf_local (Σr, φ) Γd.
- { have w0 := mvp_wfctx_l_sound (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) (fun _ => eq_refl)
-     (fun ud u h => mvp_mono_inst_sound _ ud u h) (fun s h => mvp_sort_free_wf_sort _ s h) [] Γd localenv_nil hwc.
-   by rewrite app_context_nil_l in w0. }
- have ht : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0 : T.
- { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) Γd _ _ _ hs wfd hT). }
- have hconv : convSpec0 typing (Σr, φ) (Γd ,, mvp_hole_decl b.(ind_sort)) t0 t0' T.
- { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- have ht' : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0' : T.
- { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
- have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
- have f1 : wfm (fun c => negb (tg == c)) (S #|Γd|) t0.
- { refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have f1' : wfm (fun c => negb (tg == c)) (S #|Γd|) t0'.
- { refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have tf1 : tau_free tg (S #|Γd|) t0 = true.
- { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- have tf1' : tau_free tg (S #|Γd|) t0' = true.
- { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
- refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
- set (X := interp g' w γ H).
- refine (trans (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0 _ tf1) _).
- refine (trans _ (sym (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0' _ tf1'))).
- have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
- have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
- refine (trans (sym e0) (trans _ e0')).
- refine (trans (sym (interp_genv g0 gt v (S #|Γd|) t0 (scons X γ) _ f1 (sndS tgof))) _).
- refine (trans _ (interp_genv g0 gt v (S #|Γd|) t0' (scons X γ) _ f1' (sndS tgof))).
- destruct (conv0 _ _ _ _ hconv) as [hc].
- assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
- { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
-   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
- assert (hsat : sat_ctx g0 v (scons X γ) (Γd ,, mvp_hole_decl b.(ind_sort))).
- { refine (mkAndS (tau_dctx_sat γ (mvp_dpre tg Dl) (fun i B ρ hn => tau_dom_g0 Dl i B ρ γ hn mem)) (mkAndS _ ttS)).
-   cbn [mvp_hole_decl decl_type vass].
-   exact (transpS (fun Y => X ∈ Y) (sym eS) (hX j b γ hp hb)). }
- exact (sndS (hc v (scons X γ) valid hsat)).
-Qed.
-
-(** Run 18 (M3b): the domain context extended by a tail; the closed
-    entries do not read the environment past the head. *)
-Lemma tau_dctx_sat_app γ Dl Γt : sat_ctx g0 v (fun n => γ (#|Dl| + n)) Γt ->
-  (forall i B ρ, nth_error Dl i = Some B -> γ i ∈ interp g0 v ρ B) ->
-  sat_ctx g0 v γ (mvp_dctx rest Dl ++ Γt).
-Proof.
- induction Dl as [|B Dl IH] in γ |- *; intros ht h; cbn [mvp_dctx]; [exact ht|].
- destruct (mvp_infer_l _ _ _ _ B) as [[]|]; cbn [app].
- all: refine (mkAndS (IH (fun n => γ (S n)) ht (fun i B' ρ hn => h (S i) B' ρ hn)) (mkAndS (h 0 B _ eq_refl) ttS)).
-Qed.
-
-(** Run 18 (M3b): the oracle with the replay under the block parameters.
-    Past the domain entries the environment is a parameter environment [P]
-    which satisfies the parameters in [g0] ([hPs]) and at which the direct
-    hole reference is small ([hXP]). *)
-Lemma tau_nok_sound
-  (hX : forall j b γ, md.(ind_params) = [] -> nth_error md.(ind_bodies) j = Some b ->
-     interp g' w γ (mvp_hole_ref tg md 0 j) ∈ interp_sort w b.(ind_sort))
-  (P : nat -> ZFSet)
-  (hXP : forall n j b γ, (forall i, γ (n + i) ≡ P i) -> nth_error md.(ind_bodies) j = Some b ->
-     interp g' w γ (mvp_hole_ref tg md n j) ∈ interp_sort w b.(ind_sort))
-  (hPs : forall γ, forallb is_assumption md.(ind_params) -> forallb (fun d => closedu 0 d.(decl_type)) md.(ind_params) ->
-     (forall i, γ i ≡ P i) -> sat_ctx gt v γ md.(ind_params))
-  Dl γ t t' : (forall i B, nth_error Dl i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' w junk B) ->
-  (forall i, γ (#|Dl| + i) ≡ P i) ->
-  mvp_nokdb rest tg md Dl t t' = true -> interp g' w γ t ≡ interp g' w γ t'.
-Proof.
- intros mem hP. rewrite mvp_nokdb_orb. destruct (mvp_ftcert t) as [c|] eqn:ec; [|discriminate].
- intros h. apply orb_prop in h as [h|hd].
- { apply (tau_nok_sound_r17 hX Dl γ t t' mem). by rewrite /mvp_nokdb_r17 ec. }
- apply andb_prop in hd as [_ hd].
- destruct (mvp_tbl_dpredb_inv _ _ _ _ _ _ _ hd) as (j & b & t0 & t0' & hb & hl & -> & -> & cu & cu' & hi & hs & ha & hcu & hwc & [T hT] & hr).
- set (H := mvp_hole_ref tg md #|Dl| j).
- set (Γd := md.(ind_params) ,,, mvp_dctx rest (mvp_dpre tg Dl)).
- have wfd : wf_local (Σr, φ) Γd.
- { have w0 := mvp_wfctx_l_sound (lookup_global rest) mvp_mono_inst mvp_sort_free (Σr, φ) (fun _ => eq_refl)
-     (fun ud u h => mvp_mono_inst_sound _ ud u h) (fun s h => mvp_sort_free_wf_sort _ s h) [] Γd localenv_nil hwc.
-   by rewrite app_context_nil_l in w0. }
- have ht : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0 : T.
- { exact (mvp_infer_xa_hole_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (Σr, φ) wfr (lookup_global rest) (fun _ => eq_refl) Γd _ _ _ hs wfd hT). }
- have hconv : convSpec0 typing (Σr, φ) (Γd ,, mvp_hole_decl b.(ind_sort)) t0 t0' T.
- { exact (NestedMvpNorm.mvp_nred_sound (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- have ht' : (Σr, φ) ;;; (Γd ,, mvp_hole_decl b.(ind_sort)) |- t0' : T.
- { exact (NestedMvpNorm.mvp_nred_typed (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct)
-     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := PCUICStructuralGuardCorrect.structural_guard_checker_correct))
-     (lookup_global rest) (Σr, φ) wfr (fun _ _ e => e) c _ _ _ _ ht hr). }
- destruct (realized_sound_in Σr g0 φ Σr modeled0 wfr eq_refl) as [snd0 conv0].
- have hw := (snd0 _ t0 _ ht).1. have hw' := (snd0 _ t0' _ ht').1.
- have f1 : wfm (fun c => negb (tg == c)) (S #|Γd|) t0.
- { refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have f1' : wfm (fun c => negb (tg == c)) (S #|Γd|) t0'.
- { refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc (eq_sym e)). }
- have tf1 : tau_free tg (S #|Γd|) t0 = true.
- { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0 _ hw). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- have tf1' : tau_free tg (S #|Γd|) t0' = true.
- { unfold tau_free. refine (wfm_impl _ _ (S #|Γd|) t0' _ hw'). intros c0 hc. destruct (eqb_spec c0 tg) as [e|]; [|reflexivity].
-   exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc e). }
- change (subst [H] 0 t0) with (t0 {0 := H}). change (subst [H] 0 t0') with (t0' {0 := H}).
- refine (trans (interp_subst0 g' w H t0 γ) _). refine (trans _ (sym (interp_subst0 g' w H t0' γ))).
- set (X := interp g' w γ H).
- refine (trans (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0 _ tf1) _).
- refine (trans _ (sym (tau_free_interp gt tg mt caps [] v (S #|Γd|) t0' _ tf1'))).
- have e0 := interp_subst_instance gt v [] t0 (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0 cu) in e0.
- have e0' := interp_subst_instance gt v [] t0' (scons X γ) (rm_ok _ _ modeled).
- rewrite (PCUICUnivSubst.closedu_subst_instance [] t0' cu') in e0'.
- refine (trans (sym e0) (trans _ e0')).
- refine (trans (sym (interp_genv g0 gt v (S #|Γd|) t0 (scons X γ) _ f1 (sndS tgof))) _).
- refine (trans _ (interp_genv g0 gt v (S #|Γd|) t0' (scons X γ) _ f1' (sndS tgof))).
- destruct (conv0 _ _ _ _ hconv) as [hc].
- assert (eS : interp g0 v γ (tSort b.(ind_sort)) ≡ interp g0 w γ (tSort b.(ind_sort))).
- { have e := interp_subst_instance g0 v [] (tSort b.(ind_sort)) γ hg0.
-   rewrite (PCUICUnivSubst.closedu_subst_instance [] _ (mvp_sort_free_closedu 0 _ hs)) in e. exact e. }
- assert (hsat : sat_ctx g0 v (scons X γ) (Γd ,, mvp_hole_decl b.(ind_sort))).
- { assert (hP' : forall i, γ (#|mvp_dpre tg Dl| + i) ≡ P i) by (rewrite hl; exact hP).
-   have wfp : wf_local (Σr, φ) md.(ind_params) := (All_local_env_app_inv wfd).1.
-   have tcl := wfl_tclosed (Σr, φ) g0 snd0 _ wfp.
-   have tcl' : tclosed (fun c => negb (tg == c)) 0 (List.rev md.(ind_params)).
-   { refine (tclosed_impl _ _ 0 _ _ tcl). intros c0 hc0. destruct (eqb_spec tg c0) as [e|]; [|reflexivity].
-     exfalso. exact (declared_name_fresh univs retro tg rest c0 ftg hc0 (eq_sym e)). }
-   refine (mkAndS (tau_dctx_sat_app γ (mvp_dpre tg Dl) md.(ind_params)
-     (sat_ctx_genv _ gt g0 v _ _ (genv_agree_sym _ _ _ (sndS tgof)) tcl' (hPs _ ha hcu hP')) (fun i B ρ hn => tau_dom_g0 Dl i B ρ γ hn mem)) (mkAndS _ ttS)).
-   cbn [mvp_hole_decl decl_type vass].
-   exact (transpS (fun Y => X ∈ Y) (sym eS) (hXP #|Dl| j b γ hP hb)). }
- exact (sndS (hc v (scons X γ) valid hsat)).
-Qed.
 
 (** Run 43: a lambda domain accepted by [mvp_dom_wb] is typed in the
     environment without the block, hence free of the target. *)

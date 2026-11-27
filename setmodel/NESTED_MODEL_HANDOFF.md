@@ -1,3 +1,24 @@
+**RESUME HERE (run 142, 2026-11-27).** Oracle soundness for the born mt; np chain merged. Not wired into the cert yet. PA identical, `make -q real-all` = 0. Gate dependency edited (TauSource): ModelNestedEnvTests re-timed 103.7-104.3 s (ref ~102). Probes and timings in `design/upb-recorder/r142/`.
+
+1. **T0 timing recovery [V].** The 20 np chain files (SourceNp..NpCompileB) are merged into one `ModelNestedTauNp.v` (module ModelNestedTauNp, part comments mark the old files). Each chain level's .vo had stored a full copy of the chain (4-5 MB, about 1.8 s of loading downstream). Result: born/KK files -9..-27%, which more than recovers run 141's +17-48%. Table in `r142/timings.txt`.
+2. **TauSource generalised in place [V].** The nested `Section TContainerMt` (Context mt) holds the 22 mt-agnostic lemmas (tau_lookup_rest..tau_xokw_mem, tau_nok_sound_r16..tau_nok_sound) as `*_mt`. The old names are thin instances at `mvp_compile`. TauSource +0..1%.
+3. **`ModelNestedBornOrc.v` (new) [V].**
+   - `born_hk_xok`/`born_hk_nok`: hk_xok/hk_nok for the typed oracles `mvp_beta_xokw ue rest` and `mvp_nokdb (ft:=ftf rest kn tg md) rest tg md`, obtained from tau_xokw_mem_mt/tau_nok_sound_mt at bsh_mt (hX/hXP/hPs via born_bix_mt_orig, bix_mt_params/npars/univ).
+   - hk_xok/hk_nok of `born_kbx_tau` now also receive the target model (`realized_env_model Σt (block_step g0 tg mt)`). Weaker hypotheses, so a stronger theorem.
+   - Decidable discharges: `born_knodupb` (hnd), `born_hk_decl` (no check), `born_kinstb` (hk_inst, mono or poly with empty constraints and global levels), `born_kfreeb` (hk_free), `born_kcub` (hcu), `born_kcapsb` (hk_caps). These are folded into `born_kfactsb` (without caps). hrdok is trivial with rdok := born_rdalt.
+   - `born_kbx_tau_orc`: born_kbx_tau at the typed oracles, with all of the above discharged.
+4. **vm.** On convSpec0 `born_kfactsb` = true (14 keys; nodup/inst/free/cu all true) [vm, Probe142c]. The two prod keys are polymorphic (2 levels, no constraints) [Probe142b].
+5. **Remaining hypotheses of born_kbx_tau_orc.**
+   - Oracle facts: `hokb` (born_keys_okb at the typed oracles; false on keys 5/6/8/9 of convSpec0), `hk_args`, `born_kcapsb` (depends on the field's caps function).
+   - The structural context, unchanged from run 141 item 3.
+   - hk_args is not generalised: the TauSource args chain (tau_arg_of_capb..tau_key_args_of_capb) depends on `mvp_compile_original_body` (compile body shape). The born body is `mvp_original_body_sh_ix`, so it needs a born analogue of tau_lamn_leaf/tau_hole_p_of_mb, not a thin generalisation.
+6. **Not done.**
+   - T2: the cert field `kbx_tau` itself. It needs all structural facts from booleans, and hokb is false on convSpec0 anyway.
+   - T3 (keys 6/9).
+   - T4 (typing keys 39/40, the probe costs 2.7 h).
+   - Keys 5/8: design note `design/R142-key5-8.md` (applied-hole nok rule).
+7. **Next.** (a) applied-hole nok oracle per R142-key5-8 (keys 5/8); (b) born analogue of the args chain for hk_args; (c) keys 6/9; (d) cert wiring: derive the structural context of born_kbx_tau_orc from kbx_pre + gate booleans.
+
 **RESUME HERE (run 141, 2026-11-27).** L6c done for the born route, plus the model-chain merge. `born_kbx_tau` (kbx_tau conclusion for `mvp_kkbx_block`) is proved [V] under named hypotheses. Not wired into the cert yet. PA identical, `make -q real-all` = 0, no gate dependency edited (gate not re-timed). Probes, timings and the parked NokIx file are in `design/upb-recorder/r141/`.
 
 1. **HB merge [V].** Now one linear Include chain: TauNewInd <- ... <- ModelNestedEnv <- ModelNestedBornPass <- TauSourceG <- TauNewIndG <- np chain <- TauNpCompileB <- BornTau <- ... <- BornBlock <- BornNp (new top). `KM.E := ModelNestedBornNp` (NestedMvpMutualizeKKModel). CapNpB is still a side branch. Cost: about +2.1-2.5 s on each born/KK file, which is +17-48% (above 10%, accepted per the coordinator decision); np files +3-8% (CorrNp +12.5%, RecNp +18% are probably noise). Table in `design/upb-recorder/r141/timings.txt`.
