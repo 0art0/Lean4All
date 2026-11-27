@@ -130,32 +130,26 @@ Hypothesis hcty : forall i b p, cty i = Some b -> E i ∈ interp gt w junk (lift
     key arguments evaluated over the capture values [map E (rev cs)]; the
     capture values fit the capture telescope. No copy certificate is used,
     so the ranked born links (L6) read their containers through it. *)
-Lemma born_tau_key_den ind u args ind' k' cs bs c b0 :
-  mvp_born_key Σ tg d cty (tInd ind u args) = Some (ind', k', cs, bs) ->
-  mvp_bcontainer Σ ind' = Some (c, b0) -> In (k', bs) Tf ->
+Lemma born_tau_key_den_cs ind u args cs bs c b0 :
+  ind.(inductive_mind) <> tg -> mvp_bcontainer Σ ind = Some (c, b0) ->
+  mvp_born_binders cty 0 (List.rev cs) = Some bs ->
+  (forall i, i < d /\ (exists a, In a (firstn c.(ind_npars) args) /\ noccur_between i 1 a = false) -> In i cs) ->
+  In (ind.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)) (mvp_bkeys Tf) ->
   #|map E (List.rev cs)| = #|bs| /\
   (forall p B, nth_error (map nb_type bs) p = Some B -> Box (nth p (map E (List.rev cs)) ∅ ∈ interp gt w junk B)) /\
   Box (interp g' w E (tInd ind u args) ≡
-    iblock_original gt ind'.(inductive_mind) ind'.(inductive_ind) k'.1.2 v
-      (map (interp g' w (tau_cap_env gt mt v [] #|bs| Bs (map E (List.rev cs)))) k'.2)
+    iblock_original gt ind.(inductive_mind) ind.(inductive_ind) u v
+      (map (interp g' w (tau_cap_env gt mt v [] #|bs| Bs (map E (List.rev cs)))) (map (mvp_abstract cs d) (firstn c.(ind_npars) args)))
       (map (interp g' w E) (skipn c.(ind_npars) args))).
 Proof.
-  intros hbk hbc hinp.
-  move: hbk. rewrite /mvp_born_key.
-  destruct (eqb_spec ind.(inductive_mind) tg) as [_|hCt']; [discriminate|].
-  destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
-  destruct (_ && _ && _ && _) eqn:hcond; [|discriminate].
-  destruct mvp_born_binders as [bs1|] eqn:hbb; [|discriminate].
-  intros e. injection e as <- <- <- <-. fold (mvp_occ_captures_old Σ d (tInd ind u args)) in hinp, hbb |- *. fold (mvp_occ_captures Σ d (tInd ind u args)) in hinp, hbb |- *.
-  rewrite hbc1 in hbc. injection hbc as -> ->.
-  set (occ := mvp_occ_captures Σ d (tInd ind u args)).
-  have eocc : occ = mvp_occ_captures Σ d (tInd ind u args) := eq_refl.
+  intros hCt' hbc1 hbb hcomp hinp.
+  set (occ := cs) in *. set (bs1 := bs) in *.
   destruct ind as [C b]. cbn [inductive_mind inductive_ind] in *.
   move: hbc1. rewrite /mvp_bcontainer /=. destruct (lookup_global Σ C) as [[|cdecl]|] eqn:hlk; try discriminate.
   destruct (nth_error (ind_bodies cdecl) b) as [b1|] eqn:hb; [|discriminate]. intros e; injection e as -> ->.
   set (k2 := map (mvp_abstract occ d) (firstn (ind_npars c) args)) in *.
   have hcmd : mvp_container Σ (C, u, k2) = Some c by rewrite /mvp_container /= hlk.
-  have hin : In (C, u, k2) (mvp_bkeys Tf) by (apply in_map_iff; exists (C, u, k2, bs1); exact (conj eq_refl hinp)).
+  have hin : In (C, u, k2) (mvp_bkeys Tf) := hinp.
   destruct (mvp_born_binders_nth _ _ _ _ hbb) as [hbl hbn]. rewrite List.length_rev in hbl.
   have cu := hk_cu _ _ hin hcmd. cbn [fst snd] in cu |- *.
   set (P := firstn (ind_npars c) args) in *.
@@ -180,9 +174,6 @@ Proof.
     destruct (nth_in_or_default i u Universe.zero) as [hui| ->]; [|apply closedu_subst_instance_universe; reflexivity].
     apply closedu_subst_instance_universe. move/forallb_forall: cu. now apply. }
   have hCt : (C == tg) = false by destruct (eqb_spec C tg).
-  have hnpa : mvp_ind_npars Σ (mkInd C b) args = ind_npars c by rewrite /mvp_ind_npars /= hlk.
-  have hcomp := fun i => proj2 (mvp_occ_captures_spec Σ d (mkInd C b) u args i).
-  rewrite -eocc hnpa in hcomp. fold P in hcomp.
   constructor.
   { cbn [interp]. unfold g' at 1, tau_target_genv_at. cbn [g_ind inductive_mind inductive_ind]. rewrite hCt.
     unfold iblock_original.
@@ -202,11 +193,37 @@ Proof.
       assert (e : #|occ| + i - m = i) by (rewrite hbl'; lia). rewrite e. exact (sym (hγ i)). }
 Qed.
 
+(** The run 137 statement: the plain born key (captures [mvp_occ_captures]). *)
+Lemma born_tau_key_den ind u args ind' k' cs bs c b0 :
+  mvp_born_key Σ tg d cty (tInd ind u args) = Some (ind', k', cs, bs) ->
+  mvp_bcontainer Σ ind' = Some (c, b0) -> In k' (mvp_bkeys Tf) ->
+  #|map E (List.rev cs)| = #|bs| /\
+  (forall p B, nth_error (map nb_type bs) p = Some B -> Box (nth p (map E (List.rev cs)) ∅ ∈ interp gt w junk B)) /\
+  Box (interp g' w E (tInd ind u args) ≡
+    iblock_original gt ind'.(inductive_mind) ind'.(inductive_ind) k'.1.2 v
+      (map (interp g' w (tau_cap_env gt mt v [] #|bs| Bs (map E (List.rev cs)))) k'.2)
+      (map (interp g' w E) (skipn c.(ind_npars) args))).
+Proof.
+  intros hbk hbc hinp.
+  move: hbk. rewrite /mvp_born_key.
+  destruct (eqb_spec ind.(inductive_mind) tg) as [_|hCt']; [discriminate|].
+  destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].
+  destruct (_ && _ && _ && _) eqn:hcond; [|discriminate].
+  destruct mvp_born_binders as [bs1|] eqn:hbb; [|discriminate].
+  intros e. injection e as <- <- <- <-. fold (mvp_occ_captures_old Σ d (tInd ind u args)) in hinp, hbb |- *. fold (mvp_occ_captures Σ d (tInd ind u args)) in hinp, hbb |- *.
+  rewrite hbc1 in hbc. injection hbc as -> ->.
+  apply (born_tau_key_den_cs ind u args _ _ c _ hCt' hbc1 hbb); [|exact hinp].
+  intros i. have hnpa : mvp_ind_npars Σ ind args = ind_npars c.
+  { move: hbc1. rewrite /mvp_bcontainer /mvp_ind_npars. destruct lookup_global as [[|cd]|]; try discriminate.
+    destruct nth_error; [|discriminate]. by intros e; injection e as -> _. }
+  rewrite -hnpa. exact (proj2 (mvp_occ_captures_spec Σ d ind u args i)).
+Qed.
+
 Theorem born_tau_key :
   mvp_born_key_den_in Σ tg md (fun a b => Box (a ≡ b)) (interp g' w E) Tf d cty.
 Proof.
   intros ind u args ind' k' cs bs c b0 hbk hbc hinp.
-  destruct (born_tau_key_den _ _ _ _ _ _ _ _ _ hbk hbc hinp) as [_ [csfit0 [eS]]].
+  destruct (born_tau_key_den _ _ _ _ _ _ _ _ _ hbk hbc (in_map fst _ _ hinp)) as [_ [csfit0 [eS]]].
   move: hbk. rewrite /mvp_born_key.
   destruct (eqb_spec ind.(inductive_mind) tg) as [_|hCt']; [discriminate|].
   destruct (mvp_bcontainer Σ ind) as [[c1 b1]|] eqn:hbc1; [|discriminate].

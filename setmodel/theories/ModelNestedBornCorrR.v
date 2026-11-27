@@ -249,9 +249,13 @@ Qed.
 End BornFamilyReal.
 
 (** The ranked born-link oracle: a container-fixed field facing a target
-    reference [j] is accepted when [j] is a copy of a key of smaller rank.
-    The rank part of [blink_r] is then decided; what remains of [hk_lok] is
-    the denotation of the link ([hk_den], L6 field "born link"). *)
+    reference [j] is accepted when the key read off the container field
+    ([bky], with its body and the expected target indices) has a smaller
+    rank, [j] is its copy of that body, and the target indices are the
+    expected ones.  The rank part of [blink_r] is then decided; what
+    remains of [hk_lok] is the denotation of the key read off the
+    container field ([hk_den], L6 field "born link"); it no longer
+    mentions the target field. *)
 (** The position of [j] in a list of indices. *)
 Fixpoint born_pos (j : nat) (l : list nat) : option nat :=
   match l with [] => None | x :: l => if Nat.eqb j x then Some 0 else option_map S (born_pos j l) end.
@@ -273,27 +277,33 @@ Section RankedLink.
 Context {cf : checker_flags} (gt : genv) (tg : kername) (mt : mutual_inductive_body) (caps : nat -> nat)
  (v : valuation) (ut : Instance.t) (Bs : list ZFSet).
 Let wt := subst_instance_valuation ut v.
-Context (K : Set) (ks : list K) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc : K -> nat -> bool)
+Context (K : Set) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc : K -> nat -> bool)
  (uc : K -> Instance.t) (copies : K -> list nat) (m : K -> nat)
  (Kf : K -> list ZFSet -> list ZFSet) (adm : K -> list ZFSet -> SProp) (rk : K -> nat).
 
+(** [bky k fd q tc]: the key, body and target indices read off the container
+    field [tc] at depth [q] of a copy of [k]. *)
+Context (bky : K -> list term -> nat -> term -> option (K * nat * list term)).
+
 Definition born_lok (k : K) (fd : list term) (q : nat) (tc tt : term) : bool :=
   match classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt with
-  | ik_rec j _ => existsb (fun k' => (rk k' <? rk k) && existsb (Nat.eqb j) (copies k')) ks
+  | ik_rec j it =>
+    match bky k fd q tc with
+    | Some (k', b', itx) => if rk k' <? rk k then if nth_error (copies k') b' == Some j then it == itx else false else false
+    | None => false
+    end
   | _ => false
   end.
 
 Hypothesis hk_den : forall k cs, adm k cs ->
-  forall fd q R Ec Et tc tt j it k' b',
+  forall fd q R Ec Et tc k' b' itx,
   tau_ienv_rel gt mt (cmd k) v (uc k) ut (m k) (Kf k cs) Bs cs q R Ec Et -> #|fd| = q ->
   tau_fd_inv gt tg mt caps v ut fd Ec ->
-  tau_field_okb tg mt (q + m k) R tt = true ->
   classify_ifield (kc k) (selc k) (abstract_instance (cmd k).(ind_universes)) (cmd k).(ind_npars) q tc = ik_fixed ->
-  classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt = ik_rec j it ->
-  tau_free tg (q + (cmd k).(ind_npars)) tc = true ->
-  In k' ks -> rk k' < rk k -> nth_error (copies k') b' = Some j ->
+  tau_free tg (q + (cmd k).(ind_npars)) tc = true -> bky k fd q tc = Some (k', b', itx) ->
+  forallb (tau_noR R) itx = true ->
   exS (list ZFSet) (fun cs' => exS (list ZFSet) (fun Is' =>
-    adm k' cs' ∧ (map (interp gt wt Et) it ≡ cs' ++ Is' ∧
+    adm k' cs' ∧ (map (interp gt wt Et) itx ≡ cs' ++ Is' ∧
     interp gt (subst_instance_valuation (uc k) v) Ec tc ≡ iblock_original gt (kc k') b' (uc k') v (Kf k' cs') Is'))).
 
 Lemma born_lok_sound k cs : adm k cs ->
@@ -308,15 +318,15 @@ Lemma born_lok_sound k cs : adm k cs ->
     (map (interp gt wt Et) it) (interp gt (subst_instance_valuation (uc k) v) Ec tc).
 Proof.
   intros ad fd q R Ec Et tc tt j it rel fl fi ok kc0 kt0 fr lk.
-  move: lk. rewrite /born_lok kt0. intros lk.
-  destruct (find (fun k' => (rk k' <? rk k) && existsb (Nat.eqb j) (copies k')) ks) as [k'|] eqn:hf.
-  2:{ exfalso. move/existsb_exists: lk => [x [hx cx]]. have := find_none _ _ hf x hx. by rewrite cx. }
-  have hc := find_some _ _ hf. destruct hc as [hk' hc]. apply andb_prop in hc. destruct hc as [hr hj].
-  apply Nat.ltb_lt in hr.
-  destruct (born_pos j (copies k')) as [b'|] eqn:hp.
-  2:{ exfalso. exact (born_pos_none _ _ hj hp). }
-  have hb' := born_pos_some _ _ _ hp.
-  destruct (hk_den k cs ad fd q R Ec Et tc tt j it k' b' rel fl fi ok kc0 kt0 fr hk' hr hb') as [cs' [Is' [a' [eI eX]]]].
+  move: lk. rewrite /born_lok kt0.
+  destruct (bky k fd q tc) as [[[k' b'] itx]|] eqn:hb; [|discriminate].
+  destruct (Nat.ltb_spec (rk k') (rk k)) as [hr|]; [|discriminate].
+  destruct (eqb_spec (nth_error (copies k') b') (Some j)) as [hb'|]; [|discriminate].
+  destruct (eqb_spec it itx) as [<-|]; [intros _|discriminate].
+  have hnoR : forallb (tau_noR R) it = true.
+  { apply andb_prop in ok as [noR _]. destruct (classify_irec_spec _ _ _ _ _ _ _ _ kt0) as [ett _]. subst tt.
+    apply forallb_forall. intros t hin. exact (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))). }
+  destruct (hk_den k cs ad fd q R Ec Et tc k' b' it rel fl fi kc0 fr hb hnoR) as [cs' [Is' [a' [eI eX]]]].
   left. exists k'. exists b'. exists cs'. exists Is'.
   split; [|split; [|split; [exact a'|split; [exact eI|exact eX]]]].
   - replace (S (rk k') - rk k) with 0 by lia. exact (eqS_refl _).

@@ -45,7 +45,7 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLem
   ModelNestedBlockRealization ModelNestedBornStep NestedMutualDeclarations
   NestedMvpNormPass NestedMvpNormGen NestedMvpBornPreG
   NestedMvpBornBeta2 NestedMvpBornNu NestedMvpBornFinal NestedMvpBornFinalStep ModelNestedKKBorn
-  ModelNestedKKBornFinal.
+  ModelNestedKKBornFinal NestedMvpBornRank.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
@@ -185,10 +185,38 @@ Definition mvp_kkbx_stepchk {ft : mvp_ftab} {ft2 : mvp_ftab2} (Σ0 : global_env)
   mvp_indexed_cvb_ix D kn tg md2 (mvp_late_cv3 D kn md2) &&
   mvp_born_oldkeyb_ix D kn tg md2 b.(bsh_T).
 
-Context
+End KKBXBornOk.
+
+Module ModelNestedKKBornFoldIx (Import Z : IZFU) (Import C : ChoiceOp Z).
+Module Import BX := ModelNestedKKBornFold.ModelNestedKKBornFold Z C.
+Import BX.BF BX.BF.KE BX.BF.KE.KM BX.BF.KE.KM.E BX.BF.KE.KM.E.TauGenv BX.BF.KE.KM.E.L.
+
+(** *** The internal acceptance of a replaced step (run 138: defined in the
+    functor, so that it can also check, on the emitted block, the
+    syntactic conditions of the τ correspondence (R137-L6 §4): [tau_block_okb],
+    universe closedness, no projections, a monomorphic pass result, the
+    source-transfer conditions and the acyclicity of the born links
+    ([mvp_brank_okb]).  These conjuncts are not used yet by
+    [mvp_kkbx_born_core]; they are premises of link L6. *)
+Section KKBXBornOk.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {cf : checker_flags}.
+Context (sb : bool) (wd : bool)
   (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
   (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2)
   (Lff : global_declarations -> kername -> mutual_inductive_body -> mutual_inductive_body -> mvp_btab -> LevelSet.t).
+
+Definition mvp_kkbx_born_xokb (d' : global_declarations) (kn : kername) (md2 : mutual_inductive_body) : bool :=
+  let tg := mvp_target_name d' kn in
+  let b := mvp_kkbx_bshare (orc := orc) sb ftf ft2f d' kn md2 in
+  let mt := b.(bsh_mt) in
+  let T := b.(bsh_T) in
+  let no := #|md2.(ind_bodies)| in
+  if TauCorr.tau_block_okb tg mt then
+  if closedu_mindb md2 then if closedu_mindb mt then if no_projsb md2 then
+  if mvp_monomorphicb md2 then if mvp_bounded_okb kn md2 then
+  if mvp_indices_okb kn tg md2 then if mvp_params_noocb kn tg md2 then
+    mvp_brank_okb d' tg no mt T (mvp_brank d' tg no mt T)
+  else false else false else false else false else false else false else false else false.
 
 Definition mvp_kkbx_born_okb (univs : ContextSet.t) (retro : Retroknowledge.t)
   (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
@@ -199,14 +227,11 @@ Definition mvp_kkbx_born_okb (univs : ContextSet.t) (retro : Retroknowledge.t)
   match mvp_kkbx_pre d' kn md' with
   | Some md2 =>
     let tg := mvp_target_name d' kn in
-    mvp_kkbx_stepchk (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) Σ0 kn tg md2 (Lff d' kn md' md2)
+    mvp_kkbx_stepchk (ft := ftf d' kn tg md2) (ft2 := ft2f d' kn tg md2) sb wd Σ0 kn tg md2 (Lff d' kn md' md2) &&
+    mvp_kkbx_born_xokb d' kn md2
   | None => false
   end.
 End KKBXBornOk.
-
-Module ModelNestedKKBornFoldIx (Import Z : IZFU) (Import C : ChoiceOp Z).
-Module Import BX := ModelNestedKKBornFold.ModelNestedKKBornFold Z C.
-Import BX.BF BX.BF.KE BX.BF.KE.KM BX.BF.KE.KM.E BX.BF.KE.KM.E.TauGenv BX.BF.KE.KM.E.L.
 
 Section KKBXFold.
 Context {orc : mvp_orc} {ft : mvp_ftab} {hxf : mvp_hxf} {cf : checker_flags}.
@@ -266,7 +291,7 @@ Proof.
     on_inductive (pc := pcd) (lift_typing typing) (Σ0, md'.(ind_universes)) kn md'.
   { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on]. split; [exact f|]. split; [exact hud'|exact on]. }
   move: hok htau. rw /mvp_kkbx_born_okb /mt /mvp_kkbx_block hpre. fold Σ0 tg.
-  move=> /andP [/andP [/andP [/andP [hnp hchk] hwu] hside] hck] htau.
+  move=> /andP [/andP [/andP [/andP [hnp hchk] hwu] hside] /andP [hck _]] htau.
   have wd0 : wf (positivity_criterion := pcd) Σ0.
   { destruct wk as [hu hd]. cbn in hd. depelim hd. split; [exact hu|exact hd]. }
   have onIn := np_on_inductive_b (orc := orc) (cf := cf) (gc := structural_guard_checker) (pc := pcd) (pst := pstd) (hnpos := hnposd) (gcc := structural_guard_checker_correct)

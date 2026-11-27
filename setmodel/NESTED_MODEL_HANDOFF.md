@@ -1,3 +1,63 @@
+**RESUME HERE (run 138, 2026-11-27).** Goal: interpret 137c/137g, np_checkb2 certification (decision 2), L6 (hk_den, generalisation of TContainerG/NewIndG), §4 checks in `mvp_kkbx_born_okb` (decision 1). Not wired, PA identical, `make -q real-all` = 0. The gate does not depend on any edited file (checked via .Makefile.rocq.d), so it was not re-timed (baseline 101.5–108 s). The run stopped early (about 04:40 UTC) because context was tight.
+
+1. **Probe137c** gave `Some (65, 80, 66, false, 197)` on typing's top. Probe138a explains it [vm, `design/upb-recorder/r138/dg.txt`].
+   - No field is misaligned, no link points to an unknown key, and there is no nontrivial SCC.
+   - The only cycles are self-links of the two All2i keys (39 and 40). They come from All2i's non-uniform index `n` (`All2i R (S n) l l'`): the container classifies it ik_fixed, and the copy points to itself.
+   - So rank relaxation cannot converge (maxrank = #keys+1). This is a genuine self-reference, not a bug.
+   - convSpec0 is unaffected (maxrank 2, okb true).
+   - **DECISION NEEDED (D138-1):** a self-link rule (same key, other captures) in `born_lok`/`blink_r`, or typing stays outside the ranked born route.
+   - Probe137g (PID 951409) was still running at 4h12 when the run ended; it was left alone.
+2. **np_checkb2 certification** [R + certified].
+   - The native recorder (`design/upb-recorder/r138/Rec138.v`, `main138.ml`, `build.sh`) gives 109 distinct upb queries on convSpec0, 6 of them not in cert419 (`new_r138.txt`). With cert419 ∪ those 6, np_checkb2 is true on both the fold env and rest0.
+   - Certification (`c_r138.v`, phi = typing_environment constraints, P8 `wof`/`clos`): 4 true, **2 FALSE**: `{0,List.970} <= {0,BasicAst.644}` and `{0,BasicAst.644,List.970} <= {0,BasicAst.644}`, i.e. List.970 ≤ BasicAst.644.
+   - Per decision 2, I did not force them. Diagnosis (`RESULT.txt`): there is no constraint 970 ≤ 644 (644 ≤ 970 holds, together with 643/191 ≤ both, and 1184/1222/1223 = 644). The likely cause is that the quoted env loses template polymorphism (`list@{970}` is monomorphic), so `list X : Type@{970}` is checked against a binder of type `Type@{644}`.
+   - **DECISION NEEDED (D138-2):** template-polymorphic list in the quoted env, a universe-lifting rule in np_checkb2, or accept that np_checkb2 only holds under `orc_f`.
+3. **§4 checks (decision 1).** `mvp_kkbx_born_okb` moved into the FoldIx functor, because the checks are functor-bound and must stay there: ModelNestedEnv's gate-evaluated acceptance uses `TauCorr.tau_block_okb`. Its Some branch is now `stepchk && mvp_kkbx_born_xokb`, an `if` chain of `tau_block_okb`, `closedu_mindb` md2/mt, `no_projsb`, `mvp_monomorphicb`, `mvp_bounded_okb`, `mvp_indices_okb`, `mvp_params_noocb`, `mvp_brank_okb`. All are true on convSpec0 [vm Probe138d, 460 s]. The per-key `tau_icopies_certb_l … born_lok` is not in it, because BornDen is not reachable from FoldIx; it is vm-probed separately (item 5).
+4. **L6, proved [V].**
+   - `born_tau_key_den` generalised in place over captures (`born_tau_key_den_cs`, key membership via `mvp_bkeys`); thin old statement.
+   - New `ModelNestedBornDen.v`:
+     - bixn-key denotation without moved args (`born_tau_bixn_den`);
+     - `born_bky`/`born_bky_den`;
+     - abstract key layer `born_K` (a Set, keys by position);
+     - `born_bky_k`, `born_hk_den` (**hk_den discharged**, modulo `hk_rd`), `born_lok_sound_k`;
+     - `born_fam_realization_k` (L6a ranked realization instance);
+     - `mvp_bixn_norm_den_in`.
+   - `born_lok` redesigned (CorrR): the oracle `bky k fd q tc` reads key, body and target indices off the container field, so the "target field = born ref" fact is the decidable check `it == itx`. hk_den takes the R-freeness of the target indices.
+   - Earlier-field capture types are read off the field domains (`born_cfy`, discharged from `tau_fd_inv`; probe 138j: equal to the emitter's `mvp_born_capty` on convSpec0). The table pair check compares binder types only.
+   - Generalised in place, with thin compile instances:
+     - `tau_sfields_corr_of`, `tau_sctors_corr_of`, `tau_ind_sem_transfer_of` (SourceG);
+     - NewIndG over abstract body/constructor views `bv`/`cw` with an `hsct` hypothesis; compile instance in NewIndInst;
+     - `mvp_born_norm_den_g` (DenIn).
+   - This deviates from D123-4 (b): the abstraction is the field/constructor *view* layer, not a key layer.
+5. **Per-key certificate on convSpec0** [vm Probe138k, 789 s], with `rdf := mvp_born_red_b2`: `tau_icopies_certb_l … born_lok` is true for 12/14 keys. Before run 138, 9 of the 14 passed even without links.
+   - Key 6 (All2) needs inner normalisation of the args (`mvp_bixn_norms`): the per-key hypothesis of `mvp_bixn_norm_den_in` must then exclude moved-arg keys.
+   - Key 9 (All2) takes the emitter's None branch (view / old-key field).
+6. **Remaining named hypotheses:**
+   - `hk_rd`: the reduct `mvp_born_red_b2` preserves interp. Only typed conversion soundness exists for nred2/ored; it can be discharged via `conversion_sound` with typing.
+   - BornLink/BornReal: `hk_pasm`, `hk_count`, `hk_key_length`, `hk_cont`, `hk_copies`, `hk_shape`, `hk_certl`; per-key syntactic facts, the latter vm-true for 12/14 keys.
+   - NewIndG born instance: `hsct` needs the born source-field transfer (`hcorr` of `tau_sctors_corr_of`, analog of the ~800-line `tau_container_field_transfer`, over `mvp_original_field_sh_ix`/`mvp_occurrence_k_ix`), plus the syntactic bv/cw facts for `mvp_original_body_sh_ix` (shapes via `nested_declaration_block`, `mvp_fields`).
+   - L6b and L6c are not started.
+7. **Next:**
+   - (a) Born NewInd instance: bv/cw facts (150–300), born hcorr (600–1200).
+   - (b) Keys 6/9 (norm with a moved-arg exclusion; view branch) (200–400).
+   - (c) `hk_rd` via typing.
+   - (d) L6b (150–400), L6c (300–600).
+   - (e) D138-1/2.
+8. **Timings** (isolated `rocq c`, before → after, s):
+
+   | File | Before | After | Change |
+   |---|---|---|---|
+   | ModelNestedBornTau | 6.41/6.46 | 6.40/6.41 | |
+   | ModelNestedBornCorrR | 4.60/4.61 | 4.67/4.66 | +1.3% |
+   | ModelNestedKKBornFoldIx | 7.12/7.08 | 7.11/7.12 | |
+   | ModelNestedTauSourceG | 15.64/16.06 | 16.02/16.06 | +1.2% |
+   | ModelNestedTauNewIndG | 7.54/7.52 | 6.73/6.74 | −10% |
+   | NestedMvpBornDenIn | 3.83/3.79 | 3.90/3.95 | +3.5%, over budget, under hard limit |
+   | ModelNestedBornDen (new) | – | 9.71/9.76 | |
+
+   Net added about +9.4 s.
+9. **Commits:** 404ecc84d, 27053d77e, a5ec2ac8d, 6ef7efcd9, 04ee83b95, 0a234d4fc, a962484e3, 445eaec9a, 8b04c9c60, 0c9122b9e, 87fe22293, e1cc04c2d, cd8de58d6. Probes and recorder are archived in `design/upb-recorder/r138/`.
+
 **RESUME HERE (run 137, 2026-11-27).** Goal: remove the I4/I5 twins in place, finish the A6 born fold, design and start L6. Not wired, PA identical, `make -q real-all` = 0, gate ModelNestedEnvTests 101.5–102.5 s (baseline 102–108).
 
 ### 0. Probes (vm, prop_checker_flags, cert419 `orcu uo419`, real env without A′ flag (the fold applies `mvp_np_md` itself); archive `design/upb-recorder/r137/`)

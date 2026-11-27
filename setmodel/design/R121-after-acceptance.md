@@ -416,6 +416,10 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
 
+### 3.15 Update after run 138 (2026-11-27)
+
+L6: hk_den discharged (ModelNestedBornDen, modulo hk_rd), born_lok reads key off the container field (fd-aware oracle), TContainerG/NewIndG generalised in place over field/constructor views (deviation from D123-4 (b): view layer instead of key layer). Per-key born certificate vm-true for 12/14 convSpec0 keys (6: inner norm, 9: view branch). np_checkb2: 2 upb queries certified FALSE (List.970 <= BasicAst.644), D138-2. Typing: All2i self-links block the ranked born route, D138-1. Next: born NewInd instance (bv/cw facts, born hcorr), keys 6/9, hk_rd via typing, L6b, L6c.
+
 ### 3.14 Update after run 137 (2026-11-27)
 
 | Item | Status |
