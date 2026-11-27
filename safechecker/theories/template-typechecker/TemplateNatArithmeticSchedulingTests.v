@@ -197,3 +197,40 @@ Proof.
  - exists I. exact I.
  - intros _. reflexivity.
 Qed.
+
+(** Coefficient gcd decisions use the checked Boolean boundary. Nomination
+    alone must not turn an undeclared function into an accepted answer. *)
+Definition scheduling_coefficient_gcd list :=
+ Ast.tApp (scheduling_function "[""Lean"",""Omega"",""Coeffs"",""gcd""]@0") [list].
+Definition scheduling_gcd_decision list value :=
+ Ast.tApp (scheduling_function "[""Nat"",""beq""]@0")
+  [scheduling_coefficient_gcd list; scheduling_literal value].
+Example coefficient_gcd_zero_and_one_are_selected :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_gcd_decision (scheduling_literal 4096%N) 0%N))) = true /\
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_gcd_decision (scheduling_literal 4096%N) 1%N))) = true.
+Proof. split; reflexivity. Qed.
+Example other_gcd_comparisons_retain_existing_execution :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_gcd_decision (scheduling_literal 4096%N) 2%N))) = false.
+Proof. reflexivity. Qed.
+Example open_coefficient_computation_retains_existing_execution :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (scheduling_gcd_decision (Ast.tRel 0) 0%N))) = false.
+Proof. reflexivity. Qed.
+Example ordinary_numeric_equality_retains_existing_execution :
+ oracle_boolean_head_selected (split_local (request_whnf []
+  (Ast.tApp (scheduling_function "[""Nat"",""beq""]@0")
+   [scheduling_literal 4096%N; scheduling_literal 0%N]))) = false.
+Proof. reflexivity. Qed.
+Example undeclared_coefficient_gcd_cannot_supply_a_boolean_head :
+ oracle_boolean_head_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) []
+ template_exact_universes (fun _ => false) (fun _ _ => false) 4
+ (split_local (request_whnf []
+   (scheduling_gcd_decision (scheduling_literal 4096%N) 0%N))) ↦ None.
+Proof.
+ vm_compute. split.
+ - exists I. exact I.
+ - intros _. reflexivity.
+Qed.

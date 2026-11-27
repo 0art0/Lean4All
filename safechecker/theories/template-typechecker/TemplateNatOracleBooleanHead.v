@@ -25,7 +25,25 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalComplete.
 (** A closed integer decision nominates an ordinary Boolean computation.
     Names and closedness only schedule independent typing/evaluation checks.
     The exact nullary Boolean head avoids replacing lazy positive Nat fields. *)
-Definition oracle_closed_decision_family raw : option inductive :=
+(** Omega normalization tests a closed coefficient gcd against zero and one.
+    The list/fold wrapper is deliberately not a worker-arithmetic recipe.
+    Nominate only these two decisions; the independently checked Boolean
+    evaluator below establishes their result, including the actual types and
+    definitions of every named declaration. *)
+Definition oracle_coefficient_gcd_family raw : option inductive :=
+ match raw with
+ | Ast.tApp (Ast.tConst name _) [lhs; rhs] =>
+   if eqb name.2 "[""Nat"",""beq""]@0" then
+    match fst (AstUtils.decompose_app lhs), arithmetic_scalar_numeral rhs with
+    | Ast.tConst coefficient_gcd _, Some (_, value) =>
+      if eqb coefficient_gcd.2 "[""Lean"",""Omega"",""Coeffs"",""gcd""]@0" &&
+         NatLit.leb value (NatLit.of_N 1) && Ast.closedn 0 raw
+      then Some (oracle_natural (mkInd name 0)) else None
+    | _, _ => None end
+   else None
+ | _ => None end.
+
+Definition oracle_integer_decision_family raw : option inductive :=
  match raw with
  | Ast.tApp (Ast.tConst name _) [_; decision] =>
    match AstUtils.decompose_app decision with
@@ -39,6 +57,12 @@ Definition oracle_closed_decision_family raw : option inductive :=
      then Some (oracle_natural (mkInd name 0)) else None
    | _ => None end
  | _ => None end.
+
+Definition oracle_closed_decision_family raw : option inductive :=
+ match oracle_coefficient_gcd_family raw with
+ | Some ind => Some ind
+ | None => oracle_integer_decision_family raw
+ end.
 Definition oracle_boolean_head_selected q :=
  match q with
  | split_local (request_whnf _ raw) =>
