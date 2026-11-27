@@ -54,4 +54,34 @@ let ()=
  let before= !calls in ignore(run(Stdlib.List.hd contexts)(Some[0]));check(!calls=before+1);
  ignore(Sys.opaque_identity contexts);
  ignore(Sys.opaque_identity a);ignore(Sys.opaque_identity b);
- print_endline "PASS exact context prefixes and pure views (all inputs, failures, interruption, nonempty base, construction identity)"
+ (* Pure context hints reuse exact immutable inputs, including equal rebuilt
+    lists, but must recompute on changes and never retain an interrupted call. *)
+ Context_prefix.clear();
+ let hint_calls=ref 0 in
+ let predicate ctx ()=incr hint_calls;
+   Stdlib.List.exists(fun d->d.TemplateBasicAst.decl_type==term)ctx in
+ let hint ctx=Context_prefix.complex_context ctx (predicate ctx)in
+ check(hint raw);check(hint raw);check(hint [decl]);
+ check(!hint_calls=(if Context_prefix.complex_check_hits then 3 else 1));
+ let changed=[{decl with TemplateBasicAst.decl_type=Ast.cached_Rocq_tRel(Datatypes.S Datatypes.O)}]in
+ check(not(hint changed));
+ let before= !hint_calls in check(not(hint changed));
+ check(!hint_calls=before+(if Context_prefix.complex_check_hits then 1 else 0));
+ let body_changed=[{decl with TemplateBasicAst.decl_body=Some term}]in
+ let before= !hint_calls in check(hint body_changed);check(!hint_calls=before+1);
+ let other=[{decl with TemplateBasicAst.decl_name={name with BasicAst.binder_relevance=BasicAst.Irrelevant}}]in
+ let before= !hint_calls in check(hint other);check(!hint_calls=before+1);
+ let fresh=[{decl with TemplateBasicAst.decl_type=Ast.cached_Rocq_tRel(Datatypes.S(Datatypes.S Datatypes.O))}]in
+ let interrupted ()=incr hint_calls;raise Exit in
+ let before= !hint_calls in
+ for _=1 to 2 do try ignore(Context_prefix.complex_context fresh interrupted);check false with Exit->()done;
+ check(!hint_calls=before+2);
+ let weak_hint=Weak.create 1 in
+ let ()=let transient=[{decl with TemplateBasicAst.decl_body=Some term;
+   decl_name={name with BasicAst.binder_name=BasicAst.Rocq_nNamed(Byte_string.of_string "transient-hint")}}]in
+   Weak.set weak_hint 0(Some transient);ignore(hint transient)in
+ for _=1 to 3 do Gc.full_major()done;check(Weak.get weak_hint 0=None);
+ Context_prefix.clear();Stdlib.List.iter(fun ctx->ignore(hint ctx))contexts;
+ let before= !hint_calls in ignore(hint(Stdlib.List.hd contexts));check(!hint_calls=before+1);
+ Context_prefix.clear();let before= !hint_calls in ignore(hint raw);check(!hint_calls=before+1);
+ print_endline "PASS exact context prefixes, pure views and weak syntax hints"

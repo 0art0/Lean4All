@@ -72,5 +72,32 @@ let view ds sigs vi raw compute =
  if Terms.length cache>=100000 then Terms.clean cache;
  if Terms.length cache>=100000 then Terms.clear cache;
  Terms.replace cache raw value;value
+(* One fixed, environment-independent syntax predicate: does a binder type
+   have an exported Complex head? Its answer only schedules reference work.
+   The caller always supplies the original predicate on this exact context;
+   neither the thunk nor typing/conversion answers are stored. Weak keys avoid
+   retaining contexts between declarations. The one-entry weak fast path
+   avoids repeatedly hashing the same context during recursive inference. *)
+let complex_hints : bool Contexts.t = Contexts.create 32
+let complex_recent = Weak.create 1
+let complex_recent_answer = ref false
+let complex_check_hits = Sys.getenv_opt "ROCQ4ALL_WHNF_MEMO_CHECK" = Some "1"
+let complex_context context compute =
+ let cached = match Weak.get complex_recent 0 with
+ | Some previous when previous == context -> Some !complex_recent_answer
+ | _ -> Contexts.find_opt complex_hints context in
+ let answer = match cached with
+ | Some answer ->
+   if complex_check_hits && compute () <> answer then begin
+    prerr_endline "complex-context syntax hint mismatch"; exit 4
+   end;
+   answer
+ | None ->
+   let answer=compute () in
+   if Contexts.length complex_hints>=1024 then Contexts.clean complex_hints;
+   if Contexts.length complex_hints>=1024 then Contexts.clear complex_hints;
+   Contexts.replace complex_hints context answer;answer in
+ Weak.set complex_recent 0 (Some context);complex_recent_answer:=answer;answer
 let clear () = Signatures.entries |> Env.clear; Env.clear Completed.entries;
- Env.clear Worker.entries; Env.clear prefixes; Env.clear views
+ Env.clear Worker.entries; Env.clear prefixes; Env.clear views;
+ Contexts.clear complex_hints; Weak.set complex_recent 0 None
