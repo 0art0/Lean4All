@@ -30,12 +30,12 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax Nes
 From MetaRocq.SetModel Require Import NestedMvpCtorTyping NestedMvpBodyCheck.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
-From MetaRocq.SetModel Require Import NestedMvpArgsMt ModelNestedTauSource ModelNestedTauNewInd.
+From MetaRocq.SetModel Require Import NestedMvpArgsMt ModelNestedTauSource ModelNestedTauNewInd ModelNestedBornPass.
 
 Set Default Goal Selector "!".
 
 Module ModelNestedTauSourceG (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedTauNewInd.ModelNestedTauNewInd Z C.
+Include ModelNestedBornPass.ModelNestedBornPass Z C.
 Import L.
 Import Tau.
 Import TauCopy.

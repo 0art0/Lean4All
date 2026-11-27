@@ -819,6 +819,33 @@ Hypothesis hreal : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) -
       (map (interp (tau_target_genv_at gt tg mt caps) (subst_instance_valuation [] v)
          (tau_cap_env gt mt v [] #|mvp_bcaps Tf k| Bs cs)) k.2) Is.
 
+(** The uniform constructor correspondence of the born block (the [hu]
+    shape consumed by the np step). *)
+Lemma born_hu φ v (hv : satisfies v (global_ext_constraints (Σt, φ))) i b (hb : nth_error md.(ind_bodies) i = Some b)
+  Bs (hl : #|Bs| = #|md.(ind_params)|) (fit : pars_fit gt mt (subst_instance_valuation [] v) Bs) :
+  sctors_corr gt tg mt xpredT v [] caps Bs gs md [] Bs kn b.(ind_ctors) (map (born_cw tg rest kn md ik keys tbl i b) b.(ind_ctors)).
+Proof.
+  have ftg : fresh_global tg rest := mvp_target_name_fresh rest kn.
+  have hlt : lookup_global rest tg = None by (move: ftg => /fresh_global_iff_lookup_global_None; exact).
+  have hinst : mvp_instance md = [] by rewrite /mvp_instance mono.
+  have eu : ind_universes mt = Monomorphic_ctx by rewrite mt_univ mono.
+  have hbin := nth_error_In _ _ hb.
+  apply (born_sctors_corr_d1 gt hgt tg mt caps nopi sht v rest kn md ik keys Tf mt_npars eu hinst hlt Bs hl hcu
+    hkfree (hreal φ v hv Bs hl fit) g0 tgof eik ekeys wd hold hcok hccl hdeps mt_params mono hpa hnp tbl i b hd1 hbin).
+  + intros c hc. destruct (andb_prop _ _ blk) as [_ hblk].
+    have hb' := born_mt_orig i b hb.
+    move: (proj1 (forallb_forall _ _) hblk _ (nth_error_In _ _ hb')) => /forallb_forall; apply.
+    rewrite born_bv_ctors. exact (in_map _ _ _ hc).
+  + intros c q d hc hq. have hd : In d c.(cstr_args) by apply List.in_rev; exact (nth_error_In _ _ hq).
+    have h := mvp_fields_okb_g_at _ kn tg md b c d fok hbin hc hd.
+    rewrite /src_occb (mvp_bounded_okb_spec kn md bnd b c d hbin hc hd). move: h => /andP [-> _]. reflexivity.
+  + intros c q d Δ ind' u' args' s' hc hq hdec hm.
+    have hd : In d c.(cstr_args) by apply List.in_rev; exact (nth_error_In _ _ hq).
+    exact (proj1 (proj2 (mvp_field_okb_g_rec _ kn tg md _ Δ ind' u' args' _ s' (mvp_iocc_ix_ihead rest kn)
+             (mvp_fields_okb_g_at _ kn tg md b c d fok hbin hc hd) hdec hm))).
+  + intros c t hc ht. exact (mvp_indices_okb_spec kn tg md idx b c t hbin hc ht).
+Qed.
+
 Theorem born_newind_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :
   realized_env_model Σc gs.
 Proof.
@@ -838,22 +865,7 @@ Proof.
   - exact (born_cw_assum tg rest kn md ik keys tbl).
   - intros i b c hb hc. apply born_cw_len. rewrite -forallb_rev. exact (src_asm b c hb hc).
   - intros φ v hv i b hb Bs hl fit.
-    rewrite born_bv_ctors.
-    have hbin := nth_error_In _ _ hb.
-    apply (born_sctors_corr_d1 gt hgt tg mt caps nopi sht v rest kn md ik keys Tf mt_npars eu hinst hlt Bs hl hcu
-      hkfree (hreal φ v hv Bs hl fit) g0 tgof eik ekeys wd hold hcok hccl hdeps mt_params mono hpa hnp tbl i b hd1 hbin).
-    + intros c hc. destruct (andb_prop _ _ blk) as [_ hblk].
-      have hb' := born_mt_orig i b hb.
-      move: (proj1 (forallb_forall _ _) hblk _ (nth_error_In _ _ hb')) => /forallb_forall; apply.
-      rewrite born_bv_ctors. exact (in_map _ _ _ hc).
-    + intros c q d hc hq. have hd : In d c.(cstr_args) by apply List.in_rev; exact (nth_error_In _ _ hq).
-      have h := mvp_fields_okb_g_at _ kn tg md b c d fok hbin hc hd.
-      rewrite /src_occb (mvp_bounded_okb_spec kn md bnd b c d hbin hc hd). move: h => /andP [-> _]. reflexivity.
-    + intros c q d Δ ind' u' args' s' hc hq hdec hm.
-      have hd : In d c.(cstr_args) by apply List.in_rev; exact (nth_error_In _ _ hq).
-      exact (proj1 (proj2 (mvp_field_okb_g_rec _ kn tg md _ Δ ind' u' args' _ s' (mvp_iocc_ix_ihead rest kn)
-               (mvp_fields_okb_g_at _ kn tg md b c d fok hbin hc hd) hdec hm))).
-    + intros c t hc ht. exact (mvp_indices_okb_spec kn tg md idx b c t hbin hc ht).
+    rewrite born_bv_ctors. exact (born_hu φ v hv i b hb Bs hl fit).
 Qed.
 
 End BornNewInd.

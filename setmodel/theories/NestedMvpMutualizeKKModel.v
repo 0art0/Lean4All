@@ -10,15 +10,15 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICPosit
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICFixShape.
 From MetaRocq.SetModel Require Import SetTheory SetLogic ModelSets ModelPCUICLemmas ModelInterp ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelTypedOccurrences ModelNestedTau.
-From MetaRocq.SetModel Require Import ModelNestedBornPass.
+From MetaRocq.SetModel Require Import ModelNestedBornPass ModelNestedBornNp.
 From MetaRocq.SetModel Require Import SupportedSpec SupportedNestedSpec NestedMvpIContainer
   NestedMvpCompile NestedMvpTarget NestedMvpInfer ModelNestedGenv ModelNestedEnv NestedMvpMutualize
   NestedMvpMutualizeK NestedMvpMutualizeKK.
 
 Module NestedMvpMutualizeKKModel (Import Z : IZFU) (Import C : ChoiceOp Z).
-(* Run 140: [ModelNestedBornPass] is [ModelNestedEnv] plus the L6b pass
-   transfer [born_pass_model], so the born route can reach it in this copy. *)
-Module Import E := ModelNestedBornPass.ModelNestedBornPass Z C.
+(* Run 141: [ModelNestedBornNp] is the top of the linear chain ([ModelNestedEnv],
+   the L6b pass [born_pass_model], the np and born steps), one copy of the model types. *)
+Module Import E := ModelNestedBornNp.ModelNestedBornNp Z C.
 Import E.TauGenv.
 Import L.
 

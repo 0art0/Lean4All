@@ -128,16 +128,23 @@ Hypothesis hk_args : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest 
 Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
 
-Theorem born_block_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :
-  realized_env_model Σc gs.
+(** The born realization of the copies from the key oracles (the [hreal]
+    premise of [born_newind_env_model_cons] and of [born_hu]). *)
+Lemma born_block_hreal : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
+  forall k cmd b cs Is, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  b < #|cmd.(ind_bodies)| -> #|cs| = #|mvp_bcaps Tf k| ->
+  (forall p B, nth_error (map nb_type (mvp_bcaps Tf k)) p = Some B ->
+     nth p cs ∅ ∈ interp gt (subst_instance_valuation [] v) junk B) ->
+  tau_img gt tg mt xpredT caps [] v Bs (#|md.(ind_bodies)| + (mvp_base_in rest (mvp_bkeys Tf) k + b)) (cs ++ Is)
+  ≡ iblock_original gt k.1.1 b k.1.2 v
+      (map (interp (tau_target_genv_at gt tg mt caps) (subst_instance_valuation [] v)
+         (tau_cap_env gt mt v [] #|mvp_bcaps Tf k| Bs cs)) k.2) Is.
 Proof.
   have eu : ind_universes mt = Monomorphic_ctx by rewrite mt_univ mono.
   have dt : declared_minductive Σt tg mt.
   { rewrite /declared_minductive /lookup_env /=; now left. }
   have utl : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)| by rewrite eu.
-  apply (born_newind_env_model_cons univs retro rest kn md g0 gt caps mt mt_params mt_npars mt_univ
-    ik keys tbl Tf eik ekeys born_mt_orig modeled hg0 hgt tgof wfr modeled0 fkn sht mono nopi caps0 src src_asm
-    fok bnd idx pnoc hpa hnp cls clt nop udecl hnov inoc blk wd hold hcok hccl hdeps hd1 hcu hk_free); [|exact clo].
   intros φ v hv Bs hl fit.
   have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by rewrite eu.
   have Bsl : #|Bs| = mt.(ind_npars) by rewrite mt_npars.
@@ -146,6 +153,14 @@ Proof.
     hk_free (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
   intros k cmd b cs Is hin hc hb hcs hfit.
   exact (born_hreal_of_kb gt tg mt caps v rest md Tf dk Bs hkb k cmd b cs Is hin hc hb hcs hfit).
+Qed.
+
+Theorem born_block_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :
+  realized_env_model Σc gs.
+Proof.
+  exact (born_newind_env_model_cons univs retro rest kn md g0 gt caps mt mt_params mt_npars mt_univ
+    ik keys tbl Tf eik ekeys born_mt_orig modeled hg0 hgt tgof wfr modeled0 fkn sht mono nopi caps0 src src_asm
+    fok bnd idx pnoc hpa hnp cls clt nop udecl hnov inoc blk wd hold hcok hccl hdeps hd1 hcu hk_free born_block_hreal clo).
 Qed.
 
 End BornBlock.

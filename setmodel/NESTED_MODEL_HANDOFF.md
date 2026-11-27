@@ -1,3 +1,25 @@
+**RESUME HERE (run 141, 2026-11-27).** L6c done for the born route, plus the model-chain merge. `born_kbx_tau` (kbx_tau conclusion for `mvp_kkbx_block`) is proved [V] under named hypotheses. Not wired into the cert yet. PA identical, `make -q real-all` = 0, no gate dependency edited (gate not re-timed). Probes, timings and the parked NokIx file are in `design/upb-recorder/r141/`.
+
+1. **HB merge [V].** Now one linear Include chain: TauNewInd <- ... <- ModelNestedEnv <- ModelNestedBornPass <- TauSourceG <- TauNewIndG <- np chain <- TauNpCompileB <- BornTau <- ... <- BornBlock <- BornNp (new top). `KM.E := ModelNestedBornNp` (NestedMvpMutualizeKKModel). CapNpB is still a side branch. Cost: about +2.1-2.5 s on each born/KK file, which is +17-48% (above 10%, accepted per the coordinator decision); np files +3-8% (CorrNp +12.5%, RecNp +18% are probably noise). Table in `design/upb-recorder/r141/timings.txt`.
+2. **L6c [V]** (design `design/R141-L6c.md`, option (i)). Let X := pre(md') = zeta+norm on the *non-uniform* block. The commutation `mvp_np_md X = pre(np md')` is decidable (`hpre` together with `hX`) and is true on convSpec0 [vm, Probe141a].
+   - `born_hu` (BornHcorr) and `born_block_hreal` (BornBlock) are factored out in place.
+   - `NestedMvpNpCapSynIx.v`: ix analogues of the np capture-shape lemmas.
+   - `ModelNestedBornNp.v`: `born_np_env_model_cons` (np_corr_of_uniform + np_env_model_cons on X, caps j = #|gsrc|) and `born_np_HB`.
+   - `ModelNestedBornKbxNp.v`: `born_np_kbx` (HB + born_kbx_insert with md2 := X).
+   - `ModelNestedBornKbxTau.v`: `born_kbx_tau`, stated exactly in the shape of `kbx_tau` for `blk := mvp_kkbx_block sb ftf ft2f`. It instantiates mt/ik/keys/tbl/Tf from `mvp_kkbx_bshare` (born_bix_* give eik/ekeys/mt_orig) and derives ncs/hn from `hX`.
+3. **Remaining named hypotheses of born_kbx_tau.** Most are decidable checks or wf facts:
+   - hX, hpre, hok, wfr, fkn, sht, mono, nopi, ci, fok, bnd, idx, pnoc, gnoc, cls, clt, nop, udecl, hnov, hsort, src_asm, bnone, bnoc, hw0, blk, wd, hold, hcok, hccl, hdeps, hd1, hcu, md1/hz, hu, hrest, hud, hon, hnc, ne, mono', hnov', cl1, clA, cl1', clo;
+   - the oracle facts hnd, hokb (`born_keys_okb`), hrdok, hk_xok, hk_nok (both quantified over g0), hk_decl, hk_inst, hk_free, hk_args, hk_caps.
+
+   The semantic ones are hk_xok and hk_nok: soundness of the concrete xo/nk oracles for the born mt. The flat lemmas `tau_xokw_mem` and `tau_nok_sound` live in TauSource Section TContainer with `Let mt := mvp_compile`. The next step is to generalise that section in place over mt (target facts as hypotheses), then instantiate it for bsh_mt. `hokb` is false on convSpec0 for keys 5, 6, 9.
+4. **Keys [vm].** Diagnosis is by bit codes on born_bky0 (Probe141c-g).
+   - key 8 passes with nk' = nokdb || (hit_b2 t == Some t'). That hit is untyped and cannot be justified at model level without typing ts.
+   - key 5: the only failure is rdok; rdf = first-table reduct (`mvp_ored ts`), and nokdb rejects it.
+   - The indexed-hole oracle attempt (`NestedMvpNokIx`, parked in upb-recorder/r141, not in the build) made things worse: [5;6;8;9] fail. In this PCUIC, tInd carries its args, so an indexed occurrence `tInd tg j u (pars++idx)` is not abstracted by a params-only hole. It needs an applied-hole abstraction; this is a research item.
+   - key 6: table lookup (existsb) fails (inner normalisation). key 9: bixn_key_b = None (view branch).
+   - Probe140i (typing keys 39/40, 9840 s): born_gselfb true, born_key_okb false for both.
+5. **Next.** (a) generalise the TContainer oracle soundness over mt, to discharge hk_xok/hk_nok for bsh_mt; (b) wire born_kbx_tau into the kkbx cert (hX/hpre from kbx_pre; decidable checks folded into one boolean); (c) keys 5/6/8/9 per item 4.
+
 **RESUME HERE (run 140, 2026-11-27).** L6 for the born route. Not wired, PA identical, `make -q real-all` = 0, no gate dependency edited (gate not re-timed). Probes in `design/upb-recorder/r140/` (tails over the r139 headers).
 
 1. **T1 born hcorr [V] (new `ModelNestedBornHcorr.v`).** `tau_occ_read` factored out of the flat `tau_container_field_transfer_core` in place (SourceG; flat core a thin user). Born core `born_container_field_transfer_core` (ix occurrence `mvp_occurrence_k_ix`, copy at `base_in (bkeys Tf)`, realization `hreal` in kx_real shape), `born_field_corr`, `born_sctors_corr` (via the free-of-flat-context `tau_sctors_corr_of`), views `born_bv`/`born_cw` and their NewIndG facts, `born_hreal_of_kb` (hreal from `born_fam_realization_kb`). Inner key arguments: `born_occ_rd` (recursive, `mvp_occ_ind_u`) + decidable `mvp_innerd1_ix` (`NestedMvpBornNoInner.v`: depth-0 direct/lifted/IXN views and depth-1 lambda views; per inner occurrence: key = own ix key, cap types from the parent caps or the lambda domain, index-free unless IXN, base agreement) → `born_sctors_corr_d1`. Table coherence from the gate check `mvp_born_oldkeyb_ix` (`mvp_born_oldkeyb_ix_at`).

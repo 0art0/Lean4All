@@ -556,6 +556,7 @@ theories/NestedMvpIndexed3.v
 theories/NestedMvpBornCopiesIx.v
 theories/NestedMvpBornTwinsIx.v
 theories/NestedMvpNpCapSyn.v
+theories/NestedMvpNpCapSynIx.v
 theories/ModelNestedTauCapNp.v
 theories/ModelNestedTauGsFitNp.v
 theories/ModelNestedTauSubNp.v
@@ -591,6 +592,8 @@ theories/NestedMvpBornBodiesIx.v
 theories/NestedMvpBornFinalStepNpIx.v
 theories/ModelNestedKKBornFoldIx.v
 theories/ModelNestedBornKbx.v
+theories/ModelNestedBornKbxNp.v
+theories/ModelNestedBornKbxTau.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornCorrR.v
@@ -599,6 +602,7 @@ theories/ModelNestedBornDen.v
 theories/NestedMvpBornNoInner.v
 theories/ModelNestedBornHcorr.v
 theories/ModelNestedBornBlock.v
+theories/ModelNestedBornNp.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v

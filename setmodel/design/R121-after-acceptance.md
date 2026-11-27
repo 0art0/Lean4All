@@ -423,6 +423,17 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.18 Update after run 141 (2026-11-27)
+
+- Model chain linearised: KM.E := ModelNestedBornNp, which sits on top of born on top of np on top of BornPass.
+- L6c closed by a decidable commutation check np(pre md') = pre(np md') (true on convSpec0 [vm]). `born_kbx_tau` (ModelNestedBornKbxTau.v) proves the kbx_tau conclusion for `mvp_kkbx_block`. Its hypotheses are decidable checks, wf facts, and the born oracle facts (hokb, hk_xok, hk_nok, ...).
+- Remaining semantic gaps:
+  - hk_xok/hk_nok soundness for the born mt (generalise TauSource TContainer over mt);
+  - `born_keys_okb` false on convSpec0 keys 5 (first-table reduct not accepted by nokdb), 6 (inner normalisation) and 9 (view branch);
+  - key 8 needs the untyped ft2 hit.
+- An indexed-hole oracle with params-only holes is insufficient, because tInd carries its index args.
+- See NESTED_MODEL_HANDOFF run 141.
+
 ### 3.16 Update after run 139 (2026-11-27)
 
 np_checkb2 holds under cert419 + 4 true pairs (vm), no new rule. `born_fam_realization_kb`: hk_rd and the per-key syntactic hypotheses replaced by the decidable `born_keys_okb` (10/14 convSpec0 keys at the hk_rd-free oracle). Self links (D138-1) sound: `blink_r` self disjunct under `born_gselfb`, backward copy via `rm_rec`. Open: keys 5/8 (ft2 indexed-hole nok oracle), keys 6/9 (inner normalisation, joint rank induction), born hcorr / `hsct`, L6b, L6c. See HANDOFF run 139.

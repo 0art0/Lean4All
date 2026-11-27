@@ -1,0 +1,167 @@
+Chars 0 - 41 [From~MetaRocq.Utils~Require~Im...] 0.491 secs (0.332u,0.159s)
+Chars 42 - 104 [From~MetaRocq.Common~Require~I...] 0.823 secs (0.748u,0.074s)
+Chars 105 - 163 [From~MetaRocq.PCUIC~Require~Im...] 0.965 secs (0.805u,0.16s)
+Chars 164 - 227 [From~MetaRocq.SafeChecker~Requ...] 0.442 secs (0.433u,0.008s)
+Chars 228 - 278 [From~MetaRocq.PCUIC~Require~PC...] 0. secs (0.u,0.s)
+Chars 279 - 1246 [From~MetaRocq.SetModel~Require...] 3.621 secs (3.021u,0.598s)
+Chars 1247 - 1343 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 1344 - 1379 [From~Stdlib~Require~Import~ssr...] 0.003 secs (0.003u,0.s)
+Chars 1380 - 1406 [#[local]~Open~Scope~bs_scope.] 0. secs (0.u,0.s)
+Chars 1407 - 1460 [#[local]~Existing~Instance~con...] 0. secs (0.u,0.s)
+Chars 1461 - 1557 [#[local]~Instance~r83_hxf~:~mv...] 0. secs (0.u,0.s)
+Chars 1558 - 1608 [#[local]~Instance~r83_ft~:~mvp...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 1609 - 1746 [Time~Definition~orc_all~:~mvp_...] 0. secs (0.u,0.s)
+Chars 1747 - 1797 [Definition~orc_f~:~mvp_orc~:=~...] 0. secs (0.u,0.s)
+Chars 2158 - 2184 [Definition~aflag~:=~false.] 0. secs (0.u,0.s)
+Chars 2185 - 2236 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 2237 - 2353 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 2354 - 2379 [Definition~uflag~:=~true.] 0. secs (0.u,0.s)
+Chars 2380 - 2405 [Definition~xflag~:=~true.] 0. secs (0.u,0.s)
+Chars 2484 - 2589 [Definition~apr_md~(m~:~mutual_...] 0. secs (0.u,0.s)
+Chars 2590 - 2829 [Definition~apr_env~(l~:~global...] 0.002 secs (0.002u,0.s)
+Chars 2830 - 2901 [Definition~el_rest_a~:=~if~afl...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 2902 - 2986 [Time~Definition~md_t~:=~~~mvp_...] 0. secs (0.u,0.s)
+Chars 3100 - 3145 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 3146 - 3172 [Definition~zflag~:=~false.] 0. secs (0.u,0.s)
+Chars 3351 - 3376 [Definition~cflag~:=~true.] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 3377 - 3457 [Time~Definition~cs_t0~:=~mvp_k...] 0. secs (0.u,0.s)
+Chars 3458 - 3737 [Fixpoint~findrepl0~(l~:~global...] 0.002 secs (0.002u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 3738 - 3807 [Time~Definition~topc0~:=~if~cf...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 3808 - 3887 [Time~Definition~kn~:=~match~to...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 3888 - 3966 [Time~Definition~md~:=~match~to...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 3967 - 4053 [Time~Definition~rest0~:=~~~mat...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 4054 - 4123 [Time~Definition~cs0~:=~mvp_k_c...] 0. secs (0.u,0.s)
+Chars 4124 - 4427 [Definition~zrest~(l~:~global_d...] 0.001 secs (0.001u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 4428 - 4489 [Time~Definition~rest~:=~if~zfl...] 0. secs (0.u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 4490 - 4557 [Time~Definition~cs~:=~mvp_k_co...] 0. secs (0.u,0.s)
+Chars 4558 - 4616 [Definition~idx~{A}~(l~:~list~A...] 0. secs (0.u,0.s)
+Chars 4617 - 4739 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 4740 - 4848 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 4849 - 4923 [From~MetaRocq.SetModel~Require...] 0.001 secs (0.001u,0.s)
+Chars 4924 - 5037 [From~MetaRocq.SetModel~Require...] 0.001 secs (0.001u,0.s)
+Chars 5038 - 5090 [From~MetaRocq.PCUIC~Require~Im...] 0. secs (0.u,0.s)
+Chars 5091 - 5146 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 5147 - 5244 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 5245 - 5302 [From~MetaRocq.PCUIC~Require~Im...] 0.001 secs (0.u,0.s)
+Chars 5303 - 5331 [#[local]~Open~Scope~list_scope.] 0. secs (0.u,0.s)
+Chars 5332 - 5631 [Definition~envlv~(D~:~global_d...] 0.001 secs (0.001u,0.s)
+Chars 5632 - 5681 [From~MetaRocq.Common~Require~I...] 0. secs (0.u,0.s)
+Chars 5682 - 5736 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 5737 - 5833 [Definition~mem2~(F~:~list~(sor...] 0.002 secs (0.002u,0.s)
+Chars 5834 - 6042 [Definition~mk~(l~:~list~(Level...] 0.001 secs (0.001u,0.s)
+Chars 6043 - 6175 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 6176 - 6332 [Definition~orcu~(u~:~sort~->~s...] 0. secs (0.u,0.s)
+Chars 6333 - 6428 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 6429 - 6739 [Definition~acb13~{orc~:~mvp_or...] 0. secs (0.u,0.s)
+Chars 6740 - 6871 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 6872 - 7182 [Definition~acb15~{orc~:~mvp_or...] 0. secs (0.u,0.s)
+Chars 7183 - 7255 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 7383 - 7491 [Definition~fk~{A}~(f~:~A~->~bo...] 0.001 secs (0.001u,0.s)
+Chars 7492 - 7553 [Definition~bl~(b~:~bool)~:~lis...] 0. secs (0.u,0.s)
+Chars 7554 - 7565 [Section~Ck.] 0. secs (0.u,0.s)
+Chars 7566 - 7624 [Context~{orc~:~mvp_orc}~{ft~:~...] 0. secs (0.u,0.s)
+Chars 7625 - 7707 [Context~(Σ~:~global_declaratio...] 0. secs (0.u,0.s)
+Chars 7708 - 7799 [Definition~acb11~ue~mt~caps~k~...] 0. secs (0.u,0.s)
+Chars 7800 - 7957 [Definition~acbt~(ue~:~option~L...] 0. secs (0.u,0.s)
+Chars 7958 - 8495 [Definition~ctk~keys~T~k~:~bool...] 0.005 secs (0.005u,0.s)
+Chars 8496 - 9144 [Definition~keyk~(b~:~mvp_bshar...] 0.003 secs (0.003u,0.s)
+Chars 9145 - 9412 [Definition~consk~(L~:~LevelSet...] 0.065 secs (0.052u,0.012s)
+Chars 9413 - 9745 [Fixpoint~wu12~Le~mt~caps~ui~(i...] 0.002 secs (0.002u,0.s)
+Chars 9746 - 10075 [Definition~argsf~Le~(b~:~mvp_b...] 0.005 secs (0.005u,0.s)
+Chars 10076 - 10354 [Definition~capf~L~(b~:~mvp_bsh...] 0.002 secs (0.002u,0.s)
+Chars 10355 - 11669 [Definition~chk~(md0~:~mutual_i...] 0.007 secs (0.007u,0.s)
+Chars 11670 - 11677 [End~Ck.] 0.002 secs (0.001u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 11678 - 11747 [Time~Definition~md0~:=~mvp_kk_...] 0. secs (0.u,0.s)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Chars 11748 - 12481 [Time~Definition~prep~{orc~:~mv...] 0.005 secs (0.005u,0.s)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Chars 12482 - 12626 [Time~Definition~PT~:=~~~(globa...] 0.001 secs (0.001u,0.s)
+Chars 12627 - 12707 [Definition~prepu~(kb~:~bool)~(...] 0. secs (0.u,0.s)
+Chars 12708 - 12872 [Definition~chku~(P~:~PT)~(j~:~...] 0.001 secs (0.001u,0.s)
+Chars 12873 - 12922 [Definition~ntab~(P~:~PT)~:~nat...] 0. secs (0.u,0.s)
+Chars 12923 - 13079 [Definition~srt~(s~:~sort)~:~na...] 0.001 secs (0.001u,0.s)
+Chars 13080 - 13128 [Definition~seqb~(s~s'~:~sort)~...] 0.001 secs (0.001u,0.s)
+Chars 13313 - 13513 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 13514 - 13709 [From~MetaRocq.SetModel~Require...] 0.003 secs (0.003u,0.s)
+Chars 13710 - 127896 [Definition~NEW419~:~list~(sort...] 5.739 secs (5.726u,0.012s)
+Chars 127897 - 128003 [Definition~uo419~(s~s'~:~sort)...] 0.003 secs (0.003u,0.s)
+Chars 128004 - 128045 [Definition~orc_c~:~mvp_orc~:=~...] 0. secs (0.u,0.s)
+Chars 128046 - 128177 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 128178 - 128408 [From~MetaRocq.SetModel~Require...] 0.002 secs (0.001u,0.s)
+Chars 128409 - 128533 [From~MetaRocq.SetModel~Require...] 0.089 secs (0.057u,0.032s)
+Chars 128790 - 128800 [Section~F.] 0. secs (0.u,0.s)
+Chars 128801 - 128825 [Context~{orc~:~mvp_orc}.] 0. secs (0.u,0.s)
+Chars 128826 - 129017 [Definition~ftf0~(d'~:~global_d...] 0. secs (0.u,0.s)
+Chars 129018 - 129240 [Definition~ft2f0~(d'~:~global_...] 0. secs (0.u,0.s)
+Chars 129241 - 129247 [End~F.] 0. secs (0.u,0.s)
+Chars 129248 - 129371 [Definition~Lff0~(d'~:~global_d...] 0. secs (0.u,0.s)
+Chars 129372 - 129464 [Definition~mkb0~:=~~~mvp_mutua...] 0. secs (0.u,0.s)
+Chars 129465 - 129550 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 129688 - 129832 [From~MetaRocq.SetModel~Require...] 0. secs (0.u,0.s)
+Chars 129833 - 129881 [From~MetaRocq.PCUIC~Require~Im...] 0. secs (0.u,0.s)
+Chars 129882 - 129933 [Module~P~(Import~Z:~IZFU)~(Imp...] 0.001 secs (0.001u,0.s)
+Chars 129934 - 129984 [Include~ModelNestedBornDen.Mod...] 0.232 secs (0.224u,0.007s)
+Chars 129985 - 130028 [Import~L~TauCorr~BornCorrR~Bor...] 0. secs (0.u,0.s)
+Chars 130029 - 130115 [Definition~kcode~x~:~nat~:=~~~...] 0.001 secs (0.001u,0.s)
+Chars 130116 - 130330 [Definition~idxd~(tg~:~kername)...] 0.001 secs (0.001u,0.s)
+Chars 130331 - 131560 [Definition~fldd~(tg~kc~:~kerna...] 0.128 secs (0.128u,0.s)
+Chars 131561 - 132256 [Fixpoint~fldsd~(tg~kc~:~kernam...] 0.005 secs (0.005u,0.s)
+Chars 132257 - 132916 [Definition~ctord~(tg~kc~:~kern...] 0.003 secs (0.003u,0.s)
+Chars 132917 - 133643 [Definition~copd~(tg~kc~:~kerna...] 0.011 secs (0.011u,0.s)
+Chars 133644 - 136407 [Definition~ck~(d'~:~global_dec...] 0.023 secs (0.023u,0.s)
+     = Some
+         [(5, false,
+           [(0, 6, true,
+             [(true, true, [], true);
+              (true, true,
+               [(1, 1, true, 999); (1, 1, true, 999); (
+                1, 1, true, 999); (1, 1, true, 999); (
+                1, 1, true, 999); (1, 1, true, 999); (
+                1, 0, false, 254); (0, 0, true, 999)],
+               true)])]);
+          (8, true,
+           [(0, 9, true,
+             [(true, true, [], true);
+              (true, true,
+               [(1, 1, true, 999); (1, 1, true, 999); (
+                1, 1, true, 999); (1, 1, true, 999); (
+                1, 0, false, 255); (0, 0, true, 999)],
+               true)])]);
+          (6, false,
+           [(0, 7, true,
+             [(true, true, [], true);
+              (true, true,
+               [(1, 1, true, 999); (1, 1, true, 999); (
+                1, 1, true, 999); (1, 1, true, 999); (
+                1, 0, false, 223); (0, 0, true, 999)],
+               true)])]);
+          (9, false,
+           [(0, 10, true,
+             [(true, true, [], true);
+              (true, true,
+               [(1, 1, true, 999); (1, 1, true, 999); (
+                1, 1, true, 999); (1, 1, true, 999); (
+                1, 0, false, 2); (0, 0, true, 999)],
+               true)])])]
+     : option
+         (list
+            ((nat × bool)
+             × list
+                 (((nat × nat) × bool)
+                  × list
+                      (((bool × bool) × list (((nat × nat) × bool) × nat))
+                       × bool))))
+Finished transaction in 424.127 secs (421.813u,2.291s) (successful)
+Chars 136408 - 136490 [Time~Eval~vm_compute~in~let~r~...] 424.127 secs (421.813u,2.291s)
+Chars 136491 - 136497 [End~P.] 0.02 secs (0.011u,0.008s)
