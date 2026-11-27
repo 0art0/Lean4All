@@ -5,7 +5,7 @@ From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Import Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNatArithmeticEvaluator
  TemplateNatCharacterBooleanHeadProposal
- TemplateNatWorkerBackend TemplateNatOracleBooleanHead TemplateNatOracleProposal TemplateConversion TemplateConversionTwoContexts TemplateConversionPartial.
+ TemplateNatWorkerBackend TemplateNatOracleZeroHead TemplateNatOracleBooleanHead TemplateNatOracleProposal TemplateConversion TemplateConversionTwoContexts TemplateConversionPartial.
 From Partial Require Import Partial.
 Import ListNotations.
 Local Open Scope bs_scope.
@@ -229,6 +229,52 @@ Example undeclared_coefficient_gcd_cannot_supply_a_boolean_head :
  template_exact_universes (fun _ => false) (fun _ _ => false) 4
  (split_local (request_whnf []
    (scheduling_gcd_decision (scheduling_literal 4096%N) 0%N))) ↦ None.
+Proof.
+ vm_compute. split.
+ - exists I. exact I.
+ - intros _. reflexivity.
+Qed.
+
+(** Zero nominations do not authorize an answer: the original function and
+    source still pass guarded typing, registration and exact value checks. *)
+Definition scheduling_large_power :=
+ Ast.tApp (scheduling_function "Nat.pow") [scheduling_literal 2%N; scheduling_literal 64%N].
+Definition scheduling_product_projection :=
+ {| proj_ind := mkInd (MPfile [], "[""HMul""]@7") 0; proj_npars := 0; proj_arg := 0 |}.
+Definition scheduling_zero_product lhs rhs :=
+ Ast.tApp (Ast.tProj scheduling_product_projection (scheduling_function "untrusted")) [lhs; rhs].
+Example named_zero_product_retains_existing_path :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (Ast.tApp (scheduling_function "Nat.mul") [scheduling_literal 0%N; scheduling_large_power]))) = false.
+Proof. reflexivity. Qed.
+Example closed_zero_times_power_is_selected :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (scheduling_zero_product (scheduling_add (scheduling_literal 0%N) (scheduling_literal 0%N))
+    scheduling_large_power))) = true.
+Proof. reflexivity. Qed.
+Example positive_product_keeps_original_lazy_fields :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (scheduling_zero_product (scheduling_literal 1%N) scheduling_large_power))) = false.
+Proof. reflexivity. Qed.
+Example ordinary_small_zero_product_keeps_existing_path :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (scheduling_zero_product (scheduling_literal 0%N) (scheduling_literal 1%N)))) = false.
+Proof. reflexivity. Qed.
+Example open_zero_product_keeps_existing_path :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (scheduling_zero_product (scheduling_literal 0%N)
+    (Ast.tApp (scheduling_function "Nat.pow") [scheduling_literal 2%N; Ast.tRel 0])))) = false.
+Proof. reflexivity. Qed.
+Example closed_projected_zero_product_is_selected :
+ oracle_zero_head_selected (split_local (request_whnf []
+  (Ast.tApp (Ast.tProj scheduling_product_projection (scheduling_function "untrusted"))
+    [scheduling_literal 0%N; scheduling_large_power]))) = true.
+Proof. reflexivity. Qed.
+Example undeclared_product_does_not_supply_zero :
+ oracle_zero_head_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) []
+ template_exact_universes (fun _ => false) (fun _ _ => false) 4
+ (split_local (request_whnf [] (scheduling_zero_product (scheduling_literal 0%N)
+   scheduling_large_power))) ↦ None.
 Proof.
  vm_compute. split.
  - exists I. exact I.
