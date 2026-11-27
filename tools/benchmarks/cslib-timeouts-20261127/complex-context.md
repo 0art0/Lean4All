@@ -1,0 +1,15 @@
+# Complex context execution routing
+
+Implementation `32fa4fd11fac2f2f3dd5550bf4d51db1da53abeb` keeps the existing checked conversion proposals and original executor. Closed terms and contexts without a Complex binder retain their previous execution policy. Only open terms in Complex contexts use the native-data return-carrier filter, allowing lazy head comparison before speculative eager reduction of unrelated algebraic computations. Names and return-type observations select a computation; they supply no equality or typing evidence.
+
+A bounded weak-key cache shares only the exact, environment-independent Complex-context syntax predicate. Keys include the complete immutable context, including relevance, names, types and local bodies; values are Booleans. It stores neither typing nor conversion answers. The existing native-rewrite/runtime trust boundary includes this sharing implementation. Normal and recomputation-mode context-prefix tests cover changed fields, interrupted calls, weak collection, capacity and clearing. Check mode recomputes every context-hint hit and rejects mismatches.
+
+Original private `Complex.log_inv_eq_ite._proof_1_3@0` previously exceeded 600 seconds. The genuine dependency replay now ACCEPTs, with the target checked in **333.14 seconds**. Its standalone original-body diagnostic takes 2.84 seconds; recomputing cache hits takes 290.97 seconds. The large difference between isolated and full-prefix timings remains explicit.
+
+All nine original dependency replays ACCEPTed: Complex, findSorted zero-power, encoding gcd, assemble4, Char, decoder, prior UTF-8, DTreeMap operations and exponential. They used original declarations, 600 seconds per declaration, no overall deadline, independent memory watchdogs, no skipped declarations or timeout assumptions, and cache-hit verification. Both ordinary native tests and the additional memo-verification suite passed. The independently checked comparison and semantic controls retain positive/negative verdicts.
+
+The alternating existing-hotspot measurements and sine comparison passed; exact samples and resource receipts are in [complex-context.json](complex-context.json). These are measurements on the listed inputs, not a universal performance guarantee. Earlier broad data filtering regressed decoder and sine checks; those policies were superseded before publication. Closed arithmetic, ordinary Rocq names, native scalar methods, Fin projections and primitive string routes retain their prior policy.
+
+No new mathematical axiom, recursive-guard relaxation, positive-natural WHNF replacement or SProp proof evaluation is introduced. Existing executable guard/normalization/injectivity assumptions and extraction/runtime contracts remain. The full CSLib run remains stopped at the user's request. EnvExtension source refinement and three slow diagnostic helpers are separate unfinished work; this record does not claim all timeouts fixed.
+
+[Reproducible diagnostic probe](complex_context_probe.ml) checks the original body against canonical dependency views; it does not by itself establish dependency acceptance. Raw environment caches require the same extracted AST ABI.
