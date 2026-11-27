@@ -8,6 +8,8 @@ From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference.
     [None] is a failed syntax/metadata/oracle query; divergence is represented
     separately by the domain of the partial fixed point. *)
 From MetaRocq.SafeChecker Require Import TemplateConversion.
+(* Multi-argument beta, see TemplateBetaSpine.v. *)
+From MetaRocq.SafeChecker Require Import TemplateBetaSpine.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From Partial Require Import Util Partial PFix.
@@ -301,7 +303,7 @@ Definition p_quot_step Γ f (cb : E.constant_body) inst args matched : action T.
     operations, so their graph proofs compose without a common budget. *)
 Definition p_application_step Γ f args : action T.term :=
  match f,args with
-   | T.tLambda _ _ body,a::rest => call_whnf Γ (T.mkApps (TemplateSyntaxSharing.shared_subst0 [a] body) rest)
+   | T.tLambda _ _ body,a::rest => call_whnf Γ (beta_spine a [] body rest)
    | T.tConst kn inst,_ =>
      if template_quot_registered universes kn then
      (match template_lookup Σ kn with

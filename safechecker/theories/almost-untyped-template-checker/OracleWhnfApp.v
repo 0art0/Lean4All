@@ -17,7 +17,7 @@ From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConvers
   UntypedConversionSoundness UntypedRecordSoundness UntypedNeutralSoundness UntypedCaseSoundness
   UntypedSpineNormal.
 From Partial Require Import Util Partial PFix.
-From MetaRocq.SafeChecker Require TemplateConversionSplitTypes TemplateConversionVerdicts.
+From MetaRocq.SafeChecker Require TemplateConversionSplitTypes TemplateConversionVerdicts TemplateBetaSpine.
 From MetaRocq.PCUIC Require PCUICConversionChain PCUICChainCollapse PCUICAnnotatedTypingUnique.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalComparisonInduction PCUICProductChains.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
@@ -261,6 +261,35 @@ Proof.
      apply IH; [eapply typed_relevant_app_fun; eassumption|exact e'] end.
 Qed.
 
+(** The multi-argument beta step of the application step is reached from
+    single beta by further beta steps. *)
+Lemma reaches_beta_spine Γ args : forall a older body t,
+ List.map (Ast.subst [] 0) older = older -> typed_relevant (Σ := Σ) Γ t ->
+ trans t = Ast.mkApps (Ast.subst (a :: older) 0 body) args ->
+ reaches (Σ := Σ) Γ t (TemplateBetaSpine.beta_spine a older body args).
+Proof.
+ induction args as [|c args IH]; intros a older body t normal relevant e.
+ - cbn [TemplateBetaSpine.beta_spine]. rewrite TemplateSyntaxSharing.shared_subst_exact.
+   cbn [Ast.mkApps] in e. rewrite <- e. apply reaches_refl.
+ - assert (lambda_or_other : (exists na B u, body = Ast.tLambda na B u) \/ (forall na B u, body <> Ast.tLambda na B u)).
+   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+     first [left; now do 3 eexists|right; intros; discriminate]. }
+   destruct lambda_or_other as [[na [B [u ->]]]|other].
+   + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
+       (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) u args).
+     cbn [Ast.subst] in e.
+     refine (reaches_trans Γ t _ _ relevant (beta_spine Γ _ _ _ _ t args relevant e) _).
+     intros t0 relevant0 e0. apply IH; [|exact relevant0|].
+     { cbn [List.map]. rewrite TemplateBetaSpine.beta_norm_idem, normal. reflexivity. }
+     rewrite e0, (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
+     cbn [app List.map]. rewrite normal. reflexivity.
+   + rewrite (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
+     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+       try (rewrite <- e; apply reaches_refl).
+     refine (reaches_trans Γ t _ _ relevant (beta_spine Γ _ _ _ _ t args relevant e) _).
+     intros t0 relevant0 e0. exact (IH c [] u t0 eq_refl relevant0 e0).
+Qed.
+
 (** ** The application step *)
 
 (** The step at a head [h] and a spine answers a term the source reaches.
@@ -291,9 +320,10 @@ Proof.
  all: try (destruct args as [|a rest]).
  all: try (unfold TemplatePartial.lift_option in execution; apply oracle_run_ret_inv in execution;
    injection execution as <-; intros T typed; constructor; exists t; split; [exact e|apply conv_Refl; exact typed]).
- rewrite TemplateSyntaxSharing.shared_subst_exact in execution.
  refine (reaches_trans Γ t _ w relevant (beta_spine Γ _ _ _ _ t rest relevant e) _).
- clear relevant e. intros t0 relevant e. rewrite <- e in execution.
+ clear relevant e. intros t0 relevant e.
+ refine (reaches_trans Γ t0 _ w relevant (reaches_beta_spine Γ rest a [] _ t0 eq_refl relevant e) _).
+ clear relevant e. intros t1 relevant e. rewrite <- e in execution.
  eapply oracle_reaches; try eassumption. reflexivity.
 Qed.
 

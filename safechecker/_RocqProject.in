@@ -92,6 +92,7 @@ theories/template-cumulativity-checker/TemplateConversionEnvironmentModel.v
 theories/template-cumulativity-checker/TemplateConversionFoundations.v
 theories/template-cumulativity-checker/TemplateConversionHeadRanks.v
 theories/template-cumulativity-checker/TemplateConversionOrigins.v
+theories/template-cumulativity-checker/TemplateBetaSpine.v
 theories/template-cumulativity-checker/TemplateConversionPartial.v
 theories/template-cumulativity-checker/TemplateConversionPartialProofs.v
 theories/template-cumulativity-checker/TemplateConversionPrincipalReaders.v

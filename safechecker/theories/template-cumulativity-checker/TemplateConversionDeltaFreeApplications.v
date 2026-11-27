@@ -15,6 +15,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionTwoContexts TemplateConversionExecution TemplateConversionDeltaFree
   TemplateConversionDeltaFocus TemplateConversionDeltaFocusSoundness
   TemplateConversionSimulations TemplateConversionDeltaHeightSoundness.
+From MetaRocq.SafeChecker Require TemplateBetaSpine.
+From MetaRocq.Template Require TemplateSyntaxSharing.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -138,6 +140,43 @@ Proof.
  - split; [|exact whole].
    exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
+Lemma result_surface_next Γ source A middle raw
+ (prefix : result (Σ:=Σ) Γ source A (Some middle))
+ (computed : template_surface_step middle = Some raw) :
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof.
+ destruct prefix as [[target [erased [checked converted]]]].
+ injection erased as erased. subst middle.
+ eapply result_conversion; [exact wfΣ|exact converted|].
+ eapply result_surface_step; [exact wfΣ|exact hNorm|exact hInj|exact checked|exact computed].
+Qed.
+
+(** A multi-argument beta step is reached from single beta by surface steps. *)
+Lemma result_beta_spine Γ source A args : forall a older body,
+ List.map (Ast.subst [] 0) older = older ->
+ result (Σ:=Σ) Γ source A (Some (Ast.mkApps (Ast.subst (a :: older) 0 body) args)) ->
+ result (Σ:=Σ) Γ source A (Some (TemplateBetaSpine.beta_spine a older body args)).
+Proof.
+ induction args as [|c args IH]; intros a older body normal prefix.
+ - exact prefix.
+ - assert (lambda_or_other : (exists na B u, body = Ast.tLambda na B u) \/ (forall na B u, body <> Ast.tLambda na B u)).
+   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+     first [left; now do 3 eexists|right; intros; discriminate]. }
+   destruct lambda_or_other as [[na [B [u ->]]]|other].
+   + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
+       (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) u args).
+     apply IH; [cbn [List.map]; rewrite TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
+     eapply result_surface_next; [exact prefix|]. cbn [Ast.mkApps Ast.subst template_surface_step].
+     rewrite TemplateSyntaxSharing.shared_subst_exact.
+     rewrite (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
+     cbn [app List.map]. rewrite normal. reflexivity.
+   + rewrite (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
+     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+       try exact prefix.
+     apply (IH c [] u eq_refl).
+     eapply result_surface_next; [exact prefix|]. reflexivity.
+Qed.
+
 Lemma lambda_dispatch_generic Γ na sa sb domain codomain body arguments A raw
  (typed : Σ ⨾ Γ ⊢ mkApps (tLambda na sa sb domain codomain body) arguments : A)
  (relevant : is_relevant typing Σ Γ A)
@@ -152,6 +191,7 @@ Proof.
    depelim execution. apply result_refl. exact typed.
  - cbn [TemplateDeltaFree.application_step TemplatePartial.p_application_step trans map] in execution.
    eapply result_follow_generic; [exact relevant| |exact execution].
+   apply (result_beta_spine Γ _ A _ _ [] _ eq_refl).
    eapply result_surface_step; [exact wfΣ|exact hNorm|exact hInj|exact typed|].
    rewrite trans_mkApps. reflexivity.
 Qed.

@@ -384,10 +384,103 @@ Proof.
  eapply template_generic_bind; [apply template_generic_head; exact exposed|exact continued].
 Qed.
 
+Lemma template_generic_whnf_lambda Γ na A t :
+ template_local_call (request_whnf Γ (Ast.tLambda na A t)) (Some (Ast.tLambda na A t)).
+Proof.
+ template_local_execution.
+ change (exec (TemplatePartial.whnf_step Σ universes Γ (Ast.tLambda na A t)) (Some (Ast.tLambda na A t))).
+ cbn [TemplatePartial.whnf_step]. template_local_constructor.
+Qed.
+
+(** One application step of a lambda to a nonempty spine is one
+    multi-argument beta step. *)
+Lemma template_generic_whnf_beta Γ na A t a args result :
+ template_local_call (request_whnf Γ (TemplateBetaSpine.beta_spine a [] t args)) result <->
+ template_local_call (request_whnf Γ (Ast.tApp (Ast.tLambda na A t) (a :: args))) result.
+Proof.
+ split.
+ - intro child. eapply template_generic_whnf_application;
+     [apply template_generic_whnf_lambda|reflexivity|].
+   apply template_generic_head. exact child.
+ - intro execution. template_local_unfold execution.
+   change (exec (TemplatePartial.whnf_step Σ universes Γ (Ast.tApp (Ast.tLambda na A t) (a :: args))) result) in execution.
+   cbn [TemplatePartial.whnf_step] in execution.
+   destruct (template_generic_bind_inv _ _ _ execution) as [[head _]|[h [head rest]]];
+     apply template_generic_head_inv in head;
+     pose proof (template_local_functional _ _ _ head (template_generic_whnf_lambda Γ na A t)) as same;
+     [discriminate same|].
+   injection same as ->. apply template_generic_head_inv. exact rest.
+Qed.
+
+(** Multi-argument beta agrees with iterated single-argument beta for weak
+    head evaluation, the earlier arguments being in application normal
+    form. *)
+Lemma template_generic_whnf_beta_spine Γ args : forall a older t result,
+ List.map (Ast.subst [] 0) older = older ->
+ template_local_call (request_whnf Γ (TemplateBetaSpine.beta_spine a older t args)) result <->
+ template_local_call (request_whnf Γ (Ast.mkApps (Ast.subst (a :: older) 0 t) args)) result.
+Proof.
+ induction args as [|c args IH]; intros a older t result normal.
+ - destruct t; reflexivity.
+ - assert (lambda_or_other : (exists na A u, t = Ast.tLambda na A u) \/ (forall na A u, t <> Ast.tLambda na A u)).
+   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+     first [left; now do 3 eexists|right; intros; discriminate]. }
+   destruct lambda_or_other as [[na [A [t' ->]]]|other]; cycle 1.
+   { rw (TemplateBetaSpine.beta_spine_cons_other a older t c args other).
+     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+       try reflexivity.
+     cbn [Ast.mkApps]. rw -template_generic_whnf_beta. reflexivity. }
+   rename t' into t.
+   change (Ast.mkApps (Ast.subst (a :: older) 0 (Ast.tLambda na A t)) (c :: args)) with
+     (Ast.tApp (Ast.tLambda na (Ast.subst (a :: older) 0 A) (Ast.subst (a :: older) 1 t)) (c :: args)).
+   rw -template_generic_whnf_beta.
+   change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na A t) (c :: args)) with
+     (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) t args).
+   rw IH; [cbn; rw TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
+   rw IH; [reflexivity|].
+   rw (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 t eq_refl).
+   cbn [app List.map]. rw normal. reflexivity.
+Qed.
+
+(** The same agreement under further pending arguments. *)
+Lemma template_generic_whnf_beta_spine_app Γ args extra : forall a older t result,
+ List.map (Ast.subst [] 0) older = older ->
+ template_local_call (request_whnf Γ (Ast.mkApps (TemplateBetaSpine.beta_spine a older t args) extra)) result <->
+ template_local_call (request_whnf Γ (Ast.mkApps (Ast.subst (a :: older) 0 t) (args ++ extra))) result.
+Proof.
+ induction args as [|c args IH]; intros a older t result normal.
+ - destruct t; reflexivity.
+ - assert (lambda_or_other : (exists na A u, t = Ast.tLambda na A u) \/ (forall na A u, t <> Ast.tLambda na A u)).
+   { destruct t as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+     first [left; now do 3 eexists|right; intros; discriminate]. }
+   destruct lambda_or_other as [[na [A [t' ->]]]|other]; cycle 1.
+   { rw (TemplateBetaSpine.beta_spine_cons_other a older t c args other).
+     destruct (Ast.subst (a :: older) 0 t) as [ | | | | | | na A u | | | | | | | | | | | | | | ];
+       try (rw -AstUtils.mkApps_app; reflexivity).
+     rw (IH c [] u result eq_refl).
+     change (Ast.mkApps (Ast.tLambda na A u) ((c :: args) ++ extra)) with
+       (Ast.tApp (Ast.tLambda na A u) (c :: args ++ extra)).
+     rw -template_generic_whnf_beta.
+     rw template_generic_whnf_beta_spine; reflexivity. }
+   rename t' into t.
+   change (Ast.mkApps (Ast.subst (a :: older) 0 (Ast.tLambda na A t)) ((c :: args) ++ extra)) with
+     (Ast.tApp (Ast.tLambda na (Ast.subst (a :: older) 0 A) (Ast.subst (a :: older) 1 t)) (c :: args ++ extra)).
+   rw -template_generic_whnf_beta.
+   change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na A t) (c :: args)) with
+     (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) t args).
+   rw IH; [cbn; rw TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
+   rw template_generic_whnf_beta_spine; [reflexivity|].
+   rw (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 t eq_refl).
+   cbn [app List.map]. rw normal. reflexivity.
+Qed.
+
 Lemma template_generic_application_beta Γ na A t a args result :
  template_local_call (request_whnf Γ (Ast.mkApps (Ast.subst0 [a] t) args)) result ->
  exec (TemplatePartial.p_application_step Σ universes Γ (Ast.tLambda na A t) (a :: args)) result.
-Proof. apply template_generic_head. Qed.
+Proof.
+ intro child. apply template_generic_head.
+ apply (proj2 (template_generic_whnf_beta_spine Γ args a [] t result eq_refl)). exact child.
+Qed.
 
 Lemma template_generic_projection_constructor Γ pr ind k inst args c result :
  eqb ind pr.(proj_ind) = true ->
@@ -715,9 +808,12 @@ Proof.
    destruct L as [|a rest]; [template_stable_leaf e|].
    destruct (template_exec_with_head_inv _ _ _ _ e) as [tail [value stable]].
    split; [exact value|]. intros l r nonempty ready.
-   lazymatch goal with |- context [tLambda _ _ ?body] =>
-     change (exec (TemplatePartial.call_whnf Γ (mkApps (subst0 [a] body) (rest ++ l))) r) end.
-   apply template_generic_head. rw -mkApps_app. apply stable; assumption.
+   lazymatch goal with |- context [tLambda ?na ?A ?body] =>
+     change (exec (TemplatePartial.call_whnf Γ (TemplateBetaSpine.beta_spine a [] body (rest ++ l))) r);
+     apply template_generic_head;
+     apply (proj2 (template_generic_whnf_beta_spine Γ (rest ++ l) a [] body r eq_refl));
+     apply (proj1 (template_generic_whnf_beta_spine_app Γ rest l a [] body r eq_refl)) end.
+   apply stable; assumption.
  - (* constant *)
    lazymatch type of self with context [tConst ?c ?i] => rename c into k, i into ui end.
    unfold TemplatePartial.p_application_step in e.
