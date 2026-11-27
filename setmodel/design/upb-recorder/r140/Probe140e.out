@@ -1,0 +1,9 @@
+     = Some
+         (true,
+          [(0, 12, 24, 0, true, true, 0, 3, true);
+           (0, 12, 24, 0, false, true, 1, 0, true)])
+     : option
+         (bool
+          × list
+              ((((((((nat × nat) × nat) × nat) × bool) × bool) × nat) × nat)
+               × bool))

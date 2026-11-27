@@ -1,0 +1,9 @@
+     = Some
+         (true,
+          [(0, 2, 7, 0, false); (0, 3, 8, 0, false); (
+           0, 4, 9, 0, false); (0, 5, 9, 0, false); (
+           0, 11, 11, 1, false)])
+     : option (bool × list ((((nat × nat) × nat) × nat) × bool))
+Finished transaction in 306.397 secs (305.952u,0.415s) (successful)
+Chars 131144 - 131238 [Time~Eval~vm_compute~in~~~let~...] 306.398 secs (305.952u,0.415s)
+Chars 131239 - 131245 [End~P.] 0.004 secs (0.004u,0.s)

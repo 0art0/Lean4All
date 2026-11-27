@@ -446,6 +446,7 @@ theories/NestedMvpMutualizeKKeptTests.v
 theories/NestedMvpConvP.v
 theories/NestedMvpMutualizeKKeptP.v
 theories/NestedMvpMutualizeKK.v
+theories/ModelNestedBornPass.v
 theories/NestedMvpMutualizeKKModel.v
 theories/NestedMvpMutualizeKKEnv.v
 theories/NestedMvpMutualizeKIsoTests.v
@@ -456,6 +457,7 @@ theories/ModelGenericBlockRealization.v
 theories/ModelNestedSourceTransfer.v
 theories/ModelNestedEnvCons.v
 theories/ModelNestedNewInd.v
+theories/ModelNestedFieldOkG.v
 theories/ModelNestedTau.v
 theories/ModelNestedTauCopy.v
 theories/ModelNestedTauGenv.v
@@ -588,10 +590,15 @@ theories/NestedMvpBornOrigIx.v
 theories/NestedMvpBornBodiesIx.v
 theories/NestedMvpBornFinalStepNpIx.v
 theories/ModelNestedKKBornFoldIx.v
+theories/ModelNestedBornKbx.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornCorrR.v
+theories/ModelNestedBornSelf.v
 theories/ModelNestedBornDen.v
+theories/NestedMvpBornNoInner.v
+theories/ModelNestedBornHcorr.v
+theories/ModelNestedBornBlock.v
 theories/NestedMvpBornBodyN2.v
 theories/NestedMvpFixLeq.v
 theories/NestedMvpFixLeq2.v

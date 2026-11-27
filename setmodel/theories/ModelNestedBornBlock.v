@@ -1,0 +1,179 @@
+(* Distributed under the terms of the MIT license. *)
+(** * Run 140 (L6, T1): the born [hcorr], container case
+    The born original constructors ([mvp_original_constructor_sh_ix],
+    [NestedMvpShareIx.v]) read a key occurrence of a field as a reference
+    to the copy of its key at [mvp_base_in keys k].  The copy of the key
+    sits in the emitted block at [mvp_base_in (mvp_bkeys Tf) k]; under the
+    born realization of that copy ([hreal], the shape of
+    [BornDen.born_fam_realization_kb]) the field denotes its target:
+    - [born_container_field_transfer_core]: the analogue of the flat
+      [TauSourceG.tau_container_field_transfer_core], through the shared
+      reading [TauSourceG.tau_occ_read].
+    Nothing here is used by a gate.  No axiom, no admitted statement. *)
+From Stdlib Require Import ssreflect ssrbool Lia.
+From MetaRocq.Utils Require Import utils.
+From MetaRocq.Common Require Import config.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICUnivSubstitutionConv PCUICLiftSubst.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICInductiveRenaming PCUICClosed.
+From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
+From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
+From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
+From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2.
+From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
+From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
+From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
+From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR.
+From MetaRocq.PCUIC Require Import PCUICInductiveRenamingFacts.
+From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpShareIx NestedMvpOrigIxChecks NestedMvpOrigIxChecks2 NestedMvpBornTwinsIx ModelNestedBornDen.
+From MetaRocq.SetModel Require Import NestedMvpBornNoInner ModelNestedFieldOkG.
+
+Set Default Goal Selector "!".
+
+From MetaRocq.SetModel Require Import ModelNestedBornHcorr NestedMvpBornChecks NestedMvpBornInstIx.
+
+Module ModelNestedBornBlock (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedBornHcorr.ModelNestedBornHcorr Z C.
+Import L.
+Import Tau.
+Import TauCopy.
+Import TauGenv.
+Import TauCorr.
+Import TauSource.
+Import BornTau.
+Import BornCorrR.
+Import BornHcorr.
+
+(** Run 140: the born block model with the copy realization [hreal] of
+    [born_newind_env_model_cons] discharged by the decidable per-key
+    certificate [BornDen.born_keys_okb] ([born_fam_realization_kb]); the
+    remaining hypotheses are the per-key facts of [BornDen] (oracle
+    soundness [hk_xok]/[hk_nok], declarations, instances, key arguments,
+    cap counts). *)
+Module BornBlock.
+Section BornBlock.
+Context {orc : NestedMvpInfer.mvp_orc} {ft : NestedMvpCompile.mvp_ftab} {hxf : NestedMvpIContainer.mvp_hxf}.
+Context {cf : checker_flags} (univs : ContextSet.t) (retro : Retroknowledge.t)
+  (rest : global_declarations) (kn : kername) (md : mutual_inductive_body) (g0 gt : genv) (caps : nat -> nat).
+Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
+Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
+Let tg := mvp_target_name rest kn.
+Context (mt : mutual_inductive_body)
+  (mt_params : mt.(ind_params) = nested_binders_context (mvp_params md))
+  (mt_npars : mt.(ind_npars) = #|md.(ind_params)|)
+  (mt_univ : mt.(ind_universes) = md.(ind_universes)).
+Context (ik keys : list mvp_key) (tbl : NestedMvpShare.mvp_ctab) (Tf : mvp_btab)
+  (eik : ik = mvp_inner_keys_ix rest kn tg md) (ekeys : keys = mvp_keys_k_ix rest kn tg md ik)
+  (born_mt_orig : forall j b, nth_error md.(ind_bodies) j = Some b ->
+     nth_error mt.(ind_bodies) j = Some (born_bv tg rest kn md ik keys tbl j b)).
+Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
+Let Σr := mk_global_env univs rest retro.
+Let Σc := mk_global_env univs ((kn, InductiveDecl md) :: rest) retro.
+Let gs := nested_tau_step_at g0 gt kn tg mt caps #|md.(ind_bodies)|.
+Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok gt)
+  (tgof : genv_target_of tg g0 gt)
+  (wfr : wf Σr) (modeled0 : realized_env_model Σr g0)
+  (fkn : fresh_global kn rest)
+  (sht : iblock_shape mt xpredT)
+  (mono : md.(ind_universes) = Monomorphic_ctx)
+  (nopi : tau_nopib tg mt xpredT = true)
+  (caps0 : forall i, i < #|md.(ind_bodies)| -> caps i = 0)
+  (src : mvp_source_okb md)
+  (src_asm : forall b c, In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption (List.rev c.(cstr_args)))
+  (fok : mvp_fields_okb_g (mvp_iocc_ix rest kn) kn tg md)
+  (bnd : mvp_bounded_okb kn md) (idx : mvp_indices_okb kn tg md)
+  (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
+  (hnp : md.(ind_npars) = #|md.(ind_params)|)
+  (cls : closedu_mindb md) (clt : closedu_mindb mt) (nop : no_projsb md)
+  (udecl : on_udecl univs md.(ind_universes))
+  (hnov : md.(ind_variance) = None)
+  (inoc : forallb (fun b => forallb (fun d => no_ind_occ kn d.(decl_type)) b.(ind_indices)) md.(ind_bodies)).
+(** The born side checks. *)
+Context (blk : tau_block_okb tg mt) (wd : bool)
+  (hold : mvp_born_oldkeyb_ix rest kn tg md Tf) (hcok : mvp_caps_ok_ix rest kn tg md ik)
+  (hccl : mvp_caps_closed_ix rest kn tg md ik) (hdeps : mvp_deps_gokb_ix rest kn tg md ik wd)
+  (hd1 : mvp_innerd1_ix rest kn tg md ik).
+Hypothesis hcu : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd -> closedu_instance 0 k.1.2.
+(** The key oracles and the per-key facts. *)
+Context (xokf : mvp_key -> list term -> term -> term -> term -> bool)
+  (nokf : mvp_key -> list term -> term -> term -> bool)
+  (rdf : mvp_key -> nat -> term -> term) (rdok : mvp_key -> list term -> nat -> term -> bool)
+  (dk : mvp_key) (rk : BornDen.born_K Tf -> nat).
+Hypothesis hnd : NoDup (mvp_bkeys Tf).
+Hypothesis hokb : BornDen.born_keys_okb tg mt rest md Tf xokf nokf rdf rdok dk rk = true.
+Hypothesis hrdok : forall k fd q tc, rdok k fd q tc = true -> BornDen.born_rdalt tg Tf xokf nokf rdf k fd q tc = true.
+Let g' := tau_target_genv_at gt tg mt caps.
+Hypothesis hk_xok : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall k D X γ x A,
+  (mvp_is_app X = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  xokf k D X x A = true -> interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
+Hypothesis hk_nok : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
+  forall k D γ t t',
+  (forall i B, nth_error D i = Some B -> mvp_wfc 0 B = true -> γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  (forall i, γ (#|D| + i) ≡ penv gt (subst_instance_valuation [] v) mt Bs i) ->
+  nokf k D t t' = true -> interp g' (subst_instance_valuation [] v) γ t ≡ interp g' (subst_instance_valuation [] v) γ t'.
+Hypothesis hk_decl : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  declared_minductive Σt k.1.1 cmd.
+Hypothesis hk_inst : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
+Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k)) = true.
+Hypothesis hk_args : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
+    tau_key_args Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue k.1.2 k.2 (List.rev cmd.(ind_params)).
+Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
+
+Theorem born_block_env_model_cons (clo : mvp_closedb (declared_name Σc) md) :
+  realized_env_model Σc gs.
+Proof.
+  have eu : ind_universes mt = Monomorphic_ctx by rewrite mt_univ mono.
+  have dt : declared_minductive Σt tg mt.
+  { rewrite /declared_minductive /lookup_env /=; now left. }
+  have utl : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)| by rewrite eu.
+  apply (born_newind_env_model_cons univs retro rest kn md g0 gt caps mt mt_params mt_npars mt_univ
+    ik keys tbl Tf eik ekeys born_mt_orig modeled hg0 hgt tgof wfr modeled0 fkn sht mono nopi caps0 src src_asm
+    fok bnd idx pnoc hpa hnp cls clt nop udecl hnov inoc blk wd hold hcok hccl hdeps hd1 hcu hk_free); [|exact clo].
+  intros φ v hv Bs hl fit.
+  have instt : consistent_instance_ext (Σt, φ) mt.(ind_universes) [] by rewrite eu.
+  have Bsl : #|Bs| = mt.(ind_npars) by rewrite mt_npars.
+  have hkb := BornDen.born_fam_realization_kb (Σ0 := Σr) (hup := hup) Σt wfr eq_refl gt hgt tg mt caps nopi sht blk modeled dt φ instt
+    v hv rest md Tf mt_npars hnd xokf nokf Bs Bsl fit (hk_xok φ v hv) (hk_nok φ v hv Bs hl fit) hk_decl hcu (hk_inst φ)
+    hk_free (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
+  intros k cmd b cs Is hin hc hb hcs hfit.
+  exact (born_hreal_of_kb gt tg mt caps v rest md Tf dk Bs hkb k cmd b cs Is hin hc hb hcs hfit).
+Qed.
+
+End BornBlock.
+
+(** The gate layout [mvp_bshare_bixk_n3_ix] supplies the original-body view
+    [born_mt_orig] of [born_block_env_model_cons] (with [ik]/[keys]/[tbl] the
+    share fields, [eik]/[ekeys] by conversion, and [mt_params]/[mt_npars]/
+    [mt_univ] by [bix_mt_params]/[bix_mt_npars]/[bix_mt_univ]). *)
+Section BornBix.
+Context {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContainer.mvp_hxf}
+  {ft : NestedMvpCompile.mvp_ftab} {ft2 : mvp_ftab2}.
+Context (sb : bool) (rest : global_declarations) (kn : kername) (md : mutual_inductive_body).
+Let tg := mvp_target_name rest kn.
+Let B := mvp_bshare_bixk_n3_ix sb rest kn tg md.
+
+Lemma born_bix_eik : B.(bsh_sh).(msh_ik) = mvp_inner_keys_ix rest kn tg md.
+Proof. reflexivity. Qed.
+
+Lemma born_bix_ekeys : B.(bsh_sh).(msh_keys) = mvp_keys_k_ix rest kn tg md B.(bsh_sh).(msh_ik).
+Proof. reflexivity. Qed.
+
+Lemma born_bix_mt_orig j b : nth_error md.(ind_bodies) j = Some b ->
+  nth_error B.(bsh_mt).(ind_bodies) j =
+    Some (born_bv tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b).
+Proof.
+  intros hb. rewrite /B (bix_mt_orig sb rest kn tg md j b hb) /born_bv.
+  by rewrite (bix_origs_length sb rest kn tg md).
+Qed.
+End BornBix.
+End BornBlock.
+End ModelNestedBornBlock.

@@ -29,10 +29,10 @@ From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedInd
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
-From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornSelf.
 
 Module ModelNestedBornDen (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornCorrR.ModelNestedBornCorrR Z C.
+Include ModelNestedBornSelf.ModelNestedBornSelf Z C.
 Import L.
 Import Tau.
 Import TauCopy.
@@ -318,7 +318,7 @@ Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : boo
     decidable one); [hk_rd] is assumed only there. *)
 Context (rdok : mvp_key -> list term -> nat -> term -> bool).
 
-Definition born_bky (k : mvp_key) (fd : list term) (q : nat) (tc : term) : option (mvp_key * nat * list term) :=
+Definition born_bky0 (k : mvp_key) (fd : list term) (q : nat) (tc : term) : option (mvp_key * nat * list term) :=
   let kc := mvp_bcaps Tf k in
   if rdok k fd q tc then
   match rdf k q tc with
@@ -341,13 +341,37 @@ Definition born_bky (k : mvp_key) (fd : list term) (q : nat) (tc : term) : optio
   end
   else None.
 
+(** Run 140 (T3, keys 39/40 of typing's top): the self branch of the key
+    oracle, [BornSelf.born_sselfb] (ModelNestedBornSelf.v), after [rdf]. *)
+Definition born_bself (k : mvp_key) (fd : list term) (q : nat) (tc : term) : option (mvp_key * nat * list term) :=
+  if rdok k fd q tc then
+  match rdf k q tc with
+  | tInd ind u args =>
+    match BornSelf.born_sselfb tg mt Tf xokf k fd q ind u args with
+    | Some (b, itx) => Some (k, b, itx)
+    | None => None
+    end
+  | _ => None
+  end
+  else None.
+
+(** The key oracle: the table reading [born_bky0], else the self branch. *)
+Definition born_bky (k : mvp_key) (fd : list term) (q : nat) (tc : term) : option (mvp_key * nat * list term) :=
+  match born_bky0 k fd q tc with
+  | Some r => Some r
+  | None => born_bself k fd q tc
+  end.
+
 Lemma born_bky_rdok k fd q tc r : born_bky k fd q tc = Some r -> rdok k fd q tc = true.
-Proof. rewrite /born_bky. by destruct (rdok k fd q tc). Qed.
+Proof.
+  intros h. destruct (rdok k fd q tc) eqn:e; [reflexivity|].
+  move: h. rewrite /born_bky /born_bky0 /born_bself e. discriminate.
+Qed.
 
 (** Run 138 (L6, [hk_den]): the key read off a container-fixed field
     denotes the original block of that key at the expected target
     indices, the capture values fitting its capture types. *)
-Lemma born_bky_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc k' b' itx
+Lemma born_bky0_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc k' b' itx
   (cu : closedu_instance 0 k.1.2)
   (ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|)
   (key_length : #|k.2| = cmdk.(ind_npars))
@@ -357,7 +381,7 @@ Lemma born_bky_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc k' b' itx
      interp g' w (tau_cap_env gt mt v [] #|mvp_bcaps Tf k| Bs cs_k) (nth i (List.rev k.2) (tRel 0)))
   (rel : tau_ienv_rel gt mt cmdk v k.1.2 [] #|mvp_bcaps Tf k| Ks Bs cs_k q R Ec Et)
   (free : tau_free tg (q + cmdk.(ind_npars)) tc = true)
-  (hb : born_bky k fd q tc = Some (k', b', itx))
+  (hb : born_bky0 k fd q tc = Some (k', b', itx))
   (hrd : interp g' w (tau_mix q Ec Et) (tau_spec k.1.2 k.2 q tc) ≡ interp g' w (tau_mix q Ec Et) (rdf k q tc))
   (hfd : tau_fd_inv gt tg mt caps v [] fd Ec)
   (hnoR : forallb (tau_noR R) itx = true) :
@@ -371,7 +395,7 @@ Lemma born_bky_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc k' b' itx
 Proof.
   pose proof (tau_ifixed_corr gt hgt tg mt caps sht cmdk xpredT v k.1.2 [] cu ut_length #|mvp_bcaps Tf k| k.2
     (map nb_type (mvp_bcaps Tf k)) Ks Bs cs_k key_length (length_map _ _) cs_length Bsl Ks_key q R Ec Et tc rel free) as hfx.
-  move: hb. rewrite /born_bky.
+  move: hb. rewrite /born_bky0.
   set (kc := mvp_bcaps Tf k) in *.
   destruct (rdok k fd q tc); [|discriminate].
   destruct (rdf k q tc) eqn:hsp; try discriminate.
@@ -431,6 +455,44 @@ Proof.
     exact (sym (tau_free_interp gt tg mt caps [] v _ a E ha)).
   - refine (trans hfx (trans hrd _)). exact heq.
 Qed.
+
+
+(** The key oracle is sound (table reading or self branch). *)
+Lemma born_bky_den k cmdk Ks cs_k (fd : list term) q R Ec Et tc k' b' itx
+  (cu : closedu_instance 0 k.1.2)
+  (ut_length : #|@nil Level.t| = #|abstract_instance mt.(ind_universes)|)
+  (key_length : #|k.2| = cmdk.(ind_npars))
+  (cs_length : #|cs_k| = #|mvp_bcaps Tf k|)
+  (cs_fit : forall p B, nth_error (map nb_type (mvp_bcaps Tf k)) p = Some B -> nth p cs_k ∅ ∈ interp gt w junk B)
+  (Ks_key : forall i, i < cmdk.(ind_npars) -> penv gt (subst_instance_valuation k.1.2 v) cmdk Ks i ≡
+     interp g' w (tau_cap_env gt mt v [] #|mvp_bcaps Tf k| Bs cs_k) (nth i (List.rev k.2) (tRel 0)))
+  (rel : tau_ienv_rel gt mt cmdk v k.1.2 [] #|mvp_bcaps Tf k| Ks Bs cs_k q R Ec Et)
+  (free : tau_free tg (q + cmdk.(ind_npars)) tc = true)
+  (hb : born_bky k fd q tc = Some (k', b', itx))
+  (hrd : interp g' w (tau_mix q Ec Et) (tau_spec k.1.2 k.2 q tc) ≡ interp g' w (tau_mix q Ec Et) (rdf k q tc))
+  (fl : #|fd| = q)
+  (hfd : tau_fd_inv gt tg mt caps v [] fd Ec)
+  (hnoR : forallb (tau_noR R) itx = true) :
+  exS (list ZFSet) (fun cs' => exS (list ZFSet) (fun Is' =>
+   ((#|cs'| ≡ #|mvp_bcaps Tf k'|) ∧
+    (forall p B, nth_error (map nb_type (mvp_bcaps Tf k')) p = Some B -> nth p cs' ∅ ∈ interp gt w junk B)) ∧
+   (map (interp gt w Et) itx ≡ cs' ++ Is' ∧
+    interp gt (subst_instance_valuation k.1.2 v) Ec tc ≡
+    iblock_original gt k'.1.1 b' k'.1.2 v
+      (map (interp g' w (tau_cap_env gt mt v [] #|mvp_bcaps Tf k'| Bs cs')) k'.2) Is'))).
+Proof.
+  move: hb. rewrite /born_bky. destruct (born_bky0 k fd q tc) as [r|] eqn:h0.
+  - intros [= ->]. exact (born_bky0_den k cmdk Ks cs_k fd q R Ec Et tc k' b' itx cu ut_length key_length cs_length
+      cs_fit Ks_key rel free h0 hrd hfd hnoR).
+  - rewrite /born_bself. destruct (rdok k fd q tc); [|discriminate].
+    destruct (rdf k q tc) eqn:hsp; try discriminate.
+    match type of hsp with _ = tInd ?i ?x ?y => rename i into ind; rename x into u; rename y into args end.
+    destruct (BornSelf.born_sselfb tg mt Tf xokf k fd q ind u args) as [[b0 itx0]|] eqn:hs; [|discriminate].
+    intros [= <- <- <-]. try rewrite hsp in hrd.
+    exact (BornSelf.born_sself_den gt hgt tg mt caps sht v Tf xokf Bs Bsl hk_xok k cmdk Ks cs_k fd q R Ec Et tc ind u args
+      b0 itx0 cu ut_length key_length cs_length cs_fit Ks_key rel free hs hrd fl hfd hnoR).
+Qed.
+
 
 (** The born key family as an abstract key layer [K] of [RankedLink]:
     keys of [Tf] cut out by a boolean, the key oracle [born_bky_k]
@@ -539,7 +601,7 @@ Proof.
     (hk_pasm k) (hk_count k) (hk_key_length k).
   rewrite /born_kcapTs length_map in rel hl hK.
   destruct (born_bky_den (born_key_of k) (cmd k) _ cs fd q R Ec Et tc (born_key_of k') b' itx (closed_uc k) ut_length
-    (hk_key_length k) hl hf hK rel free hb' hrd fi hnoR) as [cs' [Is' [[l' f'] [eI eX]]]].
+    (hk_key_length k) hl hf hK rel free hb' hrd fl fi hnoR) as [cs' [Is' [[l' f'] [eI eX]]]].
   exists cs'. exists Is'. split; [split|split].
   - rewrite /born_kcapTs length_map. exact l'.
   - exact f'.

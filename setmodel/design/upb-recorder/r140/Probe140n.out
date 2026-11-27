@@ -1,0 +1,8 @@
+     = Some
+         (false,
+          [(5, false, false); (8, true, false); (6, false, false);
+           (9, false, false)])
+     : option (bool × list ((nat × bool) × bool))
+Finished transaction in 421.122 secs (420.425u,0.68s) (successful)
+Chars 131804 - 131886 [Time~Eval~vm_compute~in~let~r~...] 421.122 secs (420.425u,0.68s)
+Chars 131887 - 131893 [End~P.] 0.004 secs (0.004u,0.s)

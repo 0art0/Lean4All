@@ -416,6 +416,13 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
 
+### 3.17 Update after run 140 (2026-11-27)
+
+Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornHcorr`, `ModelNestedBornBlock`), copy realization discharged by `born_keys_okb`; pass transfer `born_pass_model`; key-oracle self branch (`ModelNestedBornSelf`). kbx_tau still open: L6c composition gap (np_env_model_cons wants sctors facts of `mvp_np_md md'`, the born block comes from `norm(zeta(np_md md'))`), Env/Born/Np module chains to merge, keys 5/8 and 6/9 of `born_key_okb` on convSpec0.
+
+
+Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
+
 ### 3.16 Update after run 139 (2026-11-27)
 
 np_checkb2 holds under cert419 + 4 true pairs (vm), no new rule. `born_fam_realization_kb`: hk_rd and the per-key syntactic hypotheses replaced by the decidable `born_keys_okb` (10/14 convSpec0 keys at the hk_rd-free oracle). Self links (D138-1) sound: `blink_r` self disjunct under `born_gselfb`, backward copy via `rm_rec`. Open: keys 5/8 (ft2 indexed-hole nok oracle), keys 6/9 (inner normalisation, joint rank induction), born hcorr / `hsct`, L6b, L6c. See HANDOFF run 139.

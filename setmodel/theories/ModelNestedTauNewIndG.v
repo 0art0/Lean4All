@@ -28,6 +28,7 @@ From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedInd
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedEnvCons.
 From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr ModelNestedTauSource.
 From MetaRocq.SetModel Require Import NestedMvpArgsMt ModelNestedTauNewInd ModelNestedTauSourceG.
+From MetaRocq.SetModel Require Import ModelNestedFieldOkG.
 
 (** * Run 71: Section [NewInd] generic in the compiled block [mt].
     A copy of Section [NewInd] of [ModelNestedTauNewInd.v] over the block
@@ -94,7 +95,8 @@ Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok 
   (caps0 : forall i, i < #|md.(ind_bodies)| -> caps i = 0)
   (src : mvp_source_okb md)
   (src_asm : forall b c, In b md.(ind_bodies) -> In c b.(ind_ctors) -> forallb is_assumption (List.rev c.(cstr_args)))
-  (fok : mvp_fields_okb rest kn tg md)
+  (io : term -> bool) (io_hd : forall t, io t -> mvp_ihead_notkn kn t)
+  (fok : mvp_fields_okb_g io kn tg md)
   (bnd : mvp_bounded_okb kn md) (idx : mvp_indices_okb kn tg md)
   (pnoc : mvp_params_noocb kn tg md) (hpa : forallb is_assumption md.(ind_params))
   (hnp : md.(ind_npars) = #|md.(ind_params)|)
@@ -775,7 +777,8 @@ Proof.
     assert (hih : rec_ih gs kn [] v (subst_instance_valuation [] v) P c
       (tenv gs (subst_instance_valuation [] v) (ctel c) (penv gs (subst_instance_valuation [] v) md As) values')).
     { intros q dd Δd ind' u' args' s' hq hbd hdec hm.
-      destruct (rec_arg_facts rest kn md fok bnd bi c dd Δd ind' u' args' s' hbin hcin (nth_error_In _ _ hq) hdec hm)
+      destruct (mvp_field_okb_g_rec io kn tg md _ Δd ind' u' args' _ s' io_hd
+                  (mvp_fields_okb_g_at io kn tg md bi c dd fok hbin hcin (nth_error_In _ _ hq)) hdec hm)
         as [hlt _].
       have hq' : nth_error (List.rev (List.rev c.(cstr_args))) q = Some dd by rw rev_involutive.
       destruct (tau_rec_ih_gen v As P _ (fun _ _ _ _ h => sndS h) (List.rev c.(cstr_args)) _ _ _ 0 _ _ values values'
@@ -874,17 +877,9 @@ Proof.
   destruct (decl_new univs retro rest kn md fkn _ _ _ hd hm) as [-> hb]. cbn in hm, hb. subst m. rename idecl into b, cdecl into c.
   intros hk hq _ hdec hm'. cbn in hm'.
   have hbi := nth_error_In _ _ hb. have hci := nth_error_In _ _ hk.
-  assert (h : mvp_field_okb rest kn tg md dd.(decl_type)).
-  { move: fok => /forallb_forall /(_ b hbi) /forallb_forall /(_ c hci) /forallb_forall
-      /(_ dd (nth_error_In _ _ hq)). exact. }
-  move: h => /andP [_ /orP [/orP [hn|hn]|hn]].
-  - destruct (decl_type dd) eqn:et; cbn in hn; try discriminate.
-    cbn in hdec. injection hdec as _ e1 _ _ _. rw -e1 in hm'.
-    move: hn => /andP [hn _]. by rw hm' eqb_refl in hn.
-  - have h := decompose_prods_noocc kn _ _ _ _ _ hn hdec. cbn in h.
-    move: h => /andP [h _]. by rw hm' eqb_refl in h.
-  - destruct (decompose_prods_rec_shape _ _ _ _ _ _ _ _ hn hdec) as [ind0 [args0 [e _]]].
-    injection e as _ e2 _. rw e2. reflexivity.
+  destruct (mvp_field_okb_g_rec io kn tg md _ Δd ind' u' args' _ s' io_hd
+              (mvp_fields_okb_g_at io kn tg md b c dd fok hbi hci (nth_error_In _ _ hq)) hdec hm') as [_ [_ ->]].
+  reflexivity.
 Qed.
 
 (** A nested block carries no variance ([mvp_block_okb]), so the statement
@@ -979,7 +974,8 @@ Proof.
   have nopi : tau_nopib tg mt xpredT = true by destruct (andb_prop _ _ blk).
   pose proof (kxr := fun φ v valid => tau_compile_kx_real univs retro rest kn tg md g0 hg0 gt hgt caps tgof modeled wfr modeled0 ftg sht mono
        copy keys_consistent keys_levels φ v valid blk certs caps_copies).
-  apply (tau_env_model_cons univs retro rest kn md g0 gt caps mt hpars (TauSource.tau_target_npars rest kn tg md) eq_refl body' ctor').
+  apply (tau_env_model_cons univs retro rest kn md g0 gt caps mt hpars (TauSource.tau_target_npars rest kn tg md) eq_refl body' ctor')
+    with (io := mvp_iocc rest kn) (io_hd := mvp_iocc_ihead rest kn).
   all: try assumption.
   - exact (mvp_compile_original_body rest kn tg md).
   - exact (body'_ctors rest kn md).
