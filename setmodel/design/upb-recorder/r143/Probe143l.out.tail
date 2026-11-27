@@ -1,0 +1,58 @@
+                                          "MetaRocq.Common.Universes.2081",
+                                                0)
+                                         |};
+                                       Universe.t_ne :=
+                                         Universes.Universe.NES.singleton_obligation_1
+                                           (Level.level
+                                              "MetaRocq.Common.Universes.2081",
+                                            0)
+                                     |}
+                               |}
+                               {|
+                                 Universe.t_set :=
+                                   {|
+                                     LevelExprSet.this := [(Level.lzero, 0)];
+                                     LevelExprSet.is_ok :=
+                                       LevelExprSet.Raw.add_ok (s:=[])
+                                         (Level.lzero, 0)
+                                         LevelExprSet.Raw.empty_ok
+                                   |};
+                                 Universe.t_ne :=
+                                   Universes.Universe.NES.map_obligation_1
+                                     (fun x : Level.t × nat =>
+                                      (let (H, _) := x in H,
+                                       let (_, H) := x in H))
+                                     {|
+                                       Universe.t_set :=
+                                         {|
+                                           LevelExprSet.this :=
+                                             [(Level.lzero, 0)];
+                                           LevelExprSet.is_ok :=
+                                             LevelExprSet.Raw.singleton_ok
+                                               (Level.lzero, 0)
+                                         |};
+                                       Universe.t_ne :=
+                                         Universes.Universe.NES.singleton_obligation_1
+                                           (Level.lzero, 0)
+                                     |}
+                               |}
+                         |}]
+                        [tConst
+                           (MPdot
+                              (MPfile ["Universes"; "Common"; "MetaRocq"])
+                              "Sort",
+                            "t")
+                           [];
+                         tInd
+                           {|
+                             inductive_mind :=
+                               (MPfile ["PCUICAst"; "PCUIC"; "MetaRocq"],
+                                "term");
+                             inductive_ind := 0
+                           |} [] []])))])]]])])
+     : option
+         (((kername × nat) × nat)
+          × list
+              ((((nat × kername) × nat) × list nat)
+               × list (list (list (nat × list (list bool × term × term))))))
+Probe143l.v rc=0 440.216451425

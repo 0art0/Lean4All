@@ -423,6 +423,15 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.20 Update after run 143 (2026-11-27)
+
+- The TauSource args chain is generic over mt (TArgsMt, mt-twin checks). `born_kargsb`/`born_hk_args` (ModelNestedBornArgs.v) turn hk_args into a decidable check. `born_caps_fn` discharges hk_caps by construction. `born_rdalt` accepts β at any tInd head (ModelNestedNokBeta.v), which fixes key 5.
+- On convSpec0 [vm]: kfacts true, keys_okb false (keys 6/8/9), kargs false (4/14 keys).
+- Blockers:
+  - a β-argument annotation mismatch (universe instance + tUp), which needs a semantic instance-insensitivity lemma for inductives;
+  - semantic soundness of the sopenz/dargs_n15 argument arms.
+- kbx_tau is built: `born_kkbx_cert_wf` (ModelNestedBornCert.v) yields a full `mvp_kkbx_cert` from the gate boolean, the decidable `born_cert_xb` (its 17 structural conjuncts are true on convSpec0 [vm]) and wf facts. born_cert_xb is false on convSpec0 only through keys_okb and kargs. See NESTED_MODEL_HANDOFF run 143.
+
 ### 3.19 Update after run 142 (2026-11-27)
 
 - The np Include chain is merged into one file (ModelNestedTauNp.v), which recovers the run 141 load-time regression.

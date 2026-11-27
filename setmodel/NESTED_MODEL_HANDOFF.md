@@ -1,3 +1,38 @@
+**RESUME HERE (run 143, 2026-11-27).** Born route: hk_args and hk_caps reduced to decidable checks, rdalt extended with β at any head, key 5 fixed. Cert field `kbx_tau` not plugged (the combined boolean is false on convSpec0). PA identical, `make -q real-all` = 0. Probes are in `design/upb-recorder/r143/`, with tails over `header_convSpec0.v`.
+
+1. **TauSource args chain generalised in place over mt [V]** (e4d51d4f7). The 45 args-chain lemmas (tau_hole_inv..tau_key_args_of_capb) moved to `Section TArgsMt` inside TContainerMt as `*_mt`.
+   - They are stated over the mt-twin checks `mvp_arg(s)_capb_mt` and inverted with the `NestedMvpArgsMt` `_mt_inv` lemmas.
+   - Block premises: `tau_target_npars_mt`, `tau_mt_params`, `tau_mt_inst`, `tau_mt_body` (an arbitrary body map `tau_mt_bf`) and `tau_mt_sort`.
+   - The old compile names are thin instances (`tau_thin_c`). `mvp_args_capb_mt_eq` is definitional, so no restatement is needed.
+2. **β at any head [V]** (594dcd9af, new `ModelNestedNokBeta.v`). Probe143e showed the key 5/8 failures are not hole forms: ts is a β-redex whose lambda body is a *source/container* tInd, and `mvp_beta_leaf` only accepts target heads.
+   - `born_rdalt` gets a last lazy disjunct `mvp_betahd (xokf k) D ts tt`: the stripped head is any tInd, `mvp_beta_okb (mvp_wfu 0)`, and `Some tt == mvp_beta ind.mind ts`.
+   - Soundness `mvp_betahd_sound` goes via GR.interp_mvp_beta_leaf, which already holds for any target. It is used in `born_hk_rd_alt` with the wfu domain from `tau_dom_mem`.
+   - The R142 applied-hole nok rule was not needed. A nok-side β (wfc guard) was tried and dropped: D entries are wfu but not wfc (Probe143g/h/i).
+3. **hk_caps by construction [V]** (e15fb972d, new `ModelNestedBornCaps.v`). `born_caps_fn rest md gs T` = gs on originals, `mvp_caps_in` over the born keys on copies. `born_kcapsb_fn`: `born_kcapsb ... (born_caps_fn ...) T = true` for every T. So T3 needs no probe.
+4. **hk_args from a decidable check [V]** (7a9fa4eb3, new `ModelNestedBornArgs.v`).
+   - `born_kargsb L T` = for every born key with a container: assumption params && (`mvp_args_capb_mt None` || `mvp_args_capb_mt (Some L)`) at the born mt.
+   - `born_hk_args` (needs hL : L ⊆ global_levels univs and a model of Σr) gives hk_args via `tau_key_args_of_capb_mt` and the born layout (bix_mt_npars/params/univ, born_bix_mt_orig).
+   - `born_kbx_tau_args` = born_kbx_tau_orc with caps := born_caps_fn (hkc discharged) and hk_args := born_hk_args.
+5. **vm on convSpec0.**
+   - born_key_okb (typed nk, new rdalt): key 5 now true; false on 6, 8, 9 (Probe143j).
+   - mvp_args_capb_mt: true on 4/14 keys with Some L, 0/14 with None (Probe143d/f). The gate passes all 14 only through the sopenz/n11/n12/n14 arms and dargs_n15 (Probe143f level map).
+   - Combined `born_kfactsb && born_keys_okb && born_kargsb` = (true, false, false) → false (Probe143n, 463 s).
+6. **Blockers (decisions).**
+   - (a) Probe143o: per-arg bits [np sB; np sB'; A==A'; wfu A; doms; xok x A; xok x A'; wfu A']. Keys 6 and 8 give [T;T;F;T;T;F;F;T] on both args of q=4: even xok against the lambda domain A' fails. Key 9 gives all T, so its q=4 β check passes and its failure is only the bixn None / view branch.
+     Keys 6/8 fail at the source-fixed / target-rec field q=4. The β argument check compares the tApp annotation A = `def@{All_Forall.222}(tUp _ term@{..})` with the lambda domain A' = `def@{644/2081}(term)`; they differ by the universe instance and a tUp (Probe143k/l), and xok also fails.
+     - Semantically this needs `g_ind ind u v l ≡ g_ind ind u' v l` for level-insensitive inductives. The model has no inductive-cumulativity lemma (only abstract_ind_stable).
+     - Next step: a semantic level-insensitivity lemma for inductives without sorts in their ctor/index types, then β-arg comparison up to instance + tUp.
+     - Keys 6/9 also have table-match issues: params differ in de Bruijn (R3 vs R2), unreduced entries; key 9 field 4 takes bixn None (Probe143m).
+   - (b) hk_args beyond args_capb_mt needs *semantic* soundness of the sopenz arms. They type the name-swapped argument in the source decls (kn ↦ md), whereas tau_open_arg needs typing in Σt over mt.params. A transfer from source typing to target typing with hole semantics is required (deep). Not attempted.
+   - (c) Hence kbx_tau is not plugged into `mvp_kkbx_cert`: the boolean would be false on convSpec0 and the structural context still has to come from gate booleans.
+7. **Timings.** TauSource 17.69/17.78 → 18.28/18.12 s (+2.6%). BornDen 10.71/10.90 → 11.10/10.96 s (+1.6%). ModelNestedEnvTests 103.31 → 102.78 s. New: NokBeta 4.8 s, BornArgs 6.4 s. BornOrc and KbxTau unchanged (the BornOrc edit was reverted).
+8. **T6: typing keys 39/40 [vm]** (Probe143t, 9849 s, typed nk, new rdalt). born_key_okb is false for both. Each has one copy (to 54 / 55); ctor 0 is fine.
+   - ctor 1: fields 0-3 are fixed→fixed and accepted. Field 4 is source-fixed→target-rec with okf false and **lok false**. Field 5 is fixed→rec with okf false but lok true.
+   - So the only failing field is the q=4 fixed→rec field, the same shape as convSpec0 keys 6/8/9 (presumably the same β-argument annotation mismatch, blocker 6a; not confirmed per argument).
+9. **T5 cert wiring [V]** (7e7c8b39f, 11426c41f, new `ModelNestedBornCert.v`). `born_cert_tau` builds the `kbx_tau` field from `born_kbx_tau_args`; `born_kkbx_cert` / `born_kkbx_cert_wf` build a full `mvp_kkbx_cert` (any ft). Inputs: (i) the gate `mvp_kkbx_born_okb = true` (projections `born_cert_gate`, `born_cert_stepchk`, `born_cert_xokb`: oldkeyb, caps_ok/closed, deps_gokb, tau_block_okb, closedu mt, bounded, indices, params_noocb); (ii) the new decidable `born_cert_xb rest kn md' X md1 ue L rdf dk rk` (20 conjuncts: pre==np_md X, np_okb X, closedu/no_projs/mono/variance of X, nopib, fields_okb_g, gnoc, bodies sort/ctor/indices checks, innerd1, mvp_closedb X, nocase md', md' nonempty/mono/variance, closedu md1, born_kfactsb, born_keys_okb, born_kargsb); (iii) wf facts: `born_kkbx_cert_wf` takes `wf ((kn,md')::rest)` plus sht, hue/hL, hw0, clA, cl1', hX (pre(md')=Some X), hz. [vm, Probe143q, 431 s]: the 17 structural conjuncts of born_cert_xb are all true on convSpec0; born_kfactsb true; born_keys_okb and born_kargsb false (Probe143n), so born_cert_xb is false only through items 6a-6b.
+10. **Remaining hypotheses of born_kbx_tau_orc** (as reached through born_kkbx_cert_wf): only `born_keys_okb` (keys 6/8/9: instance-mismatched β args, key 6 table normalisation, key 9 view branch) and `born_kargsb` (10/14 keys need the sopenz/n11/n12/n14/dargs_n15 arms), plus the non-decidable wf/shape facts sht, hw0, clA, cl1' (standard wf consequences, not yet derived), hX/hz.
+11. **Next.** (a) instance-insensitivity lemma + β-arg comparison up to instance and tUp (keys 6/8, typing 39/40); (b) key 6 table normalisation and the key 9 view branch; (c) sopenz semantic soundness for hk_args (born_kargsb over n15); (d) derive sht/hw0/clA/cl1' from wf + gate; (e) replace the kbx_tau consumer side to take born_cert_xb.
+
 **RESUME HERE (run 142, 2026-11-27).** Oracle soundness for the born mt; np chain merged. Not wired into the cert yet. PA identical, `make -q real-all` = 0. Gate dependency edited (TauSource): ModelNestedEnvTests re-timed 103.7-104.3 s (ref ~102). Probes and timings in `design/upb-recorder/r142/`.
 
 1. **T0 timing recovery [V].** The 20 np chain files (SourceNp..NpCompileB) are merged into one `ModelNestedTauNp.v` (module ModelNestedTauNp, part comments mark the old files). Each chain level's .vo had stored a full copy of the chain (4-5 MB, about 1.8 s of loading downstream). Result: born/KK files -9..-27%, which more than recovers run 141's +17-48%. Table in `r142/timings.txt`.

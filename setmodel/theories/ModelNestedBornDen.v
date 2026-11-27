@@ -29,10 +29,10 @@ From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedInd
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
-From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornSelf.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornSelf ModelNestedNokBeta.
 
 Module ModelNestedBornDen (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornSelf.ModelNestedBornSelf Z C.
+Include ModelNestedNokBeta.ModelNestedNokBeta Z C.
 Import L.
 Import Tau.
 Import TauCopy.
@@ -311,7 +311,8 @@ Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : boo
   let ts := tau_spec k.1.2 k.2 q tc in
   let tt := rdf k q tc in
   (tt == ts) || (mvp_beta_okb (mvp_wfu 0) (xokf k D ts) D ts && (Some tt == mvp_beta tg ts)) ||
-  nokf k D ts tt || (tt == NestedMvpIContainer.mvp_strip_up ts).
+  nokf k D ts tt || (tt == NestedMvpIContainer.mvp_strip_up ts) ||
+  mvp_betahd (xokf k) D ts tt.
 
 (** Run 139: the key oracle reads the field only where [rdok] holds
     ([fun _ _ _ _ => true] is the run 138 oracle, [born_rdalt] the
@@ -638,6 +639,18 @@ Lemma born_hk_rd_alt : forall (k : born_K) cs, born_fam_adm gt v [] born_K born_
   interp g' w (tau_mix q Ec Et) (rdf (born_key_of k) q tc).
 Proof.
   intros k cs ad fd q R Ec Et tc rel fl fi h.
+  move: h. rw /born_rdalt.
+  destruct (mvp_betahd _ _ _ _) eqn:hb; rewrite ?orbT ?orbF => h.
+  1:{ (* run 143: the β-step at a container head ([mvp_betahd]) *)
+    have hfr := hk_free _ _ (born_key_of_in k) (hk_cont k).
+    have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
+    rewrite /born_kcapTs length_map in rel hl.
+    have mem := tau_dom_mem gt tg mt caps sht (cmd k) xpredT v (born_key_of k).1.2 []
+      ut_length #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2
+      (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl hfr
+      (born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad) fd q R Ec Et rel fl fi.
+    refine (mvp_betahd_sound _ _ _ junk _ _ _ _ _ mem hb).
+    intros x A hx. refine (hk_xok (born_key_of k) _ _ _ x A (fun _ => mem) hx). }
   have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
   have hf := born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad.
   have hfr := hk_free _ _ (born_key_of_in k) (hk_cont k).
