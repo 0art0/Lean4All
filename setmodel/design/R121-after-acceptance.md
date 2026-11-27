@@ -416,6 +416,10 @@ Details in the run 132 block of `NESTED_MODEL_HANDOFF.md`, `design/R132-G2.md` a
 | F4 / A′ A5, L7 born arm (A6) | unchanged | - | A5 400–800, A6 800–1500 |
 
 
+### 3.16 Update after run 139 (2026-11-27)
+
+np_checkb2 holds under cert419 + 4 true pairs (vm), no new rule. `born_fam_realization_kb`: hk_rd and the per-key syntactic hypotheses replaced by the decidable `born_keys_okb` (10/14 convSpec0 keys at the hk_rd-free oracle). Self links (D138-1) sound: `blink_r` self disjunct under `born_gselfb`, backward copy via `rm_rec`. Open: keys 5/8 (ft2 indexed-hole nok oracle), keys 6/9 (inner normalisation, joint rank induction), born hcorr / `hsct`, L6b, L6c. See HANDOFF run 139.
+
 ### 3.15 Update after run 138 (2026-11-27)
 
 L6: hk_den discharged (ModelNestedBornDen, modulo hk_rd), born_lok reads key off the container field (fd-aware oracle), TContainerG/NewIndG generalised in place over field/constructor views (deviation from D123-4 (b): view layer instead of key layer). Per-key born certificate vm-true for 12/14 convSpec0 keys (6: inner norm, 9: view branch). np_checkb2: 2 upb queries certified FALSE (List.970 <= BasicAst.644), D138-2. Typing: All2i self-links block the ranked born route, D138-1. Next: born NewInd instance (bv/cw facts, born hcorr), keys 6/9, hk_rd via typing, L6b, L6c.

@@ -1,0 +1,21 @@
+Fri Nov 27 06:02:46 UTC 2026
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+     = Some (65, 80, 8, true, 197, [], [(Some 39, 54); (Some 40, 55)])
+     : option
+         ((((((nat × nat) × nat) × bool) × nat) × list (option nat × nat))
+          × list (option nat × nat))
+Finished transaction in 9782.994 secs (9776.421u,5.726s) (successful)
+exit=0
+Fri Nov 27 08:45:58 UTC 2026

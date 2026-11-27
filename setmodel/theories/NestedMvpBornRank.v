@@ -82,18 +82,22 @@ Definition mvp_brk (R : list (mvp_key * nat)) (k : mvp_key) : nat :=
 
 Definition mvp_brank_step (R : list (mvp_key * nat)) : list (mvp_key * nat) :=
   map (fun k => (k, fold_left (fun a j =>
-      match mvp_bkey_at j with Some k' => Nat.max a (S (mvp_brk R k')) | None => a end) (mvp_blinks k) 0))
+      match mvp_bkey_at j with Some k' => if k' == k then a else Nat.max a (S (mvp_brk R k')) | None => a end)
+      (mvp_blinks k) 0))
     (mvp_bkeys T).
 
 Definition mvp_brank : list (mvp_key * nat) :=
   Nat.iter (S #|mvp_bkeys T|) mvp_brank_step (map (fun k => (k, 0)) (mvp_bkeys T)).
 
-(** The check: every born link of every key points to an original body or
-    to a copy of a key of smaller rank. *)
+(** The check: every born link of every key points to an original body,
+    to a copy of a key of smaller rank, or (run 139, D138-1) to a copy of
+    the key itself (its own recursion at other captures, e.g. the [All2i]
+    copies whose non-uniform index is a capture; it puts no constraint on
+    the rank). *)
 Definition mvp_brank_okb (R : list (mvp_key * nat)) : bool :=
   forallb (fun k => forallb (fun j => (j <? norig) ||
       match mvp_bkey_at j with
-      | Some k' => mvp_brk R k' <? mvp_brk R k
+      | Some k' => if k' == k then true else mvp_brk R k' <? mvp_brk R k
       | None => false
       end) (mvp_blinks k)) (mvp_bkeys T).
 
@@ -158,13 +162,14 @@ Qed.
 Theorem mvp_brank_okb_spec R : mvp_brank_okb R = true ->
   forall k j', In k (mvp_bkeys T) -> In j' (mvp_blinks k) ->
   j' < norig \/ exists k' cmd' b', In k' (mvp_bkeys T) /\ mvp_container Σ k' = Some cmd' /\
-    nth_error (mvp_bidx k' cmd') b' = Some j' /\ mvp_brk R k' < mvp_brk R k.
+    nth_error (mvp_bidx k' cmd') b' = Some j' /\ (k' = k \/ mvp_brk R k' < mvp_brk R k).
 Proof.
   move=> /forallb_forall h k j' hk hj. move: (h k hk) => /forallb_forall /(_ j' hj) /orP [/Nat.ltb_lt hl|hr].
   - now left.
   - right. destruct (mvp_bkey_at j') as [k'|] eqn:e; [|discriminate].
     have [hk' [cmd' [b' [hc hb]]]] := mvp_bkey_at_spec _ _ e.
-    exists k', cmd', b'. repeat split; try assumption. now apply Nat.ltb_lt.
+    exists k', cmd', b'. repeat split; try assumption.
+    move: hr. destruct (eqb_spec k' k) as [ek|_]; [by left|]. move/Nat.ltb_lt. by right.
 Qed.
 
 End BRank.

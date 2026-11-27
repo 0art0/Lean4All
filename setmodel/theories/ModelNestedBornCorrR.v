@@ -88,7 +88,7 @@ Hypothesis hk_lok : forall k cs, adm k cs ->
   classify_ifield (kc k) (selc k) (abstract_instance (cmd k).(ind_universes)) (cmd k).(ind_npars) q tc = ik_fixed ->
   classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt = ik_rec j it ->
   tau_free tg (q + (cmd k).(ind_npars)) tc = true -> lokf k fd q tc tt = true ->
-  blink_r gt tg mt xpredT v ut caps Bs K kc uc copies Kf adm rk (rk k) j
+  blink_r gt tg mt xpredT v ut caps Bs K kc cmd selc uc copies m Kf adm rk k (rk k) j
     (map (interp gt wt Et) it) (interp gt (subst_instance_valuation (uc k) v) Ec tc).
 
 Theorem born_blocks_corr_r_of_cert :
@@ -99,7 +99,7 @@ Proof.
     ut_length (copies k) (m k) (key k) (capTs k) (Kf k cs) Bs cs (hk_key_length k) (hk_capTs_length k)
     (hk_cs_length k cs ad) Bs_length (hk_free k) (hk_fit k cs ad) (hk_Kf k cs ad)
     (xokf k) (hk_xok k) (nokf k) (hk_nok k) _ _ (lokf k) (hk_lok k cs ad) blk (hk_cert k)).
-  intros j Is X e. right. split; [exact ttS|exact e].
+  intros j Is X e. right. left. split; [exact ttS|exact e].
 Qed.
 
 (** The realization (L6 item 10, [kx_real] shape): every copy of every key
@@ -221,7 +221,7 @@ Hypothesis hk_lok : forall k cs, adm k cs ->
   classify_ifield (kc k) (selc k) (abstract_instance (cmd k).(ind_universes)) (cmd k).(ind_npars) q tc = ik_fixed ->
   classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt = ik_rec j it ->
   tau_free tg (q + (cmd k).(ind_npars)) tc = true -> lokf k fd q tc tt = true ->
-  blink_r gt tg mt xpredT v ut caps Bs K kc uc copies Kf adm rk (rk k) j
+  blink_r gt tg mt xpredT v ut caps Bs K kc cmd selc uc copies m Kf adm rk k (rk k) j
     (map (interp gt wt Et) it) (interp gt (subst_instance_valuation (uc k) v) Ec tc).
 
 Lemma born_fam_Kf_fit k cs : adm k cs -> pars_fit gt (cmd k) (subst_instance_valuation (uc k) v) (Kf k cs).
@@ -284,12 +284,19 @@ Context (K : Set) (kc : K -> kername) (cmd : K -> mutual_inductive_body) (selc :
 (** [bky k fd q tc]: the key, body and target indices read off the container
     field [tc] at depth [q] of a copy of [k]. *)
 Context (bky : K -> list term -> nat -> term -> option (K * nat * list term)).
+(** Run 139 (D138-1): a key may also link to its own copies (at another
+    admissible capture), provided the decidable [born_gselfb] holds; such
+    links are the copy's own recursion, not a rank step.  [keqb] decides
+    key equality. *)
+Context (keqb : K -> K -> bool) (keqb_spec : forall a b, keqb a b = true -> a = b).
 
 Definition born_lok (k : K) (fd : list term) (q : nat) (tc tt : term) : bool :=
   match classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt with
   | ik_rec j it =>
     match bky k fd q tc with
-    | Some (k', b', itx) => if rk k' <? rk k then if nth_error (copies k') b' == Some j then it == itx else false else false
+    | Some (k', b', itx) =>
+      if (rk k' <? rk k) || (keqb k' k && born_gselfb tg mt xpredT K kc cmd selc copies m k)
+      then if nth_error (copies k') b' == Some j then it == itx else false else false
     | None => false
     end
   | _ => false
@@ -314,23 +321,32 @@ Lemma born_lok_sound k cs : adm k cs ->
   classify_ifield (kc k) (selc k) (abstract_instance (cmd k).(ind_universes)) (cmd k).(ind_npars) q tc = ik_fixed ->
   classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m k) tt = ik_rec j it ->
   tau_free tg (q + (cmd k).(ind_npars)) tc = true -> born_lok k fd q tc tt = true ->
-  blink_r gt tg mt xpredT v ut caps Bs K kc uc copies Kf adm rk (rk k) j
+  blink_r gt tg mt xpredT v ut caps Bs K kc cmd selc uc copies m Kf adm rk k (rk k) j
     (map (interp gt wt Et) it) (interp gt (subst_instance_valuation (uc k) v) Ec tc).
 Proof.
   intros ad fd q R Ec Et tc tt j it rel fl fi ok kc0 kt0 fr lk.
   move: lk. rewrite /born_lok kt0.
   destruct (bky k fd q tc) as [[[k' b'] itx]|] eqn:hb; [|discriminate].
-  destruct (Nat.ltb_spec (rk k') (rk k)) as [hr|]; [|discriminate].
+  destruct ((rk k' <? rk k) || (keqb k' k && born_gselfb tg mt xpredT K kc cmd selc copies m k)) eqn:hg;
+    [|discriminate].
   destruct (eqb_spec (nth_error (copies k') b') (Some j)) as [hb'|]; [|discriminate].
   destruct (eqb_spec it itx) as [<-|]; [intros _|discriminate].
   have hnoR : forallb (tau_noR R) it = true.
   { apply andb_prop in ok as [noR _]. destruct (classify_irec_spec _ _ _ _ _ _ _ _ kt0) as [ett _]. subst tt.
     apply forallb_forall. intros t hin. exact (tau_noR_ind R _ _ _ t noR (in_or_app _ _ _ (or_intror hin))). }
   destruct (hk_den k cs ad fd q R Ec Et tc k' b' it rel fl fi kc0 fr hb hnoR) as [cs' [Is' [a' [eI eX]]]].
-  left. exists k'. exists b'. exists cs'. exists Is'.
-  split; [|split; [|split; [exact a'|split; [exact eI|exact eX]]]].
-  - replace (S (rk k') - rk k) with 0 by lia. exact (eqS_refl _).
-  - rewrite /icopy_rel hb' Nat.eqb_refl. exact ttS.
+  destruct (rk k' <? rk k) eqn:hr; cbn [orb] in hg.
+  - apply Nat.ltb_lt in hr.
+    left. exists k'. exists b'. exists cs'. exists Is'.
+    split; [|split; [|split; [exact a'|split; [exact eI|exact eX]]]].
+    + replace (S (rk k') - rk k) with 0 by lia. exact (eqS_refl _).
+    + rewrite /icopy_rel hb' Nat.eqb_refl. exact ttS.
+  - apply andb_prop in hg as [hkq hgs].
+    have ek := keqb_spec _ _ hkq. subst k'.
+    right. right. rewrite hgs. split; [exact ttS|].
+    exists b'. exists cs'. exists Is'.
+    split; [|split; [exact a'|split; [exact eI|exact eX]]].
+    rewrite /icopy_rel hb' Nat.eqb_refl. exact ttS.
 Qed.
 End RankedLink.
 
