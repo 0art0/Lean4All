@@ -430,6 +430,14 @@ Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and t
 - [vm] born_kargs_arb is true on all 14 keys of convSpec0.
 - Open: threading into BornCert (born_cert_xbs selector), key 6 (relational fold, R145-key6.md), typing keys 39/40.
 
+### 3.23 Update after run 146 (2026-11-28)
+
+- The born_pk_ar arm is now wired into BornCert. `born_cert_xbs`/`born_wfb`/`born_kkbx_cert_b` take a selector `asel`. With `asel = true` the last conjunct becomes `tclosed (negb (c == tg)) 0 (ptel mt) && born_kargsb_ar`. The old names are the `asel = false` instances.
+- New files ModelNestedBornArgsArX.v (`born_kbx_tau_argsx_ar`, `born_hk_pm_ar`) and ModelNestedBornCertAr.v (`born_cert_ar_facts`: onI/hud/blk/pa/idx/cps0/wfΣt/onT derived from the gate).
+- The onI premise of the born_pk_ar_of_armb chain is weakened to the trivial positivity criterion (stronger theorems).
+- [vm] Probe146a: on convSpec0 all 24 non-key conjuncts of the asel=true gate are true; per key, born_key_okb is true except key 6.
+- Key 6: R146-key6.md. Every case of blink_r is a set equality, so the relational action needs a fourth relational case of blink_r and a relational forward predicate (XL), not just a boolean arm. A compiler-side alternative should be evaluated first.
+
 ### 3.21 Update after run 144 (2026-11-28)
 
 - Universe-instance invariance holds in the model for inductives with universe-closed constructors and assumption parameters (`ind_sem_instance`, `born_ind_mem`, ModelNestedBetaInst.v); β-argument annotations are compared up to instance with the sort parameters re-typed at the new instance (`born_icmp`, `born_xokc`). The level-inequality alternative is false in the real constraints.

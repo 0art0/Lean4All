@@ -66,7 +66,7 @@ Definition born_kargsb_ar (L : LevelSet.t) (T : mvp_btab) : bool :=
 Lemma born_hk_args_ar g0 (m0 : realized_env_model Σr g0)
   L (hL : LevelSet.Subset L (global_levels univs))
   (hud : on_udecl univs md.(ind_universes)) (fkn : fresh_global kn rest)
-  (onI : on_inductive (lift_typing typing) (Σr, md.(ind_universes)) kn md)
+  (onI : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, md.(ind_universes)) kn md)
   (hblk : NestedMvpTarget.mvp_block_okb md) (hpa : forallb is_assumption md.(ind_params))
   (hidx : NestedMvpCtorTyping.mvp_indexed_asmb orc hxf md)
   (hcps0 : md.(ind_bodies) = [] -> B.(bsh_cps) = [])

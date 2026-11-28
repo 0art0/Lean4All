@@ -90,14 +90,14 @@ Context {hup : NestedMvpInfer.mvp_up_sound univs.2}.
 
 (** The decidable certificate check: the pass equations by computation,
     then [born_cert_xbs] and the wf/shape/level facts, lazily. *)
-Definition born_wfb (csel : bool) (rest : global_declarations) (kn : kername) (md' : mutual_inductive_body)
+Definition born_wfb (csel asel : bool) (rest : global_declarations) (kn : kername) (md' : mutual_inductive_body)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key)
   (rk : nat -> nat) : bool :=
   match mvp_born_pre_env_upa rest kn md', mvp_zeta_block kn md' with
   | Some X, Some md1 =>
     let md := mvp_np_md X in
     let B := mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn md in
-    if born_cert_xbs sb ftf ft2f univs retro csel rest kn md' X md1 ue L rdf dk rk then
+    if born_cert_xbs sb ftf ft2f univs retro csel asel rest kn md' X md1 ue L rdf dk rk then
     if born_shapeb B.(bsh_mt) then if born_hw0b kn md then
     if born_closedb (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' then
     if born_closedb (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 then
@@ -109,25 +109,25 @@ Definition born_wfb (csel : bool) (rest : global_declarations) (kn : kername) (m
 
 (** The per-step certificate from the gate, [born_wfb] and [wf] of the
     step environment. *)
-Definition born_kkbx_cert_b {ft : mvp_ftab} (csel : bool) (rest : global_declarations) (kn : kername)
+Definition born_kkbx_cert_b {ft : mvp_ftab} (csel asel : bool) (rest : global_declarations) (kn : kername)
   (md' : mutual_inductive_body) (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term)
   (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
-  (hb : born_wfb csel rest kn md' ue L rdf dk rk = true)
+  (hb : born_wfb csel asel rest kn md' ue L rdf dk rk = true)
   (wk : wf (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) :
   mvp_kkbx_cert (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md'.
 Proof.
   move: hb. rewrite /born_wfb.
   destruct (mvp_born_pre_env_upa rest kn md') as [X|] eqn:hX; [|discriminate].
   destruct (mvp_zeta_block kn md') as [md1|] eqn:hz; [|discriminate]. cbv zeta.
-  destruct (born_cert_xbs _ _ _ _ _ csel rest kn md' X md1 ue L rdf dk rk) eqn:hxb; [|discriminate].
+  destruct (born_cert_xbs _ _ _ _ _ csel asel rest kn md' X md1 ue L rdf dk rk) eqn:hxb; [|discriminate].
   destruct (born_shapeb _) eqn:hsh; [|discriminate].
   destruct (born_hw0b kn _) eqn:hw; [|discriminate].
   destruct (born_closedb _ md') eqn:hcA; [|discriminate].
   destruct (born_closedb _ md1) eqn:hc1; [|discriminate].
   destruct (born_ueb ue _) eqn:hue; [|discriminate].
   destruct (LevelSet.subset L _) eqn:hL; [|discriminate]. intros hue2.
-  exact (born_kkbx_cert_wfs (hup := hup) sb wd ftf ft2f Lff univs retro (ft := ft) csel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb
+  exact (born_kkbx_cert_wfs (hup := hup) sb wd ftf ft2f Lff univs retro (ft := ft) csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb
     (proj1 (LevelSet.subset_spec _ _) hue2) wk (born_shapeb_spec _ xpredT hsh) (born_ueb_spec _ _ hue)
     (proj1 (LevelSet.subset_spec _ _) hL) (born_hw0b_spec _ _ hw) (born_closedb_spec _ _ hcA) (born_closedb_spec _ _ hc1)).
 Defined.

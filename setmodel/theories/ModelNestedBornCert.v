@@ -18,10 +18,10 @@ From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNes
 From MetaRocq.SetModel Require Import ModelNestedBornBlock.
 From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbx ModelNestedBornKbxNp ModelNestedBornKbxTau ModelNestedKKBornFoldIx NestedMvpNormGenUpA NestedMvpBornBeta2 NestedMvpBornInstIx NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
 From MetaRocq.SetModel Require Import ModelNestedEnvCons NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock ModelNestedEnv.
-From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps ModelNestedBornArgs ModelNestedBornArgsAr ModelNestedBetaInst.
+From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps ModelNestedBornArgs ModelNestedBornArgsAr ModelNestedBornCertAr ModelNestedBetaInst.
 Set Default Goal Selector "!".
 Module ModelNestedBornCert (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornArgsAr.ModelNestedBornArgsAr Z C.
+Include ModelNestedBornCertAr.ModelNestedBornCertAr Z C.
 Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauSource.
 Import FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
 Import FX.BX.BF.KE.KM.E.TauGenvNp FX.BX.BF.KE.KM.E.TauCorrNp FX.BX.BF.KE.KM.E.BornCorrR FX.BX.BF.KE.KM.E.BornBlock.
@@ -88,7 +88,7 @@ Qed.
 
 (** The decidable premises on the source pass [X] (and the zeta pass
     [md1]) of the step, with the born key checks. *)
-Definition born_cert_xbs (csel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+Definition born_cert_xbs (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key)
   (rk : nat -> nat) : bool :=
   let md := mvp_np_md X in
@@ -113,16 +113,20 @@ Definition born_cert_xbs (csel : bool) (rest : global_declarations) (kn : kernam
   (match md'.(ind_variance) with None => true | Some _ => false end) && closedu_mindb md1 &&
   born_kfactsb univs rest kn T &&
   BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt tg T xo no rdf) dk (fun k => rk (proj1_sig k)) &&
-  born_kargsb (orc := orc) sb ftf ft2f rest kn X L T.
+  (if asel then tclosed (fun c => negb (c == tg)) 0 (ptel mt) && born_kargsb_ar (orc := orc) sb ftf ft2f rest kn X L T
+   else born_kargsb (orc := orc) sb ftf ft2f rest kn X L T).
 
 
 (** The L6 field [kbx_tau] of [mvp_kkbx_cert], from the gate, the
     decidable check [born_cert_xb] and the wf facts of the step. *)
-Theorem born_cert_taus (csel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+Theorem born_cert_taus (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
-  (hxb : born_cert_xbs csel rest kn md' X md1 ue L rdf dk rk = true) :
+  (hxb : born_cert_xbs csel asel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : asel = true -> mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes)))) :
   let tg := mvp_target_name rest kn in
   let mt := (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) in
   wf (mk_global_env univs rest retro) ->
@@ -184,7 +188,15 @@ Proof.
     born_caps_fn rest (mvp_np_md X) #|mvp_np_gs X| (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T) j = #|mvp_np_gs X|.
   { intros j hj. apply born_caps_fn_original. by rewrite mvp_np_md_bodies_length. }
   rewrite -eik in hcok hccl hdeps hd1.
-  exact (born_kbx_tau_argsx sb ftf ft2f univs retro rest kn X wfr sht mono nopi #|mvp_np_gs X|
+  destruct asel.
+  - move/andP: hka => [hpcl hka].
+    have [hudm [onI [hblk [hpa [hidx [hcps0 [wfΣt hoi]]]]]]] := born_cert_ar_facts sb wd ftf ft2f Lff univs retro rest kn md' X hgate hpre wfr fkn hud hon (hue2 eq_refl).
+    exact (born_kbx_tau_argsx_ar sb ftf ft2f univs retro rest kn X wfr sht mono nopi #|mvp_np_gs X|
+    (fun _ => born_xos csel ue rest) (born_hk_xoks sb ftf ft2f univs retro rest kn X _ wfr csel ue hue) md'
+    hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
+    hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hudm onI hblk hpa hidx hcps0 wfΣt hoi hpcl hka
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m).
+  - exact (born_kbx_tau_argsx sb ftf ft2f univs retro rest kn X wfr sht mono nopi #|mvp_np_gs X|
     (fun _ => born_xos csel ue rest) (born_hk_xoks sb ftf ft2f univs retro rest kn X _ wfr csel ue hue) md'
     hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0 blk wd
     hold hcok hccl hdeps hd1 rdf dk (fun k => rk (proj1_sig k)) hkf hokb L hL hka md1 hu hrest hud hon hnc hz ne mono' hnov'
@@ -192,8 +204,8 @@ Proof.
 Qed.
 
 
-Lemma born_cert_pres csel rest kn md' X md1 ue L rdf dk rk :
-  born_cert_xbs csel rest kn md' X md1 ue L rdf dk rk = true -> mvp_kkbx_pre rest kn md' = Some (mvp_np_md X).
+Lemma born_cert_pres csel asel rest kn md' X md1 ue L rdf dk rk :
+  born_cert_xbs csel asel rest kn md' X md1 ue L rdf dk rk = true -> mvp_kkbx_pre rest kn md' = Some (mvp_np_md X).
 Proof.
   rewrite /born_cert_xbs. cbv zeta. move=> /andP [h _]. do 18 move: h => /andP [h _].
   move: h. destruct (mvp_kkbx_pre rest kn md') as [md2|]; [|discriminate]. intros e; apply eqb_eq in e. by rewrite e.
@@ -205,11 +217,14 @@ Lemma born_cert_block {ft : mvp_ftab} rest kn md' md2 : mvp_kkbx_pre rest kn md'
 Proof. intros h. rewrite /mvp_kkbx_block h. reflexivity. Qed.
 
 (** [born_cert_tau] at any table instance of the fold. *)
-Lemma born_cert_tau_fts {ft : mvp_ftab} (csel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+Lemma born_cert_tau_fts {ft : mvp_ftab} (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
-  (hxb : born_cert_xbs csel rest kn md' X md1 ue L rdf dk rk = true)
+  (hxb : born_cert_xbs csel asel rest kn md' X md1 ue L rdf dk rk = true)
+  (hue2 : asel = true -> mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
+      (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
+      (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
   (wfr : wf (mk_global_env univs rest retro)) (fkn : fresh_global kn rest)
   (sht : iblock_shape (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_mt) xpredT)
   (hue : mvp_ue_ok ue (global_levels univs)) (hL : LevelSet.Subset L (global_levels univs))
@@ -230,20 +245,20 @@ Lemma born_cert_tau_fts {ft : mvp_ftab} (csel : bool) (rest : global_declaration
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro) (block_step g tg mt) ->
   ∑ g', realized_env_model (mk_global_env univs ((kn, InductiveDecl md') :: (tg, InductiveDecl mt) :: rest) retro) g'.
 Proof.
-  have hpre := born_cert_pres csel rest kn md' X md1 ue L rdf dk rk hxb.
+  have hpre := born_cert_pres csel asel rest kn md' X md1 ue L rdf dk rk hxb.
   cbv zeta. rewrite (born_cert_block (ft := ft) rest kn md' _ hpre).
-  have h := born_cert_taus csel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb
+  have h := born_cert_taus csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
     wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1' g.
   move: h. cbv zeta. rewrite (born_cert_block (ft := mvp_ft_nil) rest kn md' _ hpre). exact id.
 Qed.
 
 (** The per-step certificate of a replaced step, its L6 field from
     [born_cert_tau]. *)
-Definition born_kkbx_certs {ft : mvp_ftab} (csel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+Definition born_kkbx_certs {ft : mvp_ftab} (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
-  (hxb : born_cert_xbs csel rest kn md' X md1 ue L rdf dk rk = true)
+  (hxb : born_cert_xbs csel asel rest kn md' X md1 ue L rdf dk rk = true)
   (hue2 : mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
       (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
@@ -263,19 +278,19 @@ Definition born_kkbx_certs {ft : mvp_ftab} (csel : bool) (rest : global_declarat
      ind_closed (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 b) :
   mvp_kkbx_cert (orc := orc) (ft := ft) (cf := cf) sb ftf ft2f Lff univs retro rest kn md' :=
   @Build_mvp_kkbx_cert orc ft hxf cf sb ftf ft2f Lff univs retro rest kn md' (mvp_np_md X)
-    (born_cert_pres csel rest kn md' X md1 ue L rdf dk rk hxb) hue2
-    (born_cert_tau_fts (ft := ft) csel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb
+    (born_cert_pres csel asel rest kn md' X md1 ue L rdf dk rk hxb) hue2
+    (born_cert_tau_fts (ft := ft) csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb (fun _ => hue2)
        wfr fkn sht hue hL udecl hw0 hu hrest hud hon clA cl1').
 
 
 (** The same certificate with the wf facts of the step read off the wf
     source environment (the zeta-pass and monomorphic facts give the
     universe declaration of [X]). *)
-Definition born_kkbx_cert_wfs {ft : mvp_ftab} (csel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+Definition born_kkbx_cert_wfs {ft : mvp_ftab} (csel asel : bool) (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (hX : mvp_born_pre_env_upa rest kn md' = Some X) (hz : mvp_zeta_block kn md' = Some md1)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key) (rk : nat -> nat)
   (hgate : mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro rest kn md' = true)
-  (hxb : born_cert_xbs csel rest kn md' X md1 ue L rdf dk rk = true)
+  (hxb : born_cert_xbs csel asel rest kn md' X md1 ue L rdf dk rk = true)
   (hue2 : mvp_ue_ok (Some (Lff rest kn md' (mvp_np_md X)
       (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T)))
       (global_ext_levels (mk_global_env univs rest retro, (mvp_np_md X).(ind_universes))))
@@ -301,7 +316,7 @@ Proof.
     { move: hxb. rewrite /born_cert_xbs. cbv zeta. move=> /andP [h _]. do 4 move: h => /andP [h _].
       move: h => /andP [_ h]. by case: (mvp_monomorphicb_spec md') h. }
     rewrite e1 -e2. exact hud. }
-  exact (born_kkbx_certs (ft := ft) csel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
+  exact (born_kkbx_certs (ft := ft) csel asel rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb hue2
     wfr fkn sht hue hL udecl hw0 hu hd hud hon clA cl1').
 Defined.
 
@@ -311,27 +326,27 @@ Defined.
     instances [c := false]. *)
 Definition born_cert_xb (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
   (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key)
-  (rk : nat -> nat) : bool := born_cert_xbs false rest kn md' X md1 ue L rdf dk rk.
+  (rk : nat -> nat) : bool := born_cert_xbs false false rest kn md' X md1 ue L rdf dk rk.
 
 Definition born_cert_tau rest kn md' X md1 hX hz ue L rdf dk rk hgate
   (hxb : born_cert_xb rest kn md' X md1 ue L rdf dk rk = true) :=
-  born_cert_taus false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
+  born_cert_taus false false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb (fun e => False_rect _ (diff_false_true e)).
 
 Definition born_cert_pre rest kn md' X md1 ue L rdf dk rk
   (hxb : born_cert_xb rest kn md' X md1 ue L rdf dk rk = true) :=
-  born_cert_pres false rest kn md' X md1 ue L rdf dk rk hxb.
+  born_cert_pres false false rest kn md' X md1 ue L rdf dk rk hxb.
 
 Definition born_cert_tau_ft {ft : mvp_ftab} rest kn md' X md1 hX hz ue L rdf dk rk hgate
   (hxb : born_cert_xb rest kn md' X md1 ue L rdf dk rk = true) :=
-  born_cert_tau_fts (ft := ft) false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
+  born_cert_tau_fts (ft := ft) false false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb (fun e => False_rect _ (diff_false_true e)).
 
 Definition born_kkbx_cert {ft : mvp_ftab} rest kn md' X md1 hX hz ue L rdf dk rk hgate
   (hxb : born_cert_xb rest kn md' X md1 ue L rdf dk rk = true) :=
-  born_kkbx_certs (ft := ft) false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
+  born_kkbx_certs (ft := ft) false false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
 
 Definition born_kkbx_cert_wf {ft : mvp_ftab} rest kn md' X md1 hX hz ue L rdf dk rk hgate
   (hxb : born_cert_xb rest kn md' X md1 ue L rdf dk rk = true) :=
-  born_kkbx_cert_wfs (ft := ft) false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
+  born_kkbx_cert_wfs (ft := ft) false false rest kn md' X md1 hX hz ue L rdf dk rk hgate hxb.
 
 End BornCert.
 End ModelNestedBornCert.
