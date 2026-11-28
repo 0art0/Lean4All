@@ -621,6 +621,16 @@ Definition is_rel (j : nat) (t : term) : bool := match t with tRel n => Nat.eqb 
 (** *** Weak-head evaluation
 
     Used only to discover binder relevances and projection metadata. *)
+
+(** A natural literal in weak-head position exposes one constructor to
+    iota: [Nat.rec] and [Nat.casesOn] on [n + 1] (the literal [1]) must
+    reach [Nat.succ], as Lean's kernel converts a literal major premise. *)
+Definition expose_nat (t : term) : term :=
+  match t with
+  | tNat i v => native_nat_constructor i v
+  | _ => t
+  end.
+
 Definition step_whnf (g : genv) (t : term) : M term :=
   match t with
   | tCast c _ _ => whnf g c
@@ -667,7 +677,7 @@ Definition step_whnf (g : genv) (t : term) : M term :=
       if relevance_eqb (binder_relevance (decl_name dom)) Irrelevant then mret (app f args) else
       mlet a := mlift (nth_i args k) in
       mlet a := whnf g a in
-      match fst (deapp a) with
+      match fst (deapp (expose_nat a)) with
       | tConstruct _ _ _ =>
         let fs := List.rev (mapi (fun i _ => tFix ds i) ds) in
         whnf g (app (subst0 fs (dbody d)) args)
@@ -684,7 +694,7 @@ Definition step_whnf (g : genv) (t : term) : M term :=
     end
   | tCase ci p c bs =>
     mlet c := whnf g c in
-    let '(h, args) := deapp c in
+    let '(h, args) := deapp (expose_nat c) in
     match h with
     | tConstruct i k _ =>
       if eq_inductive i (ci_ind ci) then
