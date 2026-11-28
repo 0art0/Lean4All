@@ -456,3 +456,28 @@ Example arithmetic_hole_budget_excludes_foreign_numerals :
   (TemplateNatArithmeticIslands.islands_fold_candidates scheduling_nat
     (Ast.tApp (scheduling_function "unrelated") [scheduling_island_int_value;scheduling_island_atom])) = false.
 Proof. vm_compute. reflexivity. Qed.
+
+(** Recovery is useful inside USize certificates, but must not be attempted for
+    every predecessor of an ordinary projected power such as S1.r5. *)
+Definition scheduling_origin_request context :=
+ split_compare context (Ast.tInd scheduling_nat []) Sort.type1
+  context (Ast.tInd scheduling_nat []) Sort.type1
+  scheduling_beta_numeral scheduling_large_literal.
+Definition scheduling_origin_machine_context :=
+ [Ast.Env.vass scheduling_island_binder
+   (Ast.tInd (mkInd (MPfile [], "[""USize""]@0"%bs) 0) [])].
+Example origin_recovery_defers_closed_ordinary_naturals :
+ origin_request_selected (scheduling_origin_request []) = false.
+Proof. reflexivity. Qed.
+Example origin_recovery_defers_non_machine_contexts :
+ origin_request_selected (scheduling_origin_request
+  [Ast.Env.vass scheduling_island_binder (Ast.tInd scheduling_nat [])]) = false.
+Proof. reflexivity. Qed.
+Example origin_recovery_retains_machine_word_certificates :
+ origin_request_selected (scheduling_origin_request scheduling_origin_machine_context) = true.
+Proof. vm_compute. reflexivity. Qed.
+Example machine_hint_does_not_supply_recovery_evidence :
+ origin_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) [] template_exact_universes
+  (fun _ => false) (fun _ _ => false)
+  (scheduling_origin_request scheduling_origin_machine_context) ↦ None.
+Proof. vm_compute. split; [repeat eexists;exact I|intros _;reflexivity]. Qed.

@@ -63,10 +63,19 @@ Definition origin_side (validate : Ast.Env.context -> partial (option unit)) gua
       origin_reference_numeral declarations universes valid_sort valid_instance guard ind raw value
        (origin_candidates declarations ind value)
     else p_ret None)) end.
+(** Exact source recovery is a fallback for machine-word certificates.  Do not
+    retry it on every predecessor while comparing ordinary large naturals.  The
+    context hint only schedules the independently checked proposal below. *)
+Definition origin_machine_context (context : Ast.Env.context) : bool :=
+ existsb (fun declaration => match fst (AstUtils.decompose_app declaration.(TemplateBasicAst.decl_type)) with
+ | Ast.tInd ind [] => String.eqb (snd ind.(inductive_mind)) "[""USize""]@0"%bs
+ | _ => false end) context.
 Definition origin_request_selected q : bool :=
- match q with split_compare _ (Ast.tInd ind []) s _ _ r lhs rhs =>
+ match q with split_compare context (Ast.tInd ind []) s _ _ r lhs rhs =>
  if Sort.is_sprop s || Sort.is_sprop r then false else
+ if origin_machine_context context then
  match origin_eligible ind lhs rhs, origin_eligible ind rhs lhs with None,None => false | _,_ => true end
+ else false
  | _ => false end.
 Definition origin_proposal (validate : Ast.Env.context -> partial (option unit)) guard declarations universes valid_sort valid_instance q : partial (option (template_split_response q)) :=
  match q with
