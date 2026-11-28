@@ -1509,20 +1509,34 @@ Fixpoint nested_occurs (k : kername) (t : term) : bool :=
   end.
 
 (** Bekic-style closure: a helper is placed inside the calling fixpoint.
-    Every recursive call removes one available group member; [fuel] is the
-    finite group size, not reduction fuel. Only genuine self references
-    introduce a fixpoint, so record helpers remain projection functions. *)
-Fixpoint close_nested_rec (fuel : nat) (available : list (kername * def term))
+    Every recursive call removes one available group member, except the
+    members of [inline]; [fuel] bounds the depth by the group size, it is not
+    reduction fuel. Only genuine self references introduce a fixpoint, so
+    record helpers remain projection functions.
+
+    The members of [inline] recurse on a major the kernel forbids as a
+    fixpoint argument (an eta record such as [Array], or a non-recursive
+    inductive such as [StrictOrLazy]). They stay available below themselves,
+    so a cycle through one of them is closed at a recursive member of the
+    cycle instead: closing [Array] from [StrictOrLazy] in [MsgEmbed] reaches
+    [List], then [TaggedText], then [Array] again, which is inlined once more
+    rather than tied as a fixpoint on [Array]. Every cycle of a nested group
+    passes through a recursive container, so each path removes a member after
+    at most [List.length inline] inlined ones. *)
+Definition nested_closure_fuel (n : nat) : nat := S n * S n.
+
+Fixpoint close_nested_rec (fuel : nat) (inline : list kername) (available : list (kername * def term))
     (kd : kername * def term) : ires term :=
   match fuel with
   | 0 => IReject "nested recursor closure exhausted its group"
   | S fuel =>
     let '(k, d) := kd in
-    let rest := filter (fun kd => negb (Kername.eqb k (fst kd))) available in
+    let rest := if existsb (Kername.eqb k) inline then available
+      else filter (fun kd => negb (Kername.eqb k (fst kd))) available in
     ilet body := fold_left (fun acc child =>
       ilet body := acc in
       if nested_occurs (fst child) body then
-        ilet helper := close_nested_rec fuel rest child in
+        ilet helper := close_nested_rec fuel inline rest child in
         IOk (nested_replace (fst child) helper 0 body)
       else IOk body) rest (IOk (dbody d)) in
     if nested_occurs k body then IOk (tFix [{| dname := dname d; dtype := dtype d;
@@ -1585,6 +1599,25 @@ Definition nested_rec_is_record (g : genv) (d : def term) : M bool :=
   | _ => mdecline "nested recursor major premise is not inductive"
   end.
 
+(** A helper whose major the kernel does not accept as a fixpoint argument:
+    an eta record, or an inductive that is not [Finite]. *)
+Definition nested_rec_inline (g : genv) (d : def term) : M bool :=
+  let '(ds, _) := products (dtype d) in
+  mlet major := mlift (nth_i ds (rarg d)) in
+  mlet major_type := whnf g (decl_type major) in
+  let '(head, _) := deapp major_type in
+  match head with
+  | tInd ii _ => mlet (mb, ib) := mlift (idecl g ii) in
+    mret (recursor_eta_record ib ||
+          match Env.ind_finite mb with Finite => false | _ => true end)
+  | _ => mdecline "nested recursor major premise is not inductive"
+  end.
+
+Definition nested_inline_keys (g : genv) (group : list (kername * def term)) : M (list kername) :=
+  mlet tagged := mmap (fun kd =>
+    mlet b := nested_rec_inline g (snd kd) in mret (b, fst kd)) group in
+  mret (map snd (filter fst tagged)).
+
 Definition order_nested_helpers (g : genv) (group : list (kername * def term))
     : M (list (kername * def term)) :=
   mlet tagged := mmap (fun kd =>
@@ -1616,11 +1649,12 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
   mlet auxiliaries := order_nested_helpers (st_globals st)
     (filter (fun kd => negb (Kername.eqb (fst kd) main)) group) in
   let group := (filter (fun kd => Kername.eqb (fst kd) main) group ++ auxiliaries)%list in
+  mlet inline := nested_inline_keys (st_globals st) auxiliaries in
   mlet (_, st) := smap (fun st kd =>
     let '(k, d) := kd in
     let available := if Kername.eqb k main then group
       else pending_nested_helpers (st_globals st) auxiliaries in
-    mlet body := mlift (close_nested_rec (S (List.length rs)) available kd) in
+    mlet body := mlift (close_nested_rec (nested_closure_fuel (List.length rs)) inline available kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
