@@ -122,9 +122,16 @@ Hypothesis hk_inst : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest 
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k)) = true.
+(** Run 145: extra per-key argument predicate [Pk] (see [BornPk]). *)
+Context (Pk : universes_decl -> mvp_key -> Instance.t -> term -> context_decl -> Prop).
+Hypothesis hk_pnb : forall φ k, BornPk.born_pk_nb (Pk φ k).
+Hypothesis hk_pm : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
+  forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) (Pk φ k).
 Hypothesis hk_args : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue k.1.2 k.2 (List.rev cmd.(ind_params)).
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue (Pk φ k) k.1.2 k.2 (List.rev cmd.(ind_params)).
 Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
 
@@ -150,7 +157,7 @@ Proof.
   have Bsl : #|Bs| = mt.(ind_npars) by rewrite mt_npars.
   have hkb := BornDen.born_fam_realization_kb (Σ0 := Σr) (hup := hup) Σt wfr eq_refl gt hgt tg mt caps nopi sht blk modeled dt φ instt
     v hv rest md Tf mt_npars hnd xokf nokf Bs Bsl fit (hk_xok φ v hv) (hk_nok φ v hv Bs hl fit) hk_decl hcu (hk_inst φ)
-    hk_free (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
+    hk_free (Pk φ) (hk_pnb φ) (hk_pm φ v hv Bs hl fit) (hk_args φ) hk_caps rdf rdok dk rk utl hokb hrdok.
   intros k cmd b cs Is hin hc hb hcs hfit.
   exact (born_hreal_of_kb gt tg mt caps v rest md Tf dk Bs hkb k cmd b cs Is hin hc hb hcs hfit).
 Qed.

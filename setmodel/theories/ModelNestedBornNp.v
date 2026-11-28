@@ -117,9 +117,16 @@ Hypothesis hk_inst : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest 
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k)) = true.
+(** Run 145: extra per-key argument predicate [Pk] (see [BornPk]). *)
+Context (Pk : universes_decl -> mvp_key -> Instance.t -> term -> context_decl -> Prop).
+Hypothesis hk_pnb : forall φ k, BornPk.born_pk_nb (Pk φ k).
+Hypothesis hk_pm : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
+  forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) (Pk φ k).
 Hypothesis hk_args : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue k.1.2 k.2 (List.rev cmd.(ind_params)).
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue (Pk φ k) k.1.2 k.2 (List.rev cmd.(ind_params)).
 Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
 
@@ -269,7 +276,7 @@ Lemma bn_hA0 : mt.(ind_npars) = #|(mvp_np_md X).(ind_params)|.
 Proof. exact mt_npars. Qed.
 
 Definition bn_hreal := @born_block_hreal _ _ univs retro rest kn md gt caps hup mt mt_npars mt_univ Tf modeled hgt wfr sht bn_mono nopi blk hcu
-  xokf nokf rdf rdok dk rk hnd hokb hrdok hk_xok hk_nok hk_decl hk_inst hk_free hk_args hk_caps.
+  xokf nokf rdf rdok dk rk hnd hokb hrdok hk_xok hk_nok hk_decl hk_inst hk_free Pk hk_pnb hk_pm hk_args hk_caps.
 
 Lemma bn_hu : forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall j b', nth_error (mvp_np_md X).(ind_bodies) j = Some b' ->

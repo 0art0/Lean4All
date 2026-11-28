@@ -17,10 +17,10 @@ From MetaRocq.SetModel Require Import ModelNestedTau ModelNestedTauCopy ModelNes
 From MetaRocq.SetModel Require Import ModelNestedBornBlock.
 From MetaRocq.SetModel Require Import ModelNestedBornNp ModelNestedBornKbx ModelNestedBornKbxNp ModelNestedBornKbxTau ModelNestedKKBornFoldIx NestedMvpNormGenUpA NestedMvpBornBeta2 NestedMvpBornInstIx NestedMvpBornChecks NestedMvpBornIxK NestedMvpNormGen.
 From MetaRocq.SetModel Require Import ModelNestedEnvCons NestedMvpNorm NestedMvpNormPass ModelNestedNormBlock NestedMvpNormPassOn NestedMvpZeta NestedMvpZetaTyping ModelNestedZetaBlock ModelNestedEnv.
-From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps.
+From MetaRocq.SetModel Require Import ModelNestedBornOrc ModelNestedBornCaps ModelNestedBornPkAr.
 Set Default Goal Selector "!".
 Module ModelNestedBornArgs (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornCaps.ModelNestedBornCaps Z C.
+Include ModelNestedBornPkAr.ModelNestedBornPkAr Z C.
 Import FX FX.BX FX.BX.BF FX.BX.BF.KE FX.BX.BF.KE.KM FX.BX.BF.KE.KM.E FX.BX.BF.KE.KM.E.L FX.BX.BF.KE.KM.E.TauSource.
 Import FX.BX.BF.KE.KM.E.TauGenv FX.BX.BF.KE.KM.E.TauCorr FX.BX.BF.KE.KM.E.BornTau FX.BX.BF.KE.KM.E.BornHcorr FX.BX.BF.KE.KM.E.BornNp.
 Import FX.BX.BF.KE.KM.E.TauGenvNp FX.BX.BF.KE.KM.E.TauCorrNp FX.BX.BF.KE.KM.E.BornCorrR FX.BX.BF.KE.KM.E.BornBlock.
@@ -107,7 +107,10 @@ Definition born_kbx_tau_argsx gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc 
   @born_kbx_tau_orcx orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup
     wfr sht mono nopi xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
-    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb (born_hk_args g0 m0 L hL hka)
+    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb
+    (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _)
+    (@born_hk_args_none orc hxf cf sb ftf ft2f univs retro rest kn X (born_hk_args g0 m0 L hL hka))
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
 (** The old statement: [born_kbx_tau_argsx] at the gate oracle. *)

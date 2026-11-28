@@ -117,9 +117,17 @@ Hypothesis hk_inst : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest 
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k)) = true.
+(** Run 145: extra per-key argument predicate [Pk] (see [BornPk]). *)
+Context (Pk : universes_decl -> mvp_key -> Instance.t -> term -> context_decl -> Prop).
+Hypothesis hk_pnb : forall φ k, BornPk.born_pk_nb (Pk φ k).
+Hypothesis hk_pm : forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
+  let gt := block_step g0 tg mt in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
+  forall k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
+  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) (Pk φ k).
 Hypothesis hk_args : forall φ k cmd, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue k.1.2 k.2 (List.rev cmd.(ind_params)).
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue (Pk φ k) k.1.2 k.2 (List.rev cmd.(ind_params)).
 Hypothesis hk_caps : forall k cmd b j, In k (mvp_bkeys Tf) -> mvp_container rest k = Some cmd ->
   nth_error (BornDen.mvp_bcopy_idx rest md Tf k cmd) b = Some j -> caps j = #|mvp_bcaps Tf k|.
 
@@ -173,7 +181,7 @@ Proof.
     (born_bix_mt_orig (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn md)
     btof hbtof modeled wfr modeled0 fkn sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 hcu xokf nokf rdf rdok dk rk hnd hokb
-    hrdok (hk_xok g0 modeled0 modeled) (hk_nok g0 modeled0 modeled) hk_decl hk_inst hk_free hk_args hk_caps
+    hrdok (hk_xok g0 modeled0 modeled) (hk_nok g0 modeled0 modeled) hk_decl hk_inst hk_free Pk hk_pnb (hk_pm g0 modeled0 modeled) hk_args hk_caps
     md' md1 _ hu hrest hud hon hnc hz bkt_hn ne mono' hnov' cl1 clA cl1' clo).
 Qed.
 

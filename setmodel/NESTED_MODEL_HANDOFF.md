@@ -1,3 +1,22 @@
+**RESUME HERE (run 145, 2026-11-28).** Born route T1 (kargs): the born chain now carries an extra per-key argument arm, and an arities-typed arm with a decidable check is built and true on all 14 keys of convSpec0 [vm]. The arm is not yet threaded into BornCert. Key 6: design note only. Typing keys 39/40: not re-analysed (the probe was stopped).
+
+1. **Pk layer [V]** (ModelNestedBornPk.v, d25471e16). In CorrR, Den, Block, Np, KbxNp, KbxTau and Orc, `hk_args` now has the form `BornPk.born_kargs .. (Pk k)`, i.e. `tau_key_argsg (tau_arg_g \/ Pk k)`. Two new hypotheses come with it: `hk_pnb` (Pk args have no body) and `hk_pm` (Pk args are members, `born_pk_ok`). CorrR uses `tau_key_pars_fit_anyg`. The old names are instances with `Pk := born_pk_none` (`born_hk_args_none`, `born_pk_none_ok`).
+2. **Arities-typed arm [V]** (ModelNestedBornPkAr.v, 26b36ede4).
+   - `born_pk_ar := decl_body = None /\ born_aopen_arg .. Monomorphic_ctx`.
+   - Membership: `born_pk_ar_ok` (via born_aopen_cap_mem).
+   - Decidable key check `born_kargs_arb ue D kn tg md mt caps k cmd`: capture telescope, then `born_dgo` with the arm `born_armb` (mvp_dtype_cvb, then mvp_arg_capb_n14, then the side checks `born_sideb`) and safety via `mvp_dsafe_cvb`.
+   - Soundness `born_kargs_of_arb`. It instantiates D15's `copy_dtype_cv_ok`/`copy_arg_tgt_n14_g` at the born mt through `mvp_bix_mt_old` (equal arities, `born_mt0_r_of_arities`).
+   - Module chain is now Caps, Kargs, Ar, PkAr, Args, ArgsAr, Cert, Wf (db3c8ced8, 26b36ede4).
+3. **Widened key check [V]** (ModelNestedBornArgsAr.v, c09cff476). `born_kargsb_ar L T := born_kargsb .. || forallb (born_kargs_arb (Some L) ..)`. `born_hk_args_ar` gives key facts in `born_pk_ar` form. Its remaining premises: g0/m0, hL, `hud`, `fkn`, `onI` (on_inductive of `mvp_np_md X` in Σr), `hblk`, `hpa`, `hidx`, `hcps0`, `wfΣt` (wf of the arities env of `mvp_bix_mt_old`).
+4. **[vm] Probe145a**: `born_kargs_arb (Some L)` is true on all 14 keys of convSpec0 (450 s). With this, `born_kargsb_ar L T` is true on convSpec0.
+5. **Key 6**: see design/R145-key6.md. Normalising the key is unsound, because a copy is the tau_rel image and not a conversion. What is needed is a relational container action (relator `born_crel` plus a `born_lokn` arm, size L). Not started.
+
+Next steps:
+- (a) In BornArgs/BornCert, add a variant of `born_kbx_tau_argsx` that passes `Pk := born_pk_ar`, `hk_pnb := born_pk_ar_nb`, `hk_pm := born_pk_ar_ok` and `born_hk_args_ar`. Selector style: `born_cert_xbs` takes a bool that picks born_kargsb vs born_kargsb_ar.
+- (b) Discharge the extra premises from the cert context. onI/hud/fkn: as in ModelNestedKKBornFoldIx mvp_kkbx_born_core (np_on_inductive_b from `wk`). wfΣt: mvp_born_final_target_arities_wf. hoi/hsup/pclosed/hnp for born_pk_ar_ok: from nested_target_step_born_final_ix.
+- (c) Key 6 relator.
+- (d) Rerun Probe145t (copy of Probe144t; 2.7 h) for typing keys 39/40.
+
 **RESUME HERE (run 144, 2026-11-28).** Born route: universe-instance invariance in the model (T1) built and used; keys 8 and 9 of convSpec0 fixed [vm], key 6 open (needs folding of inner container instances, a relational action); wf/shape premises of the born certificate decidable (T3); kargs (T4) design note plus semantic layers up to the per-argument membership of arities-typed target-mentioning arguments. PA identical, `make -q real-all` = 0. Probes in `design/upb-recorder/r144/` (tails over `r143/header_convSpec0.v`).
 
 1. **T1, instance invariance [V]** (ModelNestedBetaInst.v, 32d563618, fae2994ee). It is true in this model: `ind_sem` depends on the instance only through parameter types (`ind_sem_instance`, for closedu ctors, params without bodies) and pars_fit; `born_ind_mem` transfers `x ∈ g_ind I u` to `g_ind I u'` via rm_sub/rm_ind. The sort-parameter bound is checked by typing the λ-domain argument at the new instance (`born_ptysb`, using the xok oracle): the level-inequality route is FALSE in the real constraints (222/223 ≤ 644, ≤ 0⊔2081 not entailed, certified `cres = [false;..]`, c_r144.v). Oracle `born_xokc` (= xokw, else doms membership up to `born_icmp`), selector `born_xos c` threaded through BornOrc/BornArgs/BornCert (`born_cert_xbs csel`, `born_kkbx_certs`; old names = `false` instances). GR beta section generalised over the per-argument check (`beta_argsg`), `mvp_betahdc` in `born_rdalt`.

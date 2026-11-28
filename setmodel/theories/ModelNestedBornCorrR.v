@@ -26,10 +26,10 @@ From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICLiftSubst.
 From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelNestedNewInd
-  ModelNestedTau ModelNestedTauCopy NestedMvpInfer NestedMvpXOracle NestedMvpTarget ModelNestedBornRealBwd.
+  ModelNestedTau ModelNestedTauCopy NestedMvpInfer NestedMvpXOracle NestedMvpTarget ModelNestedBornRealBwd ModelNestedBornPk.
 
 Module ModelNestedBornCorrR (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedBornRealBwd.ModelNestedBornRealBwd Z C.
+Include ModelNestedBornPk.ModelNestedBornPk Z C.
 Import L.
 Import Tau.
 Import TauCopy.
@@ -201,8 +201,14 @@ Hypothesis hk_pasm : forall k, assumption_context (cmd k).(ind_params).
 Hypothesis hk_count : forall k, #|(cmd k).(ind_params)| = (cmd k).(ind_npars).
 Hypothesis hk_key_length : forall k, #|key k| = (cmd k).(ind_npars).
 Hypothesis hk_free : forall k, forallb (tau_free tg 0) (capTs k) = true.
+(** Run 145: the key arguments may also use an extra per-key argument
+    predicate [Pk] (bodyless, with the membership [born_pk_ok]); the run 144
+    statement is [Pk := fun _ => born_pk_none]. *)
+Context (Pk : K -> Instance.t -> term -> context_decl -> Prop).
+Hypothesis hk_pnb : forall k, BornPk.born_pk_nb (Pk k).
+Hypothesis hk_pm : forall k, BornPk.born_pk_ok gt tg mt caps v ut Bs (m k) (capTs k) (Pk k).
 Hypothesis hk_args : forall k, exists ue, NestedMvpInfer.mvp_ue_ok ue (global_ext_levels (Σ, φ)) /\
-  tau_key_args Σ tg mt φ (m k) (capTs k) ue (uc k) (key k) (List.rev (cmd k).(ind_params)).
+  BornPk.born_kargs Σ tg mt φ (m k) (capTs k) ue (Pk k) (uc k) (key k) (List.rev (cmd k).(ind_params)).
 Hypothesis hk_xok : forall k D X γ x A,
   (mvp_is_app X = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true -> γ i ∈ interp g' wt junk B) ->
   xokf k D X x A = true -> interp g' wt γ x ∈ interp g' wt γ A.
@@ -227,9 +233,15 @@ Hypothesis hk_lok : forall k cs, adm k cs ->
 Lemma born_fam_Kf_fit k cs : adm k cs -> pars_fit gt (cmd k) (subst_instance_valuation (uc k) v) (Kf k cs).
 Proof.
   intros ad. destruct (hk_args k) as (ue & hue & ha).
-  exact (tau_key_pars_fit_any Σ wellformed heq0 gt hgt tg mt caps nopi sht modeled declared_t φ ut instt v valid
-    (m k) (capTs k) Bs cs eq_refl (born_fam_adm_length gt v ut K capTs _ _ ad) Bs_length Bs_fit (hk_free k)
-    (born_fam_adm_fit gt v ut K capTs _ _ ad) ue hue (uc k) (closed_uc k) (cmd k) (key k) (hk_count k) ha).
+  have hl := born_fam_adm_length gt v ut K capTs _ _ ad.
+  have hf := born_fam_adm_fit gt v ut K capTs _ _ ad.
+  refine (tau_key_pars_fit_anyg Σ gt tg mt caps sht modeled φ ut instt v (m k) (capTs k) Bs cs eq_refl hl Bs_length
+    _ (uc k) (closed_uc k) _ _ (cmd k) (key k) (hk_count k) ha).
+  - intros a p [h|h]; [exact (proj1 h)|exact (hk_pnb k _ _ _ h)].
+  - intros a p γ [h|h].
+    + exact (tau_arg_mem Σ wellformed heq0 gt hgt tg mt caps nopi sht modeled declared_t φ ut instt v valid
+        (m k) (capTs k) Bs cs eq_refl hl Bs_length Bs_fit (hk_free k) hf ue hue (uc k) (closed_uc k) a p γ h).
+    + exact (hk_pm k cs hl hf (uc k) a p γ h).
 Qed.
 
 Theorem born_fam_realization k cs b j Is : adm k cs -> nth_error (copies k) b = Some j ->

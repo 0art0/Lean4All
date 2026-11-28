@@ -252,7 +252,7 @@ Proof. rewrite /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
     structural context of [born_kbx_tau]. *)
 Definition born_kbx_tau_orcx xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
-  (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb hk_args
+  (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb Pk hk_pnb hk_pm hk_args
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
   let hkf' := hkf in
   @born_kbx_tau orc hxf cf sb ftf ft2f univs retro rest kn md' X caps hup hX hpre hok wfr fkn
@@ -264,9 +264,24 @@ Definition born_kbx_tau_orcx xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
     hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl B.(bsh_T))
     (born_hk_inst B.(bsh_T) (born_kfactsb_inst _ hkf'))
-    (born_hk_free B.(bsh_T) (born_kfactsb_free _ hkf')) hk_args (born_hk_caps B.(bsh_T) hkc)
+    (born_hk_free B.(bsh_T) (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps B.(bsh_T) hkc)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
+
+(** Run 145: the run 144 [hk_args] (TauSource arms only) as the
+    [Pk := born_pk_none] instance of the generalised one. *)
+Lemma born_hk_args_none (hk_args : forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+  exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
+    tau_key_args Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue k.1.2 k.2
+      (List.rev cmd.(ind_params))) :
+  forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+  exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue
+      BornPk.born_pk_none k.1.2 k.2 (List.rev cmd.(ind_params)).
+Proof.
+  intros φ k cmd hi hc. destruct (hk_args φ k cmd hi hc) as (ue & hue & h).
+  exists ue. split; [exact hue|exact (BornPk.born_kargs_of_key_args _ _ _ _ _ _ _ _ _ _ _ h)].
+Qed.
 
 (** The old statement: [born_kbx_tau_orcx] at the gate oracle. *)
 Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
@@ -274,7 +289,9 @@ Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc 
   (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb hk_args
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
   born_kbx_tau_orcx (fun _ => mvp_beta_xokw ue rest) (born_hk_xok ue hue) md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
-    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hkc hokb hk_args
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hkc hokb
+    (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _) (born_hk_args_none hk_args)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
 End BornOrc.

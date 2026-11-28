@@ -423,6 +423,13 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.22 Update after run 145 (2026-11-28)
+
+- The born chain hk_args now carries an extra per-key arm Pk (BornPk); the old names are the Pk := False instances.
+- New arities-typed arm born_pk_ar, with membership and the decidable check born_kargs_arb (BornPkAr). Widened check born_kargsb_ar (BornArgsAr).
+- [vm] born_kargs_arb is true on all 14 keys of convSpec0.
+- Open: threading into BornCert (born_cert_xbs selector), key 6 (relational fold, R145-key6.md), typing keys 39/40.
+
 ### 3.21 Update after run 144 (2026-11-28)
 
 - Universe-instance invariance holds in the model for inductives with universe-closed constructors and assumption parameters (`ind_sem_instance`, `born_ind_mem`, ModelNestedBetaInst.v); β-argument annotations are compared up to instance with the sort parameters re-typed at the new instance (`born_icmp`, `born_xokc`). The level-inequality alternative is false in the real constraints.

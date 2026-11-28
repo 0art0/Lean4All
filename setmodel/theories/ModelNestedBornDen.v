@@ -164,9 +164,14 @@ Hypothesis hk_inst : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = S
   consistent_instance_ext (Σt, φ) cmd.(ind_universes) k.1.2.
 Hypothesis hk_free : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   forallb (tau_free tg 0) (map nb_type (mvp_bcaps Tf k)) = true.
+(** Run 145: extra per-key argument predicate [Pk] (see [BornPk]). *)
+Context (Pk : mvp_key -> Instance.t -> term -> context_decl -> Prop).
+Hypothesis hk_pnb : forall k, BornPk.born_pk_nb (Pk k).
+Hypothesis hk_pm : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
+  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) (Pk k).
 Hypothesis hk_args : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue k.1.2 k.2 (List.rev cmd.(ind_params)).
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)) ue (Pk k) k.1.2 k.2 (List.rev cmd.(ind_params)).
 Hypothesis hk_cert : forall k cmd, In k (mvp_bkeys Tf) -> mvp_container Σ k = Some cmd ->
   tau_icopies_certb tg mt k.1.1 cmd xpredT k.1.2 (mvp_bcopy_idx k cmd) #|mvp_bcaps Tf k| k.2
     (map nb_type (mvp_bcaps Tf k)) (xokf k) (nokf k) = true.
@@ -734,9 +739,10 @@ Proof.
     (fun k => hk_decl _ _ (hin k) (hk_cont k)) (fun k => (born_key_of k).1.2) closed_uc
     (fun k => hk_inst _ _ (hin k) (hk_cont k)) copies rk born_kkey born_kcapTs
     (fun k => xokf (born_key_of k)) (fun k => nokf (born_key_of k)) _ _ hk_pasm hk_count hk_key_length
-    (fun k => hk_free _ _ (hin k) (hk_cont k)) _ (fun k => hk_xok (born_key_of k)) (fun k => hk_nok (born_key_of k))
+    (fun k => hk_free _ _ (hin k) (hk_cont k)) (fun k => Pk (born_key_of k)) (fun k => hk_pnb _) _ _ (fun k => hk_xok (born_key_of k)) (fun k => hk_nok (born_key_of k))
     hk_certl born_lokt_sound k cs b j Is).
   - intros k0 b0 j0. rewrite hk_copies /born_kcapTs length_map. exact (hk_caps _ _ b0 j0 (hin k0) (hk_cont k0)).
+  - intros k0. rewrite /born_kcapTs length_map. exact (hk_pm _ _ (hin k0) (hk_cont k0)).
   - intros k0. rewrite /born_kcapTs length_map. exact (hk_args _ _ (hin k0) (hk_cont k0)).
 Qed.
 End BornReal.
