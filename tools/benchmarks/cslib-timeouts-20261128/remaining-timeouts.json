@@ -1,0 +1,2329 @@
+{
+  "source_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+  "checker_sha256": "74e150f32365fde4a817958a67fe4908cd68edc7d8a21785d130e1de3001fb17",
+  "raw_observer_ready": {
+    "source_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+    "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+    "production_proofs": "passed",
+    "native_build": "passed",
+    "ordinary_checker_sha256": "74e150f32365fde4a817958a67fe4908cd68edc7d8a21785d130e1de3001fb17",
+    "scope": "Complete public Driver.accepts on original CImport/CEnsure syntax, every original body checked; only declaration timing observation added, no canonical views"
+  },
+  "raw_observer_semantic_module_differences": [
+    "TemplateDirectEnvCheck.ml"
+  ],
+  "scope": "38 known previously unresolved exact specializations; all original types/bodies and six complete raw translated dependency environments checked. No timeout assumptions. Full CSLib remains stopped.",
+  "audits": {
+    "audit-arrays": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000481,
+            "body_seconds": 113.117831,
+            "total_seconds": 113.120501,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 1,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.000474,
+            "body_seconds": 110.860552,
+            "total_seconds": 110.861093,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 2,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000581,
+            "body_seconds": 145.716105,
+            "total_seconds": 145.716745,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 3,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.000547,
+            "body_seconds": 147.739012,
+            "total_seconds": 147.739612,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000481,
+          "body_seconds": 113.117831,
+          "total_seconds": 113.120501,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 1,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.000474,
+          "body_seconds": 110.860552,
+          "total_seconds": 110.861093,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 2,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000581,
+          "body_seconds": 145.716105,
+          "total_seconds": 145.716745,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 3,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.000547,
+          "body_seconds": 147.739012,
+          "total_seconds": 147.739612,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "5d24847de15f0a57824baa6f1de8715e074f952f8e5671a52f1ca6d0751de2ca"
+    },
+    "audit-complex": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.056799,
+            "body_seconds": 2.631397,
+            "total_seconds": 2.747785,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.056799,
+          "body_seconds": 2.631397,
+          "total_seconds": 2.747785,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "cf4d7ceaa482f048f7b33757ced6299c13053f524bc4f4bcb1592f7031800a75"
+    },
+    "audit-env-search": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000959,
+            "body_seconds": 0.919448,
+            "total_seconds": 0.922771,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 1,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001058,
+            "body_seconds": 2.757416,
+            "total_seconds": 2.758695,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 2,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001304,
+            "body_seconds": 3.836456,
+            "total_seconds": 3.837865,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 3,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001868,
+            "body_seconds": 14.642981,
+            "total_seconds": 14.644949,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 4,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001344,
+            "body_seconds": 7.97258,
+            "total_seconds": 7.973994,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 5,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001961,
+            "body_seconds": 14.660454,
+            "total_seconds": 14.662498,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 6,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.002029,
+            "body_seconds": 10.080343,
+            "total_seconds": 10.082439,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 7,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.002105,
+            "body_seconds": 19.283349,
+            "total_seconds": 19.285529,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 8,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.00212,
+            "body_seconds": 18.298224,
+            "total_seconds": 18.300388,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 9,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.001811,
+            "body_seconds": 10.532594,
+            "total_seconds": 10.53445,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 10,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.001858,
+            "body_seconds": 14.841283,
+            "total_seconds": 14.843183,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000959,
+          "body_seconds": 0.919448,
+          "total_seconds": 0.922771,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 1,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001058,
+          "body_seconds": 2.757416,
+          "total_seconds": 2.758695,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 2,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001304,
+          "body_seconds": 3.836456,
+          "total_seconds": 3.837865,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 3,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001868,
+          "body_seconds": 14.642981,
+          "total_seconds": 14.644949,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 4,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001344,
+          "body_seconds": 7.97258,
+          "total_seconds": 7.973994,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 5,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001961,
+          "body_seconds": 14.660454,
+          "total_seconds": 14.662498,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 6,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.002029,
+          "body_seconds": 10.080343,
+          "total_seconds": 10.082439,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 7,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.002105,
+          "body_seconds": 19.283349,
+          "total_seconds": 19.285529,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 8,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.00212,
+          "body_seconds": 18.298224,
+          "total_seconds": 18.300388,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 9,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.001811,
+          "body_seconds": 10.532594,
+          "total_seconds": 10.53445,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 10,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.001858,
+          "body_seconds": 14.841283,
+          "total_seconds": 14.843183,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "7460cb03f21940bff5805b85a22adb02cf33fe3f4067cf4e05dfd5d53343fc39"
+    },
+    "audit-historical-env": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_1\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.00101,
+            "body_seconds": 0.882983,
+            "total_seconds": 0.88607,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 1,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_10\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000367,
+            "body_seconds": 0.277003,
+            "total_seconds": 0.277455,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 2,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_11\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000369,
+            "body_seconds": 0.192952,
+            "total_seconds": 0.193371,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 3,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_13\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000324,
+            "body_seconds": 0.183925,
+            "total_seconds": 0.184303,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 4,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_2\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001005,
+            "body_seconds": 2.628857,
+            "total_seconds": 2.630026,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 5,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_3\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000992,
+            "body_seconds": 3.709489,
+            "total_seconds": 3.710527,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 6,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_4\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001197,
+            "body_seconds": 7.590525,
+            "total_seconds": 7.591768,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 7,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_5\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001825,
+            "body_seconds": 14.274224,
+            "total_seconds": 14.276102,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 8,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_6\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001802,
+            "body_seconds": 9.97478,
+            "total_seconds": 9.976629,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 9,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001534,
+            "body_seconds": 14.417641,
+            "total_seconds": 14.419223,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 10,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.001955,
+            "body_seconds": 18.735161,
+            "total_seconds": 18.737158,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 11,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.000638,
+            "body_seconds": 1.021034,
+            "total_seconds": 1.021736,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 12,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.000989,
+            "body_seconds": 2.615366,
+            "total_seconds": 2.616395,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 13,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.001017,
+            "body_seconds": 3.765443,
+            "total_seconds": 3.766504,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 14,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.00129,
+            "body_seconds": 8.348871,
+            "total_seconds": 8.350218,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 15,
+            "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1",
+            "status": "accepted",
+            "type_seconds": 0.001784,
+            "body_seconds": 14.696559,
+            "total_seconds": 14.69839,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_1\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.00101,
+          "body_seconds": 0.882983,
+          "total_seconds": 0.88607,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 1,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_10\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000367,
+          "body_seconds": 0.277003,
+          "total_seconds": 0.277455,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 2,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_11\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000369,
+          "body_seconds": 0.192952,
+          "total_seconds": 0.193371,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 3,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_13\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000324,
+          "body_seconds": 0.183925,
+          "total_seconds": 0.184303,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 4,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_2\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001005,
+          "body_seconds": 2.628857,
+          "total_seconds": 2.630026,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 5,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_3\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000992,
+          "body_seconds": 3.709489,
+          "total_seconds": 3.710527,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 6,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_4\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001197,
+          "body_seconds": 7.590525,
+          "total_seconds": 7.591768,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 7,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_5\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001825,
+          "body_seconds": 14.274224,
+          "total_seconds": 14.276102,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 8,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_6\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001802,
+          "body_seconds": 9.97478,
+          "total_seconds": 9.976629,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 9,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001534,
+          "body_seconds": 14.417641,
+          "total_seconds": 14.419223,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 10,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.001955,
+          "body_seconds": 18.735161,
+          "total_seconds": 18.737158,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 11,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.000638,
+          "body_seconds": 1.021034,
+          "total_seconds": 1.021736,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 12,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.000989,
+          "body_seconds": 2.615366,
+          "total_seconds": 2.616395,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 13,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.001017,
+          "body_seconds": 3.765443,
+          "total_seconds": 3.766504,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 14,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.00129,
+          "body_seconds": 8.348871,
+          "total_seconds": 8.350218,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 15,
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1",
+          "status": "accepted",
+          "type_seconds": 0.001784,
+          "body_seconds": 14.696559,
+          "total_seconds": 14.69839,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "16cd74bc875f918cf0197aab152df811d11b7a2632d8a1fe2de489eb60f1b8c7"
+    },
+    "audit-historical-taylor": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"HasFTaylorSeriesUpToOn\",\"shift_of_succ\"]@7",
+            "status": "accepted",
+            "type_seconds": 0.188212,
+            "body_seconds": 38.27305,
+            "total_seconds": 38.520912,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 1,
+            "declaration": "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7",
+            "status": "accepted",
+            "type_seconds": 0.243937,
+            "body_seconds": 31.344355,
+            "total_seconds": 31.589586,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"HasFTaylorSeriesUpToOn\",\"shift_of_succ\"]@7",
+          "status": "accepted",
+          "type_seconds": 0.188212,
+          "body_seconds": 38.27305,
+          "total_seconds": 38.520912,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 1,
+          "declaration": "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7",
+          "status": "accepted",
+          "type_seconds": 0.243937,
+          "body_seconds": 31.344355,
+          "total_seconds": 31.589586,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "894e2d5e948f050ed4dbc54dd43230230016b8add2e489122a772e468a5f8c28"
+    },
+    "audit-utf8": {
+      "summary": {
+        "phase": "complete",
+        "results": [
+          {
+            "index": 0,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.00059,
+            "body_seconds": 45.59123,
+            "total_seconds": 45.593654,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 1,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000275,
+            "body_seconds": 148.662036,
+            "total_seconds": 148.663444,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 2,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000269,
+            "body_seconds": 288.670671,
+            "total_seconds": 288.670984,
+            "deadline_seconds": 600
+          },
+          {
+            "index": 3,
+            "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0",
+            "status": "accepted",
+            "type_seconds": 0.000286,
+            "body_seconds": 438.308318,
+            "total_seconds": 438.308647,
+            "deadline_seconds": 600
+          }
+        ],
+        "missing": [],
+        "returncode": 0,
+        "passed": true,
+        "scope": "Original exact-mask types/bodies; canonical dependency views, no dependency acceptance."
+      },
+      "results": [
+        {
+          "index": 0,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.00059,
+          "body_seconds": 45.59123,
+          "total_seconds": 45.593654,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 1,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000275,
+          "body_seconds": 148.662036,
+          "total_seconds": 148.663444,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 2,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000269,
+          "body_seconds": 288.670671,
+          "total_seconds": 288.670984,
+          "deadline_seconds": 600
+        },
+        {
+          "index": 3,
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0",
+          "status": "accepted",
+          "type_seconds": 0.000286,
+          "body_seconds": 438.308318,
+          "total_seconds": 438.308647,
+          "deadline_seconds": 600
+        }
+      ],
+      "input_sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697"
+    }
+  },
+  "complete_kernel_replays": {
+    "env-search": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 177.91312058456242,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 163624,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795831019.071019,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1",
+          "checked_prefix": 1984,
+          "completed_attempts": 1984,
+          "elapsed_seconds": 177.872437,
+          "declaration_seconds": 19.378998
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/env-search/Target.ndjson",
+        "input_info": {
+          "sha256": "7460cb03f21940bff5805b85a22adb02cf33fe3f4067cf4e05dfd5d53343fc39",
+          "bytes": 4889272,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/Target.ndjson",
+          "input_sha256": "7460cb03f21940bff5805b85a22adb02cf33fe3f4067cf4e05dfd5d53343fc39",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/environment.marshal",
+          "raw_environment_sha256": "5dea79aa2cccb294a3cbcbdbe18b7f710bce56ab9e4730fab4c02b8d8a60ca84",
+          "requested_specializations": [
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3689095,
+          "supervisor_pid": 3689071,
+          "started_unix_seconds": 1795830841.1955087,
+          "independent_guard_pid": 3689098
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/Target.ndjson",
+        "input_sha256": "7460cb03f21940bff5805b85a22adb02cf33fe3f4067cf4e05dfd5d53343fc39",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-env-search/environment.marshal",
+        "raw_environment_sha256": "5dea79aa2cccb294a3cbcbdbe18b7f710bce56ab9e4730fab4c02b8d8a60ca84",
+        "requested_specializations": [
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3689095,
+        "supervisor_pid": 3689071,
+        "started_unix_seconds": 1795830841.1955087,
+        "independent_guard_pid": 3689098
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795830858.390937,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+          "checked_prefix": 1872,
+          "completed_attempts": 1872,
+          "elapsed_seconds": 17.192355,
+          "declaration_seconds": 1.0622
+        },
+        {
+          "timestamp_unix_seconds": 1795830861.873528,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+          "checked_prefix": 1957,
+          "completed_attempts": 1957,
+          "elapsed_seconds": 20.674946,
+          "declaration_seconds": 3.086869
+        },
+        {
+          "timestamp_unix_seconds": 1795830866.745273,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+          "checked_prefix": 1959,
+          "completed_attempts": 1959,
+          "elapsed_seconds": 25.546691,
+          "declaration_seconds": 4.821801
+        },
+        {
+          "timestamp_unix_seconds": 1795830888.944361,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "checked_prefix": 1971,
+          "completed_attempts": 1971,
+          "elapsed_seconds": 47.745778,
+          "declaration_seconds": 22.106565
+        },
+        {
+          "timestamp_unix_seconds": 1795830900.427772,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+          "checked_prefix": 1972,
+          "completed_attempts": 1972,
+          "elapsed_seconds": 59.229189,
+          "declaration_seconds": 11.483116
+        },
+        {
+          "timestamp_unix_seconds": 1795830920.448719,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@0",
+          "checked_prefix": 1979,
+          "completed_attempts": 1979,
+          "elapsed_seconds": 79.250136,
+          "declaration_seconds": 19.902064
+        },
+        {
+          "timestamp_unix_seconds": 1795830933.905249,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@0",
+          "checked_prefix": 1980,
+          "completed_attempts": 1980,
+          "elapsed_seconds": 92.706667,
+          "declaration_seconds": 13.456256
+        },
+        {
+          "timestamp_unix_seconds": 1795830960.730889,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "checked_prefix": 1981,
+          "completed_attempts": 1981,
+          "elapsed_seconds": 119.532306,
+          "declaration_seconds": 26.825301
+        },
+        {
+          "timestamp_unix_seconds": 1795830986.775847,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_9\"]@1",
+          "checked_prefix": 1982,
+          "completed_attempts": 1982,
+          "elapsed_seconds": 145.577264,
+          "declaration_seconds": 26.044658
+        },
+        {
+          "timestamp_unix_seconds": 1795830999.691742,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_7\"]@1",
+          "checked_prefix": 1983,
+          "completed_attempts": 1983,
+          "elapsed_seconds": 158.49316,
+          "declaration_seconds": 12.915615
+        },
+        {
+          "timestamp_unix_seconds": 1795831019.071019,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_6\"]@1",
+          "checked_prefix": 1984,
+          "completed_attempts": 1984,
+          "elapsed_seconds": 177.872437,
+          "declaration_seconds": 19.378998
+        }
+      ],
+      "additional_cache_verification_attempt": null
+    },
+    "historical-env": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 202.4723768355325,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 159996,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795831043.625396,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1",
+          "checked_prefix": 1994,
+          "completed_attempts": 1994,
+          "elapsed_seconds": 202.426911,
+          "declaration_seconds": 21.663937
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/historical-env/Target.ndjson",
+        "input_info": {
+          "sha256": "16cd74bc875f918cf0197aab152df811d11b7a2632d8a1fe2de489eb60f1b8c7",
+          "bytes": 5050706,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/Target.ndjson",
+          "input_sha256": "16cd74bc875f918cf0197aab152df811d11b7a2632d8a1fe2de489eb60f1b8c7",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/environment.marshal",
+          "raw_environment_sha256": "4bd9c77725745246a83f9f0ddc2f92292d8616994718989690d6de2f1d519353",
+          "requested_specializations": [
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_1\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_10\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_11\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_13\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_2\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_3\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_4\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_5\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_6\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@1",
+            "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3689096,
+          "supervisor_pid": 3689072,
+          "started_unix_seconds": 1795830841.1954799,
+          "independent_guard_pid": 3689097
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/Target.ndjson",
+        "input_sha256": "16cd74bc875f918cf0197aab152df811d11b7a2632d8a1fe2de489eb60f1b8c7",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-env/environment.marshal",
+        "raw_environment_sha256": "4bd9c77725745246a83f9f0ddc2f92292d8616994718989690d6de2f1d519353",
+        "requested_specializations": [
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_1\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_10\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_11\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_13\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_2\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_3\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_4\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_5\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_6\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@1",
+          "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3689096,
+        "supervisor_pid": 3689072,
+        "started_unix_seconds": 1795830841.1954799,
+        "independent_guard_pid": 3689097
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795830858.595358,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_1\"]@0",
+          "checked_prefix": 1871,
+          "completed_attempts": 1871,
+          "elapsed_seconds": 17.396874,
+          "declaration_seconds": 1.079085
+        },
+        {
+          "timestamp_unix_seconds": 1795830859.059242,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_10\"]@0",
+          "checked_prefix": 1898,
+          "completed_attempts": 1898,
+          "elapsed_seconds": 17.860758,
+          "declaration_seconds": 0.368405
+        },
+        {
+          "timestamp_unix_seconds": 1795830859.309242,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_11\"]@0",
+          "checked_prefix": 1899,
+          "completed_attempts": 1899,
+          "elapsed_seconds": 18.110758,
+          "declaration_seconds": 0.249742
+        },
+        {
+          "timestamp_unix_seconds": 1795830859.531293,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_13\"]@0",
+          "checked_prefix": 1900,
+          "completed_attempts": 1900,
+          "elapsed_seconds": 18.332808,
+          "declaration_seconds": 0.221793
+        },
+        {
+          "timestamp_unix_seconds": 1795830862.973245,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_2\"]@0",
+          "checked_prefix": 1966,
+          "completed_attempts": 1966,
+          "elapsed_seconds": 21.774761,
+          "declaration_seconds": 3.064498
+        },
+        {
+          "timestamp_unix_seconds": 1795830867.823725,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_3\"]@0",
+          "checked_prefix": 1968,
+          "completed_attempts": 1968,
+          "elapsed_seconds": 26.62524,
+          "declaration_seconds": 4.793956
+        },
+        {
+          "timestamp_unix_seconds": 1795830879.280586,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_4\"]@0",
+          "checked_prefix": 1969,
+          "completed_attempts": 1969,
+          "elapsed_seconds": 38.082101,
+          "declaration_seconds": 11.45659
+        },
+        {
+          "timestamp_unix_seconds": 1795830899.196432,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_5\"]@0",
+          "checked_prefix": 1976,
+          "completed_attempts": 1976,
+          "elapsed_seconds": 57.997947,
+          "declaration_seconds": 19.797818
+        },
+        {
+          "timestamp_unix_seconds": 1795830912.370914,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"_proof_6\"]@0",
+          "checked_prefix": 1977,
+          "completed_attempts": 1977,
+          "elapsed_seconds": 71.17243,
+          "declaration_seconds": 13.174159
+        },
+        {
+          "timestamp_unix_seconds": 1795830933.850787,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "checked_prefix": 1982,
+          "completed_attempts": 1982,
+          "elapsed_seconds": 92.652302,
+          "declaration_seconds": 21.427182
+        },
+        {
+          "timestamp_unix_seconds": 1795830959.875281,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"containsSortedName\",\"goUSize\",\"_unary\",\"_proof_9\"]@0",
+          "checked_prefix": 1983,
+          "completed_attempts": 1983,
+          "elapsed_seconds": 118.676797,
+          "declaration_seconds": 26.024213
+        },
+        {
+          "timestamp_unix_seconds": 1795830961.103729,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@0",
+          "checked_prefix": 1985,
+          "completed_attempts": 1985,
+          "elapsed_seconds": 119.905245,
+          "declaration_seconds": 1.226644
+        },
+        {
+          "timestamp_unix_seconds": 1795830964.341873,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@0",
+          "checked_prefix": 1986,
+          "completed_attempts": 1986,
+          "elapsed_seconds": 123.143388,
+          "declaration_seconds": 3.237834
+        },
+        {
+          "timestamp_unix_seconds": 1795830969.251087,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@0",
+          "checked_prefix": 1987,
+          "completed_attempts": 1987,
+          "elapsed_seconds": 128.052603,
+          "declaration_seconds": 4.909084
+        },
+        {
+          "timestamp_unix_seconds": 1795830980.241329,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@0",
+          "checked_prefix": 1988,
+          "completed_attempts": 1988,
+          "elapsed_seconds": 139.042844,
+          "declaration_seconds": 10.989969
+        },
+        {
+          "timestamp_unix_seconds": 1795831001.879885,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@0",
+          "checked_prefix": 1989,
+          "completed_attempts": 1989,
+          "elapsed_seconds": 160.681399,
+          "declaration_seconds": 21.638296
+        },
+        {
+          "timestamp_unix_seconds": 1795831003.043591,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_1\"]@1",
+          "checked_prefix": 1990,
+          "completed_attempts": 1990,
+          "elapsed_seconds": 161.845107,
+          "declaration_seconds": 1.163419
+        },
+        {
+          "timestamp_unix_seconds": 1795831006.143281,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_2\"]@1",
+          "checked_prefix": 1991,
+          "completed_attempts": 1991,
+          "elapsed_seconds": 164.944797,
+          "declaration_seconds": 3.099398
+        },
+        {
+          "timestamp_unix_seconds": 1795831010.943862,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_3\"]@1",
+          "checked_prefix": 1992,
+          "completed_attempts": 1992,
+          "elapsed_seconds": 169.745378,
+          "declaration_seconds": 4.800452
+        },
+        {
+          "timestamp_unix_seconds": 1795831021.961204,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"_proof_5\"]@1",
+          "checked_prefix": 1993,
+          "completed_attempts": 1993,
+          "elapsed_seconds": 180.76272,
+          "declaration_seconds": 11.017066
+        },
+        {
+          "timestamp_unix_seconds": 1795831043.625396,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Lean\",\"EnvExtension\",0,\"Lean\",\"findSortedByName?\",\"goUSize\",\"_unary\",\"_proof_5\"]@1",
+          "checked_prefix": 1994,
+          "completed_attempts": 1994,
+          "elapsed_seconds": 202.426911,
+          "declaration_seconds": 21.663937
+        }
+      ],
+      "additional_cache_verification_attempt": null
+    },
+    "arrays": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 1127.6116542629898,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 532700,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795832147.757232,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1",
+          "checked_prefix": 1905,
+          "completed_attempts": 1905,
+          "elapsed_seconds": 1127.525308,
+          "declaration_seconds": 286.857865
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/arrays/Target.ndjson",
+        "input_info": {
+          "sha256": "5d24847de15f0a57824baa6f1de8715e074f952f8e5671a52f1ca6d0751de2ca",
+          "bytes": 6606211,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/Target.ndjson",
+          "input_sha256": "5d24847de15f0a57824baa6f1de8715e074f952f8e5671a52f1ca6d0751de2ca",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/environment.marshal",
+          "raw_environment_sha256": "065a349aa83c09ab4b95fd9cfd47718f13b9c9df9d126282fe506dd7666d8bb8",
+          "requested_specializations": [
+            "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@1",
+            "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3719359,
+          "supervisor_pid": 3719334,
+          "started_unix_seconds": 1795831020.229,
+          "independent_guard_pid": 3719361
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/Target.ndjson",
+        "input_sha256": "5d24847de15f0a57824baa6f1de8715e074f952f8e5671a52f1ca6d0751de2ca",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-arrays/environment.marshal",
+        "raw_environment_sha256": "065a349aa83c09ab4b95fd9cfd47718f13b9c9df9d126282fe506dd7666d8bb8",
+        "requested_specializations": [
+          "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@0",
+          "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@1",
+          "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@0",
+          "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3719359,
+        "supervisor_pid": 3719334,
+        "started_unix_seconds": 1795831020.229,
+        "independent_guard_pid": 3719361
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795831307.954075,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@0",
+          "checked_prefix": 1902,
+          "completed_attempts": 1902,
+          "elapsed_seconds": 287.722151,
+          "declaration_seconds": 271.466142
+        },
+        {
+          "timestamp_unix_seconds": 1795831591.969038,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@0",
+          "checked_prefix": 1903,
+          "completed_attempts": 1903,
+          "elapsed_seconds": 571.737114,
+          "declaration_seconds": 284.014657
+        },
+        {
+          "timestamp_unix_seconds": 1795831860.899086,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append_extract\",\"_proof_1_1\"]@1",
+          "checked_prefix": 1904,
+          "completed_attempts": 1904,
+          "elapsed_seconds": 840.667161,
+          "declaration_seconds": 268.929795
+        },
+        {
+          "timestamp_unix_seconds": 1795832147.757232,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Array\",\"Extract\",0,\"Array\",\"extract_append\",\"_proof_1_1\"]@1",
+          "checked_prefix": 1905,
+          "completed_attempts": 1905,
+          "elapsed_seconds": 1127.525308,
+          "declaration_seconds": 286.857865
+        }
+      ],
+      "additional_cache_verification_attempt": null
+    },
+    "utf8": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 958.8517363434657,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 972340,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795832672.395759,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0",
+          "checked_prefix": 2475,
+          "completed_attempts": 2475,
+          "elapsed_seconds": 958.762717,
+          "declaration_seconds": 460.825529
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/utf8/Target.ndjson",
+        "input_info": {
+          "sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697",
+          "bytes": 6427259,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/Target.ndjson",
+          "input_sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/result.json",
+          "whnf_reference_replay_check": false,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/environment.marshal",
+          "raw_environment_sha256": "6e1900af9a8f56e6154ff09bde615779f3af4905c772b1c96262ae8f03c42d30",
+          "requested_specializations": [
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3810351,
+          "supervisor_pid": 3810341,
+          "started_unix_seconds": 1795831713.6299608,
+          "independent_guard_pid": 3810352
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/Target.ndjson",
+        "input_sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/original-closure/result.json",
+        "whnf_reference_replay_check": false,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8-normal/environment.marshal",
+        "raw_environment_sha256": "6e1900af9a8f56e6154ff09bde615779f3af4905c772b1c96262ae8f03c42d30",
+        "requested_specializations": [
+          "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+          "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+          "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+          "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3810351,
+        "supervisor_pid": 3810341,
+        "started_unix_seconds": 1795831713.6299608,
+        "independent_guard_pid": 3810352
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795831770.598678,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+          "checked_prefix": 1906,
+          "completed_attempts": 1906,
+          "elapsed_seconds": 56.965638,
+          "declaration_seconds": 44.065206
+        },
+        {
+          "timestamp_unix_seconds": 1795831914.514059,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+          "checked_prefix": 2473,
+          "completed_attempts": 2473,
+          "elapsed_seconds": 200.881019,
+          "declaration_seconds": 136.662272
+        },
+        {
+          "timestamp_unix_seconds": 1795832211.569906,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+          "checked_prefix": 2474,
+          "completed_attempts": 2474,
+          "elapsed_seconds": 497.936865,
+          "declaration_seconds": 297.055493
+        },
+        {
+          "timestamp_unix_seconds": 1795832672.395759,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0",
+          "checked_prefix": 2475,
+          "completed_attempts": 2475,
+          "elapsed_seconds": 958.762717,
+          "declaration_seconds": 460.825529
+        }
+      ],
+      "additional_cache_verification_attempt": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "TIMEOUT",
+        "exit": -15,
+        "timeout": true,
+        "timeout_scope": "declaration",
+        "timed_out_declaration": {
+          "timestamp_unix_seconds": 1795831116.559796,
+          "event": "start",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+          "checked_prefix": 2472,
+          "completed_attempts": 2472,
+          "elapsed_seconds": 72.319635,
+          "declaration_seconds": 0.0
+        },
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 672.3570307595655,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 972788,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795831116.559796,
+          "event": "start",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+          "checked_prefix": 2472,
+          "completed_attempts": 2472,
+          "elapsed_seconds": 72.319635,
+          "declaration_seconds": 0.0
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/utf8/Target.ndjson",
+        "input_info": {
+          "sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697",
+          "bytes": 6427259,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": false,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/Target.ndjson",
+          "input_sha256": "d315f77bf2a6057ab9a48db38bb66ab69053858091edc2a050750912f7c72697",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-utf8/environment.marshal",
+          "raw_environment_sha256": "6e1900af9a8f56e6154ff09bde615779f3af4905c772b1c96262ae8f03c42d30",
+          "requested_specializations": [
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_oneMore_iff\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_twoMore_iff\"]@0",
+            "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"parseFirstByte_eq_threeMore_iff\"]@0"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3722873,
+          "supervisor_pid": 3722785,
+          "started_unix_seconds": 1795831044.2370856,
+          "independent_guard_pid": 3722874
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      }
+    },
+    "complex": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 1291.09924996458,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 975908,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795833008.620925,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0",
+          "checked_prefix": 29748,
+          "completed_attempts": 29748,
+          "elapsed_seconds": 1291.00491,
+          "declaration_seconds": 293.656503
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/complex/Target.ndjson",
+        "input_info": {
+          "sha256": "cf4d7ceaa482f048f7b33757ced6299c13053f524bc4f4bcb1592f7031800a75",
+          "bytes": 75572661,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/Target.ndjson",
+          "input_sha256": "cf4d7ceaa482f048f7b33757ced6299c13053f524bc4f4bcb1592f7031800a75",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/environment.marshal",
+          "raw_environment_sha256": "71f1fd568b744beb1168243de29f753c3a7129fe8387a136029d32e45004e929",
+          "requested_specializations": [
+            "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3810407,
+          "supervisor_pid": 3810397,
+          "started_unix_seconds": 1795831717.613075,
+          "independent_guard_pid": 3810408
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/Target.ndjson",
+        "input_sha256": "cf4d7ceaa482f048f7b33757ced6299c13053f524bc4f4bcb1592f7031800a75",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-complex/environment.marshal",
+        "raw_environment_sha256": "71f1fd568b744beb1168243de29f753c3a7129fe8387a136029d32e45004e929",
+        "requested_specializations": [
+          "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3810407,
+        "supervisor_pid": 3810397,
+        "started_unix_seconds": 1795831717.613075,
+        "independent_guard_pid": 3810408
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795833008.620925,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"SpecialFunctions\",\"Complex\",\"Log\",0,\"Complex\",\"log_inv_eq_ite\",\"_proof_1_3\"]@0",
+          "checked_prefix": 29748,
+          "completed_attempts": 29748,
+          "elapsed_seconds": 1291.00491,
+          "declaration_seconds": 293.656503
+        }
+      ],
+      "additional_cache_verification_attempt": null
+    },
+    "historical-taylor": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure-checker.exe",
+          "--raw-env",
+          "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/environment.marshal"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 1263.5515764895827,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 1101372,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795833412.167678,
+          "event": "checked",
+          "declaration": "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7",
+          "checked_prefix": 32572,
+          "completed_attempts": 32572,
+          "elapsed_seconds": 1263.445581,
+          "declaration_seconds": 34.561644
+        },
+        "stdout": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/historical-taylor/Target.ndjson",
+        "input_info": {
+          "sha256": "894e2d5e948f050ed4dbc54dd43230230016b8add2e489122a772e468a5f8c28",
+          "bytes": 86533217,
+          "source": "adace974e353c9a5b430b42827969b08a337a675"
+        },
+        "checker": "decoder-fix-both-original-proofs",
+        "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure-checker.exe",
+        "executable_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "runner_source": {
+          "revision": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/Target.ndjson",
+          "input_sha256": "894e2d5e948f050ed4dbc54dd43230230016b8add2e489122a772e468a5f8c28",
+          "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+          "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure",
+          "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/environment.marshal",
+          "raw_environment_sha256": "f0ad598e32678e2961ece8bc9626e09aaf5533eed0a8a4213456651bb2203659",
+          "requested_specializations": [
+            "[\"HasFTaylorSeriesUpToOn\",\"shift_of_succ\"]@7",
+            "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7"
+          ],
+          "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+          "checker_pid": 3829551,
+          "supervisor_pid": 3829539,
+          "started_unix_seconds": 1795832148.7191193,
+          "independent_guard_pid": 3829552
+        },
+        "memory_stop": null,
+        "raw_environment_unchanged": true
+      },
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/Target.ndjson",
+        "input_sha256": "894e2d5e948f050ed4dbc54dd43230230016b8add2e489122a772e468a5f8c28",
+        "checker_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+        "checker_sha256": "9d825e79d1283db29b39dcfa17e842efc043b9874a4d204a029111cc52a1272d",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure",
+        "progress": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "raw_environment": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/observed-historical-taylor/environment.marshal",
+        "raw_environment_sha256": "f0ad598e32678e2961ece8bc9626e09aaf5533eed0a8a4213456651bb2203659",
+        "requested_specializations": [
+          "[\"HasFTaylorSeriesUpToOn\",\"shift_of_succ\"]@7",
+          "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7"
+        ],
+        "scope": "Complete kernel replay of ordinary translated syntax including exact CEnsure masks. No canonical dependencies or skipped proofs.",
+        "checker_pid": 3829551,
+        "supervisor_pid": 3829539,
+        "started_unix_seconds": 1795832148.7191193,
+        "independent_guard_pid": 3829552
+      },
+      "requested_target_events": [
+        {
+          "timestamp_unix_seconds": 1795833357.363939,
+          "event": "checked",
+          "declaration": "[\"HasFTaylorSeriesUpToOn\",\"shift_of_succ\"]@7",
+          "checked_prefix": 31876,
+          "completed_attempts": 31876,
+          "elapsed_seconds": 1208.641842,
+          "declaration_seconds": 44.502102
+        },
+        {
+          "timestamp_unix_seconds": 1795833412.167678,
+          "event": "checked",
+          "declaration": "[\"hasFTaylorSeriesUpToOn_succ_nat_iff_right\"]@7",
+          "checked_prefix": 32572,
+          "completed_attempts": 32572,
+          "elapsed_seconds": 1263.445581,
+          "declaration_seconds": 34.561644
+        }
+      ],
+      "additional_cache_verification_attempt": null
+    }
+  },
+  "native_tests": {
+    "source_commit": "b9521049ea4ae699883e7f0fbdcb309ab2cc5885",
+    "results": [
+      {
+        "label": "ordinary",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "-j2",
+          "test"
+        ],
+        "returncode": 0,
+        "seconds": 1148.9741378836334
+      },
+      {
+        "label": "memo-check",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "test-whnf-memo-check"
+        ],
+        "returncode": 0,
+        "seconds": 1013.1746734557673
+      }
+    ],
+    "complete": true,
+    "passed": true
+  },
+  "existing_hotspot_comparison": {
+    "passed": true,
+    "scope": "Original-body diagnostics with canonical dependency views; alternating frozen baseline and new binaries, all rows explicitly accepted",
+    "results": [
+      {
+        "group": "exp-zero",
+        "name": "[\"Complex\",\"exp_zero\"]@0",
+        "before": [
+          0.721975,
+          0.66185,
+          0.660378
+        ],
+        "after": [
+          0.678302,
+          0.664981,
+          0.675696
+        ],
+        "before_median": 0.66185,
+        "after_median": 0.675696,
+        "change_percent": 2.0920148069804245
+      },
+      {
+        "group": "utf8",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2082\",\"_proof_1\"]@0",
+        "before": [
+          0.218661,
+          0.209999,
+          0.20543
+        ],
+        "after": [
+          0.221654,
+          0.212615,
+          0.223193
+        ],
+        "before_median": 0.209999,
+        "after_median": 0.221654,
+        "change_percent": 5.550026428697286
+      },
+      {
+        "group": "utf8",
+        "name": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "before": [
+          0.081213,
+          0.075806,
+          0.074894
+        ],
+        "after": [
+          0.075799,
+          0.075468,
+          0.074972
+        ],
+        "before_median": 0.075806,
+        "after_median": 0.075468,
+        "change_percent": -0.4458749967021114
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+        "before": [
+          6.396313,
+          6.313179,
+          6.290625
+        ],
+        "after": [
+          6.413367,
+          6.250689,
+          6.14445
+        ],
+        "before_median": 6.313179,
+        "after_median": 6.250689,
+        "change_percent": -0.9898341231889596
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+        "before": [
+          4.648802,
+          4.497117,
+          4.390339
+        ],
+        "after": [
+          4.569427,
+          4.498217,
+          4.370886
+        ],
+        "before_median": 4.497117,
+        "after_median": 4.498217,
+        "change_percent": 0.024460115224944623
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+        "before": [
+          9.239225,
+          9.422876,
+          8.993361
+        ],
+        "after": [
+          9.115572,
+          9.03211,
+          8.881752
+        ],
+        "before_median": 9.239225,
+        "after_median": 9.03211,
+        "change_percent": -2.2416923497371233
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+        "before": [
+          16.932607,
+          16.776182,
+          16.668475
+        ],
+        "after": [
+          17.105872,
+          16.490025,
+          16.5145
+        ],
+        "before_median": 16.776182,
+        "after_median": 16.5145,
+        "change_percent": -1.5598424003745115
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+        "before": [
+          17.454114,
+          17.543379,
+          17.235773
+        ],
+        "after": [
+          17.607535,
+          16.964318,
+          17.128961
+        ],
+        "before_median": 17.454114,
+        "after_median": 17.128961,
+        "change_percent": -1.8629017777699874
+      },
+      {
+        "group": "char-lower",
+        "name": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "before": [
+          0.026521,
+          0.02536,
+          0.025571
+        ],
+        "after": [
+          0.02519,
+          0.025789,
+          0.024812
+        ],
+        "before_median": 0.025571,
+        "after_median": 0.02519,
+        "change_percent": -1.4899691056274644
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2082\",\"_proof_2\"]@0",
+        "before": [
+          0.351349,
+          0.347588,
+          0.351484
+        ],
+        "after": [
+          0.348413,
+          0.35701,
+          0.339383
+        ],
+        "before_median": 0.351349,
+        "after_median": 0.348413,
+        "change_percent": -0.8356363615664386
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2083\",\"_proof_6\"]@0",
+        "before": [
+          8.389201,
+          8.556161,
+          8.16483
+        ],
+        "after": [
+          8.387452,
+          8.378674,
+          8.155814
+        ],
+        "before_median": 8.389201,
+        "after_median": 8.378674,
+        "change_percent": -0.12548274859548458
+      },
+      {
+        "group": "assemble4",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2084\",\"_proof_4\"]@0",
+        "before": [
+          0.117017,
+          0.123277,
+          0.122881
+        ],
+        "after": [
+          0.129515,
+          0.12746,
+          0.125242
+        ],
+        "before_median": 0.122881,
+        "after_median": 0.12746,
+        "change_percent": 3.7263694143113923
+      },
+      {
+        "group": "encoding",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+        "before": [
+          44.378665,
+          44.992443,
+          44.174435
+        ],
+        "after": [
+          44.402527,
+          45.072762,
+          43.638801
+        ],
+        "before_median": 44.378665,
+        "after_median": 44.402527,
+        "change_percent": 0.053769080255117174
+      }
+    ]
+  },
+  "sine_comparison": {
+    "passed": true,
+    "scope": "Original body with canonical dependencies, not dependency acceptance",
+    "before": [
+      3.83112,
+      3.751343,
+      3.751402
+    ],
+    "after": [
+      3.705117,
+      3.774939,
+      3.828127
+    ],
+    "before_median": 3.751402,
+    "after_median": 3.774939,
+    "change_percent": 0.6274187623720229
+  },
+  "semantic_probe": {
+    "result": {
+      "returncode": 0,
+      "seconds": 1.50218472070992,
+      "stop_reason": null,
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "maximum_sampled_rss_bytes": 84836352,
+      "executable": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/semantic-probe.exe",
+      "input": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/env-search/Target.ndjson",
+      "scope": "Diagnostic only, no dependency acceptance claimed."
+    },
+    "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.010509\nSTAGE \"canonical dependency views (not proof replay)\" 0.278814\nBEGIN 0 \"[\\\"_private\\\",\\\"Lean\\\",\\\"EnvExtension\\\",0,\\\"Lean\\\",\\\"findSortedByName?\\\",\\\"_proof_1\\\"]@0\"\nRESULT 0 accepted 0.001082 0.929011 0.932408\n",
+    "stderr": "/home/rocq4lean/cslib-all-timeouts-fix-20261127/successor-validation/semantic-probe.stderr",
+    "source_sha256": "662949924a5cc229e478918c3dd7c8ecb696c18e4aa77a8d762d4b6dab912203"
+  },
+  "inherited_contracts": "Existing checker recursion guard, normalization/injectivity, primitive axioms, extraction/native runtime and Lean translation boundary remain. No new axiom, guard relaxation, proof replacement, SProp proof evaluation or native verdict cache.",
+  "recorded_diagnostic_sources": {
+    "remaining_timeout_probe.ml": "662949924a5cc229e478918c3dd7c8ecb696c18e4aa77a8d762d4b6dab912203",
+    "raw_environment_replay.ml": "5e7aa6bc56cb45bdad7433933e1fcfef245286b8a0416c998157f7f2bf7c16ab",
+    "raw_declaration_observer.patch": "49a90a07966d1acda3cd7f1d8d65dc674f78364470767c88d35e85d27fafcff4"
+  },
+  "proof_assumption_audit": {
+    "queries": [
+      "TemplateNatArithmeticIslands.islands_checked_compare_correct",
+      "TemplateNatSuccessorSum.successor_sum_origin_correct"
+    ],
+    "exit_code": 0,
+    "global_axioms": [
+      "Axioms",
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "additional_globals_relative_to_previous_root_query": [],
+    "note": "Kernel certificate requirements remain explicit theorem parameters; this does not certify the unguarded executable without those premises.",
+    "log_sha256": "583641b56ed2041ec05684b3f0661cdf1b18d7a72dc8489bac55aca20f5f713b"
+  }
+}
