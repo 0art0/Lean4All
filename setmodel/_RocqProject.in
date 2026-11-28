@@ -328,6 +328,7 @@ theories/NestedMvpElabEta.v
 theories/NestedMvpElab.v
 theories/NestedMvpElabD.v
 theories/NestedMvpLateG.v
+theories/NestedMvpS2L.v
 theories/NestedMvpBetaMt.v
 theories/NestedMvpCtorTyping.v
 theories/NestedMvpOxMono.v
@@ -590,6 +591,7 @@ theories/ModelNestedBornWf.v
 theories/ModelNestedBornEnv.v
 theories/NestedMvpNormGenRu.v
 theories/ModelNestedBornGate.v
+theories/ModelNestedBornFold.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornPk.v

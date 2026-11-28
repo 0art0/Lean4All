@@ -84,27 +84,29 @@ Definition born_arm_gr (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_
 Definition mvp_env_okb_nb_r147 (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env) : bool :=
   if mvp_env_okb_n ncs Σ.(declarations) then true else born_arm_gb ncs Σ.
 
-(** Run 150: the wrapper gate with the second born arm, lazily. *)
-Definition mvp_env_okb_nb (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env) : bool :=
+(** Run 150: the wrapper gate with the second born arm, lazily (run 151:
+    frozen under this name; the wrapper [mvp_env_okb_nb] of
+    ModelNestedBornFold.v adds the multi-block born fold). *)
+Definition mvp_env_okb_nb_r150 (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env) : bool :=
   if mvp_env_okb_n ncs Σ.(declarations) then true else
   if born_arm_gb ncs Σ then true else born_arm_gr ncs Σ.
 
-Lemma mvp_env_okb_nb_of_r147 ncs Σ : mvp_env_okb_nb_r147 ncs Σ = true -> mvp_env_okb_nb ncs Σ = true.
-Proof. rewrite /mvp_env_okb_nb_r147 /mvp_env_okb_nb. case: mvp_env_okb_n => //= ->. done. Qed.
+Lemma mvp_env_okb_nb_r150_of_r147 ncs Σ : mvp_env_okb_nb_r147 ncs Σ = true -> mvp_env_okb_nb_r150 ncs Σ = true.
+Proof. rewrite /mvp_env_okb_nb_r147 /mvp_env_okb_nb_r150. case: mvp_env_okb_n => //= ->. done. Qed.
 
-Lemma mvp_env_okb_nb_of_n ncs Σ : mvp_env_okb_n ncs Σ.(declarations) = true -> mvp_env_okb_nb ncs Σ = true.
-Proof. by rewrite /mvp_env_okb_nb => ->. Qed.
+Lemma mvp_env_okb_nb_r150_of_n ncs Σ : mvp_env_okb_n ncs Σ.(declarations) = true -> mvp_env_okb_nb_r150 ncs Σ = true.
+Proof. by rewrite /mvp_env_okb_nb_r150 => ->. Qed.
 
-Theorem checked_consistency_gen_nb (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env_ext) na s t
+Theorem checked_consistency_gen_nb_r150 (ncs : list (term × NestedMvpNorm.mvp_nc)) (Σ : global_env_ext) na s t
   {hup : mvp_up_sound (global_constraints Σ.1)} :
   Σ.1.(retroknowledge) = Retroknowledge.empty ->
   @wf_ext (@pcuic_positivity_criterion cf structural_guard_checker) cf structural_guard_checker Σ ->
-  axiom_free Σ.1 -> mvp_env_okb_nb ncs Σ.1 = true ->
+  axiom_free Σ.1 -> mvp_env_okb_nb_r150 ncs Σ.1 = true ->
   Sort.is_propositional s = true ->
   @typing cf structural_guard_checker Σ [] t (tProd na (Sort.super s) s (tSort s) (tRel 0)) -> False.
 Proof.
   destruct Σ as [[univs decls retro] φ]; cbn in *. intros hretro hwf haf hok hs ht.
-  move: hok. rewrite /mvp_env_okb_nb /=. case hn: mvp_env_okb_n => /=; [move=> _|case hg: born_arm_gb => /= hb].
+  move: hok. rewrite /mvp_env_okb_nb_r150 /=. case hn: mvp_env_okb_n => /=; [move=> _|case hg: born_arm_gb => /= hb].
   - have hm : realized_env_model (mk_global_env univs decls retro) (genv_checked_n ncs decls).
     { destruct hwf as [[[hu] hdecls] _].
       exact (nested_env_model_n ncs univs retro decls (hup := hup) hretro hu hdecls haf hn). }
@@ -117,11 +119,11 @@ Qed.
 
 End Gate.
 
-Definition checked_prop_consistency_nb {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
+Definition checked_prop_consistency_nb_r150 {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
   na t hretro hwf haf hok ht :=
-  checked_consistency_gen_nb (cf := prop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sProp t hretro hwf haf hok eq_refl ht.
-Definition checked_sprop_consistency_nb {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
+  checked_consistency_gen_nb_r150 (cf := prop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sProp t hretro hwf haf hok eq_refl ht.
+Definition checked_sprop_consistency_nb_r150 {orc : mvp_orc} ncs Σ {hup : mvp_up_sound (global_constraints Σ.1)}
   na t hretro hwf haf hok ht :=
-  checked_consistency_gen_nb (cf := sprop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sSProp t hretro hwf haf hok eq_refl ht.
+  checked_consistency_gen_nb_r150 (cf := sprop_checker_flags) (orc := orc) ncs Σ (hup := hup) na sSProp t hretro hwf haf hok eq_refl ht.
 
 End ModelNestedBornGate.

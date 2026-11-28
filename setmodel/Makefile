@@ -10,7 +10,7 @@ Makefile.rocq: _RocqProject
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all long-test long-test-par
+.PHONY: install html clean mrproper all long-test long-test-par long-test-cs
 
 # Long tests (NOT part of the default build; see the header of
 # tests-long/TypingAcceptance.v for what is checked and the run 123 block of
@@ -35,6 +35,17 @@ $(LONGT)/TypingAcceptance.vo $(LONGT)/TypingAcceptanceOne.vo $(LONGPARTS): $(LON
 $(LONGT)/TypingAcceptancePar.vo: $(LONGDEFS) $(LONGPARTS)
 $(LONGT)/TypingAcceptanceDefs3.vo: $(LONGDEFS)
 $(LONGT)/TypingAcceptanceP3.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
+
+# Run 151: the wrapper gate accepts the environment ending in convSpec0
+# ([tests-long/ConvSpec.v]); six kernel-checked parts, run them in parallel
+# (make -j7 long-test-cs; the longest part, ConvSpecC2, takes about 3 h).
+CSDEFS = $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo $(LONGT)/ConvSpecDefs.vo
+CSPARTS = $(LONGT)/ConvSpecA.vo $(LONGT)/ConvSpecB.vo $(LONGT)/ConvSpecT.vo \
+  $(LONGT)/ConvSpecC1.vo $(LONGT)/ConvSpecC2.vo $(LONGT)/ConvSpecC3.vo
+long-test-cs: $(LONGT)/ConvSpec.vo
+$(LONGT)/ConvSpecDefs.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
+$(CSPARTS): $(CSDEFS)
+$(LONGT)/ConvSpec.vo: $(CSDEFS) $(CSPARTS)
 
 install: Makefile.rocq
 	$(MAKE) -f Makefile.rocq install

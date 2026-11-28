@@ -21,6 +21,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer Ne
   NestedMvpBornFieldCk NestedMvpILead NestedMvpCvLead NestedMvpBornOld NestedMvpBornLeadN2
   NestedMvpArgSOpenD15 NestedMvpBornCtorN2 NestedMvpUeMono.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SetModel Require Import NestedMvpS2L.
 Set Default Goal Selector "!".
 
 
@@ -118,7 +119,7 @@ Proof.
     (fxt:=fxt) (fxs:=fxs) (csf:=mvp_copy_sorts_sh_n2 sb D target k.1.1 cmd k (kcT k))
     (hcf0:=mvp_copy_sorts_sh_n2_nil sb D target k.1.1 cmd k (kcT k))
     (hcfS:=mvp_copy_sorts_sh_n2_cons sb D target k.1.1 cmd k (kcT k))
-    wfΣt hrs hro hlead hcix hbfree0 hs2k hassum b0 bc j c hb hj g fb (fun _ => True) L G hLlen hGL
+    wfΣt hrs hro hlead hcix hbfree0 (mvp_s2_key_okb_l_of lsc target D hlsc_of _ _ _ hs2k) hassum b0 bc j c hb hj g fb (fun _ => True) L G hLlen hGL
     hgs hglead hrf hbg hGb
     (copy_fix_ok_n2 Σ0 kn target md cps ftg k (kcT k) sb wfΣt _ g L G fb hfix0 hn2)
     _ (mvp_copy_ctxf_step Σ0 kn target md cps k cmd (kcT k) cso (mvp_base_in D (mvp_bkeys T) k) vc fxt fxs fb)

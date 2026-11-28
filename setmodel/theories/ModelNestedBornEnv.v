@@ -88,14 +88,18 @@ Definition born_arm_certb (d' : global_declarations) (kn : kername) (md' : mutua
   | None => false
   end.
 
+(** Run 151: the born step on one block over a base (the gate half and
+    the certificate), without a check of the base. *)
+Definition born_step_b (base : global_declarations) (kn : kername) (md : mutual_inductive_body) : bool :=
+  if mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md then
+    born_arm_certb base kn md
+  else false.
+
 (** The born arm, lazily. *)
 Definition born_arm_b (decls : global_declarations) : bool :=
   match decls with
   | (kn, InductiveDecl md) :: base =>
-    if mvp_env_okb_n ncs base then
-    if mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md then
-      born_arm_certb base kn md
-    else false else false
+    if mvp_env_okb_n ncs base then born_step_b base kn md else false
   | _ => false
   end.
 
@@ -103,12 +107,44 @@ Definition born_arm_b (decls : global_declarations) : bool :=
 Proof. constructor; intros; exact tt. Qed.
 #[local] Instance born_env_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ _ _ => tt.
 
-(** L8: the born top of an environment accepted by the born arm is well
-    formed (at [mvp_true_pc]) and has a model.  The top is the source
-    block itself (no renaming: the base has no replaced block), so its
-    well-formedness is that of the source ([mvp_kkbx_born_core] directly,
-    without the kept check of the fold, which does not apply to a
-    replaced block). *)
+(** L8 (run 151: over any model [g] of the base): the born top of a
+    block accepted by the born step is well formed (at [mvp_true_pc]) and
+    has a model.  The top is the source block itself (no renaming: the
+    base has no replaced block), so its well-formedness is that of the
+    source ([mvp_kkbx_born_core] directly, without the kept check of the
+    fold, which does not apply to a replaced block). *)
+Theorem born_step_model kn md base (g : genv) :
+  let decls := (kn, InductiveDecl md) :: base in
+  let tg := mvp_target_name base kn in
+  let mt := mvp_kkbx_block (orc := orc) sb ftf ft2f base kn md in
+  let top := (kn, InductiveDecl md) :: (tg, InductiveDecl mt) :: base in
+  wf (positivity_criterion := pcuic_positivity_criterion) (mk_global_env univs decls retro) ->
+  realized_env_model (mk_global_env univs base retro) g ->
+  born_step_b base kn md = true ->
+  wf (positivity_criterion := mvp_true_pc) (mk_global_env univs top retro) ×
+  ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
+Proof.
+  intros decls tg mt top wfs Rb. rewrite /born_step_b.
+  case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
+  rewrite /born_arm_certb.
+  case hX: (mvp_born_pre_env_upa base kn md) => [X|]; [|discriminate].
+  cbv zeta. case: (mvp_bkeys _) => [|dk ks]; [discriminate|]. intros hb.
+  have c := born_kkbx_cert_bt (hup := hup) (hpxs := hpxs) sb wd ftf ft2f Lff univs retro (ft := ft) (Some tu) true true
+    base kn md _ _ _ _ _ hgate hb wfs.
+  have wfb := mvp_kk_wf_tail univs retro _ _ wfs.
+  have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs decls retro)
+    := wf_production_transfer mvp_true_pc_accepts _ wfs.
+  have [wft [g' Rg']] := mvp_kkbx_born_core (orc := orc) (ft := ft) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff
+    (pcd := mvp_true_pc) (pstd := born_env_true_pst) (hnposd := born_env_true_npos) (hpxs := hpxs) (hup := hup)
+    univs retro base kn md _ wfb wT Rb hgate c.
+  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq base kn (eq_sym e'))).
+  split.
+  - exact (mvp_kkb_top_wf (pc := mvp_true_pc) (pst := born_env_true_pst) univs retro base kn _ tg _ ne wT
+      (wf_production_transfer mvp_true_pc_accepts _ wft)).
+  - exists g'. exact Rg'.
+Qed.
+
+(** L8: the born arm (the base accepted by [mvp_env_okb_n]). *)
 Theorem born_arm_model kn md base :
   let decls := (kn, InductiveDecl md) :: base in
   let tg := mvp_target_name base kn in
@@ -122,27 +158,12 @@ Theorem born_arm_model kn md base :
   ∑ g : genv, realized_env_model (mk_global_env univs top retro) g.
 Proof.
   intros decls tg mt top hretro wfs haf. rewrite /decls /born_arm_b.
-  case hokb: (mvp_env_okb_n ncs base); [|discriminate].
-  case hgate: (mvp_kkbx_born_okb (orc := orc) (cf := cf) sb wd ftf ft2f Lff univs retro base kn md); [|discriminate].
-  rewrite /born_arm_certb.
-  case hX: (mvp_born_pre_env_upa base kn md) => [X|]; [|discriminate].
-  cbv zeta. case: (mvp_bkeys _) => [|dk ks]; [discriminate|]. intros hb.
-  have c := born_kkbx_cert_bt (hup := hup) (hpxs := hpxs) sb wd ftf ft2f Lff univs retro (ft := ft) (Some tu) true true
-    base kn md _ _ _ _ _ hgate hb wfs.
+  case hokb: (mvp_env_okb_n ncs base); [|discriminate]. intros hb.
   have wfb := mvp_kk_wf_tail univs retro _ _ wfs.
   have [hafb _] := mvp_kk_axf_tail univs retro _ _ haf.
   have Rb : realized_env_model (mk_global_env univs base retro) (genv_checked_n ncs base).
   { destruct wfb as [[hu] hd]. exact (nested_env_model_n ncs univs retro base (hup := hup) hretro hu hd hafb hokb). }
-  have wT : wf (positivity_criterion := mvp_true_pc) (mk_global_env univs decls retro)
-    := wf_production_transfer mvp_true_pc_accepts _ wfs.
-  have [wft [g' Rg']] := mvp_kkbx_born_core (orc := orc) (ft := ft) (hxf := hxf) (cf := cf) sb wd ftf ft2f Lff
-    (pcd := mvp_true_pc) (pstd := born_env_true_pst) (hnposd := born_env_true_npos) (hpxs := hpxs) (hup := hup)
-    univs retro base kn md _ wfb wT Rb hgate c.
-  have ne : kn <> tg by (intros e'; exact (mvp_target_name_neq base kn (eq_sym e'))).
-  split.
-  - exact (mvp_kkb_top_wf (pc := mvp_true_pc) (pst := born_env_true_pst) univs retro base kn _ tg _ ne wT
-      (wf_production_transfer mvp_true_pc_accepts _ wft)).
-  - exists g'. exact Rg'.
+  exact (born_step_model kn md base _ wfs Rb hb).
 Qed.
 
 (** Consistency, in the shape of [checked_consistency_gen_n]: typing in

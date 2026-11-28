@@ -23,7 +23,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclaratio
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
   ModelPCUICLemmas NestedMvpInfer NestedMvpCtxInst NestedMvpILead NestedMvpIContainer NestedMvpNorm NestedMvpNormPass NestedMvpNctConv
   NestedMvpXOracle NestedMvpXOracleTyp NestedMvpBetaX NestedMvpShare.
-From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpBetaMt.
+From MetaRocq.SetModel Require Import NestedMvpCapSort NestedMvpLateG NestedMvpS2L NestedMvpBetaMt.
 From MetaRocq.SetModel Require Import NestedMvpCapT NestedMvpFixT.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -5226,7 +5226,7 @@ Theorem copy_ncc_typed_genlx_f_ag (wfΣt : wf Σt.1)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb C cmd 0) = true) (hro : mvp_order_gb lsc ue D target C k cmd = true)
   (hlead : mvp_copy_lead_gb lic C cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
   (hbfree0 : mvp_beta_idx_okb_y D target true (Some []) k cmd = true \/ mvp_blead_gb lic target k cmd = true)
-  (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
+  (hs2k : mvp_s2_key_okb_l lsc target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c)
   (g : nat) (fb : nat -> term -> option nested_field_view) (P : nat -> Prop)
@@ -5270,7 +5270,7 @@ Proof.
      reference to the block, whose copy field is the body of the lift);
      when the container has indices no constructor has an S2 field and
      the lead is the β-lead *)
-  have [hs2g hs2f] := mvp_s2_key_okb_spec D target mvp_ssw k cmd hs2k bc c hbI hcI.
+  have [hs2g hs2f] := mvp_s2_key_okb_l_spec lsc target mvp_ssw k cmd hs2k bc c hbI hcI.
   set (gs := mvp_slead target mvp_ssw k 0 (List.rev c.(cstr_args))) in *.
   have [hlf0 hlr0] : (forall Ξ1 d Ξ2, List.rev c.(cstr_args) = Ξ1 ++ d :: Ξ2 ->
       mvp_lead_fieldb_g lic C cmd (cmd.(ind_params) ,,, List.rev (firstn gs (List.rev c.(cstr_args)))) gs #|Ξ1| d.(decl_type)) ×
@@ -5885,7 +5885,7 @@ Proof.
   { intros Ξ1 d Ξ2 e. apply (sorts_local_ctx_nth _ _ _ _ _ hcargs Ξ1 d Ξ2 e). apply hbody. rw e.
     apply in_or_app. right. now left. }
   refine (copy_ncc_typed_genlx_f_ag (fxt := mvp_beta_or_b target mvp_ssw) (fxs := mvp_fix_sort_beta target) (csf := csl)
-    (hcf0 := hcsl0) (hcfS := hcslS) wfΣt hrs hro hlead hcix hbfree0 hs2k hassum b0 bc j c hb hj g fb P L G hLlen hGL hgs hglead hrf hbg hGb _
+    (hcf0 := hcsl0) (hcfS := hcslS) wfΣt hrs hro hlead hcix hbfree0 (mvp_s2_key_okb_l_of lsc target D hlsc_of _ _ _ hs2k) hassum b0 bc j c hb hj g fb P L G hLlen hGL hgs hglead hrf hbg hGb _
     (fun _ _ => unit) (fun _ _ _ _ => tt) tt (fun Ξ1 d Ξ2 v Ξc e1 e2 e3 e4 e5 _ => hborn Ξ1 d Ξ2 v Ξc e1 e2 e3 e4 e5)).
   refine (copy_fix_ok_beta_ag hxo wfΣt (List.rev c.(cstr_args)) g (Nat.min (mvp_slead target true k 0 (List.rev c.(cstr_args))) g) (Nat.le_min_r _ _)
     fb L G hLlen hGb hne hT _ _ _ _ _ _).

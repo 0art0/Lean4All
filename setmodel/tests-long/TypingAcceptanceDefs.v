@@ -559,7 +559,7 @@ Definition final_of (P : option PT) : Prop :=
 Lemma final_of_acc15b P : acc_of acc15b P = true -> final_of P.
 Proof.
   destruct P as [[[[[[[d' tg] md2] ft] ft2] b] md']|]; [|discriminate].
-  exact (fun h => h).
+  intros h. apply mvp_born_okb_final_of_gul15b. exact h.
 Qed.
 
 (** The check of a replaced step of the born fold, on prepared data. *)
@@ -569,7 +569,8 @@ Lemma kkb_born_okb_of (o0 : mvp_orc) (d' : global_declarations) (md' : mutual_in
 Proof.
   unfold full_of, prep_at, mvp_kkb_born_okb.
   destruct (mvp_born_pre_env d' kn md') as [md2|]; [|discriminate].
-  exact (fun h => h).
+  intros h. apply andb_prop in h. destruct h as [hs ha]. apply andb_true_intro. split; [exact hs|].
+  apply mvp_born_okb_final_of_gul15b. exact ha.
 Qed.
 
 (** ** The same boolean in three parts
@@ -616,7 +617,8 @@ Proof.
   apply andb_prop in h0. destruct h0 as [h0 h2].
   apply andb_prop in h0. destruct h0 as [hs h1].
   apply andb_true_intro. split; [exact hs|].
-  exact (mvp_born_okb_final_of true Σ kn tg md2 (fun T => mvp_tab_levels_e Σ md' md2 T) b h1 h2 h3 h4 h5 h6 h7 h8).
+  unfold mvp_born_okb_gul15b, mvp_born_okb_gul15k, mvp_born_okb_gulb.
+  rewrite h1, h2, h3, h4, h5, h6, h7, h8. reflexivity.
 Qed.
 End Parts.
 

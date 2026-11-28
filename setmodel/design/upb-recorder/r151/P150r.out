@@ -1,0 +1,7 @@
+     = true
+     : bool
+Finished transaction in 1263.86 secs (1260.282u,3.469s) (successful)
+     = true
+     : bool
+Finished transaction in 11089.223 secs (11084.153u,4.652s) (successful)
+EXIT 0

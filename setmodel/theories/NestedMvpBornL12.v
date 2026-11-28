@@ -51,6 +51,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec
   NestedMvpBornTyping NestedMvpBornIdx NestedMvpBornCtor NestedMvpBornOld NestedMvpBornGxS NestedMvpBornLx NestedMvpBornKeyS NestedMvpLateG NestedMvpBornLeadX NestedMvpBornLeadGx NestedMvpInferP NestedMvpBornLp NestedMvpConvRup2 NestedMvpBornL10 NestedMvpBetaMt NestedMvpBornMt NestedMvpConvD10 NestedMvpBornL11
   NestedMvpBornFields NestedMvpBornCtorB NestedMvpBornLeadGx2 NestedMvpBornMtB.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SetModel Require Import NestedMvpLateG NestedMvpS2L.
 From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
 From MetaRocq.PCUIC Require PCUICContextConversionTyp.
 From MetaRocq.SetModel Require Import NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpTyping
@@ -125,15 +126,47 @@ Qed.
 
 (** The key check of NestedMvpBornLp.v with the born-aware β part, the β
     alternatives read in a block [mtc]. *)
-Definition mvp_born_keyb_mtgb (mtc : mutual_inductive_body) (b : mvp_bshared) : bool :=
+(** Run 151: the per-key lifted-reference check [s2] is a parameter
+    ([mvp_born_keyb_mtgb_s]); the run 66 check is the instance at the
+    strict check [mvp_s2_key_okb], the born route of the final acceptance
+    reads it at the late sort check [lsc] ([mvp_s2_key_okb_l],
+    NestedMvpS2L.v; [mvp_born_keyb_bgb_p]). *)
+Definition mvp_born_keyb_mtgb_s (s2 : mvp_key -> mutual_inductive_body -> bool)
+  (mtc : mutual_inductive_body) (b : mvp_bshared) : bool :=
   forallb (fun k => match mvp_container Σ k with
     | Some cmd => let caps := mvp_bcaps b.(bsh_T) k in
       let ue := if mvp_container_capb_atl_n3 sb Σ target md b.(bsh_T) None k cmd b.(bsh_mt) caps then None else Some (mvp_levels md cmd) in
       if mvp_icontainer_nu cmd then if cmd.(ind_npars) =? #|k.2| then
       if mvp_order_gb lsc ue Σ target k.1.1 k cmd then
-      if mvp_s2_key_okb Σ target mvp_ssw k cmd then mvp_beta_key_okb_n3b b.(bsh_T) ue k cmd mtc caps
+      if s2 k cmd then mvp_beta_key_okb_n3b b.(bsh_T) ue k cmd mtc caps
       else false else false else false else false
     | None => true end) (mvp_bkeys b.(bsh_T)).
+
+Definition mvp_born_keyb_mtgb (mtc : mutual_inductive_body) (b : mvp_bshared) : bool :=
+  mvp_born_keyb_mtgb_s (mvp_s2_key_okb Σ target mvp_ssw) mtc b.
+
+Lemma mvp_born_keyb_mtgb_s_mono (s1 s2 : mvp_key -> mutual_inductive_body -> bool)
+  (h : forall k cmd, s1 k cmd -> s2 k cmd) mtc b :
+  mvp_born_keyb_mtgb_s s1 mtc b -> mvp_born_keyb_mtgb_s s2 mtc b.
+Proof.
+  rewrite /mvp_born_keyb_mtgb_s. move/forallb_forall => hb. apply/forallb_forall => k hk.
+  move: (hb k hk). destruct (mvp_container Σ k) as [cmd|]; [|done]. cbv zeta.
+  destruct mvp_icontainer_nu; [|done]. destruct (_ =? _); [|done]. destruct mvp_order_gb; [|done].
+  destruct (s1 k cmd) eqn:e1; [by rewrite (h _ _ e1)|done].
+Qed.
+
+Lemma mvp_born_keyb_mtgb_s_in s2 mtc b k cmd : mvp_born_keyb_mtgb_s s2 mtc b -> In k (mvp_bkeys b.(bsh_T)) ->
+  mvp_container Σ k = Some cmd ->
+  let caps := mvp_bcaps b.(bsh_T) k in
+  let ue := if mvp_container_capb_atl_n3 sb Σ target md b.(bsh_T) None k cmd b.(bsh_mt) caps then None else Some (mvp_levels md cmd) in
+  [/\ icontainer_nu_spec cmd, cmd.(ind_npars) = #|k.2|, mvp_order_gb lsc ue Σ target k.1.1 k cmd = true, s2 k cmd &
+      mvp_beta_key_okb_n3b b.(bsh_T) ue k cmd mtc caps = true].
+Proof.
+  unfold mvp_born_keyb_mtgb_s. move/forallb_forall => h hin hc. move: (h k hin). rw hc. cbv zeta.
+  destruct (mvp_icontainer_nu cmd) eqn:e1; [|done]. destruct (Nat.eqb_spec cmd.(ind_npars) #|k.2|) as [e2|]; [|done].
+  destruct (mvp_order_gb lsc _ Σ target k.1.1 k cmd); [|done]. destruct (s2 k cmd); [|done].
+  intros hb. split; [exact (proj1 (mvp_icontainer_nu_spec cmd) e1)|exact e2|reflexivity|reflexivity|exact hb].
+Qed.
 
 Lemma mvp_born_keyb_mtgb_in mtc b k cmd : mvp_born_keyb_mtgb mtc b -> In k (mvp_bkeys b.(bsh_T)) ->
   mvp_container Σ k = Some cmd ->
@@ -141,15 +174,18 @@ Lemma mvp_born_keyb_mtgb_in mtc b k cmd : mvp_born_keyb_mtgb mtc b -> In k (mvp_
   let ue := if mvp_container_capb_atl_n3 sb Σ target md b.(bsh_T) None k cmd b.(bsh_mt) caps then None else Some (mvp_levels md cmd) in
   [/\ icontainer_nu_spec cmd, cmd.(ind_npars) = #|k.2|, mvp_order_gb lsc ue Σ target k.1.1 k cmd = true, mvp_s2_key_okb Σ target mvp_ssw k cmd &
       mvp_beta_key_okb_n3b b.(bsh_T) ue k cmd mtc caps = true].
-Proof.
-  unfold mvp_born_keyb_mtgb. move/forallb_forall => h hin hc. move: (h k hin). rw hc. cbv zeta.
-  destruct (mvp_icontainer_nu cmd) eqn:e1; [|done]. destruct (Nat.eqb_spec cmd.(ind_npars) #|k.2|) as [e2|]; [|done].
-  destruct (mvp_order_gb lsc _ Σ target k.1.1 k cmd); [|done]. destruct (mvp_s2_key_okb Σ target mvp_ssw k cmd); [|done].
-  intros hb. split; [exact (proj1 (mvp_icontainer_nu_spec cmd) e1)|exact e2|reflexivity|reflexivity|exact hb].
-Qed.
+Proof. exact (mvp_born_keyb_mtgb_s_in _ mtc b k cmd). Qed.
 
 Definition mvp_born_keyb_shgb (b : mvp_bshared) : bool := mvp_born_keyb_mtgb b.(bsh_sh).(msh_mt) b.
 Definition mvp_born_keyb_bgb (b : mvp_bshared) : bool := mvp_born_keyb_mtgb b.(bsh_mt) b.
+Definition mvp_born_keyb_bgb_p (b : mvp_bshared) : bool :=
+  mvp_born_keyb_mtgb_s (mvp_s2_key_okb_l lsc target mvp_ssw) b.(bsh_mt) b.
+
+Lemma mvp_born_keyb_bgb_p_of (hle : mvp_lsc_le Σ lsc) b : mvp_born_keyb_bgb b -> mvp_born_keyb_bgb_p b.
+Proof.
+  exact (mvp_born_keyb_mtgb_s_mono (mvp_s2_key_okb Σ target mvp_ssw) (mvp_s2_key_okb_l lsc target mvp_ssw)
+    (fun k cmd => mvp_s2_key_okb_l_of lsc target Σ hle mvp_ssw k cmd) b.(bsh_mt) b).
+Qed.
 
 (** The acceptance [mvp_born_okb_gulx] (NestedMvpBornLx.v) with the lead
     conjunct [mvp_born_ctorsb_n3x2] and the born-aware entry check; the

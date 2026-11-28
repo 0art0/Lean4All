@@ -10,7 +10,9 @@
 
     - [mvp_born_okb_final]: the acceptance; it evaluates the accepting arm
       only (no older arm is evaluated first);
-    - [mvp_born_okb_final_gul15]: it implies the top of the tower;
+    - [mvp_born_okb_final_of_gul15b]: the accepting arm implies it (run
+      151; it reads late fields at the late sort check, so it no longer
+      implies the tower);
     - [mvp_born_okb_final_inv]: its eight conjuncts at the final oracles;
     - [mvp_born_okb_final_entry], [mvp_born_okb_final_key]: the facts of
       one entry and of one key of an accepted table (entry check, key
@@ -48,7 +50,7 @@ From MetaRocq.PCUIC Require Import PCUICWeakeningEnv.
 From MetaRocq.PCUIC Require PCUICContextConversionTyp.
 From MetaRocq.SetModel Require Import NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedMvpTyping
   NestedMvpNorm NestedMvpNormPass NestedMvpNctConv NestedMvpXOracle
-  NestedMvpBetaX NestedMvpXOracleS NestedMvpXOracleSTyp NestedMvpBornL12 NestedMvpBornL15.
+  NestedMvpBetaX NestedMvpXOracleS NestedMvpXOracleSTyp NestedMvpBornL12 NestedMvpBornL15 NestedMvpS2L.
 Set Default Goal Selector "!".
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
@@ -62,12 +64,14 @@ Local Abbreviation lsc10 := (mvp_lsc_p (mvp_copy_cvy10 Σ) Σ).
 Local Abbreviation acb := (mvp_acb_n15 Σ kn target md).
 
 (** The final acceptance: the accepting arm of [mvp_born_okb_gul15],
-    called directly. *)
+    called directly.  Run 151: its key check is [mvp_born_keyb_bgb_p]
+    (NestedMvpBornL12.v), the per-key lifted-reference check reading late
+    fields at the late sort check [lsc10] (which accepts the polymorphic
+    instance [mvp_poly_inst]); the run 123 acceptance [mvp_born_okb_gul15b]
+    implies it ([mvp_born_okb_final_of_gul15b]). *)
 Definition mvp_born_okb_final (Lf : mvp_btab -> LevelSet.t) (b : mvp_bshared) : bool :=
-  mvp_born_okb_gul15b sb Σ kn target md acb Lf b.
+  mvp_born_okb_gul15k sb Σ kn target md acb (mvp_born_keyb_bgb_p sb Σ target md lic10 lsc10 (mvp_xoko_x Σ)) Lf b.
 
-Lemma mvp_born_okb_final_gul15 Lf b : mvp_born_okb_final Lf b -> mvp_born_okb_gul15 sb Σ kn target md acb Lf b.
-Proof. exact (mvp_born_okb_gul15_of_gul15b sb Σ kn target md acb Lf b). Qed.
 
 (** The eight conjuncts. *)
 Lemma mvp_born_okb_final_inv Lf b : mvp_born_okb_final Lf b ->
@@ -75,14 +79,30 @@ Lemma mvp_born_okb_final_inv Lf b : mvp_born_okb_final Lf b ->
       mvp_born_allb_n3u sb Σ target md (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy10 Σ) (Some (Lf b.(bsh_T))) b,
       mvp_born_ctorsb_n3x2 sb lic10 lsc10 Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T),
       mvp_born_consb_t Σ md b.(bsh_sh).(msh_keys) b.(bsh_T) &
-      mvp_born_keyb_bgb sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) b] /\
+      mvp_born_keyb_bgb_p sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) b] /\
   [/\ mvp_copies_validb_bsh Σ kn target md b,
       mvp_copy_capb_lb_l sb Σ kn target md acb (mvp_copy_dv10 Σ) lic10 lsc10 (mvp_xoko_x Σ) (Lf b.(bsh_T)) b &
       mvp_origs_validb_bsh kn target md b].
 Proof. exact (mvp_born_okb_gul15k_inv sb Σ kn target md acb _ Lf b). Qed.
 
 (** The converse: the acceptance is the conjunction of its eight conjuncts
-    (used by the long test to check them in separate files). *)
+    (used by the long test to check them in separate files); [_of_p] at
+    the run 151 key check, [_of] at the run 123 one. *)
+Lemma mvp_born_okb_final_of_p Lf b :
+  mvp_bixk_closedb_n2 sb Σ target md b.(bsh_T) ->
+  mvp_born_allb_n3u sb Σ target md (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy10 Σ) (Some (Lf b.(bsh_T))) b ->
+  mvp_born_ctorsb_n3x2 sb lic10 lsc10 Σ target md b.(bsh_sh).(msh_keys) b.(bsh_T) ->
+  mvp_born_consb_t Σ md b.(bsh_sh).(msh_keys) b.(bsh_T) ->
+  mvp_born_keyb_bgb_p sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) b ->
+  mvp_copies_validb_bsh Σ kn target md b ->
+  mvp_copy_capb_lb_l sb Σ kn target md acb (mvp_copy_dv10 Σ) lic10 lsc10 (mvp_xoko_x Σ) (Lf b.(bsh_T)) b ->
+  mvp_origs_validb_bsh kn target md b ->
+  mvp_born_okb_final Lf b.
+Proof.
+  rw /mvp_born_okb_final /mvp_born_okb_gul15k /mvp_born_okb_gulb.
+  by move=> -> -> -> -> -> -> ->.
+Qed.
+
 Lemma mvp_born_okb_final_of Lf b :
   mvp_bixk_closedb_n2 sb Σ target md b.(bsh_T) ->
   mvp_born_allb_n3u sb Σ target md (lookup_global Σ) mvp_poly_inst (mvp_copy_cvy10 Σ) (Some (Lf b.(bsh_T))) b ->
@@ -94,8 +114,15 @@ Lemma mvp_born_okb_final_of Lf b :
   mvp_origs_validb_bsh kn target md b ->
   mvp_born_okb_final Lf b.
 Proof.
-  rw /mvp_born_okb_final /mvp_born_okb_gul15b /mvp_born_okb_gul15k /mvp_born_okb_gulb.
-  by move=> -> -> -> -> -> -> ->.
+  move=> h1 h2 h3 h4 h5.
+  exact (mvp_born_okb_final_of_p Lf b h1 h2 h3 h4
+    (mvp_born_keyb_bgb_p_of sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) (mvp_lsc_le_p _ _) b h5)).
+Qed.
+
+Lemma mvp_born_okb_final_of_gul15b Lf b : mvp_born_okb_gul15b sb Σ kn target md acb Lf b -> mvp_born_okb_final Lf b.
+Proof.
+  move=> h. have [[h1 h2 h3 h4 h5] [h6 h7 h8]] := mvp_born_okb_gul15k_inv sb Σ kn target md acb _ Lf b h.
+  exact (mvp_born_okb_final_of Lf b h1 h2 h3 h4 h5 h6 h7 h8).
 Qed.
 
 Lemma mvp_born_okb_final_copy Lf b : mvp_born_okb_final Lf b ->
@@ -127,11 +154,11 @@ Lemma mvp_born_okb_final_key Lf b k cmd : mvp_born_okb_final Lf b -> In k (mvp_b
   let ue := if mvp_container_capb_atl_n3 sb Σ target md b.(bsh_T) None k cmd b.(bsh_mt) caps then None
             else Some (mvp_levels md cmd) in
   [/\ icontainer_nu_spec cmd, cmd.(ind_npars) = #|k.2|, mvp_order_gb lsc10 ue Σ target k.1.1 k cmd = true,
-      mvp_s2_key_okb Σ target mvp_ssw k cmd &
+      mvp_s2_key_okb_l lsc10 target mvp_ssw k cmd &
       mvp_beta_key_okb_n3b sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) b.(bsh_T) ue k cmd b.(bsh_mt) caps = true].
 Proof.
   move=> /mvp_born_okb_final_inv [[_ _ _ _ hk] _].
-  exact (mvp_born_keyb_mtgb_in sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) b.(bsh_mt) b k cmd hk).
+  exact (mvp_born_keyb_mtgb_s_in sb Σ target md lic10 lsc10 (mvp_xoko_x Σ) _ b.(bsh_mt) b k cmd hk).
 Qed.
 
 End Final.

@@ -21,6 +21,7 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer Ne
   NestedMvpBornCtorN15 NestedMvpBornLeadGx2 NestedMvpBornL12 NestedMvpXOracleS NestedMvpXOracleSTyp NestedMvpBornFields NestedMvpBetaX
   NestedMvpBornChecks NestedMvpBornCtor.
 From Stdlib Require Import ssreflect ssrbool.
+From MetaRocq.SetModel Require Import NestedMvpS2L.
 Set Default Goal Selector "!".
 
 Import PCUICEnvironment.
@@ -112,7 +113,7 @@ Theorem born_ctor_typed_n15_gl (wfΣt : wf Σt.1)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_order_gb lsc ue D target k.1.1 k cmd = true)
   (hlead : mvp_copy_lead_gb lic k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
   (hbfree0 : mvp_beta_idx_okb_y D target true (Some []) k cmd = true \/ mvp_blead_gb lic target k cmd = true)
-  (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
+  (hs2k : mvp_s2_key_okb_l lsc target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   b0 bc j c (hb : nth_error cmd.(ind_bodies) b0 = Some bc) (hj : nth_error bc.(ind_ctors) j = Some c)
   (fb := mvp_born_fb_n3 sb D target md T k.1.1 cmd k (kcT k) (List.rev c.(cstr_args)))
@@ -185,7 +186,7 @@ Theorem born_ctor_typed_n15_x (wfΣt : wf Σt.1)
      nested_field_target target u #|mvp_originals D kn target md| v)
   (hrs : mvp_ctors_allb cmd (mvp_rec_sorts_okb k.1.1 cmd 0) = true) (hro : mvp_order_gb lsc ue D target k.1.1 k cmd = true)
   (hlead : mvp_copy_lead_gb lic k.1.1 cmd) (hcix : mvp_copy_indices_wb mvp_wx cvx ue D k cmd)
-  (hs2k : mvp_s2_key_okb D target mvp_ssw k cmd = true)
+  (hs2k : mvp_s2_key_okb_l lsc target mvp_ssw k cmd = true)
   (hassum : forall bc c, In bc cmd.(ind_bodies) -> In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args))
   (hrec : mvp_rec_ctors_okb_n3 sb D target md T k (kcT k) cmd)
   (hbk : mvp_beta_key_okb_n3b sb D target md lic lsc (mvp_xoko_x D) T ue k cmd mt (kcT k))
@@ -273,7 +274,7 @@ Proof.
     have hbody : forall d, In d A -> d.(decl_body) = None.
     { intros d hd. apply in_rev in hd. have := proj1 (forallb_forall _ _) (hassum bc c hbI hcI) d hd.
       destruct d as [na [bd|] ty sd]; cbn; [discriminate|reflexivity]. }
-    have [hs2g hs2f] := mvp_s2_key_okb_spec D target mvp_ssw k cmd hs2k bc c hbI hcI.
+    have [hs2g hs2f] := mvp_s2_key_okb_l_spec lsc target mvp_ssw k cmd hs2k bc c hbI hcI.
     have hgs : g <= gs by apply Nat.le_min_l.
     have hxo := mvp_xoko_x_sound (pst := pst) (gcc := gcc) Σ0 kn target md cps (hup := hup) wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue.
     refine (copy_fix_ok_beta_ag Σ0 kn target md cps wfΣ0 hud fkn ftg onI hblk hpa hidx hcps0 ue hue k cmd hcm hcons (kcT k) mt mt
@@ -307,7 +308,7 @@ Proof.
           apply/orP; [left|right]; exact hl.
       * have := proj2 (hbc Ξ1 d Ξ2 eA) hd hib ltac:(by rewrite h).
         move/(mvp_late_lt_g_spec lsc ue D hlsc_of target cmd k _ _ _) => [hl|hl]; apply/orP; [left|right]; exact hl.
-      * apply/orP; left. exact (mvp_late_fieldb_g_of D lsc hlsc_of cmd _ d (proj2 (hs2f Ξ1 d Ξ2 eA) hd hib h)).
+      * apply/orP; left. exact (proj2 (hs2f Ξ1 d Ξ2 eA) hd hib h).
     + intros Ξ1 d Ξ2 t' eA hd hbt.
       have hf := proj1 (hbc Ξ1 d Ξ2 eA).
       exact (mvp_beta_fieldb_x_some (mvp_xoko_x D ue) ue D target md _ _ _ _ k _ d t' hf hbt).
