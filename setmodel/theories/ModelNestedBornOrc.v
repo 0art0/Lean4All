@@ -9,6 +9,7 @@ From MetaRocq.PCUIC Require PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import NestedFixedPoint ModelSets ModelPCUICLemmas ModelInterp.
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelTelescope ModelRealizedEnvironment.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv SupportedNestedSpec NestedMutualSyntax.
+From MetaRocq.SetModel Require Import ModelNestedBetaInst.
 From MetaRocq.SetModel Require Import NestedMvpInfer NestedMvpIContainer NestedMvpCompile NestedMvpTarget NestedMvpNonUniform.
 From MetaRocq.SetModel Require Import NestedMvpNpCapSyn NestedMvpNpCapSynIx NestedMvpShare NestedMvpShareIx NestedMvpBorn.
 From MetaRocq.SetModel Require Import NestedMvpCompileIx NestedMvpIContainerIx NestedMvpOrigIxChecks NestedMvpBornTwinsIx NestedMvpBornNoInner.
@@ -71,6 +72,39 @@ Proof.
   exact (TauSource.tau_xokw_mem_mt (ft := ftf rest kn tg md) (hxf := hxf) univs retro rest kn tg md g0 _ caps (hup := hup)
     mt m wfr m0 ftg φ v valid ue hue [] D Y γ x A hD h).
 Qed.
+
+(** Run 144: the membership oracle extended by the universe-instance
+    comparison of [ModelNestedBetaInst] ([born_xokc ⊇ mvp_beta_xokw]). *)
+Lemma born_hk_xokc ue (hue : mvp_ue_ok ue (global_levels univs)) :
+  forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
+  let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in
+  forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall (k : mvp_key) D Y γ x A,
+  (mvp_is_app Y = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  born_xokc ue rest D Y x A = true ->
+  interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
+Proof.
+  intros g0 m0 m g' φ v valid k D Y γ x A hD.
+  refine (born_xokc_mem Σt hup _ m φ v valid ue hue rest _ g' _ D Y γ x A hD
+    (fun x0 A0 => born_hk_xok ue hue g0 m0 m φ v valid k D Y γ x0 A0 hD)).
+  - intros kd hkd. right. exact hkd.
+  - intros Ii u w l hs. cbn [g' tau_target_genv_at g_ind].
+    destruct (inductive_mind Ii == tg) eqn:e; [|reflexivity].
+    apply eqb_eq in e. exfalso. move: hs. rewrite e.
+    by rewrite (proj1 (fresh_global_iff_lookup_global_None tg rest) ftg).
+Qed.
+
+Lemma born_hk_xoks c ue (hue : mvp_ue_ok ue (global_levels univs)) :
+  forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
+  let g' := tau_target_genv_at (block_step g0 tg mt) tg mt caps in
+  forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
+  forall (k : mvp_key) D Y γ x A,
+  (mvp_is_app Y = true -> forall i B, nth_error D i = Some B -> mvp_wfu 0 B = true ->
+     γ i ∈ interp g' (subst_instance_valuation [] v) junk B) ->
+  born_xos c ue rest D Y x A = true ->
+  interp g' (subst_instance_valuation [] v) γ x ∈ interp g' (subst_instance_valuation [] v) γ A.
+Proof. destruct c; [exact (born_hk_xokc ue hue)|exact (born_hk_xok ue hue)]. Qed.
 
 (** The typed conversion oracle ([hk_nok] of [born_kbx_tau]). *)
 Lemma born_hk_nok :
@@ -216,7 +250,7 @@ Proof. rewrite /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
     discharged (by [born_kfactsb], [born_kcapsb] and the oracle
     soundness).  Left: [hokb] at these oracles, [hk_args] and the
     structural context of [born_kbx_tau]. *)
-Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_orcx xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
   (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb hk_args
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
@@ -225,12 +259,22 @@ Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc 
     sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0
     blk wd hold hcok hccl hdeps hd1
     (born_hcu B.(bsh_T) (born_kfactsb_cu _ hkf'))
-    (fun _ => mvp_beta_xokw ue rest) (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
-    rdf (BornDen.born_rdalt tg B.(bsh_T) (fun _ => mvp_beta_xokw ue rest) (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md) rdf) dk rk
+    xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
+    rdf (BornDen.born_rdalt tg B.(bsh_T) xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md) rdf) dk rk
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
-    hokb (fun k fd q tc h => h) (born_hk_xok ue hue) born_hk_nok (born_hk_decl B.(bsh_T))
+    hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl B.(bsh_T))
     (born_hk_inst B.(bsh_T) (born_kfactsb_inst _ hkf'))
     (born_hk_free B.(bsh_T) (born_kfactsb_free _ hkf')) hk_args (born_hk_caps B.(bsh_T) hkc)
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+
+(** The old statement: [born_kbx_tau_orcx] at the gate oracle. *)
+Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
+  (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb hk_args
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  born_kbx_tau_orcx (fun _ => mvp_beta_xokw ue rest) (born_hk_xok ue hue) md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hkc hokb hk_args
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 
 End BornOrc.

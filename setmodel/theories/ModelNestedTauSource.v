@@ -564,12 +564,20 @@ Qed.
 
 (** Run 21 (ruling 3): membership of an open key argument without block
     occurrence: [Ecap] satisfies [params ,,, Γ1]. *)
-Lemma tau_open_mem ui a p γ : tau_open_arg ui a p ->
+(** Run 144: the open-argument membership, generalised over the source of
+    the soundness of the argument in the capture environment. *)
+Definition tau_open_data ui (p : context_decl) (Γ1 : context) : Prop :=
+  closedu 0 (subst_instance ui p.(decl_type)) /\ tau_free tg 0 (subst_instance ui p.(decl_type)) = true /\
+  #|Γ1| = m /\
+  (forall i d, nth_error Γ1 i = Some d -> nth_error (List.rev capTs) i = Some d.(decl_type)) /\
+  Forall (fun d => d.(decl_body) = None /\ closedu 0 d.(decl_type)) (Γ1 ++ mt.(ind_params)).
+
+Lemma tau_open_mem_g ui a p γ Γ1 : tau_open_data ui p Γ1 ->
+ (sat_ctx gt v Ecap (mt.(ind_params) ,,, Γ1) ->
+   interp g' wt Ecap a ∈ interp gt v Ecap (subst_instance ui p.(decl_type))) ->
  interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type).
 Proof.
- intros (Γ1 & k & cu & hfree & cuT & tfT & hl1 & hty1 & hall & [ht]).
- destruct ((realized_sound_in Σ gt φ Σ0 modeled wellformed heq0).1 _ a _ ht) as [hw hb].
- destruct hb as [hm _].
+ intros (cuT & tfT & hl1 & hty1 & hall) hsnd.
  apply Forall_app in hall as [hall1 hallp].
  assert (hpar : sat_ctx gt v (fun n => Ecap (#|Γ1| + n)) mt.(ind_params)).
  { assert (hts : tsat gt wt (ptel mt) junk Bs).
@@ -592,12 +600,23 @@ Proof.
      refine (trans _ (sym e)). exact (interp_closed gt wt 0 _ junk ρ _ free (fun n hn => match Nat.nlt_0_r n hn with end)). }
    exact (transpS (fun Y => Ecap i ∈ Y) ec (transpS (fun x => x ∈ _) (sym ev) fit)). }
  have hsat : sat_ctx gt v Ecap (mt.(ind_params) ,,, Γ1) := tau_sat_ctx_pre gt v Ecap Γ1 mt.(ind_params) hpar hcapb hcap.
- have hmem := hm v Ecap valid hsat.
+ have hmem := hsnd hsat.
  assert (eR : interp gt v Ecap (subst_instance ui p.(decl_type)) ≡
    interp gt (subst_instance_valuation ui v) γ p.(decl_type)).
  { refine (trans (interp_closed gt v 0 _ _ γ _ tfT (fun n hn => match Nat.nlt_0_r n hn with end)) _).
    exact (interp_subst_instance gt v ui _ γ (rm_ok _ _ modeled)). }
  refine (transpS (fun Y => _ ∈ Y) eR _). clear eR.
+ exact hmem.
+Qed.
+
+Lemma tau_open_mem ui a p γ : tau_open_arg ui a p ->
+ interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type).
+Proof.
+ intros (Γ1 & k & cu & hfree & cuT & tfT & hl1 & hty1 & hall & [ht]).
+ refine (tau_open_mem_g ui a p γ Γ1 (conj cuT (conj tfT (conj hl1 (conj hty1 hall)))) _). intros hsat.
+ destruct ((realized_sound_in Σ gt φ Σ0 modeled wellformed heq0).1 _ a _ ht) as [hw hb].
+ destruct hb as [hm _].
+ have hmem := hm v Ecap valid hsat.
  refine (transpS (fun Y => Y ∈ _) _ hmem).
  refine (trans _ (sym (tau_free_interp gt tg mt caps ut v k a Ecap hfree))).
  have eu := interp_subst_instance gt v ut a Ecap (rm_ok _ _ modeled).
@@ -611,12 +630,25 @@ Proof.
  intros [_ [h|[h|[h|h]]]]; [exact (tau_arg_r14_mem ui cu a p γ h)|exact (tau_hole_mem ui a p γ h)|exact (tau_hole_p_mem ui a p γ h)|exact (tau_open_mem ui a p γ h)].
 Qed.
 
-Lemma tau_args_tsat ui (cu : closedu_instance 0 ui) args ps γ :
- Forall2 (tau_arg_g ui) args ps -> tsat gt (subst_instance_valuation ui v) ps γ (map (interp g' wt Ecap) args).
+(** Run 144: the key-fit lemmas are generic over the argument predicate
+    [Pa], given its soundness in the capture environment. *)
+Section ArgPred.
+Context (Pa : Instance.t -> term -> context_decl -> Prop) (ui : Instance.t)
+  (hPb : forall a p, Pa ui a p -> p.(decl_body) = None)
+  (hPa : forall a p γ, Pa ui a p ->
+     interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type)).
+
+Lemma tau_args_tsatg args ps γ :
+ Forall2 (Pa ui) args ps -> tsat gt (subst_instance_valuation ui v) ps γ (map (interp g' wt Ecap) args).
 Proof.
  intros h. induction h as [|a p args ps ha _ IH] in γ |- *; [exact ttS|].
- cbn. rw (proj1 ha). split; [|exact (IH _)]. exact (tau_arg_mem ui cu a p γ ha).
+ cbn. rw (hPb a p ha). split; [exact (hPa a p γ ha)|exact (IH _)].
 Qed.
+End ArgPred.
+
+Lemma tau_args_tsat ui (cu : closedu_instance 0 ui) args ps γ :
+ Forall2 (tau_arg_g ui) args ps -> tsat gt (subst_instance_valuation ui v) ps γ (map (interp g' wt Ecap) args).
+Proof. exact (tau_args_tsatg tau_arg_g ui (fun a p ha => proj1 ha) (tau_arg_mem ui cu) args ps γ). Qed.
 
 Theorem tau_key_pars_fit ui (cu : closedu_instance 0 ui) cmd args :
  #|cmd.(ind_params)| = cmd.(ind_npars) ->
@@ -682,16 +714,39 @@ Proof.
  rewrite (PCUICUnivSubst.closedu_subst_instance ui t hcu) in e. exact e.
 Qed.
 
-Lemma tau_dargs_tsat ui (cu : closedu_instance 0 ui) prev args ps γ : tau_dargs ui prev args ps ->
+Fixpoint tau_dargsf (Pa : Instance.t -> term -> context_decl -> Prop) ui (prev args : list term) (ps : context) : Prop :=
+ match args, ps with
+ | [], [] => True
+ | a :: args, p :: ps =>
+    p.(decl_body) = None /\ Pa ui a (mvp_inst_decl ui prev p) /\
+    (forall j, j < #|prev| -> noccur_between j 1 (subst_instance ui p.(decl_type)) = false -> tau_dsafe (nth j prev (tRel 0))) /\
+    tau_dargsf Pa ui (a :: prev) args ps
+ | _, _ => False
+ end.
+
+Lemma tau_dargs_f ui prev args ps : tau_dargs ui prev args ps -> tau_dargsf tau_arg_g ui prev args ps.
+Proof. induction 1 as [prev|prev a p args ps e h h' _ IH]; cbn; [exact I|]. exact (conj e (conj h (conj h' IH))). Qed.
+
+Lemma tau_dargsf_length Pa ui prev args ps : tau_dargsf Pa ui prev args ps -> #|args| = #|ps|.
+Proof.
+ induction args as [|a args IH] in prev, ps |- *; destruct ps as [|p ps]; cbn; try (intros []; fail); [reflexivity|].
+ intros (_ & _ & _ & h). f_equal. exact (IH _ _ h).
+Qed.
+
+Lemma tau_dargs_tsatg Pa ui (cu : closedu_instance 0 ui)
+ (hPa : forall a p γ, Pa ui a p ->
+    interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type)) prev args ps γ :
+ tau_dargsf Pa ui prev args ps ->
  (forall j, j < #|prev| -> γ j ≡ interp g' wt Ecap (nth j prev (tRel 0))) ->
  tsat gt (subst_instance_valuation ui v) ps γ (map (interp g' wt Ecap) args).
 Proof.
- intros h. induction h as [prev|prev a p args ps hb ha hs _ IH] in γ |- *; intros hγ; [exact ttS|].
- cbn. rw hb. split.
+ induction args as [|a args IH] in prev, ps, γ |- *; destruct ps as [|p ps]; cbn;
+   try (intros []; fail); [intros _ _; exact ttS|].
+ intros (hb & ha & hs & h) hγ. rw hb. split.
  - set (V := subst_instance_valuation ui v).
    set (X := subst_instance ui p.(decl_type)).
    set (γ1 := fun i => γ (i + #|prev|)).
-   have hm := tau_arg_mem ui cu a _ γ1 ha. cbn [mvp_inst_decl decl_type vass] in hm.
+   have hm := hPa a _ γ1 ha. cbn [mvp_inst_decl decl_type vass] in hm.
    refine (transpS (fun Z => _ ∈ Z) _ (transpS (fun Z => _ ∈ Z) (interp_subst_list gt V prev X γ1) hm)).
    refine (trans _ (interp_closedu_instance gt ui ui v γ p.(decl_type) (rm_ok _ _ modeled) cu)).
    refine (interp_noccur gt V X (fun k => noccur_between k 1 X) _ γ (fun k hk => hk) _).
@@ -700,22 +755,47 @@ Proof.
      have hsafe := hs i hlt hi.
      exact (sym (trans (hγ i hlt) (tau_dsafe_interp ui cu _ Ecap γ1 hsafe))).
    + unfold γ1. have -> : i - #|prev| + #|prev| = i by lia. reflexivity.
- - apply IH. intros [|j] hj; cbn; [reflexivity|]. apply hγ. cbn in hj. lia.
+ - refine (IH (a :: prev) ps _ h _). intros [|j] hj; cbn; [reflexivity|]. apply hγ. cbn in hj. lia.
+Qed.
+
+Lemma tau_dargs_tsat ui (cu : closedu_instance 0 ui) prev args ps γ : tau_dargs ui prev args ps ->
+ (forall j, j < #|prev| -> γ j ≡ interp g' wt Ecap (nth j prev (tRel 0))) ->
+ tsat gt (subst_instance_valuation ui v) ps γ (map (interp g' wt Ecap) args).
+Proof.
+ intros h. exact (tau_dargs_tsatg tau_arg_g ui cu (fun a p γ0 ha => tau_arg_mem ui cu a p γ0 ha) prev args ps γ (tau_dargs_f _ _ _ _ h)).
 Qed.
 
 Definition tau_key_args ui args ps : Prop := Forall2 (tau_arg_g ui) args ps \/ tau_dargs ui [] args ps.
+
+Definition tau_key_argsg Pa ui args ps : Prop := Forall2 (Pa ui) args ps \/ tau_dargsf Pa ui [] args ps.
+
+Theorem tau_key_pars_fit_anyg Pa ui (cu : closedu_instance 0 ui)
+ (hPb : forall a p, Pa ui a p -> p.(decl_body) = None)
+ (hPa : forall a p γ, Pa ui a p ->
+     interp g' wt Ecap a ∈ interp gt (subst_instance_valuation ui v) γ p.(decl_type)) cmd args :
+ #|cmd.(ind_params)| = cmd.(ind_npars) ->
+ tau_key_argsg Pa ui args (List.rev cmd.(ind_params)) ->
+ pars_fit gt cmd (subst_instance_valuation ui v) (map (interp g' wt Ecap) args).
+Proof.
+ intros hn hargs.
+ assert (hlen : #|args| = #|cmd.(ind_params)|).
+ { rw -(List.length_rev cmd.(ind_params)).
+   destruct hargs as [h|h]; [exact (Forall2_length h)|exact (tau_dargsf_length _ _ _ _ _ h)]. }
+ split.
+ - rw length_map hlen hn Nat.leb_refl. exact ttS.
+ - rw firstn_all2; [rw length_map; lia|]. destruct hargs as [h|h].
+   + exact (tau_args_tsatg Pa ui hPb hPa args _ junk h).
+   + exact (tau_dargs_tsatg Pa ui cu hPa [] args _ junk h
+       (fun j hj => match Nat.nlt_0_r j hj with end)).
+Qed.
 
 Theorem tau_key_pars_fit_any ui (cu : closedu_instance 0 ui) cmd args :
  #|cmd.(ind_params)| = cmd.(ind_npars) ->
  tau_key_args ui args (List.rev cmd.(ind_params)) ->
  pars_fit gt cmd (subst_instance_valuation ui v) (map (interp g' wt Ecap) args).
 Proof.
- intros hn [hargs|hargs]; [exact (tau_key_pars_fit ui cu cmd args hn hargs)|].
- have hlen := tau_dargs_length _ _ _ _ hargs. rw List.length_rev in hlen.
- split.
- - rw length_map hlen hn Nat.leb_refl. exact ttS.
- - rw firstn_all2; [rw length_map; lia|].
-   exact (tau_dargs_tsat ui cu [] args _ junk hargs (fun j hj => match Nat.nlt_0_r j hj with end)).
+ intros hn hargs. refine (tau_key_pars_fit_anyg tau_arg_g ui cu (fun a p ha => proj1 ha) (tau_arg_mem ui cu) cmd args hn _).
+ destruct hargs as [h|h]; [left; exact h|right; exact (tau_dargs_f _ _ _ _ h)].
 Qed.
 End KeyFit.
 
@@ -2192,6 +2272,20 @@ Proof.
  - apply IH. intros d hd. exact (hpa' d (or_intror hd)).
 Qed.
 
+(** Run 144: the safety test of the dependent check, factored out. *)
+Lemma tau_dsafe_of_argb ue (hue : mvp_ue_ok ue (global_levels univs)) ui a p :
+  mvp_dsafe_argb ue rest ui a p = true -> tau_dsafe tg a.
+Proof.
+ rw /mvp_dsafe_argb => /orP [hc|hc].
+ - move: hc. rw /mvp_closed_arg_okb. move=> /andP [/andP [/andP [/andP [hcu hfree] _] _] hck].
+   split; [exact hcu|exact (tau_free_of_check_mt ue hue _ _ hck hfree)].
+ - destruct (mvp_up_arg_okb_inv _ _ _ _ _ hc) as (L & eL & hcu & hlv & hca & hcT & hck).
+   split; [exact hcu|].
+   have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
+   { have hh := hue. rewrite eL in hh. intros l hl0. apply LevelSet.union_spec. right. exact (hh l hl0). }
+   exact (tau_free_of_typing_mt _ _ (NestedMvpInfer.mvp_check_up_sound (Σr, φ) (hup := hup) L [] a _ hL hck hlv localenv_nil)).
+Qed.
+
 (** Run 12 (D): the dependent key-argument check. *)
 Lemma tau_dargs_of_go_mt ue (hue : mvp_ue_ok ue (global_levels univs)) capsk ui : forall args ps prev safe,
   (forall j, j < #|prev| -> nth j safe false = true -> tau_dsafe tg (nth j prev (tRel 0))) -> #|safe| = #|prev| ->
@@ -2209,14 +2303,7 @@ Proof.
    have := hd j. rw in_seq hl. move=> /(_ (conj (Nat.le_0_l _) hj)). rw hocc orb_false_r. exact.
  - refine (IH ps (a :: prev) _ _ _ hrest); [|cbn; congruence].
    intros [|j] hj; cbn.
-   + rw /mvp_dsafe_argb => /orP [hc|hc].
-     * move: hc. rw /mvp_closed_arg_okb. move=> /andP [/andP [/andP [/andP [hcu hfree] _] _] hck].
-       split; [exact hcu|exact (tau_free_of_check_mt ue hue _ _ hck hfree)].
-     * destruct (mvp_up_arg_okb_inv _ _ _ _ _ hc) as (L & eL & hcu & hlv & hca & hcT & hck).
-       split; [exact hcu|].
-       have hL : LevelSet.Subset L (global_ext_levels (Σr, φ)).
-       { have hh := hue. rewrite eL in hh. intros l hl0. apply LevelSet.union_spec. right. exact (hh l hl0). }
-       exact (tau_free_of_typing_mt _ _ (NestedMvpInfer.mvp_check_up_sound (Σr, φ) (hup := hup) L [] a _ hL hck hlv localenv_nil)).
+   + exact (tau_dsafe_of_argb ue hue ui a _).
    + intros hs. apply hsafe; [cbn in hj; lia|exact hs].
 Qed.
 

@@ -699,6 +699,43 @@ Fixpoint wfm (P : kername -> bool) (k : nat) (t : term) : bool :=
   | _ => false
   end.
 
+(** [wfm] with a separate test on inductive types that may look at their
+    universe instance (run 144). *)
+Fixpoint wfm2 (Pi : inductive -> Instance.t -> bool) (P : kername -> bool) (k : nat) (t : term) : bool :=
+  match t with
+  | tRel n => n <? k
+  | tSort _ => true
+  | tProd _ _ _ A B => wfm2 Pi P k A && wfm2 Pi P (S k) B
+  | tLambda _ _ _ A B t => wfm2 Pi P k A && wfm2 Pi P (S k) B && wfm2 Pi P (S k) t
+  | tLetIn _ _ b B t T => wfm2 Pi P k b && wfm2 Pi P k B && wfm2 Pi P (S k) t && wfm2 Pi P (S k) T
+  | tApp _ _ _ A B u w => wfm2 Pi P k A && wfm2 Pi P (S k) B && wfm2 Pi P k u && wfm2 Pi P k w
+  | tConst c _ => P c
+  | tInd ind u args => Pi ind u && forallb (wfm2 Pi P k) args
+  | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfm2 Pi P k) args
+  | tCase ci p c brs =>
+    P ci.(ci_ind).(inductive_mind) && forallb (wfm2 Pi P k) p.(pparams) && wfm2 Pi P k c &&
+    forallb (fun br => wfm2 Pi P (#|br.(bcontext)| + k) br.(bbody)) brs
+  | tProj p _ _ _ c => P p.(proj_ind).(inductive_mind) && wfm2 Pi P k c
+  | tFix mfix _ =>
+    forallb (fun d => wfm2 Pi P k d.(dtype) && wfm2 Pi P (#|mfix| + k) d.(dbody)) mfix
+  | tUp _ _ A => wfm2 Pi P k A
+  | tUpA T _ f => wfm2 Pi P k T && wfm2 Pi P k f
+  | _ => false
+  end.
+
+Lemma wfm_wfm2 (P : kername -> bool) k t :
+  wfm P k t -> wfm2 (fun ind _ => P ind.(inductive_mind)) P k t.
+Proof.
+  enough (e : wfm P k t = wfm2 (fun ind _ => P ind.(inductive_mind)) P k t) by (rewrite e; exact id).
+  induction t using term_forall_list_ind in k |- *; cbn;
+    repeat match goal with h : forall k, wfm P k ?t = _ |- context [wfm P ?k' ?t] => rewrite (h k') end;
+    try reflexivity.
+  all: try (f_equal; apply All_forallb_eq_forallb with (1 := X); intros; auto).
+  - f_equal; [f_equal; f_equal; apply All_forallb_eq_forallb with (1 := X.1); intros; auto|].
+    apply All_forallb_eq_forallb with (1 := X0). intros x [_ hx]. apply hx.
+  - apply All_forallb_eq_forallb with (1 := X). intros d [h1 h2]. rewrite h1 h2. reflexivity.
+Qed.
+
 Lemma wfm_impl (P Q : kername -> bool) k t :
   (forall c, P c -> Q c) -> wfm P k t -> wfm Q k t.
 Proof.
@@ -776,9 +813,17 @@ Definition genv_agree (P : kername -> bool) (g g' : genv) : SProp :=
   (forall ind k u v pv cv, P ind.(inductive_mind) ->
      g.(g_branch) ind k u v pv cv ≡ g'.(g_branch) ind k u v pv cv).
 
-Lemma interp_genv_box g g' v t (P : kername -> bool) :
-  genv_agree P g g' ->
-  Box (forall k γ, wfm P k t -> interp g v γ t ≡ interp g' v γ t).
+(** Agreement with a separate, instance-aware test on inductive types. *)
+Definition genv_agree2 (Pi : inductive -> Instance.t -> bool) (P : kername -> bool) (g g' : genv) : SProp :=
+  (forall c u v, P c -> g.(g_const) c u v ≡ g'.(g_const) c u v) ∧
+  (forall ind u v args, Pi ind u -> g.(g_ind) ind u v args ≡ g'.(g_ind) ind u v args) ∧
+  (forall ind k u v args, P ind.(inductive_mind) -> g.(g_ctor) ind k u v args ≡ g'.(g_ctor) ind k u v args) ∧
+  (forall ind k u v pv cv, P ind.(inductive_mind) ->
+     g.(g_branch) ind k u v pv cv ≡ g'.(g_branch) ind k u v pv cv).
+
+Lemma interp_genv2_box g g' v t Pi (P : kername -> bool) :
+  genv_agree2 Pi P g g' ->
+  Box (forall k γ, wfm2 Pi P k t -> interp g v γ t ≡ interp g' v γ t).
 Proof.
   intros hg.
   induction t using term_forall_list_ind; constructor; intros k γ ht;
@@ -825,6 +870,17 @@ Proof.
       intros vals. rtoProp. exact (h (#|m| + k) _ ltac:(assumption)).
   - destruct IHt as [IHt]. exact (IHt k γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 k γ ltac:(assumption)).
+Qed.
+
+Lemma genv_agree_2 P g g' : genv_agree P g g' -> genv_agree2 (fun ind _ => P ind.(inductive_mind)) P g g'.
+Proof. intros [hc [hi [hk hb]]]. split; [exact hc|split; [exact hi|split; [exact hk|exact hb]]]. Qed.
+
+Lemma interp_genv_box g g' v t (P : kername -> bool) :
+  genv_agree P g g' ->
+  Box (forall k γ, wfm P k t -> interp g v γ t ≡ interp g' v γ t).
+Proof.
+  intros hg. destruct (interp_genv2_box g g' v t _ P (genv_agree_2 P g g' hg)) as [h].
+  constructor. intros k γ ht. exact (h k γ (wfm_wfm2 P k t ht)).
 Qed.
 
 Lemma interp_genv g g' v k t γ (P : kername -> bool) :

@@ -423,6 +423,13 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.21 Update after run 144 (2026-11-28)
+
+- Universe-instance invariance holds in the model for inductives with universe-closed constructors and assumption parameters (`ind_sem_instance`, `born_ind_mem`, ModelNestedBetaInst.v); β-argument annotations are compared up to instance with the sort parameters re-typed at the new instance (`born_icmp`, `born_xokc`). The level-inequality alternative is false in the real constraints.
+- On convSpec0 [vm]: born_key_okb true on all keys except 6 (keys 8, 9 fixed: `born_xokc`, `mvp_betahd2c`, `born_lokt`). Key 6 needs folding of inner container instances (relational).
+- Certificate wf premises decidable (`born_wfb`, ModelNestedBornWf.v).
+- hk_args: semantic route via the arities stage with the tau family built down to per-argument membership (`born_aopen_cap_mem`, ModelNestedBornAr.v) and generic key fit (`tau_key_pars_fit_anyg`); remaining: typing premises of `copy_dsubslet_n15` in the born context, subslet inversion, threading (R144-kargs §7).
+
 ### 3.20 Update after run 143 (2026-11-27)
 
 - The TauSource args chain is generic over mt (TArgsMt, mt-twin checks). `born_kargsb`/`born_hk_args` (ModelNestedBornArgs.v) turn hk_args into a decidable check. `born_caps_fn` discharges hk_caps by construction. `born_rdalt` accepts β at any tInd head (ModelNestedNokBeta.v), which fixes key 5.

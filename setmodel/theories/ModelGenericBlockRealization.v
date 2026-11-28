@@ -94,6 +94,19 @@ Definition src_occb (kn tg : kername) (nb : nat) (t : term) : bool :=
 Lemma src_occb_ok kn tg nb t : src_occb kn tg nb t -> ind_occ_ok (src_ind_ok kn tg nb) t.
 Proof. move=> /andP [h1 h2]. exact (ind_occ_ok_and _ _ t (no_ind_occ_ok tg t h1) h2). Qed.
 
+(** Run 144: the spine fold over an abstract per-argument check [ak]; the
+    gate fold [mvp_beta_argsb] is the instance at [mvp_beta_argb]. *)
+Fixpoint beta_argsg (ak : (sort × term) × term -> sort -> term -> bool)
+  (l : term) (args : list ((sort × term) × term)) {struct args} : bool :=
+  match args with
+  | [] => true
+  | a :: args =>
+    match l with
+    | tLambda _ _ sB' A' _ body => ak a sB' A' && beta_argsg ak body args
+    | _ => false
+    end
+  end.
+
 Module ModelGenericBlockRealization (Import Z : IZFU) (Import C : ChoiceOp Z).
 Include ModelNestedIndexedRealization.ModelNestedIndexedRealization Z C.
 Import L.
@@ -1032,14 +1045,66 @@ Proof.
   exact (fequal (fun X => app X (interp g v γ t4)) (IHt3 γ hnp)).
 Qed.
 
+Definition beta_argb_ak (doms : list term) (a : (sort × term) × term) (sB' : sort) (A' : term) : bool :=
+  mvp_beta_argb aok xok doms a.1.1 sB' a.1.2 A' a.2.
+
+Lemma beta_argsg_argsb doms args : forall l,
+  mvp_beta_argsb aok xok doms l args = beta_argsg (beta_argb_ak doms) l args.
+Proof. induction args as [|[[sB A] x] args IH]; intros l; [reflexivity|]. cbn. destruct l; try reflexivity. by rewrite IH. Qed.
+
+Lemma beta_argb_ak_n doms a sB' A' : beta_argb_ak doms a sB' A' = true -> Sort.is_propositional a.1.1 = false.
+Proof. destruct a as [[sB A] x]. unfold beta_argb_ak, mvp_beta_argb. cbn [fst snd]. by destruct (Sort.is_propositional sB). Qed.
+
+Lemma beta_argb_ak_p doms a sB' A' : beta_argb_ak doms a sB' A' = true -> Sort.is_propositional sB' = false.
+Proof.
+  destruct a as [[sB A] x]. unfold beta_argb_ak, mvp_beta_argb. cbn [fst snd].
+  destruct (Sort.is_propositional sB); [discriminate|]. by destruct (Sort.is_propositional sB').
+Qed.
+
+Lemma beta_argb_ak_m doms γ (hxok : forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A)
+  (hdom : forall i B, nth_error doms i = Some B -> aok B = true -> γ i ∈ interp g v γ B) a sB' A' :
+  beta_argb_ak doms a sB' A' = true -> forall E, interp g v γ a.2 ∈ interp g v E A'.
+Proof.
+  destruct a as [[sB A] x]. intros h1 E'. unfold beta_argb_ak, mvp_beta_argb in h1. cbn [fst snd] in h1 |- *.
+  destruct (Sort.is_propositional sB); [discriminate|].
+  destruct (Sort.is_propositional sB'); [discriminate|].
+  cbn [negb andb] in h1. destruct (andb_prop _ _ h1) as [h1' hx]. destruct (andb_prop _ _ h1') as [eA ha].
+  apply eqb_eq in eA. subst.
+  exact (interp_closed0_mem _ γ E' _ (haok _ ha) (beta_arg_mem doms γ x _ hxok hdom ha hx)).
+Qed.
+
+Lemma beta_argsg_nonprop (ak : (sort × term) × term -> sort -> term -> bool)
+  (hak : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional a.1.1 = false) args : forall l,
+  beta_argsg ak l args = true ->
+  forallb (fun a : (sort × term) × term => negb (Sort.is_propositional a.1.1)) args = true.
+Proof.
+  induction args as [|a args IH]; intros l h; [reflexivity|].
+  cbn [beta_argsg] in h. destruct l; try discriminate.
+  apply andb_prop in h as [h1 h2]. cbn [forallb]. rewrite (IH _ h2) andb_true_r (hak _ _ _ h1). reflexivity.
+Qed.
+
 Lemma beta_argsb_nonprop doms args : forall l,
   mvp_beta_argsb aok xok doms l args = true ->
   forallb (fun a : (sort × term) × term => negb (Sort.is_propositional a.1.1)) args = true.
+Proof. intros l h. rewrite beta_argsg_argsb in h. exact (beta_argsg_nonprop _ (beta_argb_ak_n doms) args l h). Qed.
+
+Lemma beta_fold_appg γ (ak : (sort × term) × term -> sort -> term -> bool)
+  (hp : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional sB' = false)
+  (hm : forall a sB' A', ak a sB' A' = true -> forall E, interp g v γ a.2 ∈ interp g v E A')
+  args : forall l E b,
+  mvp_lam_body #|args| l = Some b ->
+  beta_argsg ak l args = true ->
+  fold_left (beta_app γ) args (interp g v E l) ≡ interp g v (fold_left (beta_push γ) args E) b.
 Proof.
-  induction args as [|[[sB A] x] args IH]; intros l h; [reflexivity|].
-  cbn [mvp_beta_argsb] in h. destruct l; try discriminate.
-  apply andb_prop in h as [h1 h2]. cbn [forallb fst snd]. rewrite (IH _ h2) andb_true_r.
-  unfold mvp_beta_argb in h1. by destruct (Sort.is_propositional sB).
+  induction args as [|a args IH]; intros l E b hl h.
+  - cbn in hl. injection hl as <-. reflexivity.
+  - cbn [beta_argsg] in h. destruct l; try discriminate.
+    apply andb_prop in h as [h1 h2]. cbn [length mvp_lam_body] in hl.
+    have hp' := hp _ _ _ h1. have mx' := hm _ _ _ h1 E.
+    cbn [fold_left]. unfold beta_app at 2. unfold beta_push at 2. cbn [interp]. rewrite hp'.
+    refine (trans (fequal (fun F => fold_left (beta_app γ) args F)
+      (app_lam _ (fun a => interp g v (scons a E) l3) _ mx')) _).
+    exact (IH l3 _ b hl h2).
 Qed.
 
 Lemma beta_fold_app doms γ args (hxok : forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) : forall l E b,
@@ -1048,23 +1113,8 @@ Lemma beta_fold_app doms γ args (hxok : forall x A, xok x A = true -> interp g 
   mvp_beta_argsb aok xok doms l args = true ->
   fold_left (beta_app γ) args (interp g v E l) ≡ interp g v (fold_left (beta_push γ) args E) b.
 Proof.
-  induction args as [|[[sB A] x] args IH]; intros l E b hdom hl h.
-  - cbn in hl. injection hl as <-. reflexivity.
-  - cbn [mvp_beta_argsb] in h. destruct l; try discriminate.
-    apply andb_prop in h as [h1 h2]. cbn [length mvp_lam_body] in hl.
-    unfold mvp_beta_argb in h1.
-    destruct (Sort.is_propositional sB) eqn:hp; [discriminate|].
-    lazymatch type of h1 with
-    | context [Sort.is_propositional ?s'] => destruct (Sort.is_propositional s') eqn:hp'; [discriminate|]
-    end.
-    cbn [negb andb] in h1. destruct (andb_prop _ _ h1) as [h1' hx]. destruct (andb_prop _ _ h1') as [eA ha].
-    apply eqb_eq in eA. subst.
-    have mx := beta_arg_mem doms γ x _ hxok hdom ha hx.
-    have mx' := interp_closed0_mem _ γ E _ (haok _ ha) mx.
-    cbn [fold_left]. unfold beta_app at 2. unfold beta_push at 2. cbn [snd interp]. rewrite hp'.
-    refine (trans (fequal (fun F => fold_left (beta_app γ) args F)
-      (app_lam _ (fun a => interp g v (scons a E) l3) _ mx')) _).
-    exact (IH l3 _ b hdom hl h2).
+  intros l E b hdom hl h. rewrite beta_argsg_argsb in h.
+  exact (beta_fold_appg γ _ (beta_argb_ak_p doms) (beta_argb_ak_m doms γ hxok hdom) args l E b hl h).
 Qed.
 
 Lemma beta_push_env γ args : forall E i,
@@ -1088,6 +1138,26 @@ Qed.
 Lemma interp_strip_up E b : interp g v E (NestedMvpIContainer.mvp_strip_up b) = interp g v E b.
 Proof. induction b; try reflexivity. exact IHb. Qed.
 
+Lemma interp_mvp_beta_leafg t t' γ (ak : (sort × term) × term -> sort -> term -> bool)
+  (hn : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional a.1.1 = false)
+  (hp : forall a sB' A', ak a sB' A' = true -> Sort.is_propositional sB' = false)
+  (hm : forall a sB' A', ak a sB' A' = true -> forall E, interp g v γ a.2 ∈ interp g v E A') :
+  match t with tApp _ _ _ _ _ _ _ => true | _ => false end = true ->
+  mvp_beta target t = Some t' ->
+  beta_argsg ak (mvp_head t) (mvp_args t) = true ->
+  interp g v γ t ≡ interp g v γ t'.
+Proof.
+  destruct t; try discriminate. intros _ hb hok. cbn [mvp_beta] in hb.
+    apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
+    refine (trans (interp_app_spine _ γ (beta_argsg_nonprop _ hn _ _ hok)) _).
+    refine (trans (beta_fold_appg γ _ hp hm _ _ γ _ hl hok) _).
+    rewrite -(interp_strip_up _ b0) hsb.
+    apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
+    apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
+    unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
+    rewrite List.length_rev length_map. reflexivity.
+Qed.
+
 Lemma interp_mvp_beta_leaf t t' doms γ :
   match t with tApp _ _ _ _ _ _ _ => true | _ => false end = true ->
   (forall x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) ->
@@ -1097,15 +1167,11 @@ Lemma interp_mvp_beta_leaf t t' doms γ :
   interp g v γ t ≡ interp g v γ t'.
 Proof.
   destruct t; try discriminate. intros _ hxok hb hok hdom. cbn [mvp_beta] in hb.
-    apply mvp_beta_leaf_inv in hb as (b0 & ind & u & pars & hl & hsb & _ & ->).
+    have hb' := hb. apply mvp_beta_leaf_inv in hb' as (b0 & ind & u & pars & hl & hsb & _ & _).
     cbn [mvp_beta_okb] in hok. rewrite (mvp_beta_leaf_okb_inv _ _ _ _ _ _ _ _ hl hsb) in hok.
-    refine (trans (interp_app_spine _ γ (beta_argsb_nonprop _ _ _ hok)) _).
-    refine (trans (beta_fold_app doms γ _ hxok _ γ _ hdom hl hok) _).
-    rewrite -(interp_strip_up _ b0) hsb.
-    apply sym. refine (trans (interp_subst g v _ 0 _ γ) _).
-    apply interp_ext. intros i. apply sym. refine (trans (beta_push_env γ _ γ i) _).
-    unfold subst_env, mvp_args_subst. cbn [Nat.ltb Nat.leb]. rw Nat.sub_0_r.
-    rewrite List.length_rev length_map. reflexivity.
+    refine (interp_mvp_beta_leafg (tApp na sA sB t1 t2 t3 t4) t' γ (beta_argb_ak doms) (beta_argb_ak_n doms) (beta_argb_ak_p doms)
+      (beta_argb_ak_m doms γ hxok hdom) eq_refl hb _).
+    rewrite -beta_argsg_argsb. exact hok.
 Qed.
 
 Lemma interp_mvp_beta (hxok : forall γ x A, xok x A = true -> interp g v γ x ∈ interp g v γ A) t : forall t' doms γ, mvp_beta target t = Some t' ->

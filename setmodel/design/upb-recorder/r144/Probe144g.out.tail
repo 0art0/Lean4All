@@ -1,0 +1,40 @@
+                                                [K 2 0
+                                                 [K 2 0
+                                                 [K 9 0 []; K 8 0 [K 9 0 []]];
+                                                 K 8 0 [K 1 0 []]]; 
+                                                 K 0 0 []]]]];
+                                     K 8 0
+                                       [K 1 0
+                                          [K 2 0
+                                             [K 2 0
+                                                [K 2 0
+                                                 [K 9 0 [];
+                                                 K 2 0 [K 9 0 []; K 0 4 []]];
+                                                 K 2 0
+                                                 [K 2 0
+                                                 [K 2 0
+                                                 [K 9 0 []; K 8 0 [K 9 0 []]];
+                                                 K 8 0 [K 1 0 []]]; 
+                                                 K 0 1 []]];
+                                              K 2 0
+                                                [K 2 0
+                                                 [K 2 0
+                                                 [K 9 0 []; K 8 0 [K 9 0 []]];
+                                                 K 8 0 [K 1 0 []]]; 
+                                                 K 0 0 []]]]]]]]]]]]))]]])]
+     : option
+         (list
+            (nat
+             × list
+                 (list
+                    (list
+                       ((((nat × nat) × bool) × sk)
+                        × option
+                            ((((((nat × bool)
+                                 × list ((bool × bool) × list sk))
+                                × list sk)
+                               × bool)
+                              × list bool)
+                             × list sk))))))
+Finished transaction in 405.4 secs (404.088u,1.275s) (successful)
+Probe144g.v rc=0 417.449498492

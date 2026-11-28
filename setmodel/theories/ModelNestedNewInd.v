@@ -269,16 +269,20 @@ Proof.
                          (tagree_sym _ _ _ _ _ (closedu_tagree g v u' T hg hc))).
 Qed.
 
-Lemma closedu_ind_agree2 g v u u' md b : genv_ok g -> closedu_ctxb md.(ind_params) -> closedu_bodyb b ->
+Lemma closedu_ind_agree2c g v u u' md b : genv_ok g -> closedu_ctxb md.(ind_params) -> forallb closedu_ctorb b.(ind_ctors) ->
   ind_agree g (subst_instance_valuation u v) g (subst_instance_valuation u' v) md b.
 Proof.
   intros hg hp hb. split.
   - apply closedu_tagree2; [exact hg|]. rw /ptel closedu_ctxb_rev. exact hp.
-  - intros k c hc. pose proof (closedu_bodyb_ctor b k c hb hc) as hcc. split.
+  - intros k c hc. have hcc : closedu_ctorb c by (move/forallb_forall: hb; apply; eapply nth_error_In; eassumption). split.
     + apply closedu_tagree2; [exact hg|]. rw /ctel closedu_ctxb_rev. exact (closedu_ctorb_args c hcc).
     + intros γ. exact (trans (closedu_map_interp g v u γ _ hg (closedu_ctorb_indices c hcc))
                           (sym (closedu_map_interp g v u' γ _ hg (closedu_ctorb_indices c hcc)))).
 Qed.
+
+Lemma closedu_ind_agree2 g v u u' md b : genv_ok g -> closedu_ctxb md.(ind_params) -> closedu_bodyb b ->
+  ind_agree g (subst_instance_valuation u v) g (subst_instance_valuation u' v) md b.
+Proof. intros hg hp hb. apply closedu_ind_agree2c; [exact hg|exact hp|]. by move/andP: hb => [_ ->]. Qed.
 
 Lemma pars_fit_len g m w args : pars_fit g m w args -> m.(ind_npars) <= #|args|.
 Proof.

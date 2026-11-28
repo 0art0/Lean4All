@@ -579,11 +579,15 @@ theories/ModelNestedBornOrc.v
 theories/ModelNestedBornCaps.v
 theories/ModelNestedBornArgs.v
 theories/ModelNestedBornCert.v
+theories/ModelNestedBornWf.v
+theories/ModelNestedBornKargs.v
+theories/ModelNestedBornAr.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornCorrR.v
 theories/ModelNestedBornSelf.v
 theories/ModelNestedNokBeta.v
+theories/ModelNestedBetaInst.v
 theories/ModelNestedBornDen.v
 theories/NestedMvpBornNoInner.v
 theories/ModelNestedBornHcorr.v

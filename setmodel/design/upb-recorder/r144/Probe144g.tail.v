@@ -1,0 +1,72 @@
+From MetaRocq.SetModel Require Import NestedMvpXOracle ModelNestedIndexedRealization NestedMvpBornBeta2 NestedMvpIContainer NestedMvpNonUniform.
+From MetaRocq.PCUIC Require Import PCUICReflect.
+From MetaRocq.SetModel Require Import SetTheory NestedMvpBornRank ModelNestedBornDen ModelNestedBetaInst.
+Module P (Import Z : IZFU) (Import C : ChoiceOp Z).
+Include ModelNestedBornDen.ModelNestedBornDen Z C.
+Import L TauCorr BornCorrR BornTau BornDen.
+Inductive sk := K (s : nat) (n : nat) (l : list sk).
+Fixpoint skt (t : term) : sk := match t with
+ | tRel n => K 0 n []
+ | tInd i _ args => K 1 i.(inductive_ind) (map skt args)
+ | tApp _ _ _ _ _ f a => K 2 0 [skt f; skt a]
+ | tProd _ _ _ A B => K 3 0 [skt A; skt B]
+ | tLambda _ _ _ A B b => K 4 0 [skt A; skt b]
+ | tUp _ _ A => K 8 0 [skt A]
+ | tSort _ => K 5 0 []
+ | _ => K 9 0 [] end.
+Definition kcode x : nat := match x with ik_rec _ _ => 0 | ik_fixed => 1 | _ => 2 end.
+Definition bcode2 (T : mvp_btab) (d' : global_declarations) tg (mt : mutual_inductive_body) q m cty (t : term) :=
+ match t with
+ | tInd ind u args =>
+  match mvp_bixn_key_b d' tg (q + m) cty t with
+  | Some (ind', k', cs, bs, rest) =>
+    Some (#|rest|, (match mvp_bcontainer d' ind' with Some _ => true | None => false end),
+      map (fun p => (p.1 == k', (#|p.2| =? #|bs|), map (fun bb => skt bb.(nb_type)) p.2)) T,
+      map (fun bb => skt bb.(nb_type)) bs,
+      k'.1.1 == ind'.(inductive_mind),
+      (match mvp_bcontainer d' ind' with Some (c, _) => map (tau_free tg (q + m + mt.(ind_npars))) (skipn c.(ind_npars) args) | None => [] end),
+      map skt k'.2)
+  | None => None end
+ | _ => None end.
+Fixpoint fls (T : mvp_btab) ra rdf (d' : global_declarations) tg (key : mvp_key) (kc : kername) (cmd mt : mutual_inductive_body) m (fd : list term) (q : nat) (Tc Tt : context) {struct Tc} :=
+  match Tc, Tt with
+  | c :: Tc, t :: Tt =>
+     let c1 := classify_ifield kc xpredT (abstract_instance cmd.(ind_universes)) cmd.(ind_npars) q c.(decl_type) in
+     let c2 := classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + m) t.(decl_type) in
+     let ts := tau_spec key.1.2 key.2 q c.(decl_type) in
+     let r : term := rdf key q c.(decl_type) in
+     (if kcode c2 =? 0 then
+       [(q, kcode c1, (ra key fd q c.(decl_type) : bool), skt r,
+         bcode2 T d' tg mt q m (born_cty tg T key fd q) r)] else []) ++
+     fls T ra rdf d' tg key kc cmd mt m (mvp_fdom tg kc c.(decl_type) ts :: fd) (S q) Tc Tt
+  | _, _ => [] end.
+Definition ck (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) :=
+  match mvp_kkbx_pre d' kn md' with
+  | Some md2 =>
+    let tg := mvp_target_name d' kn in
+    let b := mvp_kkbx_bshare (orc := orc_c) true ftf0 (ft2f0 (orc := orc_c)) d' kn md2 in
+    let T := bsh_T b in let mt := bsh_mt b in
+    let ue := Some (Lff0 d' kn md' md2 T) in
+    let ftx := ftf0 d' kn tg md2 in
+    let ft2x := ft2f0 (orc := orc_c) d' kn tg md2 in
+    let rdf := fun k q tc => mvp_born_red_b2 (orc := orc_c) (ft := ftx) (ft2 := ft2x) d' tg true k q tc in
+    let xo := fun _ : mvp_key => born_xos (orc := orc_c) true ue d' in
+    let nk := fun (_ : mvp_key) (D : list term) (t t' : term) => mvp_nokdb (ft := ftx) d' tg md2 D t t' in
+    let ra := born_rdalt tg T xo nk rdf in
+    match mvp_bkeys T with
+    | [] => None
+    | dk :: _ =>
+      Some (map (fun i => match born_kopt T i with
+        | Some kk =>
+          let key := born_key_of T dk kk in
+          let cmd := born_kcmd d' md2 T dk kk in let capTs := born_kcapTs T dk kk in
+          (i, map (fun bc => map (fun p => fls T ra rdf d' tg key key.1.1 cmd mt #|capTs| [] 0
+                 (List.rev p.1.(cstr_args)) (skipn #|capTs| (List.rev p.2.(cstr_args))))
+                 (combine bc.1.(ind_ctors) bc.2.(ind_ctors)))
+            (flat_map (fun bb => match nth_error (born_kcopies d' md2 T dk kk) bb with Some j => match nth_error cmd.(ind_bodies) bb, nth_error mt.(ind_bodies) j with Some x, Some y => [(x, y)] | _, _ => [] end | None => [] end) (seq 0 #|born_kcopies d' md2 T dk kk|)))
+        | None => (i, []) end) [6])
+    end
+  | None => None
+  end.
+Time Eval vm_compute in (let r := mkb0 rest0 in ck r.1 kn (mvp_kk_ren r.2 kn md)).
+End P.

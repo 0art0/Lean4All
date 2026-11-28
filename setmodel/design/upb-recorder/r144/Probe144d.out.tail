@@ -1,0 +1,40 @@
+                                                 "MetaRocq.Common.BasicAst.644",
+                                                 0)];
+                                                LevelExprSet.is_ok :=
+                                                 LevelExprSet.Raw.singleton_ok
+                                                 (Level.level
+                                                 "MetaRocq.Common.BasicAst.644",
+                                                 0)
+                                              |};
+                                            Universe.t_ne :=
+                                              Universes.Universe.NES.singleton_obligation_1
+                                                (Level.level
+                                                 "MetaRocq.Common.BasicAst.644",
+                                                 0)
+                                          |}
+                                    |})),
+                            true)])))])]]])])
+     : option
+         (((kername × nat) × nat)
+          × list
+              ((((nat × kername) × nat) × list nat)
+               × list
+                   (list
+                      (list
+                         (nat
+                          × list
+                              ((sk × sk)
+                               × option
+                                   ((((((bool × kername) × Instance.t)
+                                       × Instance.t)
+                                      × bool)
+                                     × list sk)
+                                    × option
+                                        ((((universes_decl × nat) × list sk)
+                                          × list (bool × list (bool × bool)))
+                                         × list
+                                             (option
+                                                (((sort × sk) × option term)
+                                                 × bool))))))))))
+Finished transaction in 429.907 secs (427.448u,2.4s) (successful)
+Probe144d.v rc=0 442.064270065

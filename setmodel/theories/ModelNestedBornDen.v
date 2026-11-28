@@ -29,10 +29,10 @@ From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedInd
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
 From MetaRocq.SetModel Require Import ModelNestedTauSource NestedMvpShare NestedMvpBorn NestedMvpBornDen NestedMvpBornDenIn.
 From MetaRocq.SetModel Require Import ModelNestedTauNewIndG.
-From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornSelf ModelNestedNokBeta.
+From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2 NestedMvpBornDenIn ModelNestedBornTau ModelNestedBornCorrR ModelNestedBornSelf ModelNestedNokBeta ModelNestedBetaInst.
 
 Module ModelNestedBornDen (Import Z : IZFU) (Import C : ChoiceOp Z).
-Include ModelNestedNokBeta.ModelNestedNokBeta Z C.
+Include ModelNestedBetaInst.ModelNestedBetaInst Z C.
 Import L.
 Import Tau.
 Import TauCopy.
@@ -312,7 +312,7 @@ Definition born_rdalt (k : mvp_key) (fd : list term) (q : nat) (tc : term) : boo
   let tt := rdf k q tc in
   (tt == ts) || (mvp_beta_okb (mvp_wfu 0) (xokf k D ts) D ts && (Some tt == mvp_beta tg ts)) ||
   nokf k D ts tt || (tt == NestedMvpIContainer.mvp_strip_up ts) ||
-  mvp_betahd (xokf k) D ts tt.
+  mvp_betahdc (xokf k) D ts tt || mvp_betahd2c (xokf k) D ts tt.
 
 (** Run 139: the key oracle reads the field only where [rdok] holds
     ([fun _ _ _ _ => true] is the run 138 oracle, [born_rdalt] the
@@ -617,6 +617,53 @@ Definition born_lok_sound_k :=
 (** L6a on the born key layer: the copies of every key of the table
     realise its original block, from the per-key facts of [BornTau] and
     the ranked-link certificate of each key. *)
+(** Run 144: the born link extended by a target-image arm: a fixed
+    container field whose checked reduct is literally the target field
+    [tt] (a reference to a target body) is read through the τ-image
+    ([blink_r], second case). *)
+Definition born_lokt (k : born_K) (fd : list term) (q : nat) (tc tt : term) : bool :=
+  if born_lok tg mt born_K (fun k => (born_key_of k).1.1) cmd selc copies (fun k => #|born_kcapTs k|) rk born_bky_k born_keqb k fd q tc tt
+  then true
+  else if rdok (born_key_of k) fd q tc then rdf (born_key_of k) q tc == tt else false.
+
+Lemma born_lokt_sound k cs : born_fam_adm gt v [] born_K born_kcapTs k cs ->
+  forall fd q R Ec Et tc tt j it,
+  tau_ienv_rel gt mt (cmd k) v (born_key_of k).1.2 [] #|born_kcapTs k|
+    (born_fam_Kf gt tg mt caps v [] Bs born_K born_kkey born_kcapTs k cs) Bs cs q R Ec Et -> #|fd| = q ->
+  tau_fd_inv gt tg mt caps v [] fd Ec ->
+  tau_field_okb tg mt (q + #|born_kcapTs k|) R tt = true ->
+  classify_ifield (born_key_of k).1.1 (selc k) (abstract_instance (cmd k).(ind_universes)) (cmd k).(ind_npars) q tc = ik_fixed ->
+  classify_ifield tg xpredT (abstract_instance mt.(ind_universes)) mt.(ind_npars) (q + #|born_kcapTs k|) tt = ik_rec j it ->
+  tau_free tg (q + (cmd k).(ind_npars)) tc = true -> born_lokt k fd q tc tt = true ->
+  BornRealBwd.blink_r gt tg mt xpredT v [] caps Bs born_K (fun k => (born_key_of k).1.1) cmd selc (fun k => (born_key_of k).1.2)
+    copies (fun k => #|born_kcapTs k|) (born_fam_Kf gt tg mt caps v [] Bs born_K born_kkey born_kcapTs)
+    (born_fam_adm gt v [] born_K born_kcapTs) rk k (rk k) j (map (interp gt w Et) it)
+    (interp gt (subst_instance_valuation (born_key_of k).1.2 v) Ec tc).
+Proof.
+  intros ad fd q R Ec Et tc tt j it rel fl fi ok kc0 kt0 free.
+  rewrite /born_lokt.
+  destruct (born_lok tg mt born_K (fun k => (born_key_of k).1.1) cmd selc copies (fun k => #|born_kcapTs k|) rk born_bky_k born_keqb k fd q tc tt) eqn:h0.
+  { intros _. exact (born_lok_sound_k k cs ad fd q R Ec Et tc tt j it rel fl fi ok kc0 kt0 free h0). }
+  destruct (rdok (born_key_of k) fd q tc) eqn:hra; [|discriminate].
+  destruct (eqb_spec (rdf (born_key_of k) q tc) tt) as [ert|]; [intros _|discriminate].
+  have hrd := hk_rd k cs ad fd q R Ec Et tc rel fl fi kc0 free hra.
+  have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
+  have hK := born_fam_Kf_key gt tg mt caps v [] Bs born_K born_kkey born_kcapTs cmd (fun k => (born_key_of k).1.2) k cs
+    (hk_pasm k) (hk_count k) (hk_key_length k).
+  rewrite /born_kcapTs length_map in rel hl hK.
+  right. left. split; [exact ttS|].
+  refine (trans (tau_ifixed_corr gt hgt tg mt caps sht (cmd k) (selc k) v (born_key_of k).1.2 [] (closed_uc k) ut_length
+    #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2 (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl hK q R Ec Et tc rel free) _).
+  rewrite ert in hrd. refine (trans hrd _).
+  have e3 := tau_field_interp gt hgt tg mt caps nopi (ibs_count _ _ sht) (ibs_parameters _ _ sht) [] v ut_length Bs Bsl
+    (q + #|born_kcapTs k|) R (tau_mix q Ec Et) Et tt ok.
+  rewrite kt0 in e3. apply e3.
+  - intros i. rewrite /born_kcapTs length_map.
+    exact (tau_ienv_shift gt tg mt sht (cmd k) (selc k) v (born_key_of k).1.2 [] ut_length #|mvp_bcaps Tf (born_key_of k)|
+      (born_key_of k).2 (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl q R Ec Et rel i).
+  - exact (tau_mix_rel gt mt (cmd k) v (born_key_of k).1.2 [] _ _ Bs cs q R Ec Et rel).
+Qed.
+
 Section BornReal.
 Hypothesis hk_cont : forall k, mvp_container Σ (born_key_of k) = Some (cmd k).
 Hypothesis hk_copies : forall k, copies k = mvp_bcopy_idx (born_key_of k) (cmd k).
@@ -625,7 +672,7 @@ Hypothesis hk_certl : forall k,
   tau_icopies_certb_l tg mt (born_key_of k).1.1 (cmd k) (selc k) (born_key_of k).1.2 (copies k)
     #|born_kcapTs k| (born_kkey k) (born_kcapTs k) (fun D X x A => xokf (born_key_of k) D X x A)
     (fun D t t' => nokf (born_key_of k) D t t')
-    (born_lok tg mt born_K (fun k => (born_key_of k).1.1) cmd selc copies (fun k => #|born_kcapTs k|) rk born_bky_k born_keqb k) = true.
+    (born_lokt k) = true.
 
 (** Run 139 (T3): [hk_rd] at [rdok := born_rdalt], from [tau_spec_beta]
     and the soundness of the key oracles. *)
@@ -640,8 +687,9 @@ Lemma born_hk_rd_alt : forall (k : born_K) cs, born_fam_adm gt v [] born_K born_
 Proof.
   intros k cs ad fd q R Ec Et tc rel fl fi h.
   move: h. rw /born_rdalt.
-  destruct (mvp_betahd _ _ _ _) eqn:hb; rewrite ?orbT ?orbF => h.
-  1:{ (* run 143: the β-step at a container head ([mvp_betahd]) *)
+  destruct (mvp_betahd2c _ _ _ _) eqn:hb2.
+  1:{ (* run 144: the two-level β head ([mvp_betahd2c]) *)
+    intros _.
     have hfr := hk_free _ _ (born_key_of_in k) (hk_cont k).
     have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
     rewrite /born_kcapTs length_map in rel hl.
@@ -649,7 +697,19 @@ Proof.
       ut_length #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2
       (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl hfr
       (born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad) fd q R Ec Et rel fl fi.
-    refine (mvp_betahd_sound _ _ _ junk _ _ _ _ _ mem hb).
+    refine (mvp_betahd2c_sound _ _ _ junk _ _ _ _ _ mem hb2).
+    intros X x A hx. refine (hk_xok (born_key_of k) _ _ _ x A (fun _ => mem) hx). }
+  rewrite orbF.
+  destruct (mvp_betahdc _ _ _ _) eqn:hb; rewrite ?orbT ?orbF => h.
+  1:{ (* run 143: the β-step at a container head ([mvp_betahdc], run 144) *)
+    have hfr := hk_free _ _ (born_key_of_in k) (hk_cont k).
+    have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
+    rewrite /born_kcapTs length_map in rel hl.
+    have mem := tau_dom_mem gt tg mt caps sht (cmd k) xpredT v (born_key_of k).1.2 []
+      ut_length #|mvp_bcaps Tf (born_key_of k)| (born_key_of k).2
+      (map nb_type (mvp_bcaps Tf (born_key_of k))) _ Bs cs (hk_key_length k) (length_map _ _) hl Bsl hfr
+      (born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad) fd q R Ec Et rel fl fi.
+    refine (mvp_betahdc_sound _ _ _ junk _ _ _ _ _ mem hb).
     intros x A hx. refine (hk_xok (born_key_of k) _ _ _ x A (fun _ => mem) hx). }
   have hl := born_fam_adm_length gt v [] born_K born_kcapTs _ _ ad.
   have hf := born_fam_adm_fit gt v [] born_K born_kcapTs _ _ ad.
@@ -675,7 +735,7 @@ Proof.
     (fun k => hk_inst _ _ (hin k) (hk_cont k)) copies rk born_kkey born_kcapTs
     (fun k => xokf (born_key_of k)) (fun k => nokf (born_key_of k)) _ _ hk_pasm hk_count hk_key_length
     (fun k => hk_free _ _ (hin k) (hk_cont k)) _ (fun k => hk_xok (born_key_of k)) (fun k => hk_nok (born_key_of k))
-    hk_certl born_lok_sound_k k cs b j Is).
+    hk_certl born_lokt_sound k cs b j Is).
   - intros k0 b0 j0. rewrite hk_copies /born_kcapTs length_map. exact (hk_caps _ _ b0 j0 (hin k0) (hk_cont k0)).
   - intros k0. rewrite /born_kcapTs length_map. exact (hk_args _ _ (hin k0) (hk_cont k0)).
 Qed.
@@ -707,7 +767,7 @@ Definition born_key_okb (k : born_K) : bool :=
       tau_icopies_certb_l tg mt (born_key_of dk k).1.1 c xpredT (born_key_of dk k).1.2 (born_kcopies k)
         #|born_kcapTs dk k| (born_kkey dk k) (born_kcapTs dk k) (fun D X x A => xokf (born_key_of dk k) D X x A)
         (fun D t t' => nokf (born_key_of dk k) D t t')
-        (born_lok tg mt born_K (fun k => (born_key_of dk k).1.1) born_kcmd (fun _ => xpredT) born_kcopies (fun k => #|born_kcapTs dk k|) rk (born_bky_k dk) born_keqb k)
+        (born_lokt dk born_kcmd (fun _ => xpredT) born_kcopies rk k)
     else false else false
   | None => false
   end.
@@ -736,7 +796,7 @@ Lemma born_kok_facts k : [/\ iblock_shape (born_kcmd k) xpredT, #|(born_key_of d
   tau_icopies_certb_l tg mt (born_key_of dk k).1.1 (born_kcmd k) xpredT (born_key_of dk k).1.2 (born_kcopies k)
     #|born_kcapTs dk k| (born_kkey dk k) (born_kcapTs dk k) (fun D X x A => xokf (born_key_of dk k) D X x A)
     (fun D t t' => nokf (born_key_of dk k) D t t')
-    (born_lok tg mt born_K (fun k => (born_key_of dk k).1.1) born_kcmd (fun _ => xpredT) born_kcopies (fun k => #|born_kcapTs dk k|) rk (born_bky_k dk) born_keqb k) = true].
+    (born_lokt dk born_kcmd (fun _ => xpredT) born_kcopies rk k) = true].
 Proof.
   have h := born_keys_okb_spec hokb k. move: h. rewrite /born_key_okb /born_kcopies /born_kcmd.
   destruct (mvp_container Σ (born_key_of dk k)) as [c|]; [|discriminate].

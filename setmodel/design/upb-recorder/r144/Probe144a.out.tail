@@ -1,0 +1,40 @@
+                                                 Universe.t_set :=
+                                                 {|
+                                                 LevelExprSet.this :=
+                                                 [(Level.lzero, 0)];
+                                                 LevelExprSet.is_ok :=
+                                                 LevelExprSet.Raw.singleton_ok
+                                                 (Level.lzero, 0)
+                                                 |};
+                                                 Universe.t_ne :=
+                                                 Universes.Universe.NES.singleton_obligation_1
+                                                 (Level.lzero, 0)
+                                                |}
+                                          |}
+                                    |}
+                              |},
+                            false)])))])]]]);
+           (9, (MPfile ["All_Forall"; "Utils"; "MetaRocq"], "All2"), 2, [10],
+            [[[]; [(4, [])]]])])
+     : option
+         (((kername × nat) × nat)
+          × list
+              ((((nat × kername) × nat) × list nat)
+               × list
+                   (list
+                      (list
+                         (nat
+                          × list
+                              ((sk × sk)
+                               × option
+                                   ((((((bool × kername) × Instance.t)
+                                       × Instance.t)
+                                      × bool)
+                                     × list sk)
+                                    × option
+                                        ((((universes_decl × nat) × list sk)
+                                          × list (bool × list (bool × bool)))
+                                         × list
+                                             (option ((sort × sort) × bool))))))))))
+Finished transaction in 511.296 secs (509.694u,1.533s) (successful)
+Probe144a.v rc=0 523.197197462

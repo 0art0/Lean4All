@@ -100,14 +100,25 @@ Qed.
 (** [born_kbx_tau_orc] with [caps := born_caps_fn] ([hkc] by
     construction) and [hk_args] from [born_kargsb] at a level set [L]
     below the global levels. *)
+Definition born_kbx_tau_argsx gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
+  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L B.(bsh_T) = true)
+  md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
+  @born_kbx_tau_orcx orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup
+    wfr sht mono nopi xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
+    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb (born_hk_args g0 m0 L hL hka)
+    md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** The old statement: [born_kbx_tau_argsx] at the gate oracle. *)
 Definition born_kbx_tau_args gs ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
   L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L B.(bsh_T) = true)
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
-  @born_kbx_tau_orc orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup
-    wfr sht mono nopi ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
-    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
-    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb (born_hk_args g0 m0 L hL hka)
+  born_kbx_tau_argsx gs (fun _ => mvp_beta_xokw ue rest)
+    (@born_hk_xok orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup wfr ue hue)
+    md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+    hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb L hL hka
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
 End BornArgs.
 End ModelNestedBornArgs.
