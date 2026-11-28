@@ -66,7 +66,7 @@ Context (Tf : mvp_btab).
 Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let Σr := mk_global_env univs rest retro.
 Let Σc := mk_global_env univs ((kn, InductiveDecl X) :: rest) retro.
-Context (hok : mvp_np_okb X = true).
+Context (hok : mvp_np_okbw X = true).
 Let wv v := subst_instance_valuation [] v.
 Context (wfr : wf Σr)
   (fkn : fresh_global kn rest)

@@ -1,0 +1,15 @@
+NestedMvpNonUniform 4.11
+ModelNestedBornKbxNp 6.31
+ModelNestedBornNp 6.07
+ModelNestedBornKbxTau 6.25
+ModelNestedTauNp 11.89
+NestedMvpBornFinalStepNpIx 4.33
+NestedMvpBornFinalStepNp 4.24
+NestedMvpNonUniformTyping 3.85
+NestedMvpNpIndSorts 4.05
+NestedMvpNpOnCtor 4.63
+NestedMvpNpIndSortsB 4.05
+NestedMvpNpOnInd 4.24
+ModelNestedBornCert 10.39
+ModelNestedKKBornFoldIx 9.38
+DONE

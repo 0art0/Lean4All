@@ -1,0 +1,46 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.005 secs (0.005u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/P150i.v", line 661, characters 0-55:
+Warning: Use of “Require” inside a module is fragile. It is not recommended
+to use this functionality in finished proof scripts.
+[require-in-module,fragile,default]
+     = [[false]]
+     : list (list bool)
+Finished transaction in 0.009 secs (0.009u,0.s) (successful)
+     = [[("conv_Trans", true); ("conv_Sym", true); (
+         "conv_Refl", true); ("conv_Conv", true); (
+         "conv_Ind", true); ("conv_Construct", true); (
+         "conv_Sort", true); ("conv_Const", true); (
+         "conv_App", true); ("conv_Lambda", true); (
+         "conv_Prod", true); ("conv_LetIn", true); (
+         "conv_Case", true); ("conv_Proj", true); (
+         "conv_Fix", true); ("conv_CoFix", true); (
+         "conv_Prim", true); ("conv_beta", true); (
+         "conv_zeta", true); ("conv_rel", true); (
+         "conv_iota_rel", true); ("conv_iota_irrel", true);
+         ("conv_fix", true); ("conv_cofix_proj", true); (
+         "conv_delta", true); ("conv_proj", true); (
+         "conv_quot_lift", false); ("conv_quot_ind", true);
+         ("conv_PI", true); ("conv_η_fun", true); (
+         "conv_η_record", true); ("conv_Raise", true); (
+         "conv_Lower", true); ("conv_Up", true); (
+         "conv_up_refl", true); ("conv_up_up", true); (
+         "conv_up_Prod", true); ("conv_up_dom", true);
+         ("conv_case_up", true); ("conv_fix_up", true);
+         ("conv_cofix_up", true); ("conv_UpA", true);
+         ("conv_upA_beta", true); ("conv_up_Ind", true);
+         ("conv_Construct_irr", true)]]
+     : list (list (ident × bool))
+Finished transaction in 87.262 secs (86.896u,0.362s) (successful)
+EXIT 0

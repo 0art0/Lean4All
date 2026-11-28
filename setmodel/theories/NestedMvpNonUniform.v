@@ -106,6 +106,58 @@ Proof.
     + by apply/Nat.eqb_eq.
 Qed.
 
+(** ** Run 150: the widened shape [mvp_np_okbw]
+
+    [npars_rec <= npars] instead of [0 < k]: at [k = 0] the raw
+    transformation is the identity ([mvp_np_md_raw_k0]), so
+    [mvp_np_md md = mvp_np_md_raw md] still holds ([mvp_np_md_raw_eqw]).
+    Lemmas below that only use the shape are stated under [mvp_np_okbw]
+    ([_w]); the old names are their instances ([mvp_np_okbw_of]). *)
+
+Definition mvp_np_okbw (md : mutual_inductive_body) : bool :=
+  (md.(ind_npars_rec) <=? md.(ind_npars)) && (md.(ind_npars) =? #|md.(ind_params)|) && forallb is_assumption md.(ind_params).
+
+Lemma mvp_np_okbw_spec md :
+  mvp_np_okbw md = true <->
+  md.(ind_npars_rec) <= md.(ind_npars) /\ md.(ind_npars) = #|md.(ind_params)| /\ forallb is_assumption md.(ind_params).
+Proof.
+  rw /mvp_np_okbw. split.
+  - move=> /andP [/andP [/Nat.leb_le h1 /Nat.eqb_eq h2] h3]. auto.
+  - intros (h1 & h2 & h3). apply/andP; split; [apply/andP; split|exact h3].
+    + by apply/Nat.leb_le.
+    + by apply/Nat.eqb_eq.
+Qed.
+
+Lemma mvp_np_okbw_of md : mvp_np_okb md = true -> mvp_np_okbw md = true.
+Proof.
+  move=> /mvp_np_okb_spec [h1 [h2 h3]]. apply/mvp_np_okbw_spec. rw /mvp_np_k in h1. repeat split; [lia|exact h2|exact h3].
+Qed.
+
+Lemma mvp_np_body_nil b : mvp_np_body [] b = b.
+Proof.
+  destruct b as [na idx so ty tys ke ctors projs rel]. rw /mvp_np_body /=. rw app_nil_r. f_equal.
+  induction ctors as [|c cs IH]; [reflexivity|]. cbn [map]. rw IH. f_equal.
+  destruct c as [cn args cidx cty car]. rw /mvp_np_ctor /=. rw app_nil_r Nat.add_0_r. reflexivity.
+Qed.
+
+Lemma mvp_np_md_raw_k0 md : md.(ind_npars_rec) = md.(ind_npars) -> mvp_np_md_raw md = md.
+Proof.
+  destruct md as [fin np npr pars bods uni var]. cbn. intros e. subst npr.
+  rw /mvp_np_md_raw /mvp_np_params /mvp_np_gs /mvp_np_k /= Nat.sub_diag /=.
+  have -> : map (mvp_np_body []) bods = bods by elim: bods => [|b bs IH] //=; rw IH mvp_np_body_nil.
+  reflexivity.
+Qed.
+
+Lemma mvp_np_md_raw_eqw md : mvp_np_okbw md = true -> mvp_np_md md = mvp_np_md_raw md.
+Proof.
+  intros h. destruct (mvp_np_okb md) eqn:ho; [exact (mvp_np_md_raw_eq md ho)|].
+  rw (mvp_np_md_id md ho). symmetry. apply mvp_np_md_raw_k0.
+  move: h => /mvp_np_okbw_spec [h1 [h2 h3]]. move: ho. rw /mvp_np_okb /mvp_np_k.
+  destruct (Nat.eq_dec (ind_npars_rec md) (ind_npars md)) as [e|ne]; [exact (fun _ => e)|].
+  have -> : (0 <? ind_npars md - ind_npars_rec md) = true by apply/Nat.ltb_lt; lia.
+  by rw (proj2 (Nat.eqb_eq _ _) h2) h3.
+Qed.
+
 (** ** A1: the block check *)
 
 Definition mvp_block_okb_np (md : mutual_inductive_body) : bool := mvp_block_okb (mvp_np_md md).
@@ -121,16 +173,21 @@ Qed.
 Lemma mvp_block_okb_np_of md : mvp_block_okb md = true -> mvp_block_okb_np md = true.
 Proof. intros h. rw /mvp_block_okb_np (mvp_np_md_of_block_okb md h). exact h. Qed.
 
+Lemma mvp_np_params_length_w md :
+  mvp_np_okbw md = true -> #|mvp_np_params md| = md.(ind_npars_rec).
+Proof.
+  move=> /mvp_np_okbw_spec [h1 [h2 _]]. rw /mvp_np_params length_skipn. rw /mvp_np_k. lia.
+Qed.
 Lemma mvp_np_params_length md :
   mvp_np_okb md = true -> #|mvp_np_params md| = md.(ind_npars_rec).
-Proof.
-  move=> /mvp_np_okb_spec [h1 [h2 _]]. rw /mvp_np_params length_skipn. rw /mvp_np_k in h1 |- *. lia.
-Qed.
+Proof. intros h. exact (mvp_np_params_length_w md (mvp_np_okbw_of md h)). Qed.
 
-Lemma mvp_np_gs_length md : mvp_np_okb md = true -> #|mvp_np_gs md| = mvp_np_k md.
+Lemma mvp_np_gs_length_w md : mvp_np_okbw md = true -> #|mvp_np_gs md| = mvp_np_k md.
 Proof.
-  move=> /mvp_np_okb_spec [h1 [h2 _]]. rw /mvp_np_gs length_firstn. rw /mvp_np_k in h1 h2 |- *. lia.
+  move=> /mvp_np_okbw_spec [h1 [h2 _]]. rw /mvp_np_gs length_firstn. rw /mvp_np_k. lia.
 Qed.
+Lemma mvp_np_gs_length md : mvp_np_okb md = true -> #|mvp_np_gs md| = mvp_np_k md.
+Proof. intros h. exact (mvp_np_gs_length_w md (mvp_np_okbw_of md h)). Qed.
 
 (** On the shape of [mvp_np_okb], the third conjunct of the block check
     holds by construction: only finiteness and the variance are left. *)
@@ -159,12 +216,17 @@ Qed.
 Lemma mvp_np_params_split md : mvp_np_params md ,,, mvp_np_gs md = md.(ind_params).
 Proof. rw /app_context /mvp_np_params /mvp_np_gs. apply firstn_skipn. Qed.
 
+Lemma mvp_np_md_bodies_w md :
+  mvp_np_okbw md = true -> (mvp_np_md md).(ind_bodies) = map (mvp_np_body (mvp_np_gs md)) md.(ind_bodies).
+Proof. intros h. by rw (mvp_np_md_raw_eqw md h). Qed.
 Lemma mvp_np_md_bodies md :
   mvp_np_okb md = true -> (mvp_np_md md).(ind_bodies) = map (mvp_np_body (mvp_np_gs md)) md.(ind_bodies).
-Proof. intros h. by rw (mvp_np_md_raw_eq md h). Qed.
+Proof. intros h. exact (mvp_np_md_bodies_w md (mvp_np_okbw_of md h)). Qed.
 
+Lemma mvp_np_md_npars_w md : mvp_np_okbw md = true -> (mvp_np_md md).(ind_npars) = md.(ind_npars_rec).
+Proof. intros h. by rw (mvp_np_md_raw_eqw md h). Qed.
 Lemma mvp_np_md_npars md : mvp_np_okb md = true -> (mvp_np_md md).(ind_npars) = md.(ind_npars_rec).
-Proof. intros h. by rw (mvp_np_md_raw_eq md h). Qed.
+Proof. intros h. exact (mvp_np_md_npars_w md (mvp_np_okbw_of md h)). Qed.
 
 Lemma mvp_np_md_npars_rec md : (mvp_np_md md).(ind_npars_rec) = md.(ind_npars_rec).
 Proof. rw /mvp_np_md. by destruct mvp_np_okb. Qed.
@@ -227,16 +289,20 @@ Proof.
 Qed.
 
 (** The conclusion of every constructor is literally the same term. *)
-Lemma mvp_np_cstr_concl kn md i c :
-  mvp_np_okb md = true ->
+Lemma mvp_np_cstr_concl_w kn md i c :
+  mvp_np_okbw md = true ->
   cstr_concl kn (mvp_np_md md) i (mvp_np_ctor (mvp_np_gs md) c) = cstr_concl kn md i c.
 Proof.
-  intros h. rw /cstr_concl (mvp_np_md_raw_eq md h) /= /abstract_ind_instance /=.
+  intros h. rw /cstr_concl (mvp_np_md_raw_eqw md h) /= /abstract_ind_instance /=.
   f_equal. have e := mvp_np_params_split md.
   transitivity (to_extended_list_k (mvp_np_params md ,,, mvp_np_gs md) #|cstr_args c| ++ cstr_indices c);
     last by rw e.
   rw mvp_np_to_extended_list_k_app_ctx length_app -app_assoc. f_equal. f_equal. lia.
 Qed.
+Lemma mvp_np_cstr_concl kn md i c :
+  mvp_np_okb md = true ->
+  cstr_concl kn (mvp_np_md md) i (mvp_np_ctor (mvp_np_gs md) c) = cstr_concl kn md i c.
+Proof. intros h. exact (mvp_np_cstr_concl_w kn md i c (mvp_np_okbw_of md h)). Qed.
 
 (** ** A3 helpers: the typing contexts of [mvp_np_md] are those of [md]
 
@@ -258,13 +324,15 @@ Lemma mvp_np_body_ctx md b :
   mvp_np_params md ,,, (mvp_np_body (mvp_np_gs md) b).(ind_indices) = md.(ind_params) ,,, b.(ind_indices).
 Proof. apply mvp_np_ctx_shift. Qed.
 
+Lemma mvp_np_md_params_w md : mvp_np_okbw md = true -> (mvp_np_md md).(ind_params) = mvp_np_params md.
+Proof. intros h. by rw (mvp_np_md_raw_eqw md h). Qed.
 Lemma mvp_np_md_params md : mvp_np_okb md = true -> (mvp_np_md md).(ind_params) = mvp_np_params md.
-Proof. intros h. by rw (mvp_np_md_raw_eq md h). Qed.
+Proof. intros h. exact (mvp_np_md_params_w md (mvp_np_okbw_of md h)). Qed.
 
-Lemma mvp_np_gs_assumptions md :
-  mvp_np_okb md = true -> context_assumptions (mvp_np_gs md) = mvp_np_k md.
+Lemma mvp_np_gs_assumptions_w md :
+  mvp_np_okbw md = true -> context_assumptions (mvp_np_gs md) = mvp_np_k md.
 Proof.
-  move=> h. have hl := mvp_np_gs_length md h. move: h => /andP [_ ha].
+  move=> h. have hl := mvp_np_gs_length_w md h. move: h => /andP [_ ha].
   have hg : forallb is_assumption (mvp_np_gs md).
   { move: ha. rw /mvp_np_gs. generalize (mvp_np_k md) (ind_params md) => n l.
     elim: l n => [|d l IH] [|n] /=; try (intros; reflexivity).
@@ -272,11 +340,18 @@ Proof.
   rw -hl. clear hl. induction (mvp_np_gs md) as [|d l IH] => //=.
   move: hg => /= /andP [hd hl']. destruct d as [na [b|] ty]; cbn in hd |- * => //. by rw IH.
 Qed.
+Lemma mvp_np_gs_assumptions md :
+  mvp_np_okb md = true -> context_assumptions (mvp_np_gs md) = mvp_np_k md.
+Proof. intros h. exact (mvp_np_gs_assumptions_w md (mvp_np_okbw_of md h)). Qed.
 
+Lemma mvp_np_ctor_assumptions_w md c :
+  mvp_np_okbw md = true ->
+  context_assumptions (mvp_np_ctor (mvp_np_gs md) c).(cstr_args) = context_assumptions c.(cstr_args) + mvp_np_k md.
+Proof. move=> h /=. by rw context_assumptions_app (mvp_np_gs_assumptions_w md h). Qed.
 Lemma mvp_np_ctor_assumptions md c :
   mvp_np_okb md = true ->
   context_assumptions (mvp_np_ctor (mvp_np_gs md) c).(cstr_args) = context_assumptions c.(cstr_args) + mvp_np_k md.
-Proof. move=> h /=. by rw context_assumptions_app (mvp_np_gs_assumptions md h). Qed.
+Proof. intros h. exact (mvp_np_ctor_assumptions_w md c (mvp_np_okbw_of md h)). Qed.
 
 (** ** A2: the born compile of the transformed block *)
 

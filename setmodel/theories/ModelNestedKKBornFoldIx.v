@@ -13,7 +13,7 @@
       instance of [mvp_born_pre_ex], so the universe and [on_inductive]
       facts come from NestedMvpBornPreG.v (generalised in place, run 137);
     - [mvp_kkbx_born_okb]: the decidable checks of a replaced step: the A′
-      side checks ([mvp_np_okb], [mvp_np_checkb2], [mvp_np_wfub],
+      side checks ([mvp_np_okbw], [mvp_np_checkb2], [mvp_np_wfub],
       [mvp_np_sideb]) and the premises of [mvp_born_ix_final_bodies_g] and
       of [nested_target_step_born_final_ix] at the pass result;
     - [mvp_kkbx_cert]: the per-step certificate: [mvp_ue_ok] of the level
@@ -221,7 +221,7 @@ Definition mvp_kkbx_born_xokb (d' : global_declarations) (kn : kername) (md2 : m
 Definition mvp_kkbx_born_okb (univs : ContextSet.t) (retro : Retroknowledge.t)
   (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
   let Σ0 := mk_global_env univs d' retro in
-  mvp_np_okb md' && mvp_np_checkb2 d' kn md' &&
+  mvp_np_okbw md' && mvp_np_checkb2 d' kn md' &&
   mvp_np_wfub (arities_env (Σ0, md'.(ind_universes)) kn (mvp_np_md md')) (mvp_np_md md') &&
   mvp_np_sideb (global_ext_constraints (Σ0, md'.(ind_universes))) md' &&
   match mvp_kkbx_pre d' kn md' with

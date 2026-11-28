@@ -104,7 +104,7 @@ Definition born_cert_xbt (tuf : born_tsel) (csel asel : bool) (rest : global_dec
   let no := fun _ : mvp_key => mvp_nokdb (ft := ftf rest kn tg md) rest tg md in
   let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
   (match mvp_kkbx_pre rest kn md' with Some md2 => md2 == md | None => false end) &&
-  mvp_np_okb X && closedu_mindb X && no_projsb X && mvp_monomorphicb X &&
+  mvp_np_okbw X && closedu_mindb X && no_projsb X && mvp_monomorphicb X &&
   (match X.(ind_variance) with None => true | Some _ => false end) &&
   tau_nopib tg mt xpredT && mvp_fields_okb_g (mvp_iocc_ix rest kn) kn tg md &&
   forallb noocc (mvp_np_gs X) &&

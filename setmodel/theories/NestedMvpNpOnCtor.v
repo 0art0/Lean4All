@@ -30,7 +30,7 @@ Qed.
 Section OnCtor.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {gcc : GuardCheckerCorrect}.
-Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true).
+Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okbw md = true).
 Let Σ : global_env_ext := (Σ0, md.(ind_universes)).
 Let md' := mvp_np_md md.
 Let gs := mvp_np_gs md.
@@ -39,7 +39,7 @@ Context (wkΣ : wf_ext_wk Σ) (wka : wf_ext_wk Σa).
 
 Lemma np_params_asm : forallb is_assumption md'.(ind_params).
 Proof.
-  rw /md' (mvp_np_md_params md hok). have [_ [_ h]] := proj1 (mvp_np_okb_spec md) hok.
+  rw /md' (mvp_np_md_params_w md hok). have [_ [_ h]] := proj1 (mvp_np_okbw_spec md) hok.
   rw -(mvp_np_params_split md) /app_context forallb_app in h. exact (proj2 (andb_prop _ _ h)).
 Qed.
 
@@ -61,15 +61,15 @@ Context (cu : list sort) (oc : on_constructor (lift_typing typing) Σ kn md i b 
 
 Lemma np_cstr_args_length : context_assumptions c'.(cstr_args) = c'.(cstr_arity).
 Proof.
-  rw /c' /gs (mvp_np_ctor_assumptions md c hok) (cstr_args_length oc) /=.
-  rw (mvp_np_gs_length md hok). reflexivity.
+  rw /c' /gs (mvp_np_ctor_assumptions_w md c hok) (cstr_args_length oc) /=.
+  rw (mvp_np_gs_length_w md hok). reflexivity.
 Qed.
 
 Lemma np_cstr_eq : cstr_type c' =
   it_mkProd_or_LetIn md'.(ind_params) (it_sort_of_prod (cstr_args c') b'.(ind_sort))
     (it_mkProd_or_LetIn (cstr_args c') b'.(ind_sort) (cstr_concl kn md' i c')).
 Proof.
-  rw /c' /md' /gs (mvp_np_cstr_concl kn md i c hok) (mvp_np_md_params md hok).
+  rw /c' /md' /gs (mvp_np_cstr_concl_w kn md i c hok) (mvp_np_md_params_w md hok).
   rw (mvp_np_ctor_type (mvp_np_gs md) c) (cstr_eq oc) -{1}(mvp_np_params_split md).
   rw /app_context /= !it_mkProd_or_LetIn_app !it_sort_of_prod_app. reflexivity.
 Qed.
@@ -88,7 +88,7 @@ Lemma np_declared : declared_inductive Σa (mkInd kn i) (arities_decl md') (arit
 Proof.
   split.
   - rw /declared_minductive /lookup_env /=. now left.
-  - cbn. rw /md' (mvp_np_md_bodies md hok) nth_error_map nth_error_map hb. reflexivity.
+  - cbn. rw /md' (mvp_np_md_bodies_w md hok) nth_error_map nth_error_map hb. reflexivity.
 Qed.
 
 Lemma np_inst_eq : abstract_ind_instance (arities_decl md') = declaration_instance Σ.
@@ -101,7 +101,7 @@ Proof. rw np_inst_eq. exact (abstract_typed_context_identity Σ _ wkΣ hpi). Qed
 Lemma np_indices_closed : closedn_ctx #|md'.(ind_params)| b'.(ind_indices).
 Proof.
   have h := closed_wf_local (Σ := Σ) wkΣ.1 hpi.
-  rw -/gs -(mvp_np_body_ctx md b) /md' (mvp_np_md_params md hok) closedn_ctx_app in h |- *.
+  rw -/gs -(mvp_np_body_ctx md b) /md' (mvp_np_md_params_w md hok) closedn_ctx_app in h |- *.
   exact (proj2 (andb_prop _ _ h)).
 Qed.
 
@@ -118,7 +118,7 @@ Proof.
   { rw /ind_telescope. change (abstract_ind_instance md') with (abstract_ind_instance (arities_decl md')).
     cbn [arities_decl arities_body ind_params ind_indices].
     have e : md'.(ind_params) ,,, b'.(ind_indices) = md.(ind_params) ,,, b.(ind_indices).
-    { rw /md' /b' /gs (mvp_np_md_params md hok). apply mvp_np_body_ctx. }
+    { rw /md' /b' /gs (mvp_np_md_params_w md hok). apply mvp_np_body_ctx. }
     rw e np_tele_id -e /app_context List.rev_app_distr.
     apply ctx_inst_join; [exact hpar| |exact (assumption_context_rev_In _ ha)].
     rw /to_extended_list_k (reln_vass [] _ _ np_params_asm) app_nil_r.
@@ -196,7 +196,7 @@ Qed.
 
 Theorem np_on_ind_body : on_ind_body (lift_typing typing) Σ kn md' i b'.
 Proof.
-  have ep : md'.(ind_params) = mvp_np_params md by rw /md' (mvp_np_md_params md hok).
+  have ep : md'.(ind_params) = mvp_np_params md by rw /md' (mvp_np_md_params_w md hok).
   refine {| ind_cunivs := map cuf b.(ind_ctors) |}.
   - rw ep /b' /=. rw X.(ind_arity_eq) -(mvp_np_params_split md). apply mvp_np_arity_eq.
   - rw ep /b' /=. rw X.(ind_type_sort_eq) -(mvp_np_params_split md). apply mvp_np_sort_eq.
@@ -231,22 +231,22 @@ Proof.
   destruct onI as [onB onP onN onV onNR].
   have hsplit := mvp_np_params_split md.
   constructor.
-  - rw /md' (mvp_np_md_bodies md hok). apply forall_nth_error_Alli. intros i x hx.
+  - rw /md' (mvp_np_md_bodies_w md hok). apply forall_nth_error_Alli. intros i x hx.
     rw nth_error_map in hx.
     destruct (nth_error md.(ind_bodies) i) as [b|] eqn:e; cbn in hx; [|discriminate hx].
     injection hx as <-.
     have hin : In b md.(ind_bodies) := nth_error_In _ _ e.
     exact (np_on_ind_body i b e (Alli_nth_error _ _ _ _ _ _ onB e) cuf hwp (hpi i b e) (hs i b e)
       (fun c => hcarg b c hin) (fun c => hcidx b c hin) (fun c cu => hpos i b c cu e) (hprojs b hin) (hsorts i b e (Alli_nth_error _ _ _ _ _ _ onB e))).
-  - rw /md' (mvp_np_md_params md hok). move: onP. rw /on_context -hsplit.
+  - rw /md' (mvp_np_md_params_w md hok). move: onP. rw /on_context -hsplit.
     intros h. exact (All_local_env_app_inv h).1.
-  - rw /md' (mvp_np_md_params md hok) (mvp_np_md_npars md hok).
-    have ha := mvp_np_gs_assumptions md hok.
+  - rw /md' (mvp_np_md_params_w md hok) (mvp_np_md_npars_w md hok).
+    have ha := mvp_np_gs_assumptions_w md hok.
     move: onN. rw -hsplit context_assumptions_app ha /mvp_np_k. lia.
   - change (pcuic_inductive_variance_ok kn md' = true).
     rw /pcuic_inductive_variance_ok /variance_universes_ok /irrelevant_variance_ok /md' mvp_np_md_variance hvar.
     reflexivity.
-  - rw /md' (mvp_np_md_npars md hok) (mvp_np_md_npars_rec md). lia.
+  - rw /md' (mvp_np_md_npars_w md hok) (mvp_np_md_npars_rec md). lia.
 Qed.
 End Block.
 End OnCtor.

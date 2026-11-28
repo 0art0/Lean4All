@@ -6,7 +6,7 @@
     [mvp_np_md md], with its [on_inductive] premise discharged from that of
     the source block by [np_on_inductive_b] (the sound re-check
     [mvp_np_checkb2], the universe check [mvp_np_wfub] and the side check
-    [mvp_np_sideb]) and its parameters premise from [mvp_np_okb]. *)
+    [mvp_np_sideb]) and its parameters premise from [mvp_np_okbw]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification PCUICPositivityDefault PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICUnivSubstitutionConv PCUICInductiveRenaming.
@@ -36,10 +36,10 @@ From MetaRocq.SetModel Require Import NestedMvpNonUniform NestedMvpNonUniformChe
 Set Default Goal Selector "!".
 Import PCUICEnvironment.
 
-Lemma mvp_np_md_assumptions md : mvp_np_okb md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
+Lemma mvp_np_md_assumptions md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
 Proof.
-  intros h. rewrite (mvp_np_md_params md h) /mvp_np_params.
-  move: h; rewrite /mvp_np_okb => /andP [_ ha].
+  intros h. rewrite (mvp_np_md_params_w md h) /mvp_np_params.
+  move: h; rewrite /mvp_np_okbw => /andP [_ ha].
   rewrite -(firstn_skipn (mvp_np_k md) (ind_params md)) forallb_app in ha.
   by move/andP: ha => [_ hb].
 Qed.
@@ -56,7 +56,7 @@ Theorem nested_target_step_born_final_np
   let tg := mvp_target_name rest kn in
   let b := mvp_bshare_bixk_n3_ix (orc := orc0) sb rest kn tg md' in
   let mt := b.(bsh_mt) in
-  mvp_np_okb md = true ->
+  mvp_np_okbw md = true ->
   mvp_up_sound (global_constraints Σ0) ->
   wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
   on_udecl univs md.(ind_universes) ->

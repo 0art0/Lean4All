@@ -29,12 +29,12 @@ Lemma mvp_np_sort_eq (params gs indices : context) (s : Sort.t) :
   it_sort_of_prod params (it_sort_of_prod (indices ++ gs) (Sort.super s)).
 Proof. rw /app_context !it_sort_of_prod_app. reflexivity. Qed.
 
-Lemma mvp_np_on_ind_body_arities Σ kn md i b : mvp_np_okb md = true ->
+Lemma mvp_np_on_ind_body_arities Σ kn md i b : mvp_np_okbw md = true ->
   on_ind_body (lift_typing typing) Σ kn md i b ->
   on_ind_body (lift_typing typing) Σ kn (arities_decl (mvp_np_md md)) i (arities_body (mvp_np_body (mvp_np_gs md) b)).
 Proof.
   intros hok X.
-  have ep : (arities_decl (mvp_np_md md)).(ind_params) = mvp_np_params md by rw /= (mvp_np_md_params md hok).
+  have ep : (arities_decl (mvp_np_md md)).(ind_params) = mvp_np_params md by rw /= (mvp_np_md_params_w md hok).
   refine {| ind_cunivs := [] |}.
   - rw ep /=. rw X.(ind_arity_eq) -(mvp_np_params_split md). apply mvp_np_arity_eq.
   - rw ep /=. rw X.(ind_type_sort_eq) -(mvp_np_params_split md). apply mvp_np_sort_eq.
@@ -52,22 +52,22 @@ Lemma mvp_np_on_inductive_arities Σ kn md :
   on_inductive (lift_typing typing) Σ kn md ->
   on_inductive (lift_typing typing) Σ kn (arities_decl (mvp_np_md md)).
 Proof.
-  destruct (mvp_np_okb md) eqn:hok; [|rw (mvp_np_md_id md hok); exact on_inductive_arities].
+  destruct (mvp_np_okb md) eqn:hok0; [have hok := mvp_np_okbw_of md hok0|rw (mvp_np_md_id md hok0); exact on_inductive_arities].
   intros [onI onP onN onV onNR].
   have hsplit := mvp_np_params_split md.
   constructor.
-  - rw /= (mvp_np_md_bodies md hok) map_map. apply forall_nth_error_Alli. intros i x hx.
+  - rw /= (mvp_np_md_bodies_w md hok) map_map. apply forall_nth_error_Alli. intros i x hx.
     rw nth_error_map in hx.
     destruct (nth_error md.(ind_bodies) i) as [b|] eqn:e; cbn in hx; [|discriminate hx].
     injection hx as <-.
     exact (mvp_np_on_ind_body_arities _ _ _ _ _ hok (Alli_nth_error _ _ _ _ _ _ onI e)).
-  - rw /= (mvp_np_md_params md hok). move: onP. rw /on_context -hsplit.
+  - rw /= (mvp_np_md_params_w md hok). move: onP. rw /on_context -hsplit.
     intros h. exact (All_local_env_app_inv h).1.
-  - rw /= (mvp_np_md_params md hok) (mvp_np_md_npars md hok).
-    have ha := mvp_np_gs_assumptions md hok.
+  - rw /= (mvp_np_md_params_w md hok) (mvp_np_md_npars_w md hok).
+    have ha := mvp_np_gs_assumptions_w md hok.
     move: onN. rw -hsplit context_assumptions_app ha /mvp_np_k. lia.
   - reflexivity.
-  - cbn. rw (mvp_np_md_npars md hok) (mvp_np_md_npars_rec md). lia.
+  - cbn. rw (mvp_np_md_npars_w md hok) (mvp_np_md_npars_rec md). lia.
 Qed.
 
 Lemma mvp_np_wf_arities_env {univs retro Σdecls kn md} :

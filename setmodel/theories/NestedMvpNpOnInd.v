@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Run 135 (A5): the regrouped block is a well-formed inductive
 
-    [np_on_inductive_chk]: for [md' := mvp_np_md md] with [mvp_np_okb md],
+    [np_on_inductive_chk]: for [md' := mvp_np_md md] with [mvp_np_okbw md],
     [on_inductive Σ kn md'] follows from [on_inductive Σ kn md], the
     re-check [mvp_np_checkb2] (run 132, proved sound), a decidable
     universe-well-formedness check on the regrouped constructors
@@ -41,7 +41,7 @@ Class MvpNpPos {cf : checker_flags} {gc : GuardChecker} (pc : PositivityCriterio
 Section OnInd.
 Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {hnpos : MvpNpPos pc} {gcc : GuardCheckerCorrect}.
-Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true).
+Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okbw md = true).
 Let Σ : global_env_ext := (Σ0, md.(ind_universes)).
 Let md' := mvp_np_md md.
 Let gs := mvp_np_gs md.
@@ -78,7 +78,7 @@ Proof. split; [exact np_wf_a|]. exact np_wk.2. Qed.
 Lemma np_wf_params : wf_local Σa md'.(ind_params).
 Proof.
   have h := weaken_wf_local Σ Σa.1 _ wfΣ0 (nested_arities_extends Σ kn md') np_wf_a (onParams onI).
-  have h' := h gcc. move: h'. rw /md' (mvp_np_md_params md hok).
+  have h' := h gcc. move: h'. rw /md' (mvp_np_md_params_w md hok).
   rw -(mvp_np_params_split md) => h'.
   exact (All_local_env_app_inv h').1.
 Qed.
@@ -111,7 +111,7 @@ Lemma np_chk b c : In b md.(ind_bodies) -> In c b.(ind_ctors) ->
     (List.rev (lift_context #|(mvp_np_ctor gs c).(cstr_args)| 0 (mvp_np_body gs b).(ind_indices))).
 Proof.
   intros hb hc.
-  have hb' : In (mvp_np_body gs b) md'.(ind_bodies) by rw /md' (mvp_np_md_bodies md hok); exact (in_map _ _ _ hb).
+  have hb' : In (mvp_np_body gs b) md'.(ind_bodies) by rw /md' (mvp_np_md_bodies_w md hok); exact (in_map _ _ _ hb).
   have hc' : In (mvp_np_ctor gs c) (mvp_np_body gs b).(ind_ctors) by exact (in_map _ _ _ hc).
   have hw := proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) hwu _ hb') _ hc'.
   destruct (andb_prop _ _ hw) as [hw12 hw3]. destruct (andb_prop _ _ hw12) as [hw1 hw2].

@@ -30,7 +30,7 @@ Definition mvp_np_noocb (kn tg : kername) (md : mutual_inductive_body) : bool :=
     b.(ind_indices)) md.(ind_bodies).
 
 Section NpNoocc.
-Context (kn tg : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true) (h : mvp_np_noocb kn tg md = true).
+Context (kn tg : kername) (md : mutual_inductive_body) (hok : mvp_np_okbw md = true) (h : mvp_np_noocb kn tg md = true).
 
 Lemma np_noocb_params d : In d md.(ind_params) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
 Proof.
@@ -39,7 +39,7 @@ Qed.
 
 Lemma np_noocb_md0 d : In d (mvp_np_md md).(ind_params) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type).
 Proof.
-  rewrite /mvp_np_md hok /= /mvp_np_params. intros hd. apply np_noocb_params.
+  rewrite (mvp_np_md_raw_eqw md hok) /= /mvp_np_params. intros hd. apply np_noocb_params.
   rewrite -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. now right.
 Qed.
 
@@ -421,7 +421,7 @@ Proof. induction 1 as [|d Γ e _ IH]; [reflexivity|]. cbn. rewrite e. cbn. now r
 Lemma sctors_corr_np_of_np_md {cf : checker_flags} (g gs : genv) (kt : kername) (mt : mutual_inductive_body) (selt : nat -> bool)
   (v : valuation) (ut : Instance.t) (caps : nat -> nat) (Bs : list ZFSet) (us : Instance.t) (ks : kername)
   (md : mutual_inductive_body) (As0 Gs : list ZFSet) (Cap : context) (i : nat) (b : one_inductive_body) (Ct : list constructor_body) :
-  mvp_np_okb md = true ->
+  mvp_np_okbw md = true ->
   nth_error md.(ind_bodies) i = Some b ->
   #|As0| = #|(mvp_np_md md).(ind_params)| -> #|Gs| = mvp_np_k md ->
   Forall (fun d => d.(decl_body) = None) Cap -> #|Cap| = mvp_np_k md ->
@@ -435,17 +435,17 @@ Lemma sctors_corr_np_of_np_md {cf : checker_flags} (g gs : genv) (kt : kername) 
 Proof.
   intros hok hb hA hG cn cl cf' gsat hCt hcorr.
   have hb' : nth_error (mvp_np_md md).(ind_bodies) i = Some (mvp_np_body (mvp_np_gs md) b).
-  { rewrite (mvp_np_md_bodies md hok) nth_error_map hb. reflexivity. }
+  { rewrite (mvp_np_md_bodies_w md hok) nth_error_map hb. reflexivity. }
   have hc := hcorr _ hb'. cbn in hc.
-  have hpa : forallb is_assumption md.(ind_params) by move: (proj1 (mvp_np_okb_spec md) hok) => [_ [_ h]].
+  have hpa : forallb is_assumption md.(ind_params) by move: (proj1 (mvp_np_okbw_spec md) hok) => [_ [_ h]].
   have hnone : forall Γ : context, forallb is_assumption Γ -> Forall (fun d => d.(decl_body) = None) Γ.
   { intros Γ h. apply Forall_forall. intros d hd. move: (proj1 (forallb_forall _ _) h d hd).
     rewrite /is_assumption. by case: decl_body. }
   have hsplit : md.(ind_params) = mvp_np_gs md ++ (mvp_np_md md).(ind_params).
-  { rewrite (mvp_np_md_params md hok). symmetry. exact (mvp_np_params_split md). }
+  { rewrite (mvp_np_md_params_w md hok). symmetry. exact (mvp_np_params_split md). }
   have hall : Forall (fun d => d.(decl_body) = None) md.(ind_params) := hnone _ hpa.
   rewrite hsplit in hall. apply Forall_app in hall. destruct hall as [hgs hps].
-  have hgl := mvp_np_gs_length md hok.
+  have hgl := mvp_np_gs_length_w md hok.
   refine (sctors_corr_np_of g gs kt mt selt v ut caps Bs us ks md (mvp_np_md md) (mvp_np_k md) As0 Gs (mvp_np_gs md) Cap
     hsplit (Forall_rev hps) hA (Forall_rev hgs) hgl _ hG cn cl cf' gsat b.(ind_ctors) Ct hCt hc).
   rewrite -hgl. exact (ca_none _ hgs).
@@ -2386,7 +2386,7 @@ Lemma sctors_corr_np_of_uniform {cf : checker_flags} (g0 gt : genv) (kn tg : ker
   (selt : nat -> bool) (v : valuation) (ut : Instance.t) (caps : nat -> nat) (us : Instance.t)
   (md : mutual_inductive_body) (As0 Gs : list ZFSet) (Cap : context) (i : nat) (b : one_inductive_body)
   (Ct : list constructor_body) :
-  mvp_np_okb md = true ->
+  mvp_np_okbw md = true ->
   nth_error md.(ind_bodies) i = Some b ->
   #|As0| = #|(mvp_np_md md).(ind_params)| -> #|Gs| = mvp_np_k md ->
   Forall (fun d => d.(decl_body) = None) Cap -> #|Cap| = mvp_np_k md ->
@@ -2754,23 +2754,23 @@ Set Default Goal Selector "!".
 
 Module TauCorrNpU.
 
-Lemma np_k_gs (md : mutual_inductive_body) : mvp_np_okb md = true -> #|mvp_np_gs md| = mvp_np_k md.
+Lemma np_k_gs (md : mutual_inductive_body) : mvp_np_okbw md = true -> #|mvp_np_gs md| = mvp_np_k md.
 Proof.
-  rewrite /mvp_np_okb /mvp_np_gs /mvp_np_k => /andP [/andP [_ /Nat.eqb_eq hn] _].
+  rewrite /mvp_np_okbw /mvp_np_gs /mvp_np_k => /andP [/andP [_ /Nat.eqb_eq hn] _].
   rewrite length_firstn. lia.
 Qed.
 
-Lemma np_md_params (md : mutual_inductive_body) : mvp_np_okb md = true ->
+Lemma np_md_params (md : mutual_inductive_body) : mvp_np_okbw md = true ->
   (mvp_np_md md).(ind_params) = skipn (mvp_np_k md) md.(ind_params).
-Proof. rewrite /mvp_np_md => ->. reflexivity. Qed.
+Proof. intros h. by rewrite (mvp_np_md_raw_eqw md h). Qed.
 
 Lemma np_md_bodies_length (md : mutual_inductive_body) : #|(mvp_np_md md).(ind_bodies)| = #|md.(ind_bodies)|.
 Proof. rewrite /mvp_np_md. destruct mvp_np_okb; [cbn; by rewrite length_map|reflexivity]. Qed.
 
-Lemma np_md_ptel_asm (md : mutual_inductive_body) : mvp_np_okb md = true -> forallb is_assumption (ptel (mvp_np_md md)).
+Lemma np_md_ptel_asm (md : mutual_inductive_body) : mvp_np_okbw md = true -> forallb is_assumption (ptel (mvp_np_md md)).
 Proof.
   intros hok. rewrite /ptel forallb_rev (np_md_params md hok).
-  move: hok; rewrite /mvp_np_okb => /andP [_ ha].
+  move: hok; rewrite /mvp_np_okbw => /andP [_ ha].
   apply forallb_forall. intros x hx. apply (proj1 (forallb_forall _ _) ha x).
   rewrite -(firstn_skipn (mvp_np_k md) md.(ind_params)). apply in_or_app. right. exact hx.
 Qed.
@@ -2785,7 +2785,7 @@ Let gu := nested_tau_step_at g0 gt kn tg mt caps #|md.(ind_bodies)|.
 Let md0 := mvp_np_md md.
 Let wv v := subst_instance_valuation [] v.
 Context (Cap : context)
-  (hok : mvp_np_okb md = true) (hgsrc : gsrc = mvp_np_gs md)
+  (hok : mvp_np_okbw md = true) (hgsrc : gsrc = mvp_np_gs md)
   (hA0 : mt.(ind_npars) = #|md0.(ind_params)|)
   (cn : Forall (fun d => d.(decl_body) = None) Cap) (cl : #|Cap| = #|gsrc|)
   (cfix : forall q d, nth_error Cap q = Some d ->
@@ -2897,7 +2897,7 @@ Context (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok 
   (bnone : forall j bj, nth_error md.(ind_bodies) j = Some bj -> Forall (fun d => d.(decl_body) = None) bj.(ind_indices))
   (bnoc : forall j bj, nth_error md.(ind_bodies) j = Some bj ->
     forall d, In d bj.(ind_indices) -> no_ind_occ kn d.(decl_type) /\ no_ind_occ tg d.(decl_type))
-  (hok : mvp_np_okb md = true) (hgsrc : gsrc = mvp_np_gs md)
+  (hok : mvp_np_okbw md = true) (hgsrc : gsrc = mvp_np_gs md)
   (hw0 : forall j b', nth_error (mvp_np_md md).(ind_bodies) j = Some b' ->
      Forall (fun c => Forall (fun d => wfmi (fun c => negb (kn == c)) d.(decl_type)) (List.rev c.(cstr_args)) /\
        forallb (wfmi (fun c => negb (kn == c))) c.(cstr_indices)) b'.(ind_ctors))
@@ -3052,11 +3052,11 @@ Set Default Goal Selector "!".
 
 Module TauHuNp.
 
-Lemma np_md0_nth (md : mutual_inductive_body) j b' : mvp_np_okb md = true ->
+Lemma np_md0_nth (md : mutual_inductive_body) j b' : mvp_np_okbw md = true ->
   nth_error (mvp_np_md md).(ind_bodies) j = Some b' ->
   exists bj, nth_error md.(ind_bodies) j = Some bj /\ b' = mvp_np_body (mvp_np_gs md) bj.
 Proof.
-  intros hok. rewrite /mvp_np_md hok /= nth_error_map.
+  intros hok. rewrite (mvp_np_md_raw_eqw md hok) /= nth_error_map.
   destruct nth_error as [bj|]; cbn; [|discriminate]. intros [= <-]. now exists bj.
 Qed.
 
@@ -3070,7 +3070,7 @@ Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let Σr := mk_global_env univs rest retro.
 Let wv v := subst_instance_valuation [] v.
 Let g' := tau_target_genv_at gt tg mt caps.
-Context (hok : mvp_np_okb md = true)
+Context (hok : mvp_np_okbw md = true)
   (hbt : forall j bj, nth_error md.(ind_bodies) j = Some bj -> nth_error mt.(ind_bodies) j = Some (btof j))
   (hbtof : forall j bj, nth_error md.(ind_bodies) j = Some bj ->
      btof j = nested_declaration_body tg (mvp_instance md0) #|mvp_originals rest kn tg md0| (mvp_params md0) j
@@ -3152,32 +3152,37 @@ Proof.
   rewrite /mvp_np_okb => /andP [/andP [/Nat.ltb_lt h1 /Nat.eqb_eq h2] h3]. now repeat split.
 Qed.
 
-Lemma np_md0_raw md : mvp_np_okb md = true -> mvp_np_md md = mvp_np_md_raw md.
-Proof. rewrite /mvp_np_md => ->. reflexivity. Qed.
+(** Run 150: the same under the widened shape [mvp_np_okbw]. *)
+Lemma np_okbw_parts md : mvp_np_okbw md = true ->
+  md.(ind_npars_rec) <= md.(ind_npars) /\ md.(ind_npars) = #|md.(ind_params)| /\ forallb is_assumption md.(ind_params).
+Proof. exact (proj1 (mvp_np_okbw_spec md)). Qed.
+
+Lemma np_md0_raw md : mvp_np_okbw md = true -> mvp_np_md md = mvp_np_md_raw md.
+Proof. intros h. by rewrite (mvp_np_md_raw_eqw md h). Qed.
 
 Lemma np_md0_univ md : (mvp_np_md md).(ind_universes) = md.(ind_universes).
 Proof. rewrite /mvp_np_md. destruct mvp_np_okb; reflexivity. Qed.
 
-Lemma np_params_split md : mvp_np_okb md = true -> md.(ind_params) = mvp_np_gs md ++ (mvp_np_md md).(ind_params).
+Lemma np_params_split md : mvp_np_okbw md = true -> md.(ind_params) = mvp_np_gs md ++ (mvp_np_md md).(ind_params).
 Proof. intros h. rewrite np_md0_raw //=. rewrite /mvp_np_gs /mvp_np_params. now rewrite firstn_skipn. Qed.
 
 Lemma forallb_app_inv {A} (p : A -> bool) l1 l2 : forallb p (l1 ++ l2) = true -> forallb p l1 = true /\ forallb p l2 = true.
 Proof. rewrite forallb_app => /andP [h1 h2]. now split. Qed.
 
-Lemma np_gs_asm md : mvp_np_okb md = true -> forallb is_assumption (mvp_np_gs md).
-Proof. intros h. have [_ [_ ha]] := np_okb_parts md h. rewrite (np_params_split md h) in ha. exact (proj1 (forallb_app_inv _ _ _ ha)). Qed.
+Lemma np_gs_asm md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_gs md).
+Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rewrite (np_params_split md h) in ha. exact (proj1 (forallb_app_inv _ _ _ ha)). Qed.
 
-Lemma np_md0_asm md : mvp_np_okb md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
-Proof. intros h. have [_ [_ ha]] := np_okb_parts md h. rewrite (np_params_split md h) in ha. exact (proj2 (forallb_app_inv _ _ _ ha)). Qed.
+Lemma np_md0_asm md : mvp_np_okbw md = true -> forallb is_assumption (mvp_np_md md).(ind_params).
+Proof. intros h. have [_ [_ ha]] := np_okbw_parts md h. rewrite (np_params_split md h) in ha. exact (proj2 (forallb_app_inv _ _ _ ha)). Qed.
 
-Lemma np_md0_npars md : mvp_np_okb md = true -> (mvp_np_md md).(ind_npars) = #|(mvp_np_md md).(ind_params)|.
+Lemma np_md0_npars md : mvp_np_okbw md = true -> (mvp_np_md md).(ind_npars) = #|(mvp_np_md md).(ind_params)|.
 Proof.
-  intros h. have [hk [hn _]] := np_okb_parts md h. rewrite np_md0_raw //= /mvp_np_params length_skipn.
+  intros h. have [hk [hn _]] := np_okbw_parts md h. rewrite np_md0_raw //= /mvp_np_params length_skipn.
   move: hk. rewrite /mvp_np_k. lia.
 Qed.
 
-Lemma np_npars_split md : mvp_np_okb md = true -> md.(ind_npars) = #|(mvp_np_md md).(ind_params)| + #|mvp_np_gs md|.
-Proof. intros h. have [_ [hn _]] := np_okb_parts md h. rewrite hn {1}(np_params_split md h) length_app. lia. Qed.
+Lemma np_npars_split md : mvp_np_okbw md = true -> md.(ind_npars) = #|(mvp_np_md md).(ind_params)| + #|mvp_np_gs md|.
+Proof. intros h. have [_ [hn _]] := np_okbw_parts md h. rewrite hn {1}(np_params_split md h) length_app. lia. Qed.
 
 Lemma np_binders_context (Γ : context) : forallb is_assumption Γ ->
   nested_binders_context (List.rev (map mvp_param_binder Γ)) = Γ.
@@ -3210,7 +3215,7 @@ Let gn := nested_tau_step_at_np g0 gt kn tg mt md caps.
 Context (btof : nat -> one_inductive_body)
   (hbtof0 : forall j b, nth_error md0.(ind_bodies) j = Some b ->
      btof j = nested_declaration_body tg u o params j (mvp_original_body rest kn tg md0 b)).
-Context (hok : mvp_np_okb md = true)
+Context (hok : mvp_np_okbw md = true)
   (modeled : realized_env_model Σt gt) (hg0 : genv_ok g0) (hgt : genv_ok gt)
   (wfr : wf Σr) (modeled0 : realized_env_model Σr g0) (fkn : fresh_global kn rest) (ftg : fresh_global tg rest)
   (sht : iblock_shape mt xpredT) (nopi : tau_nopib tg mt xpredT = true) (tgof : genv_target_of tg g0 gt)
@@ -3293,7 +3298,7 @@ Lemma nc_hnp : md.(ind_npars) = mt.(ind_npars) + #|gs|.
 Proof. rewrite nc_mt_npars. exact (np_npars_split md hok). Qed.
 
 Lemma nc_hpa : forallb is_assumption (ptel md).
-Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okb_parts md hok))). Qed.
+Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts md hok))). Qed.
 
 Definition nc_hu := @np_hu orc hxf cf univs retro rest kn tg md mt g0 gt hgt caps btof hup hpxs hok nc_hbt nc_hbtof
   nc_mt_params nc_mt_npars nc_mt_univ

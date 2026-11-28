@@ -423,6 +423,11 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.26 Update after runs 149-150 (2026-11-28)
+
+- convSpec0, L9 gate half: run 149 located the three failures (conv_quot_lift decl 26, All2_cons field 6 with a two-level redex under Up, copies_validb_in). Run 150 closes them: NestedMvpNormGenRu certificates (untrusted, replayed by mvp_nred2) plus two universe-lift oracle pairs (certified by mvp_tab_certb) make `mvp_kkbx_born_okb` true [vm]. The wrapper `mvp_env_okb_nb` has a third arm born_arm_gr with consistency proved [V].
+- term: b1 (0 params) closed by mvp_np_okbw [V]; b2 (poly late field, key 16) open, plan in the handoff; then the born-arm fold over several blocks and the T4 end-to-end test.
+
 ### 3.25 Update after run 148 (2026-11-28)
 
 - term (entry 365 of rest0): the old gate cannot accept it after a small widening; on the born route only np_okb (k=0) and the key-16 s2 late field (polymorphic `list` instance) fail [vm]. R148-term.md.

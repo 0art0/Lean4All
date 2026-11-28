@@ -1,0 +1,31 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/P150m.v", line 661, characters 0-55:
+Warning: Use of “Require” inside a module is fragile. It is not recommended
+to use this functionality in finished proof scripts.
+[require-in-module,fragile,default]
+     = ([true; true; false; false; false; false],
+        [([(Level.level "Stdlib.MSets.MSetInterface.28", 0)],
+          [(Level.level "MetaRocq.Common.Universes.2303", 0)]);
+         ([(Level.level "MetaRocq.Common.Universes.2303", 0)],
+          [(Level.level "MetaRocq.Common.Universes.2081", 0)])])
+     : list bool × list (list (Level.t × nat) × list (Level.t × nat))
+Finished transaction in 0.002 secs (0.002u,0.s) (successful)
+     = [None]
+     : list (option (nat × term))
+Finished transaction in 0.091 secs (0.091u,0.s) (successful)
+     = true
+     : bool
+Finished transaction in 85.764 secs (85.706u,0.051s) (successful)
+EXIT 0

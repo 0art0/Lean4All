@@ -47,7 +47,7 @@ Context {hpxs : NestedMvpIContainer.mvp_px_sound hxf}.
 Let tg := mvp_target_name rest kn.
 Let md := mvp_np_md X.
 Let gsrc := mvp_np_gs X.
-Context (hok : mvp_np_okb X = true).
+Context (hok : mvp_np_okbw X = true).
 Context (mt : mutual_inductive_body)
   (mt_params : mt.(ind_params) = nested_binders_context (mvp_params md))
   (mt_npars : mt.(ind_npars) = #|md.(ind_params)|)
@@ -312,7 +312,7 @@ Proof.
 Qed.
 
 Lemma bn_hpaX : forallb is_assumption (ptel X).
-Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okb_parts X hok))). Qed.
+Proof. rewrite /ptel forallb_rev. exact (proj2 (proj2 (np_okbw_parts X hok))). Qed.
 
 Lemma bn_pa' : Forall (fun d => d.(decl_body) = None) md.(ind_params).
 Proof. exact (forall_asm_none _ bn_hpa). Qed.

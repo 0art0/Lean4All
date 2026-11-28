@@ -1,0 +1,33 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+     = (10, [true; true; true])
+     : nat × list bool
+Finished transaction in 195.422 secs (195.044u,0.366s) (successful)
+     = (15,
+        [("convSpec0", []); ("conv_ctx_inst", []); (
+         "prod", []); ("prod", []); ("conv_ctx_inst", []); (
+         "prod", []); ("All3", []); ("All2", []); (
+         "conv_prims", []); ("All2", []); ("All2", []); (
+         "prod", []); ("prod", []); ("prod", []); (
+         "prod", [])])
+     : nat × list (ident × list ident)
+Finished transaction in 45.146 secs (45.072u,0.071s) (successful)
+Finished failing transaction in 0. secs (0.u,0.s) (failure)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/P150c.v", line 699, characters 25-42:
+Error: The reference TauCorr.tau_nopib was not found in the current
+environment. Did you mean TauCorr.tau_noR, TauCorr.tau_spec,
+TauCorr.tau_noR_ind, TauCorr.tau_mix, TauCorr.tau_penv, TauCorr.tau_free,
+TauCorr.tau_fdom, TauCorr.tau_fd_inv or TauCorr.tau_bump?
+
+EXIT 1

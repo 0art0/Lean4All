@@ -1,0 +1,1662 @@
+NestedMvpNonUniform 3.93
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxNp.v", line 28, characters 0-70:
+Warning: Trying to mask the absolute name "ModelNestedBornKbxNp"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+ModelNestedBornKbxNp 6.15
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 24, characters 0-67:
+Warning: Trying to mask the absolute name "ModelNestedBornNp"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 134, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 143, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 149, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 152, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 155, characters 10-17:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 158, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 161, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 164, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 167, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 178, characters 10-17:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 187, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 193, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 196, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 199, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 202, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 205, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 208, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 213, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 220, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 228, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 236, characters 24-31:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 244, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 262, characters 41-48:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 263, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 265, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 265, characters 52-59:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 287, characters 36-43:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 303, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 304, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 315, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 347, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornNp.v", line 348, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+ModelNestedBornNp 6.13
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxTau.v", line 35, characters 0-71:
+Warning: Trying to mask the absolute name "ModelNestedBornKbxTau"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxTau.v", line 156, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxTau.v", line 160, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxTau.v", line 171, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornKbxTau.v", line 175, characters 19-26:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+ModelNestedBornKbxTau 6.39
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 42, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 43, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 48, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 49, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 72, characters 0-66:
+Warning: Trying to mask the absolute name "ModelNestedTauNp"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 111, characters 67-74:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 114, characters 21-28:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 117, characters 8-15:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 129, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 131, characters 23-30:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 133, characters 21-28:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 139, characters 39-46:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 139, characters 69-76:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 140, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 140, characters 67-74:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 209, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 209, characters 79-86:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 217, characters 1-8:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 218, characters 1-8:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 218, characters 54-61:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 219, characters 1-8:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 226, characters 58-65:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 227, characters 1-8:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 231, characters 45-52:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 238, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 241, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 243, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 245, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 247, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 254, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 256, characters 23-30:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 257, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 257, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 259, characters 37-44:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 268, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 270, characters 3-10:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 275, characters 9-16:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 277, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 278, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 282, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 282, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 285, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 285, characters 65-72:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 346, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 348, characters 47-54:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 349, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 352, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 360, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 361, characters 75-82:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 375, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 376, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 376, characters 36-43:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 403, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 404, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 406, characters 24-31:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 407, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 408, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 409, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 410, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 412, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 412, characters 45-52:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 418, characters 59-66:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 418, characters 79-86:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 438, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 443, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 445, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 447, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 451, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 491, characters 58-65:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 499, characters 48-55:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 540, characters 49-56:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 541, characters 25-32:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 544, characters 39-46:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 545, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 546, characters 66-73:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 547, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 549, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 550, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 551, characters 54-61:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 552, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 557, characters 43-50:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 559, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 560, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 561, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 561, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 604, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 606, characters 40-47:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 620, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 624, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 625, characters 9-16:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 626, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 639, characters 26-33:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 640, characters 80-87:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 647, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 681, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 698, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 700, characters 33-40:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 700, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 700, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 700, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 703, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 704, characters 46-53:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 707, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 708, characters 40-47:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 710, characters 78-85:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 715, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 719, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 719, characters 122-129:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 720, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 721, characters 34-41:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 779, characters 58-65:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 793, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 795, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 797, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 797, characters 104-111:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 798, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 799, characters 61-68:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 799, characters 61-68:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 801, characters 8-15:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 802, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 803, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 803, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 803, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 803, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 819, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 821, characters 33-40:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 821, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 821, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 821, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 823, characters 41-48:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 825, characters 62-69:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 826, characters 64-71:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 885, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 886, characters 30-37:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 890, characters 73-80:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 891, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 897, characters 53-60:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 898, characters 52-59:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 930, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 930, characters 82-89:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 957, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 964, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 965, characters 24-31:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1025, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1025, characters 89-96:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1039, characters 56-63:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1041, characters 31-38:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1042, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1042, characters 51-58:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1043, characters 30-37:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1043, characters 54-61:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1048, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1052, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1060, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1065, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1072, characters 24-31:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1223, characters 42-49:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1329, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1337, characters 26-33:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1351, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1357, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1465, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1465, characters 31-38:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1465, characters 58-65:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1522, characters 44-51:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1526, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1529, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1531, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1536, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1542, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1548, characters 22-29:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1549, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1549, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1562, characters 46-53:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1564, characters 25-32:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1565, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1567, characters 53-60:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1687, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1690, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1709, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1723, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1732, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1735, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1797, characters 32-39:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1824, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1832, characters 37-44:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1833, characters 45-52:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1860, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1871, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1879, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1880, characters 87-94:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1880, characters 87-94:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1903, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1905, characters 39-46:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1906, characters 30-37:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1907, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1909, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1910, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1911, characters 54-61:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1912, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1918, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1924, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1931, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1947, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1951, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1952, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1960, characters 32-39:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1961, characters 79-86:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1961, characters 96-103:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1962, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1964, characters 11-18:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1964, characters 11-18:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1965, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1970, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1971, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 1984, characters 21-28:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2018, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2022, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2023, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2024, characters 29-36:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2033, characters 32-39:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2034, characters 79-86:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2034, characters 96-103:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2035, characters 60-67:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2052, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2054, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2128, characters 72-79:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2365, characters 56-63:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2367, characters 31-38:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2368, characters 33-40:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2369, characters 34-41:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2463, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2465, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2477, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2479, characters 35-42:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2487, characters 36-43:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2488, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2490, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2513, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2526, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2537, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2539, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2558, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2559, characters 42-49:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2568, characters 28-35:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2570, characters 30-37:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2572, characters 31-38:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2591, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2600, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2605, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2611, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2616, characters 15-22:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2617, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2622, characters 19-26:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2623, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2635, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2641, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2661, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2678, characters 52-59:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2688, characters 45-52:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2690, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2710, characters 15-22:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2713, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2714, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2728, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2730, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2732, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2759, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2760, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2765, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2768, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2768, characters 57-64:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2772, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2773, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2775, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2804, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2813, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2816, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2817, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2818, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2819, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2854, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2911, characters 33-40:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2927, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2932, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2935, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2938, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2942, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2943, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2947, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2950, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2955, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2962, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2977, characters 20-27:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2986, characters 32-39:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2993, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 2994, characters 42-49:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3002, characters 41-48:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3003, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3003, characters 25-32:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3004, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3004, characters 56-63:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3033, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3059, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3113, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3124, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3152, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3156, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3159, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3162, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3162, characters 41-48:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3162, characters 80-87:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3165, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3168, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3171, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3175, characters 51-58:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3176, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3180, characters 55-62:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3185, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3187, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3191, characters 93-100:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3194, characters 44-51:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3256, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3259, characters 15-22:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3265, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3268, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3271, characters 18-25:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3279, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3284, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3287, characters 10-17:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3290, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3293, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedTauNp.v", line 3296, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+ModelNestedTauNp 11.68
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNpIx.v", line 86, characters 52-59:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNpIx.v", line 88, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+NestedMvpBornFinalStepNpIx 4.08
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 41, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 42, characters 11-18:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 43, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 80, characters 76-83:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 80, characters 39-46:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpBornFinalStepNp.v", line 82, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+NestedMvpBornFinalStepNp 4.21
+NestedMvpNonUniformTyping 3.83
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 35, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 35, characters 73-80:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 60, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 73, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 74, characters 6-13:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 75, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpPositivity.v", line 79, characters 7-14:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+NestedMvpNpPositivity 3.77
+NestedMvpNpIndSorts 4.05
+NestedMvpNpOnCtor 4.05
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpIndSortsB.v", line 36, characters 16-23:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpIndSortsB.v", line 42, characters 23-30:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpIndSortsB.v", line 45, characters 14-21:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+NestedMvpNpIndSortsB 3.98
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpOnInd.v", line 70, characters 27-34:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpOnInd.v", line 89, characters 44-51:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpOnInd.v", line 92, characters 5-12:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/NestedMvpNpOnInd.v", line 100, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+NestedMvpNpOnInd 4.25
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 23, characters 0-69:
+Warning: Trying to mask the absolute name "ModelNestedBornCert"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 58, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 76, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 89, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 89, characters 38-45:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 160, characters 13-20:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 164, characters 113-120:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 178, characters 30-37:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 198, characters 49-56:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 199, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 219, characters 2-9:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 220, characters 107-114:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 226, characters 17-24:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 258, characters 12-19:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 261, characters 21-28:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 304, characters 15-22:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 306, characters 15-22:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedBornCert.v", line 334, characters 4-11:
+Warning:
+The ssreflect 'rewrite' tactic has been renamed 'rw' (available from Rocq 9.3).
+[rewrite-rw,deprecated-since-9.3,deprecated,default]
+ModelNestedBornCert 10.30
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/old/ModelNestedKKBornFoldIx.v", line 190, characters 0-73:
+Warning: Trying to mask the absolute name "ModelNestedKKBornFoldIx"!
+[masking-absolute-name,deprecated-since-8.8,deprecated,default]
+ModelNestedKKBornFoldIx 9.47
+DONE

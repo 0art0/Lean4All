@@ -1,0 +1,33 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.005 secs (0.005u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/P150n.v", line 661, characters 0-55:
+Warning: Use of “Require” inside a module is fragile. It is not recommended
+to use this functionality in finished proof scripts.
+[require-in-module,fragile,default]
+     = [true; true; false]
+     : list bool
+Finished transaction in 302.222 secs (301.278u,0.931s) (successful)
+     = [true; true; true; true]
+     : list bool
+Finished transaction in 13.769 secs (13.695u,0.072s) (successful)
+     = [false; true]
+     : list bool
+Finished transaction in 183.391 secs (183.055u,0.325s) (successful)
+     = [true; false; true]
+     : list bool
+Finished transaction in 33.201 secs (33.02u,0.178s) (successful)
+     = [true; true; true; true; true; true; true; true]
+     : list bool
+Finished transaction in 57.08 secs (57.078u,0.001s) (successful)
+EXIT 0

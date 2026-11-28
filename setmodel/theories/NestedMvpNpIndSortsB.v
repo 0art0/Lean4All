@@ -52,7 +52,7 @@ End Side.
 Section OnIndB.
 Context {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {hnpos : MvpNpPos pc} {gcc : GuardCheckerCorrect}.
-Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okb md = true).
+Context (Σ0 : global_env) (kn : kername) (md : mutual_inductive_body) (hok : mvp_np_okbw md = true).
 Context {hup : mvp_up_sound (global_constraints Σ0)}
   (wfΣ0 : wf Σ0) (hud : on_udecl Σ0.(universes) md.(ind_universes))
   (fkn : fresh_global kn Σ0.(declarations))

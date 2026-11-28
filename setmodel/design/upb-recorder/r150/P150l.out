@@ -1,0 +1,61 @@
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+Finished transaction in 0. secs (0.u,0.s) (successful)
+File "/tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r150/P150l.v", line 661, characters 0-55:
+Warning: Use of “Require” inside a module is fragile. It is not recommended
+to use this functionality in finished proof scripts.
+[require-in-module,fragile,default]
+     = [Some
+          ([(Level.level "MetaRocq.Common.Universes.2303", 0)],
+           [(Level.level "MetaRocq.Common.Universes.2081", 0)],
+           Some
+             (tSort
+                (sType
+                   {|
+                     Universe.t_set :=
+                       {|
+                         LevelExprSet.this :=
+                           [(Level.level "MetaRocq.Common.Universes.2303", 0)];
+                         LevelExprSet.is_ok :=
+                           LevelExprSet.Raw.add_ok (s:=[])
+                             (Level.level "MetaRocq.Common.Universes.2303", 0)
+                             LevelExprSet.Raw.empty_ok
+                       |};
+                     Universe.t_ne :=
+                       Universes.Universe.NES.map_obligation_1
+                         (fun x : Level.t × nat =>
+                          (let (H, _) := x in H, let (_, H) := x in H))
+                         {|
+                           Universe.t_set :=
+                             {|
+                               LevelExprSet.this :=
+                                 [(Level.level
+                                     "MetaRocq.Common.Universes.2303",
+                                   0)];
+                               LevelExprSet.is_ok :=
+                                 LevelExprSet.Raw.singleton_ok
+                                   (Level.level
+                                      "MetaRocq.Common.Universes.2303",
+                                    0)
+                             |};
+                           Universe.t_ne :=
+                             Universes.Universe.NES.singleton_obligation_1
+                               (Level.level "MetaRocq.Common.Universes.2303",
+                                0)
+                         |}
+                   |})))]
+     : list
+         (option
+            ((list (Level.t × nat) × list (Level.t × nat)) × option term))
+Finished transaction in 0.041 secs (0.04u,0.s) (successful)
+EXIT 0

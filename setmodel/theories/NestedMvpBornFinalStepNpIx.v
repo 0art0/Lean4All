@@ -47,7 +47,7 @@ Theorem nested_target_step_born_final_np_ix
   let bo := mvp_bshare_ix_old Σ0 kn tg md' sb in
   let ik := mvp_inner_keys_ix rest kn tg md' in
   let mt := b.(bsh_mt) in
-  mvp_np_okb md = true ->
+  mvp_np_okbw md = true ->
   mvp_up_sound (global_constraints Σ0) ->
   wf (positivity_criterion := pcuic_positivity_criterion) Σ0 ->
   on_udecl univs md.(ind_universes) ->
