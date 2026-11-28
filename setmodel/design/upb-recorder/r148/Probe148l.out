@@ -1,0 +1,40 @@
+     = [("branch", [K "Up" [K "target" []]]);
+        ("def", [K "Up" [K "t" []]; K "target" []]);
+        ("list", [K "target" []]); ("predicate", [K "Up" [K "target" []]]);
+        ("list", [K "target" []]); ("list", [K "target" []]); (
+        "nat", []);
+        ("sigT",
+         [K "prim_tag" [];
+          K "Lam"
+            [K "prim_tag" [];
+             K "prim_model" [K "Up" [K "Up" [K "target" []]]; K "Rel" []]]]);
+        ("prim_model", [K "Up" [K "Up" [K "target" []]]]);
+        ("context_decl", [K "Up" [K "t" []]; K "Up" [K "Up" [K "target" []]]]);
+        ("list", [K "target" []]); ("list", [K "Up" [K "target" []]]);
+        ("context_decl", [K "Up" [K "t" []]; K "Up" [K "Up" [K "target" []]]]);
+        ("list", [K "target" []]);
+        ("option", [K "Up" [K "Up" [K "target" []]]]);
+        ("option", [K "Up" [K "Up" [K "target" []]]]);
+        ("array_model", [K "Up" [K "Up" [K "Up" [K "target" []]]]]);
+        ("list", [K "Up" [K "Up" [K "Up" [K "target" []]]]])]
+     : list (ident × list sk)
+Finished transaction in 14.315 secs (14.254u,0.057s) (successful)
+     = [[false; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [true; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [false; true; true; true; true; true];
+        [false; true; true; true; false; true];
+        [false; true; true; true; true; true]]
+     : list (list bool)

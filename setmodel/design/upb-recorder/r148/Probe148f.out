@@ -1,0 +1,27 @@
+     = (true, 3)
+     : bool × nat
+Finished transaction in 12.364 secs (12.334u,0.027s) (successful)
+     = (true, true, true)
+     : (bool × bool) × bool
+     = ([("branch", [K "Up" [K "target" []]]);
+         ("def", [K "Up" [K "t" []]; K "target" []]);
+         ("list", [K "target" []]); ("predicate", [K "Up" [K "target" []]]);
+         ("list", [K "target" []]); ("list", [K "target" []]); (
+         "nat", []);
+         ("sigT",
+          [K "prim_tag" [];
+           K "Lam"
+             [K "prim_tag" [];
+              K "prim_model" [K "Up" [K "Up" [K "target" []]]; K "Rel" []]]])],
+        2)
+     : list (ident × list sk) × nat
+     = [("branch", [K "Up" [K "target" []]]);
+        ("def", [K "Up" [K "t" []]; K "target" []])]
+     : list (ident × list sk)
+     = (true,
+        [[false]; [true]; [true; true]; [false]; [
+         true; true]; [true; true]; [true; true]; [false]])
+     : bool × list (list bool)
+     = ([true; true; true; true; true; true; true; false], true, true)
+     : (list bool × bool) × bool
+EXIT 0

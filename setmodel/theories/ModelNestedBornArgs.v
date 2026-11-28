@@ -60,12 +60,12 @@ Definition born_kargsb (L : LevelSet.t) (T : mvp_btab) : bool :=
          else mvp_args_capb_mt (Some L) rest tg md mt (mvp_bcaps T k) k cmd)
     | None => true end) (mvp_bkeys T).
 
-Lemma born_hk_args g0 (m0 : realized_env_model Σr g0)
+Lemma born_hk_args_t (T : mvp_btab) g0 (m0 : realized_env_model Σr g0)
   L (hL : LevelSet.Subset L (global_levels univs)) :
-  born_kargsb L B.(bsh_T) = true ->
-  forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+  born_kargsb L T = true ->
+  forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue k.1.2 k.2
+    tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
       (List.rev cmd.(ind_params)).
 Proof.
   move=> /forallb_forall h φ k cmd hk e. move: (h k hk). rewrite e => /andP [hass hargs].
@@ -83,9 +83,9 @@ Proof.
   have hsort : forall j b, ind_sort (born_bv (hxf := hxf) tg rest kn md B.(bsh_sh).(msh_ik) B.(bsh_sh).(msh_keys) B.(bsh_sh).(msh_tbl) j b) = ind_sort b.
   { intros j b. cbn [ind_sort born_bv nested_declaration_body mvp_original_body_sh_ix]. reflexivity. }
   have go : forall ue, mvp_ue_ok ue (global_levels univs) ->
-    mvp_args_capb_mt ue rest tg md mt (mvp_bcaps B.(bsh_T) k) k cmd = true ->
+    mvp_args_capb_mt ue rest tg md mt (mvp_bcaps T k) k cmd = true ->
     exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-      tau_key_args Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue k.1.2 k.2
+      tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
         (List.rev cmd.(ind_params)).
   { intros ue hue ha. exists ue. split.
     - destruct ue as [L'|]; cbn in hue |- *; [|exact I].
@@ -97,21 +97,26 @@ Proof.
   - exact (go (Some L) hL hargs).
 Qed.
 
+(** Run 147: the old statement, at the gate's born table. *)
+Definition born_hk_args := born_hk_args_t B.(bsh_T).
+
 (** [born_kbx_tau_orc] with [caps := born_caps_fn] ([hkc] by
     construction) and [hk_args] from [born_kargsb] at a level set [L]
     below the global levels. *)
-Definition born_kbx_tau_argsx gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_argsxt (Tf : mvp_btab) gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
-  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L B.(bsh_T) = true)
+  L (hL : LevelSet.Subset L (global_levels univs)) (hka : born_kargsb L Tf = true)
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
-  @born_kbx_tau_orcx orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup
-    wfr sht mono nopi xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  @born_kbx_tau_orcxt orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
-    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb
+    (born_kcapsb_fn rest X gs Tf) hokb
     (fun _ _ => BornPk.born_pk_none) (fun _ _ => BornPk.born_pk_none_nb)
     (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => BornPk.born_pk_none_ok _ _ _ _ _ _ _ _ _)
-    (@born_hk_args_none orc hxf cf sb ftf ft2f univs retro rest kn X (born_hk_args g0 m0 L hL hka))
+    (@born_hk_args_none_t orc hxf cf sb ftf ft2f univs retro rest kn X Tf (born_hk_args_t Tf g0 m0 L hL hka))
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+Definition born_kbx_tau_argsx := born_kbx_tau_argsxt B.(bsh_T).
 
 (** The old statement: [born_kbx_tau_argsx] at the gate oracle. *)
 Definition born_kbx_tau_args gs ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov

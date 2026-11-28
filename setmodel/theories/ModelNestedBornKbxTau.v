@@ -60,7 +60,9 @@ Let mt := B.(bsh_mt).
 Let ik := B.(bsh_sh).(msh_ik).
 Let keys := B.(bsh_sh).(msh_keys).
 Let tbl := B.(bsh_sh).(msh_tbl).
-Let Tf := B.(bsh_T).
+(** Run 147: the born table is a parameter; [born_kbx_tau] below is the
+    gate-table instance [Tf := B.(bsh_T)]. *)
+Context (Tf : mvp_btab).
 Let Σt := mk_global_env univs ((tg, InductiveDecl mt) :: rest) retro.
 Let Σr := mk_global_env univs rest retro.
 Let Σc := mk_global_env univs ((kn, InductiveDecl X) :: rest) retro.
@@ -160,7 +162,7 @@ Proof. move: hX. rewrite /mvp_born_pre_env_upa hz. exact id. Qed.
 (** The kbx_tau conclusion of the certificate ([ModelNestedKKBornFoldIx]),
     for a non-uniform source, from the decidable checks, the standard
     well-formedness facts and the named per-key facts. *)
-Theorem born_kbx_tau (g0 : genv) :
+Theorem born_kbx_tau_t (g0 : genv) :
   let mtb := mvp_kkbx_block (orc := orc) sb ftf ft2f rest kn md' in
   realized_env_model (mk_global_env univs rest retro) g0 ->
   realized_env_model (mk_global_env univs ((tg, InductiveDecl mtb) :: rest) retro) (block_step g0 tg mtb) ->
@@ -186,4 +188,10 @@ Proof.
 Qed.
 
 End BornKbxTau.
+
+(** The old statement: [born_kbx_tau_t] at the gate's born table. *)
+Definition born_kbx_tau {orc : NestedMvpInfer.mvp_orc} {hxf : NestedMvpIContainer.mvp_hxf} {cf : checker_flags}
+  sb ftf ft2f univs retro rest kn md' X caps {hup : NestedMvpInfer.mvp_up_sound univs.2} hX hpre :=
+  @born_kbx_tau_t orc hxf cf sb ftf ft2f univs retro rest kn md' X caps hup hX hpre
+    (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)).(bsh_T).
 End ModelNestedBornKbxTau.

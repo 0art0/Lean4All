@@ -1,3 +1,21 @@
+**RESUME HERE (run 148, 2026-11-28).** T1 is done (design/R148-term.md). It found a SECOND blocker, so the run stopped at T2 with class (c). No theory file was edited; PA unchanged.
+
+1. **term, old gate [vm]**: the raw block fails `mvp_fields_okb` (tFix/tCoFix `mfixpoint`, tPrim `prim_val` are applied constants). With δβ certificates ncs148 the fields pass, but the normalized block fails `copies_validb_sh` / `copy_capb_sh`: the old share has no lifted inner keys (`Up target`, `Up(Up target)`), and sigT capture fails. `mvp_env_okb_n ncs148 rest0` is still false, and only term is rejected. A small widening cannot close this.
+2. **term, born route [vm]**: everything is true except (b1) `mvp_np_okb` (term has 0 params, k=0), in both the gate and `born_cert_xbt`, and (b2) `mvp_born_keyb_bgb` at key 16 `array_model[Up^3 target]`. In b2, `mvp_s2_fieldsb` fails because the late field `value : list@{76} T` needs `mvp_copy_late_fieldb` and `mvp_mono_inst` refuses the polymorphic list instance (`mvp_poly_inst` would accept it). So term is class (b) plus two born-side widenings.
+3. **convSpec0 fails the L9 gate itself [vm]** (Probe148r/s/t): `mvp_kkbx_born_okb rest0 kn md` = false. It fails on `mvp_np_checkb2` (ctor conv_quot_lift), `tau_block_okb` in xokb, and `mvp_copies_validb_bsh` in born_okb_final (b and bo); every other conjunct is true. So `mvp_env_okb_nb` is false on `(convSpec0,md)::rest0` whatever the base is. The Probe147c certificate is true, but the gate half of `born_arm_b` is not.
+
+Decision needed (options in R148-term.md): (1) redesign the gate half of born_arm_b to fit what born_arm_model needs (L-XL), then term b1+b2; (2) first diagnose the 3 convSpec0 conjuncts with small probes (S); (3) trimmed-base test (not recommended).
+
+**RESUME HERE (run 147, 2026-11-28).** T1 (compiler-side alternative of R146) WORKS and its proof layers are built; L8/L9 are built in new files. Details: design/R147-key6-alt.md.
+
+1. **Raw-args born table [V]** (ccf981080). New NestedMvpBornNuU.v: `mvp_btabu`, the born table keyed on the RAW key arguments (the emitted block is untouched). [vm] Probe147b (855 s): same 14 keys, `mt' == mt`, kfacts/kargs_ar/brank true, **born_key_okb true on all 14 keys** (key 6 fixed).
+2. **Born certificate generalised over the table [V]** (ccf981080), in place, old names = `bsh_T` / `tuf := None` instances: KbxTau, Orc, Args, ArgsAr, ArgsArX, Cert (`born_cert_xbt tuf csel asel`, extra `mvp_born_oldkeyb_ix` check inside the kfacts conjunct when `tuf = Some f`), Wf (`born_wfbt`, `born_kkbx_cert_bt`). No relator needed (born_np_kbx is generic in the table).
+3. **L8 [V]** (e7cf49242) ModelNestedBornEnv.v: `born_arm_b` on `(kn,md)::base` = `mvp_env_okb_n base` && gate `mvp_kkbx_born_okb` && `born_arm_certb` (born_wfbt (Some tu) true true); `born_arm_model` (wf at mvp_true_pc + model of top, via `mvp_kkbx_born_core` directly, NOT the fold: the fold needs `mvp_k_keptb_stdp` of the top, which is false on a replaced block); `born_arm_consistency` (weakening Σ ⊂ top, then realized_sound_in).
+4. **L9 [V]** (e7cf49242) ModelNestedBornGate.v: `mvp_env_okb_nb ncs Σ := if mvp_env_okb_n .. then true else born_arm_gb ..` (fixed hxf/sb/wd/ftf/ft2f/Lff, `born_tu` = mvp_btabu); `checked_consistency_gen_nb`, `checked_prop/sprop_consistency_nb` (same statement shape as _n). NestedEnvConsistency.v / ModelNestedEnvTests.v untouched.
+5. **Blocker for the end-to-end test [vm]**: on the typing environment the prefix before convSpec0 is NOT accepted by the old gate: `mvp_env_okb_n [] rest0` = false (Probe147d), rejected block = only `term` (Probe147e, `(959,[(365,"term")])`). So no environment ending in convSpec0 can pass `born_arm_b` until the base gate accepts `term` (decision needed). Full asel certificate on convSpec0: [vm] Probe147c (8887 s) `born_cert_xbt (Some mvp_btabu) true true` = true and `born_wfbt` = true (`Some [1; 1]`).
+
+Next: (a) decide/repair the base: why the old gate rejects `term`; (b) once (a), test file in tests-long for mvp_env_okb_nb on (convSpec0, md)::rest0.
+
 **RESUME HERE (run 146, 2026-11-28).** T1 is done: the born_pk_ar arm is wired into BornCert. On convSpec0 the full selector gate fails only at key 6 [vm]. Key 6 turns out to need an XL change to the correspondence layer (design/R146-key6.md); it is not started.
 
 1. **CertAr wiring [V]** (3174393c2, 46e0b8d34).

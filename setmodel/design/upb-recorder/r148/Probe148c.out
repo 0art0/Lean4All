@@ -1,0 +1,42 @@
+     = (Some
+          (K "App"
+             [K "App"
+                [K "Lam"
+                   [K "Sort" [];
+                    K "Lam"
+                      [K "Sort" [];
+                       K "list" [K "def" [K "Rel" []; K "Rel" []]]]];
+                 K "Up" [K "t" []]];
+              K "term" []]),
+        Some
+          (Some
+             (K "App"
+                [K "Lam"
+                   [K "Sort" [];
+                    K "list" [K "def" [K "Up" [K "t" []]; K "Rel" []]]];
+                 K "term" []])),
+        Some (K "list" [K "def" [K "Up" [K "t" []]; K "term" []]]))
+     : (option sk × option (option sk)) × option sk
+Finished transaction in 12.45 secs (12.401u,0.047s) (successful)
+     = (Some
+          (K "App"
+             [K "Lam"
+                [K "Sort" [];
+                 K "sigT"
+                   [K "prim_tag" [];
+                    K "Lam"
+                      [K "prim_tag" [];
+                       K "prim_model" [K "Up" [K "Rel" []]; K "Rel" []]]]];
+              K "Up" [K "term" []]]),
+        Some
+          (K "sigT"
+             [K "prim_tag" [];
+              K "Lam"
+                [K "prim_tag" [];
+                 K "prim_model" [K "Up" [K "Up" [K "term" []]]; K "Rel" []]]]))
+     : option sk × option sk
+     = (Some true, Some true)
+     : option bool × option bool
+     = (Some (true, true), Some (true, true))
+     : option (bool × bool) × option (bool × bool)
+EXIT 0

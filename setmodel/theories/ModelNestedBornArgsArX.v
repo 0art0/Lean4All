@@ -54,18 +54,18 @@ Context (wfr : wf Σr) (sht : iblock_shape mt xpredT)
   (mono : X.(ind_universes) = Monomorphic_ctx)
   (nopi : tau_nopib tg mt xpredT = true).
 
-Lemma born_hk_pm_ar caps
+Lemma born_hk_pm_ar_t (T : mvp_btab) caps
   (hud : on_udecl univs md.(ind_universes))
   (hoi : on_inductive (lift_typing typing) (Σr, mt.(ind_universes)) tg mt)
   (pclosed : tclosed (fun c => negb (c == tg)) 0 (ptel mt) = true)
-  (hfree : forall k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
-     forallb (tau_free tg 0) (map nb_type (mvp_bcaps B.(bsh_T) k)) = true) :
+  (hfree : forall k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
+     forallb (tau_free tg 0) (map nb_type (mvp_bcaps T k)) = true) :
   forall g0, realized_env_model Σr g0 -> realized_env_model Σt (block_step g0 tg mt) ->
   let gt := block_step g0 tg mt in forall φ v, satisfies v (global_ext_constraints (Σt, φ)) ->
   forall Bs, #|Bs| = #|md.(ind_params)| -> pars_fit gt mt (subst_instance_valuation [] v) Bs ->
-  forall k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
-  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k))
-    (born_pk_ar univs retro rest tg mt #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k))).
+  forall k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
+  BornPk.born_pk_ok gt tg mt caps v [] Bs #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k))
+    (born_pk_ar univs retro rest tg mt #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k))).
 Proof.
   move=> g0 m0 m gt φ v valid Bs Bsl fit k cmd hk e.
   have monot : mt.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
@@ -75,13 +75,16 @@ Proof.
   { move=> j b hj. exact (proj1 (ibs_bodies _ _ sht j b hj)). }
   have := born_pk_ar_ok univs retro rest g0 tg mt caps φ wfr ftg m0 m hud hoi
     (or_introl (variant_arities tg mt)) (rm_ok _ _ m0) sht monot pclosed nopi hnp v valid Bs Bsl' fit
-    (map nb_type (mvp_bcaps B.(bsh_T) k)) (hfree k cmd hk e).
+    (map nb_type (mvp_bcaps T k)) (hfree k cmd hk e).
   by rewrite length_map.
 Qed.
 
+(** Run 147: the old statement, at the gate's born table. *)
+Definition born_hk_pm_ar := born_hk_pm_ar_t B.(bsh_T).
+
 (** [born_kbx_tau_argsx] at [Pk := born_pk_ar]: the key check is the widened
     [born_kargsb_ar]; the extra premises are the born block facts. *)
-Definition born_kbx_tau_argsx_ar gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_argsx_art (Tf : mvp_btab) gs xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf hokb
   L (hL : LevelSet.Subset L (global_levels univs))
   (hudm : on_udecl univs md.(ind_universes))
@@ -92,18 +95,20 @@ Definition born_kbx_tau_argsx_ar gs xo hxo md' hX hpre hok fkn ci fok bnd idx pn
   (wfΣt : wf (arities_env (Σr, md.(ind_universes)) tg (mvp_bix_mt_old (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)).1)
   (hoi : on_inductive (lift_typing typing) (Σr, mt.(ind_universes)) tg mt)
   (pclosed : tclosed (fun c => negb (c == tg)) 0 (ptel mt) = true)
-  (hka : born_kargsb_ar sb ftf ft2f rest kn X L B.(bsh_T) = true)
+  (hka : born_kargsb_ar sb ftf ft2f rest kn X L Tf = true)
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
-  @born_kbx_tau_orcx orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs B.(bsh_T)) hup
-    wfr sht mono nopi xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+  @born_kbx_tau_orcxt orc hxf cf sb ftf ft2f univs retro rest kn X (born_caps_fn rest md gs Tf) hup
+    wfr sht mono nopi Tf xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
     hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk hkf
-    (born_kcapsb_fn rest X gs B.(bsh_T)) hokb
-    (fun _ k => born_pk_ar univs retro rest tg mt #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)))
-    (fun _ k => born_pk_ar_nb univs retro rest tg mt #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)))
-    (born_hk_pm_ar (born_caps_fn rest md gs B.(bsh_T)) hudm hoi pclosed
-       (born_hk_free rest kn B.(bsh_T) (born_kfactsb_free univs rest kn _ hkf)))
-    (born_hk_args_ar sb ftf ft2f univs retro rest kn X wfr mono g0 m0 L hL hudm fkn onI hblk hpa hidx hcps0 wfΣt hka)
+    (born_kcapsb_fn rest X gs Tf) hokb
+    (fun _ k => born_pk_ar univs retro rest tg mt #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)))
+    (fun _ k => born_pk_ar_nb univs retro rest tg mt #|mvp_bcaps Tf k| (map nb_type (mvp_bcaps Tf k)))
+    (born_hk_pm_ar_t Tf (born_caps_fn rest md gs Tf) hudm hoi pclosed
+       (born_hk_free rest kn Tf (born_kfactsb_free univs rest kn _ hkf)))
+    (born_hk_args_ar_t sb ftf ft2f univs retro rest kn X wfr mono Tf g0 m0 L hL hudm fkn onI hblk hpa hidx hcps0 wfΣt hka)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+Definition born_kbx_tau_argsx_ar := born_kbx_tau_argsx_art B.(bsh_T).
 
 End BornArgsArX.
 End ModelNestedBornArgsArX.

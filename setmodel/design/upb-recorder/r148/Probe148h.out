@@ -1,0 +1,37 @@
+     = (true, 3)
+     : bool × nat
+Finished transaction in 12.397 secs (12.369u,0.026s) (successful)
+     = (true, true, true)
+     : (bool × bool) × bool
+     = ([("mk_branch",
+          [K "C"
+             [K "list"
+                [K "context_decl"
+                   [K "Up" [K "t" []]; K "Up" [K "Up" [K "target" []]]]]];
+           K "R" []; K "res" []])],
+        [("mk_predicate",
+          [K "C" [K "list" [K "Up" [K "target" []]]];
+           K "C" [K "list" [K "Up" [K "target" []]]]; 
+           K "C" [K "t" []]; K "C" [K "t" []];
+           K "C"
+             [K "list"
+                [K "context_decl"
+                   [K "Up" [K "t" []]; K "Up" [K "Up" [K "target" []]]]]];
+           K "R" []; K "res" []])])
+     : list (ident × list sk) × list (ident × list sk)
+     = [("existT",
+         [K "C" [K "prim_tag" []];
+          K "C"
+            [K "App"
+               [K "Lam"
+                  [K "prim_tag" [];
+                   K "prim_model"
+                     [K "Up" [K "Up" [K "target" []]]; K "Rel" []]];
+                K "Rel" []]];
+          K "res" []])]
+     : list (ident × list sk)
+     = [("mkdef",
+         [K "C" [K "aname" []]; K "R" []; K "R" []; 
+          K "C" [K "nat" []]; K "C" [K "Up" [K "t" []]]; 
+          K "res" []])]
+     : list (ident × list sk)

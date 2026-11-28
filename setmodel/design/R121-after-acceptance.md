@@ -423,6 +423,17 @@ Born route L6: born hcorr and the born NewInd instance proved (`ModelNestedBornH
 
 Late run 140: `mvp_innerd1_ix` extended to lifted views, true on convSpec0 and typing's top [vm]; `ModelNestedBornKbx.born_kbx_insert` closes L6b + target insertion in the KM.E copy (KM.E is now ModelNestedBornPass); remaining for kbx_tau on convSpec0: L6c (np fires there, `mvp_np_okb` = true [vm]), the born/KM.E chain merge (perf decision), keys 5/8 and 6/9.
 
+### 3.25 Update after run 148 (2026-11-28)
+
+- term (entry 365 of rest0): the old gate cannot accept it after a small widening; on the born route only np_okb (k=0) and the key-16 s2 late field (polymorphic `list` instance) fail [vm]. R148-term.md.
+- New blocker: on convSpec0 the gate half of the L8 born arm (`mvp_kkbx_born_okb`) is false: np_checkb2 at conv_quot_lift, tau_block_okb and copies_validb_bsh [vm]. The end-to-end milestone needs a decision on the born-arm gate (R148-term.md, options).
+
+### 3.24 Update after run 147 (2026-11-28)
+
+- Key 6 fixed by the compiler-side alternative: born table keyed on raw args (`mvp_btabu`, NestedMvpBornNuU.v); born_key_okb true on all 14 keys [vm]. Certificate chain generalised over the table (`tuf` selector). R147-key6-alt.md.
+- L8 (ModelNestedBornEnv.v) and L9 (ModelNestedBornGate.v, `mvp_env_okb_nb`, consistency theorems) proved.
+- Open: the base `rest0` of convSpec0 is rejected by the old gate at block `term` [vm]; end-to-end test blocked. Full asel certificate: [vm] Probe147c (8887 s) `born_cert_xbt (Some mvp_btabu) true true` = true and `born_wfbt` = true (`Some [1; 1]`).
+
 ### 3.22 Update after run 145 (2026-11-28)
 
 - The born chain hk_args now carries an extra per-key arm Pk (BornPk); the old names are the Pk := False instances.

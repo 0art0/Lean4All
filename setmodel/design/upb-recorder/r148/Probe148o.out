@@ -1,0 +1,300 @@
+     = ("array_model", [K "Up" [K "Up" [K "Up" [K "target" []]]]], true,
+        false, true)
+     : (((ident × list sk) × bool) × bool) × bool
+Finished transaction in 14.334 secs (14.286u,0.045s) (successful)
+     = (true, 1, None)
+     : (bool × nat) × option bool
+     = (None,
+        sType
+          {|
+            Universe.t_set :=
+              {|
+                LevelExprSet.this :=
+                  [(Level.lzero, 0);
+                   (Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76", 0)];
+                LevelExprSet.is_ok :=
+                  LevelExprSet.Raw.union_ok
+                    (s:=[(Level.level
+                            "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                          0)])
+                    (s':=[(Level.lzero, 0)])
+                    (LevelExprSet.Raw.add_ok (s:=[])
+                       (Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                        0)
+                       LevelExprSet.Raw.empty_ok)
+                    (LevelExprSet.Raw.add_ok (s:=[]) (
+                       Level.lzero, 0) LevelExprSet.Raw.empty_ok)
+              |};
+            Universe.t_ne :=
+              Universes.Universe.NES.union_obligation_1
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this :=
+                        [(Level.level
+                            "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                          0)];
+                      LevelExprSet.is_ok :=
+                        LevelExprSet.Raw.add_ok (s:=[])
+                          (Level.level
+                             "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                           0)
+                          LevelExprSet.Raw.empty_ok
+                    |};
+                  Universe.t_ne :=
+                    Universes.Universe.NES.map_obligation_1
+                      (fun x : Level.t × nat =>
+                       (let (H, _) := x in H, let (_, H) := x in H))
+                      {|
+                        Universe.t_set :=
+                          {|
+                            LevelExprSet.this :=
+                              [(Level.level
+                                  "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                                0)];
+                            LevelExprSet.is_ok := eq_refl
+                          |};
+                        Universe.t_ne := eq_refl
+                      |}
+                |}
+                {|
+                  Universe.t_set :=
+                    {|
+                      LevelExprSet.this := [(Level.lzero, 0)];
+                      LevelExprSet.is_ok :=
+                        LevelExprSet.Raw.add_ok (s:=[]) (
+                          Level.lzero, 0) LevelExprSet.Raw.empty_ok
+                    |};
+                  Universe.t_ne :=
+                    Universes.Universe.NES.map_obligation_1
+                      (fun x : Level.t × nat =>
+                       (let (H, _) := x in H, let (_, H) := x in H))
+                      {|
+                        Universe.t_set :=
+                          {|
+                            LevelExprSet.this := [(Level.lzero, 0)];
+                            LevelExprSet.is_ok :=
+                              LevelExprSet.Raw.singleton_ok (Level.lzero, 0)
+                          |};
+                        Universe.t_ne :=
+                          Universes.Universe.NES.singleton_obligation_1
+                            (Level.lzero, 0)
+                      |}
+                |}
+          |},
+        tInd
+          {|
+            inductive_mind :=
+              (MPfile ["Datatypes"; "Init"; "Corelib"], "list");
+            inductive_ind := 0
+          |}
+          [{|
+             Universe.t_set :=
+               {|
+                 LevelExprSet.this :=
+                   [(Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76", 0)];
+                 LevelExprSet.is_ok := eq_refl
+               |};
+             Universe.t_ne := eq_refl
+           |}]
+          [tRel 0])
+     : (option term × sort) × term
+     = Some
+         (InductiveDecl
+            {|
+              NEP.ind_finite := Finite;
+              NEP.ind_npars := 1;
+              NEP.ind_npars_rec := 1;
+              NEP.ind_params :=
+                [{|
+                   decl_name :=
+                     {|
+                       binder_name := nNamed "A";
+                       binder_relevance := Relevant
+                     |};
+                   decl_body := None;
+                   decl_type :=
+                     tSort
+                       (sType
+                          {|
+                            Universe.t_set :=
+                              {|
+                                LevelExprSet.this := [(Level.lvar 0, 0)];
+                                LevelExprSet.is_ok := eq_refl
+                              |};
+                            Universe.t_ne := eq_refl
+                          |});
+                   decl_sort :=
+                     sType
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this := [(Level.lvar 0, 1)];
+                             LevelExprSet.is_ok :=
+                               LevelExprSet.Raw.add_ok (s:=[])
+                                 (Level.lvar 0, 1) LevelExprSet.Raw.empty_ok
+                           |};
+                         Universe.t_ne :=
+                           Universes.Universe.NES.map_obligation_1
+                             (fun x : Level.t × nat =>
+                              (let (H, _) := x in H, S (let (_, H) := x in H)))
+                             {|
+                               Universe.t_set :=
+                                 {|
+                                   LevelExprSet.this := [(Level.lvar 0, 0)];
+                                   LevelExprSet.is_ok := eq_refl
+                                 |};
+                               Universe.t_ne := eq_refl
+                             |}
+                       |}
+                 |}];
+              NEP.ind_bodies :=
+                [{|
+                   NEP.ind_name := "list";
+                   NEP.ind_indices := [];
+                   NEP.ind_sort :=
+                     sType
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this :=
+                               [(Level.lzero, 0); (Level.lvar 0, 0)];
+                             LevelExprSet.is_ok := eq_refl
+                           |};
+                         Universe.t_ne := eq_refl
+                       |};
+                   NEP.ind_type :=
+                     tProd
+                       {|
+                         binder_name := nNamed "A";
+                         binder_relevance := Relevant
+                       |}
+                       (sType
+                          {|
+                            Universe.t_set :=
+                              {|
+                                LevelExprSet.this := [(Level.lvar 0, 1)];
+                                LevelExprSet.is_ok :=
+                                  LevelExprSet.Raw.add_ok (s:=[])
+                                    (Level.lvar 0, 1)
+                                    LevelExprSet.Raw.empty_ok
+                              |};
+                            Universe.t_ne :=
+                              Universes.Universe.NES.map_obligation_1
+                                (fun x : Level.t × nat =>
+                                 (let (H, _) := x in H,
+                                  S (let (_, H) := x in H)))
+                                {|
+                                  Universe.t_set :=
+                                    {|
+                                      LevelExprSet.this :=
+                                        [(Level.lvar 0, 0)];
+                                      LevelExprSet.is_ok := eq_refl
+                                    |};
+                                  Universe.t_ne := eq_refl
+                                |}
+                          |})
+                       (sType
+                          {|
+                            Universe.t_set :=
+                              {|
+                                LevelExprSet.this :=
+                                  [(Level.lzero, 1); (Level.lvar 0, 1)];
+                                LevelExprSet.is_ok :=
+                                  LevelExprSet.Raw.add_ok
+                                    (s:=[(Level.lvar 0, 1)]) (
+                                    Level.lzero, 1)
+                                    (LevelExprSet.Raw.add_ok (s:=[])
+                                       (Level.lvar 0, 1)
+                                       LevelExprSet.Raw.empty_ok)
+                              |};
+                            Universe.t_ne :=
+                              Universes.Universe.NES.map_obligation_1
+                                (fun x : Level.t × nat =>
+                                 (let (H, _) := x in H,
+                                  S (let (_, H) := x in H)))
+                                {|
+                                  Universe.t_set :=
+                                    {|
+                                      LevelExprSet.this :=
+                                        [(Level.lzero, 0); (Level.lvar 0, 0)];
+                                      LevelExprSet.is_ok := eq_refl
+                                    |};
+                                  Universe.t_ne := eq_refl
+                                |}
+                          |})
+                       (tSort
+                          (sType
+                             {|
+                               Universe.t_set :=
+                                 {|
+                                   LevelExprSet.this := [(Level.lvar 0, 0)];
+                                   LevelExprSet.is_ok := eq_refl
+                                 |};
+                               Universe.t_ne := eq_refl
+                             |}))
+                       (tSort
+                          (sType
+                             {|
+                               Universe.t_set :=
+                                 {|
+                                   LevelExprSet.this :=
+                                     [(Level.lzero, 0); (Level.lvar 0, 0)];
+                                   LevelExprSet.is_ok := eq_refl
+                                 |};
+                               Universe.t_ne := eq_refl
+                             |}));
+                   NEP.ind_type_sort :=
+                     sType
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this :=
+                               [(Level.lzero, 1); (Level.lvar 0, 1)];
+                             LevelExprSet.is_ok :=
+                               LevelExprSet.Raw.union_ok
+                                 (s:=[(Level.lvar 0, 1)])
+                                 (s':=[(Level.lzero, 1); (Level.lvar 0, 1)])
+                                 (LevelExprSet.Raw.add_ok (s:=[])
+                                    (Level.lvar 0, 1)
+                                    LevelExprSet.Raw.empty_ok)
+                                 (LevelExprSet.Raw.add_ok
+                                    (s:=[(Level.lvar 0, 1)]) (
+                                    Level.lzero, 1)
+                                    (LevelExprSet.Raw.add_ok (s:=[])
+                                       (Level.lvar 0, 1)
+                                       LevelExprSet.Raw.empty_ok))
+                           |};
+                         Universe.t_ne :=
+                           Universes.Universe.NES.union_obligation_1
+                             {|
+                               Universe.t_set :=
+                                 {|
+                                   LevelExprSet.this := [(Level.lvar 0, 1)];
+                                   LevelExprSet.is_ok :=
+                                     LevelExprSet.Raw.add_ok (s:=[])
+                                       (Level.lvar 0, 1)
+                                       LevelExprSet.Raw.empty_ok
+                                 |};
+                               Universe.t_ne :=
+                                 Universes.Universe.NES.map_obligation_1
+                                   (fun x : Level.t × nat =>
+                                    (let (H, _) := x in H,
+                                     S (let (_, H) := x in H)))
+                                   {|
+                                     Universe.t_set :=
+                                       {|
+                                         LevelExprSet.this :=
+                                           [(Level.lvar 0, 0)];
+                                         LevelExprSet.is_ok := eq_refl
+                                       |};
+                                     Universe.t_ne := eq_refl
+                                   |}
+                             |}
+                             {|
+                               Universe.t_set :=
+                                 {|
+                                   LevelExprSet.this :=
+                                     [(Level.lzero, 1); (Level.lvar 0, 1)];
+                                   LevelExprSet.is_ok :=
+                                     LevelExprSet.Raw.add_ok

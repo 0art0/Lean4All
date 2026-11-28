@@ -1,0 +1,9 @@
+     = (365, 1, 0, [18], false, true, true, true)
+     : ((((((nat × nat) × nat) × list nat) × bool) × bool) × bool) × bool
+Finished transaction in 12.353 secs (12.318u,0.032s) (successful)
+     = (true, true, true, false)
+     : ((bool × bool) × bool) × bool
+Finished failing transaction in 0. secs (0.u,0.s) (failure)
+Error: Wrong argument name hxf.
+
+EXIT 1

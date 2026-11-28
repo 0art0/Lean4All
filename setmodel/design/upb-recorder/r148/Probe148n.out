@@ -1,0 +1,142 @@
+     = ("array_model", [K "Up" [K "Up" [K "Up" [K "target" []]]]], true,
+        false, true)
+     : (((ident × list sk) × bool) × bool) × bool
+Finished transaction in 14.335 secs (14.284u,0.048s) (successful)
+     = [(0, K "t" [], false, false, true, false, true);
+        (1, K "Rel" [], true, true, true, false, true);
+        (2, K "Rel" [], true, true, true, false, true);
+        (3, K "list" [K "Rel" []], false, false, true, false, false)]
+     : list ((((((nat × sk) × bool) × bool) × bool) × bool) × bool)
+     = false
+     : bool
+     = [(sType
+           {|
+             Universe.t_set :=
+               {|
+                 LevelExprSet.this :=
+                   [(Level.level "Stdlib.MSets.MSetInterface.28", 0)];
+                 LevelExprSet.is_ok :=
+                   LevelExprSet.Raw.add_ok (s:=[])
+                     (Level.level "Stdlib.MSets.MSetInterface.28", 0)
+                     LevelExprSet.Raw.empty_ok
+               |};
+             Universe.t_ne :=
+               Universes.Universe.NES.map_obligation_1
+                 (fun x : Level.t × nat =>
+                  (let (H, _) := x in H, let (_, H) := x in H))
+                 {|
+                   Universe.t_set :=
+                     {|
+                       LevelExprSet.this :=
+                         [(Level.level "Stdlib.MSets.MSetInterface.28", 0)];
+                       LevelExprSet.is_ok :=
+                         LevelExprSet.Raw.singleton_ok
+                           (Level.level "Stdlib.MSets.MSetInterface.28", 0)
+                     |};
+                   Universe.t_ne :=
+                     Universes.Universe.NES.singleton_obligation_1
+                       (Level.level "Stdlib.MSets.MSetInterface.28", 0)
+                 |}
+           |},
+         K "t" []);
+        (sType
+           {|
+             Universe.t_set :=
+               {|
+                 LevelExprSet.this :=
+                   [(Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76", 0)];
+                 LevelExprSet.is_ok := eq_refl
+               |};
+             Universe.t_ne := eq_refl
+           |},
+         K "Rel" []);
+        (sType
+           {|
+             Universe.t_set :=
+               {|
+                 LevelExprSet.this :=
+                   [(Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76", 0)];
+                 LevelExprSet.is_ok := eq_refl
+               |};
+             Universe.t_ne := eq_refl
+           |},
+         K "Rel" []);
+        (sType
+           {|
+             Universe.t_set :=
+               {|
+                 LevelExprSet.this :=
+                   [(Level.lzero, 0);
+                    (Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76", 0)];
+                 LevelExprSet.is_ok :=
+                   LevelExprSet.Raw.union_ok
+                     (s:=[(Level.level
+                             "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                           0)])
+                     (s':=[(Level.lzero, 0)])
+                     (LevelExprSet.Raw.add_ok (s:=[])
+                        (Level.level "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                         0)
+                        LevelExprSet.Raw.empty_ok)
+                     (LevelExprSet.Raw.add_ok (s:=[]) (
+                        Level.lzero, 0) LevelExprSet.Raw.empty_ok)
+               |};
+             Universe.t_ne :=
+               Universes.Universe.NES.union_obligation_1
+                 {|
+                   Universe.t_set :=
+                     {|
+                       LevelExprSet.this :=
+                         [(Level.level
+                             "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                           0)];
+                       LevelExprSet.is_ok :=
+                         LevelExprSet.Raw.add_ok (s:=[])
+                           (Level.level
+                              "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                            0)
+                           LevelExprSet.Raw.empty_ok
+                     |};
+                   Universe.t_ne :=
+                     Universes.Universe.NES.map_obligation_1
+                       (fun x : Level.t × nat =>
+                        (let (H, _) := x in H, let (_, H) := x in H))
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this :=
+                               [(Level.level
+                                   "MetaRocq.PCUIC.utils.PCUICPrimitive.76",
+                                 0)];
+                             LevelExprSet.is_ok := eq_refl
+                           |};
+                         Universe.t_ne := eq_refl
+                       |}
+                 |}
+                 {|
+                   Universe.t_set :=
+                     {|
+                       LevelExprSet.this := [(Level.lzero, 0)];
+                       LevelExprSet.is_ok :=
+                         LevelExprSet.Raw.add_ok (s:=[]) (
+                           Level.lzero, 0) LevelExprSet.Raw.empty_ok
+                     |};
+                   Universe.t_ne :=
+                     Universes.Universe.NES.map_obligation_1
+                       (fun x : Level.t × nat =>
+                        (let (H, _) := x in H, let (_, H) := x in H))
+                       {|
+                         Universe.t_set :=
+                           {|
+                             LevelExprSet.this := [(Level.lzero, 0)];
+                             LevelExprSet.is_ok :=
+                               LevelExprSet.Raw.singleton_ok (Level.lzero, 0)
+                           |};
+                         Universe.t_ne :=
+                           Universes.Universe.NES.singleton_obligation_1
+                             (Level.lzero, 0)
+                       |}
+                 |}
+           |},
+         K "list" [K "Rel" []])]
+     : list (sort × sk)

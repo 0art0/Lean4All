@@ -545,6 +545,7 @@ theories/NestedMvpNormGenUpA.v
 theories/NestedMvpIContainerIx.v
 theories/NestedMvpCompileIx.v
 theories/NestedMvpShareIx.v
+theories/NestedMvpBornNuU.v
 theories/ModelNestedTauNp.v
 theories/NestedMvpBornFinalStepIx.v
 theories/NestedMvpBodyCheckAr.v
@@ -586,6 +587,8 @@ theories/ModelNestedBornArgsArX.v
 theories/ModelNestedBornCertAr.v
 theories/ModelNestedBornCert.v
 theories/ModelNestedBornWf.v
+theories/ModelNestedBornEnv.v
+theories/ModelNestedBornGate.v
 theories/NestedMvpBornRank.v
 theories/NestedMvpBornInstIx.v
 theories/ModelNestedBornPk.v

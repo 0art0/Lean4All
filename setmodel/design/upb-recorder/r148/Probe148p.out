@@ -1,0 +1,19 @@
+     = (true, true, 18)
+     : (bool × bool) × nat
+Finished transaction in 14.114 secs (14.049u,0.062s) (successful)
+     = true
+     : bool
+Finished transaction in 1.372 secs (1.353u,0.018s) (successful)
+     = true
+     : bool
+     = true
+     : bool
+     = true
+     : bool
+     = (true, true)
+     : bool × bool
+     = true
+     : bool
+     = false
+     : bool
+Finished transaction in 133.09 secs (132.647u,0.422s) (successful)

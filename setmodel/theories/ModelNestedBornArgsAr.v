@@ -63,7 +63,7 @@ Definition born_kargsb_ar (L : LevelSet.t) (T : mvp_btab) : bool :=
     | Some cmd => born_kargs_arb (Some L) rest kn tg md mt (mvp_bcaps T k) k cmd
     | None => true end) (mvp_bkeys T).
 
-Lemma born_hk_args_ar g0 (m0 : realized_env_model Σr g0)
+Lemma born_hk_args_ar_t (T : mvp_btab) g0 (m0 : realized_env_model Σr g0)
   L (hL : LevelSet.Subset L (global_levels univs))
   (hud : on_udecl univs md.(ind_universes)) (fkn : fresh_global kn rest)
   (onI : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, md.(ind_universes)) kn md)
@@ -71,15 +71,15 @@ Lemma born_hk_args_ar g0 (m0 : realized_env_model Σr g0)
   (hidx : NestedMvpCtorTyping.mvp_indexed_asmb orc hxf md)
   (hcps0 : md.(ind_bodies) = [] -> B.(bsh_cps) = [])
   (wfΣt : wf (arities_env (Σr, md.(ind_universes)) tg (mvp_bix_mt_old (ft := ftf rest kn tg md) (ft2 := ft2f rest kn tg md) sb rest kn tg md)).1) :
-  born_kargsb_ar L B.(bsh_T) = true ->
-  forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+  born_kargsb_ar L T = true ->
+  forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue
-      (born_pk_ar univs retro rest tg mt #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k))) k.1.2 k.2
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue
+      (born_pk_ar univs retro rest tg mt #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k))) k.1.2 k.2
       (List.rev cmd.(ind_params)).
 Proof.
   move=> /orP [h|/forallb_forall h] φ k cmd hk e.
-  - destruct (born_hk_args (orc := orc) (hxf := hxf) (hpxs := hpxs) sb ftf ft2f univs retro rest kn X wfr mono g0 m0 L hL h φ k cmd hk e) as [ue [hue ha]].
+  - destruct (born_hk_args_t (orc := orc) (hxf := hxf) (hpxs := hpxs) sb ftf ft2f univs retro rest kn X wfr mono T g0 m0 L hL h φ k cmd hk e) as [ue [hue ha]].
     exists ue. split; [exact hue|]. exact (BornPk.born_kargs_of_key_args _ _ _ _ _ _ _ _ _ _ _ ha).
   - move: (h k hk). rewrite e => ha.
     have monod : md.(ind_universes) = Monomorphic_ctx := eq_trans (mvp_np_md_universes X) mono.
@@ -89,6 +89,9 @@ Proof.
       wfr hud fkn ftg onI hblk hpa hidx hcps0 monod (Some L) _ hL wfΣt g0 m0 Σt φ _ k cmd ha).
     rewrite monod. intros lv hlv. apply LevelSet.union_spec. right. exact (hL lv hlv).
 Qed.
+
+(** Run 147: the old statement, at the gate's born table. *)
+Definition born_hk_args_ar := born_hk_args_ar_t B.(bsh_T).
 
 End BornArgsAr.
 End ModelNestedBornArgsAr.

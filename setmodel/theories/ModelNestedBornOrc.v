@@ -250,38 +250,43 @@ Proof. rewrite /born_kfactsb. move=> /andP [_ h]. exact h. Qed.
     discharged (by [born_kfactsb], [born_kcapsb] and the oracle
     soundness).  Left: [hokb] at these oracles, [hk_args] and the
     structural context of [born_kbx_tau]. *)
-Definition born_kbx_tau_orcx xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
+Definition born_kbx_tau_orcxt (Tf : mvp_btab) xo hxo md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov
   hsort src_asm bnone bnoc hw0 blk wd hold hcok hccl hdeps hd1 rdf dk rk
-  (hkf : born_kfactsb B.(bsh_T) = true) (hkc : born_kcapsb B.(bsh_T) = true) hokb Pk hk_pnb hk_pm hk_args
+  (hkf : born_kfactsb Tf = true) (hkc : born_kcapsb Tf = true) hokb Pk hk_pnb hk_pm hk_args
   md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m :=
   let hkf' := hkf in
-  @born_kbx_tau orc hxf cf sb ftf ft2f univs retro rest kn md' X caps hup hX hpre hok wfr fkn
+  @born_kbx_tau_t orc hxf cf sb ftf ft2f univs retro rest kn md' X caps hup hX hpre Tf hok wfr fkn
     sht mono nopi ci fok bnd idx pnoc gnoc cls clt nop udecl hnov hsort src_asm bnone bnoc hw0
     blk wd hold hcok hccl hdeps hd1
-    (born_hcu B.(bsh_T) (born_kfactsb_cu _ hkf'))
+    (born_hcu Tf (born_kfactsb_cu _ hkf'))
     xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md)
-    rdf (BornDen.born_rdalt tg B.(bsh_T) xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md) rdf) dk rk
+    rdf (BornDen.born_rdalt tg Tf xo (fun _ => mvp_nokdb (ft := ftf rest kn tg md) rest tg md) rdf) dk rk
     (born_knodupb_sound _ (born_kfactsb_nd _ hkf'))
-    hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl B.(bsh_T))
-    (born_hk_inst B.(bsh_T) (born_kfactsb_inst _ hkf'))
-    (born_hk_free B.(bsh_T) (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps B.(bsh_T) hkc)
+    hokb (fun k fd q tc h => h) hxo born_hk_nok (born_hk_decl Tf)
+    (born_hk_inst Tf (born_kfactsb_inst _ hkf'))
+    (born_hk_free Tf (born_kfactsb_free _ hkf')) Pk hk_pnb hk_pm hk_args (born_hk_caps Tf hkc)
     md1 hu hrest hud hon hnc hz ne mono' hnov' cl1 clA cl1' clo g0 m0 m.
+
+(** Run 147: the old statement, at the gate's born table. *)
+Definition born_kbx_tau_orcx := born_kbx_tau_orcxt B.(bsh_T).
 
 
 (** Run 145: the run 144 [hk_args] (TauSource arms only) as the
     [Pk := born_pk_none] instance of the generalised one. *)
-Lemma born_hk_args_none (hk_args : forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+Lemma born_hk_args_none_t (T : mvp_btab) (hk_args : forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    tau_key_args Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue k.1.2 k.2
+    tau_key_args Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue k.1.2 k.2
       (List.rev cmd.(ind_params))) :
-  forall φ k cmd, In k (mvp_bkeys B.(bsh_T)) -> mvp_container rest k = Some cmd ->
+  forall φ k cmd, In k (mvp_bkeys T) -> mvp_container rest k = Some cmd ->
   exists ue, mvp_ue_ok ue (global_ext_levels (Σt, φ)) /\
-    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps B.(bsh_T) k| (map nb_type (mvp_bcaps B.(bsh_T) k)) ue
+    BornPk.born_kargs Σt tg mt φ #|mvp_bcaps T k| (map nb_type (mvp_bcaps T k)) ue
       BornPk.born_pk_none k.1.2 k.2 (List.rev cmd.(ind_params)).
 Proof.
   intros φ k cmd hi hc. destruct (hk_args φ k cmd hi hc) as (ue & hue & h).
   exists ue. split; [exact hue|exact (BornPk.born_kargs_of_key_args _ _ _ _ _ _ _ _ _ _ _ h)].
 Qed.
+
+Definition born_hk_args_none := born_hk_args_none_t B.(bsh_T).
 
 (** The old statement: [born_kbx_tau_orcx] at the gate oracle. *)
 Definition born_kbx_tau_orc ue hue md' hX hpre hok fkn ci fok bnd idx pnoc gnoc cls clt nop udecl hnov

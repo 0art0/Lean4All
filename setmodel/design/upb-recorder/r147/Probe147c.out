@@ -1,0 +1,5 @@
+Finished transaction in 0.004 secs (0.004u,0.s) (successful)
+     = Some [1; 1]
+     : option (list nat)
+Finished transaction in 8886.84 secs (8876.684u,9.048s) (successful)
+EXIT 0
