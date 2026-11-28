@@ -330,3 +330,129 @@ Example closed_algebraic_data_retains_previous_execution :
   (Ast.mkApps (scheduling_function "[""unrelated"",""algebraic""]@0")
     [scheduling_literal 65536%N]))) = true.
 Proof. reflexivity. Qed.
+
+From MetaRocq.SafeChecker Require TemplateNatArithmeticIslands TemplateNatCheckedIslandAtom.
+Definition scheduling_island_atom := scheduling_add (scheduling_literal 1%N) (scheduling_literal 1%N).
+Definition scheduling_island_binder : aname := {| binder_name := nAnon; binder_relevance := Relevant |}.
+Definition scheduling_island_lambda := Ast.tLambda scheduling_island_binder (Ast.tInd scheduling_nat [])
+ (Ast.tApp (scheduling_function "Nat.add") [scheduling_island_atom;Ast.tRel 0]).
+Example arithmetic_hole_respects_lambda_binders :
+ TemplateNatArithmeticIslands.islands_make_body scheduling_island_lambda scheduling_island_atom =
+ Ast.tLambda scheduling_island_binder (Ast.tInd scheduling_nat [])
+  (Ast.tApp (scheduling_function "Nat.add") [Ast.tRel 1;Ast.tRel 0]).
+Proof. reflexivity. Qed.
+Example arithmetic_hole_reconstructs_exact_lambda :
+ Ast.subst [scheduling_island_atom] 0
+  (TemplateNatArithmeticIslands.islands_make_body scheduling_island_lambda scheduling_island_atom) = scheduling_island_lambda.
+Proof. reflexivity. Qed.
+Definition scheduling_island_let := Ast.tLetIn scheduling_island_binder scheduling_island_atom
+ (Ast.tInd scheduling_nat []) (Ast.tApp (scheduling_function "Nat.add") [Ast.tRel 0;scheduling_island_atom]).
+Example arithmetic_hole_reconstructs_exact_let :
+ Ast.subst [scheduling_island_atom] 0
+  (TemplateNatArithmeticIslands.islands_make_body scheduling_island_let scheduling_island_atom) = scheduling_island_let.
+Proof. reflexivity. Qed.
+Definition scheduling_island_int := mkInd (MPfile [],"[""Int""]@0"%bs) 0.
+Definition scheduling_island_word := mkInd (MPfile [],"[""USize""]@0"%bs) 0.
+Definition scheduling_island_context := [Ast.Env.vass scheduling_island_binder (Ast.tInd scheduling_island_word [])].
+Definition scheduling_island_int_value := Ast.tApp
+ (scheduling_function "[""OfNat"",""ofNat""]@1")
+ [Ast.tInd scheduling_island_int [];scheduling_literal 1%N;scheduling_literal 0%N].
+Example integer_islands_retain_non_word_context_policy :
+ TemplateNatArithmeticIslands.islands_probe_family [] scheduling_island_int_value (scheduling_literal 2%N) = None.
+Proof. reflexivity. Qed.
+Example integer_islands_are_only_nominations :
+ TemplateNatArithmeticIslands.islands_probe_family scheduling_island_context scheduling_island_int_value
+  (scheduling_literal 2%N) = Some scheduling_island_int.
+Proof. reflexivity. Qed.
+Example integer_islands_leave_identical_terms_to_original_shortcut :
+ TemplateNatArithmeticIslands.islands_probe_family scheduling_island_context scheduling_island_int_value
+  scheduling_island_int_value = None.
+Proof. reflexivity. Qed.
+Example integer_islands_do_not_invent_carrier_metadata :
+ TemplateNatArithmeticIslands.islands_checked_compare [] template_exact_universes
+  (template_completed_backend [] template_exact_universes) (fun _ => false) (fun _ _ => false)
+  (fun _ _ _ => false) (fun _ => p_ret (Some tt)) 16 scheduling_nat scheduling_island_int
+  scheduling_island_context scheduling_island_int_value (scheduling_literal 2%N) ↦ None.
+Proof. vm_compute. split; [exact I|intros _;reflexivity]. Qed.
+
+From MetaRocq.SafeChecker Require TemplateNatResidualEvaluator.
+Example arithmetic_residual_at_work_limit_preserves_input :
+ TemplateNatResidualEvaluator.residual_evaluator [] template_exact_universes (fun _ => false)
+  (fun _ _ _ => OracleWhnfEvaluator.rule_none) 0 [] scheduling_small = Some scheduling_small.
+Proof. reflexivity. Qed.
+
+From MetaRocq.SafeChecker Require Import TemplateNatOriginProposal.
+(** These tests exercise nomination and refusal, not acceptance of undeclared
+    arithmetic. Every positive answer still needs typed source/head evidence. *)
+Definition scheduling_large_literal := Ast.tNat scheduling_nat (NatLit.of_N 65536).
+Definition scheduling_beta_numeral := Ast.tApp
+ (Ast.tLambda scheduling_island_binder (Ast.tInd scheduling_nat []) (Ast.tRel 0))
+ [scheduling_large_literal].
+Example checked_origin_selects_partly_unfolded_closed_numeral :
+ origin_eligible scheduling_nat scheduling_beta_numeral scheduling_large_literal = Some (NatLit.of_N 65536).
+Proof. vm_compute. reflexivity. Qed.
+Example checked_origin_leaves_named_arithmetic_to_existing_rules :
+ origin_eligible scheduling_nat
+  (Ast.tApp (scheduling_function "[""Nat"",""mul""]@0") [Ast.tNat scheduling_nat (NatLit.of_N 1);scheduling_large_literal])
+  scheduling_large_literal = None.
+Proof. vm_compute. reflexivity. Qed.
+Example checked_origin_leaves_open_arithmetic_to_reference :
+ origin_eligible scheduling_nat (Ast.tApp (Ast.tRel 0) [scheduling_large_literal]) scheduling_large_literal = None.
+Proof. vm_compute. reflexivity. Qed.
+Example checked_origin_never_evaluates_a_proof_comparison :
+ origin_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) [] template_exact_universes
+  (fun _ => false) (fun _ _ => false)
+  (split_compare [] (Ast.tInd scheduling_nat []) Sort.sSProp [] (Ast.tInd scheduling_nat []) Sort.sSProp
+   scheduling_beta_numeral scheduling_large_literal) ↦ None.
+Proof. vm_compute. split; [exact I|intros _;reflexivity]. Qed.
+Example checked_origin_nomination_cannot_supply_missing_declarations :
+ origin_proposal (fun _ => p_ret (Some tt)) (fun _ _ _ => false) [] template_exact_universes
+  (fun _ => false) (fun _ _ => false)
+  (split_compare [] (Ast.tInd scheduling_nat []) Sort.type1 [] (Ast.tInd scheduling_nat []) Sort.type1
+   scheduling_beta_numeral scheduling_large_literal) ↦ None.
+Proof. vm_compute. split; [repeat eexists;exact I|intros _;reflexivity]. Qed.
+
+From MetaRocq.SafeChecker Require Import TemplateNatCheckedIslandAtom.
+Definition scheduling_platform_zero_product :=
+ Ast.mkApps (scheduling_function "[""Nat"",""mul""]@0")
+  [scheduling_literal 0%N;
+   Ast.mkApps (scheduling_function "[""Nat"",""pow""]@0")
+    [scheduling_literal 2%N; scheduling_function "[""System"",""Platform"",""numBits""]@0"]].
+Example closed_platform_zero_product_tries_checked_native_atom :
+ island_atom_native_hint scheduling_platform_zero_product = true.
+Proof. reflexivity. Qed.
+Example open_platform_product_keeps_native_atom_fallback :
+ island_atom_native_hint (Ast.mkApps (scheduling_function "[""Nat"",""mul""]@0")
+  [Ast.tRel 0;scheduling_literal 2%N]) = false.
+Proof. reflexivity. Qed.
+Example native_atom_name_nomination_cannot_supply_missing_metadata :
+ island_atom_native_at 2 [] template_exact_universes (fun _ => false) (fun _ _ => false)
+  (fun _ _ _ => false) scheduling_nat scheduling_platform_zero_product ↦ None.
+Proof. vm_compute. split; [exact I|intros _;reflexivity]. Qed.
+
+From MetaRocq.SafeChecker Require TemplateNatSuccessorSum.
+Definition scheduling_successor_sum := TemplateNatArithmeticValidation.arithmetic_raw_next scheduling_nat
+ (scheduling_add (scheduling_literal 0%N) (scheduling_literal 7%N)).
+Example checked_successor_sum_abstracts_only_the_field :
+ TemplateNatSuccessorSum.successor_sum_plan scheduling_nat scheduling_successor_sum =
+ Some (scheduling_literal 7%N, TemplateNatArithmeticValidation.arithmetic_raw_next scheduling_nat
+  (scheduling_add (scheduling_literal 0%N) (Ast.tRel 0))).
+Proof. reflexivity. Qed.
+Example checked_successor_sum_reconstructs_its_original_head :
+ match TemplateNatSuccessorSum.successor_sum_plan scheduling_nat scheduling_successor_sum with
+ | Some (field,body) => TemplateSyntaxEquality.eqb_template_term (Ast.subst [field] 0 body) scheduling_successor_sum
+ | None => false end = true.
+Proof. reflexivity. Qed.
+Example checked_successor_sum_rejects_other_constructor_families :
+ TemplateNatSuccessorSum.successor_sum_plan scheduling_island_int scheduling_successor_sum = None.
+Proof. reflexivity. Qed.
+Example checked_successor_sum_cannot_invent_nat_metadata :
+ TemplateNatSuccessorSum.checked_successor_sum_head [] template_exact_universes
+  (fun _ => false) (fun _ _ => false) (fun _ _ _ => false) scheduling_nat
+  scheduling_successor_sum scheduling_successor_sum (NatLit.of_N 8) ↦ None.
+Proof. vm_compute. split;[exact I|intros _;reflexivity]. Qed.
+Example arithmetic_hole_budget_excludes_foreign_numerals :
+ existsb (TemplateSyntaxEquality.eqb_template_term scheduling_island_int_value)
+  (TemplateNatArithmeticIslands.islands_fold_candidates scheduling_nat
+    (Ast.tApp (scheduling_function "unrelated") [scheduling_island_int_value;scheduling_island_atom])) = false.
+Proof. vm_compute. reflexivity. Qed.

@@ -1,6 +1,8 @@
+From MetaRocq.SafeChecker Require Import TemplateNatOriginProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatZeroHead.
 From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticIslands.
 
 (** Arithmetic algorithms and refinement proofs parameterized by a context
     validator. Algorithms preserve the order of the existing worker; ProofStage0
@@ -428,7 +430,7 @@ Definition arithmetic_nonzero_oracle_proposal declarations universes valid_sort 
      | Some _ => p_ret answer
      | None => arithmetic_oracle_comparison_proposal declarations universes valid_sort valid_instance guard q end)
  else arithmetic_oracle_comparison_proposal declarations universes valid_sort valid_instance guard q.
-Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q :=
+Definition arithmetic_without_origin_proposal declarations universes valid_sort valid_instance guard q :=
  if oracle_zero_head_selected q then
   p_bind (oracle_zero_head_proposal
     (arithmetic_context_validate declarations universes valid_sort valid_instance)
@@ -437,9 +439,17 @@ Definition arithmetic_oracle_proposal declarations universes valid_sort valid_in
      | Some _ => p_ret answer
      | None => arithmetic_nonzero_oracle_proposal declarations universes valid_sort valid_instance guard q end)
  else arithmetic_nonzero_oracle_proposal declarations universes valid_sort valid_instance guard q.
+Definition arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard q :=
+ if origin_request_selected q then
+ p_bind (origin_proposal (arithmetic_context_validate declarations universes valid_sort valid_instance)
+   guard declarations universes valid_sort valid_instance q)
+   (fun answer => match answer with Some _ => p_ret answer
+    | None => arithmetic_without_origin_proposal declarations universes valid_sort valid_instance guard q end)
+ else arithmetic_without_origin_proposal declarations universes valid_sort valid_instance guard q.
+
 Definition arithmetic_oracle_selected declarations q :=
  arithmetic_checked_selected declarations q || arithmetic_oracle_request q ||
- oracle_boolean_head_selected q || oracle_zero_head_selected q.
+ oracle_boolean_head_selected q || oracle_zero_head_selected q || origin_request_selected q.
 Definition arithmetic_oracle_terms_selected declarations lhs rhs :=
  arithmetic_all_terms_selected declarations lhs rhs || oracle_trigger lhs rhs.
 
@@ -464,7 +474,7 @@ Definition arithmetic_inference_probe declarations universes valid_sort valid_in
    (@template_split_execute declarations universes (template_completed_backend declarations universes))
    (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard) Γ t u
  else p_ret None.
-Definition arithmetic_literal_frontend declarations universes valid_sort valid_instance guard
+Definition arithmetic_scalar_literal_frontend declarations universes valid_sort valid_instance guard
  (reference : Ast.Env.context -> Ast.term -> Ast.term -> partial (option bool)) Γ t u :=
  if (arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
     negb (arithmetic_all_terms_selected declarations t u) then
@@ -533,6 +543,18 @@ Definition arithmetic_data_execution_hint declarations q :=
 Definition arithmetic_data_execution_selected declarations selected q :=
  if arithmetic_data_execution_hint declarations q
  then arithmetic_execution_selected selected q else false.
+
+
+Definition arithmetic_islands_reference_driver declarations universes valid_sort valid_instance guard :=
+ template_shortcut_driver declarations universes (template_completed_backend declarations universes)
+   (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard)
+   (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations).
+Definition arithmetic_literal_frontend declarations universes valid_sort valid_instance guard fallback :=
+ islands_frontend declarations universes
+   (arithmetic_islands_reference_driver declarations universes valid_sort valid_instance guard)
+   valid_sort valid_instance guard (arithmetic_context_validate declarations universes valid_sort valid_instance)
+   arithmetic_oracle_fuel
+   (arithmetic_scalar_literal_frontend declarations universes valid_sort valid_instance guard fallback).
 
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance guard :
  template_split_driver declarations universes :=
@@ -1933,24 +1955,59 @@ Proof.
      split; [exact second|intros other; apply unique_value]. }
  destruct runs as [result [ready returned]]. exact ready.
 Qed.
-Lemma arithmetic_oracle_proposal_sound :
+Lemma arithmetic_without_origin_proposal_sound :
  proposal_sound (TemplateSplit.step declarations (template_universes Σ))
-  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+  (arithmetic_without_origin_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
 Proof.
- intros q result observed. unfold arithmetic_oracle_proposal in observed.
+ intros q result observed. unfold arithmetic_without_origin_proposal in observed.
  destruct oracle_zero_head_selected; [|now eapply arithmetic_nonzero_oracle_proposal_sound].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest; injection rest as <-.
    now eapply arithmetic_zero_head_layer_sound.
  - now eapply arithmetic_nonzero_oracle_proposal_sound.
 Qed.
+Lemma arithmetic_origin_layer_sound : proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+ (origin_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+ guard declarations (template_universes Σ) valid_sort valid_instance).
+Proof. exact (origin_proposal_sound wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances _ (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances) (fun raw => let (result,both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances raw in ex_intro _ result (proj1 both)) guard guard_valid). Qed.
+Lemma arithmetic_oracle_proposal_sound :
+ proposal_sound (TemplateSplit.step declarations (template_universes Σ))
+  (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Proof.
+ intros q result observed. unfold arithmetic_oracle_proposal in observed.
+ destruct origin_request_selected; [|now eapply arithmetic_without_origin_proposal_sound].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest; injection rest as <-.
+   now eapply arithmetic_origin_layer_sound.
+ - now eapply arithmetic_without_origin_proposal_sound.
+Qed.
+Lemma arithmetic_without_origin_proposal_total :
+ proposal_total (arithmetic_without_origin_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
+Proof.
+ intro q. unfold arithmetic_without_origin_proposal.
+ destruct oracle_zero_head_selected; [|now apply arithmetic_nonzero_oracle_proposal_total].
+ pose proof (arithmetic_zero_head_layer_total q) as first.
+ pose proof (arithmetic_nonzero_oracle_proposal_total q) as second.
+ assert (run_first : _ ↦ value _ first) by (split; [exact first|intros other; apply unique_value]).
+ match goal with |- context [p_bind ?p ?k] =>
+  assert (runs : exists result, p_bind p k ↦ result) end.
+ { destruct (value _ first) as [answer|] eqn:first_value.
+   - exists (Some answer). eapply hasdef_bind; [exact run_first|]. apply hasdef_ret.
+   - exists (value _ second). eapply hasdef_bind; [exact run_first|].
+     split; [exact second|intros other; apply unique_value]. }
+ destruct runs as [result [ready returned]]. exact ready.
+Qed.
+Lemma arithmetic_origin_layer_total : proposal_total
+ (origin_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+ guard declarations (template_universes Σ) valid_sort valid_instance).
+Proof. intro q. destruct (origin_proposal_total wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances _ (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances) (fun raw => let (result,both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances raw in ex_intro _ result (proj1 both)) guard guard_valid q) as [result [ready returned]]. exact ready. Qed.
 Lemma arithmetic_oracle_proposal_total :
  proposal_total (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard).
 Proof.
  intro q. unfold arithmetic_oracle_proposal.
- destruct oracle_zero_head_selected; [|now apply arithmetic_nonzero_oracle_proposal_total].
- pose proof (arithmetic_zero_head_layer_total q) as first.
- pose proof (arithmetic_nonzero_oracle_proposal_total q) as second.
+ destruct origin_request_selected; [|now apply arithmetic_without_origin_proposal_total].
+ pose proof (arithmetic_origin_layer_total q) as first.
+ pose proof (arithmetic_without_origin_proposal_total q) as second.
  assert (run_first : _ ↦ value _ first) by (split; [exact first|intros other; apply unique_value]).
  match goal with |- context [p_bind ?p ?k] =>
   assert (runs : exists result, p_bind p k ↦ result) end.
@@ -2447,6 +2504,21 @@ Proof.
  eapply arithmetic_reference_of_split; [exact typed_left|exact typed_right|exact sorted|].
  exact execution.
 Qed.
+Lemma arithmetic_origin_layer_reference q result :
+ origin_proposal (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+   guard declarations (template_universes Σ) valid_sort valid_instance q
+   ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ intro first.
+ destruct q as [request|context A s context' B r lhs rhs|context context' lhs rhs];
+  try (cbn [origin_proposal] in first; apply arithmetic_validation_return_inv in first; discriminate first).
+ destruct (origin_proposal_inv wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances _ (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances) (fun raw => let (result,both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances raw in ex_intro _ result (proj1 both)) guard guard_valid _ _ _ _ _ _ _ _ _ first)
+   as [[Γ [T [left [right [verdict [[[local [typed_left [typed_right sorted]]]]
+      [execution [-> [-> [-> [-> ->]]]]]]]]]]] [-> [-> [left_sort right_sort]]]].
+ cbn [arithmetic_reference_response].
+ eapply arithmetic_reference_of_split; [exact typed_left|exact typed_right|exact sorted|].
+ exact execution.
+Qed.
 Lemma arithmetic_oracle_comparison_proposal_reference q result :
  arithmetic_oracle_comparison_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
    ↦ Some result -> arithmetic_reference_response q result.
@@ -2499,16 +2571,27 @@ Proof.
    now eapply arithmetic_boolean_head_layer_reference.
  - now eapply arithmetic_oracle_comparison_proposal_reference.
 Qed.
-Lemma arithmetic_oracle_proposal_reference q result :
- arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
+Lemma arithmetic_without_origin_proposal_reference q result :
+ arithmetic_without_origin_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
    ↦ Some result -> arithmetic_reference_response q result.
 Proof.
- unfold arithmetic_oracle_proposal; intro observed.
+ unfold arithmetic_without_origin_proposal; intro observed.
  destruct oracle_zero_head_selected; [|now eapply arithmetic_nonzero_oracle_proposal_reference].
  apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
  - apply arithmetic_validation_return_inv in rest; injection rest as <-.
    now eapply arithmetic_zero_head_layer_reference.
  - now eapply arithmetic_nonzero_oracle_proposal_reference.
+Qed.
+Lemma arithmetic_oracle_proposal_reference q result :
+ arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard q
+   ↦ Some result -> arithmetic_reference_response q result.
+Proof.
+ unfold arithmetic_oracle_proposal; intro observed.
+ destruct origin_request_selected; [|now eapply arithmetic_without_origin_proposal_reference].
+ apply arithmetic_validation_bind_inv in observed as [[answer|] [first rest]].
+ - apply arithmetic_validation_return_inv in rest; injection rest as <-.
+   now eapply arithmetic_origin_layer_reference.
+ - now eapply arithmetic_without_origin_proposal_reference.
 Qed.
 Lemma arithmetic_inference_probe_reference Γ t u answer :
  arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard Γ t u
@@ -2554,14 +2637,15 @@ Proof.
  - exists None. apply hasdef_ret.
 Qed.
 
-Lemma arithmetic_probe_reference Γ t u answer :
- @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+Lemma arithmetic_scalar_probe_reference Γ t u answer :
+ arithmetic_scalar_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
 Proof.
- change (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+ change (arithmetic_scalar_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
    (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
    Γ t u ↦ Some answer -> retained Γ t u ↦ Some answer).
- unfold arithmetic_literal_frontend.
+ unfold arithmetic_scalar_literal_frontend.
  destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
    negb (arithmetic_all_terms_selected declarations t u)) eqn:selected; [|now apply arithmetic_inference_probe_reference].
  destruct (arithmetic_literal_carrier t u) as [ind|]; [|now apply arithmetic_inference_probe_reference].
@@ -2572,17 +2656,17 @@ Proof.
  exact (arithmetic_oracle_layer_reference _ _ first).
 Qed.
 
-Lemma arithmetic_probe_from_reference Γ t u result :
+Lemma arithmetic_scalar_probe_from_reference Γ t u result :
  infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
- exists proposed, @template_backend_conversion_probe declarations (template_universes Σ)
-  certified_backend Γ t u ↦ proposed.
+ exists proposed, arithmetic_scalar_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u ↦ proposed.
 Proof.
  intro computed.
- change (exists proposed, arithmetic_literal_frontend declarations (template_universes Σ)
+ change (exists proposed, arithmetic_scalar_literal_frontend declarations (template_universes Σ)
   valid_sort valid_instance guard
   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
   Γ t u ↦ proposed).
- unfold arithmetic_literal_frontend.
+ unfold arithmetic_scalar_literal_frontend.
  destruct ((arithmetic_specialized_numeral t || arithmetic_specialized_numeral u) &&
    negb (arithmetic_all_terms_selected declarations t u)) eqn:selected.
  2: now apply arithmetic_inference_probe_from_reference with (result := result).
@@ -2605,6 +2689,76 @@ Proof.
    exists out. eapply hasdef_bind; eassumption.
 Qed.
 
+
+Lemma arithmetic_islands_layer_correct nat target Γ t u :
+ exists result, islands_checked_compare declarations (template_universes Σ)
+   (arithmetic_islands_reference_driver declarations (template_universes Σ) valid_sort valid_instance guard)
+   valid_sort valid_instance guard (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+   arithmetic_oracle_fuel nat target Γ t u ↦ result /\ islands_agreement Σ Γ t u result.
+Proof.
+ change (exists result, islands_checked_compare declarations (template_universes Σ) certified_backend
+   valid_sort valid_instance guard (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+   arithmetic_oracle_fuel nat target Γ t u ↦ result /\ islands_agreement Σ Γ t u result).
+ exact (islands_checked_compare_correct wfΣ hInj hHeads hNorm hComparison declarations translated
+   valid_sort valid_instance sorts instances guard guard_valid certified_backend eq_refl _
+   (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated
+     valid_sort valid_instance sorts instances)
+   (fun raw => let (result,both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
+      declarations translated valid_sort valid_instance sorts instances raw in ex_intro _ result (proj1 both))
+   arithmetic_oracle_fuel nat target Γ t u).
+Qed.
+Lemma arithmetic_islands_reference Γ t u :
+ islands_agreement Σ Γ t u (Some true) -> retained Γ t u ↦ Some true.
+Proof.
+ intro agreement.
+ destruct (agreement eq_refl) as [[context [left [right [T [sort [[[[[[[[local erased_context] sorted]
+   relevant] typed_left] typed_right] erased_left] erased_right] converted]]]]]]].
+ pose (problem := {| problem_context := context; problem_left := left; problem_right := right;
+   problem_type := T; problem_sort := sort; problem_kind := CompareValue;
+   problem_left_typed := sq typed_left; problem_right_typed := sq typed_right; problem_type_sorted := sq sorted |}).
+ destruct (template_split_value_total wfΣ hInj hHeads hNorm hComparison translated
+   (origin_own_request problem) eq_refl) as [answer [graph accepted]].
+ assert (answer = true) by (apply (proj2 accepted); exact (sq converted)). subst answer.
+ rewrite <- erased_context, <- erased_left, <- erased_right.
+ eapply arithmetic_reference_of_split; eassumption.
+Qed.
+Lemma arithmetic_probe_reference Γ t u answer :
+ @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+  ↦ Some answer -> retained Γ t u ↦ Some answer.
+Proof.
+ change (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
+   Γ t u ↦ Some answer -> retained Γ t u ↦ Some answer).
+ unfold arithmetic_literal_frontend, islands_frontend.
+ destruct (islands_probe_family Γ t u) as [target|]; [|now apply arithmetic_scalar_probe_reference].
+ intro observed. destruct (arithmetic_validation_bind_inv _ _ _ observed) as [[verdict|] [first rest]].
+ - destruct verdict; [|now apply arithmetic_scalar_probe_reference].
+   apply arithmetic_validation_return_inv in rest. injection rest as <-.
+   destruct (arithmetic_islands_layer_correct (mkInd (fst target.(inductive_mind),"[""Nat""]@0"%bs) 0)
+     target Γ t u) as [result [computed correct]].
+   pose proof (direct_hasdef_unique _ _ _ computed first) as same. subst result.
+   now apply arithmetic_islands_reference.
+ - now apply arithmetic_scalar_probe_reference.
+Qed.
+Lemma arithmetic_probe_from_reference Γ t u result :
+ infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
+ exists proposed, @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u ↦ proposed.
+Proof.
+ intro computed. change (exists proposed, arithmetic_literal_frontend declarations (template_universes Σ)
+   valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u ↦ proposed).
+ unfold arithmetic_literal_frontend, islands_frontend.
+ destruct (islands_probe_family Γ t u) as [target|].
+ 2: now apply arithmetic_scalar_probe_from_reference with (result := result).
+ destruct (arithmetic_islands_layer_correct (mkInd (fst target.(inductive_mind),"[""Nat""]@0"%bs) 0)
+   target Γ t u) as [[verdict|] [first correct]].
+ - destruct verdict.
+   + exists (Some true). eapply hasdef_bind; [exact first|apply hasdef_ret].
+   + destruct (arithmetic_scalar_probe_from_reference Γ t u result computed) as [out rest].
+     exists out. eapply hasdef_bind; eassumption.
+ - destruct (arithmetic_scalar_probe_from_reference Γ t u result computed) as [out rest].
+   exists out. eapply hasdef_bind; eassumption.
+Qed.
 Definition arithmetic_untyped_source : untyped_source_contract Σ declarations certified_backend.
 Proof.
  constructor.
