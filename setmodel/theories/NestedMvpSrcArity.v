@@ -232,6 +232,7 @@ Proof.
   - exact (onNpars onI).
   - reflexivity.
   - exact (onNparsRec onI).
+  - left. apply arities_decl_idempotent.
 Qed.
 
 Lemma mvp_src_wf (wfΣt : wf Σt.1) : wf ΣS.1.

@@ -3,8 +3,8 @@
 (** * TemplateNestedKernel *)
 
 (** The production environment checker with container-nested positivity.
-    Recorded-prefix uniform parameters are checked per inductive body,
-    behind the same positivity link as nested positivity
+    Recorded-prefix uniform parameters are checked on the completed block,
+    through the same positivity link as nested positivity
     ([TemplateNestedUniformPositivity]); soundness concludes
     well-formedness for [uniform_comparison_positivity_criterion]. This
     module proves soundness of accepted partial executions; definedness of
@@ -173,7 +173,7 @@ Qed.
     run is. *)
 From MetaRocq.SafeChecker Require Import TemplateUniformityPrimitives.
 Import TemplateStaged TemplateDirectConversionModel TemplateDirectConstructorCheck TemplateDirectCheck TemplateDirectArityCheck TemplateIndCheck TemplateConversionEnvironmentModel TemplateNestedPositivitySoundness TemplateDirectInductiveCorrectness TemplateDirectEnvCheck TemplateDirectCheckCompleteness TemplateDirectCheckEliminations TemplateDirectInductive.
-Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction PCUICToTemplateVariance.
 
 Definition nested_run_refines {A} (fine coarse:partial(option A)) : Prop :=
  forall result, coarse ↦ result -> exists result', fine ↦ result' /\ (result' = None \/ result' = result).
@@ -205,121 +205,6 @@ Proof.
  exact fine_domain.
 Qed.
 
-Section RefinedAssembly.
-Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect}
- (Σ:global_env_ext) (wfΣ:wf Σ){hretroW:RetroknowledgeWellformed Σ} (kernel:direct_kernel_assumptions)
- kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
- (ds:template_staged_declarations)
- (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some(staged_completed_view ds))
- (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)) (own:md.(ind_universes)=Σ.2)
- (fine coarse:nested_positivity_check) (refines:nested_positivity_refines fine coarse).
-Lemma nested_finish_constructor_checks_refines rawmd i body raw datas
- (bodyValid:on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body))
- (evidence:All2 (direct_constructor_evidence (arities_env Σ kn md) kn #|md.(ind_bodies)| i
-   (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort)) raw.(Ast.Env.ind_ctors) datas) :
- nested_run_refines
-  (nested_finish_constructor_checks fine ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
-   (trans_inductive_signature body) raw datas)
-  (nested_finish_constructor_checks coarse ds (nested_positivity_environment_of Σ.1) Σ kn (trans_mutual_signature md) rawmd i
-   (trans_inductive_signature body) raw datas).
-Proof.
- intros result execution.
- unfold nested_finish_constructor_checks in execution |- *.
- rw (direct_arities_signature_counts Σ kn md formed) in execution |- *.
- apply nested_partial_bind_inv in execution as [positive [accepted finish]].
- destruct(direct_nested_constructor_evidence_list Σ kn md i body _ datas wfAr (ind_relevance_compat bodyValid) evidence)
-   as [cds [[[[inputs _] _] _] shapes]].
- destruct(refines Σ wfΣ hretroW kernel kn md wfAr fresh (staged_completed_view ds) translated rawmd i _ cds
-   inputs own (onNpars formed) shapes positive accepted) as [positive' [accepted' related]].
- destruct positive'.
- - rw (related eq_refl) in finish. exists result.
-   split; [eapply hasdef_bind;[exact accepted'|exact finish]|now right].
- - exists None. split; [eapply hasdef_bind;[exact accepted'|apply hasdef_ret]|now left].
-Qed.
-End RefinedAssembly.
-
-Section RefinedBody.
-Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
- (wfΣ:wf Σ) (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None)
- (kernel:direct_kernel_assumptions)
- (hInj:DeepTypeCtorInjStatement(arities_env Σ kn md)) (hNorm:TypingCertificates.DeepNormalizationIn(arities_env Σ kn md))
- (hComparison:DeclarativeComparisonInjectivity(arities_env Σ kn md))
- ds (translated:staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds)
- (completed:trans_global_decls Σ.1.(declarations)=Some(staged_completed_view ds))
- (valid_sort:sort->bool) (sorts:forall s,valid_sort s=true <-> wf_sort(arities_env Σ kn md) s)
- guard (guarded:direct_recursive_guard_spec (Σ:=arities_env Σ kn md) guard)
- (formed:on_inductive (lift_typing typing) Σ kn (arities_decl md)) (own:md.(ind_universes)=Σ.2)
- (fine coarse:nested_positivity_check) (refines:nested_positivity_refines fine coarse).
-Theorem nested_inductive_body_refines rawmd i body raw
- (bodyValid:on_ind_body (lift_typing typing) Σ kn (arities_decl md) i (arities_body body))
- (declared:declared_inductive (arities_env Σ kn md) (mkInd kn i) (arities_decl md) (arities_body body))
- (consistent:consistent_instance_ext (arities_env Σ kn md) md.(ind_universes) (abstract_ind_instance md))
- (params_identity:md.(ind_params)@[abstract_ind_instance md]=md.(ind_params))
- (indices_identity:body.(ind_indices)@[abstract_ind_instance md]=body.(ind_indices))
- (sort_identity:body.(ind_sort)@[abstract_ind_instance md]=body.(ind_sort))
- (wfparams:wf_local (arities_env Σ kn md) md.(ind_params))
- (wfindices:wf_local (arities_env Σ kn md) (md.(ind_params),,,body.(ind_indices))) :
- nested_run_refines
-  (nested_inductive_body fine ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
-   valid_sort guard kn (trans_mutual_signature md) rawmd i (trans_inductive_signature body) raw)
-  (nested_inductive_body coarse ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
-   valid_sort guard kn (trans_mutual_signature md) rawmd i (trans_inductive_signature body) raw).
-Proof.
- unfold nested_inductive_body.
- apply nested_run_refines_bind; [apply nested_run_refines_refl|].
- intros datas typed.
- cbv beta iota zeta delta [trans_mutual_signature trans_inductive_signature signature_bodies signature_params
-   signature_universes signature_indices] in typed.
- rw length_map in typed.
- pose proof(contract:=staged_direct_environment_contract wfAr ds translated).
- destruct(direct_block_constructors_correct wfAr hInj hNorm hComparison contract
-   (staged_direct_conversion_contract wfAr hInj (comparison_neutral_injectivity hComparison) hNorm hComparison ds translated)
-   valid_sort (direct_instanceb (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md))
-   sorts (direct_instanceb_spec _ _) guard guarded kn #|md.(ind_bodies)| i (abstract_ind_instance md)
-   md.(ind_params) body.(ind_indices) (arities_decl md) (arities_body body) raw.(Ast.Env.ind_ctors)
-   declared consistent params_identity indices_identity wfparams wfindices) as [result [computed sound]].
- unfold staged_block_constructors, staged_prepared_block_constructors in typed.
- rw (staged_summary_translated _ _ translated) in typed.
- pose proof(direct_hasdef_unique _ _ _ computed typed) as result_eq. subst result.
- destruct sound as [evidence]. cbn in evidence. rw sort_identity in evidence.
- eapply (nested_finish_constructor_checks_refines Σ wfΣ kernel kn md wfAr fresh ds completed formed own
-   fine coarse refines rawmd i body _ datas bodyValid).
- rw direct_staged_projection_metadata_ctors. exact evidence.
-Qed.
-End RefinedBody.
-
-Section RefinedBodies.
-Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} kn md
- (wfΣ:wf Σ) (wfAr:wf(arities_env Σ kn md)) (own:md.(ind_universes)=Σ.2) (fresh:lookup_env Σ kn=None)
- (kernel:direct_kernel_assumptions)
- (hInj:DeepTypeCtorInjStatement(arities_env Σ kn md)) (hNorm:TypingCertificates.DeepNormalizationIn(arities_env Σ kn md))
- (hComparison:DeclarativeComparisonInjectivity(arities_env Σ kn md))
- ds (translated:staged_declarations_translation (arities_env Σ kn md).1.(declarations) ds)
- (completed:trans_global_decls Σ.1.(declarations)=Some(staged_completed_view ds))
- (valid_sort:sort->bool) (sorts:forall s,valid_sort s=true <-> wf_sort(arities_env Σ kn md) s)
- guard (guarded:direct_recursive_guard_spec (Σ:=arities_env Σ kn md) guard)
- (fine coarse:nested_positivity_check) (refines:nested_positivity_refines fine coarse).
-Theorem nested_inductive_bodies_refines rawmd i bodies raws
- (selected:Alli (fun j body=>nth_error md.(ind_bodies) j=Some body) i bodies) :
- nested_run_refines
-  (nested_inductive_bodies fine ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
-   valid_sort guard kn (trans_mutual_signature md) rawmd i (map trans_inductive_signature bodies) raws)
-  (nested_inductive_bodies coarse ds (nested_positivity_environment_of Σ.1) (global_ext_levels(arities_env Σ kn md)) (arities_env Σ kn md)
-   valid_sort guard kn (trans_mutual_signature md) rawmd i (map trans_inductive_signature bodies) raws).
-Proof.
- induction selected as [i|i body bodies found selected ih] in raws |- *;
-   destruct raws as [|raw raws]; cbn [map nested_inductive_bodies]; try apply nested_run_refines_refl.
- apply nested_run_refines_bind.
- - destruct(direct_pending_metadata Σ kn md wfΣ wfAr own i body found)
-     as [[valid declared consistent parameters indices sort wfparams wfindices]].
-   exact(nested_inductive_body_refines Σ kn md wfΣ wfAr fresh kernel hInj hNorm hComparison
-     ds translated completed valid_sort sorts guard guarded (direct_arities_formation Σ kn md own wfAr) own fine coarse refines
-     rawmd i body raw valid declared consistent parameters indices sort wfparams wfindices).
- - intros head _. apply nested_run_refines_bind; [exact(ih raws)|].
-   intros. apply nested_run_refines_refl.
-Qed.
-End RefinedBodies.
-
 Theorem nested_inductive_refines {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
  (resources:direct_inductive_resources guard) fine coarse (refines:nested_positivity_refines fine coarse)
  (Σ:global_env_ext) {hretroW : RetroknowledgeWellformed Σ} decls
@@ -332,41 +217,31 @@ Proof.
  { destruct resources as [injectivity normalization comparison guarded].
    exact {| kernel_injectivity := injectivity; kernel_normalization := normalization;
      kernel_comparison := comparison |}. }
- destruct resources as [injectivity normalization comparison guarded].
- destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
- pose proof(prefix:=staged_translation_completed _ _ translated).
- pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
- unfold nested_inductive,nested_inductive_with_arities,direct_raw_ext,direct_prefix. cbv zeta. cbn.
- unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
+ unfold nested_inductive, nested_inductive_with_arities, direct_raw_ext, direct_prefix. cbv zeta. cbn.
+ unfold direct_arities_worker, direct_prepared_arities_worker.
+ rewrite direct_arities_with_prepared_universes own.
  apply nested_run_refines_bind; [apply nested_run_refines_refl|].
  intros signature arities.
- apply nested_run_refines_bind; [|intros; apply nested_run_refines_refl].
- rw !nested_prepared_inductive_bodies_prepare.
- assert(rawFresh:direct_freshb kn decls=true).
- { unfold direct_arities, direct_arities_with_universe_check in arities. destruct(direct_freshb kn decls); [reflexivity|].
-   destruct arities as [arity_domain impossible]. discriminate(impossible arity_domain). }
- assert(fresh:lookup_env Σ kn=None).
- { apply fresh_global_iff_lookup_global_None. exact(proj1(direct_freshb_spec _ _ _ translated) rawFresh). }
- destruct(direct_arities_correct wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated
-   (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
-   (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
-   (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) (stage_completed decls)) guardPrefix kn raw own)
-   as [result [computed accepted]].
- rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated) in arities.
- pose proof(direct_hasdef_unique _ _ _ computed arities) as same_result. subst result.
- destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
- pose proof(pending:=stage_arities_translation Σ decls kn md translated).
- destruct(injectivity _ wfAr) as [hInjAr],(normalization _ wfAr) as [hNormAr],
-   (comparison _ wfAr) as [hComparisonAr].
- pose proof (guarded _ _ wfAr pending) as guardPending.
- assert(prefixCompleted:trans_global_decls Σ.1.(declarations)=
-   Some(staged_completed_view(stage_arities decls kn (trans_mutual_signature md)))).
- { rw(nested_staged_completed_prefix decls kn _ rawFresh). exact translated. }
- exact(nested_inductive_bodies_refines Σ kn md wfΣ wfAr sameUniverses fresh
-   kernel hInjAr hNormAr hComparisonAr _ pending prefixCompleted
-   (direct_sortb use_sprop (global_ext_levels(arities_env Σ kn md)))
-   (direct_sortb_spec(arities_env Σ kn md)) _ guardPending fine coarse refines raw 0 md.(ind_bodies) raw.(Ast.Env.ind_bodies)
-   (direct_all_bodies_selected md.(ind_bodies))).
+ pose proof (formed_arities := nested_direct_prepared_arities_formation guard resources Σ decls
+   wfΣ translated kn raw own signature
+   ltac:(unfold direct_prepared_arities_worker; rw direct_arities_with_prepared_universes own;
+     exact arities)).
+ apply nested_run_refines_bind; [apply nested_run_refines_refl|].
+ intros bodies checked.
+ cbv beta.
+ destruct (template_variance_okb (direct_finished_block signature bodies)) eqn:variance;
+   [|apply nested_run_refines_refl].
+ rewrite nested_prepared_inductive_bodies_prepare in checked.
+ destruct (nested_checked_bodies_formation guard resources Σ decls wfΣ translated kn raw signature bodies own formed_arities checked variance)
+   as [[md [[[[[[[[wfAr fresh] erased] own_md] count] inputs] shapes] _] _]]].
+ intros result execution.
+ apply nested_partial_bind_inv in execution as [answer [accepted returned]].
+ destruct (refines Σ wfΣ hretroW kernel kn md wfAr fresh decls translated _
+   erased inputs own_md count shapes answer accepted) as [answer' [accepted' agrees]].
+ destruct answer'.
+ - specialize (agrees eq_refl). subst answer.
+   exists result. split; [eapply hasdef_bind; eassumption|now right].
+ - exists None. split; [eapply hasdef_bind; [exact accepted'|apply hasdef_ret]|now left].
 Qed.
 
 Section RefinedEnvironment.
@@ -424,8 +299,7 @@ Qed.
     An accepted run of the base check whose output passes the
     recorded-prefix uniform-parameter validation is also an accepted run of
     the uniform check, with the same output. The uniform check is applied to
-    exactly the constructors the output block records, against the same
-    prefix, constraints and staged signature. *)
+    the completed block against the same prefix and universe constraints. *)
 From MetaRocq.SafeChecker Require Import TemplateUniformityPrimitives.
 Import PCUICToTemplateVariance TemplateDirectInductive TemplateDirectCheck TemplateDirectEnvCheck TemplateStaged
   TemplateDeclarationUniformity TemplateNestedUniformPositivity.
@@ -433,106 +307,7 @@ Import PCUICToTemplateVariance TemplateDirectInductive TemplateDirectCheck Templ
 Section UniformSimulation.
 Context (base:nested_positivity_check).
 
-Lemma nested_finish_output_shape positivity ds env prepared kn signature rawmd i body raw datas out :
- nested_prepared_finish_constructor_checks positivity ds env prepared kn signature rawmd i body raw datas ↦ Some out ->
- out=direct_finished_body body raw datas.
-Proof.
- unfold nested_prepared_finish_constructor_checks. intro execution.
- apply uniform_bind_observation in execution as [positive [_ rest]].
- unfold direct_prepared_finish_constructor_metadata in rest.
- destruct (_ && _ && _); apply uniform_return_observation in rest; [now injection rest|discriminate].
-Qed.
-
-Lemma nested_uniform_finish_simulation ds env prepared kn signature rawmd i body raw datas out
- (execution:nested_prepared_finish_constructor_checks base ds env prepared kn signature rawmd i body raw datas ↦ Some out)
- (accepted:declaration_uniform_signature_constructors (staged_completed_view ds) env kn signature i
-   out.(Ast.Env.ind_ctors) ↦ true) :
- nested_prepared_finish_constructor_checks (nested_uniform_positivity_check base) ds env prepared kn signature rawmd i
-   body raw datas ↦ Some out.
-Proof.
- pose proof (nested_finish_output_shape _ _ _ _ _ _ _ _ _ _ _ _ execution) as shape. subst out.
- unfold nested_prepared_finish_constructor_checks in execution |- *.
- apply uniform_bind_observation in execution as [[|] [first rest]].
- 2:{ unfold direct_prepared_finish_constructor_metadata in rest. cbn in rest.
-     apply uniform_return_observation in rest. discriminate. }
- eapply hasdef_bind; [|exact rest].
- unfold nested_uniform_positivity_check. eapply hasdef_bind; [exact first|exact accepted].
-Qed.
-
-Lemma nested_body_output_shape positivity ds env levels prepared valid_sort guard kn signature rawmd i body raw out :
- nested_prepared_inductive_body positivity ds env levels prepared valid_sort guard kn signature rawmd i body raw ↦ Some out ->
- completed_inductive_signature out=body.
-Proof.
- unfold nested_prepared_inductive_body. intro execution.
- apply nested_direct_bind_some_inv in execution as [datas [_ finish]].
- rw (nested_finish_output_shape _ _ _ _ _ _ _ _ _ _ _ _ finish). now destruct body.
-Qed.
-
-Lemma nested_uniform_body_simulation ds env levels prepared valid_sort guard kn signature rawmd i body raw out
- (execution:nested_prepared_inductive_body base ds env levels prepared valid_sort guard kn signature rawmd i body raw ↦ Some out)
- (accepted:declaration_uniform_signature_constructors (staged_completed_view ds) env kn signature i
-   out.(Ast.Env.ind_ctors) ↦ true) :
- nested_prepared_inductive_body (nested_uniform_positivity_check base) ds env levels prepared valid_sort guard kn
-   signature rawmd i body raw ↦ Some out.
-Proof.
- unfold nested_prepared_inductive_body in execution |- *.
- apply nested_direct_bind_some_inv in execution as [datas [typed finish]].
- eapply direct_bind_some; [exact typed|].
- exact (nested_uniform_finish_simulation _ _ _ _ _ _ _ _ _ _ _ finish accepted).
-Qed.
-
-Lemma nested_bodies_output_shape positivity ds env levels prepared valid_sort guard kn signature rawmd i bodies raws outs :
- nested_prepared_inductive_bodies positivity ds env levels prepared valid_sort guard kn signature rawmd i bodies raws ↦ Some outs ->
- map completed_inductive_signature outs=bodies.
-Proof.
- induction bodies as [|body bodies ih] in i, raws, outs |- *; destruct raws as [|raw raws];
-   cbn [nested_prepared_inductive_bodies]; intro execution;
-   try (apply uniform_return_observation in execution; injection execution as <-; reflexivity);
-   try (apply uniform_return_observation in execution; discriminate).
- apply nested_direct_bind_some_inv in execution as [out [head tail]].
- apply nested_direct_bind_some_inv in tail as [rest [tail returned]].
- apply uniform_return_observation in returned. injection returned as <-.
- cbn. rw (nested_body_output_shape _ _ _ _ _ _ _ _ _ _ _ _ _ _ head) (ih _ _ _ tail). reflexivity.
-Qed.
-
-Lemma nested_uniform_bodies_simulation ds env levels prepared valid_sort guard kn signature rawmd i bodies raws outs
- (execution:nested_prepared_inductive_bodies base ds env levels prepared valid_sort guard kn signature rawmd i bodies raws ↦ Some outs)
- (accepted:forall j out,nth_error outs j=Some out ->
-   declaration_uniform_signature_constructors (staged_completed_view ds) env kn signature (i+j)
-     out.(Ast.Env.ind_ctors) ↦ true) :
- nested_prepared_inductive_bodies (nested_uniform_positivity_check base) ds env levels prepared valid_sort guard kn
-   signature rawmd i bodies raws ↦ Some outs.
-Proof.
- induction bodies as [|body bodies ih] in i, raws, outs, execution, accepted |- *; destruct raws as [|raw raws];
-   cbn [nested_prepared_inductive_bodies] in execution |- *; try exact execution.
- apply nested_direct_bind_some_inv in execution as [out [head tail]].
- apply nested_direct_bind_some_inv in tail as [rest [tail returned]].
- apply uniform_return_observation in returned. injection returned as <-.
- eapply direct_bind_some.
- { apply (nested_uniform_body_simulation _ _ _ _ _ _ _ _ _ _ _ _ _ head).
-   pose proof (accepted 0 out eq_refl) as first. now rw Nat.add_0_r in first. }
- eapply direct_bind_some; [|apply hasdef_ret].
- apply (ih (S i) raws rest tail). intros j member found.
- pose proof (accepted (S j) member found) as next. rw Nat.add_succ_r in next. exact next.
-Qed.
-
-Lemma completed_finished_block signature bodies
- (shape:map completed_inductive_signature bodies=signature.(signature_bodies)) :
- completed_mutual_signature (direct_finished_block signature bodies)=signature.
-Proof. destruct signature. cbn in *. unfold completed_mutual_signature. cbn. now rw shape. Qed.
-
-Lemma declaration_uniform_constructors_signature_accept declarations environment kn md i constructors :
- declaration_uniform_constructors declarations environment kn md i constructors ↦ true ->
- declaration_uniform_signature_constructors declarations environment kn (completed_mutual_signature md) i
-   constructors ↦ true.
-Proof.
- intro execution. apply declaration_uniform_signature_constructors_accept. intros cd present.
- rw -declaration_uniform_constructor_signature.
- exact (declaration_uniform_constructors_observations _ _ _ _ _ _ execution cd present).
-Qed.
-
 Lemma nested_uniform_inductive_simulation sprop guard (env:Ast.Env.global_env_ext) kn raw out
- (fresh:direct_freshb kn env.1.(Ast.Env.declarations)=true)
  (execution:nested_inductive sprop guard base env kn raw ↦ Some out)
  (accepted:declaration_uniform_block env.1.(Ast.Env.declarations)
    {| nested_global_constraints:=env.1.(Ast.Env.universes).2;
@@ -542,17 +317,15 @@ Proof.
  unfold nested_inductive,nested_inductive_with_arities in execution |- *. cbv zeta in execution |- *.
  apply nested_direct_bind_some_inv in execution as [signature [arity rest]].
  apply nested_direct_bind_some_inv in rest as [bodies [checked final]].
- destruct (template_variance_okb (direct_finished_block signature bodies)) eqn:variance;
-   apply uniform_return_observation in final; [|discriminate]. injection final as <-.
- pose proof (nested_bodies_output_shape _ _ _ _ _ _ _ _ _ _ _ _ _ _ checked) as shape.
+ destruct (template_variance_okb (direct_finished_block signature bodies)) eqn:variance.
+ 2:{ apply uniform_return_observation in final. discriminate. }
+ apply uniform_bind_observation in final as [[|] [positive returned]];
+   apply uniform_return_observation in returned; [injection returned as <-|discriminate].
  eapply direct_bind_some; [exact arity|].
- eapply (direct_bind_some _ _ bodies); [apply (nested_uniform_bodies_simulation _ _ _ _ _ _ _ _ _ _ _ _ _ checked)|cbv beta; rw variance; apply hasdef_ret].
- intros j out member. rw (nested_staged_completed_prefix _ kn signature fresh).
- unfold declaration_uniform_block in accepted. cbn [Ast.Env.ind_npars_rec Ast.Env.ind_npars direct_finished_block] in accepted.
- destruct (Nat.leb _ _); [|apply uniform_return_observation in accepted; discriminate].
- pose proof (declaration_uniform_bodies_observed _ _ _ _ _ _ accepted j out member) as constructors.
- apply declaration_uniform_constructors_signature_accept in constructors.
- rw (completed_finished_block signature bodies shape) in constructors. exact constructors.
+ eapply direct_bind_some; [exact checked|]. cbv beta. rewrite variance.
+ eapply hasdef_bind with (w := true); [|apply hasdef_ret].
+ unfold nested_uniform_positivity_check.
+ eapply hasdef_bind; [exact positive|exact accepted].
 Qed.
 
 Lemma nested_uniform_declaration_simulation sprop guard iguard univs retro decls kn raw out
@@ -573,7 +346,7 @@ Proof.
  apply nested_direct_bind_some_inv in execution as [checked [computed returned]].
  apply uniform_return_observation in returned. injection returned as <-.
  eapply direct_bind_some; [|apply hasdef_ret].
- exact (nested_uniform_inductive_simulation _ _ (direct_prefix univs retro decls, raw_universes_decl (Ast.Env.InductiveDecl rawm)) _ _ _ fresh computed accepted).
+ exact (nested_uniform_inductive_simulation _ _ (direct_prefix univs retro decls, raw_universes_decl (Ast.Env.InductiveDecl rawm)) _ _ _ computed accepted).
 Qed.
 
 Lemma nested_uniform_declarations_simulation sprop guard iguard univs retro raws outs
@@ -717,9 +490,9 @@ Import PCUICToTemplateVariance.
 Import TemplateDeclarationUniformity.
 Set Default Goal Selector "!".
 
-Lemma nested_kernel_inductive_bodies_inv positivity ds prefix levels constraints valid_sort guard kn signature rawmd i
+Lemma nested_kernel_inductive_bodies_inv ds prefix levels constraints valid_sort guard kn signature i
     bodies raws checked :
-  nested_inductive_bodies positivity ds prefix levels constraints valid_sort guard kn signature rawmd i bodies raws ↦ Some checked ->
+  nested_inductive_bodies ds prefix levels constraints valid_sort guard kn signature i bodies raws ↦ Some checked ->
   checked = kernel_bodies_view ds (direct_instanceb levels constraints) kn
     #|signature.(signature_bodies)| #|signature.(signature_params)|
     (Instance.of_level_instance (abstract_instance signature.(signature_universes)))
@@ -734,8 +507,6 @@ Proof.
     apply kernel_ret_inv in h. injection h as <-. f_equal; [|exact (ih _ _ _ hrest)].
     unfold nested_inductive_body in hone.
     apply kernel_direct_bind_inv in hone as [datas [hdatas hone]].
-    unfold nested_finish_constructor_checks in hone.
-    apply kernel_bind_inv in hone as [positive [_ hone]].
     unfold direct_finish_constructor_metadata, direct_prepared_finish_constructor_metadata in hone.
     destruct (_ && _ && _); [|kernel_none].
     apply kernel_ret_inv in hone. injection hone as <-.
@@ -759,8 +530,10 @@ Proof.
   apply kernel_direct_bind_inv in h as [bodies [hbodies h]].
   rw nested_prepared_inductive_bodies_prepare in hbodies.
   destruct (template_variance_okb _); [|kernel_none].
+  apply kernel_bind_inv in h as [[|] [_ h]]; [|kernel_none].
   apply kernel_ret_inv in h. injection h as <-.
-  apply (nested_kernel_inductive_bodies_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _) in hbodies as ->. split; [reflexivity|exact hok].
+  apply nested_kernel_inductive_bodies_inv in hbodies as ->.
+  split; [reflexivity|exact hok].
 Qed.
 
 Lemma nested_kernel_global_declaration_inv sprop guard iguard positivity univs retro decls kn raw d :
@@ -845,9 +618,9 @@ Definition nested_decl_condition {cf : checker_flags} (condition : nested_positi
   match d with
   | InductiveDecl md =>
       match trans_global_decls ds with
-      | Some decls => nested_block_condition condition
-          (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl md)) kn md
-          (nested_checked_declarations decls kn md)
+      | Some decls => condition
+          (mk_global_env univs ds retro, universes_decl_of_decl (InductiveDecl md))
+          (nested_checked_declarations decls kn md) kn md
       | None => unit
       end
   | ConstantDecl _ => unit
@@ -867,6 +640,7 @@ Definition nested_env_fixfree {cf : checker_flags} {gc : GuardChecker} {pc : Pos
     the recorded shape ([cstr_eq]) and a uniform type (the uniform half of
     its positivity). *)
 Import TemplateNestedUniformPositivity.
+From MetaRocq.PCUIC Require Import PCUICUniformDeclaration.
 
 Lemma nested_wf_decls_condition {cf:checker_flags}{gc:GuardChecker} condition
  univs retro ds
@@ -880,15 +654,19 @@ Proof.
  destruct fixfree as [free frees]. split; [|exact (ih wftail frees)].
  destruct d as [c|md]; [exact tt|]. cbn [nested_decl_condition] in free |- *.
  destruct (trans_global_decls ds) as [decls|]; [|exact tt].
- intros i body member. pose proof (free i body member) as base. clear free.
+ split; [exact free|]. intros i body member.
  pose proof (on_global_decl_d _ _ _ _ _ _ data) as typed. cbn in typed.
  pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives typed) member) as typed_body. cbn in typed_body.
+ pose proof (uniform_positivity_constructors _ _ _ typed) as positive.
+ pose proof (Alli_nth_error _ _ _ _ _ _ positive member) as body_positive.
+ unfold positive_inductive_body in body_positive.
  pose proof (onConstructors typed_body) as constructors.
- revert base. induction constructors as [|cd levels cds levelss head tail ih']; intro base; [constructor|].
- inversion base as [|? ? first rest]; subst. constructor; [|exact (ih' rest)].
- split; [split; [split; [exact first|constructor; reflexivity]|]|].
+ revert body_positive.
+ induction constructors as [|cd levels cds levelss head tail ih']; intro body_positive; [constructor|].
+ constructor; [|exact (ih' (TemplateDirectInductive.All_tl body_positive))].
+ split; [split; [constructor; reflexivity|]|].
  - exists body.(ind_sort). exact (cstr_eq head).
- - exact (snd (on_ctype_positive head)).
+ - exact (snd (TemplateDirectInductive.All_hd body_positive)).
 Qed.
 
 Lemma nested_wf_uniform_condition {cf:checker_flags}{gc:GuardChecker} {condition} (Σ:global_env)
@@ -1155,7 +933,7 @@ Proof.
 Qed.
 (** The direct kernel checks the recorded-prefix uniform parameters of each
     block right after its body checks; the nested kernel performs the same
-    check inside its per-body positivity link. Each accepted direct
+    check through its completed-block positivity link. Each accepted direct
     declaration is therefore accepted by the production nested kernel with
     the same output. *)
 Section Declarations.
@@ -1186,7 +964,7 @@ Proof.
  assert(wfΣ:wf Σ) by exact(box hunivs,wfds).
  eapply direct_bind_some; [|exact returned].
  refine (nested_uniform_inductive_simulation template_nested_positivity_check _ _
-   (direct_prefix univs retro decls, raw_universes_decl (Ast.Env.InductiveDecl rawm)) _ _ _ fresh _ block_run).
+   (direct_prefix univs retro decls, raw_universes_decl (Ast.Env.InductiveDecl rawm)) _ _ _ _ block_run).
  exact(nested_inductive_preserves_direct_acceptance guard resources (hretroW := retroknowledge_wellformed_of_env Σ hretro) Σ decls wfΣ translated
    kn rawm out eq_refl base_run).
 Qed.

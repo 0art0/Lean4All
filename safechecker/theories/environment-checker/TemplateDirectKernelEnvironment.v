@@ -237,7 +237,11 @@ Qed.
 Lemma direct_wf_uniform_production {cf : checker_flags} {gc : GuardChecker} (Σ : global_env) :
   @wf (uniform_comparison_positivity_criterion (convSpec0 typing)) cf gc Σ ->
   @wf pcuic_positivity_criterion cf gc Σ.
-Proof. apply on_global_env_criterion_transfer. intros ? ? ? ? ? [positive _]. exact positive. Qed.
+Proof.
+  apply on_global_env_criterion_transfer. intros Σ' kn md positive.
+  eapply Alli_impl; [exact positive|]. intros i body constructors.
+  eapply All_impl; [exact constructors|]. exact (fun _ certificate => fst certificate).
+Qed.
 
 Theorem direct_kernel_environment_correct {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard
     (resources : direct_inductive_resources guard) raw :

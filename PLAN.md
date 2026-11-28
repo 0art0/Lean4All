@@ -28,7 +28,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   adapter and the export roundtrip theorems run. It is generic in the
   executable positivity check (`TemplateNestedPositivityLinks.v`); the
   production link `TemplateNestedUniformPositivity.v` checks nested
-  positivity and recorded uniform parameters per body. Soundness: accepted
+  positivity and recorded uniform parameters for the completed block. Soundness: accepted
   runs give `wf` under `uniform_comparison_positivity_criterion (convSpec0
   typing)`. Completeness: environments well formed under that criterion and
   fixpoint-free with decreasing openings (`nested_env_fixfree`) are accepted.
@@ -40,7 +40,7 @@ The guard checker and positivity criterion are class parameters, not assumptions
   complete. It is the refinement reference: every direct acceptance is a
   nested acceptance (`run_template_nested_preserves_direct_acceptance`).
   There is no Core/public split and no uniformity post-pass.
-- **Positivity is abstract** (`PositivityCriterion`; production instance
+- **Positivity is abstract and checked on mutual blocks** (`PositivityCriterion`; production instance
   opt-in via `PCUICPositivityDefault`). Nested positivity refuses fixpoint
   unfolding inside opened containers, bounds openings by a well-founded path
   order, and enforces the `rc_notin` capture condition. Only the typed nested

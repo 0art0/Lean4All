@@ -24,20 +24,20 @@ From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer Ne
 Set Default Goal Selector "!".
 
 Definition mvp_true_pc : PositivityCriterion :=
-  {| positive_constructor _ _ _ _ _ := unit |}.
+  {| positive_inductive _ _ _ := unit |}.
 
 #[local] Instance mvp_true_pc_stable : @PositivityStable mvp_true_pc.
 Proof. constructor; intros; exact tt. Qed.
 
 Lemma mvp_true_pc_accepts {cf : checker_flags} {gc : GuardChecker} : accepts_production_positivity mvp_true_pc.
-Proof. intros ? ? ? ? ? _. exact tt. Qed.
+Proof. intros ? ? ? _. exact tt. Qed.
 
 Lemma mvp_on_inductive_true_pc {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} P Σ kn md :
   on_inductive (pc := pc) P Σ kn md -> on_inductive (pc := mvp_true_pc) P Σ kn md.
 Proof.
   intros onI.
   exact (on_global_decl_criterion_transfer (pc := pc) (pc' := mvp_true_pc) P Σ kn (InductiveDecl md)
-    (fun _ _ _ _ => tt) onI).
+    (fun _ _ => tt) onI).
 Qed.
 
 Section Wf.

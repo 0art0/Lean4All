@@ -238,9 +238,10 @@ Proof.
   destruct d as [c|md]; [exact I|].
   intros i body member cd present.
   pose proof (on_global_decl_d _ _ _ _ _ _ data) as typed. cbn in typed.
-  pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives typed) member) as typed_body. cbn in typed_body.
-  destruct (All2_In _ _ _ cd present (onConstructors typed_body)) as [[levels constructor]].
-  apply sq. exact (snd (on_ctype_positive constructor)).
+  pose proof (uniform_positivity_constructors _ _ _ typed) as positive.
+  pose proof (Alli_nth_error _ _ _ _ _ _ positive member) as body_positive.
+  destruct (All_In _ _ _ present body_positive) as [accepted].
+  exact (sq (snd accepted)).
 Qed.
 
 Section Complete.

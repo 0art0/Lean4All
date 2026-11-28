@@ -1027,9 +1027,10 @@ Module NestedUniformParameters
         constructor_uniform_source Σ kn md (expand_lets md.(ind_params) source).
 
     Definition uniform_comparison_positivity_criterion : PositivityCriterion :=
-      {| positive_constructor Σ kn md i T :=
-          comparison_positive_constructor cmp Σ kn md i [] T *
-          constructor_uniform Σ kn md T |}.
+      {| positive_inductive Σ kn md :=
+          positive_mutual_inductive_body (fun i cd =>
+            comparison_positive_constructor cmp Σ kn md i [] cd.(cstr_type) *
+            constructor_uniform Σ kn md cd.(cstr_type)) md |}.
 
     Lemma constructor_uniform_impl Σ Σ' kn md T
         (comparisons : forall Γ  t u A,

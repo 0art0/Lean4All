@@ -130,7 +130,7 @@ Proof.
         (mvp_kk_ren (mk rest).2 kn md) by rw md'e; exact onI.
     case hr: (mvp_k_replb cs kn md).
     + have [_ R] := mvp_kk_model_repl (pc := pcuic_positivity_criterion) cs univs retro rest kn md g
-        hr wf0 (fun _ _ _ _ _ h => h) IH hud' fkn onI' clo htbl hck hs2.
+        hr wf0 (fun _ _ _ h => h) IH hud' fkn onI' clo htbl hck hs2.
       move: hs2 hck. rw md'e. set tg := mvp_target_name (mk rest).1 kn. move=> hs2.
       rw mvp_nested_cap_okb_r30_eq /mvp_nested_cap_okb_r30 /mvp_nested_cap_checksb /mvp_nested_transfer_okb -/tg.
       move=> /andP [/andP [/andP [/andP [/andP [hchk _] _] _] _] _].
@@ -141,7 +141,7 @@ Proof.
         hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2.
       split; [exact w|]. split; [exact e|]. eexists; exact R.
     + have R := mvp_kk_model_kept (pc := pcuic_positivity_criterion) (pst := mvp_kke_pst) (hup := hup) (hpxs := hpxs) cs univs retro rest kn md g
-        hr hs2 wf0 (fun _ _ _ _ _ h => h) fkn IH hud' onI' clo htbl hck.
+        hr hs2 wf0 (fun _ _ _ h => h) fkn IH hud' onI' clo htbl hck.
       have [w e] := mvp_kk_wf_kept_fixed cs univs retro rest kn md hr hfix wfs wf0 ext fkn.
       split; [exact w|]. split; [exact e|]. eexists; exact R.
 Qed.

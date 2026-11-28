@@ -5,7 +5,7 @@
     Producing these inputs from an arbitrary nested source remains separate. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICCumulativitySpec.
 From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax NestedMutualDeclarations NestedMutualTyping.
 From Stdlib Require Import ssreflect ssrbool.
@@ -87,7 +87,6 @@ Proof.
    + constructor. split; [exact I|]. now rw nested_binders_sort_relevance nested_constructor_sort_relevance.
  - rw parameters. exact (nested_constructor_fields_typed _ _ _ _ _ _ _ _ fields_typed).
  - cbn [cstr_args cstr_indices]. rw parameters List.length_rev. exact indices.
- - now apply (nested_declaration_constructor_production source).
  - exact I.
 Qed.
 Record nested_constructor_check Σ source target md originals params result view (ctor : ident * nested_constructor_view) := {
@@ -169,6 +168,24 @@ Proof.
  - apply nested_declaration_block_parameters.
  - reflexivity.
  - reflexivity.
+ - right. change (Alli (fun i body => All (fun cd =>
+     comparison_positive_constructor (convSpec0 typing) Σ target md i [] cd.(cstr_type))
+     body.(ind_ctors)) 0 md.(ind_bodies)).
+   apply forall_nth_error_Alli. intros i body lookup.
+   change (nth_error (mapi (nested_declaration_body target (abstract_ind_instance md) #|originals| params)
+     (originals ++ copies)) i = Some body) in lookup.
+   rw nth_error_mapi in lookup.
+   destruct (nth_error (originals ++ copies) i) as [view|] eqn:found; [|discriminate].
+   injection lookup as <-.
+   pose proof (nbc_constructors _ _ _ _ _ _ _ _ (Alli_nth_error _ _ _ _ _ _ bodies found))
+     as constructors.
+   change (All (fun cd => comparison_positive_constructor (convSpec0 typing) Σ target md i [] cd.(cstr_type))
+     (map (nested_declaration_constructor target (abstract_ind_instance md) #|originals| params i view.(nbv_sort))
+       view.(nbv_constructors))).
+   induction constructors as [|ctor ctors checked tail ih]; cbn [map]; constructor.
+   + apply (nested_declaration_constructor_production source); [exact valid|].
+     exact (ncc_valid _ _ _ _ _ _ _ _ _ checked).
+   + exact ih.
 Qed.
 
 (** Installing a checked specialization preserves global well-formedness. *)

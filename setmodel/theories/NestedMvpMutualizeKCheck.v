@@ -246,13 +246,14 @@ Proof.
   - exact hn.
   - reflexivity.
   - exact hr.
+  - left. apply arities_decl_idempotent.
 Qed.
 
 (** A checked constructor is well formed in the arities environment. *)
 Lemma mvp_k_on_ctor (wfa : wf Σa) (hcva : mvp_cv_sound Σa cva) i b c :
   relevance_of_sort b.(ind_sort) = b.(ind_relevance) ->
   mvp_k_ctorb lka cva wfu kn md i b c ->
-  on_constructor (pc := mvp_true_pc) (lift_typing typing) Σ kn md i b b.(ind_indices) c
+  on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c
     (assumption_sorts c.(cstr_args)).
 Proof.
   intros hrel. unfold mvp_k_ctorb.
@@ -274,7 +275,6 @@ Proof.
     cbn. constructor. split; [exact I|]. cbn. rw !relevance_it_sort_of_prod. exact hrel.
   - exact (sorts_local_ctx_of_wf_local _ hwl).
   - exact (hci' _ _).
-  - exact tt.
   - exact I.
 Qed.
 
@@ -286,7 +286,7 @@ Definition mvp_k_sorts_ok (b : one_inductive_body) :=
 
 Lemma mvp_k_on_body (wfa : wf Σa) (hcva : mvp_cv_sound Σa cva) i b :
   mvp_k_bodyb lk0 lka cv0 cva wfu kn md i b -> mvp_k_sorts_ok b ->
-  on_ind_body (pc := mvp_true_pc) (lift_typing typing) Σ kn md i b.
+  on_ind_body (lift_typing typing) Σ kn md i b.
 Proof.
   intros hb hs. have ha := mvp_k_arities_body i b hb.
   move: hb. unfold mvp_k_bodyb.
@@ -316,6 +316,7 @@ Proof.
   - exact hn.
   - exact hv.
   - exact hr.
+  - right. exact tt.
 Qed.
 
 End KBlockSound.

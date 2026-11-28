@@ -7,7 +7,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICPositivityReduction.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedMutualSyntax.
 From Stdlib Require Import ssreflect ssrbool Lia.
 Set Default Goal Selector "!".
@@ -170,19 +170,13 @@ Qed.
 
 (** Read the production certificates directly out of declaration validation.
     These theorems apply to every constructor in an arbitrary checked block. *)
-Lemma nested_select_checked_constructors result body indices constructors levels :
- All2 (on_constructor (lift_typing typing) Σ owner md result body indices) constructors levels ->
- All (fun cd => ∑ selected, nested_constructor_selection result [] cd.(cstr_type) selected) constructors.
-Proof.
- induction 1 as [|cd ss cds levels checked rest IH]; constructor; [|exact IH].
- apply nested_select_positive_constructor. exact (on_ctype_positive checked).
-Qed.
 Theorem nested_select_checked_block : on_inductive (lift_typing typing) Σ owner md ->
  Alli (fun result body => All (fun cd => ∑ selected,
    nested_constructor_selection result [] cd.(cstr_type) selected) body.(ind_ctors)) 0 md.(ind_bodies).
 Proof.
- intro checked. eapply Alli_impl; [exact (onInductives checked)|].
- intros result body valid. eapply nested_select_checked_constructors. exact (onConstructors valid).
+ intro checked. eapply Alli_impl; [exact (comparison_positivity_constructors Σ owner md checked)|].
+ intros result body positive. eapply All_impl; [exact positive|].
+ intros cd valid. now apply nested_select_positive_constructor.
 Qed.
 
 (** Only the uniformly fixed prefix disappears. Remaining parameters become

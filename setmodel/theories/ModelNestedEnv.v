@@ -1107,7 +1107,7 @@ Proof.
   intros Σ0 tg mt wfr IH hud fkn onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2.
   exact (nested_target_step_cap_gen
     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := structural_guard_checker_correct))
-    univs retro rest kn md g wfr (fun _ _ _ _ _ h => h) IH hud fkn onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2).
+    univs retro rest kn md g wfr (fun _ _ _ h => h) IH hud fkn onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2).
 Qed.
 
 Lemma tau_cfields_free_of (P : kername -> bool) tg n q (T : context) :
@@ -1250,7 +1250,7 @@ Proof.
   intros hs2 wfr hfresh IH hud hon htbl hck.
   exact (nested_tau_cons_checked_gen_c
     (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := structural_guard_checker_correct))
-    univs retro rest kn md g hs2 wfr (fun _ _ _ _ _ h => h) hfresh IH hud hon
+    univs retro rest kn md g hs2 wfr (fun _ _ _ h => h) hfresh IH hud hon
     (mvp_closedb_typed univs retro rest kn md g wfr hfresh IH hud hon) htbl hck).
 Qed.
 

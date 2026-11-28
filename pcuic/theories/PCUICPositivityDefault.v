@@ -12,15 +12,15 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICGuard PCUICTyping.
 #[export] Instance pcuic_positivity_criterion {cf : checker_flags} {gc : GuardChecker} :
     PositivityCriterion := comparison_positivity_criterion (convSpec0 typing).
 
-(** A criterion that accepts every constructor the production criterion
+(** A criterion that accepts every block the production criterion
     accepts inherits well-formedness from it. Kernels proved sound for the
     production criterion are thereby sound for any such criterion, as kernels
     proved sound for an executable guard are for any [GuardChecker] it meets. *)
 Definition accepts_production_positivity {cf : checker_flags} {gc : GuardChecker}
     (pc : PositivityCriterion) :=
-  forall Σ kn md i T,
-    positive_constructor (PositivityCriterion:=pcuic_positivity_criterion) Σ kn md i T ->
-    positive_constructor (PositivityCriterion:=pc) Σ kn md i T.
+  forall Σ kn md,
+    positive_inductive (PositivityCriterion:=pcuic_positivity_criterion) Σ kn md ->
+    positive_inductive (PositivityCriterion:=pc) Σ kn md.
 
 Lemma wf_production_transfer {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
     (accepts : accepts_production_positivity pc) (Σ : global_env) :

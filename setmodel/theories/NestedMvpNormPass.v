@@ -41,13 +41,13 @@ From MetaRocq.SetModel Require Import NestedMvpNorm.
 Set Default Goal Selector "!".
 
 (** ** The trivial positivity criterion *)
-Definition mvp_triv_pc : PositivityCriterion := {| positive_constructor _ _ _ _ _ := unit |}.
+Definition mvp_triv_pc : PositivityCriterion := {| positive_inductive _ _ _ := unit |}.
 
 Definition mvp_triv_pst : @PositivityStable mvp_triv_pc.
 Proof. split; intros; exact tt. Defined.
 
 Lemma mvp_triv_accepts {cf : checker_flags} {gc : GuardChecker} : accepts_production_positivity mvp_triv_pc.
-Proof. intros Σ kn md i T _. exact tt. Qed.
+Proof. intros Σ kn md _. exact tt. Qed.
 
 (** ** A partial map *)
 Fixpoint mvp_omap {A B} (f : A -> option B) (l : list A) : option (list B) :=
@@ -350,7 +350,7 @@ Lemma mvp_norm_on_constructor i b b' c c' cu :
   ind_sort b' = ind_sort b -> ind_relevance b' = ind_relevance b ->
   on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
   mvp_norm_ctor lk ncs kn md i b c = Some c' ->
-  on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b' b.(ind_indices) c' cu.
+  on_constructor (lift_typing typing) Σ kn md' i b' b.(ind_indices) c' cu.
 Proof.
   intros hs hr oc. unfold mvp_norm_ctor.
   destruct (mvp_omap _ (cstr_args c)) as [args'|] eqn:ha; [|discriminate]. intros [= <-].
@@ -379,7 +379,6 @@ Proof.
     split; [|exists s0; split; [|exact hb]]; cbn.
     + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfa) hcc hw' ht0).
     + exact (PCUICContextConversionTyp.context_conversion_typing (wfΣ := wfa) hcc hw' hT).
-  - exact tt.
   - exact I.
 Qed.
 
@@ -399,11 +398,11 @@ Qed.
 
 Lemma mvp_norm_on_body i b b' :
   on_ind_body (lift_typing typing) Σ kn md i b -> mvp_norm_body lk ncs kn md i b = Some b' ->
-  on_ind_body (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b'.
+  on_ind_body (lift_typing typing) Σ kn md' i b'.
 Proof.
   intros ob hb. destruct (mvp_norm_body_inv _ _ _ _ _ _ _ hb) as [cs' [hc [hp ->]]].
   apply mvp_omap_All2 in hc.
-  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
+  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
   - rw hpar. exact (ind_arity_eq ob).
   - rw hpar. exact (ind_type_sort_eq ob).
   - exact (onArity ob).
@@ -435,6 +434,7 @@ Proof.
   - rw e4 e2. exact (onNpars oi).
   - exact hv.
   - rw e3 e2. exact (onNparsRec oi).
+  - right. exact tt.
 Qed.
 
 (** ** The field conversions, in the environment of the normalized block *)

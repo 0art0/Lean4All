@@ -123,7 +123,7 @@ Definition born_arm_b (decls : global_declarations) : bool :=
 
 #[local] Instance born_env_true_pst : @PositivityStable mvp_true_pc.
 Proof. constructor; intros; exact tt. Qed.
-#[local] Instance born_env_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ _ _ => tt.
+#[local] Instance born_env_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ => tt.
 
 (** L8 (run 151: over any model [g] of the base): the born top of a
     block accepted by the born step is well formed (at [mvp_true_pc]) and

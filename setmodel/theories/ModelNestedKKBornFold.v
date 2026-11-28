@@ -382,7 +382,7 @@ Proof.
       have wk' := wk. destruct wk' as [hu hd]. cbn in hd. depelim hd. destruct o as [_ ud hud onI].
       eexists.
       exact (nested_tau_cons_checked_gen_c (pc := pcuic_positivity_criterion) (pst := mvp_kkbd_pst) (hup := hup) (hpxs := hpxs)
-        univs retro (mkb rest).1 kn md g hs2 wf0 (fun _ _ _ _ _ h => h) fkn IH hud onI clo htbl hck).
+        univs retro (mkb rest).1 kn md g hs2 wf0 (fun _ _ _ h => h) fkn IH hud onI clo htbl hck).
 Qed.
 
 (** *** The fold below the top *)

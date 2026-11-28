@@ -2,9 +2,8 @@
 
 (** * TemplateNestedUniformPositivity *)
 
-(** The per-body positivity check of the public nested kernel: the production
-    nested positivity check followed by the declaration-uniformity check of the
-    body's constructors, read against the kernel's staged block signature.
+(** The positivity check of the public nested kernel combines nested
+    positivity with declaration uniformity on the completed block.
     Its soundness link concludes the uniform comparison criterion. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
@@ -19,7 +18,7 @@ From MetaRocq.SafeChecker Require Import TemplateNestedPositivityReflection PCUI
 From Partial Require Import Util Partial PFix.
 From Stdlib Require Import ssreflect ssrbool.
 From MetaRocq.PCUIC Require PCUICUniformParameters PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICComparisonPositivity PCUICLiftSubst PCUICUniformDeclaration.
-From MetaRocq.SafeChecker Require TemplateDirectInductive.
+From MetaRocq.SafeChecker Require Import TemplateDirectInductive.
 From MetaRocq.SafeChecker Require TemplateDeclarationUniformityKernel TemplateNestedPositivityLinks TemplateDeclarationUniformity TemplateNestedPositivitySoundness TemplateStaged TemplateNestedPositivityChecker PCUICNestedPositivityNormalization TemplateDirectPositivity.
 From MetaRocq.Utils Require PartialFixpoint.
 From MetaRocq.SafeChecker Require TemplateNestedPositivityTermination TemplateUniformityPrimitives.
@@ -171,15 +170,13 @@ Proof.
  destruct present as [<-|present]; [exact first|exact (ih remaining cd present)].
 Qed.
 
-(** The uniform refinement of a nested positivity check: a body is accepted
-    when [base] accepts it and every constructor passes the uniformity check
-    against the staged block signature. *)
+(** Refine acceptance by checking recorded uniform parameters against the
+    same completed block and environment prefix. *)
 Definition nested_uniform_positivity_check (base:nested_positivity_check) : nested_positivity_check :=
- fun declarations environment kn signature rawmd realargs i constructors =>
-  p_bind (base declarations environment kn signature rawmd realargs i constructors)
-   (fun accepted => if accepted then
-     declaration_uniform_signature_constructors declarations environment kn signature i constructors
-     else p_ret false).
+ fun declarations environment kn block =>
+  p_bind (base declarations environment kn block)
+   (fun accepted => if accepted then declaration_uniform_block declarations environment kn block
+                    else p_ret false).
 
 (** The production instance of the public nested kernel. *)
 Definition template_uniform_positivity_check : nested_positivity_check :=
@@ -379,7 +376,14 @@ End SignatureConstructors.
 Lemma wf_uniform_production {cf:checker_flags}{gc:GuardChecker} (Σ:global_env) :
  wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ ->
  wf (positivity_criterion:=pcuic_positivity_criterion) Σ.
-Proof. apply on_global_env_criterion_transfer. intros ? ? ? ? ? [positive _]. exact positive. Qed.
+Proof.
+ apply on_global_env_criterion_transfer.
+ intros Σ' kn md positive.
+ eapply Alli_impl; [exact positive|].
+ intros i body constructors.
+ eapply All_impl; [exact constructors|].
+ exact (fun _ certificate => fst certificate).
+Qed.
 
 (** Kernel resources depend on the criterion only through well-formedness. *)
 Lemma uniform_kernel_assumptions {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect}
@@ -399,33 +403,53 @@ Theorem template_uniform_positivity_sound {cf:checker_flags}{gc:GuardChecker}{gc
  nested_positivity_sound (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_uniform_positivity_check.
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds
-   instance bodycount inputs own count shapes execution.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated checked erased inputs own count shapes execution.
  unfold template_uniform_positivity_check, nested_uniform_positivity_check in execution.
  apply uniform_bind_observation in execution as [[|][base uniform]];
    [|apply uniform_return_observation in uniform;discriminate].
- destruct(template_nested_typed_constructors_sound wfΣ kernel kn md wfAr fresh declarations translated
-   rawmd i raws cds instance bodycount inputs base) as [positive].
- pose proof(declaration_uniform_signature_constructors_observations _ _ _ _ _ _ uniform) as each.
- clear uniform base.
+ destruct (nested_checked_block_signature Σ kn md checked
+   (direct_arities_formation Σ kn md own wfAr) erased) as [instance [bodycount arities]].
+ destruct (template_nested_typed_block_sound wfΣ kernel kn md wfAr fresh declarations translated
+   checked instance bodycount arities inputs base) as [positive].
+ pose proof (completed_mutual_signature_trans kn md checked erased) as signature.
+ unfold declaration_uniform_block in uniform. destruct (Nat.leb _ _);
+   [|apply uniform_return_observation in uniform; discriminate].
  destruct Σ as [Σ universes]. cbn in own. subst universes.
- pose proof(wf_uniform_production _ wfAr) as formed.
- pose proof(retroknowledge_wellformed_arities_env (Σ,md.(ind_universes)) kn md) as retro.
- destruct(kernel_injectivity kernel _ wfAr) as [injective],
+ pose proof (wf_uniform_production _ wfAr) as formed.
+ destruct (kernel_injectivity kernel _ wfAr) as [injective],
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
- cut(∥All (fun cd=>constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)) cds∥).
- { intros [uniform]. apply sq. clear -positive uniform.
-   induction positive as [|cd cds head tail ih]; [constructor|].
-   inversion uniform as [|? ? uhead utail]; subst. constructor; [split; assumption|exact (ih utail)]. }
- clear positive.
- induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; [apply sq; constructor|].
- inversion shapes as [|? ? shape shapes'].
- destruct(ih shapes' (fun c present=>each c (in_cons _ _ _ present))) as [tail].
- pose proof(each raw (in_eq _ _)) as head. rw -encoded in head.
- destruct(declaration_signature_constructor_sound Σ declarations kn md translated count formed
-   injective normalization comparison i cd T typed shape head) as [uniform].
- apply sq. constructor; assumption.
+ clear base erased instance bodycount arities.
+ unfold positive_inductive, uniform_comparison_positivity_criterion,
+   positive_mutual_inductive_body, positive_inductive_body.
+ induction inputs as [|i raw body raws bodies inputs tail ih] in shapes, positive, uniform |- *.
+ - apply sq. constructor.
+ - inversion shapes as [|? ? head_shapes tail_shapes]; subst.
+   inversion positive as [|? ? head_positive tail_positive]; subst.
+   cbn [declaration_uniform_bodies] in uniform.
+   apply uniform_bind_observation in uniform as [[|] [head rest]];
+     [|apply uniform_return_observation in rest; discriminate].
+   destruct (ih tail_shapes rest tail_positive) as [tail_certified].
+   pose proof (declaration_uniform_constructors_observations _ _ _ _ _ _ head) as each.
+   assert (head_certified : ∥All (fun cd =>
+     comparison_positive_constructor (convSpec0 typing) (Σ,md.(ind_universes)) kn md i [] cd.(cstr_type) *
+     constructor_uniform (convSpec0 typing) (Σ,md.(ind_universes)) kn md cd.(cstr_type)) body.(ind_ctors)∥).
+   { clear tail_certified ih head tail_shapes tail_positive rest.
+     induction inputs as [|raw_ctor cd raw_ctors cds [[[T typed] [encoded]] _] inputs ih]
+       in head_shapes, head_positive, each |- *.
+     - apply sq. constructor.
+     - inversion head_shapes as [|? ? shape remaining]; subst.
+       inversion head_positive as [|? ? accepted accepted_tail]; subst.
+       pose proof (each _ (in_eq _ _)) as observation.
+       rewrite declaration_uniform_constructor_signature signature in observation.
+       try rewrite <- encoded in observation.
+       destruct (declaration_signature_constructor_sound Σ declarations kn md translated count formed
+         injective normalization comparison i cd T typed shape observation) as [certified].
+       destruct (ih remaining accepted_tail (fun ctor present => each ctor (in_cons _ _ _ present)))
+         as [tail_certified].
+       apply sq. constructor; [split; assumption|exact tail_certified]. }
+   destruct head_certified as [head_certified].
+   apply sq. now constructor.
 Qed.
 
 (** ** The completeness link *)
@@ -437,11 +461,16 @@ Proof. intros [d first] [_ second]. rewrite <- (first d). exact (second d). Qed.
     satisfies the uniform-parameter half of the uniform criterion; the
     constructor shape and the block's universe context are the ones the
     criterion's [on_constructor] provides. *)
-Definition nested_uniform_condition {cf:checker_flags}{gc:GuardChecker} (base:nested_positivity_condition) : nested_positivity_condition :=
- fun Σ declarations kn md i cd =>
-  (base Σ declarations kn md i cd * Box (Σ.2 = md.(ind_universes)) *
-   nested_constructor_shape kn md i cd *
+Definition nested_uniform_constructor_condition {cf:checker_flags}{gc:GuardChecker} : nested_constructor_condition :=
+ fun Σ _ kn md i cd =>
+  (Box (Σ.2 = md.(ind_universes)) * nested_constructor_shape kn md i cd *
    constructor_uniform (convSpec0 typing) (Σ.1,md.(ind_universes)) kn md cd.(cstr_type))%type.
+
+Definition nested_uniform_condition {cf:checker_flags}{gc:GuardChecker}
+    (base:nested_positivity_condition) : nested_positivity_condition :=
+ fun Σ declarations kn md =>
+   (base Σ declarations kn md *
+    nested_block_condition nested_uniform_constructor_condition Σ kn md declarations)%type.
 
 (** Completeness of the uniform refinement under the uniform criterion: the
     base check's completeness is lifted, and the uniformity check is complete
@@ -454,33 +483,49 @@ Theorem nested_uniform_positivity_complete {cf:checker_flags}{gc:GuardChecker}{g
    (pst:=uniform_comparison_positivity_stable)
    (nested_uniform_positivity_check base) (nested_uniform_condition condition).
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds
-   instance bodycount inputs result conditions execution.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated checked erased inputs
+   own result conditions execution.
  unfold nested_uniform_positivity_check in execution.
  apply uniform_bind_observation in execution as [accepted [first rest]].
- pose proof(complete Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds
-   instance bodycount inputs accepted (All_impl conditions (fun _ hold=>fst(fst(fst hold)))) first). subst accepted.
- destruct Σ as [Σ universes].
- clear first complete wfΣ fresh instance bodycount.
- revert result rest.
- induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; intros result rest.
- { cbn in rest. now apply uniform_return_observation in rest. }
- inversion conditions as [|? ? [[[_ [own]] shape] uniform] conditions']; subst.
- cbn in own. subst universes.
- pose proof(TemplateDirectInductive.direct_arities_formation (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
-   (pst:=uniform_comparison_positivity_stable) (Σ,md.(ind_universes)) kn md eq_refl wfAr) as formation.
- pose proof(onNpars formation) as count. pose proof(onNparsRec formation) as bounded.
- cbn[arities_decl ind_params ind_npars ind_npars_rec] in count, bounded.
- pose proof(wf_uniform_production _ wfAr) as formed.
- pose proof(retroknowledge_wellformed_arities_env (Σ,md.(ind_universes)) kn md) as retro.
- destruct(kernel_injectivity kernel _ wfAr) as [injective],
+ destruct conditions as [base_conditions conditions].
+ pose proof (complete Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated checked erased inputs
+   own accepted base_conditions first) as ->.
+ pose proof (nested_block_condition_alli _ _ _ _ _ conditions) as indexed.
+ pose proof (completed_mutual_signature_trans kn md checked erased) as signature.
+ pose proof (f_equal signature_npars signature) as params.
+ pose proof (f_equal signature_npars_rec signature) as recursive_params.
+ change (checked.(Ast.Env.ind_npars) = md.(ind_npars)) in params.
+ change (checked.(Ast.Env.ind_npars_rec) = md.(ind_npars_rec)) in recursive_params.
+ pose proof (direct_arities_formation Σ kn md own wfAr) as formation.
+ pose proof (onNpars formation) as count. pose proof (onNparsRec formation) as bounded.
+ cbn [arities_decl ind_params ind_npars ind_npars_rec] in count, bounded.
+ unfold declaration_uniform_block in rest.
+ pose proof (proj2 (Nat.leb_le _ _) bounded) as within.
+ rewrite params recursive_params within in rest.
+ destruct Σ as [Σ universes]. cbn in own. subst universes.
+ pose proof (wf_uniform_production _ wfAr) as formed.
+ destruct (kernel_injectivity kernel _ wfAr) as [injective],
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
- rw declaration_uniform_signature_constructors_cons in rest.
- apply uniform_bind_observation in rest as [head [head_exec rest]].
- pose proof(declaration_signature_constructor_complete Σ declarations kn md translated count formed
-   injective normalization comparison i cd T head typed shape uniform bounded head_exec) as ->.
- exact(ih conditions' result rest).
+ clear conditions base_conditions first erased.
+ induction inputs as [|i raw body raws bodies inputs tail ih] in result, rest, indexed |- *.
+ - now apply uniform_return_observation in rest.
+ - inversion indexed as [|? ? head_conditions tail_conditions]; subst.
+   cbn [declaration_uniform_bodies] in rest.
+   apply uniform_bind_observation in rest as [answer [head remaining]].
+   assert (answer = true).
+   { clear remaining. induction inputs as [|raw_ctor cd raw_ctors cds [[[T typed] [encoded]] _] inputs ih_c]
+       in answer, head, head_conditions |- *.
+     - now apply uniform_return_observation in head.
+     - inversion head_conditions as [|? ? [[_ shape] uniform] tail_conditions']; subst.
+       cbn [declaration_uniform_constructors] in head.
+       apply uniform_bind_observation in head as [first [observed head]].
+       rewrite declaration_uniform_constructor_signature signature in observed.
+       try rewrite <- encoded in observed.
+       pose proof (declaration_signature_constructor_complete Σ declarations kn md translated count formed
+         injective normalization comparison i cd T first typed shape uniform bounded observed) as ->.
+       eapply ih_c; eassumption. }
+   subst answer. eapply ih; eassumption.
 Qed.
 
 (** ** Termination of the uniform refinement
@@ -496,41 +541,59 @@ Definition nested_positivity_refines {cf:checker_flags} {gc:GuardChecker} {pc : 
  forall (Σ:global_env_ext) (wfΣ:wf Σ) (hretroW:RetroknowledgeWellformed Σ) (kernel:direct_kernel_assumptions)
   kn md (wfAr:wf(arities_env Σ kn md)) (fresh:lookup_env Σ kn=None) declarations
   (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations)
-  rawmd i raws cds
-  (inputs:All2 (nested_typed_constructor_input (Σ:=Σ) kn md i) raws cds)
+  checked (erased:trans_minductive_body kn md=Some checked)
+  (inputs:All2i (fun i raw body=>All2 (nested_typed_constructor_input (Σ:=Σ) kn md i)
+    raw.(Ast.Env.ind_ctors) body.(ind_ctors)) 0 checked.(Ast.Env.ind_bodies) md.(ind_bodies))
   (own:md.(ind_universes)=Σ.2) (count:context_assumptions md.(ind_params)=md.(ind_npars))
-  (shapes:All (nested_constructor_shape kn md i) cds) result,
-  coarse declarations (nested_positivity_environment_of Σ.1) kn (trans_mutual_signature md) rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ result ->
-  exists result', fine declarations (nested_positivity_environment_of Σ.1) kn (trans_mutual_signature md) rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ result' /\
+  (shapes:Alli (fun i body=>All (nested_constructor_shape kn md i) body.(ind_ctors)) 0 md.(ind_bodies))
+  result,
+  coarse declarations (nested_positivity_environment_of Σ.1) kn checked ↦ result ->
+  exists result', fine declarations (nested_positivity_environment_of Σ.1) kn checked ↦ result' /\
    (result' = true -> result = true).
 
 Theorem template_uniform_positivity_refines {cf:checker_flags}{gc:GuardChecker}{gcc:GuardCheckerCorrect} :
  nested_positivity_refines template_uniform_positivity_check template_nested_positivity_check.
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds
-   inputs own count shapes result execution.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated checked erased inputs
+   own count shapes result execution.
  unfold template_uniform_positivity_check, nested_uniform_positivity_check.
  destruct result.
- 2:{ exists false. split; [eapply hasdef_bind;[exact execution|apply hasdef_ret]|discriminate]. }
- enough(total:exists answer,declaration_uniform_signature_constructors declarations
-   (nested_positivity_environment_of Σ.1) kn (trans_mutual_signature md) i raws ↦ answer).
+ 2:{ exists false. split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|discriminate]. }
+ enough (total : exists answer, declaration_uniform_block declarations
+   (nested_positivity_environment_of Σ.1) kn checked ↦ answer).
  { destruct total as [answer total]. exists answer.
-   split; [eapply hasdef_bind;[exact execution|exact total]|reflexivity]. }
+   split; [eapply hasdef_bind; [exact execution|exact total]|reflexivity]. }
  clear execution.
+ pose proof (completed_mutual_signature_trans kn md checked erased) as signature.
+ unfold declaration_uniform_block.
+ destruct (Nat.leb checked.(Ast.Env.ind_npars_rec) checked.(Ast.Env.ind_npars)) eqn:count_valid;
+   [|exists false; apply hasdef_ret].
  destruct Σ as [Σ universes]. cbn in own. subst universes.
- destruct(kernel_injectivity kernel _ wfAr) as [injective],
+ destruct (kernel_injectivity kernel _ wfAr) as [injective],
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
- pose proof(retroknowledge_wellformed_arities_env (Σ,md.(ind_universes)) kn md) as retro.
- induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; [exists true;apply hasdef_ret|].
- inversion shapes as [|? ? shape shapes']; subst.
- destruct(ih shapes') as [answer rest].
- destruct(declaration_signature_constructor_total Σ declarations kn md translated count wfAr
-   injective normalization comparison i cd T typed shape) as [head computed].
- rw declaration_uniform_signature_constructors_cons.
- destruct head.
- - exists answer. eapply hasdef_bind;[exact computed|exact rest].
- - exists false. eapply hasdef_bind;[exact computed|apply hasdef_ret].
+ induction inputs as [|i raw body raws bodies inputs tail ih] in shapes |- *.
+ - exists true. apply hasdef_ret.
+ - inversion shapes as [|? ? head_shapes tail_shapes]; subst.
+   destruct (ih tail_shapes) as [tail_answer tail_execution].
+   assert (head_total : exists answer, declaration_uniform_constructors declarations
+     (nested_positivity_environment_of Σ) kn checked i raw.(Ast.Env.ind_ctors) ↦ answer).
+   { induction inputs as [|raw_ctor cd raw_ctors cds [[[T typed] [encoded]] _] inputs ih_c]
+       in head_shapes |- *.
+     - exists true. cbn [declaration_uniform_constructors]. rw count_valid. apply hasdef_ret.
+     - inversion head_shapes as [|? ? shape remaining]; subst.
+       destruct (ih_c remaining) as [next next_execution].
+       destruct (declaration_signature_constructor_total Σ declarations kn md translated count wfAr
+         injective normalization comparison i cd T typed shape) as [first first_execution].
+       cbn [declaration_uniform_constructors].
+       rewrite declaration_uniform_constructor_signature signature.
+       try rewrite <- encoded.
+       destruct first.
+       + exists next. eapply hasdef_bind; eassumption.
+       + exists false. eapply hasdef_bind; [exact first_execution|apply hasdef_ret]. }
+   destruct head_total as [[|] head_execution]; cbn [declaration_uniform_bodies].
+   + exists tail_answer. eapply hasdef_bind; eassumption.
+   + exists false. eapply hasdef_bind; [exact head_execution|apply hasdef_ret].
 Qed.
 
 (** ** Ordinary positivity
@@ -553,14 +616,17 @@ Proof.
  - subst name. rw eqb_refl in different. discriminate.
  - cbn. now rw ih.
 Qed.
-Definition nested_ordinary_condition {cf:checker_flags} : nested_positivity_condition :=
+Definition nested_ordinary_constructor_condition {cf:checker_flags} : nested_constructor_condition :=
  fun Σ _ kn md i cd => positive_cstr Σ kn md i [] cd.(cstr_type).
+
+Definition nested_ordinary_condition {cf:checker_flags} : nested_positivity_condition :=
+ fun Σ declarations kn md => nested_block_condition nested_ordinary_constructor_condition Σ kn md declarations.
 
 Theorem template_nested_positivity_ordinary_complete {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect} :
  nested_positivity_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_nested_positivity_check nested_ordinary_condition.
 Proof.
- intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated rawmd i raws cds instance bodycount inputs result conditions execution.
+ intros Σ wfΣ hretroW kernel kn md wfAr fresh declarations translated checked erased inputs own result conditions execution.
  pose proof (wf_uniform_production _ wfAr) as formed.
  destruct (kernel_injectivity kernel _ wfAr) as [hInj], (kernel_comparison kernel _ wfAr) as [hComparison],
    (kernel_normalization kernel _ wfAr) as [hNorm].
@@ -572,22 +638,33 @@ Proof.
  pose proof (staged_environment_view formed staged pending) as view.
  change (staged_completed_view staged) with (staged_completed_view (stage_arities declarations kn (trans_mutual_signature md))) in view.
  rw (uniform_staged_completed_prefix _ kn _ freshb) in view.
- enough (accepted : template_nested_positivity_check declarations (nested_positivity_environment_of Σ.1) kn
-   (trans_mutual_signature md) rawmd (map ind_realargs md.(ind_bodies)) i raws ↦ true).
+ destruct (nested_checked_block_signature Σ kn md checked
+   (direct_arities_formation Σ kn md own wfAr) erased) as [instance [bodycount arities]].
+ enough (accepted : template_nested_positivity_check declarations
+   (nested_positivity_environment_of Σ.1) kn checked ↦ true).
  { exact (nested_partial_result_unique _ _ _ execution accepted). }
- unfold template_nested_positivity_check.
- clear execution. revert conditions.
- induction inputs as [|raw cd raws cds [[[T typed] [encoded]] shape] inputs ih]; intro conditions; [apply hasdef_ret|].
- inversion conditions as [|? ? head tail]; subst.
- cbn[nested_typed_exhaustive_check_constructors]. rw instance bodycount.
- destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|
-   (abstract_ind_instance md) cd) as [args [indices erased]]. rw erased.
- assert (positive : positive_cstr (arities_env Σ kn md) kn md i [] cd.(cstr_type)).
- { eapply positive_cstr_red_impl; [|exact head].
-   intros Γ t u reduction. destruct Σ as [env universes]. eapply weakening_env_positivity_reduction;
-     [exact formed|apply extends_add_global_decl|exact reduction]. }
- eapply hasdef_bind.
- - exact (template_nested_typed_exhaustive_ordinary_constructor_complete formed hInj
-     (comparison_neutral_injectivity hComparison) hNorm view (nested_positivity_environment_of Σ.1) kn md i _ _ typed positive).
- - exact (ih tail).
+ unfold template_nested_positivity_check, template_nested_typed_positive_block.
+ rewrite arities.
+ pose proof (nested_block_condition_alli _ _ _ _ _ conditions) as indexed.
+ clear execution conditions erased arities.
+ remember (map ind_realargs md.(ind_bodies)) as block_arities eqn:all_arities.
+ induction inputs as [|i raw body raws bodies inputs tail ih] in indexed |- *.
+ - apply hasdef_ret.
+ - inversion indexed as [|? ? head_conditions tail_conditions]; subst.
+   cbn [nested_typed_exhaustive_check_bodies].
+   eapply hasdef_bind with (w := true); [|exact (ih tail_conditions)].
+   induction inputs as [|raw_ctor cd raw_ctors cds [[[T typed] [encoded]] shape] inputs ih_c]
+     in head_conditions |- *; [apply hasdef_ret|].
+   inversion head_conditions as [|? ? head tail']; subst.
+   cbn [nested_typed_exhaustive_check_constructors]. rw instance bodycount.
+   destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|
+     (abstract_ind_instance md) cd) as [args [indices erased]]. rw erased.
+   assert (positive : positive_cstr (arities_env Σ kn md) kn md i [] cd.(cstr_type)).
+   { eapply positive_cstr_red_impl; [|exact head].
+     intros Γ t u reduction. destruct Σ as [env universes]. eapply weakening_env_positivity_reduction;
+       [exact formed|apply extends_add_global_decl|exact reduction]. }
+   eapply hasdef_bind.
+   + exact (template_nested_typed_exhaustive_ordinary_constructor_complete formed hInj
+       (comparison_neutral_injectivity hComparison) hNorm view (nested_positivity_environment_of Σ.1) kn md i _ _ typed positive).
+   + exact (ih_c tail').
 Qed.

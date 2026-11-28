@@ -7,7 +7,7 @@ From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SetModel Require Import SetLogic SetTheory ModelSets ModelInterp ModelSound ModelQuot ModelRecursive ModelW
   ModelRel ModelGlobal ModelRelBlock ModelAxioms ConsistencySpec SupportedSpec.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity.
 
 (** * The interpretation of a well-formed environment is a model
 
@@ -152,7 +152,8 @@ Proof.
     nth_error (ind_ctors idecl) k = Some cdecl ->
     postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl)).
   { intros i idecl k cdecl hn hk. destruct (hctor i idecl k cdecl hn hk) as [hb [cunivs [_ oc]]].
-    exact (postel_of_ctor _ _ _ _ _ _ _ _ (plain_tel_ctor _ _ _ _ _ _ hpp hn hk) oc). }
+    eapply postel_of_ctor; [exact (plain_tel_ctor _ _ _ _ _ _ hpp hn hk)|exact oc|].
+    eapply comparison_positivity_constructor; [exact hoi|exact hn|exact hk]. }
   assert (hpsat : forall v pv,
     satisfies v (global_ext_constraints (mk_global_env univs rest retro, mdecl.(ind_universes))) ->
     tsat (genv_of rest) v (ptel mdecl) junk pv ->

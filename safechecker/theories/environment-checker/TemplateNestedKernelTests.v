@@ -9,7 +9,7 @@ From MetaRocq.Common Require Import BasicAst Universes.
 From MetaRocq.Template Require Import -(notations) Ast.
 From MetaRocq.Template Require Import AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateNestedKernel TemplateDirectInductiveTests
-  TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectConstructorCheck
+  TemplateDirectArityTests TemplateDirectDeclarationTests TemplateDirectConstructorCheck TemplateNestedPositivityLinks
   TemplateConstructorReadback TemplateConversion TemplateDirectEnvCheck.
 From MetaRocq.SafeChecker Require PCUICNativeTypingData TemplateNestedPositivityChecker TemplateUniformityPrimitives TemplateIndCheck TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateConversionTestFixtures.
 From MetaRocq.PCUIC Require PCUICAst PCUICNestedPositivityTests PCUICNestedPositivityIndexedTests.
@@ -412,6 +412,25 @@ Definition nested_lift_parameter_argument := inductive_test_environment
           (Ast.tLambda declaration_test_name nested_nonuniform_bool
             (Ast.mkApps (nested_env_self 0) [Ast.tRel 1])))]]]))
   :: nested_lift_prefix).
+
+(** An opt-in policy can reject mutual declarations even if their bodies have
+    no constructors to visit. *)
+Definition nte_single_component_policy : TemplateNestedPositivityLinks.nested_positivity_check :=
+  fun _ _ _ block => p_ret (Nat.leb (List.length block.(Ast.Env.ind_bodies)) 1).
+
+Example nte_single_component_policy_accepts_recursive_singleton :
+  nte_single_component_policy [] ({| TemplateUniformityPrimitives.nested_global_constraints := UnivConstraintSet.empty;
+       TemplateUniformityPrimitives.nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |})
+    nested_env_tree_kn
+    (arity_test_block [] 0 [nested_env_tree_body 1 0 (nested_env_self 0)]) ↦ true.
+Proof. apply hasdef_ret. Qed.
+
+Example nte_single_component_policy_rejects_constructorless_mutual :
+  nte_single_component_policy [] ({| TemplateUniformityPrimitives.nested_global_constraints := UnivConstraintSet.empty;
+       TemplateUniformityPrimitives.nested_retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty |})
+    nested_env_tree_kn
+    (arity_test_block [] 0 [nested_env_body [] []; nested_env_body [] []]) ↦ false.
+Proof. apply hasdef_ret. Qed.
 
 Definition nte_block_cases:=[(nested_env_positive,true);(nested_env_repeated,true);
  (nested_env_negative,false);(nested_env_mutual,true);

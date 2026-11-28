@@ -32,18 +32,16 @@ Qed.
  @PositivityStable (uniform_comparison_positivity_criterion (convSpec0 typing)).
 Proof.
  constructor.
- - intros Σ Σ' φ kn md i T agreement [positive uniform]. split.
-   + exact (@positive_constructor_weaken
-       (comparison_positivity_criterion (convSpec0 typing))
-       comparison_positivity_stable Σ Σ' φ kn md i T agreement positive).
-   + eapply constructor_uniform_impl; [| |exact uniform].
-     * intros Γ  t u A compared.
-       eapply (weakening_env_convSpec0_lookup _ _  _ _ _ compared).
-       now apply uniform_lookup_agree_cons.
-     * intros Γ t u reduced.
-       eapply positivity_reduction_lookup; [|exact reduced].
-       now apply uniform_lookup_agree_cons.
- - intros Σ kn source target i T universes arities signature [positive uniform]. split.
-   + eapply comparison_positive_constructor_block_transport; eassumption.
-   + eapply constructor_uniform_arities; eassumption.
+ intros Σ Σ' φ kn md agreement positive.
+ eapply Alli_impl; [exact positive|]. intros i body accepted.
+ eapply All_impl; [exact accepted|]. intros cd [positive_cd uniform].
+ split.
+ - eapply comparison_positive_constructor_lookup; eassumption.
+ - eapply constructor_uniform_impl; [| |exact uniform].
+   + intros Γ t u A compared.
+     eapply (weakening_env_convSpec0_lookup _ _ _ _ _ compared).
+     now apply uniform_lookup_agree_cons.
+   + intros Γ t u reduced.
+     eapply positivity_reduction_lookup; [|exact reduced].
+     now apply uniform_lookup_agree_cons.
 Qed.

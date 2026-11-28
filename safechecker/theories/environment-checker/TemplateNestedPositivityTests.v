@@ -337,10 +337,6 @@ Proof.
    rw (closedu_subst_instance_univ [] s closed) in typed. exact typed.
  - reflexivity.
  - constructor.
- - change(comparison_positive_constructor (convSpec0 typing) Σ kn
-    (cycle_block(cycle_body(mkInd kn 0)s rel)) 0 []
-    (tInd(mkInd kn 0)(abstract_ind_instance(cycle_block(cycle_body(mkInd kn 0)s rel)))[])).
-   constructor. constructor.
  - exact I.
 Qed.
 Lemma cycle_N_body_wf Σ kn :
@@ -378,23 +374,29 @@ Lemma cycle_N_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_N.(inductive_mind)(cycle_block cycle_N_body).
 Proof.
  refine {| onInductives := _; onParams := _; onNpars := _;
-   onVariance := _; onNparsRec := _ |}.
+   onVariance := _; onNparsRec := _; on_inductive_positive := _ |}.
  - constructor; [apply cycle_N_body_wf|constructor].
  - constructor.
  - reflexivity.
  - vm_compute; reflexivity.
  - cbn. lia.
+ - right.
+   repeat first [apply Alli_cons | apply Alli_nil | apply All_cons | apply All_nil].
+   all: apply cpc_outer_conclusion; constructor.
 Qed.
 Lemma cycle_P_wf Σ :
  on_inductive (lift_typing typing) Σ cycle_P.(inductive_mind)(cycle_block cycle_P_body).
 Proof.
  refine {| onInductives := _; onParams := _; onNpars := _;
-   onVariance := _; onNparsRec := _ |}.
+   onVariance := _; onNparsRec := _; on_inductive_positive := _ |}.
  - constructor; [apply cycle_P_body_wf|constructor].
  - constructor.
  - reflexivity.
  - vm_compute; reflexivity.
  - cbn. lia.
+ - right.
+   repeat first [apply Alli_cons | apply Alli_nil | apply All_cons | apply All_nil].
+   all: apply cpc_outer_conclusion; constructor.
 Qed.
 Lemma cycle_env_wf : wf cycle_env.
 Proof.

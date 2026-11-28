@@ -10,7 +10,7 @@ From MetaRocq.PCUIC Require PCUICEnvUniverses.
 From MetaRocq.TemplatePCUIC Require TemplateEnvWalk.
 From MetaRocq.PCUIC Require PCUICIndProjCheck.
 From MetaRocq.SafeChecker Require TemplateDirectConstructorCheck TemplateConversionEnvironmentModel TemplateConstructorCompleteness TemplateCheckCompleteness TemplateIndCheck.
-From MetaRocq.PCUIC Require PCUICTelescopeType PCUICConstructorType.
+From MetaRocq.PCUIC Require PCUICTelescopeType PCUICConstructorType PCUICNestedPositivity.
 From Partial Require Util Partial PFix.
 From Stdlib Require ssreflect ssrbool.
 From MetaRocq.PCUIC.Typing Require PCUICWeakeningEnvTyp.
@@ -42,6 +42,32 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} {pc :
     direct_recursive_guard_spec (Σ := Σ)
       (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds)
 }.
+
+Lemma direct_finished_block_positivity {cf : checker_flags} {gc : GuardChecker}
+    (Σ : global_env_ext) kn md completed
+    (same : All2 direct_same_signature md.(ind_bodies) completed)
+    (positive : Alli (fun i body => All (fun cd =>
+      positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors)) 0 completed) :
+  positive_inductive (PositivityCriterion := pcuic_positivity_criterion)
+    Σ kn (direct_source_finished_block md completed).
+Proof.
+  change (Alli (fun i body => All (fun cd =>
+    comparison_positive_constructor (convSpec0 typing) Σ kn
+      (direct_source_finished_block md completed) i [] cd.(cstr_type)) body.(ind_ctors))
+    0 completed).
+  assert (same_arities : All2 (fun body body' => Box (ind_realargs body = ind_realargs body'))
+    md.(ind_bodies) completed).
+  { eapply All2_impl; [exact same|]. intros body body' equal.
+    apply box. now apply direct_same_signature_realargs. }
+  eapply Alli_impl; [exact positive|]. intros i body typed.
+  eapply All_impl; [exact typed|]. intros cd constructor_positive.
+  eapply (PCUICNestedPositivity.comparison_positive_constructor_block_transport
+    (convSpec0 typing) Σ kn md (direct_source_finished_block md completed)).
+  - reflexivity.
+  - exact same_arities.
+  - exact (positive_constructor_is_comparison_nested (convSpec0 typing) _ _ _ _ _ _
+      constructor_positive).
+Qed.
 
 (** The finished block keeps the signature's telescopes, which carry no root
     lift, and its typed constructors give the index clause (TO_REVIEW.md, 54). *)
@@ -113,11 +139,12 @@ Proof.
   eexists. split.
   - eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact checked|].
     cbv beta. rw variance. apply hasdef_ret.
-  - destruct valid as [[completed [[[same formed] erased] readback]]].
+  - destruct valid as [[completed [[[[same formed] erased] readback] positive]]].
     pose proof (finished := direct_finished_block_erasure kn md completed bodies same erased).
     apply sq. exists (direct_source_finished_block md completed). split; [split; [split|]|].
     + refine (direct_finished_block_correct Σ kn md completed same
-        (direct_arities_formation Σ kn md sameUniverses wfAr) formed _).
+        (direct_arities_formation Σ kn md sameUniverses wfAr) formed _
+        (direct_finished_block_positivity Σ kn md completed same positive)).
       now rw -(template_variance_okb_trans _ _ _ finished).
     + exact finished.
     + exact sameUniverses.

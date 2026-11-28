@@ -38,7 +38,10 @@ Lemma uniform_wf_ext_production {cf : checker_flags} (Σ : global_env_ext) :
 Proof.
   intros [wfΣ udecl]. split; [|exact udecl].
   revert wfΣ. apply on_global_env_criterion_transfer.
-  intros Σ' kn md i T [positive _]. exact positive.
+  intros Σ' kn md positive.
+  eapply Alli_impl; [exact positive|].
+  intros i body constructors. eapply All_impl; [exact constructors|].
+  exact (fun _ certificate => fst certificate).
 Qed.
 
 From MetaRocq.SetModel Require NestedCaptureCertificates.

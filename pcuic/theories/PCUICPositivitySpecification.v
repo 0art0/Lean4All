@@ -240,13 +240,13 @@ Qed.
   @PositivityStable nested_positivity_criterion.
 Proof.
   constructor.
-  - intros Σ Σ' φ kn md i T agreement positive.
-    eapply nested_positive_constructor_impl; [| | | |exact positive].
+  - intros Σ Σ' φ kn md agreement positive.
+    eapply Alli_impl; [exact positive|]. intros i body accepted.
+    eapply All_impl; [exact accepted|]. intros cd positive_cd.
+    eapply nested_positive_constructor_impl; [| | | |exact positive_cd].
     + intros. now eapply positivity_reduction_lookup.
     + intros. now eapply lookup_agree_declared_inductive.
     + intros. now eapply positivity_lookup_fresh.
     + intros. eapply nested_capture_free_lookup; [|eassumption].
       intros. now eapply positivity_lookup_fresh.
-  - intros Σ kn source target i T universes arities signature positive.
-    eapply nested_positive_constructor_block_transport; eassumption.
 Qed.

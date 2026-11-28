@@ -2,7 +2,7 @@
 From Stdlib Require Import ssreflect.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
-From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv.
+From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICWeakeningEnv PCUICCumulativitySpec.
 From MetaRocq.SafeChecker.GuardChecker Require Import PCUICStructuralGuard.
 From MetaRocq.PCUIC.Conversion Require Import PCUICUnivSubstitutionConv.
 From MetaRocq.SafeChecker.GuardChecker Require PCUICFixShapeInst.
@@ -2321,9 +2321,10 @@ Qed.
 Lemma postel_of_ctor {cf : checker_flags} Σ kn mdecl i idecl ind_indices cdecl cunivs :
   plain_tel kn (cdecl.(cstr_args) ++ mdecl.(ind_params)) ->
   on_constructor (lift_typing typing) Σ kn mdecl i idecl ind_indices cdecl cunivs ->
+  comparison_positive_constructor (convSpec0 typing) Σ kn mdecl i [] cdecl.(cstr_type) ->
   postel kn mdecl i (ptel mdecl ++ ctel cdecl) (cstr_concl kn mdecl i cdecl).
 Proof.
-  intros hpl oc. have h := on_ctype_positive oc. rw (cstr_eq oc) -it_mkProd_or_LetIn_app in h.
+  intros hpl oc h. rw (cstr_eq oc) -it_mkProd_or_LetIn_app in h.
   have h' := postel_of _ kn mdecl i _ [] _ _ _ eq_refl hpl h.
   unfold ptel, ctel. rw -List.rev_app_distr. exact h'.
 Qed.

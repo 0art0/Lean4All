@@ -401,6 +401,7 @@ Proof.
       * apply (fun h : pcuic_inductive_variance_ok _ _ = true => h).
         exact (pcuic_inductive_variance_ok_arities _ _).
       * exact recursive_bound.
+      * left. apply arities_decl_idempotent.
 Qed.
 End AritySoundness.
 From Stdlib Require Import ssreflect ssrbool.
@@ -765,11 +766,12 @@ Proof.
     eqn:variance.
   2: { apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. discriminate. }
   apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned. injection returned as <-.
-  destruct valid as [[completed [[[same formed] erased] readback]]].
+  destruct valid as [[completed [[[[same formed] erased] readback] positive]]].
   pose proof (finished := direct_finished_block_erasure kn md completed bodies same erased).
   apply sq. exists (direct_source_finished_block md completed). split; [split; [split|]|].
   - refine (direct_finished_block_correct Σ kn md completed same
-      (direct_arities_formation Σ kn md sameUniverses wfAr) formed _).
+      (direct_arities_formation Σ kn md sameUniverses wfAr) formed _
+      (direct_finished_block_positivity Σ kn md completed same positive)).
     now rw -(template_variance_okb_trans _ _ _ finished).
   - exact finished.
   - exact sameUniverses.

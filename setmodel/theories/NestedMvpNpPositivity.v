@@ -78,10 +78,24 @@ Defined.
 Lemma mvp_np_abstract_inst md : abstract_ind_instance (mvp_np_md md) = abstract_ind_instance md.
 Proof. rw /abstract_ind_instance mvp_np_md_universes. reflexivity. Qed.
 
-Theorem mvp_np_positive {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md i t :
-  positive_constructor (PositivityCriterion := pcuic_positivity_criterion) Σ kn md i t ->
-  positive_constructor (PositivityCriterion := pcuic_positivity_criterion) Σ kn (mvp_np_md md) i t.
+Theorem mvp_np_positive {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) kn md :
+  positive_inductive (PositivityCriterion := pcuic_positivity_criterion) Σ kn md ->
+  positive_inductive (PositivityCriterion := pcuic_positivity_criterion) Σ kn (mvp_np_md md).
 Proof.
+  intro positive.
+  destruct (mvp_np_okb md) eqn:regrouped; [|now rw (mvp_np_md_id md regrouped)].
+  change (positive_mutual_inductive_body
+    (fun i cd => comparison_positive_constructor (convSpec0 typing) Σ kn
+      (mvp_np_md md) i [] cd.(cstr_type)) (mvp_np_md md)).
+  unfold positive_mutual_inductive_body, positive_inductive_body.
+  rewrite (mvp_np_md_bodies md regrouped).
+  change (Alli (fun i b => All (fun cd =>
+    comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
+    b.(ind_ctors)) 0 md.(ind_bodies)) in positive.
+  induction positive as [|i body bodies accepted rest ih]; constructor; [|exact ih].
+  cbn [mvp_np_body ind_ctors]. apply All_map.
+  eapply All_impl; [exact accepted|]. intros ctor proof.
+  rewrite mvp_np_ctor_type.
   exact (cpcons_transfer (convSpec0 typing) Σ kn md (mvp_np_md md) (mvp_np_abstract_inst md)
-    (mvp_np_mdecl_at_i kn md) i [] t).
+    (mvp_np_mdecl_at_i kn md) i [] _ proof).
 Qed.

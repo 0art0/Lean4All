@@ -820,7 +820,7 @@ Theorem mvp_compiled_target_environment {cf : checker_flags} {gc : GuardChecker}
 Proof.
   intros Σ0 mt wfΣ0 hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2.
   exact (mvp_compiled_target_environment_gen (pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := gcc))
-    univs retro rest kn target md wfΣ0 (fun _ _ _ _ _ h => h) hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2).
+    univs retro rest kn target md wfΣ0 (fun _ _ _ h => h) hud fkn ftg ne onI hsrc hblk hpa hidx hfo hcv hord hsorts hcopy hdeps hs2).
 Qed.
 
 (** ** The end-to-end target model for an MVP-restricted nested block *)
@@ -851,11 +851,11 @@ Proof.
   have hidxa := mvp_indexed_capb_asmb (hxf:=mvp_hx_off) _ _ _ _ hidx.
   apply (nested_compiled_target_model_unstaged univs retro rest kn target md.(ind_universes) (mvp_params md)
     (mvp_originals (hxf:=mvp_hx_off) rest kn target md) (mvp_copies (hxf:=mvp_hx_off) rest kn target md)); [exact wfΣ0|exact model|exact ftg|exact hud|..].
-  - eapply (mvp_params_valid (hxf:=mvp_hx_off) (pc := pcuic_positivity_criterion) Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.
+  - eapply (mvp_params_valid (hxf:=mvp_hx_off) (pc := pcuic_positivity_criterion) Σ0 kn target md wfΣ0 (fun _ _ _ h => h)); eassumption.
   - eapply mvp_params_typed; eassumption.
   - eapply (mvp_bodies_check (hxf:=mvp_hx_off) (gcc := structural_guard_checker_correct)
       (mvp_pst := PCUICWeakeningEnvTyp.comparison_positivity_stable (gcc := structural_guard_checker_correct))
-      Σ0 kn target md wfΣ0 (fun _ _ _ _ _ h => h)); eassumption.
+      Σ0 kn target md wfΣ0 (fun _ _ _ h => h)); eassumption.
   - exact (mvp_compile_itargetb rest kn target md hsrc hdeps hfo hcopy).
 Qed.
 End MvpCompiledTargetModel.

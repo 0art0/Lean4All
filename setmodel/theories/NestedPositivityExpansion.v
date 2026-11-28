@@ -8,7 +8,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICWeakeningEnvTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICNestedPositivity PCUICWeakeningEnvTyp.
 From MetaRocq.SetModel Require Import NestedFreshMarkers.
 From Stdlib Require Import ssreflect ssrbool.
 Set Default Goal Selector "!".
@@ -156,9 +156,8 @@ Theorem nested_expand_checked_block : on_inductive (lift_typing typing) Σ owner
   nested_container_expansion [] [] (mkInd owner result) (abstract_ind_instance md) cd.(cstr_type) selected)
   body.(ind_ctors)) 0 md.(ind_bodies).
 Proof.
- intro checked. eapply Alli_impl; [exact (onInductives checked)|].
- intros result body valid. pose proof (onConstructors valid) as ctors.
- induction ctors as [|cd ss cds levels typed rest IH]; constructor; [|exact IH].
- apply nested_expand_constructor. exact (on_ctype_positive typed).
+ intro checked. eapply Alli_impl; [exact (comparison_positivity_constructors Σ owner md checked)|].
+ intros result body positive. eapply All_impl; [exact positive|].
+ intros cd valid. now apply nested_expand_constructor.
 Defined.
 End Expansion.

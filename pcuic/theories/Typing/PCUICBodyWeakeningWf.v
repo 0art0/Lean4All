@@ -192,8 +192,8 @@ Lemma positive_constructor_body {cf} {gc : GuardChecker} {gcc : GuardCheckerCorr
   (forall c d b, lookup_env Σ c = Some (ConstantDecl d) -> d.(cst_body) = Some b ->
     lookup_env Σ' c = Some (ConstantDecl d)) ->
   (forall name, lookup_env Σ' name = None -> lookup_env Σ name = None) ->
-  positive_constructor (PositivityCriterion:=pcuic_positivity_criterion) (Σ, φ) kn md i T ->
-  positive_constructor (PositivityCriterion:=pcuic_positivity_criterion) (Σ', φ) kn md i T.
+  comparison_positive_constructor (convSpec0 typing) (Σ, φ) kn md i [] T ->
+  comparison_positive_constructor (convSpec0 typing) (Σ', φ) kn md i [] T.
 Proof.
   intros ba body fresh positive.
   eapply comparison_positive_constructor_impl; [| | | | | |exact positive].
@@ -219,8 +219,7 @@ Lemma on_global_decl_impl_body {pc : PositivityCriterion} {cf : checker_flags} P
   (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
     @check_constructors_smaller (global_ext_constraints Σ) l s ->
     @check_constructors_smaller (global_ext_constraints Σ') l s) ->
-  (forall md i T, positive_constructor Σ kn md i T ->
-    positive_constructor Σ' kn md i T) ->
+  (forall md, positive_inductive Σ kn md -> positive_inductive Σ' kn md) ->
   Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
   (forall c d k, lookup_env Σ.1 c = Some (ConstantDecl d) -> d.(cst_quot) = Some k ->
     lookup_env Σ'.1 c = Some (ConstantDecl d)) ->
@@ -255,7 +254,9 @@ Proof.
     + exact (conj (Xname _ _ (proj1 hn) _ hq)
         (conj (Xname _ _ (proj1 (proj2 hn)) _ hm) (Xeq _ (proj2 (proj2 hn)) _ he))).
     + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
-  - revert Xv.  intros [onI onP onNP onV].
+  - revert Xv. intros [onI onP onNP onV onNR positive].
+    assert (onPos : (arities_decl m = m) + positive_inductive Σ' kn m).
+    { destruct positive as [stage|positive]; [now left|right; now apply Xpos]. }
     constructor; auto.
     2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
     eapply Alli_impl; tea. intros.
@@ -265,7 +266,7 @@ Proof.
     + eapply XP => //. now apply onArity in X.
     + pose proof X.(onConstructors) as X1.
       apply All2_impl with (1 := X1).
-      intros ? ? [hl he hct hca hci hpos hlet]; unshelve econstructor; eauto.
+      intros ? ? [hl he hct hca hci hlet]; unshelve econstructor; eauto.
       * apply XPar; eauto.
       * eapply sorts_local_ctx_impl with (1 := hca).
         intros; apply XPar => //.
@@ -325,7 +326,10 @@ Section Lift.
       exact ((body_weakening_env_all _ φ).1 _ _ _ ht _ ba').
     - intros u hu. exact hu.
     - intros l s hs _. exact hs.
-    - intros md i T. apply positive_constructor_body; [exact ba|..].
+    - intros md positive.
+      eapply Alli_impl; [exact positive|]. intros i body constructors.
+      eapply All_impl; [exact constructors|]. intros cd.
+      apply positive_constructor_body; [exact ba|..].
       + intros c d' b. exact (strip_rel_lookup_body _ _ _ _ _ _ _ h).
       + intros name. exact (strip_rel_lookup_none _ _ _ _ _ h).
     - apply Retroknowledge.extends_refl.

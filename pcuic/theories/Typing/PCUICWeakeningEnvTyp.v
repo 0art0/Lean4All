@@ -161,7 +161,7 @@ Proof.
     eapply Forall_impl; tea; simpl; intros ? [prop|small]; [now left|right].
     eapply leq_sort_subset; tea.
     apply weakening_env_global_ext_constraints; tea. now apply HRext.
-  - intros md i T. apply positive_constructor_weaken.
+  - intros md. apply positive_inductive_weaken.
     eapply extends_lookup_agree; [exact wfΣ'|now apply HRext].
   - now apply HRext.
   - intros c d. eapply extends_lookup; [exact wfΣ'|now apply HRext].
@@ -1031,24 +1031,32 @@ Hint Unfold weaken_env_prop weaken_env_prop_gen : pcuic.
 #[export]
 Hint Resolve weaken_wf_local | 100 : pcuic.
 
-(** Stability of the production criterion uses lookup weakening. The instance
-    is opt-in, as the criterion itself is: import this module where the
-    production criterion is meant. *)
+Lemma comparison_positive_constructor_lookup
+    {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
+    (Σ Σ' : global_env) φ kn md i T :
+  positivity_lookup_agree Σ Σ' ->
+  comparison_positive_constructor (convSpec0 typing) (Σ, φ) kn md i [] T ->
+  comparison_positive_constructor (convSpec0 typing) (Σ', φ) kn md i [] T.
+Proof.
+  intros agreement positive.
+  eapply comparison_positive_constructor_impl; [| | | | | |exact positive].
+  - intros. now eapply positivity_reduction_lookup.
+  - intros univs Γ t u A converted.
+    exact (weakening_env_convSpec0_lookup (Σ, univs) Γ t u A converted Σ' agreement).
+  - intros. now eapply positivity_reduction_lookup.
+  - intros. now eapply lookup_agree_declared_inductive.
+  - intros. now eapply positivity_lookup_fresh.
+  - intros Γ t captures. eapply nested_capture_free_lookup; [|eassumption].
+    intros name fresh. eapply positivity_lookup_fresh; eassumption.
+Qed.
+
+(** Stability of the production criterion uses lookup weakening. *)
 #[export] Instance comparison_positivity_stable
     {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect} :
     @PositivityStable (comparison_positivity_criterion (convSpec0 typing)).
 Proof.
-  constructor.
-  - intros Σ Σ' φ kn md i T agreement positive.
-    eapply comparison_positive_constructor_impl; [| | | | | |exact positive].
-    + intros. now eapply positivity_reduction_lookup.
-    + intros univs Γ  t u A converted.
-      exact (weakening_env_convSpec0_lookup (Σ, univs) Γ  t u A converted Σ' agreement).
-    + intros. now eapply positivity_reduction_lookup.
-    + intros. now eapply lookup_agree_declared_inductive.
-    + intros. now eapply positivity_lookup_fresh.
-    + intros Γ t captures. eapply nested_capture_free_lookup; [|exact captures].
-      intros name fresh. eapply positivity_lookup_fresh; eassumption.
-  - intros Σ kn source target i T universes arities signature positive.
-    eapply comparison_positive_constructor_block_transport; eassumption.
+  constructor. intros Σ Σ' φ kn md agreement positive.
+  eapply Alli_impl; [exact positive|]. intros i body accepted.
+  eapply All_impl; [exact accepted|]. intros cd positive_cd.
+  eapply comparison_positive_constructor_lookup; eassumption.
 Qed.

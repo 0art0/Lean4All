@@ -59,7 +59,7 @@ Proof.
   { destruct wk as [hu hd]. cbn in hd. depelim hd. destruct o as [f ud hud' on].
     split; [exact f|]. split; [exact hud'|].
     exact (on_global_decl_criterion_transfer (pc:=pcd) (pc':=mvp_triv_pc) _ _ kn (InductiveDecl md')
-      (fun md i T => mvp_triv_link_g _ kn md i T) on). }
+      (mvp_triv_link_g _ kn) on). }
   move: hok. rw /mvp_kkb_born_okb hpre. fold tg.
   move=> /andP [/andP [hpa ho] hok].
   have hud2 := hud. rw -hu2 in onI2, hud2.

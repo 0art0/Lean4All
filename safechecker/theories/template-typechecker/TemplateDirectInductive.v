@@ -378,37 +378,21 @@ Lemma direct_evidence_on_nested_constructor {cf : checker_flags} {gc : GuardChec
     (wfAr : wf (arities_env Σ kn md))
     (evidence : direct_constructor_evidence (arities_env Σ kn md)
       kn ninds i (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort) raw data)
-    (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
-    (positive : positive_constructor Σ kn md i (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
+    (relevant : isSortRel body.(ind_sort) body.(ind_relevance)) :
   on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices)
     (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
     (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
 Proof.
-  destruct evidence as [cd shape arity context indices typed readback erased sorts]. cbn in positive |- *.
+  destruct evidence as [cd shape arity context indices typed readback erased sorts]. cbn.
   refine {| cstr_args_length := arity; cstr_eq := shape; on_ctype := _;
     on_cargs := sorts_local_ctx_of_wf_local _ context; on_cindices := _;
-    on_ctype_positive := positive; on_lets_in_type := I |}.
+    on_lets_in_type := I |}.
   - split; [exact tt|]. eexists. split; [exact typed|]. constructor; split; [exact I|].
     now rw !relevance_it_sort_of_prod.
   - eapply ctx_inst_impl; [exact indices|]. intros t A termTyped.
     split; [exact termTyped|].
     destruct (annotated_typing_boundary (wfΣ := wfAr) termTyped) as [s sorted].
     exists s. split; [exact sorted|]. constructor; split; exact I.
-Qed.
-
-Lemma direct_evidence_on_constructor {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
-    kn md ninds i body raw data
-    (wfAr : wf (arities_env Σ kn md))
-    (evidence : direct_constructor_evidence (arities_env Σ kn md)
-      kn ninds i (abstract_ind_instance md) md.(ind_params) body.(ind_indices) body.(ind_sort) raw data)
-    (relevant : isSortRel body.(ind_sort) body.(ind_relevance))
-    (positive : positive_cstr Σ kn md i [] (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_type)) :
-  on_constructor (lift_typing typing) Σ kn md i body body.(ind_indices)
-    (constructor_source _ _ _ _ _ _ _ _ _ _ evidence)
-    (assumption_sorts (constructor_source _ _ _ _ _ _ _ _ _ _ evidence).(cstr_args)).
-Proof.
-  apply (direct_evidence_on_nested_constructor Σ kn md ninds i body raw data wfAr evidence relevant).
-  exact (positive_constructor_is_comparison_nested (convSpec0 typing) _ _ _ _ _ _ positive).
 Qed.
 
 Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (Σ : global_env_ext)
@@ -421,14 +405,14 @@ Lemma direct_constructor_evidence_list {cf : checker_flags} {gc : GuardChecker} 
     All2 (direct_positive_constructor_input (arities_env Σ kn md) kn ninds #|md.(ind_params)|
       (abstract_ind_instance md)) cds datas *
     All2 (direct_constructor_encoding kn ninds #|md.(ind_params)| (abstract_ind_instance md)) cds datas *
-    (All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) cds ->
-      on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
-        (map (fun cd => assumption_sorts cd.(cstr_args)) cds)) *
+    on_constructors (lift_typing typing) Σ kn md i body body.(ind_indices) cds
+      (map (fun cd => assumption_sorts cd.(cstr_args)) cds) *
     All2 (TemplateIndCheck.constructor_readback kn ninds md.(ind_params) (abstract_ind_instance md)) raws cds.
 Proof.
   induction evidence as [|raw data raws datas head tail [cds [[[inputs encoded] formed] readback]]].
   - exists []. repeat split; constructor.
-  - exists (constructor_source _ _ _ _ _ _ _ _ _ _ head :: cds). repeat split.
+  - exists (constructor_source _ _ _ _ _ _ _ _ _ _ head :: cds).
+    refine (((_, _), _), _).
     + constructor; [|exact inputs]. split; [split|].
       * eexists. exact (constructor_source_typing _ _ _ _ _ _ _ _ _ _ head).
       * exact (constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head).
@@ -436,9 +420,9 @@ Proof.
         apply constructor_spine_shaped_it_mkProd_or_LetIn, constructor_spine_shaped_it_mkProd_or_LetIn.
         exact I.
     + constructor; [apply direct_constructor_encoding_evidence|exact encoded].
-    + intro positive. constructor.
-      * exact (direct_evidence_on_constructor Σ kn md ninds i body raw data wfAr head relevant (All_hd positive)).
-      * exact (formed (All_tl positive)).
+    + constructor.
+      * exact (direct_evidence_on_nested_constructor Σ kn md ninds i body raw data wfAr head relevant).
+      * exact formed.
     + constructor; [exact (constructor_source_readback _ _ _ _ _ _ _ _ _ _ head)|exact readback].
 Qed.
 
@@ -1307,14 +1291,15 @@ Lemma direct_finished_body_correct {cf:checker_flags} {gc:GuardChecker} {pc : Po
    (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) completed =
      Some(direct_finished_body (trans_inductive_signature body) raw datas)) *
    All2 (TemplateIndCheck.constructor_readback kn #|md.(ind_bodies)| md.(ind_params)
-     (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) completed.(ind_ctors) ∥.
+     (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) completed.(ind_ctors) *
+   (completed.(ind_ctors) = cds) ∥.
 Proof.
   pose (completed := direct_source_finished_body md kn i body raw cds).
   destruct (direct_block_projections_sound md completed kn #|md.(ind_bodies)| i (abstract_ind_instance md)
     body.(ind_indices) datas raw.(Ast.Env.ind_projs) encoded eq_refl projections) as [[projected erased]].
   destruct (proj1 (direct_block_sorts_spec Σ kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md)
     (Some raw.(Ast.Env.ind_kelim)) cds datas md.(ind_finite) body.(ind_sort) encoded) sorts) as [sorted].
-  apply sq. exists completed. split; [split; [split; [reflexivity|]|]|].
+  apply sq. exists completed. split; [split; [split; [split; [reflexivity|]|]|]|].
   - econstructor 1 with (ind_cunivs := map (fun cd => assumption_sorts cd.(cstr_args)) cds).
     + exact (ind_arity_eq bodyValid).
     + exact (ind_type_sort_eq bodyValid).
@@ -1326,6 +1311,7 @@ Proof.
     + exact (ind_relevance_compat bodyValid).
   - exact (direct_finished_body_erasure md kn #|md.(ind_bodies)| i body raw cds datas encoded erased).
   - exact readback.
+  - reflexivity.
 Qed.
 
 Section FinishBody.
@@ -1350,7 +1336,8 @@ Lemma direct_finish_constructor_checks_correct i body raw datas
         on_ind_body (lift_typing typing) Σ kn md i completed *
         (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) completed = Some checked) *
         All2 (TemplateIndCheck.constructor_readback kn #|md.(ind_bodies)| md.(ind_params)
-          (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) completed.(ind_ctors) ∥
+          (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) completed.(ind_ctors) *
+        All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) completed.(ind_ctors) ∥
     end.
 Proof.
   destruct (direct_constructor_evidence_list Σ kn md #|md.(ind_bodies)| i body _ _ wfAr
@@ -1376,7 +1363,10 @@ Proof.
   exists (Some (direct_finished_body (trans_inductive_signature body) raw datas)).
   split; [eapply hasdef_bind; [exact execution|apply hasdef_ret]|].
   destruct (positiveSound eq_refl) as [positive].
-  eapply direct_finished_body_correct; try eassumption. exact(constructors positive).
+  destruct (direct_finished_body_correct Σ kn md i body raw datas cds bodyValid encoded
+    constructors readback sorts projections) as [[completed [[[[same formedBody] erased] readback'] sameConstructors]]].
+  apply sq. exists completed. refine ((((same, formedBody), erased), readback'), _).
+  now rw sameConstructors.
 Qed.
 End FinishBody.
 
@@ -1386,17 +1376,13 @@ Lemma direct_finished_constructor_transport {cf : checker_flags} {gc : GuardChec
   on_constructor (lift_typing typing) Σ kn (direct_source_finished_block md bodies) i body indices cd ss.
 Proof.
   pose proof (env := direct_finished_block_environment Σ kn md bodies same).
-  assert (arities : All2 (fun a b => Box (ind_realargs a = ind_realargs b)) md.(ind_bodies) bodies).
-  { eapply All2_impl; [exact same|]. intros a b equal. apply box. now apply direct_same_signature_realargs. }
-  destruct formed as [count shape typed args indicesTyped positive lets].
+  destruct formed as [count shape typed args indicesTyped lets].
   constructor; cbn.
   - exact count.
   - exact shape.
   - now rw env.
   - now rw env.
   - now rw env.
-  - exact (positive_constructor_complete Σ kn md (direct_source_finished_block md bodies) i _ eq_refl arities
-      (eq_sym (direct_finished_block_arities md bodies same)) positive).
   - exact lets.
 Qed.
 
@@ -1436,7 +1422,8 @@ Lemma direct_finished_block_correct {cf : checker_flags} {gc : GuardChecker} {pc
     (same : All2 direct_same_signature md.(ind_bodies) bodies)
     (arities : on_inductive (lift_typing typing) Σ kn (arities_decl md))
     (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 bodies)
-    (variance : pcuic_inductive_variance_ok kn (direct_source_finished_block md bodies) = true) :
+    (variance : pcuic_inductive_variance_ok kn (direct_source_finished_block md bodies) = true)
+    (positive : positive_inductive Σ kn (direct_source_finished_block md bodies)) :
   on_inductive (lift_typing typing) Σ kn (direct_source_finished_block md bodies).
 Proof.
   constructor.
@@ -1446,6 +1433,7 @@ Proof.
   - exact (onNpars arities).
   - exact variance.
   - exact (onNparsRec arities).
+  - exact (inr positive).
 Qed.
 
 Lemma direct_finished_block_erasure kn md bodies checked
@@ -1583,7 +1571,8 @@ Lemma direct_inductive_body_correct i body raw
         on_ind_body (lift_typing typing) Σ kn md i completed *
         (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)| (abstract_ind_instance md) completed = Some checked) *
         All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params) (abstract_ind_instance md))
-          raw.(Ast.Env.ind_ctors) completed.(ind_ctors) ∥
+          raw.(Ast.Env.ind_ctors) completed.(ind_ctors) *
+        All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) completed.(ind_ctors) ∥
     end.
 Proof.
   pose proof (contract := staged_direct_environment_contract wfAr ds translated).
@@ -1646,7 +1635,8 @@ Lemma direct_inductive_bodies_correct i bodies raws
         All2 (fun source raw => trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
           (abstract_ind_instance md) source = Some raw) completed checked *
         All2 (fun raw source => All2 (constructor_readback kn #|md.(ind_bodies)| md.(ind_params)
-          (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) source.(ind_ctors)) raws completed ∥
+          (abstract_ind_instance md)) raw.(Ast.Env.ind_ctors) source.(ind_ctors)) raws completed *
+        Alli (fun i body => All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors)) i completed ∥
     end.
 Proof.
   induction selected as [i|i body bodies found selected ih] in raws |- *; destruct raws as [|raw raws];
@@ -1665,8 +1655,8 @@ Proof.
     2: { exists None. split; [eapply direct_bind_some; [exact computed|now apply direct_bind_none]|exact I]. }
     exists (Some (checked :: checkedTail)). split.
     + eapply direct_bind_some; [exact computed|]. eapply direct_bind_some; [exact tail|apply hasdef_ret].
-    + destruct sound as [[source [[[same formed] erased] readback]]],
-        tailSound as [[sources [[[sameTail formedTail] erasedTail] readbackTail]]].
+    + destruct sound as [[source [[[[same formed] erased] readback] positive]]],
+        tailSound as [[sources [[[[sameTail formedTail] erasedTail] readbackTail] positiveTail]]].
       apply sq. exists (source :: sources). repeat split; constructor; assumption.
 Qed.
 End Bodies.

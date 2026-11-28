@@ -28,30 +28,45 @@ Context {cf:checker_flags}{gc:GuardChecker}.
 Let comparison := convSpec0 typing.
 Let judgments := lift_typing typing.
 
+(** The uniform criterion supplies both certificates for each constructor.
+    The temporary arity view has no constructors. *)
+Lemma uniform_positivity_constructors Σ kn md
+    (checked : @on_inductive (uniform_comparison_positivity_criterion comparison)
+      judgments Σ kn md) :
+  positive_mutual_inductive_body
+    (fun i cd => comparison_positive_constructor comparison Σ kn md i [] cd.(cstr_type) *
+      constructor_uniform comparison Σ kn md cd.(cstr_type)) md.
+Proof.
+  destruct (on_inductive_positive checked) as [staged|positive]; [|exact positive].
+  unfold positive_mutual_inductive_body.
+  rewrite <- (f_equal ind_bodies staged).
+  cbn [arities_decl ind_bodies].
+  generalize 0.
+  induction md.(ind_bodies) as [|body bodies ih]; intros i; cbn; constructor.
+  - constructor.
+  - apply ih.
+Qed.
+
 Lemma uniform_on_inductive Σ kn md
  (checked:@on_inductive (comparison_positivity_criterion comparison) judgments Σ kn md)
  (certificates:forall i body, nth_error md.(ind_bodies) i=Some body ->
    forall cd,In cd body.(ind_ctors) -> ∥constructor_uniform comparison Σ kn md cd.(cstr_type)∥):
  ∥@on_inductive (uniform_comparison_positivity_criterion comparison) judgments Σ kn md∥.
 Proof.
- destruct checked as [bodies params count variance recursive_bound].
- assert(converted:∥Alli(fun i body=>
-   @on_ind_body (uniform_comparison_positivity_criterion comparison) judgments Σ kn md i body)
-   0 md.(ind_bodies)∥).
- { apply uniform_Alli_sq. intros i body member.
-   pose proof(Alli_nth_error _ _ _ _ _ _ bodies member)as original. cbn in original|-*.
-   destruct original as [arityshape aritysort aritytyping cunivs ctors projections sorts relevance].
-   assert(newctors:∥@on_constructors (uniform_comparison_positivity_criterion comparison)
-     judgments Σ kn md i body body.(ind_indices) body.(ind_ctors) cunivs∥).
-   { eapply All2_squash_impl_In;[exact ctors|].
-     intros cd levels present _ original.
-     destruct(certificates i body member cd present)as[uniform].
-     destruct original as [args_length shape typed args indices positive lets].
-     apply sq. constructor;try assumption. split;assumption. }
-   destruct newctors as [newctors]. apply sq.
-   econstructor; eassumption. }
- destruct converted as [newbodies].
- apply sq. constructor;assumption.
+ destruct checked as [bodies params count variance recursive_bound positive].
+ destruct positive as [arities | positive].
+ - apply sq. constructor; try assumption. now left.
+ - assert (uniform : ∥positive_mutual_inductive_body
+     (fun i cd => comparison_positive_constructor comparison Σ kn md i [] cd.(cstr_type) *
+       constructor_uniform comparison Σ kn md cd.(cstr_type)) md∥).
+   { apply uniform_Alli_sq. intros i body member. rewrite Nat.add_0_l.
+     pose proof (Alli_nth_error _ _ _ _ _ _ positive member) as original.
+     apply All_sq, In_All. intros cd present. apply box.
+     destruct (All_In _ _ _ present original) as [accepted].
+     destruct (certificates i body member cd present) as [uniform].
+     exact (sq (accepted, uniform)). }
+   destruct uniform as [positive_uniform].
+   apply sq. constructor; try assumption. now right.
 Qed.
 Fixpoint uniform_declaration_certificates univs retro declarations : Prop :=
  match declarations with

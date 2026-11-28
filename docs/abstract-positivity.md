@@ -1,27 +1,31 @@
 # Abstract positivity in PCUIC
 
-`PositivityCriterion` selects the certificate required by `on_ctype_positive`.
-Its arguments are the completed prefix environment, block name, mutual block,
-body index, and closed constructor type. Local contexts, reduction, fresh
-container markers, and uniformity comparisons belong to the implementation.
-Term typing and typed conversion do not take a positivity parameter: the
-parameter belongs to global environment well-formedness (`wf`, `wf_ext`).
+`PositivityCriterion` selects the block certificate required by
+`on_inductive_positive`. Its arguments are the completed prefix environment,
+block name, and entire mutual inductive declaration. Term typing and typed
+conversion do not take a positivity parameter. Global environment
+well-formedness (`wf`, `wf_ext`) uses the criterion.
 
-The shared environment records and PCUIC metatheory are parameterized by this
-criterion. It is independent of the auxiliary judgment predicate used by
-environment induction; comparison-based instances capture their conversion
-relation explicitly. `PositivityStable` supplies two structural laws:
+`check_inductive_body` lifts a Boolean constructor check to one body.
+`check_mutual_inductive_body` checks all the bodies using their original indices.
+The corresponding certificate helpers collect evidence with `All` and `Alli`.
+`positivity_criterion_of_bool` accepts any whole-block Boolean check, including
+one that rejects a mutual declaration even if it has no constructors.
 
-* Declaration lookup extension preserves positivity. The relation also preserves
-  universe constraints, declaration membership, and retroknowledge, allowing
-  criteria that use typed conversion. It does not require the target environment
-  to be well formed.
-* Completing block metadata preserves positivity when the abstract universe
-  declaration and the real argument counts of the mutual bodies are unchanged.
+Constructor typing sees the block's temporary arity declaration. This declaration
+is exactly the result of `arities_decl`: its constructors and projections are
+absent and it has no elimination metadata or variance. Its formation uses the
+arity-only branch of `on_inductive_positive`. The executable declaration checker
+runs the configured positivity check on the completed block.
 
-Like existing declaration certificates, positivity evidence lives in `Type`;
-checker correctness interfaces squash it. This preserves the existing concrete
-certificate APIs without adding runtime recovery of positivity witnesses.
+`PositivityStable` transports a certificate for the same block when the prefix
+environment is extended with agreeing lookups. The agreement preserves universe
+constraints, declaration membership, and retroknowledge. It does not require
+the target to be well formed. Transport between different blocks requires a
+criterion-specific lemma.
+
+Like existing declaration certificates, positivity evidence lives in `Type`.
+Checker correctness interfaces squash it.
 
 ## Instances
 
@@ -35,7 +39,7 @@ find an instance instead of silently using the default.
 
 `on_global_env_criterion_transfer` (in `EnvironmentTyping.v`) transports
 well-formedness along a pointwise inclusion of criteria: the criterion enters
-only through `on_ctype_positive`, and typing does not depend on it.
+only through `on_inductive_positive`, and typing does not depend on it.
 `wf_production_transfer` specializes it to any criterion satisfying
 `accepts_production_positivity`. The concrete kernel entry points
 (`check_template_kernel_environment`, `run_template_nested_kernel_environment`)
@@ -44,7 +48,7 @@ such criterion (`check_template_kernel_environment_criterion_sound`,
 `run_template_nested_kernel_environment_criterion_sound`), as they hold for
 every `GuardChecker` the executable guard meets. Completeness of a concrete
 check cannot lift this way, since an arbitrary criterion may accept
-constructors the check rejects; the generic completeness theorems below take
+blocks the check rejects; the generic completeness theorems below take
 the completeness link as a hypothesis instead.
 
 The two `PositivityStable` instances (`comparison_positivity_stable` in
@@ -70,10 +74,10 @@ the pipeline and tests.
 
 The nested kernel is also parameterized by its executable positivity check,
 as it is by its guard (`TemplateNestedPositivityLinks.v`). A
-`nested_positivity_check` decides a constructor list on template syntax;
+`nested_positivity_check` checks a completed mutual declaration on Template syntax;
 `nested_positivity_sound` links acceptance to the ambient criterion, and
 `nested_positivity_complete check condition` states that the check accepts
-every constructor list satisfying `condition`. The kernel soundness theorems
+every block satisfying `condition` on defined executions. The kernel soundness theorems
 (`nested_inductive_sound`, `nested_kernel_environment_sound`) are generic in
 the criterion and assume only the soundness link, so the nested kernel is
 sound for any criterion its positivity check certifies, directly rather than
@@ -92,8 +96,8 @@ criterion, because the condition names the production positivity derivations.
 
 The public nested kernel instantiates the generic kernel with
 `template_uniform_positivity_check` (`TemplateNestedUniformPositivity.v`):
-per inductive body it runs `template_nested_positivity_check` and then the
-recorded-prefix uniform-parameter check on the kernel's staged signature.
+it runs `template_nested_positivity_check` and then the recorded-prefix
+uniform-parameter check for the block.
 Its soundness link `template_uniform_positivity_sound` is stated at
 `uniform_comparison_positivity_criterion (convSpec0 typing)`, so
 `run_template_nested_kernel_environment_uniform_sound` follows directly from
@@ -103,9 +107,8 @@ receives, besides the typed constructor inputs, the canonical constructor shape
 Its completeness link `nested_uniform_positivity_complete` lifts any base
 completeness link, stated at the uniform criterion, to the condition
 `nested_uniform_condition`. That condition adds the block universes, the
-canonical constructor shape and `constructor_uniform`, which is exactly what
-`on_constructor` provides under the uniform criterion (`cstr_eq`,
-`on_ctype_positive`). The per-constructor uniform check is complete for it
+canonical constructor shape and `constructor_uniform`, which follow from constructor typing (`cstr_eq`) and the
+uniform block certificate (`on_inductive_positive`). The per-constructor uniform check is complete for it
 (`declaration_signature_constructor_complete`, from
 `declaration_uniform_complete` in `TemplateDeclarationUniformityKernel.v`):
 a `declaration_source` certificate cannot make the abstraction return `None`.

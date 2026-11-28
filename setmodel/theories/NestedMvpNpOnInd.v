@@ -33,8 +33,8 @@ Definition mvp_np_wfub {cf : checker_flags} (Σ : global_env_ext) (m : mutual_in
     criterion: [pcuic_positivity_criterion] by [mvp_np_positive], and any
     criterion that accepts everything. *)
 Class MvpNpPos {cf : checker_flags} {gc : GuardChecker} (pc : PositivityCriterion) :=
-  mvp_np_pos : forall Σ kn md i t, @positive_constructor pc Σ kn md i t ->
-    @positive_constructor pc Σ kn (mvp_np_md md) i t.
+  mvp_np_pos : forall Σ kn md, @positive_inductive pc Σ kn md ->
+    @positive_inductive pc Σ kn (mvp_np_md md).
 #[export] Instance mvp_np_pos_pcuic {cf : checker_flags} {gc : GuardChecker} : MvpNpPos pcuic_positivity_criterion :=
   mvp_np_positive.
 
@@ -125,7 +125,7 @@ Proof.
     (fun c => mvp_np_sorts (mvp_np_ctor gs c).(cstr_args)) np_wf_params np_indices_wf np_body_sort_wf).
   - intros b c hb hc. exact (np_chk b c hb hc).1.
   - intros b c hb hc. exact (np_chk b c hb hc).2.
-  - intros i b c cu hb hc oc. apply hnpos. exact (on_ctype_positive oc).
+  - exact (mvp_np_pos Σ kn md).
   - exact hprojs.
   - exact hsorts.
 Qed.

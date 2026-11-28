@@ -47,9 +47,9 @@ Let φ := md0.(ind_universes).
 Context (wft : wf (positivity_criterion := pcd) (mk_global_env univs ((kn, InductiveDecl md0) :: rest) retro))
   (hpre : mvp_born_pre_env rest kn md0 = Some md).
 
-Lemma mvp_triv_link Σ kn' md' i T :
-  positive_constructor (PositivityCriterion:=pcd) Σ kn' md' i T ->
-  positive_constructor (PositivityCriterion:=mvp_triv_pc) Σ kn' md' i T.
+Lemma mvp_triv_link Σ kn' md' :
+  positive_inductive (PositivityCriterion:=pcd) Σ kn' md' ->
+  positive_inductive (PositivityCriterion:=mvp_triv_pc) Σ kn' md'.
 Proof. intros _. exact tt. Qed.
 
 Let wfp : wf (positivity_criterion := pcd) Σr.
@@ -66,7 +66,7 @@ Let hud0 : on_udecl univs φ := on_udecl_udecl _ _ _ _ _ _ dat.
 Let oi0 : on_inductive (pc := mvp_triv_pc) (lift_typing typing) (Σr, φ) kn md0.
 Proof.
   exact (on_global_decl_criterion_transfer (pc:=pcd) (pc':=mvp_triv_pc) _ _ kn (InductiveDecl md0)
-    (fun md' i T => mvp_triv_link _ kn md' i T) (on_global_decl_d _ _ _ _ _ _ dat)).
+    (mvp_triv_link _ kn) (on_global_decl_d _ _ _ _ _ _ dat)).
 Qed.
 
 Lemma mvp_born_pre_univ : md.(ind_universes) = φ.

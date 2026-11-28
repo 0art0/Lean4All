@@ -258,8 +258,8 @@ Lemma mvp_strip_on_constructor i b b' c cu :
   ind_sort b' = ind_sort b -> ind_relevance b' = ind_relevance b ->
   relevance_of_sort (ind_sort b) = ind_relevance b ->
   forallb SupportedNestedSpec.is_assumption (cstr_args c) ->
-  on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
-  on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b' b.(ind_indices)
+  on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
+  on_constructor (lift_typing typing) Σ kn md' i b' b.(ind_indices)
     (mvp_strip_ctor kn md i b c) (assumption_sorts (map (mvp_strip_decl kn) (cstr_args c))).
 Proof.
   intros hs hr hrc hca oc.
@@ -301,12 +301,11 @@ Proof.
     split; [|exists s0; split; [|exact hb]]; cbn.
     + rw -(subst_ids t) -(subst_ids T). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub ht0).
     + rw -(subst_ids T) -(subst_ids (tSort s0)). exact (PCUICInstTyp.type_inst (Σ := Σa) (wfΣ := wfa) hw' hsub hT).
-  - exact tt.
   - exact I.
 Qed.
 
 Lemma mvp_ctor_wf i b c cu :
-  on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
+  on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
   wf_local Σa (ind_params md ,,, cstr_args c).
 Proof.
   intros oc. destruct (on_ctype oc) as [_ [s' [ht _]]]. cbn in ht. rw (cstr_eq oc) in ht.
@@ -331,8 +330,8 @@ Lemma mvp_strip_on_ctors i b b' :
   ind_sort b' = ind_sort b -> ind_relevance b' = ind_relevance b ->
   relevance_of_sort (ind_sort b) = ind_relevance b -> forall cs cus,
   forallb (fun c => forallb SupportedNestedSpec.is_assumption c.(cstr_args)) cs ->
-  All2 (on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md i b b.(ind_indices)) cs cus ->
-  All2 (on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b' b.(ind_indices))
+  All2 (on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices)) cs cus ->
+  All2 (on_constructor (lift_typing typing) Σ kn md' i b' b.(ind_indices))
     (map (mvp_strip_ctor kn md i b) cs) (map (fun c => assumption_sorts (map (mvp_strip_decl kn) (cstr_args c))) cs).
 Proof.
   intros hs hr hrc cs cus hca hall.
@@ -342,13 +341,13 @@ Proof.
 Qed.
 
 Lemma mvp_strip_on_body i b b' :
-  on_ind_body (pc := mvp_triv_pc) (lift_typing typing) Σ kn md i b -> mvp_strip_body kn md i b = Some b' ->
-  on_ind_body (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b'.
+  on_ind_body (lift_typing typing) Σ kn md i b -> mvp_strip_body kn md i b = Some b' ->
+  on_ind_body (lift_typing typing) Σ kn md' i b'.
 Proof.
   intros ob. unfold mvp_strip_body. destruct (ind_projs b) eqn:hp; [|discriminate].
   destruct (forallb _ (ind_ctors b)) eqn:hca; [|discriminate]. intros [= <-].
   pose proof (hall := onConstructors ob).
-  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _
+  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _
             (map (fun c => assumption_sorts (map (mvp_strip_decl kn) (cstr_args c))) (ind_ctors b)) _ _ _ _); cbn.
   - rw hpar. exact (ind_arity_eq ob).
   - rw hpar. exact (ind_type_sort_eq ob).
@@ -429,6 +428,7 @@ Proof.
   - rw e4 e2. exact (onNpars oi).
   - exact hv.
   - rw e3 e2. exact (onNparsRec oi).
+  - right. exact tt.
 Qed.
 
 (** ** The normalized then stripped block, in the environment it extends *)

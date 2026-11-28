@@ -280,7 +280,7 @@ Defined.
 (** ** Agreement with the certificate's [rc_notin] premise
 
     When the owner is undeclared in the certificate environment (as in
-    [on_ctype_positive]), the premise [nested_capture_free] of [cpa_nested]
+    [on_inductive_positive]), the premise [nested_capture_free] of [cpa_nested]
     excludes, from the opened occurrence's skeleton, exactly the locals that
     the block-free mask rejects; the computed captures above keep none of
     them. *)

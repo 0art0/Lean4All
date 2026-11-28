@@ -247,7 +247,7 @@ Local Abbreviation bokb := (mvp_kkbx_born_okb (orc := orc) sb wd ftf ft2f Lff).
 #[local] Instance mvp_kkbxd_pst : PositivityStable := PCUICWeakeningEnvTyp.comparison_positivity_stable.
 #[local] Instance mvp_kkbxd_true_pst : @PositivityStable mvp_true_pc.
 Proof. constructor; intros; exact tt. Qed.
-#[local] Instance mvp_kkbxd_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ _ _ => tt.
+#[local] Instance mvp_kkbxd_true_npos : MvpNpPos mvp_true_pc := fun _ _ _ _ => tt.
 
 (** Run 169: the alias of a born step.  The model [g'] of the step
     interprets the bodies of [kn] below [nb] as the τ-images of the
@@ -446,7 +446,7 @@ Proof.
       have wk' := wk. destruct wk' as [hu hd]. cbn in hd. depelim hd. destruct o as [_ ud hud onI].
       eexists.
       exact (nested_tau_cons_checked_gen_c (pc := pcuic_positivity_criterion) (pst := mvp_kkbxd_pst) (hup := hup) (hpxs := hpxs)
-        univs retro (mkb rest).1 kn md g hs2 wf0 (fun _ _ _ _ _ h => h) fkn IH hud onI clo htbl hck).
+        univs retro (mkb rest).1 kn md g hs2 wf0 (fun _ _ _ h => h) fkn IH hud onI clo htbl hck).
 Qed.
 
 (** *** The fold below the top *)

@@ -1288,14 +1288,60 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Class PositivityReduction :=
     positivity_red : global_env_ext -> context -> term -> term -> Type.
 
-  (** A certificate for a closed constructor type. The interface deliberately
-      does not expose the implementation's reduction, local contexts, or
-      container markers. As for other declaration certificates, its sort is
-      [Type]; executable checker boundaries squash the evidence. *)
+  (** One positivity certificate for the completed mutual declaration. *)
   Class PositivityCriterion := {
-    positive_constructor : global_env_ext -> kername -> mutual_inductive_body ->
-      nat -> term -> Type
+    positive_inductive : global_env_ext -> kername -> mutual_inductive_body -> Type
   }.
+
+  Definition check_inductive_body
+      (check : nat -> constructor_body -> bool) i (body : one_inductive_body) :=
+    forallb (check i) body.(ind_ctors).
+
+  Definition check_mutual_inductive_body
+      (check : nat -> constructor_body -> bool) (mdecl : mutual_inductive_body) :=
+    alli (check_inductive_body check) 0 mdecl.(ind_bodies).
+
+  Definition positive_inductive_body
+      (positive : nat -> constructor_body -> Type) i (body : one_inductive_body) :=
+    All (positive i) body.(ind_ctors).
+
+  Definition positive_mutual_inductive_body
+      (positive : nat -> constructor_body -> Type) (mdecl : mutual_inductive_body) :=
+    Alli (positive_inductive_body positive) 0 mdecl.(ind_bodies).
+
+  Definition positivity_criterion_of_bool
+      (check : global_env_ext -> kername -> mutual_inductive_body -> bool) :
+      PositivityCriterion :=
+    {| positive_inductive Σ kn mdecl := Box (check Σ kn mdecl = true) |}.
+
+  Lemma check_inductive_body_spec check i body :
+    reflectT (positive_inductive_body (fun i cd => check i cd = true) i body)
+      (check_inductive_body check i body).
+  Proof.
+    unfold positive_inductive_body, check_inductive_body.
+    destruct (forallb (check i) body.(ind_ctors)) eqn:checked.
+    - constructor. exact (forallb_All _ _ checked).
+    - constructor. intro positive.
+      pose proof (All_forallb _ _ positive) as accepted.
+      rewrite checked in accepted. discriminate.
+  Qed.
+
+  Lemma check_mutual_inductive_body_spec check mdecl :
+    reflectT
+      (positive_mutual_inductive_body (fun i cd => check i cd = true) mdecl)
+      (check_mutual_inductive_body check mdecl).
+  Proof. apply allbiP, check_inductive_body_spec. Qed.
+
+  Lemma positive_mutual_inductive_body_constructor positive mdecl i body j cd :
+    positive_mutual_inductive_body positive mdecl ->
+    nth_error mdecl.(ind_bodies) i = Some body ->
+    nth_error body.(ind_ctors) j = Some cd ->
+    positive i cd.
+  Proof.
+    intros accepted selected constructor_at.
+    pose proof (Alli_nth_error _ _ _ _ _ _ accepted selected) as body_positive.
+    exact (All_nth_error _ _ _ _ _ body_positive constructor_at).
+  Qed.
 
   (** The declaration lookup relation needed by positivity, including typed
       comparison. It does not assume well-formedness of the target. *)
@@ -2036,32 +2082,22 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (** Concrete criteria; the consuming calculus selects its production
         default without changing term typing or conversion. *)
     Definition nested_positivity_criterion : PositivityCriterion :=
-      {| positive_constructor Σ kn md i T :=
-           nested_positive_constructor Σ kn md i [] T |}.
+      {| positive_inductive Σ kn md :=
+           positive_mutual_inductive_body
+             (fun i cd => nested_positive_constructor Σ kn md i [] cd.(cstr_type)) md |}.
 
     Definition comparison_positivity_criterion : PositivityCriterion :=
-      {| positive_constructor Σ kn md i T :=
-           comparison_positive_constructor Σ kn md i [] T |}.
+      {| positive_inductive Σ kn md :=
+           positive_mutual_inductive_body
+             (fun i cd => comparison_positive_constructor Σ kn md i [] cd.(cstr_type)) md |}.
 
-
-  (** Structural stability only: these laws do not assert normalization or
-      consistency of an arbitrary criterion. Those require a semantic
-      justification of the selected instance. *)
+  (** Weakening transports the certificate for the same completed declaration. *)
   Class PositivityStable := {
-    positive_constructor_weaken : forall Σ Σ' φ kn md i T,
+    positive_inductive_weaken : forall Σ Σ' φ kn md,
       positivity_lookup_agree Σ Σ' ->
-      positive_constructor (Σ, φ) kn md i T ->
-      positive_constructor (Σ', φ) kn md i T;
-    positive_constructor_complete : forall Σ kn source target i T,
-      source.(ind_universes) = target.(ind_universes) ->
-      All2 (fun body body' => Box (ind_realargs body = ind_realargs body'))
-        source.(ind_bodies) target.(ind_bodies) ->
-      arities_decl source = arities_decl target ->
-      positive_constructor Σ kn source i T ->
-      positive_constructor Σ kn target i T
+      positive_inductive (Σ, φ) kn md ->
+      positive_inductive (Σ', φ) kn md
   }.
-
-
 
     Record on_constructor Σ kn mdecl i idecl ind_indices cdecl cunivs := {
       (* cdecl.1 fresh ?? *)
@@ -2092,9 +2128,6 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                       (mdecl.(ind_params) ,,, cdecl.(cstr_args))
                       cdecl.(cstr_indices)
                       (List.rev (lift_context #|cdecl.(cstr_args)| 0 ind_indices));
-
-      on_ctype_positive : (* The constructor type is positive *)
-        positive_constructor Σ kn mdecl i (cstr_type cdecl);
 
       on_lets_in_type : True
     }.
@@ -2311,6 +2344,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         onVariance : inductive_variance_ok mind mdecl = true;
         (** Recursive uniform parameters form a prefix of all parameters. *)
         onNparsRec : mdecl.(ind_npars_rec) <= mdecl.(ind_npars);
+        (** The temporary arities view is installed before checking constructors. *)
+        on_inductive_positive : (arities_decl mdecl = mdecl) +
+          positive_inductive Σ mind mdecl;
       }.
 
     (** *** Typing of constant declarations *)
@@ -2499,27 +2535,27 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
 
 
-  Arguments cstr_args_length {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments cstr_eq {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cargs {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_cindices {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
-  Arguments on_ctype_positive {_ P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_args_length {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments cstr_eq {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_ctype {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cargs {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
+  Arguments on_cindices {P Σ kn mdecl i idecl ind_indices cdecl cunivs}.
 
-  Arguments ind_arity_eq {_ P Σ mind mdecl i idecl}.
-  Arguments ind_type_sort_eq {_ P Σ mind mdecl i idecl}.
-  Arguments ind_cunivs {_ P Σ mind mdecl i idecl}.
-  Arguments onArity {_ P Σ mind mdecl i idecl}.
-  Arguments onConstructors {_ P Σ mind mdecl i idecl}.
-  Arguments onProjections {_ P Σ mind mdecl i idecl}.
-  Arguments ind_sorts {_ P Σ mind mdecl i idecl}.
-  Arguments ind_relevance_compat {_ P Σ mind mdecl i idecl}.
+  Arguments ind_arity_eq {P Σ mind mdecl i idecl}.
+  Arguments ind_type_sort_eq {P Σ mind mdecl i idecl}.
+  Arguments ind_cunivs {P Σ mind mdecl i idecl}.
+  Arguments onArity {P Σ mind mdecl i idecl}.
+  Arguments onConstructors {P Σ mind mdecl i idecl}.
+  Arguments onProjections {P Σ mind mdecl i idecl}.
+  Arguments ind_sorts {P Σ mind mdecl i idecl}.
+  Arguments ind_relevance_compat {P Σ mind mdecl i idecl}.
 
   Arguments onInductives {_ _ Σ mind mdecl}.
   Arguments onParams {_ _ Σ mind mdecl}.
   Arguments onNpars {_ _ Σ mind mdecl}.
   Arguments onNparsRec {_ _ Σ mind mdecl}.
   Arguments onVariance {_ _ Σ mind mdecl}.
+  Arguments on_inductive_positive {_ _ Σ mind mdecl}.
 
 
   Local Ltac destr_prod :=
@@ -2860,8 +2896,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (forall l s, @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ) l s ->
       @check_constructors_smaller (global_ext_constraints Σ') l s) ->
-    (forall md i T, positive_constructor Σ kn md i T ->
-      positive_constructor Σ' kn md i T) ->
+    (forall md, positive_inductive Σ kn md -> positive_inductive Σ' kn md) ->
     Retroknowledge.extends Σ.1.(retroknowledge) Σ'.1.(retroknowledge) ->
     (forall c decl, lookup_env Σ.1 c = Some decl -> lookup_env Σ'.1 c = Some decl) ->
     @on_global_decl _ P1 Σ kn d -> @on_global_decl _ P2 Σ' kn d.
@@ -2895,7 +2930,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact (conj (Xname _ _ (proj1 hn) _ hq)
           (conj (Xname _ _ (proj1 (proj2 hn)) _ hm) (Xeq _ (proj2 (proj2 hn)) _ he))).
       + exact (conj (Xname _ _ (proj1 hn) _ hq) (Xname _ _ (proj2 hn) _ hm)).
-    - revert Xv.  intros [onI onP onNP onV].
+    - revert Xv.  intros [onI onP onNP onV onNR positive].
+      assert (onPos : (arities_decl m = m) + positive_inductive Σ' kn m).
+      { destruct positive as [stage|positive]; [now left|right; now apply Xpos]. }
       constructor; auto.
       2: { eapply All_local_env_impl with (1 := onP). intros; apply XP => //. }
 
@@ -2970,7 +3007,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     @on_global_decl _ P Σ kn (InductiveDecl mdecl) ->
     @on_global_decl _ Q Σ kn (InductiveDecl (arities_decl mdecl)).
   Proof.
-    intros XP [onI onP onNP onV onNR]. constructor; cbn.
+    intros XP [onI onP onNP onV onNR _]. constructor; cbn.
     - apply Alli_map_gen. eapply Alli_impl; tea => n idecl X.
       refine {| ind_cunivs := [] |}.
       + exact X.(ind_arity_eq).
@@ -2986,6 +3023,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     - exact onNP.
     - exact (inductive_variance_ok_arities_decl _ _ onV).
     - exact onNR.
+    - left. apply arities_decl_idempotent.
   Qed.
 
   Lemma on_global_env_impl_config {pc : PositivityCriterion} P Q :
@@ -3025,33 +3063,19 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     forall Σ, on_global_env P Σ -> on_global_env Q Σ.
   Proof. intros; eapply on_global_env_impl_config; eauto; reflexivity. Qed.
 
-  (** The positivity criterion enters well-formedness only through the
-      positivity field of constructors, so a pointwise inclusion of criteria
-      transports declarations and whole environments. This is how a kernel
-      proved sound for one executable criterion serves any criterion that
-      accepts at least what it certifies. *)
+  (** Pointwise inclusion transports the completed-block certificate. *)
   Lemma on_global_decl_criterion_transfer {pc pc' : PositivityCriterion} P Σ kn d :
-    (forall md i T, positive_constructor (PositivityCriterion:=pc) Σ kn md i T ->
-      positive_constructor (PositivityCriterion:=pc') Σ kn md i T) ->
+    (forall md, @positive_inductive pc Σ kn md -> @positive_inductive pc' Σ kn md) ->
     on_global_decl (pc:=pc) P Σ kn d -> on_global_decl (pc:=pc') P Σ kn d.
   Proof.
     intros link valid. destruct d; [exact valid|].
-    destruct valid as [onI onP onNP]. constructor; auto.
-    eapply Alli_impl; tea. intros i body X.
-    refine {| ind_arity_eq := X.(ind_arity_eq);
-              ind_type_sort_eq := X.(ind_type_sort_eq);
-              ind_cunivs := X.(ind_cunivs) |}.
-    - exact (onArity X).
-    - apply All2_impl with (1 := X.(onConstructors)).
-      intros cd sorts [? ? ? ? ? ?]. unshelve econstructor; eauto.
-    - exact (onProjections X).
-    - exact (ind_sorts X).
-    - exact (ind_relevance_compat X).
+    destruct valid as [bodies params npars variance nrec positive].
+    constructor; try assumption.
+    destruct positive as [staged|positive]; [now left|right; now apply link].
   Qed.
 
   Lemma on_global_env_criterion_transfer {pc pc' : PositivityCriterion} P :
-    (forall Σ kn md i T, positive_constructor (PositivityCriterion:=pc) Σ kn md i T ->
-      positive_constructor (PositivityCriterion:=pc') Σ kn md i T) ->
+    (forall Σ kn md, @positive_inductive pc Σ kn md -> @positive_inductive pc' Σ kn md) ->
     forall Σ, on_global_env (pc:=pc) P Σ -> on_global_env (pc:=pc') P Σ.
   Proof.
     intros link Σ [cu IH]. split; auto.

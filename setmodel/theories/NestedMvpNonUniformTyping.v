@@ -68,6 +68,7 @@ Proof.
     move: onN. rw -hsplit context_assumptions_app ha /mvp_np_k. lia.
   - reflexivity.
   - cbn. rw (mvp_np_md_npars_w md hok) (mvp_np_md_npars_rec md). lia.
+  - left. apply arities_decl_idempotent.
 Qed.
 
 Lemma mvp_np_wf_arities_env {univs retro Σdecls kn md} :

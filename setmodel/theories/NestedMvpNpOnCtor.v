@@ -146,8 +146,7 @@ Proof.
   exact (@type_it_mkProd_or_LetIn cf gc pc pst gcc Σa wka.1 md'.(ind_params) [] _ _ hw h1').
 Qed.
 
-Context (hrel : isSortRel b.(ind_sort) b.(ind_relevance))
-  (hpos : positive_constructor Σ kn md' i (cstr_type c')).
+Context (hrel : isSortRel b.(ind_sort) b.(ind_relevance)).
 
 Theorem np_on_constructor :
   on_constructor (lift_typing typing) Σ kn md' i b' b'.(ind_indices) c' cu'.
@@ -161,7 +160,6 @@ Proof.
     constructor. split; [exact I|]. rw !relevance_it_sort_of_prod. exact hrel.
   - exact hcarg.
   - exact hcidx.
-  - exact hpos.
   - exact I.
 Qed.
 End Ctor.
@@ -177,8 +175,6 @@ Context (cuf : constructor_body -> list sort) (hwp : wf_local Σa md'.(ind_param
   (hcidx : forall c, In c b.(ind_ctors) ->
      ctx_inst (fun Γ t T => lift_typing typing Σa Γ (TermTyp t T)) (md'.(ind_params) ,,, (mvp_np_ctor gs c).(cstr_args))
        (mvp_np_ctor gs c).(cstr_indices) (List.rev (lift_context #|(mvp_np_ctor gs c).(cstr_args)| 0 b'.(ind_indices))))
-  (hpos : forall c cu, In c b.(ind_ctors) -> on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
-     positive_constructor Σ kn md' i (cstr_type c))
   (hprojs : b.(ind_projs) = [])
   (hsorts : check_ind_sorts Σ b.(ind_kelim) b'.(ind_ctors) (map cuf b.(ind_ctors)) md.(ind_finite) b.(ind_sort)).
 
@@ -190,7 +186,7 @@ Proof.
   intros hin h. induction h as [|c cu l cus oc _ IH]; cbn; constructor.
   - have hc : In c b.(ind_ctors) := hin c (or_introl eq_refl).
     exact (np_on_constructor i b hb c cu oc (cuf c) hwp (hcarg c hc) (hcidx c hc) hpi hs
-      X.(ind_relevance_compat) (hpos c cu hc oc)).
+      X.(ind_relevance_compat)).
   - apply IH. intros c' h'. exact (hin c' (or_intror h')).
 Qed.
 
@@ -219,16 +215,14 @@ Context (onI : on_inductive (lift_typing typing) Σ kn md) (hvar : md.(ind_varia
      ctx_inst (fun Γ t T => lift_typing typing Σa Γ (TermTyp t T)) (md'.(ind_params) ,,, (mvp_np_ctor gs c).(cstr_args))
        (mvp_np_ctor gs c).(cstr_indices)
        (List.rev (lift_context #|(mvp_np_ctor gs c).(cstr_args)| 0 (mvp_np_body gs b).(ind_indices))))
-  (hpos : forall i b c cu, nth_error md.(ind_bodies) i = Some b -> In c b.(ind_ctors) ->
-     on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
-     positive_constructor Σ kn md' i (cstr_type c))
+  (hpos : positive_inductive Σ kn md -> positive_inductive Σ kn md')
   (hprojs : forall b, In b md.(ind_bodies) -> b.(ind_projs) = [])
   (hsorts : forall i b, nth_error md.(ind_bodies) i = Some b -> on_ind_body (lift_typing typing) Σ kn md i b ->
      check_ind_sorts Σ b.(ind_kelim) (mvp_np_body gs b).(ind_ctors) (map cuf b.(ind_ctors)) md.(ind_finite) b.(ind_sort)).
 
 Theorem np_on_inductive : on_inductive (lift_typing typing) Σ kn md'.
 Proof.
-  destruct onI as [onB onP onN onV onNR].
+  destruct onI as [onB onP onN onV onNR positive].
   have hsplit := mvp_np_params_split md.
   constructor.
   - rw /md' (mvp_np_md_bodies_w md hok). apply forall_nth_error_Alli. intros i x hx.
@@ -237,7 +231,7 @@ Proof.
     injection hx as <-.
     have hin : In b md.(ind_bodies) := nth_error_In _ _ e.
     exact (np_on_ind_body i b e (Alli_nth_error _ _ _ _ _ _ onB e) cuf hwp (hpi i b e) (hs i b e)
-      (fun c => hcarg b c hin) (fun c => hcidx b c hin) (fun c cu => hpos i b c cu e) (hprojs b hin) (hsorts i b e (Alli_nth_error _ _ _ _ _ _ onB e))).
+      (fun c => hcarg b c hin) (fun c => hcidx b c hin) (hprojs b hin) (hsorts i b e (Alli_nth_error _ _ _ _ _ _ onB e))).
   - rw /md' (mvp_np_md_params_w md hok). move: onP. rw /on_context -hsplit.
     intros h. exact (All_local_env_app_inv h).1.
   - rw /md' (mvp_np_md_params_w md hok) (mvp_np_md_npars_w md hok).
@@ -247,6 +241,14 @@ Proof.
     rw /pcuic_inductive_variance_ok /variance_universes_ok /irrelevant_variance_ok /md' mvp_np_md_variance hvar.
     reflexivity.
   - rw /md' (mvp_np_md_npars_w md hok) (mvp_np_md_npars_rec md). lia.
+  - destruct positive as [stage|positive]; [left|right; exact (hpos positive)].
+    assert (commute : arities_decl (mvp_np_md md) = mvp_np_md (arities_decl md)).
+    { unfold mvp_np_md.
+      change (mvp_np_okb (arities_decl md)) with (mvp_np_okb md).
+      destruct (mvp_np_okb md); [|reflexivity].
+      unfold arities_decl, mvp_np_md_raw. cbn. f_equal.
+      rewrite !map_map. apply map_ext. intro b. reflexivity. }
+    exact (eq_trans commute (f_equal mvp_np_md stage)).
 Qed.
 End Block.
 End OnCtor.

@@ -30,13 +30,40 @@ Set Default Goal Selector "!".
     [Common.EnvironmentTyping.GlobalMaps], below the syntax-specific typing
     relation, and re-exported by [PCUICTyping]. *)
 
-(** This is the positivity obligation in actual PCUIC constructor typing,
-    rather than an independent, unused specification. *)
-Lemma on_constructor_nested_positivity {cf : checker_flags} {gc : GuardChecker}
-    (Σ : global_env_ext) kn md i body indices cd sorts
-    (formed : on_constructor (lift_typing typing) Σ kn md i body indices cd sorts) :
+(** Retrieve the constructor certificates required by the comparison criterion. *)
+Lemma comparison_positivity_constructors {cf : checker_flags} {gc : GuardChecker}
+    Σ kn md
+    (formed : on_inductive (pc := comparison_positivity_criterion (convSpec0 typing))
+      (lift_typing typing) Σ kn md) :
+    positive_mutual_inductive_body
+      (fun i cd => comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type)) md.
+Proof.
+  destruct (on_inductive_positive formed) as [staged|positive]; [|exact positive].
+  unfold positive_mutual_inductive_body.
+  set (P := positive_inductive_body
+    (fun i cd => comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))).
+  change (Alli P 0 md.(ind_bodies)).
+  rewrite <- (f_equal ind_bodies staged).
+  cbn [arities_decl ind_bodies].
+  generalize 0.
+  induction md.(ind_bodies) as [|body bodies ih]; intros i; cbn; constructor.
+  - constructor.
+  - apply ih.
+Qed.
+
+Lemma comparison_positivity_constructor {cf : checker_flags} {gc : GuardChecker}
+    Σ kn md i body j cd
+    (formed : on_inductive (pc := comparison_positivity_criterion (convSpec0 typing))
+      (lift_typing typing) Σ kn md) :
+    nth_error md.(ind_bodies) i = Some body ->
+    nth_error body.(ind_ctors) j = Some cd ->
     comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type).
-Proof. exact (on_ctype_positive formed). Qed.
+Proof.
+  intros selected constructor_at.
+  exact (positive_mutual_inductive_body_constructor
+    (fun i cd => comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type))
+    md i body j cd (comparison_positivity_constructors Σ kn md formed) selected constructor_at).
+Qed.
 
 (** Finishing constructor metadata preserves positivity when the current block's
     universes and recursive arities stay fixed. Declared nesting containers are

@@ -89,6 +89,7 @@ Proof.
  - apply nested_declaration_block_parameters.
  - reflexivity.
  - reflexivity.
+ - left. apply arities_decl_idempotent.
 Qed.
 
 (** The arities of a checked block are an inductive. *)

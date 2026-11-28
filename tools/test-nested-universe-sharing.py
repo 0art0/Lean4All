@@ -82,15 +82,14 @@ old_nested = old_file('TemplateNestedInductiveCheck')
 # The baseline predates the merged module layout; map its imports to it.
 old_nested = re.sub(r'\bTemplateNestedPositivityTypedExhaustive\b', 'TemplateNestedPositivityTypedChecker',
                     re.sub(r'\bTemplateNestedPositivity\b', 'TemplateNestedPositivityChecker', old_nested))
-# The baseline's prefix redefines the old positivity-check type; the frozen
-# entry point runs the current body worker, so it takes the current type.
-nested = old_nested[old_nested.index('Definition nested_inductive (sprop'):].replace(
-    '(positivity : nested_positivity_check)', '(positivity : TemplateNestedPositivityLinks.nested_positivity_check)', 1)
+# Keep the historical per-body traversal and use the same constructor
+# positivity worker as the completed-block checker.
+nested = old_nested[old_nested.index('Definition nested_finish_constructor_checks'):]
 source = '''From Stdlib Require Import Extraction ExtrOCamlInt63 ExtrOCamlFloats ExtrOCamlPString.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec UnivConstraintType.
 From MetaRocq.Template Require Import Ast AstUtils.
-From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedKernel TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck TemplateDirectInductive TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateStaged TemplateConversion.
+From MetaRocq.SafeChecker Require Import TemplateNestedPositivityLinks TemplateNestedPositivityTypedChecker TemplateNestedKernel TemplateNestedKernelTests TemplateDirectInductiveTests TemplateDirectDeclarationTests TemplateDirectEnvCheck TemplateDirectInductive TemplateDirectArityCheck TemplateDirectDeclarationCheck TemplateStaged TemplateConversion.
 From MetaRocq.PCUIC Require Import PCUICEnvUniverses.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification.
 From Partial Require Import Util Partial.
@@ -101,7 +100,7 @@ End Baseline.
 Definition baseline_run sprop raw :=
  let guard := @template_recursive_guard inductive_test_template_guard in
  Baseline.direct_global_environment sprop (direct_completed_guard guard)
-   (Baseline.nested_inductive sprop guard TemplateNestedPositivityLinks.template_nested_positivity_check) raw.
+   (Baseline.nested_inductive sprop guard nested_typed_exhaustive_check_constructors) raw.
 Definition shared_run := @run_template_nested_kernel_environment inductive_test_template_guard.
 Definition sharing_constant name udecl :=
  (declaration_test_kn name, Ast.Env.ConstantDecl

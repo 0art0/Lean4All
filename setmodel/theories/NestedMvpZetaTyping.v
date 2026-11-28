@@ -232,7 +232,7 @@ Lemma mvp_zeta_on_constructor i b b' c cu :
   ind_sort b' = ind_sort b -> ind_relevance b' = ind_relevance b ->
   relevance_of_sort (ind_sort b) = ind_relevance b ->
   on_constructor (lift_typing typing) Σ kn md i b b.(ind_indices) c cu ->
-  on_constructor (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b' b.(ind_indices)
+  on_constructor (lift_typing typing) Σ kn md' i b' b.(ind_indices)
     (mvp_zeta_ctor kn md i b c) cu.
 Proof.
   intros hs hr hrc oc.
@@ -269,16 +269,15 @@ Proof.
     have hc := mvp_zeta_ctx_inst (gcc := gcc) (pst := mvp_zeta_pst) Σa wfa (ind_params md) (cstr_args c) [] _ _ hw (on_cindices oc).
     have e := mvp_zeta_tel_lift (cstr_args c) [] (ind_indices b). cbn [length Nat.add] in e.
     rw e in hc. exact hc.
-  - exact tt.
   - exact I.
 Qed.
 
 Lemma mvp_zeta_on_body i b b' :
   on_ind_body (lift_typing typing) Σ kn md i b -> mvp_zeta_body kn md i b = Some b' ->
-  on_ind_body (pc := mvp_triv_pc) (lift_typing typing) Σ kn md' i b'.
+  on_ind_body (lift_typing typing) Σ kn md' i b'.
 Proof.
   intros ob hb. destruct (mvp_zeta_body_inv _ _ _ _ _ hb) as [hsp [hp ->]].
-  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
+  refine (@Build_on_ind_body _ _ _ _ _ _ _ _ _ (ind_cunivs ob) _ _ _ _); cbn.
   - rw hpar. exact (ind_arity_eq ob).
   - rw hpar. exact (ind_type_sort_eq ob).
   - exact (onArity ob).
@@ -310,4 +309,5 @@ Proof.
   - rw e4 e2. exact (onNpars oi).
   - exact hv.
   - rw e3 e2. exact (onNparsRec oi).
+  - right. exact tt.
 Qed.
