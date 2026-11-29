@@ -47,8 +47,20 @@ Context (declarations : Ast.Env.global_declarations)
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool).
 
 Definition same_closed_type delta left right :=
-  TemplateLNAlpha.equal (L.close (C.assignment delta) left)
+  if TemplateLNAlpha.equal_local left right then true
+  else TemplateLNAlpha.equal (L.close (C.assignment delta) left)
     (L.close (C.assignment delta) right).
+
+Lemma same_closed_type_spec delta left right :
+  same_closed_type delta left right =
+    TemplateLNAlpha.equal (L.close (C.assignment delta) left)
+      (L.close (C.assignment delta) right).
+Proof.
+  unfold same_closed_type.
+  destruct (TemplateLNAlpha.equal_local left right) eqn:equal; [|reflexivity].
+  apply TemplateLNAlpha.equal_local_sound in equal as ->.
+  symmetry. apply TemplateLNAlpha.equal_refl.
+Qed.
 
 Definition unfold_type_constant kn :=
   match template_lookup declarations kn with
@@ -338,7 +350,7 @@ Lemma closed_types_chain delta Gamma left right U T sU sT :
   ∥ Chain Sigma Gamma U T ∥.
 Proof.
   intros sorted_U sorted_T erased_U erased_T equal.
-  unfold same_closed_type in equal.
+  rewrite same_closed_type_spec in equal.
   apply TemplateLNAlpha.equal_shortcut in equal.
   rewrite <- erased_U, <- erased_T in equal.
   apply (TemplateConversionSplitTypes.TemplateConversionTwoContextsShortcuts.erased_join_type_chain

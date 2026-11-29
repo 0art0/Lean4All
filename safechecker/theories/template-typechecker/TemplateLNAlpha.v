@@ -2,18 +2,65 @@
 (** Binder names are presentation data. Compare the supported syntax up to
     binder names, preserving relevance and every other field. The executable
     comparison performs no reduction. *)
-From Stdlib Require Import List Bool.
+From Stdlib Require Import List Bool BinPos.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import BasicAst Reflect.
+From MetaRocq.Common Require Import BasicAst Kernames Universes Reflect.
+From MetaRocq.Common Require NatLit.
 From MetaRocq.Template Require Ast.
 From MetaRocq.TemplatePCUIC Require Import TemplateSyntaxEquality.
-From MetaRocq.SafeChecker Require Import TemplateConversionPartial
+From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateConversionPartial
   TemplateConversionSplitNeutrals.
 
 Module TemplateLNAlpha.
 Import TemplateConversionPartialSoundness.
 Local Open Scope bool_scope.
 Local Notation "a &&& b" := (if a then b else false) (at level 40, left associativity).
+
+Module L := TemplateLN.
+
+(** Exact comparison in a shared immutable context can avoid closing both
+    types. Binder-name differences and canonicalization are left to [equal]. *)
+Fixpoint equal_local (x y : L.term) : bool :=
+  match x, y with
+  | L.bvar i, L.bvar j => ReflectEq.eqb i j
+  | L.fvar i, L.fvar j => Pos.eqb i j
+  | L.sort s, L.sort r => ReflectEq.eqb s r
+  | L.constant c u, L.constant d v => ReflectEq.eqb c d &&& ReflectEq.eqb u v
+  | L.inductive_head i u, L.inductive_head j v => ReflectEq.eqb i j &&& ReflectEq.eqb u v
+  | L.constructor i k u, L.constructor j l v => ReflectEq.eqb i j &&& ReflectEq.eqb k l &&& ReflectEq.eqb u v
+  | L.numeral i n, L.numeral j m => ReflectEq.eqb i j &&& ReflectEq.eqb n m
+  | L.prod na A B, L.prod nb D E
+  | L.lam na A B, L.lam nb D E => ReflectEq.eqb na nb &&& equal_local A D &&& equal_local B E
+  | L.letin na v A b, L.letin nb w D e =>
+      ReflectEq.eqb na nb &&& equal_local v w &&& equal_local A D &&& equal_local b e
+  | L.app f xs, L.app g ys => equal_local f g &&& lazy_forallb2 equal_local xs ys
+  | L.proj p t, L.proj q u => ReflectEq.eqb p q &&& equal_local t u
+  | _, _ => false
+  end.
+
+Lemma equal_local_sound x y : equal_local x y = true -> x = y.
+Proof.
+  revert x y. fix IH 1. intros x y equal.
+  destruct x, y; cbn [equal_local] in equal; try discriminate.
+  all: try solve [apply Pos.eqb_eq in equal; now subst].
+  all: repeat match goal with
+    | H : (if ?b then _ else false) = true |- _ =>
+        destruct b eqn:?; [|discriminate]
+    end.
+  all: repeat match goal with
+    | H : ReflectEq.eqb ?x ?y = true |- _ =>
+        let equal := fresh in assert (equal : x = y) by (destruct (eqb_spec x y); congruence);
+        clear H; subst y
+    | H : equal_local ?x ?y = true |- _ =>
+        let equal := fresh in pose proof (IH x y H) as equal; clear H; subst y
+    end.
+  all: try reflexivity.
+  f_equal. rewrite lazy_forallb2_forallb2 in equal.
+  revert l0 equal. induction l; intros [|arg rest] equal; cbn in *;
+    try discriminate; [reflexivity|].
+  apply andb_true_iff in equal as [head tail].
+  now rewrite (IH _ _ head), (IHl _ tail).
+Qed.
 
 Fixpoint equal (x y : Ast.term) : bool :=
   template_physical_shortcut x y (fun _ =>

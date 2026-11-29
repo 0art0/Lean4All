@@ -382,3 +382,22 @@ entry. Int32 took 54.86 s and 50.95 s respectively. Each timing is from one
 run. The comparison used the pilot's fuel override. The default remains 8.
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/nested-block-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/nested-block-assumptions.txt).
+
+### Exact comparison in the local context
+
+Binder inference now compares locally nameless terms directly when both
+types share an immutable context. The exact comparison checks free names,
+bound indices, binder annotations, and the other syntax fields. On a
+miss, it uses the existing comparison after closing. The equivalence lemma
+proves that the two-stage Boolean returns the same result as the original
+comparison for every pair of terms.
+
+In three alternating samples over 2,464 Int32 declarations, median time in
+the pure LN probe fell from 0.828 s to 0.791 s at fuel 8 and from 3.859 s to
+3.575 s at fuel 64. These timings exclude import, declaration setup, and
+reference fallback. The probes accepted 620 and 814 declarations at the
+respective budgets in both builds. The complete pilot matched all 141
+constant comparisons, with 74 direct LN accepts at fuel 64, and returned
+equal checked output on the nine accepted original environments.
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/local-comparison-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/local-comparison-assumptions.txt).
