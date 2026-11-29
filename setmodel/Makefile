@@ -10,7 +10,7 @@ Makefile.rocq: _RocqProject
 coq: Makefile.rocq
 	$(MAKE) -f Makefile.rocq
 
-.PHONY: install html clean mrproper all long-test long-test-par long-test-cs
+.PHONY: install html clean mrproper all long-test long-test-par long-test-cs check-cs-extracted
 
 # Long tests (NOT part of the default build; see the header of
 # tests-long/TypingAcceptance.v for what is checked and the run 123 block of
@@ -38,7 +38,7 @@ $(LONGT)/TypingAcceptanceP3.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
 
 # Run 151: the wrapper gate accepts the environment ending in convSpec0
 # ([tests-long/ConvSpec.v]); six kernel-checked parts, run them in parallel
-# (make -j7 long-test-cs; the longest part, ConvSpecC2, takes about 3 h).
+# (make -j7 long-test-cs; run 154: about 35 min, the longest parts are ConvSpecC1 and C2).
 CSDEFS = $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo $(LONGT)/ConvSpecDefs.vo
 CSPARTS = $(LONGT)/ConvSpecA.vo $(LONGT)/ConvSpecB.vo $(LONGT)/ConvSpecT.vo \
   $(LONGT)/ConvSpecC1.vo $(LONGT)/ConvSpecC2.vo $(LONGT)/ConvSpecC3.vo
@@ -46,6 +46,12 @@ long-test-cs: $(LONGT)/ConvSpec.vo
 $(LONGT)/ConvSpecDefs.vo: $(LONGDEFS) $(LONGT)/TypingAcceptanceDefs3.vo
 $(CSPARTS): $(CSDEFS)
 $(LONGT)/ConvSpec.vo: $(CSDEFS) $(CSPARTS)
+
+# Run 154: opt-in extracted check of the same statement (not kernel-checked; see
+# tests-extracted/README.md).  Build products go to CSX_BUILD only.
+CSX_BUILD ?= $${TMPDIR:-/tmp}/check-cs-extracted
+check-cs-extracted: $(CSDEFS)
+	bash tests-extracted/run.sh $(CSX_BUILD)
 
 install: Makefile.rocq
 	$(MAKE) -f Makefile.rocq install

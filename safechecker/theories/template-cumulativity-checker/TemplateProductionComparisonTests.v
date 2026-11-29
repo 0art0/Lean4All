@@ -7,7 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionTwoContexts TemplateConversionCumul TemplateDirectConversionModel
  TemplateUniformityPrimitives.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
- UntypedLazyDeltaTests UntypedRecursiveTests.
+ UntypedLazyDeltaTests UntypedRecursiveTests UntypedOpaqueTests.
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 
@@ -19,9 +19,10 @@ Lemma production_product_converts :
  infer_template_backend_conversion recursive_declarations template_exact_universes []
  production_left production_right ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion. apply untyped_recursive_graph_value.
- cbv [production_left production_right production_product recursive_declarations recursive_alias].
- recursive_graph.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ cbv [production_left production_right production_product].
+ test_production_conversion.
 Qed.
 
 Example production_cumulative_probes_before_heads :

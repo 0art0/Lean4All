@@ -196,4 +196,134 @@ Proof.
 Qed.
 
 End BornEnv.
+(** * Run 154: the certificate with its shared data computed once
+
+    [born_arm_certb] recomputed the step tables: the closures [rdf] (of the
+    arm) and [no] (of [born_cert_xbt]) evaluated [ftf]/[ft2f] at every
+    call (16 and 17 calls on convSpec0), and the born data
+    [mvp_kkbx_bshare] and the pass [mvp_born_pre_env_upa] were rebuilt by
+    [born_wfbt], [born_cert_xbt] and [born_kargsb(_ar)].  The [_s]
+    versions below take the tables, the born data and the pass as
+    arguments; each is the old check at the old arguments
+    ([born_*_s_eq]), so every theorem about [born_arm_certb] applies to
+    [born_arm_certb_s] unchanged.  New content only. *)
+Section BornShare.
+Context {orc : mvp_orc} {hxf : mvp_hxf} {cf : checker_flags}.
+Context (sb : bool)
+  (ftf : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab)
+  (ft2f : global_declarations -> kername -> kername -> mutual_inductive_body -> mvp_ftab2)
+  (Lff : global_declarations -> kername -> mutual_inductive_body -> mutual_inductive_body -> mvp_btab -> LevelSet.t)
+  (tu : global_declarations -> kername -> mutual_inductive_body -> mvp_btab).
+Context (univs : ContextSet.t) (retro : Retroknowledge.t).
+
+Definition born_kargsb_s (rest : global_declarations) (tg : kername) (md mt : mutual_inductive_body)
+  (L : LevelSet.t) (T : mvp_btab) : bool :=
+  forallb (fun k => match mvp_container rest k with
+    | Some cmd => forallb is_assumption cmd.(ind_params) &&
+        (if mvp_args_capb_mt None rest tg md mt (mvp_bcaps T k) k cmd then true
+         else mvp_args_capb_mt (Some L) rest tg md mt (mvp_bcaps T k) k cmd)
+    | None => true end) (mvp_bkeys T).
+
+Definition born_kargsb_ar_s (rest : global_declarations) (kn tg : kername) (md mt : mutual_inductive_body)
+  (L : LevelSet.t) (T : mvp_btab) : bool :=
+  born_kargsb_s rest tg md mt L T || forallb (fun k => match mvp_container rest k with
+    | Some cmd => born_kargs_arb (Some L) rest kn tg md mt (mvp_bcaps T k) k cmd
+    | None => true end) (mvp_bkeys T).
+
+Definition born_cert_xbt_s (FT : mvp_ftab) (B : mvp_bshared) (T : mvp_btab) (csel asel : bool)
+  (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key)
+  (rk : nat -> nat) : bool :=
+  let md := mvp_np_md X in
+  let tg := mvp_target_name rest kn in
+  let mt := B.(bsh_mt) in
+  let xo := fun _ : mvp_key => born_xos csel ue rest in
+  let no := fun _ : mvp_key => mvp_nokdb (ft := FT) rest tg md in
+  let noocc := fun d : context_decl => no_ind_occ kn d.(decl_type) && no_ind_occ tg d.(decl_type) in
+  (match mvp_kkbx_pre rest kn md' with Some md2 => md2 == md | None => false end) &&
+  mvp_np_okbw X && closedu_mindb X && no_projsb X && mvp_monomorphicb X &&
+  (match X.(ind_variance) with None => true | Some _ => false end) &&
+  tau_nopib tg mt xpredT && mvp_fields_okb_g (mvp_iocc_ix rest kn) kn tg md &&
+  forallb noocc (mvp_np_gs X) &&
+  forallb (fun bj => negb (Sort.is_propositional bj.(ind_sort)) &&
+    forallb (fun c => forallb is_assumption c.(cstr_args)) bj.(ind_ctors) &&
+    forallb (fun d => negb (isSome d.(decl_body)) && noocc d) bj.(ind_indices)) X.(ind_bodies) &&
+  mvp_innerd1_ix rest kn tg md (mvp_inner_keys_ix rest kn tg md) &&
+  mvp_closedb (declared_name (mk_global_env univs ((kn, InductiveDecl X) :: rest) retro)) X &&
+  mvp_nocase_block kn md' && negb (is_nil md'.(ind_bodies)) && mvp_monomorphicb md' &&
+  (match md'.(ind_variance) with None => true | Some _ => false end) && closedu_mindb md1 &&
+  (born_kfactsb univs rest kn T && mvp_born_oldkeyb_ix rest kn tg md T) &&
+  BornDen.born_keys_okb tg mt rest md T xo no rdf (BornDen.born_rdalt tg T xo no rdf) dk (fun k => rk (proj1_sig k)) &&
+  (if asel then tclosed (fun c => negb (c == tg)) 0 (ptel mt) && born_kargsb_ar_s rest kn tg md mt L T
+   else born_kargsb_s rest tg md mt L T).
+
+Lemma born_cert_xbt_s_eq csel asel rest kn md' X md1 ue L rdf dk rk :
+  born_cert_xbt (orc := orc) (cf := cf) sb ftf ft2f univs retro (Some tu) csel asel rest kn md' X md1 ue L rdf dk rk =
+  born_cert_xbt_s (ftf rest kn (mvp_target_name rest kn) (mvp_np_md X))
+    (mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn (mvp_np_md X)) (tu rest kn (mvp_np_md X))
+    csel asel rest kn md' X md1 ue L rdf dk rk.
+Proof. reflexivity. Qed.
+
+Definition born_wfbt_s (FT : mvp_ftab) (B : mvp_bshared) (T : mvp_btab) (Lm : LevelSet.t) (csel asel : bool)
+  (rest : global_declarations) (kn : kername) (md' X md1 : mutual_inductive_body)
+  (ue : option LevelSet.t) (L : LevelSet.t) (rdf : mvp_key -> nat -> term -> term) (dk : mvp_key)
+  (rk : nat -> nat) : bool :=
+  let md := mvp_np_md X in
+  if born_cert_xbt_s FT B T csel asel rest kn md' X md1 ue L rdf dk rk then
+  if born_shapeb B.(bsh_mt) then if born_hw0b kn md then
+  if born_closedb (declared_name (mk_global_env univs ((kn, InductiveDecl md') :: rest) retro)) md' then
+  if born_closedb (declared_name (mk_global_env univs ((kn, InductiveDecl md1) :: rest) retro)) md1 then
+  if born_ueb ue (global_levels univs) then if LevelSet.subset L (global_levels univs) then
+    LevelSet.subset Lm (global_ext_levels (mk_global_env univs rest retro, md.(ind_universes)))
+  else false else false else false else false else false else false else false.
+
+Lemma born_wfbt_s_eq csel asel rest kn md' ue L rdf dk rk :
+  born_wfbt (orc := orc) (cf := cf) sb ftf ft2f Lff univs retro (Some tu) csel asel rest kn md' ue L rdf dk rk =
+  match mvp_born_pre_env_upa rest kn md', mvp_zeta_block kn md' with
+  | Some X, Some md1 =>
+    let md := mvp_np_md X in
+    let B := mvp_kkbx_bshare (orc := orc) sb ftf ft2f rest kn md in
+    born_wfbt_s (ftf rest kn (mvp_target_name rest kn) md) B (tu rest kn md) (Lff rest kn md' md B.(bsh_T))
+      csel asel rest kn md' X md1 ue L rdf dk rk
+  | _, _ => false
+  end.
+Proof. reflexivity. Qed.
+
+(** The arm: the pass, the tables [FT]/[FT2], the born data and the
+    born table are computed once. *)
+Definition born_arm_certb_s (d' : global_declarations) (kn : kername) (md' : mutual_inductive_body) : bool :=
+  match mvp_born_pre_env_upa d' kn md' with
+  | Some X =>
+    match mvp_zeta_block kn md' with
+    | Some md1 =>
+      let md2 := mvp_np_md X in
+      let tg := mvp_target_name d' kn in
+      let FT := ftf d' kn tg md2 in
+      let FT2 := ft2f d' kn tg md2 in
+      let B := mvp_bshare_bixk_n3_ix (orc := orc) (ft := FT) (ft2 := FT2) sb d' kn tg md2 in
+      let T := tu d' kn md2 in
+      let Lv := Lff d' kn md' md2 B.(bsh_T) in
+      let R := mvp_brank d' tg #|md2.(ind_bodies)| B.(bsh_mt) T in
+      let rdf := fun k q tc => mvp_born_red_b2 (orc := orc) (ft := FT) (ft2 := FT2) d' tg sb k q tc in
+      match mvp_bkeys T with
+      | [] => false
+      | dk :: _ =>
+        born_wfbt_s FT B T Lv true true d' kn md' X md1 (Some Lv) Lv rdf dk
+          (fun n => mvp_brk R (nth n (mvp_bkeys T) dk))
+      end
+    | None => false
+    end
+  | None => false
+  end.
+
+Lemma born_arm_certb_s_eq d' kn md' :
+  born_arm_certb (orc := orc) (cf := cf) sb ftf ft2f Lff tu univs retro d' kn md' = born_arm_certb_s d' kn md'.
+Proof.
+  rewrite /born_arm_certb /born_arm_certb_s.
+  destruct (mvp_born_pre_env_upa d' kn md') as [X|] eqn:hX; [|reflexivity].
+  cbv zeta. destruct (mvp_bkeys _) as [|dk ks]; [by destruct (mvp_zeta_block kn md')|].
+  rewrite born_wfbt_s_eq hX. destruct (mvp_zeta_block kn md'); reflexivity.
+Qed.
+End BornShare.
+
 End ModelNestedBornEnv.

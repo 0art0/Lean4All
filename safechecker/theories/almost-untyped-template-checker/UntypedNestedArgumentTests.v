@@ -11,7 +11,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionLa
  TemplateConversionDeltaFocusStrictNext TemplateConversionDeltaFree
  TemplateConversionPartial TemplateConversionLazyDelta.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
- UntypedRecursiveTests UntypedNestedArgumentFixtures.
+ UntypedRecursiveTests UntypedNestedArgumentFixtures UntypedOpaqueTests.
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -198,7 +198,17 @@ Lemma structural_nesting_probe reference depth Γ
  TemplateLazyHead.arguments_only N.routing_environment template_exact_universes reference Γ
   (structural_nesting (S depth) N.value) (structural_nesting (S depth) N.alias) ↦ Some true.
 Proof.
- cbn [structural_nesting]. paired_loop_probe ltac:(exact child).
+ cbn [structural_nesting].
+ unfold TemplateLazyHead.arguments_only.
+ lazymatch goal with
+ | |- (if ?test then _ else _) ↦ _ =>
+   replace test with false by
+     (symmetry; vm_compute; repeat match goal with
+      | |- (if ?decision then _ else _) = _ => destruct decision
+      end; reflexivity)
+ end.
+ cbn beta iota zeta.
+ paired_loop_probe ltac:(exact child).
 Qed.
 
 Ltac nested_structural_public inner_depth :=
@@ -292,7 +302,11 @@ Proof. nested_public. Qed.
 Example completed_template_entry_uses_structural_argument_policy :
  infer_template_backend_conversion N.routing_environment template_exact_universes []
   (structural_nesting 4 N.value) (structural_nesting 4 N.alias) ↦ Some true.
-Proof. unfold infer_template_backend_conversion. nested_structural_public 3. Qed.
+Proof.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ test_production_conversion.
+Qed.
 
 Definition nested_pending_signature : template_mutual_signature :=
  {| signature_finite := Finite; signature_npars := 0; signature_npars_rec := 0;
@@ -311,5 +325,9 @@ Local Instance nested_pending_backend :
 Example pending_template_entry_uses_structural_argument_policy :
  infer_template_backend_conversion nested_pending_environment template_exact_universes []
   (structural_nesting 2 N.value) (structural_nesting 2 N.alias) ↦ Some true.
-Proof. unfold infer_template_backend_conversion. nested_public. Qed.
+Proof.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver nested_pending_backend staged_split_backend template_reference_backend].
+ test_production_conversion.
+Qed.
 End Pending.

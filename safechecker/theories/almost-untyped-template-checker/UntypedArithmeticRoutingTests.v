@@ -247,7 +247,7 @@ Open Scope bs_scope.
 Definition routing_string_key : kername := (MPfile ["LeanDirectStringChars"], "76").
 Definition routing_string_literal := tConst routing_string_key [].
 Definition routing_string_environment :=
- (routing_string_key, R.declaration R.universe R.value Monomorphic_ctx) :: R.routing_environment.
+ (routing_string_key, R.declaration 0 R.universe R.value Monomorphic_ctx) :: R.routing_environment.
 Definition routing_string_driver :=
  arithmetic_worker_driver routing_string_environment template_exact_universes
    (fun _ => false) (fun _ _ => false).
@@ -295,7 +295,7 @@ Qed.
 (** A declined argument comparison must still permit a selected function that
     ignores its argument to reduce. This uses the ordinary lambda bodies. *)
 Definition routing_string_valid_environment :=
- (routing_string_key, R.declaration R.universe R.value Monomorphic_ctx) :: R.valid_environment.
+ (routing_string_key, R.declaration 0 R.universe R.value Monomorphic_ctx) :: R.valid_environment.
 Definition routing_string_valid_arguments :=
  @untyped_structural_argument_conversion routing_string_valid_environment template_exact_universes
    (template_completed_backend routing_string_valid_environment template_exact_universes).

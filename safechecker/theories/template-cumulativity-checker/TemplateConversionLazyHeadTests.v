@@ -8,7 +8,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
  TemplateConversionDeltaHeightsTests TemplateConversionTestFixtures
  TemplateConversionLazyHead TemplateConversionLazyHeadGraph TemplateConversionLazyHeadTestFixtures.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
- UntypedLazyDeltaTests UntypedRecursiveTests.
+ UntypedLazyDeltaTests UntypedRecursiveTests UntypedOpaqueTests.
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -31,9 +31,20 @@ Definition loop_aliases hints :=
   (dh_name "loop_cofix",dh_decl (Some (loop_cofix loop_left)) (hints 1));
   (dh_name "loop_type",dh_decl (Some dh_value) (hints 1));
   (dh_name "loop_ctor",dh_decl (Some (loop_ctor loop_left)) (hints 1))].
-Definition loop_env := List.app (loop_aliases (fun n=>n)) recursive_projection_declarations.
+Definition loop_declarations :=
+ map (fun '(kn, decl) =>
+   match decl with
+   | Env.ConstantDecl cb =>
+     (kn, Env.ConstantDecl
+       {| Env.cst_type := cb.(Env.cst_type); Env.cst_body := cb.(Env.cst_body);
+          Env.cst_universes := cb.(Env.cst_universes);
+          Env.cst_relevance := cb.(Env.cst_relevance); Env.cst_quot := cb.(Env.cst_quot);
+          Env.cst_height := 1; Env.cst_abbrev := cb.(Env.cst_abbrev) |})
+   | Env.InductiveDecl _ => (kn, decl)
+   end) recursive_projection_declarations.
+Definition loop_env := List.app (loop_aliases (fun n=>n)) loop_declarations.
 Definition loop_zero_env := List.app (loop_aliases (fun _=>0)) recursive_projection_declarations.
-Definition loop_wrong_env := List.app (loop_aliases (fun n=>10-n)) recursive_projection_declarations.
+Definition loop_wrong_env := List.app (loop_aliases (fun n=>10-n)) loop_declarations.
 Definition loop_yes (_ : Env.context) (_ _ : term) : partial (option bool) := p_ret (Some true).
 Definition loop_no (_ : Env.context) (_ _ : term) : partial (option bool) := p_ret (Some false).
 Definition loop_unknown (_ : Env.context) (_ _ : term) : partial (option bool) := p_ret None.
@@ -84,9 +95,9 @@ Example one_focused_side_against_a_nonconstant :
   (dh_const "loop_type") dh_value ↦ Some true.
 Proof. loop_exec. Qed.
 
-Example zero_hints_still_finish_the_repeated_delta_exposure_loop :
+Example zero_hints_defer_to_the_reference_comparator :
  TemplateLazyHead.run loop_zero_env template_exact_universes loop_unknown []
-  (dh_const "loop_iota") loop_right ↦ Some true.
+  (dh_const "loop_iota") loop_right ↦ None.
 Proof. loop_exec. Qed.
 
 Example increasing_wrong_hints_still_finish_the_repeated_delta_exposure_loop :
@@ -110,8 +121,9 @@ Example completed_template_public_reenters_all_four_head_reductions :
  infer_template_backend_conversion loop_env template_exact_universes []
   (dh_const "loop_iota") (tApp ld_f [recursive_alias]) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion.
- exact public_recursive_comparator_reenters_all_four_head_reductions.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ test_production_conversion.
 Qed.
 
 Definition loop_pending_signature : template_mutual_signature :=
@@ -134,6 +146,8 @@ Example staged_template_public_reenters_all_four_head_reductions :
  infer_template_backend_conversion loop_pending_environment template_exact_universes []
   (dh_const "loop_iota") (tApp ld_f [recursive_alias]) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion. apply untyped_recursive_graph_value. recursive_graph.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver loop_pending_backend staged_split_backend template_reference_backend].
+ test_production_conversion.
 Qed.
 End PendingLoop.

@@ -5,7 +5,7 @@ From MetaRocq.Template Require Import Ast.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionTwoContexts
  TemplateDirectConversionModel.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
- UntypedLazyDeltaTests UntypedRecursiveTests.
+ UntypedLazyDeltaTests UntypedRecursiveTests UntypedOpaqueTests.
 From Partial Require Import Util Partial PFix.
 Import ListNotations.
 
@@ -14,9 +14,9 @@ Example completed_template_arguments_under_lambda :
    (recursive_lambda (Ast.tApp ld_f [Ast.tSort Sort.type0]))
    (recursive_lambda (Ast.tApp ld_f [recursive_alias])) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion.
- cbn [template_backend_completed template_completed_backend].
- exact arguments_under_lambda.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ test_production_conversion.
 Qed.
 
 Example completed_template_beta_under_lambda :
@@ -24,9 +24,9 @@ Example completed_template_beta_under_lambda :
    (recursive_lambda (recursive_beta (Ast.tApp ld_f [Ast.tSort Sort.type0])))
    (recursive_lambda (Ast.tApp ld_f [recursive_alias])) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion.
- cbn [template_backend_completed template_completed_backend].
- exact beta_exposes_constant_under_lambda.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ test_production_conversion.
 Qed.
 
 Example completed_template_zeta_under_lambda :
@@ -34,9 +34,9 @@ Example completed_template_zeta_under_lambda :
    (recursive_lambda (recursive_zeta (Ast.tApp ld_f [Ast.tSort Sort.type0])))
    (recursive_lambda (Ast.tApp ld_f [recursive_alias])) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion.
- cbn [template_backend_completed template_completed_backend].
- exact zeta_exposes_constant_under_lambda.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver template_completed_backend template_reference_backend].
+ test_production_conversion.
 Qed.
 
 From MetaRocq.SafeChecker Require Import TemplateStaged TemplateConversionRun.
@@ -67,11 +67,12 @@ Example staged_template_arguments_under_lambda :
    (recursive_lambda (Ast.tApp ld_f [Ast.tSort Sort.type0]))
    (recursive_lambda (Ast.tApp ld_f [recursive_alias])) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion. apply untyped_recursive_graph_value.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver recursive_pending_backend staged_split_backend template_reference_backend].
  cbv [recursive_pending_environment recursive_pending_declarations recursive_pending_signature
       staged_completed_view stage_completed recursive_declarations recursive_alias
       recursive_lambda recursive_domain].
- recursive_graph.
+ test_production_conversion.
 Qed.
 
 Example staged_template_beta_under_lambda :
@@ -79,11 +80,12 @@ Example staged_template_beta_under_lambda :
    (recursive_lambda (recursive_beta (Ast.tApp ld_f [Ast.tSort Sort.type0])))
    (recursive_lambda (Ast.tApp ld_f [recursive_alias])) ↦ Some true.
 Proof.
- unfold infer_template_backend_conversion. apply untyped_recursive_graph_value.
+ cbn [infer_template_backend_conversion template_backend_prefer_split
+      template_backend_driver recursive_pending_backend staged_split_backend template_reference_backend].
  cbv [recursive_pending_environment recursive_pending_declarations recursive_pending_signature
       staged_completed_view stage_completed recursive_declarations recursive_alias
       recursive_lambda recursive_domain recursive_beta].
- recursive_graph.
+ test_production_conversion.
 Qed.
 End Pending.
 

@@ -28,15 +28,15 @@ Definition dependent argument := tApp dependent_h
 Definition dependent_value := tRel 1.
 Definition dependent_alias := tLetIn na (tRel 1) universe (tRel 0).
 Definition different_value := tProd na value value.
-Definition declaration ty body universes : Env.global_decl := Env.ConstantDecl
+Definition declaration height ty body universes : Env.global_decl := Env.ConstantDecl
  {| Env.cst_type := ty; Env.cst_body := Some body; Env.cst_universes := universes;
-    Env.cst_relevance := Relevant; Env.cst_quot := None; Env.cst_height := 0; Env.cst_abbrev := false  |}.
+    Env.cst_relevance := Relevant; Env.cst_quot := None; Env.cst_height := height; Env.cst_abbrev := false  |}.
 Definition environment universes fbody hbody kbody dependent_body : Env.global_declarations :=
- [(kn "nested_alias", declaration universe value Monomorphic_ctx);
-  (kn "nested_f", declaration (tProd na universe universe) fbody universes);
-  (kn "nested_h", declaration (tProd na callback universe) hbody universes);
-  (kn "nested_k", declaration (tProd na callback universe) kbody universes);
-  (kn "nested_dependent_h", declaration (tProd na dependent_callback universe) dependent_body universes)].
+ [(kn "nested_alias", declaration 1 universe value Monomorphic_ctx);
+  (kn "nested_f", declaration 0 (tProd na universe universe) fbody universes);
+  (kn "nested_h", declaration 0 (tProd na callback universe) hbody universes);
+  (kn "nested_k", declaration 0 (tProd na callback universe) kbody universes);
+  (kn "nested_dependent_h", declaration 0 (tProd na dependent_callback universe) dependent_body universes)].
 (** These absent bodies make eager fallback observable. No source-typing claim
     is made for this environment. *)
 Definition routing_environment := environment Monomorphic_ctx
@@ -53,6 +53,6 @@ Definition universe_outer instance argument :=
  tApp (tConst (kn "nested_h") instance)
  [tLambda na value (tApp (tConst (kn "nested_f") instance0) [argument])].
 Definition negative_environment : Env.global_declarations :=
- [(kn "nested_f",declaration (tProd na universe universe) (tLambda na universe (tRel 0)) Monomorphic_ctx);
-  (kn "nested_h",declaration (tProd na callback callback) (tLambda na callback (tRel 0)) Monomorphic_ctx)].
+ [(kn "nested_f",declaration 0 (tProd na universe universe) (tLambda na universe (tRel 0)) Monomorphic_ctx);
+  (kn "nested_h",declaration 0 (tProd na callback callback) (tLambda na callback (tRel 0)) Monomorphic_ctx)].
 End NestedArgumentFixture.

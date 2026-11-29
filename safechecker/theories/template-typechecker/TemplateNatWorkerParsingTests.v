@@ -17,4 +17,7 @@ Example division_interface_is_a_candidate :
 Proof. vm_compute;reflexivity. Qed.
 Example unrelated_worker_head_ignores_arguments arguments :
  arithmetic_worker_parse (Ast.tApp (Ast.tConst (MPfile [],"unrelated") []) arguments) = None.
-Proof. reflexivity. Qed.
+Proof.
+  destruct arguments as [|first [|middle [|last [|extra rest]]]]; try reflexivity.
+  all: destruct middle; reflexivity.
+Qed.
