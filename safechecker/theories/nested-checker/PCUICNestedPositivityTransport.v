@@ -2657,11 +2657,13 @@ Proof.
  |parameters0 Γ0 upT ups upf upf' field]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
- - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
+ - cbn in valid |- *.
    revert args outputs fields valid. fix traverse 3.
    intros args outputs fields valid. destruct fields as [|a b args outputs field rest].
    + constructor.
-   + destruct(nested_all_uncons valid) as [valid_a valid_args]. constructor.
+   + cbn in valid |- *.
+     apply andb_true_iff in valid as [valid_a valid_args].
+     apply andb_true_iff. split.
      * exact(nested_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid_a).
      * exact(traverse _ _ rest valid_args).
  - cbn in valid |- *. apply andb_and in valid as [valid_A valid_B]. apply andb_and; split.
@@ -3929,11 +3931,13 @@ Proof.
  |parameters0 Γ0 upT ups upf upf' nonproof inner]; intro valid.
  - exact valid.
  - cbn in valid |- *. now apply forallb_skipn.
- - cbn in valid |- *. apply All_forallb. apply forallb_All in valid.
+ - cbn in valid |- *.
    clear nonproof. revert args outputs fields valid. fix traverse 3.
    intros args outputs fields valid. destruct fields as [|a b args outputs field rest].
    + constructor.
-   + destruct(nested_all_uncons valid) as [valid_a valid_args]. constructor.
+   + cbn in valid |- *.
+     apply andb_true_iff in valid as [valid_a valid_args].
+     apply andb_true_iff. split.
      * exact(nested_comparison_abstraction_reduction_metadata _ _ _ _ _ _ _ _ field valid_a).
      * exact(traverse _ _ rest valid_args).
  - cbn in valid |- *. apply andb_and in valid as [valid_A valid_B]. apply andb_and; split.

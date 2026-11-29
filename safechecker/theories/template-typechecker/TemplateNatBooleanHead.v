@@ -59,7 +59,7 @@ Proof.
    - apply conv_Refl. exact (arithmetic_boolean_type_typing view found Γ local). }
  destruct value.
  - pose proof (literal_declared_next _ _ _ view found) as declared.
-   destruct (literal_next_view _ _ _ view) as [args indices].
+   destruct (unbox (literal_next_view _ _ _ view)) as [args indices].
    eapply (dn_normal_construct Σ Γ (mkInd boolean 0) 1 [] [] bmd body
      (literal_next _ _ _ view) [] [] boolean_form Sort.type1 nfNil boolean_form Sort.type1).
    + exact declared.

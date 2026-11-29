@@ -659,7 +659,7 @@ Proof.
      rewrite (surface_core_strip_up _ (spine_plain_strip_up _ plU)), strip_up_strip_up in eright. rewrite eright in right |- *.
      rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
      refine (inductive_nodes_convertible Γ _ _ _ _ _ instances _ A0 B left0 right c).
-     apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
+     eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
      exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
    + (* constructors *)
      match type of execution with context [eqb ?a ?b && Nat.eqb ?k ?l] =>
@@ -677,7 +677,7 @@ Proof.
      rewrite eright in right |- *.
      rewrite <- eargs, <- eargs' in execution. apply Forall2_map_inv in execution.
      refine (constructor_nodes_neutral Γ _ _ _ _ _ _ instances _).
-     apply Forall2_All2. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
+     eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. eapply Forall2_impl; [exact execution|]. cbn. intros a b sound.
      exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
  - (* bare inductives *)
    apply under_ret_inv in execution.
@@ -787,7 +787,7 @@ Proof.
      assert (plR : spine_plain (spine (strip_up u)).1).
      { unfold spine_plain. rewrite uR, spine_app_head. exact (plain_app_head _ plU). }
      rewrite <- uL, <- uR. exact (heads eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
-   + apply Forall2_All2. rewrite <- argsL, <- argsR in arguments. apply Forall2_map_inv in arguments.
+   + eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. rewrite <- argsL, <- argsR in arguments. apply Forall2_map_inv in arguments.
      eapply Forall2_impl; [exact arguments|]. cbn. intros a b sound.
      exact (sound eq_refl Γ _ _ eq_refl eq_refl eq_refl).
  - (* constants *)
@@ -856,7 +856,7 @@ Proof.
    destruct (untyped_convertible_conversion wfΣ hInj hHeads hNorm hComparison (defaults eq_refl Γ _ _ eq_refl eq_refl eq_refl) hdef hdef0 (PCUICConversionChain.chain_cons (_; convT) (PCUICConversionChain.chain_nil _ _ _))) as [convD].
    assert (vals : ∥ All2 (fun x y => convSpec0 typing Σ Γ  x y a.(array_type))
      a.(array_value) a'.(array_value) ∥).
-   { apply Forall2_map_inv in values. apply Forall2_All2 in values.
+   { apply Forall2_map_inv in values. eapply Forall2_All2 in values; [|exact (fun _ _ shape => shape)].
      clear -gcc pc pst wfΣ hInj hHeads hNorm hComparison values hvalue hvalue0 convT.
      induction values as [|x y xs ys sound rest IH] in hvalue, hvalue0 |- *.
      { exact (sq All2_nil). }

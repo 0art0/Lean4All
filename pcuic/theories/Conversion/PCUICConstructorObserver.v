@@ -1579,7 +1579,7 @@ Proof.
         exact (typedBodies k cd selected). }
 
     constructor.
-    - apply All2_Forall2. eapply All2i_All2; [exact certificates|].
+    - eapply All2_Forall2; [|exact (fun _ _ shape => shape)]. eapply All2i_All2; [exact certificates|].
       intros k cd br certificate. exact certificate.1.
     - eapply All2i_impl; [exact certificates|].
       intros k cd br certificate. exact certificate.2. }
@@ -2674,7 +2674,7 @@ Proof.
             allowedType typedFallback typedValue). }
 
     constructor.
-    - apply All2_Forall2. eapply All2i_All2; [exact certificates|].
+    - eapply All2_Forall2; [|exact (fun _ _ shape => shape)]. eapply All2i_All2; [exact certificates|].
       intros k cd br certificate. exact certificate.1.
     - eapply All2i_impl; [exact certificates|].
       intros k cd br certificate. exact certificate.2. }

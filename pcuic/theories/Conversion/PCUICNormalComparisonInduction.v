@@ -35,7 +35,7 @@ Record CoinductiveConstructorInjectivity {cf : checker_flags} {gc : GuardChecker
       isCoFinite md.(ind_finite) = true -> eta_record id = false ->
       is_relevant typing Σ Γ T ->
       convSpec0 typing Σ Γ  (tConstruct i k u args) (tConstruct i k' u' args') T ->
-      (k = k') × All2 (fun a b => ∑ A, convSpec0 typing Σ Γ  a b A) args args';
+      ProofProduct (k = k') (All2 (fun a b => ∑ A, convSpec0 typing Σ Γ a b A) args args');
   coinductive_constructor_not_opaque :
     forall Γ i k u args md id cd t T,
       declared_constructor Σ (i, k) md id cd ->
@@ -613,7 +613,7 @@ Proof.
   assert (lookup : nth_error (map check_one_fix defs) idx = Some (check_one_fix decl)).
   { now rw nth_error_map selected. }
   destruct (All2_nth_error_Some idx _ (map_option_Some _ _ _ valid) lookup)
-    as [chosen [position value]].
+    as [chosen [position [value]]].
   rw checked in value. injection value as <-.
   assert (first = mind) as ->.
   { destruct idx as [|idx]; cbn in position; [now injection position|].

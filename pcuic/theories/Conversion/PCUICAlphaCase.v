@@ -830,7 +830,7 @@ Theorem alpha_case : AlphaCaseStatement (Σ := Σ).
 Proof using wfΣ gc gcc positivity_stable.
   intros Γ  ci p p' c c' brs brs' T T'
     (ihpars & ihindices & ihpctx & ihret) ihc ihbrs
-    (epars & eindices & esort & euinst & epctx & eret) ec ebrs hl hr.
+    (epars & eindices & [esort] & [euinst] & epctx & eret) ec ebrs hl hr.
   destruct (inversion_tCase hl)
     as (md & id & indices & ps & hd & hret & hc & hside & hbrt & hctype).
   destruct (inversion_tCase hr)

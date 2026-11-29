@@ -40,7 +40,7 @@ Proof.
  rewrite <- exs, <- eys in pairs.
  apply Forall2_map_inv in pairs.
  eapply (constructor_nodes_convertible wfΣ hInj hHeads hNorm hComparison).
- - apply Forall2_All2. eapply Forall2_impl; [exact pairs|].
+ - eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. eapply Forall2_impl; [exact pairs|].
    intros x y accepted. exact (accepted eq_refl Γ x y context eq_refl eq_refl).
  - exact typedL.
  - exact typedR.

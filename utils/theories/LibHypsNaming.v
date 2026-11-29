@@ -149,6 +149,8 @@ Ltac fallback_rename_hyp h th :=
       fresh "forall_" z
   end.
 
+Local Unset Allow StrictProp.
+
 Inductive HypPrefixes :=
   | HypNone
   | HypH_

@@ -5,16 +5,28 @@ From MetaRocq.Common Require Export Kernames.
 From Stdlib Require Floats.SpecFloat.
 From Equations Require Import Equations.
 
+Local Unset Allow StrictProp.
+
 (** Identifiers that are allowed to be anonymous (i.e. "_" in concrete syntax). *)
 Inductive name : Set :=
 | nAnon
 | nNamed (_ : ident).
 From MetaRocq.Utils Require Import MRNoConfusion.
 
-Derive NoConfusion EqDec for name.
+Derive NoConfusion for name.
+
+Definition name_eqdec (x y : name) : {x = y} + {x <> y}.
+Proof. decide equality; apply Classes.eq_dec. Defined.
+
+#[global] Instance name_EqDec : Classes.EqDec name := name_eqdec.
 
 Inductive relevance : Set := Relevant | Irrelevant.
-Derive NoConfusion EqDec for relevance.
+Derive NoConfusion for relevance.
+
+Definition relevance_eqdec (x y : relevance) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance relevance_EqDec : Classes.EqDec relevance := relevance_eqdec.
 
 (** Binders annotated with relevance *)
 Record binder_annot (A : Type) := mkBindAnn { binder_name : A; binder_relevance : relevance }.
@@ -62,7 +74,12 @@ Inductive cast_kind : Set :=
 | VmCast
 | NativeCast
 | Cast.
-Derive NoConfusion EqDec for cast_kind.
+Derive NoConfusion for cast_kind.
+
+Definition cast_kind_eqdec (x y : cast_kind) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance cast_kind_EqDec : Classes.EqDec cast_kind := cast_kind_eqdec.
 
 Record case_info := mk_case_info {
   ci_ind : inductive;
@@ -71,7 +88,12 @@ Record case_info := mk_case_info {
      ci_cstr_nargs : list nat; (* The number of REAL arguments of each constructor (no params, no lets) *)
      ci_cstr_ndecls : list nat; (* The number of arguments of each constructor (no params but lets included) *)   *)
   ci_relevance : relevance }.
-Derive NoConfusion EqDec for case_info.
+Derive NoConfusion for case_info.
+
+Definition case_info_eqdec (x y : case_info) : {x = y} + {x <> y}.
+Proof. decide equality; first [apply PeanoNat.Nat.eq_dec | apply Classes.eq_dec]. Defined.
+
+#[global] Instance case_info_EqDec : Classes.EqDec case_info := case_info_eqdec.
 
 Definition string_of_case_info ci :=
   "(" ^ string_of_inductive ci.(ci_ind) ^ "," ^
@@ -84,13 +106,23 @@ Inductive recursivity_kind :=
   | Finite (* = inductive *)
   | CoFinite (* = coinductive *)
   | BiFinite (* = non-recursive, like in "Record" definitions *).
-Derive NoConfusion EqDec for recursivity_kind.
+Derive NoConfusion for recursivity_kind.
+
+Definition recursivity_kind_eqdec (x y : recursivity_kind) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance recursivity_kind_EqDec : Classes.EqDec recursivity_kind := recursivity_kind_eqdec.
 
 (* The kind of a conversion problem *)
 Inductive conv_pb :=
   | Conv
   | Cumul.
-Derive NoConfusion EqDec for conv_pb.
+Derive NoConfusion for conv_pb.
+
+Definition conv_pb_eqdec (x y : conv_pb) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance conv_pb_EqDec : Classes.EqDec conv_pb := conv_pb_eqdec.
 
 Definition conv_pb_leqb (pb1 pb2 : conv_pb) : bool
   := match pb1, pb2 with
@@ -228,7 +260,7 @@ Lemma tfix_map_spec {S A B} {P P' : A -> Type} {l : mfixpoint S A} {f f' g g' : 
   map (map_def f f') l = map (map_def g g') l.
 Proof.
   intros.
-  eapply All_map_eq. red in X. eapply All_impl; eauto. simpl.
+  All_map. red in X. eapply All_impl; eauto. simpl.
   intros. destruct X0;
   eapply map_def_spec; eauto.
 Qed.
@@ -487,7 +519,7 @@ Section Contexts.
   Qed.
 
   Lemma onctxP {p : term -> bool} {ctx : context term} :
-    reflectT (onctx p ctx) (test_context p ctx).
+    reflectT (onctx (fun t => Box (p t)) ctx) (test_context p ctx).
   Proof using Type.
     eapply equiv_reflectT.
     - induction 1; simpl; auto. rw IHX /= //.

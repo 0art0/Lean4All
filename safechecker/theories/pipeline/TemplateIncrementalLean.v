@@ -212,6 +212,8 @@ Proof.
  destruct (incremental_lean_main_reference _ _ accepted)
    as [raw [checked [run printed]]].
  exists checked. split; [|exact printed].
- exact (run_template_nested_kernel_environment_sound sprop raw certificate checked run).
+ destruct (run_template_nested_kernel_environment_sound sprop raw certificate checked run)
+   as [[cf [Σ [wfΣ [translated]]]]].
+ apply sq. exists cf, Σ. now split.
 Qed.
 End Incremental.

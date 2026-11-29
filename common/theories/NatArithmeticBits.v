@@ -3,6 +3,8 @@
 From Stdlib Require Import NArith Lia.
 Local Open Scope N_scope.
 
+Local Unset Allow StrictProp.
+
 Inductive bit_operation := bit_and | bit_or | bit_xor.
 Definition bit_function op :=
  match op with bit_and => andb | bit_or => orb | bit_xor => xorb end.

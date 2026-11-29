@@ -2233,7 +2233,7 @@ Hint Resolve lift_typing_wf_local : wf.
     [type_UpA] introduces the node, and the conversion and lift rules keep
     the term. *)
 Lemma typing_tUpA_arity `{checker_flags} {gc : GuardChecker} {Σ Γ T s' f X} :
-  Σ ⨾ Γ ⊢ tUpA T s' f : X -> ∑ s, arity_concl T = Some s.
+  Σ ⨾ Γ ⊢ tUpA T s' f : X -> {s | arity_concl T = Some s}.
 Proof.
   intros d. remember (tUpA T s' f) as t eqn:e.
   induction d; try discriminate; eauto.

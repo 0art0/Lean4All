@@ -693,5 +693,7 @@ Lemma lean_checked_exportable {gc : GuardChecker} {tgc : TemplateGuardChecker} s
 Proof.
   intros himp hcheck. eapply lean_exportable_of_view; [exact himp| |].
   - exact (run_template_nested_kernel_environment_view sprop raw Σt hcheck).
-  - exact (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck).
+  - destruct (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck)
+      as [[cf [Σ [wfΣ [translated]]]]].
+    apply sq. exists cf, Σ. now split.
 Qed.

@@ -269,6 +269,8 @@ Proof.
  intro accepted. destruct (incremental_rocq_main_reference _ _ accepted)
   as [raw [checked [parsed [run printed]]]].
  exists raw,checked. split; [exact parsed|]. split; [|exact printed].
- exact (run_template_nested_kernel_environment_sound sprop raw certificate checked run).
+ destruct (run_template_nested_kernel_environment_sound sprop raw certificate checked run)
+   as [[cf [Σ [wfΣ [translated]]]]].
+ apply sq. exists cf, Σ. now split.
 Qed.
 End Rocq.

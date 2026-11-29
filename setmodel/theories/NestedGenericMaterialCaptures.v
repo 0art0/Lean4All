@@ -102,9 +102,9 @@ Defined.
 Lemma generic_material_sources_scoped sources :
  forallb (closedn #|gco_context _ _ _ _ origin|) (gms_terms sources).
 Proof.
- apply All_forallb. eapply All2_All_right; [exact (gms_sources sources)|].
+ apply All_box_forallb. eapply All2_All_right; [exact (gms_sources sources)|].
  intros cd t [abstracted [[abstraction scoped] [reduced positive]]].
- eapply material_reduction_closed; [exact reduced|].
+ apply box. eapply material_reduction_closed; [exact reduced|].
  apply nested_generic_constructor_scoped.
  - exact (gco_prefix _ _ _ _ origin).
  - exact (gco_enough _ _ _ _ origin).
@@ -139,8 +139,8 @@ Proof.
    (generic_material_roots sources external)).
  { unfold generic_material_roots. rw forallb_app generic_material_sources_scoped.
    unfold capture_type_roots. rw forallb_map.
-   eapply All_forallb, All_impl; [exact (forallb_All _ _ external_scope)|].
-   intros t ht. exact (capture_type_zeta_scoped _ _ ht). }
+   eapply forallb_impl; [|exact external_scope].
+   intros t _ ht. exact (capture_type_zeta_scoped _ _ ht). }
  destruct (capture_prune (gco_context _ _ _ _ origin)
    (generic_material_roots sources external) protected) as [mask|] eqn:computed.
  - exact {| gmcp_sources := sources; gmcp_mask := mask; gmcp_computed := computed |}.
@@ -167,8 +167,8 @@ Proof.
  move/andP: valid=> [/andP [dependencies roots] _].
  unfold generic_material_roots in roots. rw forallb_app in roots.
  move/andP: roots=> [terms prefixes].
- eapply All_impl; [exact (forallb_All _ _ terms)|].
- intros t supported. apply nested_head_capture_supported; [exact dependencies|exact supported|].
+ eapply All_impl; [exact (forallb_All_box _ _ terms)|].
+ intros t [supported]. apply nested_head_capture_supported; [exact dependencies|exact supported|].
  change (forallb (on_free_vars (capture_selected (gmcp_mask _ _ plan)))
    (nested_capture_arguments (gmcp_mask _ _ plan) ++ nested_head_capture_roots (capture_type_head_bindings external))).
  rw forallb_app nested_capture_arguments_support capture_type_head_binding_roots. exact prefixes.

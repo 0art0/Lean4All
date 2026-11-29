@@ -3743,11 +3743,13 @@ Proof.
     as eVU.
   assert (eaU : eq_sort Σ  (Sort.sort_of_product sa U)
     (Sort.sort_of_product V U)).
-  { cbn. transitivity U; [exact (sort_of_product_up _ _ _ _ lPU).2|].
+  { cbn. transitivity U.
+    { now destruct (sort_of_product_up _ _ _ _ lPU). }
     symmetry. exact eVU. }
   assert (ea'U : eq_sort Σ  (Sort.sort_of_product sa' U)
     (Sort.sort_of_product V U)).
-  { cbn. transitivity U; [exact (sort_of_product_up _ _ _ _ lPU').2|].
+  { cbn. transitivity U.
+    { now destruct (sort_of_product_up _ _ _ _ lPU'). }
     symmetry. exact eVU. }
   pose proof (type_Up Σ _ Cod sb U tCod wU lsbU) as tUCod.
   pose proof (normal_swap_typing wfΣ (Θ := []) hwR'Γ (chain_sym chDom) tUCod)

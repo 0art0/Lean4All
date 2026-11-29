@@ -99,15 +99,14 @@ Proof.
  - cbn in supported. rtoProp. apply on_free_vars_subst1; assumption.
  - rw on_free_vars_subst_instance. now apply closed_on_free_vars.
  - cbn in supported. rtoProp.
-   apply forallb_All in H3. eapply All_nth_error in H3; [|exact branch].
-   move/andP: H3=> [_ body_supported].
+   pose proof (nth_error_forallb branch H3) as supported_branch.
+   move/andP: supported_branch=> [_ body_supported].
    eapply capture_support_iota; eassumption.
  - cbn in supported |- *. move/andP: supported=> [pars_supported spine]. rw pars_supported /=.
    rw on_free_vars_mkApps in spine. rw on_free_vars_mkApps. move/andP: spine=> [head arguments].
    rw arguments andb_true_r. eapply on_free_vars_unfold_cofix; eassumption.
  - cbn in supported. move/andP: supported=> [_ args_supported].
-   apply forallb_All in args_supported. eapply All_nth_error in args_supported; [|exact found].
-   exact args_supported.
+   exact (nth_error_forallb found args_supported).
  - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
    rw arguments andb_true_r. eapply on_free_vars_unfold_fix; eassumption.
  - rw on_free_vars_mkApps in supported. rw on_free_vars_mkApps. move/andP: supported=> [head arguments].
@@ -215,10 +214,10 @@ Theorem capture_prune_reducts_total Σ Γ roots reducts protected :
 Proof.
  intros context_scoped roots_scoped reductions.
  assert (reducts_scoped : forallb (closedn #|Γ|) reducts).
- { apply All_forallb.
-   eapply All2_All_right; [exact (All2_All_mix_left (forallb_All _ _ roots_scoped) reductions)|].
-   intros original reduct [scoped reduced].
-   exact (positivity_reduction_closed Σ Γ original reduct reduced #|Γ| scoped). }
+ { apply All_box_forallb.
+   eapply All2_All_right; [exact (All2_All_mix_left (forallb_All_box _ _ roots_scoped) reductions)|].
+   intros original reduct [[scoped] reduced].
+   exact (box (positivity_reduction_closed Σ Γ original reduct reduced #|Γ| scoped)). }
  destruct (capture_prune_total Γ reducts protected context_scoped reducts_scoped)
    as [mask computed].
  exists mask. split; [exact computed|].

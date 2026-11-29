@@ -141,9 +141,7 @@ Qed.
 
 Lemma closedn_ctx_rnc k Γ : closedn_ctx k (rnc Γ) = closedn_ctx k Γ.
 Proof.
-  apply nested_map_names_context_closed. induction Γ as [|d Γ IH]; constructor; [|exact IH].
-  split; [destruct (decl_body d); cbn; [intros; apply nested_map_names_closed|exact tt]
-         |intros; apply nested_map_names_closed].
+  apply nested_map_names_context_closed.
 Qed.
 
 Lemma decl_types_rnc Γ : map decl_type (rnc Γ) = map rn (map decl_type Γ).
@@ -706,12 +704,12 @@ Proof.
   all: try solve [f_equal; solve_all].
   have hctx : forall Γ, onctx (fun t => nl (rn t) = rn (nl t)) Γ ->
     map (fun d => map_decl_anon nl (map_decl rn d)) Γ = map (fun d => map_decl rn (map_decl_anon nl d)) Γ.
-  { intros Γ h. eapply All_map_eq. eapply All_impl; [exact h|].
+  { intros Γ h. All_map. eapply All_impl; [exact h|].
     intros [na [bo|] ty s] [hty hb]; cbn in *; rw /map_decl_anon /map_decl /=; congruence. }
   f_equal.
   - f_equal; try solve [solve_all]. exact (hctx _ a1).
   - solve_all.
-  - eapply All_map_eq. eapply All_impl; [exact X0|]. intros br [hc hbb]. cbn.
+  - All_map. eapply All_impl; [exact X0|]. intros br [hc hbb]. cbn.
     f_equal; [|exact hbb]. rw !map_map. exact (hctx _ hc).
 Qed.
 

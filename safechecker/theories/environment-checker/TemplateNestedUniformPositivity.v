@@ -419,7 +419,7 @@ Proof.
    induction positive as [|cd cds head tail ih]; [constructor|].
    inversion uniform as [|? ? uhead utail]; subst. constructor; [split; assumption|exact (ih utail)]. }
  clear positive.
- induction inputs as [|raw cd raws cds [[[T typed] encoded] _] inputs ih]; [apply sq; constructor|].
+ induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; [apply sq; constructor|].
  inversion shapes as [|? ? shape shapes'].
  destruct(ih shapes' (fun c present=>each c (in_cons _ _ _ present))) as [tail].
  pose proof(each raw (in_eq _ _)) as head. rw -encoded in head.
@@ -463,7 +463,7 @@ Proof.
  destruct Σ as [Σ universes].
  clear first complete wfΣ fresh instance bodycount.
  revert result rest.
- induction inputs as [|raw cd raws cds [[[T typed] encoded] _] inputs ih]; intros result rest.
+ induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; intros result rest.
  { cbn in rest. now apply uniform_return_observation in rest. }
  inversion conditions as [|? ? [[[_ [own]] shape] uniform] conditions']; subst.
  cbn in own. subst universes.
@@ -522,7 +522,7 @@ Proof.
    (kernel_normalization kernel _ wfAr) as [normalization],
    (kernel_comparison kernel _ wfAr) as [comparison].
  pose proof(retroknowledge_wellformed_arities_env (Σ,md.(ind_universes)) kn md) as retro.
- induction inputs as [|raw cd raws cds [[[T typed] encoded] _] inputs ih]; [exists true;apply hasdef_ret|].
+ induction inputs as [|raw cd raws cds [[[T typed] [encoded]] _] inputs ih]; [exists true;apply hasdef_ret|].
  inversion shapes as [|? ? shape shapes']; subst.
  destruct(ih shapes') as [answer rest].
  destruct(declaration_signature_constructor_total Σ declarations kn md translated count wfAr
@@ -577,7 +577,7 @@ Proof.
  { exact (nested_partial_result_unique _ _ _ execution accepted). }
  unfold template_nested_positivity_check.
  clear execution. revert conditions.
- induction inputs as [|raw cd raws cds [[[T typed] encoded] shape] inputs ih]; intro conditions; [apply hasdef_ret|].
+ induction inputs as [|raw cd raws cds [[[T typed] [encoded]] shape] inputs ih]; intro conditions; [apply hasdef_ret|].
  inversion conditions as [|? ? head tail]; subst.
  cbn[nested_typed_exhaustive_check_constructors]. rw instance bodycount.
  destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|

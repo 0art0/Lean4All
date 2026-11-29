@@ -7,9 +7,14 @@ From Stdlib Require Import ssreflect.
 
 From MetaRocq.Utils Require Import MRNoConfusion.
 
+Local Unset Allow StrictProp.
+
 Module ConstraintType.
   Inductive t_ : Set := Le | Eq.
-  Derive NoConfusion EqDec for t_.
+  Derive NoConfusion for t_.
+  Definition t__eqdec (x y : t_) : {x = y} + {x <> y}.
+  Proof. decide equality. Defined.
+  #[global] Instance t__EqDec : Classes.EqDec t_ := t__eqdec.
 
   Definition t := t_.
   Definition eq : t -> t -> Prop := eq.
@@ -17,7 +22,6 @@ Module ConstraintType.
 
   Inductive lt_ : t -> t -> Prop :=
   | LeEq : lt_ Le Eq.
-  Derive Signature for lt_.
   Definition lt := lt_.
 
   Global Instance lt_strorder : StrictOrder lt.

@@ -101,8 +101,7 @@ Proof.
  destruct header as (_ & _ & params & free & rest).
  destruct value.
  - pose proof (literal_declared_next _ _ _ bview bfound) as declared.
-   pose proof (literal_next_view _ _ _ bview) as empty.
-   change (PCUICLiteralRegistration.nullary (literal_next _ _ _ bview)) in empty.
+   pose proof (unbox (literal_next_view _ _ _ bview)) as empty.
    destruct empty as [args indices].
    unfold arithmetic_boolean.
    replace (literal_nat_type boolean) with

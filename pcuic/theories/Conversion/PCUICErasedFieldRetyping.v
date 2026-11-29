@@ -540,7 +540,7 @@ Qed.
 
 Lemma shape_app {Γ σ k u S ty} (h : Σ ⨾ Γ ⊢ subst σ k ty@[u] : tSort S) n a b A B f x :
   ea ty = tApp n a b A B f x ->
-  ∑ na sa sb A' B' f' x', (up_core ty = tApp na sa sb A' B' f' x') × (ea f' = f) × (ea x' = x).
+  ∑ na sa sb A' B' f', {x' | up_core ty = tApp na sa sb A' B' f' x' /\ ea f' = f /\ ea x' = x}.
 Proof.
   intro e. rw -ea_up_core in e.
   destruct (up_core ty) eqn:E; cbn in e; try discriminate e.
@@ -553,7 +553,7 @@ Qed.
 
 Lemma shape_ind {Γ σ k u S ty} (h : Σ ⨾ Γ ⊢ subst σ k ty@[u] : tSort S) j uj args :
   ea ty = tInd j uj args ->
-  ∑ args0, (up_core ty = tInd j uj args0) × (map ea args0 = args).
+  {args0 | up_core ty = tInd j uj args0 /\ map ea args0 = args}.
 Proof.
   intro e. rw -ea_up_core in e.
   destruct (up_core ty) eqn:E; cbn in e; try discriminate e.
@@ -563,11 +563,11 @@ Proof.
 Qed.
 
 Lemma arity_field_ok_inv mdecl k ty : arity_field_ok mdecl k ty = true ->
-  ∑ n a b A B jP x n0 a0 b0 j l,
-    (ea ty = tApp n a b A B (tRel jP) x) × (first_order k x = true) × (k <= jP) ×
-    (option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (jP - k))
-       = Some (tProd n0 a0 b0 (tRel j) (tSort l))) ×
-    ((jP - k) + 1 + j < #|mdecl.(ind_params)|).
+  ∑ n a b A B jP x n0 a0 b0 j, {l |
+    ea ty = tApp n a b A B (tRel jP) x /\ first_order k x = true /\ k <= jP /\
+    option_map (fun d => ea d.(decl_type)) (nth_error mdecl.(ind_params) (jP - k))
+       = Some (tProd n0 a0 b0 (tRel j) (tSort l)) /\
+    (jP - k) + 1 + j < #|mdecl.(ind_params)|}.
 Proof.
   unfold arity_field_ok. intro h.
   destruct (ea ty) eqn:E; cbn in h; try discriminate h.
@@ -590,8 +590,8 @@ Qed.
 
 (** The argument of an arity field carries no lift.  This is a property of
     the declaration, proved in the context of its own variables. *)
-Definition field_literal (ty : term) : Prop :=
-  forall na a b A B f x, up_core ty = tApp na a b A B f x -> ea x = x.
+Definition field_literal (ty : term) : Type :=
+  Box (forall na a b A B f x, up_core ty = tApp na a b A B f x -> ea x = x).
 
 Lemma fields_retype {Γ own i mdecl idecl u u'} {ps ps' : list term} :
   declared_inductive Σ i mdecl idecl ->
@@ -609,10 +609,10 @@ Lemma fields_retype {Γ own i mdecl idecl u u'} {ps ps' : list term} :
      Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m ps (tRel 0)) x0)
        (tApp n2 a2 b2 A2 B2 (nth m ps' (tRel 0)) x0)) ->
   (own = true ->
-     (own_params mdecl idecl = true) ×
+     ProofProduct (own_params mdecl idecl = true) (
      ctx_inst (typing Σ) Γ (List.rev ps) (List.rev mdecl.(ind_params)@[u]) ×
      ctx_inst (typing Σ) Γ (List.rev ps') (List.rev mdecl.(ind_params)@[u']) ×
-     Chain Σ Γ (tInd i u (List.rev ps)) (tInd i u' (List.rev ps'))) ->
+     Chain Σ Γ (tInd i u (List.rev ps)) (tInd i u' (List.rev ps')))) ->
   forall ftel fs fields,
   fields_ok own i mdecl #|fs| ftel = true ->
   All (fun d => field_literal d.(decl_type)) ftel ->
@@ -625,7 +625,7 @@ Proof.
   - cbn in hc. depelim hc. constructor.
   - destruct d as [na [b|] ty sd]; cbn in hok; [discriminate|].
     apply andb_true_iff in hok as [hd hok].
-    depelim hlit. cbn in f.
+    depelim hlit. destruct f as [literal]. cbn in literal.
     rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hc. cbn in hc.
     rw PCUICUnivSubst.subst_instance_cons subst_telescope_cons in hwf. cbn in hwf.
     depelim hc.
@@ -651,7 +651,7 @@ Proof.
         as (n & a & b & A & B & jP & x & n0 & a0 & b0 & j & l & E & hfx & hle & hp & hjl).
       destruct (shape_app hT1 _ _ _ _ _ _ _ E)
         as (na1 & sa1 & sb1 & A1 & B1 & f1 & x1 & ec & ef & ex).
-      pose proof (f _ _ _ _ _ _ _ ec) as elit.
+      pose proof (literal _ _ _ _ _ _ _ ec) as elit.
       rw elit in ex. subst x.
       pose proof (option_map_nth_lt _ _ _ _ hp) as hlt.
       refine (field_chain_arity _ _ _ _ _ _ _ jP hT1 hT2 ec ef hle ltac:(lia) ltac:(lia)
@@ -696,7 +696,7 @@ Qed.
 
 Lemma shape_prod_typed {Γ T S} n a b j l :
   Σ ⨾ Γ ⊢ T : tSort S -> ea T = tProd n a b (tRel j) (tSort l) ->
-  ∑ na sA sB D C, (up_core T = tProd na sA sB D C) × (ea D = tRel j).
+  ∑ na sA sB D, {C | up_core T = tProd na sA sB D C /\ ea D = tRel j}.
 Proof.
   intros h e. rw -ea_up_core in e.
   destruct (up_core_typed h) as [s0 h0].
@@ -761,8 +761,8 @@ Qed.
 
 Lemma fields_literal_gen {own i mdecl u} (ftel : context) : forall G k,
   (forall m d, nth_error mdecl.(ind_params) m = Some d ->
-     ∑ d', (nth_error G (k + m) = Some d') × (decl_body d' = None) ×
-           (decl_type d' = (decl_type d)@[u])) ->
+     {d' | nth_error G (k + m) = Some d' /\ decl_body d' = None /\
+           decl_type d' = (decl_type d)@[u]}) ->
   wf_local Σ (G ,,, List.rev ftel@[u]) ->
   fields_ok own i mdecl k ftel = true ->
   All (fun d => field_literal d.(decl_type)) ftel.
@@ -776,7 +776,7 @@ Proof.
   constructor.
   2:{ refine (ih _ (S k) _ hwf hok). intros m d hm.
       destruct (HG m d hm) as [d' [hn hrest]]. exists d'. split; [exact hn|exact hrest]. }
-  cbn. intros na1 a1 b1 A1 B1 f x ec.
+  apply box. cbn. intros na1 a1 b1 A1 B1 f x ec.
   pose proof (ea_up_core ty) as E0. rw ec in E0. cbn in E0.
   unfold field_ok in hd. rw -E0 in hd.
   cbn [field_atom first_order closed_const orb] in hd.
@@ -833,9 +833,9 @@ Lemma ctor_walk_retype {Γ own i k mdecl idecl cdecl u u'} {pars pars' fields : 
      Chain Σ Γ (tApp n1 a1 b1 A1 B1 (nth m (List.rev pars) (tRel 0)) x0)
        (tApp n2 a2 b2 A2 B2 (nth m (List.rev pars') (tRel 0)) x0)) ->
   (own = true ->
-     (own_params mdecl idecl = true) ×
+     ProofProduct (own_params mdecl idecl = true) (
      ctx_inst (typing Σ) Γ pars (List.rev mdecl.(ind_params)@[u]) ×
-     Chain Σ Γ (tInd i u pars) (tInd i u' pars')) ->
+     Chain Σ Γ (tInd i u pars) (tInd i u' pars'))) ->
   fields_ok own i mdecl 0 (List.rev cdecl.(cstr_args)) = true ->
   ctx_inst (typing Σ) Γ pars' (List.rev mdecl.(ind_params)@[u']) ->
   ctx_inst (typing Σ) Γ (pars ++ fields) (List.rev (cstr_telescope i mdecl cdecl u)) ->
@@ -1009,7 +1009,7 @@ Proof.
       destruct (annotated_typing_boundary ht) as [S1 hT1].
       exists (subst0 σ ty@[u]).
       destruct (entry_movable_inv _ _ hd0)
-        as [[[[l e]|[j [lA [e hj]]]]|[n [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+        as [[[[l e]|[j [lA [e hj]]]]|[n [a0 [b0 [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
       * unfold other_entry in ho. rw e in ho. discriminate ho.
       * destruct (hpre _ _ hj) as [x [hx [hax hwx]]].
         exists x. repeat split; try assumption.
@@ -1060,7 +1060,7 @@ Proof.
 Qed.
 
 Lemma er_params_no_let i mdecl idecl : ind_movable i mdecl idecl = true ->
-  (context_assumptions mdecl.(ind_params) = #|mdecl.(ind_params)|) ×
+  (context_assumptions mdecl.(ind_params) = #|mdecl.(ind_params)|) /\
   (context_assumptions idecl.(ind_indices) = #|idecl.(ind_indices)|).
 Proof.
   intro hm. pose proof (er_tel_assumptions _ _ (ind_movable_tel _ _ _ hm)) as hnl.
@@ -1074,7 +1074,7 @@ Lemma cstr_indices_literal {Γ i k mdecl idecl cdecl u} :
   wf_local Σ Γ -> declared_constructor Σ (i, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   ind_movable i mdecl idecl = true ->
-  All (fun t => ea t = t) cdecl.(cstr_indices).
+  All (fun t => Box (ea t = t)) cdecl.(cstr_indices).
 Proof.
   intros wfΓ hdc cu hm.
   pose proof (ind_movable_tel _ _ _ hm) as htel.
@@ -1112,7 +1112,7 @@ Proof.
   rw forallb_rev in hoth || idtac.
   assert (hothr : forallb (fun d => other_entry (decl_type d)) (List.rev (ind_indices idecl)) = true).
   { rw forallb_rev. exact hoth. }
-  apply all_of_nth. intros q t0 hq.
+  apply all_of_nth. intros q t0 hq. apply box.
   pose proof (nth_error_Some_length hq) as hql.
   destruct (nth_error (List.rev (ind_indices idecl)) q) as [d|] eqn:hd.
   2:{ apply nth_error_None in hd. rw List.length_rev in hd. lia. }
@@ -1250,8 +1250,8 @@ Context (hl : #|pars| = #|mdecl.(ind_params)|) (hl' : #|pars'| = #|mdecl.(ind_pa
 Lemma node_entry_position m d :
   nth_error mdecl.(ind_params) m = Some d ->
   let m' := #|mdecl.(ind_params)| - S m in
-  (nth_error (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) m' = Some d) ×
-  (nth m' (pars ++ idx) (tRel 0) = nth m (List.rev pars) (tRel 0)) ×
+  (nth_error (List.rev (mdecl.(ind_params) ,,, idecl.(ind_indices))) m' = Some d) /\
+  (nth m' (pars ++ idx) (tRel 0) = nth m (List.rev pars) (tRel 0)) /\
   (nth m' (pars' ++ idx') (tRel 0) = nth m (List.rev pars') (tRel 0)).
 Proof using hl hl'.
   clear hnp hni hci hch. intros hm m'. pose proof (nth_error_Some_length hm) as hlt.
@@ -1375,7 +1375,7 @@ Lemma indices_agree {Γ mdecl u u'} {ps ps' fs : list term} :
      other_entry d.(decl_type) = true ->
      rconv (Σ := Σ) Γ (nth m ps (tRel 0)) (nth m ps' (tRel 0))) ->
   forall cidx pidx,
-  All (fun t => ea t = t) cidx ->
+  All (fun t => Box (ea t = t)) cidx ->
   forallb (index_ok mdecl #|fs|) cidx = true ->
   All2 (rconv (Σ := Σ) Γ) (map (fun t => subst0 (fs ++ ps) t@[u]) cidx) pidx ->
   All (fun a => ∑ T, Σ ⨾ Γ ⊢ a : T) (map (fun t => subst0 (fs ++ ps) t@[u]) cidx) ->
@@ -1386,7 +1386,7 @@ Proof.
   - depelim h2. constructor.
   - apply andb_true_iff in hok as [ht hok]. depelim h2. depelim hty. depelim hlit.
     destruct s as [T hT].
-    constructor; [exact (index_agree hl hl' hpar e ht r hT)|exact (ih _ hlit hok h2 hty)].
+    constructor; [exact (index_agree hl hl' hpar (unbox b) ht r hT)|exact (ih _ hlit hok h2 hty)].
 Qed.
 
 Lemma fields_ok_assumptions own i mdecl : forall tel k,
@@ -1477,7 +1477,7 @@ Lemma ind_var_no_let i mdecl idecl v :
   context_assumptions mdecl.(ind_params) = #|mdecl.(ind_params)|.
 Proof using wfΣ.
   intro hv. destruct (ind_var_movable _ _ _ _ hv) as [hm _].
-  exact (er_params_no_let _ _ _ hm).1.
+  exact (proj1 (er_params_no_let _ _ _ hm)).
 Qed.
 
 Lemma ind_var_other_indices i mdecl idecl v :

@@ -251,8 +251,8 @@ Module NestedUniformParameters
     Lemma reduction_abstraction_factor marker :
       forall parameters Γ source output,
       abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
-      ∑ checked : reduction_uniform_source parameters Γ source,
-        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (fun _ _ => unit) (fun Γ arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) nrec (fun _ => marker) parameters Γ source checked = output.
+      { checked : reduction_uniform_source parameters Γ source |
+        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (fun _ _ => unit) (fun Γ arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) nrec (fun _ => marker) parameters Γ source checked = output }.
     Proof.
       fix factor 5. intros parameters Γ source output checked.
       destruct checked as [parameters Γ t absent |
@@ -267,8 +267,8 @@ Module NestedUniformParameters
       - unshelve eexists.
         + apply us_recursive; [now constructor | exact tt | exact same | exact absent].
         + reflexivity.
-      - assert (certificates : ∑ cs : All (reduction_uniform_source parameters Γ) args,
-          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (fun _ _ => unit) (fun Γ arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) nrec (fun _ => marker) parameters Γ args cs = outputs).
+      - assert (certificates : { cs : All (reduction_uniform_source parameters Γ) args |
+          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (fun _ _ => unit) (fun Γ arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) nrec (fun _ => marker) parameters Γ args cs = outputs }).
         { try clear relevant; try clear foreign.
         revert args outputs children. fix fields 3. intros args outputs children.
           destruct children as [|arg output args outputs one rest].
@@ -381,8 +381,8 @@ Module NestedUniformParameters
     Lemma comparison_abstraction_factor marker :
       forall parameters Γ source output,
       comparison_abstract_nested_constructor cmp Σ owner marker u nrec parameters Γ source output ->
-      ∑ checked : comparison_uniform_source parameters Γ source,
-        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ source checked = output.
+      { checked : comparison_uniform_source parameters Γ source |
+        uniform_render Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ source checked = output }.
     Proof.
       fix factor 5. intros parameters Γ source output checked.
       destruct checked as [parameters Γ t absent |
@@ -397,8 +397,8 @@ Module NestedUniformParameters
       - unshelve eexists.
         + apply us_recursive; [now constructor | exact relevant | exact same | exact absent].
         + reflexivity.
-      - assert (certificates : ∑ cs : All (comparison_uniform_source parameters Γ) args,
-          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ args cs = outputs).
+      - assert (certificates : { cs : All (comparison_uniform_source parameters Γ) args |
+          uniform_render_list Σ owner.(inductive_mind) u (fun ind => Box (ind = owner)) (nested_comparison_nonproof cmp Σ) (fun Γ arg formal => ∑ A, cmp Σ Γ  arg formal A) nrec (fun _ => marker) parameters Γ args cs = outputs }).
         { try clear relevant; try clear foreign.
         revert args outputs children. fix fields 3. intros args outputs children.
           destruct children as [|arg output args outputs one rest].
@@ -778,8 +778,8 @@ Module NestedUniformParameters
         (mkInd kn 0) marker (abstract_ind_instance md) nrec
         (firstn nrec (to_extended_list (smash_context [] md.(ind_params))))
         (smash_context [] md.(ind_params)) source output ->
-      ∑ checked : uniform_block_source Σ kn md nrec source,
-        uniform_block_render Σ kn md nrec marker source checked = output.
+      { checked : uniform_block_source Σ kn md nrec source |
+        uniform_block_render Σ kn md nrec marker source checked = output }.
     Proof.
       intro abstracted.
       destruct (comparison_abstraction_factor _ _ _ _ _ _ _ _ _ _ abstracted)

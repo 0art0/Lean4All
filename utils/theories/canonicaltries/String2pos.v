@@ -5,12 +5,19 @@ From Stdlib Require Import String Ascii ZArith Extraction.
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Export MRNoConfusion.
 
+Local Unset Allow StrictProp.
+
 Inductive positive : Set :=
   | xI : positive -> positive
   | xO : positive -> positive
   | xH : positive.
 
-Derive NoConfusion EqDec for positive.
+Derive NoConfusion for positive.
+
+Definition positive_eqdec (x y : positive) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance positive_EqDec : Classes.EqDec positive := positive_eqdec.
 
 Definition bool_cons_pos (b: bool) (n: positive) : positive :=
   if b then xI n else xO n.

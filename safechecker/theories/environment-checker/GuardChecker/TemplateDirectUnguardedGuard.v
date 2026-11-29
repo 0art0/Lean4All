@@ -68,7 +68,7 @@ Proof.
   split; try assumption.
   intros Σ raw wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
   destruct (normalization Σ wfΣ) as [hNorm].
-  apply sq. exact (direct_unguarded_guard_spec wfΣ hInj hNorm _ _ _ _ translated).
+  exact (direct_unguarded_guard_spec wfΣ hInj hNorm _ _ _ _ translated).
 Qed.
 
 (** The direct checker with this oracle is sound at [accept_all_guard], given

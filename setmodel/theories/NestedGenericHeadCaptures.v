@@ -117,7 +117,7 @@ Proof.
  intro prefix_scope.
  assert (roots_scope : forallb (closedn #|gco_context _ _ _ _ origin|) (generic_head_capture_roots copy origin external)).
  { unfold generic_head_capture_roots. rw forallb_app prefix_scope andb_true_r.
-   apply All_forallb, All_firstn, forallb_All. exact (gco_arguments_scoped _ _ _ _ origin). }
+   apply All_box_forallb, All_firstn, forallb_All_box. exact (gco_arguments_scoped _ _ _ _ origin). }
  destruct (capture_prune (gco_context _ _ _ _ origin) (generic_head_capture_roots copy origin external) protected)
    as [mask|] eqn:computed.
  - refine {| ghcp_mask := mask; ghcp_computed := computed; ghcp_constructors := _;

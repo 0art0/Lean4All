@@ -7,12 +7,20 @@ Class Neutral {A} (f : A -> A -> A) (z : A) := neutral x : f z x = x.
 Class Commutative {A} (f : A -> A -> A) := comm : forall x y, f x y = f y x.
 
 Class Associative {A} (f : A -> A -> A) := assoc : forall x y z, f x (f y z) = f (f x y) z.
+
+Section MonoidLaw.
+Local Unset Auto Template Polymorphism.
 Class CommutativeMonoid {A} (zero : A) (add : A -> A -> A) :=
   { add_assoc :: Associative add;
     add_comm :: Commutative add;
     add_neutral :: Neutral add zero }.
 
+End MonoidLaw.
+
 Module CommutativeMonoid.
+
+Local Set Primitive Projections.
+Local Unset Auto Template Polymorphism.
 Class IsCommMonoid (A : Type) :=
   { zero : A;
     one : A;

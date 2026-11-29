@@ -249,7 +249,7 @@ Lemma case_open_facts {cf : checker_flags}
   (typing : forall (Σ : global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext)
   (Hty : forall Δ v B, is_closed_context Δ -> typing Σ Δ v B ->
-           is_open_term Δ v × is_open_term Δ B)
+           is_open_term Δ v /\ is_open_term Δ B)
   (Hwfl : forall Δ, All_local_env (lift_typing1 (typing Σ)) Δ -> is_closed_context Δ)
   (Hindpctx : forall ind mdecl idecl, declared_inductive Σ ind mdecl idecl ->
                 closedn_ctx (ind_npars mdecl) (ind_predicate_context ind mdecl idecl))
@@ -267,19 +267,16 @@ Lemma case_open_facts {cf : checker_flags}
     typing Σ Γ ci p ps mdecl idecl
     (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p) brs ->
   forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pparams) ->
-  [× test_context_k (fun k => on_free_vars (closedP k xpredT))
-       #|p.(pparams)| p.(pcontext),
-     on_free_vars (shiftnP #|p.(pcontext)| (shiftnP #|Γ| xpred0)) p.(preturn),
-     All (fun br => test_context_k (fun k => on_free_vars (closedP k xpredT))
-                      #|p.(pparams)| br.(bcontext) &&
-                    on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0))
-                      br.(bbody)) brs,
-     (* The predicate context's openness and its length: what
-        [open_case_type] needs of the COMPUTED spine of a match's type, in
-        place of the motive's openness that used to be enough. *)
-     on_free_vars_ctx (shiftnP #|Γ| xpred0)
-       (case_predicate_context ci.(ci_ind) mdecl idecl p) &
-     #|case_predicate_context ci.(ci_ind) mdecl idecl p| = #|p.(pcontext)|].
+  test_context_k (fun k => on_free_vars (closedP k xpredT))
+    #|p.(pparams)| p.(pcontext) /\
+  on_free_vars (shiftnP #|p.(pcontext)| (shiftnP #|Γ| xpred0)) p.(preturn) /\
+  forallb (fun br => test_context_k (fun k => on_free_vars (closedP k xpredT))
+                        #|p.(pparams)| br.(bcontext) &&
+                      on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0))
+                        br.(bbody)) brs /\
+  on_free_vars_ctx (shiftnP #|Γ| xpred0)
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) /\
+  #|case_predicate_context ci.(ci_ind) mdecl idecl p| = #|p.(pcontext)|.
 Proof.
   intros hΓ hdecl hret hside hbrty hpars.
   destruct hside as [eq_npars wf_pred cons wf_pctx conv_pctx allowed_elim
@@ -297,27 +294,28 @@ Proof.
   assert (hpreturn : on_free_vars (shiftnP #|p.(pcontext)| (shiftnP #|Γ| xpred0))
                        p.(preturn)).
   { rw (on_free_vars_ext _ _ _ (shiftnP_add #|p.(pcontext)| #|Γ| xpred0)).
-    pose proof (fst (Hty _ _ _ hΓpred hret)) as h.
+    pose proof (proj1 (Hty _ _ _ hΓpred hret)) as h.
     revert h. now rw app_context_length hpredlen. }
   assert (hpredctx : on_free_vars_ctx (shiftnP #|Γ| xpred0) predctx).
   { move: hΓpred. rw on_free_vars_ctx_app. now move/andP => []. }
-  split => //.
+  repeat split; try assumption.
   - (* the branches *)
     assert (hctors : All (fun cdecl => closedn_ctx (ind_npars mdecl)
               (cstr_branch_context ci.(ci_ind) mdecl cdecl)) idecl.(ind_ctors)).
     { apply forall_nth_error_All. intros i cdecl hnth.
       apply (Hcstrbctx ci.(ci_ind) i mdecl idecl cdecl). split; [exact hdecl|exact hnth]. }
-    apply Forall2_All2 in wf_brs.
+    eapply Forall2_All2 in wf_brs; [|exact (fun _ _ shape => shape)].
     eapply All2i_All2_mix_left in brs_ty; tea.
     eapply All2i_All_mix_left in brs_ty; tea.
+    apply All_box_forallb.
     eapply All2i_All_right; tea.
     intros i cdecl br [hcl [hwfbr [halpha [wfbr [hbody _]]]]].
-    apply/andP; split.
+    apply box. apply/andP; split.
     + rw test_context_k_closed_on_free_vars_ctx -closedn_ctx_on_free_vars
         (closedn_ctx_alpha halpha) (wf_predicate_length_pars wf_pred).
       exact hcl.
     + rw (on_free_vars_ext _ _ _ (shiftnP_add #|br.(bcontext)| #|Γ| xpred0)).
-      pose proof (fst (Hty _ _ _ (Hwfl _ wfbr) hbody)) as h.
+      pose proof (proj1 (Hty _ _ _ (Hwfl _ wfbr) hbody)) as h.
       revert h. rw app_context_length case_branch_type_fst
         (case_branch_context_length hwfbr). trivial.
 Qed.
@@ -503,8 +501,10 @@ Proof.
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     assert (hpinds : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pindices)).
     { destruct hside as [_ _ _ _ _ _ _ _ _ _ heqi]. now rw heqi. }
-    destruct (case_open_facts typing Σ Hty Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
-                hside hbrty hpars) as [hpctx hpreturn hbrsf hpredctx hpredlen].
+    destruct (case_open_facts typing Σ
+                (fun Δ v B h hv => let evidence := Hty Δ v B h hv in conj evidence.1 evidence.2)
+                Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
+                hside hbrty hpars) as [hpctx [hpreturn [hbrsf [hpredctx hpredlen]]]].
     destruct hp as [hpars3 [huniv [hpctxeq hpret']]].
     assert (hparlen : #|p.(pparams)| = #|p'.(pparams)|).
     { destruct hside as [_ [hl _] _ _ _ _ _ _ _ _ _].
@@ -547,7 +547,7 @@ Proof.
                 #|p'.(pparams)| br.(bcontext) &&
               on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0)) br.(bbody))
               brs').
-    { refine (All3_All_forallb _ _ hbrs _ (All_forallb _ _ hbrsf)).
+    { refine (All3_All_forallb _ _ hbrs _ hbrsf).
       move=> br br' ty [hctxeq ih] /andP [] hbctx hbbody.
       assert (hbrlen : #|br.(bcontext)| = #|br'.(bcontext)|) by exact (All2_length hctxeq).
       apply/andP; split.
@@ -563,7 +563,7 @@ Proof.
         pose proof (fst (snd (snd ih hΓib))) as h.
         revert h. now rw app_context_length inst_case_branch_context_length. }
     repeat split.
-    + cbn. apply/and5P; split => //; try (by rw hpars hpinds). now apply All_forallb.
+    + cbn. apply/and5P; split => //; try (by rw hpars hpinds).
     + assert (hpinds' : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p'.(pindices)).
       { destruct hside' as [_ _ _ _ _ _ _ inst' _ _ heqi'].
         rw heqi'.
@@ -716,12 +716,14 @@ Proof.
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     assert (hpinds : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pindices)).
     { destruct hside as [_ _ _ _ _ _ _ _ _ _ heqi]. now rw heqi. }
-    destruct (case_open_facts typing Σ Hty Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
-                hside hbrty hpars) as [hpctx hpreturn hbrsf hpredctx hpredlen].
-    pose proof (nth_error_all hnth hbrsf) as hbr.
+    destruct (case_open_facts typing Σ
+                (fun Δ v B h hv => let evidence := Hty Δ v B h hv in conj evidence.1 evidence.2)
+                Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
+                hside hbrty hpars) as [hpctx [hpreturn [hbrsf [hpredctx hpredlen]]]].
+    pose proof (nth_error_forallb hnth hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     repeat split.
-    + cbn. apply/and5P; split => //; try (by rw hpars hpinds). now apply All_forallb.
+    + cbn. apply/and5P; split => //; try (by rw hpars hpinds).
     + eapply on_free_vars_iota_red; tea.
     + exact (open_case_type Γ predctx p indices _ hpredctx hpreturn hpredlen
                hindices hctor).
@@ -742,9 +744,11 @@ Proof.
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     assert (hpinds : forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pindices)).
     { destruct hside as [_ _ _ _ _ _ _ _ _ _ heqi]. now rw heqi. }
-    destruct (case_open_facts typing Σ Hty Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
-                hside hbrty hpars) as [hpctx hpreturn hbrsf hpredctx hpredlen].
-    pose proof (nth_error_all hnthbr hbrsf) as hbr.
+    destruct (case_open_facts typing Σ
+                (fun Δ v B h hv => let evidence := Hty Δ v B h hv in conj evidence.1 evidence.2)
+                Hwfl Hindpctx Hcstrbctx hΓ hdecl hret
+                hside hbrty hpars) as [hpctx [hpreturn [hbrsf [hpredctx hpredlen]]]].
+    pose proof (nth_error_forallb hnthbr hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     assert (hnpars : #|p.(pparams)| = ind_npars mdecl).
     { destruct hside as [? wf_pred ? ? ? ? ? ? ?].
@@ -761,7 +765,7 @@ Proof.
     (* the 0-th branch context, the instantiated branch context [cbty.1] and
        [cstr_branch_context] all have the same length. *)
     destruct hbrty as [wf_brs brs_ty].
-    apply Forall2_All2 in wf_brs.
+    eapply Forall2_All2 in wf_brs; [|exact (fun _ _ shape => shape)].
     eapply All2i_All2_mix_left in brs_ty; tea.
     pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [hwfbr [halpha _]].
     assert (hcbtylen : #|cbty.1| = #|br.(bcontext)|).
@@ -770,7 +774,7 @@ Proof.
     assert (hcbctxlen : #|cstr_branch_context ci.(ci_ind) mdecl cdecl| = #|cbty.1|).
     { rw hcbtylen. symmetry. exact (All2_length halpha). }
     repeat split.
-    + cbn. apply/and5P; split => //; try (by rw hpars hpinds). now apply All_forallb.
+    + cbn. apply/and5P; split => //; try (by rw hpars hpinds).
     + (* [wf_local_closed_context] on the branch context of the 0-th branch,
          which is the [on_free_vars_ctx] hypothesis
          [on_free_vars_make_projections] asks of [ctx_args = cbty.1]. *)

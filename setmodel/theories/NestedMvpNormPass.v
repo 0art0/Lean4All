@@ -258,7 +258,7 @@ End Conv.
 (** ** The normalized block is well formed, at the trivial criterion *)
 Lemma mvp_omap_Forall2 {A B} (f : A -> option B) l l' : mvp_omap f l = Some l' ->
   Forall2 (fun x y => f x = Some y) l l'.
-Proof. intros h. apply All2_Forall2. exact (mvp_omap_All2 f l l' h). Qed.
+Proof. intros h. eapply All2_Forall2; [exact (mvp_omap_All2 f l l' h)|exact (fun _ _ related => related)]. Qed.
 
 Lemma mvp_omapi_Forall2 {A B} (f : nat -> A -> option B) l : forall i l', mvp_omapi f i l = Some l' ->
   Forall2 (fun x y => exists j, f j x = Some y) l l'.

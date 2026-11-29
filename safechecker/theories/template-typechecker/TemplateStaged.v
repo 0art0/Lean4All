@@ -336,7 +336,7 @@ Inductive staged_decl_translation kn : global_decl -> template_staged_decl -> Pr
     staged_decl_translation kn (InductiveDecl (arities_decl d))
       (template_pending (signature_no_variance (trans_mutual_signature d))).
 Definition staged_declarations_translation (ds : global_declarations) (raw : template_staged_declarations) :=
-  All2 (fun kd rd => kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2) ds raw.
+  All2 (fun kd rd => Box (kd.1 = rd.1 /\ staged_decl_translation kd.1 kd.2 rd.2)) ds raw.
 
 Lemma staged_translation_completed ds raw :
   trans_global_decls ds = Some raw -> staged_declarations_translation ds (stage_completed raw).
@@ -347,7 +347,7 @@ Proof.
     destruct (trans_global_decl name d) as [rd|] eqn:head; [|discriminate].
     cbn [option_map]. destruct (map_option_out _) as [rest|] eqn:tail; [|discriminate].
     intro same. injection same as <-. constructor.
-    + split; [reflexivity|]. now constructor.
+    + apply box. split; [reflexivity|]. now constructor.
     + exact (ih rest tail).
 Qed.
 
@@ -355,7 +355,7 @@ Lemma staged_translation_arities ds raw kn d :
   staged_declarations_translation ds raw ->
   staged_declarations_translation ((kn, InductiveDecl (arities_decl d)) :: ds)
     ((kn, template_pending (signature_no_variance (trans_mutual_signature d))) :: raw).
-Proof. intro translated. constructor; [split; [reflexivity|constructor]|exact translated]. Qed.
+Proof. intro translated. constructor; [apply box; split; [reflexivity|constructor]|exact translated]. Qed.
 
 Lemma staged_lookup_translation ds raw kn :
   staged_declarations_translation ds raw ->
@@ -365,7 +365,7 @@ Lemma staged_lookup_translation ds raw kn :
   | _, _ => False
   end.
 Proof.
-  intro translated. induction translated as [|[name d] [rname r] ds rs [same head] tail ih];
+  intro translated. induction translated as [|[name d] [rname r] ds rs [[same head]] tail ih];
     [exact I|]. cbn in same. subst rname.
   cbn [lookup_global staged_lookup fst snd]. destruct (eqb_spec kn name) as [same|different].
   - subst name. exact head.
@@ -433,11 +433,16 @@ Qed.
 
 Lemma staged_translated_nth_inv {X Y : Type} (f : X -> option Y) xs ys i y :
   map_option_out (map f xs) = Some ys -> nth_error ys i = Some y ->
-  {x : X & (nth_error xs i = Some x) * (f x = Some y)}.
+  exists x, nth_error xs i = Some x /\ f x = Some y.
 Proof.
-  intros translated selected. eapply (All2_nth_error_Some_r (P := fun x y => f x = Some y) i y); [|exact selected].
-  apply (All2_map_left_inv (P := fun x y => x = Some y) (f := f)).
-  now apply map_option_Some.
+  induction xs as [|x xs ih] in ys, i |- *; cbn.
+  - intros [= <-]. destruct i; discriminate.
+  - destruct (f x) eqn:head; [|discriminate].
+    destruct (map_option_out (map f xs)) as [tail|] eqn:rest; [|discriminate].
+    intros [= <-]. destruct i as [|i]; cbn.
+    + intros [= <-]. now exists x.
+    + intros selected. destruct (ih _ _ eq_refl selected) as [a [position value]].
+      now exists a.
 Qed.
 
 Lemma staged_completed_inductive_lookup ds raw ind rmd rid :
@@ -637,7 +642,7 @@ Lemma staged_quots_translated ds raw :
   staged_quots_of raw = pcuic_quots_of ds.
 Proof.
   intros h.
-  induction h as [|[kn d] [kn' rd] ds raw [same rel] _ ih]; [reflexivity|].
+  induction h as [|[kn d] [kn' rd] ds raw [[same rel]] _ ih]; [reflexivity|].
   cbn in same, rel. subst kn'.
   unfold pcuic_quots_of in ih |- *. cbn [filter snd fst].
   destruct rel as [d0 raw' erased|m0].
@@ -666,7 +671,7 @@ Lemma staged_masks_translated ds raw :
   staged_masks_of raw = pcuic_masks_of ds.
 Proof.
   intros h.
-  induction h as [|[kn d] [kn' rd] ds raw [same rel] _ ih]; [reflexivity|].
+  induction h as [|[kn d] [kn' rd] ds raw [[same rel]] _ ih]; [reflexivity|].
   cbn in same, rel. subst kn'.
   destruct rel as [d0 raw' erased|m0].
   - destruct d0 as [cb|m]; cbn [trans_global_decl] in erased.

@@ -353,7 +353,7 @@ Qed.
 Lemma erase_lift n k t : erase (lift n k t) = lift n k (erase t).
 Proof.
   revert k. induction t using term_forall_list_ind; intros k; cbn; f_equal; auto; solve_all.
-  rw /map_branches !map_map. apply All_map_eq. solve_all.
+  rw /map_branches !map_map. All_map. solve_all.
 Qed.
 
 Lemma erase_subst s k t : erase (subst s k t) = subst (map erase s) k (erase t).
@@ -361,7 +361,7 @@ Proof.
   revert k. induction t using term_forall_list_ind; intros k; cbn; f_equal; auto; solve_all.
   - destruct (k <=? n); [|reflexivity]. rw nth_error_map.
     destruct (nth_error s (n - k)); cbn; [apply erase_lift|rw ?length_map //].
-  - rw /map_branches !map_map. apply All_map_eq. solve_all.
+  - rw /map_branches !map_map. All_map. solve_all.
 Qed.
 
 (** ** The preimage of an abstracted term is determined up to [erase] *)

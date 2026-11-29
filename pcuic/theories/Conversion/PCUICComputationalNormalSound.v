@@ -763,7 +763,7 @@ Lemma record_cstr_indices_nil {cf : checker_flags} {gc : GuardChecker} {gcc : PC
   declared_projection Σ p mdecl idecl cdecl pdecl -> cdecl.(cstr_indices) = [].
 Proof.
   intro hd.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (on_projs_noidx _ _ _ _ _ _ hps) as hnoidx.
   pose proof (declared_constructor_indices_length
     (declared_projection_constructor' hd)) as hlen.
@@ -1237,7 +1237,7 @@ Proof.
   destruct (annotated_projection_inversion ht)
     as [md [id [cd [pd [hd [cu [hc [hlen [hi [hs [hcompat hr]]]]]]]]]]].
   pose proof (unfold_cofix_apps_typing hc eu) as hc'.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [hbound [_ hps]]]].
   pose proof (cofix_projection_prefix_comparison (wfΣ := wfΣ)
     (proj1 hd) hps cu hc hlen hi eu (S p.(proj_arg)) ltac:(lia)) as hprefix.
   cbn [PCUICAnnotatedProjection.record_projections] in hprefix.
@@ -1389,7 +1389,7 @@ Proof.
   { assert (hmap : nth_error (map check_one_cofix mfix) idx
       = Some (check_one_cofix decl)) by (rw nth_error_map hn; reflexivity).
     destruct (All2_nth_error_Some idx _ (map_option_Some _ _ _ eo) hmap)
-      as [kn' [ek hck]].
+      as [kn' [ek [hck]]].
     rw hck. f_equal.
     destruct idx as [|j]; cbn in ek; [now inversion ek|].
     pose proof (forallb_nth_error _ _ j hall) as hb. rw ek in hb. cbn in hb.
@@ -2126,7 +2126,7 @@ Proof.
     as [md2 [id2 [cd2 [pd2 [hd2 [_ [_ [_ [_ [_ [_ hr2]]]]]]]]]]].
   destruct (annotated_projection_unique hd2 hd) as [-> [-> [-> ->]]].
   (* the data the field lemma wants, all of it about the aligned redex *)
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   assert (hargpars :
     List.firstn md.(ind_npars) (pars ++ List.skipn n args) = pars).
   { rw -hlen firstn_app Nat.sub_diag firstn_all /=. now rw app_nil_r. }

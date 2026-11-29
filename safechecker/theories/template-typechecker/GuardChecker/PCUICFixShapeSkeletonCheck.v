@@ -899,7 +899,9 @@ Section Phi.
     cbn [length] in hq.
     set (B := map aa_arg bargs).
     have hB : All (HC k) (List.rev B).
-    { apply All_rev, Forall_All, Forall_map. exact hb. }
+    { apply All_rev. eapply Forall_All.
+      - intros element evidence. exact evidence.
+      - now apply Forall_map. }
     have hlB : #|B| = #|ih_tele e| by rw /B length_map.
     have hmap : map aa_arg (stk_val k bargs) = map (phi k []) B by rw /stk_val /B !map_map.
     rw hmap.

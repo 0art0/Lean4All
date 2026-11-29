@@ -136,11 +136,11 @@ Ltac absent_compute ::=
  | NP.tInd ?i ?u ?xs =>
    change (is_true (negb (eqb kn i.(inductive_mind)) && forallb (NP.no_ind_occ kn) xs));
    apply andb_and; split;
-   [apply ReflectEq.neqb; marker_inequality|apply All_forallb;all_absent]
+   [apply ReflectEq.neqb; marker_inequality|apply All_box_forallb;all_absent]
  | NP.tConstruct ?i ?c ?u ?xs =>
    change (is_true (negb (eqb kn i.(inductive_mind)) && forallb (NP.no_ind_occ kn) xs));
    apply andb_and; split;
-   [apply ReflectEq.neqb; marker_inequality|apply All_forallb;all_absent]
+   [apply ReflectEq.neqb; marker_inequality|apply All_box_forallb;all_absent]
  | NP.tProd _ _ _ ?a ?b =>
    change (is_true (NP.no_ind_occ kn a && NP.no_ind_occ kn b));
    apply andb_and; split; absent_compute

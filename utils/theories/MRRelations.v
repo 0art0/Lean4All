@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import ssreflect.
+From MetaRocq.Utils Require Import MRSquash.
 From Equations.Type Require Import Relation Relation_Properties.
 From Stdlib Require Import CRelationClasses.
 Require RelationClasses.
@@ -33,7 +34,7 @@ Abbreviation Trel_sig R S :=
   (fun x y => { r : R x y & S x y r })%type.
 
 Abbreviation on_Trel_eq R f g :=
-  (fun x y => (R (f x) (f y) * (g x = g y)))%type.
+  (fun x y => (R (f x) (f y) * Box (g x = g y)))%type.
 
 #[global]
 Instance on_rel_refl {A B} (P : B -> B -> Prop) (f : A -> B) :
@@ -251,12 +252,11 @@ Ltac rst_induction h :=
 (* From measure_wf of Program.Wf *)
 Lemma wf_precompose {T M} (R : M -> M -> Prop) (m : T -> M) :
   well_founded R -> well_founded (precompose R m).
-Proof with auto.
-  unfold well_founded. intro wf.
-  cut (forall (a: M) (a0: T), m a0 = a -> Acc (precompose R m) a0).
-  + intros.
-    now apply (H (m a)).
-  + apply (@well_founded_ind M R wf (fun mm => forall a, m a = mm -> Acc _ a)).
-    intros. apply Acc_intro.
-    intros. rw H0 in H1. now apply (H (m y)).
+Proof.
+  intros wf.
+  assert (accessible : forall a x, m x = a -> Acc (precompose R m) x).
+  { intro a. induction (wf a) as [a _ ih].
+    intros x <-. constructor.
+    intros y below. exact (ih (m y) below y eq_refl). }
+  intro x. exact (accessible (m x) x eq_refl).
 Defined.

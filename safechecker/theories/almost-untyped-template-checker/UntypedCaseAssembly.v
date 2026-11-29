@@ -68,7 +68,7 @@ Lemma accepted_all2 Γ xs ys :
  Forall2 (accepted (Σ := Σ) (declarations := declarations) (trans_local Γ)) (map trans xs) (map trans ys) ->
  All2 (untyped_convertible (Σ := Σ) Γ) xs ys.
 Proof.
- intro h. apply Forall2_map_inv in h. apply Forall2_All2. eapply Forall2_impl; [exact h|].
+ intro h. apply Forall2_map_inv in h. eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. eapply Forall2_impl; [exact h|].
  intros a b. exact (accepted_convertible Γ a b).
 Qed.
 

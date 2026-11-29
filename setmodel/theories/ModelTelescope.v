@@ -500,13 +500,17 @@ Qed.
 
 (** ** Contexts of the same shape *)
 
-Definition same_shape (d d' : context_decl) : Prop :=
-  d.(decl_body) = d'.(decl_body) /\ d.(decl_type) = d'.(decl_type).
+Record same_shape (d d' : context_decl) : Type := {
+  same_shape_body : d.(decl_body) = d'.(decl_body);
+  same_shape_type : d.(decl_type) = d'.(decl_type)
+}.
+
+Scheme All2_induction_sprop := Induction for All2 Sort SProp.
 
 Lemma tsat_same_shape T T' E bs :
   All2 same_shape T T' -> (tsat T E bs ↔ tsat T' E bs) ∧ (forall i, tenv T E bs i ≡ tenv T' E bs i).
 Proof.
-  induction 1 as [|d d' T T' [hb ht] _ IH] in E, bs |- *; cbn.
+  induction 1 as [|d d' T T' [hb ht] _ IH] in E, bs |- * using All2_induction_sprop; cbn.
   - split; [split; intros h; exact h|intros; reflexivity].
   - rw hb ht. destruct (decl_body d') as [b|]; [apply IH|].
     destruct (IH (scons (hd ∅ bs) E) (tl bs)) as [h1 h2]. split; [|exact h2].

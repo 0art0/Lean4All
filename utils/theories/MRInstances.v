@@ -1,6 +1,5 @@
-From MetaRocq.Utils Require Import MRClasses.
-From MetaRocq.Utils Require Import SemiLattice.
-From Stdlib Require Import ZArith Lia Program.
+From MetaRocq.Utils Require Import MRClasses SemiLattice.
+From Stdlib Require Import ZArith Lia RelationClasses.
 
 Instance Zmin_comm : Commutative Z.min := Z.min_comm.
 Instance Zmax_comm : Commutative Z.max := Z.max_comm.
@@ -45,22 +44,29 @@ Instance Nadd_is_comm_monoid : IsCommMonoid nat :=
 Section ZSemiLattice.
   Import Semilattice.
 
+  Local Lemma Zmax_add_one x : Z.max x (Z.add 1%Z x) = Z.add 1%Z x.
+  Proof. apply Z.max_r. lia. Qed.
 
-  Program Definition Zsemilattice : Semilattice Z Z :=
-    {| zero := 0%Z;
-      add := Z.add;
-      join := Z.max; |}.
-  Solve Obligations with program_simpl; unfold Algebra_syntax.equality, Ncring.eq_notation in *; try lia.
+  Definition Zsemilattice : Semilattice Z Z :=
+    {| eq := Logic.eq;
+       eq_equiv := eq_equivalence;
+       zero := 0%Z;
+       add := Z.add;
+       join := Z.max;
+       add_distr := Z.add_assoc;
+       add_congr := fun n _ _ e => f_equal (Z.add n) e;
+       add_neutral := Zadd_neutral;
+       join_assoc := fun x y z => eq_sym (Z.max_assoc x y z);
+       join_comm := Z.max_comm;
+       join_congr := fun _ _ y e => f_equal (fun x => Z.max x y) e;
+       join_idem := Z.max_id;
+       join_sub := Zmax_add_one;
+       add_inj := fun n x y => proj1 (Z.add_cancel_l x y n);
+       add_join := fun n x y => eq_sym (Z.add_max_distr_l x y n) |}.
 
-  Obligation Tactic := idtac.
-  Next Obligation.
-  Proof.
-      intros x; unfold one, Zadd_is_comm_monoid,Algebra_syntax.equality, Ncring.eq_notation in *. lia.
-  Qed. 
-  
   #[export] Instance con_Z : @Consistent Z _ _ Zsemilattice.
   Proof.
-    intros u; cbn -[Z.add]. unfold Algebra_syntax.equality, Ncring.eq_notation in *; lia.
+    intros u; cbn -[Z.add]. lia.
   Qed.
 
 End ZSemiLattice.
@@ -71,12 +77,23 @@ End ZSemiLattice.
 Section NatSemiLattice.
   Import Semilattice.
 
-  Program Definition Natsemilattice : Semilattice nat nat :=
-    {| zero := 0;
-      add := Nat.add;
-      join := Nat.max; |}.
-  Solve Obligations with program_simpl; try lia.
-  
+  Definition Natsemilattice : Semilattice nat nat :=
+    {| eq := Logic.eq;
+       eq_equiv := eq_equivalence;
+       zero := 0;
+       add := Nat.add;
+       join := Nat.max;
+       add_distr := Nat.add_assoc;
+       add_congr := fun n _ _ e => f_equal (Nat.add n) e;
+       add_neutral := Nadd_neutral;
+       join_assoc := fun x y z => eq_sym (Nat.max_assoc x y z);
+       join_comm := Nat.max_comm;
+       join_congr := fun _ _ y e => f_equal (fun x => Nat.max x y) e;
+       join_idem := Nat.max_id;
+       join_sub := (fun x => Nat.max_r _ _ (Nat.le_add_l x 1));
+       add_inj := fun n x y => proj1 (Nat.add_cancel_l x y n);
+       add_join := fun n x y => eq_sym (Nat.add_max_distr_l x y n) |}.
+
   #[export] Instance con_nat : @Consistent _ _ _ Natsemilattice.
   Proof.
     intros u; cbn. lia.

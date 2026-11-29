@@ -1084,14 +1084,14 @@ Proof.
 Qed.
 
 Lemma entry_movable_inv pre ty : entry_movable pre ty = true ->
-  (∑ l, ea ty = tSort l)
-  + (∑ j lA, (ea ty = tRel j) × (nth_error pre j = Some (tSort lA)))
-  + (∑ n a b j l lA, (ea ty = tProd n a b (tRel j) (tSort l)) × (nth_error pre j = Some (tSort lA)))
-  + ((first_order 0 (ea ty) = true) × (forall l, ea ty <> tSort l)).
+  {l | ea ty = tSort l}
+  + (∑ j, {lA | ea ty = tRel j /\ nth_error pre j = Some (tSort lA)})
+  + (∑ n a b j l, {lA | ea ty = tProd n a b (tRel j) (tSort l) /\ nth_error pre j = Some (tSort lA)})
+  + Box (first_order 0 (ea ty) = true /\ forall l, ea ty <> tSort l).
 Proof.
   unfold entry_movable.
   destruct (ea ty) eqn:E; intro h; try discriminate h.
-  all: try solve [right; split; [exact h|intros l0 e0; discriminate e0]].
+  all: try solve [right; apply box; split; [exact h|intros l0 e0; discriminate e0]].
   - left; left; right.
     destruct (nth_error pre n) as [[]|] eqn:hn; try discriminate h. eexists _, _. split; [reflexivity|exact hn].
   - left; left; left. eexists; reflexivity.

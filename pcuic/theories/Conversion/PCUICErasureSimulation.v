@@ -52,7 +52,7 @@ Proof.
   destruct X as [hpar [hind [hctx hret]]].
   change (map (map_decl_su (fun _ : sort => er_sort) ea) ?G) with (erase_context_with ea G).
   rw erase_context_with_idem //. rw IHt hret. f_equal; [f_equal; solve_all|].
-  unfold tCaseBrsProp in X0. eapply All_map_eq. eapply All_impl; tea.
+  unfold tCaseBrsProp in X0. All_map. eapply All_impl; tea.
   intros [bc bb] [hb hbody]; cbn in *. rw hbody.
   pose proof (erase_context_with_idem bc hb) as e.
   unfold erase_context_with, map_context_su in e. now rw e.

@@ -162,7 +162,7 @@ Proof using P cf.
      type is a saturated node, so each is an [All2] carried over by the
      induction hypotheses [tCasePredProp] hands out. *)
   - inversion 1; subst; destruct X as [Xpar [Xind [Xctx Xret]]].
-    destruct X2 as [Hpar [Hind [Hs [Hu [Hctx Hret]]]]].
+    destruct X2 as [Hpar [Hind [[Hs] [[Hu] [Hctx Hret]]]]].
     apply eq_Case.
     * repeat split; eauto using cmp_universe_instance_impl'.
       + eapply (All2_All_mix_left Xpar) in Hpar.
@@ -184,11 +184,11 @@ Proof using P cf.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - inversion 1; subst; constructor.
     depelim X1; constructor; cbn in X; intuition eauto. solve_all.
 Qed.

@@ -9,7 +9,11 @@ Global Instance ascii_eqdec : EqDec ascii := ascii_dec.
 Global Instance string_eqdec : EqDec string := string_dec.
 
 Derive NoConfusion for ascii string.
-Derive NoConfusion EqDec for positive Z.
+Derive NoConfusion for positive Z.
+Definition positive_eqdec := Pos.eq_dec.
+Definition Z_eqdec := Z.eq_dec.
+#[global] Instance positive_EqDec : EqDec positive := positive_eqdec.
+#[global] Instance Z_EqDec : EqDec Z := Z_eqdec.
 
 Declare Scope metarocq_scope.
 
@@ -134,6 +138,8 @@ Tactic Notation "relativize" open_constr(c) :=
   evar (x : ty); replace c with x; subst x.
 
 (* A version of [sig] that avoids extraction errors about informative Prop instances, while not suffering from the lack of projections that plague [ex] *)
+Local Unset Allow StrictProp.
+
 Record sigP {A : Prop} {B : A -> Prop} := existP { projP1 : A ; projP2 : B projP1 }.
 Arguments sigP {A} B.
 Arguments existP {A} B _ _.

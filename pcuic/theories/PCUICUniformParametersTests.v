@@ -9,7 +9,7 @@ Set Default Goal Selector "!".
     reduction makes a changed parameter observably nonuniform. *)
 Section Prefixes.
   Local Instance identity_reduction : PositivityReduction :=
-    fun _ _ t v => t = v.
+    fun _ _ t v => Box (t = v).
   Context (Σ : global_env_ext).
   Definition owner := mkInd (MPfile ["UniformParameters"], "container") 0.
   Definition marker := mkInd (MPfile ["UniformParameters"], "marker") 0.
@@ -20,7 +20,7 @@ Section Prefixes.
   Proof.
     apply us_recursive; [now constructor | exact tt | |].
     - constructor; [|constructor]. exists (tRel 1).
-      split; [now apply up_reduct_red | constructor].
+      split; [apply up_reduct_red; now apply box | constructor].
     - repeat constructor.
   Defined.
 
@@ -50,7 +50,7 @@ Section Prefixes.
     - inversion eq; subst. contradiction.
     - discriminate.
     - discriminate.
-    - apply (descend _ _ _ rest args). cbn in reduced. congruence.
+    - apply (descend _ _ _ rest args). destruct reduced as [equal]. congruence.
     - discriminate.
     - discriminate.
   Qed.
@@ -60,7 +60,7 @@ Section Prefixes.
   Proof.
     intro red. remember (tSort s) as t eqn:e. revert e.
     induction red as [a b red|s0 s0' a b red ih|T0 s0' a b red ih|a b c ab ihab bc ihbc]; intros e.
-    - cbn in red. congruence.
+    - destruct red as [equal]. congruence.
     - discriminate.
     - discriminate.
     - specialize (ihab e). subst b. now apply ihbc.
@@ -117,21 +117,21 @@ End Prefixes.
     preserve the chosen result, rather than reconstructing an arbitrary one. *)
 Section Traversals.
   Local Instance example_reduction : PositivityReduction :=
-    fun _ _ t v => ((t = tRel 0) * (v = tRel 1))%type.
+    fun _ _ t v => Box (t = tRel 0 /\ v = tRel 1).
   Context (Σ : global_env_ext) (owner marker : inductive).
 
   Definition chosen_reduction :
     abstract_nested_constructor Σ owner marker [] 0 [] [] (tRel 0) (tRel 1).
   Proof.
-    eapply anc_reduction; [split; reflexivity |].
+    eapply anc_reduction; [apply box; split; reflexivity |].
     apply anc_closed. reflexivity.
   Defined.
 
   Example exact_reduced_output :
-    ∑ checked : reduction_uniform_source Σ owner [] 0 [] [] (tRel 0),
+    { checked : reduction_uniform_source Σ owner [] 0 [] [] (tRel 0) |
       uniform_render Σ owner.(inductive_mind) [] (fun ind => Box (ind = owner))
         (fun _ _ => unit) (fun Γ arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) 0 (fun _ => marker) [] []
-        (tRel 0) checked = tRel 1.
+        (tRel 0) checked = tRel 1 }.
   Proof. exact (reduction_abstraction_factor _ _ _ _ _ _ _ _ _ chosen_reduction). Qed.
 End Traversals.
 
@@ -139,7 +139,7 @@ End Traversals.
     isolates the declaration traversal; it does not assert kernel typing. *)
 Section MutualMembers.
   Local Instance identity_reduction_mutual : PositivityReduction :=
-    fun _ _ t v => t = v.
+    fun _ _ t v => Box (t = v).
   Definition mock_comparison (_ : global_env_ext) (_ : context)
       (_ _ _ : term) := unit.
   Context (Σ : global_env).

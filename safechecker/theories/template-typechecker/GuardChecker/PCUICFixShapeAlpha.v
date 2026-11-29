@@ -67,7 +67,7 @@ Proof.
     + rw !map_map. eapply map_All2_eq; tea. cbn. eauto.
   - (* Case *)
     destruct X as [Xpars [Xidx [Xctx Xret]]].
-    destruct e as [hpars [hidx [hsort [hinst [hctx hret]]]]].
+    destruct e as [hpars [hidx [[hsort] [[hinst] [hctx hret]]]]].
     rw /nl_predicate /=. f_equal.
     + f_equal.
       * rw !map_map. eapply map_All2_eq; tea. cbn. eauto.
@@ -83,11 +83,11 @@ Proof.
     f_equal; eauto.
   - (* Fix *)
     f_equal. rw !map_map. eapply map_All2_eq; tea.
-    intros x y [hty hbo] (hty' & hbo' & hr & hn & hs).
+    intros x y [hty hbo] (hty' & hbo' & [hr] & [hn] & [hs]).
     rw /map_def_anon /map_def_su /=. f_equal; eauto using anonymize_eq.
   - (* CoFix *)
     f_equal. rw !map_map. eapply map_All2_eq; tea.
-    intros x y [hty hbo] (hty' & hbo' & hr & hn & hs).
+    intros x y [hty hbo] (hty' & hbo' & [hr] & [hn] & [hs]).
     rw /map_def_anon /map_def_su /=. f_equal; eauto using anonymize_eq.
   - (* Prim *)
     depelim o; cbn in *; try reflexivity.
@@ -113,7 +113,7 @@ Theorem guard_skeleton_upto_names mfix mfix' idx :
 Proof.
   rw /upto_names => e. depelim e.
   rw /eq_mfixpoint in e.
-  induction e as [|d d' mfix mfix' [hty [hbo [hr [hn hs]]]] _ IH]; cbn; [done|].
+  induction e as [|d d' mfix mfix' [hty [hbo [[hr] [[hn] [hs]]]]] _ IH]; cbn; [done|].
   f_equal; [|done].
   rw /FixShape.guard_skeleton_def /skeleton_def /map_def_anon /map_def_su /=.
   f_equal; eauto using nl_skeleton_upto_names_gen, anonymize_eq.

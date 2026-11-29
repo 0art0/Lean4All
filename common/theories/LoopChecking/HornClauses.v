@@ -82,7 +82,7 @@ Module Clauses (LS : LevelSets).
 
   Definition eq_dec : forall (l1 l2 : t), {l1 = l2} + {l1 <> l2} := Classes.eq_dec.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
   End Clause.
 

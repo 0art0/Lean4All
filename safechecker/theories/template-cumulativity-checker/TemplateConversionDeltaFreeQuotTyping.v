@@ -50,7 +50,7 @@ Lemma quot_lift_argument_principal Γ lift u decl n1 n2 n3 n4 n5 n6 T
    Σ ⨾ Γ ⊢ n6.(aa_arg) : mkApps(tConst quot instance) arguments.
 Proof.
  destruct (quot_declared_schema wfΣ declared kind)
-   as [quot [mkr [eq [declq [dq hq hty hun hmk hrq hrm]]]]].
+   as [quot [mkr [eq [declq [dq [hq [hty [hun [hmk [hrq hrm]]]]]]]]]].
  cbn in typed.
  pose proof (annotated_app_head typed) as h5.
  pose proof (annotated_app_head h5) as h4.

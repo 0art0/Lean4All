@@ -668,7 +668,7 @@ Proof.
     by exact (rename_case_predicate_context (Σ := Σ) isdecl wfp).
   econstructor.
   - now eapply rename_wf_branches.
-  - eapply Forall2_All2 in wfbrs.
+  - eapply Forall2_All2 in wfbrs; [|exact (fun _ _ shape => shape)].
     eapply All2i_All2_mix_left in Hbrs; tea.
     eapply All2i_nth_hyp in Hbrs.
     eapply All2i_map_right, (All2i_impl Hbrs) => i cdecl br.
@@ -755,21 +755,19 @@ Lemma case_open_facts_typing {Γ ci p ps mdecl idecl indices brs} :
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
     (case_motive (case_predicate_context ci.(ci_ind) mdecl idecl p) p) brs ->
   forallb (on_free_vars (shiftnP #|Γ| xpred0)) p.(pparams) ->
-  [× test_context_k (fun k => on_free_vars (closedP k xpredT))
-       #|p.(pparams)| p.(pcontext),
-     on_free_vars (shiftnP #|p.(pcontext)| (shiftnP #|Γ| xpred0)) p.(preturn),
-     All (fun br => test_context_k (fun k => on_free_vars (closedP k xpredT))
-                      #|p.(pparams)| br.(bcontext) &&
-                    on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0))
-                      br.(bbody)) brs,
-     (* the match's type is an application of a COMPUTED spine, so what its
-        openness needs is the predicate context's, and its length *)
-     on_free_vars_ctx (shiftnP #|Γ| xpred0)
-       (case_predicate_context ci.(ci_ind) mdecl idecl p) &
-     #|case_predicate_context ci.(ci_ind) mdecl idecl p| = #|p.(pcontext)|].
+  test_context_k (fun k => on_free_vars (closedP k xpredT))
+    #|p.(pparams)| p.(pcontext) /\
+  on_free_vars (shiftnP #|p.(pcontext)| (shiftnP #|Γ| xpred0)) p.(preturn) /\
+  forallb (fun br => test_context_k (fun k => on_free_vars (closedP k xpredT))
+                        #|p.(pparams)| br.(bcontext) &&
+                      on_free_vars (shiftnP #|br.(bcontext)| (shiftnP #|Γ| xpred0))
+                        br.(bbody)) brs /\
+  on_free_vars_ctx (shiftnP #|Γ| xpred0)
+    (case_predicate_context ci.(ci_ind) mdecl idecl p) /\
+  #|case_predicate_context ci.(ci_ind) mdecl idecl p| = #|p.(pcontext)|.
 Proof.
   unshelve eapply (case_open_facts typing Σ _ _ _ _).
-  - intros Δ' v B _ hv. exact (subject_is_open_term hv, type_is_open_term hv).
+  - intros Δ' v B _ hv. exact (conj (subject_is_open_term hv) (type_is_open_term hv)).
   - intros Δ' hΔ. exact (wf_local_closed_context hΔ).
   - intros ind mdecl' idecl' hd.
     rw (declared_minductive_ind_npars (proj1 hd)).
@@ -786,7 +784,7 @@ Qed.
 Lemma conv_branches_rename {Γ p brs brs' typs P Δ f} :
   All (fun br =>
         ((All_local_env (lift_typing1 ren_conj) (Γ ,,, inst_case_branch_context p br))
-         × on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext))%type) brs ->
+         × Box (on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext)))%type) brs ->
   All3 (fun br br' ty =>
         (eq_context_upto_names br.(bcontext) br'.(bcontext)
          × ((Σ ⨾ Γ ,,, inst_case_branch_context p br ⊢
@@ -802,7 +800,7 @@ Proof.
   intros hall h hf.
   unfold conv_branches, conv_branch.
   induction h as [|br br' ty l l' l'' r rs ih] in hall |- *; [constructor|].
-  depelim hall. destruct p0 as [wfbr' hbrof].
+  depelim hall. destruct p0 as [wfbr' [hbrof]].
   destruct r as [eqb [hbod ihbod]].
   cbn. constructor; [|now apply ih].
   assert (hlenb : #|br.(bcontext)| = #|br'.(bcontext)|) by exact (All2_length eqb).
@@ -878,8 +876,8 @@ Proof.
     move: h. cbn. trivial. }
   rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
   destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-    as [hpctx hpreturn hbrsf hpctxof hpctxlen].
-  pose proof (nth_error_all hnthbr hbrsf) as hbr.
+    as [hpctx [hpreturn [hbrsf [hpctxof hpctxlen]]]].
+  pose proof (nth_error_forallb hnthbr hbrsf) as hbr.
   move/andP: hbr => [] hbctx hbbody.
   assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
   { rw closedn_ctx_on_free_vars.
@@ -887,7 +885,7 @@ Proof.
   (* the data of the 0-th branch *)
   pose proof Hbrty as Hbrty0.
   destruct Hbrty0 as [wf_brs brs_ty].
-  apply Forall2_All2 in wf_brs.
+  eapply Forall2_All2 in wf_brs; [|exact (fun _ _ shape => shape)].
   eapply All2i_All2_mix_left in brs_ty; tea.
   pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [hwfbr [halpha [hwfbrctx _]]].
   cbn [Nat.add] in hwfbrctx.
@@ -1522,7 +1520,7 @@ Proof.
     { move: hind. cbn. trivial. }
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hpctxof' hpctxlen].
+      as [hpctx [hpreturn [hbrsf [hpctxof' hpctxlen]]]].
     assert (hpctxof : on_free_vars_ctx (closedP #|p.(pparams)| xpredT) p.(pcontext)).
     { now rw test_context_k_closed_on_free_vars_ctx in hpctx. }
     (* the per-branch facts, transported from the [case_branch_typing] record *)
@@ -1530,14 +1528,14 @@ Proof.
               ((All_local_env (lift_typing1
                   (fun Γ' t T => ((Σ ;;; Γ' |- t : T) × rename_typing_pred Γ' t T)%type))
                   (Γ ,,, inst_case_branch_context p br))
-               × on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext))%type) brs).
+               × Box (on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext)))%type) brs).
     { eapply All_prod.
       - eapply All2i_All_right; [exact Hbrs|].
         intros i cdecl br (eqbctx & wfbrctx & _ & _).
         rw -(case_branch_context_eq (p := p) eqbctx).
         exact wfbrctx.
-      - eapply All_impl; [exact hbrsf|].
-        intros br h. move/andP: h => [] h1 _.
+      - eapply All_impl; [exact (forallb_All_box _ _ hbrsf)|].
+        intros br [h]. apply box. move/andP: h => [] h1 _.
         now rw test_context_k_closed_on_free_vars_ctx in h1. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (hrenpctx : renaming (shiftnP #|Γ ,,, predctx| P) Σ (Γ ,,, predctx)
@@ -1817,8 +1815,8 @@ Proof.
       move: h. cbn. trivial. }
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip Hside) (cbt_strip Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hpctxof hpctxlen].
-    pose proof (nth_error_all hnth hbrsf) as hbr.
+      as [hpctx [hpreturn [hbrsf [hpctxof hpctxlen]]]].
+    pose proof (nth_error_forallb hnth hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
     { rw closedn_ctx_on_free_vars.

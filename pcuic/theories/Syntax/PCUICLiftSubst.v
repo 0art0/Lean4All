@@ -746,7 +746,7 @@ Lemma nth_error_appP {A} (l l' : list A) (n : nat) : nth_error_app_spec l l' n (
 Proof.
   destruct (Nat.ltb n #|l|) eqn:lt; [apply Nat.ltb_lt in lt|apply Nat.ltb_nlt in lt].
   * rw nth_error_app_lt //.
-    destruct (snd (nth_error_Some' _ _) lt) as [x eq].
+    destruct (nth_error_Some' _ _ lt) as [x eq].
     rw eq.
     constructor; auto.
   * destruct (Nat.ltb n (#|l| + #|l'|)) eqn:ltb'; [apply Nat.ltb_lt in ltb'|apply Nat.ltb_nlt in ltb'].

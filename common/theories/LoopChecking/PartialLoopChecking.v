@@ -505,17 +505,18 @@ Section InnerLoop.
       Clauses.Equal premconclW (cls ⇂ W) & Clauses.Equal conclW (Clauses.diff (cls ↓ W) (cls ⇂ W))]).
 
     #[tactic="idtac"]
-    Equations? inner_loop_partition (m : model) (upd : strictly_updates cls W init_model m) :
-      result W LevelSet.empty cls m
-      by wf (measure W cls m) lt :=
-      inner_loop_partition m upd with loop W LevelSet.empty premconclW (restrict_model W m) (restrict_model W m) _ _ := {
+    Equations? inner_loop_partition_step (m : model) (upd : strictly_updates cls W init_model m)
+      (recur : forall m', strictly_updates cls W init_model m' ->
+        (measure W cls m' < measure W cls m)%nat -> result W LevelSet.empty cls m') :
+      result W LevelSet.empty cls m :=
+      inner_loop_partition_step m upd recur with loop W LevelSet.empty premconclW (restrict_model W m) (restrict_model W m) _ _ := {
         (* premconclW = cls ⇂ W , conclW = (Clauses.diff (cls ↓ W) (cls ⇂ W)) *)
         | Loop u incl isl => Loop u _ (loop_on_subset _ isl)
         (* We have a model for (cls ⇂ W), we try to extend it to a model of (csl ↓ W).
           By invariant Wr ⊂ W *)
         | Model Wr mr empWr with inspect (check_model conclW (Wr, model_update m (model_model mr))) := {
           | exist None eqm => Model Wr {| model_model := model_update m (model_model mr) |} _
-          | exist (Some (Wconcl, mconcl)) eqm with inner_loop_partition mconcl _ := {
+          | exist (Some (Wconcl, mconcl)) eqm with recur mconcl _ _ := {
             (* Here Wr ⊂ Wconcl by invariant *)
               | Loop u incl isl => Loop u incl isl
               | Model Wr' mr' UWconcl => Model (LevelSet.union Wconcl Wr') {| model_model := model_model mr' |} _ }
@@ -527,7 +528,7 @@ Section InnerLoop.
             } }.
     Proof.
       all:try solve [try apply LevelSet.subset_spec; try reflexivity].
-      all:cbn [model_model]; clear loop inner_loop_partition.
+      all:cbn [model_model]; clear loop recur.
       all:try apply LevelSet.subset_spec in hsub.
       all:auto.
       all:try destruct prf as [WV neW UW clsW eqprem eqconcl].
@@ -613,6 +614,12 @@ Section InnerLoop.
         rw union_restrict_with_concl in mu.
         now rw (clauses_conclusions_eq _ _ clsW).
     Qed.
+    Definition inner_loop_partition (m : model) (upd : strictly_updates cls W init_model m) :
+      result W LevelSet.empty cls m :=
+      Fix (wf_precompose lt (measure W cls) lt_wf)
+        (fun m => strictly_updates cls W init_model m -> result W LevelSet.empty cls m)
+        (fun m recur upd => inner_loop_partition_step m upd (fun m' upd' lt => recur m' lt upd'))
+        m upd.
   End innerloop_partition.
 
   (* We first partition the clauses among those that mention only W and the ones that can mention other atoms.
@@ -666,15 +673,18 @@ Qed.
 Local Open Scope Z_scope.
 
 #[tactic="idtac"]
-Equations? loop (V : LevelSet.t) (U : LevelSet.t) (cls : clauses) (minit m : model)
-  (prf : [/\ clauses_levels cls ⊂_lset V, only_model_of V minit & is_update_of cls U minit m]) : result V U cls minit
-  by wf (loop_measure V U) lexprod_rel :=
-  loop V U cls minit m prf with inspect (check_model cls (U, m)) :=
+Equations? loop_step (V : LevelSet.t) (U : LevelSet.t) (cls : clauses) (minit m : model)
+  (prf : [/\ clauses_levels cls ⊂_lset V, only_model_of V minit & is_update_of cls U minit m])
+  (recur : forall (V' U' : LevelSet.t) (cls' : clauses) (minit m : model),
+    [/\ clauses_levels cls' ⊂_lset V', only_model_of V' minit & is_update_of cls' U' minit m] ->
+    lexprod_rel (loop_measure V' U') (loop_measure V U) -> result V' U' cls' minit) :
+  result V U cls minit :=
+  loop_step V U cls minit m prf recur with inspect (check_model cls (U, m)) :=
     | exist None eqm => Model U {| model_model := m |} _
     | exist (Some (W, m')) eqm with inspect (LevelSet.equal W V) := {
       | exist true eq := Loop (of_level_map minit (check_model_defined_init_map prf eqm)) _ _
       (* Loop on cls ↓ W, with |W| < |V| *)
-      | exist false neq with inner_loop V U minit loop W (cls ↓ W) m' _ :=
+      | exist false neq with inner_loop V U minit recur W (cls ↓ W) m' _ :=
         { | Loop u incl isloop := Loop u _ (loop_on_subset _ isloop)
           | Model Wc mwc _
           (* We get a model for (cls ↓ W), we check if it extends to all clauses.
@@ -683,7 +693,7 @@ Equations? loop (V : LevelSet.t) (U : LevelSet.t) (cls : clauses) (minit m : mod
           { | exist None eqm' => Model (LevelSet.union W Wc) {| model_model := mwc.(model_model) |} _
             | exist (Some (Wcls, mcls)) eqm' with inspect (LevelSet.equal Wcls V) := {
               | exist true _ := Loop (of_level_map minit (check_model_defined_init_map prf eqm)) _ _
-              | exist false neq' with loop V (LevelSet.union W Wcls) cls minit mcls _ := {
+              | exist false neq' with recur V (LevelSet.union W Wcls) cls minit mcls _ _ := {
                 (* Here Wcls < V, we've found a model for all of the clauses with conclusion
                   in W, which can now be fixed. We concentrate on the clauses whose
                   conclusion is different. Clearly |W| < |V|, but |Wcls| is not
@@ -694,7 +704,7 @@ Equations? loop (V : LevelSet.t) (U : LevelSet.t) (cls : clauses) (minit m : mod
       }
     .
 Proof.
-  all:cbn -[of_level_map cls_diff clauses_with_concl restrict_clauses]; clear loop.
+  all:cbn -[of_level_map cls_diff clauses_with_concl restrict_clauses]; clear recur.
   all:try solve [intuition auto].
   all:try eapply levelset_neq in neq.
   all:have cls_sub := clauses_conclusions_levels cls.
@@ -844,5 +854,17 @@ Proof.
 Qed.
 
 Transparent lexprod_rel_wf.
+
+Definition loop (V U : LevelSet.t) (cls : clauses) (minit m : model)
+    (prf : [/\ clauses_levels cls ⊂_lset V, only_model_of V minit & is_update_of cls U minit m]) :
+    result V U cls minit :=
+  Fix (wf_precompose lexprod_rel (fun bounds => loop_measure (fst bounds) (snd bounds)) lexprod_rel_wf)
+    (fun bounds => forall (cls : clauses) (minit m : model),
+      [/\ clauses_levels cls ⊂_lset fst bounds, only_model_of (fst bounds) minit &
+        is_update_of cls (snd bounds) minit m] -> result (fst bounds) (snd bounds) cls minit)
+    (fun bounds recur cls minit m prf =>
+      loop_step (fst bounds) (snd bounds) cls minit m prf
+        (fun V' U' cls' minit' m' prf' lt => recur (V', U') lt cls' minit' m' prf'))
+    (V, U) cls minit m prf.
 
 End LoopCheckingImpl.

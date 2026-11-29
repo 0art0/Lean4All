@@ -3467,10 +3467,10 @@ Proof.
 Qed.
 
 Lemma copy_args_all (h11 : mvp_args_r11_capb_mt ue D target md mt0 caps k cmd = true) :
-  All2 (fun a p => mvp_arg_capb_mt ue D target md mt0 caps ui a p = true × is_assumption p) (List.rev k.2) cmd.(ind_params).
+  All2 (fun a p => Box (mvp_arg_capb_mt ue D target md mt0 caps ui a p) × Box (is_assumption p)) (List.rev k.2) cmd.(ind_params).
 Proof.
-  have hass : All (fun d => is_assumption d) cmd.(ind_params).
-  { move: (proj1 copy_icontainer_g). rw /mvp_icontainer => /andP [/andP [_ h] _]. exact (forallb_All _ _ h). }
+  have hass : All (fun d => Box (is_assumption d)) cmd.(ind_params).
+  { move: (proj1 copy_icontainer_g). rw /mvp_icontainer => /andP [/andP [_ h] _]. exact (forallb_All_box _ _ h). }
   have h := All2_rev _ _ _ _ _ (forallb2_All2 (proj1 (andb_prop _ _ h11))). rw List.rev_involutive in h.
   exact (All2_All_mix_right hass h).
 Qed.
@@ -4022,8 +4022,8 @@ Proof.
   apply subslet_closed. rw /subst_instance /subst_instance_context /map_context_su.
   apply All2_map_right.
   have hall : All (fun p => In p cmd.(ind_params)) cmd.(ind_params).
-  { apply Forall_All, Forall_forall. intros x hx. exact hx. }
-  apply (All2_impl (All2_All_mix_right hall (copy_args_all h11))). intros a p [[ha hp] hin].
+  { eapply Forall_All; [exact (fun _ hx => hx)|]. apply Forall_forall. intros x hx. exact hx. }
+  apply (All2_impl (All2_All_mix_right hall (copy_args_all h11))). intros a p [[[ha] [hp]] hin].
   destruct (copy_arg_tgt_ag wfΣt a p hin ha) as [e ht]. split; [|split].
   - destruct p as [na [bd|] ty s]; easy.
   - exact e.
@@ -4662,7 +4662,7 @@ Lemma prod_dom_rel {Σ' : global_env_ext} {Γ na s1 s2 A B T} :
 Proof.
   intros h. remember (tProd na s1 s2 A B) as t eqn:et. induction h; try discriminate; [|eauto|eauto|eauto].
   injection et as -> -> -> -> ->.
-  clear X. destruct l as [_ [s' [_ [[e r]]]]].
+  destruct l as [_ [s' [_ [[e r]]]]].
   cbn in e, r. subst s'. exact r.
 Qed.
 

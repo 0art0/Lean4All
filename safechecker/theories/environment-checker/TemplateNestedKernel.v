@@ -120,7 +120,7 @@ End Correctness.
 Theorem nested_kernel_environment_sound {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} guard
  (resources:direct_inductive_resources guard) positivity (psound:nested_positivity_sound positivity) raw checked
  (execution:nested_kernel_environment use_sprop guard positivity raw ↦ Some checked) :
- ∥ ∑ Σ,(wf Σ * (trans_global_env Σ=Some checked)) * retroknowledge_wellformed_env Σ ∥.
+ ∥ ∑ Σ,(wf Σ * Box (trans_global_env Σ=Some checked)) * Box (retroknowledge_wellformed_env Σ) ∥.
 Proof.
  unfold nested_kernel_environment,direct_global_environment in execution.
  destruct(on_global_univs_dec raw.(Ast.Env.universes)) as [univs|bad].
@@ -129,9 +129,9 @@ Proof.
  destruct returned as [domain finished]. specialize(finished domain). cbn in finished. injection finished as <-.
  destruct(nested_kernel_declarations_sound guard resources positivity psound raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge)
    univs raw.(Ast.Env.declarations) decls computed) as [[sources [[[wfdecls translated] hretro] _]]].
- apply sq. exists(mk_global_env raw.(Ast.Env.universes) sources raw.(Ast.Env.retroknowledge)). split; [split|exact hretro].
+ apply sq. exists(mk_global_env raw.(Ast.Env.universes) sources raw.(Ast.Env.retroknowledge)). split; [split|exact (box hretro)].
  - exact(box univs,wfdecls).
- - unfold trans_global_env. cbn[declarations universes retroknowledge]. now rw translated.
+ - apply box. unfold trans_global_env. cbn[declarations universes retroknowledge]. now rw translated.
 Qed.
 
 
@@ -307,7 +307,7 @@ Proof.
  destruct resources as [injectivity normalization comparison guarded].
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
- destruct(guarded Σ _ wfΣ prefix) as [guardPrefix].
+ pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
  unfold nested_inductive,direct_raw_ext,direct_prefix. cbv zeta. cbn.
  unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
  apply nested_run_refines_bind; [apply nested_run_refines_refl|].
@@ -329,7 +329,8 @@ Proof.
  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
  destruct(injectivity _ wfAr) as [hInjAr],(normalization _ wfAr) as [hNormAr],
-   (comparison _ wfAr) as [hComparisonAr],(guarded _ _ wfAr pending) as [guardPending].
+   (comparison _ wfAr) as [hComparisonAr].
+ pose proof (guarded _ _ wfAr pending) as guardPending.
  assert(prefixCompleted:trans_global_decls Σ.1.(declarations)=
    Some(staged_completed_view(stage_arities decls kn (trans_mutual_signature md)))).
  { rw(nested_staged_completed_prefix decls kn _ rawFresh). exact translated. }
@@ -614,21 +615,21 @@ Theorem run_template_nested_kernel_environment_uniform_sound {gc:GuardChecker}{t
  run_template_nested_kernel_environment sprop raw ↦ Some checked ->
  ∥∑ (cf:checker_flags)Σ,
  @wf (uniform_comparison_positivity_criterion(convSpec0 typing)) cf gc Σ *
- (trans_global_env Σ=Some checked)∥.
+ Box (trans_global_env Σ=Some checked)∥.
 Proof.
  intro computed. destruct certificate as [cf gcc tgco tgob -> assumptions].
  destruct(nested_kernel_environment_sound (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
    (pst:=uniform_comparison_positivity_stable) template_recursive_guard
    (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
    template_uniform_positivity_check template_uniform_positivity_sound raw checked computed)
-   as [[Σ [[wellformed translated] hretro]]].
+   as [[Σ [[wellformed translated] _]]].
  apply sq. exists cf,Σ. now split.
 Qed.
 
 Theorem run_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw (certificate:direct_kernel_environment_certificate sprop) checked :
  run_template_nested_kernel_environment sprop raw ↦ Some checked ->
- ∥ ∑ (cf:checker_flags) Σ,wf Σ * (trans_global_env Σ=Some checked) ∥.
+ ∥ ∑ (cf:checker_flags) Σ,wf Σ * Box (trans_global_env Σ=Some checked) ∥.
 Proof.
  intro computed.
  destruct(run_template_nested_kernel_environment_uniform_sound sprop raw certificate checked computed)
@@ -645,7 +646,7 @@ Theorem run_template_nested_kernel_environment_criterion_sound {gc:GuardChecker}
  ∥ ∑ (cf:checker_flags) Σ,@wf pc cf gc Σ * (trans_global_env Σ=Some checked) ∥.
 Proof.
  intro computed.
- destruct(run_template_nested_kernel_environment_sound sprop raw certificate checked computed) as [[cf [Σ [wfΣ translated]]]].
+ destruct(run_template_nested_kernel_environment_sound sprop raw certificate checked computed) as [[cf [Σ [wfΣ [translated]]]]].
  apply sq. exists cf,Σ. split;[exact(wf_production_transfer(accepts cf) Σ wfΣ)|exact translated].
 Qed.
 
@@ -659,7 +660,7 @@ Definition check_template_nested_kernel_environment {gc:GuardChecker} {tgc:Templ
 Theorem check_template_nested_kernel_environment_sound {gc:GuardChecker} {tgc:TemplateGuardChecker}
  sprop raw certificate terminates checked :
  check_template_nested_kernel_environment sprop raw certificate terminates=Some checked ->
- ∥ ∑ (cf:checker_flags) Σ,wf Σ * (trans_global_env Σ=Some checked) ∥.
+ ∥ ∑ (cf:checker_flags) Σ,wf Σ * Box (trans_global_env Σ=Some checked) ∥.
 Proof.
  intro accepted. pose proof(computed:=proj2(hasdef_equiv _ _ terminates) accepted).
  exact(run_template_nested_kernel_environment_sound sprop raw certificate checked computed).
@@ -1017,8 +1018,10 @@ Theorem check_template_nested_kernel_environment_correct
  raw(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(run_template_nested_kernel_environment use_sprop raw)):
  (check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw ->
-  ∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ ∥) /\
- (∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥ ->
+  ∥ ∑ Σ,ProofProduct (trans_global_env Σ = Some raw /\ retroknowledge_wellformed_env Σ)
+      (wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ) ∥) /\
+ (∥ ∑ Σ,ProofProduct (trans_global_env Σ = Some raw /\ retroknowledge_wellformed_env Σ)
+      (wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ * nested_env_fixfree Σ) ∥ ->
   check_template_nested_kernel_environment use_sprop raw certificate terminates=Some raw).
 Proof.
  split.
@@ -1027,9 +1030,9 @@ Proof.
      (pst:=uniform_comparison_positivity_stable) template_recursive_guard
      (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
      template_uniform_positivity_check template_uniform_positivity_sound raw raw computed)
-     as [[Σ [[wellformed translated] hretro]]].
-   apply sq. exists Σ. split; [split; [exact wellformed|exact translated]|exact hretro].
- - intros[[Σ[[[valid erased] hretro] fixfree]]].
+     as [[Σ [[wellformed [translated]] [hretro]]]].
+   apply sq. exists Σ. constructor; [now split|exact wellformed].
+ - intros [[Σ [[erased hretro] [valid fixfree]]]].
    exact(check_template_nested_kernel_environment_complete assumptions Σ raw valid erased hretro fixfree certificate terminates).
 Qed.
 
@@ -1039,7 +1042,8 @@ Theorem check_template_nested_kernel_environment_rejects
  raw(certificate:direct_kernel_environment_certificate use_sprop)
  (terminates:defined(run_template_nested_kernel_environment use_sprop raw)):
  check_template_nested_kernel_environment use_sprop raw certificate terminates=None ->
- ~∥ ∑ Σ,(wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ*(trans_global_env Σ=Some raw))*retroknowledge_wellformed_env Σ*nested_env_fixfree Σ ∥.
+ ~∥ ∑ Σ,ProofProduct (trans_global_env Σ = Some raw /\ retroknowledge_wellformed_env Σ)
+      (wf (positivity_criterion:=uniform_comparison_positivity_criterion (convSpec0 typing)) Σ * nested_env_fixfree Σ) ∥.
 Proof.
  intros rejected wellformed.
  pose proof(proj2(check_template_nested_kernel_environment_correct assumptions raw certificate terminates)wellformed)as accepted.

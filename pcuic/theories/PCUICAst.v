@@ -1590,7 +1590,7 @@ Proof.
   destruct a; destruct hp; cbn in *. unfold mapu_array_model; cbn.
   rtoProp. destruct p0. f_equal; intuition eauto.
   eapply forallb_All in H2. eapply All_prod in a; tea.
-  eapply All_map_id, All_impl; tea. intuition eauto. apply hg; intuition auto.
+  All_map. eapply All_impl; tea. intuition eauto. apply hg; intuition auto.
 Qed.
 
 Lemma test_primu_test_primu_tPrimProp {P : term -> Type} {pu put} {pu' : Universe.t -> bool} {put' : term -> bool} p f g :
@@ -1637,7 +1637,7 @@ Lemma case_brs_map_spec {A B} {P : A -> Type} {l} {f g : A -> B}
   map_branches f h l = map_branches g h' l.
 Proof.
   intros. red in X.
-  eapply All_map_eq. eapply All_impl; eauto. simpl; intros.
+  eapply All_map_eq; [|exact (fun _ proof => proof)]. eapply All_impl; eauto. simpl; intros.
   destruct X0.
   apply map_branch_eq_spec; eauto.
 Qed.
@@ -1803,7 +1803,7 @@ Lemma case_brs_map_spec_cond {A B} {P : A -> Type} pctx p {l} {f g : A -> B} {h 
 Proof.
   intros. red in X.
   eapply forallb_All in H.
-  eapply All_map_eq.
+  eapply All_map_eq; [|exact (fun _ proof => proof)].
   eapply All_prod in X; tea. clear H.
   eapply All_impl; eauto. simpl; intros br [[]%andb_and []].
   apply map_branch_eq_spec; eauto.
@@ -1817,7 +1817,7 @@ Lemma case_brs_map_k_spec {A B} {P : A -> Type} {k l} {f g : nat -> A -> B} {h h
   map_branches_k f h k l = map_branches_k g h' k l.
 Proof.
   intros. red in X.
-  eapply All_map_eq. eapply All_impl; eauto. simpl; intros.
+  eapply All_map_eq; [|exact (fun _ proof => proof)]. eapply All_impl; eauto. simpl; intros.
   apply map_branch_k_eq_spec; eauto.
   unfold shiftf. now apply H.
 Qed.
@@ -1831,7 +1831,7 @@ Lemma case_brs_forallb_map_spec {A B} {P : A -> Type} {pctx p : A -> bool}
   map (map_branch f h) l = map (map_branch g h') l.
 Proof.
   intros.
-  eapply All_map_eq. red in X. apply forallb_All in H.
+  eapply All_map_eq; [|exact (fun _ proof => proof)]. red in X. apply forallb_All in H.
   eapply All_impl. eapply All_prod. exact X. exact H. simpl.
   intros [bctx bbod] [Hbr hb]. cbn in *.
   unfold map_branch; cbn. f_equal.

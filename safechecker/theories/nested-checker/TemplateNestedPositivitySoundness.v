@@ -2269,7 +2269,7 @@ Proof.
 Qed.
 Definition nested_typed_constructor_input i (raw:Ast.Env.constructor_body) (cd:constructor_body) : Type :=
  (∑ T, arities_env Σ kn md ⨾ [] ⊢ cd.(cstr_type) : T) *
- (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+ Box (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd=raw) *
  nested_constructor_telescope(mkInd kn i) cd.(cstr_type).
 Theorem template_nested_typed_constructors_sound rawmd i rawconstructors constructors
@@ -2280,7 +2280,7 @@ Theorem template_nested_typed_constructors_sound rawmd i rawconstructors constru
    (map ind_realargs md.(ind_bodies)) i rawconstructors ↦ true) :
  ∥ All (fun cd=>comparison_positive_constructor (convSpec0 typing) Σ kn md i [] cd.(cstr_type)) constructors ∥.
 Proof.
- induction inputs as [|raw cd raws cds [[typed encoded] shape] inputs ih].
+ induction inputs as [|raw cd raws cds [[typed [encoded]] shape] inputs ih].
  - apply sq. constructor.
  - apply nested_partial_bind_inv in execution as [[|] [head tail]].
    + destruct(ih tail) as [rest]. destruct typed as [T typed].

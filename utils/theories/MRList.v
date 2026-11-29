@@ -2,9 +2,9 @@ From Equations Require Import Equations.
 From Stdlib Require Import Bool Arith Lia SetoidList Utf8.
 From MetaRocq.Utils Require Import MRPrelude MRRelations.
 
-Set Equations Transparent.
+Local Unset Allow StrictProp.
 
-Derive Signature for InA.
+Set Equations Transparent.
 
 Export ListNotations.
 
@@ -108,31 +108,30 @@ Proof.
     now rewrite <- IHl.
 Qed.
 
+Local Fixpoint rev_acc {A} (l acc : list A) : list A :=
+  match l with
+  | [] => acc
+  | x :: xs => rev_acc xs (x :: acc)
+  end.
+
 Definition rev {A} (l : list A) : list A :=
-  let fix aux (l : list A) (acc : list A) : list A :=
-      match l with
-      | [] => acc
-      | x :: l => aux l (x :: acc)
-      end
-  in aux l [].
+  rev_acc l [].
+
+Local Fixpoint rev_map_acc {A B} (f : A -> B) (l : list A) (acc : list B) : list B :=
+  match l with
+  | [] => acc
+  | x :: xs => rev_map_acc f xs (f x :: acc)
+  end.
 
 Definition rev_map {A B} (f : A -> B) (l : list A) : list B :=
-  let fix aux (l : list A) (acc : list B) : list B :=
-      match l with
-      | [] => acc
-      | x :: l => aux l (f x :: acc)
-      end
-  in aux l [].
+  rev_map_acc f l [].
 
 Fact rev_cons :
   forall {A} {l} {a : A},
     rev (a :: l) = (rev l ++ [a])%list.
 Proof.
   intro A.
-  unfold rev.
-  match goal with
-  | |- forall l a, ?faux _ _ = _ => set (aux := faux)
-  end.
+  unfold rev. set (aux := @rev_acc A).
   assert (h : forall l acc, aux l acc = (aux l [] ++ acc)%list).
   { intro l. induction l ; intro acc.
     - cbn. reflexivity.
@@ -141,44 +140,37 @@ Proof.
       auto with datatypes.
   }
   intros l a.
-  apply h.
+  exact (h l [a]).
 Defined.
 
 Fact rev_map_cons :
   forall {A B} {f : A -> B} {l} {a : A},
     rev_map f (a :: l) = (rev_map f l ++ [f a])%list.
 Proof.
-  intros A B f.
-  unfold rev_map.
-  match goal with
-  | |- forall l a, ?faux _ _ = _ => set (aux := faux)
-  end.
-  assert (h : forall l acc, aux l acc = (aux l [] ++ acc)%list).
-  { intro l. induction l ; intro acc.
-    - cbn. reflexivity.
-    - cbn. rewrite (IHl [f a]). rewrite IHl.
-      change (f a :: acc) with ([f a] ++ acc)%list.
-      auto with datatypes.
-  }
-  intros l a.
-  apply h.
+  intros A B f l a. unfold rev_map. cbn [rev_map_acc].
+  assert (H : forall xs acc tail,
+    rev_map_acc f xs (acc ++ tail) = rev_map_acc f xs acc ++ tail).
+  { induction xs as [|x xs IH]; intros acc tail.
+    - reflexivity.
+    - change (rev_map_acc f xs ((f x :: acc) ++ tail) =
+              rev_map_acc f xs (f x :: acc) ++ tail).
+      apply IH. }
+  exact (H l [] [f a]).
 Defined.
 
 Fact length_rev :
   forall {A} {l : list A},
     List.length (rev l) = List.length l.
 Proof.
-  intro A.
-  unfold rev.
-  match goal with
-  | |- context [ List.length (?faux _ _) ] => set (aux := faux)
-  end.
-  assert (h : forall l acc, List.length (aux l acc) = (List.length acc + List.length l)%nat).
-  { intro l. induction l ; intro acc.
-    - cbn. auto with arith.
-    - cbn. rewrite IHl. cbn. auto with arith.
-  }
-  intro l. apply h.
+  intros A l.
+  assert (H : forall (xs acc : list A),
+    List.length (rev_acc xs acc) = (List.length xs + List.length acc)%nat).
+  { induction xs as [|x xs IH]; intros acc.
+    - reflexivity.
+    - transitivity (List.length xs + S (List.length acc))%nat.
+      + exact (IH (x :: acc)).
+      + apply Nat.add_succ_r. }
+  exact (eq_trans (H l []) (Nat.add_0_r (List.length l))).
 Defined.
 #[global] Hint Rewrite @length_rev : len.
 
@@ -186,18 +178,15 @@ Fact length_rev_map :
   forall {A B} {f : A -> B} {l : list A},
     List.length (rev_map f l) = List.length l.
 Proof.
-  intros A B f.
-  unfold rev_map.
-  match goal with
-  | |- context [ List.length (?faux _ _) ] => set (aux := faux)
-  end.
-  assert (h : forall l acc, List.length (aux l acc) =
-                       (List.length acc + List.length l)%nat).
-  { intro l. induction l ; intro acc.
-    - cbn. auto with arith.
-    - cbn. rewrite IHl. cbn. auto with arith.
-  }
-  intro l. apply h.
+  intros A B f l.
+  assert (H : forall (xs : list A) (acc : list B),
+    List.length (rev_map_acc f xs acc) = (List.length xs + List.length acc)%nat).
+  { induction xs as [|x xs IH]; intros acc.
+    - reflexivity.
+    - transitivity (List.length xs + S (List.length acc))%nat.
+      + exact (IH (f x :: acc)).
+      + apply Nat.add_succ_r. }
+  exact (eq_trans (H l []) (Nat.add_0_r (List.length l))).
 Defined.
 #[global] Hint Rewrite @length_rev_map : len.
 
@@ -367,13 +356,13 @@ Proof.
   destruct l, n; simpl; congruence.
 Qed.
 
-Lemma nth_error_Some' {A} l n : (∑ x : A, nth_error l n = Some x) <~> n < length l.
+Lemma nth_error_Some' {A} l n :
+  n < length l -> { x : A | nth_error l n = Some x }.
 Proof.
-  revert n. induction l; destruct n; simpl.
-  - split; [now destruct 1 | intros H'; exfalso; inversion H'].
-  - split; [now destruct 1 | intros H'; exfalso; inversion H'].
-  - split; now intuition eauto with arith.
-  - destruct (IHl n); split; intros; auto with arith.
+  intro H. apply nth_error_Some in H.
+  destruct (nth_error l n) eqn:E.
+  - now exists a.
+  - contradiction.
 Qed.
 
 Lemma nth_error_spec {A} (l : list A) (n : nat) : nth_error_Spec l n (nth_error l n).
@@ -1126,8 +1115,8 @@ Qed.
 
 Lemma nth_nth_error' {A} {i} {l : list A} {d v} :
   nth i l d = v ->
-  (nth_error l i = Some v) +
-  (nth_error l i = None /\ v = d).
+  {nth_error l i = Some v} +
+  {nth_error l i = None /\ v = d}.
 Proof.
   move: i v. elim: l => [|hd tl IH] //.
   - case => /= //; now right.

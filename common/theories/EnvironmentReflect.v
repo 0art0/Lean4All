@@ -19,6 +19,7 @@ Ltac Tauto.intuition_solver ::= auto with *.
     case: (@forallbP _ _ _ _ (fun _ => eqb_specT _ _)) => H; constructor.
     all: setoid_rewrite Forall_forall in H.
     { move => c.
+      change {ds | lookup_envs Σ' c = ds ++ lookup_envs Σ c}.
       specialize (fun d => H (c, d)).
       cbn [fst] in *.
       specialize (fun pf : { d : _ | In (c, d) _ } => H (proj1_sig pf) (proj2_sig pf)).
@@ -33,6 +34,7 @@ Ltac Tauto.intuition_solver ::= auto with *.
     { intro H'; apply H; clear H; intros [c ?]; specialize (H' c).
       destruct H' as [decls H'].
       cbn [fst].
+      fold (lookup_envs Σ' c) in H'.
       rw H' length_app Nat.add_sub skipn_all_app //. }
   Qed.
 
@@ -70,48 +72,56 @@ Ltac Tauto.intuition_solver ::= auto with *.
   Proof.
     rw /extends/extendsb.
     case: extends_decls_partT; case: Retroknowledge.extendsT; case: ContextSet.subsetP; cbn;
-      constructor; intuition.
+      constructor; intuition; constructor; assumption.
   Qed.
 
   Lemma extends_declsT Σ Σ' : reflectT (extends_decls Σ Σ') (extends_declsb Σ Σ').
   Proof.
     rw /extends_decls/extends_declsb.
     case: extends_decls_partT; case: eqb_specT; case: eqb_specT; cbn;
-      constructor; intuition.
+      constructor; intuition; constructor; assumption.
   Qed.
 
   Lemma extends_strictly_on_declsT Σ Σ' : reflectT (extends_strictly_on_decls Σ Σ') (extends_strictly_on_declsb Σ Σ').
   Proof.
     rw /extends_strictly_on_decls/extends_strictly_on_declsb.
     case: strictly_extends_decls_partT; case: Retroknowledge.extendsT; case: ContextSet.subsetP; cbn;
-      constructor; intuition.
+      constructor; intuition; constructor; assumption.
   Qed.
 
   Lemma strictly_extends_declsT Σ Σ' : reflectT (strictly_extends_decls Σ Σ') (strictly_extends_declsb Σ Σ').
   Proof.
     rw /strictly_extends_decls/strictly_extends_declsb.
     case: strictly_extends_decls_partT; case: eqb_specT; case: eqb_specT; cbn;
-      constructor; intuition.
+      constructor; intuition; constructor; assumption.
   Qed.
 
-  Lemma extends_spec Σ Σ' : extendsb Σ Σ' <~> extends Σ Σ'.
+  Lemma extends_spec Σ Σ' : Box (extendsb Σ Σ') <~> extends Σ Σ'.
   Proof.
-    case: extendsT; split; intuition congruence.
+    split.
+    - intros [h]. exact (elimT (extendsT Σ Σ') h).
+    - intros h. exact (box (introT (extendsT Σ Σ') h)).
   Qed.
 
-  Lemma extends_decls_spec Σ Σ' : extends_declsb Σ Σ' <~> extends_decls Σ Σ'.
+  Lemma extends_decls_spec Σ Σ' : Box (extends_declsb Σ Σ') <~> extends_decls Σ Σ'.
   Proof.
-    case: extends_declsT; split; intuition congruence.
+    split.
+    - intros [h]. exact (elimT (extends_declsT Σ Σ') h).
+    - intros h. exact (box (introT (extends_declsT Σ Σ') h)).
   Qed.
 
-  Lemma extends_strictly_on_decls_spec Σ Σ' : extends_strictly_on_declsb Σ Σ' <~> extends_strictly_on_decls Σ Σ'.
+  Lemma extends_strictly_on_decls_spec Σ Σ' : Box (extends_strictly_on_declsb Σ Σ') <~> extends_strictly_on_decls Σ Σ'.
   Proof.
-    case: extends_strictly_on_declsT; split; intuition congruence.
+    split.
+    - intros [h]. exact (elimT (extends_strictly_on_declsT Σ Σ') h).
+    - intros h. exact (box (introT (extends_strictly_on_declsT Σ Σ') h)).
   Qed.
 
-  Lemma strictly_extends_decls_spec Σ Σ' : strictly_extends_declsb Σ Σ' <~> strictly_extends_decls Σ Σ'.
+  Lemma strictly_extends_decls_spec Σ Σ' : Box (strictly_extends_declsb Σ Σ') <~> strictly_extends_decls Σ Σ'.
   Proof.
-    case: strictly_extends_declsT; split; intuition congruence.
+    split.
+    - intros [h]. exact (elimT (strictly_extends_declsT Σ Σ') h).
+    - intros h. exact (box (introT (strictly_extends_declsT Σ Σ') h)).
   Qed.
 
   Definition compatible_globalsb (Σ Σ' : global_declarations) : bool

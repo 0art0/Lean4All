@@ -86,8 +86,7 @@ Proof.
      have enough : container.(ind_npars) <= #|args|.
      { rw count (nested_declared_inductive_arity (wfΣ := wfΣ) _ _ _ _ declared) -parameters. cbn. lia. }
      have params_scope : closedn_ctx 0 (smash_context [] container.(ind_params)).
-     { apply closedn_ctx_spec. apply (closed_smash_context_unfold 0 _).
-       apply closedn_ctx_spec. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
+     { apply closedn_smash_context. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
      pose proof (nested_copy_sources_scoped Σ wfΣ _ _ _ _ declared zero parameters count) as sources_scope.
      rw length_firstn (Nat.min_l _ _ enough) in sources_scope.
      (* Traverse source constructors and their numbered expansions together. *)
@@ -208,7 +207,7 @@ Theorem generic_copy_capture_total copy (origin : generic_copy_origin copy) prot
 Proof.
  have roots_scope : forallb (closedn #|gco_context _ origin|)
    (firstn (gco_uniform _ origin) copy.(nncopy_arguments)).
- { apply All_forallb, All_firstn, forallb_All. exact (gco_arguments_scoped _ origin). }
+ { apply All_box_forallb, All_firstn, forallb_All_box. exact (gco_arguments_scoped _ origin). }
  destruct (capture_prune_total _ _ protected (gco_context_scoped _ origin) roots_scope)
    as [mask computed].
  exists origin, mask. split; [exact computed|]. now eapply generic_copy_capture_correct.

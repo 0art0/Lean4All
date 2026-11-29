@@ -26,18 +26,18 @@ Proof using Type.
   intros hσ hρ x decl hn b hb.
   assert (ec : forall t, t.[↑^(S x) ∘s σ].[ρ] = t.[↑^(S x) ∘s (σ ∘s ρ)]).
   { intro t. rw inst_assoc. apply inst_ext. now rw subst_compose_assoc. }
-  destruct (hσ x decl hn b hb) as [(x' & decl' & ex & hn' & hb' & ht')|er].
+  destruct (hσ x decl hn b hb) as [(x' & decl' & ex & hn' & hb' & ht')|[er]].
   - destruct (decl_body decl') as [b'|] eqn:eb'; cbn in hb'; [|discriminate].
     injection hb' as hb'.
-    destruct (hρ x' decl' hn' b' eb') as [(x2 & decl2 & ex2 & hn2 & hb2 & ht2)|er2].
+    destruct (hρ x' decl' hn' b' eb') as [(x2 & decl2 & ex2 & hn2 & hb2 & ht2)|[er2]].
     + left. exists x2, decl2. unfold subst_compose at 1. rw ex. cbn.
       repeat split; [exact ex2|exact hn2| |].
       * rw hb2. f_equal. rw -ec -hb'.
         exact (eq_sym (rename_rshiftk_inst_annotated (S x') b' ρ)).
       * rw ht2. rw -ec -ht'. now rw rename_rshiftk_inst_annotated.
-    + right. unfold subst_compose at 1. rw ex. cbn. rw er2.
+    + right. apply box. unfold subst_compose at 1. rw ex. cbn. rw er2.
       rw -ec -hb'. exact (eq_sym (rename_rshiftk_inst_annotated (S x') b' ρ)).
-  - right. unfold subst_compose at 1. rw er. exact (ec b).
+  - right. apply box. unfold subst_compose at 1. rw er. exact (ec b).
 Qed.
 
 Lemma well_subst_compose_annotated {Ξ Δ Δ2 σ ρ} :

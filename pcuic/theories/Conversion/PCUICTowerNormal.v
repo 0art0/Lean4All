@@ -573,7 +573,7 @@ Proof.
     destruct (annotated_typing_boundary hy) as [SJ hTJ].
     destruct (annotated_typing_boundary hy') as [SJ' hTJ'].
     destruct (entry_movable_inv _ _ hd)
-      as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+      as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
     + (* a sort *)
       pose proof (shape_sort wfΣ hNorm hInj hTu l e) as ec.
       rw (raise_arg_sort _ _ _ _ _ _ ec) in ey.

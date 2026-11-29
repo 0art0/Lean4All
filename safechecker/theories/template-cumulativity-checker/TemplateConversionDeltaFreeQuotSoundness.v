@@ -295,7 +295,7 @@ Proof.
  assert(handler:∑ na sA sB domain codomain,
   quot_function_domain cb.(cst_type)instance n1 n2 n3=Some(tProd na sA sB domain codomain)).
  { destruct(quot_declared_schema wfΣ declared kind)
-    as[q[m[e[declq0[dq hq schema hun hm hrq hrm]]]]].
+    as[q[m[e[declq0[dq [hq [schema [hun [hm [hrq hrm]]]]]]]]]].
    unfold quot_function_domain. rw schema. cbn[quot_type]. repeat eexists;reflexivity. }
  destruct handler as[na[sA[sB[domain[codomain handler]]]]].
  eapply(lift_redex_source_generic Γ name instance cb mk inst declmk n1 n2 n3 n4 n5 replacement

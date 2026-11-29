@@ -440,7 +440,7 @@ Lemma declared_projection_sorting {Γ p md id cd pd u pars c} :
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hlen hi.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [hbound [_ hps]]]].
   pose proof (hs := projection_prefix_subslet (proj1 hd) hps hu hc hlen hi (S p.(proj_arg)) ltac:(lia)).
   change (subslet Σ Γ
     (record_projections p.(proj_ind) md.(ind_npars) u pars
@@ -672,7 +672,7 @@ Corollary declared_projection_instance_conv {cf : checker_flags} {gc : GuardChec
     tSort (subst_instance_sort u pd.(proj_sort)).
 Proof.
   intros hd hu hv hcmp hcu hcv hlen hip hipv.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (hpd := proj1 (proj2 hd)).
   refine (projection_field_instance_conv (proj1 hd) hps hu hv hcmp hcu hcv hlen
             hip hipv hpd _).

@@ -182,7 +182,7 @@ Proof.
       eapply map_predicate_shift_eq_spec; solve_all.
       match goal with h : forall s s', _ -> _ = _ |- _ => now eapply h, up_ext_closed end.
     * red in X0.
-      eapply All_map_eq. solve_all.
+      All_map. solve_all.
       eapply map_branch_shift_eq_spec; solve_all.
       match goal with h : forall s s', _ -> _ = _ |- _ => now eapply h, up_ext_closed end.
   - f_equal; eauto. red in X. solve_all.
@@ -217,7 +217,7 @@ Proof.
   intros σ k d.
   move/(ondeclP reflectT_pred) => ond.
   eapply map_decl_id_spec; tea => /=.
-  apply inst_closed.
+  intros t h. now apply inst_closed, (unbox h).
 Qed.
 
 Lemma inst_closedn_ctx f n Γ :
@@ -1404,10 +1404,10 @@ Proof using Type.
   intros Hσ eq n decl hnth.
   specialize (Hσ n decl hnth) as hb.
   intros b hd. specialize (hb b hd).
-    destruct hb as [[x' [decl' [eqn [hnth' [hsome htyp]]]]]|h].
+    destruct hb as [[x' [decl' [eqn [hnth' [hsome htyp]]]]]|[h]].
     * left; exists x', decl'. rw -(eq n). repeat split; auto.
       all: now rw -eq.
-    * right. now rw -(eq n) -eq.
+    * right. apply box. now rw -(eq n) -eq.
 Qed.
 
 Lemma well_subst_ext Σ Δ σ σ' Γ :
@@ -1432,7 +1432,7 @@ Proof.
     * cbn -[rshiftk] in *.
       specialize (h _ _ e) as h1.
       intros b hb.
-        specialize (h1 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|].
+        specialize (h1 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|[expanded]].
         ++ assert (hstep : forall t t', rename (rshiftk (S x')) t' = t.[↑^(S n) ∘s σ] ->
                             rename (rshiftk (S (S x'))) t' = t.[↑^(S (S n)) ∘s ⇑ σ]).
            { intros t t' HH.
@@ -1447,8 +1447,8 @@ Proof.
            --- destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
                noconf hdecl. f_equal. now apply hstep.
            --- now apply hstep.
-      ++ right.
-      unfold subst_compose at 1. rw e0.
+      ++ right. apply box.
+      unfold subst_compose at 1. rw expanded.
       now rw inst_assoc.
 Defined.
 
@@ -1465,7 +1465,7 @@ Proof using Type.
     * cbn -[rshiftk] in *.
       specialize (h _ _ e) as h2.
       + intros b hb.
-        specialize (h2 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|].
+        specialize (h2 _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|[expanded]].
       ++ assert (hstep : forall v v', rename (rshiftk (S x')) v' = v.[↑^(S n) ∘s σ] ->
                           rename (rshiftk (S (S x'))) v' = v.[↑^(S (S n)) ∘s ⇑ σ]).
          { intros v v' HH.
@@ -1480,8 +1480,8 @@ Proof using Type.
         --- destruct (decl_body decl') => //. cbn -[rshiftk] in hdecl |- *.
             noconf hdecl. f_equal. now apply hstep.
         --- now apply hstep.
-    ++ right.
-      unfold subst_compose at 1. rw e0.
+    ++ right. apply box.
+      unfold subst_compose at 1. rw expanded.
       now rw inst_assoc.
 Qed.
 

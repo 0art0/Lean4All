@@ -46,7 +46,7 @@ Proof.
  - exists(constructor_source _ _ _ _ _ _ _ _ _ _ head::cds). repeat split.
    + constructor; [|exact inputs]. split; [split|].
      * eexists. exact(constructor_source_typing _ _ _ _ _ _ _ _ _ _ head).
-     * exact(constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head).
+     * exact(box(constructor_source_erasure _ _ _ _ _ _ _ _ _ _ head)).
      * rw (constructor_source_shape _ _ _ _ _ _ _ _ _ _ head).
        unfold cstr_canonical. apply nested_constructor_telescope_products,
          nested_constructor_telescope_products,nct_conclusion.
@@ -347,7 +347,7 @@ Proof.
  destruct resources as [injectivity normalization comparison guarded].
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
- destruct(guarded Σ _ wfΣ prefix) as [guardPrefix].
+ pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
  unfold nested_inductive,direct_raw_ext,direct_prefix in execution.
   cbv zeta in execution.
  cbn in execution.
@@ -373,7 +373,8 @@ Proof.
  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
  destruct(injectivity _ wfAr) as [hInjAr],(normalization _ wfAr) as [hNormAr],
-   (comparison _ wfAr) as [hComparisonAr],(guarded _ _ wfAr pending) as [guardPending].
+   (comparison _ wfAr) as [hComparisonAr].
+ pose proof (guarded _ _ wfAr pending) as guardPending.
  assert(prefixCompleted:trans_global_decls Σ.1.(declarations)=
    Some(staged_completed_view(stage_arities decls kn (trans_mutual_signature md)))).
  { rw(nested_staged_completed_prefix decls kn _ rawFresh). exact translated. }
@@ -475,7 +476,7 @@ Proof.
  { clear -formed same. induction same as[|cd data cds datas[encoded sorts]same ih];[apply sq;constructor|].
    destruct(TemplateDirectInductive.All_hd formed)as[[typed shape]positive].
    destruct(ih(TemplateDirectInductive.All_tl formed))as[tail].
-   apply sq. constructor;[split;[split|];assumption|exact tail]. }
+   apply sq. constructor;[exact ((typed, box encoded), shape)|exact tail]. }
  destruct inputs as[inputs].
  pose proof free as positive.
  unfold nested_finish_constructor_checks in execution.
@@ -544,12 +545,12 @@ Qed.
 Theorem nested_inductive_bodies_execution_complete i bodies raws
  (selected:Alli(fun i body=>nth_error md.(ind_bodies)i=Some body)i bodies)
  (valid:Alli(on_ind_body(lift_typing typing)Σ kn md)i bodies)
- (erased:All2(fun body raw=>trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
-    (abstract_ind_instance md)body=Some raw)bodies raws):
+ (erased:All2(fun body raw=>Box (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+    (abstract_ind_instance md)body=Some raw))bodies raws):
  forall result,nested_inductive_bodies positivity ds (nested_positivity_environment_of Σ.1)(global_ext_levels(arities_env Σ kn md))(arities_env Σ kn md)
   valid_sort guard kn(trans_mutual_signature md)rawmd i(map trans_inductive_signature bodies)raws ↦ result ->result=Some raws.
 Proof.
- induction erased as[|body raw bodies raws erased rest ih]in i,selected,valid|-*;intros result execution.
+ induction erased as[|body raw bodies raws [erased] rest ih]in i,selected,valid|-*;intros result execution.
  - symmetry. eapply direct_hasdef_unique;[apply hasdef_ret|exact execution].
  - inversion selected;subst. inversion valid;subst.
    cbn[map nested_inductive_bodies]in execution. unfold direct_bind at 1 in execution.
@@ -586,13 +587,15 @@ Proof.
   { exact {|kernel_injectivity:=injectivity;kernel_normalization:=normalization;kernel_comparison:=comparison|}. }
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guarded Σ _ wfΣ prefix) as [guardPrefix], (guards_complete Σ _ wfΣ prefix) as [completePrefix].
+  pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
+  destruct (guards_complete Σ _ wfΣ prefix) as [completePrefix].
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guardPrefix completePrefix).
   pose proof (arity := direct_arities_complete settings translated kn md raw valid fresh ltac:(now rw rawown -own) signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
-  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr],
-    (guarded _ _ wfAr pending) as [guardPending], (guards_complete _ _ wfAr pending) as [completePending].
+  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
+  pose proof (guarded _ _ wfAr pending) as guardPending.
+  destruct (guards_complete _ _ wfAr pending) as [completePending].
   assert(missing:lookup_env Σ kn=None)by(now apply fresh_global_iff_lookup_global_None).
   assert(prefixCompleted:trans_global_decls Σ.1.(declarations)=
     Some(staged_completed_view(stage_arities decls kn(trans_mutual_signature md)))).
@@ -790,7 +793,7 @@ Proof.
  destruct resources as [injectivity normalization comparison guarded].
  destruct(injectivity Σ wfΣ) as [hInj],(normalization Σ wfΣ) as [hNorm],(comparison Σ wfΣ) as [hComparison].
  pose proof(prefix:=staged_translation_completed _ _ translated).
- destruct(guarded Σ _ wfΣ prefix) as [guardPrefix].
+ pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
  unfold direct_inductive,direct_raw_ext,direct_prefix in execution. cbn in execution.
  unfold direct_arities_worker, direct_prepared_arities_worker in execution. rw direct_arities_with_prepared_universes in execution. rw own in execution.
  apply nested_direct_bind_some_inv in execution as [signature [arities rest]].
@@ -808,7 +811,8 @@ Proof.
  destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
  pose proof(pending:=stage_arities_translation Σ decls kn md translated).
  destruct(injectivity _ wfAr) as [hInjAr],(normalization _ wfAr) as [hNormAr],
-   (comparison _ wfAr) as [hComparisonAr],(guarded _ _ wfAr pending) as [guardPending].
+   (comparison _ wfAr) as [hComparisonAr].
+ pose proof (guarded _ _ wfAr pending) as guardPending.
  assert(instance:nested_template_instance raw=abstract_ind_instance md).
  { unfold nested_template_instance,abstract_ind_instance. now rw own sameUniverses. }
  assert(bodycount:#|raw.(Ast.Env.ind_bodies)|=#|md.(ind_bodies)|).

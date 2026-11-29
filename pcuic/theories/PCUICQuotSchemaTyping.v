@@ -174,8 +174,8 @@ Qed.
 (** A quotient constant of the retroknowledge is declared with its schema. *)
 Lemma quot_name_kind_declared name k :
   quot_name_kind Σ.1 name k ->
-  ∑ c d, [× name = Some c, declared_constant Σ c d,
-    d.(cst_type) = quot_type quot quot_mk eq k & quot_universes k d.(cst_universes)].
+  ∑ c, { d | name = Some c /\ declared_constant Σ c d /\
+    d.(cst_type) = quot_type quot quot_mk eq k /\ quot_universes k d.(cst_universes) }.
 Proof.
   unfold quot_name_kind. destruct name as [c|] => //.
   destruct (lookup_env Σ.1 c) as [[d|]|] eqn:hl => //. intros hk.
@@ -186,7 +186,9 @@ Proof.
   assert (hretro : Σ'.1.(retroknowledge) = Σ.1.(retroknowledge)).
   { destruct ext as [_ _ e]. exact e. }
   rw hretro hrq hrm hre in hs. injection hs as hs.
-  split => //. now apply declared_constant_from_gen.
+  split; [reflexivity|]. split.
+  - now apply declared_constant_from_gen.
+  - now split.
 Qed.
 
 (** A quotient constant of a kind other than [Quot.lift] has its schema as a
@@ -209,11 +211,12 @@ Qed.
     sort and its telescope: a type, then two terms of that type. *)
 Lemma quot_eq_declared :
   quot_eq_shape Σ.1 (Some eq) ->
-  ∑ m b, [× declared_inductive Σ (mkInd eq 0) m b,
-    quot_universes QuotType m.(ind_universes), b.(ind_sort) = sSProp &
-    ∑ n0 s0 n1 s1 n2 s2,
+  ∑ m b, ProofProduct
+    (declared_inductive Σ (mkInd eq 0) m b /\
+     quot_universes QuotType m.(ind_universes) /\ b.(ind_sort) = sSProp)
+    (∑ n0 s0 n1 s1 n2, { s2 |
       m.(ind_params) ,,, b.(ind_indices) =
-        [vass n0 s0 (tRel 1); vass n1 s1 (tRel 0); vass n2 s2 (tSort (sType lu))]].
+        [vass n0 s0 (tRel 1); vass n1 s1 (tRel 0); vass n2 s2 (tSort (sType lu))] }).
 Proof.
   unfold quot_eq_shape.
   destruct (lookup_env Σ.1 eq) as [[|m]|] eqn:hl => //.
@@ -221,7 +224,8 @@ Proof.
   destruct (ind_bodies m) as [|b [|]] eqn:hbs => //.
   destruct hb as [hs [hc [hbody htype]]].
   exists m, b. split => //.
-  - apply declared_inductive_from_gen. split => //. cbn. now rw hbs.
+  - split; [|now split].
+    apply declared_inductive_from_gen. split => //. cbn. now rw hbs.
   - revert hbody htype.
     destruct (ind_params m ,,, ind_indices b)
       as [|[n0 [b0|] t0 s0] [|[n1 [b1|] t1 s1] [|[n2 [b2|] t2 s2] [|]]]] => //.
@@ -254,7 +258,7 @@ Lemma eq_ind_typed Γ A a b :
 Proof.
   intros hshape hv wfΓ hA ha hb.
   destruct (quot_eq_declared hshape)
-    as [m [bd [hd hun hs [n0 [s0 [n1 [s1 [n2 [s2 hctx]]]]]]]]].
+    as [m [bd [[hd [hun hs]] [n0 [s0 [n1 [s1 [n2 [s2 hctx]]]]]]]]].
   have htel : List.rev (ind_telescope m bd [lv]) =
     [vass n2 (subst_instance [lv] s2) (tSort (sType lv));
      vass n1 (subst_instance [lv] s1) (tRel 0);
@@ -320,12 +324,12 @@ Proof.
   have hcq : quot_name_kind Σ.1 (Retroknowledge.retro_quot Σ.1.(retroknowledge)) QuotType ->
     forall Γ, wf_local Σ Γ -> Σ ;;; Γ |- tConst quot [lu] : quot_type quot quot_mk eq QuotType.
   { rw hrq. intros hq Γ wfΓ.
-    destruct (quot_name_kind_declared _ _ hq) as [c [d [[= <-] hd hty hun]]].
+    destruct (quot_name_kind_declared _ _ hq) as [c [d [[= <-] [hd [hty hun]]]]].
     eapply quot_const_typed; tea. discriminate. }
   have hcm : quot_name_kind Σ.1 (Retroknowledge.retro_quot_mk Σ.1.(retroknowledge)) QuotMk ->
     forall Γ, wf_local Σ Γ -> Σ ;;; Γ |- tConst quot_mk [lu] : quot_type quot quot_mk eq QuotMk.
   { rw hrm. intros hm Γ wfΓ.
-    destruct (quot_name_kind_declared _ _ hm) as [c [d [[= <-] hd hty hun]]].
+    destruct (quot_name_kind_declared _ _ hm) as [c [d [[= <-] [hd [hty hun]]]]].
     eapply quot_const_typed; tea. discriminate. }
   destruct k.
   - unfold quot_sort, quot_type; cbv zeta; cbv [mkApps mkApp aa_name aa_sdom aa_scod aa_dom aa_cod aa_arg]. tyt.

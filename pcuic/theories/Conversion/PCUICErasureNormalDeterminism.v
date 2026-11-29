@@ -886,7 +886,7 @@ Lemma irrelevant_projection_sort {p md id cd pd} :
   pd.(proj_sort) = sSProp.
 Proof.
   intros hd hr.
-  destruct (on_declared_projection hd) as [[_ hctors] [[[_ hps] hk] hp]].
+  destruct (on_declared_projection hd) as [[hctors _] [hp [hk [_ hps]]]].
   pose proof (hn := proj2 (proj1 hd)). cbn in hn.
   assert (helim : forall s, is_allowed_ind_elimination id.(ind_kelim) s).
   { intro s. rw (on_projs_elim _ _ _ _ _ _ hps). reflexivity. }
@@ -4731,7 +4731,7 @@ Proof.
   assert (hgi1 : declared_inductive_gen (lookup_env Σ) (proj_ind p) md1 id1)
     by (pose proof hd1' as hgi1; unshelve eapply declared_inductive_to_gen in hgi1; tea).
   destruct (declared_inductive_inj hgi hgi1) as [ee5 ee6]. subst md1 id1.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
   apply length_zero_iff_nil in hnoidx.
   assert (htel : forall v, ind_telescope mdecl idecl v = (ind_params mdecl)@[v])

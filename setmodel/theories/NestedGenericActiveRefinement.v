@@ -61,10 +61,12 @@ Proof.
    unfold no_block_occ in free. cbn in free.
    apply andb_prop in free as [closed absent].
    apply andb_prop in absent as [_ absent].
-   apply forallb_All in closed. apply forallb_All in absent.
-   induction closed as [|a args scoped rest IH]; inversion absent; subst; constructor.
+   induction args as [|a args ih]; [constructor|].
+   apply andb_prop in closed as [scoped closed].
+   apply andb_prop in absent as [free absent].
+   constructor.
    + unfold no_block_occ. now apply andb_true_intro.
-   + apply IH. assumption.
+   + exact (ih closed absent).
 Defined.
 End Certificates.
 Fixpoint refine_active_field heads f : nested_expanded_field :=

@@ -74,7 +74,8 @@ Proof.
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
+  pose proof (guardCorrect Σ _ wfΣ prefix) as guarded.
+  destruct (complete Σ _ wfΣ prefix) as [completeGuard].
   pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   pose (settings := arithmetic_complete_settings baseline_settings translated).
@@ -208,7 +209,7 @@ Proof.
   apply declaration_uniform_bodies_accept; [exact bounded'|].
   intros i rawbody member rawcd present. cbn [Nat.add].
   destruct (All2_nth_error_Some_r i rawbody (declaration_uniform_translated_bodies _ _ _ block) member)
-    as [body [bodymember related]].
+    as [body [bodymember [related]]].
   rw (declaration_uniform_translated_constructors _ _ _ _ _ _ related) in present.
   apply in_map_iff in present as [cd [<- present]].
   pose proof (Alli_nth_error _ _ _ _ _ _ (onInductives checked) bodymember) as typed_body.
@@ -221,7 +222,7 @@ Proof.
   rw (declaration_uniform_constructor_signature) (completed_mutual_signature_trans _ _ _ block) in computed.
   pose proof (declaration_signature_constructor_complete Σ prefix_decls kn md prefix count formed
     injectivity normalization comparison i cd _ answer typed
-    (body.(ind_sort); cstr_eq constructor) certificate bounded computed) as ->.
+    (@exist _ _ body.(ind_sort) (cstr_eq constructor)) certificate bounded computed) as ->.
   rw (declaration_uniform_constructor_signature) (completed_mutual_signature_trans _ _ _ block).
   exact computed.
 Qed.
@@ -277,7 +278,8 @@ Proof.
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
+  pose proof (guardCorrect Σ _ wfΣ prefix) as guarded.
+  destruct (complete Σ _ wfΣ prefix) as [completeGuard].
   pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   pose (settings := arithmetic_complete_settings baseline_settings translated).

@@ -29,7 +29,10 @@ Local Open Scope type_scope.
 
 (** Erasure forgets root lifts (TO_REVIEW.md, 56). *)
 Lemma nested_up_of_trans p r : up_of p r -> trans r = trans p.
-Proof. induction 1; [reflexivity|exact IHup_of|exact IHup_of]. Qed.
+Proof.
+  intros lifted.
+  induction lifted as [|s s' r lifted ih|T s' r lifted ih]; [reflexivity|exact ih|exact ih].
+Qed.
 Section TypedUniformReduction.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
@@ -1424,10 +1427,10 @@ Proof.
  pose proof block as components. unfold trans_minductive_body in components.
  destruct(map_option_out _) as [bodies|] eqn:out; [|discriminate].
  injection components as <-. cbn in selected.
- assert (pairs:All2 (fun x y=>trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)|
-   #|md.(ind_params)| (abstract_ind_instance md) x=Some y) md.(ind_bodies) bodies).
- { apply (All2_map_left_inv (P:=fun x y=>x=Some y)). now apply map_option_Some. }
- destruct(All2_nth_error_Some_r ind.(inductive_ind) _ pairs selected) as [body [position erased_body]].
+ assert (pairs:All2 (fun x y=>Box (trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)|
+   #|md.(ind_params)| (abstract_ind_instance md) x=Some y)) md.(ind_bodies) bodies).
+ { exact (All2_map_left_inv (map_option_Some _ _ _ out)). }
+ destruct(All2_nth_error_Some_r ind.(inductive_ind) _ pairs selected) as [body [position [erased_body]]].
  exists md,body; split; [split; [|exact block]|exact erased_body].
  apply declared_inductive_from_gen. now split.
 Qed.

@@ -666,10 +666,10 @@ Proof using All.
     destruct (case_open_facts_typing hΓcl isdecl Hpret
                 (csc_strip_inst (csc_to_inst Hside))
                 (cbt_strip_inst (cbt_to_inst Hbrty)) hpars)
-      as [hpctx hpreturn hbrsf hptm].
+      as [hpctx [hpreturn [hbrsf hptm]]].
     assert (hbrof : All (fun br =>
               on_free_vars_ctx (closedP #|p.(pparams)| xpredT) br.(bcontext)) brs).
-    { eapply All_impl; [exact hbrsf|]. intros br hb. move/andP: hb => [] h1 _.
+    { eapply All_impl; [exact (forallb_All_box _ _ hbrsf)|]. intros br [hb]. move/andP: hb => [] h1 _.
       now rw test_context_k_closed_on_free_vars_ctx in h1. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     (* the premises, moved to the PRIMED source context *)

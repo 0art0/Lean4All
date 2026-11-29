@@ -49,21 +49,22 @@ Definition usubst (Γ : context) σ (Δ : context) :=
     nth_error Γ x = Some decl ->
     (forall b,
         decl.(decl_body) = Some b ->
-        (∑ x' decl', σ x = tRel x' ×
-          nth_error Δ x' = Some decl' ×
+        (∑ x', { decl' | σ x = tRel x' /\
+          nth_error Δ x' = Some decl' /\
           (** This is let-preservation *)
-          option_map (rename (rshiftk (S x'))) decl'.(decl_body) = Some (b.[↑^(S x) ∘s σ]) ×
+          option_map (rename (rshiftk (S x'))) decl'.(decl_body) = Some (b.[↑^(S x) ∘s σ]) /\
           (** ... and this is type-preservation, which the typed [conv_rel]
               needs and which the untyped theory could do without *)
-          rename (rshiftk (S x')) decl'.(decl_type) = decl.(decl_type).[↑^(S x) ∘s σ]) +
+          rename (rshiftk (S x')) decl'.(decl_type) = decl.(decl_type).[↑^(S x) ∘s σ] }) +
         (* This allows to expand a let-binding everywhere *)
-        (σ x = b.[↑^(S x) ∘s σ])).
+        Box (σ x = b.[↑^(S x) ∘s σ])).
 
 (* Untyped conditions on substitutions between local contexts. *)
 Definition closed_subst (Γ : context) σ (Δ : context) :=
-  is_closed_context Δ ×
-  (forall x decl, nth_error Γ x = Some decl -> is_open_term Δ (σ x)) ×
-  usubst Γ σ Δ.
+  ProofProduct
+    (is_closed_context Δ /\
+      (forall x decl, nth_error Γ x = Some decl -> is_open_term Δ (σ x)))
+    (usubst Γ σ Δ).
 
 (* Well-typedness of a substitution *)
 

@@ -38,8 +38,7 @@ Lemma nested_open_context_scoped {cf : checker_flags} {gc : GuardChecker} {gcc :
 Proof.
  intros declared parameters prefix enough closed.
  have params_scope : closedn_ctx 0 (smash_context [] container.(ind_params)).
- { apply closedn_ctx_spec. apply (closed_smash_context_unfold 0 _).
-   apply closedn_ctx_spec. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
+ { apply closedn_smash_context. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
  rw -(firstn_skipn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params))) in params_scope.
  change (firstn ?k ?l ++ skipn ?k ?l) with (skipn k l ,,, firstn k l) in params_scope.
  rw closedn_ctx_app in params_scope. move/andP: params_scope=> [_ top].

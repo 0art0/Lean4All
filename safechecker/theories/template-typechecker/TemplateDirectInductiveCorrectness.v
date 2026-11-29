@@ -39,8 +39,8 @@ Record direct_inductive_resources {cf : checker_flags} {gc : GuardChecker} {pc :
   direct_inductive_comparison : forall Σ : global_env_ext, wf Σ -> ∥ DeclarativeComparisonInjectivity Σ ∥;
   direct_inductive_guard : forall (Σ : global_env_ext) ds, wf Σ ->
     staged_declarations_translation Σ.1.(declarations) ds ->
-    ∥ direct_recursive_guard_spec (Σ := Σ)
-        (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥
+    direct_recursive_guard_spec (Σ := Σ)
+      (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds)
 }.
 
 (** The finished block keeps the signature's telescopes, which carry no root
@@ -83,7 +83,7 @@ Proof.
     (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guarded Σ _ wfΣ prefix) as [guardPrefix].
+  pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
   unfold direct_inductive, direct_raw_ext, direct_prefix. cbn.
   unfold direct_arities_worker, direct_prepared_arities_worker. rw direct_arities_with_prepared_universes. rw own.
   destruct (direct_arities_correct wfΣ hInj hHeads hNorm hComparison translated
@@ -96,7 +96,8 @@ Proof.
   destruct accepted as [[md [[[wfAr erased] sameUniverses] surfaceMd]]]. subst signature.
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr],
-    (comparison _ wfAr) as [hComparisonAr], (guarded _ _ wfAr pending) as [guardPending].
+    (comparison _ wfAr) as [hComparisonAr].
+  pose proof (guarded _ _ wfAr pending) as guardPending.
   pose proof (hQuotAr := comparison_neutral_injectivity hComparisonAr).
   destruct (direct_inductive_bodies_correct Σ kn md wfΣ wfAr sameUniverses
     hInjAr hQuotAr hNormAr hComparisonAr _ pending
@@ -194,7 +195,7 @@ Proof.
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm],
     (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
-  destruct (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as [guarded].
+  pose proof (guardCorrect Σ _ wfΣ (staged_translation_completed _ _ translated)) as guarded.
   - destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
     2: { destruct (forallb (fun tag => direct_primitive_shape tag rawc) (tag :: tags)) eqn:shapes.
          2: { exists None. split; [apply hasdef_ret|exact I]. }
@@ -258,7 +259,7 @@ Proof.
   constructor; [exact injectivity|exact normalization|exact comparison|].
   intros Σ ds wfΣ translated. destruct (injectivity Σ wfΣ) as [hInj].
   destruct (normalization Σ wfΣ) as [hNorm].
-  exact (sq (template_guard_sound Σ ds translated wfΣ hInj hNorm)).
+  exact (template_guard_sound Σ ds translated wfΣ hInj hNorm).
 Qed.
 
 (** The guard checkers are parameters, as everywhere; the flags, the
@@ -462,12 +463,12 @@ Theorem direct_inductive_bodies_complete i bodies raws
     (selected : Alli (fun i body => nth_error md.(ind_bodies) i = Some body) i bodies)
     (valid : Alli (on_ind_body (lift_typing typing) Σ kn md) i bodies)
     (ordinary : Alli (fun i body => All (fun cd => positive_cstr Σ kn md i [] cd.(cstr_type)) body.(ind_ctors)) i bodies)
-    (erased : All2 (fun body raw => trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
-      (abstract_ind_instance md) body = Some raw) bodies raws) :
+    (erased : All2 (fun body raw => Box (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+      (abstract_ind_instance md) body = Some raw)) bodies raws) :
   direct_inductive_bodies ds (global_ext_levels (arities_env Σ kn md)) (arities_env Σ kn md) (arities_env Σ kn md).1.(retroknowledge)
     valid_sort guard kn (trans_mutual_signature md) i (map trans_inductive_signature bodies) raws ↦ Some raws.
 Proof.
-  induction erased as [|body raw bodies raws erased rest ih] in i, selected, valid, ordinary |- *.
+  induction erased as [|body raw bodies raws [erased] rest ih] in i, selected, valid, ordinary |- *.
   - apply hasdef_ret.
   - inversion selected; subst. inversion valid; subst. inversion ordinary; subst. cbn [map direct_inductive_bodies].
     eapply direct_bind_some; [eapply direct_inductive_body_complete; eassumption|].
@@ -480,8 +481,8 @@ Definition direct_inductive_guard_complete {cf : checker_flags} {gc : GuardCheck
     ∥ direct_recursive_guard_complete (Σ := Σ) (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥.
 
 Lemma direct_translated_bodies kn md raw (erased : trans_minductive_body kn md = Some raw) :
-  All2 (fun body rawbody => trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
-    (abstract_ind_instance md) body = Some rawbody) md.(ind_bodies) raw.(Ast.Env.ind_bodies).
+  All2 (fun body rawbody => Box (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+    (abstract_ind_instance md) body = Some rawbody)) md.(ind_bodies) raw.(Ast.Env.ind_bodies).
 Proof.
   unfold trans_minductive_body in erased. destruct (map_option_out _) as [bodies|] eqn:translated; [|discriminate].
   cbn in erased. injection erased as <-. cbn.
@@ -509,13 +510,15 @@ Proof.
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
-  destruct (guarded Σ _ wfΣ prefix) as [guardPrefix], (guards_complete Σ _ wfΣ prefix) as [completePrefix].
+  pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
+  destruct (guards_complete Σ _ wfΣ prefix) as [completePrefix].
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guardPrefix completePrefix).
   pose proof (arity := direct_arities_complete settings translated kn md raw valid fresh ltac:(now rw rawown -own) signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
-  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr],
-    (guarded _ _ wfAr pending) as [guardPending], (guards_complete _ _ wfAr pending) as [completePending].
+  destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
+  pose proof (guarded _ _ wfAr pending) as guardPending.
+  destruct (guards_complete _ _ wfAr pending) as [completePending].
   pose proof (hQuotAr := comparison_neutral_injectivity hComparisonAr).
   pose proof (bodies := direct_inductive_bodies_complete Σ kn md wfΣ wfAr own hInjAr hQuotAr hNormAr hComparisonAr _ pending
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md))) (direct_sortb_spec (arities_env Σ kn md))

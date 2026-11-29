@@ -24,7 +24,7 @@ Example nmk_reduced_prefix v A B :
    (tInd nmk_owner [] [nmk_reducible;tRel 0]) ≡
  interp (nested_marker_env nmk_g nmk_marker nmk_owner [] nmk_fixed (scons B (scons A (fun _ => ∅))))
    v (scons B (scons A (fun _ => ∅))) (tInd nmk_marker [] [tRel 0]).
-Proof. apply (nested_marker_recursive_semantics _ _ _ _ _ _ _ 1); [repeat constructor|reflexivity]. Qed.
+Proof. apply (nested_marker_recursive_semantics _ _ _ _ _ _ _ 1); reflexivity. Qed.
 Example nmk_keeps_residual v A B :
  interp (nested_marker_env nmk_g nmk_marker nmk_owner [] nmk_fixed (scons B (scons A (fun _ => ∅))))
    v (scons B (scons A (fun _ => ∅))) (tInd nmk_marker [] [tRel 0]) ≡ ⟨tag 2;enc [A;B]⟩.

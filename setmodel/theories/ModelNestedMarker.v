@@ -30,15 +30,16 @@ Proof.
  apply eqb_eq in same. subst ind. rw eqb_refl in away. discriminate.
 Qed.
 Lemma nested_marker_arguments g marker owner u formal E v args :
- All (no_ind_occ marker.(inductive_mind)) args ->
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
  map (interp g v E) args ≡ map (interp (nested_marker_env g marker owner u formal E) v E) args.
 Proof.
- intro fresh. induction fresh; cbn; [reflexivity|]. apply fequal2; [|exact IHfresh].
+ induction args as [|x xs ih]; cbn; intro fresh; [reflexivity|].
+ apply andb_prop in fresh as [head tail]. apply fequal2; [|exact (ih tail)].
  apply (interp_genv_noocc g (nested_marker_env g marker owner u formal E) v x E marker.(inductive_mind));
- [intros; reflexivity|apply nested_marker_env_agrees|assumption].
+ [intros; reflexivity|apply nested_marker_env_agrees|exact head].
 Qed.
 Lemma nested_marker_recursive_semantics g marker owner u formal E v nrec args :
- All (no_ind_occ marker.(inductive_mind)) args ->
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
  map (interp g v E) (firstn nrec args) ≡ map (interp g v E) formal ->
  interp g v E (tInd owner u args) ≡
  interp (nested_marker_env g marker owner u formal E) v E (tInd marker u (skipn nrec args)).
@@ -47,13 +48,13 @@ Proof.
  apply fequal.
  transitivity (map (interp g v E) (firstn nrec args) ++ map (interp g v E) (skipn nrec args)).
  - rw -map_app firstn_skipn. reflexivity.
- - apply fequal2; [exact prefix|]. apply nested_marker_arguments, All_skipn, fresh.
+ - apply fequal2; [exact prefix|]. apply nested_marker_arguments, forallb_skipn, fresh.
 Qed.
 Theorem nested_typed_recursive_abstraction {cf : checker_flags} {Σ : global_env_ext}
  (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) {hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ} g
  (conversion_sound : forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ g Γ  t u A)
  Γ marker owner u formal E v nrec args :
- All (no_ind_occ marker.(inductive_mind)) args ->
+ forallb (no_ind_occ marker.(inductive_mind)) args ->
  All2 (fun arg parameter => ∑ r, up_reduct Σ Γ arg r * up_of parameter r) (firstn nrec args) formal ->
  All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) (firstn nrec args) ->
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->

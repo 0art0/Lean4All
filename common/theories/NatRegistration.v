@@ -7,6 +7,8 @@ From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst Universes Environment Reflect.
 
+Local Unset Allow StrictProp.
+
 Inductive literal_kind := LiteralNat | LiteralBool.
 Record literal_requests := {
   requested_nat : option kername;

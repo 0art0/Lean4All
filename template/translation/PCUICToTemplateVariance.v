@@ -112,7 +112,7 @@ Proof.
   split; [|split; [apply auxt|]].
   - generalize (Ast.pparams type_info). fix auxl 1.
     intros []; constructor; [|apply auxl]. apply auxt.
-  - destruct (Ast.pinvert type_info) as [l|]; cbn; [|exact I].
+  - destruct (Ast.pinvert type_info) as [l|]; cbn; [|exact tt].
     revert l. fix auxl 1. intros []; constructor; [|apply auxl]. apply auxt.
 Defined.
 

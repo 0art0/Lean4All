@@ -17,7 +17,7 @@ Next Obligation.
   destruct (Z.eqb_spec x y); constructor => //.
 Qed.
 
-Derive Signature for InA.
+Local Unset Allow StrictProp.
 
 Lemma eqlistA_eq {A} (l l' : list A) : eqlistA Logic.eq l l' -> l = l'.
 Proof.
@@ -33,10 +33,9 @@ Proof.
 Qed.
 
 (* None is smaller than anything *)
-Inductive opt_le {A} (le : relation A) : relation (option A) :=
+Inductive opt_le {A} (le : relation A) : option A -> option A -> Prop :=
 | opt_le_some x y : le x y -> opt_le le (Some x) (Some y)
 | opt_le_none_some x : opt_le le None x.
-Derive Signature for opt_le.
 
 Instance opt_le_refl {A} (le : relation A) : Reflexive le -> Reflexive (opt_le le).
 Proof.

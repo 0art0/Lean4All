@@ -1,4 +1,6 @@
 
+Local Unset Allow StrictProp.
+
 Record squash (A : Type) : Prop := sq { _ : A }.
 
 (* Level 0 would make [∥ A ∥ -> ∥ B ∥] parse as an application, since the same

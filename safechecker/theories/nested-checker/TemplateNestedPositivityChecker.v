@@ -627,7 +627,7 @@ Fixpoint nested_couter_fixfree {i Γ t} (d : comparison_positive_constructor cmp
   | cpc_outer_let _ _ _ _ _ _ body => nested_couter_fixfree body
   end.
 Definition nested_cfixfree_constructor i Γ t : Type :=
-  { p : comparison_positive_constructor cmp Σ kn md i Γ t & nested_couter_fixfree p }.
+  { p : comparison_positive_constructor cmp Σ kn md i Γ t | nested_couter_fixfree p }.
 
 (** The container derivations of an opening, each with its fixpoint-free proof. *)
 Lemma nested_cfixfree_opening_pack {X} (B : X -> term -> Type) (F : term -> term) bound heads Γ marker u :

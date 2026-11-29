@@ -1564,7 +1564,7 @@ Qed.
 (** Successful translated lookups reflect declared PCUIC heads. *)
 Lemma direct_translated_nth_inv {X Y : Type} (f : X -> option Y) xs ys i y :
   map_option_out (map f xs) = Some ys -> nth_error ys i = Some y ->
-  {x : X & (nth_error xs i = Some x) * (f x = Some y)}.
+  {x : X | (nth_error xs i = Some x) /\ (f x = Some y)}.
 Proof.
   induction xs as [|x xs ih] in ys, i |- *.
   - cbn. intros same. inversion same; subst ys. destruct i; discriminate.
@@ -1584,10 +1584,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma direct_inductive_lookup ind rmd rid :
   template_inductive declarations ind = Some (rmd, rid) ->
-  ∑ md id, declared_inductive Σ ind md id *
-    (trans_minductive_body ind.(inductive_mind) md = Some rmd) *
+  ∑ md, {id | (declared_inductive Σ ind md id /\
+    (trans_minductive_body ind.(inductive_mind) md = Some rmd)) /\
     (trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid).
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid)}.
 Proof.
   unfold template_inductive.
   destruct (template_lookup declarations ind.(inductive_mind)) as [[rawcb|rawmd]|] eqn:lookup;
@@ -1611,10 +1611,10 @@ Qed.
 
 Lemma direct_constructor_lookup ind k rmd rcd :
   template_constructor declarations ind k = Some (rmd, rcd) ->
-  ∑ md id cd, declared_constructor Σ (ind, k) md id cd *
-    (trans_minductive_body ind.(inductive_mind) md = Some rmd) *
+  ∑ md id, {cd | (declared_constructor Σ (ind, k) md id cd /\
+    (trans_minductive_body ind.(inductive_mind) md = Some rmd)) /\
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
-      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd = rcd).
+      (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd = rcd)}.
 Proof.
   unfold template_constructor. destruct (template_inductive declarations ind)
     as [[raw one]|] eqn:lookup; [|discriminate].
@@ -1641,8 +1641,8 @@ Qed.
 
 Lemma direct_signature_source (wfΣ : wf Σ) ind sm sb
     (found : @direct_signature_lookup declarations signatures ind = Some (sm, sb)) :
-  ∑ md id, declared_inductive Σ ind md id *
-    (sm = trans_mutual_signature md) * (sb = trans_inductive_signature id).
+  ∑ md, {id | (declared_inductive Σ ind md id /\
+    (sm = trans_mutual_signature md)) /\ (sb = trans_inductive_signature id)}.
 Proof.
   assert (resolved : exists md id,
     lookup_global Σ.1.(PCUICEnvironment.declarations) ind.(inductive_mind) = Some (InductiveDecl md) /\

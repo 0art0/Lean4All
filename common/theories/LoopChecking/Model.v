@@ -531,7 +531,7 @@ Set Equations Transparent.
         intros ?. cbn. lsets.
   Qed.
 
-  Inductive lift_option_rel {A} (R : relation A) : relation (option A) :=
+  Inductive lift_option_rel {A} (R : relation A) : option A -> option A -> Prop :=
   | lift_none : lift_option_rel R None None
   | lift_some x y : R x y -> lift_option_rel R (Some x) (Some y).
   Derive Signature for lift_option_rel.

@@ -12,7 +12,7 @@ Definition option_get {A} (default : A) (x : option A) : A
 Polymorphic Definition on_some {A} (P : A -> Type) (o : option A) :=
   match o with
   | Some t => P t
-  | None => False
+  | None => Empty_set
   end.
 
 Definition on_Some {A} (P : A -> Prop) : option A -> Prop :=
@@ -21,7 +21,8 @@ Definition on_Some {A} (P : A -> Prop) : option A -> Prop :=
         | None => False
         end.
 
-Lemma on_SomeP {A} {P : A -> Prop} (opta : option A) : on_Some P opta -> ∑ a, opta = Some a /\ P a.
+Lemma on_SomeP {A} {P : A -> Prop} (opta : option A) :
+  on_Some P opta -> { a | opta = Some a /\ P a }.
 Proof.
   destruct opta as [a|]; [|intros []].
   intros h; exists a; split; [reflexivity|assumption].
@@ -31,7 +32,7 @@ Qed.
 Polymorphic Definition on_some_or_none {A} (P : A -> Type) : option A -> Type :=
   fun x => match x with
         | Some x => P x
-        | None => True
+        | None => unit
         end.
 
 Definition on_Some_or_None {A} (P : A -> Prop) : option A -> Prop :=
@@ -133,7 +134,7 @@ Proof. by intros []. Qed.
 
 Lemma nth_map_option_out {A B} (f : nat -> A -> option B) l l' i t : map_option_out (mapi f l) = Some l' ->
   nth_error l' i = Some t ->
-  (∑ x, (nth_error l i = Some x) /\ (f i x = Some t)).
+  { x | (nth_error l i = Some x) /\ (f i x = Some t) }.
 Proof.
   unfold mapi.
   rw -{3}(Nat.add_0_r i).
@@ -174,7 +175,7 @@ Qed.
 
 Lemma option_map_Some {A B} (f : A -> B) (o : option A) x :
   option_map f o = Some x ->
-  ∑ y, (o = Some y) /\ (x = f y).
+  { y | (o = Some y) /\ (x = f y) }.
 Proof.
   destruct o => /= //.
   move=> [] <-. exists a; auto.
@@ -189,12 +190,13 @@ Proof.
 Qed.
 
 
+Local Unset Allow StrictProp.
+
 (** Analogous to Forall, but for the [option] type *)
 (* Helpful for induction principles and predicates on [term] *)
 Inductive ForOption {A} (P : A -> Prop) : option A -> Prop :=
 | fo_Some : forall t, P t -> ForOption P (Some t)
 | fo_None : ForOption P None.
-Derive Signature for ForOption.
 
 Definition foroptb {A : Type} (p : A -> bool) (o : option A) : bool :=
   option_get true (option_map p o).
@@ -225,11 +227,10 @@ Qed.
 
 (* Extension *)
 
-Inductive option_extends {A} : relation (option A) :=
+Inductive option_extends {A} : option A -> option A -> Prop :=
 | option_ext_fill t : option_extends None (Some t)
 | option_ext_keep t : option_extends (Some t) (Some t)
 | option_ext_non : option_extends None None.
-Derive Signature for option_extends.
 
 Definition option_extendsb {A} {Aeq:ReflectEq A} (x y : option A) : bool :=
   match x, y with

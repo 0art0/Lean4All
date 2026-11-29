@@ -25,6 +25,8 @@ From Equations.Prop Require Import Classes EqDecInstances.
 From MetaRocq.Utils Require Import ReflectEq.
 Local Open Scope bool_scope.
 
+Local Unset Allow StrictProp.
+
 Inductive natlit : Set := NatLit (n : N).
 
 Definition to_N (x : natlit) : N := match x with NatLit n => n end.
@@ -141,7 +143,10 @@ Definition fits (a : natlit) : bool := N.leb (bits a) nat_max_bits.
 Inductive nat_op : Set :=
   | NatAdd | NatSub | NatMul | NatPow | NatGcd | NatMod | NatDiv
   | NatBeq | NatBle | NatLand | NatLor | NatXor | NatShiftLeft | NatShiftRight.
-Derive NoConfusion EqDec for nat_op.
+Derive NoConfusion for nat_op.
+Definition nat_op_eqdec (x y : nat_op) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+#[global] Instance nat_op_EqDec : Classes.EqDec nat_op := nat_op_eqdec.
 #[global] Instance reflect_nat_op : ReflectEq nat_op := EqDec_ReflectEq nat_op.
 
 Inductive nat_result : Set := RNat (n : natlit) | RBool (b : bool).

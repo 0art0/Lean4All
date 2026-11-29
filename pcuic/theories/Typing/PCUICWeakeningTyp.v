@@ -134,7 +134,7 @@ Proof.
   rw !app_context_nil_l in X.
   forward X by assumption.
   specialize (X ty).
-  eapply typecheck_closed in ty as [_ [clΓ [clt clT]%andb_and]]; auto.
+  eapply typecheck_closed in ty as [_ [[clΓ] [[clt clT]%andb_and]]]; auto.
   rw !lift_closed // in X.
   now rw closed_ctx_lift in X.
 Qed.

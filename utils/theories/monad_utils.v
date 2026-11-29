@@ -167,37 +167,40 @@ Definition monad_prod {T} {M : Monad T} {A B} (x : T A) (y : T B): T (A * B)%typ
 
 (** monadic checks *)
 Definition check_dec {T : Type -> Type} {E : Type} {M : Monad T} {M' : MonadExc E T} (e : E) {P}
-  (H : {P} + {~ P}) : T P
+  (H : {P} + {~ P}) : T (Box P)
   := match H with
-  | left x => ret x
+  | left x => ret (box x)
   | right _ => raise e
   end.
 
-Definition check_eq_true {T : Type -> Type} {E : Type} {M : Monad T} {M' : MonadExc E T} (b : bool) (e : E) : T b :=
-  if b return T b then ret eq_refl else raise e.
+Definition check_eq_true {T : Type -> Type} {E : Type} {M : Monad T} {M' : MonadExc E T} (b : bool) (e : E) : T (Box b) :=
+  if b return T (Box b) then ret (box eq_refl) else raise e.
 
-Definition check_eq_nat {T : Type -> Type} {E : Type} {M : Monad T} {M' : MonadExc E T} n m (e : E) : T (n = m) :=
+Definition check_eq_nat {T : Type -> Type} {E : Type} {M : Monad T} {M' : MonadExc E T} n m (e : E) : T (Box (n = m)) :=
   match PeanoNat.Nat.eq_dec n m with
-  | left p => ret p
+  | left p => ret (box p)
   | right p => raise e
   end.
 
-Program Fixpoint monad_Alli {T : Type -> Type} {M : Monad T} {A} {P} (f : forall n x, T (∥ P n x ∥)) l n
-  : T (∥ @Alli A P n l ∥)
-  := match l with
-      | [] => ret (sq Alli_nil)
-      | a :: l => X <- f n a ;;
-                  Y <- monad_Alli f l (S n) ;;
-                  ret _
-      end.
-Next Obligation.
-  sq. constructor; assumption.
-Defined.
+Local Lemma squash_Alli_cons {A} {P : nat -> A -> Type} n a l :
+  ∥ P n a ∥ -> ∥ Alli P (S n) l ∥ -> ∥ Alli P n (a :: l) ∥.
+Proof. intros [ha] [hl]. exact (sq (Alli_cons ha hl)). Defined.
 
-Program Fixpoint monad_Alli_All {T : Type -> Type} {M : Monad T} {A} {P} {Q} (f : forall n x, ∥ Q x ∥ -> T (∥ P n x ∥)) l n :
-  ∥ All Q l ∥ -> T (∥ @Alli A P n l ∥)
+Fixpoint monad_Alli {T : Type -> Type} {M : Monad T} {A} {P}
+  (f : forall n x, T (Box (∥ P n x ∥))) (l : list A) (n : nat)
+  : T (Box (∥ @Alli A P n l ∥)) :=
+  match l with
+  | [] => ret (box (sq Alli_nil))
+  | a :: l =>
+    X <- f n a ;;
+    Y <- monad_Alli f l (S n) ;;
+    ret (box (squash_Alli_cons _ _ _ (unbox X) (unbox Y)))
+  end.
+
+Program Fixpoint monad_Alli_All {T : Type -> Type} {M : Monad T} {A} {P} {Q} (f : forall n x, ∥ Q x ∥ -> T (Box (∥ P n x ∥))) l n :
+  ∥ All Q l ∥ -> T (Box (∥ @Alli A P n l ∥))
   := match l with
-      | [] => fun _ => ret (sq Alli_nil)
+      | [] => fun _ => ret (box (sq Alli_nil))
       | a :: l => fun allq => X <- f n a _ ;;
                   Y <- monad_Alli_All f l (S n) _ ;;
                   ret _
@@ -209,37 +212,43 @@ Next Obligation.
   sq; now depelim allq.
 Qed.
 Next Obligation.
-  sq. constructor; assumption.
+  apply box. apply unbox in X, Y. sq. constructor; assumption.
 Defined.
 
 Section monad_Alli_nth.
   Context {T} {M : Monad T} {A} {P : nat -> A -> Type}.
-  Program Fixpoint monad_Alli_nth_gen l k
-    (f : forall n x, nth_error l n = Some x -> T (∥ P (k + n) x ∥)) :
-    T (∥ @Alli A P k l ∥)
-    := match l with
-      | [] => ret (sq Alli_nil)
-      | a :: l => X <- f 0 a _ ;;
-                  Y <- monad_Alli_nth_gen l (S k) (fun n x hnth => px <- f (S n) x hnth;; ret _) ;;
-                  ret _
-      end.
-    Next Obligation.
-      sq. now rewrite Nat.add_succ_r in px.
-    Qed.
-    Next Obligation.
-      sq. rewrite Nat.add_0_r in X. constructor; auto.
-    Qed.
+  Local Lemma squash_add_zero k a : ∥ P (k + 0) a ∥ -> ∥ P k a ∥.
+  Proof. now rewrite Nat.add_0_r. Qed.
 
-  Definition monad_Alli_nth l (f : forall n x, nth_error l n = Some x -> T (∥ P n x ∥)) : T (∥ @Alli A P 0 l ∥) :=
+  Local Lemma squash_add_succ k n a : ∥ P (k + S n) a ∥ -> ∥ P (S k + n) a ∥.
+  Proof. now rewrite Nat.add_succ_r. Qed.
+
+  Fixpoint monad_Alli_nth_gen (l : list A) k
+    : (forall n x, nth_error l n = Some x -> T (Box (∥ P (k + n) x ∥))) ->
+      T (Box (∥ @Alli A P k l ∥)) :=
+    match l as xs return
+      (forall n x, nth_error xs n = Some x -> T (Box (∥ P (k + n) x ∥))) ->
+      T (Box (∥ @Alli A P k xs ∥))
+    with
+    | [] => fun _ => ret (box (sq Alli_nil))
+    | a :: l => fun f =>
+      head <- f 0 a eq_refl ;;
+      tail <- monad_Alli_nth_gen l (S k) (fun n x nth =>
+        evidence <- f (S n) x nth ;;
+        ret (box (squash_add_succ k n x (unbox evidence)))) ;;
+      ret (box (squash_Alli_cons _ _ _ (squash_add_zero k a (unbox head)) (unbox tail)))
+    end.
+
+  Definition monad_Alli_nth l (f : forall n x, nth_error l n = Some x -> T (Box (∥ P n x ∥))) : T (Box (∥ @Alli A P 0 l ∥)) :=
     monad_Alli_nth_gen l 0 f.
 
 End monad_Alli_nth.
 
 Section MonadAllAll.
-  Context {T : Type -> Type} {M : Monad T} {A} {P : A -> Type} {Q} (f : forall x, ∥ Q x ∥ -> T (∥ P x ∥)).
-  Program Fixpoint monad_All_All l : ∥ All Q l ∥ -> T (∥ All P l ∥) :=
-    match l return ∥ All Q l ∥ -> T (∥ All P l ∥) with
-      | [] => fun _ => ret (sq All_nil)
+  Context {T : Type -> Type} {M : Monad T} {A} {P : A -> Type} {Q} (f : forall x, ∥ Q x ∥ -> T (Box (∥ P x ∥))).
+  Program Fixpoint monad_All_All l : ∥ All Q l ∥ -> T (Box (∥ All P l ∥)) :=
+    match l return ∥ All Q l ∥ -> T (Box (∥ All P l ∥)) with
+      | [] => fun _ => ret (box (sq All_nil))
       | a :: l => fun allq =>
       X <- f a _ ;;
       Y <- monad_All_All l _ ;;
@@ -252,6 +261,6 @@ Section MonadAllAll.
     sq; now depelim allq.
   Qed.
   Next Obligation.
-    sq. constructor; assumption.
+    apply box. apply unbox in X, Y. sq. constructor; assumption.
   Defined.
 End MonadAllAll.

@@ -237,7 +237,7 @@ Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
   pose proof (ctx_moves_typing w mv hT'0) as hT'.
   pose proof (along_lower ty _ _ _ _ _ _ hT' typed') as low.
   destruct (entry_movable_inv _ _ mov)
-    as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+    as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
   - exfalso. pose proof (shape_sort w nm ij hT l e) as ec.
     unfold entry_other in other. rewrite ec in other. exact other.
   - pose proof (shape_rel w nm ij hT j e) as ec.

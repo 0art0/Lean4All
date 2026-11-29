@@ -40,13 +40,13 @@ Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtor
     and a constant of kind [QuotMk] is the retroknowledge's [Quot.mk]. *)
 Lemma quot_declared_schema {c decl k} :
   declared_constant Σ c decl -> decl.(cst_quot) = Some k ->
-  ∑ quot mk eq declq,
-    [× declared_constant Σ quot declq, declq.(cst_quot) = Some QuotType,
-       decl.(cst_type) = quot_type quot mk eq k,
-       quot_universes k decl.(cst_universes),
-       k = QuotMk -> c = mk,
-       Σ.1.(retroknowledge).(Retroknowledge.retro_quot) = Some quot &
-       Σ.1.(retroknowledge).(Retroknowledge.retro_quot_mk) = Some mk].
+  ∑ quot mk eq, { declq |
+    declared_constant Σ quot declq /\ declq.(cst_quot) = Some QuotType /\
+    decl.(cst_type) = quot_type quot mk eq k /\
+    quot_universes k decl.(cst_universes) /\
+    (k = QuotMk -> c = mk) /\
+    Σ.1.(retroknowledge).(Retroknowledge.retro_quot) = Some quot /\
+    Σ.1.(retroknowledge).(Retroknowledge.retro_quot_mk) = Some mk }.
 Proof.
   intros d hk. pose proof d as d0.
   unshelve eapply declared_constant_to_gen in d; tea.
@@ -64,19 +64,23 @@ Proof.
   all: destruct (Retroknowledge.retro_quot_mk _) as [mk|] eqn:hrm; try (contradiction || discriminate hs).
   all: destruct (Retroknowledge.retro_eq _) as [eq|]; [|discriminate hs].
   - injection hn as ->. exists c, mk, eq, decl.
-    split; [exact d0|exact hk|congruence|exact hun|discriminate|now rewrite <- hretro|now rewrite <- hretro].
+    split; [exact d0|]. split; [exact hk|]. split; [congruence|].
+    split; [exact hun|]. split; [discriminate|]. now rewrite <- hretro.
   - destruct hn as [hmk hquot]. injection hmk as ->.
     destruct (lookup_env Σ'.1 quot) as [[declq|]|] eqn:lq; try contradiction.
     exists quot, c, eq, declq.
-    split; [exact (look _ _ lq)|exact hquot|congruence|exact hun|reflexivity|now rewrite <- hretro|now rewrite <- hretro].
+    split; [exact (look _ _ lq)|]. split; [exact hquot|]. split; [congruence|].
+    split; [exact hun|]. split; [reflexivity|]. now rewrite <- hretro.
   - destruct hn as [hquot _].
     destruct (lookup_env Σ'.1 quot) as [[declq|]|] eqn:lq; try contradiction.
     exists quot, mk, eq, declq.
-    split; [exact (look _ _ lq)|exact hquot|congruence|exact hun|discriminate|now rewrite <- hretro|now rewrite <- hretro].
+    split; [exact (look _ _ lq)|]. split; [exact hquot|]. split; [congruence|].
+    split; [exact hun|]. split; [discriminate|]. now rewrite <- hretro.
   - destruct hn as [hquot _].
     destruct (lookup_env Σ'.1 quot) as [[declq|]|] eqn:lq; try contradiction.
     exists quot, mk, eq, declq.
-    split; [exact (look _ _ lq)|exact hquot|congruence|exact hun|discriminate|now rewrite <- hretro|now rewrite <- hretro].
+    split; [exact (look _ _ lq)|]. split; [exact hquot|]. split; [congruence|].
+    split; [exact hun|]. split; [discriminate|]. now rewrite <- hretro.
 Qed.
 
 (** Walking a spine along a product type of its head: the argument is typed
@@ -193,9 +197,8 @@ Lemma quot_spine_injective {Γ t quot declq ι ι' na1 sa1 sb1 A1 B1 a1 na2 sa2 
   declared_constant Σ quot declq -> declq.(cst_quot) = Some QuotType ->
   Σ ⨾ Γ ⊢ t : tApp na2 sa2 sb2 A2 B2 (tApp na1 sa1 sb1 A1 B1 (tConst quot ι) a1) a2 ->
   Σ ⨾ Γ ⊢ t : tApp na2' sa2' sb2' A2' B2' (tApp na1' sa1' sb1' A1' B1' (tConst quot ι') a1') a2' ->
-  [× cmp_universe_instance (eq_universe Σ ) ι ι',
-     Σ ⨾ Γ ⊢ a1 ≡ a1' : A1 &
-     Σ ⨾ Γ ⊢ a2 ≡ a2' : A2].
+  ProofProduct (cmp_universe_instance (eq_universe Σ) ι ι')
+    ((Σ ⨾ Γ ⊢ a1 ≡ a1' : A1) * (Σ ⨾ Γ ⊢ a2 ≡ a2' : A2)).
 Proof.
   intros dq hq h h'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [s hs].
@@ -219,7 +222,7 @@ Proof.
   noconf e.
   destruct (declarative_neutral_const_left agree0) as [ι'' [e hι]].
   noconf e.
-  split; assumption.
+  split; [exact hι|now split].
 Qed.
 
 (** Substitutions accumulate while a spine is walked. *)
@@ -245,8 +248,8 @@ Lemma quot_lift_reduct_retyping Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1
   Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
 Proof.
   intros d hk d' hk' e6 hdom h.
-  destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq hq hty _ _ hrq hrm]]]]].
-  destruct (quot_declared_schema d' hk') as [quot' [mkr' [eq' [declq' [dq' hq' hty' _ emk hrq' hrm']]]]].
+  destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq [hq [hty [_ [_ [hrq hrm]]]]]]]]]].
+  destruct (quot_declared_schema d' hk') as [quot' [mkr' [eq' [declq' [dq' [hq' [hty' [_ [emk [hrq' hrm']]]]]]]]]].
   assert (quot' = quot) as -> by congruence.
   rw (declared_constant_unique wfΣ dq dq') in hq'.
   specialize (emk eq_refl). subst mkr'.
@@ -284,7 +287,7 @@ Proof.
   destruct (spine_step_subst t6 m2') as [s3 t6'].
   clear m1' m2' s1 s2.
   simpl in s3, t6'. rw !lift0_id in s3, t6'.
-  destruct (quot_spine_injective dq hq t6' t6) as [hι c1 c2].
+  destruct (quot_spine_injective dq hq t6' t6) as [hι [c1 c2]].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
   { eapply type_Conv; [exact s3|exact (conv_typing wfΣ _  _ _ _ c1).2|exact c1]. }
   destruct (annotated_typing_boundary (wfΣ := wfΣ) t4) as [r4 hp4].
@@ -332,10 +335,10 @@ Proof. exact (simpl_subst' [x] y p p 1 eq_refl (le_n p)). Qed.
 (** A principal three node spine: the walk's products are the nodes'. *)
 Lemma principal3 {ty n1 n2 n3} :
   principal_annotsb ty [n1; n2; n3] = true ->
-  ∑ na1 na2 na3,
-    [× ty = tProd na1 n1.(aa_sdom) n1.(aa_scod) n1.(aa_dom) n1.(aa_cod),
-       n1.(aa_cod) {0 := n1.(aa_arg)} = tProd na2 n2.(aa_sdom) n2.(aa_scod) n2.(aa_dom) n2.(aa_cod) &
-       n2.(aa_cod) {0 := n2.(aa_arg)} = tProd na3 n3.(aa_sdom) n3.(aa_scod) n3.(aa_dom) n3.(aa_cod)].
+  ∑ na1 na2, { na3 |
+    ty = tProd na1 n1.(aa_sdom) n1.(aa_scod) n1.(aa_dom) n1.(aa_cod) /\
+    n1.(aa_cod) {0 := n1.(aa_arg)} = tProd na2 n2.(aa_sdom) n2.(aa_scod) n2.(aa_dom) n2.(aa_cod) /\
+    n2.(aa_cod) {0 := n2.(aa_arg)} = tProd na3 n3.(aa_sdom) n3.(aa_scod) n3.(aa_dom) n3.(aa_cod) }.
 Proof.
   cbn. destruct ty; try discriminate. intro hp.
   move/andP: hp => [e1 h]. apply eqb_eq in e1. injection e1 as ea eb ec ed. subst.
@@ -343,7 +346,8 @@ Proof.
   move/andP: h => [e2 h]. apply eqb_eq in e2. injection e2 as ea eb ec ed. subst.
   destruct (subst10 _ n2.(aa_cod)) as [] eqn:E3; try discriminate.
   move/andP: h => [e3 _]. apply eqb_eq in e3. injection e3 as ea eb ec ed. subst.
-  do 3 eexists. split; [reflexivity|exact E2 + reflexivity|exact E3 + reflexivity].
+  do 3 eexists. split; [reflexivity|].
+  split; [exact E2 + reflexivity|exact E3 + reflexivity].
 Qed.
 
 (** The [Quot.ind] half. *)
@@ -357,8 +361,8 @@ Lemma quot_ind_reduct_retyping Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 
   Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
 Proof.
   intros d hk d' hk' e5 hpr hdom h.
-  destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq hq hty hun _ hrq hrm]]]]].
-  destruct (quot_declared_schema d' hk') as [quot' [mkr' [eq' [declq' [dq' hq' hty' hun' emk hrq' hrm']]]]].
+  destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq [hq [hty [hun [_ [hrq hrm]]]]]]]]]].
+  destruct (quot_declared_schema d' hk') as [quot' [mkr' [eq' [declq' [dq' [hq' [hty' [hun' [emk [hrq' hrm']]]]]]]]]].
   assert (quot' = quot) as -> by congruence.
   rw (declared_constant_unique wfΣ dq dq') in hq'.
   specialize (emk eq_refl). subst mkr'.
@@ -397,7 +401,7 @@ Proof.
   clear m1' m2' s1 s2.
   simpl in s3, t5'. rw !lift0_id in s3, t5'.
   (* The two [Quot] spines agree. *)
-  destruct (quot_spine_injective dq hq t5 t5') as [hι c1 c2].
+  destruct (quot_spine_injective dq hq t5 t5') as [hι [c1 c2]].
   assert (hmk3 : Σ ;;; Γ |- mk3.(aa_arg) : n1.(aa_arg)).
   { eapply type_Conv; [exact s3|exact (conv_typing wfΣ _  _ _ _ c1).1|exact (conv_Sym typing Σ Γ  _ _ _ c1)]. }
   (* The reduct and its type. *)
@@ -431,7 +435,7 @@ Proof.
   { pose proof d' as d''. unshelve eapply declared_constant_to_gen in d''; tea. }
   pose proof (conv_Sym typing Σ Γ  _ _ _
     (conv_boundary_decl_type_conv (wfΣ := wfΣ) (typing_wf_local h) hl hsd hcu hu' huu')) as p1.
-  destruct (principal3 hpr) as [pa1 [pa2 [pa3 [ep1 ep2 ep3]]]].
+  destruct (principal3 hpr) as [pa1 [pa2 [pa3 [ep1 [ep2 ep3]]]]].
   rw ep1 in p1. rw hty' in p1.
   pose proof (conversion_retype wfΣ c1 (annotated_app_argument k1)) as c1'.
   pose proof (conv_app_step k1 m0 (chain_of_conv p1) cc0 c1') as cs1.

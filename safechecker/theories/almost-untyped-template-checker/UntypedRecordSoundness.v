@@ -317,7 +317,7 @@ Proof.
  assert (pairs : All2 (untyped_convertible (Σ := Σ) Γ)
    (PCUICCumulativitySpec.record_projections ind mdecl idecl ui args t)
    (PCUICCumulativitySpec.record_projections ind mdecl idecl ui args u)).
- { apply Forall2_All2. eapply Forall2_impl; [exact continued|].
+ { eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. eapply Forall2_impl; [exact continued|].
    intros p q h. cbn [sound_request] in h. exact (h eq_refl Γ p q eq_refl eq_refl eq_refl). }
  destruct (record_eta_walk (sq wfΣ) hd heta (sq ht)) as [walkT].
  destruct (record_eta_walk (sq wfΣ) hd heta (sq hu)) as [walkU].

@@ -967,7 +967,7 @@ Lemma alpha_All2_mfix {mfix mfix'} :
     × eq_sort Σ  d.(dsort) d'.(dsort)) mfix mfix'.
 Proof using Type.
   intros hp hq. eapply All2_impl; [exact (All2_All_mix_left hp hq)|].
-  intros d d' ((ihty & ihbod) & (ety & ebod & erarg & ename & esort)).
+  intros d d' ((ihty & ihbod) & (ety & ebod & [erarg] & [ename] & [esort])).
   exact (ihty 0 _ ety, (ihbod 0 _ ebod, (erarg, (ename, esort)))).
 Qed.
 

@@ -933,15 +933,15 @@ Qed.
 Section BlockTransport.
 Context {cf : checker_flags} (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
   (universes : source.(ind_universes) = target.(ind_universes))
-  (arities : All2 (fun b b' => ind_realargs b = ind_realargs b')
+  (arities : All2 (fun b b' => Box (ind_realargs b = ind_realargs b'))
     source.(ind_bodies) target.(ind_bodies)).
 
 Lemma positive_block_lookup ind body
     (declared : mdecl_at_i kn source body ind) :
-  {body' & (ind_realargs body = ind_realargs body') * mdecl_at_i kn target body' ind}.
+  {body' | ind_realargs body = ind_realargs body' /\ mdecl_at_i kn target body' ind}.
 Proof.
   destruct declared as [name lookup].
-  destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found counts]].
+  destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found [counts]]].
   exists body'. split; [exact counts|now split].
 Qed.
 
@@ -3263,7 +3263,7 @@ Qed.
 Theorem positive_canonical_annotation_transport kn source target i params args params' args'
     values values' s s'
     (universes : source.(ind_universes) = target.(ind_universes))
-    (arities : All2 (fun b b' => ind_realargs b = ind_realargs b') source.(ind_bodies) target.(ind_bodies))
+    (arities : All2 (fun b b' => Box (ind_realargs b = ind_realargs b')) source.(ind_bodies) target.(ind_bodies))
     (parameters : same_annotation_fields params params')
     (arguments : same_annotation_fields args args')
     (indices : All2 lift_erasure values values')
@@ -3295,7 +3295,7 @@ Proof.
   eapply positive_canonical_annotation_transport;
     [reflexivity| |exact parameters|apply same_annotation_fields_refl|
      apply All2_refl; apply lift_erasure_refl|exact target_closed|exact positive].
-  apply All2_refl. intros. reflexivity.
+  apply All2_refl. intros. apply box. reflexivity.
 Qed.
 End Transport.
 

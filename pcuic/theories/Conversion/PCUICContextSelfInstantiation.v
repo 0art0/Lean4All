@@ -45,9 +45,9 @@ Lemma usubst_extend_expanded {Γ Δ σ d d' t} :
  usubst (Γ ,, d) (t ⋅ (σ ∘s ↑)) (Δ ,, d').
 Proof.
  intros h head [|n] decl e b hb.
- - cbn in e. noconf e. right. rw (head _ hb). sigma. reflexivity.
+ - cbn in e. noconf e. right. apply box. rw (head _ hb). sigma. reflexivity.
  - cbn in e.
-   specialize (h _ _ e _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|expanded].
+   specialize (h _ _ e _ hb) as [[x' [decl' [hrel [hnth [hdecl htyp]]]]]|[expanded]].
    + assert (hstep : forall v v', rename (rshiftk (S x')) v' = v.[↑^(S n) ∘s σ] ->
          rename (rshiftk (S (S x'))) v' = v.[↑^(S (S n)) ∘s (t ⋅ (σ ∘s ↑))]).
      { intros v v' HH. transitivity ((rename (rshiftk (S x')) v').[↑]).
@@ -59,7 +59,7 @@ Proof.
        -- destruct (decl_body decl') => //. cbn in hdecl |- *.
           noconf hdecl. f_equal. now apply hstep.
        -- now apply hstep.
-   + right. cbn [subst_cons]. unfold subst_compose at 1. rw expanded. sigma. reflexivity.
+   + right. apply box. cbn [subst_cons]. unfold subst_compose at 1. rw expanded. sigma. reflexivity.
 Qed.
 
 Lemma well_subst_extend_expanded {Γ Δ σ d d' t} :

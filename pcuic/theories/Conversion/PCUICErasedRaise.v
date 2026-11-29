@@ -248,7 +248,7 @@ Proof.
       pose proof (ih _ (i :: s) (y :: sJ) _ hm hwf' hs' hc) as hJ.
       constructor; [exact hy|]. now rw -(subst_app_telescope [y] sJ 0). }
     destruct (entry_movable_inv _ _ hd)
-      as [[[[l e]|[j [lA [e hj]]]]|[n [a [b [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+      as [[[[l e]|[j [lA [e hj]]]]|[n [a [b [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
     + (* a sort *)
       pose proof (shape_sort hTu l e) as ec.
       pose proof (along_lower ty _ _ _ _ _ _ hTu hi) as hi0.

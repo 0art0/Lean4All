@@ -37,7 +37,7 @@ Proof.
  - rw (nested_constructor_telescope_occurrence owner t shape) in absent. discriminate.
  - constructor. intros v E values result hv hE.
    pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as marker_absent.
-   cbn in marker_absent. apply andb_prop in marker_absent as [_ all]. apply forallb_All in all.
+   cbn in marker_absent. apply andb_prop in marker_absent as [_ all].
    pose proof (nested_ind_arguments_typed _ _ _ _ _ typed) as types.
    assert (prefix : map (interp g v E) (firstn nrec args) ≡ map (interp g v E) parameters).
    { exact (nested_uniform_prefix_interpretation (Σ:=Σ) wfΣ hInj hHeads g conversion_sound Γ
@@ -46,7 +46,7 @@ Proof.
      map (interp (nested_marker_env g marker owner u parameters E) v E) (skipn nrec args)).
    { transitivity (map (interp g v E) (firstn nrec args) ++ map (interp g v E) (skipn nrec args)).
      - rw -map_app firstn_skipn. reflexivity.
-     - apply fequal2; [exact prefix|]. apply nested_marker_arguments, All_skipn, all. }
+     - apply fequal2; [exact prefix|]. apply nested_marker_arguments, forallb_skipn, all. }
    cbn [nested_constructor_observation]. split; intros [empty indices]; split; [exact empty| |exact empty|].
    + pose proof (fequal (skipn #|map (interp g v E) parameters|) (trans (sym arguments_same) indices)) as suffix.
      now rw !skipn_all_app in suffix.

@@ -86,7 +86,8 @@ Next Obligation.
 Qed.
 
 #[global]
-Instance reflect_eq_spec_float : ReflectEq SpecFloat.spec_float := EqDec_ReflectEq _.
+Instance reflect_eq_spec_float : ReflectEq SpecFloat.spec_float :=
+  MetaRocq.Common.Reflect.reflect_spec_float.
 
 Import ReflectEq.
 
@@ -193,7 +194,8 @@ Inductive onPrim {term} (P : term -> Prop) : prim_val term -> Prop :=
 (* Scheme All for onPrim. *)
 Derive Signature for onPrim.
 
-Inductive onPrims {term} (eq_term : term -> term -> Type) Re : prim_val term -> prim_val term -> Type :=
+Inductive onPrims {term} (eq_term : term -> term -> Type)
+    (Re : Universe.t -> Universe.t -> Prop) : prim_val term -> prim_val term -> Type :=
   | onPrimsInt i : onPrims eq_term Re (primInt; primIntModel i) (primInt; primIntModel i)
   | onPrimsFloat f : onPrims eq_term Re (primFloat; primFloatModel f) (primFloat; primFloatModel f)
   | onPrimsString s : onPrims eq_term Re (primString; primStringModel s) (primString; primStringModel s)

@@ -334,8 +334,12 @@ Qed.
 
 Lemma mvp_copies_in_inv Σ kn target md keys r v : NoDup keys ->
   nth_error (concat (map (mvp_copies_of Σ kn target md) keys)) r = Some v ->
-  { k & { cmd & { b & { bc & [× In k keys, mvp_container Σ k = Some cmd, nth_error cmd.(ind_bodies) b = Some bc,
-     r = mvp_base_in Σ keys k + b & v = mvp_copy_body Σ kn target md k.1.1 cmd k bc] } } } }.
+  { k & { cmd & { b & { bc |
+    In k keys /\
+    mvp_container Σ k = Some cmd /\
+    nth_error cmd.(ind_bodies) b = Some bc /\
+    r = mvp_base_in Σ keys k + b /\
+    v = mvp_copy_body Σ kn target md k.1.1 cmd k bc } } } }.
 Proof.
   induction keys as [|k' keys IH] in r |- *; cbn [map concat].
   { intros _ h. exfalso. destruct r; discriminate. }
@@ -345,11 +349,11 @@ Proof.
   - rw nth_error_app_lt // in h. move: h lt. rw /mvp_copies_of.
     destruct (mvp_container Σ k') as [cmd|] eqn:hc; [|cbn; lia].
     intros h _. rw nth_error_map in h. destruct (nth_error _ r) as [bc|] eqn:hb; [|discriminate].
-    injection h as <-. exists k', cmd, r, bc. split; [now left|exact hc|exact hb| |reflexivity].
+    injection h as <-. exists k', cmd, r, bc. refine (conj (or_introl eq_refl) (conj hc (conj hb (conj _ eq_refl)))).
     cbn. now rw eqb_refl.
   - rw nth_error_app_ge in h; [lia|].
-    destruct (IH _ hnd' h) as (k & cmd & b & bc & [hin hc hb er ev]).
-    exists k, cmd, b, bc. split; [now right|exact hc|exact hb| |exact ev].
+    destruct (IH _ hnd' h) as (k & cmd & b & bc & [hin [hc [hb [er ev]]]]).
+    exists k, cmd, b, bc. refine (conj (or_intror hin) (conj hc (conj hb (conj _ ev)))).
     cbn. destruct (eqb_spec k k') as [->|]; [contradiction|].
     rw mvp_copies_of_length in ge er. lia.
 Qed.
@@ -550,7 +554,7 @@ Proof.
     destruct (nth_error md.(ind_bodies) r) as [b|] eqn:hb; [|discriminate]. injection hr as <-.
     exact (mvp_original_arity_check r b hb).
   - rw nth_error_app_ge in hr; [lia|]. rw /mvp_copies in hr.
-    destruct (mvp_copies_in_inv _ _ _ _ _ _ _ (mvp_dedup_nodup _) hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
+    destruct (mvp_copies_in_inv _ _ _ _ _ _ _ (mvp_dedup_nodup _) hr) as (k & cmd & b0 & bc & [hin [hc [hb [er ev]]]]).
     subst view.
     have -> : r = #|md.(ind_bodies)| + (mvp_base D kn target md k + b0).
     { rw /mvp_base -er. move: ge. rw /o mvp_originals_length. lia. }
@@ -717,7 +721,7 @@ Proof.
     destruct (nth_error md.(ind_bodies) r) as [b|] eqn:hb; [|discriminate]. injection hr as <-.
     exact (mvp_original_body_check r b hb).
   - rw nth_error_app_ge in hr; [lia|]. rw /mvp_copies in hr.
-    destruct (mvp_copies_in_inv _ _ _ _ _ _ _ (mvp_dedup_nodup _) hr) as (k & cmd & b0 & bc & [hin hc hb er ev]).
+    destruct (mvp_copies_in_inv _ _ _ _ _ _ _ (mvp_dedup_nodup _) hr) as (k & cmd & b0 & bc & [hin [hc [hb [er ev]]]]).
     subst view.
     have -> : r = #|md.(ind_bodies)| + (mvp_base D kn target md k + b0).
     { rw /mvp_base -er. move: ge. rw /o mvp_originals_length. lia. }

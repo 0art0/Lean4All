@@ -294,8 +294,8 @@ Qed.
 
 Lemma closed_subst_context n (Δ Δ' : context) t :
   closedn (n + #|Δ|) t ->
-  Alli (fun i d => closed_decl (n + S #|Δ| + i) d) 0 (List.rev Δ') ->
-  Alli (fun i d => closed_decl (n + #|Δ| + i) d) 0 (List.rev (subst_context [t] 0 Δ')).
+  Alli (fun i d => Box (closed_decl (n + S #|Δ| + i) d)) 0 (List.rev Δ') ->
+  Alli (fun i d => Box (closed_decl (n + #|Δ| + i) d)) 0 (List.rev (subst_context [t] 0 Δ')).
 Proof.
   induction Δ' in Δ |- *.
   intros. simpl. auto. constructor.
@@ -303,26 +303,26 @@ Proof.
   - intros. eapply Alli_app in X as [X X'].
     rw subst_context_snoc. simpl. eapply Alli_app_inv.
     eapply IHΔ'; eauto. constructor; [|constructor].
-    simpl.
+    apply box. simpl.
     rw /test_decl /map_decl /= Nat.add_0_r List.length_rev subst_context_length.
-    inv X'. unfold test_decl in H0. simpl in H0.
+    inv X'. destruct X0 as [H0]. unfold test_decl in H0. simpl in H0.
     rw List.length_rev Nat.add_0_r in H0.
     move/andP: H0 => [Hl Hr];
     rw !closedn_subst /= ?H //; eapply closed_upwards; eauto; try lia.
   - intros. eapply Alli_app in X as [X X'].
     rw subst_context_snoc. simpl. eapply Alli_app_inv.
     eapply IHΔ'; eauto. constructor; [|constructor].
-    simpl.
+    apply box. simpl.
     rw /test_decl /map_decl /= Nat.add_0_r List.length_rev subst_context_length.
-    inv X'. unfold test_decl in H0. simpl in H0.
+    inv X'. destruct X0 as [H0]. unfold test_decl in H0. simpl in H0.
     rw List.length_rev Nat.add_0_r in H0.
     rw !closedn_subst /= ?H //; eapply closed_upwards; eauto; try lia.
 Qed.
 
 Lemma closed_smash_context_gen n (Δ Δ' : context) :
-  Alli (fun i d => closed_decl (n + i) d) 0 (List.rev Δ) ->
-  Alli (fun i d => closed_decl (n + #|Δ| + i) d) 0 (List.rev Δ') ->
-  Alli (fun i d => closed_decl (n + i) d) 0 (List.rev (smash_context Δ' Δ)).
+  Alli (fun i d => Box (closed_decl (n + i) d)) 0 (List.rev Δ) ->
+  Alli (fun i d => Box (closed_decl (n + #|Δ| + i) d)) 0 (List.rev Δ') ->
+  Alli (fun i d => Box (closed_decl (n + i) d)) 0 (List.rev (smash_context Δ' Δ)).
 Proof.
   induction Δ in Δ' |- *.
   intros. simpl. auto.
@@ -330,25 +330,25 @@ Proof.
   destruct a as [? [] ? ?]; simpl.
   - intros. eapply Alli_app in X as [X X'].
     eapply IHΔ; eauto.
-    inv X'. unfold closed_decl in H. simpl in H.
+    inv X'. match goal with h : Box _ |- _ => destruct h as [H] end. unfold closed_decl in H. simpl in H.
     rw List.length_rev Nat.add_0_r in H.
-    clear X1. eapply closed_subst_context; auto.
+    eapply closed_subst_context; auto.
     now move/andP: H => [].
   - intros. eapply Alli_app in X as [X X'].
     eapply IHΔ; eauto.
-    inv X'. unfold closed_decl in H. simpl in H.
+    inv X'. match goal with h : Box _ |- _ => destruct h as [H] end. unfold closed_decl in H. simpl in H.
     rw List.length_rev Nat.add_0_r in H.
-    clear X1. rw List.rev_app_distr.
+    rw List.rev_app_distr.
     eapply Alli_app_inv; repeat constructor.
     now rw Nat.add_0_r /=.
     rw List.length_rev /=. clear -X0.
-    apply Alli_shift, (Alli_impl _ X0). intros.
+    apply Alli_shift, (Alli_impl _ X0). intros i d [closed]. apply box.
     eapply closed_decl_upwards; eauto; lia.
 Qed.
 
 Lemma closed_smash_context_unfold n (Δ : context) :
-  Alli (fun i d => closed_decl (n + i) d) 0 (List.rev Δ) ->
-  Alli (fun i d => closed_decl (n + i) d) 0 (List.rev (smash_context [] Δ)).
+  Alli (fun i d => Box (closed_decl (n + i) d)) 0 (List.rev Δ) ->
+  Alli (fun i d => Box (closed_decl (n + i) d)) 0 (List.rev (smash_context [] Δ)).
 Proof.
   intros; apply (closed_smash_context_gen n _ []); auto. constructor.
 Qed.
@@ -363,18 +363,28 @@ Proof.
   all: now rw !closedn_subst_instance.
 Qed.
 
-Lemma closedn_ctx_spec k (Γ : context) : closedn_ctx k Γ <~> Alli (fun k => closed_decl k) k (List.rev Γ).
+Lemma closedn_ctx_spec k (Γ : context) : Box (closedn_ctx k Γ) <~> Alli (fun k d => Box (closed_decl k d)) k (List.rev Γ).
 Proof.
   split.
   - induction Γ as [|d ?].
     + constructor.
-    + rw closedn_ctx_cons => /andP [clΓ cld].
+    + move=> [closed]. move: closed. rw closedn_ctx_cons => /andP [clΓ cld].
       simpl in *. eapply Alli_app_inv; simpl; eauto.
       repeat constructor. now rw List.length_rev.
   - induction Γ in k |- * => //.
     simpl. move/Alli_app => [clΓ cld].
-    simpl. depelim cld. rw List.length_rev in i.
-    now rw i IHΓ.
+    simpl. depelim cld. destruct b as [hd].
+    rw List.length_rev in hd.
+    apply box. now rw hd (unbox (IHΓ k clΓ)).
+Qed.
+
+Lemma closedn_smash_context Γ :
+  closedn_ctx 0 Γ -> closedn_ctx 0 (smash_context [] Γ).
+Proof.
+  intros closed.
+  destruct (closedn_ctx_spec 0 Γ) as [to_decls _].
+  destruct (closedn_ctx_spec 0 (smash_context [] Γ)) as [_ from_decls].
+  exact (unbox (from_decls (closed_smash_context_unfold 0 Γ (to_decls (box closed))))).
 Qed.
 
 (** A constructor's data is closed under the PARAMETERS alone, and its type is

@@ -25,7 +25,7 @@ Definition irrelevant_guard {cf:checker_flags} : GuardChecker :=
 Lemma guard_relevances_eq R S m m':eq_mfixpoint R S m m' -> guard_relevances m=guard_relevances m'.
 Proof.
  intro same. induction same;[reflexivity|]. unfold guard_relevances in *;cbn in *.
- destruct r as[_[_[_[names _]]]]. unfold eq_binder_annot in names. now rw names IHsame.
+ destruct r as[_[_[_[[names] _]]]]. unfold eq_binder_annot in names. now rw names IHsame.
 Qed.
 Lemma guard_relevances_names b m m' i:
  upto_names(tFixCoFix b m i)(tFixCoFix b m' i) -> guard_relevances m=guard_relevances m'.

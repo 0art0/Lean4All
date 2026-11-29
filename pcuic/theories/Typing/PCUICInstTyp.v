@@ -423,7 +423,7 @@ Proof using wfΣ gc gcc positivity_stable.
     by exact (inst_case_predicate_context (Σ := Σ) isdecl wfp).
   econstructor.
   - now eapply inst_wf_branches.
-  - eapply Forall2_All2 in wfbrs.
+  - eapply Forall2_All2 in wfbrs; [|exact (fun _ _ shape => shape)].
     eapply All2i_All2_mix_left in Hbrs; tea.
     eapply All2i_nth_hyp in Hbrs.
     eapply All2i_map_right, (All2i_impl Hbrs) => i cdecl br.
@@ -585,8 +585,8 @@ Proof.
   rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
   destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
               (cbt_strip_inst Hbrty) hpars)
-    as [hpctx hpreturn hbrsf hpctxof hpctxlen].
-  pose proof (nth_error_all hnthbr hbrsf) as hbr.
+    as [hpctx [hpreturn [hbrsf [hpctxof hpctxlen]]]].
+  pose proof (nth_error_forallb hnthbr hbrsf) as hbr.
   move/andP: hbr => [] hbctx hbbody.
   assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
   { rw closedn_ctx_on_free_vars.
@@ -594,7 +594,7 @@ Proof.
   (* the data of the 0-th branch *)
   pose proof Hbrty as Hbrty0.
   destruct Hbrty0 as [wf_brs brs_ty].
-  apply Forall2_All2 in wf_brs.
+  eapply Forall2_All2 in wf_brs; [|exact (fun _ _ shape => shape)].
   eapply All2i_All2_mix_left in brs_ty; tea.
   pose proof (All2i_nth_error brs_ty hnthc hnthbr) as [hwfbr [halpha [hwfbrctx _]]].
   cbn [Nat.add] in hwfbrctx.
@@ -1183,7 +1183,7 @@ Proof.
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
                 (cbt_strip_inst Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hpctxof2 hpctxlen].
+      as [hpctx [hpreturn [hbrsf [hpctxof2 hpctxlen]]]].
     assert (hpctxof : on_free_vars_ctx (closedP #|p.(pparams)| xpredT) p.(pcontext)).
     { now rw test_context_k_closed_on_free_vars_ctx in hpctx. }
     assert (Allbr : All (fun br =>
@@ -1196,8 +1196,8 @@ Proof.
         intros i cdecl br (eqbctx & wfbrctx & _ & _).
         rw -(case_branch_context_eq (p := p) eqbctx).
         exact wfbrctx.
-      - eapply All_impl; [exact hbrsf|].
-        intros br h. move/andP: h => [] h1 _.
+      - eapply All_impl; [exact (forallb_All_box _ _ hbrsf)|].
+        intros br [h]. move/andP: h => [] h1 _.
         now rw test_context_k_closed_on_free_vars_ctx in h1. }
     set (predctx := case_predicate_context ci.(ci_ind) mdecl idecl p) in *.
     assert (wfpctx' : wf_local Σ (Δ ,,, inst_context σ predctx))
@@ -1423,7 +1423,7 @@ Proof.
   - intros Γ  i body decl wfΓ hnth hbody Δ σ hΔ hσ hΓ.
     destruct hσ as [tyσ usσ].
     specialize (usσ _ _ hnth) as h1.
-    specialize (h1 _ hbody) as [[x' [decl' [hrel [hnth' [hbo htyp]]]]]|hexp].
+    specialize (h1 _ hbody) as [[x' [decl' [hrel [hnth' [hbo htyp]]]]]|[hexp]].
     + (* the substitution sends [i] to a variable, which is let-bound in Δ *)
       destruct (decl_body decl') as [body'|] eqn:hdecl => //=.
       cbn in hbo. injection hbo as hb.
@@ -1455,8 +1455,8 @@ Proof.
     rw forallb_app in hpi. move/andP: hpi => [] hpars hindices.
     destruct (case_open_facts_typing hΓ isdecl hret (csc_strip_inst Hside)
                 (cbt_strip_inst Hbrty) hpars)
-      as [hpctx hpreturn hbrsf hpctxof hpctxlen].
-    pose proof (nth_error_all hnth hbrsf) as hbr.
+      as [hpctx [hpreturn [hbrsf [hpctxof hpctxlen]]]].
+    pose proof (nth_error_forallb hnth hbrsf) as hbr.
     move/andP: hbr => [] hbctx hbbody.
     assert (hclbctx : closedn_ctx #|p.(pparams)| br.(bcontext)).
     { rw closedn_ctx_on_free_vars.

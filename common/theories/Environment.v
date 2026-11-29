@@ -231,8 +231,13 @@ Export (hints) Retroknowledge.
     [Quot.ind] applied to [Quot.mk].  A constant declares which of the four it
     is; ordinary constants carry [None].  The kind, not the name, is what the
     conversion rules and the well-formedness of the declaration key on. *)
+Local Unset Allow StrictProp.
+
 Inductive quot_kind := QuotType | QuotMk | QuotLift | QuotInd.
-Derive NoConfusion EqDec for quot_kind.
+Derive NoConfusion for quot_kind.
+Definition quot_kind_eqdec (x y : quot_kind) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+#[global] Instance quot_kind_EqDec : Classes.EqDec quot_kind := quot_kind_eqdec.
 #[global] Instance reflect_quot_kind : ReflectEq quot_kind := EqDec_ReflectEq quot_kind.
 
 #[warning="-masking-absolute-name"] Module Environment (T : Term).
@@ -810,37 +815,40 @@ Derive NoConfusion EqDec for quot_kind.
   Definition lookup_envs (Σ : global_env) (kn : kername) := lookup_globals Σ.(declarations) kn.
 
   (** Environment extension varies in declaration order and universe strictness. *)
+  Variant environment_extension (universes : Prop) (decls : Type) (retro : Prop) : Type :=
+    make_environment_extension of universes & decls & retro.
+
   Abbreviation extends_decls_part_globals Σ Σ'
-    := (forall c, ∑ decls, lookup_globals Σ' c = decls ++ lookup_globals Σ c)
+    := (forall c, { decls | lookup_globals Σ' c = decls ++ lookup_globals Σ c })
          (only parsing).
   Abbreviation strictly_extends_decls_part_globals Σ Σ'
-    := (∑ Σ'', Σ' = Σ'' ++ Σ)
+    := ({ Σ'' | Σ' = Σ'' ++ Σ })
          (only parsing).
   Abbreviation extends_decls_part Σ Σ'
-    := (forall c, ∑ decls, lookup_envs Σ' c = decls ++ lookup_envs Σ c)
+    := (extends_decls_part_globals Σ.(declarations) Σ'.(declarations))
          (only parsing).
   Abbreviation strictly_extends_decls_part Σ Σ'
     := (strictly_extends_decls_part_globals Σ.(declarations) Σ'.(declarations))
          (only parsing).
   Definition extends (Σ Σ' : global_env) :=
-    [× Σ.(universes) ⊂_cs Σ'.(universes),
-      extends_decls_part Σ Σ' &
-      Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
+    environment_extension (Σ.(universes) ⊂_cs Σ'.(universes))
+      (extends_decls_part Σ Σ')
+      (Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)).
 
   Definition extends_decls (Σ Σ' : global_env) :=
-    [× Σ.(universes) = Σ'.(universes),
-      extends_decls_part Σ Σ' &
-      Σ.(retroknowledge) = Σ'.(retroknowledge)].
+    environment_extension (Σ.(universes) = Σ'.(universes))
+      (extends_decls_part Σ Σ')
+      (Σ.(retroknowledge) = Σ'.(retroknowledge)).
 
   Definition extends_strictly_on_decls (Σ Σ' : global_env) :=
-    [× Σ.(universes) ⊂_cs Σ'.(universes),
-      strictly_extends_decls_part Σ Σ' &
-      Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)].
+    environment_extension (Σ.(universes) ⊂_cs Σ'.(universes))
+      (strictly_extends_decls_part Σ Σ')
+      (Retroknowledge.extends Σ.(retroknowledge) Σ'.(retroknowledge)).
 
   Definition strictly_extends_decls (Σ Σ' : global_env) :=
-    [× Σ.(universes) = Σ'.(universes),
-      strictly_extends_decls_part Σ Σ' &
-      Σ.(retroknowledge) = Σ'.(retroknowledge)].
+    environment_extension (Σ.(universes) = Σ'.(universes))
+      (strictly_extends_decls_part Σ Σ')
+      (Σ.(retroknowledge) = Σ'.(retroknowledge)).
 
   Existing Class extends.
   Existing Class extends_decls.
@@ -970,7 +978,7 @@ Derive NoConfusion EqDec for quot_kind.
   Proof.
     destruct Σ, Σ'; case => //= -> ? ->.
     rw /extends_decls; split; try reflexivity.
-    now apply strictly_extends_decls_extends_part.
+    now apply strictly_extends_decls_extends_part_globals.
   Qed.
 
   #[global] Instance strictly_extends_decls_extends_strictly_on_decls Σ Σ' : strictly_extends_decls Σ Σ' -> extends_strictly_on_decls Σ Σ'.
@@ -989,7 +997,7 @@ Derive NoConfusion EqDec for quot_kind.
   Proof.
     destruct Σ, Σ'; case => //= ? ? ?.
     rw /extends; split => //=.
-    now apply strictly_extends_decls_extends_part.
+    now apply strictly_extends_decls_extends_part_globals.
   Qed.
 
   #[global] Instance strictly_extends_decls_extends_decls_subrel : CRelationClasses.subrelation strictly_extends_decls extends_decls := strictly_extends_decls_extends_decls.

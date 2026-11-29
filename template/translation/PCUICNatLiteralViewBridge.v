@@ -219,7 +219,8 @@ Proof.
    intros d args no_body. apply (guarded b next); try assumption.
    + now rw bodies.
    + now rw ctors.
- - rw literal_nullary_test in next_shape. now apply PCUICLiteralRegistration.nullary_spec.
+ - apply box. rw literal_nullary_test in next_shape.
+   now apply PCUICLiteralRegistration.nullary_spec.
 Qed.
 
 Lemma represented_literal_registry_views Σ requests

@@ -202,7 +202,7 @@ Proof.
         rw -shiftn_Upn - !Upn_Upn. intros i; lia_f_equal.
   - move: hnth.
     case: (nth_error_app_context Γ Δ _) => // x' hnth hn' [=] eq; subst x'.
-    * right.
+    * right. apply box.
       pose proof (untyped_subslet_length subs).
       rw Upn_eq {1}/subst_consn nth_error_idsn_None; try lia.
       len. rw subst_consn_compose subst_consn_lt; len; try lia.

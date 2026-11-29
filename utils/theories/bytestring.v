@@ -11,6 +11,8 @@ From Stdlib Require Import ssreflect.
 From Stdlib Require Import NArith.NArith.
 From Stdlib Require Import Lia.
 From Equations Require Import Equations.
+Local Unset Allow StrictProp.
+
 Set Primitive Projections.
 Set Default Proof Using "Type".
 From MetaRocq.Utils Require Import MRCompare ReflectEq.
@@ -404,7 +406,7 @@ Module StringOT <: UsualOrderedType.
     unfold eq. intros x y e z t e'. subst; reflexivity.
   Qed.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
 End StringOT.
 

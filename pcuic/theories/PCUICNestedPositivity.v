@@ -44,7 +44,7 @@ Proof. exact (on_ctype_positive formed). Qed.
 Section BlockTransport.
 Context (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
   (universes : source.(ind_universes) = target.(ind_universes))
-  (arities : All2 (fun body body' => ind_realargs body = ind_realargs body')
+  (arities : All2 (fun body body' => Box (ind_realargs body = ind_realargs body'))
     source.(ind_bodies) target.(ind_bodies)).
 
 Fixpoint nested_positive_argument_block_transport heads Γ t
@@ -66,7 +66,7 @@ Proof.
           heads Γ T s' f inner].
     + now apply npa_closed.
     + destruct current as [name lookup].
-      destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found counts]].
+      destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found [counts]]].
       assert (instance : abstract_ind_instance source = abstract_ind_instance target).
       { unfold abstract_ind_instance. now rw universes. }
       rw instance. eapply npa_recursive with (body := body').
@@ -118,7 +118,7 @@ Section ComparisonBlockTransport.
 Context (cmp : global_env_ext -> context -> term -> term -> term -> Type).
 Context (Σ : global_env_ext) (kn : kername) (source target : mutual_inductive_body)
   (universes : source.(ind_universes) = target.(ind_universes))
-  (arities : All2 (fun body body' => ind_realargs body = ind_realargs body')
+  (arities : All2 (fun body body' => Box (ind_realargs body = ind_realargs body'))
     source.(ind_bodies) target.(ind_bodies)).
 
 Fixpoint comparison_positive_argument_block_transport heads Γ t
@@ -140,7 +140,7 @@ Proof.
           heads Γ T s' f inner].
     + now apply cpa_closed.
     + destruct current as [name lookup].
-      destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found counts]].
+      destruct (All2_nth_error_Some _ _ arities lookup) as [body' [found [counts]]].
       assert (instance : abstract_ind_instance source = abstract_ind_instance target).
       { unfold abstract_ind_instance. now rw universes. }
       rw instance. eapply cpa_recursive with (body := body').

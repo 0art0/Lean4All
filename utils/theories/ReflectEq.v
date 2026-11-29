@@ -1,3 +1,4 @@
+From MetaRocq.Utils Require Import MRSquash.
 From Stdlib Require Import ssreflect ssrbool List.
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Export MRNoConfusion.
@@ -5,10 +6,11 @@ Import ListNotations.
 
 (* Some reflection / EqDec lemmata *)
 
+Local Unset Allow StrictProp.
+
 Inductive reflectProp (P : Prop) : bool -> Prop :=
  | reflectP : P -> reflectProp P true
  | reflectF : ~ P -> reflectProp P false.
-Derive Signature for reflectProp.
 
 Lemma elimP {T} {b} : reflectProp T b -> b -> T.
 Proof. intros [] => //. Qed.
@@ -28,7 +30,9 @@ Qed.
 (** If one really wants a computational version. *)
 Remark reflectProp_reflect {P b} : reflectProp P b -> reflect P b.
 Proof.
-  now destruct b; intros H; constructor; depelim H.
+  destruct b; intros h; constructor.
+  - exact (elimP h eq_refl).
+  - intro p. discriminate (introP h p).
 Defined.
 
 Lemma reflect_reflectProp_1 {A} {P : A -> Prop} {b} : (forall x, reflect (P x) (b x)) -> (forall x, reflectProp (P x) (b x)).
@@ -178,7 +182,9 @@ Definition eq_sig_true {A f} `{ReflectEq A} (x y : { z : A | f z = true }) : boo
 Next Obligation.
   intros A f RA. intros [x hx] [y hy]. unfold eq_sig_true; cbn.
   destruct (eqb_spec x y) ; nodec. subst.
-  constructor. pose proof (uip hx hy). subst. reflexivity.
+  constructor.
+  exact (f_equal (fun p => exist _ y (unbox p))
+    (BoxedEquality.unique_dec Bool.bool_dec hx hy)).
 Defined.
 
 

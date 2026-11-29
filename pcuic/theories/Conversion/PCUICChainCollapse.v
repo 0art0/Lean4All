@@ -570,7 +570,7 @@ Proof.
     pose proof (proj1 (normal_sort_eqb_spec _ _ _) idx) as eqp.
     assert (lp : leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s').
     { etransitivity; [|exact l]. apply eq_leq_sort. symmetry. exact eqp. }
-    pose proof (fst (sort_of_product_up _ _ _ _ lp)) as lB.
+    destruct (sort_of_product_up _ _ _ _ lp) as [lB _].
     pose proof (inversion_Prod_codom hW) as hB.
     pose proof (annotated_prod_decl hW) as hdA.
     pose proof (conv_boundary_vass_typ hdA) as hA.

@@ -11,4 +11,9 @@ Variant prim_tag :=
   | primArray.
 From MetaRocq.Utils Require Import MRNoConfusion.
 
-Derive NoConfusion EqDec for prim_tag.
+Derive NoConfusion for prim_tag.
+
+Definition prim_tag_eqdec (x y : prim_tag) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+
+#[global] Instance prim_tag_EqDec : Classes.EqDec prim_tag := prim_tag_eqdec.

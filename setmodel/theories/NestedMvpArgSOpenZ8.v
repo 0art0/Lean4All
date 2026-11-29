@@ -304,9 +304,9 @@ Proof.
   have hass : All (fun d => is_assumption d) cmd.(ind_params).
   { move: (proj1 (copy_icontainer_g k cmd hico)). rw /mvp_icontainer => /andP [/andP [_ h] _]. exact (forallb_All _ _ h). }
   have hall : All (fun p => In p cmd.(ind_params)) cmd.(ind_params).
-  { apply Forall_All, Forall_forall. intros x hx. exact hx. }
+  { eapply Forall_All; [exact (fun _ hx => hx)|]. apply Forall_forall. intros x hx. exact hx. }
   have h0 := All2_rev _ _ _ _ _ (forallb2_All2 (proj1 (andb_prop _ _ h11))). rw List.rev_involutive in h0.
-  apply (All2_impl (All2_All_mix_right hall (All2_All_mix_right hass h0))). intros a p [[ha hp] hin].
+  apply (All2_impl (All2_All_mix_right hall (All2_All_mix_right hass h0))). intros a p [[[ha] hp] hin].
   destruct (copy_arg_tgt_n8_g wfΣt a p (copy_ptype_ok_in Σ0 kn target md wfΣ0 fkn ftg k cmd hcm hcons p hin) ha) as [e ht].
   split; [|split].
   - destruct p as [na [bd|] ty s]; easy.

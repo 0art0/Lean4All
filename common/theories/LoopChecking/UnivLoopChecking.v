@@ -86,7 +86,7 @@ Module LevelExprZ.
 
   Definition eq_dec : forall (l1 l2 : t), {l1 = l2} + {l1 <> l2} := Classes.eq_dec.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
 End LevelExprZ.
 
@@ -324,7 +324,7 @@ Module ZUnivConstraint.
     unfold eq. decide equality; apply Classes.eq_dec.
   Defined.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 End ZUnivConstraint.
 
   Module ZUnivConstraintSet := MSetAVL.Make ZUnivConstraint.

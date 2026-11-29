@@ -61,60 +61,60 @@ Local Ltac split_and :=
   repeat match goal with H : (_ && _) = true |- _ => apply andb_true_iff in H as [? ?] end.
 
 Lemma all_ind_occ_fwd_list P l :
-  All (fun x => all_ind_occ P x = true -> forall name, P name = false -> no_ind_occ name x = true) l ->
+  Forall (fun x => all_ind_occ P x = true -> forall name, P name = false -> no_ind_occ name x = true) l ->
   forallb (all_ind_occ P) l = true -> forall name, P name = false -> forallb (no_ind_occ name) l = true.
 Proof.
-  induction 1; cbn; intros h name hn; [reflexivity|]. split_and.
+  induction 1 as [|x xs p tail ih]; cbn; intros h name hn; [reflexivity|]. split_and.
   apply andb_true_intro; split; eauto.
 Qed.
 Lemma all_ind_occ_rev_list P l :
-  All (fun x => (forall name, P name = false -> no_ind_occ name x = true) -> all_ind_occ P x = true) l ->
+  Forall (fun x => (forall name, P name = false -> no_ind_occ name x = true) -> all_ind_occ P x = true) l ->
   (forall name, P name = false -> forallb (no_ind_occ name) l = true) -> forallb (all_ind_occ P) l = true.
 Proof.
-  induction 1; cbn; intros h; [reflexivity|].
+  induction 1 as [|x xs p tail ih]; cbn; intros h; [reflexivity|].
   apply andb_true_intro; split.
   - apply p. intros name hn. specialize (h name hn). now split_and.
-  - apply IHX. intros name hn. specialize (h name hn). now split_and.
+  - apply ih. intros name hn. specialize (h name hn). now split_and.
 Qed.
 Lemma all_ind_occ_fwd_brs P brs :
-  All (fun b => all_ind_occ P (bbody b) = true -> forall name, P name = false -> no_ind_occ name (bbody b) = true) brs ->
+  Forall (fun b => all_ind_occ P (bbody b) = true -> forall name, P name = false -> no_ind_occ name (bbody b) = true) brs ->
   forallb (fun b => all_ind_occ P (bbody b)) brs = true -> forall name, P name = false ->
   forallb (fun b => no_ind_occ name (bbody b)) brs = true.
 Proof.
-  induction 1; cbn; intros h name hn; [reflexivity|]. split_and.
+  induction 1 as [|x xs p tail ih]; cbn; intros h name hn; [reflexivity|]. split_and.
   apply andb_true_intro; split; eauto.
 Qed.
 Lemma all_ind_occ_rev_brs P brs :
-  All (fun b => (forall name, P name = false -> no_ind_occ name (bbody b) = true) -> all_ind_occ P (bbody b) = true) brs ->
+  Forall (fun b => (forall name, P name = false -> no_ind_occ name (bbody b) = true) -> all_ind_occ P (bbody b) = true) brs ->
   (forall name, P name = false -> forallb (fun b => no_ind_occ name (bbody b)) brs = true) ->
   forallb (fun b => all_ind_occ P (bbody b)) brs = true.
 Proof.
-  induction 1; cbn; intros h; [reflexivity|].
+  induction 1 as [|x xs p tail ih]; cbn; intros h; [reflexivity|].
   apply andb_true_intro; split.
   - apply p. intros name hn. specialize (h name hn). now split_and.
-  - apply IHX. intros name hn. specialize (h name hn). now split_and.
+  - apply ih. intros name hn. specialize (h name hn). now split_and.
 Qed.
 Lemma all_ind_occ_fwd_mfix P (m : mfixpoint) :
-  All (fun d => (all_ind_occ P (dtype d) = true -> forall name, P name = false -> no_ind_occ name (dtype d) = true)
-             * (all_ind_occ P (dbody d) = true -> forall name, P name = false -> no_ind_occ name (dbody d) = true)) m ->
+  Forall (fun d => (all_ind_occ P (dtype d) = true -> forall name, P name = false -> no_ind_occ name (dtype d) = true)
+             /\ (all_ind_occ P (dbody d) = true -> forall name, P name = false -> no_ind_occ name (dbody d) = true)) m ->
   forallb (test_def (all_ind_occ P) (all_ind_occ P)) m = true -> forall name, P name = false ->
   forallb (test_def (no_ind_occ name) (no_ind_occ name)) m = true.
 Proof.
-  induction 1; cbn; intros h name hn; [reflexivity|]. unfold test_def in *. split_and.
+  induction 1 as [|x xs p tail ih]; cbn; intros h name hn; [reflexivity|]. unfold test_def in *. split_and.
   destruct p as [p1 p2].
   repeat (apply andb_true_intro; split); eauto.
 Qed.
 Lemma all_ind_occ_rev_mfix P (m : mfixpoint) :
-  All (fun d => ((forall name, P name = false -> no_ind_occ name (dtype d) = true) -> all_ind_occ P (dtype d) = true)
-             * ((forall name, P name = false -> no_ind_occ name (dbody d) = true) -> all_ind_occ P (dbody d) = true)) m ->
+  Forall (fun d => ((forall name, P name = false -> no_ind_occ name (dtype d) = true) -> all_ind_occ P (dtype d) = true)
+             /\ ((forall name, P name = false -> no_ind_occ name (dbody d) = true) -> all_ind_occ P (dbody d) = true)) m ->
   (forall name, P name = false -> forallb (test_def (no_ind_occ name) (no_ind_occ name)) m = true) ->
   forallb (test_def (all_ind_occ P) (all_ind_occ P)) m = true.
 Proof.
-  induction 1; cbn; intros h; [reflexivity|]. unfold test_def in *. destruct p as [p1 p2].
+  induction 1 as [|x xs p tail ih]; cbn; intros h; [reflexivity|]. unfold test_def in *. destruct p as [p1 p2].
   repeat (apply andb_true_intro; split).
   - apply p1. intros name hn. specialize (h name hn). now split_and.
   - apply p2. intros name hn. specialize (h name hn). now split_and.
-  - apply IHX. intros name hn. specialize (h name hn). now split_and.
+  - apply ih. intros name hn. specialize (h name hn). now split_and.
 Qed.
 
 Lemma all_ind_occ_name_absent (P : kername -> bool) name m :
@@ -132,14 +132,14 @@ Proof.
   all: repeat (apply andb_true_intro; split); auto.
   all: try solve [eapply all_ind_occ_name_absent; eassumption].
   all: try solve [match goal with X : All _ ?l, h' : forallb _ ?l = true |- forallb _ ?l = true =>
-    first [exact (all_ind_occ_fwd_list _ l X h' name hn)
-          |exact (all_ind_occ_fwd_brs _ l (All_impl X (fun b x => snd x)) h' name hn)
-          |exact (all_ind_occ_fwd_mfix _ l X h' name hn)] end].
+    first [exact (all_ind_occ_fwd_list _ l (All_Forall l (fun _ proof => proof) X) h' name hn)
+          |exact (all_ind_occ_fwd_brs _ l (All_Forall l (fun _ proof => snd proof) X) h' name hn)
+          |exact (all_ind_occ_fwd_mfix _ l (All_Forall l (fun _ proof => conj (fst proof) (snd proof)) X) h' name hn)] end].
   all: try solve [destruct p as [? []]; cbn in *; auto;
     repeat match goal with X : (_ * _)%type |- _ => destruct X end; split_and;
     repeat (apply andb_true_intro; split); eauto;
     match goal with X : All _ ?l, h' : forallb _ ?l = true |- forallb _ ?l = true =>
-      exact (all_ind_occ_fwd_list _ l X h' name hn) end].
+      exact (all_ind_occ_fwd_list _ l (All_Forall l (fun _ proof => proof) X) h' name hn) end].
 Qed.
 
 Lemma all_ind_occ_of_names P t :
@@ -155,12 +155,12 @@ Proof.
   all: try solve [match goal with ih : _ -> all_ind_occ _ ?u = true |- all_ind_occ _ ?u = true =>
     apply ih; intros name hn; specialize (h name hn); split_and; assumption end].
   all: try solve [match goal with X : All _ ?l |- forallb _ ?l = true =>
-    first [apply (all_ind_occ_rev_list _ l X) | apply (all_ind_occ_rev_brs _ l (All_impl X (fun b x => snd x))) | apply (all_ind_occ_rev_mfix _ l X)];
+    first [apply (all_ind_occ_rev_list _ l (All_Forall l (fun _ proof => proof) X)) | apply (all_ind_occ_rev_brs _ l (All_Forall l (fun _ proof => snd proof) X)) | apply (all_ind_occ_rev_mfix _ l (All_Forall l (fun _ proof => conj (fst proof) (snd proof)) X))];
     intros name hn; specialize (h name hn); split_and; assumption end].
   all: try solve [destruct p as [? []]; cbn in *; auto;
     repeat match goal with X : (_ * _)%type |- _ => destruct X end;
     repeat (apply andb_true_intro; split);
-    first [ match goal with X : All _ ?l |- forallb _ ?l = true => apply (all_ind_occ_rev_list _ l X) end
+    first [ match goal with X : All _ ?l |- forallb _ ?l = true => apply (all_ind_occ_rev_list _ l (All_Forall l (fun _ proof => proof) X)) end
           | match goal with ih : _ -> all_ind_occ _ ?u = true |- all_ind_occ _ ?u = true => apply ih end ];
     intros name hn; specialize (h name hn); split_and; assumption].
 Qed.

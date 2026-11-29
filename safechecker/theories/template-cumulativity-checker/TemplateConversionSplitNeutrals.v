@@ -164,7 +164,7 @@ Proof. now rw template_partial_shortcut_structure probe in accepted. Qed.
 Lemma template_partial_structure_mkApps h g xs ys
  (left : Ast.isApp h = false) (right : Ast.isApp g = false)
  (heads : template_partial_shortcut h g = true)
- (args : All2 (fun x y => template_partial_shortcut x y = true) xs ys) :
+ (args : All2 (fun x y => Box (template_partial_shortcut x y = true)) xs ys) :
  template_partial_shortcut (Ast.mkApps h xs) (Ast.mkApps g ys) = true.
 Proof.
  destruct args; [exact heads|].
@@ -180,8 +180,8 @@ Proof. destruct xs; [contradiction|]. destruct f; try reflexivity; discriminate 
 
 Lemma template_partial_structure_application h g xs ys
  (accepted : template_partial_structure (Ast.tApp h xs) (Ast.tApp g ys) = true) :
- (template_partial_shortcut h g = true) *
- All2 (fun a b => template_partial_shortcut a b = true) xs ys.
+ ProofProduct (template_partial_shortcut h g = true)
+   (All2 (fun a b => Box (template_partial_shortcut a b = true)) xs ys).
 Proof.
  cbn [template_partial_structure] in accepted.
  destruct (template_partial_shortcut h g) eqn:heads; [|discriminate accepted].
@@ -207,7 +207,7 @@ Proof.
  destruct (All2_app_inv _ _ _ _ _ _ _ lengths arguments) as [prefix tail].
  split.
  - rw shapeL shapeR. exact (template_partial_structure_mkApps _ _ _ _ headL headR heads prefix).
- - now depelim tail.
+ - depelim tail. now apply unbox.
 Qed.
 
 Lemma template_partial_global_origin reverse x g
@@ -922,7 +922,8 @@ Proof.
    rw (template_nonempty_mkApps g (y :: ys) global_not_app ltac:(discriminate)) in accepted.
    assert (heads : (if reverse then template_partial_shortcut g (trans f)
      else template_partial_shortcut (trans f) g) = true).
-   { destruct reverse; exact (template_partial_structure_application _ _ _ _ accepted).1. }
+   { destruct reverse; exact (@product_proof _ _
+       (template_partial_structure_application _ _ _ _ accepted)). }
    exact (template_partial_product_global reverse Γ f _ _ _ _ _ g typed global heads). }
  induction f; intros Γ na0 sa0 sb0 A0 B0 g ys spine typed nonempty global accepted.
  all: try solve [refine (atom _ _ _ _ _ _ _ _ _ _ _ _ typed nonempty global accepted);
@@ -1196,7 +1197,7 @@ Proof.
    refine (join_array wfΣ eU (ihT _ _ _ types) (ihD _ _ _ defaults) _ _ _ left right).
    rw lazy_forallb2_forallb2 in vals.
    eapply All2_impl; [exact (All2_All_mix_left ihV (All2_map_inv (forallb2_All2 vals)))|].
-   intros v w [ih checked]. exact (ih _ _ _ checked).
+   intros v w [ih [checked]]. exact (ih _ _ _ checked).
 Qed.
 End Soundness.
 End TemplateConversionPartialSoundness.

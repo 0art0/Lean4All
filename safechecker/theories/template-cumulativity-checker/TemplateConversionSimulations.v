@@ -1560,9 +1560,8 @@ Proof.
     convSpec0 typing Σ Γ  d.(dtype) e.(dtype) (tSort d.(dsort)) *
     (typing Σ Γ e.(dtype) (tSort d.(dsort)) *
     (eq_binder_annot d.(dname) e.(dname) * compare_sort Σ Conv d.(dsort) e.(dsort)))) ds es ∥).
-  { apply All2_sq.
-    eapply All2_impl; [exact (All2_All_mix_right right_types (All2_All_mix_left left_types components))|].
-    intros d e [[typed_left [rarg [annots [types bodies]]]] typed_right].
+  { eapply All2_squash_impl_In; [exact (All2_All_mix_right right_types (All2_All_mix_left left_types components))|].
+    intros d e _ _ [[typed_left [rarg [annots [types bodies]]]] typed_right].
     destruct (def_type_typing (sq typed_left)) as [tl].
     destruct (def_type_typing (sq typed_right)) as [tr].
     destruct (types _ _ tl tr) as [compared].
@@ -1571,10 +1570,9 @@ Proof.
       sort_of_type_unique wfΣ hNorm hInj right_at_left tr))). }
   destruct type_relations as [type_relations].
   destruct (recursive_contexts_conv (sq wfΣ) (sq left_context) (sq type_relations)) as [contexts].
-  apply All2_sq.
-  eapply All2_impl; [exact (All2_All_mix_right right_bodies
+  eapply All2_squash_impl_In; [exact (All2_All_mix_right right_bodies
     (All2_All_mix_left left_bodies (All2_prod _ _ _ _ type_relations components)))|].
-  intros d e [[typed_left [types [rarg [annots [heads bodies]]]]] typed_right].
+  intros d e _ _ [[typed_left [types [rarg [annots [heads bodies]]]]] typed_right].
   destruct (def_body_typing (sq typed_left)) as [bl].
   destruct (def_body_typing (sq typed_right)) as [br].
   pose proof (moved := context_conversion_typing (wfΣ := wfΣ) contexts left_context br).

@@ -284,7 +284,7 @@ Qed.
 
 Lemma make_context_subst_context_assumptions Δ args s :
   context_assumptions Δ = #|args| ->
-  ∑ s', make_context_subst Δ args s = Some s'.
+  {s' | make_context_subst Δ args s = Some s'}.
 Proof.
   elim: Δ args s=> [|[?[?|]? ?] Δ ih].
   + move=> []//=;eexists; reflexivity.

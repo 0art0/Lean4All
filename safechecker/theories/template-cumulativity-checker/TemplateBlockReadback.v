@@ -59,7 +59,7 @@ Lemma block_terms_readback kn ninds u args
   map (name_inductive_block kn ninds k u)
     (map (abstract_inductive_block kn ninds k u) (map trans args)) = map trans args.
 Proof.
-  rw !map_map. apply All_map_eq. eapply All_impl; [exact children|].
+  rw !map_map. All_map. eapply All_impl; [exact children|].
   intros t ht. exact (ht k).
 Qed.
 
@@ -99,16 +99,16 @@ Proof.
     cbn -[Ast.mkApps]. rw !length_map hc ret.
     rw (block_terms_readback kn ninds u _ params k).
     rw (block_terms_readback kn ninds u _ indices k).
-    f_equal. rw !map_map. apply All_map_eq.
+    f_equal. rw !map_map. All_map.
     eapply All_impl; [exact hbranches|].
     intros b [_ body]. cbn. rw !length_map body. reflexivity.
   - intros pr ui pars sp c children hc k. cbn. rw hc. reflexivity.
   - intros defs i children k. cbn -[Ast.mkApps]. rw !length_map.
-    f_equal. rw !map_map. apply All_map_eq.
+    f_equal. rw !map_map. All_map.
     eapply All_impl; [exact children|].
     intros d [ty body]. destruct d as [na T b r sd]. unfold TemplateBasicAst.map_def. cbn in ty, body |- *. rw ty body. reflexivity.
   - intros defs i children k. cbn -[Ast.mkApps]. rw !length_map.
-    f_equal. rw !map_map. apply All_map_eq.
+    f_equal. rw !map_map. All_map.
     eapply All_impl; [exact children|].
     intros d [ty body]. destruct d as [na T b r sd]. unfold TemplateBasicAst.map_def. cbn in ty, body |- *. rw ty body. reflexivity.
   - intros [tag value] children k. destruct value; cbn in children |- *; try reflexivity.
@@ -153,7 +153,7 @@ Theorem translated_constructor_naming kn ninds npars u cd :
 Proof.
   split; [apply name_abstract_trans_context|]. split.
   - unfold trans_constructor_body. cbn. unfold abstract_block_context.
-    rw mapi_length trans_local_length map_map. apply All_map_eq.
+    rw mapi_length trans_local_length map_map. All_map.
     induction cd.(PE.cstr_indices) as [|t args ih]; [constructor|].
     constructor; [exact (name_abstract_trans kn ninds u t _)|exact ih].
   - apply name_abstract_trans.

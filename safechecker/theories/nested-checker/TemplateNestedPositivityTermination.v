@@ -613,7 +613,9 @@ Proof.
  { unfold nested_open_arguments. apply All_app_inv.
    - apply All_map. apply (All_firstn (n:=nrec)) in marker_free. eapply All_impl;[exact marker_free|].
      intros t0 h. cbn. now rw no_ind_occ_lift.
-   - apply All_map. apply Forall_All, Forall_forall. intros. reflexivity. }
+   - apply All_map. eapply Forall_All.
+     + intros element evidence. exact evidence.
+     + apply Forall_forall. intros. reflexivity. }
  exists(nested_constructor_instance instance(nested_open_arguments md nrec restored_actual)
    (nested_restore_marker marker owner(firstn nrec(to_extended_list(smash_context [] md.(ind_params))))output)).
  split.
@@ -3026,7 +3028,7 @@ Lemma nested_typed_checked_constructor_represented rawmd i raw cd
  (input:nested_typed_constructor_input(Σ:=Σ)kn md i raw cd):
  nested_represented_inspection Σ kn md(nested_constructor_request kn rawmd i raw).
 Proof.
- destruct input as[[[T typed]encoded]shape].
+ destruct input as[[[T typed][encoded]]shape].
  unfold nested_constructor_request. rw instance bodycount -encoded.
  destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|
   (abstract_ind_instance md)cd)as[args[indices erased]]. rw erased.
@@ -3039,7 +3041,7 @@ Lemma nested_typed_checked_constructor_local rawmd i raw cd
  (input:nested_typed_constructor_input(Σ:=Σ)kn md i raw cd):
  Acc(nested_typed_computation_descent declarations(nested_positivity_environment_of Σ.1)kn)(nested_constructor_request kn rawmd i raw).
 Proof.
- destruct input as[[[T typed]encoded]shape].
+ destruct input as[[[T typed][encoded]]shape].
  unfold nested_constructor_request. rw instance bodycount -encoded.
  destruct(translated_constructor_naming kn #|md.(ind_bodies)| #|md.(ind_params)|
   (abstract_ind_instance md)cd)as[args[indices erased]]. rw erased.

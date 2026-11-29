@@ -59,13 +59,13 @@ Defined.
 End Certificates.
 
 Definition recursive_signature (d d' : def sort term) : Type :=
-  (d.(dname) = d'.(dname)) * ((d.(dtype) = d'.(dtype)) * (d.(dsort) = d'.(dsort))).
+  Box (d.(dname) = d'.(dname) /\ d.(dtype) = d'.(dtype) /\ d.(dsort) = d'.(dsort)).
 
 Lemma recursive_signature_context ds ds' (same : All2 recursive_signature ds ds') :
   fix_context ds = fix_context ds'.
 Proof.
   assert (contexts : forall k, fix_context_gen k ds = fix_context_gen k ds').
-  { induction same as [|d d' ds ds' [names [types sorts]] tail ih]; intro k; [reflexivity|].
+  { induction same as [|d d' ds ds' [[names [types sorts]]] tail ih]; intro k; [reflexivity|].
     unfold fix_context_gen in *. cbn. rw ih names types sorts. reflexivity. }
   exact (contexts 0).
 Qed.

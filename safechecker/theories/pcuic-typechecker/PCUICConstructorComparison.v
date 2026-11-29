@@ -59,10 +59,10 @@ Proof.
         (proj1 declared) relevance typed_family)). }
   assert (pairs : All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args').
   { destruct (isCoFinite md.(ind_finite)) eqn:finite.
-    - refine (coinductive_constructor_arguments Σ
+    - exact (@product_value _ _ (coinductive_constructor_arguments Σ
         (comparison_coinductive_constructor_injectivity comparison)
-        Γ ind k k inst inst' args args' md id cd _ declared finite nonrecord _ converted).2.
-      exact source_relevant.
+        Γ ind k k inst inst' args args' md id cd _ declared finite nonrecord
+        source_relevant converted)).
     - pose proof (declared_finite_relevant_constructor_observer_ready wellformed
         declared relevant finite) as ready.
       destruct (constructor_observer_ready_spec md id ready) as [_ [_ allowed]].

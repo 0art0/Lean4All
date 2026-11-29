@@ -157,8 +157,8 @@ Proof.
   induction t using term_forall_list_ind; intros n0 k0; cbn; try reflexivity.
   all: rw ?IHt1 ?IHt2 ?IHt3 ?IHt4 ?IHt; try reflexivity.
   - apply mvp_pin_eta_lift.
-  - f_equal. rw !map_map. apply All_map_eq. solve_all.
-  - f_equal. rw !map_map. apply All_map_eq. solve_all.
+  - f_equal. rw !map_map. All_map. solve_all.
+  - f_equal. rw !map_map. All_map. solve_all.
   - f_equal. unfold tCaseBrsProp in X0. clear -X0.
     induction X0 as [|br brs [_ hb] _ IH]; [reflexivity|].
     cbn [map map_branches_k]. f_equal; [|exact IH].

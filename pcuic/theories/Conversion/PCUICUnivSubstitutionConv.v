@@ -330,7 +330,7 @@ Proof.
     auto using subst_instance_two_instance.
   (* every SORT a node carries, and every list of plain terms *)
   all: try solve [apply subst_instance_univ_two].
-  all: try solve [rw map_map; apply All_map_eq; solve_all].
+  all: try solve [rw map_map; All_map; solve_all].
   (* the predicate, which carries its return type's sort *)
   1:{ destruct X as (Xpar & Xind & Xctx & Xret).
       rw map_predicate_map_predicate.
@@ -338,7 +338,7 @@ Proof.
       1: now rw [subst_instance_instance _ _]subst_instance_two_instance.
       1: apply subst_instance_univ_two. }
   (* the two mfixpoints, whose definitions carry theirs *)
-  1-2: rw map_map; apply All_map_eq; solve_all;
+  1-2: rw map_map; All_map; solve_all;
          rw /map_def_su /=; f_equal; auto; apply subst_instance_univ_two.
   rw !mapu_prim_compose_rew. solve_all.
   intro. eapply subst_instance_univ0_two.

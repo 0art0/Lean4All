@@ -18,7 +18,8 @@ Definition template_boolean_literal_type declarations ind :=
 Lemma template_boolean_literal_type_metadata Σ declarations key {result} :
  trans_global_decls Σ.(PCUICEnvironment.declarations) = Some declarations ->
  template_boolean_literal_type declarations (mkInd key 0) = Some result ->
- ∥ ∑ md, (lookup_env Σ key = Some (PCUICEnvironment.InductiveDecl md)) * literal_block_view LiteralBool key md ∥.
+ ∥ ∑ md, ProofProduct (lookup_env Σ key = Some (PCUICEnvironment.InductiveDecl md))
+   (literal_block_view LiteralBool key md) ∥.
 Proof.
  intros translated checked. unfold template_boolean_literal_type in checked;cbn in checked.
  destruct (literal_lookup declarations key) as [[constant|raw]|] eqn:found;try discriminate checked.
@@ -41,7 +42,7 @@ Proof.
  intros translated found.
  assert (shape : PCUICLiteralRegistration.shape LiteralBool key md).
  { destruct view as [body zero next bodies header constructors empty next_empty].
-   exists body,zero,next;exact (conj bodies (conj header (conj constructors (conj empty next_empty)))). }
+   exists body,zero,next;exact (conj bodies (conj header (conj constructors (conj empty (unbox next_empty))))). }
  destruct (translated_literal_shape _ _ _ shape) as [raw [erased valid]].
  destruct (literal_lookup_erasure _ _ _ _ translated found) as [decl [lookup converted]].
  cbn [trans_global_decl] in converted;rewrite erased in converted;injection converted as <-.

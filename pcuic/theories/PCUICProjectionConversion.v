@@ -134,7 +134,7 @@ Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u args'.
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hi' hargs hc hc'.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
   apply length_zero_iff_nil in hnoidx.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
@@ -171,7 +171,7 @@ Lemma projection_type_conversion {Γ p md id cd pd u args args' c c'} :
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hc' hlen hlen' hi hi' hargs hpars hcc.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [hbound [_ hps]]]].
   pose proof (hpd := proj1 (proj2 hd)).
   pose proof (hplen := on_projs_all _ _ _ _ _ _ hps).
   pose proof (hp := unbox (nth_error_alli hpd (on_projs _ _ _ _ _ _ hps))).
@@ -253,7 +253,7 @@ Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
       (List.rev md.(ind_params)@[u']).
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hui hu hu' hw hargs hc'.
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
   apply length_zero_iff_nil in hnoidx.
   assert (htel : forall v, ind_telescope md id v = subst_instance v md.(ind_params)).
@@ -302,7 +302,7 @@ Proof using wfΣ gc gcc positivity_stable.
   pose proof (hi := conv_ctx_inst_left hargs).
   pose proof (hwpars := conv_boundary_cstr_telescope (typing_wf_local hc) (proj1 hd)
     (annotated_scrutinee_instance (proj1 (proj1 hd)) hc)).
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection hd) as [[_ _] [_ [_ [_ hps]]]].
   pose proof (hnoidx := on_projs_noidx _ _ _ _ _ _ hps).
   apply length_zero_iff_nil in hnoidx.
   assert (hwP : wf_local Σ (Γ ,,, subst_instance u md.(ind_params))).

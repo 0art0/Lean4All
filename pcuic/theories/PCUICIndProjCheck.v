@@ -41,7 +41,15 @@ Import ssreflect ssrbool.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition sum_dec (A : Type) : Type := A + (A -> False).
+Definition sum_dec (A : Type) : Type := A + Box (A -> False).
+
+Local Lemma reject_Alli_head {A} {P : nat -> A -> Type} {n x xs} :
+  (P n x -> False) -> Alli P n (x :: xs) -> False.
+Proof. intros reject all. depelim all. exact (reject p). Qed.
+
+Local Lemma reject_Alli_tail {A} {P : nat -> A -> Type} {n x xs} :
+  (Alli P (S n) xs -> False) -> Alli P n (x :: xs) -> False.
+Proof. intros reject all. depelim all. exact (reject all). Qed.
 
 Lemma Alli_sum_dec {A} (P : nat -> A -> Type)
     (pdec : forall n x, sum_dec (P n x)) (l : list A) :
@@ -49,18 +57,19 @@ Lemma Alli_sum_dec {A} (P : nat -> A -> Type)
 Proof.
   induction l as [|x l ih]; intro n.
   - left. constructor.
-  - destruct (pdec n x) as [yes|no].
-    + destruct (ih (S n)) as [yes'|no'].
+  - destruct (pdec n x) as [yes|[no]].
+    + destruct (ih (S n)) as [yes'|[no']].
       * left. constructor; [exact yes|exact yes'].
-      * right. intro h. depelim h. exact (no' h).
-    + right. intro h. depelim h. exact (no p).
+      * right. apply box. exact (reject_Alli_tail no').
+    + right. apply box. exact (reject_Alli_head no).
 Defined.
 
 Section Projections.
 Context {cf : checker_flags}.
 
 Definition on_proj_dec mdecl idecl mind i k p decl :
-  sum_dec (on_proj mdecl idecl mind i k p decl).
+  { on_proj mdecl idecl mind i k p decl } +
+  { ~ on_proj mdecl idecl mind i k p decl }.
 Proof.
   destruct (computable_eq_dec (binder_name (decl_name decl))
     (nNamed p.(proj_name))) as [e1|n1];
@@ -82,7 +91,8 @@ Proof.
 Defined.
 
 Definition on_projection_dec mdecl idecl mind i cdecl k p :
-  sum_dec (on_projection mdecl idecl mind i cdecl k p).
+  { on_projection mdecl idecl mind i cdecl k p } +
+  { ~ on_projection mdecl idecl mind i cdecl k p }.
 Proof.
   unfold on_projection.
   destruct (nth_error (smash_context [] (cdecl.(cstr_args) ++ mdecl.(ind_params)))
@@ -95,24 +105,24 @@ Definition on_projections_dec mdecl mind i idecl ind_indices cdecl :
   sum_dec (on_projections mdecl mind i idecl ind_indices cdecl).
 Proof.
   destruct (computable_eq_dec #|idecl.(ind_ctors)| 1) as [e1|n1];
-    [|right; intros []; contradiction].
+    [|right; apply box; intros []; contradiction].
   destruct (computable_eq_dec #|ind_indices| 0) as [e2|n2];
-    [|right; intros []; contradiction].
+    [|right; apply box; intros []; contradiction].
   destruct (computable_eq_dec idecl.(ind_kelim) (Some IntoAny)) as [e3|n3];
-    [|right; intros []; contradiction].
+    [|right; apply box; intros []; contradiction].
   destruct (computable_eq_dec mdecl.(ind_finite) BiFinite) as [e5|n5];
-    [|right; intros []; contradiction].
+    [|right; apply box; intros []; contradiction].
   destruct (computable_eq_dec #|idecl.(ind_projs)|
     (context_assumptions cdecl.(cstr_args))) as [e4|n4];
-    [|right; intros []; contradiction].
+    [|right; apply box; intros []; contradiction].
   destruct (Alli_sum_dec (fun n x => Box (on_projection mdecl idecl mind i cdecl n x))
     (fun n x =>
       match on_projection_dec mdecl idecl mind i cdecl n x with
-      | inl yes => inl (box yes)
-      | inr no => inr (fun h => no (unbox h))
+      | left yes => inl (box yes)
+      | right no => inr (box (fun h => no (unbox h)))
       end)
-    idecl.(ind_projs) 0) as [yes|no].
-  2: { right. intro h. apply no. exact (on_projs _ _ _ _ _ _ h). }
+    idecl.(ind_projs) 0) as [yes|[no]].
+  2: { right. apply box. intro h. apply no. exact (on_projs _ _ _ _ _ _ h). }
   left. exact {| on_projs_record := e1; on_projs_noidx := e2;
                  on_projs_elim := e3; on_projs_bifinite := e5; on_projs_all := e4; on_projs := yes |}.
 Defined.
@@ -129,9 +139,9 @@ Definition on_projections_field_dec mdecl mind i idecl ind_indices :
 Proof.
   destruct idecl.(ind_projs) as [|p ps]; [left; exact tt|].
   destruct idecl.(ind_ctors) as [|cd [|cd' cds]].
-  - right. intros [].
+  - right. apply box. intros [].
   - exact (on_projections_dec mdecl mind i idecl ind_indices cd).
-  - right. intros [].
+  - right. apply box. intros [].
 Defined.
 
 End Projections.

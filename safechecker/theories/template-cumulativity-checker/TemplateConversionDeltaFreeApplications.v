@@ -325,7 +325,7 @@ Proof.
        unshelve eapply declared_inductive_to_gen in right; tea.
        exact (declared_inductive_inj right left). }
      destruct same as [-> ->].
-     destruct (on_declared_projection decl) as [[onind constructors] rest'].
+     destruct (on_declared_projection decl) as [[constructors onind] rest'].
      destruct constructor as [actual index]. rw constructors in index.
      destruct idx; [reflexivity|]. destruct idx; discriminate. }
    subst idx.

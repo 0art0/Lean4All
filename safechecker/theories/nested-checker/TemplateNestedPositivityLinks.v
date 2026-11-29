@@ -143,8 +143,8 @@ Definition nested_block_condition {cf:checker_flags} (condition:nested_positivit
 
 (** The canonical constructor shape [cstr_eq] of [on_constructor]. *)
 Definition nested_constructor_shape kn md i (cd:constructor_body) :=
- ∑ s, cd.(cstr_type) = it_mkProd_or_LetIn md.(ind_params) (it_sort_of_prod cd.(cstr_args) s)
-   (it_mkProd_or_LetIn cd.(cstr_args) s (cstr_concl kn md i cd)).
+ { s | cd.(cstr_type) = it_mkProd_or_LetIn md.(ind_params) (it_sort_of_prod cd.(cstr_args) s)
+   (it_mkProd_or_LetIn cd.(cstr_args) s (cstr_concl kn md i cd)) }.
 
 Section Links.
 Context {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc:GuardCheckerCorrect} (positivity:nested_positivity_check).

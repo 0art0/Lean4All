@@ -897,7 +897,7 @@ Proof.
     * destruct (hf eq_refl) as [decl' [Hfn _]].
       clear hf Hn. unfold sP , shiftnP. rw orb_false_r.
       assert (shiftn #|Ξ| f n < #|Δ,,, rename_context f Ξ|).
-      { eapply nth_error_Some'. exists decl'. eauto. }
+      { now eapply nth_error_Some_length. }
       rw app_context_length in H.
       rw rename_context_length in H.
       toProp. clear -H.

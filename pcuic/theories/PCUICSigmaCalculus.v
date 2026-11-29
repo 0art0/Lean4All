@@ -857,7 +857,7 @@ Qed.
 
 Lemma subst_consn_lt_spec {A} {l : list A} {i} :
   i < #|l| ->
-  ∑ x, (List.nth_error l i = Some x) /\ (forall σ, (l ⋅n σ) i = x)%type.
+  {x | List.nth_error l i = Some x /\ (forall σ, (l ⋅n σ) i = x)%type}.
 Proof.
   induction l in i |- *; simpl.
   - intros H; exfalso; lia.
@@ -874,7 +874,7 @@ Lemma subst_consn_lt {l : list term} {i : nat} {σ} :
   i < #|l| ->
   (l ⋅n σ) i = subst_fn l i.
 Proof.
-  move/subst_consn_lt_spec => [x [hnth] hl].
+  move/subst_consn_lt_spec => [x [hnth hl]].
   rw hl. unfold subst_fn. now rw hnth.
 Qed.
 
@@ -882,7 +882,7 @@ Lemma ren_consn_lt {l : list nat} {i : nat} {σ} :
   i < #|l| ->
   (l ⋅n σ) i = ren_fn l i.
 Proof.
-  move/subst_consn_lt_spec => [x [hnth] hl].
+  move/subst_consn_lt_spec => [x [hnth hl]].
   rw hl. unfold ren_fn. now rw hnth.
 Qed.
 
@@ -1626,7 +1626,7 @@ Proof.
      they are composed. *)
   - f_equal.
     red in X.
-    eapply All_map_eq. eapply (All_impl X).
+    All_map. eapply (All_impl X).
     intros x [IH IH'].
     rw map_def_map_def_su map_def_su_map_def.
     apply map_def_su_eq_spec; [reflexivity|..].
@@ -1637,7 +1637,7 @@ Proof.
   - f_equal.
     autorewrite with len.
     red in X.
-    eapply All_map_eq. eapply (All_impl X).
+    All_map. eapply (All_impl X).
     intros x [IH IH'].
     rw map_def_map_def_su map_def_su_map_def.
     apply map_def_su_eq_spec; [reflexivity|..].

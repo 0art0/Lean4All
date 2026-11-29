@@ -253,7 +253,7 @@ Proof.
    { unfold rigid_ok. rw (smf_lookup _ _ _ _ _ _ fresh). apply orbT. }
    have hsub : forall k, rigid_containers Σ.1.(declarations) k -> rigid_ok k.
    { intros k hk. unfold rigid_ok. rw hk //. }
-   eapply All_impl; [exact (forallb_All _ _ hctors)|]. intros cd hcd abstracted canc.
+   eapply All_impl; [exact (forallb_All_box _ _ hctors)|]. intros cd [hcd] abstracted canc.
    split.
    + apply rigid_context_app; [exact hΓ|].
      apply rigid_context_subst.

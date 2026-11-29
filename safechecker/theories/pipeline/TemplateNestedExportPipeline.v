@@ -64,7 +64,9 @@ Proof.
   destruct (import_env_ok_inv s raw himp) as [hp|[f [_ hi]]].
   - exact (rocq_checked_exportable_of_view raw Σt (parse_env_exportable s raw hp) hview).
   - eapply integrated_lean_exportable_of_view; [exact hi|exact hview|].
-    exact (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck).
+    destruct (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck)
+      as [[cf [Σ [wfΣ [translated]]]]].
+    apply sq. exists cf, Σ. now split.
 Qed.
 
 Theorem run_unified_main_sound {gc : GuardChecker} {tgc : TemplateGuardChecker}
@@ -81,9 +83,11 @@ Proof.
   apply kernel_bind_inv in h as [[Σt|] [hcheck h]];
     apply kernel_ret_inv in h; [|discriminate].
   exists raw, Σt. split; [exact himp|]. split; [exact hcheck|].
-  exact (export_checked_accepted_inv s Σt out
-    (nested_checked_import_exportable sprop certificate s raw Σt himp hcheck)
-    (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck) h).
+  eapply (export_checked_accepted_inv s Σt out
+    (nested_checked_import_exportable sprop certificate s raw Σt himp hcheck)); [|exact h].
+  destruct (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck)
+    as [[cf [Σ [wfΣ [translated]]]]].
+  apply sq. exists cf, Σ. now split.
 Qed.
 
 Theorem run_unified_main_accepted {tgc : TemplateGuardChecker} sprop s raw Σt :

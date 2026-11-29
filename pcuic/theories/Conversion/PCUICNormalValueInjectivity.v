@@ -237,7 +237,7 @@ Lemma declared_projection_eta_record {p md id cd pd} :
   declared_projection Σ p md id cd pd -> eta_record id = true.
 Proof.
   intro declared.
-  destruct (on_declared_projection declared) as [[_ ctors] [[[_ projections] _] _]].
+  destruct (on_declared_projection declared) as [[ctors _] [_ [_ [_ projections]]]].
   pose proof (on_projs_noidx _ _ _ _ _ _ projections) as noIndices.
   pose proof (on_projs_all _ _ _ _ _ _ projections) as allFields.
   destruct id.(ind_indices) eqn:indices; cbn in noIndices; [|discriminate].

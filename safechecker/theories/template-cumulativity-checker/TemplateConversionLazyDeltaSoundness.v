@@ -109,7 +109,7 @@ Proof.
     pose proof (h := lazy_delta_constant_heads _ _ _ same eq_refl Γ _ _ eq_refl (eq_sym headL) (eq_sym headR) plL plR).
     destruct f; cbn [TemplateLazyDeltaBackend.same_constant] in same; try discriminate.
     rewrite (trans_const_inv _ _ _ plL headL) in h |- *. exact h.
-  - apply Forall2_All2. rewrite <- argsL, <- argsR in pairs.
+  - eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. rewrite <- argsL, <- argsR in pairs.
     apply Forall2_map_inv in pairs. eapply Forall2_impl; [exact pairs|].
     cbn. intros a b sound. exact (sound Γ _ _ eq_refl eq_refl eq_refl).
 Qed.

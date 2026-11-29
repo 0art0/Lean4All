@@ -408,8 +408,8 @@ Qed.
 Lemma direct_global_lookup {cf : checker_flags} {Σ : global_env_ext} {declarations signatures}
     (environment : direct_environment_contract Σ declarations signatures) kn raw
     (found : template_lookup declarations kn = Some raw) :
-  ∑ d, (lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d) *
-    (trans_global_decl kn d = Some raw).
+  {d | (lookup_global Σ.1.(PCUICEnvironment.declarations) kn = Some d) /\
+    (trans_global_decl kn d = Some raw)}.
 Proof.
   destruct (lookup_global Σ.1.(PCUICEnvironment.declarations) kn) as [d|] eqn:lookup.
   - exists d. split; [reflexivity|].

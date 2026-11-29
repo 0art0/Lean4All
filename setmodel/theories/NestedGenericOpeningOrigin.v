@@ -43,8 +43,7 @@ Proof.
  assert (enough : container.(ind_npars) <= #|args|).
  { rw count (nested_declared_inductive_arity (wfΣ := wfΣ) _ _ _ _ declared) -parameters. cbn. lia. }
  assert (params_scope : closedn_ctx 0 (smash_context [] container.(ind_params))).
- { apply closedn_ctx_spec. apply (closed_smash_context_unfold 0 _).
-   apply closedn_ctx_spec. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
+ { apply closedn_smash_context. exact (declared_inductive_closed_params (wfΣ := wfΣ) declared). }
  refine (@Build_generic_copy_origin Σ owner md
    {| nncopy_ind := ind; nncopy_instance := u; nncopy_arguments := args; nncopy_marker := marker; nncopy_constructors := numbered |} Γ heads assumptions context_scope arguments_scope
    container body nrec declared single parameters prefix enough count params_scope independent _).

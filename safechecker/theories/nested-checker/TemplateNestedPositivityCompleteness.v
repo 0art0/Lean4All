@@ -1102,7 +1102,7 @@ Theorem nested_typed_executed_constructors_complete rawmd i rawconstructors cons
  forall result,All(fun cd=>nested_cfixfree_constructor (convSpec0 typing) Σ kn md declarations i [] cd.(cstr_type))constructors->
  nested_typed_exhaustive_check_constructors declarations (nested_positivity_environment_of Σ.1) kn rawmd(map ind_realargs md.(ind_bodies))i rawconstructors ↦ result->result=true.
 Proof.
- induction inputs as[|raw cd raws cds[[typed encoded]shape]inputs ih];intros result positive execution.
+ induction inputs as[|raw cd raws cds[[typed [encoded]]shape]inputs ih];intros result positive execution.
  - destruct execution as[domain returned]. now symmetry;apply(returned domain).
  - destruct(nested_all_uncons positive)as[first_positive rest_positive].
    apply nested_partial_bind_inv in execution as[first[first_execution rest_execution]].
@@ -1114,7 +1114,7 @@ Proof.
      pose proof(proj2(computational_pfix_graph_iff worker
        (nt_constructor [] None [] 0(mkInd kn i)(abstract_ind_instance md)false(trans cd.(cstr_type)))first)
        first_execution)as first_graph.
-     eapply nested_typed_executed_constructor_complete;[exact(projT2 first_positive)| |exact first_graph].
+     eapply nested_typed_executed_constructor_complete;[exact(proj2_sig first_positive)| |exact first_graph].
      destruct typed as[source_sort source_typed].
      exact(nested_typed_arities_reduction_metadata kn md _ _ _ wfAr fresh source_typed). }
    subst first. exact(ih _ rest_positive rest_execution).

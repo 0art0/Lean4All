@@ -3,7 +3,7 @@
 From Stdlib Require Numbers.Cyclic.Int63.Uint63 Floats.PrimFloat Floats.FloatAxioms.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import BasicAst UnivConstraintType Universes Kernames.
-From Stdlib Require Import ssreflect.
+From Stdlib Require Import ProofIrrelevance RelationClasses ssreflect.
 From Equations Require Import Equations.
 
 #[program,global] Instance reflect_prim_int : ReflectEq Numbers.Cyclic.Int63.Uint63.int :=
@@ -16,22 +16,50 @@ Qed.
 
 From MetaRocq.Utils Require Import MRNoConfusion.
 
-Derive NoConfusion EqDec for SpecFloat.spec_float.
+Local Definition spec_float_eqb (x y : SpecFloat.spec_float) : bool :=
+  match x, y with
+  | SpecFloat.S754_zero s, SpecFloat.S754_zero t
+  | SpecFloat.S754_infinity s, SpecFloat.S754_infinity t => Bool.eqb s t
+  | SpecFloat.S754_nan, SpecFloat.S754_nan => true
+  | SpecFloat.S754_finite s m e, SpecFloat.S754_finite t n f =>
+    Bool.eqb s t && Pos.eqb m n && Z.eqb e f
+  | _, _ => false
+  end.
+
+Local Lemma spec_float_eqb_eq x y : spec_float_eqb x y = true <-> x = y.
+Proof.
+  destruct x, y; cbn; try (split; congruence).
+  all: rw ?andb_true_iff ?Bool.eqb_true_iff ?Pos.eqb_eq ?Z.eqb_eq.
+  all: split; [intros; intuition congruence | intro equal; inversion equal; auto].
+Qed.
 
 Local Obligation Tactic := idtac.
 
 #[program,global]
-Instance reflect_prim_float : ReflectEq PrimFloat.float :=
-  { eqb x y := eqb (ReflectEq := EqDec_ReflectEq SpecFloat.spec_float) (FloatOps.Prim2SF x) (FloatOps.Prim2SF y) }.
+Instance reflect_spec_float : ReflectEq SpecFloat.spec_float :=
+  { eqb := spec_float_eqb }.
 Next Obligation.
-  intros. cbn -[eqb].
-  destruct (eqb_spec (ReflectEq := EqDec_ReflectEq SpecFloat.spec_float) (FloatOps.Prim2SF x) (FloatOps.Prim2SF y)) as [H|H]; constructor.
-  now apply FloatAxioms.Prim2SF_inj.
-  intros e; apply H. rw e.
-  reflexivity.
+  intros x y.
+  destruct (spec_float_eqb x y) eqn:compared; constructor.
+  - now apply spec_float_eqb_eq.
+  - intros ->.
+    assert (spec_float_eqb y y = true) by (apply spec_float_eqb_eq; reflexivity).
+    congruence.
 Qed.
 
-
+#[program,global]
+Instance reflect_prim_float : ReflectEq PrimFloat.float :=
+  { eqb x y := spec_float_eqb (FloatOps.Prim2SF x) (FloatOps.Prim2SF y) }.
+Next Obligation.
+  intros x y.
+  destruct (spec_float_eqb (FloatOps.Prim2SF x) (FloatOps.Prim2SF y)) eqn:compared;
+    constructor.
+  - apply FloatAxioms.Prim2SF_inj. now apply spec_float_eqb_eq.
+  - intros ->.
+    assert (spec_float_eqb (FloatOps.Prim2SF y) (FloatOps.Prim2SF y) = true)
+      by (apply spec_float_eqb_eq; reflexivity).
+    congruence.
+Qed.
 
 Definition eq_name na nb :=
   match na, nb with
@@ -137,7 +165,6 @@ Next Obligation.
     destruct (eqb_spec ci_relevance ci_relevance'); subst; constructor; congruence.
 Qed.
 
-Derive NoConfusion NoConfusionHom for sig.
 Derive NoConfusion NoConfusionHom for prod.
 
 Definition eqb_context_decl {sort term : Type} (eqsort : sort -> sort -> bool)
@@ -192,89 +219,12 @@ Next Obligation.
   apply (reflect_reflectProp_2 Z.eqb_spec).
 Qed.
 
-Scheme level_lt_ind_dep := Induction for Level.lt_ Sort Prop.
-Scheme level_expr_lt_ind_dep := Induction for LevelExpr.lt_ Sort Prop.
-Scheme constraint_type_lt_ind_dep := Induction for ConstraintType.lt_ Sort Prop.
-Scheme constraint_lt_ind_dep := Induction for UnivConstraint.lt_ Sort Prop.
-Derive Signature for UnivConstraint.lt_.
-Derive Signature for le.
-Set Equations With UIP.
+Derive NoConfusion for comparison.
 
-Derive NoConfusion EqDec for comparison.
+Definition comparison_eqdec (x y : comparison) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
 
-Lemma string_compare_irrel {s s'} {c} (H H' : string_compare s s' = c) : H = H'.
-Proof.
-  apply uip.
-Qed.
-
-Scheme le_ind_prop := Induction for le Sort Prop.
-
-Lemma nat_le_irrel {x y : nat} (l l' : x <= y) : l = l'.
-Proof.
-  induction l using le_ind_prop; depelim l'.
-  - reflexivity.
-  - lia.
-  - lia.
-  - f_equal. apply IHl.
-Qed.
-
-Lemma lt_level_irrel {x y : Level.t} (l l' : Level.lt_ x y) : l = l'.
-Proof.
-  induction l using level_lt_ind_dep; depelim l'; auto.
-  - now replace l with l0 by apply uip.
-  - f_equal. apply nat_le_irrel.
-Qed.
-
-Lemma lt_levelexpr_irrel {x y : LevelExpr.t} (l l' : LevelExpr.lt_ x y) : l = l'.
-Proof.
-  induction l using level_expr_lt_ind_dep.
-  - depelim l'; auto.
-    * now replace l0 with l2 by now apply nat_le_irrel.
-    * exfalso. now eapply RelationClasses.irreflexivity in l2.
-  - depelim l'; auto.
-    * exfalso. now eapply RelationClasses.irreflexivity in l0.
-    * now replace l0 with l2 by now apply lt_level_irrel.
-Qed.
-
-From Stdlib Require Import ProofIrrelevance.
-
-Lemma lt_universe_irrel {x y : Universe.t} (l l' : LevelExprSet.lt x y) : l = l'.
-Proof.
-  apply ProofIrrelevance.proof_irrelevance.
-Qed.
-  (* destruct l.
-  induction l using level_expr_set_lt_ind_dep.
-  - depelim l'; auto.
-    * now replace l0 with l2 by now apply nat_le_irrel.
-    * exfalso. now eapply RelationClasses.irreflexivity in l2.
-  - depelim l'; auto.
-    * exfalso. now eapply RelationClasses.irreflexivity in l0.
-    * now replace l0 with l2 by now apply lt_level_irrel.
-Qed. *)
-
-Lemma constraint_type_lt_level_irrel {x y} (l l' : ConstraintType.lt_ x y) : l = l'.
-Proof.
-  induction l using constraint_type_lt_ind_dep; depelim l'; auto.
-Qed.
-
-From Stdlib Require Import RelationClasses.
-
-Lemma constraint_lt_irrel (x y : UnivConstraint.t) (l l' : UnivConstraint.lt_ x y) : l = l'.
-Proof.
-  revert l'. induction l using constraint_lt_ind_dep.
-  - intros l'. depelim l'. f_equal.
-    apply lt_universe_irrel.
-    now elim (irreflexivity (R:=ConstraintType.lt) l4).
-    now elim (irreflexivity l4).
-  - intros l'; depelim l'.
-    now elim (irreflexivity (R:=ConstraintType.lt) l).
-    now rw (constraint_type_lt_level_irrel l l4).
-    now elim (irreflexivity l4).
-  - intros l'; depelim l'.
-    now elim (irreflexivity l).
-    now elim (irreflexivity l).
-    now rw (lt_universe_irrel l l4).
-Qed.
+#[global] Instance comparison_EqDec : Classes.EqDec comparison := comparison_eqdec.
 
 Module LevelSetsUIP.
   Import LevelSet.Raw.
@@ -301,24 +251,9 @@ Module LevelSetsUIP.
   Qed.
 
   Derive NoConfusion for LevelSet.Raw.tree.
-  Derive Signature for LevelSet.Raw.bst.
 
   Definition eqb_LevelSet x y :=
     eqb (LevelSet.this x) (LevelSet.this y).
-
-  Lemma ok_irrel (x : t) (o o' : Ok x) : o = o'.
-  Proof.
-    unfold Ok in *.
-    induction o.
-    - now depelim o'.
-    - depelim o'. f_equal; auto.
-      (* both goals equate two proofs of a Prop, so proof irrelevance
-         closes them.  Reaching lt_level_irrel under the two binders
-         instead would need functional extensionality, and that axiom
-         would then sit in the assumptions of every decidable equality on
-         a universe context. *)
-      all: apply ProofIrrelevance.proof_irrelevance.
-  Qed.
 
   #[global,program] Instance reflect_LevelSet : ReflectEq LevelSet.t :=
    {| eqb := eqb_LevelSet |}.
@@ -327,7 +262,7 @@ Module LevelSetsUIP.
     unfold eqb_LevelSet.
     cbn -[eqb].
     destruct (eqb_spec thisx thisy); subst; constructor.
-    - f_equal. apply ok_irrel.
+    - f_equal. apply ProofIrrelevance.proof_irrelevance.
     - congruence.
   Qed.
 End LevelSetsUIP.
@@ -360,21 +295,6 @@ Module ConstraintSetsUIP.
     eqb (UnivConstraintSet.this x) (UnivConstraintSet.this y).
 
   Derive NoConfusion for UnivConstraintSet.Raw.tree.
-  Derive Signature for UnivConstraintSet.Raw.bst.
-
-  Lemma ok_irrel (x : t) (o o' : Ok x) : o = o'.
-  Proof.
-    unfold Ok in *.
-    induction o.
-    - now depelim o'.
-    - depelim o'. f_equal; auto.
-      (* both goals equate two proofs of a Prop, so proof irrelevance
-         closes them.  Reaching constraint_lt_irrel under the two binders
-         instead would need functional extensionality, and that axiom
-         would then sit in the assumptions of every decidable equality on
-         a universe context. *)
-      all: apply ProofIrrelevance.proof_irrelevance.
-  Qed.
 
   #[global,program] Instance reflect_ConstraintSet : ReflectEq UnivConstraintSet.t :=
    {| eqb := eqb_ConstraintSet |}.
@@ -383,7 +303,7 @@ Module ConstraintSetsUIP.
     unfold eqb_ConstraintSet. cbn.
     cbn -[eqb].
     destruct (eqb_spec thisx thisy); subst; constructor.
-    - f_equal. apply ok_irrel.
+    - f_equal. apply ProofIrrelevance.proof_irrelevance.
     - congruence.
   Qed.
 

@@ -18,26 +18,31 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
+Definition closed_judgment (Γ : context) (j : judgment) :=
+  Box (lift_wfb_term (closedn #|Γ|) j).
+
 Lemma sorts_local_ctx_Pclosed Σ Γ Δ s :
-  sorts_local_ctx (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ Γ Δ s ->
-  Alli (fun i d => closed_decl (#|Γ| + i) d) 0 (List.rev Δ).
+  sorts_local_ctx (fun _ => closed_judgment) Σ Γ Δ s ->
+  Alli (fun i d => Box (closed_decl (#|Γ| + i) d)) 0 (List.rev Δ).
 Proof.
   induction Δ in s |- *; simpl; auto; try constructor.
   destruct a as [? [] ?]; intuition auto.
   - apply Alli_app_inv; eauto. constructor. simpl.
     rw List.length_rev. 2:constructor.
+    destruct b as [b]. unfold lift_wfb_term in b.
     rw app_context_length Nat.add_comm in b.
-    apply b.
+    exact (box b).
   - destruct s as [|u us]; [destruct X|]. destruct X as [X b].
     apply Alli_app_inv; eauto. constructor. simpl.
     rw List.length_rev. 2:constructor.
+    destruct b as [[b] _]. unfold lift_wfb_term in b.
     rw app_context_length Nat.add_comm in b.
-    apply b.
+    exact (box b).
 Qed.
 
 Lemma All_local_env_Pclosed Γ :
-  All_local_env (lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Γ ->
-  Alli (fun i d => closed_decl i d) 0 (List.rev Γ).
+  All_local_env (closed_judgment) Γ ->
+  Alli (fun i d => Box (closed_decl i d)) 0 (List.rev Γ).
 Proof.
   induction Γ; simpl; auto; try constructor.
   intros all; depelim all; intuition auto.
@@ -50,14 +55,14 @@ Proof.
 Qed.
 
 Lemma weaken_env_prop_closed {cf} {gc : GuardChecker} :
-  weaken_env_prop (lift_typing typing) (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
+  weaken_env_prop (lift_typing typing) (fun _ => closed_judgment).
 Proof. intros ?. auto. Qed.
 
 (** Closedness does not read the environment, so it is weakenable between the
     ARITIES environments for the same reason it is weakenable at all. *)
 Lemma weaken_arities_prop_gen_closed {cf} {gc : GuardChecker} R :
   weaken_arities_prop_gen (lift_typing typing) R
-    (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)).
+    (fun _ => closed_judgment).
 Proof. intros ?. auto. Qed.
 
 Definition weaken_arities_prop_closed {cf} {gc : GuardChecker} := weaken_arities_prop_gen_closed extends.
@@ -78,11 +83,12 @@ Proof.
 Qed.
 
 Lemma closedn_All_local_env (ctx : list context_decl) :
-  All_local_env (lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) ctx ->
+  All_local_env (closed_judgment) ctx ->
     closedn_ctx 0 ctx.
 Proof.
   induction 1 using All_local_env_ind1; auto.
   rw closedn_ctx_cons IHX //=.
+  all: match goal with h : closed_judgment _ _ |- _ => exact (unbox h) end.
 Qed.
 
 (* [declared_minductive_closed_inds] is GONE with [inds].  It said that the
@@ -113,12 +119,12 @@ Qed.
     rule carries: [type_Ind] and [type_Construct] both need exactly this. *)
 Lemma closedn_args_of_ctx_inst {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
   {Γ args Δ} :
-  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × (closedn #|Γ| t && closedn #|Γ| T))
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × Box (closedn #|Γ| t && closedn #|Γ| T))
     Γ args Δ ->
   forallb (closedn #|Γ|) args.
 Proof.
   induction 1; cbn; auto.
-  now move/andP: t0.2 => [] ->.
+  now move/andP: (unbox t0.2) => [] ->.
 Qed.
 
 Lemma closedn_cstr_node_indices {cf : checker_flags} {n ind mdecl cdecl u args} :
@@ -157,13 +163,14 @@ Qed.
 
 Lemma closedn_All_local_closed:
   forall (cf : checker_flags) (gc : GuardChecker) (Σ : global_env_ext) (Γ : context) (wfΓ : wf_local Σ Γ),
-    All_local_env_over (typing Σ) (fun Γ _ t T _ => closedn #|Γ| t && closedn #|Γ| T) Γ wfΓ ->
+    All_local_env_over (typing Σ) (fun Γ _ t T _ => Box (closedn #|Γ| t && closedn #|Γ| T)) Γ wfΓ ->
     closed_ctx Γ.
 Proof.
   intros cf gc Σ Γ wfΓ al.
   induction al; try constructor;
-  rw closedn_ctx_cons IHal /= /test_decl //; cbn.
-  now move/andP: Hs => [] /= -> _.
+  rw closedn_ctx_cons IHal /= /test_decl; cbn.
+  - destruct Hs as [Hs]. now move/andP: Hs => [] /= -> _.
+  - exact (unbox Hc).
 Qed.
 
 

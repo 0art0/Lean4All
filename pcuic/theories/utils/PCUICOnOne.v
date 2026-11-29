@@ -74,13 +74,13 @@ Definition on_one_decl (P : term -> term -> Type)
   match d, d' with
   | {| decl_name := na; decl_body := None; decl_type := ty; decl_sort := s |},
     {| decl_name := na'; decl_body := None; decl_type := ty'; decl_sort := s' |} =>
-      na = na' × s = s' × P ty ty'
+      Box (na = na') × Box (s = s') × P ty ty'
   | {| decl_name := na; decl_body := Some b; decl_type := ty; decl_sort := s |},
     {| decl_name := na'; decl_body := Some b'; decl_type := ty'; decl_sort := s' |} =>
-      na = na' × s = s' ×
-      ((P ty ty' × b = b') +
-        (P b b' × ty = ty'))
-  | _, _ => False
+      Box (na = na') × Box (s = s') ×
+      ((P ty ty' × Box (b = b')) +
+        (P b b' × Box (ty = ty')))
+  | _, _ => Empty_set
   end.
 
 Abbreviation on_one_decl1 P Γ := (on_one_decl (P Γ)).

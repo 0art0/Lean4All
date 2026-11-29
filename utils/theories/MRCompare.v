@@ -102,7 +102,7 @@ Module BoolOT <: UsualOrderedType.
   Definition eqb (l1 l2 : t) : bool
     := match compare l1 l2 with Eq => true | _ => false end.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
 End BoolOT.
 
@@ -213,7 +213,7 @@ Module ListOrderedType (A : UsualOrderedType) <: UsualOrderedType.
   Definition eqb (l1 l2 : t) : bool
     := match compare l1 l2 with Eq => true | _ => false end.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
   Program Definition eqb_dec (x y : t) : { x = y } + { x <> y } :=
     match eqb x y with

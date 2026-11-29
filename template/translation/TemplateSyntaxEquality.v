@@ -57,7 +57,7 @@ Proof.
   destruct type_info as [? pparams ? ? pinvert]; split; cbn; [|split; [now auto|]].
   - revert pparams; fix aux_pparams 1.
     intros []; constructor; [apply auxt|apply aux_pparams].
-  - destruct pinvert as [indices|]; cbn; [|exact I].
+  - destruct pinvert as [indices|]; cbn; [|exact tt].
     revert indices; fix aux_indices 1.
     intros []; constructor; [apply auxt|apply aux_indices].
 Defined.

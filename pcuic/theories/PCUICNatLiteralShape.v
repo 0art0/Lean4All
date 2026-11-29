@@ -29,14 +29,14 @@ Record literal_block_view kind key (md : mutual_inductive_body) : Type := {
  literal_zero_empty : PCUICLiteralRegistration.nullary literal_zero;
  literal_next_view : match kind with
    | LiteralNat => literal_constructor_view key literal_next
-   | LiteralBool => PCUICLiteralRegistration.nullary literal_next end }.
+   | LiteralBool => Box (PCUICLiteralRegistration.nullary literal_next) end }.
 
 (** This structural registry is used alongside the environment's typing
     witness, not as a replacement for it. *)
 Definition literal_registry_view (Σ : global_env) requests : Prop :=
  forall kind key, requested requests kind = Some key ->
- ∥ ∑ md, (lookup_env Σ key = Some (InductiveDecl md)) *
-     literal_block_view kind key md ∥.
+ ∥ ∑ md, ProofProduct (lookup_env Σ key = Some (InductiveDecl md))
+     (literal_block_view kind key md) ∥.
 
 
 (** Typing only needs the named member and its constructors. Other members

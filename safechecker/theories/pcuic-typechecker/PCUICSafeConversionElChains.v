@@ -619,7 +619,7 @@ Proof.
        ∑ x x', (nth_error (a0 :: s) j = Some x) × (nth_error (a0' :: s') j = Some x') ×
          conv Γ x x' (tSort (subst_instance_sort u l)))).
     { destruct (entry_movable_inv _ _ hd)
-        as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+        as [[[[l e]|[j [lA [e hj]]]]|[n0 [sa0 [sb0 [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
       + (* a sort *)
         pose proof (shape_sort w norm inj hTu l e) as ec.
         unfold entry_chain in ech. rw ec in ech.

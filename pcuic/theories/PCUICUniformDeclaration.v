@@ -9,11 +9,18 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Lemma uniform_Alli_sq {A} {P:nat->A->Type} {n l} :
- Alli(fun i x=>∥P i x∥)n l -> ∥Alli P n l∥.
+ (forall i x, nth_error l i = Some x -> ∥P (n + i)%nat x∥) ->
+ ∥Alli P n l∥.
 Proof.
- induction 1.
+ induction l as [|x l ih] in n |- *; intros at_index.
  - apply sq. constructor.
- - destruct p as [one]. destruct IHX as [rest]. apply sq. constructor; assumption.
+ - destruct (at_index 0 x eq_refl) as [head].
+   rewrite Nat.add_0_r in head.
+   assert (tail : ∥Alli P (S n) l∥).
+   { apply ih. intros i y found.
+     replace (S n + i)%nat with (n + S i)%nat by now rewrite Nat.add_succ_r.
+     exact (at_index (S i) y found). }
+   destruct tail as [tail]. apply sq. now constructor.
 Qed.
 
 Section Declarations.
@@ -28,22 +35,22 @@ Lemma uniform_on_inductive Σ kn md
  ∥@on_inductive (uniform_comparison_positivity_criterion comparison) judgments Σ kn md∥.
 Proof.
  destruct checked as [bodies params count variance recursive_bound].
- assert(converted:Alli(fun i body=>
-   ∥@on_ind_body (uniform_comparison_positivity_criterion comparison) judgments Σ kn md i body∥)
-   0 md.(ind_bodies)).
- { apply forall_nth_error_Alli. intros i body member.
+ assert(converted:∥Alli(fun i body=>
+   @on_ind_body (uniform_comparison_positivity_criterion comparison) judgments Σ kn md i body)
+   0 md.(ind_bodies)∥).
+ { apply uniform_Alli_sq. intros i body member.
    pose proof(Alli_nth_error _ _ _ _ _ _ bodies member)as original. cbn in original|-*.
    destruct original as [arityshape aritysort aritytyping cunivs ctors projections sorts relevance].
    assert(newctors:∥@on_constructors (uniform_comparison_positivity_criterion comparison)
      judgments Σ kn md i body body.(ind_indices) body.(ind_ctors) cunivs∥).
-   { apply All2_sq. eapply All2_impl_In;[exact ctors|].
+   { eapply All2_squash_impl_In;[exact ctors|].
      intros cd levels present _ original.
      destruct(certificates i body member cd present)as[uniform].
      destruct original as [args_length shape typed args indices positive lets].
      apply sq. constructor;try assumption. split;assumption. }
    destruct newctors as [newctors]. apply sq.
    econstructor; eassumption. }
- destruct(uniform_Alli_sq converted)as[newbodies].
+ destruct converted as [newbodies].
  apply sq. constructor;assumption.
 Qed.
 Fixpoint uniform_declaration_certificates univs retro declarations : Prop :=

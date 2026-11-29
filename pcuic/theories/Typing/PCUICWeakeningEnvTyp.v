@@ -298,11 +298,9 @@ Lemma declared_constructor_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl 
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
   ∑ cs,
   let onib := declared_inductive_inv HP HPar wfΣ HΣ (let (x, _) := Hdecl in x) in
-  nth_error onib.(ind_cunivs) ref.2 = Some cs
-  (* [on_constructor] names the BLOCK now, since a constructor's type refers to
-     its own inductives by name rather than through a context of arities. *)
-  × on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
-                   (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
+  ProofProduct (nth_error onib.(ind_cunivs) ref.2 = Some cs)
+    (on_constructor P (Σ, ind_universes mdecl) (inductive_mind ref.1) mdecl
+                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs).
 Proof.
   intros.
   destruct Hdecl as [Hidecl Hcdecl].
@@ -324,17 +322,19 @@ Lemma declared_projection_inv `{checker_flags} {gc : GuardChecker} {Σ P mdecl i
     (* [on_cargs] is stated in the ARITIES environment and in a context holding
        the parameters alone: a constructor argument names the block instead of
        taking it from a context of arities, which is gone. *)
-    (match oib.(ind_cunivs) with
-     | [cs] => sorts_local_ctx P
-                 (arities_env (Σ, ind_universes mdecl)
-                    (inductive_mind ref.(proj_ind)) mdecl)
-                 (ind_params mdecl) (cstr_args c) cs
-     | _ => False
-    end) *
-    on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
-    (ref.(proj_arg) < context_assumptions c.(cstr_args)) *
-    on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl
-  | _ => False
+    ProofProduct
+      (on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) c ref.(proj_arg) pdecl)
+      (ProofProduct (ref.(proj_arg) < context_assumptions c.(cstr_args))
+        ((match oib.(ind_cunivs) with
+          | [cs] => sorts_local_ctx P
+              (arities_env (Σ, ind_universes mdecl)
+                 (inductive_mind ref.(proj_ind)) mdecl)
+              (ind_params mdecl) (cstr_args c) cs
+          | _ => Empty_set
+          end) *
+         on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind))
+           idecl (idecl.(ind_indices)) c))
+  | _ => Empty_set
   end.
 Proof.
   intros.
@@ -346,14 +346,16 @@ Proof.
   destruct (ind_ctors idecl) as [|? []]; try contradiction.
   destruct ind_cunivs as [|? []]; try contradiction; depelim onConstructors.
   2:{ depelim onConstructors. }
-  intuition auto.
-  - destruct onProjections.
-    destruct (ind_ctors idecl) as [|? []]; simpl in *; try discriminate.
-    inv onConstructors. now eapply on_cargs in o.
-  - destruct onProjections. eapply nth_error_Some_length in Hcdecl. lia.
+  constructor.
   - destruct onProjections.
     eapply nth_error_alli in Hcdecl; eauto.
     eapply Hcdecl.
+  - constructor.
+    + destruct onProjections. eapply nth_error_Some_length in Hcdecl. lia.
+    + split; [|assumption].
+      destruct onProjections.
+      destruct (ind_ctors idecl) as [|? []]; simpl in *; try discriminate.
+      inv onConstructors. now eapply on_cargs in o.
 Qed.
 
 
@@ -953,12 +955,10 @@ Lemma on_declared_constructor {Σ ref mdecl idecl cdecl}
               (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref)) idecl *
   ∑ ind_ctor_sort,
     let onib := declared_inductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ (let (x, _) := Hdecl in x) in
-     nth_error (ind_cunivs onib) ref.2 = Some ind_ctor_sort
-    (* [on_constructor] names the block, since a constructor's type refers to
-       its own inductives by name. *)
-    × on_constructor (lift_typing typing) (Σ, ind_universes mdecl)
-                 (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref))
-                 idecl idecl.(ind_indices) cdecl ind_ctor_sort.
+    ProofProduct (nth_error (ind_cunivs onib) ref.2 = Some ind_ctor_sort)
+      (on_constructor (lift_typing typing) (Σ, ind_universes mdecl)
+                      (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref))
+                      idecl idecl.(ind_indices) cdecl ind_ctor_sort).
 Proof.
   split.
   - destruct Hdecl; now apply on_declared_inductive.
@@ -967,19 +967,21 @@ Defined.
 
 Lemma on_declared_projection {Σ ref mdecl idecl cdecl pdecl} {wfΣ : wf Σ}
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl) :
-  on_inductive (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref.(proj_ind)) mdecl *
-  (idecl.(ind_ctors) = [cdecl]) *
+  ProofProduct (idecl.(ind_ctors) = [cdecl])
+    (on_inductive (lift_typing typing) (Σ, ind_universes mdecl) (inductive_mind ref.(proj_ind)) mdecl) *
   let oib := declared_inductive_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ (let (x, _) := Hdecl in let (x, _) := x in x) in
-  (match oib.(ind_cunivs) with
-  | [cs] => sorts_local_ctx (lift_typing typing)
-      (arities_env (Σ, ind_universes mdecl)
-         (inductive_mind ref.(proj_ind)) mdecl)
-      (ind_params mdecl) (cstr_args cdecl) cs
-    | _ => False
-  end) *
-  on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) cdecl *
-  (ref.(proj_arg) < context_assumptions cdecl.(cstr_args)) *
-  on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) cdecl ref.(proj_arg) pdecl.
+  ProofProduct
+    (on_projection mdecl idecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) cdecl ref.(proj_arg) pdecl)
+    (ProofProduct (ref.(proj_arg) < context_assumptions cdecl.(cstr_args))
+      ((match oib.(ind_cunivs) with
+        | [cs] => sorts_local_ctx (lift_typing typing)
+            (arities_env (Σ, ind_universes mdecl)
+              (inductive_mind ref.(proj_ind)) mdecl)
+            (ind_params mdecl) (cstr_args cdecl) cs
+        | _ => Empty_set
+        end) *
+       on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind))
+         idecl (idecl.(ind_indices)) cdecl)).
 Proof.
   have hctors : idecl.(ind_ctors) = [cdecl].
   { pose proof (declared_projection_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
@@ -987,7 +989,7 @@ Proof.
     move: e. destruct (ind_ctors idecl) as [|? []] => //.
     intros [= ->] => //. }
   split.
-  - split => //. destruct Hdecl as [[] ?]. now eapply on_declared_inductive.
+  - constructor; [exact hctors|]. destruct Hdecl as [[] ?]. now eapply on_declared_inductive.
   - pose proof (declared_projection_inv weaken_env_prop_typing (arities_wk_of _) wfΣ wfΣ Hdecl).
     destruct Hdecl. cbn in *. destruct d; cbn in *.
     now rw hctors in X.

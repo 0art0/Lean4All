@@ -710,7 +710,7 @@ Proof.
       split; [split|reflexivity].
       * eapply type_Case; try first [eassumption|apply case_side_conditions_c_of; eassumption].
         -- apply case_branch_typing_c_of. constructor; [|exact typed_branches].
-           unfold wf_branches, wf_branches_gen. apply All2_Forall2. exact shapes.
+           unfold wf_branches, wf_branches_gen. eapply All2_Forall2; [exact shapes|exact (fun _ _ shape => shape)].
         -- exact (case_type_sorting (wfΣ := wfΣ) (p := p) declared typed_motive side typed_scrutinee).
       * change (Ast.tCase ci (template_erased_predicate p) (trans c) (map template_erased_branch brs) = Ast.tCase ci rawp rawc (map fst branches)).
         now rw erased_p erased_c erased_branches.
@@ -969,16 +969,17 @@ Definition direct_recursive declarations universes
         p_ret (option_map TemplateBasicAst.dtype (nth_error ds n)) else p_ret None)).
 
 Definition direct_recursive_signature (raw : TemplateBasicAst.def Ast.term) (d : def sort term) :=
-  (raw.(TemplateBasicAst.dname) = d.(dname)) *
-  ((raw.(TemplateBasicAst.dtype) = trans d.(dtype)) * (raw.(TemplateBasicAst.rarg) = d.(rarg))).
+  Box (raw.(TemplateBasicAst.dname) = d.(dname) /\
+       raw.(TemplateBasicAst.dtype) = trans d.(dtype) /\
+       raw.(TemplateBasicAst.rarg) = d.(rarg)).
 
 Lemma direct_recursive_context ds raws (same : All2 direct_recursive_signature raws ds) :
   template_fix_context raws = trans_local (fix_context ds).
 Proof.
   rw trans_fix_context. unfold template_fix_context. f_equal.
   rw mapi_map. apply All2_eq. apply All2_mapi.
-  eapply All2_impl; [exact same|]. intros raw d [names [types args]] k.
-  cbn [template_erased_definition]. now rw names types.
+  eapply All2_impl; [exact same|]. intros raw d [[names [types args]]] k.
+  apply box. cbn [template_erased_definition]. now rw names types.
 Qed.
 
 Section Correctness.
@@ -1026,7 +1027,7 @@ Proof.
            apply sq. exists ({| dname := raw.(TemplateBasicAst.dname); dtype := A;
              dsort := s; dbody := tRel 0; rarg := raw.(TemplateBasicAst.rarg) |} :: ds).
            split; constructor; try assumption.
-           ++ split; [reflexivity|]. split; [symmetry; exact erased|reflexivity].
+           ++ apply box. split; [reflexivity|]. split; [symmetry; exact erased|reflexivity].
            ++ exact (recovered_assumption typed rel).
       * exists None. split; [|exact I]. eapply direct_bind_some; [exact computed|].
         rw rel. apply hasdef_ret.
@@ -1042,8 +1043,8 @@ Lemma direct_recursive_bodies_correct Γ Ξ inputs ds
   exists result, direct_recursive_bodies declarations universes (trans_local Γ) (trans_local Ξ) inputs ↦ result /\
     match result with
     | None => True
-    | Some _ => ∥ ∑ out,
-        (map template_erased_definition out = direct_recursive_definitions inputs) *
+    | Some _ => ∥ ∑ out, ProofProduct
+        (map template_erased_definition out = direct_recursive_definitions inputs)
         (All2 recursive_signature ds out *
           (All (on_def_type (lift_typing1 (typing Σ)) Γ) out *
            All (on_def_body (lift_typing1 (typing Σ)) Ξ Γ) out)) ∥
@@ -1053,7 +1054,7 @@ Proof.
   - depelim same. exists (Some tt). split; [apply hasdef_ret|].
     apply sq. exists []. split; [reflexivity|]. split; [constructor|]. split; constructor.
   - depelim same. depelim types. depelim correct.
-    destruct d as [names [erased argument]].
+    destruct d as [[names [erased argument]]].
     pose proof (sorted := recursive_lifted_type wfΣ wfΞ o).
     destruct (d0 _ _ sorted)
       as [result [computed sound]].
@@ -1072,7 +1073,7 @@ Proof.
       * cbn [map direct_recursive_definitions]. rw erasedout.
         f_equal. unfold template_erased_definition. destruct raw; cbn in *.
         now rw -names -erased -argument erasedb.
-      * split; [constructor; [repeat split; reflexivity|exact signatures]|].
+      * split; [constructor; [apply box; repeat split; reflexivity|exact signatures]|].
         split; constructor; try assumption.
         exact (recovered_body sorted (recursive_declaration_relevance o) typed).
     + exists None. split; [now apply direct_bind_none|exact I].

@@ -551,8 +551,8 @@ Proof.
   rw forallb_app in hpi. move/andP: hpi => [] hpars _.
   destruct (case_open_facts_typing
               (wf_local_closed_context (typing_wf_local hsc)) hd' hret
-              hside hbt hpars) as [_ _ hbrsf _ _].
-  pose proof (hbr := nth_error_all hnth hbrsf).
+              hside hbt hpars) as [_ [_ [hbrsf [_ _]]]].
+  pose proof (hbr := nth_error_forallb hnth hbrsf).
   move/andP: hbr => [] hbctx _.
   rw closedn_ctx_on_free_vars.
   now rw test_context_k_closed_on_free_vars_ctx in hbctx.
@@ -632,10 +632,10 @@ Proof.
   destruct (case_open_facts_typing
               (wf_local_closed_context (typing_wf_local hsc)) hd' hret
               hside hbt hpars)
-    as [_ _ hbrsf _ _].
+    as [_ [_ [hbrsf [_ _]]]].
   pose proof (eb := f_equal (fun l => nth_error l 0) d.(ic_one_branch)
                 : nth_error brs 0 = Some br).
-  pose proof (hbr := nth_error_all eb hbrsf).
+  pose proof (hbr := nth_error_forallb eb hbrsf).
   move/andP: hbr => [] hbctx _.
   rw closedn_ctx_on_free_vars.
   now rw test_context_k_closed_on_free_vars_ctx in hbctx.
@@ -2545,7 +2545,7 @@ Definition nj_rename_goal (Δ : context) (f : nat -> nat)
       wf_predicate md id p ->
       (forall i cd, nth_error ctors i = Some cd ->
          declared_constructor Σ (ci.(ci_ind), k + i) md id cd) ->
-      All2 wf_branch ctors brs ->
+      Forall2 wf_branch ctors brs ->
       certified_derivation Σ (nj_rename Δ f j)
   | _ => certified_derivation Σ (nj_rename Δ f j)
   end.
@@ -2718,7 +2718,7 @@ Proof.
       - exact (IHh3 _ _ hr).
       - exact (IHh4 _ _ (nren_ctx_of hr h4)).
       - refine (IHh5 _ _ hr (case_side_wf_predicate c0) _
-                  (Forall2_All2 _ _ (case_branch_wf_branches c1))).
+                  (case_branch_wf_branches c1)).
         intros i cd hnth. split; [exact d|exact hnth].
       - exact (IHh6 _ _ hr).
       - exact (IHh7 _ _ hr).
@@ -2748,16 +2748,16 @@ Proof.
   1:{ (* dn_branches_cons *)
       intros wfp hdc wfb.
       pose proof (hcd := hdc 0 cdecl eq_refl). rw Nat.add_0_r in hcd.
-      pose proof (hw := all2_cons_inv wfb).
+      apply Forall2_cons_iff in wfb as [head_shape tail_shapes].
       assert (elen : #|br.(bcontext)|
         = #|(case_branch_type ci.(ci_ind) mdecl idecl p br
                (case_predicate_term ci mdecl idecl p) k cdecl).1|)
-        by exact (case_branch_at_len (fst hw)).
-      eapply (ren_branches_cons hcd wfp (fst hw)).
+        by exact (case_branch_at_len head_shape).
+      eapply (ren_branches_cons hcd wfp head_shape).
       - exact (IHh1 _ _ hr).
       - rw elen. exact (IHh2 _ _ (nren_ctx_of hr h2)).
       - rw elen. exact (IHh3 _ _ (nren_ctx_of_normal hr h3)).
-      - refine (IHh4 _ _ hr wfp _ (snd hw)).
+      - refine (IHh4 _ _ hr wfp _ tail_shapes).
         intros i cd hnth. pose proof (hh := hdc (S i) cd hnth).
         rw Nat.add_succ_comm. exact hh. }
   Unshelve.

@@ -16,6 +16,7 @@ Module Semilattice.
 
   Reserved Notation "x ≡ y" (at level 70).
 
+  Local Set Primitive Projections.
   #[mode="! ! -"]
   Class Semilattice (carrier : Type) (incr : Type) `{CM : IsCommMonoid incr} :=
     { eq : carrier -> carrier -> Prop where "x ≡ y" := (eq x y) : sl_scope;

@@ -14,15 +14,17 @@ Definition conjP (p q : nat -> bool) (n : nat) : bool :=
 Definition implP (p q : nat -> bool) (n : nat) : bool :=
   p n ==> q n. *)
 
-#[global] Instance orP_Proper {A} : Proper (`≐1` ==> `≐1` ==> `≐1`) (@predU A).
+#[global] Instance orP_Proper {A} :
+  Proper (`≐1` ==> `≐1` ==> `≐1`) (fun (p q : pred A) x => p x || q x).
 Proof.
-  intros f g Hfg f' g' Hfg' i; rw /predU /=.
+  intros f g Hfg f' g' Hfg' i; cbn.
   now rw Hfg Hfg'.
 Qed.
 
-#[global] Instance andP_Proper A : Proper (`≐1` ==> `≐1` ==> `≐1`) (@predI A).
+#[global] Instance andP_Proper A :
+  Proper (`≐1` ==> `≐1` ==> `≐1`) (fun (p q : pred A) x => p x && q x).
 Proof.
-  intros f g Hfg f' g' Hfg' i; rw /predI /=.
+  intros f g Hfg f' g' Hfg' i; cbn.
   now rw Hfg Hfg'.
 Qed.
 
@@ -32,14 +34,14 @@ Proof.
   now rw Hfg Hfg'.
 Qed.
 
-Lemma orPL (p q : nat -> bool) : predA p (predU p q) ≐1 xpredT.
+Lemma orPL (p q : nat -> bool) : predA p (fun x => p x || q x) ≐1 xpredT.
 Proof.
-  intros i. rw /predA /predU /=.
+  intros i. rw /predA /=.
   rw (ssrbool.implybE (p i)).
   destruct (p i) => //.
 Qed.
 
-Lemma orPR (p q : nat -> bool) i : q i -> (predU p q) i.
+Lemma orPR (p q : nat -> bool) i : q i -> (p i || q i).
 Proof.
-  rw /predU /= => ->; rw orb_true_r //.
+  intros hi. apply /orP. now right.
 Qed.

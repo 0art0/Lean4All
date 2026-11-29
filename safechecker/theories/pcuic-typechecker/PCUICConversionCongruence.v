@@ -1210,7 +1210,7 @@ Definition proj_right_parameters {Γ p p' inst inst' pars pars' s s' c c' md id 
 Proof.
   subst p'.
   destruct wfΣ as [w].
-  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [_ [_ [_ hps]]]].
   assert (eindices : id.(ind_indices) = []).
   { apply length_zero_iff_nil. exact (on_projs_noidx _ _ _ _ _ _ hps). }
   pose proof (ind_right_arguments eq_refl (proj1 (proj1 hd)) instances
@@ -1238,7 +1238,7 @@ Proof.
   destruct (proj_node_data hd hu) as [[cu' [hc' _]]].
   destruct (proj_scrutinee_sorting hd ht) as [hsort].
   destruct wfΣ as [w]. destruct walk as [cw].
-  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [_ [_ [_ hps]]]].
   assert (eindices : id.(ind_indices) = []).
   { apply length_zero_iff_nil. exact (on_projs_noidx _ _ _ _ _ _ hps). }
   assert (etel : List.rev (ind_telescope md id inst)
@@ -3580,7 +3580,7 @@ Definition proj_telescope_wf {Γ p inst pars s c md id cd pd T}
 Proof.
   destruct (proj_node_data hd ht) as [[cu [hc _]]].
   destruct wfΣ as [w].
-  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [[[_ hps] _] _]].
+  destruct (on_declared_projection (wfΣ := w) hd) as [[_ _] [_ [_ [_ hps]]]].
   assert (eindices : id.(ind_indices) = []).
   { apply length_zero_iff_nil. exact (on_projs_noidx _ _ _ _ _ _ hps). }
   pose proof (hw := (conv_boundary_ind_telescope (wfΣ := w) (typing_wf_local hc)

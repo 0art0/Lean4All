@@ -50,7 +50,7 @@ Proof.
  - apply (nested_typed_recursive_abstraction (Σ:=Σ) wfΣ hInj hHeads g conversion_sound
      Γ marker owner u parameters E v nrec args).
    + pose proof (typing_subject_fresh_absent _ _ _ _ wfΣ fresh typed) as absent_marker.
-     cbn in absent_marker. apply andb_prop in absent_marker as [_ all]. now apply forallb_All.
+     cbn in absent_marker. apply andb_prop in absent_marker as [_ all]. exact all.
    + exact uniform.
    + apply All_firstn. exact (nested_ind_arguments_typed _ _ _ _ _ typed).
    + exact hv.

@@ -400,7 +400,7 @@ Proof.
            destruct typedbrs as [shapes typedbrs].
            eapply direct_case_branches_accepts; try eassumption.
            ++ apply forall_nth_error_Alli. intros i cd found. split; assumption.
-           ++ apply Forall2_All2. exact shapes.
+           ++ eapply Forall2_All2; [|exact (fun _ _ shape => shape)]. exact shapes.
         -- rw (template_case_motive_application wfΣ declared typedc side block body). apply hasdef_ret.
 Qed.
 End Acceptance.
@@ -809,7 +809,7 @@ Proof using All.
   induction inputs as [|[raw [infer body]] inputs ih] in ds, same, types, accepted |- *.
   - apply hasdef_ret.
   - depelim same. depelim types. depelim accepted.
-    destruct d as [names [erased argument]].
+    destruct d as [[names [erased argument]]].
     destruct (direct_sort_accepts wfΣ hInj hHeads hNorm hComparison translated conversion _ _ _ _
       (recursive_declaration_type o) d0) as [s [read [sorted sorts]]].
     cbn [direct_recursive_types]. eapply direct_bind_some; [exact read|].
@@ -829,7 +829,7 @@ Proof using All.
   induction inputs as [|[raw [infer body]] inputs ih] in ds, same, types, bodies, accepted |- *.
   - apply hasdef_ret.
   - depelim same. depelim types. depelim bodies. depelim accepted.
-    destruct d as [names [erased argument]].
+    destruct d as [[names [erased argument]]].
     pose proof (checked := d0 _ _ (unlift_TermTyp o0) (recursive_lifted_type wfΣ wfΞ o)).
     cbn [direct_recursive_bodies]. rw trans_local_length erased.
     rw trans_lift /trans_local /app_context map_app in checked.
@@ -852,7 +852,7 @@ Lemma direct_recursive_accepts guard
   direct_recursive declarations universes guard (trans_local Γ) is_cofix inputs n ↦ Some (trans d.(dtype)).
 Proof using All.
   assert (same : All2 direct_recursive_signature (direct_recursive_definitions inputs) ds).
-  { rw erased. apply All2_map_left, All2_refl. intro x. repeat split; reflexivity. }
+  { rw erased. apply All2_map_left, All2_refl. intro x. apply box. repeat split; reflexivity. }
   unfold direct_recursive. eapply direct_bind_some.
   - exact (direct_recursive_types_accepts _ _ _ same types types_ready).
   - rw (direct_recursive_context _ _ same). eapply direct_bind_some.

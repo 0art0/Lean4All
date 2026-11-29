@@ -95,7 +95,7 @@ Qed.
 
 Lemma udecl_prop_in_var_poly {cf : checker_flags} {Σ : global_env_ext} {n} :
   on_udecl_prop Σ.1 Σ.2 -> LevelSet.In (Level.lvar n) (levels_of_udecl Σ.2) ->
-  ∑ ctx, Σ.2 = Polymorphic_ctx ctx.
+  {ctx | Σ.2 = Polymorphic_ctx ctx}.
 Proof. clear positivity_stable; try clear positivity_criterion.
   intros onu lin.
   destruct (Σ.2); intuition eauto.
@@ -1376,7 +1376,8 @@ Section CheckerFlags.
       rw -!/(wf_universes _ _); specIH; to_prop; cbn; auto.
     (* the judgement *)
     1:{ eapply MRReflect.introT. 1: apply lift_wfu_wfbu_term.
-        apply lift_typing_subjtyp with (1 := X) => //= t T [] _ /andP[] //. }
+        apply lift_typing_subjtyp with (1 := X) => //= t T [] _ /andP[hT ht].
+        split; constructor; assumption. }
     (* the context: a declaration's recorded SORT is one of its universes *)
     1:{ apply All_local_env_cst, All_forallb in X0.
         apply forallb_impl with (2 := X0) => [] [na bo ty ds] _ //=.

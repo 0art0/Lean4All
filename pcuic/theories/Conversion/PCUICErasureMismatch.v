@@ -66,7 +66,7 @@ Lemma quot_ind_spine_irrelevant Γ ind u decl n1 n2 n3 n4 n5 T :
   is_irrelevant typing Σ Γ T.
 Proof.
   intros d hk h.
-  destruct (quot_declared_schema wfΣ d hk) as [quot [mkr [eq [declq [dq hq hty hun _ hrq hrm]]]]].
+  destruct (quot_declared_schema wfΣ d hk) as [quot [mkr [eq [declq [dq [hq [hty [hun [_ [hrq hrm]]]]]]]]]].
   cbn in h.
   pose proof (annotated_app_head h) as h4.
   pose proof (annotated_app_head h4) as h3.

@@ -119,7 +119,7 @@ Theorem nested_kernel_environment_typed_policy {cf:checker_flags} {gc:GuardCheck
 Proof.
  apply typed_generic_kernel_environment_acceptance in execution as [nested generic].
  destruct (nested_kernel_environment_sound guard resources positivity psound raw checked nested)
-   as [[Σ [[wellformed translated] registered]]].
+   as [[Σ [[wellformed [translated]] [registered]]]].
  destruct (typed_generic_environment_sound kernel Σ checked wellformed translated registered generic)
    as [positive].
  apply sq. exists Σ. exact ((wellformed,translated),positive).

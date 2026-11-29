@@ -217,7 +217,7 @@ Lemma template_split_definition_chains Γ ds es
  ∥ All2 (fun d e => PCUICConversionChain.Chain Σ Γ d.(dtype) e.(dtype)) ds es ∥.
 Proof.
  destruct paired as [paired]. apply All2_sq.
- eapply All2_impl; [exact paired|]. intros d e [_ [_ chain]]. exact chain.
+ eapply All2_impl; [exact paired|]. intros d e [_ [_ chain]]. exact (box chain).
 Qed.
 End TypePass.
 

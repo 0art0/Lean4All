@@ -36,12 +36,13 @@ Context `{cf : checker_flags} {gc : GuardChecker}.
 Definition urenaming (P : nat -> bool) (Γ Δ : context) f :=
   forall i decl, P i ->
     nth_error Γ i = Some decl ->
-    ∑ decl', (nth_error Δ (f i) = Some decl') ×
-    (eq_binder_annot decl.(decl_name) decl'.(decl_name) ×
-    ((rename (f ∘ rshiftk (S i)) decl.(decl_type) =
-     rename (rshiftk (S (f i))) decl'.(decl_type)) ×
+    { decl' |
+      nth_error Δ (f i) = Some decl' /\
+      eq_binder_annot decl.(decl_name) decl'.(decl_name) /\
+      rename (f ∘ rshiftk (S i)) decl.(decl_type) =
+        rename (rshiftk (S (f i))) decl'.(decl_type) /\
       on_Some_or_None (fun body => Some (rename (f ∘ rshiftk (S i)) body) =
-         option_map (rename (rshiftk (S (f i)))) decl'.(decl_body)) decl.(decl_body))).
+        option_map (rename (rshiftk (S (f i)))) decl'.(decl_body)) decl.(decl_body) }.
 
 (* Definition of a good renaming with respect to typing *)
 Definition renaming P Σ Γ Δ f :=

@@ -1,12 +1,12 @@
 From Stdlib Require Import List Bool Arith ssreflect ssrbool Morphisms Lia Utf8.
-From MetaRocq.Utils Require Import MRPrelude MRReflect MRList MRRelations MRProd MROption.
+From MetaRocq.Utils Require Import MRPrelude MRReflect MRList MRRelations MRProd MROption MRSquash.
 From Equations Require Import Equations.
 
 Import ListNotations.
 
 (* Scheme All for Forall. *)
 Scheme All for Forall2.
-Derive Signature for Forall Forall2.
+Local Unset Allow StrictProp.
 
 (** Combinators *)
 
@@ -56,7 +56,6 @@ Arguments All2_dep_nil {_ _ _ _}.
 Arguments All2_dep_cons {_ _ _ _ _ _ _ _ _ _} _ _.
 Scheme All for All2_dep.
 Derive Signature for All2_dep.
-Derive NoConfusionHom for All2_dep.
 #[global] Hint Constructors All2_dep : core.
 
 Inductive Forall2_dep {A B : Type} {R : A -> B -> Prop} (R' : forall a b, R a b -> Prop) : forall {xs ys}, Forall2 R xs ys -> Prop :=
@@ -65,8 +64,6 @@ Inductive Forall2_dep {A B : Type} {R : A -> B -> Prop} (R' : forall a b, R a b 
     R' x y r -> Forall2_dep R' rs -> Forall2_dep R' (@Forall2_cons _ _ _ _ _ _ _ r rs).
 Arguments Forall2_dep_nil {_ _ _ _}.
 Arguments Forall2_dep_cons {_ _ _ _ _ _ _ _ _ _} _ _.
-Scheme All for Forall2_dep.
-Derive Signature for Forall2_dep.
 #[global] Hint Constructors Forall2_dep : core.
 
 Inductive All2i {A B : Type} (R : nat -> A -> B -> Type) (n : nat)
@@ -80,7 +77,7 @@ Inductive All2i {A B : Type} (R : nat -> A -> B -> Type) (n : nat)
 Arguments All2i_nil {_ _ _ _}.
 Arguments All2i_cons {_ _ _ _ _ _ _ _}.
 Scheme All for All2i.
-Derive Signature NoConfusionHom for All2i.
+Derive Signature for All2i.
 
 
 Inductive All3 {A B C : Type} (R : A -> B -> C -> Type) : list A -> list B -> list C -> Type :=
@@ -119,7 +116,7 @@ Proof.
   induction 1; constructor; auto.
 Defined.
 
-Inductive Forall3 {A B C : Type} (R : A -> B -> C -> Type) : list A -> list B -> list C -> Prop :=
+Inductive Forall3 {A B C : Type} (R : A -> B -> C -> Prop) : list A -> list B -> list C -> Prop :=
   Forall3_nil : Forall3 R [] [] []
 | Forall3_cons : forall (x : A) (y : B) (z : C) (l : list A) (l' : list B) (l'' : list C),
     R x y z -> Forall3 R l l' l'' -> Forall3 R (x :: l) (y :: l') (z :: l'').
@@ -128,17 +125,24 @@ Arguments Forall3_cons {_ _ _ _ _ _ _ _ _ _}.
 Scheme All for Forall3.
 
 #[global] Hint Constructors All3 Forall3 : core.
-Derive Signature for All3 Forall3.
-Derive NoConfusionHom for All3.
+Derive Signature for All3.
+
+Local Polymorphic Definition transport_proof {P : Prop} (Q : P -> Type)
+  {p q : P} (e : box p = box q) (v : Q p) : Q q :=
+  eq_rect (box p) (fun b => Q (unbox b)) v (box q) e.
+
+Local Polymorphic Definition transport_proof_prop {P : Prop} (Q : P -> Prop)
+  {p q : P} (e : box p = box q) (v : Q p) : Q q :=
+  eq_ind (box p) (fun b => Q (unbox b)) v (box q) e.
 
 Definition invert_Forall2 {A B R l l'} (a : @Forall2 A B R l l')
   := match a in Forall2 _ l l'
            return
            match l, l' return @Forall2 A B R l l' -> Prop with
-           | [], [] => fun a => Forall2_nil _ = a
+           | [], [] => fun a => box (Forall2_nil _) = box a
            | [], _ | _, [] => fun _ => False
            | x :: xs, y :: ys
-             => fun a => sigP (fun v => Forall2_cons _ _ (proj1 v) (proj2 v) = a)
+             => fun a => sigP (fun v => box (Forall2_cons _ _ (proj1 v) (proj2 v)) = box a)
            end a
      with
      | Forall2_nil _ => eq_refl
@@ -149,10 +153,14 @@ Definition invert_Forall2_dep {A B R R' l l' a} (a' : @Forall2_dep A B R R' l l'
   := match a' in @Forall2_dep _ _ _ _ l l' a
            return
            match l, l' return forall a, @Forall2_dep A B R R' l l' a -> Prop with
-           | [], [] => fun a a' => (rew [Forall2_dep _] invert_Forall2 a in Forall2_dep_nil) = a'
+           | [], [] => fun a a' =>
+               box (transport_proof_prop (Forall2_dep _) (invert_Forall2 a)
+                 Forall2_dep_nil) = box a'
            | [], _ | _, [] => fun _ _ => False
            | x :: xs, y :: ys
-             => fun a a' => sigP (fun v => (rew projP2 (invert_Forall2 a) in Forall2_dep_cons (proj1 v) (proj2 v)) = a')
+             => fun a a' => sigP (fun v =>
+                  box (transport_proof_prop (Forall2_dep _) (projP2 (invert_Forall2 a))
+                    (Forall2_dep_cons (proj1 v) (proj2 v))) = box a')
            end a a'
      with
      | Forall2_dep_nil => eq_refl
@@ -169,11 +177,10 @@ Proof.
   destruct l as [|x xs], l' as [|y ys]; intro H;
     first [ specialize (F xs ys) | clear F ].
   all: generalize (invert_Forall2 H); cbn; try solve [ destruct 1 ].
-  { intro; subst; exact Hn. }
+  { intro e. exact (transport_proof (P _ _) e Hn). }
   { intro H'.
     specialize (Hc x y xs ys (proj1 (projP1 H')) (proj2 (projP1 H')) (F _)).
-    destruct (projP2 H').
-    exact Hc. }
+    exact (transport_proof (P _ _) (projP2 H') Hc). }
 Defined.
 Register Scheme Forall2_rect as rect_dep for Forall2.
 
@@ -193,11 +200,10 @@ Definition Forall2_dep_rect A B R R' (P : forall x y a, @Forall2_dep A B R R' x 
 Proof.
   intros l l' a a'.
   induction a; generalize (invert_Forall2_dep a'); cbn.
-  { intro; subst; exact Hn. }
+  { intro e. exact (transport_proof (P _ _ _) e Hn). }
   { intro H'.
     specialize (Hc _ _ _ _ _ _ (proj1 (projP1 H')) (proj2 (projP1 H')) (IHa _)).
-    destruct (projP2 H').
-    exact Hc. }
+    exact (transport_proof (P _ _ _) (projP2 H') Hc). }
 Defined.
 Register Scheme Forall2_dep_rect as rect_dep for Forall2_dep.
 
@@ -441,9 +447,9 @@ Proof.
 Qed.
 
 Lemma map_eq_inj {A B} (f g : A -> B) l: map f l = map g l ->
-                                         All (fun x => f x = g x) l.
+                                         All (fun x => Box (f x = g x)) l.
 Proof.
-  induction l. simpl. constructor. simpl. intros [=]. constructor; auto.
+  induction l. simpl. constructor. simpl. intros [=]. constructor; auto using box.
 Qed.
 
 (** Generic strategy for dealing with Forall/forall, etc:
@@ -485,42 +491,44 @@ Qed.
 
 Lemma forallb2_All2 {A B : Type} {p : A -> B -> bool}
       {l : list A} {l' : list B}:
-  is_true (forallb2 p l l') -> All2 (fun x y => is_true (p x y)) l l'.
+  is_true (forallb2 p l l') -> All2 (fun x y => Box (p x y)) l l'.
 Proof.
   induction l in l' |- *; destruct l'; simpl; intros; try congruence.
   - constructor.
-  - constructor. revert H; rw andb_and; intros [px pl]. auto.
-    apply IHl. revert H; rw andb_and; intros [px pl]. auto.
+  - move/andP: H => [head tail]. constructor.
+    + exact (box head).
+    + exact (IHl _ tail).
 Qed.
 
 Lemma All2_forallb2 {A B : Type} {p : A -> B -> bool}
       {l : list A} {l' : list B} :
-  All2 (fun x y => is_true (p x y)) l l' -> is_true (forallb2 p l l').
+  All2 (fun x y => Box (p x y)) l l' -> is_true (forallb2 p l l').
 Proof.
-  induction 1; simpl; intros; try congruence.
-  rw andb_and. intuition auto.
+  induction 1 as [|x y xs ys [head] tail ih]; simpl; auto.
 Qed.
 
 Lemma forallb3_All3 {A B C : Type} {p : A -> B -> C -> bool}
       {l : list A} {l' : list B} {l'' : list C}:
-  is_true (forallb3 p l l' l'') -> All3 (fun x y z => is_true (p x y z)) l l' l''.
+  is_true (forallb3 p l l' l'') -> All3 (fun x y z => Box (p x y z)) l l' l''.
 Proof.
   induction l in l', l'' |- *; destruct l', l''; simpl; intros; try congruence.
   - constructor.
-  - constructor. revert H; rw andb_and; intros [px pl]. auto.
-    apply IHl. revert H; rw andb_and; intros [px pl]. auto.
+  - move/andP: H => [head tail]. constructor.
+    + exact (box head).
+    + exact (IHl _ _ tail).
 Qed.
 
 Lemma All3_forallb3 {A B C : Type} {p : A -> B -> C -> bool}
       {l : list A} {l' : list B} {l'' : list C} :
-  All3 (fun x y z => is_true (p x y z)) l l' l'' -> is_true (forallb3 p l l' l'').
+  All3 (fun x y z => Box (p x y z)) l l' l'' -> is_true (forallb3 p l l' l'').
 Proof.
-  induction 1; simpl; intros; try congruence.
-  rw andb_and. intuition auto.
+  induction 1 as [|x y z xs ys zs [head] tail ih].
+  - reflexivity.
+  - cbn. apply/andP. now split.
 Qed.
 
 Lemma All3P {A B C : Type} {p : A -> B -> C -> bool} {l l' l''} :
-  reflectT (All3 p l l' l'') (forallb3 p l l' l'').
+  reflectT (All3 (fun x y z => Box (p x y z)) l l' l'') (forallb3 p l l' l'').
 Proof.
   apply equiv_reflectT. apply All3_forallb3. apply forallb3_All3.
 Qed.
@@ -556,9 +564,9 @@ Lemma All2_map_inv {A B C D} {R : C -> D -> Type} {f : A -> C} {g : B -> D} {l l
   All2 R (map f l) (map g l') -> All2 (fun x y => R (f x) (g y)) l l'.
 Proof. apply All2_map_equiv. Qed.
 
-Lemma All2_tip_l {A B} {R : A -> B -> Type} x y : All2 R [x] y -> ∑ y', (y = [y']) * R x y'.
+Lemma All2_tip_l {A B} {R : A -> B -> Type} x y : All2 R [x] y -> ∑ y', Box (y = [y']) × R x y'.
 Proof.
-  intros a; depelim a. depelim a. exists y0; split => //.
+  intros a; depelim a. depelim a. exists y0; split; [exact (box eq_refl) | assumption].
 Qed.
 
 Lemma All2i_All2i_mix {A B} {P Q : nat -> A -> B -> Type}
@@ -655,26 +663,29 @@ Proof.
   induction 1 in l'' |- *; intros a; depelim a; constructor; eauto.
 Qed.
 
-Lemma Forall_All {A : Type} (P : A -> Prop) l :
-  Forall P l -> All P l.
+Lemma Forall_All {A : Type} {P : A -> Prop} {Q : A -> Type} l :
+  (forall x, P x -> Q x) -> Forall P l -> All Q l.
 Proof.
-  induction l; intros H; constructor; auto. inv H. auto.
-  apply IHl. inv H; auto.
+  intros convert all. induction l as [|x xs ih].
+  - constructor.
+  - constructor.
+    + exact (convert x (Forall_inv all)).
+    + exact (ih (Forall_inv_tail all)).
 Qed.
 
-Lemma All_Forall {A : Type} (P : A -> Prop) l :
-  All P l -> Forall P l.
-Proof. induction 1; constructor; auto. Qed.
+Lemma All_Forall {A : Type} {P : A -> Type} {Q : A -> Prop} l :
+  (forall x, P x -> Q x) -> All P l -> Forall Q l.
+Proof. intros convert all. induction all; constructor; auto. Qed.
 
-Lemma forallb_All {A} (p : A -> bool) l : is_true (forallb p l) -> All p l.
-Proof.
-  move/forallb_Forall. apply Forall_All.
-Qed.
-
-Lemma All_forallb {A} (p : A -> bool) l : All p l -> is_true (forallb p l).
-Proof.
-  move/All_Forall. apply forallb_Forall.
-Qed.
+(** Elaboration-only compatibility for opaque proofs. The boxed bridges
+    below carry Boolean evidence in transparent definitions. *)
+Abbreviation forallb_All :=
+  (fun (p : _ -> bool) l (h : is_true (forallb p l)) =>
+     Forall_All l (fun x (proof : is_true (p x)) => proof)
+       (proj2 (forallb_Forall p l) h)).
+Abbreviation All_forallb :=
+  (fun (p : _ -> bool) l (h : All (fun x => is_true (p x)) l) =>
+     proj1 (forallb_Forall p l) (All_Forall l (fun x (proof : is_true (p x)) => proof) h)).
 
 (** Boolean side conditions carried in [Type] without a Prop-to-Type coercion. *)
 Lemma forallb_All_box {A} (p : A -> bool) l :
@@ -710,9 +721,11 @@ Proof.
   constructor; intuition auto.
 Defined.
 
-Lemma All_True {A} l : All (fun x : A => True) l.
+Lemma All_True {A} l : All (fun _ : A => unit) l.
 Proof.
-  induction l; intuition auto.
+  induction l as [|x xs ih].
+  - constructor.
+  - exact (All_cons tt ih).
 Qed.
 
 Lemma All_tip {A} {P : A -> Type} {a : A} : P a <~> All P [a].
@@ -760,9 +773,9 @@ Proof.
   induction 1; constructor; auto.
 Qed.
 
-Lemma All2_eq_eq {A} (l l' : list A) : l = l' -> All2 (fun x y => x = y) l l'.
+Lemma All2_eq_eq {A} (l l' : list A) : l = l' -> All2 (fun x y => Box (x = y)) l l'.
 Proof.
-  intros ->. induction l';  constructor; auto.
+  intros ->. induction l'; constructor; auto using box.
 Qed.
 
 Lemma All2_reflexivity {A} {P : A -> A -> Type} :
@@ -830,10 +843,10 @@ Proof.
   intro H.
   apply equiv_reflectT; intro X.
   - eapply All2_forallb2, All2_impl with (1 := X).
-    move => x y /H //.
+    intros x y evidence. exact (box (introT (H x y) evidence)).
   - apply forallb2_All2 in X.
     eapply All2_impl with (1 := X).
-    move => x y /H //.
+    intros x y evidence. exact (elimT (H x y) (unbox evidence)).
 Qed.
 
 Lemma All2i_All_left {A B} {P : nat -> A -> B -> Type} {Q : A -> Type} {n l l'} :
@@ -1204,16 +1217,16 @@ Lemma OnOne2_split :
     OnOne2 P l l' ->
     ∑ x y u v,
       P x y ×
-      (l = u ++ x :: v /\
+      Box (l = u ++ x :: v /\
       l' = u ++ y :: v).
 Proof.
   intros A P l l' h.
   induction h.
   - exists hd, hd', [], tl.
     intuition eauto.
-  - destruct IHh as [x [y [u [v ?]]]].
+  - destruct IHh as [x [y [u [v [evidence [[-> ->]]]]]]].
     exists x, y, (hd :: u), v.
-    intuition eauto. all: subst. all: reflexivity.
+    intuition eauto. all: subst. all: apply box; split; reflexivity.
 Qed.
 
 Lemma OnOne2_impl {A} {P Q} {l l' : list A} :
@@ -1227,8 +1240,8 @@ Qed.
 Lemma OnOne2_nth_error {A} (l l' : list A) n t P :
   OnOne2 P l l' ->
   nth_error l n = Some t ->
-  ∑ t', (nth_error l' n = Some t') *
-  ((t = t') + (P t t')).
+  ∑ t', Box (nth_error l' n = Some t') *
+  (Box (t = t') + (P t t')).
 Proof.
   induction 1 in n |- *.
   destruct n; simpl.
@@ -1241,8 +1254,8 @@ Qed.
 Lemma OnOne2_nth_error_r {A} (l l' : list A) n t' P :
   OnOne2 P l l' ->
   nth_error l' n = Some t' ->
-  ∑ t, (nth_error l n = Some t) *
-  ((t = t') + (P t t')).
+  ∑ t, Box (nth_error l n = Some t) *
+  (Box (t = t') + (P t t')).
 Proof.
   induction 1 in n |- *.
   destruct n; simpl.
@@ -1433,16 +1446,16 @@ Lemma OnOne2i_split :
     OnOne2i P i l l' ->
     ∑ i x y u v,
       P i x y ×
-      (l = u ++ x :: v /\
+      Box (l = u ++ x :: v /\
       l' = u ++ y :: v).
 Proof.
   intros A P i l l' h.
   induction h.
   - exists i, hd, hd', [], tl.
     intuition eauto.
-  - destruct IHh as [i' [x [y [u [v ?]]]]].
+  - destruct IHh as [i' [x [y [u [v [evidence [[-> ->]]]]]]]].
     exists i', x, y, (hd :: u), v.
-    intuition eauto. all: subst. all: reflexivity.
+    intuition eauto. all: subst. all: apply box; split; reflexivity.
 Qed.
 
 Lemma OnOne2i_impl {A} {P Q} {i} {l l' : list A} :
@@ -1456,8 +1469,8 @@ Qed.
 Lemma OnOne2i_nth_error {A} (l l' : list A) i n t P :
   OnOne2i P i l l' ->
   nth_error l n = Some t ->
-  ∑ t', (nth_error l' n = Some t') *
-  ((t = t') + (P (i + n)%nat t t')).
+  ∑ t', Box (nth_error l' n = Some t') *
+  (Box (t = t') + (P (i + n)%nat t t')).
 Proof.
   induction 1 in n |- *.
   destruct n; simpl.
@@ -1471,8 +1484,8 @@ Qed.
 Lemma OnOne2i_nth_error_r {A} i (l l' : list A) n t' P :
   OnOne2i P i l l' ->
   nth_error l' n = Some t' ->
-  ∑ t, (nth_error l n = Some t) *
-  ((t = t') + (P (i + n)%nat t t')).
+  ∑ t, Box (nth_error l n = Some t) *
+  (Box (t = t') + (P (i + n)%nat t t')).
 Proof.
   induction 1 in n |- *.
   destruct n; simpl.
@@ -1486,8 +1499,7 @@ Qed.
 Inductive OnOne2All {A B : Type} (P : B -> A -> A -> Type) : list B -> list A -> list A -> Type :=
 | OnOne2All_hd b bs hd hd' tl : P b hd hd' -> #|bs| = #|tl| -> OnOne2All P (b :: bs) (hd :: tl) (hd' :: tl)
 | OnOne2All_tl b bs hd tl tl' : OnOne2All P bs tl tl' -> OnOne2All P (b :: bs) (hd :: tl) (hd :: tl').
-Scheme All for OnOne2All.
-Derive Signature NoConfusion for OnOne2All.
+Derive Signature for OnOne2All.
 
 Lemma OnOne2All_All_mix_left {A B} {P : B -> A -> A -> Type} {Q : A -> Type} {i l l'} :
   All Q l -> OnOne2All P i l l' -> OnOne2All (fun i x y => (P i x y * Q x)%type) i l l'.
@@ -1649,30 +1661,29 @@ Qed.
 Lemma OnOne2All_nth_error {A B} {i : list B} (l l' : list A) n t P :
   OnOne2All P i l l' ->
   nth_error l n = Some t ->
-  ∑ t', (nth_error l' n = Some t') *
-  ((t = t') + (∑ i', (nth_error i n = Some i') * P i' t t')).
+  ∑ t', Box (nth_error l' n = Some t') ×
+    (Box (t = t') + (∑ i', Box (nth_error i n = Some i') × P i' t t')).
 Proof.
-  induction 1 in n |- *.
-  destruct n; simpl.
-  - intros [= ->]. exists hd'. intuition auto. now right; exists b.
-  - intros hnth. exists t; intuition auto.
-  - destruct n; simpl; rw ?Nat.add_succ_r /=; auto.
-    intros [= ->]. exists t; intuition auto.
+  induction 1 in n |- *; destruct n; simpl.
+  - intros [= ->]. exists hd'. split; [exact (box eq_refl) |].
+    right. exists b. split; [exact (box eq_refl) | assumption].
+  - intro hnth. exists t. exact (box hnth, inl (box eq_refl)).
+  - intros [= ->]. exists t. exact (box eq_refl, inl (box eq_refl)).
+  - exact (IHX _).
 Qed.
 
 Lemma OnOne2All_nth_error_r {A B} (i : list B) (l l' : list A) n t' P :
   OnOne2All P i l l' ->
   nth_error l' n = Some t' ->
-  ∑ t, (nth_error l n = Some t) *
-  ((t = t') + (∑ i', (nth_error i n = Some i') * P i' t t')).
+  ∑ t, Box (nth_error l n = Some t) ×
+    (Box (t = t') + (∑ i', Box (nth_error i n = Some i') × P i' t t')).
 Proof.
-  induction 1 in n |- *.
-  destruct n; simpl.
-  - intros [= ->]. exists hd; intuition auto.
-    now right; exists b.
-  - exists t'. intuition auto.
-  - destruct n; simpl; auto.
-    intros [= ->]. exists t'; intuition auto.
+  induction 1 in n |- *; destruct n; simpl.
+  - intros [= ->]. exists hd. split; [exact (box eq_refl) |].
+    right. exists b. split; [exact (box eq_refl) | assumption].
+  - intro hnth. exists t'. exact (box hnth, inl (box eq_refl)).
+  - intros [= ->]. exists t'. exact (box eq_refl, inl (box eq_refl)).
+  - exact (IHX _).
 Qed.
 
 Lemma OnOne2All_impl_All_r {A B} (P : B -> A -> A -> Type) (Q : A -> Type) i l l' :
@@ -1686,7 +1697,7 @@ Qed.
 
 Lemma OnOne2All_nth_error_impl {A B} (P : A -> B -> B -> Type) il l l' :
   OnOne2All P il l l' ->
-  OnOne2All (fun i x y => (∑ ni, nth_error il ni = Some i) × P i x y) il l l'.
+  OnOne2All (fun i x y => { ni | nth_error il ni = Some i } × P i x y) il l l'.
 Proof.
   induction 1.
   - econstructor => //.
@@ -1697,20 +1708,23 @@ Proof.
     split; auto. exists (S ni). apply hni.
 Qed.
 
-Lemma All2_Forall2 {A B} {P : A -> B -> Prop} {l l'} :
-  All2 P l l' -> Forall2 P l l'.
+Lemma All2_Forall2 {A B} {P : A -> B -> Type} {Q : A -> B -> Prop} {l l'} :
+  All2 P l l' -> (forall x y, P x y -> Q x y) -> Forall2 Q l l'.
 Proof.
   induction 1; eauto.
 Qed.
 
-(* Bad! Uses template polymorphism. *)
-Lemma Forall2_All2 {A B} {P : A -> B -> Prop} l l' : Forall2 P l l' -> All2 P l l'.
+Lemma Forall2_All2 {A B} {P : A -> B -> Prop} {Q : A -> B -> Type} l l' :
+  Forall2 P l l' -> (forall x y, P x y -> Q x y) -> All2 Q l l'.
 Proof.
-  intros f; induction l in l', f |- *; destruct l'; try constructor; auto.
-  exfalso. inv f.
-  exfalso. inv f.
-  inv f; auto.
-  apply IHl. inv f; auto.
+  intros all convert.
+  induction l as [|x xs ih] in l', all |- *; destruct l' as [|y ys].
+  - constructor.
+  - exfalso. inv all.
+  - exfalso. inv all.
+  - constructor.
+    + apply convert. inv all; assumption.
+    + apply ih. inv all; assumption.
 Qed.
 
 Lemma All2_map_left_equiv {A B C} {P : A -> C -> Type} {l l'} {f : B -> A} :
@@ -1780,10 +1794,12 @@ Proof.
   apply equiv_reflectT; intro X.
   - apply All2_All_mix_left with (1 := X'), All2_All_mix_right with (1 := XP) in X.
     eapply All2_forallb2, All2_impl with (1 := X).
-    move => x y [] [] H /H //.
+    intros x y [[reflects evidence] premise].
+    exact (box (introT (reflects y premise) evidence)).
   - apply forallb2_All2, All2_All_mix_left with (1 := X'), All2_All_mix_right with (1 := XP) in X.
     eapply All2_impl with (1 := X).
-    move => x y [] [] H /H //.
+    intros x y [[reflects [accepted]] premise].
+    exact (elimT (reflects y premise) accepted).
 Qed.
 
 Lemma All2_reflect_reflect_All2 {A B} (P : A -> B -> Type) (p : A -> B -> bool) l l' :
@@ -1794,25 +1810,29 @@ Proof.
   apply equiv_reflectT; intro X.
   - apply All2_All2_mix with (1 := X') in X.
     eapply All2_forallb2, All2_impl with (1 := X).
-    move => x y [] H /H //.
+    intros x y [reflects evidence]. exact (box (introT reflects evidence)).
   - apply forallb2_All2, All2_All2_mix with (1 := X') in X.
     eapply All2_impl with (1 := X).
-    move => x y [] H /H //.
+    intros x y [reflects evidence]. exact (elimT reflects (unbox evidence)).
 Qed.
 
 Lemma All3_Forall3 {A B C} {P : A -> B -> C -> Prop} {l l' l''} :
-  All3 P l l' l'' -> Forall3 P l l' l''.
+  All3 (fun x y z => Box (P x y z)) l l' l'' -> Forall3 P l l' l''.
 Proof.
-  induction 1; auto.
+  induction 1 as [|x y z xs ys zs [head] tail ih].
+  - constructor.
+  - now constructor.
 Qed.
 
-(* Bad! Uses template polymorphism. *)
-Lemma Forall3_All3 {A B C} {P : A -> B -> C -> Prop} l l' l'' : Forall3 P l l' l'' -> All3 P l l' l''.
+Lemma Forall3_All3 {A B C} {P : A -> B -> C -> Prop} l l' l'' :
+  Forall3 P l l' l'' -> All3 (fun x y z => Box (P x y z)) l l' l''.
 Proof.
-  intros f; induction l in l', l'', f |- *; destruct l', l''; try constructor; auto.
-  1-6: exfalso; inv f.
-  inv f; auto.
-  apply IHl. inv f; auto.
+  intros related. induction l in l', l'', related |- *; destruct l', l'';
+    try solve [exfalso; inversion related].
+  - constructor.
+  - constructor.
+    + apply box. now inversion related.
+    + apply IHl. now inversion related.
 Qed.
 
 Ltac toAll :=
@@ -1821,13 +1841,13 @@ Ltac toAll :=
 
   | |- is_true (forallb _ _) => apply All_forallb
 
-  | H : Forall _ ?x |- _ => apply Forall_All in H
+  | H : Forall _ _ |- _ => apply (Forall_All _ (fun _ h => h)) in H
 
-  | |- Forall _ _ => apply All_Forall
+  | |- Forall _ _ => apply (All_Forall _ (fun _ h => h))
 
-  | H : Forall2 _ _ _ |- _ => apply Forall2_All2 in H
+  | H : Forall2 ?P _ _ |- _ => apply (Forall2_All2 (Q := P)) in H; [|exact (fun _ _ h => h)]
 
-  | |- Forall2 _ _ _ => apply All2_Forall2
+  | |- Forall2 ?Q _ _ => apply (All2_Forall2 (P := Q)); [|exact (fun _ _ h => h)]
 
   | H : Forall3 _ _ _ |- _ => apply Forall3_All3 in H
 
@@ -1885,26 +1905,28 @@ Ltac toAll :=
   | |- All2 _ (map _ _) _ => apply All2_map_left
   end.
 
-Lemma All_map_eq {A B} {l} {f g : A -> B} :
-  All (fun x => f x = g x) l ->
+Lemma All_map_eq {A B} {P : A -> Type} {l} {f g : A -> B} :
+  All P l ->
+  (forall x, P x -> f x = g x) ->
   map f l = map g l.
 Proof.
-  induction 1; simpl; trivial.
-  now rw IHX p.
+  induction 1 as [|x xs px tail ih]; cbn; intros equal; [reflexivity|].
+  now rw (equal x px) (ih equal).
 Qed.
 
-Lemma All_map_id {A} {l} {f : A -> A} :
-  All (fun x => f x = x) l ->
+Lemma All_map_id {A} {P : A -> Type} {l} {f : A -> A} :
+  All P l ->
+  (forall x, P x -> f x = x) ->
   map f l = l.
 Proof.
-  induction 1; simpl; trivial.
-  now rw IHX p.
+  induction 1 as [|x xs px tail ih]; cbn; intros equal; [reflexivity|].
+  now rw (equal x px) (ih equal).
 Qed.
 
 Ltac All_map :=
   match goal with
-    |- map _ _ = map _ _ => apply All_map_eq
-  | |- map _ _ = _ => apply All_map_id
+  | |- map _ _ = map _ _ => eapply All_map_eq; [|exact (fun _ proof => proof)]
+  | |- map _ _ = _ => eapply All_map_id; [|exact (fun _ proof => proof)]
   end.
 
 Lemma forall_forallb_map_spec {A B : Type} {P : A -> Prop} {p : A -> bool}
@@ -2077,10 +2099,7 @@ Lemma All_map_id' {A} {P : A -> Type} {l} {f} :
   All P l ->
   (forall x, P x -> f x = x) ->
   map f l = l.
-Proof.
-  induction 1; simpl; f_equal; intuition auto.
-  f_equal; auto.
-Qed.
+Proof. exact All_map_id. Qed.
 
 Lemma Alli_mapi_spec {A B} {P : nat -> A -> Type} {l} {f g : nat -> A -> B} {n} :
   Alli P n l -> (forall n x, P n x -> f n x = g n x) ->
@@ -2192,11 +2211,12 @@ Proof.
   rw !andb_and. intros [Hp Hl]. erewrite IHl; eauto.
 Qed.
 
-Lemma map_option_Some X (L : list (option X)) t : map_option_out L = Some t -> All2 (fun x y => x = Some y) L t.
+Lemma map_option_Some X (L : list (option X)) t :
+  map_option_out L = Some t -> All2 (fun x y => Box (x = Some y)) L t.
 Proof.
   intros. induction L in t, H |- *; cbn in *.
   - inv H. econstructor.
-  - destruct a. destruct (map_option_out L). all:inv H. eauto.
+  - destruct a. destruct (map_option_out L). all:inv H. eauto using box.
 Qed.
 
 Lemma Alli_map_option_out_mapi_Some_spec {A B} (f g : nat -> A -> option B) l t P :
@@ -2229,13 +2249,23 @@ Proof.
   intro H. revert n. induction H; constructor; eauto.
 Qed.
 
+(** A Type-valued pair with a propositional first field. *)
+Set Primitive Projections.
+Polymorphic Record ProofProduct (P : Prop) (A : Type) : Type := {
+  product_proof : P;
+  product_value : A
+}.
+Unset Primitive Projections.
+
 Lemma All2_All_left_pack {A B} {P : A -> B -> Type} {l l'} :
-  All2 P l l' -> Alli (fun i x => ∑ y, (nth_error l i = Some x /\ nth_error l' i = Some y) * P x y) 0 l.
+  All2 P l l' ->
+  Alli (fun i x => ∑ y,
+    ProofProduct (nth_error l i = Some x /\ nth_error l' i = Some y) (P x y)) 0 l.
 Proof.
-  intros HF. induction HF; constructor; intuition eauto.
-  exists y; intuition eauto. clear -IHHF.
-  revert IHHF. generalize l at 1 3. intros. apply Alli_shift.
-  now simpl.
+  intro HF. induction HF; constructor.
+  - exists y. constructor; auto.
+  - clear -IHHF. revert IHHF. generalize l at 1 3. intros.
+    apply Alli_shift. now simpl.
 Qed.
 
 Lemma map_option_out_All {A} P (l : list (option A)) l' :
@@ -2326,12 +2356,10 @@ Lemma All2_app_inv_l : forall (A B : Type) (R : A -> B -> Type),
     forall l1 l2 r,
       All2 R (l1 ++ l2) r ->
       ∑ r1 r2,
-        (r = r1 ++ r2)%list ×
-        All2 R l1 r1 ×
-        All2 R l2 r2.
+        ProofProduct (r = r1 ++ r2)%list (All2 R l1 r1 × All2 R l2 r2).
 Proof.
   intros. revert l2 r X. induction l1; intros; cbn in *.
-  - exists [], r. eauto.
+  - exists [], r. split; [reflexivity | split; auto].
   - depelim X.
     apply IHl1 in X as (?&?&?&?&?).
     subst.
@@ -2343,13 +2371,11 @@ Lemma All2_app_inv_r :
   forall A B R l r1 r2,
     @All2 A B R l (r1 ++ r2) ->
     ∑ l1 l2,
-      (l = l1 ++ l2)%list ×
-      All2 R l1 r1 ×
-      All2 R l2 r2.
+      ProofProduct (l = l1 ++ l2)%list (All2 R l1 r1 × All2 R l2 r2).
 Proof.
   intros A B R l r1 r2 h.
   induction r1 in l, r1, r2, h |- *.
-  - exists [], l; eauto.
+  - exists [], l. split; [reflexivity | split; auto].
   - depelim h.
     apply IHr1 in h as (?&?&?&?&?).
     subst.
@@ -2424,11 +2450,12 @@ Proof.
 Qed.
 
 Lemma All_All_All2 {A} (P Q : A -> Prop) l l' :
-  All P l -> All Q l' -> #|l| = #|l'| -> All2 (fun x y => P x /\ Q y) l l'.
+  All (fun x => Box (P x)) l -> All (fun y => Box (Q y)) l' ->
+  #|l| = #|l'| -> All2 (fun x y => Box (P x /\ Q y)) l l'.
 Proof.
   induction l in l' |- *; destruct l'; simpl; auto => //.
   intros ha hb. specialize (IHl l'); depelim ha; depelim hb.
-  constructor; auto.
+  constructor; auto. apply box. split; now apply unbox.
 Qed.
 
 Lemma All2_impl_In {A B} {P Q : A -> B -> Type} {l l'} :
@@ -2925,22 +2952,22 @@ Qed.
 Lemma All2_nth_error_Some {A B} {P : A -> B -> Type} {l l'} n t :
   All2 P l l' ->
   nth_error l n = Some t ->
-  { t' : B & (nth_error l' n = Some t') * P t t'}%type.
+  { t' : B & ProofProduct (nth_error l' n = Some t') (P t t')}%type.
 Proof.
   intros Hall. revert n.
   induction Hall; destruct n; simpl; try congruence.
-  intros [= ->]. exists y. intuition auto.
+  intros [= ->]. exists y. split; [reflexivity | assumption].
   eauto.
 Qed.
 
 Lemma All2_nth_error_Some_r {A B} {P : A -> B -> Type} {l l'} n t' :
   All2 P l l' ->
   nth_error l' n = Some t' ->
-  ∑ t, nth_error l n = Some t × P t t'.
+  ∑ t, ProofProduct (nth_error l n = Some t) (P t t').
 Proof.
   intros Hall. revert n.
   induction Hall; destruct n; simpl; try congruence.
-  intros [= ->]. exists x. intuition auto.
+  intros [= ->]. exists x. split; [reflexivity | assumption].
   eauto.
 Qed.
 
@@ -3002,10 +3029,10 @@ Qed.
 Lemma All2_nth_error_Some_right {A} {P : A -> A -> Type} {l l'} n t :
   All2 P l l' ->
   nth_error l' n = Some t ->
-  { t' : A & (nth_error l n = Some t') * P t' t}%type.
+  { t' : A & Box (nth_error l n = Some t') × P t' t}%type.
 Proof.
   intros Hall. revert n.
-  induction Hall; destruct n; simpl; try congruence. intros [= ->]. exists x. intuition auto.
+  induction Hall; destruct n; simpl; try congruence. intros [= ->]. exists x. split; [exact (box eq_refl) | assumption].
   eauto.
 Qed.
 
@@ -3071,11 +3098,12 @@ Qed.
 
 Lemma All2_eq :
   forall A (l l' : list A),
-    All2 eq l l' ->
+    All2 (fun x y => Box (x = y)) l l' ->
     l = l'.
 Proof.
   intros A l l' h.
-  induction h ; eauto. subst. reflexivity.
+  induction h as [|x y xs ys [equal] tail ih]; [reflexivity|].
+  now subst.
 Qed.
 
 
@@ -3250,19 +3278,33 @@ Section All2i_len.
 End All2i_len.
 
 Lemma All_sq {A} {P : A -> Type} {l}
-  : All (fun x => ∥ P x ∥) l -> ∥ All P l ∥.
+  : All (fun x => Box (∥ P x ∥)) l -> ∥ All P l ∥.
 Proof.
   induction 1.
   - repeat constructor.
-  - sq; now constructor.
+  - match goal with h : Box _ |- _ => destruct h as [h] end.
+    sq; now constructor.
 Qed.
 
 Lemma All2_sq {A B} {R : A -> B -> Type} {l1 l2}
-  : All2 (fun x y => ∥ R x y ∥) l1 l2 -> ∥ All2 R l1 l2 ∥.
+  : All2 (fun x y => Box (∥ R x y ∥)) l1 l2 -> ∥ All2 R l1 l2 ∥.
 Proof.
   induction 1.
   - repeat constructor.
-  - sq; now constructor.
+  - match goal with h : Box _ |- _ => destruct h as [h] end.
+    sq; now constructor.
+Qed.
+
+Lemma All2_squash_impl_In {A B} {P Q : A -> B -> Type} {l l'} :
+  All2 P l l' ->
+  (forall x y, In x l -> In y l' -> P x y -> ∥ Q x y ∥) ->
+  ∥ All2 Q l l' ∥.
+Proof.
+  intros related. induction related as [|x y l l' head tail ih]; intros step.
+  - apply sq. constructor.
+  - destruct (step x y (or_introl eq_refl) (or_introl eq_refl) head) as [head'].
+    destruct (ih (fun x y hx hy => step x y (or_intror hx) (or_intror hy))) as [tail'].
+    apply sq. now constructor.
 Qed.
 
 Lemma All_All2_refl {A : Type} {R} {l : list A} :
@@ -3437,38 +3479,38 @@ Proof. induction 1; simpl; constructor; try congruence; try assumption. Qed.
 Lemma All2i_nth_impl_gen {A B} (R : nat -> A -> B -> Type) n l l' :
   All2i R n l l' ->
   All2i (fun i x y =>
-    (if i <? n then False
-    else nth_error l (i - n) = Some x) × R i x y) n l l'.
+    ProofProduct (if i <? n then False else nth_error l (i - n) = Some x)
+                 (R i x y)) n l l'.
 Proof.
   intros a. depind a.
   - constructor.
   - constructor.
-    * simpl. destruct (Nat.ltb n n) eqn:ltb.
-      + eapply Nat.ltb_lt in ltb. lia.
-      + rw Nat.sub_diag. auto.
-    * simpl. eapply (All2i_impl IHa).
-      intros. destruct (Nat.ltb i (S n)) eqn:ltb; simpl in *; destruct X =>  //.
+    + split; [|assumption]. simpl. destruct (Nat.ltb n n) eqn:ltb.
+      * apply Nat.ltb_lt in ltb. lia.
+      * now rw Nat.sub_diag.
+    + simpl. eapply (All2i_impl IHa).
+      intros i u v [selected related]. split; [|exact related].
+      destruct (Nat.ltb i (S n)) eqn:ltb; simpl in *; [contradiction|].
       apply Nat.ltb_nlt in ltb.
-      destruct (Nat.ltb i n) eqn:ltb'; simpl in *.
-      + eapply Nat.ltb_lt in ltb'. lia.
-      + eapply Nat.ltb_nlt in ltb'.
-        assert (i - n = S (i - S n)) as -> by lia. simpl. now rw e.
+      destruct (Nat.ltb i n) eqn:ltb'.
+      * apply Nat.ltb_lt in ltb'. lia.
+      * assert (i - n = S (i - S n)) as -> by lia. exact selected.
 Qed.
 
 Lemma All2i_nth_hyp {A B} (R : nat -> A -> B -> Type) l l' :
   All2i R 0 l l' ->
-  All2i (fun i x y => nth_error l i = Some x × R i x y) 0 l l'.
+  All2i (fun i x y => ProofProduct (nth_error l i = Some x) (R i x y)) 0 l l'.
 Proof.
   intros a.
   eapply All2i_nth_impl_gen in a. simpl in a.
-  eapply (All2i_impl a). intros.
-  now rw Nat.sub_0_r in X.
+  eapply (All2i_impl a). intros i u v [selected related].
+  rw Nat.sub_0_r in selected. now split.
 Qed.
 
 Lemma All2i_nth_error_l {A B} (P : nat -> A -> B -> Type) l l' n x k :
   All2i P k l l' ->
   nth_error l n = Some x ->
-  ∑ c, nth_error l' n = Some c × P (k + n)%nat x c.
+  ∑ c, ProofProduct (nth_error l' n = Some c) (P (k + n)%nat x c).
 Proof.
   induction 1 in n |- *.
   * rw nth_error_nil => //.
@@ -3482,7 +3524,7 @@ Qed.
 Lemma All2i_nth_error_r {A B} (P : nat ->A -> B -> Type) l l' n x k :
   All2i P k l l' ->
   nth_error l' n = Some x ->
-  ∑ c, nth_error l n = Some c × P (k + n)%nat c x.
+  ∑ c, ProofProduct (nth_error l n = Some c) (P (k + n)%nat c x).
 Proof.
   induction 1 in n |- *.
   * rw nth_error_nil => //.
@@ -3496,7 +3538,7 @@ Qed.
 Lemma All2i_app_inv_l {X Y} (R : nat -> X -> Y -> Type) n xs xs' l :
   All2i R n (xs ++ xs') l ->
   ∑ ys ys',
-  l = ys ++ ys' × All2i R n xs ys × All2i R (n + #|xs|) xs' ys'.
+  ProofProduct (l = ys ++ ys') (All2i R n xs ys × All2i R (n + #|xs|) xs' ys').
 Proof.
   intros a.
   induction xs in n, xs, xs', l, a |- *.
@@ -3516,7 +3558,7 @@ Qed.
 Lemma All2i_app_inv_r {X Y} (R : nat -> X -> Y -> Type) n l ys ys' :
   All2i R n l (ys ++ ys') ->
   ∑ xs xs',
-  l = xs ++ xs' × All2i R n xs ys × All2i R (n + #|xs|) xs' ys'.
+  ProofProduct (l = xs ++ xs') (All2i R n xs ys × All2i R (n + #|xs|) xs' ys').
 Proof.
   intros a.
   induction ys in n, l, ys', a |- *.
@@ -3853,15 +3895,15 @@ Section All2_fold.
   Qed.
 
   Lemma All2_fold_forallb2 (Pb : A -> A -> bool) Γ Δ :
-    All2_fold (fun _ _ => Pb) Γ Δ ->
+    All2_fold (fun _ _ x y => Box (Pb x y)) Γ Δ ->
     forallb2 Pb Γ Δ.
   Proof using Type.
-    induction 1; simpl; auto; now rw p IHX.
+    induction 1; simpl; auto. now rw (unbox p) IHX.
   Qed.
 
   Lemma All2_fold_nth {n Γ Γ' d} :
     All2_fold P Γ Γ' -> nth_error Γ n = Some d ->
-    { d' & ((nth_error Γ' n = Some d') *
+    { d' & ProofProduct (nth_error Γ' n = Some d') (
             let Γs := skipn (S n) Γ in
             let Γs' := skipn (S n) Γ' in
             All2_fold P Γs Γs' *
@@ -3878,7 +3920,7 @@ Section All2_fold.
 
   Lemma All2_fold_nth_r {n Γ Γ' d'} :
     All2_fold P Γ Γ' -> nth_error Γ' n = Some d' ->
-    { d & ((nth_error Γ n = Some d) *
+    { d & ProofProduct (nth_error Γ n = Some d) (
           let Γs := skipn (S n) Γ in
           let Γs' := skipn (S n) Γ' in
           All2_fold P Γs Γs' *
@@ -3990,12 +4032,12 @@ Section map_All.
   Context {A B C} {Q : C -> Type} {P : C -> A  -> Prop}
     (fn : forall (x : A) , (forall (y:C),  Q y -> P y x) -> B).
 
-  Equations? map_All (l : list A) (Hl : forall y, Q y -> ∥ All (P y) l ∥) : list B :=
+  Equations? map_All (l : list A) (Hl : forall y, Q y -> Forall (P y) l) : list B :=
   | [], _ := []
   | x :: xs, h := fn x _ :: map_All xs _.
   Proof. all:clear fn map_All.
-    - specialize (h y X). sq. now depelim h.
-    - specialize (h y X). sq. now depelim h.
+    - exact (Forall_inv (h y X)).
+    - exact (Forall_inv_tail (h y X)).
   Qed.
 End map_All.
 
@@ -4017,20 +4059,21 @@ End make_All_All.
 
 Lemma All_map_All {A B C} {Q : C -> Type} {P : C -> A -> Prop}
   {Q' : B -> Type} {R : C -> A -> Prop}
-  f args (ha: forall y : C, Q y -> ∥ All (R y) args ∥) :
-  (forall y : C, Q y -> All (P y) args) ->
+  f args (ha: forall y : C, Q y -> Forall (R y) args) :
+  (forall y : C, Q y -> Forall (P y) args) ->
   (forall x y rx, P y x -> Q' (f x rx)) ->
   forall y, Q y -> All Q' (map_All f args ha).
 Proof.
   funelim (map_All f args ha).
   - constructor.
-  - intros ha hf y hy. pose proof (ha y hy). depelim X0. econstructor; eauto.
-    eapply X; eauto. intros. eapply ha in X1. now depelim X1.
+  - intros ha hf y hy. constructor.
+    + eapply hf. exact (Forall_inv (ha y hy)).
+    + eapply X; eauto. intros z hz. exact (Forall_inv_tail (ha z hz)).
 Qed.
 
 Lemma map_All_length {A B C : Type} {Q : C -> Type} {P : C -> A -> Prop}
   (fn : forall x : A, (forall y : C, Q y -> P y x) -> B)
-  (l : list A) (Hl : forall y : C, Q y -> ∥ All (P y) l ∥) :
+  (l : list A) (Hl : forall y : C, Q y -> Forall (P y) l) :
   #|map_All fn l Hl| = #|l|.
 Proof.
   funelim (map_All fn l Hl); cbn; congruence.
@@ -4039,10 +4082,10 @@ Qed.
 
 Lemma nth_error_map_All {A B C} {Q : C -> Type} {P : C -> A  -> Prop}
   (fn : forall (x : A) , (forall (y:C),  Q y -> P y x) -> B) :
-  forall l : list A, forall H : (forall y : C, Q y -> ∥ All (P y) l ∥),
+  forall l : list A, forall H : (forall y : C, Q y -> Forall (P y) l),
   forall n x,
     nth_error l n = Some x ->
-    exists D, nth_error (map_All fn l H) n = Some (fn x D).
+    sigP (fun D => nth_error (map_All fn l H) n = Some (fn x D)).
 Proof.
   intros.
   funelim (map_All fn l H).

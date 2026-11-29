@@ -1386,8 +1386,8 @@ Lemma direct_finished_constructor_transport {cf : checker_flags} {gc : GuardChec
   on_constructor (lift_typing typing) Σ kn (direct_source_finished_block md bodies) i body indices cd ss.
 Proof.
   pose proof (env := direct_finished_block_environment Σ kn md bodies same).
-  assert (arities : All2 (fun a b => ind_realargs a = ind_realargs b) md.(ind_bodies) bodies).
-  { eapply All2_impl; [exact same|]. intros a b equal. now apply direct_same_signature_realargs. }
+  assert (arities : All2 (fun a b => Box (ind_realargs a = ind_realargs b)) md.(ind_bodies) bodies).
+  { eapply All2_impl; [exact same|]. intros a b equal. apply box. now apply direct_same_signature_realargs. }
   destruct formed as [count shape typed args indicesTyped positive lets].
   constructor; cbn.
   - exact count.

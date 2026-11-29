@@ -531,7 +531,7 @@ Proof.
     destruct (PCUICAnnotatedTypingBoundary.annotated_typing_boundary tyb) as [Su' hTuΔ].
     pose proof (normal_ctx_bridge_typing wfΣ hbr hTuΔ) as hTu'.
     destruct (entry_movable_inv _ _ hd)
-      as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[hfo hns]].
+      as [[[[l e]|[j [lA [e hj]]]]|[n0 [a0 [b0 [j [l [lA [e hj]]]]]]]]|[[hfo hns]]].
     + (* a sort *)
       pose proof (shape_sort wfΣ hNorm hInj hTu l e) as ec.
       unfold entry_chain in ech. rw ec in ech.

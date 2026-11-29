@@ -11,36 +11,38 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICLi
   PCUICUnivSubst PCUICClosed PCUICAnnotationSkeleton PCUICInductiveRenaming
   PCUICEraseAnnotations PCUICCumulativitySpec.
 
-Lemma nested_map_names_context_closed f (Γ : context)
- (ready : onctx (fun t => forall k, closedn k (nested_map_names f t) = closedn k t) Γ) k :
- test_context_k closedn k (map (map_decl (nested_map_names f)) Γ) = test_context_k closedn k Γ.
-Proof.
- induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
- destruct ready as [ht hb]; cbn in ht, hb;
- unfold map_decl, test_decl; cbn; rewrite length_map;
- unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity].
-Qed.
-
 Lemma nested_map_names_closed f t k : closedn k (nested_map_names f t) = closedn k t.
 Proof.
+ assert (nested_map_names_context_closed : forall (Γ : context), onctx (fun t => forall k, closedn k (nested_map_names f t) = closedn k t) Γ -> forall k,
+   test_context_k closedn k (map (map_decl (nested_map_names f)) Γ) = test_context_k closedn k Γ).
+ { intros ctx ready n.
+   induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
+   destruct ready as [ht hb]; cbn in ht, hb;
+   unfold map_decl, test_decl; cbn; rewrite length_map;
+   unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity]. }
  induction t in k |- * using term_forall_list_ind; cbn in *;
  autorewrite with map; unfold test_def, map_def, test_predicate_k, test_branch_k, test_decl, map_decl in *;
  cbn in *; autorewrite with map; solve_all; try easy;
  repeat progress (first [apply nested_map_names_context_closed; assumption | f_equal; solve_all]).
 Qed.
 
-Lemma nested_map_names_context_closedu f (Γ : context)
- (ready : onctx (fun t => forall k, closedu k (nested_map_names f t) = closedu k t) Γ) k :
- test_context (closedu k) (map (map_decl (nested_map_names f)) Γ) = test_context (closedu k) Γ.
+Lemma nested_map_names_context_closed f (Γ : context) k :
+ test_context_k closedn k (map (map_decl (nested_map_names f)) Γ) = test_context_k closedn k Γ.
 Proof.
- induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
- destruct ready as [ht hb]; cbn in ht, hb;
- unfold map_decl, test_decl; cbn;
- unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity].
+ induction Γ as [|[na [b|] A s] Γ ih] in k |- *; cbn; [reflexivity| |];
+ unfold map_decl, test_decl; cbn; rewrite length_map;
+ unfold map_decl in ih; rewrite ih, !nested_map_names_closed; reflexivity.
 Qed.
 
 Lemma nested_map_names_closedu f t k : closedu k (nested_map_names f t) = closedu k t.
 Proof.
+ assert (nested_map_names_context_closedu : forall (Γ : context), onctx (fun t => forall k, closedu k (nested_map_names f t) = closedu k t) Γ -> forall k,
+   test_context (closedu k) (map (map_decl (nested_map_names f)) Γ) = test_context (closedu k) Γ).
+ { intros ctx ready n.
+   induction ready as [|[na [b|] A s] Γ ready rest ih]; cbn in *; [reflexivity| |];
+   destruct ready as [ht hb]; cbn in ht, hb;
+   unfold map_decl, test_decl; cbn;
+   unfold map_decl in ih; rewrite ih, hb; [now rewrite ht|reflexivity]. }
  induction t in k |- * using term_forall_list_ind; cbn in *;
  autorewrite with map; unfold test_def, map_def, test_predicate_ku, test_branch, test_decl, map_decl in *;
  cbn in *; autorewrite with map; solve_all; try easy.
@@ -52,29 +54,26 @@ Proof.
 Qed.
 
 (** Renaming the inductives commutes with the erasure of annotations. *)
-Lemma nested_map_names_erase_ctx f (Γ : context) :
- onctx (fun t => ea (nested_map_names f t) = nested_map_names f (ea t)) Γ ->
- erase_context_with ea (map (map_decl (nested_map_names f)) Γ)
- = map (map_decl (nested_map_names f)) (erase_context_with ea Γ).
-Proof.
- induction 1 as [|[na [b|] A s] Γ [hb hA] _ ih]; cbn in *; [reflexivity| |];
- unfold erase_context_with, map_context_su in ih; rewrite ih;
- unfold map_decl_su, map_decl; cbn; rewrite hA; [rewrite hb|]; reflexivity.
-Qed.
-
 Lemma nested_map_names_erase f t :
  ea (nested_map_names f t) = nested_map_names f (ea t).
 Proof.
+ assert (nested_map_names_erase_ctx : forall (Γ : context), onctx (fun t => ea (nested_map_names f t) = nested_map_names f (ea t)) Γ ->
+ erase_context_with ea (map (map_decl (nested_map_names f)) Γ)
+ = map (map_decl (nested_map_names f)) (erase_context_with ea Γ)).
+ { intros ctx.
+   induction 1 as [|[na [b|] A s] Γ [hb hA] _ ih]; cbn in *; [reflexivity| |];
+   unfold erase_context_with, map_context_su in ih; rewrite ih;
+   unfold map_decl_su, map_decl; cbn; rewrite hA; [rewrite hb|]; reflexivity. }
  induction t using term_forall_list_ind; cbn in *;
  try solve [ match goal with |- tCase _ _ _ _ = _ => idtac end;
    destruct X as [hp [hi [hc hr]]]; cbn in *;
-   pose proof (nested_map_names_erase_ctx f _ hc) as ec;
+   pose proof (nested_map_names_erase_ctx _ hc) as ec;
    unfold erase_context_with, map_context_su in ec |- *;
    rewrite ec, hr, IHt, !map_map_compose;
    f_equal; [f_equal; solve_all|];
-   apply All_map_eq; eapply All_impl; [exact X0|];
+   All_map; eapply All_impl; [exact X0|];
    intros [bc bb] [hbc hbb]; cbn in *;
-   pose proof (nested_map_names_erase_ctx f bc hbc) as eb;
+   pose proof (nested_map_names_erase_ctx bc hbc) as eb;
    unfold erase_context_with, map_context_su in eb |- *; rewrite eb, hbb; reflexivity ];
  autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch in *;
  cbn in *; autorewrite with map; cbn; solve_all; try easy;

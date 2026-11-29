@@ -169,7 +169,7 @@ Module Level.
     now generalize (eqb_spec l l').
   Qed.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
   Definition eq_dec : forall (l1 l2 : t), {l1 = l2}+{l1 <> l2} := Classes.eq_dec.
 
@@ -326,7 +326,7 @@ Module LevelExpr.
 
   Definition eq_dec : forall (l1 l2 : t), {l1 = l2} + {l1 <> l2} := Classes.eq_dec.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 
   Lemma val_make v l
     : val v (LevelExpr.make l) = val v l.
@@ -855,10 +855,12 @@ Module UnivConstraint.
 
   Lemma eq_dec x y : {eq x y} + {~ eq x y}.
   Proof.
-    unfold eq. decide equality; apply eq_dec.
+    unfold eq, t. decide equality.
+    - apply Universe.eq_dec_univ0.
+    - decide equality; first [apply ConstraintType.t__eqdec | apply Universe.eq_dec_univ0].
   Defined.
 
-  Definition eq_leibniz (x y : t) : eq x y -> x = y := id.
+  Definition eq_leibniz (x y : t) : eq x y -> x = y := fun e => e.
 End UnivConstraint.
 
 Module UnivConstraintSet := MSetAVL.Make UnivConstraint.
@@ -1103,7 +1105,10 @@ Module Variance.
   | Irrelevant : t
   | Covariant : t
   | Invariant : t.
-  Derive NoConfusion EqDec for t.
+  Derive NoConfusion for t.
+  Definition t_eqdec (x y : t) : {x = y} + {x <> y}.
+  Proof. decide equality. Defined.
+  #[global] Instance t_EqDec : Classes.EqDec t := t_eqdec.
 
   (* val check_subtype : t -> t -> bool *)
   (* val sup : t -> t -> t *)
@@ -1567,7 +1572,10 @@ Module Sort.
   | fSProp
   | fProp
   | fType.
-  Derive NoConfusion EqDec for family.
+  Derive NoConfusion for family.
+  Definition family_eqdec (x y : family) : {x = y} + {x <> y}.
+  Proof. decide equality. Defined.
+  #[global] Instance family_EqDec : Classes.EqDec family := family_eqdec.
 
   Definition eqb {univ} `{ReflectEq univ} (u1 u2 : t_ univ) : bool :=
     match u1, u2 with
@@ -1709,7 +1717,7 @@ Module Sort.
     to_family (super s) = fType.
   Proof. apply sType_super_. Qed.
 
-  Inductive lt_ {univ univ_lt} : t_ univ -> t_ univ -> Prop :=
+  Inductive lt_ {univ} {univ_lt : univ -> univ -> Prop} : t_ univ -> t_ univ -> Prop :=
   | ltSPropProp : lt_ sSProp sProp
   | ltSPropType s : lt_ sSProp (sType s)
   | ltPropType s : lt_ sProp (sType s)
@@ -1809,7 +1817,7 @@ Qed.
 
 Lemma is_prop_and_is_sprop_val_false s :
   Sort.is_sprop s = false -> Sort.is_prop s = false ->
-  forall v, ∑ n, Sort.to_csort v s = sType n.
+  forall v, { n | Sort.to_csort v s = sType n }.
 Proof.
   intros Hp HP v.
   destruct s => //. simpl. eexists; eauto.
@@ -1843,7 +1851,7 @@ Qed.
 
 Lemma is_not_prop_and_is_not_sprop {univ} (s : Sort.t_ univ) :
   Sort.is_sprop s = false -> Sort.is_prop s = false ->
-  ∑ s', s = sType s'.
+  { s' | s = sType s' }.
 Proof.
   intros Hp HP.
   destruct s => //. now eexists.
@@ -2016,7 +2024,7 @@ Section SortCompare.
   Proof using Type. destruct s, s' => //=. f_equal; lia. Qed.
 
   Lemma csort_sup_not_uproplevel s s' :
-    ~ Sort.is_propositional s -> ∑ n, Sort.csup s s' = sType n.
+    ~ Sort.is_propositional s -> { n | Sort.csup s s' = sType n }.
   Proof using Type.
     destruct s => //=.
     destruct s'; now eexists.
@@ -2158,7 +2166,10 @@ Inductive allowed_eliminations : Set :=
   | IntoSProp
   | IntoProp
   | IntoAny.
-Derive NoConfusion EqDec for allowed_eliminations.
+Derive NoConfusion for allowed_eliminations.
+Definition allowed_eliminations_eqdec (x y : allowed_eliminations) : {x = y} + {x <> y}.
+Proof. decide equality. Defined.
+#[global] Instance allowed_eliminations_EqDec : Classes.EqDec allowed_eliminations := allowed_eliminations_eqdec.
 
 
 Definition is_allowed_elimination (allowed : allowed_eliminations) : sort -> bool :=
@@ -2283,7 +2294,7 @@ Qed.
     with codomain sort [s'] lives at [s']. *)
 Lemma sort_of_product_up ϕ sA sB s' :
   leq_sort ϕ (Sort.sort_of_product sA sB) s' ->
-  leq_sort ϕ sB s' × eq_sort ϕ (Sort.sort_of_product sA s') s'.
+  leq_sort ϕ sB s' /\ eq_sort ϕ (Sort.sort_of_product sA s') s'.
 Proof.
   destruct sB as [| | uB], s' as [| | u'], sA as [| | uA]; cbn => //= h.
   all: split; cbn; try exact I; try exact h; try reflexivity.

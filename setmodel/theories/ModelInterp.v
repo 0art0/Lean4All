@@ -28,6 +28,8 @@ Import L.
 
 Set Default Goal Selector "!".
 
+Scheme All_induction_sprop := Induction for All Sort SProp.
+
 
 (** ** Universe levels *)
 
@@ -228,7 +230,7 @@ Lemma nth_map_fun_ext {A} (F F' : A -> list ZFSet -> ZFSet) (l : list A) :
   All (fun a => Box (forall vals, F a vals ≡ F' a vals)) l ->
   forall k vals, nth k (map F l) (fun _ => ∅) vals ≡ nth k (map F' l) (fun _ => ∅) vals.
 Proof.
-  induction 1 as [|a l [h] _ IH]; intros [|k] vals; cbn; [reflexivity|reflexivity|apply h|apply IH].
+  induction 1 as [|a l [h] _ IH] using All_induction_sprop; intros [|k] vals; cbn; [reflexivity|reflexivity|apply h|apply IH].
 Qed.
 
 Definition fix_tys g v γ (mfix : mfixpoint) : list ZFSet :=

@@ -88,7 +88,7 @@ Lemma projection_sort_relevance {Γ p md id cd pd u pars c}
   relevance_of_sort pd.(proj_sort) = pd.(proj_relevance).
 Proof.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
-  destruct (on_declared_projection hd) as [[_ _] [[[_ hps] hbound] hp]].
+  destruct (on_declared_projection hd) as [[_ _] [hp [hbound [_ hps]]]].
   pose proof (hw := projection_fields_wf (proj1 hd) hps hu hc hlen hi).
   set (fields := smash_context [] (md.(ind_params) ,,, cd.(cstr_args))) in *.
   change (match nth_error fields (context_assumptions cd.(cstr_args) - S p.(proj_arg)) with

@@ -307,20 +307,21 @@ Qed.
     the annotation is determined by that type only up to conversion. *)
 Definition eq_annot (eq_term : term -> term -> Type) (eq_sort : sort -> sort -> Prop)
     (a a' : app_annot) :=
-  eq_binder_annot a.(aa_name) a'.(aa_name) ×
-  eq_sort a.(aa_sdom) a'.(aa_sdom) ×
-  eq_sort a.(aa_scod) a'.(aa_scod) ×
+  Box (eq_binder_annot a.(aa_name) a'.(aa_name)) ×
+  Box (eq_sort a.(aa_sdom) a'.(aa_sdom)) ×
+  Box (eq_sort a.(aa_scod) a'.(aa_scod)) ×
   eq_term a.(aa_dom) a'.(aa_dom) ×
   eq_term a.(aa_cod) a'.(aa_cod) ×
   eq_term a.(aa_arg) a'.(aa_arg).
 
 Definition eq_spine eq_term eq_sort := All2 (eq_annot eq_term eq_sort).
 
-Definition eq_predicate (eq_term : term -> term -> Type) eq_universe eq_sort p p' :=
+Definition eq_predicate (eq_term : term -> term -> Type) eq_universe
+    (eq_sort : sort -> sort -> Prop) p p' :=
   All2 eq_term p.(pparams) p'.(pparams) ×
   All2 eq_term p.(pindices) p'.(pindices) ×
-  eq_sort p.(psort) p'.(psort) ×
-  cmp_universe_instance eq_universe p.(puinst) p'.(puinst) ×
+  Box (eq_sort p.(psort) p'.(psort)) ×
+  Box (cmp_universe_instance eq_universe p.(puinst) p'.(puinst)) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   eq_term p.(preturn) p'.(preturn).
 
@@ -335,9 +336,9 @@ Definition eq_mfixpoint (eq_term : term -> term -> Type)
   All2 (fun d d' =>
     eq_term d.(dtype) d'.(dtype) ×
     eq_term d.(dbody) d'.(dbody) ×
-    d.(rarg) = d'.(rarg) ×
-    eq_binder_annot d.(dname) d'.(dname) ×
-    eq_sort d.(dsort) d'.(dsort)
+    Box (d.(rarg) = d'.(rarg)) ×
+    Box (eq_binder_annot d.(dname) d'.(dname)) ×
+    Box (eq_sort d.(dsort) d'.(dsort))
   ) mfix mfix'.
 
 
@@ -685,6 +686,7 @@ Polymorphic Instance eq_predicate_refl Re Ru Rs :
 Proof.
   intros hre hru hrs.
   intros p. unfold eq_predicate; intuition auto; try reflexivity.
+  all: try solve [apply box; reflexivity].
   all: eapply All2_same; reflexivity.
 Qed.
 
@@ -770,11 +772,12 @@ Proof.
   1: (eapply eq_Ind; [rw -(All2_length a); now symmetry|apply All2_sym; solve_all]).
   1: (eapply eq_Construct; [rw -(All2_length a); now symmetry|apply All2_sym; solve_all]).
   1: (destruct X as [ap [ai [ac rr]]];
-      destruct e as (r & ri & rs & ? & eq & ?);
+      destruct e as (r & ri & [rs] & [ru] & eq & ?);
       econstructor; unfold eq_predicate, eq_branches, eq_branch in *;
       repeat split; eauto; try now symmetry;
       try (eapply All2_sym; solve_all);
-      try (apply All2_symP; solve_all; tc)).
+      try (apply All2_symP; solve_all; tc);
+      try solve [apply box; now symmetry]).
   1: (eapply All2_sym; eapply (All2_All_mix_left ap) in r; eapply All2_impl; [exact r|];
       intros ? ? [hx hr]; now eapply hx).
   1: (eapply All2_sym; eapply (All2_All_mix_left ai) in ri; eapply All2_impl; [exact ri|];
@@ -784,8 +787,8 @@ Proof.
   1: (eapply eq_Proj; [now symmetry | | now symmetry | eauto];
       eapply All2_sym; eapply (All2_All_mix_left X) in a;
       eapply All2_impl; [exact a|]; intros ? ? [hx hr]; now eapply hx).
-  1: (eapply eq_Fix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; now symmetry).
-  1: (eapply eq_CoFix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; now symmetry).
+  1: (eapply eq_Fix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; repeat match goal with h : Box _ |- _ => destruct h end; try apply box; now symmetry).
+  1: (eapply eq_CoFix; unfold eq_mfixpoint in *; apply All2_sym; solve_all; repeat match goal with h : Box _ |- _ => destruct h end; try apply box; now symmetry).
   1: (econstructor; depelim o; cbn in X; constructor; intuition eauto;
       eapply All2_All_mix_left in a0 as h; eauto; cbn in h; eapply All2_sym; solve_all).
 Qed.
@@ -796,7 +799,8 @@ Polymorphic Instance eq_annot_sym Re Rs :
   RelationClasses.Symmetric Rs ->
   CRelationClasses.Symmetric (eq_annot Re Rs).
 Proof.
-  intros hre hrs a a'. unfold eq_annot; intuition auto; now symmetry.
+  intros hre hrs a a' ([names] & [domains] & [codomains] & domain & codomain & arg).
+  repeat split; now symmetry.
 Qed.
 
 #[global]
@@ -816,7 +820,8 @@ Polymorphic Instance eq_predicate_sym Re Ru Rs :
   CRelationClasses.Symmetric (eq_predicate Re Ru Rs).
 Proof.
   intros hre hru hrs.
-  intros p. unfold eq_predicate; intuition auto; try now symmetry.
+  intros p q (params & indices & [sorts] & [instances] & context & returns).
+  repeat split; try now symmetry.
 Qed.
 
 #[global]
@@ -831,7 +836,10 @@ Polymorphic Instance eq_annot_trans Re Rs :
   RelationClasses.Transitive Rs ->
   CRelationClasses.Transitive (eq_annot Re Rs).
 Proof.
-  intros hre hrs a a' a''. unfold eq_annot; intuition auto; now etransitivity.
+  intros hre hrs a a' a''
+    ([names] & [domains] & [codomains] & domain & codomain & arg)
+    ([names'] & [domains'] & [codomains'] & domain' & codomain' & arg').
+  repeat split; now etransitivity.
 Qed.
 
 #[global]
@@ -851,9 +859,11 @@ Polymorphic Instance eq_predicate_trans Re Ru Rs :
   CRelationClasses.Transitive (eq_predicate Re Ru Rs).
 Proof.
   intros hre hru hrs.
-  intros p. unfold eq_predicate; intuition auto; try now etransitivity.
-  all: try (eapply All2_trans; [tc|tea|tea]).
-  all: try (etransitivity; tea).
+  intros p q r
+    (params & indices & [sorts] & [instances] & context & returns)
+    (params' & indices' & [sorts'] & [instances'] & context' & returns').
+  repeat split; try solve [etransitivity; eassumption].
+  all: try solve [eapply All2_trans; [tc|eassumption|eassumption]].
 Qed.
 
 #[global]
@@ -894,8 +904,8 @@ Proof.
     intros ? ? ? [[IH]]. now eapply IH.
   - dependent destruction e2.
     destruct X as [ap [ai [ac rr]]].
-    destruct e as (r & ri & rs & ru & eqc & er).
-    destruct e2 as (r' & ri' & rs' & ru' & eqc' & er').
+    destruct e as (r & ri & [rs] & [ru] & eqc & er).
+    destruct e2 as (r' & ri' & [rs'] & [ru'] & eqc' & er').
     econstructor; unfold eq_predicate, eq_branches, eq_branch in *.
     + repeat split.
       * eapply All2_trans'; [|exact (All2_All_mix_left ap r)|exact r'].
@@ -920,13 +930,13 @@ Proof.
     econstructor. unfold eq_mfixpoint in *.
     eapply All2_All_mix_left in X as h; eauto.
     eapply All2_trans'; tea.
-    intros u v w [[[IHt IHb] (?&?&?&?&?)] (?&?&?&?&?)]. repeat split; eauto.
+    intros u v w [[[IHt IHb] (?&?&[?]&[?]&[?])] (?&?&[?]&[?]&[?])]. repeat split; eauto.
     all: now etransitivity.
   - dependent destruction e2.
     econstructor. unfold eq_mfixpoint in *.
     eapply All2_All_mix_left in X as h; eauto.
     eapply All2_trans'; tea.
-    intros u v w [[[IHt IHb] (?&?&?&?&?)] (?&?&?&?&?)]. repeat split; eauto.
+    intros u v w [[[IHt IHb] (?&?&[?]&[?]&[?])] (?&?&[?]&[?]&[?])]. repeat split; eauto.
     all: now etransitivity.
   - dependent destruction e2; constructor.
     depelim o; tas. depelim o0. constructor; destruct X as (hty & hdef & harr); eauto.
@@ -1097,7 +1107,7 @@ Proof.
     1: (eapply All2_impl'; tea; eapply All_impl; eauto).
   - inversion 1; subst; constructor.
     destruct X as (Xpar & Xind & Xctx & Xret).
-    destruct X2 as (epar & eind & esort & euinst & ectx & eret).
+    destruct X2 as (epar & eind & [esort] & [euinst] & ectx & eret).
     unfold eq_predicate in *.
     repeat split; eauto.
     1: (eapply All2_impl'; tea; eapply All_impl; eauto).
@@ -1113,11 +1123,11 @@ Proof.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - intros h; depelim h. depelim o; constructor; cbn in X; constructor; intuition eauto.
     solve_all.
 Qed.
@@ -1145,7 +1155,7 @@ Proof.
     1: (eapply All2_impl'; tea; eapply All_impl; eauto).
   - inversion 1; subst; constructor.
     destruct X as (Xpar & Xind & Xctx & Xret).
-    destruct X2 as (epar & eind & esort & euinst & ectx & eret).
+    destruct X2 as (epar & eind & [esort] & [euinst] & ectx & eret).
     unfold eq_predicate in *.
     repeat split; eauto.
     1: (eapply All2_impl'; tea; eapply All_impl; eauto).
@@ -1161,11 +1171,11 @@ Proof.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    cbn. intros x [? ?] y (?&?&?&?&?). repeat split; eauto.
+    cbn. intros x [? ?] y (?&?&[?]&[?]&[?]). repeat split; eauto.
   - inversion 1; subst; constructor. depelim X1; cbn in X; constructor; intuition eauto.
     solve_all.
 Qed.

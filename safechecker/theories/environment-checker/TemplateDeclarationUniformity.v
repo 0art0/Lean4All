@@ -532,8 +532,8 @@ Qed.
 
 Lemma declaration_uniform_translated_bodies kn md raw
  (translated:trans_minductive_body kn md=Some raw):
- All2 (fun body result=>trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
-   (abstract_ind_instance md) body=Some result) md.(ind_bodies) raw.(Ast.Env.ind_bodies).
+ All2 (fun body result=>Box (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
+   (abstract_ind_instance md) body=Some result)) md.(ind_bodies) raw.(Ast.Env.ind_bodies).
 Proof.
  unfold trans_minductive_body in translated.
  destruct(map_option_out _)as[bodies|]eqn:found;cbn in translated;

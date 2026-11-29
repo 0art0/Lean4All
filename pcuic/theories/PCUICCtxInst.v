@@ -199,8 +199,8 @@ Qed.
 Lemma ctx_inst_app_split {Γ} {Δ Δ' : context} {args args'} :
   context_assumptions Δ = #|args| ->
   ctx_inst (typing Σ) Γ (args ++ args') (Δ ++ Δ') ->
-  ∑ s, (make_context_subst Δ args [] = Some s) ×
-       ctx_inst (typing Σ) Γ args' (subst_telescope s 0 Δ').
+  ∑ s, ProofProduct (make_context_subst Δ args [] = Some s)
+       (ctx_inst (typing Σ) Γ args' (subst_telescope s 0 Δ')).
 Proof using Type.
   intros ha c.
   assert (e1 : firstn (context_assumptions Δ) (args ++ args') = args).
@@ -269,7 +269,7 @@ Proof using Type.
 Qed.
 
 Lemma ctx_inst_ass {Γ args na s t} (c : ctx_inst (typing Σ) Γ args [vass na s t]) :
-  ∑ i, ((args = [i]) * (Σ ⨾ Γ ⊢ i : t) * (ctx_inst_sub c = [i]))%type.
+  ∑ i, ProofProduct (args = [i] /\ ctx_inst_sub c = [i]) (Σ ⨾ Γ ⊢ i : t).
 Proof using Type.
   depelim c; simpl in *.
   depelim c. exists i; constructor; auto.
@@ -315,7 +315,7 @@ Proof using wfΣ gc gcc positivity_stable.
     specialize (IHΔ _ wfΔ _ subr). constructor; auto.
     apply unlift_TermTyp in l.
     eapply (substitution (Δ := [])); eauto.
-  - pose proof (ctx_inst_ass c) as [i [[Hargs Hty] Hinst]].
+  - pose proof (ctx_inst_ass c) as [i [[Hargs Hinst] Hty]].
     rw Hinst in msub |- *. simpl in *.
     destruct msub as [subl subr].
     rw ?skipn_S ?skipn_0 in subr subl.

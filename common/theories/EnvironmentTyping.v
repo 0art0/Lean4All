@@ -385,7 +385,7 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
 
   Lemma lift_wf_term_it_impl {P Q} {tm tm' : option term} {t t' : term} {u u' r r'} :
     forall tu: lift_wf_term P (Judge tm t u r),
-    match tm', tm with None, _ => unit | Some tm', Some tm => P tm -> Q tm' | _, _ => False end ->
+    match tm', tm with None, _ => unit | Some tm', Some tm => P tm -> Q tm' | _, _ => Empty_set end ->
     (P t -> Q t') ->
     lift_wf_term Q (Judge tm' t' u' r').
   Proof.
@@ -432,22 +432,24 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   Defined.
 
   Lemma lift_wf_wfb_term (p : _ -> bool) j :
-    reflectT (lift_wf_term p j) (lift_wfb_term p j).
+    reflectT (lift_wf_term (fun t => Box (p t)) j) (lift_wfb_term p j).
   Proof.
-    rw /lift_wf_term /lift_wfb_term.
-    set (HP := @reflectT_pred _ p).
-    destruct (HP (j_typ j)) => //;
-    destruct (reflect_option_default HP (j_term j)) => /= //; now constructor.
+    apply reflectT_and.
+    - apply reflect_option_default, reflectT_pred.
+    - apply reflectT_pred.
   Qed.
 
   Lemma lift_wfu_wfbu_term (p : _ -> bool) (pu : _ -> bool) j :
-    reflectT (lift_wfu_term p pu j) (lift_wfbu_term p pu j).
+    reflectT (lift_wfu_term (fun t => Box (p t)) (fun u => Box (pu u)) j)
+      (lift_wfbu_term p pu j).
   Proof.
-    set (HP := @reflectT_pred _ p); set (HPu := @reflectT_pred _ pu).
-    rw /lift_wfu_term /lift_wfbu_term.
-    destruct (HP (j_typ j)) => //;
-    destruct (reflect_option_default HP (j_term j)) => /= //;
-    destruct (reflect_option_default HPu (j_univ j)) => /= //; now constructor.
+    unfold lift_wfu_term, lift_wfbu_term.
+    rw -andbA.
+    apply reflectT_and.
+    - apply reflect_option_default, reflectT_pred.
+    - apply reflectT_and.
+      + apply reflectT_pred.
+      + apply reflect_option_default, reflectT_pred.
   Qed.
 
   Lemma unlift_TermTyp {Pc Ps tm ty u r} :
@@ -495,21 +497,21 @@ Module EnvTyping (T : Term) (E : EnvironmentSig T) (TU : TermUtils T E).
   Lemma lift_sorting_ex_it_impl_gen {Pc Qc Ps Qs} {tm tm' : option term} {t t' : term} {r r' : option relevance} :
     forall tu: lift_sorting Pc Ps (Judge tm t None r),
     let s := tu.2.π1 in
-    match tm', tm with None, _ => unit | Some tm', Some tm => Pc tm t -> Qc tm' t' | _, _ => False end ->
-    (Ps t s -> isSortRelOpt s r -> ∑ s', Qs t' s' × isSortRelOpt s' r') ->
+    match tm', tm with None, _ => unit | Some tm', Some tm => Pc tm t -> Qc tm' t' | _, _ => Empty_set end ->
+    (Ps t s -> isSortRelOpt s r -> ∑ s', Qs t' s' × Box (isSortRelOpt s' r')) ->
     lift_sorting Qc Qs (Judge tm' t' None r').
   Proof.
     intros (? & ? & Hs & [[e er]]) s HPQc HPQs.
     split.
     - destruct tm, tm' => //=. now apply HPQc.
     - specialize (HPQs Hs er) as (s' & H & He).
-      eexists. repeat split; eassumption.
+      exists s'. exact (H, box (conj I (unbox He))).
   Qed.
 
   Lemma lift_sorting_it_impl_gen {Pc Qc Ps Qs} {tm tm' : option term} {t t' : term} {u r} :
     forall tu: lift_sorting Pc Ps (Judge tm t u r),
     let s := tu.2.π1 in
-    match tm', tm with None, _ => unit | Some tm', Some tm => Pc tm t -> Qc tm' t' | _, _ => False end ->
+    match tm', tm with None, _ => unit | Some tm', Some tm => Pc tm t -> Qc tm' t' | _, _ => Empty_set end ->
     (Ps t s -> Qs t' s) ->
     lift_sorting Qc Qs (Judge tm' t' u r).
   Proof.
@@ -1553,7 +1555,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         change the value, and the kernel, which has no lifts, reads it as the
         parameter (TO_REVIEW.md, 56).  An arity lift is read through as well
         (TO_REVIEW.md, 106): at a uniform position a typed one is trivial. *)
-    Inductive up_of (p : term) : term -> Prop :=
+    Inductive up_of (p : term) : term -> Type :=
     | up_of_refl : up_of p p
     | up_of_up s s' r : up_of p r -> up_of p (tUp s s' r)
     | up_of_upA T s' r : up_of p r -> up_of p (tUpA T s' r).
@@ -1568,8 +1570,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     | up_reduct_trans a b c : up_reduct Σ Γ a b -> up_reduct Σ Γ b c -> up_reduct Σ Γ a c.
 
     Lemma up_of_map (f : term -> term)
-      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a))
-      (hfA : forall T s' a, ∑ T' r', f (tUpA T s' a) = tUpA T' r' (f a)) p r :
+      (hf : forall s s' a, ∑ r, { r' | f (tUp s s' a) = tUp r r' (f a) })
+      (hfA : forall T s' a, ∑ T', { r' | f (tUpA T s' a) = tUpA T' r' (f a) }) p r :
       up_of p r -> up_of (f p) (f r).
     Proof.
       induction 1 as [|s s' r up ih|T s' r up ih]; [constructor| |].
@@ -1578,8 +1580,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Qed.
 
     Lemma up_reduct_map Σ Γ Σ' Γ' (f : term -> term)
-      (hf : forall s s' a, ∑ r r', f (tUp s s' a) = tUp r r' (f a))
-      (hfA : forall T s' a, ∑ T' r', f (tUpA T s' a) = tUpA T' r' (f a))
+      (hf : forall s s' a, ∑ r, { r' | f (tUp s s' a) = tUp r r' (f a) })
+      (hfA : forall T s' a, ∑ T', { r' | f (tUpA T s' a) = tUpA T' r' (f a) })
       (hr : forall a b, positivity_red Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b)) a b :
       up_reduct Σ Γ a b -> up_reduct Σ' Γ' (f a) (f b).
     Proof.
@@ -2052,7 +2054,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       positive_constructor (Σ', φ) kn md i T;
     positive_constructor_complete : forall Σ kn source target i T,
       source.(ind_universes) = target.(ind_universes) ->
-      All2 (fun body body' => ind_realargs body = ind_realargs body')
+      All2 (fun body body' => Box (ind_realargs body = ind_realargs body'))
         source.(ind_bodies) target.(ind_bodies) ->
       arities_decl source = arities_decl target ->
       positive_constructor Σ kn source i T ->

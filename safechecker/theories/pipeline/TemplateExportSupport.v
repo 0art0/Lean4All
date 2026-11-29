@@ -434,7 +434,7 @@ Proof.
   apply (Alli_All (Q := fun x => ∑ n, on_ind_body Pj Σ kn mdecl n x)) in ois;
     [|intros n x h; exact (existT _ n h)].
   apply All_forallb. eapply All2_All_right; [exact (All2_All_mix_left ois e)|].
-  intros x y [[n h] tr]. exact (one_inductive_supported _ _ _ _ _ _ _ _ hpars h tr).
+  intros x y [[n h] [tr]]. exact (one_inductive_supported _ _ _ _ _ _ _ _ hpars h tr).
 Qed.
 
 Lemma global_decl_supported Σ kn d d' :
@@ -469,7 +469,7 @@ Proof.
     - intros mdecl Γ j _ _ h. exact (h hretro).
     - split; [exact (box cu)|exact rest]. }
   apply All_forallb. eapply All2_All_right; [exact (All2_All_mix_left hall tr)|].
-  intros [kn d] [kn' d'] [[Σ h] tr']; cbn in *.
+  intros [kn d] [kn' d'] [[Σ h] [tr']]; cbn in *.
   destruct (trans_global_decl kn d) as [d''|] eqn:e; cbn in tr'; [|discriminate].
   injection tr' as <- <-. exact (global_decl_supported _ _ _ _ h e).
 Qed.

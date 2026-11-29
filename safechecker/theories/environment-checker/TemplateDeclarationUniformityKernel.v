@@ -895,7 +895,7 @@ Proof.
  destruct(Nat.leb _ _);[|apply uniform_return_observation in execution;discriminate].
  intros i body member cd present.
  destruct(All2_nth_error_Some i body (declaration_uniform_translated_bodies _ _ _ block) member)
-   as[rawbody[rawmember related]].
+   as[rawbody[rawmember [related]]].
  pose proof(declaration_uniform_bodies_observed _ _ _ _ _ _ execution i rawbody rawmember)as body_run.
  cbn in body_run.
  rw(declaration_uniform_translated_constructors _ _ _ _ _ _ related)in body_run.
@@ -916,7 +916,7 @@ Proof.
  apply declaration_uniform_bodies_total.
  intros i rawbody member rawcd present.
  destruct(All2_nth_error_Some_r i rawbody (declaration_uniform_translated_bodies _ _ _ block) member)
-   as[body[bodymember related]].
+   as[body[bodymember [related]]].
  rw(declaration_uniform_translated_constructors _ _ _ _ _ _ related)in present.
  apply in_map_iff in present as[cd[<- present]].
  pose proof(Alli_nth_error _ _ _ _ _ _ (onInductives checked) bodymember)as typed_body.

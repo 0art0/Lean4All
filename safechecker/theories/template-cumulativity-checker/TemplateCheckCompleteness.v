@@ -663,7 +663,7 @@ Lemma projection_parameter_telescope {p md id cd pd}
     (declared : declared_projection Σ p md id cd pd) u :
   ind_telescope md id u = md.(ind_params)@[u].
 Proof.
-  destruct (on_declared_projection declared) as [[_ _] [[[_ projections] _] _]].
+  destruct (on_declared_projection declared) as [[_ _] [_ [_ [_ projections]]]].
   pose proof (empty := on_projs_noidx _ _ _ _ _ _ projections).
   apply length_zero_iff_nil in empty. unfold ind_telescope. now rw empty.
 Qed.

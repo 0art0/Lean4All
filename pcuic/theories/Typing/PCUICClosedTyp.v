@@ -8,9 +8,10 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICCases PCUICInduction
      PCUICLiftSubst PCUICUnivSubst PCUICSigmaCalculus PCUICClosed
-     PCUICOnFreeVars PCUICTyping PCUICGlobalEnv PCUICWeakeningEnvConv PCUICClosedConv
+     PCUICOnFreeVars PCUICTyping PCUICGlobalEnv PCUICWeakeningEnvConv
      PCUICWeakeningEnv PCUICWeakeningEnvTyp.
 
+From MetaRocq.PCUIC Require Import PCUICClosedConv.
 From Stdlib Require Import ssreflect ssrbool.
 From Equations Require Import Equations.
 
@@ -20,14 +21,14 @@ Context {positivity_criterion : PositivityCriterion}.
 
 Lemma declared_projection_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl idecl cdecl p pdecl} :
   declared_projection Σ p mdecl idecl cdecl pdecl ->
-  on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
+  on_global_env (fun _ => closed_judgment) Σ ->
   closedn (S (ind_npars mdecl)) pdecl.(proj_type).
 Proof.
   intros isdecl X0.
   pose proof (declared_minductive_to_gen (P:=lift_typing typing)
     (wfΣ:=wfΣ) isdecl.p1.p1.p1) as found.
   destruct (lookup_on_global_env X0 found) as [prefix [valid [extends formed]]].
-  change (on_inductive (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
+  change (on_inductive (fun _ => closed_judgment)
     prefix p.(proj_ind).(inductive_mind) mdecl) in formed.
   pose proof (onParams formed) as onpars.
   pose proof (onNpars formed) as parslen.
@@ -72,16 +73,15 @@ Proof.
   eapply All_local_env_Pclosed in onpars.
   epose proof (Alli_app_inv onpars) as Xa.
   rw List.length_rev in Xa.
-  eapply (Alli_shiftn (P:=fun i d => closed_decl i d)) in args.
+  eapply (Alli_shiftn (P:=fun i d => Box (closed_decl i d))) in args.
   rw Nat.add_0_r in args.
   rw Nat.add_0_l in Xa.
   specialize (Xa args).
   rw -List.rev_app_distr in Xa.
   clear onpars args.
-  eapply (Alli_impl (Q:=fun i d => closed_decl (0 + i) d)) in Xa.
-  2:{ intros; eapply closed_decl_upwards; eauto; lia. }
-  eapply closed_smash_context_unfold in Xa.
+  apply (closed_smash_context_unfold 0) in Xa.
   eapply Alli_rev_nth_error in Xa; eauto.
+  destruct Xa as [Xa].
   rw smash_context_length in Xa. simpl in Xa.
   eapply nth_error_Some_length in Heq'.
   rw smash_context_length in Heq'. simpl in Heq'.
@@ -95,8 +95,8 @@ Qed.
 
 Lemma declared_decl_closed_ind {cf : checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ} {cst decl} :
   lookup_env Σ cst = Some decl ->
-  on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
-  ∑ prefix, on_global_decl (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
+  on_global_env (fun _ => closed_judgment) Σ ->
+  ∑ prefix, on_global_decl (fun _ => closed_judgment)
                  prefix cst decl.
 Proof.
   intros hl hg.
@@ -105,7 +105,7 @@ Proof.
 Qed.
 
 Lemma declared_minductive_closed_ind {cf:checker_flags} {gc : GuardChecker} {Σ : global_env} {wfΣ : wf Σ}{mdecl mind} :
-  on_global_env (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t)) Σ ->
+  on_global_env (fun _ => closed_judgment) Σ ->
   declared_minductive Σ mind mdecl ->
   closed_inductive_decl mdecl.
 Proof.
@@ -132,8 +132,8 @@ Proof.
   apply andb_and; split. apply andb_and. split.
   - rw andb_and. split.
     * apply onArity in oib.
-      now move/andP: oib => [] /=.
-    * pose proof (onArity oib) as X. unfold on_type_rel in X.
+      destruct oib as [oib]. now move/andP: oib => [] /=.
+    * pose proof (onArity oib) as X. unfold on_type_rel in X. destruct X as [X].
       rw oib.(ind_arity_eq) in X.
       cbn in X.
       rw !closedn_it_mkProd_or_LetIn /= !andb_true_r in X.
@@ -141,7 +141,7 @@ Proof.
   - pose proof (onConstructors oib).
     red in X. eapply All_forallb. eapply All2_All_left; eauto.
     intros cdecl cs X0;
-    move: (on_ctype X0) => /=. unfold on_type_rel. cbn.
+    move: (on_ctype X0) => [Hty] /=. move: Hty. unfold on_type_rel. cbn.
     simpl. unfold closed_constructor_body.
     intros Hty.
     (* [cstr_type] is CLOSED, so there is no arities depth to strip, and the
@@ -175,30 +175,32 @@ Arguments Nat.ltb : simpl never.
 
 Lemma typecheck_closed `{cf : checker_flags} {gc : GuardChecker} :
   env_prop (fun Σ Γ t T =>
-              closedn #|Γ| t && closedn #|Γ| T)
-           (fun _ => lift_wfb_term1 (fun Γ t => closedn #|Γ| t))
-           (fun Σ Γ => closed_ctx Γ).
+              Box (closedn #|Γ| t && closedn #|Γ| T))
+           (fun _ => closed_judgment)
+           (fun Σ Γ => Box (closed_ctx Γ)).
 Proof.
   assert (X := weaken_env_prop_closed).
-  apply typing_ind_env; intros * wfΣ Γ wfΓ *; intros; unfold lift_wfb_term in *; cbn in *;
+  apply typing_ind_env; intros * wfΣ Γ wfΓ *; intros; unfold closed_judgment in *;
+  apply box; repeat match goal with h : Box _ |- _ => destruct h as [h] end;
+  unfold lift_wfb_term in *; cbn in *;
   rewrite -> ?andb_and in *; try solve [intuition auto].
 
-  - destruct X0 as (Htm & s & (_ & Hty) & _).
+  - destruct X0 as (Htm & s & (_ & [Hty]) & _).
     rw /= andb_true_r in Hty. split; tas.
     destruct j_term => //=.
-    move:Htm => [] _ /andP [] //.
+    move:Htm => [] _ [/andP []] //.
 
   - now apply closedn_All_local_closed in X0.
 
   - pose proof (nth_error_Some_length H).
     elim (Nat.ltb_spec n #|Γ|); intuition auto. all: try lia. clear H1.
 
-    induction Γ in n, H, H0, H2 |- *.
+    induction Γ in n, H, H0, X0 |- *.
     { rw nth_error_nil in H. cbn in *. discriminate. }
     destruct n.
     simpl in H. noconf H. simpl.
     rw -Nat.add_1_r. apply closedn_lift.
-    rw closedn_ctx_cons in H0. move/andP: H0 => [_ ca].
+    rw closedn_ctx_cons in X0. move/andP: X0 => [_ ca].
     destruct a as [na [b|] ty]. simpl in ca.
     rw /test_decl /= in ca.
     now move/andP: ca => [_ cty].
@@ -207,8 +209,8 @@ Proof.
     rw -Nat.add_1_r.
     rw -(simpl_lift _ (S n) 0 1 0); try lia.
     apply closedn_lift. apply IHΓ; auto.
-    rw closedn_ctx_cons in H0.
-    now move/andP: H0 => [H0 _]. simpl in H2; lia.
+    rw closedn_ctx_cons in X0.
+    now move/andP: X0 => [closed_tail _]. simpl in H0; lia.
 
   (* [type_LetIn] types a let by its zeta reduct, so this case substitutes the
      definition into the body's type. *)
@@ -223,10 +225,10 @@ Proof.
     move=> Hs. apply: Hs => /=; [now rw andb_true_r|].
     rw Nat.add_1_r. auto.
 
-  - unshelve eapply declared_constant_to_gen in H0; tea.
+  - unshelve eapply declared_constant_to_gen in H; tea.
     rw closedn_subst_instance.
     eapply lookup_on_global_env in X0; eauto.
-    destruct X0 as (Σ' & hext & [onu HΣ'] & [[IHtm IHty]%andb_and _]).
+    destruct X0 as (Σ' & hext & [onu HΣ'] & [[[IHtm IHty]%andb_and] _]).
     simpl in *.
     eauto using closed_upwards with arith.
 
@@ -254,40 +256,39 @@ Proof.
       eapply closed_ind_closed_cstrs in X0; tea.
       now eapply nth_error_all in Hcdecl; tea.
 
-  - destruct H3 as [clret _].
-    destruct H7 as [clc clty].
+  - destruct X4 as [clret _].
+    destruct X8 as [clc clty].
     (* the scrutinee's type is a saturated NODE, so its closedness is that of
        its arguments rather than a [mkApps] head plus a spine *)
     cbn in clty.
     rw forallb_app in clty. move/andP: clty => [clpar clinds].
     rw app_context_length in clret.
-    red in H9. eapply Forall2_All2 in H9.
-    eapply All2i_All2_mix_left in X5; eauto.
+    red in H5. eapply Forall2_All2 in H5; [|exact (fun _ _ shape => shape)].
+    eapply All2i_All2_mix_left in X9; eauto.
     eapply declared_minductive_closed_ind in X0; tea. 2:exact isdecl.
     pose proof (closed_ind_closed_cstrs X0 isdecl).
-    eapply All2i_All_mix_left in X5; tea. clear X6.
+    eapply All2i_All_mix_left in X9; tea. clear X10.
     intuition auto.
     + unfold test_predicate_k. simpl. rtoProp; intuition eauto.
-      { now rw H11. }
-      rw (closedn_ctx_alpha X1).
+      { now rw H7. }
+      rw (closedn_ctx_alpha X2).
       eapply closed_ind_predicate_context in X0; tea.
-      rw (wf_predicate_length_pars H1).
+      rw (wf_predicate_length_pars H0).
       now rw (declared_minductive_ind_npars isdecl).
-      rw (All2_length X1).
+      rw (All2_length X2).
       rw /predctx in clret.
       rw case_predicate_context_length_indices // in clret.
       { now rw ind_predicate_context_length. }
-    + clear H9. solve_all. unfold test_branch_k. clear H7. solve_all.
+    + clear H5. solve_all. unfold test_branch_k.
+      repeat match goal with h : Box _ |- _ => destruct h as [h] end. solve_all.
       * rw (closedn_ctx_alpha a2).
         unshelve eapply (closed_cstr_branch_context_gen
           (positivity_criterion := positivity_criterion)) in X0; tea. exact ci.
-        rw (wf_predicate_length_pars H1).
+        rw (wf_predicate_length_pars H0).
         now rw (declared_minductive_ind_npars isdecl).
       * rw (All2_length a2).
-        len in H14.
-        (*unfold case_branch_context_gen in H8. simpl in H9.
-        rewrite case_branch_type_fst in H8. *)
-        rw case_branch_context_length_args in H14 => //.
+        len in H12.
+        rw case_branch_context_length_args in H12 => //.
         now rw cstr_branch_context_length.
   (* [type_Proj]'s case is closed by the [try solve [intuition auto]] above:
      the rule carries the typing of its conclusion type, so the induction
@@ -300,7 +301,9 @@ Proof.
     rewrite -> app_context_length in *.
     subst types.
     rw fix_context_length in b. intuition auto.
-    eapply nth_error_all in X1 as (_ & X1)%andb_and; eauto.
+    { destruct a0 as [hty], b as [hb]. move/andP: hb => [hbody _].
+      now apply/andP. }
+    exact (unbox (nth_error_all H0 X2)).
 
   - split. solve_all.
     rw /on_def_type /on_def_body ?andb_and in a0, b |- *. cbn in *.
@@ -308,7 +311,9 @@ Proof.
     rewrite -> app_context_length in *.
     subst types.
     rw fix_context_length in b. intuition auto.
-    eapply nth_error_all in X1 as (_ & X1)%andb_and; eauto.
+    { destruct a0 as [hty], b as [hb]. move/andP: hb => [hbody _].
+      now apply/andP. }
+    exact (unbox (nth_error_all H0 X2)).
 
   (* [type_Prim]: a scalar is closed and its type is a constant; an array is
      closed when its type, default and values are, and its type is an
@@ -316,9 +321,10 @@ Proof.
   - destruct X1 as [i|f|s|a wfl hty hdef hvals]; cbn.
     1-3: split; reflexivity.
     rewrite -> ?andb_and in *. cbn in *.
-    destruct hty as [hty _]. destruct hdef as [hdef _].
-    repeat split; auto.
+    inversion X2; subst.
     solve_all.
+    all: repeat match goal with h : Box _ |- _ => destruct h end.
+    all: try solve [move/andP: i => [? _]; assumption | move/andP: i0 => [? _]; assumption | move/andP: i1 => [? _]; assumption].
 
 Qed.
 
@@ -388,14 +394,14 @@ Lemma subject_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ⨾ Γ ⊢ t : T ->
   closedn #|Γ| t.
 Proof.
-  now move/(env_prop_typing typecheck_closed) => /andP [ct _].
+  now move/(env_prop_typing typecheck_closed) => [/andP [ct _]].
 Qed.
 
 Lemma type_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
   Σ ⨾ Γ ⊢ t : T ->
   closedn #|Γ| T.
 Proof.
-  now move/typecheck_closed => [_ [_ /andP [_ ct]]].
+  now move/typecheck_closed => [_ [_ [/andP [_ ct]]]].
 Qed.
 
 #[local] Hint Extern 4 (closedn #|?Γ| ?A = true) =>
@@ -412,17 +418,17 @@ Qed.
 
 Lemma lift_typing_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ j} :
   lift_typing typing Σ Γ j ->
-  lift_wf_term (closedn #|Γ|) j.
+  lift_wf_term (fun t => Box (closedn #|Γ| t)) j.
 Proof.
   intro Hj. apply lift_typing_subject with (1 := Hj) => t T.
-  apply subject_closed.
+  intros Ht. exact (box (subject_closed Ht)).
 Qed.
 
 Lemma isTypeRel_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T r} : isTypeRel Σ Γ T r -> closedn #|Γ| T.
-Proof. move/lift_typing_closed => [] //. Qed.
+Proof. move/lift_typing_closed => [_ [h]]. exact h. Qed.
 
 Lemma isType_closed {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ T} : isType Σ Γ T -> closedn #|Γ| T.
-Proof. move/lift_typing_closed => [] //. Qed.
+Proof. move/lift_typing_closed => [_ [h]]. exact h. Qed.
 
 #[local] Hint Extern 4 (closedn #|?Γ| ?A = true) =>
   match goal with
@@ -482,7 +488,7 @@ Lemma closed_wf_local `{checker_flags} {gc : GuardChecker} {Σ Γ} :
   closed_ctx Γ.
 Proof.
   intros wfΣ wfΓ.
-  apply (env_prop_wf_local typecheck_closed Σ wfΣ _ wfΓ).
+  exact (unbox (env_prop_wf_local typecheck_closed Σ wfΣ _ wfΓ)).
 Qed.
 
 #[local] Hint Extern 4 (is_open_term ?Γ ?A = true) =>
@@ -546,7 +552,7 @@ Proof.
   apply (env_prop_sigma typecheck_closed) in wfΣ.
   intros h. unshelve eapply declared_constant_to_gen in h; tea.
   eapply lookup_on_global_env in h. 2: eauto.
-  destruct h as (Σ' & ext & wfΣ' & [[Htm Hty]%andb_and _]).
+  destruct h as (Σ' & ext & wfΣ' & [[[Htm Hty]%andb_and] _]).
   easy.
 Qed.
 
@@ -562,7 +568,7 @@ Proof.
   apply (env_prop_sigma typecheck_closed) in hΣ.
   unshelve eapply declared_constant_to_gen in h; tea.
   eapply lookup_on_global_env in h. 2: eauto.
-  destruct h as (Σ' & ext & wfΣ' & [[Htm _]%andb_and _]).
+  destruct h as (Σ' & ext & wfΣ' & [[[Htm _]%andb_and] _]).
   simpl in Htm.
   rw e in Htm.
   easy.
@@ -586,7 +592,7 @@ Proof.
   eapply Alli_nth_error in h. 2: eassumption.
   (* [on_ind_body] gained [ind_type_sort_eq] between [ind_arity_eq] and
      [onArity], so the arity's closedness is one field further along. *)
-  simpl in h. now destruct h as [? ? [? h]%andb_and ? ? ?].
+  simpl in h. now destruct h as [? ? [[? h]%andb_and] ? ? ?].
 Qed.
 
 
