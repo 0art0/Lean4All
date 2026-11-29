@@ -112,6 +112,10 @@ Definition infer_block guard check context next delta kind defs index :=
 Definition infer_open_step guard recurse (raw : Ast.term) context next delta :
     partial (option Ast.term) :=
   match raw with
+  | Ast.tProd na A B =>
+      direct_product declarations universes context na A (infer_child recurse A context next delta)
+        (fun _ => infer_branch (infer_child recurse) next delta B
+          (Ast.Env.vass na A :: context))
   | Ast.tLambda na A body =>
       direct_lambda declarations universes context na A (infer_here next delta A)
         (fun _ => infer_branch (infer_child recurse) next delta body
@@ -379,6 +383,14 @@ Proof.
   destruct raw as [n|var|ev es|s|v cast A|na A B|na A b|na v A b|f args
     |kn u|ind u|ind k u|ci p c brs|p c|defs k|defs k|word|fl|str|u vs default A|ind value];
     cbn [infer_open infer_open_step]; try (exists None; split; [apply hasdef_ret|exact I]).
+  - eapply (direct_product_correct wfSigma hInj hNorm hComparison environment conversion).
+    + now apply infer_child_correct.
+    + intros sa carrier sorted erased relevant. subst A.
+      assert (extended : wf_local Sigma (Gamma ,, vass na sa carrier)).
+      { apply All_local_env_snoc; [exact local|].
+        exact (tt, (sa; (sorted, box (conj eq_refl relevant)))). }
+      apply (infer_branch_correct _ next delta Gamma [vass na sa carrier] B);
+        try assumption; now apply infer_child_correct.
   - eapply (direct_lambda_correct wfSigma hInj hNorm hComparison environment conversion).
     + now apply infer_here_correct.
     + intros sa carrier sorted erased relevant. subst A.

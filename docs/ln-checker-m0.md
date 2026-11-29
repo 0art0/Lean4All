@@ -401,3 +401,21 @@ constant comparisons, with 74 direct LN accepts at fuel 64, and returned
 equal checked output on the nine accepted original environments.
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/local-comparison-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/local-comparison-assumptions.txt).
+
+## Products containing cases
+
+Bounded inference now checks dependent products through the reference product
+rule. It checks the original domain and its binder relevance, then checks the
+codomain in the context extended by that domain. This lets the bounded checker
+infer a product even when a case occurs in its codomain. The proof uses
+`direct_product_correct` with the annotated typing evidence for both children.
+
+Regular universe checking passed for 25 modules and 125 examples. The native
+pilot at fuel 64 matched all 141 constant verdicts and retained 74 direct LN
+accepts. Both entries produced identical checked output for all nine accepted
+environments. The LN and reference entries took 76.51 s and 77.87 s on S1.r5,
+and 54.10 s and 50.33 s on Int32. The assumption audit reports only globals
+already present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/product-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/product-assumptions.txt).

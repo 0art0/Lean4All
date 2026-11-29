@@ -650,6 +650,7 @@ Ltac ln_case_fixture :=
     | |- @direct_apply _ _ _ _ _ _ _ ↦ _ => unfold direct_apply; ln_case_fixture
     | |- @direct_application _ _ _ _ _ _ ↦ _ => unfold direct_application; ln_case_fixture
     | |- @direct_product_view _ _ _ _ _ ↦ _ => unfold direct_product_view; ln_case_fixture
+    | |- direct_product _ _ _ _ _ _ _ ↦ _ => unfold direct_product; ln_case_fixture
     | |- direct_lambda _ _ _ _ _ _ _ ↦ _ => unfold direct_lambda; ln_case_fixture
     | |- direct_let _ _ _ _ _ _ _ _ _ ↦ _ => unfold direct_let; ln_case_fixture
     | |- direct_sort _ _ _ _ ↦ _ => unfold direct_sort; ln_case_fixture
@@ -867,3 +868,17 @@ Proof.
     ln_boolean_function.
   Timeout 20 ln_case_fixture.
 Qed.
+
+Local Definition ln_case_type :=
+  Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := Ast.tSort Sort.type0; Ast.pinvert := Some [] |}
+    direct_true [ln_case_branch direct_B; ln_case_branch direct_B].
+
+Example bounded_inference_checks_a_product_with_a_case_codomain :
+  TemplateLNCaseInference.infer_open direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance 8 None 2
+    (Ast.tProd label direct_B ln_case_type) [] 1%positive [] ↦
+  Some (Ast.tSort (Sort.sort_of_product (subst_instance_sort [] Sort.type0) Sort.type0)).
+Proof. unfold ln_case_type. Timeout 20 ln_case_fixture. Qed.
