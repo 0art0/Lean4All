@@ -250,6 +250,7 @@ theories/template-typechecker/TemplateNatResidualEvaluator.v
 theories/template-typechecker/TemplateNatSuccessorSum.v
 theories/template-typechecker/TemplateNatOriginProposal.v
 theories/template-typechecker/TemplateNatArithmeticIslands.v
+theories/template-typechecker/TemplateNatDataHoles.v
 theories/template-typechecker/TemplateNatContextStage.v
 theories/template-typechecker/TemplateNatStagedContext.v
 theories/template-typechecker/TemplateDirectCheckApplication.v

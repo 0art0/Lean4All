@@ -2,7 +2,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatOriginProposal.
 From MetaRocq.SafeChecker Require Import TemplateNatZeroHead.
 From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
-From MetaRocq.SafeChecker Require Import TemplateNatArithmeticIslands.
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticIslands TemplateNatDataHoles.
 
 (** Arithmetic algorithms and refinement proofs parameterized by a context
     validator. Algorithms preserve the order of the existing worker; ProofStage0
@@ -540,21 +540,49 @@ Definition arithmetic_data_execution_hint declarations q :=
    | Ast.tRel _ => true
    | _ => false end
  | _ => true end.
+(** Signed-word range identities compare open arithmetic with an equivalent
+    range getter. Eager WHNF on either side prevents lazy head exposure. Keep
+    closed arithmetic and the independently checked conversion probe, but use
+    ordinary lazy conversion for open Int32/ISize certificate terms. This is
+    only execution scheduling, never conversion evidence. *)
+Definition arithmetic_signed_execution_allowed q :=
+ match q with
+ | split_local (request_whnf context raw) =>
+   if Ast.closedn 0 raw then true else
+   negb (existsb (fun declaration =>
+    match fst (AstUtils.decompose_app declaration.(TemplateBasicAst.decl_type)) with
+    | Ast.tInd ind [] =>
+      eqb ind.(inductive_mind).2 "[""Int32""]@0"%bs ||
+      eqb ind.(inductive_mind).2 "[""ISize""]@0"%bs
+    | _ => false end) context)
+ | _ => true end.
 Definition arithmetic_data_execution_selected declarations selected q :=
- if arithmetic_data_execution_hint declarations q
- then arithmetic_execution_selected selected q else false.
+ if arithmetic_data_execution_hint declarations q then
+  if arithmetic_execution_selected selected q
+  then arithmetic_signed_execution_allowed q else false
+ else false.
 
 
 Definition arithmetic_islands_reference_driver declarations universes valid_sort valid_instance guard :=
  template_shortcut_driver declarations universes (template_completed_backend declarations universes)
    (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard)
    (arithmetic_oracle_selected declarations) (arithmetic_oracle_terms_selected declarations).
-Definition arithmetic_literal_frontend declarations universes valid_sort valid_instance guard fallback :=
+Definition arithmetic_without_data_frontend declarations universes valid_sort valid_instance guard fallback :=
  islands_frontend declarations universes
    (arithmetic_islands_reference_driver declarations universes valid_sort valid_instance guard)
    valid_sort valid_instance guard (arithmetic_context_validate declarations universes valid_sort valid_instance)
    arithmetic_oracle_fuel
    (arithmetic_scalar_literal_frontend declarations universes valid_sort valid_instance guard fallback).
+
+Definition arithmetic_literal_frontend declarations universes valid_sort valid_instance guard fallback :=
+ let previous := arithmetic_without_data_frontend declarations universes valid_sort valid_instance guard fallback in
+ fun context left right => match data_hole_signed_nat context with
+ | None => previous context left right
+ | Some _ => p_bind
+  (data_hole_frontend declarations universes previous valid_sort valid_instance guard
+   (arithmetic_context_validate declarations universes valid_sort valid_instance)
+   arithmetic_oracle_fuel context left right)
+  (fun answer => match answer with Some true => p_ret (Some true) | _ => previous context left right end) end.
 
 Definition arithmetic_worker_driver declarations universes valid_sort valid_instance guard :
  template_split_driver declarations universes :=
@@ -2722,14 +2750,15 @@ Proof.
  rewrite <- erased_context, <- erased_left, <- erased_right.
  eapply arithmetic_reference_of_split; eassumption.
 Qed.
-Lemma arithmetic_probe_reference Γ t u answer :
- @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+Lemma arithmetic_without_data_probe_reference Γ t u answer :
+ arithmetic_without_data_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
 Proof.
- change (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+ change (arithmetic_without_data_frontend declarations (template_universes Σ) valid_sort valid_instance guard
    (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
    Γ t u ↦ Some answer -> retained Γ t u ↦ Some answer).
- unfold arithmetic_literal_frontend, islands_frontend.
+ unfold arithmetic_without_data_frontend, islands_frontend.
  destruct (islands_probe_family Γ t u) as [target|]; [|now apply arithmetic_scalar_probe_reference].
  intro observed. destruct (arithmetic_validation_bind_inv _ _ _ observed) as [[verdict|] [first rest]].
  - destruct verdict; [|now apply arithmetic_scalar_probe_reference].
@@ -2740,14 +2769,15 @@ Proof.
    now apply arithmetic_islands_reference.
  - now apply arithmetic_scalar_probe_reference.
 Qed.
-Lemma arithmetic_probe_from_reference Γ t u result :
+Lemma arithmetic_without_data_probe_from_reference Γ t u result :
  infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
- exists proposed, @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u ↦ proposed.
+ exists proposed, arithmetic_without_data_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u ↦ proposed.
 Proof.
- intro computed. change (exists proposed, arithmetic_literal_frontend declarations (template_universes Σ)
+ intro computed. change (exists proposed, arithmetic_without_data_frontend declarations (template_universes Σ)
    valid_sort valid_instance guard
    (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u ↦ proposed).
- unfold arithmetic_literal_frontend, islands_frontend.
+ unfold arithmetic_without_data_frontend, islands_frontend.
  destruct (islands_probe_family Γ t u) as [target|].
  2: now apply arithmetic_scalar_probe_from_reference with (result := result).
  destruct (arithmetic_islands_layer_correct (mkInd (fst target.(inductive_mind),"[""Nat""]@0"%bs) 0)
@@ -2757,6 +2787,73 @@ Proof.
    + destruct (arithmetic_scalar_probe_from_reference Γ t u result computed) as [out rest].
      exists out. eapply hasdef_bind; eassumption.
  - destruct (arithmetic_scalar_probe_from_reference Γ t u result computed) as [out rest].
+   exists out. eapply hasdef_bind; eassumption.
+Qed.
+Lemma arithmetic_old_data_compare_correct Γ left right T sort :
+ Σ ⨾ Γ ⊢ left : T -> Σ ⨾ Γ ⊢ right : T -> Σ ⨾ Γ ⊢ T : tSort sort ->
+ exists answer, arithmetic_without_data_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard)
+  (trans_local Γ) (trans left) (trans right) ↦ answer /\
+  (answer = Some true -> ∥ Σ ⨾ Γ ⊢ left ≡ right : T ∥).
+Proof.
+ intros tl tr sorted.
+ destruct (infer_template_conversion_split_total wfΣ hInj hHeads hNorm hComparison translated (sq tl) (sq tr) (sq sorted))
+  as [inferred_answer [computed inferred_agreement]].
+ destruct (untyped_reference_complete (backend := arithmetic_reference_backend)
+  wfΣ hInj hHeads hNorm hComparison arithmetic_reference_source Γ left right T sort tl tr sorted)
+  as [answer [reference_run agreement]].
+ destruct (arithmetic_without_data_probe_from_reference _ _ _ _ computed) as [proposed run].
+ exists proposed. split; [exact run|]. intro positive. subst proposed.
+ pose proof (arithmetic_without_data_probe_reference _ _ _ _ run) as retained_run.
+ pose proof (direct_hasdef_unique _ _ _ reference_run retained_run) as same.
+ injection same as same. apply (proj1 agreement). exact same.
+Qed.
+Lemma arithmetic_data_layer_correct context left right :
+ exists answer, data_hole_frontend declarations (template_universes Σ)
+  (arithmetic_without_data_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+   (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard))
+  valid_sort valid_instance guard
+  (arithmetic_context_validate declarations (template_universes Σ) valid_sort valid_instance)
+  arithmetic_oracle_fuel context left right ↦ answer /\ islands_agreement Σ context left right answer.
+Proof.
+ exact (data_hole_frontend_correct wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance
+  sorts instances guard guard_valid _ arithmetic_old_data_compare_correct _
+  (arithmetic_context_validated wfΣ hInj hHeads hNorm hComparison declarations translated valid_sort valid_instance sorts instances)
+  (fun raw => let (result,both) := arithmetic_context_validate_correct wfΣ hInj hHeads hNorm hComparison
+    declarations translated valid_sort valid_instance sorts instances raw in ex_intro _ result (proj1 both))
+  arithmetic_oracle_fuel context left right).
+Qed.
+Lemma arithmetic_probe_reference Γ t u answer :
+ @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u
+  ↦ Some answer -> retained Γ t u ↦ Some answer.
+Proof.
+ change (arithmetic_literal_frontend declarations (template_universes Σ) valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
+  ↦ Some answer -> retained Γ t u ↦ Some answer).
+ unfold arithmetic_literal_frontend.
+ destruct (data_hole_signed_nat Γ); [|now apply arithmetic_without_data_probe_reference]. intro observed.
+ destruct (arithmetic_validation_bind_inv _ _ _ observed) as [result [first rest]].
+ destruct result as [[|]|]; try (now apply arithmetic_without_data_probe_reference).
+ apply arithmetic_validation_return_inv in rest. injection rest as <-.
+ destruct (arithmetic_data_layer_correct Γ t u) as [out [run agrees]].
+ pose proof (direct_hasdef_unique _ _ _ first run) as same. subst out.
+ now apply arithmetic_islands_reference.
+Qed.
+Lemma arithmetic_probe_from_reference Γ t u result :
+ infer_template_conversion_split declarations (template_universes Σ) Γ t u ↦ result ->
+ exists proposed, @template_backend_conversion_probe declarations (template_universes Σ) certified_backend Γ t u ↦ proposed.
+Proof.
+ intro computed. change (exists proposed, arithmetic_literal_frontend declarations (template_universes Σ)
+  valid_sort valid_instance guard
+  (arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u ↦ proposed).
+ unfold arithmetic_literal_frontend.
+ destruct (data_hole_signed_nat Γ); [|now apply arithmetic_without_data_probe_from_reference with (result := result)].
+ destruct (arithmetic_data_layer_correct Γ t u) as [answer [run agrees]].
+ destruct answer as [[|]|].
+ - exists (Some true). eapply hasdef_bind; [exact run|apply hasdef_ret].
+ - destruct (arithmetic_without_data_probe_from_reference _ _ _ _ computed) as [out tail].
+   exists out. eapply hasdef_bind; eassumption.
+ - destruct (arithmetic_without_data_probe_from_reference _ _ _ _ computed) as [out tail].
    exists out. eapply hasdef_bind; eassumption.
 Qed.
 Definition arithmetic_untyped_source : untyped_source_contract Σ declarations certified_backend.
