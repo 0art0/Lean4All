@@ -1,0 +1,1133 @@
+{
+  "parent_revision": "760012543e6e6e3c014bcd5cbc613b97cc52cfee",
+  "compiled_reference_revision": "405b40a010f47e35ad951481ed6fd6ae8da2df0f",
+  "normal_universe_build": {
+    "TemplateLNAlpha": {
+      "source_sha256": "113a4a969d29dfa3f2dc1091b4718c483e0866c2aa934b57c45f58ce5b13ed21",
+      "seconds": 3.5705915708094835,
+      "examples": 0
+    },
+    "TemplateLNAtomicInference": {
+      "source_sha256": "8714362fa406921ade1cc894db7cdab2979f31b0a029a8c6d747ba0f707d5a50",
+      "seconds": 4.331311604939401,
+      "examples": 0
+    },
+    "TemplateLNBeta": {
+      "source_sha256": "a0ae23ce1e0b1a87ba031ee3ec8d09ad0adeb18440dc7cf1d325e494a903af9c",
+      "seconds": 2.3436988033354282,
+      "examples": 0
+    },
+    "TemplateLNBinderInference": {
+      "source_sha256": "7b57bd1eac6607f9d39a2945b23e4374f2013e2b9014297161dccb2594ec7a92",
+      "seconds": 5.1178364949300885,
+      "examples": 0
+    },
+    "TemplateLNBinderStep": {
+      "source_sha256": "9b07ef787bdbb3298f5b7d77652b253b755f45be1efe8a17fae2e2759c4e6522",
+      "seconds": 3.5647826427593827,
+      "examples": 0
+    },
+    "TemplateLNClosing": {
+      "source_sha256": "b00f74b71e92c898ff7e74c7bc4285360714378d3afaacf1785dd8592e275f9b",
+      "seconds": 1.6852219039574265,
+      "examples": 0
+    },
+    "TemplateLNConstantCheck": {
+      "source_sha256": "4fe9e4d47699cfa4a868002bdfe46ee4a80ffabe4484b0120c911328e1d5921e",
+      "seconds": 4.292611639946699,
+      "examples": 0
+    },
+    "TemplateLNContextTests": {
+      "source_sha256": "67daa0eb8cca66c10d65db4bf76de83cc5fe5b847b8aa5ae22644b655058c66d",
+      "seconds": 3.5661637540906668,
+      "examples": 28
+    },
+    "TemplateLNContexts": {
+      "source_sha256": "2320b5817efba65989c4301290fce302503384d8eb4be396790a7d971e532d94",
+      "seconds": 2.228192306123674,
+      "examples": 0
+    },
+    "TemplateLNConversion": {
+      "source_sha256": "55fc2d6f7fe0de544afc9da2daffd6536f17525b2a8e6090ed95546dc79b4a1b",
+      "seconds": 4.563821352086961,
+      "examples": 0
+    },
+    "TemplateLNConversionTests": {
+      "source_sha256": "2e7b68b4c57e47de73fad9ed995f3f46603fda6ffe12b1639a35cee87dacc8cb",
+      "seconds": 6.258987252600491,
+      "examples": 60
+    },
+    "TemplateLNEnvironment": {
+      "source_sha256": "364fd4772217729691ddabe9402bac093f0e4b4c6f5403a96f850c12da6650a1",
+      "seconds": 4.238590505905449,
+      "examples": 0
+    },
+    "TemplateLNHeadComparison": {
+      "source_sha256": "b463b01f019475bb2c71068acf0a560f5faba47c7e85197e86849a2379dc7063",
+      "seconds": 3.6047546239569783,
+      "examples": 0
+    },
+    "TemplateLNInferenceComparison": {
+      "source_sha256": "60b4275329cdf3abe507e221999011306dcbdc9fb248cd42fda3652eab2958f2",
+      "seconds": 4.354411151260138,
+      "examples": 0
+    },
+    "TemplateLNM0Tests": {
+      "source_sha256": "18a561c631f056bbb829c1eaa22ab93686fe920e96bb8bb4b1793ba3aa62a3b3",
+      "seconds": 2.3366436483338475,
+      "examples": 17
+    },
+    "TemplateLNReadback": {
+      "source_sha256": "2094aff1c9fc31a708f1f4579b4f26b151a340c4b4c91f8ef92789774e80b89b",
+      "seconds": 2.4227198315784335,
+      "examples": 0
+    },
+    "TemplateLNReconstruction": {
+      "source_sha256": "afed7c2653c21e1818eaf2a786e321ad87c575039598ab8d69dd66d800132f0e",
+      "seconds": 3.665657676756382,
+      "examples": 0
+    },
+    "TemplateLNReduction": {
+      "source_sha256": "cd677e96fd521b83e597792842c888fb1de37db418a3ac648a22579f3e9c531f",
+      "seconds": 3.4901759400963783,
+      "examples": 0
+    },
+    "TemplateLNRootSoundness": {
+      "source_sha256": "24e8c5468fc62ec167d99e8fb0b656e72fad6655a9033bcb3d15b2f7310f3599",
+      "seconds": 5.3365401132032275,
+      "examples": 0
+    },
+    "TemplateLNSaturated": {
+      "source_sha256": "079039104b1e218a914fc0edee4bb2fc959e04b9ffca94569d239ee431c186f3",
+      "seconds": 4.215812246315181,
+      "examples": 0
+    },
+    "TemplateLNScopes": {
+      "source_sha256": "08e783b5307c57e0072a42b38f5802dfc5d3658b21b3b060afa1379c0cfd0651",
+      "seconds": 1.827735859900713,
+      "examples": 0
+    },
+    "TemplateLNSyntax": {
+      "source_sha256": "334b535e09017c3334339988f710b6f497bac5268275f06c71f5b72b33d09fd3",
+      "seconds": 1.5321878753602505,
+      "examples": 0
+    },
+    "TemplateLNTyping": {
+      "source_sha256": "071968e1735a726180e951905cc9f3cb90f1dbf603077f924b0a36b9fdb85b33",
+      "seconds": 4.0331258131191134,
+      "examples": 0
+    }
+  },
+  "assumptions_checked_against_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+  "assumption_queries": {
+    "sort_view_assumptions": {
+      "queries": [
+        "From MetaRocq.SafeChecker Require Import TemplateLNRootSoundness TemplateLNBinderInference",
+        "  TemplateLNReadback TemplateLNEnvironment.",
+        "Print Assumptions TemplateLNReadback.valid_at_spec.",
+        "Print Assumptions TemplateLNRootSoundness.numeral_view_reaches.",
+        "Print Assumptions TemplateLNBinderInference.expose_sort_sound.",
+        "Print Assumptions TemplateLNEnvironment.check_environment_correct."
+      ],
+      "printed_global_names": [
+        "FloatAxioms.SF2Prim_Prim2SF",
+        "PrimFloat.abs",
+        "PrimFloat.div",
+        "PrimFloat.eqb",
+        "PrimFloat.float",
+        "PrimFloat.frshiftexp",
+        "PrimFloat.ldshiftexp",
+        "PrimFloat.ltb",
+        "PrimFloat.normfr_mantissa",
+        "PrimFloat.of_uint63",
+        "PrimFloat.opp",
+        "PrimInt63.compare",
+        "PrimInt63.eqb",
+        "PrimInt63.int",
+        "PrimInt63.land",
+        "PrimInt63.lor",
+        "PrimInt63.lsl",
+        "PrimInt63.lsr",
+        "PrimInt63.ltb",
+        "PrimInt63.sub",
+        "PrimString.cat",
+        "PrimString.compare",
+        "PrimString.get",
+        "PrimString.length",
+        "PrimString.make",
+        "PrimString.string",
+        "PrimStringAxioms.compare_spec",
+        "PrimStringAxioms.of_to_list",
+        "ProofIrrelevance.proof_irrelevance",
+        "Uint63Axioms.compare_def_spec",
+        "Uint63Axioms.eqb_correct",
+        "Uint63Axioms.eqb_refl",
+        "Uint63Axioms.ltb_spec",
+        "Uint63Axioms.of_to_Z"
+      ]
+    }
+  },
+  "pilot_build": [
+    {
+      "step": "extract",
+      "seconds": 12.793895687907934,
+      "exit": 0
+    },
+    {
+      "step": "order",
+      "seconds": 0.6381876328960061,
+      "exit": 0
+    },
+    {
+      "step": "hoist",
+      "seconds": 0.1200158167630434,
+      "exit": 0
+    },
+    {
+      "step": "reference-interfaces",
+      "seconds": 16.95053445547819,
+      "exit": 0
+    },
+    {
+      "step": "metadata",
+      "seconds": 5.077291136607528,
+      "exit": 0
+    },
+    {
+      "step": "native",
+      "seconds": 18.063187644816935,
+      "exit": 0
+    },
+    {
+      "step": "link",
+      "seconds": 0.505377990193665,
+      "exit": 0
+    }
+  ],
+  "pilot_executable_sha256": "39fca4a0d3b8515e538283f2c7b59ec130062160d1c8ff47d4abe476ca207d20",
+  "pilot_builder_sha256": "04c6fd64e54cea0ec458e9cee277254dfcca816f4982d06710887150b7736c5f",
+  "pilot_main_sha256": "6d31a6d3dfbbae68ae81c2e0bdbb07dc7652f9be7ed3546e68e0367fe4cfbb03",
+  "previous_direct_ln_successes": 42,
+  "fuel_sweep": {
+    "scope": "Original constant checks using canonical dependency views.",
+    "executable_sha256": "39fca4a0d3b8515e538283f2c7b59ec130062160d1c8ff47d4abe476ca207d20",
+    "results": {
+      "8": {
+        "ln_hits": 44,
+        "median_ln_seconds": 0.073762413,
+        "runs": [
+          {
+            "fixture": "DirectImport",
+            "repeat": 0,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009065628000000001,
+            "reference_seconds": 0.003957986
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 0,
+            "checked": 64,
+            "ln_hits": 13,
+            "ln_seconds": 0.049996618,
+            "reference_seconds": 0.043717862
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 0,
+            "checked": 44,
+            "ln_hits": 17,
+            "ln_seconds": 0.014878750999999999,
+            "reference_seconds": 0.005407334
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 0,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.2969e-05,
+            "reference_seconds": 0.000115871
+          },
+          {
+            "fixture": "letE",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 3.0994e-05,
+            "reference_seconds": 3.7909e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3127e-05,
+            "reference_seconds": 2.8849e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.1935e-05,
+            "reference_seconds": 3.0041e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 1,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.008932829,
+            "reference_seconds": 0.00393486
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 1,
+            "checked": 64,
+            "ln_hits": 13,
+            "ln_seconds": 0.050284384,
+            "reference_seconds": 0.04450512
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 1,
+            "checked": 44,
+            "ln_hits": 17,
+            "ln_seconds": 0.014379737,
+            "reference_seconds": 0.0053513070000000005
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 1,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 9.274500000000001e-05,
+            "reference_seconds": 0.000101805
+          },
+          {
+            "fixture": "letE",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5988e-05,
+            "reference_seconds": 3.5048e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 3.0994e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3842e-05,
+            "reference_seconds": 2.8133e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 2,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.008612156,
+            "reference_seconds": 0.003872394
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 2,
+            "checked": 64,
+            "ln_hits": 13,
+            "ln_seconds": 0.049982071,
+            "reference_seconds": 0.044231415
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 2,
+            "checked": 44,
+            "ln_hits": 17,
+            "ln_seconds": 0.014538764000000001,
+            "reference_seconds": 0.005387786
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 2,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 7.986999999999999e-05,
+            "reference_seconds": 9.608199999999999e-05
+          },
+          {
+            "fixture": "letE",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3842e-05,
+            "reference_seconds": 3.5048e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.408e-05,
+            "reference_seconds": 2.6941e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 2.7895e-05
+          }
+        ]
+      },
+      "16": {
+        "ln_hits": 51,
+        "median_ln_seconds": 0.07445597699999999,
+        "runs": [
+          {
+            "fixture": "DirectImport",
+            "repeat": 0,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009157419,
+            "reference_seconds": 0.003834009
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 0,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.051808833,
+            "reference_seconds": 0.04306507
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 0,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013343812,
+            "reference_seconds": 0.006775618
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 0,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.0109e-05,
+            "reference_seconds": 9.7989e-05
+          },
+          {
+            "fixture": "letE",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.1935e-05,
+            "reference_seconds": 3.5048e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 2.9087e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.0981e-05,
+            "reference_seconds": 3.0994e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 1,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009171247,
+            "reference_seconds": 0.003929139
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 1,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.05225301,
+            "reference_seconds": 0.043621541
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 1,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013483523,
+            "reference_seconds": 0.006937264
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 1,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.2015e-05,
+            "reference_seconds": 0.00010108900000000001
+          },
+          {
+            "fixture": "letE",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 3.2187e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 2.718e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 3.0994e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 2,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009146213,
+            "reference_seconds": 0.0038836
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 2,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.051580908,
+            "reference_seconds": 0.042751073
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 2,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013563158,
+            "reference_seconds": 0.0068121
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 2,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.6069e-05,
+            "reference_seconds": 0.00010585799999999999
+          },
+          {
+            "fixture": "letE",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3127e-05,
+            "reference_seconds": 3.6001e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 2.9087e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.408e-05,
+            "reference_seconds": 2.9802e-05
+          }
+        ]
+      },
+      "32": {
+        "ln_hits": 51,
+        "median_ln_seconds": 0.074742082,
+        "runs": [
+          {
+            "fixture": "DirectImport",
+            "repeat": 0,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009077549,
+            "reference_seconds": 0.003821372
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 0,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.051994563,
+            "reference_seconds": 0.043555496
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 0,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013496161999999999,
+            "reference_seconds": 0.006871465
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 0,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 0.000103951,
+            "reference_seconds": 0.000107765
+          },
+          {
+            "fixture": "letE",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5988e-05,
+            "reference_seconds": 3.0994e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 2.718e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.0981e-05,
+            "reference_seconds": 3.2187e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 1,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.008800986,
+            "reference_seconds": 0.003798718
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 1,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.052238463,
+            "reference_seconds": 0.043117762
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 1,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.01338291,
+            "reference_seconds": 0.006706955
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 1,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.4161e-05,
+            "reference_seconds": 9.9897e-05
+          },
+          {
+            "fixture": "letE",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5988e-05,
+            "reference_seconds": 3.314e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.0027e-05,
+            "reference_seconds": 2.9087e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5034e-05,
+            "reference_seconds": 2.6941e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 2,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.00931525,
+            "reference_seconds": 0.003980158
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 2,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.051733973,
+            "reference_seconds": 0.042929887
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 2,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013906479,
+            "reference_seconds": 0.007316592
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 2,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.1062e-05,
+            "reference_seconds": 0.000110149
+          },
+          {
+            "fixture": "letE",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.2888e-05,
+            "reference_seconds": 3.9101e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3842e-05,
+            "reference_seconds": 3.0041e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3842e-05,
+            "reference_seconds": 2.9087e-05
+          }
+        ]
+      },
+      "64": {
+        "ln_hits": 51,
+        "median_ln_seconds": 0.07480120900000001,
+        "runs": [
+          {
+            "fixture": "DirectImport",
+            "repeat": 0,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009164572,
+            "reference_seconds": 0.003961327
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 0,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.052283525,
+            "reference_seconds": 0.04274678
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 0,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.013112785,
+            "reference_seconds": 0.00649619
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 0,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 9.6321e-05,
+            "reference_seconds": 0.000106811
+          },
+          {
+            "fixture": "letE",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5034e-05,
+            "reference_seconds": 3.2902e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.1935e-05,
+            "reference_seconds": 3.7909e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 0,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.1219e-05,
+            "reference_seconds": 2.9802e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 1,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009641647,
+            "reference_seconds": 0.003924848
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 1,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.052544593,
+            "reference_seconds": 0.043091064
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 1,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.01380253,
+            "reference_seconds": 0.006969691
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 1,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 8.2732e-05,
+            "reference_seconds": 0.000113963
+          },
+          {
+            "fixture": "letE",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.4796e-05,
+            "reference_seconds": 3.5048e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3842e-05,
+            "reference_seconds": 3.0041e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 1,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.3127e-05,
+            "reference_seconds": 2.9087e-05
+          },
+          {
+            "fixture": "DirectImport",
+            "repeat": 2,
+            "checked": 26,
+            "ln_hits": 9,
+            "ln_seconds": 0.009016276,
+            "reference_seconds": 0.003988981
+          },
+          {
+            "fixture": "NestedPipeline",
+            "repeat": 2,
+            "checked": 64,
+            "ln_hits": 14,
+            "ln_seconds": 0.052646401,
+            "reference_seconds": 0.043087721
+          },
+          {
+            "fixture": "QuotImport",
+            "repeat": 2,
+            "checked": 44,
+            "ln_hits": 23,
+            "ln_seconds": 0.012977362000000001,
+            "reference_seconds": 0.006513358
+          },
+          {
+            "fixture": "consts_admissible",
+            "repeat": 2,
+            "checked": 4,
+            "ln_hits": 2,
+            "ln_seconds": 9.2029e-05,
+            "reference_seconds": 0.000118017
+          },
+          {
+            "fixture": "letE",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.5034e-05,
+            "reference_seconds": 3.2902e-05
+          },
+          {
+            "fixture": "natVal_3000",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.0027e-05,
+            "reference_seconds": 4.2915e-05
+          },
+          {
+            "fixture": "natVal_huge",
+            "repeat": 2,
+            "checked": 1,
+            "ln_hits": 1,
+            "ln_seconds": 2.408e-05,
+            "reference_seconds": 2.9802e-05
+          }
+        ]
+      }
+    }
+  },
+  "pilot": {
+    "fuel": 8,
+    "environment_scope": "Both workers check the complete original translated syntax. Compare checked exports declaration by declaration.",
+    "constant_scope": "Original constant checks over canonical dependency views.",
+    "runs": {
+      "env-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5008905557915568,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.017838001,
+        "reference_seconds": 0.007380962
+      },
+      "env-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5009809788316488,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 217088,
+        "result": "import declined"
+      },
+      "env-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.5009545674547553,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.061136961,
+        "reference_seconds": 0.054928064
+      },
+      "env-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5009795511141419,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.018065929,
+        "reference_seconds": 0.009114981
+      },
+      "env-bad_bvar": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/bad_bvar.ndjson",
+        "input_sha256": "f3386dea6dc591729d4899ef9c17558e39bbd075ffe03a1bb56a37aaa04aa84e",
+        "elapsed_seconds": 0.5010065222159028,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "declined",
+        "equal": true,
+        "ln_seconds": 0.000121117,
+        "reference_seconds": 8.0109e-05
+      },
+      "env-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.5010236883535981,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000154972,
+        "reference_seconds": 0.000132084
+      },
+      "env-int32": {
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+        "elapsed_seconds": 112.10114902164787,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 165720064,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 51.641705036,
+        "reference_seconds": 51.270439148
+      },
+      "env-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5008915010839701,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000120878,
+        "reference_seconds": 9.7036e-05
+      },
+      "env-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5010823113843799,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 221184,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000127077,
+        "reference_seconds": 9.203e-05
+      },
+      "env-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5010176366195083,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 217088,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.00012207,
+        "reference_seconds": 9.1076e-05
+      },
+      "env-s1": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/tools/benchmarks/cslib-timeouts-20261128/s1-r5-original.ndjson",
+        "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+        "elapsed_seconds": 167.65286145638674,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 541622272,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 82.945719957,
+        "reference_seconds": 84.283311129
+      },
+      "env-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.5011273194104433,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 274432,
+        "result": "import declined"
+      },
+      "env-unsafe_axiom": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/unsafe_axiom.ndjson",
+        "input_sha256": "a8b5690fc3f1d4cc372745e4575d9880d3b8d501668910030fa62466427f123e",
+        "elapsed_seconds": 0.5009789131581783,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "import declined"
+      },
+      "body-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5009449291974306,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 221184,
+        "compared": 26,
+        "ln_successes": 9
+      },
+      "body-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5011568944901228,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 274432,
+        "result": "import declined"
+      },
+      "body-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.5010431427508593,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "compared": 64,
+        "ln_successes": 13
+      },
+      "body-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5009549129754305,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "compared": 44,
+        "ln_successes": 17
+      },
+      "body-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.5009236130863428,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 192512,
+        "compared": 4,
+        "ln_successes": 2
+      },
+      "body-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5009636199101806,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5010369177907705,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 221184,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5009106956422329,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 196608,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.5010704770684242,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 229376,
+        "result": "import declined"
+      }
+    }
+  }
+}
