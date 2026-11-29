@@ -48,8 +48,8 @@ Context (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtor
 
 (** An application node whose stored codomain is a sort is typed at it. *)
 Lemma app_node_sort_codomain {Γ na sA sB A s f a U} :
-  Σ ;;; Γ |- tApp na sA sB A (tSort s) f a : U ->
-  Σ ;;; Γ |- tApp na sA sB A (tSort s) f a : tSort s.
+  Σ ⨾ Γ ⊢ tApp na sA sB A (tSort s) f a : U ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A (tSort s) f a : tSort s.
 Proof.
   intro h.
   pose proof (annotated_app_head h) as hf.
@@ -62,7 +62,7 @@ Qed.
     motive applied to the quotient element, a proposition. *)
 Lemma quot_ind_spine_irrelevant Γ ind u decl n1 n2 n3 n4 n5 T :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  Σ ;;; Γ |- mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
   is_irrelevant typing Σ Γ T.
 Proof.
   intros d hk h.
@@ -101,9 +101,9 @@ Qed.
 Lemma case_guard_conversion_transport
     (headInjectivity : DeclarativeComparisonInjectivity Σ) {Δ lt rt lu ru s s'} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
-  Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  convSpec0 typing Σ Δ  lt rt (tSort s) ->
-  convSpec0 typing Σ Δ  lu ru (tSort s').
+  Σ ⨾ Δ ⊢ lu : tSort s' -> Σ ⨾ Δ ⊢ ru : tSort s' ->
+  Σ ⨾ Δ ⊢ lt ≡ rt : tSort s ->
+  Σ ⨾ Δ ⊢ lu ≡ ru : tSort s'.
 Proof.
   intros cl cr hl hr c.
   pose proof (chain_trans (chain_sym cl) (chain_trans (chain_of_conv c) cr)) as ch.
@@ -112,8 +112,8 @@ Qed.
 (** The [n]-th argument of a typed spine is typed at its stored domain, and
     the domain at the stored domain sort. *)
 Lemma spine_argument_typing {Γ f args T n a} :
-  Σ ;;; Γ |- mkApps f args : T -> nth_error args n = Some a ->
-  (Σ ;;; Γ |- a.(aa_arg) : a.(aa_dom)) × (Σ ;;; Γ |- a.(aa_dom) : tSort a.(aa_sdom)).
+  Σ ⨾ Γ ⊢ mkApps f args : T -> nth_error args n = Some a ->
+  (Σ ⨾ Γ ⊢ a.(aa_arg) : a.(aa_dom)) × (Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom)).
 Proof.
   induction args as [|b args ih] in f, T, n |- *;
     [intros typed selected; destruct n; discriminate selected|].
@@ -130,8 +130,8 @@ Qed.
     typed fixpoint spines with equal erased definitions are stuck at an
     irrelevant recursive argument together. *)
 Lemma fix_argument_relevance_erasure {Γ Γ' mfix mfix' idx args args' T T' narg fn a a'} :
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
-  Σ ;;; Γ' |- mkApps (tFix mfix' idx) args' : T' ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
+  Σ ⨾ Γ' ⊢ mkApps (tFix mfix' idx) args' : T' ->
   map erase_def mfix = map erase_def mfix' ->
   unfold_fix mfix idx = Some (narg, fn) ->
   nth_error args narg = Some a -> nth_error args' narg = Some a' ->
@@ -163,7 +163,7 @@ Qed.
     this mismatch never occurs on a typed term. *)
 Lemma quot_lift_argument_relevant {Γ c u decl n1 n2 n3 n4 n5 n6 T} :
   declared_constant Σ c decl -> decl.(cst_quot) = Some QuotLift ->
-  Σ ;;; Γ |- mkApps (tConst c u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst c u) [n1; n2; n3; n4; n5; n6] : T ->
   isSortRel n6.(aa_sdom) Relevant.
 Proof.
   intros d hk typed.
@@ -184,7 +184,7 @@ Qed.
 
 Lemma quot_lift_irrelevant_absurd {Γ c u decl n1 n2 n3 n4 n5 n6 T} :
   declared_constant Σ c decl -> decl.(cst_quot) = Some QuotLift ->
-  Σ ;;; Γ |- mkApps (tConst c u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst c u) [n1; n2; n3; n4; n5; n6] : T ->
   isSortRel n6.(aa_sdom) Irrelevant -> False.
 Proof.
   intros d hk typed hi. rw (quot_lift_argument_relevant d hk typed) in hi. discriminate hi.
@@ -198,8 +198,8 @@ Lemma case_guard_transport_forms
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Δ cd lt rt lu ru s s' sl sr nl nr} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
-  Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  convSpec0 typing Σ Δ  lt rt (tSort s) ->
+  Σ ⨾ Δ ⊢ lu : tSort s' -> Σ ⨾ Δ ⊢ ru : tSort s' ->
+  Σ ⨾ Δ ⊢ lt ≡ rt : tSort s ->
   TypingCertificates.deep_type Σ Δ lu nl sl -> TypingCertificates.deep_type Σ Δ ru nr sr ->
   constructor_fields_are_proofs cd = true ->
   normal_case_guard Σ cd nl nr = true.
@@ -216,12 +216,12 @@ Qed.
 Lemma case_guard_conversion
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Γ ci p c brs T} (d : irrelevant_case_data Σ Γ ci p c brs) {nl nr} :
-  Σ ;;; Γ |- tCase ci p c brs : T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   normal_derivation Σ (nj_type (ic_context d) (ic_left d) nl p.(psort)) ->
   normal_derivation Σ (nj_type (ic_context d) (ic_right d) nr p.(psort)) ->
   normal_case_guard Σ (ic_cdecl d) nl nr = true ->
   constructor_fields_are_proofs (ic_cdecl d) = true ×
-  convSpec0 typing Σ (ic_context d)  (ic_left d) (ic_right d) (tSort p.(psort)).
+  Σ ⨾ ic_context d ⊢ ic_left d ≡ ic_right d : tSort p.(psort).
 Proof.
   intros typed dl dr guard.
   destruct (normal_case_guard_true _ _ _ _ guard) as [fields eqb].
@@ -235,8 +235,8 @@ Lemma case_guard_transport
     (headInjectivity : DeclarativeComparisonInjectivity Σ)
     {Δ cd lt rt lu ru s s' nl nr} :
   Chain Σ Δ lt lu -> Chain Σ Δ rt ru ->
-  Σ ;;; Δ |- lu : tSort s' -> Σ ;;; Δ |- ru : tSort s' ->
-  convSpec0 typing Σ Δ  lt rt (tSort s) ->
+  Σ ⨾ Δ ⊢ lu : tSort s' -> Σ ⨾ Δ ⊢ ru : tSort s' ->
+  Σ ⨾ Δ ⊢ lt ≡ rt : tSort s ->
   normal_derivation Σ (nj_type Δ lu nl s') -> normal_derivation Σ (nj_type Δ ru nr s') ->
   constructor_fields_are_proofs cd = true ->
   normal_case_guard Σ cd nl nr = true.

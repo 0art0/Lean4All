@@ -59,17 +59,17 @@ Proof.
    apply type_Rel with(decl:=proof_type_decl);[exact proof_first_context|reflexivity].
  - constructor;split;reflexivity.
 Qed.
-Lemma proof_variables_sorted:typing Σ proof_variables_context(tRel 2)(tSort sSProp).
+Lemma proof_variables_sorted:Σ ⨾ proof_variables_context ⊢ tRel 2 : tSort sSProp.
 Proof.
  change(typing Σ proof_variables_context(tRel 2)(lift0 3(tSort sSProp))).
  apply type_Rel with(decl:=proof_type_decl);[exact proof_variables_local|reflexivity].
 Qed.
-Lemma proof_variables_first:typing Σ proof_variables_context(tRel 1)(tRel 2).
+Lemma proof_variables_first:Σ ⨾ proof_variables_context ⊢ tRel 1 : tRel 2.
 Proof.
  change(typing Σ proof_variables_context(tRel 1)(lift0 2(tRel 0))).
  apply type_Rel with(decl:=proof_first_decl);[exact proof_variables_local|reflexivity].
 Qed.
-Lemma proof_variables_second:typing Σ proof_variables_context(tRel 0)(tRel 2).
+Lemma proof_variables_second:Σ ⨾ proof_variables_context ⊢ tRel 0 : tRel 2.
 Proof.
  change(typing Σ proof_variables_context(tRel 0)(lift0 1(tRel 1))).
  apply type_Rel with(decl:=proof_second_decl);[exact proof_variables_local|reflexivity].
@@ -163,7 +163,7 @@ Module C:=TypingCertificates.
 Section TypedCycle.
 Context {cycle_guard:GuardChecker}.
 Lemma loop_B Γ (local:wf_local cycle_env Γ):
- typing cycle_env Γ cycle_B(tSort Sort.type0).
+ cycle_env ⨾ Γ ⊢ cycle_B : tSort Sort.type0.
 Proof.
  replace Sort.type0 with (subst_instance [] Sort.type0) by
    (apply closedu_subst_instance_univ;reflexivity).
@@ -174,7 +174,7 @@ Proof.
  - constructor.
 Qed.
 Lemma loop_P Γ (local:wf_local cycle_env Γ):
- typing cycle_env Γ cycle_U(tSort sSProp).
+ cycle_env ⨾ Γ ⊢ cycle_U : tSort sSProp.
 Proof.
  eapply type_Ind with(u:=[])(mdecl:=cycle_block cycle_P_body)(idecl:=cycle_P_body).
  - exact local.
@@ -189,7 +189,7 @@ Lemma loop_B_local Γ (local:wf_local cycle_env Γ):
  wf_local cycle_env(Γ,,vass cycle_name Sort.type0 cycle_B).
 Proof. constructor;[exact local|exact(loop_B_judgment _ local)]. Qed.
 Lemma loop_type_typed Γ (local:wf_local cycle_env Γ):
- typing cycle_env Γ loop_type(tSort sSProp).
+ cycle_env ⨾ Γ ⊢ loop_type : tSort sSProp.
 Proof. apply type_Prod;[exact(loop_B_judgment _ local)|exact(loop_P _ (loop_B_local _ local))]. Qed.
 Lemma loop_type_judgment Γ (local:wf_local cycle_env Γ):
  lift_typing typing cycle_env Γ(j_vass_s cycle_irrelevant_name loop_type sSProp).
@@ -197,7 +197,7 @@ Proof. split;[exact tt|]. exists sSProp. split;[exact(loop_type_typed _ local)|]
 Lemma loop_fix_local : wf_local cycle_env(fix_context [loop_def]).
 Proof. change(wf_local cycle_env [vass cycle_irrelevant_name sSProp loop_type]).
  constructor;[constructor|exact(loop_type_judgment _ localenv_nil)]. Qed.
-Lemma loop_body_typed : typing cycle_env(fix_context [loop_def])loop_body loop_type.
+Lemma loop_body_typed : cycle_env ⨾ fix_context [loop_def] ⊢ loop_body : loop_type.
 Proof.
  apply type_Lambda.
  - exact(loop_B_judgment _ loop_fix_local).
@@ -217,7 +217,7 @@ Proof.
 Qed.
 Context (accepted:PCUICGuard.guard Fix cycle_env [] [loop_def])
  (obligations:guard_obligations cycle_env [loop_def]=[]).
-Lemma loop_fix_typed : typing cycle_env [] loop_fix loop_type.
+Lemma loop_fix_typed : cycle_env ⨾ [] ⊢ loop_fix : loop_type.
 Proof.
  apply type_Fix with(decl:=loop_def).
  - constructor.
@@ -229,7 +229,7 @@ Proof.
  - reflexivity.
  - rw obligations. constructor.
 Qed.
-Lemma loop_value_typed : typing cycle_env [] cycle_value cycle_B.
+Lemma loop_value_typed : cycle_env ⨾ [] ⊢ cycle_value : cycle_B.
 Proof.
  apply type_Construct with(mdecl:=cycle_block cycle_N_body)(idecl:=cycle_N_body)(cdecl:=cycle_ctor cycle_N).
  - constructor.
@@ -237,7 +237,7 @@ Proof.
  - repeat split;constructor.
  - constructor.
 Qed.
-Lemma loop_typed : typing cycle_env [] loop_term cycle_U.
+Lemma loop_typed : cycle_env ⨾ [] ⊢ loop_term : cycle_U.
 Proof.
  change(typing cycle_env [] loop_term(cycle_U{0:=cycle_value})). apply type_App.
  - exact(loop_B_judgment _ localenv_nil).
@@ -277,7 +277,7 @@ Proof. reflexivity. Qed.
 (** A term-normal certificate and the guard transport laws alone do not imply
     selected head-reduction accessibility for SProp proofs. *)
 Theorem proof_certificate_without_accessibility :
- typing cycle_env [] loop_term cycle_U *
+ (cycle_env ⨾ [] ⊢ loop_term : cycle_U) *
  (C.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)cycle_U loop_P_normal sSProp *
  (~Acc(fun next source=>∥positivity_step cycle_env [] source next∥)loop_term)).
 Proof. exact(loop_typed I eq_refl,(loop_normalized I eq_refl,loop_inaccessible _ _)). Qed.

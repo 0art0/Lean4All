@@ -177,7 +177,7 @@ Lemma inst_ty_strip_sort pp pu params n : forall d T s s' Δ T' sI Δc Tc sc,
 Proof.
   induction n as [|n IH]; intros d T s s' Δ T' sI Δc Tc sc h1 h2 hs.
   - cbn in h1, h2. injection h1 as _ _ <-. injection h2 as _ _ <-. exact hs.
-  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  |  | T0 IHT0 sU f0 IHf0 ]; intros s' d h1 h2;
+  - clear hs. revert d h1 h2. revert s'. induction T as [ |  |  |  | s0 s0' A IHA | na sA sB T1 IHT1 T2 IHT2 |  |  |  |  |  |  |  |  |  |  |  | T0 IHT0 sU f0 IHf0 | literal_family literal_payload ]; intros s' d h1 h2;
       try (cbn in h2; discriminate).
     { destruct (inst_ty_up pp pu params d s0 s0' A) as [s1 [s1' e]]. rw e in h1. exact (IHA s' d h1 h2). }
     destruct (inst_ty_prod_sort pp pu params d na sA sB T1 T2) as [sA' [sB' [e hsB]]]. rw e in h1.
@@ -991,8 +991,8 @@ Section Prems.
       block.  The model reads the obligations through this lemma only. *)
   Lemma fix_prems_obligation_types Γ mfix obs :
     fix_prems Σ g Γ mfix -> FixShape.fix_obligations Σ mfix = Some obs ->
-    All (fun ob => ((Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × Pty Σ g Γ (ob_lambda ob) (ob_pi ob)) ×
-                   ((Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob)) × Pty Σ g Γ (ob_pi ob) (tSort (ob_pi_sort ob)))) obs.
+    All (fun ob => ((Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × Pty Σ g Γ (ob_lambda ob) (ob_pi ob)) ×
+                   ((Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) × Pty Σ g Γ (ob_pi ob) (tSort (ob_pi_sort ob)))) obs.
   Proof.
     intros (_ & _ & _ & _ & _ & hobs) ho. rw PCUICStructuralGuard.structural_obligations_spec in hobs. unfold FixShape.fix_obligation_list in hobs. rw ho in hobs.
     eapply All_impl; [exact hobs|]. intros ob [h1 h2]. exact (tpx_tp Σ g h1, tpx_tp Σ g h2).

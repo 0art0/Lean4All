@@ -18,7 +18,7 @@ Section ClosednessWithoutStability.
 Context {criterion : PositivityCriterion} {cf : checker_flags} {gc : GuardChecker}
   {Σ : global_env_ext} {valid : @wf criterion cf gc Σ.1}.
 
-Example abstract_subject_closed Γ t A (typed : typing Σ Γ t A) :
+Example abstract_subject_closed Γ t A (typed : Σ ⨾ Γ ⊢ t : A) :
   closedn #|Γ| t.
 Proof. exact (subject_closed (wfΣ := valid) typed). Qed.
 End ClosednessWithoutStability.
@@ -42,7 +42,7 @@ Context {criterion : PositivityCriterion} {stable : PositivityStable}
 (** The full boundary proof must work for an arbitrary selected criterion,
     not merely for the two provided concrete instances. *)
 Example abstract_typing_boundary Γ t A :
-  typing Σ Γ t A -> ∑ s, typing Σ Γ A (tSort s).
+  Σ ⨾ Γ ⊢ t : A -> ∑ s, Σ ⨾ Γ ⊢ A : tSort s.
 Proof. apply annotated_typing_boundary. Qed.
 End AbstractBoundary.
 
@@ -52,7 +52,7 @@ Local Instance selected_positivity : PositivityCriterion :=
   comparison_positivity_criterion (convSpec0 typing).
 
 Example comparison_typing_boundary (Σ : global_env_ext) (wellformed : wf Σ) Γ t A :
-  typing Σ Γ t A -> ∑ s, typing Σ Γ A (tSort s).
+  Σ ⨾ Γ ⊢ t : A -> ∑ s, Σ ⨾ Γ ⊢ A : tSort s.
 Proof. apply (annotated_typing_boundary (wfΣ := wellformed)). Qed.
 End ComparisonBoundary.
 
@@ -69,7 +69,7 @@ Context {criterion : PositivityCriterion} {stable : PositivityStable}
 Example abstract_normal_comparison Γ t u A n m nA mA s s'
     (left : TypingCertificates.deep_normal Σ Γ t n A nA s)
     (right : TypingCertificates.deep_normal Σ Γ u m A mA s') :
-  (normal_form_eqb Σ n m = true) <~> convSpec0 typing Σ Γ  t u A.
+  (normal_form_eqb Σ n m = true) <~> Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   exact (certified_normal_comparison_iff_from_injectivity
     wellformed normalizes injective head_injective left right).
@@ -88,7 +88,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 Local Instance selected_ordinary_positivity : PositivityCriterion :=
   nested_positivity_criterion.
 Example ordinary_typing_boundary (Σ : global_env_ext) (wellformed : wf Σ) Γ t A :
-  typing Σ Γ t A -> ∑ s, typing Σ Γ A (tSort s).
+  Σ ⨾ Γ ⊢ t : A -> ∑ s, Σ ⨾ Γ ⊢ A : tSort s.
 Proof. apply (annotated_typing_boundary (wfΣ := wellformed)). Qed.
 End OrdinaryBoundary.
 
@@ -97,7 +97,7 @@ End OrdinaryBoundary.
 Example lookup_conversion_without_positivity
     {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
     (Σ : global_env_ext) Γ  t u A
-    (converted : convSpec0 typing Σ Γ  t u A) Σ'
+    (converted : Σ ⨾ Γ ⊢ t ≡ u : A) Σ'
     (agreement : PCUICWeakeningEnv.lookup_agree Σ.1 Σ') :
-    convSpec0 typing (Σ', Σ.2) Γ  t u A :=
+    (Σ', Σ.2) ⨾ Γ ⊢ t ≡ u : A :=
   @weakening_env_convSpec0_lookup cf gc gcc Σ Γ  t u A converted Σ' agreement.

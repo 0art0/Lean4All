@@ -15,8 +15,8 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Set Default Goal Selector "!".
 
 Lemma annotated_smash_instance u (Δ Γ : context) :
-  subst_instance u (smash_context Δ Γ) =
-  smash_context (subst_instance u Δ) (subst_instance u Γ).
+  (smash_context Δ Γ)@[u] =
+  smash_context Δ@[u] Γ@[u].
 Proof.
   induction Γ as [|[na [b|] A sd] Γ ih] in Δ |- *; [reflexivity| |].
   - change ((smash_context (subst_context [b] 0 Δ) Γ)@[u] =

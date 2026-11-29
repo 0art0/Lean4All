@@ -5,6 +5,7 @@ From MetaRocq.Template Require Ast AstUtils.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial
  TemplateConversionTwoContexts TemplateConversionBackend TemplateConversionExecution
  TemplateConversionDeltaFreeTotality TemplateConversionDeltaFreeWork.
+From MetaRocq.SafeChecker Require TemplateBetaSpine.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import Lia.
@@ -111,7 +112,7 @@ Proof.
  destruct shape as [atom [rebuilt atom_self]].
  pose proof (continued := orec_graph_returns reference _ _ _ self).
  rewrite template_split_body_step in continued by reflexivity.
- cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_step
+ cbn [TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.whnf_step
  TemplatePartial.action_bind TemplatePartial.lift_option TemplatePartial.call_whnf
  orec_bind template_split_import] in continued.
  destruct (orec_returns_call_inv reference _ _ _ continued) as [value [called continued']].
@@ -134,6 +135,41 @@ Proof.
  intros atom start finish. depelim start.
  rewrite (AstUtils.decompose_app_mkApps head arguments ltac:(rewrite atom; reflexivity)) in finish.
  exists last. split; [exact finish|lia].
+Qed.
+
+(** Weak-head evaluation of a lambda applied to a nonempty spine is the
+    multi-argument beta step, at a strictly smaller cost. *)
+Lemma lambda_application_work Γ na domain body argument arguments result work :
+ head_work Γ (Ast.tApp (Ast.tLambda na domain body) (argument :: arguments)) result work ->
+ exists remaining, head_work Γ (TemplateBetaSpine.beta_spine argument [] body arguments) result remaining /\ S remaining <= work.
+Proof.
+ intro execution. apply head_weighted in execution.
+ cbn [TemplatePartial.whnf_step TemplatePartial.action_bind TemplatePartial.call_whnf orec_bind] in execution.
+ depelim execution. destruct value as [middle|]; cbn in execution; [|now depelim execution].
+ pose proof (head_weighted Γ _ middle called H) as lambda.
+ cbn [TemplatePartial.whnf_step] in lambda. depelim lambda.
+ cbn [AstUtils.decompose_app app TemplatePartial.p_application_step TemplatePartial.call_whnf] in execution.
+ depelim execution. depelim execution.
+ lazymatch goal with
+ | call : local_calls (request_whnf Γ (TemplateBetaSpine.beta_spine _ _ _ _)) _ ?cost |- _ =>
+    exists cost; split; [exact call|lia]
+ end.
+Qed.
+
+(** Pending arguments resumed after a multi-argument beta step extend its
+    spine, at no greater cost. *)
+Lemma beta_spine_resume Γ argument body arguments extra result work :
+ head_work Γ (Ast.mkApps (TemplateBetaSpine.beta_spine argument [] body arguments) extra) result work ->
+ exists remaining, head_work Γ (TemplateBetaSpine.beta_spine argument [] body (arguments ++ extra)) result remaining /\ remaining <= work.
+Proof.
+ intro execution.
+ destruct (TemplateBetaSpine.beta_spine_app arguments argument [] body extra eq_refl)
+  as [same|[na [domain [inner [first [rest [stuck spine]]]]]]].
+ - rewrite same in execution. exists work. split; [exact execution|lia].
+ - rewrite stuck in execution. rewrite spine.
+   destruct (lambda_application_work Γ na domain inner first rest result work execution)
+    as [remaining [computed cost]].
+   exists remaining. split; [exact computed|lia].
 Qed.
 
 Definition head_resumption budget := forall Γ subject middle extra result first last,
@@ -160,12 +196,13 @@ Proof.
  - eapply dispatch_reflexive_fuse; [reflexivity|exact start|exact finish].
  - cbn [TemplatePartial.p_application_step TemplatePartial.call_whnf] in start.
    depelim start. depelim start.
-   destruct (resume Γ (Ast.mkApps (Ast.subst0 [argument] body) arguments) middle extra result
+   destruct (resume Γ (TemplateBetaSpine.beta_spine argument [] body arguments) middle extra result
     called last ltac:(lia) H finish) as [work [computed cost]].
-   rewrite AstUtils.mkApps_app in computed.
-   exists (S (work + 1)). split; [|lia].
+   destruct (beta_spine_resume Γ argument body arguments extra result work computed)
+    as [fused [fused_computed fused_cost]].
+   exists (S (fused + 1)). split; [|lia].
    cbn [TemplatePartial.p_application_step TemplatePartial.call_whnf].
-   econstructor; [exact computed|constructor].
+   econstructor; [exact fused_computed|constructor].
 Qed.
 
 Lemma selected_append {X} (arguments extra : list X) index value :

@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** * Template-level operations of the direct checker
 
@@ -8,6 +9,7 @@
     without a recursive call. No annotation recovery or PCUIC term
     construction occurs here. *)
 From MetaRocq.Utils Require Import utils.
+From MetaRocq.SafeChecker Require Export TemplateDeclarationIndex.
 From MetaRocq.Common Require Import BasicAst Universes UniversesDec.
 From MetaRocq.Template Require Import Ast AstUtils TemplateBasicAst.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalForms.
@@ -20,6 +22,7 @@ Module E := Ast.Env.
 Module B := TemplateBasicAst.
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Record template_universe_comparison := {
   template_sort_compare : sort -> sort -> option bool;
   (** [leq_sort], used only by checks up to cumulativity (ruling 26). *)
@@ -107,8 +110,59 @@ Fixpoint pcuic_masks_of (ds : PCUICAst.PCUICEnvironment.global_declarations)
   | _ :: ds => pcuic_masks_of ds
   end.
 
-Definition template_summary_of (ds : E.global_declarations) : template_env_summary :=
+Definition template_summary_reference (ds : E.global_declarations) : template_env_summary :=
   {| summary_quots := template_quots_of ds; summary_masks := template_masks_of ds |}.
+
+(** A persistent fold: one declaration contributes only its own scheduling
+    metadata. The older lists are shared, including on temporary branches. *)
+Definition template_summary_extend kn declaration tail : template_env_summary :=
+ {| summary_quots := match declaration with
+    | E.ConstantDecl cb => match cb.(E.cst_quot) with
+       | Some _ => kn :: tail.(summary_quots) | None => tail.(summary_quots) end
+    | _ => tail.(summary_quots) end;
+    summary_masks := match declaration with
+    | E.InductiveDecl md =>
+        PCUICToTemplateMovable.template_block_masks kn md ++ tail.(summary_masks)
+    | _ => tail.(summary_masks) end |}.
+
+Lemma template_summary_reference_cons kn declaration ds :
+ template_summary_reference ((kn,declaration)::ds) =
+ template_summary_extend kn declaration (template_summary_reference ds).
+Proof.
+ destruct declaration as [cb|md].
+ - unfold template_summary_reference, template_summary_extend, template_quots_of.
+   cbn [template_masks_of filter map fst snd].
+   destruct cb.(E.cst_quot); reflexivity.
+ - reflexivity.
+Qed.
+
+Definition template_share_summary ds
+ (compute : unit -> { summary : template_env_summary |
+                      summary = template_summary_reference ds }) := compute tt.
+
+Fixpoint template_summary_witness ds :
+ { summary : template_env_summary | summary = template_summary_reference ds }.
+Proof.
+ refine (template_share_summary ds (fun _ => _)).
+ destruct ds as [|[kn declaration] ds].
+ - exact (@exist _ _ template_empty_summary eq_refl).
+ - destruct (template_summary_witness ds) as [summary same].
+   refine (@exist _ _ (template_summary_extend kn declaration summary) _).
+   rewrite same. symmetry. apply template_summary_reference_cons.
+Defined.
+
+(** Thunks keep unused preparation out of reference and extracted execution.
+    Selecting the efficient branch requires exact equality to the reference. *)
+Definition template_equal_summary
+ (reference efficient : unit -> template_env_summary)
+ (agreement : forall _ : unit, efficient tt = reference tt) := reference tt.
+Definition template_summary_of (ds : E.global_declarations) : template_env_summary :=
+ template_equal_summary (fun _ => template_summary_reference ds)
+   (fun _ => proj1_sig (template_summary_witness ds))
+   (fun _ => proj2_sig (template_summary_witness ds)).
+Lemma template_summary_shared_exact ds :
+ proj1_sig (template_summary_witness ds) = template_summary_reference ds.
+Proof. exact (proj2_sig (template_summary_witness ds)). Qed.
 
 Definition pcuic_summary_of (ds : PCUICAst.PCUICEnvironment.global_declarations) : template_env_summary :=
   {| summary_quots := pcuic_quots_of ds; summary_masks := pcuic_masks_of ds |}.
@@ -178,8 +232,8 @@ Local Notation "x &&? y" := (template_and x (fun _ => y)) (at level 45, right as
 Local Notation "'let*' x ':=' a 'in' b" :=
  (match a with Some x => b | None => None end) (at level 10, x pattern, a at level 100, b at level 200).
 
-Fixpoint template_lookup (Σ : E.global_declarations) kn : option E.global_decl :=
- match Σ with [] => None | (name,d)::Σ => if eqb name kn then Some d else template_lookup Σ kn end.
+Definition template_lookup (Σ : E.global_declarations) : kername -> option E.global_decl :=
+ template_shared_lookup Σ.
 Definition template_inductive Σ ind : option (E.mutual_inductive_body * E.one_inductive_body) :=
  let* d := template_lookup Σ ind.(inductive_mind) in
  match d with E.InductiveDecl md =>
@@ -192,7 +246,7 @@ Definition template_recursive_subst is_cofix (ds : B.mfixpoint T.term) : list T.
  let fix walk n := match n with 0 => [] | S k =>
    (if is_cofix then T.tCoFix ds k else T.tFix ds k) :: walk k end in walk (List.length ds).
 Definition template_unfold is_cofix ds idx : option (nat * T.term) :=
- option_map (fun d => (d.(B.rarg), T.subst0 (template_recursive_subst is_cofix ds) d.(B.dbody)))
+ option_map (fun d => (d.(B.rarg), TemplateSyntaxSharing.shared_subst0 (template_recursive_subst is_cofix ds) d.(B.dbody)))
    (nth_error ds idx).
 (** The [k]-th product binder of a declared type, skipping local definitions.
     Typing pins a binder's relevance to the sort of its domain, so a
@@ -210,9 +264,9 @@ Definition template_fix_relevance (ds : B.mfixpoint T.term) idx : option relevan
 Definition template_inductive_subst ind inst md : list T.term :=
  List.rev (mapi (fun k _ => T.tInd (mkInd ind.(inductive_mind) k) inst) md.(E.ind_bodies)).
 Definition template_constructor_type ind inst md cd :=
- T.subst0 (template_inductive_subst ind inst md) (subst_instance inst cd.(E.cstr_type)).
+ TemplateSyntaxSharing.shared_subst0 (template_inductive_subst ind inst md) (subst_instance inst cd.(E.cstr_type)).
 Definition template_fix_context (ds : B.mfixpoint T.term) : E.context :=
- List.rev (mapi (fun k d => E.vass d.(B.dname) (T.lift k 0 d.(B.dtype))) ds).
+ List.rev (mapi (fun k d => E.vass d.(B.dname) (TemplateSyntaxSharing.shared_lift k 0 d.(B.dtype))) ds).
 
 (** Declaration contexts keep let-bindings. Substitutions materialize them
     from the preceding arguments, so neither iota nor predicate application
@@ -230,7 +284,7 @@ Fixpoint template_context_values_outer (ctx : E.context) (values args : list T.t
  match ctx with
  | [] => Some (values,args)
  | d::ctx => match d.(B.decl_body) with
-   | Some body => template_context_values_outer ctx (T.subst0 values body :: values) args
+   | Some body => template_context_values_outer ctx (TemplateSyntaxSharing.shared_subst0 values body :: values) args
    | None => match args with [] => None | a::args => template_context_values_outer ctx (a::values) args end
    end end.
 Definition template_context_values ctx args : option (list T.term) :=
@@ -238,7 +292,7 @@ Definition template_context_values ctx args : option (list T.term) :=
  match rest with [] => Some values | _ => None end.
 Fixpoint template_subst_context subs k (ctx : E.context) : E.context :=
  match ctx with [] => [] | d::ctx =>
-   B.map_decl (T.subst subs (List.length ctx + k)) d :: template_subst_context subs k ctx end.
+   B.map_decl (TemplateSyntaxSharing.shared_subst subs (List.length ctx + k)) d :: template_subst_context subs k ctx end.
 Fixpoint template_context_names names (ctx : E.context) : option E.context :=
  match names,ctx with
  | [],[] => Some []
@@ -270,7 +324,7 @@ Definition template_predicate_context ci md id (p : T.predicate T.term) :=
    let* indices := template_context_names names indices in
    let count := List.length indices in
    let selfType := T.mkApps (T.tInd ci.(ci_ind) p.(T.puinst))
-     (List.map (T.lift count 0) p.(T.pparams) ++ template_context_arguments indices 0) in
+     (List.map (TemplateSyntaxSharing.shared_lift count 0) p.(T.pparams) ++ template_context_arguments indices 0) in
    Some (E.vass selfName selfType :: indices)
  end.
 (** The motive as a function: the return type abstracted over the predicate
@@ -299,13 +353,13 @@ Definition template_branch_application ci md id (p : T.predicate T.term) cd k na
  let* fields := template_fields_context ci.(ci_ind) p.(T.puinst) md cd p.(T.pparams) names in
  let count := List.length fields in
  let* params := template_parameter_values md p.(T.puinst) p.(T.pparams) in
- let indices := List.map (fun t => T.subst params count
-   (T.subst (template_inductive_subst ci.(ci_ind) p.(T.puinst) md)
+ let indices := List.map (fun t => TemplateSyntaxSharing.shared_subst params count
+   (TemplateSyntaxSharing.shared_subst (template_inductive_subst ci.(ci_ind) p.(T.puinst) md)
      (List.length md.(E.ind_params) + count) (subst_instance p.(T.puinst) t))) cd.(E.cstr_indices) in
  let constructor := T.mkApps (T.tConstruct ci.(ci_ind) k p.(T.puinst))
-   (List.map (T.lift count 0) p.(T.pparams) ++ template_context_arguments fields 0) in
+   (List.map (TemplateSyntaxSharing.shared_lift count 0) p.(T.pparams) ++ template_context_arguments fields 0) in
  let* motive := template_motive ci md id p in
- Some (fields, T.mkApps (T.lift count 0 motive) (indices ++ [constructor])).
+ Some (fields, T.mkApps (TemplateSyntaxSharing.shared_lift count 0 motive) (indices ++ [constructor])).
 (** The indices of a constructor application: its declared indices at the
     given parameters and fields. *)
 Definition template_constructor_indices ind inst md cd params args :=
@@ -316,8 +370,8 @@ Definition template_constructor_indices ind inst md cd params args :=
  let fields := template_subst_context values 0 fields in
  let count := List.length fields in
  let* fieldValues := template_context_values fields args in
- Some (List.map (fun t => T.subst fieldValues 0 (T.subst values count
-   (T.subst (template_inductive_subst ind inst md)
+ Some (List.map (fun t => TemplateSyntaxSharing.shared_subst fieldValues 0 (TemplateSyntaxSharing.shared_subst values count
+   (TemplateSyntaxSharing.shared_subst (template_inductive_subst ind inst md)
      (List.length md.(E.ind_params) + count) (subst_instance inst t)))) cd.(E.cstr_indices)).
 Fixpoint template_extended_subst (ctx : E.context) n : list T.term :=
  match ctx with
@@ -326,10 +380,10 @@ Fixpoint template_extended_subst (ctx : E.context) n : list T.term :=
    | None => T.tRel n :: template_extended_subst ctx (S n)
    | Some body =>
      let subs := template_extended_subst ctx n in
-     T.subst0 subs (T.lift (template_assumptions ctx + n) (List.length subs) body) :: subs
+     TemplateSyntaxSharing.shared_subst0 subs (TemplateSyntaxSharing.shared_lift (template_assumptions ctx + n) (List.length subs) body) :: subs
    end end.
 Definition template_expand_lets ctx t :=
- T.subst0 (template_extended_subst ctx 0) (T.lift (template_assumptions ctx) (List.length ctx) t).
+ TemplateSyntaxSharing.shared_subst0 (template_extended_subst ctx 0) (TemplateSyntaxSharing.shared_lift (template_assumptions ctx) (List.length ctx) t).
 Fixpoint template_make_projections ci (p : T.predicate T.term) c names count ctx : list T.term :=
  match ctx with
  | [] => []
@@ -338,9 +392,9 @@ Fixpoint template_make_projections ci (p : T.predicate T.term) c names count ctx
    match d.(B.decl_body) with
    | Some _ => previous
    | None =>
-     let fieldType := T.subst0 previous (template_expand_lets ctx d.(B.decl_type)) in
+     let fieldType := TemplateSyntaxSharing.shared_subst0 previous (template_expand_lets ctx d.(B.decl_type)) in
      let pred := {| T.puinst := p.(T.puinst); T.pparams := p.(T.pparams);
-       T.pcontext := p.(T.pcontext); T.preturn := T.lift (List.length p.(T.pcontext)) 0 fieldType;
+       T.pcontext := p.(T.pcontext); T.preturn := TemplateSyntaxSharing.shared_lift (List.length p.(T.pcontext)) 0 fieldType;
        T.pinvert := p.(T.pinvert) |} in
      let info := {| ci_ind := ci.(ci_ind); ci_npar := ci.(ci_npar); ci_relevance := Irrelevant |} in
      T.tCase info pred c [{| T.bcontext := names; T.bbody := T.tRel (count - S (List.length ctx)) |}] :: previous
@@ -352,9 +406,9 @@ Fixpoint template_make_projections ci (p : T.predicate T.term) c names count ctx
 Fixpoint template_surface_step (t : T.term) : option T.term :=
  match t with
  | T.tCast t _ _ => Some t
- | T.tLetIn _ b _ body => Some (T.subst0 [b] body)
+ | T.tLetIn _ b _ body => Some (TemplateSyntaxSharing.shared_subst0 [b] body)
  | T.tApp f args => match f,args with
-   | T.tLambda _ _ body,a::args => Some (T.mkApps (T.subst0 [a] body) args)
+   | T.tLambda _ _ body,a::args => Some (T.mkApps (TemplateSyntaxSharing.shared_subst0 [a] body) args)
    | T.tApp g prefix,_ => Some (T.mkApps g (prefix ++ args))
    | _,_ => option_map (fun f => T.mkApps f args) (template_surface_step f)
    end
@@ -363,13 +417,14 @@ Fixpoint template_surface_step (t : T.term) : option T.term :=
 Module TemplateSyntacticComparison.
 End TemplateSyntacticComparison.
 Import TemplateSyntacticComparison.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** The type of a term that can be read off its head, without a recursive
     call: a variable, a sort, a cast, a global reference, a recursive block,
     or a match that stores its indices. *)
 Definition template_immediate_type Σ (Γ : E.context) (t : T.term) : option T.term :=
  match t with
- | T.tRel k => option_map (fun d => T.lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
+ | T.tRel k => option_map (fun d => TemplateSyntaxSharing.shared_lift (S k) 0 d.(B.decl_type)) (nth_error Γ k)
  | T.tSort s => Some (T.tSort (Sort.super s))
  | T.tCast _ _ A => Some A
  | T.tConst kn inst =>
@@ -394,7 +449,7 @@ Definition template_immediate_type Σ (Γ : E.context) (t : T.term) : option T.t
     projections and expands parameter lets. Instantiation needs only the
     scrutinee and the parameters exposed by its inferred type. *)
 Definition template_projection_type inst pd c params :=
- T.subst0 (c :: List.rev params) (subst_instance inst pd.(E.proj_type)).
+ TemplateSyntaxSharing.shared_subst0 (c :: List.rev params) (subst_instance inst pd.(E.proj_type)).
 
 (** A comparison reads its sort only to decide proof irrelevance, so a
     binder's relevance determines a sort to compare at. *)

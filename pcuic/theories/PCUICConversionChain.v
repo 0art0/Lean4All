@@ -74,7 +74,7 @@ Fixpoint chain_target_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X
 Lemma type_chain_with_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y}
     (ch : Chain Σ Γ X Y) :
   chain_target_sortings ch ->
-  forall t, Σ ;;; Γ |- t : X -> Σ ;;; Γ |- t : Y.
+  forall t, Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ t : Y.
 Proof.
   induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH]; cbn.
   - intros _ t ht. exact ht.
@@ -87,8 +87,8 @@ Qed.
 Lemma conv_chain_with_sortings {cf : checker_flags} {gc : GuardChecker} {Σ Γ X Y}
     (ch : Chain Σ Γ X Y) :
   chain_target_sortings ch ->
-  forall  t u, convSpec0 typing Σ Γ  t u X ->
-    convSpec0 typing Σ Γ  t u Y.
+  forall  t u, Σ ⨾ Γ ⊢ t ≡ u : X ->
+    Σ ⨾ Γ ⊢ t ≡ u : Y.
 Proof.
   induction ch as [X|X Y Z [s st] ch IH|X s s' Z h w l ch IH|X s s' Z h w l ch IH]; cbn.
   - intros _  t u htu. exact htu.
@@ -106,8 +106,8 @@ Definition tcp_refl {cf : checker_flags} {gc : GuardChecker} {Σ Γ} A : typed_c
   existT _ (chain_nil Σ Γ A) tt.
 
 Definition tcp_cons {cf : checker_flags} {gc : GuardChecker} {Σ Γ A B C s}
-    (hB : typing Σ Γ B (tSort s))
-    (hc : convSpec0 typing Σ Γ  A B (tSort s))
+    (hB : Σ ⨾ Γ ⊢ B : tSort s)
+    (hc : Σ ⨾ Γ ⊢ A ≡ B : tSort s)
     (tail : typed_conv_path Σ Γ B C) : typed_conv_path Σ Γ A C :=
   existT _ (chain_cons (existT _ s hc) tail.π1) (hB, tail.π2).
 
@@ -118,14 +118,14 @@ Section Paths.
 Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}.
 
 Lemma typing_along_conv_path Γ t A B :
-  typed_conv_path Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
+  typed_conv_path Σ Γ A B -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B.
 Proof.
   intros [ch hch] ht. exact (type_chain_with_sortings ch hch t ht).
 Qed.
 
 Lemma conversion_along_conv_path Γ  t u A B :
   typed_conv_path Σ Γ A B ->
-  convSpec0 typing Σ Γ  t u A -> convSpec0 typing Σ Γ  t u B.
+  Σ ⨾ Γ ⊢ t ≡ u : A -> Σ ⨾ Γ ⊢ t ≡ u : B.
 Proof.
   intros [ch hch] htu. exact (conv_chain_with_sortings ch hch  t u htu).
 Qed.

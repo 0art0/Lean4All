@@ -939,7 +939,9 @@ Inductive certified_derivation : normalization_judgment -> Type :=
     certified_derivation (nj_step Γ (tUpA T s' f) (tUpA T s' f'))
 | dn_whnf_upA Γ T s' f :
     certified_derivation (nj_whnf Γ f) ->
-    certified_derivation (nj_whnf Γ (tUpA T s' f)).
+    certified_derivation (nj_whnf Γ (tUpA T s' f))
+| dn_nat_literal Γ ind value :
+    certified_derivation (nj_step Γ (tNat ind value) (nat_literal_view ind value)).
 
 Derive Signature for certified_derivation.
 End Derivations.
@@ -1023,7 +1025,7 @@ Proof. exact (normal_derivation_boundary Σ (nj_normal_whnf Γ t n A nA s)). Qed
 Definition normalization_type_sorting {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
   match j with
   | nj_red_type Γ A _ s | nj_type Γ A _ s | nj_type_whnf Γ A _ s =>
-      typing Σ Γ A (tSort s)
+      Σ ⨾ Γ ⊢ A : tSort s
   | _ => unit
   end.
 
@@ -1034,15 +1036,15 @@ Proof.
 Qed.
 
 Lemma deep_type_has_type {cf : checker_flags} {gc : GuardChecker} Σ Γ A nA s :
-  deep_type Σ Γ A nA s -> typing Σ Γ A (tSort s).
+  deep_type Σ Γ A nA s -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof. exact (normal_derivation_type_sorting Σ (nj_type Γ A nA s)). Qed.
 
 Definition normalization_typing {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
   match j with
-  | nj_normal Γ t _ A _ _ | nj_normal_whnf Γ t _ A _ _ => typing Σ Γ t A
-  | nj_neutral Γ t _ A _ => typing Σ Γ t A
+  | nj_normal Γ t _ A _ _ | nj_normal_whnf Γ t _ A _ _ => Σ ⨾ Γ ⊢ t : A
+  | nj_neutral Γ t _ A _ => Σ ⨾ Γ ⊢ t : A
   | nj_args Γ args Δ _ => ctx_inst (typing Σ) Γ args Δ
-  | nj_prims Γ A _ _ values _ => All (fun v => typing Σ Γ v A) values
+  | nj_prims Γ A _ _ values _ => All (fun v => Σ ⨾ Γ ⊢ v : A) values
   | _ => unit
   end.
 
@@ -1071,9 +1073,9 @@ Lemma neutral_app_function_typing {cf : checker_flags} {gc : GuardChecker} {Σ �
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
   deep_neutral Σ Γ f nf Tf S ->
   deep_type Σ (Γ ,, vass na sA A) B nB sB ->
-  convSpec0 typing Σ Γ  Tf (tProd na sA sB A B)
-    (tSort (Sort.sort_of_product sA sB)) ->
-  typing Σ Γ f (tProd na sA sB A B).
+  Σ ⨾ Γ ⊢ Tf ≡ tProd na sA sB A B :
+    tSort (Sort.sort_of_product sA sB) ->
+  Σ ⨾ Γ ⊢ f : tProd na sA sB A B.
 Proof.
   intros binder head codomain compatible.
   eapply type_Conv.
@@ -1087,8 +1089,8 @@ Qed.
 Lemma neutral_proj_scrutinee_typing {cf : checker_flags} {gc : GuardChecker} {Σ Γ p u params c nc Tc src nI sr} :
   deep_neutral Σ Γ c nc Tc src ->
   deep_type Σ Γ (tInd p.(proj_ind) u params) nI sr ->
-  convSpec0 typing Σ Γ  Tc (tInd p.(proj_ind) u params) (tSort sr) ->
-  typing Σ Γ c (tInd p.(proj_ind) u params).
+  Σ ⨾ Γ ⊢ Tc ≡ tInd p.(proj_ind) u params : tSort sr ->
+  Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u params.
 Proof.
   intros head target compatible.
   eapply type_Conv.
@@ -1099,7 +1101,7 @@ Qed.
 
 Theorem deep_normal_soundness {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     Γ t n A nA s :
-  deep_normal Σ Γ t n A nA s -> typing Σ Γ t A.
+  deep_normal Σ Γ t n A nA s -> Σ ⨾ Γ ⊢ t : A.
 Proof.
   exact (normal_derivation_typing Σ (nj_normal Γ t n A nA s)).
 Qed.

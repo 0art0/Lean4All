@@ -14,7 +14,7 @@ From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormal
   PCUICNormalSound PCUICComputationalNormalSound PCUICNormalForms PCUICComputationalNormalComparison.
 From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp PCUICContextConversionTyp.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionSplitNeutrals TemplateConversionTwoContexts.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICConversionCongruence TemplateConversionFoundations.
@@ -87,7 +87,7 @@ Proof. intro j. apply join_core_left. exact (join_core_right u j). Qed.
 
 (** A join is closed under conversion of either side. *)
 Lemma join_conversions {Γ t t0 u u0 A B} :
- convSpec0 typing Σ Γ  t t0 A -> convSpec0 typing Σ Γ  u u0 B ->
+ Σ ⨾ Γ ⊢ t ≡ t0 : A -> Σ ⨾ Γ ⊢ u ≡ u0 : B ->
  join Γ Γ t0 u0 -> join Γ Γ t u.
 Proof.
  intros ct cu j A' B' left right.
@@ -120,7 +120,7 @@ Qed.
     binder's domains, for two terms sharing a type in the target context. *)
 Lemma untyped_convertible_vass_chain {Γ na na' s s' C C' t u T} :
  wf_local Σ (Γ ,, vass na s C) -> wf_local Σ (Γ ,, vass na' s' C') -> PCUICConversionChain.Chain Σ Γ C C' ->
- typing Σ (Γ ,, vass na' s' C') t T -> typing Σ (Γ ,, vass na' s' C') u T ->
+ Σ ⨾ Γ ,, vass na' s' C' ⊢ t : T -> Σ ⨾ Γ ,, vass na' s' C' ⊢ u : T ->
  untyped_convertible (Σ := Σ) (Γ ,, vass na s C) t u ->
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ (Γ ,, vass na' s' C') (Γ ,, vass na' s' C') t u.
 Proof.
@@ -151,9 +151,9 @@ Qed.
 
 (** A typed term whose core is a product is a tower of sort lifts over that
     product: it is typed at a sort and chain related to the product. *)
-Lemma surface_product_sorted {Γ t X na sa sb C D} : typing Σ Γ t X ->
+Lemma surface_product_sorted {Γ t X na sa sb C D} : Σ ⨾ Γ ⊢ t : X ->
  source_surface_core t = tProd na sa sb C D ->
- ∑ s, typing Σ Γ t (tSort s) × PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) t.
+ ∑ s, Σ ⨾ Γ ⊢ t : tSort s × PCUICConversionChain.Chain Σ Γ (tProd na sa sb C D) t.
 Proof.
  induction t in X |- *; intros typed e; cbn [source_surface_core] in e; try discriminate e.
  all: first
@@ -179,8 +179,8 @@ Qed.
     [conv_Prod], lifts by [conv_up_dom], the codomain retyped along the way. *)
 Lemma prod_dom_chain_any {Γ na nb A A' B sB} : eq_binder_annot na nb ->
  PCUICConversionChain.Chain Σ Γ A A' -> forall sA sA',
- lift_typing typing Σ Γ (j_vass_s na A sA) -> typing Σ Γ A' (tSort sA') ->
- typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+ lift_typing typing Σ Γ (j_vass_s na A sA) -> Σ ⨾ Γ ⊢ A' : tSort sA' ->
+ Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
  PCUICConversionChain.Chain Σ Γ (tProd na sA sB A B) (tProd nb sA' sB A' B).
 Proof.
  intros en ch. induction ch as [A|A X A' [r st] ch IH|A s0 s1 A' h w l ch IH|A s0 s1 A' h w l ch IH];
@@ -294,7 +294,7 @@ Proof. destruct t; try discriminate; intros _. do 3 eexists. reflexivity. Qed.
 (** A typed term has no sort lift around a lambda, since a sort lift applies
     to a type: outside of a lambda and of an arity lift, which is erased
     around a function, a translation is not a lambda. *)
-Lemma not_lambda_trans Γ X x : typing Σ Γ x X ->
+Lemma not_lambda_trans Γ X x : Σ ⨾ Γ ⊢ x : X ->
  match x with tLambda _ _ _ _ _ _ | tUpA _ _ _ => False | _ => True end ->
  Ast.isLambda (trans x) = false.
 Proof.
@@ -312,9 +312,9 @@ Qed.
     lifts. It has a product type, and the domain of that product is chained
     to a source domain whose translation is the lambda's domain: the domain
     of the lambda itself. *)
-Lemma lambda_source Γ X t nb A' b' : typing Σ Γ t X -> trans t = Ast.tLambda nb A' b' ->
+Lemma lambda_source Γ X t nb A' b' : Σ ⨾ Γ ⊢ t : X -> trans t = Ast.tLambda nb A' b' ->
  ∑ sa C na1 s1 s2 C1 B1, (trans C = A') × wf_local Σ (Γ ,, vass nb sa C) ×
-   PCUICConversionChain.Chain Σ Γ C C1 × typing Σ Γ t (tProd na1 s1 s2 C1 B1).
+   PCUICConversionChain.Chain Σ Γ C C1 × Σ ⨾ Γ ⊢ t : tProd na1 s1 s2 C1 B1.
 Proof.
  revert X. induction t; intros X typed.
  all: try (intro e; exfalso; pose proof (none := not_lambda_trans _ _ _ typed I); rewrite e in none; discriminate none).
@@ -358,7 +358,7 @@ Proof.
  destruct (trans x); try reflexivity. discriminate none.
 Qed.
 
-Lemma eta_body_trans Γ X na sa sb C B x : typing Σ Γ x X ->
+Lemma eta_body_trans Γ X na sa sb C B x : Σ ⨾ Γ ⊢ x : X ->
  trans (eta_body na sa sb C B x) =
  match trans x with
  | Ast.tLambda _ _ body => body
@@ -378,9 +378,9 @@ Qed.
 (** The side applied to a variable converts to its body: by beta for a
     lambda, and by the push of the arity lift for a lifted function. *)
 Lemma eta_body_conversion_app x : forall Γ na sa sb C B T,
- typing Σ Γ (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) T ->
- convSpec0 typing Σ Γ 
-   (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) T.
+ Σ ⨾ Γ ⊢ tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0) : T ->
+ Σ ⨾ Γ ⊢ 
+   tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0) ≡ eta_body na sa sb C B x : T.
 Proof.
  induction x; intros Γ na0 sa0 sb0 C0 B0 T0 ht; cbn [eta_body].
  all: try exact (conv_Refl typing Σ _ _ _ ht).
@@ -402,10 +402,10 @@ Qed.
 
 (** Under the binder, the side applied to the variable converts to its body. *)
 Lemma eta_body_conversion Γ na sa sb C B s x
- (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
- (typed : typing Σ Γ x (tProd na sa sb C B)) :
- convSpec0 typing Σ (Γ ,, vass na sa C)
-   (tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0)) (eta_body na sa sb C B x) B.
+ (product : Σ ⨾ Γ ⊢ tProd na sa sb C B : tSort s)
+ (typed : Σ ⨾ Γ ⊢ x : tProd na sa sb C B) :
+ Σ ⨾ Γ ,, vass na sa C ⊢
+   tApp na sa sb (lift0 1 C) (lift 1 1 B) (lift0 1 x) (tRel 0) ≡ eta_body na sa sb C B x : B.
 Proof.
  exact (eta_body_conversion_app x _ _ _ _ _ _ _ (ComputationalComparison.comp_eta_expansion_typing wfΣ product typed)).
 Qed.
@@ -413,11 +413,11 @@ Qed.
 (** Both sides typed at the product of the binder: the checker's comparison
     of the two bodies gives the conversion at that product. *)
 Lemma eta_sound Γ na sa sb C B s t u
- (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
- (left : typing Σ Γ t (tProd na sa sb C B)) (right : typing Σ Γ u (tProd na sa sb C B))
+ (product : Σ ⨾ Γ ⊢ tProd na sa sb C B : tSort s)
+ (left : Σ ⨾ Γ ⊢ t : tProd na sa sb C B) (right : Σ ⨾ Γ ⊢ u : tProd na sa sb C B)
  (bodies : TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ (Γ ,, vass na sa C) (Γ ,, vass na sa C)
    (eta_body na sa sb C B t) (eta_body na sa sb C B u)) :
- ∥ convSpec0 typing Σ Γ  t u (tProd na sa sb C B) ∥.
+ ∥ Σ ⨾ Γ ⊢ t ≡ u : tProd na sa sb C B ∥.
 Proof.
  pose proof (etaT := eta_body_conversion Γ na sa sb C B s t product left).
  pose proof (etaU := eta_body_conversion Γ na sa sb C B s u product right).
@@ -454,10 +454,10 @@ Qed.
     bodies are types, compared at their sorts, which gives the chain of the
     applied sides [arity_body]. *)
 Lemma eta_comparable_sound Γ t u X Y na sa C np sp sbp Dp Bp s
- (left : typing Σ Γ t X) (right : typing Σ Γ u Y) (comparable : comparable_types (Σ := Σ) Γ X Y)
+ (left : Σ ⨾ Γ ⊢ t : X) (right : Σ ⨾ Γ ⊢ u : Y) (comparable : comparable_types (Σ := Σ) Γ X Y)
  (hw : wf_local Σ (Γ ,, vass na sa C)) (chC : PCUICConversionChain.Chain Σ Γ C Dp)
- (product : typing Σ Γ (tProd np sp sbp Dp Bp) (tSort s))
- (side : typing Σ Γ t (tProd np sp sbp Dp Bp) + typing Σ Γ u (tProd np sp sbp Dp Bp))
+ (product : Σ ⨾ Γ ⊢ tProd np sp sbp Dp Bp : tSort s)
+ (side : (Σ ⨾ Γ ⊢ t : tProd np sp sbp Dp Bp) + (Σ ⨾ Γ ⊢ u : tProd np sp sbp Dp Bp))
  (bodies : forall n1 s1 b1 D1 B1 n2 s2 b2 D2 B2, untyped_convertible (Σ := Σ) (Γ ,, vass na sa C)
    (eta_body n1 s1 b1 D1 B1 t) (eta_body n2 s2 b2 D2 B2 u)) :
  comparable_join (Σ := Σ) Γ t u X Y comparable.
@@ -607,7 +607,7 @@ Qed.
 (** A term typed at a sort has no proposition for a type: by uniqueness of
     types the sort's own type [super s] would be that proposition's sort. *)
 Lemma irrelevant_sort_absurd Γ t s X sX :
- typing Σ Γ t (tSort s) -> typing Σ Γ t X -> typing Σ Γ X (tSort sX) -> Sort.is_sprop sX = true -> False.
+ Σ ⨾ Γ ⊢ t : tSort s -> Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ X : tSort sX -> Sort.is_sprop sX = true -> False.
 Proof.
  intros left typedX sorted sprop.
  pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ typedX left).
@@ -619,7 +619,7 @@ Qed.
 
 (** The sort of a type whose core is an arity (a product into a tower of
     lifts over a sort) is not [SProp]. *)
-Lemma arity_sort_relevant {Γ T sT na sA sB D C l} : typing Σ Γ T (tSort sT) ->
+Lemma arity_sort_relevant {Γ T sT na sA sB D C l} : Σ ⨾ Γ ⊢ T : tSort sT ->
  PCUICEraseAnnotations.up_core T = tProd na sA sB D C -> PCUICEraseAnnotations.up_core C = tSort l ->
  Sort.is_sprop sT = false.
 Proof.
@@ -642,8 +642,8 @@ Proof.
 Qed.
 
 Lemma irrelevance_sound Γ t u A B X s
- (left : typing Σ Γ t A) (right : typing Σ Γ u B) (comparable : comparable_types (Σ := Σ) Γ A B)
- (typedX : typing Σ Γ t X) (sorted : typing Σ Γ X (tSort s)) (sprop : Sort.is_sprop s = true)
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B) (comparable : comparable_types (Σ := Σ) Γ A B)
+ (typedX : Σ ⨾ Γ ⊢ t : X) (sorted : Σ ⨾ Γ ⊢ X : tSort s) (sprop : Sort.is_sprop s = true)
  :
  comparable_join (Σ := Σ) Γ t u A B comparable.
 Proof.
@@ -666,12 +666,12 @@ Qed.
 
 (** A conversion of a side typed at an arity moves its application to the
     bound variable, at the codomain's sort. *)
-Lemma eta_app_step {Γ X sX na sA sB D Cd l t t0} : typing Σ Γ X (tSort sX) ->
+Lemma eta_app_step {Γ X sX na sA sB D Cd l t t0} : Σ ⨾ Γ ⊢ X : tSort sX ->
  PCUICEraseAnnotations.up_core X = tProd na sA sB D Cd -> PCUICEraseAnnotations.up_core Cd = tSort l ->
- typing Σ Γ t X -> convSpec0 typing Σ Γ t t0 X ->
- convSpec0 typing Σ (Γ ,, vass na sA D)
-   (tApp na sA sB (lift0 1 D) (lift 1 1 Cd) (lift0 1 t) (tRel 0))
-   (tApp na sA sB (lift0 1 D) (lift 1 1 Cd) (lift0 1 t0) (tRel 0)) (tSort l).
+ Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ t ≡ t0 : X ->
+ Σ ⨾ Γ ,, vass na sA D ⊢
+   tApp na sA sB (lift0 1 D) (lift 1 1 Cd) (lift0 1 t) (tRel 0) ≡
+   tApp na sA sB (lift0 1 D) (lift 1 1 Cd) (lift0 1 t0) (tRel 0) : tSort l.
 Proof.
  intros hX eX eC ht c.
  pose proof (cX := chain_up_core hX). rewrite eX in cX.
@@ -701,8 +701,8 @@ Qed.
 (** The guarantee of a comparison is stable under conversion of either side
     at its own type, in each case of the two types. *)
 Lemma comparable_join_conversions {Γ t t0 u u0 A B} (comparable : comparable_types (Σ := Σ) Γ A B) :
- typing Σ Γ t A -> typing Σ Γ u B ->
- convSpec0 typing Σ Γ t t0 A -> convSpec0 typing Σ Γ u u0 B ->
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
+ Σ ⨾ Γ ⊢ t ≡ t0 : A -> Σ ⨾ Γ ⊢ u ≡ u0 : B ->
  comparable_join (Σ := Σ) Γ t0 u0 A B comparable -> comparable_join (Σ := Σ) Γ t u A B comparable.
 Proof.
  intros left right ct cu.
@@ -740,6 +740,8 @@ Proof.
    apply under_ret_inv in proof_execution. injection proof_execution as sprop.
    exact (irrelevance_sound Γ t u A B A s left right comparable left sortedA sprop).
  - (* weak head normal forms *)
+   destruct (template_native_disjoint (trans t) (trans u)) eqn:binary.
+   { apply under_ret_inv in execution. discriminate execution. }
    apply under_bind_inv in execution as [[_ bad]|[w [headT execution]]]; [discriminate bad|].
    apply under_bind_inv in execution as [[_ bad]|[w' [headU execution]]]; [discriminate bad|].
    apply under_whnf in headT. apply under_whnf in headU.

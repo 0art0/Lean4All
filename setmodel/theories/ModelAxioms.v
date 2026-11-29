@@ -166,7 +166,7 @@ Proof. intros hdm hi hb. split; [exact hdm|]. now rw hi hb. Qed.
 
 (** A well typed inductive node: its parameters fit the declaration. *)
 Lemma ind_node_fit φ Γ ind u args T v γ :
-  (Σr, φ) ;;; Γ |- tInd ind u args : T ->
+  (Σr, φ) ⨾ Γ ⊢ tInd ind u args : T ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   ∑ mdecl idecl, declared_inductive Σr ind mdecl idecl ×
     consistent_instance_ext (Σr, φ) mdecl.(ind_universes) u ×
@@ -255,7 +255,7 @@ Qed.
 
 Lemma eq_intro φ Γ ind u a x y T v γ :
   ind_shaped eq_shape Σr.(declarations) ind ->
-  (Σr, φ) ;;; Γ |- tInd ind u [a; x; y] : T ->
+  (Σr, φ) ⨾ Γ ⊢ tInd ind u [a; x; y] : T ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   interp g v γ x ≡ interp g v γ y -> ∅ ∈ interp g v γ (tInd ind u [a; x; y]).
 Proof.
@@ -419,10 +419,10 @@ Qed.
 (** A propositional product in a modelled context contains [∅] when its
     codomain does, in the context extended by a value of its domain. *)
 Lemma prod_step φ Γ γ v na sA sB A B T :
-  (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> Sort.is_propositional sB ->
+  (Σr, φ) ⨾ Γ ⊢ tProd na sA sB A B : T -> Sort.is_propositional sB ->
   sat_ctx g v γ Γ ->
   (forall a, a ∈ interp g v γ A -> sat_ctx g v (scons a γ) (Γ ,, vass na sA A) ->
-     (Σr, φ) ;;; Γ ,, vass na sA A |- B : tSort sB -> ∅ ∈ interp g v (scons a γ) B) ->
+     (Σr, φ) ⨾ Γ ,, vass na sA A ⊢ B : tSort sB -> ∅ ∈ interp g v (scons a γ) B) ->
   ∅ ∈ interp g v γ (tProd na sA sB A B).
 Proof.
   intros ht hs hγ h. apply empty_in_prod; [exact hs|]. intros a ha.
@@ -433,10 +433,10 @@ Qed.
 (** A relevant product in a modelled context contains [lam ⟦A⟧ f] when [f a]
     belongs to its codomain at every value [a] of its domain. *)
 Lemma prod_step_rel φ Γ γ v na sA sB A B T f :
-  (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> Sort.is_propositional sB = false ->
+  (Σr, φ) ⨾ Γ ⊢ tProd na sA sB A B : T -> Sort.is_propositional sB = false ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   (forall a, a ∈ interp g v γ A -> sat_ctx g v (scons a γ) (Γ ,, vass na sA A) ->
-     (Σr, φ) ;;; Γ ,, vass na sA A |- B : tSort sB -> f a ∈ interp g v (scons a γ) B) ->
+     (Σr, φ) ⨾ Γ ,, vass na sA A ⊢ B : tSort sB -> f a ∈ interp g v (scons a γ) B) ->
   lam (interp g v γ A) f ∈ interp g v γ (tProd na sA sB A B).
 Proof.
   intros ht hs hv hγ h. cbn [interp]. rw hs. have hB := inversion_Prod_codom ht.
@@ -451,7 +451,7 @@ Qed.
 
 (** The domain of a well typed product is typed by its annotation. *)
 Lemma typing_Prod_dom φ Γ na sA sB A B T :
-  (Σr, φ) ;;; Γ |- tProd na sA sB A B : T -> (Σr, φ) ;;; Γ |- A : tSort sA.
+  (Σr, φ) ⨾ Γ ⊢ tProd na sA sB A B : T -> (Σr, φ) ⨾ Γ ⊢ A : tSort sA.
 Proof.
   intros h. remember (tProd na sA sB A B) as t eqn:e.
   induction h; try discriminate e; [|exact (IHh1 e)|exact (IHh1 e)|exact (IHh1 e)].
@@ -475,7 +475,7 @@ Ltac eq_ctor_tac :=
     match goal with he : is_true (ind_shaped eq_shape _ i) |- _ => exact (eq_ctor i k u _ _ he) end end.
 
 Lemma pi_valid φ T s :
-  proof_irrelevance_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  proof_irrelevance_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold proof_irrelevance_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort in h. rtoProp.
@@ -488,7 +488,7 @@ Proof.
 Qed.
 
 Lemma uip_valid φ T s :
-  uip_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  uip_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold uip_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort in h. rtoProp.
@@ -503,7 +503,7 @@ Proof.
 Qed.
 
 Lemma uip_refl_valid φ T s :
-  uip_refl_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  uip_refl_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold uip_refl_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort in h. rtoProp.
@@ -515,7 +515,7 @@ Proof.
 Qed.
 
 Lemma streicher_k_valid φ T s :
-  streicher_k_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  streicher_k_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold streicher_k_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort, type_sort in h. rtoProp.
@@ -539,7 +539,7 @@ Proof.
 Qed.
 
 Lemma propext_valid φ T s :
-  propext_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  propext_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold propext_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort in h. rtoProp.
@@ -565,7 +565,7 @@ Proof.
 Qed.
 
 Lemma funext_valid φ T s :
-  funext_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  funext_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold funext_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort, type_sort in h. rtoProp.
@@ -602,7 +602,7 @@ Proof.
 Qed.
 
 Lemma quot_sound_valid φ T s :
-  quot_sound_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  quot_sound_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold quot_sound_type in h. dmatch h.
   cbn [forallb] in h. unfold prop_sort, type_sort in h. rtoProp.
@@ -631,7 +631,7 @@ Qed.
 (** The arguments of a well typed inductive node lie in the parameter and
     index telescopes of its declaration. *)
 Lemma ind_node_tele φ Γ ind u args T v γ :
-  (Σr, φ) ;;; Γ |- tInd ind u args : T ->
+  (Σr, φ) ⨾ Γ ⊢ tInd ind u args : T ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   ∑ mdecl idecl, declared_inductive Σr ind mdecl idecl ×
     Box (tsat g (subst_instance_valuation u v) (List.rev mdecl.(ind_params)) γ
@@ -676,7 +676,7 @@ Proof.
 Qed.
 
 Lemma sprop_eq_sem φ T :
-  sprop_eq_type Σr.(declarations) T -> forall Γ γ v S, (Σr, φ) ;;; Γ |- T : S ->
+  sprop_eq_type Σr.(declarations) T -> forall Γ γ v S, (Σr, φ) ⨾ Γ ⊢ T : S ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   ∅ ∈ interp g v γ T.
 Proof.
@@ -700,7 +700,7 @@ Proof.
 Qed.
 
 Lemma sprop_eq_valid φ T s :
-  sprop_eq_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  sprop_eq_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof. intros h hty v hv. exact (sprop_eq_sem φ T h [] _ v _ hty hv ttS). Qed.
 
 (** *** Excluded middle *)
@@ -721,7 +721,7 @@ Qed.
 
 Lemma or_intro φ Γ ind u a b T v γ :
   ind_shaped or_shape Σr.(declarations) ind ->
-  (Σr, φ) ;;; Γ |- tInd ind u [a; b] : T ->
+  (Σr, φ) ⨾ Γ ⊢ tInd ind u [a; b] : T ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   (∅ ∈ interp g v γ a) ∨ (∅ ∈ interp g v γ b) -> ∅ ∈ interp g v γ (tInd ind u [a; b]).
 Proof.
@@ -776,7 +776,7 @@ Proof.
 Qed.
 
 Lemma classic_valid (hem : em_hyp) φ T s :
-  classic_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  classic_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   intros h hty v hv. unfold classic_type in h. dmatch h. unfold prop_sort in h. rtoProp.
   apply (prod_step _ _ _ _ _ _ _ _ _ _ hty); [assumption|exact ttS|]. intros P hP hγ1 ht1.
@@ -837,7 +837,7 @@ Qed.
     a true proposition, since a proposition with an element contains
     [∅]. *)
 Lemma choice_valid (hac : ac_hyp) φ T s :
-  choice_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+  choice_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T.
 Proof.
   intros h hty. unfold choice_type in h. dmatch h. rtoProp.
   match goal with h : is_true (ind_shaped nonempty_shape _ ?n) |- _ => rename h into hne end.
@@ -910,7 +910,7 @@ Qed.
 
 Lemma sig_intro φ Γ ind u a p T v γ x y :
   ind_shaped sig_shape Σr.(declarations) ind ->
-  (Σr, φ) ;;; Γ |- tInd ind u [a; p] : T ->
+  (Σr, φ) ⨾ Γ ⊢ tInd ind u [a; p] : T ->
   satisfies v (global_ext_constraints (Σr, φ)) -> sat_ctx g v γ Γ ->
   x ∈ interp g v γ a -> y ∈ app (interp g v γ p) x ->
   ⟨ tag 0 ; enc [x; y] ⟩ ∈ interp g v γ (tInd ind u [a; p]).
@@ -941,7 +941,7 @@ Qed.
 Definition descr_elt (A P : ZFSet) : ZFSet := ZFchoice (ZFcomp A (fun x => exS ZFSet (fun p => p ∈ app P x))).
 
 Lemma indefinite_description_valid (hac : ac_hyp) φ T s :
-  indefinite_description_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+  indefinite_description_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T.
 Proof.
   intros h hty. unfold indefinite_description_type in h. dmatch h. cbn [forallb] in h. rtoProp.
   repeat match goal with e : is_true (type_sort _) |- _ => apply type_sort_false in e end.
@@ -975,7 +975,7 @@ Definition eps_elt (A P : ZFSet) : ZFSet :=
                                ¬ exS ZFSet (fun y => y ∈ A ∧ exS ZFSet (fun p => p ∈ app P y)))).
 
 Lemma epsilon_valid (hac : ac_hyp) φ T s :
-  epsilon_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+  epsilon_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T.
 Proof.
   intros h hty. unfold epsilon_type in h. dmatch h. cbn [forallb] in h. rtoProp.
   repeat match goal with e : is_true (type_sort _) |- _ => apply type_sort_false in e end.
@@ -1025,7 +1025,7 @@ Qed.
 (** Every form of the axiom of choice, well typed in a modelled
     environment, contains the element chosen in it, under global choice. *)
 Lemma choice_axiom_valid (hac : ac_hyp) φ T s :
-  choice_axiom_type Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+  choice_axiom_type Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T.
 Proof.
   unfold choice_axiom_type. intros h hty.
   destruct (choice_type _ T) eqn:e1; [exact (choice_valid hac φ T s e1 hty)|].
@@ -1037,7 +1037,7 @@ Qed.
     environment, is a true proposition; excluded middle needs excluded
     middle on membership. *)
 Theorem safe_axiom_valid em (hem : em = true -> em_hyp) φ T s :
-  safe_axiom_type em false Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_valid Σr φ T.
+  safe_axiom_type em false Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_valid Σr φ T.
 Proof.
   unfold safe_axiom_type. cbn [andb]. rw orb_false_r. intros h hty.
   destruct (proof_irrelevance_type _ T) eqn:e1; [exact (pi_valid φ T s e1 hty)|].
@@ -1055,7 +1055,7 @@ Qed.
 (** Every safe axiom type, well typed in a modelled environment, contains
     the element chosen in it; the axiom of choice needs global choice. *)
 Theorem safe_axiom_ok em ac (hem : em = true -> em_hyp) (hac : ac = true -> ac_hyp) φ T s :
-  safe_axiom_type em ac Σr.(declarations) T -> (Σr, φ) ;;; [] |- T : tSort s -> axiom_ok Σr φ T.
+  safe_axiom_type em ac Σr.(declarations) T -> (Σr, φ) ⨾ [] ⊢ T : tSort s -> axiom_ok Σr φ T.
 Proof.
   intros h hty.
   destruct ac; [destruct (choice_axiom_type Σr.(declarations) T) eqn:ec|].

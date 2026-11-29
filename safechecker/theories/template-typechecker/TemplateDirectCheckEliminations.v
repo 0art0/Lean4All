@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes Reflect.
@@ -14,15 +15,23 @@ From Equations Require Equations.
 (** * TemplateDirectCheckCaseShape *)
 (** * Template case metadata checks *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICEquality PCUICCases PCUICInstDef.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICConstructorObserver.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Lemma direct_relevance_eqb (a b : aname) :
   eqb a.(binder_relevance) b.(binder_relevance) = eqb_binder_annot a b.
 Proof. destruct a as [a [|]], b as [b [|]]; reflexivity. Qed.
@@ -111,6 +120,7 @@ Proof.
 Qed.
 
 Import TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma direct_case_shape_sound {cf : checker_flags} {Σ : global_env_ext}
     ci md id rawmd rawid p
@@ -185,13 +195,21 @@ Set Default Goal Selector "1".
     canonical inductive head in its index context. This certificate is proved
     directly, without recovering or checking the canonical arguments again. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst PCUICSubstitution PCUICCases PCUICCaseInstantiation PCUICConversionBoundary PCUICLiftSubst PCUICInstDef PCUICAnnotatedSpine PCUICEquality PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv PCUICAlphaCase PCUICConstructorObserver.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateCaseTyping TemplateCheckCompleteness PCUICCaseParameters TemplateConversionFoundations TemplateConversion.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextConversionTyp PCUICWeakeningTyp PCUICRenameTyp PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -211,11 +229,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma direct_inductive_parameter_head Γ ind md id u params
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
-  typing Σ (Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)))
-    (tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
-      to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))))
-    (tSort id.(ind_sort)@[u]).
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
+  Σ ⨾ Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)) ⊢
+    tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
+      to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))) :
+    tSort id.(ind_sort)@[u].
 Proof.
   pose proof (boundary := (conv_boundary_ind_telescope (wfΣ := wfΣ) wfΓ declared instance).1).
   pose proof (closed := (conv_boundary_ind_telescope (wfΣ := wfΣ) localenv_nil declared instance).1).
@@ -247,7 +265,7 @@ Qed.
 Lemma direct_predicate_context_wf Γ ind md id u params
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
   wf_local Σ (Γ ,,, inst_case_context params u (ind_predicate_context ind md id)).
 Proof.
   exact (recovered_predicate_context_wf wfΣ wfΓ declared instance parameters
@@ -260,17 +278,17 @@ Lemma direct_branch_type_sorting Γ ci md id p i cd br
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
     (cache : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
     (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
-    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p.(preturn) (tSort p.(psort)))
+      (List.rev md.(ind_params)@[p.(puinst)]))
+    (returns : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p.(preturn) : tSort p.(psort))
     (cached : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
     (wfBranch : wf_local Σ
       (Γ ,,, case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd)) :
-    typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
-      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).1)
+    Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+      (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).1 ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).2
-      (tSort p.(psort)).
+        (case_motive (case_predicate_context ci.(ci_ind) md id p) p) i cd).2 :
+      tSort p.(psort).
 Proof.
   pose (Δ := case_branch_context ci.(ci_ind) md p (forget_types br.(bcontext)) cd).
   pose (nargs := #|cd.(cstr_args)|).
@@ -323,7 +341,7 @@ Lemma direct_predicate_context_trans {Γ ci p md id rawmd rawid}
  (cons : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
  (conv_pctx : eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) md id))
  (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-   (List.rev (subst_instance p.(puinst) md.(ind_params))))
+   (List.rev md.(ind_params)@[p.(puinst)]))
  (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
  (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
    (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid) :
@@ -371,7 +389,7 @@ Lemma direct_case_arguments {Γ ind md id u args rawparams rawindices}
     (count : #|rawparams| = md.(ind_npars)) :
   ∑ params indices,
     ((args = params ++ indices) * (map trans params = rawparams) * (map trans indices = rawindices)) *
-    ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))).
+    ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u]).
 Proof.
   unfold ind_telescope in typed.
   rw subst_instance_app_ctx /app_context rev_app_distr in typed.
@@ -399,12 +417,19 @@ Set Default Goal Selector "1".
     The motive is checked in the declaration-derived context; only then are the
     scrutinee and branches compared with their certified expected types. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateBidirectional TemplateDirectCheckApplication TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -412,7 +437,7 @@ Definition direct_case_branch := Ast.branch Ast.term *
   (Ast.Env.context -> Ast.term -> partial (option unit)).
 
 Fixpoint direct_case_branches declarations universes
-    `{backend : template_split_backend declarations universes} Γ ci md id p
+    `{backend : template_split_driver declarations universes} Γ ci md id p
     (ctors : list Ast.Env.constructor_body) k (inputs : list direct_case_branch) :
     partial (option unit) :=
   match ctors, inputs with
@@ -430,7 +455,7 @@ Fixpoint direct_case_branches declarations universes
   end.
 
 Definition direct_case declarations universes
-    `{backend : template_split_backend declarations universes} valid_instance Γ ci (p : Ast.predicate Ast.term) c
+    `{backend : template_split_driver declarations universes} valid_instance Γ ci (p : Ast.predicate Ast.term) c
     (params indices : list direct_argument)
     (infer_motive : Ast.Env.context -> partial (option Ast.term))
     (infer_scrutinee : partial (option Ast.term)) (branches : list direct_case_branch) :
@@ -460,12 +485,19 @@ Definition direct_case declarations universes
   end.
 
 Import PCUICCases PCUICCtxInst PCUICEquality PCUICAnnotatedSpine PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICRenameTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionAgreements TemplateCaseTyping TemplateAnnotationSearch.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Arguments existT {A P}.
 
 Section Correctness.
@@ -486,7 +518,7 @@ Lemma direct_case_branches_correct Γ ci md id p rawmd rawid cds (k : nat) input
     (block : trans_minductive_body ci.(ci_ind).(inductive_mind) md = Some rawmd)
     (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rawid)
-    (returns : typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort p.(psort)))
+    (returns : Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort p.(psort))
     (constructors : forall j cd, nth_error cds j = Some cd -> declared_constructor Σ (ci.(ci_ind), Nat.add k j) md id cd)
     (correct : All (fun i : direct_case_branch => forall Δ, wf_local Σ (Γ ,,, Δ) ->
       direct_check_contract (Σ := Σ) (Γ ,,, Δ) i.1.(Ast.bbody) (i.2 (trans_local (Γ ,,, Δ)))) inputs) :
@@ -694,14 +726,23 @@ Set Default Goal Selector "1".
     structural substitution then suffice: typing of the exposed inductive
     already certifies its universe instance and parameter arguments. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedProjection.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionAgreements TemplateCheckCompleteness TemplateAnnotationSearch TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -730,7 +771,7 @@ Definition direct_projection_result declarations p c H : option Ast.term :=
   end.
 
 Definition direct_projection declarations universes
-    `{backend : template_split_backend declarations universes} Γ p c inferred : partial (option Ast.term) :=
+    `{backend : template_split_driver declarations universes} Γ p c inferred : partial (option Ast.term) :=
   direct_bind inferred (fun A =>
     direct_bind (direct_head declarations universes Γ A) (fun H =>
       p_ret (direct_projection_result declarations p c H))).
@@ -811,7 +852,7 @@ Proof.
 Qed.
 
 Lemma direct_projection_result_sound Γ p c H s A
-    (typed : typing Σ Γ c H) (sorted : typing Σ Γ H (tSort s))
+    (typed : Σ ⨾ Γ ⊢ c : H) (sorted : Σ ⨾ Γ ⊢ H : tSort s)
     (computed : direct_projection_result declarations p (trans c) (trans H) = Some A) :
   direct_inference_spec (Σ := Σ) Γ (Ast.tProj p (trans c)) (Some A).
 Proof.
@@ -865,15 +906,25 @@ Set Default Goal Selector "1".
     Every declared type is sorted before the recursive context is used.
     Every body is checked before the Template guard oracle is called. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateRecursiveTyping TemplateDirectCheck.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -884,7 +935,7 @@ Definition direct_recursive_input :=
 Definition direct_recursive_definitions (inputs : list direct_recursive_input) := map fst inputs.
 
 Fixpoint direct_recursive_types declarations universes
-    `{backend : template_split_backend declarations universes} Γ (inputs : list direct_recursive_input) :
+    `{backend : template_split_driver declarations universes} Γ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
@@ -895,12 +946,12 @@ Fixpoint direct_recursive_types declarations universes
   end.
 
 Fixpoint direct_recursive_bodies declarations universes
-    `{backend : template_split_backend declarations universes} Γ Ξ (inputs : list direct_recursive_input) :
+    `{backend : template_split_driver declarations universes} Γ Ξ (inputs : list direct_recursive_input) :
     partial (option unit) :=
   match inputs with
   | [] => p_ret (Some tt)
   | (d, (_, check_body)) :: rest =>
-      direct_bind (check_body (Ξ ++ Γ) (Ast.lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
+      direct_bind (check_body (Ξ ++ Γ) (TemplateSyntaxSharing.shared_lift0 #|Ξ| d.(TemplateBasicAst.dtype))) (fun _ =>
           direct_recursive_bodies declarations universes Γ Ξ rest)
   end.
 
@@ -908,7 +959,7 @@ Fixpoint direct_recursive_bodies declarations universes
     as well as its termination/productivity guard. Its certificate below is
     about typed bodies only. No annotated data is passed to the oracle. *)
 Definition direct_recursive declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
     Γ is_cofix (inputs : list direct_recursive_input) n : partial (option Ast.term) :=
   let ds := direct_recursive_definitions inputs in
@@ -1089,21 +1140,31 @@ Set Default Goal Selector "1".
     every conversion and head-exposure call. Annotated terms occur only in
     proofs. Subject soundness is stated up to [template_adaptation]. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateBidirectional TemplateDirectCheck TemplateDirectCheckApplication.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
 
 Definition direct_cast declarations universes
-    `{backend : template_split_backend declarations universes} Γ A
+    `{backend : template_split_driver declarations universes} Γ A
     (declared_type : partial (option Ast.term))
     (operand : Ast.term -> partial (option unit)) : partial (option Ast.term) :=
   direct_bind (direct_sort declarations universes Γ declared_type) (fun _ =>
@@ -1181,14 +1242,14 @@ Proof. destruct f; cbn; congruence. Qed.
     covered. *)
 Definition direct_check_with declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} (valid_instance : universes_decl -> Instance.t -> bool)
+    `{backend : template_split_driver declarations universes} (valid_instance : universes_decl -> Instance.t -> bool)
     (infer : Ast.term -> Ast.Env.context -> partial (option Ast.term))
     (raw : Ast.term) (Γ : Ast.Env.context) (A : Ast.term) : partial (option unit) :=
   direct_check declarations universes Γ (infer raw Γ) A.
 
 Fixpoint template_direct_infer_terms declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_sort valid_instance guard
+    `{backend : template_split_driver declarations universes} valid_sort valid_instance guard
     (raw : Ast.term) (Γ : Ast.Env.context) {struct raw} : partial (option Ast.term) :=
   match raw with
   | Ast.tCast t _ A =>
@@ -1279,7 +1340,7 @@ Local Abbreviation universes := (template_universes Σ).
 Definition direct_adapted_spec Γ raw result : Prop :=
   match result with
   | None => True
-  | Some A => ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) * (trans T = A) ∥
+  | Some A => ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) * (trans T = A) ∥
   end.
 Definition direct_adapted_correct Γ raw (inferred : partial (option Ast.term)) : Prop :=
   exists result, inferred ↦ result /\ direct_adapted_spec Γ raw result.
@@ -1495,7 +1556,7 @@ Qed.
 
 Corollary template_direct_infer_terms_sound raw Γ A (wfΓ : wf_local Σ Γ) :
   template_direct_infer_terms declarations universes valid_sort valid_instance guard raw (trans_local Γ) ↦ Some A ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) * (trans T = A) ∥.
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) * (trans T = A) ∥.
 Proof.
   intro accepted. destruct (template_direct_infer_terms_correct raw Γ wfΓ) as [answer [computed sound]].
   pose proof (same := direct_hasdef_unique _ _ _ computed accepted). subst answer. exact sound.
@@ -1552,7 +1613,7 @@ End ModelCorrectness.
 
 Definition template_direct_infer_casts declarations universes
     `{signature_backend : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_sort valid_instance :=
+    `{backend : template_split_driver declarations universes} valid_sort valid_instance :=
   template_direct_infer_terms declarations universes valid_sort valid_instance (fun _ _ _ => false).
 
 Definition template_direct_infer_casts_view_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {retro : RetroknowledgeWellformed Σ}

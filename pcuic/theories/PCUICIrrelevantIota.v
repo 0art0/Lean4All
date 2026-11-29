@@ -23,12 +23,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma annotated_constant_application {Γ Δ args X s} :
   wf_local Σ (Γ ,,, Δ) ->
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  Σ ;;; Γ |- X : tSort s ->
+  Σ ⨾ Γ ⊢ X : tSort s ->
   let app := mkApps
     (it_mkLambda_or_LetIn Δ (tSort s) (Sort.super s) (lift0 #|Δ| X))
     (app_spine Δ (Sort.super s) (tSort s) args) in
-  (Σ ;;; Γ |- app : tSort s) ×
-  convSpec0 typing Σ Γ  app X (tSort s).
+  (Σ ⨾ Γ ⊢ app : tSort s) ×
+  Σ ⨾ Γ ⊢ app ≡ X : tSort s.
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hi hX app.
   assert (hm : Σ ;;; Γ ,,, Δ |- lift0 #|Δ| X : tSort s).
@@ -142,12 +142,12 @@ Proof using Type.
 Qed.
 
 Lemma projection_branch_constant X sx body :
-  Σ ;;; Γ |- X : tSort sx ->
+  Σ ⨾ Γ ⊢ X : tSort sx ->
   let bt := (case_branch_type ci.(ci_ind) md id (projection_predicate X sx)
     (mk_branch bctx body) (case_motive predctx (projection_predicate X sx)) 0 cd).2 in
-  (Σ ;;; Γ ,,, canonctx |- bt : tSort sx) ×
-  convSpec0 typing Σ (Γ ,,, canonctx)  bt
-    (lift0 #|canonctx| X) (tSort sx).
+  (Σ ⨾ Γ ,,, canonctx ⊢ bt : tSort sx) ×
+  Σ ⨾ Γ ,,, canonctx ⊢ bt ≡
+    (lift0 #|canonctx| X) : tSort sx.
 Proof using All.
   intros hX bt.
   assert (hw : wf_local Σ (Γ ,,, canonctx ,,, lift_context #|cd.(cstr_args)| 0 predctx)).
@@ -178,8 +178,8 @@ Qed.
 Lemma projection_field_typing pre rest na A s :
   cbctx = pre ++ vass na sSProp A :: rest ->
   assumptions_prop rest -> subslet Σ Γ s rest ->
-  Σ ;;; Γ ,,, rest |- A : tSort sSProp ->
-  Σ ;;; Γ |- tCase ci_br (projection_predicate (subst0 s A) sSProp) c
+  Σ ⨾ Γ ,,, rest ⊢ A : tSort sSProp ->
+  Σ ⨾ Γ ⊢ tCase ci_br (projection_predicate (subst0 s A) sSProp) c
     [mk_branch bctx (tRel #|pre|)] : subst0 s A.
 Proof using All.
   intros he hp hs hA.
@@ -267,15 +267,15 @@ Lemma iota_irrel_conv_boundary {Γ ci md id cd indices c p ps brs br s} :
   id.(ind_relevance) = Irrelevant ->
   (forall s, is_allowed_ind_elimination id.(ind_kelim) s) ->
   constructor_fields_are_proofs cd = true ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id ptm brs ->
-  Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+  Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
   nth_error id.(ind_ctors) 0 = Some cd -> nth_error brs 0 = Some br ->
-  Σ ;;; Γ ,,, cbty.1 |- lift0 #|cbty.1| (case_type predctx p indices c) : tSort s ->
-  convSpec0 typing Σ (Γ ,,, cbty.1)
-    (lift0 #|cbty.1| (case_type predctx p indices c)) cbty.2 (tSort s) ->
+  Σ ⨾ Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (case_type predctx p indices c) : tSort s ->
+  Σ ⨾ Γ ,,, cbty.1 ⊢
+    (lift0 #|cbty.1| (case_type predctx p indices c)) ≡ cbty.2 : tSort s ->
   let ci_br := mk_case_info ci.(ci_ind) ci.(ci_npar) Irrelevant in
   let projs := make_projections ci_br c p.(pparams) p.(pindices) p.(puinst)
     p.(pcontext) (cstr_branch_context ci.(ci_ind) md cd) cbty.1 cbty.1 in

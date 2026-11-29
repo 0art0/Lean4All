@@ -69,7 +69,7 @@ Context (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn �
     target context is well formed. *)
 Lemma normal_ctx_bridge_typing_reverse {Γ Δ t T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
-  typing Σ Γ t T -> typing Σ Δ t T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Δ ⊢ t : T.
 Proof.
   intros [Ξ [[_ [[_ [back _]] wfΓ]] [data wfΞ]]] wfΔ typed.
   pose proof (normal_ctx_data_eq_sym data) as data'.
@@ -79,7 +79,7 @@ Qed.
 
 Lemma normal_ctx_bridge_conv_reverse {Γ Δ  t u T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
-  convSpec0 typing Σ Γ  t u T -> convSpec0 typing Σ Δ  t u T.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> Σ ⨾ Δ ⊢ t ≡ u : T.
 Proof.
   intros [Ξ [[_ [[_ [_ back]] wfΓ]] [data wfΞ]]] wfΔ converted.
   pose proof (normal_ctx_data_eq_sym data) as data'.
@@ -92,8 +92,8 @@ Qed.
 Lemma deep_type_reduct_conversion {Γ Δ A A0 B B0 S S' R} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_red_type Σ Γ A A0 S -> deep_red_type Σ Δ B B0 S' ->
-  convSpec0 typing Σ Γ  A B (tSort R) ->
-  convSpec0 typing Σ Γ  A0 B0 (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
+  Σ ⨾ Γ ⊢ A0 ≡ B0 : tSort S.
 Proof.
   intros bridge left right converted.
   destruct (normal_derivation_atom_sound wfΣ _ left) as [sorted cLeft].
@@ -230,7 +230,7 @@ Lemma structural_core_comparison_complete n :
   forall Γ Δ A B m S S' R,
     normal_ctx_bridge Σ Γ Δ ->
     deep_type Σ Γ A n S -> deep_type Σ Δ B m S' ->
-    convSpec0 typing Σ Γ  A B (tSort R) ->
+    Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
     normal_form_eqb Σ n m = true.
 Proof.
   intros shape core. destruct shape as [s|r sa sb nA nB dom cod|i u].
@@ -319,7 +319,7 @@ Qed.
     the target context, where the product is normal too. *)
 Lemma chain_product_right {Γ Δ na sa sb A B T S} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Δ ->
-  typing Σ Γ (tProd na sa sb A B) (tSort S) -> whnf Σ Δ T ->
+  Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort S -> whnf Σ Δ T ->
   Chain Σ Γ (tProd na sa sb A B) T ->
   ∑ na' sa' sb' A' B', T = tProd na' sa' sb' A' B'.
 Proof.
@@ -345,10 +345,10 @@ Qed.
     sorted weak head normal form, or the two are nodes of a movable
     cumulative block (TO_REVIEW note 128). *)
 Lemma chain_core_right {Δ X T S S'} :
-  typing Σ Δ X (tSort S) -> whnf Σ Δ X -> is_prod X = false -> lift_core X = X ->
-  typing Σ Δ T (tSort S') -> whnf Σ Δ T -> Chain Σ Δ X T ->
-  (∑ r R, typing Σ Δ (lift_core T) (tSort R) × whnf Σ Δ (lift_core T) ×
-    convSpec0 typing Σ Δ  X (lift_core T) (tSort r)) +
+  Σ ⨾ Δ ⊢ X : tSort S -> whnf Σ Δ X -> is_prod X = false -> lift_core X = X ->
+  Σ ⨾ Δ ⊢ T : tSort S' -> whnf Σ Δ T -> Chain Σ Δ X T ->
+  (∑ r R, Σ ⨾ Δ ⊢ lift_core T : tSort R × whnf Σ Δ (lift_core T) ×
+    Σ ⨾ Δ ⊢ X ≡ lift_core T : tSort r) +
   var_nodes (Σ := Σ) Δ X (lift_core T).
 Proof.
   intros tX wX notProd coreX tT wT ch.
@@ -480,8 +480,8 @@ Qed.
 Lemma core_conv_var_node_absurd {Γ Δ A n S T sA sT r} :
   nf_el_core n = true -> deep_type_whnf Σ Γ A n S ->
   whnf Σ Δ A -> whnf Σ Δ T ->
-  typing Σ Δ A (tSort sA) -> typing Σ Δ T (tSort sT) ->
-  convSpec0 typing Σ Δ A T (tSort r) ->
+  Σ ⨾ Δ ⊢ A : tSort sA -> Σ ⨾ Δ ⊢ T : tSort sT ->
+  Σ ⨾ Δ ⊢ A ≡ T : tSort r ->
   var_node T -> False.
 Proof.
   intros core cert whA whT tA tT conv (i & u & args & md & id & v & -> & hd & hv).
@@ -659,7 +659,7 @@ Theorem chain_el_comparison_complete_in (P : normal_form -> Type)
     deep_type_whnf Σ Γ A n s -> whnf Σ Δ A)
   (compP : forall Γ Δ A B n m s s' R, P n -> nf_el_core n = true ->
     normal_ctx_bridge Σ Γ Δ -> deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
-    convSpec0 typing Σ Γ  A B (tSort R) -> normal_form_eqb Σ n m = true)
+    Σ ⨾ Γ ⊢ A ≡ B : tSort R -> normal_form_eqb Σ n m = true)
   (* A node of a movable cumulative block: the oracle compares its
      arguments, with the comparison at the smaller forms in hand. *)
   (varP : forall i s0 mi ma, P (nfIndV i s0 mi ma) ->
@@ -797,7 +797,7 @@ Theorem structural_type_comparison_complete n :
   forall Γ Δ A B m S S' R,
     normal_ctx_bridge Σ Γ Δ ->
     deep_type Σ Γ A n S -> deep_type Σ Δ B m S' ->
-    convSpec0 typing Σ Γ  A B (tSort R) ->
+    Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
     normal_form_eqb Σ n m = true.
 Proof.
   intros shape Γ Δ A B m S S' R bridge hA hB conv.
@@ -812,7 +812,7 @@ Corollary structural_type_comparison_iff {Γ Δ A B n m S S'} :
   structural_type_form n -> normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A n S -> deep_type Σ Δ B m S' ->
   (normal_form_eqb Σ n m = true <~>
-    convSpec0 typing Σ Γ  A B (tSort S)).
+    Σ ⨾ Γ ⊢ A ≡ B : tSort S).
 Proof.
   intros shape bridge left right. split.
   - intro equal.

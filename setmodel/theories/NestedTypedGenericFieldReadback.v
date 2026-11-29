@@ -34,8 +34,8 @@ Lemma nested_typed_generic_field_reflect signature name container body cd rawmd 
  (bounded:nrec<=container.(ind_npars))
  (actual_saturated:forallb(nested_head_saturated signature) actual)
  (closed_arguments:forallb(closedn #|Γ|) actual)
- (typed:typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source name container body cd) T)
+ (typed:(Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source name container body cd : T)
  (original:nested_typed_generic_abstraction declarations (nested_positivity_environment_of Σ.1) (mkInd name 0) (mkInd marker 0) rawmd nrec
    (nested_template_source (mkInd name 0) rawmd
      (trans_constructor_body name 1 #|container.(ind_params)| (abstract_ind_instance container) cd)) raw_output) :
@@ -45,10 +45,10 @@ Lemma nested_typed_generic_field_reflect signature name container body cd rawmd 
      (smash_context [] container.(ind_params)) (nested_constructor_source name container body cd) abstracted *
    let result := it_mkProd_or_LetIn
      (nested_uniform_context u nrec (firstn container.(ind_npars) actual) container.(ind_params))
-     (subst_instance u s)
+     s@[u]
      (nested_uniform_instance u nrec (firstn container.(ind_npars) actual) abstracted) in
    (trans result=Ast.subst0 (List.rev(firstn rawmd.(Ast.Env.ind_npars) (map trans actual)))
-      (subst_instance u raw_output)) *
+      raw_output@[u]) *
    closedn #|Γ| result *
    nested_head_saturated (nested_signature_add signature (mkInd marker 0) (ind_realargs body-nrec)) result *
    nested_constructor_telescope (mkInd marker 0) result ∥.

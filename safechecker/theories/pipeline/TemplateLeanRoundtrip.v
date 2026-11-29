@@ -1,3 +1,4 @@
+From MetaRocq.Export Require LeanImport.
 (* Distributed under the terms of the MIT license. *)
 (** * The proved round trip of the Lean dialect
 
@@ -657,6 +658,24 @@ Lemma lean_exportable_of_view {gc : GuardChecker} f raw Σt :
 Proof.
   intros himp hcheck hsound.
   pose proof (LeanTranslateRun.import_lean_ok_retro f raw himp) as hretro.
+  destruct hcheck as [eΣt _].
+  destruct hsound as [[cf [Σ [wfΣ tr]]]].
+  apply (TemplateExportSupport.wf_trans_global_env_supported_noprim Σ Σt wfΣ); [|exact tr].
+  apply PCUICPrimitiveFree.no_primitive_types_retro_spec.
+  assert (e : Σ.(PCUICEnvironment.retroknowledge) = raw.(Ast.Env.retroknowledge)).
+  { subst Σt. unfold trans_global_env in tr. destruct trans_global_decls; cbn in tr; [|discriminate].
+    injection tr; intros; assumption. }
+  rewrite e. exact hretro.
+Qed.
+
+Lemma integrated_lean_exportable_of_view {gc : GuardChecker} f raw Σt :
+  LeanImport.import_lean f ↦ ImportOk raw ->
+  (Σt = kernel_env_view raw /\ kernel_env_ok raw) ->
+  ∥ ∑ (cf : checker_flags) (Σ : global_env), wf Σ * (trans_global_env Σ = Some Σt) ∥ ->
+  ExportJsonEnv.exportable_env Σt = true.
+Proof.
+  intros himp hcheck hsound.
+  pose proof (LeanImport.import_retro f raw himp) as hretro.
   destruct hcheck as [eΣt _].
   destruct hsound as [[cf [Σ [wfΣ tr]]]].
   apply (TemplateExportSupport.wf_trans_global_env_supported_noprim Σ Σt wfΣ); [|exact tr].

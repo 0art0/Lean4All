@@ -153,7 +153,7 @@ Definition template_model_spine_statement j (cert : C.certified_derivation Σ j)
      (R = A) *
      (forall budget, csize cert <= budget ->
        (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
-         template_head_task_size query < budget -> forall u, typing Σ Δ U (tSort u) ->
+         template_head_task_size query < budget -> forall u, Σ ⨾ Δ ⊢ U : tSort u ->
          reader_head model Δ U query.(head_task_end)) ->
        reader_spine model Γ T args R)
  | _ => fun _ => unit
@@ -248,11 +248,11 @@ Definition template_model_reader_statement j (cert : C.certified_derivation Σ j
      template_principal_source (Σ := Σ) Γ f T ->
      {W : term & {s0 : sort & principal_exposure W A s0 s *
      {trace : C.whred Σ Γ T W &
-       (typing Σ Γ T (tSort s0) * (csize trace < csize cert)) *
+       ((Σ ⨾ Γ ⊢ T : tSort s0) * (csize trace < csize cert)) *
        (forall budget : nat, csize cert <= budget ->
         (forall Δ U (query : template_head_task (Σ := Σ) Δ U),
           template_head_task_size query < budget ->
-          forall u, typing Σ Δ U (tSort u) ->
+          forall u, Σ ⨾ Δ ⊢ U : tSort u ->
           reader_head model Δ U query.(head_task_end)) ->
         reader_infer model Γ f T)}}}
  | _ => fun _ => unit
@@ -517,9 +517,9 @@ Qed.
 (** Two types of one term are related by a [Chain] only, so the product
     read off the inferred type is found through the chain's collapse. *)
 Lemma template_principal_product_exposure Γ f T na sa sb A B
- (inferred : typing Σ Γ f T) (typed : typing Σ Γ f (tProd na sa sb A B)) :
+ (inferred : Σ ⨾ Γ ⊢ f : T) (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) :
  {nb : aname & {sc : sort & {sd : sort & {D : term & {E : term &
- C.whred Σ Γ T (tProd nb sc sd D E) * typing Σ Γ f (tProd nb sc sd D E)}}}}}.
+ C.whred Σ Γ T (tProd nb sc sd D E) * (Σ ⨾ Γ ⊢ f : tProd nb sc sd D E)}}}}}.
 Proof.
  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sx sortedX].
  pose (query := template_query_of_typing wfΣ hNorm Γ T sx sortedX).
@@ -562,10 +562,10 @@ Qed.
 
 (** One application node over a principally sourced function. *)
 Lemma template_principal_app_source Γ na sa sb A B f a X
- (typed : typing Σ Γ (tApp na sa sb A B f a) X)
- (head : {T : term & template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T}) :
+ (typed : Σ ⨾ Γ ⊢ tApp na sa sb A B f a : X)
+ (head : {T : term & template_principal_source (Σ := Σ) Γ f T * (Σ ⨾ Γ ⊢ f : T)}) :
  {T : term & template_principal_source (Σ := Σ) Γ (tApp na sa sb A B f a) T *
-   typing Σ Γ (tApp na sa sb A B f a) T}.
+   (Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T)}.
 Proof.
  destruct head as [T [source inferred]].
  destruct (inversion_App_parts typed) as [domain [codomain [function argument]]].
@@ -581,9 +581,9 @@ Proof.
 Qed.
 
 Lemma template_principal_spine_source Γ h args X
- (typed : typing Σ Γ (mkApps h args) X)
- (head : forall Y, typing Σ Γ h Y -> {T : term & template_principal_source (Σ := Σ) Γ h T * typing Σ Γ h T}) :
- {T : term & template_principal_source (Σ := Σ) Γ (mkApps h args) T * typing Σ Γ (mkApps h args) T}.
+ (typed : Σ ⨾ Γ ⊢ mkApps h args : X)
+ (head : forall Y, Σ ⨾ Γ ⊢ h : Y -> {T : term & template_principal_source (Σ := Σ) Γ h T * (Σ ⨾ Γ ⊢ h : T)}) :
+ {T : term & template_principal_source (Σ := Σ) Γ (mkApps h args) T * (Σ ⨾ Γ ⊢ mkApps h args : T)}.
 Proof.
  revert X typed. induction args as [|b args IH] using rev_ind; intros X typed.
  - exact (head X typed).
@@ -594,8 +594,8 @@ Qed.
 
 Definition template_principal_source_statement j (cert : C.certified_derivation Σ j) : Type :=
  match j with
- | C.nj_neutral Γ t _ A _ => typing Σ Γ t A ->
-     {T : term & template_principal_source (Σ := Σ) Γ t T * typing Σ Γ t T}
+ | C.nj_neutral Γ t _ A _ => Σ ⨾ Γ ⊢ t : A ->
+     {T : term & template_principal_source (Σ := Σ) Γ t T * (Σ ⨾ Γ ⊢ t : T)}
  | _ => unit
  end.
 
@@ -645,7 +645,7 @@ Qed.
 
 Corollary template_neutral_principal_source Γ t n A s
  (cert : C.deep_neutral Σ Γ t n A s) :
- {T : term & template_principal_source (Σ := Σ) Γ t T * typing Σ Γ t T}.
+ {T : term & template_principal_source (Σ := Σ) Γ t T * (Σ ⨾ Γ ⊢ t : T)}.
 Proof.
  exact (template_principal_source_exists _ cert (C.normal_derivation_typing Σ _ cert)).
 Qed.
@@ -894,7 +894,7 @@ Section TypeOrigins.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
 Definition template_contextual_types Γ Δ A B s r
- (left : ∥ typing Σ Γ A (tSort s) ∥) (right : ∥ typing Σ Δ B (tSort r) ∥)
+ (left : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (right : ∥ Σ ⨾ Δ ⊢ B : tSort r ∥)
  (contexts : ∥ PCUICSafeConversionElChains.ctx_moves (Σ := Σ) Γ Δ ∥) : template_type_origin (Σ := Σ) :=
  {| types_left := template_type_self wfΣ Γ A s left;
     types_right := template_type_self wfΣ Δ B r right;

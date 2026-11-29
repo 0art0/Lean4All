@@ -7,7 +7,13 @@ proof. Lean nested eliminators (`rec`, `rec_1`, ...) are translated together:
 container helpers are placed inside the main recursive definition, recursive
 containers use their own fixpoints, and record containers use projections.
 This preserves the kernel restriction that a fixpoint recurses over one
-inductive block. Temporary recursor signatures are never emitted as axioms.
+inductive block. When emitting auxiliary definitions, recursive inductive helpers
+precede record wrappers, and later helpers reuse already completed definitions.
+This avoids introducing a forbidden fixpoint over an eta record such as `Array`
+in the nightly `Lean.Elab.InfoTree.rec_4` container pattern. The single and mutual
+variants, helper-order permutations and malformed controls are covered by
+`tests/NestedRecordRecursors.lean` and `tests/test_nested_record_recursors.py`.
+Temporary recursor signatures are never emitted as axioms.
 `pipeline/fixtures/lean/NestedPipeline.ndjson`, exported with Lean 4.34.1 from
 `tests/NestedPipeline.lean`, exercises Box, List, repeated nesting, indexed
 containers and universe-polymorphic parameters. Its eight `rfl` computation
@@ -27,6 +33,105 @@ metadata. This handles higher-order eta expansion such as `H FreeM` becoming
 `H (fun F A => FreeM F A)`, without accepting arbitrary replacement types.
 `tests/EtaProjection.lean` and its Lean/raw Template exports reproduce this case;
 the importer suite also checks malformed projection metadata remains rejected.
+
+## CSLib corpus
+
+The current corpus is the `cslib/` subtree of
+[leanprover/downstream-lean4](https://github.com/leanprover/downstream-lean4),
+pinned by `cslib-source.json`. It uses snapshot
+`adace974e353c9a5b430b42827969b08a337a675` and
+`leanprover/lean4:nightly-2026-11-17` (Lean 4.37.0 nightly). This snapshot has a
+successful upstream CSLib CI build. The newer tip inspected on November 18,
+`09d95794`, fails with a duplicate `Relation.reflTransGen_symmGen` declaration;
+the selected snapshot needs no local CSLib source changes.
+
+Keep its sibling dependency trees and tracked `.lake/package-overrides.json`
+files together. The ordinary manifests name upstream releases; replacing the
+overrides or reusing the previous Lean 4.34/mathlib artifacts mixes snapshots.
+Historical corpus checkouts and benchmark exports remain frozen.
+
+With Git, Python 3 and elan on `PATH`, prepare the matched sources and artifacts:
+
+```sh
+python3 tools/lean-template-import/prepare_cslib.py /path/to/downstream-lean4 --cache --build
+```
+
+`--storage /path/to/artifacts` places new build outputs there and defaults the
+toolchain/cache locations there too, useful when the checkout filesystem has
+little space. The script preserves existing build outputs and the tracked
+dependency overrides. It validates CSLib with `lake build --wfail --iofail`,
+builds the matched exporter library, and compiles a separate exporter copy with
+irreducibility metadata. Its final JSON reports the corpus and exporter paths.
+
+For example, using `--storage "$CSLIB_STORAGE"`, export a dependency closure:
+
+```sh
+export ELAN_HOME="$CSLIB_STORAGE/elan"
+export LAKE_CACHE_DIR="$CSLIB_STORAGE/cache"
+export LAKE_CONFIG="$CSLIB_DOWNSTREAM/.meta/lake-config.toml"
+export LEAN_PATH="$CSLIB_STORAGE/rocq4all-exporter"
+export LEAN_ABORT_ON_PANIC=1
+cd "$CSLIB_DOWNSTREAM/cslib"
+elan run leanprover/lean4:nightly-2026-11-17 lake env lean --run \
+  "$CSLIB_STORAGE/rocq4all-exporter/Main.lean" Cslib -- Cslib.FinFun > FinFun.ndjson
+```
+
+Omit `-- Cslib.FinFun` to export the full imported `Cslib` environment.
+
+On the shared workspace, `/home/rocq4lean/cslib-current` selects this corpus;
+the checkout is `/home/rocq4lean/downstream-lean4` and artifact storage is
+`/dev/shm/cslib-downstream`. `/home/rocq4lean/cslib-current.ndjson` selects the
+fresh full export. Rerun preparation and export after temporary storage is cleared.
+
+## Lean kernel reducibility hints
+
+The importer retains `abbrev`, `regular h`, and `opaque` hints. Abbreviations
+are tried before regular definitions; two different abbreviation heads expose
+their bodies before speculative argument congruence. A shared demanded constant
+head first gets a positive argument-congruence attempt, even for getters and
+abbreviations. Failure retains the original unfolding fallback; neither a
+matching name nor a negative argument result establishes conversion. Universe
+instances are still compared by the original congruence checker.
+`SameHeadCongruence.lean` covers a huge getter, dependent motive transport,
+binder traversal, discarded arguments, raw replay and an invalid payload claim.
+Regular definitions retain the source
+height ordering (`h + 1` in the target, reserving zero for deferred unfolding).
+Opaque hints and the independent irreducibility attribute defer speculative
+unfolding. All original bodies and the reference-comparison fallback remain.
+
+Checked raw environments carry optional `abbrev` and `height` metadata, so
+raw replay preserves this policy. Lean source normalization/read-back retains
+its existing semantic convention of erasing scheduling attributes; it does
+not promise the same scheduling metadata. Scheduling is never evidence of
+a typing or conversion result.
+
+`pipeline/test_lean_hints.py` checks a genuine nightly alias/large-recursion
+closure, source metadata, both readers, exact raw replay, and forged-body
+rejection. The kernel-checked `TemplateDeltaHintsTests.v` covers priority,
+symmetric ordering, regular heights and the zero-height guard.
+
+## Lean irreducibility attributes
+
+Lean's `@[irreducible]` attribute is separate from the kernel `hints` field.
+To preserve it, create a patched copy of lean4export's `Export.lean` with
+`python3 patch_lean4export_reducibility.py INPUT_EXPORT_LEAN OUTPUT_EXPORT_LEAN`
+and rebuild the exporter from that copy. The patch is tested with Lean 4.34.0
+and nightly-2026-11-17.
+It adds `"irreducible":true|false` to definition records without changing
+kernel hints. Existing exports omit the optional field and default to false.
+The Rocq printer omits the field when false.
+
+The importer retains the attribute as `xc_irreducible` and assigns these
+constants delta height zero, deferring speculative unfolding. Lean `opaque`
+declarations receive the same scheduling preference. Their actual bodies
+remain in the imported environment and are still checked. Speculative argument
+comparisons abort before a WHNF request unfolds a height-zero definition.
+The whole probe declines, allowing lazy delta to choose its next unfolding;
+abbreviation priority and regular heights order the remaining candidates. An unsuccessful probe never decides
+the final verdict. The retained reference comparator can unfold the definition
+if required; the attribute cannot authorize a conversion.
+Raw Rocq exports preserve both advisory fields. Canonical Lean
+read-back comparison ignores the attribute, as it does kernel hints.
 
 ## Build and run
 
@@ -89,7 +194,7 @@ without retaining the intermediate `list lline`. The parser's multiline-JSON
 and whitespace behavior is preserved. A resolution rejection or refusal is
 remembered while the remaining syntax/references are checked, so a later
 parse error still takes precedence. `import_env_stream_spec` proves equality
-with the original partial importer for every input; `Driver.streamed_main_equiv`
+with the batch importer for every input; `Driver.streamed_main_equiv`
 proves equality of the complete checker outcome. Kernel checking and
 round-trip validation are unchanged.
 
@@ -97,7 +202,7 @@ Resolved expression DAGs, declaration environments and reference-ID sets still
 consume memory. Read-back validation, `--reprint`, and diagnostics can still
 construct parsed files; the change does not bound the memory needed by those
 phases. `make -C pipeline test` includes compact-runtime tests and differential
-checks against the retained original entry point, including errors after a
+checks against the retained batch entry point, including errors after a
 refusal, multiline JSON, and exact output/diagnostic equality.
 
 CSLib memory regression (2026-10-27): the arena export of CSLib
@@ -107,8 +212,8 @@ limit, the original `468296f5c` executable aborted after 48 seconds with
 23.2 GiB peak RSS. The compact incremental reader completed the scan in
 6 minutes 41 seconds with 3.65 GiB peak RSS, returning `DECLINED` for nested
 inductives. `Lean.Syntax` is the first unsupported nested inductive in the
-export. This historical measurement predates nested-eliminator support; the
-full CSLib export has not yet been revalidated with that support. The scan
+export. This historical measurement predates nested-eliminator support; the current
+mutual-import result and remaining limits are described below. The scan
 continued after the refusal to preserve later parse-error precedence. Reproduce the resource limit with:
 
 ```sh
@@ -116,13 +221,158 @@ continued after the refusal to preserve later parse-error precedence. Reproduce 
  /usr/bin/time -v pipeline/checker.exe --lean cslib.ndjson)
 ```
 
+### String literals
+
+Lean `strVal` terms reuse MetaRocq's existing `PrimString.string` payload; no
+new literal datatype, primitive registration or extraction override is added.
+The bridge checks canonical UTF-8 and Unicode scalar validity, detects primitive
+capacity truncation, and elaborates through the imported `Char.ofNatAux` and
+`String.ofList` interface. These dependencies are included by `lean4export`.
+
+Each literal carries a local dependent identity certificate comparing its actual
+byte representation with the primitive payload through `List Nat`. Unicode
+scalars and their bounds are emitted as ordinary checked constants; expected
+bytes use compact natural literals behind ordinary list definitions of at most
+sixteen cells each. The certificate refers to the root definition instead of
+repeating the full expected list in its dependent type. Every block retains its
+body and is checked by the public kernel; changing a block's payload must still
+fail the original byte certificate. Character lists keep their original
+representation. This is a conservative bridge optimization, not a new primitive
+Lean string type or a typing shortcut. Checked open projection equations reuse
+verified remainder arithmetic. The certificate uses actual wrapper projections
+and no imported equality or string-operation oracle.
+Consequently changing an implementation while retaining a familiar helper name
+cannot change literal bytes silently. The public kernel checks the certificate;
+the result remains an ordinary Lean `String`, so existing primitive-free export
+and model contracts are retained. SProp validity evidence remains opaque.
+
+A proved positive conversion shortcut can compare the resulting byte-list
+views through native `PrimString.compare`. Its reader observes original WHNF
+steps through the existing arithmetic-aware backend, preserves constructor and
+universe identities, and collects byte values
+only from those observed constructors. Native packing is checked by exact
+readback; positive payload equality implies the same observed constructor data
+and hence ordinary conversion. Unknown data, mismatches and unsupported shapes
+retain the existing comparator. No equality is authorized by a generated name.
+The initial scheduling policy attempts this on syntactically observed ASCII
+expected blocks only: multibyte payloads retain ordinary conversion because
+forcing their logical encoding can be slower. These are optional recognition
+bounds, not a termination assumption or a new Lean-string primitive. Original
+UTF-8 checks, interface definitions and byte certificates remain mandatory.
+
+
+`LeanStringPrimitive.decode_correct` and `source_decode_exact` prove scalar
+validity and exact byte re-encoding. `LeanStringNorm` derives string-freedom from
+successful ordinary canonicalization; `LeanImport.import_ordinary` preserves
+the existing ordinary admissible round-trip fragment. General Lean string-literal
+read-back is still outside that fragment.
+
+Certified Boolean head execution avoids normalizing closed encoder guards by
+unary recursion. Encoder additions through applied `HAdd.hAdd` dictionaries use
+cast-aware function inference, followed by the same frozen open addition
+equations as other arithmetic registrations. Numerical hints still require
+independent typing and equation checks. The default suite covers mixed
+three/four-byte UTF-8, scalar boundaries through U+10FFFF, actual imported
+constructor and byte equations, malformed encodings and forged helpers. Every
+accepted test environment is rechecked through the raw kernel input path.
+The mixed constructor equation uses actual `Char.ofNatAux` values with checked
+validity proofs. `StringCharacterStress` also checks the original ordinary
+character literals through `Char.ofNat`. Its scalar candidates are independently
+typed and compared with the actual function using an earlier Boolean-only
+executor, which cannot call the character evaluator being certified. Generic
+evaluator contracts compose this checker with the existing arithmetic laws.
+`CharOfNatBoundaries` covers surrogate rejection, the largest scalar, values
+outside Unicode, and a `2^128` invalid input; forged functions are checked
+against their actual behavior.
+
+Nightly Lean exports with record-shaped `Decidable` use a separately proposed
+frame. It preserves the actual Boolean field and derives only its reflected
+proof by cases, without requiring an exported `instDecidableEqBool`. Older
+two-constructor declarations retain the existing frame. Declaration shape only
+selects syntax: the actual frame type, both branches, worker step and entry
+function equations still have to pass the reference validators. This avoids
+recursive div/mod fallback when constructing three-byte UTF-8 literals such as
+`≤`. `NightlyStringLiteral.ndjson` is the unchanged minimal nightly dependency
+closure; no extra helper is injected. The nightly regression also checks real
+division/remainder claims, forged but well-typed division and raw replay.
+
+Named byte projections finish structural record reductions before proposing
+an open modulo equation, which is independently checked by the reference
+checker. Transparent source aliases retain their actual cached string bodies
+through the importer's existing symbol map, keeping execution selection visible
+without rescanning the growing kernel environment. This requires an empty
+universe instance and a closed context, including Lean's empty polymorphic
+contexts.
+
+Selected head execution retains argument-only congruence before falling back
+to head reduction. `StringRouting` checks a shared function whose body recurses
+over `2^128`, including conversion under a binder and ordinary reduction when
+its arguments differ. Unequal whole-String equations are default negative
+controls. Exposed constructor projections reduce before a typed arithmetic
+probe, avoiding needless inference of dependent record proof fields and their
+large bounds. Byte-sized bounds retain certified modulo proposals before
+projection reduction, so unequal UTF-8 bytes do not expand those computations.
+Bound hints only select execution; typing and open equations still validate
+the actual expressions. Successors of worker expressions use an independently checked
+open equation with actual `Nat.add`, preserving the added one in Boolean
+comparison operands. Existing worker-backed Boolean execution remains active.
+
+`LCNFStringClosure.ndjson` is an unmodified Lean 4.34.0 export of
+`Lean.Compiler.LCNF.Basic`, selecting `Alt.rec`, `FunDecl.rec`, `Cases.rec` and
+`Code.rec` in that namespace. It combines the actual four-family/two-auxiliary
+nested mutual block with the parser/name strings that previously blocked import.
+Its SHA256 is `ecf4d25d29a3b3a9b5f583f3e53121f525d3c8f79198a8678f8bd16a8a9e0166`.
+The isolated production checker accepts it in about 69 seconds; the regression
+also checks the resulting raw environment. This does not establish acceptance
+of the full CSLib umbrella export.
+
+### Mutual inductive input
+
+The public `--lean` importer accepts supported Lean mutual blocks, including
+CSLib's generated `EvalExpr.below` / `below_1` pair. It validates family and
+constructor inventories, shared parameters/universes, recursor motives, minors
+and rules; then emits a native Template mutual block and simultaneous native
+recursor definitions. Member lookup uses the actual family index. Every emitted
+declaration passes the same public kernel checker; recursor signatures are never
+left as axioms.
+
+The fused reader resolves mutual registries without retaining all parsed records,
+and is proved equal to batch import, including syntax/reference error precedence.
+Inputs successfully resolved by the ordinary importer select the original
+translator, preserving its existing conditional round-trip guarantees. General
+source-translation and Lean read-back correctness for mutual blocks remain outside
+that proved fragment; `--explain`/`--back` therefore do not claim a mutual Lean
+round trip. Unsafe members, incompatible shared layouts and malformed inventories
+are rejected or declined. Container-style nesting across mutual families is
+supported: auxiliary recursors are validated against the actual container
+declarations and closed inside the primary mutual fixpoint, preserving the
+kernel’s same-block restriction on recursive arguments.
+
+`test_mutual_import.py` exercises two/three-member and polymorphic blocks,
+nonrecursive metadata, nested polymorphic Array/List families, the original
+CSLib closure, open recursor equations, malformed inputs and public
+raw-environment replay. `pipeline/test_streaming.py`
+compares batch and fused verdicts, diagnostics and output on those fixtures and
+late parse/reference failures.
+
+The `MutualBelow.ndjson` fixture is the unmodified dependency closure of
+`Cslib.Mech.FunCallEval.EvalExpr.below` from CSLib
+`990e65a685bed413f43b139db900a36ad5322a10`, Lean 4.34.0 (SHA256
+`8236df30bdd7b5c5a9901077323297ce037a08b5a52bde66bf8dc0525544e1eb`).
+It passes normal import/checking and raw replay. The resolver also accepts the
+four-family nested `Lean.Compiler.LCNF` block with its two container auxiliaries.
+Its dependency closure reaches the separate unsupported string-literal case,
+so this does not establish full CSLib acceptance. `NestedMutual.lean` supplies
+an independently exported example with five motives, three container auxiliaries,
+and open computation equations checked by both Lean and the public checker.
+
 Verdicts (stdout) and exit codes:
 
 | exit | verdict | meaning |
 |---|---|---|
 | 0 | `ACCEPT` | the checker accepts the imported environment |
 | 1 | `REJECT` | the checker rejects it, or the translation finds the export ill-formed (`rejected: ...` on stderr) |
-| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: mutual inductive blocks, unsupported nested universe telescopes, string literals, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
+| 2 | `DECLINED` | unsupported input (`declined: ...` on stderr: unsupported shared layouts, nested universe telescopes or primitive-string capacity, ...), a file of the other dialect under `--rocq`/`--lean`, an unreadable file, an exhausted stack or memory |
 | 2 | `PARSE ERROR` | the file parses in neither dialect |
 | 3 | usage | a bad command line |
 
@@ -139,13 +389,44 @@ restrictions but not termination or productivity (`pipeline/Driver.v`).
 The checker and the translation have no step budget and run until they
 finish.  A run that does not terminate gives no verdict; the test drivers wrap every run in a timeout
 (`R4A_TIMEOUT` seconds, 300 by default) and count a timeout as a failure.
-The translation recurses deeply (a `natVal` of 100000 is a chain of 100000
-successors): `run.sh` and the test drivers raise the stack limit
-(`ulimit -s unlimited`); at the default 8 MB such an input is `DECLINED`
-("recursion stack exhausted").
+Natural literals retain binary payloads through translation, inference and
+readback. They do not allocate successor chains. `run.sh` and the test drivers
+still raise the stack limit for independently deep source expressions.
 
 The arena runner's `METALEAN_IMPORT=direct` path called the old executable;
 point it at `run.sh` (same arguments, same exit codes).
+
+### Incremental Lean checking
+
+`pipeline/checker.exe --incremental --lean INPUT OUTPUT` is an opt-in pipeline
+that parses/resolves records, translates completed source declarations, and checks
+newly emitted declarations against an in-memory checked prefix. It reuses the
+existing per-declaration kernel checker. Temporary translator signatures never
+enter the checked prefix. Mutual/nested blocks are translation transactions;
+quotient output waits for its complete registrations. Forward dependencies are
+buffered and retried as declarations arrive. Registration changes invalidate the
+cached checker observation and recheck the accumulated prefix.
+
+The parser retains the global ID tables because later records can reuse them.
+Remembered import/check failures do not stop record validation: on completed
+runs, later malformed syntax/references still take priority. Acceptance is only
+reported at EOF. Expensive checking can delay reaching a later malformed record.
+`--bisect`, `--explain`, `--back`, and `--reprint` are excluded in this mode; use
+the ordinary path for those diagnostics.
+
+`incremental_kernel_reference` proves the cached environment has an actual
+execution of the unchanged environment checker. `incremental_lean_main_checked`
+therefore gives the existing well-formed Source-environment guarantee under the
+same kernel certificate. The reader preserves the existing resolution result.
+This does not yet prove equality of the incremental and batch translation order
+or extend Lean source read-back correctness to the new importer; the ordinary
+entry point and its existing round-trip theorem remain unchanged.
+
+Run `make -C pipeline incremental-test` for crafted verdict/error-priority cases,
+reversed forward references, genuine mutual/nested/string/sparse fixtures, and
+ordinary raw replay of accepted outputs. Incremental processing removes the wait
+for whole-library parsing/translation before checking begins; it does not by
+itself accelerate individual proofs or eliminate the retained ID tables.
 
 ## What is constructed
 
@@ -162,7 +443,14 @@ point it at `run.sh` (same arguments, same exit codes).
 * Lean `Prop` maps to SProp. Universe-polymorphic declarations are checked at
   abstract positive universes; referenced SProp specializations are generated
   and checked separately. This is specialization of the imported environment,
-  not a representation of Lean's sort polymorphism inside Rocq4All.
+  not a representation of Lean's sort polymorphism inside Rocq4All. Universe
+  parameter lists have no fixed size cap. Specialization masks use arbitrary-
+  precision integers, and only referenced masks are generated. The same policy
+  applies to ordinary/mutual translation, normalization and read-back; duplicate
+  parameters, unbound levels and instance-arity mismatches remain invalid.
+  `pipeline/test_universe_parameters.py` covers 13/65/128-parameter declarations,
+  masks above 64 bits, raw replay, read-back fixpoints and malformed instances,
+  plus the genuine `ManyUniverses.lean` mutual recursor closure.
 * A single inductive's parameters, indices, constructor fields, sorts,
   elimination permissions, and record projections are reconstructed. Constructor
   parameters take the shared parameter context's names and types; where Lean's
@@ -352,7 +640,7 @@ theorems in full.
   declarations as `resolve` reads them in a normal form: names compared by
   their dotted rendering (`a.b` as one component equals `a.b` as two, so a file
   with both has no normal form), levels normalised by an independent semantics
-  of Lean levels, `natVal` as successor chains, eta-expanded heads
+  of Lean levels, `natVal` with canonical decimal spelling, eta-expanded heads
   contracted, constructor parameter binder names from the arity, theorems
   as definitions, recursor rules in constructor order, declarations
   sorted. A file without a normal form (names equal after rendering, a
@@ -442,13 +730,11 @@ claimed. The consistency results in `setmodel/` instead concern
 
 This first implementation supports single inductives, ordinary and dependent
 recursors, nested eliminators, recursive data, records, unit eta, SProp elimination, quotients
-with `Quot.sound`, and natural literals up to 100000 (the direct kernel
-checker's time and memory grow quadratically with the successor chain: a
-literal of 10000 takes about 25 s and 2.4 GB, one of 100000 does not finish
-within the tests' timeout). Mutually defined
-inductive blocks and string literals are explicitly
-declined. Legacy text
-exports are not read.
+with `Quot.sound`, and natural literals with binary payloads and no numeric
+cap. Checking a literal validates its completed Nat declaration without
+expanding its payload. Constructor conversion exposes one predecessor at a
+time; native arithmetic acceleration remains separate. Supported mutual/container-nested blocks and canonical UTF-8 string literals
+are handled by the production importer. Legacy text exports are not read.
 
 Kernel restrictions still apply: reduction of recursive `Acc` over proofs is not
 changed here, and the Rule K policy differs from Lean's.
@@ -550,8 +836,8 @@ the same extracted checker, side by side on every input:
 * both fixtures, all mutations of `tests/test_import.py`, and the 30 crafted
   exports now in `pipeline/fixtures/lean/crafted` (natural literals, string
   literals, `mdata`, `imax`/`max`, unbound universes, odd names, `letE`,
-  unexported and cyclic references, universe arity, 12/13 universes, axioms,
-  unsafe/partial declarations, opaque, a theorem of a type, mutual blocks, malformed nested groups,
+  unexported and cyclic references, universe arity, 12/13/65/128 universes and high-bit specialization masks, axioms,
+  unsafe/partial declarations, opaque, a theorem of a type, malformed mutual/nested groups,
   constructor metadata, the reserved `rec` name): the same exit codes (the
   manifest records them), and the same environment whenever both imported,
   except difference 1 above;
@@ -637,3 +923,317 @@ LEAN_PATH=. lean4export QuotImport -- \
   liftTypeType liftTypeProp liftPropType liftPropProp liftTypeTypeMk liftPropTypeMk \
   indType indProp > QuotNoSound.ndjson
 ```
+
+### Verified arithmetic
+
+The checker accelerates closed natural additions, truncated subtractions,
+multiplications, powers, division, remainder, gcd, both shifts and bitwise
+and/or/xor occurring in constant-declaration conversion checks. Boolean
+`Nat.beq` and `Nat.ble` calls also use checked binary evaluation with the actual
+completed Bool declaration.
+It validates generic defining equations of the actual imported implementations
+and their dependencies with the reference checker before invoking GMP. A failed
+validation keeps ordinary reduction available; matching a familiar name or type
+is insufficient. Division and `Nat.modCore` validate the actual dependent
+worker, its opaque proof arguments and its public entry equation. Public
+`Nat.mod` additionally validates its zero and smaller-input wrapper branches.
+Overloaded division and remainder prefixes use the complete inference path,
+with the actual instance checked as part of registration. Gcd validates its
+actual Nat-measure worker, recursive bound mapper, public entry and eager
+initial counter. Bitwise operations validate their actual measure worker,
+recursive decrease mapper, both zero cases, positive half-input recursion,
+parity decisions, four recomposition-frame boundaries and public entry.
+Parity validation covers both possible results of independently certified
+remainder by two. SProp bound proofs remain opaque.
+
+Boolean head evaluation also composes these certified worker expressions as
+operands of `Nat.beq` and `Nat.ble`. This includes nested division, remainder,
+gcd, shifts and bitwise operations. Lean's decidable-equality instance is
+supported at the two checked `(0, 1)` and `(1, 1)` points needed for sparse bit
+tests; this does not assume a general definitional successor law for that
+instance. Failed function/equation validation retains ordinary conversion.
+`test_verified_worker_booleans.py` checks the original unmodified sparse-bit
+Lean theorem, large worker comparisons and forged-function fallbacks.
+
+Head normalization keeps native arithmetic available after unfolding surrounding
+definitions. Relevant numeral aliases are candidates regardless of their names;
+the actual constant's Nat type and conversion to the proposed compact value are
+independently checked. Exposed pair/record projections are simplified throughout
+operands before arithmetic parsing, with a checked conversion back to the
+original term. Existing checked getter recipes take precedence; generic getter
+unfolding is a fallback for operands that cannot already be parsed.
+A successor around a projection therefore remains a successor.
+Its conversion uses the actual Nat constructor metadata directly and does not
+require an imported addition function. Demanded heads containing compact
+naturals or numeral-alias candidates use the certified executor before
+independent lazy-delta speculation can unfold recursive arithmetic. `Nat.blt`
+remains an ordinary definition: unfolding exposes the existing checked
+`Nat.ble` evaluator. Proof constants remain opaque, and failed proposals retain
+the reference reduction path. `test_native_arithmetic_unfolding.py` covers
+100-million numeral aliases, projection fields, successors and false claims.
+
+Small arithmetic uses a scheduling estimate before native execution or conversion
+proposals: operands, intermediate values and recipe size must remain within a
+small bound. Qualifying requests stay on the retained reduction path, avoiding
+whole-context revalidation for trivial operations. Unknown scalar computations,
+large arguments/intermediates and byte/worker recipes retain their existing
+checked path. The estimate inspects the head first and only declines proposals;
+successful native proposals still undergo all context, typing and equation checks.
+No typing or conversion verdict is cached. `TemplateNatArithmeticSchedulingTests`
+covers callback-free decline, cost/value boundaries and preserved large work;
+`test_computed_scalars.py` also checks false small-operation name hints against
+their actual bodies.
+
+Closed computed natural operands also remain available for checked scalar proposals.
+The validator checks in an empty context, so open operands keep their ordinary
+symbolic comparison path. Candidates alone do not select native arithmetic;
+recognized arithmetic or Boolean operations evaluate them as operands.
+Candidate availability is checked against the current declarations before
+selecting native execution; unsupported operands keep ordinary lazy comparison.
+The new fallback applies only to arithmetic operands, preserving the dedicated
+division, remainder and bitwise parsers, including nested worker expressions.
+Relevant wrapper syntax can identify a literal or argument candidate, and a monomial-code hint proposes
+the small value used by Lean's Kronecker certificates before the surrounding
+shift becomes enormous. The existing frozen numeral checker independently
+checks the original operand's Nat type and conversion to that value. Neither
+the function name nor constructor positions authorize conversion.
+`test_computed_scalars.py` replays the original Kronecker certificate, custom
+and nested identity wrappers, and raw output. Altering either wrapper or
+`Mon.code_k` to return zero rejects the old result and accepts the actual
+fallback result.
+
+Run `python3 tools/lean-template-import/tests/test_verified_arithmetic.py pipeline/checker.exe`
+from the repository root for the actual Lean and forged-body regressions. These checks also run in the standard pipeline suite. The companion
+`test_verified_boolean_arithmetic.py` covers actual Lean Boolean functions,
+large inputs and forged implementations. `test_verified_division.py` covers
+division, both remainder entries, right shift and arithmetic through actual Lean
+typeclass instances, including zero divisors, 4097-bit inputs, wrong answers,
+forged functions, forged workers and forged instances. Its dependent typing
+tests require conversion to the proposed numeric result. `test_verified_gcd.py`
+covers gcd on large inputs and forged public functions and recursive functionals,
+with genuine ordinary-reduction fallbacks in a separate environment.
+`test_verified_bitwise.py` covers all three bitwise operations on 4097-bit
+inputs, actual homogeneous/heterogeneous instances, mixed nested calls,
+forged public functions, recursive functionals and instances, and genuine
+ordinary-reduction fallbacks. Set `R4A_BITWISE_JOBS=1` to run its independent
+checks sequentially.
+
+Global declaration lookup uses a derived persistent AVL index. Its Rocq proof
+establishes exact agreement with the newest-first declaration list, including
+shadowing by temporary inductive and recursor signatures. The list remains the
+logical reference used by the checker proofs. Extraction selects the proved
+indexed function and shares its computed index for each physically identical,
+immutable environment list. The small OCaml sharing layer uses weak keys; it
+neither constructs declarations nor identifies environments by rendered names.
+Distinct branches and changed declarations therefore get distinct indexes.
+Literal metadata lookup also uses that index. A separate Rocq equivalence
+proof covers its original list traversal, which compared names in the reverse
+order; the extraction specialization retains every metadata and typing check.
+Cache buckets hash the complete logical kernel-name bytes, including the
+module path, rather than a bounded portion of a name's rope representation.
+A weak one-entry front cache avoids rendering the same name on repeated
+queries. Neither hash equality nor this front cache replaces physical
+environment identity.
+
+Environment preparation also shares derived data for each unchanged checked
+prefix. Quotient-name and variance-mask summaries, completed staging lists and
+completed views are persistent folds: extending the prefix reuses the older
+result. Freshness queries use absence in the same proved declaration index.
+Fresh pending signatures reuse the completed tail; a pending name that shadows
+older declarations retains the original masking filter. Rocq equality proofs
+cover arbitrary duplicate names and temporary branches. Extraction uses typed
+weak sharing tables whose callbacks carry equality to the reference functions;
+checking each new declaration, registration-change rechecking and EOF acceptance
+are unchanged.
+
+Syntax transformations retain the original `Ast.lift`, `Ast.subst` and universe
+instantiation as references. Proved implementations reuse unchanged terms,
+metadata and list tails, and memoize exact transformations during one declaration
+check. Zero lifting and suitable closed subtrees have proved identity shortcuts.
+An empty substitution still normalizes application spines: it is not treated as
+an unconditional identity on arbitrary raw terms. The bounded typed caches use
+exact input identity and transformation parameters, and are released on normal
+return and exceptions. No proof terms are retained by a global syntax cache.
+
+`syntax_sharing_tests.exe` compares the optimized and independent reference
+operations across all constructors, binders, malformed application spines,
+universe instances, DAGs, cache eviction and garbage collection. Physical-sharing
+checks supplement semantic equality checks. The test runs in `make -C pipeline
+test`. These are syntax/allocation optimizations; they do not replace reduction
+of reflected arithmetic certificates with an assumed result.
+
+`environment_preparation_tests.exe` compares these results with independent
+reference folds, including quotient and variance metadata, old prefixes, sibling
+branches, pending-signature masking and garbage collection. It also checks that
+unchanged prefixes and fresh pending signatures physically reuse their results.
+It is included in `make -C pipeline test`.
+
+`declaration_index_tests.exe` compares the extracted index with the independent
+list lookup over persistent prefixes, shadowing, sibling environments, misses,
+module-qualified names, long shared-prefix rope names, hash distribution and
+garbage collection. It is included in `make -C
+pipeline test`.
+
+### Nightly fixpoint proofs
+
+The pinned downstream nightly proves `WellFounded.fixF_eq` using a
+choice-based fixpoint graph. Ordinary and incremental checking validate its
+original proof body; neither mode replaces it with an axiom. The former
+`--assume-fixF-eq` compatibility option and its axiom-import path have been
+removed. `test_fixpoint_proofs.py` checks the genuine nightly dependency
+closure, retains the theorem body, replays both checked outputs and rejects a
+corrupted proof. Older exports that require inaccessible proof reduction must
+be regenerated with the pinned downstream toolchain.
+
+Selected arithmetic head execution also reuses successful original WHNF
+observations inside one fixed request-body execution. The source sharing hook
+requires equality to the original computational fixed point. Native keys include
+the exact raw term and every local-context field; the immutable request body
+fixes the environment, universes and proposal strategy. Other request kinds,
+failures and exceptions are not cached. Each root force has its own table of at
+most 32,768 entries, discarded on return or exception. Capacity eviction continues
+ordinary execution: it is not reduction fuel. This stores head observations,
+not inferred types or conversion verdicts, and remains part of the trusted
+native realization, like existing exact syntax and context sharing.
+
+Every reference WHNF request is also replayed within one declaration. The
+source hook `TemplatePartial.whnf_share` is the identity on the reference
+request body; `TemplateConversionWhnfReplay.v` proves that a WHNF request has at
+most one answer in the reference request graph and that a body returning such
+an answer directly has the same graph as the reference body. The native table
+`Whnf_memo` is keyed by the physical identity of the declarations and of the
+universe comparison, by the whole local context (names by value, every type
+and body by physical identity) and by the physical identity of the term. The
+staged request body, whose inductive signatures differ from the reference
+ones, announces its staged declarations through `TemplateStaged.staged_whnf_graph`
+and they are a further key component, so two request graphs never share an
+answer (`staged_whnf_answer_unique` is the uniqueness statement there). The
+table holds at most 1,048,576 answers before it is emptied, and is discarded
+at the end of each declaration together with the syntax tables. No answer is
+assumed for a term in another context.
+
+The lemmas of `TemplateConversionWhnfReplay.v` are about one fixed body. What
+is trusted is larger, and has three parts.
+
+1. A key match means equal Rocq inputs.
+2. An invariant of the execution: whoever resumes the continuation of a
+   request passes it an answer that the graph of the body in force gives to
+   that request. The table writes an entry when the continuation placed after
+   the reference tree of a request is resumed, with the value that tree
+   returned; under the invariant this value is the answer of the reference
+   graph for the key. The interpreters and tree transformers of the extracted
+   checker keep it: `PFix.orec_inst` (the fixpoint of `computational_pfix`)
+   and the interpreter of `whnf_evidence.ml` answer a request with a run of
+   the same body on it; `template_split_import` and `untyped_split_import`
+   rename requests and pass answers unchanged; `Untyped.step` answers an
+   imported request with a run of the template body of its backend;
+   `RequestGuard.lift` resumes a continuation only with the value of a guarded
+   run that succeeded, an answer of the unguarded graph by
+   `RequestGuard.run_replays`, and otherwise drops it, which stores nothing. A
+   new interpreter must give the same guarantee: it may resume a continuation
+   any number of times or never, but only with an answer of the graph of the
+   body in force. One that feeds default, approximated or foreign answers must
+   run outside a declaration scope, or announce its body as the staged one
+   does.
+3. Every body in force inside a declaration scope has the reference graph,
+   apart from the announced staged one. For the bodies of the natural number
+   backends (`TemplateNatContextStage.v`, `TemplateNatBooleanBackend.v`,
+   `TemplateNatWorkerBackend.v`, `TemplateNatArithmeticBackend.v`,
+   `TemplateNatBooleanCheckedNumeral.v`), which answer selected requests by a
+   certified proposal, this is `CertifiedShortcut.shortcut_run_reference`,
+   under the soundness and totality of the proposal; these are proved for a
+   well formed environment under the open assumptions. The identity of the
+   proposal and the `valid_sort` and `valid_instance` parameters it reads are
+   deliberately not key components: a sound proposal returns reference answers
+   whatever they are, so an answer computed while a proposal answered a nested
+   request is a reference answer and is replayed to the reference runs of the
+   same declaration. This widens the blast radius of an unsound proposal:
+   without the table its wrong answer reaches only the runs that select it;
+   with the table, every WHNF answer computed above it in that declaration is
+   stored and reaches every later request with the same key, also in runs
+   that never consult the proposal.
+
+One difference with the Rocq function is known and left in place. A replayed answer
+is a tree that returns at once, with none of the requests of the reference
+tree, so the statement about bodies above does not extend to a guarded tree:
+`RequestGuard.lift` declines when it meets a forbidden request, and the Rocq
+guarded run of a WHNF request declines if its execution meets one, where the
+extracted run succeeds with the reference answer when the table already holds
+it. The outcome of an opaque probe
+(`UntypedOpaqueConversion.opaque_positive_probe`) therefore depends on what
+the table holds. Verdicts do not: only the answer `true` of a probe is used, a
+guarded run that succeeds returns the answer of the unguarded graph with or
+without the table, and the retained unguarded comparison decides every other
+case. Bypassing the table while a guarded tree is built restores the Rocq
+behaviour; it was measured and not adopted, because nearly all WHNF requests
+of the heavy declarations are issued below a probe (the bypass multiplies
+their checking time by 2 to 6.5). `pipeline/whnf_memo_tests.ml` pins this
+behaviour with the extracted guard.
+
+`ROCQ4ALL_WHNF_MEMO_CHECK=1` puts the table in check mode: a hit is not
+replayed, the reference tree runs again, and its answer is compared with the
+stored one by `eqb_template_term`; a difference is reported on stderr and ends
+the checker with exit code 4. A run in check mode costs what a run without the
+table costs. `make -C pipeline test-whnf-memo-check` runs the pipeline test
+script in this mode.
+
+The three argument comparers of the untyped checker
+(`UntypedOpaqueConversion.opaque_frontend_probe`, `opaque_structural_probe`,
+`opaque_argument_probe`) share their positive answers within one declaration.
+This is a table of conversion answers, the one exception to the policy that
+no typing or conversion decision is cached; it was accepted by the user's
+ruling of 2026-11-25 and restricted to positive answers after an independent
+review. An entry says that a completed run of the comparer on the keyed
+inputs returned `Some true`. A decline (`Some false` or `None`) is never
+stored and is computed again each time. The source hook
+`UntypedOpaqueConversion.argument_share` is the identity on the comparer it
+wraps. The native table `Argument_memo` is keyed by every
+argument of the comparer: its level (which of the three), the declarations and
+the universe comparison by physical identity, the backend record by physical
+identity (it carries the selection function, the conversion proposal, the
+request body, the executor and whatever guards and staged declarations these
+close over), the whole local context as for `Whnf_memo`, and the two terms by
+physical identity, in order. The staging tag of `Whnf_memo` in force is a
+further component, although under the invariant of that table no comparison
+runs inside its extent. A comparer has one context, no fuel and no guard
+argument: the guarded runs are its own, with a guard that is a function of the
+declarations, and a guard around its caller does not reach inside it. The
+table lives in the declaration scope of `Whnf_memo`, holds at most 1,048,576
+entries before it is emptied, and stores an answer only when the comparison
+returns.
+
+Justification and trust. A `Some true` from a comparer is sound whenever a
+run returns it, whatever the native tables held
+(`opaque_frontend_lazy_sound`, `opaque_structural_lazy_sound`,
+`opaque_argument_lazy_sound` in `UntypedOpaqueCorrectness.v`, through
+`RequestGuard.run_replays`): it is a fact about the keyed inputs, so
+replaying it is sound, and consumers treat any other answer as a decline that
+their retained comparison decides. Trusted: a key match means equal Rocq
+inputs. Also trusted, and not a Rocq theorem: the consumer theorems
+(`untyped_complete_with`, `recursive_request_sound_with`,
+`recursive_defined_with`) are stated for a fixed oracle function, sound on
+`Some true` and defined, whereas the shipped oracle depends on the state of
+the native tables (the guarded-probe difference above, the evaluator table,
+and this table). It differs from the Rocq function only in when it answers
+`Some true` rather than a decline. The lemmas of `UntypedOpaqueReplay.v` (a
+comparer has at most one answer, and a value returning it has the same
+answers) are sanity lemmas about the source hook; they hold of every Rocq
+function and are not this justification. Since declines are not stored, the
+table cannot replay a decline where a new run would succeed. The blast radius
+is that of the weak-head table: an unsound `Some true` from a comparer would
+reach every later comparison with the same key in the declaration, where
+without the table it reaches only its own caller.
+
+`ROCQ4ALL_WHNF_MEMO_CHECK=1` covers this table too: a hit runs the comparison
+again, and an answer other than `Some true` ends the checker with
+exit code 4 (`ARGUMENT MEMO MISMATCH`). `ROCQ4ALL_ARGUMENT_MEMO_STATS=1` prints
+its counters on stderr; the pipeline test script uses them to check that the
+table is reached. `pipeline/argument_memo_tests.ml` holds the unit tests, and
+`docs/argument-comparison-sharing.md` the measurements and the design.
+
+Syntactic term equality likewise
+answers `true` at once on physically equal terms
+(`TemplateSyntaxEquality.template_physical_shortcut`, justified by
+`eqb_template_term_physical`); the trusted part is that physical equality of
+extracted terms implies their Rocq equality. Advisory term hashes are never
+used to answer `false`.

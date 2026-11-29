@@ -42,7 +42,7 @@ Definition nested_positive_precover Γ (pre s : list term) cost : Type :=
    (nested_positive_size nx < cost).
 
 Lemma nested_positive_sort_boundary {Γ k T} :
- typing Σ Γ (tSort k) T -> wf_local Σ Γ × wf_sort Σ k.
+ Σ ⨾ Γ ⊢ tSort k : T -> wf_local Σ Γ × wf_sort Σ k.
 Proof. intro h. clear -h. depind h; first [split; assumption|eauto]. Qed.
 
 Lemma nested_positive_tower_sort_size Γ T n s l
@@ -88,7 +88,7 @@ Qed.
 Lemma nested_positive_entry_advance Γ u pre s cost ty a nh nT S
  (hm : entry_movable pre ty = true)
  (cover : nested_positive_precover Γ pre s cost)
- (normal : C.deep_normal Σ Γ a nh (subst0 s (subst_instance u ty)) nT S) :
+ (normal : C.deep_normal Σ Γ a nh (subst0 s ty@[u]) nT S) :
  nested_positive_precover Γ (PCUICEraseAnnotations.erase_annotations ty :: pre)
    (a :: s) (1 + cost + nested_positive_size (el_arg u ty nh)).
 Proof.
@@ -109,7 +109,7 @@ Qed.
 Lemma nested_positive_entry_rank Γ u pre s cost ty a nh nT S
  (hm : entry_movable pre ty = true)
  (cover : nested_positive_precover Γ pre s cost)
- (normal : C.deep_normal Σ Γ a nh (subst0 s (subst_instance u ty)) nT S) :
+ (normal : C.deep_normal Σ Γ a nh (subst0 s ty@[u]) nT S) :
  nested_positive_size nh <= cost + nested_positive_size (el_arg u ty nh).
 Proof.
  unfold el_arg. destruct (uc ty) eqn:core;

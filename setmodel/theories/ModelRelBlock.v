@@ -289,8 +289,8 @@ Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 Context (hcm : forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
 
 Lemma prod_inv Γ na s1 s2 A B T :
-  Σ ;;; Γ |- tProd na s1 s2 A B : T ->
-  (Σ ;;; Γ |- A : tSort s1) × (Σ ;;; Γ ,, vass na s1 A |- B : tSort s2) ×
+  Σ ⨾ Γ ⊢ tProd na s1 s2 A B : T ->
+  (Σ ⨾ Γ ⊢ A : tSort s1) × (Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2) ×
   Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
          interp g v γ T ≡ interp_sort v (Sort.sort_of_product s1 s2)).
 Proof.
@@ -309,8 +309,8 @@ Qed.
 (** A let binds its interpreted value; its result type is read in that
     extended environment, including when typing ends with conversion. *)
 Lemma let_inv Γ na s b B t T U :
-  Σ ;;; Γ |- tLetIn na s b B t T : U ->
-  (Σ ;;; Γ |- b : B) × (Σ ;;; Γ ,, vdef na s b B |- t : T) ×
+  Σ ⨾ Γ ⊢ tLetIn na s b B t T : U ->
+  (Σ ⨾ Γ ⊢ b : B) × (Σ ⨾ Γ ,, vdef na s b B ⊢ t : T) ×
   Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
     interp g v γ U ≡ interp g v (scons (interp g v γ b) γ) T).
 Proof.
@@ -332,7 +332,7 @@ Qed.
 (** The typing of an inductive type gives its declaration, its instance and
     the typing of its arguments. *)
 Lemma ind_inv Γ ind u args T :
-  Σ ;;; Γ |- tInd ind u args : T ->
+  Σ ⨾ Γ ⊢ tInd ind u args : T ->
   ∑ mdecl idecl, declared_inductive Σ ind mdecl idecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) u ×
     ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ×
@@ -357,7 +357,7 @@ Qed.
 
 (** The values of the arguments of an inductive type fit its telescope. *)
 Lemma ind_tsat Γ ind u args T :
-  Σ ;;; Γ |- tInd ind u args : T ->
+  Σ ⨾ Γ ⊢ tInd ind u args : T ->
   ∑ mdecl idecl, declared_inductive Σ ind mdecl idecl ×
     (#|args| = context_assumptions (List.rev (ind_telescope mdecl idecl u))) ×
     Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
@@ -384,10 +384,10 @@ Proof. destruct s; easy. Qed.
 Lemma canon_typed' kn nb n u0 (Fit : valuation -> nat -> list ZFSet -> SProp)
     (hbot : forall v γ ind u l, inductive_mind ind = kn -> inductive_ind ind < nb ->
        ∅ ∈ interp g v γ (tInd ind u l))
-    (hfit : forall Γ ind l T v γ, inductive_mind ind = kn -> Σ ;;; Γ |- tInd ind u0 l : T ->
+    (hfit : forall Γ ind l T v γ, inductive_mind ind = kn -> Σ ⨾ Γ ⊢ tInd ind u0 l : T ->
        satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ -> (∀ X ∈ interp g v γ T, X ∈ 𝕍 n) ->
        Fit v (inductive_ind ind) (map (interp g v γ) l)) :
-  forall t Γ T, rtype kn nb t -> Σ ;;; Γ |- t : T ->
+  forall t Γ T, rtype kn nb t -> Σ ⨾ Γ ⊢ t : T ->
   Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
          (∀ X ∈ interp g v γ T, X ∈ 𝕍 n) ->
          cur g v t γ (fun _ => ∅) ∈ interp g v γ t ∧ dsmall g v n t γ ∧
@@ -467,7 +467,7 @@ Qed.
 Lemma canon_typed kn nb n
     (hbot : forall v γ ind u l, inductive_mind ind = kn -> inductive_ind ind < nb ->
        ∅ ∈ interp g v γ (tInd ind u l)) :
-  forall t Γ T, rtype kn nb t -> Σ ;;; Γ |- t : T ->
+  forall t Γ T, rtype kn nb t -> Σ ⨾ Γ ⊢ t : T ->
   Box (forall v γ, satisfies v (global_ext_constraints Σ) -> sat_ctx g v γ Γ ->
          (∀ X ∈ interp g v γ T, X ∈ 𝕍 n) ->
          cur g v t γ (fun _ => ∅) ∈ interp g v γ t ∧ dsmall g v n t γ).
@@ -531,7 +531,7 @@ Context (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T).
 Lemma sorts_ctx_tallD (Q : term -> (nat -> ZFSet) -> SProp) Γ Δ us :
   sorts_local_ctx (lift_typing typing) Σ Γ Δ us ->
   forall v, satisfies v (global_ext_constraints Σ) ->
-  (forall Γ' t s, Σ ;;; Γ' |- t : tSort s -> In s us ->
+  (forall Γ' t s, Σ ⨾ Γ' ⊢ t : tSort s -> In s us ->
      forall E, sat_ctx g v E Γ' -> Q t E) ->
   forall γ, sat_ctx g v γ Γ -> tallD g v Q (List.rev Δ) γ.
 Proof.
@@ -2052,7 +2052,7 @@ Abbreviation gT := (gAr rest kn mdecl Tfam).
 Abbreviation L := (block_lfp (block_base (genv_of rest) kn mdecl) kn mdecl).
 Abbreviation nb := #|mdecl.(ind_bodies)|.
 
-Lemma ro_sndr : (forall Γ t T, (Σr, mdecl.(ind_universes)) ;;; Γ |- t : T ->
+Lemma ro_sndr : (forall Γ t T, (Σr, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
   Pty (Σr, mdecl.(ind_universes)) (genv_of rest) Γ t T).
 Proof. exact (fst (sound_in _ (ind_universes mdecl) _ IH wfr eq_refl)). Qed.
 
@@ -2141,8 +2141,8 @@ Qed.
 
 (** The arities read off the trivial family are sound. *)
 Lemma ro_sndT :
-  (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T -> Pty (Σa, mdecl.(ind_universes)) gT Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+  (forall Γ t T, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T -> Pty (Σa, mdecl.(ind_universes)) gT Γ t T) ×
+  (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) gT Γ  t u A).
 Proof.
   apply (arities_rec_sound univs retro kn mdecl rest _ Tfam wfr hfresh IH hma Tfam_inv
@@ -2218,7 +2218,7 @@ Definition ro_Fit (n : nat) (v : valuation) (j : nat) (al : list ZFSet) : SProp 
   pars_fit gT mdecl (wabs mdecl v) al ∧ (interp_sort (wabs mdecl v) (ksort mdecl j) ⊂ 𝕍 n).
 
 Lemma ro_hleaf n Γ ind l T v γ : inductive_mind ind = kn ->
-  (Σa, mdecl.(ind_universes)) ;;; Γ |- tInd ind (abstract_ind_instance mdecl) l : T ->
+  (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ tInd ind (abstract_ind_instance mdecl) l : T ->
   satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) -> sat_ctx gT v γ Γ ->
   (∀ X ∈ interp gT v γ T, X ∈ 𝕍 n) ->
   ro_Fit n v (inductive_ind ind) (map (interp gT v γ) l).
@@ -2357,9 +2357,9 @@ Proof.
 Qed.
 
 Lemma ro_sndL :
-  (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T ->
+  (forall Γ t T, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
      Pty (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+  (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) (gAr rest kn mdecl L) Γ  t u A).
 Proof. exact (arities_rec_sound univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
   (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) ro_hX). Qed.

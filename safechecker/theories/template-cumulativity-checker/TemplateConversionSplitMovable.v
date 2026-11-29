@@ -6,6 +6,7 @@
     arguments of the right node are not typed in the telescope of the left
     node, so the walk reads each entry at its own two types (TO_REVIEW
     notes 159, 160.10 and 162). *)
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
 From MetaRocq.PCUIC Require PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCases PCUICAnnotatedCumulTyping PCUICConversionBoundary PCUICCtxInst.
@@ -84,6 +85,7 @@ Proof.
  unfold TemplateSplit.compare_step in computed |- *.
  destruct (template_partial_shortcut t u); [exact computed|].
  destruct (Sort.is_sprop s && Sort.is_sprop r); [exact computed|].
+ destruct (template_native_disjoint t u); [exact computed|].
  destruct (template_split_bind_inv declarations universes _ _ _ computed)
    as [[failed _]|[left [left_run rest]]].
  - discriminate (template_movable_head_sort_result Γ S None failed).
@@ -154,8 +156,8 @@ Lemma template_split_normal_parts Γ t n A nA s (normal : C.deep_normal Σ Γ t 
  (nonproof : Sort.is_sprop s = false) :
  exists A' (query : template_head_task (Σ := Σ) Γ t) (residual : C.deep_normal Σ Γ t n A' nA s),
    ∥ C.whred Σ Γ A A' ∥ /\ ∥ C.whnf Σ Γ A' ∥ /\
-   ∥ typing Σ Γ A' (tSort s) × convSpec0 typing Σ Γ A A' (tSort s) ∥ /\
-   ∥ convSpec0 typing Σ Γ t query.(head_task_end) A' ∥ /\
+   ∥ Σ ⨾ Γ ⊢ A' : tSort s × Σ ⨾ Γ ⊢ A ≡ A' : tSort s ∥ /\
+   ∥ Σ ⨾ Γ ⊢ t ≡ query.(head_task_end) : A' ∥ /\
    template_head_task_size query < csize normal /\ csize residual <= csize normal.
 Proof.
  unfold C.deep_normal in normal. depelim normal; [|discriminate nonproof].
@@ -181,7 +183,7 @@ Qed.
     the type comparison of the checker decides their Chain. *)
 Lemma template_split_sort_entry_agreement Γ Δ a a' T T' U U' l l' nh nA nh' nA'
  (left : C.deep_normal Σ Γ a nh T nA U) (right : C.deep_normal Σ Δ a' nh' T' nA' U')
- (sortedL : ∥ typing Σ Γ T (tSort U) ∥) (sortedR : ∥ typing Σ Δ T' (tSort U') ∥)
+ (sortedL : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥) (sortedR : ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥)
  (eL : uc T = tSort l) (eR : uc T' = tSort l')
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (smaller : csize left + csize right < comparison_forest_size evidence.1) :
@@ -210,15 +212,15 @@ Qed.
     eta body of that head as a value of the sort of the codomain. *)
 Lemma template_split_arity_side Γ a T U na sA sB D C l nh nA
  (normal : C.deep_normal Σ Γ a nh T nA U)
- (sorted : ∥ typing Σ Γ T (tSort U) ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥)
  (eT : uc T = tProd na sA sB D C) (eC : uc C = tSort l)
  (nonproof : Sort.is_sprop U = false) :
  exists sBW CW (query : template_head_task (Σ := Σ) Γ a) nf nB ns
    (cert : C.deep_normal Σ (Γ ,, vass na sA D)
      (tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 query.(head_task_end)) (tRel 0)) nf (tSort l) nB ns),
    uc CW = tSort l /\ Sort.is_sprop ns = false /\
-   ∥ typing Σ Γ (tProd na sA sBW D CW) (tSort U) × convSpec0 typing Σ Γ T (tProd na sA sBW D CW) (tSort U) ∥ /\
-   ∥ convSpec0 typing Σ Γ a query.(head_task_end) (tProd na sA sBW D CW) ∥ /\
+   ∥ Σ ⨾ Γ ⊢ tProd na sA sBW D CW : tSort U × Σ ⨾ Γ ⊢ T ≡ tProd na sA sBW D CW : tSort U ∥ /\
+   ∥ Σ ⨾ Γ ⊢ a ≡ query.(head_task_end) : tProd na sA sBW D CW ∥ /\
    template_head_task_size query < csize normal /\ csize cert < csize normal.
 Proof.
  destruct (template_split_normal_parts Γ a nh T nA U normal nonproof)
@@ -245,7 +247,7 @@ Qed.
     [erased_type_chain] of the shortcut module, which comes later). *)
 Lemma movable_erased_type_chain {Γ X Y sX sY} :
  PCUICEraseAnnotations.erase_annotations X = PCUICEraseAnnotations.erase_annotations Y ->
- Σ ;;; Γ |- X : tSort sX -> Σ ;;; Γ |- Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
+ Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ Y : tSort sY -> PCUICConversionChain.Chain Σ Γ X Y.
 Proof.
  intros erased tX tY.
  pose proof (hSX := type_Sort Σ Γ sX (typing_wf_local tX) (PCUICWfUniverses.typing_wf_sort wfΣ tX)).
@@ -269,16 +271,16 @@ Qed.
     bodies of two representatives at the reduced products are. *)
 Lemma template_split_arity_bridge Γ Δ a a' T T' U U' na sA sB D C l na' sA' sB' D' C' l'
  sBW CW sBW' CW' f f'
- (sortedL : ∥ typing Σ Γ T (tSort U) ∥) (typedL : ∥ typing Σ Γ a T ∥)
+ (sortedL : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥) (typedL : ∥ Σ ⨾ Γ ⊢ a : T ∥)
  (eT : uc T = tProd na sA sB D C) (eC : uc C = tSort l)
- (bothL : ∥ typing Σ Γ (tProd na sA sBW D CW) (tSort U) × convSpec0 typing Σ Γ T (tProd na sA sBW D CW) (tSort U) ∥)
+ (bothL : ∥ Σ ⨾ Γ ⊢ tProd na sA sBW D CW : tSort U × Σ ⨾ Γ ⊢ T ≡ tProd na sA sBW D CW : tSort U ∥)
  (eCW : uc CW = tSort l)
- (convL : ∥ convSpec0 typing Σ Γ a f (tProd na sA sBW D CW) ∥)
- (sortedR : ∥ typing Σ Δ T' (tSort U') ∥) (typedR : ∥ typing Σ Δ a' T' ∥)
+ (convL : ∥ Σ ⨾ Γ ⊢ a ≡ f : tProd na sA sBW D CW ∥)
+ (sortedR : ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥) (typedR : ∥ Σ ⨾ Δ ⊢ a' : T' ∥)
  (eT' : uc T' = tProd na' sA' sB' D' C') (eC' : uc C' = tSort l')
- (bothR : ∥ typing Σ Δ (tProd na' sA' sBW' D' CW') (tSort U') × convSpec0 typing Σ Δ T' (tProd na' sA' sBW' D' CW') (tSort U') ∥)
+ (bothR : ∥ Σ ⨾ Δ ⊢ tProd na' sA' sBW' D' CW' : tSort U' × Σ ⨾ Δ ⊢ T' ≡ tProd na' sA' sBW' D' CW' : tSort U' ∥)
  (eCW' : uc CW' = tSort l')
- (convR : ∥ convSpec0 typing Σ Δ a' f' (tProd na' sA' sBW' D' CW') ∥)
+ (convR : ∥ Σ ⨾ Δ ⊢ a' ≡ f' : tProd na' sA' sBW' D' CW' ∥)
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
  (domains : ∥ PCUICConversionChain.Chain Σ Γ D D' ∥) :
  (∥ PCUICConversionChain.Chain Σ (Γ ,, vass na sA D)
@@ -286,8 +288,8 @@ Lemma template_split_arity_bridge Γ Δ a a' T T' U U' na sA sB D C l na' sA' sB
       (tApp na' sA' sBW' (lift0 1 D') (lift 1 1 CW') (lift0 1 f') (tRel 0)) ∥ <->
   ∥ EC.arity_body (Σ := Σ) Γ na sA sB D C na' sA' sB' D' C' a a' ∥) /\
  ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sA D) (Δ ,, vass na' sA' D') ∥ /\
- ∥ typing Σ (Γ ,, vass na sA D) (tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0)) (tSort l) ∥ /\
- ∥ typing Σ (Δ ,, vass na' sA' D') (tApp na' sA' sBW' (lift0 1 D') (lift 1 1 CW') (lift0 1 f') (tRel 0)) (tSort l') ∥.
+ ∥ Σ ⨾ Γ ,, vass na sA D ⊢ tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0) : tSort l ∥ /\
+ ∥ Σ ⨾ Δ ,, vass na' sA' D' ⊢ tApp na' sA' sBW' (lift0 1 D') (lift 1 1 CW') (lift0 1 f') (tRel 0) : tSort l' ∥.
 Proof.
  destruct (tower_arity_bridge (sq wfΣ) (sq hInj) (sq hNorm) sortedL typedL eT eC bothL eCW convL) as [cl].
  destruct (tower_arity_bridge (sq wfΣ) (sq hInj) (sq hNorm) sortedR typedR eT' eC' bothR eCW' convR) as [cr].
@@ -307,7 +309,7 @@ Qed.
 Lemma template_split_arity_entry_agreement Γ Δ a a' T T' U U' na sA sB D C l na' sA' sB' D' C' l'
  nh nA nh' nA' s r
  (left : C.deep_normal Σ Γ a nh T nA U) (right : C.deep_normal Σ Δ a' nh' T' nA' U')
- (sortedL : ∥ typing Σ Γ T (tSort U) ∥) (sortedR : ∥ typing Σ Δ T' (tSort U') ∥)
+ (sortedL : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥) (sortedR : ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥)
  (eT : uc T = tProd na sA sB D C) (eC : uc C = tSort l)
  (eT' : uc T' = tProd na' sA' sB' D' C') (eC' : uc C' = tSort l')
  (nonproofL : Sort.is_sprop U = false) (nonproofR : Sort.is_sprop U' = false)
@@ -362,8 +364,12 @@ Proof.
    exists answer. split; [|split; [exact (iff_trans spec bridge)|discriminate]].
    rw !template_trans_eta !trans_local_assumption in computed.
    rw (trans_up_core T) eT (trans_up_core T') eT'. cbn [trans].
+   assert (native : template_native_disjoint (trans a) (trans a') = false).
+   { destruct convFL as [converted].
+     eapply (template_native_disjoint_function_false wfΣ hNorm hInj).
+     exact (conv_typing wfΣ _ _ _ _ converted).1. }
    eapply template_backend_function_eta;
-     [exact shortcut|now rw nps|apply template_backend_whnf_product|apply template_backend_whnf_product
+     [exact shortcut|now rw nps|exact native|apply template_backend_whnf_product|apply template_backend_whnf_product
      |rw names; apply ReflectEq.eqb_refl|exact runL|exact runR|].
    rw (trans_up_core C) eC (trans_up_core C') eC'. cbn [trans].
    eapply template_split_compare_relevance;
@@ -744,12 +750,12 @@ Theorem template_split_movable_inductive_node_agreement ind inst args md id v n 
  (declared : declared_inductive Σ ind md id)
  (hv : ind_var ind md id = Some v)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (typed : typing Σ Γ (tInd ind inst args) T)
+ (typed : Σ ⨾ Γ ⊢ tInd ind inst args : T)
  (left : C.deep_args Σ Γ args (List.rev (ind_telescope md id inst)) n)
  ind' inst' args' md' id' m U
  (declared' : declared_inductive Σ ind' md' id')
  (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (own : typing Σ Δ (tInd ind' inst' args') U)
+ (own : Σ ⨾ Δ ⊢ tInd ind' inst' args' : U)
  (right : C.deep_args Σ Δ args' (List.rev (ind_telescope md' id' inst')) m)
  (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
  exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
@@ -807,20 +813,20 @@ Theorem template_split_movable_constructor_node_agreement ind k inst args md id 
  (declared : declared_constructor Σ (ind,k) md id cd)
  (hv : ind_var ind md id = Some v)
  (consistent : consistent_instance_ext Σ md.(ind_universes) inst)
- (typed : typing Σ Γ (tConstruct ind k inst args) T)
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : T)
  (left : C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd inst)) n)
  ind' k' inst' args' md' id' cd' m U
  (declared' : declared_constructor Σ (ind',k') md' id' cd')
  (consistent' : consistent_instance_ext Σ md'.(ind_universes) inst')
- (common_typed : typing Σ Γ (tConstruct ind' k' inst' args') T)
- (own : typing Σ Δ (tConstruct ind' k' inst' args') U)
+ (common_typed : Σ ⨾ Γ ⊢ tConstruct ind' k' inst' args' : T)
+ (own : Σ ⨾ Δ ⊢ tConstruct ind' k' inst' args' : U)
  (right : C.deep_args Σ Δ args' (List.rev (cstr_telescope ind' md' cd' inst')) m)
  (bounded : csize left + csize right <= comparison_forest_size evidence.1) :
  exists answer, graph body (split_neutral (trans_local Γ) (trans_local Δ)
    (trans (tConstruct ind k inst args)) (trans (tConstruct ind' k' inst' args'))) (Some answer) /\
    (answer = true <->
      template_global_head_agree Σ (Ast.tConstruct ind k inst) (Ast.tConstruct ind' k' inst') /\
-     ∥ conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ a b A) Γ args
+     ∥ conv_ctx_inst (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A) Γ args
          (firstn md.(ind_npars) args ++ skipn md.(ind_npars) args')
          (List.rev (cstr_telescope ind md cd inst)) ∥).
 Proof.

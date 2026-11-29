@@ -120,9 +120,9 @@ Lemma def_shape_facts Σ d sh : FixShape.def_shape Σ d = Some sh -> shape_facts
 Proof.
   unfold FixShape.def_shape, FixShape.def_shape_lk, FixShape.lookup_ind.
   destruct (FixShape.strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:hs; cbn; [|discriminate].
-  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ] eqn:hT; try discriminate.
+  destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | native_ind native_value ] eqn:hT; try discriminate.
   destruct (FixShape.strip_up_s X sA0) as [X' sA] eqn:hX.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; try discriminate.
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | | native_ind native_value ]; try discriminate.
   destruct (lookup_env Σ (inductive_mind ind)) as [[|mdecl]|] eqn:hl; cbn; try discriminate.
   set (P := FixShape.uniform_prefix (inductive_mind ind) mdecl).
   destruct ((ind_npars mdecl <=? #|args|) && (#|args| - P <=? rarg d) &&
@@ -133,8 +133,8 @@ Proof.
   destruct (FixShape.strip_lambdas (S (rarg d)) (dbody d)) as [body|] eqn:hb; cbn; [|discriminate].
   destruct (FixShape.peel_lambdas body) as [nrest core] eqn:hp.
   destruct (FixShape.strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:hr; cbn; [|discriminate].
-  destruct core as [| | | | | | | | | | | |ci p c brs| | | | | ]; try discriminate.
-  destruct c as [i| | | | | | | | | | | | | | | | | ]; try discriminate.
+  destruct core as [| | | | | | | | | | | |ci p c brs| | | | | | native_ind native_value ]; try discriminate.
+  destruct c as [i| | | | | | | | | | | | | | | | | | native_ind native_value ]; try discriminate.
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:hi; [|discriminate].
   apply andb_prop in hi as [hi1 hi2]. apply Nat.eqb_eq in hi1. apply eqb_eq in hi2. subst i.
   destruct (_ && FixShape.sorted_prods _ _ _ && FixShape.indices_ok _ _ _ _ _ _); [|discriminate].
@@ -1321,7 +1321,7 @@ Fixpoint type_spine (t : term) : bool :=
 Lemma type_spine_lift n k t : type_spine (lift n k t) = type_spine t.
 Proof. induction t in k |- *; cbn; auto. Qed.
 
-Lemma type_spine_subst_instance u t : type_spine (subst_instance u t) = type_spine t.
+Lemma type_spine_subst_instance u t : type_spine t@[u] = type_spine t.
 Proof. induction t; cbn; auto. Qed.
 
 Lemma type_spine_subst l k t : type_spine (subst l k t) -> type_spine t.
@@ -1341,7 +1341,7 @@ Lemma strip_prods_type_spine n t Δ T :
 Proof.
   induction n as [|n IH] in t, Δ, T |- *; cbn; [intros h; now injection h as _ <-|].
   rw -(strip_up_type_spine t).
-  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | ]; try discriminate. cbn.
+  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | | ]; try discriminate. cbn.
   destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
   intros h. injection h as _ <-. exact (IH _ _ _ e).
 Qed.
@@ -1483,7 +1483,7 @@ Lemma recarg_corr g (hg : genv_ok g) (P : kername -> bool) v ind mdecl cdecl p b
   let w := subst_instance_valuation p.(puinst) v in
   let E := tenv g w (ctel cdecl) (penv g w mdecl (map (interp g v N) p.(pparams))) bs in
   let BE := ctx_env #|cdecl.(cstr_args)| (map E (seq 0 #|cdecl.(cstr_args)|)) N in
-  context_subst (subst_instance p.(puinst) mdecl.(ind_params)) p.(pparams) cs ->
+  context_subst mdecl.(ind_params)@[p.(puinst)] p.(pparams) cs ->
   tclosed P 0 (List.rev mdecl.(ind_params)) -> tclosed P #|mdecl.(ind_params)| (List.rev cdecl.(cstr_args)) ->
   #|bnames| = #|cdecl.(cstr_args)| ->
   nth_error (case_branch_context ind mdecl p bnames cdecl) q = Some decl ->

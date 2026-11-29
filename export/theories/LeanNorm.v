@@ -34,8 +34,7 @@
       form [canon_name] (constants, constructors, recursors, binders,
       universe parameters, projections); the masked universe parameters
       leave the parameter list; levels are normalised as above; [natVal]
-      literals are chains of [Nat.succ] over [Nat.zero] (at most 100000,
-      as the translation); a binder chain [fun x1 .. xn => c x1 .. xn]
+      literals keep their canonical decimal representation; a binder chain [fun x1 .. xn => c x1 .. xn]
       (lets skipped, as [TemplateContract.contract_heads]) whose head [c]
       is in [heads] (the inductive types and constructors of the file,
       [Quot] and [Quot.mk]) is [c] ([contract_x]; also inside constructor
@@ -45,8 +44,8 @@
       theorems are definitions; the rules of a recursor are in the order
       of the constructors; recursors are sorted by the rendering
       ([render_name]) of their names.  A declaration with an unbound or a
-      [Prop] level, a string literal, a natural literal beyond 100000,
-      more than 12 universe parameters, a mask with a bit beyond them,
+      [Prop] level, a string literal, a malformed decimal natural literal,
+      a mask with a bit beyond the universe parameters,
       universe parameter names that are equal after [canon_name], a
       constructor type with fewer products than parameters, or a recursor
       whose rules are not one per constructor has no normal form.
@@ -313,10 +312,9 @@ Record cenv := { ce_names : list lean_name; ce_mask : N; ce_canon : list lean_na
 Definition ce_level (ce : cenv) (l : xlev) : option xlev :=
   v <- eval_level (ce_names ce) (ce_mask ce) l ;; xlev_of (ce_canon ce) v.
 
-(** At most 12 parameters (as [universe_context]), no bit of [m] beyond
-    them, and distinct normal forms. *)
+(** No bit of [m] beyond the parameter list, and distinct normal forms. *)
 Definition cenv_at (ns : list lean_name) (m : N) : option cenv :=
-  if Nat.ltb 12 (List.length ns) || negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) ||
+  if negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) ||
      negb (names_unique (map canon_name ns)) then None
   else Some {| ce_names := ns; ce_mask := m; ce_canon := map canon_name (unmasked_at ns m) |}.
 
@@ -361,7 +359,7 @@ Fixpoint canon_expr (ce : cenv) (e : xexpr) : option xexpr :=
   | XProj tn i s => s' <- canon_expr ce s ;; Some (XProj (canon_name tn) i s')
   | XNat s =>
     match decimal_value s with
-    | Some k => if (100000 <? k)%N then None else Some (nat_chain (N.to_nat k))
+    | Some k => Some (XNat (string_of_N k))
     | None => None
     end
   | XStr _ => None
@@ -497,7 +495,7 @@ Definition canon_decl_at (heads : KernameSet.t) (m : N) (d : xdecl) : option xde
       | None => Some None
       end) ;;
     Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty; xc_body := body;
-                     xc_theorem := false |})
+                     xc_theorem := false; xc_irreducible := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end |})
   | XDInd i =>
     ce <- cenv_at (xi_univs i) m ;;
     ty <- canon_term heads ce (xi_type i) ;;
@@ -685,10 +683,17 @@ Definition xrec_eqb (r r' : xrec) : bool :=
   Nat.eqb (xrec_nparams r) (xrec_nparams r') && Nat.eqb (xrec_nindices r) (xrec_nindices r') &&
   Nat.eqb (xrec_nmotives r) (xrec_nmotives r') && Nat.eqb (xrec_nminors r) (xrec_nminors r').
 
+Definition hints_eqb (a b : hints) : bool :=
+ match a,b with
+ | HAbbrev,HAbbrev | HOpaque,HOpaque => true
+ | HRegular n,HRegular m => N.eqb n m
+ | _,_ => false end.
+Lemma hints_eqb_eq a b : hints_eqb a b = true <-> a = b.
+Proof. destruct a,b; cbn; try (split; congruence). rewrite N.eqb_eq. split; congruence. Qed.
 Definition xconst_eqb (c c' : xconst) : bool :=
   name_eqb (xc_name c) (xc_name c') && list_eqb name_eqb (xc_univs c) (xc_univs c') &&
   xexpr_eqb (xc_type c) (xc_type c') && option_eqb xexpr_eqb (xc_body c) (xc_body c') &&
-  Bool.eqb (xc_theorem c) (xc_theorem c').
+  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c') && hints_eqb (xc_hints c) (xc_hints c').
 
 Definition xind_eqb (i i' : xind) : bool :=
   name_eqb (xi_name i) (xi_name i') && list_eqb name_eqb (xi_univs i) (xi_univs i') &&
@@ -722,7 +727,7 @@ Lemma xrec_eqb_eq r r' : xrec_eqb r r' = true <-> r = r'.
 Proof. destruct r, r'. unfold xrec_eqb. cbn. rewrite_eqbs. rewrite (list_eqb_eq _ _ _ xrule_eqb_eq). refl_eqb. Qed.
 
 Lemma xconst_eqb_eq c c' : xconst_eqb c c' = true <-> c = c'.
-Proof. destruct c, c'. unfold xconst_eqb. cbn. rewrite_eqbs. refl_eqb. Qed.
+Proof. destruct c, c'. unfold xconst_eqb. cbn. rewrite_eqbs. rewrite hints_eqb_eq. refl_eqb. Qed.
 
 Lemma xind_eqb_eq i i' : xind_eqb i i' = true <-> i = i'.
 Proof.
@@ -892,7 +897,7 @@ Definition emit_decl (s : ser) (d : xdecl) : ser :=
         push_decl s (LThm {| thm_name := n; thm_levelParams := lps; thm_type := ty; thm_value := v; thm_all := [n] |})
       else
         push_decl s (LDef {| def_name := n; def_levelParams := lps; def_type := ty; def_value := v;
-                             def_hints := HRegular 0; def_safety := SSafe; def_all := [n] |})
+                             def_hints := xc_hints c; def_safety := SSafe; def_all := [n]; def_irreducible := xc_irreducible c |})
     end
   | XDInd i =>
     let '(s, n) := emit_name s (xi_name i) in
@@ -1526,7 +1531,7 @@ Fixpoint bad_literal (e : xexpr) : option string :=
   | XStr s => Some ("the string literal """ ^ s ^ """")
   | XNat s =>
     match decimal_value s with
-    | Some k => if (100000 <? k)%N then Some ("the natural literal " ^ s ^ ", beyond 100000") else None
+    | Some _ => None
     | None => Some ("the natural literal """ ^ s ^ """, not decimal")
     end
   | XApp f a => or_else (bad_literal f) (fun _ => bad_literal a)
@@ -1567,7 +1572,6 @@ Definition decl_parts (d : xdecl) : list (list lean_name * list xexpr) :=
 
 Definition why_part (p : list lean_name * list xexpr) : option string :=
   let '(ns, es) := p in
-  if Nat.ltb 12 (List.length ns) then Some "more than 12 universe parameters" else
   match first_dup_from KernameSet.empty (map canon_name ns) with
   | Some n => Some ("universe parameters equal after canon_name: " ^ clashing n ns)
   | None =>

@@ -263,8 +263,8 @@ Qed.
 Lemma realized_sound_in_fix {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
   realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   fix_blocks (Σ, φ) g ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) g Γ t T) ×
+  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σ, φ) g Γ  t u A).
 Proof.
   intros hm wf0 e hfb. exact (fst (realized_sound_in_fix_par Σ g φ Σ0 hm wf0 e hfb)).
@@ -279,8 +279,8 @@ Proof.
 Qed.
 Theorem realized_sound_in {cf : checker_flags} (Σ : global_env) (g : genv) φ (Σ0 : global_env) :
  realized_env_model Σ g -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
- (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) g Γ t T) ×
- (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A -> Pcm (Σ, φ) g Γ  t u A).
+ (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) g Γ t T) ×
+ (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A -> Pcm (Σ, φ) g Γ  t u A).
 Proof.
  intros modeled wellformed universes.
  exact (realized_sound_in_fix Σ g φ Σ0 modeled wellformed universes
@@ -291,7 +291,7 @@ Qed.
 Theorem realized_consistency {cf : checker_flags} (Σ : global_env_ext) g
  (modeled : realized_env_model Σ.1 g) na s t :
  wf_ext Σ -> Sort.is_propositional s = true ->
- Σ ;;; [] |- t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
+ Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
 Proof.
  destruct Σ as [base φ]. cbn in modeled |- *.
  intros [wellformed legal] propositional typed.
@@ -307,7 +307,7 @@ Qed.
 Theorem realized_empty_inductive {cf : checker_flags} (Σ : global_env_ext) g
  (modeled : realized_env_model Σ.1 g) ind md body u args t :
  wf_ext Σ -> declared_inductive Σ.1 ind md body -> body.(ind_ctors) = [] ->
- Σ ;;; [] |- t : tInd ind u args -> False.
+ Σ ⨾ [] ⊢ t : tInd ind u args -> False.
 Proof.
  destruct Σ as [base φ]. cbn in modeled |- *.
  intros [wellformed legal] declared empty typed.
@@ -338,7 +338,7 @@ Theorem emitted_target_consistency {cf : checker_flags} univs retro rest target 
  φ (legal_type : on_udecl univs φ) na s t :
  let extended := mk_global_env univs ((target,InductiveDecl (finite_target target families))::rest) retro in
  Sort.is_propositional s = true ->
- (extended,φ) ;;; [] |- t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
+ (extended,φ) ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
 Proof.
  cbn zeta. intros propositional typed.
  destruct (emitted_realized_environment univs retro rest target labels outputs families

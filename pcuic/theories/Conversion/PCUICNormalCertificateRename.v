@@ -1,4 +1,5 @@
 (* Distributed under the terms of the MIT license. *)
+From MetaRocq.PCUIC Require Import PCUICNatLiteralConversionSyntax.
 (** Renaming a normalization certificate: the judgement a renaming carries one
     to, and the facts its rules read off renamed syntax.
 
@@ -210,10 +211,10 @@ Lemma quot_function_domain_rename f {ty u n1 n2 n3 D} :
 Proof.
   intros hc hD. unfold quot_function_domain in *.
   assert (hcu : closedn 0 (ty@[u])) by (rw closedn_subst_instance; exact hc).
-  destruct (ty@[u]) as [ |  |  |  |  | ? ? ? A1 B1 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
-  destruct B1 as [ |  |  |  |  | ? ? ? A2 B2 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
-  destruct B2 as [ |  |  |  |  | ? ? ? A3 B3 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
-  destruct B3 as [ |  |  |  |  | ? ? ? A4 B4 |  |  |  |  |  |  |  |  |  |  |  | ]; try discriminate hD.
+  destruct (ty@[u]) as [ |  |  |  |  | ? ? ? A1 B1 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
+  destruct B1 as [ |  |  |  |  | ? ? ? A2 B2 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
+  destruct B2 as [ |  |  |  |  | ? ? ? A3 B3 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
+  destruct B3 as [ |  |  |  |  | ? ? ? A4 B4 |  |  |  |  |  |  |  |  |  |  |  | |]; try discriminate hD.
   injection hD as <-. cbn in hcu. rtoProp.
   cbn [map_annot_shift aa_arg]. rw rename_subst0. cbn [map length].
   rw (rename_closedn f 3 A4). 2: reflexivity. assumption.
@@ -469,7 +470,7 @@ Proof. intro h. destruct h as [wfb _]. exact wfb. Qed.
     facts are premises of [type_Case], and a conversion of the result type does
     not touch them. *)
 Lemma case_typing_wf {Γ ci p c brs T} :
-  typing Σ Γ (tCase ci p c brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   ∑ mdecl idecl, declared_inductive Σ ci.(ci_ind) mdecl idecl ×
     wf_predicate mdecl idecl p × wf_branches idecl brs.
 Proof.
@@ -505,12 +506,12 @@ Qed.
 (** The premises of [type_Case], recovered.  A conversion of the result type
     leaves all of them alone, which is the second case of the induction. *)
 Lemma case_typing_inv {Γ ci p c brs T} :
-  typing Σ Γ (tCase ci p c brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   ∑ indices ps mdecl idecl,
     declared_inductive Σ ci.(ci_ind) mdecl idecl
-    × typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
-        p.(preturn) (tSort ps)
-    × typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices))
+    × Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p ⊢
+        p.(preturn) : tSort ps
+    × Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)
     × case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
         mdecl idecl indices (case_predicate_context ci.(ci_ind) mdecl idecl p)
     × case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
@@ -537,7 +538,7 @@ Qed.
     [ic_closed_bctx] at an arbitrary branch rather than the single branch of an
     irrelevant match, and it is what [rename_iota_red] asks for. *)
 Lemma case_branch_closed {Γ ci p c brs T k br} :
-  typing Σ Γ (tCase ci p c brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
   nth_error brs k = Some br ->
   closedn_ctx #|p.(pparams)| br.(bcontext).
 Proof.
@@ -787,7 +788,7 @@ Context {Γ Δ : context} {g : nat -> nat} (hr : nren (Σ := Σ) Γ Δ g).
 Lemma ren_delta {c decl body u} :
   declared_constant Σ c decl -> decl.(cst_body) = Some body ->
   certified_derivation Σ (nj_step Δ (rename g (tConst c u))
-                            (rename g (subst_instance u body))).
+                            (rename g body@[u])).
 Proof.
   intros hd he. cbn [rename].
   rw (rename_closed g (subst_instance u body)).
@@ -817,8 +818,8 @@ Defined.
 
 (** Cofix unfolding under a projection commutes with renaming. *)
 Lemma ren_cofix_proj {pr u pars s mfix idx args narg fn T} :
-  typing Σ Γ (tProj pr u pars s (mkApps (tCoFix mfix idx) args)) T ->
-  typing Σ Γ (tProj pr u pars s (mkApps fn args)) T ->
+  Σ ⨾ Γ ⊢ tProj pr u pars s (mkApps (tCoFix mfix idx) args) : T ->
+  Σ ⨾ Γ ⊢ tProj pr u pars s (mkApps fn args) : T ->
   unfold_cofix mfix idx = Some (narg, fn) ->
   certified_derivation Σ
     (nj_step Δ (rename g (tProj pr u pars s (mkApps (tCoFix mfix idx) args)))
@@ -833,7 +834,7 @@ Defined.
 (** A neutral match, at a relevant inductive and at an empty one. *)
 Lemma ren_whne_case {ci p c brs T md id} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ c T -> certified_derivation Σ (nj_whne Δ (rename g c)) ->
+  Σ ⨾ Γ ⊢ c : T -> certified_derivation Σ (nj_whne Δ (rename g c)) ->
   certified_derivation Σ (nj_whne Δ (rename g (tCase ci p c brs))).
 Proof.
   intros hd hrel ht hne. cbn [rename].
@@ -843,7 +844,7 @@ Defined.
 Lemma ren_whne_case_empty {ci p c brs md id} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Irrelevant ->
   id.(ind_ctors) = [] -> brs = [] ->
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   certified_derivation Σ (nj_whne Δ (rename g (tCase ci p c brs))).
 Proof.
   intros hd hrel hc hb ht. cbn [rename].
@@ -879,7 +880,7 @@ Defined.
 Lemma ren_whne_fix_irrel {mfix idx args narg fn a Targ} :
   unfold_fix mfix idx = Some (narg, fn) ->
   nth_error args narg = Some a ->
-  typing Σ Γ a.(aa_arg) Targ -> is_irrelevant typing Σ Γ Targ ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ -> is_irrelevant typing Σ Γ Targ ->
   certified_derivation Σ (nj_whne Δ (rename g (mkApps (tFix mfix idx) args))).
 Proof.
   intros he hn ht hirr. rw rename_mkApps. cbn [rename].
@@ -922,8 +923,8 @@ Context {Γ Δ : context} {g : nat -> nat} (hr : nren (Σ := Σ) Γ Δ g).
 
 Corollary rename_ind_params_telescope {ind md id u} :
   declared_inductive Σ ind md id ->
-  rename_telescope g (List.rev (subst_instance u (md.(ind_params) : context)))
-    = List.rev (subst_instance u (md.(ind_params) : context)).
+  rename_telescope g (List.rev (md.(ind_params) : context)@[u])
+    = List.rev (md.(ind_params) : context)@[u].
 Proof.
   intro hd. apply rename_closed_telescope.
   rw closedn_subst_instance_context. exact (closed_ind_params hd).
@@ -945,7 +946,7 @@ Qed.
 Lemma ren_type_ind {i u args md id S nargs} :
   declared_inductive Σ i md id ->
   ind_var i md id = None ->
-  typing Σ Γ (tInd i u args) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
     (rename_telescope g (List.rev (ind_telescope md id u))) (rename_nf g nargs)) ->
@@ -961,7 +962,7 @@ Defined.
 Lemma ren_normal_ind {i u args md id S U nargs} :
   declared_inductive Σ i md id ->
   ind_var i md id = None ->
-  typing Σ Γ (tInd i u args) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
@@ -981,7 +982,7 @@ Defined.
 Lemma ren_type_indV {i u args md id v S nargs} :
   declared_inductive Σ i md id ->
   ind_var i md id = Some v ->
-  typing Σ Γ (tInd i u args) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
     (rename_telescope g (List.rev (ind_telescope md id u))) (rename_nf g nargs)) ->
@@ -998,7 +999,7 @@ Defined.
 Lemma ren_normal_indV {i u args md id v S U nargs} :
   declared_inductive Σ i md id ->
   ind_var i md id = Some v ->
-  typing Σ Γ (tInd i u args) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
   normal_sort_eqb Σ S (id.(ind_sort))@[u] = true ->
@@ -1023,7 +1024,7 @@ Lemma ren_normal_construct {i k u args md id cd v params nI s nargs nT sT} :
   declared_constructor Σ (i, k) md id cd ->
   eta_record id = false ->
   ind_var i md id = None ->
-  typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
+  Σ ⨾ Γ ⊢ tConstruct i k u args : tInd i v params ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i v params))
     (rename_nf g nI) s) ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -1055,7 +1056,7 @@ Lemma ren_normal_constructV {i k u args md id cd vr v params nI s nargs nT sT} :
   declared_constructor Σ (i, k) md id cd ->
   eta_record id = false ->
   ind_var i md id = Some vr ->
-  typing Σ Γ (tConstruct i k u args) (tInd i v params) ->
+  Σ ⨾ Γ ⊢ tConstruct i k u args : tInd i v params ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tInd i v params))
     (rename_nf g nI) s) ->
   certified_derivation Σ (nj_args Δ (map (rename g) args)
@@ -1094,9 +1095,9 @@ Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield u' a
   certified_derivation Σ (nj_type Δ (rename g (tInd pr.(proj_ind) u params))
     (rename_nf g nI) sr) ->
   certified_derivation Σ (nj_args Δ (map (rename g) params)
-    (rename_telescope g (List.rev (subst_instance u (md.(ind_params) : context))))
+    (rename_telescope g (List.rev (md.(ind_params) : context)@[u]))
     (rename_nf g nparams)) ->
-  convSpec0 typing Σ Γ  (tInd pr.(proj_ind) u' args) (tInd pr.(proj_ind) u params) (tSort sr) ->
+  Σ ⨾ Γ ⊢ tInd pr.(proj_ind) u' args ≡ tInd pr.(proj_ind) u params : tSort sr ->
   certified_derivation Σ (nj_neutral Δ (rename g c) (rename_nf g nc)
     (rename g (tInd pr.(proj_ind) u' args)) src) ->
   certified_derivation Σ (nj_type Δ
@@ -1110,7 +1111,7 @@ Lemma ren_neutral_proj {pr u params s c md id cd pd sr nI nparams nc nfield u' a
   certified_derivation Σ (nj_type Δ
     (rename g (subst0 (c :: List.rev args) pd.(proj_type)@[u']))
     (rename_nf g nfield') s) ->
-  typing Σ Γ (tProj pr u params s c) (subst0 (c :: List.rev args) pd.(proj_type)@[u']) ->
+  Σ ⨾ Γ ⊢ tProj pr u params s c : subst0 (c :: List.rev args) pd.(proj_type)@[u'] ->
   certified_derivation Σ (nj_neutral Δ (rename g (tProj pr u params s c))
     (rename_nf g (nfProj pr (normal_instance u) nparams s nc))
     (rename g (subst0 (c :: List.rev args) pd.(proj_type)@[u'])) s).
@@ -1136,7 +1137,7 @@ Defined.
     its domain introduces, so the codomain's derivation arrives renamed one
     level further in, which is what the form records too. *)
 Lemma ren_type_prod {na sA sB A B S nA nB} :
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
   certified_derivation Σ (nj_type Δ (rename g A) (rename_nf g nA) sA) ->
   certified_derivation Σ (nj_type (Δ ,, vass na sA (rename g A))
@@ -1150,7 +1151,7 @@ Proof.
 Defined.
 
 Lemma ren_normal_prod {na sA sB A B S U nA nB} :
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tSort S))
     (rename_nf g (nfSort S)) U) ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
@@ -1220,7 +1221,7 @@ Qed.
 (** Primitive values. *)
 Lemma ren_normal_prim_int {i c nA s} :
   primitive_constant Σ primInt = Some c ->
-  typing Σ Γ (tPrim (primInt; primIntModel i)) (prim_type (primInt; primIntModel i) c) ->
+  Σ ⨾ Γ ⊢ tPrim (primInt; primIntModel i) : prim_type (primInt; primIntModel i) c ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primInt; primIntModel i) c)) (rename_nf g nA) s) ->
   certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primInt; primIntModel i)))
     (rename_nf g (nfPrimInt i)) (rename g (prim_type (primInt; primIntModel i) c)) (rename_nf g nA) s).
@@ -1232,7 +1233,7 @@ Defined.
 
 Lemma ren_normal_prim_float {f c nA s} :
   primitive_constant Σ primFloat = Some c ->
-  typing Σ Γ (tPrim (primFloat; primFloatModel f)) (prim_type (primFloat; primFloatModel f) c) ->
+  Σ ⨾ Γ ⊢ tPrim (primFloat; primFloatModel f) : prim_type (primFloat; primFloatModel f) c ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primFloat; primFloatModel f) c)) (rename_nf g nA) s) ->
   certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primFloat; primFloatModel f)))
     (rename_nf g (nfPrimFloat f)) (rename g (prim_type (primFloat; primFloatModel f) c)) (rename_nf g nA) s).
@@ -1244,7 +1245,7 @@ Defined.
 
 Lemma ren_normal_prim_string {st c nA s} :
   primitive_constant Σ primString = Some c ->
-  typing Σ Γ (tPrim (primString; primStringModel st)) (prim_type (primString; primStringModel st) c) ->
+  Σ ⨾ Γ ⊢ tPrim (primString; primStringModel st) : prim_type (primString; primStringModel st) c ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primString; primStringModel st) c)) (rename_nf g nA) s) ->
   certified_derivation Σ (nj_normal_whnf Δ (rename g (tPrim (primString; primStringModel st)))
     (rename_nf g (nfPrimString st)) (rename g (prim_type (primString; primStringModel st) c)) (rename_nf g nA) s).
@@ -1256,7 +1257,7 @@ Defined.
 
 Lemma ren_normal_prim_array {a c nA s nTy nDef nVals} :
   primitive_constant Σ primArray = Some c ->
-  typing Σ Γ (tPrim (primArray; primArrayModel a)) (prim_type (primArray; primArrayModel a) c) ->
+  Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : prim_type (primArray; primArrayModel a) c ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (prim_type (primArray; primArrayModel a) c))
     (rename_nf g nA) s) ->
   certified_derivation Σ (nj_type Δ (rename g a.(array_type)) (rename_nf g nTy) (sType a.(array_universe))) ->
@@ -1341,7 +1342,7 @@ Defined.
 Lemma ren_neutral_rel {i decl s} :
   nth_error Γ i = Some decl ->
   certified_derivation Σ (nj_whne Δ (rename g (tRel i))) ->
-  typing Σ Γ (lift0 (S i) decl.(decl_type)) (tSort s) ->
+  Σ ⨾ Γ ⊢ lift0 (S i) decl.(decl_type) : tSort s ->
   normal_sort_eqb Σ s decl.(decl_sort) = true ->
   certified_derivation Σ (nj_neutral Δ (rename g (tRel i))
     (rename_nf g (nfRel i)) (rename g (lift0 (S i) decl.(decl_type))) s).
@@ -1365,9 +1366,9 @@ Defined.
     identity on it. *)
 Lemma ren_neutral_const {c u decl s} :
   declared_constant Σ c decl ->
-  typing Σ Γ (tConst c u) decl.(cst_type)@[u] ->
+  Σ ⨾ Γ ⊢ tConst c u : decl.(cst_type)@[u] ->
   certified_derivation Σ (nj_whne Δ (rename g (tConst c u))) ->
-  typing Σ Γ decl.(cst_type)@[u] (tSort s) ->
+  Σ ⨾ Γ ⊢ decl.(cst_type)@[u] : tSort s ->
   certified_derivation Σ (nj_neutral Δ (rename g (tConst c u))
     (rename_nf g (nfConst c (normal_instance u)))
     (rename g decl.(cst_type)@[u]) s).
@@ -1462,11 +1463,11 @@ Defined.
     spine is renamed argument by argument, so the lookup at the structural
     position and the constructor test on it are the same after the renaming. *)
 Lemma ren_fix {mfix idx args narg fn a Targ T} :
-  typing Σ Γ (mkApps (tFix mfix idx) args) T ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
   is_constructor narg (map aa_arg args) = true ->
   nth_error args narg = Some a ->
-  typing Σ Γ a.(aa_arg) Targ ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
   is_relevant typing Σ Γ Targ ->
   certified_derivation Σ (nj_step Δ (rename g (mkApps (tFix mfix idx) args))
     (rename g (mkApps fn args))).
@@ -1484,7 +1485,7 @@ Defined.
 Lemma ren_fix_arg {mfix idx pre a suffix a' narg fn Targ} :
   unfold_fix mfix idx = Some (narg, fn) ->
   #|pre| = narg ->
-  typing Σ Γ a.(aa_arg) Targ ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : Targ ->
   is_relevant typing Σ Γ Targ ->
   certified_derivation Σ (nj_step Δ (rename g a.(aa_arg)) (rename g a')) ->
   certified_derivation Σ (nj_step Δ
@@ -1506,7 +1507,7 @@ Defined.
 (** A neutral type: the type is read through its own neutral judgement, and
     nothing in the two sort comparisons is touched by a renaming. *)
 Lemma ren_type_neutral {A nA s A' nA' S} :
-  typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   certified_derivation Σ (nj_whne Δ (rename g A)) ->
   certified_derivation Σ (nj_neutral Δ (rename g A) (rename_nf g nA)
     (rename g A') S) ->
@@ -1545,8 +1546,8 @@ Proof. rw /shiftn //. Qed.
     what is lifted: [rename_lift0_shiftn] for the domain and the function,
     [rename_shiftnk] for the codomain, which lives one level further in. *)
 Lemma ren_normal_fun {na sA sB f A B S nA nB nf} :
-  typing Σ Γ f (tProd na sA sB A B) ->
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
+  Σ ⨾ Γ ⊢ f : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
   certified_derivation Σ (nj_type Δ (rename g A) (rename_nf g nA) sA) ->
   certified_derivation Σ (nj_type (Δ ,, vass na sA (rename g A))
@@ -1586,7 +1587,7 @@ Qed.
 Lemma ren_normal_record {t ind md id cd u params nI s nargs} :
   declared_constructor Σ (ind, 0) md id cd ->
   eta_record id = true ->
-  typing Σ Γ t (tInd ind u params) ->
+  Σ ⨾ Γ ⊢ t : tInd ind u params ->
   certified_derivation Σ (nj_type_whnf Δ (rename g (tInd ind u params))
     (rename_nf g nI) s) ->
   certified_derivation Σ (nj_args Δ
@@ -1610,7 +1611,7 @@ Lemma ren_neutral_red {t A A' s n} :
   certified_derivation Σ (nj_neutral Δ (rename g t) (rename_nf g n)
     (rename g A) s) ->
   certified_derivation Σ (nj_red_type Δ (rename g A) (rename g A') s) ->
-  typing Σ Γ A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A' : tSort s ->
   certified_derivation Σ (nj_neutral Δ (rename g t) (rename_nf g n)
     (rename g A') s).
 Proof.
@@ -1623,9 +1624,9 @@ Defined.
     moves, given the length the rule carries and the branch's closedness. *)
 Lemma ren_iota {ci k u args p brs br md id indices T} :
   declared_inductive Σ ci.(ci_ind) md id -> id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tConstruct ci.(ci_ind) k u args)
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
+  Σ ⨾ Γ ⊢ tConstruct ci.(ci_ind) k u args :
+    tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
   nth_error brs k = Some br ->
   #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
   certified_derivation Σ (nj_step Δ
@@ -1648,8 +1649,8 @@ Defined.
 (** The constructor telescope travels by [ctx_inst_nren]. Renaming preserves
     the universe instances compared by the projection rule. *)
 Lemma ren_proj {pr u pars s u' args arg T md id cd pd} :
-  typing Σ Γ (tProj pr u pars s (tConstruct pr.(proj_ind) 0 u' args)) T ->
-  typing Σ Γ arg T ->
+  Σ ⨾ Γ ⊢ tProj pr u pars s (tConstruct pr.(proj_ind) 0 u' args) : T ->
+  Σ ⨾ Γ ⊢ arg : T ->
   nth_error args (pr.(proj_npars) + pr.(proj_arg)) = Some arg ->
   declared_projection Σ pr md id cd pd ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope pr.(proj_ind) md cd u)) ->
@@ -1688,9 +1689,9 @@ Qed.
     the incoming type reduces to, instantiated by the argument, which
     [rename_subst10] moves. *)
 Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT na' sA' sB' A' B' nA' narg'} :
-  typing Σ Γ h T ->
-  typing Σ Γ h (tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
-                    a.(aa_dom) a.(aa_cod)) ->
+  Σ ⨾ Γ ⊢ h : T ->
+  Σ ⨾ Γ ⊢ h : tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
+                    a.(aa_dom) a.(aa_cod) ->
   certified_derivation Σ (nj_type Δ (rename g a.(aa_dom))
     (rename_nf g nA) a.(aa_sdom)) ->
   certified_derivation Σ (nj_type
@@ -1703,8 +1704,8 @@ Lemma ren_spine_cons {h a args nA nB narg nargs T' T nT sT na' sA' sB' A' B' nA'
   certified_derivation Σ (nj_type Δ (rename g A') (rename_nf g nA') sA') ->
   certified_derivation Σ (nj_normal Δ (rename g a.(aa_arg))
     (rename_nf g narg') (rename g A') (rename_nf g nA') sA') ->
-  typing Σ Γ (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
-    h a.(aa_arg)) (B'{0 := a.(aa_arg)}) ->
+  Σ ⨾ Γ ⊢ tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+    h a.(aa_arg) : (B'{0 := a.(aa_arg)}) ->
   certified_derivation Σ (nj_spine Δ
     (rename g (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
                  h a.(aa_arg)))
@@ -1738,8 +1739,8 @@ Lemma ren_neutral_app {na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf na
   certified_derivation Σ (nj_whne Δ (rename g (tApp na sA sB A B f a))) ->
   isFixApp f = false ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B') (tProd na sA sB A B)
-    (tSort (Sort.sort_of_product sA sB)) ->
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' ≡ tProd na sA sB A B :
+    tSort (Sort.sort_of_product sA sB) ->
   certified_derivation Σ (nj_neutral Δ (rename g f) (rename_nf g nf)
     (rename g (tProd na' sA' sB' A' B')) S) ->
   certified_derivation Σ (nj_type Δ (rename g A) (rename_nf g nA) sA) ->
@@ -1751,8 +1752,8 @@ Lemma ren_neutral_app {na sA sB A B f a S nf nA nB narg na' sA' sB' A' B' nTf na
   certified_derivation Σ (nj_type Δ (rename g (tProd na' sA' sB' A' B')) (rename_nf g nTf) S) ->
   certified_derivation Σ (nj_normal Δ (rename g a) (rename_nf g narg')
     (rename g A') (rename_nf g nA') sA') ->
-  typing Σ Γ (tApp na sA sB A B f a) (B'{0 := a}) ->
-  typing Σ Γ (B'{0 := a}) (tSort sB') ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : (B'{0 := a}) ->
+  Σ ⨾ Γ ⊢ (B'{0 := a}) : tSort sB' ->
   certified_derivation Σ (nj_neutral Δ (rename g (tApp na sA sB A B f a))
     (rename_nf g (nfApp na.(binder_relevance) sA sB nf nA nB narg))
     (rename g (B'{0 := a})) sB').
@@ -1797,11 +1798,11 @@ Lemma ren_quot_lift {lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1 mk2 mk3 na sA
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
-  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   Sort.is_propositional mk3.(aa_scod) = false ->
   quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
-  typing Σ Γ (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]) T ->
-  typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T ->
   certified_derivation Σ (nj_step Δ
     (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
     (rename g (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))).
@@ -1823,7 +1824,7 @@ Defined.
 
 Lemma ren_quot_lift_arg {lift u decl n1 n2 n3 n4 n5 n6 q' Tq} :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
-  typing Σ Γ n6.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   certified_derivation Σ (nj_step Δ (rename g n6.(aa_arg)) (rename g q')) ->
   certified_derivation Σ (nj_step Δ
     (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))
@@ -1842,10 +1843,10 @@ Lemma ren_quot_ind {ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 mk3 na sA sB A
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
   principal_annotsb decl'.(cst_type)@[u'] [mk1; mk2; mk3] = true ->
-  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
-  typing Σ Γ (mkApps (tConst ind u) [n1; n2; n3; n4; n5]) T ->
-  typing Σ Γ (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)) T ->
+  Σ ⨾ Γ ⊢ mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T ->
   certified_derivation Σ (nj_step Δ
     (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
     (rename g (tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg)))).
@@ -1871,7 +1872,7 @@ Defined.
 
 Lemma ren_quot_ind_arg {ind u decl n1 n2 n3 n4 n5 q' Tq} :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  typing Σ Γ n5.(aa_arg) Tq -> is_relevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq -> is_relevant typing Σ Γ Tq ->
   certified_derivation Σ (nj_step Δ (rename g n5.(aa_arg)) (rename g q')) ->
   certified_derivation Σ (nj_step Δ
     (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))
@@ -1900,7 +1901,7 @@ Defined.
 
 Lemma ren_whne_quot_lift_irrel {lift u decl n1 n2 n3 n4 n5 n6 Tq} :
   declared_constant Σ lift decl -> decl.(cst_quot) = Some QuotLift ->
-  typing Σ Γ n6.(aa_arg) Tq -> is_irrelevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq -> is_irrelevant typing Σ Γ Tq ->
   certified_derivation Σ
     (nj_whne Δ (rename g (mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6]))).
 Proof.
@@ -1925,7 +1926,7 @@ Defined.
 
 Lemma ren_whne_quot_ind_irrel {ind u decl n1 n2 n3 n4 n5 Tq} :
   declared_constant Σ ind decl -> decl.(cst_quot) = Some QuotInd ->
-  typing Σ Γ n5.(aa_arg) Tq -> is_irrelevant typing Σ Γ Tq ->
+  Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq -> is_irrelevant typing Σ Γ Tq ->
   certified_derivation Σ
     (nj_whne Δ (rename g (mkApps (tConst ind u) [n1; n2; n3; n4; n5]))).
 Proof.
@@ -2065,13 +2066,13 @@ Qed.
 Lemma ren_neutral_fix {mfix idx decl args A nds nargs s} :
   wf_local Σ Γ ->
   nth_error mfix idx = Some decl ->
-  typing Σ Γ (mkApps (tFix mfix idx) args) A ->
-  typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : A ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   fix_guard Σ Γ mfix ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
   wf_fixpoint Σ mfix ->
-  All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
+  All (fun ob => Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob × Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) (guard_obligations Σ mfix) ->
   certified_derivation Σ (nj_whne Δ
     (rename g (mkApps (tFix mfix idx) args))) ->
   certified_derivation Σ (nj_mfix Δ (rename_context g (fix_context mfix))
@@ -2114,7 +2115,7 @@ Lemma ren_normal_cofix {mfix idx decl args i u params md id nds nargs T nI s nT 
   wf_local Σ Γ ->
   nth_error mfix idx = Some decl ->
   declared_inductive Σ i md id -> eta_record id = false ->
-  typing Σ Γ (mkApps (tCoFix mfix idx) args) (tInd i u params) ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix mfix idx) args : tInd i u params ->
   cofix_guard Σ Γ mfix ->
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ->
@@ -2167,8 +2168,8 @@ Defined.
 (** Plain typing paired with the renaming statement about it.  The pair is the
     motive the induction of [PCUICRenameTyp] carries, and its second half is
     that induction's own conclusion, so the pair costs nothing here. *)
-Lemma ren_conj_of {TT t T} : Σ ;;; TT |- t : T ->
-  (Σ ;;; TT |- t : T) * @rename_typing_pred cf gc Σ TT t T.
+Lemma ren_conj_of {TT t T} : Σ ⨾ TT ⊢ t : T ->
+  (Σ ⨾ TT ⊢ t : T) * @rename_typing_pred cf gc Σ TT t T.
 Proof.
   intro h. split; [exact h|]. intros P TT' f hf. exact (typing_rename_P hf h).
 Defined.
@@ -2223,9 +2224,9 @@ Lemma ren_neutral_case {ci p c brs md id ps si sI nparams nctx nret nbs nc
                         nI Tc nTc} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_relevance) = Relevant ->
-  typing Σ Γ (tCase ci p c brs)
-    (case_result_type ci md id p p.(pindices) c) ->
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs :
+    case_result_type ci md id p p.(pindices) c ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     p.(pindices) (case_predicate_context ci.(ci_ind) md id p) ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
@@ -2301,9 +2302,9 @@ Defined.
 Lemma ren_neutral_case_empty {ci p c md id ps nparams nctx nret nc nI} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
-  typing Σ Γ (tCase ci p c [])
-    (case_result_type ci md id p p.(pindices) c) ->
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  Σ ⨾ Γ ⊢ tCase ci p c [] :
+    case_result_type ci md id p p.(pindices) c ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     p.(pindices) (case_predicate_context ci.(ci_ind) md id p) ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
@@ -2487,7 +2488,7 @@ Qed.
 (** A normal form that is neutral at its own type.  The two side conditions
     are tests on the type's head constructor, which a renaming preserves. *)
 Lemma ren_normal_neutral {t A n nA s A' nA' s'} :
-  typing Σ Γ t A ->
+  Σ ⨾ Γ ⊢ t : A ->
   certified_derivation Σ (nj_type_whnf Δ (rename g A) (rename_nf g nA) s) ->
   (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
   (forall i u args md id, A = tInd i u args ->
@@ -2761,6 +2762,7 @@ Proof.
         rw Nat.add_succ_comm. exact hh. }
   Unshelve.
   (* the two irrelevant-match rules leave their renaming shelved *)
+  all: try (rw rename_nat_literal_view;cbn [rename];apply dn_nat_literal).
   all: exact hr.
 Defined.
 End DerivationRename.

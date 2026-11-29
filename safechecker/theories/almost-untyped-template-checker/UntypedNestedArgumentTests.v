@@ -145,6 +145,8 @@ Proof.
  unfold untyped_recursive_base_conversion, untyped_recursive_conversion_with.
  apply untyped_recursive_graph_value_with.
  eapply recursive_enter_with with (observed := Some true).
+ - vm_compute. reflexivity.
+ - apply hasdef_ret.
  - change (TemplateLazyHead.run N.routing_environment template_exact_universes
      (untyped_frontend_conversion N.routing_environment template_exact_universes) Γ
        N.value N.alias ↦ Some true).
@@ -202,7 +204,7 @@ Qed.
 Ltac nested_structural_public inner_depth :=
  apply untyped_recursive_graph_value;
  eapply recursive_enter with (observed := Some true);
- [ lazymatch goal with
+ [ vm_compute; reflexivity | apply hasdef_ret | lazymatch goal with
    | |- @UntypedRecursive.probe ?ds ?uv ?backend ?ctx ?t ?u ↦ ?answer =>
      let left_relevance := eval vm_compute in (Untyped.template_relevance ds ctx t) in
      let right_relevance := eval vm_compute in (Untyped.template_relevance ds ctx u) in

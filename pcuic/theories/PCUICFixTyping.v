@@ -33,7 +33,7 @@ Section Unfolding.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma recursive_subst_typed Γ f mfix :
-  (forall i d, nth_error mfix i = Some d -> typing Σ Γ (f i) d.(dtype)) ->
+  (forall i d, nth_error mfix i = Some d -> Σ ⨾ Γ ⊢ f i : d.(dtype)) ->
   subslet Σ Γ (recursive_subst f #|mfix|) (fix_context mfix).
 Proof.
   induction mfix using rev_ind; intro ht.
@@ -51,9 +51,9 @@ Qed.
 
 (** Every recursive variable is replaced at its declared type. *)
 Lemma recursive_body_typing Γ f mfix (d : def sort term) :
-  (forall i d, nth_error mfix i = Some d -> typing Σ Γ (f i) d.(dtype)) ->
-  typing Σ (Γ ,,, fix_context mfix) d.(dbody) (lift0 #|mfix| d.(dtype)) ->
-  typing Σ Γ (subst0 (recursive_subst f #|mfix|) d.(dbody)) d.(dtype).
+  (forall i d, nth_error mfix i = Some d -> Σ ⨾ Γ ⊢ f i : d.(dtype)) ->
+  Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) : (lift0 #|mfix| d.(dtype)) ->
+  Σ ⨾ Γ ⊢ subst0 (recursive_subst f #|mfix|) d.(dbody) : d.(dtype).
 Proof.
   intros ht hb.
   pose proof (hs := recursive_subst_typed Γ f mfix ht).
@@ -65,9 +65,9 @@ Qed.
 
 End Unfolding.
 
-Lemma unfold_fix_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} (ht : typing Σ Γ t T) :
+Lemma unfold_fix_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} (ht : Σ ⨾ Γ ⊢ t : T) :
   forall mfix idx narg fn, t = tFix mfix idx ->
-    unfold_fix mfix idx = Some (narg, fn) -> typing Σ Γ fn T.
+    unfold_fix mfix idx = Some (narg, fn) -> Σ ⨾ Γ ⊢ fn : T.
 Proof.
   revert wfΣ. induction ht; intros wfΣ mfix0 idx0 narg fn et eu; try discriminate et.
   - noconf et. unfold unfold_fix in eu. rw e in eu. noconf eu.
@@ -81,9 +81,9 @@ Proof.
   - eapply type_Lower; [eapply IHht1; eassumption|eassumption..].
 Qed.
 
-Lemma unfold_cofix_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} (ht : typing Σ Γ t T) :
+Lemma unfold_cofix_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ} {Γ t T} (ht : Σ ⨾ Γ ⊢ t : T) :
   forall mfix idx narg fn, t = tCoFix mfix idx ->
-    unfold_cofix mfix idx = Some (narg, fn) -> typing Σ Γ fn T.
+    unfold_cofix mfix idx = Some (narg, fn) -> Σ ⨾ Γ ⊢ fn : T.
 Proof.
   revert wfΣ. induction ht; intros wfΣ mfix0 idx0 narg fn et eu; try discriminate et.
   - noconf et. unfold unfold_cofix in eu. rw e in eu. noconf eu.
@@ -98,10 +98,10 @@ Proof.
 Qed.
 
 Lemma typing_app_function {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T}
-    (ht : typing Σ Γ t T) :
+    (ht : Σ ⨾ Γ ⊢ t : T) :
   forall na sA sB A B f a g, t = tApp na sA sB A B f a ->
-    (forall U, typing Σ Γ f U -> typing Σ Γ g U) ->
-    typing Σ Γ (tApp na sA sB A B g a) T.
+    (forall U, Σ ⨾ Γ ⊢ f : U -> Σ ⨾ Γ ⊢ g : U) ->
+    Σ ⨾ Γ ⊢ tApp na sA sB A B g a : T.
 Proof.
   induction ht; intros na0 sA0 sB0 A0 B0 func argTerm newFunc et hf;
     try discriminate et.
@@ -113,8 +113,8 @@ Proof.
 Qed.
 
 Lemma typing_mkApps_function {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} Γ f g args :
-  (forall A, typing Σ Γ f A -> typing Σ Γ g A) ->
-  forall T, typing Σ Γ (mkApps f args) T -> typing Σ Γ (mkApps g args) T.
+  (forall A, Σ ⨾ Γ ⊢ f : A -> Σ ⨾ Γ ⊢ g : A) ->
+  forall T, Σ ⨾ Γ ⊢ mkApps f args : T -> Σ ⨾ Γ ⊢ mkApps g args : T.
 Proof.
   intro hf. induction args using rev_ind; intros T ht; [exact (hf _ ht)|].
   rw mkApps_app /= in ht. rw mkApps_app /=.
@@ -123,8 +123,8 @@ Qed.
 
 Theorem unfold_fix_apps_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ mfix idx args narg fn T} :
-  typing Σ Γ (mkApps (tFix mfix idx) args) T ->
-  unfold_fix mfix idx = Some (narg, fn) -> typing Σ Γ (mkApps fn args) T.
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
+  unfold_fix mfix idx = Some (narg, fn) -> Σ ⨾ Γ ⊢ mkApps fn args : T.
 Proof.
   intros ht eu. eapply typing_mkApps_function; [|exact ht].
   intros A ha. exact (unfold_fix_typing ha _ _ _ _ eq_refl eu).
@@ -132,8 +132,8 @@ Qed.
 
 Theorem unfold_cofix_apps_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ mfix idx args narg fn T} :
-  typing Σ Γ (mkApps (tCoFix mfix idx) args) T ->
-  unfold_cofix mfix idx = Some (narg, fn) -> typing Σ Γ (mkApps fn args) T.
+  Σ ⨾ Γ ⊢ mkApps (tCoFix mfix idx) args : T ->
+  unfold_cofix mfix idx = Some (narg, fn) -> Σ ⨾ Γ ⊢ mkApps fn args : T.
 Proof.
   intros ht eu. eapply typing_mkApps_function; [|exact ht].
   intros A ha. exact (unfold_cofix_typing ha _ _ _ _ eq_refl eu).

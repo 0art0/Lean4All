@@ -39,7 +39,7 @@ Lemma consistency_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp) (ha
   Σ.1.(retroknowledge) = Retroknowledge.empty ->
   wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em ac Σ.1.(declarations) ->
   Sort.is_propositional s = true ->
-  Σ ;;; [] |- t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
+  Σ ⨾ [] ⊢ t : tProd na (Sort.super s) s (tSort s) (tRel 0) -> False.
 Proof.
   intros hretro.
   destruct Σ as [[univs decls retro] φ].
@@ -63,7 +63,7 @@ Lemma empty_inductive_gen {cf : checker_flags} em ac (hem : em = true -> em_hyp)
   Σ.1.(retroknowledge) = Retroknowledge.empty ->
   wf_ext Σ -> only_supported Σ.1 -> safe_axioms_decls em ac Σ.1.(declarations) ->
   declared_inductive Σ.1 ind mdecl idecl -> idecl.(ind_ctors) = [] ->
-  Σ ;;; [] |- t : tInd ind u args -> False.
+  Σ ⨾ [] ⊢ t : tInd ind u args -> False.
 Proof.
   intros hretro.
   destruct Σ as [[univs decls retro] φ].

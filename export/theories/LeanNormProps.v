@@ -587,7 +587,9 @@ Definition decl_ok (d : xdecl) : Prop :=
   match d with
   | XDConst c =>
     has_dup (xc_univs c) = false /\ lits_ok (xc_type c) /\
-    match xc_body c with Some b => lits_ok b | None => xc_theorem c = false end
+    (match xc_body c with Some b => lits_ok b | None => xc_theorem c = false end) /\
+    (xc_theorem c = true \/ xc_body c = None -> xc_irreducible c = false) /\
+    (xc_theorem c = true \/ xc_body c = None -> xc_hints c = HOpaque)
   | XDInd i =>
     has_dup (xi_univs i) = false /\ lits_ok (xi_type i) /\ Forall (fun c => lits_ok (xk_type c)) (xi_ctors i) /\
     Forall (fun r => has_dup (xrec_univs r) = false /\ lits_ok (xrec_type r) /\
@@ -660,15 +662,15 @@ Proof.
   rewrite map_app in h. apply NoDup_app_inv in h as (_ & _ & h). intros hin. apply (h _ hin). now left.
 Qed.
 
-Lemma r_constant_ok st nid lps tyid vid name univs ty body theorem done :
+Lemma r_constant_ok st nid lps tyid vid name univs ty body theorem irreducible hints done :
   r_name st nid = IOk name -> imap (r_name st) lps = IOk univs -> has_dup univs = false ->
   r_expr st tyid = IOk ty ->
   match vid, body with Some v, Some b => r_expr st v = IOk b | None, None => True | _, _ => False end ->
   res_ok (rs_reserved st) done -> ~ In (name_key name) (map name_key done) ->
-  exists st', r_constant st false nid lps tyid vid theorem = IOk st' /\ same_maps st st' /\
+  exists st', r_constant st false nid lps tyid vid theorem irreducible hints = IOk st' /\ same_maps st st' /\
     res_ok (rs_reserved st') (done ++ [name])%list /\
     rs_decls st' = XDConst {| xc_name := name; xc_univs := univs; xc_type := ty; xc_body := body;
-                              xc_theorem := theorem |} :: rs_decls st.
+                              xc_theorem := theorem; xc_irreducible := irreducible; xc_hints := hints  |} :: rs_decls st.
 Proof.
   intros hn hu hd ht hb hr hfresh. destruct (reserve_ok st name done hr hfresh) as (st1 & hres & sm & hdec & hr1).
   unfold r_constant. cbn [r_unsafe ibind]. rewrite hn. cbn [ibind]. rewrite hres. cbn [ibind].
@@ -886,7 +888,7 @@ Lemma emit_const_spec s st c done : rel s st -> res_ok (rs_reserved st) done -> 
     r_lines st (List.rev added) = IOk st' /\ rel (emit_decl s (XDConst c)) st' /\
     res_ok (rs_reserved st') (done ++ [xc_name c])%list /\ rs_decls st' = XDConst c :: rs_decls st.
 Proof.
-  intros h hr (_ & hdup & hlt & hlb) hnd. pose proof (ext_refl s st h) as e0.
+  intros h hr (_ & hdup & hlt & hlb & hmeta & hhints) hnd. pose proof (ext_refl s st h) as e0.
   assert (hfresh : ~ In (name_key (xc_name c)) (map name_key done)).
   { rewrite map_app in hnd. apply NoDup_app_inv in hnd as (_ & _ & hnd). intros hin. apply (hnd _ hin). now left. }
   cbn [emit_decl].
@@ -899,23 +901,28 @@ Proof.
     | hn : r_name ?st3 ?nid = IOk _, hu : imap _ ?lps = IOk _, ht : r_expr _ ?tid = IOk (xc_type c),
       hv : r_expr _ ?vid = IOk b |- _ =>
       destruct (r_constant_ok st3 nid lps tid (Some vid) (xc_name c) (xc_univs c) (xc_type c) (Some b)
-        (xc_theorem c) done hn hu hdup ht hv ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
+        (xc_theorem c) (xc_irreducible c) (xc_hints c) done hn hu hdup ht hv ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
         as (st4 & hc & sm & hr4 & hd4)
     end.
     destruct (xc_theorem c) eqn:hth.
-    + match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
+    + assert (hirr : xc_irreducible c = false) by (apply hmeta; now left). rewrite hirr in hc.
+      assert (hopaque : xc_hints c = HOpaque) by (apply hhints; now left). rewrite hopaque in hc.
+      match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
       exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
       rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
     + match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
       exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
       rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
   - ext_facts.
+    assert (hirr : xc_irreducible c = false) by (apply hmeta; now right).
+    assert (hopaque : xc_hints c = HOpaque) by (apply hhints; now right).
     match goal with
     | hn : r_name ?st3 ?nid = IOk _, hu : imap _ ?lps = IOk _, ht : r_expr _ ?tid = IOk (xc_type c) |- _ =>
       destruct (r_constant_ok st3 nid lps tid None (xc_name c) (xc_univs c) (xc_type c) None
-        false done hn hu hdup ht I ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
+        false (xc_irreducible c) HOpaque done hn hu hdup ht I ltac:(now apply (res_ok_eq _ _ _ hres)) hfresh)
         as (st4 & hc & sm & hr4 & hd4)
     end.
+    rewrite hirr in hc.
     match goal with ex : ext _ _ ?s3 _ |- context [LeanNorm.push_decl ?s3 ?ld] => destruct (push_step _ _ s3 _ ld st4 ex) as (added & hp1 & hp2 & hp3); [cbn [r_decl]; exact hc|exact sm|] end.
     exists st4, added. split; [exact hp1|]. split; [exact hp2|]. split; [exact hp3|]. split; [exact hr4|].
     rewrite hd4, hdec. destruct c; cbn in *; subst; reflexivity.
@@ -1587,22 +1594,21 @@ Proof.
 Qed.
 
 Lemma cenv_at_good ns m ce : cenv_at ns m = Some ce ->
-  ce_good ce /\ List.length (ce_canon ce) <= 12.
+  ce_good ce /\ List.length (ce_canon ce) <= List.length ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns)) eqn:e1; [discriminate|].
+  unfold cenv_at.
   destruct (negb (N.shiftr m (N.of_nat (List.length ns)) =? 0)%N); [discriminate|].
   destruct (names_unique (map canon_name ns)) eqn:e3; [|discriminate]. intros [= <-].
   unfold ce_good. change (ce_canon {| ce_names := ns; ce_mask := m; ce_canon := map canon_name (unmasked_at ns m) |}) with (map canon_name (unmasked_at ns m)). apply names_unique_spec in e3. split; [split|].
   - rewrite map_map in e3 |- *. unfold unmasked_at. apply NoDup_map_snd_filter.
     rewrite map_snd_combine by (now rewrite length_seq). exact e3.
   - apply map_canon_name_idem.
-  - rewrite length_map. pose proof (unmasked_at_length ns m). apply Nat.ltb_ge in e1. lia.
+  - rewrite length_map. apply unmasked_at_length.
 Qed.
 
 Lemma cenv_at_fix ns m ce : cenv_at ns m = Some ce -> cenv_at (ce_canon ce) 0 = Some (ce_fix ce).
 Proof.
-  intros h. destruct (cenv_at_good ns m ce h) as ((hnd & hc) & hl). unfold cenv_at.
-  replace (Nat.ltb 12 (List.length (ce_canon ce))) with false by (symmetry; apply Nat.ltb_ge; lia).
+  intros h. destruct (cenv_at_good ns m ce h) as ((hnd & hc) & _). unfold cenv_at.
   rewrite N.shiftr_0_l. cbn [N.eqb negb orb]. rewrite hc.
   replace (names_unique (ce_canon ce)) with true by (symmetry; now apply names_unique_spec).
   cbn [negb]. unfold ce_fix. now rewrite unmasked_at_0, hc.
@@ -1614,12 +1620,37 @@ Theorem norm_xlev_idem ns m l l' :
 Proof.
   unfold norm_xlev. destruct (cenv_at ns m) as [ce|] eqn:e; [|discriminate]. intros h.
   assert (hc : ce_canon ce = map canon_name (unmasked_at ns m)).
-  { unfold cenv_at in e. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|].
+  { unfold cenv_at in e. destruct (negb (N.eqb (N.shiftr m (N.of_nat (List.length ns))) 0) || _); [discriminate|].
     now injection e as <-. }
   rewrite <- hc, (cenv_at_fix ns m ce e). apply (ce_level_idem ce l); [|exact h]. exact (proj1 (cenv_at_good ns m ce e)).
 Qed.
 
 (** *** Expressions *)
+
+Ltac byte_lia := match goal with |- context [Byte.to_N ?b] =>
+  let v := eval vm_compute in (Byte.to_N b) in change (Byte.to_N b) with v end; lia.
+
+Lemma decimal_digits_pos u p :
+  decimal_digits (print_uint u "") (N.pos p) = Some (N.pos (Pos.of_uint_acc u p)).
+Proof.
+  induction u in p |- *; cbn [print_uint decimal_digits Pos.of_uint_acc]; [reflexivity| ..];
+    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = Some (N.pos (Pos.of_uint_acc
+      _ ?q)) =>
+      change (is_digit b) with true; cbv iota; replace acc with (N.pos q); [apply IHu|byte_lia] end.
+Qed.
+
+Lemma decimal_value_of_N k : decimal_value (string_of_N k) = Some k.
+Proof.
+  unfold string_of_N, print_N, decimal_value. rewrite <- (DecimalN.Unsigned.of_to k) at 2.
+  destruct (print_N_head k "") as (b & s & _ & e & _). unfold print_N in e. rewrite e. rewrite <- e.
+  generalize (N.to_uint k) as u. intros u. unfold N.of_uint.
+  induction u; cbn [print_uint decimal_digits Pos.of_uint]; [reflexivity| ..];
+    match goal with |- (if is_digit ?b then decimal_digits _ ?acc else None) = _ =>
+      change (is_digit b) with true; cbv iota end;
+    [replace (0 * 10 + (Byte.to_N "0" - 48))%N with 0%N by byte_lia; exact IHu|..];
+    match goal with |- decimal_digits _ ?acc = Some (N.pos (Pos.of_uint_acc _ ?q)) =>
+      replace acc with (N.pos q); [apply decimal_digits_pos|byte_lia] end.
+Qed.
 
 (** The fixpoints of [canon_expr ce]. *)
 Fixpoint cfix (ce : cenv) (e : xexpr) : Prop :=
@@ -1631,7 +1662,8 @@ Fixpoint cfix (ce : cenv) (e : xexpr) : Prop :=
   | XLam n a b | XPi n a b => canon_name n = n /\ cfix ce a /\ cfix ce b
   | XLet n a v b => canon_name n = n /\ cfix ce a /\ cfix ce v /\ cfix ce b
   | XProj tn _ s => canon_name tn = tn /\ cfix ce s
-  | XNat _ | XStr _ => False
+  | XNat value => exists n, value = string_of_N n
+  | XStr _ => False
   end.
 
 Lemma omap_fix {A} (f : A -> option A) l : Forall (fun x => f x = Some x) l -> omap f l = Some l.
@@ -1655,6 +1687,7 @@ Proof.
   - intros (hn & ha & hb). now rewrite iha, ihb, hn.
   - intros (hn & ha & hv & hb). now rewrite iha, ihv, ihb, hn.
   - intros (hn & hx). now rewrite ih, hn.
+  - intros [n ->]. now rewrite decimal_value_of_N.
 Qed.
 
 Lemma cfix_nat_chain ce k : cfix ce (nat_chain k).
@@ -1686,8 +1719,8 @@ Proof.
     intros [= <-]. split; [apply canon_name_idem|]. split; [now apply iha|]. split; [now apply ihv|now apply ihb].
   - destruct (canon_expr ce x) eqn:e1; [|discriminate]. intros [= <-].
     split; [apply canon_name_idem|now apply ih].
-  - destruct (decimal_value k) as [n|]; [|discriminate]. destruct (100000 <? n)%N; [discriminate|].
-    intros [= <-]. apply cfix_nat_chain.
+  - destruct (decimal_value k) as [n|]; [|discriminate].
+    intros [= <-]. exists n; reflexivity.
   - discriminate.
 Qed.
 
@@ -1911,7 +1944,7 @@ Definition rec_key (r : xrec) : string := render_name (xrec_name r).
 
 Lemma cenv_at_0_canon ns ce : cenv_at ns 0 = Some ce -> ce_canon ce = map canon_name ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|]. intros [= <-].
+  unfold cenv_at. destruct (negb (N.eqb (N.shiftr 0 (N.of_nat (List.length ns))) 0) || _); [discriminate|]. intros [= <-].
   cbn [ce_canon]. now rewrite unmasked_at_0.
 Qed.
 
@@ -2100,8 +2133,22 @@ Proof. apply cfix_canon, cfix_nat_chain. Qed.
 
 (** ** The normal form is read back *)
 
+Lemma decimal_digits_valid s acc n : decimal_digits s acc = Some n -> all_digits s = true.
+Proof.
+ induction s as [|byte rest ih] in acc,n |- *;cbn [decimal_digits all_digits];intros accepted;[reflexivity|].
+ destruct (is_digit byte) eqn:digit;[|discriminate]. cbn.
+ exact (ih _ _ accepted).
+Qed.
+Lemma decimal_value_valid s n : decimal_value s = Some n -> is_decimal s = true.
+Proof.
+ destruct s;cbn [decimal_value is_decimal];[discriminate|].
+ apply decimal_digits_valid.
+Qed.
 Lemma cfix_lits ce e : cfix ce e -> lits_ok e.
-Proof. induction e; cbn [cfix lits_ok]; intuition. Qed.
+Proof.
+ induction e; cbn [cfix lits_ok]; try solve [intuition].
+ intros [n ->]. eapply decimal_value_valid;apply decimal_value_of_N.
+Qed.
 
 Lemma has_dup_NoDup ns : NoDup ns -> has_dup ns = false.
 Proof.
@@ -2152,11 +2199,14 @@ Proof.
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xc_type c)) as [ty|] eqn:hty; [|discriminate].
     destruct (match xc_body c with Some b => _ | None => _ end) as [body|] eqn:hb; [|discriminate].
-    injection h as <-. cbn [xc_univs xc_type xc_body xc_theorem].
+    injection h as <-. cbn [xc_univs xc_type xc_body xc_theorem xc_irreducible].
     split; [now apply ce_good_has_dup|]. split; [eapply canon_term_lits; eauto|].
-    destruct (xc_body c) as [b|]; [|now injection hb as <-].
-    destruct (canon_term H ce b) as [b'|] eqn:hb'; [|discriminate]. injection hb as <-.
-    eapply canon_term_lits; eauto.
+    split.
+    + destruct (xc_body c) as [b|]; [|now injection hb as <-].
+      destruct (canon_term H ce b) as [b'|] eqn:hb'; [|discriminate]. injection hb as <-.
+      eapply canon_term_lits; eauto.
+    + split; [reflexivity|]. intros [bad|missing]; [discriminate|].
+      cbn [xc_hints]. rewrite missing. reflexivity.
   - destruct (cenv_at (xi_univs i) 0) as [ce|] eqn:hce; [|discriminate].
     pose proof (proj1 (cenv_at_good _ _ _ hce)) as hg.
     destruct (canon_term H ce (xi_type i)) as [ty|] eqn:hty; [|discriminate].

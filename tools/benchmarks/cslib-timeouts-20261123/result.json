@@ -1,0 +1,1201 @@
+{
+  "command": [
+    "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/timeout-collector.exe",
+    "--incremental",
+    "--lean",
+    "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson"
+  ],
+  "cwd": null,
+  "exit": -15,
+  "timeout": false,
+  "timeout_scope": null,
+  "timed_out_declaration": null,
+  "global_timeout_seconds": null,
+  "definition_timeout_seconds": null,
+  "seconds": 77307.39182370249,
+  "memory_limit_gib": 16,
+  "sampled_max_process_rss_kib": 10484452,
+  "last_declaration_event": {
+    "timestamp_unix_seconds": 1795414313.391445,
+    "event": "rejected",
+    "declaration": "[\"Lean\",\"Elab\",\"InfoTree\",\"rec_4\"]@0",
+    "checked_prefix": 71078,
+    "completed_attempts": 72050,
+    "elapsed_seconds": 73370.262562,
+    "declaration_seconds": 0.172714
+  },
+  "stdout": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/stdout.txt",
+  "stderr": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/stderr.txt",
+  "native_collection_result": "ERROR",
+  "verdict": "MEMORY_LIMIT",
+  "full_kernel_acceptance_claimed": false,
+  "conditional_checks": true,
+  "collection_complete": false,
+  "assumptions": {
+    "observed_timeout_attempts": 64,
+    "uninstalled_timeouts": [],
+    "state": "finished",
+    "conditional_checks": true,
+    "full_kernel_acceptance_claimed": false,
+    "assumed_check_attempts": 64,
+    "unique_timed_out_declarations": 64,
+    "declarations": [
+      {
+        "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"Complex\",\"Trigonometric\",0,\"Complex\",\"sin_bound\",\"_proof_1_4\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000001",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Mathlib\",\"Analysis\",\"Complex\",\"Trigonometric\",0,\"Complex\",\"sin_bound\",\"_proof_1_4\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Mathlib\",\"Algebra\",\"Group\",\"Nat\",\"Even\",0,\"Nat\",\"even_add\",\"_proof_1_1\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000002",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Mathlib\",\"Algebra\",\"Group\",\"Nat\",\"Even\",0,\"Nat\",\"even_add\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Mathlib\",\"Algebra\",\"Ring\",\"Parity\",0,\"Nat\",\"odd_add\",\"_proof_1_1\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000003",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Mathlib\",\"Algebra\",\"Ring\",\"Parity\",0,\"Nat\",\"odd_add\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Mathlib\",\"Data\",\"List\",\"OffDiag\",0,\"List\",\"count_offDiag_eq_mul_sub_ite\",\"_proof_1_3\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000004",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Mathlib\",\"Data\",\"List\",\"OffDiag\",0,\"List\",\"count_offDiag_eq_mul_sub_ite\",\"_proof_1_3\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000005",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000006",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@0",
+        "seconds": 1e-06,
+        "limit_seconds": 600.0,
+        "reason": "previously_timed_out_name",
+        "kind": "constant",
+        "original_declaration": "unchecked-000007",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@0",
+        "seconds": 600.000074,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000008",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+        "seconds": 600.000052,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000009",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@0",
+        "seconds": 600.000061,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000010",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@0",
+        "seconds": 600.000061,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000011",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@0",
+        "seconds": 600.000058,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000012",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+        "seconds": 600.000037,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000013",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@0",
+        "seconds": 600.00003,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000014",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@0",
+        "seconds": 600.000062,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000015",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@0",
+        "seconds": 600.000056,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000016",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"erase_left\",\"_proof_1_1\"]@0",
+        "seconds": 600.000079,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000017",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"erase_left\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"adjust_left\",\"_proof_1_1\"]@0",
+        "seconds": 600.000038,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000018",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"adjust_left\",\"_proof_1_1\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+        "seconds": 600.00003,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000019",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+        "seconds": 600.000053,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000020",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+        "seconds": 600.00003,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000021",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@0",
+        "seconds": 600.000026,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000022",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@0"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@3",
+        "seconds": 600.000066,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000023",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@3",
+        "seconds": 600.000047,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000024",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@3",
+        "seconds": 600.000067,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000025",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@3",
+        "seconds": 600.000028,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000026",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@3",
+        "seconds": 600.000074,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000027",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@3",
+        "seconds": 600.000037,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000028",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@3",
+        "seconds": 600.000023,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000029",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@3",
+        "seconds": 600.000022,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000030",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@3",
+        "seconds": 600.000029,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000031",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@3",
+        "seconds": 600.000049,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000032",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@3",
+        "seconds": 600.000045,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000033",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@3",
+        "seconds": 600.000058,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000034",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@3",
+        "seconds": 600.000032,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000035",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@3",
+        "seconds": 600.000052,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000036",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@3"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@1",
+        "seconds": 600.000074,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000037",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@1",
+        "seconds": 600.000037,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000038",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@1",
+        "seconds": 600.000026,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000039",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@1",
+        "seconds": 600.000026,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000040",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@1",
+        "seconds": 600.00005,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000041",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@1",
+        "seconds": 600.00007,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000042",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@1",
+        "seconds": 600.000049,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000043",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@1",
+        "seconds": 600.000029,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000044",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@1",
+        "seconds": 600.000049,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000045",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@1",
+        "seconds": 600.00005,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000046",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@1",
+        "seconds": 600.000025,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000047",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@1",
+        "seconds": 600.000047,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000048",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@1",
+        "seconds": 600.00003,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000049",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@1",
+        "seconds": 600.000054,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000050",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@1",
+        "seconds": 600.000063,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000051",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@1",
+        "seconds": 600.000025,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000052",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@1"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@2",
+        "seconds": 600.000027,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000053",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@2",
+        "seconds": 600.000027,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000054",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@2",
+        "seconds": 600.000055,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000055",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@2",
+        "seconds": 600.000067,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000056",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@2",
+        "seconds": 600.000049,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000057",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@2",
+        "seconds": 600.000074,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000058",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@2",
+        "seconds": 600.000025,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000059",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@2",
+        "seconds": 600.000035,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000060",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@2",
+        "seconds": 600.00004,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000061",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@2",
+        "seconds": 600.000023,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000062",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@2",
+        "seconds": 600.000058,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000063",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      },
+      {
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@2",
+        "seconds": 600.000027,
+        "limit_seconds": 600.0,
+        "reason": "declaration_deadline",
+        "kind": "constant",
+        "original_declaration": "unchecked-000064",
+        "body_retained": true,
+        "proof_dumped": false,
+        "source_reference": {
+          "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+          "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+          "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@2"
+        },
+        "canonical_view_installed": true,
+        "assumption": "original declaration is well-formed; its checking did not finish"
+      }
+    ],
+    "timestamp": 1795418250.5171344
+  },
+  "configuration": {
+    "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+    "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+    "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+    "input_sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+    "checker_commit": "5425c8e65da740606428bf2c2ba97307a12c56f0",
+    "checker_sha256": "014c9258c2215b64fab1656572eb1f6bb70c9fb0062ef2ebf31543730dc66436",
+    "compatibility_assumptions": [],
+    "address_space_bytes": 17179869184,
+    "rss_safety_limit_bytes": 10737418240,
+    "definition_timeout_seconds": 600,
+    "global_timeout_seconds": null,
+    "directory": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit",
+    "progress": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/progress.jsonl",
+    "result": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/result.json",
+    "collector_source_commit": "5425c8e65da740606428bf2c2ba97307a12c56f0",
+    "checker_label": "DIAGNOSTIC timeout collector",
+    "diagnostic_only": true,
+    "full_kernel_acceptance_claimed": false,
+    "previous_run": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-staged",
+    "previous_ordinary_run": "/home/rocq4lean/cslib-downstream-20261118/full-replay-closed-certificates",
+    "collection_semantics": "Timed-out declaration types/bodies remain unchanged, unchecked canonical views assumed; subsequent checks conditional",
+    "assumptions_file": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/assumed-timeouts.jsonl",
+    "observed_timeouts_file": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/timeouts.jsonl",
+    "audit_proof_dumping": false,
+    "assumptions_summary": "/home/rocq4lean/cslib-downstream-20261118/full-replay-timeout-collection-bounded-audit/assumptions-summary.json",
+    "seeded_timeouts": [
+      "[\"_private\",\"Mathlib\",\"Analysis\",\"Complex\",\"Trigonometric\",0,\"Complex\",\"sin_bound\",\"_proof_1_4\"]@0",
+      "[\"_private\",\"Mathlib\",\"Algebra\",\"Group\",\"Nat\",\"Even\",0,\"Nat\",\"even_add\",\"_proof_1_1\"]@0",
+      "[\"_private\",\"Mathlib\",\"Algebra\",\"Ring\",\"Parity\",0,\"Nat\",\"odd_add\",\"_proof_1_1\"]@0",
+      "[\"_private\",\"Mathlib\",\"Data\",\"List\",\"OffDiag\",0,\"List\",\"count_offDiag_eq_mul_sub_ite\",\"_proof_1_3\"]@0",
+      "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0",
+      "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@0",
+      "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balance\u2098\"]@0"
+    ],
+    "unchanged_original_input": true,
+    "timeout_audit": "Durable source references; no proof dumps",
+    "supervisor_pid": 3154725,
+    "checker_pid": 3154933,
+    "started_unix_seconds": 1795340943.1259522,
+    "independent_guard_pid": 3154934
+  },
+  "memory_stop": {
+    "state": "stopping_checker",
+    "guard_pid": 3154934,
+    "checker_pid": 3154933,
+    "supervisor_pid": 3154725,
+    "timestamp": 1795418249.85772,
+    "rss_bytes": 10738110464,
+    "peak_rss_bytes": 10738110464,
+    "rss_stop_bytes": 10737418240,
+    "system_available_bytes": 47250509824,
+    "system_reserve_bytes": 8589934592,
+    "heartbeat_age_seconds": 0.8604834079742432,
+    "cgroup_headroom": [
+      {
+        "path": "/sys/fs/cgroup/user.slice/user-1004.slice",
+        "limit": 128849018880,
+        "remaining": 34684456960,
+        "reserve": 2147483648
+      }
+    ],
+    "interval_seconds": 0.5,
+    "reason": "checker_rss_limit"
+  },
+  "input_unchanged": true,
+  "executable_unchanged": true
+}

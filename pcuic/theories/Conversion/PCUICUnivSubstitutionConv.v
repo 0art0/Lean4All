@@ -109,7 +109,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_universe_make' (l : LevelExpr.t) u :
-  subst_instance u (Universe.make l) = subst_instance_level_expr u l.
+  (Universe.make l)@[u] = subst_instance_level_expr u l.
 Proof. reflexivity. Qed.
 
 (* Lemma subst_instance_universe_make l u :
@@ -128,8 +128,8 @@ Class SubstUnivPreserving eq_universe {A} `{UnivSubst A} (eqA : A -> A -> Prop) 
 Lemma subst_equal_inst_inst Re Re' :
   SubstUnivPreserving Re Re' ->
   forall u u1 u2, cmp_universe_instance Re u1 u2 ->
-             cmp_universe_instance Re' (subst_instance u1 u)
-                                    (subst_instance u2 u).
+             cmp_universe_instance Re' u@[u1]
+                                    u@[u2].
 Proof.
   intros hRe u. induction u; cbnr; try now constructor.
   intros u1 u2; unfold cmp_universe_instance; cbn; constructor.
@@ -255,7 +255,7 @@ Qed.
 
 Lemma subst_instance_level_expr_two u1 u2 (l : LevelExpr.t) :
   subst_instance_universe u1 (subst_instance_level_expr u2 l)
-  = subst_instance_level_expr (subst_instance u1 u2) l.
+  = subst_instance_level_expr u2@[u1] l.
 Proof.
   destruct l as [[] k]; cbn; try reflexivity.
   - rw !subst_instance_level_expr_make.
@@ -303,15 +303,15 @@ Qed.
 
 Lemma subst_instance_univ_two u1 u2 s :
   subst_instance_sort u1 (subst_instance_sort u2 s)
-  = subst_instance_sort (subst_instance u1 u2) s.
+  = subst_instance_sort u2@[u1] s.
 Proof.
   destruct s; cbnr. f_equal.
   apply subst_instance_univ0_two.
 Qed.
 
 Lemma subst_instance_two_instance u1 u2 (u : Instance.t) :
-  subst_instance u1 (subst_instance u2 u)
-  = subst_instance (subst_instance u1 u2) u.
+  u@[u2]@[u1]
+  = u@[u2@[u1]].
 Proof.
   rw /subst_instance /= /subst_instance_instance.
   rw List.map_map.
@@ -321,8 +321,8 @@ Qed.
 Import Lists.List (map_map).
 
 Lemma subst_instance_two u1 u2 (t : term) :
-  subst_instance u1 (subst_instance u2 t)
-  = subst_instance (subst_instance u1 u2) t.
+  t@[u2]@[u1]
+  = t@[u2@[u1]].
 Proof.
   rw /subst_instance /=.
   induction t using term_forall_list_ind; cbn; f_equal;
@@ -344,8 +344,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_two_context u1 u2 (Γ : context) :
-  subst_instance u1 (subst_instance u2 Γ)
-  = subst_instance (subst_instance u1 u2) Γ.
+  Γ@[u2]@[u1]
+  = Γ@[u2@[u1]].
 Proof.
   rw /subst_instance /=.
   induction Γ; try reflexivity.
@@ -358,7 +358,7 @@ Qed.
 
 Lemma subst_instance_univ_cstr_two u1 u2 c :
   subst_instance_univ_cstr u1 (subst_instance_univ_cstr u2 c)
-  = subst_instance_univ_cstr (subst_instance u1 u2) c.
+  = subst_instance_univ_cstr u2@[u1] c.
 Proof.
   destruct c as [[? ?] ?]; unfold subst_instance_univ_cstr; cbn.
   now rw !subst_instance_univ0_two.
@@ -409,7 +409,7 @@ Qed.
 Lemma subst_instance_cstrs_two u1 u2 ctrs :
   UCS.Equal
     (subst_instance_cstrs u1 (subst_instance_cstrs u2 ctrs))
-    (subst_instance_cstrs (subst_instance u1 u2) ctrs).
+    (subst_instance_cstrs u2@[u1] ctrs).
 Proof.
   intro c; split; intro Hc; apply In_subst_instance_cstrs.
   - apply In_subst_instance_cstrs in Hc; destruct Hc as [c' [eq Hc']].
@@ -664,7 +664,7 @@ Lemma consistent_ext_trans_polymorphic_case_aux {cf : checker_flags} {gc : Guard
                      (subst_instance_cstrs inst' φ2) ->
   valid_constraints0 (global_ext_constraints (Σ, φ'))
                      (subst_instance_cstrs
-                        (subst_instance inst' inst) udecl).
+                        inst@[inst'] udecl).
 Proof.
   intros [HΣ Hφ] H3 H2.
   intros v Hv. rewrite <- subst_instance_cstrs_two.
@@ -681,7 +681,7 @@ Lemma consistent_ext_trans_polymorphic_cases {cf : checker_flags} {gc : GuardChe
   consistent_instance_ext (Σ, φ) (Polymorphic_ctx udecl) inst ->
   consistent_instance_ext (Σ, φ') φ inst' ->
   consistent_instance_ext (Σ, φ') (Polymorphic_ctx udecl)
-                          (subst_instance inst' inst).
+                          inst@[inst'].
 Proof.
   intros HΣφ [H [H0 H1]] H2.
   repeat split.
@@ -732,7 +732,7 @@ Lemma consistent_ext_trans {cf : checker_flags} {gc : GuardChecker} Σ φ φ' ud
   wf_ext_wk (Σ, φ) ->
   consistent_instance_ext (Σ, φ) udecl inst ->
   consistent_instance_ext (Σ, φ') φ inst' ->
-  consistent_instance_ext (Σ, φ') udecl (subst_instance inst' inst).
+  consistent_instance_ext (Σ, φ') udecl inst@[inst'].
 Proof.
   intros HΣφ H1 H2. destruct udecl as [|udecl].
   - (* udecl monomorphic *)
@@ -843,7 +843,7 @@ Definition precompose_subst_instance_global__2 Σ cmp_universe  gr napp u i i'
   := snd (precompose_subst_instance_global Σ cmp_universe  gr napp u i i').
 
 Lemma subst_instance_univ_super l u
-  : subst_instance_sort u (Sort.super l) = Sort.super (subst_instance u l).
+  : subst_instance_sort u (Sort.super l) = Sort.super l@[u].
 Proof.
   destruct l; cbnr.
   1,2: rw closedu_subst_instance_level_expr //=.
@@ -853,25 +853,25 @@ Qed.
 (** The arity lift helpers commute with universe instantiation (TO_REVIEW
     note 88): an instance maps a sort to a sort and a product to a product. *)
 Lemma subst_instance_arity_concl u T s :
-  arity_concl T = Some s -> arity_concl (subst_instance u T) = Some (subst_instance_sort u s).
+  arity_concl T = Some s -> arity_concl T@[u] = Some (subst_instance_sort u s).
 Proof. induction T; cbn; try congruence. eauto. Qed.
 
 Lemma subst_instance_arity_up_sort u B s' :
-  subst_instance_sort u (arity_up_sort B s') = arity_up_sort (subst_instance u B) (subst_instance_sort u s').
+  subst_instance_sort u (arity_up_sort B s') = arity_up_sort B@[u] (subst_instance_sort u s').
 Proof.
   induction B; cbn; try apply subst_instance_univ_super.
   now rw product_subst_instance IHB2.
 Qed.
 
 Lemma subst_instance_arity_up u T s' :
-  subst_instance u (arity_up T s') = arity_up (subst_instance u T) (subst_instance_sort u s').
+  (arity_up T s')@[u] = arity_up T@[u] (subst_instance_sort u s').
 Proof.
   induction T; cbn; auto.
   now rw -IHT2 subst_instance_arity_up_sort.
 Qed.
 
 Lemma subst_instance_arity_relevant u T :
-  arity_relevant (subst_instance u T) = arity_relevant T.
+  arity_relevant T@[u] = arity_relevant T.
 Proof.
   induction T; cbn; auto.
   rw IHT2. f_equal. f_equal.
@@ -879,13 +879,13 @@ Proof.
 Qed.
 
 Lemma subst_instance_up_at u T s' g :
-  subst_instance u (up_at T s' g) = up_at (subst_instance u T) (subst_instance_sort u s') (subst_instance u g).
+  (up_at T s' g)@[u] = up_at T@[u] (subst_instance_sort u s') g@[u].
 Proof. destruct T; reflexivity. Qed.
 
 
 Lemma subst_instance_extended_subst u Γ :
-  subst_instance u (extended_subst Γ 0) =
-  extended_subst (subst_instance u Γ) 0.
+  (extended_subst Γ 0)@[u] =
+  extended_subst Γ@[u] 0.
 Proof.
   rw /subst_instance /= /subst_instance_list /subst_instance /=.
   induction Γ as [|[na [b|] ty] Γ]; auto; rw /=; len; f_equal; auto.
@@ -900,8 +900,8 @@ Create Rewrite HintDb substu.
 #[local] Hint Rewrite subst_instance_extended_subst : substu.
 
 Lemma expand_lets_subst_instance u Γ t :
-  subst_instance u (expand_lets Γ t) =
-  expand_lets (subst_instance u Γ) (subst_instance u t).
+  (expand_lets Γ t)@[u] =
+  expand_lets Γ@[u] t@[u].
 Proof.
   rw /expand_lets /expand_lets_k.
   rw subst_instance_subst subst_instance_lift.
@@ -920,8 +920,8 @@ Qed.
     branch's type need. *)
 
 Lemma subst_instance_it_sort_of_prod u ctx s :
-  subst_instance u (it_sort_of_prod ctx s)
-  = it_sort_of_prod (subst_instance u ctx) (subst_instance u s).
+  (it_sort_of_prod ctx s)@[u]
+  = it_sort_of_prod ctx@[u] s@[u].
 Proof.
   induction ctx as [|d ctx ih] in s |- *; auto.
   rw subst_instance_context_cons /it_sort_of_prod /= -!/(it_sort_of_prod _ _) ih.
@@ -932,9 +932,9 @@ Qed.
 #[local] Hint Rewrite subst_instance_it_sort_of_prod : substu.
 
 Lemma subst_instance_app_spine_tel u Δt s T σ args :
-  subst_instance u (app_spine_tel Δt s T σ args)
-  = app_spine_tel (subst_instance u Δt) (subst_instance u s)
-      (subst_instance u T) (subst_instance u σ) (subst_instance u args).
+  (app_spine_tel Δt s T σ args)@[u]
+  = app_spine_tel Δt@[u] s@[u]
+      T@[u] σ@[u] args@[u].
 Proof.
   induction Δt as [|d Δt ih] in s, T, σ, args |- *; auto.
   rw subst_instance_context_cons /=.
@@ -965,9 +965,9 @@ Proof.
 Qed.
 
 Corollary subst_instance_app_spine u Δ s T args :
-  subst_instance u (app_spine Δ s T args)
-  = app_spine (subst_instance u Δ) (subst_instance u s) (subst_instance u T)
-      (subst_instance u args).
+  (app_spine Δ s T args)@[u]
+  = app_spine Δ@[u] s@[u] T@[u]
+      args@[u].
 Proof.
   rw /app_spine subst_instance_app_spine_tel.
   do 3 f_equal. symmetry. apply rev_subst_instance.
@@ -1008,7 +1008,7 @@ Proof.
 Qed.
 
 Lemma fix_subst_instance_subst u mfix :
-  subst_instance u (fix_subst mfix) = fix_subst (subst_instance u mfix).
+  (fix_subst mfix)@[u] = fix_subst mfix@[u].
 Proof.
   rw /subst_instance /subst_instance_list.
   unfold fix_subst. rw length_map.
@@ -1017,7 +1017,7 @@ Proof.
 Qed.
 
 Lemma cofix_subst_instance_subst u mfix :
-  subst_instance u (cofix_subst mfix) = cofix_subst (subst_instance u mfix).
+  (cofix_subst mfix)@[u] = cofix_subst mfix@[u].
 Proof.
   rw /subst_instance /subst_instance_list.
   unfold cofix_subst. rw length_map.
@@ -1026,7 +1026,7 @@ Proof.
 Qed.
 
 Lemma isConstruct_app_subst_instance u t :
-  isConstruct_app (subst_instance u t) = isConstruct_app t.
+  isConstruct_app t@[u] = isConstruct_app t.
 (* A constructor node is SATURATED, so the test reads the node instead of
    decomposing a spine, and the instance cannot change what it is. *)
 Proof.
@@ -1034,8 +1034,8 @@ Proof.
 Qed.
 
 Lemma fix_context_subst_instance u mfix :
-  subst_instance u (fix_context mfix)
-  = fix_context (subst_instance u mfix).
+  (fix_context mfix)@[u]
+  = fix_context mfix@[u].
 Proof.
   (* [fix_context] builds each [vass] out of a definition's recorded sort, and
      the instance moves both, so the two maps commute field by field. *)
@@ -1048,16 +1048,16 @@ Proof.
 Qed.
 
 Lemma subst_instance_app {A} {au : UnivSubst A} u (L1 L2 : list A) :
-  subst_instance u (L1 ++ L2)
-  = subst_instance u L1 ++ subst_instance u L2.
+  (L1 ++ L2)@[u]
+  = L1@[u] ++ L2@[u].
 Proof.
   rw /subst_instance /= /subst_instance_list /=.
   now rw map_app.
 Qed.
 
 Lemma subst_instance_app_ctx u (L1 L2 : context) :
-  subst_instance u (L1 ,,, L2)
-  = subst_instance u L1 ,,, subst_instance u L2.
+  (L1 ,,, L2)@[u]
+  = L1@[u] ,,, L2@[u].
 Proof.
   rw /app_context. now apply subst_instance_app.
 Qed.
@@ -1160,8 +1160,8 @@ Global Instance subst_instance_mutual_inductive_body : UnivSubst mutual_inductiv
   := fun u => map_mutual_inductive_body' (subst_instance u) (subst_instance u).
 
 Lemma subst_instance_cstr_args u cdecl :
-  cstr_args (subst_instance u cdecl) =
-  subst_instance u (cstr_args cdecl).
+  cstr_args cdecl@[u] =
+  (cstr_args cdecl)@[u].
 Proof. reflexivity. Qed.
 
 (** A declaration carries a SORT, so the map a universe instance makes on a
@@ -1186,8 +1186,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_subst_context u s k ctx :
-  subst_instance u (subst_context s k ctx) =
-  subst_context (subst_instance u s) k (subst_instance u ctx).
+  (subst_context s k ctx)@[u] =
+  subst_context s@[u] k ctx@[u].
 Proof.
   rw /subst_instance /= /subst_instance_context /subst_context.
   apply map_context_su_fold_context_k => i t.
@@ -1195,8 +1195,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_subst_telescope u s k ctx :
-  subst_instance u (subst_telescope s k ctx) =
-  subst_telescope (subst_instance u s) k (subst_instance u ctx).
+  (subst_telescope s k ctx)@[u] =
+  subst_telescope s@[u] k ctx@[u].
 Proof.
   rw /subst_instance /= /subst_instance_context /subst_telescope /map_context_su
      map_mapi mapi_map.
@@ -1206,8 +1206,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_lift_context u n k ctx :
-  subst_instance u (lift_context n k ctx) =
-  lift_context n k (subst_instance u ctx).
+  (lift_context n k ctx)@[u] =
+  lift_context n k ctx@[u].
 Proof.
   rw /subst_instance /= /subst_instance_context /lift_context.
   apply map_context_su_fold_context_k => i t.
@@ -1227,8 +1227,8 @@ Qed.
 Ltac substu := autorewrite with substu.
 
 Lemma inst_case_context_subst_instance pars puinst ctx u :
-  subst_instance u (inst_case_context pars puinst ctx) =
-  inst_case_context (subst_instance u pars) (subst_instance u puinst) ctx.
+  (inst_case_context pars puinst ctx)@[u] =
+  inst_case_context pars@[u] puinst@[u] ctx.
 Proof.
   rw /inst_case_context; substu.
   rw [subst_instance _ _]map_rev.
@@ -1236,22 +1236,22 @@ Proof.
 Qed.
 
 Lemma inst_case_predicate_context_subst_instance p u :
-  subst_instance u (inst_case_predicate_context p) =
-  inst_case_predicate_context (subst_instance u p).
+  (inst_case_predicate_context p)@[u] =
+  inst_case_predicate_context p@[u].
 Proof.
   now rw /inst_case_predicate_context inst_case_context_subst_instance; cbn.
 Qed.
 
 Lemma inst_case_branch_context_subst_instance p br u :
-  subst_instance u (inst_case_branch_context p br) =
-  inst_case_branch_context (subst_instance u p) (map_branch (subst_instance u) id br).
+  (inst_case_branch_context p br)@[u] =
+  inst_case_branch_context p@[u] (map_branch (subst_instance u) id br).
 Proof.
   now rw /inst_case_branch_context inst_case_context_subst_instance.
 Qed.
 
 Lemma iota_red_subst_instance pars p args br u :
-  subst_instance u (iota_red pars p args br)
-  = iota_red pars (subst_instance u p) (List.map (subst_instance u) args) (map_branch (subst_instance u) id br).
+  (iota_red pars p args br)@[u]
+  = iota_red pars p@[u] (List.map (subst_instance u) args) (map_branch (subst_instance u) id br).
 Proof.
   unfold iota_red.
   rw subst_instance_subst -map_skipn -map_rev.
@@ -1285,8 +1285,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_case_branch_context ind mdecl u p bctx cdecl :
-  subst_instance u (case_branch_context ind mdecl p bctx cdecl) =
-  case_branch_context ind mdecl (subst_instance u p) bctx cdecl.
+  (case_branch_context ind mdecl p bctx cdecl)@[u] =
+  case_branch_context ind mdecl p@[u] bctx cdecl.
 Proof.
   unfold case_branch_context, case_branch_context_gen.
   cbn -[fold_context_k].
@@ -1296,8 +1296,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_case_predicate_context ind mdecl idecl p u :
-  subst_instance u (case_predicate_context ind mdecl idecl p) =
-  case_predicate_context ind mdecl idecl (subst_instance u p).
+  (case_predicate_context ind mdecl idecl p)@[u] =
+  case_predicate_context ind mdecl idecl p@[u].
 Proof.
   unfold case_predicate_context, case_predicate_context_gen.
   cbn -[fold_context_k].
@@ -1308,7 +1308,7 @@ Qed.
 
 Lemma subst_instance_to_extended_list u l
   : List.map (subst_instance u) (to_extended_list l)
-    = to_extended_list (subst_instance u l).
+    = to_extended_list l@[u].
 Proof.
   - unfold to_extended_list, to_extended_list_k.
     change [] with (List.map (subst_instance u) (@nil term)) at 2.
@@ -1319,7 +1319,7 @@ Proof.
 Qed.
 
 Lemma to_extended_list_subst_instance u l
-  : to_extended_list (subst_instance u l) = to_extended_list l.
+  : to_extended_list l@[u] = to_extended_list l.
 Proof.
   - unfold to_extended_list, to_extended_list_k.
     unf_term. generalize (@nil term), 0. induction l as [|[aa [ab|] ac] bb].
@@ -1329,8 +1329,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_expand_lets u Γ t :
-  subst_instance u (expand_lets Γ t) =
-  expand_lets (subst_instance u Γ) (subst_instance u t).
+  (expand_lets Γ t)@[u] =
+  expand_lets Γ@[u] t@[u].
 Proof.
   rw /expand_lets /expand_lets_k.
   rw subst_instance_subst.
@@ -1342,8 +1342,8 @@ Qed.
 #[local] Hint Rewrite subst_instance_expand_lets closedn_subst_instance : substu.
 
 Lemma subst_instance_expand_lets_ctx u Γ Δ :
-  subst_instance u (expand_lets_ctx Γ Δ) =
-  (expand_lets_ctx (subst_instance u Γ) (subst_instance u Δ)).
+  (expand_lets_ctx Γ Δ)@[u] =
+  (expand_lets_ctx Γ@[u] Δ@[u]).
 Proof.
   now rw /expand_lets_ctx /expand_lets_k_ctx; substu; len.
 Qed.
@@ -1355,9 +1355,9 @@ Qed.
     directly. *)
 Lemma subst_instance_case_branch_type {cf : checker_flags} {gc : GuardChecker} {Σ} {wfΣ : wf Σ} u (ci : case_info) mdecl idecl p predctx br i cdecl :
   case_branch_type ci mdecl idecl
-     (subst_instance u p)
+     p@[u]
      (map_branch (subst_instance u) id br)
-     (case_motive (subst_instance u predctx) (subst_instance u p)) i cdecl =
+     (case_motive predctx@[u] p@[u]) i cdecl =
   map_pair (subst_instance u) (subst_instance u)
   (case_branch_type ci mdecl idecl p br (case_motive predctx p) i cdecl).
 Proof.
@@ -1406,7 +1406,7 @@ Qed.
 
 Lemma subst_instance_wf_predicate u mdecl idecl p :
   wf_predicate mdecl idecl p ->
-  wf_predicate mdecl idecl (subst_instance u p).
+  wf_predicate mdecl idecl p@[u].
 Proof.
   intros []. split.
   - now len.
@@ -1431,8 +1431,8 @@ Qed.
   subst_instance_wf_branch subst_instance_wf_branches : pcuic.
 
 Lemma subst_instance_predicate_set_pparams u p params :
-  subst_instance u (set_pparams p params) =
-  set_pparams (subst_instance u p) (List.map (subst_instance u) params).
+  (set_pparams p params)@[u] =
+  set_pparams p@[u] (List.map (subst_instance u) params).
 Proof. reflexivity. Qed.
 
 (* Lemma subst_instance_predicate_set_pcontext u p pcontext :
@@ -1441,8 +1441,8 @@ Proof. reflexivity. Qed.
 Proof. reflexivity. Qed. *)
 
 Lemma subst_instance_predicate_set_preturn u p pret :
-  subst_instance u (set_preturn p pret) =
-  set_preturn (subst_instance u p) (subst_instance u pret).
+  (set_preturn p pret)@[u] =
+  set_preturn p@[u] pret@[u].
 Proof. reflexivity. Qed.
 
 
@@ -1455,9 +1455,9 @@ Qed.
 
 
 Lemma subst_instance_destArity Γ A u :
-  destArity (subst_instance u Γ) (subst_instance u A)
+  destArity Γ@[u] A@[u]
   = match destArity Γ A with
-    | Some (ctx, s) => Some (subst_instance u ctx, subst_instance_sort u s)
+    | Some (ctx, s) => Some (ctx@[u], subst_instance_sort u s)
     | None => None
     end.
 Proof.
@@ -1476,8 +1476,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_decompose_prod_assum u Γ t :
-  subst_instance u (decompose_prod_assum Γ t)
-  = decompose_prod_assum (subst_instance u Γ) (subst_instance u t).
+  (decompose_prod_assum Γ t)@[u]
+  = decompose_prod_assum Γ@[u] t@[u].
 Proof.
   induction t in Γ |- *; cbnr.
   - apply IHt2.
@@ -1485,8 +1485,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_decompose_prod_assum_up u Γ t :
-  subst_instance u (decompose_prod_assum_up Γ t)
-  = decompose_prod_assum_up (subst_instance u Γ) (subst_instance u t).
+  (decompose_prod_assum_up Γ t)@[u]
+  = decompose_prod_assum_up Γ@[u] t@[u].
 Proof.
   induction t in Γ |- *; cbnr.
   - apply IHt.
@@ -1495,8 +1495,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_smash u Γ Δ :
-  subst_instance u (smash_context Δ Γ) =
-  smash_context (subst_instance u Δ) (subst_instance u Γ).
+  (smash_context Δ Γ)@[u] =
+  smash_context Δ@[u] Γ@[u].
 Proof.
   induction Γ as [|[? [] ?] ?] in Δ |- *; simpl; auto.
   - rw IHΓ. f_equal.
@@ -1505,14 +1505,14 @@ Proof.
 Qed.
 
 Lemma destInd_subst_instance u t :
-  destInd (subst_instance u t) = option_map (fun '(i, u') => (i, subst_instance u u')) (destInd t).
+  destInd t@[u] = option_map (fun '(i, u') => (i, u'@[u])) (destInd t).
 Proof.
   destruct t; simpl; try congruence.
   f_equal.
 Qed.
 
 Lemma strip_up_subst_instance u t :
-  strip_up (subst_instance u t) = subst_instance u (strip_up t).
+  strip_up t@[u] = (strip_up t)@[u].
 Proof. induction t; simpl; auto. Qed.
 
 (** [check_one_fix] reads the recursive argument's type off the declaration
@@ -1520,7 +1520,7 @@ Proof. induction t; simpl; auto. Qed.
     NODE, so it matches on that type instead of decomposing an application: the
     proof is the same walk with the spine step gone. *)
 Lemma subst_instance_check_one_fix u mfix :
-  List.map (fun x : def sort term => check_one_fix (subst_instance u x)) mfix
+  List.map (fun x : def sort term => check_one_fix x@[u]) mfix
   = List.map check_one_fix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
@@ -1536,7 +1536,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_check_one_cofix u mfix :
-  List.map (fun x : def sort term => check_one_cofix (subst_instance u x)) mfix
+  List.map (fun x : def sort term => check_one_cofix x@[u]) mfix
   = List.map check_one_cofix mfix.
 Proof.
   apply map_ext. intros [na ty bod rarg ds]; simpl.
@@ -1561,7 +1561,7 @@ Lemma wf_universe_subst_instance {cf : checker_flags} {gc : GuardChecker} (Σ : 
    wf Σ ->
    wf_universe Σ u ->
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
-   wf_universe (Σ.1, univs) (subst_instance ui u).
+   wf_universe (Σ.1, univs) u@[ui].
 Proof.
   intros wfΣ Hl Hu e [[l n] [inl eq]]%In_subst_instance.
   apply subst_instance_level_expr_spec in eq as [H|H].
@@ -1595,7 +1595,7 @@ Lemma wf_sort_subst_instance {cf : checker_flags} {gc : GuardChecker} (Σ : glob
    wf Σ ->
    wf_sort Σ s ->
    consistent_instance_ext (Σ.1, univs) Σ.2 ui ->
-   wf_sort (Σ.1, univs) (subst_instance ui s).
+   wf_sort (Σ.1, univs) s@[ui].
 Proof.
   destruct s as [| | u]; cbn; auto.
   apply wf_universe_subst_instance.
@@ -1643,7 +1643,7 @@ Section SubstIdentity.
 
   Lemma subst_instance_id_mdecl Σ u mdecl :
     consistent_instance_ext Σ (ind_universes mdecl) u ->
-    subst_instance u (Instance.of_level_instance @@ abstract_instance (ind_universes mdecl)) = u.
+    (Instance.of_level_instance @@ abstract_instance (ind_universes mdecl))@[u] = u.
   Proof using Type.
     intros cu.
     red in cu. red in cu.
@@ -1719,7 +1719,7 @@ Lemma subst_instance_make_projections u ci c pparams pindices puinst pcontext bc
   List.map (subst_instance u)
     (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx_args) =
   make_projections ci c@[u] (List.map (subst_instance u) pparams) (List.map (subst_instance u) pindices)
-    (subst_instance u puinst) pcontext bctx ctx (subst_instance u ctx_args).
+    puinst@[u] pcontext bctx ctx ctx_args@[u].
 Proof.
   induction ctx_args as [|d ctx_args ih]; [reflexivity|].
   rw subst_instance_cons.
@@ -1763,8 +1763,8 @@ Corollary subst_instance_make_projections_ctx u ci c pparams pindices puinst pco
   List.map (subst_instance u)
     (make_projections ci c pparams pindices puinst pcontext bctx ctx ctx) =
   make_projections ci c@[u] (List.map (subst_instance u) pparams) (List.map (subst_instance u) pindices)
-    (subst_instance u puinst) pcontext bctx
-    (subst_instance u ctx) (subst_instance u ctx).
+    puinst@[u] pcontext bctx
+    ctx@[u] ctx@[u].
 Proof.
   rw subst_instance_make_projections.
   now rw (make_projections_ctx_length _ _ _ _ _ _ _ ctx (subst_instance u ctx));
@@ -1774,7 +1774,7 @@ Qed.
 (** [PCUICUnivSubst.rev_subst_instance] is stated for a [context]; the
     [tProj] and [conv_Proj] cases need it for a list of terms. *)
 Lemma subst_instance_rev {A} {ua : UnivSubst A} u (l : list A) :
-  subst_instance u (List.rev l) = List.rev (subst_instance u l).
+  (List.rev l)@[u] = List.rev l@[u].
 Proof.
   rw /subst_instance /= /subst_instance_list /=. now rw map_rev.
 Qed.

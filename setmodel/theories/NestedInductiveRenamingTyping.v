@@ -11,7 +11,8 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICCases PCUICTyping
   PCUICCumulativitySpec PCUICCumulSize PCUICGuardSpecification PCUICWeakeningEnv
-  PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars.
+  PCUICWeakeningEnvTyp PCUICEquality PCUICFixObligation PCUICOnFreeVars
+  PCUICNatLiteralShape PCUICNatLiteralRenaming.
 From MetaRocq.SafeChecker Require Import PCUICNestedPositivitySyntax PCUICNestedPositivityTransport.
 From MetaRocq.SetModel Require Import NestedInductiveRenaming NestedInductiveRenamingCases.
 From Stdlib Require Import ssreflect ssrbool.
@@ -117,12 +118,12 @@ Proof.
 Qed.
 
 Lemma ctxi_rn Γ args Δ :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args Δ ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × rename_ty Γ t T) Γ args Δ ->
   ctx_inst (typing Σx) (rnc Γ) (map rn args) (rnc Δ).
 Proof. apply rename_ctx_inst. now intros t T [_ h]. Qed.
 
 Lemma ctxi_rev_rn Γ args Δ :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × rename_ty Γ t T) Γ args (List.rev Δ) ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × rename_ty Γ t T) Γ args (List.rev Δ) ->
   ctx_inst (typing Σx) (rnc Γ) (map rn args) (List.rev (rnc Δ)).
 Proof.
   intros h. have e : List.rev (rnc Δ) = rnc (List.rev Δ).
@@ -394,8 +395,8 @@ Lemma rename_ob_pi_sort ob : ob_pi_sort (rename_ob ob) = ob_pi_sort ob.
 Proof. rewrite /ob_pi_sort /= rename_it_sort_of_prod //. Qed.
 
 Lemma obs_rn Γ mfix : fix_guard Σ Γ mfix ->
-  All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob × rename_ty Γ (ob_lambda ob) (ob_pi ob)) *
-     (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob) × rename_ty Γ (ob_pi ob) (tSort (ob_pi_sort ob))))
+  All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob × rename_ty Γ (ob_lambda ob) (ob_pi ob)) *
+     (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob) × rename_ty Γ (ob_pi ob) (tSort (ob_pi_sort ob))))
     (guard_obligations Σ mfix) ->
   All (on_obligation (typing Σx) (rnc Γ)) (guard_obligations Σx (map (nested_map_def f) mfix)).
 Proof.
@@ -618,7 +619,7 @@ Ltac rnsimpl := rewrite /rename_ty /rename_cu /=;
   rewrite ?(nested_map_names_lift f) ?(nested_map_names_subst f) ?(nested_map_names_instance f) ?map_app /=.
 
 Theorem typing_rename_all :
-  (forall Γ t T, Σ ;;; Γ |- t : T -> rename_ty Γ t T) ×
+  (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> rename_ty Γ t T) ×
   (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> rename_cu Γ  t u A).
 Proof.
   apply typing_convSpec0_ind.
@@ -712,6 +713,14 @@ Proof.
     cbn [nested_map_names] in hg, hT, hU |- *.
     eapply type_UpA; [exact hg|exact hT|rewrite (nested_map_names_arity_concl f); exact hc
       |exact (rn_arity_relevant (tProd na sA sB A B) hrel)|now apply wfsort_rn|exact (lsort_rn _ _ hl)|exact hU].
+  - (* Nat *) intros Γ key value md view wf found.
+    have declared : declared_inductive Σ0 (mkInd key 0) md (literal_rule_body _ _ view).
+    { split; [apply declared_minductive_from_gen; exact found|exact (literal_rule_body_lookup _ _ view)]. }
+    destruct (rename_declared_inductive_sig _ _ _ declared) as [md' [target agreement]].
+    rewrite /rename_ty /=.
+    eapply type_Nat with (view := literal_rule_rename f key md md' view agreement).
+    + exact (wfl_rn _ wf).
+    + exact (proj1 (lookup_global_Some_iff_In_NoDup _ _ _ fresh_target) (proj1 target)).
   - (* Trans *) intros Γ  t u v A hfv _ h1 _ h2.
     eapply conv_Trans; [exact (rename_on_free_vars_ctx0 _ hfv)|exact h1|exact h2].
   - (* Sym *) intros Γ  t u A _ h. eapply conv_Sym; exact h.
@@ -963,15 +972,21 @@ Proof.
     + rewrite length_map hl (rma_npars _ _ _ a) //.
     + rewrite length_map hl' (rma_npars _ _ _ a) //.
     + rewrite -!map_app -(rename_cstr_telescope _ _ _ _ _ _ a). exact (cci_rev_rn _ _ _ _ hi).
+  - (* nat_view *) intros Γ ind value T _ first _ second.
+    rewrite /rename_ty /= in first.
+    rewrite /rename_ty nested_rename_nat_literal_view in second.
+    rewrite /rename_cu nested_rename_nat_literal_view /=.
+    eapply conv_nat_view; [exact first|exact second].
+
 Qed.
 
 Corollary typing_rename_inductives Γ t T :
-  Σ ;;; Γ |- t : T -> Σx ;;; rnc Γ |- rn t : rn T.
+  Σ ⨾ Γ ⊢ t : T -> Σx ⨾ rnc Γ ⊢ rn t : rn T.
 Proof. exact (fst typing_rename_all Γ t T). Qed.
 
 Corollary convSpec0_rename_inductives Γ  t u A :
-  convSpec0 typing Σ Γ  t u A ->
-  convSpec0 typing Σx (rnc Γ)  (rn t) (rn u) (rn A).
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  Σx ⨾ rnc Γ ⊢ rn t ≡ rn u : rn A.
 Proof. exact (snd typing_rename_all Γ  t u A). Qed.
 
 Corollary wf_local_rename_inductives Γ :

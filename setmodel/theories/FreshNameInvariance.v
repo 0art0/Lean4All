@@ -450,6 +450,13 @@ Proof.
     intros Σ wfΣ Γ wfΓ na sA sB A B s s' sT sU t hΓ _ ht _ hT _ _ _ _ _ hU f hf.
     split; [|exact (fst (hU f hf))].
     have eT := fst (hT f hf). cbn in eT |- *. now rewrite eT (fst (ht f hf)).
+  - (* Nat *)
+    intros Σ wfΣ Γ wfΓ key value md view hglob hΓ found f hf.
+    have declared : In (key, InductiveDecl md) Σ.1.(declarations).
+    { apply declared_minductive_from_gen. exact found. }
+    have fixed := fixes_names_In _ _ _ _ hf declared.
+    split; cbn; unfold nested_map_inductive; cbn; now rewrite fixed.
+
 Qed.
 End Typing.
 
@@ -460,7 +467,7 @@ Context `{cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}.
 
 (** A renaming fixing every declared name fixes every well-typed term and its
     type. *)
-Theorem typing_fixed (Σ : global_env_ext) Γ t T f : wf Σ.1 -> Σ ;;; Γ |- t : T ->
+Theorem typing_fixed (Σ : global_env_ext) Γ t T f : wf Σ.1 -> Σ ⨾ Γ ⊢ t : T ->
   fixes_names Σ.1 f -> nested_map_names f t = t /\ nested_map_names f T = T.
 Proof.
   intros wfΣ ht hf. destruct (env_prop_typing fixed_env_prop _ wfΣ _ _ _ ht f hf). now split.

@@ -44,10 +44,10 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
 
 Lemma quot_lift_argument_principal Γ lift u decl n1 n2 n3 n4 n5 n6 T
  (declared : declared_constant Σ lift decl) (kind : decl.(cst_quot)=Some QuotLift)
- (typed : typing Σ Γ (mkApps (tConst lift u) [n1;n2;n3;n4;n5;n6]) T) :
+ (typed : Σ ⨾ Γ ⊢ mkApps (tConst lift u) [n1;n2;n3;n4;n5;n6] : T) :
  ∑ quot declq instance arguments,
    declared_constant Σ quot declq × declq.(cst_quot)=Some QuotType ×
-   typing Σ Γ n6.(aa_arg) (mkApps(tConst quot instance) arguments).
+   Σ ⨾ Γ ⊢ n6.(aa_arg) : mkApps(tConst quot instance) arguments.
 Proof.
  destruct (quot_declared_schema wfΣ declared kind)
    as [quot [mkr [eq [declq [dq hq hty hun hmk hrq hrm]]]]].
@@ -116,7 +116,7 @@ Lemma quot_lift_payload_nonprop Γ lift u decl n1 n2 n3 n4 n5 n6 mk instance cb 
  (declared : declared_constant Σ lift decl) (kind : decl.(cst_quot)=Some QuotLift)
  (declaredmk : declared_constant Σ mk cb) (kindmk : cb.(cst_quot)=Some QuotMk)
  (matched : n6.(aa_arg)=mkApps(tConst mk instance)[m1;m2;m3])
- (typed : typing Σ Γ (mkApps(tConst lift u)[n1;n2;n3;n4;n5;n6]) T)
+ (typed : Σ ⨾ Γ ⊢ mkApps(tConst lift u)[n1;n2;n3;n4;n5;n6] : T)
  (relevant : is_relevant typing Σ Γ T) :
  Sort.is_propositional m3.(aa_scod)=false.
 Proof.

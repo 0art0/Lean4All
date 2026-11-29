@@ -109,7 +109,7 @@ Qed.
 Lemma rename_subst_context s k Γ : rnc (subst_context s k Γ) = subst_context (map rn s) k (rnc Γ).
 Proof. apply nested_map_names_subst_context. Qed.
 
-Lemma rename_subst_instance_context u Γ : rnc (subst_instance u Γ) = subst_instance u (rnc Γ).
+Lemma rename_subst_instance_context u Γ : rnc Γ@[u] = (rnc Γ)@[u].
 Proof. apply nested_map_names_instance_context. Qed.
 
 Lemma rename_expand_lets_k_ctx Γ k Δ :

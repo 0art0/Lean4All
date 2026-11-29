@@ -58,7 +58,7 @@ Definition inductive_test_user_constant : Ast.Env.constant_body :=
      Ast.Env.cst_body := Some (Ast.tConstruct (mkInd inductive_test_kn 0) 0 []);
      Ast.Env.cst_universes := Monomorphic_ctx;
      Ast.Env.cst_relevance := Relevant;
-     Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}.
+     Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}.
 
 Example direct_mutual_rejects_missing_raw_body ds levels constraints sort guard kn signature i body :
   direct_inductive_bodies ds levels constraints MetaRocq.Common.Environment.Retroknowledge.empty sort guard kn signature i [body] [] ↦ None.

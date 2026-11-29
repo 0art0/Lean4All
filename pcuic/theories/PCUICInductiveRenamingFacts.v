@@ -102,7 +102,7 @@ Lemma entry_movable_rename f pre ty :
  = PCUICCumulativitySpec.entry_movable pre ty.
 Proof.
  unfold PCUICCumulativitySpec.entry_movable. rewrite nested_map_names_erase.
- destruct (ea ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |] eqn:E; cbn [nested_map_names];
+ destruct (ea ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ] eqn:E; cbn [nested_map_names];
    try reflexivity; try exact (first_order_rename f 0 _).
  - rewrite nth_error_map. destruct (nth_error pre _) as [[]|]; reflexivity.
  - destruct D; try reflexivity. destruct C; try reflexivity.
@@ -153,7 +153,7 @@ Proof.
 Qed.
 
 Lemma nested_map_names_instance f t u :
- nested_map_names f (subst_instance u t) = subst_instance u (nested_map_names f t).
+ nested_map_names f t@[u] = (nested_map_names f t)@[u].
 Proof.
  induction t using term_forall_list_ind; cbn in *;
  autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch, map_decl_su, map_decl in *;
@@ -227,8 +227,8 @@ Proof.
 Qed.
 
 Lemma nested_map_names_instance_context f u Γ :
- map_context (nested_map_names f) (subst_instance u Γ) =
- subst_instance u (map_context (nested_map_names f) Γ).
+ map_context (nested_map_names f) Γ@[u] =
+ (map_context (nested_map_names f) Γ)@[u].
 Proof.
  change (map (map_decl (nested_map_names f))
  (map (map_decl_su (fun s : Sort.t => subst_instance u s) (fun t : term => subst_instance u t)) Γ) =

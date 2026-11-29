@@ -64,7 +64,7 @@ Definition focused_quot_decl kind : Env.global_decl := Env.ConstantDecl
  {| Env.cst_type := fold_right (fun _ body => tProd dh_binder dh_value body)
       dh_value (repeat tt 6);
     Env.cst_body := None; Env.cst_universes := Monomorphic_ctx;
-    Env.cst_relevance := Relevant; Env.cst_quot := Some kind; Env.cst_height := 0 |}.
+    Env.cst_relevance := Relevant; Env.cst_quot := Some kind; Env.cst_height := 0; Env.cst_abbrev := false  |}.
 Definition focused_quot_env :=
  [(dh_name "Quot.lift",focused_quot_decl MetaRocq.Common.Environment.QuotLift);
   (dh_name "Quot.ind",focused_quot_decl MetaRocq.Common.Environment.QuotInd)] ++ dh_env.
@@ -107,7 +107,7 @@ Proof. vm_compute. reflexivity. Qed.
 Definition transparent_quot_decl : Env.global_decl := Env.ConstantDecl
  {| Env.cst_type := dh_value; Env.cst_body := Some dh_value;
     Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Relevant;
-    Env.cst_quot := Some MetaRocq.Common.Environment.QuotLift; Env.cst_height := 4 |}.
+    Env.cst_quot := Some MetaRocq.Common.Environment.QuotLift; Env.cst_height := 4; Env.cst_abbrev := false  |}.
 Definition transparent_quot_env :=
  (dh_name "Quot.lift",transparent_quot_decl) :: focused_quot_env.
 Example transparent_function_blocks_before_quotient_dispatch :

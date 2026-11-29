@@ -27,7 +27,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma certified_type_normalization Γ A s :
-  typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ A : tSort s ->
   {n : normal_form & TypingCertificates.deep_type Σ Γ A n s}.
 Proof.
   intro typed.
@@ -59,8 +59,8 @@ Qed.
     typing uniqueness connects them through several universe indices. *)
 Lemma computed_type_cache_agreement Γ t A B n m s s' r r'
     (left : deep_type Σ Γ A n s) (right : deep_type Σ Γ B m s') :
-  typing Σ Γ t A -> typing Σ Γ t B ->
-  typing Σ Γ A (tSort r) -> typing Σ Γ B (tSort r') ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B ->
+  Σ ⨾ Γ ⊢ A : tSort r -> Σ ⨾ Γ ⊢ B : tSort r' ->
   normal_type_el_eqb Σ s n s' m = true × relevance_of_sort s = relevance_of_sort s'.
 Proof.
   intros typedA typedB sortedA sortedB.
@@ -79,7 +79,7 @@ Qed.
 Lemma neutral_result_cache_constraints Γ t A nA s
     (hA : deep_type_whnf Σ Γ A nA s) (whA : whnf Σ Γ A)
     (head : computed_neutral (Σ := Σ) Γ t) :
-  typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s ->
   (relevance_of_sort s = relevance_of_sort head.(neutral_sort)) ×
   (normal_type_el_eqb Σ s nA head.(neutral_sort) head.(neutral_type_form) = true).
 Proof.
@@ -199,7 +199,7 @@ Lemma normalize_term_neutral_typed_success
     (worker : normalization_worker (Σ := Σ)) Γ t A nA s
     (hA : deep_type_whnf Σ Γ A nA s) (whA : whnf Σ Γ A)
     (head : computed_neutral (Σ := Σ) Γ t) :
-  typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s ->
   (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->
@@ -239,7 +239,7 @@ Lemma normalize_term_head_neutral_typed_success
     (hA : deep_type_whnf Σ Γ A nA s) (whA : whnf Σ Γ A) (normal : whnf Σ Γ t)
     (result : computed_neutral (Σ := Σ) Γ t) :
   whne Σ Γ t ->
-  typing Σ Γ t A -> typing Σ Γ A (tSort s) ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A : tSort s ->
   (match A with tProd _ _ _ _ _ | tUp _ _ _ => False | _ => True end) ->
   (forall i u args md id, A = tInd i u args ->
     declared_inductive Σ i md id -> eta_record id = false) ->

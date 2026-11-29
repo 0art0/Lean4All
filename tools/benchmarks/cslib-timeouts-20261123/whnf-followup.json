@@ -1,0 +1,118 @@
+{
+  "date": "2026-11-24",
+  "implementation": "1881c84bb5bfaef41e8280f0ecd0181e393c588f",
+  "checker_sha256": "f0851a47617d3d57628a5fc11a4299a0a4a9379314ecfb7aebcf1932647c56f5",
+  "scope": "Complete original operations and balancing exports returned ACCEPT, including their dependency proofs. No proof skipped/replaced or compatibility assumption. Not a full CSLib replay or a check of other universe masks.",
+  "method": "Root-scoped exact successful original WHNF observations; full context and physical raw keys, fixed body, 32768-entry bound; no inference/conversion answer cache.",
+  "runs": {
+    "operations": {
+      "returncode": 0,
+      "seconds": 138.13107075542212,
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "maximum_sampled_rss_bytes": 115761152
+    },
+    "rotation": {
+      "returncode": 0,
+      "seconds": 946.29,
+      "verdict": "ACCEPT",
+      "maximum_sampled_rss_bytes": 177967104,
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472
+    }
+  },
+  "completed_previously_timed_out_declarations": [
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+      "seconds": 24.243256,
+      "group": "operations"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+      "seconds": 17.414775,
+      "group": "operations"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+      "seconds": 41.300185,
+      "group": "operations"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@0",
+      "seconds": 25.43927,
+      "group": "operations"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0",
+      "seconds": 16.833235,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_15\"]@0",
+      "seconds": 23.311937,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balance!_eq_balanceₘ\"]@0",
+      "seconds": 25.924925,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleL\",\"_proof_1_1\"]@0",
+      "seconds": 26.023413,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+      "seconds": 85.546239,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_3\"]@0",
+      "seconds": 58.496517,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_singleR\",\"_proof_1_1\"]@0",
+      "seconds": 27.226956,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_1\"]@0",
+      "seconds": 38.479898,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+      "seconds": 86.542305,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_3\"]@0",
+      "seconds": 59.9391,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_3\"]@0",
+      "seconds": 17.850312,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceR\",\"_proof_6\"]@0",
+      "seconds": 24.279871,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"erase_left\",\"_proof_1_1\"]@0",
+      "seconds": 13.038915,
+      "group": "rotation"
+    },
+    {
+      "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"BalancedAtRoot\",\"adjust_left\",\"_proof_1_1\"]@0",
+      "seconds": 26.114683,
+      "group": "rotation"
+    }
+  ],
+  "server_recovery_note": "Original sampling supervisor interrupted by server restart; hard AS/CPU limits persisted. Independent RSS/host/time monitoring reattached; completion reconstructed from exact CLI stdout and /usr/bin/time receipt.",
+  "inventory_unchanged": true
+}

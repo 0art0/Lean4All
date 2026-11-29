@@ -31,6 +31,7 @@ Fixpoint nested_translate_heads (ρ : nested_head_translation) k (t : term) : te
  | tApp na sa sb A B t a => tApp na sa sb (nested_translate_heads ρ k A)
      (nested_translate_heads ρ (S k) B) (nested_translate_heads ρ k t) (nested_translate_heads ρ k a)
  | tConst name u => tConst name u
+ | tNat ind value => tNat ind value
  | tInd ind u args =>
    let args' := map (nested_translate_heads ρ k) args in
    match ρ k ind u with

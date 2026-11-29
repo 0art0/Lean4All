@@ -42,6 +42,7 @@ Fixpoint ind_occ_ok (p : inductive -> bool) (t : term) : bool :=
   | tLambda _ _ _ A _ t => ind_occ_ok p A && ind_occ_ok p t
   | tLetIn _ _ b B t _ => ind_occ_ok p b && ind_occ_ok p B && ind_occ_ok p t
   | tApp _ _ _ _ _ u v => ind_occ_ok p u && ind_occ_ok p v
+  | tNat ind _ => p ind
   | tInd ind _ args => p ind && forallb (ind_occ_ok p) args
   | tConstruct ind _ _ args => p ind && forallb (ind_occ_ok p) args
   | tCase ci pr c brs =>
@@ -177,6 +178,8 @@ Proof.
     destruct IHt as [IHt]. exact (IHt γ).
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ).
+  - apply interp_native_ext; intros; apply hk.
+
 Qed.
 
 Lemma interp_rename f g g' v γ t : genv_rename f g g' ->
@@ -247,6 +250,8 @@ Proof.
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
+  - apply interp_native_ext; intros; now apply hk.
+
 Qed.
 
 Lemma interp_rename_on p f g g' v γ t : genv_rename_on p f g g' -> ind_occ_ok p t ->
@@ -859,7 +864,7 @@ Proof.
  exact (vagree_closedu_instance uc ut v closed_uc).
 Qed.
 
-Lemma gr_closedu_instance_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Lemma gr_closedu_instance_lvl s : lvl wt s@[uc] = lvl wc s.
 Proof.
  unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
  now rw (to_csort_agree _ _ s gr_closedu_instance_vagree).
@@ -876,7 +881,7 @@ Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters).
 (** Fixed fields: interpretation commutes with the parameter substitution. *)
 Lemma nested_fixed_field_corr q tc : wfm (fun _ => true) (q + md.(ind_npars)) tc ->
  interp g wc (block_env g md uc v As q) tc ≡
- interp g wt (block_env g mt ut v Bs q) (subst (List.rev args) q (subst_instance uc tc)).
+ interp g wt (block_env g mt ut v Bs q) (subst (List.rev args) q tc@[uc]).
 Proof.
  intros closed. apply sym. refine (trans (interp_subst g wt _ _ _ _) _).
  refine (trans (interp_subst_instance g wt uc tc _ (rm_ok _ _ modeled)) _).
@@ -1205,7 +1210,7 @@ Let wc := subst_instance_valuation uc v.
 Let wt := subst_instance_valuation ut v.
 Context (hlen : #|args| = md.(ind_npars)) (hpars : nested_copy_parameters g md mt v uc ut args As Bs).
 
-Lemma icorr_lvl s : lvl wt (subst_instance uc s) = lvl wc s.
+Lemma icorr_lvl s : lvl wt s@[uc] = lvl wc s.
 Proof.
  unfold lvl. rw (subst_instance_sort_val uc s wt (subst_instance_valuation uc wt)) //.
  now rw (to_csort_agree _ _ s (vagree_closedu_instance uc ut v closed_uc)).

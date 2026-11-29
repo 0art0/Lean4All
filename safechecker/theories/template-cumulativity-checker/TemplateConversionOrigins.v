@@ -1,3 +1,4 @@
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 (** Type origins and the two-context order and graph.
 
@@ -101,7 +102,7 @@ End Requests.
 Section Typing.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Definition template_type_self Γ A s (typed : ∥ typing Σ Γ A (tSort s) ∥) : view_problem (Σ := Σ).
+Definition template_type_self Γ A s (typed : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) : view_problem (Σ := Σ).
 Proof.
   refine {| problem_context := Γ; problem_left := A; problem_right := A;
     problem_type := tSort s; problem_sort := Sort.super s; problem_kind := CompareValue;
@@ -110,13 +111,13 @@ Proof.
 Defined.
 
 Lemma template_type_origin_left (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_left).(problem_context) p.(types_left).(problem_left) (tSort p.(types_left_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_left).(problem_left) : tSort p.(types_left_sort) ∥.
 Proof. pose proof p.(types_left).(problem_left_typed) as typed. now rw p.(types_left_shape) in typed. Qed.
 Lemma template_type_origin_right (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_right).(problem_context) p.(types_right).(problem_left) (tSort p.(types_right_sort)) ∥.
+  ∥ Σ ⨾ p.(types_right).(problem_context) ⊢ p.(types_right).(problem_left) : tSort p.(types_right_sort) ∥.
 Proof. pose proof p.(types_right).(problem_left_typed) as typed. now rw p.(types_right_shape) in typed. Qed.
 Lemma template_type_origin_right_common (p : template_type_origin (Σ := Σ)) :
-  ∥ typing Σ p.(types_left).(problem_context) p.(types_right).(problem_left) (tSort p.(types_right_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_right).(problem_left) : tSort p.(types_right_sort) ∥.
 Proof.
   pose proof (template_type_origin_left p) as [left].
   pose proof (template_type_origin_right p) as [right].
@@ -135,8 +136,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation universes := (template_universes Σ).
 
 Definition template_type_origin_conversion (p : template_type_origin (Σ := Σ)) : Prop :=
-  ∥ convSpec0 typing Σ p.(types_left).(problem_context)  p.(types_left).(problem_left)
-    p.(types_right).(problem_left) (tSort p.(types_left_sort)) ∥.
+  ∥ Σ ⨾ p.(types_left).(problem_context) ⊢ p.(types_left).(problem_left) ≡
+    p.(types_right).(problem_left) : tSort p.(types_left_sort) ∥.
 
 (** This decision is used only in the simulation proof. Sort agreement makes
     the request a usual annotated comparison; disagreement refutes conversion
@@ -387,6 +388,30 @@ Lemma template_backend_whnf_product Γ na A B :
  graph body (split_local (request_whnf Γ (Ast.tProd na A B))) (Some (Ast.tProd na A B)).
 Proof. apply (orec_returns_graph body (split_local (request_whnf Γ (Ast.tProd na A B)))). template_split_unfold backend. constructor. Qed.
 
+Lemma template_backend_whnf_nat Γ ind value :
+ graph body (split_local (request_whnf Γ (Ast.tNat ind value))) (Some (Ast.native_nat_constructor ind value)).
+Proof.
+ apply template_backend_whnf_step. cbn [TemplatePartial.whnf_step].
+ apply template_backend_import_head. unfold Ast.native_nat_constructor.
+ destruct (NatLit.pred_view value).
+ - apply template_backend_whnf_step. cbn [Ast.mkApps TemplatePartial.whnf_step].
+   eapply template_backend_import_action_bind.
+   + apply template_backend_import_head. apply template_backend_whnf_step. constructor.
+   + constructor.
+ - apply template_backend_whnf_step. constructor.
+Qed.
+
+Lemma template_native_disjoint_stopped Γ left right
+ (stopped : graph body (split_local (request_whnf Γ left)) (Some left)) :
+ template_native_disjoint left right = false.
+Proof.
+ destruct left; cbn [template_native_disjoint]; try reflexivity.
+ exfalso. pose proof (graph_functional body _ _ _ stopped
+   (template_backend_whnf_nat Γ ind value)) as impossible.
+ unfold Ast.native_nat_constructor in impossible.
+ destruct (NatLit.pred_view value); discriminate impossible.
+Qed.
+
 Lemma template_backend_telescope_assum Γ Δ values values' d e tel tel' x xs y ys answer result
  (relevance : eqb d.(TemplateBasicAst.decl_name).(binder_relevance)
    e.(TemplateBasicAst.decl_name).(binder_relevance) = true)
@@ -418,6 +443,7 @@ Proof. cbn [TemplateSplit.telescope]. rw relevance left right. exact rest. Qed.
 Lemma template_backend_function_eta Γ Δ A B s r t u f g na dom cod nb dom' cod' result
  (shortcut : template_partial_shortcut t u = false)
  (nonproof : Sort.is_sprop s && Sort.is_sprop r = false)
+ (binary : template_native_disjoint t u = false)
  (left : graph body (split_local (request_whnf Γ A)) (Some (Ast.tProd na dom cod)))
  (right : graph body (split_local (request_whnf Δ B)) (Some (Ast.tProd nb dom' cod')))
  (names : eqb na.(binder_relevance) nb.(binder_relevance) = true)
@@ -432,7 +458,7 @@ Proof.
  apply (orec_returns_graph body (split_compare Γ A s Δ B r t u)).
  template_split_unfold backend.
  change (exec (TemplateSplit.compare_step declarations universes Γ A s Δ B r t u) result).
- unfold TemplateSplit.compare_step. rw shortcut nonproof.
+ unfold TemplateSplit.compare_step. rw shortcut nonproof binary.
  eapply template_backend_bind; [apply template_backend_head; exact left|].
  eapply template_backend_bind; [apply template_backend_head; exact right|]. cbn [binder_relevance]. rw names.
  eapply template_backend_bind; [apply template_backend_head; exact left_term|].
@@ -467,7 +493,7 @@ Proof.
    (Sort.super Sort.type0) Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (Ast.tProd na A B) (Ast.tProd nb D E)) result).
  unfold TemplateSplit.compare_step. rw shortcut.
- cbn [Sort.is_sprop Sort.super].
+ cbn [Sort.is_sprop Sort.super template_native_disjoint].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_product|].
@@ -487,7 +513,7 @@ Proof.
  change (exec (TemplateSplit.compare_step declarations universes Γ (Ast.tSort Sort.type0)
    (Sort.super Sort.type0) Δ (Ast.tSort Sort.type0) (Sort.super Sort.type0)
    (Ast.tSort x) (Ast.tSort y)) (universes.(template_sort_compare) x y)).
- unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super].
+ unfold TemplateSplit.compare_step. rw shortcut. cbn [Sort.is_sprop Sort.super template_native_disjoint].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].
  eapply template_backend_bind; [apply template_backend_head, template_backend_whnf_sort|].

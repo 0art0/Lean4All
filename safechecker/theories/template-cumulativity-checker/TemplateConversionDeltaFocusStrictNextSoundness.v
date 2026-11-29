@@ -17,7 +17,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  {declarations : Ast.Env.global_declarations}
  (constants : template_constants_translated Σ declarations).
-Theorem next_sound universes t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B -> forall pair,
+Theorem next_sound universes t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> forall pair,
  TemplateDeltaStrictNext.next_after_probe declarations universes (trans t, trans u) = Some pair ->
  TemplateDeltaFocusSource.rewrites (Σ := Σ) Γ A t pair.1 ×
  TemplateDeltaFocusSource.rewrites (Σ := Σ) Γ B u pair.2.

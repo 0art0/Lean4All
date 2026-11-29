@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** * The checker's view keeps an environment exportable
 
@@ -7,7 +8,7 @@
     returns ([TemplateKernelView.check_template_kernel_environment_view]).
 
     The view rebuilds terms only from the input's terms and a few
-    structural operations: [Ast.subst_instance], [Ast.lift], [Ast.subst]
+    structural operations: [Ast.subst_instance], [TemplateSyntaxSharing.shared_lift], [TemplateSyntaxSharing.shared_subst]
     (through [Ast.mkApps], which keeps the application shape the format
     requires, [TemplateContract.exportable_mkApps]), the eta-expansion of
     an inductive type or constructor over its telescope, and the
@@ -35,6 +36,7 @@ From MetaRocq.PCUIC Require PCUICAstUtils.
 From MetaRocq.Export Require Import ExportJsonTerm ExportJsonEnv TemplateContract.
 From Stdlib Require Import ssreflect ssrbool.
 Import ListNotations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Set Default Goal Selector "!".
 
@@ -42,10 +44,11 @@ Local Ltac solve_all := PCUICAstUtils.solve_all.
 
 (** ** Structural operations on terms *)
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Lemma kx_isApp_lift n k t : isApp (lift n k t) = isApp t.
 Proof. now destruct t. Qed.
 
-Lemma kx_isApp_subst_instance u t : isApp (subst_instance u t) = isApp t.
+Lemma kx_isApp_subst_instance u t : isApp (Ast.subst_instance_constr u t) = isApp t.
 Proof. now destruct t. Qed.
 
 Lemma kx_forallb_map (g : term -> bool) (h : term -> term) l :
@@ -124,8 +127,9 @@ Proof.
   - apply kx_defs_map; [|assumption]. solve_all; cbn in *; rtoProp; try split; eauto.
 Qed.
 
-Lemma exportable_subst_instance u t : exportable t -> exportable (subst_instance u t).
+Lemma exportable_subst_instance u t : exportable t -> exportable t@[u].
 Proof.
+  change (exportable t -> exportable (Ast.subst_instance_constr u t)).
   induction t using template_term_ind; cbn [subst_instance subst_instance_constr exportable];
     intros h; rtoProp; try easy.
   all: try solve [repeat split; eauto].
@@ -323,7 +327,7 @@ Qed.
 Lemma kx_staged_signature ds ind s :
   staged_exportable ds -> staged_signature ds ind = Some s -> signature_exportable s.
 Proof.
-  intros hds. unfold staged_signature.
+  intros hds. rewrite staged_signature_exact. unfold staged_signature_reference.
   destruct (staged_lookup ds (inductive_mind ind)) as [d|] eqn:look; [|discriminate].
   pose proof (kx_staged_lookup _ _ _ hds look) as hd.
   assert (hsig : forall m, match d with
@@ -354,7 +358,7 @@ Qed.
 Lemma kx_stage_completed decls :
   forallb (fun kd => exportable_decl kd.2) decls -> staged_exportable (stage_completed decls).
 Proof.
-  unfold staged_exportable, stage_completed. rewrite forallb_map. now cbn.
+  unfold staged_exportable, stage_completed, template_equal_completed, stage_completed_reference. rewrite forallb_map. now cbn.
 Qed.
 
 Lemma completed_backend_exportable decls :

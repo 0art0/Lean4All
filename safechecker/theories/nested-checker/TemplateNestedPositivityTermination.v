@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 
 (** * TemplateNestedPositivityOpeningTermination *)
@@ -33,6 +34,7 @@ From Equations.Prop Require DepElim.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition nested_inspection_term q : Ast.term :=
  match q with
  | nt_argument _ _ _ _ t | nt_constructor _ _ _ _ _ _ _ t => t
@@ -69,19 +71,33 @@ Definition nested_request_bound q : nested_bound :=
     controls field computation and source-child traversal, not repeated
     opening of foreign containers. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity TemplateNestedPositivityChecker PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICNestedPositivity PCUICAnnotatedSpine PCUICUnivSubst PCUICSubstitution PCUICSubslet PCUICGuardSpecification PCUICTelescopeWf PCUICAstUtils PCUICGlobalEnv PCUICConversionBoundary PCUICCtxInst PCUICAnnotatedSmash PCUICClosed PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICUnivSubstitutionConv PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICUnivSubstitutionTyp PCUICWeakeningTyp PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivityReflection TemplateNestedPositivityChecker PCUICNestedPositivityNormalization PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Normalization.
@@ -93,7 +109,7 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
 
 Lemma nested_typed_substitution_accessible Γ Γ' Δ σ t T
  (valid:subslet Σ Γ σ Γ')
- (typed:typing Σ (Γ ,,, Γ' ,,, Δ) t T) :
+ (typed:Σ ⨾ Γ ,,, Γ' ,,, Δ ⊢ t : T) :
  Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| t)).
 Proof.
  pose proof(substitution (wfΣ:=wfΣ) valid typed) as instantiated.
@@ -105,7 +121,7 @@ Theorem nested_substituted_abstraction_accessible owner marker u nrec :
  forall parameters Ξ source output,
  abstract_nested_constructor Σ owner marker u nrec parameters Ξ source output ->
  forall Γ Γ' Δ σ T, Ξ=Γ ,,, Γ' ,,, Δ ->
- subslet Σ Γ σ Γ' -> typing Σ Ξ source T ->
+ subslet Σ Γ σ Γ' -> Σ ⨾ Ξ ⊢ source : T ->
  Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| output)).
 Proof.
  fix reflect 5. intros parameters Ξ source output abstraction Γ Γ' Δ σ T context_eq valid typed.
@@ -165,9 +181,9 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
 Let wfΣ : wf Σ := wf_ext_wk_wf _ source_wf.
 Lemma nested_typed_instance_substitution_accessible Γ Γ' Δ σ t T
  (local:wf_local (Σ.1,universes) Γ)
- (valid:subslet (Σ.1,universes) Γ σ (subst_instance v Γ'))
- (typed:typing Σ (Γ' ,,, Δ) t T) :
- Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| (subst_instance v t))).
+ (valid:subslet (Σ.1,universes) Γ σ Γ'@[v])
+ (typed:Σ ⨾ Γ' ,,, Δ ⊢ t : T) :
+ Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| t@[v])).
 Proof.
  pose proof(typing_subst_instance (wfΣ:=source_wf) consistent typed) as instantiated.
  rw subst_instance_app_ctx in instantiated.
@@ -186,8 +202,8 @@ Theorem nested_instantiated_abstraction_accessible owner marker u nrec :
  abstract_nested_constructor Σ owner marker u nrec parameters Ξ source output ->
  forall Γ Γ' Δ σ T, Ξ=Γ' ,,, Δ ->
  wf_local (Σ.1,universes) Γ ->
- subslet (Σ.1,universes) Γ σ (subst_instance v Γ') -> typing Σ Ξ source T ->
- Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| (subst_instance v output))).
+ subslet (Σ.1,universes) Γ σ Γ'@[v] -> Σ ⨾ Ξ ⊢ source : T ->
+ Acc(nested_abstraction_descent declarations)(trans(subst σ #|Δ| output@[v])).
 Proof.
  fix reflect 5. intros parameters Ξ source output abstraction Γ Γ' Δ σ T context_eq local valid typed.
  destruct abstraction as [parameters Ξ t absent
@@ -243,7 +259,7 @@ Theorem nested_declared_instantiated_source_accessible name c md body cd marker 
  (declared:declared_constructor Σ (mkInd name 0,c) md body cd)
  (consistent:consistent_instance_ext Σ md.(ind_universes) u)
  (local:wf_local Σ Γ)
- (parameters_typed:subslet Σ Γ (List.rev actual) (subst_instance u (smash_context [] md.(ind_params))))
+ (parameters_typed:subslet Σ Γ (List.rev actual) (smash_context [] md.(ind_params))@[u])
  (abstraction:abstract_nested_constructor Σ (mkInd name 0) marker
    (abstract_ind_instance md) nrec
    (firstn nrec (to_extended_list(smash_context [] md.(ind_params))))
@@ -281,10 +297,10 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
  {Σ:global_env_ext}(wfΣ:wf Σ).
 Lemma nested_typed_inductive_parameters Γ ind u args T md body
  (declared:declared_inductive Σ ind md body)
- (typed:typing Σ Γ (tInd ind u args) T) :
+ (typed:Σ ⨾ Γ ⊢ tInd ind u args : T) :
  consistent_instance_ext Σ md.(ind_universes) u *
  subslet Σ Γ (List.rev(firstn md.(ind_npars) args))
-   (subst_instance u (smash_context [] md.(ind_params))).
+   (smash_context [] md.(ind_params))@[u].
 Proof.
  depind typed; try solve[first[eapply IHtyped|eapply IHtyped1|eapply IHtyped2|eapply IHtyped3]; try reflexivity; eassumption].
  - assert(same:mdecl=md /\ idecl=body).
@@ -320,7 +336,7 @@ Context {cf:checker_flags} {gc:GuardChecker}{pc:PositivityCriterion}{pst:Positiv
 
 Theorem nested_typed_opening_field_accessible name c md body cd marker nrec Γ u args T abstracted
  (declared:declared_constructor Σ (mkInd name 0,c) md body cd)
- (typed:typing Σ Γ (tInd (mkInd name 0) u args) T)
+ (typed:Σ ⨾ Γ ⊢ tInd (mkInd name 0) u args : T)
  (abstraction:abstract_nested_constructor Σ (mkInd name 0) marker
    (abstract_ind_instance md) nrec
    (firstn nrec (to_extended_list(smash_context [] md.(ind_params))))
@@ -347,14 +363,23 @@ End TypedOpening.
     hereditary source accessibility. This establishes the invariant at one
     opening, not a well-founded order on repeated openings. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICSubslet PCUICSubstitution PCUICWeakeningTyp PCUICUnivSubstitutionTyp PCUICGlobalEnv PCUICSigmaCalculus PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICUnivSubstitutionConv PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNestedPositivityAbstraction PCUICNestedPositivityNormalization PCUICNestedPositivitySpec TemplateNestedPositivityReflection TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNestedPositivitySyntax.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICLiftSubst PCUICInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_restore_marker_fresh_instance_erasure marker owner parameters u actual t
@@ -419,9 +444,9 @@ Let wfΣ : wf Σ := wf_ext_wk_wf _ source_wf.
 Let neutral_heads : DeclarativeNeutralInjectivity Σ := comparison_neutral_injectivity source_comparison.
 Lemma nested_restoration_instantiated_typing Γ parameters actual t T
  (local:wf_local target Γ)
- (valid:subslet target Γ(List.rev actual)(subst_instance instance parameters))
- (typed:typing Σ parameters t T):
- typing target Γ(nested_constructor_instance instance actual t)(nested_constructor_instance instance actual T).
+ (valid:subslet target Γ(List.rev actual) parameters@[instance])
+ (typed:Σ ⨾ parameters ⊢ t : T):
+ target ⨾ Γ ⊢ nested_constructor_instance instance actual t : nested_constructor_instance instance actual T.
 Proof.
  pose proof(typing_subst_instance (wfΣ:=source_wf)consistent typed)as instantiated.
  pose proof(weaken_ctx (Σ:=target)(wfΣ:=wfΣ)Γ local instantiated)as weakened.
@@ -432,13 +457,13 @@ Theorem nested_opening_restored_representative_from_typing entries owner marker 
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (count:#|actual|=context_assumptions parameters)
  (marker_free:All(no_ind_occ marker.(inductive_mind))actual)
- (restored:typing Σ(smash_context [] parameters)
-   (nested_restore_marker marker owner(firstn nrec(to_extended_list(smash_context [] parameters)))output)T)
+ (restored:Σ ⨾ smash_context [] parameters ⊢
+   nested_restore_marker marker owner(firstn nrec(to_extended_list(smash_context [] parameters)))output : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] parameters))):
- ∑ representative,typing target Γ representative (nested_constructor_instance instance restored_actual T) *
+    (smash_context [] parameters)@[instance]):
+ ∑ representative,(target ⨾ Γ ⊢ representative : nested_constructor_instance instance restored_actual T) *
  lift_erasure(nested_restore_markers entries
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))
   representative.
@@ -466,12 +491,12 @@ Theorem nested_opening_restored_representative_at entries owner marker owner_ins
     (smash_context [] parameters)source output)
  (param_instance:nested_parameter_instance (Σ:=Σ) owner owner_instance(smash_context [] parameters)
     (firstn nrec(to_extended_list(smash_context [] parameters))))
- (typed:typing Σ(smash_context [] parameters)source T)
+ (typed:Σ ⨾ smash_context [] parameters ⊢ source : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] parameters))):
- ∑ representative,typing target Γ representative (nested_constructor_instance instance restored_actual T) *
+    (smash_context [] parameters)@[instance]):
+ ∑ representative,(target ⨾ Γ ⊢ representative : nested_constructor_instance instance restored_actual T) *
  lift_erasure(nested_restore_markers entries
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))
   representative.
@@ -487,12 +512,12 @@ Theorem nested_typed_opening_restored_representative_at entries owner marker own
  (abstraction:typed_abstract_nested_constructor Σ owner marker owner_instance nrec
     (firstn nrec(to_extended_list(smash_context [] parameters)))
     (smash_context [] parameters)source output)
- (typed:typing Σ(smash_context [] parameters)source T)
+ (typed:Σ ⨾ smash_context [] parameters ⊢ source : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] parameters))):
- ∑ representative,typing target Γ representative (nested_constructor_instance instance restored_actual T) *
+    (smash_context [] parameters)@[instance]):
+ ∑ representative,(target ⨾ Γ ⊢ representative : nested_constructor_instance instance restored_actual T) *
  lift_erasure(nested_restore_markers entries
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))
   representative.
@@ -510,12 +535,12 @@ Theorem nested_opening_restored_representative entries owner marker owner_instan
     (smash_context [] parameters)source output)
  (param_instance:nested_parameter_instance (Σ:=Σ) owner owner_instance(smash_context [] parameters)
     (firstn nrec(to_extended_list(smash_context [] parameters))))
- (typed:typing Σ(smash_context [] parameters)source T)
+ (typed:Σ ⨾ smash_context [] parameters ⊢ source : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] parameters))):
- ∑ representative U,typing target Γ representative U *
+    (smash_context [] parameters)@[instance]):
+ ∑ representative U,(target ⨾ Γ ⊢ representative : U) *
  lift_erasure(nested_restore_markers entries
    (nested_restore_marker marker owner(firstn nrec actual)(nested_constructor_instance instance actual output)))
   representative.
@@ -527,11 +552,11 @@ Qed.
 Lemma nested_open_restoration_instantiated_typing md nrec Γ actual t T
  (bounded:nrec<=md.(ind_npars))(npars:md.(ind_npars)=context_assumptions md.(ind_params))
  (local:wf_local target Γ)
- (valid:subslet target Γ(List.rev actual)(subst_instance instance(smash_context [] md.(ind_params))))
- (typed:typing Σ(smash_context [] md.(ind_params))t T):
- typing target(Γ,,,nested_open_context instance md nrec actual)
-   (nested_constructor_instance instance(nested_open_arguments md nrec actual)t)
-   (nested_constructor_instance instance(nested_open_arguments md nrec actual)T).
+ (valid:subslet target Γ(List.rev actual) (smash_context [] md.(ind_params))@[instance])
+ (typed:Σ ⨾ smash_context [] md.(ind_params) ⊢ t : T):
+ target ⨾ Γ,,,nested_open_context instance md nrec actual ⊢
+   nested_constructor_instance instance(nested_open_arguments md nrec actual)t :
+   nested_constructor_instance instance(nested_open_arguments md nrec actual)T.
 Proof.
  set(P:=subst_instance instance(smash_context [] md.(ind_params))) in valid.
  set(k:=md.(ind_npars)-nrec).
@@ -568,13 +593,13 @@ Theorem nested_typed_open_restored_representative_at entries owner marker owner_
  (abstraction:typed_abstract_nested_constructor Σ owner marker owner_instance nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))source output)
- (typed:typing Σ(smash_context [] md.(ind_params))source T)
+ (typed:Σ ⨾ smash_context [] md.(ind_params) ⊢ source : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] md.(ind_params)))):
- ∑ representative,typing target(Γ,,,nested_open_context instance md nrec restored_actual)representative
-   (nested_constructor_instance instance(nested_open_arguments md nrec restored_actual)T) *
+    (smash_context [] md.(ind_params))@[instance]):
+ ∑ representative,(target ⨾ Γ,,,nested_open_context instance md nrec restored_actual ⊢ representative :
+   nested_constructor_instance instance(nested_open_arguments md nrec restored_actual)T) *
  lift_erasure(nested_restore_markers(nested_lift_entries(md.(ind_npars)-nrec)entries)
    (nested_restore_marker marker owner(firstn nrec(nested_open_arguments md nrec actual))
      (nested_constructor_instance instance(nested_open_arguments md nrec actual)output)))
@@ -616,11 +641,11 @@ Theorem nested_opening_symbolic_source_accessible entries owner marker owner_ins
     (smash_context [] parameters)source output)
  (param_instance:nested_parameter_instance (Σ:=Σ) owner owner_instance(smash_context [] parameters)
     (firstn nrec(to_extended_list(smash_context [] parameters))))
- (typed:typing Σ(smash_context [] parameters)source T)
+ (typed:Σ ⨾ smash_context [] parameters ⊢ source : T)
  (same_actual:All2 lift_erasure(map(nested_restore_markers entries)actual)restored_actual)
  (local:wf_local target Γ)
  (valid:subslet target Γ(List.rev restored_actual)
-    (subst_instance instance(smash_context [] parameters))):
+    (smash_context [] parameters)@[instance]):
  Acc(nested_source_descent target)(Γ,nested_constructor_instance instance actual output).
 Proof.
  destruct(nested_opening_restored_representative entries owner marker owner_instance nrec parameters Γ actual restored_actual
@@ -654,12 +679,12 @@ Theorem nested_declared_opening_sorted entries name c md body cd marker nrec Γ 
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:abstract_nested_constructor Σ(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output):
- ∥∑ field s,typing Σ Γ field (tSort s) *
+ ∥∑ field s,(Σ ⨾ Γ ⊢ field : tSort s) *
   lift_erasure(nested_restore_markers entries
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(firstn md.(ind_npars)args))
       (nested_constructor_instance u(firstn md.(ind_npars)args)output)))field∥.
@@ -710,12 +735,12 @@ Theorem nested_declared_typed_opening_sorted entries name c md body cd marker nr
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:typed_abstract_nested_constructor (Σ.1,md.(ind_universes))(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output):
- ∥∑ field s,typing Σ Γ field (tSort s) *
+ ∥∑ field s,(Σ ⨾ Γ ⊢ field : tSort s) *
   lift_erasure(nested_restore_markers entries
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(firstn md.(ind_npars)args))
       (nested_constructor_instance u(firstn md.(ind_npars)args)output)))field∥.
@@ -754,12 +779,12 @@ Theorem nested_declared_opening_represented entries name c md body cd marker nre
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:abstract_nested_constructor Σ(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output):
- ∥∑ field U,typing Σ Γ field U *
+ ∥∑ field U,(Σ ⨾ Γ ⊢ field : U) *
   lift_erasure(nested_restore_markers entries
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(firstn md.(ind_npars)args))
       (nested_constructor_instance u(firstn md.(ind_npars)args)output)))field∥.
@@ -774,7 +799,7 @@ Theorem nested_declared_opening_type_accessible entries name c md body cd marker
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:abstract_nested_constructor Σ(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
@@ -799,7 +824,7 @@ Theorem nested_declared_typed_opening_type_accessible entries name c md body cd 
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:typed_abstract_nested_constructor (Σ.1,md.(ind_universes))(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
@@ -827,12 +852,12 @@ Theorem nested_declared_typed_open_sorted entries name c md body cd marker nrec 
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (bounded:nrec<=md.(ind_npars))(npars:md.(ind_npars)=context_assumptions md.(ind_params))
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:typed_abstract_nested_constructor (Σ.1,md.(ind_universes))(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output):
- ∥∑ Δ field s,(#|Δ|=md.(ind_npars)-nrec) * (typing Σ(Γ,,,Δ)field (tSort s) *
+ ∥∑ Δ field s,(#|Δ|=md.(ind_npars)-nrec) * ((Σ ⨾ Γ,,,Δ ⊢ field : tSort s) *
   lift_erasure(nested_restore_markers(nested_lift_entries(md.(ind_npars)-nrec)entries)
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(nested_open_arguments md nrec args))
       (nested_constructor_instance u(nested_open_arguments md nrec args)output)))field)∥.
@@ -873,7 +898,7 @@ Theorem nested_declared_typed_open_type_accessible entries name c md body cd mar
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (bounded:nrec<=md.(ind_npars))(npars:md.(ind_npars)=context_assumptions md.(ind_params))
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:typed_abstract_nested_constructor (Σ.1,md.(ind_universes))(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
@@ -900,12 +925,12 @@ Theorem nested_declared_opening_restoration entries name c md body cd marker nre
  (fresh:lookup_env Σ marker.(inductive_mind)=None)
  (marker_free:All(no_ind_occ marker.(inductive_mind))args)
  (declared:declared_constructor Σ(mkInd name 0,c)md body cd)
- (typed:typing Σ Γ representative T)
+ (typed:Σ ⨾ Γ ⊢ representative : T)
  (represents:lift_erasure(nested_restore_markers entries(tInd(mkInd name 0)u args))representative)
  (abstraction:abstract_nested_constructor Σ(mkInd name 0)marker(abstract_ind_instance md)nrec
     (firstn nrec(to_extended_list(smash_context [] md.(ind_params))))
     (smash_context [] md.(ind_params))(nested_constructor_source name md body cd)output):
- (∥∑ field U,typing Σ Γ field U *
+ (∥∑ field U,(Σ ⨾ Γ ⊢ field : U) *
   lift_erasure(nested_restore_markers entries
     (nested_restore_marker marker(mkInd name 0)(firstn nrec(firstn md.(ind_npars)args))
       (nested_constructor_instance u(firstn md.(ind_npars)args)output)))field∥) /\
@@ -930,6 +955,7 @@ End DeclaredOpeningResult.
 (** * TemplateNestedPositivityRepresentativeInvariant *)
 
 Import PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** A typed computational representative is preserved along annotated source
     descent and declared container openings. Context depth is preserved, while
     the restoration stack adjusts under binders and extends at openings.
@@ -938,11 +964,17 @@ Import PCUICNormalComparisonInduction.
     mode. This does not make the opening relation well founded, or assert that
     arbitrary raw syntax has the required annotated opening witnesses. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNestedPositivityNormalization TemplateNestedPositivityReflection TemplateDirectInductiveCorrectness PCUICNestedPositivitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Relations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Invariant.
@@ -950,7 +982,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Definition nested_represented_source (state:context * term):Prop :=
  ∥∑ entries Γ representative T,
  All(fun entry=>lookup_env Σ entry.(restoration_marker_head).(inductive_mind)=None)entries *
- (typing Σ Γ representative T *
+ ((Σ ⨾ Γ ⊢ representative : T) *
   (lift_erasure(nested_restore_markers entries(snd state))representative *
    (#|Γ|=#|fst state|)))∥.
 
@@ -971,7 +1003,7 @@ Inductive nested_representative_transition : (context * term)->(context * term)-
    (Γ,nested_constructor_instance u(firstn md.(ind_npars)args)output)
    (Γ,tInd(mkInd name 0)u args).
 
-Lemma nested_typed_source_represented Γ source T (typed:typing Σ Γ source T):
+Lemma nested_typed_source_represented Γ source T (typed:Σ ⨾ Γ ⊢ source : T):
  nested_represented_source(Γ,source).
 Proof.
  apply sq. exists [],Γ,source,T. split;[constructor|]. split;[exact typed|split;[apply lift_erasure_refl|reflexivity]].
@@ -1053,15 +1085,25 @@ End Invariant.
     suffices. Computational representatives may be typed in a checked
     extension of the completed prefix used by raw declaration lookup. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivitySpec PCUICNestedPositivityNormalization.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Wellfounded.Inclusion.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Relation_Operators Operators_Properties.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_inspection_depth q : nat :=
@@ -1190,7 +1232,7 @@ Theorem nested_sorted_computation_accessible
  (neutral_heads:PCUICNormalInjectivity.DeclarativeNeutralInjectivity Σ)
  (normalization:TypingCertificates.DeepNormalizationIn Σ)
  (comparison:PCUICNormalComparisonInduction.DeclarativeComparisonInjectivity Σ) Γ source s
- (typed:typing Σ Γ source(tSort s)):
+ (typed:Σ ⨾ Γ ⊢ source : tSort s):
  forall q,#|Γ|=nested_inspection_depth q -> trans source=nested_inspection_term q ->
  nested_head_saturated signature source -> forall kn,Acc(nested_computation_descent declarations kn)q.
 Proof.
@@ -1202,19 +1244,28 @@ End Reflection.
 (** * TemplateNestedPositivityRepresentedComputation *)
 
 Import PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Raw non-opening calls preserve the represented-source invariant and terminate
     locally. The representative may be typed in a checked extension (including
     staged arities), while raw lookup and saturation use the completed prefix.
     This bridge consumes exact source erasure and saturation; it neither assumes
     typing of symbolic outputs nor proves repeated container opening finite. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Relations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_represented_request {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}
@@ -1255,7 +1306,7 @@ Qed.
 (** Sorted sources need only the type-inspection relation, so their local
     computation terminates under the existing contract in SProp mode too. *)
 Theorem nested_typed_sorted_request_accessible Γ source s q kn
- (typed:typing full Γ source(tSort s))
+ (typed:full ⨾ Γ ⊢ source : tSort s)
  (depth:#|Γ|=nested_inspection_depth q)
  (erased:trans source=nested_inspection_term q)
  (saturated:nested_head_saturated signature source):
@@ -1293,7 +1344,7 @@ Proof.
  eapply nested_represented_source_path;eassumption.
 Qed.
 Lemma nested_typed_request_represented Γ source T q
- (typed:typing full Γ source T)
+ (typed:full ⨾ Γ ⊢ source : T)
  (depth:#|Γ|=nested_inspection_depth q)
  (erased:trans source=nested_inspection_term q)
  (saturated:nested_head_saturated signature source):nested_represented_request full signature q.
@@ -1306,6 +1357,7 @@ End Representation.
 (** * TemplateNestedPositivityRepresentedInspection *)
 
 Import PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Every raw inspection edge preserves a typed computational representative in
     staged arities and a symbolic head signature over the completed prefix.
     Openings recover original declared sources and extend the signature with
@@ -1314,12 +1366,19 @@ Import PCUICNormalComparisonInduction.
     equivalent to opening-frontier accessibility; no decreasing opening measure
     or universal termination theorem is asserted here. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivityTransport PCUICNestedPositivitySpec PCUICNestedPositivityNormalization TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Relations Operators_Properties.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 (** Surface lifts are peeled by computational calls, so a represented source
@@ -1393,7 +1452,7 @@ Qed.
 Theorem nested_typed_constructor_inspection_local Γ source T q ind
  (fresh:lookup_env Σ kn=None)
  (shape:nested_constructor_telescope ind source)
- (typed:typing(arities_env Σ kn md)Γ source T)
+ (typed:arities_env Σ kn md ⨾ Γ ⊢ source : T)
  (depth:#|Γ|=nested_inspection_depth q)(erased:trans source=nested_inspection_term q):
  Acc(nested_computation_descent declarations kn)q.
 Proof.
@@ -1419,7 +1478,7 @@ Proof.
 Qed.
 Lemma nested_typed_initial_inspection Γ source T q
  (fresh:lookup_env Σ kn=None)(heads:nested_inspection_heads q=[])
- (typed:typing(arities_env Σ kn md)Γ source T)
+ (typed:arities_env Σ kn md ⨾ Γ ⊢ source : T)
  (depth:#|Γ|=nested_inspection_depth q)(erased:trans source=nested_inspection_term q):
  nested_represented_inspection Σ kn md q.
 Proof.
@@ -1439,22 +1498,39 @@ End Staged.
     bound ([nested_opening_frontier_wf]), constructs the termination certificate and exhaustive
     block domain for every checked block. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAstUtils PCUICClosed PCUICCaseInstantiation PCUICPositivityReduction PCUICGlobalEnv PCUICNestedPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateNestedPositivitySoundness TemplateNestedPositivityChecker TemplateConversionSimulations TemplateNestedPositivityReflection PCUICNestedPositivitySpec PCUICNestedPositivityTransport PCUICNestedPositivityAbstraction TemplateDirectConstructorCheck TemplateConstructorReadback PartialFixpoint PCUICNestedPositivityNormalization TemplateDirectPositivity TemplateNestedPositivityCompleteness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import DepElim.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateBlockReadback TemplateIndCheck TemplateNestedPositivityChecker TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Program.Equality.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Definition nested_constructor_request kn(rawmd:Ast.Env.mutual_inductive_body)i(raw:Ast.Env.constructor_body):=
@@ -1464,18 +1540,29 @@ Definition nested_constructor_request kn(rawmd:Ast.Env.mutual_inductive_body)i(r
 (** * TemplateNestedPositivityTypedHelpersTotal *)
 
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Totality of typed preferred abstraction and exhaustive candidate generation
     on typed original sources. SProp leaves do not traverse proof bodies. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICAnnotatedSpine PCUICTelescopeWf.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateNestedPositivityTypedChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivityNormalization PCUICNestedPositivityAbstraction PCUICNestedPositivitySpec TemplateDirectInductiveCorrectness TemplateDirectPositivity TemplateConversion TemplateConversionFoundations TemplateConversionSimulations TemplateConversionEnvironmentModel TemplateConversionTwoContexts TemplateDirectConversionModel PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionSimulation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Inductive nested_typed_call_descent declarations:
@@ -1484,12 +1571,12 @@ Inductive nested_typed_call_descent declarations:
  nested_typed_call_descent declarations(Γ,(ps,A))(Γ,(ps,Ast.tProd na A B))
 | ntcd_product_body Γ ps na A B:
  nested_typed_call_descent declarations
- (TemplateBasicAst.mkdecl na None A::Γ,(map(Ast.lift 1 0)ps,B))(Γ,(ps,Ast.tProd na A B))
+ (TemplateBasicAst.mkdecl na None A::Γ,(map(TemplateSyntaxSharing.shared_lift 1 0)ps,B))(Γ,(ps,Ast.tProd na A B))
 | ntcd_lambda_domain Γ ps na A B:
  nested_typed_call_descent declarations(Γ,(ps,A))(Γ,(ps,Ast.tLambda na A B))
 | ntcd_lambda_body Γ ps na A B:
  nested_typed_call_descent declarations
- (TemplateBasicAst.mkdecl na None A::Γ,(map(Ast.lift 1 0)ps,B))(Γ,(ps,Ast.tLambda na A B))
+ (TemplateBasicAst.mkdecl na None A::Γ,(map(TemplateSyntaxSharing.shared_lift 1 0)ps,B))(Γ,(ps,Ast.tLambda na A B))
 | ntcd_argument Γ ps t ind u args a:
  AstUtils.decompose_app t=(Ast.tInd ind u,args)->In a args->
  nested_typed_call_descent declarations(Γ,(ps,a))(Γ,(ps,t))
@@ -1627,11 +1714,11 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
 Let view:=template_completed_environment_view valid declarations translated.
 Let run:=@nested_backend_reader declarations(template_universes Σ) (template_completed_backend declarations (template_universes Σ)).
 Lemma nested_typed_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->
- match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,Σ ⨾ Γ ⊢ source : T->nested_typed_nonproof Σ Γ source->
+ match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
-   (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
+   ((Σ ⨾ Δ ⊢ child : U)*(All(fun p=>∑ V,Σ ⨾ Δ ⊢ p : V)formals*
      ((forall owner u,PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
@@ -1693,7 +1780,7 @@ Proof.
    apply sq. exists Γ,child,U,ps. split;[exact edge|]. split;[exact typed_child|].
    split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased_child.
 Qed.
-Lemma nested_core_typed Γ t T (typed:typing Σ Γ t T) : ∑ U,typing Σ Γ (source_surface_core t) U.
+Lemma nested_core_typed Γ t T (typed:Σ ⨾ Γ ⊢ t : T) : ∑ U,Σ ⨾ Γ ⊢ source_surface_core t : U.
 Proof.
  revert T typed. induction t; intros T typed; try (exists T; exact typed); cbn [source_surface_core].
  - match goal with IH : forall T, typing _ _ ?a T -> _ |- ∑ U, typing _ _ (source_surface_core ?a) U =>
@@ -1701,13 +1788,13 @@ Proof.
  - match goal with IH : forall T, typing _ _ ?a T -> _ |- ∑ U, typing _ _ (source_surface_core ?a) U =>
      exact (IH _ (nested_typed_upA_body typed)) end.
 Qed.
-Lemma nested_type_nonproof Γ A s (typed:typing Σ Γ A (tSort s)) : nested_typed_nonproof Σ Γ A.
+Lemma nested_type_nonproof Γ A s (typed:Σ ⨾ Γ ⊢ A : tSort s) : nested_typed_nonproof Σ Γ A.
 Proof.
  exists (tSort s),(Sort.super s). split;[split;[exact typed|]|].
  - exact(type_Sort Σ Γ s (typing_wf_local typed) (PCUICWfUniverses.typing_wf_sort valid typed)).
  - destruct s; cbn; discriminate.
 Qed.
-Lemma nested_typed_core_descent Γ t : forall T (typed:typing Σ Γ t T) (nonproof:nested_typed_nonproof Σ Γ t) child,
+Lemma nested_typed_core_descent Γ t : forall T (typed:Σ ⨾ Γ ⊢ t : T) (nonproof:nested_typed_nonproof Σ Γ t) child,
  Relation_Operators.clos_trans _ (nested_typed_source_descent Σ) child (Γ,source_surface_core t) ->
  Relation_Operators.clos_trans _ (nested_typed_source_descent Σ) child (Γ,t).
 Proof.
@@ -1724,10 +1811,10 @@ Proof.
    + apply Relation_Operators.t_step. split;[apply nsd_upA|exact(sq nonproof)].
 Qed.
 Lemma nested_typed_call_reflect q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,Σ ⨾ Γ ⊢ source : T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
-   (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
+   ((Σ ⨾ Δ ⊢ child : U)*(All(fun p=>∑ V,Σ ⨾ Δ ⊢ p : V)formals*
      ((forall owner u,PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
@@ -1747,7 +1834,7 @@ Let preferred:=nested_typed_abstraction_body declarations run owner marker u nre
 Let candidates:=nested_typed_candidate_body declarations run owner marker u nrec.
 Theorem nested_typed_helpers_accessible Γ t
  (accessible:Acc(nested_typed_source_descent Σ)(Γ,t)):
- forall T ps,typing Σ Γ t T->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall T ps,Σ ⨾ Γ ⊢ t : T->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps->
  (exists result,graph preferred(trans_local Γ,(map trans ps,trans t))result)/\
  (exists results,graph candidates(trans_local Γ,(map trans ps,trans t))results).
@@ -1805,8 +1892,8 @@ Proof.
      eapply orec_returns_bind;[apply nested_candidate_lift_returns;exact classified|].
      eapply orec_returns_bind;[exact executed|constructor].
 Qed.
-Theorem nested_typed_helpers_total Γ t T ps(typed:typing Σ Γ t T)
- (parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
+Theorem nested_typed_helpers_total Γ t T ps(typed:Σ ⨾ Γ ⊢ t : T)
+ (parameters:All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps)
  (instance:PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
  (exists result,nested_typed_abstraction declarations run owner marker u nrec
     (trans_local Γ)(map trans ps)(trans t) ↦ result)/\
@@ -1828,7 +1915,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  {declarations:Ast.Env.global_declarations}
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem nested_kernel_helpers_total owner marker u nrec Γ t T ps
- (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
+ (typed:Σ ⨾ Γ ⊢ t : T)(parameters:All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps)
  (instance:PCUICNestedPositivityAbstraction.nested_parameter_instance (Σ:=Σ) owner u Γ ps):
  (exists result,nested_typed_abstraction declarations
    (nested_completed_reader declarations(template_universes Σ))owner marker u nrec
@@ -1886,10 +1973,15 @@ Set Default Goal Selector "1".
     helper termination is discharged separately; accessibility of these
     inspection edges is the remaining recursive premise. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes config.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateIndCheck TemplateConversion TemplateDirectPositivity TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityTypedChecker PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Inductive nested_typed_inspection_descent declarations constraints kn :
  nested_template_request -> nested_template_request -> Prop :=
@@ -1900,7 +1992,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
    (nt_argument heads bound rec depth (Ast.tProd na A B))
 | ntid_argument_let heads bound rec depth na b A B :
  nested_template_absent kn depth (Ast.tLetIn na b A B)=false ->
- nested_typed_inspection_descent declarations constraints kn (nt_argument heads bound rec depth (Ast.subst0 [b] B))
+ nested_typed_inspection_descent declarations constraints kn (nt_argument heads bound rec depth (TemplateSyntaxSharing.shared_subst0 [b] B))
    (nt_argument heads bound rec depth (Ast.tLetIn na b A B))
 | ntid_argument_reduction heads bound rec depth t next :
  nested_inspection_reduct declarations kn heads t=Some next ->
@@ -1914,7 +2006,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
    (nt_constructor heads bound rec depth head u reduce (Ast.tProd na A B))
 | ntid_constructor_let heads bound rec depth head u reduce na b A B :
  nested_typed_inspection_descent declarations constraints kn
-   (nt_constructor heads bound rec depth head u reduce (Ast.subst0 [b] B))
+   (nt_constructor heads bound rec depth head u reduce (TemplateSyntaxSharing.shared_subst0 [b] B))
    (nt_constructor heads bound rec depth head u reduce (Ast.tLetIn na b A B))
 | ntid_constructor_reduction heads bound rec depth head u t next :
  nested_inspection_reduct declarations kn heads t=Some next ->
@@ -1938,7 +2030,7 @@ Inductive nested_typed_inspection_descent declarations constraints kn :
    (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args))
      (nested_template_open_flags declarations u md nrec (firstn md.(Ast.Env.ind_npars) args) (rec))
      (md.(Ast.Env.ind_npars) - nrec + depth) (mkInd marker 0) u true
-     (Ast.subst0 (List.rev(nested_template_open_arguments md nrec (firstn md.(Ast.Env.ind_npars) args))) (subst_instance u abstracted)))
+     (TemplateSyntaxSharing.shared_subst0 (List.rev(nested_template_open_arguments md nrec (firstn md.(Ast.Env.ind_npars) args))) (subst_instance u abstracted)))
    (nt_argument heads bound rec depth t).
 
 Definition nested_typed_sources_ready declarations constraints kn : Type :=
@@ -1994,7 +2086,7 @@ Lemma nested_typed_constructors_total heads bound rec depth ind marker u md nrec
    nested_typed_constructor_abstraction declarations constraints ind marker md nrec source abstracted ->
    exists accepted,graph worker(nt_constructor((marker,u)::heads) bound
      (nested_template_open_flags declarations u md nrec actual rec) (md.(Ast.Env.ind_npars) - nrec + depth) marker u true
-     (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual))(subst_instance u abstracted)))accepted) :
+     (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual)) abstracted@[u]))accepted) :
  exists accepted,orec_returns worker
    (nested_exhaustive_constructors_with declarations search heads bound rec depth ind marker u md nrec actual sources)accepted.
 Proof.
@@ -2169,19 +2261,29 @@ End Total.
 (** * TemplateNestedPositivityTypedDeclaredTotal *)
 
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Both abstraction helpers terminate on original declared constructor fields,
     including every prefix tried by the exhaustive checker. The only remaining
     recursive obligation of a field search is inspection of its instantiated
     candidates; this module does not assume those inspections terminate. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityTypedChecker PartialFixpoint TemplateNestedPositivityReflection PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionTwoContexts TemplateConversion TemplateDirectInductiveCorrectness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Declared.
@@ -2193,8 +2295,8 @@ Lemma nested_original_typed_helpers_total name md body cd raw marker nrec T
  (block:trans_minductive_body name md=Some raw)
  (count:context_assumptions md.(ind_params)=md.(ind_npars))
  {ind other}(declared:declared_inductive Σ.1 ind md other)(named:ind.(inductive_mind)=name)
- (typed:typing (Σ.1,md.(ind_universes))(smash_context [] md.(ind_params))
-   (nested_constructor_source name md body cd)T):
+ (typed:(Σ.1,md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢
+   nested_constructor_source name md body cd : T):
  let run:=nested_typed_container_reader declarations(nested_positivity_environment_of Σ.1)raw in
  let Γ:=nested_typed_parameter_context raw.(Ast.Env.ind_params)in
  let ps:=firstn nrec(map Ast.tRel(List.rev(seq 0 raw.(Ast.Env.ind_npars))))in
@@ -2287,12 +2389,19 @@ End Declared.
     frontier is the boundary bound carried by each request: the checker opens
     a container only below the bound of the enclosing opening. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateNestedPositivitySoundness TemplateNestedPositivityChecker PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateIndCheck TemplateDirectPositivity TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityTypedChecker PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Program.Equality Relations Operators_Properties Wellfounded.Inclusion Wellfounded.Inverse_Image Wellfounded.Transitive_Closure.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -2444,18 +2553,28 @@ Qed.
 (** * TemplateNestedPositivityTypedRepresentedInspection *)
 
 Import PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityTypedChecker.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Local normalization and representation for production typed openings.
     Original sources retain their comparison evidence through environment
     extension. Repeated-opening accessibility remains a separate hypothesis. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification PCUICWeakeningEnv PCUICWeakeningEnvTyp PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivityChecker TemplateDirectPositivity TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivityTransport PCUICNestedPositivitySpec PCUICNestedPositivityNormalization TemplateDirectInductiveCorrectness PCUICNestedPositivityAbstraction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Relations Operators_Properties Wellfounded.Inclusion.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_typed_computation_old declarations constraints kn child parent:
@@ -2545,11 +2664,11 @@ Theorem nested_represented_typed_opening_transition_normal signature heads bound
  nested_represented_request full signature'
   (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) (nested_template_open_flags declarations u rawmd nrec (firstn rawmd.(Ast.Env.ind_npars) args) (rec))
     (rawmd.(Ast.Env.ind_npars)-nrec+depth)(mkInd marker 0)u true
-    (Ast.subst0(List.rev(nested_template_open_arguments rawmd nrec(firstn rawmd.(Ast.Env.ind_npars)args)))(subst_instance u output)))∥ /\
+    (Ast.subst0(List.rev(nested_template_open_arguments rawmd nrec(firstn rawmd.(Ast.Env.ind_npars)args))) output@[u]))∥ /\
  Acc(nested_typed_computation_descent declarations(nested_positivity_environment_of Σ.1)kn)
   (nt_constructor ((mkInd marker 0,u)::heads) (Some (nested_boundary declarations ind u args)) (nested_template_open_flags declarations u rawmd nrec (firstn rawmd.(Ast.Env.ind_npars) args) (rec))
     (rawmd.(Ast.Env.ind_npars)-nrec+depth)(mkInd marker 0)u true
-    (Ast.subst0(List.rev(nested_template_open_arguments rawmd nrec(firstn rawmd.(Ast.Env.ind_npars)args)))(subst_instance u output))).
+    (Ast.subst0(List.rev(nested_template_open_arguments rawmd nrec(firstn rawmd.(Ast.Env.ind_npars)args))) output@[u])).
 Proof.
  destruct represented as[[Γ[t[depth_eq[erased[saturated represented]]]]]].
  cbn[nested_inspection_term] in erased. cbn[nested_inspection_depth] in depth_eq.
@@ -2737,7 +2856,7 @@ Qed.
 Theorem nested_typed_constructor_inspection_local_production Γ source T q ind
  (fresh:lookup_env Σ kn=None)
  (shape:nested_constructor_telescope ind source)
- (typed:typing(arities_env Σ kn md)Γ source T)
+ (typed:arities_env Σ kn md ⨾ Γ ⊢ source : T)
  (depth:#|Γ|=nested_inspection_depth q)(erased:trans source=nested_inspection_term q):
  Acc(nested_typed_computation_descent declarations(nested_positivity_environment_of Σ.1)kn)q.
 Proof.
@@ -2757,20 +2876,33 @@ End Staged.
 
 Set Default Goal Selector "1".
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** Discharge all original helper obligations from existing kernel resources.
     The remaining hypotheses concern only the actual typed inspection graph. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGlobalEnv PCUICClosed PCUICCaseInstantiation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivityChecker TemplateNestedPositivitySoundness TemplateNestedPositivityReflection PCUICNestedPositivitySpec TemplateNestedPositivityTypedChecker TemplateDirectInductiveCorrectness PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Section Sources.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
@@ -2840,27 +2972,45 @@ End Sources.
 (** * TemplateNestedPositivityTypedOpeningCertificate *)
 
 Import PCUICAstUtils PCUICClosed PCUICCaseInstantiation PCUICPositivityReduction PCUICGlobalEnv PCUICNestedPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICNormalCertificate PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateNestedPositivitySoundness TemplateNestedPositivityChecker TemplateConversionSimulations TemplateNestedPositivityReflection PCUICNestedPositivitySpec PCUICNestedPositivityTransport PCUICNestedPositivityAbstraction TemplateDirectConstructorCheck TemplateConstructorReadback PartialFixpoint PCUICNestedPositivityNormalization TemplateDirectPositivity TemplateNestedPositivityCompleteness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import DepElim.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 (** The production block checker terminates. All helper and local-computation
     premises are derived from the existing kernel contract, including for
     SProp; repeated openings are accessible because each opening lowers the
     boundary bound of its request ([nested_typed_opening_frontier_wf]). *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICGuardSpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateNestedPositivitySoundness TemplateNestedPositivityReflection TemplateBlockReadback TemplateIndCheck TemplateNestedPositivityChecker TemplateDirectInductiveCorrectness TemplateNestedPositivityTypedChecker.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Program.Equality.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Certificate.

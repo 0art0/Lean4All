@@ -472,6 +472,8 @@ Inductive eq_term_upto_univ_napp Σ
     cmp_sort s' t' ->
     Σ ⊢ f ==[ 0 ] f' ->
     Σ ⊢ tUpA T s' f ==[ napp ] tUpA T' t' f'
+| eq_Nat ind value : Σ ⊢ tNat ind value ==[ napp ] tNat ind value
+
 where " Σ ⊢ t ==[ napp ] u " := (eq_term_upto_univ_napp Σ _ _  napp t u) : type_scope.
 
 Abbreviation eq_term_upto_univ Σ cmp_universe cmp_sort  := (eq_term_upto_univ_napp Σ cmp_universe cmp_sort  0) (only parsing).

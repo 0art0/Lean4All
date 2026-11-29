@@ -25,7 +25,7 @@ Definition nested_head_count (signature:nested_head_signature) ind constructor n
  match signature ind constructor with Some expected => Nat.eqb nargs expected | None => false end.
 Fixpoint nested_head_saturated (signature:nested_head_signature) (t:term) : bool :=
  match t with
- | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_head_saturated signature A
  | tUpA _ _ f => nested_head_saturated signature f
  | tEvar _ args => forallb (nested_head_saturated signature) args
@@ -48,7 +48,7 @@ Proof.
  repeat progress (f_equal; solve_all).
 Qed.
 Lemma nested_head_saturated_instance signature t u :
- nested_head_saturated signature (subst_instance u t) = nested_head_saturated signature t.
+ nested_head_saturated signature t@[u] = nested_head_saturated signature t.
 Proof.
  induction t using term_forall_list_ind; cbn in *;
  autorewrite with map; try rewrite ?length_map; unfold map_def,map_def_su,test_def in *;
@@ -154,7 +154,7 @@ Proof.
    repeat rewrite context_assumptions_app; repeat rewrite context_assumptions_subst_instance; reflexivity.
 Qed.
 Lemma nested_typed_head_saturated {cf:checker_flags} {gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ:global_env_ext} {Γ t T} :
- wf Σ -> typing Σ Γ t T -> nested_head_saturated (nested_declared_signature Σ.1) t.
+ wf Σ -> Σ ⨾ Γ ⊢ t : T -> nested_head_saturated (nested_declared_signature Σ.1) t.
 Proof.
  intros wfΣ typed. exact (env_prop_typing typing_head_saturation Σ wfΣ Γ t T typed _ (nested_declared_signature_models wfΣ)).
 Qed.
@@ -569,7 +569,7 @@ Lemma nested_constructor_telescope_subst ind t values k :
  nested_constructor_telescope ind t -> nested_constructor_telescope ind (subst values k t).
 Proof. intro shape; induction shape in k |- *; cbn; constructor; auto. Qed.
 Lemma nested_constructor_telescope_instance ind t u :
- nested_constructor_telescope ind t -> nested_constructor_telescope ind (subst_instance u t).
+ nested_constructor_telescope ind t -> nested_constructor_telescope ind t@[u].
 Proof. intro shape; induction shape; cbn; constructor; auto. Qed.
 Lemma nested_constructor_telescope_step Σ Γ ind t result :
  nested_constructor_telescope ind t -> positivity_step Σ Γ t result -> nested_constructor_telescope ind result.
@@ -1320,7 +1320,7 @@ Lemma skeleton_iota ind mdecl cdecl npar (p : predicate term) args br :
   subst (List.rev (List.skipn npar (map annotation_skeleton args))) 0
     (expand_lets
       (subst_context (List.rev (map annotation_skeleton p.(pparams))) 0
-        (skeleton_context (subst_instance p.(puinst) (cstr_branch_context ind mdecl cdecl))))
+        (skeleton_context (cstr_branch_context ind mdecl cdecl)@[p.(puinst)]))
       (annotation_skeleton br.(bbody))).
 Proof.
   unfold positivity_iota_red, pre_case_branch_context_gen, inst_case_context.
@@ -1575,7 +1575,8 @@ Inductive lift_erasure : term -> term -> Type :=
    ([pos_upA_beta], TO_REVIEW note 98) reads the shape only, so the two
    stored arities are related by [arity_shape] (TO_REVIEW note 100). *)
 | le_upA T T' s' t' f f' : arity_shape T T' -> lift_erasure f f' ->
-    lift_erasure (tUpA T s' f) (tUpA T' t' f').
+    lift_erasure (tUpA T s' f) (tUpA T' t' f')
+| le_nat ind value : lift_erasure (tNat ind value) (tNat ind value).
 
 Definition def_erasure_with (R : term -> term -> Type) (d d' : def sort term) :=
   (d.(dname) = d'.(dname)) × (R d.(dtype) d'.(dtype) × (R d.(dbody) d'.(dbody) × (d.(rarg) = d'.(rarg)))).
@@ -1630,6 +1631,7 @@ Hypothesis hprim : forall p p', annotation_skeleton (tPrim p) = annotation_skele
   P (tPrim p) (tPrim p').
 Hypothesis hupA : forall T T' s' t' f f', arity_shape T T' -> lift_erasure f f' -> P f f' ->
   P (tUpA T s' f) (tUpA T' t' f').
+Hypothesis hnat : forall ind value, P (tNat ind value) (tNat ind value).
 
 Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   let fix terms l l' (a : All2 lift_erasure l l') {struct a} : All2 P l l' :=
@@ -1684,6 +1686,7 @@ Fixpoint lift_erasure_rect' t t' (e : lift_erasure t t') {struct e} : P t t' :=
   | le_cofix mfix mfix' idx h => hcofix mfix mfix' idx h (defs _ _ h)
   | le_prim p p' h => hprim p p' h
   | le_upA T T' s' t' f f' hT h => hupA T T' s' t' f f' hT h (lift_erasure_rect' _ _ h)
+  | le_nat ind value => hnat ind value
   end.
 End ErasureInduction.
 
@@ -1771,6 +1774,7 @@ Proof.
     intros d d' d'' [n1 [t1 [b1 r1]]] [n2 [t2 [b2 r2]]]. repeat split; try congruence; eauto.
   - inversion ev; subst. constructor. congruence.
   - inversion ev; subst. apply le_upA; eauto.
+  - exact ev.
 Qed.
 
 Lemma erased_context_length Γ Γ' :
@@ -2686,7 +2690,7 @@ Proof.
 Qed.
 Lemma nested_instance_context_saturated signature u (Γ : context) :
  test_context (nested_head_saturated signature) Γ ->
- test_context (nested_head_saturated signature) (subst_instance u Γ).
+ test_context (nested_head_saturated signature) Γ@[u].
 Proof.
  induction Γ as [|d Γ ih]; intro absent; [reflexivity|].
  change (is_true (test_context (nested_head_saturated signature) Γ@[u] &&
@@ -3129,6 +3133,8 @@ Proof.
    unfold test_def in *; repeat match goal with h : is_true (_ && _) |- _ => apply andb_and in h as [? ?] end;
    cbn; auto.
  - apply le_prim. exact (nested_swap_fresh_skeleton left right (tPrim p) first second).
+ - unfold nested_map_inductive. destruct ind as [mind member]; cbn in *.
+   rewrite nested_swap_name_fresh by assumption. constructor.
 Qed.
 
 
@@ -3377,11 +3383,14 @@ Proof.
     depelim X0. rw (hty H3) (hdef H3) !andb_true_r.
     apply All_forallb. eapply All_impl; [exact hvalue|].
     intros x absent. exact (absent H3).
+  - apply/negP; intro same. apply eqb_eq in same; subst key.
+    match goal with h : fresh_global kn _ |- _ => apply fresh_global_iff_lookup_global_None in h end.
+    unfold lookup_env in *. congruence.
 Qed.
 
 Theorem typing_subject_fresh_absent {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     kn Γ t T (w : wf Σ) (fresh : fresh_global kn Σ.1.(declarations))
-    (typed : typing Σ Γ t T) : no_ind_occ kn t.
+    (typed : Σ ⨾ Γ ⊢ t : T) : no_ind_occ kn t.
 Proof.
   exact (env_prop_typing (typing_fresh_absence kn) Σ w Γ t T typed fresh).
 Qed.
@@ -3405,7 +3414,7 @@ Qed.
 
 Theorem typing_undeclared_inductive_absent {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ : global_env_ext} kn Γ t T (w : wf Σ)
- (missing : lookup_env Σ kn = None) (typed : typing Σ Γ t T) : no_ind_occ kn t.
+ (missing : lookup_env Σ kn = None) (typed : Σ ⨾ Γ ⊢ t : T) : no_ind_occ kn t.
 Proof.
  eapply typing_subject_fresh_absent; [exact w| |exact typed].
  apply fresh_global_iff_lookup_global_None. exact missing.
@@ -3429,8 +3438,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma nested_expand_lets_typed (Δ : context) : forall Γ t T,
- typing Σ (Γ ,,, Δ) t T ->
- typing Σ (Γ ,,, smash_context [] Δ) (expand_lets Δ t) (expand_lets Δ T).
+ Σ ⨾ Γ ,,, Δ ⊢ t : T ->
+ Σ ⨾ Γ ,,, smash_context [] Δ ⊢ expand_lets Δ t : expand_lets Δ T.
 Proof.
  induction Δ using ctx_length_rev_ind; intros Γ0 t T typed.
  - now rw !expand_lets_nil.
@@ -3454,8 +3463,8 @@ Lemma nested_checked_constructor_source_typed kn md body cd sorts
  (declared : declared_minductive Σ kn md)
  (bodies : md.(ind_bodies) <> [])
  (checked : on_constructor (lift_typing typing) Σ kn md 0 body body.(ind_indices) cd sorts) :
- ∑ T, typing Σ (smash_context [] md.(ind_params))
-   (nested_constructor_source kn md body cd) T.
+ ∑ T, Σ ⨾ smash_context [] md.(ind_params) ⊢
+   nested_constructor_source kn md body cd : T.
 Proof.
  destruct (on_ctype checked) as [_ [s [typed _]]].
  pose proof (typing_complete wfΣ declared bodies typed) as completed.
@@ -3472,8 +3481,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 Theorem nested_declared_constructor_source_typed kn md body cd c
  (declared : declared_constructor Σ (mkInd kn 0, c) md body cd) :
- ∑ T, typing (Σ.1, md.(ind_universes)) (smash_context [] md.(ind_params))
-   (nested_constructor_source kn md body cd) T.
+ ∑ T, (Σ.1, md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢
+   nested_constructor_source kn md body cd : T.
 Proof.
  destruct (on_declared_constructor (wfΣ := wfΣ) declared) as [[oni onb] [s [selected checked]]].
  destruct declared as [[mind at_body] at_constructor].
@@ -3484,8 +3493,8 @@ Qed.
 Theorem nested_declared_body_sources_typed kn md body
  (declared : declared_inductive Σ (mkInd kn 0) md body) :
  All (fun cd => ∑ T,
-   typing (Σ.1, md.(ind_universes)) (smash_context [] md.(ind_params))
-     (nested_constructor_source kn md body cd) T) body.(ind_ctors).
+   (Σ.1, md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢
+     nested_constructor_source kn md body cd : T) body.(ind_ctors).
 Proof.
  destruct (on_declared_inductive (wfΣ := wfΣ) declared) as [formed checked].
  destruct declared as [mind at_body].
@@ -3567,11 +3576,11 @@ Section Sorted.
 Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}{wfΣ:wf Σ}.
 Lemma nested_let_cached_body Γ na sd b B t A T:
- typing Σ Γ(tLetIn na sd b B t A)T -> typing Σ(Γ,,vdef na sd b B)t A.
+ Σ ⨾ Γ ⊢ tLetIn na sd b B t A : T -> Σ ⨾ Γ,,vdef na sd b B ⊢ t : A.
 Proof. intro typed. depind typed; eauto. Qed.
 Lemma nested_telescope_sorted_body (Δ:context):forall Γ s B u,
- typing Σ Γ(it_mkProd_or_LetIn Δ s B)(tSort u) ->
- ∑ v,typing Σ(Γ,,,Δ)B(tSort v).
+ Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s B : tSort u ->
+ ∑ v,Σ ⨾ Γ,,,Δ ⊢ B : tSort v.
 Proof.
  induction Δ using ctx_length_rev_ind;intros Γ0 s B u typed.
  - exists u. exact typed.
@@ -3584,7 +3593,7 @@ Qed.
 Lemma nested_checked_constructor_source_sorted kn md body cd sorts
  (declared:declared_minductive Σ kn md)(bodies:md.(ind_bodies)<>[])
  (checked:on_constructor(lift_typing typing)Σ kn md 0 body body.(ind_indices)cd sorts):
- ∑ s,typing Σ(smash_context [] md.(ind_params))(nested_constructor_source kn md body cd)(tSort s).
+ ∑ s,Σ ⨾ smash_context [] md.(ind_params) ⊢ nested_constructor_source kn md body cd : tSort s.
 Proof.
  destruct(on_ctype checked)as[_[s[typed _]]].
  pose proof(typing_complete wfΣ declared bodies typed)as completed.
@@ -3600,8 +3609,8 @@ Theorem nested_declared_constructor_source_sorted
  {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:PositivityStable}{gcc:PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ:global_env_ext}{wfΣ:wf Σ}kn md body cd c
  (declared:declared_constructor Σ(mkInd kn 0,c)md body cd):
- ∑ s,typing(Σ.1,md.(ind_universes))(smash_context [] md.(ind_params))
-   (nested_constructor_source kn md body cd)(tSort s).
+ ∑ s,(Σ.1,md.(ind_universes)) ⨾ smash_context [] md.(ind_params) ⊢
+   nested_constructor_source kn md body cd : tSort s.
 Proof.
  destruct(on_declared_constructor(wfΣ:=wfΣ)declared)as[[oni onb][s[selected checked]]].
  destruct declared as[[mind at_body]at_constructor].

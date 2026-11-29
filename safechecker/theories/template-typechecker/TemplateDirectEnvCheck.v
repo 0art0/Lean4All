@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateSyntaxSharingScope.
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 (** * A direct Template environment walk
 
@@ -24,25 +26,13 @@ From MetaRocq.PCUIC Require Import PCUICWeakeningEnvTyp.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
-Definition direct_sortb (sprop : bool) (levels : LevelSet.t) (s : sort) : bool :=
-  match s with
-  | sSProp => sprop
-  | sProp => negb sprop
-  | sType u => LevelExprSet.for_all
-      (fun l => LevelSet.mem (LevelExpr.get_level l) levels) u
-  end.
-
+From MetaRocq.SafeChecker Require Import TemplateDirectUniverseLevels.
+Definition direct_sortb := TemplateDirectUniverseLevels.direct_sortb.
 Lemma direct_sortb_spec {cf : checker_flags} (Σ : global_env_ext) s :
-  direct_sortb use_sprop (global_ext_levels Σ) s = true <-> wf_sort Σ s.
-Proof.
-  change (wf_sortb Σ s = true <-> wf_sort Σ s).
-  split; [apply (elimT (wf_sort_reflect Σ (s := s)))|apply (introT (wf_sort_reflect Σ (s := s)))].
-Qed.
-
-Definition direct_ext_levels (univs : ContextSet.t) (udecl : universes_decl) :=
-  LevelSet.union (levels_of_udecl udecl) (global_levels univs).
-Definition direct_ext_constraints (univs : ContextSet.t) (udecl : universes_decl) :=
-  UnivConstraintSet.union (constraints_of_udecl udecl) (snd univs).
+ direct_sortb use_sprop (global_ext_levels Σ) s = true <-> wf_sort Σ s.
+Proof. apply TemplateDirectUniverseLevels.direct_sortb_spec. Qed.
+Definition direct_ext_levels := TemplateDirectUniverseLevels.direct_ext_levels.
+Definition direct_ext_constraints := TemplateDirectUniverseLevels.direct_ext_constraints.
 
 (** Share the ambient model across monomorphic constants. Polymorphic
     declarations keep independent models of their own full constraint sets. *)
@@ -169,9 +159,9 @@ Proof.
 Qed.
 
 (** Scheduling metadata is preserved even for primitive declarations. *)
-Local Definition primitive_with_height (height : nat) (c : constant_body) : constant_body :=
+Local Definition primitive_with_height (height : nat) (abbrev : bool) (c : constant_body) : constant_body :=
   {| cst_type := c.(cst_type); cst_body := c.(cst_body); cst_universes := c.(cst_universes);
-     cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot); cst_height := height |}.
+     cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot); cst_height := height; cst_abbrev := abbrev  |}.
 
 Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env) kn tag raw :
   direct_primitive_shape tag raw = true ->
@@ -179,13 +169,13 @@ Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} {pc 
     (trans_constant_body d = raw) ×
     (forall tag', direct_primitive_shape tag' raw = true -> primitive_invariants tag' d /\ d.(cst_quot) = None).
 Proof.
-  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel [q|] height]; try (intro h; discriminate h). cbn.
+  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel [q|] height abbrev]; try (intro h; discriminate h). cbn.
   intro h. apply andb_true_iff in h as [hrel h]. apply (elimT (eqb_specT _ _)) in hrel. subst rel.
   destruct tag; apply andb_true_iff in h as [hty hu]; apply eqb_eq in hty; apply eqb_eq in hu; subst ty univs.
-  1-3: exists (primitive_with_height height prim_scalar_decl); split; [apply (prim_scalar_decl_typed Σ kn)|split; [reflexivity|]];
+  1-3: exists (primitive_with_height height abbrev prim_scalar_decl); split; [apply (prim_scalar_decl_typed Σ kn)|split; [reflexivity|]];
     intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
-  exists (primitive_with_height height prim_array_decl); split; [apply (prim_array_decl_typed Σ kn)|split; [reflexivity|]].
+  exists (primitive_with_height height abbrev prim_array_decl); split; [apply (prim_array_decl_typed Σ kn)|split; [reflexivity|]].
   intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
 Qed.
@@ -193,7 +183,7 @@ Qed.
 Lemma direct_constant_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ)
     ty s crel s0 :
-  Σ ;;; [] |- ty : tSort s -> relevance_of_sort s = crel -> Σ ;;; [] |- ty : tSort s0 ->
+  Σ ⨾ [] ⊢ ty : tSort s -> relevance_of_sort s = crel -> Σ ⨾ [] ⊢ ty : tSort s0 ->
   relevance_of_sort s0 = rel_of_Type -> crel = rel_of_Type.
 Proof.
   intros h1 e h2 e0. rw -e -e0.
@@ -243,7 +233,7 @@ Definition direct_global_declaration : Ast.Env.global_declarations ->
           | [] =>
             let prepared := direct_declaration_universes univs ambient udecl in
             let valid_instance := direct_prepared_instanceb levels prepared in
-            direct_bind (direct_constant_declaration decls (template_prepared_universes prepared retro (template_summary_of decls))
+            direct_bind (direct_arithmetic_constant_check decls (template_prepared_universes prepared retro (template_summary_of decls))
               (direct_sortb sprop levels) valid_instance (guard Σ) retro kn c)
               (fun _ => p_ret (Some (Ast.Env.ConstantDecl (direct_constant_view decls valid_instance c))))
           | tags =>
@@ -262,7 +252,7 @@ Definition direct_global_declarations : Ast.Env.global_declarations ->
   fix walk raws := match raws with
   | [] => p_ret (Some [])
   | (kn, raw) :: rest => direct_bind (walk rest) (fun decls =>
-      direct_bind (check_declaration decls kn raw) (fun d => p_ret (Some ((kn, d) :: decls))))
+      direct_bind (template_syntax_scope (check_declaration decls kn raw)) (fun d => p_ret (Some ((kn, d) :: decls))))
   end.
 End Algorithm.
 
@@ -404,15 +394,14 @@ Proof.
            rw direct_primitive_constant_env in hc.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
-      (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
+    destruct (direct_arithmetic_constant_check_correct wfΣ hInj hHeads hNorm hComparison
+      decls translated
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * destruct sound as [sound ->]. destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
         split; [split; [split; [split|]|]|]; cycle 4.

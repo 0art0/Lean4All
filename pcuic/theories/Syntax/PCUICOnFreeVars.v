@@ -102,7 +102,7 @@ Fixpoint on_free_vars (p : nat -> bool) (t : term) : bool :=
   | tInd _ _ args | tConstruct _ _ _ args => forallb (on_free_vars p) args
   | tFix mfix idx | tCoFix mfix idx =>
     List.forallb (test_def (on_free_vars p) (on_free_vars (shiftnP #|mfix| p))) mfix
-  | tVar _ | tSort _ | tConst _ _ => true
+  | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
   | tPrim pr => test_prim (on_free_vars p) pr
   end.
 
@@ -263,7 +263,7 @@ Proof.
   eapply on_free_vars_impl => //.
 Qed.
 
-Lemma on_free_vars_subst_instance {p u t} : on_free_vars p (subst_instance u t) = on_free_vars p t.
+Lemma on_free_vars_subst_instance {p u t} : on_free_vars p t@[u] = on_free_vars p t.
 Proof.
   rw /subst_instance /=. revert t p.
   apply: term_forall_list_ind; simpl => //; intros.
@@ -485,7 +485,7 @@ Qed.
 Lemma on_free_vars_subst1 (p : nat -> bool) s t :
   on_free_vars p s ->
   on_free_vars (shiftnP 1 p) t ->
-  on_free_vars p (subst1 s 0 t).
+  on_free_vars p (t {0 := s}).
 Proof.
   intros hs ht.
   rw /subst1.
@@ -757,7 +757,7 @@ Proof.
 Qed.
 
 Lemma on_free_vars_ctx_subst_instance P u Γ :
-  on_free_vars_ctx P (subst_instance u Γ) = on_free_vars_ctx P Γ.
+  on_free_vars_ctx P Γ@[u] = on_free_vars_ctx P Γ.
 Proof.
   rw /on_free_vars_ctx.
   rw /subst_instance -map_rev alli_map.

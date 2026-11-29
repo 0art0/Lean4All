@@ -73,8 +73,8 @@ Qed.
 Section SourceTyping.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ).
 Lemma staged_telescope_body_sorted (Δ : context) : forall Γ s B r,
- typing Σ Γ (it_mkProd_or_LetIn Δ s B) (tSort r) ->
- ∑ r', typing Σ (Γ ,,, Δ) B (tSort r').
+ Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s B : tSort r ->
+ ∑ r', Σ ⨾ Γ ,,, Δ ⊢ B : tSort r'.
 Proof.
  induction Δ using ctx_length_rev_ind; intros Γ0 s B r typed.
  - exists r. exact typed.
@@ -89,10 +89,10 @@ Lemma staged_checked_constructor_types {cf : checker_flags} {gcc : GuardCheckerC
  Σ kn md body cd sorts
  (valid : wf (arities_env Σ kn md))
  (checked : on_constructor (lift_typing typing) Σ kn md 0 body body.(ind_indices) cd sorts) :
- ∑ s, typing (arities_env Σ kn md) md.(ind_params)
-     (it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl kn md 0 cd)) (tSort s) *
-   typing (arities_env Σ kn md) (smash_context [] md.(ind_params))
-     (nested_constructor_source kn md body cd) (tSort s).
+ ∑ s, (arities_env Σ kn md ⨾ md.(ind_params) ⊢
+     it_mkProd_or_LetIn cd.(cstr_args) body.(ind_sort) (cstr_concl kn md 0 cd) : tSort s) *
+   (arities_env Σ kn md ⨾ smash_context [] md.(ind_params) ⊢
+     nested_constructor_source kn md body cd : tSort s).
 Proof.
  destruct (on_ctype checked) as [_ [s [typed _]]]. rw checked.(cstr_eq) in typed.
  destruct (staged_telescope_body_sorted (Σ:=arities_env Σ kn md) md.(ind_params) _ _ _ _ typed) as [r raw].
@@ -122,7 +122,7 @@ Theorem staged_constructor_fits_locality n s
  (certificate : staged_uniform_source (convSpec0 typing) Σ (mkInd kn 0) (abstract_ind_instance md) n
    (firstn n (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
    (nested_constructor_source kn md body cd))
- (typed : typing Σ (smash_context [] md.(ind_params)) (nested_constructor_source kn md body cd) (tSort s))
+ (typed : Σ ⨾ smash_context [] md.(ind_params) ⊢ nested_constructor_source kn md body cd : tSort s)
  v pv indices values (count : #|pv| = context_assumptions md.(ind_params))
  (fitted : tsat g v (ptel md) junk pv) (hv : satisfies v (global_ext_constraints Σ))
  (slice : forall args,

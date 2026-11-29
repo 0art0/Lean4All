@@ -1074,8 +1074,8 @@ Qed.
 Lemma sound_in_fix {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
   fix_blocks (Σ, φ) (genv_of Σ.(declarations)) ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
+  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof. intros hm wf0 e hfb. exact (fst (sound_in_fix_par Σ φ Σ0 hm wf0 e hfb)). Qed.
 
@@ -1117,8 +1117,8 @@ Qed.
     ([kernel_fix_checks_ok]), hence [sound_in]. *)
 Lemma sound_in_checked {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) -> kernel_fix_checks Σ ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
+  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof.
   intros hm wf0 e hk.
@@ -1127,8 +1127,8 @@ Qed.
 
 Lemma sound_in {cf : checker_flags} (Σ : global_env) φ (Σ0 : global_env) :
   env_model Σ -> wf Σ0 -> Σ0.(universes) = Σ.(universes) ->
-  (forall Γ t T, (Σ, φ) ;;; Γ |- t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σ, φ) Γ  t u A ->
+  (forall Γ t T, (Σ, φ) ⨾ Γ ⊢ t : T -> Pty (Σ, φ) (genv_of Σ.(declarations)) Γ t T) ×
+  (forall Γ  t u A, (Σ, φ) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σ, φ) (genv_of Σ.(declarations)) Γ  t u A).
 Proof. intros hm wf0 e. exact (sound_in_checked Σ φ Σ0 hm wf0 e (kernel_fix_checks_ok Σ)). Qed.
 
@@ -1868,7 +1868,7 @@ Lemma or_right (kn c : kername) (b : bool) : b -> (kn == c) || b.
 Proof. intros ->. now rw orb_true_r. Qed.
 
 Lemma params_sat {cf : checker_flags} (Σ : global_env_ext) g
-    (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T) Γ v bs :
+    (hsnd : forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ g Γ t T) Γ v bs :
   All_local_env (lift_typing typing Σ) Γ -> satisfies v (global_ext_constraints Σ) ->
   tsat g v (List.rev Γ) junk bs -> sat_ctx g v (tenv g v (List.rev Γ) junk bs) Γ.
 Proof.
@@ -1883,7 +1883,7 @@ Qed.
 (** The indices of a type of a block are in the fragment, under its
     parameters: its arity is typed. *)
 Lemma ind_indices_closed {cf : checker_flags} (Σ : global_env_ext) g
-    (hsnd : forall Γ t T, Σ ;;; Γ |- t : T -> Pty Σ g Γ t T) kn mdecl i idecl :
+    (hsnd : forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ g Γ t T) kn mdecl i idecl :
   on_ind_body (lift_typing typing) Σ kn mdecl i idecl ->
   tclosed (declared_name Σ) #|mdecl.(ind_params)| (List.rev idecl.(ind_indices)).
 Proof.
@@ -2259,12 +2259,12 @@ Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs ret
      fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
        𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
   (forall Γ t T,
-    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾ Γ ⊢ t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr_source completed rest kn mdecl X) Γ t T) ×
   (forall Γ  t u A,
-    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ  t u A ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾
+      Γ ⊢ t ≡ u : A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr_source completed rest kn mdecl X) Γ  t u A).
 Proof.
@@ -2288,12 +2288,12 @@ Lemma arities_rec_sound {cf : checker_flags} univs retro kn mdecl rest φ (X : v
      fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
        𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
   (forall Γ t T,
-    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾ Γ ⊢ t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr rest kn mdecl X) Γ t T) ×
   (forall Γ  t u A,
-    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ  t u A ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾
+      Γ ⊢ t ≡ u : A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr rest kn mdecl X) Γ  t u A).
 Proof.

@@ -21,8 +21,8 @@ Inductive nested_binders_typed (Γ : context) : list nested_binder -> Type :=
     nested_binders_typed (nested_binder_decl b :: Γ) bs -> nested_binders_typed Γ (b :: bs).
 Lemma nested_binders_product_typed Γ bs s t :
  nested_binders_typed Γ bs ->
- typing Σ (nested_binders_context bs ++ Γ) t (tSort s) ->
- typing Σ Γ (nested_binders_product bs s t) (tSort (nested_binders_sort bs s)).
+ Σ ⨾ (nested_binders_context bs ++ Γ) ⊢ t : tSort s ->
+ Σ ⨾ Γ ⊢ nested_binders_product bs s t : tSort (nested_binders_sort bs s).
 Proof.
  intro h. induction h; cbn; [intro ht; exact ht|]. intro ht.
  apply type_Prod; [assumption|]. apply IHh.
@@ -39,15 +39,15 @@ Inductive nested_constructor_typed target u originals result s (Γ : context) : 
     nested_constructor_typed target u originals result s Γ (ncv_argument na sA sB field rest).
 Theorem nested_constructor_canonical_typed target u originals result s Γ view :
  nested_constructor_typed target u originals result s Γ view ->
- typing Σ Γ (nested_constructor_target target u originals result (nested_constructor_canonical s view))
-   (tSort (nested_constructor_sort s view)).
+ Σ ⨾ Γ ⊢ nested_constructor_target target u originals result (nested_constructor_canonical s view) :
+   tSort (nested_constructor_sort s view).
 Proof. induction 1; cbn; [assumption|now apply type_Prod]. Qed.
 Theorem nested_declaration_constructor_typed target u originals params result s ctor :
  nested_binders_typed [] params ->
  nested_constructor_typed target u originals result s (nested_binders_context params) ctor.2 ->
- typing Σ [] (cstr_type (nested_declaration_constructor target u originals params result s ctor))
- (tSort (it_sort_of_prod (nested_binders_context params)
-   (it_sort_of_prod (cstr_args (nested_declaration_constructor target u originals params result s ctor)) s))).
+ Σ ⨾ [] ⊢ cstr_type (nested_declaration_constructor target u originals params result s ctor) :
+ tSort (it_sort_of_prod (nested_binders_context params)
+   (it_sort_of_prod (cstr_args (nested_declaration_constructor target u originals params result s ctor)) s)).
 Proof.
  intros hp hc. cbn [nested_declaration_constructor cstr_type cstr_args].
  rw nested_parameters_prepend_type -nested_binders_sort_correct -(nested_constructor_sort_correct target u originals).
@@ -72,8 +72,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}
 Theorem nested_declaration_arity_typed target u originals params result view :
  wf_local Σ (nested_binders_context (params ++ view.(nbv_captures) ++ view.(nbv_indices))) ->
  wf_sort Σ view.(nbv_sort) ->
- typing Σ [] (ind_type (nested_declaration_body target u originals params result view))
-   (tSort (ind_type_sort (nested_declaration_body target u originals params result view))).
+ Σ ⨾ [] ⊢ ind_type (nested_declaration_body target u originals params result view) :
+   tSort (ind_type_sort (nested_declaration_body target u originals params result view)).
 Proof.
  intros hctx hs. rw nested_declaration_body_arity nested_declaration_body_sort.
  apply (type_annotated_prod (wfΣ := wfΣ)). apply (type_annotated_prod (wfΣ := wfΣ)).
@@ -93,8 +93,8 @@ Theorem nested_declaration_specialized_arity_typed target u originals params res
  wf_local Σ (nested_binders_context (params ++ view.(nbv_captures)) ,,, formal_parameters ,,, original_indices) ->
  nested_binders_context view.(nbv_indices) = subst_context actual_parameters 0 original_indices ->
  wf_sort Σ view.(nbv_sort) ->
- typing Σ [] (ind_type (nested_declaration_body target u originals params result view))
-   (tSort (ind_type_sort (nested_declaration_body target u originals params result view))).
+ Σ ⨾ [] ⊢ ind_type (nested_declaration_body target u originals params result view) :
+   tSort (ind_type_sort (nested_declaration_body target u originals params result view)).
 Proof.
  intros actual typed indices hs. apply nested_declaration_arity_typed; [|exact hs].
  pose proof (substitution_wf_local (wfΣ := wfΣ) actual typed) as specialized.
@@ -110,7 +110,7 @@ End Instantiation.
     typing of the compressed context or terms. *)
 Theorem nested_typed_capture_prune_total {cf : checker_flags} {gc : GuardChecker}
  (Σ : global_env_ext) (wfΣ : wf Σ.1) Γ roots protected :
- wf_local Σ Γ -> All (fun t => ∑ A, typing Σ Γ t A) roots ->
+ wf_local Σ Γ -> All (fun t => ∑ A, Σ ⨾ Γ ⊢ t : A) roots ->
  ∑ mask, capture_prune Γ roots protected = Some mask.
 Proof.
  intros context_ok roots_ok. apply capture_prune_total.

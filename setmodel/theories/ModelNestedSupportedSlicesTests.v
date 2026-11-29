@@ -14,7 +14,7 @@ From MetaRocq.SetModel Require Import SetLogic SetTheory ModelNestedSupportedSli
  NestedMutualSyntaxTests NestedMutualDeclarations NestedMutualDeclarationsTests NestedMutualCheckingTests.
 Section Certificate.
 Context {cf : checker_flags} {gcc : GuardCheckerCorrect} {Σ : global_env_ext} (valid : wf Σ).
-Lemma box_sorted_nonproof Γ t s (typed : typing Σ Γ t (tSort s)) :
+Lemma box_sorted_nonproof Γ t s (typed : Σ ⨾ Γ ⊢ t : tSort s) :
  nested_comparison_nonproof (convSpec0 typing) Σ Γ t.
 Proof.
  exists (tSort s), (Sort.super s). split.

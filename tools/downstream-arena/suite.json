@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "source": "../lean-template-import/cslib-source.json",
+  "checkers": [
+    {
+      "name": "rocq4all",
+      "command": [
+        "{repository}/pipeline/checker.exe",
+        "--lean",
+        "--incremental",
+        "{input}",
+        "{output}"
+      ],
+      "replay_command": [
+        "{repository}/pipeline/checker.exe",
+        "--rocq",
+        "--incremental",
+        "{output}"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "fixpoint-equation",
+      "module": "Cslib",
+      "declarations": [
+        "WellFounded.fixF_eq"
+      ],
+      "replay": true
+    },
+    {
+      "name": "matrix-universes",
+      "module": "Cslib",
+      "declarations": [
+        "Matrix.kroneckerMap_assoc"
+      ],
+      "replay": true
+    },
+    {
+      "name": "cslib-1000",
+      "module": "Cslib",
+      "prefix": 1000,
+      "replay": true
+    },
+    {
+      "name": "cslib-full",
+      "module": "Cslib"
+    }
+  ]
+}

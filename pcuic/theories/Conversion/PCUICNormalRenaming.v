@@ -749,12 +749,12 @@ Proof.
 Qed.
 
 Lemma nren_typing {Γ Δ f t A} : nren Γ Δ f ->
-  typing Σ Γ t A -> typing Σ Δ (rename f t) (rename f A).
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Δ ⊢ rename f t : rename f A.
 Proof. intros h. exact (typing_rename_P (nren_renaming h)). Qed.
 
-Lemma nren_conv {Γ Δ f  t u A B} : nren Γ Δ f -> typing Σ Γ B A ->
-  convSpec0 typing Σ Γ  t u A ->
-  convSpec0 typing Σ Δ  (rename f t) (rename f u) (rename f A).
+Lemma nren_conv {Γ Δ f  t u A B} : nren Γ Δ f -> Σ ⨾ Γ ⊢ B : A ->
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  Σ ⨾ Δ ⊢ rename f t ≡ rename f u : rename f A.
 Proof.
   intros h hB. apply (convSpec0_rename (nren_renaming h)).
   exact (wf_local_closed_context (typing_wf_local hB)).
@@ -864,7 +864,7 @@ Qed.
 Lemma rename_nf_el_arg f u ty a :
   rename_nf f (el_arg u ty a) = el_arg u ty (rename_nf f a).
 Proof.
-  unfold el_arg. destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  unfold el_arg. destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try reflexivity.
   destruct (PCUICEraseAnnotations.up_core D); try reflexivity. destruct (PCUICEraseAnnotations.up_core C); try reflexivity.
   destruct a; cbn [rename_nf]; reflexivity.

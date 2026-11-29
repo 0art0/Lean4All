@@ -155,7 +155,7 @@ Definition transport_dependent_application :=
 Section Typed.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Lemma transport_dependent_assumption Γ A (typed : typing Σ Γ A (tSort Sort.type0)) :
+Lemma transport_dependent_assumption Γ A (typed : Σ ⨾ Γ ⊢ A : tSort Sort.type0) :
  lift_typing typing Σ Γ (j_vass_s typed_test_name A Sort.type0).
 Proof. split; [exact tt|]. exists Sort.type0. split; [exact typed|]. now split. Qed.
 
@@ -171,8 +171,8 @@ Proof.
 Qed.
 
 Lemma transport_dependent_body_sorted :
- typing Σ (transport_dependent_let_decl :: typed_test_context)
-   transport_dependent_product (tSort transport_dependent_product_sort).
+ Σ ⨾ (transport_dependent_let_decl :: typed_test_context) ⊢
+   transport_dependent_product : tSort transport_dependent_product_sort.
 Proof.
  assert (domain : typing Σ (transport_dependent_let_decl :: typed_test_context) (tRel 0) (tSort Sort.type0)).
  { exact (type_Rel Σ _ 0 _ transport_dependent_let_wf eq_refl). }
@@ -183,8 +183,8 @@ Proof.
 Qed.
 
 Lemma transport_dependent_conversion :
- convSpec0 typing Σ typed_test_context  transport_dependent_type
-   transport_dependent_product (tSort transport_dependent_product_sort).
+ Σ ⨾ typed_test_context ⊢ transport_dependent_type ≡
+   transport_dependent_product : tSort transport_dependent_product_sort.
 Proof.
  assert (declaration : lift_typing typing Σ typed_test_context
    (Judge (Some (tRel 0)) (tSort Sort.type0) (Some (Sort.super Sort.type0)) (Some Relevant))).
@@ -209,9 +209,9 @@ Proof.
 Qed.
 
 Lemma transport_dependent_application_with_argument_typed a
- (argument : typing Σ transport_dependent_context a (tRel 2)) :
- typing Σ transport_dependent_context
-   (tApp typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3) (tRel 1) a) (tRel 2).
+ (argument : Σ ⨾ transport_dependent_context ⊢ a : tRel 2) :
+ Σ ⨾ transport_dependent_context ⊢
+   tApp typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3) (tRel 1) a : tRel 2.
 Proof.
  pose proof (renaming := template_declaration_prefix_renaming transport_dependent_context
    transport_dependent_context_wf 1 transport_dependent_function_decl eq_refl).
@@ -239,7 +239,7 @@ Proof.
 Qed.
 
 Lemma transport_dependent_application_typed :
- typing Σ transport_dependent_context transport_dependent_application (tRel 2).
+ Σ ⨾ transport_dependent_context ⊢ transport_dependent_application : tRel 2.
 Proof.
  apply transport_dependent_application_with_argument_typed.
  exact (type_Rel Σ _ 0 transport_dependent_argument_decl transport_dependent_context_wf eq_refl).
@@ -251,8 +251,8 @@ Definition transport_dependent_delayed_argument :=
  transport_dependent_identity_let (transport_dependent_identity_let (tRel 0)).
 
 Lemma transport_dependent_identity_let_typed a
- (typed : typing Σ transport_dependent_context a (tRel 2)) :
- typing Σ transport_dependent_context (transport_dependent_identity_let a) (tRel 2).
+ (typed : Σ ⨾ transport_dependent_context ⊢ a : tRel 2) :
+ Σ ⨾ transport_dependent_context ⊢ transport_dependent_identity_let a : tRel 2.
 Proof.
  assert (declaration : lift_typing typing Σ transport_dependent_context
    (Judge (Some a) (tRel 2) (Some Sort.type0) (Some Relevant))).
@@ -267,9 +267,9 @@ Proof.
 Qed.
 
 Lemma transport_dependent_delayed_application_typed :
- typing Σ transport_dependent_context
-   (tApp typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3) (tRel 1)
-     transport_dependent_delayed_argument) (tRel 2).
+ Σ ⨾ transport_dependent_context ⊢
+   tApp typed_test_name Sort.type0 Sort.type0 (tRel 2) (tRel 3) (tRel 1)
+     transport_dependent_delayed_argument : tRel 2.
 Proof.
  apply transport_dependent_application_with_argument_typed.
  apply transport_dependent_identity_let_typed, transport_dependent_identity_let_typed.

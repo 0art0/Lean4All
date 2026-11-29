@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 
 (** * TemplateNestedPositivityPathOrder *)
@@ -25,7 +26,9 @@ From Stdlib Require Wf_nat ssreflect ssrbool.
 From Equations Require Equations.
 From MetaRocq.PCUIC.Conversion Require PCUICUnivSubstitutionConv.
 Import ListNotations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive nested_tree := nested_node (symbol : nat) (children : list nested_tree).
 Fixpoint nested_tree_eqb s t := match s,t with nested_node f ss, nested_node g ts =>
  Nat.eqb f g && (fix go ss ts := match ss,ts with [],[] => true | s::ss,t::ts => nested_tree_eqb s t && go ss ts | _,_ => false end) ss ts end.
@@ -199,8 +202,11 @@ Proof. destruct bound; cbn; trivial. Qed.
     the ordinary reducer otherwise relies on its typed-input contract for this.
     The guard follows only the selected reduction path, without a step budget. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateDirectPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Definition nested_template_constructor_count declarations ind c (args:list Ast.term) :=
  match template_constructor declarations ind c with
@@ -290,11 +296,17 @@ Proof. intro closed. unfold nested_inspection_reduct. rewrite closed, andb_false
     none is an execution budget. The established certified ordinary checker is
     kept separate until this worker's declarative correspondence is proved. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateDirectPositivity TemplateIndCheck TemplateConstructorReadback PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import MRMonadNotation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 
 (** A quoted or imported recursive prefix controls nested openings.
@@ -317,31 +329,22 @@ Definition nested_template_absent kn depth t :=
     first), the executable counterpart of [nested_rec_flags]. *)
 Definition nested_template_declared (declarations : Ast.Env.global_declarations) (name : kername) : bool :=
   existsb (fun kd => eqb kd.1 name) declarations.
-(** The checker tests declaredness against a set of the declared names,
-    built once per run by the request dispatchers: scanning the declaration
-    list at every binder dominated the inspection cost. *)
-Definition nested_declared_set (declarations : Ast.Env.global_declarations) : KernameSet.t :=
-  fold_left (fun set kd => KernameSet.add kd.1 set) declarations KernameSet.empty.
+(** The checker tests declaredness through the shared declaration index
+    ([template_shared_lookup], proved equal to the list lookup): rebuilding
+    a set of the declared names on every run dominated the inspection cost,
+    while the index of an environment is computed once and extended
+    incrementally when the environment grows. *)
+Definition nested_declared_set (declarations : Ast.Env.global_declarations) (name : kername) : bool :=
+  match template_shared_lookup declarations name with Some _ => true | None => false end.
 Lemma nested_declared_set_mem declarations name :
-  KernameSet.mem name (nested_declared_set declarations) = nested_template_declared declarations name.
+  nested_declared_set declarations name = nested_template_declared declarations name.
 Proof.
-  unfold nested_declared_set, nested_template_declared.
-  enough (forall set, KernameSet.mem name (fold_left (fun set kd => KernameSet.add kd.1 set) declarations set) =
-    KernameSet.mem name set || existsb (fun kd => eqb kd.1 name) declarations) as h.
-  { rewrite h. now rewrite KernameSetFact.empty_b. }
-  induction declarations as [|kd declarations ih]; intro set; cbn.
-  - now rewrite orb_false_r.
-  - rewrite ih, KernameSetFact.add_b.
-    match goal with |- ((?b || _) || _) = _ => assert (hb : b = (kd.1 == name)); [|rewrite hb] end.
-    + unfold KernameSetFact.eqb.
-      destruct (eqb_spec kd.1 name) as [<-|ne];
-        repeat match goal with |- context [if ?c then _ else _] => destruct c end;
-        try contradiction; try reflexivity; symmetry; apply eqb_refl.
-    + destruct (KernameSet.mem name set); cbn [orb];
-        [now rewrite orb_true_r|rewrite orb_false_r; reflexivity].
+  unfold nested_declared_set, nested_template_declared. rewrite template_shared_lookup_correct.
+  induction declarations as [|[kn d] declarations ih]; cbn [template_lookup_list existsb fst]; [reflexivity|].
+  destruct (eqb kn name); cbn [orb]; [reflexivity|exact ih].
 Qed.
-Definition nested_template_recursive_in (declared : KernameSet.t) (A : Ast.term) : bool :=
-  negb (template_all_ind_occ (fun name => KernameSet.mem name declared) A).
+Definition nested_template_recursive_in (declared : kername -> bool) (A : Ast.term) : bool :=
+  negb (template_all_ind_occ (fun name => declared name) A).
 Definition nested_template_recursive declarations (A : Ast.term) : bool :=
   nested_template_recursive_in (nested_declared_set declarations) A.
 (** [t] mentions no recursive enclosing binder ([nested_capture_free_flags]). *)
@@ -354,17 +357,17 @@ Fixpoint nested_template_capture_free (rec : list bool) (k : nat) (t : Ast.term)
 (** Recursive flags are closed under dependency: a new binder is recursive
     when its type mentions an undeclared name or an earlier recursive binder
     ([nested_rec_flag]). *)
-Definition nested_template_binder_flag_in (declared : KernameSet.t) (rec : list bool) (A : Ast.term) : bool :=
+Definition nested_template_binder_flag_in (declared : kername -> bool) (rec : list bool) (A : Ast.term) : bool :=
   nested_template_recursive_in declared A || negb (nested_template_capture_free rec 0 A).
 Definition nested_template_binder_flag declarations rec (A : Ast.term) : bool :=
   nested_template_binder_flag_in (nested_declared_set declarations) rec A.
-Definition nested_template_decl_flag_in (declared : KernameSet.t) (rec : list bool) (d : Ast.Env.context_decl) : bool :=
+Definition nested_template_decl_flag_in (declared : kername -> bool) (rec : list bool) (d : Ast.Env.context_decl) : bool :=
   nested_template_binder_flag_in declared rec d.(TemplateBasicAst.decl_type) ||
   match d.(TemplateBasicAst.decl_body) with
   | Some b => nested_template_binder_flag_in declared rec b
   | None => false
   end.
-Fixpoint nested_template_rec_flags_ext (declared : KernameSet.t) (rec : list bool) (Δ : Ast.Env.context) : list bool :=
+Fixpoint nested_template_rec_flags_ext (declared : kername -> bool) (rec : list bool) (Δ : Ast.Env.context) : list bool :=
   match Δ with
   | [] => rec
   | d :: Δ => let fs := nested_template_rec_flags_ext declared rec Δ in nested_template_decl_flag_in declared fs d :: fs
@@ -395,8 +398,8 @@ Definition nested_template_source ind md (cd : Ast.Env.constructor_body) :=
 Definition nested_template_indices kn u params actual (indices : Ast.Env.context) :=
  let expanded := mapi (fun i d =>
    let depth := #|indices| - S i in
-   TemplateBasicAst.map_decl (fun t => Ast.subst (template_extended_subst params 0) depth
-     (Ast.lift (template_assumptions params) (depth + #|params|) t)) d) indices in
+   TemplateBasicAst.map_decl (fun t => TemplateSyntaxSharing.shared_subst (template_extended_subst params 0) depth
+     (TemplateSyntaxSharing.shared_lift (template_assumptions params) (depth + #|params|) t)) d) indices in
  let instantiated := template_subst_context (List.rev actual) 0
    (map (TemplateBasicAst.map_decl (subst_instance u)) expanded) in
  forallb (fun d => template_no_ind_occ kn d.(TemplateBasicAst.decl_type) &&
@@ -451,7 +454,7 @@ Definition nested_template_constructor_body declarations declared kn heads bound
 match t with
    | Ast.tProd _ A B => nested_template_call (nt_argument heads bound rec depth A) (fun accepted =>
      if accepted then nested_template_call (nt_constructor heads bound (nested_template_binder_flag_in declared rec A :: rec) (S depth) head u reduce B) o_ret else o_ret false)
-   | Ast.tLetIn _ b _ B => nested_template_call (nt_constructor heads bound rec depth head u reduce (Ast.subst0 [b] B)) o_ret
+   | Ast.tLetIn _ b _ B => nested_template_call (nt_constructor heads bound rec depth head u reduce (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
    | _ =>
      let '(h,args) := AstUtils.decompose_app t in
      let conclusion := match h with Ast.tInd i v => eqb i head && eqb v u &&
@@ -466,9 +469,13 @@ match t with
 (** * TemplateNestedPositivityFixfree *)
 
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** * Fixpoint-free openings
 
@@ -652,9 +659,13 @@ Definition nested_block_fixfree {cf : checker_flags} cmp (Σ : global_env_ext) k
 (** * TemplateNestedPositivityUniform *)
 
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** This relation records the head reductions chosen by raw uniform-parameter
     matching in [nested_raw_abstraction].
@@ -671,11 +682,17 @@ Inductive nested_uniform_reduction declarations : Ast.term -> Ast.term -> Type :
     grammar exposes original uniform arguments and every traversed field;
     reflection to the PCUIC abstraction judgment is a separate obligation. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Inductive nested_raw_abstraction declarations owner marker u nrec :
  list Ast.term -> Ast.term -> Ast.term -> Type :=
@@ -695,11 +712,11 @@ Inductive nested_raw_abstraction declarations owner marker u nrec :
    (Ast.mkApps (Ast.tInd ind v) output)
 | nra_product parameters na A B A' B' :
  nested_raw_abstraction declarations owner marker u nrec parameters A A' ->
- nested_raw_abstraction declarations owner marker u nrec (map (Ast.lift 1 0) parameters) B B' ->
+ nested_raw_abstraction declarations owner marker u nrec (map (TemplateSyntaxSharing.shared_lift 1 0) parameters) B B' ->
  nested_raw_abstraction declarations owner marker u nrec parameters (Ast.tProd na A B) (Ast.tProd na A' B')
 | nra_lambda parameters na A B A' B' :
  nested_raw_abstraction declarations owner marker u nrec parameters A A' ->
- nested_raw_abstraction declarations owner marker u nrec (map (Ast.lift 1 0) parameters) B B' ->
+ nested_raw_abstraction declarations owner marker u nrec (map (TemplateSyntaxSharing.shared_lift 1 0) parameters) B B' ->
  nested_raw_abstraction declarations owner marker u nrec parameters (Ast.tLambda na A B) (Ast.tLambda na A' B')
 | nra_reduction parameters t next output :
  direct_positivity_reduct declarations t = Some next ->
@@ -757,11 +774,17 @@ End AbstractionWorker.
 (** * TemplateNestedPositivityFresh *)
 
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Lia Wf_nat.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Fixpoint nested_module_depth p :=
  match p with MPdot p _ => S (nested_module_depth p) | _ => 0 end.
@@ -777,7 +800,7 @@ Fixpoint nested_term_bound t := S (
    nested_term_bound t + nested_term_bound A
  | Ast.tLetIn _ b A t => nested_term_bound b + nested_term_bound A + nested_term_bound t
  | Ast.tApp f args => nested_term_bound f + nested_list_bound nested_term_bound args
- | Ast.tInd i _ | Ast.tConstruct i _ _ => nested_name_depth i.(inductive_mind)
+ | Ast.tInd i _ | Ast.tConstruct i _ _ | Ast.tNat i _ => nested_name_depth i.(inductive_mind)
  | Ast.tCase ci p c brs => nested_name_depth ci.(ci_ind).(inductive_mind) +
    nested_list_bound nested_term_bound p.(Ast.pparams) +
    (match p.(Ast.pinvert) with Some indices => nested_list_bound nested_term_bound indices | None => 0 end) +
@@ -832,7 +855,7 @@ Lemma nested_lookup_deeper declarations candidate :
  nested_list_bound (fun d => nested_name_depth d.1) declarations < nested_name_depth candidate ->
  template_lookup declarations candidate = None.
 Proof.
- unfold nested_list_bound. induction declarations as [|[name decl] declarations ih]; cbn [template_lookup]; intro bound;
+ unfold nested_list_bound. induction declarations as [|[name decl] declarations ih]; cbn [template_lookup template_shared_lookup template_equal_lookup template_lookup_list]; intro bound;
  [reflexivity|].
  destruct (eqb name candidate) eqn:same.
  - apply eqb_eq in same. subst name. cbn [fold_right fst] in bound. lia.
@@ -872,8 +895,11 @@ End FreshWorker.
 (** * TemplateNestedPositivityProperties *)
 
 Import Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** The selected recursive prefix covers exactly the parameters which can
     contain the current block. Its length is metadata, not execution fuel. *)
@@ -909,8 +935,11 @@ Proof.
 Qed.
 
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma nested_template_prefix_candidates lower upper candidate (bounded : lower <= upper) :
  In candidate (seq lower (S upper - lower)) <-> lower <= candidate <= upper.
@@ -953,14 +982,21 @@ Qed.
     the children it inspects. Accessibility of this relation is a proof-only
     normalization premise; no bound is passed to the worker. *)
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Module TemplateNestedPositivityAbstractionTotal.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive nested_abstraction_descent declarations : Ast.term -> Ast.term -> Prop :=
 | nad_product_domain na A B : nested_abstraction_descent declarations A (Ast.tProd na A B)
 | nad_product_body na A B : nested_abstraction_descent declarations B (Ast.tProd na A B)
@@ -1021,17 +1057,27 @@ Export TemplateNestedPositivityAbstractionTotal.
     or normal-source hypothesis is used. This module supplies a fallback
     primitive; the public positivity worker is integrated separately. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Module TemplateNestedPositivityAbstractionCandidates.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 
@@ -1122,15 +1168,23 @@ Export TemplateNestedPositivityAbstractionCandidates.
     whose field check accepts, assuming those checks terminate. The preferred
     success lemma needs no accessibility or fallback-termination premise. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Module TemplateNestedPositivityCandidateSearch.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_returns_functional {Q R}(worker:forall q:Q,orec Q R(R q)) {C} tree (x y:C) :
@@ -1218,9 +1272,13 @@ Set Default Goal Selector "1".
     All opening restrictions and reduction guards are shared with the original
     worker. Candidate alternatives are inspected recursively by this worker. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateIndCheck TemplateConversion TemplateDirectPositivity PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 (** Parameterize only the constructor-abstraction policy. Both policies use
     the same container guards, prefix enumeration, and field inspection. *)
@@ -1248,7 +1306,7 @@ Definition nested_template_open_flags declarations u md nrec actual rec : list b
   nested_template_rec_flags_ext (nested_declared_set declarations) rec
     (nested_template_open_context u md nrec actual).
 Definition nested_template_open_arguments (md:Ast.Env.mutual_inductive_body) nrec actual : list Ast.term :=
-  map (Ast.lift0 (md.(Ast.Env.ind_npars) - nrec)) (firstn nrec actual) ++
+  map (TemplateSyntaxSharing.shared_lift0 (md.(Ast.Env.ind_npars) - nrec)) (firstn nrec actual) ++
   map Ast.tRel (List.rev (seq 0 (md.(Ast.Env.ind_npars) - nrec))).
 Fixpoint nested_exhaustive_constructors_with declarations (search:nested_constructor_search) heads bound rec depth ind marker u md nrec actual sources :
  orec nested_template_request nested_template_response bool :=
@@ -1260,7 +1318,7 @@ Fixpoint nested_exhaustive_constructors_with declarations (search:nested_constru
      (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound
        (nested_template_open_flags declarations u md nrec actual rec)
        (md.(Ast.Env.ind_npars) - nrec + depth) marker u true
-       (Ast.subst0(List.rev (nested_template_open_arguments md nrec actual))(subst_instance u abstracted)))o_ret))
+       (TemplateSyntaxSharing.shared_subst0(List.rev (nested_template_open_arguments md nrec actual))(subst_instance u abstracted)))o_ret))
      (fun accepted=>if accepted then nested_exhaustive_constructors_with declarations search
         heads bound rec depth ind marker u md nrec actual sources else o_ret false)
  end.
@@ -1305,7 +1363,7 @@ if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
      then nested_template_call (nt_argument heads bound (nested_template_binder_flag_in declared rec A :: rec) (S depth) B) o_ret else o_ret false
-   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (Ast.subst0 [b] B)) o_ret
+   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in
      match head with
@@ -1329,10 +1387,15 @@ if nested_template_absent kn depth t then o_ret true else
     they do not assert termination. Candidate coverage therefore needs neither
     a source-normality premise nor accessibility of unexplored field calls. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Section Post.
@@ -1406,10 +1469,15 @@ Set Default Goal Selector "1".
     the declared names agree, hence so do the recursive binders and the
     capture test on translated terms. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import BasicAst Universes Kernames Common.Environment EnvironmentTyping.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICPositivitySpecification.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma nested_template_declared_translated ds raw name :
   trans_global_decls ds = Some raw ->
@@ -1591,22 +1659,30 @@ Set Default Goal Selector "1".
     Counts and abstract-universe reconstruction suffice; no typing assumption
     is imposed on parameters containing temporary marker heads. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICCases PCUICContextSubst PCUICCaseInstantiation PCUICUnivSubst PCUICPositivityReduction PCUICSigmaCalculus.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateBlockReadback TemplateDirectPositivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionTranslation TemplateConversionEnvironment TemplateConversionHeadReduction TemplateConversionCase.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Local Open Scope type_scope.
 Lemma nested_template_constructor_fields_restored ind inst md raw cd
  (translated:trans_minductive_body ind.(inductive_mind) md=Some raw)
- (identity:subst_instance inst (abstract_ind_instance md)=inst) :
+ (identity:(abstract_ind_instance md)@[inst]=inst) :
  template_subst_context (template_inductive_subst ind inst raw) #|md.(ind_params)|
  (TemplateBasicAst.map_context (subst_instance inst)
   (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd).(Ast.Env.cstr_args)) =
- trans_local (subst_instance inst cd.(cstr_args)).
+ trans_local cd.(cstr_args)@[inst].
 Proof.
  unfold template_inductive_subst.
  fold (template_block_values ind.(inductive_mind) inst raw.(Ast.Env.ind_bodies)).
@@ -1618,7 +1694,7 @@ Proof.
 Qed.
 Theorem nested_template_fields_context_trans ind md cd rawmd inst params names
  (block:trans_minductive_body ind.(inductive_mind) md=Some rawmd)
- (identity:subst_instance inst (abstract_ind_instance md)=inst)
+ (identity:(abstract_ind_instance md)@[inst]=inst)
  (parameter_count:#|params|=context_assumptions md.(ind_params))
  (names_length:#|names|= #|cd.(cstr_args)|) :
  template_fields_context ind inst rawmd
@@ -1706,7 +1782,7 @@ Lemma nested_declared_iota_trans declarations ci p args brs md body cd br k rawm
  (lookup:template_inductive declarations ci.(ci_ind)=Some(rawmd,rawbody))
  (constructor:nth_error body.(ind_ctors) k=Some cd)
  (branch:nth_error brs k=Some br)
- (identity:subst_instance p.(puinst) (abstract_ind_instance md)=p.(puinst))
+ (identity:(abstract_ind_instance md)@[p.(puinst)]=p.(puinst))
  (parameters:#|p.(pparams)|=context_assumptions md.(ind_params))
  (arity:#|args|=(ci.(ci_npar)+context_assumptions cd.(cstr_args))%nat)
  (names:#|br.(bcontext)|= #|cd.(cstr_args)|) :

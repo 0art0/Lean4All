@@ -66,7 +66,7 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (run:nested_typed_reader)
  (reader:declaration_uniform_reader_contract Σ run).
 
-Lemma declaration_source_nonproof Γ t T s (typed:typing Σ Γ t T)
+Lemma declaration_source_nonproof Γ t T s (typed:Σ ⨾ Γ ⊢ t : T)
  (classified:nested_source_sort_with run (trans_local Γ) (trans t) ↦ Some s)
  (nonproof:s<>sSProp) : ∥nested_typed_nonproof Σ Γ t∥.
 Proof.
@@ -91,8 +91,8 @@ Context (owner marker:inductive)(u:Instance.t)(members nrec:nat).
 (** Erasure drops lifts: a certificate for the lift core of a typed
     non-proof source certifies the source itself, one [dus_up] per lift. *)
 Lemma declaration_peel_lifts parameters Γ : forall t T,
- typing Σ Γ t T -> nested_typed_nonproof Σ Γ t ->
- (forall U, typing Σ Γ (source_surface_core t) U -> nested_typed_nonproof Σ Γ (source_surface_core t) ->
+ Σ ⨾ Γ ⊢ t : T -> nested_typed_nonproof Σ Γ t ->
+ (forall U, Σ ⨾ Γ ⊢ source_surface_core t : U -> nested_typed_nonproof Σ Γ (source_surface_core t) ->
    ∥ declaration_uniform_certificate Σ owner u members nrec parameters Γ (source_surface_core t) ∥) ->
  ∥ declaration_uniform_certificate Σ owner u members nrec parameters Γ t ∥.
 Proof.
@@ -123,7 +123,7 @@ Qed.
 Theorem declaration_uniform_reflect : forall rawΓ parameters source output,
  declaration_uniform_raw declarations run owner marker u members nrec rawΓ parameters source output ->
  forall variables, parameters = map Ast.tRel variables ->
- forall Γ t T, typing Σ Γ t T -> trans t = source -> rawΓ = trans_local Γ ->
+ forall Γ t T, Σ ⨾ Γ ⊢ t : T -> trans t = source -> rawΓ = trans_local Γ ->
  (forall j, j < members ->
    nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ (map tRel variables)) ->
  ∥ declaration_uniform_certificate Σ owner u members nrec (map tRel variables) Γ t ∥.
@@ -253,7 +253,7 @@ Proof.
 Qed.
 
 Corollary declaration_uniform_execution_reflect Γ variables t T output
- (typed : typing Σ Γ t T)
+ (typed : Σ ⨾ Γ ⊢ t : T)
  (parameters : forall j, j < members ->
    nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ (map tRel variables))
  (execution : declaration_uniform_abstraction declarations run owner marker u members nrec
@@ -429,11 +429,11 @@ Context {cf:checker_flags}{gc:GuardChecker}{pc:PositivityCriterion}{pst:Positivi
  (run:nested_typed_reader)
  (reader:declaration_uniform_reader_contract Σ run).
 Lemma declaration_uniform_call_reflect_core q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->
- match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,Σ ⨾ Γ ⊢ source : T->nested_typed_nonproof Σ Γ source->
+ match source with tUp _ _ _|tUpA _ _ _=>False|_=>True end->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
-   (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
+   ((Σ ⨾ Δ ⊢ child : U)*(All(fun p=>∑ V,Σ ⨾ Δ ⊢ p : V)formals*
      ((forall owner u,nested_parameter_instance (Σ:=Σ) owner u Γ ps->nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
@@ -496,10 +496,10 @@ Proof.
    split;[exact parameters|]. split;[exact(fun _ _ i=>i)|]. now rw erased_child.
 Qed.
 Lemma declaration_uniform_call_reflect q parent(step:nested_typed_call_descent declarations q parent):
- forall Γ ps source T,typing Σ Γ source T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall Γ ps source T,Σ ⨾ Γ ⊢ source : T->nested_typed_nonproof Σ Γ source->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  parent=(trans_local Γ,(map trans ps,trans source))->
  ∥∑ Δ child U formals,Relation_Operators.clos_trans _ (nested_typed_source_descent Σ)(Δ,child)(Γ,source)*
-   (typing Σ Δ child U*(All(fun p=>∑ V,typing Σ Δ p V)formals*
+   ((Σ ⨾ Δ ⊢ child : U)*(All(fun p=>∑ V,Σ ⨾ Δ ⊢ p : V)formals*
      ((forall owner u,nested_parameter_instance (Σ:=Σ) owner u Γ ps->nested_parameter_instance (Σ:=Σ) owner u Δ formals)*
      (q=(trans_local Δ,(map trans formals,trans child))))))∥.
 Proof.
@@ -518,7 +518,7 @@ Context(owner marker:inductive)(u:Instance.t)(members nrec:nat).
 Let preferred:=declaration_uniform_body declarations run owner marker u members nrec.
 Theorem declaration_uniform_accessible Γ t
  (accessible:Acc(nested_typed_source_descent Σ)(Γ,t)):
- forall T ps,typing Σ Γ t T->All(fun p=>∑ U,typing Σ Γ p U)ps->
+ forall T ps,Σ ⨾ Γ ⊢ t : T->All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps->
  (forall j, j < members -> nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ ps)->
  exists result,graph preferred(trans_local Γ,(map trans ps,trans t))result.
 Proof.
@@ -562,8 +562,8 @@ Proof.
    eapply orec_returns_bind;[apply nested_candidate_lift_returns;exact classified|exact executed].
 Qed.
 
-Theorem declaration_uniform_total Γ t T ps (typed:typing Σ Γ t T)
- (parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
+Theorem declaration_uniform_total Γ t T ps (typed:Σ ⨾ Γ ⊢ t : T)
+ (parameters:All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps)
  (instances:forall j, j < members -> nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ ps):
  exists result,declaration_uniform_abstraction declarations run owner marker u members nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ result.
@@ -609,7 +609,7 @@ Proof.
 Qed.
 
 Lemma declaration_uniform_node Γ ps t T result
- (typed:typing Σ Γ t T)
+ (typed:Σ ⨾ Γ ⊢ t : T)
  (execution:graph preferred(trans_local Γ,(map trans ps,trans t))result):
  result=Some(trans t) \/
  (∥nested_typed_nonproof Σ Γ t∥ /\
@@ -629,7 +629,7 @@ Qed.
 
 Theorem declaration_uniform_complete : forall ps Γ t,
  declaration_uniform_certificate Σ owner u members nrec ps Γ t ->
- forall T, typing Σ Γ t T -> All(fun p=>∑ U,typing Σ Γ p U)ps ->
+ forall T, Σ ⨾ Γ ⊢ t : T -> All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps ->
  (forall j, j < members -> nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ ps) ->
  forall result, graph preferred(trans_local Γ,(map trans ps,trans t))result -> result<>None.
 Proof.
@@ -736,7 +736,7 @@ Qed.
 
 Corollary declaration_uniform_abstraction_complete Γ ps t T result
  (certificate:declaration_uniform_certificate Σ owner u members nrec ps Γ t)
- (typed:typing Σ Γ t T)(parameters:All(fun p=>∑ U,typing Σ Γ p U)ps)
+ (typed:Σ ⨾ Γ ⊢ t : T)(parameters:All(fun p=>∑ U,Σ ⨾ Γ ⊢ p : U)ps)
  (instances:forall j, j < members -> nested_parameter_instance (Σ:=Σ) (mkInd owner.(inductive_mind) j) u Γ ps)
  (execution:declaration_uniform_abstraction declarations run owner marker u members nrec
    (trans_local Γ)(map trans ps)(trans t) ↦ result):

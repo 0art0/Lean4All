@@ -602,7 +602,7 @@ Qed.
 
 Lemma cenv_unique ns m ce : cenv_at ns m = Some ce -> names_unique (map canon_name ns) = true.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb _ _ || _ || _) eqn:hb; [discriminate|]. intros _.
+  unfold cenv_at. destruct (_ || _) eqn:hb; [discriminate|]. intros _.
   apply orb_false_iff in hb as [_ hb]. now apply negb_false_iff in hb.
 Qed.
 
@@ -637,7 +637,7 @@ Proof.
     exists (Some (contract_x H b0)). unfold canon_term. rewrite hb0'. split; [reflexivity|]. now exists b0. }
   destruct hbx as (bx & hbx1 & hbx2).
   set (x0 := {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := contract_x H tyx; xc_body := bx;
-                xc_theorem := false |}).
+                xc_theorem := false; xc_irreducible := false; xc_hints := match bx with Some _ => HRegular 0 | None => HOpaque end  |}).
   assert (hy : canon_decl_at H m (XDConst c) = Some (XDConst x0)).
   { cbn [canon_decl_at]. rewrite hce. unfold canon_term at 1. rewrite htyx. cbn [option_map]. rewrite hbx1. reflexivity. }
   exists c, m, (XDConst x0). split; [exact hc|]. split; [reflexivity|]. split; [exact hy|].
@@ -1526,7 +1526,7 @@ Proof.
   rewrite (imap_level_params env (xi_univs i) ius hius) in hth. cbn [ibind] in hth.
   unfold tref in hth. destruct (symbol_of (symbol_table ds) (xi_name i)) as [sy| |] eqn:hsy; cbn [ibind] in hth;
     try discriminate.
-  rewrite (symbol_of_ind ds Hnm i sy hi hsy) in hth. destruct Nat.ltb; [discriminate|].
+  rewrite (symbol_of_ind ds Hnm i sy hi hsy) in hth.
   destruct negb; [discriminate|].
   destruct (instance_of ius) as [u| |]; cbn [ibind] in hth; try discriminate. injection hth as <-.
   cbn [ref_term] in hde.
@@ -1617,7 +1617,7 @@ Lemma last_not_rel0_of l : l <> [] -> Forall (fun x => x <> tRel 0) l -> last_no
 Proof.
   intros hne h. destruct (exists_last hne) as (l' & x & ->). unfold last_not_rel0. rewrite last_last.
   apply Forall_app in h as [_ h]. inversion h as [|? ? hx _]; subst.
-  destruct x as [[|]| | | | | | | | | | | | | | | | | | |]; try reflexivity. now exfalso.
+  destruct x as [[|]| | | | | | | | | | | | | | | | | | | | ]; try reflexivity. now exfalso.
 Qed.
 
 Lemma vars_not_rel0 c t : c < t -> Forall (fun x => x <> tRel 0) (vars c t).

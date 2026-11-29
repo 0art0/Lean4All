@@ -5,9 +5,9 @@
 From Stdlib Require Import ssreflect ssrbool.
 From Stdlib Require Import Lia.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config BasicAst.
+From MetaRocq.Common Require Import config BasicAst NatRegistration.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICOnFreeVars PCUICEquality
-     PCUICCases PCUICTyping PCUICCumulativitySpec.
+     PCUICCases PCUICTyping PCUICCumulativitySpec PCUICNatLiteralShape.
 
 Set Default Goal Selector "!".
 
@@ -304,6 +304,8 @@ Section ConversionSize.
                     (mx (tsize _ _ _ _ ht) (mx (tsize _ _ _ _ ht')
                        (conv_ctx_inst_size
                           (fun _ _ _ _ c => convSpec0_size c) ha))))
+    | conv_nat_view _ _ _ hn hv =>
+        S (mx (tsize _ _ _ _ hn) (tsize _ _ _ _ hv))
     end.
 
 End ConversionSize.
@@ -315,6 +317,7 @@ Fixpoint typing_size' {cf : checker_flags} {gc : GuardChecker}
   (Σ : global_env_ext) (Γ : context) (t T : term) (d : Σ ;;; Γ |- t : T)
   {struct d} : size :=
   match d with
+  | type_Nat Σ Γ _ _ _ _ w _ => S (S (All_local_env_c_size (@typing_size' cf gc Σ) _ w))
   | type_Rel Σ Γ _ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
   | type_Sort Σ Γ _ w _ => S (All_local_env_c_size (@typing_size' cf gc Σ) _ w)
   | type_Prod Σ Γ _ _ _ _ _ lt h =>
@@ -383,17 +386,17 @@ Arguments typing_size' {cf gc Σ Γ t T} d.
     [typing] and [typing_size']. *)
 Abbreviation conv_size c := (convSpec0_size (@typing_size' _ _) c).
 
-Lemma typing_size'_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : 0 < typing_size' d.
+Lemma typing_size'_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) : 0 < typing_size' d.
 Proof. destruct d; cbn; lia. Qed.
 
-Lemma convSpec0_size_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ  t u A} (c : convSpec0 typing Σ Γ  t u A) :
+Lemma convSpec0_size_pos {cf : checker_flags} {gc : GuardChecker} {Σ Γ  t u A} (c : Σ ⨾ Γ ⊢ t ≡ u : A) :
   0 < conv_size c.
 Proof. destruct c; cbn; lia. Qed.
 
 (** [PCUICTyping]'s [typing_wf_local_size] at [typing_size'].  Needed to hand
     the well-formedness of the fixpoint context over in the four fixpoint
     cases of [typing_convSpec0_ind], exactly as [typing_ind_env] does. *)
-Lemma typing_wf_local_size' {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) :
+Lemma typing_wf_local_size' {cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) :
   All_local_env_size (@typing_size' cf gc Σ) _ (typing_wf_local d) < typing_size' d.
 Proof.
   revert Σ Γ t T d. fix f 5.
@@ -427,22 +430,22 @@ Lemma typing_convSpec0_size_ind {cf : checker_flags} {gc : GuardChecker} (Σ : g
   (Ptyping : context -> term -> term -> Type)
   (Pconversion  : context -> term -> term -> term -> Type) :
 
-  (forall Γ t T (d : Σ ;;; Γ |- t : T),
-      (forall Γ' t' T' (d' : Σ ;;; Γ' |- t' : T'),
+  (forall Γ t T (d : Σ ⨾ Γ ⊢ t : T),
+      (forall Γ' t' T' (d' : Σ ⨾ Γ' ⊢ t' : T'),
           typing_size' d' < typing_size' d -> Ptyping Γ' t' T') ->
-      (forall Γ'  t' u' A' (c' : convSpec0 typing Σ Γ'  t' u' A'),
+      (forall Γ'  t' u' A' (c' : Σ ⨾ Γ' ⊢ t' ≡ u' : A'),
           conv_size c' < typing_size' d -> Pconversion Γ'  t' u' A') ->
       Ptyping Γ t T) ->
 
-  (forall Γ  t u A (c : convSpec0 typing Σ Γ  t u A),
-      (forall Γ' t' T' (d' : Σ ;;; Γ' |- t' : T'),
+  (forall Γ  t u A (c : Σ ⨾ Γ ⊢ t ≡ u : A),
+      (forall Γ' t' T' (d' : Σ ⨾ Γ' ⊢ t' : T'),
           typing_size' d' < conv_size c -> Ptyping Γ' t' T') ->
-      (forall Γ'  t' u' A' (c' : convSpec0 typing Σ Γ'  t' u' A'),
+      (forall Γ'  t' u' A' (c' : Σ ⨾ Γ' ⊢ t' ≡ u' : A'),
           conv_size c' < conv_size c -> Pconversion Γ'  t' u' A') ->
       Pconversion Γ  t u A) ->
 
-  (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
-  × (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pconversion Γ  t u A).
+  (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T)
+  × (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pconversion Γ  t u A).
 Proof.
   intros IHty IHcm.
   assert (main : forall n,
@@ -505,7 +508,7 @@ Section ConjHelpers.
       eapply Xt. eapply Nat.le_lt_trans; [exact Hs|exact Hle].
   Defined.
 
-  Lemma wfl_conj {Γ} (w : All_local_env (lift_typing1 (typing Σ)) Γ) :
+  Lemma wfl_conj {Γ} (w : wf_local Σ Γ) :
     All_local_env_size (@typing_size' cf gc Σ) _ w < n -> All_local_env (lift_typing1 TP) Γ.
   Proof using Σ Ptyping Pconversion n Xt Xc gc.
     induction w; intro Hle.
@@ -537,7 +540,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma all_obligations_conj {Γ l}
-    (a : All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) l) :
+    (a : All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) l) :
     all_size _ (fun x p => mx (@typing_size' cf gc Σ _ _ _ p.1) (@typing_size' cf gc Σ _ _ _ p.2)) a < n ->
     All (fun ob => TP Γ (ob_lambda ob) (ob_pi ob) × TP Γ (ob_pi ob) (tSort (ob_pi_sort ob))) l.
   Proof using Σ Ptyping Pconversion n Xt Xc.
@@ -558,7 +561,7 @@ Section ConjHelpers.
 
   (** Use the fixpoint context induction premise at the conjoined relation. *)
   Lemma fix_wfl_conj {Γ types mfix}
-    (w : All_local_env (lift_typing1 (typing Σ)) Γ)
+    (w : wf_local Σ Γ)
     (a : All (on_def_body (lift_typing1 (typing Σ)) types Γ) mfix) :
     (mfix = [] -> types = []) ->
     All_local_env_size (@typing_size' cf gc Σ) _ w < n ->
@@ -630,7 +633,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma csc_conj {Γ ci p ps mdecl idecl indices predctx}
-    (s : case_side_conditions (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    (s : case_side_conditions (fun Σ Γ => wf_local Σ Γ)
            typing Σ Γ ci p ps mdecl idecl indices predctx) :
     csc_size (@typing_size' cf gc) s < n ->
     case_side_conditions (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
@@ -643,7 +646,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma cbt_conj {Γ ci p ps mdecl idecl ptm brs}
-    (b : case_branch_typing (fun Σ Γ => All_local_env (lift_typing1 (typing Σ)) Γ)
+    (b : case_branch_typing (fun Σ Γ => wf_local Σ Γ)
            typing Σ Γ ci p ps mdecl idecl ptm brs) :
     cbt_size (@typing_size' cf gc) b < n ->
     case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
@@ -713,7 +716,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma all3_conv_conj {Γ  l1 l2 l3}
-    (a : All3 (fun t u A => convSpec0 typing Σ Γ  t u A) l1 l2 l3) :
+    (a : All3 (fun t u A => Σ ⨾ Γ ⊢ t ≡ u : A) l1 l2 l3) :
     all3_size _ (fun _ _ _ c => conv_size c) a < n -> All3 (CP  Γ) l1 l2 l3.
   Proof using Σ Ptyping Pconversion n Xt Xc gc.
     induction a as [|x y z l l' l'' r rs IH]; intro Hle; constructor.
@@ -722,7 +725,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_ctx_inst_conj {Γ inst inst' Δ}
-    (a : conv_ctx_inst (fun Δ0 t u A => convSpec0 typing Σ Δ0  t u A)
+    (a : conv_ctx_inst (fun Δ0 t u A => Σ ⨾ Δ0 ⊢ t ≡ u : A)
            Γ inst inst' Δ) :
     conv_ctx_inst_size (fun _ _ _ _ c => conv_size c) a < n ->
     conv_ctx_inst (CP ) Γ inst inst' Δ.
@@ -739,7 +742,7 @@ Section ConjHelpers.
       is kept beside [conv_ctx_inst_conj] for the consumers that compare a
       [mkApps] of real application nodes. *)
   Lemma conv_spine_inst_conj {Γ sp sp' Δ}
-    (a : conv_spine_inst (fun Δ0 t u A => convSpec0 typing Σ Δ0  t u A)
+    (a : conv_spine_inst (fun Δ0 t u A => Σ ⨾ Δ0 ⊢ t ≡ u : A)
            Γ sp sp' Δ) :
     conv_spine_inst_size (fun _ _ _ _ c => conv_size c) a < n ->
     conv_spine_inst (CP ) Γ sp sp' Δ.
@@ -757,7 +760,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_predicate_conj {Γ p p' ptel ps}
-    (h : conv_predicate (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (h : conv_predicate (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
            (eq_universe Σ ) Γ p p' ptel ps) :
     conv_ctx_inst_size (fun _ _ _ _ c => conv_size c) h.1
       + conv_size ((h.2).2).2 < n ->
@@ -770,7 +773,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_branches_conj {Γ p brs brs' typs}
-    (h : conv_branches (fun Δ t u A => convSpec0 typing Σ Δ  t u A) Γ p brs brs' typs) :
+    (h : conv_branches (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A) Γ p brs brs' typs) :
     all3_size _ (fun _ _ _ b => conv_size b.2) h < n ->
     conv_branches (CP ) Γ p brs brs' typs.
   Proof using Σ Ptyping Pconversion n Xt Xc gc.
@@ -786,8 +789,8 @@ Section ConjHelpers.
       a version where that context is a separate parameter [Δ]. *)
   Lemma all2_mfix_conj {Γ Δ} {cmp_sort} {mfix mfix' : mfixpoint}
     (h : All2 (fun d d' =>
-           (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort))) ×
-           (convSpec0 typing Σ (Γ ,,, Δ)  d.(dbody) d'.(dbody)
+           (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort)) ×
+           (Σ ⨾ Γ ,,, Δ ⊢ d.(dbody) ≡ d'.(dbody) :
               (lift0 #|Δ| d.(dtype))) ×
            Box (d.(rarg) = d'.(rarg)) × Box (eq_binder_annot d.(dname) d'.(dname))
            × Box (cmp_sort d.(dsort) d'.(dsort))) mfix mfix') :
@@ -807,7 +810,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_mfixpoint_conj {Γ cmp_sort} {mfix mfix' : mfixpoint}
-    (h : conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (h : conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
            cmp_sort Γ mfix mfix') :
     all2_size _ (fun _ _ hd => Nat.max (conv_size hd.1) (conv_size (hd.2).1)) h < n ->
     conv_mfixpoint (CP ) cmp_sort Γ mfix mfix'.
@@ -816,7 +819,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_mfixpoint_up_conj {Γ le_sort} {mfix mfix' : mfixpoint}
-    (h : conv_mfixpoint_up (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (h : conv_mfixpoint_up (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
            le_sort Γ mfix mfix') :
     all2_size _ (fun _ _ hd => conv_size hd.1) h < n ->
     conv_mfixpoint_up (CP ) le_sort Γ mfix mfix'.
@@ -829,7 +832,7 @@ Section ConjHelpers.
   Defined.
 
   Lemma conv_prims_conj {Γ Re p p'}
-    (h : conv_prims (fun Δ t u A => convSpec0 typing Σ Δ  t u A) Re Γ p p') :
+    (h : conv_prims (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A) Re Γ p p') :
     conv_prims_size (fun _ _ _ _ c => conv_size c) h < n ->
     conv_prims (CP ) Re Γ p p'.
   Proof using Σ Ptyping Pconversion n Xt Xc gc.
@@ -868,7 +871,7 @@ Section ConjImplHelpers.
 
   Lemma lt_conj_impl {Γ j} {Q : context -> term -> term -> Type} :
     lift_typing1 TP Γ j ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Δ t T) ->
     lift_typing1 Q Γ j.
   Proof using Σ Ptyping gc.
     intros H h. apply lift_typing_impl with (1 := H).
@@ -895,7 +898,7 @@ Section ConjImplHelpers.
   Qed.
 
   Lemma lt_conj_sort_typing {Γ tm ty s r} :
-    lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Σ ;;; Γ |- ty : tSort s.
+    lift_typing1 TP Γ (Judge tm ty (Some s) r) -> Σ ⨾ Γ ⊢ ty : tSort s.
   Proof using Σ Ptyping gc.
     intro X. exact (unlift_TypUniv X).1.
   Qed.
@@ -905,12 +908,12 @@ Section ConjImplHelpers.
   Proof using Σ Ptyping gc. intros [h _]. exact h.2. Qed.
 
   Lemma lt_conj_term_typing {Γ tm ty ju r} :
-    lift_typing1 TP Γ (Judge (Some tm) ty ju r) -> Σ ;;; Γ |- tm : ty.
+    lift_typing1 TP Γ (Judge (Some tm) ty ju r) -> Σ ⨾ Γ ⊢ tm : ty.
   Proof using Σ Ptyping gc. intros [h _]. exact h.1. Qed.
 
   Lemma wfl_conj_impl {Γ} {Q : context -> term -> term -> Type} :
     All_local_env (lift_typing1 TP) Γ ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All_local_env (lift_typing1 Q) Γ.
   Proof using Σ Ptyping gc.
     intros H h. eapply All_local_env_impl; tea.
@@ -919,7 +922,7 @@ Section ConjImplHelpers.
 
   Lemma all_on_def_type_conj_impl {Γ mfix} {Q : context -> term -> term -> Type} :
     All (on_def_type (lift_typing1 TP) Γ) mfix ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All (on_def_type (lift_typing1 Q) Γ) mfix.
   Proof using Σ Ptyping gc.
     intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
@@ -927,7 +930,7 @@ Section ConjImplHelpers.
 
   Lemma all_on_def_body_conj_impl {types Γ mfix} {Q : context -> term -> term -> Type} :
     All (on_def_body (lift_typing1 TP) types Γ) mfix ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Δ t T) ->
     All (on_def_body (lift_typing1 Q) types Γ) mfix.
   Proof using Σ Ptyping gc.
     intros H h. eapply All_impl; tea. intros d Hd. exact (lt_conj_impl Hd h).
@@ -935,7 +938,7 @@ Section ConjImplHelpers.
 
   Lemma ctx_inst_conj_impl {Γ args Δ} {Q : context -> term -> term -> Type} :
     ctx_inst (TPΣ Σ) Γ args Δ ->
-    (forall Δ' t T, Σ ;;; Δ' |- t : T -> Ptyping Δ' t T -> Q Δ' t T) ->
+    (forall Δ' t T, Σ ⨾ Δ' ⊢ t : T -> Ptyping Δ' t T -> Q Δ' t T) ->
     ctx_inst Q Γ args Δ.
   Proof using Σ Ptyping gc.
     intros H h. eapply ctx_inst_impl; tea.
@@ -945,7 +948,7 @@ Section ConjImplHelpers.
   Lemma is_relevant_conj_impl {Γ A} {Σ' : global_env_ext}
     {Q : global_env_ext -> context -> term -> term -> Type} :
     is_relevant TPΣ Σ Γ A ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     is_relevant Q Σ' Γ A.
   Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
@@ -954,7 +957,7 @@ Section ConjImplHelpers.
   Lemma is_irrelevant_conj_impl {Γ A} {Σ' : global_env_ext}
     {Q : global_env_ext -> context -> term -> term -> Type} :
     is_irrelevant TPΣ Σ Γ A ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     is_irrelevant Q Σ' Γ A.
   Proof using Σ Ptyping gc.
     intros [s [[Hty HP] Hr]] h. exists s. split; [exact (h _ _ _ Hty HP)|exact Hr].
@@ -968,7 +971,7 @@ Section ConjImplHelpers.
     (forall u, consistent_instance_ext Σ (ind_universes mdecl) u ->
                consistent_instance_ext Σ' (ind_universes mdecl) u) ->
     (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     case_side_conditions Qwfl Q Σ' Γ ci p ps mdecl idecl indices predctx.
   Proof using Σ Ptyping gc.
     intros [] hcons hwfl h. econstructor; tea.
@@ -983,7 +986,7 @@ Section ConjImplHelpers.
     case_branch_typing (fun _ Δ => All_local_env (lift_typing1 TP) Δ) TPΣ
       Σ Γ ci p ps mdecl idecl ptm brs ->
     (forall Δ, All_local_env (lift_typing1 TP) Δ -> Qwfl Σ' Δ) ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     case_branch_typing Qwfl Q Σ' Γ ci p ps mdecl idecl ptm brs.
   Proof using Σ Ptyping gc.
     intros [wf_brs brs_ty] hwfl h. econstructor; tea.
@@ -998,7 +1001,7 @@ Section ConjImplHelpers.
     {Q : global_env_ext -> context -> term -> term -> Type} :
     primitive_typing_hyps TPΣ Σ Γ p ->
     (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
-    (forall Δ t T, Σ ;;; Δ |- t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
+    (forall Δ t T, Σ ⨾ Δ ⊢ t : T -> Ptyping Δ t T -> Q Σ' Δ t T) ->
     primitive_typing_hyps Q Σ' Γ p.
   Proof using Σ Ptyping gc.
     intros [i|f|st|a wfl [hty HPty] [hdef HPdef] hvalue] huniv h.
@@ -1150,7 +1153,7 @@ Section ConjMapHelpers.
 
   Lemma lt_conj_map {Γ Δ j} {h : term -> term} {Q : context -> term -> term -> Type} :
     lift_typing1 TP Γ j ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     lift_typing1 Q Δ (judgment_map h j).
   Proof using Σ Ptyping gc.
@@ -1163,7 +1166,7 @@ Section ConjMapHelpers.
   Lemma all_on_def_type_conj_map {Γ Δ mfix} {h g : term -> term}
     {Q : context -> term -> term -> Type} :
     All (on_def_type (lift_typing1 TP) Γ) mfix ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     All (on_def_type (lift_typing1 Q) Δ) (map (map_def h g) mfix).
   Proof using Σ Ptyping gc.
@@ -1181,7 +1184,7 @@ Section ConjMapHelpers.
   Lemma ctx_inst_conj_map {Γ Δ args Ξ} {h : term -> term} {H H1 : context -> context}
     {Q : context -> term -> term -> Type} :
     ctx_inst (TPΣ Σ) Γ args Ξ ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Δ (h t) (h T)) ->
     H [] = [] ->
     (forall d Ξ', H (d :: Ξ') = map_decl h d :: H1 Ξ') ->
     (forall a Ξ', H (subst_telescope [a] 0 Ξ') = subst_telescope [h a] 0 (H1 Ξ')) ->
@@ -1200,7 +1203,7 @@ Section ConjMapHelpers.
   Lemma is_relevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
     {Q : global_env_ext -> context -> term -> term -> Type} :
     is_relevant TPΣ Σ Γ A ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     is_relevant Q Σ' Δ (h A).
   Proof using Σ Ptyping gc.
@@ -1211,7 +1214,7 @@ Section ConjMapHelpers.
   Lemma is_irrelevant_conj_map {Γ Δ A} {h : term -> term} {Σ' : global_env_ext}
     {Q : global_env_ext -> context -> term -> term -> Type} :
     is_irrelevant TPΣ Σ Γ A ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     is_irrelevant Q Σ' Δ (h A).
   Proof using Σ Ptyping gc.
@@ -1222,7 +1225,7 @@ Section ConjMapHelpers.
   Lemma prim_hyps_conj_map {Γ Δ p} {h : term -> term} {Σ' : global_env_ext}
     {Q : global_env_ext -> context -> term -> term -> Type} :
     primitive_typing_hyps TPΣ Σ Γ p ->
-    (forall t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
+    (forall t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T -> Q Σ' Δ (h t) (h T)) ->
     (forall s, h (tSort s) = tSort s) ->
     (forall u, wf_universe Σ u -> wf_universe Σ' u) ->
     primitive_typing_hyps Q Σ' Δ (map_prim h p).
@@ -1384,7 +1387,7 @@ Section CombinedInd.
   Lemma typing_convSpec0_ind :
 
   (* ---------------------------------------------------------------- *)
-  (* ---  the 15 [typing] constructors  ------------------------------ *)
+  (* ---  the [typing] constructors  ------------------------------ *)
   (* ---------------------------------------------------------------- *)
 
     (* T1. type_Rel *)
@@ -1401,35 +1404,35 @@ Section CombinedInd.
     (* T3. type_Prod *)
     (forall Γ na A B s1 s2,
         lift_typing1 TP Γ (j_vass_s na A s1) ->
-        Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+        Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
         Ptyping (Γ ,, vass na s1 A) B (tSort s2) ->
         Ptyping Γ (tProd na s1 s2 A B) (tSort (Sort.sort_of_product s1 s2))) ->
 
     (* T4. type_Lambda *)
     (forall Γ na A t B s1 s2,
         lift_typing1 TP Γ (j_vass_s na A s1) ->
-        Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+        Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
         Ptyping (Γ ,, vass na s1 A) B (tSort s2) ->
-        Σ ;;; Γ ,, vass na s1 A |- t : B ->
+        Σ ⨾ Γ ,, vass na s1 A ⊢ t : B ->
         Ptyping (Γ ,, vass na s1 A) t B ->
         Ptyping Γ (tLambda na s1 s2 A B t) (tProd na s1 s2 A B)) ->
 
     (* T5. type_LetIn: it sorts the body's type, as T4 sorts the codomain *)
     (forall Γ na b B t A s sA,
         lift_typing1 TP Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
-        Σ ;;; Γ ,, vdef na s b B |- A : tSort sA ->
+        Σ ⨾ Γ ,, vdef na s b B ⊢ A : tSort sA ->
         Ptyping (Γ ,, vdef na s b B) A (tSort sA) ->
-        Σ ;;; Γ ,, vdef na s b B |- t : A ->
+        Σ ⨾ Γ ,, vdef na s b B ⊢ t : A ->
         Ptyping (Γ ,, vdef na s b B) t A ->
         Ptyping Γ (tLetIn na s b B t A) (A {0 := b})) ->
 
     (* T6. type_App: the binder's judgement, as in T3 and T4 *)
     (forall Γ t na A B sA sB u,
         lift_typing1 TP Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
-        Σ ;;; Γ |- t : tProd na sA sB A B -> Ptyping Γ t (tProd na sA sB A B) ->
-        Σ ;;; Γ |- u : A -> Ptyping Γ u A ->
+        Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> Ptyping Γ t (tProd na sA sB A B) ->
+        Σ ⨾ Γ ⊢ u : A -> Ptyping Γ u A ->
         Ptyping Γ (tApp na sA sB A B t u) (B {0 := u})) ->
 
     (* T7. type_Const *)
@@ -1462,13 +1465,13 @@ Section CombinedInd.
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         let ptm := case_motive predctx p in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-        Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+        Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
-        Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+        Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         Ptyping Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
-        Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+        Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
         Ptyping Γ (case_type predctx p indices c) (tSort ps) ->
         Ptyping Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
@@ -1477,12 +1480,12 @@ Section CombinedInd.
     (forall Γ p c u mdecl idecl cdecl pdecl args s,
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
-        Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+        Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
         Ptyping Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
         ctx_inst (TPΣ Σ) Γ args
-          (List.rev (subst_instance u (ind_params mdecl : context))) ->
-        Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+          (List.rev (ind_params mdecl : context)@[u]) ->
+        Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
         Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
         eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
         Ptyping Γ (tProj p u args s c)
@@ -1522,45 +1525,49 @@ Section CombinedInd.
 
     (* T14. type_Conv  -- THE POINT: an IH for the conversion derivation *)
     (forall Γ t A B s,
-        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
-        Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->
+        Σ ⨾ Γ ⊢ t : A -> Ptyping Γ t A ->
+        Σ ⨾ Γ ⊢ B : tSort s -> Ptyping Γ B (tSort s) ->
         conv_relationT Γ  A B (tSort s) -> Pconversion Γ  A B (tSort s) ->
         Ptyping Γ t B) ->
 
     (* T15. type_Up *)
     (forall Γ A s s',
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Ptyping Γ (tUp s s' A) (tSort s')) ->
 
     (* T16. type_Raise *)
     (forall Γ t A s s',
-        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ t : A -> Ptyping Γ t A ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Ptyping Γ t (tUp s s' A)) ->
 
     (* T17. type_Lower *)
     (forall Γ t A s s',
-        Σ ;;; Γ |- t : tUp s s' A -> Ptyping Γ t (tUp s s' A) ->
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ t : tUp s s' A -> Ptyping Γ t (tUp s s' A) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Ptyping Γ t A) ->
 
     (* T18. type_UpA *)
     (forall Γ na sA sB A B s s' sT sU f,
         wflP Γ ->
-        Σ ;;; Γ |- f : tProd na sA sB A B -> Ptyping Γ f (tProd na sA sB A B) ->
-        Σ ;;; Γ |- tProd na sA sB A B : tSort sT -> Ptyping Γ (tProd na sA sB A B) (tSort sT) ->
+        Σ ⨾ Γ ⊢ f : tProd na sA sB A B -> Ptyping Γ f (tProd na sA sB A B) ->
+        Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort sT -> Ptyping Γ (tProd na sA sB A B) (tSort sT) ->
         arity_concl B = Some s ->
         arity_relevant (tProd na sA sB A B) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
-        Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+        Σ ⨾ Γ ⊢ arity_up (tProd na sA sB A B) s' : tSort sU ->
         Ptyping Γ (arity_up (tProd na sA sB A B) s') (tSort sU) ->
         Ptyping Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+    (* T18. type_Nat: the payload is an atomic binary value. *)
+    (forall Γ key value md (view : literal_nat_rule_view key md),
+        wflP Γ -> lookup_env Σ.1 key = Some (InductiveDecl md) ->
+        Ptyping Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
 
   (* ---------------------------------------------------------------- *)
-  (* ---  the 29 [convSpec0] constructors  -------------------------- *)
+  (* ---  the [convSpec0] constructors  -------------------------- *)
   (* ---------------------------------------------------------------- *)
 
     (* C1. conv_Trans *)
@@ -1577,13 +1584,13 @@ Section CombinedInd.
 
     (* C3. conv_Refl *)
     (forall Γ  t A,
-        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
+        Σ ⨾ Γ ⊢ t : A -> Ptyping Γ t A ->
         Pconversion Γ  t t A) ->
 
     (* C4. conv_Conv -- two recursive conversion premises plus the typing of the new type. *)
     (forall Γ  t u A B s,
         conv_relationT Γ  t u A -> Pconversion Γ  t u A ->
-        Σ ;;; Γ |- B : tSort s -> Ptyping Γ B (tSort s) ->
+        Σ ⨾ Γ ⊢ B : tSort s -> Ptyping Γ B (tSort s) ->
         conv_relationT Γ  A B (tSort s) -> Pconversion Γ  A B (tSort s) ->
         Pconversion Γ  t u B) ->
 
@@ -1688,13 +1695,13 @@ Section CombinedInd.
         let ptm' := case_motive predctx' p' in
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         eq_sort Σ  ps ps' ->
-        Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+        Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
-        Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+        Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
         Ptyping Γ (case_type predctx p indices c) (tSort ps) ->
-        Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+        Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
         Ptyping (Γ ,,, predctx') p'.(preturn) (tSort ps') ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl indices' predctx' ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p' ps' mdecl idecl ptm' brs' ->
@@ -1705,7 +1712,7 @@ Section CombinedInd.
         Pconversion Γ  c c'
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         conv_branches (convP ) Γ p brs brs' typs ->
-        Σ ;;; Γ |- tCase ci p' c' brs' : case_type predctx p indices c ->
+        Σ ⨾ Γ ⊢ tCase ci p' c' brs' : case_type predctx p indices c ->
         Ptyping Γ (tCase ci p' c' brs') (case_type predctx p indices c) ->
         Pconversion Γ  (tCase ci p c brs) (tCase ci p' c' brs')
                     (case_type predctx p indices c)) ->
@@ -1718,10 +1725,10 @@ Section CombinedInd.
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         #|args| = ind_npars mdecl ->
-        Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+        Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
         Ptyping Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u]) (tSort s) ->
         conv_ctx_inst (convP ) Γ args args'
-          (List.rev (subst_instance u (ind_params mdecl : context))) ->
+          (List.rev (ind_params mdecl : context)@[u]) ->
         conv_relationT Γ  c c' (tInd p.(proj_ind) u args) ->
         Pconversion Γ  c c' (tInd p.(proj_ind) u args) ->
         eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
@@ -1774,11 +1781,11 @@ Section CombinedInd.
     (* C17. conv_beta *)
     (forall Γ  na A t a B sA sB na' A' B' sA' sB',
         lift_typing1 TP Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
-        Σ ;;; Γ ,, vass na sA A |- t : B -> Ptyping (Γ ,, vass na sA A) t B ->
-        Σ ;;; Γ |- a : A -> Ptyping Γ a A ->
-        Σ ;;; Γ |- (tLambda na' sA' sB' A' B' t) : tProd na sA sB A B ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ t : B -> Ptyping (Γ ,, vass na sA A) t B ->
+        Σ ⨾ Γ ⊢ a : A -> Ptyping Γ a A ->
+        Σ ⨾ Γ ⊢ (tLambda na' sA' sB' A' B' t) : tProd na sA sB A B ->
         Ptyping Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
         Pconversion Γ  (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a)
                     (t {0 := a}) (B {0 := a})) ->
@@ -1786,8 +1793,8 @@ Section CombinedInd.
     (* C18. conv_zeta *)
     (forall Γ  na A t a B sA sB,
         lift_typing1 TP Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
-        Σ ;;; Γ ,, vdef na sA a A |- t : B -> Ptyping (Γ ,, vdef na sA a A) t B ->
-        Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vdef na sA a A ⊢ t : B -> Ptyping (Γ ,, vdef na sA a A) t B ->
+        Σ ⨾ Γ ,, vdef na sA a A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vdef na sA a A) B (tSort sB) ->
         Pconversion Γ  (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a})) ->
 
@@ -1805,7 +1812,7 @@ Section CombinedInd.
         declared_inductive Σ ci.(ci_ind) mdecl idecl ->
         cmp_universe_instance (eq_universe Σ ) u p.(puinst) ->
         idecl.(ind_relevance) = Relevant ->
-        Σ ;;; Γ |- tConstruct ci.(ci_ind) c u args
+        Σ ⨾ Γ ⊢ tConstruct ci.(ci_ind) c u args
                 : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         Ptyping Γ (tConstruct ci.(ci_ind) c u args)
                   (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
@@ -1816,11 +1823,11 @@ Section CombinedInd.
           (List.rev (cstr_telescope ci.(ci_ind) mdecl cdecl p.(puinst))) ->
         cstr_node_type ci.(ci_ind) mdecl cdecl p.(puinst) args
           = tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-        Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+        Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
-        Σ ;;; Γ |- case_type predctx p indices
+        Σ ⨾ Γ ⊢ case_type predctx p indices
           (tConstruct ci.(ci_ind) c u args) : tSort ps ->
         Ptyping Γ (case_type predctx p indices
           (tConstruct ci.(ci_ind) c u args)) (tSort ps) ->
@@ -1839,15 +1846,15 @@ Section CombinedInd.
         idecl.(ind_relevance) = Irrelevant ->
         (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
         constructor_fields_are_proofs cdecl = true ->
-        Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+        Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         Ptyping Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         is_irrelevant TPΣ Σ Γ
           (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-        Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+        Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
         Ptyping (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         case_side_conditions (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl indices predctx ->
         case_branch_typing (fun _ Δ => wflP Δ) TPΣ Σ Γ ci p ps mdecl idecl ptm brs ->
-        Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+        Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
         Ptyping Γ (case_type predctx p indices c) (tSort ps) ->
         nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
         nth_error brs 0 = Some br ->
@@ -1866,21 +1873,21 @@ Section CombinedInd.
 
     (* C22. conv_fix *)
     (forall Γ  mfix idx args narg fn arg Targ T,
-        Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+        Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
         Ptyping Γ (mkApps (tFix mfix idx) args) T ->
         unfold_fix mfix idx = Some (narg, fn) ->
         is_constructor narg (map aa_arg args) = true ->
         nth_error args narg = Some arg ->
-        Σ ;;; Γ |- arg.(aa_arg) : Targ ->
+        Σ ⨾ Γ ⊢ arg.(aa_arg) : Targ ->
         Ptyping Γ arg.(aa_arg) Targ ->
         is_relevant TPΣ Σ Γ Targ ->
         Pconversion Γ  (mkApps (tFix mfix idx) args) (mkApps fn args) T) ->
 
     (* C23. conv_cofix_proj *)
     (forall Γ  p u pars sp mfix idx args narg fn T,
-        Σ ;;; Γ |- tProj p u pars sp (mkApps (tCoFix mfix idx) args) : T ->
+        Σ ⨾ Γ ⊢ tProj p u pars sp (mkApps (tCoFix mfix idx) args) : T ->
         Ptyping Γ (tProj p u pars sp (mkApps (tCoFix mfix idx) args)) T ->
-        Σ ;;; Γ |- tProj p u pars sp (mkApps fn args) : T ->
+        Σ ⨾ Γ ⊢ tProj p u pars sp (mkApps fn args) : T ->
         Ptyping Γ (tProj p u pars sp (mkApps fn args)) T ->
         unfold_cofix mfix idx = Some (narg, fn) ->
         Pconversion Γ  (tProj p u pars sp (mkApps (tCoFix mfix idx) args))
@@ -1888,18 +1895,18 @@ Section CombinedInd.
 
     (* C24. conv_delta *)
     (forall Γ  c decl body (isdecl : declared_constant Σ c decl) u,
-        Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
+        Σ ⨾ Γ ⊢ tConst c u : decl.(cst_type)@[u] ->
         Ptyping Γ (tConst c u) decl.(cst_type)@[u] ->
         decl.(cst_body) = Some body ->
         Pconversion Γ  (tConst c u) body@[u] decl.(cst_type)@[u]) ->
 
     (* C25. conv_proj *)
     (forall Γ  p u pars sp mdecl idecl cdecl pdecl args u' arg T,
-        Σ ;;; Γ |- tProj p u pars sp
+        Σ ⨾ Γ ⊢ tProj p u pars sp
                      (tConstruct p.(proj_ind) 0 u' args) : T ->
         Ptyping Γ (tProj p u pars sp
                      (tConstruct p.(proj_ind) 0 u' args)) T ->
-        Σ ;;; Γ |- arg : T -> Ptyping Γ arg T ->
+        Σ ⨾ Γ ⊢ arg : T -> Ptyping Γ arg T ->
         nth_error args (p.(proj_npars) + p.(proj_arg)) = Some arg ->
         declared_projection Σ p mdecl idecl cdecl pdecl ->
         ctx_inst (TPΣ Σ) Γ args
@@ -1919,14 +1926,14 @@ Section CombinedInd.
         n6.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
         Sort.is_propositional m3.(aa_scod) = false ->
-        Σ ;;; Γ |- n6.(aa_arg) : Tq ->
+        Σ ⨾ Γ ⊢ n6.(aa_arg) : Tq ->
         Ptyping Γ n6.(aa_arg) Tq ->
         is_relevant TPΣ Σ Γ Tq ->
-        Σ ;;; Γ |- mkApps (tConst lift u)
+        Σ ⨾ Γ ⊢ mkApps (tConst lift u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args) : T ->
         Ptyping Γ (mkApps (tConst lift u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
-        Σ ;;; Γ |- mkApps n4.(aa_arg) (fa :: args) : T ->
+        Σ ⨾ Γ ⊢ mkApps n4.(aa_arg) (fa :: args) : T ->
         Ptyping Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
         Pconversion Γ  (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args))
                     (mkApps n4.(aa_arg) (fa :: args)) T) ->
@@ -1939,33 +1946,33 @@ Section CombinedInd.
         decl'.(cst_quot) = Some QuotMk ->
         n5.(aa_arg) = mkApps (tConst mk u') [m1; m2; m3] ->
         fa.(aa_arg) = m3.(aa_arg) ->
-        Σ ;;; Γ |- n5.(aa_arg) : Tq ->
+        Σ ⨾ Γ ⊢ n5.(aa_arg) : Tq ->
         Ptyping Γ n5.(aa_arg) Tq ->
         is_relevant TPΣ Σ Γ Tq ->
-        Σ ;;; Γ |- mkApps (tConst ind u)
+        Σ ⨾ Γ ⊢ mkApps (tConst ind u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: args) : T ->
         Ptyping Γ (mkApps (tConst ind u)
                      (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T ->
-        Σ ;;; Γ |- mkApps n4.(aa_arg) (fa :: args) : T ->
+        Σ ⨾ Γ ⊢ mkApps n4.(aa_arg) (fa :: args) : T ->
         Ptyping Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
         Pconversion Γ  (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args))
                     (mkApps n4.(aa_arg) (fa :: args)) T) ->
 
     (* C28. conv_PI *)
     (forall Γ  t u A,
-        Σ ;;; Γ |- t : A -> Ptyping Γ t A ->
-        Σ ;;; Γ |- u : A -> Ptyping Γ u A ->
+        Σ ⨾ Γ ⊢ t : A -> Ptyping Γ t A ->
+        Σ ⨾ Γ ⊢ u : A -> Ptyping Γ u A ->
         is_irrelevant TPΣ Σ Γ A ->
         Pconversion Γ  t u A) ->
 
     (* C29. conv_η_fun *)
     (forall Γ  na t u A B sA sB,
         lift_typing1 TP Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
-        Σ ;;; Γ |- t : tProd na sA sB A B ->
+        Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
         Ptyping Γ t (tProd na sA sB A B) ->
-        Σ ;;; Γ |- u : tProd na sA sB A B ->
+        Σ ⨾ Γ ⊢ u : tProd na sA sB A B ->
         Ptyping Γ u (tProd na sA sB A B) ->
         conv_relationT (Γ ,, vass na sA A)
           (tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0))
@@ -1979,9 +1986,9 @@ Section CombinedInd.
     (forall Γ  t u ind mdecl idecl cdecl univ args,
         declared_constructor Σ (ind, 0) mdecl idecl cdecl ->
         eta_record idecl = true ->
-        Σ ;;; Γ |- t : tInd ind univ args ->
+        Σ ⨾ Γ ⊢ t : tInd ind univ args ->
         Ptyping Γ t (tInd ind univ args) ->
-        Σ ;;; Γ |- u : tInd ind univ args ->
+        Σ ⨾ Γ ⊢ u : tInd ind univ args ->
         Ptyping Γ u (tInd ind univ args) ->
         conv_relationT Γ  (record_eta ind mdecl idecl cdecl univ args t)
                       (record_eta ind mdecl idecl cdecl univ args u)
@@ -1994,14 +2001,14 @@ Section CombinedInd.
     (* C31. conv_Raise *)
     (forall Γ  t u A s s',
         conv_relationT Γ  t u A -> Pconversion Γ  t u A ->
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Pconversion Γ  t u (tUp s s' A)) ->
 
     (* C32. conv_Lower *)
     (forall Γ  t u A s s',
         conv_relationT Γ  t u (tUp s s' A) -> Pconversion Γ  t u (tUp s s' A) ->
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
         Pconversion Γ  t u A) ->
 
@@ -2016,13 +2023,13 @@ Section CombinedInd.
 
     (* C34. conv_up_refl *)
     (forall Γ  A s s',
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> eq_sort Σ  s s' ->
         Pconversion Γ  (tUp s s' A) A (tSort s')) ->
 
     (* C35. conv_up_up *)
     (forall Γ  A s s' s'',
-        Σ ;;; Γ |- A : tSort s -> Ptyping Γ A (tSort s) ->
+        Σ ⨾ Γ ⊢ A : tSort s -> Ptyping Γ A (tSort s) ->
         wf_sort Σ s' -> wf_sort Σ s'' ->
         leq_sort (global_ext_constraints Σ) s s' ->
         leq_sort (global_ext_constraints Σ) s' s'' ->
@@ -2031,7 +2038,7 @@ Section CombinedInd.
     (* C36. conv_up_Prod *)
     (forall Γ  na A B sA sB s',
         lift_typing1 TP Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
         wf_sort Σ s' ->
         leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s' ->
@@ -2041,9 +2048,9 @@ Section CombinedInd.
     (* C37. conv_up_dom *)
     (forall Γ  na A B s1 s1' s2,
         lift_typing1 TP Γ (j_vass_s na A s1) ->
-        Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
+        Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
         Ptyping (Γ ,, vass na s1 A) B (tSort s2) ->
-        Σ ;;; Γ ,, vass na s1' (tUp s1 s1' A) |- B : tSort s2 ->
+        Σ ⨾ Γ ,, vass na s1' (tUp s1 s1' A) ⊢ B : tSort s2 ->
         Ptyping (Γ ,, vass na s1' (tUp s1 s1' A)) B (tSort s2) ->
         wf_sort Σ s1' -> wf_sort Σ (Sort.sort_of_product s1' s2) ->
         leq_sort (global_ext_constraints Σ) s1 s1' ->
@@ -2055,28 +2062,28 @@ Section CombinedInd.
     (forall Γ  ci p c brs s' T,
         wf_sort Σ s' ->
         leq_sort (global_ext_constraints Σ) p.(psort) s' ->
-        Σ ;;; Γ |- tCase ci (lift_predicate p s') c brs : T -> Ptyping Γ (tCase ci (lift_predicate p s') c brs) T ->
-        Σ ;;; Γ |- tCase ci p c brs : T -> Ptyping Γ (tCase ci p c brs) T ->
+        Σ ⨾ Γ ⊢ tCase ci (lift_predicate p s') c brs : T -> Ptyping Γ (tCase ci (lift_predicate p s') c brs) T ->
+        Σ ⨾ Γ ⊢ tCase ci p c brs : T -> Ptyping Γ (tCase ci p c brs) T ->
         Pconversion Γ  (tCase ci (lift_predicate p s') c brs) (tCase ci p c brs) T) ->
 
     (* C39. conv_fix_up *)
     (forall Γ  mfix mfix' idx T,
-        Σ ;;; Γ |- tFix mfix' idx : T -> Ptyping Γ (tFix mfix' idx) T ->
-        Σ ;;; Γ |- tFix mfix idx : T -> Ptyping Γ (tFix mfix idx) T ->
+        Σ ⨾ Γ ⊢ tFix mfix' idx : T -> Ptyping Γ (tFix mfix' idx) T ->
+        Σ ⨾ Γ ⊢ tFix mfix idx : T -> Ptyping Γ (tFix mfix idx) T ->
         conv_mfixpoint_up (convP ) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
         Pconversion Γ  (tFix mfix' idx) (tFix mfix idx) T) ->
 
     (* C40. conv_cofix_up *)
     (forall Γ  mfix mfix' idx T,
-        Σ ;;; Γ |- tCoFix mfix' idx : T -> Ptyping Γ (tCoFix mfix' idx) T ->
-        Σ ;;; Γ |- tCoFix mfix idx : T -> Ptyping Γ (tCoFix mfix idx) T ->
+        Σ ⨾ Γ ⊢ tCoFix mfix' idx : T -> Ptyping Γ (tCoFix mfix' idx) T ->
+        Σ ⨾ Γ ⊢ tCoFix mfix idx : T -> Ptyping Γ (tCoFix mfix idx) T ->
         conv_mfixpoint_up (convP ) (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
         Pconversion Γ  (tCoFix mfix' idx) (tCoFix mfix idx) T) ->
 
     (* C41. conv_UpA *)
     (forall Γ T T' s' t' f f' sU,
-        Σ ;;; Γ |- tUpA T s' f : arity_up T s' -> Ptyping Γ (tUpA T s' f) (arity_up T s') ->
-        Σ ;;; Γ |- tUpA T' t' f' : arity_up T s' -> Ptyping Γ (tUpA T' t' f') (arity_up T s') ->
+        Σ ⨾ Γ ⊢ tUpA T s' f : arity_up T s' -> Ptyping Γ (tUpA T s' f) (arity_up T s') ->
+        Σ ⨾ Γ ⊢ tUpA T' t' f' : arity_up T s' -> Ptyping Γ (tUpA T' t' f') (arity_up T s') ->
         conv_relationT Γ T T' (tSort sU) -> Pconversion Γ T T' (tSort sU) ->
         eq_sort Σ s' t' ->
         conv_relationT Γ f f' T -> Pconversion Γ f f' T ->
@@ -2085,13 +2092,13 @@ Section CombinedInd.
     (* C42. conv_upA_beta *)
     (forall Γ na sA sB A B na' sA' sB' A' B' s s' f a,
         lift_typing1 TP Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         Ptyping (Γ ,, vass na sA A) B (tSort sB) ->
-        Σ ;;; Γ |- a : A -> Ptyping Γ a A ->
+        Σ ⨾ Γ ⊢ a : A -> Ptyping Γ a A ->
         arity_concl B' = Some s ->
-        Σ ;;; Γ |- tUpA (tProd na' sA' sB' A' B') s' f : tProd na sA sB A B ->
+        Σ ⨾ Γ ⊢ tUpA (tProd na' sA' sB' A' B') s' f : tProd na sA sB A B ->
         Ptyping Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B) ->
-        Σ ;;; Γ |- up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a} ->
+        Σ ⨾ Γ ⊢ up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a} ->
         Ptyping Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a}) ->
         Pconversion Γ (tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a)
           (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a})) ->
@@ -2122,23 +2129,28 @@ Section CombinedInd.
         consistent_instance_ext Σ mdecl.(ind_universes) u' ->
         cmp_universe_instance_variance (eq_universe Σ) v u u' ->
         #|pars| = mdecl.(ind_npars) -> #|pars'| = mdecl.(ind_npars) ->
-        Σ ;;; Γ |- tConstruct i k u (pars ++ fields) : T ->
+        Σ ⨾ Γ ⊢ tConstruct i k u (pars ++ fields) : T ->
         Ptyping Γ (tConstruct i k u (pars ++ fields)) T ->
-        Σ ;;; Γ |- tConstruct i k u' (pars' ++ fields') : T ->
+        Σ ⨾ Γ ⊢ tConstruct i k u' (pars' ++ fields') : T ->
         Ptyping Γ (tConstruct i k u' (pars' ++ fields')) T ->
         conv_ctx_inst (convP ) Γ (pars ++ fields) (pars ++ fields')
           (List.rev (cstr_telescope i mdecl cdecl u)) ->
         Pconversion Γ (tConstruct i k u (pars ++ fields))
           (tConstruct i k u' (pars' ++ fields')) T) ->
+    (forall Γ ind value T,
+        Σ ⨾ Γ ⊢ tNat ind value : T -> Ptyping Γ (tNat ind value) T ->
+        Σ ⨾ Γ ⊢ nat_literal_view ind value : T ->
+        Ptyping Γ (nat_literal_view ind value) T ->
+        Pconversion Γ (tNat ind value) (nat_literal_view ind value) T) ->
 
-    (forall Γ t T, Σ ;;; Γ |- t : T -> Ptyping Γ t T)
+    (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Ptyping Γ t T)
     × (forall Γ  t u A, conv_relationT Γ  t u A -> Pconversion Γ  t u A).
   Proof.
     intros XRel XSort XProd XLam XLet XApp XConst XInd XConstruct XCase XProj
-           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA.
+           XFix XCoFix XPrim XConv XUp XRaise XLower XUpA XNat.
     intros C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15 C16 C16b C17 C18 C19
            C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C31 C32 C33 C34 C35 C36 C37
-           C38 C39 C40 C41 C42 C43 C44.
+           C38 C39 C40 C41 C42 C43 C44 CNat.
     apply typing_convSpec0_size_ind.
     - intros Γ t T d IHt IHc.
       destruct d;
@@ -2146,7 +2158,7 @@ Section CombinedInd.
         | eapply XApp | eapply XConst | eapply XInd | eapply XConstruct
         | eapply XCase | eapply XProj | eapply XFix | eapply XCoFix
         | eapply XPrim | eapply XConv | eapply XUp | eapply XRaise
-        | eapply XLower | eapply XUpA ];
+        | eapply XLower | eapply XUpA | eapply XNat ];
         try solve [ fin IHt IHc ].
       (* [type_UpA] has no context premise: its context is the one of the
          lifted function's typing. *)
@@ -2163,7 +2175,7 @@ Section CombinedInd.
         | eapply C27 | eapply C28 | eapply C29 | eapply C30 | eapply C31
         | eapply C32 | eapply C33 | eapply C34 | eapply C35 | eapply C36
         | eapply C37 | eapply C38 | eapply C39 | eapply C40 | eapply C41
-        | eapply C42 | eapply C43 | eapply C44 ];
+        | eapply C42 | eapply C43 | eapply C44 | eapply CNat ];
         try solve [ fin IHt IHc ].
   Qed.
 

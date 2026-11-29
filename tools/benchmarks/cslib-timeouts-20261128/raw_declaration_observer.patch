@@ -1,0 +1,41 @@
+--- a/TemplateDirectEnvCheck.ml
++++ b/TemplateDirectEnvCheck.ml
+@@ -114,7 +114,7 @@
+     }
+ [@@@ocaml.text
+   " val direct_global_declaration :\n    bool -> direct_environment_guard -> direct_inductive_worker ->\n    ContextSet.t -> Environment.Retroknowledge.t -> Env.global_declarations\n    -> kername -> Env.global_decl -> Env.global_decl option partial *"]
+-let direct_global_declaration sprop guard check_ind univs retro =
++let direct_global_declaration_reference sprop guard check_ind univs retro =
+   let ambient = prepare_ambient_universes univs in
+   let check_universes = on_prepared_udecl_dec univs ambient in
+   fun decls ->
+@@ -161,6 +161,20 @@
+         else p_ret None
+ [@@@ocaml.text
+   " val direct_global_declarations :\n    bool -> direct_environment_guard -> direct_inductive_worker ->\n    ContextSet.t -> Environment.Retroknowledge.t -> Env.global_declarations\n    -> Env.global_declarations option partial *"]
++let direct_global_declaration sprop guard check_ind univs retro =
++ let reference=direct_global_declaration_reference sprop guard check_ind univs retro in
++ fun decls kn raw ->
++  let count=Stdlib.List.length decls in
++  let label=Byte_string.to_string(snd kn) in
++  let start=Unix.gettimeofday() in
++  Declaration_progress.emit "start" label count 0.;
++  let run=reference decls kn raw in
++  {run with Partial.value=(fun proof ->
++   let answer=run.Partial.value proof in
++   incr Declaration_progress.attempts;
++   (match answer with Some _ -> Declaration_progress.emit "checked" label (count+1) (Unix.gettimeofday()-.start)
++    |None ->Declaration_progress.emit "rejected" label count (Unix.gettimeofday()-.start));answer)}
++
+ let direct_global_declarations sprop guard check_ind univs retro =
+   let check_declaration =
+     direct_global_declaration sprop guard check_ind univs retro in
+--- a/declaration_progress.mli
++++ b/declaration_progress.mli
+@@ -8,3 +8,6 @@
+     Ast.Env.global_declarations ->
+       Ast.Env.global_env option Partial.partial ->
+         Ast.Env.global_env option Partial.partial
++
++val emit : string -> string -> int -> float -> unit
++val attempts : int ref

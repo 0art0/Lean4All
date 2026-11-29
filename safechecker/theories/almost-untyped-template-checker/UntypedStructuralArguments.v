@@ -88,10 +88,10 @@ Proof.
 Qed.
 
 Lemma structural_comparable_product_base Γ na sa sb C B X Y s x y
- (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
- (atProduct : typing Σ Γ x (tProd na sa sb C B)) (left : typing Σ Γ x X)
- (right : typing Σ Γ y Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
- typing Σ Γ y (tProd na sa sb C B).
+ (product : Σ ⨾ Γ ⊢ tProd na sa sb C B : tSort s)
+ (atProduct : Σ ⨾ Γ ⊢ x : tProd na sa sb C B) (left : Σ ⨾ Γ ⊢ x : X)
+ (right : Σ ⨾ Γ ⊢ y : Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
+ Σ ⨾ Γ ⊢ y : tProd na sa sb C B.
 Proof.
  destruct comparable as [ch|(s0 & s0' & [-> ->])].
  - pose proof (toP := PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ left atProduct).
@@ -154,8 +154,8 @@ Context (reference_defined : forall Γ t u A B s r,
   exists answer : bool, reference (trans_local Γ) (trans t) (trans u) ↦ Some answer).
 
 Theorem structural_arguments_defined Γ t u A B s r
-    (left : typing Σ Γ t A) (right : typing Σ Γ u B)
-    (sortedL : typing Σ Γ A (tSort s)) (sortedR : typing Σ Γ B (tSort r))
+    (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+    (sortedL : Σ ⨾ Γ ⊢ A : tSort s) (sortedR : Σ ⨾ Γ ⊢ B : tSort r)
     (related : lazy_delta_base_types Σ Γ A B) :
   exists answer : bool,
     TemplateStructuralArguments.run declarations universes reference

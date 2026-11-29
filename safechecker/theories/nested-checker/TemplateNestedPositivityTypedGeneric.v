@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 (** Rocq-style nonuniform opening: instantiate the uniform prefix and retain
     changing parameters abstract. The typed abstraction provider classifies
@@ -26,6 +27,7 @@ From Partial Require Import Util Partial PFix.
     public checker since 679ddfc41 (where the product would be checked under
     binders it never mentions). Apart from that, these are the public
     [nested_exhaustive_*_with] functions. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Fixpoint nested_generic_exhaustive_constructors_with (search:nested_constructor_search) heads bound rec depth ind marker u md nrec actual sources :
  orec nested_template_request nested_template_response bool :=
  match sources with
@@ -34,7 +36,7 @@ Fixpoint nested_generic_exhaustive_constructors_with (search:nested_constructor_
    let formal:=firstn nrec(map Ast.tRel(List.rev(seq 0 md.(Ast.Env.ind_npars)))) in
    orec_bind(search ind marker md nrec formal source
      (fun abstracted=>nested_template_call(nt_constructor((marker,u)::heads) bound rec depth marker u true
-       (Ast.subst0(List.rev actual)(subst_instance u abstracted)))o_ret))
+       (TemplateSyntaxSharing.shared_subst0(List.rev actual)(subst_instance u abstracted)))o_ret))
      (fun accepted=>if accepted then nested_generic_exhaustive_constructors_with search
         heads bound rec depth ind marker u md nrec actual sources else o_ret false)
  end.
@@ -77,7 +79,7 @@ if nested_template_absent kn depth t then o_ret true else
    match t with
    | Ast.tProd _ A B => if nested_template_absent kn depth A
      then nested_template_call (nt_argument heads bound (nested_template_binder_flag_in declared rec A :: rec) (S depth) B) o_ret else o_ret false
-   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (Ast.subst0 [b] B)) o_ret
+   | Ast.tLetIn _ b _ B => nested_template_call (nt_argument heads bound rec depth (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
    | _ =>
      let '(head,args) := AstUtils.decompose_app t in
      match head with

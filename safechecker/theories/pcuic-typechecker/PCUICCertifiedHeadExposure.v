@@ -28,8 +28,8 @@ Module C := TypingCertificates.
     every sort the type lives at, the form is typed there and convertible to
     the type. This is what recovery uses to retype a term along the exposure. *)
 Definition exposed_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext) Γ A u : Type :=
-  (forall s, typing Σ Γ A (tSort s) ->
-    typing Σ Γ u (tSort s) * convSpec0 typing Σ Γ  A u (tSort s))
+  (forall s, Σ ⨾ Γ ⊢ A : tSort s ->
+    (Σ ⨾ Γ ⊢ u : tSort s) * (Σ ⨾ Γ ⊢ A ≡ u : tSort s))
   * C.whnf Σ Γ u.
 
 Lemma super_sort_not_sprop s : Sort.is_sprop (Sort.super s) = false.
@@ -53,7 +53,7 @@ Proof. intros ci p c brs position d left right sorted. discriminate. Qed.
     to types makes the relation well founded everywhere, which is what lets
     [Acc_intro_generator] supply a transparent prefix. *)
 Definition sorted_head_step Γ (x y : term) : Prop :=
-  inhabited (C.whred1 Σ Γ y x) /\ ∥ ∑ s, typing Σ Γ x (tSort s) ∥.
+  inhabited (C.whred1 Σ Γ y x) /\ ∥ ∑ s, Σ ⨾ Γ ⊢ x : tSort s ∥.
 
 Lemma sorted_head_step_accessible Γ t :
   Acc (fun x y => inhabited (C.whred1 Σ Γ y x)) t -> Acc (sorted_head_step Γ) t.
@@ -73,18 +73,18 @@ Qed.
 
 (** Retype along the conversion accumulated so far, at any sort of [A]. *)
 Lemma exposed_conversion (w : wf Σ) {Γ A t T}
-    (converted : convSpec0 typing Σ Γ  A t T) s
-    (hA : typing Σ Γ A (tSort s)) :
-  typing Σ Γ t (tSort s) * convSpec0 typing Σ Γ  A t (tSort s).
+    (converted : Σ ⨾ Γ ⊢ A ≡ t : T) s
+    (hA : Σ ⨾ Γ ⊢ A : tSort s) :
+  (Σ ⨾ Γ ⊢ t : tSort s) * (Σ ⨾ Γ ⊢ A ≡ t : tSort s).
 Proof.
   pose proof (retargeted := conv_retarget (wfΣ := w) converted hA).
   exact ((conv_typing w Γ  A t (tSort s) retargeted).2, retargeted).
 Qed.
 
 Lemma exposed_step_sorted {Γ A t T}
-    (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  A t T ∥) :
-  ∥ ∑ s, typing Σ Γ t (tSort s) ∥.
+    (sortedA : ∥ ∑ s, Σ ⨾ Γ ⊢ A : tSort s ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢ A ≡ t : T ∥) :
+  ∥ ∑ s, Σ ⨾ Γ ⊢ t : tSort s ∥.
 Proof.
   pose proof wfΣ as [w].
   destruct sortedA as [[s hA]]. destruct converted as [conv].
@@ -92,10 +92,10 @@ Proof.
 Qed.
 
 Lemma exposed_trans {Γ A t u T}
-    (converted : ∥ convSpec0 typing Σ Γ  A t T ∥)
-    (typed : ∥ typing Σ Γ t T ∥)
-    (stepped : ∥ typing Σ Γ u T * convSpec0 typing Σ Γ  t u T ∥) :
-  ∥ convSpec0 typing Σ Γ  A u T ∥.
+    (converted : ∥ Σ ⨾ Γ ⊢ A ≡ t : T ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
+    (stepped : ∥ (Σ ⨾ Γ ⊢ u : T) * (Σ ⨾ Γ ⊢ t ≡ u : T) ∥) :
+  ∥ Σ ⨾ Γ ⊢ A ≡ u : T ∥.
 Proof.
   pose proof wfΣ as [w].
   destruct converted as [c1]. destruct typed as [ht]. destruct stepped as [[_ c2]].
@@ -106,8 +106,8 @@ Qed.
     on every term that has a certified step, and its guard queries are all
     answered. *)
 Lemma exposure_stop_whnf {Γ A t T}
-    (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥)
-    (typed : ∥ typing Σ Γ t T ∥) (converted : ∥ convSpec0 typing Σ Γ  A t T ∥)
+    (sortedA : ∥ ∑ s, Σ ⨾ Γ ⊢ A : tSort s ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (converted : ∥ Σ ⨾ Γ ⊢ A ≡ t : T ∥)
     (failed : guarded_head_step_using wfΣ hInj hHeads hNorm hComparison exposure_guards Γ t T typed = None) :
   ∥ exposed_head Σ Γ A t ∥.
 Proof.
@@ -141,8 +141,8 @@ Defined.
 
 (** Expose the weak-head form of a type [A], given any type [T] of [A] as data
     to type the head steps; recovery supplies the principal type. *)
-Definition certified_head_exposure Γ A T (typed : ∥ typing Σ Γ A T ∥)
-    (sortedA : ∥ ∑ s, typing Σ Γ A (tSort s) ∥) : { u : term & ∥ exposed_head Σ Γ A u ∥ }.
+Definition certified_head_exposure Γ A T (typed : ∥ Σ ⨾ Γ ⊢ A : T ∥)
+    (sortedA : ∥ ∑ s, Σ ⨾ Γ ⊢ A : tSort s ∥) : { u : term & ∥ exposed_head Σ Γ A u ∥ }.
 Proof.
   refine (exposure_loop Γ A T sortedA A
     (Acc_intro_generator 1000 (sorted_head_step_well_founded Γ) A) typed _).

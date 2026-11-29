@@ -97,9 +97,9 @@ Qed.
 
 (** A conversion read at any type of its left side. *)
 Definition rconv Γ (t t' : term) : Type :=
-  forall A, typing Σ Γ t A -> convSpec0 typing Σ Γ t t' A.
+  forall A, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t ≡ t' : A.
 
-Lemma rconv_sym {Γ t t' T} : rconv Γ t t' -> typing Σ Γ t T -> rconv Γ t' t.
+Lemma rconv_sym {Γ t t' T} : rconv Γ t t' -> Σ ⨾ Γ ⊢ t : T -> rconv Γ t' t.
 Proof.
   intros h ht A hA.
   exact (conversion_retype wfΣ (conv_Sym typing Σ Γ _ _ _ (h T ht)) hA).

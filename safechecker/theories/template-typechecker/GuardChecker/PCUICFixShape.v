@@ -344,7 +344,7 @@ Section Abstract.
       if (k + nloc <=? i) && (i <? k + nloc + nfix)
       then call k (k + nloc + nfix - 1 - i) stk
       else ret (abstract_var k i)
-    | tVar _ | tSort _ | tConst _ _ => ret t
+    | tVar _ | tSort _ | tConst _ _ | tNat _ _ => ret t
     | tUp s s' A => obind (abs k A) (fun A' => ret (tUp s s' A'))
     | tUpA T s' f =>
       obind (abs k T) (fun T' => obind (abs k f) (fun f' => ret (tUpA T' s' f')))

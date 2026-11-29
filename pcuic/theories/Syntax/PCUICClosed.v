@@ -216,7 +216,7 @@ Proof.
 Qed.
 
 Lemma closedn_subst_instance k t u :
-  closedn k (subst_instance u t) = closedn k t.
+  closedn k t@[u] = closedn k t.
 Proof.
   revert k.
   induction t in |- * using term_forall_list_ind; intros;
@@ -354,7 +354,7 @@ Proof.
 Qed.
 
 Lemma closedn_subst_instance_context {k Γ u} :
-  closedn_ctx k (subst_instance u Γ) = closedn_ctx k Γ.
+  closedn_ctx k Γ@[u] = closedn_ctx k Γ.
 Proof.
   rw !test_context_k_eq.
   rw rev_subst_instance.

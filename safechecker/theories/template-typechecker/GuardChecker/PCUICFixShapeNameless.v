@@ -52,7 +52,7 @@ Proof.
     rw /map_def_anon /map_def /=. f_equal; solve_all.
 Qed.
 
-Lemma nl_subst_instance u t : nl (subst_instance u t) = subst_instance u (nl t).
+Lemma nl_subst_instance u t : nl t@[u] = (nl t)@[u].
 Proof.
   unfold subst_instance; cbn.
   induction t using term_forall_list_ind; cbn; try congruence.
@@ -165,7 +165,7 @@ Lemma nlctx_subst_context s k Γ :
   nlctx (subst_context s k Γ) = subst_context (map nl s) k (nlctx Γ).
 Proof. apply nlctx_fold_context_k => i x. apply nl_subst. Qed.
 
-Lemma nlctx_subst_instance u Γ : nlctx (subst_instance u Γ) = subst_instance u (nlctx Γ).
+Lemma nlctx_subst_instance u Γ : nlctx Γ@[u] = (nlctx Γ)@[u].
 Proof.
   rw /nlctx /subst_instance /= /subst_instance_context /map_context_su !map_map.
   apply map_ext => d. rw /map_decl_anon /map_decl_su /=. f_equal.
@@ -309,7 +309,7 @@ Lemma strip_prods_nl n t Δ T :
   strip_prods n t = Some (Δ, T) -> strip_prods n (nl t) = Some (nlctx Δ, nl T).
 Proof.
   induction n in t, Δ, T |- *; cbn; [now intros [= <- <-]|].
-  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
+  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | native_ind native_value ]; try discriminate. cbn.
   destruct (strip_prods n B) as [[Δ' T']|] eqn:e; cbn; [|discriminate].
   intros [= <- <-]. rw (IHn _ _ _ e) /= nlctx_app //.
 Qed.
@@ -318,7 +318,7 @@ Lemma strip_prods_s_nl n t z Δ T z' :
   strip_prods_s n t z = Some (Δ, T, z') -> strip_prods_s n (nl t) z = Some (nlctx Δ, nl T, z').
 Proof.
   induction n in t, z, Δ, T, z' |- *; cbn; [now intros [= <- <- <-]|].
-  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | ]; try discriminate. cbn.
+  rw strip_up_nl. destruct (strip_up t) as [| | | | | na sA sB A B| | | | | | | | | | | | | native_ind native_value ]; try discriminate. cbn.
   destruct (strip_prods_s n B sB) as [[[Δ' T'] z'']|] eqn:e; cbn; [|discriminate].
   intros [= <- <- <-]. rw (IHn _ _ _ _ _ e) /= nlctx_app //.
 Qed.
@@ -480,9 +480,9 @@ Proof.
   rw /def_shape_lk /map_def_anon. cbn [dtype dbody rarg].
   destruct (strip_prods (rarg d) (dtype d)) as [[Δ T]|] eqn:e; cbn [obind]; [|discriminate].
   rw (strip_prods_nl _ _ _ _ e). cbn [obind].
-  rw strip_up_nl. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | ]; try discriminate.
+  rw strip_up_nl. destruct (strip_up T) as [| | | | | na sA0 sB X B| | | | | | | | | | | | | native_ind native_value ]; try discriminate.
   cbn [nl]. rw strip_up_s_nl. destruct (strip_up_s X sA0) as [X' sA] eqn:ex.
-  destruct X' as [| | | | | | | | | | ind u args| | | | | | | ]; try discriminate. cbn [nl].
+  destruct X' as [| | | | | | | | | | ind u args| | | | | | | | native_ind native_value ]; try discriminate. cbn [nl].
   rw /nl_lookup.
   destruct (lk (inductive_mind ind)) as [mdecl|]; cbn [obind option_map]; try discriminate.
   rw length_map uniform_prefix_nl.
@@ -499,8 +499,8 @@ Proof.
   destruct (peel_lambdas body) as [nrest core] eqn:ep.
   destruct (strip_prods_s nrest B sB) as [[[Δr B'] sB']|] eqn:er; cbn [obind]; [|intros; discriminate].
   rw (strip_prods_s_nl _ _ _ _ _ _ er). cbn [obind].
-  destruct core as [| | | | | | | | | | | | ci p c brs | | | | | ]; try (intros; discriminate).
-  destruct c as [i| | | | | | | | | | | | | | | | | ]; try (intros; discriminate).
+  destruct core as [| | | | | | | | | | | | ci p c brs | | | | | | native_ind native_value ]; try (intros; discriminate).
+  destruct c as [i| | | | | | | | | | | | | | | | | | native_ind native_value ]; try (intros; discriminate).
   cbn [nl].
   destruct ((i =? nrest) && (ci_ind ci == ind)) eqn:eci; [|intros; discriminate].
   destruct (_ && sorted_prods _ _ (dtype d) && indices_ok _ _ _ _ _ _) eqn:ech;
@@ -601,6 +601,8 @@ Section AbstractNL.
       obind_inv. rw (IHt _ [] _ ha) /= nl_mkApps //.
     - (* tUpA *)
       obind_inv. rw (IHt1 _ [] _ ha) /= (IHt2 _ [] _ ha0) /= nl_mkApps //.
+    - injection h as <-. rw nl_mkApps //.
+
   Qed.
 End AbstractNL.
 

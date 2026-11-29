@@ -28,9 +28,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Lemma inductive_telescope_variables {ind md body u}
     (declared : declared_inductive Σ ind md body)
     (consistent : consistent_instance_ext Σ md.(ind_universes) u) :
-  typing Σ (ind_telescope md body u)
-    (tInd ind u (to_extended_list (ind_telescope md body u)))
-    (tSort body.(ind_sort)@[u]).
+  Σ ⨾ ind_telescope md body u ⊢
+    tInd ind u (to_extended_list (ind_telescope md body u)) :
+    tSort body.(ind_sort)@[u].
 Proof.
   pose proof (conv_boundary_ind_telescope (wfΣ := w)
     (Γ := []) localenv_nil declared consistent).1 as telescope.
@@ -50,9 +50,9 @@ Lemma constructor_conclusion_from_indices {ind md body u params args indices val
     (arguments : wf_local Σ (params ,,, args))
     (instance : ctx_inst (typing Σ) (params ,,, args) values
       (List.rev (lift_context #|args| 0 indices))) :
-  typing Σ (params ,,, args)
-    (tInd ind u (to_extended_list_k params #|args| ++ values))
-    (tSort body.(ind_sort)@[u]).
+  Σ ⨾ params ,,, args ⊢
+    tInd ind u (to_extended_list_k params #|args| ++ values) :
+    tSort body.(ind_sort)@[u].
 Proof.
   pose proof (inductive_telescope_variables declared consistent) as generic.
   rw /ind_telescope subst_instance_app_ctx parameters arity_indices in generic.
@@ -106,10 +106,10 @@ Qed.
     type is needed to establish its typing. *)
 Lemma cstr_canonical_typing {u kn i params args indices s}
     (arguments : wf_local Σ (params ,,, args))
-    (conclusion : typing Σ (params ,,, args)
-      (tInd (mkInd kn i) u (to_extended_list_k params #|args| ++ indices)) (tSort s)) :
-  typing Σ [] (cstr_canonical u kn i params args indices s)
-    (tSort (it_sort_of_prod params (it_sort_of_prod args s))).
+    (conclusion : Σ ⨾ params ,,, args ⊢
+      tInd (mkInd kn i) u (to_extended_list_k params #|args| ++ indices) : tSort s) :
+  Σ ⨾ [] ⊢ cstr_canonical u kn i params args indices s :
+    tSort (it_sort_of_prod params (it_sort_of_prod args s)).
 Proof.
   unfold cstr_canonical.
   apply (type_it_mkProd_or_LetIn w params []).

@@ -151,7 +151,7 @@ Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
 Theorem telescope_checked_local_typing kn nb n u0 (Fit : valuation -> nat -> list ZFSet -> SProp)
  (bottom : forall v E ind instance args, inductive_mind ind = kn -> inductive_ind ind < nb ->
    ∅ ∈ interp g v E (tInd ind instance args))
- (fit : forall Γ ind args A v E, inductive_mind ind = kn -> typing Σ Γ (tInd ind u0 args) A ->
+ (fit : forall Γ ind args A v E, inductive_mind ind = kn -> Σ ⨾ Γ ⊢ tInd ind u0 args : A ->
    satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
    (forall X, X ∈ interp g v E A -> X ∈ 𝕍 n) -> Fit v (inductive_ind ind) (map (interp g v E) args))
  Γ Δ sorts v E :

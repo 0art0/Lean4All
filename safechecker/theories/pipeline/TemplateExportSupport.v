@@ -47,7 +47,7 @@ Local Open Scope type_scope.
 Fixpoint pcuic_supported (t : term) : bool :=
   match t with
   | tVar _ | tEvar _ _ | tPrim _ => false
-  | tRel _ | tSort _ | tConst _ _ => true
+  | tRel _ | tSort _ | tConst _ _ | tNat _ _ => true
   | tProd _ _ _ A B => pcuic_supported A && pcuic_supported B
   | tLambda _ _ _ A _ b => pcuic_supported A && pcuic_supported b
   | tLetIn _ _ b B t _ => pcuic_supported b && pcuic_supported B && pcuic_supported t
@@ -193,11 +193,11 @@ Proof.
 Qed.
 
 Corollary typed_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> pcuic_supported t.
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ⨾ Γ ⊢ t : T -> pcuic_supported t.
 Proof. intros wfΣ hfree ty. exact (env_prop_typing typing_supported Σ wfΣ Γ t T ty hfree). Qed.
 
 Corollary typing_trans_supported {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ;;; Γ |- t : T -> exportable (trans t).
+  wf Σ.1 -> no_primitive_types Σ.1 -> Σ ⨾ Γ ⊢ t : T -> exportable (trans t).
 Proof. rw trans_supported. apply typed_supported. Qed.
 
 (** ** Substitution, lifting and contexts *)

@@ -24,8 +24,8 @@ executable = args.executable.resolve()
 timeout = int(os.environ.get("R4A_TIMEOUT", "300"))
 records = [json.loads(line) for line in (HERE / "DirectImport.ndjson").read_text().splitlines()]
 
-# The translation recurses deeply (natVal 100000 needs more than 8 MB of
-# stack); the checker inherits the limit.
+# Allow the independent deeply nested expression controls to use the
+# available stack. Natural literals themselves remain compact.
 _, hard = resource.getrlimit(resource.RLIMIT_STACK)
 resource.setrlimit(resource.RLIMIT_STACK, (hard, hard))
 
@@ -232,10 +232,8 @@ next(r["rinductive"] for r in reversed(bad) if "rinductive" in r)["finite"] = "f
 check("eta projection repair still requires record finiteness", bad, False, code=1)
 
 
-# natVal literals up to 100000 are expanded to successor chains (deep
-# recursion: this needs the raised stack).  The checker's time and memory
-# grow quadratically with the chain (natVal 10000: about 25 s and 2.4 GB),
-# so the accepted literal is 3000.
+# Binary literals stay compact through import, checking and reporting;
+# their values may exceed the old successor-chain limit.
 nat_base = [
     records[0],
     {"in": 1, "str": {"pre": 0, "str": "Nat"}}, {"in": 2, "str": {"pre": 1, "str": "zero"}},
@@ -262,8 +260,10 @@ def nat_literal(value):
                                 "hints": "opaque", "safety": "safe", "all": [5]}}]
 
 
-check("natVal 3000 is expanded", nat_literal("3000"), True)
-check("natVal 100001 is declined", nat_literal("100001"), False, code=2)
+check("natVal 3000 remains compact", nat_literal("3000"), True)
+check("natVal 100001 remains compact", nat_literal("100001"), True)
+check("natVal 2^4096 remains compact", nat_literal(str(1 << 4096)), True)
+check("malformed natVal is declined", nat_literal("12x"), False, code=2)
 
 # Dialects.  A Lean export under --rocq, a rocq4all file under --lean, and a
 # rocq4all file whose meta line lacks format.dialect (read as a Lean export,

@@ -50,8 +50,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     applying this contract. Runtime right-context/type fields need not coincide
     syntactically with the left ones. *)
 Theorem template_recursive_split_value_total Γ t u A s
- (left : typing Σ Γ t A) (right : typing Σ Γ u A)
- (sorted : typing Σ Γ A (tSort s))
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A)
+ (sorted : Σ ⨾ Γ ⊢ A : tSort s)
  (runtime_left_type : Ast.term) (runtime_left_sort : sort)
  (runtime_right_context : Ast.Env.context) (runtime_right_type : Ast.term)
  (runtime_right_sort : sort) :
@@ -60,14 +60,14 @@ Theorem template_recursive_split_value_total Γ t u A s
    (split_compare (trans_local Γ) runtime_left_type runtime_left_sort
      runtime_right_context runtime_right_type runtime_right_sort (trans t) (trans u))
      ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  exact (UntypedRecursiveCompleteness.untyped_complete
    wfΣ hInj hHeads hNorm hComparison source Γ t u A s left right sorted).
 Qed.
 
 Theorem template_recursive_split_types_total Γ X Y a b
- (left : typing Σ Γ X (tSort a)) (right : typing Σ Γ Y (tSort b))
+ (left : Σ ⨾ Γ ⊢ X : tSort a) (right : Σ ⨾ Γ ⊢ Y : tSort b)
  (runtime_left_type : Ast.term) (runtime_left_sort : sort)
  (runtime_right_context : Ast.Env.context) (runtime_right_type : Ast.term)
  (runtime_right_sort : sort) :
@@ -92,8 +92,8 @@ Theorem template_recursive_split_origin_total (p : origin_view_problem (Σ := Σ
      (trans p.(request_origin).(origin_type)) p.(request_origin).(origin_sort)
      (trans p.(origin_request).(problem_left)) (trans p.(origin_request).(problem_right)))
      ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ p.(origin_request).(problem_context)
-   p.(origin_request).(problem_left) p.(origin_request).(problem_right)
+ (answer = true <-> ∥ Σ ⨾ p.(origin_request).(problem_context) ⊢
+   p.(origin_request).(problem_left) ≡ p.(origin_request).(problem_right) :
    p.(origin_request).(problem_type) ∥).
 Proof.
  destruct p.(origin_request).(problem_left_typed) as [left].

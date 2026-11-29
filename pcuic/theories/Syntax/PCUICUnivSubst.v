@@ -19,7 +19,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_instance_length (u1 : Instance.t) u2 :
-  #|subst_instance u2 u1| = #|u1|.
+  #|u1@[u2]| = #|u1|.
 Proof.
   unfold subst_instance.
   now rw length_map.
@@ -36,11 +36,11 @@ Lemma subst_level_instance_cons {A} {ua : UnivLevelSubst A} u x (xs : list A) :
 Proof. reflexivity. Qed.
 
 Lemma subst_instance_nil {A} {ua : UnivSubst A} u (xs : list A) :
-  subst_instance u [] = [].
+  []@[u] = [].
 Proof. reflexivity. Qed.
 
 Lemma subst_instance_cons {A} {ua : UnivSubst A} u x (xs : list A) :
-  subst_instance u (x :: xs) = subst_instance u x :: subst_instance u xs.
+  (x :: xs)@[u] = x@[u] :: xs@[u].
 Proof. reflexivity. Qed.
 
 (** A universe substitution commutes with the union of two universes, hence
@@ -48,8 +48,8 @@ Proof. reflexivity. Qed.
     the syntax layer, because an annotated binder node records the sort of its
     codomain and [it_mkProd_or_LetIn] therefore threads a sort. *)
 Lemma subst_instance_universe_sup i (u u' : Universe.t) :
-  subst_instance i (Universe.sup u u') =
-  Universe.sup (subst_instance i u) (subst_instance i u').
+  (Universe.sup u u')@[i] =
+  Universe.sup u@[i] u'@[i].
 Proof.
   apply Universe.equal_exprsets => l.
   rw Universe.fold_union_spec.
@@ -61,8 +61,8 @@ Proof.
 Qed.
 
 Lemma sup_subst_instance_univ0 ui u1 u2 :
-  subst_instance ui (Universe.sup u1 u2)
-  = Universe.sup (subst_instance ui u1) (subst_instance ui u2).
+  (Universe.sup u1 u2)@[ui]
+  = Universe.sup u1@[ui] u2@[ui].
 Proof.
   apply subst_instance_universe_sup.
 Qed.
@@ -86,7 +86,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_lift u c n k :
-  subst_instance u (lift n k c) = lift n k (subst_instance u c).
+  (lift n k c)@[u] = lift n k c@[u].
 Proof.
   unfold subst_instance; cbn.
   induction c in k |- * using term_forall_list_ind; simpl; auto;
@@ -102,8 +102,8 @@ Proof.
 Qed.
 
 Lemma subst_instance_mkApps u f a :
-  subst_instance u (mkApps f a) =
-  mkApps (subst_instance u f) (map (subst_instance u) a).
+  (mkApps f a)@[u] =
+  mkApps f@[u] (map (subst_instance u) a).
 Proof.
   induction a in f |- *; auto.
   simpl map. simpl. now rw IHa.
@@ -127,15 +127,15 @@ Proof.
 Qed.
 
 Lemma subst_instance_context_cons u d (Γ : context) :
-  subst_instance u (d :: Γ) = subst_instance u d :: subst_instance u Γ.
+  (d :: Γ)@[u] = d@[u] :: Γ@[u].
 Proof. reflexivity. Qed.
 
 (** [it_mkProd_or_LetIn] threads the sort of the type it builds, and the sort a
     [vass] contributes is a product of two sorts, which is where
     [product_subst_instance] is used. *)
 Lemma subst_instance_it_mkProd_or_LetIn u ctx s t :
-  subst_instance u (it_mkProd_or_LetIn ctx s t) =
-  it_mkProd_or_LetIn (subst_instance u ctx) (subst_instance u s) (subst_instance u t).
+  (it_mkProd_or_LetIn ctx s t)@[u] =
+  it_mkProd_or_LetIn ctx@[u] s@[u] t@[u].
 Proof.
   induction ctx as [|d ctx ih] in s, t |- *; auto.
   rw it_mkProd_or_LetIn_cons subst_instance_context_cons it_mkProd_or_LetIn_cons ih.
@@ -146,7 +146,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_subst u c (s : list term) k :
-  subst_instance u (subst s k c) = subst (subst_instance u s) k (subst_instance u c).
+  (subst s k c)@[u] = subst s@[u] k c@[u].
 Proof.
   unfold subst_instance, subst_instance_list; cbn.
   induction c in k |- * using term_forall_list_ind; simpl; auto;
@@ -169,9 +169,9 @@ Qed.
     well as that type's sort, and a let declaration substitutes its body into
     that type, which is why this one comes after [subst_instance_subst]. *)
 Lemma subst_instance_it_mkLambda_or_LetIn u ctx T s t :
-  subst_instance u (it_mkLambda_or_LetIn ctx T s t) =
-  it_mkLambda_or_LetIn (subst_instance u ctx) (subst_instance u T)
-    (subst_instance u s) (subst_instance u t).
+  (it_mkLambda_or_LetIn ctx T s t)@[u] =
+  it_mkLambda_or_LetIn ctx@[u] T@[u]
+    s@[u] t@[u].
 Proof.
   induction ctx as [|d ctx ih] in T, s, t |- *; auto.
   rw it_mkLambda_or_LetIn_cons subst_instance_context_cons
@@ -193,7 +193,7 @@ Proof.
 Qed.
 
 Lemma closedu_subst_instance u t
-  : closedu 0 t -> subst_instance u t = t.
+  : closedu 0 t -> t@[u] = t.
 Proof.
   unfold subst_instance; cbn.
   induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
@@ -207,7 +207,7 @@ Proof.
 Qed.
 
 Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) t :
-  closedu #|u| t -> closedu 0 (subst_instance u t).
+  closedu #|u| t -> closedu 0 t@[u].
 Proof.
   induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
     autorewrite with map;
@@ -219,7 +219,7 @@ Proof.
 Qed.
 
 Lemma rev_subst_instance {u Γ} :
-  List.rev (subst_instance u Γ) = subst_instance u (List.rev Γ).
+  List.rev Γ@[u] = (List.rev Γ)@[u].
 Proof.
   unfold subst_instance, subst_instance_context, map_context_su.
   now rw map_rev.
@@ -227,7 +227,7 @@ Qed.
 
 Lemma subst_instance_extended_subst u Γ n :
   map (subst_instance u) (extended_subst Γ n) =
-  extended_subst (subst_instance u Γ) n.
+  extended_subst Γ@[u] n.
 Proof.
   induction Γ as [|[?[]?] ?] in n |- *; simpl; auto.
   - autorewrite with len.

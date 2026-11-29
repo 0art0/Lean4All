@@ -431,8 +431,17 @@ Definition conv_prims_dep
       × All2_dep (fun x y hx => conv_relation' _ _ _ _ hx) hvals
   end.
 
-Reserved Notation " Σ ;;; Γ ⊢ t =s u : A " (at level 50, Γ, t, u at next level,
-  format "Σ  ;;;  Γ  ⊢  t  =s  u : A ").
+(* [Σ ⨾ Γ ⊢ t ≡ u : A] is the notation that is printed; the older form
+   [Σ ;;; Γ ⊢ t =s u : A] is still parsed. In this file the typing relation
+   is a parameter of the conversion, so the notation leaves it implicit. That
+   interpretation lives in [conv_spec_scope], opened only here: importing this
+   file does not compete with the notation of PCUICTyping, where the typing
+   relation is fixed. *)
+Declare Scope conv_spec_scope.
+Local Open Scope conv_spec_scope.
+Reserved Notation " Σ ⨾ Γ ⊢ t ≡ u : A " (at level 50, Γ, t, u, A at next level,
+  format "Σ  ⨾  Γ  ⊢  t  ≡  u  :  A").
+Reserved Notation " Σ ;;; Γ ⊢ t =s u : A " (at level 50, Γ, t, u, A at next level).
 
 Definition conv_Ind_univ {cf} (Σ : global_env_ext)  i napp :=
   cmp_global_instance Σ (eq_universe Σ)  (IndRef i) napp.
@@ -1146,6 +1155,24 @@ Derive Signature for up_shape.
     universe bounds are expressed by [leq_sort]. *)
 Local Unset Elimination Schemes.
 
+(** Expose one constructor while retaining a binary predecessor. This only
+    inspects relevant literal data; it never evaluates a proof or a body. *)
+Definition nat_literal_view ind value : term :=
+ match NatLit.pred_view value with
+ | None => tConstruct ind 0 [] []
+ | Some predecessor => tConstruct ind 1 [] [tNat ind predecessor]
+ end.
+
+Lemma lift_nat_literal_view n k ind value :
+ lift n k (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+Lemma subst_nat_literal_view args k ind value :
+ subst args k (nat_literal_view ind value) = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+Lemma instance_nat_literal_view u ind value :
+ (nat_literal_view ind value)@[u] = nat_literal_view ind value.
+Proof. unfold nat_literal_view;destruct (NatLit.pred_view value);reflexivity. Qed.
+
 Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
   (typing : forall (Σ:global_env_ext) (Γ : context), term -> term -> Type)
   (Σ : global_env_ext) Γ  : term -> term -> term -> Type :=
@@ -1155,28 +1182,28 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
 | conv_Trans : forall t u v A,
     (* typing instead of is_closed_context *)
     is_closed_context Γ ->
-    Σ ;;; Γ ⊢ t =s u : A ->
-    Σ ;;; Γ ⊢ u =s v : A ->
-    Σ ;;; Γ ⊢ t =s v : A
+    Σ ⨾ Γ ⊢ t ≡ u : A ->
+    Σ ⨾ Γ ⊢ u ≡ v : A ->
+    Σ ⨾ Γ ⊢ t ≡ v : A
 
 (* symmetry *)
 
 | conv_Sym : forall t u A,
-    Σ ;;; Γ ⊢ t =s u : A ->
-    Σ ;;; Γ ⊢ u =s t : A
+    Σ ⨾ Γ ⊢ t ≡ u : A ->
+    Σ ⨾ Γ ⊢ u ≡ t : A
 
 (* reflexivity *)
 
 | conv_Refl : forall t A,
     typing Σ Γ t A ->
-    Σ ;;; Γ ⊢ t =s t : A
+    Σ ⨾ Γ ⊢ t ≡ t : A
 
 (* Close conversion under a change of type, matching [type_Conv]. *)
 | conv_Conv : forall t u A B s,
-    Σ ;;; Γ ⊢ t =s u : A ->
+    Σ ⨾ Γ ⊢ t ≡ u : A ->
     typing Σ Γ B (tSort s) ->
-    Σ ;;; Γ ⊢ A =s B : tSort s ->
-    Σ ;;; Γ ⊢ t =s u : B
+    Σ ⨾ Γ ⊢ A ≡ B : tSort s ->
+    Σ ⨾ Γ ⊢ t ≡ u : B
 
 (* Universe and sort annotations are compared by equality. *)
 
@@ -1194,11 +1221,11 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (eq_universe Σ ) u u' ->
-    conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ args args'
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args'
       (List.rev (ind_telescope mdecl idecl u)) ->
     (* The node is saturated, so its type is the SORT of the inductive and not
        its arity: nothing applies it any further. *)
-    Σ ;;; Γ ⊢ tInd i u args =s tInd i u' args' : tSort (idecl.(ind_sort)@[u])
+    Σ ⨾ Γ ⊢ tInd i u args ≡ tInd i u' args' : tSort (idecl.(ind_sort)@[u])
 
 | conv_Construct : forall i k u u' args args' mdecl idecl cdecl,
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -1206,18 +1233,18 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
     consistent_instance_ext Σ mdecl.(ind_universes) u' ->
     cmp_universe_instance (eq_universe Σ ) u u' ->
-    conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ args args'
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args'
       (List.rev (cstr_telescope i mdecl cdecl u)) ->
     (* The type is the declared conclusion under the substitution the LEFT
        node's arguments make, as for every type this relation is indexed by. *)
-    Σ ;;; Γ ⊢ tConstruct i k u args =s tConstruct i k u' args'
+    Σ ⨾ Γ ⊢ tConstruct i k u args ≡ tConstruct i k u' args'
          : cstr_node_type i mdecl cdecl u args
 
 | conv_Sort : forall s s',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     wf_sort Σ s -> wf_sort Σ s' ->
     eq_sort Σ  s s' ->
-    Σ ;;; Γ ⊢ tSort s =s tSort s' : tSort (Sort.super s')
+    Σ ⨾ Γ ⊢ tSort s ≡ tSort s' : tSort (Sort.super s')
 
 | conv_Const : forall c decl u u',
     All_local_env (lift_typing1 (typing Σ)) Γ ->
@@ -1228,7 +1255,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
        argument; type_Const carries the hypothesis, so this rule does too. *)
     consistent_instance_ext Σ decl.(cst_universes) u' ->
     cmp_universe_instance (eq_universe Σ ) u u' ->
-    Σ ;;; Γ ⊢ tConst c u =s tConst c u' : decl.(cst_type)@[u]
+    Σ ⨾ Γ ⊢ tConst c u ≡ tConst c u' : decl.(cst_type)@[u]
 
 (* congruence rules *)
 
@@ -1271,11 +1298,11 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
        declaration's sort existentially.  Without this premise the case would
        have to sort the left product by the typing boundary and invert it. *)
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    Σ ;;; Γ ⊢ A =s A' : tSort sA ->
-    Σ ;;; Γ ,, vass na sA A ⊢ B =s B' : tSort sB ->
-    Σ ;;; Γ ⊢ t =s t' : tProd na sA sB A B ->
-    Σ ;;; Γ ⊢ u =s u' : A ->
-    Σ ;;; Γ ⊢ tApp na sA sB A B t u =s tApp na' sA' sB' A' B' t' u' : B{0 := u}
+    Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
+    Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
+    Σ ⨾ Γ ⊢ t ≡ t' : tProd na sA sB A B ->
+    Σ ⨾ Γ ⊢ u ≡ u' : A ->
+    Σ ⨾ Γ ⊢ tApp na sA sB A B t u ≡ tApp na' sA' sB' A' B' t' u' : B{0 := u}
 
 | conv_Lambda : forall na na' ty ty' codom codom' s s' s2 s2' t t',
     eq_binder_annot na na' ->
@@ -1284,13 +1311,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* mirrors type_Lambda; needed to build wf_local for Γ ,, vass na s ty.
        Sort-pinned at the same [s] as the premise below, as in conv_Prod. *)
     lift_typing typing Σ Γ (j_vass_s na ty s) ->
-    Σ ;;; Γ ⊢ ty =s ty' : tSort s ->
+    Σ ⨾ Γ ⊢ ty ≡ ty' : tSort s ->
     (* The codomain is now ON the node, so sorting it is a conversion: that
        both compares the duplicated field and supplies the product sort needed
        to type the right-hand lambda at the left-hand product type. *)
-    Σ ;;; Γ ,, vass na s ty ⊢ codom =s codom' : tSort s2 ->
-    Σ ;;; Γ ,, vass na s ty ⊢ t =s t' : codom ->
-    Σ ;;; Γ ⊢ tLambda na s s2 ty codom t =s tLambda na' s' s2' ty' codom' t'
+    Σ ⨾ Γ ,, vass na s ty ⊢ codom ≡ codom' : tSort s2 ->
+    Σ ⨾ Γ ,, vass na s ty ⊢ t ≡ t' : codom ->
+    Σ ⨾ Γ ⊢ tLambda na s s2 ty codom t ≡ tLambda na' s' s2' ty' codom' t'
         : tProd na s s2 ty codom
 
 | conv_Prod : forall na na' a a' b b' s1 s1' s2 s2',
@@ -1299,9 +1326,9 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     eq_sort Σ  s2 s2' -> wf_sort Σ s2' ->
     (* mirrors type_Prod: pins isSortRel s1 na.(binder_relevance) *)
     lift_typing typing Σ Γ (j_vass_s na a s1) ->
-    Σ ;;; Γ ⊢ a =s a' : tSort s1 ->
-    Σ ;;; Γ ,, vass na s1 a ⊢ b =s b' : tSort s2 ->
-    Σ ;;; Γ ⊢ tProd na s1 s2 a b =s tProd na' s1' s2' a' b'
+    Σ ⨾ Γ ⊢ a ≡ a' : tSort s1 ->
+    Σ ⨾ Γ ,, vass na s1 a ⊢ b ≡ b' : tSort s2 ->
+    Σ ⨾ Γ ⊢ tProd na s1 s2 a b ≡ tProd na' s1' s2' a' b'
         : tSort (Sort.sort_of_product s1 s2)
 
 | conv_LetIn : forall na na' t t' ty ty' codom codom' s s' s2 u u',
@@ -1311,13 +1338,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
        Sort-pinned at the same [s] as the premise below (there is no j_vdef_s,
        hence the explicit Judge). *)
     lift_typing typing Σ Γ (Judge (Some t) ty (Some s) (Some na.(binder_relevance))) ->
-    Σ ;;; Γ ⊢ t =s t' : ty ->
-    Σ ;;; Γ ⊢ ty =s ty' : tSort s ->
+    Σ ⨾ Γ ⊢ t ≡ t' : ty ->
+    Σ ⨾ Γ ⊢ ty ≡ ty' : tSort s ->
     (* As at [conv_Lambda]: the type of the let's body is on the node. *)
-    Σ ;;; Γ ,, vdef na s t ty ⊢ codom =s codom' : tSort s2 ->
-    Σ ;;; Γ ,, vdef na s t ty ⊢ u =s u' : codom ->
+    Σ ⨾ Γ ,, vdef na s t ty ⊢ codom ≡ codom' : tSort s2 ->
+    Σ ⨾ Γ ,, vdef na s t ty ⊢ u ≡ u' : codom ->
     (* type_LetIn types a let by its ZETA REDUCT, so this conclusion does too. *)
-    Σ ;;; Γ ⊢ tLetIn na s t ty u codom =s tLetIn na' s' t' ty' u' codom'
+    Σ ⨾ Γ ⊢ tLetIn na s t ty u codom ≡ tLetIn na' s' t' ty' u' codom'
         : codom{0 := t}
 
 | conv_Case : forall ci p p' ps ps' c c' brs brs' typs indices indices' mdecl idecl,
@@ -1349,16 +1376,16 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* The explicit arguments are compared along the DECLARED telescope, at
        the predicate's own instance, which is the same walk the side
        conditions' [ctx_inst] makes. *)
-    conv_predicate (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A)
+    conv_predicate (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       (eq_universe Σ ) Γ p p'
       (List.rev (ind_telescope mdecl idecl p.(puinst))) ps ->
-    Σ ;;; Γ ⊢ c =s c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-    conv_branches (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ p brs brs' typs ->
+    Σ ⨾ Γ ⊢ c ≡ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+    conv_branches (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ p brs brs' typs ->
     (* Dependent motives make the right case's type depend simultaneously on
        the right predicate, indices and scrutinee.  Carry the endpoint at the
        common result type, as the cofix-case rule does for its reduct. *)
     typing Σ Γ (tCase ci p' c' brs') (case_type predctx p indices c) ->
-    Σ ;;; Γ ⊢ tCase ci p c brs =s tCase ci p' c' brs' : case_type predctx p indices c
+    Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' : case_type predctx p indices c
 
 | conv_Proj : forall p c c' u u' mdecl idecl cdecl pdecl args args' s s',
     declared_projection Σ p mdecl idecl cdecl pdecl ->
@@ -1380,11 +1407,11 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
        lists are walked along the inductive's declared parameters, at the
        instance the node records.  They are plain terms, since they are the
        arguments of the fully applied [tInd] the scrutinee's type is. *)
-    conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ args args'
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args'
       (List.rev (subst_instance u (ind_params mdecl : context))) ->
-    Σ ;;; Γ ⊢ c =s c' : tInd p.(proj_ind) u args ->
+    Σ ⨾ Γ ⊢ c ≡ c' : tInd p.(proj_ind) u args ->
     eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
-    Σ ;;; Γ ⊢ tProj p u args s c =s tProj p u' args' s' c'
+    Σ ⨾ Γ ⊢ tProj p u args s c ≡ tProj p u' args' s' c'
         : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | conv_Fix : forall mfix mfix' idx decl,
@@ -1398,11 +1425,11 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
     wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-    conv_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A )
+    conv_mfixpoint (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A )
       (eq_sort Σ ) Γ mfix mfix' ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
     All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix') ->
-    Σ ;;; Γ ⊢ tFix mfix idx =s tFix mfix' idx : decl.(dtype)
+    Σ ⨾ Γ ⊢ tFix mfix idx ≡ tFix mfix' idx : decl.(dtype)
 
 | conv_CoFix : forall mfix mfix' idx decl,
     nth_error mfix idx = Some decl ->
@@ -1414,9 +1441,9 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
     wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-    conv_mfixpoint (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A)
+    conv_mfixpoint (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       (eq_sort Σ ) Γ mfix mfix' ->
-    Σ ;;; Γ ⊢ tCoFix mfix idx =s tCoFix mfix' idx : decl.(dtype)
+    Σ ⨾ Γ ⊢ tCoFix mfix idx ≡ tCoFix mfix' idx : decl.(dtype)
 
 (* The congruence on primitive values.  Both values are typed, as in every
    other congruence, and the conclusion is indexed by the left value's type. *)
@@ -1427,8 +1454,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     primitive_invariants (prim_val_tag p) cdecl ->
     primitive_typing_hyps typing Σ Γ p ->
     primitive_typing_hyps typing Σ Γ p' ->
-    conv_prims (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) (eq_universe Σ ) Γ p p' ->
-    Σ ;;; Γ ⊢ tPrim p =s tPrim p' : prim_type p prim_ty
+    conv_prims (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) (eq_universe Σ ) Γ p p' ->
+    Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p' : prim_type p prim_ty
 
 (** Reductions *)
 
@@ -1444,7 +1471,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* The lambda need only have the node's stored product as a type; its own
        annotations may differ from the node's, e.g. by lift placement. *)
     typing Σ Γ (tLambda na' sA' sB' A' B' t) (tProd na sA sB A B) ->
-    Σ ;;; Γ ⊢ tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a =s t {0 := a}
+    Σ ⨾ Γ ⊢ tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a ≡ t {0 := a}
         : B {0 := a}
 
 (** Let *)
@@ -1459,13 +1486,13 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* As at [conv_beta]: the sort of the body's type, which is what
        [type_LetIn] plus one [type_Conv] needs to retype the redex. *)
     typing Σ (Γ ,, vdef na sA a A) B (tSort sB) ->
-    Σ ;;; Γ ⊢ tLetIn na sA a A t B =s t {0 := a} : B {0 := a}
+    Σ ⨾ Γ ⊢ tLetIn na sA a A t B ≡ t {0 := a} : B {0 := a}
 
 | conv_rel i body decl :
     All_local_env (lift_typing1 (typing Σ)) Γ ->
     nth_error Γ i = Some decl ->
     decl.(decl_body) = Some body ->
-    Σ ;;; Γ ⊢ tRel i =s lift0 (S i) body : lift0 (S i) decl.(decl_type)
+    Σ ⨾ Γ ⊢ tRel i ≡ lift0 (S i) body : lift0 (S i) decl.(decl_type)
 
 (** iota red for relevant types *)
 | conv_iota_rel : forall ci mdecl idecl cdecl c u args p ps brs br indices,
@@ -1512,8 +1539,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat ->
     (* The constructor is a NODE, so its arguments are read off the scrutinee
        instead of decomposing a spine, and [iota_red] takes them as they are. *)
-    Σ ;;; Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) c u args) brs
-        =s iota_red ci.(ci_npar) p args br
+    Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) c u args) brs
+        ≡ iota_red ci.(ci_npar) p args br
       : case_type predctx p indices (tConstruct ci.(ci_ind) c u args)
 
 (** iota red for irrelevant types *)
@@ -1556,11 +1583,11 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     nth_error brs 0 = Some br ->
     (* The reduction guard requires conversion of the return and branch
        types at the common sort [s]. *)
-    Σ ;;; Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (case_type predctx p indices c)
-        =s cbty.2 : tSort s ->
+    Σ ⨾ Γ ,,, cbty.1 ⊢ lift0 #|cbty.1| (case_type predctx p indices c)
+        ≡ cbty.2 : tSort s ->
     (* 0, not ci_npar: [get_proj c] is the branch's arguments alone, with no
        parameters in front to skip, unlike conv_iota_rel's [args]. *)
-    Σ ;;; Γ ⊢ tCase ci p c brs =s iota_red 0 p (get_proj c) br
+    Σ ⨾ Γ ⊢ tCase ci p c brs ≡ iota_red 0 p (get_proj c) br
       : case_type predctx p indices c
 
 (** Fix unfolding, with guard *)
@@ -1574,7 +1601,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     nth_error args narg = Some arg ->
     typing Σ Γ arg.(aa_arg) Targ ->
     is_relevant typing Σ Γ Targ ->
-    Σ ;;; Γ ⊢ mkApps (tFix mfix idx) args =s mkApps fn args : T
+    Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args ≡ mkApps fn args : T
 
 (* Case analysis forbids CoFinite scrutinees, while cofixpoints return
    CoFinite families. Thus there is no cofix-case reduction rule. *)
@@ -1587,14 +1614,14 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ Γ (tProj p u pars s (mkApps (tCoFix mfix idx) args)) T ->
     typing Σ Γ (tProj p u pars s (mkApps fn args)) T ->
     unfold_cofix mfix idx = Some (narg, fn) ->
-    Σ ;;; Γ ⊢ tProj p u pars s (mkApps (tCoFix mfix idx) args)
-        =s tProj p u pars s (mkApps fn args) : T
+    Σ ⨾ Γ ⊢ tProj p u pars s (mkApps (tCoFix mfix idx) args)
+        ≡ tProj p u pars s (mkApps fn args) : T
 
 (** Constant unfolding *)
 | conv_delta : forall c decl body (isdecl : declared_constant Σ c decl) u,
     typing Σ Γ (tConst c u) (decl.(cst_type)@[u]) ->
     decl.(cst_body) = Some body ->
-    Σ ;;; Γ ⊢ tConst c u =s body@[u] : decl.(cst_type)@[u]
+    Σ ⨾ Γ ⊢ tConst c u ≡ body@[u] : decl.(cst_type)@[u]
 
 (** Proj *)
 (* [u] is the instance the projection node records and [u'] the one the
@@ -1613,8 +1640,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     ctx_inst (typing Σ) Γ args
       (List.rev (cstr_telescope p.(proj_ind) mdecl cdecl u)) ->
     cstr_node_type p.(proj_ind) mdecl cdecl u args = tInd p.(proj_ind) u pars ->
-    Σ ;;; Γ ⊢ tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)
-        =s arg : T
+    Σ ⨾ Γ ⊢ tProj p u pars s (tConstruct p.(proj_ind) 0 u' args)
+        ≡ arg : T
 
 (** Lean's quotient reductions.  [Quot.lift f h (Quot.mk r a) args ⇝ f a args]
     and [Quot.ind h (Quot.mk r a) args ⇝ h a args].  The redex is an
@@ -1649,8 +1676,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     is_relevant typing Σ Γ Tq ->
     typing Σ Γ (mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)) T ->
     typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
-    Σ ;;; Γ ⊢ mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)
-        =s mkApps n4.(aa_arg) (fa :: args) : T
+    Σ ⨾ Γ ⊢ mkApps (tConst lift u) (n1 :: n2 :: n3 :: n4 :: n5 :: n6 :: args)
+        ≡ mkApps n4.(aa_arg) (fa :: args) : T
 
 | conv_quot_ind : forall ind u decl mk u' decl' n1 n2 n3 n4 n5 m1 m2 m3 fa args Tq T,
     declared_constant Σ ind decl ->
@@ -1663,15 +1690,15 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     is_relevant typing Σ Γ Tq ->
     typing Σ Γ (mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)) T ->
     typing Σ Γ (mkApps n4.(aa_arg) (fa :: args)) T ->
-    Σ ;;; Γ ⊢ mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)
-        =s mkApps n4.(aa_arg) (fa :: args) : T
+    Σ ⨾ Γ ⊢ mkApps (tConst ind u) (n1 :: n2 :: n3 :: n4 :: n5 :: args)
+        ≡ mkApps n4.(aa_arg) (fa :: args) : T
 
 (** Proof Irrelveance *)
 | conv_PI : forall t u A,
     typing Σ Γ t A ->
     typing Σ Γ u A ->
     is_irrelevant typing Σ Γ A ->
-    Σ ;;; Γ ⊢ t =s u : A
+    Σ ⨾ Γ ⊢ t ≡ u : A
 
 (** η for functions *)
 | conv_η_fun : forall na t u A B sA sB,
@@ -1685,10 +1712,10 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* Under the binder the product's domain and codomain are lifted, and the
        application node records them: [(lift 1 1 B){0 := tRel 0}] is [B], which
        is the type the two applications are compared at. *)
-    Σ ;;; Γ ,, vass na sA A
+    Σ ⨾ Γ ,, vass na sA A
       ⊢ tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 t) (tRel 0)
-      =s tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) : B ->
-    Σ ;;; Γ ⊢ t =s u : tProd na sA sB A B
+      ≡ tApp na sA sB (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) : B ->
+    Σ ⨾ Γ ⊢ t ≡ u : tProd na sA sB A B
 
 (** η for records *)
 | conv_η_record : forall t u ind mdecl idecl cdecl univ args,
@@ -1701,10 +1728,10 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     (* Each eta expansion is a constructor NODE: the record's constructor
        applied to the parameters of the scrutinee's type and to the projections
        of the side it expands, with nothing left to apply. *)
-    Σ ;;; Γ ⊢ record_eta ind mdecl idecl cdecl univ args t
-         =s record_eta ind mdecl idecl cdecl univ args u
+    Σ ⨾ Γ ⊢ record_eta ind mdecl idecl cdecl univ args t
+         ≡ record_eta ind mdecl idecl cdecl univ args u
          : tInd ind univ args ->
-    Σ ;;; Γ ⊢ t =s u : tInd ind univ args
+    Σ ⨾ Γ ⊢ t ≡ u : tInd ind univ args
 
 (** Explicit universe lifts (TO_REVIEW 1.12).  They come last so that proofs
     by induction keep their case order. *)
@@ -1712,17 +1739,17 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
 (* Mirrors of [type_Raise] and [type_Lower], as [conv_Conv] mirrors
    [type_Conv]. *)
 | conv_Raise : forall t u A s s',
-    Σ ;;; Γ ⊢ t =s u : A ->
+    Σ ⨾ Γ ⊢ t ≡ u : A ->
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' -> leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ ⊢ t =s u : tUp s s' A
+    Σ ⨾ Γ ⊢ t ≡ u : tUp s s' A
 
 | conv_Lower : forall t u A s s',
-    Σ ;;; Γ ⊢ t =s u : tUp s s' A ->
+    Σ ⨾ Γ ⊢ t ≡ u : tUp s s' A ->
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ ⊢ t =s u : A
+    Σ ⨾ Γ ⊢ t ≡ u : A
 
 (* Congruence; the sorts are duplicated data, compared as in [conv_Prod].
    The right node's [leq_sort] is carried, as [conv_Const] carries
@@ -1732,14 +1759,14 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     eq_sort Σ  s t -> eq_sort Σ  s' t' ->
     leq_sort (global_ext_constraints Σ) s s' ->
     leq_sort (global_ext_constraints Σ) t t' ->
-    Σ ;;; Γ ⊢ A =s A' : tSort s ->
-    Σ ;;; Γ ⊢ tUp s s' A =s tUp t t' A' : tSort s'
+    Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
+    Σ ⨾ Γ ⊢ tUp s s' A ≡ tUp t t' A' : tSort s'
 
 (* A lift between equal sorts is the identity. *)
 | conv_up_refl : forall A s s',
     typing Σ Γ A (tSort s) ->
     wf_sort Σ s' -> eq_sort Σ  s s' ->
-    Σ ;;; Γ ⊢ tUp s s' A =s A : tSort s'
+    Σ ⨾ Γ ⊢ tUp s s' A ≡ A : tSort s'
 
 (* Lifts compose. *)
 | conv_up_up : forall A s s' s'',
@@ -1747,7 +1774,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     wf_sort Σ s' -> wf_sort Σ s'' ->
     leq_sort (global_ext_constraints Σ) s s' ->
     leq_sort (global_ext_constraints Σ) s' s'' ->
-    Σ ;;; Γ ⊢ tUp s' s'' (tUp s s' A) =s tUp s s'' A : tSort s''
+    Σ ⨾ Γ ⊢ tUp s' s'' (tUp s s' A) ≡ tUp s s'' A : tSort s''
 
 (* A lift on a product goes into the codomain only. *)
 | conv_up_Prod : forall na A B sA sB s',
@@ -1755,8 +1782,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sA sB) s' ->
-    Σ ;;; Γ ⊢ tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B)
-        =s tProd na sA s' A (tUp sB s' B) : tSort s'
+    Σ ⨾ Γ ⊢ tUp (Sort.sort_of_product sA sB) s' (tProd na sA sB A B)
+        ≡ tProd na sA s' A (tUp sB s' B) : tSort s'
 
 (* A lift on a product domain moves to the root of the code (Assaf, "A
    Calculus of Constructions with Explicit Subtyping", TYPES 2014, reflecting
@@ -1768,8 +1795,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     typing Σ (Γ ,, vass na s1' (tUp s1 s1' A)) B (tSort s2) ->
     wf_sort Σ s1' -> wf_sort Σ (Sort.sort_of_product s1' s2) ->
     leq_sort (global_ext_constraints Σ) s1 s1' ->
-    Σ ;;; Γ ⊢ tProd na s1' s2 (tUp s1 s1' A) B
-        =s tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B)
+    Σ ⨾ Γ ⊢ tProd na s1' s2 (tUp s1 s1' A) B
+        ≡ tUp (Sort.sort_of_product s1 s2) (Sort.sort_of_product s1' s2) (tProd na s1 s2 A B)
         : tSort (Sort.sort_of_product s1' s2)
 
 
@@ -1782,7 +1809,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     leq_sort (global_ext_constraints Σ) p.(psort) s' ->
     typing Σ Γ (tCase ci (lift_predicate p s') c brs) T ->
     typing Σ Γ (tCase ci p c brs) T ->
-    Σ ;;; Γ ⊢ tCase ci (lift_predicate p s') c brs =s tCase ci p c brs : T
+    Σ ⨾ Γ ⊢ tCase ci (lift_predicate p s') c brs ≡ tCase ci p c brs : T
 
 (* The same for the types of a block (TO_REVIEW note 37): a block whose types
    are convertible with lifts of the types of another block with the same
@@ -1790,16 +1817,16 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
 | conv_fix_up : forall mfix mfix' idx T,
     typing Σ Γ (tFix mfix' idx) T ->
     typing Σ Γ (tFix mfix idx) T ->
-    conv_mfixpoint_up (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A)
+    conv_mfixpoint_up (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
-    Σ ;;; Γ ⊢ tFix mfix' idx =s tFix mfix idx : T
+    Σ ⨾ Γ ⊢ tFix mfix' idx ≡ tFix mfix idx : T
 
 | conv_cofix_up : forall mfix mfix' idx T,
     typing Σ Γ (tCoFix mfix' idx) T ->
     typing Σ Γ (tCoFix mfix idx) T ->
-    conv_mfixpoint_up (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A)
+    conv_mfixpoint_up (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       (leq_sort (global_ext_constraints Σ)) Γ mfix mfix' ->
-    Σ ;;; Γ ⊢ tCoFix mfix' idx =s tCoFix mfix idx : T
+    Σ ⨾ Γ ⊢ tCoFix mfix' idx ≡ tCoFix mfix idx : T
 
 (** Arity lifts (TO_REVIEW notes 87 and 88).  Congruence mirrors [type_UpA]
     on both sides, at the left node's type, as [conv_case_up] does.  The
@@ -1811,10 +1838,10 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
 | conv_UpA : forall T T' s' t' f f' sU,
     typing Σ Γ (tUpA T s' f) (arity_up T s') ->
     typing Σ Γ (tUpA T' t' f') (arity_up T s') ->
-    Σ ;;; Γ ⊢ T =s T' : tSort sU ->
+    Σ ⨾ Γ ⊢ T ≡ T' : tSort sU ->
     eq_sort Σ s' t' ->
-    Σ ;;; Γ ⊢ f =s f' : T ->
-    Σ ;;; Γ ⊢ tUpA T s' f =s tUpA T' t' f' : arity_up T s'
+    Σ ⨾ Γ ⊢ f ≡ f' : T ->
+    Σ ⨾ Γ ⊢ tUpA T s' f ≡ tUpA T' t' f' : arity_up T s'
 
 | conv_upA_beta : forall na sA sB A B na' sA' sB' A' B' s s' f a,
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
@@ -1823,8 +1850,8 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     arity_concl B' = Some s ->
     typing Σ Γ (tUpA (tProd na' sA' sB' A' B') s' f) (tProd na sA sB A B) ->
     typing Σ Γ (up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a)) (B {0 := a}) ->
-    Σ ;;; Γ ⊢ tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a
-        =s up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a}
+    Σ ⨾ Γ ⊢ tApp na sA sB A B (tUpA (tProd na' sA' sB' A' B') s' f) a
+        ≡ up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : B {0 := a}
 
 (* A lift on an inductive type of a block with a variance goes into the
    node: the instance may move at the irrelevant positions, and each
@@ -1845,7 +1872,7 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u]) s' ->
     eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
-    Σ ;;; Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args) =s tInd i u' args' : tSort s'
+    Σ ⨾ Γ ⊢ tUp (idecl.(ind_sort)@[u]) s' (tInd i u args) ≡ tInd i u' args' : tSort s'
 
 (* Two constructor nodes of a block with a variance: the instance may move
    at the irrelevant positions and the parameters are not compared; the
@@ -1863,13 +1890,21 @@ Inductive convSpec0 {cf : checker_flags} {gc : GuardChecker}
     #|pars'| = mdecl.(ind_npars) ->
     typing Σ Γ (tConstruct i k u (pars ++ fields)) T ->
     typing Σ Γ (tConstruct i k u' (pars' ++ fields')) T ->
-    conv_ctx_inst (fun Γ t u A => Σ ;;; Γ ⊢ t =s u : A) Γ
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ
       (pars ++ fields) (pars ++ fields')
       (List.rev (cstr_telescope i mdecl cdecl u)) ->
-    Σ ;;; Γ ⊢ tConstruct i k u (pars ++ fields) =s tConstruct i k u' (pars' ++ fields')
+    Σ ⨾ Γ ⊢ tConstruct i k u (pars ++ fields) ≡ tConstruct i k u' (pars' ++ fields')
         : T
+(** The endpoints must both have the same type, just as for the other
+    computational equations. The constructor-view typing proof is derived
+    from the actual completed declaration, not postulated by a guard. *)
+| conv_nat_view : forall ind value T,
+    typing Σ Γ (tNat ind value) T ->
+    typing Σ Γ (nat_literal_view ind value) T ->
+    Σ ⨾ Γ ⊢ tNat ind value ≡ nat_literal_view ind value : T
 
-where " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : type_scope.
+where " Σ ⨾ Γ ⊢ t ≡ u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) : conv_spec_scope
+and " Σ ;;; Γ ⊢ t =s u : A" := (@convSpec0 _ _ _ Σ Γ  t u A) (only parsing) : conv_spec_scope.
 Derive Signature for convSpec0.
 
 Definition convSpec `{checker_flags} {gc : GuardChecker} typing (Σ : global_env_ext) Γ := convSpec0 typing Σ Γ .
@@ -1888,7 +1923,8 @@ End PCUICConversionParSpec.
     and it compares them with the same [eq_sort] the congruences use. *)
 Abbreviation cmp_decl_sort := (fun (Σ : global_env_ext) => eq_sort Σ ) (only parsing).
 
-Notation " Σ ⊢ Γ =s Δ " := (@conv_context _ cmp_decl_sort  Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
+Notation " Σ ⊢ Γ ≡ Δ " := (@conv_context _ cmp_decl_sort  Σ Γ Δ) (at level 50, Γ, Δ at next level) : type_scope.
+Notation " Σ ⊢ Γ =s Δ " := (@conv_context _ cmp_decl_sort  Σ Γ Δ) (at level 50, Γ, Δ at next level, only parsing) : type_scope.
 
 Lemma conv_spec_refl {cf:checker_flags} {gc : GuardChecker} typing Σ Γ  t T : typing Σ Γ t T -> convSpec0 typing Σ Γ  t t T.
 Proof. intro; constructor 3; eauto. Qed.
@@ -2075,7 +2111,7 @@ Section ConvSpec0IndAll.
         typing Σ Γ (subst0 (c :: List.rev args) pdecl.(proj_type)@[u])
           (tSort s) ->
         conv_ctx_inst (convP ) Γ args args'
-          (List.rev (subst_instance u (ind_params mdecl : context))) ->
+          (List.rev (ind_params mdecl : context)@[u]) ->
         convS Γ  c c' (tInd p.(proj_ind) u args) ->
         P Γ  c c' (tInd p.(proj_ind) u args) ->
         eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
@@ -2444,6 +2480,10 @@ Section ConvSpec0IndAll.
           (List.rev (cstr_telescope i mdecl cdecl u)) ->
         P Γ (tConstruct i k u (pars ++ fields)) (tConstruct i k u' (pars' ++ fields'))
           T) ->
+    (forall Γ ind value T,
+        typing Σ Γ (tNat ind value) T ->
+        typing Σ Γ (nat_literal_view ind value) T ->
+        P Γ (tNat ind value) (nat_literal_view ind value) T) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A.
   Proof.
@@ -2451,7 +2491,7 @@ Section ConvSpec0IndAll.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
     (* [fix aux 5] introduces the six leading binders itself, taking their
        names from the goal (cf. PCUICInduction.v:49, PCUICWcbvEval.v:451). *)
     fix aux 5.
@@ -2526,6 +2566,7 @@ Section ConvSpec0IndAll.
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
+      | ind value T hn hv
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx
@@ -2743,6 +2784,7 @@ Section ConvSpec0IndAll.
                             (r, aux _ _ _ _ r) (aux' _ _ _ cc)). }
                  { exact (conv_ctx_inst_def _ _ na sd b ty inst inst' _
                             (aux' _ _ _ cc)). } }
+    - exact (Xnatview Γ ind value T hn hv).
   Defined.
 
 End ConvSpec0IndAll.
@@ -2941,7 +2983,7 @@ Section ConvSpec0Rect.
                     (tSort s))
             (Hargs : conv_ctx_inst (fun Δ t u A => convS Δ  t u A)
                        Γ args args'
-                       (List.rev (subst_instance u (ind_params mdecl : context))))
+                       (List.rev (ind_params mdecl : context)@[u]))
             (Hc : convS Γ  c c' (tInd p.(proj_ind) u args))
             (Hsort : eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s),
         conv_ctx_inst_dep PConv _ _ _ Hargs ->
@@ -3335,6 +3377,10 @@ Section ConvSpec0Rect.
         conv_ctx_inst_dep PConv _ _ _ Ha ->
         P _ _ _ _ (@conv_Construct_irr cf gc typing Σ Γ i k u u' pars pars' fields fields' mdecl idecl cdecl v T
                      Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha)) ->
+    (forall Γ ind value T
+        (hn : typing Σ Γ (tNat ind value) T)
+        (hv : typing Σ Γ (nat_literal_view ind value) T),
+        P _ _ _ _ (@conv_nat_view cf gc typing Σ Γ ind value T hn hv)) ->
 
     forall Γ  t u A (Xlast : convS Γ  t u A), P Γ  t u A Xlast.
   Proof.
@@ -3342,7 +3388,7 @@ Section ConvSpec0Rect.
            Xprod Xletin Xcase Xproj Xfix Xcofix Xprim Xbeta Xzeta Xrel Xiotarel
            Xiotairrel Xunfoldfix Xcofixproj Xdelta Xprojc Xquotlift Xquotind XPI
            Xetafun Xetarecord Xraise Xlower Xup Xuprefl Xupup Xupprod Xupdom
-           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr.
+           Xcaseup Xfixup Xcofixup XUpA XupAbeta XupInd XConstructIrr Xnatview.
     fix aux 5.
     intros Γ  t u A Xlast.
     move aux at top.
@@ -3410,6 +3456,7 @@ Section ConvSpec0Rect.
       | na sA sB A B na' sA' sB' A' B' s s' f a Hj HB Ha Hc Hh Hr (* 42 upA_beta *)
       | i u u' args args' mdecl idecl v s' Hw Hd Hv Hm Hu Hu' Hc Ha Ha' Hs Hws Hle He (* 43 up_Ind *)
       | i k u u' pars pars' fields fields' mdecl idecl cdecl v T Hw Hd Hv Hu Hu' Hc Hl Hl' Ht Ht' Ha (* 44 Construct_irr *)
+      | ind value T hn hv
       ].
 
     (*  1 *) - exact (Xtrans Γ  t u v A Hctx Htu Huv
@@ -3620,6 +3667,7 @@ Section ConvSpec0Rect.
                             r cc (aux _ _ _ _ r) (aux' _ _ _ cc)). }
                  { exact (conv_ctx_inst_dep_def _ na sd b ty inst inst' _ cc
                             (aux' _ _ _ cc)). } }
+    - exact (Xnatview Γ ind value T hn hv).
   Defined.
 
 End ConvSpec0Rect.

@@ -26,8 +26,8 @@
       [xe_trans]) closed under congruence, where binder names, constant
       names and projection structure names are compared by [name_equiv]
       and levels by [lev_equiv], with two more rules: a [natVal] literal
-      (decimal, at most 100000) is the chain of [Nat.succ] over
-      [Nat.zero] ([xe_nat]), and [fun/let Δ => c ext(Δ)], the
+      has its canonical decimal spelling ([xe_nat]), and
+      [fun/let Δ => c ext(Δ)], the
       eta-expansion of a head [c] (an inductive type or a constructor of
       the file, [Quot] or [Quot.mk]: in [H], up to [canon_name]) over a
       nonempty telescope of [fun] and [let] binders whose types and values
@@ -36,7 +36,7 @@
       are [xequiv] exactly when they have the same normal form
       ([canon_term]).
     - Declarations ([lean_decl_equiv H]): same kind; names [name_equiv];
-      universe parameters pairwise [name_equiv] (at most 12, distinct
+      universe parameters pairwise [name_equiv] (distinct
       after [canon_name]); types, bodies, arities, rule right-hand sides
       [xequiv]; for a constant, both or neither have a body, and the
       [def]/[thm]/[opaque] flag is not compared; for an inductive, the same
@@ -56,7 +56,7 @@
     [all], ...: [LeanNorm]) is not visible here: [lean_equiv] speaks of
     what [resolve] reads.  Whether a file has a normal form ([canon_x ds
     <> None]) is a side condition: unbound or [Prop] levels, string
-    literals, literals beyond 100000, more than 12 universe parameters,
+    literals, malformed decimal literals,
     names that clash after [canon_name], recursors without one rule per
     constructor, and the [lean_readable] checks ([LeanNorm]). *)
 From Stdlib Require Import List NArith Bool Lia Permutation Sorting.
@@ -99,7 +99,7 @@ Proof. unfold ce_fix, ce0. cbn. now rewrite map_canon_name_idem. Qed.
 
 Lemma cenv_at_ce0 ns ce : cenv_at ns 0 = Some ce -> ce = ce0 ns.
 Proof.
-  unfold cenv_at. destruct (Nat.ltb 12 (List.length ns) || _ || _); [discriminate|]. intros [= <-].
+  unfold cenv_at. destruct (negb (N.eqb (N.shiftr 0 (N.of_nat (List.length ns))) 0) || _); [discriminate|]. intros [= <-].
   unfold ce0. now rewrite unmasked_at_0.
 Qed.
 
@@ -168,8 +168,10 @@ Inductive xequiv (H : KernameSet.t) : list lean_name -> list lean_name -> xexpr 
     xequiv H ns ns' b b' -> xequiv H ns ns' (XLet n a v b) (XLet n' a' v' b')
 | xe_proj ns ns' tn tn' i s s' : name_equiv tn tn' -> xequiv H ns ns' s s' ->
     xequiv H ns ns' (XProj tn i s) (XProj tn' i s')
-(** A literal is its chain of [Nat.succ]. *)
-| xe_nat ns s k : decimal_value s = Some k -> (k <= 100000)%N -> xequiv H ns ns (XNat s) (nat_chain (N.to_nat k))
+(** Literal notation retains its value and canonical decimal representation.
+    Constructor expansion is a kernel conversion, not source normalization. *)
+| xe_nat ns ns' s k : decimal_value s = Some k ->
+    xequiv H ns ns' (XNat s) (XNat (string_of_N k))
 (** An eta-expanded head is the head. *)
 | xe_eta ns Δ c us : Δ <> [] -> KernameSet.mem (name_key (canon_name c)) H = true -> Forall (binder_ok ns) Δ ->
     Forall (fun l => ce_level (ce0 ns) l <> None) us ->
@@ -221,11 +223,10 @@ Section Eqns.
   Lemma ct_chain k : ct (nat_chain k) = Some (nat_chain k).
   Proof. unfold canon_term. rewrite nat_chain_fixed. cbn. now rewrite contract_chain. Qed.
 
-  Lemma ct_nat s k : decimal_value s = Some k -> (k <= 100000)%N -> ct (XNat s) = Some (nat_chain (N.to_nat k)).
-  Proof.
-    intros hd hk. unfold canon_term. cbn [canon_expr]. rewrite hd.
-    replace (100000 <? k)%N with false by (symmetry; apply N.ltb_ge; lia). cbn. now rewrite contract_chain.
-  Qed.
+  Lemma ct_nat s k : decimal_value s = Some k ->
+    ct (XNat s) = Some (XNat (string_of_N k)).
+  Proof. intros hd;unfold canon_term;cbn [canon_expr];rewrite hd;reflexivity. Qed.
+
 End Eqns.
 
 Lemma omap_lev_equiv ns ns' us us' :
@@ -412,7 +413,7 @@ Proof.
   induction 1 as [ns ns' i|ns ns' l l' [hl hn]|ns ns' n n' us us' hn hus|ns ns' f f' a a' _ [F [hf hf']] _ [A [ha ha']]
     |ns ns' n n' a a' b b' hn _ [A [ha ha']] _ [B [hb hb']]|ns ns' n n' a a' b b' hn _ [A [ha ha']] _ [B [hb hb']]
     |ns ns' n n' a a' v v' b b' hn _ [A [ha ha']] _ [V [hv hv']] _ [B [hb hb']]|ns ns' tn tn' i s s' hn _ [S [hs hs']]
-    |ns s k hd hk|ns Δ c us hne hm hbs hus|ns ns' e e' _ [u [h1 h2]]|ns ns' ns'' e e' e'' _ [u [h1 h2]] _ [u' [h3 h4]]].
+    |ns ns' s k hd|ns Δ c us hne hm hbs hus|ns ns' e e' _ [u [h1 h2]]|ns ns' ns'' e e' e'' _ [u [h1 h2]] _ [u' [h3 h4]]].
   - now exists (XBVar i).
   - rewrite !ct_sort, <- hl. destruct (ce_level _ l) as [x|]; [now exists (XSort x)|contradiction].
   - rewrite !ct_const. destruct (omap_lev_equiv _ _ _ _ hus) as (ls & e1 & e2). rewrite e1, e2.
@@ -422,7 +423,7 @@ Proof.
   - rewrite !ct_pi, ha, ha', hb, hb'. apply canon_name_equiv in hn. rewrite hn. now eexists.
   - rewrite !ct_let, ha, ha', hv, hv', hb, hb'. apply canon_name_equiv in hn. rewrite hn. now eexists.
   - rewrite !ct_proj, hs, hs'. apply canon_name_equiv in hn. rewrite hn. now eexists.
-  - rewrite (ct_nat _ _ _ _ hd hk), ct_chain. now eexists.
+  - rewrite (ct_nat _ _ _ _ hd), (ct_nat _ _ _ _ (decimal_value_of_N k)). now eexists.
   - exact (ct_eta _ _ _ _ _ hne hm hbs hus).
   - now exists u.
   - exists u'. split; [|exact h4]. congruence.
@@ -468,8 +469,8 @@ Section Complete.
     - destruct (canon_expr _ a) eqn:e1; [|discriminate]. destruct (canon_expr _ v) eqn:e2; [|discriminate].
       destruct (canon_expr _ b) eqn:e3; [|discriminate]. intros [= <-]. apply xe_let; [apply name_equiv_canon|auto..].
     - destruct (canon_expr _ x) eqn:e1; [|discriminate]. intros [= <-]. apply xe_proj; [apply name_equiv_canon|auto].
-    - destruct (decimal_value s) as [k|] eqn:hd; [|discriminate]. destruct (100000 <? k)%N eqn:hk; [discriminate|].
-      intros [= <-]. apply N.ltb_ge in hk. eapply xe_trans; [exact (xe_nat _ _ _ _ hd hk)|apply chain_equiv].
+    - destruct (decimal_value s) as [k|] eqn:hd;[|discriminate].
+      intros [= <-];now apply xe_nat.
     - discriminate.
   Qed.
 End Complete.
@@ -528,7 +529,7 @@ Section Contract.
       eapply xe_trans; [exact r|]. apply heta; [|exact (xequiv_refl_r _ _ _ _ _ r)].
       cbn. split; [exact hn|]. split; [|split]; apply contract_cfix; assumption.
     - intros [hn h]. apply xe_proj; [reflexivity|auto].
-    - intros [].
+    - intros [n ->]. apply xe_nat;apply decimal_value_of_N.
     - intros [].
   Qed.
 End Contract.
@@ -610,7 +611,7 @@ Qed.
 
 (** ** Declarations *)
 
-(** At most 12 universe parameters, distinct after [canon_name]. *)
+(** Universe parameters distinct after [canon_name]. *)
 Definition params_ok (ns : list lean_name) : Prop := cenv_at ns 0 <> None.
 
 Definition params_equiv (ns ns' : list lean_name) : Prop := Forall2 name_equiv ns ns'.
@@ -624,14 +625,12 @@ Proof.
 Qed.
 
 Lemma cenv_at_0_iff ns ce : cenv_at ns 0 = Some ce <->
-  ce = ce0 ns /\ List.length ns <= 12 /\ names_unique (map canon_name ns) = true.
+  ce = ce0 ns /\ names_unique (map canon_name ns) = true.
 Proof.
-  unfold cenv_at. rewrite N.shiftr_0_l. cbn [N.eqb negb orb]. rewrite orb_false_r.
-  destruct (Nat.ltb 12 (List.length ns)) eqn:e1; cbn [orb negb].
-  - apply Nat.ltb_lt in e1. split; [discriminate|lia].
-  - apply Nat.ltb_ge in e1. destruct (names_unique _); cbn [negb].
-    + unfold ce0. rewrite unmasked_at_0. split; [intros [= <-]; auto|intros (-> & _); reflexivity].
-    + split; [discriminate|intros (_ & _ & e); discriminate].
+  unfold cenv_at. rewrite N.shiftr_0_l. cbn [N.eqb negb orb].
+  destruct (names_unique _) eqn:hu; cbn [negb].
+  - unfold ce0. rewrite unmasked_at_0. split; [intros [= <-]; auto|intros (-> & _); reflexivity].
+  - split; [discriminate|intros (_ & e); discriminate].
 Qed.
 
 Lemma params_ok_iff ns : params_ok ns <-> cenv_at ns 0 = Some (ce0 ns).
@@ -645,9 +644,9 @@ Lemma params_transfer ns ns' :
   cenv_at ns 0 = Some (ce0 ns) /\ cenv_at ns' 0 = Some (ce0 ns') /\ map canon_name ns = map canon_name ns' /\
   ce_good (ce0 ns) /\ ce_good (ce0 ns').
 Proof.
-  intros hp he. apply params_ok_iff in hp. pose proof he as hl. apply Forall2_length in hl.
-  apply params_equiv_iff in he. pose proof hp as hp'. apply cenv_at_0_iff in hp' as (_ & h12 & hu).
-  assert (hp2 : cenv_at ns' 0 = Some (ce0 ns')) by (apply cenv_at_0_iff; rewrite <- he, <- hl; auto).
+  intros hp he. apply params_ok_iff in hp.
+  apply params_equiv_iff in he. pose proof hp as hp'. apply cenv_at_0_iff in hp' as (_ & hu).
+  assert (hp2 : cenv_at ns' 0 = Some (ce0 ns')) by (apply cenv_at_0_iff; rewrite <- he; auto).
   split; [exact hp|]. split; [exact hp2|]. split; [exact he|].
   split; [exact (cenv_at_good0 _ _ hp)|exact (cenv_at_good0 _ _ hp2)].
 Qed.
@@ -764,9 +763,7 @@ Proof.
   - rewrite ct_let. destruct (canon_term H ce a), (canon_term H ce v), (canon_term H ce b); try discriminate.
     intros [= e]. apply ct_not_pi_eta in e. discriminate.
   - rewrite ct_proj. destruct (canon_term H ce s); discriminate.
-  - unfold canon_term. cbn [canon_expr]. destruct (decimal_value s) as [k|]; [|discriminate].
-    destruct (100000 <? k)%N; [discriminate|]. cbn. rewrite contract_chain. intros [= e].
-    exfalso. exact (chain_not_pi _ _ _ _ e).
+  - unfold canon_term;cbn [canon_expr]. destruct (decimal_value s);discriminate.
   - discriminate.
 Qed.
 
@@ -1019,9 +1016,9 @@ Lemma canon_const_eq H m c :
     | Some ty =>
       match xc_body c with
       | Some b => option_map (fun b' => XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce;
-                     xc_type := ty; xc_body := Some b'; xc_theorem := false |}) (canon_term H ce b)
+                     xc_type := ty; xc_body := Some b'; xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |}) (canon_term H ce b)
       | None => Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty;
-                                 xc_body := None; xc_theorem := false |})
+                                 xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |})
       end
     | None => None
     end

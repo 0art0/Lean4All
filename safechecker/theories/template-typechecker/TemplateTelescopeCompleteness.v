@@ -27,8 +27,8 @@ Lemma paired_substitution_conversion {Γ Δ Δ' σ σ' t u A}
     (base : wf_local Σ Γ) (target : wf_local Σ (Γ ,,, Δ'))
     (contexts : conv_ctx Σ (Γ ,,, Δ') (Γ ,,, Δ))
     (substitutions : conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ')
-    (terms : convSpec0 typing Σ (Γ ,,, Δ)  t u A) :
-  convSpec0 typing Σ Γ  (subst0 σ t) (subst0 σ' u) (subst0 σ A).
+    (terms : Σ ⨾ Γ ,,, Δ ⊢ t ≡ u : A) :
+  Σ ⨾ Γ ⊢ subst0 σ t ≡ subst0 σ' u : subst0 σ A.
 Proof.
   pose proof (left := (conv_typing w _  _ _ _ terms).1).
   pose proof (first := typing_subst_congr_list2 base target
@@ -127,8 +127,8 @@ Lemma conv_ctx_inst_telescope_conversion_aux Γ (base : wf_local Σ Γ) Ξ :
     wf_local Σ (Γ ,,, Δ' ,,, List.rev Ξ') ->
     conv_ctx Σ (Γ ,,, Δ ,,, List.rev Ξ) (Γ ,,, Δ' ,,, List.rev Ξ') ->
     conv_subslet2 (Σ := Σ) Γ σ σ' Δ Δ' ->
-    conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' (subst_telescope σ 0 Ξ) ->
-    conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' (subst_telescope σ' 0 Ξ').
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args' (subst_telescope σ 0 Ξ) ->
+    conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args' (subst_telescope σ' 0 Ξ').
 Proof.
   induction Ξ as [|d Ξ ih]; intros Ξ' Δ Δ' σ σ' args args' source target contexts subs typed;
     pose proof (prefix_lengths := conv_subslet2_ctx_length subs);
@@ -213,9 +213,9 @@ Lemma conv_ctx_inst_telescope_conversion {Γ args args' Ξ Ξ'}
     (source : wf_local Σ (Γ ,,, List.rev Ξ))
     (target : wf_local Σ (Γ ,,, List.rev Ξ'))
     (contexts : conv_ctx Σ (Γ ,,, List.rev Ξ') (Γ ,,, List.rev Ξ))
-    (compared : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
+    (compared : conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
       Γ args args' Ξ) :
-  conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A) Γ args args' Ξ'.
+  conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ args args' Ξ'.
 Proof.
   assert (compared' : conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
     Γ args args' (subst_telescope [] 0 Ξ)).

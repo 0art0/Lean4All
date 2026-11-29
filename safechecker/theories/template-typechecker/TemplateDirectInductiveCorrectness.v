@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICPositivityDefault PCUICWeakeningEnvTyp PCUICCtxInst.
 From MetaRocq.Utils Require utils.
@@ -48,7 +49,7 @@ Lemma direct_finished_block_surface {cf : checker_flags} {gc : GuardChecker} {pc
     (Σ : global_env_ext) kn md completed (wfAr : wf (arities_env Σ kn md))
     (hNorm : TypingCertificates.DeepNormalizationIn (arities_env Σ kn md)) (hInj : DeepTypeCtorInjStatement (arities_env Σ kn md))
     (surfaceMd : forall b, In b md.(ind_bodies) ->
-      Forall (fun d => not_up d.(decl_type)) (app_context md.(ind_params) b.(ind_indices)))
+      Forall (fun d => not_up d.(decl_type)) (md.(ind_params) ,,, b.(ind_indices)))
     (same : All2 direct_same_signature md.(ind_bodies) completed)
     (formed : Alli (on_ind_body (lift_typing typing) Σ kn md) 0 completed) :
   inductive_surface (direct_source_finished_block md completed).
@@ -216,16 +217,15 @@ Proof.
            apply (proj2 (direct_registered_tags_spec _ _ _)) in hc. rw registered in hc.
            exact (invs _ (shape _ hc)). }
     pose proof (retroI := retroknowledge_wellformed_of_env Σ hretro).
-    destruct (direct_constant_declaration_correct wfΣ hInj hNorm hComparison
-      (completed_direct_environment_contract wfΣ decls translated)
-      (completed_direct_conversion_contract wfΣ hInj hHeads hNorm hComparison decls translated)
+    destruct (direct_arithmetic_constant_check_correct wfΣ hInj hHeads hNorm hComparison
+      decls translated
       (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
       (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded
       (surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface) kn rawc)
       as [[s|] [computed sound]].
     + eexists. split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|apply hasdef_ret].
-      * destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
+      * destruct sound as [sound ->]. destruct sound as [[d [typed erased]]]. apply sq. exists (ConstantDecl d).
         assert (equal : d.(cst_universes) = rawc.(Ast.Env.cst_universes)).
         { exact (f_equal Ast.Env.cst_universes erased). }
         split; [split; [split|]|]; cycle 3.

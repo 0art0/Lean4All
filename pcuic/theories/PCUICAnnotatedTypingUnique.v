@@ -66,7 +66,9 @@ Inductive head_type {cf : checker_flags} (Σ : global_env_ext) (Γ : context) :
 | head_Up s s' A :
     head_type Σ Γ (tUp s s' A) (tSort s')
 | head_UpA T s' f :
-    head_type Σ Γ (tUpA T s' f) (arity_up T s').
+    head_type Σ Γ (tUpA T s' f) (arity_up T s')
+| head_Nat ind value :
+    head_type Σ Γ (tNat ind value) (tInd ind [] []).
 
 Derive Signature for head_type.
 
@@ -103,7 +105,7 @@ Qed.
 (** Removing trailing [type_Conv], [type_Raise] and [type_Lower] rules
     yields a head type and records the type changes in [Chain]. *)
 Lemma typing_head_chain {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ t T} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   ∑ A, head_type Σ Γ t A * Chain Σ Γ A T.
 Proof.
   intro h. induction h.
@@ -127,7 +129,7 @@ Qed.
     [Chain], allowing typed conversion and explicit lift coherence at
     different sorts. *)
 Theorem typing_unique {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} (wfΣ : wf Σ) :
-  forall Γ t A B, Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> Chain Σ Γ A B.
+  forall Γ t A B, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B -> Chain Σ Γ A B.
 Proof.
   intros Γ t A B hA hB.
   destruct (typing_head_chain hA) as (A0 & hA0 & chA).
@@ -149,7 +151,7 @@ Qed.
 
 Corollary typing_unique_path {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ t A B :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- t : B -> typed_conv_path Σ Γ A B.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B -> typed_conv_path Σ Γ A B.
 Proof.
   intros hA hB. pose proof (ch := typing_unique wfΣ Γ t A B hA hB).
   exact (existT _ ch (chain_target_sortings_of wfΣ ch)).

@@ -34,14 +34,14 @@ Definition type_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : 
   forall n, nf_size n < k -> forall Γ Δ A B m s s' R,
     normal_ctx_bridge Σ Γ Δ ->
     deep_type Σ Γ A n s -> deep_type Σ Δ B m s' ->
-    convSpec0 typing Σ Γ  A B (tSort R) ->
+    Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
     normal_form_eqb Σ n m = true.
 
 Definition term_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) k : Type :=
   forall n, nf_size n < k -> forall Γ Δ t u A B m nA mA s s' T,
     normal_ctx_bridge Σ Γ Δ ->
     deep_normal Σ Γ t n A nA s -> deep_normal Σ Δ u m B mA s' ->
-    convSpec0 typing Σ Γ  t u T ->
+    Σ ⨾ Γ ⊢ t ≡ u : T ->
     normal_form_eqb Σ n m = true.
 
 Definition neutral_comparison_below {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) k : Type :=
@@ -71,7 +71,7 @@ Definition spine_entry_declarative_agreement {cf : checker_flags} {gc : GuardChe
   (relevance_of_sort a.(aa_scod) = relevance_of_sort b.(aa_scod)) ×
   Chain Σ Γ a.(aa_dom) b.(aa_dom) ×
   Chain Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) a.(aa_cod) b.(aa_cod) ×
-  (∑ T, convSpec0 typing Σ Γ  a.(aa_arg) b.(aa_arg) T).
+  (∑ T, Σ ⨾ Γ ⊢ a.(aa_arg) ≡ b.(aa_arg) : T).
 
 
 (** Decomposing source agreement retains conversions of the annotations in
@@ -121,7 +121,7 @@ Qed.
 Lemma observer_declarative_spine_arguments {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {Γ f g args args'} :
   isApp f = false -> isApp g = false ->
   declarative_neutral_agree Σ Γ (mkApps f args) (mkApps g args') ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (map aa_arg args) (map aa_arg args').
 Proof.
   intros head head' agreement.
@@ -362,7 +362,7 @@ Theorem neutral_bare_fix_comparison_from_injectivity
   el_comparison_below Σ k -> term_comparison_below Σ k ->
   declarative_positive_type Σ Γ T ->
   whne Σ Γ (tFix defs idx) -> whne Σ Γ u ->
-  convSpec0 typing Σ Γ  (tFix defs idx) u T ->
+  Σ ⨾ Γ ⊢ tFix defs idx ≡ u : T ->
   deep_neutral Σ Γ (tFix defs idx) n A s ->
   deep_neutral Σ Γ u m B s' ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
@@ -380,7 +380,7 @@ Qed.
     use different declaration types, bodies, and substitutions. *)
 Theorem args_declarative_comparison_step {k Γ Δ args args' Ξ Ξ' n m} :
   term_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args' ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args' ->
   deep_args Σ Γ args Ξ n -> deep_args Σ Δ args' Ξ' m ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
@@ -503,8 +503,8 @@ Lemma indV_args_comparison (hNorm : DeepNormalizationIn Σ)
     (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
        args_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') tel
          (map (lift0 1) args) (map (lift0 1) args')) ->
-    deep_args Σ Γ args (subst_telescope s 0 (subst_instance u tel)) n ->
-    deep_args Σ Δ args' (subst_telescope s' 0 (subst_instance u' tel)) m ->
+    deep_args Σ Γ args (subst_telescope s 0 tel@[u]) n ->
+    deep_args Σ Δ args' (subst_telescope s' 0 tel@[u']) m ->
     nf_size (el_args u tel n) < k ->
     normal_form_eqb Σ (el_args u tel n) (el_args u' tel m) = true.
 Proof.
@@ -680,9 +680,9 @@ Qed.
     normal type reaches a node of the same block. *)
 Lemma ind_chain_core_right (normalizes : DeepNormalizationIn Σ)
     (injective : DeepTypeCtorInjStatement Σ) {Δ i u args md id v T S S'} :
-  typing Σ Δ (tInd i u args) (tSort S) ->
+  Σ ⨾ Δ ⊢ tInd i u args : tSort S ->
   declared_inductive Σ i md id -> ind_var i md id = Some v ->
-  typing Σ Δ T (tSort S') -> whnf Σ Δ T -> Chain Σ Δ (tInd i u args) T ->
+  Σ ⨾ Δ ⊢ T : tSort S' -> whnf Σ Δ T -> Chain Σ Δ (tInd i u args) T ->
   ∑ u' args', (lift_core T = tInd i u' args') ×
     cmp_universe_instance_variance (eq_universe Σ) v u u' ×
     ind_args_chain Σ Δ md id u u' args args'.
@@ -840,7 +840,7 @@ Theorem type_ind_declarative_comparison_step
   term_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfInd i (normal_instance u) nargs) S ->
   deep_type Σ Δ B m S' ->
-  convSpec0 typing Σ Γ  A B (tSort R) ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
   nf_size (nfInd i (normal_instance u) nargs) <= k ->
   normal_form_eqb Σ (nfInd i (normal_instance u) nargs) m = true.
 Proof.
@@ -891,7 +891,7 @@ Theorem type_product_declarative_comparison_step
   normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfProd r sa sb nA nB) S ->
   deep_type Σ Δ B m S' ->
-  convSpec0 typing Σ Γ  A B (tSort R) ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort R ->
   nf_size (nfProd r sa sb nA nB) <= k ->
   normal_form_eqb Σ (nfProd r sa sb nA nB) m = true.
 Proof.
@@ -967,7 +967,7 @@ Theorem proof_declarative_comparison_step
   type_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   Sort.is_sprop s = true ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Δ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
   intros typesComplete bridge proofSort left right converted smaller.
@@ -999,11 +999,11 @@ Proof.
 Qed.
 
 Lemma eta_application_head_conversion {Γ na sa sb Dom Cod f g} :
-  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
-  convSpec0 typing Σ Γ  f g (tProd na sa sb Dom Cod) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)
-    (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 f) (tRel 0))
-    (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 g) (tRel 0)) Cod.
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod : tSort sb ->
+  Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb Dom Cod ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 f) (tRel 0) ≡
+    tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 g) (tRel 0) : Cod.
 Proof.
   intros tCod heads.
   pose proof (typing_wf_local tCod) as hw.
@@ -1041,7 +1041,7 @@ Theorem lambda_whnf_declarative_comparison_step
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal_whnf Σ Γ f (nfLambda r sa sb nD nC nf) TL nTL S ->
   deep_normal_whnf Σ Δ g (nfLambda r' sa' sb' mD mC mf) TR nTR S' ->
-  convSpec0 typing Σ Γ  f g T ->
+  Σ ⨾ Γ ⊢ f ≡ g : T ->
   nf_size (nfLambda r sa sb nD nC nf) <= k ->
   normal_form_eqb Σ (nfLambda r sa sb nD nC nf)
     (nfLambda r' sa' sb' mD mC mf) = true.
@@ -1133,8 +1133,8 @@ Qed.
 Lemma normal_reduct_conversion {Γ Δ f f' g g' A B s s' T} :
   normal_ctx_bridge Σ Γ Δ ->
   deep_red_term Σ Γ f f' A s -> deep_red_term Σ Δ g g' B s' ->
-  convSpec0 typing Σ Γ  f g T ->
-  convSpec0 typing Σ Γ  f' g' A.
+  Σ ⨾ Γ ⊢ f ≡ g : T ->
+  Σ ⨾ Γ ⊢ f' ≡ g' : A.
 Proof.
   intros bridge left right converted.
   destruct (normal_derivation_atom_sound wfΣ _ left) as [typed leftReduction].
@@ -1180,7 +1180,7 @@ Theorem lambda_declarative_comparison_step
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ f (nfLambda r sa sb nD nC nf) A nA S ->
   deep_normal Σ Δ g m B mA S' ->
-  convSpec0 typing Σ Γ  f g T ->
+  Σ ⨾ Γ ⊢ f ≡ g : T ->
   nf_size (nfLambda r sa sb nD nC nf) <= k ->
   normal_form_eqb Σ (nfLambda r sa sb nD nC nf) m = true.
 Proof.
@@ -1243,7 +1243,7 @@ Derive Signature for canonical_type_head.
 Lemma normal_whnf_canonical_type_sort {Γ t n A nA s} :
   canonical_type_head n -> deep_normal_whnf Σ Γ t n A nA s ->
   ∑ R, deep_type_whnf Σ Γ t n R
-    × (forall u, typing Σ Γ u A -> typing Σ Γ u (tSort R)).
+    × (forall u, Σ ⨾ Γ ⊢ u : A -> Σ ⨾ Γ ⊢ u : tSort R).
 Proof.
   intros shape cert. pose proof cert as cert0.
   unfold deep_normal_whnf in cert.
@@ -1303,7 +1303,7 @@ Theorem type_up_declarative_comparison_step
     {k Γ Δ A B s0 s1 n' m s s' R} :
   el_comparison_below Σ k -> normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfUp s0 s1 n') s -> deep_type Σ Δ B m s' ->
-  convSpec0 typing Σ Γ  A B (tSort R) -> nf_size (nfUp s0 s1 n') <= k ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort R -> nf_size (nfUp s0 s1 n') <= k ->
   normal_form_eqb Σ (nfUp s0 s1 n') m = true.
 Proof.
   intros elComplete bridge left right converted smaller.
@@ -1337,7 +1337,7 @@ Theorem type_indV_declarative_comparison_step
   el_comparison_below Σ k -> term_comparison_below Σ k ->
   normal_ctx_bridge Σ Γ Δ ->
   deep_type Σ Γ A (nfIndV i s0 mi ma) s -> deep_type Σ Δ B m s' ->
-  convSpec0 typing Σ Γ  A B (tSort R) -> nf_size (nfIndV i s0 mi ma) <= k ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort R -> nf_size (nfIndV i s0 mi ma) <= k ->
   normal_form_eqb Σ (nfIndV i s0 mi ma) m = true.
 Proof.
   intros elComplete termsComplete bridge left right converted smaller.
@@ -1369,7 +1369,7 @@ Theorem canonical_type_term_comparison_step
   el_comparison_below Σ k ->
   canonical_type_head n -> normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t n A nA s -> deep_normal Σ Δ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
   nf_size n <= k -> normal_form_eqb Σ n m = true.
 Proof.
   intros typesComplete termsComplete elComplete shape bridge left right converted smaller.
@@ -1399,12 +1399,12 @@ Qed.
 Lemma record_eta_projections_convert
     {Γ ind md id cd u v params params' t w T} :
   declared_constructor Σ (ind, 0) md id cd -> eta_record id = true ->
-  typing Σ Γ t (tInd ind u params) -> typing Σ Γ w (tInd ind v params') ->
+  Σ ⨾ Γ ⊢ t : tInd ind u params -> Σ ⨾ Γ ⊢ w : tInd ind v params' ->
   cmp_universe_instance (eq_universe Σ ) u v ->
-  conv_ctx_inst (fun Ξ a b A => convSpec0 typing Σ Ξ  a b A)
+  conv_ctx_inst (fun Ξ a b A => Σ ⨾ Ξ ⊢ a ≡ b : A)
     Γ params params' (List.rev md.(ind_params)@[u]) ->
-  convSpec0 typing Σ Γ  t w T ->
-  All2 (fun a b => ∑ A, convSpec0 typing Σ Γ  a b A)
+  Σ ⨾ Γ ⊢ t ≡ w : T ->
+  All2 (fun a b => ∑ A, Σ ⨾ Γ ⊢ a ≡ b : A)
     (PCUICCumulativitySpec.record_projections ind md id u params t)
     (PCUICCumulativitySpec.record_projections ind md id v params' w).
 Proof.
@@ -1449,7 +1449,7 @@ Theorem record_normal_forms_declarative_comparison_step
   declared_constructor Σ (ind, 0) md id cd -> eta_record id = true ->
   deep_normal Σ Γ t (nfConstruct ind 0 (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ w (nfConstruct ind 0 (normal_instance v) margs) B mA s' ->
-  convSpec0 typing Σ Γ  t w T ->
+  Σ ⨾ Γ ⊢ t ≡ w : T ->
   nf_size (nfConstruct ind 0 (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct ind 0 (normal_instance u) nargs)
     (nfConstruct ind 0 (normal_instance v) margs) = true.
@@ -1562,7 +1562,7 @@ Theorem record_declarative_comparison_step
   declared_constructor Σ (ind, 0) md id cd -> eta_record id = true ->
   deep_normal Σ Γ t (nfConstruct ind 0 (normal_instance u) nargs) A nA S ->
   deep_normal Σ Δ w m B mA S' ->
-  convSpec0 typing Σ Γ  t w T ->
+  Σ ⨾ Γ ⊢ t ≡ w : T ->
   nf_size (nfConstruct ind 0 (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct ind 0 (normal_instance u) nargs) m = true.
 Proof.
@@ -1695,7 +1695,7 @@ Lemma deep_normal_construct_head_certificate {Γ t A nA s i k X Y md id cd} :
   ∑ u args md' id' cd' T,
     deep_red_term Σ Γ t (tConstruct i k u args) T s ×
     declared_constructor Σ (i, k) md' id' cd' ×
-    typing Σ Γ (tConstruct i k u args) T.
+    Σ ⨾ Γ ⊢ tConstruct i k u args : T.
 Proof.
   intros hd hp h.
   destruct (deep_normal_construct_form_cases h) as [[u ->]|[X' ->]].
@@ -1713,8 +1713,8 @@ Lemma plain_constructor_instances
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ i k k' u u' args args' md id cd T} :
   declared_constructor Σ (i, k) md id cd -> ind_var i md id = None ->
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i k' u' args') T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i k' u' args' : T ->
   cmp_universe_instance (eq_universe Σ) u u'.
 Proof.
   intros declaration plain converted.
@@ -1732,9 +1732,9 @@ Theorem construct_nonrecord_field_comparison_step
     {bound Γ Δ i ctor u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
-  convSpec0 typing Σ Γ
-    (tConstruct i ctor u args) (tConstruct i ctor u' args') T ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args' ->
+  Σ ⨾ Γ ⊢
+    tConstruct i ctor u args ≡ tConstruct i ctor u' args' : T ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args' ->
   deep_normal_whnf Σ Γ (tConstruct i ctor u args)
     (nfConstruct i ctor (normal_instance u) n) A nA s ->
   deep_normal_whnf Σ Δ (tConstruct i ctor u' args')
@@ -1776,9 +1776,9 @@ Theorem construct_nonrecord_declarative_comparison_step
     {bound Γ Δ i ctor u u' args args' md id cd n m A B nA mA s s' T} :
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
-  convSpec0 typing Σ Γ
-    (tConstruct i ctor u args) (tConstruct i ctor u' args') T ->
-  conv_ctx_inst (fun Ξ t v T => convSpec0 typing Σ Ξ  t v T)
+  Σ ⨾ Γ ⊢
+    tConstruct i ctor u args ≡ tConstruct i ctor u' args' : T ->
+  conv_ctx_inst (fun Ξ t v T => Σ ⨾ Ξ ⊢ t ≡ v : T)
     Γ args args' (List.rev (cstr_telescope i md cd u)) ->
   deep_normal_whnf Σ Γ (tConstruct i ctor u args)
     (nfConstruct i ctor (normal_instance u) n) A nA s ->
@@ -1803,11 +1803,11 @@ Theorem construct_nonrecord_case_comparison_step
   term_comparison_below Σ bound -> normal_ctx_bridge Σ Γ Δ ->
   declared_constructor Σ (i, ctor) md id cd -> eta_record id = false ->
   id.(ind_relevance) = Relevant -> ci.(ci_ind) = i ->
-  typing Σ Γ (tCase ci p (tConstruct i ctor u args) brs) oldT ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct i ctor u args) brs : oldT ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct i ctor u args) (tConstruct i ctor' u' args') T ->
-  conv_ctx_inst (fun Ξ t v T => convSpec0 typing Σ Ξ  t v T)
+  Σ ⨾ Γ ⊢
+    tConstruct i ctor u args ≡ tConstruct i ctor' u' args' : T ->
+  conv_ctx_inst (fun Ξ t v T => Σ ⨾ Ξ ⊢ t ≡ v : T)
     Γ args args' (List.rev (cstr_telescope i md cd u)) ->
   deep_normal_whnf Σ Γ (tConstruct i ctor u args)
     (nfConstruct i ctor (normal_instance u) n) A nA s ->
@@ -1840,8 +1840,8 @@ Theorem indexed_construct_nonrecord_declarative_comparison_step
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct i ctor u args) (tConstruct i ctor' u' args') T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i ctor u args ≡ tConstruct i ctor' u' args' : T ->
   deep_normal_whnf Σ Γ (tConstruct i ctor u args)
     (nfConstruct i ctor (normal_instance u) n) A nA s ->
   deep_normal_whnf Σ Δ (tConstruct i ctor' u' args')
@@ -1887,7 +1887,7 @@ Qed.
 
 (** A source term converted to a reduct inherits every type of the reduct. *)
 Lemma source_typing_of_reduct {Γ t t' A A0} :
-  convSpec0 typing Σ Γ  t t' A -> typing Σ Γ t' A0 -> typing Σ Γ t A0.
+  Σ ⨾ Γ ⊢ t ≡ t' : A -> Σ ⨾ Γ ⊢ t' : A0 -> Σ ⨾ Γ ⊢ t : A0.
 Proof.
   intros reduction typed.
   exact (conv_typing wfΣ _  _ _ _ (conversion_retype wfΣ
@@ -1923,7 +1923,7 @@ Ltac whnf_inductive_type_of_head :=
 
 Lemma cofix_whnf_inductive_type {Γ t idx nds nargs A nA s} :
   deep_normal_whnf Σ Γ t (nfCoFix idx nds nargs) A nA s ->
-  ∑ i u args, typing Σ Γ t (tInd i u args).
+  ∑ i u args, Σ ⨾ Γ ⊢ t : tInd i u args.
 Proof.
   whnf_inductive_type_of_head.
 Qed.
@@ -1932,9 +1932,9 @@ Lemma inductive_typed_term_canonical_type_no_confusion
     (normalizes : DeepNormalizationIn Σ) (typeInjective : DeepTypeCtorInjStatement Σ)
     {Γ Δ t u i v args m B mA s' T} :
   normal_ctx_bridge Σ Γ Δ ->
-  typing Σ Γ t (tInd i v args) ->
+  Σ ⨾ Γ ⊢ t : tInd i v args ->
   canonical_type_head m -> deep_normal Σ Δ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros bridge leftAtInd shape right converted.
   destruct (normal_canonical_type_certificate shape right) as [R sortedRight].
@@ -1967,7 +1967,7 @@ Theorem cofix_canonical_type_normal_forms_no_confusion
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   canonical_type_head m -> deep_normal Σ Δ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros bridge left shape right converted.
   unfold deep_normal in left. depelim left; try discriminate.
@@ -1980,7 +1980,7 @@ Qed.
 
 Lemma constructor_whnf_inductive_type {Γ t i ctor v args A nA s} :
   deep_normal_whnf Σ Γ t (nfConstruct i ctor v args) A nA s ->
-  ∑ j u params, typing Σ Γ t (tInd j u params).
+  ∑ j u params, Σ ⨾ Γ ⊢ t : tInd j u params.
 Proof.
   whnf_inductive_type_of_head.
 Qed.
@@ -1993,7 +1993,7 @@ Theorem constructor_canonical_type_normal_forms_no_confusion
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfConstruct i ctor v args) A nA s ->
   canonical_type_head m -> deep_normal Σ Δ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros bridge left shape right converted.
   unfold deep_normal in left. depelim left; try discriminate.
@@ -2017,7 +2017,7 @@ Qed.
 Lemma cofix_whnf_positive_type {Γ t idx nds nargs A nA s} :
   deep_normal_whnf Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   Sort.is_sprop s = false ->
-  ∑ A0, typing Σ Γ t A0 × declarative_positive_type Σ Γ A0.
+  ∑ A0, Σ ⨾ Γ ⊢ t : A0 × declarative_positive_type Σ Γ A0.
 Proof.
   intros cert relevant. unfold deep_normal_whnf in cert. depelim cert; try discriminate; try nf_up_absurd.
   - eexists; split; [eassumption|eapply nonrecord_ind_type_positive; eassumption].
@@ -2052,7 +2052,7 @@ Qed.
 
 Lemma cofix_positive_reduct {Γ t idx nds nargs A nA s} :
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
-  ∑ t' A' A0, deep_red_term Σ Γ t t' A' s × typing Σ Γ t' A0 × typing Σ Γ t A0 ×
+  ∑ t' A' A0, deep_red_term Σ Γ t t' A' s × Σ ⨾ Γ ⊢ t' : A0 × Σ ⨾ Γ ⊢ t : A0 ×
     declarative_positive_type Σ Γ A0.
 Proof.
   intro cert. unfold deep_normal in cert. depelim cert; try discriminate; try nf_up_absurd.
@@ -2067,7 +2067,7 @@ Qed.
 Lemma positive_cofix_whnf_form (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ defs idx args n A nA s T} :
   declarative_positive_type Σ Γ T ->
-  typing Σ Γ (mkApps (tCoFix defs idx) args) T ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args : T ->
   deep_normal_whnf Σ Γ (mkApps (tCoFix defs idx) args) n A nA s ->
   ∑ nds nargs, n = nfCoFix idx nds nargs.
 Proof.
@@ -2099,7 +2099,7 @@ Lemma positive_cofix_normal_form
     (normalizes : DeepNormalizationIn Σ) (injective : DeepTypeCtorInjStatement Σ)
     {Γ defs idx args n A nA s T} :
   declarative_positive_type Σ Γ T ->
-  typing Σ Γ (mkApps (tCoFix defs idx) args) T ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args : T ->
   deep_normal Σ Γ (mkApps (tCoFix defs idx) args) n A nA s ->
   ∑ nds nargs, n = nfCoFix idx nds nargs.
 Proof.
@@ -2162,7 +2162,7 @@ Theorem cofix_comparison_from_agreement
   term_comparison_below Σ bound ->
   declarative_positive_type Σ Γ T ->
   declarative_neutral_agree Σ Γ (mkApps (tCoFix defs idx) args) u ->
-  convSpec0 typing Σ Γ  (mkApps (tCoFix defs idx) args) u T ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args ≡ u : T ->
   deep_normal Σ Γ (mkApps (tCoFix defs idx) args)
     (nfCoFix idx nds nargs) A nA s ->
   deep_normal Σ Γ u m B mA s' ->
@@ -2191,7 +2191,7 @@ Theorem cofix_comparison_from_injectivity
   term_comparison_below Σ bound ->
   declarative_positive_type Σ Γ T ->
   declarative_opaque_head Σ Γ u ->
-  convSpec0 typing Σ Γ  (mkApps (tCoFix defs idx) args) u T ->
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args ≡ u : T ->
   deep_normal Σ Γ (mkApps (tCoFix defs idx) args)
     (nfCoFix idx nds nargs) A nA s ->
   deep_normal Σ Γ u m B mA s' ->
@@ -2214,7 +2214,7 @@ Theorem cofix_normal_forms_comparison_from_injectivity
   type_comparison_below Σ bound -> el_comparison_below Σ bound ->
   term_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ ->
-  convSpec0 typing Σ Γ  t u T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   deep_normal Σ Δ u (nfCoFix idx' mds margs) B mA s' ->
   nf_size (nfCoFix idx nds nargs) <= bound ->
@@ -2265,7 +2265,7 @@ Theorem indexed_constructor_normal_form_tags_equal
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T -> k = k'.
+  Σ ⨾ Γ ⊢ t ≡ v : T -> k = k'.
 Proof.
   intros bridge declared declared' relevant noParameters indices fields finite noEta
     allowed left right converted.
@@ -2297,7 +2297,7 @@ Theorem indexed_constructor_normal_forms_comparison_step
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T ->
+  Σ ⨾ Γ ⊢ t ≡ v : T ->
   nf_size (nfConstruct i k (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) nargs)
     (nfConstruct i k' (normal_instance u') margs) = true.
@@ -2342,15 +2342,15 @@ Theorem constructor_spine_observer_fields_convert
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  typing Σ Γ (tConstruct ind ctor u args) (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
-    (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
+    (Sort.super observer_tag_sort) (tSort observer_tag_sort) ->
   isApp handler = false -> isFixApp handler = false ->
   quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount indicesAssumptions fields
@@ -2422,17 +2422,17 @@ Theorem constant_spine_observer_fields_convert_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sx ->
-  typing Σ Γ (tConstruct ind ctor u args) (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ X (tSort sx) -> typing Σ Γ fallback X ->
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ X : tSort sx -> Σ ⨾ Γ ⊢ fallback : X ->
   declarative_positive_type Σ Γ X ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
-    sx (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
+    sx (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X) ->
   isApp handler = false -> isFixApp handler = false ->
   quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback positive typedHandler head ordinary plain neutral converted.
@@ -2499,17 +2499,17 @@ Theorem prop_spine_observer_fields_convert_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
-  typing Σ Γ (tConstruct ind ctor u args) (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ X (tSort sProp) -> typing Σ Γ fallback X ->
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ X : tSort sProp -> Σ ⨾ Γ ⊢ fallback : X ->
   whne Σ Γ X ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
-    sProp (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X)) ->
+    sProp (lift0 #|inst_case_context pars u (cstr_branch_context ind md cd)| X) ->
   isApp handler = false -> isFixApp handler = false ->
   quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount finite noEta allowed typedConstructor typedX typedFallback neutralX
@@ -2531,13 +2531,13 @@ Definition observer_proof_name : binder_annot name :=
     and its fresh proof. The proposition remains neutral while observing
     constructor fields. *)
 Lemma fresh_observer_proposition {Γ P p} :
-  typing Σ Γ P (tSort sProp) -> typing Σ Γ p P ->
+  Σ ⨾ Γ ⊢ P : tSort sProp -> Σ ⨾ Γ ⊢ p : P ->
   let declarations :=
     [vass observer_proof_name sProp (tRel 0);
      vass observer_proposition_name (Sort.super sProp) (tSort sProp)] in
   wf_local Σ (Γ ,,, declarations) ×
-  typing Σ (Γ ,,, declarations) (tRel 1) (tSort sProp) ×
-  typing Σ (Γ ,,, declarations) (tRel 0) (tRel 1) ×
+  Σ ⨾ Γ ,,, declarations ⊢ tRel 1 : tSort sProp ×
+  Σ ⨾ Γ ,,, declarations ⊢ tRel 0 : tRel 1 ×
   subslet Σ Γ [p; P] declarations.
 Proof.
   intros typedP typedp. cbn zeta.
@@ -2576,15 +2576,15 @@ Theorem constructor_spine_observer_fields_convert_with_lets
   #|pars| = md.(ind_npars) ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  typing Σ Γ (tConstruct ind ctor u args) (tInd ind u (pars ++ indices)) ->
-  typing Σ Γ handler (it_mkProd_or_LetIn
+  Σ ⨾ Γ ⊢ tConstruct ind ctor u args : tInd ind u (pars ++ indices) ->
+  Σ ⨾ Γ ⊢ handler : it_mkProd_or_LetIn
     (inst_case_context pars u (cstr_branch_context ind md cd))
-    (Sort.super observer_tag_sort) (tSort observer_tag_sort)) ->
+    (Sort.super observer_tag_sort) (tSort observer_tag_sort) ->
   isApp handler = false -> isFixApp handler = false ->
   quot_kind_of Σ (head handler) = None -> whne Σ Γ handler ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant consistent parameterCount finite noEta allowed
@@ -2605,9 +2605,9 @@ Theorem parameterized_constructor_fields_convert_with_lets
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed converted.
@@ -2686,9 +2686,9 @@ Theorem parameterized_constructor_arguments_convert_with_lets
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   ind_var ind md id = None ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args'.
 Proof.
   intros declared relevant finite noEta plain allowed converted.
   pose proof (parameterized_constructor_fields_convert_with_lets normalizes injective
@@ -2709,9 +2709,9 @@ Theorem parameterized_constructor_arguments_convert
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   ind_var ind md id = None ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args'.
 Proof.
   intros declared relevant _ _ finite noEta plain allowed converted.
   exact (parameterized_constructor_arguments_convert_with_lets normalizes injective headInjective
@@ -2726,11 +2726,11 @@ Theorem parameterized_constructor_fields_convert_at_prop_variable_with_lets
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
   option_map decl_body (nth_error Γ proposition) = Some None ->
-  typing Σ Γ (tRel proposition) (tSort sProp) ->
-  typing Σ Γ fallback (tRel proposition) ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢ tRel proposition : tSort sProp ->
+  Σ ⨾ Γ ⊢ fallback : tRel proposition ->
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed propositionAssumption typedProposition typedFallback converted.
@@ -2822,10 +2822,10 @@ Theorem parameterized_constructor_fields_convert_prop_with_lets
   declared_constructor Σ (ind, ctor) md id cd -> id.(ind_relevance) = Relevant ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
-  typing Σ Γ P (tSort sProp) -> typing Σ Γ p P ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢ P : tSort sProp -> Σ ⨾ Γ ⊢ p : P ->
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant finite noEta allowed typedP typedp converted.
@@ -2861,9 +2861,9 @@ Theorem prop_constructor_fields_convert_with_lets
   id.(ind_sort) = sProp ->
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T)
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T)
     (List.skipn md.(ind_npars) args) (List.skipn md.(ind_npars) args').
 Proof.
   intros declared relevant prop finite noEta allowed converted.
@@ -2888,9 +2888,9 @@ Theorem prop_constructor_arguments_convert_with_lets
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   ind_var ind md id = None ->
   is_allowed_ind_elimination id.(ind_kelim) sProp ->
-  convSpec0 typing Σ Γ
-    (tConstruct ind ctor u args) (tConstruct ind ctor u' args') U ->
-  All2 (fun a b => ∑ T, convSpec0 typing Σ Γ  a b T) args args'.
+  Σ ⨾ Γ ⊢
+    tConstruct ind ctor u args ≡ tConstruct ind ctor u' args' : U ->
+  All2 (fun a b => ∑ T, Σ ⨾ Γ ⊢ a ≡ b : T) args args'.
 Proof.
   intros declared relevant prop finite noEta plain allowed converted.
   pose proof (prop_constructor_fields_convert_with_lets normalizes injective headInjective
@@ -2912,8 +2912,8 @@ Theorem parameterized_construct_nonrecord_declarative_comparison_step
     assumption_context branchDecl.(cstr_args)) ->
   isCoFinite md.(ind_finite) = false ->
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
-  convSpec0 typing Σ Γ
-    (tConstruct i ctor u args) (tConstruct i ctor' u' args') T ->
+  Σ ⨾ Γ ⊢
+    tConstruct i ctor u args ≡ tConstruct i ctor' u' args' : T ->
   deep_normal_whnf Σ Γ (tConstruct i ctor u args)
     (nfConstruct i ctor (normal_instance u) n) A nA s ->
   deep_normal_whnf Σ Δ (tConstruct i ctor' u' args')
@@ -2946,7 +2946,7 @@ Theorem parameterized_constructor_normal_forms_comparison_step_with_lets
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T ->
+  Σ ⨾ Γ ⊢ t ≡ v : T ->
   nf_size (nfConstruct i k (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) nargs)
     (nfConstruct i k' (normal_instance u') margs) = true.
@@ -2987,7 +2987,7 @@ Theorem parameterized_constructor_normal_forms_comparison_step
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T ->
+  Σ ⨾ Γ ⊢ t ≡ v : T ->
   nf_size (nfConstruct i k (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) nargs)
     (nfConstruct i k' (normal_instance u') margs) = true.
@@ -3030,7 +3030,7 @@ Theorem parameter_only_constructor_normal_forms_comparison_step
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T ->
+  Σ ⨾ Γ ⊢ t ≡ v : T ->
   nf_size (nfConstruct i k (normal_instance u) nargs) <= bound ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) nargs)
     (nfConstruct i k' (normal_instance u') margs) = true.
@@ -3072,7 +3072,7 @@ Theorem indexed_nullary_constructor_normal_forms_comparison
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k (normal_instance u) nargs) A nA s ->
   deep_normal Σ Δ v (nfConstruct i k' (normal_instance u') margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T ->
+  Σ ⨾ Γ ⊢ t ≡ v : T ->
   normal_form_eqb Σ (nfConstruct i k (normal_instance u) nargs)
     (nfConstruct i k' (normal_instance u') margs) = true.
 Proof.
@@ -3125,7 +3125,7 @@ Theorem parameterized_constructor_neutral_normal_forms_no_confusion
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   neutral_nf m = true -> deep_normal Σ Γ v m B mA s' ->
-  convSpec0 typing Σ Γ  t v T -> False.
+  Σ ⨾ Γ ⊢ t ≡ v : T -> False.
 Proof.
   intros declared relevant indices fields finite noEta allowed
     left neutralForm right converted.
@@ -3154,7 +3154,7 @@ Theorem indexed_constructor_neutral_normal_forms_no_confusion
   is_allowed_ind_elimination id.(ind_kelim) (Sort.super observer_tag_sort) ->
   deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   neutral_nf m = true -> deep_normal Σ Γ v m B mA s' ->
-  convSpec0 typing Σ Γ  t v T -> False.
+  Σ ⨾ Γ ⊢ t ≡ v : T -> False.
 Proof.
   intros declared relevant noParameters indices fields finite noEta allowed left neutralForm right converted.
   exact (parameterized_constructor_neutral_normal_forms_no_confusion normalizes injective declared relevant
@@ -3172,7 +3172,7 @@ Theorem finite_constructor_cofix_normal_forms_no_confusion
   isCoFinite md.(ind_finite) = false -> eta_record id = false ->
   deep_normal Σ Γ t (nfConstruct i k X nargs) A nA s ->
   deep_normal Σ Δ v (nfCoFix idx nds margs) B mA s' ->
-  convSpec0 typing Σ Γ  t v T -> False.
+  Σ ⨾ Γ ⊢ t ≡ v : T -> False.
 Proof.
   intros bridge declared finite noEta left right converted.
   destruct (deep_normal_construct_head_certificate declared noEta left) as (uC & args & mdL & idL & cdL & TL & reduced & rest).
@@ -3188,7 +3188,7 @@ Lemma converted_cofix_not_neutral
     (headInjective : DeclarativeNeutralInjectivity Σ)
     {Γ defs idx args u T} :
   declarative_positive_type Σ Γ T -> whne Σ Γ u ->
-  convSpec0 typing Σ Γ  (mkApps (tCoFix defs idx) args) u T -> False.
+  Σ ⨾ Γ ⊢ mkApps (tCoFix defs idx) args ≡ u : T -> False.
 Proof.
   intros positive neutral converted.
   destruct (declarative_cofix_spine_left
@@ -3203,7 +3203,7 @@ Theorem cofix_neutral_normal_forms_no_confusion
     {Γ t u idx nds nargs m A B nA mA s s' T} :
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   neutral_nf m = true -> deep_normal Σ Γ u m B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros left neutralForm right converted.
   unfold deep_normal in left. depelim left; try discriminate.
@@ -3252,7 +3252,7 @@ Qed.
 Lemma prim_nf_certificate {Γ t n A nA s} :
   prim_nf n = true -> deep_normal Σ Γ t n A nA s ->
   ∑ p c cd A1 nA1 s0, deep_red_term Σ Γ t (tPrim p) A1 s ×
-    typing Σ Γ t (prim_type p c) ×
+    Σ ⨾ Γ ⊢ t : prim_type p c ×
     primitive_constant Σ (prim_val_tag p) = Some c ×
     declared_constant Σ c cd × primitive_invariants (prim_val_tag p) cd ×
     primitive_typing_hyps typing Σ Γ p ×
@@ -3289,7 +3289,7 @@ Theorem cofix_lambda_normal_forms_no_confusion
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   deep_normal Σ Δ u (nfLambda r sa sb nD nC nf) B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros bridge left right converted.
   destruct (cofix_positive_reduct left) as (t' & A' & A0 & reduced & typedPositive & _ & positive).
@@ -3332,7 +3332,7 @@ Theorem cofix_proof_normal_forms_no_confusion
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfCoFix idx nds nargs) A nA s ->
   deep_normal Σ Δ u (nfProof p) B mA s' ->
-  convSpec0 typing Σ Γ  t u T -> False.
+  Σ ⨾ Γ ⊢ t ≡ u : T -> False.
 Proof.
   intros bridge left right converted.
   destruct (cofix_positive_reduct left) as (t' & A' & A0 & reduced & _ & typedPositive & positive).
@@ -3508,8 +3508,8 @@ Lemma declarative_vdef_context_bridge {Γ Δ na na' s s' b b' A A'} :
   wf_local Σ (Γ ,, vdef na s b A) ->
   wf_local Σ (Δ ,, vdef na' s' b' A') ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
-  convSpec0 typing Σ Γ  b b' A ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
+  Σ ⨾ Γ ⊢ b ≡ b' : A ->
   normal_sort_eqb Σ s s' = true ->
   normal_ctx_bridge Σ (Γ ,, vdef na s b A) (Δ ,, vdef na' s' b' A').
 Proof.
@@ -3649,16 +3649,16 @@ Theorem branches_declarative_comparison_step
   el_comparison_below Σ bound ->
   normal_ctx_bridge Σ Γ Δ ->
   All2i (fun i cd br =>
-    typing Σ (Γ ,,, (case_branch_type ci.(ci_ind) md id p br
-        (case_predicate_term ci md id p) i cd).1)
+    Σ ⨾ Γ ,,, (case_branch_type ci.(ci_ind) md id p br
+        (case_predicate_term ci md id p) i cd).1 ⊢
       (case_branch_type ci.(ci_ind) md id p br
-        (case_predicate_term ci md id p) i cd).2 (tSort p.(psort)))
+        (case_predicate_term ci md id p) i cd).2 : tSort p.(psort))
     k ctors brs ->
   All2i (fun i cd br' =>
-    typing Σ (Δ ,,, (case_branch_type ci.(ci_ind) md id p' br'
-        (case_predicate_term ci md id p') i cd).1)
+    Σ ⨾ Δ ,,, (case_branch_type ci.(ci_ind) md id p' br'
+        (case_predicate_term ci md id p') i cd).1 ⊢
       (case_branch_type ci.(ci_ind) md id p' br'
-        (case_predicate_term ci md id p') i cd).2 (tSort p'.(psort)))
+        (case_predicate_term ci md id p') i cd).2 : tSort p'.(psort))
     k ctors brs' ->
   branches_declarative_agreement Σ Γ ci.(ci_ind) md p p' ctors brs brs' ->
   deep_branches Σ Γ ci md id p k ctors brs n ->
@@ -3730,12 +3730,12 @@ Lemma branch_declarative_entry
   eq_context_upto_names br'.(bcontext) (cstr_branch_context ci md cd) ->
   wf_local Σ (Γ ,,, inst_case_branch_context p br) ->
   wf_local Σ (Γ ,,, inst_case_branch_context p' br') ->
-  convSpec0 typing Σ (Γ ,,, inst_case_branch_context p br)
-     br.(bbody) br'.(bbody) T ->
+  Σ ⨾ Γ ,,, inst_case_branch_context p br ⊢
+     br.(bbody) ≡ br'.(bbody) : T ->
   let Θ := case_branch_context ci md p (forget_types br.(bcontext)) cd in
   let Θ' := case_branch_context ci md p' (forget_types br'.(bcontext)) cd in
   conv_ctx Σ (Γ ,,, Θ) (Γ ,,, Θ') ×
-    (∑ U, convSpec0 typing Σ (Γ ,,, Θ)  br.(bbody) br'.(bbody) U).
+    (∑ U, Σ ⨾ Γ ,,, Θ ⊢ br.(bbody) ≡ br'.(bbody) : U).
 Proof.
   intros wfΓ declared instance instance' instances len len' sub sub' substitutions
     names names' wfBranch wfBranch' converted.
@@ -3757,14 +3757,14 @@ Theorem branches_declarative_agreement_of_typing
   cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
   context_assumptions md.(ind_params) = #|p.(pparams)| ->
   context_assumptions md.(ind_params) = #|p'.(pparams)| ->
-  conv_ctx_inst (fun Ξ t u T => convSpec0 typing Σ Ξ  t u T) Γ
+  conv_ctx_inst (fun Ξ t u T => Σ ⨾ Ξ ⊢ t ≡ u : T) Γ
     (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope md id p.(puinst))) ->
   case_branch_typing (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p ps md id
     (case_predicate_term ci md id p) brs ->
   case_branch_typing (fun Σ Ξ => wf_local Σ Ξ) typing Σ Γ ci p' ps' md id
     (case_predicate_term ci md id p') brs' ->
-  conv_branches (fun Ξ t u T => convSpec0 typing Σ Ξ  t u T)
+  conv_branches (fun Ξ t u T => Σ ⨾ Ξ ⊢ t ≡ u : T)
     Γ p brs brs' typs ->
   branches_declarative_agreement Σ Γ ci.(ci_ind) md p p' id.(ind_ctors) brs brs'.
 Proof.
@@ -3887,7 +3887,7 @@ Theorem branches_conv_comparison_step
     (case_predicate_term ci md id p') brs' ->
   case_branch_typing (fun Σ Ξ => wf_local Σ Ξ) typing Σ Δ ci p' ps' md id
     (case_predicate_term ci md id p') brs' ->
-  conv_branches (fun Ξ t u T => convSpec0 typing Σ Ξ  t u T)
+  conv_branches (fun Ξ t u T => Σ ⨾ Ξ ⊢ t ≡ u : T)
     Γ p brs brs' typs ->
   deep_branches Σ Γ ci md id p 0 id.(ind_ctors) brs n ->
   deep_branches Σ Δ ci md id p' 0 id.(ind_ctors) brs' m ->
@@ -3941,14 +3941,14 @@ Qed.
 Lemma declarative_neutral_case_result_types {Γ ci p p' c c' brs brs' A B md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   declarative_neutral_agree Σ Γ (tCase ci p c brs) (tCase ci p' c' brs') ->
-  typing Σ Γ (tCase ci p c brs) A -> typing Σ Γ (tCase ci p' c' brs') B ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : A -> Σ ⨾ Γ ⊢ tCase ci p' c' brs' : B ->
   leq_sort Σ p.(psort) (Sort.sup p.(psort) p'.(psort)) ->
   leq_sort Σ p'.(psort) (Sort.sup p.(psort) p'.(psort)) ->
   (wf_sort Σ (Sort.sup p.(psort) p'.(psort)) ->
-    convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
-      (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
-      (tSort (Sort.sup p.(psort) p'.(psort)))) ->
+    Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn) ≡
+      tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn) :
+      tSort (Sort.sup p.(psort) p'.(psort))) ->
   Chain Σ Γ (case_result_type ci md id p p.(pindices) c)
     (case_result_type ci md id p' p'.(pindices) c').
 Proof.
@@ -4048,7 +4048,7 @@ Qed.
 Lemma relevant_ind_neutral_normal_certificate
     {Γ i u args md id t n nI s Tc nTc si} :
   declared_inductive Σ i md id -> id.(ind_relevance) = Relevant ->
-  eta_record id = false -> typing Σ Γ t (tInd i u args) ->
+  eta_record id = false -> Σ ⨾ Γ ⊢ t : tInd i u args ->
   deep_type_whnf Σ Γ (tInd i u args) nI s ->
   deep_neutral Σ Γ t n Tc si -> deep_type Σ Γ Tc nTc si ->
   normal_form_eqb Σ nI nTc = true -> normal_sort_eqb Σ si s = true ->
@@ -4236,7 +4236,7 @@ Qed.
 
 (** A context bridge preserves the number of declarations. *)
 Lemma comparison_typing_rel_bound {Γ n T} :
-  typing Σ Γ (tRel n) T -> n < #|Γ|.
+  Σ ⨾ Γ ⊢ tRel n : T -> n < #|Γ|.
 Proof.
   intros h. remember (tRel n) as t eqn:e.
   induction h; try discriminate; subst; eauto.
@@ -4269,7 +4269,7 @@ Qed.
 (** The singleton case's own typing supplies its branch body typing. *)
 Lemma irrelevant_case_branch_body_typing {Γ ci p c brs}
     (d : irrelevant_case_data Σ Γ ci p c brs) :
-  typing Σ (ic_context d) d.(ic_branch).(bbody) (ic_right d).
+  Σ ⨾ ic_context d ⊢ d.(ic_branch).(bbody) : ic_right d.
 Proof.
   destruct (PCUICComputationalNormalSound.ComputationalSoundness.annotated_case_parts
     (ic_case_typing d))
@@ -4326,12 +4326,12 @@ Theorem irrelevant_case_guard_declarative_comparison_step
   leq_sort Σ p.(psort) (Sort.sup p.(psort) p'.(psort)) ->
   leq_sort Σ p'.(psort) (Sort.sup p.(psort) p'.(psort)) ->
   (wf_sort Σ (Sort.sup p.(psort) p'.(psort)) ->
-    convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p)
-       (tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn))
-      (tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn))
-      (tSort (Sort.sup p.(psort) p'.(psort)))) ->
-  (∑ T, convSpec0 typing Σ (ic_context d)
-    d.(ic_branch).(bbody) d'.(ic_branch).(bbody) T) ->
+    Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) d.(ic_mdecl) d.(ic_idecl) p ⊢
+       tUp p.(psort) (Sort.sup p.(psort) p'.(psort)) p.(preturn) ≡
+      tUp p'.(psort) (Sort.sup p.(psort) p'.(psort)) p'.(preturn) :
+      tSort (Sort.sup p.(psort) p'.(psort))) ->
+  (∑ T, Σ ⨾ ic_context d ⊢
+    d.(ic_branch).(bbody) ≡ d'.(ic_branch).(bbody) : T) ->
   deep_type Σ (ic_context d) (ic_left d) nl d.(ic_sort) ->
   deep_type Σ (ic_context d) (ic_right d) nr d.(ic_sort) ->
   deep_type Σ (ic_context d') (ic_left d') ml d'.(ic_sort) ->

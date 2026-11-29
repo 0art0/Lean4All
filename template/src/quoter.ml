@@ -686,8 +686,8 @@ struct
 
   let quote_term_remember
       ?(remember_universes = fun _ -> ())
-      (add_constant : KerName.t -> 'a -> 'a)
-      (add_inductive : Names.inductive -> Declarations.mutual_inductive_body -> 'a -> 'a) =
+      (add_constant : KerName.t -> UVars.Instance.t -> 'a -> KerName.t * 'a)
+      (add_inductive : Names.inductive -> UVars.Instance.t -> Declarations.mutual_inductive_body -> 'a -> Names.inductive * 'a) =
     let rec quote_term (acc : 'a) env sigma trm =
       let aux acc env trm =
       match normalize_eliminator (snd env) sigma trm with
@@ -732,7 +732,8 @@ struct
 
       | Constr.Const (c,pu) ->
         let kn = Constant.canonical c in
-        (Q.mkConst (Q.quote_kn kn) (Q.quote_univ_instance pu), add_constant kn acc)
+        let kn, acc = add_constant kn pu acc in
+        (Q.mkConst (Q.quote_kn kn) (Q.quote_univ_instance (Sort_monomorphisation.erase pu)), acc)
 
       | Constr.Construct _ | Constr.Ind _ -> quote_head acc env sigma trm []
 
@@ -741,19 +742,17 @@ struct
         let what () = Printer.pr_constr_env (snd env) sigma trm in
         let target = template_occurrence (snd env) sigma (fst ci.Constr.ci_ind) mib what (Array.to_list pars) in
         let ind, acc = match target with
-          | None -> ci.Constr.ci_ind, acc
+          | None -> add_inductive ci.Constr.ci_ind u mib acc
           | Some (mind', mib', _) ->
-            let acc = add_inductive ci.Constr.ci_ind mib acc in
-            let ind' = (mind', snd ci.Constr.ci_ind) in
-            ind', add_inductive ind' mib' acc in
-        let ind = Q.quote_inductive (Q.quote_kn (Names.MutInd.canonical (fst ind)),
-                                      Q.quote_int (snd ind)) in
+            let _, acc = add_inductive ci.Constr.ci_ind u mib acc in
+            add_inductive (mind', snd ci.Constr.ci_ind) UVars.Instance.empty mib' acc in
+        let ind = quote_inductive' ind in
         let npar = Q.quote_int ci.Constr.ci_npar in
         let q_relevance = Q.quote_relevance relevance in
         let acc, q_pars = CArray.fold_left_map (fun acc par -> let (qt, acc) = quote_term acc env sigma par in acc, qt) acc pars in
         let qu = match target with
           | Some (_, _, inst) -> Q.quote_univ_instance_universes inst
-          | None -> Q.quote_univ_instance u in
+          | None -> Q.quote_univ_instance (Sort_monomorphisation.erase u) in
         let pctx = CaseCompat.case_predicate_context (snd env) ci u pars predctx in
         let qpctx = quote_name_annots predctx in
         let (qpred,acc) = quote_term acc (push_rel_context pctx env) sigma pred in
@@ -776,28 +775,32 @@ struct
       | Constr.Fix fp -> quote_fixpoint acc env sigma fp
       | Constr.CoFix fp -> quote_cofixpoint acc env sigma fp
       | Constr.Proj (p,_,c) ->
-         let pind = Projection.inductive p in
-         let mib = Environ.lookup_mind (fst pind) (snd env) in
+         let original = Projection.inductive p in
+         let mib = Environ.lookup_mind (fst original) (snd env) in
+         let nq, _ = UVars.AbstractContext.size (Declareops.universes_context mib.mind_universes) in
+         let cty = lazy (EConstr.Unsafe.to_constr (Reductionops.whd_all (snd env) sigma (Retyping.get_type_of (snd env) sigma (EConstr.of_constr c)))) in
+         let u = if nq = 0 then UVars.Instance.empty else
+           match Constr.kind (fst (Constr.decompose_app (Lazy.force cty))) with
+           | Constr.Ind (_, u) -> u
+           | _ -> CErrors.user_err Pp.(str "Cannot expose sort-polymorphic projection instance.") in
          (* a projection out of a lowered occurrence projects out of the copy *)
          let target = match mib.Declarations.mind_template with
            | None -> None
            | Some _ ->
-             let cty = Retyping.get_type_of (snd env) sigma (EConstr.of_constr c) in
-             let cty = EConstr.Unsafe.to_constr (Reductionops.whd_all (snd env) sigma cty) in
-             let _, args = Constr.decompose_app_list cty in
+             let _, args = Constr.decompose_app_list (Lazy.force cty) in
              let what () = Printer.pr_constr_env (snd env) sigma trm in
-             template_occurrence (snd env) sigma (fst pind) mib what args in
-         let acc = add_inductive pind mib acc in
-         let pind, mib = match target with
-           | Some (mind', mib', _) -> (mind', snd pind), mib'
-           | None -> pind, mib in
-         let ind = quote_inductive' pind in
+             template_occurrence (snd env) sigma (fst original) mib what args in
+         let ind, acc = match target with
+           | None -> add_inductive original u mib acc
+           | Some (mind', mib', _) ->
+             let _, acc = add_inductive original u mib acc in
+             add_inductive (mind', snd original) UVars.Instance.empty mib' acc in
+         let ind = quote_inductive' ind in
          let pars = Q.quote_int (Projection.npars p) in
          let arg  = Q.quote_int (Projection.arg p)   in
          let p' = Q.quote_proj ind pars arg in
          let t', acc = quote_term acc env sigma c in
-         let mib = Environ.lookup_mind (fst (Projection.inductive p)) (snd env) in
-         (Q.mkProj p' t', add_inductive pind mib acc)
+         (Q.mkProj p' t', acc)
       | Constr.Int i -> (Q.mkInt (Q.quote_int63 i), acc)
       | Constr.Float f -> (Q.mkFloat (Q.quote_float64 f), acc)
       | Constr.String s -> (Q.mkString (Q.quote_pstring s), acc)
@@ -819,11 +822,13 @@ struct
         let mib = Environ.lookup_mind (fst mind) (snd env) in
         let what () = Printer.pr_constr_env (snd env) sigma (Constr.mkApp (f, Array.of_list args)) in
         match template_occurrence (snd env) sigma (fst mind) mib what args with
-        | None -> mind, Q.quote_univ_instance pu, add_inductive mind mib acc
+        | None ->
+          let mind, acc = add_inductive mind pu mib acc in
+          mind, Q.quote_univ_instance (Sort_monomorphisation.erase pu), acc
         | Some (mind', mib', inst) ->
-          let acc = add_inductive mind mib acc in
-          let ind' = (mind', snd mind) in
-          ind', Q.quote_univ_instance_universes inst, add_inductive ind' mib' acc in
+          let _, acc = add_inductive mind pu mib acc in
+          let ind', acc = add_inductive (mind', snd mind) UVars.Instance.empty mib' acc in
+          ind', Q.quote_univ_instance_universes inst, acc in
       match Constr.kind f with
       | Constr.Construct ((mind,c),pu) ->
         let mind, qu, acc = template_inst mind pu in
@@ -859,14 +864,12 @@ struct
       let qarities = Array.map Q.quote_int arities in
       let (a',decl'),acc = quote_recdecl acc env sigma a decl exposed in
       (Q.mkCoFix ((qarities,a'),decl'), acc)
-    and quote_minductive_type (acc : 'a) env sigma (t : MutInd.t) mib =
-      let uctx = get_abstract_inductive_universes mib.Declarations.mind_universes in
-      let inst = UVars.UContext.instance uctx in
+    and quote_minductive_type (acc : 'a) env sigma (t : MutInd.t) mib inst =
       (* a template block is quoted over its abstract template levels: its
          raw contexts, arities and sorts mention them as bound variables *)
       let templ = mib.Declarations.mind_template in
       let type_of_inductive oib = match templ with
-        | None -> Inductive.type_of_inductive ((mib,oib),inst)
+        | None -> Inductive.type_of_inductive ((mib,oib),Sort_monomorphisation.erase inst)
         | Some _ -> Term.mkArity (oib.mind_arity_ctxt, inductive_sort oib) in
       let used = ref Univ.Level.Set.empty in
       let record_levels c = used := Vars.universes_of_constr ~init:!used c in
@@ -975,22 +978,31 @@ struct
       let mind = Q.mk_mutual_inductive_body finite nparams nparams_rec paramsctx bodies uctx var in
       ref_name, Q.mk_inductive_decl mind, acc
     in ((fun acc env -> quote_term acc (false, env)),
-        (fun acc env sigma t mib ->
+        (fun acc env sigma t mib inst ->
         (* a copy at [Prop] is not in the global environment *)
         let env = if Environ.mem_mind t env then env else Environ.add_mind t mib env in
-        quote_minductive_type acc (false, env) sigma t mib))
+        quote_minductive_type acc (false, env) sigma t mib inst))
+
+  let require_plain_instance u =
+    if Array.length (Sort_monomorphisation.qualities u) <> 0 then
+      CErrors.user_err Pp.(str "Sort-polymorphic references require recursive environment quotation.")
 
   let quote_term env sigma trm =
-    let (fn,_) = quote_term_remember (fun _ () -> ()) (fun _ _ () -> ()) in
+    let (fn,_) = quote_term_remember
+      (fun k u () -> require_plain_instance u; k, ())
+      (fun i u _ () -> require_plain_instance u; i, ()) in
     fst (fn () env sigma trm)
 
   let quote_mind_decl env sigma trm mib =
-    let (_,fn) = quote_term_remember (fun _ () -> ()) (fun _ _ () -> ()) in
-    let (_, indd, _) = fn () env sigma trm mib in indd
+    let (_,fn) = quote_term_remember
+      (fun k u () -> require_plain_instance u; k, ())
+      (fun i u _ () -> require_plain_instance u; i, ()) in
+    let inst = UVars.make_abstract_instance (Declareops.universes_context mib.mind_universes) in
+    let (_, indd, _) = fn () env sigma trm mib inst in indd
 
   type defType =
-    Ind of Names.inductive * mutual_inductive_body
-  | Const of KerName.t
+    Ind of Names.inductive * UVars.Instance.t * mutual_inductive_body
+  | Const of KerName.t * UVars.Instance.t
 
   let universes_of_ctx ctx =
     Context.Rel.fold_inside (fun univs d -> Univ.Level.Set.union univs
@@ -1032,12 +1044,13 @@ struct
 
   (* Fold only the quoted body. Dependency heights have already been cached by
      recursive quotation, so shared dependency graphs are not traversed again. *)
-  let rec term_dependency_height lookup t =
+  let rec term_dependency_height ?(specialized_name = fun k _ -> k) lookup t =
     match Constr.kind t with
-    | Constr.Const (c, _) -> lookup (Names.Constant.canonical c)
-    | _ -> Constr.fold (fun h child -> max h (term_dependency_height lookup child)) 0 t
+    | Constr.Const (c, u) -> lookup (specialized_name (Names.Constant.canonical c) u)
+    | _ -> Constr.fold (fun h child -> max h (term_dependency_height ~specialized_name lookup child)) 0 t
 
   let quote_term_rec ~bypass ~opaque_access ?(with_universes=true) ?(with_restriction=true) env sigma trm =
+    let specialized_name = Sort_monomorphisation.allocator env in
     let visited_terms = ref Names.KerName.Set.empty in
     let visited_types = ref Mindset.empty in
     let universes = ref Univ.Level.Set.empty in
@@ -1046,29 +1059,37 @@ struct
     let dependency_height kn = (match Hashtbl.find_opt heights kn with Some h -> h | None -> 0) in
     let add quote_term quote_type trm acc =
       match trm with
-      | Ind ((mi,idx), mib) ->
-        let t = mi in
+      | Ind ((mi,_idx), u, mib) ->
+        let kn = specialized_name (MutInd.canonical mi) u in
+        let t = MutInd.make kn kn in
         if Mindset.mem t !visited_types then ()
         else
           begin
             visited_types := Mindset.add t !visited_types;
+            let subst, univs = Sort_monomorphisation.universe_context mib.mind_universes u in
+            let mib = if Array.length (Sort_monomorphisation.qualities u) = 0 then mib else
+              Sort_monomorphisation.specialize_mind subst univs mib in
             let univs = universes_of_mib mib in
             let () = universes := Univ.Level.Set.union univs !universes in
-            let (kn,d,acc) =
-              try quote_type acc env sigma mi mib
+            let (_,d,_acc) =
+              try quote_type acc env sigma mi mib subst
               with e ->
                 Feedback.msg_debug (str"Exception raised while checking " ++ MutInd.print mi);
                 raise e
             in
-            constants := (kn,d) :: !constants
+            constants := (Q.quote_kn kn,d) :: !constants
           end
-      | Const kn ->
+      | Const (original, u) ->
+        let kn = specialized_name original u in
         if Names.KerName.Set.mem kn !visited_terms then ()
         else
           begin
             visited_terms := Names.KerName.Set.add kn !visited_terms ;
-            let c = Names.Constant.make kn kn in
+            let c = Names.Constant.make original original in
             let cd = Environ.lookup_constant c env in
+            let subst, univs = Sort_monomorphisation.universe_context cd.const_universes u in
+            let specialize = if Array.length (Sort_monomorphisation.qualities u) = 0
+              then Fun.id else Vars.subst_instance_constr subst in
             let body = match induction_body env c with
               | Some body -> Some body
               | None -> (match cd.const_body with
@@ -1096,6 +1117,7 @@ struct
               match body with
               | None -> None, acc
               | Some tm ->
+                let tm = specialize tm in
                 let univs = Vars.universes_of_constr tm in
                 let () = universes := Univ.Level.Set.union univs !universes in
                 try let (tm, acc) = quote_term acc (Global.env ()) (Evd.from_env @@ Global.env ()) tm in
@@ -1104,9 +1126,9 @@ struct
                   Feedback.msg_debug (str"Exception raised while checking body of " ++ KerName.print kn);
                   raise e
             in
-            let uctx = quote_universes_decl cd.const_universes None in
+            let uctx = quote_universes_decl univs None in
             let ty, acc =
-              let ty = cd.const_type in
+              let ty = specialize cd.const_type in
               let univs = Vars.universes_of_constr ty in
               let () = universes := Univ.Level.Set.union univs !universes in
               (try quote_term acc (Global.env ()) (Evd.from_env @@ Global.env ()) ty
@@ -1114,9 +1136,9 @@ struct
                   Feedback.msg_debug (str"Exception raised while checking type of " ++ KerName.print kn);
                   raise e)
             in
-            let rel = Q.quote_relevance cd.const_relevance in
+            let rel = Q.quote_relevance (UVars.subst_instance_relevance subst cd.const_relevance) in
             let height = match body with None -> 0
-              | Some t -> 1 + term_dependency_height dependency_height t in
+              | Some t -> 1 + term_dependency_height ~specialized_name dependency_height (specialize t) in
             Hashtbl.replace heights kn height;
             let cst_bdy = Q.mk_constant_body ty tm uctx rel (Q.quote_int height) in
             let decl = Q.mk_constant_decl cst_bdy in
@@ -1128,8 +1150,11 @@ struct
       let b = ref (fun _ _ _ -> assert false) in
       let (x,y) =
 	      quote_term_remember ~remember_universes:(fun levels ->
-            universes := Univ.Level.Set.union levels !universes) (fun x () -> add !a !b (Const x) ())
-          (fun y mib () -> add !a !b (Ind (y, mib)) ())
+            universes := Univ.Level.Set.union levels !universes)
+          (fun k u () -> add !a !b (Const (k,u)) (); specialized_name k u, ())
+          (fun (mi,i) u mib () ->
+            add !a !b (Ind ((mi,i),u,mib)) ();
+            let kn = specialized_name (MutInd.canonical mi) u in (MutInd.make kn kn,i), ())
       in
       a := x ;
       b := y ;

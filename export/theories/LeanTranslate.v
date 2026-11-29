@@ -100,9 +100,10 @@ Inductive xexpr : Set :=
 | XNat (s : string)
 | XStr (s : string).
 
+(** Irreducibility controls speculative delta priority, never body availability. *)
 Record xconst : Set := {
   xc_name : lean_name; xc_univs : list lean_name; xc_type : xexpr; xc_body : option xexpr;
-  xc_theorem : bool }.
+  xc_theorem : bool; xc_irreducible : bool; xc_hints : hints }.
 Record xctor : Set := { xk_name : lean_name; xk_type : xexpr; xk_nfields : nat }.
 Record xrule : Set := { xru_ctor : lean_name; xru_nfields : nat; xru_rhs : xexpr }.
 Record xrec : Set := {
@@ -121,7 +122,29 @@ Inductive xdecl : Set :=
 (** ** Resolution and the checks of [Lean_export.read] *)
 
 (** Names as keys of sets and maps of kernel names. *)
-Definition name_key (n : lean_name) : kername := (MPfile [], render_name n).
+Definition name_key_reference (n : lean_name) : kername := (MPfile [], render_name n).
+
+(** Runtime sharing is allowed only for a computation of this exact, immutable
+    name's reference key. The proof argument is erased during extraction. *)
+Definition name_key_shared (n : lean_name) (compute : unit -> kername)
+  (_ : forall u, compute u = name_key_reference n) : kername := compute tt.
+Definition name_key (n : lean_name) : kername :=
+  name_key_shared n (fun _ => name_key_reference n) (fun _ => eq_refl).
+Lemma name_key_exact n : name_key n = (MPfile [], render_name n).
+Proof. reflexivity. Qed.
+
+(** The kernel names of a reference, read off the shared key of the name:
+    [name_key n] already holds [render_name n], and its computation is shared
+    by [name_key_shared], so a reference does not render its name again. Both
+    are [kn] and [kn_rec] by computation; no extraction directive is added. *)
+Definition kn_shared (n : lean_name) (mask : N) : kername :=
+  (MPfile ["LeanDirect"], snd (name_key n) ^ "@" ^ string_of_N mask).
+Definition kn_rec_shared (n : lean_name) (mask : N) : kername :=
+  (MPdot (MPfile ["LeanDirect"]) "Rec", snd (name_key n) ^ "@" ^ string_of_N mask).
+Lemma kn_shared_exact n mask : kn_shared n mask = kn n mask.
+Proof. reflexivity. Qed.
+Lemma kn_rec_shared_exact n mask : kn_rec_shared n mask = kn_rec n mask.
+Proof. reflexivity. Qed.
 
 Record rstate := {
   rs_names : PositiveMap.t lean_name; rs_levels : PositiveMap.t xlev; rs_exprs : PositiveMap.t xexpr;
@@ -207,7 +230,7 @@ Definition r_expr_rec (st : rstate) (r : lexpr_rec) : ires xexpr :=
 
 (** A constant ([axiom], [def], [thm], [opaque]). *)
 Definition r_constant (st : rstate) (unsafe : bool) (name : N) (params : list N) (ty : N)
-    (value : option N) (theorem : bool) : ires rstate :=
+    (value : option N) (theorem irreducible : bool) (hints : hints) : ires rstate :=
   ilet _ := r_unsafe unsafe in
   ilet n := r_name st name in
   ilet st := reserve st n in
@@ -215,7 +238,7 @@ Definition r_constant (st : rstate) (unsafe : bool) (name : N) (params : list N)
   ilet t := r_expr st ty in
   ilet univs := r_params st params in
   IOk (push_decl st (XDConst {| xc_name := n; xc_univs := univs; xc_type := t; xc_body := body;
-                                xc_theorem := theorem |})).
+                                xc_theorem := theorem; xc_irreducible := irreducible; xc_hints := hints  |})).
 
 Definition quot_shape (k : quot_kind) : list lean_comp * nat :=
   match k with
@@ -344,12 +367,12 @@ Definition r_inductive (st : rstate) (types : list linductive_val) (ctors : list
 
 Definition r_decl (st : rstate) (d : ldecl) : ires rstate :=
   match d with
-  | LAxiom a => r_constant st (ax_isUnsafe a) (ax_name a) (ax_levelParams a) (ax_type a) None false
+  | LAxiom a => r_constant st (ax_isUnsafe a) (ax_name a) (ax_levelParams a) (ax_type a) None false false HOpaque
   | LDef d =>
     r_constant st (match def_safety d with SSafe => false | _ => true end)
-      (def_name d) (def_levelParams d) (def_type d) (Some (def_value d)) false
-  | LThm t => r_constant st false (thm_name t) (thm_levelParams t) (thm_type t) (Some (thm_value t)) true
-  | LOpaque o => r_constant st (op_isUnsafe o) (op_name o) (op_levelParams o) (op_type o) (Some (op_value o)) false
+      (def_name d) (def_levelParams d) (def_type d) (Some (def_value d)) false (def_irreducible d) (def_hints d)
+  | LThm t => r_constant st false (thm_name t) (thm_levelParams t) (thm_type t) (Some (thm_value t)) true false HOpaque
+  | LOpaque o => r_constant st (op_isUnsafe o) (op_name o) (op_levelParams o) (op_type o) (Some (op_value o)) false true HOpaque
   | LQuot q => r_quot st q
   | LInductive types ctors recs => r_inductive st types ctors recs
   end.
@@ -479,7 +502,6 @@ Fixpoint instance_of (us : list Sort.t) : ires Instance.t :=
   end.
 
 Definition universe_context (ns : list lean_name) (mask : N) : ires (uenv * universes_decl) :=
-  if Nat.ltb 12 (List.length ns) then IDecline "too many sort-polymorphic universes" else
   let '(env, _, names, cs) :=
     fold_left (fun '(env, index, names, cs) '(i, n) =>
       if N.testbit mask (N.of_nat i) then ((env ++ [(n, Sort.sSProp)])%list, index, names, cs)
@@ -586,7 +608,11 @@ Definition lookup (g : genv) (k : kername) : ires Env.global_decl :=
 Definition idecl (g : genv) (i : inductive) : ires (Env.mutual_inductive_body * Env.one_inductive_body) :=
   ilet d := lookup g (inductive_mind i) in
   match d with
-  | Env.InductiveDecl m => ilet b := hd_i (Env.ind_bodies m) in IOk (m, b)
+  | Env.InductiveDecl m =>
+    ilet b := match inductive_ind i with
+      | 0 => hd_i (Env.ind_bodies m)
+      | j => nth_i (Env.ind_bodies m) j
+      end in IOk (m, b)
   | _ => IDecline "expected inductive declaration"
   end.
 
@@ -595,6 +621,16 @@ Definition is_rel (j : nat) (t : term) : bool := match t with tRel n => Nat.eqb 
 (** *** Weak-head evaluation
 
     Used only to discover binder relevances and projection metadata. *)
+
+(** A natural literal in weak-head position exposes one constructor to
+    iota: [Nat.rec] and [Nat.casesOn] on [n + 1] (the literal [1]) must
+    reach [Nat.succ], as Lean's kernel converts a literal major premise. *)
+Definition expose_nat (t : term) : term :=
+  match t with
+  | tNat i v => native_nat_constructor i v
+  | _ => t
+  end.
+
 Definition step_whnf (g : genv) (t : term) : M term :=
   match t with
   | tCast c _ _ => whnf g c
@@ -641,7 +677,7 @@ Definition step_whnf (g : genv) (t : term) : M term :=
       if relevance_eqb (binder_relevance (decl_name dom)) Irrelevant then mret (app f args) else
       mlet a := mlift (nth_i args k) in
       mlet a := whnf g a in
-      match fst (deapp a) with
+      match fst (deapp (expose_nat a)) with
       | tConstruct _ _ _ =>
         let fs := List.rev (mapi (fun i _ => tFix ds i) ds) in
         whnf g (app (subst0 fs (dbody d)) args)
@@ -658,7 +694,7 @@ Definition step_whnf (g : genv) (t : term) : M term :=
     end
   | tCase ci p c bs =>
     mlet c := whnf g c in
-    let '(h, args) := deapp c in
+    let '(h, args) := deapp (expose_nat c) in
     match h with
     | tConstruct i k _ =>
       if eq_inductive i (ci_ind ci) then
@@ -702,6 +738,7 @@ Definition step_infer (g : genv) (ctx : Env.context) (t : term) : M term :=
     | _ => mdecline "constant reference names an inductive"
     end
   | tInd i u => mlet (_, d) := mlift (idecl g i) in mret (inst u (Env.ind_type d))
+  | tNat i _ => mret (tInd i [])
   | tConstruct i k u =>
     mlet (_, d) := mlift (idecl g i) in
     mlet c := mlift (nth_i (Env.ind_ctors d) k) in
@@ -951,20 +988,27 @@ Definition symbol_of (n : lean_name) : ires symbol :=
 
 Definition nat_name : lean_name := [NStr "Nat"].
 
+(** The source Nat reference determines the family. The value remains binary. *)
+Definition native_nat_value (ty : term) (value : N) : ires term :=
+ match ty with
+ | tInd ({| inductive_ind := 0 |} as ind) [] => IOk (tNat ind (NatLit.of_N value))
+ | _ => IReject "natural literal does not name a parameter-free Nat family"
+ end.
+
+
 Definition reference (st : istate) (n : lean_name) (us : list Sort.t) : M (term * istate) :=
   mlet s := mlift (symbol_of n) in
-  if Nat.ltb 12 (List.length (symbol_univs s)) then mdecline "too many sort-polymorphic universes" else
   if negb (Nat.eqb (List.length us) (List.length (symbol_univs s))) then
     mreject ("universe arity mismatch for " ^ show_name n) else
   let mask := sort_mask us in
   mlet u := mlift (instance_of us) in
   mlet st := ensure st n mask in
   let t := match s with
-    | SymC _ => tConst (kn n mask) u
-    | SymR _ _ => tConst (kn_rec n mask) u
-    | SymI _ => tInd (ind (kn n mask)) u
-    | SymK i k => tConstruct (ind (kn (xi_name i) mask)) k u
-    | SymQ _ => tConst (kn n mask) u
+    | SymC _ => tConst (kn_shared n mask) u
+    | SymR _ _ => tConst (kn_rec_shared n mask) u
+    | SymI _ => tInd (ind (kn_shared n mask)) u
+    | SymK i k => tConstruct (ind (kn_shared (xi_name i) mask)) k u
+    | SymQ _ => tConst (kn_shared n mask) u
     end in
   mret (t, st).
 
@@ -999,11 +1043,10 @@ Definition step_translate (st : istate) (env : uenv) (e : xexpr) : M (term * ist
   | XNat s =>
     match parse_decimal s with
     | Some k =>
-      if (100000 <? k)%N then mdecline "natural literal is too large" else
-      mlet (zero, st) := reference st (nat_name ++ [NStr "zero"])%list [] in
-      mlet (succ, st) := reference st (nat_name ++ [NStr "succ"])%list [] in
-      mret (Nat.iter (N.to_nat k) (fun acc => app succ [acc]) zero, st)
-    | None => mdecline "natural literal is too large"
+      mlet (ty, st) := reference st nat_name [] in
+      mlet value := mlift (native_nat_value ty k) in
+      mret (value, st)
+    | None => mdecline "natural literal is not decimal"
     end
   | XStr _ => mdecline "string literals are not implemented by the direct importer"
   end.
@@ -1027,7 +1070,10 @@ Definition build_constant (st : istate) (env : uenv) (uctx : universes_decl) (ma
     end) in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st (kn n mask) (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (body) |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None;
+    Env.cst_height := if xc_irreducible c then 0 else
+      match xc_hints c with HOpaque => 0 | HAbbrev => 1 | HRegular h => S (N.to_nat h) end;
+    Env.cst_abbrev := match xc_hints c with HAbbrev => true | _ => false end  |})).
 
 (** Lean may give a constructor's parameters different binder names, and
     types only definitionally equal to the inductive arity's (an [id Type]
@@ -1074,7 +1120,7 @@ Definition build_ctor (env : uenv) (uctx : universes_decl) (mask : N) (k : kerna
         (lambdas (map (fun '(p, c) => Env.vass (decl_name p) (decl_type c)) (combine params cparams)) (rel 0)) in
       mlet s := sort_of (st_globals st) [] claimed in
       mret (push st (ctor_params_name (xk_name c) mask) (Env.ConstantDecl {| Env.cst_type := claimed;
-        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))
+        Env.cst_body := Some body; Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |}))
     else mret st) in
   mlet cty := mlift (rename params cty) in
   let '(cds, result) := products cty in
@@ -1193,13 +1239,16 @@ Fixpoint all_some {A} (l : list (option A)) : option (list A) :=
     singleton, the elimination of the major premise) under the
     abstractions over the products [ds] of its type [ty], under a fixpoint
     for a recursive inductive. *)
+Definition recursor_eta_record (d : Env.one_inductive_body) : bool :=
+  match Env.ind_ctors d, Env.ind_indices d with
+  | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
+  | _, _ => false
+  end.
+
 Definition rec_body (env : uenv) (i : xind) (r : xrec) (k : kername) (ii : inductive)
     (m : Env.mutual_inductive_body) (d : Env.one_inductive_body) (ty : term) (ds : Env.context)
     (total prefix ni : nat) (p : predicate term) (branches : list (branch term)) : ires term :=
-  let eta := match Env.ind_ctors d, Env.ind_indices d with
-    | [cd], [] => Nat.eqb (List.length (Env.ind_projs d)) (List.length (Env.cstr_args cd))
-    | _, _ => false
-    end in
+  let eta := recursor_eta_record d in
   ilet indexed_fields := (match Env.ind_ctors d, branches with
     | [cd], [_] =>
       let nf := List.length (Env.cstr_args cd) in
@@ -1259,7 +1308,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let k := kn_rec (xrec_name r) mask in
   mlet s := sort_of (st_globals st) [] ty in
   let st := add_global st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0 |}) in
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0; Env.cst_abbrev := false  |}) in
   let pars := vars (xrec_nparams r) total in
   let motive := rel (total - 1 - xrec_nparams r) in
   let ni := xrec_nindices r in
@@ -1282,7 +1331,7 @@ Definition build_recursor (st : istate) (env : uenv) (uctx : universes_decl) (ma
   mlet body := annotate (st_globals st) [] body in
   mlet s := sort_of (st_globals st) [] ty in
   mret (push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |})).
 
 (** The relevance of a primitive: the result of [Quot.ind] is a proposition. *)
 Definition quot_prim_relevance (k : quot_kind) : relevance :=
@@ -1333,7 +1382,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
     let uctx := plain_universes uctx in
     mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := quot_prim_type kind; Env.cst_body := None;
       Env.cst_universes := uctx; Env.cst_relevance := quot_prim_relevance kind;
-      Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0 |}))
+      Env.cst_quot := Some (env_quot_kind kind) ; Env.cst_height := 0; Env.cst_abbrev := false  |}))
   else
     mlet (ty, body) := mlift (match quot_sprop_def kind mask with
       | Some d => IOk d | None => IDecline "quotient at an unexpected mask" end) in
@@ -1341,7 +1390,7 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] ty in
     mret (uctx, push st k (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := Some body;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))) in
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |}))) in
   (* The input cannot replace a fixed primitive's signature by an arbitrary
      well-formed type. The checker checks the canonical primitive at the
      exported type, in a namespace inaccessible to source constants. *)
@@ -1349,10 +1398,10 @@ Definition build_quotient (st : istate) (env : uenv) (uctx : universes_decl) (ma
   let certificate := (MPfile ["LeanDirectQuotSignatures"], snd k) in
   mlet s := sort_of (st_globals st) [] claimed in
   mret (push st certificate (Env.ConstantDecl {| Env.cst_type := claimed; Env.cst_body := Some canonical;
-    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical) |})).
+    Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some canonical); Env.cst_abbrev := false  |})).
 
 Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
-  let key := kn n mask in
+  let key := kn_shared n mask in
   if KernameSet.mem key (st_done st) then mret st else
   mlet s := mlift (symbol_of n) in
   match s with
@@ -1363,7 +1412,7 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
          before their constructor/rule bodies are translated.  [key] keys
          the bookkeeping of [n] at [mask]; the declaration of a recursor is
          named [kn_rec n mask]. *)
-      let declared := match s with SymR _ _ => kn_rec n mask | _ => key end in
+      let declared := match s with SymR _ _ => kn_rec_shared n mask | _ => key end in
       if KernameMap.mem declared (st_globals st) then mret st else mreject ("cyclic dependency " ^ show_name n)
     else
       let st := set_busy st (KernameSet.add key (st_busy st)) in
@@ -1383,7 +1432,7 @@ Definition step_ensure (st : istate) (n : lean_name) (mask : N) : M istate :=
   end.
 
 Definition initial (st : istate) (n : lean_name) (ns : list lean_name) : M istate :=
-  if Nat.ltb 12 (List.length ns) then mdecline "too many sort-polymorphic universes" else ensure st n 0.
+  ensure st n 0.
 
 Fixpoint step_import (st : istate) (ds : list xdecl) : M istate :=
   match ds with
@@ -1419,7 +1468,7 @@ Definition nested_rec_signature (env : uenv) (uctx : universes_decl) (mask : N)
   mlet s := sort_of (st_globals st) [] ty in
   mret (ty, add_global st (kn_rec (xrec_name r) mask)
     (Env.ConstantDecl {| Env.cst_type := ty; Env.cst_body := None;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0 |})).
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := 0; Env.cst_abbrev := false  |})).
 
 (** Capture-avoiding replacement also traverses nested fixpoint bodies. *)
 Fixpoint nested_replace (k : kername) (v : term) (depth : nat) (t : term) : term :=
@@ -1460,20 +1509,34 @@ Fixpoint nested_occurs (k : kername) (t : term) : bool :=
   end.
 
 (** Bekic-style closure: a helper is placed inside the calling fixpoint.
-    Every recursive call removes one available group member; [fuel] is the
-    finite group size, not reduction fuel. Only genuine self references
-    introduce a fixpoint, so record helpers remain projection functions. *)
-Fixpoint close_nested_rec (fuel : nat) (available : list (kername * def term))
+    Every recursive call removes one available group member, except the
+    members of [inline]; [fuel] bounds the depth by the group size, it is not
+    reduction fuel. Only genuine self references introduce a fixpoint, so
+    record helpers remain projection functions.
+
+    The members of [inline] recurse on a major the kernel forbids as a
+    fixpoint argument (an eta record such as [Array], or a non-recursive
+    inductive such as [StrictOrLazy]). They stay available below themselves,
+    so a cycle through one of them is closed at a recursive member of the
+    cycle instead: closing [Array] from [StrictOrLazy] in [MsgEmbed] reaches
+    [List], then [TaggedText], then [Array] again, which is inlined once more
+    rather than tied as a fixpoint on [Array]. Every cycle of a nested group
+    passes through a recursive container, so each path removes a member after
+    at most [List.length inline] inlined ones. *)
+Definition nested_closure_fuel (n : nat) : nat := S n * S n.
+
+Fixpoint close_nested_rec (fuel : nat) (inline : list kername) (available : list (kername * def term))
     (kd : kername * def term) : ires term :=
   match fuel with
   | 0 => IReject "nested recursor closure exhausted its group"
   | S fuel =>
     let '(k, d) := kd in
-    let rest := filter (fun kd => negb (Kername.eqb k (fst kd))) available in
+    let rest := if existsb (Kername.eqb k) inline then available
+      else filter (fun kd => negb (Kername.eqb k (fst kd))) available in
     ilet body := fold_left (fun acc child =>
       ilet body := acc in
       if nested_occurs (fst child) body then
-        ilet helper := close_nested_rec fuel rest child in
+        ilet helper := close_nested_rec fuel inline rest child in
         IOk (nested_replace (fst child) helper 0 body)
       else IOk body) rest (IOk (dbody d)) in
     if nested_occurs k body then IOk (tFix [{| dname := dname d; dtype := dtype d;
@@ -1522,6 +1585,53 @@ Definition nested_rec_body (i : xind) (env : uenv) (st : istate) (r : xrec) (ty 
     ii mb ib ty ds total prefix ni p branches) in
   mret ({| dname := binder (xrec_name r); dtype := ty; dbody := body; rarg := total - 1 |}, st).
 
+(** Emit recursive container helpers before eta-record wrappers. Closing an
+    Array wrapper as the outermost Bekic fixpoint would recurse on an eta
+    record, which the kernel correctly forbids. Completed helpers are ordinary
+    earlier definitions; temporary signatures must still be closed locally. *)
+Definition nested_rec_is_record (g : genv) (d : def term) : M bool :=
+  let '(ds, _) := products (dtype d) in
+  mlet major := mlift (nth_i ds (rarg d)) in
+  mlet major_type := whnf g (decl_type major) in
+  let '(head, _) := deapp major_type in
+  match head with
+  | tInd ii _ => mlet (_, ib) := mlift (idecl g ii) in mret (recursor_eta_record ib)
+  | _ => mdecline "nested recursor major premise is not inductive"
+  end.
+
+(** A helper whose major the kernel does not accept as a fixpoint argument:
+    an eta record, or an inductive that is not [Finite]. *)
+Definition nested_rec_inline (g : genv) (d : def term) : M bool :=
+  let '(ds, _) := products (dtype d) in
+  mlet major := mlift (nth_i ds (rarg d)) in
+  mlet major_type := whnf g (decl_type major) in
+  let '(head, _) := deapp major_type in
+  match head with
+  | tInd ii _ => mlet (mb, ib) := mlift (idecl g ii) in
+    mret (recursor_eta_record ib ||
+          match Env.ind_finite mb with Finite => false | _ => true end)
+  | _ => mdecline "nested recursor major premise is not inductive"
+  end.
+
+Definition nested_inline_keys (g : genv) (group : list (kername * def term)) : M (list kername) :=
+  mlet tagged := mmap (fun kd =>
+    mlet b := nested_rec_inline g (snd kd) in mret (b, fst kd)) group in
+  mret (map snd (filter fst tagged)).
+
+Definition order_nested_helpers (g : genv) (group : list (kername * def term))
+    : M (list (kername * def term)) :=
+  mlet tagged := mmap (fun kd =>
+    mlet record := nested_rec_is_record g (snd kd) in mret (record, kd)) group in
+  mret (map snd (filter (fun kd => negb (fst kd)) tagged) ++
+        map snd (filter fst tagged))%list.
+
+Definition pending_nested_helpers (g : genv) (group : list (kername * def term)) :=
+  filter (fun kd =>
+    match KernameMap.find (fst kd) g with
+    | Some (Env.ConstantDecl cb) => match Env.cst_body cb with Some _ => false | None => true end
+    | _ => true
+    end) group.
+
 Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_decl)
     (mask : N) (i : xind) : M istate :=
   let main := kn_rec (nested_rec_name (xi_name i) 0) mask in
@@ -1536,15 +1646,19 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
   if existsb (fun d => existsb (fun k => bad_self_reference k own (dbody d)) rec_keys) bodies
   then mdecline "universe-changing nested recursor call" else
   let group := combine rec_keys bodies in
-  let auxiliaries := filter (fun kd => negb (Kername.eqb (fst kd) main)) group in
+  mlet auxiliaries := order_nested_helpers (st_globals st)
+    (filter (fun kd => negb (Kername.eqb (fst kd) main)) group) in
+  let group := (filter (fun kd => Kername.eqb (fst kd) main) group ++ auxiliaries)%list in
+  mlet inline := nested_inline_keys (st_globals st) auxiliaries in
   mlet (_, st) := smap (fun st kd =>
     let '(k, d) := kd in
-    let available := if Kername.eqb k main then group else auxiliaries in
-    mlet body := mlift (close_nested_rec (S (List.length rs)) available kd) in
+    let available := if Kername.eqb k main then group
+      else pending_nested_helpers (st_globals st) auxiliaries in
+    mlet body := mlift (close_nested_rec (nested_closure_fuel (List.length rs)) inline available kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
-      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body) |}))) st group in
+      Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None ; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |}))) st group in
   let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
   mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
 
@@ -1555,10 +1669,10 @@ Definition step_nested_ensure (st : istate) (n : lean_name) (mask : N) : M istat
   match symbol_of n with
   | IOk (SymR i r) =>
     if ordinary_inductive_recursors i then step_ensure st n mask else
-    let key := kn n mask in
+    let key := kn_shared n mask in
     if KernameSet.mem key (st_done st) then mret st else
     if KernameSet.mem key (st_busy st) then
-      if KernameMap.mem (kn_rec n mask) (st_globals st) then mret st
+      if KernameMap.mem (kn_rec_shared n mask) (st_globals st) then mret st
       else mreject "cyclic nested recursor signature" else
     mlet (env, uctx) := mlift (universe_context (xrec_univs r) mask) in
     build_nested_recursors st env uctx mask i

@@ -33,9 +33,9 @@ Theorem rose_environment_sound {cf : checker_flags} univs retro rest φ :
  let base := mk_global_env univs rest retro in
  let extended := rose_environment univs retro rest in
  wf base -> env_model base -> fresh_global nm_target rest ->
- (forall Γ t T, typing (extended, φ) Γ t T ->
+ (forall Γ t T, (extended, φ) ⨾ Γ ⊢ t : T ->
    Pty (extended, φ) (genv_of extended.(declarations)) Γ t T) ×
- (forall Γ  t u A, convSpec0 typing (extended, φ) Γ  t u A ->
+ (forall Γ  t u A, (extended, φ) ⨾ Γ ⊢ t ≡ u : A ->
    Pcm (extended, φ) (genv_of extended.(declarations)) Γ  t u A).
 Proof.
  intros base extended wellformed model fresh.

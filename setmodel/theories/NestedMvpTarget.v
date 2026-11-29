@@ -652,7 +652,7 @@ Proof.
 Qed.
 
 Lemma noccur_between_subst_instance k n t ui :
-  noccur_between k n (subst_instance ui t) = noccur_between k n t.
+  noccur_between k n t@[ui] = noccur_between k n t.
 Proof.
   revert k.
   induction t in |- * using term_forall_list_ind; intros;
@@ -1474,7 +1474,7 @@ Proof.
     have hf : mvp_fixedb Σ kn target md g q d.(decl_type) = false by rewrite /mvp_fixedb ho andb_false_r.
     have hg := proj2 (mvp_occurrence_some _ _ _ _ _ _ _ ho).
     have e : (q <? g) = false by apply Nat.ltb_ge.
-    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | |]; cbn in h1; try discriminate.
+    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; cbn in h1; try discriminate.
     exists ind, u, args. split; [reflexivity|]. refine (forallb_impl _ _ _ _ (proj1 (andb_prop _ _ h1))).
     intros a _ h'. rewrite /mvp_key_dep_okb. cbn [andb] in h'. rewrite orb_false_r in h'.
     move/orP: h' => [h|h]; [by rewrite h|].
@@ -1643,7 +1643,7 @@ Proof.
     { apply forallb_forall. intros i hi. apply hsub. apply Nat.ltb_lt. exact (proj1 (forallb_forall _ _) hnf i hi). }
     destruct (mvp_fixedb _ _ _ _ _ _ _); [exact hnf'|]. destruct (q <? g); [exact hnf'|].
     destruct (isSome _) eqn:hs; [|by rewrite fresh].
-    destruct ty as [| | | | | | | | | | ind u args| | | | | | |]; cbn [mvp_occ_depsgb];
+    destruct ty as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; cbn [mvp_occ_depsgb];
       try solve [exfalso; move: hs; rewrite /mvp_occurrence; case: (_ && _) => //].
     cbn in fresh. move: fresh. rewrite -{1}(firstn_skipn (mvp_ind_npars Σ ind args) args) forallb_app => /andP [h1 h2].
     apply/andP; split; [refine (forallb_impl _ _ _ _ h1); intros a _ ->; reflexivity|].
@@ -2623,7 +2623,7 @@ Proof.
   cbn [mvp_orig_leadsb]. rewrite IH andb_true_r.
   destruct (mvp_occurrence Σ kn target md g q d.(decl_type)) eqn:ho; [|reflexivity]. cbn [isSome].
   have [hn _] := mvp_occurrence_some _ _ _ _ _ _ _ ho.
-  have he := hf _ hn. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | |]; try discriminate.
+  have he := hf _ hn. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | | | literal_family literal_payload ]; try discriminate.
   have hlu := mvp_iocc_lookup _ _ _ _ _ hn.
   destruct (lookup_global Σ (inductive_mind ind)) as [[|cmd]|] eqn:hlk; try (cbn in hlu; contradiction).
   destruct (nth_error (ind_bodies cmd) (inductive_ind ind)) as [bc|] eqn:hbc; [|contradiction].
@@ -3339,7 +3339,7 @@ Definition mvp_direct_arg_okb (ui : Instance.t) (a : term) (p : context_decl) : 
 
 Definition mvp_direct_arg_ok (ui : Instance.t) (a : term) (p : context_decl) : Prop :=
   exists j b, a = tInd (mkInd target j) (mvp_instance md) (mvp_params_at #|md.(ind_params)| 0) /\
-    nth_error md.(ind_bodies) j = Some b /\ subst_instance ui p.(decl_type) = tSort b.(ind_sort) /\
+    nth_error md.(ind_bodies) j = Some b /\ p.(decl_type)@[ui] = tSort b.(ind_sort) /\
     b.(ind_indices) = [].
 
 Lemma mvp_direct_arg_okb_spec ui a p : reflect (mvp_direct_arg_ok ui a p) (mvp_direct_arg_okb ui a p).
@@ -8981,7 +8981,7 @@ Proof.
         + (* G5: an occurrence; its index arguments avoid the non-fixed fields *)
           intros i hi. have lt := hnf i hi. rewrite /t' /mvp_original_field ho /=.
           rewrite forallb_app mvp_params_at_noccur /=; [lia|].
-          destruct (decl_type d) as [| | | | | | | | | | ind' u' args| | | | | | |]; cbn in h1; try discriminate.
+          destruct (decl_type d) as [| | | | | | | | | | ind' u' args| | | | | | | | literal_family literal_payload ]; cbn in h1; try discriminate.
           move/andP: h1 => [hk h1]. rewrite forallb_app. apply/andP; split.
           { rewrite forallb_map. apply forallb_forall. intros c hc. apply (in_rev _ _) in hc.
             have [hlt hnin] := mvp_occ_depsgb_capture _ _ _ _ _ _ _ _ hk hc.

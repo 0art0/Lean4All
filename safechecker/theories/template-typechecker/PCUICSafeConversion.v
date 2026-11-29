@@ -51,23 +51,23 @@ Arguments translation_typing {Γ A v} _.
 Arguments translation_sorted {Γ A v} _.
 Arguments translation_erasure {Γ A v} _.
 
-Definition translate_typed_sq {Γ t A s} (ht : ∥ typing Σ Γ t A ∥)
-    (hA : ∥ typing Σ Γ A (tSort s) ∥) : typed_translation Γ A (trans t) :=
+Definition translate_typed_sq {Γ t A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) : typed_translation Γ A (trans t) :=
   {| translation_source := t;
      translation_sort := s;
      translation_typing := ht;
      translation_sorted := hA;
      translation_erasure := eq_refl |}.
 
-Definition translate_typed {Γ t A s} (ht : typing Σ Γ t A)
-    (hA : typing Σ Γ A (tSort s)) : typed_translation Γ A (trans t) :=
+Definition translate_typed {Γ t A s} (ht : Σ ⨾ Γ ⊢ t : A)
+    (hA : Σ ⨾ Γ ⊢ A : tSort s) : typed_translation Γ A (trans t) :=
   translate_typed_sq (sq ht) (sq hA).
 
 (** Conversion of certified translations retains the chosen annotations.
     There is presently no independent Template typing/conversion theory. *)
 Definition translated_conversion {Γ A v w}
     (left : typed_translation Γ A v) (right : typed_translation Γ A w) : Type :=
-  convSpec0 typing Σ Γ  left.(translation_source) right.(translation_source) A.
+  Σ ⨾ Γ ⊢ left.(translation_source) ≡ right.(translation_source) : A.
 
 (** The normalization result is NOT squashed: the comparison forms are the
     data the verdict is computed from.  The derivation beside them is the
@@ -86,7 +86,7 @@ Arguments normalization_derivation {Γ t A s} _.
     SQUASHED: the evaluator computes from syntax, and the certificates only
     justify that the computation is defined. *)
 Definition normalization_function : Type :=
-  forall Γ t A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ A (tSort s) ∥ ->
+  forall Γ t A s, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ ->
     normalization_result Γ t A s.
 
 (** Annotation recovery also exposes a type's head without knowing its sort.
@@ -130,12 +130,12 @@ Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHe
 (** Acceptance only needs well-formedness and constructor injectivity, and
     needs them only propositionally. *)
 Theorem compare_normalizations_sound {Γ t u A s s'}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) (hAs' : ∥ typing Σ Γ A (tSort s') ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (hAs' : ∥ Σ ⨾ Γ ⊢ A : tSort s' ∥)
     (left : normalization_result Γ t A s)
     (right : normalization_result Γ u A s') :
   compare_normalizations left right = true ->
-  ∥ convSpec0 typing Σ Γ  t u A ∥.
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
   intro e. sq.
   eapply (ComputationalComparison.comp_deep_normal_comparison_sound
@@ -149,11 +149,11 @@ Qed.
 Context (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 
 Theorem compare_normalizations_complete {Γ t u A s s'}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) (hAs' : ∥ typing Σ Γ A (tSort s') ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (hAs' : ∥ Σ ⨾ Γ ⊢ A : tSort s' ∥)
     (left : normalization_result Γ t A s)
     (right : normalization_result Γ u A s') :
-  ∥ convSpec0 typing Σ Γ  t u A ∥ ->
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ ->
   compare_normalizations left right = true.
 Proof.
   intro hc. sq.
@@ -216,9 +216,9 @@ Definition isconv_template (normalize : normalization_function)
 
 (** Public entry point on two PCUIC terms at the same assigned type. *)
 Definition isconv_term (normalize : normalization_function) {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hA : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥) :=
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) :=
   isconv_template normalize (translate_typed_sq ht hA) (translate_typed_sq hu hA).
 
 Theorem conversion_result_sound {P} (r : conversion_result P) :
@@ -263,18 +263,18 @@ Theorem isconv_template_iff (normalize : normalization_function) {Γ A v w}
 Proof. apply conversion_result_iff. Qed.
 
 Theorem isconv_term_iff (normalize : normalization_function) {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hA : ∥ typing Σ Γ A (tSort s) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
   (conversion_answer (isconv_term normalize ht hu hA) = true) <~>
-  ∥ convSpec0 typing Σ Γ  t u A ∥.
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof. apply conversion_result_iff. Qed.
 
 (** Neither a different valid normalization nor different typing certificates
     can change the answer: both procedures decide the same conversion. *)
 Theorem isconv_term_answer_independent
     (normalize normalize' : normalization_function) {Γ t u A s s'}
-    (ht ht' : ∥ typing Σ Γ t A ∥) (hu hu' : ∥ typing Σ Γ u A ∥)
-    (hA : ∥ typing Σ Γ A (tSort s) ∥) (hA' : ∥ typing Σ Γ A (tSort s') ∥) :
+    (ht ht' : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu hu' : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (hA' : ∥ Σ ⨾ Γ ⊢ A : tSort s' ∥) :
   conversion_answer (isconv_term normalize ht hu hA) =
   conversion_answer (isconv_term normalize' ht' hu' hA').
 Proof. apply conversion_result_answer_agrees. Qed.

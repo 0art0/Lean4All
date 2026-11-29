@@ -40,7 +40,7 @@ Section IndCommutation.
     All2 up_shape args args' ->
     wf_sort Σ (idecl.(ind_sort)@[u']) ->
     eq_sort Σ (idecl.(ind_sort)@[u]) (idecl.(ind_sort)@[u']) ->
-    convSpec0 typing Σ Γ (tInd i u args) (tInd i u' args') (tSort (idecl.(ind_sort)@[u'])).
+    Σ ⨾ Γ ⊢ tInd i u args ≡ tInd i u' args' : tSort (idecl.(ind_sort)@[u']).
   Proof.
     intros wfΓ hd hv hm hu hu' hc ha ha' hsh hws he.
     assert (hty : Σ ;;; Γ |- tInd i u args : tSort (idecl.(ind_sort)@[u]))
@@ -72,7 +72,7 @@ Section IndCommutation.
     leq_sort (global_ext_constraints Σ) (idecl.(ind_sort)@[u0]) s' ->
     eq_sort Σ (idecl.(ind_sort)@[u]) s' ->
     eq_sort Σ (idecl.(ind_sort)@[u']) s' ->
-    convSpec0 typing Σ Γ (tInd i u args) (tInd i u' args') (tSort s').
+    Σ ⨾ Γ ⊢ tInd i u args ≡ tInd i u' args' : tSort s'.
   Proof.
     intros wfΓ hd hv hm hu0 hu hu' hc hc' ha0 ha ha' hsh hsh' hws hle he he'.
     assert (hty : Σ ;;; Γ |- tInd i u0 args0 : tSort (idecl.(ind_sort)@[u0]))
@@ -269,10 +269,10 @@ Section IndJoin.
     All2 up_shape args argsJ ->
     All2 up_shape args' argsJ ->
     wf_sort Σ sJ ->
-    convSpec0 typing Σ Γ
-      (tUp (idecl.(ind_sort)@[u]) sJ (tInd i u args))
-      (tUp (idecl.(ind_sort)@[u']) sJ (tInd i u' args'))
-      (tSort sJ).
+    Σ ⨾ Γ ⊢
+      tUp (idecl.(ind_sort)@[u]) sJ (tInd i u args) ≡
+      tUp (idecl.(ind_sort)@[u']) sJ (tInd i u' args') :
+      tSort sJ.
   Proof.
     intros uJ sJ wfΓ hd hv hm hu hu' hc ha ha' haJ hsh hsh' hws.
     pose proof (cmp_variance_length _ _ _ _ hc) as hlen.

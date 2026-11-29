@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateConversionLazyHeadArguments TemplateConversionLazyHeadDomain.
 From MetaRocq.SafeChecker Require Import TemplateConversionTwoContexts.
 (* Distributed under the terms of the MIT license. *)
 (** Soundness of the public almost-untyped lazy-delta comparator. *)
@@ -9,11 +10,12 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICTyping PCUICCumulativitySpec PC
   PCUICAnnotatedSpine PCUICAnnotatedTypingBoundary.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity
   PCUICNormalSound.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionSimulations TemplateConversionVerdicts TemplateConversionAgreements TemplateConversionSplitNeutrals TemplateCheckCompleteness PCUICConversionCongruence.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph
-  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness.
+  UntypedConversionSoundness UntypedRecordSoundness UntypedCaseSoundness UntypedFixSoundness
+  UntypedLocalSoundness.
 From MetaRocq.PCUIC Require PCUICWfUniverses.
 From MetaRocq.PCUIC Require Import PCUICGlobalEnv PCUICEquality PCUICConversionBoundary PCUICCtxInst.
 From MetaRocq.PCUIC.Typing Require Import PCUICSubstCongr.
@@ -56,6 +58,17 @@ Local Definition reference_steps : untyped_soundness_obligations (Σ := Σ) (dec
   untyped_obligations wfΣ hInj hHeads hNorm hComparison translated
     (untyped_local_sound translated)
     (untyped_case_sound wfΣ hInj hHeads hNorm hComparison translated).
+
+Lemma retained_conv_step_sound Γ t u answer :
+ returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))
+   (Untyped.step declarations universes (untyped_conv (trans_local Γ) (trans t) (trans u)))
+   (Some answer) ->
+ answer = true -> untyped_convertible (Σ := Σ) Γ t u.
+Proof.
+ intros execution ->.
+ exact (untyped_step_sound reference_steps _ _ execution eq_refl Γ t u eq_refl eq_refl eq_refl).
+Qed.
+
 Lemma recursive_argument_sound Γ' t' u' :
  untyped_frontend_conversion declarations universes Γ' t' u' ↦ Some true ->
  lazy_delta_comparison_sound (Σ:=Σ) Γ' t' u'.
@@ -65,7 +78,7 @@ Proof.
   (untyped_frontend_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u computed)
   left right related).
 Qed.
-Lemma recursive_operand_relevant Γ t A (typed:typing Σ Γ t A) :
+Lemma recursive_operand_relevant Γ t A (typed:Σ ⨾ Γ ⊢ t : A) :
  Untyped.template_relevance declarations (trans_local Γ) (trans t)=Some Relevant ->
  is_relevant typing Σ Γ A.
 Proof.
@@ -84,14 +97,32 @@ Lemma recursive_probe_with_sound Γ' t' u' :
   comparison_sound (Σ := Σ) Γ' t' u' (Some true).
 Proof.
  unfold UntypedRecursive.probe_with.
+ destruct (template_native_disjoint t' u');
+   [intro computed; discriminate (hasdef_ret_inv _ _ computed)|].
  destruct (Untyped.template_relevance declarations Γ' t') as [[|]|] eqn:relevanceL;
  destruct (Untyped.template_relevance declarations Γ' u') as [[|]|] eqn:relevanceR;
  try (intro computed; discriminate (hasdef_ret_inv _ _ computed)).
- intros computed _ Γ t u -> -> -> A B left right related.
+ destruct (@template_backend_execute_selected declarations universes backend
+   (split_local (request_whnf Γ' t')) ||
+   @template_backend_execute_selected declarations universes backend
+   (split_local (request_whnf Γ' u'))).
+ - intros computed _. exact (neutral_convertible_sound wfΣ hInj hHeads hNorm hComparison
+     (TemplateLazyHeadArguments.arguments_only_sound wfΣ hInj hHeads hNorm hComparison
+       argument_compare argument_sound _ _ _ computed) eq_refl).
+ - intros computed _ Γ t u -> -> -> A B left right related.
  exact (TemplateLazyHeadSource.run_sound wfΣ hInj hHeads hNorm hComparison translated
   argument_compare argument_sound Γ t u A B left right
   (recursive_operand_relevant Γ t A left relevanceL)
   (recursive_operand_relevant Γ u B right relevanceR) related computed).
+Qed.
+Lemma recursive_proposal_sound Γ' t' u' answer :
+ @template_backend_conversion_probe declarations universes backend Γ' t' u' ↦ Some answer ->
+ comparison_sound (Σ := Σ) Γ' t' u' (Some answer).
+Proof.
+ intros proposed positive Γ t u -> -> ->.
+ injection positive as positive. subst answer.
+ apply (untyped_reference_checker_sound wfΣ hInj hHeads hNorm hComparison translated Γ t u).
+ exact (source_probe_reference _ _ _ translated _ _ _ _ proposed).
 Qed.
 Lemma recursive_step_with_sound q result :
   returns_under declarations universes (sound_request (Σ := Σ) (declarations := declarations))
@@ -101,6 +132,26 @@ Proof.
   intro execution. destruct q as [q|q|Γ t u|Γ t u];
     cbn [UntypedRecursive.step_with] in execution.
   all: try solve [exact (untyped_step_sound reference_steps _ _ execution)].
+  destruct (template_native_disjoint t u) eqn:binary.
+  { exact (untyped_step_sound reference_steps _ _ execution). }
+  unfold returns_under in execution. depelim execution.
+  rename h into proposal_ready.
+  change (semantic_returns (sound_request (Σ := Σ) (declarations := declarations))
+    (match value (@template_backend_conversion_probe declarations universes backend Γ t u) proposal_ready with
+     | Some answer => o_ret (Some answer)
+     | None =>
+       o_grd (defined (UntypedRecursive.probe_with declarations universes argument_compare Γ t u))
+         (fun ready =>
+           match value (UntypedRecursive.probe_with declarations universes argument_compare Γ t u) ready with
+           | Some true => o_ret (Some true)
+           | _ => Untyped.step declarations universes (untyped_conv Γ t u)
+           end)
+     end) result) in execution.
+  destruct (value (@template_backend_conversion_probe declarations universes backend Γ t u) proposal_ready)
+    as [answer|] eqn:proposed.
+  { depelim execution. apply recursive_proposal_sound.
+    split; [exact proposal_ready|]. intro ready.
+    rewrite (unique_value _ ready proposal_ready). exact proposed. }
   unfold returns_under in execution. depelim execution.
   change (semantic_returns (sound_request (Σ := Σ) (declarations := declarations))
     (match value (UntypedRecursive.probe_with declarations universes argument_compare Γ t u) h with

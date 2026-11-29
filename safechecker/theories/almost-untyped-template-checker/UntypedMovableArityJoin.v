@@ -23,18 +23,18 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   (hComparison : DeclarativeComparisonInjectivity Σ).
 
 Lemma movable_final_arity_raise_conversion Γ na a a' k k' D D' f g K
- (typedL : typing Σ Γ f (tProd na a (Sort.super k) D (tSort k)))
- (typedR : typing Σ Γ g (tProd na a' (Sort.super k') D' (tSort k')))
+ (typedL : Σ ⨾ Γ ⊢ f : tProd na a (Sort.super k) D (tSort k))
+ (typedR : Σ ⨾ Γ ⊢ g : tProd na a' (Sort.super k') D' (tSort k'))
  (domains : Chain Σ Γ D D')
  (upper : wf_sort Σ K)
  (belowL : leq_sort (global_ext_constraints Σ) k K)
  (belowR : leq_sort (global_ext_constraints Σ) k' K)
  (bodies : EC.arity_body (Σ := Σ) Γ na a (Sort.super k) D (tSort k)
     na a' (Sort.super k') D' (tSort k') f g) :
- convSpec0 typing Σ Γ
-   (tUpA (tProd na a (Sort.super k) D (tSort k)) K f)
-   (tUpA (tProd na a' (Sort.super k') D' (tSort k')) K g)
-   (tProd na a (Sort.super K) D (tSort K)).
+ Σ ⨾ Γ ⊢
+   tUpA (tProd na a (Sort.super k) D (tSort k)) K f ≡
+   tUpA (tProd na a' (Sort.super k') D' (tSort k')) K g :
+   tProd na a (Sort.super K) D (tSort K).
 Proof.
  destruct (annotated_typing_boundary typedL) as [sP sortedL].
  destruct (annotated_typing_boundary typedR) as [sP' sortedR].
@@ -94,8 +94,8 @@ Proof.
 Qed.
 
 Lemma movable_final_arity_raise_join Γ na a a' k k' D D' f g K
- (typedL : typing Σ Γ f (tProd na a (Sort.super k) D (tSort k)))
- (typedR : typing Σ Γ g (tProd na a' (Sort.super k') D' (tSort k')))
+ (typedL : Σ ⨾ Γ ⊢ f : tProd na a (Sort.super k) D (tSort k))
+ (typedR : Σ ⨾ Γ ⊢ g : tProd na a' (Sort.super k') D' (tSort k'))
  (domains : Chain Σ Γ D D')
  (upper : wf_sort Σ K)
  (belowL : leq_sort (global_ext_constraints Σ) k K)

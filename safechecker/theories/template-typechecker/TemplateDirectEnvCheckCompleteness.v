@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 (** * A direct Template environment walk
 
@@ -69,7 +70,10 @@ Proof.
          exact (direct_primitive_shape_complete _ _ kn wfΣ hNorm hInj tag' (hinv tag' hin) typed). }
        rw shapes. apply hasdef_ret. }
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
-  pose (settings := {| direct_complete_model := completed_direct_check_model wfΣ hInj hHeads hNorm hComparison decls translated;
+  pose (settings := {| direct_complete_model := arithmetic_direct_check_model wfΣ hInj hHeads hNorm hComparison decls translated
+      (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
+      (direct_sortb_spec Σ) (direct_instanceb_spec _ _)
+      (guard (direct_raw_ext Σ decls)) (resources.(direct_env_guard) _ _ wfΣ translated);
     direct_complete_sort := direct_sortb use_sprop (global_ext_levels Σ);
     direct_complete_instance := direct_instanceb (global_ext_levels Σ) Σ;
     direct_complete_sorts := direct_sortb_spec Σ;
@@ -81,8 +85,7 @@ Proof.
   { intros kn' d' look.
     destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased found]].
     exists rd. split; [exact erased|exact found]. }
-  destruct (direct_constant_declaration_complete settings forward kn c typed)
-    as [view [s computed]].
+  destruct (direct_arithmetic_constant_check_complete settings translated forward kn c typed) as [view computed].
   try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
   change (p_ret (Some (Ast.Env.ConstantDecl
     (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body c)))) ↦

@@ -28,7 +28,7 @@ Implicit Types (cf : checker_flags).
    transport typing premises declaration by declaration. *)
 Definition conv_typed `{cf : checker_flags} {gc : GuardChecker}
   (Σ : global_env_ext) (Γ : context)  (t u A : term) : Type :=
-  ((@convSpec0 cf gc typing Σ Γ  t u A) × (Σ ;;; Γ |- u : A))%type.
+  ((@convSpec0 cf gc typing Σ Γ  t u A) × (Σ ⨾ Γ ⊢ u : A))%type.
 
 Definition conv_ctx `{cf : checker_flags} {gc : GuardChecker}  (Σ : global_env_ext) (Γ' Γ : context) : Type :=
   conv_context (@conv_typed cf gc) cmp_decl_sort  Σ Γ' Γ.
@@ -54,7 +54,7 @@ Qed.
 Lemma conv_decls_type { Δ d d'} :
   All_decls_alpha  (eq_sort Σ ) (conv_typed Σ Δ) d d' ->
   ∑ s, ((@convSpec0 cf gc typing Σ Δ  d.(decl_type) d'.(decl_type) (tSort s))
-        × (Σ ;;; Δ |- d'.(decl_type) : tSort s))%type.
+        × (Σ ⨾ Δ ⊢ d'.(decl_type) : tSort s))%type.
 Proof using Type.
   destruct 1; cbn; exists s; exact eqt.
 Qed.
@@ -120,7 +120,7 @@ Context {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma typing_sort_move {Γ t s s'} :
   wf_sort Σ s -> wf_sort Σ s' -> eq_sort Σ  s s' ->
-  wf_local Σ Γ -> Σ ;;; Γ |- t : tSort s -> Σ ;;; Γ |- t : tSort s'.
+  wf_local Σ Γ -> Σ ⨾ Γ ⊢ t : tSort s -> Σ ⨾ Γ ⊢ t : tSort s'.
 Proof using Type.
   intros ws ws' cs hw ht.
   eapply type_Conv; [exact ht|now apply type_Sort|now apply conv_Sort].
@@ -128,8 +128,8 @@ Qed.
 
 Lemma conv_sort_move {Γ  t u s s'} :
   wf_sort Σ s -> wf_sort Σ s' -> eq_sort Σ  s s' ->
-  wf_local Σ Γ -> convSpec0 typing Σ Γ  t u (tSort s) ->
-  convSpec0 typing Σ Γ  t u (tSort s').
+  wf_local Σ Γ -> Σ ⨾ Γ ⊢ t ≡ u : tSort s ->
+  Σ ⨾ Γ ⊢ t ≡ u : tSort s'.
 Proof using Type.
   intros ws ws' cs hw c.
   eapply conv_Conv; [exact c|now apply type_Sort|now apply conv_Sort].
@@ -139,7 +139,7 @@ Qed.
    context-closedness invariant. *)
 
 Definition cc_typing_pred (Γ : context) (t A : term) : Type :=
-  forall Γ', conv_ctx Σ Γ' Γ -> wf_local Σ Γ' -> Σ ;;; Γ' |- t : A.
+  forall Γ', conv_ctx Σ Γ' Γ -> wf_local Σ Γ' -> Σ ⨾ Γ' ⊢ t : A.
 
 Definition cc_conv_pred (Γ : context)  (t u A : term) : Type :=
   forall Γ', conv_ctx Σ Γ' Γ -> wf_local Σ Γ' ->
@@ -332,8 +332,8 @@ Qed.
 
 Lemma cc_lift_typing {Γ' n t T} :
   wf_local Σ Γ' -> n <= #|Γ'| ->
-  Σ ;;; skipn n Γ' |- t : T ->
-  Σ ;;; Γ' |- lift0 n t : lift0 n T.
+  Σ ⨾ skipn n Γ' ⊢ t : T ->
+  Σ ⨾ Γ' ⊢ lift0 n t : lift0 n T.
 Proof using wfΣ gc gcc positivity_stable.
   intros w hn ht.
   rw -(firstn_skipn n Γ') in w |- *.
@@ -400,7 +400,7 @@ Ltac cc_fix_conv rule guard_cc :=
   | exact (conv_mfixpoint_cc wfc1 hmf h w) ].
 
 Lemma typing_convSpec0_context_conversion :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> cc_typing_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> cc_typing_pred Γ t A)
   × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> cc_conv_pred Γ  t u A).
 Proof using wfΣ gc gcc positivity_stable.
   apply (typing_convSpec0_ind Σ cc_typing_pred cc_conv_pred).
@@ -527,6 +527,10 @@ Proof using wfΣ gc gcc positivity_stable.
     eapply type_UpA; [exact (ihg _ h w)|exact (ihT _ h w)|exact hc|exact hrel|exact hws|exact hle|exact (ihU _ h w)].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: its declaration is independent of the local context. *)
+  - intros Γ key value md view wfΓ found Γ' h w.
+    eapply type_Nat with (view := view);[exact w|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t u v A hclΓ c1 ic1 c2 ic2 Γ' h w.
     eapply conv_Trans.
@@ -945,6 +949,9 @@ Proof using wfΣ gc gcc positivity_stable.
                                |exact hcmp|exact hl|exact hl'|exact (iht _ h w)
                                |exact (iht' _ h w)
                                |exact (conv_ctx_inst_cc ha h w)].
+  - intros Γ ind value T ht iht hv ihv Γ' h w.
+    eapply conv_nat_view;[exact (iht _ h w)|exact (ihv _ h w)].
+
 Qed.
 
 (** ** The convenient corollaries *)
@@ -952,8 +959,8 @@ Qed.
 Lemma context_conversion_typing {Γ Γ' t T} :
   conv_ctx Σ Γ' Γ ->
   wf_local Σ Γ' ->
-  Σ ;;; Γ |- t : T ->
-  Σ ;;; Γ' |- t : T.
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ' ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros h w ht.
   exact (fst typing_convSpec0_context_conversion _ _ _ ht _ h w).

@@ -56,12 +56,12 @@ Lemma wf_constant_prefix {cf : checker_flags} em ac (Σ : global_env) kn cb :
     Σ.(declarations) = pre ++ (kn, ConstantDecl cb) :: decls' /\
     let Σ' := mk_global_env Σ.(universes) decls' Σ.(retroknowledge) in
     only_supported Σ' /\ safe_axioms_decls em ac decls' /\ ∥ wf_ext (Σ', cb.(cst_universes)) ∥ /\
-    ((exists b, cb.(cst_body) = Some b /\ ∥ (Σ', cb.(cst_universes)) ;;; [] |- b : cb.(cst_type) ∥) \/
+    ((exists b, cb.(cst_body) = Some b /\ ∥ (Σ', cb.(cst_universes)) ⨾ [] ⊢ b : cb.(cst_type) ∥) \/
      (cb.(cst_body) = None /\ cb.(cst_quot) = None /\ safe_axiom_type em ac decls' cb.(cst_type) /\
-      exists s, ∥ (Σ', cb.(cst_universes)) ;;; [] |- cb.(cst_type) : tSort s ∥) \/
+      exists s, ∥ (Σ', cb.(cst_universes)) ⨾ [] ⊢ cb.(cst_type) : tSort s ∥) \/
      (exists k, cb.(cst_quot) = Some k /\ cb.(cst_body) = None /\
       quot_schema Σ.(retroknowledge) k = Some cb.(cst_type) /\ quot_names_kinds Σ' kn k /\
-      exists s, ∥ (Σ', cb.(cst_universes)) ;;; [] |- cb.(cst_type) : tSort s ∥)).
+      exists s, ∥ (Σ', cb.(cst_universes)) ⨾ [] ⊢ cb.(cst_type) : tSort s ∥)).
 Proof.
   destruct Σ as [univs decls retro]; cbn.
   intros [hu hdecls] hov hna hin.

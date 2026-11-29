@@ -23,7 +23,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     context without revalidating its type annotations. *)
 Definition recursive_declaration_type {Γ d}
     (typed : on_def_type (lift_typing1 (typing Σ)) Γ d) :
-  typing Σ Γ d.(dtype) (tSort d.(dsort)).
+  Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort).
 Proof. destruct typed as [_ [s [sorted [[equal relevance]]]]]. cbn in equal. subst s. exact sorted. Defined.
 
 Definition recursive_declaration_relevance {Γ d}
@@ -36,7 +36,7 @@ Defined.
 
 Definition recursive_lifted_type {Γ Ξ d} (hwΞ : wf_local Σ (Γ ,,, Ξ))
     (typed : on_def_type (lift_typing1 (typing Σ)) Γ d) :
-  typing Σ (Γ ,,, Ξ) (lift0 #|Ξ| d.(dtype)) (tSort d.(dsort)).
+  Σ ⨾ Γ ,,, Ξ ⊢ (lift0 #|Ξ| d.(dtype)) : tSort d.(dsort).
 Proof.
   exact (weakening_typing (wfΣ := wfΣ) (Γ' := []) hwΞ (recursive_declaration_type typed)).
 Defined.

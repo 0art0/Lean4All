@@ -66,7 +66,7 @@ Proof using All.
   - exact obs_sort_super.
 Qed.
 
-Lemma obs_dom_s1 : typing Σ obs_Γ obs_dom (tSort s1).
+Lemma obs_dom_s1 : Σ ⨾ obs_Γ ⊢ obs_dom : tSort s1.
 Proof using All.
   exact (type_Rel Σ obs_Γ 0 (vass obs_na (Sort.super s1) (tSort s1))
            obs_context_wf eq_refl).
@@ -80,7 +80,7 @@ Proof using All.
 Qed.
 
 Lemma obs_cod_typing s (hj : lift_typing typing Σ obs_Γ (j_vass_s obs_na obs_dom s)) :
-  typing Σ (obs_Γ ,, vass obs_na s obs_dom) obs_cod (tSort obs_scod).
+  Σ ⨾ obs_Γ ,, vass obs_na s obs_dom ⊢ obs_cod : tSort obs_scod.
 Proof using All.
   apply type_Sort; [|exact hSProp].
   apply wf_local_c_of_wf_local. constructor; [exact obs_context_wf|exact hj].

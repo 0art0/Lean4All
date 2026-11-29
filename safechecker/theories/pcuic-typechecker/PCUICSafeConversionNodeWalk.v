@@ -43,7 +43,7 @@ Definition entry_kind (ty : term) :
   entry_other ty.
 Proof.
   unfold entry_other.
-  destruct (uc ty) as [| | | | | na sA sB D C | | | | | | | | | | | |];
+  destruct (uc ty) as [| | | | | na sA sB D C | | | | | | | | | | | | | ];
     try (right; exact I).
   - left. left. eexists. reflexivity.
   - destruct (uc D) eqn:eD; try (right; exact I).
@@ -82,13 +82,13 @@ Opaque csize.
 Lemma deep_args_cons_sized Γ a rest d s u (tel : context) n :
   d.(decl_body) = None ->
   forall walk : C.deep_args Σ Γ (a :: rest)
-    (subst_telescope s 0 (subst_instance u ((d :: tel) : context))) n,
+    (subst_telescope s 0 ((d :: tel) : context)@[u]) n,
   exists nh nr nA
-    (ty : C.deep_type Σ Γ (subst0 s (subst_instance u d.(decl_type))) nA
+    (ty : C.deep_type Σ Γ (subst0 s d.(decl_type)@[u]) nA
       (subst_instance_sort u d.(decl_sort)))
-    (h : C.deep_normal Σ Γ a nh (subst0 s (subst_instance u d.(decl_type))) nA
+    (h : C.deep_normal Σ Γ a nh (subst0 s d.(decl_type)@[u]) nA
       (subst_instance_sort u d.(decl_sort)))
-    (t : C.deep_args Σ Γ rest (subst_telescope (a :: s) 0 (subst_instance u tel)) nr),
+    (t : C.deep_args Σ Γ rest (subst_telescope (a :: s) 0 tel@[u]) nr),
     csize h < csize walk /\ csize t < csize walk.
 Proof.
   intro nolet.
@@ -116,9 +116,9 @@ Context (err : conversion_error).
 
 Definition args_cover s s' (tel : context) args args' : Prop :=
   forall bl br, B bl br ->
-    (exists n (wl : C.deep_args Σ Γ args (subst_telescope s 0 (subst_instance u tel)) n),
+    (exists n (wl : C.deep_args Σ Γ args (subst_telescope s 0 tel@[u]) n),
       csize wl <= bl) /\
-    (exists m (wr : C.deep_args Σ Δ args' (subst_telescope s' 0 (subst_instance u' tel)) m),
+    (exists m (wr : C.deep_args Σ Δ args' (subst_telescope s' 0 tel@[u']) m),
       csize wr <= br).
 
 Definition entry_cover a a' T T' U U' : Prop :=
@@ -135,8 +135,8 @@ Definition walk_inv (pre s s' : list term) : Prop :=
 Lemma args_cover_head {s s' d tel a a' args args'} :
   d.(decl_body) = None ->
   args_cover s s' (d :: tel) (a :: args) (a' :: args') ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type)))
-    (subst0 s' (subst_instance u' d.(decl_type)))
+  entry_cover a a' (subst0 s d.(decl_type)@[u])
+    (subst0 s' d.(decl_type)@[u'])
     (subst_instance_sort u d.(decl_sort)) (subst_instance_sort u' d.(decl_sort)).
 Proof.
   intros nolet cover bl br b. destruct (cover bl br b) as [[n [wl hl]] [m [wr hr]]].
@@ -187,7 +187,7 @@ Proof.
 Qed.
 
 Lemma entry_cover_left_typed {a a' T T' U U'} :
-  entry_cover a a' T T' U U' -> ∥ typing Σ Γ a T × typing Σ Γ T (tSort U) ∥.
+  entry_cover a a' T T' U U' -> ∥ Σ ⨾ Γ ⊢ a : T × Σ ⨾ Γ ⊢ T : tSort U ∥.
 Proof.
   intro cover. destruct inhab as [bl [br b]].
   destruct (cover bl br b) as [[nh [nA [ty [d _]]]] _]. apply sq. split.
@@ -196,11 +196,11 @@ Proof.
 Qed.
 
 Lemma entry_cover_left_sorted {a a' T T' U U'} :
-  entry_cover a a' T T' U U' -> ∥ typing Σ Γ T (tSort U) ∥.
+  entry_cover a a' T T' U U' -> ∥ Σ ⨾ Γ ⊢ T : tSort U ∥.
 Proof. intro cover. destruct (entry_cover_left_typed cover) as [[_ h]]. exact (sq h). Qed.
 
 Lemma entry_cover_right_typed {a a' T T' U U'} :
-  entry_cover a a' T T' U U' -> ∥ typing Σ Δ a' T' ∥.
+  entry_cover a a' T T' U U' -> ∥ Σ ⨾ Δ ⊢ a' : T' ∥.
 Proof.
   intro cover. destruct inhab as [bl [br b]].
   destruct (cover bl br b) as [_ [nh [nA [ty [d _]]]]]. apply sq.
@@ -208,7 +208,7 @@ Proof.
 Qed.
 
 Lemma entry_cover_right_sorted {a a' T T' U U'} :
-  entry_cover a a' T T' U U' -> ∥ typing Σ Δ T' (tSort U') ∥.
+  entry_cover a a' T T' U U' -> ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥.
 Proof.
   intro cover. destruct inhab as [bl [br b]].
   destruct (cover bl br b) as [_ [nh [nA [ty [d _]]]]]. apply sq.
@@ -218,7 +218,7 @@ Qed.
 (** An ordinary entry is not a sort entry, and its right argument has the
     type of the left one. *)
 Lemma other_not_sort {s ty U} :
-  entry_other ty -> ∥ typing Σ Γ (subst0 s (subst_instance u ty)) (tSort U) ∥ ->
+  entry_other ty -> ∥ Σ ⨾ Γ ⊢ subst0 s ty@[u] : tSort U ∥ ->
   forall l, era ty <> tSort l.
 Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
   intros other [hT] l e. pose proof (shape_sort w nm ij hT l e) as ec.
@@ -227,10 +227,10 @@ Qed.
 
 Lemma other_retype {pre s s' ty a' U U'} :
   entry_movable pre ty = true -> entry_other ty -> walk_inv pre s s' ->
-  ∥ typing Σ Γ (subst0 s (subst_instance u ty)) (tSort U) ∥ ->
-  ∥ typing Σ Δ (subst0 s' (subst_instance u' ty)) (tSort U') ∥ ->
-  ∥ typing Σ Δ a' (subst0 s' (subst_instance u' ty)) ∥ ->
-  ∥ typing Σ Γ a' (subst0 s (subst_instance u ty)) ∥.
+  ∥ Σ ⨾ Γ ⊢ subst0 s ty@[u] : tSort U ∥ ->
+  ∥ Σ ⨾ Δ ⊢ subst0 s' ty@[u'] : tSort U' ∥ ->
+  ∥ Σ ⨾ Δ ⊢ a' : subst0 s' ty@[u'] ∥ ->
+  ∥ Σ ⨾ Γ ⊢ a' : subst0 s ty@[u] ∥.
 Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
   intros mov other inv [hT] [hT'0] [typed]. destruct moves as [mv].
   pose proof (ctx_moves_typing w mv typed) as typed'.
@@ -277,7 +277,7 @@ Qed.
 
 Lemma arity_entry_nonproof {Θ : context} {ty na sA sB D C l} (s0 : list term) v U :
   uc ty = tProd na sA sB D C -> uc C = tSort l ->
-  ∥ typing Σ Θ (subst0 s0 (subst_instance v ty)) (tSort U) ∥ -> Sort.is_sprop U = false.
+  ∥ Σ ⨾ Θ ⊢ subst0 s0 ty@[v] : tSort U ∥ -> Sort.is_sprop U = false.
 Proof. destruct sw as [w]. destruct norm as [nm], inj as [ij].
   intros e eC [h].
   exact (PCUICTowerNormal.tower_arity_not_sprop w nm ij _ _ _ _ _ _ _ _ _ h
@@ -287,8 +287,8 @@ Qed.
 
 Lemma tower_domain_chain {Θ : context} {D j} (s0 : list term) v x S :
   uc D = tRel j -> nth_error s0 j = Some x ->
-  typing Σ Θ (subst0 s0 (subst_instance v D)) (tSort S) ->
-  Chain Σ Θ (subst0 s0 (subst_instance v D)) x.
+  Σ ⨾ Θ ⊢ subst0 s0 D@[v] : tSort S ->
+  Chain Σ Θ (subst0 s0 D@[v]) x.
 Proof.
   intros eD ex h. pose proof (along_chain_to D _ _ _ _ _ h) as c. rewrite eD in c.
   change (subst_instance v (tRel j)) with (tRel j) in c.
@@ -297,8 +297,8 @@ Qed.
 
 Lemma tower_product_domain {Θ : context} {ty na sA sB D C} (s0 : list term) v U :
   uc ty = tProd na sA sB D C ->
-  typing Σ Θ (subst0 s0 (subst_instance v ty)) (tSort U) ->
-  typing Σ Θ (subst0 s0 (subst_instance v D)) (tSort (subst_instance_sort v sA)).
+  Σ ⨾ Θ ⊢ subst0 s0 ty@[v] : tSort U ->
+  Σ ⨾ Θ ⊢ subst0 s0 D@[v] : tSort (subst_instance_sort v sA).
 Proof.
   intros e h. destruct (along_typed ty _ _ _ _ _ h) as [Pu hPu].
   rewrite e, subst_inst_prod in hPu.
@@ -309,9 +309,9 @@ Qed.
 Lemma walk_arity_domains {pre s s'} {d : context_decl} {tel na sA sB D C j l a a' U U'} :
   movable_tel pre (d :: tel) = true -> walk_inv pre s s' ->
   uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type)))
-    (subst0 s' (subst_instance u' d.(decl_type))) U U' ->
-  ∥ Chain Σ Γ (subst0 s (subst_instance u D)) (subst0 s' (subst_instance u' D)) ∥ /\
+  entry_cover a a' (subst0 s d.(decl_type)@[u])
+    (subst0 s' d.(decl_type)@[u']) U U' ->
+  ∥ Chain Σ Γ (subst0 s D@[u]) (subst0 s' D@[u']) ∥ /\
   j < #|s| /\ j < #|s'|.
 Proof. destruct sw as [w].
   intros mov inv e eD eC cover.
@@ -341,9 +341,9 @@ Definition sort_decider : Type :=
     option (conversion_result (∥ Chain Σ Γ a a' ∥)).
 
 Definition other_decider : Type :=
-  forall T T' U U' a a', entry_cover a a' T T' U U' -> ∥ typing Σ Γ a' T ∥ ->
+  forall T T' U U' a a', entry_cover a a' T T' U U' -> ∥ Σ ⨾ Γ ⊢ a' : T ∥ ->
     relevance_of_sort U = relevance_of_sort U' ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ a a' T ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ a ≡ a' : T ∥)).
 
 Definition arity_decider : Type :=
   forall T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a',
@@ -380,7 +380,7 @@ Proof. intros [e] [t]. apply sq. exact (args_goal_cons e t). Qed.
 
 Lemma walk_sort_refuted {s s' } {d : context_decl} {tel l a a' args args' T' U U'} :
   uc d.(decl_type) = tSort l ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type))) T' U U' ->
+  entry_cover a a' (subst0 s d.(decl_type)@[u]) T' U U' ->
   (∥ Chain Σ Γ a a' ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
@@ -397,7 +397,7 @@ Proof. destruct sw as [w]. intros e [ch]. apply sq. exact (entry_goal_sort w e c
 
 Lemma walk_other_goal {s s' } {d : context_decl} {a a' T T' U U'} :
   entry_other d.(decl_type) -> entry_cover a a' T T' U U' ->
-  ∥ convSpec0 typing Σ Γ a a' T ∥ ->
+  ∥ Σ ⨾ Γ ⊢ a ≡ a' : T ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
 Proof. destruct sw as [w].
   intros other cover [cv]. destruct (entry_cover_left_typed cover) as [[typed _]].
@@ -406,7 +406,7 @@ Qed.
 
 Lemma walk_other_refuted {s s' } {d : context_decl} {tel a a' args args' T T' U U'} :
   entry_other d.(decl_type) -> entry_cover a a' T T' U U' ->
-  (∥ convSpec0 typing Σ Γ a a' T ∥ -> False) ->
+  (∥ Σ ⨾ Γ ⊢ a ≡ a' : T ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
   intros other cover no [goal]. destruct (entry_cover_left_typed cover) as [[typed _]].
@@ -418,9 +418,9 @@ Lemma walk_arity_goal {s s' } {d : context_decl} {na sA sB D C j l a a'} :
   uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
   j < #|s| -> j < #|s'| ->
   ∥ arity_body (Σ := Σ) Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
-      (subst0 s (subst_instance u D)) (subst s 1 (subst_instance u C))
+      (subst0 s D@[u]) (subst s 1 C@[u])
       na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-      (subst0 s' (subst_instance u' D)) (subst s' 1 (subst_instance u' C)) a a' ∥ ->
+      (subst0 s' D@[u']) (subst s' 1 C@[u']) a a' ∥ ->
   ∥ entry_goal (Σ := Σ) Γ u u' s s' d.(decl_type) a a' ∥.
 Proof.
   destruct sw as [w]. intros e eD eC hj hj' [body]. apply sq.
@@ -431,11 +431,11 @@ Qed.
 Lemma walk_arity_refuted {s s' } {d : context_decl} {tel na sA sB D C j l a a' args args' T' U U'} :
   uc d.(decl_type) = tProd na sA sB D C -> uc D = tRel j -> uc C = tSort l ->
   j < #|s| -> j < #|s'| ->
-  entry_cover a a' (subst0 s (subst_instance u d.(decl_type))) T' U U' ->
+  entry_cover a a' (subst0 s d.(decl_type)@[u]) T' U U' ->
   (∥ arity_body (Σ := Σ) Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
-      (subst0 s (subst_instance u D)) (subst s 1 (subst_instance u C))
+      (subst0 s D@[u]) (subst s 1 C@[u])
       na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-      (subst0 s' (subst_instance u' D)) (subst s' 1 (subst_instance u' C)) a a' ∥ -> False) ->
+      (subst0 s' D@[u']) (subst s' 1 C@[u']) a a' ∥ -> False) ->
   ∥ args_goal (Σ := Σ) Γ u u' s s' (d :: tel) (a :: args) (a' :: args') ∥ -> False.
 Proof.
   destruct sw as [w].

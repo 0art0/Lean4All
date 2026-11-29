@@ -15,6 +15,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionTwoContexts TemplateConversionExecution TemplateConversionDeltaFree
   TemplateConversionDeltaFocus TemplateConversionDeltaFocusSoundness
   TemplateConversionSimulations TemplateConversionDeltaHeightSoundness.
+From MetaRocq.SafeChecker Require TemplateBetaSpine.
+From MetaRocq.Template Require TemplateSyntaxSharing.
 From Partial Require Import Util Partial PFix.
 From Equations.Prop Require Import DepElim.
 From Stdlib Require Import ssreflect ssrbool.
@@ -38,7 +40,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma projection_cofix_source Γ p u pars s subject A raw_definitions index raw_arguments rarg raw_body
- (typed : typing Σ Γ (tProj p u pars s subject) A)
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
  (head : AstUtils.decompose_app (trans subject) =
    (Ast.tCoFix raw_definitions index,raw_arguments))
  (unfolded : template_unfold true raw_definitions index = Some (rarg,raw_body)) :
@@ -65,12 +67,21 @@ Proof.
  - now split.
 Qed.
 
+(** The lemmas suffixed [_generic] are stated for any call invariant [P] whose weak
+    head answers preserve the source ([head_call]).  The unsuffixed lemmas are
+    their instances at the invariant of the opaque evaluator
+    ([TemplateDeltaFreeSource.call_invariant]); the oracle evaluator uses the
+    generic statements at its own invariant. *)
 Section Calls.
 Context (declarations : Ast.Env.global_declarations)
- {backend : template_split_backend declarations (template_universes Σ)}.
-Let invariant := call_invariant (Σ:=Σ) declarations.
+ (P : forall q, template_response q -> Prop)
+ (head_call : forall Γ source A answer,
+   Σ ⨾ Γ ⊢ source : A -> is_relevant typing Σ Γ A -> answer <> None ->
+   TemplateDeltaFreeSource.under P (TemplatePartial.call_whnf (trans_local Γ) (trans source)) answer ->
+   TemplateDeltaFreeSource.result (Σ:=Σ) Γ source A answer).
+Local Abbreviation invariant := P.
 
-Lemma result_follow Γ source A middle raw
+Lemma result_follow_generic Γ source A middle raw
  (relevant : is_relevant typing Σ Γ A)
  (prefix : result (Σ:=Σ) Γ source A (Some middle))
  (execution : under invariant
@@ -80,11 +91,11 @@ Proof.
  destruct prefix as [[target [erased [checked converted]]]].
  injection erased as erased. subst middle.
  eapply result_conversion; [exact wfΣ|exact converted|].
- eapply under_head_call; [exact checked|exact relevant|discriminate|exact execution].
+ eapply head_call; [exact checked|exact relevant|discriminate|exact execution].
 Qed.
 
-Lemma spine_head_source Γ head arguments A raw
- (typed : typing Σ Γ (mkApps head arguments) A)
+Lemma spine_head_source_generic Γ head arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplatePartial.call_whnf (trans_local Γ) (trans head)) (Some raw)) :
@@ -92,7 +103,7 @@ Lemma spine_head_source Γ head arguments A raw
    (Some (Ast.mkApps raw (map (fun a => trans a.(aa_arg)) arguments))).
 Proof.
  destruct (annotated_mkApps_head typed) as [X checked].
- pose proof (under_head_call declarations Γ head X (Some raw) checked
+ pose proof (head_call Γ head X (Some raw) checked
    (TemplateConversionPartialEndpoint.template_mkApps_head_relevant wfΣ hInj hNorm typed relevant checked)
    ltac:(discriminate) execution) as exposed.
  destruct exposed as [[target [erased [checked' converted]]]].
@@ -104,8 +115,8 @@ Proof.
  - split; [|exact whole]. exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
 
-Lemma spine_argument_source Γ head before arg after A raw
- (typed : typing Σ Γ (mkApps head (before ++ arg :: after)) A)
+Lemma spine_argument_source_generic Γ head before arg after A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps head (before ++ arg :: after) : A)
  (argument_relevant : is_relevant typing Σ Γ arg.(aa_dom))
  (execution : under invariant
    (TemplatePartial.call_whnf (trans_local Γ) (trans arg.(aa_arg))) (Some raw)) :
@@ -117,7 +128,7 @@ Proof.
  assert (selected : nth_error (before ++ arg :: after) (length before) = Some arg).
  { clear. induction before; cbn; auto. }
  destruct (annotated_mkApps_argument typed selected) as [checked sorted].
- pose proof (under_head_call declarations Γ arg.(aa_arg) arg.(aa_dom) (Some raw) checked argument_relevant ltac:(discriminate) execution) as exposed.
+ pose proof (head_call Γ arg.(aa_arg) arg.(aa_dom) (Some raw) checked argument_relevant ltac:(discriminate) execution) as exposed.
  destruct exposed as [[target [erased [checked' converted]]]].
  injection erased as erased. subst raw.
  pose (replacement := mk_app_annot arg.(aa_name) arg.(aa_sdom) arg.(aa_scod)
@@ -129,8 +140,45 @@ Proof.
  - split; [|exact whole].
    exact (snd (conv_typing wfΣ _ _ _ _ whole)).
 Qed.
-Lemma lambda_dispatch Γ na sa sb domain codomain body arguments A raw
- (typed : typing Σ Γ (mkApps (tLambda na sa sb domain codomain body) arguments) A)
+Lemma result_surface_next Γ source A middle raw
+ (prefix : result (Σ:=Σ) Γ source A (Some middle))
+ (computed : template_surface_step middle = Some raw) :
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof.
+ destruct prefix as [[target [erased [checked converted]]]].
+ injection erased as erased. subst middle.
+ eapply result_conversion; [exact wfΣ|exact converted|].
+ eapply result_surface_step; [exact wfΣ|exact hNorm|exact hInj|exact checked|exact computed].
+Qed.
+
+(** A multi-argument beta step is reached from single beta by surface steps. *)
+Lemma result_beta_spine Γ source A args : forall a older body,
+ List.map (Ast.subst [] 0) older = older ->
+ result (Σ:=Σ) Γ source A (Some (Ast.mkApps (Ast.subst (a :: older) 0 body) args)) ->
+ result (Σ:=Σ) Γ source A (Some (TemplateBetaSpine.beta_spine a older body args)).
+Proof.
+ induction args as [|c args IH]; intros a older body normal prefix.
+ - exact prefix.
+ - assert (lambda_or_other : (exists na B u, body = Ast.tLambda na B u) \/ (forall na B u, body <> Ast.tLambda na B u)).
+   { destruct body as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+     first [left; now do 3 eexists|right; intros; discriminate]. }
+   destruct lambda_or_other as [[na [B [u ->]]]|other].
+   + change (TemplateBetaSpine.beta_spine a older (Ast.tLambda na B u) (c :: args)) with
+       (TemplateBetaSpine.beta_spine c (Ast.subst [] 0 a :: older) u args).
+     apply IH; [cbn [List.map]; rewrite TemplateBetaSpine.beta_norm_idem normal; reflexivity|].
+     eapply result_surface_next; [exact prefix|]. cbn [Ast.mkApps Ast.subst template_surface_step].
+     rewrite TemplateSyntaxSharing.shared_subst_exact.
+     rewrite (TemplateBetaSpine.beta_subst_subst [c] (a :: older) 0 1 u eq_refl).
+     cbn [app List.map]. rewrite normal. reflexivity.
+   + rewrite (TemplateBetaSpine.beta_spine_cons_other a older body c args other).
+     destruct (Ast.subst (a :: older) 0 body) as [ | | | | | | na B u | | | | | | | | | | | | | | ];
+       try exact prefix.
+     apply (IH c [] u eq_refl).
+     eapply result_surface_next; [exact prefix|]. reflexivity.
+Qed.
+
+Lemma lambda_dispatch_generic Γ na sa sb domain codomain body arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps (tLambda na sa sb domain codomain body) arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplateDeltaFree.application_step declarations (template_universes Σ)
@@ -142,19 +190,20 @@ Proof.
  - cbn [TemplateDeltaFree.application_step TemplatePartial.p_application_step] in execution.
    depelim execution. apply result_refl. exact typed.
  - cbn [TemplateDeltaFree.application_step TemplatePartial.p_application_step trans map] in execution.
-   eapply result_follow; [exact relevant| |exact execution].
+   eapply result_follow_generic; [exact relevant| |exact execution].
+   apply (result_beta_spine Γ _ A _ _ [] _ eq_refl).
    eapply result_surface_step; [exact wfΣ|exact hNorm|exact hInj|exact typed|].
    rewrite trans_mkApps. reflexivity.
 Qed.
 
 Lemma result_spine_refl Γ head arguments A
- (typed : typing Σ Γ (mkApps head arguments) A) :
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A) :
  result (Σ:=Σ) Γ (mkApps head arguments) A
    (Some (Ast.mkApps (trans head) (map (fun a => trans a.(aa_arg)) arguments))).
 Proof. rewrite <- trans_mkApps. now apply result_refl. Qed.
 
-Lemma fix_dispatch Γ definitions index arguments A raw
- (typed : typing Σ Γ (mkApps (tFix definitions index) arguments) A)
+Lemma fix_dispatch_generic Γ definitions index arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps (tFix definitions index) arguments : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
    (TemplateDeltaFree.application_step declarations (template_universes Σ)
@@ -184,7 +233,7 @@ Proof.
      rewrite relevance in relevance'. now injection relevance'. }
    assert (argument_relevant : is_relevant typing Σ Γ argument.(aa_dom)).
    { exists argument.(aa_sdom). split; [exact sorted|constructor; exact source_relevance]. }
-   pose proof (under_head_call declarations Γ argument.(aa_arg) argument.(aa_dom)
+   pose proof (head_call Γ argument.(aa_arg) argument.(aa_dom)
      (Some exposed) checked argument_relevant ltac:(discriminate) argument_execution) as prefix.
    destruct prefix as [[target [erased [checked' converted]]]].
    injection erased as erased. subst exposed.
@@ -225,7 +274,7 @@ Proof.
    pose proof (fix_step_comparison_sound wfΣ checked_whole unfolded constructor selected' source_relevance)
      as fix_conversion.
    eapply result_conversion; [exact wfΣ|exact whole|].
-   eapply result_follow; [exact relevant| |].
+   eapply result_follow_generic; [exact relevant| |].
    + apply sq. exists (mkApps body arguments'). split.
      * rewrite trans_mkApps raw_arguments. reflexivity.
      * split; [exact (snd (conv_typing wfΣ _ _ _ _ fix_conversion))|exact fix_conversion].
@@ -234,8 +283,8 @@ Proof.
  - depelim execution.
 Qed.
 
-Lemma projection_dispatch Γ p u pars s subject A raw
- (typed : typing Σ Γ (tProj p u pars s subject) A)
+Lemma projection_dispatch_generic Γ p u pars s subject A raw
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant
   (TemplatePartial.whnf_step declarations (template_universes Σ) (trans_local Γ)
@@ -250,7 +299,7 @@ Proof.
  destruct execution as [answer [exposed continuation]].
  destruct answer as [value|]; cbn [TemplatePartial.p_projection_step] in continuation;
    [|depelim continuation].
- pose proof (under_head_call declarations Γ subject _ (Some value) checked
+ pose proof (head_call Γ subject _ (Some value) checked
   (TemplateConversionPartialEndpoint.template_projection_scrutinee_relevant
     wfΣ hInj hNorm typed relevant checked) ltac:(discriminate) exposed) as prefix.
  destruct prefix as [[target [erased [checked' converted]]]].
@@ -282,17 +331,81 @@ Proof.
    subst idx.
    destruct (nth_error args (p.(proj_npars)+p.(proj_arg))) as [field|] eqn:selected;
     cbn in continuation; [|depelim continuation].
-   eapply result_follow; [exact relevant| |exact continuation].
+   eapply result_follow_generic; [exact relevant| |exact continuation].
    exact (result_projection wfΣ hNorm hInj hHeads Γ p u pars s target A _ _ field
       typed' shape selected).
  - lazymatch type of shape with _ = (Ast.tCoFix ?ds ?index,_) =>
      rename ds into rawdefs; rename index into rawidx end.
    destruct (template_unfold true rawdefs rawidx) as [[rarg body]|] eqn:unfolded;
      cbn in continuation; [|depelim continuation].
-   eapply result_follow; [exact relevant| |exact continuation].
+   eapply result_follow_generic; [exact relevant| |exact continuation].
    exact (projection_cofix_source Γ p u pars s target A rawdefs rawidx args rarg body typed' shape unfolded).
 Qed.
 
 End Calls.
+
+Section Reference.
+Context (declarations : Ast.Env.global_declarations)
+ {backend : template_split_backend declarations (template_universes Σ)}.
+Let invariant := call_invariant (Σ:=Σ) declarations.
+
+Lemma result_follow Γ source A middle raw
+ (relevant : is_relevant typing Σ Γ A)
+ (prefix : result (Σ:=Σ) Γ source A (Some middle))
+ (execution : under invariant
+   (TemplatePartial.call_whnf (trans_local Γ) middle) (Some raw)) :
+ result (Σ:=Σ) Γ source A (Some raw).
+Proof. intros; eapply result_follow_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Lemma spine_head_source Γ head arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps head arguments : A)
+ (relevant : is_relevant typing Σ Γ A)
+ (execution : under invariant
+   (TemplatePartial.call_whnf (trans_local Γ) (trans head)) (Some raw)) :
+ result (Σ:=Σ) Γ (mkApps head arguments) A
+   (Some (Ast.mkApps raw (map (fun a => trans a.(aa_arg)) arguments))).
+Proof. intros; eapply spine_head_source_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Lemma spine_argument_source Γ head before arg after A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps head (before ++ arg :: after) : A)
+ (argument_relevant : is_relevant typing Σ Γ arg.(aa_dom))
+ (execution : under invariant
+   (TemplatePartial.call_whnf (trans_local Γ) (trans arg.(aa_arg))) (Some raw)) :
+ result (Σ:=Σ) Γ (mkApps head (before ++ arg :: after)) A
+ (Some (Ast.mkApps (trans head)
+   (map (fun a => trans a.(aa_arg)) before ++ raw ::
+    map (fun a => trans a.(aa_arg)) after))).
+Proof. intros; eapply spine_argument_source_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Lemma lambda_dispatch Γ na sa sb domain codomain body arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps (tLambda na sa sb domain codomain body) arguments : A)
+ (relevant : is_relevant typing Σ Γ A)
+ (execution : under invariant
+   (TemplateDeltaFree.application_step declarations (template_universes Σ)
+     (trans_local Γ) (trans (tLambda na sa sb domain codomain body))
+     (map (fun a => trans a.(aa_arg)) arguments)) (Some raw)) :
+ result (Σ:=Σ) Γ (mkApps (tLambda na sa sb domain codomain body) arguments) A (Some raw).
+Proof. intros; eapply lambda_dispatch_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Lemma fix_dispatch Γ definitions index arguments A raw
+ (typed : Σ ⨾ Γ ⊢ mkApps (tFix definitions index) arguments : A)
+ (relevant : is_relevant typing Σ Γ A)
+ (execution : under invariant
+   (TemplateDeltaFree.application_step declarations (template_universes Σ)
+     (trans_local Γ) (trans (tFix definitions index))
+     (map (fun a => trans a.(aa_arg)) arguments)) (Some raw)) :
+ result (Σ:=Σ) Γ (mkApps (tFix definitions index) arguments) A (Some raw).
+Proof. intros; eapply fix_dispatch_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Lemma projection_dispatch Γ p u pars s subject A raw
+ (typed : Σ ⨾ Γ ⊢ tProj p u pars s subject : A)
+ (relevant : is_relevant typing Σ Γ A)
+ (execution : under invariant
+  (TemplatePartial.whnf_step declarations (template_universes Σ) (trans_local Γ)
+   (trans (tProj p u pars s subject))) (Some raw)) :
+ result (Σ:=Σ) Γ (tProj p u pars s subject) A (Some raw).
+Proof. intros; eapply projection_dispatch_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+End Reference.
 End Source.
 End TemplateDeltaFreeApplications.

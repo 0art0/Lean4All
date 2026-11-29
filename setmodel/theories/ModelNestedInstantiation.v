@@ -24,12 +24,12 @@ Theorem nested_declared_abstraction_instantiated name decl owner marker u nrec f
  consistent_instance_ext Σ (universes_decl_of_decl decl) instance ->
  fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
  abstract_nested_constructor Σ owner marker u nrec formal Γ source target ->
- typing (Σ.1,universes_decl_of_decl decl) Γ source T ->
+ (Σ.1,universes_decl_of_decl decl) ⨾ Γ ⊢ source : T ->
  All (no_ind_occ marker.(inductive_mind)) actual ->
  forall v E, satisfies v (global_ext_constraints Σ) ->
- sat_ctx g v (subst_env g v (List.rev actual) 0 E) (subst_instance instance Γ) ->
+ sat_ctx g v (subst_env g v (List.rev actual) 0 E) Γ@[instance] ->
  interp g v E (nested_constructor_instance instance actual source) ≡
- interp (nested_marker_env g marker owner (subst_instance instance u)
+ interp (nested_marker_env g marker owner u@[instance]
    (map (subst_instance instance) formal) (subst_env g v (List.rev actual) 0 E)) v E
    (nested_constructor_instance instance actual target).
 Proof.

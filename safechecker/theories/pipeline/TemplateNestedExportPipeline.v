@@ -11,7 +11,7 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectInductiveCorrectness TemplateDirectKernelEnvironment
   TemplateExportSupport TemplateKernelView TemplateKernelViewErase TemplateRocqRoundtrip TemplateLeanRoundtrip.
 From MetaRocq.Template Require Ast.
-From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanQuotient LeanTranslate LeanNorm LeanBack ImportUnified
+From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanQuotient LeanTranslate LeanImport LeanNorm LeanBack ImportUnified
   TemplateContract TemplateErase DialectSpec LeanEquiv LeanBackSpec LeanAdmissible.
 Import ExportJsonEnv(exportable_env, print_env, parse_env,
   canon_env, env_equiv, parse_print_env_canon, env_equiv_canon, parse_env_exportable).
@@ -27,7 +27,8 @@ Import LeanAdmissible(lean_admissible).
 Import LeanBackSpec(lean_norm_decls, lean_decl_in, lean_entry, lean_decls_in, lean_decls_cover,
   lean_back_equiv_input).
 Import LeanQuotient(ires(..)).
-Import LeanTranslate(import_result(..), import_lean, resolve).
+Import LeanTranslate(import_result(..), resolve).
+Import LeanImport(import_lean).
 Import ImportUnified(dialect(..), detect_dialect, import_env, detect_rocq, detect_lean,
   import_env_rocq, import_env_lean_eq, import_env_ok_inv, reprint, reprint_print_env, hasdef_bind_inv,
   hasdef_ret_inv, hasdef_fun).
@@ -62,7 +63,7 @@ Proof.
   pose proof (run_template_nested_kernel_environment_view sprop raw Σt hcheck) as hview.
   destruct (import_env_ok_inv s raw himp) as [hp|[f [_ hi]]].
   - exact (rocq_checked_exportable_of_view raw Σt (parse_env_exportable s raw hp) hview).
-  - eapply lean_exportable_of_view; [exact hi|exact hview|].
+  - eapply integrated_lean_exportable_of_view; [exact hi|exact hview|].
     exact (run_template_nested_kernel_environment_sound sprop raw certificate Σt hcheck).
 Qed.
 
@@ -157,6 +158,12 @@ Proof.
       - destruct (import_env_ok_inv s raw himp) as [hp'|[f' [hl himp']]].
         { rw (detect_rocq s raw hp') in hd. discriminate. }
         rw hp in hl. injection hl as <-.
+        assert (ordinary : LeanImport.import_lean f = LeanTranslate.import_lean f).
+        { unfold lean_admissible in adm.
+          destruct (resolve f) as [ds|msg|msg] eqn:resolved; try discriminate.
+          destruct (canon_x ds) as [canonical|] eqn:normalized;try discriminate.
+          exact (LeanImport.import_ordinary _ _ _ resolved normalized). }
+        rewrite ordinary in himp'.
         pose proof (lean_roundtrip_of_view f raw Σt adm himp' (conj hview hok)) as hb.
         split; [exact hb|]. split; [exact (lean_back_equiv_input f Σt hb)|].
         split; [exact (lean_decls_in f Σt hwf hb)|exact (lean_decls_cover f Σt hwf hb)]. }

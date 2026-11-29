@@ -56,7 +56,7 @@ Qed.
 
 Lemma template_typed_case_eliminable {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ ci p c brs T md id
-    (typed : typing Σ Γ (tCase ci p c brs) T)
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
     (declared : declared_inductive Σ ci.(ci_ind) md id) : id.(ind_kelim) <> None.
 Proof.
   destruct (ComputationalSoundness.annotated_case_parts typed)
@@ -83,7 +83,7 @@ Definition template_completed_source_reader {cf : checker_flags} {gc : GuardChec
 Proof.
   constructor. intros Γ ind inst md id declared.
   destruct (template_declared_inductive wfΣ translated declared) as [rmd [rid [[block one] lookup]]].
-  unfold graph. cbn [template_completed_backend template_split_body TemplateSplit.step TemplatePartial.step TemplatePartial.p_infer_step].
+  unfold graph. cbn [template_completed_backend template_reference_backend template_backend_driver template_split_body TemplateSplit.step TemplatePartial.step TemplatePartial.whnf_share TemplatePartial.p_infer_step].
   rw lookup /=. rw (template_translated_inductive_type _ _ _ _ _ _ one) trans_subst_instance.
   constructor.
 Qed.

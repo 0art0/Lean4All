@@ -102,7 +102,7 @@ Definition step_decl :=
            mk_branch [vass g_name g_sort natT]
              (succ (app_s s0 (app_s s0 (tRel 1) (tRel 0))
                       (tConstruct (mkInd le_kn 0) 0 g_inst [succ (tRel 0)])))])));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
 
 (** The body of the branch for [AccN_intro h]: [h] is [tRel 0], [a] is
     [tRel 1], [x] is [tRel 2] and [AccN_rect_nat] is [tRel 3]; under
@@ -124,7 +124,7 @@ Definition accn_rect_nat :=
 
 Definition rect_decl :=
   {| cst_type := rect_type; cst_body := Some (tFix accn_rect_nat 0);
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
 
 Definition accn_env : global_env :=
   add_global_decl (add_global_decl (add_global_decl (add_global_decl (add_global_decl empty_global_env

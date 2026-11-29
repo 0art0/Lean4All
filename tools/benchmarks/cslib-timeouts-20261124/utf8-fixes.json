@@ -1,0 +1,219 @@
+{
+  "implementation_commit": "bc9b915589997135d8e53409a719fff758445268",
+  "problem": "Ordinary natural subtraction in Omega certificates and projection routing could miss independently checked arithmetic execution.",
+  "changes": [
+    "Retain the certified recursive executor beneath exposed projections while preserving proposal guards.",
+    "Return a zero head only after independently validating natural arithmetic and its actual result.",
+    "Recover a partially reduced numeral from an independently checked source only when its original reference weak head matches exactly."
+  ],
+  "input": {
+    "returncode": 0,
+    "seconds": 4.809360187500715,
+    "stop_reason": null,
+    "peak_rss_bytes": 715108352,
+    "repository": "https://github.com/leanprover/downstream-lean4",
+    "revision": "adace974e353c9a5b430b42827969b08a337a675",
+    "toolchain": "leanprover/lean4:nightly-2026-11-17",
+    "requested_original_constants": [
+      [
+        "_private",
+        "Init",
+        "Data",
+        "String",
+        "Decode",
+        0,
+        "ByteArray",
+        "utf8DecodeChar?",
+        "assemble₂",
+        "_proof_1"
+      ],
+      [
+        "Char",
+        "utf8Size_eq_three_iff"
+      ]
+    ],
+    "command": [
+      "prlimit",
+      "--as=17179869184",
+      "--cpu=180",
+      "/dev/shm/cslib-downstream/elan/toolchains/leanprover--lean4-nightly---nightly-2026-11-17/bin/lake",
+      "env",
+      "lean",
+      "-j2",
+      "--run",
+      "/home/rocq4lean/cslib-utf8-fix-20261124/ExportTargets.lean"
+    ],
+    "bytes": 5779318,
+    "sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c"
+  },
+  "original_dependency_replay": {
+    "verdict": "ACCEPT",
+    "passed": true,
+    "seconds": 30.105146795511246,
+    "sampled_max_process_rss_kib": 109176,
+    "input_unchanged": true,
+    "binary_unchanged": true,
+    "configuration": {
+      "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+      "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+      "input": "/home/rocq4lean/cslib-utf8-fix-20261124/Target.ndjson",
+      "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+      "checker_commit": "bc9b915589997135d8e53409a719fff758445268",
+      "checker_sha256": "b0715fa2bd5a4a678dd9c9e2e531cff2ec61ea92f9ef4ba8bed24dd2006f0602",
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "directory": "/home/rocq4lean/cslib-utf8-fix-20261124/origin-original-closure",
+      "progress": "/home/rocq4lean/cslib-utf8-fix-20261124/origin-original-closure/progress.jsonl",
+      "result": "/home/rocq4lean/cslib-utf8-fix-20261124/origin-original-closure/result.json",
+      "whnf_reference_replay_check": true,
+      "checker_pid": 3599525,
+      "supervisor_pid": 3599502,
+      "started_unix_seconds": 1795537489.9917765,
+      "independent_guard_pid": 3599527
+    }
+  },
+  "target_declaration_seconds": {
+    "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0": 0.605315,
+    "[\"Char\",\"utf8Size_eq_three_iff\"]@0": 0.115127
+  },
+  "reference_cache_verification_enabled": true,
+  "skipped_proofs": [],
+  "new_compatibility_assumptions": [],
+  "tree_dependency_replay": {
+    "verdict": "ACCEPT",
+    "passed": true,
+    "seconds": 77.97353237401694,
+    "sampled_max_process_rss_kib": 268832,
+    "input_unchanged": true,
+    "binary_unchanged": true,
+    "configuration": {
+      "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+      "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+      "input": "/home/rocq4lean/cslib-utf8-fix-20261124/operations-regression/Target.ndjson",
+      "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+      "checker_commit": "bc9b915589997135d8e53409a719fff758445268",
+      "checker_sha256": "b0715fa2bd5a4a678dd9c9e2e531cff2ec61ea92f9ef4ba8bed24dd2006f0602",
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "directory": "/home/rocq4lean/cslib-utf8-fix-20261124/operations-regression/origin-original-closure",
+      "progress": "/home/rocq4lean/cslib-utf8-fix-20261124/operations-regression/origin-original-closure/progress.jsonl",
+      "result": "/home/rocq4lean/cslib-utf8-fix-20261124/operations-regression/origin-original-closure/result.json",
+      "whnf_reference_replay_check": false,
+      "checker_pid": 3599526,
+      "supervisor_pid": 3599503,
+      "started_unix_seconds": 1795537489.9939096,
+      "independent_guard_pid": 3599528
+    }
+  },
+  "baseline_decoder": {
+    "source_commit": "1eeccfa91fb5d79656fe3c2abea5ec57bd35c3f5",
+    "verdict": "TIMEOUT",
+    "declaration_deadline_seconds": 600,
+    "timed_out_declaration": {
+      "timestamp_unix_seconds": 1795535211.111533,
+      "event": "start",
+      "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0",
+      "checked_prefix": 2330,
+      "completed_attempts": 3055,
+      "elapsed_seconds": 27.04145,
+      "declaration_seconds": 0.0
+    }
+  },
+  "native_tests": {
+    "state": "passed",
+    "regular": true,
+    "reference_cache_suite": true,
+    "receipt": "/home/rocq4lean/cslib-utf8-fix-20261124/native-tests-result.json",
+    "commands": [
+      "opam exec --switch=rocq-dev -- make -C pipeline -j2 test",
+      "opam exec --switch=rocq-dev -- make -C pipeline test-whnf-memo-check"
+    ]
+  },
+  "zero_head_controls": {
+    "passed": true,
+    "source": "utf8_zero_head_probe.ml",
+    "log": "/home/rocq4lean/cslib-utf8-fix-20261124/recorded-zero-probe.log",
+    "cases": [
+      "large zero subtraction",
+      "small arithmetic remains on reference path",
+      "positive result retains original lazy fields",
+      "exact reference head accepted",
+      "convertible beta-redex rejected",
+      "different literal rejected",
+      "forged value for the same head rejected"
+    ],
+    "scope": "Original environment with canonical dependency views; dependency proofs are established separately by the no-skip replay above."
+  },
+  "four_body_probe": {
+    "log": "/home/rocq4lean/cslib-utf8-fix-20261124/production-four.log",
+    "scope": "Diagnostics against canonical dependency views; this harness does not establish a declaration scope for the shared reference cache.",
+    "observed_60_second_timeouts": [
+      "ByteArray.utf8DecodeChar?.val_assemble₃_le@0",
+      "Char.toLower._proof_1@0"
+    ],
+    "extended_production_declaration_replay": "/home/rocq4lean/cslib-utf8-fix-20261124/four-target-replay/original-closure"
+  },
+  "full_collection": {
+    "directory": "/home/rocq4lean/cslib-downstream-20261118/full-replay-utf8-fixes-20261124",
+    "preseeded_assumptions": [],
+    "declaration_deadline_seconds": 600,
+    "global_deadline": null,
+    "rss_limit_bytes": 10737418240,
+    "address_space_limit_bytes": 17179869184,
+    "semantics": "Timeouts remain explicit unchecked assumptions; subsequent checks conditional. Real rejections stop collection.",
+    "independent_memory_watchdog": true
+  },
+  "additional_axioms_or_admissions": false,
+  "kernel_contract": "Existing guard, normalization, injectivity and extraction assumptions remain unchanged.",
+  "extended_production_dependency_replay": {
+    "verdict": "TIMEOUT",
+    "seconds": 685.4997774688527,
+    "timed_out_declaration": {
+      "timestamp_unix_seconds": 1795538395.210667,
+      "event": "start",
+      "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+      "checked_prefix": 2668,
+      "completed_attempts": 3393,
+      "elapsed_seconds": 85.379542,
+      "declaration_seconds": 0.0
+    },
+    "definition_timeout_seconds": 600,
+    "sampled_max_process_rss_kib": 1193396,
+    "memory_stop": null,
+    "configuration": {
+      "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+      "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+      "input": "/home/rocq4lean/cslib-utf8-fix-20261124/four-target-replay/Target.ndjson",
+      "input_sha256": "3b97db660eec4aeda0d61ade4af271383e11620c6d8e2406bf4ada5de9c501da",
+      "checker_commit": "bc9b915589997135d8e53409a719fff758445268",
+      "checker_sha256": "b0715fa2bd5a4a678dd9c9e2e531cff2ec61ea92f9ef4ba8bed24dd2006f0602",
+      "skipped_proofs": [],
+      "compatibility_assumptions": [],
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "definition_timeout_seconds": 600,
+      "global_timeout_seconds": null,
+      "directory": "/home/rocq4lean/cslib-utf8-fix-20261124/four-target-replay/original-closure",
+      "progress": "/home/rocq4lean/cslib-utf8-fix-20261124/four-target-replay/original-closure/progress.jsonl",
+      "result": "/home/rocq4lean/cslib-utf8-fix-20261124/four-target-replay/original-closure/result.json",
+      "whnf_reference_replay_check": false,
+      "checker_pid": 3624149,
+      "supervisor_pid": 3624112,
+      "started_unix_seconds": 1795538309.8278654,
+      "independent_guard_pid": 3624151
+    },
+    "formerly_timed_out_checked_seconds": {
+      "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0": 0.403264,
+      "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_3\"]@0": 27.008709,
+      "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_4\"]@0": 0.476664
+    }
+  }
+}

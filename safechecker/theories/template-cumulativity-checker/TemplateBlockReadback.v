@@ -117,6 +117,7 @@ Proof.
     f_equal. exact (block_terms_readback kn ninds u elems he k).
   - intros s s' A hA k. exact (hA k).
   - intros T s' f hT hd hf k. exact (hf k).
+  - intros ind value k;reflexivity.
 Qed.
 
 Lemma name_abstract_trans_decl kn ninds k u d :

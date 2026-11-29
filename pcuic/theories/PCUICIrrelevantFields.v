@@ -26,7 +26,7 @@ Proof.
 Qed.
 
 Lemma assumptions_prop_instance u Δ :
-  assumptions_prop Δ -> assumptions_prop (subst_instance u Δ).
+  assumptions_prop Δ -> assumptions_prop Δ@[u].
 Proof.
   unfold assumptions_prop. induction Δ as [|[na [b|] A sd] Δ ih]; intros h;
     inversion h; subst; [constructor| |]; cbn; constructor.

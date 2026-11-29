@@ -385,14 +385,14 @@ Qed.
 Implicit Types (cf : checker_flags) (Σ : global_env_ext).
 
 Lemma subject_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   closedn #|Γ| t.
 Proof.
   now move/(env_prop_typing typecheck_closed) => /andP [ct _].
 Qed.
 
 Lemma type_closed {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ.1} {Γ t T} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   closedn #|Γ| T.
 Proof.
   now move/typecheck_closed => [_ [_ /andP [_ ct]]].
@@ -448,7 +448,7 @@ Qed.
 #[local] Hint Extern 4 => progress autorewrite with fvs : fvs.
 
 Lemma subject_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   is_open_term Γ t.
 Proof.
   move/subject_closed.
@@ -456,7 +456,7 @@ Proof.
 Qed.
 
 Lemma type_is_open_term {cf:checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ.1} {Γ t T} :
-  Σ ;;; Γ |- t : T ->
+  Σ ⨾ Γ ⊢ t : T ->
   is_open_term Γ T.
 Proof.
   move/type_closed. now rw is_open_term_closed.
@@ -518,7 +518,7 @@ Proof.
 Qed.
 
 Lemma typing_closed_context {cf} {gc : GuardChecker} {Σ} {wfΣ : wf Σ} {Γ T U} :
-  Σ ;;; Γ |- T : U ->
+  Σ ⨾ Γ ⊢ T : U ->
   is_closed_context Γ.
 Proof.
   now move/typing_wf_local/wf_local_closed_context.
@@ -749,6 +749,7 @@ Lemma term_closedn_list_ind :
     (forall k p, tPrimProp (P k) p -> P k (tPrim p)) ->
     (forall k s s' (A : term), P k A -> P k (tUp s s' A)) ->
     (forall k T s' (f : term), P k T -> P k f -> P k (tUpA T s' f)) ->
+    (forall k ind value, P k (tNat ind value)) ->
     forall k (t : term), closedn k t -> P k t.
 Proof.
   intros until t. revert k t.

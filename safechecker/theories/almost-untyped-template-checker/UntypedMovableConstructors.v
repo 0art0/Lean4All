@@ -108,15 +108,15 @@ Lemma movable_construct_arguments_complete bound
  (variance : ind_var ind md id = Some v)
  (consistent : consistent_instance_ext Σ md.(ind_universes) u)
  (consistent' : consistent_instance_ext Σ md.(ind_universes) u')
- (typedL : typing Σ Γ (tConstruct ind k u args) A)
- (typedR : typing Σ Γ (tConstruct ind k u' args') A)
+ (typedL : Σ ⨾ Γ ⊢ tConstruct ind k u args : A)
+ (typedR : Σ ⨾ Γ ⊢ tConstruct ind k u' args' : A)
  (left : C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd u)) n)
  (right : C.deep_args Σ Γ args' (List.rev (cstr_telescope ind md cd u')) n')
  (bounds : All (fun x => ∑ T nT so m,
    C.deep_normal Σ Γ x m T nT so × nf_core_size m < bound) args) :
  exists answer,
    orec_returns body (Untyped.all_conv (trans_local Γ) (map trans args) (map trans args')) (Some answer) /\
-   (All2 (fun x y => ∑ T, convSpec0 typing Σ Γ x y T)
+   (All2 (fun x y => ∑ T, Σ ⨾ Γ ⊢ x ≡ y : T)
       (skipn md.(ind_npars) args) (skipn md.(ind_npars) args') -> answer = true).
 Proof.
  pose proof (wfΓ := typing_wf_local typedL).
@@ -267,12 +267,12 @@ Proof.
 Qed.
 
 Lemma movable_construct_at_ind Γ ind k u args A :
- typing Σ Γ (tConstruct ind k u args) A ->
- ∑ v params, typing Σ Γ (tConstruct ind k u args) (tInd ind v params).
+ Σ ⨾ Γ ⊢ tConstruct ind k u args : A ->
+ ∑ v params, Σ ⨾ Γ ⊢ tConstruct ind k u args : tInd ind v params.
 Proof. intro typed. depind typed; try solve [do 2 eexists; eapply type_Construct; eassumption]; eauto. Qed.
 
 Lemma movable_ind_chain_index Γ i u args j u' args' s
- (typed : typing Σ Γ (tInd i u args) (tSort s))
+ (typed : Σ ⨾ Γ ⊢ tInd i u args : tSort s)
  (chain : Chain Σ Γ (tInd i u args) (tInd j u' args')) : i = j.
 Proof.
  destruct (PCUICChainCollapse.chain_ind_collapse wfΣ hNorm hInj typed chain) as [converted|nodes].
@@ -336,8 +336,8 @@ Qed.
 Lemma movable_construct_args_normalization Γ ind k u args md id cd A s
  (declared : declared_constructor Σ (ind,k) md id cd)
  (nonrecord : eta_record id = false)
- (typed : typing Σ Γ (tConstruct ind k u args) A)
- (sorted : typing Σ Γ A (tSort s))
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k u args : A)
+ (sorted : Σ ⨾ Γ ⊢ A : tSort s)
  (nonproof : Sort.is_sprop s = false) :
  ∥ ∑ n, C.deep_args Σ Γ args (List.rev (cstr_telescope ind md cd u)) n ∥.
 Proof.
@@ -369,12 +369,12 @@ Lemma movable_constructV_positive Γ ind k u args md id cd vr nargs nT sT A nA s
  (certL : C.deep_normal Σ Γ (tConstruct ind k u args)
    (nfConstruct ind k (ctor_mask vr u)
      (nfCons (nfEl sT nT) (nf_skipn md.(ind_npars) nargs))) A nA s)
- (typedR : typing Σ Γ Y A) (sorted : typing Σ Γ A (tSort s))
+ (typedR : Σ ⨾ Γ ⊢ Y : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s)
  (nonproof : Sort.is_sprop s = false) (normalR : C.whnf Σ Γ Y)
- (converted : convSpec0 typing Σ Γ (tConstruct ind k u args) Y A) :
+ (converted : Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ Y : A) :
  ∑ u' args', (Y = tConstruct ind k u' args') ×
    cmp_universe_instance_variance (eq_universe Σ) vr u u' ×
-   All2 (fun x y => ∑ T, convSpec0 typing Σ Γ x y T)
+   All2 (fun x y => ∑ T, Σ ⨾ Γ ⊢ x ≡ y : T)
      (skipn md.(ind_npars) args) (skipn md.(ind_npars) args').
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm _ _ _ _ typedR sorted) as [nAR [mR certR]].

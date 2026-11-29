@@ -15,14 +15,14 @@ Definition nested_uniform_result u nrec actual k t :=
 
 Lemma nested_uniform_fields_complete u nrec actual fields :
  subst_context (List.rev (skipn nrec actual)) 0 (nested_uniform_fields u nrec actual fields) =
- subst_context (List.rev actual) 0 (subst_instance u fields).
+ subst_context (List.rev actual) 0 fields@[u].
 Proof.
  unfold nested_uniform_fields. rw -(List.length_rev (skipn nrec actual)).
  rw -subst_app_context -List.rev_app_distr firstn_skipn. reflexivity.
 Qed.
 Lemma nested_uniform_result_complete u nrec actual k t :
  subst (List.rev (skipn nrec actual)) k (nested_uniform_result u nrec actual k t) =
- subst (List.rev actual) k (subst_instance u t).
+ subst (List.rev actual) k t@[u].
 Proof.
  unfold nested_uniform_result. rw -(List.length_rev (skipn nrec actual)).
  rw -subst_app_simpl -List.rev_app_distr firstn_skipn. reflexivity.

@@ -71,7 +71,7 @@ Context {cf : checker_flags} (Σ : global_env_ext) (g : genv)
     let case (admitted by upstream [prod_ind_shape]) can read the body's type
     in the extended environment. *)
 Lemma recursive_proposition_inhabited_at t Γ A s : prod_ind_shape owner t ->
- typing Σ Γ t A -> Sort.is_propositional s = true ->
+ Σ ⨾ Γ ⊢ t : A -> Sort.is_propositional s = true ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  interp g v E A ≡ interp_sort v s ->
  ∅ ∈ interp g v E t.
@@ -102,7 +102,7 @@ Proof.
    destruct (recursive_sort_conflict v s _ prop relevant (trans (sym hA) (sort_eq v E hv hE))).
 Qed.
 Lemma recursive_proposition_inhabited t Γ s : prod_ind_shape owner t ->
- typing Σ Γ t (tSort s) -> Sort.is_propositional s = true ->
+ Σ ⨾ Γ ⊢ t : tSort s -> Sort.is_propositional s = true ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  ∅ ∈ interp g v E t.
 Proof.
@@ -110,7 +110,7 @@ Proof.
  apply (recursive_proposition_inhabited_at _ _ _ s shape typed prop v E hv hE).
  cbn. reflexivity.
 Qed.
-Theorem recursive_typed_rebuild_ready t Γ A : prod_ind_shape owner t -> typing Σ Γ t A ->
+Theorem recursive_typed_rebuild_ready t Γ A : prod_ind_shape owner t -> Σ ⨾ Γ ⊢ t : A ->
  forall v E, satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ -> recursive_rebuild_ready g v t E.
 Proof.
  induction t in Γ,A |- *; cbn [prod_ind_shape]; try discriminate; [| |intros; exact ttS].
@@ -135,7 +135,7 @@ Proof.
        ltac:(cbn; split; [exact hE|split; [exact ha|exact ttS]])).
 Qed.
 Theorem recursive_typed_cur_membership t Γ A v E h :
- prod_ind_shape owner t -> typing Σ Γ t A ->
+ prod_ind_shape owner t -> Σ ⨾ Γ ⊢ t : A ->
  satisfies v (global_ext_constraints Σ) -> sat_ctx g v E Γ ->
  (∀ e ∈ dset g v t E, h e ∈ interp g v (denv g v t E e) (dconcl t)) ->
  cur g v t E h ∈ interp g v E t.

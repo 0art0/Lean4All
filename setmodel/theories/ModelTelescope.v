@@ -571,9 +571,9 @@ End Tel.
 
 Lemma tsat_subst_instance g v u Δ E bs :
   genv_ok g ->
-  (tsat g v (List.rev (subst_instance u Δ)) E bs ↔
+  (tsat g v (List.rev Δ@[u]) E bs ↔
    tsat g (subst_instance_valuation u v) (List.rev Δ) E bs) ∧
-  (forall i, tenv g v (List.rev (subst_instance u Δ)) E bs i ≡
+  (forall i, tenv g v (List.rev Δ@[u]) E bs i ≡
              tenv g (subst_instance_valuation u v) (List.rev Δ) E bs i).
 Proof.
   intros hg. rw /subst_instance /subst_instance_context /map_context_su.

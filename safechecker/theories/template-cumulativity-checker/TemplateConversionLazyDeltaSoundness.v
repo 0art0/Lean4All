@@ -39,8 +39,8 @@ Section ArgumentSemantics.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
   {Σ : global_env_ext}.
 Definition lazy_delta_convertible Γ t u : Prop :=
-  forall A B, typing Σ Γ t A -> typing Σ Γ u B -> PCUICConversionChain.Chain Σ Γ A B ->
-    ∥ convSpec0 typing Σ Γ t u A ∥.
+  forall A B, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B -> PCUICConversionChain.Chain Σ Γ A B ->
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Definition lazy_delta_comparison_sound Γ' t' u' : Prop :=
   forall Γ t u, Γ' = trans_local Γ -> t' = trans t -> u' = trans u ->
     lazy_delta_convertible Γ t u.

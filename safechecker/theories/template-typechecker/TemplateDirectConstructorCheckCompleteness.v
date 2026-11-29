@@ -36,7 +36,7 @@ Lemma direct_named_constructor_complete kn i u params indices args xs s r raw
     (wfargs : wf_local Σ (params ,,, args))
     (wfindices : wf_local Σ (params ,,, indices))
     (inst : ctx_inst (typing Σ) (params ,,, args) xs (List.rev (lift_context #|args| 0 indices)))
-    (typed : typing Σ [] (cstr_canonical u kn i params args xs s) (tSort r))
+    (typed : Σ ⨾ [] ⊢ cstr_canonical u kn i params args xs s : tSort r)
     (rawargs : raw.(Ast.Env.cstr_args) = trans_local args)
     (rawindices : raw.(Ast.Env.cstr_indices) = map trans xs)
     (rawtype : raw.(Ast.Env.cstr_type) = trans (cstr_canonical u kn i params args xs s))

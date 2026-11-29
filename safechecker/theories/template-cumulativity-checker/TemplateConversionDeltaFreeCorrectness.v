@@ -48,7 +48,7 @@ Local Abbreviation universes := (template_universes Σ).
 Local Abbreviation invariant := (call_invariant (Σ:=Σ) declarations).
 
 Theorem expose_total Γ t A
- (typed : typing Σ Γ t A) (relevant : is_relevant typing Σ Γ A) :
+ (typed : Σ ⨾ Γ ⊢ t : A) (relevant : is_relevant typing Σ Γ A) :
  exists raw, TemplateDeltaFree.expose declarations universes (trans_local Γ) (trans t) ↦ Some raw.
 Proof.
  destruct relevant as [s [sorted [relevant]]].
@@ -71,7 +71,7 @@ Let constant_dispatch := TemplateDeltaFreeConstantSource.constant_dispatch wfΣ 
  (source_constants Σ declarations backend source) quot_lift_dispatch.
 
 Theorem expose_sound Γ t A raw
- (typed : typing Σ Γ t A) (relevant : is_relevant typing Σ Γ A) :
+ (typed : Σ ⨾ Γ ⊢ t : A) (relevant : is_relevant typing Σ Γ A) :
  TemplateDeltaFree.expose declarations universes (trans_local Γ) (trans t) ↦ Some raw ->
  result (Σ:=Σ) Γ t A (Some raw).
 Proof.
@@ -81,7 +81,7 @@ Proof.
 Qed.
 
 Theorem expose_total_sound Γ t A
- (typed : typing Σ Γ t A) (relevant : is_relevant typing Σ Γ A) :
+ (typed : Σ ⨾ Γ ⊢ t : A) (relevant : is_relevant typing Σ Γ A) :
  exists raw, TemplateDeltaFree.expose declarations universes (trans_local Γ) (trans t) ↦ Some raw /\
    result (Σ:=Σ) Γ t A (Some raw).
 Proof.

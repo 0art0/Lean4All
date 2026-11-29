@@ -78,9 +78,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma template_telescope_empty_conversion tel : forall s T σ τ Γ,
   make_context_subst tel [] σ = Some τ ->
-  typing Σ Γ (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T)) (tSort s) ->
-  convSpec0 typing Σ Γ
-    (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T)) (subst0 τ T) (tSort s).
+  Σ ⨾ Γ ⊢ subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : tSort s ->
+  Σ ⨾ Γ ⊢
+    subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ≡ subst0 τ T : tSort s.
 Proof.
   induction tel as [|[na [body|] A sd] tel ih]; intros s T σ τ Γ complete sorted.
   - cbn in complete. injection complete as <-. now apply conv_Refl.
@@ -98,9 +98,9 @@ Theorem template_source_telescope_conversion tel : forall s T σ args τ C Γ,
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ->
   make_context_subst tel args σ = Some τ ->
   template_source_telescope tel s T σ args = Some C ->
-  typing Σ Γ (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T))
-    (tSort (it_sort_of_prod (List.rev tel) s)) ->
-  convSpec0 typing Σ Γ  C (subst0 τ T) (tSort s).
+  Σ ⨾ Γ ⊢ subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) :
+    tSort (it_sort_of_prod (List.rev tel) s) ->
+  Σ ⨾ Γ ⊢ C ≡ subst0 τ T : tSort s.
 Proof.
   induction tel as [|[na [body|] A sd] tel ih]; intros s T σ args τ C Γ instances complete computed sorted;
     destruct args as [|a args].
@@ -129,8 +129,8 @@ End TelescopeTyping.
     substituted conclusion. *)
 Theorem template_source_telescope_typed {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   Γ tel s T args (arguments : ctx_inst (typing Σ) Γ args (List.rev tel))
-  (sorted : typing Σ Γ (it_mkProd_or_LetIn tel s T) (tSort (it_sort_of_prod tel s))) :
-  {C : term & convSpec0 typing Σ Γ  C (subst0 (ctx_inst_sub arguments) T) (tSort s) *
+  (sorted : Σ ⨾ Γ ⊢ it_mkProd_or_LetIn tel s T : tSort (it_sort_of_prod tel s)) :
+  {C : term & (Σ ⨾ Γ ⊢ C ≡ subst0 (ctx_inst_sub arguments) T : tSort s) *
     (template_source_telescope (List.rev tel) s T [] args = Some C)}.
 Proof.
   pose proof (made := ctx_inst_sub_spec arguments).
@@ -169,9 +169,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma template_inductive_arity {ind md id inst}
   (declared : declared_inductive Σ ind md id) :
-  subst_instance inst id.(ind_type) =
-    it_mkProd_or_LetIn (ind_telescope md id inst) (Sort.super (subst_instance inst id.(ind_sort)))
-      (tSort (subst_instance inst id.(ind_sort))).
+  id.(ind_type)@[inst] =
+    it_mkProd_or_LetIn (ind_telescope md id inst) (Sort.super id.(ind_sort)@[inst])
+      (tSort id.(ind_sort)@[inst]).
 Proof.
   destruct (on_declared_inductive (wfΣ := wfΣ) declared) as [block body].
   rw (ind_arity_eq body) -(it_mkProd_or_LetIn_app id.(ind_indices) md.(ind_params)
@@ -181,9 +181,9 @@ Qed.
 
 Lemma template_constructor_arity {ind k md id cd inst}
   (declared : declared_constructor Σ (ind,k) md id cd) :
-  subst_instance inst cd.(cstr_type) =
-    it_mkProd_or_LetIn (cstr_telescope ind md cd inst) (subst_instance inst id.(ind_sort))
-      (subst_instance inst (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)).
+  cd.(cstr_type)@[inst] =
+    it_mkProd_or_LetIn (cstr_telescope ind md cd inst) id.(ind_sort)@[inst]
+      (cstr_concl ind.(inductive_mind) md ind.(inductive_ind) cd)@[inst].
 Proof.
   destruct (on_declared_constructor (wfΣ := wfΣ) declared) as [[block body] [sorts [shape constructor]]].
   rw (cstr_eq constructor) -(it_mkProd_or_LetIn_app cd.(cstr_args) md.(ind_params)
@@ -230,11 +230,11 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** The inferred instance and parameters may differ from the node's caches.
     Projection congruence transports the original subject to the read type. *)
 Lemma template_projection_retyping {Γ p u pars s c T md id cd pd v args}
-  (typed : typing Σ Γ (tProj p u pars s c) T)
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : T)
   (declared : declared_projection Σ p md id cd pd)
-  (exposed : typing Σ Γ c (tInd p.(proj_ind) v args)) :
+  (exposed : Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) v args) :
   (#|args| = md.(ind_npars)) *
-  typing Σ Γ (tProj p u pars s c) (subst0 (c :: List.rev args) pd.(proj_type)@[v]).
+  (Σ ⨾ Γ ⊢ tProj p u pars s c : subst0 (c :: List.rev args) pd.(proj_type)@[v]).
 Proof.
   exact (PCUICProjectionRetyping.projection_retyping_full wfΣ hNorm hInj typed declared exposed).1.
 Qed.
@@ -415,7 +415,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** A lambda has no sort as a type: its product type and the sort would be
     related by a chain. *)
 Lemma surface_lambda_not_sorted {Γ na sA sB A B body s} :
-  typing Σ Γ (tLambda na sA sB A B body) (tSort s) -> False.
+  Σ ⨾ Γ ⊢ tLambda na sA sB A B body : tSort s -> False.
 Proof.
   intros typed.
   pose proof (principal := ComputationalSoundness.annotated_lambda_principal_typing typed).
@@ -429,7 +429,7 @@ Proof.
 Qed.
 
 (** An arity lift is a function, never a type. *)
-Lemma arity_lift_not_sorted {Γ T s' f s} : typing Σ Γ (tUpA T s' f) (tSort s) -> False.
+Lemma arity_lift_not_sorted {Γ T s' f s} : Σ ⨾ Γ ⊢ tUpA T s' f : tSort s -> False.
 Proof.
   intros typed.
   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
@@ -444,7 +444,7 @@ Proof.
 Qed.
 
 Lemma surface_core_lambda_not_sorted {Γ f s} :
-  typing Σ Γ f (tSort s) -> isLambda (source_surface_core f) = true -> False.
+  Σ ⨾ Γ ⊢ f : tSort s -> isLambda (source_surface_core f) = true -> False.
 Proof.
   revert s. induction f; intros s0 typed head; try discriminate head.
   all: try exact (surface_lambda_not_sorted typed).
@@ -454,7 +454,7 @@ Qed.
 
 (** On a type the core removes type lifts only. *)
 Lemma source_surface_core_sorted_strip_up {Γ A s} :
-  typing Σ Γ A (tSort s) -> source_surface_core A = PCUICCumulativitySpec.strip_up A.
+  Σ ⨾ Γ ⊢ A : tSort s -> source_surface_core A = PCUICCumulativitySpec.strip_up A.
 Proof.
   revert s. induction A; intros s0 typed; try reflexivity.
   - destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner _]. exact (IHA _ inner).
@@ -463,8 +463,8 @@ Qed.
 
 (** A lift of a type is not a function. *)
 Lemma surface_up_not_function {Γ s s' g na sA sB A B sP} :
-  typing Σ Γ (tUp s s' g) (tProd na sA sB A B) ->
-  typing Σ Γ (tProd na sA sB A B) (tSort sP) -> False.
+  Σ ⨾ Γ ⊢ tUp s s' g : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort sP -> False.
 Proof.
   intros typed product.
   destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [ws' l]].
@@ -478,9 +478,9 @@ Qed.
 
 (** A step below the lift [up_at] places is a step of the lifted term. *)
 Lemma up_at_step_comparison_sound {Γ X s' t t' T} :
-  typing Σ Γ (up_at X s' t) T ->
-  (forall U, typing Σ Γ t U -> convSpec0 typing Σ Γ t t' U) ->
-  convSpec0 typing Σ Γ (up_at X s' t) (up_at X s' t') T.
+  Σ ⨾ Γ ⊢ up_at X s' t : T ->
+  (forall U, Σ ⨾ Γ ⊢ t : U -> Σ ⨾ Γ ⊢ t ≡ t' : U) ->
+  Σ ⨾ Γ ⊢ up_at X s' t ≡ up_at X s' t' : T.
 Proof.
   intros typed ih. destruct X;
     try exact (ComputationalSoundness.upA_step_comparison_sound wfΣ typed ih).
@@ -496,8 +496,8 @@ Qed.
     arity lift, then the contraction of the application it leaves. *)
 Lemma source_beta_sound f :
   forall Γ na sa sb A B a T u,
-  typing Σ Γ (tApp na sa sb A B f a) T -> source_beta f a = Some u ->
-  convSpec0 typing Σ Γ (tApp na sa sb A B f a) u T.
+  Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T -> source_beta f a = Some u ->
+  Σ ⨾ Γ ⊢ tApp na sa sb A B f a ≡ u : T.
 Proof.
   induction f; intros Γ na0 sa0 sb0 A0 B0 arg T red typed computed;
     try (cbn [source_beta] in computed; discriminate).
@@ -518,8 +518,8 @@ Proof.
 Qed.
 
 Theorem template_source_surface_step_sound t :
-  forall Γ A (typed : typing Σ Γ t A) u,
-  template_source_surface_step t = Some u -> convSpec0 typing Σ Γ  t u A.
+  forall Γ A (typed : Σ ⨾ Γ ⊢ t : A) u,
+  template_source_surface_step t = Some u -> Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   induction t using term_forall_list_ind; intros Γ T typed u0 computed;
     try (cbn [template_source_surface_step] in computed; discriminate).
@@ -550,8 +550,8 @@ Qed.
 (** Every successful raw surface step from an erased typed term has a
     source witness, including contractions inside flattened applications. *)
 Theorem template_surface_step_sound {Γ t A raw}
-  (typed : typing Σ Γ t A) (computed : template_surface_step (trans t) = Some raw) :
-  {u : term & (trans u = raw) * convSpec0 typing Σ Γ  t u A}.
+  (typed : Σ ⨾ Γ ⊢ t : A) (computed : template_surface_step (trans t) = Some raw) :
+  {u : term & (trans u = raw) * (Σ ⨾ Γ ⊢ t ≡ u : A)}.
 Proof.
   rw template_surface_step_trans in computed.
   destruct (template_source_surface_step t) as [u|] eqn:stepped; [|discriminate].
@@ -678,15 +678,15 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma template_context_arguments_typed {Γ args tel}
   (walk : ctx_inst (typing Σ) Γ args tel) :
-  All (fun a => ∑ A, typing Σ Γ a A) args.
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) args.
 Proof.
   induction walk; [constructor| |assumption].
   constructor; [eexists; eassumption|assumption].
 Qed.
 
 Lemma template_mkApps_components_typed {Γ f args T}
-  (typed : typing Σ Γ (mkApps f args) T) :
-  (∑ F, typing Σ Γ f F) * All (fun a => ∑ A, typing Σ Γ a.(aa_arg) A) args.
+  (typed : Σ ⨾ Γ ⊢ mkApps f args : T) :
+  (∑ F, Σ ⨾ Γ ⊢ f : F) * All (fun a => ∑ A, Σ ⨾ Γ ⊢ a.(aa_arg) : A) args.
 Proof.
   induction args as [|a args ih] in f, T, typed |- *.
   - split; [now exists T|constructor].
@@ -696,8 +696,8 @@ Proof.
     + constructor; [eexists; exact (annotated_app_argument prefix)|exact tail].
 Qed.
 
-Lemma template_origin_parts_typed {Γ t T} (typed : typing Σ Γ t T) :
-  All (fun a => ∑ A, typing Σ Γ a A) (snd (template_origin_parts t)).
+Lemma template_origin_parts_typed {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T) :
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) (snd (template_origin_parts t)).
 Proof.
   revert T typed. induction t; intros T typed; cbn [template_origin_parts]; try constructor.
   all: try (destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]];
@@ -715,8 +715,8 @@ Proof.
   constructor; [eexists; exact (annotated_app_argument typed)|constructor].
 Qed.
 
-Lemma template_origin_prefix_typed {Γ h T} (typed : typing Σ Γ h T) :
-  All (fun a => ∑ A, typing Σ Γ a A) (template_origin_prefix h).
+Lemma template_origin_prefix_typed {Γ h T} (typed : Σ ⨾ Γ ⊢ h : T) :
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) (template_origin_prefix h).
 Proof.
   destruct h; try constructor.
   all: try exact (template_origin_parts_typed (fst (PCUICConversionBoundary.inversion_tUp typed))).
@@ -734,8 +734,8 @@ End TypedOrigins.
     the invariant needed when annotations and intermediate types are erased. *)
 Definition template_heterogeneous_conversion {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   Γ t u : Prop :=
-  forall A B, typing Σ Γ t A -> typing Σ Γ u B ->
-    ∥ convSpec0 typing Σ Γ  t u A ∥.
+  forall A B, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 
 Section SpineCongruence.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
@@ -743,7 +743,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 (** A genuine application cannot have a saturated inductive or constructor
     as its source head: its canonical result would have to be a product. *)
 Lemma template_product_head_not_saturated {Γ f na sA sB A B}
-  (typed : typing Σ Γ f (tProd na sA sB A B)) :
+  (typed : Σ ⨾ Γ ⊢ f : tProd na sA sB A B) :
   match f with tInd _ _ _ | tConstruct _ _ _ _ | tUp _ _ _ => False | _ => True end.
 Proof.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) typed) as [s product].
@@ -770,7 +770,7 @@ Qed.
 (** An arity lift is a function, so, unlike the other erased nodes, it may
     head an application: the prefix read below it is then not empty. *)
 Lemma template_product_head_no_prefix {Γ f na sA sB A B}
-  (typed : typing Σ Γ f (tProd na sA sB A B))
+  (typed : Σ ⨾ Γ ⊢ f : tProd na sA sB A B)
   (plain : match f with tUpA _ _ _ => False | _ => True end) :
   template_origin_prefix f = [].
 Proof.
@@ -779,7 +779,7 @@ Proof.
 Qed.
 
 Lemma template_application_spine_no_prefix {Γ f args T}
-  (nonempty : args <> []) (typed : typing Σ Γ (mkApps f args) T)
+  (nonempty : args <> []) (typed : Σ ⨾ Γ ⊢ mkApps f args : T)
   (plain : match f with tUpA _ _ _ => False | _ => True end) :
   template_origin_prefix f = [].
 Proof.
@@ -822,9 +822,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     premise; its original dependent telescope need not be identical. *)
 Lemma template_heterogeneous_telescope {Γ args args' tel}
   (walk : ctx_inst (typing Σ) Γ args tel)
-  (right_arguments : All (fun b => ∑ B, typing Σ Γ b B) args')
+  (right_arguments : All (fun b => ∑ B, Σ ⨾ Γ ⊢ b : B) args')
   (pairs : All2 (template_heterogeneous_conversion Σ Γ) args args') :
-  ∥ conv_ctx_inst (fun Δ a b A => convSpec0 typing Σ Δ  a b A)
+  ∥ conv_ctx_inst (fun Δ a b A => Σ ⨾ Δ ⊢ a ≡ b : A)
     Γ args args' tel ∥.
 Proof.
   induction walk as [|na sd t a args tel typed walk ih|na sd b t args tel walk ih]
@@ -903,8 +903,8 @@ Local Open Scope type_scope.
 
 Definition template_erased_join {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env_ext)
   Γ Γ' t u : Prop :=
-  forall A B, typing Σ Γ t A -> typing Σ Γ' u B ->
-    ∥ ∑ t' u', convSpec0 typing Σ Γ  t t' A × convSpec0 typing Σ Γ'  u u' B ×
+  forall A B, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ' ⊢ u : B ->
+    ∥ ∑ t' u', Σ ⨾ Γ ⊢ t ≡ t' : A × Σ ⨾ Γ' ⊢ u ≡ u' : B ×
       (ea t' = ea u') ∥.
 
 Section OneSided.
@@ -927,10 +927,10 @@ Ltac join_side_close :=
 
 Lemma join_product_side {Γ na na0 sa sb A A0 B B0 T}
   (annots : eq_binder_annot na na0)
-  (typed : typing Σ Γ (tProd na sa sb A B) T)
-  (domain : convSpec0 typing Σ Γ  A A0 (tSort sa))
-  (codomain : convSpec0 typing Σ (Γ ,, vass na sa A)  B B0 (tSort sb)) :
-  convSpec0 typing Σ Γ  (tProd na sa sb A B) (tProd na0 sa sb A0 B0) T.
+  (typed : Σ ⨾ Γ ⊢ tProd na sa sb A B : T)
+  (domain : Σ ⨾ Γ ⊢ A ≡ A0 : tSort sa)
+  (codomain : Σ ⨾ Γ ,, vass na sa A ⊢ B ≡ B0 : tSort sb) :
+  Σ ⨾ Γ ⊢ tProd na sa sb A B ≡ tProd na0 sa sb A0 B0 : T.
 Proof.
   destruct (inversion_tProd typed) as [judge codom].
   eapply conversion_retype; [exact wfΣ| |exact typed].
@@ -939,10 +939,10 @@ Qed.
 
 Lemma join_lambda_side {Γ na na0 sa sb A A0 B b b0 T}
   (annots : eq_binder_annot na na0)
-  (typed : typing Σ Γ (tLambda na sa sb A B b) T)
-  (domain : convSpec0 typing Σ Γ  A A0 (tSort sa))
-  (body : convSpec0 typing Σ (Γ ,, vass na sa A)  b b0 B) :
-  convSpec0 typing Σ Γ  (tLambda na sa sb A B b) (tLambda na0 sa sb A0 B b0) T.
+  (typed : Σ ⨾ Γ ⊢ tLambda na sa sb A B b : T)
+  (domain : Σ ⨾ Γ ⊢ A ≡ A0 : tSort sa)
+  (body : Σ ⨾ Γ ,, vass na sa A ⊢ b ≡ b0 : B) :
+  Σ ⨾ Γ ⊢ tLambda na sa sb A B b ≡ tLambda na0 sa sb A0 B b0 : T.
 Proof.
   destruct (inversion_tLambda (wfΣ := wfΣ) typed) as [judge [codom typed_body]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
@@ -951,11 +951,11 @@ Qed.
 
 Lemma join_letin_side {Γ na na0 sb b b0 B B0 t t0 T U}
   (annots : eq_binder_annot na na0)
-  (typed : typing Σ Γ (tLetIn na sb b B t T) U)
-  (definitions : convSpec0 typing Σ Γ  b b0 B)
-  (types : convSpec0 typing Σ Γ  B B0 (tSort sb))
-  (bodies : convSpec0 typing Σ (Γ ,, vdef na sb b B)  t t0 T) :
-  convSpec0 typing Σ Γ  (tLetIn na sb b B t T) (tLetIn na0 sb b0 B0 t0 T) U.
+  (typed : Σ ⨾ Γ ⊢ tLetIn na sb b B t T : U)
+  (definitions : Σ ⨾ Γ ⊢ b ≡ b0 : B)
+  (types : Σ ⨾ Γ ⊢ B ≡ B0 : tSort sb)
+  (bodies : Σ ⨾ Γ ,, vdef na sb b B ⊢ t ≡ t0 : T) :
+  Σ ⨾ Γ ⊢ tLetIn na sb b B t T ≡ tLetIn na0 sb b0 B0 t0 T : U.
 Proof.
   destruct (inversion_tLetIn typed) as [sT [judge [codom body]]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
@@ -963,10 +963,10 @@ Proof.
 Qed.
 
 Lemma join_application_side {Γ na sA sB A B f f0 a a0 T}
-  (typed : typing Σ Γ (tApp na sA sB A B f a) T)
-  (heads : convSpec0 typing Σ Γ  f f0 (tProd na sA sB A B))
-  (arguments : convSpec0 typing Σ Γ  a a0 A) :
-  convSpec0 typing Σ Γ  (tApp na sA sB A B f a) (tApp na sA sB A B f0 a0) T.
+  (typed : Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T)
+  (heads : Σ ⨾ Γ ⊢ f ≡ f0 : tProd na sA sB A B)
+  (arguments : Σ ⨾ Γ ⊢ a ≡ a0 : A) :
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a ≡ tApp na sA sB A B f0 a0 : T.
 Proof.
   destruct (inversion_tApp (wfΣ := wfΣ) typed) as [judge [codom [head argument]]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
@@ -977,14 +977,14 @@ Qed.
     Collecting witnesses for argument lists needs this form, since the
     telescope fixes the type each argument is compared at. *)
 Definition join_retypable Γ t t' : Type :=
-  forall A, typing Σ Γ t A -> convSpec0 typing Σ Γ  t t' A.
+  forall A, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t ≡ t' : A.
 
 Lemma join_retypable_refl Γ t : join_retypable Γ t t.
 Proof. intros A h. exact (conv_Refl typing Σ Γ  t A h). Qed.
 
 Lemma join_witness {Γ Γ' t u A B}
   (j : template_erased_join Σ Γ Γ' t u)
-  (ht : typing Σ Γ t A) (hu : typing Σ Γ' u B) :
+  (ht : Σ ⨾ Γ ⊢ t : A) (hu : Σ ⨾ Γ' ⊢ u : B) :
   ∥ ∑ t' u', join_retypable Γ t t' × join_retypable Γ' u u' × (ea t' = ea u') ∥.
 Proof.
   destruct (j _ _ ht hu) as [(t' & u' & ct & cu & e)].
@@ -996,8 +996,8 @@ Qed.
 
 Lemma join_list_witness {Γ Γ' xs ys}
   (pairs : All2 (template_erased_join Σ Γ Γ') xs ys)
-  (left : All (fun a => ∑ A, typing Σ Γ a A) xs)
-  (right : All (fun b => ∑ B, typing Σ Γ' b B) ys) :
+  (left : All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) xs)
+  (right : All (fun b => ∑ B, Σ ⨾ Γ' ⊢ b : B) ys) :
   ∥ ∑ xs' ys', All2 (join_retypable Γ) xs xs' × All2 (join_retypable Γ') ys ys' ×
     (map ea xs' = map ea ys') ∥.
 Proof.
@@ -1020,7 +1020,7 @@ Proof.
 Qed.
 
 Lemma join_ctx_inst_typed {Γ args tel} (walk : ctx_inst (typing Σ) Γ args tel) :
-  All (fun a => ∑ A, typing Σ Γ a A) args.
+  All (fun a => ∑ A, Σ ⨾ Γ ⊢ a : A) args.
 Proof.
   induction walk; [constructor| |assumption].
   constructor; [eexists; eassumption|assumption].
@@ -1029,7 +1029,7 @@ Qed.
 Lemma join_telescope {Γ args args1 tel}
   (walk : ctx_inst (typing Σ) Γ args tel)
   (conv : All2 (join_retypable Γ) args args1) :
-  conv_ctx_inst (fun Δ a b A => convSpec0 typing Σ Δ  a b A) Γ args args1 tel.
+  conv_ctx_inst (fun Δ a b A => Σ ⨾ Δ ⊢ a ≡ b : A) Γ args args1 tel.
 Proof.
   induction walk as [|na sd t a args tel typed walk ih|na sd b t args tel walk ih]
     in args1, conv |- *.
@@ -1041,9 +1041,9 @@ Proof.
 Qed.
 
 Lemma join_inductive_side {Γ ind u args args1 T}
-  (typed : typing Σ Γ (tInd ind u args) T)
+  (typed : Σ ⨾ Γ ⊢ tInd ind u args : T)
   (conv : All2 (join_retypable Γ) args args1) :
-  convSpec0 typing Σ Γ  (tInd ind u args) (tInd ind u args1) T.
+  Σ ⨾ Γ ⊢ tInd ind u args ≡ tInd ind u args1 : T.
 Proof.
   destruct (inversion_tInd typed) as [md [id [local [declared [instance walk]]]]].
   eapply conversion_retype; [exact wfΣ| |exact typed].
@@ -1053,9 +1053,9 @@ Proof.
 Qed.
 
 Lemma join_constructor_side {Γ ind k u args args1 T}
-  (typed : typing Σ Γ (tConstruct ind k u args) T)
+  (typed : Σ ⨾ Γ ⊢ tConstruct ind k u args : T)
   (conv : All2 (join_retypable Γ) args args1) :
-  convSpec0 typing Σ Γ  (tConstruct ind k u args) (tConstruct ind k u args1) T.
+  Σ ⨾ Γ ⊢ tConstruct ind k u args ≡ tConstruct ind k u args1 : T.
 Proof.
   destruct (inversion_tConstruct (wfΣ := wfΣ) typed)
     as [md [id [cd [local [declared [instance walk]]]]]].
@@ -1097,9 +1097,9 @@ Qed.
 
 (** The parameters of a projection are kept: erasure drops them. *)
 Lemma join_projection_side {Γ p u pars s c c1 T}
-  (typed : typing Σ Γ (tProj p u pars s c) T)
+  (typed : Σ ⨾ Γ ⊢ tProj p u pars s c : T)
   (conv : join_retypable Γ c c1) :
-  convSpec0 typing Σ Γ  (tProj p u pars s c) (tProj p u pars s c1) T.
+  Σ ⨾ Γ ⊢ tProj p u pars s c ≡ tProj p u pars s c1 : T.
 Proof.
   destruct (PCUICAnnotatedProjection.annotated_projection_inversion typed)
     as [md [id [cd [pd [declared [cu [hc [count [walk [sorted [compat retarget]]]]]]]]]]].
@@ -1129,13 +1129,13 @@ Proof.
 Qed.
 
 Lemma join_array_side {Γ a ty def vals T}
-  (typed : typing Σ Γ (tPrim (primArray; primArrayModel a)) T)
+  (typed : Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T)
   (types : join_retypable Γ a.(array_type) ty)
   (defaults : join_retypable Γ a.(array_default) def)
   (values : All2 (join_retypable Γ) a.(array_value) vals) :
-  convSpec0 typing Σ Γ  (tPrim (primArray; primArrayModel a))
-    (tPrim (primArray; primArrayModel {| array_universe := a.(array_universe);
-      array_type := ty; array_default := def; array_value := vals |})) T.
+  Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) ≡
+    tPrim (primArray; primArrayModel {| array_universe := a.(array_universe);
+      array_type := ty; array_default := def; array_value := vals |}) : T.
 Proof.
   destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
   pose proof (hyps0 := hyps). depelim hyps0.
@@ -1466,8 +1466,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_case_branch_heterogeneous {Γ ci md id p p' c c' brs brs' T U k cd br br'}
-  (left : typing Σ Γ (tCase ci p c brs) T)
-  (right : typing Σ Γ (tCase ci p' c' brs') U)
+  (left : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
+  (right : Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U)
   (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
   (arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
     (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
@@ -1478,7 +1478,7 @@ Lemma template_case_branch_heterogeneous {Γ ci md id p p' c c' brs brs' T U k c
   (judge_right : branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort)
     (case_motive (case_predicate_context ci.(ci_ind) md id p') p') k cd br')
   (bodies : forall Δ, template_heterogeneous_conversion Σ Δ br.(bbody) br'.(bbody)) :
-  ∥ conv_branch (fun Δ a b A => convSpec0 typing Σ Δ  a b A) Γ p br br'
+  ∥ conv_branch (fun Δ a b A => Σ ⨾ Δ ⊢ a ≡ b : A) Γ p br br'
     (case_branch_type ci.(ci_ind) md id p br
       (case_motive (case_predicate_context ci.(ci_ind) md id p) p) k cd).2 ∥.
 Proof.
@@ -1492,8 +1492,8 @@ Proof.
 Qed.
 
 Lemma template_case_branches_heterogeneous {Γ ci md id p p' c c' brs brs' T U}
-  (left : typing Σ Γ (tCase ci p c brs) T)
-  (right : typing Σ Γ (tCase ci p' c' brs') U)
+  (left : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
+  (right : Σ ⨾ Γ ⊢ tCase ci p' c' brs' : U)
   (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
   (arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
     (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
@@ -1501,7 +1501,7 @@ Lemma template_case_branches_heterogeneous {Γ ci md id p p' c c' brs brs' T U}
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (bodies : All2 (fun br br' => forall Δ,
     template_heterogeneous_conversion Σ Δ br.(bbody) br'.(bbody)) brs brs') :
-  ∥ ∑ typs, conv_branches (fun Δ a b A => convSpec0 typing Σ Δ  a b A)
+  ∥ ∑ typs, conv_branches (fun Δ a b A => Σ ⨾ Δ ⊢ a ≡ b : A)
     Γ p brs brs' typs ∥.
 Proof.
   destruct (case_node_data (sq wfΣ) declared (sq left)) as [[hret [hc [side branches]]]].
@@ -1553,7 +1553,7 @@ Lemma template_recursive_block_heterogeneous {Γ ds es}
   (left_bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context ds) Γ) ds)
   (right_bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context es) Γ) es)
   (components : All2 (template_recursive_components Γ) ds es) :
-  ∥ conv_mfixpoint (fun Δ a b A => convSpec0 typing Σ Δ  a b A)
+  ∥ conv_mfixpoint (fun Δ a b A => Σ ⨾ Δ ⊢ a ≡ b : A)
     (compare_sort Σ Conv) Γ ds es ∥.
 Proof.
   assert (type_relations : ∥ All2 (fun d e =>
@@ -1627,6 +1627,7 @@ Definition template_syntactic_tag (t : Ast.term) : nat :=
   | Ast.tInd _ _ => 10 | Ast.tConstruct _ _ _ => 11 | Ast.tCase _ _ _ _ => 12
   | Ast.tProj _ _ => 13 | Ast.tFix _ _ => 14 | Ast.tCoFix _ _ => 15
   | Ast.tInt _ => 16 | Ast.tFloat _ => 17 | Ast.tString _ => 18 | Ast.tArray _ _ _ _ => 19
+  | Ast.tNat _ _ => 20
   end.
 
 Definition template_ordinary_application (t : Ast.term) : bool :=
@@ -1636,7 +1637,7 @@ Section SourceShape.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 
 Lemma template_product_head_not_raw_global {Γ f na sa sb A B}
-  (typed : typing Σ Γ f (tProd na sa sb A B)) :
+  (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) :
   template_global_head (trans f) = false.
 Proof.
   revert na sa sb A B typed. induction f; intros na0 sa0 sb0 A0 B0 typed.
@@ -1652,7 +1653,7 @@ Qed.
 (** The raw head read below the lifts of a function is not a saturated
     global node either. *)
 Lemma template_product_origin_not_global {Γ f na sa sb A B}
-  (typed : typing Σ Γ f (tProd na sa sb A B)) :
+  (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B) :
   template_global_head (fst (template_origin_parts f)) = false.
 Proof.
   revert na sa sb A B typed. induction f; intros na0 sa0 sb0 A0 B0 typed.
@@ -1670,7 +1671,7 @@ Qed.
 (** Typing rules out applying a saturated global node. Consequently the
     raw ordinary-application test recovers the source application shape,
     read below the lifts that erasure drops. *)
-Lemma template_source_application_origin_unlifted {Γ t T} (typed : typing Σ Γ t T)
+Lemma template_source_application_origin_unlifted {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T)
   (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
   template_ordinary_application (trans t) = isApp t.
 Proof.
@@ -1689,7 +1690,7 @@ Proof.
   - destruct prim as [tag value]. destruct value; reflexivity.
 Qed.
 
-Lemma template_source_application_origin {Γ t T} (typed : typing Σ Γ t T) :
+Lemma template_source_application_origin {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T) :
   template_ordinary_application (trans t) = isApp (source_surface_core t).
 Proof.
   revert T typed. induction t; intros T typed; cbn [source_surface_core trans];
@@ -1705,7 +1706,7 @@ Section StoppedSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
   (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
-Lemma template_source_supported {Γ t T} (typed : typing Σ Γ t T) :
+Lemma template_source_supported {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T) :
   match t with tVar _ | tEvar _ _ => False | _ => True end.
 Proof.
   destruct (typing_head_chain typed) as [C [canonical chain]].
@@ -1806,8 +1807,8 @@ Section GlobalOrigins.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ).
 
 (** The term below the lifts of a lift is a type. *)
-Lemma source_surface_core_sorted {Γ s s' A T} (typed : typing Σ Γ (tUp s s' A) T) :
-  ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0).
+Lemma source_surface_core_sorted {Γ s s' A T} (typed : Σ ⨾ Γ ⊢ tUp s s' A : T) :
+  ∑ s0, Σ ⨾ Γ ⊢ source_surface_core A : tSort s0.
 Proof.
   revert s s' T typed. induction A; intros s0 s1 T typed;
     destruct (PCUICConversionBoundary.inversion_tUp typed) as [sorted _];
@@ -1818,7 +1819,7 @@ Qed.
 
 (** A term of a lifted type has the type below the lifts. *)
 Lemma typing_source_surface_core {Γ t X S} :
-  typing Σ Γ t X -> typing Σ Γ X S -> typing Σ Γ t (source_surface_core X).
+  Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ X : S -> Σ ⨾ Γ ⊢ t : source_surface_core X.
 Proof.
   revert t S. induction X; intros t S typed sorted; try exact typed.
   - destruct (PCUICConversionBoundary.inversion_tUp sorted) as [inner [w l]].
@@ -1857,7 +1858,7 @@ Qed.
 
 (** A lift is a type, so it neither inhabits an inductive type nor is applied. *)
 Lemma typed_lift_not_inductive {Γ s s' A T i u args} :
-  typing Σ Γ (tUp s s' A) T -> Chain Σ Γ T (tInd i u args) -> False.
+  Σ ⨾ Γ ⊢ tUp s s' A : T -> Chain Σ Γ T (tInd i u args) -> False.
 Proof.
   intros typed ch.
   destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [w l]].
@@ -1867,7 +1868,7 @@ Proof.
 Qed.
 
 Lemma typed_lift_not_product {Γ s s' A na sa sb B C} :
-  typing Σ Γ (tUp s s' A) (tProd na sa sb B C) -> False.
+  Σ ⨾ Γ ⊢ tUp s s' A : tProd na sa sb B C -> False.
 Proof.
   intros typed.
   destruct (PCUICConversionBoundary.inversion_tUp typed) as [inner [w l]].
@@ -1877,7 +1878,7 @@ Proof.
 Qed.
 
 Lemma typed_spine_head_not_lift {Γ h args T} :
-  typing Σ Γ (mkApps h args) T -> args <> [] ->
+  Σ ⨾ Γ ⊢ mkApps h args : T -> args <> [] ->
   match h with tUp _ _ _ => False | _ => True end.
 Proof.
   intros typed nonempty. destruct h; try exact I.
@@ -1887,8 +1888,8 @@ Proof.
 Qed.
 
 (** The term below the lifts of a function is a function. *)
-Lemma product_typed_core {Γ f na sA sB A B} : typing Σ Γ f (tProd na sA sB A B) ->
-  ∑ na' sA' sB' A' B', typing Σ Γ (source_surface_core f) (tProd na' sA' sB' A' B').
+Lemma product_typed_core {Γ f na sA sB A B} : Σ ⨾ Γ ⊢ f : tProd na sA sB A B ->
+  ∑ na' sA' sB' A' B', Σ ⨾ Γ ⊢ source_surface_core f : tProd na' sA' sB' A' B'.
 Proof.
   revert na sA sB A B. induction f; intros na0 sA0 sB0 A0 B0 typed;
     try (eexists _, _, _, _, _; exact typed).
@@ -1903,9 +1904,9 @@ Proof. induction T; cbn; auto. Qed.
 
 (** A spine over a function whose type is an arity has an arity as a type. *)
 Lemma arity_spine_type {Γ} args : forall g X sX s T,
-  typing Σ Γ g X -> typing Σ Γ X (tSort sX) -> arity_concl X = Some s ->
-  typing Σ Γ (mkApps g args) T ->
-  ∑ Y sY s2, typing Σ Γ Y (tSort sY) × (arity_concl Y = Some s2) × Chain Σ Γ Y T.
+  Σ ⨾ Γ ⊢ g : X -> Σ ⨾ Γ ⊢ X : tSort sX -> arity_concl X = Some s ->
+  Σ ⨾ Γ ⊢ mkApps g args : T ->
+  ∑ Y sY s2, Σ ⨾ Γ ⊢ Y : tSort sY × (arity_concl Y = Some s2) × Chain Σ Γ Y T.
 Proof.
   induction args as [|a args ih]; intros g X sX s T hg hX hc typed.
   - exists X, sX, s. split; [exact hX|split; [exact hc|]].
@@ -1930,7 +1931,7 @@ Proof.
 Qed.
 
 Lemma arity_not_inductive {Γ Y sY s i u args} :
-  typing Σ Γ Y (tSort sY) -> arity_concl Y = Some s -> Chain Σ Γ Y (tInd i u args) -> False.
+  Σ ⨾ Γ ⊢ Y : tSort sY -> arity_concl Y = Some s -> Chain Σ Γ Y (tInd i u args) -> False.
 Proof.
   intros hY hc ch. destruct Y; try discriminate hc.
   - pose proof (PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hY
@@ -1949,7 +1950,7 @@ Qed.
 
 (** A spine over an arity lift never inhabits an inductive type. *)
 Lemma typed_arity_lift_spine_not_inductive {Γ T0 s' f args T i u iargs} :
-  typing Σ Γ (mkApps (tUpA T0 s' f) args) T -> Chain Σ Γ T (tInd i u iargs) -> False.
+  Σ ⨾ Γ ⊢ mkApps (tUpA T0 s' f) args : T -> Chain Σ Γ T (tInd i u iargs) -> False.
 Proof.
   intros typed ch.
   destruct (annotated_mkApps_head typed) as [U head].
@@ -1963,7 +1964,7 @@ Qed.
 
 (** A constructor is not a type. *)
 Lemma typed_constructor_not_sort {Γ ind k u args s} :
-  typing Σ Γ (tConstruct ind k u args) (tSort s) -> False.
+  Σ ⨾ Γ ⊢ tConstruct ind k u args : tSort s -> False.
 Proof.
   intro typed.
   destruct (typing_head_chain typed) as [A [head ch]].
@@ -1975,7 +1976,7 @@ Qed.
 (** Saturated raw global spines have saturated typed source nodes. Typing
     excludes a source application whose function is such a global node. *)
 Lemma template_trans_inductive_inv {Γ t T ind inst rawargs}
-  (typed : typing Σ Γ t T)
+  (typed : Σ ⨾ Γ ⊢ t : T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tInd ind inst, rawargs)) :
   ∑ args, (source_surface_core t = tInd ind inst args) * (map trans args = rawargs).
 Proof.
@@ -1993,8 +1994,8 @@ Proof.
   - destruct prim as [tag value]. destruct value; discriminate.
 Qed.
 
-Lemma source_surface_core_typing_sort {Γ H s} : typing Σ Γ H (tSort s) ->
-  ∑ s', typing Σ Γ (source_surface_core H) (tSort s').
+Lemma source_surface_core_typing_sort {Γ H s} : Σ ⨾ Γ ⊢ H : tSort s ->
+  ∑ s', Σ ⨾ Γ ⊢ source_surface_core H : tSort s'.
 Proof.
   destruct H; intros h; try (exists s; exact h).
   - exact (source_surface_core_sorted h).
@@ -2004,10 +2005,10 @@ Qed.
 (** A term whose sorted type reads back as an inductive has that inductive as
     a type, the lifts of its type being erased. *)
 Lemma template_trans_inductive_typed {Γ t T s ind inst rawargs}
-  (typed : typing Σ Γ t T) (sorted : typing Σ Γ T (tSort s))
+  (typed : Σ ⨾ Γ ⊢ t : T) (sorted : Σ ⨾ Γ ⊢ T : tSort s)
   (decomposed : AstUtils.decompose_app (trans T) = (Ast.tInd ind inst, rawargs)) :
-  ∑ args s', (map trans args = rawargs) * typing Σ Γ t (tInd ind inst args) *
-    typing Σ Γ (tInd ind inst args) (tSort s').
+  ∑ args s', (map trans args = rawargs) * (Σ ⨾ Γ ⊢ t : tInd ind inst args) *
+    (Σ ⨾ Γ ⊢ tInd ind inst args : tSort s').
 Proof.
   destruct (template_trans_inductive_inv sorted decomposed) as [args [shape erased]].
   destruct (source_surface_core_typing_sort sorted) as [s' sorted'].
@@ -2016,7 +2017,7 @@ Proof.
 Qed.
 
 Lemma template_trans_constructor_inv_unlifted {Γ t T ind k inst rawargs}
-  (typed : typing Σ Γ t T)
+  (typed : Σ ⨾ Γ ⊢ t : T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs))
   (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
   ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
@@ -2033,7 +2034,7 @@ Qed.
 
 (** A constructor below a lift would be a type. *)
 Lemma template_trans_constructor_inv {Γ t T ind k inst rawargs}
-  (typed : typing Σ Γ t T)
+  (typed : Σ ⨾ Γ ⊢ t : T)
   (decomposed : AstUtils.decompose_app (trans t) = (Ast.tConstruct ind k inst, rawargs)) :
   ∑ args, (t = tConstruct ind k inst args) * (map trans args = rawargs).
 Proof.
@@ -2059,7 +2060,7 @@ Qed.
 
 (** A cofixpoint spine inhabiting an inductive type has no lift at its head. *)
 Lemma template_trans_cofix_spine_inv {Γ t T i u indargs rawds idx rawargs}
- (typed : typing Σ Γ t T) (inductive : Chain Σ Γ T (tInd i u indargs))
+ (typed : Σ ⨾ Γ ⊢ t : T) (inductive : Chain Σ Γ T (tInd i u indargs))
  (decomposed : AstUtils.decompose_app (trans t) = (Ast.tCoFix rawds idx, rawargs)) :
  ∑ ds args, (t = mkApps (tCoFix ds idx) args) *
    (map template_erased_definition ds = rawds) *

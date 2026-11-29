@@ -92,13 +92,12 @@ Qed.
 Lemma nested_candidate_application_parameters Γ T :
  let stage := (mk_global_env univs ((owner,InductiveDecl (arities_decl md)) :: rest) retro,φ) in
  wf stage.1 ->
- typing stage Γ (tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments)) T ->
+ stage ⨾ Γ ⊢ tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments) : T ->
  consistent_instance_ext stage (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_universes)
    copy.(nncopy_instance) ×
  ctx_inst (typing stage) Γ (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
    copy.(nncopy_arguments))
-   (List.rev (subst_instance copy.(nncopy_instance)
-     (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params))).
+   (List.rev (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params)@[copy.(nncopy_instance)]).
 Proof.
  cbn zeta. intros valid typed.
  set (origin := gso_origin _ _ _ _ observation).
@@ -123,7 +122,7 @@ Qed.
 Lemma nested_candidate_application_universes {gcc : GuardCheckerCorrect} Γ T v :
  let stage := (mk_global_env univs ((owner,InductiveDecl (arities_decl md)) :: rest) retro,φ) in
  wf stage.1 ->
- typing stage Γ (tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments)) T ->
+ stage ⨾ Γ ⊢ tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments) : T ->
  satisfies v (global_ext_constraints stage) ->
  satisfies (subst_instance_valuation copy.(nncopy_instance) v)
    (global_ext_constraints (base,(gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_universes))).
@@ -150,12 +149,11 @@ Qed.
 Theorem nested_candidate_typed_parameters_fit X Γ v E :
  let stage := (mk_global_env univs ((owner,InductiveDecl (arities_decl md)) :: rest) retro,φ) in
  let g := gAr rest owner md X in
- (forall Δ t T, typing stage Δ t T -> Pty stage g Δ t T) ->
+ (forall Δ t T, stage ⨾ Δ ⊢ t : T -> Pty stage g Δ t T) ->
  genv_ok g -> satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
  ctx_inst (typing stage) Γ (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
    copy.(nncopy_arguments))
-   (List.rev (subst_instance copy.(nncopy_instance)
-     (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params))) ->
+   (List.rev (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params)@[copy.(nncopy_instance)]) ->
  tsat (genv_of rest) (subst_instance_valuation copy.(nncopy_instance) v)
    (ptel (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))) junk
    (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
@@ -240,12 +238,11 @@ Qed.
 Theorem nested_candidate_typed_auxiliary_realization X Γ v E :
  let stage := (mk_global_env univs ((owner,InductiveDecl (arities_decl md)) :: rest) retro,φ) in
  let g := gAr rest owner md X in
- (forall Δ t T, typing stage Δ t T -> Pty stage g Δ t T) ->
+ (forall Δ t T, stage ⨾ Δ ⊢ t : T -> Pty stage g Δ t T) ->
  genv_ok g -> satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
  ctx_inst (typing stage) Γ (firstn (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_npars)
    copy.(nncopy_arguments))
-   (List.rev (subst_instance copy.(nncopy_instance)
-     (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params))) ->
+   (List.rev (gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_params)@[copy.(nncopy_instance)]) ->
  satisfies (subst_instance_valuation copy.(nncopy_instance) v)
    (global_ext_constraints (base,(gco_block _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_universes))) ->
  Sort.is_propositional (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_sort) = false ->
@@ -265,10 +262,10 @@ Qed.
 Theorem nested_candidate_application_auxiliary_realization {gcc : GuardCheckerCorrect} X Γ T v E :
  let stage := (mk_global_env univs ((owner,InductiveDecl (arities_decl md)) :: rest) retro,φ) in
  let g := gAr rest owner md X in
- (forall Δ t T, typing stage Δ t T -> Pty stage g Δ t T) ->
+ (forall Δ t T, stage ⨾ Δ ⊢ t : T -> Pty stage g Δ t T) ->
  genv_ok g -> satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
  wf stage.1 ->
- typing stage Γ (tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments)) T ->
+ stage ⨾ Γ ⊢ tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments) : T ->
  Sort.is_propositional (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_sort) = false ->
  ind_sem g (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
    (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v
@@ -411,7 +408,7 @@ Context (wfbase : wf base) (fresh : fresh_global owner rest) (modeled : env_mode
  copy (observation : generic_source_observation (base,φ) owner md copy).
 Theorem nested_checked_unit_application_auxiliary Γ T v E :
  satisfies v (global_ext_constraints stage) -> sat_ctx g v E Γ ->
- typing stage Γ (tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments)) T ->
+ stage ⨾ Γ ⊢ tInd copy.(nncopy_ind) copy.(nncopy_instance) copy.(nncopy_arguments) : T ->
  Sort.is_propositional (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)).(ind_sort) = false ->
  ind_sem g (gco_block _ _ _ _ (gso_origin _ _ _ _ observation))
    (gco_body _ _ _ _ (gso_origin _ _ _ _ observation)) copy.(nncopy_instance) v

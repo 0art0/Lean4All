@@ -22,8 +22,13 @@
 #      string copies in export/theories/LeanTests.v must not drift from
 #      them), Features.ndjson to a fixpoint, and a Rocq file identically;
 #   6. the crafted Lean exports of fixtures/lean/crafted, against the
-#      verdicts of their manifest (the same exit codes as upstream's OCaml
-#      importer, see the manifest);
+#      verdicts of their manifest (the original differential expectations
+#      plus documented supported-feature updates, see the manifest);
+#   6b. the arithmetic exports of fixtures/lean/oracle, which reach the
+#      native weak head evaluator: accepted, and rejected once a literal
+#      of a statement is changed;
+#      (the same input must reach the table of argument comparisons,
+#      argument_memo.ml);
 #   7. --bisect names the failing declaration, an accepted Rocq file is
 #      reported (stderr) as plain, admissible or neither, an accepted Lean
 #      export as admissible (its round trip proved; --explain compares the
@@ -74,21 +79,51 @@ run() { # run NAME FLAGS INPUT OUTPUT: prints the verdict, time and memory
   code=$?
   if [ "$code" -eq 124 ]; then verdict=TIMEOUT
   elif [ -z "$verdict" ]; then verdict="CRASH($code)"; fi
+  case "$verdict" in
+    ACCEPT) verdict_code=0 ;;
+    REJECT) verdict_code=1 ;;
+    DECLINED|"PARSE ERROR") verdict_code=2 ;;
+    *) verdict_code=-1 ;;
+  esac
   usage=$(tail -n 1 tests/out/time 2>/dev/null)
   printf '%-26s %-10s %-12s %s\n' "$1" "$2" "$verdict" "$usage"
+  if [ "$code" -ne "$verdict_code" ]; then
+    printf 'checker verdict "%s" and exit %s disagree\n' "$verdict" "$code" >&2
+    return 3
+  fi
+  return "$code"
 }
 
 expect() { # expect NAME FLAGS VERDICT INPUT
   out=tests/out/$1.out.ndjson
-  result=$(run "$1" "$2" "$4" "$out")
+  case "$3" in
+    ACCEPT) expected_code=0 ;;
+    REJECT) expected_code=1 ;;
+    DECLINED|"PARSE ERROR") expected_code=2 ;;
+    *) fail "unknown expected verdict $3"; return ;;
+  esac
+  if result=$(run "$1" "$2" "$4" "$out"); then result_code=0
+  else result_code=$?; fi
   echo "$result"
+  if [ "$result_code" -ne "$expected_code" ]; then
+    fail "expected $3 (exit $expected_code), got exit $result_code"; return
+  fi
   case "$result" in
     *" $3 "*) ;;
     *) fail "expected $3"; return ;;
   esac
   if [ "$3" = ACCEPT ]; then
     again=$(echo $(echo "$2" | sed 's/lean//; s/rocq//') rocq) # the output is rocq4all
-    run "$1 (on output)" "$again" "$out" "$out.2" | sed 's/^/  /'
+    if rechecked=$(run "$1 (on output)" "$again" "$out" "$out.2"); then rechecked_code=0
+    else rechecked_code=$?; fi
+    printf '%s\n' "$rechecked" | sed 's/^/  /'
+    if [ "$rechecked_code" -ne 0 ]; then
+      fail "output recheck did not ACCEPT with exit 0"; return
+    fi
+    case "$rechecked" in
+      *" ACCEPT "*) ;;
+      *) fail "output recheck did not ACCEPT"; return ;;
+    esac
     if cmp -s "$out" "$out.2"; then echo "  fixpoint: output identical"
     else fail "output is not a fixpoint"; fi
   fi
@@ -198,6 +233,55 @@ while read -r name code verdict; do
   got=$?
   [ "$got" -eq "$code" ] || fail "$name: exit code $got, expected $code"
 done < fixtures/lean/crafted/manifest
+
+# Arithmetic on projected operands (fixtures/lean/oracle): these inputs reach
+# the native weak head evaluator, which the other inputs do not. The export
+# is accepted and the evaluator must have received requests; each variant
+# changes one literal of a statement (two for the size cap) and is rejected.
+oracle=fixtures/lean/oracle/oracle_arith.ndjson
+expect oracle_arith sprop ACCEPT $oracle
+oracle_requests=$(ROCQ4ALL_ORACLE_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
+  tests/out/oracle_arith.out 2>&1 > /dev/null | sed -n 's/^ORACLE MEMO requests=\([0-9]*\) .*/\1/p')
+printf '%-26s requests   %s\n' oracle_arith "${oracle_requests:-none}"
+[ "${oracle_requests:-0}" -gt 0 ] || fail "oracle_arith: the evaluator received no request"
+# The same input reaches the table of argument comparisons
+# (argument_memo.ml): the comparers must have asked it, and it must have
+# answered many of them with a stored positive answer (about 2500 when this
+# was written; in check mode each is computed again and must be positive).
+# The manifest of step 6 never hits this table, so this is the pipeline
+# input that exercises it.
+argument_stats=$(ROCQ4ALL_ARGUMENT_MEMO_STATS=1 timeout "$LIMIT" ./checker.exe --sprop $oracle \
+  tests/out/oracle_arith.out 2>&1 > /dev/null | grep '^ARGUMENT MEMO ')
+argument_requests=$(printf '%s\n' "$argument_stats" | sed -n 's/^ARGUMENT MEMO requests=\([0-9]*\) .*/\1/p')
+argument_hits=$(printf '%s\n' "$argument_stats" | sed -n 's/.* hits=\([0-9]*\) .*/\1/p')
+argument_checked=$(printf '%s\n' "$argument_stats" | sed -n 's/.* checked=\([0-9]*\) .*/\1/p')
+printf '%-26s arguments  %s (hits %s, checked %s)\n' oracle_arith "${argument_requests:-none}" \
+  "${argument_hits:-none}" "${argument_checked:-none}"
+[ "${argument_requests:-0}" -gt 0 ] || fail "oracle_arith: no argument comparison reached the table"
+[ "${argument_hits:-0}" -ge 1000 ] || fail "oracle_arith: fewer than 1000 argument comparisons were shared"
+case "${ROCQ4ALL_WHNF_MEMO_CHECK:-0}" in
+  ''|0) ;;
+  *) [ "${argument_checked:-0}" -eq "${argument_hits:-0}" ] \
+       || fail "oracle_arith: check mode did not recompute every shared argument comparison" ;;
+esac
+while read -r name old new old2 new2; do
+  sed "s/\"natVal\":\"$old\"}/\"natVal\":\"$new\"}/" $oracle > "tests/out/oracle_$name.ndjson"
+  if [ -n "$old2" ]; then
+    sed -i "s/\"natVal\":\"$old2\"}/\"natVal\":\"$new2\"}/" "tests/out/oracle_$name.ndjson"
+  fi
+  if cmp -s $oracle "tests/out/oracle_$name.ndjson"; then fail "oracle_$name: no literal changed"; fi
+  expect "oracle_$name" sprop REJECT "tests/out/oracle_$name.ndjson"
+done <<'ORACLE'
+beq 123456788 123456789
+le 223456788 23456788
+div 141093 141094
+lt 1000004 1000003
+pow_mod 698635 698636
+mod 654 655
+sub 987000 987001
+succ 42 43
+cap 213 1048576 203 1048565
+ORACLE
 
 # --bisect on a checker rejection: the ill-typed constant of bad_ill_typed.
 timeout "$LIMIT" ./checker.exe --bisect tests/bad_ill_typed.ndjson > /dev/null 2> tests/out/bisect
@@ -344,14 +428,14 @@ back_rocq() { # back_rocq NAME INPUT
 back_rocq add tests/add.ndjson
 back_rocq eta_heads tests/eta_heads.ndjson
 
-# Out of stack: natVal 100000 at a 1 MB stack is DECLINED, not a crash.
+# Compact literals import, check and report with a 1 MB stack.
 small=$( (ulimit -s 1024 && timeout "$LIMIT" ./checker.exe \
   fixtures/lean/crafted/natVal_100000.ndjson 2> /dev/null); echo " ($?)")
 small=$(echo $small)
 printf '%-26s stack 1MB  %s\n' natVal_100000 "$small"
 case "$small" in
-  *"DECLINED (2)"*) ;;
-  *) fail "a stack overflow must be DECLINED with exit code 2" ;;
+  *"ACCEPT"*" (0)"*) ;;
+  *) fail "compact natural literals must succeed with a 1 MB stack" ;;
 esac
 
 # Usage errors.
@@ -418,6 +502,63 @@ lean_conformance() {
   done < tests/manifest
 }
 lean_conformance
+
+# General importer regressions use only checked-in exports and adversarial
+# mutations; optional external Lean/tutorial checks are not requested here.
+python3 ../tools/lean-template-import/tests/test_import.py ./checker.exe ||
+  fail "general Lean importer: checked exports and malformed compact literals"
+
+# Open-law registration must cover actual Lean bodies and reject impostors,
+# including a false dependency of an otherwise well-typed multiplication.
+python3 ../tools/lean-template-import/tests/test_verified_arithmetic.py ./checker.exe ||
+  fail "verified arithmetic: real Lean and adversarial bodies"
+
+python3 ../tools/lean-template-import/tests/test_verified_boolean_arithmetic.py ./checker.exe ||
+  fail "verified Boolean arithmetic: real Lean and adversarial bodies"
+
+python3 ../tools/lean-template-import/tests/test_reducibility_hints.py ./checker.exe || fail "Lean reducibility hint tests"
+python3 ../tools/lean-template-import/tests/test_omega_constraint_sharing.py ./checker.exe || fail "Omega constraint sharing tests"
+python3 ../tools/lean-template-import/tests/test_projection_order.py ./checker.exe || fail "projection scheduling tests"
+python3 ../tools/lean-template-import/tests/test_exposed_projection.py ./checker.exe || fail "exposed projection tests"
+python3 ../tools/lean-template-import/tests/test_nat_linear_scheduling.py ./checker.exe || fail "Nat-linear scheduling tests"
+python3 ../tools/lean-template-import/tests/test_same_head_congruence.py ./checker.exe || fail "same-head argument congruence tests"
+
+python3 ../tools/lean-template-import/tests/test_verified_numeral_wrappers.py ./checker.exe || fail "checked numeral wrapper tests"
+python3 ../tools/lean-template-import/tests/test_computed_scalars.py ./checker.exe || fail "computed scalar operand tests"
+python3 ../tools/lean-template-import/tests/test_local_arithmetic.py ./checker.exe || fail "local arithmetic tests"
+python3 ../tools/lean-template-import/tests/test_closed_certificates.py ./checker.exe || fail "checked closed certificate tests"
+python3 ../tools/lean-template-import/tests/test_context_validation.py ./checker.exe || fail "staged context validation tests"
+
+python3 ../tools/lean-template-import/tests/test_string_literals.py ./checker.exe || fail "primitive string bridge tests"
+python3 ../tools/lean-template-import/tests/test_nightly_decision_frames.py ./checker.exe || fail "nightly decision frame tests"
+
+python3 ../tools/lean-template-import/tests/test_fixpoint_proofs.py ./checker.exe ||
+    fail "nightly fixpoint proof tests"
+
+python3 ../tools/lean-template-import/tests/test_mutual_import.py ./checker.exe ||
+  fail "production mutual-import regression tests"
+python3 ../tools/lean-template-import/tests/test_nested_record_recursors.py ./checker.exe ||
+  fail "nested record recursor regression tests"
+python3 ../tools/lean-template-import/tests/test_verified_division.py ./checker.exe ||
+  fail "verified division, remainder and right shift: actual Lean, forged bodies and fallbacks"
+
+python3 ../tools/lean-template-import/tests/test_verified_gcd.py ./checker.exe ||
+  fail "verified gcd tests failed"
+python3 ../tools/lean-template-import/tests/test_verified_bitwise.py ./checker.exe \
+  || fail "verified bitwise runtime checks failed"
+python3 ../tools/lean-template-import/tests/test_verified_worker_booleans.py ./checker.exe \
+  || fail 'verified worker Boolean conversion tests'
+python3 ../tools/lean-template-import/tests/test_native_arithmetic_unfolding.py ./checker.exe \
+  || fail 'native arithmetic unfolding checks'
+
+# This builds a temporary extracted validator for open worker equations and
+# the actual decision frame; no GMP worker shortcut is granted by the test.
+python3 ../tools/lean-template-import/tests/test_verified_worker_equations.py ./checker.exe ||
+  fail "verified worker equations: universe scope, actual schemas and forged controls"
+
+# Nat-measure worker certificates remain separate from enabling GMP proposals.
+python3 ../tools/lean-template-import/tests/test_verified_measure_worker_equations.py ./checker.exe ||
+  fail "verified Nat-measure workers: actual gcd/bitwise entries and forged controls"
 
 echo "failures: $failures"
 [ "$failures" -eq 0 ]

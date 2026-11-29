@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "scope": "historical conditional timeout collection, not full kernel acceptance",
+  "input_repository": "https://github.com/leanprover/downstream-lean4",
+  "input_revision": "adace974e353c9a5b430b42827969b08a337a675",
+  "input_sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+  "collector_source_commit": "5425c8e65da740606428bf2c2ba97307a12c56f0",
+  "profile_source_commit": "06a74bff80d415fc18f9e6fa0a47c4f5e84fd505",
+  "timeout_entries": 64,
+  "source_declarations": 22,
+  "fresh_600s_deadlines": 57,
+  "seeded_prior_timeouts": 7,
+  "subsequent_context_evidence_fix": "not included in this historical baseline; work in progress, not a claim that all entries remain slow",
+  "sha256": {
+    "configuration.json": "bb003589e15a6070a57b1ddfab5fe086f56759653794359be4fd8f40add9d71a",
+    "timeouts.jsonl": "4e02f1353d6906ceb18913089a9cecf307f7a7a65e44a27fafea0852825507f1",
+    "export_targets.py": "5c0f408a700d0f26002a7770b89249366741cf636b30f7d3daaacbc1032b80ab",
+    "lean-comparison.json": "223ce61ae0ccd15f44f2280a5bbabb2ef5c3e7c36beeb85a6bda80a86e1e70ca",
+    "FINDINGS.md": "caddea29aeda9a9ee894d1b1a395ddb846d3b413a5cec55b6203ed8df33c1bc5",
+    "classification.csv": "a179a1f7c71916f18f25bcd366b8374b14d9cce153edd23368731a0678fb4320",
+    "assumptions-summary.json": "ff9bfd803e75ab1f80b08fb72fd4457552f9ddca72a5d4317ee82c6c32948721",
+    "classification.json": "21c32517fcf5934de39752cb23738b445a17b6e5b73fb3e51151e2ef0a4f1f50",
+    "assumed-timeouts.jsonl": "e00f58421e4789f5302d022cd3c21b07213b963d3b56cb7ee89e6d54bd3f96d7",
+    "README.md": "88ba6fa84fbce2997eb5191ff3f7c2e11b3260964548cf4c105c8d9ad6b5dc09",
+    "result.json": "908bec90e57bb6d05c75fa720ba28b82306211581c36a11c547c2a2ab109c8ea",
+    "successful-alternative-specializations.json": "96f413b15306dc4df250fcc63eba79660cafafb05c2916e80acebf03d4e056c3",
+    "whnf-followup.json": "864a399108df23b6fd4ac158020e68d7bccc6b362a895b102e967474754af2ba"
+  },
+  "exporter_generator_validation": "generated driver typechecked with pinned matched nightly/exporter; no export/proof verdict claimed",
+  "followup_note": "Original historical timeout/profile records unchanged. README checksum refreshed and separate 2026-11-24 original-export replay receipt added."
+}

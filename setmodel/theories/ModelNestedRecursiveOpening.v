@@ -27,7 +27,7 @@ Theorem nested_realized_generic_opening Γ P kn md body marker nrec instance act
  (forall v args, satisfies v (global_ext_constraints Σ) ->
    pars_fit g md (subst_instance_valuation instance v) args ->
    g.(g_ind) (mkInd kn 0) instance v args ≡ ind_sem g md body instance v args) ->
- ctx_inst (typing Σ) Γ actual (List.rev (subst_instance instance md.(ind_params))) ->
+ ctx_inst (typing Σ) Γ actual (List.rev md.(ind_params)@[instance]) ->
  All2 (fun cd target =>
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
@@ -36,7 +36,7 @@ Theorem nested_realized_generic_opening Γ P kn md body marker nrec instance act
  x ∈ interp g v E (tInd (mkInd kn 0) instance (actual ++ indices)) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.
@@ -129,8 +129,8 @@ Context (wfstage : wf staged) (modeled_stage : env_model staged)
    fib (bbnd new_block (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
      𝕍 (lvl (subst_instance_valuation u v) body.(ind_sort))).
 Lemma nested_recursive_arity_sound :
- (forall Γ t T, typing Σ Γ t T -> Pty Σ g Γ t T) ×
- (forall Γ  t u A, convSpec0 typing Σ Γ  t u A -> Pcm Σ g Γ  t u A).
+ (forall Γ t T, Σ ⨾ Γ ⊢ t : T -> Pty Σ g Γ t T) ×
+ (forall Γ  t u A, Σ ⨾ Γ ⊢ t ≡ u : A -> Pcm Σ g Γ  t u A).
 Proof. exact (arities_rec_sound univs retro new_name new_block rest φ X
  wfbase fresh_new modeled modeled_stage invariant (fix_blocks_of_checks Σ g (kernel_fix_checks_ok _)) small). Qed.
 Lemma nested_recursive_arity_good : genv_ok g.
@@ -139,7 +139,7 @@ Proof. exact (gV_ok _ new_name new_block
 Theorem nested_recursive_generic_opening Γ kn md body marker nrec instance actual indices targets :
  declared_inductive base (mkInd kn 0) md body -> ind_informative body ->
  consistent_instance_ext Σ md.(ind_universes) instance -> fresh_global marker.(inductive_mind) Σ.1.(declarations) ->
- ctx_inst (typing Σ) Γ actual (List.rev (subst_instance instance md.(ind_params))) ->
+ ctx_inst (typing Σ) Γ actual (List.rev md.(ind_params)@[instance]) ->
  All2 (fun cd target =>
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
@@ -148,7 +148,7 @@ Theorem nested_recursive_generic_opening Γ kn md body marker nrec instance actu
  x ∈ interp g v E (tInd (mkInd kn 0) instance (actual ++ indices)) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.
@@ -167,7 +167,7 @@ Theorem nested_recursive_application_opening Γ kn md body marker nrec instance 
  let indices := skipn (context_assumptions md.(ind_params)) args in
  declared_inductive base (mkInd kn 0) md body -> ind_informative body ->
  fresh_global marker.(inductive_mind) staged.(declarations) ->
- typing Σ Γ (tInd (mkInd kn 0) instance args) T ->
+ Σ ⨾ Γ ⊢ tInd (mkInd kn 0) instance args : T ->
  All2 (fun cd target =>
    abstract_nested_constructor Σ (mkInd kn 0) marker (abstract_ind_instance md) nrec
      (firstn nrec (to_extended_list (smash_context [] md.(ind_params)))) (smash_context [] md.(ind_params))
@@ -178,7 +178,7 @@ Theorem nested_recursive_application_opening Γ kn md body marker nrec instance 
  x ∈ interp g v E (tInd (mkInd kn 0) instance args) ↔
  nested_generic_observed_values (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E body
    (map (fun target => it_mkProd_or_LetIn (nested_uniform_context instance nrec actual md.(ind_params))
-      (subst_instance instance body.(ind_sort)) (nested_uniform_instance instance nrec actual target)) targets)
+      body.(ind_sort)@[instance] (nested_uniform_instance instance nrec actual target)) targets)
    (map (interp (nested_actual_marker_environment g kn md marker nrec instance actual v E) v E) (skipn nrec actual))
    (skipn nrec (map (interp g v E) actual) ++ map (interp g v E) indices) x.
 Proof.

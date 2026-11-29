@@ -24,8 +24,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     parameter lets and substituting the assumption arguments computes the
     same context as that substitution, including declarations with bodies. *)
 Lemma recovered_declaration_context_wf {Γ md u params Ξ}
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))))
-    (declaration : wf_local Σ (Γ ,,, subst_instance u md.(ind_params) ,,, subst_instance u Ξ)) :
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u]))
+    (declaration : wf_local Σ (Γ ,,, md.(ind_params)@[u] ,,, Ξ@[u])) :
   wf_local Σ (Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) Ξ)).
 Proof.
   pose proof (hwPars := (All_local_env_app_inv declaration).1).
@@ -44,7 +44,7 @@ Qed.
 Lemma recovered_index_context_wf {Γ ind md id u params}
     (hwΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params)))) :
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u])) :
   wf_local Σ (Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices))).
 Proof.
   pose proof (declaration := (conv_boundary_ind_telescope (wfΣ := wfΣ) hwΓ declared instance).1).
@@ -61,12 +61,12 @@ Qed.
 Definition recovered_predicate_context_wf {Γ ind md id u params}
     (hwΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (instance : consistent_instance_ext Σ md.(ind_universes) u)
-    (parameters : ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))))
-    (head : typing Σ
-      (Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)))
-      (tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
-        to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))))
-      (tSort id.(ind_sort)@[u])) :
+    (parameters : ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u]))
+    (head : Σ ⨾
+      Γ ,,, inst_case_context params u (expand_lets_ctx md.(ind_params) id.(ind_indices)) ⊢
+      tInd ind u (map (lift0 #|expand_lets_ctx md.(ind_params) id.(ind_indices)|) params ++
+        to_extended_list (expand_lets_ctx md.(ind_params) id.(ind_indices))) :
+      tSort id.(ind_sort)@[u]) :
     wf_local Σ (Γ ,,, inst_case_context params u (ind_predicate_context ind md id)).
 Proof.
   rw inst_case_ind_predicate_context.
@@ -101,7 +101,7 @@ Lemma recovered_constructor_context_wf {Γ ind k md id cd p br}
     (hwΓ : wf_local Σ Γ) (declared : declared_constructor Σ (ind, k) md id cd)
     (instance : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
     (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
+      (List.rev md.(ind_params)@[p.(puinst)]))
     (cache : eq_context_upto_names br.(bcontext) (cstr_branch_context ind md cd)) :
   wf_local Σ (Γ ,,, case_branch_context ind md p (forget_types br.(bcontext)) cd).
 Proof.

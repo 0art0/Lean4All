@@ -39,13 +39,13 @@ Import ComputationalSoundness.
 Theorem iota_reduct_typing_checked_instance {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci k u args p brs br md id cd T} :
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
   declared_constructor Σ (ci.(ci_ind), k) md id cd ->
   normal_form_eqb Σ (normal_instance u) (normal_instance p.(puinst)) = true ->
   cstr_node_type ci.(ci_ind) md cd p.(puinst) args =
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   nth_error brs k = Some br ->
-  typing Σ Γ (iota_red ci.(ci_npar) p args br) T.
+  Σ ⨾ Γ ⊢ iota_red ci.(ci_npar) p args br : T.
 Proof.
   intros ht hd eu enode hbr.
   pose proof (proj1 (normal_instance_eqb_spec Σ _ _) eu) as hu.
@@ -68,13 +68,13 @@ Qed.
 Theorem iota_reduct_typing_aligned {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci k u args p brs br md id cd T} :
-  typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T ->
   declared_constructor Σ (ci.(ci_ind), k) md id cd ->
   u = p.(puinst) ->
   cstr_node_type ci.(ci_ind) md cd p.(puinst) args =
     tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   nth_error brs k = Some br ->
-  typing Σ Γ (iota_red ci.(ci_npar) p args br) T.
+  Σ ⨾ Γ ⊢ iota_red ci.(ci_npar) p args br : T.
 Proof.
   intros ht hd -> enode hbr.
   eapply iota_reduct_typing_checked_instance; [exact wfΣ|exact ht|exact hd| |exact enode|exact hbr].
@@ -94,15 +94,15 @@ Lemma case_result_type_independent_scrutinee {cf : checker_flags} {gc : GuardChe
     {Σ : global_env_ext} (wfΣ : wf Σ)
     {Γ ci p c c' ps md id R} :
   declared_inductive Σ ci.(ci_ind) md id ->
-  typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort ps) ->
+  Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id p.(pindices)
     (case_predicate_context ci.(ci_ind) md id p) ->
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
-  typing Σ Γ c' (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   p.(preturn) = lift0 1 R ->
-  convSpec0 typing Σ Γ
-    (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c)
-    (case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c') (tSort ps).
+  Σ ⨾ Γ ⊢
+    case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c ≡
+    case_type (case_predicate_context ci.(ci_ind) md id p) p p.(pindices) c' : tSort ps.
 Proof.
   intros hd hp hs hc hc' ereturn.
   destruct (case_predicate_spine_subst_split (typing_wf_local hc) hd hs hc)
@@ -125,9 +125,9 @@ Qed.
     the scrutinee binder. This is a syntactic constraint, not reduct typing. *)
 Theorem cofix_case_reduct_typing_nondependent_return {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ ci p mfix idx args narg fn brs T R} :
-  typing Σ Γ (tCase ci p (mkApps (tCoFix mfix idx) args) brs) T ->
+  Σ ⨾ Γ ⊢ tCase ci p (mkApps (tCoFix mfix idx) args) brs : T ->
   unfold_cofix mfix idx = Some (narg, fn) -> p.(preturn) = lift0 1 R ->
-  typing Σ Γ (tCase ci p (mkApps fn args) brs) T.
+  Σ ⨾ Γ ⊢ tCase ci p (mkApps fn args) brs : T.
 Proof.
   intros ht eu ereturn.
   destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].

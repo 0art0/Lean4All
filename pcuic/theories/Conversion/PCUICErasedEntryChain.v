@@ -22,26 +22,26 @@ Set Default Goal Selector "!".
 Definition entry_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
     (u u' : Instance.t) (s s' : list term) (ty : term) (a a' : term) : Type :=
   match up_core ty with
-  | tSort _ => forall S, typing Σ Γ a (tSort S) -> Chain Σ Γ a a'
+  | tSort _ => forall S, Σ ⨾ Γ ⊢ a : tSort S -> Chain Σ Γ a a'
   | tProd na sA sB D C =>
       match up_core D with
       | tRel _ =>
           match up_core C with
           | tSort _ =>
               forall x S,
-                typing Σ Γ
-                  (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
-                     (subst0 s D@[u]) (subst s 1 C@[u]) a x) (tSort S) ->
+                Σ ⨾ Γ ⊢
+                  tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
+                     (subst0 s D@[u]) (subst s 1 C@[u]) a x : tSort S ->
                 Chain Σ Γ
                   (tApp na (subst_instance_sort u sA) (subst_instance_sort u sB)
                      (subst0 s D@[u]) (subst s 1 C@[u]) a x)
                   (tApp na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
                      (subst0 s' D@[u']) (subst s' 1 C@[u']) a' x)
-          | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+          | _ => forall T, Σ ⨾ Γ ⊢ a : T -> (Σ ⨾ Γ ⊢ a ≡ a' : T)
           end
-      | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+      | _ => forall T, Σ ⨾ Γ ⊢ a : T -> (Σ ⨾ Γ ⊢ a ≡ a' : T)
       end
-  | _ => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T
+  | _ => forall T, Σ ⨾ Γ ⊢ a : T -> (Σ ⨾ Γ ⊢ a ≡ a' : T)
   end.
 
 Inductive args_chain {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) (Γ : context)
@@ -64,7 +64,7 @@ Local Notation conv Γ t u A := (convSpec0 typing Σ Γ t u A).
 
 (** The target of a chain from a sorted type is sorted. *)
 Lemma chain_target_sorted {Γ X Y} (ch : Chain Σ Γ X Y) :
-  forall s, typing Σ Γ X (tSort s) -> ∑ s', typing Σ Γ Y (tSort s').
+  forall s, Σ ⨾ Γ ⊢ X : tSort s -> ∑ s', Σ ⨾ Γ ⊢ Y : tSort s'.
 Proof.
   induction ch as [X|X Y Z [s0 st] ch IH|X s0 s1 Z h w l ch IH|X s0 s1 Z h w l ch IH]; intros s hX.
   - exists s. exact hX.

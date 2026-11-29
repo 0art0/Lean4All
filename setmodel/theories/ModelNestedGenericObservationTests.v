@@ -58,12 +58,12 @@ Context {cf : checker_flags} (wfenv : wf ncp_env.1) (modeled : env_model ncp_env
 Let g := genv_of ncp_env.1.(declarations).
 Example ngo_checked_parameter_alias v E x :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] ->
  x ∈ ind_sem g ncp_block ncp_body [] v [E 0] ↔
  nested_generic_observed_values
    (nested_actual_marker_environment g nm_target ncp_block ngh_self 0 [] [tRel 0] v E) v E ncp_body
    [it_mkProd_or_LetIn (nested_uniform_context [] 0 [tRel 0] ncp_block.(ind_params))
-     (subst_instance [] ncp_body.(ind_sort)) (nested_uniform_instance [] 0 [tRel 0] ncp_residual)]
+     ncp_body.(ind_sort)@[[]] (nested_uniform_instance [] 0 [tRel 0] ncp_residual)]
    [E 0] [E 0] x.
 Proof.
  destruct (ncp_typed wfenv) as [T typed].
@@ -83,12 +83,12 @@ Proof.
 Qed.
 Example ngo_checked_generic_witness v E x :
  satisfies v (global_ext_constraints ncp_env) ->
- sat_ctx g v (subst_env g v [tRel 0] 0 E) (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+ sat_ctx g v (subst_env g v [tRel 0] 0 E) [nested_binder_decl nmd_parameter]@[[]] ->
  x ∈ E 0 ->
  nested_generic_observed_values
    (nested_actual_marker_environment g nm_target ncp_block ngh_self 0 [] [tRel 0] v E) v E ncp_body
    [it_mkProd_or_LetIn (nested_uniform_context [] 0 [tRel 0] ncp_block.(ind_params))
-     (subst_instance [] ncp_body.(ind_sort)) (nested_uniform_instance [] 0 [tRel 0] ncp_residual)]
+     ncp_body.(ind_sort)@[[]] (nested_uniform_instance [] 0 [tRel 0] ncp_residual)]
    [E 0] [E 0] (ctor_val ncp_body 0 [x]).
 Proof.
  intros hv hE hx. apply (fstS (ngo_checked_parameter_alias v E _ hv hE)).

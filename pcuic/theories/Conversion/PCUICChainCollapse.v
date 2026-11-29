@@ -128,7 +128,7 @@ Proof.
 Qed.
 
 (** (M1) A type has a weak-head normal form at its sort, with its index. *)
-Lemma whnf_at_sort {Γ Z s1} (hZ : typing Σ Γ Z (tSort s1)) :
+Lemma whnf_at_sort {Γ Z s1} (hZ : Σ ⨾ Γ ⊢ Z : tSort s1) :
   ∑ W, whnf Σ Γ W * conv Γ Z W (tSort s1) * sort_index s1 W.
 Proof.
   assert (hS : typing Σ Γ (tSort s1) (tSort (Sort.super s1))).
@@ -171,7 +171,7 @@ Proof.
   - apply dn_whnf_up_sort; assumption.
 Qed.
 
-Lemma chain_retype {Γ X Y t} : Chain Σ Γ X Y -> typing Σ Γ t X -> typing Σ Γ t Y.
+Lemma chain_retype {Γ X Y t} : Chain Σ Γ X Y -> Σ ⨾ Γ ⊢ t : X -> Σ ⨾ Γ ⊢ t : Y.
 Proof. intros ch h. exact (type_chain_with_sortings ch (chain_target_sortings_of wfΣ ch) t h). Qed.
 
 (** ** Agreement of the arguments of two nodes of a cumulative block
@@ -387,7 +387,7 @@ Inductive lagree (Γ : context) : term -> term -> Type :=
     ind_args_chain Σ Γ mdecl idecl u u' args args' ->
     lagree Γ T U.
 
-Lemma lagree_refl {Γ W s} : typing Σ Γ W (tSort s) -> lagree Γ W W.
+Lemma lagree_refl {Γ W s} : Σ ⨾ Γ ⊢ W : tSort s -> lagree Γ W W.
 Proof.
   intro h. destruct W.
   all: try solve [eapply lagree_core with (r := s); [reflexivity|reflexivity|];
@@ -413,7 +413,7 @@ Qed.
 
 (** A chain under a binder substitutes along a term of the binder's type. *)
 Lemma chain_substitution_0 {Γ na sA A a B B'} :
-  typing Σ Γ a A ->
+  Σ ⨾ Γ ⊢ a : A ->
   Chain Σ (Γ ,, vass na sA A) B B' ->
   Chain Σ Γ (B {0 := a}) (B' {0 := a}).
 Proof.
@@ -496,13 +496,13 @@ Proof.
         exact (hvar _ _ _ _ _ _ _ _ eW eT hd hv hcmpW hchW) end.
 Qed.
 
-Lemma conv_refl_sort {Γ W s} : typing Σ Γ W (tSort s) -> conv Γ W W (tSort s).
+Lemma conv_refl_sort {Γ W s} : Σ ⨾ Γ ⊢ W : tSort s -> conv Γ W W (tSort s).
 Proof. exact (conv_Refl typing Σ Γ  W (tSort s)). Qed.
 
 (** (M2) The lift of a type with a weak-head normal form has one, and it
     agrees with the same types up to a raise on product codomains. *)
 Lemma lift_whnf {Γ Z s1 s' W} :
-  typing Σ Γ Z (tSort s1) -> wf_sort Σ s' ->
+  Σ ⨾ Γ ⊢ Z : tSort s1 -> wf_sort Σ s' ->
   leq_sort (global_ext_constraints Σ) s1 s' ->
   whnf Σ Γ W -> conv Γ Z W (tSort s1) -> sort_index s1 W ->
   ∑ V, whnf Σ Γ V × conv Γ (tUp s1 s' Z) V (tSort s') ×
@@ -645,7 +645,7 @@ Qed.
 
 (** The two weak-head normal ends of a chain agree. *)
 Corollary chain_lagree {Γ W0 Z s0} :
-  typing Σ Γ W0 (tSort s0) -> whnf Σ Γ W0 -> whnf Σ Γ Z ->
+  Σ ⨾ Γ ⊢ W0 : tSort s0 -> whnf Σ Γ W0 -> whnf Σ Γ Z ->
   Chain Σ Γ W0 Z -> lagree Γ W0 Z.
 Proof.
   intros h hW0 hZ ch.
@@ -657,10 +657,10 @@ Qed.
 (** Products related by a chain: the domains convert and the codomains are
     related by chains. *)
 Corollary chain_product_collapse {Γ na sA sB A B na' sA' sB' A' B' s0} :
-  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
   Chain Σ Γ A A' ×
-  (forall a, typing Σ Γ a A -> Chain Σ Γ (B {0 := a}) (B' {0 := a})).
+  (forall a, Σ ⨾ Γ ⊢ a : A -> Chain Σ Γ (B {0 := a}) (B' {0 := a})).
 Proof.
   intros h ch.
   pose proof (chain_lagree h ltac:(apply dn_whnf_prod) ltac:(apply dn_whnf_prod) ch) as la.
@@ -670,7 +670,7 @@ Qed.
 
 (** Neutral types related by a chain convert. *)
 Corollary chain_neutral_collapse {Γ Q1 Q2 s0} :
-  typing Σ Γ Q1 (tSort s0) -> whne Σ Γ Q1 -> whne Σ Γ Q2 ->
+  Σ ⨾ Γ ⊢ Q1 : tSort s0 -> whne Σ Γ Q1 -> whne Σ Γ Q2 ->
   Chain Σ Γ Q1 Q2 -> ∑ r, conv Γ Q1 Q2 (tSort r).
 Proof.
   intros h w1 w2 ch.
@@ -739,7 +739,7 @@ Qed.
     chain, convert at the sort of the first, or are two nodes of a movable
     cumulative block. *)
 Corollary chain_core_collapse {Γ X Y s0} :
-  typing Σ Γ X (tSort s0) -> whnf Σ Γ X -> whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ X : tSort s0 -> whnf Σ Γ X -> whnf Σ Γ Y ->
   is_prod X = false -> lift_core X = X -> lift_core Y = Y ->
   Chain Σ Γ X Y -> conv Γ X Y (tSort s0) + var_nodes Γ X Y.
 Proof.
@@ -755,7 +755,7 @@ Proof.
 Qed.
 
 Corollary chain_ind_collapse {Γ i u l i' u' l' s0} :
-  typing Σ Γ (tInd i u l) (tSort s0) -> Chain Σ Γ (tInd i u l) (tInd i' u' l') ->
+  Σ ⨾ Γ ⊢ tInd i u l : tSort s0 -> Chain Σ Γ (tInd i u l) (tInd i' u' l') ->
   conv Γ (tInd i u l) (tInd i' u' l') (tSort s0) +
   var_nodes Γ (tInd i u l) (tInd i' u' l').
 Proof.
@@ -765,7 +765,7 @@ Proof.
 Qed.
 
 Lemma chain_ind_prod_absurd {Γ i u l na sA sB A B s0} :
-  typing Σ Γ (tInd i u l) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tInd i u l : tSort s0 ->
   Chain Σ Γ (tInd i u l) (tProd na sA sB A B) -> False.
 Proof.
   intros h ch.
@@ -774,7 +774,7 @@ Proof.
 Qed.
 
 Lemma chain_prod_ind_absurd {Γ i u l na sA sB A B s0} :
-  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tInd i u l) -> False.
 Proof.
   intros h ch.
@@ -786,7 +786,7 @@ Qed.
 (** A product is not related to a sort by a chain; arity lifts, typed at
     products, are therefore never types (notes 87 and 88). *)
 Lemma chain_prod_sort_absurd {Γ na sA sB A B s s0} :
-  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tSort s) -> False.
 Proof.
   intros h ch.
@@ -795,7 +795,7 @@ Proof.
 Qed.
 
 Lemma sort_of_type_compare {Γ X s s'} :
-  typing Σ Γ X (tSort s) -> typing Σ Γ X (tSort s') -> eq_sort Σ  s s'.
+  Σ ⨾ Γ ⊢ X : tSort s -> Σ ⨾ Γ ⊢ X : tSort s' -> eq_sort Σ  s s'.
 Proof.
   intros h h'.
   exact (chain_sorts_collapse (typing_wf_local h) (typing_wf_sort wfΣ h)
@@ -807,7 +807,7 @@ Qed.
     replaces the comparison of the two sorts, which lifts falsify (TO_REVIEW
     1.12, note 4). *)
 Lemma chain_sort_relevance {Γ A B s s'} :
-  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Chain Σ Γ A B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   relevance_of_sort s = relevance_of_sort s'.
 Proof.
   intro ch. induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH
@@ -833,8 +833,8 @@ Proof. destruct s; cbn; try reflexivity; discriminate. Qed.
 (** A chain starting at a type of [SProp] stays in [SProp], where every lift
     is trivial, so it collapses to one conversion. *)
 Lemma chain_sprop_conv {Γ A B} :
-  Chain Σ Γ A B -> typing Σ Γ A (tSort sSProp) ->
-  conv Γ A B (tSort sSProp) × typing Σ Γ B (tSort sSProp).
+  Chain Σ Γ A B -> Σ ⨾ Γ ⊢ A : tSort sSProp ->
+  conv Γ A B (tSort sSProp) × Σ ⨾ Γ ⊢ B : tSort sSProp.
 Proof.
   intro ch. induction ch as [A|A X B [r st] ch IH|A s0 s1 B h w l ch IH
     |A s0 s1 B h w l ch IH]; intros hA.
@@ -865,7 +865,7 @@ Qed.
 (** Two types convertible at some sort have comparable sorts: both are typed
     at the conversion sort, and sortings of one type are comparable. *)
 Lemma conv_sorts_agree {Γ A B sa sb r} :
-  typing Σ Γ A (tSort sa) -> typing Σ Γ B (tSort sb) ->
+  Σ ⨾ Γ ⊢ A : tSort sa -> Σ ⨾ Γ ⊢ B : tSort sb ->
   conv Γ A B (tSort r) -> normal_sort_eqb Σ sa sb = true.
 Proof.
   intros hA hB c.
@@ -881,7 +881,7 @@ Qed.
     left binder: weaken the chain under that binder, collapse it there, and
     instantiate the codomains at the bound variable. *)
 Corollary chain_product_codomains {Γ na sA sB A B na' sA' sB' A' B' s0} :
-  typing Σ Γ (tProd na sA sB A B) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
   Chain Σ (Γ ,, vass na sA A) B B'.
 Proof.
@@ -902,7 +902,7 @@ Qed.
     [dtca_Prod], whose codomain sorts agree in relevance only, and the other
     types through Property 1 on the conversion of their cores. *)
 Corollary chain_ctor_agree {Γ X Y sX sY} :
-  typing Σ Γ X (tSort sX) -> typing Σ Γ Y (tSort sY) -> whnf Σ Γ X -> whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ Y : tSort sY -> whnf Σ Γ X -> whnf Σ Γ Y ->
   lift_core X = X -> lift_core Y = Y -> Chain Σ Γ X Y ->
   deep_type_ctor_agree Σ Γ  X Y.
 Proof.

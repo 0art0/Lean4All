@@ -1,8 +1,8 @@
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Import config Primitive.
+From MetaRocq.Common Require Import config Primitive NatRegistration.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICPrimitive
-  PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICUtils PCUICPosition.
+  PCUICLiftSubst PCUICUnivSubst PCUICEquality PCUICUtils PCUICPosition PCUICNatLiteralShape.
 From MetaRocq.PCUIC Require Export PCUICCumulativitySpec PCUICPositivityReduction.
 From MetaRocq.PCUIC Require Export PCUICCases.
 
@@ -68,6 +68,9 @@ Qed.
 
 Reserved Notation "'wf_local' Σ Γ " (at level 9, Σ, Γ at next level).
 
+(* [Σ ⨾ Γ ⊢ t : T] is the notation that is printed; the ASCII form
+   [Σ ;;; Γ |- t : T] is still parsed. *)
+Reserved Notation " Σ ⨾ Γ ⊢ t : T " (at level 50, Γ, t, T at next level).
 Reserved Notation " Σ ;;; Γ |- t : T " (at level 50, Γ, t, T at next level).
 
 
@@ -349,12 +352,12 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
 | type_Rel : forall Σ Γ n decl,
     wf_local Σ Γ ->
     nth_error Γ n = Some decl ->
-    Σ ;;; Γ |- tRel n : lift0 (S n) decl.(decl_type)
+    Σ ⨾ Γ ⊢ tRel n : lift0 (S n) decl.(decl_type)
 
 | type_Sort : forall Σ Γ s,
     wf_local Σ Γ ->
     wf_sort Σ s ->
-    Σ ;;; Γ |- tSort s : tSort (Sort.super s)
+    Σ ⨾ Γ ⊢ tSort s : tSort (Sort.super s)
 
 (* The annotation of a node carries every variable that its rule's premises
    and conclusion speak about, so inverting a derivation returns the node's
@@ -362,14 +365,14 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
 
 | type_Prod : forall Σ Γ na A B s1 s2,
     lift_typing typing Σ Γ (j_vass_s na A s1) ->
-    Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
-    Σ ;;; Γ |- tProd na s1 s2 A B : tSort (Sort.sort_of_product s1 s2)
+    Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
+    Σ ⨾ Γ ⊢ tProd na s1 s2 A B : tSort (Sort.sort_of_product s1 s2)
 
 | type_Lambda : forall Σ Γ na A t B s1 s2,
     lift_typing typing Σ Γ (j_vass_s na A s1) ->
-    Σ ;;; Γ ,, vass na s1 A |- B : tSort s2 ->
-    Σ ;;; Γ ,, vass na s1 A |- t : B ->
-    Σ ;;; Γ |- tLambda na s1 s2 A B t : tProd na s1 s2 A B
+    Σ ⨾ Γ ,, vass na s1 A ⊢ B : tSort s2 ->
+    Σ ⨾ Γ ,, vass na s1 A ⊢ t : B ->
+    Σ ⨾ Γ ⊢ tLambda na s1 s2 A B t : tProd na s1 s2 A B
 
 (* A let is typed by its zeta reduct.  The let-type [tLetIn na b B A] cannot
    be kept: it is itself a let node, so writing it down needs the sort of [A],
@@ -385,9 +388,9 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
    rather than moving onto the node, as it does at [conv_zeta]. *)
 | type_LetIn : forall Σ Γ na b B t A s sA,
     lift_typing typing Σ Γ (Judge (Some b) B (Some s) (Some na.(binder_relevance))) ->
-    Σ ;;; Γ ,, vdef na s b B |- A : tSort sA ->
-    Σ ;;; Γ ,, vdef na s b B |- t : A ->
-    Σ ;;; Γ |- tLetIn na s b B t A : A{0 := b}
+    Σ ⨾ Γ ,, vdef na s b B ⊢ A : tSort sA ->
+    Σ ⨾ Γ ,, vdef na s b B ⊢ t : A ->
+    Σ ⨾ Γ ⊢ tLetIn na s b B t A : A{0 := b}
 
 (* The paranoid premise [Σ ;;; Γ |- tProd na A B : tSort s] is replaced by the
    two premises it is built from.  They are more primitive, and they are what
@@ -399,16 +402,16 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
    existentially. *)
 | type_App : forall Σ Γ t na A B sA sB u,
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-    Σ ;;; Γ |- t : tProd na sA sB A B ->
-    Σ ;;; Γ |- u : A ->
-    Σ ;;; Γ |- tApp na sA sB A B t u : B{0 := u}
+    Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+    Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
+    Σ ⨾ Γ ⊢ u : A ->
+    Σ ⨾ Γ ⊢ tApp na sA sB A B t u : B{0 := u}
 
 | type_Const : forall Σ Γ cst u decl,
     wf_local Σ Γ ->
     declared_constant Σ cst decl ->
     consistent_instance_ext Σ decl.(cst_universes) u ->
-    Σ ;;; Γ |- tConst cst u : decl.(cst_type)@[u]
+    Σ ⨾ Γ ⊢ tConst cst u : decl.(cst_type)@[u]
 
 (* An inductive type and a constructor are FULLY APPLIED, and these two rules
    are what REQUIRES it: the arguments have to fill the whole telescope the
@@ -426,7 +429,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
     (* The type of a saturated node is never a product, so an inductive type's
        type is the SORT of the inductive and not its arity. *)
-    Σ ;;; Γ |- tInd ind u args : tSort (idecl.(ind_sort)@[u])
+    Σ ⨾ Γ ⊢ tInd ind u args : tSort (idecl.(ind_sort)@[u])
 
 | type_Construct : forall Σ Γ ind i u args mdecl idecl cdecl,
     wf_local Σ Γ ->
@@ -437,25 +440,25 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        substitution is a function of them, which is what unicity of typing
        needs.  [type_of_constructor], the declared type of the constructor as a
        function, is no longer the type of any term. *)
-    Σ ;;; Γ |- tConstruct ind i u args : cstr_node_type ind mdecl cdecl u args
+    Σ ⨾ Γ ⊢ tConstruct ind i u args : cstr_node_type ind mdecl cdecl u args
 
 | type_Case : forall Σ Γ ci p c brs indices ps mdecl idecl,
     let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
     let ptm := case_motive predctx p in
     declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
     (* The scrutinee's type is the fully applied NODE, whose arguments are the
        parameters and the indices the match stores.  That its own typing is an
        instance of [type_Ind] is exactly what [ind_inst] of
        [case_side_conditions] provides. *)
-    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+    Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                          mdecl idecl indices predctx  ->
     case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
                         mdecl idecl ptm brs ->
     (* Expose the sorting of the computed result to induction principles. *)
-    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
-    Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c
+    Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
+    Σ ⨾ Γ ⊢ tCase ci p c brs : case_type predctx p indices c
 
 (* [u], [args] and [s] are all read off the node, so nothing this rule speaks
    about is existentially quantified.  [args] is a list of PLAIN terms: it is
@@ -470,7 +473,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        congruence by induction on THIS rule, [PCUICSubstCongr.v] among them,
        are below the typing boundary and [conv_Proj] compares the two instances. *)
     consistent_instance_ext Σ mdecl.(ind_universes) u ->
-    Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+    Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
     #|args| = ind_npars mdecl ->
     (* The parameters are ON the node, so they are duplicated data and they get
        a walk of their own, along the inductive's declared parameters at the
@@ -483,10 +486,10 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     (* Require a sort for the instantiated projection type. The other
        premises do not provide one, and the typing boundary needs it for this typing
        rule. *)
-    Σ ;;; Γ |- subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
+    Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pdecl.(proj_type)@[u] : tSort s ->
     (* The stored sort is coherent with the declared field annotation. *)
     eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
-    Σ ;;; Γ |- tProj p u args s c
+    Σ ⨾ Γ ⊢ tProj p u args s c
         : subst0 (c :: List.rev args) pdecl.(proj_type)@[u]
 
 | type_Fix : forall Σ Γ mfix n decl,
@@ -501,7 +504,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
        the bodies are minor premises of the recursor of the inductive they
        recurse on *)
     All (fun ob => on_obligation (typing Σ) Γ ob) (guard_obligations Σ mfix) ->
-    Σ ;;; Γ |- tFix mfix n : decl.(dtype)
+    Σ ⨾ Γ ⊢ tFix mfix n : decl.(dtype)
 
 | type_CoFix : forall Σ Γ mfix n decl,
     wf_local Σ Γ ->
@@ -510,7 +513,7 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     All_def_type_c (typing Σ) Γ mfix ->
     All_def_body_c (typing Σ) (fix_context mfix) Γ mfix ->
     wf_cofixpoint Σ mfix ->
-    Σ ;;; Γ |- tCoFix mfix n : decl.(dtype)
+    Σ ⨾ Γ ⊢ tCoFix mfix n : decl.(dtype)
 
 | type_Prim : forall Σ Γ p prim_ty cdecl,
     wf_local Σ Γ ->
@@ -518,15 +521,15 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     declared_constant Σ prim_ty cdecl ->
     primitive_invariants (prim_val_tag p) cdecl ->
     primitive_typing_hyps typing Σ Γ p ->
-    Σ ;;; Γ |- tPrim p : prim_type p prim_ty
+    Σ ⨾ Γ ⊢ tPrim p : prim_type p prim_ty
 
  (* Change a term's type by conversion at a common sort. Universe raising
     is expressed separately by [type_Up], [type_Raise] and [type_Lower]. *)
  | type_Conv : forall Σ Γ t A B s,
-    Σ ;;; Γ |- t : A ->
-    Σ ;;; Γ |- B : tSort s ->
+    Σ ⨾ Γ ⊢ t : A ->
+    Σ ⨾ Γ ⊢ B : tSort s ->
    convSpec0 typing Σ Γ  A B (tSort s) ->
-    Σ ;;; Γ |- t : B
+    Σ ⨾ Γ ⊢ t : B
 
 (** Explicit universe lifts (TO_REVIEW 1.12).  [tUp s s' A] is the code
     [A : tSort s] read as a code of [tSort s'].  [leq_sort] relates SProp to
@@ -534,27 +537,27 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     type's relevance.  The three rules come after [type_Conv] so that proofs
     by induction keep their case order. *)
 | type_Up : forall Σ Γ A s s',
-    Σ ;;; Γ |- A : tSort s ->
+    Σ ⨾ Γ ⊢ A : tSort s ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ |- tUp s s' A : tSort s'
+    Σ ⨾ Γ ⊢ tUp s s' A : tSort s'
 
 (* Tarski coherence [El (tUp s s' A) = El A], as two rules that move a term
    between the two types without changing it.  [type_Conv] stays conversion
    only; "types equal up to lifts" is the closure of the three rules. *)
 | type_Raise : forall Σ Γ t A s s',
-    Σ ;;; Γ |- t : A ->
-    Σ ;;; Γ |- A : tSort s ->
+    Σ ⨾ Γ ⊢ t : A ->
+    Σ ⨾ Γ ⊢ A : tSort s ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ |- t : tUp s s' A
+    Σ ⨾ Γ ⊢ t : tUp s s' A
 
 | type_Lower : forall Σ Γ t A s s',
-    Σ ;;; Γ |- t : tUp s s' A ->
-    Σ ;;; Γ |- A : tSort s ->
+    Σ ⨾ Γ ⊢ t : tUp s s' A ->
+    Σ ⨾ Γ ⊢ A : tSort s ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ |- t : A
+    Σ ⨾ Γ ⊢ t : A
 
 (** The arity lift (TO_REVIEW notes 87 and 88).  [tUpA T s' f] is a family
     [f : T] whose arity [T = Π Δ. tSort s] has a first binder, read as a
@@ -566,16 +569,24 @@ Inductive typing `{checker_flags} {gc : GuardChecker} : forall (Σ : global_env_
     [arity_relevant] compares the stored codomain sorts of the arity with the
     ones [arity_up] recomputes: none is propositional (TO_REVIEW note 112). *)
 | type_UpA : forall Σ Γ na sA sB A B s s' sT sU f,
-    Σ ;;; Γ |- f : tProd na sA sB A B ->
-    Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+    Σ ⨾ Γ ⊢ f : tProd na sA sB A B ->
+    Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort sT ->
     arity_concl B = Some s ->
     arity_relevant (tProd na sA sB A B) ->
     wf_sort Σ s' ->
     leq_sort (global_ext_constraints Σ) s s' ->
-    Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
-    Σ ;;; Γ |- tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+    Σ ⨾ Γ ⊢ arity_up (tProd na sA sB A B) s' : tSort sU ->
+    Σ ⨾ Γ ⊢ tUpA (tProd na sA sB A B) s' f : arity_up (tProd na sA sB A B) s'
+(** A literal records its named Nat block. Completed shape evidence is
+    required here; requested-name selection belongs to the importer/checker.
+    The environment's typing justifies the constructor interpretation. *)
+| type_Nat : forall Σ Γ key value md (view : literal_nat_rule_view key md),
+    wf_local Σ Γ ->
+    lookup_env Σ.1 key = Some (InductiveDecl md) ->
+    Σ ⨾ Γ ⊢ tNat (mkInd key 0) value : tInd (mkInd key 0) [] []
 
-where " Σ ;;; Γ |- t : T " := (typing Σ Γ t T)
+where " Σ ⨾ Γ ⊢ t : T " := (typing Σ Γ t T)
+and " Σ ;;; Γ |- t : T " := (typing Σ Γ t T) (only parsing)
 and "'wf_local' Σ Γ " := (All_local_env_c (typing Σ) Γ) (only parsing) : typing_rules_scope.
 #[local] Close Scope typing_rules_scope.
 Derive Signature for typing.
@@ -688,20 +699,35 @@ Coercion All_def_body_c_of : All >-> All_def_body_c.
 
 (* ** Notation for typed conversion *)
 
-Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec _ _ typing Σ Γ t u A) (at level 50, Γ, t, u, A at next level).
+(* Inside the [convSpec0] inductive the notation leaves the typing relation
+   open; from here on it is pinned to [typing].  The notation expands to
+   [convSpec0 typing] itself, so a statement written with it is syntactically
+   the plain application.  The ASCII forms are still parsed. *)
+#[warning="-notation-overridden"]
+Notation " Σ ⨾ Γ ⊢ t ≡ u : A " := (@convSpec0 _ _ typing Σ Γ t u A)
+  (at level 50, Γ, t, u, A at next level, format "Σ  ⨾  Γ  ⊢  t  ≡  u  :  A") : type_scope.
+Notation " Σ ⨾ Γ ⊢ t ≡ u : A " := (@convSpec0 _ _ typing Σ Γ t u A)
+  (at level 50, Γ, t, u, A at next level, format "Σ  ⨾  Γ  ⊢  t  ≡  u  :  A").
+#[warning="-notation-overridden"]
+Notation " Σ ;;; Γ ⊢ t =s u : A " := (@convSpec0 _ _ typing Σ Γ t u A)
+  (at level 50, Γ, t, u, A at next level, only parsing) : type_scope.
+Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec0 _ _ typing Σ Γ t u A)
+  (at level 50, Γ, t, u, A at next level, only parsing) : type_scope.
+Notation " Σ ;;; Γ |- t =s u : A " := (@convSpec0 _ _ typing Σ Γ t u A)
+  (at level 50, Γ, t, u, A at next level, only parsing).
 
 Lemma meta_conv {cf} {gc : GuardChecker} {Σ Γ t A B} :
-    Σ ;;; Γ |- t : A ->
+    Σ ⨾ Γ ⊢ t : A ->
     A = B ->
-    Σ ;;; Γ |- t : B.
+    Σ ⨾ Γ ⊢ t : B.
 Proof.
   intros h []; assumption.
 Qed.
 
 Lemma meta_conv_all {cf} {gc : GuardChecker} {Σ Γ t A Γ' t' A'} :
-    Σ ;;; Γ |- t : A ->
+    Σ ⨾ Γ ⊢ t : A ->
     Γ = Γ' -> t = t' -> A = A' ->
-    Σ ;;; Γ' |- t' : A'.
+    Σ ⨾ Γ' ⊢ t' : A'.
 Proof.
   intros h [] [] []; assumption.
 Qed.
@@ -735,7 +761,7 @@ Module PCUICDeclarationTyping :=
 Include PCUICDeclarationTyping.
 
 Inductive welltyped {cf} {gc : GuardChecker} Σ Γ t : Prop :=
-| iswelltyped A : Σ ;;; Γ |- t : A -> welltyped Σ Γ t.
+| iswelltyped A : Σ ⨾ Γ ⊢ t : A -> welltyped Σ Γ t.
 
 Arguments iswelltyped {cf gc Σ Γ t A} h.
 
@@ -754,14 +780,14 @@ Qed.
 Global Hint Resolve isTypeRel_welltyped : pcuic.
 
 Definition has_sort_isType {cf} {gc : GuardChecker} {Σ} {Γ T} s
-  : Σ ;;; Γ |- T : tSort s -> isType Σ Γ T.
+  : Σ ⨾ Γ ⊢ T : tSort s -> isType Σ Γ T.
 Proof.
   repeat (eexists; tea).
 Defined.
 Global Hint Resolve has_sort_isType : pcuic.
 
 Definition has_sort_isTypeRel {cf} {gc : GuardChecker} {Σ} {Γ T} s r
-  : isSortRel s r -> Σ ;;; Γ |- T : tSort s -> isTypeRel Σ Γ T r.
+  : isSortRel s r -> Σ ⨾ Γ ⊢ T : tSort s -> isTypeRel Σ Γ T r.
 Proof.
   repeat (eexists; tea).
 Defined.
@@ -780,7 +806,7 @@ Definition tybranches {cf} {gc : GuardChecker} Σ Γ ci mdecl idecl p ps ptm n c
       × Σ;;; Γ,,, brctxty.1 |- brctxty.2 : tSort ps)) n ctors brs.
 
 Definition branches_size {cf} {gc : GuardChecker} {Σ Γ ci mdecl idecl p ps ptm brs}
-   (typing_size : forall Σ Γ t T, Σ ;;; Γ |- t : T -> size)
+   (typing_size : forall Σ Γ t T, Σ ⨾ Γ ⊢ t : T -> size)
   {n ctors}
   (a : tybranches Σ Γ ci mdecl idecl p ps ptm n ctors brs) : size :=
   (all2i_size _ (fun i x y p =>
@@ -828,7 +854,7 @@ Section PrimitiveSize.
   Defined.
 End PrimitiveSize.
 
-Definition typing_size `{cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : size.
+Definition typing_size `{cf : checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) : size.
 Proof.
   revert Σ Γ t T d.
   fix typing_size 5.
@@ -896,16 +922,18 @@ Proof.
   - match goal with H1 : size, H2 : size |- _ => exact (S (Nat.max H1 H2)) end.
   (* type_UpA *)
   - match goal with H1 : size, H2 : size, H3 : size |- _ => exact (S (Nat.max H1 (Nat.max H2 H3))) end.
+  (* A literal depends on its local context and completed declaration. *)
+  - exact (S (S (All_local_env_size (typing_size _) _ a))).
 Defined.
 
-Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ;;; Γ |- t : T) : typing_size d > 0.
+Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) : typing_size d > 0.
 Proof.
   induction d; try destruct c0, c1; simpl; try lia.
 Qed.
 
 (** The arity an arity lift is typed along is relevant (TO_REVIEW note 112). *)
 Lemma typing_tUpA_relevant `{checker_flags} {gc : GuardChecker} {Σ Γ T s' f X} :
-  Σ ;;; Γ |- tUpA T s' f : X -> arity_relevant T.
+  Σ ⨾ Γ ⊢ tUpA T s' f : X -> arity_relevant T.
 Proof.
   intro h. remember (tUpA T s' f) as t eqn:e.
   induction h; try discriminate; try exact (IHh1 e).
@@ -1104,7 +1132,7 @@ Defined.
 #[local] Hint Immediate wf_local_app_l : wf.
 
 Lemma typing_wf_local `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T} :
-  Σ ;;; Γ |- t : T -> wf_local Σ Γ.
+  Σ ⨾ Γ ⊢ t : T -> wf_local Σ Γ.
 Proof.
   revert Σ Γ t T.
   fix f 5.
@@ -1140,11 +1168,11 @@ Definition env_prop `{checker_flags} {gc : GuardChecker} (P : forall Σ Γ t T, 
 
 Lemma env_prop_typing `{checker_flags} {gc : GuardChecker} {P Pj PΓ} : env_prop P Pj PΓ ->
   forall Σ (wfΣ : wf Σ.1) (Γ : context) (t T : term),
-    Σ ;;; Γ |- t : T -> P Σ Γ t T.
+    Σ ⨾ Γ ⊢ t : T -> P Σ Γ t T.
 Proof. intros. now apply X. Qed.
 
 Lemma type_Type0_wf `{checker_flags} {gc : GuardChecker} Σ Γ : wf_local Σ Γ ->
-  Σ ;;; Γ |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
+  Σ ⨾ Γ ⊢ tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
   intro wfΓ. apply type_Sort; [exact (wf_local_c_of_wf_local wfΓ)|].
   intros l hin%LevelExprSet.singleton_spec. subst l.
@@ -1159,7 +1187,7 @@ Proof. intros.
 Qed.
 
 Lemma type_Type0 `{checker_flags} {gc : GuardChecker} Σ :
-  Σ ;;; [] |- tSort Sort.type0 : tSort (Sort.super Sort.type0).
+  Σ ⨾ [] ⊢ tSort Sort.type0 : tSort (Sort.super Sort.type0).
 Proof.
   apply type_Type0_wf. constructor.
 Defined.
@@ -1173,7 +1201,7 @@ Proof.
 Defined.
 
 Lemma typing_wf_local_size `{cf : checker_flags} {gc : GuardChecker} {Σ} {Γ t T}
-      (d :Σ ;;; Γ |- t : T) :
+      (d :Σ ⨾ Γ ⊢ t : T) :
   All_local_env_size (@typing_size _ _ _) _ (typing_wf_local d) < typing_size d.
 Proof.
   revert Σ Γ t T d. fix f 5.
@@ -1220,7 +1248,7 @@ Qed.
     which is the same walk for the scrutinee's type. *)
 Lemma ctx_inst_Prop_conj `{cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {P Γ args Δ}
   (c : ctx_inst (typing Σ) Γ args Δ) :
-  (forall Γ' t T (Hty : Σ ;;; Γ' |- t : T),
+  (forall Γ' t T (Hty : Σ ⨾ Γ' ⊢ t : T),
       typing_size Hty <= ctx_inst_size _ (@typing_size cf gc) c ->
       P Σ Γ' t T) ->
   ctx_inst (Prop_conj typing P Σ) Γ args Δ.
@@ -1263,7 +1291,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        PΓ Σ Γ ->
        lift_typing typing Σ Γ (j_vass_s na t s1) ->
        Pj Σ Γ (j_vass_s na t s1) ->
-       Σ ;;; Γ,, vass na s1 t |- b : tSort s2 ->
+       Σ ⨾ Γ,, vass na s1 t ⊢ b : tSort s2 ->
        P Σ (Γ,, vass na s1 t) b (tSort s2) ->
        P Σ Γ (tProd na s1 s2 t b) (tSort (Sort.sort_of_product s1 s2))) ->
 
@@ -1274,9 +1302,9 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        PΓ Σ Γ ->
        lift_typing typing Σ Γ (j_vass_s na t s1) ->
        Pj Σ Γ (j_vass_s na t s1) ->
-       Σ ;;; Γ,, vass na s1 t |- bty : tSort s2 ->
+       Σ ⨾ Γ,, vass na s1 t ⊢ bty : tSort s2 ->
        P Σ (Γ,, vass na s1 t) bty (tSort s2) ->
-       Σ ;;; Γ,, vass na s1 t |- b : bty ->
+       Σ ⨾ Γ,, vass na s1 t ⊢ b : bty ->
        P Σ (Γ,, vass na s1 t) b bty ->
        P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
@@ -1288,9 +1316,9 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        lift_typing typing Σ Γ
          (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
        Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
-       Σ ;;; Γ,, vdef na s b b_ty |- b'_ty : tSort s' ->
+       Σ ⨾ Γ,, vdef na s b b_ty ⊢ b'_ty : tSort s' ->
        P Σ (Γ,, vdef na s b b_ty) b'_ty (tSort s') ->
-       Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
+       Σ ⨾ Γ,, vdef na s b b_ty ⊢ b' : b'_ty ->
        P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
        P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
 
@@ -1303,19 +1331,19 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        PΓ Σ Γ ->
        forall (HA : lift_typing typing Σ Γ (j_vass_s na A sA)),
          Pj Σ Γ (j_vass_s na A sA) ->
-       forall (HB : Σ ;;; Γ ,, vass na sA A |- B : tSort sB),
+       forall (HB : Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB),
          P Σ (Γ ,, vass na sA A) B (tSort sB) ->
-       forall (Ht : Σ ;;; Γ |- t : tProd na sA sB A B),
+       forall (Ht : Σ ⨾ Γ ⊢ t : tProd na sA sB A B),
          P Σ Γ t (tProd na sA sB A B) ->
 
        (* Give a stronger induction hypothesis allowing to crawl under applications *)
-       (forall t' T' (Ht' : Σ ;;; Γ |- t' : T'),
+       (forall t' T' (Ht' : Σ ⨾ Γ ⊢ t' : T'),
           typing_size Ht' <=
             max (typing_size Ht)
               (max (lift_typing_size (@typing_size _ _ _ _) _ HA) (typing_size HB)) ->
           P Σ Γ t' T') ->
 
-       Σ ;;; Γ |- u : A -> P Σ Γ u A ->
+       Σ ⨾ Γ ⊢ u : A -> P Σ Γ u A ->
        P Σ Γ (tApp na sA sB A B t u) (B{0 := u})) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
@@ -1323,7 +1351,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
        PΓ Σ Γ ->
        declared_constant Σ.1 cst decl ->
        consistent_instance_ext Σ decl.(cst_universes) u ->
-       P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
+       P Σ Γ (tConst cst u) (cst_type decl)@[u]) ->
 
    (* The two saturated nodes carry a walk over their arguments, so the
       hypothesis carries it at the conjoined relation, as [ind_inst] is carried
@@ -1356,7 +1384,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         wf_predicate mdecl idecl p ->
         consistent_instance_ext Σ (ind_universes mdecl) p.(puinst) ->
-        forall pret : Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps,
+        forall pret : Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps,
         P Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
         wf_local Σ (Γ ,,, predctx) ->
         PΓ Σ (Γ ,,, predctx) ->
@@ -1364,7 +1392,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
         isSortRel ps ci.(ci_relevance) ->
         ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
           (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-        Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+        Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
         P Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
         isCoFinite mdecl.(ind_finite) = false ->
         let ptm := case_motive predctx p in
@@ -1378,7 +1406,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
         eta_record idecl = false ->
         p.(pindices) = indices ->
         p.(psort) = ps ->
-        Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+        Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
         P Σ Γ (case_type predctx p indices c) (tSort ps) ->
         P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
@@ -1386,19 +1414,19 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
          mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
        on_global_env Pj Σ.1 -> PΓ Σ Γ ->
        consistent_instance_ext Σ mdecl.(ind_universes) u ->
-       Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+       Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
        P Σ Γ c (tInd p.(proj_ind) u args) ->
        #|args| = ind_npars mdecl ->
        ctx_inst (Prop_conj typing P Σ) Γ args
-         (List.rev (subst_instance u (ind_params mdecl : context))) ->
-       Σ ;;; Γ |- subst0 (c :: List.rev args)
-                    (subst_instance u pdecl.(proj_type)) : tSort s ->
+         (List.rev (ind_params mdecl : context)@[u]) ->
+       Σ ⨾ Γ ⊢ subst0 (c :: List.rev args)
+                    pdecl.(proj_type)@[u] : tSort s ->
        P Σ Γ (subst0 (c :: List.rev args)
-                (subst_instance u pdecl.(proj_type))) (tSort s) ->
+                pdecl.(proj_type)@[u]) (tSort s) ->
        eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
        P Σ Γ (tProj p u args s c)
              (subst0 (c :: List.rev args)
-                (subst_instance u pdecl.(proj_type)))) ->
+                pdecl.(proj_type)@[u])) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
        let types := fix_context mfix in
@@ -1438,17 +1466,17 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A B : term) s,
        PΓ Σ Γ ->
-       Σ ;;; Γ |- t : A ->
+       Σ ⨾ Γ ⊢ t : A ->
        P Σ Γ t A ->
-       Σ ;;; Γ |- B : tSort s ->
+       Σ ⨾ Γ ⊢ B : tSort s ->
        P Σ Γ B (tSort s) ->
-       Σ ;;; Γ |- A =s B : tSort s ->
+       Σ ⨾ Γ ⊢ A ≡ B : tSort s ->
        P Σ Γ t B) ->
 
    (* type_Up, type_Raise, type_Lower *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -1456,9 +1484,9 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- t : A ->
+       Σ ⨾ Γ ⊢ t : A ->
        P Σ Γ t A ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -1466,9 +1494,9 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- t : tUp s s' A ->
+       Σ ⨾ Γ ⊢ t : tUp s s' A ->
        P Σ Γ t (tUp s s' A) ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -1477,22 +1505,27 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} {gc : GuardChecker} :
    (* type_UpA *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) na sA sB A B s s' sT sU f,
        PΓ Σ Γ ->
-       Σ ;;; Γ |- f : tProd na sA sB A B ->
+       Σ ⨾ Γ ⊢ f : tProd na sA sB A B ->
        P Σ Γ f (tProd na sA sB A B) ->
-       Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+       Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort sT ->
        P Σ Γ (tProd na sA sB A B) (tSort sT) ->
        arity_concl B = Some s ->
        arity_relevant (tProd na sA sB A B) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
-       Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+       Σ ⨾ Γ ⊢ arity_up (tProd na sA sB A B) s' : tSort sU ->
        P Σ Γ (arity_up (tProd na sA sB A B)  s') (tSort sU) ->
        P Σ Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+   (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ)
+       key value md (view : literal_nat_rule_view key md),
+       on_global_env Pj Σ.1 -> PΓ Σ Γ ->
+       lookup_env Σ.1 key = Some (InductiveDecl md) ->
+       P Σ Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
 
       env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat Σ wfΣ Γ t T H.
   (* NOTE (Danil): while porting to 8.9, I had to split original "pose" into 2 pieces,
     otherwise it takes forever to execure the "pose", for some reason *)
   pose proof (@Fix_F { Σ & { wfΣ : wf Σ.1 & { Γ & { t & { T & Σ ;;; Γ |- t : T }}}}}) as p0.
@@ -1895,6 +1928,7 @@ Proof.
     -- eapply XRaise; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XLower; eauto; unshelve eapply X14; simpl; eauto; lia.
     -- eapply XUpA; eauto; unshelve eapply X14; simpl; eauto; lia.
+    -- eapply XNat; eauto. apply Hdecls. cbn;lia.
 Qed.
 
 Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
@@ -1923,7 +1957,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         PΓ Σ Γ ->
         lift_typing typing Σ Γ (j_vass_s na t s1) ->
         Pj Σ Γ (j_vass_s na t s1) ->
-        Σ ;;; Γ,, vass na s1 t |- b : tSort s2 ->
+        Σ ⨾ Γ,, vass na s1 t ⊢ b : tSort s2 ->
         P Σ (Γ,, vass na s1 t) b (tSort s2) ->
         P Σ Γ (tProd na s1 s2 t b) (tSort (Sort.sort_of_product s1 s2))) ->
 
@@ -1932,9 +1966,9 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         PΓ Σ Γ ->
         lift_typing typing Σ Γ (j_vass_s na t s1) ->
         Pj Σ Γ (j_vass_s na t s1) ->
-        Σ ;;; Γ,, vass na s1 t |- bty : tSort s2 ->
+        Σ ⨾ Γ,, vass na s1 t ⊢ bty : tSort s2 ->
         P Σ (Γ,, vass na s1 t) bty (tSort s2) ->
-        Σ ;;; Γ,, vass na s1 t |- b : bty ->
+        Σ ⨾ Γ,, vass na s1 t ⊢ b : bty ->
         P Σ (Γ,, vass na s1 t) b bty ->
         P Σ Γ (tLambda na s1 s2 t bty b) (tProd na s1 s2 t bty)) ->
 
@@ -1944,9 +1978,9 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         lift_typing typing Σ Γ
           (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
         Pj Σ Γ (Judge (Some b) b_ty (Some s) (Some na.(binder_relevance))) ->
-        Σ ;;; Γ,, vdef na s b b_ty |- b'_ty : tSort s' ->
+        Σ ⨾ Γ,, vdef na s b b_ty ⊢ b'_ty : tSort s' ->
         P Σ (Γ,, vdef na s b b_ty) b'_ty (tSort s') ->
-        Σ ;;; Γ,, vdef na s b b_ty |- b' : b'_ty ->
+        Σ ⨾ Γ,, vdef na s b b_ty ⊢ b' : b'_ty ->
         P Σ (Γ,, vdef na s b b_ty) b' b'_ty ->
         P Σ Γ (tLetIn na s b b_ty b' b'_ty) (b'_ty {0 := b})) ->
 
@@ -1954,10 +1988,10 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
             na A B sA sB u,
         PΓ Σ Γ ->
         lift_typing typing Σ Γ (j_vass_s na A sA) -> Pj Σ Γ (j_vass_s na A sA) ->
-        Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
+        Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
         P Σ (Γ ,, vass na sA A) B (tSort sB) ->
-        Σ ;;; Γ |- t : tProd na sA sB A B -> P Σ Γ t (tProd na sA sB A B) ->
-        Σ ;;; Γ |- u : A -> P Σ Γ u A ->
+        Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> P Σ Γ t (tProd na sA sB A B) ->
+        Σ ⨾ Γ ⊢ u : A -> P Σ Γ u A ->
         P Σ Γ (tApp na sA sB A B t u) (B{0 := u})) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) cst u (decl : constant_body),
@@ -1965,7 +1999,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
         PΓ Σ Γ ->
         declared_constant Σ.1 cst decl ->
         consistent_instance_ext Σ decl.(cst_universes) u ->
-        P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
+        P Σ Γ (tConst cst u) (cst_type decl)@[u]) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u args
           mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
@@ -1996,14 +2030,14 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
       wf_predicate mdecl idecl p ->
       consistent_instance_ext Σ (ind_universes mdecl) p.(puinst) ->
       wf_local Σ (Γ ,,, predctx) ->
-      forall pret : Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps,
+      forall pret : Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps,
       P Σ (Γ ,,, predctx) p.(preturn) (tSort ps) ->
       PΓ Σ (Γ ,,, predctx) ->
       is_allowed_ind_elimination idecl.(ind_kelim) ps ->
       isSortRel ps ci.(ci_relevance) ->
       ctx_inst (Prop_conj typing P Σ) Γ (p.(pparams) ++ indices)
         (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-      Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+      Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
       P Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
       isCoFinite mdecl.(ind_finite) = false ->
       let ptm := case_motive predctx p in
@@ -2017,7 +2051,7 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
       eta_record idecl = false ->
       p.(pindices) = indices ->
       p.(psort) = ps ->
-      Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+      Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
       P Σ Γ (case_type predctx p indices c) (tSort ps) ->
       P Σ Γ (tCase ci p c brs) (case_type predctx p indices c)) ->
 
@@ -2025,19 +2059,19 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
           mdecl idecl cdecl pdecl (isdecl : declared_projection Σ.1 p mdecl idecl cdecl pdecl) args s,
         on_global_env Pj Σ.1 -> PΓ Σ Γ ->
         consistent_instance_ext Σ mdecl.(ind_universes) u ->
-        Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
+        Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
         P Σ Γ c (tInd p.(proj_ind) u args) ->
         #|args| = ind_npars mdecl ->
         ctx_inst (Prop_conj typing P Σ) Γ args
-          (List.rev (subst_instance u (ind_params mdecl : context))) ->
-        Σ ;;; Γ |- subst0 (c :: List.rev args)
-                     (subst_instance u pdecl.(proj_type)) : tSort s ->
+          (List.rev (ind_params mdecl : context)@[u]) ->
+        Σ ⨾ Γ ⊢ subst0 (c :: List.rev args)
+                     pdecl.(proj_type)@[u] : tSort s ->
         P Σ Γ (subst0 (c :: List.rev args)
-                 (subst_instance u pdecl.(proj_type))) (tSort s) ->
+                 pdecl.(proj_type)@[u]) (tSort s) ->
         eq_sort Σ  (subst_instance_sort u pdecl.(proj_sort)) s ->
        P Σ Γ (tProj p u args s c)
               (subst0 (c :: List.rev args)
-                 (subst_instance u pdecl.(proj_type)))) ->
+                 pdecl.(proj_type)@[u])) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (mfix : mfixpoint) (n : nat) decl,
         let types := fix_context mfix in
@@ -2077,17 +2111,17 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A B : term) s,
         PΓ Σ Γ ->
-        Σ ;;; Γ |- t : A ->
+        Σ ⨾ Γ ⊢ t : A ->
         P Σ Γ t A ->
-        Σ ;;; Γ |- B : tSort s ->
+        Σ ⨾ Γ ⊢ B : tSort s ->
         P Σ Γ B (tSort s) ->
-        Σ ;;; Γ |- A =s B : tSort s ->
+        Σ ⨾ Γ ⊢ A ≡ B : tSort s ->
         P Σ Γ t B) ->
 
    (* type_Up, type_Raise, type_Lower *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -2095,9 +2129,9 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- t : A ->
+       Σ ⨾ Γ ⊢ t : A ->
        P Σ Γ t A ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -2105,9 +2139,9 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (t A : term) (s s' : sort),
        PΓ Σ Γ ->
-       Σ ;;; Γ |- t : tUp s s' A ->
+       Σ ⨾ Γ ⊢ t : tUp s s' A ->
        P Σ Γ t (tUp s s' A) ->
-       Σ ;;; Γ |- A : tSort s ->
+       Σ ⨾ Γ ⊢ A : tSort s ->
        P Σ Γ A (tSort s) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
@@ -2116,22 +2150,28 @@ Lemma typing_ind_env `{cf : checker_flags} {gc : GuardChecker} :
    (* type_UpA *)
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) na sA sB A B s s' sT sU f,
        PΓ Σ Γ ->
-       Σ ;;; Γ |- f : tProd na sA sB A B ->
+       Σ ⨾ Γ ⊢ f : tProd na sA sB A B ->
        P Σ Γ f (tProd na sA sB A B) ->
-       Σ ;;; Γ |- tProd na sA sB A B : tSort sT ->
+       Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort sT ->
        P Σ Γ (tProd na sA sB A B) (tSort sT) ->
        arity_concl B = Some s ->
        arity_relevant (tProd na sA sB A B) ->
        wf_sort Σ s' ->
        leq_sort (global_ext_constraints Σ) s s' ->
-       Σ ;;; Γ |- arity_up (tProd na sA sB A B) s' : tSort sU ->
+       Σ ⨾ Γ ⊢ arity_up (tProd na sA sB A B) s' : tSort sU ->
        P Σ Γ (arity_up (tProd na sA sB A B)  s') (tSort sU) ->
        P Σ Γ (tUpA (tProd na sA sB A B) s' f) (arity_up (tProd na sA sB A B) s')) ->
+
+    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ)
+       key value md (view : literal_nat_rule_view key md),
+       on_global_env Pj Σ.1 -> PΓ Σ Γ ->
+       lookup_env Σ.1 key = Some (InductiveDecl md) ->
+       P Σ Γ (tNat (mkInd key 0) value) (tInd (mkInd key 0) [] [])) ->
 
        env_prop P Pj PΓ.
 Proof.
   intros P Pj Pdecl PΓ; unfold env_prop.
-  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA Σ wfΣ Γ t T H.
+  intros Xj XΓ X X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 XUp XRaise XLower XUpA XNat Σ wfΣ Γ t T H.
   apply typing_ind_env_app_size; eauto.
 Qed.
 
@@ -2193,7 +2233,7 @@ Hint Resolve lift_typing_wf_local : wf.
     [type_UpA] introduces the node, and the conversion and lift rules keep
     the term. *)
 Lemma typing_tUpA_arity `{checker_flags} {gc : GuardChecker} {Σ Γ T s' f X} :
-  Σ ;;; Γ |- tUpA T s' f : X -> ∑ s, arity_concl T = Some s.
+  Σ ⨾ Γ ⊢ tUpA T s' f : X -> ∑ s, arity_concl T = Some s.
 Proof.
   intros d. remember (tUpA T s' f) as t eqn:e.
   induction d; try discriminate; eauto.

@@ -17,7 +17,7 @@ From MetaRocq.PCUIC.Syntax Require Import PCUICOnFreeVars.
 From MetaRocq.PCUIC.Typing Require Import PCUICClosedTyp.
 From MetaRocq.PCUIC.Conversion Require Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalRenaming
   PCUICNormalComparisonInduction PCUICNormalSound PCUICComputationalNormalSound.
-From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate TemplateNatLiteralComparison.
 From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionHeadRanks.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import PCUICCertifiedComparisonOrder.
@@ -107,12 +107,12 @@ Proof. intro g. econstructor; [exact g|constructor]. Qed.
 
 (** Two sorts of one type are both propositional or neither. *)
 Lemma sort_sprop_agree Γ A s s' :
- typing Σ Γ A (tSort s) -> typing Σ Γ A (tSort s') -> Sort.is_sprop s = Sort.is_sprop s'.
+ Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A : tSort s' -> Sort.is_sprop s = Sort.is_sprop s'.
 Proof. exact (PCUICNormalComplete.sort_is_prop_unique wfΣ hNorm hInj). Qed.
 
 (** An answer that is complete is correct, by soundness. *)
 Lemma progress_of_answer Γ t u A A' answer
- (left : typing Σ Γ t A) (right : typing Σ Γ u A') (comparable : lazy_delta_base_types Σ Γ A A') :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A') (comparable : lazy_delta_base_types Σ Γ A A') :
  exec (Untyped.conv_step declarations universes (trans_local Γ) (trans t) (trans u)) (Some answer) ->
  (@untyped_related cf gc pc pst Σ Γ t u -> answer = true) ->
  @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
@@ -146,7 +146,7 @@ Proof. destruct x; cbn; intro h; first [exact I|contradiction]. Qed.
 Lemma lift_core_unlifted x : unlifted x -> lift_core x = x.
 Proof. destruct x; cbn; intro h; first [reflexivity|contradiction]. Qed.
 
-Lemma sorted_not_upA Γ t k : typing Σ Γ t (tSort k) -> match t with tUpA _ _ _ => False | _ => True end.
+Lemma sorted_not_upA Γ t k : Σ ⨾ Γ ⊢ t : tSort k -> match t with tUpA _ _ _ => False | _ => True end.
 Proof. intro h. destruct t; try exact I. exact (PCUICErasureNormalDeterminism.upA_not_type wfΣ hNorm hInj h). Qed.
 
 Lemma lift_core_not_up x : not_up x -> lift_core x = x.
@@ -188,7 +188,7 @@ Proof.
 Qed.
 
 (** A lifted term is a type. *)
-Lemma up_sorted Γ t A : typing Σ Γ t A -> ~ unlifted t -> ∑ k, typing Σ Γ t (tSort k).
+Lemma up_sorted Γ t A : Σ ⨾ Γ ⊢ t : A -> ~ unlifted t -> ∑ k, Σ ⨾ Γ ⊢ t : tSort k.
 Proof.
  intros h nu. destruct t; try (exfalso; exact (nu I)).
  destruct (inversion_tUp h) as [inner [w l]]. eexists; exact (type_Up _ _ _ _ _ inner w l).
@@ -196,9 +196,9 @@ Qed.
 
 (** When one operand of a comparable pair is a type, so is the other. *)
 Lemma comparable_types_sorted Γ t u A A' :
- typing Σ Γ t A -> typing Σ Γ u A' -> lazy_delta_base_types Σ Γ A A' ->
- (∑ k, typing Σ Γ t (tSort k)) + (∑ k, typing Σ Γ u (tSort k)) ->
- ∑ k k', typing Σ Γ t (tSort k) × typing Σ Γ u (tSort k').
+ Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A' -> lazy_delta_base_types Σ Γ A A' ->
+ (∑ k, Σ ⨾ Γ ⊢ t : tSort k) + (∑ k, Σ ⨾ Γ ⊢ u : tSort k) ->
+ ∑ k k', Σ ⨾ Γ ⊢ t : tSort k × Σ ⨾ Γ ⊢ u : tSort k'.
 Proof.
  intros left right comparable [[k tk]|[k uk]].
  - exists k. destruct comparable as [ch|(s0 & s0' & [-> ->])].
@@ -215,7 +215,7 @@ Proof.
 Qed.
 
 (** The sort of a type is itself typed at its successor. *)
-Lemma sorted_sort Γ X r : typing Σ Γ X (tSort r) -> typing Σ Γ (tSort r) (tSort (Sort.super r)).
+Lemma sorted_sort Γ X r : Σ ⨾ Γ ⊢ X : tSort r -> Σ ⨾ Γ ⊢ tSort r : tSort (Sort.super r).
 Proof.
  intro h. destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [ss sortS].
  exact (type_Sort _ _ _ (typing_wf_local h) (typing_sort_wf wfΣ sortS)).
@@ -223,7 +223,7 @@ Qed.
 
 (** A weak head normal form of a sort has a certificate whose weak head
     reduct is itself. *)
-Lemma fresh_whnf Γ X r : C.whnf Σ Γ X -> typing Σ Γ X (tSort r) ->
+Lemma fresh_whnf Γ X r : C.whnf Σ Γ X -> Σ ⨾ Γ ⊢ X : tSort r ->
  {n & {nA & {A' & C.deep_normal Σ Γ X n (tSort r) nA (Sort.super r) *
    C.certified_derivation Σ (C.nj_normal_whnf Γ X n A' nA (Sort.super r))}}}.
 Proof.
@@ -249,7 +249,7 @@ Definition movable_head_related Γ t u : Type :=
   PCUICChainCollapse.var_nodes (Σ := Σ) Γ t u × ∥ PCUICConversionChain.Chain Σ Γ t u ∥.
 
 Definition head_comparison Γ t u A : Type :=
-  (∥ convSpec0 typing Σ Γ t u A ∥ +
+  (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ +
     (is_prod t = true × is_prod u = true × ∥ PCUICConversionChain.Chain Σ Γ t u ∥)) +
   movable_head_related Γ t u.
 
@@ -282,12 +282,35 @@ Record untyped_head_obligations := {
 
 (** ** The value step *)
 
+(** Binary rejection rules out both ways operands can be related. Literal
+    codes cannot live at sorts; at chained types an erased join gives an
+    ordinary conversion, which contradicts typed literal injectivity. *)
+Lemma native_disjoint_unrelated Γ t u A B
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : B)
+ (comparable : lazy_delta_base_types Σ Γ A B)
+ (binary : template_native_disjoint (trans t) (trans u) = true) :
+ @untyped_related cf gc pc pst Σ Γ t u -> False.
+Proof.
+ intros [join|(k & k' & atSort & rest)].
+ - destruct comparable as [chain|(k & k' & [-> ->])].
+   + destruct (TemplateConversionVerdicts.TemplateConversionErasureCoherence.template_erased_join_conversion
+       wfΣ hInj hHeads hNorm hComparison join left right chain) as [converted].
+     eapply (template_native_disjoint_not_convertible wfΣ hNorm hInj hHeads);
+       [exact left|exact (conv_typing wfΣ _ _ _ _ converted).2|exact binary|exact converted].
+   + assert (none : template_native_disjoint (trans t) (trans u) = false).
+     { eapply (template_native_disjoint_code_false wfΣ hNorm hInj). exact left. }
+     congruence.
+ - assert (none : template_native_disjoint (trans t) (trans u) = false).
+   { eapply (template_native_disjoint_code_false wfΣ hNorm hInj). exact atSort. }
+   congruence.
+Qed.
+
 Theorem values_complete (ho : untyped_head_obligations) Γ t u A A' s s' n nA
  (certL : C.deep_normal Σ Γ t n A nA s)
  (earlier : forall child, task_lt child (utask_values Γ t u A A' s s' n nA certL) ->
    @task_progress cf gc pc pst Σ declarations backend engine child)
- (left : typing Σ Γ t A) (right : typing Σ Γ u A') (sorted : typing Σ Γ A (tSort s))
- (sorted' : typing Σ Γ A' (tSort s')) (comparable : lazy_delta_base_types Σ Γ A A') :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A') (sorted : Σ ⨾ Γ ⊢ A : tSort s)
+ (sorted' : Σ ⨾ Γ ⊢ A' : tSort s') (comparable : lazy_delta_base_types Σ Γ A A') :
  @value_progress cf gc pc pst Σ declarations backend engine Γ t u A.
 Proof.
  assert (leftIH : forall child, task_size child < nf_core_size n ->
@@ -305,6 +328,12 @@ Proof.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
    eapply graph_bind; [exact proofG|]. constructor. }
+ destruct (template_native_disjoint (trans t) (trans u)) eqn:binary.
+ { apply (progress_of_answer Γ t u A A' false left right comparable).
+   - unfold Untyped.conv_step. rewrite shortcut.
+     eapply graph_bind; [exact proofG|]. rewrite binary. constructor.
+   - intro related. exfalso.
+     exact (native_disjoint_unrelated Γ t u A A' left right comparable binary related). }
  assert (sprop' : Sort.is_sprop s' = false).
  { destruct comparable as [ch|(s0 & s0' & [-> ->])].
    - destruct (Sort.is_sprop s') eqn:isS'; [|reflexivity].
@@ -364,7 +393,7 @@ Proof.
  destruct (template_partial_shortcut (trans t') (trans t'0)) eqn:shortcut'.
  { apply (progress_of_answer Γ t u A A' true left right comparable); [|reflexivity].
    unfold Untyped.conv_step. rewrite shortcut.
-   eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+   eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
    eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. constructor. }
  (* A lifted head is a type, and so is the other: both are compared
@@ -398,7 +427,7 @@ Proof.
      (inr (kX; kY; (eq_refl, eq_refl))) ltac:(destruct kX; reflexivity)) as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    - unfold Untyped.conv_step. rewrite shortcut.
-     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'.
      rewrite <- (trans_lift_core t'), <- (trans_lift_core t'0). exact headG.
@@ -423,7 +452,7 @@ Proof.
      as [answer [headG complete]].
    apply (progress_of_answer Γ t u A A' answer left right comparable).
    + unfold Untyped.conv_step. rewrite shortcut.
-     eapply graph_bind; [exact proofG|]. cbn [Untyped.pure].
+     eapply graph_bind; [exact proofG|]. rewrite binary. cbn [Untyped.pure].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfT)|].
      eapply graph_bind; [exact (graph_whnf _ _ _ whnfU)|]. rewrite shortcut'. exact headG.
    + intro rel.

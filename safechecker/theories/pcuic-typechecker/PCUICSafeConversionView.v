@@ -100,7 +100,7 @@ Defined.
 Lemma certified_normal_weak_head_accessible
     (wfΣ : wf Σ) (hNorm : C.DeepNormalizationIn Σ)
     (hInj : DeepTypeCtorInjStatement Σ) {Γ t A s}
-    (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
+    (typed : Σ ⨾ Γ ⊢ t : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s)
     (nonproof : Sort.is_sprop s = false) :
     Acc (fun x y => inhabited (C.whred1 Σ Γ y x)) t.
 Proof.
@@ -852,7 +852,7 @@ Definition reduction_view Γ A t u : conversion_view Γ A t u :=
 (** Equality is checked before inspecting the type or looking for reductions.
     Equality of the Template views alone does not justify this branch. *)
 Definition conversion_viewc {Γ A s}
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) (t u : term) : conversion_view Γ A t u.
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (t u : term) : conversion_view Γ A t u.
 Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ViewReflexive same).
@@ -863,8 +863,8 @@ Proof.
 Defined.
 
 Definition reflexivity_conversion {Γ t u A}
-    (ht : ∥ typing Σ Γ t A ∥) (same : t = u) :
-    ∥ convSpec0 typing Σ Γ  t u A ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (same : t = u) :
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof. subst u. sq. now apply conv_Refl. Defined.
 
 Context (wfΣ : ∥ wf Σ ∥) (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥).
@@ -874,8 +874,8 @@ Context (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥).
     assumption.  What it JUSTIFIES is a proposition, which is where the
     injectivity assumption is used and therefore erased. *)
 Definition shallow_step_sound {Γ t u A} (h : shallow_step Γ t u)
-    (ht : ∥ typing Σ Γ t A ∥) :
-    ∥ typing Σ Γ u A * convSpec0 typing Σ Γ  t u A ∥.
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
+    ∥ (Σ ⨾ Γ ⊢ u : A) * (Σ ⨾ Γ ⊢ t ≡ u : A) ∥.
 Proof.
   sq.
   pose proof (ComputationalSoundness.normal_derivation_elementary_reduction_sound
@@ -887,14 +887,14 @@ Defined.
     normalization. Its execution follows only the shallow step search; the
     accessibility proof and the certified conversion premises are erased. *)
 Definition typed_head_step_rel Γ A (x y : term) : Prop :=
-  inhabited (C.whred1 Σ Γ y x) /\ inhabited (typing Σ Γ x A).
+  inhabited (C.whred1 Σ Γ y x) /\ inhabited (Σ ⨾ Γ ⊢ x : A).
 
 (** The universe decision does not inspect the assigned type. Conversion
     transport justifies reading the result at any common type of the sorts. *)
 Definition sort_conversion {Γ sl sr A}
-    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tSort sl : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ tSort sr : A ∥)
     (equal : normal_sort_eqb Σ sl sr = true) :
-    ∥ convSpec0 typing Σ Γ  (tSort sl) (tSort sr) A ∥.
+    ∥ Σ ⨾ Γ ⊢ tSort sl ≡ tSort sr : A ∥.
 Proof.
   sq. eapply (conv_retarget (wfΣ := wfΣ)); [|exact ht].
   apply conv_Sort.
@@ -905,8 +905,8 @@ Proof.
 Defined.
 
 Lemma sort_conversion_universe_agreement {Γ sl sr A}
-    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  (tSort sl) (tSort sr) A ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ tSort sl : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ tSort sr : A ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢ tSort sl ≡ tSort sr : A ∥) :
     normal_sort_eqb Σ sl sr = true.
 Proof.
   destruct wfΣ as [w], hInj as [injective], ht as [ht], hu as [hu], converted as [converted].
@@ -925,8 +925,8 @@ Proof.
 Qed.
 
 Definition compare_sort_conversion {Γ sl sr A}
-    (ht : ∥ typing Σ Γ (tSort sl) A ∥) (hu : ∥ typing Σ Γ (tSort sr) A ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  (tSort sl) (tSort sr) A ∥).
+    (ht : ∥ Σ ⨾ Γ ⊢ tSort sl : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ tSort sr : A ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ tSort sl ≡ tSort sr : A ∥).
 Proof.
   destruct (normal_sort_eqb Σ sl sr) eqn:equal.
   - exact (ConvSuccess (sort_conversion ht hu equal)).
@@ -938,8 +938,8 @@ Proof.
 Defined.
 
 Definition try_sort_conversion {Γ t u A}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)) :=
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥) :
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)) :=
   match t as t0, u as u0 return
       ∥ typing Σ Γ t0 A ∥ -> ∥ typing Σ Γ u0 A ∥ ->
       option (conversion_result (∥ convSpec0 typing Σ Γ  t0 u0 A ∥)) with
@@ -960,8 +960,8 @@ Definition app_annotations_compatible (na : aname) (sA sB : sort)
   && (relevance_of_sort sB == relevance_of_sort sB').
 
 Lemma application_annotations_refuted {Γ na sa sb D B f a na' sa' sb' D' B' g b T}
-    (ht : ∥ typing Σ Γ (tApp na sa sb D B f a) T ∥)
-    (hu : ∥ typing Σ Γ (tApp na' sa' sb' D' B' g b) T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sa sb D B f a : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' D' B' g b : T ∥)
     (failed : app_annotations_compatible na sa sb na' sa' sb' = false) :
   ∥ declarative_neutral_agree Σ Γ
     (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥ -> False.
@@ -980,12 +980,12 @@ Context (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
     domains are related by a [Chain] (TO_REVIEW 1.12, note 37), which is a
     conversion when the two sorts agree. *)
 Lemma prod_domains_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
-    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T ∥)
     (sortsA : compare_sort Σ Conv sA sA')
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
-    ∥ convSpec0 typing Σ Γ  A A' (tSort sA) ∥.
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ∥.
 Proof.
   pose proof (fst (prod_components_conversion_inverse wfΣ hInj ht hu converted)) as [domains].
   pose proof (prod_domain wfΣ ht) as [hA]. pose proof (prod_domain wfΣ hu) as [hA'].
@@ -1005,13 +1005,13 @@ Qed.
     the codomain forms compare, and soundness across the bridge of the two
     domains gives the codomain conversion. *)
 Lemma prod_codomains_conversion_inverse {Γ na na' sA sA' sB sB' A A' B B' T}
-    (ht : ∥ typing Σ Γ (tProd na sA sB A B) T ∥)
-    (hu : ∥ typing Σ Γ (tProd na' sA' sB' A' B') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tProd na sA sB A B : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sA sA') (sortsB : compare_sort Σ Conv sB sB')
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tProd na sA sB A B) (tProd na' sA' sB' A' B') T ∥) :
-    ∥ convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ∥.
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : T ∥) :
+    ∥ Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ∥.
 Proof.
   pose proof (fst (prod_components_conversion_inverse wfΣ hInj ht hu converted)) as [domains].
   destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison],
@@ -1056,8 +1056,8 @@ Proof.
 Qed.
 
 Lemma certified_weak_head_accessible_sq {Γ t A s}
-    (typed : ∥ typing Σ Γ t A ∥)
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (nonproof : Sort.is_sprop s = false) :
     Acc (fun x y => inhabited (C.whred1 Σ Γ y x)) t.
 Proof.
@@ -1074,7 +1074,7 @@ Proof.
 Qed.
 
 Lemma typed_head_well_founded Γ A s
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (nonproof : Sort.is_sprop s = false) :
     well_founded (typed_head_step_rel Γ A).
 Proof.
@@ -1100,9 +1100,9 @@ Section PrefixWalk.
 Context (Γ : context).
 
 Definition prefix_comparator : Type :=
-  forall a b B sB, ∥ typing Σ Γ a B ∥ -> ∥ typing Σ Γ b B ∥ ->
-    ∥ typing Σ Γ B (tSort sB) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  a b B ∥).
+  forall a b B sB, ∥ Σ ⨾ Γ ⊢ a : B ∥ -> ∥ Σ ⨾ Γ ⊢ b : B ∥ ->
+    ∥ Σ ⨾ Γ ⊢ B : tSort sB ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ a ≡ b : B ∥).
 
 Record telescope_walk_support : Type := {
   telescope_covered : list term -> context -> Prop;
@@ -1117,9 +1117,9 @@ Record telescope_walk_support : Type := {
 Definition supported_prefix_comparator (support : telescope_walk_support) : Type :=
   forall na a b B sB args tel,
     support.(telescope_covered) (a :: args) (vass na sB B :: tel) ->
-    ∥ typing Σ Γ a B ∥ -> ∥ typing Σ Γ b B ∥ ->
-    ∥ typing Σ Γ B (tSort sB) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  a b B ∥).
+    ∥ Σ ⨾ Γ ⊢ a : B ∥ -> ∥ Σ ⨾ Γ ⊢ b : B ∥ ->
+    ∥ Σ ⨾ Γ ⊢ B : tSort sB ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ a ≡ b : B ∥).
 
 Lemma telescope_covered_cons_move (support : telescope_walk_support) prefix decl tel args :
   support.(telescope_covered) args (subst_telescope prefix 0 (decl :: tel)) ->
@@ -1244,9 +1244,9 @@ Definition isconv_telescope_result (compare : prefix_comparator)
 Definition attempt_supported_prefix_comparator (support : telescope_walk_support) : Type :=
   forall na a b B sB args tel,
     support.(telescope_covered) (a :: args) (vass na sB B :: tel) ->
-    ∥ typing Σ Γ a B ∥ -> ∥ typing Σ Γ b B ∥ ->
-    ∥ typing Σ Γ B (tSort sB) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ  a b B ∥)).
+    ∥ Σ ⨾ Γ ⊢ a : B ∥ -> ∥ Σ ⨾ Γ ⊢ b : B ∥ ->
+    ∥ Σ ⨾ Γ ⊢ B : tSort sB ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ a ≡ b : B ∥)).
 
 Fixpoint try_supported_prefix_result (support : telescope_walk_support)
     (compare : attempt_supported_prefix_comparator support)
@@ -1348,15 +1348,15 @@ End PrefixWalk.
     conversion. The second adds body conversion in the left block's context. *)
 Definition definition_type_relation Γ (ds ds' : mfixpoint) : Type :=
   All2 (fun d d' =>
-      (convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)))
-      × (typing Σ Γ d'.(dtype) (tSort d.(dsort)))
+      (Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort))
+      × (Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort))
       × eq_binder_annot d.(dname) d'.(dname)
       × compare_sort Σ Conv d.(dsort) d'.(dsort)) ds ds'.
 
 Definition definition_body_relation Γ mfix (ds ds' : mfixpoint) : Type :=
   All2 (fun d d' =>
-      convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort))
-      × convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+      Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort)
+      × Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
           (lift0 #|fix_context mfix| d.(dtype))
       × Box (d.(rarg) = d'.(rarg))
       × Box (eq_binder_annot d.(dname) d'.(dname))
@@ -1377,10 +1377,10 @@ Context (Γ : context).
 (** Declared types are compared at the sort stored by the left definition. *)
 Definition supported_definition_type_comparator (support : definition_walk_support) : Type :=
   forall (d d' : def sort term) (ds : mfixpoint), support.(definitions_covered) (d :: ds) ->
-    ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥ ->
-    ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥ ->
-    ∥ typing Σ Γ (tSort d.(dsort)) (tSort (Sort.super d.(dsort))) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)) ∥).
+    ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ tSort d.(dsort) : tSort (Sort.super d.(dsort)) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort) ∥).
 
 Fixpoint isconv_def_types_result (support : definition_walk_support)
     (compare : supported_definition_type_comparator support)
@@ -1433,10 +1433,10 @@ Context (Γ : context) (mfix mfix' : mfixpoint)
 
 Definition supported_definition_body_comparator (support : definition_walk_support) : Type :=
   forall (d d' : def sort term) (ds : mfixpoint), support.(definitions_covered) (d :: ds) ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) d.(dbody) (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) d'.(dbody) (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) (lift0 #|fix_context mfix| d.(dtype)) (tSort d.(dsort)) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) : (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d'.(dbody) : (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ (lift0 #|fix_context mfix| d.(dtype)) : tSort d.(dsort) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|fix_context mfix| d.(dtype)) ∥).
 
 Fixpoint isconv_def_bodies_result (support : definition_walk_support)
@@ -1496,9 +1496,9 @@ Definition compare_recursive_definitions Γ mfix mfix' support
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ∥)
     (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥)
     (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ∥) :
-    ((∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    ((∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
       (compare_sort Σ Conv) Γ mfix mfix' ∥) +
-    (conversion_error * (∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (conversion_error * (∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
       (compare_sort Σ Conv) Γ mfix mfix' ∥ -> False))).
 Proof.
   destruct (isconv_def_types_result Γ support compare_types mfix mfix' covered frames htypes htypes')
@@ -1524,16 +1524,16 @@ Section CaseReturn.
 Context (Γ Δ : context) (ps : sort) (r r' : term).
 
 Definition return_comparator : Type :=
-  forall a b B sB, ∥ typing Σ (Γ ,,, Δ) a B ∥ -> ∥ typing Σ (Γ ,,, Δ) b B ∥ ->
-    ∥ typing Σ (Γ ,,, Δ) B (tSort sB) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ (Γ ,,, Δ)  a b B ∥).
+  forall a b B sB, ∥ Σ ⨾ Γ ,,, Δ ⊢ a : B ∥ -> ∥ Σ ⨾ Γ ,,, Δ ⊢ b : B ∥ ->
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ B : tSort sB ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ,,, Δ ⊢ a ≡ b : B ∥).
 
 Definition isconv_return (compare : return_comparator)
-    (same : r' = r -> ∥ convSpec0 typing Σ (Γ ,,, Δ)  r r' (tSort ps) ∥)
-    (hL : ∥ typing Σ (Γ ,,, Δ) r (tSort ps) ∥)
-    (hR : ∥ typing Σ (Γ ,,, Δ) r' (tSort ps) ∥)
-    (hs : ∥ typing Σ (Γ ,,, Δ) (tSort ps) (tSort (Sort.super ps)) ∥) :
-    conversion_result (∥ convSpec0 typing Σ (Γ ,,, Δ)  r r' (tSort ps) ∥).
+    (same : r' = r -> ∥ Σ ⨾ Γ ,,, Δ ⊢ r ≡ r' : tSort ps ∥)
+    (hL : ∥ Σ ⨾ Γ ,,, Δ ⊢ r : tSort ps ∥)
+    (hR : ∥ Σ ⨾ Γ ,,, Δ ⊢ r' : tSort ps ∥)
+    (hs : ∥ Σ ⨾ Γ ,,, Δ ⊢ tSort ps : tSort (Sort.super ps) ∥) :
+    conversion_result (∥ Σ ⨾ Γ ,,, Δ ⊢ r ≡ r' : tSort ps ∥).
 Proof.
   destruct (eqb r' r) eqn:ereturn.
   - exact (ConvSuccess (same (eqb_eq _ _ ereturn))).
@@ -1566,10 +1566,10 @@ Definition supported_branch_comparator Γ ci md id p (support : branch_walk_supp
     support.(branch_walk_covered) k (cd :: ctors) (br :: brs) ->
     let cbty := case_branch_type ci.(ci_ind) md id p br
       (PCUICNormalSyntax.case_predicate_term ci md id p) k cd in
-    ∥ typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 ∥ ->
-    ∥ typing Σ (Γ ,,, cbty.1) br'.(bbody) cbty.2 ∥ ->
-    ∥ typing Σ (Γ ,,, cbty.1) cbty.2 (tSort p.(psort)) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ (Γ ,,, cbty.1)  br.(bbody) br'.(bbody) cbty.2 ∥).
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) : cbty.2 ∥ ->
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br'.(bbody) : cbty.2 ∥ ->
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ cbty.2 : tSort p.(psort) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) ≡ br'.(bbody) : cbty.2 ∥).
 
 Section CaseBranches.
 Context (Γ : context) (ci : case_info) (md : mutual_inductive_body)
@@ -1591,9 +1591,9 @@ Abbreviation right_motive :=
   (case_motive (case_predicate_context ci.(ci_ind) md id p') p').
 
 Definition branch_comparator : Type :=
-  forall Δ a b B sB, ∥ typing Σ (Γ ,,, Δ) a B ∥ -> ∥ typing Σ (Γ ,,, Δ) b B ∥ ->
-    ∥ typing Σ (Γ ,,, Δ) B (tSort sB) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ (Γ ,,, Δ)  a b B ∥).
+  forall Δ a b B sB, ∥ Σ ⨾ Γ ,,, Δ ⊢ a : B ∥ -> ∥ Σ ⨾ Γ ,,, Δ ⊢ b : B ∥ ->
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ B : tSort sB ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ,,, Δ ⊢ a ≡ b : B ∥).
 
 Fixpoint isconv_supported_branches (support : branch_walk_support)
     (compare : supported_branch_comparator Γ ci md id p support) (n : nat)
@@ -1651,7 +1651,7 @@ Definition isconv_branches (compare : branch_comparator) (n : nat)
     (hright : ∥ All2i (branch_judgement (Σ := Σ) Γ ci md id p' p'.(psort)
         right_motive) n ctors brs' ∥) :
     conversion_result (∥ ∑ typs, All3 (conv_branch
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p) brs brs' typs ∥).
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p) brs brs' typs ∥).
 Proof.
   exact (isconv_supported_branches unrestricted_branch_support
     (fun k cd cs br bs br' _ ha hb hB =>
@@ -1738,7 +1738,7 @@ Definition isconv_branches_params (compare : branch_comparator Γ) (n : nat)
         (case_motive (case_predicate_context ci.(ci_ind) md id p') p'))
         n ctors brs' ∥) :
     conversion_result (∥ ∑ typs, All3 (conv_branch
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p) brs brs' typs ∥).
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p) brs brs' typs ∥).
 Proof.
   exact (isconv_supported_branches_params unrestricted_branch_support
     (fun k cd cs br bs br' _ ha hb hB =>
@@ -1748,15 +1748,15 @@ Defined.
 End CaseBranchesParams.
 
 Definition typed_view_comparator : Type :=
-  forall Γ t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-    ∥ typing Σ Γ A (tSort s) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥).
+  forall Γ t u A s, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+    ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 
 (** An undecided attempt is distinct from a certified rejection. *)
 Definition typed_view_attempt : Type :=
-  forall Γ t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-    ∥ typing Σ Γ A (tSort s) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)).
+  forall Γ t u A s, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+    ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)).
 
 Definition complete_view_attempt (compare : typed_view_comparator) : typed_view_attempt :=
   fun Γ t u A s ht hu hAs => Some (compare Γ t u A s ht hu hAs).
@@ -1778,14 +1778,14 @@ Record view_problem : Type := {
 }.
 
 Definition view_problem_result (p : view_problem) : Type :=
-  conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-    p.(problem_left) p.(problem_right) p.(problem_type) ∥).
+  conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+    p.(problem_left) ≡ p.(problem_right) : p.(problem_type) ∥).
 
 (** A neutral comparison may disprove head agreement without disproving
     conversion at a function or record type. Its parent consumes that stronger
     structural information at the positive result type of an eliminator. *)
 Definition neutral_comparison_result Γ t u A : Type :=
-  (∥ convSpec0 typing Σ Γ  t u A ∥) +
+  (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) +
   (conversion_error * (∥ declarative_neutral_agree Σ Γ t u ∥ -> False)).
 
 Inductive retained_view_result (p : view_problem) : Type :=
@@ -1863,7 +1863,7 @@ Definition origin_problem {p} (origin : view_problem_origin p) : view_problem :=
     problem_type_sorted := origin.(origin_type_sorted) |}.
 
 Lemma chain_of_conversion {Γ A B s} :
-  convSpec0 typing Σ Γ  A B (tSort s) -> Chain Σ Γ A B.
+  Σ ⨾ Γ ⊢ A ≡ B : tSort s -> Chain Σ Γ A B.
 Proof. intro h. exact (chain_cons (existT _ s h) (chain_nil _ _ _)). Qed.
 
 (** Extending both contexts of a request and its origin by assumptions whose
@@ -1901,9 +1901,9 @@ Definition application_origin_component Δ na sa sb dom cod f arg
 
 Definition compare_application_components_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -1912,23 +1912,23 @@ Definition compare_application_components_with_origins
       application_request_component Γ na sa sb dom cod f a q ->
       application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> view_problem_result q)
     (domain_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  dom dom' (tSort sa) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ⊢ dom ≡ dom' : tSort sa ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (codomain_failure : conversion_error ->
-      (∥ convSpec0 typing Σ (Γ ,, vass na sa dom)  cod cod' (tSort sb) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod ≡ cod' : tSort sb ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (head_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  f f' (tProd na sa sb dom cod) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ⊢ f ≡ f' : tProd na sa sb dom cod ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (argument_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  a a' dom ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥)) :
-    conversion_result (∥ convSpec0 typing Σ Γ
-      (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥).
+      (∥ Σ ⨾ Γ ⊢ a ≡ a' : dom ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥)) :
+    conversion_result (∥ Σ ⨾ Γ ⊢
+      tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥).
 Proof.
   pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
     problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
@@ -1993,31 +1993,31 @@ Defined.
 
 Definition compare_application_components
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
     (compare : forall q, application_request_component Γ na sa sb dom cod f a q ->
       view_problem_result q)
     (domain_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  dom dom' (tSort sa) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ⊢ dom ≡ dom' : tSort sa ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (codomain_failure : conversion_error ->
-      (∥ convSpec0 typing Σ (Γ ,, vass na sa dom)  cod cod' (tSort sb) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod ≡ cod' : tSort sb ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (head_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  f f' (tProd na sa sb dom cod) ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥))
+      (∥ Σ ⨾ Γ ⊢ f ≡ f' : tProd na sa sb dom cod ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥))
     (argument_failure : conversion_error ->
-      (∥ convSpec0 typing Σ Γ  a a' dom ∥ -> False) ->
-      conversion_result (∥ convSpec0 typing Σ Γ
-        (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥)) :
-    conversion_result (∥ convSpec0 typing Σ Γ
-      (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T ∥).
+      (∥ Σ ⨾ Γ ⊢ a ≡ a' : dom ∥ -> False) ->
+      conversion_result (∥ Σ ⨾ Γ ⊢
+        tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥)) :
+    conversion_result (∥ Σ ⨾ Γ ⊢
+      tApp na sa sb dom cod f a ≡ tApp na' sa' sb' dom' cod' f' a' : T ∥).
 Proof.
   assert (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Γ ∥).
   { pose proof (typing_context hr) as [context]. exact (sq (EC.ctx_moves_refl context)). }
@@ -2045,9 +2045,9 @@ Lemma product_origin_component_intrinsic Δ na sa sb dom cod q origin :
 Proof. exact (fun h => h). Qed.
 Definition compare_product_components_with_origins
     {Γ na sa sb dom cod na' sa' sb' dom' cod' T}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' dom' cod' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -2055,8 +2055,8 @@ Definition compare_product_components_with_origins
     (compare : forall q (origin : view_problem_origin q),
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> view_problem_result q) :
-    conversion_result (∥ convSpec0 typing Σ Γ
-      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') T ∥).
+    conversion_result (∥ Σ ⨾ Γ ⊢
+      tProd na sa sb dom cod ≡ tProd na' sa' sb' dom' cod' : T ∥).
 Proof.
   pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
     problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
@@ -2086,14 +2086,14 @@ Defined.
 
 Definition compare_product_components
     {Γ na sa sb dom cod na' sa' sb' dom' cod' T}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
     (compare : forall q, product_request_component Γ na sa sb dom cod q -> view_problem_result q) :
-    conversion_result (∥ convSpec0 typing Σ Γ
-      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') T ∥).
+    conversion_result (∥ Σ ⨾ Γ ⊢
+      tProd na sa sb dom cod ≡ tProd na' sa' sb' dom' cod' : T ∥).
 Proof.
   assert (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Γ ∥).
   { pose proof (typing_context hr) as [context]. exact (sq (EC.ctx_moves_refl context)). }
@@ -2140,9 +2140,9 @@ Definition var_pair (X Y : term) : Type :=
 Definition var_pair_test (X Y : term) :
   var_pair X Y + (var_pair X Y -> False).
 Proof.
-  destruct X as [| | | | | | | | | | i u args | | | | | | |];
+  destruct X as [| | | | | | | | | | i u args | | | | | | | | ];
     try (right; intros (?&?&?&?&?&?&?&?&eL&?); discriminate eL).
-  destruct Y as [| | | | | | | | | | j u' args' | | | | | | |];
+  destruct Y as [| | | | | | | | | | j u' args' | | | | | | | | ];
     try (right; intros (?&?&?&?&?&?&?&?&?&eR&?); discriminate eR).
   destruct (eqb i j) eqn:family.
   2: { right. intros (?&?&?&?&?&?&?&?&eL&eR&?).
@@ -2395,6 +2395,7 @@ Proof.
         | |- computational_head_step_result _ (tProj _ _ _ _ _) => idtac
         | |- computational_head_step_result _ (tCase _ _ _ _) => idtac
         | |- computational_head_step_result _ (tUpA _ _ _) => idtac
+        | |- computational_head_step_result _ (tNat _ _) => idtac
         | _ => fail end then idtac else exact None.
       * lazymatch goal with |- computational_head_step_result _ (tUp ?c ?c' ?X) =>
           destruct (normal_sort_eqb Σ c c') eqn:stuck;
@@ -2438,6 +2439,7 @@ Proof.
           destruct (later f ltac:(cbn; lia)) as [[f' step]|]; [|exact None];
           exact (Some (existT _ _ (dn_step_upA Σ Γ T s' f f' step)))
         end.
+      * exact (Some (existT _ (nat_literal_view ind value) (dn_nat_literal Σ Γ ind value))).
 Defined.
 
 Definition recursive_computational_head_step Γ : forall t, computational_head_step_result Γ t :=
@@ -2449,9 +2451,9 @@ Definition recursive_computational_head_step Γ : forall t, computational_head_s
     equality transports needed to align constructor families. *)
 Definition computational_head_certificate {Γ t u A}
     (step : normal_derivation Σ (nj_step Γ t u))
-    (typed : ∥ typing Σ Γ t A ∥) :
+    (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
     ∥ C.whred1 Σ Γ t u ∥ *
-    ∥ typing Σ Γ u A * convSpec0 typing Σ Γ  t u A ∥.
+    ∥ (Σ ⨾ Γ ⊢ u : A) * (Σ ⨾ Γ ⊢ t ≡ u : A) ∥.
 Proof.
   split.
   - sq. exact (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj hHeads step A typed).
@@ -2463,7 +2465,7 @@ Defined.
     typed at: equal up to the mask of a movable block, equal in full
     otherwise (TO_REVIEW notes 140.2, item 5, and 142). *)
 Lemma constructor_instance_at_family Γ ind k inst args inst' indices
- (typed : typing Σ Γ (tConstruct ind k inst args) (tInd ind inst' indices)) :
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : tInd ind inst' indices) :
  node_instance_eqb ind inst inst' = true.
 Proof.
  destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes].
@@ -2489,9 +2491,9 @@ Proof.
    unfold iota_instance_eqb. rewrite hv0. eapply PCUICNormalComparisonSteps.masked_instance_cmp_eqb; exact cmp.
 Qed.
 
-Definition view_head_step {Γ A} (t : term) (typed : ∥ typing Σ Γ t A ∥) :
+Definition view_head_step {Γ A} (t : term) (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
     option ({ u : term & ∥ C.whred1 Σ Γ t u ∥ *
-      ∥ typing Σ Γ u A * convSpec0 typing Σ Γ  t u A ∥ }).
+      ∥ (Σ ⨾ Γ ⊢ u : A) * (Σ ⨾ Γ ⊢ t ≡ u : A) ∥ }).
 Proof.
   destruct (recursive_computational_head_step Γ t) as [[u step]|]; [|exact None].
   exact (Some (existT _ u (computational_head_certificate step typed))).
@@ -2502,7 +2504,7 @@ Definition view_head_pair_rel Γ A (x y : term * term) : Prop :=
   (fst x = fst y /\ typed_head_step_rel Γ A (snd x) (snd y)).
 
 Lemma view_head_pair_well_founded Γ A s
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (nonproof : Sort.is_sprop s = false) :
     well_founded (view_head_pair_rel Γ A).
 Proof.
@@ -2520,7 +2522,7 @@ Qed.
     field before following the left field into its body. This lets the pair
     meet before an unrelated lookup in the surrounding context. *)
 Definition projection_pair_right_step {Γ A} (t u : term)
-    (hu : ∥ typing Σ Γ u A ∥) :=
+    (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥) :=
   match t, u with
   | tProj _ _ _ _ (tConstruct _ _ _ _),
     tProj _ _ _ _ (tConstruct _ _ _ _) => view_head_step u hu
@@ -2604,21 +2606,21 @@ Proof.
 Defined.
 
 Definition compare_head_pair (head_step : typed_head_stepper) (right_first : bool) Γ source A s
-    (compare : forall t u, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
+    (compare : forall t u, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
       ∥ C.whred Σ Γ source t ∥ ->
-      conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥))
-    {t u} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥)
+      conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥))
+    {t u} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (trace : ∥ C.whred Σ Γ source t ∥)
     (accessible : Acc (view_head_pair_rel Γ A) (t, u)) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥) :=
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) :=
   @compare_head_pair_mapped (fun P => P) (fun P Q f x => f x) (fun P x => x)
     head_step right_first Γ source A s compare t u ht hu hAs trace accessible.
 
 Definition isconv_with_heads (compare : typed_view_comparator)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥).
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
@@ -2746,7 +2748,7 @@ Proof.
     refine (Some _). sq. now apply dn_whne_proj.
 Defined.
 
-Definition retained_neutral_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
+Definition retained_neutral_head_typed {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
     option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (option_map (fun head => _) (retained_neutral_head Γ t)).
@@ -2780,7 +2782,7 @@ Proof.
     refine (Some _). rewrite shape. cbn. apply sq. now apply dn_whne_fix_undef.
 Defined.
 
-Definition retained_fix_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
+Definition retained_fix_head_typed {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
     option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (option_map (fun head => _) (computational_fix_head Γ t)).
@@ -2796,7 +2798,7 @@ Proof.
   rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply C.dn_whnf_cofix_app.
 Defined.
 
-Definition retained_whnf_head {A} Γ (t : term) (typed : ∥ typing Σ Γ t A ∥) : option (∥ C.whnf Σ Γ t ∥).
+Definition retained_whnf_head {A} Γ (t : term) (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) : option (∥ C.whnf Σ Γ t ∥).
 Proof.
   destruct (retained_cofix_head Γ t) as [cofix_head|]; [exact (Some cofix_head)|].
   destruct (retained_fix_head_typed t typed) as [fix_head|].
@@ -2965,7 +2967,7 @@ Qed.
 Lemma whnf_of_value_former Γ A :
   PCUICNormalSyntax.value_former A = true -> ∥ C.whnf Σ Γ A ∥.
 Proof.
-  destruct A; intro value; try discriminate value; apply sq.
+  destruct A; intro is_value; try discriminate is_value; apply sq.
   all: try exact (C.dn_whnf_sort Σ Γ _).
   all: try exact (C.dn_whnf_prod Σ Γ _ _ _ _ _).
   all: try exact (C.dn_whnf_lambda Σ Γ _ _ _ _ _ _).
@@ -3400,7 +3402,7 @@ Qed.
 
 Definition projection_certificate_requests Γ p inst params (ps : sort) c certificate : Prop :=
   (forall md id cd pd, declared_projection Σ p md id cd pd ->
-    exists n (walk : C.deep_args Σ Γ params (List.rev (subst_instance inst (ind_params md : context))) n),
+    exists n (walk : C.deep_args Σ Γ params (List.rev (ind_params md : context)@[inst]) n),
       comparison_certificate_lt (pack_comparison_certificate walk) certificate) /\
   (forall q, (q.(problem_kind), q.(problem_context), q.(problem_left)) = (CompareNeutral, Γ, c) ->
     exists child, view_problem_represents q child /\ comparison_certificate_lt child certificate).
@@ -4166,7 +4168,7 @@ Lemma retained_projection_components (parent : view_problem) p inst params ps c 
       declared_inductive Σ i md id -> eta_record id = false)
     (supported : view_problem_supported parent) :
   retained_args_covered parent parent.(problem_context) params
-    (List.rev (subst_instance inst (ind_params md : context))) /\
+    (List.rev (ind_params md : context)@[inst]) /\
   (forall q, (q.(problem_kind), q.(problem_context), q.(problem_left)) =
     (CompareNeutral, parent.(problem_context), c) -> view_problem_retained_lt q parent).
 Proof.
@@ -4562,11 +4564,11 @@ Lemma distinct_constructors_refuted {Γ ind left_ind right_ind k k' inst inst' a
     (nonrecord : eta_record id = false)
     (different : k <> k')
     (nonproof : Sort.is_sprop s = false)
-    (hl : ∥ typing Σ Γ (tConstruct left_ind k inst args) (tInd ind result_inst params) ∥)
-    (hr : ∥ typing Σ Γ (tConstruct right_ind k' inst' args') (tInd ind result_inst params) ∥)
-    (hAs : ∥ typing Σ Γ (tInd ind result_inst params) (tSort s) ∥) :
-  ∥ convSpec0 typing Σ Γ  (tConstruct left_ind k inst args)
-    (tConstruct right_ind k' inst' args') (tInd ind result_inst params) ∥ -> False.
+    (hl : ∥ Σ ⨾ Γ ⊢ tConstruct left_ind k inst args : tInd ind result_inst params ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tConstruct right_ind k' inst' args' : tInd ind result_inst params ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ tInd ind result_inst params : tSort s ∥) :
+  ∥ Σ ⨾ Γ ⊢ tConstruct left_ind k inst args ≡
+    tConstruct right_ind k' inst' args' : tInd ind result_inst params ∥ -> False.
 Proof.
   subst left_ind right_ind. intro converted.
   (* the section assumptions are copied rather than destructed: the shape
@@ -4602,7 +4604,7 @@ Definition decide_positive_type Γ (T : term) :
     option (declarative_positive_type Σ Γ T).
 Proof.
   destruct T as [?|?|? ?|s0|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
+    |ind u args|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
   all: tryif lazymatch goal with
     | |- option (declarative_positive_type _ _ (tSort _)) => idtac
     | |- option (declarative_positive_type _ _ (tInd _ _ _)) => idtac
@@ -4621,7 +4623,7 @@ Defined.
     Typing and neutral certificates remain under squash; only head recognition
     and the supplied sort contribute to the decision. *)
 Definition decide_positive_type_typed {Γ A s}
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
     option (∥ declarative_positive_type Σ Γ A ∥).
 Proof.
   destruct (decide_positive_type Γ A) as [positive|]; [exact (Some (sq positive))|].
@@ -4666,25 +4668,25 @@ Definition rejected_constructor_error (ind : inductive) k k' inst inst'
      error_left_normal := nfConstruct ind k (normal_instance inst) nfNil;
      error_right_normal := nfConstruct ind k' (normal_instance inst') nfNil |}.
 
-Definition reject_distinct_constructors {Γ t u A s} (hl : ∥ typing Σ Γ t A ∥)
-    (hr : ∥ typing Σ Γ u A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)).
+Definition reject_distinct_constructors {Γ t u A s} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥) (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)).
 Proof.
   destruct (Sort.is_sprop s) eqn:sprop; [exact None|].
   destruct A as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
+    |ind result_inst params|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tInd _ _ _) ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct t as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
+    |? ? ?|left_ind k inst args|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
     end then idtac else exact None.
   destruct u as [?|?|? ?|?|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
+    |? ? ?|right_ind k' inst' args'|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
   all: tryif lazymatch type of hr with
     | ∥ typing _ _ (tConstruct _ _ _ _) _ ∥ => idtac
     | _ => fail
@@ -4738,7 +4740,7 @@ Fixpoint neutral_heads_eqb (t u : term) : bool :=
   end.
 
 Definition reject_application_annotations {Γ t u A}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥) :
     option (conversion_error * (∥ declarative_neutral_agree Σ Γ t u ∥ -> False)).
 Proof.
   refine (match t as t0, u as u0 return
@@ -4766,7 +4768,7 @@ Lemma incompatible_neutral_heads_refuted {Γ t u T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ t ∥) (neutral' : ∥ C.whne Σ Γ u ∥)
     (different : neutral_heads_eqb t u = false) :
-    ∥ convSpec0 typing Σ Γ  t u T ∥ -> False.
+    ∥ Σ ⨾ Γ ⊢ t ≡ u : T ∥ -> False.
 Proof.
   intro converted.
   pose proof hComparison as injective. destruct injective as [injective].
@@ -4778,9 +4780,9 @@ Proof.
   rewrite different in same. discriminate.
 Qed.
 
-Definition reject_distinct_neutral_shapes {Γ t u A s} (hl : ∥ typing Σ Γ t A ∥)
-    (hr : ∥ typing Σ Γ u A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)).
+Definition reject_distinct_neutral_shapes {Γ t u A s} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥) (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)).
 Proof.
   destruct (neutral_heads_eqb t u)
     eqn:classes; [exact None|].
@@ -4830,8 +4832,8 @@ Qed.
 
 Lemma disagreeing_type_formers_refuted {Γ A B S}
     (different : type_formers_disagree A B = true)
-    (hA : ∥ typing Σ Γ A (tSort S) ∥) (hB : ∥ typing Σ Γ B (tSort S) ∥) :
-  ∥ convSpec0 typing Σ Γ  A B (tSort S) ∥ -> False.
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort S ∥) (hB : ∥ Σ ⨾ Γ ⊢ B : tSort S ∥) :
+  ∥ Σ ⨾ Γ ⊢ A ≡ B : tSort S ∥ -> False.
 Proof.
   intro converted.
   pose proof (type_formers_disagree_value_formers different) as formers.
@@ -4878,12 +4880,12 @@ Proof.
     erewrite PCUICNormalComparisonSteps.masked_instance_cmp_eqb in different; [discriminate different|eassumption].
 Qed.
 
-Definition reject_disagreeing_types {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
-    (hr : ∥ typing Σ Γ u A ∥) :
-    option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)).
+Definition reject_disagreeing_types {Γ t u A} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥) :
+    option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)).
 Proof.
   destruct A as [?|?|? ?|S|? ? ?|? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ?|? ? ? ? ? ? ?|? ?
-    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | ].
+    |? ? ?|? ? ? ?|? ? ? ?|? ? ? ? ?|? ?|? ?|? | | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail
@@ -4898,8 +4900,8 @@ Defined.
 Lemma value_former_neutral_refuted {Γ A B S}
     (former : PCUICNormalSyntax.value_former A = true)
     (neutral : ∥ C.whne Σ Γ B ∥)
-    (hA : ∥ typing Σ Γ A (tSort S) ∥) (hB : ∥ typing Σ Γ B (tSort S) ∥) :
-  ∥ convSpec0 typing Σ Γ  A B (tSort S) ∥ -> False.
+    (hA : ∥ Σ ⨾ Γ ⊢ A : tSort S ∥) (hB : ∥ Σ ⨾ Γ ⊢ B : tSort S ∥) :
+  ∥ Σ ⨾ Γ ⊢ A ≡ B : tSort S ∥ -> False.
 Proof.
   intro converted.
   pose proof hInj as injective. destruct injective as [injective].
@@ -4921,13 +4923,13 @@ Proof.
   rewrite former in invalid. discriminate invalid.
 Qed.
 
-Definition reject_mixed_type_heads {Γ t u A} (hl : ∥ typing Σ Γ t A ∥)
-    (hr : ∥ typing Σ Γ u A ∥) :
-    option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)).
+Definition reject_mixed_type_heads {Γ t u A} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥) :
+    option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)).
 Proof.
   destruct A as [i|v|v xs|S|us us' ut|na sa sb dom cod|na sa sb dom cod body
     |na sb val ty body out|na sa sb dom cod f arg|c inst|ind inst args
-    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim | ].
+    |ind k inst args|ci pred c brs|pr inst params ps c|ds idx|ds idx|prim |  | ].
   all: tryif lazymatch type of hl with
     | ∥ typing _ _ _ (tSort _) ∥ => idtac
     | _ => fail end then idtac else exact None.
@@ -4942,9 +4944,9 @@ Proof.
 Defined.
 
 (** Both halves of no-confusion, neutral heads and type formers. *)
-Definition reject_incompatible_heads {Γ t u A s} (hl : ∥ typing Σ Γ t A ∥)
-    (hr : ∥ typing Σ Γ u A ∥) (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_error * (∥ convSpec0 typing Σ Γ  t u A ∥ -> False)) :=
+Definition reject_incompatible_heads {Γ t u A s} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥) (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_error * (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False)) :=
   match reject_distinct_neutral_shapes hl hr hAs with
   | Some refuted => Some refuted
   | None =>
@@ -4972,17 +4974,17 @@ Definition try_isconv_head : typed_view_attempt :=
   try_isconv_with_heads ordinary_head_step try_head_shapes.
 
 Theorem try_isconv_head_correct {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) result :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) result :
   try_isconv_head Γ t u A s ht hu hAs = Some result ->
-  (conversion_answer result = true <~> ∥ convSpec0 typing Σ Γ  t u A ∥).
+  (conversion_answer result = true <~> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof. intro computed. apply conversion_result_iff. Qed.
 
 (** Refute incompatible heads before invoking the supplied complete comparator. *)
 Definition isconv_or_refute (complete : typed_view_comparator)
-    {Γ t u A s} (hl : ∥ typing Σ Γ t A ∥) (hr : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥) :=
+    {Γ t u A s} (hl : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hr : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) :=
   match reject_distinct_constructors hl hr hAs with
   | Some (error, refutation) => ConvError error refutation
   | None =>
@@ -5005,12 +5007,12 @@ Lemma neutral_app_components {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tApp na sa sb A B f a) ∥)
     (neutral' : ∥ C.whne Σ Γ (tApp na' sa' sb' A' B' g b) ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) T ∥) :
-  (∥ convSpec0 typing Σ Γ  A A' (tSort sa) ∥ *
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tApp na sa sb A B f a ≡ tApp na' sa' sb' A' B' g b : T ∥) :
+  (∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sa ∥ *
    ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) *
-  (∥ convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ∥ *
-   ∥ convSpec0 typing Σ Γ  a b A ∥).
+  (∥ Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb A B ∥ *
+   ∥ Σ ⨾ Γ ⊢ a ≡ b : A ∥).
 Proof.
   pose proof hComparison as injective. destruct injective as [injective].
   destruct neutral as [neutral]. destruct neutral' as [neutral'].
@@ -5037,15 +5039,15 @@ Definition ordinary_neutral_reader : typed_neutral_head_reader :=
 Definition refute_neutral_app (recognize : typed_neutral_head_reader) {Γ na na' sa sa' sb sb' A A' B B' f g a b T}
     (sortsA : compare_sort Σ Conv sa sa')
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
-    (hl : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' A' B' g b) T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' A' B' g b : T ∥)
     (neutral : ∥ C.whne Σ Γ (tApp na sa sb A B f a) ∥)
-    (component : ((∥ convSpec0 typing Σ Γ  A A' (tSort sa) ∥ *
+    (component : ((∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort sa ∥ *
        ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) *
-      (∥ convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ∥ *
-       ∥ convSpec0 typing Σ Γ  a b A ∥)) -> False) :
-    option (∥ convSpec0 typing Σ Γ  (tApp na sa sb A B f a)
-      (tApp na' sa' sb' A' B' g b) T ∥ -> False).
+      (∥ Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb A B ∥ *
+       ∥ Σ ⨾ Γ ⊢ a ≡ b : A ∥)) -> False) :
+    option (∥ Σ ⨾ Γ ⊢ tApp na sa sb A B f a ≡
+      tApp na' sa' sb' A' B' g b : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tApp na' sa' sb' A' B' g b) T hr)
@@ -5062,7 +5064,7 @@ Defined.
 Lemma neutral_conversion_agreement {Γ t u A}
     (positive : declarative_positive_type Σ Γ A)
     (neutral : ∥ C.whne Σ Γ t ∥) (neutral' : ∥ C.whne Σ Γ u ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  t u A ∥) :
+    (converted : ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) :
   ∥ declarative_neutral_agree Σ Γ t u ∥.
 Proof.
   destruct hComparison as [injective], neutral as [neutral], neutral' as [neutral'],
@@ -5073,12 +5075,12 @@ Qed.
 
 Lemma case_scrutinee_of_agreement {Γ ci ci' p p' c c' brs brs'}
     (einfo : ci' = ci)
-    (hc : ∥ typing Σ Γ c
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
+    (hc : ∥ Σ ⨾ Γ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
-  ∥ convSpec0 typing Σ Γ  c c'
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
+  ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥.
 Proof.
   subst ci'.
   pose proof wfΣ as wellformed. destruct wellformed as [w].
@@ -5119,7 +5121,7 @@ Qed.
 Lemma case_return_chain_of_agreement {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
     ∥ Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) p'.(preturn) ∥.
@@ -5138,13 +5140,13 @@ Qed.
 Lemma case_returns_of_agreement {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p'.(preturn) (tSort p.(psort)) ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hret : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p'.(preturn) : tSort p.(psort) ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
-    ∥ convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-       p.(preturn) p'.(preturn) (tSort p.(psort)) ∥.
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+       p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥.
 Proof.
   subst ci'.
   pose proof (case_return wfΣ declared hl) as [left].
@@ -5169,7 +5171,7 @@ Lemma case_branches_of_agreement {Γ ci ci' p p' c c' brs brs'}
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tCase ci p c brs) (tCase ci' p' c' brs') ∥) :
     ∥ ∑ typs, conv_branches
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥.
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥.
 Proof.
   subst ci'.
   destruct agreement as [agreement].
@@ -5181,12 +5183,12 @@ Lemma neutral_case_scrutinee {Γ ci ci' p p' c c' brs brs' T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (neutral' : ∥ C.whne Σ Γ (tCase ci' p' c' brs') ∥)
-    (hc : ∥ typing Σ Γ c
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥) :
-  ∥ convSpec0 typing Σ Γ  c c'
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
+    (hc : ∥ Σ ⨾ Γ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥) :
+  ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥.
 Proof.
   exact (case_scrutinee_of_agreement einfo hc
     (neutral_conversion_agreement positive neutral neutral' converted)).
@@ -5197,9 +5199,9 @@ Lemma neutral_proj_scrutinee {Γ pj pj' inst inst' pars pars' ps ps' c c' T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tProj pj inst pars ps c) ∥)
     (neutral' : ∥ C.whne Σ Γ (tProj pj' inst' pars' ps' c') ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  (tProj pj inst pars ps c)
-      (tProj pj' inst' pars' ps' c') T ∥) :
-  ∥ convSpec0 typing Σ Γ  c c' (tInd pj.(proj_ind) inst pars) ∥.
+    (converted : ∥ Σ ⨾ Γ ⊢ tProj pj inst pars ps c ≡
+      tProj pj' inst' pars' ps' c' : T ∥) :
+  ∥ Σ ⨾ Γ ⊢ c ≡ c' : tInd pj.(proj_ind) inst pars ∥.
 Proof.
   subst pj'.
   pose proof hComparison as injective. destruct injective as [injective].
@@ -5220,8 +5222,8 @@ Lemma neutral_case_parameters {Γ ci ci' p p' c c' brs brs' md id T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (neutral' : ∥ C.whne Σ Γ (tCase ci' p' c' brs') ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥) :
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥) :
   ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))) ∥.
@@ -5234,13 +5236,13 @@ Definition refute_neutral_case_parameters (recognize : typed_neutral_head_reader
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (no : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))) ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
+    option (∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tCase ci' p' c' brs') T hr)
@@ -5252,14 +5254,14 @@ Defined.
 Definition refute_neutral_case (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' T}
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (einfo : ci' = ci)
-    (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
-    (hc : ∥ typing Σ Γ c
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥)
-    (no : ∥ convSpec0 typing Σ Γ  c c'
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
+    (hc : ∥ Σ ⨾ Γ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥)
+    (no : ∥ Σ ⨾ Γ ⊢ c ≡ c' :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ∥ -> False) :
+    option (∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tCase ci' p' c' brs') T hr)
@@ -5273,16 +5275,16 @@ Defined.
 Lemma neutral_case_returns {Γ ci ci' p p' c c' brs brs' md id T}
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (neutral' : ∥ C.whne Σ Γ (tCase ci' p' c' brs') ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥)
-    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p'.(preturn) (tSort p.(psort)) ∥) :
-    ∥ convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-       p.(preturn) p'.(preturn) (tSort p.(psort)) ∥.
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥)
+    (hret : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p'.(preturn) : tSort p.(psort) ∥) :
+    ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+       p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥.
 Proof.
   exact (case_returns_of_agreement einfo declared hl hret
     (neutral_conversion_agreement positive neutral neutral' converted)).
@@ -5293,10 +5295,10 @@ Lemma neutral_case_branches {Γ ci ci' p p' c c' brs brs' T}
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (neutral' : ∥ C.whne Σ Γ (tCase ci' p' c' brs') ∥)
-    (converted : ∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥) :
+    (converted : ∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥) :
     ∥ ∑ typs, conv_branches
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥.
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥.
 Proof.
   exact (case_branches_of_agreement einfo
     (neutral_conversion_agreement positive neutral neutral' converted)).
@@ -5306,15 +5308,15 @@ Definition refute_neutral_case_returns (recognize : typed_neutral_head_reader) {
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (einfo : ci' = ci)
     (declared : declared_inductive Σ ci.(ci_ind) md id)
-    (hl : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
-    (hret : ∥ typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-      p'.(preturn) (tSort p.(psort)) ∥)
-    (no : ∥ convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
-       p.(preturn) p'.(preturn) (tSort p.(psort)) ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
+    (hret : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+      p'.(preturn) : tSort p.(psort) ∥)
+    (no : ∥ Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢
+       p.(preturn) ≡ p'.(preturn) : tSort p.(psort) ∥ -> False) :
+    option (∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tCase ci' p' c' brs') T hr)
@@ -5326,12 +5328,12 @@ Defined.
 Definition refute_neutral_case_branches (recognize : typed_neutral_head_reader) {Γ ci ci' p p' c c' brs brs' T}
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (einfo : ci' = ci)
-    (hr : ∥ typing Σ Γ (tCase ci' p' c' brs') T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tCase ci' p' c' brs' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tCase ci p c brs) ∥)
     (no : ∥ ∑ typs, conv_branches
-      (fun Ξ x y B => convSpec0 typing Σ Ξ  x y B) Γ p brs brs' typs ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ
-      (tCase ci p c brs) (tCase ci' p' c' brs') T ∥ -> False).
+      (fun Ξ x y B => Σ ⨾ Ξ ⊢ x ≡ y : B) Γ p brs brs' typs ∥ -> False) :
+    option (∥ Σ ⨾ Γ ⊢
+      tCase ci p c brs ≡ tCase ci' p' c' brs' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tCase ci' p' c' brs') T hr)
@@ -5349,10 +5351,10 @@ Lemma neutral_proj_parameters {Γ pj pj' inst inst' pars pars' ps ps' c c' md id
     (positive : declarative_positive_type Σ Γ T)
     (neutral : ∥ C.whne Σ Γ (tProj pj inst pars ps c) ∥)
     (neutral' : ∥ C.whne Σ Γ (tProj pj' inst' pars' ps' c') ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  (tProj pj inst pars ps c)
-      (tProj pj' inst' pars' ps' c') T ∥) :
+    (converted : ∥ Σ ⨾ Γ ⊢ tProj pj inst pars ps c ≡
+      tProj pj' inst' pars' ps' c' : T ∥) :
   ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ pars pars'
-      (List.rev (subst_instance inst md.(ind_params))) ∥.
+      (List.rev md.(ind_params)@[inst]) ∥.
 Proof.
   subst pj'.
   pose proof wfΣ as wellformed. destruct wellformed as [w].
@@ -5381,12 +5383,12 @@ Definition refute_neutral_proj_parameters (recognize : typed_neutral_head_reader
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (family : pj' = pj)
     (declared : declared_inductive Σ pj.(proj_ind) md id)
-    (hr : ∥ typing Σ Γ (tProj pj' inst' pars' ps' c') T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProj pj' inst' pars' ps' c' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tProj pj inst pars ps c) ∥)
     (no : ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ pars pars'
-      (List.rev (subst_instance inst md.(ind_params))) ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ  (tProj pj inst pars ps c)
-      (tProj pj' inst' pars' ps' c') T ∥ -> False).
+      (List.rev md.(ind_params)@[inst]) ∥ -> False) :
+    option (∥ Σ ⨾ Γ ⊢ tProj pj inst pars ps c ≡
+      tProj pj' inst' pars' ps' c' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tProj pj' inst' pars' ps' c') T hr)
@@ -5398,11 +5400,11 @@ Defined.
 Definition refute_neutral_proj (recognize : typed_neutral_head_reader) {Γ pj pj' inst inst' pars pars' ps ps' c c' T}
     (positive_hint : option (∥ declarative_positive_type Σ Γ T ∥))
     (family : pj' = pj)
-    (hr : ∥ typing Σ Γ (tProj pj' inst' pars' ps' c') T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProj pj' inst' pars' ps' c' : T ∥)
     (neutral : ∥ C.whne Σ Γ (tProj pj inst pars ps c) ∥)
-    (no : ∥ convSpec0 typing Σ Γ  c c' (tInd pj.(proj_ind) inst pars) ∥ -> False) :
-    option (∥ convSpec0 typing Σ Γ  (tProj pj inst pars ps c)
-      (tProj pj' inst' pars' ps' c') T ∥ -> False).
+    (no : ∥ Σ ⨾ Γ ⊢ c ≡ c' : tInd pj.(proj_ind) inst pars ∥ -> False) :
+    option (∥ Σ ⨾ Γ ⊢ tProj pj inst pars ps c ≡
+      tProj pj' inst' pars' ps' c' : T ∥ -> False).
 Proof.
   destruct positive_hint as [positive|]; [|exact None].
   destruct (recognize Γ (tProj pj' inst' pars' ps' c') T hr)
@@ -5510,7 +5512,7 @@ Lemma recursive_application_components {Γ na sa sb D B f a na' sa' sb' D' B' g 
   ((∥ Chain Σ Γ D D' ∥) *
    (∥ Chain Σ (Γ ,, vass na sa D) B B' ∥)) *
   ((∥ declarative_neutral_agree Σ Γ f g ∥) *
-   (∥ convSpec0 typing Σ Γ  a b D ∥)).
+   (∥ Σ ⨾ Γ ⊢ a ≡ b : D ∥)).
 Proof.
   assert (parts : ∥
     (Chain Σ Γ D D') ×
@@ -5533,10 +5535,10 @@ Qed.
 (** The agreement relates the domains up to lifts only (TO_REVIEW note 37);
     typed at one sort they convert. *)
 Lemma recursive_application_domains {Γ na sa sb D B f a na' sa' sb' D' B' g b}
-    (hD : ∥ typing Σ Γ D (tSort sa) ∥) (hD' : ∥ typing Σ Γ D' (tSort sa) ∥)
+    (hD : ∥ Σ ⨾ Γ ⊢ D : tSort sa ∥) (hD' : ∥ Σ ⨾ Γ ⊢ D' : tSort sa ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥) :
-  ∥ convSpec0 typing Σ Γ  D D' (tSort sa) ∥.
+  ∥ Σ ⨾ Γ ⊢ D ≡ D' : tSort sa ∥.
 Proof.
   destruct (fst (fst (recursive_application_components agreement))) as [chain].
   destruct hD as [hD], hD' as [hD'].
@@ -5547,11 +5549,11 @@ Proof.
 Qed.
 
 Lemma recursive_application_codomains {Γ na sa sb D B f a na' sa' sb' D' B' g b}
-    (hB : ∥ typing Σ (Γ ,, vass na sa D) B (tSort sb) ∥)
-    (hB' : ∥ typing Σ (Γ ,, vass na sa D) B' (tSort sb) ∥)
+    (hB : ∥ Σ ⨾ Γ ,, vass na sa D ⊢ B : tSort sb ∥)
+    (hB' : ∥ Σ ⨾ Γ ,, vass na sa D ⊢ B' : tSort sb ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥) :
-  ∥ convSpec0 typing Σ (Γ ,, vass na sa D)  B B' (tSort sb) ∥.
+  ∥ Σ ⨾ Γ ,, vass na sa D ⊢ B ≡ B' : tSort sb ∥.
 Proof.
   destruct (snd (fst (recursive_application_components agreement))) as [chain].
   destruct hB as [hB], hB' as [hB'].
@@ -5569,14 +5571,14 @@ Lemma recursive_chain_types_at {Γ fixc ds ds'}
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (chain : All2 (fun d d' =>
       Chain Σ Γ d.(dtype) d'.(dtype) ×
-      convSpec0 typing Σ (Γ ,,, fixc)  d.(dbody) d'.(dbody)
+      Σ ⨾ Γ ,,, fixc ⊢ d.(dbody) ≡ d'.(dbody) :
         (lift0 #|fixc| d.(dtype)) ×
       Box (d.(rarg) = d'.(rarg)) ×
       Box (eq_binder_annot d.(dname) d'.(dname)) ×
       Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds ds') :
   ∥ All2 (fun d d' =>
-      convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
-      convSpec0 typing Σ (Γ ,,, fixc)  d.(dbody) d'.(dbody)
+      Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort) ×
+      Σ ⨾ Γ ,,, fixc ⊢ d.(dbody) ≡ d'.(dbody) :
         (lift0 #|fixc| d.(dtype)) ×
       Box (d.(rarg) = d'.(rarg)) ×
       Box (eq_binder_annot d.(dname) d'.(dname)) ×
@@ -5607,7 +5609,7 @@ Lemma recursive_chain_types {Γ ds ds'}
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (chain : chain_mfixpoint Σ Γ ds ds') :
-  ∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  ∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof. exact (recursive_chain_types_at frames htypes htypes' chain). Qed.
 
@@ -5615,11 +5617,11 @@ Proof. exact (recursive_chain_types_at frames htypes htypes' chain). Qed.
     compared through their raised copies: the chains give the conversions of
     the types lifted to a common upper sort ([conv_fix_up]). *)
 Lemma chain_mfix_types_up {Γ ds ds'}
-    (htypes : All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds)
-    (htypes' : All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds')
+    (htypes : All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) ds)
+    (htypes' : All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) ds')
     (chain : chain_mfixpoint Σ Γ ds ds') :
   ∥ All2 (mfix_types_up Σ Γ) ds ds' ×
-    All2 (fun d d' => convSpec0 typing Σ (Γ ,,, fix_context ds)  d.(dbody) d'.(dbody)
+    All2 (fun d d' => Σ ⨾ Γ ,,, fix_context ds ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|fix_context ds| d.(dtype))) ds ds' ∥.
 Proof.
   unfold chain_mfixpoint in chain.
@@ -5645,9 +5647,9 @@ Qed.
 (** Two chain related types, raised to the supremum of their sorts, are
     convertible there, and their sorts have a common lower bound. *)
 Lemma case_raised_returns_of_chain {Ξ A B s s'}
-    (chain : ∥ Chain Σ Ξ A B ∥) (hA : ∥ typing Σ Ξ A (tSort s) ∥) (hB : ∥ typing Σ Ξ B (tSort s') ∥) :
-  ∥ convSpec0 typing Σ Ξ  (tUp s (Sort.sup s s') A) (tUp s' (Sort.sup s s') B)
-      (tSort (Sort.sup s s')) ∥ *
+    (chain : ∥ Chain Σ Ξ A B ∥) (hA : ∥ Σ ⨾ Ξ ⊢ A : tSort s ∥) (hB : ∥ Σ ⨾ Ξ ⊢ B : tSort s' ∥) :
+  ∥ Σ ⨾ Ξ ⊢ tUp s (Sort.sup s s') A ≡ tUp s' (Sort.sup s s') B :
+      tSort (Sort.sup s s') ∥ *
   ∥ ∑ c, leq_sort (global_ext_constraints Σ) c s × leq_sort (global_ext_constraints Σ) c s' ∥.
 Proof.
   pose proof wfΣ as [w]. pose proof hNorm as [normalizes].
@@ -5705,7 +5707,7 @@ Lemma recursive_right_bodies (w : wf Σ) {Γ mfix mfix'}
     (hwR : wf_local Σ (Γ ,,, fix_context mfix'))
     (chains : All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) mfix mfix')
     (bodies : All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix') :
-  All2 (fun d d' => typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+  All2 (fun d d' => Σ ⨾ Γ ,,, fix_context mfix ⊢ d'.(dbody) :
     (lift0 #|fix_context mfix| d.(dtype))) mfix mfix'.
 Proof.
   pose proof (moves := ctx_moves_fix_context_chain w Γ mfix mfix' hwL hwR chains).
@@ -5725,11 +5727,11 @@ Qed.
 Lemma chain_mfix_assemble {Γ fixc ds ds'}
     (frames : recursive_frames_relevant ds ds' = true)
     (chains : All2 (fun d d' => Chain Σ Γ d.(dtype) d'.(dtype)) ds ds')
-    (bodies : All2 (fun d d' => convSpec0 typing Σ (Γ ,,, fixc)  d.(dbody) d'.(dbody)
+    (bodies : All2 (fun d d' => Σ ⨾ Γ ,,, fixc ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|fixc| d.(dtype))) ds ds') :
   All2 (fun d d' =>
     Chain Σ Γ d.(dtype) d'.(dtype) ×
-    convSpec0 typing Σ (Γ ,,, fixc)  d.(dbody) d'.(dbody) (lift0 #|fixc| d.(dtype)) ×
+    Σ ⨾ Γ ,,, fixc ⊢ d.(dbody) ≡ d'.(dbody) : (lift0 #|fixc| d.(dtype)) ×
     Box (d.(rarg) = d'.(rarg)) ×
     Box (eq_binder_annot d.(dname) d'.(dname)) ×
     Box (relevance_of_sort d.(dsort) = relevance_of_sort d'.(dsort))) ds ds'.
@@ -5747,15 +5749,15 @@ Qed.
 
 Lemma on_def_types_sorted {Γ ds} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
-  All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) ds.
+  All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) ds.
 Proof. intro h. induction h; constructor; [exact (unlift_TypUniv p)|exact IHh]. Qed.
 
 Definition fix_chain_conversion {Γ mfix mfix' idx idx' T T'}
     (eidx : idx' = idx)
-    (ht : ∥ typing Σ Γ (tFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tFix mfix' idx') T' ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tFix mfix idx : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tFix mfix' idx' : T' ∥)
     (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
-    ∥ convSpec0 typing Σ Γ  (tFix mfix idx) (tFix mfix' idx') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tFix mfix idx ≡ tFix mfix' idx' : T ∥.
 Proof.
   subst idx'.
   pose proof wfΣ as [w]. destruct ht as [h]. destruct hu as [h']. destruct chain as [chain].
@@ -5772,10 +5774,10 @@ Qed.
 
 Definition cofix_chain_conversion {Γ mfix mfix' idx idx' T T'}
     (eidx : idx' = idx)
-    (ht : ∥ typing Σ Γ (tCoFix mfix idx) T ∥)
-    (hu : ∥ typing Σ Γ (tCoFix mfix' idx') T' ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tCoFix mfix' idx' : T' ∥)
     (chain : ∥ chain_mfixpoint Σ Γ mfix mfix' ∥) :
-    ∥ convSpec0 typing Σ Γ  (tCoFix mfix idx) (tCoFix mfix' idx') T ∥.
+    ∥ Σ ⨾ Γ ⊢ tCoFix mfix idx ≡ tCoFix mfix' idx' : T ∥.
 Proof.
   subst idx'.
   pose proof wfΣ as [w]. destruct ht as [h]. destruct hu as [h']. destruct chain as [chain].
@@ -5813,7 +5815,7 @@ Lemma recursive_fix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ (tFix ds idx) (tFix ds' idx') ∥) :
-  ∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  ∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof.
   subst idx'. destruct agreement as [agreement].
@@ -5826,7 +5828,7 @@ Lemma recursive_cofix_agreement {Γ ds ds' idx idx'} (eidx : idx' = idx)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds' ∥)
     (agreement : ∥ declarative_neutral_agree Σ Γ (tCoFix ds idx) (tCoFix ds' idx') ∥) :
-  ∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  ∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (compare_sort Σ Conv) Γ ds ds' ∥.
 Proof.
   subst idx'. destruct agreement as [agreement].
@@ -5834,7 +5836,7 @@ Proof.
   noconf same. exact (recursive_chain_types frames htypes htypes' relation).
 Qed.
 
-Definition retained_opaque_head_typed {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :
+Definition retained_opaque_head_typed {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :
     option (∥ declarative_opaque_head Σ Γ t ∥).
 Proof.
   destruct (decompose_app t) as [h args] eqn:spine.
@@ -5843,7 +5845,7 @@ Proof.
     refine (Some _). pose proof (mkApps_decompose_app t) as shape.
     rewrite spine in shape. cbn in shape. rewrite shape. apply sq. apply doh_cofix.
   - destruct (match t with tPrim _ => true | _ => false end) eqn:isprim.
-    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim | ]; try discriminate isprim.
+    { clear spine. destruct t as [| | | | | | | | | | | | | | | |prim | | ]; try discriminate isprim.
       exact (Some (sq (doh_prim Σ Γ prim))). }
     destruct (retained_fix_head_typed t typed) as [head|].
     + refine (Some _). destruct head as [head]. exact (sq (doh_neutral Σ Γ t head)).
@@ -5852,10 +5854,10 @@ Proof.
 Defined.
 
 Definition finish_recursive_comparison {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (answer : recursive_comparison_result Γ t u A) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)).
 Proof.
   destruct answer as [yes|[e no]]; [exact (Some (ConvSuccess yes))|].
   destruct (decide_positive_type_typed hAs) as [positive|]; [|exact None].
@@ -5880,25 +5882,25 @@ Qed.
 
 Definition recursive_domain_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ∥ ->
-    ∥ typing Σ Γ b (tSort a.(aa_sdom)) ∥ ->
-    ∥ typing Σ Γ (tSort a.(aa_sdom)) (tSort (Sort.super a.(aa_sdom))) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  a.(aa_dom) b (tSort a.(aa_sdom)) ∥).
+    ∥ Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ b : tSort a.(aa_sdom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ tSort a.(aa_sdom) : tSort (Sort.super a.(aa_sdom)) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ a.(aa_dom) ≡ b : tSort a.(aa_sdom) ∥).
 
 Definition recursive_codomain_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) a.(aa_cod) (tSort a.(aa_scod)) ∥ ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) b (tSort a.(aa_scod)) ∥ ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-      (tSort a.(aa_scod)) (tSort (Sort.super a.(aa_scod))) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-       a.(aa_cod) b (tSort a.(aa_scod)) ∥).
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢ a.(aa_cod) : tSort a.(aa_scod) ∥ ->
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢ b : tSort a.(aa_scod) ∥ ->
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢
+      tSort a.(aa_scod) : tSort (Sort.super a.(aa_scod)) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢
+       a.(aa_cod) ≡ b : tSort a.(aa_scod) ∥).
 
 Definition recursive_argument_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ Γ a.(aa_arg) a.(aa_dom) ∥ -> ∥ typing Σ Γ b a.(aa_dom) ∥ ->
-    ∥ typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ∥ ->
-    conversion_result (∥ convSpec0 typing Σ Γ  a.(aa_arg) b a.(aa_dom) ∥).
+    ∥ Σ ⨾ Γ ⊢ a.(aa_arg) : a.(aa_dom) ∥ -> ∥ Σ ⨾ Γ ⊢ b : a.(aa_dom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom) ∥ ->
+    conversion_result (∥ Σ ⨾ Γ ⊢ a.(aa_arg) ≡ b : a.(aa_dom) ∥).
 
 (** Recursive application prefixes are traversed structurally. Their annotated
     components use the retained spine premises; the bare head uses its retained
@@ -5967,8 +5969,8 @@ Proof.
 Defined.
 
 Definition compare_structural_recursive_block (compare : typed_view_comparator) Γ
-    t u A s (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+    t u A s (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
     option (recursive_comparison_result Γ t u A).
 Proof.
   destruct t.
@@ -6011,9 +6013,9 @@ Proof.
 Defined.
 
 Definition compare_structural_recursive_spine (compare : typed_view_comparator)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)).
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)).
 Proof.
   destruct (match (decompose_app t).1 with tFix _ _ | tCoFix _ _ => true | _ => false end);
     [|exact None].
@@ -6030,9 +6032,9 @@ Proof.
 Defined.
 
 Definition recursive_eta_problem_result (p : recursive_eta_type_problem Σ) : Type :=
-  forall t u, ∥ typing Σ p.(eta_context) t p.(eta_type) ∥ ->
-    ∥ typing Σ p.(eta_context) u p.(eta_type) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ p.(eta_context)  t u p.(eta_type) ∥)).
+  forall t u, ∥ Σ ⨾ p.(eta_context) ⊢ t : p.(eta_type) ∥ ->
+    ∥ Σ ⨾ p.(eta_context) ⊢ u : p.(eta_type) ∥ ->
+    option (conversion_result (∥ Σ ⨾ p.(eta_context) ⊢ t ≡ u : p.(eta_type) ∥)).
 
 (** Expose one type step, carrying the same terms to its reduct. Accessibility
     permits further reduction even when substitution increases the type size. *)
@@ -6087,18 +6089,18 @@ Proof.
 Defined.
 
 Definition compare_structural_recursive_eta (compare : typed_view_comparator) (A : term)
-    Γ t u s (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)) :=
+    Γ t u s (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)) :=
   @Fix (recursive_eta_type_problem Σ) recursive_eta_problem_step
     (Acc_intro_generator 1000 (recursive_eta_problem_well_founded wfΣ hNorm hInj))
     recursive_eta_problem_result (compare_structural_recursive_eta_body compare)
     {| eta_context := Γ; eta_type := A; eta_sort := s; eta_sorted := hAs |} t u ht hu.
 
 Definition isconv_structural_recursive_step (compare : typed_view_comparator)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)).
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)).
 Proof.
   destruct (match (decompose_app t).1 with tFix _ _ | tCoFix _ _ => true | _ => false end);
     [|exact None].
@@ -6111,9 +6113,9 @@ Defined.
     that refutes a pair by its heads before normalizing anything. *)
 Definition isconv_view_step (compare : typed_view_comparator)
     (deep : typed_view_comparator)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥).
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   destruct (isconv_structural_recursive_step compare ht hu hAs) as [answer|]; [exact answer|].
   destruct (conversion_viewc hAs t u) as
@@ -6614,7 +6616,7 @@ Definition singleton_reduct {ci p brs} (d : singleton_case_view ci p brs) c :=
   iota_red 0 p args d.(sc_branch).
 
 Lemma singleton_source_constraints (w : wf Σ) {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : typing Σ Γ (tCase ci p c brs) T) :
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) :
     normal_case_constraints Σ ci p p.(psort) d.(sc_mdecl) d.(sc_idecl) *
     eq_context_upto_names d.(sc_branch).(bcontext)
       (cstr_branch_context ci.(ci_ind) d.(sc_mdecl) d.(sc_cdecl)).
@@ -6636,7 +6638,7 @@ Proof.
 Qed.
 
 Definition singleton_computational_data (w : wf Σ) {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : typing Σ Γ (tCase ci p c brs) T) : irrelevant_case_data Σ Γ ci p c brs :=
+    (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T) : irrelevant_case_data Σ Γ ci p c brs :=
   {| ic_mdecl := d.(sc_mdecl); ic_idecl := d.(sc_idecl); ic_cdecl := d.(sc_cdecl);
      ic_branch := d.(sc_branch); ic_declared := d.(sc_declared); ic_relevance := d.(sc_relevance);
      ic_elimination := d.(sc_elimination); ic_one_constructor := d.(sc_one_constructor);
@@ -6644,10 +6646,10 @@ Definition singleton_computational_data (w : wf Σ) {Γ ci p c brs T} (d : singl
      ic_branch_context := (singleton_source_constraints w d typed).2 |}.
 
 Lemma singleton_guard_typing {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥) :
-    ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_left d c) (tSort p.(psort)) ∥ *
-    ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_right d) (tSort p.(psort)) ∥ *
-    ∥ typing Σ (singleton_guard_context Γ d) (tSort p.(psort)) (tSort (Sort.super p.(psort))) ∥.
+    (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) :
+    ∥ Σ ⨾ singleton_guard_context Γ d ⊢ singleton_guard_left d c : tSort p.(psort) ∥ *
+    ∥ Σ ⨾ singleton_guard_context Γ d ⊢ singleton_guard_right d : tSort p.(psort) ∥ *
+    ∥ Σ ⨾ singleton_guard_context Γ d ⊢ tSort p.(psort) : tSort (Sort.super p.(psort)) ∥.
 Proof.
   assert (parts : ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_left d c) (tSort p.(psort)) *
     typing Σ (singleton_guard_context Γ d) (singleton_guard_right d) (tSort p.(psort)) ∥).
@@ -6684,7 +6686,7 @@ Proof.
 Qed.
 
 Definition singleton_guard_problem {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥) : view_problem :=
+    (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) : view_problem :=
   {| problem_context := singleton_guard_context Γ d;
      problem_left := singleton_guard_left d c; problem_right := singleton_guard_right d;
      problem_type := tSort p.(psort); problem_sort := Sort.super p.(psort);
@@ -6694,7 +6696,7 @@ Definition singleton_guard_problem {Γ ci p c brs T} (d : singleton_case_view ci
      problem_type_sorted := (singleton_guard_typing d typed).2 |}.
 
 Lemma singleton_guard_certificates {Γ ci p c brs T}
-    (d : singleton_case_view ci p brs) (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (d : singleton_case_view ci p brs) (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (certified : C.irrelevant_case_data Σ Γ ci p c brs) nl nr
     (left : C.deep_type Σ (C.ic_context certified) (C.ic_left certified) nl certified.(C.ic_sort))
     (right : C.deep_type Σ (C.ic_context certified) (C.ic_right certified) nr certified.(C.ic_sort)) :
@@ -6724,7 +6726,7 @@ Qed.
 Definition singleton_guard_bound Γ t (bound : nat) : Prop :=
   match t with
   | tCase ci p c brs => forall (d : singleton_case_view ci p brs) T
-      (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥),
+      (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥),
       exists nl nr
         (left : C.deep_type Σ (singleton_guard_context Γ d) (singleton_guard_left d c) nl p.(psort))
         (right : C.deep_type Σ (singleton_guard_context Γ d) (singleton_guard_right d) nr p.(psort)),
@@ -6846,7 +6848,7 @@ Qed.
 
 Lemma singleton_guard_bound_request {Γ ci p c brs T}
     (d : singleton_case_view ci p brs)
-    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥) bound :
+    (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥) bound :
   singleton_guard_bound Γ (tCase ci p c brs) bound ->
   exists certificate, view_problem_represents (singleton_guard_problem d typed) certificate /\
     comparison_certificate_size certificate < bound.
@@ -6857,13 +6859,13 @@ Proof.
 Qed.
 
 Lemma singleton_contraction_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
     (fields : constructor_fields_are_proofs d.(sc_cdecl) = true)
-    (guard : ∥ convSpec0 typing Σ (singleton_guard_context Γ d)
-      (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥) :
+    (guard : ∥ Σ ⨾ singleton_guard_context Γ d ⊢
+      singleton_guard_left d c ≡ singleton_guard_right d : tSort p.(psort) ∥) :
     ∥ C.whred1 Σ Γ (tCase ci p c brs) (singleton_reduct d c) ∥ *
-    ∥ typing Σ Γ (singleton_reduct d c) T *
-      convSpec0 typing Σ Γ  (tCase ci p c brs) (singleton_reduct d c) T ∥.
+    ∥ (Σ ⨾ Γ ⊢ singleton_reduct d c : T) *
+      (Σ ⨾ Γ ⊢ tCase ci p c brs ≡ singleton_reduct d c : T) ∥.
 Proof.
   split.
   - destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison], typed as [typed], guard as [guard].
@@ -6919,8 +6921,8 @@ Definition head_frame_type (frame : shallow_frame) : term :=
   end.
 
 Lemma head_frame_focus_typing {Γ frame c T}
-    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥) :
-    ∥ typing Σ Γ c (head_frame_type frame) ∥.
+    (typed : ∥ Σ ⨾ Γ ⊢ plug_frame frame c : T ∥) :
+    ∥ Σ ⨾ Γ ⊢ c : head_frame_type frame ∥.
 Proof.
   destruct frame; cbn in *.
   - exact (app_head wfΣ typed).
@@ -6933,10 +6935,10 @@ Proof.
 Qed.
 
 Lemma head_frame_judgement {Γ frame c c' T}
-    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  c c' (head_frame_type frame) ∥) :
-    ∥ typing Σ Γ (plug_frame frame c') T *
-      convSpec0 typing Σ Γ  (plug_frame frame c) (plug_frame frame c') T ∥.
+    (typed : ∥ Σ ⨾ Γ ⊢ plug_frame frame c : T ∥)
+    (converted : ∥ Σ ⨾ Γ ⊢ c ≡ c' : head_frame_type frame ∥) :
+    ∥ (Σ ⨾ Γ ⊢ plug_frame frame c' : T) *
+      (Σ ⨾ Γ ⊢ plug_frame frame c ≡ plug_frame frame c' : T) ∥.
 Proof.
   destruct wfΣ as [w], typed as [typed], converted as [converted]. apply sq.
   assert (conv : convSpec0 typing Σ Γ  (plug_frame frame c) (plug_frame frame c') T).
@@ -6950,12 +6952,12 @@ Proof.
 Qed.
 
 Definition lift_guarded_head_step {Γ frame c c' T}
-    (typed : ∥ typing Σ Γ (plug_frame frame c) T ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ plug_frame frame c : T ∥)
     (step : ∥ C.whred1 Σ Γ c c' ∥)
-    (converted : ∥ convSpec0 typing Σ Γ  c c' (head_frame_type frame) ∥) :
+    (converted : ∥ Σ ⨾ Γ ⊢ c ≡ c' : head_frame_type frame ∥) :
     option (∥ C.whred1 Σ Γ (plug_frame frame c) (plug_frame frame c') ∥ *
-      ∥ typing Σ Γ (plug_frame frame c') T *
-        convSpec0 typing Σ Γ  (plug_frame frame c) (plug_frame frame c') T ∥).
+      ∥ (Σ ⨾ Γ ⊢ plug_frame frame c' : T) *
+        (Σ ⨾ Γ ⊢ plug_frame frame c ≡ plug_frame frame c' : T) ∥).
 Proof.
   refine (match frame as f return ∥ typing Σ Γ (plug_frame f c) T ∥ ->
       ∥ convSpec0 typing Σ Γ  c c' (head_frame_type f) ∥ ->
@@ -6977,7 +6979,7 @@ Proof.
     apply declared_inductive_from_gen. now apply lookup_inductive_declared_gen.
 Defined.
 
-Lemma typing_tUpA_body {Γ T s' f X} : Σ ;;; Γ |- tUpA T s' f : X -> Σ ;;; Γ |- f : T.
+Lemma typing_tUpA_body {Γ T s' f X} : Σ ⨾ Γ ⊢ tUpA T s' f : X -> Σ ⨾ Γ ⊢ f : T.
 Proof.
   intro h. destruct (inversion_tUpA h) as (? & ? & ? & ? & ? & ? & ? & ? & _ & g & _). exact g.
 Qed.
@@ -7105,9 +7107,9 @@ Definition head_frame_allows_step (frame : shallow_frame) : bool :=
   end.
 
 Lemma singleton_stuck_certificate {Γ ci p c brs T} (d : singleton_case_view ci p brs)
-    (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
-    (different : constructor_fields_are_proofs d.(sc_cdecl) = true -> ∥ convSpec0 typing Σ (singleton_guard_context Γ d)
-      (singleton_guard_left d c) (singleton_guard_right d) (tSort p.(psort)) ∥ -> False) :
+    (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
+    (different : constructor_fields_are_proofs d.(sc_cdecl) = true -> ∥ Σ ⨾ singleton_guard_context Γ d ⊢
+      singleton_guard_left d c ≡ singleton_guard_right d : tSort p.(psort) ∥ -> False) :
     ∥ C.whne Σ Γ (tCase ci p c brs) ∥.
 Proof.
   destruct wfΣ as [w], hInj as [inj], hNorm as [normalizes], hComparison as [comparison], typed as [typed].
@@ -7134,7 +7136,7 @@ Proof.
 Qed.
 
 Definition guarded_singleton_neutral_using (compare_guard : typed_view_attempt) Γ t T
-    (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whne Σ Γ t ∥).
+    (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) : option (∥ C.whne Σ Γ t ∥).
 Proof.
   refine (match t as t0 return ∥ typing Σ Γ t0 T ∥ -> option (∥ C.whne Σ Γ t0 ∥) with
     | tCase ci p c brs => fun typed => _
@@ -7206,7 +7208,7 @@ Proof.
     exists args. split; [|reflexivity]. destruct x. reflexivity.
 Qed.
 Lemma quot_eliminator_whne_irrel Γ f na sa sb A B a Tq :
-  quot_eliminator_headb Σ f = true -> typing Σ Γ a Tq -> is_irrelevant typing Σ Γ Tq ->
+  quot_eliminator_headb Σ f = true -> Σ ⨾ Γ ⊢ a : Tq -> is_irrelevant typing Σ Γ Tq ->
   C.whne Σ Γ (tApp na sa sb A B f a).
 Proof.
   intros elim ha irr.
@@ -7248,7 +7250,7 @@ Proof.
 Qed.
 
 Lemma relevant_argument_nonproof Γ a A sA Targ :
-  typing Σ Γ a A -> typing Σ Γ A (tSort sA) -> typing Σ Γ a Targ ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ A : tSort sA -> Σ ⨾ Γ ⊢ a : Targ ->
   is_relevant typing Σ Γ Targ -> Sort.is_sprop sA = false.
 Proof.
   intros argument sorted inferred [s [sortedT [relevance]]].
@@ -7331,7 +7333,7 @@ Proof.
 Defined.
 
 Definition guarded_neutral_head_typed_using (compare_guard : typed_view_attempt)
-    {Γ T} t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whne Σ Γ t ∥) :=
+    {Γ T} t (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) : option (∥ C.whne Σ Γ t ∥) :=
   match retained_neutral_head_typed t typed with
   | Some head => Some head
   | None => @Fix term (ltof term size) (Acc_intro_generator 1000 (well_founded_ltof term size))
@@ -7339,7 +7341,7 @@ Definition guarded_neutral_head_typed_using (compare_guard : typed_view_attempt)
   end.
 
 Definition guarded_whnf_head_body (compare_guard : typed_view_attempt)
-    {T} Γ t (typed : ∥ typing Σ Γ t T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
+    {T} Γ t (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) : option (∥ C.whnf Σ Γ t ∥) :=
   match retained_whnf_head Γ t typed with
   | Some head => Some head
   | None => option_map (map_squash (fun head => C.dn_whnf_ne Σ Γ t head))
@@ -7498,15 +7500,15 @@ Definition try_isconv_term_view : typed_view_attempt :=
   try_isconv_with_heads (guarded_head_step_using try_isconv_head) try_head_shapes.
 
 Theorem try_isconv_term_view_correct {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) result :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) result :
   try_isconv_term_view Γ t u A s ht hu hAs = Some result ->
-  (conversion_answer result = true <~> ∥ convSpec0 typing Σ Γ  t u A ∥).
+  (conversion_answer result = true <~> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof. intro computed. apply conversion_result_iff. Qed.
 
 
 Definition guarded_opaque_head_using (compare_guard : typed_view_attempt)
-    {Γ A} t (typed : ∥ typing Σ Γ t A ∥) : option (∥ declarative_opaque_head Σ Γ t ∥) :=
+    {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) : option (∥ declarative_opaque_head Σ Γ t ∥) :=
   match retained_opaque_head_typed t typed with
   | Some head => Some head
   | None => option_map (map_squash (fun head => doh_neutral Σ Γ t head))
@@ -7516,7 +7518,7 @@ Definition guarded_opaque_head_using (compare_guard : typed_view_attempt)
 (** Neutral assigned types may themselves contain a stuck singleton match.
     Their positivity uses the same guard cache as source-head recognition. *)
 Definition decide_positive_type_typed_using (guards : typed_view_attempt) {Γ A s}
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
     option (∥ declarative_positive_type Σ Γ A ∥).
 Proof.
  destruct (decide_positive_type_typed sorted) as [positive|]; [exact (Some positive)|].
@@ -7659,7 +7661,7 @@ Lemma retained_guard_position_fix Γ t q (located : retained_guard_position Γ t
   forall ds idx args, decompose_app t = (tFix ds idx, args) ->
     exists narg fn a Targ,
       unfold_fix ds idx = Some (narg, fn) /\ nth_error args narg = Some a /\
-      ∥ typing Σ Γ a.(aa_arg) Targ * is_relevant typing Σ Γ Targ ∥ /\
+      ∥ (Σ ⨾ Γ ⊢ a.(aa_arg) : Targ) * is_relevant typing Σ Γ Targ ∥ /\
       retained_guard_position Γ a.(aa_arg) q.
 Proof.
   induction located; intros ds' idx' args' spine; try discriminate spine.
@@ -7827,7 +7829,7 @@ Qed.
 Lemma singleton_spine_problem_lower (parent : view_problem) {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_left) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_supported parent) :
   view_problem_retained_lt (singleton_guard_problem d typed) parent.
@@ -7872,8 +7874,8 @@ Definition lift_retained_guard_query Γ source focus
      rq_typed := q.(rq_typed); rq_position := lift_position _ q.(rq_position) |}.
 
 Definition find_fix_argument_query Γ t
-    (later : forall u, size u < size t -> forall T, ∥ typing Σ Γ u T ∥ -> option (retained_guard_query Γ u))
-    T (typed : ∥ typing Σ Γ t T ∥) : option (retained_guard_query Γ t).
+    (later : forall u, size u < size t -> forall T, ∥ Σ ⨾ Γ ⊢ u : T ∥ -> option (retained_guard_query Γ u))
+    T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) : option (retained_guard_query Γ t).
 Proof.
   destruct (decompose_app t) as [h args] eqn:spine. destruct h.
   all: tryif lazymatch goal with
@@ -7898,8 +7900,8 @@ Proof.
 Defined.
 
 Definition find_retained_guard_query_body Γ t
-    (later : forall u, size u < size t -> forall T, ∥ typing Σ Γ u T ∥ -> option (retained_guard_query Γ u))
-    T (typed : ∥ typing Σ Γ t T ∥) : option (retained_guard_query Γ t).
+    (later : forall u, size u < size t -> forall T, ∥ Σ ⨾ Γ ⊢ u : T ∥ -> option (retained_guard_query Γ u))
+    T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) : option (retained_guard_query Γ t).
 Proof.
   refine (match t as source return
     (forall u, size u < size source -> forall U, ∥ typing Σ Γ u U ∥ -> option (retained_guard_query Γ u)) ->
@@ -7960,7 +7962,7 @@ Proof.
         (head_frame_focus_typing (frame := ShallowProj pr inst pars s) typed))).
     cbn. lia.
 Defined.
-Definition find_retained_guard_query Γ t T (typed : ∥ typing Σ Γ t T ∥) :
+Definition find_retained_guard_query Γ t T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) :
     option (retained_guard_query Γ t) :=
   if retained_guard_candidate t then
     @Fix term (ltof term size) (Acc_intro_generator 1000 (well_founded_ltof term size))
@@ -7974,7 +7976,7 @@ Lemma opaque_agreement_refuted {Γ t u A}
     (head : ∥ declarative_opaque_head Σ Γ t ∥)
     (head' : ∥ declarative_opaque_head Σ Γ u ∥)
     (no : ∥ declarative_neutral_agree Σ Γ t u ∥ -> False) :
-  ∥ convSpec0 typing Σ Γ  t u A ∥ -> False.
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ -> False.
 Proof.
   intro converted. apply no.
   destruct hComparison as [injective], positive as [positive], head as [head],
@@ -7983,10 +7985,10 @@ Proof.
 Qed.
 
 Definition try_finish_neutral_comparison_using (compare_guard : typed_view_attempt)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥)
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
     (answer : neutral_comparison_result Γ t u A) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥)).
 Proof.
   destruct answer as [yes|[error no]]; [exact (Some (ConvSuccess yes))|].
   destruct (decide_positive_type_typed hAs) as [positive|]; [|exact None].
@@ -8004,15 +8006,15 @@ Defined.
 
 Definition try_compare_product_components
     {Γ na sa sb dom cod na' sa' sb' dom' cod' T}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : T ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
     (sortsB : compare_sort Σ Conv sb sb') (wsB : wf_sort Σ sb) (wsB' : wf_sort Σ sb')
     (compare : forall q, product_request_component Γ na sa sb dom cod q ->
       option (view_problem_result q)) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ
-      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') T ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢
+      tProd na sa sb dom cod ≡ tProd na' sa' sb' dom' cod' : T ∥)).
 Proof.
   pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
     problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
@@ -8043,8 +8045,8 @@ Defined.
     consulted only in the impossible [None] branch. Totality of the retained
     congruence attempt is proved in [PCUICSafeConversionAttemptTotal]. *)
 Definition attempt_total (attempt : typed_view_attempt) : Prop :=
-  forall Γ t u A s (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥), attempt Γ t u A s ht hu hAs <> None.
+  forall Γ t u A s (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥), attempt Γ t u A s ht hu hAs <> None.
 
 Definition total_comparator_of_attempt (attempt : typed_view_attempt)
     (total : attempt_total attempt) : typed_view_comparator :=
@@ -8059,8 +8061,8 @@ Definition total_comparator_of_attempt (attempt : typed_view_attempt)
 (** Where the attempt answers, the comparator built from it gives that answer,
     whatever the totality proof is. *)
 Lemma total_comparator_of_attempt_answers attempt total {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) result :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) result :
   attempt Γ t u A s ht hu hAs = Some result ->
   total_comparator_of_attempt attempt total Γ t u A s ht hu hAs = result.
 Proof.
@@ -8154,8 +8156,8 @@ Definition compare_recursive_block parent
       view_problem_retained_lt q parent -> view_problem_result q)
     (supported : view_problem_supported parent) Γ ds args
     (covered : recursive_walks_covered parent Γ ds args) :
-    forall t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-      ∥ typing Σ Γ A (tSort s) ∥ -> option (recursive_comparison_result Γ t u A).
+    forall t u A s, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+      ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ -> option (recursive_comparison_result Γ t u A).
 Proof.
   intros t u A s ht hu hAs.
   pose (fallback := @None (recursive_comparison_result Γ t u A)).
@@ -8261,8 +8263,8 @@ Definition compare_retained_recursive_step (p : view_problem)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
     option (neutral_comparison_result p.(problem_context) left right p.(problem_type)).
 Proof.
@@ -8341,10 +8343,10 @@ Definition isconv_retained_recursive_step_using
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct (compare_retained_recursive_step p (fun q _ lower => later q lower) supported nonproof
     type_value nonfunction nonrecord hl hr trace) as [answer|]; [|exact None].
@@ -8356,14 +8358,14 @@ Defined.
 Lemma application_head_conversion_of_agreement {Γ na sa sb D B f a na' sa' sb' D' B' g b}
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tApp na sa sb D B f a) (tApp na' sa' sb' D' B' g b) ∥) :
-  ∥ convSpec0 typing Σ Γ  f g (tProd na sa sb D B) ∥.
+  ∥ Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb D B ∥.
 Proof. destruct agreement as [agreement]. depelim agreement. apply sq. assumption. Qed.
 
 Lemma projection_head_conversion_of_agreement {Γ pj pj' inst inst' pars pars' ps ps' c c'}
     (family : pj' = pj)
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tProj pj inst pars ps c) (tProj pj' inst' pars' ps' c') ∥) :
-  ∥ convSpec0 typing Σ Γ  c c' (tInd pj.(proj_ind) inst pars) ∥.
+  ∥ Σ ⨾ Γ ⊢ c ≡ c' : tInd pj.(proj_ind) inst pars ∥.
 Proof. subst pj'. destruct agreement as [agreement]. depelim agreement. apply sq. assumption. Qed.
 
 Lemma projection_heads_of_agreement {Γ pj pj' inst inst' pars pars' ps ps' c c'}
@@ -8380,7 +8382,7 @@ Lemma projection_parameters_of_agreement {Γ pj pj' inst inst' pars pars' ps ps'
     (agreement : ∥ declarative_neutral_agree Σ Γ
       (tProj pj inst pars ps c) (tProj pj' inst' pars' ps' c') ∥) :
   ∥ conv_ctx_inst (typed_conv (Σ := Σ)) Γ pars pars'
-      (List.rev (subst_instance inst md.(ind_params))) ∥.
+      (List.rev md.(ind_params)@[inst]) ∥.
 Proof.
   subst pj'. destruct agreement as [agreement].
   pose proof wfΣ as wellformed. destruct wellformed as [w].
@@ -8411,8 +8413,8 @@ Definition compare_retained_neutral_step_with_guards
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
     option (neutral_comparison_result p.(problem_context) left right p.(problem_type)).
 Proof.
@@ -8769,10 +8771,10 @@ Definition isconv_retained_neutral_step_with_guards_using
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥).
+    conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥).
 Proof.
   destruct (compare_retained_neutral_step_with_guards compare_guard p
     (fun q lower => RetainedDecision (later q lower)) supported nonproof
@@ -8794,12 +8796,12 @@ Definition isconv_retained_construct_step_using
     (value_kind : p.(problem_kind) = CompareValue)
     ind result_inst params (type_eq : p.(problem_type) = tInd ind result_inst params)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥)
     (nonproof : Sort.is_sprop p.(problem_sort) = false) :
-    conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-      left right p.(problem_type) ∥).
+    conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+      left ≡ right : p.(problem_type) ∥).
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *. subst kind. subst A.
   pose (fallback := isconv_view_well_founded_using complete Γ left right
@@ -8898,7 +8900,7 @@ Lemma retained_term_residual Γ t u A ns n nA
     (normal : C.deep_normal Σ Γ t n A nA ns)
     (nonproof : Sort.is_sprop ns = false)
     (step : C.whred1 Σ Γ t u)
-    (converted : convSpec0 typing Σ Γ  t u A) :
+    (converted : Σ ⨾ Γ ⊢ t ≡ u : A) :
   exists residual : C.deep_normal Σ Γ u n A nA ns,
     comparison_certificate_lt (pack_comparison_certificate residual)
       (pack_comparison_certificate normal).
@@ -8928,7 +8930,7 @@ Qed.
 Lemma retained_type_term_residual Γ t u s n
     (normal : C.deep_type Σ Γ t n s)
     (step : C.whred1 Σ Γ t u)
-    (converted : convSpec0 typing Σ Γ  t u (tSort s)) :
+    (converted : Σ ⨾ Γ ⊢ t ≡ u : tSort s) :
   exists residual : C.deep_type Σ Γ u n s,
     comparison_certificate_lt (pack_comparison_certificate residual)
       (pack_comparison_certificate normal).
@@ -8955,9 +8957,9 @@ Lemma retained_type_residual Γ t A A1 ns ps n nA
     (normal : C.deep_normal Σ Γ t n A nA ns)
     (nonproof : Sort.is_sprop ns = false)
     (step : C.whred1 Σ Γ A A1)
-    (sorted : typing Σ Γ A (tSort ps))
-    (target : typing Σ Γ A1 (tSort ps))
-    (converted : convSpec0 typing Σ Γ  A A1 (tSort ps)) :
+    (sorted : Σ ⨾ Γ ⊢ A : tSort ps)
+    (target : Σ ⨾ Γ ⊢ A1 : tSort ps)
+    (converted : Σ ⨾ Γ ⊢ A ≡ A1 : tSort ps) :
   exists residual : C.deep_normal Σ Γ t n A1 nA ns,
     comparison_certificate_lt (pack_comparison_certificate residual)
       (pack_comparison_certificate normal).
@@ -9120,11 +9122,11 @@ Definition expose_retained_problem_type_with_guards
     (supported : view_problem_supported p)
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-      left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+      left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *.
   destruct kind; [|exact None].
@@ -9233,11 +9235,11 @@ Definition isconv_retained_stuck_step_with_guards_using
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     (undispatched : dispatched_type_head p.(problem_type) = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-      left right p.(problem_type) ∥).
+    conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+      left ≡ right : p.(problem_type) ∥).
 Proof.
   pose (fallback := isconv_view_well_founded_using complete p.(problem_context)
     left right p.(problem_type) p.(problem_sort) hl hr p.(problem_type_sorted)).
@@ -9306,7 +9308,7 @@ Proof.
       later supported nonproof dispatched ht' hu' trace). }
     destruct A as [n|id|n xs|s0|us us' ut|na sa sb dom cod|na sa sb dom cod body
       |na sb val ty body out|na sa sb dom cod fn arg|kn inst|ind inst args
-      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim | ].
+      |ind k inst args|ci pred scrut brs|pr inst params ps scrut|ds idx|ds idx|prim |  | ].
     all: try discriminate dispatched.
     + destruct (isconv_retained_recursive_step_using complete
         {| problem_context := Γ; problem_left := t; problem_right := u;
@@ -9465,7 +9467,7 @@ Proof.
           ltac:(intros _; apply whnf_of_value_former; reflexivity) (fun _ => I) (fun _ => nonrecord_type) ht' hu' trace)
           as [answer|]; [exact answer|].
         destruct t' as [n|v|n xs|S|us us' ut|na sa sb D B|na sa sb D B b|na sb b D x T
-          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim | ].
+          |na sa sb D B f arg|kn vi|i vi xs|i k vi xs|ci p c brs|pj vi pars ps c|ds idx|ds idx|prim |  | ].
         all: tryif lazymatch type of ht' with
           | ∥ typing _ _ (tApp _ _ _ _ _ _ _) _ ∥ => idtac
           | ∥ typing _ _ (tCase _ _ _ _) _ ∥ => idtac
@@ -9516,7 +9518,7 @@ Proof.
 Defined.
 
 Definition view_problem_after_left_step (parent : view_problem) u
-    (typed : ∥ typing Σ parent.(problem_context) u parent.(problem_type) ∥) : view_problem :=
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type) ∥) : view_problem :=
   {| problem_context := parent.(problem_context); problem_left := u;
      problem_right := parent.(problem_right); problem_type := parent.(problem_type);
      problem_sort := parent.(problem_sort); problem_kind := CompareValue;
@@ -9524,10 +9526,10 @@ Definition view_problem_after_left_step (parent : view_problem) u
      problem_type_sorted := parent.(problem_type_sorted) |}.
 
 Lemma view_problem_after_left_step_lower parent u
-    (typed : ∥ typing Σ parent.(problem_context) u parent.(problem_type) ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type) ∥)
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_left) u ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(problem_context)
-      parent.(problem_left) u parent.(problem_type) ∥)
+    (converted : ∥ Σ ⨾ parent.(problem_context) ⊢
+      parent.(problem_left) ≡ u : parent.(problem_type) ∥)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_supported parent) :
   view_problem_retained_lt (view_problem_after_left_step parent u typed) parent.
@@ -9559,8 +9561,8 @@ Definition compare_retained_left_step (parent : view_problem)
     (supported : view_problem_supported parent)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) u
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_left) u ∥)
-    (judgement : ∥ typing Σ parent.(problem_context) u parent.(problem_type) *
-      convSpec0 typing Σ parent.(problem_context)  parent.(problem_left) u parent.(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type)) *
+      (Σ ⨾ parent.(problem_context) ⊢ parent.(problem_left) ≡ u : parent.(problem_type)) ∥) :
     view_problem_result parent.
 Proof.
   pose (target := map_squash fst judgement).
@@ -9640,7 +9642,7 @@ Defined.
 Lemma retained_type_guard_lower (parent : view_problem) {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_type) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (value : parent.(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_supported parent) :
@@ -9662,9 +9664,9 @@ Proof.
 Qed.
 
 Definition view_problem_after_type_step (parent : view_problem) A
-    (left : ∥ typing Σ parent.(problem_context) parent.(problem_left) A ∥)
-    (right : ∥ typing Σ parent.(problem_context) parent.(problem_right) A ∥)
-    (sorted : ∥ typing Σ parent.(problem_context) A (tSort parent.(problem_sort)) ∥) : view_problem :=
+    (left : ∥ Σ ⨾ parent.(problem_context) ⊢ parent.(problem_left) : A ∥)
+    (right : ∥ Σ ⨾ parent.(problem_context) ⊢ parent.(problem_right) : A ∥)
+    (sorted : ∥ Σ ⨾ parent.(problem_context) ⊢ A : tSort parent.(problem_sort) ∥) : view_problem :=
   {| problem_context := parent.(problem_context); problem_left := parent.(problem_left);
      problem_right := parent.(problem_right); problem_type := A; problem_sort := parent.(problem_sort);
      problem_kind := CompareValue; problem_left_typed := left; problem_right_typed := right;
@@ -9672,8 +9674,8 @@ Definition view_problem_after_type_step (parent : view_problem) A
 
 Lemma view_problem_after_type_step_lower parent A left right sorted
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_type) A ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(problem_context)  parent.(problem_type) A
-      (tSort parent.(problem_sort)) ∥)
+    (converted : ∥ Σ ⨾ parent.(problem_context) ⊢ parent.(problem_type) ≡ A :
+      tSort parent.(problem_sort) ∥)
     (value : parent.(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_supported parent) :
@@ -9882,7 +9884,7 @@ Qed.
 Lemma singleton_spine_guard_pair (parent : view_problem) {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_left) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) certificate
     (represented : view_problem_represents parent certificate) :
   exists left right,
@@ -9907,7 +9909,7 @@ Qed.
 Lemma singleton_spine_guard_forest_lower (parent : view_problem) {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_left) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_forest_supported parent) :
   view_problem_forest_lt (singleton_guard_problem d typed) parent.
@@ -9941,7 +9943,7 @@ Proof.
 Qed.
 Lemma forest_after_left_step_lower parent u typed
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_left) u ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(problem_context)  parent.(problem_left) u parent.(problem_type) ∥)
+    (converted : ∥ Σ ⨾ parent.(problem_context) ⊢ parent.(problem_left) ≡ u : parent.(problem_type) ∥)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (value : parent.(problem_kind) = CompareValue)
     (supported : view_problem_forest_supported parent) :
@@ -9962,8 +9964,8 @@ Definition inspect_bilateral_right_guard (otherwise : typed_view_attempt) (paren
     (supported : view_problem_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) :
   option (({ u : term & ∥ C.whred1 Σ parent.(problem_context) parent.(problem_right) u ∥ *
-    ∥ typing Σ parent.(problem_context) u parent.(problem_type) *
-      convSpec0 typing Σ parent.(problem_context)  parent.(problem_right) u parent.(problem_type) ∥ }) +
+    ∥ (Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type)) *
+      (Σ ⨾ parent.(problem_context) ⊢ parent.(problem_right) ≡ u : parent.(problem_type)) ∥ }) +
     typed_view_attempt).
 Proof.
  destruct (find_retained_guard_query parent.(problem_context) parent.(problem_right)
@@ -9999,8 +10001,8 @@ Definition compare_forest_left_step parent
     (supported : view_problem_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) u
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_left) u ∥)
-    (judgement : ∥ typing Σ parent.(problem_context) u parent.(problem_type) *
-      convSpec0 typing Σ parent.(problem_context)  parent.(problem_left) u parent.(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type)) *
+      (Σ ⨾ parent.(problem_context) ⊢ parent.(problem_left) ≡ u : parent.(problem_type)) ∥) :
     view_problem_result parent.
 Proof.
  pose (target := map_squash fst judgement).
@@ -10024,8 +10026,8 @@ Definition compare_forest_right_step parent
     (supported : view_problem_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) u
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_right) u ∥)
-    (judgement : ∥ typing Σ parent.(problem_context) u parent.(problem_type) *
-      convSpec0 typing Σ parent.(problem_context)  parent.(problem_right) u parent.(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type)) *
+      (Σ ⨾ parent.(problem_context) ⊢ parent.(problem_right) ≡ u : parent.(problem_type)) ∥) :
     view_problem_result parent.
 Proof.
  apply swap_view_decision. refine (compare_forest_left_step (swap_view_problem parent) _ value _ nonproof u step judgement).
@@ -10116,7 +10118,7 @@ Definition try_bilateral_function guards parent later value nonproof supported :
 Lemma type_spine_guard_pair (parent : view_problem) {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_type) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (value : parent.(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) certificate
     (represented : view_problem_represents parent certificate) :
@@ -10142,7 +10144,7 @@ Qed.
 Lemma type_spine_guard_forest_lower parent {ci pred c brs T}
     (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(problem_context) parent.(problem_type) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (value : parent.(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_forest_supported parent) :
@@ -10154,8 +10156,8 @@ Proof.
 Qed.
 Lemma forest_after_type_step_lower (parent : view_problem) A left right sorted
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_type) A ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(problem_context)  parent.(problem_type) A
-      (tSort parent.(problem_sort)) ∥)
+    (converted : ∥ Σ ⨾ parent.(problem_context) ⊢ parent.(problem_type) ≡ A :
+      tSort parent.(problem_sort) ∥)
     (value : parent.(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false)
     (supported : view_problem_forest_supported parent) :
@@ -10218,7 +10220,7 @@ Proof.
    destruct wfΣ as [w], left as [subject], conversion as [conversion]. apply sq.
    exact (conversion_retype w conversion subject).
 Defined.
-Definition bilateral_ordinary_head_step {Γ A} t (typed : ∥ typing Σ Γ t A ∥) :=
+Definition bilateral_ordinary_head_step {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) :=
   match retained_whnf_head Γ t typed with
   | Some _ => None
   | None => guarded_head_step_using empty_guards Γ t A typed
@@ -10680,7 +10682,7 @@ Proof.
  exact (sq (existT _ next rep')).
 Qed.
 Lemma origin_typed_common {p} (origin : view_problem_origin p) :
-  ∥ typing Σ p.(problem_context) p.(problem_right) origin.(origin_type) ∥.
+  ∥ Σ ⨾ p.(problem_context) ⊢ p.(problem_right) : origin.(origin_type) ∥.
 Proof.
  pose proof p.(problem_right_typed) as [right].
  pose proof origin.(origin_right_typed) as [own].
@@ -10689,7 +10691,7 @@ Proof.
  exact (EC.ctx_moves_typing w contexts own).
 Qed.
 Lemma origin_sorted_common {p} (origin : view_problem_origin p) :
-  ∥ typing Σ p.(problem_context) origin.(origin_type) (tSort origin.(origin_sort)) ∥.
+  ∥ Σ ⨾ p.(problem_context) ⊢ origin.(origin_type) : tSort origin.(origin_sort) ∥.
 Proof.
  pose proof p.(problem_right_typed) as [right].
  pose proof origin.(origin_type_sorted) as [sorted].
@@ -10712,9 +10714,9 @@ Proof.
    try reflexivity; discriminate relevance.
 Qed.
 Lemma origin_conversion_common {p} (origin : view_problem_origin p) u
-    (converted : ∥ convSpec0 typing Σ origin.(origin_context)
-      p.(problem_right) u origin.(origin_type) ∥) :
-  ∥ convSpec0 typing Σ p.(problem_context)  p.(problem_right) u p.(problem_type) ∥.
+    (converted : ∥ Σ ⨾ origin.(origin_context) ⊢
+      p.(problem_right) ≡ u : origin.(origin_type) ∥) :
+  ∥ Σ ⨾ p.(problem_context) ⊢ p.(problem_right) ≡ u : p.(problem_type) ∥.
 Proof.
  pose proof p.(problem_right_typed) as [right].
  pose proof origin.(origin_contexts) as [contexts].
@@ -10736,9 +10738,9 @@ Lemma application_origin_component_intrinsic Δ na sa sb dom cod f arg q origin 
   application_request_component Δ na sa sb dom cod f arg (origin_problem origin).
 Proof. exact (fun h => h). Qed.
 Definition origin_after_right_step (parent : origin_view_problem) u
-    (own : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
-      parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥) : origin_view_problem.
+    (own : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type) ∥)
+    (converted : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢
+      parent.(origin_request).(problem_right) ≡ u : parent.(request_origin).(origin_type) ∥) : origin_view_problem.
 Proof.
  pose (p := parent.(origin_request)). pose (origin := parent.(request_origin)).
  pose (common := origin_conversion_common origin u converted).
@@ -10781,7 +10783,7 @@ Proof.
    cbn [comparison_forest_size]. lia.
 Qed.
 Definition origin_after_left_step (parent : origin_view_problem) u
-    (typed : ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) ∥) :
+    (typed : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ u : parent.(origin_request).(problem_type) ∥) :
     origin_view_problem :=
  let q := view_problem_after_left_step parent.(origin_request) u typed in
  {| origin_request := q;
@@ -10791,8 +10793,8 @@ Definition origin_after_left_step (parent : origin_view_problem) u
       parent.(request_origin).(origin_contexts) parent.(request_origin).(origin_sorts) |}.
 Lemma origin_after_left_step_lower parent u typed
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-      parent.(origin_request).(problem_left) u parent.(origin_request).(problem_type) ∥)
+    (converted : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+      parent.(origin_request).(problem_left) ≡ u : parent.(origin_request).(problem_type) ∥)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) : origin_forest_lt (origin_after_left_step parent u typed) parent.
@@ -10897,9 +10899,9 @@ Definition compare_origin_left_step parent
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥)
-    (judgement : ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) *
-      convSpec0 typing Σ parent.(origin_request).(problem_context)
-        parent.(origin_request).(problem_left) u parent.(origin_request).(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(origin_request).(problem_context) ⊢ u : parent.(origin_request).(problem_type)) *
+      (Σ ⨾ parent.(origin_request).(problem_context) ⊢
+        parent.(origin_request).(problem_left) ≡ u : parent.(origin_request).(problem_type)) ∥) :
   view_problem_result parent.(origin_request).
 Proof.
  pose (typed := map_squash fst judgement). pose (converted := map_squash snd judgement).
@@ -10919,9 +10921,9 @@ Definition compare_origin_right_step parent
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) u ∥)
-    (judgement : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) *
-      convSpec0 typing Σ parent.(request_origin).(origin_context)
-        parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type)) *
+      (Σ ⨾ parent.(request_origin).(origin_context) ⊢
+        parent.(origin_request).(problem_right) ≡ u : parent.(request_origin).(origin_type)) ∥) :
   view_problem_result parent.(origin_request).
 Proof.
  pose (typed := map_squash fst judgement). pose (converted := map_squash snd judgement).
@@ -10939,9 +10941,9 @@ Defined.
 
 Definition compare_neutral_application_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -11182,7 +11184,7 @@ Qed.
 Lemma origin_left_guard_lower parent {ci pred c brs T} (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(origin_request).(problem_context)
       parent.(origin_request).(problem_left) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(origin_request).(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
   origin_forest_lt (origin_own_request (singleton_guard_problem d typed)) parent.
@@ -11196,7 +11198,7 @@ Qed.
 Lemma origin_right_guard_lower parent {ci pred c brs T} (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(request_origin).(origin_context)
       parent.(origin_request).(problem_right) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(request_origin).(origin_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ tCase ci pred c brs : T ∥)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
   origin_forest_lt (origin_own_request (singleton_guard_problem d typed)) parent.
@@ -11214,9 +11216,9 @@ Definition inspect_origin_left_guard (otherwise : typed_view_attempt) parent
     (supported : origin_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false) :
  option (({ u : term & ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥ *
-   ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) *
-     convSpec0 typing Σ parent.(origin_request).(problem_context)  parent.(origin_request).(problem_left) u
-       parent.(origin_request).(problem_type) ∥ }) + typed_view_attempt).
+   ∥ (Σ ⨾ parent.(origin_request).(problem_context) ⊢ u : parent.(origin_request).(problem_type)) *
+     (Σ ⨾ parent.(origin_request).(problem_context) ⊢ parent.(origin_request).(problem_left) ≡ u :
+       parent.(origin_request).(problem_type)) ∥ }) + typed_view_attempt).
 Proof.
  destruct (find_retained_guard_query parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
    parent.(origin_request).(problem_type) parent.(origin_request).(problem_left_typed)) as [found|]; [|exact None].
@@ -11236,9 +11238,9 @@ Definition inspect_origin_right_guard (otherwise : typed_view_attempt) parent
     (supported : origin_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false) :
  option (({ u : term & ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) u ∥ *
-   ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) *
-     convSpec0 typing Σ parent.(request_origin).(origin_context)  parent.(origin_request).(problem_right) u
-       parent.(request_origin).(origin_type) ∥ }) + typed_view_attempt).
+   ∥ (Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type)) *
+     (Σ ⨾ parent.(request_origin).(origin_context) ⊢ parent.(origin_request).(problem_right) ≡ u :
+       parent.(request_origin).(origin_type)) ∥ }) + typed_view_attempt).
 Proof.
  destruct (find_retained_guard_query parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
    parent.(request_origin).(origin_type) parent.(request_origin).(origin_right_typed)) as [found|]; [|exact None].
@@ -11380,10 +11382,10 @@ Context (Γ : context).
 
 Definition try_supported_definition_type_comparator (support : definition_walk_support) : Type :=
   forall (d d' : def sort term) (ds : mfixpoint), support.(definitions_covered) (d :: ds) ->
-    ∥ typing Σ Γ d.(dtype) (tSort d.(dsort)) ∥ ->
-    ∥ typing Σ Γ d'.(dtype) (tSort d.(dsort)) ∥ ->
-    ∥ typing Σ Γ (tSort d.(dsort)) (tSort (Sort.super d.(dsort))) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)) ∥)).
+    ∥ Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ d'.(dtype) : tSort d.(dsort) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ tSort d.(dsort) : tSort (Sort.super d.(dsort)) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort) ∥)).
 
 Fixpoint try_isconv_def_types_result (support : definition_walk_support)
     (compare : try_supported_definition_type_comparator support)
@@ -11433,10 +11435,10 @@ Context (Γ : context) (mfix mfix' : mfixpoint)
 
 Definition try_supported_definition_body_comparator (support : definition_walk_support) : Type :=
   forall (d d' : def sort term) (ds : mfixpoint), support.(definitions_covered) (d :: ds) ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) d.(dbody) (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) d'.(dbody) (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
-    ∥ typing Σ (Γ ,,, fix_context mfix) (lift0 #|fix_context mfix| d.(dtype)) (tSort d.(dsort)) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) : (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d'.(dbody) : (lift0 #|fix_context mfix| d.(dtype)) ∥ ->
+    ∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ (lift0 #|fix_context mfix| d.(dtype)) : tSort d.(dsort) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|fix_context mfix| d.(dtype)) ∥)).
 
 Fixpoint try_isconv_def_bodies_result (support : definition_walk_support)
@@ -11496,9 +11498,9 @@ Definition try_compare_recursive_definitions Γ mfix mfix' support
     (htypes' : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ∥)
     (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ∥)
     (hbodies' : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ∥) :
-    option (((∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    option (((∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
       (compare_sort Σ Conv) Γ mfix mfix' ∥) +
-    (conversion_error * (∥ conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+    (conversion_error * (∥ conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
       (compare_sort Σ Conv) Γ mfix mfix' ∥ -> False)))).
 Proof.
   destruct (try_isconv_def_types_result Γ support compare_types mfix mfix' covered frames htypes htypes') as [attempt_component_0|]; [|exact None].
@@ -11521,10 +11523,10 @@ Definition try_supported_branch_comparator Γ ci md id p (support : branch_walk_
     support.(branch_walk_covered) k (cd :: ctors) (br :: brs) ->
     let cbty := case_branch_type ci.(ci_ind) md id p br
       (PCUICNormalSyntax.case_predicate_term ci md id p) k cd in
-    ∥ typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 ∥ ->
-    ∥ typing Σ (Γ ,,, cbty.1) br'.(bbody) cbty.2 ∥ ->
-    ∥ typing Σ (Γ ,,, cbty.1) cbty.2 (tSort p.(psort)) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ (Γ ,,, cbty.1)  br.(bbody) br'.(bbody) cbty.2 ∥)).
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) : cbty.2 ∥ ->
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br'.(bbody) : cbty.2 ∥ ->
+    ∥ Σ ⨾ Γ ,,, cbty.1 ⊢ cbty.2 : tSort p.(psort) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) ≡ br'.(bbody) : cbty.2 ∥)).
 
 Section TryCaseBranches.
 Context (Γ : context) (ci : case_info) (md : mutual_inductive_body)
@@ -11662,25 +11664,25 @@ End TryCaseBranchesParams.
 
 Definition try_recursive_domain_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ∥ ->
-    ∥ typing Σ Γ b (tSort a.(aa_sdom)) ∥ ->
-    ∥ typing Σ Γ (tSort a.(aa_sdom)) (tSort (Sort.super a.(aa_sdom))) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ  a.(aa_dom) b (tSort a.(aa_sdom)) ∥)).
+    ∥ Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ b : tSort a.(aa_sdom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ tSort a.(aa_sdom) : tSort (Sort.super a.(aa_sdom)) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ a.(aa_dom) ≡ b : tSort a.(aa_sdom) ∥)).
 
 Definition try_recursive_codomain_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) a.(aa_cod) (tSort a.(aa_scod)) ∥ ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom)) b (tSort a.(aa_scod)) ∥ ->
-    ∥ typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-      (tSort a.(aa_scod)) (tSort (Sort.super a.(aa_scod))) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ (Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom))
-       a.(aa_cod) b (tSort a.(aa_scod)) ∥)).
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢ a.(aa_cod) : tSort a.(aa_scod) ∥ ->
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢ b : tSort a.(aa_scod) ∥ ->
+    ∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢
+      tSort a.(aa_scod) : tSort (Sort.super a.(aa_scod)) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ,, vass a.(aa_name) a.(aa_sdom) a.(aa_dom) ⊢
+       a.(aa_cod) ≡ b : tSort a.(aa_scod) ∥)).
 
 Definition try_recursive_argument_comparator Γ args : Type :=
   forall a b, List.In a args ->
-    ∥ typing Σ Γ a.(aa_arg) a.(aa_dom) ∥ -> ∥ typing Σ Γ b a.(aa_dom) ∥ ->
-    ∥ typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)) ∥ ->
-    option (conversion_result (∥ convSpec0 typing Σ Γ  a.(aa_arg) b a.(aa_dom) ∥)).
+    ∥ Σ ⨾ Γ ⊢ a.(aa_arg) : a.(aa_dom) ∥ -> ∥ Σ ⨾ Γ ⊢ b : a.(aa_dom) ∥ ->
+    ∥ Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom) ∥ ->
+    option (conversion_result (∥ Σ ⨾ Γ ⊢ a.(aa_arg) ≡ b : a.(aa_dom) ∥)).
 
 (** Recursive application prefixes are traversed structurally. Their annotated
     components use the retained spine premises; the bare head uses its retained
@@ -11828,8 +11830,8 @@ Definition try_compare_recursive_block parent
       view_problem_retained_lt q parent -> option (view_problem_result q))
     (supported : view_problem_supported parent) Γ ds args
     (covered : recursive_walks_covered parent Γ ds args) :
-    forall t u A s, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-      ∥ typing Σ Γ A (tSort s) ∥ -> option (recursive_comparison_result Γ t u A).
+    forall t u A s, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+      ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ -> option (recursive_comparison_result Γ t u A).
 Proof.
   intros t u A s ht hu hAs.
   destruct (reject_neutral_metadata Γ t u) as [[error no]|];
@@ -11939,8 +11941,8 @@ Definition try_compare_retained_recursive_step (p : view_problem)
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u params md id,
       p.(problem_type) = tInd i u params -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
     option (neutral_comparison_result p.(problem_context) left right p.(problem_type)).
 Proof.
@@ -12011,8 +12013,8 @@ Defined.
     When the computational components are identical, only universe instances
     and the predicate sort remain to compare. *)
 Definition try_case_annotation_agreement {Γ t u A}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥) :
-    option (∥ convSpec0 typing Σ Γ  t u A ∥).
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥) :
+    option (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   refine (match t as t0, u as u0 return
     ∥ typing Σ Γ t0 A ∥ -> ∥ typing Σ Γ u0 A ∥ ->
@@ -12048,8 +12050,8 @@ Definition try_retained_neutral
     (nonrecord : p.(problem_kind) = CompareValue -> forall i u args md id,
       p.(problem_type) = tInd i u args -> declared_inductive Σ i md id -> eta_record id = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
     option (neutral_comparison_result p.(problem_context) left right p.(problem_type)).
 Proof.
@@ -12402,12 +12404,12 @@ Definition try_retained_construct_step
     (value_kind : p.(problem_kind) = CompareValue)
     ind result_inst params (type_eq : p.(problem_type) = tInd ind result_inst params)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥)
     (nonproof : Sort.is_sprop p.(problem_sort) = false) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-      left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+      left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *. subst kind. subst A.
   pose (fallback := @None (conversion_result (∥ convSpec0 typing Σ Γ  left right (tInd ind result_inst params) ∥))).
@@ -12481,10 +12483,10 @@ Definition try_retained_function (guards : typed_view_attempt) (p : view_problem
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     (value : p.(problem_kind) = CompareValue)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hs]. cbn in *. subst A kind.
   destruct (guarded_whnf_head_using guards Γ left hl) as [head|]; [|exact None].
@@ -12521,10 +12523,10 @@ Definition try_retained_record (guards : typed_view_attempt) (p : view_problem)
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     (value : p.(problem_kind) = CompareValue)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hs]. cbn in *. subst A kind.
   destruct (guarded_whnf_head_using guards Γ left hl) as [head|]; [|exact None].
@@ -12558,11 +12560,11 @@ Definition try_expose_retained_problem_type
     (supported : view_problem_supported p)
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)
-      left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢
+      left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *.
   destruct kind; [|exact None].
@@ -12627,10 +12629,10 @@ Definition try_retained_ind (p : view_problem)
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     S0 (type_shape : p.(problem_type) = tSort S0)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct p as [Γ t u A s kind ht hu hAs]. cbn in *. subst A kind.
   destruct (congruence_view Γ (tSort S0) left right) as
@@ -12667,8 +12669,8 @@ Definition try_compare_retained_left_step (parent : view_problem)
     (supported : view_problem_supported parent)
     (nonproof : Sort.is_sprop parent.(problem_sort) = false) u
     (step : ∥ C.whred1 Σ parent.(problem_context) parent.(problem_left) u ∥)
-    (judgement : ∥ typing Σ parent.(problem_context) u parent.(problem_type) *
-      convSpec0 typing Σ parent.(problem_context)  parent.(problem_left) u parent.(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(problem_context) ⊢ u : parent.(problem_type)) *
+      (Σ ⨾ parent.(problem_context) ⊢ parent.(problem_left) ≡ u : parent.(problem_type)) ∥) :
     option (view_problem_result parent).
 Proof.
   pose (target := map_squash fst judgement).
@@ -12727,10 +12729,10 @@ Definition try_retained_value_step (guards : typed_view_attempt) (p : view_probl
     (nonproof : Sort.is_sprop p.(problem_sort) = false)
     (value : p.(problem_kind) = CompareValue)
     {left right}
-    (hl : ∥ typing Σ p.(problem_context) left p.(problem_type) ∥)
-    (hr : ∥ typing Σ p.(problem_context) right p.(problem_type) ∥)
+    (hl : ∥ Σ ⨾ p.(problem_context) ⊢ left : p.(problem_type) ∥)
+    (hr : ∥ Σ ⨾ p.(problem_context) ⊢ right : p.(problem_type) ∥)
     (trace : ∥ C.whred Σ p.(problem_context) p.(problem_left) left ∥) :
-    option (conversion_result (∥ convSpec0 typing Σ p.(problem_context)  left right p.(problem_type) ∥)).
+    option (conversion_result (∥ Σ ⨾ p.(problem_context) ⊢ left ≡ right : p.(problem_type) ∥)).
 Proof.
   destruct (try_case_annotation_agreement hl hr) as [converted|];
     [exact (Some (ConvSuccess converted))|].
@@ -12854,9 +12856,9 @@ Definition try_solve_view_problem :=
 
 Definition try_product_components_with_origins
     {Γ na sa sb dom cod na' sa' sb' dom' cod' T}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' dom' cod' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -12864,8 +12866,8 @@ Definition try_product_components_with_origins
     (compare : forall q (origin : view_problem_origin q),
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q)) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ
-      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') T ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢
+      tProd na sa sb dom cod ≡ tProd na' sa' sb' dom' cod' : T ∥)).
 Proof.
   pose (qD := {| problem_context := Γ; problem_left := dom; problem_right := dom';
     problem_type := tSort sa; problem_sort := Sort.super sa; problem_kind := CompareValue;
@@ -12942,9 +12944,9 @@ Defined.
 
 Definition try_application_components_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -13085,9 +13087,9 @@ Definition try_compare_origin_left_step parent
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥)
-    (judgement : ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) *
-      convSpec0 typing Σ parent.(origin_request).(problem_context)
-        parent.(origin_request).(problem_left) u parent.(origin_request).(problem_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(origin_request).(problem_context) ⊢ u : parent.(origin_request).(problem_type)) *
+      (Σ ⨾ parent.(origin_request).(problem_context) ⊢
+        parent.(origin_request).(problem_left) ≡ u : parent.(origin_request).(problem_type)) ∥) :
   option (view_problem_result parent.(origin_request)).
 Proof.
  pose (typed := map_squash fst judgement). pose (converted := map_squash snd judgement).
@@ -13108,9 +13110,9 @@ Definition try_compare_origin_right_step parent
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) u
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) u ∥)
-    (judgement : ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) *
-      convSpec0 typing Σ parent.(request_origin).(origin_context)
-        parent.(origin_request).(problem_right) u parent.(request_origin).(origin_type) ∥) :
+    (judgement : ∥ (Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type)) *
+      (Σ ⨾ parent.(request_origin).(origin_context) ⊢
+        parent.(origin_request).(problem_right) ≡ u : parent.(request_origin).(origin_type)) ∥) :
   option (view_problem_result parent.(origin_request)).
 Proof.
  pose (typed := map_squash fst judgement). pose (converted := map_squash snd judgement).
@@ -13131,9 +13133,9 @@ Definition try_inspect_origin_left_guard (otherwise : typed_view_attempt) parent
     (supported : origin_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false) :
  option (({ u : term & ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) u ∥ *
-   ∥ typing Σ parent.(origin_request).(problem_context) u parent.(origin_request).(problem_type) *
-     convSpec0 typing Σ parent.(origin_request).(problem_context)  parent.(origin_request).(problem_left) u
-       parent.(origin_request).(problem_type) ∥ }) + typed_view_attempt).
+   ∥ (Σ ⨾ parent.(origin_request).(problem_context) ⊢ u : parent.(origin_request).(problem_type)) *
+     (Σ ⨾ parent.(origin_request).(problem_context) ⊢ parent.(origin_request).(problem_left) ≡ u :
+       parent.(origin_request).(problem_type)) ∥ }) + typed_view_attempt).
 Proof.
  destruct (find_retained_guard_query parent.(origin_request).(problem_context) parent.(origin_request).(problem_left)
    parent.(origin_request).(problem_type) parent.(origin_request).(problem_left_typed)) as [found|]; [|exact None].
@@ -13156,9 +13158,9 @@ Definition try_inspect_origin_right_guard (otherwise : typed_view_attempt) paren
     (supported : origin_forest_supported parent)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false) :
  option (({ u : term & ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) u ∥ *
-   ∥ typing Σ parent.(request_origin).(origin_context) u parent.(request_origin).(origin_type) *
-     convSpec0 typing Σ parent.(request_origin).(origin_context)  parent.(origin_request).(problem_right) u
-       parent.(request_origin).(origin_type) ∥ }) + typed_view_attempt).
+   ∥ (Σ ⨾ parent.(request_origin).(origin_context) ⊢ u : parent.(request_origin).(origin_type)) *
+     (Σ ⨾ parent.(request_origin).(origin_context) ⊢ parent.(origin_request).(problem_right) ≡ u :
+       parent.(request_origin).(origin_type)) ∥ }) + typed_view_attempt).
 Proof.
  destruct (find_retained_guard_query parent.(request_origin).(origin_context) parent.(origin_request).(problem_right)
    parent.(request_origin).(origin_type) parent.(request_origin).(origin_right_typed)) as [found|]; [|exact None].
@@ -13208,7 +13210,7 @@ Proof.
 Qed.
 
 Lemma prod_sort_of_typing {Γ na sa sb A B S} :
- wf Σ -> typing Σ Γ (tProd na sa sb A B) (tSort S) ->
+ wf Σ -> Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort S ->
  compare_sort Σ Conv S (Sort.sort_of_product sa sb).
 Proof.
  intros w h.
@@ -13242,7 +13244,7 @@ Lemma origin_function_domains parent na sa sb dom cod na' sa' sb' dom' cod'
     (shape : parent.(origin_request).(problem_type) = tProd na sa sb dom cod)
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (sortsA : compare_sort Σ Conv sa sa') :
- ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)  dom dom' (tSort sa) ∥.
+ ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ dom ≡ dom' : tSort sa ∥.
 Proof.
  pose proof (origin_function_components parent na sa sb dom cod na' sa' sb' dom' cod' shape own_shape).1
    as [domains].
@@ -13257,16 +13259,16 @@ Qed.
 (** Eta expansions of one function at two chained products convert at the
     left codomain: the codomains are compared up to lifts. *)
 Lemma eta_expansion_chained {Γ na sa sb A B na' sa' sb' A' B' u s s'}
-    (sorted : ∥ typing Σ Γ (tProd na sa sb A B) (tSort s) ∥)
-    (ownSorted : ∥ typing Σ Γ (tProd na' sa' sb' A' B') (tSort s') ∥)
-    (typed : ∥ typing Σ Γ u (tProd na sa sb A B) ∥)
-    (ownTyped : ∥ typing Σ Γ u (tProd na' sa' sb' A' B') ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s ∥)
+    (ownSorted : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort s' ∥)
+    (typed : ∥ Σ ⨾ Γ ⊢ u : tProd na sa sb A B ∥)
+    (ownTyped : ∥ Σ ⨾ Γ ⊢ u : tProd na' sa' sb' A' B' ∥)
     (annots : eq_binder_annot na na')
     (domains : ∥ Chain Σ Γ A A' ∥)
     (codomains : ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥) :
- ∥ convSpec0 typing Σ (Γ ,, vass na sa A)
-   (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0))
-   (tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0)) B ∥.
+ ∥ Σ ⨾ Γ ,, vass na sa A ⊢
+   tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 u) (tRel 0) ≡
+   tApp na' sa' sb' (lift0 1 A') (lift 1 1 B') (lift0 1 u) (tRel 0) : B ∥.
 Proof.
  pose proof (eta_expansion_typing wfΣ sorted typed) as [body].
  destruct wfΣ as [w], sorted as [sorted0], ownSorted as [ownSorted0], ownTyped as [ownTyped0],
@@ -13292,9 +13294,9 @@ Definition origin_function_annotation parent na sa sb dom cod na' sa' sb' dom' c
     (own_shape : parent.(request_origin).(origin_type) = tProd na' sa' sb' dom' cod')
     (annots : eq_binder_annot na na')
     (sortsA : relevance_of_sort sa = relevance_of_sort sa') :
- ∥ convSpec0 typing Σ (parent.(origin_request).(problem_context) ,, vass na sa dom)
-   (tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 parent.(origin_request).(problem_right)) (tRel 0))
-   (tApp na' sa' sb' (lift0 1 dom') (lift 1 1 cod') (lift0 1 parent.(origin_request).(problem_right)) (tRel 0)) cod ∥.
+ ∥ Σ ⨾ parent.(origin_request).(problem_context) ,, vass na sa dom ⊢
+   tApp na sa sb (lift0 1 dom) (lift 1 1 cod) (lift0 1 parent.(origin_request).(problem_right)) (tRel 0) ≡
+   tApp na' sa' sb' (lift0 1 dom') (lift 1 1 cod') (lift0 1 parent.(origin_request).(problem_right)) (tRel 0) : cod ∥.
 Proof.
  pose proof parent.(origin_request).(problem_type_sorted) as sorted.
  pose proof parent.(origin_request).(problem_right_typed) as typed. rewrite shape in sorted, typed.
@@ -14000,7 +14002,7 @@ Proof.
 Qed.
 
 Lemma positive_neutral_context_conversion {Γ Δ t A s}
- (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (neutral : ∥ TypingCertificates.whne Σ Γ t ∥)
  (positive : ∥ declarative_positive_type Σ Γ A ∥)
  (nonproof : Sort.is_sprop s = false)
@@ -14055,7 +14057,7 @@ Proof.
 Defined.
 Lemma case_scrutinee_positive {Γ ci p c brs T md id}
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
  (relevant : id.(ind_relevance) = Relevant) :
  ∥ declarative_positive_type Σ Γ (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ∥.
 Proof.
@@ -14068,7 +14070,7 @@ Proof.
 Qed.
 Lemma case_scrutinee_nonproof {Γ ci p c brs T md id}
  (declared : declared_inductive Σ ci.(ci_ind) md id)
- (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
  (relevant : id.(ind_relevance) = Relevant) :
  Sort.is_sprop (subst_instance_sort p.(puinst) id.(ind_sort)) = false.
 Proof.
@@ -14177,9 +14179,9 @@ Defined.
 End OriginCaseBranches.
 
 Definition origin_after_left_type_step (parent : origin_view_problem) A
-    (left : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_left) A ∥)
-    (right : ∥ typing Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_right) A ∥)
-    (sorted : ∥ typing Σ parent.(origin_request).(problem_context) A (tSort parent.(origin_request).(problem_sort)) ∥) :
+    (left : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ parent.(origin_request).(problem_left) : A ∥)
+    (right : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ parent.(origin_request).(problem_right) : A ∥)
+    (sorted : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ A : tSort parent.(origin_request).(problem_sort) ∥) :
   origin_view_problem.
 Proof.
  pose (q := view_problem_after_type_step parent.(origin_request) A left right sorted).
@@ -14192,8 +14194,8 @@ Defined.
 
 Lemma origin_after_left_type_step_lower parent A left right sorted
     (step : ∥ C.whred1 Σ parent.(origin_request).(problem_context) parent.(origin_request).(problem_type) A ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(origin_request).(problem_context)
-      parent.(origin_request).(problem_type) A (tSort parent.(origin_request).(problem_sort)) ∥)
+    (converted : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢
+      parent.(origin_request).(problem_type) ≡ A : tSort parent.(origin_request).(problem_sort) ∥)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
@@ -14213,17 +14215,17 @@ Proof.
 Qed.
 
 Definition origin_after_right_type_step parent A
-    (typed : ∥ typing Σ parent.(request_origin).(origin_context) parent.(origin_request).(problem_right) A ∥)
-    (sorted : ∥ typing Σ parent.(request_origin).(origin_context) A
-      (tSort parent.(request_origin).(origin_sort)) ∥) : origin_view_problem :=
+    (typed : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ parent.(origin_request).(problem_right) : A ∥)
+    (sorted : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ A :
+      tSort parent.(request_origin).(origin_sort) ∥) : origin_view_problem :=
   {| origin_request := parent.(origin_request);
      request_origin := @Build_view_problem_origin parent.(origin_request) parent.(request_origin).(origin_context)
        A parent.(request_origin).(origin_sort) typed sorted parent.(request_origin).(origin_contexts) parent.(request_origin).(origin_sorts) |}.
 
 Lemma origin_after_right_type_step_lower parent A typed sorted
     (step : ∥ C.whred1 Σ parent.(request_origin).(origin_context) parent.(request_origin).(origin_type) A ∥)
-    (converted : ∥ convSpec0 typing Σ parent.(request_origin).(origin_context)
-      parent.(request_origin).(origin_type) A (tSort parent.(request_origin).(origin_sort)) ∥)
+    (converted : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢
+      parent.(request_origin).(origin_type) ≡ A : tSort parent.(request_origin).(origin_sort) ∥)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
@@ -14247,7 +14249,7 @@ Qed.
 Lemma origin_left_type_guard_lower parent {ci pred c brs T} (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(origin_request).(problem_context)
       parent.(origin_request).(problem_type) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(origin_request).(problem_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(origin_request).(problem_context) ⊢ tCase ci pred c brs : T ∥)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
@@ -14262,7 +14264,7 @@ Qed.
 Lemma origin_right_type_guard_lower parent {ci pred c brs T} (d : singleton_case_view ci pred brs)
     (located : retained_guard_position parent.(request_origin).(origin_context)
       parent.(request_origin).(origin_type) (tCase ci pred c brs))
-    (typed : ∥ typing Σ parent.(request_origin).(origin_context) (tCase ci pred c brs) T ∥)
+    (typed : ∥ Σ ⨾ parent.(request_origin).(origin_context) ⊢ tCase ci pred c brs : T ∥)
     (value : parent.(origin_request).(problem_kind) = CompareValue)
     (nonproof : Sort.is_sprop parent.(origin_request).(problem_sort) = false)
     (supported : origin_forest_supported parent) :
@@ -14690,7 +14692,7 @@ Defined.
     The remaining congruence uses the retained attempt with the accumulated
     guard cache. *)
 Lemma positive_whnf_context_conversion {Γ Δ t A s}
- (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (head : ∥ TypingCertificates.whnf Σ Γ t ∥)
  (positive : ∥ declarative_positive_type Σ Γ A ∥) (nonproof : Sort.is_sprop s = false)
  (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (target_wf : ∥ wf_local Σ Δ ∥) :
@@ -14760,7 +14762,7 @@ Definition el_represents (st : el_state) (certs : list (@comparison_certificate 
     el_side_represents st.(el_own) st.(el_right) st.(el_right_sort) r.
 
 Lemma el_side_step Γ t u s cert (rep : el_side_represents Γ t s cert)
-    (step : C.whred1 Σ Γ t u) (converted : convSpec0 typing Σ Γ  t u (tSort s)) :
+    (step : C.whred1 Σ Γ t u) (converted : Σ ⨾ Γ ⊢ t ≡ u : tSort s) :
   exists cert', el_side_represents Γ u s cert' /\ comparison_certificate_lt cert' cert.
 Proof.
   destruct rep as [[n [d ->]]|[n [nA [U [d [nonproof ->]]]]]].
@@ -14828,7 +14830,7 @@ Definition el_result (st : el_state) :=
   conversion_result (∥ Chain Σ st.(el_context) st.(el_left) st.(el_right) ∥).
 
 Lemma el_right_common st :
-  ∥ typing Σ st.(el_context) st.(el_right) (tSort st.(el_right_sort)) ∥.
+  ∥ Σ ⨾ st.(el_context) ⊢ st.(el_right) : tSort st.(el_right_sort) ∥.
 Proof.
   pose proof st.(el_left_typed) as [l]. pose proof st.(el_own_typed) as [o].
   pose proof st.(el_contexts) as [c]. destruct wfΣ as [w]. apply sq.
@@ -14836,8 +14838,8 @@ Proof.
 Qed.
 
 Lemma el_own_conversion st u
-    (converted : ∥ convSpec0 typing Σ st.(el_own)  st.(el_right) u (tSort st.(el_right_sort)) ∥) :
-  ∥ convSpec0 typing Σ st.(el_context)  st.(el_right) u (tSort st.(el_right_sort)) ∥.
+    (converted : ∥ Σ ⨾ st.(el_own) ⊢ st.(el_right) ≡ u : tSort st.(el_right_sort) ∥) :
+  ∥ Σ ⨾ st.(el_context) ⊢ st.(el_right) ≡ u : tSort st.(el_right_sort) ∥.
 Proof.
   pose proof st.(el_left_typed) as [l]. pose proof st.(el_contexts) as [c].
   destruct converted as [converted], wfΣ as [w]. apply sq.
@@ -14895,19 +14897,19 @@ Lemma el_step_lower st st' parent (supported : origin_forest_supported parent)
 Proof. split; [exact (el_supported st parent supported below)|exact measured]. Qed.
 
 (** One weak-head step of either side. *)
-Definition el_step_left st u (typed : ∥ typing Σ st.(el_context) u (tSort st.(el_left_sort)) ∥) : el_state :=
+Definition el_step_left st u (typed : ∥ Σ ⨾ st.(el_context) ⊢ u : tSort st.(el_left_sort) ∥) : el_state :=
   {| el_context := st.(el_context); el_own := st.(el_own); el_left := u; el_right := st.(el_right);
      el_left_sort := st.(el_left_sort); el_right_sort := st.(el_right_sort);
      el_left_typed := typed; el_own_typed := st.(el_own_typed); el_contexts := st.(el_contexts) |}.
 
-Definition el_step_right st u (typed : ∥ typing Σ st.(el_own) u (tSort st.(el_right_sort)) ∥) : el_state :=
+Definition el_step_right st u (typed : ∥ Σ ⨾ st.(el_own) ⊢ u : tSort st.(el_right_sort) ∥) : el_state :=
   {| el_context := st.(el_context); el_own := st.(el_own); el_left := st.(el_left); el_right := u;
      el_left_sort := st.(el_left_sort); el_right_sort := st.(el_right_sort);
      el_left_typed := st.(el_left_typed); el_own_typed := typed; el_contexts := st.(el_contexts) |}.
 
 Lemma el_step_left_measured st u typed
     (step : ∥ C.whred1 Σ st.(el_context) st.(el_left) u ∥)
-    (converted : ∥ convSpec0 typing Σ st.(el_context)  st.(el_left) u (tSort st.(el_left_sort)) ∥)
+    (converted : ∥ Σ ⨾ st.(el_context) ⊢ st.(el_left) ≡ u : tSort st.(el_left_sort) ∥)
     certs :
   el_represents st certs -> exists certs',
     el_represents (el_step_left st u typed) certs' /\ comparison_forest_lt certs' certs.
@@ -14921,7 +14923,7 @@ Qed.
 
 Lemma el_step_right_measured st u typed
     (step : ∥ C.whred1 Σ st.(el_own) st.(el_right) u ∥)
-    (converted : ∥ convSpec0 typing Σ st.(el_own)  st.(el_right) u (tSort st.(el_right_sort)) ∥)
+    (converted : ∥ Σ ⨾ st.(el_own) ⊢ st.(el_right) ≡ u : tSort st.(el_right_sort) ∥)
     certs :
   el_represents st certs -> exists certs',
     el_represents (el_step_right st u typed) certs' /\ comparison_forest_lt certs' certs.
@@ -14935,14 +14937,14 @@ Qed.
 
 (** A weak-head normal type, recognizing the stuck lifts. *)
 Definition el_whnf (guards : typed_view_attempt) Γ X s
-    (typed : ∥ typing Σ Γ X (tSort s) ∥) : option (∥ C.whnf Σ Γ X ∥) :=
+    (typed : ∥ Σ ⨾ Γ ⊢ X : tSort s ∥) : option (∥ C.whnf Σ Γ X ∥) :=
   guarded_whnf_head_using guards Γ X typed.
 
 (** The requests of the chain comparison: the domains of two products, and
     the cores of two other weak-head normal types. *)
 Definition el_domain_state {Γ Δ na sa sb A B na' sa' sb' A' B' sX sY}
-    (hX : ∥ typing Σ Γ (tProd na sa sb A B) (tSort sX) ∥)
-    (hYo : ∥ typing Σ Δ (tProd na' sa' sb' A' B') (tSort sY) ∥)
+    (hX : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort sX ∥)
+    (hYo : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' A' B' : tSort sY ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) : el_state :=
   {| el_context := Γ; el_own := Δ; el_left := A; el_right := A';
      el_left_sort := sa; el_right_sort := sa';
@@ -14966,9 +14968,9 @@ Proof.
 Qed.
 
 Definition el_codomain_state {Γ Δ na sa sb A B na' sa' sb' A' B' sX sY}
-    (hX : ∥ typing Σ Γ (tProd na sa sb A B) (tSort sX) ∥)
-    (hY : ∥ typing Σ Γ (tProd na' sa' sb' A' B') (tSort sY) ∥)
-    (hYo : ∥ typing Σ Δ (tProd na' sa' sb' A' B') (tSort sY) ∥)
+    (hX : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort sX ∥)
+    (hY : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort sY ∥)
+    (hYo : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' A' B' : tSort sY ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥) (annots : eq_binder_annot na na')
     (domains : ∥ Chain Σ Γ A A' ∥) : el_state :=
   {| el_context := Γ ,, vass na sa A; el_own := Δ ,, vass na' sa' A';
@@ -14994,8 +14996,8 @@ Proof.
 Qed.
 
 Definition el_core_request {Γ Δ X Y sX sY}
-    (hX : ∥ typing Σ Γ X (tSort sX) ∥) (hY : ∥ typing Σ Γ Y (tSort sY) ∥)
-    (hYo : ∥ typing Σ Δ Y (tSort sY) ∥) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+    (hX : ∥ Σ ⨾ Γ ⊢ X : tSort sX ∥) (hY : ∥ Σ ⨾ Γ ⊢ Y : tSort sY ∥)
+    (hYo : ∥ Σ ⨾ Δ ⊢ Y : tSort sY ∥) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (sorts : compare_sort Σ Conv (EC.core_sort X sX) (EC.core_sort Y sY))
     (ws : wf_sort Σ (EC.core_sort X sX)) (ws' : wf_sort Σ (EC.core_sort Y sY)) :
     origin_view_problem :=
@@ -15128,13 +15130,13 @@ Proof.
   unfold comparison_forest_lt in *. lia.
 Qed.
 
-Definition hn_step st u (typed : ∥ typing Σ st.(hn_context) u st.(hn_type) ∥) : hn_state :=
+Definition hn_step st u (typed : ∥ Σ ⨾ st.(hn_context) ⊢ u : st.(hn_type) ∥) : hn_state :=
   {| hn_context := st.(hn_context); hn_term := u; hn_type := st.(hn_type); hn_typed := typed |}.
 
 Lemma hn_step_lower st u typed parent (supported : origin_forest_supported parent)
     (below : hn_below st parent)
     (step : ∥ C.whred1 Σ st.(hn_context) st.(hn_term) u ∥)
-    (converted : ∥ convSpec0 typing Σ st.(hn_context) st.(hn_term) u st.(hn_type) ∥) :
+    (converted : ∥ Σ ⨾ st.(hn_context) ⊢ st.(hn_term) ≡ u : st.(hn_type) ∥) :
   hn_lt (hn_step st u typed) st.
 Proof.
   split; [exact (hn_supported st parent supported below)|].
@@ -15163,7 +15165,7 @@ Proof.
   - unfold comparison_forest_lt in *. cbn [comparison_forest_size] in *. lia.
 Qed.
 
-Lemma sort_sorted_nonproof Γ l U (typed : ∥ typing Σ Γ (tSort l) (tSort U) ∥) :
+Lemma sort_sorted_nonproof Γ l U (typed : ∥ Σ ⨾ Γ ⊢ tSort l : tSort U ∥) :
   Sort.is_sprop U = false.
 Proof.
   destruct typed as [h], wfΣ as [w], hNorm as [norm], hInj as [inj].
@@ -15178,7 +15180,7 @@ Lemma el_side_node_walk Γ X sX cert i u args md id
     (nonprod : is_prod X = false) (core : lift_core X = tInd i u args)
     (declared : declared_inductive Σ i md id) :
   exists n (walk : C.deep_args Σ Γ args
-    (subst_telescope [] 0 (subst_instance u (ind_declared_telescope md id))) n),
+    (subst_telescope [] 0 (ind_declared_telescope md id)@[u]) n),
     NW.csize walk <= comparison_certificate_size cert.
 Proof.
   destruct head as [head].
@@ -15211,7 +15213,7 @@ Context (guards : typed_view_attempt) (parent : origin_view_problem)
 
 (** A guard query met in the chain comparison is answered by the parent's
     recursion and cached (TO_REVIEW 1.12, note 31). *)
-Definition el_discover (otherwise : typed_view_attempt) Γ' t T (typed : ∥ typing Σ Γ' t T ∥)
+Definition el_discover (otherwise : typed_view_attempt) Γ' t T (typed : ∥ Σ ⨾ Γ' ⊢ t : T ∥)
     (lower : forall found : retained_guard_query Γ' t,
       origin_forest_lt (origin_own_request (singleton_guard_problem found.(rq_view) found.(rq_typed))) parent) :
     typed_view_attempt :=
@@ -15277,14 +15279,14 @@ Defined.
     of the application annotated by that product. The head stepper computes
     it; the certificate at the tower reads at each reduct at no cost
     (TO_REVIEW note 159). *)
-Lemma tower_head_refl {Γ T U} (typed : ∥ typing Σ Γ T (tSort U) ∥) :
-  ∥ typing Σ Γ T (tSort U) * convSpec0 typing Σ Γ T T (tSort U) ∥.
+Lemma tower_head_refl {Γ T U} (typed : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥) :
+  ∥ (Σ ⨾ Γ ⊢ T : tSort U) * (Σ ⨾ Γ ⊢ T ≡ T : tSort U) ∥.
 Proof. destruct typed as [h]. apply sq. split; [exact h|]. exact (conv_Refl typing Σ Γ T (tSort U) h). Qed.
 
 Lemma tower_head_trans {Γ T X W U}
-    (first : ∥ typing Σ Γ X (tSort U) * convSpec0 typing Σ Γ T X (tSort U) ∥)
-    (rest : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ X W (tSort U) ∥) :
-  ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥.
+    (first : ∥ (Σ ⨾ Γ ⊢ X : tSort U) * (Σ ⨾ Γ ⊢ T ≡ X : tSort U) ∥)
+    (rest : ∥ (Σ ⨾ Γ ⊢ W : tSort U) * (Σ ⨾ Γ ⊢ X ≡ W : tSort U) ∥) :
+  ∥ (Σ ⨾ Γ ⊢ W : tSort U) * (Σ ⨾ Γ ⊢ T ≡ W : tSort U) ∥.
 Proof.
   destruct first as [[hX c]], rest as [[hW c']]. pose proof wfΣ as [w]. apply sq. split; [exact hW|].
   eapply conv_Trans; [exact (typing_closed_context (wfΣ := w) hW)|exact c|exact c'].
@@ -15345,8 +15347,8 @@ Proof.
 Qed.
 
 Lemma tower_head_typed {Γ T W U a}
-    (both : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥) :
-  ∥ typing Σ Γ a T ∥ -> ∥ typing Σ Γ a W ∥.
+    (both : ∥ (Σ ⨾ Γ ⊢ W : tSort U) * (Σ ⨾ Γ ⊢ T ≡ W : tSort U) ∥) :
+  ∥ Σ ⨾ Γ ⊢ a : T ∥ -> ∥ Σ ⨾ Γ ⊢ a : W ∥.
 Proof.
   intros [ha]. destruct both as [[hW c]]. pose proof wfΣ as [w]. apply sq.
   exact (chain_retype w (PCUICQuotReductRetyping.chain_of_conv c) ha).
@@ -15355,16 +15357,16 @@ Qed.
 (** The eta body of an argument at the tower's core product and the eta body
     of its weak-head normal form at the product the tower reduces to. *)
 Lemma tower_arity_bridge {Θ T U na sA sB D C l sBW CW a f} :
-  ∥ typing Σ Θ T (tSort U) ∥ -> ∥ typing Σ Θ a T ∥ ->
+  ∥ Σ ⨾ Θ ⊢ T : tSort U ∥ -> ∥ Σ ⨾ Θ ⊢ a : T ∥ ->
   PCUICEraseAnnotations.up_core T = tProd na sA sB D C ->
   PCUICEraseAnnotations.up_core C = tSort l ->
-  ∥ typing Σ Θ (tProd na sA sBW D CW) (tSort U) *
-    convSpec0 typing Σ Θ T (tProd na sA sBW D CW) (tSort U) ∥ ->
+  ∥ (Σ ⨾ Θ ⊢ tProd na sA sBW D CW : tSort U) *
+    (Σ ⨾ Θ ⊢ T ≡ tProd na sA sBW D CW : tSort U) ∥ ->
   PCUICEraseAnnotations.up_core CW = tSort l ->
-  ∥ convSpec0 typing Σ Θ a f (tProd na sA sBW D CW) ∥ ->
-  ∥ convSpec0 typing Σ (Θ ,, vass na sA D)
-      (tApp na sA sB (lift0 1 D) (lift 1 1 C) (lift0 1 a) (tRel 0))
-      (tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0)) (tSort l) ∥.
+  ∥ Σ ⨾ Θ ⊢ a ≡ f : tProd na sA sBW D CW ∥ ->
+  ∥ Σ ⨾ Θ ,, vass na sA D ⊢
+      tApp na sA sB (lift0 1 D) (lift 1 1 C) (lift0 1 a) (tRel 0) ≡
+      tApp na sA sBW (lift0 1 D) (lift 1 1 CW) (lift0 1 f) (tRel 0) : tSort l ∥.
 Proof.
   intros [hT] [ha] eT eC [[hW cW]] eCW [cf0].
   pose proof wfΣ as [w]. pose proof hNorm as [norm]. pose proof hInj as [inj].
@@ -15403,7 +15405,7 @@ Proof.
 Qed.
 
 Lemma vw_left_typed {a a' T T' U U'} (cover : NW.entry_cover (Σ := Σ) Γ Δ B a a' T T' U U') :
-  ∥ typing Σ Γ a T ∥ /\ ∥ typing Σ Γ T (tSort U) ∥.
+  ∥ Σ ⨾ Γ ⊢ a : T ∥ /\ ∥ Σ ⨾ Γ ⊢ T : tSort U ∥.
 Proof.
   destruct vw_inhab as [bl [br b]].
   destruct (cover bl br b) as [[nh [nA [ty [d _]]]] _]. split; apply sq.
@@ -15412,7 +15414,7 @@ Proof.
 Qed.
 
 Lemma vw_right_typed {a a' T T' U U'} (cover : NW.entry_cover (Σ := Σ) Γ Δ B a a' T T' U U') :
-  ∥ typing Σ Δ a' T' ∥ /\ ∥ typing Σ Δ T' (tSort U') ∥.
+  ∥ Σ ⨾ Δ ⊢ a' : T' ∥ /\ ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥.
 Proof.
   destruct vw_inhab as [bl [br b]].
   destruct (cover bl br b) as [_ [nh [nA [ty [d _]]]]]. split; apply sq.
@@ -15421,14 +15423,14 @@ Proof.
 Qed.
 
 Lemma vw_tower_sorted {Θ a T U l} :
-  ∥ typing Σ Θ a T ∥ -> ∥ typing Σ Θ T (tSort U) ∥ ->
-  PCUICEraseAnnotations.up_core T = tSort l -> ∥ typing Σ Θ a (tSort l) ∥.
+  ∥ Σ ⨾ Θ ⊢ a : T ∥ -> ∥ Σ ⨾ Θ ⊢ T : tSort U ∥ ->
+  PCUICEraseAnnotations.up_core T = tSort l -> ∥ Σ ⨾ Θ ⊢ a : tSort l ∥.
 Proof.
   intros [ha] [hT] e. apply sq. rewrite <- e. exact (PCUICLiftTower.tower_lower hT ha).
 Qed.
 
 Lemma vw_tower_side {Θ a T U l n nA} (d : C.deep_normal Σ Θ a n T nA U) :
-  ∥ typing Σ Θ T (tSort U) ∥ ->
+  ∥ Σ ⨾ Θ ⊢ T : tSort U ∥ ->
   PCUICEraseAnnotations.up_core T = tSort l ->
   exists cert, el_side_represents Θ a l cert /\
     comparison_certificate_size cert <=
@@ -15504,8 +15506,8 @@ Qed.
 (** The arity entry once both tower types are known to head reduce to
     products [W], [W'] (TO_REVIEW note 159). *)
 Definition vw_arity_at T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
-    (ha : ∥ typing Σ Γ a T ∥) (hT : ∥ typing Σ Γ T (tSort U) ∥)
-    (ha' : ∥ typing Σ Δ a' T' ∥) (hT' : ∥ typing Σ Δ T' (tSort U') ∥)
+    (ha : ∥ Σ ⨾ Γ ⊢ a : T ∥) (hT : ∥ Σ ⨾ Γ ⊢ T : tSort U ∥)
+    (ha' : ∥ Σ ⨾ Δ ⊢ a' : T' ∥) (hT' : ∥ Σ ⨾ Δ ⊢ T' : tSort U' ∥)
     (eT : PCUICEraseAnnotations.up_core T = tProd na sA sB D C)
     (eC : PCUICEraseAnnotations.up_core C = tSort l)
     (eT' : PCUICEraseAnnotations.up_core T' = tProd na' sA' sB' D' C')
@@ -15514,7 +15516,7 @@ Definition vw_arity_at T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
     (cover : NW.entry_cover (Σ := Σ) Γ Δ B a a' T T' U U')
     (np : Sort.is_sprop U = false) (np' : Sort.is_sprop U' = false)
     W naW sAW sBW DW CW
-    (hW : ∥ typing Σ Γ W (tSort U) * convSpec0 typing Σ Γ T W (tSort U) ∥)
+    (hW : ∥ (Σ ⨾ Γ ⊢ W : tSort U) * (Σ ⨾ Γ ⊢ T ≡ W : tSort U) ∥)
     (eW : W = tProd naW sAW sBW DW CW)
     (pW : naW = na /\ sAW = sA /\ DW = D /\ PCUICEraseAnnotations.up_core CW = tSort l)
     (resL : forall nh nA (d : C.deep_normal Σ Γ a nh T nA U),
@@ -15522,7 +15524,7 @@ Definition vw_arity_at T T' na sA sB D C l na' sA' sB' D' C' l' U U' a a'
         comparison_certificate_size (pack_comparison_certificate r) <=
           comparison_certificate_size (pack_comparison_certificate d))
     W' naW' sAW' sBW' DW' CW'
-    (hW' : ∥ typing Σ Δ W' (tSort U') * convSpec0 typing Σ Δ T' W' (tSort U') ∥)
+    (hW' : ∥ (Σ ⨾ Δ ⊢ W' : tSort U') * (Σ ⨾ Δ ⊢ T' ≡ W' : tSort U') ∥)
     (eW' : W' = tProd naW' sAW' sBW' DW' CW')
     (pW' : naW' = na' /\ sAW' = sA' /\ DW' = D' /\ PCUICEraseAnnotations.up_core CW' = tSort l')
     (resR : forall nh nA (d : C.deep_normal Σ Δ a' nh T' nA U'),
@@ -15619,8 +15621,8 @@ Defined.
     walk of the arguments. *)
 Definition vw_nodes {i args args' md id v s s'} (declared : declared_inductive Σ i md id)
     (hv : ind_var i md id = Some v)
-    (hl : ∥ typing Σ Γ (tInd i u args) (tSort s) ∥)
-    (hr : ∥ typing Σ Γ (tInd i u' args') (tSort s') ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tInd i u args : tSort s ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tInd i u' args' : tSort s' ∥)
     (cover : NW.args_cover (Σ := Σ) Γ Δ u u' B [] [] (ind_declared_telescope md id) args args') :
     option (conversion_result (∥ Chain Σ Γ (tInd i u args) (tInd i u' args') ∥)).
 Proof.
@@ -15658,8 +15660,8 @@ Defined.
 End VarWalk.
 
 Definition el_cores {Γ Δ X Y sX sY}
-    (hX : ∥ typing Σ Γ X (tSort sX) ∥) (hY : ∥ typing Σ Γ Y (tSort sY) ∥)
-    (hYo : ∥ typing Σ Δ Y (tSort sY) ∥) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
+    (hX : ∥ Σ ⨾ Γ ⊢ X : tSort sX ∥) (hY : ∥ Σ ⨾ Γ ⊢ Y : tSort sY ∥)
+    (hYo : ∥ Σ ⨾ Δ ⊢ Y : tSort sY ∥) (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (below : el_below (Build_el_state Γ Δ X Y sX sY hX hYo contexts) parent)
     (wX : ∥ C.whnf Σ Γ X ∥) (wY : ∥ C.whnf Σ Γ Y ∥) (wYo : ∥ C.whnf Σ Δ Y ∥)
     (pX : is_prod X = false) (pY : is_prod Y = false)
@@ -15737,8 +15739,8 @@ Proof.
 Defined.
 
 Definition el_products {Γ Δ na sa sb A B na' sa' sb' A' B' sX sY}
-    (hX : ∥ typing Σ Γ (tProd na sa sb A B) (tSort sX) ∥)
-    (hYo : ∥ typing Σ Δ (tProd na' sa' sb' A' B') (tSort sY) ∥)
+    (hX : ∥ Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort sX ∥)
+    (hYo : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' A' B' : tSort sY ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (below : el_below (Build_el_state Γ Δ (tProd na sa sb A B) (tProd na' sa' sb' A' B')
       sX sY hX hYo contexts) parent)
@@ -15984,21 +15986,26 @@ Definition try_compare_origin_cases (guards : typed_view_attempt) parent ci p c 
   option (recursive_comparison_result parent.(origin_request).(problem_context)
     parent.(origin_request).(problem_left) parent.(origin_request).(problem_right) parent.(origin_request).(problem_type)).
 Proof.
+ (* Progress proofs inspect this operation. Keep transported typing and
+    support evidence opaque instead of repeatedly expanding its proof terms. *)
  pose (Γ := parent.(origin_request).(problem_context)).
  pose (Δ := parent.(request_origin).(origin_context)).
- pose proof parent.(origin_request).(problem_left_typed) as ht. rewrite shape in ht.
- pose proof parent.(origin_request).(problem_right_typed) as hu. rewrite right_shape in hu.
- pose proof parent.(request_origin).(origin_right_typed) as own. rewrite right_shape in own.
+ assert (ht : ∥ typing Σ Γ (tCase ci p c brs) parent.(origin_request).(problem_type) ∥).
+ { abstract (pose proof parent.(origin_request).(problem_left_typed) as typed; rewrite shape in typed; exact typed). }
+ assert (hu : ∥ typing Σ Γ (tCase ci p' c' brs') parent.(origin_request).(problem_type) ∥).
+ { abstract (pose proof parent.(origin_request).(problem_right_typed) as typed; rewrite right_shape in typed; exact typed). }
+ assert (own : ∥ typing Σ Δ (tCase ci p' c' brs') parent.(request_origin).(origin_type) ∥).
+ { abstract (pose proof parent.(request_origin).(origin_right_typed) as typed; rewrite right_shape in typed; exact typed). }
  assert (left_supported : view_problem_supported parent.(origin_request)).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ l hl)). }
+ { abstract (destruct supported as [[cert [l [r [eq [hl hr]]]]]]; exact (sq (existT _ l hl))). }
  assert (right_supported : view_problem_supported (origin_problem parent.(request_origin))).
- { destruct supported as [[cert [l [r [eq [hl hr]]]]]]. exact (sq (existT _ r hr)). }
+ { abstract (destruct supported as [[cert [l [r [eq [hl hr]]]]]]; exact (sq (existT _ r hr))). }
  assert (own_nonproof : Sort.is_sprop parent.(request_origin).(origin_sort) = false).
- { rewrite origin_relevance. exact nonproof. }
+ { abstract (rewrite origin_relevance; exact nonproof). }
  assert (traceL : ∥ C.whred Σ Γ parent.(origin_request).(problem_left) (tCase ci p c brs) ∥).
- { rewrite <- shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ { abstract (rewrite <- shape; exact (sq (C.dn_red_refl Σ _ _))). }
  assert (traceR : ∥ C.whred Σ Δ parent.(origin_request).(problem_right) (tCase ci p' c' brs') ∥).
- { rewrite <- right_shape. exact (sq (C.dn_red_refl Σ _ _)). }
+ { abstract (rewrite <- right_shape; exact (sq (C.dn_red_refl Σ _ _))). }
  pose (components := retained_case_components parent.(origin_request) ci p c brs md id declared nonproof
    traceL neutralL (fun v => (proj1 (positive_type_head (positive v))))
    (fun v => (proj1 (proj2 (positive_type_head (positive v)))))
@@ -16032,23 +16039,20 @@ Proof.
    (case_scrutinee_sorting wfΣ declared own) parent.(request_origin).(origin_contexts) (origin_sorts_instances instances _)).
  pose (childS := {| origin_request := qS; request_origin := originS |}).
  assert (lowerS : origin_forest_lt childS parent).
- { apply (origin_forest_components_lower childS parent supported).
-   - apply ((proj2 (proj2 (proj2 components))) qS). unfold case_scrutinee_component.
-     destruct id.(ind_relevance); [left|right]; split; reflexivity.
-   - apply ((proj2 (proj2 (proj2 ownComponents))) (origin_problem originS)). unfold case_scrutinee_component.
-     destruct id.(ind_relevance); [left|right]; split; reflexivity. }
+ { abstract (apply (origin_forest_components_lower childS parent supported);
+   [ apply ((proj2 (proj2 (proj2 components))) qS); unfold case_scrutinee_component;
+     destruct id.(ind_relevance); [left|right]; split; reflexivity
+   | apply ((proj2 (proj2 (proj2 ownComponents))) (origin_problem originS)); unfold case_scrutinee_component;
+     destruct id.(ind_relevance); [left|right]; split; reflexivity]). }
  destruct (later childS lowerS) as [answer|]; [|exact None].
  assert (scrutinee_nonproof : qS.(problem_kind) = CompareNeutral -> Sort.is_sprop qS.(problem_sort) = false).
- { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_nonproof declared ht relevant). }
+ { abstract (cbn [qS]; destruct id.(ind_relevance) eqn:relevant; [|discriminate]; intros _; exact (case_scrutinee_nonproof declared ht relevant)). }
  assert (scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
    ∥ declarative_positive_type Σ Γ qS.(problem_type) ∥).
- { cbn [qS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_positive declared ht relevant). }
+ { abstract (cbn [qS]; destruct id.(ind_relevance) eqn:relevant; [|discriminate]; intros _; exact (case_scrutinee_positive declared ht relevant)). }
  assert (own_scrutinee_positive : qS.(problem_kind) = CompareNeutral ->
    ∥ declarative_positive_type Σ Δ originS.(origin_type) ∥).
- { cbn [qS originS]. destruct id.(ind_relevance) eqn:relevant; [|discriminate].
-   intros _. exact (case_scrutinee_positive declared own relevant). }
+ { abstract (cbn [qS originS]; destruct id.(ind_relevance) eqn:relevant; [|discriminate]; intros _; exact (case_scrutinee_positive declared own relevant)). }
  destruct (finish_origin_retained_result childS scrutinee_nonproof scrutinee_positive own_scrutinee_positive
    (origin_forest_child_supported childS parent lowerS) answer) as [scrutinees|error no].
  2: { refine (Some (inr (error, _))). intro agreement. rewrite shape, right_shape in agreement.
@@ -16056,27 +16060,22 @@ Proof.
  assert (returnContexts : ∥ EC.ctx_moves (Σ := Σ)
    (Γ ,,, case_predicate_context ci.(ci_ind) md id p)
    (Δ ,,, case_predicate_context ci.(ci_ind) md id p') ∥).
- { pose proof (case_predicate_ctx_conv wfΣ instances declared ht hu indices) as [predicates].
-   pose proof (case_return wfΣ declared ht) as [left].
-   pose proof (case_return wfΣ declared hu) as [right].
-   pose proof (origin_contexts_same_extension _ parent.(request_origin).(origin_contexts)
-     (typing_context (case_return wfΣ declared hu))) as [extended].
-   destruct wfΣ as [w]. apply sq.
-   exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w (typing_wf_local left) (typing_wf_local right) predicates) extended). }
+ { abstract (pose proof (case_predicate_ctx_conv wfΣ instances declared ht hu indices) as [predicates]; pose proof (case_return wfΣ declared ht) as [left]; pose proof (case_return wfΣ declared hu) as [right]; pose proof (origin_contexts_same_extension _ parent.(request_origin).(origin_contexts)
+     (typing_context (case_return wfΣ declared hu))) as [extended]; destruct wfΣ as [w]; apply sq; exact (EC.ctx_moves_trans (EC.ctx_moves_of_conv w (typing_wf_local left) (typing_wf_local right) predicates) extended)). }
  assert (returnCerts : forall certificate, view_problem_represents parent.(origin_request) certificate ->
    exists n (ret : C.deep_type Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) n p.(psort)),
      comparison_certificate_lt (pack_comparison_certificate ret) certificate).
- { exact (retained_case_return_cert parent.(origin_request) ci p c brs md id declared nonproof
+ { abstract (exact (retained_case_return_cert parent.(origin_request) ci p c brs md id declared nonproof
      traceL neutralL (fun v => (proj1 (positive_type_head (positive v))))
      (fun v => (proj1 (proj2 (positive_type_head (positive v)))))
-     (fun v => (proj2 (proj2 (positive_type_head (positive v)))))). }
+     (fun v => (proj2 (proj2 (positive_type_head (positive v))))))). }
  assert (ownReturnCerts : forall certificate, view_problem_represents (origin_problem parent.(request_origin)) certificate ->
    exists n (ret : C.deep_type Σ (Δ ,,, case_predicate_context ci.(ci_ind) md id p') p'.(preturn) n p'.(psort)),
      comparison_certificate_lt (pack_comparison_certificate ret) certificate).
- { exact (retained_case_return_cert (origin_problem parent.(request_origin)) ci p' c' brs' md id declared own_nonproof
+ { abstract (exact (retained_case_return_cert (origin_problem parent.(request_origin)) ci p' c' brs' md id declared own_nonproof
      traceR neutralOwn (fun v => (proj1 (positive_type_head (own_positive v))))
      (fun v => (proj1 (proj2 (positive_type_head (own_positive v)))))
-     (fun v => (proj2 (proj2 (positive_type_head (own_positive v)))))). }
+     (fun v => (proj2 (proj2 (positive_type_head (own_positive v))))))). }
  pose (st := {| el_context := Γ ,,, case_predicate_context ci.(ci_ind) md id p;
    el_own := Δ ,,, case_predicate_context ci.(ci_ind) md id p';
    el_left := p.(preturn); el_right := p'.(preturn);
@@ -16085,14 +16084,14 @@ Proof.
    el_own_typed := case_return wfΣ declared own;
    el_contexts := returnContexts |}).
  assert (below : el_below st parent).
- { intros certs [l [r [-> [hl hr]]]].
-   destruct (returnCerts _ hl) as [nA [cA smallA]].
-   destruct (ownReturnCerts _ hr) as [nA' [cA' smallA']].
-   exists [pack_comparison_certificate cA; pack_comparison_certificate cA']. split.
-   - eexists _, _. split; [reflexivity|]. split; left; eexists _, _; reflexivity.
-   - unfold comparison_forest_lt, comparison_certificate_lt in *.
-     cbn [comparison_forest_size]. rewrite !Nat.add_0_r.
-     exact (Nat.add_lt_mono _ _ _ _ smallA smallA'). }
+ { abstract (intros certs [l [r [-> [hl hr]]]];
+   destruct (returnCerts _ hl) as [nA [cA smallA]];
+   destruct (ownReturnCerts _ hr) as [nA' [cA' smallA']];
+   exists [pack_comparison_certificate cA; pack_comparison_certificate cA']; split;
+   [eexists _, _; split; [reflexivity|]; split; left; eexists _, _; reflexivity
+   |unfold comparison_forest_lt, comparison_certificate_lt in *;
+    cbn [comparison_forest_size]; rewrite !Nat.add_0_r;
+    exact (Nat.add_lt_mono _ _ _ _ smallA smallA')]). }
  destruct (el_compare (fun _ _ _ _ _ _ _ _ => None) parent supported later st below
    (supported_retained_forest_request_well_founded el_represents st))
    as [[chain|error no]|]; [| |exact None].
@@ -16214,8 +16213,8 @@ Definition try_origin_recursive_block (parent : origin_view_problem)
     (ownCovered : recursive_walks_covered (origin_problem parent.(request_origin)) Δ ds' args')
     (supported : origin_forest_supported parent)
     (later : forall child, origin_forest_lt child parent -> option (retained_view_result child.(origin_request))) :
-    forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-      ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
+    forall t u A s R sr, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+      ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ -> ∥ Σ ⨾ Δ ⊢ u : R ∥ -> ∥ Σ ⨾ Δ ⊢ R : tSort sr ∥ ->
       option (recursive_comparison_result Γ t u A).
 Proof.
  intros t u A s R sr ht hu hAs own ownSort.
@@ -16273,9 +16272,9 @@ Defined.
 
 Definition try_recursive_application_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -16286,9 +16285,9 @@ Definition try_recursive_application_with_origins
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q ->
       recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
-    (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
+    (compareHead : ∥ Σ ⨾ Γ ⊢ f : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Γ ⊢ f' : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Δ ⊢ f' : tProd na' sa' sb' dom' cod' ∥ ->
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
 : option (neutral_comparison_result Γ
       (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T).
@@ -16374,15 +16373,15 @@ Qed.
 (** Two applications whose codomains are chained under the left binder, at
     sorts that may differ (TO_REVIEW 1.12, note 30). *)
 Lemma chained_app_conversion {Γ na na' sa sa' sb sb' A A' B B' f f' a a' T}
-    (ht : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
-    (hu : ∥ typing Σ Γ (tApp na' sa' sb' A' B' f' a') T ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' A' B' f' a' : T ∥)
     (annots : eq_binder_annot na na')
     (domains : ∥ Chain Σ Γ A A' ∥)
     (codomains : ∥ Chain Σ (Γ ,, vass na sa A) B B' ∥)
-    (heads : ∥ convSpec0 typing Σ Γ  f f' (tProd na sa sb A B) ∥)
-    (arguments : ∥ convSpec0 typing Σ Γ  a a' A ∥) :
-  ∥ convSpec0 typing Σ Γ
-      (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' f' a') T ∥.
+    (heads : ∥ Σ ⨾ Γ ⊢ f ≡ f' : tProd na sa sb A B ∥)
+    (arguments : ∥ Σ ⨾ Γ ⊢ a ≡ a' : A ∥) :
+  ∥ Σ ⨾ Γ ⊢
+      tApp na sa sb A B f a ≡ tApp na' sa' sb' A' B' f' a' : T ∥.
 Proof.
   destruct wfΣ as [w]. destruct ht as [h]. destruct hu as [h'].
   destruct domains as [cA]. destruct codomains as [cB].
@@ -16396,9 +16395,9 @@ Qed.
 
 Definition try_chained_application_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
@@ -16408,16 +16407,16 @@ Definition try_chained_application_with_origins
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q ->
       recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
-    (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
+    (compareHead : ∥ Σ ⨾ Γ ⊢ f : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Γ ⊢ f' : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Δ ⊢ f' : tProd na' sa' sb' dom' cod' ∥ ->
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
 : option (neutral_comparison_result Γ
       (tApp na sa sb dom cod f a) (tApp na' sa' sb' dom' cod' f' a') T).
@@ -16469,20 +16468,20 @@ Defined.
     retyped at the left product, in both contexts. *)
 Definition try_chained_application_components_with_origins
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       application_request_component Γ na sa sb dom cod f a q ->
       application_origin_component Δ na' sa' sb' dom' cod' f' a' q origin -> option (retained_view_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
 : option (neutral_comparison_result Γ
@@ -16608,24 +16607,24 @@ Qed.
     parent's sort, so their Chain gives their conversion there. *)
 Definition try_chained_product_components_with_origins
     {Γ na sa sb dom cod na' sa' sb' dom' cod' S}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) (tSort S) ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') (tSort S) ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : tSort S ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : tSort S ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' dom' cod' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
     (compare : forall q (origin : view_problem_origin q),
       product_request_component Γ na sa sb dom cod q ->
       product_origin_component Δ na' sa' sb' dom' cod' q origin -> option (view_problem_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥))) :
-    option (conversion_result (∥ convSpec0 typing Σ Γ
-      (tProd na sa sb dom cod) (tProd na' sa' sb' dom' cod') (tSort S) ∥)).
+    option (conversion_result (∥ Σ ⨾ Γ ⊢
+      tProd na sa sb dom cod ≡ tProd na' sa' sb' dom' cod' : tSort S ∥)).
 Proof.
   destruct (elCompareD (prod_domain wfΣ hl) (prod_domain wfΣ own) contexts)
     as [[domains|e no]|]; [| |exact None].
@@ -17163,12 +17162,12 @@ Proof.
    cbn in nonfunction. contradiction.
 Qed.
 Lemma positive_head_tags_agree Γ t u A s
- (typed : ∥ typing Σ Γ t A ∥) (typed' : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) (nonproof : Sort.is_sprop s = false)
+ (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) (typed' : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) (nonproof : Sort.is_sprop s = false)
  (positive : ∥ declarative_positive_type Σ Γ A ∥)
  (head : ∥ TypingCertificates.whnf Σ Γ t ∥) (head' : ∥ TypingCertificates.whnf Σ Γ u ∥)
  (distinct : var_pair (lift_core t) (lift_core u) -> False)
- (converted : ∥ convSpec0 typing Σ Γ  t u A ∥) : source_head_tag t = source_head_tag u.
+ (converted : ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥) : source_head_tag t = source_head_tag u.
 Proof.
  pose proof wfΣ as [w]. pose proof hInj as [inj]. pose proof hNorm as [norm]. pose proof hComparison as [comp].
  destruct typed as [typed], typed' as [typed'], sorted as [sorted], converted as [converted].
@@ -17558,10 +17557,10 @@ Defined.
 
 (** ** Typing facts about literals, squashed *)
 
-Lemma prim_hyps_of {Γ p T} (h : ∥ typing Σ Γ (tPrim p) T ∥) :
+Lemma prim_hyps_of {Γ p T} (h : ∥ Σ ⨾ Γ ⊢ tPrim p : T ∥) :
   ∥ ∑ c cd, primitive_constant Σ (prim_val_tag p) = Some c × declared_constant Σ c cd ×
      primitive_invariants (prim_val_tag p) cd × primitive_typing_hyps typing Σ Γ p ×
-     typing Σ Γ (tPrim p) (prim_type p c) ∥.
+     Σ ⨾ Γ ⊢ tPrim p : prim_type p c ∥.
 Proof.
   destruct wfΣ as [w], h as [h].
   destruct (inversion_tPrim (wfΣ := w) h) as (c & cd & wfΓ & hc & hd & hinv & hyps).
@@ -17569,37 +17568,37 @@ Proof.
   exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps).
 Qed.
 
-Lemma prim_array_hyps {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
-  ∥ wf_universe Σ a.(array_universe) × typing Σ Γ a.(array_type) (tSort (sType a.(array_universe))) ×
-    typing Σ Γ a.(array_default) a.(array_type) × All (fun v => typing Σ Γ v a.(array_type)) a.(array_value) ∥.
+Lemma prim_array_hyps {Γ a T} (h : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥) :
+  ∥ wf_universe Σ a.(array_universe) × Σ ⨾ Γ ⊢ a.(array_type) : tSort (sType a.(array_universe)) ×
+    Σ ⨾ Γ ⊢ a.(array_default) : a.(array_type) × All (fun v => Σ ⨾ Γ ⊢ v : a.(array_type)) a.(array_value) ∥.
 Proof.
   destruct (prim_hyps_of h) as [(c & cd & hc & hd & hinv & hyps & ht)].
   depelim hyps. apply sq. repeat split; assumption.
 Qed.
 
-Lemma prim_array_universe_wf {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
+Lemma prim_array_universe_wf {Γ a T} (h : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥) :
   wf_sort Σ (sType a.(array_universe)).
 Proof. destruct (prim_array_hyps h) as [[wfl _]]. exact wfl. Qed.
 
-Lemma prim_array_type_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
-  ∥ typing Σ Γ a.(array_type) (tSort (sType a.(array_universe))) ∥.
+Lemma prim_array_type_typed {Γ a T} (h : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥) :
+  ∥ Σ ⨾ Γ ⊢ a.(array_type) : tSort (sType a.(array_universe)) ∥.
 Proof. destruct (prim_array_hyps h) as [[_ [ht _]]]. exact (sq ht). Qed.
 
-Lemma prim_array_default_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥) :
-  ∥ typing Σ Γ a.(array_default) a.(array_type) ∥.
+Lemma prim_array_default_typed {Γ a T} (h : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥) :
+  ∥ Σ ⨾ Γ ⊢ a.(array_default) : a.(array_type) ∥.
 Proof. destruct (prim_array_hyps h) as [[_ [_ [hd _]]]]. exact (sq hd). Qed.
 
-Lemma prim_array_value_typed {Γ a T} (h : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥)
-  v (hin : In v a.(array_value)) : ∥ typing Σ Γ v a.(array_type) ∥.
+Lemma prim_array_value_typed {Γ a T} (h : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥)
+  v (hin : In v a.(array_value)) : ∥ Σ ⨾ Γ ⊢ v : a.(array_type) ∥.
 Proof.
   destruct (prim_array_hyps h) as [[_ [_ [_ hv]]]]. clear -hv hin.
   induction hv as [|x xs px pxs IH]; [destruct hin|].
   destruct hin as [<-|hin]; [exact (sq px)|exact (IH hin)].
 Qed.
 
-Lemma retype_by_conv {Γ t A A' s} (ht : ∥ typing Σ Γ t A' ∥)
-  (c : ∥ convSpec0 typing Σ Γ  A A' (tSort s) ∥) (hA : ∥ typing Σ Γ A (tSort s) ∥) :
-  ∥ typing Σ Γ t A ∥.
+Lemma retype_by_conv {Γ t A A' s} (ht : ∥ Σ ⨾ Γ ⊢ t : A' ∥)
+  (c : ∥ Σ ⨾ Γ ⊢ A ≡ A' : tSort s ∥) (hA : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+  ∥ Σ ⨾ Γ ⊢ t : A ∥.
 Proof.
   destruct ht as [ht], c as [c], hA as [hA]. apply sq.
   exact (type_Conv _ _ _ _ _ _ ht hA (conv_Sym typing Σ Γ  _ _ _ c)).
@@ -17609,16 +17608,16 @@ Lemma universe_eqb_sorts {u u'} (e : normal_universe_eqb Σ u u' = true) :
   compare_sort Σ Conv (sType u) (sType u').
 Proof. rewrite compare_sort_type. exact (proj1 (normal_universe_eqb_spec _ _ _) e). Qed.
 
-Lemma prim_refl_conversion {Γ p T} (ht : ∥ typing Σ Γ (tPrim p) T ∥) :
-  ∥ convSpec0 typing Σ Γ  (tPrim p) (tPrim p) T ∥.
+Lemma prim_refl_conversion {Γ p T} (ht : ∥ Σ ⨾ Γ ⊢ tPrim p : T ∥) :
+  ∥ Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p : T ∥.
 Proof. destruct ht as [ht]. exact (sq (conv_Refl _ _ _  _ _ ht)). Qed.
 
 (** ** Agreement of convertible literals *)
 
 Lemma prim_conversion_agreement {Γ p p' A}
   (positive : ∥ declarative_positive_type Σ Γ A ∥)
-  (converted : ∥ convSpec0 typing Σ Γ  (tPrim p) (tPrim p') A ∥) :
-  ∥ conv_prims (fun Δ t u B => convSpec0 typing Σ Δ  t u B) (compare_universe Σ Conv) Γ p p' ∥.
+  (converted : ∥ Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p' : A ∥) :
+  ∥ conv_prims (fun Δ t u B => Σ ⨾ Δ ⊢ t ≡ u : B) (compare_universe Σ Conv) Γ p p' ∥.
 Proof.
   destruct hComparison as [injective], positive as [positive], converted as [converted].
   destruct (declarative_neutral_prim_left (comparison_neutral_injectivity injective Γ _ _ A
@@ -17629,7 +17628,7 @@ Qed.
 Lemma prim_tag_mismatch {Γ p p' A}
   (positive : ∥ declarative_positive_type Σ Γ A ∥)
   (different : prim_val_tag p <> prim_val_tag p')
-  (converted : ∥ convSpec0 typing Σ Γ  (tPrim p) (tPrim p') A ∥) : False.
+  (converted : ∥ Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p' : A ∥) : False.
 Proof.
   destruct (prim_conversion_agreement positive converted) as [prims].
   destruct prims; apply different; reflexivity.
@@ -17639,7 +17638,7 @@ Lemma prim_scalar_mismatch {Γ p p' A}
   (positive : ∥ declarative_positive_type Σ Γ A ∥)
   (different : p <> p')
   (scalar : match p.π2 with primArrayModel _ => False | _ => True end)
-  (converted : ∥ convSpec0 typing Σ Γ  (tPrim p) (tPrim p') A ∥) : False.
+  (converted : ∥ Σ ⨾ Γ ⊢ tPrim p ≡ tPrim p' : A ∥) : False.
 Proof.
   destruct (prim_conversion_agreement positive converted) as [prims].
   destruct prims; try (exact (different eq_refl)). exact scalar.
@@ -17648,8 +17647,8 @@ Qed.
 Lemma prim_array_universe_mismatch {Γ a a' A}
   (positive : ∥ declarative_positive_type Σ Γ A ∥)
   (neq : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = false)
-  (converted : ∥ convSpec0 typing Σ Γ  (tPrim (primArray; primArrayModel a))
-    (tPrim (primArray; primArrayModel a')) A ∥) : False.
+  (converted : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) ≡
+    tPrim (primArray; primArrayModel a') : A ∥) : False.
 Proof.
   destruct (prim_conversion_agreement positive converted) as [prims].
   depelim prims.
@@ -17659,13 +17658,13 @@ Proof.
 Qed.
 
 Lemma prim_array_conversion {Γ a a' T}
-  (ht : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a)) T ∥)
-  (hu : ∥ typing Σ Γ (tPrim (primArray; primArrayModel a')) T ∥)
+  (ht : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) : T ∥)
+  (hu : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a') : T ∥)
   (eU : normal_universe_eqb Σ a.(array_universe) a'.(array_universe) = true)
-  (convT : ∥ convSpec0 typing Σ Γ  a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ∥)
-  (convD : ∥ convSpec0 typing Σ Γ  a.(array_default) a'.(array_default) a.(array_type) ∥)
-  (convV : ∥ All2 (fun v w => convSpec0 typing Σ Γ  v w a.(array_type)) a.(array_value) a'.(array_value) ∥) :
-  ∥ convSpec0 typing Σ Γ  (tPrim (primArray; primArrayModel a)) (tPrim (primArray; primArrayModel a')) T ∥.
+  (convT : ∥ Σ ⨾ Γ ⊢ a.(array_type) ≡ a'.(array_type) : tSort (sType a.(array_universe)) ∥)
+  (convD : ∥ Σ ⨾ Γ ⊢ a.(array_default) ≡ a'.(array_default) : a.(array_type) ∥)
+  (convV : ∥ All2 (fun v w => Σ ⨾ Γ ⊢ v ≡ w : a.(array_type)) a.(array_value) a'.(array_value) ∥) :
+  ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) ≡ tPrim (primArray; primArrayModel a') : T ∥.
 Proof.
   destruct wfΣ as [w], convT as [convT], convD as [convD], convV as [convV].
   destruct (prim_hyps_of ht) as [(c & cd & hc & hd & hinv & hyps & hpt)].
@@ -17678,11 +17677,11 @@ Qed.
 
 Lemma prim_array_conversion_inverse {Γ a a' A}
   (positive : ∥ declarative_positive_type Σ Γ A ∥)
-  (converted : ∥ convSpec0 typing Σ Γ  (tPrim (primArray; primArrayModel a))
-    (tPrim (primArray; primArrayModel a')) A ∥) :
-  ((∥ convSpec0 typing Σ Γ  a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ∥) *
-   (∥ convSpec0 typing Σ Γ  a.(array_default) a'.(array_default) a.(array_type) ∥)) *
-  (∥ All2 (fun v w => convSpec0 typing Σ Γ  v w a.(array_type)) a.(array_value) a'.(array_value) ∥).
+  (converted : ∥ Σ ⨾ Γ ⊢ tPrim (primArray; primArrayModel a) ≡
+    tPrim (primArray; primArrayModel a') : A ∥) :
+  ((∥ Σ ⨾ Γ ⊢ a.(array_type) ≡ a'.(array_type) : tSort (sType a.(array_universe)) ∥) *
+   (∥ Σ ⨾ Γ ⊢ a.(array_default) ≡ a'.(array_default) : a.(array_type) ∥)) *
+  (∥ All2 (fun v w => Σ ⨾ Γ ⊢ v ≡ w : a.(array_type)) a.(array_value) a'.(array_value) ∥).
 Proof.
   assert (components : ∥ convSpec0 typing Σ Γ  a.(array_type) a'.(array_type) (tSort (sType a.(array_universe))) ×
     convSpec0 typing Σ Γ  a.(array_default) a'.(array_default) a.(array_type) ×
@@ -18192,19 +18191,19 @@ Definition try_isconv_term_view_congruence : typed_view_attempt :=
     end.
 
 Theorem try_isconv_term_view_congruence_correct {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) result :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) result :
   try_isconv_term_view_congruence Γ t u A s ht hu hAs = Some result ->
-  (conversion_answer result = true <~> ∥ convSpec0 typing Σ Γ  t u A ∥).
+  (conversion_answer result = true <~> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof. intro computed. apply conversion_result_iff. Qed.
 
 (** Compare reflexive inputs before inspecting their context, type or sort.
     Otherwise reduce heads using certified accessibility and compare their
     components through the retained-certificate order. *)
 Definition isconv_term_view_using (complete : typed_view_comparator)
-    {Γ t u A s} (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
-    conversion_result (∥ convSpec0 typing Σ Γ  t u A ∥).
+    {Γ t u A s} (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
+    conversion_result (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   destruct (eq_dec t u) as [same|different].
   - exact (ConvSuccess (reflexivity_conversion ht same)).
@@ -18225,17 +18224,17 @@ Definition isconv_template_view_using (complete : typed_view_comparator)
     right.(translation_typing) left.(translation_sorted).
 
 Theorem isconv_term_view_using_iff complete {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
   (conversion_answer (isconv_term_view_using complete ht hu hAs) = true) <~>
-  ∥ convSpec0 typing Σ Γ  t u A ∥.
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof. apply conversion_result_iff. Qed.
 
 (** A corollary of the result type, like the one above: it holds whether or
     not the callback is ever reached, so it is not evidence that it is not. *)
 Theorem isconv_term_view_using_answer_independent complete complete' {Γ t u A s}
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
   conversion_answer (isconv_term_view_using complete ht hu hAs) =
   conversion_answer (isconv_term_view_using complete' ht hu hAs).
 Proof. apply conversion_result_answer_agrees. Qed.

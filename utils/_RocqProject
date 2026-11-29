@@ -56,3 +56,6 @@ theories/MRTactics/Zeta1.v
 
 # Generic partial fixed points.
 theories/PartialFixpoint.v
+theories/CertifiedShortcut.v
+theories/ObservedRecursion.v
+theories/ObservedRecursionTests.v

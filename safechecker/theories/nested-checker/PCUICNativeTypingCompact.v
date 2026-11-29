@@ -7,7 +7,7 @@ From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTy
 From MetaRocq.SafeChecker Require Import PCUICNativeTypingData.
 Fixpoint native_compact_term (c : term) : term :=
   match c with
-  | tRel _ | tVar _ => c
+  | tRel _ | tVar _ | tNat _ _ => c
   | tEvar ev args => tEvar ev (List.map (native_compact_term) args)
   | tSort s => tSort (native_compact_sort s)
   | tConst c u' => tConst c (native_compact_instance u')

@@ -28,7 +28,7 @@ Context {cf:checker_flags} {gc:GuardChecker} {gcc:GuardCheckerCorrect}
  (declarations:Ast.Env.global_declarations)
  (translated:trans_global_decls Σ.1.(PCUICEnvironment.declarations)=Some declarations).
 Theorem template_nested_typed_generic_argument_sound Γ t T
- (typed:typing (arities_env Σ kn md) Γ t T)
+ (typed:arities_env Σ kn md ⨾ Γ ⊢ t : T)
  (execution:template_nested_typed_generic declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_argument [] None [] #|Γ| (trans t)) ↦ true) :
  ∥ typed_generic_positive_argument Σ kn md [] Γ t ∥.
@@ -41,7 +41,7 @@ Proof.
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) All_nil).
 Qed.
 Theorem template_nested_typed_generic_constructor_sound i t T
- (typed:typing (arities_env Σ kn md) [] t T)
+ (typed:arities_env Σ kn md ⨾ [] ⊢ t : T)
  (shape:nested_constructor_telescope(mkInd kn i) t)
  (execution:template_nested_typed_generic declarations(nested_positivity_environment_of Σ.1)kn (abstract_ind_instance md)
    (map ind_realargs md.(ind_bodies))(nt_constructor [] None [] 0 (mkInd kn i) (abstract_ind_instance md) false (trans t)) ↦ true) :
@@ -55,7 +55,7 @@ Proof.
    (nested_arities_symbolic_signature wfΣ kn md wfAr fresh) shape).
 Qed.
 Definition nested_typed_generic_constructor_input i (raw:Ast.Env.constructor_body) (cd:constructor_body) : Type :=
- (∑ T, typing (arities_env Σ kn md) [] cd.(cstr_type) T) *
+ (∑ T, arities_env Σ kn md ⨾ [] ⊢ cd.(cstr_type) : T) *
  (trans_constructor_body kn #|md.(ind_bodies)| #|md.(ind_params)|
     (abstract_ind_instance md) cd=raw) *
  nested_constructor_telescope(mkInd kn i) cd.(cstr_type).

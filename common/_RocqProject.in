@@ -3,6 +3,9 @@
 
 theories/Primitive.v
 theories/NatLit.v
+theories/NatArithmetic.v
+theories/NatArithmeticFuel.v
+theories/NatArithmeticBits.v
 theories/UnivConstraintType.v
 theories/config.v
 theories/Kernames.v
@@ -12,6 +15,7 @@ theories/UniverseStateTests.v
 theories/BasicAst.v
 theories/Environment.v
 theories/Reflect.v
+theories/NatRegistration.v
 theories/EnvironmentTyping.v
 theories/NestedUniformParameters.v
 theories/EnvironmentReflect.v

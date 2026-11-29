@@ -361,8 +361,8 @@ Lemma nested_mvp_body_check_of {cf : checker_flags} {gc : GuardChecker} (Σ : gl
   let md := nested_declaration_block target universes params originals copies in
   let u := abstract_ind_instance md in
   nth_error (originals ++ copies) r = Some view ->
-  typing Σ [] (ind_type (nested_declaration_body target u #|originals| params r view))
-    (tSort (ind_type_sort (nested_declaration_body target u #|originals| params r view))) ->
+  Σ ⨾ [] ⊢ ind_type (nested_declaration_body target u #|originals| params r view) :
+    tSort (ind_type_sort (nested_declaration_body target u #|originals| params r view)) ->
   All (fun c => nested_constructor_valid source target md #|originals| (nested_binders_context params) c.2)
     view.(nbv_constructors) ->
   All (fun c => nested_constructor_parameters target u #|originals| params c.2) view.(nbv_constructors) ->

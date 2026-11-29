@@ -55,6 +55,7 @@ Fixpoint erase_annotations (t : term) : term :=
   | tCoFix ds i =>
       tCoFix (map (map_def_su (fun _ => er_sort) erase_annotations erase_annotations) ds) i
   | tPrim p => tPrim (map_prim erase_annotations p)
+  | tNat ind value => tNat ind value
   end.
 
 Abbreviation ea := erase_annotations.
@@ -89,7 +90,7 @@ Proof.
   rw nth_error_map. destruct (nth_error σ (n - k)); cbn; [now rw erase_lift|reflexivity].
 Qed.
 
-Lemma erase_subst_instance u t : ea (subst_instance u t) = subst_instance u (ea t).
+Lemma erase_subst_instance u t : ea t@[u] = (ea t)@[u].
 Proof.
   induction t using term_forall_list_ind; cbn in *;
     autorewrite with map; unfold map_def, map_def_su, map_predicate, map_branch,

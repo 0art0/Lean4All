@@ -34,9 +34,9 @@ Context (u u' : Instance.t)
 
 (** Two instances of one tower of lifts convert as soon as the cores do. *)
 Lemma tower_inst_conv X : forall Γ s s' k S,
-  (forall S0, Σ ;;; Γ |- subst s k (up_core X)@[u] : tSort S0 ->
+  (forall S0, Σ ⨾ Γ ⊢ subst s k (up_core X)@[u] : tSort S0 ->
      conv Γ (subst s k (up_core X)@[u]) (subst s' k (up_core X)@[u']) (tSort S0)) ->
-  Σ ;;; Γ |- subst s k X@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst s k X@[u] : tSort S ->
   conv Γ (subst s k X@[u]) (subst s' k X@[u']) (tSort S).
 Proof.
   induction X; intros Γ0 σ σ' k0 S0 hb hX; try exact (hb S0 hX).
@@ -58,8 +58,8 @@ Proof.
 Qed.
 
 Lemma subst_rel_conv {Γ s s'} :
-  All2 (fun a a' => forall T, Σ ;;; Γ |- a : T -> conv Γ a a' T) s s' ->
-  forall j T, Σ ;;; Γ |- subst0 s (tRel j) : T ->
+  All2 (fun a a' => forall T, Σ ⨾ Γ ⊢ a : T -> conv Γ a a' T) s s' ->
+  forall j T, Σ ⨾ Γ ⊢ subst0 s (tRel j) : T ->
   conv Γ (subst0 s (tRel j)) (subst0 s' (tRel j)) T.
 Proof.
   intros hs j T. cbn. rewrite Nat.sub_0_r.
@@ -72,7 +72,7 @@ Proof.
 Qed.
 
 Lemma entry_chain_of_conv {Γ s s' ty a a'} :
-  All2 (fun a a' => forall T, Σ ;;; Γ |- a : T -> conv Γ a a' T) s s' ->
+  All2 (fun a a' => forall T, Σ ⨾ Γ ⊢ a : T -> conv Γ a a' T) s s' ->
   conv Γ a a' (subst0 s ty@[u]) ->
   entry_chain Σ Γ u u' s s' ty a a'.
 Proof.
@@ -110,9 +110,9 @@ Qed.
 
 Lemma args_chain_of_conv {Γ} tel : forall s s' args args',
   All (fun d => decl_body d = None) tel ->
-  All2 (fun a a' => forall T, Σ ;;; Γ |- a : T -> conv Γ a a' T) s s' ->
+  All2 (fun a a' => forall T, Σ ⨾ Γ ⊢ a : T -> conv Γ a a' T) s s' ->
   conv_ctx_inst (fun Δ t w T => conv Δ t w T) Γ args args'
-    (subst_telescope s 0 (subst_instance u tel)) ->
+    (subst_telescope s 0 tel@[u]) ->
   args_chain Σ Γ u u' s s' tel args args'.
 Proof.
   induction tel as [|d tel ih]; intros s s' args args' hl hs hc.

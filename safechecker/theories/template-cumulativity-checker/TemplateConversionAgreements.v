@@ -59,7 +59,7 @@ Proof. destruct sa, sb; reflexivity. Qed.
 (** A product is a proof exactly when its codomain is. *)
 Lemma template_product_relevance {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
  (hInj : DeepTypeCtorInjStatement Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) {Γ na sa sb A B s}
- (sorted : typing Σ Γ (tProd na sa sb A B) (tSort s)) : Sort.is_sprop s = Sort.is_sprop sb.
+ (sorted : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s) : Sort.is_sprop s = Sort.is_sprop sb.
 Proof.
  pose proof (parts := inversion_tProd sorted).
  pose proof (principal := type_Prod Σ Γ na A B sa sb parts.1 parts.2).
@@ -322,7 +322,7 @@ Let Δ := (PCUICNormalSyntax.case_branch_result ci d.(D.ic_mdecl) d.(D.ic_idecl)
 (** The runtime computes the motive as a function, as the source rule states
     it. *)
 Lemma template_singleton_motive_term {T rawmd rawid}
-  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
     #|d.(D.ic_mdecl).(ind_params)|
@@ -342,7 +342,7 @@ Qed.
     rule states it, so the right side of the guard is the type the
     certificate's premise describes. *)
 Lemma template_singleton_branch_application {T rawmd rawid}
-  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
     #|d.(D.ic_mdecl).(ind_params)|
@@ -378,7 +378,7 @@ Qed.
 (** The left side of the guard is the source result type itself, so after
     lifting it is [D.ic_left d]. *)
 Lemma template_singleton_motive_application {T rawmd rawid}
-  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
   (block : trans_minductive_body ci.(ci_ind).(inductive_mind) d.(D.ic_mdecl) = Some rawmd)
   (body : trans_one_ind_body ci.(ci_ind).(inductive_mind) #|d.(D.ic_mdecl).(ind_bodies)|
     #|d.(D.ic_mdecl).(ind_params)|

@@ -1166,12 +1166,12 @@ Lemma arities_rec_sound_source {cf : checker_flags} (completed : bool) univs ret
      fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
        𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
   (forall Γ t T,
-    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾ Γ ⊢ t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr_source completed g kn mdecl X) Γ t T) ×
   (forall Γ  t u A,
-    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ  t u A ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾
+      Γ ⊢ t ≡ u : A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr_source completed g kn mdecl X) Γ  t u A).
 Proof.
@@ -1195,12 +1195,12 @@ Lemma arities_rec_sound {cf : checker_flags} univs retro kn mdecl rest φ (X : v
      fib (bbnd mdecl (subst_instance_valuation u v)) (X (subst_instance_valuation u v)) j args ∈
        𝕍 (lvl (subst_instance_valuation u v) idecl.(ind_sort))) ->
   (forall Γ t T,
-    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ;;; Γ |- t : T ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾ Γ ⊢ t : T ->
     Pty (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr g kn mdecl X) Γ t T) ×
   (forall Γ  t u A,
-    convSpec0 typing (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
-      Γ  t u A ->
+    (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ) ⨾
+      Γ ⊢ t ≡ u : A ->
     Pcm (mk_global_env univs ((kn, InductiveDecl (arities_decl mdecl)) :: rest) retro, φ)
       (gAr g kn mdecl X) Γ  t u A).
 Proof.
@@ -1224,7 +1224,7 @@ Abbreviation gT := (gAr g kn mdecl Tfam).
 Abbreviation L := (block_lfp (block_base (g) kn mdecl) kn mdecl).
 Abbreviation nb := #|mdecl.(ind_bodies)|.
 
-Lemma ro_sndr : (forall Γ t T, (Σr, mdecl.(ind_universes)) ;;; Γ |- t : T ->
+Lemma ro_sndr : (forall Γ t T, (Σr, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
   Pty (Σr, mdecl.(ind_universes)) (g) Γ t T).
 Proof. exact (fst (realized_sound_in _ _ (ind_universes mdecl) _ IH wfr eq_refl)). Qed.
 
@@ -1313,8 +1313,8 @@ Qed.
 
 (** The arities read off the trivial family are sound. *)
 Lemma ro_sndT :
-  (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T -> Pty (Σa, mdecl.(ind_universes)) gT Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+  (forall Γ t T, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T -> Pty (Σa, mdecl.(ind_universes)) gT Γ t T) ×
+  (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) gT Γ  t u A).
 Proof.
   apply (arities_rec_sound univs retro kn mdecl rest _ Tfam wfr hfresh IH hma Tfam_inv
@@ -1390,7 +1390,7 @@ Definition ro_Fit (n : nat) (v : valuation) (j : nat) (al : list ZFSet) : SProp 
   pars_fit gT mdecl (wabs mdecl v) al ∧ (interp_sort (wabs mdecl v) (ksort mdecl j) ⊂ 𝕍 n).
 
 Lemma ro_hleaf n Γ ind l T v γ : inductive_mind ind = kn ->
-  (Σa, mdecl.(ind_universes)) ;;; Γ |- tInd ind (abstract_ind_instance mdecl) l : T ->
+  (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ tInd ind (abstract_ind_instance mdecl) l : T ->
   satisfies v (global_ext_constraints (Σa, mdecl.(ind_universes))) -> sat_ctx gT v γ Γ ->
   (∀ X ∈ interp gT v γ T, X ∈ 𝕍 n) ->
   ro_Fit n v (inductive_ind ind) (map (interp gT v γ) l).
@@ -1529,9 +1529,9 @@ Proof.
 Qed.
 
 Lemma ro_sndL :
-  (forall Γ t T, (Σa, mdecl.(ind_universes)) ;;; Γ |- t : T ->
+  (forall Γ t T, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t : T ->
      Pty (Σa, mdecl.(ind_universes)) (gAr g kn mdecl L) Γ t T) ×
-  (forall Γ  t u A, convSpec0 typing (Σa, mdecl.(ind_universes)) Γ  t u A ->
+  (forall Γ  t u A, (Σa, mdecl.(ind_universes)) ⨾ Γ ⊢ t ≡ u : A ->
      Pcm (Σa, mdecl.(ind_universes)) (gAr g kn mdecl L) Γ  t u A).
 Proof. exact (arities_rec_sound univs retro kn mdecl rest _ L wfr hfresh IH hma (block_lfp_inv _ kn mdecl)
   (fix_blocks_of_checks (_, _) _ (kernel_fix_checks_ok _)) ro_hX). Qed.

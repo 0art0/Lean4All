@@ -26,8 +26,8 @@ From Stdlib Require Import ssreflect ssrbool.
 Definition ComputationalNormalCertification
     {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) : Type :=
   forall Γ t A n nA s,
-    typing Σ Γ t A ->
-    typing Σ Γ A (tSort s) ->
+    Σ ⨾ Γ ⊢ t : A ->
+    Σ ⨾ Γ ⊢ A : tSort s ->
     PCUICDeepNormal.normal_derivation Σ
       (PCUICDeepNormal.nj_normal Γ t n A nA s) ->
     TypingCertificates.deep_normal Σ Γ t n A nA s.
@@ -112,27 +112,27 @@ Qed.
     keeps typing of the full application so its arguments can be recovered. *)
 Definition certification_property (j : normalization_judgment) : Type :=
   match j with
-  | nj_step Γ t u => forall T, typing Σ Γ t T -> C.whred1 Σ Γ t u
-  | nj_red Γ t u => forall T, typing Σ Γ t T -> C.whred Σ Γ t u
-  | nj_whne Γ t => forall T, typing Σ Γ t T -> C.whne Σ Γ t
-  | nj_whnf Γ t => forall T, typing Σ Γ t T -> C.whnf Σ Γ t
-  | nj_red_type Γ A A' s => typing Σ Γ A (tSort s) -> C.deep_red_type Σ Γ A A' s
-  | nj_red_term Γ t t' A s => typing Σ Γ A (tSort s) -> typing Σ Γ t A ->
+  | nj_step Γ t u => forall T, Σ ⨾ Γ ⊢ t : T -> C.whred1 Σ Γ t u
+  | nj_red Γ t u => forall T, Σ ⨾ Γ ⊢ t : T -> C.whred Σ Γ t u
+  | nj_whne Γ t => forall T, Σ ⨾ Γ ⊢ t : T -> C.whne Σ Γ t
+  | nj_whnf Γ t => forall T, Σ ⨾ Γ ⊢ t : T -> C.whnf Σ Γ t
+  | nj_red_type Γ A A' s => Σ ⨾ Γ ⊢ A : tSort s -> C.deep_red_type Σ Γ A A' s
+  | nj_red_term Γ t t' A s => Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ t : A ->
       C.deep_red_term Σ Γ t t' A s
-  | nj_type Γ A n s => forall s0, typing Σ Γ A (tSort s0) ->
-      typing Σ Γ A (tSort s) × C.deep_type Σ Γ A n s
-  | nj_type_whnf Γ A n s => forall s0, typing Σ Γ A (tSort s0) ->
-      typing Σ Γ A (tSort s) × C.deep_type_whnf Σ Γ A n s
-  | nj_normal Γ t n A nA s => typing Σ Γ A (tSort s) -> typing Σ Γ t A ->
+  | nj_type Γ A n s => forall s0, Σ ⨾ Γ ⊢ A : tSort s0 ->
+      Σ ⨾ Γ ⊢ A : tSort s × C.deep_type Σ Γ A n s
+  | nj_type_whnf Γ A n s => forall s0, Σ ⨾ Γ ⊢ A : tSort s0 ->
+      Σ ⨾ Γ ⊢ A : tSort s × C.deep_type_whnf Σ Γ A n s
+  | nj_normal Γ t n A nA s => Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ t : A ->
       C.deep_normal Σ Γ t n A nA s
-  | nj_normal_whnf Γ t n A nA s => typing Σ Γ A (tSort s) -> typing Σ Γ t A ->
+  | nj_normal_whnf Γ t n A nA s => Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ t : A ->
       C.deep_normal_whnf Σ Γ t n A nA s
-  | nj_neutral Γ t n A s => forall T, typing Σ Γ t T ->
-      typing Σ Γ t A × typing Σ Γ A (tSort s) × C.deep_neutral Σ Γ t n A s
-  | nj_spine Γ h T args n T' => forall U, typing Σ Γ (mkApps h args) U -> typing Σ Γ h T ->
-      typing Σ Γ (mkApps h args) T' × C.deep_spine Σ Γ h T args n T'
+  | nj_neutral Γ t n A s => forall T, Σ ⨾ Γ ⊢ t : T ->
+      Σ ⨾ Γ ⊢ t : A × Σ ⨾ Γ ⊢ A : tSort s × C.deep_neutral Σ Γ t n A s
+  | nj_spine Γ h T args n T' => forall U, Σ ⨾ Γ ⊢ mkApps h args : U -> Σ ⨾ Γ ⊢ h : T ->
+      Σ ⨾ Γ ⊢ mkApps h args : T' × C.deep_spine Σ Γ h T args n T'
   | nj_args Γ args Δ n => certification_args_typing Γ args Δ -> C.deep_args Σ Γ args Δ n
-  | nj_prims Γ A nA s values n => typing Σ Γ A (tSort s) -> All (fun v => typing Σ Γ v A) values -> C.deep_prims Σ Γ A nA s values n
+  | nj_prims Γ A nA s values n => Σ ⨾ Γ ⊢ A : tSort s -> All (fun v => Σ ⨾ Γ ⊢ v : A) values -> C.deep_prims Σ Γ A nA s values n
   | nj_context Γ Δ n => wf_local Σ (Γ ,,, Δ) -> C.deep_context Σ Γ Δ n
   | nj_branches Γ ci md id p k ctors brs n =>
       comp_branch_typings (Σ := Σ) Γ ci md id p (case_predicate_term ci md id p) k ctors brs ->
@@ -144,20 +144,20 @@ Definition certification_property (j : normalization_judgment) : Type :=
 
 (** Computational conversion transports source typing along reduction. *)
 Lemma computation_red_sound {Γ t u T} (hr : whred Σ Γ t u) :
-  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T × Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   exact (comp_residuals_whred_sound wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma computation_step_sound {Γ t u T} (hr : whred1 Σ Γ t u) :
-  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T × Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof. exact (computation_red_sound (dn_red_step Σ Γ t u u hr (dn_red_refl Σ Γ u))). Qed.
 
 Lemma computation_type_red_sound {Γ A B s s0}
     (hr : deep_red_type Σ Γ A B s) :
-  typing Σ Γ A (tSort s0) ->
-  typing Σ Γ B (tSort s0) × convSpec0 typing Σ Γ  A B (tSort s0).
+  Σ ⨾ Γ ⊢ A : tSort s0 ->
+  Σ ⨾ Γ ⊢ B : tSort s0 × Σ ⨾ Γ ⊢ A ≡ B : tSort s0.
 Proof.
   exact (comp_deep_red_type_conv wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
@@ -165,14 +165,14 @@ Qed.
 
 Lemma computation_term_red_sound {Γ t u A s T}
     (hr : deep_red_term Σ Γ t u A s) :
-  typing Σ Γ t T -> typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T × Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   exact (comp_deep_red_term_conv wfΣ hNorm hInj hr
     (normal_derivation_comp_residuals wfΣ hNorm hInj hHeads hr)).
 Qed.
 
 Lemma certification_ind_args {Γ i u args md id T} :
-  declared_inductive Σ i md id -> typing Σ Γ (tInd i u args) T ->
+  declared_inductive Σ i md id -> Σ ⨾ Γ ⊢ tInd i u args : T ->
   certification_args_typing Γ args (List.rev (ind_telescope md id u)).
 Proof.
   intros hd ht.
@@ -189,15 +189,15 @@ Qed.
 Lemma certification_case_parts {Γ ci p c brs T md id ps} :
   declared_inductive Σ ci.(ci_ind) md id ->
   normal_case_constraints Σ ci p ps md id ->
-  typing Σ Γ (tCase ci p c brs) T ->
-  typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) (tSort ps) ×
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
+  Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort ps ×
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ×
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id p.(pindices)
     (case_predicate_context ci.(ci_ind) md id p) ×
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     (case_predicate_term ci md id p) brs ×
-  typing Σ Γ (case_result_type ci md id p p.(pindices) c) (tSort ps) ×
-  typing Σ Γ (tCase ci p c brs) (case_result_type ci md id p p.(pindices) c).
+  Σ ⨾ Γ ⊢ case_result_type ci md id p p.(pindices) c : tSort ps ×
+  Σ ⨾ Γ ⊢ tCase ci p c brs : case_result_type ci md id p p.(pindices) c.
 Proof.
   intros hd hn ht.
   destruct (annotated_case_parts ht) as [ps0 [md0 [id0 [hd0 [hp [hc [hs hb]]]]]]].
@@ -226,7 +226,7 @@ Qed.
 
 Lemma certification_irrelevant_ind_sort {Γ ind u args md id T} :
   declared_inductive Σ ind md id -> id.(ind_relevance) = Irrelevant ->
-  typing Σ Γ (tInd ind u args) T -> typing Σ Γ (tInd ind u args) (tSort sSProp).
+  Σ ⨾ Γ ⊢ tInd ind u args : T -> Σ ⨾ Γ ⊢ tInd ind u args : tSort sSProp.
 Proof.
   intros hd hr ht.
   destruct (annotated_ind_declared_relevance wfΣ hd hr ht) as [s [hs [he]]].
@@ -235,18 +235,18 @@ Qed.
 
 Definition certification_case_data_typing {Γ ci p c brs}
     (d : irrelevant_case_data Σ Γ ci p c brs) : Type :=
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ×
   is_irrelevant typing Σ Γ
     (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
-  typing Σ Γ (tCase ci p c brs)
-    (case_result_type ci d.(ic_mdecl) d.(ic_idecl) p p.(pindices) c) ×
+  Σ ⨾ Γ ⊢ tCase ci p c brs :
+    case_result_type ci d.(ic_mdecl) d.(ic_idecl) p p.(pindices) c ×
   wf_local Σ (ic_context d) ×
-  typing Σ (ic_context d) (ic_left d) (tSort p.(psort)) ×
-  typing Σ (ic_context d) (ic_right d) (tSort p.(psort)).
+  Σ ⨾ ic_context d ⊢ ic_left d : tSort p.(psort) ×
+  Σ ⨾ ic_context d ⊢ ic_right d : tSort p.(psort).
 
 Lemma certification_case_data_typing_from_source {Γ ci p c brs T}
     (d : irrelevant_case_data Σ Γ ci p c brs) :
-  typing Σ Γ (tCase ci p c brs) T -> certification_case_data_typing d.
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T -> certification_case_data_typing d.
 Proof.
   intro ht.
   destruct (annotated_case_parts ht) as [ps [md [id [hd [hp [hc [hs hb]]]]]]].
@@ -298,10 +298,10 @@ Lemma certification_app_compatible {Γ na sA sB A B na' sA' sB' A' B' S nTf nA n
   normal_derivation Σ (nj_type Γ A nA sA) ->
   normal_derivation Σ (nj_type (Γ ,, vass na sA A) B nB sB) ->
   normal_form_eqb Σ nTf (nfProd na.(binder_relevance) sA sB nA nB) = true ->
-  typing Σ Γ (tProd na' sA' sB' A' B') (tSort S) ->
-  typing Σ Γ (tProd na sA sB A B) (tSort (Sort.sort_of_product sA sB)) ->
-  convSpec0 typing Σ Γ  (tProd na' sA' sB' A' B') (tProd na sA sB A B)
-    (tSort (Sort.sort_of_product sA sB)).
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : tSort S ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort (Sort.sort_of_product sA sB) ->
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' ≡ tProd na sA sB A B :
+    tSort (Sort.sort_of_product sA sB).
 Proof.
   intros w r e hT hA hB eq t1 t2.
   pose (hp := dn_type_prod Σ Γ na sA sB A B S nA nB w r e hA hB).
@@ -321,8 +321,8 @@ Qed.
     and [type_Lower] peels the lifts (TO_REVIEW 1.12, note 17). *)
 Lemma certification_type_whnf_sort_el {Γ W n S} :
   C.deep_type_whnf Σ Γ W n S ->
-  forall t u s, typing Σ Γ t W -> wf_sort Σ s ->
-  normal_type_el_eqb Σ u (nfSort s) S n = true -> typing Σ Γ t (tSort s).
+  forall t u s, Σ ⨾ Γ ⊢ t : W -> wf_sort Σ s ->
+  normal_type_el_eqb Σ u (nfSort s) S n = true -> Σ ⨾ Γ ⊢ t : tSort s.
 Proof.
   induction n in Γ, W, S |- *; unfold C.deep_type_whnf; intros h t u s0 ht ws hel.
   all: depelim h; try (cbn in hel; discriminate hel);
@@ -348,8 +348,8 @@ Qed.
 
 Lemma certification_type_sort_el {Γ A n S} :
   C.deep_type Σ Γ A n S ->
-  forall t u s, typing Σ Γ t A -> wf_sort Σ s ->
-  normal_type_el_eqb Σ u (nfSort s) S n = true -> typing Σ Γ t (tSort s).
+  forall t u s, Σ ⨾ Γ ⊢ t : A -> wf_sort Σ s ->
+  normal_type_el_eqb Σ u (nfSort s) S n = true -> Σ ⨾ Γ ⊢ t : tSort s.
 Proof.
   unfold C.deep_type. intros h u u0 s0 hu ws hel.
   depelim h. depelim h1.

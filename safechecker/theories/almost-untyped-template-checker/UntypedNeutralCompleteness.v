@@ -227,10 +227,10 @@ Qed.
     an injective renaming; and equal forms are convertible. *)
 Lemma conversion_strengthening Γ Δ Ξ a b A s T :
   wf_local Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) ->
-  typing Σ (Γ ,,, Ξ) a A -> typing Σ (Γ ,,, Ξ) b A -> typing Σ (Γ ,,, Ξ) A (tSort s) ->
-  convSpec0 typing Σ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ)
-    (lift #|Δ| #|Ξ| a) (lift #|Δ| #|Ξ| b) T ->
-  convSpec0 typing Σ (Γ ,,, Ξ)  a b A.
+  Σ ⨾ Γ ,,, Ξ ⊢ a : A -> Σ ⨾ Γ ,,, Ξ ⊢ b : A -> Σ ⨾ Γ ,,, Ξ ⊢ A : tSort s ->
+  Σ ⨾ (Γ ,,, Δ ,,, lift_context #|Δ| 0 Ξ) ⊢
+    (lift #|Δ| #|Ξ| a) ≡ (lift #|Δ| #|Ξ| b) : T ->
+  Σ ⨾ Γ ,,, Ξ ⊢ a ≡ b : A.
 Proof.
   intros wfExtended typeda typedb sorted lifted.
   destruct (hNorm.(C.deep_type_normalization_in) typeda sorted) as [nA [n certa]].
@@ -291,7 +291,7 @@ Qed.
 (** A neutral term applied to a variable stays neutral: a stuck fixpoint
     either stays short of its recursive argument or gets the variable there. *)
 Lemma whne_app_variable Γ X T na sa sb A B i :
-  C.whne Σ Γ X -> typing Σ Γ X T -> option_map decl_body (nth_error Γ i) = Some None ->
+  C.whne Σ Γ X -> Σ ⨾ Γ ⊢ X : T -> option_map decl_body (nth_error Γ i) = Some None ->
   C.whne Σ Γ (tApp na sa sb A B X (tRel i)).
 Proof.
   intros neutral typed var. pose proof (copy := neutral).
@@ -373,7 +373,7 @@ Proof.
   cbn [mkApps map]. rewrite IH. reflexivity.
 Qed.
 
-Lemma typing_spine_head Γ Z args T : typing Σ Γ (mkApps Z args) T -> ∑ T', typing Σ Γ Z T'.
+Lemma typing_spine_head Γ Z args T : Σ ⨾ Γ ⊢ mkApps Z args : T -> ∑ T', Σ ⨾ Γ ⊢ Z : T'.
 Proof.
   revert T. induction args as [|a args IH] using rev_ind; intros T typed.
   - exists T. exact typed.
@@ -383,7 +383,7 @@ Qed.
 
 (** The head of a nonempty typed spine is not a lift: lifts are typed at
     sorts, never at products. *)
-Lemma spine_head_not_up Γ W b bs T : typing Σ Γ (mkApps W (b :: bs)) T -> unlifted W.
+Lemma spine_head_not_up Γ W b bs T : Σ ⨾ Γ ⊢ mkApps W (b :: bs) : T -> unlifted W.
 Proof.
   intro h. destruct (typing_spine_head Γ (mkApp b W) bs T h) as [T' hb].
   exact (PCUICErasureNormalDeterminism.app_head_not_up wfΣ hNorm hInj hb).
@@ -430,7 +430,7 @@ Proof.
 Qed.
 
 Lemma inversion_Proj_scrutinee Γ p u params s c T :
-  typing Σ Γ (tProj p u params s c) T -> ∑ u' args, typing Σ Γ c (tInd p.(proj_ind) u' args).
+  Σ ⨾ Γ ⊢ tProj p u params s c : T -> ∑ u' args, Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u' args.
 Proof.
   intro h. depind h.
   all: first [solve [eexists; eexists; eassumption] | solve [eauto]].
@@ -498,7 +498,7 @@ Lemma agree_spine_inv Γ : forall args bargs Z W,
   isApp Z = false -> isApp W = false ->
   declarative_neutral_agree Σ Γ (mkApps Z args) (mkApps W bargs) ->
   (#|args| = #|bargs|) × declarative_neutral_agree Σ Γ Z W ×
-  All2 (fun a b => ∑ A, convSpec0 typing Σ Γ  a.(aa_arg) b.(aa_arg) A) args bargs.
+  All2 (fun a b => ∑ A, Σ ⨾ Γ ⊢ a.(aa_arg) ≡ b.(aa_arg) : A) args bargs.
 Proof.
   intros args. induction args as [|a args IH] using rev_ind; intros bargs Z W nonappZ nonappW agree.
   - destruct bargs as [|b bargs] using rev_ind.
@@ -520,7 +520,7 @@ Qed.
 
 (** A certificate of a lifted term yields one of the term itself, of the same size. *)
 Lemma certificate_strengthening Γ Δ a A s m T nT sT :
-  wf_local Σ (Γ ,,, Δ) -> typing Σ Γ a A -> typing Σ Γ A (tSort s) ->
+  wf_local Σ (Γ ,,, Δ) -> Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ A : tSort s ->
   C.deep_normal Σ (Γ ,,, Δ) (lift0 #|Δ| a) m T nT sT ->
   ∑ m' nA, C.deep_normal Σ Γ a m' A nA s × nf_core_size m' = nf_core_size m.
 Proof.
@@ -541,9 +541,9 @@ Qed.
 
 (** Strengthening at the top of the context. *)
 Lemma conversion_strengthening0 Γ Δ a b A s T :
-  wf_local Σ (Γ ,,, Δ) -> typing Σ Γ a A -> typing Σ Γ b A -> typing Σ Γ A (tSort s) ->
-  convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a) (lift0 #|Δ| b) T ->
-  convSpec0 typing Σ Γ  a b A.
+  wf_local Σ (Γ ,,, Δ) -> Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ b : A -> Σ ⨾ Γ ⊢ A : tSort s ->
+  Σ ⨾ Γ ,,, Δ ⊢ (lift0 #|Δ| a) ≡ (lift0 #|Δ| b) : T ->
+  Σ ⨾ Γ ⊢ a ≡ b : A.
 Proof.
   intros wfExtended typeda typedb sorted lifted.
   exact (conversion_strengthening Γ Δ [] a b A s T wfExtended typeda typedb sorted lifted).
@@ -572,14 +572,14 @@ Qed.
 Lemma spine_walk bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child) Γ Δ
   (wfExtended : wf_local Σ (Γ ,,, Δ)) :
   forall args bargs Z W TZ TW,
-  typing Σ Γ (mkApps Z args) TZ -> typing Σ Γ (mkApps W bargs) TW ->
+  Σ ⨾ Γ ⊢ mkApps Z args : TZ -> Σ ⨾ Γ ⊢ mkApps W bargs : TW ->
   All (spine_certificate (Γ ,,, Δ) bound) (map (map_annot_k (lift #|Δ|) 0) args) ->
   #|args| = #|bargs| ->
-  (∑ T, convSpec0 typing Σ Γ  Z W T) ->
+  (∑ T, Σ ⨾ Γ ⊢ Z ≡ W : T) ->
   exists answer,
     exec (Untyped.all_conv (trans_local Γ) (map (fun a => trans a.(aa_arg)) args)
       (map (fun a => trans a.(aa_arg)) bargs)) (Some answer) /\
-    (All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A)
+    (All2 (fun a b => ∑ A, Σ ⨾ Γ ,,, Δ ⊢ (lift0 #|Δ| a.(aa_arg)) ≡ (lift0 #|Δ| b.(aa_arg)) : A)
       args bargs -> answer = true).
 Proof.
   intros args. induction args as [|a args IH]; intros bargs Z W TZ TW typedZ typedW certs len heads.
@@ -735,7 +735,7 @@ Qed.
 (** A term whose type has a head that is not a product is not an arity
     lift: an arity lift has a product type (note 99). *)
 Lemma nonproduct_not_upA Γ t A H s :
-  typing Σ Γ t A -> convSpec0 typing Σ Γ A H (tSort s) -> C.whnf Σ Γ H ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ A ≡ H : tSort s -> C.whnf Σ Γ H ->
   (forall na sA sB A0 B, H <> tProd na sA sB A0 B) ->
   match t with tUpA _ _ _ => False | _ => True end.
 Proof.
@@ -758,8 +758,8 @@ Definition not_upA (t : term) : Prop := match t with tUpA _ _ _ => False | _ => 
 
 (** Below the arity lifts of a weak head normal form sits a weak head normal
     form with the same erasure that is no lift at all (note 99). *)
-Lemma whnf_upA_core Y : forall Γ TY, typing Σ Γ Y TY -> C.whnf Σ Γ Y -> unlifted Y ->
-  ∑ Y0 TY0, typing Σ Γ Y0 TY0 × C.whnf Σ Γ Y0 × PCUICErasureNormalDeterminism.not_up Y0 × not_upA Y0 ×
+Lemma whnf_upA_core Y : forall Γ TY, Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y -> unlifted Y ->
+  ∑ Y0 TY0, Σ ⨾ Γ ⊢ Y0 : TY0 × C.whnf Σ Γ Y0 × PCUICErasureNormalDeterminism.not_up Y0 × not_upA Y0 ×
     (trans Y0 = trans Y) × ((Y0 = Y) + (not_upA Y -> False)).
 Proof.
   induction Y; intros Γ TY typed normal nu.
@@ -790,7 +790,7 @@ Proof.
   all: eapply IHn; eassumption.
 Qed.
 
-Lemma whnf_trans_plain Γ Y TY (typed : typing Σ Γ Y TY) :
+Lemma whnf_trans_plain Γ Y TY (typed : Σ ⨾ Γ ⊢ Y : TY) :
   C.whnf Σ Γ Y -> template_plain_shape (trans Y) = true.
 Proof. exact (whnf_trans_plain_all _ Γ Y eq_refl). Qed.
 
@@ -831,7 +831,7 @@ Lemma agree_spine_lifted Γ Δ Z args W bargs extra :
   declarative_neutral_agree Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps Z args)) extra)
     (mkApps (lift0 #|Δ| (mkApps W bargs)) extra) ->
   (#|args| = #|bargs|) × declarative_neutral_agree Σ (Γ ,,, Δ) (lift0 #|Δ| Z) (lift0 #|Δ| W) ×
-  All2 (fun a b => ∑ A, convSpec0 typing Σ (Γ ,,, Δ)  (lift0 #|Δ| a.(aa_arg)) (lift0 #|Δ| b.(aa_arg)) A) args bargs.
+  All2 (fun a b => ∑ A, Σ ⨾ Γ ,,, Δ ⊢ (lift0 #|Δ| a.(aa_arg)) ≡ (lift0 #|Δ| b.(aa_arg)) : A) args bargs.
 Proof.
   intros nonappZ nonappW agree. rewrite !lift_mkApps, <- !mkApps_app in agree.
   destruct (agree_spine_inv _ _ _ _ _ ltac:(rewrite isApp_lift; exact nonappZ)
@@ -929,7 +929,7 @@ Qed.
 (** The induction hypothesis of the inner induction on certificates. *)
 Definition neutral_ih bound k : Prop :=
   forall n, nf_core_size n < k -> forall Γ Δ X Y extra T S,
-  wf_local Σ (Γ ,,, Δ) -> (∑ TX, typing Σ Γ X TX) -> (∑ TY, typing Σ Γ Y TY) ->
+  wf_local Σ (Γ ,,, Δ) -> (∑ TX, Σ ⨾ Γ ⊢ X : TX) -> (∑ TY, Σ ⨾ Γ ⊢ Y : TY) ->
   C.whne Σ Γ X -> C.whnf Σ Γ Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| X) extra) n T S -> nf_core_size n <= bound ->
   neutral_progress Γ Δ extra X Y.
@@ -938,10 +938,10 @@ Definition neutral_ih bound k : Prop :=
     checker sees the erasure, which a sort lift and an arity lift share with
     the term they lift, and no agreement relates a neutral to a lift. *)
 Lemma whnf_lift_cases Γ Y TY (run : T.term -> bool -> Prop) (agree : term -> Type) :
-  typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
+  Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
   (forall s0 s0' N, agree (tUp s0 s0' N) -> False) ->
   (forall T0 s1 f0, agree (tUpA T0 s1 f0) -> False) ->
-  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
+  (forall Y' TY', Σ ⨾ Γ ⊢ Y' : TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
     exists answer, run (trans Y') answer /\ (agree Y' -> answer = true)) ->
   exists answer, run (trans Y) answer /\ (agree Y -> answer = true).
 Proof.
@@ -970,7 +970,7 @@ Qed.
 Lemma applied_complete_plain bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps Z (a :: args) : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps Z (a :: args)) -> C.whnf Σ Γ Y -> PCUICErasureNormalDeterminism.not_up Y -> not_upA Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps Z (a :: args))) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -1067,7 +1067,7 @@ Qed.
 Lemma applied_complete bound (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
   k (IHk : neutral_ih bound k) Γ Δ Z a args Y extra n T S TX TY :
   ordinary_head Z -> wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (mkApps Z (a :: args)) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ mkApps Z (a :: args) : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (mkApps Z (a :: args)) -> C.whnf Σ Γ Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (mkApps Z (a :: args))) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -1124,8 +1124,8 @@ Qed.
 (** A lifted operand never agrees with a neutral; its comparison is the one of
     the lifted type, which the checker sees through the erasure of [tUp]. *)
 Lemma neutral_progress_lift_cases Γ Δ extra X Y TY :
-  isApp X = false -> typing Σ Γ Y TY -> C.whnf Σ Γ Y ->
-  (forall Y' TY', typing Σ Γ Y' TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
+  isApp X = false -> Σ ⨾ Γ ⊢ Y : TY -> C.whnf Σ Γ Y ->
+  (forall Y' TY', Σ ⨾ Γ ⊢ Y' : TY' -> C.whnf Σ Γ Y' -> PCUICErasureNormalDeterminism.not_up Y' -> not_upA Y' ->
     neutral_progress Γ Δ extra X Y') ->
   neutral_progress Γ Δ extra X Y.
 Proof.
@@ -1155,7 +1155,7 @@ Qed.
 
 (** ** Bare ordinary heads *)
 
-Lemma rel_complete Γ Δ extra i Y TY (typedY : typing Σ Γ Y TY) : C.whnf Σ Γ Y -> neutral_progress Γ Δ extra (tRel i) Y.
+Lemma rel_complete Γ Δ extra i Y TY (typedY : Σ ⨾ Γ ⊢ Y : TY) : C.whnf Σ Γ Y -> neutral_progress Γ Δ extra (tRel i) Y.
 Proof.
   intro normalY. pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   enough (stepped : exists answer,
@@ -1174,7 +1174,7 @@ Proof.
   rewrite (agree_rel_head _ _ _ _ nonappY agree') in eY. cbn in eY. injection eY as <-. apply Nat.eqb_refl.
 Qed.
 
-Lemma const_complete Γ Δ extra c u Y TY (typedY : typing Σ Γ Y TY) : C.whnf Σ Γ Y -> neutral_progress Γ Δ extra (tConst c u) Y.
+Lemma const_complete Γ Δ extra c u Y TY (typedY : Σ ⨾ Γ ⊢ Y : TY) : C.whnf Σ Γ Y -> neutral_progress Γ Δ extra (tConst c u) Y.
 Proof.
   intro normalY. pose proof (plainY := whnf_trans_plain _ _ _ typedY normalY).
   enough (stepped : exists answer,
@@ -1202,7 +1202,7 @@ Qed.
 
 Lemma proj_complete bound k (IHk : neutral_ih bound k) Γ Δ p u params s c Y extra n T S TX TY :
   wf_local Σ (Γ ,,, Δ) ->
-  typing Σ Γ (tProj p u params s c) TX -> typing Σ Γ Y TY ->
+  Σ ⨾ Γ ⊢ tProj p u params s c : TX -> Σ ⨾ Γ ⊢ Y : TY ->
   C.whne Σ Γ (tProj p u params s c) -> C.whnf Σ Γ Y ->
   C.deep_neutral Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| (tProj p u params s c)) extra) n T S ->
   nf_core_size n <= k -> nf_core_size n <= bound ->
@@ -1310,7 +1310,7 @@ Definition opaque Γ X : Type :=
   C.whne Σ Γ X + (∑ mfix idx args, X = mkApps (tCoFix mfix idx) args).
 
 Lemma product_shape_opaque Γ X na sA sB A B :
-  typing Σ Γ X (tProd na sA sB A B) -> C.whnf Σ Γ X -> isLambda X = false ->
+  Σ ⨾ Γ ⊢ X : tProd na sA sB A B -> C.whnf Σ Γ X -> isLambda X = false ->
   match X with tUpA _ _ _ => False | _ => True end -> opaque Γ X.
 Proof.
   intros typed normal nonlambda root.
@@ -1352,7 +1352,7 @@ Proof.
 Qed.
 
 Lemma opaque_app_variable Γ X T na sa sb A B i :
-  opaque Γ X -> typing Σ Γ X T -> option_map decl_body (nth_error Γ i) = Some None ->
+  opaque Γ X -> Σ ⨾ Γ ⊢ X : T -> option_map decl_body (nth_error Γ i) = Some None ->
   opaque Γ (tApp na sa sb A B X (tRel i)).
 Proof.
   intros [neutral|(mfix & idx & args & ->)] typed var.
@@ -1458,15 +1458,15 @@ Lemma eta_descent bound Γ t u A (viaProduct : Prop) k :
   C.whnf Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) ->
   isLambda (mkApps (lift0 #|Δ| u) extra) = false ->
   match mkApps (lift0 #|Δ| u) extra with tUpA _ _ _ => False | _ => True end ->
-  typing Σ (Γ ,,, Δ) (mkApps (lift0 #|Δ| u) extra) T +
-    (∑ s0, convSpec0 typing Σ (Γ ,,, Δ)  T (tSort s0) (tSort s)) ->
+  (Σ ⨾ Γ ,,, Δ ⊢ mkApps (lift0 #|Δ| u) extra : T) +
+    (∑ s0, Σ ⨾ Γ ,,, Δ ⊢ T ≡ tSort s0 : tSort s) ->
   (Δ = [] -> C.whnf Σ (Γ ,,, Δ) T ×
     (forall ind ui params mdecl idecl, PCUICChainCollapse.lift_core T = tInd ind ui params ->
       declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ×
     (forall na sA sB A0 B, T <> tProd na sA sB A0 B)) ->
   (Δ <> [] -> viaProduct) ->
-  (∥ convSpec0 typing Σ Γ  t u A ∥ ->
-    ∥ convSpec0 typing Σ (Γ ,,, Δ)  (mkApps (lift0 #|Δ| t) extra) (mkApps (lift0 #|Δ| u) extra) T ∥) ->
+  (∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥ ->
+    ∥ Σ ⨾ Γ ,,, Δ ⊢ mkApps (lift0 #|Δ| t) extra ≡ mkApps (lift0 #|Δ| u) extra : T ∥) ->
   descent_bottom Γ t u A bound viaProduct.
 Proof.
   induction k as [|k IHk]; intros n lt Δ extra T nT s relevantS wfExtended opaqueX cert small normalY nonlambdaY rootY typedY top viaOK transfer;
@@ -1699,8 +1699,8 @@ Qed.
     weak-head normal form of the left operand's type. *)
 Definition neutral_case_goal (i : head_input (Σ := Σ) (declarations := declarations)) H : Prop :=
   head_plain (trans i.(hi_t)) (trans i.(hi_u)) = true ->
-  convSpec0 typing Σ i.(hi_Γ)  i.(hi_A) H (tSort i.(hi_s)) ->
-  typing Σ i.(hi_Γ) H (tSort i.(hi_s)) -> C.whnf Σ i.(hi_Γ) H ->
+  Σ ⨾ i.(hi_Γ) ⊢ i.(hi_A) ≡ H : tSort i.(hi_s) ->
+  Σ ⨾ i.(hi_Γ) ⊢ H : tSort i.(hi_s) -> C.whnf Σ i.(hi_Γ) H ->
   (forall na sA sB A B, H <> tProd na sA sB A B) ->
   (forall ind inst args mdecl idecl, PCUICChainCollapse.lift_core H = tInd ind inst args ->
     declared_inductive Σ ind mdecl idecl -> eta_record idecl = false) ->
@@ -1797,9 +1797,9 @@ Definition neutral_obligations_from (shapes : untyped_neutral_shape_obligations)
     fixpoints inside neutrals) and the global-head obligations. *)
 Theorem untyped_complete_from_obligations (shapes : untyped_neutral_shape_obligations)
   (tops : untyped_neutral_top_obligations) Γ t u A s
-  (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+  (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists answer, hasdef (computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u))) (Some answer) /\
-    (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+    (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
   exact (untyped_complete_from_neutral wfΣ hInj hHeads hNorm hComparison translated
     (neutral_obligations_from shapes tops) Γ t u A s left right sorted).

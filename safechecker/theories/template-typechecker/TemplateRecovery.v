@@ -19,7 +19,7 @@ Fixpoint template_free_vars (P : nat -> bool) (t : Ast.term) : bool :=
   match t with
   | Ast.tRel n => P n
   | Ast.tVar _ | Ast.tSort _ | Ast.tConst _ _ | Ast.tInd _ _
-  | Ast.tConstruct _ _ _ | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ => true
+  | Ast.tConstruct _ _ _ | Ast.tInt _ | Ast.tFloat _ | Ast.tString _ | Ast.tNat _ _ => true
   | Ast.tEvar _ args => forallb (template_free_vars P) args
   | Ast.tCast t _ A => template_free_vars P t && template_free_vars P A
   | Ast.tProd _ A B | Ast.tLambda _ A B =>
@@ -62,8 +62,8 @@ Definition ordinary_template_head (raw : Ast.term) :=
 
 Lemma typed_function_ordinary_head {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
-    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ t T} (typed : typing Σ Γ t T) :
-  forall na sA sB A B, typing Σ Γ t (tProd na sA sB A B) ->
+    (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T) :
+  forall na sA sB A B, Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
     ordinary_template_head (application_head (trans t)).
 Proof.
   depind typed; cbn [trans application_head ordinary_template_head];

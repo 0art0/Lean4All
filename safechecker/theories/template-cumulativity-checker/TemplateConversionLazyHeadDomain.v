@@ -52,7 +52,7 @@ Inductive domain(Γraw:Ast.Env.context)(left right:Ast.term):Prop:=
  is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->lazy_delta_base_types Σ Γ A B->domain Γraw left right.
 
 Lemma domain_initial Γ t u A B:
- typing Σ Γ t A->typing Σ Γ u B->is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
+ Σ ⨾ Γ ⊢ t : A->Σ ⨾ Γ ⊢ u : B->is_relevant typing Σ Γ A->is_relevant typing Σ Γ B->
  lazy_delta_base_types Σ Γ A B->domain(trans_local Γ)(trans t)(trans u).
 Proof. intros. econstructor;eassumption||reflexivity. Qed.
 
@@ -101,7 +101,7 @@ Proof.
  econstructor;[reflexivity|exact(eq_sym el)|exact(eq_sym er)|exact cl|exact cr|exact relevantL|exact relevantR|exact comparable].
 Qed.
 
-Lemma source_head_work Γ t A(typed:typing Σ Γ t A)(relevant:is_relevant typing Σ Γ A):
+Lemma source_head_work Γ t A(typed:Σ ⨾ Γ ⊢ t : A)(relevant:is_relevant typing Σ Γ A):
  exists retained work,TemplateDeltaFreeProgress.head_work declarations universes backend
   (trans_local Γ)(trans t)retained work.
 Proof.

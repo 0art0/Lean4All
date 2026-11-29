@@ -70,8 +70,8 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
  {Σ : global_env_ext} (wfΣ : wf Σ).
 
-Lemma hole_typed inside Γ subject A : typing Σ Γ (fill inside subject) A ->
- {B : term & typing Σ Γ subject B}.
+Lemma hole_typed inside Γ subject A : Σ ⨾ Γ ⊢ fill inside subject : A ->
+ {B : term & Σ ⨾ Γ ⊢ subject : B}.
 Proof.
  induction inside in Γ, subject, A |- *; intro typed; cbn [fill] in typed.
  - now exists A.
@@ -91,9 +91,9 @@ Proof.
 Qed.
 
 Lemma fill_conversion inside Γ subject replacement :
- (forall B, typing Σ Γ subject B -> convSpec0 typing Σ Γ subject replacement B) ->
- forall A, typing Σ Γ (fill inside subject) A ->
- convSpec0 typing Σ Γ (fill inside subject) (fill inside replacement) A.
+ (forall B, Σ ⨾ Γ ⊢ subject : B -> Σ ⨾ Γ ⊢ subject ≡ replacement : B) ->
+ forall A, Σ ⨾ Γ ⊢ fill inside subject : A ->
+ Σ ⨾ Γ ⊢ fill inside subject ≡ fill inside replacement : A.
 Proof.
  intro converted. induction inside; intros T typed; cbn [fill] in typed |- *.
  - exact (converted T typed).
@@ -177,11 +177,11 @@ Qed.
 Lemma unfold_origin_sound {declarations}
  (constants : template_constants_translated Σ declarations)
  source Γ A constant inside raw :
- typing Σ Γ source A -> origin source constant inside ->
+ Σ ⨾ Γ ⊢ source : A -> origin source constant inside ->
  TemplateDeltaHeights.unfold_head declarations constant = Some raw ->
  {target : term &
    (trans target = TemplateDeltaFocus.plug inside raw) ×
-   (typing Σ Γ target A) × convSpec0 typing Σ Γ source target A}.
+   (Σ ⨾ Γ ⊢ target : A) × Σ ⨾ Γ ⊢ source ≡ target : A}.
 Proof.
  intros typed [annotated [subject [[rebuild erased] compatible]]] unfolded.
  subst source.
@@ -200,11 +200,11 @@ Proof.
 Qed.
 Lemma unfold_focus_sound {declarations}
  (constants : template_constants_translated Σ declarations)
- source Γ A : typing Σ Γ source A -> forall raw,
+ source Γ A : Σ ⨾ Γ ⊢ source : A -> forall raw,
  TemplateDeltaFocus.unfold_focus declarations (trans source) = Some raw ->
  {target : term &
-   (trans target = raw) × (typing Σ Γ target A) ×
-   convSpec0 typing Σ Γ source target A}.
+   (trans target = raw) × (Σ ⨾ Γ ⊢ target : A) ×
+   Σ ⨾ Γ ⊢ source ≡ target : A}.
 Proof.
  intros typed raw computed. unfold TemplateDeltaFocus.unfold_focus in computed.
  destruct (TemplateDeltaFocus.focus declarations (trans source)) as [[constant inside]|] eqn:focused;
@@ -227,16 +227,16 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (constants : template_constants_translated Σ declarations).
 Definition rewrites Γ A t raw :=
   ∑ u, trans u = raw × typing Σ Γ u A × convSpec0 typing Σ Γ t u A.
-Lemma rewrites_refl Γ A t : typing Σ Γ t A -> rewrites Γ A t (trans t).
+Lemma rewrites_refl Γ A t : Σ ⨾ Γ ⊢ t : A -> rewrites Γ A t (trans t).
 Proof. intro typed. exists t. split; [reflexivity|split; [exact typed|now apply conv_Refl]]. Qed.
-Lemma rewrites_trans {Γ A t middle raw} : convSpec0 typing Σ Γ t middle A ->
+Lemma rewrites_trans {Γ A t middle raw} : Σ ⨾ Γ ⊢ t ≡ middle : A ->
   rewrites Γ A middle raw -> rewrites Γ A t raw.
 Proof.
   intros first [last [erased [typed step]]]. exists last. split; [exact erased|].
   split; [exact typed|]. eapply conv_Trans;
     [exact (typing_closed_context (fst (conv_typing wfΣ _ _ _ _ first)))|exact first|exact step].
 Qed.
-Lemma unfold_focused_prepared_sound t Γ A : typing Σ Γ t A -> forall raw,
+Lemma unfold_focused_prepared_sound t Γ A : Σ ⨾ Γ ⊢ t : A -> forall raw,
   TemplateDeltaFocus.unfold_focus declarations (trans t) = Some raw -> rewrites Γ A t (prepare_head raw).
 Proof.
   intros typed raw computed.
@@ -247,7 +247,7 @@ Proof.
   eapply rewrites_trans; [exact first|]. exists last. split;
     [now rewrite <- erased|split; assumption].
 Qed.
-Lemma next_sound t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B ->
+Lemma next_sound t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   forall q, TemplateDeltaFocus.next declarations (trans t,trans u) = Some q ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
@@ -258,7 +258,7 @@ Proof.
   - now apply unfold_focused_prepared_sound.
 Qed.
 Lemma steps_sound p q (path : TemplateDeltaFocus.steps declarations p q) :
-  forall t u Γ A B, p = (trans t,trans u) -> typing Σ Γ t A -> typing Σ Γ u B ->
+  forall t u Γ A B, p = (trans t,trans u) -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.
   induction path as [p|p q step|p r q step rest IH]; intros t u Γ A B erased left right; subst p.
@@ -270,7 +270,7 @@ Proof.
     destruct (IH t1 u1 Γ A B at_r ct1 cu1) as [tailL tailR].
     split; eapply rewrites_trans; eassumption.
 Qed.
-Theorem schedule_sound t u Γ A B : typing Σ Γ t A -> typing Σ Γ u B ->
+Theorem schedule_sound t u Γ A B : Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : B ->
   forall q, TemplateDeltaFocus.schedule declarations (trans t,trans u) = Some q ->
   rewrites Γ A t q.1 × rewrites Γ B u q.2.
 Proof.

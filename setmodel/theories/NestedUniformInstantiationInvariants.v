@@ -43,7 +43,7 @@ Theorem nested_uniform_callback_invariants signature marker u nrec actual params
  forallb (nested_head_saturated signature) (firstn nrec actual) ->
  nested_constructor_telescope marker abstracted ->
  let result := it_mkProd_or_LetIn (nested_uniform_context u nrec actual params)
-   (subst_instance u s) (nested_uniform_instance u nrec actual abstracted) in
+   s@[u] (nested_uniform_instance u nrec actual abstracted) in
  closedn depth result * nested_head_saturated signature result *
  nested_constructor_telescope marker result.
 Proof.

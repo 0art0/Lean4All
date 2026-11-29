@@ -103,7 +103,7 @@ Proof.
 Qed.
 Lemma nested_instance_context_absent name u (Γ : context) :
  test_context (no_ind_occ name) Γ ->
- test_context (no_ind_occ name) (subst_instance u Γ).
+ test_context (no_ind_occ name) Γ@[u].
 Proof.
  induction Γ as [|d Γ ih]; intro absent; [reflexivity|].
  change (is_true (test_context (no_ind_occ name) Γ@[u] &&
@@ -146,8 +146,8 @@ Lemma nested_fresh_swap_branch_context left right ind md body cd c u :
  lookup_env Σ left = None -> lookup_env Σ right = None ->
  declared_constructor Σ (ind,c) md body cd ->
  All2 body_erasure (map_context (nested_map_names (nested_swap_name left right))
-   (subst_instance u (cstr_branch_context ind md cd)))
- (subst_instance u (cstr_branch_context ind md cd)).
+   (cstr_branch_context ind md cd)@[u])
+ (cstr_branch_context ind md cd)@[u].
 Proof.
  intros hl hr declared. apply nested_swap_context_fresh_erasure;
  apply nested_instance_context_absent; unfold cstr_branch_context;
@@ -167,8 +167,8 @@ Lemma nested_fresh_swap_index_context left right ind md body u :
  lookup_env Σ left = None -> lookup_env Σ right = None ->
  declared_inductive Σ ind md body ->
  skeleton_context (map_context (nested_map_names (nested_swap_name left right))
-   (subst_instance u (expand_lets_ctx md.(ind_params) body.(ind_indices)))) =
- skeleton_context (subst_instance u (expand_lets_ctx md.(ind_params) body.(ind_indices))).
+   (expand_lets_ctx md.(ind_params) body.(ind_indices))@[u]) =
+ skeleton_context (expand_lets_ctx md.(ind_params) body.(ind_indices))@[u].
 Proof.
  intros hl hr declared. apply nested_swap_context_fresh;
  apply nested_instance_context_absent; apply nested_expand_context_absent.
@@ -542,7 +542,7 @@ End NamesValues.
 Section FreshPrefix.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} (wfΣ : wf Σ).
 Lemma nested_fresh_swap_typed left right Γ t T :
- lookup_env Σ left = None -> lookup_env Σ right = None -> typing Σ Γ t T ->
+ lookup_env Σ left = None -> lookup_env Σ right = None -> Σ ⨾ Γ ⊢ t : T ->
  same_computational_annotations (nested_map_names (nested_swap_name left right) t) t.
 Proof.
  intros left_missing right_missing typed. apply nested_swap_fresh_skeleton;
@@ -578,8 +578,8 @@ End FreshBodies.
 (* [nested_map_branch] moved to [PCUICInductiveRenamingFacts]. *)
 Lemma nested_map_names_iota f ind md cd npar p args br
  (fixed : skeleton_context (map_context (nested_map_names f)
-     (subst_instance p.(puinst) (cstr_branch_context ind md cd))) =
-   skeleton_context (subst_instance p.(puinst) (cstr_branch_context ind md cd))) :
+     (cstr_branch_context ind md cd)@[p.(puinst)]) =
+   skeleton_context (cstr_branch_context ind md cd)@[p.(puinst)]) :
  annotation_skeleton (positivity_iota_red ind md cd npar
    (nested_map_predicate f p) (map (nested_map_names f) args) (nested_map_branch f br)) =
  annotation_skeleton (nested_map_names f (positivity_iota_red ind md cd npar p args br)).
@@ -598,8 +598,8 @@ Lemma nested_map_annot_arguments f args :
 Proof. now rewrite !map_map. Qed.
 Lemma nested_map_names_iota_erasure f ind md cd npar p args br
  (fixed : All2 body_erasure (map_context (nested_map_names f)
-     (subst_instance p.(puinst) (cstr_branch_context ind md cd)))
-   (subst_instance p.(puinst) (cstr_branch_context ind md cd))) :
+     (cstr_branch_context ind md cd)@[p.(puinst)])
+   (cstr_branch_context ind md cd)@[p.(puinst)]) :
  lift_erasure (nested_map_names f (positivity_iota_red ind md cd npar p args br))
    (positivity_iota_red ind md cd npar
    (nested_map_predicate f p) (map (nested_map_names f) args) (nested_map_branch f br)).
@@ -1256,7 +1256,7 @@ Local Open Scope type_scope.
 Set Default Goal Selector "!".
 Lemma nested_instance_unfold_fix u defs idx narg body :
  unfold_fix defs idx=Some(narg,body) ->
- unfold_fix (subst_instance u defs) idx=Some(narg,subst_instance u body).
+ unfold_fix defs@[u] idx=Some(narg,body@[u]).
 Proof.
  unfold unfold_fix. change (nth_error (subst_instance u defs) idx) with
  (nth_error(map(subst_instance u) defs)idx). rw nth_error_map.
@@ -1266,7 +1266,7 @@ Proof.
 Qed.
 Lemma nested_instance_unfold_cofix u defs idx narg body :
  unfold_cofix defs idx=Some(narg,body) ->
- unfold_cofix (subst_instance u defs) idx=Some(narg,subst_instance u body).
+ unfold_cofix defs@[u] idx=Some(narg,body@[u]).
 Proof.
  unfold unfold_cofix. change (nth_error (subst_instance u defs) idx) with
  (nth_error(map(subst_instance u) defs)idx). rw nth_error_map.
@@ -1275,12 +1275,12 @@ Proof.
  now rw subst_instance_subst cofix_subst_instance_subst.
 Qed.
 Lemma nested_instance_telescope_binder u t k :
- telescope_binder k (subst_instance u t)=telescope_binder k t.
+ telescope_binder k t@[u]=telescope_binder k t.
 Proof. induction t in k |- *; cbn; try reflexivity.
  all: first [ apply IHt | destruct k; cbn; [reflexivity|apply IHt2] | apply IHt3 | apply IHt2 ].
 Qed.
 Lemma nested_instance_fix_relevance u defs idx :
- fix_recursive_relevance (subst_instance u defs) idx=fix_recursive_relevance defs idx.
+ fix_recursive_relevance defs@[u] idx=fix_recursive_relevance defs idx.
 Proof.
  unfold fix_recursive_relevance. change(nth_error(subst_instance u defs)idx) with
  (nth_error(map(subst_instance u)defs)idx). rw nth_error_map.
@@ -1293,23 +1293,23 @@ Proof.
  unfold is_constructor. rw nth_error_map. destruct(nth_error args n) as [t|]; cbn; [|reflexivity].
  apply isConstruct_app_subst_instance.
 Qed.
-Lemma nested_instance_isApp u t : isApp(subst_instance u t)=isApp t.
+Lemma nested_instance_isApp u t : isApp t@[u]=isApp t.
 Proof. destruct t; reflexivity. Qed.
 Lemma nested_instance_decompose u t :
- decompose_app(subst_instance u t)=
- (subst_instance u (fst(decompose_app t)),map(subst_instance u)(snd(decompose_app t))).
+ decompose_app t@[u]=
+ ((fst(decompose_app t))@[u],map(subst_instance u)(snd(decompose_app t))).
 Proof.
  destruct(decompose_app t) as [head args] eqn:shape; cbn.
  pose proof(decompose_app_notApp _ _ _ shape) as nonapp.
  apply decompose_app_inv in shape. subst t. rw subst_instance_mkApps.
  apply decompose_app_mkApps. now rw nested_instance_isApp nonapp.
 Qed.
-Lemma nested_instance_fix_spine u t : fix_spine(subst_instance u t)=fix_spine t.
+Lemma nested_instance_fix_spine u t : fix_spine t@[u]=fix_spine t.
 Proof. unfold fix_spine. rw nested_instance_decompose. cbn.
  destruct(fst(decompose_app t)); reflexivity. Qed.
 Lemma nested_instance_iota ind md cd npar p args br u :
- subst_instance u(positivity_iota_red ind md cd npar p args br)=
- positivity_iota_red ind md cd npar (subst_instance u p)
+ (positivity_iota_red ind md cd npar p args br)@[u]=
+ positivity_iota_red ind md cd npar p@[u]
    (map(subst_instance u)args) (map_branch(subst_instance u) id br).
 Proof.
  unfold positivity_iota_red. rw subst_instance_subst -map_skipn -map_rev.
@@ -1317,21 +1317,21 @@ Proof.
  unfold pre_case_branch_context_gen. apply inst_case_context_subst_instance.
 Qed.
 Lemma nested_instance_annot_update u (a:app_annot) t :
- subst_instance u (mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) t)=
- mk_app_annot (subst_instance u a).(aa_name) (subst_instance u a).(aa_sdom)
-   (subst_instance u a).(aa_scod) (subst_instance u a).(aa_dom)
-   (subst_instance u a).(aa_cod) (subst_instance u t).
+ (mk_app_annot a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod) t)@[u]=
+ mk_app_annot a@[u].(aa_name) a@[u].(aa_sdom)
+   a@[u].(aa_scod) a@[u].(aa_dom)
+   a@[u].(aa_cod) t@[u].
 Proof. destruct a. reflexivity. Qed.
 Section InstanceValues.
 Context (u : Instance.t).
 Lemma nested_instance_upA_shape T s' x :
- ∑ T' r', subst_instance u (tUpA T s' x) = tUpA T' r' (subst_instance u x).
+ ∑ T' r', (tUpA T s' x)@[u] = tUpA T' r' x@[u].
 Proof. do 2 eexists. reflexivity. Qed.
 Lemma nested_instance_lambda_shape na sA sB A B b :
- ∑ na' sA' sB' A' B' b', subst_instance u (tLambda na sA sB A B b) = tLambda na' sA' sB' A' B' b'.
+ ∑ na' sA' sB' A' B' b', (tLambda na sA sB A B b)@[u] = tLambda na' sA' sB' A' B' b'.
 Proof. do 6 eexists. reflexivity. Qed.
 Lemma nested_instance_fix_shape mfix idx args d : nth_error mfix idx = Some d ->
- ∑ mfix' args' d', (subst_instance u (mkApps (tFix mfix idx) args) = mkApps (tFix mfix' idx) args') *
+ ∑ mfix' args' d', ((mkApps (tFix mfix idx) args)@[u] = mkApps (tFix mfix' idx) args') *
    ((nth_error mfix' idx = Some d') * ((d'.(rarg) = d.(rarg)) * (#|args'| = #|args|))).
 Proof.
  intro nth. rw subst_instance_mkApps.
@@ -1341,54 +1341,54 @@ Proof.
  split; [reflexivity|now rw length_map].
 Qed.
 Lemma nested_instance_cofix_shape mfix idx args :
- ∑ mfix' args', subst_instance u (mkApps (tCoFix mfix idx) args) = mkApps (tCoFix mfix' idx) args'.
+ ∑ mfix' args', (mkApps (tCoFix mfix idx) args)@[u] = mkApps (tCoFix mfix' idx) args'.
 Proof. rw subst_instance_mkApps. do 2 eexists. reflexivity. Qed.
 Lemma nested_instance_construct_shape ind k v args :
- ∑ ind' u' args', subst_instance u (tConstruct ind k v args) = tConstruct ind' k u' args'.
+ ∑ ind' u' args', (tConstruct ind k v args)@[u] = tConstruct ind' k u' args'.
 Proof. do 3 eexists. reflexivity. Qed.
 Lemma nested_instance_pos_lift_value t :
- pos_lift_value t = true -> pos_lift_value (subst_instance u t) = true.
+ pos_lift_value t = true -> pos_lift_value t@[u] = true.
 Proof.
  exact (value_map_lift _ nested_instance_upA_shape nested_instance_lambda_shape
    nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
 Qed.
 Lemma nested_instance_pos_cofix_value t :
- pos_cofix_value t = true -> pos_cofix_value (subst_instance u t) = true.
+ pos_cofix_value t = true -> pos_cofix_value t@[u] = true.
 Proof.
  exact (value_map_cofix _ nested_instance_upA_shape nested_instance_lambda_shape
    nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
 Qed.
 Lemma nested_instance_pos_elim_value t :
- pos_elim_value t = true -> pos_elim_value (subst_instance u t) = true.
+ pos_elim_value t = true -> pos_elim_value t@[u] = true.
 Proof.
  exact (value_map_elim _ nested_instance_upA_shape nested_instance_lambda_shape
    nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
 Qed.
 Lemma nested_instance_pos_drop_value t :
  pos_lift_value t || pos_cofix_value t = true ->
- pos_lift_value (subst_instance u t) || pos_cofix_value (subst_instance u t) = true.
+ pos_lift_value t@[u] || pos_cofix_value t@[u] = true.
 Proof.
  exact (value_map_drop _ nested_instance_upA_shape nested_instance_lambda_shape
    nested_instance_fix_shape nested_instance_cofix_shape nested_instance_construct_shape t).
 Qed.
-Lemma nested_instance_arity_core T : arity_core (subst_instance u T) = subst_instance u (arity_core T).
+Lemma nested_instance_arity_core T : arity_core T@[u] = (arity_core T)@[u].
 Proof.
  induction T; try reflexivity;
  first [ exact IHT | exact (f_equal (tProd _ _ _ _) IHT2) ].
 Qed.
-Lemma arity_shape_instance T : arity_shape (subst_instance u T) T.
+Lemma arity_shape_instance T : arity_shape T@[u] T.
 Proof.
  unfold arity_shape. induction T; try reflexivity;
  first [ exact IHT | exact (f_equal sg_prod IHT2) ].
 Qed.
-Lemma nested_instance_arity_pushable T : arity_pushable (subst_instance u T) = arity_pushable T.
+Lemma nested_instance_arity_pushable T : arity_pushable T@[u] = arity_pushable T.
 Proof. exact (arity_shape_pushable _ _ (arity_shape_instance T)). Qed.
 End InstanceValues.
 Section Reduction.
 Context (Σ:global_env_ext) (instance:Instance.t).
 Theorem nested_positivity_step_instance Γ t result :
  positivity_step Σ Γ t result ->
- positivity_step Σ Γ (subst_instance instance t) (subst_instance instance result).
+ positivity_step Σ Γ t@[instance] result@[instance].
 Proof.
  induction 1 as [na sA sB A B na' sA' sB' A' B' b a
  |na sB b B t T
@@ -1477,7 +1477,7 @@ Proof.
 Qed.
 Theorem nested_positivity_reduction_instance Γ t result :
  positivity_reduction Σ Γ t result ->
- positivity_reduction Σ Γ (subst_instance instance t) (subst_instance instance result).
+ positivity_reduction Σ Γ t@[instance] result@[instance].
 Proof. induction 1; [apply pos_red_refl|]. eapply pos_red_step;
  [now apply nested_positivity_step_instance|exact IHX]. Qed.
 End Reduction.
@@ -1489,8 +1489,8 @@ Section Abstraction.
 Context {cf:checker_flags} (Σ:global_env_ext) (instance:Instance.t) (owner marker:inductive) (u:Instance.t) (nrec:nat).
 Theorem nested_abstraction_instance : forall parameters Γ source output,
  abstract_nested_constructor Σ owner marker u nrec parameters Γ source output ->
- forall Δ, abstract_nested_constructor Σ owner marker (subst_instance instance u) nrec
- (map(subst_instance instance)parameters) Δ (subst_instance instance source) (subst_instance instance output).
+ forall Δ, abstract_nested_constructor Σ owner marker u@[instance] nrec
+ (map(subst_instance instance)parameters) Δ source@[instance] output@[instance].
 Proof.
  fix transform 5. intros parameters Γ source output abstraction Δ.
  destruct abstraction as [parameters Γ t absent
@@ -1559,7 +1559,7 @@ Definition nested_case_head_metadata (Σ:global_env) ci (p:predicate term) : boo
  | None=>false end.
 Fixpoint nested_reduction_metadata (Σ:global_env) (t:term) : bool :=
  match t with
- | tRel _ | tVar _ | tSort _ | tConst _ _ => true
+ | tRel _ | tVar _ | tSort _ | tConst _ _ | tNat _ _ => true
  | tUp _ _ A => nested_reduction_metadata Σ A
  | tEvar _ args => forallb (nested_reduction_metadata Σ) args
  | tProd _ _ _ A B => nested_reduction_metadata Σ A && nested_reduction_metadata Σ B
@@ -2241,7 +2241,7 @@ Proof.
 Qed.
 
 Lemma nested_reduction_metadata_instance Σ t u :
- nested_reduction_metadata Σ t -> nested_reduction_metadata Σ(subst_instance u t).
+ nested_reduction_metadata Σ t -> nested_reduction_metadata Σ t@[u].
 Proof.
  induction t using term_forall_list_ind; intro valid; cbn in *;
  autorewrite with map; try rw ?length_map; unfold map_def,test_def in *;
@@ -2325,7 +2325,7 @@ Proof.
    depelim X0. rw hty hdef !andb_true_r. now apply All_forallb.
 Qed.
 Lemma nested_typed_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
- {Σ:global_env_ext}{Γ t T}(wfΣ:wf Σ)(typed:typing Σ Γ t T) : nested_reduction_metadata Σ.1 t.
+ {Σ:global_env_ext}{Γ t T}(wfΣ:wf Σ)(typed:Σ ⨾ Γ ⊢ t : T) : nested_reduction_metadata Σ.1 t.
 Proof. exact(env_prop_typing typing_reduction_metadata Σ wfΣ Γ t T typed). Qed.
 
 Lemma nested_telescope_reduction_metadata environment Γ s t :
@@ -2375,7 +2375,7 @@ Proof.
 Qed.
 Lemma nested_instance_context_reduction_metadata environment u (Γ : context) :
  test_context (nested_reduction_metadata environment) Γ ->
- test_context (nested_reduction_metadata environment) (subst_instance u Γ).
+ test_context (nested_reduction_metadata environment) Γ@[u].
 Proof.
  induction Γ as [|d Γ ih]; intro absent; [reflexivity|].
  change (is_true (test_context (nested_reduction_metadata environment) Γ@[u] &&
@@ -2632,7 +2632,7 @@ Proof.
 Qed.
 Lemma nested_typed_arities_reduction_metadata {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
  {Σ:global_env_ext} kn md Γ t T (wfAr:wf(arities_env Σ kn md))
- (fresh:lookup_env Σ kn=None)(typed:typing(arities_env Σ kn md) Γ t T) :
+ (fresh:lookup_env Σ kn=None)(typed:arities_env Σ kn md ⨾ Γ ⊢ t : T) :
  nested_reduction_metadata Σ.1 t.
 Proof.
  rw -(nested_reduction_metadata_arities Σ kn md t fresh).
@@ -2726,7 +2726,7 @@ Proof.
  - eapply nbr_trans; [apply IHreduced1|apply IHreduced2].
 Qed.
 Lemma nested_binder_reduction_instance Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
- forall Δ instance, nested_binder_reduction Σ Δ(subst_instance instance t)(subst_instance instance u).
+ forall Δ instance, nested_binder_reduction Σ Δ t@[instance] u@[instance].
 Proof.
  induction reduced; intros Δ instance.
  - apply nbr_head. eapply positivity_reduction_context. now apply nested_positivity_reduction_instance.
@@ -2740,14 +2740,14 @@ Context {cf:checker_flags}{gc:GuardChecker} {pc : PositivityCriterion} {pst : Po
  {Σ:global_env_ext}(wfΣ:wf Σ)(hInj:DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
  (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ).
 Lemma nested_head_reduction_comparison Γ t u (reduced:positivity_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+ forall T, Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
  induction reduced; intros T typed; [now apply conv_Refl|].
  destruct(positivity_step_typing wfΣ hInj hHeads hNorm _ _ _ p _ typed) as [typed_next comparison].
  eapply conv_Trans; [exact(typing_closed_context typed)|exact comparison|now apply IHreduced].
 Qed.
 Theorem nested_binder_reduction_comparison Γ t u (reduced:nested_binder_reduction Σ Γ t u) :
- forall T, typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+ forall T, Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
  induction reduced; intros T typed.
  - eapply nested_head_reduction_comparison; eassumption.
@@ -2776,7 +2776,7 @@ Proof.
    eapply conv_Trans; [exact(typing_closed_context typed)|exact first|now apply IHreduced2].
 Qed.
 Corollary nested_binder_reduction_typing Γ t u T :
- nested_binder_reduction Σ Γ t u -> typing Σ Γ t T -> typing Σ Γ u T.
+ nested_binder_reduction Σ Γ t u -> Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ u : T.
 Proof.
  intros reduces typed. exact((conv_typing wfΣ _  _ _ _ (nested_binder_reduction_comparison _ _ _ reduces _ typed)).2).
 Qed.
@@ -3400,8 +3400,8 @@ Qed.
 End CheckedConditions.
 
 Lemma nested_skeleton_instance_retract u t :
- annotation_skeleton (subst_instance u t) =
- annotation_skeleton (subst_instance u (annotation_skeleton t)).
+ annotation_skeleton t@[u] =
+ annotation_skeleton (annotation_skeleton t)@[u].
 Proof.
  induction t using term_forall_list_ind; cbn in *;
  unfold map_def_su, map_def, map_predicate, map_branch, erased_context, map_context, map_decl_su, map_decl in *;
@@ -3410,7 +3410,7 @@ Proof.
 Qed.
 Lemma nested_same_annotations_instance u t t' :
  same_computational_annotations t t' ->
- same_computational_annotations (subst_instance u t) (subst_instance u t').
+ same_computational_annotations t@[u] t'@[u].
 Proof.
  unfold same_computational_annotations. intro same.
  rewrite (nested_skeleton_instance_retract u t), (nested_skeleton_instance_retract u t').
@@ -3429,11 +3429,11 @@ Proof.
 Qed.
 
 Lemma erased_context_subst_instance u Γ :
- erased_context (subst_instance u Γ) = erased_context Γ.
+ erased_context Γ@[u] = erased_context Γ.
 Proof. induction Γ as [|d Γ ih]; [reflexivity|]. cbn. unfold erased_context in *. cbn. f_equal. exact ih. Qed.
 
 Lemma lift_erasure_subst_instance u t t' :
- lift_erasure t t' -> lift_erasure (subst_instance u t) (subst_instance u t').
+ lift_erasure t t' -> lift_erasure t@[u] t'@[u].
 Proof.
  intros e. induction e using lift_erasure_rect'; cbn.
  all: try solve [constructor; auto].
@@ -3541,8 +3541,8 @@ Proof.
  apply declared_inductive_lookup_gen. now apply (declared_inductive_to_gen (wfΣ:=wfΣ)).
 Qed.
 Lemma nested_swap_source_fixed ind container body cd T :
- typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source ind.(inductive_mind) container body cd) T ->
+ (Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source ind.(inductive_mind) container body cd : T ->
  same_computational_annotations
    (nested_map_names f (nested_constructor_source ind.(inductive_mind) container body cd))
    (nested_constructor_source ind.(inductive_mind) container body cd).
@@ -3552,8 +3552,8 @@ Proof.
 Qed.
 
 Lemma nested_swap_source_erasure ind container body cd T :
- typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source ind.(inductive_mind) container body cd) T ->
+ (Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source ind.(inductive_mind) container body cd : T ->
  lift_erasure
    (nested_map_names f (nested_constructor_source ind.(inductive_mind) container body cd))
    (nested_constructor_source ind.(inductive_mind) container body cd).
@@ -4333,8 +4333,8 @@ Proof.
  apply declared_inductive_lookup_gen. now apply (declared_inductive_to_gen (wfΣ:=wfΣ)).
 Qed.
 Lemma comparison_swap_source_fixed ind container body cd T :
- typing (Σ.1,container.(ind_universes)) (smash_context [] container.(ind_params))
-   (nested_constructor_source ind.(inductive_mind) container body cd) T ->
+ (Σ.1,container.(ind_universes)) ⨾ smash_context [] container.(ind_params) ⊢
+   nested_constructor_source ind.(inductive_mind) container body cd : T ->
  same_computational_annotations
    (nested_map_names f (nested_constructor_source ind.(inductive_mind) container body cd))
    (nested_constructor_source ind.(inductive_mind) container body cd).

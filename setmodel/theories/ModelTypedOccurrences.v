@@ -11,7 +11,7 @@ From Stdlib Require Import ssreflect ssrbool Lia.
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICTyping.
-From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICClosedTyp.
+From MetaRocq.PCUIC Require Import PCUICPositivityDefault PCUICClosedTyp PCUICNatLiteralShape.
 From MetaRocq.SetModel Require Import ModelGenericBlockRealization ModelNestedGenv NestedMvpTarget.
 
 Set Default Goal Selector "!".
@@ -24,7 +24,7 @@ Definition decl_indb (Σ : global_env) (ind : inductive) : bool :=
   end.
 
 Lemma ctx_inst_ind_occ {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {p Γ args Δ} :
-  ctx_inst (fun Γ t T => (Σ ;;; Γ |- t : T) × ind_occ_ok p t) Γ args Δ ->
+  ctx_inst (fun Γ t T => (Σ ⨾ Γ ⊢ t : T) × ind_occ_ok p t) Γ args Δ ->
   forallb (ind_occ_ok p) args.
 Proof. induction 1; cbn; auto. now rw t0.2. Qed.
 
@@ -76,10 +76,17 @@ Proof.
   - unfold test_def, on_def_type, on_def_body, lift_wfb_term in *; cbn in *. solve_all.
   - match goal with h : primitive_typing_hyps _ _ _ _ |- _ => destruct h end; cbn; auto.
     rtoProp. repeat split; auto. solve_all.
+  - unfold decl_indb; cbn.
+    match goal with
+    | found : lookup_env _ _ = Some (InductiveDecl _) |- _ => rw found
+    end.
+    apply Nat.ltb_lt, nth_error_Some.
+    now rw (literal_rule_body_lookup _ _ view).
+
 Qed.
 
 Lemma typed_ind_occ_ok {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext) Γ t T :
-  wf Σ.1 -> Σ ;;; Γ |- t : T -> ind_occ_ok (decl_indb Σ.1) t.
+  wf Σ.1 -> Σ ⨾ Γ ⊢ t : T -> ind_occ_ok (decl_indb Σ.1) t.
 Proof. intros wfΣ ty. exact (env_prop_typing typecheck_ind_occ_ok Σ wfΣ Γ t T ty). Qed.
 
 

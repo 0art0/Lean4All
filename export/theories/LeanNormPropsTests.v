@@ -21,7 +21,7 @@ Definition ind_named (n : lean_name) (recs : list xrec) : xdecl :=
            xi_recursive := false; xi_ctors := []; xi_recs := recs |}.
 
 Definition axiom_named (n : lean_name) : xdecl :=
-  XDConst {| xc_name := n; xc_univs := []; xc_type := type1; xc_body := None; xc_theorem := false |}.
+  XDConst {| xc_name := n; xc_univs := []; xc_type := type1; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}.
 
 (** An inductive [A] without recursor and an axiom whose one component
     is ["A.rec"]: [resolve] reserves [A.rec] (the components [A], [rec])

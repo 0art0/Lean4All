@@ -317,7 +317,7 @@ Qed.
     A typed term whose image is an inductive spine is an inductive node: an
     application whose head is a node would type the node at a product. *)
 Lemma direct_typing_ind_sort {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext} {Γ i u l T} :
-  Σ ;;; Γ |- tInd i u l : T -> ∑ r, Σ ;;; Γ |- tInd i u l : tSort r.
+  Σ ⨾ Γ ⊢ tInd i u l : T -> ∑ r, Σ ⨾ Γ ⊢ tInd i u l : tSort r.
 Proof.
   intro h. depind h.
   1: (eexists; econstructor; eassumption).
@@ -445,7 +445,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 
 Lemma direct_sorted_not_product (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
     {Γ t r na sA sB A B} :
-  Σ ;;; Γ |- t : tSort r -> Σ ;;; Γ |- t : tProd na sA sB A B -> False.
+  Σ ⨾ Γ ⊢ t : tSort r -> Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> False.
 Proof using wfΣ hInj gcc pc pst.
   intros hS hf.
   pose proof (ch := PCUICAnnotatedTypingUnique.typing_unique wfΣ Γ t _ _ hS hf).
@@ -455,7 +455,7 @@ Qed.
 
 Lemma direct_typed_destInd (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ)
     {Γ t T x} :
-  Σ ;;; Γ |- t : T -> direct_destInd (trans t) = Some x -> destInd (strip_up t) = Some x.
+  Σ ⨾ Γ ⊢ t : T -> direct_destInd (trans t) = Some x -> destInd (strip_up t) = Some x.
 Proof using wfΣ hInj gcc pc pst.
   induction t in Γ, T |- *; intros ht found; cbn [trans] in found.
   all: try (rw direct_destInd_mkApps in found).
@@ -484,8 +484,8 @@ Qed.
 
 
 Lemma direct_decompose_typed {Γ Δ t T} :
-  Σ ;;; Γ ,,, Δ |- t : T ->
-  let '(ctx, c) := decompose_prod_assum_up Δ t in ∑ T', Σ ;;; Γ ,,, ctx |- c : T'.
+  Σ ⨾ Γ ,,, Δ ⊢ t : T ->
+  let '(ctx, c) := decompose_prod_assum_up Δ t in ∑ T', Σ ⨾ Γ ,,, ctx ⊢ c : T'.
 Proof using wfΣ gcc pc pst.
   induction t in Δ, T |- *; intro h; cbn [decompose_prod_assum_up]; try (now exists T).
   - destruct (PCUICConversionBoundary.inversion_tUp h) as [code _]. exact (IHt Δ _ code).
@@ -495,7 +495,7 @@ Proof using wfΣ gcc pc pst.
 Qed.
 
 Lemma direct_inversion_LetIn_exact {Γ} {na : aname} {sd b B t A T} :
-  Σ ;;; Γ |- tLetIn na sd b B t A : T -> Σ ;;; Γ ,, vdef na sd b B |- t : A.
+  Σ ⨾ Γ ⊢ tLetIn na sd b B t A : T -> Σ ⨾ Γ ,, vdef na sd b B ⊢ t : A.
 Proof using Type.
   clear wfΣ hInj. intros H. depind H.
   1: assumption.
@@ -506,7 +506,7 @@ Qed.
     The statement ranges over the instances of the term so that a let can be
     crossed by substituting its definition. *)
 Lemma direct_telescope_plain_typed (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) t :
-  forall target Γ T r, telescope_same t target -> Σ ;;; Γ |- target : T ->
+  forall target Γ T r, telescope_same t target -> Σ ⨾ Γ ⊢ target : T ->
     PCUICConversionChain.Chain Σ Γ T (tSort r) -> wf_sort Σ r -> telescope_plain t.
 Proof using wfΣ hInj gcc pc pst.
   induction t; intros target Γ0 T0 r0 same typed ch wr; cbn [telescope_plain]; try exact I.
@@ -528,9 +528,9 @@ Proof using wfΣ hInj gcc pc pst.
 Qed.
 
 Lemma direct_smash_typed {Γ ctx c T arg d} :
-  Σ ;;; Γ ,,, ctx |- c : T ->
+  Σ ⨾ Γ ,,, ctx ⊢ c : T ->
   nth_error (List.rev (smash_context [] ctx)) arg = Some d ->
-  ∑ Γ' s, Σ ;;; Γ' |- d.(decl_type) : tSort s.
+  ∑ Γ' s, Σ ⨾ Γ' ⊢ d.(decl_type) : tSort s.
 Proof using wfΣ gcc pc pst.
   intros hc selected.
   pose proof (hw := annotated_wf_smash (wfΣ := wfΣ) (typing_wf_local hc)).
@@ -544,7 +544,7 @@ Proof using wfΣ gcc pc pst.
 Qed.
 
 Lemma direct_def_typed {Γ d} :
-  on_def_type (lift_typing1 (typing Σ)) Γ d -> Σ ;;; Γ ,,, [] |- d.(dtype) : tSort d.(dsort).
+  on_def_type (lift_typing1 (typing Σ)) Γ d -> Σ ⨾ Γ ,,, [] ⊢ d.(dtype) : tSort d.(dsort).
 Proof using Type. intro h. exact (unlift_TypUniv h). Qed.
 
 Lemma direct_def_plain (hNorm : PCUICNormalCertificate.TypingCertificates.DeepNormalizationIn Σ) {Γ d} :
@@ -648,7 +648,7 @@ Qed.
     staged entry is then completed. *)
 
 Lemma direct_declared_block_nonempty {Γ i u l T} :
-  Σ ;;; Γ |- tInd i u l : T ->
+  Σ ⨾ Γ ⊢ tInd i u l : T ->
   forall md, lookup_env Σ i.(inductive_mind) = Some (InductiveDecl md) -> md.(ind_bodies) <> [].
 Proof using wfΣ gcc pc pst.
   intros hI md source.

@@ -27,7 +27,7 @@ Lemma nab_declared : declared_constructor ngh_env.1 (mkInd nm_target 0,0)
  nmd_parameter_block ngh_body nab_constructor.
 Proof. split; [split; [now left|reflexivity]|reflexivity]. Qed.
 Context {gcc : GuardCheckerCorrect} (wfenv : wf ngh_env.1).
-Lemma nab_source_typed : ∑ T, typing ngh_env [nested_binder_decl nmd_parameter] nab_source T.
+Lemma nab_source_typed : ∑ T, ngh_env ⨾ [nested_binder_decl nmd_parameter] ⊢ nab_source : T.
 Proof.
  exact (nested_declared_constructor_source_typed (Σ:=ngh_env) (wfΣ:=wfenv)
    nm_target nmd_parameter_block ngh_body nab_constructor 0 nab_declared).

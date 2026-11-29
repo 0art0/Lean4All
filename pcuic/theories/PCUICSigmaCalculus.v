@@ -1584,7 +1584,7 @@ Qed.
 
 Lemma shift_subst_instance :
   forall u t k,
-    (subst_instance u t).[⇑^k ↑] = subst_instance u t.[⇑^k ↑].
+    t@[u].[⇑^k ↑] = t.[⇑^k ↑]@[u].
 Proof.
   intros u t k.
   rw /subst_instance /=.

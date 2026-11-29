@@ -19,8 +19,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Let source_environment := (Σ.1, universes_decl_of_decl decl).
 Lemma nested_comparison_nonproof_instance Γ t :
  nested_comparison_nonproof (convSpec0 typing) source_environment Γ t ->
- nested_comparison_nonproof (convSpec0 typing) Σ (subst_instance instance Γ)
-   (subst_instance instance t).
+ nested_comparison_nonproof (convSpec0 typing) Σ Γ@[instance]
+   t@[instance].
 Proof.
  intros [A [s [[term_type type_sort] nonproof]]].
  exists (subst_instance instance A), (subst_instance instance s). split.
@@ -34,8 +34,8 @@ Theorem nested_comparison_abstraction_instance owner marker u nrec :
  comparison_abstract_nested_constructor (convSpec0 typing) source_environment
    owner marker u nrec parameters Γ source output ->
  comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker
-   (subst_instance instance u) nrec (map (subst_instance instance) parameters)
-   (subst_instance instance Γ) (subst_instance instance source) (subst_instance instance output).
+   u@[instance] nrec (map (subst_instance instance) parameters)
+   Γ@[instance] source@[instance] output@[instance].
 Proof.
  fix transform 5. intros parameters Γ source output abstraction.
  destruct abstraction as [parameters Γ t absent

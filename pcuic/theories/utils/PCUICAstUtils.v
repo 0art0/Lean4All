@@ -49,6 +49,8 @@ Fixpoint string_of_term (t : term) :=
   | tFix l n => "Fix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
   | tCoFix l n => "CoFix(" ^ (string_of_list (string_of_def string_of_term) l) ^ "," ^ string_of_nat n ^ ")"
   | tPrim i => "Int(" ^ string_of_prim string_of_term i ^ ")"
+  | tNat ind value => "NatLit(" ^ string_of_inductive ind ^ ","
+      ^ string_of_Z (Z.of_N (NatLit.to_N value)) ^ ")"
   end.
 
 Ltac change_Sk :=

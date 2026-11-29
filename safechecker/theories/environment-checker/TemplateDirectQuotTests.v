@@ -87,7 +87,7 @@ Definition quot_test_constant k : Ast.Env.constant_body :=
      Ast.Env.cst_universes :=
        Polymorphic_ctx (repeat nAnon (PCUICEnvironment.quot_nlevels k), UnivConstraintSet.empty);
      Ast.Env.cst_relevance := relevance_of_sort (quot_sort quot_kn quot_mk_kn eq_kn k);
-     Ast.Env.cst_quot := Some k ; Ast.Env.cst_height := 0 |}.
+     Ast.Env.cst_quot := Some k ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}.
 
 Definition quot_test_retro : Retroknowledge.t :=
   {| Retroknowledge.retro_int63 := None; Retroknowledge.retro_float64 := None;
@@ -152,6 +152,9 @@ Ltac quot_force_arg e k :=
   | _ => fail 1 "stuck computation:" e
   end.
 
+From MetaRocq.Utils Require Import CertifiedShortcut.
+From MetaRocq.SafeChecker Require Import TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateCertifiedStrategy.
+
 Ltac quot_step :=
   cbv beta iota zeta delta [template_cumul_conv direct_cumul_run];
   first [test_recursive_delta_step quot_step | test_lazy_delta_step quot_step |
@@ -161,6 +164,13 @@ Ltac quot_step :=
       unfold direct_bind; eapply hasdef_bind; [quot_step|cbv beta iota; quot_step]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [quot_step|quot_step]
   | |- template_split_run _ _ _ ↦ _ => apply template_split_graph_value; solve_partial_graph
+  | |- @template_backend_run ?ds ?universes (arithmetic_worker_driver _ _ _ _) ?request ↦ _ =>
+      unfold template_backend_run;
+      cbn [arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver
+        template_completed_backend template_reference_backend];
+      unfold shortcut_run;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ => apply template_backend_graph_value; solve_partial_graph
   | |- direct_positivity _ _ _ _ _ ↦ _ => apply direct_positivity_graph_value; solve_partial_graph
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
@@ -304,7 +314,7 @@ Definition quot_lift_wrong_codomain : Ast.Env.constant_body :=
        | t => t
        end;
      Ast.Env.cst_body := None; Ast.Env.cst_universes := c.(Ast.Env.cst_universes);
-     Ast.Env.cst_relevance := c.(Ast.Env.cst_relevance); Ast.Env.cst_quot := Some QuotLift ; Ast.Env.cst_height := c.(Ast.Env.cst_height) |}.
+     Ast.Env.cst_relevance := c.(Ast.Env.cst_relevance); Ast.Env.cst_quot := Some QuotLift ; Ast.Env.cst_height := c.(Ast.Env.cst_height); Ast.Env.cst_abbrev := c.(Ast.Env.cst_abbrev)  |}.
 
 Example quot_lift_wrong_codomain_differs :
   eqb quot_lift_wrong_codomain.(Ast.Env.cst_type) (quot_test_constant QuotLift).(Ast.Env.cst_type) = false.

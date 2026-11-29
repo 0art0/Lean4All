@@ -59,15 +59,15 @@ Proof.
   exact (raise_transport (normal_ctx_transport_vass_chain wfΣ hw ch) [] r).
 Qed.
 
-Lemma lift_core_chain {Γ H s} : typing Σ Γ H (tSort s) -> Chain Σ Γ H (lift_core H).
+Lemma lift_core_chain {Γ H s} : Σ ⨾ Γ ⊢ H : tSort s -> Chain Σ Γ H (lift_core H).
 Proof.
   intros h. destruct H; cbn [lift_core]; try apply chain_nil.
   destruct (inversion_tUp h) as [hR [w l]].
   apply chain_sym. exact (chain_raise hR w l (chain_nil _ _ _)).
 Qed.
 
-Lemma lift_core_typing {Γ H s} : typing Σ Γ H (tSort s) ->
-  ∑ s', typing Σ Γ (lift_core H) (tSort s').
+Lemma lift_core_typing {Γ H s} : Σ ⨾ Γ ⊢ H : tSort s ->
+  ∑ s', Σ ⨾ Γ ⊢ lift_core H : tSort s'.
 Proof.
   intros h. destruct H; cbn [lift_core]; try (exists s; exact h).
   destruct (inversion_tUp h) as [hR _]. eexists; exact hR.
@@ -75,7 +75,7 @@ Qed.
 
 (** The relevance recorded at a product binder is that of its domain's sort. *)
 Lemma prod_binder_relevance {Γ na sD sB D B T} :
-  typing Σ Γ (tProd na sD sB D B) T -> relevance_of_sort sD = na.(binder_relevance).
+  Σ ⨾ Γ ⊢ tProd na sD sB D B : T -> relevance_of_sort sD = na.(binder_relevance).
 Proof.
   intro h. destruct (inversion_tProd h) as [[_ (s0 & _ & [[e hrel]])] _].
   cbn in e. subst s0. exact hrel.
@@ -83,7 +83,7 @@ Qed.
 
 (** The reduction part of a deep type certificate. *)
 Lemma deep_red_type_conv {Γ A A0 S} : deep_red_type Σ Γ A A0 S ->
-  convSpec0 typing Σ Γ  A A0 (tSort S) × whnf Σ Γ A0.
+  Σ ⨾ Γ ⊢ A ≡ A0 : tSort S × whnf Σ Γ A0.
 Proof.
   intro cert. unfold deep_red_type in cert. depelim cert. split; assumption.
 Qed.
@@ -103,7 +103,7 @@ Context (hNorm : DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ).
 
 (** Chained product domains carry the same relevance. *)
 Lemma prod_chain_relevance {Γ na sD sB D B na' sD' sB' D' B' T T'} :
-  typing Σ Γ (tProd na sD sB D B) T -> typing Σ Γ (tProd na' sD' sB' D' B') T' ->
+  Σ ⨾ Γ ⊢ tProd na sD sB D B : T -> Σ ⨾ Γ ⊢ tProd na' sD' sB' D' B' : T' ->
   Chain Σ Γ D D' -> na.(binder_relevance) = na'.(binder_relevance).
 Proof.
   intros h h' ch.
@@ -114,7 +114,7 @@ Qed.
 (** A weak head normal type without a lift at its root chained to a sort is
     a sort. *)
 Lemma chain_to_sort_head {Γ H s a} :
-  typing Σ Γ H (tSort s) -> whnf Σ Γ H -> not_up H -> Chain Σ Γ H (tSort a) ->
+  Σ ⨾ Γ ⊢ H : tSort s -> whnf Σ Γ H -> not_up H -> Chain Σ Γ H (tSort a) ->
   head_class H = 0.
 Proof.
   intros h hw nu ch.
@@ -130,7 +130,7 @@ Qed.
 (** A weak head normal type outside sorts and products raises only by a
     chain. *)
 Lemma raise_core_chain {Γ H s A} :
-  typing Σ Γ H (tSort s) -> whnf Σ Γ H -> not_up H -> head_class H = 2 ->
+  Σ ⨾ Γ ⊢ H : tSort s -> whnf Σ Γ H -> not_up H -> head_class H = 2 ->
   Raise Σ Γ H A -> Chain Σ Γ H A.
 Proof.
   intros h hw nu cls r.
@@ -151,9 +151,9 @@ Proof.
 Qed.
 
 Lemma raise_heads_ordered {Γ HX HY A sX sY sA} :
-  typing Σ Γ HX (tSort sX) -> whnf Σ Γ HX -> not_up HX ->
-  typing Σ Γ HY (tSort sY) -> whnf Σ Γ HY -> not_up HY ->
-  typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ HX : tSort sX -> whnf Σ Γ HX -> not_up HX ->
+  Σ ⨾ Γ ⊢ HY : tSort sY -> whnf Σ Γ HY -> not_up HY ->
+  Σ ⨾ Γ ⊢ A : tSort sA ->
   Raise Σ Γ HX A -> Raise Σ Γ HY A ->
   head_class HX < head_class HY -> False.
 Proof.
@@ -180,9 +180,9 @@ Qed.
 
 (** Two heads raised into the same type have the same class. *)
 Lemma raise_heads_class {Γ HX HY A sX sY sA} :
-  typing Σ Γ HX (tSort sX) -> whnf Σ Γ HX -> not_up HX ->
-  typing Σ Γ HY (tSort sY) -> whnf Σ Γ HY -> not_up HY ->
-  typing Σ Γ A (tSort sA) ->
+  Σ ⨾ Γ ⊢ HX : tSort sX -> whnf Σ Γ HX -> not_up HX ->
+  Σ ⨾ Γ ⊢ HY : tSort sY -> whnf Σ Γ HY -> not_up HY ->
+  Σ ⨾ Γ ⊢ A : tSort sA ->
   Raise Σ Γ HX A -> Raise Σ Γ HY A -> head_class HX = head_class HY.
 Proof.
   intros hX wX nX hY wY nY hA rX rY.
@@ -217,9 +217,9 @@ Qed.
     both codomains raise, under the left binder, into the target's
     codomain. *)
 Lemma raise_join_prods {Γ na sD sX D X nb sE sY E Y nA sa sb DA BA s1 s2 s0} :
-  typing Σ Γ (tProd na sD sX D X) (tSort s1) ->
-  typing Σ Γ (tProd nb sE sY E Y) (tSort s2) ->
-  typing Σ Γ (tProd nA sa sb DA BA) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sD sX D X : tSort s1 ->
+  Σ ⨾ Γ ⊢ tProd nb sE sY E Y : tSort s2 ->
+  Σ ⨾ Γ ⊢ tProd nA sa sb DA BA : tSort s0 ->
   Raise Σ Γ (tProd na sD sX D X) (tProd nA sa sb DA BA) ->
   Raise Σ Γ (tProd nb sE sY E Y) (tProd nA sa sb DA BA) ->
   Chain Σ Γ D E × (na.(binder_relevance) = nb.(binder_relevance)) × Chain Σ Γ DA D ×
@@ -238,15 +238,15 @@ Qed.
 
 (** The product of a joined codomain is a join of the two products. *)
 Lemma raise_join_prod_build {Γ X Y A na sD sX D X' nb sE sY E Y' nA sa sb DA BA P' sP s1 s0} :
-  typing Σ Γ (tProd na sD sX D X') (tSort s1) ->
-  typing Σ Γ (tProd nA sa sb DA BA) (tSort s0) ->
+  Σ ⨾ Γ ⊢ tProd na sD sX D X' : tSort s1 ->
+  Σ ⨾ Γ ⊢ tProd nA sa sb DA BA : tSort s0 ->
   Chain Σ Γ X (tProd na sD sX D X') -> Chain Σ Γ Y (tProd nb sE sY E Y') ->
   Chain Σ Γ (tProd nA sa sb DA BA) A ->
   Chain Σ Γ D E -> Chain Σ Γ DA D ->
-  typing Σ (Γ ,, vass na sD D) P' (tSort sP) ->
+  Σ ⨾ Γ ,, vass na sD D ⊢ P' : tSort sP ->
   Raise Σ (Γ ,, vass na sD D) X' P' -> Raise Σ (Γ ,, vass na sD D) Y' P' ->
   Raise Σ (Γ ,, vass na sD D) P' BA ->
-  typing Σ Γ (tProd na sD sP D P') (tSort (Sort.sort_of_product sD sP)) ×
+  Σ ⨾ Γ ⊢ tProd na sD sP D P' : tSort (Sort.sort_of_product sD sP) ×
   Raise Σ Γ X (tProd na sD sP D P') × Raise Σ Γ Y (tProd na sD sP D P') ×
   Raise Σ Γ (tProd na sD sP D P') A.
 Proof.

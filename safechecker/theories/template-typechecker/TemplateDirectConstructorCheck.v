@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICLiftSubst PCUICCtxInst PCUICWeakeningEnvTyp PCUICCumulativitySpec PCUICAnnotatedSpine PCUICConversionBoundary PCUICAnnotatedTypingBoundary PCUICSubstitution PCUICUnivSubst.
 From MetaRocq.Utils Require utils.
@@ -18,19 +19,31 @@ From MetaRocq.Template Require Ast TemplateBasicAst.
     environment. The result contains checked Template fields and inferred
     argument sorts, never an annotated PCUIC constructor. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICLiftSubst PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectArityCheck TemplateConstructorReadback TemplateIndCheck TemplateEnvWalk PCUICConstructorType PCUICTelescopeType TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Record direct_constructor_data := {
   direct_constructor_checked : Ast.Env.constructor_body;
   direct_constructor_sorts : list sort
@@ -39,7 +52,7 @@ Record direct_constructor_data := {
 Fixpoint direct_lift_context n k (ctx : Ast.Env.context) : Ast.Env.context :=
   match ctx with
   | [] => []
-  | d :: rest => TemplateBasicAst.map_decl (Ast.lift n (#|rest| + k)) d ::
+  | d :: rest => TemplateBasicAst.map_decl (TemplateSyntaxSharing.shared_lift n (#|rest| + k)) d ::
       direct_lift_context n k rest
   end.
 
@@ -241,8 +254,8 @@ Theorem direct_named_constructor_formation kn i u params indices md id raw data
     wf_local Σ (params ,,, cd.(cstr_args)) *
     ctx_inst (typing Σ) (params ,,, cd.(cstr_args)) cd.(cstr_indices)
       (List.rev (lift_context #|cd.(cstr_args)| 0 indices)) *
-    typing Σ [] cd.(cstr_type)
-      (tSort (it_sort_of_prod params (it_sort_of_prod cd.(cstr_args) id.(ind_sort)@[u]))) *
+    (Σ ⨾ [] ⊢ cd.(cstr_type) :
+      tSort (it_sort_of_prod params (it_sort_of_prod cd.(cstr_args) id.(ind_sort)@[u]))) *
     (direct_named_constructor_erasure cd = data.(direct_constructor_checked)) *
     (map decl_sort cd.(cstr_args) = data.(direct_constructor_sorts)) *
     constructor_adaptation template_adaptation raw data.(direct_constructor_checked) ∥.
@@ -271,15 +284,25 @@ Set Default Goal Selector "1".
     the returned Template declaration. Annotated constructors are witnesses
     under squash, never intermediate runtime values. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateBlockReadback TemplateIndCheck TemplateEnvWalk TemplateBidirectional PCUICConstructorType PCUICTelescopeType.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -460,14 +483,23 @@ End Lists.
 Set Default Goal Selector "1".
 (** Completeness retains comparison of inferred and source argument sorts. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICLiftSubst PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckApplication TemplateDirectCheckEliminations TemplateDirectCheckCompleteness TemplateDirectDeclarationCheck TemplateDirectArityCheck TemplateConstructorReadback TemplateIndCheck TemplateEnvWalk PCUICConstructorType PCUICTelescopeType TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -506,7 +538,7 @@ Lemma direct_named_constructor_complete_sorts kn i u params indices args xs s r 
     (wfargs : wf_local Σ (params ,,, args))
     (wfindices : wf_local Σ (params ,,, indices))
     (inst : ctx_inst (typing Σ) (params ,,, args) xs (List.rev (lift_context #|args| 0 indices)))
-    (typed : typing Σ [] (cstr_canonical u kn i params args xs s) (tSort r))
+    (typed : Σ ⨾ [] ⊢ cstr_canonical u kn i params args xs s : tSort r)
     (rawargs : raw.(Ast.Env.cstr_args) = trans_local args)
     (rawindices : raw.(Ast.Env.cstr_indices) = map trans xs)
     (rawtype : raw.(Ast.Env.cstr_type) = trans (cstr_canonical u kn i params args xs s))
@@ -570,7 +602,7 @@ Theorem direct_block_constructor_complete_sorts kn ninds i u params indices cd s
     (wfindices : wf_local Σ (params ,,, indices))
     (inst : ctx_inst (typing Σ) (params ,,, cd.(cstr_args)) cd.(cstr_indices)
       (List.rev (lift_context #|cd.(cstr_args)| 0 indices)))
-    (typed : typing Σ [] cd.(cstr_type) (tSort r))
+    (typed : Σ ⨾ [] ⊢ cd.(cstr_type) : tSort r)
     (shape : cd.(cstr_type) = cstr_canonical u kn i params cd.(cstr_args) cd.(cstr_indices) s)
     (arity : context_assumptions cd.(cstr_args) = cd.(cstr_arity)) :
   exists ss, direct_block_constructor declarations universes
@@ -603,7 +635,7 @@ Theorem direct_block_constructors_complete_sorts kn ninds i u params indices s c
     (ready : All (fun cd => wf_local Σ (params ,,, cd.(cstr_args)) *
       ctx_inst (typing Σ) (params ,,, cd.(cstr_args)) cd.(cstr_indices)
         (List.rev (lift_context #|cd.(cstr_args)| 0 indices)) *
-      (∑ r, typing Σ [] cd.(cstr_type) (tSort r)) *
+      (∑ r, Σ ⨾ [] ⊢ cd.(cstr_type) : tSort r) *
       (cd.(cstr_type) = cstr_canonical u kn i params cd.(cstr_args) cd.(cstr_indices) s) *
       (context_assumptions cd.(cstr_args) = cd.(cstr_arity))) cds) :
   exists datas, direct_block_constructors declarations universes
@@ -632,14 +664,23 @@ Set Default Goal Selector "1".
     blocks use the same named inductive nodes and universe instances as PCUIC;
     no completed declaration is fabricated for them. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateDirectCheck TemplateBidirectional TemplateStaged.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateDirectConversionModel.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -707,7 +748,7 @@ Lemma staged_inductive_head_sound Γ ind inst md id
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   let result := staged_inductive_head (trans_mutual_signature md) (trans_inductive_signature id) ind inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tInd ind inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose (Δ := ind_telescope md id inst).
@@ -726,7 +767,7 @@ Qed.
 
 Theorem infer_staged_inductive_head_sound Γ ind inst view A (wfΓ : wf_local Σ Γ) :
   infer_staged_inductive_head declarations valid_instance ind inst = Some (view,A) ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation (Ast.tInd ind inst) (trans t) *
     (trans t = view) * (trans T = A) ∥.
 Proof.
   unfold infer_staged_inductive_head.
@@ -792,7 +833,7 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
 
 Theorem infer_staged_constructor_head_sound Γ ind k inst view A (wfΓ : wf_local Σ Γ) :
   infer_staged_constructor_head declarations valid_instance ind k inst = Some (view,A) ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
     (trans t = view) * (trans T = A) ∥.
 Proof.
   unfold infer_staged_constructor_head.
@@ -809,7 +850,7 @@ Qed.
 
 Theorem infer_staged_constant_sound Γ kn inst A (wfΓ : wf_local Σ Γ) :
   infer_staged_constant declarations valid_instance kn inst = Some A ->
-  ∥ ∑ T, typing Σ Γ (tConst kn inst) T * (trans T = A) ∥.
+  ∥ ∑ T, (Σ ⨾ Γ ⊢ tConst kn inst : T) * (trans T = A) ∥.
 Proof.
   unfold infer_staged_constant.
   destruct (staged_completed_lookup declarations kn) as [[rc|rm]|] eqn:found; try discriminate.
@@ -826,7 +867,7 @@ Qed.
 
 Theorem infer_staged_global_head_sound Γ raw view A (wfΓ : wf_local Σ Γ) :
   infer_staged_global_head declarations valid_instance raw = Some (view,A) ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) *
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) *
     (trans t = view) * (trans T = A) ∥.
 Proof.
   destruct raw; cbn [infer_staged_global_head]; try discriminate.
@@ -851,7 +892,7 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
 Theorem infer_staged_constant_complete kn inst cb
     (declared : declared_constant Σ kn cb)
     (consistent : consistent_instance_ext Σ cb.(cst_universes) inst) :
-  infer_staged_constant declarations valid_instance kn inst = Some (trans (subst_instance inst cb.(cst_type))).
+  infer_staged_constant declarations valid_instance kn inst = Some (trans cb.(cst_type)@[inst]).
 Proof.
   unfold infer_staged_constant.
   rw (staged_constant_translation _ _ _ _ translated (declared_constant_to_gen (wfΣ := wfΣ) declared)).
@@ -886,7 +927,7 @@ Theorem infer_arities_global_head_sound {cf : checker_flags} {gc : GuardChecker}
       valid_instance univs u = true <-> consistent_instance_ext (arities_env Σ kn md) univs u)
     Γ term view A (wfΓ : wf_local (arities_env Σ kn md) Γ) :
   infer_staged_global_head (stage_arities raw kn (trans_mutual_signature md)) valid_instance term = Some (view,A) ->
-  ∥ ∑ t T, typing (arities_env Σ kn md) Γ t T * template_adaptation term (trans t) *
+  ∥ ∑ t T, (arities_env Σ kn md ⨾ Γ ⊢ t : T) * template_adaptation term (trans t) *
     (trans t = view) * (trans T = A) ∥.
 Proof.
   exact (infer_staged_global_head_sound wfstage (stage_arities_translation _ _ _ _ translated)
@@ -899,14 +940,23 @@ Set Default Goal Selector "1".
     Pending signatures support type formation; completed declarations alone
     support constructors, projections and elimination. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICComputationalNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionTwoContexts TemplateStaged TemplateDirectConversionModel TemplateBidirectional TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectCheckCompleteness.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -973,15 +1023,25 @@ Qed.
 Set Default Goal Selector "1".
 (** Total checking of named constructor fields against a staged signature. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICSubstitution PCUICConversionBoundary PCUICUnivSubst PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckEliminations TemplateStaged PCUICConstructorType PCUICTelescopeType TemplateDirectCheckCompleteness TemplateEnvWalk TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -1080,15 +1140,25 @@ Qed.
 Set Default Goal Selector "1".
 (** Total checking of encoded constructor lists against a staged signature. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICSubstitution PCUICConversionBoundary PCUICUnivSubst PCUICCtxInst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionTwoContexts TemplateDirectConversionModel TemplateDirectCheck TemplateDirectCheckEliminations TemplateStaged PCUICConstructorType PCUICTelescopeType TemplateDirectCheckCompleteness TemplateEnvWalk TemplateBidirectional.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 

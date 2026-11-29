@@ -88,7 +88,7 @@ Lemma nested_family_indices_complete u nrec args container body :
  subst_context (List.rev (skipn nrec actual)) 0
    (nested_family_residual_indices u nrec args container body) =
  subst_context (List.rev actual) 0
-   (subst_instance u (expand_lets_ctx container.(ind_params) body.(ind_indices))).
+   (expand_lets_ctx container.(ind_params) body.(ind_indices))@[u].
 Proof.
  cbn zeta. unfold nested_family_residual_indices.
  rw -(List.length_rev (skipn nrec (firstn container.(ind_npars) args)))
@@ -129,17 +129,17 @@ Definition nested_family_formal_context nrec container body :=
  expand_lets_ctx container.(ind_params) body.(ind_indices) ++
  firstn (container.(ind_npars) - nrec) (smash_context [] container.(ind_params)).
 Lemma nested_family_instance_app u (Γ Δ : context) :
- subst_instance u (Γ ++ Δ) = subst_instance u Γ ++ subst_instance u Δ.
+ (Γ ++ Δ)@[u] = Γ@[u] ++ Δ@[u].
 Proof. apply map_app. Qed.
 Lemma nested_family_instance_firstn u n (Γ : context) :
- firstn n (subst_instance u Γ) = subst_instance u (firstn n Γ).
+ firstn n Γ@[u] = (firstn n Γ)@[u].
 Proof. apply firstn_map. Qed.
 Theorem nested_family_generic_substitution u nrec args container body :
  container.(ind_npars) <= #|args| ->
  container.(ind_npars) = context_assumptions container.(ind_params) ->
  nested_family_generic_context u nrec args container body =
  subst_context (List.rev (firstn nrec (firstn container.(ind_npars) args))) 0
-   (subst_instance u (nested_family_formal_context nrec container body)).
+   (nested_family_formal_context nrec container body)@[u].
 Proof.
  intros enough parameters.
  assert (residual_length : #|subst_instance u (firstn (container.(ind_npars)-nrec) (smash_context [] container.(ind_params)))| = container.(ind_npars)-nrec).
@@ -157,10 +157,10 @@ Theorem nested_family_generic_context_typed u nrec args container body Γ :
  container.(ind_npars) <= #|args| ->
  container.(ind_npars) = context_assumptions container.(ind_params) ->
  subslet Σ Γ (List.rev (firstn nrec (firstn container.(ind_npars) args)))
-   (subst_instance u (skipn (container.(ind_npars)-nrec) (smash_context [] container.(ind_params)))) ->
+   (skipn (container.(ind_npars)-nrec) (smash_context [] container.(ind_params)))@[u] ->
  wf_local Σ (Γ ,,,
-   subst_instance u (skipn (container.(ind_npars)-nrec) (smash_context [] container.(ind_params))) ,,,
-   subst_instance u (nested_family_formal_context nrec container body)) ->
+   (skipn (container.(ind_npars)-nrec) (smash_context [] container.(ind_params)))@[u] ,,,
+   (nested_family_formal_context nrec container body)@[u]) ->
  wf_local Σ (Γ ,,, nested_family_generic_context u nrec args container body).
 Proof.
  intros enough parameters actuals source.

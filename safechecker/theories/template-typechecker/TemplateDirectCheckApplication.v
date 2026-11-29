@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
@@ -17,31 +18,41 @@ From Stdlib Require ssreflect ssrbool Lia.
     already checked arguments and local definitions, so no search bound or
     reconstructed annotated term is needed. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICContextSubst.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateAnnotationSearch TemplateDirectCheck TemplateDirectConversionModel TemplateConversionTwoContexts.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition direct_argument := (Ast.term * (Ast.term -> partial (option unit))).
 Fixpoint direct_arguments declarations universes
-    `{backend : template_split_backend declarations universes} (Γ : Ast.Env.context) (Δ : Ast.Env.context)
+    `{backend : template_split_driver declarations universes} (Γ : Ast.Env.context) (Δ : Ast.Env.context)
     (subs : list Ast.term) (inputs : list direct_argument) : partial (option unit) :=
   match Δ with
   | [] => match inputs with [] => p_ret (Some tt) | _ => p_ret None end
   | d :: rest =>
     match d.(TemplateBasicAst.decl_body) with
-    | Some b => direct_arguments declarations universes Γ rest (Ast.subst0 subs b :: subs) inputs
+    | Some b => direct_arguments declarations universes Γ rest (TemplateSyntaxSharing.shared_subst0 subs b :: subs) inputs
     | None => match inputs with
       | [] => p_ret None
       | (a, check) :: args =>
-        direct_bind (check (Ast.subst0 subs d.(TemplateBasicAst.decl_type))) (fun _ =>
+        direct_bind (check (TemplateSyntaxSharing.shared_subst0 subs d.(TemplateBasicAst.decl_type))) (fun _ =>
             direct_arguments declarations universes Γ rest (a :: subs) args)
       end
     end
@@ -78,7 +89,7 @@ Proof.
     rw -subst_app_telescope in wfRest.
     destruct (ih (subst0 subs b :: subs) inputs wfRest correct) as [result [computed sound]].
     exists result. split.
-    + cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. rw -trans_subst. exact computed.
+    + cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -trans_subst. exact computed.
     + destruct result; [|exact I]. destruct sound as [[args [typed erased]]].
       apply sq. exists args. split; [|exact erased].
       rw subst_telescope_cons. constructor. now rw -subst_app_telescope.
@@ -96,7 +107,7 @@ Proof.
         rw -subst_app_telescope in wfRest.
         destruct (ih (arg :: subs) inputs wfRest correct) as [result [executed spec]].
         exists result. split.
-        -- cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. rw -trans_subst.
+        -- cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -trans_subst.
            eapply direct_bind_some; [exact computed|]. cbn [map] in executed.
            now rw erased in executed.
         -- destruct result; [|exact I]. destruct spec as [[args [typedArgs erasedArgs]]].
@@ -104,7 +115,7 @@ Proof.
            ++ rw subst_telescope_cons. constructor; [exact typed|]. now rw -subst_app_telescope.
            ++ cbn [map]. now rw erased erasedArgs.
       * exists None. split; [|exact I].
-        cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. rw -trans_subst.
+        cbn [trans_local map trans_decl direct_arguments TemplateBasicAst.decl_body TemplateBasicAst.decl_type decl_body decl_type option_map]. unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -trans_subst.
         now apply direct_bind_none.
 Qed.
 End Correctness.
@@ -117,13 +128,21 @@ Set Default Goal Selector "1".
     inductives and constructors remain nodes in the checked view, preserving
     the syntactic shape required by the recursive-block rules. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCtxInst PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBidirectional TemplateDirectCheck TemplateDirectConversionModel TemplateConversionTwoContexts TemplateStaged.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -158,7 +177,7 @@ Definition direct_saturated declarations
 
 Definition direct_global_application declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ head
+    `{backend : template_split_driver declarations universes} valid_instance Γ head
     (inputs : list direct_argument) : partial (option Ast.term) :=
   match head with
   | Ast.tInd ind inst =>
@@ -191,7 +210,7 @@ Definition direct_global_checked_view declarations
   else direct_global_view declarations valid_instance raw.
 Definition direct_global_infer declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ raw :=
+    `{backend : template_split_driver declarations universes} valid_instance Γ raw :=
   if direct_saturated declarations raw 0 then
     direct_global_application declarations universes valid_instance Γ raw []
   else p_ret (option_map snd (direct_global_head declarations valid_instance raw)).
@@ -207,7 +226,7 @@ Proof.
 Qed.
 
 Lemma direct_arguments_definitions declarations universes
-    `{backend : template_split_backend declarations universes} Γ Δ subs
+    `{backend : template_split_driver declarations universes} Γ Δ subs
     (definitions : All (fun d => d.(TemplateBasicAst.decl_body) <> None) Δ) :
   direct_arguments declarations universes Γ Δ subs [] ↦ Some tt.
 Proof.
@@ -217,7 +236,7 @@ Qed.
 
 Lemma direct_global_infer_accepts declarations universes
     `{signatures : direct_signature_backend declarations}
-    `{backend : template_split_backend declarations universes} valid_instance Γ raw result
+    `{backend : template_split_driver declarations universes} valid_instance Γ raw result
     (accepted : direct_global_head declarations valid_instance raw = Some result) :
   exists A, direct_global_infer declarations universes valid_instance Γ raw ↦ Some A.
 Proof.

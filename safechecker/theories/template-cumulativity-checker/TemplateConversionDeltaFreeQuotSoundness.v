@@ -43,7 +43,7 @@ Context {pc : PositivityCriterion} {pst : PositivityStable}
  (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ).
 
 Lemma constant_spine_unlifted Γ t T name instance raw_arguments
- (typed : typing Σ Γ t T) (unlifted : strip_up t = t)
+ (typed : Σ ⨾ Γ ⊢ t : T) (unlifted : strip_up t = t)
  (plain : UntypedSpineNormal.spine_plain t)
  (erased : trans t = Ast.tApp (Ast.tConst name instance) raw_arguments) :
  ∑ arguments, t = mkApps (tConst name instance) arguments ×
@@ -65,7 +65,7 @@ Qed.
 
 Lemma up_not_quot Γ s s' X quot instance decl arguments :
  declared_constant Σ quot decl -> decl.(cst_quot) = Some QuotType ->
- typing Σ Γ (tUp s s' X) (mkApps (tConst quot instance) arguments) -> False.
+ Σ ⨾ Γ ⊢ tUp s s' X : mkApps (tConst quot instance) arguments -> False.
 Proof.
  intros declared kind typed.
  destruct (inversion_tUp typed) as [inside [valid ordered]].
@@ -93,7 +93,7 @@ Proof.
 Qed.
 
 Lemma arity_not_neutral Γ Y T sY s
- (sorted : typing Σ Γ Y (tSort sY)) (arity : PCUICAst.arity_concl Y = Some s)
+ (sorted : Σ ⨾ Γ ⊢ Y : tSort sY) (arity : PCUICAst.arity_concl Y = Some s)
  (neutral : TypingCertificates.whne Σ Γ T) (related : Chain Σ Γ Y T) : False.
 Proof.
  destruct Y; try discriminate arity.
@@ -117,7 +117,7 @@ Qed.
 
 Lemma quot_typed_spine_plain Γ t quot instance decl arguments
  (declared : declared_constant Σ quot decl) (kind : decl.(cst_quot) = Some QuotType)
- (typed : typing Σ Γ t (mkApps (tConst quot instance) arguments)) :
+ (typed : Σ ⨾ Γ ⊢ t : mkApps (tConst quot instance) arguments) :
  UntypedSpineNormal.spine_plain t.
 Proof.
  assert (unlifted : strip_up t = t).
@@ -163,17 +163,27 @@ Proof.
  do 5 eexists. repeat split; eassumption || reflexivity.
 Qed.
 
+(** The lemmas suffixed [_generic] are stated for any call invariant [P] whose weak
+    head answers preserve the source ([head_call]).  The unsuffixed lemmas are
+    their instances at the invariant of the opaque evaluator
+    ([TemplateDeltaFreeSource.call_invariant]); the oracle evaluator uses the
+    generic statements at its own invariant. *)
+Section Calls.
 Context {declarations : Ast.Env.global_declarations}
- `{backend : template_split_backend declarations (template_universes Σ)}.
-Local Abbreviation invariant := (call_invariant (Σ:=Σ) declarations).
+ (P : forall q, template_response q -> Prop)
+ (head_call : forall Γ source A answer,
+   Σ ⨾ Γ ⊢ source : A -> is_relevant typing Σ Γ A -> answer <> None ->
+   TemplateDeltaFreeSource.under P (TemplatePartial.call_whnf (trans_local Γ) (trans source)) answer ->
+   TemplateDeltaFreeSource.result (Σ:=Σ) Γ source A answer).
+Local Abbreviation invariant := P.
 
-Lemma lift_redex_source Γ lift u decl mk instance declmk
+Lemma lift_redex_source_generic Γ lift u decl mk instance declmk
  n1 n2 n3 n4 n5 n6 m1 m2 m3 na sA sB domain codomain suffix A raw
  (declared : declared_constant Σ lift decl) (kind : decl.(cst_quot)=Some QuotLift)
  (declaredmk : declared_constant Σ mk declmk) (kindmk : declmk.(cst_quot)=Some QuotMk)
  (matched : n6.(aa_arg)=mkApps(tConst mk instance)[m1;m2;m3])
  (handler : quot_function_domain decl.(cst_type) u n1 n2 n3 = Some(tProd na sA sB domain codomain))
- (typed : typing Σ Γ (mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix)) A)
+ (typed : Σ ⨾ Γ ⊢ mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix) : A)
  (relevant : is_relevant typing Σ Γ A)
  (execution : under invariant (TemplatePartial.call_whnf (trans_local Γ)
    (Ast.mkApps (trans n4.(aa_arg)) (trans m3.(aa_arg)::map(fun a=>trans a.(aa_arg))suffix))) (Some raw)) :
@@ -202,18 +212,18 @@ Proof.
      eassumption || reflexivity. }
  pose proof (mkApps_head_comparison_sound wfΣ Γ _ _ suffix
    (fun B assigned=>conversion_retype wfΣ converted assigned) A whole_typed) as continued.
- eapply (result_follow wfΣ); [exact relevant| |].
+ eapply (result_follow_generic wfΣ P head_call); [exact relevant| |].
  - apply sq. exists (mkApps(mkApps n4.(aa_arg)[fa])suffix). split.
    + rewrite !trans_mkApps AstUtils.mkApps_app. reflexivity.
    + split; [exact (snd(conv_typing wfΣ _ _ _ _ continued))|exact continued].
  - exact execution.
 Qed.
 
-Theorem quot_lift_dispatch
+Theorem quot_lift_dispatch_generic
  (constants:template_constants_translated Σ declarations)
  Γ name instance cb arguments A raw
  (declared:declared_constant Σ name cb)(kind:cb.(cst_quot)=Some QuotLift)
- (typed:typing Σ Γ(mkApps(tConst name instance)arguments)A)
+ (typed:Σ ⨾ Γ ⊢ mkApps(tConst name instance)arguments : A)
  (relevant:is_relevant typing Σ Γ A):
  under invariant(TemplatePartial.p_quot_step declarations(trans_local Γ)
   (trans(tConst name instance))(trans_constant_body cb)instance
@@ -249,7 +259,7 @@ Proof.
  apply under_bind_inv in execution.
  destruct execution as[answer[argument_execution continuation]].
  destruct answer as[exposed|];cbn in continuation;[|depelim continuation].
- pose proof(under_head_call declarations Γ n6.(aa_arg)n6.(aa_dom)(Some exposed)
+ pose proof(head_call Γ n6.(aa_arg)n6.(aa_dom)(Some exposed)
    checked6 argument_relevant ltac:(discriminate)argument_execution)as prefix.
  destruct prefix as[[target[erased[checked_target converted]]]].
  injection erased as erased. subst exposed.
@@ -288,11 +298,44 @@ Proof.
     as[q[m[e[declq0[dq hq schema hun hm hrq hrm]]]]].
    unfold quot_function_domain. rewrite schema. cbn[quot_type]. repeat eexists;reflexivity. }
  destruct handler as[na[sA[sB[domain[codomain handler]]]]].
- eapply(lift_redex_source Γ name instance cb mk inst declmk n1 n2 n3 n4 n5 replacement
+ eapply(lift_redex_source_generic Γ name instance cb mk inst declmk n1 n2 n3 n4 n5 replacement
    m1 m2 m3 na sA sB domain codomain suffix A raw declared kind declared_mk raw_kind
    eq_refl handler typed_new relevant).
  rewrite erased_payload. exact continuation.
 Qed.
 
+End Calls.
+
+Section Reference.
+Context {declarations : Ast.Env.global_declarations}
+ `{backend : template_split_backend declarations (template_universes Σ)}.
+Local Abbreviation invariant := (call_invariant (Σ:=Σ) declarations).
+
+Lemma lift_redex_source Γ lift u decl mk instance declmk
+ n1 n2 n3 n4 n5 n6 m1 m2 m3 na sA sB domain codomain suffix A raw
+ (declared : declared_constant Σ lift decl) (kind : decl.(cst_quot)=Some QuotLift)
+ (declaredmk : declared_constant Σ mk declmk) (kindmk : declmk.(cst_quot)=Some QuotMk)
+ (matched : n6.(aa_arg)=mkApps(tConst mk instance)[m1;m2;m3])
+ (handler : quot_function_domain decl.(cst_type) u n1 n2 n3 = Some(tProd na sA sB domain codomain))
+ (typed : Σ ⨾ Γ ⊢ mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix) : A)
+ (relevant : is_relevant typing Σ Γ A)
+ (execution : under invariant (TemplatePartial.call_whnf (trans_local Γ)
+   (Ast.mkApps (trans n4.(aa_arg)) (trans m3.(aa_arg)::map(fun a=>trans a.(aa_arg))suffix))) (Some raw)) :
+ result (Σ:=Σ) Γ (mkApps(tConst lift u)([n1;n2;n3;n4;n5;n6]++suffix)) A (Some raw).
+Proof. intros; eapply lift_redex_source_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+Theorem quot_lift_dispatch
+ (constants:template_constants_translated Σ declarations)
+ Γ name instance cb arguments A raw
+ (declared:declared_constant Σ name cb)(kind:cb.(cst_quot)=Some QuotLift)
+ (typed:Σ ⨾ Γ ⊢ mkApps(tConst name instance)arguments : A)
+ (relevant:is_relevant typing Σ Γ A):
+ under invariant(TemplatePartial.p_quot_step declarations(trans_local Γ)
+  (trans(tConst name instance))(trans_constant_body cb)instance
+  (map(fun a=>trans a.(aa_arg))arguments)5)(Some raw)->
+ result(Σ:=Σ)Γ(mkApps(tConst name instance)arguments)A(Some raw).
+Proof. intros; eapply quot_lift_dispatch_generic with (P := call_invariant (Σ:=Σ) declarations); first [exact (under_head_call declarations)|eassumption]. Qed.
+
+End Reference.
 End Source.
 End TemplateDeltaFreeQuotSource.

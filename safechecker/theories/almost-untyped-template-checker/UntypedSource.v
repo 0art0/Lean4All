@@ -14,6 +14,7 @@ From MetaRocq.SafeChecker Require Import TemplateConversion TemplateConversionPa
   TemplateConversionHeadRanks TemplateConversionTwoContexts TemplateConversionBackend
   TemplateConversionEnvironmentModel TemplateConversionFoundations TemplateConversionSplitTotality
   TemplateConversionSplitInferred TemplateStaged.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion.
 From Partial Require Import Util Partial PFix.
 Import TemplateConversionEnvironment TemplateConversionTwoContextsTotal
   TemplateConversionTwoContextsReaderTotal TemplateConversionTwoContextsInferredTotal
@@ -28,6 +29,10 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Let body := @template_split_body declarations (template_universes Σ) backend.
 Let reference := infer_template_conversion_with
   (@template_backend_run declarations (template_universes Σ) backend).
+Let conversion_probe := @template_backend_conversion_probe declarations (template_universes Σ)
+  (@template_backend_driver declarations (template_universes Σ) backend).
+Let retained_conversion := @untyped_reference_conversion declarations (template_universes Σ)
+  (@template_backend_driver declarations (template_universes Σ) backend).
 
 Record untyped_source_contract : Type := {
   source_environment : template_environment_view Σ declarations;
@@ -59,7 +64,21 @@ Record untyped_source_contract : Type := {
   source_types_total : forall Γ X Y a b,
     typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
     exists answer : bool, reference (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
-      (answer = true <-> ∥ Chain Σ Γ X Y ∥)
+      (answer = true <-> ∥ Chain Σ Γ X Y ∥);
+  (** An optional accelerator may answer an ordinary request, but cannot
+      change the retained reference result. Readiness is required only on
+      the existing typed comparison domains. *)
+  source_probe_reference : forall Γ t u answer,
+    conversion_probe Γ t u ↦ Some answer ->
+    retained_conversion Γ t u ↦ Some answer;
+  source_probe_common_defined : forall Γ t u A s,
+    typing Σ Γ t A -> typing Σ Γ u A -> typing Σ Γ A (tSort s) ->
+    exists answer : option bool,
+      conversion_probe (trans_local Γ) (trans t) (trans u) ↦ answer;
+  source_probe_types_defined : forall Γ X Y a b,
+    typing Σ Γ X (tSort a) -> typing Σ Γ Y (tSort b) ->
+    exists answer : option bool,
+      conversion_probe (trans_local Γ) (trans X) (trans Y) ↦ answer
 }.
 End Contract.
 
@@ -89,6 +108,11 @@ Proof.
       translated (sq left) (sq right) (sq sorted)).
   - intros Γ X Y a b left right.
     exact (infer_template_conversion_split_types wfΣ hInj hHeads hNorm hComparison translated left right).
+  - intros Γ t u answer evaluated.
+    change (p_ret None ↦ Some answer) in evaluated.
+    destruct evaluated as [ready impossible]. specialize (impossible ready). discriminate impossible.
+  - intros. exists None. apply hasdef_ret.
+  - intros. exists None. apply hasdef_ret.
 Defined.
 
 Definition staged_untyped_source ds
@@ -121,5 +145,10 @@ Proof.
       translated (sq left) (sq right) (sq sorted)).
   - intros Γ X Y a b left right.
     exact (infer_template_conversion_staged_types wfΣ hInj hHeads hNorm hComparison ds translated left right).
+  - intros Γ t u answer evaluated.
+    change (p_ret None ↦ Some answer) in evaluated.
+    destruct evaluated as [ready impossible]. specialize (impossible ready). discriminate impossible.
+  - intros. exists None. apply hasdef_ret.
+  - intros. exists None. apply hasdef_ret.
 Defined.
 End Instances.

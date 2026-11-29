@@ -57,7 +57,7 @@ Section Checking.
 Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext).
 Let staged := arities_env Σ target md.
 Lemma finite_family_typed Γ i : i < #|bs| -> wf_local staged Γ ->
- typing staged Γ (tInd (mkInd target i) [] []) (tSort Sort.type0).
+ staged ⨾ Γ ⊢ tInd (mkInd target i) [] [] : tSort Sort.type0.
 Proof.
  intros bound local. destruct (nth_error bs i) as [b|] eqn:found; [|apply nth_error_None in found; lia].
  replace Sort.type0 with (subst_instance_sort [] Sort.type0) by

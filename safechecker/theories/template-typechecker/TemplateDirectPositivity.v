@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.Utils Require utils.
 From MetaRocq.Common Require config BasicAst Universes.
@@ -20,11 +21,17 @@ From MetaRocq.PCUIC.Conversion Require PCUICNormalInjectivity PCUICComputational
     reduction and product-descent ranks justify the total API in
     TemplateDirectPositivity; source witnesses remain in proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Local Notation "'let*' x ':=' p 'in' q" :=
@@ -32,6 +39,7 @@ Local Notation "'let*' x ':=' p 'in' q" :=
   (at level 10, x pattern, p at level 100, q at level 200).
 
 (** Only the selected argument is visited, even after extraction. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Fixpoint direct_positivity_select {X Y} (visit : X -> Y) (args : list X) n : option Y :=
   match args, n with
   | [], _ => None
@@ -60,12 +68,12 @@ Definition direct_positivity_iota declarations ci (p : Ast.predicate Ast.term) a
   let* fields := template_fields_context ci.(ci_ind) p.(Ast.puinst) md cd
     p.(Ast.pparams) br.(Ast.bcontext) in
   let* values := template_context_values fields (skipn ci.(ci_npar) args) in
-  Some (Ast.subst0 values br.(Ast.bbody)).
+  Some (TemplateSyntaxSharing.shared_subst0 values br.(Ast.bbody)).
 
 Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
     (t : Ast.term) : option Ast.term :=
   match t with
-  | Ast.tLetIn _ b _ body => Some (Ast.subst0 [b] body)
+  | Ast.tLetIn _ b _ body => Some (TemplateSyntaxSharing.shared_subst0 [b] body)
   | Ast.tConst kn inst =>
       let* d := template_lookup declarations kn in
       match d with
@@ -77,7 +85,7 @@ Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
       | Ast.tFix ds idx, _ =>
           direct_positivity_fix ds idx args
             (direct_positivity_select (direct_positivity_reduct declarations) args)
-      | Ast.tLambda _ _ body, a :: rest => Some (Ast.mkApps (Ast.subst0 [a] body) rest)
+      | Ast.tLambda _ _ body, a :: rest => Some (Ast.mkApps (TemplateSyntaxSharing.shared_subst0 [a] body) rest)
       | _, _ => option_map (fun f' => Ast.mkApps f' args) (direct_positivity_reduct declarations f)
       end
   | Ast.tCase ci p c brs =>
@@ -110,6 +118,14 @@ Fixpoint direct_positivity_reduct (declarations : Ast.Env.global_declarations)
 Inductive direct_positivity_request :=
 | positive_argument_request (t : Ast.term)
 | positive_constructor_request (i : nat) (t : Ast.term).
+Lemma direct_positivity_native_head declarations t ind value args :
+  AstUtils.decompose_app t = (Ast.tNat ind value, args) ->
+  direct_positivity_reduct declarations t = None.
+Proof.
+  destruct t; cbn [AstUtils.decompose_app]; intro shape; try discriminate.
+  all: injection shape; intros; subst; reflexivity.
+Qed.
+
 Definition direct_positivity_response (_ : direct_positivity_request) := bool.
 
 Definition direct_positive_occurrence kn u (arities : list nat) t : bool :=
@@ -139,7 +155,7 @@ Definition direct_positivity_body declarations kn u arities (q : direct_positivi
       match t with
       | Ast.tProd _ A B =>
           if template_no_ind_occ kn A then o_rec (positive_argument_request B) o_ret else o_ret false
-      | Ast.tLetIn _ b _ B => o_rec (positive_argument_request (Ast.subst0 [b] B)) o_ret
+      | Ast.tLetIn _ b _ B => o_rec (positive_argument_request (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
       | _ =>
           if direct_positive_occurrence kn u arities t then o_ret true else
           match direct_positivity_reduct declarations t with
@@ -151,7 +167,7 @@ Definition direct_positivity_body declarations kn u arities (q : direct_positivi
       match t with
       | Ast.tProd _ A B => o_rec (positive_argument_request A) (fun accepted =>
           if accepted then o_rec (positive_constructor_request i B) o_ret else o_ret false)
-      | Ast.tLetIn _ b _ B => o_rec (positive_constructor_request i (Ast.subst0 [b] B)) o_ret
+      | Ast.tLetIn _ b _ B => o_rec (positive_constructor_request i (TemplateSyntaxSharing.shared_subst0 [b] B)) o_ret
       | _ => o_ret (direct_positive_conclusion kn u i t)
       end
   end.
@@ -181,14 +197,23 @@ Proof. apply (proj1 (computational_pfix_graph_iff _ _ _)). Qed.
 Set Default Goal Selector "1".
 (** Erasure lemmas for the direct positivity reducer. *)
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICAnnotatedProjection PCUICAnnotatedSpine PCUICCases PCUICEquality PCUICInduction PCUICAnnotatedTypingBoundary PCUICGlobalEnv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICComputationalNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion PCUICNestedPositivitySpec TemplateConversionFoundations TemplateConversionEnvironmentModel.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionEnvironment
@@ -407,7 +432,7 @@ Lemma direct_positivity_iota_trans Γ ci p args brs md id cd br k
   (branch : nth_error brs k = Some br)
   (shape : eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd))
   (consistent : consistent_instance_ext Σ md.(ind_universes) p.(puinst))
-  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev (subst_instance p.(puinst) md.(ind_params))))
+  (parameters : ctx_inst (typing Σ) Γ p.(pparams) (List.rev md.(ind_params)@[p.(puinst)]))
   (arity : #|args| = (ci.(ci_npar) + context_assumptions br.(bcontext))%nat) :
   direct_positivity_iota declarations ci (template_erased_predicate p)
     (map trans args) (map template_erased_branch brs) k =
@@ -431,9 +456,9 @@ Qed.
 
 Lemma direct_positivity_delta Γ kn inst cb body T
   (declared : lookup_env Σ kn = Some (ConstantDecl cb))
-  (hasbody : cb.(cst_body) = Some body) (typed : typing Σ Γ (tConst kn inst) T) :
+  (hasbody : cb.(cst_body) = Some body) (typed : Σ ⨾ Γ ⊢ tConst kn inst : T) :
   direct_positivity_reduct declarations (trans (tConst kn inst)) =
-  Some (trans (subst_instance inst body)).
+  Some (trans body@[inst]).
 Proof.
   cbn [trans direct_positivity_reduct].
   rw (template_positivity_constant _ _ view _ _ (declared_constant_from_gen declared)).
@@ -513,7 +538,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Theorem direct_positivity_step_trans Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T ->
+  forall T, Σ ⨾ Γ ⊢ t : T ->
   if positivity_drop step then trans u = trans t
   else direct_positivity_reduct declarations (trans t) = Some (trans u).
 Proof.
@@ -618,13 +643,21 @@ Set Default Goal Selector "1".
 (** A successful Template positivity step reflects a source positivity step
     when the input has already been checked. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICGlobalEnv PCUICPositivityReduction PCUICCases PCUICEquality PCUICAnnotatedSpine PCUICAnnotatedProjection PCUICSize PCUICWfUniverses PCUICAnnotatedTypingBoundary PCUICAlphaAdmissible PCUICBranchInstantiation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity PCUICConstructorObserver PCUICComputationalNormalSound.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionEnvironmentModel TemplateConversionSimulations PCUICNestedPositivitySpec.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Wf_nat.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICFixArgumentRelevance PCUICNormalCertificate.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
@@ -667,7 +700,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   {declarations : Ast.Env.global_declarations} (view : template_positivity_view Σ declarations).
 
 Lemma direct_positive_iota_progress Γ ci p k u args brs T md id
-  (typed : typing Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p (tConstruct ci.(ci_ind) k u args) brs : T)
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (relevant : id.(ind_relevance) = Relevant) :
   ∑ result, positivity_step Σ Γ (tCase ci p (tConstruct ci.(ci_ind) k u args) brs) result.
@@ -700,16 +733,16 @@ Qed.
 
 (** A term typed at an inductive type, or at a product, is not a type lift. *)
 Lemma typed_inductive_root {Γ t i u args} :
-  typing Σ Γ t (tInd i u args) -> match t with tUp _ _ _ => False | _ => True end.
+  Σ ⨾ Γ ⊢ t : tInd i u args -> match t with tUp _ _ _ => False | _ => True end.
 Proof. intro typed. destruct t; try exact I. exact (typed_up_inductive wfΣ hInj hNorm typed). Qed.
 
 Lemma typed_product_root {Γ t na sa sb A B} :
-  typing Σ Γ t (tProd na sa sb A B) -> match t with tUp _ _ _ => False | _ => True end.
+  Σ ⨾ Γ ⊢ t : tProd na sa sb A B -> match t with tUp _ _ _ => False | _ => True end.
 Proof. intro typed. destruct t; try exact I. exact (typed_up_product wfΣ hInj hNorm typed). Qed.
 
 (** A product is a type, not a function; an arity lift is a function, not a type. *)
 Lemma typed_product_not_function {Γ na sa sb A B na' sa' sb' A' B'} :
-  typing Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B') -> False.
+  Σ ⨾ Γ ⊢ tProd na sa sb A B : tProd na' sa' sb' A' B' -> False.
 Proof.
   intro typed.
   pose proof (type_Prod _ _ _ _ _ _ _ (ComputationalSoundness.inversion_Prod_dom typed)
@@ -719,7 +752,7 @@ Proof.
     (PCUICAnnotatedTypingUnique.typing_unique wfΣ _ _ _ _ rebuilt typed)).
 Qed.
 
-Lemma typed_upA_not_sort {Γ T s' f s} : typing Σ Γ (tUpA T s' f) (tSort s) -> False.
+Lemma typed_upA_not_sort {Γ T s' f s} : Σ ⨾ Γ ⊢ tUpA T s' f : tSort s -> False.
 Proof.
   intro typed.
   destruct (PCUICAnnotatedTypingUnique.typing_head_chain typed) as [X [head ch]].
@@ -731,7 +764,7 @@ Proof.
     (typing_wf_sort wfΣ typed) (PCUICConversionChain.chain_sym ch)).
 Qed.
 
-Lemma typed_sort_root {Γ t s} : typing Σ Γ t (tSort s) ->
+Lemma typed_sort_root {Γ t s} : Σ ⨾ Γ ⊢ t : tSort s ->
   match t with tUp _ _ _ => False | _ => True end ->
   match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end.
 Proof.
@@ -740,7 +773,7 @@ Qed.
 
 (** A typed term that is not a type lift, and whose core below the lifts is a
     product or an inductive, is that core: an arity lift is over a function. *)
-Lemma typed_root_core {Γ t T} (typed : typing Σ Γ t T)
+Lemma typed_root_core {Γ t T} (typed : Σ ⨾ Γ ⊢ t : T)
   (root : match t with tUp _ _ _ => False | _ => True end)
   (saturated : match source_surface_core t with
      | tInd _ _ _ | tProd _ _ _ _ _ => True | _ => False end) :
@@ -758,7 +791,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_fix_progress Γ ds idx args T raw
-  (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
+  (typed : Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T)
   (recurse : forall n a raw,
     nth_error args n = Some a -> match a.(aa_arg) with tUp _ _ _ => False | _ => True end ->
     direct_positivity_reduct declarations (trans a.(aa_arg)) = Some raw ->
@@ -806,7 +839,7 @@ Qed.
     (then the readback step is the one of an application the caller sees:
     a beta step, or the silent push of an arity lift, TO_REVIEW note 98). *)
 Lemma direct_positive_progress t : forall Γ T xs raw,
-  typing Σ Γ t T -> match t with tUp _ _ _ => False | _ => True end ->
+  Σ ⨾ Γ ⊢ t : T -> match t with tUp _ _ _ => False | _ => True end ->
   direct_positivity_reduct declarations (Ast.mkApps (trans t) xs) = Some raw ->
   ∥ (∑ result, positivity_step Σ Γ t result) + (pos_lift_value t = true) ∥.
 Proof.
@@ -855,7 +888,8 @@ Proof.
         [now exists raw'|discriminate]. }
     destruct t as [n|name|e args|s|su su' U|na sa sb A B|na sa sb A B b|na sb b A body B|
       na sa sb A B f a|kn inst|ind inst args|ind k inst args|ci p c brs|
-      pr inst pars s c|ds idx|ds idx|prim|TT s' g].
+      pr inst pars s c|ds idx|ds idx|prim|TT s' g| native_ind native_value].
+    all: try (cbn [trans direct_positivity_reduct] in reduces; discriminate).
     all: try discriminate fixhead.
     all: try (exfalso; exact root).
     all: try (destruct (plain eq_refl I I) as [raw' reduces'];
@@ -899,6 +933,7 @@ Proof.
       destruct id.(ind_relevance) eqn:relevance; [|discriminate].
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
+      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -916,6 +951,7 @@ Proof.
       cbn [trans direct_positivity_reduct] in reduces'.
       destruct (AstUtils.decompose_app (trans c)) as [head args] eqn:spine.
       destruct head.
+      all: try solve [rewrite (direct_positivity_native_head _ _ _ _ _ spine) in reduces'; discriminate].
       all: try (destruct (direct_positivity_reduct declarations (trans c)) as [c'|] eqn:step;
         [|discriminate];
         destruct (ih c ltac:(unfold ltof; cbn; lia) Γ _ [] _ scrutinee (typed_inductive_root scrutinee) step)
@@ -945,7 +981,7 @@ Qed.
 (** The readback step of a typed term that is not a type lift is reflected by
     a positivity step: a silent one, erased, or one with the same reduct. *)
 Theorem direct_positivity_reduct_sound Γ t T raw
-  (typed : typing Σ Γ t T) (root : match t with tUp _ _ _ => False | _ => True end)
+  (typed : Σ ⨾ Γ ⊢ t : T) (root : match t with tUp _ _ _ => False | _ => True end)
   (reduces : direct_positivity_reduct declarations (trans t) = Some raw) :
   ∥ ∑ result (step : positivity_step Σ Γ t result),
       if positivity_drop step then trans result = trans t else trans result = raw ∥.
@@ -965,10 +1001,10 @@ Qed.
     the real step, whose result erases to the Template reduct. *)
 Lemma direct_positivity_reduct_real_ind Γ (P : term -> Prop) raw next
   (reduces : direct_positivity_reduct declarations raw = Some next)
-  (up : forall s s' A T, typing Σ Γ (tUp s s' A) T -> P A -> P (tUp s s' A))
-  (expand : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> P u -> P t)
-  (child : forall t u T, typing Σ Γ t T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
-  forall t T, trans t = raw -> typing Σ Γ t T -> P t.
+  (up : forall s s' A T, Σ ⨾ Γ ⊢ tUp s s' A : T -> P A -> P (tUp s s' A))
+  (expand : forall t u T, Σ ⨾ Γ ⊢ t : T -> positivity_step Σ Γ t u -> P u -> P t)
+  (child : forall t u T, Σ ⨾ Γ ⊢ t : T -> positivity_step Σ Γ t u -> trans u = next -> P t) :
+  forall t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> P t.
 Proof.
   intros t. remember (lift_debt t) as n eqn:debt. revert t debt.
   induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
@@ -984,7 +1020,7 @@ Proof.
       exact (expand _ _ _ typed step
         (ih (lift_debt result) ltac:(lia) result eq_refl T erased' typed')).
     - exact (child _ _ _ typed step reflected). }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
   apply (up _ _ _ _ typed).
   exact (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1).
@@ -996,14 +1032,23 @@ Set Default Goal Selector "1".
 (** Positivity is total on checked types. The normalization certificate and
     its rank occur only in the proof of the partial function's domain. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PCUICCertifiedComparisonOrder PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia Wf_nat.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICComputationalNormalCertification PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 From MetaRocq.PCUIC.Typing Require PCUICClosedTyp.
@@ -1013,6 +1058,7 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Module C := TypingCertificates.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Lemma direct_positive_let_inv t na b A body
   (unlifted : match t with tUp _ _ _ | tUpA _ _ _ => False | _ => True end) :
@@ -1126,7 +1172,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (kn : kername) (u : Instance.t) (arities : list nat).
 Let worker := direct_positivity_body declarations kn u arities.
 
-Lemma direct_positivity_unlifted_total Γ t s (typed : typing Σ Γ t (tSort s))
+Lemma direct_positivity_unlifted_total Γ t s (typed : Σ ⨾ Γ ⊢ t : tSort s)
   (root : match t with tUp _ _ _ => False | _ => True end)
   (product : forall na sa sb A B, t = tProd na sa sb A B -> forall kind,
     exists answer, graph worker (direct_positive_request kind (trans t)) answer)
@@ -1149,11 +1195,11 @@ Proof.
     destruct (next _ (pos_zeta Σ Γ na sb value A body T) mode) as [answer execution].
     destruct mode as [i|].
     - exists answer. unfold graph, worker. cbn [direct_positive_request direct_positivity_body trans].
-      rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor].
+      unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor].
     - unfold graph, worker. cbn [direct_positive_request direct_positivity_body trans template_no_ind_occ].
       destruct (template_no_ind_occ kn (trans value) && template_no_ind_occ kn (trans A) && template_no_ind_occ kn (trans body));
         [exists true; constructor|].
-      exists answer. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor]. }
+      exists answer. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst body [value] 0). apply orec_returns_graph. eapply returns_call; [exact execution|constructor]. }
   intros kind.
   destruct kind as [i|].
   - destruct (trans t) eqn:erased;
@@ -1245,7 +1291,7 @@ Proof.
   all: exact (direct_positivity_unlifted_total _ _ _ typed I product next kind).
 Qed.
 
-Theorem direct_positivity_typed_total Γ t s kind (typed : typing Σ Γ t (tSort s)) :
+Theorem direct_positivity_typed_total Γ t s kind (typed : Σ ⨾ Γ ⊢ t : tSort s) :
   exists answer, graph worker (direct_positive_request kind (trans t)) answer.
 Proof.
   destruct (comparison_type_normalization wfΣ hNorm typed) as [n cert].
@@ -1289,19 +1335,29 @@ Proof. apply computational_pfix_graph. Qed.
 Set Default Goal Selector "1".
 (** Accepted raw positivity checks certify the kernel's positivity relation. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedTypingBoundary PCUICAnnotatedSpine.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICClosedTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 (** A constructor type in the shape fixed by [cstr_eq]: products and lets
     ending in an inductive, with no lift on the way. *)
@@ -1343,7 +1399,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (kn : kername) (md : mutual_inductive_body).
 Let worker := direct_positivity_body declarations kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)).
 
-Lemma direct_positive_closed Γ t T (typed : typing Σ Γ t T) :
+Lemma direct_positive_closed Γ t T (typed : Σ ⨾ Γ ⊢ t : T) :
   template_no_ind_occ kn (trans t) = true -> no_block_occ kn Γ t.
 Proof.
   intro free. unfold no_block_occ. apply/andP. split.
@@ -1361,7 +1417,7 @@ Proof.
   constructor. unfold no_block_occ. rw -no_ind_occ_trans. now apply/andP.
 Qed.
 
-Lemma direct_positive_occurrence_sound Γ t T (typed : typing Σ Γ t T)
+Lemma direct_positive_occurrence_sound Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (root : match t with tUp _ _ _ => False | _ => True end) :
   direct_positive_occurrence kn (abstract_ind_instance md) (map ind_realargs md.(ind_bodies)) (trans t) = true ->
   positive_cstr_arg Σ kn md Γ t.
@@ -1382,7 +1438,7 @@ Proof.
   exact (subject_closed (wfΣ := wfΣ) typed).
 Qed.
 
-Lemma direct_positive_conclusion_sound i Γ t T (typed : typing Σ Γ t T)
+Lemma direct_positive_conclusion_sound i Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (shaped : constructor_spine_shaped t) :
   direct_positive_conclusion kn (abstract_ind_instance md) i (trans t) = true ->
   positive_cstr Σ kn md i Γ t.
@@ -1401,16 +1457,16 @@ Qed.
 
 Definition direct_positive_post (q : direct_positivity_request) (answer : bool) : Prop :=
   match q with
-  | positive_argument_request raw => forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  | positive_argument_request raw => forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
       answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥
-  | positive_constructor_request i raw => forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  | positive_constructor_request i raw => forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
       constructor_spine_shaped t -> answer = true -> ∥ positive_cstr Σ kn md i Γ t ∥
   end.
 
 Lemma direct_positive_argument_peel raw (answer : bool)
-  (unlifted : forall Γ t T, trans t = raw -> typing Σ Γ t T ->
+  (unlifted : forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T ->
      match t with tUp _ _ _ => False | _ => True end -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥) :
-  forall Γ t T, trans t = raw -> typing Σ Γ t T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
+  forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intros Γ t. induction t; intros T erased typed accepted; try exact (unlifted _ _ _ erased typed I accepted).
   match goal with ih : forall T : term, _ |- _ =>
@@ -1422,9 +1478,9 @@ Qed.
     the lift debt bounds (TO_REVIEW note 98). *)
 Lemma direct_positive_reduct_peel raw next (answer : bool)
   (reduces : direct_positivity_reduct declarations raw = Some next)
-  (child : forall Γ t T, trans t = next -> typing Σ Γ t T -> answer = true ->
+  (child : forall Γ t T, trans t = next -> Σ ⨾ Γ ⊢ t : T -> answer = true ->
      ∥ positive_cstr_arg Σ kn md Γ t ∥) :
-  forall Γ t T, trans t = raw -> typing Σ Γ t T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
+  forall Γ t T, trans t = raw -> Σ ⨾ Γ ⊢ t : T -> answer = true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intros Γ t. remember (lift_debt t) as n eqn:debt. revert t debt.
   induction n as [n ih] using (well_founded_induction Wf_nat.lt_wf).
@@ -1442,7 +1498,7 @@ Proof.
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive].
     - destruct (child Γ result T reflected typed' accepted) as [positive].
       apply sq. eapply pos_arg_red; [eapply pos_red_step; [exact step|apply pos_red_refl]|exact positive]. }
-  destruct t as [ | | | |su su' U| | | | | | | | | | | | | ]; try exact (unlifted I).
+  destruct t as [ | | | |su su' U| | | | | | | | | | | | | | ]; try exact (unlifted I).
   destruct (ih (lift_debt U) ltac:(subst n; cbn [lift_debt]; lia) U eq_refl _ erased
     (PCUICConversionBoundary.inversion_tUp typed).1 accepted) as [positive].
   apply sq. now apply pos_arg_up.
@@ -1504,14 +1560,14 @@ Proof.
       apply sq. now apply pos_let.
 Qed.
 
-Theorem direct_positive_argument_sound Γ t T (typed : typing Σ Γ t T) :
+Theorem direct_positive_argument_sound Γ t T (typed : Σ ⨾ Γ ⊢ t : T) :
   graph worker (positive_argument_request (trans t)) true -> ∥ positive_cstr_arg Σ kn md Γ t ∥.
 Proof.
   intro execution.
   exact (funind_graph worker _ _ _ _ direct_positive_worker_sound I execution Γ t T eq_refl typed eq_refl).
 Qed.
 
-Theorem direct_positive_constructor_sound i Γ t T (typed : typing Σ Γ t T)
+Theorem direct_positive_constructor_sound i Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
   (shaped : constructor_spine_shaped t) :
   graph worker (positive_constructor_request i (trans t)) true -> ∥ positive_cstr Σ kn md i Γ t ∥.
 Proof.
@@ -1524,18 +1580,27 @@ End Correctness.
 Set Default Goal Selector "1".
 (** Every typed kernel-positive type is accepted by the raw checker. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICAstUtils PCUICTyping PCUICPositivityReduction PCUICTelescopeWf PCUICAnnotatedSpine.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate PCUICToTemplateOccurrence.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionSimulations TemplateConversionFoundations TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool Lia.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.PCUIC.Conversion Require PCUICNormalCertificate.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Import TemplateConversionTranslation TemplateConversionSimulation.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 
 Section Completeness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjectivity Σ)
@@ -1574,7 +1639,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_step_complete Γ t result (step : positivity_step Σ Γ t result) T
-  (typed : typing Σ Γ t T)
+  (typed : Σ ⨾ Γ ⊢ t : T)
   (accepted : graph worker (positive_argument_request (trans result)) true) :
   graph worker (positive_argument_request (trans t)) true.
 Proof.
@@ -1599,7 +1664,7 @@ Proof.
 Qed.
 
 Lemma direct_positive_reduction_complete Γ t result (red : positivity_reduction Σ Γ t result) :
-  forall T, typing Σ Γ t T -> graph worker (positive_argument_request (trans result)) true ->
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_argument_request (trans result)) true ->
   graph worker (positive_argument_request (trans t)) true.
 Proof.
   induction red as [t|t u v reduction red ih]; intros T typed accepted; [exact accepted|].
@@ -1608,7 +1673,7 @@ Proof.
 Qed.
 
 Theorem direct_positive_argument_complete Γ t (positive : positive_cstr_arg Σ kn md Γ t) :
-  forall T, typing Σ Γ t T -> graph worker (positive_argument_request (trans t)) true.
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_argument_request (trans t)) true.
 Proof.
   induction positive as
     [Γ ty free|Γ l ind idecl count free declared|Γ na s b ty ty' T positive ih|
@@ -1625,7 +1690,7 @@ Proof.
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
     unfold graph, worker. cbn [direct_positivity_body].
     destruct (template_no_ind_occ kn (trans (tLetIn na s b ty ty' T))); [constructor|].
-    cbn [trans]. rw -(trans_subst ty' [b] 0).
+    cbn [trans]. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst ty' [b] 0).
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
   - pose proof (ih _ (inversion_Prod_codom typed)) as accepted.
     unfold graph, worker. cbn [direct_positivity_body trans template_no_ind_occ].
@@ -1638,7 +1703,7 @@ Proof.
 Qed.
 
 Theorem direct_positive_constructor_complete i Γ t (positive : positive_cstr Σ kn md i Γ t) :
-  forall T, typing Σ Γ t T -> graph worker (positive_constructor_request i (trans t)) true.
+  forall T, Σ ⨾ Γ ⊢ t : T -> graph worker (positive_constructor_request i (trans t)) true.
 Proof.
   induction positive as [Γ l free|Γ na s b ty ty' T positive ih|Γ na sa sb ty ty' argument positive ih]; intros result_type typed.
   - unfold graph, worker. cbn [direct_positivity_body].
@@ -1646,7 +1711,7 @@ Proof.
     cbn [trans] in conclusion |- *. destruct l; cbn in conclusion |- *; rw conclusion; constructor.
   - pose proof (ih _ (positivity_step_typing wfΣ hInj hHeads hNorm _ _ _
       (pos_zeta Σ Γ na s b ty ty' T) _ typed).1) as accepted.
-    unfold graph, worker. cbn [direct_positivity_body trans]. rw -(trans_subst ty' [b] 0).
+    unfold graph, worker. cbn [direct_positivity_body trans]. unfold TemplateSyntaxSharing.shared_subst1, TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal. rw -(trans_subst ty' [b] 0).
     apply orec_returns_graph. eapply returns_call; [exact accepted|constructor].
   - pose proof (direct_positive_argument_complete _ _ argument _ (unlift_TypUniv (annotated_prod_decl typed))) as domain.
     pose proof (ih _ (inversion_Prod_codom typed)) as codomain.
@@ -1660,14 +1725,23 @@ End Completeness.
 Set Default Goal Selector "1".
 (** Total positivity checking, with source witnesses confined to proofs. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICPositivityReduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversionEnvironmentModel PCUICNestedPositivitySpec PartialFixpoint.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial PFix.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICWeakeningEnvTyp.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
@@ -1678,7 +1752,7 @@ Context {cf : checker_flags} {gc : GuardChecker}{pc:PositivityCriterion}{pst:Pos
   (kn : kername) (md : mutual_inductive_body).
 
 Theorem check_template_direct_positive_argument_spec Γ t T
-  (typed : typing Σ Γ t T) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) None (trans t) certificate = true <->
   ∥ positive_cstr_arg Σ kn md Γ t ∥.
@@ -1693,7 +1767,7 @@ Proof.
 Qed.
 
 Theorem check_template_direct_positive_constructor_spec i Γ t T
-  (typed : typing Σ Γ t T) (shaped : constructor_spine_shaped t) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) (shaped : constructor_spine_shaped t) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) (Some i) (trans t) certificate = true <->
   ∥ positive_cstr Σ kn md i Γ t ∥.
@@ -1711,7 +1785,7 @@ Qed.
     resulting positivity judgment uses the completed declaration prefix. *)
 Corollary check_template_direct_positive_constructor_prefix (prefix : global_env_ext)
   (reflects : positivity_environment_prefix prefix Σ) i Γ t T
-  (typed : typing Σ Γ t T) (shaped : constructor_spine_shaped t) certificate :
+  (typed : Σ ⨾ Γ ⊢ t : T) (shaped : constructor_spine_shaped t) certificate :
   check_template_direct_positivity declarations kn (abstract_ind_instance md)
     (map ind_realargs md.(ind_bodies)) (Some i) (trans t) certificate = true ->
   ∥ positive_cstr prefix kn md i Γ t ∥.

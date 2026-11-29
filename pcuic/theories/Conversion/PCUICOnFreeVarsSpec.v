@@ -153,6 +153,7 @@ Proof.
   destruct (Nat.ltb_spec j k) as [|hjk]; [reflexivity|].
   destruct (Nat.ltb_spec i k) as [hik|hik]; [lia|].
   cbn in hi |- *. eapply hP; [|exact hi]. lia.
+
 Qed.
 
 Lemma on_free_vars_shiftnP_down_closed P k t :
@@ -942,17 +943,17 @@ Proof.
     destruct (Hty _ _ _ hΓ ht) as [hto hA].
     destruct (Hty _ _ _ hΓ ht') as [hto' _].
     repeat split => //=.
-Qed.
+  - intros Γ ind value T ht hu hΓ.
+    destruct (Hty _ _ _ hΓ ht) as [ht' hT].
+    destruct (Hty _ _ _ hΓ hu) as [hu' _].
+    repeat split => //.
 
-(* [convSpec0] is parameterised by the [typing] relation and the notation of
-   PCUICCumulativitySpec.v leaves that parameter open; pin it here. *)
-#[warning="-notation-overridden"] Local Notation " Σ ;;; Γ ⊢ t =s u : A " :=
-  (@convSpec0 _ _ typing Σ Γ  t u A) (only parsing) : type_scope.
+Qed.
 
 Lemma convSpec0_is_open {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : wf Σ}
   {Γ  t u A} :
   is_closed_context Γ ->
-  Σ ;;; Γ ⊢ t =s u : A ->
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
   is_open_term Γ t × is_open_term Γ u × is_open_term Γ A.
 Proof.
   intros hΓ h.

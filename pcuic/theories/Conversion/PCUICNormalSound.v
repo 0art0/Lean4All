@@ -80,7 +80,7 @@ Qed.
 Lemma normal_chain_swap_ids {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Θ na na' s s' A A'} :
   wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
-  Σ ;;; (Γ ,, vass na s A ,,, Θ) ⊢ ids : (Γ ,, vass na' s' A' ,,, Θ).
+  Σ ⨾ (Γ ,, vass na s A ,,, Θ) ⊢s ids : (Γ ,, vass na' s' A' ,,, Θ).
 Proof.
   intros hw ch.
   assert (hsame : forall x decl, x <> #|Θ| ->
@@ -115,9 +115,9 @@ Qed.
 Definition normal_ctx_transport {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
     (Δ Γ : context) : Type :=
   (forall Θ, wf_local Σ (Γ ,,, Θ) -> wf_local Σ (Δ ,,, Θ)) ×
-  (forall Θ t T, typing Σ (Γ ,,, Θ) t T -> typing Σ (Δ ,,, Θ) t T) ×
-  (forall Θ  t u T, convSpec0 typing Σ (Γ ,,, Θ)  t u T ->
-     convSpec0 typing Σ (Δ ,,, Θ)  t u T).
+  (forall Θ t T, Σ ⨾ Γ ,,, Θ ⊢ t : T -> Σ ⨾ Δ ,,, Θ ⊢ t : T) ×
+  (forall Θ  t u T, Σ ⨾ Γ ,,, Θ ⊢ t ≡ u : T ->
+     Σ ⨾ Δ ,,, Θ ⊢ t ≡ u : T).
 
 Section CtxTransport.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
@@ -125,7 +125,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 Lemma normal_swap_typing {Γ Θ na na' s s' A A' t T} :
   wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
-  typing Σ (Γ ,, vass na' s' A' ,,, Θ) t T -> typing Σ (Γ ,, vass na s A ,,, Θ) t T.
+  Σ ⨾ Γ ,, vass na' s' A' ,,, Θ ⊢ t : T -> Σ ⨾ Γ ,, vass na s A ,,, Θ ⊢ t : T.
 Proof.
   intros hw ch ht.
   pose proof (type_inst (wfΣ := wfΣ) hw (normal_chain_swap_ids wfΣ hw ch) ht) as h.
@@ -134,8 +134,8 @@ Qed.
 
 Lemma normal_swap_conv {Γ Θ na na' s s' A A'  t u T} :
   wf_local Σ (Γ ,, vass na s A ,,, Θ) -> Chain Σ Γ A A' ->
-  convSpec0 typing Σ (Γ ,, vass na' s' A' ,,, Θ)  t u T ->
-  convSpec0 typing Σ (Γ ,, vass na s A ,,, Θ)  t u T.
+  Σ ⨾ Γ ,, vass na' s' A' ,,, Θ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ,, vass na s A ,,, Θ ⊢ t ≡ u : T.
 Proof.
   intros hw ch hc.
   pose proof (typing_wf_local (conv_typing wfΣ _  _ _ _ hc).1) as hwΓ.
@@ -232,7 +232,7 @@ Proof. intros h ht hb. constructor; [exact (ht, hb)|exact h]. Qed.
 
 Lemma normal_ctx_data_eq_identity {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Γ Δ} :
-  normal_ctx_data_eq Γ Δ -> wf_local Σ Δ -> Σ ;;; Δ ⊢ ids : Γ.
+  normal_ctx_data_eq Γ Δ -> wf_local Σ Δ -> Σ ⨾ Δ ⊢s ids : Γ.
 Proof.
   intros he hw. split.
   - intros x decl hn. rw subst_ids.
@@ -250,7 +250,7 @@ Qed.
 Lemma normal_ctx_data_eq_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ t T} :
   normal_ctx_data_eq Γ Δ -> wf_local Σ Δ ->
-  typing Σ Γ t T -> typing Σ Δ t T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Δ ⊢ t : T.
 Proof.
   intros he hw ht.
   pose proof (type_inst hw (normal_ctx_data_eq_identity he hw) ht) as h.
@@ -260,8 +260,8 @@ Qed.
 Lemma normal_ctx_data_eq_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ  t u T} :
   normal_ctx_data_eq Γ Δ -> wf_local Σ Δ ->
-  convSpec0 typing Σ Γ  t u T ->
-  convSpec0 typing Σ Δ  t u T.
+  Σ ⨾ Γ ⊢ t ≡ u : T ->
+  Σ ⨾ Δ ⊢ t ≡ u : T.
 Proof.
   intros he hw hc.
   pose proof (typing_wf_local (conv_typing wfΣ _  _ _ _ hc).1) as hwΓ.
@@ -296,7 +296,7 @@ Qed.
 
 Lemma normal_ctx_move_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ t A} :
-  normal_ctx_move Σ Δ Γ -> typing Σ Γ t A -> typing Σ Δ t A.
+  normal_ctx_move Σ Δ Γ -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Δ ⊢ t : A.
 Proof.
   intros [[_ [ht _]] _] h. exact (ht [] t A h).
 Qed.
@@ -304,8 +304,8 @@ Qed.
 Lemma normal_ctx_move_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Δ Γ  t u A} :
   normal_ctx_move Σ Δ Γ ->
-  convSpec0 typing Σ Γ  t u A ->
-  convSpec0 typing Σ Δ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A ->
+  Σ ⨾ Δ ⊢ t ≡ u : A.
 Proof.
   intros [[_ [_ hc]] _] h. exact (hc []  t u A h).
 Qed.
@@ -335,8 +335,8 @@ Lemma normal_ctx_move_vass {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
   wf_local Σ (Δ ,, vass na' s A') ->
   wf_local Σ (Γ ,, vass na s A) ->
   eq_binder_annot na' na ->
-  convSpec0 typing Σ Δ  A' A (tSort s) ->
-  typing Σ Δ A (tSort s) ->
+  Σ ⨾ Δ ⊢ A' ≡ A : tSort s ->
+  Σ ⨾ Δ ⊢ A : tSort s ->
   normal_ctx_move Σ (Δ ,, vass na' s A') (Γ ,, vass na s A).
 Proof.
   intros hm hw' hwΓ _ hAA' _.
@@ -352,9 +352,9 @@ Lemma normal_ctx_move_vdef {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
   wf_local Σ (Δ ,, vdef na' s b' A') ->
   wf_local Σ (Γ ,, vdef na s b A) ->
   eq_binder_annot na' na ->
-  convSpec0 typing Σ Δ  b' b A' ->
-  convSpec0 typing Σ Δ  A' A (tSort s) ->
-  typing Σ Δ A (tSort s) ->
+  Σ ⨾ Δ ⊢ b' ≡ b : A' ->
+  Σ ⨾ Δ ⊢ A' ≡ A : tSort s ->
+  Σ ⨾ Δ ⊢ A : tSort s ->
   normal_ctx_move Σ (Δ ,, vdef na' s b' A') (Γ ,, vdef na s b A).
 Proof.
   intros [hm [hr [hw hs]]] hw' hwΓ e hbb' hAA' hA.
@@ -388,7 +388,7 @@ Qed.
 
 Lemma normal_ctx_bridge_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ t T} :
-  normal_ctx_bridge Σ Γ Δ -> typing Σ Δ t T -> typing Σ Γ t T.
+  normal_ctx_bridge Σ Γ Δ -> Σ ⨾ Δ ⊢ t : T -> Σ ⨾ Γ ⊢ t : T.
 Proof.
   intros [Ξ [hm [he hw]]] ht.
   apply (normal_ctx_move_typing wfΣ hm).
@@ -398,8 +398,8 @@ Qed.
 Lemma normal_ctx_bridge_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ  t u T} :
   normal_ctx_bridge Σ Γ Δ ->
-  convSpec0 typing Σ Δ  t u T ->
-  convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Δ ⊢ t ≡ u : T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros [Ξ [hm [he hw]]] hc.
   apply (normal_ctx_move_conv wfΣ hm).
@@ -412,7 +412,7 @@ Definition DeepTypeContextComparisonAt {cf : checker_flags} {gc : GuardChecker}
     normal_ctx_bridge Σ Γ Δ ->
     deep_type Σ Γ A n S -> deep_type Σ Δ B m S' ->
     normal_form_eqb Σ n m = true ->
-    convSpec0 typing Σ Γ  A B (tSort S).
+    Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 
 Definition DeepNormalContextComparisonAt {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) (n : normal_form) : Type :=
@@ -421,7 +421,7 @@ Definition DeepNormalContextComparisonAt {cf : checker_flags} {gc : GuardChecker
     deep_normal Σ Γ t n A nA s ->
     deep_normal Σ Δ u m B mA s' ->
     normal_form_eqb Σ n m = true ->
-    typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+    Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 
 (** Comparison of type forms up to lifts relates the two types by a chain
     in the left context. *)
@@ -447,7 +447,7 @@ Definition DeepTypeElUpperAt {cf : checker_flags} {gc : GuardChecker}
     (forall U, wf_sort Σ U ->
       leq_sort (global_ext_constraints Σ) S U ->
       leq_sort (global_ext_constraints Σ) S' U ->
-      convSpec0 typing Σ Γ  (tUp S U A) (tUp S' U B) (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S U A ≡ tUp S' U B : tSort U).
 
 (** What a type form supplies: its strict comparison and the one up to
     lifts. *)
@@ -471,11 +471,11 @@ Qed.
     related: raise the left, step, lower the right. *)
 Lemma chain_of_upper {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     Γ A B S S' U :
-  typing Σ Γ A (tSort S) -> typing Σ Γ B (tSort S') ->
+  Σ ⨾ Γ ⊢ A : tSort S -> Σ ⨾ Γ ⊢ B : tSort S' ->
   wf_sort Σ U ->
   leq_sort (global_ext_constraints Σ) S U ->
   leq_sort (global_ext_constraints Σ) S' U ->
-  convSpec0 typing Σ Γ  (tUp S U A) (tUp S' U B) (tSort U) ->
+  Σ ⨾ Γ ⊢ tUp S U A ≡ tUp S' U B : tSort U ->
   Chain Σ Γ A B.
 Proof.
   intros hA hB wU lS lS' c.
@@ -492,7 +492,7 @@ Definition DeepNeutralContextComparisonAt {cf : checker_flags} {gc : GuardChecke
     deep_neutral Σ Γ t n A s ->
     deep_neutral Σ Δ u m B s' ->
     normal_form_eqb Σ n m = true ->
-    convSpec0 typing Σ Γ  t u A.
+    Σ ⨾ Γ ⊢ t ≡ u : A.
 
 Definition neutral_nf (n : normal_form) : bool :=
   match n with
@@ -578,7 +578,7 @@ Definition normal_const_origin {cf : checker_flags} {gc : GuardChecker} (Σ : gl
   | nj_neutral Γ _ (nfConst c ns) _ _ =>
       forall u, read_normal_instance ns = Some u ->
         ∑ decl, declared_constant Σ c decl ×
-          typing Σ Γ (tConst c u) decl.(cst_type)@[u]
+          Σ ⨾ Γ ⊢ tConst c u : decl.(cst_type)@[u]
   | _ => unit
   end.
 
@@ -636,16 +636,16 @@ Qed.
 Definition normal_atom_sound {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
   match j with
   | nj_red_type Γ A A' s =>
-      typing Σ Γ A (tSort s) × convSpec0 typing Σ Γ  A A' (tSort s)
+      Σ ⨾ Γ ⊢ A : tSort s × Σ ⨾ Γ ⊢ A ≡ A' : tSort s
   | nj_red_term Γ t t' A _ =>
-      typing Σ Γ t A × convSpec0 typing Σ Γ  t t' A
+      Σ ⨾ Γ ⊢ t : A × Σ ⨾ Γ ⊢ t ≡ t' : A
   | nj_type Γ A n s | nj_type_whnf Γ A n s =>
       forall a, normal_atom n = Some a ->
-        typing Σ Γ a (tSort s) × convSpec0 typing Σ Γ  A a (tSort s)
+        Σ ⨾ Γ ⊢ a : tSort s × Σ ⨾ Γ ⊢ A ≡ a : tSort s
   | nj_normal Γ t n A _ _ | nj_normal_whnf Γ t n A _ _
   | nj_neutral Γ t n A _ =>
       forall a, normal_atom n = Some a ->
-        typing Σ Γ a A × convSpec0 typing Σ Γ  t a A
+        Σ ⨾ Γ ⊢ a : A × Σ ⨾ Γ ⊢ t ≡ a : A
   | _ => unit
   end.
 
@@ -658,8 +658,8 @@ Definition normal_atom_sound {cf : checker_flags} {gc : GuardChecker} Σ j : Typ
     derivation records. *)
 Lemma conversion_retype {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) {Γ  t u A B} :
-  convSpec0 typing Σ Γ  t u A -> typing Σ Γ t B ->
-  convSpec0 typing Σ Γ  t u B.
+  Σ ⨾ Γ ⊢ t ≡ u : A -> Σ ⨾ Γ ⊢ t : B ->
+  Σ ⨾ Γ ⊢ t ≡ u : B.
 Proof.
   intros h htB.
   exact (conversion_along_conv_path Γ  t u A B
@@ -670,7 +670,7 @@ Qed.
     records, read off its typing. *)
 Lemma inversion_Const_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ cst ui T} :
-  Σ ;;; Γ |- tConst cst ui : T ->
+  Σ ⨾ Γ ⊢ tConst cst ui : T ->
   ∑ decl, declared_constant Σ cst decl
           × consistent_instance_ext Σ decl.(cst_universes) ui.
 Proof.
@@ -683,8 +683,8 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma sort_eqb_conv {Γ s s'} :
   wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' ->
   normal_sort_eqb Σ s s' = true ->
-  convSpec0 typing Σ Γ  (tSort s) (tSort s')
-    (tSort (Sort.super s')).
+  Σ ⨾ Γ ⊢ tSort s ≡ tSort s' :
+    tSort (Sort.super s').
 Proof.
   intros wfΓ ws ws' e.
   apply conv_Sort; [exact wfΓ|exact ws|exact ws'|].
@@ -694,8 +694,8 @@ Qed.
 Lemma conv_retype_sort_eqb {Γ  t u s s'} :
   wf_local Σ Γ -> wf_sort Σ s -> wf_sort Σ s' ->
   normal_sort_eqb Σ s s' = true ->
-  convSpec0 typing Σ Γ  t u (tSort s') ->
-  convSpec0 typing Σ Γ  t u (tSort s).
+  Σ ⨾ Γ ⊢ t ≡ u : tSort s' ->
+  Σ ⨾ Γ ⊢ t ≡ u : tSort s.
 Proof.
   intros wfΓ ws ws' e h.
   eapply conv_Conv; [exact h|apply type_Sort; [exact wfΓ|exact ws]|].
@@ -705,7 +705,7 @@ Qed.
 
 Lemma typing_retype_sort_eqb {Γ t s s'} :
   wf_sort Σ s -> normal_sort_eqb Σ s s' = true ->
-  typing Σ Γ t (tSort s') -> typing Σ Γ t (tSort s).
+  Σ ⨾ Γ ⊢ t : tSort s' -> Σ ⨾ Γ ⊢ t : tSort s.
 Proof.
   intros ws e h.
   pose proof (typing_wf_local h) as wfΓ.
@@ -720,7 +720,7 @@ Lemma normal_ctx_bridge_vass_at {Γ Δ Ξ na na' s s' A A'} :
   wf_local Σ (Γ ,, vass na s A) ->
   wf_local Σ (Δ ,, vass na' s' A') ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
   normal_sort_eqb Σ s s' = true ->
   (normal_ctx_move Σ (Γ ,, vass na s A) (Ξ ,, vass na' s A') ×
    normal_ctx_data_eq (Δ ,, vass na' s' A') (Ξ ,, vass na' s A') ×
@@ -756,7 +756,7 @@ Lemma normal_ctx_bridge_vass {Γ Δ na na' s s' A A'} :
   wf_local Σ (Γ ,, vass na s A) ->
   wf_local Σ (Δ ,, vass na' s' A') ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
   normal_sort_eqb Σ s s' = true ->
   normal_ctx_bridge Σ (Γ ,, vass na s A) (Δ ,, vass na' s' A').
 Proof.
@@ -812,8 +812,8 @@ Lemma normal_ctx_bridge_vdef_at {Γ Δ Ξ na na' s s' b b' A A'} :
   wf_local Σ (Γ ,, vdef na s b A) ->
   wf_local Σ (Δ ,, vdef na' s' b' A') ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
-  convSpec0 typing Σ Γ  b b' A ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
+  Σ ⨾ Γ ⊢ b ≡ b' : A ->
   normal_sort_eqb Σ s s' = true ->
   (normal_ctx_move Σ (Γ ,, vdef na s b A) (Ξ ,, vdef na' s b' A') ×
    normal_ctx_data_eq (Δ ,, vdef na' s' b' A') (Ξ ,, vdef na' s b' A') ×
@@ -846,9 +846,9 @@ Proof.
 Qed.
 
 Lemma normal_conversion_retype_sort {Γ t u s s'} :
-  typing Σ Γ t (tSort s) ->
-  convSpec0 typing Σ Γ  t u (tSort s') ->
-  convSpec0 typing Σ Γ  t u (tSort s).
+  Σ ⨾ Γ ⊢ t : tSort s ->
+  Σ ⨾ Γ ⊢ t ≡ u : tSort s' ->
+  Σ ⨾ Γ ⊢ t ≡ u : tSort s.
 Proof.
   intros ht hc.
   pose proof (conv_typing wfΣ _  _ _ _ hc).1 as ht'.
@@ -857,9 +857,9 @@ Proof.
 Qed.
 
 Lemma normal_conversion_retype {Γ t u T T'} :
-  typing Σ Γ t T ->
-  convSpec0 typing Σ Γ  t u T' ->
-  convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ⊢ t ≡ u : T' ->
+  Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros ht hc.
   pose proof (conv_typing wfΣ _  _ _ _ hc).1 as ht'.
@@ -870,14 +870,14 @@ Qed.
 Lemma normal_product_components_conv
     {Γ na na' sA sB A A' B B' S} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
-  typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
-  convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
-  convSpec0 typing Σ Γ
-    (tProd na sA sB A B) (tProd na' sA sB A' B') (tSort S).
+  Σ ⨾ Γ ⊢
+    tProd na sA sB A B ≡ tProd na' sA sB A' B' : tSort S.
 Proof.
   intros hj hprod hBty e cA cB eS.
   pose proof (type_Prod Σ Γ na A B sA sB hj hBty) as hcanonical.
@@ -895,7 +895,7 @@ Qed.
     typed in the context the binder opens, and that context's own well
     formedness carries the declaration the judgement is. *)
 Lemma prod_binder_judgement {Γ na sA sB A B T} :
-  typing Σ Γ (tProd na sA sB A B) T ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA).
 Proof.
   intro h.
@@ -911,13 +911,13 @@ Qed.
     derivation records. *)
 Lemma normal_product_annotation_alpha
     {Γ na na' sA sA' sB sB' A B S} :
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
-  typing Σ Γ (tProd na' sA' sB' A B) (tSort S) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A B : tSort S ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sA sA' = true ->
   normal_sort_eqb Σ sB sB' = true ->
-  convSpec0 typing Σ Γ
-    (tProd na sA sB A B) (tProd na' sA' sB' A B) (tSort S).
+  Σ ⨾ Γ ⊢
+    tProd na sA sB A B ≡ tProd na' sA' sB' A B : tSort S.
 Proof.
   intros ht hu e eA eB.
   pose proof (hj := prod_binder_judgement ht).
@@ -940,18 +940,18 @@ Qed.
 Lemma normal_product_comparison_from_components
     {Γ na na' sA sA' sB sB' A A' B B' S S'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  typing Σ Γ (tProd na sA sB A B) (tSort S) ->
-  typing Σ Γ (tProd na' sA' sB' A' B') (tSort S') ->
-  typing Σ (Γ ,, vass na sA A) B (tSort sB) ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S ->
+  Σ ⨾ Γ ⊢ tProd na' sA' sB' A' B' : tSort S' ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
   eq_binder_annot na na' ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
-  convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
   normal_sort_eqb Σ sA sA' = true ->
   normal_sort_eqb Σ sB sB' = true ->
   normal_sort_eqb Σ S (Sort.sort_of_product sA sB) = true ->
   normal_sort_eqb Σ S' (Sort.sort_of_product sA' sB') = true ->
-  convSpec0 typing Σ Γ
-    (tProd na sA sB A B) (tProd na' sA' sB' A' B') (tSort S).
+  Σ ⨾ Γ ⊢
+    tProd na sA sB A B ≡ tProd na' sA' sB' A' B' : tSort S.
 Proof.
   intros hj hLeft hRight hB e cA cB eA eB eS eS'.
   pose proof (normal_product_components_conv hj hLeft hB e cA cB eS) as hMid.
@@ -973,12 +973,12 @@ Lemma normal_ind_comparison_from_args
   declared_inductive Σ i mdecl idecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) v ->
-  typing Σ Γ (tInd i u args) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort S ->
   normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ->
   cmp_universe_instance (eq_universe Σ ) u v ->
-  conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
+  conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
     Γ args args' (List.rev (ind_telescope mdecl idecl u)) ->
-  convSpec0 typing Σ Γ  (tInd i u args) (tInd i v args') (tSort S).
+  Σ ⨾ Γ ⊢ tInd i u args ≡ tInd i v args' : tSort S.
 Proof.
   intros hw hd cu cv ht eS ei ea.
   pose proof (conv_Ind typing Σ Γ  i u v args args' mdecl idecl
@@ -1031,17 +1031,17 @@ Qed.
 
 Lemma deep_type_atom_sound Γ A n s a :
   deep_type Σ Γ A n s -> normal_atom n = Some a ->
-  typing Σ Γ a (tSort s) × convSpec0 typing Σ Γ  A a (tSort s).
+  Σ ⨾ Γ ⊢ a : tSort s × Σ ⨾ Γ ⊢ A ≡ a : tSort s.
 Proof. intros h. exact (normal_derivation_atom_sound _ h a). Qed.
 
 Lemma deep_normal_atom_sound Γ t n A nA s a :
   deep_normal Σ Γ t n A nA s -> normal_atom n = Some a ->
-  typing Σ Γ a A × convSpec0 typing Σ Γ  t a A.
+  Σ ⨾ Γ ⊢ a : A × Σ ⨾ Γ ⊢ t ≡ a : A.
 Proof. intros h. exact (normal_derivation_atom_sound _ h a). Qed.
 
-Lemma convSpec_sort_eq_at_type Γ t T (ht : typing Σ Γ t T) :
+Lemma convSpec_sort_eq_at_type Γ t T (ht : Σ ⨾ Γ ⊢ t : T) :
   forall s s', t = tSort s -> wf_sort Σ s' -> eq_sort Σ s s' ->
-    convSpec0 typing Σ Γ  t (tSort s') T.
+    Σ ⨾ Γ ⊢ t ≡ tSort s' : T.
 Proof.
   induction ht; intros sAtom sAtom' eAtom wAtom eqAtom;
     try discriminate eAtom.
@@ -1058,10 +1058,10 @@ Proof.
 Qed.
 
 Lemma normal_atoms_eqb_sound Γ nA nB a b T :
-  typing Σ Γ a T -> typing Σ Γ b T ->
+  Σ ⨾ Γ ⊢ a : T -> Σ ⨾ Γ ⊢ b : T ->
   normal_atom nA = Some a -> normal_atom nB = Some b ->
   normal_form_eqb Σ nA nB = true ->
-  convSpec0 typing Σ Γ  a b T.
+  Σ ⨾ Γ ⊢ a ≡ b : T.
 Proof.
   intros ha hb ea eb he.
   destruct nA, nB; cbn [normal_atom] in ea, eb; try discriminate;
@@ -1099,7 +1099,7 @@ End AtomicSoundness.
 Definition normalization_proof_sound {cf : checker_flags} {gc : GuardChecker} Σ j : Type :=
   match j with
   | nj_normal Γ t n A _ _ => forall p, n = nfProof p ->
-      typing Σ Γ t A × is_irrelevant typing Σ Γ A
+      Σ ⨾ Γ ⊢ t : A × is_irrelevant typing Σ Γ A
   | nj_normal_whnf _ _ n _ _ _ | nj_neutral _ _ n _ _ =>
       forall p, n = nfProof p -> False
   | _ => unit
@@ -1175,7 +1175,7 @@ Lemma deep_type_whnf_product_inv {cf : checker_flags} {gc : GuardChecker}
   ∑ na A B,
     T = tProd na sa sb A B ×
     na.(binder_relevance) = r ×
-    typing Σ Γ (tProd na sa sb A B) (tSort S) ×
+    Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort S ×
     normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true ×
     deep_type Σ Γ A nA sa ×
     deep_type Σ (Γ ,, vass na sa A) B nB sb.
@@ -1196,7 +1196,7 @@ Lemma deep_type_whnf_ind_inv {cf : checker_flags} {gc : GuardChecker}
   ∑ u args mdecl idecl,
     T = tInd i u args × nu = normal_instance u ×
     declared_inductive Σ i mdecl idecl ×
-    typing Σ Γ (tInd i u args) (tSort S) ×
+    Σ ⨾ Γ ⊢ tInd i u args : tSort S ×
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ×
     deep_args Σ Γ args
       (List.rev (ind_telescope mdecl idecl u)) nargs.
@@ -1239,7 +1239,7 @@ Lemma deep_type_ind_source {cf : checker_flags} {gc : GuardChecker}
   ∑ args mdecl idecl,
     deep_red_type Σ Γ A (tInd i u args) S ×
     declared_inductive Σ i mdecl idecl ×
-    typing Σ Γ (tInd i u args) (tSort S) ×
+    Σ ⨾ Γ ⊢ tInd i u args : tSort S ×
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ×
     deep_args Σ Γ args
       (List.rev (ind_telescope mdecl idecl u)) nargs.
@@ -1255,7 +1255,7 @@ Proof.
 Qed.
 
 Lemma typing_ind_origin {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    {Γ t T} (h : typing Σ Γ t T) :
+    {Γ t T} (h : Σ ⨾ Γ ⊢ t : T) :
   forall i u args, t = tInd i u args ->
     ∑ md id, declared_inductive Σ i md id ×
       consistent_instance_ext Σ md.(ind_universes) u.
@@ -1266,7 +1266,7 @@ Proof.
 Qed.
 
 Lemma typing_construct_origin {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    {Γ t T} (h : typing Σ Γ t T) :
+    {Γ t T} (h : Σ ⨾ Γ ⊢ t : T) :
   forall i k u args, t = tConstruct i k u args ->
     ∑ md id cd, declared_constructor Σ (i, k) md id cd ×
       consistent_instance_ext Σ md.(ind_universes) u.
@@ -1283,7 +1283,7 @@ Lemma deep_type_ind_source_consistent {cf : checker_flags} {gc : GuardChecker}
     deep_red_type Σ Γ A (tInd i u args) S ×
     declared_inductive Σ i mdecl idecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) u ×
-    typing Σ Γ (tInd i u args) (tSort S) ×
+    Σ ⨾ Γ ⊢ tInd i u args : tSort S ×
     normal_sort_eqb Σ S idecl.(ind_sort)@[u] = true ×
     deep_args Σ Γ args
       (List.rev (ind_telescope mdecl idecl u)) nargs.
@@ -1313,8 +1313,8 @@ Lemma deep_type_reduction_comparison_step
   normal_form_eqb Σ n m = true ->
   (forall Δ0 X p R, normal_ctx_bridge Σ Γ Δ0 ->
     deep_type_whnf Σ Δ0 X p R -> normal_form_eqb Σ n p = true ->
-    convSpec0 typing Σ Γ  A' X (tSort S)) ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+    Σ ⨾ Γ ⊢ A' ≡ X : tSort S) ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hRed hA' hB e hWhnf.
   unfold deep_type in hB. depelim hB.
@@ -1391,7 +1391,7 @@ Lemma deep_normal_common_atom_context_retype {cf : checker_flags} {gc : GuardChe
   deep_normal Σ Γ t n A nA sa ->
   deep_normal Σ Δ u m B mA sb ->
   normal_atom n = Some atom -> normal_atom m = Some atom ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hm ht hu en em hT.
   destruct (deep_normal_atom_sound wfΣ Γ t n A nA sa atom ht en)
@@ -1417,7 +1417,7 @@ Lemma deep_normal_rel_context_retype {cf : checker_flags} {gc : GuardChecker} {g
   deep_normal Σ Γ t (nfRel i) A nA sa ->
   deep_normal Σ Δ u (nfRel j) B mA sb ->
   normal_form_eqb Σ (nfRel i) (nfRel j) = true ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hm ht hu e hT.
   cbn [normal_form_eqb] in e. apply Nat.eqb_eq in e. subst j.
@@ -1433,7 +1433,7 @@ Lemma deep_normal_sort_context_retype {cf : checker_flags} {gc : GuardChecker} {
   deep_normal Σ Γ t (nfSort s) A nA sa ->
   deep_normal Σ Δ u (nfSort s') B mA sb ->
   normal_form_eqb Σ (nfSort s) (nfSort s') = true ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hm ht hu e hT.
   destruct (deep_normal_atom_sound wfΣ Γ t (nfSort s) A nA sa
@@ -1466,7 +1466,7 @@ Lemma deep_normal_const_context_retype {cf : checker_flags} {gc : GuardChecker} 
   deep_normal Σ Δ w (nfConst c (normal_instance v)) B mA sb ->
   normal_form_eqb Σ (nfConst c (normal_instance u))
     (nfConst c (normal_instance v)) = true ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t w T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ w : T.
 Proof.
   intros hm ht hw e hT.
   cbn [normal_form_eqb] in e.
@@ -1517,7 +1517,7 @@ Theorem deep_normal_atomic_context_retype {cf : checker_flags} {gc : GuardChecke
   deep_normal Σ Δ w m B mA sb ->
   normal_form_eqb Σ n m = true ->
   (∑ atom, normal_atom n = Some atom) ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t w T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ w : T.
 Proof.
   intros hm ht hw e [atom ha] hT.
   destruct (normal_atom_eqb_shape Σ n m atom ha e) as [atom' hb].
@@ -1547,9 +1547,9 @@ Lemma deep_normal_context_conversion_of_reducts
   normal_ctx_bridge Σ Γ Δ ->
   deep_red_term Σ Γ t t' TL s ->
   deep_red_term Σ Δ w w' TR s' ->
-  convSpec0 typing Σ Γ  t' w' TL ->
-  typing Σ Γ t T ->
-  convSpec0 typing Σ Γ  t w T.
+  Σ ⨾ Γ ⊢ t' ≡ w' : TL ->
+  Σ ⨾ Γ ⊢ t : T ->
+  Σ ⨾ Γ ⊢ t ≡ w : T.
 Proof.
   intros hm hrT hrW cMid hT.
   destruct (normal_derivation_atom_sound wfΣ _ hrT) as [htTL cT].
@@ -1624,7 +1624,7 @@ Lemma normal_sound_arg_pair_sound {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} Γ Δ a b T :
   normal_ctx_bridge Σ Γ Δ ->
   normal_sound_arg_pair Σ Γ Δ a b ->
-  typing Σ Γ a T -> convSpec0 typing Σ Γ  a b T.
+  Σ ⨾ Γ ⊢ a : T -> Σ ⨾ Γ ⊢ a ≡ b : T.
 Proof.
   intros hm [A [B [na [nb [nA [nB [sa [sb [ha [hb [e hsound]]]]]]]]]]] hT.
   exact (hsound Γ Δ a b A B nb nA nB sa sb T hm ha hb e hT).
@@ -1654,8 +1654,8 @@ Qed.
 Lemma conv_ctx_inst_of_conv_pairs {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ args args' Ξ :
   ctx_inst (typing Σ) Γ args Ξ ->
-  All2 (fun a b => forall T, typing Σ Γ a T ->
-    convSpec0 typing Σ Γ  a b T) args args' ->
+  All2 (fun a b => forall T, Σ ⨾ Γ ⊢ a : T ->
+    Σ ⨾ Γ ⊢ a ≡ b : T) args args' ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args' Ξ.
 Proof.
   intros hc hp. induction hc in args', hp |- *.
@@ -1688,7 +1688,7 @@ Lemma conv_ctx_inst_of_sound_arg_pairs {cf : checker_flags} {gc : GuardChecker}
   normal_ctx_bridge Σ Γ Δ ->
   ctx_inst (typing Σ) Γ args Ξ ->
   All2 (normal_sound_arg_pair Σ Γ Δ) args args' ->
-  conv_ctx_inst (fun Γ t u T => convSpec0 typing Σ Γ  t u T)
+  conv_ctx_inst (fun Γ t u T => Σ ⨾ Γ ⊢ t ≡ u : T)
     Γ args args' Ξ.
 Proof.
   intros hm hc hp. induction hc in args', hp |- *.
@@ -1712,9 +1712,9 @@ Lemma normal_constructor_args_sound {cf : checker_flags} {gc : GuardChecker}
   deep_args Σ Δ args' (List.rev (cstr_telescope i mdecl cdecl v)) m ->
   normal_form_eqb Σ n m = true ->
   args_comparison_sound Σ n ->
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i k v args')
-    (cstr_node_type i mdecl cdecl u args).
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i k v args' :
+    cstr_node_type i mdecl cdecl u args.
 Proof.
   intros hw hm hd cu cv ei ha hb en hat.
   apply normal_instance_eqb_spec in ei.
@@ -1732,14 +1732,14 @@ Theorem normal_constructor_args_retype {cf : checker_flags} {gc : GuardChecker} 
   declared_constructor Σ (i, k) mdecl idecl cdecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
   consistent_instance_ext Σ mdecl.(ind_universes) v ->
-  typing Σ Γ (tConstruct i k u args) A ->
+  Σ ⨾ Γ ⊢ tConstruct i k u args : A ->
   normal_form_eqb Σ (normal_instance u) (normal_instance v) = true ->
   deep_args Σ Γ args (List.rev (cstr_telescope i mdecl cdecl u)) n ->
   deep_args Σ Δ args' (List.rev (cstr_telescope i mdecl cdecl v)) m ->
   normal_form_eqb Σ n m = true ->
   args_comparison_sound Σ n ->
-  convSpec0 typing Σ Γ
-    (tConstruct i k u args) (tConstruct i k v args') A.
+  Σ ⨾ Γ ⊢
+    tConstruct i k u args ≡ tConstruct i k v args' : A.
 Proof.
   intros hm hd cu cv ht ei ha hb en hat.
   pose proof (normal_constructor_args_sound wfΣ Γ Δ i k u v
@@ -1759,7 +1759,7 @@ Lemma deep_type_rel_context_comparison_sound {cf : checker_flags} {gc : GuardChe
   deep_type Σ Γ A (nfRel i) S ->
   deep_type Σ Δ B (nfRel j) S' ->
   normal_form_eqb Σ (nfRel i) (nfRel j) = true ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hA hB e. cbn [normal_form_eqb] in e.
   apply Nat.eqb_eq in e. subst j.
@@ -1781,7 +1781,7 @@ Lemma deep_type_sort_context_comparison_sound {cf : checker_flags} {gc : GuardCh
   deep_type Σ Γ A (nfSort a) S ->
   deep_type Σ Δ B (nfSort b) S' ->
   normal_form_eqb Σ (nfSort a) (nfSort b) = true ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hA hB eAB.
   pose proof (normal_derivation_sort_index Σ _ hA) as eA.
@@ -1821,7 +1821,7 @@ Lemma deep_type_const_context_comparison_sound {cf : checker_flags} {gc : GuardC
   deep_type Σ Δ B (nfConst c (normal_instance v)) S' ->
   normal_form_eqb Σ (nfConst c (normal_instance u))
     (nfConst c (normal_instance v)) = true ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hA hB e.
   cbn [normal_form_eqb] in e.
@@ -1878,7 +1878,7 @@ Theorem deep_type_atomic_context_comparison_sound {cf : checker_flags} {gc : Gua
   deep_type Σ Δ B m S' ->
   normal_form_eqb Σ n m = true ->
   (∑ atom, normal_atom n = Some atom) ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hA hB e [atom ha].
   destruct (normal_atom_eqb_shape Σ n m atom ha e) as [atom' hb].
@@ -1909,9 +1909,9 @@ Lemma normal_ind_context_reduction_comparison_from_args
   deep_red_type Σ Γ A (tInd i u args) S ->
   deep_red_type Σ Δ B (tInd i v args') S' ->
   normal_form_eqb Σ (normal_instance u) (normal_instance v) = true ->
-  conv_ctx_inst (fun Γ t u T => convSpec0 typing Σ Γ  t u T)
+  conv_ctx_inst (fun Γ t u T => Σ ⨾ Γ ⊢ t ≡ u : T)
     Γ args args' (List.rev (ind_telescope md id u)) ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hd cu cv eS hRedA hRedB ei ea.
   apply normal_instance_eqb_spec in ei.
@@ -1938,7 +1938,7 @@ Theorem deep_type_ind_args_context_sound {cf : checker_flags} {gc : GuardChecker
   normal_form_eqb Σ (nfInd i (normal_instance u) n)
     (nfInd i (normal_instance v) m) = true ->
   args_comparison_sound Σ n ->
-  convSpec0 typing Σ Γ  A B (tSort S).
+  Σ ⨾ Γ ⊢ A ≡ B : tSort S.
 Proof.
   intros hm hA hB e hat.
   destruct (deep_type_ind_source_consistent wfΣ Γ A i u n S hA)
@@ -2020,7 +2020,7 @@ Inductive raises {cf : checker_flags} {gc : GuardChecker}
 
 Lemma raises_typing {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Γ A B t} :
-  raises Σ Γ A B -> typing Σ Γ t A -> typing Σ Γ t B.
+  raises Σ Γ A B -> Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B.
 Proof.
   induction 1; intro h; [exact h|].
   eapply type_Raise; [exact (IHX h)|eassumption|eassumption|eassumption].
@@ -2029,7 +2029,7 @@ Qed.
 Lemma raises_conv {cf : checker_flags} {gc : GuardChecker}
     {Σ : global_env_ext} {Γ A B  t u} :
   raises Σ Γ A B ->
-  convSpec0 typing Σ Γ  t u A -> convSpec0 typing Σ Γ  t u B.
+  Σ ⨾ Γ ⊢ t ≡ u : A -> Σ ⨾ Γ ⊢ t ≡ u : B.
 Proof.
   induction 1; intro h; [exact h|].
   eapply conv_Raise; [exact (IHX h)|eassumption|eassumption|eassumption].
@@ -2056,7 +2056,7 @@ Local Ltac prim_type_absurd H :=
 Lemma deep_normal_whnf_at_up_step {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) Γ t n s s' A nA S :
   deep_normal_whnf Σ Γ t n (tUp s s' A) nA S -> intro_nf n ->
-  ∑ nA0, typing Σ Γ A (tSort s) × wf_sort Σ s' ×
+  ∑ nA0, Σ ⨾ Γ ⊢ A : tSort s × wf_sort Σ s' ×
     leq_sort (global_ext_constraints Σ) s s' ×
     deep_normal_whnf Σ Γ t n A nA0 s.
 Proof.
@@ -2239,7 +2239,7 @@ Lemma normal_derivation_neutral_app_inv {cf : checker_flags} {gc : GuardChecker}
     t = tApp na sa sb A B f a ×
     na.(binder_relevance) = r ×
     lift_typing typing Σ Γ (j_vass_s na A sa) ×
-    (Σ ;;; Γ |- f : tProd na sa sb A B) ×
+    (Σ ⨾ Γ ⊢ f : tProd na sa sb A B) ×
     deep_neutral Σ Γ f nf Tf S ×
     deep_type Σ Γ A nA sa ×
     deep_type Σ (Γ ,, vass na sa A) B nB sb ×
@@ -2255,11 +2255,11 @@ Qed.
 (** An application node's four premises, read off its typing. *)
 Lemma inversion_App_parts {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ na sA sB A B f a T} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T ->
   lift_typing typing Σ Γ (j_vass_s na A sA)
-  × (Σ ;;; Γ ,, vass na sA A |- B : tSort sB)
-  × (Σ ;;; Γ |- f : tProd na sA sB A B)
-  × (Σ ;;; Γ |- a : A).
+  × (Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB)
+  × (Σ ⨾ Γ ⊢ f : tProd na sA sB A B)
+  × (Σ ⨾ Γ ⊢ a : A).
 Proof.
   intro h. depind h; try solve [eauto].
 Qed.
@@ -2271,13 +2271,13 @@ Qed.
     type. *)
 Lemma normal_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ na na' sa sa' sb sb' A B f a T :
-  typing Σ Γ (tApp na sa sb A B f a) T ->
-  typing Σ Γ (tApp na' sa' sb' A B f a) T ->
+  Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ->
+  Σ ⨾ Γ ⊢ tApp na' sa' sb' A B f a : T ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
   normal_sort_eqb Σ sb sb' = true ->
-  convSpec0 typing Σ Γ
-    (tApp na sa sb A B f a) (tApp na' sa' sb' A B f a) T.
+  Σ ⨾ Γ ⊢
+    tApp na sa sb A B f a ≡ tApp na' sa' sb' A B f a : T.
 Proof.
   intros ht hu en ea eb.
   destruct (inversion_App_parts ht) as (hj & hB & hf & ha).
@@ -2300,18 +2300,18 @@ Lemma normal_app_comparison_step_of_result_conv {cf : checker_flags} {gc : Guard
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sa' sb sb' A A' B B' f g a b T :
   lift_typing typing Σ Γ (j_vass_s na A sa) ->
-  typing Σ (Γ ,, vass na sa A) B (tSort sb) ->
-  convSpec0 typing Σ Γ  A A' (tSort sa) ->
-  convSpec0 typing Σ (Γ ,, vass na sa A)  B B' (tSort sb) ->
-  convSpec0 typing Σ Γ  f g (tProd na sa sb A B) ->
-  convSpec0 typing Σ Γ  a b A ->
-  typing Σ Γ (tApp na sa sb A B f a) T ->
-  typing Σ Γ (tApp na' sa' sb' A' B' g b) (B'{0 := b}) ->
+  Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sa ->
+  Σ ⨾ Γ ,, vass na sa A ⊢ B ≡ B' : tSort sb ->
+  Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb A B ->
+  Σ ⨾ Γ ⊢ a ≡ b : A ->
+  Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ->
+  Σ ⨾ Γ ⊢ tApp na' sa' sb' A' B' g b : (B'{0 := b}) ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
   normal_sort_eqb Σ sb sb' = true ->
-  convSpec0 typing Σ Γ
-    (tApp na sa sb A B f a) (tApp na' sa' sb' A' B' g b) T.
+  Σ ⨾ Γ ⊢
+    tApp na sa sb A B f a ≡ tApp na' sa' sb' A' B' g b : T.
 Proof.
   intros hj hB cA cB cF cArg ht hu en ea eb.
   pose proof (conv_typing wfΣ _  _ _ _ cArg) as [ha hb].
@@ -2349,8 +2349,8 @@ Lemma normal_derivation_neutral_proj_inv {cf : checker_flags} {gc : GuardChecker
     #|params| = md.(ind_npars) ×
     deep_type Σ Γ (tInd p.(proj_ind) u params) nI sr ×
     deep_args Σ Γ params
-      (List.rev (subst_instance u (ind_params md : context))) nparams ×
-    (Σ ;;; Γ |- c : tInd p.(proj_ind) u params) ×
+      (List.rev (ind_params md : context)@[u]) nparams ×
+    (Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u params) ×
     deep_neutral Σ Γ c nc Tc src ×
     deep_type Σ Γ
       (subst0 (c :: List.rev params) pd.(proj_type)@[u]) nfield sp ×
@@ -2376,13 +2376,13 @@ Lemma normal_projection_field_instance_conv {cf : checker_flags} {gc : GuardChec
   declared_projection Σ p md id cd pd ->
   cmp_universe_instance (eq_universe Σ ) u v ->
   consistent_instance_ext Σ md.(ind_universes) v ->
-  Σ ;;; Γ |- c : tInd p.(proj_ind) u params ->
+  Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u params ->
   #|params| = md.(ind_npars) ->
-  ctx_inst (typing Σ) Γ params (List.rev (subst_instance u md.(ind_params))) ->
-  convSpec0 typing Σ Γ
-    (subst0 (c :: List.rev params) pd.(proj_type)@[u])
-    (subst0 (c :: List.rev params) pd.(proj_type)@[v])
-    (tSort (subst_instance_sort u pd.(proj_sort))).
+  ctx_inst (typing Σ) Γ params (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢
+    subst0 (c :: List.rev params) pd.(proj_type)@[u] ≡
+    subst0 (c :: List.rev params) pd.(proj_type)@[v] :
+    tSort (subst_instance_sort u pd.(proj_sort)).
 Proof.
   intros hd hi hv hcu hlen hip.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hcu).
@@ -2393,12 +2393,12 @@ Qed.
 
 Lemma normal_projection_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) Γ p u v params s s' c T :
-  typing Σ Γ (tProj p u params s c) T ->
-  typing Σ Γ (tProj p v params s' c) T ->
+  Σ ⨾ Γ ⊢ tProj p u params s c : T ->
+  Σ ⨾ Γ ⊢ tProj p v params s' c : T ->
   normal_form_eqb Σ (normal_instance u) (normal_instance v) = true ->
   normal_sort_eqb Σ s s' = true ->
-  convSpec0 typing Σ Γ
-    (tProj p u params s c) (tProj p v params s' c) T.
+  Σ ⨾ Γ ⊢
+    tProj p u params s c ≡ tProj p v params s' c : T.
 Proof.
   intros ht hu ei es.
   apply normal_instance_eqb_spec in ei.
@@ -2470,7 +2470,7 @@ Lemma deep_normal_construct_positive_certificate {cf : checker_flags} {gc : Guar
     deep_red_term Σ Γ t (tConstruct i k u args) T s ×
     declared_constructor Σ (i, k) md id cd ×
     deep_args Σ Γ args (List.rev (cstr_telescope i md cd u)) nargs ×
-    typing Σ Γ (tConstruct i k u args) T.
+    Σ ⨾ Γ ⊢ tConstruct i k u args : T.
 Proof.
   intros hk h. unfold deep_normal in h. depelim h; try discriminate; try nf_up_absurd.
   destruct (deep_normal_whnf_construct_positive_shape Σ Γ t' A' nA s
@@ -2490,7 +2490,7 @@ Lemma deep_normal_construct_nonrecord_certificate {cf : checker_flags} {gc : Gua
     deep_red_term Σ Γ t (tConstruct i k u args) T s ×
     declared_constructor Σ (i, k) md' id' cd' ×
     deep_args Σ Γ args (List.rev (cstr_telescope i md' cd' u)) nargs ×
-    typing Σ Γ (tConstruct i k u args) T.
+    Σ ⨾ Γ ⊢ tConstruct i k u args : T.
 Proof.
   intros hd hp h. unfold deep_normal in h. depelim h; try discriminate; try nf_up_absurd.
   destruct (deep_normal_whnf_construct_nonrecord_shape wfΣ Γ t' A' nA s
@@ -2554,7 +2554,7 @@ Lemma deep_normal_whnf_record_shape {cf : checker_flags} {gc : GuardChecker}
   ∑ params md' id' cd' nI sI,
     raises Σ Γ (tInd ind u params) A ×
     declared_constructor Σ (ind, 0) md' id' cd' ×
-    typing Σ Γ t (tInd ind u params) ×
+    Σ ⨾ Γ ⊢ t : tInd ind u params ×
     deep_type_whnf Σ Γ (tInd ind u params) nI sI ×
     deep_args Σ Γ
       (params ++ PCUICCumulativitySpec.record_projections ind md' id' u params t)
@@ -2590,7 +2590,7 @@ Lemma deep_normal_record_certificate {cf : checker_flags} {gc : GuardChecker}
     deep_red_term Σ Γ t t' A' s ×
     raises Σ Γ (tInd ind u params) A' ×
     declared_constructor Σ (ind, 0) md' id' cd' ×
-    typing Σ Γ t' (tInd ind u params) ×
+    Σ ⨾ Γ ⊢ t' : tInd ind u params ×
     deep_type_whnf Σ Γ (tInd ind u params) nI sI ×
     deep_args Σ Γ
       (params ++ PCUICCumulativitySpec.record_projections ind md' id' u params t')
@@ -2665,7 +2665,7 @@ Qed.
 (** The walk an inductive node's typing carries, which is what fixes the
     number of its parameters. *)
 Lemma typing_ind_args {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    {Γ t T} (h : typing Σ Γ t T) :
+    {Γ t T} (h : Σ ⨾ Γ ⊢ t : T) :
   forall i u args, t = tInd i u args ->
     ∑ md id, declared_inductive Σ i md id ×
       consistent_instance_ext Σ md.(ind_universes) u ×
@@ -2682,7 +2682,7 @@ Lemma record_params_length {cf : checker_flags} {gc : GuardChecker} {Σ : global
     (wfΣ : wf Σ) {Γ ind md id u params S} :
   declared_inductive Σ ind md id ->
   id.(ind_indices) = [] ->
-  typing Σ Γ (tInd ind u params) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd ind u params : tSort S ->
   #|params| = context_assumptions md.(ind_params).
 Proof.
   intros hd eindices hind.
@@ -2706,11 +2706,11 @@ Lemma typing_record_eta {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGua
     {Γ ind md id cd u params t S} :
   declared_constructor Σ (ind, 0) md id cd ->
   eta_record id = true ->
-  typing Σ Γ (tInd ind u params) (tSort S) ->
+  Σ ⨾ Γ ⊢ tInd ind u params : tSort S ->
   ctx_inst (typing Σ) Γ
     (params ++ PCUICCumulativitySpec.record_projections ind md id u params t)
     (List.rev (cstr_telescope ind md cd u)) ->
-  typing Σ Γ (record_eta ind md id cd u params t) (tInd ind u params).
+  Σ ⨾ Γ ⊢ record_eta ind md id cd u params t : tInd ind u params.
 Proof.
   intros hd heta hind hci.
   destruct (eta_record_inv heta) as [cd0 [ectors [eindices _]]].
@@ -2751,8 +2751,8 @@ Lemma deep_record_params_comparison {cf : checker_flags} {gc : GuardChecker} {gc
   normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ ind md id ->
   id.(ind_indices) = [] ->
-  typing Σ Γ (tInd ind u params) (tSort SL) ->
-  typing Σ Δ (tInd ind v params') (tSort SR) ->
+  Σ ⨾ Γ ⊢ tInd ind u params : tSort SL ->
+  Σ ⨾ Δ ⊢ tInd ind v params' : tSort SR ->
   All2 (normal_sound_arg_pair Σ Γ Δ) (params ++ projsL) (params' ++ projsR) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
     (List.rev (ind_telescope md id u)).
@@ -2782,8 +2782,8 @@ Lemma record_scrutinee_retype {cf : checker_flags} {gc : GuardChecker} {Σ : glo
   ctx_inst (typing Σ) Γ params (List.rev (ind_telescope md id u)) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
     (List.rev (ind_telescope md id u)) ->
-  typing Σ Γ x (tInd ind v params') ->
-  typing Σ Γ x (tInd ind u params).
+  Σ ⨾ Γ ⊢ x : tInd ind v params' ->
+  Σ ⨾ Γ ⊢ x : tInd ind u params.
 Proof.
   intros hd cu cv euv hpar hargs hx.
   pose proof (typing_wf_local hx) as hwΓ.
@@ -2806,18 +2806,18 @@ Lemma record_projection_realign {cf : checker_flags} {gc : GuardChecker} {gcc : 
   #|params'| = md.(ind_npars) ->
   normal_form_eqb Σ (normal_instance u) (normal_instance v) = true ->
   ctx_inst (typing Σ) Γ params
-    (List.rev (subst_instance u md.(ind_params))) ->
+    (List.rev md.(ind_params)@[u]) ->
   ctx_inst (typing Σ) Γ params'
-    (List.rev (subst_instance v md.(ind_params))) ->
+    (List.rev md.(ind_params)@[v]) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
-    (List.rev (subst_instance u md.(ind_params))) ->
-  typing Σ Γ x (tInd p.(proj_ind) u params) ->
-  typing Σ Γ x (tInd p.(proj_ind) v params') ->
-  typing Σ Γ
-    (tProj p u params (subst_instance_sort u pd.(proj_sort)) x) T ->
-  convSpec0 typing Σ Γ
-    (tProj p u params (subst_instance_sort u pd.(proj_sort)) x)
-    (tProj p v params' (subst_instance_sort v pd.(proj_sort)) x) T.
+    (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ x : tInd p.(proj_ind) u params ->
+  Σ ⨾ Γ ⊢ x : tInd p.(proj_ind) v params' ->
+  Σ ⨾ Γ ⊢
+    tProj p u params (subst_instance_sort u pd.(proj_sort)) x : T ->
+  Σ ⨾ Γ ⊢
+    tProj p u params (subst_instance_sort u pd.(proj_sort)) x ≡
+    tProj p v params' (subst_instance_sort v pd.(proj_sort)) x : T.
 Proof.
   intros hd hlen hlen' eInst hparU hparV hTyped hxU hxV hT.
   pose proof (conv_boundary_cstr_telescope (typing_wf_local hxU) (proj1 hd)
@@ -2887,8 +2887,8 @@ Qed.
 Lemma record_params_reverse {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ params params' Ξ :
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params' Ξ ->
-  All2 (fun b a => forall T, typing Σ Γ b T ->
-    convSpec0 typing Σ Γ  b a T) params' params.
+  All2 (fun b a => forall T, Σ ⨾ Γ ⊢ b : T ->
+    Σ ⨾ Γ ⊢ b ≡ a : T) params' params.
 Proof.
   intro h. pose proof (conv_ctx_inst_All2 h) as hp. clear h.
   induction hp as [|a b rest rest' [A [c _]] hp ih].
@@ -2913,15 +2913,15 @@ Lemma record_projections_reverse {cf : checker_flags} {gc : GuardChecker} {gcc :
   #|params'| = md.(ind_npars) ->
   normal_form_eqb Σ (normal_instance u) (normal_instance v) = true ->
   ctx_inst (typing Σ) Γ params
-    (List.rev (subst_instance u md.(ind_params))) ->
+    (List.rev md.(ind_params)@[u]) ->
   ctx_inst (typing Σ) Γ params'
-    (List.rev (subst_instance v md.(ind_params))) ->
+    (List.rev md.(ind_params)@[v]) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ params params'
-    (List.rev (subst_instance u md.(ind_params))) ->
-  typing Σ Γ x (tInd ind u params) ->
-  typing Σ Γ x (tInd ind v params') ->
-  All2 (fun b a => forall T, typing Σ Γ b T ->
-    convSpec0 typing Σ Γ  b a T)
+    (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ x : tInd ind u params ->
+  Σ ⨾ Γ ⊢ x : tInd ind v params' ->
+  All2 (fun b a => forall T, Σ ⨾ Γ ⊢ b : T ->
+    Σ ⨾ Γ ⊢ b ≡ a : T)
     (PCUICCumulativitySpec.record_projections ind md id v params' x)
     (PCUICCumulativitySpec.record_projections ind md id u params x).
 Proof.
@@ -3225,8 +3225,8 @@ Lemma deep_normal_whnf_lambda_inv {cf : checker_flags} {gc : GuardChecker}
     T = tProd na sa sb Dom Cod ×
     nT = nfProd r sa sb nDom nCod ×
     na.(binder_relevance) = r ×
-    typing Σ Γ f (tProd na sa sb Dom Cod) ×
-    typing Σ Γ (tProd na sa sb Dom Cod) (tSort S) ×
+    Σ ⨾ Γ ⊢ f : tProd na sa sb Dom Cod ×
+    Σ ⨾ Γ ⊢ tProd na sa sb Dom Cod : tSort S ×
     normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true ×
     deep_type Σ Γ Dom nDom sa ×
     deep_type Σ (Γ ,, vass na sa Dom) Cod nCod sb ×
@@ -3266,13 +3266,13 @@ Qed.
 Lemma normal_eta_app_component_transport {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na sa sb Dom Dom' Cod Cod' g :
-  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
-  typing Σ Γ g (tProd na sa sb Dom Cod) ->
-  convSpec0 typing Σ Γ  Dom Dom' (tSort sa) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)  Cod Cod' (tSort sb) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)
-    (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 g) (tRel 0))
-    (tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod') (lift0 1 g) (tRel 0)) Cod.
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod : tSort sb ->
+  Σ ⨾ Γ ⊢ g : tProd na sa sb Dom Cod ->
+  Σ ⨾ Γ ⊢ Dom ≡ Dom' : tSort sa ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod ≡ Cod' : tSort sb ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod) (lift0 1 g) (tRel 0) ≡
+    tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod') (lift0 1 g) (tRel 0) : Cod.
 Proof.
   intros tCod hg cDom cCod.
   pose proof (typing_wf_local tCod) as hw.
@@ -3310,22 +3310,22 @@ Qed.
 Lemma normal_eta_app_annotation_alpha {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' g :
-  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)  Cod Cod' (tSort sb) ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod : tSort sb ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod ≡ Cod' : tSort sb ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
   normal_sort_eqb Σ sb sb' = true ->
-  typing Σ (Γ ,, vass na sa Dom)
-    (tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0)) Cod ->
-  typing Σ (Γ ,, vass na sa Dom)
-    (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0)) Cod' ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)
-    (tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0))
-    (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0)) Cod.
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) : Cod ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) : Cod' ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na sa sb (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) ≡
+    tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) : Cod.
 Proof.
   intros tCod cCod er eSA eSB hInter hActual.
   assert (hActualCod : typing Σ (Γ ,, vass na sa Dom)
@@ -3343,27 +3343,27 @@ Qed.
 Lemma normal_lambda_eta_from_components {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ)
     Γ na na' sa sb sa' sb' Dom Dom' Cod Cod' f g S S' :
-  typing Σ Γ f (tProd na sa sb Dom Cod) ->
-  typing Σ Γ g (tProd na' sa' sb' Dom' Cod') ->
-  typing Σ Γ (tProd na sa sb Dom Cod) (tSort S) ->
-  typing Σ Γ (tProd na' sa' sb' Dom' Cod') (tSort S') ->
-  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
+  Σ ⨾ Γ ⊢ f : tProd na sa sb Dom Cod ->
+  Σ ⨾ Γ ⊢ g : tProd na' sa' sb' Dom' Cod' ->
+  Σ ⨾ Γ ⊢ tProd na sa sb Dom Cod : tSort S ->
+  Σ ⨾ Γ ⊢ tProd na' sa' sb' Dom' Cod' : tSort S' ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod : tSort sb ->
   eq_binder_annot na na' ->
   normal_sort_eqb Σ sa sa' = true ->
   normal_sort_eqb Σ sb sb' = true ->
   normal_sort_eqb Σ S (Sort.sort_of_product sa sb) = true ->
   normal_sort_eqb Σ S' (Sort.sort_of_product sa' sb') = true ->
-  convSpec0 typing Σ Γ  Dom Dom' (tSort sa) ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)  Cod Cod' (tSort sb) ->
-  typing Σ (Γ ,, vass na sa Dom)
-    (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0)) Cod' ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)
-    (tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod)
-      (lift0 1 f) (tRel 0))
-    (tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
-      (lift0 1 g) (tRel 0)) Cod ->
-  convSpec0 typing Σ Γ  f g (tProd na sa sb Dom Cod).
+  Σ ⨾ Γ ⊢ Dom ≡ Dom' : tSort sa ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod ≡ Cod' : tSort sb ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) : Cod' ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢
+    tApp na sa sb (lift0 1 Dom) (lift 1 1 Cod)
+      (lift0 1 f) (tRel 0) ≡
+    tApp na' sa' sb' (lift0 1 Dom') (lift 1 1 Cod')
+      (lift0 1 g) (tRel 0) : Cod ->
+  Σ ⨾ Γ ⊢ f ≡ g : tProd na sa sb Dom Cod.
 Proof.
   intros tf tg tPi tPi' hCod er eSA eSB eS eS' cDom cCod
     tActual cBody.
@@ -3415,7 +3415,7 @@ Lemma deep_type_whnf_up_inv {cf : checker_flags} {gc : GuardChecker}
     (Σ : global_env_ext) Γ T s s' nA S :
   deep_type_whnf Σ Γ T (nfUp s s' nA) S ->
   ∑ A, T = tUp s s' A ×
-    typing Σ Γ (tUp s s' A) (tSort S) × wf_sort Σ s' ×
+    Σ ⨾ Γ ⊢ tUp s s' A : tSort S × wf_sort Σ s' ×
     normal_sort_eqb Σ S s' = true × leq_sort (global_ext_constraints Σ) s s' ×
     deep_type_whnf Σ Γ A nA s.
 Proof.
@@ -3493,8 +3493,8 @@ Lemma deep_type_whnf_strip_up_conv {cf : checker_flags} {gc : GuardChecker} {gcc
     deep_type_whnf Σ Γ B0 (nf_strip_up m) (nf_core_sort S m) ×
     leq_sort (global_ext_constraints Σ) (nf_core_sort S m) S ×
     (forall U, wf_sort Σ U -> leq_sort (global_ext_constraints Σ) S U ->
-      convSpec0 typing Σ Γ  (tUp S U B) (tUp (nf_core_sort S m) U B0)
-        (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S U B ≡ tUp (nf_core_sort S m) U B0 :
+        tSort U).
 Proof.
   induction m; intros Γ B S hw hB.
   all: try (exists B; cbn [nf_strip_up nf_core_sort];
@@ -3645,16 +3645,16 @@ Lemma prod_domain_swap {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuar
   lift_typing typing Σ Γ (j_vass_s na Dom sa) ->
   lift_typing typing Σ Γ (j_vass_s na' Dom' sa') ->
   eq_binder_annot na na' ->
-  typing Σ (Γ ,, vass na sa Dom) C (tSort s2) ->
-  typing Σ (Γ ,, vass na' sa' Dom') C (tSort s2) ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ C : tSort s2 ->
+  Σ ⨾ Γ ,, vass na' sa' Dom' ⊢ C : tSort s2 ->
   wf_sort Σ V -> wf_sort Σ (Sort.sort_of_product V s2) ->
   leq_sort (global_ext_constraints Σ) sa V ->
   leq_sort (global_ext_constraints Σ) sa' V ->
   eq_sort Σ  (Sort.sort_of_product sa s2) (Sort.sort_of_product V s2) ->
   eq_sort Σ  (Sort.sort_of_product sa' s2) (Sort.sort_of_product V s2) ->
-  convSpec0 typing Σ Γ  (tUp sa V Dom) (tUp sa' V Dom') (tSort V) ->
-  convSpec0 typing Σ Γ  (tProd na sa s2 Dom C) (tProd na' sa' s2 Dom' C)
-    (tSort (Sort.sort_of_product sa s2)).
+  Σ ⨾ Γ ⊢ tUp sa V Dom ≡ tUp sa' V Dom' : tSort V ->
+  Σ ⨾ Γ ⊢ tProd na sa s2 Dom C ≡ tProd na' sa' s2 Dom' C :
+    tSort (Sort.sort_of_product sa s2).
 Proof.
   intros hj hj' en hC hC' wV wVs lsa lsa' esa esa' cD.
   pose proof (unlift_TypUniv hj) as tDom.
@@ -3707,22 +3707,22 @@ Lemma prod_lifted_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PCU
   lift_typing typing Σ Γ (j_vass_s na Dom sa) ->
   lift_typing typing Σ Γ (j_vass_s na' Dom' sa') ->
   eq_binder_annot na na' ->
-  typing Σ (Γ ,, vass na sa Dom) Cod (tSort sb) ->
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ Cod : tSort sb ->
   Chain Σ Γ Dom Dom' ->
   leq_sort (global_ext_constraints Σ) cd sa ->
   leq_sort (global_ext_constraints Σ) cd sa' ->
   (forall V, wf_sort Σ V -> leq_sort (global_ext_constraints Σ) sa V ->
     leq_sort (global_ext_constraints Σ) sa' V ->
-    convSpec0 typing Σ Γ  (tUp sa V Dom) (tUp sa' V Dom') (tSort V)) ->
+    Σ ⨾ Γ ⊢ tUp sa V Dom ≡ tUp sa' V Dom' : tSort V) ->
   wf_sort Σ U ->
   leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sa sb) U ->
   leq_sort (global_ext_constraints Σ) (Sort.sort_of_product sa' sb') U ->
-  convSpec0 typing Σ (Γ ,, vass na sa Dom)  (tUp sb U Cod) (tUp sb' U Cod')
-    (tSort U) ->
-  typing Σ Γ (tProd na sa U Dom (tUp sb U Cod)) (tSort U) ->
-  typing Σ Γ (tProd na' sa' U Dom' (tUp sb' U Cod')) (tSort U) ->
-  convSpec0 typing Σ Γ  (tProd na sa U Dom (tUp sb U Cod))
-    (tProd na' sa' U Dom' (tUp sb' U Cod')) (tSort U).
+  Σ ⨾ Γ ,, vass na sa Dom ⊢ tUp sb U Cod ≡ tUp sb' U Cod' :
+    tSort U ->
+  Σ ⨾ Γ ⊢ tProd na sa U Dom (tUp sb U Cod) : tSort U ->
+  Σ ⨾ Γ ⊢ tProd na' sa' U Dom' (tUp sb' U Cod') : tSort U ->
+  Σ ⨾ Γ ⊢ tProd na sa U Dom (tUp sb U Cod) ≡
+    tProd na' sa' U Dom' (tUp sb' U Cod') : tSort U.
 Proof.
   intros hj hj' eRel tCod chDom lcd lcd' cUpDom wU lPU lPU' cCod tL tR.
   pose proof (unlift_TypUniv hj) as tDom.
@@ -3909,10 +3909,10 @@ Qed.
     the weakened function to the bound variable at the weakened product. *)
 Lemma normal_eta_body_typing {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     {Σ : global_env_ext} (wfΣ : wf Σ) D na sa sb A B g :
-  typing Σ (D ,, vass na sa A) B (tSort sb) ->
-  typing Σ D g (tProd na sa sb A B) ->
-  typing Σ (D ,, vass na sa A)
-    (tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 g) (tRel 0)) B.
+  Σ ⨾ D ,, vass na sa A ⊢ B : tSort sb ->
+  Σ ⨾ D ⊢ g : tProd na sa sb A B ->
+  Σ ⨾ D ,, vass na sa A ⊢
+    tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 g) (tRel 0) : B.
 Proof.
   intros tCod hg.
   pose proof (typing_wf_local tCod) as hw.
@@ -3945,10 +3945,10 @@ Lemma normal_eta_expansion_conv_gen {cf : checker_flags} {gc : GuardChecker} {gc
     {Σ : global_env_ext} (wfΣ : wf Σ) D na sa sb A B g body :
   body = tApp na sa sb (lift0 1 A) (lift 1 1 B) (lift0 1 g) (tRel 0) ->
   lift_typing typing Σ D (j_vass_s na A sa) ->
-  typing Σ (D ,, vass na sa A) B (tSort sb) ->
-  typing Σ D g (tProd na sa sb A B) ->
-  convSpec0 typing Σ D  g (tLambda na sa sb A B body)
-    (tProd na sa sb A B).
+  Σ ⨾ D ,, vass na sa A ⊢ B : tSort sb ->
+  Σ ⨾ D ⊢ g : tProd na sa sb A B ->
+  Σ ⨾ D ⊢ g ≡ tLambda na sa sb A B body :
+    tProd na sa sb A B.
 Proof.
   intros eBody hj tCod hg.
   assert (hBody : typing Σ (D ,, vass na sa A) body B).
@@ -3990,15 +3990,15 @@ Lemma normal_app_codomain_transport {cf : checker_flags} {gc : GuardChecker} {gc
   normal_ctx_bridge Σ Γ Δ ->
   normal_ctx_bridge Σ (Γ ,, vass na sa A) (Δ ,, vass na' sa' A') ->
   lift_typing typing Σ Γ (j_vass_s na A sa) ->
-  typing Σ (Γ ,, vass na sa A) B (tSort sb) ->
+  Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb ->
   lift_typing typing Σ Δ (j_vass_s na' A' sa') ->
-  typing Σ (Δ ,, vass na' sa' A') B' (tSort sb') ->
-  typing Σ Γ g (tProd na sa sb A B) ->
-  typing Σ Δ g (tProd na' sa' sb' A' B') ->
-  typing Σ Γ b A ->
+  Σ ⨾ Δ ,, vass na' sa' A' ⊢ B' : tSort sb' ->
+  Σ ⨾ Γ ⊢ g : tProd na sa sb A B ->
+  Σ ⨾ Δ ⊢ g : tProd na' sa' sb' A' B' ->
+  Σ ⨾ Γ ⊢ b : A ->
   Chain Σ (Γ ,, vass na sa A) B' B ->
-  convSpec0 typing Σ Γ
-    (tApp na sa sb A B g b) (tApp na' sa' sb' A' B' g b) (B {0 := b}).
+  Σ ⨾ Γ ⊢
+    tApp na sa sb A B g b ≡ tApp na' sa' sb' A' B' g b : (B {0 := b}).
 Proof.
   intros hm hmCod hj hB hj' hB' hgL hgR hb chB.
   pose proof (normal_eta_body_typing wfΣ Δ na' sa' sb' A' B' g hB' hgR)
@@ -4040,19 +4040,19 @@ Lemma arity_raise_conv {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuar
   wf_local Σ Γ ->
   wf_sort Σ J ->
   leq_sort (global_ext_constraints Σ) a J -> leq_sort (global_ext_constraints Σ) a' J ->
-  convSpec0 typing Σ Γ (tUp a J X) (tUp a' J X') (tSort J) ->
+  Σ ⨾ Γ ⊢ tUp a J X ≡ tUp a' J X' : tSort J ->
   wf_sort Σ K ->
   leq_sort (global_ext_constraints Σ) k K -> leq_sort (global_ext_constraints Σ) k' K ->
-  typing Σ Γ g (tProd na a (Sort.super k) X (tSort k)) ->
-  typing Σ Γ g' (tProd na a' (Sort.super k') X' (tSort k')) ->
-  convSpec0 typing Σ (Γ ,, vass na a X)
-    (tUp k K (tApp na a (Sort.super k) (lift0 1 X) (tSort k) (lift0 1 g) (tRel 0)))
-    (tUp k' K (tApp na a' (Sort.super k') (lift0 1 X') (tSort k') (lift0 1 g') (tRel 0)))
-    (tSort K) ->
-  convSpec0 typing Σ Γ
-    (tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g)
-    (tUpA (tProd na J (Sort.super k') (tUp a' J X') (tSort k')) K g')
-    (tProd na J (Sort.super K) (tUp a J X) (tSort K)).
+  Σ ⨾ Γ ⊢ g : tProd na a (Sort.super k) X (tSort k) ->
+  Σ ⨾ Γ ⊢ g' : tProd na a' (Sort.super k') X' (tSort k') ->
+  Σ ⨾ Γ ,, vass na a X ⊢
+    tUp k K (tApp na a (Sort.super k) (lift0 1 X) (tSort k) (lift0 1 g) (tRel 0)) ≡
+    tUp k' K (tApp na a' (Sort.super k') (lift0 1 X') (tSort k') (lift0 1 g') (tRel 0)) :
+    tSort K ->
+  Σ ⨾ Γ ⊢
+    tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g ≡
+    tUpA (tProd na J (Sort.super k') (tUp a' J X') (tSort k')) K g' :
+    tProd na J (Sort.super K) (tUp a J X) (tSort K).
 Proof.
   intros wfΓ wJ lJ lJ' cX wK lK lK' hg hg' cbody.
   destruct (arity_raise_typing Γ na a J k K X g wfΓ wJ lJ wK lK hg)
@@ -4161,21 +4161,21 @@ Lemma arity_raise_conv_red {cf : checker_flags} {gc : GuardChecker} {gcc : PCUIC
   wf_local Σ Γ ->
   wf_sort Σ J ->
   leq_sort (global_ext_constraints Σ) a J -> leq_sort (global_ext_constraints Σ) a' J ->
-  convSpec0 typing Σ Γ (tUp a J X) (tUp a' J X') (tSort J) ->
+  Σ ⨾ Γ ⊢ tUp a J X ≡ tUp a' J X' : tSort J ->
   wf_sort Σ K ->
   leq_sort (global_ext_constraints Σ) k K -> leq_sort (global_ext_constraints Σ) k' K ->
-  typing Σ Γ g (tProd na a (Sort.super k) X (tSort k)) ->
-  typing Σ Γ g' (tProd na a' (Sort.super k') X' (tSort k')) ->
-  convSpec0 typing Σ Γ g f (tProd na a (Sort.super k) X (tSort k)) ->
-  convSpec0 typing Σ Γ g' f' (tProd na a' (Sort.super k') X' (tSort k')) ->
-  convSpec0 typing Σ (Γ ,, vass na a X)
-    (tUp k K (tApp na a (Sort.super k) (lift0 1 X) (tSort k) (lift0 1 f) (tRel 0)))
-    (tUp k' K (tApp na a' (Sort.super k') (lift0 1 X') (tSort k') (lift0 1 f') (tRel 0)))
-    (tSort K) ->
-  typing Σ Γ (tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g) T ->
-  convSpec0 typing Σ Γ
-    (tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g)
-    (tUpA (tProd na J (Sort.super k') (tUp a' J X') (tSort k')) K g')
+  Σ ⨾ Γ ⊢ g : tProd na a (Sort.super k) X (tSort k) ->
+  Σ ⨾ Γ ⊢ g' : tProd na a' (Sort.super k') X' (tSort k') ->
+  Σ ⨾ Γ ⊢ g ≡ f : tProd na a (Sort.super k) X (tSort k) ->
+  Σ ⨾ Γ ⊢ g' ≡ f' : tProd na a' (Sort.super k') X' (tSort k') ->
+  Σ ⨾ Γ ,, vass na a X ⊢
+    tUp k K (tApp na a (Sort.super k) (lift0 1 X) (tSort k) (lift0 1 f) (tRel 0)) ≡
+    tUp k' K (tApp na a' (Sort.super k') (lift0 1 X') (tSort k') (lift0 1 f') (tRel 0)) :
+    tSort K ->
+  Σ ⨾ Γ ⊢ tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g : T ->
+  Σ ⨾ Γ ⊢
+    tUpA (tProd na J (Sort.super k) (tUp a J X) (tSort k)) K g ≡
+    tUpA (tProd na J (Sort.super k') (tUp a' J X') (tSort k')) K g' :
     T.
 Proof.
   intros wfΓ wJ lJ lJ' cX wK lK lK' hg hg' cg cg' cbody hT.
@@ -4242,7 +4242,7 @@ Lemma normal_neutral_const_context_sound
   deep_neutral Σ Δ g (nfConst c (normal_instance v)) B s' ->
   normal_form_eqb Σ (nfConst c (normal_instance u))
     (nfConst c (normal_instance v)) = true ->
-  convSpec0 typing Σ Γ  f g A.
+  Σ ⨾ Γ ⊢ f ≡ g : A.
 Proof.
   intros hm hf hg e.
   cbn [normal_form_eqb] in e.
@@ -4308,7 +4308,7 @@ Theorem normal_neutral_app_comparison_step
   deep_neutral Σ Δ u (nfApp r' sa' sb' mf mDom mCod mArg) T' s' ->
   normal_form_eqb Σ (nfApp r sa sb nf nDom nCod nArg)
     (nfApp r' sa' sb' mf mDom mCod mArg) = true ->
-  convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hDomain hCodomain hFunction hArgument hm hl hr e.
   destruct (normal_derivation_neutral_app_inv hl) as [na [A [B [f [a [S [Tf [-> [er [hj [hft [hf [hA [hB ha]]]]]]]]]]]]]].
@@ -4643,8 +4643,8 @@ Lemma deep_normal_proof_context_retype_of_type_conv {cf : checker_flags} {gc : G
   normal_ctx_bridge Σ Γ Δ ->
   deep_normal Σ Γ t (nfProof p) A nA sa ->
   deep_normal Σ Δ u (nfProof q) B mA sb ->
-  convSpec0 typing Σ Γ  A B (tSort sSProp) ->
-  typing Σ Γ t T -> convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Γ ⊢ A ≡ B : tSort sSProp ->
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   intros hm ht hu cAB hT.
   pose proof (normal_derivation_proof_type Σ _ ht p eq_refl) as hA.
@@ -4691,7 +4691,7 @@ Theorem normal_whnf_lambda_context_comparison_step
   deep_normal_whnf Σ Δ g (nfLambda r' sa' sb' mDom mCod mBody) TR nTR S' ->
   normal_form_eqb Σ (nfLambda r sa sb nDom nCod nBody)
     (nfLambda r' sa' sb' mDom mCod mBody) = true ->
-  convSpec0 typing Σ Γ  f g TL.
+  Σ ⨾ Γ ⊢ f ≡ g : TL.
 Proof.
   intros hDomain hCodomain hCodUp hBodyCompare hm hl hr e.
   destruct (deep_normal_whnf_lambda_inv Σ Γ f TL nTL S
@@ -5335,7 +5335,7 @@ Theorem deep_branches_comparison {cf : checker_flags} {gc : GuardChecker} {gcc :
   All2 (fun cdecl br =>
     eq_context_upto_names br.(bcontext)
       (cstr_branch_context ci.(ci_ind) md cdecl)) ctors brs' ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     Γ p brs brs'
     (case_branch_types ci md id p (case_predicate_term ci md id p) k ctors brs).
 Proof.
@@ -5410,7 +5410,7 @@ Qed.
 
 Lemma typing_sorts_eq {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ)
     {Δ Δ' t T} :
-  ctx_sorts_eq Δ Δ' -> wf_local Σ Δ' -> typing Σ Δ t T -> typing Σ Δ' t T.
+  ctx_sorts_eq Δ Δ' -> wf_local Σ Δ' -> Σ ⨾ Δ ⊢ t : T -> Σ ⨾ Δ' ⊢ t : T.
 Proof.
   intros he hw ht.
   pose proof (h := typing_rename (Σ := Σ) (f := ren_id) hw
@@ -5426,8 +5426,8 @@ Qed.
 Lemma wf_local_subst_instance_at {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     (wfΣ : wf Σ) Γ u v Θ :
   cmp_universe_instance (eq_universe Σ ) u v ->
-  wf_local Σ (Γ ,,, subst_instance u Θ) ->
-  wf_local Σ (Γ ,,, subst_instance v Θ) ->
+  wf_local Σ (Γ ,,, Θ@[u]) ->
+  wf_local Σ (Γ ,,, Θ@[v]) ->
   wf_local Σ (Γ ,,, subst_instance_at u v Θ).
 Proof.
   intro hi.
@@ -5495,10 +5495,10 @@ Qed.
 Lemma subst_context_params_expand_lets u (mdecl : mutual_inductive_body)
     (idecl : one_inductive_body) params sparams :
   context_assumptions (ind_params mdecl) = #|params| ->
-  context_subst (subst_instance u (ind_params mdecl)) params sparams ->
-  subst_context sparams 0 (subst_instance u (ind_indices idecl)) =
+  context_subst (ind_params mdecl)@[u] params sparams ->
+  subst_context sparams 0 (ind_indices idecl)@[u] =
   subst_context (List.rev params) 0
-    (subst_instance u (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))).
+    (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[u].
 Proof.
   intros hnp hsub.
   assert (hcapars : context_assumptions (subst_instance u (ind_params mdecl))
@@ -5519,17 +5519,15 @@ Lemma conv_subslet2_indices {cf : checker_flags} {gc : GuardChecker} {Σ : globa
   context_assumptions (ind_params mdecl) = #|params'| ->
   #|sind| = #|ind_indices idecl| ->
   #|sind'| = #|ind_indices idecl| ->
-  context_subst (subst_instance u (ind_params mdecl)) params sparams ->
-  context_subst (subst_instance v (ind_params mdecl)) params' sparams' ->
+  context_subst (ind_params mdecl)@[u] params sparams ->
+  context_subst (ind_params mdecl)@[v] params' sparams' ->
   conv_subslet2 (Σ := Σ) Γ (sind ++ sparams) (sind' ++ sparams')
     (ind_telescope mdecl idecl u) (ind_telescope mdecl idecl v) ->
   conv_subslet2 (Σ := Σ) Γ sind sind'
     (subst_context (List.rev params) 0
-       (subst_instance u
-          (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))))
+       (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[u])
     (subst_context (List.rev params') 0
-       (subst_instance v
-          (expand_lets_ctx (ind_params mdecl) (ind_indices idecl)))).
+       (expand_lets_ctx (ind_params mdecl) (ind_indices idecl))@[v]).
 Proof.
   intros hnp hnp' hl hl' hsp hsp' h.
   rw /ind_telescope !subst_instance_app_ctx in h.
@@ -5565,14 +5563,14 @@ Lemma case_predicate_conv_subslet {cf : checker_flags} {gc : GuardChecker} {gcc 
     p.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl
     idecl p'.(pindices) (case_predicate_context ci.(ci_ind) mdecl idecl p') ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
   cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices))
     (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-  convSpec0 typing Σ Γ  c c'
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
+  Σ ⨾ Γ ⊢ c ≡ c' :
+    tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
   ∑ sind sind',
     context_subst (case_predicate_context ci.(ci_ind) mdecl idecl p)
       (p.(pindices) ++ [c]) (c :: sind) ×
@@ -5667,9 +5665,9 @@ Lemma case_conv_predicate {cf : checker_flags} {gc : GuardChecker} {Σ : global_
     (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
   cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
-  convSpec0 typing Σ (Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p)
-     p.(preturn) p'.(preturn) (tSort ps) ->
-  conv_predicate (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) mdecl idecl p ⊢
+     p.(preturn) ≡ p'.(preturn) : tSort ps ->
+  conv_predicate (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     (eq_universe Σ ) Γ p p'
     (List.rev (ind_telescope mdecl idecl p.(puinst))) ps.
 Proof.
@@ -5724,7 +5722,7 @@ Lemma normal_ctx_bridge_typing_app {cf : checker_flags} {gc : GuardChecker} {gcc
     {Σ : global_env_ext} (wfΣ : wf Σ) {Γ Δ Θ t T} :
   normal_ctx_bridge Σ Γ Δ -> wf_local Σ Γ ->
   wf_local Σ (Δ ,,, Θ) ->
-  typing Σ (Δ ,,, Θ) t T -> typing Σ (Γ ,,, Θ) t T.
+  Σ ⨾ Δ ,,, Θ ⊢ t : T -> Σ ⨾ Γ ,,, Θ ⊢ t : T.
 Proof.
   intros [Ξ0 [hm0 [he0 hw0]]] hwΓ hw ht.
   pose proof (hwΞ := wf_local_data_eq_app wfΣ Θ he0 hw0 hw).
@@ -5823,29 +5821,29 @@ Lemma case_result_types_assembled {cf : checker_flags} {gc : GuardChecker} {gcc 
   let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
   wf_local Σ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
     p.(pindices) predctx ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
-  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl
     idecl p'.(pindices) predctx' ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
   eq_sort Σ  ps' ps ->
   cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices))
     (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-  convSpec0 typing Σ Γ  c c'
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
-  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn)
-    (tSort ps) ->
+  Σ ⨾ Γ ⊢ c ≡ c' :
+    tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) ≡ p'.(preturn) :
+    tSort ps ->
   normal_ctx_data_eq predctx' Ξ ->
   wf_local Σ (Γ ,,, Ξ) ->
   conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
   conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  convSpec0 typing Σ Γ  (case_type predctx p p.(pindices) c)
-    (case_type predctx' p' p'.(pindices) c') (tSort ps).
+  Σ ⨾ Γ ⊢ case_type predctx p p.(pindices) c ≡
+    case_type predctx' p' p'.(pindices) c' : tSort ps.
 Proof.
   intros predctx predctx' hwΓ hd hret hside hc hret' hside' hc'
     es hu hargs cscrut cret hdata hwΞ hcc hcc2.
@@ -5865,35 +5863,35 @@ Lemma case_comparison_assembled {cf : checker_flags} {gc : GuardChecker} {gcc : 
   let predctx' := case_predicate_context ci.(ci_ind) mdecl idecl p' in
   wf_local Σ Γ ->
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
     p.(pindices) predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps mdecl idecl
     (case_motive predctx p) brs ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
-  Σ ;;; Γ ,,, predctx' |- p'.(preturn) : tSort ps' ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  Σ ⨾ Γ ,,, predctx' ⊢ p'.(preturn) : tSort ps' ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl
     idecl p'.(pindices) predctx' ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p' ps' mdecl idecl
     (case_motive predctx' p') brs' ->
-  Σ ;;; Γ |- c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
+  Σ ⨾ Γ ⊢ c' : tInd ci.(ci_ind) p'.(puinst) (p'.(pparams) ++ p'.(pindices)) ->
   eq_sort Σ  ps ps' -> eq_sort Σ  ps' ps ->
   cmp_universe_instance (eq_universe Σ ) p.(puinst) p'.(puinst) ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ (p.(pparams) ++ p.(pindices))
     (p'.(pparams) ++ p'.(pindices))
     (List.rev (ind_telescope mdecl idecl p.(puinst))) ->
-  convSpec0 typing Σ Γ  c c'
-    (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A)
+  Σ ⨾ Γ ⊢ c ≡ c' :
+    tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ->
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A)
     Γ p brs brs' typs ->
-  convSpec0 typing Σ (Γ ,,, predctx)  p.(preturn) p'.(preturn)
-    (tSort ps) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) ≡ p'.(preturn) :
+    tSort ps ->
   normal_ctx_data_eq predctx' Ξ ->
   wf_local Σ (Γ ,,, Ξ) ->
   conv_ctx Σ (Γ ,,, Ξ) (Γ ,,, predctx) ->
   conv_ctx Σ (Γ ,,, predctx) (Γ ,,, Ξ) ->
-  convSpec0 typing Σ Γ  (tCase ci p c brs) (tCase ci p' c' brs')
-    (case_type predctx p p.(pindices) c).
+  Σ ⨾ Γ ⊢ tCase ci p c brs ≡ tCase ci p' c' brs' :
+    case_type predctx p p.(pindices) c.
 Proof.
   intros predctx predctx' hwΓ hd hret hside hbr hc hret' hside' hbr' hc'
     esort es hu hargs cscrut cbrs cret hdata hwΞ hcc hcc2.
@@ -5919,12 +5917,12 @@ Lemma normal_derivation_neutral_fix_inv {cf : checker_flags} {gc : GuardChecker}
   ∑ mfix decl args A',
     t = mkApps (tFix mfix idx) args ×
     nth_error mfix idx = Some decl ×
-    typing Σ Γ (mkApps (tFix mfix idx) args) A' ×
+    Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : A' ×
     fix_guard Σ Γ mfix ×
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
     wf_fixpoint Σ mfix ×
-    All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ×
+    All (fun ob => Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob × Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) (guard_obligations Σ mfix) ×
     deep_mfix Σ Γ (fix_context mfix) mfix nds ×
     deep_spine Σ Γ (tFix mfix idx) decl.(dtype) args nargs A'.
 Proof.
@@ -5989,7 +5987,7 @@ Definition normal_spine_inv_property {cf : checker_flags} {gc : GuardChecker}
   match j with
   | nj_spine Γ h T args n A =>
       (n = nfNil -> args = [] ×
-        (forall g, typing Σ Γ g T -> typing Σ Γ g A)) ×
+        (forall g, Σ ⨾ Γ ⊢ g : T -> Σ ⨾ Γ ⊢ g : A)) ×
       (forall r sa sb nA nB narg rest,
         n = nfCons (nfArg r sa sb nA nB narg) rest ->
         ∑ a args0 C,
@@ -6003,9 +6001,9 @@ Definition normal_spine_inv_property {cf : checker_flags} {gc : GuardChecker}
           deep_spine Σ Γ
             (tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
               h a.(aa_arg)) C args0 rest A ×
-          (Σ ;;; Γ |- tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
+          (Σ ⨾ Γ ⊢ tApp a.(aa_name) a.(aa_sdom) a.(aa_scod) a.(aa_dom) a.(aa_cod)
               h a.(aa_arg) : C) ×
-          (Σ ;;; Γ |- h : tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
+          (Σ ⨾ Γ ⊢ h : tProd a.(aa_name) a.(aa_sdom) a.(aa_scod)
               a.(aa_dom) a.(aa_cod)))
   | _ => unit
   end.
@@ -6051,9 +6049,9 @@ Theorem deep_spine_comparison {cf : checker_flags} {gc : GuardChecker} {gcc : PC
   deep_spine Σ Δ g T' args' nargs' B ->
   normal_form_eqb Σ nargs nargs' = true ->
   spine_comparison_sound Σ nargs ->
-  typing Σ Γ f T -> typing Σ Δ g T' ->
-  convSpec0 typing Σ Γ  f g T ->
-  convSpec0 typing Σ Γ  (mkApps f args) (mkApps g args') A.
+  Σ ⨾ Γ ⊢ f : T -> Σ ⨾ Δ ⊢ g : T' ->
+  Σ ⨾ Γ ⊢ f ≡ g : T ->
+  Σ ⨾ Γ ⊢ mkApps f args ≡ mkApps g args' : A.
 Proof.
   intro nargs. induction nargs;
     intros nargs' T T' A B args args' f g hm hL hR e hsound htf htg cfg;
@@ -6199,7 +6197,7 @@ Lemma raised_bodies Γ fl fm :
   normal_ctx_bridge Σ (Γ ,,, fl) (Γ ,,, fm) -> #|fl| = #|fm| -> wf_local Σ (Γ ,,, fl) ->
   forall mfix LU, mfix_raises mfix LU ->
   All (on_def_body (lift_typing1 (typing Σ)) fm Γ) mfix ->
-  All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort)) × isSortRel d.(dsort) d.(dname).(binder_relevance)) mfix ->
+  All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort) × isSortRel d.(dsort) d.(dname).(binder_relevance)) mfix ->
   All (on_def_body (lift_typing1 (typing Σ)) fl Γ) LU.
 Proof.
   intros hm hlen hwU mfix LU hr.
@@ -6307,9 +6305,9 @@ Proof.
 Qed.
 
 Lemma raises_up_premise Γ mfix LU :
-  All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) mfix ->
+  All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) mfix ->
   mfix_raises mfix LU ->
-  conv_mfixpoint_up (fun Γ t u A => convSpec0 typing Σ Γ  t u A)
+  conv_mfixpoint_up (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A)
     (leq_sort (global_ext_constraints Σ)) Γ mfix LU.
 Proof.
   intros ht hr. induction hr as [|d e ds es [U [-> [wU lU]]] _ ih]; depelim ht; constructor; [|exact (ih ht)].
@@ -6320,7 +6318,7 @@ Qed.
 
 Lemma on_def_type_typing {Γ mfix} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
-  All (fun d => typing Σ Γ d.(dtype) (tSort d.(dsort))) mfix.
+  All (fun d => Σ ⨾ Γ ⊢ d.(dtype) : tSort d.(dsort)) mfix.
 Proof.
   intro h. induction h; constructor; [|exact IHh]. exact (unlift_TypUniv p).
 Qed.
@@ -6337,9 +6335,9 @@ Lemma fix_up_assembly Γ mfix mfix' idx decl :
   All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix) ->
   All (on_obligation (typing Σ) Γ) (guard_obligations Σ mfix') ->
   All2 (mfix_types_up Γ) mfix mfix' ->
-  All2 (fun d d' => convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+  All2 (fun d d' => Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
     (lift0 #|fix_context mfix| d.(dtype))) mfix mfix' ->
-  convSpec0 typing Σ Γ  (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
+  Σ ⨾ Γ ⊢ tFix mfix idx ≡ tFix mfix' idx : decl.(dtype).
 Proof.
   intros hnth hwΓ hgL hgR htyL hbodL htyR hbodR hwfL hwfR hobL hobR htypes hbodies.
   destruct (All2_nth_error_Some _ _ htypes hnth) as [decl' [hnth' hdu]].
@@ -6403,9 +6401,9 @@ Lemma cofix_up_assembly Γ mfix mfix' idx decl :
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
   All2 (mfix_types_up Γ) mfix mfix' ->
-  All2 (fun d d' => convSpec0 typing Σ (Γ ,,, fix_context mfix)  d.(dbody) d'.(dbody)
+  All2 (fun d d' => Σ ⨾ Γ ,,, fix_context mfix ⊢ d.(dbody) ≡ d'.(dbody) :
     (lift0 #|fix_context mfix| d.(dtype))) mfix mfix' ->
-  convSpec0 typing Σ Γ  (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
+  Σ ⨾ Γ ⊢ tCoFix mfix idx ≡ tCoFix mfix' idx : decl.(dtype).
 Proof.
   intros hnth hwΓ hgL hgR htyL hbodL htyR hbodR hwfL hwfR htypes hbodies.
   destruct (All2_nth_error_Some _ _ htypes hnth) as [decl' [hnth' hdu]].
@@ -6532,7 +6530,7 @@ Lemma normal_ctx_bridge_fix_context_gen {cf : checker_flags} {gc : GuardChecker}
   wf_local Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix) ->
   wf_local Σ (Δ ,,, Θ' ,,, fix_context_gen #|Θ| mfix') ->
   All2 (fun d d' =>
-    convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort) ×
     eq_binder_annot d.(dname) d'.(dname) ×
     normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix' ->
   normal_ctx_bridge Σ (Γ ,,, Θ ,,, fix_context_gen #|Θ| mfix)
@@ -6570,7 +6568,7 @@ Theorem normal_ctx_bridge_fix_context {cf : checker_flags} {gc : GuardChecker} {
   wf_local Σ (Γ ,,, fix_context mfix) ->
   wf_local Σ (Δ ,,, fix_context mfix') ->
   All2 (fun d d' =>
-    convSpec0 typing Σ Γ  d.(dtype) d'.(dtype) (tSort d.(dsort)) ×
+    Σ ⨾ Γ ⊢ d.(dtype) ≡ d'.(dtype) : tSort d.(dsort) ×
     eq_binder_annot d.(dname) d'.(dname) ×
     normal_sort_eqb Σ d.(dsort) d'.(dsort) = true) mfix mfix' ->
   normal_ctx_bridge Σ (Γ ,,, fix_context mfix) (Δ ,,, fix_context mfix').
@@ -6635,7 +6633,7 @@ Theorem deep_mfix_comparison {cf : checker_flags} {gc : GuardChecker}
   normal_form_eqb Σ nds nds' = true ->
   mfix_comparison_sound Σ nds ->
   All2 (fun d d' =>
-    convSpec0 typing Σ (Γ ,,, Ξ)  d.(dbody) d'.(dbody)
+    Σ ⨾ Γ ,,, Ξ ⊢ d.(dbody) ≡ d'.(dbody) :
       (lift0 #|Ξ| d.(dtype))) mfix mfix'.
 Proof.
   induction mfix as [|d ds ih];
@@ -6682,10 +6680,10 @@ Lemma normal_derivation_neutral_case_empty_inv {cf : checker_flags} {gc : GuardC
     p.(psort) = pso × ni = normal_instance p.(puinst) ×
     declared_inductive Σ ci.(ci_ind) md' id' ×
     id'.(ind_ctors) = [] ×
-    typing Σ Γ (tCase ci p c [])
-      (case_result_type ci md' id' p p.(pindices) c) ×
-    typing Σ Γ c
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+    Σ ⨾ Γ ⊢ tCase ci p c [] :
+      case_result_type ci md' id' p p.(pindices) c ×
+    Σ ⨾ Γ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ×
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' p.(pindices)
       (case_predicate_context ci.(ci_ind) md' id' p) ×
@@ -6728,10 +6726,10 @@ Lemma normal_derivation_neutral_case_inv {cf : checker_flags} {gc : GuardChecker
     ci.(ci_ind) = ind × ci.(ci_npar) = npar × ci.(ci_relevance) = r ×
     p.(psort) = pso × ni = normal_instance p.(puinst) ×
     declared_inductive Σ ci.(ci_ind) md' id' ×
-    typing Σ Γ (tCase ci p c brs)
-      (case_result_type ci md' id' p p.(pindices) c) ×
-    typing Σ Γ c
-      (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))) ×
+    Σ ⨾ Γ ⊢ tCase ci p c brs :
+      case_result_type ci md' id' p p.(pindices) c ×
+    Σ ⨾ Γ ⊢ c :
+      tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)) ×
     case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p s0
       md' id' p.(pindices)
       (case_predicate_context ci.(ci_ind) md' id' p) ×
@@ -6823,14 +6821,14 @@ Proof. destruct al; cbn; [apply is_allowed_elimination_sup|discriminate]. Qed.
     [U], is the raise of the spine applying the return type itself. *)
 Lemma raised_spine {Γ Δ args t ps U} :
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  Σ ;;; Γ ,,, Δ |- t : tSort ps ->
+  Σ ⨾ Γ ,,, Δ ⊢ t : tSort ps ->
   wf_sort Σ U -> leq_sort Σ ps U ->
-  convSpec0 typing Σ Γ
-    (mkApps (it_mkLambda_or_LetIn Δ (tSort U) (Sort.super U) (tUp ps U t))
-      (app_spine Δ (Sort.super U) (tSort U) args))
-    (tUp ps U (mkApps (it_mkLambda_or_LetIn Δ (tSort ps) (Sort.super ps) t)
-      (app_spine Δ (Sort.super ps) (tSort ps) args)))
-    (tSort U).
+  Σ ⨾ Γ ⊢
+    mkApps (it_mkLambda_or_LetIn Δ (tSort U) (Sort.super U) (tUp ps U t))
+      (app_spine Δ (Sort.super U) (tSort U) args) ≡
+    tUp ps U (mkApps (it_mkLambda_or_LetIn Δ (tSort ps) (Sort.super ps) t)
+      (app_spine Δ (Sort.super ps) (tSort ps) args)) :
+    tSort U.
 Proof.
   intros hi ht hU hle.
   pose proof (hwΔ := typing_wf_local ht).
@@ -6861,11 +6859,11 @@ Lemma raised_branch_type {Γ ci p ps md id cd br k indices U} :
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) ->
   wf_local Σ (Γ ,,, oldtype.1) ->
-  typing Σ (Γ ,,, oldtype.1) oldtype.2 (tSort ps) ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, oldtype.1 ⊢ oldtype.2 : tSort ps ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
   wf_sort Σ U -> leq_sort Σ ps U ->
   (newtype.1 = oldtype.1) ×
-  convSpec0 typing Σ (Γ ,,, oldtype.1)  newtype.2 (tUp ps U oldtype.2) (tSort U).
+  Σ ⨾ Γ ,,, oldtype.1 ⊢ newtype.2 ≡ tUp ps U oldtype.2 : tSort U.
 Proof.
   intros predctx oldtype newtype declared selected side alpha wfBranch sorted hret hU hle.
   split; [reflexivity|].
@@ -6909,14 +6907,14 @@ Qed.
 Lemma raised_case_parts {Γ ci p c ps md id U indices brs} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     (case_motive predctx p) brs ->
   wf_sort Σ U -> leq_sort Σ ps U ->
   is_allowed_ind_elimination id.(ind_kelim) U ->
-  (Σ ;;; Γ ,,, predctx |- (lift_predicate p U).(preturn) : tSort U) ×
+  (Σ ⨾ Γ ,,, predctx ⊢ (lift_predicate p U).(preturn) : tSort U) ×
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci
     (lift_predicate p U) U md id indices predctx ×
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci
@@ -6944,14 +6942,14 @@ Qed.
 Lemma raised_case_typing {Γ ci p c brs indices ps md id U} :
   let predctx := case_predicate_context ci.(ci_ind) md id p in
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id
     (case_motive predctx p) brs ->
   wf_sort Σ U -> leq_sort Σ ps U ->
   is_allowed_ind_elimination id.(ind_kelim) U ->
-  Σ ;;; Γ |- tCase ci (lift_predicate p U) c brs : case_type predctx p indices c.
+  Σ ⨾ Γ ⊢ tCase ci (lift_predicate p U) c brs : case_type predctx p indices c.
 Proof.
   intros predctx hd hret hc side hbr hU hle hallowed.
   assert (eps : p.(psort) = ps) by (destruct side; assumption).
@@ -6978,9 +6976,9 @@ Lemma case_branch_typing_types_gen {Γ ci q ps md id} :
     let brctxty := case_branch_type ci.(ci_ind) md id q br
       (case_predicate_term ci md id q) i cdecl in
     (wf_local Σ (Γ ,,, brctxty.1) ×
-    ((typing Σ (Γ ,,, brctxty.1) br.(bbody) (brctxty.2)) ×
-    (typing Σ (Γ ,,, brctxty.1) brctxty.2 (tSort ps))))) k ctors brs ->
-  All2 (fun br ty => typing Σ (Γ ,,, inst_case_branch_context q br) br.(bbody) ty)
+    ((Σ ⨾ Γ ,,, brctxty.1 ⊢ br.(bbody) : brctxty.2) ×
+    (Σ ⨾ Γ ,,, brctxty.1 ⊢ brctxty.2 : tSort ps)))) k ctors brs ->
+  All2 (fun br ty => Σ ⨾ Γ ,,, inst_case_branch_context q br ⊢ br.(bbody) : ty)
     brs (case_branch_types ci md id q (case_predicate_term ci md id q) k ctors brs).
 Proof.
   intros k ctors brs h.
@@ -6991,9 +6989,9 @@ Qed.
 
 Lemma conv_branches_retype {Γ p q brs brs' typs typs'} :
   (forall br, inst_case_branch_context q br = inst_case_branch_context p br) ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ p brs brs' typs ->
-  All2 (fun br ty => typing Σ (Γ ,,, inst_case_branch_context q br) br.(bbody) ty) brs typs' ->
-  conv_branches (fun Γ0 t u A => convSpec0 typing Σ Γ0  t u A) Γ q brs brs' typs'.
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A) Γ p brs brs' typs ->
+  All2 (fun br ty => Σ ⨾ Γ ,,, inst_case_branch_context q br ⊢ br.(bbody) : ty) brs typs' ->
+  conv_branches (fun Γ0 t u A => Σ ⨾ Γ0 ⊢ t ≡ u : A) Γ q brs brs' typs'.
 Proof.
   intros eq h. induction h as [|br br' ty brs0 brs0' tys0 hb h IHh] in typs' |- *;
     intros ht; depelim ht; constructor.
@@ -7427,12 +7425,12 @@ Qed.
     left context, the guard condition travelling along nothing else. *)
 Lemma typing_fix_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ mfix idx T} :
-  typing Σ Γ (tFix mfix idx) T ->
+  Σ ⨾ Γ ⊢ tFix mfix idx : T ->
   fix_guard Σ Γ mfix ×
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
   wf_fixpoint Σ mfix ×
-  All (fun ob => typing Σ Γ (ob_lambda ob) (ob_pi ob) × typing Σ Γ (ob_pi ob) (tSort (ob_pi_sort ob))) (guard_obligations Σ mfix).
+  All (fun ob => Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob × Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob)) (guard_obligations Σ mfix).
 Proof.
   intro h. depind h.
   all: try solve [match goal with IH : _ |- _ => exact IH end].
@@ -7524,7 +7522,7 @@ Lemma deep_normal_cofix_certificate {cf : checker_flags} {gc : GuardChecker}
   ∑ mfix decl args T TL,
     deep_red_term Σ Γ t (mkApps (tCoFix mfix idx) args) TL s ×
     nth_error mfix idx = Some decl ×
-    typing Σ Γ (mkApps (tCoFix mfix idx) args) TL ×
+    Σ ⨾ Γ ⊢ mkApps (tCoFix mfix idx) args : TL ×
     cofix_guard Σ Γ mfix ×
     All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
     All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
@@ -7542,7 +7540,7 @@ Qed.
 
 Lemma typing_cofix_block {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
     {Γ mfix idx T} :
-  typing Σ Γ (tCoFix mfix idx) T ->
+  Σ ⨾ Γ ⊢ tCoFix mfix idx : T ->
   cofix_guard Σ Γ mfix ×
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ×
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) mfix ×
@@ -7603,7 +7601,7 @@ Qed.
 (** Two primitive values whose forms agree are convertible once both are
     typed: scalars by [conv_Prim] with literal equality, arrays componentwise. *)
 Lemma prim_typing_hyps_of {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
-    {Γ p T} : typing Σ Γ (tPrim p) T ->
+    {Γ p T} : Σ ⨾ Γ ⊢ tPrim p : T ->
   ∑ prim_ty cdecl, primitive_constant Σ (prim_val_tag p) = Some prim_ty ×
     declared_constant Σ prim_ty cdecl × primitive_invariants (prim_val_tag p) cdecl ×
     primitive_typing_hyps typing Σ Γ p.
@@ -7652,7 +7650,7 @@ Lemma deep_prims_comparison {cf : checker_flags} {gc : GuardChecker}
   forall vs ws n m, normal_ctx_bridge Σ Γ Δ ->
   deep_prims Σ Γ A nA s vs n -> deep_prims Σ Δ B mA s' ws m ->
   normal_form_eqb Σ n m = true -> args_comparison_sound Σ n ->
-  All2 (fun v w => convSpec0 typing Σ Γ  v w A) vs ws.
+  All2 (fun v w => Σ ⨾ Γ ⊢ v ≡ w : A) vs ws.
 Proof.
   intros vs. induction vs as [|v vs IH]; intros ws n m hm hv hw e sound;
     unfold deep_prims in hv, hw; depelim hv; depelim hw; try discriminate; try nf_up_absurd.
@@ -8302,7 +8300,7 @@ Proof.
   assert (hid : DeepNormalContextComparisonAt Σ (nf_strip_el h) ×
                 DeepTypeElUpperAt Σ (nf_strip_el h)).
   { rewrite (nf_strip_el_id _ hne). split; assumption. }
-  unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  unfold el_arg. destruct (up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact hid.
   - cbn [nf_strip_el]. split; assumption.
   - destruct (up_core D); try exact hid. destruct (up_core C); try exact hid.
@@ -8358,12 +8356,12 @@ Definition indV_inv_property (j : normalization_judgment) : Type :=
         (m = masked_instance v u) ×
         (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
         deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ×
-        typing Σ Γ (tInd i u args) (tSort sl) ×
+        Σ ⨾ Γ ⊢ tInd i u args : tSort sl ×
         eq_sort Σ sl (subst_instance_sort u idecl.(ind_sort)) ×
         wf_sort Σ S0 ×
         leq_sort Σ sl S0 ×
         eq_sort Σ S0 s ×
-        convSpec0 typing Σ Γ T (tUp sl S0 (tInd i u args)) (tSort S0)
+        Σ ⨾ Γ ⊢ T ≡ tUp sl S0 (tInd i u args) : tSort S0
   | _ => unit
   end.
 
@@ -8411,8 +8409,8 @@ Qed.
 
 Lemma conv_ctx_inst_of_pairs_plain Γ args args' Ξ :
   ctx_inst (typing Σ) Γ args Ξ ->
-  All2 (fun a b => forall T, typing Σ Γ a T -> convSpec0 typing Σ Γ a b T) args args' ->
-  conv_ctx_inst (fun Γ t u T => convSpec0 typing Σ Γ t u T) Γ args args' Ξ.
+  All2 (fun a b => forall T, Σ ⨾ Γ ⊢ a : T -> Σ ⨾ Γ ⊢ a ≡ b : T) args args' ->
+  conv_ctx_inst (fun Γ t u T => Σ ⨾ Γ ⊢ t ≡ u : T) Γ args args' Ξ.
 Proof.
   intro h. induction h in args' |- *; intro hp.
   - depelim hp. constructor.
@@ -8435,10 +8433,10 @@ Lemma deep_normal_at_prod_inv Γ g n na a b X Y nA sA :
   Sort.is_sprop sA = false ->
   ∑ f1 r nD nC nb,
     (n = nfLambda r a b nD nC nb) ×
-    convSpec0 typing Σ Γ g f1 (tProd na a b X Y) ×
+    Σ ⨾ Γ ⊢ g ≡ f1 : tProd na a b X Y ×
     deep_normal Σ (Γ ,, vass na a X)
       (tApp na a b (lift0 1 X) (lift 1 1 Y) (lift0 1 f1) (tRel 0)) nb Y nC b ×
-    typing Σ Γ g (tProd na a b X Y).
+    Σ ⨾ Γ ⊢ g : tProd na a b X Y.
 Proof.
   intros h hs. unfold deep_normal in h. depelim h.
   2:{ discriminate hs. }
@@ -8453,12 +8451,11 @@ Proof.
 Qed.
 
 Lemma deep_args_tel_cons_inv Γ args na ty sd s w (tel0 : context) n :
-  deep_args Σ Γ args (subst_telescope s 0 (subst_instance w
-    ({| decl_name := na; decl_body := None; decl_type := ty; decl_sort := sd |} :: tel0))) n ->
+  deep_args Σ Γ args (subst_telescope s 0 ({| decl_name := na; decl_body := None; decl_type := ty; decl_sort := sd |} :: tel0)@[w]) n ->
   ∑ a rest nh nr nA,
     (args = a :: rest) × (n = nfCons nh nr) ×
-    deep_normal Σ Γ a nh (subst0 s (subst_instance w ty)) nA (subst_instance_sort w sd) ×
-    deep_args Σ Γ rest (subst_telescope (a :: s) 0 (subst_instance w tel0)) nr.
+    deep_normal Σ Γ a nh (subst0 s ty@[w]) nA (subst_instance_sort w sd) ×
+    deep_args Σ Γ rest (subst_telescope (a :: s) 0 tel0@[w]) nr.
 Proof.
   rewrite PCUICUnivSubst.subst_instance_cons subst_telescope_cons. cbn.
   unfold deep_args. intro h. depelim h.
@@ -8487,7 +8484,7 @@ Qed.
 
 Lemma ind_typing_consistent Γ i u args T mdecl idecl :
   declared_inductive Σ i mdecl idecl ->
-  typing Σ Γ (tInd i u args) T ->
+  Σ ⨾ Γ ⊢ tInd i u args : T ->
   consistent_instance_ext Σ mdecl.(ind_universes) u.
 Proof.
   intros hd tI.

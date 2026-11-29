@@ -139,7 +139,7 @@ Context {cf : checker_flags} {Σ : global_env_ext} (wfΣ : wf Σ)
  (outside : genv_agree (fun name => negb (owner.(inductive_mind) == name)) g g').
 Theorem uniform_source_interpretation parameters Γ source target T
  (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
- (typed : typing Σ Γ source T) (formals : All (no_ind_occ owner.(inductive_mind)) parameters)
+ (typed : Σ ⨾ Γ ⊢ source : T) (formals : All (no_ind_occ owner.(inductive_mind)) parameters)
  v E (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) (hE' : sat_ctx g' v E Γ)
  (slice : forall w args, g.(g_ind) owner u w (map (interp g w E) parameters ++ args) ≡
    g'.(g_ind) owner u w (map (interp g w E) parameters ++ args)) :
@@ -155,7 +155,7 @@ Proof.
 Qed.
 Theorem uniform_source_observation parameters Γ source target T
  (abstraction : comparison_abstract_nested_constructor (convSpec0 typing) Σ owner marker u nrec parameters Γ source target)
- (typed : typing Σ Γ source T) (shape : nested_constructor_telescope owner source)
+ (typed : Σ ⨾ Γ ⊢ source : T) (shape : nested_constructor_telescope owner source)
  (formals : All (no_ind_occ owner.(inductive_mind)) parameters)
  v E values result (hv : satisfies v (global_ext_constraints Σ)) (hE : sat_ctx g v E Γ) (hE' : sat_ctx g' v E Γ)
  (slice : forall w args, g.(g_ind) owner u w (map (interp g w E) parameters ++ args) ≡

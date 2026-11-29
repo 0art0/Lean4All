@@ -35,7 +35,7 @@ Theorem nested_uniform_instance_all u actual abstracted :
 Proof. unfold nested_uniform_instance, nested_constructor_instance. now rw firstn_all skipn_all. Qed.
 
 Theorem nested_uniform_instance_none u actual abstracted :
- nested_uniform_instance u 0 actual abstracted = subst_instance u abstracted.
+ nested_uniform_instance u 0 actual abstracted = abstracted@[u].
 Proof. unfold nested_uniform_instance. cbn [firstn List.rev]. apply subst_empty. Qed.
 
 Theorem nested_uniform_instance_scoped u nrec actual abstracted k :
@@ -73,13 +73,13 @@ Definition nested_uniform_source nrec params s abstracted :=
  it_mkProd_or_LetIn (firstn (#|smash_context [] params| - nrec) (smash_context [] params)) s abstracted.
 
 Lemma nested_uniform_context_instance_firstn u n (Γ : context) :
- subst_instance u (firstn n Γ) = firstn n (subst_instance u Γ).
+ (firstn n Γ)@[u] = firstn n Γ@[u].
 Proof. induction Γ in n |- *; destruct n; cbn; [reflexivity|reflexivity|reflexivity|]. f_equal. exact (IHΓ n). Qed.
 
 Theorem nested_uniform_source_instance u nrec actual params s abstracted :
  #|actual| = context_assumptions params ->
  nested_constructor_instance u (firstn nrec actual) (nested_uniform_source nrec params s abstracted) =
- it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) (subst_instance u s)
+ it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) s@[u]
    (nested_uniform_instance u nrec actual abstracted).
 Proof.
  intro count. unfold nested_constructor_instance, nested_uniform_source,

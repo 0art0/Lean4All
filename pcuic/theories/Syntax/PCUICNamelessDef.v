@@ -42,6 +42,7 @@ Fixpoint nameless (t : term) : bool :=
   | tRel n => true
   | tVar n => true
   | tEvar n l => forallb nameless l
+  | tNat _ _ => true
   | tSort s => true
   | tUp _ _ A => nameless A
   | tUpA T _ f => nameless T && nameless f
@@ -117,6 +118,7 @@ Fixpoint nl (t : term) : term :=
   | tRel n => tRel n
   | tVar n => tVar n
   | tEvar n l => tEvar n (map nl l)
+  | tNat ind value => tNat ind value
   | tSort s => tSort s
   | tUp s s' A => tUp s s' (nl A)
   | tUpA T s' f => tUpA (nl T) s' (nl f)
@@ -142,7 +144,7 @@ Definition nlctx (Γ : context) : context :=
 Definition nl_constant_body c :=
   Build_constant_body
     (nl c.(cst_type)) (option_map nl c.(cst_body)) c.(cst_universes)
-    c.(cst_relevance) c.(cst_quot) c.(cst_height).
+    c.(cst_relevance) c.(cst_quot) c.(cst_height) c.(cst_abbrev).
 
 Definition nl_constructor_body c :=
   {| cstr_name := c.(cstr_name) ;

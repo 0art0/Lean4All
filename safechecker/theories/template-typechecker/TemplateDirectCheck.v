@@ -1,3 +1,4 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
 (* Distributed under the terms of the MIT license. *)
 From MetaRocq.PCUIC Require PCUICPrimitiveFree PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible PCUICWfUniverses PCUICAnnotatedSpine PCUICConversionBoundary.
 From MetaRocq.Utils Require utils.
@@ -10,6 +11,9 @@ From Partial Require Util Partial.
 From Equations Require Equations.
 From Stdlib Require ssreflect ssrbool.
 
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralInference TemplateNatLiteralRule PCUICNatLiteralViewBridge.
+From MetaRocq.Template Require Import TemplateNatRegistration.
+From MetaRocq.PCUIC Require Import PCUICNatLiteralShape.
 (** * TemplateDirectCheck *)
 (** * Structural checking of Template syntax
 
@@ -23,15 +27,25 @@ From Stdlib Require ssreflect ssrbool.
     Unsupported constructors are rejected by this fragment; this is not yet
     the replacement for the environment checker. *)
 Import PCUICPrimitiveFree.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst UniversesDec Universes Reflect.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedTypingBoundary PCUICAnnotatedCumulTyping PCUICAlphaAdmissible PCUICWfUniverses.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionFoundations TemplateConversionSimulations TemplateConversionSplitTotality TemplateAnnotationSearch TemplateDirectConversionModel TemplateConversionBackend TemplateConversionEnvironmentModel.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Equations.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 From MetaRocq.SafeChecker Require TemplateConversionCumul TemplateConversionCumulSound PCUICRaiseLift.
 From MetaRocq.PCUIC Require Import PCUICConversionChain.
 From MetaRocq.PCUIC.Conversion Require PCUICChainCollapse PCUICRaiseJoin.
@@ -48,6 +62,7 @@ Module TB := TemplateBasicAst.
 (** The outer recursion is structural and has no budget. With certified
     metadata, [None] rejects this fragment, including unsupported syntax.
     Partiality in the generic interface belongs to the imported operations. *)
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Definition direct_bind {X Y} (p : partial (option X))
     (k : X -> partial (option Y)) : partial (option Y) :=
   p_bind p (fun answer => match answer with Some x => k x | None => p_ret None end).
@@ -55,7 +70,7 @@ Local Notation "'let*' x ':=' p 'in' q" :=
   (direct_bind p (fun x => q)) (at level 10, x pattern, p at level 100, q at level 200).
 
 Definition direct_head declarations universes
-    `{backend : template_split_backend declarations universes} Γ A :=
+    `{backend : template_split_driver declarations universes} Γ A :=
   template_backend_run declarations universes (split_local (request_whnf Γ A)).
 
 (** Instance checking consumes universe metadata only. The graph decision
@@ -97,7 +112,7 @@ Definition direct_constant declarations
   end).
 
 Definition direct_sort declarations universes
-    `{backend : template_split_backend declarations universes} Γ (inferred : partial (option T.term)) :
+    `{backend : template_split_driver declarations universes} Γ (inferred : partial (option T.term)) :
     partial (option sort) :=
   let* A := inferred in
   let* H := direct_head declarations universes Γ A in
@@ -107,14 +122,14 @@ Definition direct_sort declarations universes
     with the expected one at Cumul (note 105): the checked term is lifted, by
     a sort lift or by an arity lift, and Template shows neither. *)
 Definition direct_check declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (inferred : partial (option T.term)) A : partial (option unit) :=
   let* B := inferred in
   let* plan := direct_backend_cumul declarations universes Γ B A in
   p_ret (match plan with Some _ => Some tt | None => None end).
 
 Definition direct_product declarations universes
-    `{backend : template_split_backend declarations universes} Γ na A
+    `{backend : template_split_driver declarations universes} Γ na A
     (domain : partial (option T.term))
     (codomain : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -128,14 +143,14 @@ Definition direct_product declarations universes
     products syntactically (note 65), so the codomain of a raised product is
     the one the inference built. *)
 Definition direct_product_view declarations universes
-    `{backend : template_split_backend declarations universes} Γ F : partial (option T.term) :=
+    `{backend : template_split_driver declarations universes} Γ F : partial (option T.term) :=
   match F with
   | T.tProd _ _ _ => p_ret (Some F)
   | _ => direct_head declarations universes Γ F
   end.
 
 Definition direct_application declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* F := function_type in
@@ -150,7 +165,7 @@ Definition direct_application declarations universes
   end.
 
 Definition direct_lambda declarations universes
-    `{backend : template_split_backend declarations universes} Γ na A
+    `{backend : template_split_driver declarations universes} Γ na A
     (domain : partial (option T.term))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
   let* sa := direct_sort declarations universes Γ domain in
@@ -159,25 +174,25 @@ Definition direct_lambda declarations universes
   else p_ret None.
 
 Definition direct_let declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) b A
+    `{backend : template_split_driver declarations universes} Γ (na : aname) b A
     (declared_type : partial (option T.term))
     (bound : T.term -> partial (option unit))
     (body : unit -> partial (option T.term)) : partial (option T.term) :=
   let* s := direct_sort declarations universes Γ declared_type in
   if eqb (relevance_of_sort s) na.(binder_relevance) then
     let* _ := bound A in
-    let* B := body tt in p_ret (Some (T.subst0 [b] B))
+    let* B := body tt in p_ret (Some (TemplateSyntaxSharing.shared_subst0 [b] B))
   else p_ret None.
 
 Definition direct_apply declarations universes
-    `{backend : template_split_backend declarations universes} Γ a
+    `{backend : template_split_driver declarations universes} Γ a
     (function_type : partial (option T.term))
     (argument : T.term -> partial (option unit)) : partial (option T.term) :=
   let* B := direct_application declarations universes Γ function_type argument in
-  p_ret (Some (T.subst0 [a] B)).
+  p_ret (Some (TemplateSyntaxSharing.shared_subst0 [a] B)).
 
 Fixpoint direct_spine declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (arguments : list (T.term * (T.term -> partial (option unit))))
     (function_type : partial (option T.term)) : partial (option T.term) :=
   match arguments with
@@ -194,7 +209,7 @@ Fixpoint direct_spine declarations universes
     annotation and its body against the weakened expected type. Neither
     ever eta expands. *)
 Definition direct_check_lambda declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) D
+    `{backend : template_split_driver declarations universes} Γ (na : aname) D
     (domain : partial (option T.term))
     (body : T.Env.context -> T.term -> partial (option unit))
     (fallback : T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
@@ -210,13 +225,13 @@ Definition direct_check_lambda declarations universes
   end.
 
 Definition direct_check_let declarations universes
-    `{backend : template_split_backend declarations universes} Γ (na : aname) b D
+    `{backend : template_split_driver declarations universes} Γ (na : aname) b D
     (declared_type : partial (option T.term))
     (bound : T.term -> partial (option unit))
     (body : T.Env.context -> T.term -> partial (option unit)) (A : T.term) : partial (option unit) :=
   let* s := direct_sort declarations universes Γ declared_type in
   if eqb (relevance_of_sort s) na.(binder_relevance) then
-    let* _ := bound D in body (T.Env.vdef na b D :: Γ) (T.lift0 1 A)
+    let* _ := bound D in body (T.Env.vdef na b D :: Γ) (TemplateSyntaxSharing.shared_lift0 1 A)
   else p_ret None.
 
 (** * Redex heads (notes 62 and 65)
@@ -228,7 +243,7 @@ Definition direct_check_let declarations universes
     expected sort.  The result is checked against [Q] by the caller after
     instantiation. *)
 Fixpoint direct_interpolate declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (Γc Γq : T.Env.context) (C Q : T.term) {struct C} : partial (option T.term) :=
   match C with
   | T.tProd na D C' =>
@@ -254,7 +269,7 @@ Fixpoint direct_interpolate declarations universes
     of the head type [X] inferred so far, and the codomain is interpolated
     against the type the rest of the spine requires. *)
 Fixpoint direct_spine_interpolant declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (X : T.term) (arguments : list (T.term * (T.term -> partial (option unit))))
     (A : T.term) {struct arguments} : partial (option T.term) :=
   match arguments with
@@ -272,10 +287,10 @@ Fixpoint direct_spine_interpolant declarations universes
       match H with
       | T.tProd na E C =>
           let* _ := argument E in
-          let* Q := direct_spine_interpolant declarations universes Γ (T.subst0 [a] C) rest A in
+          let* Q := direct_spine_interpolant declarations universes Γ (TemplateSyntaxSharing.shared_subst0 [a] C) rest A in
           let* P := direct_interpolate declarations universes (T.Env.vass na E :: Γ) Γ C Q in
           let* answer := infer_template_backend_conversion declarations universes Γ
-            (T.subst0 [a] P) Q in
+            (TemplateSyntaxSharing.shared_subst0 [a] P) Q in
           p_ret (if answer then Some (T.tProd na E P) else None)
       | _ => p_ret None
       end
@@ -283,7 +298,7 @@ Fixpoint direct_spine_interpolant declarations universes
 
 (** A spine whose head is checked against its interpolant. *)
 Definition direct_check_spine declarations universes
-    `{backend : template_split_backend declarations universes} Γ
+    `{backend : template_split_driver declarations universes} Γ
     (head_type : partial (option T.term))
     (arguments : list (T.term * (T.term -> partial (option unit))))
     (head : T.term -> partial (option unit)) A : partial (option unit) :=
@@ -295,7 +310,7 @@ Section Algorithm.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison)
     (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool).
 
-Context `{backend : template_split_backend declarations universes}.
+Context `{backend : template_split_driver declarations universes}.
 
 (** Primitive literals.  A scalar literal has the type registered in the
     retroknowledge; an array literal additionally checks its universe, its
@@ -334,7 +349,7 @@ Definition direct_array_literal (u : Universe.t) (A : T.term)
 
 Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option T.term) :=
   match raw with
-  | T.tRel n => p_ret (option_map (fun d => T.lift0 (S n) d.(TB.decl_type)) (nth_error Γ n))
+  | T.tRel n => p_ret (option_map (fun d => TemplateSyntaxSharing.shared_lift0 (S n) d.(TB.decl_type)) (nth_error Γ n))
   | T.tSort s => p_ret (if valid_sort s then Some (T.tSort (Sort.super s)) else None)
   | T.tProd na A B =>
       direct_product declarations universes Γ na A (template_direct_infer A Γ)
@@ -363,6 +378,7 @@ Fixpoint template_direct_infer (raw : T.term) (Γ : E.context) : partial (option
       direct_array_literal u A (direct_check declarations universes Γ (template_direct_infer A Γ))
         (direct_check declarations universes Γ (template_direct_infer d Γ))
         (map (fun x => direct_check declarations universes Γ (template_direct_infer x Γ)) xs)
+  | T.tNat ind value => p_ret (template_nat_literal_type declarations ind)
   | _ => p_ret None
   end.
 End Algorithm.
@@ -379,6 +395,14 @@ Proof. intros hp hk. exact (hasdef_bind _ _ _ _ _ _ hp hk). Qed.
 Lemma direct_bind_none {X Y} (p : partial (option X)) (k : X -> partial (option Y)) :
   p ↦ None -> direct_bind p k ↦ None.
 Proof. intro hp. unfold direct_bind. eapply hasdef_bind; [exact hp|apply hasdef_ret]. Qed.
+
+Lemma direct_literal_lookup declarations key :
+ literal_lookup declarations key = template_lookup declarations key.
+Proof.
+ change (literal_lookup declarations key = template_lookup_list declarations key).
+ induction declarations as [|[name d] rest ih];cbn;[reflexivity|].
+ destruct (eqb_spec key name), (eqb_spec name key);congruence.
+Qed.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} (wfΣ : wf Σ) {retro : RetroknowledgeWellformed Σ}
@@ -399,7 +423,7 @@ Local Abbreviation check := (direct_check declarations universes).
 Definition direct_inference_spec Γ raw result : Prop :=
   match result with
   | None => True
-  | Some A => ∥ ∑ t T, typing Σ Γ t T * (trans t = raw) * (trans T = A) ∥
+  | Some A => ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * (trans t = raw) * (trans T = A) ∥
   end.
 
 Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) : Prop :=
@@ -407,16 +431,16 @@ Definition direct_inference_correct Γ raw (inferred : partial (option T.term)) 
 
 (** The existing head totality theorem applies to every call made by the
     new checker once its preceding inference has succeeded. *)
-Lemma direct_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, head (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   exact (@direct_model_head_total cf gc pc pst Σ declarations backend conversion Γ A s sorted).
 Qed.
 
-Lemma direct_product_view_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_product_view_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H, direct_product_view declarations universes (trans_local Γ) (trans A) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst.
   destruct (direct_head_total _ _ _ sorted) as [H [run rest]].
   unfold direct_product_view. revert run. destruct (trans A) eqn:shape; intros run;
@@ -430,7 +454,7 @@ Lemma direct_sort_correct Γ raw inferred
   exists result, sort_of (trans_local Γ) inferred ↦ result /\
     match result with
     | None => True
-    | Some s => ∥ ∑ A, typing Σ Γ A (tSort s) * (trans A = raw) ∥
+    | Some s => ∥ ∑ A, (Σ ⨾ Γ ⊢ A : tSort s) * (trans A = raw) ∥
     end.
 Proof.
   destruct correct as [[A|] [computed sound]].
@@ -450,7 +474,7 @@ Proof.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
 
-Lemma direct_chain_surface_core Γ H s : typing Σ Γ H (tSort s) -> Chain Σ Γ H (source_surface_core H).
+Lemma direct_chain_surface_core Γ H s : Σ ⨾ Γ ⊢ H : tSort s -> Chain Σ Γ H (source_surface_core H).
 Proof.
   revert s. induction H; intros s0 h; try apply chain_nil.
   - cbn [source_surface_core].
@@ -460,12 +484,12 @@ Proof.
 Qed.
 
 Lemma direct_check_correct Γ raw inferred A s
-    (sorted : typing Σ Γ A (tSort s))
+    (sorted : Σ ⨾ Γ ⊢ A : tSort s)
     (correct : direct_inference_correct Γ raw inferred) :
   exists result, check (trans_local Γ) inferred (trans A) ↦ result /\
     match result with
     | None => True
-    | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
+    | Some _ => ∥ ∑ t, (Σ ⨾ Γ ⊢ t : A) * (trans t = raw) ∥
     end.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
   destruct correct as [[B|] [computed sound]].
@@ -492,11 +516,11 @@ Qed.
     run terminates, and acceptance yields an annotated term of that type
     erasing to the checked raw term. *)
 Definition direct_check_contract Γ raw (checker : T.term -> partial (option unit)) : Prop :=
-  forall A s, typing Σ Γ A (tSort s) ->
+  forall A s, Σ ⨾ Γ ⊢ A : tSort s ->
     exists result, checker (trans A) ↦ result /\
       match result with
       | None => True
-      | Some _ => ∥ ∑ t, typing Σ Γ t A * (trans t = raw) ∥
+      | Some _ => ∥ ∑ t, (Σ ⨾ Γ ⊢ t : A) * (trans t = raw) ∥
       end.
 
 Lemma direct_check_contract_of Γ raw inferred
@@ -508,7 +532,7 @@ Qed.
 
 Lemma direct_check_lambda_correct Γ (wfΓ : wf_local Σ Γ) na rawD rawb domain body fallback
     (domain_correct : direct_inference_correct Γ rawD domain)
-    (body_correct : forall s D, typing Σ Γ D (tSort s) -> trans D = rawD ->
+    (body_correct : forall s D, Σ ⨾ Γ ⊢ D : tSort s -> trans D = rawD ->
       isSortRel s na.(binder_relevance) ->
       direct_check_contract (Γ ,, vass na s D) rawb (body (trans_local (Γ ,, vass na s D))))
     (fallback_correct : direct_check_contract Γ (T.tLambda na rawD rawb) fallback) :
@@ -579,7 +603,7 @@ Lemma direct_check_let_correct Γ (wfΓ : wf_local Σ Γ) na rawb rawD rawt decl
     (type_correct : direct_inference_correct Γ rawD declared_type)
     (bound_correct : direct_check_contract Γ rawb bound)
     (body_correct : forall s b D,
-      typing Σ Γ D (tSort s) -> typing Σ Γ b D ->
+      Σ ⨾ Γ ⊢ D : tSort s -> Σ ⨾ Γ ⊢ b : D ->
       trans D = rawD -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
       direct_check_contract (Γ ,, vdef na s b D) rawt (body (trans_local (Γ ,, vdef na s b D)))) :
   direct_check_contract Γ (T.tLetIn na rawb rawD rawt)
@@ -622,7 +646,7 @@ Qed.
 Lemma direct_product_correct Γ na rawA rawB domain codomain
     (domain_correct : direct_inference_correct Γ rawA domain)
     (codomain_correct : forall sa A,
-      typing Σ Γ A (tSort sa) -> trans A = rawA ->
+      Σ ⨾ Γ ⊢ A : tSort sa -> trans A = rawA ->
       isSortRel sa na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vass na sa A) rawB (codomain tt)) :
   direct_inference_correct Γ (T.tProd na rawA rawB)
@@ -659,7 +683,7 @@ Qed.
 Lemma direct_lambda_correct Γ na rawA rawb domain body
     (domain_correct : direct_inference_correct Γ rawA domain)
     (body_correct : forall sa A,
-      typing Σ Γ A (tSort sa) -> trans A = rawA ->
+      Σ ⨾ Γ ⊢ A : tSort sa -> trans A = rawA ->
       isSortRel sa na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vass na sa A) rawb (body tt)) :
   direct_inference_correct Γ (T.tLambda na rawA rawb)
@@ -692,7 +716,7 @@ Lemma direct_let_correct Γ na rawb rawA rawt declared_type bound body
     (type_correct : direct_inference_correct Γ rawA declared_type)
     (bound_correct : direct_check_contract Γ rawb bound)
     (body_correct : forall s b A,
-      typing Σ Γ A (tSort s) -> typing Σ Γ b A ->
+      Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ b : A ->
       trans A = rawA -> trans b = rawb -> isSortRel s na.(binder_relevance) ->
       direct_inference_correct (Γ ,, vdef na s b A) rawt (body tt)) :
   direct_inference_correct Γ (T.tLetIn na rawb rawA rawt)
@@ -780,11 +804,11 @@ Qed.
 Definition direct_typed_preimage Γ (result : option T.term) : Prop :=
   match result with
   | None => True
-  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) ∥
+  | Some P => ∥ ∑ Pp sP, (Σ ⨾ Γ ⊢ Pp : tSort sP) * (trans Pp = P) ∥
   end.
 
 Lemma direct_interpolate_leaf Γc Γq Cp sC Qp sQ
-    (hC : typing Σ Γc Cp (tSort sC)) (hQ : typing Σ Γq Qp (tSort sQ)) :
+    (hC : Σ ⨾ Γc ⊢ Cp : tSort sC) (hQ : Σ ⨾ Γq ⊢ Qp : tSort sQ) :
   exists result,
     (let* HC := head (trans_local Γc) (trans Cp) in
      let* HQ := head (trans_local Γq) (trans Qp) in
@@ -809,7 +833,7 @@ Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion
 Qed.
 
 Lemma direct_interpolate_correct C : forall Γc Γq Cp sC Qp sQ,
-  typing Σ Γc Cp (tSort sC) -> typing Σ Γq Qp (tSort sQ) -> trans Cp = C ->
+  Σ ⨾ Γc ⊢ Cp : tSort sC -> Σ ⨾ Γq ⊢ Qp : tSort sQ -> trans Cp = C ->
   exists result, direct_interpolate declarations universes (trans_local Γc) (trans_local Γq) C (trans Qp)
     ↦ result /\ direct_typed_preimage Γc result.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
@@ -844,14 +868,14 @@ Definition direct_spine_target Γ Ap (arguments : list (T.term * (T.term -> part
     (result : option T.term) : Prop :=
   match result with
   | None => True
-  | Some P => ∥ ∑ Pp sP, typing Σ Γ Pp (tSort sP) * (trans Pp = P) *
-      (forall h, typing Σ Γ h Pp ->
-        ∥ ∑ t, typing Σ Γ t Ap * (trans t = T.mkApps (trans h) (map fst arguments)) ∥) ∥
+  | Some P => ∥ ∑ Pp sP, (Σ ⨾ Γ ⊢ Pp : tSort sP) * (trans Pp = P) *
+      (forall h, Σ ⨾ Γ ⊢ h : Pp ->
+        ∥ ∑ t, (Σ ⨾ Γ ⊢ t : Ap) * (trans t = T.mkApps (trans h) (map fst arguments)) ∥) ∥
   end.
 
-Lemma direct_spine_interpolant_correct Γ Ap sA (sortedA : typing Σ Γ Ap (tSort sA)) arguments :
+Lemma direct_spine_interpolant_correct Γ Ap sA (sortedA : Σ ⨾ Γ ⊢ Ap : tSort sA) arguments :
   All (fun a => direct_check_contract Γ a.1 a.2) arguments ->
-  forall Xp sX, typing Σ Γ Xp (tSort sX) ->
+  forall Xp sX, Σ ⨾ Γ ⊢ Xp : tSort sX ->
   exists result, direct_spine_interpolant declarations universes (trans_local Γ) (trans Xp) arguments (trans Ap)
     ↦ result /\ direct_spine_target Γ Ap arguments result.
 Proof using wfΣ hInj hNorm hComparison translated signatures backend conversion gc pc pst gcc.
@@ -1032,12 +1056,12 @@ Proof.
   - rewrite prim_type_equation_3. reflexivity.
 Qed.
 
-Lemma direct_check_all_correct Γ A s (sorted : typing Σ Γ A (tSort s)) :
+Lemma direct_check_all_correct Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   forall xs values, All2 (fun x v => direct_check_contract Γ x v) xs values ->
   exists result, direct_check_all values (trans A) ↦ result /\
     match result with
     | None => True
-    | Some _ => ∥ ∑ xs', All (fun x => typing Σ Γ x A) xs' * (map trans xs' = xs) ∥
+    | Some _ => ∥ ∑ xs', All (fun x => Σ ⨾ Γ ⊢ x : A) xs' * (map trans xs' = xs) ∥
     end.
 Proof.
   intros xs values walk. induction walk as [|x v xs values correct _ IH].
@@ -1123,7 +1147,7 @@ Lemma direct_constant_complete kn inst cb
     (declared : declared_constant Σ kn cb)
     (consistent : consistent_instance_ext Σ cb.(cst_universes) inst) :
   direct_constant declarations valid_instance kn inst ↦
-    Some (trans (subst_instance inst cb.(cst_type))).
+    Some (trans cb.(cst_type)@[inst]).
 Proof.
   unfold direct_constant. rw (template_view_constant _ _ (@direct_environment_view cf Σ declarations signatures translated) _ _ declared).
   cbn [trans_constant_body E.cst_universes E.cst_type].
@@ -1134,7 +1158,7 @@ Corollary template_direct_constant_complete Γ kn inst cb
     (declared : declared_constant Σ kn cb)
     (consistent : consistent_instance_ext Σ cb.(cst_universes) inst) :
   template_direct_infer declarations universes valid_sort valid_instance
-    (Ast.tConst kn inst) Γ ↦ Some (trans (subst_instance inst cb.(cst_type))).
+    (Ast.tConst kn inst) Γ ↦ Some (trans cb.(cst_type)@[inst]).
 Proof. now apply direct_constant_complete. Qed.
 
 
@@ -1146,6 +1170,30 @@ Proof. destruct f; cbn; intros; congruence. Qed.
 
 (** One induction proves both definedness on arbitrary raw input and
     soundness of success. The context is certified, but the input term is not. *)
+Lemma direct_nat_literal_correct Γ ind value (wfΓ : wf_local Σ Γ) :
+ direct_inference_correct Γ (T.tNat ind value)
+   (p_ret (template_nat_literal_type declarations ind)).
+Proof.
+ destruct ind as [key member]. unfold template_nat_literal_type;cbn [inductive_ind inductive_mind].
+ destruct (Nat.eqb member 0) eqn:index;
+   [apply Nat.eqb_eq in index;subst member|exists None;split;[apply hasdef_ret|exact I]].
+ rewrite direct_literal_lookup.
+ destruct (template_lookup declarations key) as [[cb|raw]|] eqn:found;
+   try solve [exists None;split;[apply hasdef_ret|exact I]].
+ destruct (template_nat_rule_shapeb raw) eqn:valid;
+   [|exists None;split;[apply hasdef_ret|exact I]].
+ destruct (direct_global_lookup translated key (E.InductiveDecl raw) found)
+   as [[cb|md] [declared erased]];cbn [trans_global_decl] in erased;[discriminate|].
+ assert (block : trans_minductive_body key md = Some raw).
+ { destruct (trans_minductive_body key md);cbn in erased;[|discriminate].
+   now injection erased as <-. }
+ exists (Some (T.tInd (mkInd key 0) [])). split;[apply hasdef_ret|].
+ apply sq. exists (tNat (mkInd key 0) value),(tInd (mkInd key 0) [] []).
+ split;[split;[|reflexivity]|reflexivity].
+ eapply type_Nat with (view := literal_rule_view_recover key md raw
+   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md declared) block valid);eassumption.
+Qed.
+
 Theorem template_direct_infer_correct raw : forall Γ,
     wf_local Σ Γ ->
     direct_inference_correct Γ raw
@@ -1204,6 +1252,8 @@ Proof.
   - exact (direct_String_literal_correct Γ wfΓ _).
   - apply direct_array_literal_correct; [exact wfΓ|apply direct_check_contract_of; now apply ih|apply direct_check_contract_of; now apply ih|].
     match goal with |- All2 _ ?l _ => induction l as [|x xs xsIH] end; cbn [map]; constructor; [apply direct_check_contract_of; now apply ih|exact xsIH].
+  - now apply direct_nat_literal_correct.
+
 Qed.
 
 Corollary template_direct_infer_total raw Γ (wfΓ : wf_local Σ Γ) :
@@ -1215,7 +1265,7 @@ Qed.
 
 Corollary template_direct_infer_sound raw Γ A (wfΓ : wf_local Σ Γ) :
   template_direct_infer declarations universes valid_sort valid_instance raw (trans_local Γ) ↦ Some A ->
-  ∥ ∑ t T, typing Σ Γ t T * (trans t = raw) * (trans T = A) ∥.
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * (trans t = raw) * (trans T = A) ∥.
 Proof.
   intro accepted. destruct (template_direct_infer_correct raw Γ wfΓ) as [result [computed sound]].
   pose proof (same := direct_hasdef_unique _ _ _ computed accepted).
@@ -1319,13 +1369,21 @@ Set Default Goal Selector "1".
     The view is needed when a checked head enters a dependent type or context.
     There is no search, reduction, or annotation recovery in these workers. *)
 Import utils.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import config BasicAst Universes.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICAst PCUICTyping PCUICCumulativitySpec PCUICAnnotatedSpine PCUICAnnotatedTypingBoundary PCUICConversionBoundary.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICContextSelfInstantiation PCUICUnivSubstitutionConv.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import PCUICToTemplate.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import TemplateConversion TemplateConversionFoundations TemplateConversionAgreements TemplateBlockReadback TemplateBidirectional TemplateDirectConversionModel TemplateConversionEnvironmentModel TemplateStaged.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import Util Partial.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Import ssreflect ssrbool.
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Set Default Goal Selector "!".
 Local Open Scope type_scope.
 Arguments existT {A P}.
@@ -1338,7 +1396,7 @@ Fixpoint direct_abstract_type (Δ : Ast.Env.context) (A : Ast.term) : Ast.term :
   | d :: Δ => direct_abstract_type Δ
       (match d.(TemplateBasicAst.decl_body) with
        | None => Ast.tProd d.(TemplateBasicAst.decl_name) d.(TemplateBasicAst.decl_type) A
-       | Some b => Ast.subst0 [b] A
+       | Some b => TemplateSyntaxSharing.shared_subst0 [b] A
        end)
   end.
 
@@ -1350,8 +1408,8 @@ Definition direct_inductive_head md id ind inst : Ast.term * Ast.term :=
 
 Definition direct_constructor_result ind inst md cd Δ args : Ast.term :=
   let indices := map (fun t =>
-    Ast.subst0 (List.rev args) (template_expand_lets Δ
-      (Ast.subst (template_inductive_subst ind inst md)
+    TemplateSyntaxSharing.shared_subst0 (List.rev args) (template_expand_lets Δ
+      (TemplateSyntaxSharing.shared_subst (template_inductive_subst ind inst md)
         (#|md.(Ast.Env.ind_params)| + #|cd.(Ast.Env.cstr_args)|)
         (subst_instance inst t)))) cd.(Ast.Env.cstr_indices) in
   Ast.mkApps (Ast.tInd ind inst)
@@ -1479,6 +1537,7 @@ Proof.
     pose proof (identity := subst_instance_id_mdecl Σ inst md consistent).
     rw -{1}identity -template_name_block_instance.
     now rw (name_abstract_trans _ _ _ t). }
+  unfold TemplateSyntaxSharing.shared_subst, TemplateSyntaxSharing.syntax_equal.
   rw restored -trans_subst_instance -trans_expand_lets trans_subst map_rev. reflexivity.
 Qed.
 
@@ -1622,7 +1681,7 @@ Lemma direct_inductive_head_sound Γ ind inst md id rmd rid
     (body : trans_one_ind_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) id = Some rid) :
   let result := direct_inductive_head rmd rid ind inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tInd ind inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose (Δ := ind_telescope md id inst).
@@ -1647,7 +1706,7 @@ Lemma direct_constructor_head_sound Γ ind k inst md id cd rmd
   let result := direct_constructor_head rmd
     (trans_constructor_body ind.(inductive_mind) #|md.(ind_bodies)| #|md.(ind_params)|
       (Instance.of_level_instance (abstract_instance md.(ind_universes))) cd) ind k inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tConstruct ind k inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose proof (boundary := conv_boundary_cstr_telescope (wfΣ := wfΣ) wfΓ declared consistent).
@@ -1667,7 +1726,7 @@ Lemma direct_signature_head_sound Γ ind inst md id
     (wfΓ : wf_local Σ Γ) (declared : declared_inductive Σ ind md id)
     (consistent : consistent_instance_ext Σ md.(ind_universes) inst) :
   let result := direct_signature_head (trans_mutual_signature md) (trans_inductive_signature id) ind inst in
-  ∥ ∑ t A, typing Σ Γ t A * template_adaptation (Ast.tInd ind inst) (trans t) *
+  ∥ ∑ t A, (Σ ⨾ Γ ⊢ t : A) * template_adaptation (Ast.tInd ind inst) (trans t) *
       (trans t = result.1) * (trans A = result.2) ∥.
 Proof.
   pose (Δ := ind_telescope md id inst).
@@ -1687,7 +1746,7 @@ Qed.
 
 Theorem direct_global_head_sound Γ raw view A (wfΓ : wf_local Σ Γ) :
   direct_global_head declarations valid_instance raw = Some (view, A) ->
-  ∥ ∑ t T, typing Σ Γ t T * template_adaptation raw (trans t) *
+  ∥ ∑ t T, (Σ ⨾ Γ ⊢ t : T) * template_adaptation raw (trans t) *
       (trans t = view) * (trans T = A) ∥.
 Proof.
   destruct raw; cbn [direct_global_head]; try discriminate.

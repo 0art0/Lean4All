@@ -19,7 +19,7 @@ Context {positivity_criterion : PositivityCriterion} {positivity_stable : Positi
 Set Default Goal Selector "!".
 
 Lemma projection_assumption_context_instance u (Δ : context) :
-  assumption_context Δ -> assumption_context (subst_instance u Δ).
+  assumption_context Δ -> assumption_context Δ@[u].
 Proof. induction 1; cbn; constructor; assumption. Qed.
 
 Lemma projection_conv_subslet2_diag {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext}
@@ -31,9 +31,9 @@ Section Fields.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma annotated_field_typing {Γ Δ u n na sd A} :
-  wf_local Σ (Γ ,,, subst_instance u Δ) ->
+  wf_local Σ (Γ ,,, Δ@[u]) ->
   nth_error Δ n = Some (vass na sd A) ->
-  Σ ;;; Γ ,,, subst_instance u (skipn (S n) Δ) |- A@[u] : tSort (subst_instance_sort u sd).
+  Σ ⨾ Γ ,,, (skipn (S n) Δ)@[u] ⊢ A@[u] : tSort (subst_instance_sort u sd).
 Proof using Type.
   intros hw hn.
   assert (hn' : nth_error (Γ ,,, subst_instance u Δ) n =
@@ -64,17 +64,17 @@ Lemma projection_observations_subslet {Γ ind md id cd u pars pars' c c'} :
   declared_constructor Σ (ind, 0) md id cd ->
   on_projections md ind.(inductive_mind) ind.(inductive_ind) id id.(ind_indices) cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
-  Σ ;;; Γ |- c : tInd ind u pars -> Σ ;;; Γ |- c' : tInd ind u pars' ->
+  Σ ⨾ Γ ⊢ c : tInd ind u pars -> Σ ⨾ Γ ⊢ c' : tInd ind u pars' ->
   #|pars| = md.(ind_npars) -> #|pars'| = md.(ind_npars) ->
-  ctx_inst (typing Σ) Γ pars (List.rev (subst_instance u md.(ind_params))) ->
-  ctx_inst (typing Σ) Γ pars' (List.rev (subst_instance u md.(ind_params))) ->
+  ctx_inst (typing Σ) Γ pars (List.rev md.(ind_params)@[u]) ->
+  ctx_inst (typing Σ) Γ pars' (List.rev md.(ind_params)@[u]) ->
   conv_subslet (Σ := Σ) Γ (List.rev pars) (List.rev pars')
-    (subst_instance u (smash_context [] md.(ind_params))) ->
+    (smash_context [] md.(ind_params))@[u] ->
   (forall k pd, nth_error id.(ind_projs) k = Some pd ->
-    convSpec0 typing Σ Γ
-      (tProj (mkProjection ind md.(ind_npars) k) u pars (subst_instance_sort u pd.(proj_sort)) c)
-      (tProj (mkProjection ind md.(ind_npars) k) u pars' (subst_instance_sort u pd.(proj_sort)) c')
-      (subst0 (c :: List.rev pars) pd.(proj_type)@[u])) ->
+    Σ ⨾ Γ ⊢
+      tProj (mkProjection ind md.(ind_npars) k) u pars (subst_instance_sort u pd.(proj_sort)) c ≡
+      tProj (mkProjection ind md.(ind_npars) k) u pars' (subst_instance_sort u pd.(proj_sort)) c' :
+      subst0 (c :: List.rev pars) pd.(proj_type)@[u]) ->
   forall k, k <= context_assumptions cd.(cstr_args) ->
   conv_subslet (Σ := Σ) Γ
     (projection_arguments ind md id u pars c k)
@@ -126,12 +126,12 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 
 Lemma projection_scrutinee_right {Γ p md id cd pd u args args' c c'} :
   declared_projection Σ p md id cd pd ->
-  ctx_inst (typing Σ) Γ args' (List.rev (subst_instance u md.(ind_params))) ->
-  conv_ctx_inst (fun Δ t t' A => convSpec0 typing Σ Δ  t t' A)
-    Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
-  Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
-  Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
-  Σ ;;; Γ |- c' : tInd p.(proj_ind) u args'.
+  ctx_inst (typing Σ) Γ args' (List.rev md.(ind_params)@[u]) ->
+  conv_ctx_inst (fun Δ t t' A => Σ ⨾ Δ ⊢ t ≡ t' : A)
+    Γ args args' (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
+  Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u args ->
+  Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u args'.
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hi' hargs hc hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
@@ -154,20 +154,20 @@ Qed.
 
 Lemma projection_type_conversion {Γ p md id cd pd u args args' c c'} :
   declared_projection Σ p md id cd pd ->
-  Σ ;;; Γ |- c : tInd p.(proj_ind) u args ->
-  Σ ;;; Γ |- c' : tInd p.(proj_ind) u args' ->
+  Σ ⨾ Γ ⊢ c : tInd p.(proj_ind) u args ->
+  Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u args' ->
   #|args| = md.(ind_npars) -> #|args'| = md.(ind_npars) ->
-  ctx_inst (typing Σ) Γ args (List.rev (subst_instance u md.(ind_params))) ->
-  ctx_inst (typing Σ) Γ args' (List.rev (subst_instance u md.(ind_params))) ->
-  conv_ctx_inst (fun Δ t t' A => convSpec0 typing Σ Δ  t t' A)
-    Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
+  ctx_inst (typing Σ) Γ args (List.rev md.(ind_params)@[u]) ->
+  ctx_inst (typing Σ) Γ args' (List.rev md.(ind_params)@[u]) ->
+  conv_ctx_inst (fun Δ t t' A => Σ ⨾ Δ ⊢ t ≡ t' : A)
+    Γ args args' (List.rev md.(ind_params)@[u]) ->
   conv_subslet (Σ := Σ) Γ (List.rev args) (List.rev args')
-    (subst_instance u (smash_context [] md.(ind_params))) ->
-  convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args) ->
-  convSpec0 typing Σ Γ
-    (subst0 (c :: List.rev args) pd.(proj_type)@[u])
-    (subst0 (c' :: List.rev args') pd.(proj_type)@[u])
-    (tSort (subst_instance_sort u pd.(proj_sort))).
+    (smash_context [] md.(ind_params))@[u] ->
+  Σ ⨾ Γ ⊢ c ≡ c' : tInd p.(proj_ind) u args ->
+  Σ ⨾ Γ ⊢
+    subst0 (c :: List.rev args) pd.(proj_type)@[u] ≡
+    subst0 (c' :: List.rev args') pd.(proj_type)@[u] :
+    tSort (subst_instance_sort u pd.(proj_sort)).
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hc hc' hlen hlen' hi hi' hargs hpars hcc.
   pose proof (hu := annotated_scrutinee_instance (proj1 (proj1 hd)) hc).
@@ -246,11 +246,11 @@ Lemma projection_scrutinee_instance {Γ p md id cd pd u u' args args' c'} :
   consistent_instance_ext Σ md.(ind_universes) u' ->
   wf_local Σ Γ ->
   conv_ctx_inst (typed_conv (Σ := Σ)) Γ args args'
-    (List.rev (subst_instance u md.(ind_params))) ->
-  Σ ;;; Γ |- c' : tInd p.(proj_ind) u args ->
-  (Σ ;;; Γ |- c' : tInd p.(proj_ind) u' args')
+    (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u args ->
+  (Σ ⨾ Γ ⊢ c' : tInd p.(proj_ind) u' args')
   × ctx_inst (typing Σ) Γ args'
-      (List.rev (subst_instance u' md.(ind_params))).
+      (List.rev md.(ind_params)@[u']).
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hui hu hu' hw hargs hc'.
   destruct (on_declared_projection hd) as [[_ _] [[[_ hps] _] _]].
@@ -287,12 +287,12 @@ Lemma conv_boundary_Proj {Γ p md id cd pd u u' args args' s s' c c'} :
   consistent_instance_ext Σ md.(ind_universes) u ->
   consistent_instance_ext Σ md.(ind_universes) u' ->
   #|args| = md.(ind_npars) ->
-  Σ ;;; Γ |- subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s ->
+  Σ ⨾ Γ ⊢ subst0 (c :: List.rev args) pd.(proj_type)@[u] : tSort s ->
   conv_ctx_inst (fun Δ t t' A =>
-    convSpec0 typing Σ Δ  t t' A ×
-    (Σ ;;; Δ |- t : A) × (Σ ;;; Δ |- t' : A))
-    Γ args args' (List.rev (subst_instance u md.(ind_params))) ->
-  convSpec0 typing Σ Γ  c c' (tInd p.(proj_ind) u args) ->
+    Σ ⨾ Δ ⊢ t ≡ t' : A ×
+    (Σ ⨾ Δ ⊢ t : A) × (Σ ⨾ Δ ⊢ t' : A))
+    Γ args args' (List.rev md.(ind_params)@[u]) ->
+  Σ ⨾ Γ ⊢ c ≡ c' : tInd p.(proj_ind) u args ->
   conv_boundary (Σ := Σ) Γ c c' (tInd p.(proj_ind) u args) ->
   eq_sort Σ  (subst_instance_sort u pd.(proj_sort)) s ->
   conv_boundary (Σ := Σ) Γ (tProj p u args s c) (tProj p u' args' s' c')
@@ -435,7 +435,7 @@ Qed.
 (** The whole argument list IS a substitution for the constructor's smashed
     telescope: that is what a telescope walk gives, with the lets expanded. *)
 Lemma projected_args_subslet :
-  subslet Σ Γ (List.rev args) (subst_instance u fields).
+  subslet Σ Γ (List.rev args) fields@[u].
 Proof using All.
   unfold fields. rw annotated_smash_instance subst_instance_app_ctx.
   change (subst_instance u md.(ind_params) ,,, subst_instance u cd.(cstr_args))
@@ -449,7 +449,7 @@ Qed.
 Lemma projected_args_subslet_at {k arg} :
   k < nfields -> nth_error args (md.(ind_npars) + k) = Some arg ->
   subslet Σ Γ (arg :: List.rev (List.firstn (md.(ind_npars) + k) args))
-    (subst_instance u (skipn (nfields - S k) fields)).
+    (skipn (nfields - S k) fields)@[u].
 Proof using All.
   intros hk harg.
   pose proof (hs := subslet_skipn Σ Γ _ _ (nfields - S k)
@@ -475,11 +475,11 @@ Lemma projected_field_step {k pd arg} :
     (projection_arguments ind md id u pars c k)
     (List.rev (List.firstn (md.(ind_npars) + k) args))
     (projection_prefix md cd u k) ->
-  (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
-  × convSpec0 typing Σ Γ
-      (tProj (mkProjection ind md.(ind_npars) k) u pars
-        (subst_instance_sort u pd.(proj_sort)) c)
-      arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
+  (Σ ⨾ Γ ⊢ arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+  × Σ ⨾ Γ ⊢
+      tProj (mkProjection ind md.(ind_npars) k) u pars
+        (subst_instance_sort u pd.(proj_sort)) c ≡
+      arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u].
 Proof using All.
   intros hpd harg ih.
   assert (hk : k < nfields).
@@ -569,11 +569,11 @@ Qed.
 Theorem projected_field_typing {k pd arg} :
   nth_error id.(ind_projs) k = Some pd ->
   nth_error args (md.(ind_npars) + k) = Some arg ->
-  (Σ ;;; Γ |- arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
-  × convSpec0 typing Σ Γ
-      (tProj (mkProjection ind md.(ind_npars) k) u pars
-        (subst_instance_sort u pd.(proj_sort)) c)
-      arg (subst0 (c :: List.rev pars) pd.(proj_type)@[u]).
+  (Σ ⨾ Γ ⊢ arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u])
+  × Σ ⨾ Γ ⊢
+      tProj (mkProjection ind md.(ind_npars) k) u pars
+        (subst_instance_sort u pd.(proj_sort)) c ≡
+      arg : subst0 (c :: List.rev pars) pd.(proj_type)@[u].
 Proof using All.
   intros hpd harg.
   assert (hk : k < nfields).

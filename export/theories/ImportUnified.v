@@ -27,12 +27,13 @@ From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Template Require Ast.
 From MetaRocq.Export Require Import ExportJson ExportMeta.
-From MetaRocq.Export Require ExportJsonEnv LeanAst LeanFormat LeanTranslate.
+From MetaRocq.Export Require ExportJsonEnv LeanAst LeanFormat LeanTranslate LeanImport.
 Import ExportJsonEnv(exportable_env, print_env, parse_env, canon_env,
   parse_print_env_canon, parse_env_has_dialect, print_env_canon).
 Import LeanAst(lfile, lf_meta, lean_wf, meta_wf, meta_wf_no_dialect).
 Import LeanFormat(parse_lean, print_lean, parse_lean_meta, parse_lean_wf).
-Import LeanTranslate(import_result(..), import_lean, import_of_ires).
+Import LeanTranslate(import_result(..), import_of_ires).
+Import LeanImport(import_lean).
 
 Set Default Goal Selector "!".
 
@@ -153,13 +154,7 @@ Qed.
 
 (** The translation of a parsed Lean file is never a parse error. *)
 Lemma import_lean_not_parse_error f : ~ (import_lean f ↦ ImportParseError).
-Proof.
-  unfold import_lean. destruct LeanTranslate.resolve as [ds|msg|msg].
-  - intros h. apply hasdef_bind_inv in h as [r [_ h]].
-    apply hasdef_ret_inv in h. now destruct r.
-  - intros h. now apply hasdef_ret_inv in h.
-  - intros h. now apply hasdef_ret_inv in h.
-Qed.
+Proof. apply LeanImport.import_not_parse_error. Qed.
 
 Theorem import_env_parse_error_inv s :
   import_env s ↦ ImportParseError -> parse_env s = None /\ parse_lean s = None.

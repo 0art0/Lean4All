@@ -53,8 +53,8 @@ Qed.
 (** The arities of a block are an inductive as soon as each arity is typed
     and each relevance is compatible; the constructors play no role. *)
 Definition nested_arity_check Σ target md originals params (r : nat) (view : nested_body_view) : Type :=
- typing Σ [] (ind_type (nested_declaration_body target (abstract_ind_instance md) originals params r view))
-   (tSort (ind_type_sort (nested_declaration_body target (abstract_ind_instance md) originals params r view))) ×
+ Σ ⨾ [] ⊢ ind_type (nested_declaration_body target (abstract_ind_instance md) originals params r view) :
+   tSort (ind_type_sort (nested_declaration_body target (abstract_ind_instance md) originals params r view)) ×
  isSortRel view.(nbv_sort) view.(nbv_relevance).
 
 Theorem nested_declaration_arities_typed Σ target universes params originals copies :

@@ -42,7 +42,7 @@ Lemma movable_sort_entry_compare bound
  (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ f g T T' U U' k k' n nT
  (normal : C.deep_normal Σ Γ f n T nT U)
- (typedR : typing Σ Γ g T') (sortedR : typing Σ Γ T' (tSort U'))
+ (typedR : Σ ⨾ Γ ⊢ g : T') (sortedR : Σ ⨾ Γ ⊢ T' : tSort U')
  (coreL : up_core T = tSort k) (coreR : up_core T' = tSort k')
  (lower : nf_core_size n < bound) :
  exists answer, orec_returns body (Untyped.conv (trans_local Γ) (trans f) (trans g)) (Some answer) /\
@@ -74,9 +74,9 @@ Lemma movable_other_entry_compare bound
  (ih : forall child, task_size child < bound -> @task_progress cf gc pc pst Σ declarations backend engine child)
  Γ f g T U n nT
  (normal : C.deep_normal Σ Γ f n T nT U)
- (typedR : typing Σ Γ g T) (lower : nf_core_size n < bound) :
+ (typedR : Σ ⨾ Γ ⊢ g : T) (lower : nf_core_size n < bound) :
  exists answer, orec_returns body (Untyped.conv (trans_local Γ) (trans f) (trans g)) (Some answer) /\
-   (∥ convSpec0 typing Σ Γ f g T ∥ -> answer = true).
+   (∥ Σ ⨾ Γ ⊢ f ≡ g : T ∥ -> answer = true).
 Proof.
  pose proof (typedL := C.deep_normal_soundness Σ _ _ _ _ _ _ normal).
  pose proof (sorted := C.deep_type_has_type Σ _ _ _ _ (C.deep_normal_boundary Σ _ _ _ _ _ _ normal)).

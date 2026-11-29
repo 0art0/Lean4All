@@ -1,0 +1,101 @@
+{
+  "implementation": "72d735e9063f48a97ebf7bdbe011bf2bc0a1841a",
+  "checker_sha256": "96f4470e8a0e6ccdf0e78e99370585072227893ad5481acf3c124bcae0ceb2fb",
+  "integrated_upstream": "976418c915b690cf59154230bc3664db559a17f4",
+  "change": "Narrow added execution routing to exposed Fin projections; preserve proposal selection, executor and conversion checks.",
+  "previous_full_run_timeout_seconds": 600.000074,
+  "current_original_body_diagnostic": {
+    "body_seconds": 0.739163,
+    "scope": "Original type/body against canonical dependency views; dependency acceptance is established separately.",
+    "log": "/home/rocq4lean/cslib-exp-zero-fix-20261125/fixed-body.log"
+  },
+  "production_proof_build": "passed",
+  "routing_regressions": "passed",
+  "native_build": "passed",
+  "native_tests": "passed",
+  "reference_cache_suite": "additional fixture sweep running at publication; all three original verified dependency closures passed",
+  "original_dependency_replays": {
+    "utf8-regression": {
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 43.06756757199764,
+      "sampled_max_process_rss_kib": 137476,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "passed": true,
+      "memory_stop": null,
+      "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+      "checked_prefix": 2376,
+      "completed_attempts": 3101,
+      "skipped_proofs": [],
+      "timeout_assumptions": [],
+      "reference_cache_verification": true,
+      "result": "/home/rocq4lean/cslib-exp-zero-fix-20261125/utf8-regression/original-closure/result.json",
+      "target_seconds": {
+        "ByteArray.utf8DecodeChar?.assemble\u2082._proof_1@0": 0.475088,
+        "Char.utf8Size_eq_three_iff@0": 0.125004
+      }
+    },
+    "operations-regression": {
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 133.84489479567856,
+      "sampled_max_process_rss_kib": 330452,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "passed": true,
+      "memory_stop": null,
+      "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+      "checked_prefix": 1927,
+      "completed_attempts": 2173,
+      "skipped_proofs": [],
+      "timeout_assumptions": [],
+      "reference_cache_verification": true,
+      "result": "/home/rocq4lean/cslib-exp-zero-fix-20261125/operations-regression/original-closure/result.json"
+    },
+    "exp-zero-verified": {
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 1040.584825437516,
+      "sampled_max_process_rss_kib": 843288,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "passed": true,
+      "memory_stop": null,
+      "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+      "checked_prefix": 20803,
+      "completed_attempts": 21622,
+      "target_seconds": 0.753614,
+      "skipped_proofs": [],
+      "timeout_assumptions": [],
+      "reference_cache_verification": true,
+      "result": "/home/rocq4lean/cslib-exp-zero-fix-20261125/original-closure/result.json"
+    },
+    "exp-zero-normal": {
+      "verdict": "ACCEPT",
+      "exit": 0,
+      "seconds": 724.4610393829644,
+      "sampled_max_process_rss_kib": 840848,
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "passed": true,
+      "memory_stop": null,
+      "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+      "checked_prefix": 20803,
+      "completed_attempts": 21622,
+      "target_seconds": 0.788353,
+      "skipped_proofs": [],
+      "timeout_assumptions": [],
+      "reference_cache_verification": false,
+      "result": "/home/rocq4lean/cslib-exp-zero-fix-20261125/normal-original-closure/result.json"
+    }
+  },
+  "broad_routing_control": {
+    "body_timeout_seconds": 50.000088,
+    "change": "Restore broad projection execution selection only; retain same executable, proof, executor and proposals.",
+    "log": "/home/rocq4lean/cslib-exp-zero-fix-20261125/broad-routing-control.log"
+  },
+  "native_tests_receipt": "/home/rocq4lean/cslib-exp-zero-fix-20261125/native-tests-result.json",
+  "reference_cache_suite_log": "/home/rocq4lean/cslib-exp-zero-fix-20261125/memo-tests.log",
+  "native_tests_seconds": 1259.4673109054565
+}

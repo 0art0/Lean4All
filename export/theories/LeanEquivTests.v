@@ -34,10 +34,11 @@ Proof.
   - constructor.
 Qed.
 
-(** The literal [2] is [Nat.succ (Nat.succ Nat.zero)]. *)
+(** Natural literals retain canonical decimal syntax. Constructor semantics
+    is provided by kernel conversion rather than unary source expansion. *)
 Example nat_literal :
-  xequiv heads [] [] (XNat "2") (XApp (XConst nat_succ_name []) (XApp (XConst nat_succ_name []) (XConst nat_zero_name []))).
-Proof. exact (xe_nat heads [] "2" 2 eq_refl ltac:(discriminate)). Qed.
+  xequiv heads [] [] (XNat "0002") (XNat "2").
+Proof. exact (xe_nat heads [] [] "0002" 2 eq_refl). Qed.
 
 (** [max u u] is [u]. *)
 Example level_max : lev_equiv [[NStr "u"]] [[NStr "u"]] (LvMax (LvParam [NStr "u"]) (LvParam [NStr "u"])) (LvParam [NStr "u"]).

@@ -78,9 +78,9 @@ Lemma reconstructed_branch_context_conversion {Γ ind k md id cd p p' br br'}
     (instance' : consistent_instance_ext Σ md.(ind_universes) p'.(puinst))
     (instances : cmp_universe_instance (compare_universe Σ Conv) p.(puinst) p'.(puinst))
     (parameters : ctx_inst (typing Σ) Γ p.(pparams)
-      (List.rev (subst_instance p.(puinst) md.(ind_params))))
+      (List.rev md.(ind_params)@[p.(puinst)]))
     (parameters' : ctx_inst (typing Σ) Γ p'.(pparams)
-      (List.rev (subst_instance p'.(puinst) md.(ind_params))))
+      (List.rev md.(ind_params)@[p'.(puinst)]))
     (arguments : conv_ctx_inst (typed_conv (Σ := Σ)) Γ
       (p.(pparams) ++ p.(pindices)) (p'.(pparams) ++ p'.(pindices))
       (List.rev (ind_telescope md id p.(puinst))))

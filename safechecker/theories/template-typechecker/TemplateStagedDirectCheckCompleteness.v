@@ -36,15 +36,15 @@ Definition staged_direct_settings : direct_complete_settings Σ := {|
 
 (** Inference returns a sorted type that raises to the source type
     (TO_REVIEW.md, notes 64 and 67), not a type of the term itself. *)
-Theorem template_direct_infer_staged_complete Γ t A (typed : typing Σ Γ t A) :
+Theorem template_direct_infer_staged_complete Γ t A (typed : Σ ⨾ Γ ⊢ t : A) :
   exists T s, template_direct_infer_staged ds (template_universes Σ)
     valid_sort (direct_instanceb (global_ext_levels Σ) Σ) guard (trans t) (trans_local Γ) ↦ Some (trans T) /\
-    ∥ typing Σ Γ T (tSort s) ∥ /\ ∥ Raise Σ Γ T A ∥.
+    ∥ Σ ⨾ Γ ⊢ T : tSort s ∥ /\ ∥ Raise Σ Γ T A ∥.
 Proof. exact (template_direct_infer_terms_complete_conversion staged_direct_settings typed). Qed.
 
-Theorem infer_template_direct_staged_complete Γ t A certificate (typed : typing Σ Γ t A) :
+Theorem infer_template_direct_staged_complete Γ t A certificate (typed : Σ ⨾ Γ ⊢ t : A) :
   exists T s, infer_template_direct_staged ds (global_ext_levels Σ) Σ Σ.1.(PCUICEnvironment.retroknowledge) valid_sort guard
-    (trans t) (trans_local Γ) certificate = Some (trans T) /\ ∥ typing Σ Γ T (tSort s) ∥ /\ ∥ Raise Σ Γ T A ∥.
+    (trans t) (trans_local Γ) certificate = Some (trans T) /\ ∥ Σ ⨾ Γ ⊢ T : tSort s ∥ /\ ∥ Raise Σ Γ T A ∥.
 Proof.
   destruct (template_direct_infer_staged_complete _ _ _ typed) as [T [s [computed inferred]]].
   exists T, s. split; [|exact inferred].

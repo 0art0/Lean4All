@@ -45,7 +45,7 @@ Local Existing Instance wfΣ1.
 
 Definition su_typing_pred (Γ : context) (t A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-    (Σ.1, univs) ;;; Γ@[u] |- t@[u] : A@[u].
+    (Σ.1, univs) ⨾ Γ@[u] ⊢ t@[u] : A@[u].
 
 Definition su_conv_pred (Γ : context)  (t v A : term) : Type :=
   forall u univs, consistent_instance_ext (Σ.1, univs) Σ.2 u ->
@@ -66,7 +66,7 @@ Lemma lt_su {Γ j u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
   lift_typing0 (typing (Σ.1, univs) Γ@[u])
     (Judge (option_map (subst_instance u) j.(j_term))
-           (subst_instance u j.(j_typ))
+           j.(j_typ)@[u]
            (option_map (subst_instance_sort u) j.(j_univ))
            j.(j_rel)).
 Proof using All.
@@ -257,12 +257,12 @@ Lemma conv_iota_irrel_subst_instance :
     idecl.(ind_relevance) = Irrelevant ->
     (forall s', is_allowed_ind_elimination idecl.(ind_kelim) s') ->
     constructor_fields_are_proofs cdecl = true ->
-    Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+    Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
     su_typing_pred Γ c
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
     is_irrelevant (fun (_ : global_env_ext) Δ' t T => su_conj Δ' t T) Σ Γ
       (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices)) ->
-    Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
+    Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
     su_typing_pred (Γ ,,, predctx) p.(preturn) (tSort ps) ->
     case_side_conditions (fun _ Δ' => All_local_env (lift_typing1 su_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => su_conj Δ' t T)
@@ -270,7 +270,7 @@ Lemma conv_iota_irrel_subst_instance :
     case_branch_typing (fun _ Δ' => All_local_env (lift_typing1 su_conj) Δ')
       (fun (_ : global_env_ext) Δ' t T => su_conj Δ' t T)
       Σ Γ ci p ps mdecl idecl ptm brs ->
-    Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
+    Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
     su_typing_pred Γ (case_type predctx p indices c) (tSort ps) ->
     nth_error (idecl.(ind_ctors)) 0 = Some cdecl ->
     nth_error brs 0 = Some br ->
@@ -449,10 +449,11 @@ Proof.
   destruct p as [? []]; try reflexivity.
   rw !prim_type_equation_4. cbn [subst_instance subst_instance_constr].
   now rw !subst_instance_univ_super.
+
 Qed.
 
 Lemma typing_convSpec0_subst_instance :
-  (forall Γ t A, Σ ;;; Γ |- t : A -> su_typing_pred Γ t A)
+  (forall Γ t A, Σ ⨾ Γ ⊢ t : A -> su_typing_pred Γ t A)
   × (forall Γ  t u A, @convSpec0 cf gc typing Σ Γ  t u A -> su_conv_pred Γ  t u A).
 Proof using All.
   apply (typing_convSpec0_ind Σ su_typing_pred su_conv_pred).
@@ -680,6 +681,10 @@ Proof using All.
           | (eapply (wf_sort_subst_instance Σ); tea; exact wfΣ1) ].
 
   (* ---------------------------------------------------------------- *)
+  (* T18. type_Nat: only the local context is universe-instantiated. *)
+  - intros Γ key value md view wfΓ found u univs cu.
+    cbn. eapply type_Nat with (view := view);[exact (wfl_su wfΓ cu)|exact found].
+
   (* C1. conv_Trans *)
   - intros Γ  t v w A hclΓ c1 ic1 c2 ic2 u univs cu.
     eapply conv_Trans.
@@ -1405,14 +1410,20 @@ Proof using All.
     + exact ih2.
     + pose proof (c := conv_ctx_inst_su ha cu).
       rw -rev_subst_instance subst_instance_cstr_telescope !map_app in c. exact c.
+  - intros Γ ind value T ht iht hv ihv u univs cu.
+    cbn. rw instance_nat_literal_view.
+    eapply conv_nat_view;[exact (iht _ _ cu)|].
+    pose proof (ihv _ _ cu) as viewed.
+    now rw instance_nat_literal_view in viewed.
+
 Qed.
 
 (** ** The convenient corollaries *)
 
 Lemma typing_subst_instance {Γ t A u univs} :
   consistent_instance_ext (Σ.1, univs) Σ.2 u ->
-  Σ ;;; Γ |- t : A ->
-  (Σ.1, univs) ;;; Γ@[u] |- t@[u] : A@[u].
+  Σ ⨾ Γ ⊢ t : A ->
+  (Σ.1, univs) ⨾ Γ@[u] ⊢ t@[u] : A@[u].
 Proof using All.
   intros cu h. exact (fst typing_convSpec0_subst_instance _ _ _ h _ _ cu).
 Qed.
@@ -1449,9 +1460,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : GuardCheckerCorrect}.
 
 Lemma typing_subst_instance' Σ φ Γ t T u univs :
   wf_ext_wk (Σ, univs) ->
-  (Σ, univs) ;;; Γ |- t : T ->
+  (Σ, univs) ⨾ Γ ⊢ t : T ->
   consistent_instance_ext (Σ, φ) univs u ->
-  (Σ, φ) ;;; Γ@[u] |- t@[u] : T@[u].
+  (Σ, φ) ⨾ Γ@[u] ⊢ t@[u] : T@[u].
 Proof using All.
   intros wfΣ h cu.
   exact (typing_subst_instance (Σ := (Σ, univs)) (wfΣ := wfΣ) (univs := φ) cu h).
@@ -1460,9 +1471,9 @@ Qed.
 Lemma typing_subst_instance_decl Σ Γ t T c decl u :
   wf Σ.1 ->
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; Γ |- t : T ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ Γ ⊢ t : T ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
-  Σ ;;; Γ@[u] |- t@[u] : T@[u].
+  Σ ⨾ Γ@[u] ⊢ t@[u] : T@[u].
 Proof using All.
   destruct Σ as [Σ φ]. intros wfΣ look h cu.
   eapply typing_subst_instance'; tea.

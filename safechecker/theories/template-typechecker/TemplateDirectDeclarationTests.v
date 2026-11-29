@@ -1,3 +1,5 @@
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
+From MetaRocq.UntypedSafeChecker Require Import UntypedOpaqueTests.
 From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedConversionGraph UntypedRecursiveTests.
 (* Distributed under the terms of the MIT license. *)
 (** Executable regressions for declaration checks and Template prefixes. *)
@@ -25,7 +27,7 @@ Definition declaration_test_kn name : kername := (MPfile [], name).
 Definition declaration_test_constant ty body : Ast.Env.constant_body :=
   {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
      Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-     Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}.
+     Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}.
 Definition declaration_test_context : Ast.Env.context :=
   [Ast.Env.vass declaration_test_name (Ast.tRel 0);
    Ast.Env.vass declaration_test_name declaration_test_type].
@@ -58,17 +60,45 @@ Ltac declaration_reduce_ifs :=
       let reduced := eval compute in b in progress change b with reduced; cbv beta iota
   end.
 
+From MetaRocq.Utils Require Import CertifiedShortcut.
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext
+ TemplateSyntaxSharingScope TemplateNatArithmeticBackend TemplateNatBooleanBackend TemplateNatWorkerBackend TemplateNatWorkerBackendProofs TemplateCertifiedStrategy.
+
 Ltac declaration_graph :=
-  cbv beta iota zeta delta [Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
-    template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
+  cbv beta iota zeta delta [TemplateNatStagedContext.direct_arithmetic_constant_check
+    TemplateNatContextStage.direct_arithmetic_constant_check Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_quot
+    Ast.Env.cst_relevance Ast.Env.cst_universes Ast.isApp map eqb relevance_of_sort declaration_test_name binder_relevance
+    template_syntax_scope template_direct_infer template_direct_infer_casts template_direct_infer_terms direct_cast_view direct_spine direct_product
     direct_constant direct_lambda direct_let direct_apply direct_application direct_cast direct_sort direct_check direct_head
     direct_check_with direct_redex_head direct_product_view template_cumul_conv];
-  first [test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |
+  first [test_opaque_delta_step | test_recursive_delta_step declaration_graph | test_lazy_delta_step declaration_graph |
   lazymatch goal with
   | |- p_ret ?v ↦ ?w =>
       let v' := eval compute in v in
       let w' := eval compute in w in
       change (p_ret v' ↦ w'); apply hasdef_ret
+  | |- direct_arithmetic_constant_check _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_arithmetic_constant_check; declaration_graph
+  | |- direct_constant_declaration _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_constant_declaration; declaration_graph
+  | |- direct_declaration _ _ _ _ _ _ _ _ _ ↦ _ =>
+      unfold direct_declaration; declaration_graph
+  | |- @template_backend_run ?ds ?universes (arithmetic_worker_driver _ _ _ _) ?request ↦ _ =>
+      unfold template_backend_run;
+      cbn [TemplateNatContextStage.arithmetic_worker_driver
+        TemplateNatContextStage.arithmetic_worker_frozen_driver arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver
+        template_completed_backend template_reference_backend];
+      unfold shortcut_run;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      solve_partial_graph
+  | |- @template_backend_run ?ds ?universes (TemplateNatContextStage.arithmetic_worker_driver _ _ _ _ _) ?request ↦ _ =>
+      unfold template_backend_run;
+      cbn [TemplateNatContextStage.arithmetic_worker_driver
+        TemplateNatContextStage.arithmetic_worker_frozen_driver arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver
+        template_completed_backend template_reference_backend];
+      unfold shortcut_run;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      solve_partial_graph
   | |- template_backend_run _ _ _ ↦ _ =>
       apply template_backend_graph_value;
       solve_partial_graph
@@ -79,7 +109,15 @@ Ltac declaration_graph :=
       unfold direct_bind; eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- p_bind _ _ ↦ _ => eapply hasdef_bind; [declaration_graph|cbv beta iota; declaration_reduce_ifs; declaration_graph]
   | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ =>
-      unfold infer_template_backend_conversion; cbn [template_backend_completed template_completed_backend TemplateStaged.staged_split_backend]; declaration_graph
+      unfold infer_template_backend_conversion;
+      cbn [template_backend_prefer_split template_backend_completed template_backend_driver
+        TemplateNatContextStage.arithmetic_worker_driver
+        TemplateNatContextStage.arithmetic_worker_frozen_driver arithmetic_worker_driver arithmetic_worker_certified_backend
+        TemplateNatContextStage.ProofStage6.arithmetic_worker_certified_backend
+        TemplateNatContextStage.ProofStage6.arithmetic_worker_frozen_backend
+        template_shortcut_driver template_shortcut_backend
+        template_completed_backend template_reference_backend TemplateStaged.staged_split_backend];
+      declaration_graph
   | |- infer_template_backend_argument_conversion _ _ _ _ _ ↦ _ =>
       unfold infer_template_backend_argument_conversion; declaration_graph
   | |- infer_template_backend_conversion_frontend _ _ _ _ _ ↦ _ =>

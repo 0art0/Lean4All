@@ -75,8 +75,8 @@ Definition computational_branch_inputs Γ ci md id p k ctors brs : Type :=
   All2i (fun i cd br =>
     eq_context_upto_names br.(bcontext) (cstr_branch_context ci.(ci_ind) md cd) ×
     let cbty := case_branch_type ci.(ci_ind) md id p br (case_predicate_term ci md id p) i cd in
-    wf_local Σ (Γ ,,, cbty.1) × typing Σ (Γ ,,, cbty.1) br.(bbody) cbty.2 ×
-    typing Σ (Γ ,,, cbty.1) cbty.2 (tSort p.(psort))) k ctors brs.
+    wf_local Σ (Γ ,,, cbty.1) × Σ ⨾ Γ ,,, cbty.1 ⊢ br.(bbody) : cbty.2 ×
+    Σ ⨾ Γ ,,, cbty.1 ⊢ cbty.2 : tSort p.(psort)) k ctors brs.
 
 Lemma computational_mfix_relevances Γ ds :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ->
@@ -87,7 +87,7 @@ Proof.
 Qed.
 
 Definition computational_sort_cache Γ s S
-    (typed : typing Σ Γ (tSort s) (tSort S))
+    (typed : Σ ⨾ Γ ⊢ tSort s : tSort S)
     (equal : normal_sort_eqb Σ S (Sort.super s) = true) :
     deep_type Σ Γ (tSort s) (nfSort s) S.
 Proof.
@@ -109,7 +109,7 @@ Definition certified_deep_computation (j : C.normalization_judgment) : Type :=
   | C.nj_normal_whnf Γ t n A nA s => whnf Σ Γ t -> deep_normal_whnf Σ Γ t n A nA s
   | C.nj_neutral Γ t n A s =>
       forall nA, deep_type Σ Γ A nA s -> deep_neutral Σ Γ t n A s
-  | C.nj_spine Γ h T args n T' => typing Σ Γ h T -> deep_spine Σ Γ h T args n T'
+  | C.nj_spine Γ h T args n T' => Σ ⨾ Γ ⊢ h : T -> deep_spine Σ Γ h T args n T'
   | C.nj_args Γ args Δ n => All computational_decl_relevance Δ -> deep_args Σ Γ args Δ n
   | C.nj_prims Γ A nA s vs n => deep_prims Σ Γ A nA s vs n
   | C.nj_context Γ Δ n => All computational_decl_relevance Δ -> deep_context Σ Γ Δ n
@@ -470,8 +470,8 @@ Qed.
     erasure determinism of computational derivations compares the forms. *)
 Theorem erasure_coherence {Γ Γ' t u A B} :
   erasure_move (Σ := Σ) Γ Γ' -> ea t = ea u ->
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ' |- u : B -> Chain Σ Γ A B ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ' ⊢ u : B -> Chain Σ Γ A B ->
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   intros em e tt tu ch.
   pose proof (normal_ctx_move_sym (typing_wf_local tt) em.1) as mvs.

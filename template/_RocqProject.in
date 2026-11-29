@@ -5,7 +5,11 @@
 theories/TemplateBasicAst.v
 theories/Ast.v
 theories/DefinitionHeights.v
+theories/TemplateSyntaxSharing.v
+theories/TemplateSyntaxSummary.v
 theories/AstUtils.v
+theories/TemplateNatRegistration.v
+theories/TemplateLiteralValidation.v
 
 # the quoting plugin's theory side: the monad the plugin interprets and the
 # table of names its OCaml code resolves
@@ -21,6 +25,14 @@ theories/Constants.v
 
 translation/PCUICNestedTypingTests.v
 translation/PCUICToTemplate.v
+translation/PCUICNatRegistrationBridge.v
+translation/PCUICNatLiteralViewBridge.v
+translation/TemplateNatLiteralRule.v
+translation/TemplateNatLiteralInference.v
+translation/TemplateNatBooleanType.v
+translation/TemplateNatLiteralInferenceTests.v
+translation/PCUICNatLiteralViewTests.v
+translation/PCUICNatRegistrationBridgeTests.v
 translation/PCUICToTemplateOccurrence.v
 translation/PCUICToTemplateTests.v
 translation/PCUICToTemplateVariance.v
@@ -32,3 +44,4 @@ translation/TemplateSyntaxEquality.v
 translation/TemplateEnvWalk.v
 
 translation/DefinitionHeightsTests.v
+translation/TemplateNatLiteralComparison.v

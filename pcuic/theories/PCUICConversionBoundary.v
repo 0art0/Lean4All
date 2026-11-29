@@ -100,7 +100,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 Lemma conv_boundary_vass_sort {Γ} {na na' : aname} {s s' A A'} :
   eq_binder_annot na na' -> eq_sort Σ  s s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s' ->
+  Σ ⨾ Γ ⊢ A' : tSort s' ->
   lift_typing typing Σ Γ (j_vass_s na' A' s').
 Proof using Type.
   intros eqna eqs [_ (s0 & _ & [[e hrel]])] hA'. cbn in e. subst s0.
@@ -121,13 +121,13 @@ Proof using Type. intros [ht _] [_ hv]. exact (ht, hv). Qed.
 Lemma conv_boundary_Sym {Γ t u A} : conv_boundary Γ t u A -> conv_boundary Γ u t A.
 Proof using Type. intros [ht hu]. exact (hu, ht). Qed.
 
-Lemma conv_boundary_Refl {Γ t A} : Σ ;;; Γ |- t : A -> conv_boundary Γ t t A.
+Lemma conv_boundary_Refl {Γ t A} : Σ ⨾ Γ ⊢ t : A -> conv_boundary Γ t t A.
 Proof using Type. intro h. exact (h, h). Qed.
 
 Lemma conv_boundary_Conv {Γ t u A B s} :
   conv_boundary Γ t u A ->
-  Σ ;;; Γ |- B : tSort s ->
-  convSpec0 typing Σ Γ  A B (tSort s) ->
+  Σ ⨾ Γ ⊢ B : tSort s ->
+  Σ ⨾ Γ ⊢ A ≡ B : tSort s ->
   conv_boundary Γ t u B.
 Proof using Type.
   intros [ht hu] hB hAB.
@@ -144,22 +144,22 @@ Qed.
 
 (** Lean's quotient reductions type both endpoints as premises. *)
 Lemma conv_boundary_quot {Γ t u A} :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> conv_boundary Γ t u A.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A -> conv_boundary Γ t u A.
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
 Lemma conv_boundary_PI {Γ t u A} :
-  Σ ;;; Γ |- t : A -> Σ ;;; Γ |- u : A -> conv_boundary Γ t u A.
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A -> conv_boundary Γ t u A.
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
 Lemma conv_boundary_η_fun {Γ na t u A B sA sB} :
-  Σ ;;; Γ |- t : tProd na sA sB A B ->
-  Σ ;;; Γ |- u : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ t : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ u : tProd na sA sB A B ->
   conv_boundary Γ t u (tProd na sA sB A B).
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
 Lemma conv_boundary_η_record {Γ t u ind univ args} :
-  Σ ;;; Γ |- t : tInd ind univ args ->
-  Σ ;;; Γ |- u : tInd ind univ args ->
+  Σ ⨾ Γ ⊢ t : tInd ind univ args ->
+  Σ ⨾ Γ ⊢ u : tInd ind univ args ->
   conv_boundary Γ t u (tInd ind univ args).
 Proof using Type. intros ht hu. exact (ht, hu). Qed.
 
@@ -196,10 +196,10 @@ Qed.
 
 Lemma typing_beta_redex {Γ na A t a B sA sB} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-  Σ ;;; Γ ,, vass na sA A |- t : B ->
-  Σ ;;; Γ |- a : A ->
-  Σ ;;; Γ |- tApp na sA sB A B (tLambda na sA sB A B t) a : B {0 := a}.
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ t : B ->
+  Σ ⨾ Γ ⊢ a : A ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B (tLambda na sA sB A B t) a : B {0 := a}.
 Proof using Type.
   intros hj hB ht ha.
   eapply type_App; [exact hj|exact hB| |exact ha].
@@ -208,15 +208,15 @@ Qed.
 
 Lemma typing_zeta_redex {Γ na A t a B sA sB} :
   lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
-  Σ ;;; Γ ,, vdef na sA a A |- t : B ->
-  Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
-  Σ ;;; Γ |- tLetIn na sA a A t B : B {0 := a}.
+  Σ ⨾ Γ ,, vdef na sA a A ⊢ t : B ->
+  Σ ⨾ Γ ,, vdef na sA a A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ⊢ tLetIn na sA a A t B : B {0 := a}.
 Proof using Type. intros hj ht hB. eapply type_LetIn; eassumption. Qed.
 
 Lemma typing_rel_redex {Γ i decl} :
   wf_local Σ Γ ->
   nth_error Γ i = Some decl ->
-  Σ ;;; Γ |- tRel i : lift0 (S i) decl.(decl_type).
+  Σ ⨾ Γ ⊢ tRel i : lift0 (S i) decl.(decl_type).
 Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
 
 (* ------------------------------------------------------------------------- *)
@@ -231,10 +231,10 @@ Proof using Type. intros hΓ hnth. now eapply type_Rel. Qed.
 
 Lemma conv_boundary_beta {Γ na A t a B sA sB na' A' B' sA' sB'} :
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB ->
-  Σ ;;; Γ ,, vass na sA A |- t : B ->
-  Σ ;;; Γ |- a : A ->
-  Σ ;;; Γ |- tLambda na' sA' sB' A' B' t : tProd na sA sB A B ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ t : B ->
+  Σ ⨾ Γ ⊢ a : A ->
+  Σ ⨾ Γ ⊢ tLambda na' sA' sB' A' B' t : tProd na sA sB A B ->
   conv_boundary Γ (tApp na sA sB A B (tLambda na' sA' sB' A' B' t) a) (t {0 := a}) (B {0 := a}).
 Proof using wfΣ gc gcc positivity_stable.
   intros hj hB ht ha hl.
@@ -244,8 +244,8 @@ Qed.
 
 Lemma conv_boundary_zeta {Γ na A t a B sA sB} :
   lift_typing typing Σ Γ (Judge (Some a) A (Some sA) (Some na.(binder_relevance))) ->
-  Σ ;;; Γ ,, vdef na sA a A |- t : B ->
-  Σ ;;; Γ ,, vdef na sA a A |- B : tSort sB ->
+  Σ ⨾ Γ ,, vdef na sA a A ⊢ t : B ->
+  Σ ⨾ Γ ,, vdef na sA a A ⊢ B : tSort sB ->
   conv_boundary Γ (tLetIn na sA a A t B) (t {0 := a}) (B {0 := a}).
 Proof using wfΣ gc gcc positivity_stable.
   intros hj ht hB.
@@ -274,7 +274,7 @@ Qed.
 (** Unfolding substitutes the mutually recursive definitions into the body;
     [PCUICFixTyping] also transports this typing through the annotated spine. *)
 Lemma conv_boundary_fix {Γ mfix idx args narg fn T} :
-  Σ ;;; Γ |- mkApps (tFix mfix idx) args : T ->
+  Σ ⨾ Γ ⊢ mkApps (tFix mfix idx) args : T ->
   unfold_fix mfix idx = Some (narg, fn) ->
   conv_boundary Γ (mkApps (tFix mfix idx) args) (mkApps fn args) T.
 Proof using wfΣ gc gcc positivity_stable.
@@ -285,7 +285,7 @@ Qed.
 (** A constant's typing supplies the consistency of its instance, even when
     the last rule in its typing derivation is a change of type. *)
 Lemma conv_boundary_Const_consistent {Γ c u T} :
-  Σ ;;; Γ |- tConst c u : T ->
+  Σ ⨾ Γ ⊢ tConst c u : T ->
   ∑ decl, declared_constant Σ c decl
     × consistent_instance_ext Σ decl.(cst_universes) u.
 Proof using Type.
@@ -298,7 +298,7 @@ Qed.
 
 Lemma conv_boundary_delta {Γ c decl body u} :
   declared_constant Σ c decl ->
-  Σ ;;; Γ |- tConst c u : decl.(cst_type)@[u] ->
+  Σ ⨾ Γ ⊢ tConst c u : decl.(cst_type)@[u] ->
   decl.(cst_body) = Some body ->
   conv_boundary Γ (tConst c u) body@[u] decl.(cst_type)@[u].
 Proof using wfΣ gc gcc positivity_stable.
@@ -322,9 +322,9 @@ Qed.
 Lemma conv_boundary_decl_sorting {Γ t s c decl u} :
   wf_local Σ Γ ->
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ [] ⊢ t : tSort s ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
-  Σ ;;; Γ |- t@[u] : tSort s@[u].
+  Σ ⨾ Γ ⊢ t@[u] : tSort s@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd ht hu.
   eapply (weaken_ctx (Γ := []) Γ hw).
@@ -334,11 +334,11 @@ Qed.
 Lemma conv_boundary_decl_type_conv {Γ t s c decl u u'} :
   wf_local Σ Γ ->
   lookup_env Σ.1 c = Some decl ->
-  (Σ.1, universes_decl_of_decl decl) ;;; [] |- t : tSort s ->
+  (Σ.1, universes_decl_of_decl decl) ⨾ [] ⊢ t : tSort s ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u ->
   consistent_instance_ext Σ (universes_decl_of_decl decl) u' ->
   cmp_universe_instance (eq_universe Σ ) u u' ->
-  convSpec0 typing Σ Γ  t@[u'] t@[u] (tSort s@[u]).
+  Σ ⨾ Γ ⊢ t@[u'] ≡ t@[u] : tSort s@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd ht hu hu' hc.
   pose proof (hleft := conv_boundary_decl_sorting hw hd ht hu).
@@ -376,13 +376,13 @@ Proof using wfΣ gc gcc positivity_stable.
   - exact (conv_boundary_decl_type_conv hw hl hs hu hu' hc).
 Qed.
 
-Lemma conv_boundary_Sort_wf {Γ s T} : Σ ;;; Γ |- tSort s : T -> wf_sort Σ s.
+Lemma conv_boundary_Sort_wf {Γ s T} : Σ ⨾ Γ ⊢ tSort s : T -> wf_sort Σ s.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 (** A lift node records its code's sort, its target sort and their order. *)
 Lemma inversion_tUp {Γ s s' A T} :
-  Σ ;;; Γ |- tUp s s' A : T ->
-  (Σ ;;; Γ |- A : tSort s) × wf_sort Σ s' × leq_sort (global_ext_constraints Σ) s s'.
+  Σ ⨾ Γ ⊢ tUp s s' A : T ->
+  (Σ ⨾ Γ ⊢ A : tSort s) × wf_sort Σ s' × leq_sort (global_ext_constraints Σ) s s'.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 Lemma conv_boundary_ind_telescope {Γ i mdecl idecl u} :
@@ -453,8 +453,8 @@ Proof using wfΣ.
 Qed.
 
 Lemma conv_boundary_ind_exact {Γ i u args T md id} :
-  declared_inductive Σ i md id -> Σ ;;; Γ |- tInd i u args : T ->
-  Σ ;;; Γ |- tInd i u args : tSort id.(ind_sort)@[u].
+  declared_inductive Σ i md id -> Σ ⨾ Γ ⊢ tInd i u args : T ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort id.(ind_sort)@[u].
 Proof using wfΣ gc.
   intros hd ht. depind ht.
   - assert (he : mdecl = md /\ idecl = id).
@@ -475,8 +475,8 @@ Qed.
     two environments share. *)
 Lemma conv_boundary_ind_exact_decl {univs Γ i u args T md id} :
   declared_inductive Σ i md id ->
-  (Σ.1, univs) ;;; Γ |- tInd i u args : T ->
-  (Σ.1, univs) ;;; Γ |- tInd i u args : tSort id.(ind_sort)@[u].
+  (Σ.1, univs) ⨾ Γ ⊢ tInd i u args : T ->
+  (Σ.1, univs) ⨾ Γ ⊢ tInd i u args : tSort id.(ind_sort)@[u].
 Proof using wfΣ gc.
   intros hd ht. depind ht.
   - assert (he : mdecl = md /\ idecl = id).
@@ -500,7 +500,7 @@ Qed.
     [subst_instance_id_mdecl]'s business. *)
 Lemma conv_boundary_cstr_conclusion_decl {i k mdecl idecl cdecl} :
   declared_constructor Σ (i,k) mdecl idecl cdecl ->
-  (Σ.1, mdecl.(ind_universes)) ;;; mdecl.(ind_params) ,,, cdecl.(cstr_args) |-
+  (Σ.1, mdecl.(ind_universes)) ⨾ mdecl.(ind_params) ,,, cdecl.(cstr_args) ⊢
     cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl
       : tSort idecl.(ind_sort)@[abstract_ind_instance mdecl].
 Proof using wfΣ gc gcc positivity_stable.
@@ -548,7 +548,7 @@ Qed.
 Lemma conv_boundary_cstr_conclusion {Γ i k mdecl idecl cdecl u} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) mdecl idecl cdecl ->
   consistent_instance_ext Σ mdecl.(ind_universes) u ->
-  Σ ;;; Γ ,,, cstr_telescope i mdecl cdecl u |-
+  Σ ⨾ Γ ,,, cstr_telescope i mdecl cdecl u ⊢
     (cstr_concl i.(inductive_mind) mdecl i.(inductive_ind) cdecl)@[u]
       : tSort idecl.(ind_sort)@[u].
 Proof using wfΣ gc gcc positivity_stable.
@@ -588,7 +588,7 @@ Lemma conv_boundary_cstr_type_sorting {Γ i k md id cd u args} :
   wf_local Σ Γ -> declared_constructor Σ (i,k) md id cd ->
   consistent_instance_ext Σ md.(ind_universes) u ->
   ctx_inst (typing Σ) Γ args (List.rev (cstr_telescope i md cd u)) ->
-  Σ ;;; Γ |- cstr_node_type i md cd u args : tSort id.(ind_sort)@[u].
+  Σ ⨾ Γ ⊢ cstr_node_type i md cd u args : tSort id.(ind_sort)@[u].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hd hu hc.
   pose proof (hbody := conv_boundary_cstr_conclusion hw hd hu).
@@ -689,14 +689,14 @@ Lemma typing_case_redex {Γ ci p c brs indices ps mdecl idecl} :
   let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
   let ptm := case_motive predctx p in
   declared_inductive Σ ci.(ci_ind) mdecl idecl ->
-  Σ ;;; Γ ,,, predctx |- p.(preturn) : tSort ps ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ,,, predctx ⊢ p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
     mdecl idecl indices predctx ->
   case_branch_typing (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps
     mdecl idecl ptm brs ->
-  Σ ;;; Γ |- case_type predctx p indices c : tSort ps ->
-  Σ ;;; Γ |- tCase ci p c brs : case_type predctx p indices c.
+  Σ ⨾ Γ ⊢ case_type predctx p indices c : tSort ps ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : case_type predctx p indices c.
 Proof using Type.
   intros predctx ptm hdecl hret hc hside hbrty hres. now eapply type_Case.
 Qed.
@@ -726,7 +726,7 @@ Qed.
 Lemma conv_boundary_vass_conv {Γ} {na na' : aname} {s A A'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s ->
+  Σ ⨾ Γ ⊢ A' : tSort s ->
   lift_typing typing Σ Γ (j_vass_s na' A' s).
 Proof using Type.
   intros eqna [_ (s0 & _ & [[e hrel]])] hA'. cbn in e. subst s0.
@@ -736,7 +736,7 @@ Qed.
 
 (** The domain's own typing, read off the binder's judgement. *)
 Lemma conv_boundary_vass_typ {Γ} {na : aname} {s A} :
-  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ;;; Γ |- A : tSort s.
+  lift_typing typing Σ Γ (j_vass_s na A s) -> Σ ⨾ Γ ⊢ A : tSort s.
 Proof using Type.
   intros [_ (s0 & hA & [[e _]])]. cbn in e. subst s0. exact hA.
 Qed.
@@ -747,8 +747,8 @@ Qed.
 Lemma conv_boundary_dom_cc {Γ} {na na' : aname} {s A A'} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A' : tSort s ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
   (conv_ctx Σ (Γ ,, vass na' s A') (Γ ,, vass na s A)
    × wf_local Σ (Γ ,, vass na' s A'))%type.
 Proof using wfΣ gc.
@@ -766,10 +766,10 @@ Qed.
 Lemma conv_boundary_dom_conv {Γ} {na na' : aname} {s A A' t T} :
   eq_binder_annot na na' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
-  Σ ;;; Γ ,, vass na s A |- t : T ->
-  Σ ;;; Γ ,, vass na' s A' |- t : T.
+  Σ ⨾ Γ ⊢ A' : tSort s ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
+  Σ ⨾ Γ ,, vass na s A ⊢ t : T ->
+  Σ ⨾ Γ ,, vass na' s A' ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros eqna hj hA' cA ht.
   destruct (conv_boundary_dom_cc eqna hj hA' cA) as [hcc wf'].
@@ -784,8 +784,8 @@ Qed.
 Lemma conv_boundary_dom_cc_sort {Γ} {na na' : aname} {s s' A A'} :
   eq_binder_annot na na' -> eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (j_vass_s na A s) ->
-  Σ ;;; Γ |- A' : tSort s ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A' : tSort s ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
   (conv_ctx Σ (Γ ,, vass na' s' A') (Γ ,, vass na s A)
    × wf_local Σ (Γ ,, vass na' s' A'))%type.
 Proof using wfΣ gc gcc positivity_stable.
@@ -808,11 +808,11 @@ Qed.
     [conv_subst0] followed by substituting the codomain's own conversion along
     the right-hand argument. *)
 Lemma conv_boundary_subst0_cong {Γ} {na : aname} {s A B B' sB a a'} :
-  Σ ;;; Γ ,, vass na s A |- B : tSort sB ->
-  convSpec0 typing Σ (Γ ,, vass na s A)  B B' (tSort sB) ->
-  Σ ;;; Γ |- a : A -> Σ ;;; Γ |- a' : A ->
-  convSpec0 typing Σ Γ  a a' A ->
-  convSpec0 typing Σ Γ  (B {0 := a}) (B' {0 := a'}) (tSort sB).
+  Σ ⨾ Γ ,, vass na s A ⊢ B : tSort sB ->
+  Σ ⨾ Γ ,, vass na s A ⊢ B ≡ B' : tSort sB ->
+  Σ ⨾ Γ ⊢ a : A -> Σ ⨾ Γ ⊢ a' : A ->
+  Σ ⨾ Γ ⊢ a ≡ a' : A ->
+  Σ ⨾ Γ ⊢ (B {0 := a}) ≡ (B' {0 := a'}) : tSort sB.
 Proof using wfΣ gc gcc positivity_stable.
   intros hB cB ha ha' ca.
   pose proof (wfext := typing_wf_local hB).
@@ -841,12 +841,12 @@ Qed.
     eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
     eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
     lift_typing typing Σ Γ (j_vass_s na A sA) ->
-    convSpec0 typing Σ Γ  A A' (tSort sA) ->
+    Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
     conv_boundary Γ A A' (tSort sA) ->
-    convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
+    Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
     conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
     conv_boundary Γ t t' (tProd na sA sB A B) ->
-    convSpec0 typing Σ Γ  u u' A ->
+    Σ ⨾ Γ ⊢ u ≡ u' : A ->
     conv_boundary Γ u u' A ->
     conv_boundary Γ (tApp na sA sB A B t u) (tApp na' sA' sB' A' B' t' u') (B {0 := u}).
   Proof using wfΣ gc gcc positivity_stable.
@@ -891,7 +891,7 @@ Lemma conv_boundary_Prod {Γ} {na na' : aname} {A A' B B' sA sA' sB sB'} :
   eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
   eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
   conv_boundary Γ A A' (tSort sA) ->
   conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
   conv_boundary Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B')
@@ -920,9 +920,9 @@ Lemma conv_boundary_Lambda {Γ} {na na' : aname} {A A' B B' t t' sA sA' sB sB'} 
   eq_sort Σ  sA sA' -> wf_sort Σ sA' ->
   eq_sort Σ  sB sB' -> wf_sort Σ sB' ->
   lift_typing typing Σ Γ (j_vass_s na A sA) ->
-  convSpec0 typing Σ Γ  A A' (tSort sA) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort sA ->
   conv_boundary Γ A A' (tSort sA) ->
-  convSpec0 typing Σ (Γ ,, vass na sA A)  B B' (tSort sB) ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B ≡ B' : tSort sB ->
   conv_boundary (Γ ,, vass na sA A) B B' (tSort sB) ->
   conv_boundary (Γ ,, vass na sA A) t t' B ->
   conv_boundary Γ (tLambda na sA sB A B t) (tLambda na' sA' sB' A' B' t')
@@ -969,9 +969,9 @@ Qed.
 Lemma conv_boundary_vdef_cc {Γ} {na na' : aname} {s s' t t' A A'} :
   eq_binder_annot na na' -> eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
-  Σ ;;; Γ |- A' : tSort s -> Σ ;;; Γ |- t' : A ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
-  convSpec0 typing Σ Γ  t t' A ->
+  Σ ⨾ Γ ⊢ A' : tSort s -> Σ ⨾ Γ ⊢ t' : A ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
+  Σ ⨾ Γ ⊢ t ≡ t' : A ->
   (conv_ctx Σ (Γ ,, vdef na' s' t' A') (Γ ,, vdef na s t A)
    × wf_local Σ (Γ ,, vdef na' s' t' A'))%type.
 Proof using wfΣ gc gcc positivity_stable.
@@ -1007,11 +1007,11 @@ Lemma conv_boundary_LetIn {Γ} {na na' : aname} {s s' s2 t t' A A' u u' B B'} :
   eq_binder_annot na na' ->
   eq_sort Σ  s s' -> wf_sort Σ s' ->
   lift_typing typing Σ Γ (Judge (Some t) A (Some s) (Some na.(binder_relevance))) ->
-  convSpec0 typing Σ Γ  t t' A ->
+  Σ ⨾ Γ ⊢ t ≡ t' : A ->
   conv_boundary Γ t t' A ->
-  convSpec0 typing Σ Γ  A A' (tSort s) ->
+  Σ ⨾ Γ ⊢ A ≡ A' : tSort s ->
   conv_boundary Γ A A' (tSort s) ->
-  convSpec0 typing Σ (Γ ,, vdef na s t A)  B B' (tSort s2) ->
+  Σ ⨾ Γ ,, vdef na s t A ⊢ B ≡ B' : tSort s2 ->
   conv_boundary (Γ ,, vdef na s t A) B B' (tSort s2) ->
   conv_boundary (Γ ,, vdef na s t A) u u' B ->
   conv_boundary Γ (tLetIn na s t A u B) (tLetIn na' s' t' A' u' B') (B {0 := t}).
@@ -1072,7 +1072,7 @@ Qed.
 Lemma conv_boundary_dtype_sorting {Γ mfix idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix ->
   nth_error mfix idx = Some decl ->
-  Σ ;;; Γ |- decl.(dtype) : tSort decl.(dsort).
+  Σ ⨾ Γ ⊢ decl.(dtype) : tSort decl.(dsort).
 Proof using Type.
   intros hty hnth.
   eapply nth_error_all in hnth; [|exact hty].
@@ -1088,10 +1088,10 @@ Lemma conv_boundary_Fix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_fixpoint Σ mfix -> wf_fixpoint Σ mfix' ->
-  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (eq_sort Σ ) Γ mfix mfix' ->
-  All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
-  All (fun ob => (Σ ;;; Γ |- ob_lambda ob : ob_pi ob) × (Σ ;;; Γ |- ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix') ->
+  All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix) ->
+  All (fun ob => (Σ ⨾ Γ ⊢ ob_lambda ob : ob_pi ob) × (Σ ⨾ Γ ⊢ ob_pi ob : tSort (ob_pi_sort ob))) (guard_obligations Σ mfix') ->
   conv_boundary Γ (tFix mfix idx) (tFix mfix' idx) decl.(dtype).
 Proof using wfΣ gc.
   intros hnth wfΓ g1 g2 hty1 hbod1 hty2 hbod2 hwf1 hwf2 hmf hob1 hob2.
@@ -1112,7 +1112,7 @@ Lemma conv_boundary_CoFix {Γ mfix mfix' idx decl} :
   All (on_def_type (lift_typing1 (typing Σ)) Γ) mfix' ->
   All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Γ) mfix' ->
   wf_cofixpoint Σ mfix -> wf_cofixpoint Σ mfix' ->
-  conv_mfixpoint (fun Δ t u A => convSpec0 typing Σ Δ  t u A)
+  conv_mfixpoint (fun Δ t u A => Σ ⨾ Δ ⊢ t ≡ u : A)
     (eq_sort Σ ) Γ mfix mfix' ->
   conv_boundary Γ (tCoFix mfix idx) (tCoFix mfix' idx) decl.(dtype).
 Proof using wfΣ gc.

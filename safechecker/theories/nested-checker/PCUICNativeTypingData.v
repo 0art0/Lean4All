@@ -89,6 +89,7 @@ Fixpoint plain (t : NT.term) : NP.term :=
  | NT.tProj p c => NP.tProj p [] [] witness_sort (plain c)
  | NT.tFix ds i => NP.tFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := plain d.(TemplateBasicAst.dtype); BasicAst.dbody := plain d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
  | NT.tCoFix ds i => NP.tCoFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := plain d.(TemplateBasicAst.dtype); BasicAst.dbody := plain d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
+ | NT.tNat ind value => NP.tNat ind value
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)
@@ -146,6 +147,7 @@ Fixpoint annotate (t : NT.term) : NP.term :=
  | NT.tProj p c => NP.tProj p [] [] witness_sort (annotate c)
  | NT.tFix ds i => NP.tFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := annotate d.(TemplateBasicAst.dtype); BasicAst.dbody := annotate d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
  | NT.tCoFix ds i => NP.tCoFix (map (fun d => {| BasicAst.dname := d.(TemplateBasicAst.dname); BasicAst.dtype := annotate d.(TemplateBasicAst.dtype); BasicAst.dbody := annotate d.(TemplateBasicAst.dbody); BasicAst.rarg := d.(TemplateBasicAst.rarg); BasicAst.dsort := witness_sort |}) ds) i
+ | NT.tNat ind value => NP.tNat ind value
  | NT.tInt n => NP.tPrim (primInt; primIntModel n)
  | NT.tFloat n => NP.tPrim (primFloat; primFloatModel n)
  | NT.tString n => NP.tPrim (primString; primStringModel n)
@@ -201,7 +203,7 @@ Definition annotate_global_uncached (d : kername * NT.Env.global_decl) : kername
  | NT.Env.InductiveDecl md => NEP.InductiveDecl (annotate_block d.1 md)
  | NT.Env.ConstantDecl cb => NEP.ConstantDecl
    {| NEP.cst_type := annotate cb.(NT.Env.cst_type); NEP.cst_body := option_map annotate cb.(NT.Env.cst_body);
-      NEP.cst_universes := cb.(NT.Env.cst_universes); NEP.cst_relevance := cb.(NT.Env.cst_relevance); NEP.cst_quot := cb.(NT.Env.cst_quot) ; NEP.cst_height := cb.(NT.Env.cst_height) |}
+      NEP.cst_universes := cb.(NT.Env.cst_universes); NEP.cst_relevance := cb.(NT.Env.cst_relevance); NEP.cst_quot := cb.(NT.Env.cst_quot) ; NEP.cst_height := cb.(NT.Env.cst_height); NEP.cst_abbrev := cb.(NT.Env.cst_abbrev)  |}
  end).
 (** Memoize the few declaration bodies inspected by the witness tactics.
     Skipped environment entries retain lazy annotation; eager translation of

@@ -32,8 +32,8 @@ Definition predicate_with_return (p : predicate term) (r : term) : predicate ter
      puinst := p.(puinst); pcontext := p.(pcontext); preturn := r |}.
 
 Lemma typing_case_scrutinee {cf : checker_flags} {gc : GuardChecker} {Σ Γ ci p c brs T} :
-  typing Σ Γ (tCase ci p c brs) T ->
-  typing Σ Γ c (tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices))).
+  Σ ⨾ Γ ⊢ tCase ci p c brs : T ->
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ p.(pindices)).
 Proof.
   intro typed. depind typed; [|eauto..].
   match goal with
@@ -259,8 +259,8 @@ Lemma neutral_case_empty_declarative_return_conversion
     (nfCase ci.(ci_ind) ci.(ci_npar) ci.(ci_relevance) p.(psort)
       (normal_instance p.(puinst)) np nctx nret nfNil nc nfNil) A s ->
   deep_neutral Σ Γ (tCase ci (predicate_with_return p r') c' []) m B s' ->
-  convSpec0 typing Σ Γ  (tCase ci p c [])
-    (tCase ci (predicate_with_return p r') c' []) (tSort R) ->
+  Σ ⨾ Γ ⊢ tCase ci p c [] ≡
+    tCase ci (predicate_with_return p r') c' [] : tSort R ->
   Chain Σ (Γ ,,, case_predicate_context ci.(ci_ind) md id p) p.(preturn) r'.
 Proof.
   intros declared irrelevant left right converted.
@@ -290,7 +290,7 @@ Theorem structural_branches_comparison
     {Γ ci md id p k ctors brs brs' typs n m} :
   All2i (fun i cd br => eq_context_upto_names br.(bcontext)
     (cstr_branch_context ci.(ci_ind) md cd)) k ctors brs ->
-  conv_branches (fun Δ t v A => convSpec0 typing Σ Δ  t v A)
+  conv_branches (fun Δ t v A => Σ ⨾ Δ ⊢ t ≡ v : A)
     Γ p brs brs' typs ->
   structural_branch_forms n ->
   deep_branches Σ Γ ci md id p k ctors brs n ->
@@ -493,7 +493,7 @@ Lemma deep_normal_relevant_case_neutral
     {Γ ci p c brs n A nA s R md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_relevance) = Relevant -> whne Σ Γ c ->
-  typing Σ Γ (tCase ci p c brs) (tSort R) ->
+  Σ ⨾ Γ ⊢ tCase ci p c brs : tSort R ->
   deep_normal Σ Γ (tCase ci p c brs) n A nA s ->
   ∑ T S, deep_neutral Σ Γ (tCase ci p c brs) n T S.
 Proof.
@@ -512,7 +512,7 @@ Lemma deep_normal_empty_case_neutral
     {Γ ci p c n A nA s R md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
-  typing Σ Γ (tCase ci p c []) (tSort R) ->
+  Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R ->
   deep_normal Σ Γ (tCase ci p c []) n A nA s ->
   ∑ T S, deep_neutral Σ Γ (tCase ci p c []) n T S.
 Proof.
@@ -528,8 +528,8 @@ Theorem deep_normal_empty_case_proof_scrutinees_comparison
     {Γ ci p c c' n m A B nA nB s s' R R' md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
   id.(ind_ctors) = [] -> id.(ind_relevance) = Irrelevant ->
-  typing Σ Γ (tCase ci p c []) (tSort R) ->
-  typing Σ Γ (tCase ci p c' []) (tSort R') ->
+  Σ ⨾ Γ ⊢ tCase ci p c [] : tSort R ->
+  Σ ⨾ Γ ⊢ tCase ci p c' [] : tSort R' ->
   deep_normal Σ Γ (tCase ci p c []) n A nA s ->
   deep_normal Σ Γ (tCase ci p c' []) m B nB s' ->
   normal_form_eqb Σ n m = true.

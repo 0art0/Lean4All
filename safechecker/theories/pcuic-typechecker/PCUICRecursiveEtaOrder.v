@@ -82,7 +82,7 @@ Proof.
 Qed.
 
 Lemma sorted_type_eta_accessible Γ A s :
-  typing Σ Γ A (tSort s) -> Acc recursive_eta_type_step (Γ, A).
+  Σ ⨾ Γ ⊢ A : tSort s -> Acc recursive_eta_type_step (Γ, A).
 Proof.
   intro sorted.
   pose proof (type_Sort Σ Γ s (typing_wf_local sorted) (typing_wf_sort w sorted)) as sort_sorted.

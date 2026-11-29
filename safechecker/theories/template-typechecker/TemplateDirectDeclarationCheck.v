@@ -37,7 +37,7 @@ Definition direct_constant_view declarations
      Ast.Env.cst_body := option_map (direct_cast_view declarations valid_instance) raw.(Ast.Env.cst_body);
      Ast.Env.cst_universes := raw.(Ast.Env.cst_universes);
      Ast.Env.cst_relevance := raw.(Ast.Env.cst_relevance);
-     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height) |}.
+     Ast.Env.cst_quot := raw.(Ast.Env.cst_quot) ; Ast.Env.cst_height := raw.(Ast.Env.cst_height); Ast.Env.cst_abbrev := raw.(Ast.Env.cst_abbrev)  |}.
 
 Local Abbreviation lu := (Universe.make (LevelExpr.make (Level.lvar 0))).
 Local Abbreviation lv := (Universe.make (LevelExpr.make (Level.lvar 1))).
@@ -151,7 +151,7 @@ Definition direct_quot_declaration (declarations : Ast.Env.global_declarations)
 Section Algorithm.
 Context (declarations : Ast.Env.global_declarations) (universes : template_universe_comparison)
   `{signature_backend : direct_signature_backend declarations}
-  `{backend : template_split_backend declarations universes}
+  `{backend : template_split_driver declarations universes}
   (valid_sort : sort -> bool) (valid_instance : universes_decl -> Instance.t -> bool)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool).
 Local Abbreviation infer := (template_direct_infer_terms declarations universes valid_sort valid_instance guard).
@@ -329,8 +329,8 @@ Qed.
     telescopes of an inductive are elaborated this way, which is what
     [surface_inductives] records. Their sorts are not the inferred ones, and
     nothing reads them. *)
-Lemma surface_sorted {Γ A s} : typing Σ Γ A (tSort s) ->
-  ∑ s0, typing Σ Γ (source_surface_core A) (tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
+Lemma surface_sorted {Γ A s} : Σ ⨾ Γ ⊢ A : tSort s ->
+  ∑ s0, (Σ ⨾ Γ ⊢ source_surface_core A : tSort s0) * (relevance_of_sort s0 = relevance_of_sort s).
 Proof.
   revert s. induction A; intros s0 h; try (exists s0; split; [exact h|reflexivity]).
   2: { exfalso. exact (arity_lift_not_sorted wfΣ hInj hNorm h). }
@@ -424,7 +424,7 @@ Proof. unfold trans_decl; cbn. intros nu h. apply eqb_eq in h. now apply trans_s
     a single index of type [tRel 1] over two parameters. *)
 Definition inductive_surface (m : mutual_inductive_body) : Prop :=
   forall b, List.In b m.(ind_bodies) ->
-    Logic.and (Forall (fun d => not_up d.(decl_type)) (app_context m.(ind_params) b.(ind_indices)))
+    Logic.and (Forall (fun d => not_up d.(decl_type)) (m.(ind_params) ,,, b.(ind_indices)))
       (forall c i d, List.In c b.(ind_ctors) -> c.(cstr_args) = [] -> c.(cstr_indices) = [i] ->
         b.(ind_indices) = [d] -> d.(decl_type) = tRel 1 ->
         option_map decl_body (nth_error m.(ind_params) 1) = Some None -> not_up i).
@@ -563,7 +563,7 @@ Proof.
   destruct (direct_quot_checks _ _ _ _ _ _ _ _ _ _) eqn:checks; [|discriminate].
   intros [= <-] plain.
   move: checks => /andP [hbody /andP [huniv /andP [hrel /andP [hsorts /andP [hnames hty]]]]].
-  destruct raw as [ty body univs rel quot height]; cbn in *. subst quot.
+  destruct raw as [ty body univs rel quot height abbrev]; cbn in *. subst quot.
   destruct body as [b|]; [discriminate|].
   apply sq.
   try (revert computed; rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated); intro computed).
@@ -572,7 +572,7 @@ Proof.
   have typed := quot_schema_typed wfΣ q m e hrq hrm hre k kn hsP hsu hsv names.
   apply eqb_eq in hrel. apply eqb_eq in hty.
   exists {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
-            cst_relevance := rel; cst_quot := Some k ; cst_height := height |}.
+            cst_relevance := rel; cst_quot := Some k ; cst_height := height; cst_abbrev := abbrev  |}.
   split.
   - split.
     + split; [exact tt|]. exists (quot_sort q m e k). split; [exact typed|]. constructor; split; [exact I|exact hrel].
@@ -600,7 +600,7 @@ Proof.
   exists result. split; [exact computed|]. destruct result as [s|]; [|exact I].
   destruct sound as [[A [b [[typed erasedA] erasedb]]]]. apply sq.
   exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
-    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height) |}. split.
+    cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None ; cst_height := raw.(Ast.Env.cst_height); cst_abbrev := raw.(Ast.Env.cst_abbrev)  |}. split.
   - split; [|exact (box I)].
     destruct typed as [value [r [typeA [[equal rel]]]]]. cbn in equal, rel. subst r.
     split; [exact value|]. exists s. split; [exact typeA|]. constructor; split; [exact I|exact rel].
@@ -613,7 +613,7 @@ End Correctness.
     form without a lift, is not chained to a sort. *)
 Lemma surface_parameter_index {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect}
     (Σ : global_env_ext) (wfΣ : wf Σ) (hNorm : TypingCertificates.DeepNormalizationIn Σ) (hInj : DeepTypeCtorInjStatement Σ) Γ t :
-  option_map decl_body (nth_error Γ 1) = Some None -> typing Σ Γ t (tRel 1) -> not_up t.
+  option_map decl_body (nth_error Γ 1) = Some None -> Σ ⨾ Γ ⊢ t : tRel 1 -> not_up t.
 Proof.
   intros assumption typed. destruct t; cbn; try exact I.
   2: { pose proof (whnfRel := TypingCertificates.dn_whnf_ne Σ Γ (tRel 1) (TypingCertificates.dn_whne_rel Σ Γ 1 assumption)).

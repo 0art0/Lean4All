@@ -65,7 +65,7 @@ Lemma rejects_relevant kind Σ Γ d
 Proof. eapply rejects_relevant_member;[left;reflexivity|exact relevant]. Qed.
 Lemma accepts_proof_loop : PCUICGuard.guard Fix cycle_env [] [loop_def].
 Proof. reflexivity. Qed.
-Theorem irrelevant_loop_typed : typing cycle_env [] loop_term cycle_U.
+Theorem irrelevant_loop_typed : cycle_env ⨾ [] ⊢ loop_term : cycle_U.
 Proof. exact(loop_typed accepts_proof_loop eq_refl). Qed.
 Theorem irrelevant_loop_normalized :
  TypingCertificates.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)
@@ -73,7 +73,7 @@ Theorem irrelevant_loop_normalized :
 Proof. exact(loop_normalized accepts_proof_loop eq_refl). Qed.
 Theorem irrelevant_guard_boundary :
  GuardCheckerCorrect /\ ∥wf cycle_env∥ /\
- (∥typing cycle_env [] loop_term cycle_U∥) /\
+ (∥cycle_env ⨾ [] ⊢ loop_term : cycle_U∥) /\
  (∥TypingCertificates.deep_normal cycle_env [] loop_term(nfProof loop_P_normal)
    cycle_U loop_P_normal sSProp∥) /\
  ~Acc(fun next source=>∥positivity_step cycle_env [] source next∥)loop_term.

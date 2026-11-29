@@ -41,14 +41,14 @@ Proof using Type.
 Qed.
 
 Lemma well_subst_compose_annotated {Ξ Δ Δ2 σ ρ} :
-  wf_local Σ Δ2 -> Σ ;;; Δ ⊢ σ : Ξ -> Σ ;;; Δ2 ⊢ ρ : Δ -> Σ ;;; Δ2 ⊢ σ ∘s ρ : Ξ.
+  wf_local Σ Δ2 -> Σ ⨾ Δ ⊢s σ : Ξ -> Σ ⨾ Δ2 ⊢s ρ : Δ -> Σ ⨾ Δ2 ⊢s σ ∘s ρ : Ξ.
 Proof using wfΣ gc gcc positivity_stable.
   intros w2 [hσ uσ] hρ. split; [|exact (usubst_compose_annotated uσ hρ.2)].
   intros x decl hn. unfold subst_compose at 1.
   pose proof (type_inst w2 hρ (hσ x decl hn)) as h. now rw inst_assoc in h.
 Qed.
 
-Lemma well_subst_identity {Γ} : wf_local Σ Γ -> Σ ;;; Γ ⊢ ids : Γ.
+Lemma well_subst_identity {Γ} : wf_local Σ Γ -> Σ ⨾ Γ ⊢s ids : Γ.
 Proof using Type.
   intro hw. split.
   - intros x decl hn. rw subst_ids. exact (type_Rel Σ Γ x decl hw hn).
@@ -59,7 +59,7 @@ Proof using Type.
 Qed.
 
 Lemma well_subst_alpha_identity {Γ Δ} :
-  eq_context_upto_names Γ Δ -> wf_local Σ Δ -> Σ ;;; Δ ⊢ ids : Γ.
+  eq_context_upto_names Γ Δ -> wf_local Σ Δ -> Σ ⨾ Δ ⊢s ids : Γ.
 Proof using Type.
   intros he hw. split.
   - intros x decl hn. rw subst_ids.
@@ -76,7 +76,7 @@ Qed.
 
 Lemma typing_alpha_context {Γ Δ t T} :
   eq_context_upto_names Γ Δ -> wf_local Σ Δ ->
-  Σ ;;; Γ |- t : T -> Σ ;;; Δ |- t : T.
+  Σ ⨾ Γ ⊢ t : T -> Σ ⨾ Δ ⊢ t : T.
 Proof using wfΣ gc gcc positivity_stable.
   intros he hw ht. pose proof (h := type_inst hw (well_subst_alpha_identity he hw) ht).
   now rw !subst_ids in h.
@@ -97,7 +97,7 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma well_subst_shift {Γ Ξ} :
-  wf_local Σ (Γ ,,, Ξ) -> Σ ;;; Γ ,,, Ξ ⊢ ↑^#|Ξ| : Γ.
+  wf_local Σ (Γ ,,, Ξ) -> Σ ⨾ Γ ,,, Ξ ⊢s ↑^#|Ξ| : Γ.
 Proof using Type.
   intro hw.
   assert (hn : forall x decl, nth_error Γ x = Some decl ->
@@ -114,7 +114,7 @@ Proof using Type.
 Qed.
 
 Lemma well_subst_tail {Γ d σ Δ} :
-  Σ ;;; Δ ⊢ σ : Γ ,, d -> Σ ;;; Δ ⊢ (↑ ∘s σ) : Γ.
+  Σ ⨾ Δ ⊢s σ : Γ ,, d -> Σ ⨾ Δ ⊢s (↑ ∘s σ) : Γ.
 Proof using Type.
   intros [ht hu]. split.
   - intros x decl hn. specialize (ht (S x) decl hn).
@@ -126,8 +126,8 @@ Qed.
 
 Lemma well_subst_def_conv {Γ Δ na sd b A σ} :
   wf_local Σ (Γ ,, vdef na sd b A) -> wf_local Σ Δ ->
-  Σ ;;; Δ ⊢ σ : Γ ,, vdef na sd b A ->
-  convSpec0 typing Σ Δ  (σ 0) b.[↑ ∘s σ] A.[↑ ∘s σ].
+  Σ ⨾ Δ ⊢s σ : Γ ,, vdef na sd b A ->
+  Σ ⨾ Δ ⊢ σ 0 ≡ b.[↑ ∘s σ] : A.[↑ ∘s σ].
 Proof using wfΣ gc gcc positivity_stable.
   intros hw hΔ hσ.
   assert (hc : convSpec0 typing Σ (Γ ,, vdef na sd b A)  (tRel 0)
@@ -139,7 +139,7 @@ Qed.
 
 Lemma proof_context_substitutions {Γ Ξ Δ σ τ} :
   assumptions_prop Ξ -> wf_local Σ (Γ ,,, Ξ) -> wf_local Σ Δ ->
-  Σ ;;; Δ ⊢ σ : Γ ,,, Ξ -> Σ ;;; Δ ⊢ τ : Γ ,,, Ξ ->
+  Σ ⨾ Δ ⊢s σ : Γ ,,, Ξ -> Σ ⨾ Δ ⊢s τ : Γ ,,, Ξ ->
   (forall x, #|Ξ| <= x -> σ x = τ x) ->
   conv_subst (Σ := Σ) (Γ ,,, Ξ) (Γ ,,, Ξ) σ τ Δ Δ.
 Proof using wfΣ gc gcc positivity_stable.
@@ -204,15 +204,15 @@ Qed.
 
 Lemma proof_context_constant {Γ Ξ s t T} :
   assumptions_prop Ξ -> subslet Σ Γ s Ξ ->
-  Σ ;;; Γ ,,, Ξ |- t : T ->
-  convSpec0 typing Σ (Γ ,,, Ξ)
-    (lift0 #|Ξ| (subst0 s t)) t (lift0 #|Ξ| (subst0 s T)).
+  Σ ⨾ Γ ,,, Ξ ⊢ t : T ->
+  Σ ⨾ Γ ,,, Ξ ⊢
+    (lift0 #|Ξ| (subst0 s t)) ≡ t : (lift0 #|Ξ| (subst0 s T)).
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hs ht.
   pose proof (hw := typing_wf_local ht).
   pose proof (hwΓ := (All_local_env_app_inv hw).1).
   pose proof (hsl := subslet_well_subst (Δ := []) hs hwΓ).
-  assert (hsl0 : Σ ;;; Γ ⊢ s ⋅n ids : Γ ,,, Ξ).
+  assert (hsl0 : Σ ;;; Γ ⊢s s ⋅n ids : Γ ,,, Ξ).
   { eapply well_subst_ext; [exact hsl|]. now rw Upn_0. }
   pose proof (hlift := well_subst_shift hw).
   pose proof (hleft := well_subst_compose_annotated hw hsl0 hlift).
@@ -228,10 +228,10 @@ Qed.
 
 Lemma proof_context_constant_weaken {Γ Ξ Δ s t T} :
   assumptions_prop Ξ -> subslet Σ Γ s Ξ ->
-  wf_local Σ (Γ ,,, Ξ ,,, Δ) -> Σ ;;; Γ ,,, Ξ |- t : T ->
-  convSpec0 typing Σ (Γ ,,, Ξ ,,, Δ)
-    (lift0 (#|Ξ| + #|Δ|) (subst0 s t)) (lift0 #|Δ| t)
-    (lift0 (#|Ξ| + #|Δ|) (subst0 s T)).
+  wf_local Σ (Γ ,,, Ξ ,,, Δ) -> Σ ⨾ Γ ,,, Ξ ⊢ t : T ->
+  Σ ⨾ Γ ,,, Ξ ,,, Δ ⊢
+    lift0 (#|Ξ| + #|Δ|) (subst0 s t) ≡ (lift0 #|Δ| t) :
+    lift0 (#|Ξ| + #|Δ|) (subst0 s T).
 Proof using wfΣ gc gcc positivity_stable.
   intros hp hs hw ht.
   pose proof (hc := proof_context_constant hp hs ht).
@@ -245,8 +245,8 @@ Qed.
 Lemma proof_context_variable {Γ Ξ pre rest na sd A s} :
   Ξ = pre ++ vass na sd A :: rest ->
   assumptions_prop rest -> subslet Σ Γ s rest ->
-  wf_local Σ (Γ ,,, Ξ) -> Σ ;;; Γ ,,, rest |- A : tSort sd ->
-  Σ ;;; Γ ,,, Ξ |- tRel #|pre| : lift0 #|Ξ| (subst0 s A).
+  wf_local Σ (Γ ,,, Ξ) -> Σ ⨾ Γ ,,, rest ⊢ A : tSort sd ->
+  Σ ⨾ Γ ,,, Ξ ⊢ tRel #|pre| : lift0 #|Ξ| (subst0 s A).
 Proof using wfΣ gc gcc positivity_stable.
   intros he hp hs hw hA.
   assert (hw' : wf_local Σ (Γ ,,, rest ,,, (pre ++ [vass na sd A]))).

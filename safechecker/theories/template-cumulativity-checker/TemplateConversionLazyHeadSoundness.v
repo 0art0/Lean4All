@@ -90,8 +90,8 @@ Definition invariant(q:TemplateLazyHead.query)(answer:option bool):Prop:=
 
 Lemma comparison_prefix Γ t u t' u' A B
  (related:comparable_types(Σ:=Σ)Γ A B)
- (typedL:typing Σ Γ t A)(typedR:typing Σ Γ u B)
- (left:convSpec0 typing Σ Γ t t' A)(right:convSpec0 typing Σ Γ u u' B):
+ (typedL:Σ ⨾ Γ ⊢ t : A)(typedR:Σ ⨾ Γ ⊢ u : B)
+ (left:Σ ⨾ Γ ⊢ t ≡ t' : A)(right:Σ ⨾ Γ ⊢ u ≡ u' : B):
  comparable_join(Σ:=Σ)Γ t' u' A B related->
  comparable_join(Σ:=Σ)Γ t u A B related.
 Proof.
@@ -148,7 +148,7 @@ Theorem graph_sound q answer:graph body q answer->invariant q answer.
 Proof. intro execution. apply step_sound. exact(graph_under _ _ _ execution). Qed.
 
 Theorem run_sound Γ t u A B
- (left:typing Σ Γ t A)(right:typing Σ Γ u B)
+ (left:Σ ⨾ Γ ⊢ t : A)(right:Σ ⨾ Γ ⊢ u : B)
  (relevantL:is_relevant typing Σ Γ A)(relevantR:is_relevant typing Σ Γ B)
  (comparable:comparable_types(Σ:=Σ)Γ A B):
  @TemplateLazyHead.run declarations universes backend argument_compare(trans_local Γ)(trans t)(trans u)↦Some true->

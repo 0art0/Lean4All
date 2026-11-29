@@ -74,8 +74,8 @@ Local Notation sort_inst_common_lower := (PCUICNormalSound.sort_inst_common_lowe
 Lemma indV_upper_core Γ i u u' args args' mdecl idecl v sl sl' U :
   declared_inductive Σ i mdecl idecl ->
   ind_var i mdecl idecl = Some v ->
-  typing Σ Γ (tInd i u args) (tSort sl) ->
-  typing Σ Γ (tInd i u' args') (tSort sl') ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort sl ->
+  Σ ⨾ Γ ⊢ tInd i u' args' : tSort sl' ->
   normal_form_eqb Σ (masked_instance v u) (masked_instance v u') = true ->
   (forall uJ,
     (forall l : sort, leq_sort Σ (subst_instance_sort u l) (subst_instance_sort uJ l)) ->
@@ -86,14 +86,14 @@ Lemma indV_upper_core Γ i u u' args args' mdecl idecl v sl sl' U :
     ctx_inst (typing Σ) Γ
       (raise_args u' uJ (List.rev (ind_params mdecl ,,, ind_indices idecl)) args')
       (List.rev (ind_telescope mdecl idecl uJ)) ->
-    All2 (fun x y => forall T, typing Σ Γ x T -> convSpec0 typing Σ Γ x y T)
+    All2 (fun x y => forall T, Σ ⨾ Γ ⊢ x : T -> Σ ⨾ Γ ⊢ x ≡ y : T)
       (raise_args u uJ (List.rev (ind_params mdecl ,,, ind_indices idecl)) args)
       (raise_args u' uJ (List.rev (ind_params mdecl ,,, ind_indices idecl)) args')) ->
   wf_sort Σ U ->
   leq_sort Σ (subst_instance_sort u idecl.(ind_sort)) U ->
   leq_sort Σ (subst_instance_sort u' idecl.(ind_sort)) U ->
-  convSpec0 typing Σ Γ (tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args))
-    (tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args')) (tSort U).
+  Σ ⨾ Γ ⊢ tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args) ≡
+    tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args') : tSort U.
 Proof.
   intros hd hv tI tI' em hwalk wU lU lU'.
   destruct (ind_var_some _ _ _ _ hv) as [hmov hvar].
@@ -134,15 +134,15 @@ Qed.
 (** The typing level core of reading a node under a lift. *)
 Lemma indV_side_core Γ A i u args mdecl idecl sl S0 :
   declared_inductive Σ i mdecl idecl ->
-  typing Σ Γ A (tSort S0) ->
-  typing Σ Γ (tInd i u args) (tSort sl) ->
+  Σ ⨾ Γ ⊢ A : tSort S0 ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort sl ->
   eq_sort Σ sl (subst_instance_sort u idecl.(ind_sort)) ->
   wf_sort Σ S0 ->
   leq_sort Σ sl S0 ->
-  convSpec0 typing Σ Γ A (tUp sl S0 (tInd i u args)) (tSort S0) ->
+  Σ ⨾ Γ ⊢ A ≡ tUp sl S0 (tInd i u args) : tSort S0 ->
   forall U, wf_sort Σ U -> leq_sort Σ S0 U ->
-    convSpec0 typing Σ Γ (tUp S0 U A)
-      (tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args)) (tSort U).
+    Σ ⨾ Γ ⊢ tUp S0 U A ≡
+      tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args) : tSort U.
 Proof.
   intros hd tA tI esl wS lsl cAI U wU lU.
   pose proof (typing_closed_context tA) as hcl.
@@ -167,8 +167,8 @@ Lemma indV_upper Γ Δ i u u' args args' mdecl idecl v nargs nargs' sl sl' U :
   normal_ctx_bridge Σ Γ Δ ->
   declared_inductive Σ i mdecl idecl ->
   ind_var i mdecl idecl = Some v ->
-  typing Σ Γ (tInd i u args) (tSort sl) ->
-  typing Σ Δ (tInd i u' args') (tSort sl') ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort sl ->
+  Σ ⨾ Δ ⊢ tInd i u' args' : tSort sl' ->
   deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ->
   deep_args Σ Δ args' (List.rev (ind_telescope mdecl idecl u')) nargs' ->
   normal_form_eqb Σ (masked_instance v u) (masked_instance v u') = true ->
@@ -178,8 +178,8 @@ Lemma indV_upper Γ Δ i u u' args args' mdecl idecl v nargs nargs' sl sl' U :
   wf_sort Σ U ->
   leq_sort Σ (subst_instance_sort u idecl.(ind_sort)) U ->
   leq_sort Σ (subst_instance_sort u' idecl.(ind_sort)) U ->
-  convSpec0 typing Σ Γ (tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args))
-    (tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args')) (tSort U).
+  Σ ⨾ Γ ⊢ tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args) ≡
+    tUp (subst_instance_sort u' idecl.(ind_sort)) U (tInd i u' args') : tSort U.
 Proof.
   intros hbr hd hv tI tI' ha ha' em ea hV wU lU lU'.
   destruct (ind_var_some _ _ _ _ hv) as [hmov hvar].
@@ -228,13 +228,13 @@ Lemma deep_type_indV_side Γ A i s m a S0 :
     (m = masked_instance v u) ×
     (a = el_args u (ind_declared_telescope mdecl idecl) nargs) ×
     deep_args Σ Γ args (List.rev (ind_telescope mdecl idecl u)) nargs ×
-    typing Σ Γ (tInd i u args) (tSort sl) ×
+    Σ ⨾ Γ ⊢ tInd i u args : tSort sl ×
     eq_sort Σ S0 s ×
     wf_sort Σ S0 ×
     leq_sort Σ (subst_instance_sort u idecl.(ind_sort)) S0 ×
     (forall U, wf_sort Σ U -> leq_sort Σ S0 U ->
-      convSpec0 typing Σ Γ (tUp S0 U A)
-        (tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args)) (tSort U)).
+      Σ ⨾ Γ ⊢ tUp S0 U A ≡
+        tUp (subst_instance_sort u idecl.(ind_sort)) U (tInd i u args) : tSort U).
 Proof.
   intro hA.
   destruct (deep_type_reduction_certificate Σ Γ A _ S0 hA) as [A' [hRed hw]].
@@ -276,7 +276,7 @@ Lemma indV_two_sides Γ Δ A B i s s' m m' a a' S0 S1 U :
   argsV_sound a ->
   (∑ c, leq_sort Σ c S0 × leq_sort Σ c S1) ×
   (wf_sort Σ U -> leq_sort Σ S0 U -> leq_sort Σ S1 U ->
-   convSpec0 typing Σ Γ (tUp S0 U A) (tUp S1 U B) (tSort U)).
+   Σ ⨾ Γ ⊢ tUp S0 U A ≡ tUp S1 U B : tSort U).
 Proof.
   intros hbr hA hB em ea hV.
   destruct (deep_type_indV_side _ _ _ _ _ _ _ hA)
@@ -536,7 +536,7 @@ Lemma deep_normal_constructV_certificate Γ t A nA s i k X Y :
   deep_normal Σ Γ t (nfConstruct i k (nfCons nfNil X) Y) A nA s ->
   ∑ u args mdecl idecl cdecl vr nargs nT sT T,
     deep_red_term Σ Γ t (tConstruct i k u args) T s ×
-    typing Σ Γ (tConstruct i k u args) T ×
+    Σ ⨾ Γ ⊢ tConstruct i k u args : T ×
     declared_constructor Σ (i, k) mdecl idecl cdecl ×
     (ind_var i mdecl idecl = Some vr) ×
     (X = masked_instance vr u) ×
@@ -816,7 +816,7 @@ Theorem deep_normal_comparison_sound
   deep_normal Σ Γ t n A nA s ->
   deep_normal Σ Γ u m A mA s' ->
   normal_form_eqb Σ n m = true ->
-  convSpec0 typing Σ Γ  t u A.
+  Σ ⨾ Γ ⊢ t ≡ u : A.
 Proof.
   intros ht hu e.
   pose proof (normal_derivation_comparison_sound wfΣ hNorm hInj _ ht) as hs.

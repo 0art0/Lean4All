@@ -99,7 +99,7 @@ Context {cf : checker_flags} {gc : GuardChecker} (Σ : global_env_ext)
   (hoki : forall ud u, oki ud u -> consistent_instance_ext Σ ud u).
 
 Theorem mvp_infer_sound t : forall Γ T, mvp_infer Γ t = Some T -> wf_local Σ Γ ->
-  wf_universes Σ t -> Σ ;;; Γ |- t : T.
+  wf_universes Σ t -> Σ ⨾ Γ ⊢ t : T.
 Proof.
   induction t using term_forall_list_ind; intros Γ T hi hw hu; cbn in hi; try discriminate.
   - destruct (nth_error Γ n) as [d|] eqn:hn; cbn in hi; [|discriminate].
@@ -166,7 +166,7 @@ Proof.
         constructor; [exact (ha _ _ ha' hw hua)|exact (IH hual _ hin)].
 Qed.
 
-Corollary mvp_check_sound Γ t T : mvp_check Γ t T -> wf_local Σ Γ -> wf_universes Σ t -> Σ ;;; Γ |- t : T.
+Corollary mvp_check_sound Γ t T : mvp_check Γ t T -> wf_local Σ Γ -> wf_universes Σ t -> Σ ⨾ Γ ⊢ t : T.
 Proof.
   rw /mvp_check. destruct (mvp_infer Γ t) as [T'|] eqn:h; [|discriminate]. intros e. apply eqb_eq in e. subst T'.
   exact (mvp_infer_sound t Γ _ h).
@@ -176,7 +176,7 @@ Qed.
     [#|Ξ|] innermost variables is typed in [Γ ,,, Ξ] from an inference in [Γ]. *)
 Corollary mvp_check_weaken {pc : PositivityCriterion} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} (wfΣ : wf Σ.1) Γ Ξ t T :
   mvp_check Γ t T -> wf_local Σ (Γ ,,, Ξ) -> wf_universes Σ t ->
-  Σ ;;; Γ ,,, Ξ |- lift0 #|Ξ| t : lift0 #|Ξ| T.
+  Σ ⨾ Γ ,,, Ξ ⊢ lift0 #|Ξ| t : lift0 #|Ξ| T.
 Proof.
   intros hc hw hu. apply weakening; [exact wfΣ|exact hw|].
   apply mvp_check_sound; [exact hc| |exact hu]. exact (All_local_env_app_inv hw).1.

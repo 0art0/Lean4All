@@ -659,7 +659,7 @@ Proof.
 Qed.
 
 Lemma map_subst_instance_to_extended_list_k u ctx k :
-  to_extended_list_k (subst_instance u ctx) k
+  to_extended_list_k ctx@[u] k
   = to_extended_list_k ctx k.
 Proof.
   unfold to_extended_list_k.

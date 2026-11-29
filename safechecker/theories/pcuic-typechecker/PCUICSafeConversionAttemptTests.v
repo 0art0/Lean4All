@@ -16,8 +16,8 @@ Definition family_attempt_answer {pc : PositivityCriterion} {pst : PositivitySta
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hs : ∥ typing Σ Γ A (tSort s) ∥) :=
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :=
   option_map conversion_answer
     (try_isconv_term_view_congruence wfΣ hInj hHeads hNorm hComparison Γ t u A s ht hu hs).
 
@@ -28,8 +28,8 @@ Definition family_complete_answer {pc : PositivityCriterion} {pst : PositivitySt
     (wfΣ : ∥ wf Σ ∥) (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hHeads : ∥ DeclarativeNeutralInjectivity Σ ∥)
     (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥)
     (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥)
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hs : ∥ typing Σ Γ A (tSort s) ∥) :=
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :=
   Some (conversion_answer (certified_view_comparison wfΣ hInj hHeads hNorm hComparison Γ t u A s ht hu hs)).
 
 Definition attempt_distinct_instance_env : global_env_ext := empty_ext

@@ -5,7 +5,9 @@
 # (record_dep_proj, ctor_param_*).  One line per file:
 #   NAME EXIT VERDICT
 # EXIT is the expected exit code of checker.exe, VERDICT its verdict word.
-# Upstream gave the same exit code on every hand-written file.  The diff_2_*
+# The mutual fixture is malformed (duplicate family, no recursors): native
+# mutual validation now rejects it (1), instead of declining unsupported input (2).
+# Upstream originally gave the same exit code on every hand-written file. The diff_2_*
 # files set a boolean field (isUnsafe) to an integer: upstream ignored the
 # field and accepted (0), the port's parser rejects the schema (2).
 # record_dep_proj and ctor_param_* are lean4export 3.1 exports (Lean 4.33.1) of
@@ -67,7 +69,7 @@
 # round-trips, but is outside the proved fragment (not admissible:
 # LeanAdmissible.core_x).
 12_universes 0 ACCEPT
-13_universes 2 DECLINED
+13_universes 0 ACCEPT
 axiom 0 ACCEPT
 bad_bvar 1 REJECT
 bad_cidx 1 REJECT
@@ -76,15 +78,14 @@ dup_rec_name_reserved 1 REJECT
 field_count 1 REJECT
 letE 0 ACCEPT
 mdata 0 ACCEPT
-mutual 2 DECLINED
-# natVal_100000 (0, ACCEPT) is not run: the direct kernel checker takes time
-# and memory quadratic in the length of the successor chain (natVal_3000:
-# about 2 s and 250 MB; 10000: 25 s and 2.4 GB), beyond the timeout here.
-# It is the out-of-stack test of run_tests.sh.
+mutual 1 REJECT
+# Binary literal payloads remain compact; the same 100000 fixture also
+# exercises the complete CLI with a 1 MB stack in run_tests.sh.
+natVal_100000 0 ACCEPT
 natVal_3000 0 ACCEPT
-natVal_100001 2 DECLINED
+natVal_100001 0 ACCEPT
 natVal_5 0 ACCEPT
-natVal_huge 2 DECLINED
+natVal_huge 0 ACCEPT
 natVal_int_7 0 ACCEPT
 # numNested requests a helper recursor missing from this malformed group.
 nested 1 REJECT

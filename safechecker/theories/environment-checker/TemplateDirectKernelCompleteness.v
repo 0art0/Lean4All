@@ -1,3 +1,4 @@
+From MetaRocq.SafeChecker Require Import TemplateNatStagedContext.
 (* Distributed under the terms of the MIT license. *)
 (** Exact acceptance on the ordinary-positivity fragment supported by the
     checker: the base worker accepts every well-formed environment of the
@@ -74,8 +75,9 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
-  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
+  pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
+  pose (settings := arithmetic_complete_settings baseline_settings translated).
   destruct d as [cd|md].
   - cbn in erased. injection erased as <-. cbn [raw_universes_decl].
     destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
@@ -88,8 +90,12 @@ Proof.
     { intros kn' d' look.
       destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
       exists rd. split; [exact erased'|exact found]. }
-    destruct (direct_constant_declaration_complete settings forward kn cd valid) as [view [s computed]].
-    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
+    destruct (direct_arithmetic_constant_check_complete settings translated forward kn cd valid) as [view computed].
+    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
+    change (p_ret (Some (Ast.Env.ConstantDecl
+      (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body cd)))) ↦
+      Some (Ast.Env.ConstantDecl (trans_constant_body cd))).
+    rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).
@@ -272,8 +278,9 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   destruct (guardCorrect Σ _ wfΣ prefix) as [guarded], (complete Σ _ wfΣ prefix) as [completeGuard].
-  pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
+  pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
+  pose (settings := arithmetic_complete_settings baseline_settings translated).
   destruct d as [cd|md].
   - cbn in erased. injection erased as <-. cbn [raw_universes_decl].
     destruct (direct_registered_tags retro kn) as [|tag tags] eqn:registered.
@@ -286,8 +293,12 @@ Proof.
     { intros kn' d' look.
       destruct (template_lookup_translated_some ds decls kn' d' translated look) as [rd [erased' found]].
       exists rd. split; [exact erased'|exact found]. }
-    destruct (direct_constant_declaration_complete settings forward kn cd valid) as [view [s computed]].
-    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|]. rw view. apply hasdef_ret.
+    destruct (direct_arithmetic_constant_check_complete settings translated forward kn cd valid) as [view computed].
+    try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
+    change (p_ret (Some (Ast.Env.ConstantDecl
+      (direct_constant_view decls (direct_instanceb (global_ext_levels Σ) Σ) (trans_constant_body cd)))) ↦
+      Some (Ast.Env.ConstantDecl (trans_constant_body cd))).
+    rw view. apply hasdef_ret.
   - cbn in erased. destruct (trans_minductive_body kn md) as [rawmd|] eqn:body; [|discriminate].
     injection erased as <-. cbn [raw_universes_decl].
     assert (res : direct_inductive_resources guard) by (constructor; assumption).

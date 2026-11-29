@@ -34,16 +34,16 @@ Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.
 (** ** Along the lifts of a declared type, at an instance and a substitution *)
 
 Lemma along_typed ty : forall Γ s k u S,
-  Σ ;;; Γ |- subst s k ty@[u] : tSort S ->
-  ∑ S0, Σ ;;; Γ |- subst s k (up_core ty)@[u] : tSort S0.
+  Σ ⨾ Γ ⊢ subst s k ty@[u] : tSort S ->
+  ∑ S0, Σ ⨾ Γ ⊢ subst s k (up_core ty)@[u] : tSort S0.
 Proof.
   induction ty; intros Γ0 s0 k0 u0 S0 h; try (exists S0; exact h).
   cbn in h |- *. destruct (inversion_tUp h) as [hA _]. exact (IHty _ _ _ _ _ hA).
 Qed.
 
 Lemma along_lower ty : forall Γ s k u S t,
-  Σ ;;; Γ |- subst s k ty@[u] : tSort S ->
-  Σ ;;; Γ |- t : subst s k ty@[u] -> Σ ;;; Γ |- t : subst s k (up_core ty)@[u].
+  Σ ⨾ Γ ⊢ subst s k ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ t : subst s k ty@[u] -> Σ ⨾ Γ ⊢ t : subst s k (up_core ty)@[u].
 Proof.
   induction ty; intros Γ0 s0 k0 u0 S0 t0 h ht; try exact ht.
   cbn in h, ht |- *. destruct (inversion_tUp h) as [hA [w l]].
@@ -51,8 +51,8 @@ Proof.
 Qed.
 
 Lemma along_raise ty : forall Γ s k u S t,
-  Σ ;;; Γ |- subst s k ty@[u] : tSort S ->
-  Σ ;;; Γ |- t : subst s k (up_core ty)@[u] -> Σ ;;; Γ |- t : subst s k ty@[u].
+  Σ ⨾ Γ ⊢ subst s k ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ t : subst s k (up_core ty)@[u] -> Σ ⨾ Γ ⊢ t : subst s k ty@[u].
 Proof.
   induction ty; intros Γ0 s0 k0 u0 S0 t0 h ht; try exact ht.
   cbn in h, ht |- *. destruct (inversion_tUp h) as [hA [w l]].
@@ -60,7 +60,7 @@ Proof.
 Qed.
 
 Lemma along_chain_to ty : forall Γ s k u S,
-  Σ ;;; Γ |- subst s k ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst s k ty@[u] : tSort S ->
   Chain Σ Γ (subst s k ty@[u]) (subst s k (up_core ty)@[u]).
 Proof.
   induction ty; intros Γ0 s0 k0 u0 S0 h; try apply chain_nil.
@@ -69,7 +69,7 @@ Proof.
 Qed.
 
 Lemma along_chain_from ty : forall Γ s k u S,
-  Σ ;;; Γ |- subst s k ty@[u] : tSort S ->
+  Σ ⨾ Γ ⊢ subst s k ty@[u] : tSort S ->
   Chain Σ Γ (subst s k (up_core ty)@[u]) (subst s k ty@[u]).
 Proof.
   intros. apply chain_sym. eapply along_chain_to; eassumption.
@@ -133,7 +133,7 @@ Proof.
 Qed.
 
 Lemma wf_tel_sorted Γ na sd T (R : context) :
-  wf_local Σ (Γ ,, vass na sd T ,,, List.rev R) -> ∑ S0, Σ ;;; Γ |- T : tSort S0.
+  wf_local Σ (Γ ,, vass na sd T ,,, List.rev R) -> ∑ S0, Σ ⨾ Γ ⊢ T : tSort S0.
 Proof.
   intro h. apply All_local_env_app_inv in h as [h _].
   apply All_local_env_tip in h as [_ h].
@@ -141,7 +141,7 @@ Proof.
 Qed.
 
 Lemma wf_tel_step Γ na sd T (R : context) y :
-  wf_local Σ (Γ ,, vass na sd T ,,, List.rev R) -> Σ ;;; Γ |- y : T ->
+  wf_local Σ (Γ ,, vass na sd T ,,, List.rev R) -> Σ ⨾ Γ ⊢ y : T ->
   wf_local Σ (Γ ,,, List.rev (subst_telescope [y] 0 R)).
 Proof.
   intros h hy. rewrite rev_subst_telescope.
@@ -192,7 +192,7 @@ Inductive raise_inv (Γ : context) : list term -> list term -> list term -> Type
 | raise_inv_cons e x y pre s sJ :
     raise_inv Γ pre s sJ ->
     (forall l, e = tSort l ->
-       (Σ ;;; Γ |- x : tSort (subst_instance_sort u l)) ×
+       (Σ ⨾ Γ ⊢ x : tSort (subst_instance_sort u l)) ×
        wf_sort Σ (subst_instance_sort uJ l) ×
        (y = tUp (subst_instance_sort u l) (subst_instance_sort uJ l) x)) ->
     raise_inv Γ (e :: pre) (x :: s) (y :: sJ).
@@ -201,7 +201,7 @@ Lemma raise_inv_nth Γ pre s sJ j lA :
   raise_inv Γ pre s sJ -> nth_error pre j = Some (tSort lA) ->
   ∑ x, (nth_error s j = Some x) ×
        (nth_error sJ j = Some (tUp (subst_instance_sort u lA) (subst_instance_sort uJ lA) x)) ×
-       (Σ ;;; Γ |- x : tSort (subst_instance_sort u lA)) ×
+       (Σ ⨾ Γ ⊢ x : tSort (subst_instance_sort u lA)) ×
        wf_sort Σ (subst_instance_sort uJ lA).
 Proof.
   intro h. induction h as [|ty x y pre s sJ h ih p] in j |- *; destruct j; cbn; try discriminate.
@@ -213,11 +213,11 @@ Qed.
 Lemma movable_ctx_inst Γ (tel : context) :
   forall pre s sJ args,
     movable_tel pre tel = true ->
-    wf_local Σ (Γ ,,, List.rev (subst_telescope sJ 0 (subst_instance uJ tel))) ->
+    wf_local Σ (Γ ,,, List.rev (subst_telescope sJ 0 tel@[uJ])) ->
     raise_inv Γ pre s sJ ->
-    ctx_inst (typing Σ) Γ args (subst_telescope s 0 (subst_instance u tel)) ->
+    ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel@[u]) ->
     ctx_inst (typing Σ) Γ (raise_args_from u uJ sJ tel args)
-      (subst_telescope sJ 0 (subst_instance uJ tel)).
+      (subst_telescope sJ 0 tel@[uJ]).
 Proof.
   induction tel as [|d tel0 ih]; intros pre s sJ args hm hwf hs hc.
   - cbn in hc |- *. depelim hc. constructor.
@@ -399,14 +399,14 @@ Lemma conv_Ind_irr_upper Γ i u u' args args' mdecl idecl v U :
   cmp_universe_instance_variance (eq_universe Σ) v u u' ->
   ctx_inst (typing Σ) Γ args (List.rev (ind_telescope mdecl idecl u)) ->
   ctx_inst (typing Σ) Γ args' (List.rev (ind_telescope mdecl idecl u')) ->
-  conv_ctx_inst (fun Γ t u A => convSpec0 typing Σ Γ t u A) Γ
+  conv_ctx_inst (fun Γ t u A => Σ ⨾ Γ ⊢ t ≡ u : A) Γ
     (raise_args u uJ tel args) (raise_args u' uJ tel args')
     (List.rev (ind_telescope mdecl idecl uJ)) ->
   wf_sort Σ U ->
   leq_sort Σ idecl.(ind_sort)@[u] U ->
   leq_sort Σ idecl.(ind_sort)@[u'] U ->
-  convSpec0 typing Σ Γ (tUp idecl.(ind_sort)@[u] U (tInd i u args))
-      (tUp idecl.(ind_sort)@[u'] U (tInd i u' args')) (tSort U).
+  Σ ⨾ Γ ⊢ tUp idecl.(ind_sort)@[u] U (tInd i u args) ≡
+      tUp idecl.(ind_sort)@[u'] U (tInd i u' args') : tSort U.
 Proof.
   intros tel uJ wfΓ hd hv hm hu hu' hc ha ha' hconv wU lU lU'.
   pose proof (cmp_variance_length _ _ _ _ hc) as hlen.

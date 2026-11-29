@@ -77,8 +77,8 @@ Section Spines.
 Context {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext} {wfΣ : wf Σ}.
 
 Lemma type_annotated_prod {Γ Δ T s} :
-  Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  Σ ;;; Γ |- it_mkProd_or_LetIn Δ s T : tSort (it_sort_of_prod Δ s).
+  Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s T : tSort (it_sort_of_prod Δ s).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
   - trivial.
@@ -92,10 +92,10 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma type_annotated_lambda {Γ Δ t T s} :
-  Σ ;;; Γ ,,, Δ |- t : T -> Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  (Σ ;;; Γ |- it_mkLambda_or_LetIn Δ T s t
+  Σ ⨾ Γ ,,, Δ ⊢ t : T -> Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
+  (Σ ⨾ Γ ⊢ it_mkLambda_or_LetIn Δ T s t
     : (it_type_of_lambda_or_LetIn Δ (T,s)).1) ×
-  (Σ ;;; Γ |- (it_type_of_lambda_or_LetIn Δ (T,s)).1
+  (Σ ⨾ Γ ⊢ (it_type_of_lambda_or_LetIn Δ (T,s)).1
     : tSort (it_type_of_lambda_or_LetIn Δ (T,s)).2).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in t, T, s |- *; cbn.
@@ -109,11 +109,11 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma conv_annotated_prod {Γ Δ T T' s} :
-  Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  Σ ;;; Γ ,,, Δ |- T' : tSort s ->
-  convSpec0 typing Σ (Γ ,,, Δ)  T T' (tSort s) ->
-  convSpec0 typing Σ Γ  (it_mkProd_or_LetIn Δ s T)
-    (it_mkProd_or_LetIn Δ s T') (tSort (it_sort_of_prod Δ s)).
+  Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ,,, Δ ⊢ T' : tSort s ->
+  Σ ⨾ Γ ,,, Δ ⊢ T ≡ T' : tSort s ->
+  Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s T ≡
+    it_mkProd_or_LetIn Δ s T' : tSort (it_sort_of_prod Δ s).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, T', s |- *; cbn.
   - auto.
@@ -155,9 +155,9 @@ Proof using Type.
 Qed.
 
 Lemma annotated_lambda_type_prod {Γ Δ T s} :
-  Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  convSpec0 typing Σ Γ  (it_type_of_lambda_or_LetIn Δ (T,s)).1
-    (it_mkProd_or_LetIn Δ s T) (tSort (it_sort_of_prod Δ s)).
+  Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ⊢ (it_type_of_lambda_or_LetIn Δ (T,s)).1 ≡
+    it_mkProd_or_LetIn Δ s T : tSort (it_sort_of_prod Δ s).
 Proof using wfΣ gc gcc positivity_stable.
   induction Δ as [|[na [b|] A sd] Δ ih] in T, s |- *; cbn.
   - intro ht. now apply conv_Refl.
@@ -179,8 +179,8 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma type_annotated_lambda_prod {Γ Δ t T s} :
-  Σ ;;; Γ ,,, Δ |- t : T -> Σ ;;; Γ ,,, Δ |- T : tSort s ->
-  Σ ;;; Γ |- it_mkLambda_or_LetIn Δ T s t : it_mkProd_or_LetIn Δ s T.
+  Σ ⨾ Γ ,,, Δ ⊢ t : T -> Σ ⨾ Γ ,,, Δ ⊢ T : tSort s ->
+  Σ ⨾ Γ ⊢ it_mkLambda_or_LetIn Δ T s t : it_mkProd_or_LetIn Δ s T.
 Proof using wfΣ gc gcc positivity_stable.
   intros ht hT.
   eapply type_Conv; [exact (type_annotated_lambda ht hT).1| |].
@@ -189,27 +189,27 @@ Proof using wfΣ gc gcc positivity_stable.
 Qed.
 
 Lemma annotated_prod_decl {Γ na sA sB A B U} :
-  Σ ;;; Γ |- tProd na sA sB A B : U ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : U ->
   lift_typing typing Σ Γ (j_vass_s na A sA).
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 Lemma annotated_let_body {Γ na sd b A t T U} :
-  Σ ;;; Γ |- tLetIn na sd b A t T : U ->
+  Σ ⨾ Γ ⊢ tLetIn na sd b A t T : U ->
   lift_typing typing Σ Γ (Judge (Some b) A (Some sd) (Some na.(binder_relevance))) ×
-  (Σ ;;; Γ ,, vdef na sd b A |- t : T).
+  (Σ ⨾ Γ ,, vdef na sd b A ⊢ t : T).
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 Lemma annotated_app_head {Γ na sA sB A B f a U} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U ->
-  Σ ;;; Γ |- f : tProd na sA sB A B.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
+  Σ ⨾ Γ ⊢ f : tProd na sA sB A B.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 Lemma annotated_app_argument {Γ na sA sB A B f a U} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U -> Σ ;;; Γ |- a : A.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U -> Σ ⨾ Γ ⊢ a : A.
 Proof using Type. clear wfΣ. intro h. depind h; eauto. Qed.
 
 Lemma annotated_mkApps_head {Γ args f T} :
-  Σ ;;; Γ |- mkApps f args : T -> ∑ U, Σ ;;; Γ |- f : U.
+  Σ ⨾ Γ ⊢ mkApps f args : T -> ∑ U, Σ ⨾ Γ ⊢ f : U.
 Proof using Type.
   induction args as [|a args ih] in f, T |- *; intro ht.
   - now exists T.
@@ -222,7 +222,7 @@ Qed.
 Lemma ctx_inst_of_app_spine_tel {Γ tel} :
   forall σ args f s T U,
   #|args| = context_assumptions tel ->
-  Σ ;;; Γ |- mkApps f (app_spine_tel tel s T σ args) : U ->
+  Σ ⨾ Γ ⊢ mkApps f (app_spine_tel tel s T σ args) : U ->
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel).
 Proof using Type.
   induction tel as [|[na [b|] A sd] tel ih]; intros σ args f s T U hlen ht.
@@ -241,7 +241,7 @@ Qed.
 
 Lemma ctx_inst_of_app_spine {Γ Δ args f s T U} :
   #|args| = context_assumptions Δ ->
-  Σ ;;; Γ |- mkApps f (app_spine Δ s T args) : U ->
+  Σ ⨾ Γ ⊢ mkApps f (app_spine Δ s T args) : U ->
   ctx_inst (typing Σ) Γ args (List.rev Δ).
 Proof using Type.
   intros hlen ht.
@@ -253,10 +253,10 @@ Qed.
 Lemma type_app_spine_tel Γ tel :
   forall s T σ args f U,
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ->
-  Σ ;;; Γ |- f : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
-  Σ ;;; Γ |- subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
+  Σ ⨾ Γ ⊢ f : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
+  Σ ⨾ Γ ⊢ subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
   ∑ τ, make_context_subst tel args σ = Some τ ×
-    (Σ ;;; Γ |- mkApps f (app_spine_tel tel s T σ args) : subst0 τ T).
+    (Σ ⨾ Γ ⊢ mkApps f (app_spine_tel tel s T σ args) : subst0 τ T).
 Proof using wfΣ gc gcc positivity_stable.
   induction tel as [|[na [b|] A sd] tel ih]; intros s T σ args f U hc hf hP.
   - cbn in hc. depelim hc. exists σ. split; [reflexivity|exact hf].
@@ -304,15 +304,15 @@ Qed.
 Lemma conv_app_spine_tel Γ tel :
   forall s T σ args f f' U,
   ctx_inst (typing Σ) Γ args (subst_telescope σ 0 tel) ->
-  Σ ;;; Γ |- f : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
-  Σ ;;; Γ |- f' : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
-  Σ ;;; Γ |- subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
-  convSpec0 typing Σ Γ  f f'
-    (subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T)) ->
+  Σ ⨾ Γ ⊢ f : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
+  Σ ⨾ Γ ⊢ f' : subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
+  Σ ⨾ Γ ⊢ subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) : U ->
+  Σ ⨾ Γ ⊢ f ≡ f' :
+    subst0 σ (it_mkProd_or_LetIn (List.rev tel) s T) ->
   ∑ τ, make_context_subst tel args σ = Some τ ×
-    convSpec0 typing Σ Γ
-      (mkApps f (app_spine_tel tel s T σ args))
-      (mkApps f' (app_spine_tel tel s T σ args)) (subst0 τ T).
+    Σ ⨾ Γ ⊢
+      mkApps f (app_spine_tel tel s T σ args) ≡
+      mkApps f' (app_spine_tel tel s T σ args) : subst0 τ T.
 Proof using wfΣ gc gcc positivity_stable.
   induction tel as [|[na [b|] A sd] tel ih]; intros s T σ args f f' U hc hf hf' hP he.
   - cbn in hc. depelim hc. exists σ. split; [reflexivity|exact he].
@@ -377,9 +377,9 @@ Qed.
 
 Lemma type_app_spine_sort {Γ Δ args f s ps U} :
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  Σ ;;; Γ |- f : it_mkProd_or_LetIn Δ s (tSort ps) ->
-  Σ ;;; Γ |- it_mkProd_or_LetIn Δ s (tSort ps) : U ->
-  Σ ;;; Γ |- mkApps f (app_spine Δ s (tSort ps) args) : tSort ps.
+  Σ ⨾ Γ ⊢ f : it_mkProd_or_LetIn Δ s (tSort ps) ->
+  Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s (tSort ps) : U ->
+  Σ ⨾ Γ ⊢ mkApps f (app_spine Δ s (tSort ps) args) : tSort ps.
 Proof using wfΣ gc gcc positivity_stable.
   intros hc hf hP.
   pose proof (h := type_app_spine_tel Γ (List.rev Δ) s (tSort ps) [] args f U).
@@ -392,9 +392,9 @@ Qed.
     its arguments, including arguments for let-bound declarations. *)
 Lemma type_app_spine_constant {Γ Δ args f X s U} :
   ctx_inst (typing Σ) Γ args (List.rev Δ) ->
-  Σ ;;; Γ |- f : it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) ->
-  Σ ;;; Γ |- it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) : U ->
-  Σ ;;; Γ |- mkApps f (app_spine Δ s (lift0 #|Δ| X) args) : X.
+  Σ ⨾ Γ ⊢ f : it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) ->
+  Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s (lift0 #|Δ| X) : U ->
+  Σ ⨾ Γ ⊢ mkApps f (app_spine Δ s (lift0 #|Δ| X) args) : X.
 Proof using wfΣ gc gcc positivity_stable.
   intros walk typed sorted.
   pose proof (type_app_spine_tel Γ (List.rev Δ) s (lift0 #|Δ| X) [] args f U) as applySpine.
@@ -407,11 +407,11 @@ Qed.
 
 Lemma case_type_sorting {Γ ci p c indices ps md id} :
   declared_inductive Σ ci.(ci_ind) md id ->
-  Σ ;;; Γ ,,, case_predicate_context ci.(ci_ind) md id p |- p.(preturn) : tSort ps ->
+  Σ ⨾ Γ ,,, case_predicate_context ci.(ci_ind) md id p ⊢ p.(preturn) : tSort ps ->
   case_side_conditions (fun Σ Γ => wf_local Σ Γ) typing Σ Γ ci p ps md id indices
     (case_predicate_context ci.(ci_ind) md id p) ->
-  Σ ;;; Γ |- c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
-  Σ ;;; Γ |- case_type (case_predicate_context ci.(ci_ind) md id p) p indices c : tSort ps.
+  Σ ⨾ Γ ⊢ c : tInd ci.(ci_ind) p.(puinst) (p.(pparams) ++ indices) ->
+  Σ ⨾ Γ ⊢ case_type (case_predicate_context ci.(ci_ind) md id p) p indices c : tSort ps.
 Proof using wfΣ gc gcc positivity_stable.
   intros hd hret hside hc.
   pose proof (hci := case_predicate_ctx_inst (typing_wf_local hc) hd hside hc).

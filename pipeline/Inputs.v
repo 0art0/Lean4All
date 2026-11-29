@@ -13,12 +13,17 @@
     The extraction command for the executable is here too, so that
     [checker.exe] does not link the test data. *)
 From MetaRocq.Utils Require Import utils bytestring.
-From MetaRocq.Common Require Import config Kernames Universes BasicAst.
+From MetaRocq.Common Require Import config Kernames Universes BasicAst NatRegistration.
 From MetaRocq.Template Require Import Loader.
 From MetaRocq.Template Require Ast.
-From MetaRocq.Export Require ExportJsonEnv ExportTests ImportUnified.
+From MetaRocq.TemplatePCUIC Require PCUICNatRegistrationBridgeTests.
+From MetaRocq.PCUIC Require PCUICNatLiteralCheckedFieldTests.
+From MetaRocq.Template Require Import TemplateNatRegistration TemplateLiteralValidation.
+From MetaRocq.Export Require ExportJsonEnv ExportTests SortMonomorphisationTests ImportUnified.
 From MetaRocq.Pipeline Require Import Driver.
-From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests.
+From MetaRocq.SafeChecker Require Import TemplateNestedKernelTests TemplateNatArithmeticSchedulingTests.
+From MetaRocq.UntypedSafeChecker Require UntypedOpaqueTests.
+From MetaRocq.SafeChecker Require TemplateConversionDeltaPreferenceTests.
 Import ListNotations.
 Local Open Scope bs_scope.
 
@@ -33,7 +38,7 @@ Definition nat_with (name : ident) (ty : Ast.term) (body : option Ast.term) :
      Ast.Env.declarations := ((MPfile ["Driver"], name),
        Ast.Env.ConstantDecl {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |})
+         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |})
        :: Σ.(Ast.Env.declarations);
      Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.
 
@@ -95,6 +100,144 @@ Inductive NestedPositivityCacheLet : Type@{positivity_cache_type} :=
       in Type@{positivity_cache_result})
     (value : f A A) : NestedPositivityCacheLet.
 MetaRocq Quote Recursively Definition quoted_nested_positivity_cache := NestedPositivityCacheLet.
+
+
+(** The literal rule uses a Type1 Nat-shaped family.  Quoted Rocq [nat]
+    lives in Set, so keep its separate negative control instead of using
+    an unsupported declaration for these positive execution tests. *)
+Definition native_ind := mkInd PCUICNatRegistrationTests.nr_nat 0.
+Definition native_with (name : ident) (ty : Ast.term) (body : option Ast.term) : Ast.Env.global_env :=
+ let Σ := ExportTests.quoted_nat.1 in
+ {| Ast.Env.universes := Σ.(Ast.Env.universes);
+    Ast.Env.retroknowledge := MetaRocq.Common.Environment.Retroknowledge.empty;
+    Ast.Env.declarations :=
+     [((MPfile ["Driver"],name), Ast.Env.ConstantDecl
+       {| Ast.Env.cst_type := ty; Ast.Env.cst_body := body;
+          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
+          Ast.Env.cst_quot := None; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |});
+      (PCUICNatRegistrationTests.nr_nat, Ast.Env.InductiveDecl PCUICNatRegistrationBridgeTests.tr_nat)] |}.
+(** Native elimination and mixed constructor conversion are exercised through
+    dependent result types, so acceptance cannot follow just from Nat typing. *)
+Definition native_nat (n : N) := Ast.tNat native_ind (NatLit.of_N n).
+(** A cast keeps the sorting obligation that erasing PCUIC lifts alone would
+    lose. Identity sort casts fit the Type1 Nat header; a higher target sort
+    would also change the constructor-smallness obligation. The arity cast
+    erases to the same recursive field, but its original typing must fail. *)
+Definition native_field_name name : aname :=
+ {| binder_name := nNamed name; binder_relevance := Relevant |}.
+Definition native_field_cast target := Ast.tCast (Ast.tRel 0) Cast target.
+Definition native_field_nat field : Ast.Env.mutual_inductive_body :=
+ {| Ast.Env.ind_finite := Finite; Ast.Env.ind_npars := 0;
+    Ast.Env.ind_npars_rec := 0; Ast.Env.ind_params := [];
+    Ast.Env.ind_bodies :=
+     [{| Ast.Env.ind_name := "Nat"; Ast.Env.ind_indices := [];
+         Ast.Env.ind_sort := Sort.type1; Ast.Env.ind_type := Ast.tSort Sort.type1;
+         Ast.Env.ind_kelim := IntoAny; Ast.Env.ind_relevance := Relevant;
+         Ast.Env.ind_projs := [];
+         Ast.Env.ind_ctors :=
+          [{| Ast.Env.cstr_name := "zero"; Ast.Env.cstr_args := [];
+              Ast.Env.cstr_indices := []; Ast.Env.cstr_type := Ast.tRel 0;
+              Ast.Env.cstr_arity := 0 |};
+           {| Ast.Env.cstr_name := "succ";
+              Ast.Env.cstr_args :=
+               [{| TemplateBasicAst.decl_name := native_field_name "n";
+                   TemplateBasicAst.decl_body := None;
+                   TemplateBasicAst.decl_type := field |}];
+              Ast.Env.cstr_indices := [];
+              Ast.Env.cstr_type := Ast.tProd (native_field_name "n") field (Ast.tRel 1);
+              Ast.Env.cstr_arity := 1 |}] |}];
+    Ast.Env.ind_universes := Monomorphic_ctx; Ast.Env.ind_variance := None |}.
+Definition native_field_environment field : Ast.Env.global_env :=
+ let env := native_with "native_field_literal" (Ast.tInd native_ind [])
+              (Some (native_nat 5)) in
+ {| Ast.Env.universes := env.(Ast.Env.universes);
+    Ast.Env.retroknowledge := env.(Ast.Env.retroknowledge);
+    Ast.Env.declarations := map (fun '(name,decl) =>
+      match decl with
+      | Ast.Env.InductiveDecl _ => (name,Ast.Env.InductiveDecl (native_field_nat field))
+      | _ => (name,decl)
+      end) env.(Ast.Env.declarations) |}.
+Definition native_identity_lift := native_field_cast (Ast.tSort Sort.type1).
+Definition native_twice_identity_lift := Ast.tCast native_identity_lift Cast
+ (Ast.tSort Sort.type1).
+Definition native_invalid_arity_lift := native_field_cast
+ (Ast.tProd (native_field_name "A") (Ast.tSort Sort.type1) (Ast.tSort Sort.type1)).
+(** The concretely typed retained-lift constructor has an active registration
+    after translation. Raw cast fixtures separately require the real checking
+    worker to validate their targets and complete the erased declaration. *)
+Example native_checked_lift_has_active_registration :
+ template_literal_resolve
+  [(PCUICNatRegistrationTests.nr_nat, Ast.Env.InductiveDecl
+    (PCUICNatRegistrationBridgeTests.tr_fixture PCUICNatRegistrationTests.nr_nat
+      PCUICNatLiteralCheckedFieldTests.ncf_decl))]
+  {| requested_nat := Some PCUICNatRegistrationTests.nr_nat; requested_bool := None |}
+  LiteralNat = Some PCUICNatRegistrationTests.nr_nat.
+Proof. vm_compute;reflexivity. Qed.
+Definition native_zero := Ast.tConstruct native_ind 0 [].
+Fixpoint native_chain (n : nat) : Ast.term :=
+ match n with O => native_zero | S n => Ast.tApp (Ast.tConstruct native_ind 1 []) [native_chain n] end.
+Definition native_case (n : N) : Ast.term :=
+ Ast.tCase {| ci_ind := native_ind; ci_npar := 0; ci_relevance := Relevant |}
+ {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [mkBindAnn nAnon Relevant];
+    Ast.preturn := Ast.tInd native_ind []; Ast.pinvert := Some [] |}
+ (native_nat n)
+ [{| Ast.bcontext := []; Ast.bbody := native_zero |};
+  {| Ast.bcontext := [mkBindAnn nAnon Relevant]; Ast.bbody := Ast.tRel 0 |}].
+Definition native_fix (n : N) : Ast.term :=
+ let na := mkBindAnn nAnon Relevant in
+ Ast.tApp (Ast.tFix [{| TemplateBasicAst.dname := na;
+   TemplateBasicAst.dtype := Ast.tProd na (Ast.tInd native_ind []) (Ast.tInd native_ind []);
+   TemplateBasicAst.dbody := Ast.tLambda na (Ast.tInd native_ind []) (Ast.tRel 0);
+   TemplateBasicAst.rarg := 0 |}] 0) [native_nat n].
+Definition native_conversion_env (left right : Ast.term) : Ast.Env.global_env :=
+ let na := mkBindAnn nAnon Relevant in
+ let pty := Ast.tProd na (Ast.tInd native_ind []) (Ast.tSort Sort.type1) in
+ let ty := Ast.tProd na pty (Ast.tProd na (Ast.tApp (Ast.tRel 0) [left])
+                                     (Ast.tApp (Ast.tRel 1) [right])) in
+ let body := Ast.tLambda na pty (Ast.tLambda na (Ast.tApp (Ast.tRel 0) [left]) (Ast.tRel 0)) in
+ native_with "native_conversion" ty (Some body).
+
+Definition native_arithmetic_binder := mkBindAnn nAnon Relevant.
+Definition native_add_key : kername := (MPfile ["ArithmeticTest"],"Nat.add").
+Definition native_add_type :=
+ Ast.tProd native_arithmetic_binder (Ast.tInd native_ind [])
+  (Ast.tProd native_arithmetic_binder (Ast.tInd native_ind []) (Ast.tInd native_ind [])).
+Definition native_add_body :=
+ Ast.tFix [{| TemplateBasicAst.dname := native_arithmetic_binder;
+  TemplateBasicAst.dtype := native_add_type; TemplateBasicAst.rarg := 1;
+  TemplateBasicAst.dbody := Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+   (Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+    (Ast.tCase {| ci_ind := native_ind; ci_npar := 0; ci_relevance := Relevant |}
+     {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [native_arithmetic_binder];
+        Ast.preturn := Ast.tInd native_ind []; Ast.pinvert := Some [] |}
+     (Ast.tRel 0)
+     [{| Ast.bcontext := []; Ast.bbody := Ast.tRel 1 |};
+      {| Ast.bcontext := [native_arithmetic_binder]; Ast.bbody := Ast.mkApps (Ast.tConstruct native_ind 1 [])
+         [Ast.mkApps (Ast.tRel 3) [Ast.tRel 2;Ast.tRel 0]] |}])) |}] 0.
+Definition native_false_add_body :=
+ Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind [])
+  (Ast.tLambda native_arithmetic_binder (Ast.tInd native_ind []) (Ast.tRel 1)).
+Definition native_add_call a b := Ast.mkApps (Ast.tConst native_add_key []) [native_nat a;native_nat b].
+Definition native_arithmetic_env body lhs rhs : Ast.Env.global_env :=
+ let env := native_conversion_env lhs rhs in
+ {| Ast.Env.universes := env.(Ast.Env.universes);
+    Ast.Env.declarations :=
+     match env.(Ast.Env.declarations) with
+     | checked :: rest => checked :: (native_add_key,Ast.Env.ConstantDecl
+       {| Ast.Env.cst_type := native_add_type; Ast.Env.cst_body := Some body;
+          Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}) :: rest
+     | [] => [] end;
+    Ast.Env.retroknowledge := env.(Ast.Env.retroknowledge) |}.
+Definition native_add_million := native_arithmetic_env native_add_body
+ (native_add_call 1000000 1000001) (native_nat 2000001).
+Definition native_add_huge := native_arithmetic_env native_add_body
+ (native_add_call (N.shiftl 1 4096) (N.succ (N.shiftl 1 4096))) (native_nat (N.succ (N.shiftl 1 4097))).
+Definition native_add_wrong_result := native_arithmetic_env native_add_body
+ (native_add_call 1000000 17) (native_nat 1000018).
+Definition native_add_wrong_body := native_arithmetic_env native_false_add_body
+ (native_add_call 17 25) (native_nat 42).
+Definition native_add_wrong_body_fallback := native_arithmetic_env native_false_add_body
+ (native_add_call 17 25) (native_nat 17).
 
 (** Negative controls: [O] applied to [O], and a type with a free variable. *)
 Definition env_ill_typed : Ast.Env.global_env :=
@@ -271,7 +414,7 @@ Definition synthetic_env (width n : nat) : Ast.Env.global_env :=
     {| Ast.Env.cst_type := Ast.tProd (rel_name "x") tnat tnat;
        Ast.Env.cst_body := Some (synth_body width i);
        Ast.Env.cst_universes := Monomorphic_ctx; Ast.Env.cst_relevance := Relevant;
-         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0 |}) in
+         Ast.Env.cst_quot := None ; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}) in
   {| Ast.Env.universes := Σ.(Ast.Env.universes);
      Ast.Env.declarations := List.app (rev_map decl (seq 0 n)) Σ.(Ast.Env.declarations);
      Ast.Env.retroknowledge := Σ.(Ast.Env.retroknowledge) |}.
@@ -284,7 +427,34 @@ Definition ACCEPT : string := "ACCEPT".
 Definition REJECT : string := "REJECT".
 
 Definition test_environments : list (string * string * string * Ast.Env.global_env) :=
-  [("identity", sprop, ACCEPT, quoted_identity.1);
+  [
+   ("native_wrong_sort", sprop, REJECT, nat_with "native_wrong_sort" (Ast.tInd nat_ind [])
+      (Some (Ast.tNat nat_ind (NatLit.of_N 0))));
+   ("native_field_plain", sprop, ACCEPT, native_field_environment (Ast.tRel 0));
+   ("native_field_identity_lift", sprop, ACCEPT, native_field_environment native_identity_lift);
+   ("native_field_twice_lift", sprop, ACCEPT, native_field_environment native_twice_identity_lift);
+   ("native_field_invalid_arity_lift", sprop, REJECT, native_field_environment native_invalid_arity_lift);
+   ("native_add_million", sprop, ACCEPT, native_add_million);
+   ("native_add_huge", sprop, ACCEPT, native_add_huge);
+   ("native_add_wrong_result", sprop, REJECT, native_add_wrong_result);
+   ("native_add_wrong_body", sprop, REJECT, native_add_wrong_body);
+   ("native_add_wrong_body_fallback", sprop, ACCEPT, native_add_wrong_body_fallback);
+   ("native_large", sprop, ACCEPT, native_with "native_large" (Ast.tInd native_ind [])
+      (Some (native_nat (N.shiftl 1 4096))));
+   ("native_mixed", sprop, ACCEPT, native_conversion_env (native_nat 5) (native_chain 5));
+   ("native_large_equal", sprop, ACCEPT, native_conversion_env
+      (native_nat (N.shiftl 1 4096)) (native_nat (N.shiftl 1 4096)));
+   ("native_large_unequal", sprop, REJECT, native_conversion_env
+      (native_nat (N.shiftl 1 4096)) (native_nat (N.succ (N.shiftl 1 4096))));
+   ("native_million_unequal", sprop, REJECT, native_conversion_env
+      (native_nat 1000000) (native_nat 1000001));
+   ("native_wrong_value", sprop, REJECT, native_conversion_env (native_nat 4) (native_chain 5));
+   ("native_case_zero", sprop, ACCEPT, native_conversion_env (native_case 0) (native_nat 0));
+   ("native_case_succ", sprop, ACCEPT, native_conversion_env (native_case 1) (native_nat 0));
+   ("native_case_wrong", sprop, REJECT, native_conversion_env (native_case 1) (native_nat 1));
+   ("native_fix_zero", sprop, ACCEPT, native_conversion_env (native_fix 0) (native_nat 0));
+   ("native_fix_succ", sprop, ACCEPT, native_conversion_env (native_fix 5) (native_nat 5));
+   ("identity", sprop, ACCEPT, quoted_identity.1);
    ("nat", sprop, ACCEPT, quoted_nat.1);
    ("nat_prop", prop, ACCEPT, quoted_nat.1);
    ("two", sprop, ACCEPT, quoted_two.1);
@@ -346,7 +516,16 @@ Definition test_environments : list (string * string * string * Ast.Env.global_e
 
 Definition export_tests : list (string * string * string * string) :=
   map (fun '(name, flags, verdict, Σ) => (name, flags, verdict, ExportJsonEnv.print_env Σ))
-    test_environments.
+    (test_environments ++ map (fun '(name, env) =>
+      let mode := if existsb (eqb name)
+        ["sort_poly_sprop_id"; "sort_poly_sprop_box"; "sort_poly_sprop_record";
+         "sort_poly_sprop_copy"; "sort_poly_sprop_mutual"; "sort_poly_sprop_opaque";
+         "sort_poly_sprop_have"; "sort_poly_have_ST"; "sort_poly_have_TS"]
+        then sprop else prop in
+      let verdict := if name == "sort_poly_three_qualities" then REJECT else ACCEPT in
+      (name, mode, verdict, env)) SortMonomorphisationTests.quoted_environments ++
+      [("sort_poly_three_qualities_sprop", sprop, REJECT,
+        SortMonomorphisationTests.quoted_three_qualities.1)]).
 
 Set Extraction Output Directory "extracted".
 (* [Driver.streamed_main] (proved equal to [TemplateNestedExportPipeline.run_unified_main]),
@@ -356,6 +535,13 @@ Set Extraction Output Directory "extracted".
    executable's entry points, [export_tests] the test generator's. The
    original main is retained solely for the differential regression
    executable. *)
-Separate Extraction streamed_main TemplateNestedExportPipeline.run_unified_main executable_template_guard
+Separate Extraction streamed_main incremental_main incremental_verdict TemplateNestedExportPipeline.run_unified_main executable_template_guard
   ImportUnified.reprint ImportUnified.detect_dialect
-  bisect explain back_of plain_report lean_report export_tests.
+  bisect explain back_of plain_report lean_report export_tests
+  TemplateSyntaxSummary.syntax_summary TemplateSyntaxSummary.summary_check.
+
+From MetaRocq.SafeChecker Require Import TemplateNatLocalBooleanHeadTests.
+
+From MetaRocq.SafeChecker Require Import TemplateNatClosedCertificateTests.
+
+From MetaRocq.SafeChecker Require Import TemplateNativeBytesTests.

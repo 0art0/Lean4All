@@ -80,7 +80,7 @@ Record GuardFixCofixCorrect {cf : checker_flags} {gc : GuardChecker}
     guard_predicate (Σ.1, univs) (subst_instance u Γ) (subst_instance_mfix mfix u) ;
 
   guard_inst_condition `{checker_flags} {pc : PositivityCriterion} (Σ : global_env_ext) {wfΣ : wf Σ} Γ Δ mfix σ :
-    Σ ;;; Γ ⊢ σ : Δ ->
+    Σ ⨾ Γ ⊢s σ : Δ ->
     guard_predicate Σ Δ mfix ->
     guard_predicate Σ Γ (inst_mfix mfix σ) ;
 

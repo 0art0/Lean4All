@@ -1,0 +1,749 @@
+{
+  "baseline_timeout": {
+    "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+    "seconds": 600.000083,
+    "limit_seconds": 600.0,
+    "reason": "declaration_deadline",
+    "kind": "constant",
+    "original_declaration": "unchecked-000001",
+    "body_retained": true,
+    "proof_dumped": false,
+    "source_reference": {
+      "input": "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson",
+      "sha256": "217ec37c79424b964b6cd8d57f3e8103d9ee5833387ce278cd7bba593aa5bf20",
+      "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0"
+    },
+    "canonical_view_installed": true,
+    "assumption": "original declaration is well-formed; its checking did not finish"
+  },
+  "implementation": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+  "baseline": "80dee35da1e42095829c4587f7354fbb40485fa5",
+  "checker": {
+    "source_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+    "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+    "production_proofs": "passed",
+    "native_build": "passed"
+  },
+  "scope": "Original declarations under the existing full-CSLib string importer mode; genuine dependency replays have no skipped proofs/assumptions. Body/performance diagnostics use canonical dependency views.",
+  "algorithm": "Positive-only checked typed Nat-index probe; nonlegacy specialized numerals must expose the matching Nat carrier. Defer only open HMod/UInt32.toNat execution to existing lazy head comparison. Original executor and fallback retained.",
+  "steps": [
+    {
+      "step": "production-proofs",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "safechecker",
+        "-f",
+        "Makefile.safechecker",
+        "-j3",
+        "theories/almost-untyped-template-checker/UntypedArithmeticRoutingTests.vo",
+        "theories/almost-untyped-template-checker/UntypedOpaqueReplay.vo",
+        "theories/environment-checker/GuardChecker/TemplateDirectUnguardedGuard.vo",
+        "theories/environment-checker/TemplateDirectKernelEnvironment.vo",
+        "theories/environment-checker/TemplateNestedKernel.vo",
+        "theories/environment-checker/TemplateNestedKernelTests.vo",
+        "theories/pipeline/TemplateExportPipeline.vo",
+        "theories/pipeline/TemplateIncrementalLean.vo",
+        "theories/pipeline/TemplateIncrementalRocq.vo",
+        "theories/pipeline/TemplateIncrementalVerdict.vo",
+        "theories/pipeline/TemplateKernelViewErase.vo",
+        "theories/pipeline/TemplateNestedExportPipeline.vo",
+        "theories/pipeline/TemplateRocqRoundtrip.vo",
+        "theories/template-cumulativity-checker/TemplateCertifiedStrategy.vo",
+        "theories/template-cumulativity-checker/TemplateNativeBytesTests.vo",
+        "theories/template-typechecker/TemplateDirectDeclarationTests.vo",
+        "theories/template-typechecker/TemplateEnvironmentPreparationCorrect.vo",
+        "theories/template-typechecker/TemplateGuardSpecification.vo",
+        "theories/template-typechecker/TemplateNatArithmeticSchedulingTests.vo",
+        "theories/template-typechecker/TemplateNatClosedCertificateTests.vo",
+        "theories/template-typechecker/TemplateNatContextStage.vo",
+        "theories/template-typechecker/TemplateNatLocalBooleanHeadTests.vo",
+        "theories/template-typechecker/TemplateNatArithmeticSchedulingTests.vo",
+        "theories/almost-untyped-template-checker/UntypedArithmeticRoutingTests.vo"
+      ],
+      "exit_code": 0,
+      "seconds": 257.3187518790364
+    },
+    {
+      "step": "native-build",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "pipeline",
+        "-W",
+        "SyntaxSharingExtract.v",
+        "-W",
+        "DeclarationIndexExtract.v",
+        "-j2"
+      ],
+      "exit_code": 0,
+      "seconds": 219.23585946299136
+    },
+    {
+      "step": "link-body",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "ocamlfind",
+        "ocamlopt",
+        "-g",
+        "-w",
+        "-a",
+        "-package",
+        "rocq-runtime.kernel,unix,zarith",
+        "-linkpkg",
+        "-I",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build/pipeline.cmxa",
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/body.ml",
+        "-o",
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/body.exe"
+      ],
+      "exit_code": 0,
+      "seconds": 0.4891338860616088
+    },
+    {
+      "step": "link-semantic_probe",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "ocamlfind",
+        "ocamlopt",
+        "-g",
+        "-w",
+        "-a",
+        "-package",
+        "rocq-runtime.kernel,unix,zarith",
+        "-linkpkg",
+        "-I",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build",
+        "/home/rocq4lean/wt-worker-booleans/pipeline/_build/pipeline.cmxa",
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/semantic_probe.ml",
+        "-o",
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/semantic_probe.exe"
+      ],
+      "exit_code": 0,
+      "seconds": 0.49575255531817675
+    },
+    {
+      "step": "native-tests",
+      "command": [
+        "opam",
+        "exec",
+        "--switch=rocq-dev",
+        "--",
+        "make",
+        "-C",
+        "pipeline",
+        "-j2",
+        "test"
+      ],
+      "exit_code": 0,
+      "seconds": 1308.9311477923766
+    }
+  ],
+  "native_tests": {
+    "passed": true,
+    "complete": true,
+    "steps": [
+      {
+        "step": "native-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "-j2",
+          "test"
+        ],
+        "exit_code": 0,
+        "seconds": 1308.9311477923766
+      }
+    ],
+    "reference_cache_verification": "enabled on all five genuine original dependency replays and the separate Char body"
+  },
+  "original_dependency_replays": {
+    "char": {
+      "verdict": "ACCEPT",
+      "seconds": 3.127800381742418,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/Target.ndjson",
+        "input_sha256": "2751fca9e2124a7fd902a39c10da2a1c8c2f06727327de56b1f29a6e46d3708a",
+        "checker_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+        "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3869314,
+        "supervisor_pid": 3869277,
+        "started_unix_seconds": 1795702772.1667707,
+        "independent_guard_pid": 3869315
+      },
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795702775.248989,
+        "event": "checked",
+        "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "checked_prefix": 513,
+        "completed_attempts": 602,
+        "elapsed_seconds": 3.079108,
+        "declaration_seconds": 0.046747
+      },
+      "sampled_max_process_rss_kib": 66636,
+      "checked_targets": [
+        {
+          "timestamp_unix_seconds": 1795702775.248989,
+          "event": "checked",
+          "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+          "checked_prefix": 513,
+          "completed_attempts": 602,
+          "elapsed_seconds": 3.079108,
+          "declaration_seconds": 0.046747
+        }
+      ],
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null
+    },
+    "decoder": {
+      "verdict": "ACCEPT",
+      "seconds": 70.63542050123215,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/decoder-closure/Target.ndjson",
+        "input_sha256": "aab6e8d4e51aa726a18105a22e19009555a8ac6ad5fb0b75fd85512588067c71",
+        "checker_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+        "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/decoder-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/decoder-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/decoder-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3869318,
+        "supervisor_pid": 3869278,
+        "started_unix_seconds": 1795702772.174507,
+        "independent_guard_pid": 3869319
+      },
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795702842.761545,
+        "event": "checked",
+        "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2083\",\"_proof_6\"]@0",
+        "checked_prefix": 2369,
+        "completed_attempts": 3094,
+        "elapsed_seconds": 70.582928,
+        "declaration_seconds": 21.179592
+      },
+      "sampled_max_process_rss_kib": 452836,
+      "checked_targets": [
+        {
+          "timestamp_unix_seconds": 1795702821.29343,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2082\",\"_proof_2\"]@0",
+          "checked_prefix": 2367,
+          "completed_attempts": 3092,
+          "elapsed_seconds": 49.114813,
+          "declaration_seconds": 0.909022
+        },
+        {
+          "timestamp_unix_seconds": 1795702842.761545,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2083\",\"_proof_6\"]@0",
+          "checked_prefix": 2369,
+          "completed_attempts": 3094,
+          "elapsed_seconds": 70.582928,
+          "declaration_seconds": 21.179592
+        }
+      ],
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null
+    },
+    "utf8": {
+      "verdict": "ACCEPT",
+      "seconds": 47.579141405411065,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/utf8-closure/Target.ndjson",
+        "input_sha256": "53c6708720efb2c34b619382d916098662773c5409fa445596e99f1eb2bd661c",
+        "checker_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+        "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/utf8-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/utf8-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/utf8-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3869320,
+        "supervisor_pid": 3869279,
+        "started_unix_seconds": 1795702772.2061489,
+        "independent_guard_pid": 3869321
+      },
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795702819.762597,
+        "event": "checked",
+        "declaration": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "checked_prefix": 2376,
+        "completed_attempts": 3101,
+        "elapsed_seconds": 47.553525,
+        "declaration_seconds": 0.127747
+      },
+      "sampled_max_process_rss_kib": 138940,
+      "checked_targets": [
+        {
+          "timestamp_unix_seconds": 1795702818.782481,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2082\",\"_proof_1\"]@0",
+          "checked_prefix": 2331,
+          "completed_attempts": 3056,
+          "elapsed_seconds": 46.573408,
+          "declaration_seconds": 0.511913
+        }
+      ],
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null
+    },
+    "operations": {
+      "verdict": "ACCEPT",
+      "seconds": 142.00947796925902,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/operations-closure/Target.ndjson",
+        "input_sha256": "04c7ab7c594d2ea84bdbe9556e9aa898adf23de4aef3fcd34db9f4e0e7dd4174",
+        "checker_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+        "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/operations-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/operations-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/operations-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3869316,
+        "supervisor_pid": 3869280,
+        "started_unix_seconds": 1795702772.1707256,
+        "independent_guard_pid": 3869317
+      },
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795702914.149665,
+        "event": "checked",
+        "declaration": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_29\"]@0",
+        "checked_prefix": 1927,
+        "completed_attempts": 2173,
+        "elapsed_seconds": 141.975992,
+        "declaration_seconds": 22.607762
+      },
+      "sampled_max_process_rss_kib": 310700,
+      "checked_targets": [],
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null
+    },
+    "exp-zero": {
+      "verdict": "ACCEPT",
+      "seconds": 1203.4916536957026,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/exp-zero-closure/Target.ndjson",
+        "input_sha256": "f37c4fc4fb0ac8f30a98ba816fa314906241b9fbabdd2af2e0258dca4fa45b0f",
+        "checker_commit": "0df58f2cec3a69de89f54fe5e8326578f1f95ec6",
+        "checker_sha256": "9bd60c83ee4da48a725ee2e5cdcc30a0483a399c7858734de3a786649029bf0c",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/exp-zero-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/exp-zero-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/exp-zero-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3869332,
+        "supervisor_pid": 3869281,
+        "started_unix_seconds": 1795702772.2975426,
+        "independent_guard_pid": 3869333
+      },
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795703975.680706,
+        "event": "checked",
+        "declaration": "[\"Complex\",\"exp_zero\"]@0",
+        "checked_prefix": 20803,
+        "completed_attempts": 21622,
+        "elapsed_seconds": 1203.379755,
+        "declaration_seconds": 0.823515
+      },
+      "sampled_max_process_rss_kib": 817680,
+      "checked_targets": [
+        {
+          "timestamp_unix_seconds": 1795703975.680706,
+          "event": "checked",
+          "declaration": "[\"Complex\",\"exp_zero\"]@0",
+          "checked_prefix": 20803,
+          "completed_attempts": 21622,
+          "elapsed_seconds": 1203.379755,
+          "declaration_seconds": 0.823515
+        }
+      ],
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "memory_stop": null
+    }
+  },
+  "diagnostics": {
+    "original-body": {
+      "receipt": {
+        "returncode": 0,
+        "seconds": 0.5012529501691461,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 299008,
+        "executable": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/body.exe",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "rows": [
+        "RESULT 0 accepted 0.005058 0.040583 0.046236"
+      ]
+    },
+    "verified-original-body": {
+      "receipt": {
+        "returncode": 0,
+        "seconds": 0.5012855166569352,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 307200,
+        "executable": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/body.exe",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "rows": [
+        "RESULT 0 accepted 0.008635 0.103108 0.112698"
+      ]
+    },
+    "semantic-probes": {
+      "receipt": {
+        "returncode": 0,
+        "seconds": 0.5011708652600646,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 192512,
+        "executable": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/semantic_probe.exe",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/final-pass/char-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "rows": [
+        "RESULT 0 accepted 0.004862 0.038792 0.044216"
+      ]
+    }
+  },
+  "paired_performance": {
+    "passed": true,
+    "scope": "Original-body diagnostics with canonical dependency views; alternating frozen baseline and new binaries, all rows explicitly accepted",
+    "results": [
+      {
+        "group": "exp-zero",
+        "name": "[\"Complex\",\"exp_zero\"]@0",
+        "before": [
+          0.746276,
+          0.715432,
+          0.718438
+        ],
+        "after": [
+          0.702594,
+          0.724424,
+          0.72005
+        ],
+        "before_median": 0.718438,
+        "after_median": 0.72005,
+        "change_percent": 0.2243756594166646
+      },
+      {
+        "group": "utf8",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble\u2082\",\"_proof_1\"]@0",
+        "before": [
+          0.3537,
+          0.343352,
+          0.350959
+        ],
+        "after": [
+          0.362218,
+          0.347347,
+          0.355279
+        ],
+        "before_median": 0.350959,
+        "after_median": 0.355279,
+        "change_percent": 1.2309130126310963
+      },
+      {
+        "group": "utf8",
+        "name": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "before": [
+          0.115923,
+          0.112041,
+          0.114798
+        ],
+        "after": [
+          0.104151,
+          0.102646,
+          0.121752
+        ],
+        "before_median": 0.114798,
+        "after_median": 0.104151,
+        "change_percent": -9.274551821460308
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+        "before": [
+          11.317605,
+          11.159986,
+          11.439395
+        ],
+        "after": [
+          11.399111,
+          11.533402,
+          11.611222
+        ],
+        "before_median": 11.317605,
+        "after_median": 11.533402,
+        "change_percent": 1.9067373353284678
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+        "before": [
+          8.486806,
+          8.207789,
+          8.522418
+        ],
+        "after": [
+          8.380555,
+          8.547969,
+          8.387305
+        ],
+        "before_median": 8.486806,
+        "after_median": 8.387305,
+        "change_percent": -1.1724198715040712
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+        "before": [
+          16.523705,
+          15.456753,
+          16.673093
+        ],
+        "after": [
+          16.291715,
+          15.723541,
+          16.361326
+        ],
+        "before_median": 16.523705,
+        "after_median": 16.291715,
+        "change_percent": -1.4039829445030572
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+        "before": [
+          30.574987,
+          30.643617,
+          31.177528
+        ],
+        "after": [
+          30.877141,
+          29.823459,
+          31.449941
+        ],
+        "before_median": 30.643617,
+        "after_median": 30.877141,
+        "change_percent": 0.7620640866252915
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+        "before": [
+          32.047526,
+          32.285965,
+          32.5742
+        ],
+        "after": [
+          32.363565,
+          31.296781,
+          33.71758
+        ],
+        "before_median": 32.285965,
+        "after_median": 32.363565,
+        "change_percent": 0.24035211584974014
+      }
+    ]
+  },
+  "sine_performance": {
+    "passed": true,
+    "scope": "Original body with canonical dependencies, not dependency acceptance",
+    "before": [
+      6.528385,
+      6.381626,
+      6.393696
+    ],
+    "after": [
+      6.468589,
+      6.3999,
+      6.392508
+    ],
+    "before_median": 6.393696,
+    "after_median": 6.3999,
+    "change_percent": 0.09703307758139879
+  },
+  "standard_import_equivalence": {
+    "scope": "Raw translated declarations compared structurally, not a proof-judgment cache",
+    "source": "80dee35da standard string import retained in bc5d31863",
+    "compared_declarations": 7,
+    "stdout": "[\"Char\",\"toLower\",\"_proof_1\"]@0 height=0/0 body=true/true typeeq=true bodyeq=true\n[\"UInt32\",\"toNat\"]@0 height=7/7 body=true/true typeeq=true bodyeq=true\n[\"UInt32\",\"toBitVec\"]@0 height=1/1 body=true/true typeeq=true bodyeq=true\n[\"BitVec\",\"toNat\"]@0 height=6/6 body=true/true typeeq=true bodyeq=true\n[\"Nat\",\"mod\"]@0 height=8/8 body=true/true typeeq=true bodyeq=true\n[\"HMod\",\"hMod\"]@7 height=1/1 body=true/true typeeq=true bodyeq=true\n[\"LT\",\"lt\"]@1 height=1/1 body=true/true typeeq=true bodyeq=true\n",
+    "all_types_and_bodies_equal": true
+  },
+  "minimal_export_limitation": {
+    "description": "The Char-only export omits strings and leaves a separate pre-existing closed by-decide witness inline. Its first-pass failure is retained. Standard-mode export additionally includes original String.instInhabited and checks every dependency; no importer source changes.",
+    "attempt": {
+      "command": [
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure-checker.exe",
+        "--incremental",
+        "--lean",
+        "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/Target.ndjson"
+      ],
+      "cwd": null,
+      "verdict": "TIMEOUT",
+      "exit": -15,
+      "timeout": true,
+      "timeout_scope": "declaration",
+      "timed_out_declaration": {
+        "timestamp_unix_seconds": 1795700088.74615,
+        "event": "start",
+        "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "checked_prefix": 443,
+        "completed_attempts": 557,
+        "elapsed_seconds": 2.27084,
+        "declaration_seconds": 0.0
+      },
+      "global_timeout_seconds": null,
+      "definition_timeout_seconds": 600,
+      "seconds": 602.3406006572768,
+      "memory_limit_gib": 4,
+      "sampled_max_process_rss_kib": 674252,
+      "last_declaration_event": {
+        "timestamp_unix_seconds": 1795700088.74615,
+        "event": "start",
+        "declaration": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "checked_prefix": 443,
+        "completed_attempts": 557,
+        "elapsed_seconds": 2.27084,
+        "declaration_seconds": 0.0
+      },
+      "stdout": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure/stdout.txt",
+      "stderr": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure/stderr.txt",
+      "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/Target.ndjson",
+      "input_info": {
+        "sha256": "46bd0889a568d61c50711b15154bdbc676b713aaa2d3c9ccb67fba299867c54b",
+        "bytes": 742027,
+        "source": "adace974e353c9a5b430b42827969b08a337a675"
+      },
+      "checker": "decoder-fix-both-original-proofs",
+      "executable": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure-checker.exe",
+      "executable_sha256": "f751efd633b10a885d610e193f436e7dda0b300b71d07acccbf89e716cd06ffb",
+      "runner_source": {
+        "revision": "bc5d31863895fda94363d4d984eb5a0fa32d233c",
+        "dirty": true
+      },
+      "expected": "ACCEPT",
+      "input_unchanged": true,
+      "binary_unchanged": true,
+      "passed": false,
+      "configuration": {
+        "source_revision": "adace974e353c9a5b430b42827969b08a337a675",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/Target.ndjson",
+        "input_sha256": "46bd0889a568d61c50711b15154bdbc676b713aaa2d3c9ccb67fba299867c54b",
+        "checker_commit": "bc5d31863895fda94363d4d984eb5a0fa32d233c",
+        "checker_sha256": "f751efd633b10a885d610e193f436e7dda0b300b71d07acccbf89e716cd06ffb",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-char-lower-fix-20261126/char-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 3785018,
+        "supervisor_pid": 3784937,
+        "started_unix_seconds": 1795700086.4723573,
+        "independent_guard_pid": 3785019
+      },
+      "memory_stop": null
+    }
+  },
+  "baseline_executable_sha256": "31a5c934da65b4d4c95a7eb2689dd4e2bd0183ce9ad37db8c7ebce1ba9b498e6",
+  "diagnostic_executable_sha256": "dd40562d48c9e290c8eb1935946b82f62fbeafabad6e31aba67bba0d9d0e799b",
+  "probe_source_sha256": "aa2bbc30561c93efdbf8b601469222cee6b92618a97cad4339fb12ddf910b196",
+  "full_cslib": {
+    "state": "Stopped at user request; not restarted",
+    "checked_prefix": 79575,
+    "stop_receipt": {
+      "reason": "User requested stop of current full CSLib test",
+      "timestamp": 1795703350.0757203,
+      "directory": "/home/rocq4lean/cslib-downstream-20261118/full-replay-current-20261126",
+      "checker_pid": 3150983,
+      "argv": [
+        "/home/rocq4lean/cslib-downstream-20261118/full-replay-current-20261126/timeout-collector.exe",
+        "--incremental",
+        "--lean",
+        "/dev/shm/cslib-downstream/exports/Cslib-adace974e353.ndjson"
+      ],
+      "signal": "SIGTERM"
+    }
+  },
+  "recorded_unix_seconds": 1795704098.5651743
+}

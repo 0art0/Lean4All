@@ -16,7 +16,7 @@ Set Default Goal Selector "!".
 Lemma nested_generic_source_readback md params nrec s abstracted :
  md.(Ast.Env.ind_params) = trans_local params ->
  nested_template_generic_source md nrec (trans abstracted) =
- trans (lift (#|smash_context [] params| - nrec) 0
+ trans (lift0 (#|smash_context [] params| - nrec)
    (nested_uniform_source nrec params s abstracted)).
 Proof.
  intro parameters. unfold nested_template_generic_source, nested_uniform_source.
@@ -29,8 +29,8 @@ Theorem nested_generic_callback_readback md params nrec u actual s abstracted :
  md.(Ast.Env.ind_params) = trans_local params ->
  #|actual| = context_assumptions params ->
  Ast.subst0 (List.rev (map trans actual))
-   (subst_instance u (nested_template_generic_source md nrec (trans abstracted))) =
- trans (it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) (subst_instance u s)
+   (nested_template_generic_source md nrec (trans abstracted))@[u] =
+ trans (it_mkProd_or_LetIn (nested_uniform_context u nrec actual params) s@[u]
    (nested_uniform_instance u nrec actual abstracted)).
 Proof.
  intros parameters count.

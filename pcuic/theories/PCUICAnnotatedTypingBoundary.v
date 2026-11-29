@@ -6,7 +6,7 @@ From MetaRocq.Common Require Import config BasicAst Universes.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping
   PCUICCumulativitySpec PCUICConversionBoundary PCUICAnnotatedSpine
   PCUICWeakeningTyp PCUICWeakeningEnvTyp PCUICSubstitution PCUICWfUniverses
-  PCUICGlobalEnv PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
+  PCUICGlobalEnv PCUICNatLiteralTyping PCUICUnivSubstitutionTyp PCUICUnivSubstitutionConv.
 From Equations Require Import Equations.
 From Stdlib Require Import ssreflect ssrbool.
 
@@ -20,7 +20,7 @@ Set Default Goal Selector "!".
     constant at the empty instance, an array's type applies the declared constant
     to the element type at the array's universe. *)
 Lemma subst_instance_array_universe (u : Universe.t) :
-  subst_instance [u] (Universe.of_level (Level.lvar 0)) = u.
+  (Universe.of_level (Level.lvar 0))@[[u]] = u.
 Proof.
   apply Universe.equal_exprsets. intro e. unfold Universe.of_level.
   change (subst_instance [u] (Universe.singleton (LevelExpr.make (Level.lvar 0))))
@@ -67,7 +67,7 @@ Lemma prim_type_array_sorting {cf : checker_flags} {gc : GuardChecker} {Σ : glo
   declared_constant Σ prim_ty cdecl ->
   primitive_invariants primArray cdecl ->
   primitive_typing_hyps typing Σ Γ (primArray; primArrayModel a) ->
-  Σ ;;; Γ |- prim_type (primArray; primArrayModel a) prim_ty : tSort (sType a.(array_universe)).
+  Σ ⨾ Γ ⊢ prim_type (primArray; primArrayModel a) prim_ty : tSort (sType a.(array_universe)).
 Proof.
   intros wfΓ d inv hyps.
   assert (wfl : wf_universe Σ a.(array_universe)) by (depelim hyps; assumption).
@@ -95,7 +95,7 @@ Lemma prim_type_sorting {cf : checker_flags} {gc : GuardChecker} {Σ : global_en
   declared_constant Σ prim_ty cdecl ->
   primitive_invariants (prim_val_tag p) cdecl ->
   primitive_typing_hyps typing Σ Γ p ->
-  ∑ s, Σ ;;; Γ |- prim_type p prim_ty : tSort s.
+  ∑ s, Σ ⨾ Γ ⊢ prim_type p prim_ty : tSort s.
 Proof.
   intros wfΓ d inv hyps.
   destruct p as [tag m]; destruct m as [i|f|st|a].
@@ -108,7 +108,7 @@ Qed.
 
 Theorem annotated_typing_boundary {cf : checker_flags} {gc : GuardChecker} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
     {wfΣ : wf Σ} {Γ t T} :
-  Σ ;;; Γ |- t : T -> ∑ s, Σ ;;; Γ |- T : tSort s.
+  Σ ⨾ Γ ⊢ t : T -> ∑ s, Σ ⨾ Γ ⊢ T : tSort s.
 Proof.
   intro ht. revert wfΣ. destruct ht; intro wfΣ.
   - match goal with hw : All_local_env_c _ _, he : nth_error _ _ = Some _ |- _ =>
@@ -149,6 +149,7 @@ Proof.
   - exists s. exact ht2.
   (* a lifted family is typed at its raised arity, the rule's last premise *)
   - eexists. eassumption.
+  - exists Sort.type1. eapply literal_rule_type_typing; eassumption.
 Qed.
 
 End AbstractPositivity.

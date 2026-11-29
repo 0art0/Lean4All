@@ -13,7 +13,7 @@ From MetaRocq.Common Require config BasicAst Universes Reflect.
 From MetaRocq.PCUIC Require PCUICAst PCUICAstUtils PCUICTyping PCUICCumulativitySpec PCUICGlobalEnv PCUICCases PCUICConversionBoundary PCUICAnnotatedCumulTyping.
 From MetaRocq.PCUIC.Conversion Require PCUICArityRaise PCUICNormalCertificate PCUICNormalInjectivity PCUICNormalComparisonInduction PCUICNormalComplete PCUICNormalSound.
 From MetaRocq.Template Require Ast.
-From MetaRocq.TemplatePCUIC Require PCUICToTemplate.
+From MetaRocq.TemplatePCUIC Require PCUICToTemplate TemplateNatLiteralInference.
 From MetaRocq.SafeChecker Require TemplateConversion TemplateConversionPartial TemplateConversionPartialProofs TemplateConversionOrigins TemplateConversionComparisonRanks TemplateConversionTwoContexts TemplateConversionSplitValues TemplateConversionSplitTypes TemplateConversionSplitNeutrals TemplateConversionVerdicts.
 From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
 From MetaRocq.SafeChecker Require PCUICSafeConversionComplete PCUICSafeConversionView PCUICSafeConversionAttemptProperties PCUICSafeConversionHeadProgress PCUICSafeConversionHeadComparison.
@@ -61,7 +61,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
 Local Abbreviation guards := (complete_view_attempt
  (isconv_view_well_founded (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison))).
 
-Lemma template_split_complete_positive Γ A s (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+Lemma template_split_complete_positive Γ A s (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (positive : ∥ declarative_positive_type Σ Γ A ∥) :
  decide_positive_type_typed_using (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) guards sorted <> None.
 Proof.
@@ -70,7 +70,7 @@ Proof.
  unfold neutral_guard_queries_total. intros. discriminate.
 Qed.
 
-Lemma template_split_complete_opaque Γ t T (typed : ∥ typing Σ Γ t T ∥)
+Lemma template_split_complete_opaque Γ t T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (opaque : ∥ declarative_opaque_head Σ Γ t ∥) :
  guarded_opaque_head_using (sq wfΣ) (sq hInj) (sq hHeads) (sq hNorm) (sq hComparison) guards t typed <> None.
 Proof.
@@ -189,7 +189,7 @@ Qed.
 (** Logical certificates classify heads only; recursive calls continue to
     descend through the certificates retained by the original request. *)
 Lemma template_split_positive_source Γ t A s
- (typed : ∥ typing Σ Γ t A ∥) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥) (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (nonproof : Sort.is_sprop s = false)
  (positive : ∥ declarative_positive_type Σ Γ A ∥)
  (notSort : forall S, A <> tSort S)
@@ -588,7 +588,7 @@ Definition template_split_principal_progress (request : template_principal_oblig
  match request with
  | principal_core q => core_progress q
  | principal_read Γ f =>
-     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * typing Σ Γ f T ∥ /\
+     exists T, ∥ template_principal_source (Σ := Σ) Γ f T * (Σ ⨾ Γ ⊢ f : T) ∥ /\
        graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans T))
  | principal_apply Γ T args =>
      exists R, ∥ template_principal_spine (Σ := Σ) Γ T args R ∥ /\
@@ -602,7 +602,7 @@ Definition template_split_principal_progress (request : template_principal_oblig
 Theorem template_split_principal_simulation_induction
  (head_progress : forall Γ U (query : template_head_task (Σ := Σ) Γ U),
    core_progress (partial_evaluation (task_head Γ U query)) ->
-   forall u, typing Σ Γ U (tSort u) ->
+   forall u, Σ ⨾ Γ ⊢ U : tSort u ->
    graph body (split_local (request_whnf (trans_local Γ) (trans U))) (Some (trans query.(head_task_end))))
  (step : forall parent evidence, template_partial_represents parent evidence ->
    (forall child residual, template_principal_represents child residual ->
@@ -741,7 +741,7 @@ Lemma template_split_types_dispatch (p : template_type_origin (Σ := Σ)) eviden
  (earlier_heads : forall Γ t (query : template_head_task (Σ := Σ) Γ t),
    template_partial_evidence_lt
      (template_task_forest (task_head Γ t query), template_task_syntax (task_head Γ t query)) evidence ->
-   forall T, typing Σ Γ t T -> is_relevant typing Σ Γ T ->
+   forall T, Σ ⨾ Γ ⊢ t : T -> is_relevant typing Σ Γ T ->
    graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
@@ -798,7 +798,7 @@ Lemma template_split_neutral_dispatch Γ Δ t u evidence
  (earlier_heads : forall Ξ V (query : template_head_task (Σ := Σ) Ξ V),
    template_partial_evidence_lt
      (template_task_forest (task_head Ξ V query), template_task_syntax (task_head Ξ V query)) evidence ->
-   forall S, typing Σ Ξ V S -> is_relevant typing Σ Ξ S ->
+   forall S, Σ ⨾ Ξ ⊢ V : S -> is_relevant typing Σ Ξ S ->
    graph (@template_split_body declarations universes backend)
      (split_local (request_whnf (trans_local Ξ) (trans V))) (Some (trans query.(head_task_end))))
  (earlier_types : forall child residual,
@@ -944,7 +944,7 @@ Proof.
              destruct own_or as [[ls [ls' [lY lifted]]]|ownCore].
              { eapply (template_split_value_own_lift_agreement) with (parent := p) (s := ls) (s' := ls');
                  first [exact lifted|exact (sq assigned_right_head)|exact value|exact proof_sort|exact lift_supported|exact lift_earlier|exact wfΣ|exact hInj|exact hNorm|exact hHeads|exact hComparison|exact translated|eassumption]. }
-             apply (template_split_value_subjects_agreement wfΣ hInj hNorm declarations p evidence
+             apply (template_split_value_subjects_agreement wfΣ hInj hHeads hNorm declarations p evidence
                represented value proof_sort probe assigned_left_head assigned_right_head).
              { intros Γ t query smaller T typed.
                exact (earlier (principal_core (partial_evaluation (task_head Γ t query)))
@@ -1205,11 +1205,11 @@ Proof.
 Qed.
 
 Theorem isconv_template_split_total {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  exists answer,
  isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u) ↦ Some answer /\
- (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+ (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  pose (problem := {| problem_context := Γ; problem_left := t; problem_right := u;
    problem_type := A; problem_sort := s; problem_kind := CompareValue;
@@ -1220,8 +1220,8 @@ Proof.
 Qed.
 
 Corollary isconv_template_split_defined {Γ t u A s}
- (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
- (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+ (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+ (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
  defined (isconv_template_split declarations universes (trans_local Γ) (trans A) s (trans t) (trans u)).
 Proof.
  destruct (isconv_template_split_total left right sorted) as [answer [[terminates result] agrees]].
@@ -1269,7 +1269,7 @@ Lemma template_split_sort_read Γ A X s
 Proof.
  apply (orec_returns_graph body (split_local (request_sort Γ A))).
  change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
- cbn [TemplatePartial.step].
+ cbn [TemplatePartial.step TemplatePartial.whnf_share].
  eapply template_split_import_action_bind; [apply template_split_import_infer; exact read|].
  eapply template_split_import_action_bind; [apply template_split_import_head; exact exposed|constructor].
 Qed.
@@ -1348,7 +1348,7 @@ End Operations.
 (** Source heads whose inference reads the environment. *)
 Definition template_split_leaf (t : term) : Prop :=
  match t with
- | tConst _ _ | tInd _ _ _ | tConstruct _ _ _ _ | tCase _ _ _ _ | tPrim _ => True
+ | tConst _ _ | tInd _ _ _ | tConstruct _ _ _ _ | tCase _ _ _ _ | tPrim _ | tNat _ _ => True
  | _ => False
  end.
 
@@ -1381,13 +1381,13 @@ Lemma template_backend_sort_read Γ A X s
 Proof.
  apply (orec_returns_graph body (split_local (request_sort Γ A))). template_split_unfold backend.
  change (exec (TemplatePartial.step declarations universes (request_sort Γ A)) (Some s)).
- cbn [TemplatePartial.step].
+ cbn [TemplatePartial.step TemplatePartial.whnf_share].
  eapply (template_backend_import_action_bind declarations universes); [apply (template_backend_import_infer declarations universes); exact read|].
  eapply (template_backend_import_action_bind declarations universes); [apply (template_backend_import_head declarations universes); exact exposed|constructor].
 Qed.
 
-Theorem template_backend_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H : term & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
+Theorem template_backend_type_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
+ {H : term & (Σ ⨾ Γ ⊢ A ≡ H : tSort s) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof.
  pose (query := template_query_of_typing wfΣ hNorm Γ A s sorted).
@@ -1405,7 +1405,7 @@ Proof.
 Qed.
 
 (** Any head task of a term of relevant type: the whnf request reaches its endpoint. *)
-Theorem template_backend_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
+Theorem template_backend_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : Σ ⨾ Γ ⊢ t : A)
  (relevant : is_relevant typing Σ Γ A) :
  graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
 Proof.
@@ -1420,9 +1420,9 @@ Qed.
 
 (** The same for a value: a term whose type's sort is not [SProp] has a
     weak head normal form certificate, and the whnf request reaches it. *)
-Theorem template_backend_value_head_total Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
+Theorem template_backend_value_head_total Γ t A s (typed : Σ ⨾ Γ ⊢ t : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s)
  (relevant : Sort.is_sprop s = false) :
- {H : term & convSpec0 typing Σ Γ  t H A * C.whnf Σ Γ H *
+ {H : term & (Σ ⨾ Γ ⊢ t ≡ H : A) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans H))}.
 Proof.
  assert (relA : is_relevant typing Σ Γ A) by nonproof_relevant sorted relevant.
@@ -1448,20 +1448,20 @@ Qed.
     term with the same erasure, and that type raises to every type of the
     source term. *)
 Definition template_backend_reader_complete Γ t T : Type :=
- {t' : term & {X : term & (trans t' = trans t) * typing Σ Γ t' X * Raise Σ Γ X T *
+ {t' : term & {X : term & (trans t' = trans t) * (Σ ⨾ Γ ⊢ t' : X) * Raise Σ Γ X T *
    graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}}.
 Definition template_backend_sort_complete Γ A s : Type :=
- {A' : term & {k : sort & (trans A' = trans A) * typing Σ Γ A' (tSort k) *
+ {A' : term & {k : sort & (trans A' = trans A) * (Σ ⨾ Γ ⊢ A' : tSort k) *
    leq_sort (global_ext_constraints Σ) k s *
    graph body (split_local (request_sort (trans_local Γ) (trans A))) (Some k)}}.
 
 (** Elaborations at every type between the inferred and the assigned type
     (plan step 2 (iii)): no eta expansion is needed. *)
 Definition template_backend_interpolates Γ t X T : Type :=
- forall P sP, typing Σ Γ P (tSort sP) -> Raise Σ Γ X P -> Raise Σ Γ P T ->
- {t'' : term & (trans t'' = trans t) * typing Σ Γ t'' P}.
+ forall P sP, Σ ⨾ Γ ⊢ P : tSort sP -> Raise Σ Γ X P -> Raise Σ Γ P T ->
+ {t'' : term & (trans t'' = trans t) * (Σ ⨾ Γ ⊢ t'' : P)}.
 Definition template_backend_reader_full Γ t T : Type :=
- {t' : term & {X : term & (trans t' = trans t) * typing Σ Γ t' X * Raise Σ Γ X T *
+ {t' : term & {X : term & (trans t' = trans t) * (Σ ⨾ Γ ⊢ t' : X) * Raise Σ Γ X T *
    graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X)) *
    template_backend_interpolates Γ t X T}}.
 
@@ -1470,7 +1470,7 @@ Lemma template_backend_reader_forget {Γ t T} :
 Proof. intros [t' [X [r _]]]. exact (t'; (X; r)). Qed.
 
 Lemma template_backend_interpolates_chain {Γ t t' X T} : trans t' = trans t ->
- typing Σ Γ t' X -> PCUICConversionChain.Chain Σ Γ X T -> template_backend_interpolates Γ t X T.
+ Σ ⨾ Γ ⊢ t' : X -> PCUICConversionChain.Chain Σ Γ X T -> template_backend_interpolates Γ t X T.
 Proof.
  intros same inferred ch P sP hP r r'.
  destruct (annotated_typing_boundary (wfΣ := wfΣ) inferred) as [sX hX].
@@ -1480,14 +1480,14 @@ Proof.
 Qed.
 
 Lemma template_backend_interpolates_sort {Γ t t' X T x} : trans t' = trans t ->
- typing Σ Γ t' X -> PCUICConversionChain.Chain Σ Γ X (tSort x) -> template_backend_interpolates Γ t X T.
+ Σ ⨾ Γ ⊢ t' : X -> PCUICConversionChain.Chain Σ Γ X (tSort x) -> template_backend_interpolates Γ t X T.
 Proof.
  intros same inferred ch P sP hP r _.
  destruct (interpolate_sort wfΣ hNorm hInj inferred ch r) as [c h].
  exists (tUp x c t'). split; [exact same|exact h].
 Qed.
 
-Lemma template_backend_reader_same {Γ t T X} (typed : typing Σ Γ t T) (inferred : typing Σ Γ t X)
+Lemma template_backend_reader_same {Γ t T X} (typed : Σ ⨾ Γ ⊢ t : T) (inferred : Σ ⨾ Γ ⊢ t : X)
  (read : graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))) :
  template_backend_reader_full Γ t T.
 Proof.
@@ -1498,7 +1498,7 @@ Proof.
  - exact (template_backend_interpolates_chain eq_refl inferred ch).
 Qed.
 
-Lemma template_backend_reader_sort {Γ A s} (typed : typing Σ Γ A (tSort s))
+Lemma template_backend_reader_sort {Γ A s} (typed : Σ ⨾ Γ ⊢ A : tSort s)
  (reader : template_backend_reader_complete Γ A (tSort s)) : template_backend_sort_complete Γ A s.
 Proof.
  destruct reader as [A' [X [[[same inferredA] raised] read]]].
@@ -1545,12 +1545,12 @@ Proof.
 Qed.
 
 Lemma template_backend_reader_product {Γ f na sa sb A B}
- (typed : typing Σ Γ f (tProd na sa sb A B))
+ (typed : Σ ⨾ Γ ⊢ f : tProd na sa sb A B)
  (reader : template_backend_reader_full Γ f (tProd na sa sb A B)) :
  {f' : term & {X : term & {na' : aname & {sa' : sort & {sb' : sort & {A' : term & {B' : term &
-   (trans f' = trans f) * typing Σ Γ f' (tProd na' sa' sb' A' B') *
+   (trans f' = trans f) * (Σ ⨾ Γ ⊢ f' : tProd na' sa' sb' A' B') *
    PCUICConversionChain.Chain Σ Γ A A' *
-   (forall a, typing Σ Γ a A -> Raise Σ Γ (subst0 [a] B') (subst0 [a] B)) *
+   (forall a, Σ ⨾ Γ ⊢ a : A -> Raise Σ Γ (subst0 [a] B') (subst0 [a] B)) *
    graph body (split_local (request_infer (trans_local Γ) (trans f))) (Some (trans X)) *
    graph body (split_local (request_whnf (trans_local Γ) (trans X)))
      (Some (trans (tProd na' sa' sb' A' B'))) *
@@ -1574,10 +1574,10 @@ Qed.
 
 Lemma template_backend_reader_inductive {Γ c ind u args md id}
  (declared : declared_inductive Σ ind md id) (projections : id.(ind_projs) <> [])
- (typed : typing Σ Γ c (tInd ind u args))
+ (typed : Σ ⨾ Γ ⊢ c : tInd ind u args)
  (reader : template_backend_reader_complete Γ c (tInd ind u args)) :
  {X : term & {v : Instance.t & {bs : list term &
-   typing Σ Γ c (tInd ind v bs) *
+   (Σ ⨾ Γ ⊢ c : tInd ind v bs) *
    graph body (split_local (request_infer (trans_local Γ) (trans c))) (Some (trans X)) *
    graph body (split_local (request_whnf (trans_local Γ) (trans X))) (Some (trans (tInd ind v bs)))}}}.
 Proof.
@@ -1638,7 +1638,7 @@ Proof.
 Qed.
 
 
-Lemma template_backend_reader_immediate Γ t T (typed : typing Σ Γ t T)
+Lemma template_backend_reader_immediate Γ t T (typed : Σ ⨾ Γ ⊢ t : T)
  (immediate : template_partial_immediate_reader (trans t))
  (shared : template_split_shared_request (split_local (request_infer (trans_local Γ) (trans t))) = true)
  (reader : template_immediate_complete Σ declarations Γ t) : template_backend_reader_full Γ t T.
@@ -1647,7 +1647,7 @@ Proof.
  exact (template_split_immediate_inference declarations universes _ _ _ immediate shared computed).
 Qed.
 
-Lemma template_backend_reader_leaf Γ t T (typed : typing Σ Γ t T) (leaf : template_split_leaf t) :
+Lemma template_backend_reader_leaf Γ t T (typed : Σ ⨾ Γ ⊢ t : T) (leaf : template_split_leaf t) :
  template_backend_reader_full Γ t T.
 Proof.
  destruct (leaves Γ t T typed leaf) as [X [inferred computed]].
@@ -1658,13 +1658,13 @@ Qed.
     needed to expose their inferred types have already been proved total.
     At binders the answer is read on an elaboration whose cached types are
     the inferred ones; at a lift the answer is the type of the lifted term. *)
-Theorem template_backend_reader_full_total t : forall Γ T, typing Σ Γ t T -> template_backend_reader_full Γ t T.
+Theorem template_backend_reader_full_total t : forall Γ T, Σ ⨾ Γ ⊢ t : T -> template_backend_reader_full Γ t T.
 Proof.
  revert t. refine (well_founded_induction_type (well_founded_ltof term size) _ _).
  intros t ih Γ T typed. pose proof (supported := template_source_supported typed).
  destruct t as [i|ident|i es|s|s s' A|na sa sb A B|na sa sb A B b|
    na sa a A b B|na sa sb A B f a|kn inst|ind inst args|
-   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim|P0 sl f]; try contradiction.
+   ind k inst args|ci p c brs|p inst pars s c|ds k|ds k|prim|P0 sl f| native_ind native_value ]; try contradiction.
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_rel_immediate_complete wfΣ declarations typed)).
  - exact (template_backend_reader_immediate _ _ _ typed I eq_refl (template_sort_immediate_complete wfΣ declarations typed)).
  - destruct (PCUICConversionBoundary.inversion_tUp typed) as [lifted [wide below]].
@@ -1852,12 +1852,13 @@ Proof.
          rewrite TemplateConversionSimulations.TemplateConversionReduction.trans_up_at. exact same. }
    exact (raise_chain_right Σ
      (PCUICRaiseLift.raise_arity_up wfΣ hNorm hInj _ _ _ _ _ _ _ hX hT hc wide below raised) lift).
+ - exact (template_backend_reader_leaf _ _ _ typed I).
 Qed.
 
-Theorem template_backend_reader_total t Γ T (typed : typing Σ Γ t T) : template_backend_reader_complete Γ t T.
+Theorem template_backend_reader_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) : template_backend_reader_complete Γ t T.
 Proof. exact (template_backend_reader_forget (template_backend_reader_full_total t Γ T typed)). Qed.
 
-Theorem template_backend_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+Theorem template_backend_sort_total {Γ A s} (typed : Σ ⨾ Γ ⊢ A : tSort s) :
  template_backend_sort_complete Γ A s.
 Proof. exact (template_backend_reader_sort typed (template_backend_reader_total _ _ _ typed)). Qed.
 End Totality.
@@ -1880,7 +1881,7 @@ Let completed_head_rule := TemplateConversionPartialProofs.TemplateConversionPar
 Let body := TemplateSplit.step declarations universes.
 Local Abbreviation exec tree := (orec_returns body (template_split_import tree)).
 Definition template_split_leaf_reader Γ t : Type :=
- {X : term & typing Σ Γ t X *
+ {X : term & (Σ ⨾ Γ ⊢ t : X) *
    graph body (split_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}.
 
 Lemma template_split_immediate_leaf Γ t (reader : template_immediate_complete Σ declarations Γ t)
@@ -1891,7 +1892,7 @@ Proof.
 Qed.
 
 Lemma template_split_prim_reader_total Γ p A
- (typed : typing Σ Γ (tPrim p) A) : template_split_leaf_reader Γ (tPrim p).
+ (typed : Σ ⨾ Γ ⊢ tPrim p : A) : template_split_leaf_reader Γ (tPrim p).
 Proof.
  destruct (inversion_tPrim typed) as (c & cd & wfΓ & hc & hd & hinv & hyps).
  exists (prim_type p c). split; [exact (type_Prim _ _ _ _ _ wfΓ hc hd hinv hyps)|].
@@ -1916,7 +1917,7 @@ Proof.
 Qed.
 
 Lemma template_split_inductive_reader_total Γ ind inst args A
- (typed : typing Σ Γ (tInd ind inst args) A) : template_split_leaf_reader Γ (tInd ind inst args).
+ (typed : Σ ⨾ Γ ⊢ tInd ind inst args : A) : template_split_leaf_reader Γ (tInd ind inst args).
 Proof.
  destruct (inversion_tInd typed) as [md [id [context [declared [consistent instances]]]]].
  destruct (conv_boundary_ind_telescope (wfΣ := wfΣ) context declared consistent) as [telescopeWf sortWf].
@@ -1943,7 +1944,7 @@ Proof.
 Qed.
 
 Lemma template_split_constructor_reader_total Γ ind k inst args A
- (typed : typing Σ Γ (tConstruct ind k inst args) A) : template_split_leaf_reader Γ (tConstruct ind k inst args).
+ (typed : Σ ⨾ Γ ⊢ tConstruct ind k inst args : A) : template_split_leaf_reader Γ (tConstruct ind k inst args).
 Proof.
  destruct (inversion_tConstruct typed) as [md [id [cd [context [declared [consistent instances]]]]]].
  pose proof (bodySorted := conv_boundary_cstr_conclusion (wfΣ := wfΣ) context declared consistent).
@@ -1966,7 +1967,7 @@ Proof.
      now rw rev_involutive subst_empty in applied.
 Qed.
 
-Lemma template_split_completed_leaves Γ t T (typed : typing Σ Γ t T) (leaf : template_split_leaf t) :
+Lemma template_split_completed_leaves Γ t T (typed : Σ ⨾ Γ ⊢ t : T) (leaf : template_split_leaf t) :
  template_split_leaf_reader Γ t.
 Proof.
  destruct t; try contradiction.
@@ -1975,6 +1976,17 @@ Proof.
  - exact (template_split_constructor_reader_total _ _ _ _ _ _ typed).
  - exact (template_split_immediate_leaf _ _ (template_case_immediate_complete wfΣ translated typed) ltac:(eexists; reflexivity)).
  - exact (template_split_prim_reader_total _ _ _ typed).
+ - destruct (TemplateAnnotationSearch.principal_type_complete wfΣ typed) as [X [computed inferred]].
+   cbn [TemplateAnnotationSearch.principal_type] in computed. injection computed as <-.
+   exists (tInd ind [] []). split;[exact inferred|].
+   apply (orec_returns_graph body (split_local (request_infer _ _))).
+   change (exec (TemplatePartial.p_infer_step declarations universes TemplatePartial.call_whnf
+     TemplatePartial.sort_of TemplatePartial.infer (trans_local Γ) (Ast.tNat ind value))
+     (Some (Ast.tInd ind []))).
+   cbn [TemplatePartial.p_infer_step].
+   rw (TemplateNatLiteralInference.template_nat_literal_type_complete Σ declarations Γ ind value T translated typed).
+   constructor.
+
 Qed.
 
 Definition template_split_reader_complete Γ t T : Type :=
@@ -1984,29 +1996,29 @@ Definition template_split_sort_complete Γ A s : Type :=
 Definition template_split_reader_full Γ t T : Type :=
  template_backend_reader_full (Σ := Σ) (declarations := declarations) (backend := completed_backend) Γ t T.
 
-Theorem template_split_type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H : term & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
+Theorem template_split_type_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
+ {H : term & (Σ ⨾ Γ ⊢ A ≡ H : tSort s) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof. exact (template_backend_type_head_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule Γ A s sorted). Qed.
 
-Theorem template_split_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
+Theorem template_split_head_task_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : Σ ⨾ Γ ⊢ t : A)
  (relevant : is_relevant typing Σ Γ A) :
  graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
 Proof. exact (template_backend_head_task_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule Γ t task A typed relevant). Qed.
 
-Theorem template_split_value_head_total Γ t A s (typed : typing Σ Γ t A) (sorted : typing Σ Γ A (tSort s))
+Theorem template_split_value_head_total Γ t A s (typed : Σ ⨾ Γ ⊢ t : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s)
  (relevant : Sort.is_sprop s = false) :
- {H : term & convSpec0 typing Σ Γ  t H A * C.whnf Σ Γ H *
+ {H : term & (Σ ⨾ Γ ⊢ t ≡ H : A) * C.whnf Σ Γ H *
    graph body (split_local (request_whnf (trans_local Γ) (trans t))) (Some (trans H))}.
 Proof. exact (template_backend_value_head_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule Γ t A s typed sorted relevant). Qed.
 
-Theorem template_split_reader_full_total t Γ T (typed : typing Σ Γ t T) : template_split_reader_full Γ t T.
+Theorem template_split_reader_full_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) : template_split_reader_full Γ t T.
 Proof. exact (template_backend_reader_full_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule template_split_completed_leaves t Γ T typed). Qed.
 
-Theorem template_split_reader_total t Γ T (typed : typing Σ Γ t T) : template_split_reader_complete Γ t T.
+Theorem template_split_reader_total t Γ T (typed : Σ ⨾ Γ ⊢ t : T) : template_split_reader_complete Γ t T.
 Proof. exact (template_backend_reader_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule template_split_completed_leaves t Γ T typed). Qed.
 
-Theorem template_split_sort_total {Γ A s} (typed : typing Σ Γ A (tSort s)) :
+Theorem template_split_sort_total {Γ A s} (typed : Σ ⨾ Γ ⊢ A : tSort s) :
  template_split_sort_complete Γ A s.
 Proof. exact (template_backend_sort_total wfΣ hInj hHeads hNorm hComparison completed_view completed_head_rule template_split_completed_leaves typed). Qed.
 End Completed.

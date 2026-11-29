@@ -1,3 +1,4 @@
+From MetaRocq.UntypedSafeChecker Require Import UntypedNativeBytes.
 (* Distributed under the terms of the MIT license. *)
 (** Typed operational contracts shared by direct checking over completed
     environments and environments with pending inductive signatures. *)
@@ -24,37 +25,41 @@ Set Default Goal Selector "!".
 Local Open Scope type_scope.
 
 Definition infer_template_backend_conversion_reference declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   infer_template_conversion_with (template_backend_run declarations universes) Γ t u.
 
 (** Try matching constant applications before the reference comparison exposes
     their bodies. A failed argument probe resumes the original backend. *)
 Definition infer_template_backend_argument_conversion declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   TemplateLazyDeltaBackend.compare
     (@infer_template_backend_conversion_reference declarations universes backend)
     declarations universes Γ t u.
 
 From MetaRocq.SafeChecker Require Import TemplateConversionDeltaHeights TemplateConversionDeltaHeightCorrectness.
 Definition infer_template_backend_conversion_frontend declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
   TemplateLazyDeltaBackend.compare
     (TemplateDeltaHeights.compare
       (@infer_template_backend_argument_conversion declarations universes backend) declarations)
     declarations universes Γ t u.
 
-From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource UntypedRecursiveCompleteness.
+From MetaRocq.UntypedSafeChecker Require Import UntypedConversion UntypedSource
+  UntypedOpaqueConversion UntypedOpaqueCorrectness.
 
-(** Both completed and staged environments use recursive argument-first and
-    height dispatch, reading source syntax through their selected backend. *)
+(** Ordinary completed and staged environments first compare arguments with
+    marked definitions opaque, retaining unrestricted one-context fallback. Certified arithmetic drivers retain direct access to the split
+    execution oracle, whose execution policy carries the shortcut refinements. *)
 Definition infer_template_backend_conversion declarations universes
-    `{backend : template_split_backend declarations universes} Γ t u : partial (option bool) :=
-  @untyped_conversion declarations universes backend Γ t u.
+    `{backend : template_split_driver declarations universes} Γ t u : partial (option bool) :=
+  if template_backend_prefer_split then
+    infer_template_backend_conversion_reference declarations universes Γ t u
+  else @native_opaque_conversion declarations universes backend Γ t u.
 
 (** Cumulativity probes conversion before exposing heads at every recursive
     call. Domain and terminal comparisons use the production comparator. *)
 Definition direct_cumul_run declarations universes
-    `{backend : template_split_backend declarations universes}
+    `{backend : template_split_driver declarations universes}
     (q : template_split_request) : partial (template_split_response q) :=
   match q as q0 return partial (template_split_response q0) with
   | split_local request => template_backend_run declarations universes (split_local request)
@@ -65,7 +70,7 @@ Definition direct_cumul_run declarations universes
   end.
 
 Definition direct_backend_cumul declarations universes
-    `{backend : template_split_backend declarations universes} Γ B A :=
+    `{backend : template_split_driver declarations universes} Γ B A :=
   template_cumul_policy_with universes (@direct_cumul_run declarations universes backend) true Γ B A.
 
 Section DirectCumulContract.
@@ -87,10 +92,10 @@ Context (types : forall Γ X Y a b,
    (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
 Import PCUICConversionChain PCUICErasureNormalDeterminism PCUICRaiseJoin PCUICChainCollapse.
 
-Lemma direct_cumul_head Γ X s (typed : typing Σ Γ X (tSort s)) :
+Lemma direct_cumul_head Γ X s (typed : Σ ⨾ Γ ⊢ X : tSort s) :
  ∥∑ H sH, (@direct_cumul_run declarations (template_universes Σ) backend
    (split_local (request_whnf (trans_local Γ) (trans X))) ↦ Some (trans H)) ×
-   typing Σ Γ H (tSort sH) × TypingCertificates.whnf Σ Γ H × not_up H × Chain Σ Γ X H∥.
+   Σ ⨾ Γ ⊢ H : tSort sH × TypingCertificates.whnf Σ Γ H × not_up H × Chain Σ Γ X H∥.
 Proof.
  destruct (heads Γ X s typed) as [H0 [computed [[[h0 conv0] wh0]]]].
  pose proof (chain_cons (s; conv0) (chain_nil Σ Γ H0)) as ch0.
@@ -104,15 +109,15 @@ Proof.
  - exact (chain_trans ch0 (lift_core_chain h0)).
 Qed.
 
-Lemma direct_cumul_types Γ X Y a b (hX : typing Σ Γ X (tSort a))
- (hY : typing Σ Γ Y (tSort b)) :
+Lemma direct_cumul_types Γ X Y a b (hX : Σ ⨾ Γ ⊢ X : tSort a)
+ (hY : Σ ⨾ Γ ⊢ Y : tSort b) :
  exists answer, template_types_conv (@direct_cumul_run declarations (template_universes Σ) backend)
    (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
    (answer = true <-> ∥ Chain Σ Γ X Y ∥).
 Proof. exact (types Γ X Y a b hX hY). Qed.
 
 Lemma direct_cumul_complete Γ X A sX sA :
- typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) -> PCUICArityRaise.Raise Σ Γ X A ->
+ Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA -> PCUICArityRaise.Raise Σ Γ X A ->
  exists plan, @direct_backend_cumul declarations (template_universes Σ) backend
    (trans_local Γ) (trans X) (trans A) ↦ Some (Some plan).
 Proof.
@@ -122,7 +127,7 @@ Proof.
 Qed.
 
 Lemma direct_cumul_total Γ X A sX sA :
- typing Σ Γ X (tSort sX) -> typing Σ Γ A (tSort sA) ->
+ Σ ⨾ Γ ⊢ X : tSort sX -> Σ ⨾ Γ ⊢ A : tSort sA ->
  exists r, @direct_backend_cumul declarations (template_universes Σ) backend
    (trans_local Γ) (trans X) (trans A) ↦ Some r.
 Proof.
@@ -132,7 +137,7 @@ Proof.
 Qed.
 
 Lemma direct_cumul_sound Γ B A sB sA plan
- (hB : typing Σ Γ B (tSort sB)) (hA : typing Σ Γ A (tSort sA))
+ (hB : Σ ⨾ Γ ⊢ B : tSort sB) (hA : Σ ⨾ Γ ⊢ A : tSort sA)
  (computed : @direct_backend_cumul declarations (template_universes Σ) backend
    (trans_local Γ) (trans B) (trans A) ↦ Some (Some plan)) :
  TemplateConversionCumulSound.cumul_sound (Σ := Σ) Γ B A plan.
@@ -201,11 +206,11 @@ Class direct_conversion_contract {cf : checker_flags} {gc : GuardChecker} {pc : 
 
 Lemma direct_model_head_total {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
-    Γ A s (sorted : typing Σ Γ A (tSort s)) :
+    Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
   exists H,
     @template_backend_run declarations (template_universes Σ) backend
       (split_local (request_whnf (trans_local Γ) (trans A))) ↦ Some (trans H) /\
-    ∥ typing Σ Γ H (tSort s) * convSpec0 typing Σ Γ  A H (tSort s) ∥.
+    ∥ (Σ ⨾ Γ ⊢ H : tSort s) * (Σ ⨾ Γ ⊢ A ≡ H : tSort s) ∥.
 Proof.
   destruct (@direct_model_head_complete cf gc pc pst Σ declarations backend conversion Γ A s sorted)
     as [H [computed [[[typed converted] normal]]]].
@@ -214,11 +219,11 @@ Qed.
 
 Lemma direct_model_conversion_iff {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {Σ : global_env_ext}
     {declarations backend} (conversion : direct_conversion_contract Σ declarations backend)
-    {Γ t u A s} (left : ∥ typing Σ Γ t A ∥) (right : ∥ typing Σ Γ u A ∥)
-    (sorted : ∥ typing Σ Γ A (tSort s) ∥) :
+    {Γ t u A s} (left : ∥ Σ ⨾ Γ ⊢ t : A ∥) (right : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥) :
   @infer_template_backend_conversion declarations (template_universes Σ) backend
     (trans_local Γ) (trans t) (trans u) ↦ Some true <->
-  ∥ convSpec0 typing Σ Γ  t u A ∥.
+  ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥.
 Proof.
   destruct (@direct_model_conversion_total cf gc pc pst Σ declarations backend conversion _ _ _ _ _
     left right sorted) as [answer [computed correct]].
@@ -253,18 +258,18 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    change (exists answer, untyped_conversion declarations (template_universes Σ)
+    change (exists answer, native_opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
        (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
-    exact (UntypedRecursiveCompleteness.untyped_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    change (exists answer, untyped_conversion declarations (template_universes Σ)
+    change (exists answer, native_opaque_conversion declarations (template_universes Σ)
        (trans_local Γ) (trans t) (trans u) ↦ Some answer /\
        (answer = true <-> ∥ convSpec0 typing Σ Γ t u A ∥)).
-    exact (UntypedRecursiveCompleteness.untyped_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
       (completed_untyped_source wfΣ hInj hHeads hNorm hComparison declarations translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm declarations (template_completed_backend declarations (template_universes Σ)) heads types).
@@ -299,12 +304,12 @@ Proof.
       (trans_local Γ) (trans X) (trans Y) ↦ Some answer /\
       (answer = true <-> ∥ PCUICConversionChain.Chain Σ Γ X Y ∥)).
   { intros Γ X Y a b hX hY.
-    exact (UntypedRecursiveCompleteness.untyped_types_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_types_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ X Y a b hX hY). }
   constructor.
   - exact heads.
   - intros Γ t u A s [left] [right] [sorted].
-    exact (UntypedRecursiveCompleteness.untyped_complete wfΣ hInj hHeads hNorm hComparison
+    exact (UntypedNativeBytes.native_opaque_complete wfΣ hInj hHeads hNorm hComparison
       (staged_untyped_source wfΣ hInj hHeads hNorm hComparison ds translated) Γ t u A s left right sorted).
   - exact types.
   - exact (direct_cumul_complete wfΣ hInj hNorm (staged_completed_view ds) (staged_split_backend ds (template_universes Σ)) heads types).
@@ -352,7 +357,7 @@ Lemma completed_direct_signature_lookup declarations ind :
     staged_signature (stage_completed declarations) ind.
 Proof.
   cbn [direct_signature_lookup completed_direct_signatures].
-  unfold staged_signature. rw staged_lookup_completed.
+  rewrite staged_signature_exact. unfold staged_signature_reference. rw staged_lookup_completed.
   unfold template_inductive. destruct (template_lookup declarations ind.(inductive_mind)) as [[cb|md]|];
     try reflexivity.
   cbn. rw nth_error_map.

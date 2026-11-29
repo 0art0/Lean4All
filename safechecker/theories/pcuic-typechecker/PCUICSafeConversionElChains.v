@@ -57,7 +57,7 @@ Qed.
 
 (** Along a chain the sorts keep their kind: lifts compare sorts of one kind. *)
 Lemma chain_sort_kind {Γ A B s s'} :
-  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Chain Σ Γ A B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   sort_kind s = sort_kind s'.
 Proof.
   intro ch. induction ch as [A|A X B [r st] ch IH|A s0 s1 B h wu l ch IH
@@ -88,12 +88,12 @@ Proof.
 Defined.
 
 Lemma chain_up_left {Γ c s X0 Z} :
-  typing Σ Γ X0 (tSort c) -> wf_sort Σ s -> leq_sort (global_ext_constraints Σ) c s ->
+  Σ ⨾ Γ ⊢ X0 : tSort c -> wf_sort Σ s -> leq_sort (global_ext_constraints Σ) c s ->
   Chain Σ Γ X0 Z -> Chain Σ Γ (tUp c s X0) Z.
 Proof. intros h ws l ch. exact (chain_lower h ws l ch). Defined.
 
 Lemma chain_up_right {Γ c s Y0 Z} :
-  typing Σ Γ Y0 (tSort c) -> wf_sort Σ s -> leq_sort (global_ext_constraints Σ) c s ->
+  Σ ⨾ Γ ⊢ Y0 : tSort c -> wf_sort Σ s -> leq_sort (global_ext_constraints Σ) c s ->
   Chain Σ Γ Z Y0 -> Chain Σ Γ Z (tUp c s Y0).
 Proof.
   intros h ws l ch. exact (chain_trans ch (chain_raise h ws l (chain_nil _ _ _))).
@@ -259,7 +259,7 @@ Qed.
 
 (** Chained products have chained codomains under the left binder. *)
 Lemma chain_products_codomains {Γ na sa sb A B na' sa' sb' A' B' s0}
-    (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
+    (hP : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s0)
     (ch : Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B')) :
   Chain Σ (Γ ,, vass na sa A) B B'.
 Proof. exact (chain_product_codomains w norm inj hP ch). Qed.
@@ -272,11 +272,11 @@ Proof. intros [_ (s0 & _ & [[e r]])]. cbn in e, r. subst s0. exact r. Qed.
     chained codomains convert at the left application's type: compare them
     at the left annotations, then re-annotate the right one. *)
 Lemma app_chain_conversion {Γ na sa sb A B f a na' sa' sb' A' B' f' a'}
-    (hf' : typing Σ Γ f' (tProd na' sa' sb' A' B'))
+    (hf' : Σ ⨾ Γ ⊢ f' : tProd na' sa' sb' A' B')
     (hj' : lift_typing typing Σ Γ (j_vass_s na' A' sa'))
-    (hB' : typing Σ (Γ ,, vass na' sa' A') B' (tSort sb'))
+    (hB' : Σ ⨾ Γ ,, vass na' sa' A' ⊢ B' : tSort sb')
     (hj : lift_typing typing Σ Γ (j_vass_s na A sa))
-    (hB : typing Σ (Γ ,, vass na sa A) B (tSort sb))
+    (hB : Σ ⨾ Γ ,, vass na sa A ⊢ B : tSort sb)
     (annots : eq_binder_annot na na')
     (domains : Chain Σ Γ A A')
     (codomains : Chain Σ (Γ ,, vass na sa A) B B')
@@ -303,21 +303,21 @@ Proof.
 Qed.
 
 Lemma core_typing {Γ W S} :
-  typing Σ Γ W (tSort S) -> typing Σ Γ (lift_core W) (tSort (core_sort W S)).
+  Σ ⨾ Γ ⊢ W : tSort S -> Σ ⨾ Γ ⊢ lift_core W : tSort (core_sort W S).
 Proof.
   intro h. destruct W; cbn [lift_core core_sort]; try exact h.
   exact (inversion_tUp h).1.
 Qed.
 
 Lemma chain_core_left {Γ W Z S} :
-  typing Σ Γ W (tSort S) -> Chain Σ Γ (lift_core W) Z -> Chain Σ Γ W Z.
+  Σ ⨾ Γ ⊢ W : tSort S -> Chain Σ Γ (lift_core W) Z -> Chain Σ Γ W Z.
 Proof.
   intros h ch. destruct W; cbn [lift_core] in ch; try exact ch.
   destruct (inversion_tUp h) as [h0 [ws l]]. exact (chain_up_left h0 ws l ch).
 Qed.
 
 Lemma chain_core_right {Γ W Z S} :
-  typing Σ Γ Z (tSort S) -> Chain Σ Γ W (lift_core Z) -> Chain Σ Γ W Z.
+  Σ ⨾ Γ ⊢ Z : tSort S -> Chain Σ Γ W (lift_core Z) -> Chain Σ Γ W Z.
 Proof.
   intros h ch. destruct Z; cbn [lift_core] in ch; try exact ch.
   destruct (inversion_tUp h) as [h0 [ws l]]. exact (chain_up_right h0 ws l ch).
@@ -325,8 +325,8 @@ Qed.
 
 (** Refutations of a chain between weak-head normal types. *)
 Lemma chain_products_domains {Γ na sa sb A B na' sa' sb' A' B' s0 s0'}
-    (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
-    (hP' : typing Σ Γ (tProd na' sa' sb' A' B') (tSort s0'))
+    (hP : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s0)
+    (hP' : Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort s0')
     (ch : Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B')) :
   eq_binder_annot na na' ×
   (relevance_of_sort sa = relevance_of_sort sa' × Chain Σ Γ A A').
@@ -343,7 +343,7 @@ Proof.
 Qed.
 
 Lemma chain_prod_core_absurd {Γ W Z s0} :
-  typing Σ Γ W (tSort s0) -> C.whnf Σ Γ W -> C.whnf Σ Γ Z ->
+  Σ ⨾ Γ ⊢ W : tSort s0 -> C.whnf Σ Γ W -> C.whnf Σ Γ Z ->
   is_prod W <> is_prod Z -> Chain Σ Γ W Z -> False.
 Proof.
   intros h wW wZ different ch.
@@ -354,9 +354,9 @@ Proof.
 Qed.
 
 Lemma chain_cores {Γ W Z s0 c c'}
-    (h : typing Σ Γ W (tSort s0)) (wW : C.whnf Σ Γ W) (wZ : C.whnf Σ Γ Z)
+    (h : Σ ⨾ Γ ⊢ W : tSort s0) (wW : C.whnf Σ Γ W) (wZ : C.whnf Σ Γ Z)
     (pW : is_prod W = false)
-    (tW0 : typing Σ Γ (lift_core W) (tSort c)) (tZ0 : typing Σ Γ (lift_core Z) (tSort c'))
+    (tW0 : Σ ⨾ Γ ⊢ lift_core W : tSort c) (tZ0 : Σ ⨾ Γ ⊢ lift_core Z : tSort c')
     (ch : Chain Σ Γ W Z) :
   (normal_sort_eqb Σ c c' = true × conv Γ (lift_core W) (lift_core Z) (tSort c))
   + var_nodes (Σ := Σ) Γ (lift_core W) (lift_core Z).
@@ -370,7 +370,7 @@ Qed.
 (** Two stuck lifts in weak-head normal form at one sort convert exactly when
     their sorts agree and their bodies convert at the inner sort. *)
 Lemma stuck_lifts_conversion {Γ s s' X t t' Y S}
-    (tl : typing Σ Γ (tUp s s' X) (tSort S)) (tr : typing Σ Γ (tUp t t' Y) (tSort S))
+    (tl : Σ ⨾ Γ ⊢ tUp s s' X : tSort S) (tr : Σ ⨾ Γ ⊢ tUp t t' Y : tSort S)
     (wl : C.whnf Σ Γ (tUp s s' X)) (wr : C.whnf Σ Γ (tUp t t' Y))
     (c : conv Γ (tUp s s' X) (tUp t t' Y) (tSort S)) :
   ((normal_sort_eqb Σ s t = true × normal_sort_eqb Σ s' t' = true) × conv Γ X Y (tSort s))
@@ -392,12 +392,12 @@ Context (hComp : DeclarativeComparisonInjectivity Σ).
     at equal codomain sorts by one conversion, otherwise through the lifts of
     both products to their common upper sort. *)
 Lemma product_chain {Γ na sa sb A B na' sa' sb' A' B' s0 s0'}
-    (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
-    (hP' : typing Σ Γ (tProd na' sa' sb' A' B') (tSort s0'))
+    (hP : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s0)
+    (hP' : Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort s0')
     (annots : eq_binder_annot na na')
     (sorts : normal_sort_eqb Σ sa sa' = true)
     (domains : conv Γ A A' (tSort sa))
-    (hB' : typing Σ (Γ ,, vass na sa A) B' (tSort sb'))
+    (hB' : Σ ⨾ Γ ,, vass na sa A ⊢ B' : tSort sb')
     (codomains : Chain Σ (Γ ,, vass na sa A) B B') :
   Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
@@ -457,7 +457,7 @@ Qed.
     any common upper sort are convertible: the lift erasing comparison of
     their normal forms is complete along chains and sound up to lifts. *)
 Lemma chain_upper_conversion {Γ A B s s'} :
-  Chain Σ Γ A B -> typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Chain Σ Γ A B -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   (∑ c, leq_sort (global_ext_constraints Σ) c s ×
     leq_sort (global_ext_constraints Σ) c s') ×
   (forall U, wf_sort Σ U ->
@@ -488,11 +488,11 @@ Qed.
     related by a chain (TO_REVIEW note 37): both products are raised to a
     common upper sort, where [prod_lifted_comparison] converts them. *)
 Lemma product_chain_lifted {Γ na sa sb A B na' sa' sb' A' B' s0 s0'}
-    (hP : typing Σ Γ (tProd na sa sb A B) (tSort s0))
-    (hP' : typing Σ Γ (tProd na' sa' sb' A' B') (tSort s0'))
+    (hP : Σ ⨾ Γ ⊢ tProd na sa sb A B : tSort s0)
+    (hP' : Σ ⨾ Γ ⊢ tProd na' sa' sb' A' B' : tSort s0')
     (annots : eq_binder_annot na na')
     (domains : Chain Σ Γ A A')
-    (hB' : typing Σ (Γ ,, vass na sa A) B' (tSort sb'))
+    (hB' : Σ ⨾ Γ ,, vass na sa A ⊢ B' : tSort sb')
     (codomains : Chain Σ (Γ ,, vass na sa A) B B') :
   Chain Σ Γ (tProd na sa sb A B) (tProd na' sa' sb' A' B').
 Proof.
@@ -544,7 +544,7 @@ Qed.
 Lemma app_annot_conv {Γ na sA sA' A A' l l' f y} :
   eq_sort Σ sA sA' -> wf_sort Σ sA' -> eq_sort Σ l l' -> wf_sort Σ l' ->
   conv Γ A A' (tSort sA) ->
-  typing Σ Γ f (tProd na sA (Sort.super l) A (tSort l)) -> typing Σ Γ y A ->
+  Σ ⨾ Γ ⊢ f : tProd na sA (Sort.super l) A (tSort l) -> Σ ⨾ Γ ⊢ y : A ->
   conv Γ (tApp na sA (Sort.super l) A (tSort l) f y)
     (tApp na sA' (Sort.super l') A' (tSort l') f y) (tSort l).
 Proof.
@@ -587,10 +587,10 @@ Lemma args_chain_eq_conv {Γ} u u' (tel : context) :
     (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
        args_chain Σ (Γ ,, vass na so X) u u' (map (lift0 1) s) (map (lift0 1) s') tel
          (map (lift0 1) args) (map (lift0 1) args')) ->
-    ctx_inst (typing Σ) Γ args (subst_telescope s 0 (subst_instance u tel)) ->
-    ctx_inst (typing Σ) Γ args' (subst_telescope s' 0 (subst_instance u' tel)) ->
+    ctx_inst (typing Σ) Γ args (subst_telescope s 0 tel@[u]) ->
+    ctx_inst (typing Σ) Γ args' (subst_telescope s' 0 tel@[u']) ->
     conv_ctx_inst (fun Δ t v T => conv Δ t v T) Γ args args'
-      (subst_telescope s 0 (subst_instance u tel)).
+      (subst_telescope s 0 tel@[u]).
 Proof.
   intros heq.
   induction tel as [|d tel0 ih]; intros pre s s' args args' hm hinv hch hlift ha hb.
@@ -750,7 +750,7 @@ Qed.
     arguments, whichever way their conversion was derived. *)
 Lemma ind_nodes_args_chain {Γ ind u u' args args' md id v s s' S} :
   declared_inductive Σ ind md id -> ind_var ind md id = Some v ->
-  typing Σ Γ (tInd ind u args) (tSort s) -> typing Σ Γ (tInd ind u' args') (tSort s') ->
+  Σ ⨾ Γ ⊢ tInd ind u args : tSort s -> Σ ⨾ Γ ⊢ tInd ind u' args' : tSort s' ->
   conv Γ (tInd ind u args) (tInd ind u' args') (tSort S) ->
   ind_args_chain Σ Γ md id u u' args args'.
 Proof.
@@ -778,7 +778,7 @@ Qed.
 Lemma ind_nodes_eq_walk {Γ ind u u' args args' md id s s' S} :
   declared_inductive Σ ind md id ->
   PCUICEquality.cmp_universe_instance (eq_universe Σ) u u' ->
-  typing Σ Γ (tInd ind u args) (tSort s) -> typing Σ Γ (tInd ind u' args') (tSort s') ->
+  Σ ⨾ Γ ⊢ tInd ind u args : tSort s -> Σ ⨾ Γ ⊢ tInd ind u' args' : tSort s' ->
   conv Γ (tInd ind u args) (tInd ind u' args') (tSort S) ->
   conv_ctx_inst (fun Δ t v T => conv Δ t v T) Γ args args'
     (List.rev (ind_telescope md id u)).
@@ -827,8 +827,8 @@ Qed.
     node types of the computational soundness file, which no longer holds
     at different sorts (TO_REVIEW notes 132, 139). *)
 Lemma typing_types_conv_at_sort {Γ t A B s s'} :
-  typing Σ Γ t A -> typing Σ Γ t B ->
-  typing Σ Γ A (tSort s) -> typing Σ Γ B (tSort s') ->
+  Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ t : B ->
+  Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ B : tSort s' ->
   normal_sort_eqb Σ s s' = true ->
   conv Γ A B (tSort s).
 Proof.
@@ -841,8 +841,8 @@ Qed.
 Lemma ind_types_conv {Γ t i u u' l l' md id s} :
   declared_inductive Σ i md id ->
   PCUICEquality.cmp_universe_instance (eq_universe Σ) u u' ->
-  typing Σ Γ t (tInd i u l) -> typing Σ Γ t (tInd i u' l') ->
-  typing Σ Γ (tInd i u l) (tSort s) ->
+  Σ ⨾ Γ ⊢ t : tInd i u l -> Σ ⨾ Γ ⊢ t : tInd i u' l' ->
+  Σ ⨾ Γ ⊢ tInd i u l : tSort s ->
   conv Γ (tInd i u l) (tInd i u' l') (tSort s).
 Proof.
   intros hd hu hA hB sA.
@@ -861,7 +861,7 @@ Qed.
     (TO_REVIEW notes 140.2, item 2, and 143). *)
 Lemma ind_nodes_chain {Γ i u u' args args' md id v s s'} :
   declared_inductive Σ i md id -> ind_var i md id = Some v ->
-  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort s -> Σ ⨾ Γ ⊢ tInd i u' args' : tSort s' ->
   PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ->
   ind_args_chain Σ Γ md id u u' args args' ->
   (forall na so X, wf_local Σ (Γ ,, vass na so X) ->
@@ -981,7 +981,7 @@ Qed.
 
 Lemma entry_goal_sort_inv {Γ u u' s s' ty l a a' S} :
   PCUICEraseAnnotations.up_core ty = tSort l ->
-  entry_goal Γ u u' s s' ty a a' -> typing Σ Γ a (tSort S) -> Chain Σ Γ a a'.
+  entry_goal Γ u u' s s' ty a a' -> Σ ⨾ Γ ⊢ a : tSort S -> Chain Σ Γ a a'.
 Proof.
   intros e [h _] ha. unfold entry_chain in h. rewrite e in h. exact (h S ha).
 Qed.
@@ -1005,7 +1005,7 @@ Definition entry_other (ty : term) : Prop :=
   end.
 
 Lemma entry_goal_other {Γ u u' s s' ty a a' T} :
-  entry_other ty -> typing Σ Γ a T -> convSpec0 typing Σ Γ a a' T ->
+  entry_other ty -> Σ ⨾ Γ ⊢ a : T -> Σ ⨾ Γ ⊢ a ≡ a' : T ->
   entry_goal Γ u u' s s' ty a a'.
 Proof.
   intros ho ha cv.
@@ -1019,7 +1019,7 @@ Proof.
     exact (weakening_convSpec0 (wfΣ := w) (Γ := Γ) (Γ' := []) (Γ'' := [vass na so X])
       wfX (wf_local_closed_context (typing_wf_local ha)) cv). }
   unfold entry_goal, entry_chain. unfold entry_other in ho.
-  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try (split; [exact here|exact there]); try (exfalso; exact ho).
   destruct (PCUICEraseAnnotations.up_core D);
     try (split; [exact here|exact there]).
@@ -1028,11 +1028,11 @@ Proof.
 Qed.
 
 Lemma entry_goal_other_inv {Γ u u' s s' ty a a' T} :
-  entry_other ty -> entry_goal Γ u u' s s' ty a a' -> typing Σ Γ a T ->
-  convSpec0 typing Σ Γ a a' T.
+  entry_other ty -> entry_goal Γ u u' s s' ty a a' -> Σ ⨾ Γ ⊢ a : T ->
+  Σ ⨾ Γ ⊢ a ≡ a' : T.
 Proof.
   intros ho [h _] ha. revert T ha. unfold entry_chain in h. unfold entry_other in ho.
-  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | |];
+  destruct (PCUICEraseAnnotations.up_core ty) as [| | | | | ? ? ? D C | | | | | | | | | | | | | ];
     try exact h; try (exfalso; exact ho).
   destruct (PCUICEraseAnnotations.up_core D); try exact h.
   destruct (PCUICEraseAnnotations.up_core C); try exact h. exfalso; exact ho.
@@ -1042,7 +1042,7 @@ Qed.
     weakens, and the weakened chain is inverted again. *)
 Lemma ind_nodes_goal {Γ i u u' args args' md id v s s'} :
   declared_inductive Σ i md id -> ind_var i md id = Some v ->
-  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort s -> Σ ⨾ Γ ⊢ tInd i u' args' : tSort s' ->
   Chain Σ Γ (tInd i u args) (tInd i u' args') ->
   PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ×
   args_goal Γ u u' [] [] (ind_declared_telescope md id) args args'.
@@ -1068,7 +1068,7 @@ Qed.
 
 Lemma ind_nodes_goal_chain {Γ i u u' args args' md id v s s'} :
   declared_inductive Σ i md id -> ind_var i md id = Some v ->
-  typing Σ Γ (tInd i u args) (tSort s) -> typing Σ Γ (tInd i u' args') (tSort s') ->
+  Σ ⨾ Γ ⊢ tInd i u args : tSort s -> Σ ⨾ Γ ⊢ tInd i u' args' : tSort s' ->
   PCUICEquality.cmp_universe_instance_variance (eq_universe Σ) v u u' ->
   args_goal Γ u u' [] [] (ind_declared_telescope md id) args args' ->
   Chain Σ Γ (tInd i u args) (tInd i u' args').
@@ -1079,7 +1079,7 @@ Qed.
 
 (** The cores of two chain related types are chain related. *)
 Lemma chain_of_cores {Γ W Z S S'} :
-  typing Σ Γ W (tSort S) -> typing Σ Γ Z (tSort S') -> Chain Σ Γ W Z ->
+  Σ ⨾ Γ ⊢ W : tSort S -> Σ ⨾ Γ ⊢ Z : tSort S' -> Chain Σ Γ W Z ->
   Chain Σ Γ (lift_core W) (lift_core Z).
 Proof.
   intros hW hZ ch.
@@ -1091,14 +1091,14 @@ Qed.
 (** A tower of lifts over a sort is closed and has no universe free of its
     instance, and a tower over a variable below the bound is not moved. *)
 Lemma tower_sort_subst C l v (s : list term) k :
-  PCUICEraseAnnotations.up_core C = tSort l -> subst s k (subst_instance v C) = subst_instance v C.
+  PCUICEraseAnnotations.up_core C = tSort l -> subst s k C@[v] = C@[v].
 Proof.
   induction C; cbn; intro e; try discriminate e; [reflexivity|].
   f_equal. exact (IHC e).
 Qed.
 
 Lemma tower_sort_lift C l v n k :
-  PCUICEraseAnnotations.up_core C = tSort l -> lift n k (subst_instance v C) = subst_instance v C.
+  PCUICEraseAnnotations.up_core C = tSort l -> lift n k C@[v] = C@[v].
 Proof.
   induction C; cbn; intro e; try discriminate e; [reflexivity|].
   f_equal. exact (IHC e).
@@ -1106,7 +1106,7 @@ Qed.
 
 Lemma tower_sort_core C l v :
   PCUICEraseAnnotations.up_core C = tSort l ->
-  PCUICEraseAnnotations.up_core (subst_instance v C) = tSort (subst_instance_sort v l).
+  PCUICEraseAnnotations.up_core C@[v] = tSort (subst_instance_sort v l).
 Proof.
   induction C; cbn; intro e; try discriminate e.
   - injection e as ->. reflexivity.
@@ -1114,7 +1114,7 @@ Proof.
 Qed.
 
 Lemma tower_rel_lift_above D j v n k :
-  PCUICEraseAnnotations.up_core D = tRel j -> j < k -> lift n k (subst_instance v D) = subst_instance v D.
+  PCUICEraseAnnotations.up_core D = tRel j -> j < k -> lift n k D@[v] = D@[v].
 Proof.
   induction D; cbn; intros e hj; try discriminate e.
   - injection e as ->. destruct (Nat.leb_spec k j); [lia|reflexivity].
@@ -1123,7 +1123,7 @@ Qed.
 
 Lemma tower_rel_subst_lift D j v (s : list term) :
   PCUICEraseAnnotations.up_core D = tRel j -> j < #|s| ->
-  subst0 (map (lift0 1) s) (subst_instance v D) = lift0 1 (subst0 s (subst_instance v D)).
+  subst0 (map (lift0 1) s) D@[v] = lift0 1 (subst0 s D@[v]).
 Proof.
   intros e hj. rewrite PCUICLiftSubst.distr_lift_subst.
   rewrite (tower_rel_lift_above D j v 1 (#|s| + 0) e); [lia|reflexivity].
@@ -1139,7 +1139,7 @@ Lemma arity_body_here {Γ na sA sB D C na' sA' sB' D' C' a a'} :
   (forall s k, subst s k C = C) -> (forall n k, lift n k C = C) ->
   (forall s k, subst s k C' = C') -> (forall n k, lift n k C' = C') ->
   arity_body Γ na sA sB D C na' sA' sB' D' C' a a' ->
-  forall x, typing Σ Γ x D ->
+  forall x, Σ ⨾ Γ ⊢ x : D ->
     Chain Σ Γ (tApp na sA sB D C a x) (tApp na' sA' sB' D' C' a' x).
 Proof.
   intros hs hl hs' hl' body x hx. unfold arity_body in body.
@@ -1173,9 +1173,9 @@ Lemma entry_goal_arity {Γ u u' s s' ty na sA sB D C j l a a'} :
   PCUICEraseAnnotations.up_core D = tRel j -> PCUICEraseAnnotations.up_core C = tSort l ->
   j < #|s| -> j < #|s'| ->
   arity_body Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
-    (subst0 s (subst_instance u D)) (subst_instance u C)
+    (subst0 s D@[u]) C@[u]
     na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-    (subst0 s' (subst_instance u' D)) (subst_instance u' C) a a' ->
+    (subst0 s' D@[u']) C@[u'] a a' ->
   entry_goal Γ u u' s s' ty a a'.
 Proof.
   intros eT eD eC hj hj' body.
@@ -1199,15 +1199,15 @@ Lemma entry_goal_arity_inv {Γ u u' s s' ty na sA sB D C j l a a' U} :
   PCUICEraseAnnotations.up_core ty = tProd na sA sB D C ->
   PCUICEraseAnnotations.up_core D = tRel j -> PCUICEraseAnnotations.up_core C = tSort l ->
   j < #|s| -> j < #|s'| ->
-  typing Σ Γ (tProd na (subst_instance_sort u sA) (subst_instance_sort u sB)
-    (subst0 s (subst_instance u D)) (subst_instance u C)) (tSort U) ->
-  typing Σ Γ a (tProd na (subst_instance_sort u sA) (subst_instance_sort u sB)
-    (subst0 s (subst_instance u D)) (subst_instance u C)) ->
+  Σ ⨾ Γ ⊢ tProd na (subst_instance_sort u sA) (subst_instance_sort u sB)
+    (subst0 s D@[u]) C@[u] : tSort U ->
+  Σ ⨾ Γ ⊢ a : tProd na (subst_instance_sort u sA) (subst_instance_sort u sB)
+    (subst0 s D@[u]) C@[u] ->
   entry_goal Γ u u' s s' ty a a' ->
   arity_body Γ na (subst_instance_sort u sA) (subst_instance_sort u sB)
-    (subst0 s (subst_instance u D)) (subst_instance u C)
+    (subst0 s D@[u]) C@[u]
     na (subst_instance_sort u' sA) (subst_instance_sort u' sB)
-    (subst0 s' (subst_instance u' D)) (subst_instance u' C) a a'.
+    (subst0 s' D@[u']) C@[u'] a a'.
 Proof.
   intros eT eD eC hj hj' hP ha [_ there].
   pose proof (fun v s k => tower_sort_subst C l v s k eC) as hs.
@@ -1277,11 +1277,11 @@ Proof.
     (hw, normal_ctx_shape_trans hs hs'))), hw').
 Qed.
 
-Lemma ctx_moves_typing {Γ Δ t T} : ctx_moves Γ Δ -> typing Σ Δ t T -> typing Σ Γ t T.
+Lemma ctx_moves_typing {Γ Δ t T} : ctx_moves Γ Δ -> Σ ⨾ Δ ⊢ t : T -> Σ ⨾ Γ ⊢ t : T.
 Proof. intros [m _]. exact (normal_ctx_move_typing w m). Qed.
 
 Lemma ctx_moves_conv {Γ Δ  t u T} : ctx_moves Γ Δ ->
-  convSpec0 typing Σ Δ  t u T -> convSpec0 typing Σ Γ  t u T.
+  Σ ⨾ Δ ⊢ t ≡ u : T -> Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof. intros [m _]. exact (normal_ctx_move_conv w m). Qed.
 
 Lemma ctx_moves_bridge {Γ Δ} : ctx_moves Γ Δ -> normal_ctx_bridge Σ Γ Δ.

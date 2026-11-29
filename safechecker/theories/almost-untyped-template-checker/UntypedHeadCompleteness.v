@@ -106,7 +106,7 @@ Record head_input := {
 
 Definition head_answer (i : head_input) (tree : Untyped.action bool) : Prop :=
  exists answer, exec tree (Some answer) /\
-   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> answer = true).
 
 (** The head pairs [head_step] answers [false] without comparing. *)
 Definition head_mismatch (x y : Ast.term) : bool :=
@@ -177,7 +177,7 @@ Proof. intro g. econstructor; [exact g|constructor]. Qed.
 
 (** A term typed at a sort is typed at neither a product nor an inductive. *)
 Lemma sorted_not_at_product Γ t r na sA sB A B S :
- typing Σ Γ t (tSort r) -> typing Σ Γ t (tProd na sA sB A B) -> typing Σ Γ (tProd na sA sB A B) (tSort S) -> False.
+ Σ ⨾ Γ ⊢ t : tSort r -> Σ ⨾ Γ ⊢ t : tProd na sA sB A B -> Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort S -> False.
 Proof.
  intros hr hP hS.
  pose proof (la := PCUICChainCollapse.chain_lagree wfΣ hNorm hInj hS
@@ -199,7 +199,7 @@ Proof.
 Qed.
 
 Lemma sorted_not_at_ind Γ t r i u args :
- typing Σ Γ t (tSort r) -> typing Σ Γ t (tInd i u args) -> False.
+ Σ ⨾ Γ ⊢ t : tSort r -> Σ ⨾ Γ ⊢ t : tInd i u args -> False.
 Proof.
  intros hr hI.
  destruct (annotated_typing_boundary (wfΣ := wfΣ) hI) as [rI hrI].
@@ -240,7 +240,7 @@ Ltac refute_product_shapes prodL :=
 Lemma product_normal_parts j (cert : C.certified_derivation Σ j) :
  forall Γ na sa sb C D n A nA s Sp,
  j = C.nj_normal_whnf Γ (tProd na sa sb C D) n A nA s ->
- typing Σ Γ (tProd na sa sb C D) (tSort Sp) ->
+ Σ ⨾ Γ ⊢ tProd na sa sb C D : tSort Sp ->
  { nC & { nD & (n = nfProd na.(binder_relevance) sa sb nC nD) *
    C.certified_derivation Σ (C.nj_type Γ C nC sa) *
    C.certified_derivation Σ (C.nj_type (Γ ,, vass na sa C) D nD sb) } }.
@@ -290,12 +290,12 @@ Qed.
 Lemma is_prod_trans t : not_up t -> is_prod t = ast_shape_prod (trans t).
 Proof. intro nu. rewrite (proj2 (trans_shape t nu)). destruct t; reflexivity. Qed.
 
-Lemma inversion_tSort {Γ s T} : typing Σ Γ (tSort s) T -> wf_local Σ Γ × wf_sort Σ s.
+Lemma inversion_tSort {Γ s T} : Σ ⨾ Γ ⊢ tSort s : T -> wf_local Σ Γ × wf_sort Σ s.
 Proof using Type. intro h. clear - h. depind h; first [split; assumption|eauto]. Qed.
 
 (** A function is neither a sort nor a product, and neither is its erasure,
     through any number of arity lifts. *)
-Lemma function_trans_shape g : forall Γ na sA sB A B, typing Σ Γ g (tProd na sA sB A B) ->
+Lemma function_trans_shape g : forall Γ na sA sB A B, Σ ⨾ Γ ⊢ g : tProd na sA sB A B ->
  ast_shape_sort (trans g) = false /\ ast_shape_prod (trans g) = false.
 Proof.
  induction g; intros Γ0 na0 sA0 sB0 A0 B0 typed.
@@ -314,7 +314,7 @@ Qed.
 
 (** The erasure of a typed weak head normal form shows its shape, also
     under an arity lift, which is a function. *)
-Lemma typed_trans_shape Γ t A : typing Σ Γ t A -> unlifted t ->
+Lemma typed_trans_shape Γ t A : Σ ⨾ Γ ⊢ t : A -> unlifted t ->
  ast_shape_sort (trans t) = shape_sort t /\ ast_shape_prod (trans t) = shape_prod t.
 Proof.
  intros typed nu. destruct (not_up_dec t) as [full|lifted]; [exact (trans_shape t full)|].
@@ -325,11 +325,11 @@ Proof.
  exact (function_trans_shape _ _ _ _ _ _ _ hg).
 Qed.
 
-Lemma typed_is_prod_trans Γ t A : typing Σ Γ t A -> unlifted t -> is_prod t = ast_shape_prod (trans t).
+Lemma typed_is_prod_trans Γ t A : Σ ⨾ Γ ⊢ t : A -> unlifted t -> is_prod t = ast_shape_prod (trans t).
 Proof. intros typed nu. rewrite (proj2 (typed_trans_shape _ _ _ typed nu)). destruct t; reflexivity. Qed.
 
 (** A typed term whose erasure is a sort or a product is no lift at all. *)
-Lemma typed_shape_not_up Γ t A : typing Σ Γ t A -> unlifted t ->
+Lemma typed_shape_not_up Γ t A : Σ ⨾ Γ ⊢ t : A -> unlifted t ->
  ast_shape_sort (trans t) || ast_shape_prod (trans t) = true -> not_up t.
 Proof.
  intros typed nu shape. destruct (typed_trans_shape _ _ _ typed nu) as [e1 e2]. rewrite e1, e2 in shape.
@@ -452,13 +452,13 @@ Qed.
 Lemma eta_complete_at i na sa sb C D sp na0 sa0 C0
  (wf0 : wf_local Σ (i.(hi_Γ) ,, vass na0 sa0 C0))
  (ch0 : PCUICConversionChain.Chain Σ i.(hi_Γ) C C0)
- (product : typing Σ i.(hi_Γ) (tProd na sa sb C D) (tSort sp))
- (leftP : typing Σ i.(hi_Γ) i.(hi_t) (tProd na sa sb C D))
- (rightP : typing Σ i.(hi_Γ) i.(hi_u) (tProd na sa sb C D)) :
+ (product : Σ ⨾ i.(hi_Γ) ⊢ tProd na sa sb C D : tSort sp)
+ (leftP : Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) : tProd na sa sb C D)
+ (rightP : Σ ⨾ i.(hi_Γ) ⊢ i.(hi_u) : tProd na sa sb C D) :
  exists answer,
    exec (Untyped.conv (trans_local (i.(hi_Γ) ,, vass na0 sa0 C0))
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
-   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> answer = true).
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *.
@@ -527,13 +527,13 @@ Proof.
 Qed.
 
 Lemma eta_complete i na sa sb C D sp
- (product : typing Σ i.(hi_Γ) (tProd na sa sb C D) (tSort sp))
- (leftP : typing Σ i.(hi_Γ) i.(hi_t) (tProd na sa sb C D))
- (rightP : typing Σ i.(hi_Γ) i.(hi_u) (tProd na sa sb C D)) :
+ (product : Σ ⨾ i.(hi_Γ) ⊢ tProd na sa sb C D : tSort sp)
+ (leftP : Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) : tProd na sa sb C D)
+ (rightP : Σ ⨾ i.(hi_Γ) ⊢ i.(hi_u) : tProd na sa sb C D) :
  exists answer,
    exec (Untyped.conv (trans_local (i.(hi_Γ) ,, vass na sa C))
      (trans (eta_body na sa sb C D i.(hi_t))) (trans (eta_body na sa sb C D i.(hi_u)))) (Some answer) /\
-   (∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> answer = true).
+   (∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> answer = true).
 Proof.
  destruct (inversion_tProd product) as [_ codomain].
  exact (eta_complete_at i na sa sb C D sp na sa C (typing_wf_local codomain)
@@ -543,10 +543,10 @@ Qed.
 (** The three lambda branches of the head step: the binder is the left
     lambda's when there is one, else the right lambda's. *)
 Lemma comparable_product_base Γ na sa sb C B X Y s x y
- (product : typing Σ Γ (tProd na sa sb C B) (tSort s))
- (atProduct : typing Σ Γ x (tProd na sa sb C B)) (left : typing Σ Γ x X)
- (right : typing Σ Γ y Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
- typing Σ Γ y (tProd na sa sb C B).
+ (product : Σ ⨾ Γ ⊢ tProd na sa sb C B : tSort s)
+ (atProduct : Σ ⨾ Γ ⊢ x : tProd na sa sb C B) (left : Σ ⨾ Γ ⊢ x : X)
+ (right : Σ ⨾ Γ ⊢ y : Y) (comparable : lazy_delta_base_types Σ Γ X Y) :
+ Σ ⨾ Γ ⊢ y : tProd na sa sb C B.
 Proof.
  destruct comparable as [ch|(s0 & s0' & [-> ->])].
  - pose proof (toP := typing_unique wfΣ _ _ _ _ left atProduct).
@@ -685,7 +685,7 @@ Qed.
     operands, an applied eta record compares their projections, anything else
     compares them as neutrals. *)
 (** A weak head normal term, normalised afresh at a relevant type. *)
-Lemma fresh_whnf_at Γ X T r : C.whnf Σ Γ X -> typing Σ Γ X T -> typing Σ Γ T (tSort r) ->
+Lemma fresh_whnf_at Γ X T r : C.whnf Σ Γ X -> Σ ⨾ Γ ⊢ X : T -> Σ ⨾ Γ ⊢ T : tSort r ->
  Sort.is_sprop r = false ->
  {n & {nA & {A' & C.deep_normal Σ Γ X n T nA r *
    C.certified_derivation Σ (C.nj_normal_whnf Γ X n A' nA r)}}}.
@@ -704,10 +704,10 @@ Qed.
 (** A head without lift raised into a type chained to an inductive is that
     inductive. *)
 Lemma raise_into_ind Γ Hc A s0 sA sK ind inst args :
- typing Σ Γ Hc (tSort s0) -> C.whnf Σ Γ Hc -> not_up Hc ->
+ Σ ⨾ Γ ⊢ Hc : tSort s0 -> C.whnf Σ Γ Hc -> not_up Hc ->
  PCUICArityRaise.Raise Σ Γ Hc A ->
  PCUICConversionChain.Chain Σ Γ A (tInd ind inst args) ->
- typing Σ Γ A (tSort sA) -> typing Σ Γ (tInd ind inst args) (tSort sK) ->
+ Σ ⨾ Γ ⊢ A : tSort sA -> Σ ⨾ Γ ⊢ tInd ind inst args : tSort sK ->
  ∑ inst' args', Hc = tInd ind inst' args'.
 Proof.
  intros h w nu r ch hA hI.
@@ -897,7 +897,7 @@ Qed.
 
 Lemma mismatch_complete i x y (et : trans i.(hi_t) = x) (eu : trans i.(hi_u) = y)
  (mismatch : head_mismatch x y = true) :
- ∥ convSpec0 typing Σ i.(hi_Γ)  i.(hi_t) i.(hi_u) i.(hi_A) ∥ -> False.
+ ∥ Σ ⨾ i.(hi_Γ) ⊢ i.(hi_t) ≡ i.(hi_u) : i.(hi_A) ∥ -> False.
 Proof.
  destruct i as [Γ t u A A2 s s' n n' AT AU nA nA' certT certU t0 cert0 red stop stop' ih left right sorted sorted' comparable sprop nu nu'];
    cbn [hi_Γ hi_t hi_u hi_A] in *. intros [converted]. subst x y.

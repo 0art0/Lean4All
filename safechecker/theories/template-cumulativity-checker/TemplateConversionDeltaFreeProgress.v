@@ -124,7 +124,7 @@ Proof.
   intro execution.
   destruct subject as [n|id|ev xs|sort|subject kind A|na A body|na A body|na value A body|
     function arguments|name instance|ind instance|ind index instance|info predicate subject branches|
-    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A].
+    projection subject|definitions index|definitions index|integer|floating|string|instance xs default A|native_ind native_value].
   all: try solve [lazymatch type of execution with annotated _ ?tree _ =>
     eapply (endpoint_terminal_sound tree result);
       [unfold TemplatePartial.whnf_step;

@@ -22,7 +22,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     of an application or case. No separate source typing premise is needed. *)
 Lemma certified_neutral_type_sorting Γ t n A s
     (cert : TypingCertificates.deep_neutral Σ Γ t n A s) :
-  typing Σ Γ A (tSort s).
+  Σ ⨾ Γ ⊢ A : tSort s.
 Proof.
   depelim cert; try assumption;
     try solve [eapply TypingCertificates.deep_type_has_type; eassumption].
@@ -40,7 +40,7 @@ Qed.
 Definition certified_spine_typing_statement (j : TypingCertificates.normalization_judgment) : Type :=
   match j with
   | TypingCertificates.nj_spine Γ h T args _ T' =>
-      typing Σ Γ h T -> typing Σ Γ (mkApps h args) T'
+      Σ ⨾ Γ ⊢ h : T -> Σ ⨾ Γ ⊢ mkApps h args : T'
   | _ => unit
   end.
 
@@ -57,12 +57,12 @@ Qed.
 
 Lemma certified_spine_typing Γ h T args n T'
     (cert : TypingCertificates.deep_spine Σ Γ h T args n T') :
-  typing Σ Γ h T -> typing Σ Γ (mkApps h args) T'.
+  Σ ⨾ Γ ⊢ h : T -> Σ ⨾ Γ ⊢ mkApps h args : T'.
 Proof. exact (certified_derivation_spine_typing _ cert). Qed.
 
 Lemma certified_nonempty_spine_typing Γ h T a args n T'
     (cert : TypingCertificates.deep_spine Σ Γ h T (a :: args) n T') :
-  typing Σ Γ (mkApps h (a :: args)) T'.
+  Σ ⨾ Γ ⊢ mkApps h (a :: args) : T'.
 Proof.
   assert (headTyped : typing Σ Γ h T) by (depelim cert; assumption).
   exact (certified_spine_typing _ _ _ _ _ _ cert headTyped).
@@ -77,8 +77,8 @@ Context (hInj : DeepTypeCtorInjStatement Σ) (hHeads : DeclarativeNeutralInjecti
     of the product has the lift's target sort).  Typing uniqueness keeps the
     relevance of its sort. *)
 Lemma inferred_product_type_sorting Γ h T na sa sb A B :
-  typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
-  ∑ r, typing Σ Γ T (tSort r) *
+  Σ ⨾ Γ ⊢ h : T -> Σ ⨾ Γ ⊢ h : tProd na sa sb A B ->
+  ∑ r, (Σ ⨾ Γ ⊢ T : tSort r) *
     (relevance_of_sort r = relevance_of_sort (Sort.sort_of_product sa sb)).
 Proof.
   intros inferred annotated.
@@ -98,7 +98,7 @@ Context (hComparison : DeclarativeComparisonInjectivity Σ).
 Lemma certified_inferred_product_cache Γ h T na sa sb A B nA nB
     (domain : TypingCertificates.deep_type Σ Γ A nA sa)
     (codomain : TypingCertificates.deep_type Σ (Γ ,, vass na sa A) B nB sb) :
-  typing Σ Γ h T -> typing Σ Γ h (tProd na sa sb A B) ->
+  Σ ⨾ Γ ⊢ h : T -> Σ ⨾ Γ ⊢ h : tProd na sa sb A B ->
   {sT : sort & {nT : normal_form &
     TypingCertificates.deep_type Σ Γ T nT sT *
     (normal_type_el_eqb Σ sT nT (Sort.sort_of_product sa sb)

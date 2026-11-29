@@ -2071,8 +2071,8 @@ Qed.
     typing types the match, so the match is at a consistent instance and at
     an allowed elimination. *)
 
-Lemma typing_lambda_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ;;; Γ |- t : T ->
-  forall na s1 s2 A B b, t = tLambda na s1 s2 A B b -> ∑ T', Σ ;;; Γ ,, vass na s1 A |- b : T'.
+Lemma typing_lambda_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
+  forall na s1 s2 A B b, t = tLambda na s1 s2 A B b -> ∑ T', Σ ⨾ Γ ,, vass na s1 A ⊢ b : T'.
 Proof.
   induction 1; intros na0 s10 s20 A0 B0 b0 ee; try discriminate.
   - injection ee as -> -> -> -> -> ->. eexists. eassumption.
@@ -2082,7 +2082,7 @@ Proof.
 Qed.
 
 Lemma typing_strip_lambdas {cf : checker_flags} (Σ : global_env_ext) n : forall Γ t T t',
-  Σ ;;; Γ |- t : T -> FixShape.strip_lambdas n t = Some t' -> ∑ Γ' T', Σ ;;; Γ' |- t' : T'.
+  Σ ⨾ Γ ⊢ t : T -> FixShape.strip_lambdas n t = Some t' -> ∑ Γ' T', Σ ⨾ Γ' ⊢ t' : T'.
 Proof.
   induction n as [|n IH]; intros Γ t T t' h e.
   - cbn in e. injection e as <-. exact (Γ; (T; h)).
@@ -2091,7 +2091,7 @@ Proof.
     exact (IH _ _ _ _ h' e).
 Qed.
 
-Lemma typing_case_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ;;; Γ |- t : T ->
+Lemma typing_case_inv {cf : checker_flags} (Σ : global_env_ext) Γ t T : Σ ⨾ Γ ⊢ t : T ->
   forall ci p c brs, t = tCase ci p c brs ->
   ∑ mdecl idecl, declared_inductive Σ ci.(ci_ind) mdecl idecl ×
     consistent_instance_ext Σ mdecl.(ind_universes) p.(puinst) ×
@@ -2144,7 +2144,7 @@ Lemma strip_prods_decompose_up n t Δ T Γ :
 Proof.
   induction n as [|n IH] in t, Δ, T, Γ |- *; cbn; [intros h; now injection h as <- <-|].
   rw -(decompose_prod_assum_up_strip Γ t).
-  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | ]; try discriminate. cbn.
+  destruct (strip_up t) as [| | | | | na sA sB A t2| | | | | | | | | | | | | literal_family literal_payload ]; try discriminate. cbn.
   destruct (FixShape.strip_prods n t2) as [[Δ0 T0]|] eqn:e; cbn; [|discriminate].
   intros h. injection h as <- <-. rw (IH _ _ _ _ e) -app_assoc. reflexivity.
 Qed.
@@ -2376,7 +2376,7 @@ Qed.
 (** Values of a telescope whose declarations are those of [T] instantiated
     satisfy it when they satisfy [T], at values related by [inst_rel]. *)
 Lemma inst_tsat g (hg : genv_ok g) P v pp pu params cs N
-  (hcs : context_subst (subst_instance pu params) pp cs) (hcp : tclosed P 0 (List.rev params)) :
+  (hcs : context_subst params@[pu] pp cs) (hcp : tclosed P 0 (List.rev params)) :
   forall T Δ d Ea Eb bs, #|Δ| = #|T| ->
     (forall j a b, nth_error Δ j = Some a -> nth_error T j = Some b ->
        a.(decl_body) = None /\ b.(decl_body) = None /\ a.(decl_type) = inst_ty pp pu params (d + j) b.(decl_type)) ->

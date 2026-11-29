@@ -1,0 +1,12 @@
+{
+  "source": "https://github.com/leanprover/lean4/blob/55069db87ef1cff027fd59149f022e63d6c5f1cf/src/kernel/type_checker.cpp",
+  "scope": "Static source comparison, not a fresh Lean benchmark or exact OffDiag certificate trace",
+  "findings": {
+    "context": "infer_lambda checks binder domain before mk_local_decl; infer_pi checks domains; infer_fvar returns stored local declaration type. reduce_nat does not recursively validate the whole local context.",
+    "arithmetic": "Kernel recognizes supported Nat heads and exact arities, WHNF-reduces operands and requires actual Nat literal/zero. Computes native result with size limits. Trusted kernel operation, not import-side arbitrary-function validation.",
+    "comparison": "quick_is_def_eq precedes unfolding; lazy-delta numeric retry is gated by no free vars unless eager_reduce; full whnf also calls reduce_nat without blanket closedness gate.",
+    "reflection": "closed or eager_reduce Boolean expression can be WHNF-checked directly against Bool.true.",
+    "reuse": "whnf has expression cache; local context validity is maintained incrementally by checking introduction, rather than reparsing every arithmetic request."
+  },
+  "porting_consequence": "Thread actual well-formed-context evidence and certified imported-operation interfaces into fast paths, or conservatively decline costly attempts. Cannot simply omit the existing safety checks for arbitrary imported bodies."
+}

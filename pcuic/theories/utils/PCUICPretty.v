@@ -292,6 +292,7 @@ Module PrintTermTree.
       parens top ("let cofix " ^ print_defs print_term Γ l ^ nl ^
                                 " in " ^ List.nth_default (string_of_nat n) (map (string_of_aname ∘ dname) l) n)
     | tPrim i => parens top (print_prim (print_term Γ true false) i)
+    | tNat ind value => "nat(" ^ string_of_inductive ind ^ "," ^ string_of_Z (Z.of_N (NatLit.to_N value)) ^ ")"
     end.
   End env.
 

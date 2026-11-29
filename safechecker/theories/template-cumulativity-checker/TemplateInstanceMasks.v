@@ -28,14 +28,14 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
     well formedness the general inversion carries, since the fields of a
     block are typed in the environment of its arities. *)
 Lemma typed_application_function (Σ : global_env_ext) Γ na sA sB A B f a T :
-  typing Σ Γ (tApp na sA sB A B f a) T -> ∑ T', typing Σ Γ f T'.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : T -> ∑ T', Σ ⨾ Γ ⊢ f : T'.
 Proof. intro h. depind h; eauto. Qed.
 
 (** The node an erased application chain stands on is typed, hence fully
     applied: the chain has at least as many arguments as its telescope has
     assumptions. *)
 Lemma typed_spine_count (Σ : global_env_ext) t :
-  forall Γ T jj uu mm, typing Σ Γ t T -> p_spine (erase_annotations t) = Some (jj, uu, mm) ->
+  forall Γ T jj uu mm, Σ ⨾ Γ ⊢ t : T -> p_spine (erase_annotations t) = Some (jj, uu, mm) ->
   ∑ mib component, declared_inductive Σ jj mib component ×
     (context_assumptions mib.(ind_params) + context_assumptions component.(ind_indices) <= mm).
 Proof.
@@ -53,7 +53,7 @@ Proof.
 Qed.
 
 Lemma typed_not_own_bad (Σ : global_env_ext) Γ ty T i n :
-  typing Σ Γ ty T ->
+  Σ ⨾ Γ ⊢ ty : T ->
   (forall mib component, declared_inductive Σ i mib component ->
      n <= context_assumptions mib.(ind_params) + context_assumptions component.(ind_indices)) ->
   own_bad i n ty = false.
@@ -76,7 +76,7 @@ Qed.
 
 Lemma sorts_local_ctx_typed (Σ : global_env_ext) Γ Δ us d (Q : Prop) :
   sorts_local_ctx (lift_typing typing) Σ Γ Δ us -> In d Δ ->
-  (forall Γ' T, typing Σ Γ' (decl_type d) T -> Q) -> Q.
+  (forall Γ' T, Σ ⨾ Γ' ⊢ decl_type d : T -> Q) -> Q.
 Proof.
   intros ctx inside k. revert us ctx inside.
   induction Δ as [|[na [b|] ty s] Δ ih]; intros us; cbn; [intros _ []| |].

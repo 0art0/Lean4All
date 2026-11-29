@@ -77,29 +77,39 @@ Proof.
    | |- @orec_graph _ _ _ ?a (o_rec ?request ?continuation) ?result =>
        refine (@rec_graph untyped_request untyped_response body a request continuation v result _ ihk)
    end;
-   first [rewrite execution_local | rewrite execution_split]; exact ihx.
+   first [rewrite execution_local; cbn [Untyped.step] |
+     rewrite execution_split; exact ihx].
+ all: destruct (template_backend_execute_selected (split_local _)); [|exact ihx].
+ all: destruct (@template_split_graph_execute _ _ backend _ _ child) as [ready returned];
+   refine (grd_graph _ _ _ _ ready _); rewrite (returned ready); constructor.
 Qed.
 
 (** A local request's body is the split checker's local step. *)
 Lemma transfer_local q r : graph split (split_local q) r -> graph body (untyped_local q) r.
-Proof. intro derivation. unfold graph. rewrite execution_local. exact (transfer_split_tree (split_local q) _ _ derivation). Qed.
+Proof.
+ intro derivation. unfold graph. rewrite execution_local. cbn [Untyped.step].
+ destruct (template_backend_execute_selected (split_local q)).
+ - destruct (@template_split_graph_execute _ _ backend _ _ derivation) as [ready returned].
+   refine (grd_graph _ _ _ _ ready _). rewrite (returned ready). constructor.
+ - exact (transfer_split_tree (split_local q) _ _ derivation).
+Qed.
 
-Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : typing Σ Γ t A)
+Lemma whnf_total Γ t (task : template_head_task (Σ := Σ) Γ t) A (typed : Σ ⨾ Γ ⊢ t : A)
  (relevant : is_relevant typing Σ Γ A) :
  graph body (untyped_local (request_whnf (trans_local Γ) (trans t))) (Some (trans task.(head_task_end))).
 Proof. apply transfer_local. exact (source_head_task_total _ _ _ translated Γ t task A typed relevant). Qed.
 
 (** A type reduces to a weak head normal form convertible to it. *)
-Lemma type_head_total Γ A s (sorted : typing Σ Γ A (tSort s)) :
- {H & convSpec0 typing Σ Γ  A H (tSort s) * C.whnf Σ Γ H *
+Lemma type_head_total Γ A s (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
+ {H & (Σ ⨾ Γ ⊢ A ≡ H : tSort s) * C.whnf Σ Γ H *
    graph body (untyped_local (request_whnf (trans_local Γ) (trans A))) (Some (trans H))}.
 Proof.
  destruct (source_type_head_total _ _ _ translated Γ A s sorted) as [H [[conv stop] derivation]].
  exists H. split; [split; [exact conv|exact stop]|]. apply transfer_local. exact derivation.
 Qed.
 
-Lemma infer_total Γ t A (typed : typing Σ Γ t A) :
- {t' & {X & (trans t' = trans t) * typing Σ Γ t' X * PCUICArityRaise.Raise Σ Γ X A *
+Lemma infer_total Γ t A (typed : Σ ⨾ Γ ⊢ t : A) :
+ {t' & {X & (trans t' = trans t) * (Σ ⨾ Γ ⊢ t' : X) * PCUICArityRaise.Raise Σ Γ X A *
    graph body (untyped_local (request_infer (trans_local Γ) (trans t))) (Some (trans X))}}.
 Proof.
  destruct (source_infer_total _ _ _ translated t Γ A typed)
@@ -107,8 +117,8 @@ Proof.
  exists t', X. split; [split; [split; [exact same|exact typedX]|exact raised]|]. apply transfer_local. exact derivation.
 Qed.
 
-Lemma sort_total Γ A s (typed : typing Σ Γ A (tSort s)) :
- {A' & {s' & (trans A' = trans A) * typing Σ Γ A' (tSort s') * leq_sort (global_ext_constraints Σ) s' s *
+Lemma sort_total Γ A s (typed : Σ ⨾ Γ ⊢ A : tSort s) :
+ {A' & {s' & (trans A' = trans A) * (Σ ⨾ Γ ⊢ A' : tSort s') * leq_sort (global_ext_constraints Σ) s' s *
    graph body (untyped_local (request_sort (trans_local Γ) (trans A))) (Some s')}}.
 Proof.
  destruct (source_sort_total _ _ _ translated _ _ _ typed)
@@ -162,7 +172,7 @@ Proof. exact (Wf_nat.well_founded_ltof _ task_size). Qed.
     a conversion at the left type, is the internal specification. *)
 Definition untyped_related Γ t u : Type :=
  TemplateConversionSimulations.TemplateConversionJoin.template_erased_join Σ Γ Γ t u +
- (∑ s s', typing Σ Γ t (tSort s) × typing Σ Γ u (tSort s') × ∥ PCUICConversionChain.Chain Σ Γ t u ∥).
+ (∑ s s', Σ ⨾ Γ ⊢ t : tSort s × Σ ⨾ Γ ⊢ u : tSort s' × ∥ PCUICConversionChain.Chain Σ Γ t u ∥).
 
 (** Semantic entry contracts are proved for each execution policy. *)
 Class untyped_execution_correct := {
@@ -182,7 +192,7 @@ Definition value_progress Γ t u (A : term) : Prop :=
 Definition task_progress (x : untyped_task) : Prop :=
  match x with
  | utask_values Γ t u A A' s s' _ _ _ =>
-   typing Σ Γ t A -> typing Σ Γ u A' -> typing Σ Γ A (tSort s) -> typing Σ Γ A' (tSort s') ->
+   Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A' -> Σ ⨾ Γ ⊢ A : tSort s -> Σ ⨾ Γ ⊢ A' : tSort s' ->
    lazy_delta_base_types Σ Γ A A' -> value_progress Γ t u A
  end.
 
@@ -202,9 +212,9 @@ Qed.
 (** Completeness: on two typed operands the checker is defined and agrees
     with the specification. *)
 Theorem untyped_engine_complete (co : untyped_completeness_obligations) Γ t u A s
- (left : typing Σ Γ t A) (right : typing Σ Γ u A) (sorted : typing Σ Γ A (tSort s)) :
+ (left : Σ ⨾ Γ ⊢ t : A) (right : Σ ⨾ Γ ⊢ u : A) (sorted : Σ ⨾ Γ ⊢ A : tSort s) :
  exists answer, computational_pfix body (untyped_conv (trans_local Γ) (trans t) (trans u)) ↦ Some answer /\
-   (answer = true <-> ∥ convSpec0 typing Σ Γ  t u A ∥).
+   (answer = true <-> ∥ Σ ⨾ Γ ⊢ t ≡ u : A ∥).
 Proof.
  destruct (@C.deep_type_normalization_in cf gc Σ hNorm Γ t A s left sorted) as [nA [n certL]].
  destruct (untyped_progress co (utask_values Γ t u A A s s n nA certL)

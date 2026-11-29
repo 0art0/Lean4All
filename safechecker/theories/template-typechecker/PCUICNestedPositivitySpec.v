@@ -70,7 +70,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hNorm : C.DeepNormalizationIn Σ).
 
 Lemma positivity_typed_branch_context Γ ci p c brs T md id cd k br
-  (typed : typing Σ Γ (tCase ci p c brs) T)
+  (typed : Σ ⨾ Γ ⊢ tCase ci p c brs : T)
   (declared : declared_inductive Σ ci.(ci_ind) md id)
   (constructor : nth_error id.(ind_ctors) k = Some cd)
   (branch : nth_error brs k = Some br) :
@@ -87,8 +87,8 @@ Proof.
 Qed.
 
 Lemma positivity_spine_argument Γ f args T n a :
-  typing Σ Γ (mkApps f args) T -> nth_error args n = Some a ->
-  typing Σ Γ a.(aa_arg) a.(aa_dom) × typing Σ Γ a.(aa_dom) (tSort a.(aa_sdom)).
+  Σ ⨾ Γ ⊢ mkApps f args : T -> nth_error args n = Some a ->
+  Σ ⨾ Γ ⊢ a.(aa_arg) : a.(aa_dom) × Σ ⨾ Γ ⊢ a.(aa_dom) : tSort a.(aa_sdom).
 Proof.
   induction args as [|b args ih] in f, T, n |- *; [intros typed selected; destruct n; discriminate selected|].
   intros typed selected. cbn in typed. destruct n.
@@ -100,7 +100,7 @@ Proof.
 Qed.
 
 Lemma positivity_fix_relevance Γ defs idx args T narg fn a :
-  typing Σ Γ (mkApps (tFix defs idx) args) T ->
+  Σ ⨾ Γ ⊢ mkApps (tFix defs idx) args : T ->
   fix_recursive_relevance defs idx = Some Relevant ->
   unfold_fix defs idx = Some (narg, fn) -> nth_error args narg = Some a ->
   isSortRel a.(aa_sdom) Relevant.
@@ -116,12 +116,12 @@ Proof.
   injection binder as <-.
   injection relevant as relevant. congruence.
 Qed.
-Lemma typed_up_inductive {Γ s s' A i u args} : typing Σ Γ (tUp s s' A) (tInd i u args) -> False.
+Lemma typed_up_inductive {Γ s s' A i u args} : Σ ⨾ Γ ⊢ tUp s s' A : tInd i u args -> False.
 Proof.
   intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_inductive;
     [eassumption..|exact typed|apply PCUICConversionChain.chain_nil].
 Qed.
-Lemma typed_up_product {Γ s s' A na sa sb B C} : typing Σ Γ (tUp s s' A) (tProd na sa sb B C) -> False.
+Lemma typed_up_product {Γ s s' A na sa sb B C} : Σ ⨾ Γ ⊢ tUp s s' A : tProd na sa sb B C -> False.
 Proof.
   intro typed. eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_lift_not_product;
     [eassumption..|exact typed].
@@ -129,17 +129,17 @@ Qed.
 (** A typed arity lift is not at an inductive type, and when it is applied
     its stored arity is a product ending at a sort, which the reduction reads
     as it stands (TO_REVIEW notes 101, 103). *)
-Lemma typed_upA_inductive {Γ T s' f i u args} : typing Σ Γ (tUpA T s' f) (tInd i u args) -> False.
+Lemma typed_upA_inductive {Γ T s' f i u args} : Σ ⨾ Γ ⊢ tUpA T s' f : tInd i u args -> False.
 Proof.
   intro typed. change (tUpA T s' f) with (mkApps (tUpA T s' f) []) in typed.
   eapply TemplateConversionSimulations.TemplateConversionSimulation.typed_arity_lift_spine_not_inductive;
     [eassumption..|exact typed|apply PCUICConversionChain.chain_nil].
 Qed.
 Lemma typed_upA_arity {Γ T s' f X} :
-  typing Σ Γ (tUpA T s' f) X ->
+  Σ ⨾ Γ ⊢ tUpA T s' f : X ->
   ∑ na0 sA0 sB0 A0 B0 s0,
     (T = tProd na0 sA0 sB0 A0 B0) × ((arity_concl B0 = Some s0) ×
-    ((arity_core T = T) × ((arity_pushable T = true) × typing Σ Γ f T))).
+    ((arity_core T = T) × ((arity_pushable T = true) × Σ ⨾ Γ ⊢ f : T))).
 Proof.
   intro typed.
   destruct (ComputationalSoundness.inversion_tUpA_parts typed)
@@ -176,7 +176,7 @@ Proof.
 Qed.
 
 Lemma positivity_step_computational Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T -> D.whred1 Σ Γ t u.
+  forall T, Σ ⨾ Γ ⊢ t : T -> D.whred1 Σ Γ t u.
 Proof.
   induction step; intros result_type typed.
   - apply D.dn_beta.
@@ -276,7 +276,7 @@ Qed.
     positions of typed terms never hold a lift. So the silent steps of a typed
     term are exactly the pushes of an arity lift (TO_REVIEW note 98). *)
 Lemma positivity_step_typed_silent Γ t u (step : positivity_step Σ Γ t u) :
-  forall T, typing Σ Γ t T -> positivity_drop step = positivity_push step.
+  forall T, Σ ⨾ Γ ⊢ t : T -> positivity_drop step = positivity_push step.
 Proof.
   induction step; intros result_type typed; cbn [positivity_drop positivity_push]; try reflexivity.
   - assert (selected : nth_error (pre ++ a :: suffix) narg = Some a).
@@ -337,15 +337,15 @@ Proof.
 Qed.
 
 Theorem positivity_step_certified Γ t u (step : positivity_step Σ Γ t u)
-  T (typed : typing Σ Γ t T) : C.whred1 Σ Γ t u.
+  T (typed : Σ ⨾ Γ ⊢ t : T) : C.whred1 Σ Γ t u.
 Proof.
   exact (ComputationalCertification.computational_derivation_certification wfΣ hNorm hInj hHeads
     (positivity_step_computational _ _ _ step T typed) T typed).
 Qed.
 
 Theorem positivity_step_typing Γ t u (step : positivity_step Σ Γ t u)
-  T (typed : typing Σ Γ t T) :
-  typing Σ Γ u T × convSpec0 typing Σ Γ  t u T.
+  T (typed : Σ ⨾ Γ ⊢ t : T) :
+  Σ ⨾ Γ ⊢ u : T × Σ ⨾ Γ ⊢ t ≡ u : T.
 Proof.
   exact (ComputationalCertification.computation_step_sound wfΣ hNorm hInj hHeads
     (positivity_step_computational _ _ _ step T typed) typed).
@@ -428,7 +428,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (prefix : positivity_environment_prefix Σ Σ').
 
 Lemma positivity_step_prefix Γ t u (step : positivity_step Σ' Γ t u) :
-  forall T, typing Σ' Γ t T -> positivity_step Σ Γ t u.
+  forall T, Σ' ⨾ Γ ⊢ t : T -> positivity_step Σ Γ t u.
 Proof.
   induction step; intros result_type typed.
   - apply pos_beta.
@@ -483,7 +483,7 @@ Qed.
 Lemma positivity_reduction_prefix (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
   (hNorm : C.DeepNormalizationIn Σ') Γ t u
   (red : positivity_reduction Σ' Γ t u) :
-  forall T, typing Σ' Γ t T -> positivity_reduction Σ Γ t u.
+  forall T, Σ' ⨾ Γ ⊢ t : T -> positivity_reduction Σ Γ t u.
 Proof.
   induction red; intros result_type typed; [apply pos_red_refl|].
   eapply pos_red_step.
@@ -494,7 +494,7 @@ Qed.
 Lemma positivity_reduction_typing (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
   (hNorm : C.DeepNormalizationIn Σ') Γ t u
   (red : positivity_reduction Σ' Γ t u) :
-  forall T, typing Σ' Γ t T -> typing Σ' Γ u T.
+  forall T, Σ' ⨾ Γ ⊢ t : T -> Σ' ⨾ Γ ⊢ u : T.
 Proof.
   induction red; intros T typed; [exact typed|].
   exact (IHred _ (positivity_step_typing wfΣ' hInj hHeads hNorm _ _ _ p _ typed).1).
@@ -503,7 +503,7 @@ Qed.
 Lemma positive_argument_prefix (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
   (hNorm : C.DeepNormalizationIn Σ') kn md Γ t
   (positive : positive_cstr_arg Σ' kn md Γ t) :
-  forall T, typing Σ' Γ t T -> positive_cstr_arg Σ kn md Γ t.
+  forall T, Σ' ⨾ Γ ⊢ t : T -> positive_cstr_arg Σ kn md Γ t.
 Proof.
   induction positive; intros result_type typed.
   - now apply pos_arg_closed.
@@ -523,7 +523,7 @@ Qed.
 Lemma positive_constructor_prefix (hInj : DeepTypeCtorInjStatement Σ') (hHeads : DeclarativeNeutralInjectivity Σ')
   (hNorm : C.DeepNormalizationIn Σ') kn md i Γ t
   (positive : positive_cstr Σ' kn md i Γ t) :
-  forall T, typing Σ' Γ t T -> positive_cstr Σ kn md i Γ t.
+  forall T, Σ' ⨾ Γ ⊢ t : T -> positive_cstr Σ kn md i Γ t.
 Proof.
   induction positive; intros result_type typed.
   - now apply pos_concl.

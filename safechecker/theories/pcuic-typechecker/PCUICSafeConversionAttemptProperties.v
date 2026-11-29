@@ -20,9 +20,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
   (hInj : ∥ DeepTypeCtorInjStatement Σ ∥) (hNorm : ∥ TypingCertificates.DeepNormalizationIn Σ ∥) (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma try_recursive_application_with_origins_total
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')
@@ -33,9 +33,9 @@ Lemma try_recursive_application_with_origins_total
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q ->
       recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
-    (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
+    (compareHead : ∥ Σ ⨾ Γ ⊢ f : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Γ ⊢ f' : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Δ ⊢ f' : tProd na' sa' sb' dom' cod' ∥ ->
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
     (compare_total : forall q o l r, compare q o l r <> None)
     (head_total : forall l r own, compareHead l r own <> None) :
@@ -64,9 +64,9 @@ Proof.
 Qed.
 Lemma try_chained_application_with_origins_total
     {Γ na sa sb dom cod f a na' sa' sb' dom' cod' f' a' T}
-    (hl : ∥ typing Σ Γ (tApp na sa sb dom cod f a) T ∥)
-    (hr : ∥ typing Σ Γ (tApp na' sa' sb' dom' cod' f' a') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tApp na' sa' sb' dom' cod' f' a') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tApp na sa sb dom cod f a : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tApp na' sa' sb' dom' cod' f' a' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tApp na' sa' sb' dom' cod' f' a' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (relA : relevance_of_sort sa = relevance_of_sort sa')
@@ -76,16 +76,16 @@ Lemma try_chained_application_with_origins_total
     (compare : forall q (origin : view_problem_origin q),
       recursive_spine_component Γ args q ->
       recursive_spine_component Δ args' (origin_problem origin) -> option (retained_view_result q))
-    (elCompareD : ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+    (elCompareD : ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
-    (elCompare : ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+    (elCompare : ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
-    (compareHead : ∥ typing Σ Γ f (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Γ f' (tProd na sa sb dom cod) ∥ ->
-      ∥ typing Σ Δ f' (tProd na' sa' sb' dom' cod') ∥ ->
+    (compareHead : ∥ Σ ⨾ Γ ⊢ f : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Γ ⊢ f' : tProd na sa sb dom cod ∥ ->
+      ∥ Σ ⨾ Δ ⊢ f' : tProd na' sa' sb' dom' cod' ∥ ->
       option (recursive_comparison_result Γ f f' (tProd na sa sb dom cod)))
     (compare_total : forall q o l r, compare q o l r <> None)
     (elD_total : forall l r c, elCompareD l r c <> None)
@@ -178,7 +178,7 @@ Lemma try_origin_def_chain_bodies_total (ds ds' : mfixpoint)
     (frames : recursive_frames_relevant ds ds' = true)
     (htypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Γ) ds ∥)
     (hbodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix) Γ) ds ∥)
-    (rightBodies : ∥ All2 (fun d d' => typing Σ (Γ ,,, fix_context mfix) d'.(dbody)
+    (rightBodies : ∥ All2 (fun d d' => Σ ⨾ Γ ,,, fix_context mfix ⊢ d'.(dbody) :
       (lift0 #|fix_context mfix| d.(dtype))) ds ds' ∥)
     (ownTypes : ∥ All (on_def_type (lift_typing1 (typing Σ)) Δ) ds' ∥)
     (ownBodies : ∥ All (on_def_body (lift_typing1 (typing Σ)) (fix_context mfix') Δ) ds' ∥) :
@@ -274,18 +274,18 @@ Lemma try_origin_recursive_spine_total Γ Δ args args'
     (elCompareD : forall na sa sb dom cod a na' sa' sb' dom' cod' a',
       List.In (mk_app_annot na sa sb dom cod a) args ->
       List.In (mk_app_annot na' sa' sb' dom' cod' a') args' ->
-      ∥ typing Σ Γ dom (tSort sa) ∥ -> ∥ typing Σ Δ dom' (tSort sa') ∥ ->
+      ∥ Σ ⨾ Γ ⊢ dom : tSort sa ∥ -> ∥ Σ ⨾ Δ ⊢ dom' : tSort sa' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥ ->
       option (conversion_result (∥ Chain Σ Γ dom dom' ∥)))
     (elCompare : forall na sa sb dom cod a na' sa' sb' dom' cod' a',
       List.In (mk_app_annot na sa sb dom cod a) args ->
       List.In (mk_app_annot na' sa' sb' dom' cod' a') args' ->
-      ∥ typing Σ (Γ ,, vass na sa dom) cod (tSort sb) ∥ ->
-      ∥ typing Σ (Δ ,, vass na' sa' dom') cod' (tSort sb') ∥ ->
+      ∥ Σ ⨾ Γ ,, vass na sa dom ⊢ cod : tSort sb ∥ ->
+      ∥ Σ ⨾ Δ ,, vass na' sa' dom' ⊢ cod' : tSort sb' ∥ ->
       ∥ EC.ctx_moves (Σ := Σ) (Γ ,, vass na sa dom) (Δ ,, vass na' sa' dom') ∥ ->
       option (conversion_result (∥ Chain Σ (Γ ,, vass na sa dom) cod cod' ∥)))
-    (block : forall t u A s R sr, ∥ typing Σ Γ t A ∥ -> ∥ typing Σ Γ u A ∥ ->
-      ∥ typing Σ Γ A (tSort s) ∥ -> ∥ typing Σ Δ u R ∥ -> ∥ typing Σ Δ R (tSort sr) ∥ ->
+    (block : forall t u A s R sr, ∥ Σ ⨾ Γ ⊢ t : A ∥ -> ∥ Σ ⨾ Γ ⊢ u : A ∥ ->
+      ∥ Σ ⨾ Γ ⊢ A : tSort s ∥ -> ∥ Σ ⨾ Δ ⊢ u : R ∥ -> ∥ Σ ⨾ Δ ⊢ R : tSort sr ∥ ->
       option (recursive_comparison_result Γ t u A))
     (compare_total : forall q o l r, compare q o l r <> None)
     (elD_total : forall na sa sb dom cod a na' sa' sb' dom' cod' a' m m' l r c,
@@ -296,9 +296,9 @@ Lemma try_origin_recursive_spine_total Γ Δ args args'
     (t u A : term) s R sr
     (included : forall a, List.In a (arguments t) -> List.In a args)
     (included' : forall a, List.In a (arguments u) -> List.In a args')
-    (ht : ∥ typing Σ Γ t A ∥) (hu : ∥ typing Σ Γ u A ∥)
-    (hAs : ∥ typing Σ Γ A (tSort s) ∥)
-    (own : ∥ typing Σ Δ u R ∥) (ownSort : ∥ typing Σ Δ R (tSort sr) ∥)
+    (ht : ∥ Σ ⨾ Γ ⊢ t : A ∥) (hu : ∥ Σ ⨾ Γ ⊢ u : A ∥)
+    (hAs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
+    (own : ∥ Σ ⨾ Δ ⊢ u : R ∥) (ownSort : ∥ Σ ⨾ Δ ⊢ R : tSort sr ∥)
     (block_total : forall A s R sr ht hu hs own ownSort,
       block (head t) (head u) A s R sr ht hu hs own ownSort <> None)
     (recursive : match head t with tFix _ _ | tCoFix _ _ => True | _ => False end)
@@ -380,11 +380,11 @@ Lemma try_origin_recursive_block_total (parent : origin_view_problem (Σ := Σ))
     el_compare wfΣ hInj hHeads hNorm hComparison (fun _ _ _ _ _ _ _ _ => None) parent supported later
       st below accessible <> None)
     (coinductive : bool) idx idx' A s R sr
-    (ht : ∥ typing Σ Γ (if coinductive then tCoFix ds idx else tFix ds idx) A ∥)
-    (hu : ∥ typing Σ Γ (if coinductive then tCoFix ds' idx' else tFix ds' idx') A ∥)
-    (hs : ∥ typing Σ Γ A (tSort s) ∥)
-    (own : ∥ typing Σ Δ (if coinductive then tCoFix ds' idx' else tFix ds' idx') R ∥)
-    (ownSort : ∥ typing Σ Δ R (tSort sr) ∥) :
+    (ht : ∥ Σ ⨾ Γ ⊢ (if coinductive then tCoFix ds idx else tFix ds idx) : A ∥)
+    (hu : ∥ Σ ⨾ Γ ⊢ (if coinductive then tCoFix ds' idx' else tFix ds' idx') : A ∥)
+    (hs : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
+    (own : ∥ Σ ⨾ Δ ⊢ (if coinductive then tCoFix ds' idx' else tFix ds' idx') : R ∥)
+    (ownSort : ∥ Σ ⨾ Δ ⊢ R : tSort sr ∥) :
  try_origin_recursive_block wfΣ hInj hHeads hNorm hComparison parent Γ Δ ds ds' args args' contexts covered ownCovered supported later
    (if coinductive then tCoFix ds idx else tFix ds idx) (if coinductive then tCoFix ds' idx' else tFix ds' idx')
    A s R sr ht hu hs own ownSort <> None.
@@ -614,7 +614,7 @@ Qed.
 
 Lemma telescope_sorts_instances {cf : checker_flags} {Σ : global_env_ext} {u u'}
     (instances : cmp_universe_instance (compare_universe Σ Conv) u u') (Γ : context) :
-  Forall2 (telescope_sorts_related Σ) (subst_instance u Γ) (subst_instance u' Γ).
+  Forall2 (telescope_sorts_related Σ) Γ@[u] Γ@[u'].
 Proof.
  induction Γ as [|d Γ IH]; constructor; [|exact IH].
  split.
@@ -674,7 +674,7 @@ Proof.
 Qed.
 
 Lemma telescope_relevance_instances (u u' : Instance.t) (Γ : context) :
-  Forall2 telescope_relevance_related (subst_instance u Γ) (subst_instance u' Γ).
+  Forall2 telescope_relevance_related Γ@[u] Γ@[u'].
 Proof.
  induction Γ as [|d Γ IH]; constructor; [|exact IH].
  split.
@@ -1179,9 +1179,9 @@ Qed.
 Definition neutral_guard_queries_total (guards : typed_view_attempt (Σ := Σ)) Γ t : Prop :=
  forall ci p c brs, retained_guard_position (Σ := Σ) Γ t (tCase ci p c brs) ->
  forall (d : singleton_case_view (Σ := Σ) ci p brs)
-   (left : ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_left d c) (tSort p.(psort)) ∥)
-   (right : ∥ typing Σ (singleton_guard_context Γ d) (singleton_guard_right d) (tSort p.(psort)) ∥)
-   (sorted : ∥ typing Σ (singleton_guard_context Γ d) (tSort p.(psort)) (tSort (Sort.super p.(psort))) ∥),
+   (left : ∥ Σ ⨾ singleton_guard_context Γ d ⊢ singleton_guard_left d c : tSort p.(psort) ∥)
+   (right : ∥ Σ ⨾ singleton_guard_context Γ d ⊢ singleton_guard_right d : tSort p.(psort) ∥)
+   (sorted : ∥ Σ ⨾ singleton_guard_context Γ d ⊢ tSort p.(psort) : tSort (Sort.super p.(psort)) ∥),
  guards _ _ _ _ _ left right sorted <> None.
 Lemma neutral_guard_queries_lower guards Γ t u
  (located : forall q, retained_guard_position (Σ := Σ) Γ u q -> retained_guard_position (Σ := Σ) Γ t q)
@@ -1191,7 +1191,7 @@ Lemma guarded_singleton_neutral_total (guards : typed_view_attempt (Σ := Σ))
  {Γ ci p c brs T}
  (guards_total : neutral_guard_queries_total guards Γ (tCase ci p c brs))
  (data : TypingCertificates.irrelevant_case_data Σ Γ ci p c brs)
- (typed : ∥ typing Σ Γ (tCase ci p c brs) T ∥)
+ (typed : ∥ Σ ⨾ Γ ⊢ tCase ci p c brs : T ∥)
  (neutral : TypingCertificates.whne Σ Γ (tCase ci p c brs)) :
  guarded_singleton_neutral_using wfΣ hInj hNorm hComparison guards Γ (tCase ci p c brs) T typed <> None.
 Proof.
@@ -1287,11 +1287,11 @@ Proof.
  eapply option_pair_check_progress; [exact found|intro looked].
  destruct id as [name indices sort ty typeSort kelim ctors projs rel]. cbn in *. subst rel ctors brs. discriminate.
 Qed.
-Lemma retained_neutral_head_typed_total {Γ A} t (typed : ∥ typing Σ Γ t A ∥)
+Lemma retained_neutral_head_typed_total {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥)
  (recognized : retained_neutral_head wfΣ hInj hHeads hNorm hComparison Γ t <> None) :
  retained_neutral_head_typed wfΣ hInj hHeads hNorm hComparison t typed <> None.
 Proof. unfold retained_neutral_head_typed. destruct (retained_neutral_head wfΣ hInj hHeads hNorm hComparison Γ t); [discriminate|contradiction]. Qed.
-Lemma retained_fix_head_typed_total {Γ A} t (typed : ∥ typing Σ Γ t A ∥)
+Lemma retained_fix_head_typed_total {Γ A} t (typed : ∥ Σ ⨾ Γ ⊢ t : A ∥)
  (recognized : computational_fix_head wfΣ hInj hHeads hNorm hComparison Γ t <> None) :
  retained_fix_head_typed wfΣ hInj hHeads hNorm hComparison t typed <> None.
 Proof. unfold retained_fix_head_typed. destruct (computational_fix_head wfΣ hInj hHeads hNorm hComparison Γ t); [discriminate|contradiction]. Qed.
@@ -1314,7 +1314,7 @@ Qed.
 Lemma guarded_fix_neutral_stuck_total Γ ds idx args narg fn a
  (later : forall u, size u < size (mkApps (tFix ds idx) args) -> guarded_neutral_result (Σ := Σ) Γ u)
  (later_total : forall smaller T typed, later a.(aa_arg) smaller T typed <> None)
- T (typed : ∥ typing Σ Γ (mkApps (tFix ds idx) args) T ∥)
+ T (typed : ∥ Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T ∥)
  (unfolding : unfold_fix ds idx = Some (narg,fn))
  (selected : nth_error args narg = Some a)
  (neutral : TypingCertificates.whne Σ Γ a.(aa_arg)) :
@@ -1328,9 +1328,9 @@ Proof.
  exfalso. eapply later_total; exact result.
 Qed.
 Lemma irrelevant_annotation {Γ ds idx args narg a T Targ}
- (typed : typing Σ Γ (mkApps (tFix ds idx) args) T)
+ (typed : Σ ⨾ Γ ⊢ mkApps (tFix ds idx) args : T)
  (selected : nth_error args narg = Some a)
- (inferred : typing Σ Γ a.(aa_arg) Targ)
+ (inferred : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ)
  (irrelevant : is_irrelevant typing Σ Γ Targ) : a.(aa_sdom) = Sort.sSProp.
 Proof.
  destruct (ComputationalSoundness.annotated_mkApps_argument typed selected) as [argument sorted].
@@ -1341,8 +1341,8 @@ Proof.
  destruct s, a.(aa_sdom); cbn in sorts; try contradiction; try reflexivity; cbv in relevance; discriminate.
 Qed.
 Lemma irrelevant_argument_sprop {Γ a A sA Tq}
- (argument : typing Σ Γ a A) (sorted : typing Σ Γ A (tSort sA))
- (inferred : typing Σ Γ a Tq) (irrelevant : is_irrelevant typing Σ Γ Tq) : Sort.is_sprop sA = true.
+ (argument : Σ ⨾ Γ ⊢ a : A) (sorted : Σ ⨾ Γ ⊢ A : tSort sA)
+ (inferred : Σ ⨾ Γ ⊢ a : Tq) (irrelevant : is_irrelevant typing Σ Γ Tq) : Sort.is_sprop sA = true.
 Proof.
  destruct irrelevant as [s [sortedT [relevance]]].
  destruct wfΣ as [w], hNorm as [norm], hInj as [inj].
@@ -1358,7 +1358,7 @@ Lemma guarded_quot_neutral_total (guards : typed_view_attempt (Σ := Σ)) Γ na 
  (guards_total : neutral_guard_queries_total guards Γ (tApp na sa sb A B f a))
  (later : forall u, size u < size (tApp na sa sb A B f a) -> guarded_neutral_result (Σ := Σ) Γ u)
  (later_total : forall u smaller T typed, neutral_guard_queries_total guards Γ u -> TypingCertificates.whne Σ Γ u -> later u smaller T typed <> None)
- T (typed : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
+ T (typed : ∥ Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ∥)
  (normal : TypingCertificates.whne Σ Γ (tApp na sa sb A B f a)) :
  guarded_quot_neutral wfΣ Γ na sa sb A B f a elim later T typed <> None.
 Proof.
@@ -1394,7 +1394,7 @@ Lemma guarded_neutral_body_quot_total (guards : typed_view_attempt (Σ := Σ)) �
  (guards_total : neutral_guard_queries_total guards Γ (tApp na sa sb A B f a))
  (later : forall u, size u < size (tApp na sa sb A B f a) -> guarded_neutral_result (Σ := Σ) Γ u)
  (later_total : forall u smaller T typed, neutral_guard_queries_total guards Γ u -> TypingCertificates.whne Σ Γ u -> later u smaller T typed <> None)
- T (typed : ∥ typing Σ Γ (tApp na sa sb A B f a) T ∥)
+ T (typed : ∥ Σ ⨾ Γ ⊢ tApp na sa sb A B f a : T ∥)
  (normal : TypingCertificates.whne Σ Γ (tApp na sa sb A B f a))
  (ordinary_missing : retained_neutral_head_typed wfΣ hInj hHeads hNorm hComparison (tApp na sa sb A B f a) typed = None) :
  guarded_neutral_body_using wfΣ hInj hHeads hNorm hComparison guards Γ (tApp na sa sb A B f a) later T typed <> None.
@@ -1411,7 +1411,7 @@ Lemma guarded_neutral_body_missing_total (guards : typed_view_attempt (Σ := Σ)
  Γ t (guards_total : neutral_guard_queries_total guards Γ t)
  (later : forall u, size u < size t -> guarded_neutral_result (Σ := Σ) Γ u)
  (later_total : forall u smaller T typed, neutral_guard_queries_total guards Γ u -> TypingCertificates.whne Σ Γ u -> later u smaller T typed <> None)
- T (typed : ∥ typing Σ Γ t T ∥) (normal : TypingCertificates.whne Σ Γ t)
+ T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (normal : TypingCertificates.whne Σ Γ t)
  (ordinary_missing : retained_neutral_head_typed wfΣ hInj hHeads hNorm hComparison t typed = None) :
  guarded_neutral_body_using wfΣ hInj hHeads hNorm hComparison guards Γ t later T typed <> None.
 Proof.
@@ -1501,7 +1501,7 @@ Lemma guarded_neutral_body_total (guards : typed_view_attempt (Σ := Σ))
  Γ t (guards_total : neutral_guard_queries_total guards Γ t)
  (later : forall u, size u < size t -> guarded_neutral_result (Σ := Σ) Γ u)
  (later_total : forall u smaller T typed, neutral_guard_queries_total guards Γ u -> TypingCertificates.whne Σ Γ u -> later u smaller T typed <> None)
- T (typed : ∥ typing Σ Γ t T ∥) (normal : TypingCertificates.whne Σ Γ t) :
+ T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (normal : TypingCertificates.whne Σ Γ t) :
  guarded_neutral_body_using wfΣ hInj hHeads hNorm hComparison guards Γ t later T typed <> None.
 Proof.
  destruct (retained_neutral_head_typed wfΣ hInj hHeads hNorm hComparison t typed) eqn:recognized.
@@ -1510,7 +1510,7 @@ Proof.
 Qed.
 Lemma guarded_neutral_fix_progress (guards : typed_view_attempt (Σ := Σ))
  Γ t (accessible : Acc (ltof term size) t) :
- neutral_guard_queries_total guards Γ t -> forall T (typed : ∥ typing Σ Γ t T ∥), TypingCertificates.whne Σ Γ t ->
+ neutral_guard_queries_total guards Γ t -> forall T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥), TypingCertificates.whne Σ Γ t ->
  @Fix_F term (ltof term size) (guarded_neutral_result Γ)
    (guarded_neutral_body_using wfΣ hInj hHeads hNorm hComparison guards Γ) t accessible T typed <> None.
 Proof.
@@ -1520,7 +1520,7 @@ Proof.
  intros u lower U typedU guardsU neutralU. eapply (IH u (accessible u lower)); eassumption.
 Qed.
 Theorem guarded_neutral_head_total (guards : typed_view_attempt (Σ := Σ))
- {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
+ {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (neutral : TypingCertificates.whne Σ Γ t) :
  guarded_neutral_head_typed_using wfΣ hInj hHeads hNorm hComparison guards t typed <> None.
 Proof.
@@ -1535,7 +1535,7 @@ Proof.
  eapply (pair_check_progress _ _ (tCoFix ds idx) args); [apply decompose_app_mkApps; reflexivity|intro spine].
  discriminate.
 Qed.
-Lemma retained_whnf_value_total {Γ t T} (typed : ∥ typing Σ Γ t T ∥)
+Lemma retained_whnf_value_total {Γ t T} (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (value : match t with tSort _ | tProd _ _ _ _ _ | tLambda _ _ _ _ _ _ |
    tInd _ _ _ | tConstruct _ _ _ _ | tCoFix _ _ | tPrim _ => True | _ => False end) :
  retained_whnf_head wfΣ hInj hHeads hNorm hComparison Γ t typed <> None.
@@ -1547,7 +1547,7 @@ Proof.
  destruct t; try contradiction; discriminate.
 Qed.
 Lemma guarded_whnf_head_body_total (guards : typed_view_attempt (Σ := Σ))
- {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
+ {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (normal : TypingCertificates.whnf Σ Γ t) (notup : forall c c' X, t <> tUp c c' X)
  (notupA : forall A s' f, t <> tUpA A s' f) :
  guarded_whnf_head_body wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
@@ -1570,7 +1570,7 @@ Lemma bool_false_branch_progress {X : Type} (b : bool) (stuck : b = false)
     (if b as result return b = result -> option X then yes else no) eq_refl <> None.
 Proof. destruct b; [discriminate stuck|apply progress_no]. Qed.
 Theorem guarded_whnf_head_total (guards : typed_view_attempt (Σ := Σ))
- {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
+ {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (normal : TypingCertificates.whnf Σ Γ t) :
  guarded_whnf_head_using wfΣ hInj hHeads hNorm hComparison guards Γ t typed <> None.
 Proof.
@@ -1614,7 +1614,7 @@ Proof.
  all: intros q pos; apply rgp_up; [exact stuck|reflexivity|exact pos].
 Qed.
 Theorem guarded_opaque_head_total (guards : typed_view_attempt (Σ := Σ))
- {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ typing Σ Γ t T ∥)
+ {Γ t T} (guards_total : neutral_guard_queries_total guards Γ t) (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (opaque : declarative_opaque_head Σ Γ t) :
  guarded_opaque_head_using wfΣ hInj hHeads hNorm hComparison guards t typed <> None.
 Proof.
@@ -1641,7 +1641,7 @@ Proof.
  discriminate.
 Qed.
 Theorem decide_positive_type_using_total (guards : typed_view_attempt (Σ := Σ))
- {Γ A s} (guards_total : neutral_guard_queries_total guards Γ A) (sorted : ∥ typing Σ Γ A (tSort s) ∥)
+ {Γ A s} (guards_total : neutral_guard_queries_total guards Γ A) (sorted : ∥ Σ ⨾ Γ ⊢ A : tSort s ∥)
  (positive : declarative_positive_type Σ Γ A) :
  decide_positive_type_typed_using wfΣ hInj hHeads hNorm hComparison guards sorted <> None.
 Proof.
@@ -1778,7 +1778,7 @@ Lemma guard_position_app Γ na sa sb A B f a q
  (nonfix : PCUICNormalSyntax.isFixApp f = false)
  (position : retained_guard_position (Σ := Σ) Γ (tApp na sa sb A B f a) q) :
  (quot_eliminator_headb Σ f = false /\ retained_guard_position (Σ := Σ) Γ f q) \/
- (quot_eliminator_headb Σ f = true /\ (exists Targ, ∥ typing Σ Γ a Targ * is_relevant typing Σ Γ Targ ∥)
+ (quot_eliminator_headb Σ f = true /\ (exists Targ, ∥ (Σ ⨾ Γ ⊢ a : Targ) * is_relevant typing Σ Γ Targ ∥)
    /\ retained_guard_position (Σ := Σ) Γ a q).
 Proof.
  depelim position.
@@ -1854,9 +1854,9 @@ Qed.
 Definition has_singleton_guard Γ t : Prop :=
  exists q, retained_guard_position (Σ := Σ) Γ t q /\ singleton_guard_term q.
 Lemma annotated_relevant_argument {Γ t ds idx args narg a T Targ}
- (shape : t = mkApps (tFix ds idx) args) (typed : typing Σ Γ t T)
+ (shape : t = mkApps (tFix ds idx) args) (typed : Σ ⨾ Γ ⊢ t : T)
  (selected : nth_error args narg = Some a)
- (argument : typing Σ Γ a.(aa_arg) Targ)
+ (argument : Σ ⨾ Γ ⊢ a.(aa_arg) : Targ)
  (relevant : is_relevant typing Σ Γ Targ) : isSortRel a.(aa_sdom) Relevant.
 Proof.
  rewrite shape in typed.
@@ -1869,9 +1869,9 @@ Proof.
 Qed.
 Lemma find_fix_argument_query_total Γ t ds idx args
  (spine : decompose_app t = (tFix ds idx,args))
- (later : forall u, size u < size t -> forall T, ∥ typing Σ Γ u T ∥ -> option (retained_guard_query (Σ := Σ) Γ u))
+ (later : forall u, size u < size t -> forall T, ∥ Σ ⨾ Γ ⊢ u : T ∥ -> option (retained_guard_query (Σ := Σ) Γ u))
  (later_total : forall u lower T typed, has_singleton_guard Γ u -> later u lower T typed <> None)
- T (typed : ∥ typing Σ Γ t T ∥) (guard : has_singleton_guard Γ t) :
+ T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (guard : has_singleton_guard Γ t) :
  find_fix_argument_query Γ t later T typed <> None.
 Proof.
  destruct guard as [q [position singleton]].
@@ -1901,9 +1901,9 @@ Proof.
  - specialize (elimination Sort.sSProp). discriminate.
 Qed.
 Lemma find_retained_guard_query_body_total Γ t
- (later : forall u, size u < size t -> forall T, ∥ typing Σ Γ u T ∥ -> option (retained_guard_query (Σ := Σ) Γ u))
+ (later : forall u, size u < size t -> forall T, ∥ Σ ⨾ Γ ⊢ u : T ∥ -> option (retained_guard_query (Σ := Σ) Γ u))
  (later_total : forall u lower T typed, has_singleton_guard Γ u -> later u lower T typed <> None)
- T (typed : ∥ typing Σ Γ t T ∥) (guard : has_singleton_guard Γ t) :
+ T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥) (guard : has_singleton_guard Γ t) :
  find_retained_guard_query_body wfΣ Γ t later T typed <> None.
 Proof.
  destruct guard as [q [position singleton]].
@@ -1959,16 +1959,16 @@ Proof.
    exfalso. eapply later_total; [exists q; split; [eapply guard_position_upA; eassumption|exact singleton]|exact result].
 Qed.
 Lemma find_retained_guard_query_fix_total Γ t (accessible : Acc (ltof term size) t) :
- forall T (typed : ∥ typing Σ Γ t T ∥), has_singleton_guard Γ t ->
+ forall T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥), has_singleton_guard Γ t ->
  @Fix_F term (ltof term size)
-   (fun source => forall U, ∥ typing Σ Γ source U ∥ -> option (retained_guard_query (Σ := Σ) Γ source))
+   (fun source => forall U, ∥ Σ ⨾ Γ ⊢ source : U ∥ -> option (retained_guard_query (Σ := Σ) Γ source))
    (find_retained_guard_query_body wfΣ Γ) t accessible T typed <> None.
 Proof.
  revert t accessible. fix IH 2. intros t [accessible] T typed guard.
  cbn [Fix_F]. eapply find_retained_guard_query_body_total; [|exact guard].
  intros u lower U typedU guardU. exact (IH u (accessible u lower) U typedU guardU).
 Qed.
-Theorem find_retained_guard_query_total Γ t T (typed : ∥ typing Σ Γ t T ∥)
+Theorem find_retained_guard_query_total Γ t T (typed : ∥ Σ ⨾ Γ ⊢ t : T ∥)
  (guard : has_singleton_guard Γ t) : find_retained_guard_query wfΣ Γ t T typed <> None.
 Proof.
  pose proof guard as [q [position singleton]].
@@ -2231,9 +2231,9 @@ Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst
  (hComparison : ∥ DeclarativeComparisonInjectivity Σ ∥).
 Lemma try_product_components_with_origins_total
     {Γ na sa sb dom cod na' sa' sb' dom' cod' T}
-    (hl : ∥ typing Σ Γ (tProd na sa sb dom cod) T ∥)
-    (hr : ∥ typing Σ Γ (tProd na' sa' sb' dom' cod') T ∥)
-    {Δ R} (own : ∥ typing Σ Δ (tProd na' sa' sb' dom' cod') R ∥)
+    (hl : ∥ Σ ⨾ Γ ⊢ tProd na sa sb dom cod : T ∥)
+    (hr : ∥ Σ ⨾ Γ ⊢ tProd na' sa' sb' dom' cod' : T ∥)
+    {Δ R} (own : ∥ Σ ⨾ Δ ⊢ tProd na' sa' sb' dom' cod' : R ∥)
     (contexts : ∥ EC.ctx_moves (Σ := Σ) Γ Δ ∥)
     (annots : eq_binder_annot na na')
     (sortsA : compare_sort Σ Conv sa sa') (wsA : wf_sort Σ sa) (wsA' : wf_sort Σ sa')

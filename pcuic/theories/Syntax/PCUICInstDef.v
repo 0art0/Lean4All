@@ -73,5 +73,7 @@ Definition well_subst {cf} {gc : GuardChecker} Σ (Γ : context) σ (Δ : contex
     Σ ;;; Δ |- σ x : ((lift0 (S x)) (decl_type decl)).[ σ ]) ×
   usubst Γ σ Δ.
 
-Notation "Σ ;;; Δ ⊢ σ : Γ" :=
+Notation "Σ ⨾ Δ ⊢s σ : Γ" :=
   (well_subst Σ Γ σ Δ) (at level 50, Δ, σ, Γ at next level).
+Notation "Σ ;;; Δ ⊢s σ : Γ" :=
+  (well_subst Σ Γ σ Δ) (at level 50, Δ, σ, Γ at next level, only parsing).

@@ -84,9 +84,9 @@ Qed.
     whatever the node's own annotations say, since they are convertible to
     the product's components by product injectivity. *)
 Lemma spine_step {Γ na sA sB A B f a U na' sA' sB' A' B'} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U ->
-  Σ ;;; Γ |- f : tProd na' sA' sB' A' B' ->
-  Σ ;;; Γ |- a : A' × Σ ;;; Γ |- tApp na sA sB A B f a : B' {0 := a}.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
+  Σ ⨾ Γ ⊢ f : tProd na' sA' sB' A' B' ->
+  Σ ⨾ Γ ⊢ a : A' × Σ ⨾ Γ ⊢ tApp na sA sB A B f a : B' {0 := a}.
 Proof.
   intros h hf'.
   pose proof (annotated_app_head h) as hf.
@@ -112,7 +112,7 @@ Proof. intros [_ [s0 [_ [[e er]]]]]. cbn in *. subst. exact er. Qed.
 
 (** A single conversion is a chain. *)
 Lemma chain_of_conv {Γ X Y s} :
-  convSpec0 typing Σ Γ  X Y (tSort s) -> Chain Σ Γ X Y.
+  Σ ⨾ Γ ⊢ X ≡ Y : tSort s -> Chain Σ Γ X Y.
 Proof. intro c. exact (chain_cons (existT _ s c) (chain_nil _ _ _)). Qed.
 
 (** An application step along a chain of products: the two application
@@ -121,12 +121,12 @@ Proof. intro c. exact (chain_cons (existT _ s c) (chain_nil _ _ _)). Qed.
     with the left annotations is first compared at its own annotations and
     then re-annotated through [normal_app_codomain_transport]. *)
 Lemma conv_app_step {Γ na sA sB A B f a U na' na'' sA' sB' A' B' f' a'} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U ->
-  Σ ;;; Γ |- f' : tProd na' sA' sB' A' B' ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
+  Σ ⨾ Γ ⊢ f' : tProd na' sA' sB' A' B' ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na'' sA' sB' A' B') ->
-  convSpec0 typing Σ Γ  f f' (tProd na sA sB A B) ->
-  convSpec0 typing Σ Γ  a a' A ->
-  convSpec0 typing Σ Γ  (tApp na sA sB A B f a) (tApp na' sA' sB' A' B' f' a') (B {0 := a}).
+  Σ ⨾ Γ ⊢ f ≡ f' : tProd na sA sB A B ->
+  Σ ⨾ Γ ⊢ a ≡ a' : A ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a ≡ tApp na' sA' sB' A' B' f' a' : (B {0 := a}).
 Proof.
   intros h hf' hc hff haa.
   destruct (conv_typing wfΣ _  _ _ _ hff) as [hf hf'L].
@@ -158,9 +158,9 @@ Qed.
 (** Chain related products have chain related codomains at converting
     arguments. *)
 Lemma prod_cod_chain {Γ na sA sB A B na' sA' sB' A' B' s0 a a'} :
-  Σ ;;; Γ |- tProd na sA sB A B : tSort s0 ->
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : tSort s0 ->
   Chain Σ Γ (tProd na sA sB A B) (tProd na' sA' sB' A' B') ->
-  convSpec0 typing Σ Γ  a a' A ->
+  Σ ⨾ Γ ⊢ a ≡ a' : A ->
   Chain Σ Γ (B {0 := a}) (B' {0 := a'}).
 Proof.
   intros hp hc haa.
@@ -191,11 +191,11 @@ Qed.
 Lemma quot_spine_injective {Γ t quot declq ι ι' na1 sa1 sb1 A1 B1 a1 na2 sa2 sb2 A2 B2 a2
     na1' sa1' sb1' A1' B1' a1' na2' sa2' sb2' A2' B2' a2'} :
   declared_constant Σ quot declq -> declq.(cst_quot) = Some QuotType ->
-  Σ ;;; Γ |- t : tApp na2 sa2 sb2 A2 B2 (tApp na1 sa1 sb1 A1 B1 (tConst quot ι) a1) a2 ->
-  Σ ;;; Γ |- t : tApp na2' sa2' sb2' A2' B2' (tApp na1' sa1' sb1' A1' B1' (tConst quot ι') a1') a2' ->
+  Σ ⨾ Γ ⊢ t : tApp na2 sa2 sb2 A2 B2 (tApp na1 sa1 sb1 A1 B1 (tConst quot ι) a1) a2 ->
+  Σ ⨾ Γ ⊢ t : tApp na2' sa2' sb2' A2' B2' (tApp na1' sa1' sb1' A1' B1' (tConst quot ι') a1') a2' ->
   [× cmp_universe_instance (eq_universe Σ ) ι ι',
-     convSpec0 typing Σ Γ  a1 a1' A1 &
-     convSpec0 typing Σ Γ  a2 a2' A2].
+     Σ ⨾ Γ ⊢ a1 ≡ a1' : A1 &
+     Σ ⨾ Γ ⊢ a2 ≡ a2' : A2].
 Proof.
   intros dq hq h h'.
   destruct (annotated_typing_boundary (wfΣ := wfΣ) h) as [s hs].
@@ -227,9 +227,9 @@ Lemma subst_cons_simpl a σ t : subst [a] 0 (subst σ 1 t) = subst (a :: σ) 0 t
 Proof. change (a :: σ) with ([a] ++ σ). now rewrite subst_app_simpl. Qed.
 
 Lemma spine_step_subst {Γ na sA sB A B f a U σ na' sA' sB' A' B'} :
-  Σ ;;; Γ |- tApp na sA sB A B f a : U ->
-  Σ ;;; Γ |- f : subst0 σ (tProd na' sA' sB' A' B') ->
-  Σ ;;; Γ |- a : subst0 σ A' × Σ ;;; Γ |- tApp na sA sB A B f a : subst0 (a :: σ) B'.
+  Σ ⨾ Γ ⊢ tApp na sA sB A B f a : U ->
+  Σ ⨾ Γ ⊢ f : subst0 σ (tProd na' sA' sB' A' B') ->
+  Σ ⨾ Γ ⊢ a : subst0 σ A' × Σ ⨾ Γ ⊢ tApp na sA sB A B f a : subst0 (a :: σ) B'.
 Proof.
   intros h hf. cbn in hf. destruct (spine_step h hf) as [ha happ].
   split; [exact ha|]. now rewrite <- subst_cons_simpl.
@@ -241,8 +241,8 @@ Lemma quot_lift_reduct_retyping Γ lift u decl mk u' decl' n1 n2 n3 n4 n5 n6 mk1
   declared_constant Σ mk decl' -> decl'.(cst_quot) = Some QuotMk ->
   n6.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
   quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
-  Σ ;;; Γ |- mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
-  Σ ;;; Γ |- tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
+  Σ ⨾ Γ ⊢ mkApps (tConst lift u) [n1; n2; n3; n4; n5; n6] : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
 Proof.
   intros d hk d' hk' e6 hdom h.
   destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq hq hty _ _ hrq hrm]]]]].
@@ -353,8 +353,8 @@ Lemma quot_ind_reduct_retyping Γ ind u decl mk u' decl' n1 n2 n3 n4 n5 mk1 mk2 
   n5.(aa_arg) = mkApps (tConst mk u') [mk1; mk2; mk3] ->
   principal_annotsb decl'.(cst_type)@[u'] [mk1; mk2; mk3] = true ->
   quot_function_domain decl.(cst_type) u n1 n2 n3 = Some (tProd na sA sB A B) ->
-  Σ ;;; Γ |- mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
-  Σ ;;; Γ |- tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
+  Σ ⨾ Γ ⊢ mkApps (tConst ind u) [n1; n2; n3; n4; n5] : T ->
+  Σ ⨾ Γ ⊢ tApp na sA sB A B n4.(aa_arg) mk3.(aa_arg) : T.
 Proof.
   intros d hk d' hk' e5 hpr hdom h.
   destruct (quot_declared_schema d hk) as [quot [mkr [eq [declq [dq hq hty hun _ hrq hrm]]]]].

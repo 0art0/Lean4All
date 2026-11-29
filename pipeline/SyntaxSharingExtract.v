@@ -1,0 +1,107 @@
+(* Distributed under the terms of the MIT license. *)
+From MetaRocq.Template Require TemplateSyntaxSharing TemplateSyntaxSummary.
+From Stdlib Require Extraction.
+Extract Constant TemplateSyntaxSharing.syntax_state => "Ast.term Syntax_sharing.state".
+Extract Constant TemplateSyntaxSharing.syntax_with_state => "Syntax_sharing.with_state".
+Extract Constant TemplateSyntaxSharing.syntax_share_lift => "Syntax_sharing.node_lift".
+Extract Constant TemplateSyntaxSharing.syntax_share_lift_root => "Syntax_sharing.lift".
+Extract Constant TemplateSyntaxSharing.syntax_share_subst => "Syntax_sharing.node_subst".
+Extract Constant TemplateSyntaxSharing.syntax_share_subst_root => "Syntax_sharing.subst".
+Extract Constant TemplateSyntaxSharing.syntax_share_closed => "Syntax_sharing.closed".
+Extract Inlined Constant TemplateSyntaxSharing.syntax_equal => "(fun reference efficient -> efficient ())".
+(** Eliminate proof-index arguments before strict OCaml application; otherwise
+    they would evaluate the reference traversal as well as the shared one. *)
+Extraction Inline TemplateSyntaxSharing.syntax_pure TemplateSyntaxSharing.syntax_one
+ TemplateSyntaxSharing.syntax_two TemplateSyntaxSharing.syntax_three.
+Extraction Implicit TemplateSyntaxSharing.syntax_map [f].
+Extraction Implicit TemplateSyntaxSharing.syntax_option_map [f].
+Extraction Implicit TemplateSyntaxSharing.syntax_predicate [f g].
+Extraction Implicit TemplateSyntaxSharing.syntax_def [f g].
+Extraction Implicit TemplateSyntaxSharing.syntax_branch [f].
+(* These smart maps only reuse the original immutable record/list when every
+   transformed child is physically unchanged; all other results are rebuilt. *)
+Extract Constant TemplateSyntaxSharing.syntax_map => "(fun mapped xs -> Syntax_sharing.smart_map mapped xs)".
+Extract Constant TemplateSyntaxSharing.syntax_option_map => "(fun mapped xs -> Syntax_sharing.smart_option mapped xs)".
+Extract Constant TemplateSyntaxSharing.syntax_predicate => "(fun mapped under p -> Syntax_sharing.smart_predicate mapped under p)".
+Extract Constant TemplateSyntaxSharing.syntax_def => "(fun mapped under d -> Syntax_sharing.smart_def mapped under d)".
+Extract Constant TemplateSyntaxSharing.syntax_branch => "(fun mapped k b -> Syntax_sharing.smart_branch mapped k b)".
+
+From MetaRocq.SafeChecker Require TemplateSyntaxSharingScope.
+Extract Constant TemplateSyntaxSharingScope.template_syntax_scope =>
+ "(fun p -> { p with Partial.value = (fun ready -> Syntax_sharing.with_scope (fun () -> Whnf_memo.with_scope (fun () -> p.Partial.value ready))) })".
+
+(* Replay of completed weak-head answers within one declaration scope.
+   TemplateConversionWhnfReplay.v proves that the split reference graph gives
+   one answer to a weak-head request and that a step returning that answer
+   runs as the reference step. Trusted: a key match of whnf_memo.ml implies
+   Rocq equality of declarations, universe comparison, context and term, and
+   an entry is written only with the answer returned by a completed run of
+   the reference tree for its key. *)
+From MetaRocq.SafeChecker Require TemplateConversionPartial TemplateConversionWhnfReplay.
+Extract Constant TemplateConversionPartial.TemplatePartial.whnf_share =>
+ "(fun declarations universes context term reference -> Whnf_memo.share declarations universes context term reference)".
+
+(* Sharing of positive argument comparisons within one declaration scope.
+   Trusted: a key match of argument_memo.ml implies Rocq equality of level,
+   declarations, universe comparison, backend, context and both terms, and
+   an entry is written only when the reference returned [Some true] for its
+   key. Such an answer is sound whenever it is returned
+   (UntypedOpaqueCorrectness.v); declines are not stored. The lemmas of
+   UntypedOpaqueReplay.v are sanity lemmas about the source hook, not the
+   justification, which argument_memo.ml states. The level is a constant
+   constructor, an immediate integer in OCaml (asserted in
+   argument_memo_tests.ml). *)
+From MetaRocq.UntypedSafeChecker Require UntypedOpaqueConversion UntypedOpaqueReplay.
+Extract Constant UntypedOpaqueConversion.argument_share =>
+ "(fun level declarations universes backend context left right reference -> Argument_memo.share (Obj.magic level : int) declarations universes backend context left right reference)".
+
+Extract Constant TemplateSyntaxSharing.syntax_node_rel => "Syntax_sharing.smart_node_rel".
+Extract Constant TemplateSyntaxSharing.syntax_node_var => "Syntax_sharing.smart_node_var".
+Extract Constant TemplateSyntaxSharing.syntax_node_evar => "Syntax_sharing.smart_node_evar".
+Extract Constant TemplateSyntaxSharing.syntax_node_sort => "Syntax_sharing.smart_node_sort".
+Extract Constant TemplateSyntaxSharing.syntax_node_cast => "Syntax_sharing.smart_node_cast".
+Extract Constant TemplateSyntaxSharing.syntax_node_prod => "Syntax_sharing.smart_node_prod".
+Extract Constant TemplateSyntaxSharing.syntax_node_lambda => "Syntax_sharing.smart_node_lambda".
+Extract Constant TemplateSyntaxSharing.syntax_node_letin => "Syntax_sharing.smart_node_letin".
+Extract Constant TemplateSyntaxSharing.syntax_node_app => "Syntax_sharing.smart_node_app".
+Extract Constant TemplateSyntaxSharing.syntax_node_const => "Syntax_sharing.smart_node_const".
+Extract Constant TemplateSyntaxSharing.syntax_node_ind => "Syntax_sharing.smart_node_ind".
+Extract Constant TemplateSyntaxSharing.syntax_node_construct => "Syntax_sharing.smart_node_construct".
+Extract Constant TemplateSyntaxSharing.syntax_node_case => "Syntax_sharing.smart_node_case".
+Extract Constant TemplateSyntaxSharing.syntax_node_proj => "Syntax_sharing.smart_node_proj".
+Extract Constant TemplateSyntaxSharing.syntax_node_fix => "Syntax_sharing.smart_node_fix".
+Extract Constant TemplateSyntaxSharing.syntax_node_cofix => "Syntax_sharing.smart_node_cofix".
+Extract Constant TemplateSyntaxSharing.syntax_node_array => "Syntax_sharing.smart_node_array".
+Extract Constant TemplateSyntaxSharing.syntax_node_nat => "Syntax_sharing.smart_node_nat".
+Extract Constant TemplateSyntaxSharing.syntax_node_apps => "Syntax_sharing.smart_node_apps".
+
+Extract Constant TemplateSyntaxSharing.syntax_share_instance => "Syntax_sharing.universe_instance".
+
+Extract Constant TemplateSyntaxSharing.syntax_share_supported => "Syntax_sharing.supported".
+
+(** Term equality answers [true] on physically equal terms before running the
+    reference comparison. Trusted: OCaml physical equality of two extracted
+    terms implies their equality as Rocq terms; the answer [true] is then the
+    reference answer by [TemplateSyntaxEquality.eqb_template_term_physical]. *)
+From MetaRocq.TemplatePCUIC Require TemplateSyntaxEquality.
+Extract Inlined Constant TemplateSyntaxEquality.template_physical_shortcut =>
+ "(fun x y reference -> x == y || reference ())".
+
+(* Replay tables of the native weak head evaluator (oracle_memo.ml). The three
+   constants are identities in Rocq. Trusted: a key match of oracle_memo.ml
+   implies Rocq equality of declarations, universe comparison, rule, context
+   and term; the call sites never pair one universe comparison (one record
+   in memory) with two different pairs of validity tests, so the validity
+   tests of a registration are determined by its key (header of
+   oracle_memo.ml). The fuel is not in the key: a replayed answer is an
+   answer of the evaluator at some fuel for the same key, which
+   [evaluator_sound] covers at every fuel; no monotonicity in the fuel is
+   claimed or used. *)
+From MetaRocq.UntypedSafeChecker Require OracleWhnfEvaluator.
+From MetaRocq.SafeChecker Require TemplateNatOracleProposal.
+Extract Constant OracleWhnfEvaluator.eval_share =>
+ "(fun declarations universes context term reference -> Oracle_memo.share declarations universes context term reference)".
+Extract Constant TemplateNatOracleProposal.oracle_registration_share =>
+ "(fun declarations universes ind boolean registration -> Oracle_memo.registration declarations universes ind boolean registration)".
+Extract Constant TemplateNatOracleProposal.oracle_rule_scope =>
+ "(fun ind flags run -> Oracle_memo.with_rule ind flags run)".

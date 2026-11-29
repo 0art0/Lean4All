@@ -30,7 +30,7 @@ Context {cf : checker_flags} {gc : GuardChecker} {Σ : global_env_ext} {wfΣ : w
 (** The body of a well typed let is typed in its definition context, even
     when the last typing rule changes the type of the whole let. *)
 Lemma inversion_LetIn_body {Γ} {na : aname} {sd b B t A T} :
-  Σ ;;; Γ |- tLetIn na sd b B t A : T -> ∑ A, Σ ;;; Γ ,, vdef na sd b B |- t : A.
+  Σ ⨾ Γ ⊢ tLetIn na sd b B t A : T -> ∑ A, Σ ⨾ Γ ,, vdef na sd b B ⊢ t : A.
 Proof using All.
   intros H. depind H.
   1: (eexists; eassumption).
@@ -38,8 +38,8 @@ Proof using All.
 Qed.
 
 Lemma inversion_Prod_codom {Γ na sA sB A B T} :
-  Σ ;;; Γ |- tProd na sA sB A B : T ->
-  Σ ;;; Γ ,, vass na sA A |- B : tSort sB.
+  Σ ⨾ Γ ⊢ tProd na sA sB A B : T ->
+  Σ ⨾ Γ ,, vass na sA A ⊢ B : tSort sB.
 Proof using Type.
   clear wfΣ. intro h. depind h; eauto.
 Qed.
@@ -52,7 +52,7 @@ Qed.
     type is left open, which is what lets the [tLetIn] case go through, its
     inversion producing a type that is not a sort. *)
 Lemma it_mkProd_or_LetIn_wf_local (Δ : context) :
-  forall Γ s B T, Σ ;;; Γ |- it_mkProd_or_LetIn Δ s B : T -> wf_local Σ (Γ ,,, Δ).
+  forall Γ s B T, Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s B : T -> wf_local Σ (Γ ,,, Δ).
 Proof using All.
   induction Δ using ctx_length_rev_ind; intros Γ0 s B T h.
   - exact (typing_wf_local h).
@@ -71,8 +71,8 @@ Qed.
     for a body that is a sort: [PCUICValidity.inversion_Sort_wf] then says the
     sort is well formed, which is what an [arity_spine] into a sort asks for. *)
 Lemma it_mkProd_or_LetIn_body (Δ : context) :
-  forall Γ s B T, Σ ;;; Γ |- it_mkProd_or_LetIn Δ s B : T ->
-    ∑ T', Σ ;;; Γ ,,, Δ |- B : T'.
+  forall Γ s B T, Σ ⨾ Γ ⊢ it_mkProd_or_LetIn Δ s B : T ->
+    ∑ T', Σ ⨾ Γ ,,, Δ ⊢ B : T'.
 Proof using All.
   induction Δ using ctx_length_rev_ind; intros Γ0 s B T h.
   - exists T. exact h.

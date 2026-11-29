@@ -113,7 +113,7 @@ Local Abbreviation csize c := (certified_derivation_size _ c).
 
 Definition template_retained_red_typing_statement j : Type :=
   match j with
-  | C.nj_red Γ t u => forall A, typing Σ Γ t A -> typing Σ Γ u A
+  | C.nj_red Γ t u => forall A, Σ ⨾ Γ ⊢ t : A -> Σ ⨾ Γ ⊢ u : A
   | _ => unit
   end.
 

@@ -1,3 +1,5 @@
+From MetaRocq.Template Require Import TemplateSyntaxSharing.
+From MetaRocq.TemplatePCUIC Require Import TemplateNatLiteralComparison.
 (* Distributed under the terms of the MIT license. *)
 (** Direct Template comparison with separate contexts and assigned types.
     Reduction, inference and binder descent preserve each operand's context.
@@ -17,6 +19,7 @@ Module T := Ast.
 Module E := Ast.Env.
 Module B := TemplateBasicAst.
 
+#[local] Existing Instance TemplateSyntaxSharing.syntax_instance_term | 0.
 Inductive template_split_request :=
 | split_local (q : template_request)
 | split_compare (Γ : E.context) (A : T.term) (s : sort)
@@ -71,7 +74,7 @@ Fixpoint arguments Γ Δ A B xs ys : action bool :=
      if eqb na.(binder_relevance) nb.(binder_relevance) then
        and_then (compare Γ dom (template_relevance_sort na.(binder_relevance))
          Δ dom' (template_relevance_sort nb.(binder_relevance)) x y)
-         (fun _ => arguments Γ Δ (T.subst0 [x] cod) (T.subst0 [y] cod') xs ys)
+         (fun _ => arguments Γ Δ (TemplateSyntaxSharing.shared_subst0 [x] cod) (TemplateSyntaxSharing.shared_subst0 [y] cod') xs ys)
      else o_ret (Some false)
    | _,_ => o_ret None
    end
@@ -98,14 +101,14 @@ Fixpoint telescope Γ Δ values values' (tel tel' : E.context) xs ys : action bo
    if eqb d.(B.decl_name).(binder_relevance) e.(B.decl_name).(binder_relevance) then
      match d.(B.decl_body),e.(B.decl_body) with
      | Some body,Some body' =>
-       telescope Γ Δ (T.subst0 values body :: values) (T.subst0 values' body' :: values')
+       telescope Γ Δ (TemplateSyntaxSharing.shared_subst0 values body :: values) (TemplateSyntaxSharing.shared_subst0 values' body' :: values')
          tel tel' xs ys
      | None,None =>
        match xs,ys with
        | x::xs,y::ys =>
-         and_then (compare Γ (T.subst0 values d.(B.decl_type))
+         and_then (compare Γ (TemplateSyntaxSharing.shared_subst0 values d.(B.decl_type))
            (template_relevance_sort d.(B.decl_name).(binder_relevance))
-           Δ (T.subst0 values' e.(B.decl_type))
+           Δ (TemplateSyntaxSharing.shared_subst0 values' e.(B.decl_type))
            (template_relevance_sort e.(B.decl_name).(binder_relevance)) x y)
            (fun _ => telescope Γ Δ (x::values) (y::values') tel tel' xs ys)
        | _,_ => pure (Some false)
@@ -131,9 +134,9 @@ Definition recursive_block Γ Δ (ds es : B.mfixpoint T.term) : action bool :=
        eqb d.(B.dname).(binder_relevance) e.(B.dname).(binder_relevance)
      then types Γ Δ d.(B.dtype) e.(B.dtype) else pure (Some false)) ds es)
    (fun _ => compare_list (fun d e =>
-     compare (template_fix_context ds ++ Γ) (T.lift (List.length ds) 0 d.(B.dtype))
+     compare (template_fix_context ds ++ Γ) (TemplateSyntaxSharing.shared_lift (List.length ds) 0 d.(B.dtype))
        (template_relevance_sort d.(B.dname).(binder_relevance))
-       (template_fix_context es ++ Δ) (T.lift (List.length es) 0 e.(B.dtype))
+       (template_fix_context es ++ Δ) (TemplateSyntaxSharing.shared_lift (List.length es) 0 e.(B.dtype))
        (template_relevance_sort e.(B.dname).(binder_relevance)) d.(B.dbody) e.(B.dbody)) ds es).
 
 Definition context_relevances (xs ys : list aname) :=
@@ -228,13 +231,14 @@ Definition record_step declarations universes Γ Δ ind inst args inst' args' t 
 Definition compare_step declarations universes Γ A s Δ B r t u : action bool :=
  if template_partial_shortcut t u then pure (Some true) else
  if Sort.is_sprop s && Sort.is_sprop r then pure (Some true) else
+ if template_native_disjoint t u then pure (Some false) else
  let* A' := head Γ A in let* B' := head Δ B in
  match A',B' with
  | T.tProd na dom cod,T.tProd nb dom' cod' =>
    if eqb na.(binder_relevance) nb.(binder_relevance) then
      let* f := head Γ t in let* g := head Δ u in
      compare (E.vass na dom :: Γ) cod s (E.vass nb dom' :: Δ) cod' r
-       (T.mkApps (T.lift 1 0 f) [T.tRel 0]) (T.mkApps (T.lift 1 0 g) [T.tRel 0])
+       (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 f) [T.tRel 0]) (T.mkApps (TemplateSyntaxSharing.shared_lift 1 0 g) [T.tRel 0])
    else pure (Some false)
  | T.tProd _ _ _,_ | _,T.tProd _ _ _ => pure (Some false)
  | _,_ =>
@@ -422,16 +426,42 @@ Definition template_split_shared_request (q : template_split_request) : bool :=
  | _ => true
  end.
 
-Class template_split_backend (declarations : E.global_declarations)
+(** The runner is computational data. Its refinement proof belongs to the
+    backend interface used by correctness proofs, not to executable inputs. *)
+Class template_split_driver (declarations : E.global_declarations)
     (universes : template_universe_comparison) := {
  (** Completed environments admit the recursive ordinary comparator. Pending
      signatures retain their dedicated staged reference contract. *)
  template_backend_completed : bool;
+ (** A specialized frontend may explicitly select split execution. Certified
+     shortcuts instead retain the recursive ordinary comparison policy. *)
+ template_backend_prefer_split : bool;
+ (** Optional one-context entry proposal. None is a decline, not a request to
+     execute the typed split reference. Correctness is supplied by the source
+     contract, independently of the split executor's refinement laws. *)
+ (** Selected local requests may use the refined executor directly. *)
+ template_backend_execute_selected : template_split_request -> bool;
+ template_backend_conversion_probe : E.context -> T.term -> T.term -> partial (option bool);
  template_split_body : forall q, orec template_split_request template_split_response (template_split_response q);
- template_split_body_step : forall q, template_split_shared_request q = true ->
-   template_split_body q = TemplateSplit.step declarations universes q
+ template_split_execute : forall q, partial (template_split_response q)
 }.
 Arguments template_backend_completed {declarations universes} {_}.
+Arguments template_backend_prefer_split {declarations universes} {_}.
+Arguments template_backend_execute_selected {declarations universes} {_} _.
+Arguments template_backend_conversion_probe {declarations universes} {_} _ _ _.
+
+Class template_split_backend (declarations : E.global_declarations)
+    (universes : template_universe_comparison) := {
+ template_backend_driver :> template_split_driver declarations universes;
+ template_split_body_step : forall q, template_split_shared_request q = true ->
+   template_split_body q = TemplateSplit.step declarations universes q;
+ template_split_execute_graph : forall q (witness : defined (template_split_execute q)),
+   graph template_split_body q (value (template_split_execute q) witness);
+ template_split_graph_execute : forall q result,
+   graph template_split_body q result -> template_split_execute q ↦ result
+}.
+#[global] Existing Instance template_backend_driver.
+
 Arguments template_split_body {declarations universes} {_} q.
 Arguments template_split_body_step {declarations universes} {_} q _.
 
@@ -443,11 +473,25 @@ Ltac template_split_unfold backend :=
      rw (@template_split_body_step _ _ backend q eq_refl)
  end.
 
+Definition template_reference_backend declarations universes (completed : bool)
+ (body : forall q, orec template_split_request template_split_response (template_split_response q))
+ (shared : forall q, template_split_shared_request q = true ->
+   body q = TemplateSplit.step declarations universes q) : template_split_backend declarations universes.
+Proof.
+ refine {| template_backend_driver :=
+   {| template_backend_completed := completed; template_backend_prefer_split := false;
+      template_backend_execute_selected := fun _ => false;
+      template_backend_conversion_probe := fun _ _ _ => p_ret None;
+      template_split_body := body; template_split_execute := computational_pfix body |};
+   template_split_body_step := shared |}.
+ - apply computational_pfix_graph.
+ - intros q result execution. now apply computational_pfix_graph_iff.
+Defined.
+
 #[global] Instance template_completed_backend declarations universes :
     template_split_backend declarations universes | 100 :=
- {| template_backend_completed := true;
-    template_split_body := TemplateSplit.step declarations universes;
-    template_split_body_step := fun _ _ => eq_refl |}.
+ template_reference_backend declarations universes true (TemplateSplit.step declarations universes)
+   (fun _ _ => eq_refl).
 
 Section Execution.
 Context (declarations : E.global_declarations) (universes : template_universe_comparison).

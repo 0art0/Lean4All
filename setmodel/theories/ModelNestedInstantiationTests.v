@@ -19,7 +19,7 @@ Context {cf : checker_flags} (wfenv : wf ngh_env.1) (modeled : env_model ngh_env
 Example nmi_checked_box v E : satisfies v (global_ext_constraints ngh_env) ->
  sat_ctx (genv_of ngh_env.1.(declarations)) v
    (subst_env (genv_of ngh_env.1.(declarations)) v [tRel 0] 0 E)
-   (subst_instance [] [nested_binder_decl nmd_parameter]) ->
+   [nested_binder_decl nmd_parameter]@[[]] ->
  interp (genv_of ngh_env.1.(declarations)) v E (nested_constructor_instance [] [tRel 0] nab_source) ≡
  interp (nested_marker_env (genv_of ngh_env.1.(declarations)) ngh_self (mkInd nm_target 0) [] [tRel 0]
    (subst_env (genv_of ngh_env.1.(declarations)) v [tRel 0] 0 E)) v E
