@@ -1,8 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** * What a checked environment gives the exporter
 
-    The export format has no node for [tVar], [tEvar] and the primitive
-    literals [tInt], [tFloat], [tString] and [tArray].  This file shows that
+    The export format excludes [tVar], [tEvar], and [tArray]. This file shows that
     nothing the checker returns needs one:
 
     - the export library's [exportable] (of the JSON format,
@@ -13,9 +12,9 @@
       environment's declarations;
     - [Ast.mkApps] keeps that shape of applications ([app_shaped]), and
       so do [trans] ([trans_app_shaped]) and [abstract_inductive_block];
-    - a typed PCUIC term has none of the excluded nodes, because no typing rule
-      concludes on them ([type_Prim] is commented out), and [trans] keeps it
-      so ([typing_trans_supported]);
+    - a typed PCUIC term in an environment with no primitive types has none
+      of the excluded nodes, and [trans] preserves this property
+      ([typing_trans_supported]);
     - so the Template translation of a well-formed PCUIC environment is
       supported ([wf_trans_global_env_supported]), and the checker
       ([TemplateDirectKernelEnvironment.check_template_kernel_environment])
@@ -46,7 +45,12 @@ Local Open Scope type_scope.
 
 Fixpoint pcuic_supported (t : term) : bool :=
   match t with
-  | tVar _ | tEvar _ _ | tPrim _ => false
+  | tVar _ | tEvar _ _ => false
+  | tPrim p =>
+      match prim_val_tag p with
+      | primInt | primFloat | primString => true
+      | primArray => false
+      end
   | tRel _ | tSort _ | tConst _ _ | tNat _ _ => true
   | tProd _ _ _ A B => pcuic_supported A && pcuic_supported B
   | tLambda _ _ _ A _ b => pcuic_supported A && pcuic_supported b
@@ -208,6 +212,7 @@ Proof.
     cbn [lift pcuic_supported]; autorewrite with map;
     unfold test_def in *; cbn in *; solve_all; try easy;
     try (repeat (f_equal; solve_all)).
+  destruct p as [tag value]. now destruct value.
 Qed.
 
 Lemma subst_supported s k t :
@@ -220,6 +225,7 @@ Proof.
     rw lift_supported. exact (nth_error_forallb e hs). }
   all: rtoProp; cbn; rw ?forallb_map; unfold test_def in *; cbn in *;
     solve_all.
+  all: destruct p as [tag value]; now destruct value.
 Qed.
 
 Lemma mapi_rec_context_supported (f : nat -> term -> term) Γ n :

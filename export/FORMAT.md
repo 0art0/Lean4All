@@ -164,7 +164,7 @@ Therefore this dialect adds Rocq-only information in exactly two ways:
 
 1. **Extra inner keys** inside a shared tag's object, which a Lean reader ignores
    (`relevance` in binders, `ind` and `npars` in `proj`).
-2. **New top-level tags** (`prop`, `ind`, `construct`, `natLit`, `cast`, `case`, `fix`, `cofix`,
+2. **New top-level tags** (`prop`, `ind`, `construct`, `natLit`, `uint63Lit`, `floatLit`, `primStringLit`, `cast`, `case`, `fix`, `cofix`,
    `unsupported`, `univs`, `retro`, `rconst`, `rinductive`), on which a Lean reader fails
    cleanly.
 
@@ -318,6 +318,9 @@ by the Rocq parser, Lean files only by the translator.
 {"ie":i,"ind":{"idx":j,"name":n,"us":[l..]}}                      tInd {| inductive_mind := n; inductive_ind := j |} u
 {"construct":{"cidx":c,"idx":j,"name":n,"us":[l..]},"ie":i}       tConstruct (n, j) c u
 {"ie":i,"natLit":{"idx":j,"name":n,"value":v}}                  tNat (n, j) v
+{"ie":i,"uint63Lit":v}                                        tInt v
+{"floatLit":{"zero":false},"ie":i}                             tFloat (+0.0)
+{"ie":i,"primStringLit":[b..]}                                 tString
 {"cast":{"expr":e,"kind":"cast"|"vmcast"|"nativecast","type":t},"ie":i}   tCast e kind t
 {"case":{"branches":[BR..],"ind":{"idx":j,"name":n},"npar":p,
          "pred":{"invert":null|[e..],"names":[B..],"params":[e..],"return":r,"us":[l..]},
@@ -340,8 +343,19 @@ by the Rocq parser, Lean files only by the translator.
   bodies are trusted by this format.
 - `pred.invert` is `null` or the list of index terms (`pinvert`). `names` lists binders in
   the stored (innermost-first) order of Template.
-- `unsupported` is written by the total printer for `tVar`, `tEvar`, `tInt`, `tFloat`,
-  `tString` and `tArray`. **No reader accepts it.** The checked printer
+- `uint63Lit` stores an unsigned integer from 0 through 2^63 − 1.
+- `primStringLit` stores the string as an array of bytes from 0 through 255,
+  bounded by Rocq's primitive string length limit.
+- `floatLit` stores Rocq's binary64 value exactly. The payload is one of
+  `{"nan":null}`, `{"zero":negative}`, `{"infinity":negative}`, or
+  `{"finite":{"exponent":e,"mantissa":m,"negative":negative}}`. The sign is a
+  Boolean. NaN uses Rocq's single NaN representation. A finite value has a
+  positive integer mantissa and a binary exponent.
+  Nonnegative exponents are decimal integers, and a negative exponent is
+  `{"negative":magnitude}` with a positive magnitude. The reader rejects finite
+  payloads outside Rocq's canonical binary64 representation.
+- `unsupported` is written by the total printer for `tVar`, `tEvar` and
+  `tArray`. **No reader accepts it.** The checked printer
   (`print_term_file_checked`, `print_env_checked`) refuses such terms instead.
 
 Example: `fun (x : nat) => x` is
@@ -471,8 +485,8 @@ Template. `nat : Set` is `sort (succ 0)`.
 
 ## 13. What is proved
 
-In `export/theories`, closed under the global context (only the primitive types
-`PrimInt63.int`, `PrimFloat.float`, `PrimString.string` appear in `Print Assumptions`):
+In `export/theories`, round-trip proofs for native scalars use Rocq's
+specifications for the primitive integer, binary64, and string implementations.
 
 - **JSON** (`ExportJson`): `parse_print_json`, `parse_print_line`, `parse_print_lines`.
 - **Terms** (`ExportJsonTerm`):
@@ -703,8 +717,8 @@ In `export/theories`, closed under the global context (only the primitive types
   `lean_back_equiv_input`, `lean_decls_in`, `lean_decls_cover` (above); combined in
   `TemplateNestedExportPipeline.run_unified_roundtrip`. Section 15 tabulates the two side by side.
 
-Exportable means: no `tVar`, `tEvar` or primitive values, and applications with a head that
-is not an application and at least one argument.
+Exportable means: no `tVar`, `tEvar` or `tArray`, and applications with
+a head that is not an application and at least one argument.
 
 ## 14. Versioning policy
 

@@ -26,6 +26,7 @@
              "pred":{"invert":null|[e..],"names":[B..],"params":[e..],"return":r,"us":[l..]},
              "relevance":r,"scrut":c},"ie":i}                            tCase (Rocq-only)
     {"fix":{"defs":[{"body":b,"name":n,"rarg":k,"relevance":r,"type":t}],"idx":k},"ie":i}  tFix, same for cofix
+    {"floatLit":{"zero":false},"ie":i}                                  tFloat (+0.0)
     {"ie":i,"unsupported":null}                                          no parser accepts it
 >>
     [B] is a binder [{"name":n,"relevance":r}]; [relevance] is absent for
@@ -40,7 +41,7 @@
     [app (.. (app f a1) ..) an], read back with [mkApp].  So that the
     chain is unique, [exportable] requires the head of an application not
     to be an application and the arguments to be nonempty.  [tVar],
-    [tEvar] and the primitive literals have no record: the total printer
+    [tEvar] and [tArray] have no record: the total printer
     prints [{"ie":i,"unsupported":null}], which no parser accepts, and
     [print_term_file_checked] refuses them.  Conversely, every parsed term
     is exportable ([parse_term_file_exportable]).
@@ -95,6 +96,10 @@
     law for term lines is an implication, so that a state can dispatch
     on the line freely. *)
 From Stdlib Require Import List NArith Lia FMapPositive FMapAVL FMapFacts.
+From Stdlib Require Import ZArith.
+From Stdlib Require Uint63.
+From Corelib Require Import FloatAxioms PrimInt63.
+From Corelib Require PrimStringAxioms.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
 From MetaRocq.Template Require Import Ast.
@@ -109,8 +114,9 @@ Definition is_nil {A} (l : list A) : bool := match l with [] => true | _ => fals
 
 Fixpoint exportable (t : term) : bool :=
   match t with
-  | tVar _ | tEvar _ _ | tInt _ | tFloat _ | tString _ | tArray _ _ _ _ => false
-  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _ => true
+  | tVar _ | tEvar _ _ | tArray _ _ _ _ => false
+  | tRel _ | tSort _ | tConst _ _ | tInd _ _ | tConstruct _ _ _ | tNat _ _
+  | tInt _ | tFloat _ | tString _ => true
   | tCast a _ b | tProd _ a b | tLambda _ a b => exportable a && exportable b
   | tLetIn _ a b c => exportable a && exportable b && exportable c
   | tApp f args => negb (isApp f) && negb (is_nil args) && exportable f && forallb exportable args
@@ -279,6 +285,9 @@ Inductive enode : Set :=
 | EFix (defs : list edef) (idx : N)
 | ECoFix (defs : list edef) (idx : N)
 | ENat (n idx value : N)
+| EInt63 (i : PrimInt63.int)
+| EFloat (f : PrimFloat.float)
+| EPrimString (s : PrimString.string)
 | EUnsupported.
 
 (** *** Payload codecs: the inner objects, lenient *)
@@ -362,6 +371,103 @@ Definition c_case_p : ljcodec (list ebranch * ((N * N) * (N * (epred * (relevanc
 Definition c_fix_p : ljcodec (list edef * N) :=
   c_object (c_lfpair (c_field "defs" (c_llist c_edef)) (c_field "idx" c_N) eq_refl).
 
+(** The JSON number codec stores naturals. A negative exponent is tagged
+    with its positive magnitude. *)
+Definition c_positive : ljcodec positive :=
+  c_lview c_N Npos (fun n => match n with Npos p => Some p | N0 => None end)
+    (fun _ => eq_refl).
+
+Definition c_exponent : ljcodec Z.
+Proof.
+  refine (c_lview (c_lalt c_N (c_tagged "negative" c_positive) (fun _ => eq_refl))
+    (fun z => match z with
+              | Z0 => inl N0 | Zpos p => inl (Npos p) | Zneg p => inr p
+              end)
+    (fun e => Some (match e with
+                   | inl N0 => Z0 | inl (Npos p) => Zpos p | inr p => Zneg p
+                   end)) _).
+  now destruct b.
+Defined.
+
+Definition c_float_finite : ljcodec (Z * (positive * bool)) :=
+  c_object_exact (c_lfpair (c_field "exponent" c_exponent)
+    (c_lfpair (c_field "mantissa" c_positive) (c_field "negative" c_bool) eq_refl) eq_refl).
+
+Definition c_spec_float : ljcodec SpecFloat.spec_float.
+Proof.
+  refine (mk_jcodec
+    (fun f => match f with
+     | SpecFloat.S754_nan => JObj [("nan", JNull)]
+     | SpecFloat.S754_zero s => JObj [("zero", JBool s)]
+     | SpecFloat.S754_infinity s => JObj [("infinity", JBool s)]
+     | SpecFloat.S754_finite s m e => JObj [("finite", jenc c_float_finite (e, (m, s)))]
+     end)
+    (fun j => match j with
+     | JObj [("nan", JNull)] => Some SpecFloat.S754_nan
+     | JObj [("zero", JBool s)] => Some (SpecFloat.S754_zero s)
+     | JObj [("infinity", JBool s)] => Some (SpecFloat.S754_infinity s)
+     | JObj [("finite", payload)] =>
+         option_map (fun '(e, (m, s)) => SpecFloat.S754_finite s m e) (jdec c_float_finite payload)
+     | _ => None
+     end) _).
+  intros b a <-. destruct b; cbv beta iota; try reflexivity.
+  now rewrite jenc_dec_eq.
+Defined.
+
+Definition c_float : ljcodec PrimFloat.float.
+Proof.
+  refine (c_lview c_spec_float FloatOps.Prim2SF
+    (fun f => if valid_binary f then Some (FloatOps.SF2Prim f) else None) _).
+  intros f. now rewrite Prim2SF_valid, SF2Prim_Prim2SF.
+Defined.
+
+Definition c_uint63 : ljcodec PrimInt63.int.
+Proof.
+  refine (c_lview c_N (fun i => Z.to_N (Uint63.to_Z i))
+    (fun n => if Z.ltb (Z.of_N n) Uint63.wB
+              then Some (Uint63.of_Z (Z.of_N n)) else None) _).
+  intro i.
+  destruct (Uint63.to_Z_bounded i) as [nonnegative in_range].
+  rewrite Z2N.id by exact nonnegative.
+  apply Z.ltb_lt in in_range.
+  now rewrite in_range, Uint63.of_to_Z.
+Defined.
+
+Definition prim_string_byte (i : PrimInt63.int) : bool :=
+  PrimInt63.eqb (PrimInt63.land i 255%uint63) i.
+
+Definition prim_string_bytes_valid (bytes : list PrimInt63.int) : bool :=
+  forallb prim_string_byte bytes &&
+  Z.leb (Z.of_nat (List.length bytes)) (Uint63.to_Z PrimString.max_length).
+
+Definition c_prim_string : ljcodec PrimString.string.
+Proof.
+  refine (c_lview (c_llist c_uint63) PrimStringAxioms.to_list
+    (fun bytes => if prim_string_bytes_valid bytes
+      then Some (PrimStringAxioms.of_list bytes) else None) _).
+  intro s.
+  assert (bytes : forallb prim_string_byte (PrimStringAxioms.to_list s) = true).
+  { apply forallb_forall.
+    apply Forall_forall.
+    pose proof (PrimStringAxioms.to_list_char63_valid s) as valid.
+    induction valid as [|i l hi _ ih]; constructor; [|exact ih].
+    unfold prim_string_byte. unfold PrimStringAxioms.char63_valid in hi.
+    now rewrite hi, Uint63.eqb_refl. }
+  assert (in_range : Z.leb (Z.of_nat (List.length (PrimStringAxioms.to_list s)))
+    (Uint63.to_Z PrimString.max_length) = true).
+  { apply Z.leb_le.
+    pose proof (PrimStringAxioms.to_list_length s) as bound.
+    apply Nat2Z.inj_le in bound.
+    rewrite Z2Nat.id in bound by apply Uint63.to_Z_bounded.
+    exact bound. }
+  assert (valid : prim_string_bytes_valid (PrimStringAxioms.to_list s) = true).
+  { unfold prim_string_bytes_valid. now apply andb_true_iff. }
+  change ((if prim_string_bytes_valid (PrimStringAxioms.to_list s)
+           then Some (PrimStringAxioms.of_list (PrimStringAxioms.to_list s))
+           else None) = Some s).
+  now rewrite valid, PrimStringAxioms.of_to_list.
+Defined.
+
 (** *** Expression lines: [{"ie":i, tag: payload}], exactly these two keys *)
 
 Definition ie_line {A} (tag : string) (c : ljcodec A) (h : keys_sorted (merge_keys ["ie"] [tag]) = true) :
@@ -387,6 +493,9 @@ Definition c_nat_p : ljcodec (N * (N * N)) :=
   c_object (c_lfpair (c_field "idx" c_N)
     (c_lfpair (c_field "name" c_N) (c_field "value" c_N) eq_refl) eq_refl).
 Definition l_nat := ie_line "natLit" c_nat_p eq_refl.
+Definition l_int63 := ie_line "uint63Lit" c_uint63 eq_refl.
+Definition l_float := ie_line "floatLit" c_float eq_refl.
+Definition l_prim_string := ie_line "primStringLit" c_prim_string eq_refl.
 Definition l_unsupported := ie_line "unsupported" c_unit eq_refl.
 
 Definition jenc_expr_line (l : N * enode) : json :=
@@ -408,19 +517,23 @@ Definition jenc_expr_line (l : N * enode) : json :=
   | EFix defs k => jenc l_fix (i, (defs, k))
   | ECoFix defs k => jenc l_cofix (i, (defs, k))
   | ENat n idx value => jenc l_nat (i, (idx, (n, value)))
+  | EInt63 n => jenc l_int63 (i, n)
+  | EFloat f => jenc l_float (i, f)
+  | EPrimString s => jenc l_prim_string (i, s)
   | EUnsupported => jenc l_unsupported (i, tt)
   end.
 
 (** The kind of an expression record. *)
 Inductive etag : Set :=
   TgBVar | TgSort | TgProp | TgConst | TgApp | TgForall | TgLam | TgLet | TgProj | TgInd
-| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgNat | TgUnsupported.
+| TgConstruct | TgCast | TgCase | TgFix | TgCoFix | TgNat | TgInt63 | TgFloat | TgPrimString | TgUnsupported.
 
 Definition etags : list (string * etag) :=
   [("bvar", TgBVar); ("sort", TgSort); ("prop", TgProp); ("const", TgConst); ("app", TgApp);
    ("forallE", TgForall); ("lam", TgLam); ("letE", TgLet); ("proj", TgProj); ("ind", TgInd);
    ("construct", TgConstruct); ("cast", TgCast); ("case", TgCase); ("fix", TgFix); ("cofix", TgCoFix);
-   ("natLit", TgNat); ("unsupported", TgUnsupported)].
+   ("natLit", TgNat); ("uint63Lit", TgInt63); ("floatLit", TgFloat);
+   ("primStringLit", TgPrimString); ("unsupported", TgUnsupported)].
 
 (** The key other than ["ie"] of a two-key object. *)
 Definition expr_tag (kvs : list (string * json)) : option etag :=
@@ -460,6 +573,9 @@ Definition dispatch (t : etag) (j : json) : option (N * enode) :=
   | TgFix => with_id (fun x => EFix (fst x) (snd x)) (jdec l_fix j)
   | TgCoFix => with_id (fun x => ECoFix (fst x) (snd x)) (jdec l_cofix j)
   | TgNat => with_id (fun x => ENat (fst (snd x)) (fst x) (snd (snd x))) (jdec l_nat j)
+  | TgInt63 => with_id EInt63 (jdec l_int63 j)
+  | TgFloat => with_id EFloat (jdec l_float j)
+  | TgPrimString => with_id EPrimString (jdec l_prim_string j)
   | TgUnsupported => with_id (fun _ => EUnsupported) (jdec l_unsupported j)
   end.
 
@@ -478,7 +594,9 @@ Definition etag_of (e : enode) : etag :=
   | EBVar _ => TgBVar | ESort _ => TgSort | EProp => TgProp | EConst _ _ => TgConst | EApp _ _ => TgApp
   | EForall _ _ _ => TgForall | ELam _ _ _ => TgLam | ELet _ _ _ _ => TgLet | EProj _ _ _ _ _ => TgProj
   | EInd _ _ _ => TgInd | EConstruct _ _ _ _ => TgConstruct | ECast _ _ _ => TgCast
-  | ECase _ _ _ _ _ _ _ => TgCase | EFix _ _ => TgFix | ECoFix _ _ => TgCoFix | ENat _ _ _ => TgNat | EUnsupported => TgUnsupported
+  | ECase _ _ _ _ _ _ _ => TgCase | EFix _ _ => TgFix | ECoFix _ _ => TgCoFix | ENat _ _ _ => TgNat
+  | EInt63 _ => TgInt63 | EFloat _ => TgFloat | EPrimString _ => TgPrimString
+  | EUnsupported => TgUnsupported
   end.
 
 Lemma jdec_expr_line_dispatch l : jdec_expr_line (jenc_expr_line l) = dispatch (etag_of (snd l)) (jenc_expr_line l).
@@ -491,7 +609,7 @@ Proof.
     rewrite jenc_dec_eq; reflexivity.
 Qed.
 
-(** [{"ie":i, tag: payload}] for the sixteen tags; the top-level key set
+(** [{"ie":i, tag: payload}]; the top-level key set
     is exact. *)
 Definition c_expr_line : ljcodec (N * enode) :=
   mk_jcodec jenc_expr_line jdec_expr_line
@@ -760,6 +878,9 @@ Definition expr_step (tb : table) (e : enode) : option term :=
   | EFix defs k => option_map (fun ds => tFix ds (N.to_nat k)) (traverse (def_of tb) defs)
   | ECoFix defs k => option_map (fun ds => tCoFix ds (N.to_nat k)) (traverse (def_of tb) defs)
   | ENat n idx value => option_map (fun ind => tNat ind (NatLit.of_N value)) (ind_of tb n idx)
+  | EInt63 n => Some (tInt n)
+  | EFloat f => Some (tFloat f)
+  | EPrimString s => Some (tString s)
   | EUnsupported => None
   end.
 
@@ -1048,7 +1169,10 @@ Fixpoint print_term (t : term) : W N :=
   | tFix mfix k => emitE (mapW (fun ds => EFix ds (N.of_nat k)) (listW (defW print_term) mfix))
   | tCoFix mfix k => emitE (mapW (fun ds => ECoFix ds (N.of_nat k)) (listW (defW print_term) mfix))
   | tNat ind value => emitE (mapW (fun n => ENat n (N.of_nat ind.(inductive_ind)) (NatLit.to_N value)) (knW ind.(inductive_mind)))
-  | tVar _ | tEvar _ _ | tInt _ | tFloat _ | tString _ | tArray _ _ _ _ => emitE (retW EUnsupported)
+  | tInt n => emitE (retW (EInt63 n))
+  | tFloat f => emitE (retW (EFloat f))
+  | tString s => emitE (retW (EPrimString s))
+  | tVar _ | tEvar _ _ | tArray _ _ _ _ => emitE (retW EUnsupported)
   end.
 
 Lemma emitE_next f ws : w_next_expr (fst (emitE f ws)) = N.succ (snd (emitE f ws)).
@@ -1676,6 +1800,9 @@ Section Prints.
         intros d hdex [h1 h2]. apply andb_prop in hdex as [hd1 hd2]. apply prints_def; auto.
       + intros tb ds hds. unfold enode_rel. cbn [expr_step]. rewrite (traverse_Forall2 _ _ _ hds). cbn.
         now rewrite Nat2N.id.
+    - emit_node. apply prints_ret. intros tb. reflexivity.
+    - emit_node. apply prints_ret. intros tb. reflexivity.
+    - emit_node. apply prints_ret. intros tb. reflexivity.
     - emit_node. destruct ind as [kn idx].
       eapply (prints_map _ _ _ _ kn);[apply prints_kn|].
       intros tb n hn. unfold enode_rel,kn_rel in *. cbn [fst snd expr_step].

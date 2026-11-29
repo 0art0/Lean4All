@@ -26,6 +26,7 @@ From MetaRocq.Utils Require Import utils bytestring MRMaxCase.
 From MetaRocq.Template Require Import Loader Ast.
 From MetaRocq.Export Require Import ExportJsonEnv.
 From MetaRocq.Export Require RecursiveAliasExamples ReflexiveTransportExamples.
+From Corelib Require Import PrimFloat PrimInt63.
 Import ListNotations.
 Local Open Scope bs_scope.
 Set Default Goal Selector "!".
@@ -84,6 +85,36 @@ Definition every_constructor : term :=
         tLambda (na "") tnat (tRel 0)]).
 
 Example every_constructor_roundtrip : term_roundtrip every_constructor = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example native_float_roundtrips :
+  forallb (fun f => term_roundtrip (tFloat f))
+    [zero; neg_zero; infinity; neg_infinity; nan; opp one; next_up zero] = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example native_float_zero_sign :
+  print_term_file (tFloat zero) <> print_term_file (tFloat neg_zero).
+Proof. vm_compute. discriminate. Qed.
+
+Example malformed_float_rejected :
+  parse_term_file (file
+    ["{""floatLit"":{""finite"":{""exponent"":1024,""mantissa"":1,""negative"":false}},""ie"":0}"])
+  = None.
+Proof. vm_compute. reflexivity. Qed.
+
+Example uint63_literal_roundtrips :
+  forallb (fun i => term_roundtrip (tInt i)) [0%uint63; 9223372036854775807%uint63] = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example primitive_string_literal_roundtrips :
+  term_roundtrip (tString (PrimString.make 0%uint63 0%uint63)) &&
+  term_roundtrip (tString (PrimString.cat (PrimString.make 1%uint63 0%uint63)
+    (PrimString.make 1%uint63 255%uint63))) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Example native_literal_out_of_range :
+  (parse_term_file (file ["{""ie"":0,""uint63Lit"":9223372036854775808}"]),
+   parse_term_file (file ["{""ie"":0,""primStringLit"":[256]}"])) = (None, None).
 Proof. vm_compute. reflexivity. Qed.
 
 (** Identifiers are JSON strings: spaces, newlines, quotes, backslashes,
