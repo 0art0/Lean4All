@@ -1,0 +1,2140 @@
+{
+  "source_commit": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+  "production_checker_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+  "implementation": "Open Int32/ISize execution deferral plus independently typed definition-hole data comparison",
+  "original_inputs": {
+    "returncode": 0,
+    "seconds": 4.607313685119152,
+    "stop_reason": null,
+    "peak_rss_bytes": 713596928,
+    "repository": "https://github.com/leanprover/downstream-lean4",
+    "revision": "adace974e353c9a5b430b42827969b08a337a675",
+    "toolchain": "leanprover/lean4:nightly-2026-11-17",
+    "requested_original_constants": [
+      [
+        "String",
+        "instInhabited"
+      ],
+      [
+        "_private",
+        "Init",
+        "Data",
+        "Range",
+        "Polymorphic",
+        "SInt",
+        0,
+        "Int32",
+        "instRxcHasSize_eq"
+      ],
+      [
+        "_private",
+        "Init",
+        "Data",
+        "SInt",
+        "Lemmas",
+        0,
+        "Int32",
+        "toISize_ne_minValue",
+        "_proof_1_3"
+      ],
+      [
+        "_private",
+        "Init",
+        "Data",
+        "Range",
+        "Polymorphic",
+        "SInt",
+        0,
+        "Int32",
+        "instRxiHasSize_eq"
+      ]
+    ],
+    "command": [
+      "prlimit",
+      "--as=17179869184",
+      "--cpu=180",
+      "/dev/shm/cslib-downstream/elan/toolchains/leanprover--lean4-nightly---nightly-2026-11-17/bin/lake",
+      "env",
+      "lean",
+      "-j2",
+      "--run",
+      "/home/rocq4lean/cslib-int32-profile-20261128/ExportTargets.lean"
+    ],
+    "bytes": 6861540,
+    "sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36"
+  },
+  "complete_original_dependency_replays": {
+    "int32": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure-checker.exe",
+          "--incremental",
+          "--lean",
+          "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 84.58898022491485,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 160708,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795911312.419924,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0",
+          "checked_prefix": 2622,
+          "completed_attempts": 4093,
+          "elapsed_seconds": 84.546517,
+          "declaration_seconds": 0.01068
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/stderr.txt",
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "input_info": {
+          "sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+          "bytes": 6861540,
+          "source": "original-pinned-Int32-range-proofs"
+        },
+        "checker": "original-Int32-range-proofs",
+        "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure-checker.exe",
+        "executable_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+        "runner_source": {
+          "revision": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "original-pinned-Int32-range-proofs",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+          "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+          "checker_commit": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+          "checker_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure",
+          "progress": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "checker_pid": 314513,
+          "supervisor_pid": 314462,
+          "started_unix_seconds": 1795911227.8703973,
+          "independent_guard_pid": 314520
+        },
+        "memory_stop": null
+      },
+      "configuration": {
+        "source_revision": "original-pinned-Int32-range-proofs",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+        "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+        "checker_commit": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+        "checker_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 314513,
+        "supervisor_pid": 314462,
+        "started_unix_seconds": 1795911227.8703973,
+        "independent_guard_pid": 314520
+      },
+      "targets": [
+        {
+          "timestamp_unix_seconds": 1795911294.640426,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0",
+          "checked_prefix": 2562,
+          "completed_attempts": 4033,
+          "elapsed_seconds": 66.767019,
+          "declaration_seconds": 0.01564
+        },
+        {
+          "timestamp_unix_seconds": 1795911308.017842,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0",
+          "checked_prefix": 2583,
+          "completed_attempts": 4054,
+          "elapsed_seconds": 80.144435,
+          "declaration_seconds": 13.245476
+        },
+        {
+          "timestamp_unix_seconds": 1795911312.419924,
+          "event": "checked",
+          "declaration": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0",
+          "checked_prefix": 2622,
+          "completed_attempts": 4093,
+          "elapsed_seconds": 84.546517,
+          "declaration_seconds": 0.01068
+        }
+      ]
+    },
+    "s1": {
+      "result": {
+        "command": [
+          "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure-checker.exe",
+          "--incremental",
+          "--lean",
+          "/tmp/claude-1004/r142/lean/S1.r5.ndjson"
+        ],
+        "cwd": null,
+        "verdict": "ACCEPT",
+        "exit": 0,
+        "timeout": false,
+        "timeout_scope": null,
+        "timed_out_declaration": null,
+        "global_timeout_seconds": null,
+        "definition_timeout_seconds": 600,
+        "seconds": 340.404772952199,
+        "memory_limit_gib": 4,
+        "sampled_max_process_rss_kib": 533860,
+        "last_declaration_event": {
+          "timestamp_unix_seconds": 1795911568.898517,
+          "event": "checked",
+          "declaration": "[\"r5\"]@0",
+          "checked_prefix": 34,
+          "completed_attempts": 34,
+          "elapsed_seconds": 340.326642,
+          "declaration_seconds": 340.258563
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/stdout.txt",
+        "stderr": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/stderr.txt",
+        "input": "/tmp/claude-1004/r142/lean/S1.r5.ndjson",
+        "input_info": {
+          "sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+          "bytes": 36786,
+          "source": "retained-original-S1.r5-benchmark"
+        },
+        "checker": "S1.r5-original-proof-and-dependencies",
+        "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure-checker.exe",
+        "executable_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+        "runner_source": {
+          "revision": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+          "dirty": true
+        },
+        "expected": "ACCEPT",
+        "input_unchanged": true,
+        "binary_unchanged": true,
+        "passed": true,
+        "configuration": {
+          "source_revision": "retained-original-S1.r5-benchmark",
+          "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+          "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/Target.ndjson",
+          "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+          "checker_commit": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+          "checker_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+          "skipped_proofs": [],
+          "compatibility_assumptions": [],
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "definition_timeout_seconds": 600,
+          "global_timeout_seconds": null,
+          "directory": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure",
+          "progress": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/progress.jsonl",
+          "result": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/result.json",
+          "whnf_reference_replay_check": true,
+          "checker_pid": 314745,
+          "supervisor_pid": 314710,
+          "started_unix_seconds": 1795911228.568849,
+          "independent_guard_pid": 314746
+        },
+        "memory_stop": null
+      },
+      "configuration": {
+        "source_revision": "retained-original-S1.r5-benchmark",
+        "source_toolchain": "leanprover/lean4:nightly-2026-11-17",
+        "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/Target.ndjson",
+        "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+        "checker_commit": "09265bfb3341fda3230a6e0c47b4d335b7accef5",
+        "checker_sha256": "c8ad468c44c7847c3ed817ca71431ca42a15506815879b43485b3da88d1718a0",
+        "skipped_proofs": [],
+        "compatibility_assumptions": [],
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "definition_timeout_seconds": 600,
+        "global_timeout_seconds": null,
+        "directory": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure",
+        "progress": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/progress.jsonl",
+        "result": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/s1-closure/original-closure/result.json",
+        "whnf_reference_replay_check": true,
+        "checker_pid": 314745,
+        "supervisor_pid": 314710,
+        "started_unix_seconds": 1795911228.568849,
+        "independent_guard_pid": 314746
+      },
+      "targets": [
+        {
+          "timestamp_unix_seconds": 1795911568.898517,
+          "event": "checked",
+          "declaration": "[\"r5\"]@0",
+          "checked_prefix": 34,
+          "completed_attempts": 34,
+          "elapsed_seconds": 340.326642,
+          "declaration_seconds": 340.258563
+        }
+      ]
+    }
+  },
+  "body_diagnostics": {
+    "original-bodies": {
+      "results": [
+        "RESULT 0 accepted 0.000540 0.014511 0.017412",
+        "RESULT 1 accepted 0.000629 10.550033 10.550717",
+        "RESULT 2 accepted 0.000446 0.009919 0.010472"
+      ],
+      "bounded": {
+        "returncode": 0,
+        "seconds": 11.510081084445119,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 126361600,
+        "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/body.exe",
+        "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.013568\nSTAGE \"canonical dependency views (not proof replay)\" 0.346779\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxcHasSize_eq\\\"]@0\"\nRESULT 0 accepted 0.000540 0.014511 0.017412\nBEGIN 1 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"SInt\\\",\\\"Lemmas\\\",0,\\\"Int32\\\",\\\"toISize_ne_minValue\\\",\\\"_proof_1_3\\\"]@0\"\nRESULT 1 accepted 0.000629 10.550033 10.550717\nBEGIN 2 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxiHasSize_eq\\\"]@0\"\nRESULT 2 accepted 0.000446 0.009919 0.010472\n",
+      "stderr": "\tCommand being timed: \"prlimit --as=4294967296 --cpu=1930 --stack=unlimited /home/rocq4lean/cslib-int32-fix-20261128/final-validation/body.exe /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/environment.marshal /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/names.bin\"\n\tUser time (seconds): 11.15\n\tSystem time (seconds): 0.05\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:11.21\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 121676\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 31498\n\tVoluntary context switches: 1\n\tInvoluntary context switches: 24\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 16\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+    },
+    "verified-original-bodies": {
+      "results": [
+        "RESULT 0 accepted 0.000536 0.015813 0.018730",
+        "RESULT 1 accepted 0.000644 12.413911 12.414604",
+        "RESULT 2 accepted 0.000441 0.010413 0.010982"
+      ],
+      "bounded": {
+        "returncode": 0,
+        "seconds": 13.5120581779629,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 127504384,
+        "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/body.exe",
+        "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.013498\nSTAGE \"canonical dependency views (not proof replay)\" 0.353725\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxcHasSize_eq\\\"]@0\"\nRESULT 0 accepted 0.000536 0.015813 0.018730\nBEGIN 1 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"SInt\\\",\\\"Lemmas\\\",0,\\\"Int32\\\",\\\"toISize_ne_minValue\\\",\\\"_proof_1_3\\\"]@0\"\nRESULT 1 accepted 0.000644 12.413911 12.414604\nBEGIN 2 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxiHasSize_eq\\\"]@0\"\nRESULT 2 accepted 0.000441 0.010413 0.010982\n",
+      "stderr": "\tCommand being timed: \"prlimit --as=4294967296 --cpu=1930 --stack=unlimited /home/rocq4lean/cslib-int32-fix-20261128/final-validation/body.exe /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/environment.marshal /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/names.bin\"\n\tUser time (seconds): 13.00\n\tSystem time (seconds): 0.06\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:13.07\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 122156\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 32299\n\tVoluntary context switches: 1\n\tInvoluntary context switches: 30\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 16\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+    },
+    "semantic-probe": {
+      "results": [
+        "RESULT 0 accepted 0.000572 0.047386 0.050348",
+        "RESULT 1 accepted 0.000635 10.595276 10.595963",
+        "RESULT 2 accepted 0.000559 0.009976 0.010646"
+      ],
+      "bounded": {
+        "returncode": 0,
+        "seconds": 11.509820013307035,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 126963712,
+        "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/semantic-probe.exe",
+        "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.013598\nSTAGE \"canonical dependency views (not proof replay)\" 0.356218\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxcHasSize_eq\\\"]@0\"\nRESULT 0 accepted 0.000572 0.047386 0.050348\nBEGIN 1 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"SInt\\\",\\\"Lemmas\\\",0,\\\"Int32\\\",\\\"toISize_ne_minValue\\\",\\\"_proof_1_3\\\"]@0\"\nRESULT 1 accepted 0.000635 10.595276 10.595963\nBEGIN 2 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxiHasSize_eq\\\"]@0\"\nRESULT 2 accepted 0.000559 0.009976 0.010646\n",
+      "stderr": "PROBE equal data accepted\nPROBE unequal data declined\nPROBE ill-typed data declined\n\tCommand being timed: \"prlimit --as=4294967296 --cpu=1930 --stack=unlimited /home/rocq4lean/cslib-int32-fix-20261128/final-validation/semantic-probe.exe /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/environment.marshal /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/names.bin\"\n\tUser time (seconds): 11.19\n\tSystem time (seconds): 0.05\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:11.25\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 122072\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 30641\n\tVoluntary context switches: 1\n\tInvoluntary context switches: 51\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 24\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+    }
+  },
+  "performance": {
+    "passed": true,
+    "scope": "Original-body diagnostics with canonical dependency views; alternating frozen baseline and new binaries, all rows explicitly accepted",
+    "results": [
+      {
+        "group": "exp-zero",
+        "name": "[\"Complex\",\"exp_zero\"]@0",
+        "before": [
+          0.653061,
+          0.650471,
+          0.688911
+        ],
+        "after": [
+          0.674018,
+          0.648843,
+          0.669987
+        ],
+        "before_median": 0.653061,
+        "after_median": 0.669987,
+        "change_percent": 2.5917946409294013
+      },
+      {
+        "group": "utf8",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_1\"]@0",
+        "before": [
+          0.200879,
+          0.205815,
+          0.207819
+        ],
+        "after": [
+          0.205194,
+          0.205747,
+          0.20261
+        ],
+        "before_median": 0.205815,
+        "after_median": 0.205194,
+        "change_percent": -0.30172727935282584
+      },
+      {
+        "group": "utf8",
+        "name": "[\"Char\",\"utf8Size_eq_three_iff\"]@0",
+        "before": [
+          0.070626,
+          0.070805,
+          0.072153
+        ],
+        "after": [
+          0.071283,
+          0.071909,
+          0.071151
+        ],
+        "before_median": 0.070805,
+        "after_median": 0.071283,
+        "change_percent": 0.6750935668384805
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_24\"]@0",
+        "before": [
+          6.010784,
+          6.099199,
+          6.03676
+        ],
+        "after": [
+          6.254923,
+          6.173695,
+          6.119925
+        ],
+        "before_median": 6.03676,
+        "after_median": 6.173695,
+        "change_percent": 2.2683525599825005
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link2\",\"_proof_40\"]@0",
+        "before": [
+          4.287014,
+          4.30038,
+          4.344671
+        ],
+        "after": [
+          4.478913,
+          4.460498,
+          4.376246
+        ],
+        "before_median": 4.30038,
+        "after_median": 4.460498,
+        "change_percent": 3.723345378780496
+      },
+      {
+        "group": "operations",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Operations\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"link\",\"_proof_19\"]@0",
+        "before": [
+          8.702978,
+          8.733686,
+          8.850239
+        ],
+        "after": [
+          9.105104,
+          9.038563,
+          8.786793
+        ],
+        "before_median": 8.733686,
+        "after_median": 9.038563,
+        "change_percent": 3.490817050212236
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleL\",\"_proof_1_1\"]@0",
+        "before": [
+          16.204714,
+          16.390863,
+          15.929514
+        ],
+        "after": [
+          16.817291,
+          16.636454,
+          16.995417
+        ],
+        "before_median": 16.204714,
+        "after_median": 16.817291,
+        "change_percent": 3.7802395031470537
+      },
+      {
+        "group": "balancing",
+        "name": "[\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanced_doubleR\",\"_proof_1_2\"]@0",
+        "before": [
+          16.76487,
+          16.820668,
+          16.901369
+        ],
+        "after": [
+          17.362467,
+          17.454065,
+          17.83434
+        ],
+        "before_median": 16.820668,
+        "after_median": 17.454065,
+        "change_percent": 3.765587668694237
+      },
+      {
+        "group": "char-lower",
+        "name": "[\"Char\",\"toLower\",\"_proof_1\"]@0",
+        "before": [
+          0.024487,
+          0.025088,
+          0.025044
+        ],
+        "after": [
+          0.024437,
+          0.024763,
+          0.024786
+        ],
+        "before_median": 0.025044,
+        "after_median": 0.024763,
+        "change_percent": -1.1220252355853666
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₂\",\"_proof_2\"]@0",
+        "before": [
+          0.335049,
+          0.332306,
+          0.331333
+        ],
+        "after": [
+          0.342978,
+          0.337999,
+          0.344333
+        ],
+        "before_median": 0.332306,
+        "after_median": 0.342978,
+        "change_percent": 3.2114978363315894
+      },
+      {
+        "group": "decoder-recovery",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₃\",\"_proof_6\"]@0",
+        "before": [
+          7.861837,
+          7.643143,
+          7.633688
+        ],
+        "after": [
+          7.866649,
+          7.616179,
+          7.703518
+        ],
+        "before_median": 7.643143,
+        "after_median": 7.703518,
+        "change_percent": 0.7899237264041625
+      },
+      {
+        "group": "assemble4",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"ByteArray\",\"utf8DecodeChar?\",\"assemble₄\",\"_proof_4\"]@0",
+        "before": [
+          0.113815,
+          0.112335,
+          0.111559
+        ],
+        "after": [
+          0.120188,
+          0.115543,
+          0.114212
+        ],
+        "before_median": 0.112335,
+        "after_median": 0.115543,
+        "change_percent": 2.855743980059655
+      },
+      {
+        "group": "encoding",
+        "name": "[\"_private\",\"Init\",\"Data\",\"String\",\"Decode\",0,\"String\",\"utf8EncodeChar_eq_utf8EncodeCharFast\",\"_proof_1_12\"]@0",
+        "before": [
+          43.022473,
+          43.226921,
+          41.855798
+        ],
+        "after": [
+          42.447803,
+          43.424344,
+          43.305529
+        ],
+        "before_median": 43.022473,
+        "after_median": 43.305529,
+        "change_percent": 0.6579259169969154
+      }
+    ]
+  },
+  "sine_performance": {
+    "passed": true,
+    "scope": "Original body with canonical dependencies, not dependency acceptance",
+    "before": [
+      4.119935,
+      3.758113,
+      3.746261
+    ],
+    "after": [
+      3.737366,
+      3.783729,
+      3.700134
+    ],
+    "before_median": 3.758113,
+    "after_median": 3.737366,
+    "change_percent": -0.5520589721490499
+  },
+  "native_tests": {
+    "complete": true,
+    "passed": true,
+    "steps": [
+      {
+        "label": "native-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "-j2",
+          "test"
+        ],
+        "exit_code": 0,
+        "seconds": 1127.5474569499493
+      },
+      {
+        "label": "native-memo-tests",
+        "command": [
+          "opam",
+          "exec",
+          "--switch=rocq-dev",
+          "--",
+          "make",
+          "-C",
+          "pipeline",
+          "test-whnf-memo-check"
+        ],
+        "exit_code": 0,
+        "seconds": 987.8680638661608
+      }
+    ]
+  },
+  "proof_assumptions": {
+    "global_declarations": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "baseline_global_declarations": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "ProofIrrelevance.proof_irrelevance",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "baseline_log_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "no_additional_global_axioms": true,
+    "log_sha256": "583641b56ed2041ec05684b3f0661cdf1b18d7a72dc8489bac55aca20f5f713b",
+    "inherited_certificate_parameters_remain": true
+  },
+  "scope": "Complete original dependency checking is separate from body diagnostics against canonical dependency views. No full CSLib run was started or stopped by this validation.",
+  "recorded_probe_execution": {
+    "result": {
+      "returncode": 0,
+      "seconds": 11.01149713434279,
+      "stop_reason": null,
+      "address_space_bytes": 4294967296,
+      "rss_safety_limit_bytes": 3221225472,
+      "maximum_sampled_rss_bytes": 126996480,
+      "executable": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/recorded-int32-probe.exe",
+      "input": "/home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson",
+      "scope": "Diagnostic only, no dependency acceptance claimed."
+    },
+    "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.013502\nSTAGE \"canonical dependency views (not proof replay)\" 0.344439\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxcHasSize_eq\\\"]@0\"\nRESULT 0 accepted 0.000591 0.046589 0.049665\nBEGIN 1 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"SInt\\\",\\\"Lemmas\\\",0,\\\"Int32\\\",\\\"toISize_ne_minValue\\\",\\\"_proof_1_3\\\"]@0\"\nRESULT 1 accepted 0.000623 10.321566 10.322241\nBEGIN 2 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxiHasSize_eq\\\"]@0\"\nRESULT 2 accepted 0.000425 0.009543 0.010076\n",
+    "stderr": "PROBE equal data accepted\nPROBE unequal data declined\nPROBE ill-typed data declined\n\tCommand being timed: \"prlimit --as=4294967296 --cpu=1930 --stack=unlimited /home/rocq4lean/cslib-int32-fix-20261128/final-validation/recorded-int32-probe.exe /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/Target.ndjson /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/environment.marshal /home/rocq4lean/cslib-int32-fix-20261128/final-validation/int32-closure/names.bin\"\n\tUser time (seconds): 10.90\n\tSystem time (seconds): 0.05\n\tPercent of CPU this job got: 99%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:10.96\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 122216\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 30635\n\tVoluntary context switches: 1\n\tInvoluntary context switches: 60\n\tSwaps: 0\n\tFile system inputs: 0\n\tFile system outputs: 24\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+  },
+  "baseline_investigation": {
+    "time": 1795903580.9014065,
+    "source_commit": "b89eb3c6cc366ac48a78478118870fdd6bfe81d9",
+    "production_checker_sha256": "fb4a9c76a66ac5205e64277ee43315d0b45193e340e20aa341a012d2d573faed",
+    "production_archive_sha256": "320e638da3c17ac005dfebeca16f4e44c25d101fe00ac1598c71090bbd692cd5",
+    "scope": "Original declared types/bodies at exact @0 specializations, checked against canonical original dependency views. Dependency proofs not replayed. Diagnostic selector/proposal controls are private, no production refinement or regression-validation claim. Other agents/full runs untouched.",
+    "export": {
+      "returncode": 0,
+      "seconds": 4.607313685119152,
+      "stop_reason": null,
+      "peak_rss_bytes": 713596928,
+      "repository": "https://github.com/leanprover/downstream-lean4",
+      "revision": "adace974e353c9a5b430b42827969b08a337a675",
+      "toolchain": "leanprover/lean4:nightly-2026-11-17",
+      "requested_original_constants": [
+        [
+          "String",
+          "instInhabited"
+        ],
+        [
+          "_private",
+          "Init",
+          "Data",
+          "Range",
+          "Polymorphic",
+          "SInt",
+          0,
+          "Int32",
+          "instRxcHasSize_eq"
+        ],
+        [
+          "_private",
+          "Init",
+          "Data",
+          "SInt",
+          "Lemmas",
+          0,
+          "Int32",
+          "toISize_ne_minValue",
+          "_proof_1_3"
+        ],
+        [
+          "_private",
+          "Init",
+          "Data",
+          "Range",
+          "Polymorphic",
+          "SInt",
+          0,
+          "Int32",
+          "instRxiHasSize_eq"
+        ]
+      ],
+      "command": [
+        "prlimit",
+        "--as=17179869184",
+        "--cpu=180",
+        "/dev/shm/cslib-downstream/elan/toolchains/leanprover--lean4-nightly---nightly-2026-11-17/bin/lake",
+        "env",
+        "lean",
+        "-j2",
+        "--run",
+        "/home/rocq4lean/cslib-int32-profile-20261128/ExportTargets.lean"
+      ],
+      "bytes": 6861540,
+      "sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36"
+    },
+    "targets": [
+      "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0",
+      "[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0",
+      "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0"
+    ],
+    "source_summary": {
+      "expressions": 121149,
+      "targets": [
+        {
+          "name": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0",
+          "type": 116133,
+          "body": 116263,
+          "distinct_body_nodes": 239,
+          "expanded_body_occurrences": 2175,
+          "constant_counts": [
+            [
+              "Nat",
+              173
+            ],
+            [
+              "Int",
+              119
+            ],
+            [
+              "OfNat.ofNat",
+              82
+            ],
+            [
+              "instOfNatNat",
+              70
+            ],
+            [
+              "Int32",
+              55
+            ],
+            [
+              "Nat.succ",
+              37
+            ],
+            [
+              "Int32.toBitVec",
+              35
+            ],
+            [
+              "instHAdd",
+              26
+            ],
+            [
+              "HAdd.hAdd",
+              26
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.Internal.SignedBitVec.0.BitVec.Signed.rotate",
+              24
+            ],
+            [
+              "BitVec.toNat",
+              24
+            ],
+            [
+              "instHSub",
+              22
+            ],
+            [
+              "HSub.hSub",
+              22
+            ],
+            [
+              "Int32.toInt",
+              15
+            ],
+            [
+              "Int.instAdd",
+              14
+            ],
+            [
+              "instOfNat",
+              12
+            ],
+            [
+              "instSubNat",
+              12
+            ],
+            [
+              "instAddNat",
+              12
+            ],
+            [
+              "Std.Rxc.HasSize",
+              11
+            ],
+            [
+              "Int.instSub",
+              10
+            ],
+            [
+              "Std.Rxc.HasSize.mk",
+              9
+            ],
+            [
+              "BitVec.toInt",
+              9
+            ],
+            [
+              "Int.toNat",
+              6
+            ],
+            [
+              "Eq",
+              6
+            ],
+            [
+              "congrArg",
+              5
+            ],
+            [
+              "Int32.instRxcHasSize",
+              4
+            ],
+            [
+              "BitVec",
+              4
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.SInt.0.Int32.instRxcHasSize_eq._simp_1_3",
+              2
+            ],
+            [
+              "funext",
+              2
+            ],
+            [
+              "congrFun'",
+              2
+            ],
+            [
+              "Eq.trans",
+              2
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.SInt.0.HasModel.toNat_toInt_add_one_sub_toInt",
+              1
+            ],
+            [
+              "eq_self",
+              1
+            ],
+            [
+              "congr",
+              1
+            ],
+            [
+              "of_eq_true",
+              1
+            ]
+          ],
+          "certificate_heads": [],
+          "numerals": [
+            "31",
+            "32",
+            "1"
+          ]
+        },
+        {
+          "name": "[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0",
+          "type": 116632,
+          "body": 117009,
+          "distinct_body_nodes": 617,
+          "expanded_body_occurrences": 16069,
+          "constant_counts": [
+            [
+              "Int",
+              2038
+            ],
+            [
+              "OfNat.ofNat",
+              557
+            ],
+            [
+              "List.cons",
+              542
+            ],
+            [
+              "instOfNat",
+              481
+            ],
+            [
+              "List.nil",
+              391
+            ],
+            [
+              "Int32.toInt",
+              252
+            ],
+            [
+              "ISize.minValue",
+              232
+            ],
+            [
+              "ISize.toInt",
+              232
+            ],
+            [
+              "Lean.Omega.Coeffs.ofList",
+              182
+            ],
+            [
+              "Lean.Omega.LinearCombo",
+              168
+            ],
+            [
+              "Lean.Omega.LinearCombo.mk",
+              165
+            ],
+            [
+              "Nat",
+              144
+            ],
+            [
+              "Lean.Omega.LinearCombo.eval",
+              143
+            ],
+            [
+              "Neg.neg",
+              136
+            ],
+            [
+              "Int.instNegInt",
+              120
+            ],
+            [
+              "instHSub",
+              78
+            ],
+            [
+              "HSub.hSub",
+              78
+            ],
+            [
+              "instOfNatNat",
+              76
+            ],
+            [
+              "Option.some",
+              46
+            ],
+            [
+              "Int.instSub",
+              44
+            ],
+            [
+              "Lean.Omega.LinearCombo.coordinate",
+              42
+            ],
+            [
+              "Int.instNatPow",
+              34
+            ],
+            [
+              "Lean.Omega.LinearCombo.instSub",
+              34
+            ],
+            [
+              "instPowNat",
+              34
+            ],
+            [
+              "instHPow",
+              34
+            ],
+            [
+              "HPow.hPow",
+              34
+            ],
+            [
+              "Eq.symm",
+              33
+            ],
+            [
+              "Lean.Omega.Constraint.mk",
+              30
+            ],
+            [
+              "Eq.trans",
+              19
+            ],
+            [
+              "instHAdd",
+              17
+            ],
+            [
+              "HAdd.hAdd",
+              17
+            ],
+            [
+              "Lean.Omega.LinearCombo.instNeg",
+              16
+            ],
+            [
+              "Eq",
+              15
+            ],
+            [
+              "Option.none",
+              14
+            ],
+            [
+              "Int.instAdd",
+              13
+            ]
+          ],
+          "certificate_heads": [
+            "Lean.Omega.Coeffs.ofList",
+            "Lean.Omega.Constraint.addEquality_sat",
+            "Lean.Omega.Constraint.addInequality_sat",
+            "Lean.Omega.Constraint.combine_sat'",
+            "Lean.Omega.Constraint.isImpossible",
+            "Lean.Omega.Constraint.mk",
+            "Lean.Omega.Constraint.not_sat'_of_isImpossible",
+            "Lean.Omega.Int.add_congr",
+            "Lean.Omega.Int.neg_congr",
+            "Lean.Omega.Int.sub_congr",
+            "Lean.Omega.LinearCombo",
+            "Lean.Omega.LinearCombo.add_eval",
+            "Lean.Omega.LinearCombo.coordinate",
+            "Lean.Omega.LinearCombo.coordinate_eval_0",
+            "Lean.Omega.LinearCombo.coordinate_eval_1",
+            "Lean.Omega.LinearCombo.eval",
+            "Lean.Omega.LinearCombo.instAdd",
+            "Lean.Omega.LinearCombo.instNeg",
+            "Lean.Omega.LinearCombo.instSub",
+            "Lean.Omega.LinearCombo.mk",
+            "Lean.Omega.LinearCombo.neg_eval",
+            "Lean.Omega.LinearCombo.sub_eval",
+            "Lean.Omega.combo_sat'",
+            "Lean.Omega.tidy_sat"
+          ],
+          "numerals": [
+            "2147483647",
+            "2147483649",
+            "2147483648",
+            "31",
+            "2",
+            "1",
+            "0"
+          ]
+        },
+        {
+          "name": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0",
+          "type": 121076,
+          "body": 121148,
+          "distinct_body_nodes": 199,
+          "expanded_body_occurrences": 1688,
+          "constant_counts": [
+            [
+              "Nat",
+              196
+            ],
+            [
+              "OfNat.ofNat",
+              72
+            ],
+            [
+              "Int",
+              66
+            ],
+            [
+              "instOfNatNat",
+              65
+            ],
+            [
+              "Int32",
+              36
+            ],
+            [
+              "instHSub",
+              18
+            ],
+            [
+              "HSub.hSub",
+              18
+            ],
+            [
+              "instPowNat",
+              18
+            ],
+            [
+              "instHPow",
+              18
+            ],
+            [
+              "HPow.hPow",
+              18
+            ],
+            [
+              "Int32.toBitVec",
+              15
+            ],
+            [
+              "Std.Rxi.HasSize",
+              11
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.Internal.SignedBitVec.0.BitVec.Signed.rotate",
+              11
+            ],
+            [
+              "instSubNat",
+              11
+            ],
+            [
+              "BitVec.toNat",
+              11
+            ],
+            [
+              "instNatPowNat",
+              11
+            ],
+            [
+              "Std.Rxi.HasSize.mk",
+              9
+            ],
+            [
+              "Int.instNatPow",
+              7
+            ],
+            [
+              "Int.instSub",
+              7
+            ],
+            [
+              "instOfNat",
+              7
+            ],
+            [
+              "Eq",
+              6
+            ],
+            [
+              "Int32.toInt",
+              5
+            ],
+            [
+              "Int.toNat",
+              5
+            ],
+            [
+              "Int32.instRxiHasSize",
+              4
+            ],
+            [
+              "congrArg",
+              4
+            ],
+            [
+              "GT.gt",
+              3
+            ],
+            [
+              "BitVec.toInt",
+              3
+            ],
+            [
+              "instLTNat",
+              3
+            ],
+            [
+              "Eq.trans",
+              2
+            ],
+            [
+              "BitVec",
+              2
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.SInt.0.Int32.instRxiHasSize_eq._proof_1_4",
+              1
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.SInt.0.HasModel.toNat_two_pow_sub_one_sub_toInt",
+              1
+            ],
+            [
+              "_private.Init.Data.Range.Polymorphic.SInt.0.Int32.instRxiHasSize_eq._simp_1_3",
+              1
+            ],
+            [
+              "Decidable.byContradiction",
+              1
+            ],
+            [
+              "funext",
+              1
+            ]
+          ],
+          "certificate_heads": [],
+          "numerals": [
+            "31",
+            "32",
+            "2",
+            "0"
+          ]
+        }
+      ]
+    },
+    "external_prototype_rows": {
+      "f21": [
+        "160148\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0\tfuel\t5.257816\t1000001\tASSUMED\t570.000056\t0.000004\t0.001021",
+        "160636\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0\tfuel\t4.246961\t1000001\tASSUMED\t570.000454\t0.000005\t0.001049",
+        "160932\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0\tfuel\t4.757299\t1000001\tASSUMED\t570.000034\t0.000003\t0.000401"
+      ],
+      "f22": [
+        "160148\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0\tfuel\t5.106986\t1000001\tASSUMED\t570.000056\t0.000003\t0.000398",
+        "160636\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0\tfuel\t5.132905\t1000001\tASSUMED\t570.000034\t0.000005\t0.000955",
+        "160932\tLeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0\tfuel\t4.116655\t1000001\tASSUMED\t570.000702\t0.000004\t0.000396"
+      ]
+    },
+    "traces": [
+      {
+        "target": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxcHasSize_eq\"]@0",
+        "run": {
+          "results": [
+            {
+              "index": 0,
+              "verdict": "timeout",
+              "type_seconds": 0.0,
+              "body_seconds": 0.0,
+              "total_seconds": 25.370277
+            }
+          ],
+          "receipt": {
+            "returncode": 0,
+            "seconds": 26.52581364195794,
+            "stop_reason": null,
+            "address_space_bytes": 4294967296,
+            "rss_safety_limit_bytes": 3221225472,
+            "maximum_sampled_rss_bytes": 585547776,
+            "executable": "/home/rocq4lean/cslib-int32-profile-20261128/trace.exe",
+            "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+            "scope": "Diagnostic only, no dependency acceptance claimed."
+          },
+          "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/trace-1.log",
+          "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/trace-1.stderr"
+        },
+        "depth_samples": [
+          3314,
+          6050,
+          9086,
+          11963,
+          14392
+        ],
+        "proposal_counters": [
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS "
+        ],
+        "oldest_samples": [
+          "OLDEST WHNF[2] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[2] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))))",
+          "OLDEST WHNF[2] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[2] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))))",
+          "OLDEST WHNF[2] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1)))) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"instAddNat\"]@0) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNatNat\"]@0 nat:1)))) | WHNF[2] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[2] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[2] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:1))))"
+        ]
+      },
+      {
+        "target": "[\"_private\",\"Init\",\"Data\",\"SInt\",\"Lemmas\",0,\"Int32\",\"toISize_ne_minValue\",\"_proof_1_3\"]@0",
+        "run": {
+          "results": [
+            {
+              "index": 0,
+              "verdict": "timeout",
+              "type_seconds": 0.0,
+              "body_seconds": 0.0,
+              "total_seconds": 25.23535
+            }
+          ],
+          "receipt": {
+            "returncode": 0,
+            "seconds": 26.025714500807226,
+            "stop_reason": null,
+            "address_space_bytes": 4294967296,
+            "rss_safety_limit_bytes": 3221225472,
+            "maximum_sampled_rss_bytes": 526626816,
+            "executable": "/home/rocq4lean/cslib-int32-profile-20261128/trace.exe",
+            "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+            "scope": "Diagnostic only, no dependency acceptance claimed."
+          },
+          "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/trace-2.log",
+          "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/trace-2.stderr"
+        },
+        "depth_samples": [
+          2412,
+          4588,
+          6860,
+          8854,
+          10728
+        ],
+        "proposal_counters": [
+          "COUNTS oracle:some=2 oracle:none=1 oracle:force=3 oracle:called=3",
+          "COUNTS oracle:some=2 oracle:none=1 oracle:force=3 oracle:called=3",
+          "COUNTS oracle:some=2 oracle:none=1 oracle:force=3 oracle:called=3",
+          "COUNTS oracle:some=2 oracle:none=1 oracle:force=3 oracle:called=3",
+          "COUNTS oracle:some=2 oracle:none=1 oracle:force=3 oracle:called=3"
+        ],
+        "oldest_samples": [
+          "OLDEST WHNF[7] (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"getLast?\",\"match_1\"]@1 other lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) lambda(lambda(lambda((lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](rel:0))))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"casesOn\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda((lambda(lambda(lambda((lambda(...) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](...))))) rel:1 rel:0))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.Rec.[\"List\",\"rec\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda(lambda(lambda(lambda(case(rel:0)))))) other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (case((ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda(...)) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other))))) | WHNF[7] (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))))",
+          "OLDEST WHNF[7] (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"getLast?\",\"match_1\"]@1 other lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) lambda(lambda(lambda((lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](rel:0))))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"casesOn\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda((lambda(lambda(lambda((lambda(...) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](...))))) rel:1 rel:0))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.Rec.[\"List\",\"rec\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda(lambda(lambda(lambda(case(rel:0)))))) other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (case((ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda(...)) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other))))) | WHNF[7] (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))))",
+          "OLDEST WHNF[7] (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"getLast?\",\"match_1\"]@1 other lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) lambda(lambda(lambda((lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](rel:0))))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.[\"List\",\"casesOn\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda((lambda(lambda(lambda((lambda(...) rel:2 proj[LeanDirect.[\"PProd\"]@0:0](...))))) rel:1 rel:0))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (LeanDirect.Rec.[\"List\",\"rec\"]@2 other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda(lambda(lambda(lambda(case(rel:0)))))) other lambda((lambda(prod((LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0),other)) rel:0)) (lambda(lambda((LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)))) LeanDirect.[\"Unit\",\"unit\"]@0) lambda(lambda(lambda((lambda(lambda((lambda(...) rel:1 rel:0))) rel:2 rel:1)))) (ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((... ... ... ... ... ... ...))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (case((ctor:LeanDirect.[\"List\"]@1:1 other (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda(...)) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) (fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1)) (other (lambda(...) rel:1) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:1)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda(...)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (... ...)) (ctor:LeanDirect.[\"List\"]@1:1 other rel:2 rel:1) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(...) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(...) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(...,...)) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((... ... ... ... ...)))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((... ... ...)) (ctor:LeanDirect.[\"PProd\"]@0:0 (... ...) other (... ... ... ... ... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(...)) (ctor:LeanDirect.[\"List\"]@1:0 other))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))) | WHNF[7] (lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) rel:1 rel:0))) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other))))) | WHNF[7] (LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (LeanDirect.[\"instHAdd\"]@1 other LeanDirect.[\"Int\",\"instAdd\"]@0) (lambda(lambda((LeanDirect.[\"HMul\",\"hMul\"]@7 other other other (LeanDirect.[\"instHMul\"]@1 other LeanDirect.[\"Int\",\"instMul\"]@0) rel:1 rel:0))) (lambda((lambda(lambda((LeanDirect.[\"HSub\",\"hSub\"]@7 other other other (... ... ...) (... ... ... ...) (... ... ... ...)))) (ctor:LeanDirect.[\"Option\"]@1:0 other) (ctor:LeanDirect.[\"Option\"]@1:1 other rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:1 (LeanDirect.[\"instOfNat\"]@0 nat:1))) (LeanDirect.[\"ISize\",\"toInt\"]@0 LeanDirect.[\"ISize\",\"minValue\"]@0)) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (lambda(other) rel:0) (LeanDirect.[\"List\",\"below\"]@2 other lambda(other) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(other) (ctor:LeanDirect.[\"List\"]@1:0 other)) other (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(lambda((LeanDirect.[\"HAdd\",\"hAdd\"]@7 other other other (... ... ...) rel:1 rel:0))) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:0 (LeanDirect.[\"instOfNat\"]@0 nat:0)) (ctor:LeanDirect.[\"List\"]@1:0 other) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ... ... ...)) (other (... ...) (... ... ... ...)) (LeanDirect.[\"List\",\"foldr\",\"_f\"]@3 other other lambda(...) (... ... ... ...) (... ... ... ...) rel:0) rel:0)))) (proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda((other (... ...) (... ... ... ...))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(...) (... ...)) other (LeanDirect.[\"List\",\"zipWith\",\"_f\"]@7 other other other lambda(...) (... ...) ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda(lambda(...))) proj[LeanDirect.[\"PProd\"]@0:0]((fix other lambda(...) (... ... ... ... ...) lambda(...) (... ...))))) (ctor:LeanDirect.[\"List\"]@1:0 other)))))"
+        ]
+      },
+      {
+        "target": "[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"SInt\",0,\"Int32\",\"instRxiHasSize_eq\"]@0",
+        "run": {
+          "results": [
+            {
+              "index": 0,
+              "verdict": "timeout",
+              "type_seconds": 0.0,
+              "body_seconds": 0.0,
+              "total_seconds": 25.342003
+            }
+          ],
+          "receipt": {
+            "returncode": 0,
+            "seconds": 26.5237521128729,
+            "stop_reason": null,
+            "address_space_bytes": 4294967296,
+            "rss_safety_limit_bytes": 3221225472,
+            "maximum_sampled_rss_bytes": 609263616,
+            "executable": "/home/rocq4lean/cslib-int32-profile-20261128/trace.exe",
+            "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+            "scope": "Diagnostic only, no dependency acceptance claimed."
+          },
+          "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/trace-3.log",
+          "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/trace-3.stderr"
+        },
+        "depth_samples": [
+          3278,
+          6077,
+          9057,
+          11891,
+          14377
+        ],
+        "proposal_counters": [
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS ",
+          "COUNTS "
+        ],
+        "oldest_samples": [
+          "OLDEST WHNF[1] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[1] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))))",
+          "OLDEST WHNF[1] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[1] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))))",
+          "OLDEST WHNF[1] (proj[LeanDirect.[\"HSub\"]@7:0]((LeanDirect.[\"instHSub\"]@1 other LeanDirect.[\"instSubNat\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Sub\",\"sub\"]@1 other LeanDirect.[\"instSubNat\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (proj[LeanDirect.[\"Sub\"]@1:0](LeanDirect.[\"instSubNat\"]@0) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0)))) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] (proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) (LeanDirect.[\"HPow\",\"hPow\"]@7 other other other (LeanDirect.[\"instHPow\"]@3 other other (LeanDirect.[\"instPowNat\"]@1 other LeanDirect.[\"instNatPowNat\"]@0)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:2 (LeanDirect.[\"instOfNatNat\"]@0 nat:2)) (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)))) | WHNF[1] proj[LeanDirect.[\"PProd\"]@0:0]((LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0)) | WHNF[1] (LeanDirect.[\"Nat\",\"brecOn\",\"go\"]@0 lambda(prod(other,other)) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))) LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0) | WHNF[1] (LeanDirect.Rec.[\"Nat\",\"rec\"]@0 lambda((other (lambda(prod(other,other)) rel:0) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:0))) (ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) ctor:LeanDirect.[\"Nat\"]@0:0) other (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 ctor:LeanDirect.[\"Nat\"]@0:0 ctor:LeanDirect.[\"PUnit\"]@0:0) ctor:LeanDirect.[\"PUnit\"]@0:0) lambda(lambda((ctor:LeanDirect.[\"PProd\"]@0:0 (lambda(prod(other,other)) (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1)) (other (lambda(prod(other,other)) rel:1) (LeanDirect.[\"Nat\",\"below\"]@0 lambda(prod(other,other)) rel:1)) (LeanDirect.[\"Nat\",\"sub\",\"_f\"]@0 (ctor:LeanDirect.[\"Nat\"]@0:1 rel:1) rel:0) rel:0))) (LeanDirect.[\"BitVec\",\"toNat\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"_private\",\"Init\",\"Data\",\"Range\",\"Polymorphic\",\"Internal\",\"SignedBitVec\",0,\"BitVec\",\"Signed\",\"rotate\"]@0 (LeanDirect.[\"OfNat\",\"ofNat\"]@1 other nat:32 (LeanDirect.[\"instOfNatNat\"]@0 nat:32)) (LeanDirect.[\"Int32\",\"toBitVec\"]@0 rel:0))))"
+        ]
+      }
+    ],
+    "controls": {
+      "normal-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 600.000089
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 601.5700761210173,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 920653824,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/normal-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/normal-1.stderr"
+      },
+      "no-selected-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000627,
+            "body_seconds": 0.007762,
+            "total_seconds": 0.011042
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.501248856075108,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 278528,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-1.stderr"
+      },
+      "no-native-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000786,
+            "body_seconds": 0.007405,
+            "total_seconds": 0.011053
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5011360952630639,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 212992,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-1.stderr"
+      },
+      "all-selected-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 60.000061
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 61.05579879693687,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 574054400,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-1.stderr"
+      },
+      "narrow-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 30.000064
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 31.027884744107723,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 562872320,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/narrow.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/narrow-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/narrow-1.stderr"
+      },
+      "signed-closed-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000583,
+            "body_seconds": 0.017077,
+            "total_seconds": 0.020154
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5008949721232057,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 176128,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-1.stderr"
+      },
+      "normal-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 600.002038
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 601.5415785787627,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 885469184,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/normal-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/normal-2.stderr"
+      },
+      "no-selected-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 60.000082
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 61.554929880425334,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 600068096,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-2.stderr"
+      },
+      "no-native-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 60.000075
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 61.06641463842243,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 491687936,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-2.stderr"
+      },
+      "all-selected-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 60.000118
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 61.062657084316015,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 543358976,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-2.stderr"
+      },
+      "signed-closed-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 75.000077
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 76.56789742596447,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 633434112,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-2.stderr"
+      },
+      "normal-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 600.001602
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 601.066340200603,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 893259776,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/normal-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/normal-3.stderr"
+      },
+      "no-selected-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000609,
+            "body_seconds": 0.006571,
+            "total_seconds": 0.009954
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5009714812040329,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 176128,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-selected-3.stderr"
+      },
+      "no-native-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000571,
+            "body_seconds": 0.005209,
+            "total_seconds": 0.008391
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.501044012606144,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 217088,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/no-native-3.stderr"
+      },
+      "all-selected-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 60.000084
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 61.052348582074046,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 569454592,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/all-selected-3.stderr"
+      },
+      "narrow-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 30.000076
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 31.02785783354193,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 560750592,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/narrow.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/narrow-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/narrow-3.stderr"
+      },
+      "signed-closed-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000626,
+            "body_seconds": 0.011414,
+            "total_seconds": 0.01522
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5009250361472368,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 245760,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/signed-closed-3.stderr"
+      },
+      "signed-islands-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 75.000537
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 76.07157407328486,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 594481152,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/signed-islands.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/signed-islands-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/signed-islands-2.stderr"
+      },
+      "bool-bridge-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 75.000058
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 75.56668872758746,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 206217216,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/bool-bridge.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/bool-bridge-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/bool-bridge-2.stderr"
+      },
+      "ble-bridge-2": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "timeout",
+            "type_seconds": 0.0,
+            "body_seconds": 0.0,
+            "total_seconds": 75.000034
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 75.56822411902249,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 206884864,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/ble-bridge.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/ble-bridge-2.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/ble-bridge-2.stderr"
+      },
+      "open-signed-normal-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000534,
+            "body_seconds": 0.007869,
+            "total_seconds": 0.010779
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5009057056158781,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 245760,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-normal-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-normal-1.stderr"
+      },
+      "open-signed-normal-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000559,
+            "body_seconds": 0.006575,
+            "total_seconds": 0.009523
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5008522588759661,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 217088,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-normal-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-normal-3.stderr"
+      },
+      "open-signed-verified-1": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000526,
+            "body_seconds": 0.008852,
+            "total_seconds": 0.011759
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.500942887738347,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 229376,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-verified-1.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-verified-1.stderr"
+      },
+      "open-signed-verified-3": {
+        "results": [
+          {
+            "index": 0,
+            "verdict": "accepted",
+            "type_seconds": 0.000532,
+            "body_seconds": 0.007048,
+            "total_seconds": 0.010027
+          }
+        ],
+        "receipt": {
+          "returncode": 0,
+          "seconds": 0.5007686838507652,
+          "stop_reason": null,
+          "address_space_bytes": 4294967296,
+          "rss_safety_limit_bytes": 3221225472,
+          "maximum_sampled_rss_bytes": 176128,
+          "executable": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed.exe",
+          "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+          "scope": "Diagnostic only, no dependency acceptance claimed."
+        },
+        "stdout": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-verified-3.log",
+        "stderr": "/home/rocq4lean/cslib-int32-profile-20261128/open-signed-verified-3.stderr"
+      }
+    },
+    "scalar_controls": {
+      "stdout": "STAGE \"exact original import (dependency proofs not checked)\" 0.013565\nSTAGE \"canonical dependency views (not proof replay)\" 0.334622\nBOUND width=32 expected=false comparison=true seconds=0.005158\nBOUND width=32 expected=true comparison=false seconds=0.004072\nBOUND width=64 expected=false comparison=true seconds=0.004132\nBOUND width=64 expected=true comparison=false seconds=0.003964\n",
+      "receipt": {
+        "returncode": 0,
+        "seconds": 0.5009607775136828,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 217088,
+        "executable": "/home/rocq4lean/cslib-int32-profile-20261128/scalar.exe",
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      },
+      "meaning": "Explicit width32/64 closed bound checks; neither assumes the actual platform width nor proves the complete original cast lemma."
+    },
+    "findings": [
+      "All three original bodies exceed600s on current production archive, agreeing with570s external prototype reference failures before and after theS1restriction.",
+      "Range equalities are small non-Omega proofs. The selected left subtraction contains open signed-rotation/toNat expressions and2^32. Eager arithmetic WHNF prevents lazy comparison with the right range-size getter. Disabling selection resolves the exact proof without changing conversion evidence.",
+      "Pure signed-context/open-term selector deferral alone, preserving all closed requests and the conversion probe, accepts both range bodies in~8/7ms and passes cache recomputation. Deferring subtraction alone was insufficient because selection on the opposite getter also controls lazy-head behavior.",
+      "The cast proof is an Omega certificate. Ordinary foldr/Int arithmetic unfolds ISize.toInt minValue through BitVec.toInt, Nat.ble(2*v+1,2^numBits), Int modulo/toNat and powers. Oracle counts freeze at3calls/2Some/1None, while WHNF frames grow2412to10728. No-selected/no-native/all-selected and the attempted checkedBoolean/signedIslands bridges do not yet accept it.",
+      "Explicit closed arithmetic with v=2^(width-1) at widths32and64 is checked correctly in~4-5ms by existing evaluator. This does not establish fast conversion of the original partially unfolded signed representation.",
+      "Recommended next work: prove/revalidate narrow open signed-word scheduling for both range getters, and separately repair checked signed-minimum certificate evaluation. Preserve exact lazy positive Nat fields, actual guards, all source/context/value checks and original fallback."
+    ],
+    "production_modified": false,
+    "manifest": {
+      "narrow.ml": "0e7091599f9964217a8584d638288ea4eefb861c215f376c32a093afac755277",
+      "signed_closed.ml": "2a8b197444a17e9ec17fe19a896fcbfc3a4c1fcbeb156cfc4e97618c85628650",
+      "bool-bridge.exe": "803cb8054e8891077472ff8b60a847e9216d7c990d956079984eabf9cbb3ecfc",
+      "launch_checks.py": "767f7b1324a6e95e9f381b3c8908aa6bf4acf334c53ef98d516b189f88cd7987",
+      "signed_islands.ml": "83230d4289bcbb9522df7d851c8d733843162692f71303f266757116b80f9eaa",
+      "body.exe": "9339c3206acf1a4afd6cd250c123ce4ffa0b95e1b8af2f15406f0fe582b5f5db",
+      "ble_bridge.ml": "14f0663540274cc56d910693eeefa5ab8db6c3f8316645f0d6e46302c7969c87",
+      "build_scalar.py": "e63843ee730cde099030817d24f56d0f83368ffe028f6fcabc090cc468aab16c",
+      "scalar.ml": "53718adac73e5228f0e463b65eab02083f31e1032da23a21dcebb43477333f25",
+      "scalar.exe": "ff2f7fa0c1bc281f6769624f39a29e8d326fed1984c75048f7a70846866f55fa",
+      "narrow.exe": "dc8ae3a66d01ce01c1590c9d2eef8420d06652af3b41be3b02d36080a043d4c3",
+      "build_bool_bridge.py": "ec06795062c2f7b73da7fc7712bc78e4309f12a18b04399dc8a2195354b94eb0",
+      "build_entry.py": "a52b9228c574a9dd8987cd0046d15b8e1a629b7215917344b9e77e32fad20e8e",
+      "bool_bridge.ml": "60f6d2e5d5d2195f7760b63e1340da0c23a4266c7964652ef6bbcd5fce09d40f",
+      "signed-closed.exe": "9c69c554f04a0f2105b3fd919bdbe73af1986d55a8617e2559cfc930240d1ff2",
+      "entry.ml": "cec16c9fc5f6296f8cd37921697765047efca1ad953bb2efacc87023054bc3df",
+      "build_trace.py": "7a2232c31ed90637109ef7bce6930c45937244f0e42b8d09486adcbd952369a4",
+      "body.ml": "b3f277418618ad86b577e25421441bac84328b28c323a0708ecd9ba36394460c",
+      "entry.exe": "327edbfdccc0e1eab3d01e22644e344d563ddbce28ef4bc01822e0c44ec3e0fc",
+      "build_narrow.py": "8529e0ad6437e48580a739b833201d1387dbc744dd585fee00c92a805a71cc61",
+      "context-info.exe": "b19f9c4d624f249a35cf78ce5adccafd568afa66c839df29232683fae8d8d358",
+      "build_signed_islands.py": "350429a12e6e4d83c52a99819685d65e66893a89a8b4e2c412eb3fce640ddacf",
+      "open_signed.ml": "23b9fac2adb820d64896209e06081622fff311a469561a6d01009e130f239c46",
+      "ble-bridge.exe": "2b6fae8ac49f018698f2a0d653739c44f765bea210cef429274ae27095367e73",
+      "source_summary.py": "06840cf84ea372606055c58fda6c4dea8411d9f00a4919c11f4fc67a246b98dc",
+      "signed-islands.exe": "9ee3f99429d6b3143281aa446dc319f950daf7e974f627a7f4a65c0aeb0ce020",
+      "trace.exe": "0d148c48f936962ac0fe763718867879ebeeb3cb4122bb08b90fc584edf3cdc4",
+      "context_info.ml": "4db92d9d4f62e513476c603d9b218e306242da915a4da2e26def5cd07eb25bf2",
+      "prepare.py": "5e407b41d21a5881df140ad00683c949da1ea5e5b77d2fae98ab59c0a7cbe9c7",
+      "write_report.py": "0523a733387fde977a3357581065b651ee5c4aabadc7808c116ce7fecd42a739",
+      "open-signed.exe": "f788f6771e93a10a817c6c9a51226d9a916652b7b3fdcb57f097628ff90dfdc8"
+    }
+  },
+  "baseline_timeout_results": [
+    {
+      "log": "STAGE \"exact original import (dependency proofs not checked)\" 0.013813\nSTAGE \"canonical dependency views (not proof replay)\" 0.351743\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxcHasSize_eq\\\"]@0\"\nRESULT 0 timeout 0 0 600.000089\n",
+      "bounded": {
+        "returncode": 0,
+        "seconds": 601.5700761210173,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 920653824,
+        "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    },
+    {
+      "log": "STAGE \"exact original import (dependency proofs not checked)\" 0.013983\nSTAGE \"canonical dependency views (not proof replay)\" 0.350207\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"SInt\\\",\\\"Lemmas\\\",0,\\\"Int32\\\",\\\"toISize_ne_minValue\\\",\\\"_proof_1_3\\\"]@0\"\nRESULT 0 timeout 0 0 600.002038\n",
+      "bounded": {
+        "returncode": 0,
+        "seconds": 601.5415785787627,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 885469184,
+        "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    },
+    {
+      "log": "STAGE \"exact original import (dependency proofs not checked)\" 0.013509\nSTAGE \"canonical dependency views (not proof replay)\" 0.350376\nBEGIN 0 \"[\\\"_private\\\",\\\"Init\\\",\\\"Data\\\",\\\"Range\\\",\\\"Polymorphic\\\",\\\"SInt\\\",0,\\\"Int32\\\",\\\"instRxiHasSize_eq\\\"]@0\"\nRESULT 0 timeout 0 0 600.001602\n",
+      "bounded": {
+        "returncode": 0,
+        "seconds": 601.066340200603,
+        "stop_reason": null,
+        "address_space_bytes": 4294967296,
+        "rss_safety_limit_bytes": 3221225472,
+        "maximum_sampled_rss_bytes": 893259776,
+        "executable": "/home/rocq4lean/cslib-int32-profile-20261128/body.exe",
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "scope": "Diagnostic only, no dependency acceptance claimed."
+      }
+    }
+  ],
+  "reproduction": {
+    "int32_data_probe.ml": "2e8f500f1476ea109eefd2092cdeb23d05a4acc7f95cebe1d82a73d7ff77ed6f",
+    "int32-assumptions.txt": "583641b56ed2041ec05684b3f0661cdf1b18d7a72dc8489bac55aca20f5f713b"
+  }
+}
