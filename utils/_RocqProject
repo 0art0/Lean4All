@@ -1,4 +1,10 @@
 -R theories MetaRocq.Utils
+-R partial Partial
+
+partial/Monad.v
+partial/Util.v
+partial/Partial.v
+partial/PFix.v
 
 # canonical tries library
 theories/canonicaltries/String2pos.v

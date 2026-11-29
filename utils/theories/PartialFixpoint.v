@@ -4,6 +4,8 @@ From Stdlib Require Init.Wf.
 From Equations Require Equations.
 From MetaRocq.Utils Require MRNoConfusion.
 
+Local Unset Allow StrictProp.
+
 (** * PartialFixpoint *)
 (** * Executable accessibility for partial fixed points
 
@@ -25,22 +27,22 @@ Import Util Partial PFix.
 Import Init.Wf.
 
 Definition computational_wf {A B} (f : forall x : A, orec A B (B x)) :
-    well_founded (fun x y : Init.sigma (fun x => domain f x) => partial_lt f (Init.pr1 x) (Init.pr1 y)) :=
+    well_founded (fun x y : { x | domain f x } => partial_lt f (proj1_sig x) (proj1_sig y)) :=
   Acc_intro_generator 1000 (wf_partial f).
 
 Definition computational_image {A B} (f : forall x : A, orec A B (B x))
     (a : A) (h : domain f a) : oimage f (f a) :=
-  @Fix (Init.sigma (fun x => domain f x)) _ (computational_wf f)
-    (fun x => oimage f (f (Init.pr1 x)))
+  @Fix ({ x | domain f x }) _ (computational_wf f)
+    (fun x => oimage f (f (proj1_sig x)))
     (fun x recurse =>
-      orec_inst f (f (Init.pr1 x)) (Init.pr2 x) (Init.pr2 x)
+      orec_inst f (f (proj1_sig x)) (proj2_sig x) (proj2_sig x)
         (fun _ edge => edge)
-        (fun y hy edge => recurse (Init.sigmaI _ y hy) edge))
-    (Init.sigmaI _ a h).
+        (fun y hy edge => recurse (exist _ y hy) edge))
+    (exist _ a h).
 
 Definition computational_pfix {A B} (f : forall x : A, orec A B (B x))
     (a : A) : partial (B a) :=
-  guarded (mkprop (domain f a) (domain_prop f a))
+  guarded (mkprop (domain f a))
     (fun h => proj1_sig (computational_image f a h)).
 
 Lemma computational_pfix_graph {A B} (f : forall x : A, orec A B (B x)) a
@@ -77,8 +79,6 @@ Import Util Partial PFix.
 Import Equations.
 Import MRNoConfusion.
 
-(** The external Partial package supplies instances for Equations' original
-    class. Derive local instances for the boxed compatibility interface. *)
 Derive NoConfusion NoConfusionHom for orec.
 Set Default Goal Selector "!".
 
@@ -93,7 +93,6 @@ Inductive orec_returns {C : Type} : orec A B C -> C -> Prop :=
     graph f a value -> orec_returns (k value) result ->
     orec_returns (o_rec a k) result.
 
-Derive Signature for orec_returns.
 
 Lemma orec_graph_returns a (tree : orec A B (B a)) result :
  orec_graph f tree result -> orec_returns tree result.
@@ -115,12 +114,37 @@ Qed.
 
 Lemma orec_returns_ret_inv {C} (x y : C) :
  orec_returns (o_ret x) y -> x = y.
-Proof. intro execution. depelim execution. reflexivity. Qed.
+Proof.
+ intro execution.
+ refine (match execution in orec_returns tree y return
+           match tree with o_ret x => x = y | _ => True end
+         with returns_ret _ => eq_refl | _ => I end).
+Qed.
+
+Lemma orec_returns_guard_inv {C} (P : hProp) (k : P -> orec A B C) result :
+ orec_returns (o_grd P k) result -> ProofPair P (fun h => orec_returns (k h) result).
+Proof.
+ intro execution.
+ refine (match execution in orec_returns tree result return
+           match tree with
+           | o_grd P k => ProofPair P (fun h => orec_returns (k h) result)
+           | _ => True
+           end
+         with returns_guard _ _ _ p hp => proof_pair p hp | _ => I end).
+Qed.
 
 Lemma orec_returns_call_inv {C} a (k : B a -> orec A B C) result :
  orec_returns (o_rec a k) result ->
  exists value, graph f a value /\ orec_returns (k value) result.
-Proof. intro execution. depelim execution. eexists; split; eassumption. Qed.
+Proof.
+ intro execution.
+ refine (match execution in orec_returns tree result return
+           match tree with
+           | o_rec a k => exists v, graph f a v /\ orec_returns (k v) result
+           | _ => True
+           end
+         with returns_call _ _ v _ hv hr => ex_intro _ v (conj hv hr) | _ => I end).
+Qed.
 
 Lemma orec_returns_bind {C D} (tree : orec A B C) (k : C -> orec A B D) x y :
  orec_returns tree x -> orec_returns (k x) y ->
@@ -138,11 +162,11 @@ Lemma orec_returns_bind_inv {C D} (tree : orec A B C) (k : C -> orec A B D) y :
 Proof.
  induction tree as [x | P next ih | a next ih]; cbn; intro execution.
  - exists x. split; [constructor|exact execution].
- - depelim execution.
-   destruct (ih h execution) as [x [first last]].
+ - destruct (orec_returns_guard_inv P _ _ execution) as [h execution'].
+   destruct (ih h execution') as [x [first last]].
    exists x. split; [econstructor; exact first|exact last].
- - depelim execution.
-   destruct (ih value execution) as [x [first last]].
+ - destruct (orec_returns_call_inv a _ _ execution) as [value [sub execution']].
+   destruct (ih value execution') as [x [first last]].
    exists x. split; [econstructor; eassumption|exact last].
 Qed.
 

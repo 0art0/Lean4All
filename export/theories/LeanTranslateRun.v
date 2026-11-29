@@ -40,9 +40,9 @@ Proof.
   unfold import_step. rewrite (hord ds eq_refl).
   intros h. destruct (translator_pfix (step (symbol_table ds)) (CImport st_init ds)) as [d v] eqn:hp.
   destruct h as [[dp hdp] e]. cbn in dp, hdp, e.
-  specialize (e (ex_intro _ dp hdp)). cbn in e.
+  specialize (e (proof_pair dp hdp)). cbn in e.
   assert (hg : translator_pfix (step (symbol_table ds)) (CImport st_init ds) ↦ v dp).
-  { rewrite hp. split; [exact dp|]. intros q. cbn. f_equal. apply isprop. }
+  { rewrite hp. split; [exact dp|]. intros q. cbn. f_equal. apply proof_irrelevance. }
   apply translator_pfix_graph in hg.
   destruct (v dp) as [st|m|m]; cbn in e; try discriminate.
   injection e as <-. exists ds, st. eexists. split; [reflexivity|]. split; [exact hg|reflexivity].
@@ -62,7 +62,7 @@ Proof.
   2,3: intros [_ e]; specialize (e I); discriminate.
   intros h. destruct (translator_pfix (import_step ds) (CImport st_init ds)) as [d v].
   destruct h as [[dp hdp] e]. cbn in dp, hdp, e.
-  specialize (e (ex_intro _ dp hdp)). cbn in e.
+  specialize (e (proof_pair dp hdp)). cbn in e.
   destruct (v dp) as [st|m|m]; cbn in e; try discriminate.
   injection e as <-. cbn. now repeat split.
 Qed.

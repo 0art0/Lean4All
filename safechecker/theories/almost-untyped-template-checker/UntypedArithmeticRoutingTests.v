@@ -141,7 +141,7 @@ Example undeclared_subtraction_does_not_supply_a_zero_head :
   (split_local (request_whnf [] (routing_subtraction 32 67108864))) ↦ None.
 Proof.
  vm_compute. split.
- - exists (ex_intro _ I I), I. exact I.
+ - exists (proof_pair I I), I. exact I.
  - intros _. reflexivity.
 Qed.
 
@@ -190,7 +190,7 @@ Example forged_product_shape_does_not_supply_a_certificate :
        (Ast.tNat routing_natural (NatLit.of_N 1114112)))))) ↦ None.
 Proof.
  vm_compute. split.
- - exists (ex_intro _ I I), I. exact I.
+ - exists (proof_pair I I), I. exact I.
  - intros _. reflexivity.
 Qed.
 

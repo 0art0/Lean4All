@@ -15,7 +15,7 @@ then
     if [[ "$1" = "local" ]] || [[ "$1" = "--enable-local" ]] || [[ "$1" = "--enable-quick" ]]
     then
         echo "Building MetaRocq locally"
-        COMMON_DEPS="-R ../utils/theories MetaRocq.Utils"
+        COMMON_DEPS="-R ../utils/theories MetaRocq.Utils -R ../utils/partial Partial"
         PCUIC_DEPS="-R ../common/theories MetaRocq.Common"
         TEMPLATE_DEPS="${COMMON_DEPS} ${PCUIC_DEPS} -R ../pcuic/theories MetaRocq.PCUIC"
         SAFECHECKER_DEPS="-R ../pcuic/theories MetaRocq.PCUIC -R ../template/theories MetaRocq.Template -R ../template/translation MetaRocq.TemplatePCUIC -R ../export/theories MetaRocq.Export"

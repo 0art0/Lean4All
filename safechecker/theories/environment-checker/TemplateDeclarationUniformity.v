@@ -25,10 +25,10 @@ Lemma uniform_bind_observation {A B} (a : partial A) (f : A -> partial B) result
   p_bind a f ↦ result -> exists first, a ↦ first /\ f first ↦ result.
 Proof.
   destruct a as [domain value]. cbn. intros [completed observed].
-  exists (value (ex_proj1 completed)). split.
-  - split; [exact (ex_proj1 completed) |].
-    intro other. exact (unique_value (guarded domain value) other (ex_proj1 completed)).
-  - apply (proj2 (hasdef_equiv _ _ (ex_proj2 completed))). exact (observed completed).
+  exists (value (first_proof completed)). split.
+  - split; [exact (first_proof completed) |].
+    intro other. exact (unique_value (guarded domain value) other (first_proof completed)).
+  - apply (proj2 (hasdef_equiv _ _ (second_proof completed))). exact (observed completed).
 Qed.
 
 Lemma uniform_return_observation {A} (a result : A) :

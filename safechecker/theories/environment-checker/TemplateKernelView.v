@@ -66,7 +66,7 @@ Proof.
   - split; [exact p|]. intros q. exact (unique_value (guarded da va) q p).
   - split; [exact hp|]. intros q.
     transitivity (value (f (va p)) hp); [apply unique_value|].
-    exact (e (ex_intro _ p hp)).
+    exact (e (proof_pair p hp)).
 Qed.
 
 Lemma kernel_ret_inv {A} (a v : A) : p_ret a ↦ v -> a = v.

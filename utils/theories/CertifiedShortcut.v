@@ -23,28 +23,18 @@ Definition proposal_sound := forall a result,
  proposal a ↦ Some result -> graph reference a result.
 Definition proposal_total := forall a, defined (proposal a).
 
-Lemma shortcut_graph_view (f : forall a, orec A B (B a)) a
- (operation : orec A B (B a)) result : orec_graph f operation result ->
- match operation with
- | o_ret value => value = result
- | o_grd guard next => exists witness, orec_graph f (next witness) result
- | o_rec request next => exists response,
-     graph f request response /\ orec_graph f (next response) result
- end.
-Proof. intros execution. destruct execution; cbn; eauto. Qed.
-
 Lemma shortcut_unwrap : proposal_sound -> forall a result,
  orec_graph reference (shortcut_body a) result -> graph reference a result.
 Proof.
  intros sound a result execution.
  unfold shortcut_body in execution. destruct (selected a) eqn:enabled; [|exact execution].
- apply shortcut_graph_view in execution.
+ apply orec_graph_returns, orec_returns_guard_inv in execution.
  destruct execution as [witness execution].
  destruct (value (proposal a) witness) as [answer|] eqn:computed.
- - apply shortcut_graph_view in execution. subst result.
+ - apply orec_returns_ret_inv in execution. subst result.
    apply sound. split; [exact witness|]. intros other.
-   rewrite (isprop (defined (proposal a)) other witness). exact computed.
- - exact execution.
+   rewrite (proof_irrelevance (defined (proposal a)) other witness). exact computed.
+ - now apply orec_returns_graph.
 Qed.
 
 Lemma shortcut_graph_sound : proposal_sound -> forall a result,
@@ -70,7 +60,7 @@ Proof.
  destruct (value (proposal a) (total a)) as [answer|] eqn:computed.
  - assert (other : graph reference a answer).
    { apply sound. split; [exact (total a)|]. intros witness.
-     rewrite (isprop (defined (proposal a)) witness (total a)). exact computed. }
+     rewrite (proof_irrelevance (defined (proposal a)) witness (total a)). exact computed. }
    pose proof (graph_functional reference a _ _ original other) as same.
    subst answer. constructor.
  - exact replay.

@@ -106,7 +106,7 @@ Proof.
  destruct defined as [before after]. exists (compute before). split.
  - split; [exact before|]. intro other. exact (unique_value {| defined := domain; value := compute |} other before).
  - split; [exact after|]. intro other.
-   specialize (computed (ex_intro _ before after)). cbn in computed.
+   specialize (computed (proof_pair before after)). cbn in computed.
    rewrite <- computed. apply unique_value.
 Qed.
 

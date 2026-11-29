@@ -24,7 +24,7 @@ Proof.
   - split; [exact ha|]. intro h. exact (unique_value (guarded D v) h ha).
   - split; [exact hb|]. intro h.
     transitivity (value (k (v ha)) hb); [apply unique_value|].
-    exact (output (ex_intro _ ha hb)).
+    exact (output (proof_pair ha hb)).
 Qed.
 
 Lemma hasdef_ret_inv {A} (a b : A) : p_ret a ↦ b -> a = b.

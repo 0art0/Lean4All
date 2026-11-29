@@ -1192,7 +1192,7 @@ Lemma nested_returns_functional {Q R}(worker:forall q:Q,orec Q R(R q)) {C} tree 
  orec_returns worker tree x -> orec_returns worker tree y -> x=y.
 Proof.
  intros first. induction first in y |- *; intro second; depelim second; try reflexivity.
- - assert(h=h0)as same by apply isprop. subst h0. now apply IHfirst.
+ - assert(h=h0)as same by apply proof_irrelevance. subst h0. now apply IHfirst.
  - assert(value=value0)as same by (eapply graph_functional; eassumption).
    subst value0. now apply IHfirst.
 Qed.

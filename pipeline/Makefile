@@ -28,7 +28,7 @@
 -include ../Makefile.conf
 
 ifeq '$(METAROCQ_CONFIG)' 'local'
-  RFLAGS := -R ../utils/theories MetaRocq.Utils -R ../common/theories MetaRocq.Common \
+  RFLAGS := -R ../utils/theories MetaRocq.Utils -R ../utils/partial Partial -R ../common/theories MetaRocq.Common \
     -R ../pcuic/theories MetaRocq.PCUIC -R ../template/theories MetaRocq.Template \
     -R ../template/translation MetaRocq.TemplatePCUIC \
     $(shell python3 ../tools/checker_layout.py --prefix ../safechecker/theories) -R ../export/theories MetaRocq.Export

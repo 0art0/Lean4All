@@ -167,16 +167,13 @@ namespaces; shared helpers use the namespaces of their owning projects.
 The development needs:
 
 - Rocq from the `master` branch, with OCaml 4.14;
-- [Equations](https://github.com/mattam82/Coq-Equations) from its `main` branch;
-- [rocq-partial](https://rocq-prover.org/opam/released), which constrains
-  Equations to a release, so install it with
-  `--ignore-constraints-on=rocq-equations`.
+- [Equations](https://github.com/mattam82/Coq-Equations) from its `main` branch.
+
+The build includes the [Rocq4All adaptation of rocq-partial](utils/partial).
 
 ```sh
 opam pin add -n rocq-equations git+https://github.com/mattam82/Coq-Equations.git#main
-opam repo add rocq-released https://rocq-prover.org/opam/released
 opam install rocq-equations
-opam install rocq-partial --ignore-constraints-on=rocq-equations
 
 ./configure.sh local
 make -j 4

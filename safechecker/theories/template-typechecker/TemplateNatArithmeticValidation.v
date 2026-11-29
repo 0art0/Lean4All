@@ -63,9 +63,9 @@ Lemma arithmetic_validation_bind_inv {A B} (a : partial A) (f : A -> partial B) 
 Proof.
  intros [d result]. pose proof d as d'. destruct d' as [first second].
  exists (value a first). split.
- - split; [exact first|]. intros witness. f_equal. apply isprop.
+ - split; [exact first|]. intros witness. f_equal. apply proof_irrelevance.
  - split; [exact second|]. intros witness.
-   rewrite <- (result (ex_intro _ first witness)). reflexivity.
+   rewrite <- (result (proof_pair first witness)). reflexivity.
 Qed.
 Lemma arithmetic_validation_return_inv {A} (x y : A) : p_ret x ↦ y -> x = y.
 Proof. intros [d result]. exact (result d). Qed.

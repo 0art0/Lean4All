@@ -62,21 +62,21 @@ Local Open Scope ires_scope.
 
 (** Same as [MetaRocq.Utils.PartialFixpoint.computational_pfix]. *)
 Definition translator_wf {A B} (f : forall x : A, orec A B (B x)) :
-    well_founded (fun x y : Init.sigma (fun x => domain f x) => partial_lt f (Init.pr1 x) (Init.pr1 y)) :=
+    well_founded (fun x y : { x | domain f x } => partial_lt f (proj1_sig x) (proj1_sig y)) :=
   Acc_intro_generator 1000 (wf_partial f).
 
 Definition translator_image {A B} (f : forall x : A, orec A B (B x))
     (a : A) (h : domain f a) : oimage f (f a) :=
-  @Fix (Init.sigma (fun x => domain f x)) _ (translator_wf f)
-    (fun x => oimage f (f (Init.pr1 x)))
+  @Fix ({ x | domain f x }) _ (translator_wf f)
+    (fun x => oimage f (f (proj1_sig x)))
     (fun x recurse =>
-      orec_inst f (f (Init.pr1 x)) (Init.pr2 x) (Init.pr2 x)
+      orec_inst f (f (proj1_sig x)) (proj2_sig x) (proj2_sig x)
         (fun _ edge => edge)
-        (fun y hy edge => recurse (Init.sigmaI _ y hy) edge))
-    (Init.sigmaI _ a h).
+        (fun y hy edge => recurse (@exist _ _ y hy) edge))
+    (@exist _ _ a h).
 
 Definition translator_pfix {A B} (f : forall x : A, orec A B (B x)) (a : A) : partial (B a) :=
-  guarded (mkprop (domain f a) (domain_prop f a))
+  guarded (mkprop (domain f a))
     (fun h => proj1_sig (translator_image f a h)).
 
 (** ** Resolved Lean syntax *)

@@ -66,6 +66,7 @@ html: all
     --coqlib_url https://rocq-prover.org/doc/V9.0.0/corelib \
     --external https://rocq-prover.org/doc/V9.0.0/stdlib Stdlib \
 		-R utils/theories MetaRocq.Utils \
+		-R utils/partial Partial \
 		-R common/theories MetaRocq.Common \
 		-R pcuic/theories MetaRocq.PCUIC \
 		$(shell python3 tools/checker_layout.py --prefix safechecker/theories) \

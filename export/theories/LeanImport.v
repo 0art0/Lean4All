@@ -62,7 +62,7 @@ Lemma result_not_parse_error (program : partial (ires istate)) :
  ~ (p_bind program (fun r => p_ret (import_of_ires r)) ↦ ImportParseError).
 Proof.
  destruct program as [defined result]. intros [[p q] same].
- specialize (same (ex_intro _ p q)). cbn in same.
+ specialize (same (proof_pair p q)). cbn in same.
  destruct (result p); discriminate.
 Qed.
 
@@ -83,7 +83,7 @@ Lemma result_retro (program : partial (ires istate)) raw :
  raw.(Env.retroknowledge).(Environment.Retroknowledge.retro_array) = None.
 Proof.
  destruct program as [defined result]. intros [[p q] same].
- specialize (same (ex_intro _ p q)). cbn in same.
+ specialize (same (proof_pair p q)). cbn in same.
  destruct (result p); cbn in same; try discriminate.
  injection same as <-. cbn. now repeat split.
 Qed.

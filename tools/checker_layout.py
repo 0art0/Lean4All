@@ -35,7 +35,11 @@ def project_flags(root, project, namespace):
         else:
             physical = template / "theories"
         return ["-R", str(physical), "MetaRocq." + namespace]
-    return ["-R", str(Path(root) / project / "theories"), "MetaRocq." + namespace]
+    flags = ["-R", str(Path(root) / project / "theories"), "MetaRocq." + namespace]
+    partial = Path(root) / "utils" / "partial"
+    if project == "utils" and partial.is_dir():
+        flags.extend(["-R", str(partial), "Partial"])
+    return flags
 
 
 def template_dir(root):
