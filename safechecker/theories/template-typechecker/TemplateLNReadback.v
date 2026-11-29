@@ -15,6 +15,22 @@ Module C := TemplateLNContexts.
 Definition then_read {A B} (o : option A) (f : A -> option B) : option B :=
   match o with Some a => f a | None => None end.
 
+Fixpoint read_arguments {A B} (read : A -> option B) (args : list A) : option (list B) :=
+  match args with
+  | [] => Some []
+  | arg :: rest =>
+      then_read (read arg) (fun a => option_map (cons a) (read_arguments read rest))
+  end.
+
+Lemma read_arguments_fold {A B} (read : A -> option B) args :
+  read_arguments read args =
+    fold_right (fun arg rest =>
+      then_read (read arg) (fun a => option_map (cons a) rest)) (Some []) args.
+Proof.
+  induction args as [|arg rest IH]; [reflexivity|].
+  cbn [read_arguments fold_right]. now rewrite IH.
+Qed.
+
 Fixpoint read_at (delta : C.context) (depth : nat) (raw : Ast.term) : option L.term :=
   let read := read_at delta depth in
   let under_binder := read_at delta (S depth) in
@@ -43,10 +59,7 @@ Fixpoint read_at (delta : C.context) (depth : nat) (raw : Ast.term) : option L.t
       | _ :: _ =>
           if Ast.isApp f then None else
           then_read (read f) (fun head =>
-            option_map (L.app head)
-              (fold_right (fun arg rest =>
-                then_read (read arg) (fun a => option_map (cons a) rest))
-                (Some []) args))
+            option_map (L.app head) (read_arguments read args))
       end
   | _ => None
   end.
@@ -168,6 +181,7 @@ Proof.
     destruct (Ast.isApp f) eqn:head_shape; [discriminate|].
     destruct (read_at delta depth f) as [head|] eqn:read_head; [|discriminate].
     cbn [then_read] in computed.
+    rewrite read_arguments_fold in computed.
     destruct (fold_right (fun arg rest =>
       then_read (read_at delta depth arg) (fun a => option_map (cons a) rest))
       (Some []) (first :: rest)) as [spine|] eqn:read_spine;

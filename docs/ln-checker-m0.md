@@ -419,3 +419,23 @@ already present in the reference audit.
 
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/product-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/product-assumptions.txt).
+
+### Application readback
+
+Readback visits application arguments in order. It returns as soon as an
+argument cannot be read. The Rocq equivalence lemma proves that this returns
+the same result as the previous right fold.
+
+The normal-universe rebuild passed for 25 LN modules and 125 examples. At
+fuel 64, the native pilot retained all 74 direct LN accepts across 141
+matching constant verdicts. The nine accepted environments produced the
+same checked output through both entries. LN/reference checking took
+76.35/82.18 s on S1.r5 and 53.73/51.94 s on Int32. Isolated Int32 LN probe
+medians over three alternating runs per build were 0.814/0.789 s at fuel 8
+and 3.647/3.595 s at fuel 64 for the previous and new readback. The two
+builds accepted 620 and 814 of 2,464 declarations respectively at those
+budgets. The assumption audit used only globals present in the reference
+audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/readback-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/readback-assumptions.txt).
