@@ -38,9 +38,9 @@ module Recent = Ephemeron.K1.Make (struct
   let hash _ = 0
 end)
 
-let indexes : Ast.Env.global_decl Kernames.KernameMap.t Environments.t =
+let indexes : Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t Environments.t =
   Environments.create 1024
-let recent : Ast.Env.global_decl Kernames.KernameMap.t Recent.t =
+let recent : Ast.Env.global_decl TemplateDeclarationIndexKey.Map.t Recent.t =
   Recent.create 1
 
 let share declarations compute =
