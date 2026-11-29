@@ -115,8 +115,8 @@ Definition check_elimination_body declarations universes
       | _ =>
           if TemplateLNCaseInference.case_body raw_body then
             check_body_attempt (fun _ =>
-              TemplateLNCaseInference.check declarations universes
-                valid_sort valid_instance fuel [] raw_body raw_type) relevance reference
+              TemplateLNCaseInference.check_with_guard declarations universes
+                valid_sort valid_instance fuel (Some guard) [] raw_body raw_type) relevance reference
           else reference tt
       end
   end.
@@ -210,19 +210,19 @@ Proof.
     cbn [TemplateLNCaseInference.case_body]; try exact fallback.
   - destruct (TemplateLNCaseInference.case_body b); [|exact fallback].
     eapply check_body_attempt_correct; [exact positive|exact fallback|].
-    exact (TemplateLNCaseInference.check_correct wfSigma hInj hHeads hNorm
+    exact (TemplateLNCaseInference.check_with_guard_correct wfSigma hInj hHeads hNorm
       hComparison translated valid_sort valid_instance (fun s => proj1 (sorts s))
-      instances environment conversion fuel [] _ raw_type local).
+      instances environment conversion fuel (Some guard) [] _ raw_type guard_sound local).
   - destruct (TemplateLNCaseInference.case_body b); [|exact fallback].
     eapply check_body_attempt_correct; [exact positive|exact fallback|].
-    exact (TemplateLNCaseInference.check_correct wfSigma hInj hHeads hNorm
+    exact (TemplateLNCaseInference.check_with_guard_correct wfSigma hInj hHeads hNorm
       hComparison translated valid_sort valid_instance (fun s => proj1 (sorts s))
-      instances environment conversion fuel [] _ raw_type local).
+      instances environment conversion fuel (Some guard) [] _ raw_type guard_sound local).
   - destruct (ci_relevance ci); [|exact fallback].
     eapply check_body_attempt_correct; [exact positive|exact fallback|].
-    exact (TemplateLNCaseInference.check_correct wfSigma hInj hHeads hNorm
+    exact (TemplateLNCaseInference.check_with_guard_correct wfSigma hInj hHeads hNorm
       hComparison translated valid_sort valid_instance (fun s => proj1 (sorts s))
-      instances environment conversion fuel [] _ raw_type local).
+      instances environment conversion fuel (Some guard) [] _ raw_type guard_sound local).
   - eapply check_body_attempt_correct; [exact positive|exact fallback|].
     exact (TemplateLNRecursiveInference.check_correct wfSigma hInj hHeads hNorm
       hComparison translated valid_sort valid_instance (fun s => proj1 (sorts s))

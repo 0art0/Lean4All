@@ -601,7 +601,8 @@ Local Definition ln_case branches :=
   Ast.tCase ln_case_info ln_case_predicate direct_true branches.
 
 Ltac ln_case_fixture :=
-  cbn beta iota zeta delta [TemplateLNCaseInference.infer TemplateLNCaseInference.case_body
+  cbn beta iota zeta delta [TemplateLNCaseInference.infer TemplateLNCaseInference.infer_with_guard
+    TemplateLNCaseInference.case_body
     TemplateLNCaseInference.infer_case TemplateLNCaseInference.infer_open_step TemplateLNCaseInference.infer_child
     TemplateLNCaseInference.infer_here TemplateLNCaseInference.infer_branch
     TemplateLNCaseInference.argument TemplateLNCaseInference.branch
@@ -720,7 +721,7 @@ Example case_constant_checks_without_using_the_fallback :
   end.
 Proof.
   unfold TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt,
-    TemplateLNCaseInference.check, TemplateLNCaseInference.check_inferred.
+    TemplateLNCaseInference.check_with_guard, TemplateLNCaseInference.check_inferred.
   Timeout 20 ln_case_fixture.
 Qed.
 
@@ -882,3 +883,36 @@ Example bounded_inference_checks_a_product_with_a_case_codomain :
     (Ast.tProd label direct_B ln_case_type) [] 1%positive [] ↦
   Some (Ast.tSort (Sort.sort_of_product (subst_instance_sort [] Sort.type0) Sort.type0)).
 Proof. unfold ln_case_type. Timeout 20 ln_case_fixture. Qed.
+
+Local Definition ln_case_with_recursive_branch :=
+  ln_case [ln_case_branch (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [direct_true]);
+    ln_case_branch direct_false].
+
+Local Definition ln_check_case_with_recursive_branch guard fallback :=
+  TemplateLNConstantCheck.check_elimination_body direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance guard 8 Relevant direct_B
+    ln_case_with_recursive_branch fallback.
+
+Example case_constant_checks_a_nested_fix_with_the_supplied_guard :
+  ln_check_case_with_recursive_branch
+    (fun kind ctx _ => andb (negb kind) (Nat.eqb (length ctx) 0))
+    (fun _ => p_ret None) ↦ Some (subst_instance_sort [] Sort.type0).
+Proof.
+  unfold ln_check_case_with_recursive_branch, ln_case_with_recursive_branch,
+    ln_recursive_identity, ln_boolean_function,
+    TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt,
+    TemplateLNCaseInference.check_with_guard, TemplateLNCaseInference.check_inferred.
+  Timeout 20 ln_case_fixture.
+Qed.
+
+Example case_constant_calls_the_reference_after_a_nested_guard_decline :
+  ln_check_case_with_recursive_branch
+    (fun _ _ _ => false) (fun _ => p_ret (Some Sort.type0)) ↦ Some Sort.type0.
+Proof.
+  unfold ln_check_case_with_recursive_branch, ln_case_with_recursive_branch,
+    ln_recursive_identity, ln_boolean_function,
+    TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt,
+    TemplateLNCaseInference.check_with_guard, TemplateLNCaseInference.check_inferred.
+  Timeout 20 ln_case_fixture.
+Qed.

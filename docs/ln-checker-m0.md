@@ -439,3 +439,21 @@ audit.
 
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/readback-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/readback-assumptions.txt).
+
+### Recursive blocks in case branches
+
+The constant checker passes its configured recursive guard through case
+inference. It checks a nested fixpoint or cofixpoint against the original
+definition block in the reconstructed branch context. A declined guard
+reaches the reference continuation. The standalone case entry still works
+without a guard.
+
+The normal-universe build passed for 25 LN modules and 127 examples. At
+fuel 64, the native pilot retained 74 direct LN accepts across 141 matching
+constant verdicts. All nine accepted environments produced identical
+checked output through both entries. LN/reference checking took
+75.48/75.43 s on S1.r5 and 53.07/51.32 s on Int32. The assumption audit used
+only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/guarded-case-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/guarded-case-assumptions.txt).

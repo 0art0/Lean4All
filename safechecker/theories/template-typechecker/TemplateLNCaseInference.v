@@ -160,13 +160,15 @@ Proof. reflexivity. Qed.
 
 (** The original checker receives the declaration when any part of the
     optional inference declines. *)
-Definition infer context (raw : Ast.term) : partial (option Ast.term) :=
+Definition infer_with_guard guard context (raw : Ast.term) : partial (option Ast.term) :=
   if case_body raw then
     match R.read_context_from context with
-    | Some (next, delta) => infer_open None fuel raw context next delta
+    | Some (next, delta) => infer_open guard fuel raw context next delta
     | None => p_ret None
     end
   else p_ret None.
+
+Definition infer := infer_with_guard None.
 
 Definition check_inferred context expected
     (inferred : partial (option Ast.term)) : partial (option sort) :=
@@ -178,8 +180,10 @@ Definition check_inferred context expected
       (direct_check declarations universes context inferred expected)
       (fun _ => p_ret (Some s))).
 
-Definition check context raw expected :=
-  check_inferred context expected (infer context raw).
+Definition check_with_guard guard context raw expected :=
+  check_inferred context expected (infer_with_guard guard context raw).
+
+Definition check := check_with_guard None.
 
 End Algorithm.
 
@@ -417,18 +421,31 @@ Proof.
     exact (infer_block_correct fuel _ run_guard guard_sound true Gamma next delta defs k IH realized fresh).
 Qed.
 
+Theorem infer_with_guard_correct fuel guard Gamma raw :
+  (match guard with
+   | Some run_guard => direct_recursive_guard_spec (Σ := Sigma) run_guard
+   | None => True
+   end) ->
+  wf_local Sigma Gamma ->
+  direct_inference_correct (Σ := Sigma) Gamma raw
+    (infer_with_guard declarations universes valid_sort valid_instance fuel guard
+      (trans_local Gamma) raw).
+Proof.
+  intros guard_sound local. unfold infer_with_guard.
+  destruct (case_body raw); [|exists None; split; [apply hasdef_ret|exact I]].
+  destruct (R.read_context_from (trans_local Gamma)) as [[next delta]|] eqn:read.
+  2: { exists None. split; [apply hasdef_ret|exact I]. }
+  destruct (R.read_context_from_sound _ _ _ read) as [ordered [fresh erased]].
+  apply infer_open_correct; [exact guard_sound| |exact fresh].
+  constructor; [exact ordered|symmetry; exact erased|exact local].
+Qed.
+
 Theorem infer_correct fuel Gamma raw :
   wf_local Sigma Gamma ->
   direct_inference_correct (Σ := Sigma) Gamma raw
     (infer declarations universes valid_sort valid_instance fuel (trans_local Gamma) raw).
 Proof.
-  intro local. unfold infer.
-  destruct (case_body raw); [|exists None; split; [apply hasdef_ret|exact I]].
-  destruct (R.read_context_from (trans_local Gamma)) as [[next delta]|] eqn:read.
-  2: { exists None. split; [apply hasdef_ret|exact I]. }
-  destruct (R.read_context_from_sound _ _ _ read) as [ordered [fresh erased]].
-  apply infer_open_correct; [exact I| |exact fresh].
-  constructor; [exact ordered|symmetry; exact erased|exact local].
+  intro local. apply infer_with_guard_correct; [exact I|exact local].
 Qed.
 
 Theorem check_inferred_correct fuel Gamma raw expected inferred :
@@ -474,6 +491,26 @@ Proof.
     eapply direct_bind_some; [exact sorted|].
     rewrite proof_sort. apply direct_bind_none. now rewrite <- erased_carrier.
 Qed.
+Theorem check_with_guard_correct fuel guard Gamma raw expected :
+  (match guard with
+   | Some run_guard => direct_recursive_guard_spec (Σ := Sigma) run_guard
+   | None => True
+   end) ->
+  wf_local Sigma Gamma ->
+  exists result, check_with_guard declarations universes valid_sort valid_instance fuel guard
+    (trans_local Gamma) raw expected ↦ result /\
+    match result with
+    | None => True
+    | Some s => ∥ { subject : term & { carrier : term &
+        (Sigma ⨾ Gamma ⊢ carrier : tSort s) *
+        (Sigma ⨾ Gamma ⊢ subject : carrier) *
+        (trans subject = raw) * (trans carrier = expected) }} ∥
+    end.
+Proof.
+  intros guard_sound local. unfold check_with_guard.
+  apply check_inferred_correct; [exact local|].
+  now apply infer_with_guard_correct.
+Qed.
 Theorem check_correct fuel Gamma raw expected :
   wf_local Sigma Gamma ->
   exists result, check declarations universes valid_sort valid_instance fuel
@@ -486,8 +523,7 @@ Theorem check_correct fuel Gamma raw expected :
         (trans subject = raw) * (trans carrier = expected) }} ∥
     end.
 Proof.
-  intros local. unfold check.
-  apply check_inferred_correct; [exact local|now apply infer_correct].
+  intro local. apply check_with_guard_correct; [exact I|exact local].
 Qed.
 End Soundness.
 End TemplateLNCaseInference.
