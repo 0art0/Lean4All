@@ -8,7 +8,7 @@
       probes, [design/upb-recorder/r150/hdrR.v]); [cs_U] the universes of
       [typing_environment].
     - [cs_tpos], [t_kn], [t_md], [t_rest]: the block [term] of [cs_rest0]
-      (entry 365 counted from the end, position 593 from the head), the only
+      (entry 366 counted from the end, position 597 from the head; 365 and 593 before run 153), the only
       block of [cs_rest0] that the old step rejects (probe 148d).
     - [P150], [NEW421], [uo421]: the run 150 universe pairs
       (Type@MSetInterface.28, Type@Universes.2303) and (Type@Universes.2303,
@@ -41,7 +41,8 @@ Definition cs_rest0 : global_declarations := match cs_top with Some (_, _, l) =>
 Definition cs_U : ContextSet.t := typing_environment.(PCUICEnvironment.universes).
 Definition cs_Σ : global_env := mk_global_env cs_U ((cs_kn, InductiveDecl cs_md) :: cs_rest0) Retroknowledge.empty.
 
-Definition cs_tpos : nat := 593.
+Definition cs_tpos : nat := 597.
+(* 593 before the merge of fully-annotated-syntax in run 152 (4 new declarations below [term] in the quoted typing environment); run 153. *)
 Definition t_kn : kername := match skipn cs_tpos cs_rest0 with (k, _) :: _ => k | [] => kn end.
 Definition t_md : mutual_inductive_body :=
   match skipn cs_tpos cs_rest0 with (_, InductiveDecl m) :: _ => m | _ => md end.

@@ -44,7 +44,8 @@ Definition eld_md := mvp_elabd_block (lookup_global el_rest_b) el_kn typing_bloc
 Definition eld_md0 := mvp_elab_block (lookup_global el_rest_b) el_kn typing_block.
 
 Example eld_typing_ctors :
-  (#|filter id (eld_ctors eld_md)|, #|eld_ctors eld_md|, mvp_pin_blockb eld_md eld_md0) = (19, 19, false).
+  (#|filter id (eld_ctors eld_md)|, #|eld_ctors eld_md|, mvp_pin_blockb eld_md eld_md0) = (19, 20, false).
+(* (19, 19, false) before the merge of fully-annotated-syntax in run 152, which adds the 20th constructor [type_Nat]; it is the one refused here (probe r153/ProbeD.v). *)
 (* (17, 19, false) with template [BasicAst.def] before the nested lifted-argument step [mvp_cv_upnd] of [mvp_k_cv]. *)
 Proof. vm_compute. reflexivity. Qed.
 End Real.

@@ -1,0 +1,9 @@
+Finished transaction in 700.874 secs (698.78u,2.073s) (successful)
+TIME 707.51 s MAXRSS 2363140
+EXIT 0
+cres =
+[true; true; true; true; true; true; true; true; true; true; true; true;
+ true; true; true; true; true; true; true; true; true; true; true; true;
+ true; true; true; true; true; true; true; true; true; true; true; true;
+ true; true; true; true; true]
+     : list bool

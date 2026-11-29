@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 (** * Long test of the run 151 wrapper gate on [(convSpec0, md) :: rest0]: part A
 
-    NOT part of the default build ([make long-test-cs]).  Old step on the 593 declarations of [cs_rest0] above [term].
+    NOT part of the default build ([make long-test-cs]).  Old step on the 597 declarations (593 before run 153) of [cs_rest0] above [term].
     Kernel-checked: [vm_cast_no_check] defers the whole check to [Qed]. *)
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes.
