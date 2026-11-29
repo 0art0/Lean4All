@@ -1,4 +1,4 @@
-From MetaRocq.UntypedSafeChecker Require Import UntypedRecursiveTests.
+From MetaRocq.UntypedSafeChecker Require Import UntypedRecursiveTests UntypedOpaqueTests.
 (** Executable acceptance tests for quotient declarations.
 
     The fixture mirrors Lean's quotient primitives: an inductive [Eq] of the
@@ -157,7 +157,7 @@ From MetaRocq.SafeChecker Require Import TemplateNatArithmeticBackend TemplateNa
 
 Ltac quot_step :=
   cbv beta iota zeta delta [template_cumul_conv direct_cumul_run];
-  first [test_recursive_delta_step quot_step | test_lazy_delta_step quot_step |
+  first [test_opaque_delta_step | test_recursive_delta_step quot_step | test_lazy_delta_step quot_step |
   lazymatch goal with
   | |- p_ret _ ↦ _ => first [apply hasdef_ret_eq; vm_compute; reflexivity | apply hasdef_ret]
   | |- direct_bind _ _ ↦ _ =>
@@ -168,6 +168,14 @@ Ltac quot_step :=
       unfold template_backend_run;
       cbn [arithmetic_worker_driver template_shortcut_driver template_split_execute template_backend_driver
         template_completed_backend template_reference_backend];
+      unfold shortcut_run;
+      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+      solve_partial_graph
+  | |- @template_backend_run ?ds ?universes (TemplateNatContextStage.arithmetic_worker_driver _ _ _ _ _) ?request ↦ _ =>
+      unfold template_backend_run;
+      cbn [TemplateNatContextStage.arithmetic_worker_driver
+        TemplateNatContextStage.arithmetic_worker_frozen_driver arithmetic_worker_driver template_shortcut_driver
+        template_split_execute template_backend_driver template_completed_backend template_reference_backend];
       unfold shortcut_run;
       refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       solve_partial_graph
