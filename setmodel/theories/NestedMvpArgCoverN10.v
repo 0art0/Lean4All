@@ -37,7 +37,7 @@ Proof.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv1 Γ t1) as [T1|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv1 _ t2) as [T2|] eqn:e2;
-      [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
+      [|destruct T1 as [| | | |? | | | | | | | | | | | | | |]; discriminate].
     by rewrite (IHt2 _ _ e2).
   - destruct (_ && _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv1 Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
@@ -49,9 +49,9 @@ Proof.
     destruct (mvp_infer_cvs lk oki cv1 Γ t1) as [Tb|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv1 _ t4) as [TA|] eqn:e4; [|discriminate]. rewrite (IHt4 _ _ e4).
     destruct (mvp_infer_cvs lk oki cv1 _ t3) as [Tt|] eqn:e3;
-      [|destruct TA as [| | | |? | | | | | | | | | | | | |]; discriminate].
+      [|destruct TA as [| | | |? | | | | | | | | | | | | | |]; discriminate].
     rewrite (IHt3 _ _ e3).
-    destruct TA as [| | |sA| | | | | | | | | | | | | |]; try discriminate.
+    destruct TA as [| | |sA| | | | | | | | | | | | | | |]; try discriminate.
     apply mvp_if_mono. move=> /andP [/andP [-> /mvp_cmp_cv_mono ->] /mvp_cmp_cv_mono ->]. reflexivity.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cvs lk oki cv1 Γ t1) as [TA|] eqn:e1; [|discriminate]. rewrite (IHt1 _ _ e1).
@@ -76,7 +76,7 @@ Proof.
     rewrite (Pa _ _ ea). move/andP => [/mvp_cmp_cv_mono -> h2]. exact (IHX _ h2).
   - destruct (mvp_infer_cvs lk oki cv1 Γ t) as [TA|] eqn:e1; [|discriminate]. by rewrite (IHt _ _ e1).
   - destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_cvs lk oki cv1 Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
     destruct (mvp_infer_cvs lk oki cv1 Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rewrite (IHt1 _ _ e3).
 Qed.

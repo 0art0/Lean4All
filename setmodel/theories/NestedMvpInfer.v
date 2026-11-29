@@ -942,7 +942,7 @@ Proof.
   - (* run 23: the arity lift, by [type_UpA] *)
     cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
     destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_app Γ t2) as [Tf|] eqn:hf; [|discriminate].
     destruct (mvp_infer_app Γ (tProd na sA sB A B)) as [[]|] eqn:hT; try discriminate.
     destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].
@@ -1028,7 +1028,7 @@ Proof.
     destruct (_ == _); [|discriminate]. cbn. destruct (@mvp_upb up1 s s') eqn:e2; [|discriminate].
     now rewrite (proj1 hle _ _ e2).
   - destruct (@mvp_fasb up1) eqn:ef; [|discriminate]. rewrite (proj2 (proj2 hle) ef).
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_app lk oki (orc := up1) Γ t2) eqn:e1; [|discriminate]. rewrite (IHt2 _ _ e1).
     destruct (mvp_infer_app lk oki (orc := up1) Γ (tProd na sA sB A B)) as [[]|] eqn:e3; try discriminate.
     rewrite (IHt1 _ _ e3).

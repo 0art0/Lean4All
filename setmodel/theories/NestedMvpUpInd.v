@@ -232,9 +232,9 @@ Qed.
 Lemma mvp_nupind_sound mi Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nupind mi t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | |s s' A| | | | | | | | | | | | |]; cbn [mvp_nupind]; try discriminate.
+  destruct t as [| | | |s s' A| | | | | | | | | | | | | |]; cbn [mvp_nupind]; try discriminate.
   destruct s as [| |S0]; try discriminate. destruct s' as [| |U']; try discriminate.
-  destruct A as [| | | | | | | | | |i u args| | | | | | |]; try discriminate.
+  destruct A as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
   destruct (lk _) as [[|mdecl]|] eqn:hl; try discriminate.
   destruct nth_error as [idecl|] eqn:hn; try discriminate.
   destruct (ind_variance mdecl) as [v|] eqn:hv; try discriminate.

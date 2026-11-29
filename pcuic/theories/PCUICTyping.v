@@ -923,7 +923,7 @@ Proof.
   (* type_UpA *)
   - match goal with H1 : size, H2 : size, H3 : size |- _ => exact (S (Nat.max H1 (Nat.max H2 H3))) end.
   (* A literal depends on its local context and completed declaration. *)
-  - exact (S (S (All_local_env_size (typing_size _) _ a))).
+  - exact (S (S (All_local_env_c_size (typing_size _) _ a))).
 Defined.
 
 Lemma typing_size_pos `{checker_flags} {gc : GuardChecker} {Σ Γ t T} (d : Σ ⨾ Γ ⊢ t : T) : typing_size d > 0.

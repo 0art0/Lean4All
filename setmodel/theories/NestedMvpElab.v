@@ -89,7 +89,7 @@ Definition mvp_pin_gdecl (d : global_decl) : global_decl :=
   | ConstantDecl cb => ConstantDecl
     {| cst_type := mvp_pin_erase cb.(cst_type); cst_body := option_map mvp_pin_erase cb.(cst_body);
        cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
-       cst_height := cb.(cst_height) |}
+       cst_height := cb.(cst_height); cst_abbrev := cb.(cst_abbrev) |}
   | InductiveDecl md => InductiveDecl (mvp_pin_block md)
   end.
 
@@ -461,7 +461,7 @@ Definition mvp_elab_gdecl (lk : kername -> option global_decl) (kn : kername)
   | ConstantDecl cb => ConstantDecl
     {| cst_type := (mvp_elab_tm lk [] cb.(cst_type)).1; cst_body := cb.(cst_body);
        cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
-       cst_height := cb.(cst_height) |}
+       cst_height := cb.(cst_height); cst_abbrev := cb.(cst_abbrev) |}
   | InductiveDecl md => InductiveDecl (mvp_elab_block lk kn md)
   end.
 
@@ -497,7 +497,7 @@ Definition mvp_elab_gdecl_b (lk : kername -> option global_decl) (kn : kername)
     ConstantDecl
     {| cst_type := ty; cst_body := option_map (mvp_elab_body lk ty) cb.(cst_body);
        cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
-       cst_height := cb.(cst_height) |}
+       cst_height := cb.(cst_height); cst_abbrev := cb.(cst_abbrev) |}
   | InductiveDecl md => InductiveDecl (mvp_elab_block lk kn md)
   end.
 
@@ -522,7 +522,7 @@ Definition mvp_gdecl_nobody (d : global_decl) : global_decl :=
   | ConstantDecl cb => ConstantDecl
     {| cst_type := cb.(cst_type); cst_body := None;
        cst_universes := cb.(cst_universes); cst_relevance := cb.(cst_relevance); cst_quot := cb.(cst_quot);
-       cst_height := cb.(cst_height) |}
+       cst_height := cb.(cst_height); cst_abbrev := cb.(cst_abbrev) |}
   | InductiveDecl md => InductiveDecl md
   end.
 

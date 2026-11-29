@@ -56,7 +56,7 @@ Proof.
  intros sorted function argument.
  change (typing Σ Γ (arithmetic_code_apply domain f x) ((tSort sSProp){0:=x})).
  apply type_App; [now apply arithmetic_handler_domain| |exact function|exact argument].
- apply type_Sort; [constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
+ apply type_Sort; [apply wf_local_c_of_wf_local; constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
 Qed.
 Lemma arithmetic_code_function_sorted Γ domain :
  Σ ⨾ Γ ⊢ domain : tSort Sort.type1 ->
@@ -66,7 +66,7 @@ Proof.
  replace (tSort Sort.type1) with
   (tSort (Sort.sort_of_product Sort.type1 Sort.type1)) by now rewrite sort_of_product_idem.
  apply type_Prod; [now apply arithmetic_handler_domain|].
- apply type_Sort;[constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
+ apply type_Sort;[apply wf_local_c_of_wf_local; constructor;[exact (typing_wf_local sorted)|now apply arithmetic_handler_domain]|exact sprop_valid].
 Qed.
 Lemma arithmetic_proof_map_sorted Γ P Q :
  Σ ⨾ Γ ⊢ P : tSort sSProp -> Σ ⨾ Γ ⊢ Q : tSort sSProp ->
@@ -112,7 +112,7 @@ Proof.
  { constructor;[exact ym_local|apply arithmetic_proof_domain;apply arithmetic_proof_map_sorted].
    - eapply arithmetic_code_application;[exact (arithmetic_boolean_type_typing bview bfound _ ym_local)|
       exact (arithmetic_closed_code_function _ _ _ ym_local negative_typed)|exact b_ym].
-   - eapply arithmetic_code_application;[apply type_Sort;assumption|
+   - eapply arithmetic_code_application;[apply type_Sort;first [assumption|now apply wf_local_c_of_wf_local]|
       exact (arithmetic_closed_code_function _ _ _ ym_local negate_typed)|exact p_ym]. }
  assert (p_nm : typing Σ (boolean_frame_no_map boolean negate positive negative) (tRel 3) (tSort sSProp))
   by exact (type_Rel Σ _ 3 (vass arithmetic_binder Sort.type1 (tSort sSProp)) nm_local eq_refl).
@@ -121,7 +121,7 @@ Proof.
  assert (p_yes : typing Σ (boolean_frame_yes key boolean negate positive negative) (tRel 4) (tSort sSProp))
   by exact (type_Rel Σ _ 4 (vass arithmetic_binder Sort.type1 (tSort sSProp)) yes_local eq_refl).
  constructor;[exact yes_local|apply arithmetic_handler_domain;apply (arithmetic_continuation_sorted view found)].
- eapply arithmetic_code_application;[apply type_Sort;assumption|
+ eapply arithmetic_code_application;[apply type_Sort;first [assumption|now apply wf_local_c_of_wf_local]|
    exact (arithmetic_closed_code_function _ _ _ yes_local negate_typed)|exact p_yes].
 Qed.
 
@@ -230,7 +230,7 @@ Proof.
  assert (p : typing Σ (arithmetic_boolean_boundary_context key boolean negate positive negative bit)
   (tRel 4) (tSort sSProp))
   by exact (type_Rel Σ _ 4 (vass arithmetic_binder Sort.type1 (tSort sSProp)) local eq_refl).
- destruct bit;[exact p|]. eapply (arithmetic_code_application sprop_valid);[apply type_Sort;assumption| |exact p].
+ destruct bit;[exact p|]. eapply (arithmetic_code_application sprop_valid);[apply type_Sort;first [assumption|now apply wf_local_c_of_wf_local]| |exact p].
  exact (arithmetic_closed_code_function wfΣ _ _ _ local typed).
 Qed.
 End HandlerDomain.

@@ -368,8 +368,8 @@ Qed.
 Lemma mvp_nbeta_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nbeta t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |]; cbn [mvp_nbeta]; try discriminate.
-  destruct f as [| | | | | |na' sA' sB' A' B' b| | | | | | | | | | |]; try discriminate.
+  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | |]; cbn [mvp_nbeta]; try discriminate.
+  destruct f as [| | | | | |na' sA' sB' A' B' b| | | | | | | | | | | |]; try discriminate.
   intros ht.
   lazymatch goal with |- (if ?c then _ else _) = _ -> _ => destruct c eqn:hc; [|discriminate] end.
   intros [= <-].
@@ -390,7 +390,7 @@ Qed.
 Lemma mvp_ndelta_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_ndelta t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | | |kc u| | | | | | | |]; cbn [mvp_ndelta]; try discriminate.
+  destruct t as [| | | | | | | | |kc u| | | | | | | | |]; cbn [mvp_ndelta]; try discriminate.
   intros ht. destruct (lk kc) as [[cb|]|] eqn:hl; try discriminate.
   destruct (cst_body cb) as [b|] eqn:hb; [|discriminate]. cbn. intros [= <-].
   destruct (PCUICAlphaAdmissible.inversion_tConst ht) as [decl [hw [hd hc]]].
@@ -408,8 +408,8 @@ Qed.
 Lemma mvp_niota_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_niota t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | | | | | |ci p c brs| | | | |]; cbn [mvp_niota]; try discriminate.
-  destruct c as [| | | | | | | | | | |i k u args| | | | | |]; try discriminate.
+  destruct t as [| | | | | | | | | | | |ci p c brs| | | | | |]; cbn [mvp_niota]; try discriminate.
+  destruct c as [| | | | | | | | | | |i k u args| | | | | | |]; try discriminate.
   intros ht. destruct (lk _) as [[cb|mdecl]|] eqn:hl; try discriminate.
   destruct (nth_error (ind_bodies mdecl) _) as [idecl|] eqn:hi; [|discriminate].
   destruct (nth_error (ind_ctors idecl) k) as [cdecl|] eqn:hk; [|discriminate].
@@ -485,7 +485,7 @@ Proof.
     rewrite mvp_tele_cons. cbn. constructor.
     + move: hr. rewrite /mvp_nraiseb. destruct (_ == _) eqn:e; cbn.
       * apply eqb_eq in e. rewrite -e. by intros _.
-      * destruct (subst an 0 ty') as [| | | |s s' A| | | | | | | | | | | | |]; try discriminate.
+      * destruct (subst an 0 ty') as [| | | |s s' A| | | | | | | | | | | | | |]; try discriminate.
         move/andP => [eA hm]. apply eqb_eq in eA. subst A.
         destruct (hp _ hm) as [T hT].
         destruct (inversion_tUp hT) as [hA [hs' hle]].
@@ -500,8 +500,8 @@ Qed.
 Lemma mvp_niirr_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_niirr t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | | | | | |ci p c brs| | | | |]; cbn [mvp_niirr]; try discriminate.
-  destruct c as [| | | | | | | | | | |i k u args| | | | | |]; try discriminate.
+  destruct t as [| | | | | | | | | | | |ci p c brs| | | | | |]; cbn [mvp_niirr]; try discriminate.
+  destruct c as [| | | | | | | | | | |i k u args| | | | | | |]; try discriminate.
   intros ht. destruct (lk _) as [[cb|mdecl]|] eqn:hl; try discriminate.
   destruct (nth_error (ind_bodies mdecl) _) as [idecl|] eqn:hi; [|discriminate].
   destruct (ind_variance mdecl) as [v|] eqn:ev; [|discriminate].
@@ -579,9 +579,9 @@ Proof. induction T; intros kk s0 h; cbn in h |- *; try discriminate; [reflexivit
 Lemma mvp_nupab_sound Γ t t' Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nupab t = Some t' -> convSpec0 typing Σ Γ t t' Ty.
 Proof.
-  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |]; cbn [mvp_nupab]; try discriminate.
-  destruct f as [| | | | | | | | | | | | | | | | |T s' f]; try discriminate.
-  destruct T as [| | | | |na' sA' sB' A' B'| | | | | | | | | | | |]; try discriminate.
+  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | |]; cbn [mvp_nupab]; try discriminate.
+  destruct f as [| | | | | | | | | | | | | | | | |T s' f |]; try discriminate.
+  destruct T as [| | | | |na' sA' sB' A' B'| | | | | | | | | | | | |]; try discriminate.
   destruct (_ && _) eqn:hc; [|discriminate]. intros ht [= <-].
   move/andP: hc => [he hcB]. apply eqb_eq in he. cbn in he. injection he as -> -> -> -> ->.
   destruct (arity_concl B') as [s|] eqn:hcs; [|discriminate].
@@ -593,7 +593,7 @@ Proof.
   pose proof (type_App _ _ _ _ _ _ _ _ _ hj' hB' hf0 ha) as hx.
   pose proof (PCUICSubstitution.substitution0 hB ha) as hBa.
   have hred : Σ ;;; Γ |- up_at (B' {0 := a}) s' (tApp na' sA' sB' A' B' f a) : (arity_up B' s') {0 := a}.
-  { destruct B' as [| | |s1| |n2 sA2 sB2 A2 B2| | | | | | | | | | | |]; cbn in hcs; try discriminate.
+  { destruct B' as [| | |s1| |n2 sA2 sB2 A2 B2| | | | | | | | | | | | |]; cbn in hcs; try discriminate.
     - injection hcs as ->. cbn. exact (type_Up _ _ _ _ _ hx hws hle).
     - rewrite /subst1 in hBa |- *. rewrite (mvp_arity_up_subst [a] (tProd n2 sA2 sB2 A2 B2) s' 0 s hcs) in hBa |- *.
       pose proof (PCUICSubstitution.substitution0 hB' ha) as hBa'.
@@ -610,7 +610,7 @@ Qed.
 Lemma mvp_nself_typed Γ t P Ty :
   Σ ;;; Γ |- t : Ty -> mvp_nself t = Some P -> (Σ ;;; Γ |- t : P) × ∑ s, Σ ;;; Γ |- P : tSort s.
 Proof.
-  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |T s' f]; cbn [mvp_nself]; try discriminate; intros ht [= <-].
+  destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |T s' f |]; cbn [mvp_nself]; try discriminate; intros ht [= <-].
   - destruct (PCUICAlphaAdmissible.inversion_tApp ht) as [hj [hB [hf ha]]].
     split; [exact (type_App _ _ _ _ _ _ _ _ _ hj hB hf ha)|].
     exists sB. exact (PCUICSubstitution.substitution0 hB ha).
@@ -628,7 +628,7 @@ Lemma mvp_neta_sound Γ t t' Ty :
 Proof.
   rewrite /mvp_neta. intros ht.
   destruct (mvp_nself t) as [P|] eqn:hs; [|discriminate].
-  destruct P as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+  destruct P as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
   intros [= <-].
   destruct (mvp_nself_typed Γ t _ Ty ht hs) as [hP [s hPs]].
   destruct (PCUICAlphaAdmissible.inversion_tProd hPs) as [hj hB].
@@ -666,7 +666,7 @@ Proof.
   - destruct (mvp_nred c1 t) as [t1|] eqn:h1; [|discriminate]. intros h2.
     have hc1 := IH1 _ _ _ _ ht h1.
     exact (mvp_nc_trans hc1 (IH2 _ _ _ _ (snd (conv_typing wfΣ Γ t t1 Ty hc1)) h2)).
-  - destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |]; try discriminate.
+  - destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | |]; try discriminate.
     destruct (mvp_nred c f) as [f'|] eqn:hf'; [|discriminate]. cbn. intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tApp ht) as [hj [hB [hf ha]]].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).
@@ -678,7 +678,7 @@ Proof.
     + exact (typing_wf_sort wfΣ hB).
     + exact (mvp_nc_refl (unlift_TypUniv hj)).
     + exact (mvp_nc_refl hB).
-  - destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | |]; try discriminate.
+  - destruct t as [| | | | | | | |na sA sB A B f a| | | | | | | | | |]; try discriminate.
     destruct (mvp_nred c a) as [a'|] eqn:ha'; [|discriminate]. cbn. intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tApp ht) as [hj [hB [hf ha]]].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).
@@ -690,13 +690,13 @@ Proof.
     + exact (typing_wf_sort wfΣ hB).
     + exact (mvp_nc_refl (unlift_TypUniv hj)).
     + exact (mvp_nc_refl hB).
-  - destruct t as [| | | |s s' A| | | | | | | | | | | | |]; try discriminate.
+  - destruct t as [| | | |s s' A| | | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_nred c A) as [A'|] eqn:hA'; [|discriminate]. cbn. intros [= <-].
     destruct (inversion_tUp ht) as [hA [hs' hle]].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).
     pose proof (hs := typing_wf_sort wfΣ hA).
     refine (conv_Up typing Σ Γ A A' s s' s s' hs hs' hs hs' _ _ hle hle (IH _ _ _ _ hA hA')); reflexivity.
-  - destruct t as [| | | | | |na s s2 A B b| | | | | | | | | | |]; try discriminate.
+  - destruct t as [| | | | | |na s s2 A B b| | | | | | | | | | | |]; try discriminate.
     destruct (mvp_nred c b) as [b'|] eqn:hb'; [|discriminate]. cbn. intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tLambda ht) as [hj [hB hb]].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).
@@ -708,7 +708,7 @@ Proof.
     + exact (typing_wf_sort wfΣ hB).
     + exact (mvp_nc_refl (unlift_TypUniv hj)).
     + exact (mvp_nc_refl hB).
-  - destruct t as [| | | | |na s s2 A B| | | | | | | | | | | |]; try discriminate.
+  - destruct t as [| | | | |na s s2 A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_nred c B) as [B'|] eqn:hB'; [|discriminate]. cbn. intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tProd ht) as [hj hB].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).
@@ -719,7 +719,7 @@ Proof.
     + reflexivity.
     + exact (typing_wf_sort wfΣ hB).
     + exact (mvp_nc_refl (unlift_TypUniv hj)).
-  - destruct t as [| | | | | | | | | |i u args| | | | | | |]; try discriminate.
+  - destruct t as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
     destruct (nth_error args n) as [a|] eqn:hn; [|discriminate].
     destruct (mvp_nred c a) as [a'|] eqn:ha'; [|discriminate]. cbn. intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tInd ht) as [mdecl [idecl [hw [hd [hc hinst]]]]].
@@ -727,11 +727,11 @@ Proof.
     refine (conv_Ind typing Σ Γ i u u args _ mdecl idecl hw hd hc hc _ _).
     + reflexivity.
     + exact (mvp_nc_ctx_inst Γ args _ hinst n a a' hn (fun T hT => IH _ _ _ _ hT ha')).
-  - destruct t as [| | | | | | | | | | | |ci p c0 brs| | | | |]; try discriminate.
+  - destruct t as [| | | | | | | | | | | |ci p c0 brs| | | | | |]; try discriminate.
     destruct (mvp_nred c c0) as [c0'|] eqn:hc'; [|discriminate]. cbn. intros [= <-].
     exact (PCUICComputationalNormalSound.ComputationalSoundness.case_scrutinee_comparison_sound wfΣ ht
              (fun A hA => IH _ _ _ _ hA hc')).
-  - destruct t as [| | | | | | |na sB b B t0 T| | | | | | | | | |]; try discriminate.
+  - destruct t as [| | | | | | |na sB b B t0 T| | | | | | | | | | |]; try discriminate.
     intros [= <-].
     destruct (PCUICAlphaAdmissible.inversion_tLetIn ht) as [sT [hj [hT ht0]]].
     refine (PCUICAlphaAdmissible.conv_retarget _ ht).

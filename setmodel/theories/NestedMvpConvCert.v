@@ -110,7 +110,7 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
 Lemma mvp_cv_c6_sound cv (hcv : mvp_cv_sound Σ cv) : mvp_cv_sound Σ (mvp_cv_c6 lk oki cv).
 Proof.
   intros Γ s T B. rw /mvp_cv_c6.
-  destruct (mvp_infer_cvs lk oki cv Γ T) as [[| | |s'| | | | | | | | | | | | | |]|] eqn:hT; try discriminate.
+  destruct (mvp_infer_cvs lk oki cv Γ T) as [[| | |s'| | | | | | | | | | | | | | |]|] eqn:hT; try discriminate.
   destruct (mvp_c6red lk T B) as [T'|] eqn:hr; [|discriminate].
   intros h hw t tT tB.
   pose proof (proj2 (andb_prop _ _ (typing_wf_universes wfΣ tT))) as huT.
@@ -126,7 +126,7 @@ Proof.
   have tBs : Σ ;;; Γ |- B : tSort s'.
     { destruct (s' == s) eqn:es.
       - apply eqb_eq in es. subst s'. exact tB.
-      - cbn in hs. destruct (mvp_infer_cvs lk oki cv Γ B) as [[| | |s0| | | | | | | | | | | | | |]|] eqn:hB; try discriminate.
+      - cbn in hs. destruct (mvp_infer_cvs lk oki cv Γ B) as [[| | |s0| | | | | | | | | | | | | | |]|] eqn:hB; try discriminate.
         apply eqb_eq in hs. subst s0.
         pose proof (proj1 (andb_prop _ _ (typing_wf_universes wfΣ tB))) as huB.
         exact (mvp_infer_cvs_sound lk oki Σ wfΣ hlk hoki (hup := hup) cv hcv B Γ _ hB hw huB). }

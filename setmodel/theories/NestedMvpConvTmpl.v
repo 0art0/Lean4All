@@ -180,8 +180,8 @@ Qed.
 Lemma mvp_cv_tmpl_sound : mvp_cv_sound Σ (mvp_cv_tmpl lk oki).
 Proof.
   intros Γ s T B. rw /mvp_cv_tmpl.
-  destruct T as [| | | | | | | | | |i u args| | | | | | |]; try discriminate.
-  destruct B as [| | | | | | | | | |i' u' args'| | | | | | |]; try discriminate.
+  destruct T as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
+  destruct B as [| | | | | | | | | |i' u' args'| | | | | | | |]; try discriminate.
   move/andP => [ei h]. apply eqb_eq in ei. subst i'.
   destruct (lk (inductive_mind i)) as [[|mdecl]|] eqn:hl; try discriminate.
   destruct (nth_error (ind_bodies mdecl) (inductive_ind i)) as [idecl|] eqn:hbd; [|discriminate].

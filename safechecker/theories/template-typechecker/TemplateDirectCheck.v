@@ -1191,7 +1191,8 @@ Proof.
  apply sq. exists (tNat (mkInd key 0) value),(tInd (mkInd key 0) [] []).
  split;[split;[|reflexivity]|reflexivity].
  eapply type_Nat with (view := literal_rule_view_recover key md raw
-   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md declared) block valid);eassumption.
+   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md declared) block valid);
+   first [eassumption|now apply wf_local_c_of_wf_local].
 Qed.
 
 Theorem template_direct_infer_correct raw : forall Γ,

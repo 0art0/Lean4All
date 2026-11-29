@@ -349,9 +349,9 @@ Proof.
   - (* run 23: the arity lift, by [type_UpA] *)
     cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
     destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_cvap cv Γ t2) as [Tf|] eqn:hf; [|discriminate].
-    destruct (mvp_infer_cvap cv Γ (tProd na sA sB A B)) as [[| | |s0| | | | | | | | | | | | | |]|] eqn:hT; try discriminate.
+    destruct (mvp_infer_cvap cv Γ (tProd na sA sB A B)) as [[| | |s0| | | | | | | | | | | | | | |]|] eqn:hT; try discriminate.
     destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].
     set PT := tProd na sA sB A B in hi hT *.
     destruct ((Tf == PT) || (mvp_anb Tf PT && mvp_srt_is (mvp_infer_cvs lk oki cv Γ Tf) s0)) eqn:e1; [|discriminate].
@@ -364,7 +364,7 @@ Proof.
     { destruct (Tf == PT) eqn:e0.
       - apply eqb_eq in e0. subst Tf. exact htf.
       - cbn in e1. move/andP: e1 => [ea es]. rewrite /mvp_srt_is in es.
-        destruct (mvp_infer_cvs lk oki cv Γ Tf) as [[| | |s1| | | | | | | | | | | | | |]|] eqn:hs1; try discriminate.
+        destruct (mvp_infer_cvs lk oki cv Γ Tf) as [[| | |s1| | | | | | | | | | | | | | |]|] eqn:hs1; try discriminate.
         apply eqb_eq in es. subst s1.
         have huTf : wf_universes Σ Tf.
         { exact (proj2 (andb_prop _ _ (typing_wf_universes wfΣ htf))). }

@@ -45,7 +45,7 @@ Definition r76_names (decls : global_declarations) := map fst (mvp_env_k decls).
 
 Definition r76_axiom (T : term) : constant_body :=
   {| cst_type := T; cst_body := None; cst_universes := Monomorphic_ctx; cst_relevance := Relevant;
-     cst_quot := None; cst_height := 0 |}.
+     cst_quot := None; cst_height := 0; cst_abbrev := false |}.
 Definition r76_c : kername := (MPfile [], "c").
 
 (** ** ListTree over list: nothing replaced, Σ′ = Σ *)

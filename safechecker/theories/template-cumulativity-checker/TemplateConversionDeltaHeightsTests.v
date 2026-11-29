@@ -39,7 +39,7 @@ Example opaque_head_not_unfolded : next dh_opaque (dh_const "opaque",dh_const "t
 Definition dh_bad := [(dh_name "high",dh_decl (Some (dh_const "base")) 0);
   (dh_name "base",dh_decl (Some dh_value) 0)].
 Example bad_hints_stop : schedule dh_bad (dh_const "high",dh_const "base") =
-  Some (dh_const "base",subst_instance [] dh_value). Proof. vm_compute. reflexivity. Qed.
+  None. Proof. vm_compute. reflexivity. Qed.
 Definition dh_beta := [(dh_name "higher",dh_decl (Some (T.tLambda dh_binder (T.tSort Sort.type1)
   (T.tApp (dh_const "base") [T.tRel 0]))) 2);
   (dh_name "base",dh_decl (Some (T.tLambda dh_binder (T.tSort Sort.type1) dh_value)) 1)].

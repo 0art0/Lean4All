@@ -237,7 +237,7 @@ Proof.
   (lift0 2 (literal_nat_type key))).
  apply (type_Rel Σ (arithmetic_two_context key) 1
   (vass arithmetic_binder Sort.type1 (literal_nat_type key)));
-  [apply arithmetic_two_context_wf|reflexivity].
+  [apply wf_local_c_of_wf_local, arithmetic_two_context_wf|reflexivity].
 Qed.
 Lemma arithmetic_two_second :
  Σ ⨾ arithmetic_two_context key ⊢ tRel 0 : literal_nat_type key.
@@ -246,7 +246,7 @@ Proof.
   (lift0 1 (literal_nat_type key))).
  apply (type_Rel Σ (arithmetic_two_context key) 0
   (vass arithmetic_binder Sort.type1 (literal_nat_type key)));
-  [apply arithmetic_two_context_wf|reflexivity].
+  [apply wf_local_c_of_wf_local, arithmetic_two_context_wf|reflexivity].
 Qed.
 
 Record arithmetic_open_addition_equations f := {
@@ -293,9 +293,11 @@ Proof.
    pose (a' := tNat (mkInd key 0) a).
    pose (b' := tNat (mkInd key 0) (NatLit.of_N 0)).
    assert (first : typing Σ Γ a' (literal_nat_type key))
-     by (apply type_Nat with (view := view); assumption).
+     by (apply type_Nat with (view := view);
+     first [assumption|now apply wf_local_c_of_wf_local]).
    assert (second : typing Σ Γ b' (literal_nat_type key))
-     by (apply type_Nat with (view := view); assumption).
+     by (apply type_Nat with (view := view);
+     first [assumption|now apply wf_local_c_of_wf_local]).
    pose proof (convSpec0_inst (wfΣ := wfΣ) local
      (arithmetic_two_substitution Γ a' b' first second) eq_refl zero) as converted.
    cbn [arithmetic_call arithmetic_apply arithmetic_unary_type literal_nat_type inst
@@ -306,9 +308,11 @@ Proof.
    pose (a' := tNat (mkInd key 0) a).
    pose (b' := tNat (mkInd key 0) b).
    assert (first : typing Σ Γ a' (literal_nat_type key))
-     by (apply type_Nat with (view := view); assumption).
+     by (apply type_Nat with (view := view);
+     first [assumption|now apply wf_local_c_of_wf_local]).
    assert (second : typing Σ Γ b' (literal_nat_type key))
-     by (apply type_Nat with (view := view); assumption).
+     by (apply type_Nat with (view := view);
+     first [assumption|now apply wf_local_c_of_wf_local]).
    pose proof (convSpec0_inst (wfΣ := wfΣ) local
      (arithmetic_two_substitution Γ a' b' first second) eq_refl step) as converted.
    cbn [arithmetic_call arithmetic_apply arithmetic_unary_type literal_nat_type

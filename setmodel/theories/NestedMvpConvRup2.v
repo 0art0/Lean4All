@@ -180,8 +180,8 @@ Lemma mvp_rup_midt_wf Γ a a' T : wf_local Σ Γ -> wf_universes Σ a -> wf_univ
 Proof.
   intros hw hu hT. rw /mvp_rup_midt.
   destruct (a == a'); [exact hu|].
-  destruct T as [| | |y| | | | | | | | | | | | | |]; try exact hu.
-  destruct (mvp_infer_app lk oki Γ a) as [[| | |x| | | | | | | | | | | | | |]|] eqn:hi; try exact hu.
+  destruct T as [| | |y| | | | | | | | | | | | | | |]; try exact hu.
+  destruct (mvp_infer_app lk oki Γ a) as [[| | |x| | | | | | | | | | | | | | |]|] eqn:hi; try exact hu.
   have ta := mvp_infer_app_sound lk oki Σ hlk hoki (hup := hup) a Γ _ hi hw hu.
   pose proof (typing_wf_sort wfΣ ta) as hwa.
   cbn. apply/andP; split; [apply/andP; split; [now apply/wf_sort_reflect|exact hT]|exact hu].
@@ -221,7 +221,7 @@ Proof.
     + destruct (mvp_rup_midt Γ a a' ty == a') eqn:e.
       * apply eqb_eq in e. rw e. rw e in hc. apply conv_Refl.
         exact (mvp_check_app_sound lk oki Σ hlk hoki (hup := hup) Γ a' ty hc hw hu').
-      * destruct (mvp_rup_midt Γ a a' ty) as [| | | |x y a1| | | | | | | | | | | | |]; try discriminate.
+      * destruct (mvp_rup_midt Γ a a' ty) as [| | | |x y a1| | | | | | | | | | | | | |]; try discriminate.
         move: hc. case: ifP => hc; [|discriminate]. move=> hru.
         move/andP: hc => [e1 e2]. apply eqb_eq in e1. apply eqb_eq in e2. subst a1 ty.
         refine (ha x y a' hru hu hu' _). cbn in hT. now apply/wf_sort_reflect.
@@ -236,7 +236,7 @@ Proof.
       [intros _ hw _ hub _; exact (mvp_ru_refl_sound lk oki Σ hlk hoki Γ sa sb _ b hr hw hub)|]); try discriminate.
   - (* an inductive node *)
     clear hr. rename i into j, args into l.
-    destruct b as [| | | | | | | | | |i' u' args'| | | | | | |]; try discriminate.
+    destruct b as [| | | | | | | | | |i' u' args'| | | | | | | |]; try discriminate.
     destruct (lk (inductive_mind j)) as [[|mdecl]|] eqn:hl; try discriminate.
     destruct (nth_error (ind_bodies mdecl) (inductive_ind j)) as [idecl|] eqn:hbd; [|discriminate].
     destruct (ind_variance mdecl) as [v|] eqn:ev; [|discriminate].
@@ -299,7 +299,7 @@ Qed.
 Lemma mvp_cv_rup2_sound : mvp_cv_sound Σ mvp_cv_rup2.
 Proof.
   intros Γ s T B. rw /mvp_cv_rup2.
-  destruct (mvp_infer_app lk oki Γ T) as [[| | |sT| | | | | | | | | | | | | |]|] eqn:hi; try discriminate.
+  destruct (mvp_infer_app lk oki Γ T) as [[| | |sT| | | | | | | | | | | | | | |]|] eqn:hi; try discriminate.
   case: ifP => hle; [|discriminate].
   intros h hw t tT tB.
   pose proof (andb_prop _ _ (typing_wf_universes wfΣ tT)) as [_ huT].
@@ -318,7 +318,7 @@ Proof.
   destruct (mvp_cv_rup2 Γ s T B) eqn:h0.
   { intros _. exact (mvp_cv_rup2_sound Γ s T B h0). }
   destruct (mvp_dbn lk oki Γ T) as [[T1 Ty1]|] eqn:hd; [|discriminate].
-  destruct Ty1 as [| | |s0| | | | | | | | | | | | | |]; try discriminate.
+  destruct Ty1 as [| | |s0| | | | | | | | | | | | | | |]; try discriminate.
   intros h hw t t0 tB.
   pose proof (andb_prop _ _ (typing_wf_universes wfΣ t0)) as [_ hu0].
   destruct (mvp_dbn_sound lk oki Σ wfΣ hlk hoki T Γ _ _ hd hw hu0) as [c1 t1].

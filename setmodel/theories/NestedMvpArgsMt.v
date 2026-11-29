@@ -29,7 +29,7 @@ Lemma mvp_copyref_arg_mb_mt_inv m ui a p : mvp_copyref_arg_mb_mt target md mt m 
     #|md.(ind_bodies)| <= j /\ nth_error mt.(ind_bodies) j = Some b /\
     subst_instance ui p.(decl_type) = tSort b.(ind_sort) /\ b.(ind_indices) = [].
 Proof.
-  rewrite /mvp_copyref_arg_mb_mt. destruct a as [| | | | | | | | | | [mind j] u pars| | | | | | |]; try discriminate.
+  rewrite /mvp_copyref_arg_mb_mt. destruct a as [| | | | | | | | | | [mind j] u pars| | | | | | | |]; try discriminate.
   cbn [inductive_mind inductive_ind].
   destruct (mind == target) eqn:e1; [|discriminate]. destruct (#|md.(ind_bodies)| <=? j) eqn:e2; [|discriminate].
   cbn [andb]. destruct (u == mvp_instance md) eqn:e3; [|discriminate].
@@ -72,7 +72,7 @@ Lemma mvp_ccopyref_arg_mb_mt_inv caps ui a p : mvp_ccopyref_arg_mb_mt target md 
         (List.rev (subst_instance (mvp_instance md) b.(ind_indices)))) /\
     forallb2 (mvp_ccap_typeb caps) rs (List.rev b.(ind_indices)).
 Proof.
-  rewrite /mvp_ccopyref_arg_mb_mt. destruct a as [| | | | | | | | | | [mind j] u pars| | | | | | |]; try discriminate.
+  rewrite /mvp_ccopyref_arg_mb_mt. destruct a as [| | | | | | | | | | [mind j] u pars| | | | | | | |]; try discriminate.
   cbn [inductive_mind inductive_ind].
   destruct (mind == target) eqn:e1; [|discriminate]. destruct (#|md.(ind_bodies)| <=? j) eqn:e2; [|discriminate].
   cbn [andb]. destruct (u == mvp_instance md) eqn:e3; [|discriminate]. cbn [andb].

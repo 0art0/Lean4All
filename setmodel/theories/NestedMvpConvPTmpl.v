@@ -68,12 +68,12 @@ Context (Σ : global_env_ext) (wfΣ : wf Σ)
 Lemma mvp_cv_ptmpl_sound : mvp_cv_sound Σ (mvp_cv_ptmpl lk oki).
 Proof.
   intros Γ s T B. rw /mvp_cv_ptmpl.
-  destruct T as [| | | | |na s1 s2 A C| | | | | | | | | | | |]; try discriminate.
-  destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | |]; try discriminate.
+  destruct T as [| | | | |na s1 s2 A C| | | | | | | | | | | | |]; try discriminate.
+  destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | | |]; try discriminate.
   cbv zeta. move=> /andP [/andP [/andP [eB er] hcA] hm].
   apply eqb_eq in eB. injection eB as -> -> ->. apply eqb_eq in er.
-  destruct C as [| | | | | | | | | |i u args| | | | | | |]; try discriminate.
-  destruct C' as [| | | | | | | | | |i' w m| | | | | | |]; try discriminate.
+  destruct C as [| | | | | | | | | |i u args| | | | | | | |]; try discriminate.
+  destruct C' as [| | | | | | | | | |i' w m| | | | | | | |]; try discriminate.
   move/andP: hm => [ei h]. apply eqb_eq in ei. subst i'.
   destruct (lk (inductive_mind i)) as [[|mdecl]|] eqn:hl; try discriminate.
   destruct (nth_error (ind_bodies mdecl) (inductive_ind i)) as [idecl|] eqn:hbd; [|discriminate].

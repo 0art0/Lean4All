@@ -128,7 +128,7 @@ Qed.
     typing of each variable at its declared type. *)
 Lemma mvp_well_subst_ids Γ0 Δ0 : forallb SupportedNestedSpec.is_assumption Γ0 ->
   (forall x d, nth_error Γ0 x = Some d -> Σ ;;; Δ0 |- tRel x : lift0 (S x) d.(decl_type)) ->
-  Σ ;;; Δ0 ⊢ ids : Γ0.
+  Σ ;;; Δ0 ⊢s ids : Γ0.
 Proof.
   intros ha h. split.
   - intros x d hx. rewrite subst_ids. exact (h x d hx).
@@ -139,7 +139,7 @@ Lemma mvp_strip_ctx Γ Δ :
   forallb SupportedNestedSpec.is_assumption Γ -> forallb SupportedNestedSpec.is_assumption Δ ->
   wf_local Σ (Γ ,,, Δ) ->
   wf_local Σ (Γ ,,, map (mvp_strip_decl kn) Δ) ×
-  (Σ ;;; Γ ,,, map (mvp_strip_decl kn) Δ ⊢ ids : Γ ,,, Δ) ×
+  (Σ ;;; Γ ,,, map (mvp_strip_decl kn) Δ ⊢s ids : Γ ,,, Δ) ×
   Forall (fun d => leq_sort (global_ext_constraints Σ) (mvp_strip_decl kn d).(decl_sort) d.(decl_sort) /\
                    Sort.is_propositional (mvp_strip_decl kn d).(decl_sort) = Sort.is_propositional d.(decl_sort)) Δ.
 Proof.

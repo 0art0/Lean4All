@@ -302,6 +302,7 @@ Proof.
       intros vals. rtoProp. exact (h _ ltac:(assumption)).
   - destruct IHt as [IHt]. exact (IHt γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ ht).
+  - apply interp_native_ext. intros k args. apply hk.
 Qed.
 
 

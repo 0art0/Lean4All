@@ -265,7 +265,7 @@ Qed.
 Lemma no_ind_occ_fixed tg sel uv n q t : no_ind_occ tg t -> classify_ifield tg sel uv n q t = ik_fixed.
 Proof.
  intros h. unfold classify_ifield, indexed_rec.
- destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | |]; try reflexivity.
+ destruct t as [| | | | |na s1 s2 X B| | | | | | | | | | | | |]; try reflexivity.
  - cbn in h. move: h => /andP [_ hB]. destruct (Sort.is_propositional s2); [reflexivity|].
    destruct B; try reflexivity. cbn in hB. move: hB => /andP [hne _].
    destruct (eqb_spec (inductive_mind ind) tg) as [e|]; [|reflexivity].

@@ -83,7 +83,7 @@ Lemma mvp_rel_inst_check_sound Γ rs Δ : wf_local Σ Γ -> mvp_rel_inst_check �
 Proof.
   intros hw. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check].
     move=> /andP [hb h]. destruct (nth_error Γ r) as [d'|] eqn:hn; [|discriminate].
     apply andb_prop in h as [ht h]. apply eqb_eq in ht. destruct d as [na [bo|] ty sd]; [discriminate|]. cbn in ht. subst ty.
@@ -97,7 +97,7 @@ Lemma mvp_rel_inst_check_at_sound Γ Ξ rs Δ : wf_local Σ (Γ ,,, Ξ) ->
 Proof.
   intros hw. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check_at].
     move=> /andP [/andP [hb ho] h]. apply Nat.leb_le in ho.
     destruct (nth_error Γ (r - #|Ξ|)) as [d'|] eqn:hn; [|discriminate].
@@ -113,7 +113,7 @@ Lemma mvp_rel_inst_check_loc_sound Γ Ξ loc rs Δ : wf_local Σ (Γ ,,, Ξ) ->
 Proof.
   intros hw hloc. induction rs as [|t rs IH] in Δ |- *.
   - destruct Δ; [intros _; constructor|discriminate].
-  - destruct t as [r| | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
+  - destruct t as [r| | | | | | | | | | | | | | | | | |]; try (destruct Δ; discriminate).
     destruct Δ as [|d Δ]; [discriminate|]. cbn [mvp_rel_inst_check_loc].
     move=> /andP [/andP [hb hl] h].
     destruct d as [na [bo|] ty sd]; [discriminate|]. cbn [decl_type] in hl.

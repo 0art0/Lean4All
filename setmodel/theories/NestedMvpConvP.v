@@ -61,8 +61,8 @@ Lemma mvp_pcv_conv_sound dcv (hd : mvp_cv_conv_sound Σ dcv) T : forall Γ s B,
   mvp_pcv lk oki dcv T Γ s B -> wf_local Σ Γ -> wf_universes Σ T -> wf_universes Σ B ->
   convSpec0 typing Σ Γ T B (tSort s).
 Proof.
-  induction T as [| | | | |na s1 s2 A IHA C IHC| | | | | | | | | | | |]; intros Γ s0 B; cbn; try discriminate.
-  destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | |]; try discriminate.
+  induction T as [| | | | |na s1 s2 A IHA C IHC| | | | | | | | | | | | |]; intros Γ s0 B; cbn; try discriminate.
+  destruct B as [| | | | |na' s1' s2' A' C'| | | | | | | | | | | | |]; try discriminate.
   cbv zeta.
   move=> /andP [/andP [/andP [/andP [/andP [/andP [/andP [en es1] es2] es] er] hcA] hA] hC] hw hu hu'.
   apply eqb_eq in en. apply eqb_eq in es1. apply eqb_eq in es2. apply eqb_eq in es. apply eqb_eq in er.

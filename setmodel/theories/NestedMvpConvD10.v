@@ -137,18 +137,18 @@ Proof.
   destruct (mvp_infer_app lk oki Γ T) as [Ty|] eqn:hi.
   - destruct (match Ty with tSort _ => mvp_cv_dlu Γ s T B | _ => false end) eqn:h0.
     + intros _ hw t t0 tB.
-      destruct Ty as [| | |sT| | | | | | | | | | | | | |]; try discriminate.
+      destruct Ty as [| | |sT| | | | | | | | | | | | | | |]; try discriminate.
       pose proof (andb_prop _ _ (typing_wf_universes wfΣ t0)) as [_ huT].
       have tTs := mvp_infer_app_sound lk oki Σ hlk hoki (hup := hup) T Γ _ hi hw huT.
       exact (mvp_cv_dlu_sound Γ s T B h0 hw t sT t0 tTs tB).
     + destruct (mvp_dbn lk oki Γ T) as [[T1 Ty1]|] eqn:hd; [|discriminate].
-      destruct Ty1 as [| | |s0| | | | | | | | | | | | | |]; try discriminate.
+      destruct Ty1 as [| | |s0| | | | | | | | | | | | | | |]; try discriminate.
       intros h hw t t0 tB.
       pose proof (andb_prop _ _ (typing_wf_universes wfΣ t0)) as [_ hu0].
       destruct (mvp_dbn_sound lk oki Σ wfΣ hlk hoki T Γ _ _ hd hw hu0) as [c1 t1].
       exact (mvp_cv_dlu_sound Γ s T1 B h hw t s0 (type_Conv _ _ _ _ _ _ t0 t1 c1) t1 tB).
   - destruct (mvp_dbn lk oki Γ T) as [[T1 Ty1]|] eqn:hd; [|discriminate].
-    destruct Ty1 as [| | |s0| | | | | | | | | | | | | |]; try discriminate.
+    destruct Ty1 as [| | |s0| | | | | | | | | | | | | | |]; try discriminate.
     intros h hw t t0 tB.
     pose proof (andb_prop _ _ (typing_wf_universes wfΣ t0)) as [_ hu0].
     destruct (mvp_dbn_sound lk oki Σ wfΣ hlk hoki T Γ _ _ hd hw hu0) as [c1 t1].
@@ -174,7 +174,7 @@ Proof.
   destruct (mvp_cv_dru decls Γ s T B) eqn:h0.
   - intros _. exact (mvp_cv_dru_sound decls Γ s T B h0).
   - destruct (mvp_dbn lk oki Γ B) as [[B1 Ty1]|] eqn:hd; [|discriminate].
-    destruct Ty1 as [| | |s1| | | | | | | | | | | | | |]; try discriminate.
+    destruct Ty1 as [| | |s1| | | | | | | | | | | | | | |]; try discriminate.
     destruct (s1 == s) eqn:es; [|discriminate].
     apply eqb_eq in es. subst s1.
     intros h hw t t0 tB.

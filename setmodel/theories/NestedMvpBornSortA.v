@@ -126,7 +126,7 @@ Proof.
   intros hs. rw /mvp_cap_sort_okb_a.
   destruct (mvp_cap_sort_okb_u s nb) eqn:e.
   - intros _. left. exact (mvp_cap_sort_okb_u_smaller φ s nb hs e).
-  - rw /mvp_cap_vsort. destruct (nb_type nb) as [| | | s' | | | | | | | | | | | | | | ]; try discriminate.
+  - rw /mvp_cap_vsort. destruct (nb_type nb) as [| | | s' | | | | | | | | | | | | | |  |]; try discriminate.
     intros h. right. exists s'. split; [reflexivity|].
     move: h => /orP [/orP [h|h]|h].
     + left. exact h.

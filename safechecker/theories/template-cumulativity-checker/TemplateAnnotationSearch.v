@@ -147,7 +147,8 @@ Proof.
   - exact (IHht1 wfΣ).
   - exact (IHht1 wfΣ).
   - eexists. split; [reflexivity|]. eapply type_UpA; eassumption.
-  - eexists. split;[reflexivity|]. eapply type_Nat with (view := view);eassumption.
+  - eexists. split;[reflexivity|]. eapply type_Nat with (view := view);
+     first [eassumption|now apply wf_local_c_of_wf_local].
 Qed.
 
 Definition principal_type_typing {Γ t A T} (ht : Σ ⨾ Γ ⊢ t : A)

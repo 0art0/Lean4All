@@ -149,7 +149,8 @@ Proof.
   - exists s. exact ht2.
   (* a lifted family is typed at its raised arity, the rule's last premise *)
   - eexists. eassumption.
-  - exists Sort.type1. eapply literal_rule_type_typing; eassumption.
+  - exists Sort.type1. eapply literal_rule_type_typing;
+      first [eassumption|now apply wf_local_of_wf_local_c].
 Qed.
 
 End AbstractPositivity.

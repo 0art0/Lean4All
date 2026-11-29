@@ -133,7 +133,7 @@ Proof.
   induction t using term_forall_list_ind; intros Γ T; cbn; try discriminate; auto.
   - destruct (_ == _); [|discriminate].
     destruct (mvp_infer_cv lk oki cv Γ t1) as [T1|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
-    destruct (mvp_infer_cv lk oki cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | |]; discriminate].
+    destruct (mvp_infer_cv lk oki cv _ t2) as [T2|] eqn:e2; [|destruct T1 as [| | | |? | | | | | | | | | | | | | |]; discriminate].
     rw (IHt2 _ _ e2). exact.
   - destruct (_ && _); [|discriminate].
     destruct (mvp_infer_cv lk oki cv Γ t1) as [TA|] eqn:e1; [|discriminate]. rw (IHt1 _ _ e1).
@@ -170,7 +170,7 @@ Proof.
     rw (Pa _ _ ea). move/andP => [h1 h2]. rw h1. exact (IHX _ h2).
   - destruct (mvp_infer_cv lk oki cv Γ t) as [TA|] eqn:e1; [|discriminate]. now rw (IHt _ _ e1).
   - destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_cv lk oki cv Γ t2) eqn:e1; [|discriminate]. rw (IHt2 _ _ e1).
     destruct (mvp_infer_cv lk oki cv Γ (tProd na sA sB A B)) eqn:e3; [|discriminate]. now rw (IHt1 _ _ e3).
 Qed.
@@ -346,7 +346,7 @@ Proof.
   - (* run 23: the arity lift, by [type_UpA] *)
     cbn in hu. move/andP: hu => [/andP [huT hs'] huf].
     destruct mvp_fasb; [|discriminate].
-    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | |]; try discriminate.
+    destruct t1 as [| | | | |na sA sB A B| | | | | | | | | | | | |]; try discriminate.
     destruct (mvp_infer_cvz cv Γ t2) as [Tf|] eqn:hf; [|discriminate].
     destruct (mvp_infer_cvz cv Γ (tProd na sA sB A B)) as [[]|] eqn:hT; try discriminate.
     destruct (arity_concl B) as [sc|] eqn:hc; [|discriminate].

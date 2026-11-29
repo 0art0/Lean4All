@@ -180,7 +180,7 @@ Proof.
  intros local found. unfold nat_literal_view.
  destruct (NatLit.pred_view value) as [previous|].
  - eapply literal_rule_next_typing with (view := view);[exact local|exact found|].
-   eapply type_Nat with (view := view);eassumption.
+   eapply type_Nat with (view := view);[exact local|exact found].
  - eapply literal_rule_zero_typing with (view := view); eassumption.
 Qed.
 
@@ -190,7 +190,7 @@ Lemma literal_rule_conversion Γ key md (view : literal_nat_rule_view key md) va
    nat_literal_view (mkInd key 0) value : literal_nat_type key.
 Proof.
  intros local found. apply conv_nat_view.
- - eapply type_Nat with (view := view); eassumption.
+ - eapply type_Nat with (view := view);[exact local|exact found].
  - eapply literal_rule_view_typing with (view := view); eassumption.
 Qed.
 
@@ -275,7 +275,8 @@ Proof.
  all: try (first [eapply type_Conv; eassumption
             |eapply type_Raise; eassumption
             |eapply type_Lower; eassumption]).
- eapply literal_rule_view_typing with (view := view) (wfΣ := wf_environment);eassumption.
+ eapply literal_rule_view_typing with (view := view) (wfΣ := wf_environment);
+   first [eassumption|now apply wf_local_of_wf_local_c].
 Qed.
 
 Lemma literal_native_view_typing

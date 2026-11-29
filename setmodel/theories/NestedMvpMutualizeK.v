@@ -35,7 +35,7 @@ Set Default Goal Selector "!".
 (** ** Occurrences of inductive names, in every position renamed by [nested_map_names] *)
 
 (** [mvp_k_names pi pe t]: every [tInd] head of [t] satisfies [pi], every
-    [tConstruct]/[tCase]/[tProj] head satisfies [pe].  Unlike [no_ind_occ]
+    [tConstruct]/[tCase]/[tProj]/[tNat] head satisfies [pe].  Unlike [no_ind_occ]
     it also inspects annotations, as [nested_map_names] renames them. *)
 Fixpoint mvp_k_names (pi pe : kername -> bool) (t : term) : bool :=
  match t with
@@ -47,6 +47,7 @@ Fixpoint mvp_k_names (pi pe : kername -> bool) (t : term) : bool :=
  | tApp _ _ _ A B u a => mvp_k_names pi pe A && mvp_k_names pi pe B && mvp_k_names pi pe u && mvp_k_names pi pe a
  | tInd ind _ args => pi ind.(inductive_mind) && forallb (mvp_k_names pi pe) args
  | tConstruct ind _ _ args => pe ind.(inductive_mind) && forallb (mvp_k_names pi pe) args
+ | tNat ind _ => pe ind.(inductive_mind)
  | tCase ci p c brs => pe ci.(ci_ind).(inductive_mind)
      && forallb (mvp_k_names pi pe) p.(pparams) && forallb (mvp_k_names pi pe) p.(pindices)
      && forallb (test_decl (mvp_k_names pi pe)) p.(pcontext) && mvp_k_names pi pe p.(preturn)

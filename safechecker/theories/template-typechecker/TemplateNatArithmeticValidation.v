@@ -153,7 +153,8 @@ Proof.
  - eapply (literal_rule_next_typing wfΣ _ _ _ view); [exact local|exact found|].
    eapply (arithmetic_call_typing (md := md) view found); eassumption.
  - eapply (arithmetic_call_typing (md := md) view found); [exact fn|exact first|].
-   eapply type_Nat with (view := view); assumption.
+   eapply type_Nat with (view := view);
+     first [assumption|now apply wf_local_c_of_wf_local].
  - exact first.
 Qed.
 

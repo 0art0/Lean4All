@@ -752,6 +752,7 @@ Fixpoint wfm2 (Pi : inductive -> Instance.t -> bool) (P : kername -> bool) (k : 
   | tLetIn _ _ b B t T => wfm2 Pi P k b && wfm2 Pi P k B && wfm2 Pi P (S k) t && wfm2 Pi P (S k) T
   | tApp _ _ _ A B u w => wfm2 Pi P k A && wfm2 Pi P (S k) B && wfm2 Pi P k u && wfm2 Pi P k w
   | tConst c _ => P c
+  | tNat ind _ => P ind.(inductive_mind)
   | tInd ind u args => Pi ind u && forallb (wfm2 Pi P k) args
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfm2 Pi P k) args
   | tCase ci p c brs =>

@@ -45,7 +45,8 @@ Proof.
    now injection erased as <-. }
  constructor;split;[|reflexivity].
  eapply type_Nat with (view := literal_rule_view_recover key md raw
-   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md lookup) block valid);eassumption.
+   (PCUICNatLiteralViewBridge.literal_recovery_guard_typed wfΣ hNorm hInj key md lookup) block valid);
+   first [eassumption|now apply wf_local_c_of_wf_local].
 Qed.
 
 Lemma template_native_view_erasure ind value :

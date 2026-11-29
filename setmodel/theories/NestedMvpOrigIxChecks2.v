@@ -54,7 +54,7 @@ Proof.
     have hf : mvp_fixedb_ix Σ kn target md ik g q d.(decl_type) = false by rewrite /mvp_fixedb_ix ho andb_false_r.
     have hg := proj2 (mvp_occurrence_k_ix_some _ _ _ _ _ _ _ _ _ ho).
     have e : (q <? g) = false by apply Nat.ltb_ge.
-    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | |]; cbn in h1; try discriminate.
+    rewrite hf e ho /= in h1. destruct (decl_type d) as [| | | | | | | | | | ind u args| | | | | | | |]; cbn in h1; try discriminate.
     destruct (proj1 (mvp_occ_captures_spec _ _ _ _ _ _) hj) as [hlt (a & hin & hocc)].
     split; [exact hlt|split; [lia|]]. intros _. rewrite Nat.sub_0_r. intros hin'.
     move: (proj1 (forallb_forall _ _) (proj1 (andb_prop _ _ h1)) _ hin).

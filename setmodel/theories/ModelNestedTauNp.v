@@ -2196,6 +2196,7 @@ Fixpoint wfmi (P : kername -> bool) (t : term) : bool :=
   | tConst _ _ => true
   | tInd ind _ args => forallb (wfmi P) args
   | tConstruct ind _ _ args => P ind.(inductive_mind) && forallb (wfmi P) args
+  | tNat ind _ => P ind.(inductive_mind)
   | tCase ci p c brs =>
     P ci.(ci_ind).(inductive_mind) && forallb (wfmi P) p.(pparams) && wfmi P c &&
     forallb (fun br => wfmi P br.(bbody)) brs
@@ -2257,6 +2258,7 @@ Proof.
       intros vals. rtoProp. exact (h _ ltac:(assumption)).
   - destruct IHt as [IHt]. exact (IHt γ ht).
   - destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
+  - apply interp_native_ext. intros k args. apply hk. assumption.
 Qed.
 
 Lemma interp_genv_ind g g' v t γ γ' (P : kername -> bool) :
@@ -2493,6 +2495,7 @@ Proof.
     destruct IHt as [IHt]. exact (IHt γ ltac:(assumption)).
  - (* tUpA: an arity lift is its body *)
     destruct IHt2 as [IHt2]. exact (IHt2 γ ltac:(assumption)).
+  - apply interp_native_ext. intros k args. apply hk. assumption.
 Qed.
 
 Lemma np_interp_rename_on p f g g' v γ t : np_genv_rename_on p f g g' -> ind_occ_ok p t ->

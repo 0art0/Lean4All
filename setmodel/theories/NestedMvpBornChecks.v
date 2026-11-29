@@ -101,7 +101,7 @@ Lemma mvp_born_key_inv d cty t ind' k' cs bs : mvp_born_key Σ target d cty t = 
     mvp_born_binders cty 0 (List.rev cs) = Some bs /\
     k' = (ind'.(inductive_mind), u, map (mvp_abstract cs d) (firstn c.(ind_npars) args)).
 Proof.
-  rewrite /mvp_born_key. destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try discriminate.
+  rewrite /mvp_born_key. destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try discriminate.
   destruct (inductive_mind ind == target); [discriminate|].
   destruct (mvp_bcontainer Σ ind) as [[c b]|] eqn:ec; [|discriminate].
   destruct (mvp_icontainer c && _ && _ && _) eqn:hc; [|discriminate].
@@ -123,7 +123,7 @@ Lemma mvp_born_field_inv T d cty t T' ind' k' idx :
     idx = map tRel (List.rev cs) ++ skipn c.(ind_npars) (mvp_born_norms Σ target md T d cty args).2.
 Proof.
   rewrite /mvp_born_field. destruct no_ind_occ; [discriminate|].
-  destruct t as [| | | | | | | | | | ind u args| | | | | | |]; try discriminate.
+  destruct t as [| | | | | | | | | | ind u args| | | | | | | |]; try discriminate.
   destruct (inductive_mind ind == target); [discriminate|].
   destruct mvp_born_key as [[[[ind0 k0] cs] bs]|] eqn:ek; [|discriminate].
   destruct (mvp_bcontainer Σ ind0) as [[c b0]|] eqn:ec; [|discriminate].

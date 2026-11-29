@@ -281,9 +281,10 @@ Proof.
     cbn [trans Untyped.template_relevance]. f_equal.
     match goal with
     | nv : literal_nat_rule_view ?key ?md,
-      loc : wf_local ?S ?G,
+      loc : All_local_env_c _ ?G,
       found : lookup_env _ ?key = Some (InductiveDecl ?md) |- _ =>
-      pose proof (literal_rule_type_typing G key md nv loc found) as literal_sort
+      pose proof (literal_rule_type_typing G key md nv (wf_local_of_wf_local_c loc) found)
+        as literal_sort
     end.
     rewrite (sort_agree wfΣ hInj hNorm _ _ _ _ sorted0 literal_sort). reflexivity.
 Qed.
