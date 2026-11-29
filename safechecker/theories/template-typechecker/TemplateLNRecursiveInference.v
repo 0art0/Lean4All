@@ -38,7 +38,7 @@ Definition infer guard context (raw : Ast.term) : partial (option Ast.term) :=
   end.
 Definition check guard context raw expected :=
   TemplateLNCaseInference.check_inferred declarations universes valid_sort
-    valid_instance fuel context expected (infer guard context raw).
+    valid_instance fuel (Some guard) context expected (infer guard context raw).
 End Algorithm.
 
 Section Soundness.

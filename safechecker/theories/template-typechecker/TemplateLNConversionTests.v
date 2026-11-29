@@ -125,14 +125,124 @@ Proof. reflexivity. Qed.
 Ltac ln_fixture_split :=
   apply template_split_graph_value; solve_partial_graph.
 
-Ltac ln_fixture_join :=
-  unfold template_join_with;
-  refine (proj1 (computational_pfix_graph_iff _ _ _) _);
-  unfold graph; apply orec_returns_graph; cbn [template_join_step];
+Ltac ln_fixture_join_returns :=
+  cbn [template_join_step];
   repeat (eapply orec_returns_bind;
     [refine (TemplateConversionTwoContextsInferredTotal.o_lift_returns _ _ _ _);
      ln_fixture_split|]; cbv beta iota);
-  cbn; constructor.
+  first [constructor
+        | eapply returns_call;
+          [unfold graph; apply orec_returns_graph; ln_fixture_join_returns
+          | cbn; constructor]].
+
+Ltac ln_fixture_join :=
+  unfold template_join_with;
+  refine (proj1 (computational_pfix_graph_iff _ _ _) _);
+  unfold graph; apply orec_returns_graph; ln_fixture_join_returns.
+
+Local Definition proof_context :=
+  let proof := TemplateBasicAst.mkdecl irrelevant_label None (Ast.tRel 0) in
+  TemplateBasicAst.mkdecl irrelevant_label None (Ast.tRel 1) ::
+  proof :: [TemplateBasicAst.mkdecl label None (Ast.tSort Sort.sSProp)].
+
+Local Definition ln_fixture_run declarations
+    (decline : Sort.t -> Ast.term -> Ast.term -> bool) (q : template_split_request)
+    : partial (template_split_response q) :=
+  match q as request return partial (template_split_response request) with
+  | split_compare Γ A s Δ B r t u =>
+      if decline s t u then p_ret (Some false)
+      else template_split_run declarations template_exact_universes
+        (split_compare Γ A s Δ B r t u)
+  | split_local req => template_split_run declarations template_exact_universes (split_local req)
+  | split_neutral Γ Δ t u => template_split_run declarations template_exact_universes (split_neutral Γ Δ t u)
+  end.
+
+Example inferred_comparison_accepts_distinct_proofs_at_a_common_carrier :
+  TemplateLNInferenceComparison.infer [] allow 3
+    (ln_fixture_run [] (fun sort _ _ => Sort.is_sprop sort)) proof_context (Ast.tRel 0) (Ast.tRel 1) ↦ Some true.
+Proof.
+  unfold TemplateLNInferenceComparison.infer,
+    TemplateLNInferenceComparison.infer_using,
+    ln_fixture_run, proof_context.
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_join|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  apply hasdef_ret.
+Qed.
+
+
+Local Definition eta_context :=
+  [TemplateBasicAst.mkdecl label None (Ast.tProd label ty ty)].
+
+Example inferred_comparison_accepts_function_eta_at_a_product :
+  TemplateLNInferenceComparison.infer [] allow 0
+    (ln_fixture_run [] (fun _ t u => xorb (Ast.isLambda t) (Ast.isLambda u))) eta_context
+    (Ast.tLambda label ty (Ast.mkApps (Ast.tRel 1) [Ast.tRel 0])) (Ast.tRel 0) ↦ Some true.
+Proof.
+  unfold TemplateLNInferenceComparison.infer, TemplateLNInferenceComparison.infer_using,
+    ln_fixture_run, eta_context.
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_join|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  apply hasdef_ret.
+Qed.
+
+Local Definition unit_eta_type := Ast.tInd direct_wrapper [].
+Local Definition unit_eta_env :=
+  [(direct_wrapper.(inductive_mind), Ast.Env.InductiveDecl
+    (direct_block BiFinite (direct_ind_body "Unit"%bs Sort.type0 Relevant
+      [direct_ctor "unit"%bs (Ast.tRel 0) 0] [])))].
+Local Definition unit_eta_context :=
+  [Ast.Env.vass label unit_eta_type; Ast.Env.vass label unit_eta_type].
+
+Example inferred_comparison_accepts_distinct_locals_at_a_unit_record :
+  TemplateLNInferenceComparison.infer unit_eta_env allow 0
+    (ln_fixture_run unit_eta_env
+      (fun _ t u => match t, u with Ast.tRel _, Ast.tRel _ => true | _, _ => false end))
+    unit_eta_context (Ast.tRel 0) (Ast.tRel 1) ↦ Some true.
+Proof.
+  unfold TemplateLNInferenceComparison.infer, TemplateLNInferenceComparison.infer_using,
+    ln_fixture_run, unit_eta_context.
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_join|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  apply hasdef_ret.
+Qed.
+
+Example record_eta_declines_a_type_with_two_constructors :
+  TemplateLNInferenceComparison.record_eta_fields direct_env direct_B direct_true direct_false =
+  false.
+Proof. reflexivity. Qed.
+
+Local Definition parameterized_eta_type := direct_parameterized_type direct_B.
+Local Definition parameterized_eta_context :=
+  [Ast.Env.vass label parameterized_eta_type].
+Local Definition parameterized_eta_expansion :=
+  direct_parameterized_box direct_B (Ast.tProj direct_parameterized_projection (Ast.tRel 0)).
+
+Example inferred_comparison_accepts_parameterized_record_eta :
+  TemplateLNInferenceComparison.infer direct_parameterized_env allow 0
+    (ln_fixture_run direct_parameterized_env
+      (fun _ t u => match t, u with Ast.tRel _, Ast.tApp _ _ => true | _, _ => false end))
+    parameterized_eta_context (Ast.tRel 0) parameterized_eta_expansion ↦ Some true.
+Proof.
+  unfold TemplateLNInferenceComparison.infer, TemplateLNInferenceComparison.infer_using,
+    ln_fixture_run, parameterized_eta_context, parameterized_eta_type, parameterized_eta_expansion.
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  eapply hasdef_bind; [ln_fixture_join|].
+  eapply hasdef_bind; [ln_fixture_split|].
+  apply hasdef_ret.
+Qed.
+
+Example record_eta_declines_distinct_fields :
+  TemplateLNInferenceComparison.record_eta_fields direct_parameterized_env
+    parameterized_eta_type (direct_parameterized_box direct_B direct_true)
+    (direct_parameterized_box direct_B direct_false) = false.
+Proof. reflexivity. Qed.
 
 Example inferred_comparison_accepts_a_global_beta_redex :
   TemplateLNInferenceComparison.infer_completed (global_identity Relevant)
@@ -602,13 +712,16 @@ Local Definition ln_case branches :=
 
 Ltac ln_case_fixture :=
   cbn beta iota zeta delta [TemplateLNCaseInference.infer TemplateLNCaseInference.infer_with_guard
-    TemplateLNCaseInference.case_body
+    TemplateLNCaseInference.case_body TemplateLNCaseInference.check_sorted
+    TemplateLNCaseInference.infer_with_retry TemplateLNCaseInference.infer_open_in_context
     TemplateLNCaseInference.infer_case TemplateLNCaseInference.infer_open_step TemplateLNCaseInference.infer_child
     TemplateLNCaseInference.infer_here TemplateLNCaseInference.infer_branch
     TemplateLNCaseInference.argument TemplateLNCaseInference.branch
     TemplateLNCaseInference.read_branch_context ln_case ln_case_info
     ln_case_predicate ln_case_branch direct_case direct_case_branches direct_lambda direct_let
-    TemplateLNCaseInference.infer_application TemplateLNCaseInference.child_argument
+    TemplateLNCaseInference.infer_application TemplateLNCaseInference.infer_checked_spine
+    TemplateLNCaseInference.inferred_argument TemplateLNCaseInference.infer_local_spine
+    TemplateLNCaseInference.infer_relative
     direct_spine direct_apply direct_application direct_product_view Ast.isApp
     TemplateLNRecursiveInference.infer TemplateLNCaseInference.infer_block
     TemplateLNCaseInference.recursive_callbacks
@@ -652,9 +765,32 @@ Ltac ln_case_fixture :=
     | |- @direct_application _ _ _ _ _ _ ↦ _ => unfold direct_application; ln_case_fixture
     | |- @direct_product_view _ _ _ _ _ ↦ _ => unfold direct_product_view; ln_case_fixture
     | |- direct_product _ _ _ _ _ _ _ ↦ _ => unfold direct_product; ln_case_fixture
+    | |- direct_projection _ _ _ _ _ _ ↦ _ => unfold direct_projection; ln_case_fixture
     | |- direct_lambda _ _ _ _ _ _ _ ↦ _ => unfold direct_lambda; ln_case_fixture
     | |- direct_let _ _ _ _ _ _ _ _ _ ↦ _ => unfold direct_let; ln_case_fixture
+    | |- TemplateLNConstantCheck.check_inferred_body _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNConstantCheck.check_inferred_body,
+          TemplateLNCaseInference.check_inferred; ln_case_fixture
+    | |- TemplateLNCaseInference.infer_with_retry _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.infer_with_retry; ln_case_fixture
+    | |- TemplateLNCaseInference.infer_open_in_context _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.infer_open_in_context; ln_case_fixture
     | |- direct_sort _ _ _ _ ↦ _ => unfold direct_sort; ln_case_fixture
+    | |- TemplateLNCaseInference.check_let _ _ _ _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.check_let; ln_case_fixture
+    | |- TemplateLNCaseInference.check_lambda _ _ _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.check_lambda; ln_case_fixture
+    | |- TemplateLNCaseInference.check_sorted _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.check_sorted; ln_case_fixture
+    | |- TemplateLNCaseInference.check_binders _ _ _ _ _ _ _ _ _ _ ↦ _ =>
+        cbn [TemplateLNCaseInference.check_binders]; ln_case_fixture
+    | |- TemplateLNCaseInference.check_by_inference _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold TemplateLNCaseInference.check_by_inference; ln_case_fixture
+    | |- direct_check_let _ _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold direct_check_let; ln_case_fixture
+    | |- direct_check_lambda _ _ _ _ _ _ _ _ _ ↦ _ =>
+        unfold direct_check_lambda; ln_case_fixture
+    | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => test_opaque_delta_step
     | |- direct_check _ _ _ _ _ ↦ _ => unfold direct_check; ln_case_fixture
     | |- direct_head _ _ _ _ ↦ _ =>
         unfold direct_head, template_backend_run; cbn [template_completed_backend template_reference_backend template_split_execute];
@@ -884,6 +1020,50 @@ Example bounded_inference_checks_a_product_with_a_case_codomain :
   Some (Ast.tSort (Sort.sort_of_product (subst_instance_sort [] Sort.type0) Sort.type0)).
 Proof. unfold ln_case_type. Timeout 20 ln_case_fixture. Qed.
 
+Local Definition ln_case_record :=
+  Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+       Ast.preturn := direct_parameterized_type direct_B; Ast.pinvert := Some [] |}
+    direct_true
+    [ln_case_branch (direct_parameterized_box direct_B direct_true);
+     ln_case_branch (direct_parameterized_box direct_B direct_false)].
+
+Example bounded_inference_checks_a_projection_of_a_case :
+  TemplateLNCaseInference.infer_open
+    direct_parameterized_env template_exact_universes
+    (backend := template_completed_backend direct_parameterized_env template_exact_universes)
+    (fun _ => true) always_instance 8 None 2
+    (Ast.tProj direct_parameterized_projection ln_case_record) [] 1%positive []
+  ↦ Some direct_B.
+Proof. unfold ln_case_record. Timeout 20 ln_case_fixture. Qed.
+
+Example case_constant_checks_against_a_case_type :
+  TemplateLNConstantCheck.check_elimination_body direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance (fun _ _ _ => false) 8 Relevant ln_case_type
+    (ln_case [ln_case_branch direct_false; ln_case_branch direct_true])
+    (fun _ => p_ret None) ↦ Some Sort.type0.
+Proof.
+  unfold ln_case_type, TemplateLNConstantCheck.check_elimination_body,
+    TemplateLNConstantCheck.check_body_attempt, TemplateLNCaseInference.check_with_guard,
+    TemplateLNCaseInference.check_inferred.
+  Timeout 30 ln_case_fixture.
+Qed.
+
+Example constant_projection_checks_a_case_receiver :
+  TemplateLNConstantCheck.check_elimination_body direct_parameterized_env
+    template_exact_universes
+    (backend := template_completed_backend direct_parameterized_env template_exact_universes)
+    (fun _ => true) always_instance (fun _ _ _ => false) 8 Relevant direct_B
+    (Ast.tProj direct_parameterized_projection ln_case_record)
+    (fun _ => p_ret None) ↦ Some (subst_instance_sort [] Sort.type0).
+Proof.
+  unfold ln_case_record, TemplateLNConstantCheck.check_elimination_body,
+    TemplateLNConstantCheck.check_body_attempt, TemplateLNCaseInference.check_inferred.
+  Timeout 25 ln_case_fixture.
+Qed.
+
+
 Local Definition ln_case_with_recursive_branch :=
   ln_case [ln_case_branch (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [direct_true]);
     ln_case_branch direct_false].
@@ -915,4 +1095,130 @@ Proof.
     TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt,
     TemplateLNCaseInference.check_with_guard, TemplateLNCaseInference.check_inferred.
   Timeout 20 ln_case_fixture.
+Qed.
+
+Example constant_application_checks_its_recursive_head_with_the_supplied_guard :
+  TemplateLNConstantCheck.check_elimination_body direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance
+    (fun kind ctx _ => andb (negb kind) (Nat.eqb (length ctx) 0)) 8 Relevant direct_B
+    (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [direct_true])
+    (fun _ => p_ret None) ↦ Some (subst_instance_sort [] Sort.type0).
+Proof.
+  unfold ln_recursive_identity, ln_boolean_function,
+    TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt,
+    TemplateLNCaseInference.check_inferred.
+  Timeout 20 ln_case_fixture.
+Qed.
+
+Example constant_lambda_checks_an_application_with_a_recursive_head :
+  TemplateLNConstantCheck.check_elimination_body direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance
+    (fun kind ctx _ => andb (negb kind) (Nat.eqb (length ctx) 1)) 8 Relevant ln_boolean_function
+    (Ast.tLambda label direct_B (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [Ast.tRel 0]))
+    (fun _ => p_ret None) ↦
+  Some (Sort.sort_of_product (subst_instance_sort [] Sort.type0)
+    (subst_instance_sort [] Sort.type0)).
+Proof.
+  unfold ln_recursive_identity, ln_boolean_function,
+    TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt.
+  Timeout 20 ln_case_fixture.
+Qed.
+
+Example bidirectional_lambda_checks_the_body_against_the_declared_codomain :
+  TemplateLNCaseInference.check_lambda direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance 8 None [] label direct_B (Ast.tRel 0)
+    (Ast.tProd label direct_B (Ast.tLetIn label direct_true direct_B direct_B))
+  ↦ Some (Sort.sort_of_product (subst_instance_sort [] Sort.type0) (subst_instance_sort [] Sort.type0)).
+Proof.
+  unfold TemplateLNCaseInference.check_lambda.
+  ln_case_fixture.
+Qed.
+
+Example bidirectional_let_checks_the_body_in_the_original_definition_context :
+  TemplateLNConstantCheck.check_elimination_body direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance
+    (fun kind ctx _ => andb (negb kind)
+      (match ctx with
+       | [{| TemplateBasicAst.decl_body := Some _ |}] => true
+       | _ => false
+       end))
+    8 Relevant direct_B
+    (Ast.tLetIn label direct_true direct_B
+      (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [Ast.tRel 0]))
+    (fun _ => p_ret None) ↦ Some (subst_instance_sort [] Sort.type0).
+Proof.
+  unfold ln_recursive_identity, ln_boolean_function,
+    TemplateLNConstantCheck.check_elimination_body, TemplateLNConstantCheck.check_body_attempt.
+  Timeout 20 ln_case_fixture.
+Qed.
+
+Example bidirectional_checking_descends_through_nested_lambdas_and_a_let :
+  TemplateLNCaseInference.check_lambda direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance 8
+    (Some (fun kind ctx _ => andb (negb kind)
+      (match ctx with
+       | [_; {| TemplateBasicAst.decl_body := Some _ |}; _] => true
+       | _ => false
+       end))) [] label direct_B
+    (Ast.tLetIn label (Ast.tRel 0) direct_B (Ast.tLambda label direct_B
+      (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [Ast.tRel 0])))
+    (Ast.tProd label direct_B ln_boolean_function) ↦
+  let s := subst_instance_sort [] Sort.type0 in
+  Some (Sort.sort_of_product s (Sort.sort_of_product s s)).
+Proof.
+  unfold ln_recursive_identity, ln_boolean_function,
+    TemplateLNCaseInference.check_lambda.
+  Timeout 25 ln_case_fixture.
+Qed.
+
+Example bidirectional_lambda_checks_a_variable_bound_at_a_case_type :
+  TemplateLNCaseInference.check_lambda direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance 8 None [] label ln_case_type
+    (Ast.tRel 0) ln_boolean_function ↦
+  Some (Sort.sort_of_product (subst_instance_sort [] Sort.type0)
+    (subst_instance_sort [] Sort.type0)).
+Proof.
+  unfold ln_case_type, ln_boolean_function, TemplateLNCaseInference.check_lambda.
+  Timeout 25 ln_case_fixture.
+Qed.
+
+Example bidirectional_lambda_checks_a_local_spine_at_a_case_type :
+  TemplateLNCaseInference.check_lambda direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance 8 None [Ast.Env.vass label ln_boolean_function]
+    label ln_case_type (Ast.tApp (Ast.tRel 1) [Ast.tRel 0]) ln_boolean_function ↦
+  let s := subst_instance_sort [] Sort.type0 in
+  Some (Sort.sort_of_product s s).
+Proof.
+  unfold ln_case_type, ln_boolean_function, TemplateLNCaseInference.check_lambda.
+  Timeout 25 ln_case_fixture.
+Qed.
+
+Local Definition ln_convertible_product :=
+  Ast.tProd label direct_B (Ast.tLetIn label direct_B (Ast.tSort Sort.type0) (Ast.tRel 0)).
+
+Example lambda_with_a_convertible_product_declines_pure_comparison :
+  TemplateLNConstantCheck.probe direct_env
+    (fun _ => true) always_instance 8 Relevant ln_convertible_product
+    (Ast.tLambda label direct_B (Ast.tRel 0)) = None.
+Proof. reflexivity. Qed.
+
+Example lambda_uses_reference_conversion_at_its_inferred_type :
+  TemplateLNConstantCheck.check_elimination_body direct_env
+    template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance (fun _ _ _ => false) 8 Relevant
+    ln_convertible_product (Ast.tLambda label direct_B (Ast.tRel 0))
+    (fun _ => p_ret None) ↦
+  Some (Sort.sort_of_product (subst_instance_sort [] Sort.type0) Sort.type0).
+Proof.
+  unfold ln_convertible_product, TemplateLNConstantCheck.check_elimination_body,
+    TemplateLNConstantCheck.check_body_attempt.
+  Timeout 30 ln_case_fixture.
 Qed.

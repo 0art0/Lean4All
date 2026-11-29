@@ -1,0 +1,1326 @@
+{
+  "parent_revision": "1a50f423aeca6c91f49efefe4e8d2aaef1061480",
+  "compiled_reference_revision": "405b40a010f47e35ad951481ed6fd6ae8da2df0f",
+  "normal_universe_build": {
+    "TemplateLNAlpha": {
+      "source_sha256": "a780e3c423aa4681804cc636db7b2f9f12d5edc34947125f10c9e7d8499998f2",
+      "seconds": 4.075423061847687,
+      "examples": 0
+    },
+    "TemplateLNAtomicInference": {
+      "source_sha256": "8714362fa406921ade1cc894db7cdab2979f31b0a029a8c6d747ba0f707d5a50",
+      "seconds": 4.62527918536216,
+      "examples": 0
+    },
+    "TemplateLNBeta": {
+      "source_sha256": "a0ae23ce1e0b1a87ba031ee3ec8d09ad0adeb18440dc7cf1d325e494a903af9c",
+      "seconds": 2.4734361059963703,
+      "examples": 0
+    },
+    "TemplateLNBinderInference": {
+      "source_sha256": "383c86b71a31ffe25b4f73c5b7b743f12ff4c75ca71239270ab101e27bf32146",
+      "seconds": 5.3587653040885925,
+      "examples": 0
+    },
+    "TemplateLNBinderStep": {
+      "source_sha256": "9b07ef787bdbb3298f5b7d77652b253b755f45be1efe8a17fae2e2759c4e6522",
+      "seconds": 3.673531305976212,
+      "examples": 0
+    },
+    "TemplateLNCaseInference": {
+      "source_sha256": "541bcfde237b394a5e919376637911fc0fde0e73aa1c28886fb974e98f803345",
+      "seconds": 7.474226698279381,
+      "examples": 0
+    },
+    "TemplateLNClosing": {
+      "source_sha256": "3a2f6b88c53a322f731f60d123d66109f72b0f6e922f1859271cc5cd5c35a429",
+      "seconds": 1.896770047955215,
+      "examples": 0
+    },
+    "TemplateLNConstantCheck": {
+      "source_sha256": "990a3d902cc13d6e406997badacd26810a81767c4c0bd8cc053b5c6c10f64e26",
+      "seconds": 4.570824627764523,
+      "examples": 0
+    },
+    "TemplateLNContextTests": {
+      "source_sha256": "67daa0eb8cca66c10d65db4bf76de83cc5fe5b847b8aa5ae22644b655058c66d",
+      "seconds": 3.699202448129654,
+      "examples": 28
+    },
+    "TemplateLNContexts": {
+      "source_sha256": "57e515a6368dab2899ac025aa697b5f4d85285dd1bb9368d6f8bc2b98c7ea9af",
+      "seconds": 2.312036189250648,
+      "examples": 0
+    },
+    "TemplateLNConversion": {
+      "source_sha256": "55fc2d6f7fe0de544afc9da2daffd6536f17525b2a8e6090ed95546dc79b4a1b",
+      "seconds": 4.966464689001441,
+      "examples": 0
+    },
+    "TemplateLNConversionTests": {
+      "source_sha256": "90abae4635415ea348bf5040b02d1d4cd52c64f0b08557e536dc12435aa0a5e1",
+      "seconds": 26.13282519299537,
+      "examples": 82
+    },
+    "TemplateLNEnvironment": {
+      "source_sha256": "364fd4772217729691ddabe9402bac093f0e4b4c6f5403a96f850c12da6650a1",
+      "seconds": 4.4331019455567,
+      "examples": 0
+    },
+    "TemplateLNHeadComparison": {
+      "source_sha256": "b463b01f019475bb2c71068acf0a560f5faba47c7e85197e86849a2379dc7063",
+      "seconds": 3.8746937410905957,
+      "examples": 0
+    },
+    "TemplateLNInferenceComparison": {
+      "source_sha256": "60b4275329cdf3abe507e221999011306dcbdc9fb248cd42fda3652eab2958f2",
+      "seconds": 4.5553594110533595,
+      "examples": 0
+    },
+    "TemplateLNM0Tests": {
+      "source_sha256": "18a561c631f056bbb829c1eaa22ab93686fe920e96bb8bb4b1793ba3aa62a3b3",
+      "seconds": 2.5036655198782682,
+      "examples": 17
+    },
+    "TemplateLNReadback": {
+      "source_sha256": "eb8f199cdea844409ba9a0bb29da5cd45a7f8f9e9fd98b58ad7e77221336637a",
+      "seconds": 2.7161648916080594,
+      "examples": 0
+    },
+    "TemplateLNReconstruction": {
+      "source_sha256": "132adc1dcdebb15a2a9d28011845b5ece2084c3b0b1871303e9a09a9f3f0c413",
+      "seconds": 3.7376703722402453,
+      "examples": 0
+    },
+    "TemplateLNRecursiveInference": {
+      "source_sha256": "5cbe58a3cca6a2d0a43ae229ab3adda51192c1cf983ec31fca158dc0ae598169",
+      "seconds": 4.252789082936943,
+      "examples": 0
+    },
+    "TemplateLNReduction": {
+      "source_sha256": "cd677e96fd521b83e597792842c888fb1de37db418a3ac648a22579f3e9c531f",
+      "seconds": 3.630362356081605,
+      "examples": 0
+    },
+    "TemplateLNRootSoundness": {
+      "source_sha256": "24e8c5468fc62ec167d99e8fb0b656e72fad6655a9033bcb3d15b2f7310f3599",
+      "seconds": 6.4677572483196855,
+      "examples": 0
+    },
+    "TemplateLNSaturated": {
+      "source_sha256": "079039104b1e218a914fc0edee4bb2fc959e04b9ffca94569d239ee431c186f3",
+      "seconds": 4.531623938120902,
+      "examples": 0
+    },
+    "TemplateLNScopes": {
+      "source_sha256": "08e783b5307c57e0072a42b38f5802dfc5d3658b21b3b060afa1379c0cfd0651",
+      "seconds": 1.9311586264520884,
+      "examples": 0
+    },
+    "TemplateLNSyntax": {
+      "source_sha256": "334b535e09017c3334339988f710b6f497bac5268275f06c71f5b72b33d09fd3",
+      "seconds": 1.6278669135645032,
+      "examples": 0
+    },
+    "TemplateLNTyping": {
+      "source_sha256": "071968e1735a726180e951905cc9f3cb90f1dbf603077f924b0a36b9fdb85b33",
+      "seconds": 4.244363776408136,
+      "examples": 0
+    },
+    "TemplateNatArithmeticEvaluator": {
+      "source_sha256": "e14a9b739858fa44c162bd911ee03a440df8ea526f72969644213c2affdc1ad8",
+      "seconds": 8.803638498298824,
+      "examples": 0
+    },
+    "TemplateNatArithmeticParsingTests": {
+      "source_sha256": "0619e95fb5f713a4a76a7269b23c498db1aaaa902f53564b7df72d7577fbc892",
+      "seconds": 4.369774135760963,
+      "examples": 4
+    }
+  },
+  "rebuilt_dependency_closure": {
+    "TemplateLNSyntax": {
+      "module": "TemplateLNSyntax",
+      "exit": 0,
+      "seconds": 1.6278669135645032,
+      "source_sha256": "334b535e09017c3334339988f710b6f497bac5268275f06c71f5b72b33d09fd3"
+    },
+    "TemplateLNClosing": {
+      "module": "TemplateLNClosing",
+      "exit": 0,
+      "seconds": 1.896770047955215,
+      "source_sha256": "3a2f6b88c53a322f731f60d123d66109f72b0f6e922f1859271cc5cd5c35a429"
+    },
+    "TemplateLNScopes": {
+      "module": "TemplateLNScopes",
+      "exit": 0,
+      "seconds": 1.9311586264520884,
+      "source_sha256": "08e783b5307c57e0072a42b38f5802dfc5d3658b21b3b060afa1379c0cfd0651"
+    },
+    "TemplateLNSaturated": {
+      "module": "TemplateLNSaturated",
+      "exit": 0,
+      "seconds": 4.531623938120902,
+      "source_sha256": "079039104b1e218a914fc0edee4bb2fc959e04b9ffca94569d239ee431c186f3"
+    },
+    "TemplateLNAlpha": {
+      "module": "TemplateLNAlpha",
+      "exit": 0,
+      "seconds": 4.075423061847687,
+      "source_sha256": "a780e3c423aa4681804cc636db7b2f9f12d5edc34947125f10c9e7d8499998f2"
+    },
+    "TemplateLNContexts": {
+      "module": "TemplateLNContexts",
+      "exit": 0,
+      "seconds": 2.312036189250648,
+      "source_sha256": "57e515a6368dab2899ac025aa697b5f4d85285dd1bb9368d6f8bc2b98c7ea9af"
+    },
+    "TemplateLNBeta": {
+      "module": "TemplateLNBeta",
+      "exit": 0,
+      "seconds": 2.4734361059963703,
+      "source_sha256": "a0ae23ce1e0b1a87ba031ee3ec8d09ad0adeb18440dc7cf1d325e494a903af9c"
+    },
+    "TemplateLNM0Tests": {
+      "module": "TemplateLNM0Tests",
+      "exit": 0,
+      "seconds": 2.5036655198782682,
+      "source_sha256": "18a561c631f056bbb829c1eaa22ab93686fe920e96bb8bb4b1793ba3aa62a3b3"
+    },
+    "TemplateLNReadback": {
+      "module": "TemplateLNReadback",
+      "exit": 0,
+      "seconds": 2.7161648916080594,
+      "source_sha256": "eb8f199cdea844409ba9a0bb29da5cd45a7f8f9e9fd98b58ad7e77221336637a"
+    },
+    "TemplateNatArithmeticEvaluator": {
+      "module": "TemplateNatArithmeticEvaluator",
+      "exit": 0,
+      "seconds": 8.803638498298824,
+      "source_sha256": "e14a9b739858fa44c162bd911ee03a440df8ea526f72969644213c2affdc1ad8"
+    },
+    "TemplateLNTyping": {
+      "module": "TemplateLNTyping",
+      "exit": 0,
+      "seconds": 4.244363776408136,
+      "source_sha256": "071968e1735a726180e951905cc9f3cb90f1dbf603077f924b0a36b9fdb85b33"
+    },
+    "TemplateNatArithmeticBackend": {
+      "module": "TemplateNatArithmeticBackend",
+      "exit": 0,
+      "seconds": 4.162141970358789,
+      "source_sha256": "402fa95e96d3e6414c7939c72da1f0de8fda404f7d9968adf3f15196b39a47d5"
+    },
+    "TemplateNatArithmeticParsingTests": {
+      "module": "TemplateNatArithmeticParsingTests",
+      "exit": 0,
+      "seconds": 4.369774135760963,
+      "source_sha256": "0619e95fb5f713a4a76a7269b23c498db1aaaa902f53564b7df72d7577fbc892"
+    },
+    "TemplateNatZeroNumeral": {
+      "module": "TemplateNatZeroNumeral",
+      "exit": 0,
+      "seconds": 4.412484649568796,
+      "source_sha256": "af80be24b1aacbb4fd78ce7fcbc64b29ea82f0dc88a7345b50fe00987afc7228"
+    },
+    "TemplateLNReduction": {
+      "module": "TemplateLNReduction",
+      "exit": 0,
+      "seconds": 3.630362356081605,
+      "source_sha256": "cd677e96fd521b83e597792842c888fb1de37db418a3ac648a22579f3e9c531f"
+    },
+    "TemplateLNReconstruction": {
+      "module": "TemplateLNReconstruction",
+      "exit": 0,
+      "seconds": 3.7376703722402453,
+      "source_sha256": "132adc1dcdebb15a2a9d28011845b5ece2084c3b0b1871303e9a09a9f3f0c413"
+    },
+    "TemplateNatBooleanEvaluator": {
+      "module": "TemplateNatBooleanEvaluator",
+      "exit": 0,
+      "seconds": 6.5417937422171235,
+      "source_sha256": "efd7f71d0e011beb2c7b4eb298d5cb212fdc87b4761f50e29438d0b3112dad52"
+    },
+    "TemplateLNBinderStep": {
+      "module": "TemplateLNBinderStep",
+      "exit": 0,
+      "seconds": 3.673531305976212,
+      "source_sha256": "9b07ef787bdbb3298f5b7d77652b253b755f45be1efe8a17fae2e2759c4e6522"
+    },
+    "TemplateLNHeadComparison": {
+      "module": "TemplateLNHeadComparison",
+      "exit": 0,
+      "seconds": 3.8746937410905957,
+      "source_sha256": "b463b01f019475bb2c71068acf0a560f5faba47c7e85197e86849a2379dc7063"
+    },
+    "TemplateNatContextValidation": {
+      "module": "TemplateNatContextValidation",
+      "exit": 0,
+      "seconds": 4.622049268335104,
+      "source_sha256": "07d7452199d555f6c49d8525c244fdfc7b6c63ce901d84408479d387b1469c2d"
+    },
+    "TemplateLNAtomicInference": {
+      "module": "TemplateLNAtomicInference",
+      "exit": 0,
+      "seconds": 4.62527918536216,
+      "source_sha256": "8714362fa406921ade1cc894db7cdab2979f31b0a029a8c6d747ba0f707d5a50"
+    },
+    "TemplateNatBooleanBackend": {
+      "module": "TemplateNatBooleanBackend",
+      "exit": 0,
+      "seconds": 4.091565552167594,
+      "source_sha256": "210d37bed9d069ec492924fb5d4efe563183c60d12efd76a9b1a510939fb710a"
+    },
+    "TemplateNatArithmeticBackendProofs": {
+      "module": "TemplateNatArithmeticBackendProofs",
+      "exit": 0,
+      "seconds": 7.874619178473949,
+      "source_sha256": "c7dc98b303c58d5bebdbff11641d173af7e52f5ffb55937424cd3e2b22e52cf4"
+    },
+    "TemplateLNContextTests": {
+      "module": "TemplateLNContextTests",
+      "exit": 0,
+      "seconds": 3.699202448129654,
+      "source_sha256": "67daa0eb8cca66c10d65db4bf76de83cc5fe5b847b8aa5ae22644b655058c66d"
+    },
+    "TemplateLNRootSoundness": {
+      "module": "TemplateLNRootSoundness",
+      "exit": 0,
+      "seconds": 6.4677572483196855,
+      "source_sha256": "24e8c5468fc62ec167d99e8fb0b656e72fad6655a9033bcb3d15b2f7310f3599"
+    },
+    "TemplateNatBasicBooleanHeadProposal": {
+      "module": "TemplateNatBasicBooleanHeadProposal",
+      "exit": 0,
+      "seconds": 4.377232373692095,
+      "source_sha256": "aea655ef3e24da53fe56e2b4099cd03e310408423fbf70ba0274bf2033025d29"
+    },
+    "TemplateNatZeroHead": {
+      "module": "TemplateNatZeroHead",
+      "exit": 0,
+      "seconds": 4.495815682224929,
+      "source_sha256": "e50e2f25235591e2a2e4b7633b544c64604e2a534fb512796c63bbdfb6f98e17"
+    },
+    "TemplateNatWorkerEquation": {
+      "module": "TemplateNatWorkerEquation",
+      "exit": 0,
+      "seconds": 7.94110678229481,
+      "source_sha256": "31588bfb668cb14d7a36105df4ac011dbf586c82477cd1df71671510f096e3ce"
+    },
+    "TemplateNatBooleanBackendProofs": {
+      "module": "TemplateNatBooleanBackendProofs",
+      "exit": 0,
+      "seconds": 8.078107072971761,
+      "source_sha256": "1b46076125ffd84667e2acc254e768200fc2aa2ff264c7f014527e0e7379fae1"
+    },
+    "TemplateLNConversion": {
+      "module": "TemplateLNConversion",
+      "exit": 0,
+      "seconds": 4.966464689001441,
+      "source_sha256": "55fc2d6f7fe0de544afc9da2daffd6536f17525b2a8e6090ed95546dc79b4a1b"
+    },
+    "TemplateLNBinderInference": {
+      "module": "TemplateLNBinderInference",
+      "exit": 0,
+      "seconds": 5.3587653040885925,
+      "source_sha256": "383c86b71a31ffe25b4f73c5b7b743f12ff4c75ca71239270ab101e27bf32146"
+    },
+    "TemplateNatBooleanCheckedNumeral": {
+      "module": "TemplateNatBooleanCheckedNumeral",
+      "exit": 0,
+      "seconds": 7.25415370054543,
+      "source_sha256": "6ebfec651e50eacf0571bb9f61328be7907dbbc63ce21db5a667e0e1f53f8911"
+    },
+    "TemplateLNInferenceComparison": {
+      "module": "TemplateLNInferenceComparison",
+      "exit": 0,
+      "seconds": 4.5553594110533595,
+      "source_sha256": "60b4275329cdf3abe507e221999011306dcbdc9fb248cd42fda3652eab2958f2"
+    },
+    "TemplateNatWorkerConversion": {
+      "module": "TemplateNatWorkerConversion",
+      "exit": 0,
+      "seconds": 4.935736236162484,
+      "source_sha256": "e8be15aa2b8e83c7ad74cb756deb063714d3c9902e1ce2bc039c6135ae07fcd9"
+    },
+    "TemplateNatCharacterArithmetic": {
+      "module": "TemplateNatCharacterArithmetic",
+      "exit": 0,
+      "seconds": 4.349307316355407,
+      "source_sha256": "a222bab9ed8605575298a7607bd97e0a8806137c2cf0fbddf50067b99918b48b"
+    },
+    "TemplateLNCaseInference": {
+      "module": "TemplateLNCaseInference",
+      "exit": 0,
+      "seconds": 7.474226698279381,
+      "source_sha256": "541bcfde237b394a5e919376637911fc0fde0e73aa1c28886fb974e98f803345"
+    },
+    "TemplateNatWorkerFunction": {
+      "module": "TemplateNatWorkerFunction",
+      "exit": 0,
+      "seconds": 4.384160275571048,
+      "source_sha256": "aecc7b7738e026f616a7db8075f1824f5d06eb1393576a3157a97688b130f301"
+    },
+    "TemplateNatMeasureWorkerConversion": {
+      "module": "TemplateNatMeasureWorkerConversion",
+      "exit": 0,
+      "seconds": 4.522801944054663,
+      "source_sha256": "abec620fac1d563c1afcfce2cae140b576e3ff27d41ab4993301be87df608b94"
+    },
+    "TemplateNatWorkerBranch": {
+      "module": "TemplateNatWorkerBranch",
+      "exit": 0,
+      "seconds": 4.656409341841936,
+      "source_sha256": "ea99304ea282e762760ed6c10c37fc4549fbad619fceeb34b184a44dbee1e599"
+    },
+    "TemplateNatMeasureWorkerSignature": {
+      "module": "TemplateNatMeasureWorkerSignature",
+      "exit": 0,
+      "seconds": 4.748479426838458,
+      "source_sha256": "3c27c9b11468f163a12fc5e70532d8739c2402d2bdf5f6475599b194d450b399"
+    },
+    "TemplateLNRecursiveInference": {
+      "module": "TemplateLNRecursiveInference",
+      "exit": 0,
+      "seconds": 4.252789082936943,
+      "source_sha256": "5cbe58a3cca6a2d0a43ae229ab3adda51192c1cf983ec31fca158dc0ae598169"
+    },
+    "TemplateNatCharacterBooleanHeadProposal": {
+      "module": "TemplateNatCharacterBooleanHeadProposal",
+      "exit": 0,
+      "seconds": 4.508475919254124,
+      "source_sha256": "f6a4cd8252774e448b45211747e055ece4cd8c4b1a0b51ee6f815a3ff72c92c7"
+    },
+    "TemplateNatWorkerEntry": {
+      "module": "TemplateNatWorkerEntry",
+      "exit": 0,
+      "seconds": 4.212036243639886,
+      "source_sha256": "bf0946bc94c08f08943f682efd54d23c8db16a452e8e6f855a85e57398c9aee7"
+    },
+    "TemplateNatWorkerDataBranch": {
+      "module": "TemplateNatWorkerDataBranch",
+      "exit": 0,
+      "seconds": 4.307712967507541,
+      "source_sha256": "085f3f02497de49930aa91b8771fe5c9d94250ad5561c1e552d3e0105e7b0677"
+    },
+    "TemplateNatMeasureWorkerStep": {
+      "module": "TemplateNatMeasureWorkerStep",
+      "exit": 0,
+      "seconds": 4.620890467427671,
+      "source_sha256": "9e055914976e8fdbf9d813ba3a2bae392e90b93657dc9e31f138bccd98269caa"
+    },
+    "TemplateNatWorkerBound": {
+      "module": "TemplateNatWorkerBound",
+      "exit": 0,
+      "seconds": 30.24132358469069,
+      "source_sha256": "26fceca172c3e3003fabfd3ad2362486c2819b84034b75194919ae01e51ee7cc"
+    },
+    "TemplateNatWorkerDependencies": {
+      "module": "TemplateNatWorkerDependencies",
+      "exit": 0,
+      "seconds": 4.199789792299271,
+      "source_sha256": "0d549db6946df42c6b8a6edc339ce7795d6e31a3aceac91c6ba6de20a2c852bc"
+    },
+    "TemplateNatWorkerPositive": {
+      "module": "TemplateNatWorkerPositive",
+      "exit": 0,
+      "seconds": 32.92066869698465,
+      "source_sha256": "39f30dd15a3f4193950b855d0e8bd9d48a375938dc114eee0f593435356536a6"
+    },
+    "TemplateNatWorkerRegistration": {
+      "module": "TemplateNatWorkerRegistration",
+      "exit": 0,
+      "seconds": 4.2620644718408585,
+      "source_sha256": "ca443c0e1544c90d0d7e41ca1fb22e2b435f31cdd0a8375febfde5622ba244fd"
+    },
+    "TemplateNatWorkerEntryRegistration": {
+      "module": "TemplateNatWorkerEntryRegistration",
+      "exit": 0,
+      "seconds": 4.17670111451298,
+      "source_sha256": "924a01654c0b72794e6d3d4b31d1e2656b264ed1f94f2374b0431098724391fc"
+    },
+    "TemplateNatWorkerPoint": {
+      "module": "TemplateNatWorkerPoint",
+      "exit": 0,
+      "seconds": 5.4088574489578605,
+      "source_sha256": "b7b20e147273ddeb3c690e79918552068f4b0e43f095528eb6a86cbbf9337952"
+    },
+    "TemplateNatModWrapperRegistration": {
+      "module": "TemplateNatModWrapperRegistration",
+      "exit": 0,
+      "seconds": 4.194809450767934,
+      "source_sha256": "0d0ae34086fdf84491931fb643dd343693663f0f65ee91f14788e790043f8a27"
+    },
+    "TemplateNatWorkerCandidates": {
+      "module": "TemplateNatWorkerCandidates",
+      "exit": 0,
+      "seconds": 4.264399438165128,
+      "source_sha256": "87de4b4d4138d3023273af91ceee1dc779e29e07e1194ce3fcc9a0d8d19c6f75"
+    },
+    "TemplateNatGcdWorkerRegistration": {
+      "module": "TemplateNatGcdWorkerRegistration",
+      "exit": 0,
+      "seconds": 4.183294418267906,
+      "source_sha256": "b69483864b53338eb3e347d2e7bf1608f56157d08174f923432dbe9a8fe5d80a"
+    },
+    "TemplateNatEagerValidation": {
+      "module": "TemplateNatEagerValidation",
+      "exit": 0,
+      "seconds": 4.397470746189356,
+      "source_sha256": "b30308805d0609eecc254b9a8b3852a7183d5758e738bea41954c6e0b5fb892e"
+    },
+    "TemplateNatEagerNumerical": {
+      "module": "TemplateNatEagerNumerical",
+      "exit": 0,
+      "seconds": 4.461161585524678,
+      "source_sha256": "1f027292628f1c177f01162a399c5f692d5d1f7d31281c123c8b0e58bdcf35db"
+    },
+    "TemplateNatBitFrameValidation": {
+      "module": "TemplateNatBitFrameValidation",
+      "exit": 0,
+      "seconds": 4.511296081356704,
+      "source_sha256": "b16f202c9eb26ec0e278a9905957ba914eccca4a7cd4e71246ad0c327297dbd8"
+    },
+    "TemplateNatGcdEntryRegistration": {
+      "module": "TemplateNatGcdEntryRegistration",
+      "exit": 0,
+      "seconds": 4.229170356877148,
+      "source_sha256": "00d5f609f71052a0395fa4c5e3efe468596ca95deb99302bfbb59fb597b62a82"
+    },
+    "TemplateNatBitWorkerRegistration": {
+      "module": "TemplateNatBitWorkerRegistration",
+      "exit": 0,
+      "seconds": 4.340771005488932,
+      "source_sha256": "70583ee65988514bae4e3ff898d2a8d19f3a2952d79e7c516047ecb8484d0c7c"
+    },
+    "TemplateNatBitFrameNumerical": {
+      "module": "TemplateNatBitFrameNumerical",
+      "exit": 0,
+      "seconds": 4.770002598874271,
+      "source_sha256": "414d7ae4b3c9a3cb6d5177bf685cd62db348dab7673ed0ee452499b6027dea6e"
+    },
+    "TemplateNatGcdCandidates": {
+      "module": "TemplateNatGcdCandidates",
+      "exit": 0,
+      "seconds": 4.224610093049705,
+      "source_sha256": "d0974cdb0c008819f68b0726761967c71010516c11e1f045a00ca3c45cb514ad"
+    },
+    "TemplateNatBitEntryRegistration": {
+      "module": "TemplateNatBitEntryRegistration",
+      "exit": 0,
+      "seconds": 4.26803789101541,
+      "source_sha256": "3acdd67d151ee101ff8811e600757fdbabb06c8acd35c21fcf125de9304ed83d"
+    },
+    "TemplateNatBitCandidates": {
+      "module": "TemplateNatBitCandidates",
+      "exit": 0,
+      "seconds": 4.173093191348016,
+      "source_sha256": "1548e9333a251b338eea0a2b5e109e3af6623c28d9c473c9b3a268ca031d5027"
+    },
+    "TemplateNatWorkerRemainder": {
+      "module": "TemplateNatWorkerRemainder",
+      "exit": 0,
+      "seconds": 104.8733542189002,
+      "source_sha256": "8824e0ea654517abc17850f8abd477bfda5127303d9235721312e95e91c5ffb9"
+    },
+    "TemplateNatWorkerNumerical": {
+      "module": "TemplateNatWorkerNumerical",
+      "exit": 0,
+      "seconds": 4.807891218923032,
+      "source_sha256": "526742699793ff0d162d82704054a1ce362258890d63d8f972c65850218ca171"
+    },
+    "TemplateNatWorkerEntryPoint": {
+      "module": "TemplateNatWorkerEntryPoint",
+      "exit": 0,
+      "seconds": 182.81046249903738,
+      "source_sha256": "df2d0282f5727bc96223ee7692a8fe266c4f5fdf016f04a8f970337f12fc1666"
+    },
+    "TemplateNatWorkerEntryResult": {
+      "module": "TemplateNatWorkerEntryResult",
+      "exit": 0,
+      "seconds": 4.721078430302441,
+      "source_sha256": "76804b463ddbfff7e2a05a2e9fd5c00bb37eb5d8ff9f475fd99d7411f5ac6fa1"
+    },
+    "TemplateNatShiftRightValidation": {
+      "module": "TemplateNatShiftRightValidation",
+      "exit": 0,
+      "seconds": 4.1753320610150695,
+      "source_sha256": "1609ac035c38e32f62c30f8faf7f0c8fd00c2c85cc04f7f21b58b0c39e8b2c08"
+    },
+    "TemplateNatModWrapperResult": {
+      "module": "TemplateNatModWrapperResult",
+      "exit": 0,
+      "seconds": 4.8793457774445415,
+      "source_sha256": "3a4f31393c90c81de87b45a3d7ad7d030d716bd01e97df957ce03c5efc3f629c"
+    },
+    "TemplateNatOracleRegistry": {
+      "module": "TemplateNatOracleRegistry",
+      "exit": 0,
+      "seconds": 4.5389087768271565,
+      "source_sha256": "bbf8974117e02375b935602411c297f468089e051a4209a0c610ec1dfa811966"
+    },
+    "TemplateNatGcdWorkerNumerical": {
+      "module": "TemplateNatGcdWorkerNumerical",
+      "exit": 0,
+      "seconds": 9.501032374799252,
+      "source_sha256": "902e3718fb0a24e643cfe598c49947cc52faf42673172e2453c68aa9a4e6d9bc"
+    },
+    "TemplateNatGcdEntryNumerical": {
+      "module": "TemplateNatGcdEntryNumerical",
+      "exit": 0,
+      "seconds": 4.37469775788486,
+      "source_sha256": "c67c4739df4319a4c3f93be19d53dcb4f5e2b69ff78cfbc2d9aa22a0e64de51b"
+    },
+    "TemplateNatBitWorkerNumerical": {
+      "module": "TemplateNatBitWorkerNumerical",
+      "exit": 0,
+      "seconds": 107.29379575140774,
+      "source_sha256": "f7905957e83cb99b2ae60c2c6648908d6f510b9bf73578003170c32a3bb8b228"
+    },
+    "TemplateNatBitEntryNumerical": {
+      "module": "TemplateNatBitEntryNumerical",
+      "exit": 0,
+      "seconds": 4.2527795154601336,
+      "source_sha256": "dbec830d8531884ba02f0e9a811ad504dd427283199b30e8c695fe1d44859ac0"
+    },
+    "TemplateNatWorkerEvaluator": {
+      "module": "TemplateNatWorkerEvaluator",
+      "exit": 0,
+      "seconds": 16.168359869159758,
+      "source_sha256": "a56e415f80050f3d217823c0f6618c41f5b2f38a3ba220312dd9e2428d556b55"
+    },
+    "TemplateNatWorkerBooleanEvaluator": {
+      "module": "TemplateNatWorkerBooleanEvaluator",
+      "exit": 0,
+      "seconds": 6.55018724501133,
+      "source_sha256": "b64127c5fb6ff2d3c81e25dda0de764015d4f053ceae7a71e2f24db3970e7514"
+    },
+    "TemplateNatBooleanHeadProposal": {
+      "module": "TemplateNatBooleanHeadProposal",
+      "exit": 0,
+      "seconds": 4.222205529920757,
+      "source_sha256": "a2eac8364a7a2c83cd9bd7d4fba16d8c2841b3476d2c8d145e400a8f86031ad7"
+    },
+    "TemplateNatLocalBooleanHeadProposal": {
+      "module": "TemplateNatLocalBooleanHeadProposal",
+      "exit": 0,
+      "seconds": 7.181920717470348,
+      "source_sha256": "3cf0bd32e7b85dbe7a447528b1ad52592f062888fb89dffcbc98aa3d3ae8d1ba"
+    },
+    "TemplateNatOracleProposal": {
+      "module": "TemplateNatOracleProposal",
+      "exit": 0,
+      "seconds": 7.85519930627197,
+      "source_sha256": "95c54bb9998838974cc542dabf0ff35e4637494e6e39c9268b09ab297363dc24"
+    },
+    "SyntaxSharingExtract": {
+      "module": "SyntaxSharingExtract",
+      "exit": 0,
+      "seconds": 3.9503455655649304,
+      "source_sha256": "eda9d837d73bcf6db4a4228699ab4ae6a0976ac3ea56c68a0b3283b8159d096c"
+    },
+    "TemplateNatOracleZeroHead": {
+      "module": "TemplateNatOracleZeroHead",
+      "exit": 0,
+      "seconds": 4.442961062304676,
+      "source_sha256": "1c2769ba5b4368a665647071005f7f469eda85f8d588894ead0a1aeec782af44"
+    },
+    "TemplateNatCheckedHoles": {
+      "module": "TemplateNatCheckedHoles",
+      "exit": 0,
+      "seconds": 4.636452021077275,
+      "source_sha256": "7dfbf9f05e1ba2378bfcaa72feff127812c19a0c58cedbdb161cf43b8f10b372"
+    },
+    "TemplateNatOracleBooleanHead": {
+      "module": "TemplateNatOracleBooleanHead",
+      "exit": 0,
+      "seconds": 4.698000936768949,
+      "source_sha256": "a365b1bcf418149eb2cef7867931b5a0faec89d0cd9f58422c9c370e7f4ae4e8"
+    },
+    "TemplateNatSuccessorNumeral": {
+      "module": "TemplateNatSuccessorNumeral",
+      "exit": 0,
+      "seconds": 7.487154527567327,
+      "source_sha256": "138a8e8d388d1432ec580249420b5e3a2e4bf81d6a531558db86bd12f1fe61b4"
+    },
+    "TemplateNatCheckedIslandAtom": {
+      "module": "TemplateNatCheckedIslandAtom",
+      "exit": 0,
+      "seconds": 4.441161522641778,
+      "source_sha256": "d446f029b5c5803b1efe006f0173a5f9b322183cf97853657f6f13482ad302e6"
+    },
+    "TemplateNatSuccessorSum": {
+      "module": "TemplateNatSuccessorSum",
+      "exit": 0,
+      "seconds": 4.474524477496743,
+      "source_sha256": "3aac88fd765587685e989aeb33e46efb831d4e4912255f1249305d789bcaa8a3"
+    },
+    "TemplateNatArithmeticIslands": {
+      "module": "TemplateNatArithmeticIslands",
+      "exit": 0,
+      "seconds": 4.730371871031821,
+      "source_sha256": "60c55ce9dac217f4de2b2307b908016c6fc37734973787ef37a16832ec79ffdc"
+    },
+    "TemplateNatClosedCertificate": {
+      "module": "TemplateNatClosedCertificate",
+      "exit": 0,
+      "seconds": 25.8568841740489,
+      "source_sha256": "7b1e4cef5d93606cdee7808ae52a95430569e2195c9371068c5944995d28b521"
+    },
+    "TemplateNatOriginProposal": {
+      "module": "TemplateNatOriginProposal",
+      "exit": 0,
+      "seconds": 4.698733921162784,
+      "source_sha256": "7867649d40fd59a23487eb0aaa49910ef3d93006e50f817ef2c0ebc052c1ef99"
+    },
+    "TemplateNatDataHoles": {
+      "module": "TemplateNatDataHoles",
+      "exit": 0,
+      "seconds": 5.708090918138623,
+      "source_sha256": "881b54be2111d174b076bfdb59ee71d5e95c368afe0a9e24b090c79d2bdf00e0"
+    },
+    "TemplateNatWorkerBackend": {
+      "module": "TemplateNatWorkerBackend",
+      "exit": 0,
+      "seconds": 4.492494917474687,
+      "source_sha256": "f8b25a94291d5fde26e2c08cf4ba6e5971f6aea7a425a5c74ccb17503fc915e8"
+    },
+    "TemplateNatWorkerBackendProofs": {
+      "module": "TemplateNatWorkerBackendProofs",
+      "exit": 0,
+      "seconds": 7.975345777347684,
+      "source_sha256": "3dd184e92243a076fd4df2c44d8cc4f0f17b0c1f791054f981660b794fefe965"
+    },
+    "TemplateNatArithmeticSource": {
+      "module": "TemplateNatArithmeticSource",
+      "exit": 0,
+      "seconds": 7.867579669691622,
+      "source_sha256": "1e0d18eecfbf5a0c703558399b86d55ee2b6002066165f24c77e0ec48d3fefd1"
+    },
+    "TemplateNatArithmeticDeclaration": {
+      "module": "TemplateNatArithmeticDeclaration",
+      "exit": 0,
+      "seconds": 4.425682198256254,
+      "source_sha256": "44c8a2af96b2db59e73f20aaff7a99636a5a1572aa7533877a546b61a18a5bfa"
+    },
+    "TemplateNatContextStage": {
+      "module": "TemplateNatContextStage",
+      "exit": 0,
+      "seconds": 34.55216073151678,
+      "source_sha256": "47ef1a65cbc55a295f789409a714ddcd8bf40bb51ad121bf39db3813e0fab115"
+    },
+    "TemplateNatStagedContext": {
+      "module": "TemplateNatStagedContext",
+      "exit": 0,
+      "seconds": 4.170222743414342,
+      "source_sha256": "bd85b4149c60a12d67d856811f672cb5119f1592c1241bea04bef99483ef64b6"
+    },
+    "TemplateNatArithmeticSchedulingTests": {
+      "module": "TemplateNatArithmeticSchedulingTests",
+      "exit": 0,
+      "seconds": 4.481191880069673,
+      "source_sha256": "8524887d4d722eb5508da39c3ec2a3bac8120cd5d54f97f10039fae1b4671218"
+    },
+    "TemplateLNConstantCheck": {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 4.570824627764523,
+      "source_sha256": "990a3d902cc13d6e406997badacd26810a81767c4c0bd8cc053b5c6c10f64e26"
+    },
+    "TemplateDirectEnvCheck": {
+      "module": "TemplateDirectEnvCheck",
+      "exit": 0,
+      "seconds": 6.030147192068398,
+      "source_sha256": "15f7ae8650cc1055ed2704f78f44b17f1200f9551b07b7e6dc63a3b01772131c"
+    },
+    "TemplateEnvironmentPreparationCorrect": {
+      "module": "TemplateEnvironmentPreparationCorrect",
+      "exit": 0,
+      "seconds": 4.264140508137643,
+      "source_sha256": "0bc2e395fb612fd1373f599fbfd97425784f47822445119434cb252cca197e0c"
+    },
+    "TemplateLNEnvironment": {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 4.4331019455567,
+      "source_sha256": "364fd4772217729691ddabe9402bac093f0e4b4c6f5403a96f850c12da6650a1"
+    },
+    "TemplateDirectArityCheck": {
+      "module": "TemplateDirectArityCheck",
+      "exit": 0,
+      "seconds": 4.611480499617755,
+      "source_sha256": "88a54f5eccc1f0e9217d9b87b28e54d7413f399a49ef699ea64f3d43eea5a2dc"
+    },
+    "TemplateDirectEnvCheckCompleteness": {
+      "module": "TemplateDirectEnvCheckCompleteness",
+      "exit": 0,
+      "seconds": 4.673261885531247,
+      "source_sha256": "34bc073bcb1d7c343c54a96a1328b1ce0854496c02b267762b2a94c54e6152f8"
+    },
+    "DeclarationIndexExtract": {
+      "module": "DeclarationIndexExtract",
+      "exit": 0,
+      "seconds": 4.197833674959838,
+      "source_sha256": "3b102098486bc8d7d28d0501c2f473ea46b9919cb50068cb713cc5a7b1b3895b"
+    },
+    "TemplateDirectArityCheckCompleteness": {
+      "module": "TemplateDirectArityCheckCompleteness",
+      "exit": 0,
+      "seconds": 4.309069709852338,
+      "source_sha256": "f4b9c30a5dbffe35222fcf49a33abff5c82c80ee1b6a43183f2dae2abc911424"
+    },
+    "TemplateDirectConstructorCheck": {
+      "module": "TemplateDirectConstructorCheck",
+      "exit": 0,
+      "seconds": 9.665392030961812,
+      "source_sha256": "7c6000d08ec0e919eabb40b153363cf22bf15ed68773855c4e63b7a24660814e"
+    },
+    "TemplateStagedDirectCheckCompleteness": {
+      "module": "TemplateStagedDirectCheckCompleteness",
+      "exit": 0,
+      "seconds": 4.1615351578220725,
+      "source_sha256": "41d73f7b75943fecefd25192d0a93b03e8bb07a0cc4ed32a160ff2fdbcf56664"
+    },
+    "TemplateDirectInductive": {
+      "module": "TemplateDirectInductive",
+      "exit": 0,
+      "seconds": 8.305735442787409,
+      "source_sha256": "70448f82228618755ec814805fb0a3c44afad7315348e0e490c0d7877f8647c4"
+    },
+    "TemplateRecursiveWellformed": {
+      "module": "TemplateRecursiveWellformed",
+      "exit": 0,
+      "seconds": 7.5645667761564255,
+      "source_sha256": "87adedcc55c66640c2a9eaecb80ca786dc820af971d1f50dd90c96e5ba27d988"
+    },
+    "TemplateLNConversionTests": {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 26.13282519299537,
+      "source_sha256": "90abae4635415ea348bf5040b02d1d4cd52c64f0b08557e536dc12435aa0a5e1"
+    },
+    "TemplateGuardSpecification": {
+      "module": "TemplateGuardSpecification",
+      "exit": 0,
+      "seconds": 4.1639731135219336,
+      "source_sha256": "ae9ff0cf09e3feaec512b7c309b8e0f72a21f0df19c435f74cfef4d997f4109f"
+    },
+    "TemplateGuardSpecificationCompleteness": {
+      "module": "TemplateGuardSpecificationCompleteness",
+      "exit": 0,
+      "seconds": 4.162570835091174,
+      "source_sha256": "a31b4350e7cc685592822111989848c16f8f28fec6b817fe04a4f5d6d4fce429"
+    },
+    "TemplateDirectInductiveCorrectness": {
+      "module": "TemplateDirectInductiveCorrectness",
+      "exit": 0,
+      "seconds": 6.0456675961613655,
+      "source_sha256": "df9a5b1c9d9326f44a8321ab6b2aa23926667893c90b34edf1622d9e4ef2022f"
+    },
+    "TemplateNestedPositivityTypedChecker": {
+      "module": "TemplateNestedPositivityTypedChecker",
+      "exit": 0,
+      "seconds": 11.323334153741598,
+      "source_sha256": "dc0db120b8b838903ddc85f59329a05d4a52cee85359fa50693c219694568ea4"
+    },
+    "TemplateDeclarationUniformity": {
+      "module": "TemplateDeclarationUniformity",
+      "exit": 0,
+      "seconds": 7.618794894777238,
+      "source_sha256": "630aeee3c5e92ae8c488e8c00905ae26cbebc076f9f3c98419da72f2fddd7543"
+    },
+    "TemplateNestedPositivitySoundness": {
+      "module": "TemplateNestedPositivitySoundness",
+      "exit": 0,
+      "seconds": 15.001607741229236,
+      "source_sha256": "63f5bfcaa620d27eed81d59375c3087a438615a726efd11428736ec1a7d9ef58"
+    },
+    "TemplateNestedPositivityCompleteness": {
+      "module": "TemplateNestedPositivityCompleteness",
+      "exit": 0,
+      "seconds": 11.553634852170944,
+      "source_sha256": "de5762fbda324997fcecbfc532680201d2dafd45aafcd2a091e9c7f1d2439cb5"
+    },
+    "TemplateNestedPositivityLinks": {
+      "module": "TemplateNestedPositivityLinks",
+      "exit": 0,
+      "seconds": 5.060717344284058,
+      "source_sha256": "804a997081c63d3515e8682407a83ad9f88361dc74eb36241e0a1c21c1e67ead"
+    },
+    "PCUICNestedPositivityNormalization": {
+      "module": "PCUICNestedPositivityNormalization",
+      "exit": 0,
+      "seconds": 46.616758537478745,
+      "source_sha256": "a4a9dd536bbf49fc6f8ca18ab3abafc92c1df262a0b8259325cb30a5b6fe8574"
+    },
+    "TemplateNestedInductive": {
+      "module": "TemplateNestedInductive",
+      "exit": 0,
+      "seconds": 7.132622139528394,
+      "source_sha256": "1e1b1c8713da147b82cbf1b193059eff49773a62a0d9ae85fc33cef1055eed00"
+    },
+    "TemplateNestedPositivityTermination": {
+      "module": "TemplateNestedPositivityTermination",
+      "exit": 0,
+      "seconds": 14.114206303842366,
+      "source_sha256": "4aece00583e541907fc930cf48e28bc6ecb292e376e9ebc23dab6dfbcd02db5b"
+    },
+    "TemplateDeclarationUniformityKernel": {
+      "module": "TemplateDeclarationUniformityKernel",
+      "exit": 0,
+      "seconds": 9.366374203935266,
+      "source_sha256": "af03bcfaf9780daac11908e96c8779af96529713eadb5b5cae67802f9f4464ef"
+    },
+    "TemplateDirectKernelEnvironment": {
+      "module": "TemplateDirectKernelEnvironment",
+      "exit": 0,
+      "seconds": 4.751746937632561,
+      "source_sha256": "a18892466eab8fba2cb6488204e10efb9656a4e97286f5f32914a0ffed2e91bf"
+    },
+    "TemplateNestedUniformPositivity": {
+      "module": "TemplateNestedUniformPositivity",
+      "exit": 0,
+      "seconds": 5.194759882055223,
+      "source_sha256": "3cfed419fb042c0bb1e3fefe78b2c92d9afd8439cfcdce1dfaf6c2664d8011c8"
+    },
+    "TemplateDirectUnguardedGuard": {
+      "module": "TemplateDirectUnguardedGuard",
+      "exit": 0,
+      "seconds": 4.395982217043638,
+      "source_sha256": "696bec287050ff7a4d027c08d9367e0445f9ac0050bc00b36cff6e30a8ffd7b3"
+    },
+    "TemplateKernelView": {
+      "module": "TemplateKernelView",
+      "exit": 0,
+      "seconds": 4.745598996989429,
+      "source_sha256": "d546f0c4d371ba6eb1829c2043ce4a3b958cb2eab4c68bd82b838e2df71877a3"
+    },
+    "TemplateDirectKernelCompleteness": {
+      "module": "TemplateDirectKernelCompleteness",
+      "exit": 0,
+      "seconds": 5.426000944338739,
+      "source_sha256": "caf440896ca7fa760878276be65e9c887e90dd59ca1d6ad5c91981aec11493fa"
+    },
+    "TemplateKernelViewErase": {
+      "module": "TemplateKernelViewErase",
+      "exit": 0,
+      "seconds": 6.533402093686163,
+      "source_sha256": "3cfb8d486d0f3af7e412f16e6fd469d65e459eb23f4f59b8c0a820d768fdedeb"
+    },
+    "TemplateNestedKernel": {
+      "module": "TemplateNestedKernel",
+      "exit": 0,
+      "seconds": 7.693132410757244,
+      "source_sha256": "773fd19d7832162a87f6d5095f66e22710ac66b42fef6f599b635adffc0cb3a7"
+    },
+    "TemplateIncrementalKernel": {
+      "module": "TemplateIncrementalKernel",
+      "exit": 0,
+      "seconds": 4.658371192403138,
+      "source_sha256": "3dfaf4d0bd4e77c12cde4e42f9c37f73fbc6cb7c5889bb42d8461ef371a4d6b2"
+    },
+    "TemplateLeanRoundtrip": {
+      "module": "TemplateLeanRoundtrip",
+      "exit": 0,
+      "seconds": 7.8520832965150476,
+      "source_sha256": "3db7c1781265d5a28f7bdcc838c2e0a0826730438c86fa903adcdb733983c82d"
+    },
+    "TemplateKernelViewExport": {
+      "module": "TemplateKernelViewExport",
+      "exit": 0,
+      "seconds": 10.323823358863592,
+      "source_sha256": "4b42a97176d97230f0d053ae26b07437b3d5e4f35c55f244ab57a71fa49ef3a8"
+    },
+    "TemplateRocqRoundtrip": {
+      "module": "TemplateRocqRoundtrip",
+      "exit": 0,
+      "seconds": 4.606812868267298,
+      "source_sha256": "f12e3c131c6c625f57ac7b7504006439c3ca22fafccbd368b5b49ef65bdc4e26"
+    },
+    "TemplateExportPipeline": {
+      "module": "TemplateExportPipeline",
+      "exit": 0,
+      "seconds": 4.615699484944344,
+      "source_sha256": "d60c311875599a314287f1e22bf6e577f844af15ae645cea2459651d443da7bc"
+    },
+    "TemplateIncrementalLean": {
+      "module": "TemplateIncrementalLean",
+      "exit": 0,
+      "seconds": 4.610244294628501,
+      "source_sha256": "c558297eac44f14851adb878d554f954831cbb4c0d97f1d5a532aaa361f0dff5"
+    },
+    "TemplateIncrementalRocq": {
+      "module": "TemplateIncrementalRocq",
+      "exit": 0,
+      "seconds": 4.675297975540161,
+      "source_sha256": "6ebaf2a79f2a292fa81a93643e37698e6f37e10c4be428003a17b744e3287dc2"
+    },
+    "TemplateNestedExportPipeline": {
+      "module": "TemplateNestedExportPipeline",
+      "exit": 0,
+      "seconds": 4.777804761193693,
+      "source_sha256": "0c882b1e0208ee9e762ace5df82ef589e150ccd38b8ef79807503f3d08c7db49"
+    },
+    "TemplateIncrementalVerdict": {
+      "module": "TemplateIncrementalVerdict",
+      "exit": 0,
+      "seconds": 4.691731210798025,
+      "source_sha256": "8dea5f69e916cbcf55e896134298aa77dace62d828f78903c58bdb7414f61a6f"
+    },
+    "Driver": {
+      "module": "Driver",
+      "exit": 0,
+      "seconds": 4.614524757489562,
+      "source_sha256": "8ffd42d564ac9e8ec966c3a0024504e7dd538da1929fded2049589030159b4a9"
+    }
+  },
+  "s1_parent_seconds": {
+    "ln": 75.480177879,
+    "reference": 75.429825068
+  },
+  "spot_checks": {
+    "s1_default": {
+      "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+      "executable_sha256": "78c2c627cf168d2db7778cdf2b96adfc1d59dbf502f68e778bebc33b144fefd4",
+      "fuel": 8,
+      "result_line": "ENVIRONMENT accepted accepted true 0.009850979 0.009003162",
+      "elapsed_seconds": 0.5008475314825773
+    },
+    "dtreemap_candidate": {
+      "input_sha256": "0a4a75592d3bab17b6215ebd71ea85fdcd247d27748807301530d4bc499e48d3",
+      "executable_sha256": "78c2c627cf168d2db7778cdf2b96adfc1d59dbf502f68e778bebc33b144fefd4",
+      "fuel": 64,
+      "result_line": "CHECK [\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0 declined accepted accepted 6.574769020 6.324074030",
+      "elapsed_seconds": 17.51586237642914
+    },
+    "dtreemap_baseline": {
+      "input_sha256": "0a4a75592d3bab17b6215ebd71ea85fdcd247d27748807301530d4bc499e48d3",
+      "executable_sha256": "8c2ddc3d5ff10a1ef4690c9d7540d3fef0b6a59ab73a509d84612cc3b82182f8",
+      "fuel": 64,
+      "result_line": "CHECK [\"_private\",\"Std\",\"Data\",\"DTreeMap\",\"Internal\",\"Balancing\",0,\"Std\",\"DTreeMap\",\"Internal\",\"Impl\",\"balanceL\",\"_proof_12\"]@0 declined accepted accepted 6.856898069 6.462796926",
+      "elapsed_seconds": 18.01688415929675
+    }
+  },
+  "assumptions_checked_against_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+  "assumption_queries": {
+    "projected_scalar_assumptions": {
+      "queries": [
+        "From MetaRocq.SafeChecker Require Import TemplateNatArithmeticEvaluator",
+        "  TemplateNatArithmeticBackendProofs TemplateLNEnvironment.",
+        "Print Assumptions arithmetic_evaluate_sound.",
+        "Print Assumptions arithmetic_compare_proposal_sound.",
+        "Print Assumptions TemplateLNEnvironment.check_environment_correct."
+      ],
+      "printed_global_names": [
+        "FloatAxioms.SF2Prim_Prim2SF",
+        "PrimFloat.abs",
+        "PrimFloat.div",
+        "PrimFloat.eqb",
+        "PrimFloat.float",
+        "PrimFloat.frshiftexp",
+        "PrimFloat.ldshiftexp",
+        "PrimFloat.ltb",
+        "PrimFloat.normfr_mantissa",
+        "PrimFloat.of_uint63",
+        "PrimFloat.opp",
+        "PrimInt63.compare",
+        "PrimInt63.eqb",
+        "PrimInt63.int",
+        "PrimInt63.land",
+        "PrimInt63.lor",
+        "PrimInt63.lsl",
+        "PrimInt63.lsr",
+        "PrimInt63.ltb",
+        "PrimInt63.sub",
+        "PrimString.cat",
+        "PrimString.compare",
+        "PrimString.get",
+        "PrimString.length",
+        "PrimString.make",
+        "PrimString.string",
+        "PrimStringAxioms.compare_spec",
+        "PrimStringAxioms.of_to_list",
+        "ProofIrrelevance.proof_irrelevance",
+        "Uint63Axioms.compare_def_spec",
+        "Uint63Axioms.eqb_correct",
+        "Uint63Axioms.eqb_refl",
+        "Uint63Axioms.ltb_spec",
+        "Uint63Axioms.of_to_Z"
+      ]
+    }
+  },
+  "pilot_build": [
+    {
+      "step": "extract",
+      "seconds": 12.699640732258558,
+      "exit": 0
+    },
+    {
+      "step": "order",
+      "seconds": 0.659042720682919,
+      "exit": 0
+    },
+    {
+      "step": "hoist",
+      "seconds": 0.11908005457371473,
+      "exit": 0
+    },
+    {
+      "step": "reference-interfaces",
+      "seconds": 17.232577150687575,
+      "exit": 0
+    },
+    {
+      "step": "metadata",
+      "seconds": 5.21083427593112,
+      "exit": 0
+    },
+    {
+      "step": "native",
+      "seconds": 18.377376309596002,
+      "exit": 0
+    },
+    {
+      "step": "link",
+      "seconds": 0.5024855080991983,
+      "exit": 0
+    }
+  ],
+  "pilot_executable_sha256": "78c2c627cf168d2db7778cdf2b96adfc1d59dbf502f68e778bebc33b144fefd4",
+  "pilot_builder_sha256": "74b0b7d28b003d27eb651b2a95f87c931833dd969e95657bb9c6a6c98dfb7a2e",
+  "pilot_main_sha256": "544ecb4f2816ace112c3d876f0ca234755e02665ab04825199629b4e2bd43811",
+  "matched_fuel_baseline": {
+    "fuel": 64,
+    "executable_sha256": "8c2ddc3d5ff10a1ef4690c9d7540d3fef0b6a59ab73a509d84612cc3b82182f8",
+    "direct_ln_accepts_by_fixture": {
+      "DirectImport": 12,
+      "NestedPipeline": 32,
+      "QuotImport": 25,
+      "consts_admissible": 2,
+      "letE": 1,
+      "natVal_3000": 1,
+      "natVal_huge": 1
+    },
+    "new_direct_ln_accepts_by_fixture": {}
+  },
+  "pilot": {
+    "fuel": 64,
+    "environment_scope": "Both workers check the complete original translated syntax. Compare checked exports declaration by declaration.",
+    "constant_scope": "Original constant checks over canonical dependency views.",
+    "runs": {
+      "env-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5008943742141128,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.017052889,
+        "reference_seconds": 0.007223129
+      },
+      "env-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5008405856788158,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "import declined"
+      },
+      "env-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.500794748775661,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.068639994,
+        "reference_seconds": 0.053201914
+      },
+      "env-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5009774202480912,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 176128,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.01859808,
+        "reference_seconds": 0.009446859
+      },
+      "env-bad_bvar": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/bad_bvar.ndjson",
+        "input_sha256": "f3386dea6dc591729d4899ef9c17558e39bbd075ffe03a1bb56a37aaa04aa84e",
+        "elapsed_seconds": 0.5008388720452785,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 167936,
+        "result": "declined",
+        "equal": true,
+        "ln_seconds": 0.000127077,
+        "reference_seconds": 7.8917e-05
+      },
+      "env-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.5008659549057484,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000156879,
+        "reference_seconds": 0.000138044
+      },
+      "env-int32": {
+        "input": "/home/rocq4lean/cslib-int32-profile-20261128/Target.ndjson",
+        "input_sha256": "c672db5a30e75eb5d11f066f0ac82d8f366411f8f71c1b0b6e310bb5c17cfd36",
+        "elapsed_seconds": 112.10156841389835,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 246501376,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 52.010135889,
+        "reference_seconds": 50.928377867
+      },
+      "env-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5008499827235937,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000133038,
+        "reference_seconds": 0.000123978
+      },
+      "env-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5009184163063765,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 208896,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000117064,
+        "reference_seconds": 8.893e-05
+      },
+      "env-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5008292635902762,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 217088,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.000133038,
+        "reference_seconds": 9.203e-05
+      },
+      "env-s1": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/tools/benchmarks/cslib-timeouts-20261128/s1-r5-original.ndjson",
+        "input_sha256": "3efff56b71b7664bbac20d6005f5cf74034fc1e92418e6a145b3f628e8d62460",
+        "elapsed_seconds": 0.5008702352643013,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 217088,
+        "result": "accepted",
+        "equal": true,
+        "ln_seconds": 0.010597944,
+        "reference_seconds": 0.00932312
+      },
+      "env-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.5009782994166017,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "import declined"
+      },
+      "env-unsafe_axiom": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/unsafe_axiom.ndjson",
+        "input_sha256": "a8b5690fc3f1d4cc372745e4575d9880d3b8d501668910030fa62466427f123e",
+        "elapsed_seconds": 0.500999977812171,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 270336,
+        "result": "import declined"
+      },
+      "body-DirectImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/DirectImport.ndjson",
+        "input_sha256": "79f3385dd75c53a033ea1f574c2652e95fe5cd3232813ae034a06aa218b9456b",
+        "elapsed_seconds": 0.5009085591882467,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 274432,
+        "compared": 26,
+        "ln_successes": 12
+      },
+      "body-Features": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/Features.ndjson",
+        "input_sha256": "8a1e5fd265b9527715f3d890281faaa5549846f96857f1d18713f41685a6d101",
+        "elapsed_seconds": 0.5008439123630524,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 212992,
+        "result": "import declined"
+      },
+      "body-NestedPipeline": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/NestedPipeline.ndjson",
+        "input_sha256": "1410acc12f069b9e1437db45e91da6822a1577a1b8c2aee76609863fe2f8b93f",
+        "elapsed_seconds": 0.5008648512884974,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 229376,
+        "compared": 64,
+        "ln_successes": 32
+      },
+      "body-QuotImport": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/QuotImport.ndjson",
+        "input_sha256": "50a9a8150fa57784bc80492206f7fca32ce754f4bf66ea6ea72fea2dfcbe5204",
+        "elapsed_seconds": 0.5008138548582792,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "compared": 44,
+        "ln_successes": 25
+      },
+      "body-consts_admissible": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/consts_admissible.ndjson",
+        "input_sha256": "ed1d142c5d2d4d2166885d3eab0cf06052267c0c56686046514dda7b06fa9f54",
+        "elapsed_seconds": 0.501022607088089,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 225280,
+        "compared": 4,
+        "ln_successes": 2
+      },
+      "body-letE": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/letE.ndjson",
+        "input_sha256": "897e190f04ea3ab9a72e2b25cfb12ee07e4d197604bcca1f16ca43cc8d515c68",
+        "elapsed_seconds": 0.5009924722835422,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 303104,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_3000": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_3000.ndjson",
+        "input_sha256": "57c39e03a19b8c3e14a3bc89b57271b28e7dc1ceda81aed49e0ad00474edcf64",
+        "elapsed_seconds": 0.5010272664949298,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 299008,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-natVal_huge": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/natVal_huge.ndjson",
+        "input_sha256": "a33a2f9a4c79b098838a9dda60c17985505b0f1244a30bb97f3676336c7e5807",
+        "elapsed_seconds": 0.5009117657318711,
+        "exit": 0,
+        "sampled_peak_rss_bytes": 180224,
+        "compared": 1,
+        "ln_successes": 1
+      },
+      "body-thm_of_type": {
+        "input": "/home/rocq4lean/wt-ln-checker-m0/pipeline/fixtures/lean/crafted/thm_of_type.ndjson",
+        "input_sha256": "e8d4650cf32d8413ff0f25b3dd26bc0b45ea3cef0147cccf14e68a5d0ae2211d",
+        "elapsed_seconds": 0.500883225351572,
+        "exit": 2,
+        "sampled_peak_rss_bytes": 225280,
+        "result": "import declined"
+      }
+    }
+  }
+}

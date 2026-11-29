@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description="Extract the standalone LN comparison pilot")
     parser.add_argument("output", type=Path, help="new directory for the executable and build logs")
     parser.add_argument("--dependencies", type=Path, default=root,
-                        help="checkout with the compiled reference pipeline")
+                        help="checkout or build overlay with the compiled reference pipeline")
     args = parser.parse_args()
     deps = args.dependencies.resolve()
     logs = scratch = args.output.resolve()
@@ -76,7 +76,8 @@ def main():
     ]:
         proof_cmd += project_flags(deps, component, namespace)
     proof_cmd += checker_flags(deps)
-    if deps != root:
+    compiled_ln = deps / 'safechecker/theories/template-typechecker/TemplateLNEnvironment.vo'
+    if deps != root and not compiled_ln.is_file():
         proof_cmd += ['-R', str(root / 'safechecker/theories/template-typechecker'),
                       'MetaRocq.SafeChecker']
     proof_cmd += ['-R', str(deps / 'pipeline'), 'MetaRocq.Pipeline', str(extract)]

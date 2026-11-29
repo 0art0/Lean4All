@@ -457,3 +457,312 @@ only globals present in the reference audit.
 
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/guarded-case-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/guarded-case-assumptions.txt).
+
+### Numerals behind primitive projections
+
+The arithmetic evaluator can now propose a numeral for a unary wrapper
+that projects a field of an explicit constructor. It matches the
+constructor's inductive family and skips its parameters before reading
+the field. The proposal still sends the original projection application
+to the existing numeral type and conversion checks.
+
+In the original S1.r5 input, this allows the checker to validate
+`Pw.x (Pw.mk 5 1)` as the exponent of `Nat.pow`. The subsequent
+power comparison uses the existing checked arithmetic rule.
+
+The fresh native build checked the original S1.r5 environment in
+10.60/9.32 ms through the LN/reference entries at fuel 64, compared with
+75.48/75.43 s on the parent commit. The default fuel of 8 took
+9.85/9.00 ms. Both entries returned identical checked output. The
+Int32 comparison also returned identical output and took 52.01/50.93 s.
+The DTreeMap `balanceL._proof_12` spot check accepted through both staged
+entries after the direct LN shortcut declined.
+
+The normal-universe build passed 139 modules, including the 25 LN
+modules and four arithmetic parsing examples. The fuel-64 pilot matched
+141 constant verdicts, retained 74 direct LN accepts, and returned
+identical checked output on nine accepted environments. The assumption
+audit used only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/projected-scalar-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/projected-scalar-assumptions.txt).
+
+## Final comparison for inferred lambda types
+
+For a relevant lambda with a declared product type, a pure LN check can
+infer the body type and still decline during bounded comparison. With
+positive fuel, the checker can now use LN inference and the configured
+typed comparison backend to finish that check. The rule keeps the
+original declaration and calls the reference continuation on decline.
+
+The normal-universe tests cover a lambda whose product codomain needs
+conversion under a binder. At fuel 64, the native pilot matched all 141
+constant verdicts and accepted 91 directly, up from 74 at matched fuel.
+At the default fuel of 8, the three import fixtures matched all 134
+verdicts and direct accepts rose from 47 to 51.
+
+The nine accepted environments returned identical checked output.
+The LN/reference times were 10.68/8.92 ms for S1.r5 and 52.65/50.09 s
+for Int32. The DTreeMap `balanceL._proof_12` spot check still used the
+reference continuation. The three assumption queries used only globals
+present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/inferred-body-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/inferred-body-assumptions.txt).
+
+## Bounded inference for expected types
+
+When pure LN inference of an expected type declines, the elimination
+checker now tries bounded inference before sorting the type and
+checking the subject. Recursive and case checking supply the configured
+guard. The standalone case entry retains its unguarded interface. The
+final comparison still declines when the expected type has sort SProp.
+
+The normal-universe build passed all 130 LN examples, including a case
+constant checked against a type that is itself a case. At fuel 64, all
+141 constant verdicts matched and the pilot retained 91 direct accepts.
+The nine accepted environments returned identical checked output.
+LN/reference checking took 10.78/8.97 ms for S1.r5 and 53.02/50.74 s
+for Int32. The audit used only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/expected-sort-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/expected-sort-assumptions.txt).
+
+## Applications at the constant boundary
+
+When pure inference declines a relevant constant body with a nonempty
+application spine, the constant checker can now use bounded inference
+for the head and arguments. This path checks recursive heads with the
+configured guard and compares the inferred type with the original
+declared type. A declined check uses the original continuation.
+
+All 131 LN examples passed under normal universe checking, including an
+application with a recursive head. At fuel 64, the pilot increased
+direct accepts from 91 to 98 across 141 matching constant verdicts.
+At the default fuel of 8, the same seven NestedPipeline declarations
+raised direct accepts from 51 to 58 across the three import fixtures.
+All nine accepted environments produced identical checked output.
+LN/reference checking took 10.62/8.92 ms for S1.r5 and 51.70/49.15 s
+for Int32. The assumption audit used only globals present in the
+reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/root-application-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/root-application-assumptions.txt).
+
+## Projections in bounded inference
+
+When a projection receiver needs bounded inference, the checker now
+passes its inferred type to the reference projection rule. That rule
+checks the original projection metadata and instantiates the field
+type. The regression projects a dependent field from a Boolean case
+whose branches construct the record.
+
+All 132 LN examples passed under normal universe checking. At fuel 64,
+all 141 constant verdicts matched, with 98 direct LN accepts. The nine
+accepted environments produced identical checked output. LN/reference
+checking took 10.95/9.05 ms for S1.r5 and 54.04/51.39 s for Int32. The
+assumption audit used only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/bounded-projection-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/bounded-projection-assumptions.txt).
+
+## Bounded inference under lambdas
+
+The constant checker now retries bounded inference when pure inference
+declines a relevant lambda with a declared product type. Recursive
+blocks in the body use the configured guard in their local context.
+The inferred type is checked against the original declaration, and a
+decline uses the reference continuation.
+
+All 133 LN examples passed under normal universe checking, including a
+lambda that applies a recursive block under its binder. At fuel 64,
+all 141 constant verdicts matched, and direct accepts rose from 98 to
+107. At the default fuel of 8, direct accepts across the three import
+fixtures rose from 58 to 79. The nine accepted environments produced
+identical checked output. LN/reference checking took 12.94/9.04 ms for
+S1.r5 and 53.04/50.77 s for Int32. The assumption audit used only globals
+present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/lambda-retry-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/lambda-retry-assumptions.txt).
+
+## Typed proof irrelevance and eta
+
+The inferred-comparison entry uses the common carrier established by
+inference, joining, and sorting. At an SProp carrier, proof irrelevance
+certifies equality before the final comparison inspects either proof.
+At a syntactic product, the checker can recognize a lambda as the eta
+expansion of the other operand by comparing the two bodies modulo binder
+names. For a zero-field eta record, it checks the carrier's constructor,
+index, and projection metadata. Other comparisons use the bounded
+comparison and its reference continuation.
+
+All 137 LN examples passed under normal universe checking. The new
+fixtures exercise distinct SProp proofs, function eta, distinct values
+of a zero-field record, and rejection of a two-constructor inductive by
+the unit rule. The four-query audit used only globals present in the
+reference audit. These changes apply to the inferred-comparison entry.
+The native environment pilot exercises a separate checking path.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/typed-comparison-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/typed-comparison-assumptions.txt).
+
+## Bidirectional lambda checking
+
+For a relevant lambda with a syntactic product as its declared type,
+the constant checker can check the body against the expected codomain
+under the original binder. It uses the reference rule to check domain
+conversion and binder relevance. Body inference uses the configured
+recursive guard in the extended context. If this attempt declines, the
+checker tries its existing inference path and then the reference continuation.
+
+All 138 LN examples passed under normal universe checking. At fuel 8,
+direct accepts rose from 79 to 80 across the three import fixtures, with
+`NestedPipeline.Tree.rec_1` newly accepted. At fuel 64, all 141 constant
+verdicts matched and 107 used the direct path. The nine accepted
+environments had identical checked outputs. S1.r5 took 13.70 ms with LN
+and 8.93 ms with the reference. Int32 took 53.79 s with LN and 50.95 s
+with the reference. The three-query assumption audit used only globals
+present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/bidirectional-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/bidirectional-assumptions.txt).
+
+## Bidirectional let checking
+
+For a relevant let binding, the checker sorts the original annotation,
+checks the bound value against it, and checks the body under the original
+definition against the weakened expected type. Bounded inference within
+the body receives the configured guard. The new fixture checks that a
+recursive application sees the let definition in its guard context.
+
+All 139 LN examples passed under normal universe checking. At fuel 64,
+all 141 constant verdicts matched and 107 used the direct path. At
+default fuel, 80 of 134 import declarations used the direct path, as in
+the lambda milestone. The nine accepted environments had identical
+checked outputs. S1.r5 took 13.87 ms with LN and 9.12 ms with the
+reference. Int32 took 54.09 s with LN and 53.36 s with the reference.
+The three-query audit used only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/bidirectional-let-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/bidirectional-let-assumptions.txt).
+
+## Bidirectional checking through nested binders
+
+A bounded checker follows consecutive lambdas and lets. Each lambda
+checks its body against the declared product's codomain, and each let
+weakens the expected type under the original definition. Beyond the
+binder budget, the checker infers the remaining term and compares its
+type. Recursive blocks reached under these binders use the configured
+guard with the original local declarations.
+
+All 140 LN examples passed under normal universe checking, including a
+recursive application under two lambda binders and a let. At fuel 8,
+direct accepts rose from 80 to 82 across 134 import declarations, adding
+both `NestedPipeline.RepeatedTree` auxiliary recursors. At fuel 64,
+107 of 141 declarations used the direct path and all verdicts matched.
+The nine accepted environments had identical checked outputs.
+S1.r5 took 16.04 ms with LN and 9.56 ms with the reference. Int32 took
+53.94 s with LN and 50.44 s with the reference. The assumption audit used
+only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/nested-bidirectional-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/nested-bidirectional-assumptions.txt).
+
+## Local variables under case-typed binders
+
+When pure LN inference declines a local variable, the bounded checker
+can look up its declaration in the original reference context and lift
+the declared type by the variable's index plus one. This lets
+bidirectional checking continue when a binder annotation, such as a
+case expression, cannot be read back into the LN context. The proof uses
+the annotated variable rule and the original declaration's translated type.
+
+All 141 LN examples passed under normal universe checking. Native
+validation matched all 141 constant verdicts at fuel 64, with 107
+direct accepts. At fuel 8, 82 of 134 import declarations used the direct
+path. The nine accepted environments had identical checked output.
+S1.r5 took 15.70 ms with LN and 9.43 ms with the reference. Int32 took
+53.56 s with LN and 50.83 s with the reference. The assumption audit used
+only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/relative-retry-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/relative-retry-assumptions.txt).
+
+## Projections at the constant boundary
+
+For a relevant constant with a projection body, bounded inference
+checks the original receiver and field metadata before comparing the
+inferred field type with the original declared type. A decline uses
+the reference continuation. The new fixture checks a projection whose
+receiver is a case returning parameterized records.
+
+All 142 LN examples passed under normal universe checking. The native
+pilot matched all 141 constant verdicts at fuel 64, with 107 direct
+accepts. At fuel 8, 82 of 134 import declarations used the direct path.
+The nine accepted environments had identical checked output. S1.r5
+took 15.85 ms with LN and 9.51 ms with the reference. Int32 took
+54.99 s with LN and 51.94 s with the reference. The assumption audit
+used only globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/root-projection-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/root-projection-assumptions.txt).
+
+## Local applications in the original context
+
+When a binder declaration prevents LN context readback, bounded
+inference can still check an application of local variables in the
+original context. It looks up each relative variable with its original
+lifted type and uses the certified reference spine checker on the
+original arguments. The new fixture applies a local function to a
+variable whose declared type is a case expression.
+
+All 143 LN examples passed under normal universe checking. The native
+pilot matched all 141 constant verdicts at fuel 64, with 107 direct
+accepts. At fuel 8, 82 of 134 import declarations used the direct path.
+The nine accepted environments had identical checked output. S1.r5
+took 16.09 ms with LN and 9.48 ms with the reference. Int32 took 54.27 s
+with LN and 51.05 s with the reference. The assumption audit used only
+globals present in the reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/local-spine-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/local-spine-assumptions.txt).
+
+## Reusing the context when inference retries
+
+A successful context readback now serves both pure and bounded
+inference. If readback declines, the retry uses the existing
+original-context variable and application checks. The theorem
+`infer_with_retry_spec` proves that the result is identical to the
+previous computation.
+
+All 143 LN examples passed under normal universe checking. At fuel 64
+the pilot matched 141 constant verdicts, with 107 direct accepts.
+At fuel 8 it retained 82 direct accepts across 134 import declarations.
+All nine accepted environments had identical checked output. LN and
+reference times were 16.30 and 9.35 ms for S1.r5, and 54.06 and 51.18 s
+for Int32. The assumption audit used only globals present in the
+reference audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/reuse-context-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/reuse-context-assumptions.txt).
+
+## Typed eta for records with fields
+
+The inferred comparison entry uses the declared record metadata to compare
+the original field projections at a common sorted carrier. A projection from
+constructor zero of the matching family can expose its field before alpha
+comparison. The proof checks the paired field conversions under the
+dependent constructor telescope and derives conversion of the original
+records. The same rule covers zero-field records. Records with irrelevant
+fields and fields that the shortcut cannot equate use the existing
+comparison continuation.
+
+All 145 LN examples passed with normal universe checking. The new examples
+cover a parameterized record and a pair of records with different fields.
+The three-query assumption audit used only globals present in the reference
+audit. This rule is exercised through the inferred comparison entry. The
+environment-pilot results are recorded in the preceding milestone.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/record-eta-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/record-eta-assumptions.txt).
