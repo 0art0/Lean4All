@@ -25,7 +25,7 @@ Definition frame_proof_key : kername := (MPfile [],"OpaqueFrameProof").
 Definition frame_proposition := Ast.tConst frame_proposition_key [].
 Definition frame_constant ty relevance : FE.constant_body :=
  {| FE.cst_type := ty; FE.cst_body := None; FE.cst_universes := Monomorphic_ctx;
-    FE.cst_relevance := relevance; FE.cst_quot := None; FE.cst_height := 0; FE.cst_abbrev := false  |}.
+    FE.cst_relevance := relevance; FE.cst_quot := None; FE.cst_height := 0; FE.cst_abbrev := false; FE.cst_opaque := false  |}.
 Definition frame_declarations :=
  (frame_proof_key, FE.ConstantDecl (frame_constant frame_proposition Irrelevant)) ::
  (frame_proposition_key, FE.ConstantDecl (frame_constant (Ast.tSort sSProp) Relevant)) :: tr_declarations.

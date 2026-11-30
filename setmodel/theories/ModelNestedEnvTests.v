@@ -110,7 +110,7 @@ Definition idx_fn_name : kername := (MPfile [], "idx_fn").
 Definition idx_fn_decl : constant_body :=
   {| cst_type := tProd nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat;
      cst_body := Some (tLambda nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat (tRel 0));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false; cst_opaque := false |}.
 Definition idx_fn_app t := tApp nm_name Sort.type0 Sort.type0 nmc_nat nmc_nat (tConst idx_fn_name []) t.
 Definition idx_fn_env := (idx_fn_name, ConstantDecl idx_fn_decl) :: nmc_ln_env.
 Definition idx_res_fn_block := idx_node_block
@@ -265,7 +265,7 @@ Definition allv_illtyped_block := allv_tree
     with [A] at sort [s]: the result index [n] has type [A] where [nat] is
     expected. *)
 Definition cva_const (ty : term) (body : option term) : constant_body :=
-  {| cst_type := ty; cst_body := body; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false |}.
+  {| cst_type := ty; cst_body := body; cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false; cst_opaque := false |}.
 Definition cva_natalias_name : kername := (MPfile [], "cva_natalias").
 Definition cva_natalias2_name : kername := (MPfile [], "cva_natalias2").
 Definition cva_listalias_name : kername := (MPfile [], "cva_listalias").
@@ -3882,7 +3882,7 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
     (tLambda nm_name r17_t0 r17_t1 nmc_nat (tSort r17_t0) (tApp nm_name r17_t0 r17_t1 nmc_nat (tSort r17_t0) (tRel 2) (tRel 1)))).
   Definition r17_odt_ty := tProd nm_name r17_sN r17_sN2 r17_natT r17_nat2T.
   Definition r17_odt_decl := ConstantDecl {| cst_type := r17_odt_ty; cst_body := Some r17_odt_body;
-    cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false |}.
+    cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0 ; cst_abbrev := false; cst_opaque := false |}.
   Definition r17_env := (r17_zall_name, InductiveDecl r17_zall_block) :: (r17_odt_name, r17_odt_decl) :: nmc_mix_env.
   Definition r17_okey F k := tLambda nm_name r17_t0 r17_t1 nmc_nat (tSort r17_t0)
     (tApp nm_name r17_t0 r17_t1 nmc_nat (tSort r17_t0)

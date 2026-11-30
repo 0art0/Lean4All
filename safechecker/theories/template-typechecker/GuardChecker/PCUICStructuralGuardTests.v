@@ -580,7 +580,7 @@ Definition step_decl :=
      cst_body := Some (lam_s s0 natT (lam_s s0 g_dummy (case_nat_s s0 (tRel 1)
        (succ (app_s s0 (app_s s0 (tRel 1) (tRel 0))
                 (tConstruct (mkInd le_kn 0) 0 g_inst [succ (tRel 0)]))))));
-     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
+     cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false; cst_opaque := false  |}.
 
 Definition accn_env : global_env :=
   add_global_decl (add_global_decl (add_global_decl g_env (le_kn, InductiveDecl le_block))

@@ -11,7 +11,7 @@ let declaration i = Env.ConstantDecl {
   Env.cst_type = Rocq_tVar (Byte_string.of_string ("type" ^ string_of_int i));
   Env.cst_body = None; Env.cst_universes = Universes.Monomorphic_ctx;
   Env.cst_relevance = BasicAst.Relevant; Env.cst_quot = None;
-  Env.cst_height = Datatypes.O; Env.cst_abbrev = false }
+  Env.cst_height = Datatypes.O; Env.cst_abbrev = false; Env.cst_opaque = false }
 let same left right = match left, right with
   | None, None -> true
   | Some a, Some b -> a == b

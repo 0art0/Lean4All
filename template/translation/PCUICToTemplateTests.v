@@ -112,7 +112,7 @@ Proof. reflexivity. Qed.
 Definition cb : PE.constant_body :=
   {| PE.cst_type := A; PE.cst_body := Some (P.tLambda ina sSProp sProp B B (P.tRel 0));
      PE.cst_universes := Monomorphic_ctx; PE.cst_relevance := Irrelevant;
-     PE.cst_quot := None ; PE.cst_height := 0; PE.cst_abbrev := false  |}.
+     PE.cst_quot := None ; PE.cst_height := 0; PE.cst_abbrev := false; PE.cst_opaque := false  |}.
 Definition env : PE.global_env :=
   {| PE.universes := ContextSet.empty; PE.declarations := [(kn, PE.ConstantDecl cb)];
      PE.retroknowledge := Retroknowledge.empty |}.
@@ -124,7 +124,7 @@ Example program_translates_constant_type_body_and_relevance :
         {| TE.cst_type := T.tSort Sort.type0;
            TE.cst_body := Some (T.tLambda ina (T.tSort sSProp) (T.tRel 0));
            TE.cst_universes := Monomorphic_ctx; TE.cst_relevance := Irrelevant;
-           TE.cst_quot := None ; TE.cst_height := 0; TE.cst_abbrev := false  |})];
+           TE.cst_quot := None ; TE.cst_height := 0; TE.cst_abbrev := false; TE.cst_opaque := false  |})];
       TE.retroknowledge := Retroknowledge.empty |}, T.tConst kn U).
 Proof. reflexivity. Qed.
 

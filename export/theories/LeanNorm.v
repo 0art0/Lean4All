@@ -495,7 +495,7 @@ Definition canon_decl_at (heads : KernameSet.t) (m : N) (d : xdecl) : option xde
       | None => Some None
       end) ;;
     Some (XDConst {| xc_name := canon_name (xc_name c); xc_univs := ce_canon ce; xc_type := ty; xc_body := body;
-                     xc_theorem := false; xc_irreducible := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end |})
+                     xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end |})
   | XDInd i =>
     ce <- cenv_at (xi_univs i) m ;;
     ty <- canon_term heads ce (xi_type i) ;;
@@ -693,7 +693,7 @@ Proof. destruct a,b; cbn; try (split; congruence). rewrite N.eqb_eq. split; cong
 Definition xconst_eqb (c c' : xconst) : bool :=
   name_eqb (xc_name c) (xc_name c') && list_eqb name_eqb (xc_univs c) (xc_univs c') &&
   xexpr_eqb (xc_type c) (xc_type c') && option_eqb xexpr_eqb (xc_body c) (xc_body c') &&
-  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c') && hints_eqb (xc_hints c) (xc_hints c').
+  Bool.eqb (xc_theorem c) (xc_theorem c') && Bool.eqb (xc_irreducible c) (xc_irreducible c') && Bool.eqb (xc_opaque c) (xc_opaque c') && hints_eqb (xc_hints c) (xc_hints c').
 
 Definition xind_eqb (i i' : xind) : bool :=
   name_eqb (xi_name i) (xi_name i') && list_eqb name_eqb (xi_univs i) (xi_univs i') &&

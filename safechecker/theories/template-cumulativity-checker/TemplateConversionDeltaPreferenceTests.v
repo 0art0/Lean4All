@@ -18,7 +18,7 @@ Definition dp_binder := mkBindAnn nAnon Relevant.
 Definition dp_decl body priority : Env.global_decl := Env.ConstantDecl
  {| Env.cst_type := dp_sort; Env.cst_body := Some body;
     Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Relevant;
-    Env.cst_quot := None; Env.cst_height := priority; Env.cst_abbrev := false |}.
+    Env.cst_quot := None; Env.cst_height := priority; Env.cst_abbrev := false; Env.cst_opaque := false |}.
 Definition dp_aliases :=
  [(dp_name "alias", dp_decl (dp_const "base") 1);
   (dp_name "base", dp_decl dp_sort 99)].

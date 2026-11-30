@@ -13,7 +13,7 @@ Definition hint_const label := tConst (hint_key label) [].
 Definition hint_decl height abbrev body := Env.ConstantDecl
  {| Env.cst_type := tSort Sort.type1; Env.cst_body := Some body;
     Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Relevant;
-    Env.cst_quot := None; Env.cst_height := height; Env.cst_abbrev := abbrev |}.
+    Env.cst_quot := None; Env.cst_height := height; Env.cst_abbrev := abbrev; Env.cst_opaque := false |}.
 Definition hint_environment : Env.global_declarations :=
  [(hint_key "abbr", hint_decl 1 true (hint_const "abbr_body"));
   (hint_key "abbr2", hint_decl 7 true (hint_const "abbr2_body"));
@@ -108,7 +108,7 @@ Definition method_environment : Env.global_declarations :=
        (tProd method_name (tSort Sort.type1) (tSort Sort.type1));
       Env.cst_body := Some method_body; Env.cst_universes := Monomorphic_ctx;
       Env.cst_relevance := Relevant; Env.cst_height := 1;
-      Env.cst_abbrev := true; Env.cst_quot := None |})].
+      Env.cst_abbrev := true; Env.cst_opaque := false; Env.cst_quot := None |})].
 Example open_method_arguments_keep_positive_congruence :
  TemplateLazyHead.defer_arguments method_environment template_exact_universes
   (tApp (hint_const "method") [tRel 2; tRel 1; tRel 0])

@@ -19,7 +19,7 @@ Definition dh_binder := mkBindAnn nAnon Relevant.
 Definition dh_value := T.tSort Sort.type0.
 Definition dh_decl body height : E.global_decl := E.ConstantDecl
   {| E.cst_type := T.tSort Sort.type1; E.cst_body := body; E.cst_universes := Monomorphic_ctx;
-     E.cst_relevance := Relevant; E.cst_quot := None; E.cst_height := height; E.cst_abbrev := false  |}.
+     E.cst_relevance := Relevant; E.cst_quot := None; E.cst_height := height; E.cst_abbrev := false; E.cst_opaque := false  |}.
 Definition dh_env := [(dh_name "high", dh_decl (Some (dh_const "middle")) 3);
   (dh_name "middle", dh_decl (Some (dh_const "base")) 2);
   (dh_name "alias", dh_decl (Some (dh_const "base")) 2);

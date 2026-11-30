@@ -650,6 +650,6 @@ Definition height_example : Env.global_env :=
      Env.declarations := [((MPfile [], "height_example"), Env.ConstantDecl
        {| Env.cst_type := tSort Sort.type1; Env.cst_body := Some (tSort Sort.type0);
           Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Relevant;
-          Env.cst_quot := None; Env.cst_height := 7; Env.cst_abbrev := false  |})] |}.
+          Env.cst_quot := None; Env.cst_height := 7; Env.cst_abbrev := false; Env.cst_opaque := false  |})] |}.
 Example nonzero_height_roundtrip : env_roundtrip height_example = true.
 Proof. vm_compute. reflexivity. Qed.

@@ -619,7 +619,11 @@ Module Env.
         Opaque constants have height zero. The hint never changes conversion. *)
     cst_height : nat;
     (** Abbreviations are unfolded before ordinary definitions. Scheduling only. *)
-    cst_abbrev : bool }.
+    cst_abbrev : bool;
+    (** Opaque in the source: a Rocq [Qed] constant, a Lean theorem or a Lean
+        [opaque] declaration.  Recorded so that it round-trips; it never
+        changes typing or conversion. *)
+    cst_opaque : bool }.
 
   Inductive global_decl :=
   | ConstantDecl : constant_body -> global_decl

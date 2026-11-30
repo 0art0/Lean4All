@@ -561,14 +561,29 @@ Proof. decide equality. Defined.
         Opaque constants have height zero. The hint never changes conversion. *)
     cst_height : nat;
     (** Abbreviations are unfolded before ordinary definitions. Scheduling only. *)
-    cst_abbrev : bool }.
+    cst_abbrev : bool;
+    (** Opaque in the source: a Rocq [Qed] constant, a Lean theorem or a Lean
+        [opaque] declaration.  Recorded so that it round-trips; it never
+        changes typing or conversion. *)
+    cst_opaque : bool }.
 
   Definition map_constant_body f decl :=
     {| cst_type := f decl.(cst_type);
        cst_body := option_map f decl.(cst_body);
        cst_universes := decl.(cst_universes);
        cst_relevance := decl.(cst_relevance);
-       cst_quot := decl.(cst_quot) ; cst_height := decl.(cst_height); cst_abbrev := decl.(cst_abbrev)  |}.
+       cst_quot := decl.(cst_quot) ; cst_height := decl.(cst_height); cst_abbrev := decl.(cst_abbrev); cst_opaque := decl.(cst_opaque)  |}.
+
+  (** The constants whose body a sealing step may drop once checked: opaque in
+      the source, no quotient constant, and with a body.  Primitive constants
+      are bodiless, so they never qualify.  Only a definition: nothing drops
+      bodies yet. *)
+  Definition sealable_constant (c : constant_body) : bool :=
+    c.(cst_opaque) && match c.(cst_quot) with None => true | Some _ => false end
+      && match c.(cst_body) with Some _ => true | None => false end.
+
+  Lemma sealable_constant_map f c : sealable_constant (map_constant_body f c) = sealable_constant c.
+  Proof. destruct c as [? []]; reflexivity. Qed.
 
   Lemma map_cst_type f decl :
     f (cst_type decl) = cst_type (map_constant_body f decl).

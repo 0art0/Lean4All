@@ -54,7 +54,7 @@ Definition primitive_string_step syms (base : forall c, orec call cret (cret c))
          let declaration := {| Env.cst_type := value_type;
            Env.cst_body := Some checked; Env.cst_universes := Monomorphic_ctx;
            Env.cst_relevance := Relevant; Env.cst_quot := None;
-           Env.cst_height := definition_height state (Some checked); Env.cst_abbrev := false  |} in
+           Env.cst_height := definition_height state (Some checked); Env.cst_abbrev := false; Env.cst_opaque := false  |} in
          mret (Ast.tConst key [],push state key (Env.ConstantDecl declaration))
        end
    end

@@ -889,7 +889,7 @@ Definition back_const (G : benv) (be : back_env) (k : kername) (c : Env.constant
       | Some b => b' <- lean_of_term G be b ;; Some (Some b')
       | None => Some None
       end) ;;
-    Some {| xc_name := canon_name n; xc_univs := unmasked be; xc_type := ty; xc_body := body; xc_theorem := false; xc_irreducible := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end  |}
+    Some {| xc_name := canon_name n; xc_univs := unmasked be; xc_type := ty; xc_body := body; xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := match body with Some _ => HRegular 0 | None => HOpaque end  |}
   | _ => None
   end.
 

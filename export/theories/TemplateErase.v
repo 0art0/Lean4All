@@ -541,7 +541,7 @@ Definition mib_erased (m m' : mutual_inductive_body) : Prop :=
 Definition cst_erased (c c' : constant_body) : Prop :=
   erased (cst_type c) (cst_type c') /\ oterm_erased (cst_body c) (cst_body c') /\
   univdecl_equiv (cst_universes c) (cst_universes c') /\ cst_relevance c = cst_relevance c' /\
-  cst_quot c = cst_quot c' /\ cst_height c = cst_height c' /\ cst_abbrev c = cst_abbrev c'.
+  cst_quot c = cst_quot c' /\ cst_height c = cst_height c' /\ cst_abbrev c = cst_abbrev c' /\ cst_opaque c = cst_opaque c'.
 
 Definition decl_erased (d d' : global_decl) : Prop :=
   match d, d' with
@@ -676,7 +676,7 @@ Qed.
 Lemma cst_norm_erased c c' : exportable_decl (ConstantDecl c) = true -> exportable_decl (ConstantDecl c') = true ->
   constant_equiv (map_cst_terms norm_term c) (map_cst_terms norm_term c') <-> cst_erased c c'.
 Proof.
-  destruct c as [ty b u r q height abbrev], c' as [ty' b' u' r' q' height' abbrev']; unfold exportable_decl, constant_equiv, cst_erased, map_cst_terms;
+  destruct c as [ty b u r q height abbrev op], c' as [ty' b' u' r' q' height' abbrev' op']; unfold exportable_decl, constant_equiv, cst_erased, map_cst_terms;
     cbn [cst_type cst_body cst_universes cst_relevance cst_quot cst_height].
   intros h h'. split_hyps. rewrite <- norm_term_erased, <- oterm_norm_erased by assumption. reflexivity.
 Qed.

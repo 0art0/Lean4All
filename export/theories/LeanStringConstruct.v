@@ -62,7 +62,7 @@ Definition primitive_string_character syms st n : M (term * istate) :=
        mret (push st key (Env.ConstantDecl {| Env.cst_type := proposition;
          Env.cst_body := Some proof; Env.cst_universes := Monomorphic_ctx;
          Env.cst_relevance := Irrelevant; Env.cst_quot := None;
-         Env.cst_height := definition_height st (Some proof); Env.cst_abbrev := false  |}))) in
+         Env.cst_height := definition_height st (Some proof); Env.cst_abbrev := false; Env.cst_opaque := false  |}))) in
      let value_key := (MPfile ["LeanDirectStringChars"],string_of_N n) in
      mlet st := (if KernameMap.mem value_key st.(st_globals) then mret st else
        mlet value := annotate st.(st_globals) [] (Ast.mkApps constructor [number;tConst key []]) in
@@ -70,7 +70,7 @@ Definition primitive_string_character syms st n : M (term * istate) :=
        mret (push st value_key (Env.ConstantDecl {|Env.cst_type:=domain;
          Env.cst_body:=Some value;Env.cst_universes:=Monomorphic_ctx;
          Env.cst_relevance:=Relevant;Env.cst_quot:=None;
-         Env.cst_height:=definition_height st (Some value); Env.cst_abbrev := false |}))) in
+         Env.cst_height:=definition_height st (Some value); Env.cst_abbrev := false; Env.cst_opaque := false |}))) in
      mret (tConst value_key [],st)
    | _ => mdecline "scalar constructor proof argument" end
  | _ => mdecline "scalar constructor number argument" end.

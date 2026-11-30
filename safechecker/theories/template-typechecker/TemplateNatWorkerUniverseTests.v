@@ -14,7 +14,7 @@ Definition worker_probe_type := Ast.tSort Sort.type1.
 Definition worker_probe_constant : Ast.Env.constant_body :=
  {| Ast.Env.cst_type := worker_probe_type; Ast.Env.cst_body := None;
     Ast.Env.cst_universes := worker_probe_universes;
-    Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false  |}.
+    Ast.Env.cst_relevance := Relevant; Ast.Env.cst_quot := None; Ast.Env.cst_height := 0; Ast.Env.cst_abbrev := false; Ast.Env.cst_opaque := false  |}.
 Definition worker_probe_declarations := [(worker_probe_key,Ast.Env.ConstantDecl worker_probe_constant)].
 Definition worker_type1_instance := [Universe.make LevelExpr.type1].
 Definition worker_ambient_instance :=

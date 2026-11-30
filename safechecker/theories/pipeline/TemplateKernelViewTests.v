@@ -30,7 +30,7 @@ Definition cast_env : global_env :=
   {| universes := nat_env.(universes); retroknowledge := nat_env.(retroknowledge);
      declarations := ((MPfile ["Tests"], "zero"), ConstantDecl
        {| cst_type := tCast tnat Cast (tSort Sort.type0); cst_body := Some (tConstruct nat_ind 0 []);
-          cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}) :: nat_env.(declarations) |}.
+          cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false; cst_opaque := false  |}) :: nat_env.(declarations) |}.
 
 Example cast_not_plain : types_plain cast_env = false.
 Proof. vm_compute. reflexivity. Qed.

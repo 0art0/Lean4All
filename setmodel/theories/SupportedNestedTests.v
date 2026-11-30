@@ -164,7 +164,7 @@ Definition snt_clist_block := snt_block 1 [snt_A]
                       vass nm_name Sort.type0 (tConst snt_cst_name [])] []]].
 Definition snt_cst_decl : global_decl :=
   ConstantDecl {| cst_type := tSort Sort.type0; cst_body := Some (tSort Sort.type0);
-                  cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false  |}.
+                  cst_universes := Monomorphic_ctx; cst_relevance := Relevant; cst_quot := None ; cst_height := 0; cst_abbrev := false; cst_opaque := false  |}.
 Example snt_constant_container_rejected : only_supported_nestedb (snt_env
   [(snt_rose_name, InductiveDecl snt_rose_block); (snt_list_name, InductiveDecl snt_clist_block);
    (snt_cst_name, snt_cst_decl)]) = false.

@@ -108,7 +108,7 @@ Definition comparison_proof syms state env proposition : M (option (term * istat
    | None =>
      let declaration := {| Env.cst_type := proposition; Env.cst_body := Some proof;
        Env.cst_universes := Monomorphic_ctx; Env.cst_relevance := Irrelevant;
-       Env.cst_quot := None; Env.cst_height := definition_height state (Some proof); Env.cst_abbrev := false  |} in
+       Env.cst_quot := None; Env.cst_height := definition_height state (Some proof); Env.cst_abbrev := false; Env.cst_opaque := false  |} in
      mret (Some (tConst key [],push state key (Env.ConstantDecl declaration)))
    end
    | _,_ => mret (Some (proof,state)) end

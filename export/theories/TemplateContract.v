@@ -537,7 +537,7 @@ Definition map_mib_terms (g : term -> term) (m : mutual_inductive_body) : mutual
 
 Definition map_cst_terms (g : term -> term) (c : constant_body) : constant_body :=
   {| cst_type := g c.(cst_type); cst_body := option_map g c.(cst_body);
-     cst_universes := c.(cst_universes); cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot) ; cst_height := c.(cst_height); cst_abbrev := c.(cst_abbrev)  |}.
+     cst_universes := c.(cst_universes); cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot) ; cst_height := c.(cst_height); cst_abbrev := c.(cst_abbrev); cst_opaque := c.(cst_opaque)  |}.
 
 Definition map_decl_terms (g : term -> term) (d : global_decl) : global_decl :=
   match d with

@@ -31,7 +31,7 @@ Fixpoint primitive_string_list_blocks tag source st list_ind u element_type
      let declaration := {| Env.cst_type := Ast.mkApps (tInd list_ind u) [element_type];
        Env.cst_body := Some node; Env.cst_universes := Monomorphic_ctx;
        Env.cst_relevance := Relevant; Env.cst_quot := None;
-       Env.cst_height := definition_height st (Some node); Env.cst_abbrev := false |} in
+       Env.cst_height := definition_height st (Some node); Env.cst_abbrev := false; Env.cst_opaque := false |} in
      (tConst key [],push st key (Env.ConstantDecl declaration))
    else (node,st)
  end.

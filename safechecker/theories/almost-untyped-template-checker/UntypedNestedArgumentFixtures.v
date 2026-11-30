@@ -30,7 +30,7 @@ Definition dependent_alias := tLetIn na (tRel 1) universe (tRel 0).
 Definition different_value := tProd na value value.
 Definition declaration height ty body universes : Env.global_decl := Env.ConstantDecl
  {| Env.cst_type := ty; Env.cst_body := Some body; Env.cst_universes := universes;
-    Env.cst_relevance := Relevant; Env.cst_quot := None; Env.cst_height := height; Env.cst_abbrev := false  |}.
+    Env.cst_relevance := Relevant; Env.cst_quot := None; Env.cst_height := height; Env.cst_abbrev := false; Env.cst_opaque := false  |}.
 Definition environment universes fbody hbody kbody dependent_body : Env.global_declarations :=
  [(kn "nested_alias", declaration 1 universe value Monomorphic_ctx);
   (kn "nested_f", declaration 0 (tProd na universe universe) fbody universes);

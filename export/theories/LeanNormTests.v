@@ -184,7 +184,7 @@ Definition rule (n : lean_name) (k : N) : xrule := {| xru_ctor := n; xru_nfields
 
 Definition thm : xdecl :=
   XDConst {| xc_name := [NStr "t"]; xc_univs := [u]; xc_type := XSort (LvIMax (LvParam u) LvZero);
-             xc_body := Some (XNat "1"); xc_theorem := true; xc_irreducible := false; xc_hints := HRegular 0  |}.
+             xc_body := Some (XNat "1"); xc_theorem := true; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |}.
 
 Example canon_decls :
   canon_x [thm; ind_I [rule [NStr "I"; NStr "mk2"] 1; rule I_mk 0]] =
@@ -199,7 +199,7 @@ Example canon_decls :
                           xrec_rules := [rule I_mk 0; rule [NStr "I"; NStr "mk2"] 1];
                           xrec_nparams := 1; xrec_nindices := 0; xrec_nmotives := 1; xrec_nminors := 2 |}] |};
         XDConst {| xc_name := [NStr "t"]; xc_univs := [u]; xc_type := XSort LvZero;
-                   xc_body := Some (XNat "1"); xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |}].
+                   xc_body := Some (XNat "1"); xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |}].
 Proof. vm_compute. reflexivity. Qed.
 
 (** A rule missing, a rule for another constructor, two declarations
@@ -207,11 +207,11 @@ Proof. vm_compute. reflexivity. Qed.
 Example canon_bad :
   map canon_x
     [[ind_I [rule I_mk 0]]; [ind_I [rule I_mk 0; rule [NStr "I"; NStr "other"] 1]];
-     [thm; XDConst {| xc_name := [NStr "t"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}];
-     [XDConst {| xc_name := [NStr "a.b"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |};
-      XDConst {| xc_name := [NStr "a"; NStr "b"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}];
+     [thm; XDConst {| xc_name := [NStr "t"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |}];
+     [XDConst {| xc_name := [NStr "a.b"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |};
+      XDConst {| xc_name := [NStr "a"; NStr "b"]; xc_univs := []; xc_type := A; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |}];
      [XDConst {| xc_name := c; xc_univs := [[NStr "a.b"]; [NStr "a"; NStr "b"]]; xc_type := A; xc_body := None;
-                 xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}]] =
+                 xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |}]] =
   [None; None; None; None; None].
 Proof. vm_compute. reflexivity. Qed.
 
@@ -220,16 +220,16 @@ Proof. vm_compute. reflexivity. Qed.
 Definition poly2 : xdecl :=
   XDConst {| xc_name := c; xc_univs := [u; v];
              xc_type := XSort (LvMax (LvParam u) (LvSucc (LvParam v)));
-             xc_body := Some (XConst c [LvIMax (LvParam v) (LvParam u); LvParam v]); xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |}.
+             xc_body := Some (XConst c [LvIMax (LvParam v) (LvParam u); LvParam v]); xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |}.
 
 Example canon_masks :
   map (fun m => canon_decl_at heads m poly2) [0; 1; 2; 4]%N =
   [Some (XDConst {| xc_name := c; xc_univs := [u; v]; xc_type := XSort (LvMax (LvParam u) (LvSucc (LvParam v)));
-                    xc_body := Some (XConst c [LvMax (LvParam u) (LvParam v); LvParam v]); xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |});
+                    xc_body := Some (XConst c [LvMax (LvParam u) (LvParam v); LvParam v]); xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |});
    Some (XDConst {| xc_name := c; xc_univs := [v]; xc_type := XSort (LvSucc (LvParam v));
-                    xc_body := Some (XConst c [LvZero; LvParam v]); xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |});
+                    xc_body := Some (XConst c [LvZero; LvParam v]); xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |});
    Some (XDConst {| xc_name := c; xc_univs := [u]; xc_type := XSort (LvMax (LvSucc LvZero) (LvParam u));
-                    xc_body := Some (XConst c [LvParam u; LvZero]); xc_theorem := false; xc_irreducible := false; xc_hints := HRegular 0  |});
+                    xc_body := Some (XConst c [LvParam u; LvZero]); xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HRegular 0  |});
    None].
 Proof. vm_compute. reflexivity. Qed.
 
@@ -239,7 +239,7 @@ Proof. vm_compute. reflexivity. Qed.
     [v := 0]) would give [Sort u]. *)
 Definition imax_decl : xdecl :=
   XDConst {| xc_name := c; xc_univs := [u; v]; xc_type := XSort (LvIMax (LvParam u) (LvParam v)); xc_body := None;
-             xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}.
+             xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |}.
 
 Example canon_imax_masks :
   map (fun m => option_map print_xdecl (canon_decl_at heads m imax_decl)) [0; 2]%N =
@@ -276,7 +276,7 @@ Proof. vm_compute. reflexivity. Qed.
 (** ** Why a file has no normal form *)
 
 Definition axiom_named (n : lean_name) (ty : xexpr) : xdecl :=
-  XDConst {| xc_name := n; xc_univs := []; xc_type := ty; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_hints := HOpaque  |}.
+  XDConst {| xc_name := n; xc_univs := []; xc_type := ty; xc_body := None; xc_theorem := false; xc_irreducible := false; xc_opaque := false; xc_hints := HOpaque  |}.
 
 Example explain_clash :
   canon_x_explain [axiom_named [NStr "a.b"] A; axiom_named [NStr "a"; NStr "b"] A] =

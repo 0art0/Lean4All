@@ -13,7 +13,7 @@ let numeral i n = Rocq_tNat (ind i, Z.of_int n)
 let constant ?(relevance=BasicAst.Relevant) body = Env.ConstantDecl {
   Env.cst_type = Rocq_tInd (ind 0, []); Env.cst_body = body;
   Env.cst_universes = Universes.Monomorphic_ctx; Env.cst_relevance = relevance;
-  Env.cst_quot = None; Env.cst_height = Datatypes.O; Env.cst_abbrev = false }
+  Env.cst_quot = None; Env.cst_height = Datatypes.O; Env.cst_abbrev = false; Env.cst_opaque = false }
 let reference = TemplateNatArithmeticEvaluator.arithmetic_size_candidate_reference
 let same a b = match a, b with
   | None, None -> true

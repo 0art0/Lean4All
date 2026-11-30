@@ -176,7 +176,7 @@ Proof.
     exists (quot_sort q m e k). unfold direct_quot_declaration. rw hrq hrm hre.
     have checks : direct_quot_checks declarations valid_sort valid_instance Σ.1.(retroknowledge) kn k q m e
       (trans_constant_body {| cst_type := quot_type q m e k; cst_body := None; cst_universes := univs;
-        cst_relevance := rl; cst_quot := Some k ; cst_height := 0; cst_abbrev := false  |}) = true.
+        cst_relevance := rl; cst_quot := Some k ; cst_height := 0; cst_abbrev := false; cst_opaque := false  |}) = true.
     { unfold direct_quot_checks, trans_constant_body.
       cbn [Ast.Env.cst_type Ast.Env.cst_body Ast.Env.cst_universes Ast.Env.cst_relevance option_map direct_no_body].
       have wfΣ := settings.(direct_complete_environment).

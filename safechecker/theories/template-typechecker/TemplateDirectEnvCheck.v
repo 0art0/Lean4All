@@ -159,9 +159,9 @@ Proof.
 Qed.
 
 (** Scheduling metadata is preserved even for primitive declarations. *)
-Local Definition primitive_with_height (height : nat) (abbrev : bool) (c : constant_body) : constant_body :=
+Local Definition primitive_with_height (height : nat) (abbrev opaque : bool) (c : constant_body) : constant_body :=
   {| cst_type := c.(cst_type); cst_body := c.(cst_body); cst_universes := c.(cst_universes);
-     cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot); cst_height := height; cst_abbrev := abbrev  |}.
+     cst_relevance := c.(cst_relevance); cst_quot := c.(cst_quot); cst_height := height; cst_abbrev := abbrev; cst_opaque := opaque |}.
 
 Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (Σ : global_env) kn tag raw :
   direct_primitive_shape tag raw = true ->
@@ -169,13 +169,13 @@ Lemma direct_primitive_shape_sound {cf : checker_flags} {gc : GuardChecker} {pc 
     (trans_constant_body d = raw) ×
     (forall tag', direct_primitive_shape tag' raw = true -> primitive_invariants tag' d /\ d.(cst_quot) = None).
 Proof.
-  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel [q|] height abbrev]; try (intro h; discriminate h). cbn.
+  unfold direct_primitive_shape. destruct raw as [ty [b|] univs rel [q|] height abbrev opaque]; try (intro h; discriminate h). cbn.
   intro h. apply andb_true_iff in h as [hrel h]. apply (elimT (eqb_specT _ _)) in hrel. subst rel.
   destruct tag; apply andb_true_iff in h as [hty hu]; apply eqb_eq in hty; apply eqb_eq in hu; subst ty univs.
-  1-3: exists (primitive_with_height height abbrev prim_scalar_decl); split; [apply (prim_scalar_decl_typed Σ kn)|split; [reflexivity|]];
+  1-3: exists (primitive_with_height height abbrev opaque prim_scalar_decl); split; [apply (prim_scalar_decl_typed Σ kn)|split; [reflexivity|]];
     intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
-  exists (primitive_with_height height abbrev prim_array_decl); split; [apply (prim_array_decl_typed Σ kn)|split; [reflexivity|]].
+  exists (primitive_with_height height abbrev opaque prim_array_decl); split; [apply (prim_array_decl_typed Σ kn)|split; [reflexivity|]].
   intros tag' h'; destruct tag'; try (split; [constructor; reflexivity|reflexivity]);
     apply andb_true_iff in h' as [_ h']; apply andb_true_iff in h' as [h' _]; apply (elimT (eqb_specT _ _)) in h'; discriminate h'.
 Qed.

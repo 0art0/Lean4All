@@ -15655,3 +15655,30 @@ two instances), `cumulative_block` (a two-constructor template block at two
 unrelated levels with a common lower level), all ACCEPT, and
 `cumulative_invariant` (the same comparison at a block whose level occurs in a
 constructor argument, so its variance is `Invariant`), REJECT.
+
+## 166. Opacity flag on constants
+
+Constants carry a new field `cst_opaque : bool` (Template and PCUIC
+`constant_body`, shared through `common/Environment.v`). It records that the
+constant is opaque in the source: a Rocq `Qed` constant (an `OpaqueDef` whose
+proof the exporter read), a Lean `theorem` or a Lean `opaque` declaration. Lean
+irreducible definitions keep it false, so it is not derived from the
+reducibility hints; the Lean front end gains `xc_opaque` for `opaque`
+declarations, and a constant is opaque when `xc_theorem || xc_opaque`.
+
+Decisions to review:
+- The field changes neither typing nor conversion: no rule reads it. It only
+  defines `sealable_constant` (opaque, no quotient constant, with a body), the
+  predicate a later step may use to store checked opaque constants without
+  their body. No body is dropped yet; that step (and what to do on a
+  retroknowledge change) is still open.
+- Export format: optional key `"opaque"`, default false. Old exports stay valid
+  and mark nothing opaque.
+- Round trips: `constant_equiv` (`ExportJsonEnv`, `TemplateErase`) now compares
+  the field, so the Rocq (R2) read-back and (R4) erasure clauses are
+  strengthened: the read-back keeps opacity. The Rocq plugin quotes an opaque
+  constant entry with `definition_entry_opaque = true`, so it is read back as
+  `Qed`. The Lean (R2) statement is unchanged: Lean read-back already turns
+  theorems into definitions in its normal form (`xc_theorem := false`), and
+  the Lean normal form has `xc_opaque = false` (new conjunct of `decl_ok`).
+- `r_constant` gains an `opaque` argument; `LOpaque` passes true.

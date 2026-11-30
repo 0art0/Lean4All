@@ -375,9 +375,9 @@ struct
     { MC.Ast.Env.ind_finite = finite; MC.Ast.Env.ind_npars = npars; ind_npars_rec = npars_rec; MC.Ast.Env.ind_params = params;
       MC.Ast.Env.ind_bodies = inds; MC.Ast.Env.ind_universes = uctx; MC.Ast.Env.ind_variance = var }
 
-  let mk_constant_body ty body uctx rel height =
+  let mk_constant_body ty body uctx rel height opaque =
     { MC.Ast.Env.cst_type = ty; MC.Ast.Env.cst_body = body; MC.Ast.Env.cst_universes = uctx;
-      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None; MC.Ast.Env.cst_height = height; MC.Ast.Env.cst_abbrev = false }
+      MC.Ast.Env.cst_relevance = rel; MC.Ast.Env.cst_quot = None; MC.Ast.Env.cst_height = height; MC.Ast.Env.cst_abbrev = false; MC.Ast.Env.cst_opaque = opaque }
 
   let mk_inductive_decl m = MC.Ast.Env.InductiveDecl m
   let mk_constant_decl c = MC.Ast.Env.ConstantDecl c
@@ -416,9 +416,9 @@ struct
       MC.Ast.mind_entry_variance = Option.map (List.map (fun v -> v)) variance;
       MC.Ast.mind_entry_private = None }
 
-  let quote_definition_entry ty body univs =
+  let quote_definition_entry ty body univs opaque =
     { MC.Ast.definition_entry_type = ty; MC.Ast.definition_entry_body = body;
-      MC.Ast.definition_entry_universes = univs; MC.Ast.definition_entry_opaque = false }
+      MC.Ast.definition_entry_universes = univs; MC.Ast.definition_entry_opaque = opaque }
 
   let quote_parameter_entry ty univs =
     { MC.Ast.parameter_entry_type = ty; MC.Ast.parameter_entry_universes = univs }

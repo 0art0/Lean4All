@@ -424,10 +424,10 @@ struct
     constr_mkApp (tBuild_mutual_inductive_body, [|finite; npars; npars_rec; params; inds; uctx; var|])
 
   (* A constant quoted from Rocq is never one of Lean's quotient constants. *)
-  let mk_constant_body ty tm uctx rel height =
+  let mk_constant_body ty tm uctx rel height opaque =
     let tm = quote_optionl tTerm tm in
     let quot = to_coq_option (Lazy.force tquot_kind) (fun x -> x) None in
-    constr_mkApp (tBuild_constant_body, [|ty; tm; uctx; rel; quot; height; quote_bool false|])
+    constr_mkApp (tBuild_constant_body, [|ty; tm; uctx; rel; quot; height; quote_bool false; quote_bool opaque|])
 
   let mk_inductive_decl mind =
     constr_mkApp (tInductiveDecl, [|mind|])

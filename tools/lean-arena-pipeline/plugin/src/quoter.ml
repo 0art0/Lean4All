@@ -348,7 +348,7 @@ sig
     quoted_universes_entry * quoted_variance option list option ->
     quoted_mind_entry
 
-  val quote_definition_entry : t option -> t -> quoted_universes_entry -> quoted_definition_entry
+  val quote_definition_entry : t option -> t -> quoted_universes_entry -> bool (* opaque *) -> quoted_definition_entry
   val quote_parameter_entry : t -> quoted_universes_entry -> quoted_parameter_entry
   val quote_constant_entry : (quoted_definition_entry, quoted_parameter_entry) sum -> quoted_constant_entry
 
@@ -381,7 +381,7 @@ sig
     -> quoted_variance list option
     -> quoted_mutual_inductive_body
 
-  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_universes_decl -> quoted_relevance -> quoted_int -> quoted_constant_body
+  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_universes_decl -> quoted_relevance -> quoted_int -> bool (* opaque *) -> quoted_constant_body
 
   val mk_inductive_decl : quoted_mutual_inductive_body -> quoted_global_decl
 
@@ -1375,7 +1375,8 @@ struct
             in
             let rel = Q.quote_relevance (UVars.subst_instance_relevance subst cd.const_relevance) in
             let height = match body with None -> 0 | Some b -> 1 + term_dependency_height dependency_height b in
-            let cst_bdy = Q.mk_constant_body ty tm uctx rel (Q.quote_int height) in
+            let opaque = (match cd.const_body with OpaqueDef _ -> true | _ -> false) && Option.has_some tm in
+            let cst_bdy = Q.mk_constant_body ty tm uctx rel (Q.quote_int height) opaque in
             let decl = Q.mk_constant_decl cst_bdy in
             constants := (Q.quote_kn kn, decl) :: !constants)
           end
@@ -1485,6 +1486,7 @@ struct
       | _ -> 0 in
     Q.mk_constant_body ty body (quote_universes_decl cd.const_universes None)
       (Q.quote_relevance cd.const_relevance) (Q.quote_int height)
+      ((match cd.const_body with OpaqueDef _ -> true | _ -> false) && Option.has_some body)
 
   let quote_constant_entry bypass opaque_access env evm cd =
     let (ty, body) = quote_constant_body_aux bypass opaque_access env evm cd in
@@ -1495,7 +1497,8 @@ struct
     let univs = quote_universes_entry uctx in
     match body with
     | None -> Q.quote_constant_entry (Right (Q.quote_parameter_entry ty univs))
-    | Some body -> Q.quote_constant_entry (Left (Q.quote_definition_entry (Some ty) body univs))
+    | Some body -> Q.quote_constant_entry (Left (Q.quote_definition_entry (Some ty) body univs
+        (match cd.const_body with OpaqueDef _ -> true | _ -> false)))
 
   (* let quote_entry_aux bypass env evm (name:string) =
     let (dp, nm) = split_name name in
