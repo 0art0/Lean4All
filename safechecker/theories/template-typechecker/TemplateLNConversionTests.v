@@ -7,7 +7,7 @@ From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateLNReadback Tem
   TemplateLNConversion TemplateLNInferenceComparison TemplateLNAtomicInference TemplateLNBinderInference TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitInferred
   TemplateConversionTestFixtures TemplateLNConstantCheck TemplateLNEnvironment
-  TemplateDirectEnvCheck TemplateDirectDeclarationCheck.
+  TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateLNComplete TemplateLNKernelReadback.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionDirectTests.
 From Partial Require Import PFix.
@@ -388,6 +388,22 @@ Example binder_inference_defers_a_zero_height_function_type :
     aliased_function_context aliased_function_application = None.
 Proof. reflexivity. Qed.
 
+Example reduction_cache_distinguishes_reused_local_names :
+  let input := L.fvar 1%positive in
+  let local value := [C.Decl 1%positive label (Some value) (L.sort Sort.type1)] in
+  let left := local (L.sort Sort.type0) in
+  let right := local (L.sort Sort.type1) in
+  let '(_, cached) := I.reduce_cached [] left input I.empty_reduction_cache in
+  fst (I.reduce_cached [] right input cached) = Some (L.sort Sort.type1).
+Proof. reflexivity. Qed.
+
+Example reduction_cache_reuses_a_successful_reduction :
+  let input := L.fvar 1%positive in
+  let delta := [C.Decl 1%positive label (Some (L.sort Sort.type0)) (L.sort Sort.type1)] in
+  let '(answer, cached) := I.reduce_cached [] delta input I.empty_reduction_cache in
+  I.reduce_cached [] delta input cached = (answer, cached).
+Proof. reflexivity. Qed.
+
 Example binder_checking_compares_a_transparent_type_alias :
   I.check_template (product_alias 1) always_sort always_instance 5
     [local_type] identity (Ast.tConst product_alias_key []) =
@@ -722,6 +738,7 @@ Ltac ln_case_fixture :=
     TemplateLNCaseInference.infer_application TemplateLNCaseInference.infer_checked_spine
     TemplateLNCaseInference.inferred_argument TemplateLNCaseInference.infer_local_spine
     TemplateLNCaseInference.infer_relative
+    template_direct_infer_terms template_direct_infer direct_check_with
     direct_spine direct_apply direct_application direct_product_view Ast.isApp
     TemplateLNRecursiveInference.infer TemplateLNCaseInference.infer_block
     TemplateLNCaseInference.recursive_callbacks
@@ -741,6 +758,9 @@ Ltac ln_case_fixture :=
         rewrite TemplateLNCaseInference.infer_open_zero; apply hasdef_ret
     | |- TemplateLNCaseInference.infer_open _ _ _ _ _ _ (S _) _ _ _ _ ↦ _ =>
         rewrite TemplateLNCaseInference.infer_open_next; ln_case_fixture
+    | |- template_direct_infer_terms _ _ _ _ _ ?raw _ ↦ _ =>
+        let shape := eval hnf in raw in
+        progress change raw with shape; ln_case_fixture
     | |- direct_bind _ _ ↦ _ =>
         unfold direct_bind; eapply hasdef_bind;
           [ln_case_fixture| cbv beta iota; ln_case_fixture]
@@ -791,6 +811,7 @@ Ltac ln_case_fixture :=
     | |- direct_check_lambda _ _ _ _ _ _ _ _ _ ↦ _ =>
         unfold direct_check_lambda; ln_case_fixture
     | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => test_opaque_delta_step
+    | |- direct_check_with _ _ _ _ _ _ _ ↦ _ => unfold direct_check_with; ln_case_fixture
     | |- direct_check _ _ _ _ _ ↦ _ => unfold direct_check; ln_case_fixture
     | |- direct_head _ _ _ _ ↦ _ =>
         unfold direct_head, template_backend_run; cbn [template_completed_backend template_reference_backend template_split_execute];
@@ -1221,4 +1242,62 @@ Proof.
   unfold ln_convertible_product, TemplateLNConstantCheck.check_elimination_body,
     TemplateLNConstantCheck.check_body_attempt.
   Timeout 30 ln_case_fixture.
+Qed.
+
+Module KFull := TemplateLNKernelReadback.
+
+Example kernel_readback_distinguishes_a_bound_index_and_a_free_name :
+  KFull.syntax (KFull.read 2 (Ast.tLambda label (Ast.tRel 0) (Ast.tRel 0))) =
+    Ast.tLambda label (Ast.tRel 2) (Ast.tRel 0).
+Proof. reflexivity. Qed.
+
+Example kernel_readback_roundtrips_a_recursive_call :
+  KFull.close 1 (KFull.read 1 (Ast.tFix [ln_recursive_call] 0)) =
+    Ast.tFix [ln_recursive_call] 0.
+Proof. reflexivity. Qed.
+
+Local Definition complete_infer guard raw Γ :=
+  TemplateLNComplete.infer direct_env template_exact_universes
+    (backend := template_completed_backend direct_env template_exact_universes)
+    (fun _ => true) always_instance guard raw Γ.
+
+Example complete_inference_declines_a_dangling_index :
+  complete_infer (fun _ _ _ => false) (Ast.tRel 1) [local_type] ↦ None.
+Proof. apply hasdef_ret. Qed.
+
+Example complete_inference_declines_a_nested_application_head :
+  complete_infer (fun _ _ _ => false)
+    (Ast.tApp (Ast.tApp identity [direct_B]) [direct_true]) [] ↦ None.
+Proof. apply hasdef_ret. Qed.
+
+Local Definition complete_identity : TemplateBasicAst.def Ast.term :=
+  {| TemplateBasicAst.dname := label;
+     TemplateBasicAst.dtype := Ast.tProd label ty ty;
+     TemplateBasicAst.dbody := identity;
+     TemplateBasicAst.rarg := 0 |}.
+
+Example complete_inference_checks_guard_in_the_original_context :
+  complete_infer
+    (fun kind Γ block =>
+       negb kind &&
+       match Γ, block with
+       | [decl], [definition] =>
+         Nat.eqb (TemplateBasicAst.rarg definition) 0 &&
+         match TemplateBasicAst.decl_body decl with Some _ => true | None => false end
+       | _, _ => false
+       end)%bool
+    (Ast.tFix [complete_identity] 0) [local_def] ↦ Some (Ast.tProd label ty ty).
+Proof.
+  unfold complete_infer, complete_identity, identity, ty.
+  rewrite TemplateLNComplete.infer_agrees.
+  Timeout 20 ln_case_fixture.
+Qed.
+
+Example complete_inference_rejects_a_guard_decline :
+  complete_infer (fun _ _ _ => false)
+    (Ast.tFix [complete_identity] 0) [local_def] ↦ None.
+Proof.
+  unfold complete_infer, complete_identity, identity, ty.
+  rewrite TemplateLNComplete.infer_agrees.
+  Timeout 20 ln_case_fixture.
 Qed.

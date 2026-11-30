@@ -76,148 +76,158 @@ Definition reduce_type delta T :=
     (TemplateLNBinderStep.comparison_root declarations unfold_type_constant delta Relevant)
     8 T.
 
-Definition expose_sort delta raw : option sort :=
+Section Inference.
+Context {M : Type -> Type} {monad : Monad M}.
+Context (reduce : C.context -> L.term -> M (option L.term)).
+Import MRMonadNotation.
+Local Open Scope monad_scope.
+
+Local Notation "'let_some' x <- c ;; k" :=
+  (bind c (fun outcome => match outcome with Some x => k | None => ret None end))
+  (at level 100, c at next level, right associativity, x pattern).
+
+Definition expose_sort_with delta raw : M (option sort) :=
   match raw with
-  | L.sort s => Some s
+  | L.sort s => ret (Some s)
   | _ =>
-      match reduce_type delta raw with
-      | Some (L.sort s) => Some s
-      | _ => None
-      end
+      exposed <- reduce delta raw;;
+      ret (match exposed with Some (L.sort s) => Some s | _ => None end)
   end.
 
-Definition domain_for delta (na : aname) infer_domain raw_domain :=
+Definition domain_for_with delta (na : aname) infer_domain raw_domain : M (option sort) :=
   if R.validb delta raw_domain then
-    match R.then_read (infer_domain raw_domain) (expose_sort delta) with
-    | Some s =>
-        if eqb (relevance_of_sort s) na.(binder_relevance) then Some s else None
-    | _ => None
-    end
-  else None.
+    let_some T <- infer_domain raw_domain;;
+    s <- expose_sort_with delta T;;
+    ret (match s with
+         | Some s => if eqb (relevance_of_sort s) na.(binder_relevance) then Some s else None
+         | None => None
+         end)
+  else ret None.
 
-Definition expose_function_type delta T : option L.term :=
+Definition expose_function_type_with delta T : M (option L.term) :=
   match T with
-  | L.prod _ _ _ => Some T
-  | _ => reduce_type delta T
+  | L.prod _ _ _ => ret (Some T)
+  | _ => reduce delta T
   end.
 
-Definition same_type delta left right :=
-  if same_closed_type delta left right then true
-  else match reduce_type delta left, reduce_type delta right with
-       | Some left', Some right' => same_closed_type delta left' right'
-       | _, _ => false
-       end.
+Definition same_type_with delta left right : M bool :=
+  if same_closed_type delta left right then ret true
+  else
+    lhs <- reduce delta left;;
+    match lhs with
+    | None => ret false
+    | Some left' =>
+        rhs <- reduce delta right;;
+        ret (match rhs with Some right' => same_closed_type delta left' right' | None => false end)
+    end.
 
-Fixpoint infer_arguments delta (infer_argument : L.term -> option L.term)
-    function_type arguments : option L.term :=
+Fixpoint infer_arguments_with delta (infer_argument : L.term -> M (option L.term))
+    function_type arguments : M (option L.term) :=
   match arguments with
-  | [] => Some function_type
+  | [] => ret (Some function_type)
   | argument :: rest =>
       if R.validb delta argument then
-        match expose_function_type delta function_type, infer_argument argument with
-        | Some (L.prod _ domain codomain), Some actual =>
-            if same_type delta actual domain
-            then infer_arguments delta infer_argument
+        exposed <- expose_function_type_with delta function_type;;
+        match exposed with
+        | Some (L.prod _ domain codomain) =>
+            let_some actual <- infer_argument argument;;
+            same <- same_type_with delta actual domain;;
+            if (same : bool) then infer_arguments_with delta infer_argument
               (L.instantiate [argument] codomain) rest
-            else None
-        | _, _ => None
+            else ret None
+        | _ => ret None
         end
-      else None
+      else ret None
   end.
 
-Definition infer_saturated delta (infer_argument : L.term -> option L.term)
-    head arguments : option L.term :=
+Definition infer_saturated_with delta (infer_argument : L.term -> M (option L.term))
+    head arguments : M (option L.term) :=
   let close := L.close (C.assignment delta) in
   let check raw expected :=
     match R.read delta raw, R.read delta expected with
     | Some argument, Some domain =>
-        match infer_argument argument with
-        | Some actual => same_type delta actual domain
-        | None => false
+        actual <- infer_argument argument;;
+        match actual with
+        | Some actual => same_type_with delta actual domain
+        | None => ret false
         end
-    | _, _ => false
+    | _, _ => ret false
     end in
   if @direct_saturated declarations (completed_direct_signatures declarations)
       (close head) (length arguments) then
-    R.then_read
-      (TemplateLNSaturated.infer declarations valid_instance check (close head) (map close arguments))
-      (R.read delta)
-  else None.
+    result <- TemplateLNSaturated.infer_with declarations valid_instance check
+      (close head) (map close arguments);;
+    ret (R.then_read result (R.read delta))
+  else ret None.
 
-Fixpoint infer fuel (next : positive) (delta : C.context) (raw : L.term) : option L.term :=
+Fixpoint infer_with fuel (next : positive) (delta : C.context) (raw : L.term) : M (option L.term) :=
   match fuel with
-  | 0 => None
+  | 0 => ret None
   | S remaining =>
     let under na domain body finish :=
       if binder_validb delta body then
-        match domain_for delta na (infer remaining next delta) domain with
-        | Some s =>
-            match infer remaining (Pos.succ next)
-              (C.Decl next na None domain :: delta)
-              (L.instantiate [L.fvar next] body) with
-            | Some result => finish s result
-            | None => None
-            end
-        | None => None
-        end
-      else None in
+        let_some s <- domain_for_with delta na (infer_with remaining next delta) domain;;
+        let_some result <- infer_with remaining (Pos.succ next)
+          (C.Decl next na None domain :: delta)
+          (L.instantiate [L.fvar next] body);;
+        finish s result
+      else ret None in
     match raw with
     | L.prod na domain body =>
         under na domain body (fun s result =>
-          match expose_sort (C.Decl next na None domain :: delta) result with
-          | Some r => Some (L.sort (Sort.sort_of_product s r))
-          | _ => None
-          end)
+          let_some r <- expose_sort_with (C.Decl next na None domain :: delta) result;;
+          ret (Some (L.sort (Sort.sort_of_product s r))))
     | L.lam na domain body =>
         under na domain body
-          (fun _ B => Some (L.prod na domain (L.abstract_at next 0 B)))
+          (fun _ B => ret (Some (L.prod na domain (L.abstract_at next 0 B))))
     | L.letin na value domain body =>
         if R.validb delta value && binder_validb delta body then
-          match domain_for delta na (infer remaining next delta) domain,
-                infer remaining next delta value with
-          | Some _, Some actual =>
-              if same_type delta actual domain then
-                option_map (fun T => L.instantiate [value] (L.abstract_at next 0 T))
-                  (infer remaining (Pos.succ next)
-                    (C.Decl next na (Some value) domain :: delta)
-                    (L.instantiate [L.fvar next] body))
-              else None
-          | _, _ => None
-          end
-        else None
+          let_some _ <- domain_for_with delta na (infer_with remaining next delta) domain;;
+          let_some actual <- infer_with remaining next delta value;;
+          same <- same_type_with delta actual domain;;
+          if (same : bool) then
+            let_some T <- infer_with remaining (Pos.succ next)
+              (C.Decl next na (Some value) domain :: delta)
+              (L.instantiate [L.fvar next] body);;
+            ret (Some (L.instantiate [value] (L.abstract_at next 0 T)))
+          else ret None
+        else ret None
     | L.app head arguments =>
-        match infer_saturated delta (infer remaining next delta) head arguments with
-        | Some result => Some result
+        saturated <- infer_saturated_with delta (infer_with remaining next delta) head arguments;;
+        match saturated with
+        | Some result => ret (Some result)
         | None =>
-            match infer remaining next delta head with
-            | Some T => infer_arguments delta (infer remaining next delta) T arguments
-            | None => None
-            end
+            let_some T <- infer_with remaining next delta head;;
+            infer_arguments_with delta (infer_with remaining next delta) T arguments
         end
     | L.proj p receiver =>
-        match infer remaining next delta receiver with
-        | Some T =>
-            match reduce_type delta T with
-            | Some exposed =>
-                R.then_read (direct_projection_result declarations p
-                  (L.close (C.assignment delta) receiver) (L.close (C.assignment delta) exposed))
-                  (R.read delta)
-            | None => None
-            end
-        | None => None
-        end
-    | _ => TemplateLNAtomicInference.infer declarations valid_sort valid_instance delta raw
+        let_some T <- infer_with remaining next delta receiver;;
+        let_some exposed <- reduce delta T;;
+        ret (R.then_read (direct_projection_result declarations p
+          (L.close (C.assignment delta) receiver) (L.close (C.assignment delta) exposed))
+          (R.read delta))
+    | _ => ret (TemplateLNAtomicInference.infer declarations valid_sort valid_instance delta raw)
     end
   end.
+
 (** Check the expected sort and compare the inferred carrier with the
     expected type using exact equality and bounded root reduction. *)
-Definition check fuel next delta raw expected : option sort :=
-  match R.then_read (infer fuel next delta expected) (expose_sort delta),
-        infer fuel next delta raw with
-  | Some s, Some actual =>
-      if same_type delta actual expected then Some s else None
-  | _, _ => None
-  end.
+Definition check_with fuel next delta raw expected : M (option sort) :=
+  let_some sort_type <- infer_with fuel next delta expected;;
+  let_some s <- expose_sort_with delta sort_type;;
+  let_some actual <- infer_with fuel next delta raw;;
+  same <- same_type_with delta actual expected;;
+  ret (if (same : bool) then Some s else None).
+End Inference.
+
+Definition expose_sort := @expose_sort_with (fun X => X) id_monad reduce_type.
+Definition domain_for := @domain_for_with (fun X => X) id_monad reduce_type.
+Definition expose_function_type := @expose_function_type_with (fun X => X) id_monad reduce_type.
+Definition same_type := @same_type_with (fun X => X) id_monad reduce_type.
+Definition infer_arguments := @infer_arguments_with (fun X => X) id_monad reduce_type.
+Definition infer_saturated := @infer_saturated_with (fun X => X) id_monad reduce_type.
+Definition infer := @infer_with (fun X => X) id_monad reduce_type.
+Definition check := @check_with (fun X => X) id_monad reduce_type.
 
 (** Use a context that has already been read, so sibling checks can
     retain the same names in their common outer context. *)
@@ -236,6 +246,340 @@ Definition infer_template fuel context raw : option Ast.term :=
 Definition check_template fuel context raw expected : option sort :=
   R.then_read (R.read_context_from context) (fun '(next, delta) =>
     check_in_context fuel next delta raw expected).
+
+(** Type exposure always uses the same fuel and unfolding policy. The
+    declaration parameters of [reduce_type] fix the global environment, so
+    only the original local context and the LN term vary within a cache. *)
+Record reduction_entry := {
+  entry_context : C.context;
+  entry_input : L.term;
+  entry_result : L.term
+}.
+
+Fixpoint same_context (left right : C.context) : bool :=
+  match left, right with
+  | [], [] => true
+  | x :: xs, y :: ys =>
+      if Pos.eqb (C.name x) (C.name y) &&
+         ReflectEq.eqb (C.binder x) (C.binder y) &&
+         TemplateLNAlpha.equal_local (C.type x) (C.type y) then
+        match C.body x, C.body y with
+        | None, None => same_context xs ys
+        | Some a, Some b =>
+            if TemplateLNAlpha.equal_local a b then same_context xs ys else false
+        | _, _ => false
+        end
+      else false
+  | _, _ => false
+  end.
+
+Lemma same_context_sound left right : same_context left right = true -> left = right.
+Proof.
+  revert right.
+  induction left as [|[xn xb xv xt] xs IH]; intros [|[yn yb yv yt] ys]; cbn;
+    try discriminate; [reflexivity|].
+  destruct (_ && _ && _) eqn:same; [|discriminate].
+  apply Bool.andb_true_iff in same as [header ty].
+  apply Bool.andb_true_iff in header as [name binder].
+  apply Pos.eqb_eq in name. apply TemplateLNAlpha.equal_local_sound in ty.
+  destruct (eqb_spec xb yb); [|discriminate].
+  subst yn yb yt.
+  destruct xv as [x|], yv as [y|]; try discriminate.
+  - destruct (TemplateLNAlpha.equal_local x y) eqn:same; [|discriminate].
+    apply TemplateLNAlpha.equal_local_sound in same as ->.
+    intro tail. now rewrite (IH _ tail).
+  - intro tail. now rewrite (IH _ tail).
+Qed.
+
+Fixpoint find_reduction delta raw entries : option L.term :=
+  match entries with
+  | [] => None
+  | entry :: rest =>
+      if TemplateLNAlpha.equal_local raw entry.(entry_input) then
+        if same_context delta entry.(entry_context) then Some entry.(entry_result)
+        else find_reduction delta raw rest
+      else find_reduction delta raw rest
+  end.
+
+Record reduction_cache := {
+  cache_entries : list reduction_entry;
+  cache_slots : nat
+}.
+
+Definition cache_capacity := 16.
+Definition empty_reduction_cache := {| cache_entries := []; cache_slots := cache_capacity |}.
+
+Definition remember_reduction entry cache :=
+  match cache.(cache_slots) with
+  | 0 => {| cache_entries := [entry]; cache_slots := Nat.pred cache_capacity |}
+  | S remaining => {| cache_entries := entry :: cache.(cache_entries); cache_slots := remaining |}
+  end.
+
+Definition cache_compute (T : Type) := reduction_cache -> T * reduction_cache.
+
+Definition cache_monad : Monad cache_compute :=
+  {| ret _ value cache := (value, cache);
+     bind _ _ computation follow cache :=
+       let '(value, cache') := computation cache in follow value cache' |}.
+
+Definition reduce_cached delta raw : cache_compute (option L.term) := fun cache =>
+  match find_reduction delta raw cache.(cache_entries) with
+  | Some result => (Some result, cache)
+  | None =>
+      match reduce_type delta raw with
+      | Some result =>
+          (Some result, remember_reduction
+            {| entry_context := delta; entry_input := raw; entry_result := result |} cache)
+      | None => (None, cache)
+      end
+  end.
+
+Definition check_template_cached fuel context raw expected : option sort :=
+  R.then_read (R.read_context_from context) (fun '(next, delta) =>
+    R.then_read (R.read delta raw) (fun subject =>
+      R.then_read (R.read delta expected) (fun expected_type =>
+        fst (@check_with cache_compute cache_monad reduce_cached fuel next delta subject
+          expected_type empty_reduction_cache)))).
+
+Definition valid_cache cache := Forall (fun entry =>
+  reduce_type entry.(entry_context) entry.(entry_input) = Some entry.(entry_result))
+  cache.(cache_entries).
+
+Lemma find_reduction_correct delta raw cache result :
+  valid_cache cache ->
+  find_reduction delta raw cache.(cache_entries) = Some result ->
+  reduce_type delta raw = Some result.
+Proof.
+  unfold valid_cache. generalize (cache_entries cache). intros entries valid.
+  induction valid as [|entry rest correct valid IH]; cbn [find_reduction]; [discriminate|].
+  destruct (TemplateLNAlpha.equal_local raw (entry_input entry)) eqn:input; [|exact IH].
+  destruct (same_context delta (entry_context entry)) eqn:context; [|exact IH].
+  apply TemplateLNAlpha.equal_local_sound in input as ->.
+  apply same_context_sound in context as ->.
+  intros [= <-]. exact correct.
+Qed.
+
+Definition agrees {T} (computation : cache_compute T) (expected : T) :=
+  forall cache, valid_cache cache ->
+    let '(actual, cache') := computation cache in actual = expected /\ valid_cache cache'.
+
+Lemma agrees_ret {T} (value : T) : agrees (@ret cache_compute cache_monad T value) value.
+Proof. intros cache valid. now split. Qed.
+
+Lemma agrees_bind {T U} (computation : cache_compute T) (follow : T -> cache_compute U)
+    expected answer :
+  agrees computation expected ->
+  (forall value, value = expected -> agrees (follow value) answer) ->
+  agrees (@bind cache_compute cache_monad T U computation follow) answer.
+Proof.
+  intros first rest cache valid.
+  cbn [bind cache_monad].
+  specialize (first cache valid). destruct (computation cache) as [value cache'].
+  destruct first as [same valid'].
+  exact (rest value same cache' valid').
+Qed.
+
+Lemma reduce_cached_agrees delta raw : agrees (reduce_cached delta raw) (reduce_type delta raw).
+Proof.
+  intros cache valid. unfold reduce_cached.
+  destruct (find_reduction delta raw (cache_entries cache)) as [hit|] eqn:found.
+  - split; [symmetry; now apply (find_reduction_correct delta raw cache)|exact valid].
+  - destruct (reduce_type delta raw) as [result|] eqn:reduced; [|now split].
+    split; [reflexivity|].
+    unfold valid_cache, remember_reduction.
+    destruct (cache_slots cache); constructor; cbn; auto.
+Qed.
+
+Local Ltac cache_bind :=
+  eapply agrees_bind; [|let value := fresh "value" in intros value ->].
+Local Ltac cache_ret := apply agrees_ret.
+
+Lemma expose_sort_cached_agrees delta raw :
+  agrees (@expose_sort_with cache_compute cache_monad reduce_cached delta raw)
+    (expose_sort delta raw).
+Proof.
+  destruct raw; cbn [expose_sort expose_sort_with bind ret id_monad]; try cache_ret.
+  all: cache_bind; [apply reduce_cached_agrees|cache_ret].
+Qed.
+
+Lemma domain_for_cached_agrees delta na infer_cached infer_pure raw :
+  (forall term, agrees (infer_cached term) (infer_pure term)) ->
+  agrees (@domain_for_with cache_compute cache_monad reduce_cached delta na infer_cached raw)
+    (domain_for delta na infer_pure raw).
+Proof.
+  intro inferred. unfold domain_for, domain_for_with; cbn [bind ret id_monad].
+  destruct (R.validb delta raw); [|cache_ret].
+  cache_bind; [apply inferred|].
+  destruct (infer_pure raw); [|cache_ret].
+  cache_bind; [apply expose_sort_cached_agrees|cache_ret].
+Qed.
+
+Lemma expose_function_type_cached_agrees delta raw :
+  agrees (@expose_function_type_with cache_compute cache_monad reduce_cached delta raw)
+    (expose_function_type delta raw).
+Proof.
+  destruct raw; cbn [expose_function_type expose_function_type_with];
+    first [cache_ret|apply reduce_cached_agrees].
+Qed.
+
+Lemma same_type_cached_agrees delta left right :
+  agrees (@same_type_with cache_compute cache_monad reduce_cached delta left right)
+    (same_type delta left right).
+Proof.
+  unfold same_type, same_type_with; cbn [bind ret id_monad].
+  destruct (same_closed_type delta left right); [cache_ret|].
+  cache_bind; [apply reduce_cached_agrees|].
+  destruct (reduce_type delta left); [|cache_ret].
+  cache_bind; [apply reduce_cached_agrees|cache_ret].
+Qed.
+
+Lemma infer_arguments_cached_agrees delta infer_cached infer_pure function_type arguments :
+  (forall term, agrees (infer_cached term) (infer_pure term)) ->
+  agrees (@infer_arguments_with cache_compute cache_monad reduce_cached delta infer_cached
+    function_type arguments) (infer_arguments delta infer_pure function_type arguments).
+Proof.
+  intros inferred. revert function_type.
+  induction arguments as [|argument rest IH]; intro function_type;
+    cbn [infer_arguments infer_arguments_with bind ret id_monad]; [cache_ret|].
+  destruct (R.validb delta argument); [|cache_ret].
+  cache_bind; [apply expose_function_type_cached_agrees|].
+  fold expose_function_type.
+  destruct (expose_function_type delta function_type) as [exposed|]; [|cache_ret].
+  destruct exposed as [i|x|s|key instance|i instance|i n instance|i n|
+    na domain codomain|na domain body|na value domain body|f args|projection receiver];
+    try cache_ret.
+  cache_bind; [apply inferred|].
+  destruct (infer_pure argument) as [actual|]; [|cache_ret].
+  cache_bind; [apply same_type_cached_agrees|].
+  fold same_type.
+  destruct (same_type delta actual domain); [apply IH|cache_ret].
+Qed.
+
+Lemma saturated_arguments_cached_agree (check_cached : Ast.term -> Ast.term -> cache_compute bool)
+    check_pure telescope substitution args :
+  (forall raw expected, agrees (check_cached raw expected) (check_pure raw expected)) ->
+  agrees (@TemplateLNSaturated.check_arguments_with cache_compute cache_monad
+    check_cached telescope substitution args)
+    (TemplateLNSaturated.check_arguments check_pure telescope substitution args).
+Proof.
+  intros checked. revert substitution args.
+  induction telescope as [|declaration rest IH]; intros substitution args;
+    cbn [TemplateLNSaturated.check_arguments TemplateLNSaturated.check_arguments_with bind ret id_monad].
+  - cache_ret.
+  - destruct (TemplateBasicAst.decl_body declaration); [apply IH|].
+    destruct args as [|argument tail]; [cache_ret|].
+    cache_bind; [apply checked|].
+    destruct (check_pure _ _); [apply IH|cache_ret].
+Qed.
+
+Lemma saturated_result_cached_agrees (check_cached : Ast.term -> Ast.term -> cache_compute bool)
+    check_pure head arguments :
+  (forall raw expected, agrees (check_cached raw expected) (check_pure raw expected)) ->
+  agrees (@TemplateLNSaturated.infer_with cache_compute cache_monad declarations valid_instance
+    check_cached head arguments)
+    (TemplateLNSaturated.infer declarations valid_instance check_pure head arguments).
+Proof.
+  intros checked. destruct head;
+    cbn [TemplateLNSaturated.infer TemplateLNSaturated.infer_with bind ret id_monad];
+    try cache_ret.
+  - destruct (@direct_signature_lookup declarations (completed_direct_signatures declarations) ind)
+      as [[block signature]|]; [|cache_ret].
+    destruct (valid_instance (signature_universes block) u); [|cache_ret].
+    cache_bind; [apply saturated_arguments_cached_agree, checked|cache_ret].
+  - destruct (template_constructor declarations ind idx) as [[block constructor_body]|]; [|cache_ret].
+    destruct (valid_instance (Ast.Env.ind_universes block) u); [|cache_ret].
+    cache_bind; [apply saturated_arguments_cached_agree, checked|cache_ret].
+Qed.
+
+Lemma infer_saturated_cached_agrees delta infer_cached infer_pure head arguments :
+  (forall term, agrees (infer_cached term) (infer_pure term)) ->
+  agrees (@infer_saturated_with cache_compute cache_monad reduce_cached delta infer_cached
+    head arguments) (infer_saturated delta infer_pure head arguments).
+Proof.
+  intro inferred.
+  unfold infer_saturated, infer_saturated_with; cbn [bind ret id_monad].
+  destruct (@direct_saturated declarations (completed_direct_signatures declarations)
+    (L.close (C.assignment delta) head) (length arguments)); [|cache_ret].
+  cache_bind; [|cache_ret].
+  apply saturated_result_cached_agrees. intros raw expected.
+  destruct (R.read delta raw) as [arg|], (R.read delta expected) as [dom|]; try cache_ret.
+  cache_bind; [apply inferred|].
+  destruct (infer_pure arg); [apply same_type_cached_agrees|cache_ret].
+Qed.
+
+Lemma infer_cached_agrees fuel next delta raw :
+  agrees (@infer_with cache_compute cache_monad reduce_cached fuel next delta raw)
+    (infer fuel next delta raw).
+Proof.
+  revert next delta raw.
+  induction fuel as [|fuel IH]; intros next delta raw.
+  - cache_ret.
+  - destruct raw as [i|x|s|key instance|i instance|i n instance|i n|
+      na dom codom|na dom body|na v dom body|f args|projection argument];
+      cbn [infer infer_with bind ret id_monad];
+      fold infer domain_for expose_sort same_type infer_saturated infer_arguments; try cache_ret.
+    + destruct (binder_validb delta codom); [|cache_ret].
+      cache_bind; [apply domain_for_cached_agrees; apply IH|].
+      destruct (domain_for delta na (infer fuel next delta) dom); [|cache_ret].
+      cache_bind; [apply IH|].
+      destruct (infer fuel (Pos.succ next) (C.Decl next na None dom :: delta)
+        (L.instantiate [L.fvar next] codom)) as [body_type|]; [|cache_ret].
+      cache_bind; [apply expose_sort_cached_agrees|].
+      destruct (expose_sort (C.Decl next na None dom :: delta) body_type); cache_ret.
+    + destruct (binder_validb delta body); [|cache_ret].
+      cache_bind; [apply domain_for_cached_agrees; apply IH|].
+      destruct (domain_for delta na (infer fuel next delta) dom); [|cache_ret].
+      cache_bind; [apply IH|].
+      destruct (infer fuel (Pos.succ next) (C.Decl next na None dom :: delta)
+        (L.instantiate [L.fvar next] body)); cache_ret.
+    + destruct (R.validb delta v && binder_validb delta body); [|cache_ret].
+      cache_bind; [apply domain_for_cached_agrees; apply IH|].
+      destruct (domain_for delta na (infer fuel next delta) dom); [|cache_ret].
+      cache_bind; [apply IH|].
+      destruct (infer fuel next delta v) as [actual|]; [|cache_ret].
+      cache_bind; [apply same_type_cached_agrees|].
+      destruct (same_type delta actual dom); [|cache_ret].
+      cache_bind; [apply IH|].
+      destruct (infer fuel (Pos.succ next) (C.Decl next na (Some v) dom :: delta)
+        (L.instantiate [L.fvar next] body)); cache_ret.
+    + cache_bind; [apply infer_saturated_cached_agrees; apply IH|].
+      destruct (infer_saturated delta (infer fuel next delta) f args); [cache_ret|].
+      cache_bind; [apply IH|].
+      destruct (infer fuel next delta f); [|cache_ret].
+      apply infer_arguments_cached_agrees, IH.
+    + cache_bind; [apply IH|].
+      destruct (infer fuel next delta argument) as [receiver_type|]; [|cache_ret].
+      cache_bind; [apply reduce_cached_agrees|].
+      destruct (reduce_type delta receiver_type); cache_ret.
+Qed.
+
+Lemma check_cached_agrees fuel next delta raw expected :
+  agrees (@check_with cache_compute cache_monad reduce_cached fuel next delta raw expected)
+    (check fuel next delta raw expected).
+Proof.
+  unfold check, check_with; cbn [bind ret id_monad].
+  fold infer expose_sort same_type.
+  cache_bind; [apply infer_cached_agrees|].
+  destruct (infer fuel next delta expected) as [sort_type|]; [|cache_ret].
+  cache_bind; [apply expose_sort_cached_agrees|].
+  destruct (expose_sort delta sort_type); [|cache_ret].
+  cache_bind; [apply infer_cached_agrees|].
+  destruct (infer fuel next delta raw); [|cache_ret].
+  cache_bind; [apply same_type_cached_agrees|cache_ret].
+Qed.
+
+Theorem check_template_cached_spec fuel context raw expected :
+  check_template_cached fuel context raw expected = check_template fuel context raw expected.
+Proof.
+  unfold check_template_cached, check_template, check_in_context, R.then_read.
+  destruct (R.read_context_from context) as [[next delta]|]; [|reflexivity].
+  destruct (R.read delta raw) as [subject|], (R.read delta expected) as [expected_type|];
+    try reflexivity.
+  pose proof (check_cached_agrees fuel next delta subject expected_type
+    empty_reduction_cache ltac:(constructor)) as agreement.
+  now destruct (@check_with cache_compute cache_monad reduce_cached fuel next delta subject
+    expected_type empty_reduction_cache) as [actual cache], agreement.
+Qed.
 
 End Algorithm.
 
@@ -300,8 +644,8 @@ Proof.
   intros realized annotation observed.
   assert (view : inferred_type = L.sort s \/
     reduce_type declarations delta inferred_type = Some (L.sort s)).
-  { unfold expose_sort in observed.
-    destruct inferred_type; try (injection observed as <-; now left).
+  { destruct inferred_type; cbn [expose_sort expose_sort_with bind ret id_monad] in observed;
+      try (injection observed as <-; now left).
     all: match type of observed with
       | (match reduce_type ?decls ?ctx ?ty with _ => _ end) = _ =>
         destruct (reduce_type decls ctx ty) as [exposed|]; [|discriminate]
@@ -330,12 +674,17 @@ Lemma domain_for_sound delta Gamma na infer_domain domain s
       (trans source = L.close (C.assignment delta) domain) *
       (relevance_of_sort s = na.(binder_relevance)) } ∥.
 Proof.
-  unfold domain_for, R.then_read.
+  unfold domain_for, domain_for_with; cbn [bind ret id_monad].
   destruct (R.validb delta domain) eqn:valid; [|discriminate].
   destruct (infer_domain domain) as [T|] eqn:domain_run; [|discriminate].
+  intro observed.
+  change (match expose_sort declarations delta T with
+          | Some r => if eqb (relevance_of_sort r) na.(binder_relevance) then Some r else None
+          | None => None
+          end = Some s) in observed.
   destruct (expose_sort declarations delta T) as [s0|] eqn:exposed; [|discriminate].
   destruct (eqb_spec (relevance_of_sort s0) na.(binder_relevance)); [|discriminate].
-  intros [= <-]. split; [now apply R.validb_sound|].
+  injection observed as <-. split; [now apply R.validb_sound|].
   destruct (sound _ eq_refl) as [annotation].
   destruct (expose_sort_sound _ _ _ _ _ realized annotation exposed) as [[source [sorted erased]]].
   constructor. exists source. auto.
@@ -369,7 +718,7 @@ Lemma retype_checked delta Gamma raw actual expected T s :
 Proof.
   intros realized [source U typed erased erased_U] sorted_T erased_T.
   destruct (annotated_typing_boundary (wfΣ := wfSigma) typed) as [sU sorted_U].
-  unfold same_type. destruct (same_closed_type delta actual expected) eqn:equal.
+  unfold same_type, same_type_with; cbn [bind ret id_monad]. destruct (same_closed_type delta actual expected) eqn:equal.
   - intros _. destruct (closed_types_chain _ _ _ _ _ _ _ _
       sorted_U sorted_T erased_U erased_T equal) as [chain].
     constructor. refine {| A.checked_term := source; A.checked_closes := erased |}.
@@ -438,7 +787,7 @@ Lemma expose_function_type_sound delta Gamma head raw result :
 Proof.
   intros realized [source carrier typed erased erased_carrier].
   destruct (annotated_typing_boundary (wfΣ := wfSigma) typed) as [s sorted].
-  unfold expose_function_type. destruct raw;
+  destruct raw; cbn [expose_function_type expose_function_type_with bind ret id_monad];
     try (intros [= <-]; constructor; exact
       {| A.annotated_term := source; A.annotated_type := carrier;
          A.annotated_typing := typed; A.annotated_term_closes := erased;
@@ -464,12 +813,15 @@ Lemma infer_arguments_sound delta Gamma infer_argument arguments :
 Proof.
   intros realized sound. induction arguments as [|argument rest IH];
     intros head function_type result head_annotation computed.
-  - cbn [infer_arguments] in computed. inversion computed; subst result.
+  - cbn [infer_arguments infer_arguments_with bind ret id_monad] in computed. inversion computed; subst result.
     destruct head_annotation as [source carrier typed erased type_erased].
     constructor. refine {| A.annotated_term := source; A.annotated_type := carrier;
       A.annotated_typing := typed; A.annotated_type_closes := type_erased |}.
     cbn [L.close L.close_at map]. now rewrite AstUtils.mkApps_nil.
-  - cbn [infer_arguments] in computed.
+  - cbn [infer_arguments infer_arguments_with bind ret id_monad] in computed.
+    fold (expose_function_type declarations delta function_type) in computed.
+    fold (same_type declarations delta) in computed.
+    fold (infer_arguments declarations delta infer_argument) in computed.
     destruct (R.validb delta argument) eqn:valid; [|discriminate].
     destruct (expose_function_type declarations delta function_type) as [exposed|]
       eqn:exposed_run; [|discriminate].
@@ -532,7 +884,8 @@ Lemma infer_saturated_sound delta Gamma infer_argument head arguments result :
   infer_saturated declarations valid_instance delta infer_argument head arguments = Some result ->
   ∥ A.annotation Sigma delta Gamma (L.app head arguments) result ∥.
 Proof.
-  intros realized sound. unfold infer_saturated, R.then_read.
+  intros realized sound. unfold infer_saturated, infer_saturated_with; cbn [bind ret id_monad].
+  fold (same_type declarations delta).
   set (close := L.close (C.assignment delta)).
   destruct (@direct_saturated declarations (completed_direct_signatures declarations)
     (close head) (length arguments)); [|discriminate].
@@ -545,10 +898,12 @@ Proof.
         end
     | _, _ => false
     end).
+  intro answer.
+  change (R.then_read (TemplateLNSaturated.infer declarations valid_instance check_arg
+    (close head) (map close arguments)) (R.read delta) = Some result) in answer.
   destruct (TemplateLNSaturated.infer declarations valid_instance check_arg
     (close head) (map close arguments)) as [result_type|] eqn:run; [|discriminate].
-  intro read_result.
-  destruct (R.read_sound _ _ _ read_result) as [_ result_erased].
+  destruct (R.read_sound _ _ _ answer) as [_ result_erased].
   assert (check_sound : forall raw, In raw (map close arguments) -> forall A s,
     Sigma ⨾ Gamma ⊢ A : tSort s -> check_arg raw (trans A) = true ->
     ∥ { source : term & (Sigma ⨾ Gamma ⊢ source : A) * (trans source = raw) } ∥).
@@ -582,7 +937,11 @@ Proof.
   induction fuel as [|fuel IH]; intros next delta Gamma raw result realization above;
     [discriminate|].
   destruct raw as [i|x|s|key instance|i instance|i n instance|i n|
-    na dom codom|na dom body|na v dom body|f args|projection argument]; cbn [infer];
+    na dom codom|na dom body|na v dom body|f args|projection argument];
+    cbn [infer infer_with bind ret id_monad];
+    fold (infer declarations valid_sort valid_instance fuel)
+      (domain_for declarations) (expose_sort declarations) (same_type declarations)
+      (infer_saturated declarations valid_instance) (infer_arguments declarations);
     try (eapply TemplateLNAtomicInference.infer_sound; eassumption).
   - binder_setup.
     destruct (expose_sort declarations (C.Decl next na None dom :: delta) body_type)
@@ -693,7 +1052,9 @@ Theorem check_sound fuel next delta Gamma raw expected s :
       A.checked Sigma delta Gamma raw T } ∥.
 Proof.
   intros realized above.
-  unfold check, R.then_read.
+  unfold check, check_with; cbn [bind ret id_monad].
+  fold (infer declarations valid_sort valid_instance fuel next delta)
+    (expose_sort declarations delta) (same_type declarations delta).
   destruct (inferred fuel next delta expected) as [sort_type|] eqn:expected_run;
     [|discriminate].
   destruct (expose_sort declarations delta sort_type) as [r|] eqn:exposed; [|discriminate].

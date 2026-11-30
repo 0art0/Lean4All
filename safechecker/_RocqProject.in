@@ -472,6 +472,7 @@ theories/template-typechecker/TemplateLNContexts.v
 theories/template-typechecker/TemplateLNTyping.v
 theories/template-typechecker/TemplateLNReduction.v
 theories/template-typechecker/TemplateLNReadback.v
+theories/template-typechecker/TemplateLNKernelReadback.v
 theories/template-typechecker/TemplateLNReconstruction.v
 theories/template-typechecker/TemplateLNBinderStep.v
 theories/template-typechecker/TemplateLNAlpha.v
@@ -483,6 +484,7 @@ theories/template-typechecker/TemplateLNSaturated.v
 theories/template-typechecker/TemplateLNBinderInference.v
 theories/template-typechecker/TemplateLNCaseInference.v
 theories/template-typechecker/TemplateLNRecursiveInference.v
+theories/template-typechecker/TemplateLNComplete.v
 theories/template-typechecker/TemplateLNConstantCheck.v
 theories/template-typechecker/TemplateLNEnvironment.v
 theories/template-typechecker/TemplateLNInferenceComparison.v

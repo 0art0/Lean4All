@@ -17,52 +17,62 @@ Import ListNotations.
 
 Module TemplateLNSaturated.
 
-Fixpoint check_arguments (check : Ast.term -> Ast.term -> bool)
-    (telescope : Ast.Env.context) (substitution arguments : list Ast.term) : bool :=
+Section Algorithm.
+Context {M : Type -> Type} {monad : Monad M}.
+Import MRMonadNotation.
+Local Open Scope monad_scope.
+
+Fixpoint check_arguments_with (check : Ast.term -> Ast.term -> M bool)
+    (telescope : Ast.Env.context) (substitution arguments : list Ast.term) : M bool :=
   match telescope with
-  | [] => match arguments with [] => true | _ => false end
+  | [] => ret (match arguments with [] => true | _ => false end)
   | declaration :: rest =>
       match TemplateBasicAst.decl_body declaration with
       | Some value =>
-          check_arguments check rest (TemplateSyntaxSharing.shared_subst0 substitution value :: substitution) arguments
+          check_arguments_with check rest
+            (TemplateSyntaxSharing.shared_subst0 substitution value :: substitution) arguments
       | None =>
           match arguments with
-          | [] => false
+          | [] => ret false
           | argument :: tail =>
-              if check argument (TemplateSyntaxSharing.shared_subst0 substitution (TemplateBasicAst.decl_type declaration))
-              then check_arguments check rest (argument :: substitution) tail
-              else false
+              accepted <- check argument
+                (TemplateSyntaxSharing.shared_subst0 substitution (TemplateBasicAst.decl_type declaration));;
+              if (accepted : bool) then check_arguments_with check rest (argument :: substitution) tail
+              else ret false
           end
       end
   end.
 
-Definition infer declarations (valid_instance : universes_decl -> Instance.t -> bool)
-    check head (arguments : list Ast.term) : option Ast.term :=
+Definition infer_with declarations (valid_instance : universes_decl -> Instance.t -> bool)
+    check head (arguments : list Ast.term) : M (option Ast.term) :=
   match head with
   | Ast.tInd ind instance =>
       match @direct_signature_lookup declarations (completed_direct_signatures declarations) ind with
       | Some (block, signature) =>
           if valid_instance block.(signature_universes) instance then
-            if check_arguments check (direct_signature_telescope instance block signature) [] arguments
-            then Some (Ast.tSort (subst_instance_sort instance signature.(signature_sort)))
-            else None
-          else None
-      | None => None
+            accepted <- check_arguments_with check (direct_signature_telescope instance block signature) [] arguments;;
+            ret (if (accepted : bool) then Some (Ast.tSort (subst_instance_sort instance signature.(signature_sort)))
+                 else None)
+          else ret None
+      | None => ret None
       end
   | Ast.tConstruct ind index instance =>
       match template_constructor declarations ind index with
       | Some (block, constructor_body) =>
           if valid_instance block.(Ast.Env.ind_universes) instance then
             let telescope := template_constructor_telescope ind instance block constructor_body in
-            if check_arguments check telescope [] arguments
-            then Some (direct_constructor_result ind instance block constructor_body
-              (List.rev telescope) arguments)
-            else None
-          else None
-      | None => None
+            accepted <- check_arguments_with check telescope [] arguments;;
+            ret (if (accepted : bool) then Some (direct_constructor_result ind instance block constructor_body
+              (List.rev telescope) arguments) else None)
+          else ret None
+      | None => ret None
       end
-  | _ => None
+  | _ => ret None
   end.
+End Algorithm.
+
+Definition check_arguments := @check_arguments_with (fun X => X) id_monad.
+Definition infer := @infer_with (fun X => X) id_monad.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -93,7 +103,7 @@ Proof.
   revert substitution arguments.
   induction telescope as [|declaration rest IH]; intros substitution arguments accepted.
   - destruct arguments; [apply hasdef_ret|discriminate].
-  - cbn [check_arguments direct_arguments] in *.
+  - cbn [check_arguments check_arguments_with direct_arguments bind ret id_monad] in *.
     destruct (TemplateBasicAst.decl_body declaration) as [value|].
     + now apply IH.
     + destruct arguments as [|argument tail]; [discriminate|].
@@ -146,7 +156,7 @@ Theorem infer_sound head arguments result :
 Proof.
   intros sound.
   pose proof (contract := completed_direct_environment_contract wfSigma declarations translated).
-  destruct head; cbn [infer]; try discriminate.
+  destruct head; cbn [infer infer_with bind ret id_monad]; fold check_arguments; try discriminate.
   - destruct (@direct_signature_lookup declarations signatures ind) as [[sm sb]|] eqn:lookup;
       [|discriminate].
     destruct (valid_instance sm.(signature_universes) u) eqn:valid; [|discriminate].

@@ -766,3 +766,131 @@ environment-pilot results are recorded in the preceding milestone.
 
 See the [validation receipt](../tools/benchmarks/ln-checker-m0/record-eta-validation.json)
 and [assumption output](../tools/benchmarks/ln-checker-m0/record-eta-assumptions.txt).
+
+### Verified cache for bounded type reduction
+
+With caching enabled, the constant probe starts a fresh Rocq cache for each
+declaration. A lookup checks the exact locally nameless term and local context,
+including binder annotations, types, and optional definition bodies. The global
+declarations and unfolding policy are fixed for the probe, and the reducer
+always uses eight steps. The table retains up to 16 successful reductions and
+starts a new table when full.
+
+The cache invariant ties every stored result to the existing reducer.
+`check_template_cached_spec` proves equality with the cache-free checker,
+including declines. Both versions share the inference algorithm. The cache
+regressions exercise a repeated lookup and two contexts that bind the same
+positive name to different definitions.
+
+The default checker uses the cache-free path. Set
+`ROCQ4ALL_LN_PILOT_CACHE=1` to enable the verified cache in the native pilot.
+Run `pilot.exe INPUT --probe` with the flag set to `0` and `1` to measure
+the constant probe alone. The output gives the number of declarations
+probed, the number accepted, and the accumulated probe time in seconds.
+
+Three alternating pairs per input and fuel used the same native executable
+with caching disabled and enabled. Median probe times in seconds were:
+
+| Original export | Inference fuel | Cache disabled | Cache enabled |
+| --- | ---: | ---: | ---: |
+| Int32 | 8 | 0.802 | 0.788 |
+| Int32 | 64 | 3.196 | 3.580 |
+| DTreeMap | 8 | 0.384 | 0.384 |
+| DTreeMap | 64 | 1.559 | 1.544 |
+
+The probe acceptance counts matched in each pair. The cache remains opt-in
+because it did not yield a consistent speedup on these inputs.
+
+All 147 LN examples passed with ordinary universe checking. At fuel 64 the
+pilot retained 107 direct accepts across 141 matching constant verdicts.
+At fuel 8 both cache modes had 82 direct accepts across 134 import
+declarations. The reference and cache-enabled checks produced identical
+outputs for nine accepted environments, including the original S1.r5 and
+Int32 exports. Checking times for those exports were 16.58/9.36 ms and
+53.88/50.91 s for LN/reference, respectively. The DTreeMap
+`balanceL._proof_12` shortcut declined in both cache modes and the staged
+checks accepted it. The reported assumptions were a subset of the reference
+audit.
+
+See the [validation receipt](../tools/benchmarks/ln-checker-m0/verified-cache-validation.json)
+and [assumption output](../tools/benchmarks/ln-checker-m0/verified-cache-assumptions.txt).
+
+## Fuel-free checking for ordinary constants
+
+`TemplateLNKernelReadback` uses binder depth to distinguish bound indices
+from positive free names in full kernel syntax. It retains original case,
+projection, recursion, and primitive metadata, and proves that closing a
+read term recovers the original syntax. In-scope free names are stable
+when the context grows.
+Out-of-scope relative indices survive the round trip so checking can reject
+them.
+
+`TemplateLNComplete` traverses the encoded syntax by structural recursion
+and invokes the certified direct rules on original rule inputs. Local weak-head
+exposure and cumulativity use the configured reference backend. Its existing
+deep-normalization and injectivity premises certify those requests, including
+the reference proof-irrelevance path. The actual guard checks the original
+fixpoint or cofixpoint block in its original context. The proof establishes
+exact agreement with reference inference on raw inputs. It derives
+definedness and annotated soundness in well-formed contexts, and acceptance
+of typed erasures, including a sorted inferred type that raises to the source
+type.
+
+`ROCQ4ALL_LN_PILOT_COMPLETE=1` selects the fuel-free ordinary-constant
+worker. It checks the original cast views and returns the same checked
+constant view using the reference completeness assumptions, including guard
+completeness. The environment entry retains the dedicated inductive,
+registered-primitive, and quotient paths. The bounded pilot remains the
+default.
+
+The pilot ran with fuel set to zero and the cache disabled. It matched all
+141 reference constant verdicts and produced identical checked output for
+ten accepted environments. Both workers declined the dangling-index
+environment. Complete and reference checking took 9.43/9.25 ms on S1.r5,
+54.43/51.78 s on Int32, and 23.09/22.01 s on DTreeMap. The validation
+includes 153 Rocq examples with normal universe checking and an assumptions
+audit within the existing reference audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/completeness-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/completeness-assumptions.txt)
+
+## Skip closed subtrees during kernel readback
+
+The complete worker now uses the existing syntax summary to skip canonical
+subtrees whose variables are bound at the current cutoff. The same traversal
+handles encoding and decoding. `map_free_skipping_exact` proves equality
+with the original traversal on every input, including noncanonical terms.
+
+The complete pilot matched all 141 constant verdicts and produced identical
+checked output on ten accepted environments. All 153 Rocq examples passed.
+Complete/reference checking took 9.06/9.09 ms on S1.r5, 51.06/51.36 s on
+Int32, and 21.42/22.37 s on DTreeMap. These are single-run timings.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/closed-summary-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/closed-summary-assumptions.txt)
+
+## Route list equality through ordinary conversion
+
+An explicit `BEq.beq` application at a `List` carrier now goes through
+the ordinary converter without the speculative arithmetic inference pass.
+The selector only controls whether to try that proposal. Conversion still
+checks the original operands. Scalar requests keep their existing schedule.
+The probe agreement and readiness proofs cover the new selector, and two
+scheduling examples cover list deferral and scalar selection.
+
+On a dependency-closed slice of the pinned CSLib export, the complete
+checker checked `Lean.Grind.Ring.OfSemiring.mul_helper@0` in 62.22 s
+after the change, compared with 99.39 s before it. Both runs accepted
+and produced the same checked declaration as their reference run.
+`CommRing.orzechProperty@0` took 130.17 s before and 128.49 s after
+on the same slice. These are single-run timings.
+
+The complete pilot matched 141 constant verdicts and returned identical
+checked output on ten accepted environments. Both workers declined the
+dangling-index fixture. Complete/reference checking took 9.26/9.08 ms
+on S1.r5, 53.38/52.52 s on Int32, and 21.92/23.43 s on DTreeMap. The
+45-module rebuild used normal universe checking. The assumptions audit
+stayed within the reference audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/list-conversion-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/list-conversion-assumptions.txt)

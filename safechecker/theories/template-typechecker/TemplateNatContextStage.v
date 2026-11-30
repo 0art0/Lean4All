@@ -468,8 +468,25 @@ Definition arithmetic_literal_carrier lhs rhs :=
  | None => match arithmetic_scalar_numeral rhs with
    | Some (ind, _) => Some ind | None => None end
  end.
+(** List equality is already handled by ordinary reduction and comparison.
+    Running the arithmetic inference proposal on it can check every element
+    twice, once to recover the carrier and again during conversion. These
+    names only defer the proposal. *)
+Definition arithmetic_list_beq raw :=
+ match AstUtils.decompose_app raw with
+ | (Ast.tConst key _, carrier :: _) =>
+   String.prefix "[""BEq"",""beq""]@"%bs key.2 &&
+   match fst (AstUtils.decompose_app carrier) with
+   | Ast.tInd ind _ => String.prefix "[""List""]@"%bs ind.(inductive_mind).2
+   | _ => false end
+ | _ => false end.
+
+Definition arithmetic_inference_selected declarations t u :=
+ negb (arithmetic_list_beq t || arithmetic_list_beq u) &&
+ arithmetic_oracle_terms_selected declarations t u.
+
 Definition arithmetic_inference_probe declarations universes valid_sort valid_instance guard Γ t u :=
- if arithmetic_oracle_terms_selected declarations t u then
+ if arithmetic_inference_selected declarations t u then
   template_conversion_proposal_with
    (@template_split_execute declarations universes (template_completed_backend declarations universes))
    (arithmetic_oracle_proposal declarations universes valid_sort valid_instance guard) Γ t u
@@ -2625,13 +2642,13 @@ Lemma arithmetic_inference_probe_reference Γ t u answer :
  arithmetic_inference_probe declarations (template_universes Σ) valid_sort valid_instance guard Γ t u
   ↦ Some answer -> retained Γ t u ↦ Some answer.
 Proof.
- change ((if arithmetic_oracle_terms_selected declarations t u then
+ change ((if arithmetic_inference_selected declarations t u then
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
    (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   else p_ret None) ↦ Some answer -> retained Γ t u ↦ Some answer).
- destruct (arithmetic_oracle_terms_selected declarations t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
+ destruct (arithmetic_inference_selected declarations t u); [|intro impossible;apply template_probe_return_inv in impossible;discriminate].
  unfold template_conversion_proposal_with. intro observed.
  apply template_probe_bind_inv in observed as [[A|] [left rest]].
  2: { apply template_probe_return_inv in rest. discriminate. }
@@ -2653,13 +2670,13 @@ Lemma arithmetic_inference_probe_from_reference Γ t u result :
   valid_sort valid_instance guard Γ t u ↦ proposed.
 Proof.
  intro computed.
- change (exists proposed, (if arithmetic_oracle_terms_selected declarations t u then
+ change (exists proposed, (if arithmetic_inference_selected declarations t u then
   template_conversion_proposal_with
    (@template_split_execute declarations (template_universes Σ)
     (template_completed_backend declarations (template_universes Σ)))
    (arithmetic_oracle_proposal declarations (template_universes Σ) valid_sort valid_instance guard) Γ t u
   else p_ret None) ↦ proposed).
- destruct (arithmetic_oracle_terms_selected declarations t u).
+ destruct (arithmetic_inference_selected declarations t u).
  - eapply template_conversion_proposal_total; [|exact computed].
    eapply arithmetic_oracle_proposal_total; eassumption.
  - exists None. apply hasdef_ret.

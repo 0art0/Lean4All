@@ -11,6 +11,18 @@ let elapsed operation =
 
 let verdict = function Some _ -> "accepted" | None -> "declined"
 
+let complete =
+  match Sys.getenv_opt "ROCQ4ALL_LN_PILOT_COMPLETE" with
+  | None | Some "0" -> false
+  | Some "1" -> true
+  | Some _ -> invalid_arg "ROCQ4ALL_LN_PILOT_COMPLETE must be 0 or 1"
+
+let use_cache =
+  match Sys.getenv_opt "ROCQ4ALL_LN_PILOT_CACHE" with
+  | None | Some "0" -> false
+  | Some "1" -> true
+  | Some _ -> invalid_arg "ROCQ4ALL_LN_PILOT_CACHE must be 0 or 1"
+
 let fuel =
   let budget =
     match Sys.getenv_opt "ROCQ4ALL_LN_PILOT_FUEL" with
@@ -52,7 +64,7 @@ let same_environment left right =
 let check_environment raw =
   let execute computation = computation.Partial.value (Obj.repr ()) in
   let result, fast = elapsed (fun () ->
-    execute (LNComparisonPilot.pilot_ln_environment fuel raw)) in
+    execute (LNComparisonPilot.pilot_ln_environment complete use_cache fuel raw)) in
   Printf.eprintf "LN environment %s %.9fs\n%!" (verdict result) fast;
   let reference, base = elapsed (fun () ->
     execute (LNComparisonPilot.pilot_reference_environment raw)) in
@@ -82,6 +94,9 @@ let () =
   in
   if name_filter = Some "--environment" then check_environment raw
   else begin
+    let probe_only = name_filter = Some "--probe" in
+    if complete && probe_only then invalid_arg "--probe measures the bounded checker";
+    let probes = ref 0 and accepted_probes = ref 0 and probe_seconds = ref 0. in
     let env_universes = raw.Ast.Env.universes in
     let retro = raw.Ast.Env.retroknowledge in
     let views = TemplateKernelView.kernel_decls_view env_universes retro raw.Ast.Env.declarations in
@@ -90,53 +105,70 @@ let () =
       let levels = TemplateDirectUniverseLevels.direct_ext_levels env_universes udecl in
       let constraints = TemplateDirectUniverseLevels.direct_ext_constraints env_universes udecl in
       let prepared = UniversesDec.prepare_universes constraints in
-      let universes = TemplateConversion.template_prepared_universes prepared retro
-        (TemplateConversion.template_summary_of prefix) in
       let sort = TemplateDirectUniverseLevels.direct_sortb true levels in
       let instance = TemplateDirectCheck.direct_prepared_instanceb levels prepared in
       let signatures = TemplateDirectConversionModel.completed_direct_signatures prefix in
-      let guard = TemplateGuardSpecification.template_recursive_guard Driver.executable_template_guard
-        env_universes udecl retro (TemplateStaged.stage_completed prefix) in
       let view = TemplateDirectCheckEliminations.direct_cast_view prefix signatures instance in
-      let shortcut =
+      if probe_only then begin
         match constant.Ast.Env.cst_quot, constant.Ast.Env.cst_body with
         | None, Some body ->
             let expected = view constant.Ast.Env.cst_type in
             let body = view body in
-            let relevance = constant.Ast.Env.cst_relevance in
-            let backend = TemplateNatStagedContext.arithmetic_staged_context_driver
-              prefix universes sort instance guard in
-            force (LN.with_fallback prefix sort instance fuel relevance expected body
-              (fun () ->
-                LN.check_elimination_body prefix universes backend sort instance guard fuel
-                  relevance expected body (fun () -> Partial.p_ret None)))
-        | _ -> None
-      in
-      let result, fast = elapsed (fun () ->
-        force (LN.check_staged prefix universes sort instance guard fuel retro name constant)) in
-      let reference, base = elapsed (fun () ->
-        force (TemplateNatStagedContext.direct_arithmetic_constant_check prefix universes sort instance guard retro name constant)) in
-      Printf.printf "CHECK %s %s %s %s %.9f %.9f\n%!" (Byte_string.to_string (snd name))
-        (verdict shortcut) (verdict result) (verdict reference) fast base;
-      match result, reference with
-      | None, None -> ()
-      | Some a, Some b when
-        TemplateSyntaxEquality.eqb_template_term a.Ast.Env.cst_type b.Ast.Env.cst_type &&
-        (match a.Ast.Env.cst_body, b.Ast.Env.cst_body with
-         | None, None -> true
-         | Some x, Some y -> TemplateSyntaxEquality.eqb_template_term x y
-         | _ -> false) -> ()
-      | _ -> failwith "LN and reference disagree"
+            let result, seconds = elapsed (fun () ->
+              LN.probe_with_cache use_cache prefix sort instance fuel
+                constant.Ast.Env.cst_relevance expected body) in
+            incr probes;
+            if Stdlib.Option.is_some result then incr accepted_probes;
+            probe_seconds := !probe_seconds +. seconds
+        | _ -> ()
+      end else begin
+        let universes = TemplateConversion.template_prepared_universes prepared retro
+          (TemplateConversion.template_summary_of prefix) in
+        let guard = TemplateGuardSpecification.template_recursive_guard Driver.executable_template_guard
+          env_universes udecl retro (TemplateStaged.stage_completed prefix) in
+        let shortcut =
+          if complete then None else
+          match constant.Ast.Env.cst_quot, constant.Ast.Env.cst_body with
+          | None, Some body ->
+              let expected = view constant.Ast.Env.cst_type in
+              let body = view body in
+              let relevance = constant.Ast.Env.cst_relevance in
+              let backend = TemplateNatStagedContext.arithmetic_staged_context_driver
+                prefix universes sort instance guard in
+              force (LN.with_fallback_with_cache use_cache prefix sort instance fuel relevance expected body
+                (fun () ->
+                  LN.check_elimination_body prefix universes backend sort instance guard fuel
+                    relevance expected body (fun () -> Partial.p_ret None)))
+          | _ -> None
+        in
+        let result, fast = elapsed (fun () ->
+          force (LN.check_staged_with_mode complete use_cache prefix universes sort instance guard fuel retro name constant)) in
+        let reference, base = elapsed (fun () ->
+          force (TemplateNatStagedContext.direct_arithmetic_constant_check prefix universes sort instance guard retro name constant)) in
+        Printf.printf "CHECK %s %s %s %s %.9f %.9f\n%!" (Byte_string.to_string (snd name))
+          (if complete then "complete" else verdict shortcut) (verdict result) (verdict reference) fast base;
+        match result, reference with
+        | None, None -> ()
+        | Some a, Some b when
+          TemplateSyntaxEquality.eqb_template_term a.Ast.Env.cst_type b.Ast.Env.cst_type &&
+          (match a.Ast.Env.cst_body, b.Ast.Env.cst_body with
+           | None, None -> true
+           | Some x, Some y -> TemplateSyntaxEquality.eqb_template_term x y
+           | _ -> false) -> ()
+        | _ -> failwith "LN and reference disagree"
+      end
     in
     let rec loop raws views =
       match raws, views with
       | [], [] -> ()
       | ((name, Ast.Env.ConstantDecl constant)::rest), _::tail ->
-          if (match name_filter with None -> true | Some n -> n = Byte_string.to_string (snd name))
+          if probe_only || (match name_filter with None -> true | Some n -> n = Byte_string.to_string (snd name))
           then check name constant tail;
           loop rest tail
       | _::rest, _::tail -> loop rest tail
       | _ -> failwith "raw and canonical prefixes differ in size"
     in
-    loop raw.Ast.Env.declarations views
+    loop raw.Ast.Env.declarations views;
+    if probe_only then
+      Printf.printf "PROBE %d %d %.9f\n%!" !probes !accepted_probes !probe_seconds
   end

@@ -17,11 +17,11 @@ Local Open Scope type_scope.
 
 Module TemplateLNEnvironment.
 Section Algorithm.
-Context (sprop : bool) (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
+Context (complete use_cache sprop : bool) (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (fuel : nat) (univs : ContextSet.t)
   (retro : MetaRocq.Common.Environment.Retroknowledge.t).
 
-Definition check_declaration :
+Definition check_declaration_with_mode :
     Ast.Env.global_declarations -> kername -> Ast.Env.global_decl ->
     partial (option Ast.Env.global_decl) :=
   let ambient := prepare_ambient_universes univs in
@@ -40,7 +40,7 @@ Definition check_declaration :
           let prepared := direct_declaration_universes univs ambient udecl in
           let valid_instance := direct_prepared_instanceb levels prepared in
           let ext := (direct_prefix univs retro decls, udecl) in
-          direct_bind (TemplateLNConstantCheck.check_staged decls
+          direct_bind (TemplateLNConstantCheck.check_staged_with_mode complete use_cache decls
             (template_prepared_universes prepared retro (template_summary_of decls))
             (direct_sortb sprop levels) valid_instance (guard ext) fuel retro kn c)
             (fun checked => p_ret (Some (Ast.Env.ConstantDecl checked)))
@@ -51,9 +51,9 @@ Definition check_declaration :
   | Ast.Env.InductiveDecl _ => reference decls kn raw
   end.
 
-Definition check_declarations : list (kername * Ast.Env.global_decl) ->
+Definition check_declarations_with_mode : list (kername * Ast.Env.global_decl) ->
     partial (option Ast.Env.global_declarations) :=
-  let check := check_declaration in
+  let check := check_declaration_with_mode in
   fix walk raws :=
     match raws with
     | [] => p_ret (Some [])
@@ -63,28 +63,38 @@ Definition check_declarations : list (kername * Ast.Env.global_decl) ->
     end.
 End Algorithm.
 
-Definition check_environment sprop guard check_ind fuel (raw : Ast.Env.global_env) :
+Definition check_declaration_with_cache := check_declaration_with_mode false.
+Definition check_declaration := check_declaration_with_cache false.
+Definition check_declarations_with_cache := check_declarations_with_mode false.
+Definition check_declarations := check_declarations_with_cache false.
+
+Definition check_environment_with_mode complete use_cache sprop guard check_ind fuel (raw : Ast.Env.global_env) :
     partial (option Ast.Env.global_env) :=
   if on_global_univs_dec raw.(Ast.Env.universes) then
-    direct_bind (check_declarations sprop guard check_ind fuel raw.(Ast.Env.universes)
+    direct_bind (check_declarations_with_mode complete use_cache sprop guard check_ind fuel raw.(Ast.Env.universes)
       raw.(Ast.Env.retroknowledge) raw.(Ast.Env.declarations))
       (fun ds => p_ret (Some (direct_prefix raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) ds)))
   else p_ret None.
+
+Definition check_environment_with_cache := check_environment_with_mode false.
+Definition check_environment := check_environment_with_cache false.
+Definition check_environment_complete sprop guard check_ind :=
+  check_environment_with_mode true false sprop guard check_ind 0.
 
 Section Correctness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   {pst : PositivityStable} {gcc : GuardCheckerCorrect}
   (guard : direct_environment_guard) (check_ind : direct_inductive_worker)
   (resources : direct_environment_resources guard check_ind)
-  (fuel : nat) (univs : ContextSet.t)
+  (complete use_cache : bool) (fuel : nat) (univs : ContextSet.t)
   (retro : MetaRocq.Common.Environment.Retroknowledge.t) (hunivs : on_global_univs univs).
 
-Lemma check_declaration_correct ds decls
+Lemma check_declaration_with_mode_correct ds decls
     (wfds : on_global_decls (lift_typing typing) univs retro ds)
     (translated : trans_global_decls ds = Some decls)
     (hretro : retroknowledge_wellformed_env (mk_global_env univs ds retro))
     (surface : surface_inductives (mk_global_env univs ds retro)) kn raw :
-  exists result, check_declaration use_sprop guard check_ind fuel univs retro decls kn raw ↦ result /\
+  exists result, check_declaration_with_mode complete use_cache use_sprop guard check_ind fuel univs retro decls kn raw ↦ result /\
     match result with
     | None => True
     | Some checked => ∥ ∑ d,
@@ -95,7 +105,7 @@ Lemma check_declaration_correct ds decls
         surface_inductives (mk_global_env univs ((kn, d) :: ds) retro) ∥
     end.
 Proof.
-  unfold check_declaration.
+  unfold check_declaration_with_mode.
   destruct raw as [rawc|rawm].
   2: exact (direct_global_declaration_correct guard check_ind resources univs retro
     hunivs ds decls wfds translated hretro surface kn (Ast.Env.InductiveDecl rawm)).
@@ -117,10 +127,10 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (guarded := resources.(direct_env_guard) _ _ wfΣ translated).
   pose proof (eq_surface := surface_inductives_quot_eq _ (Retroknowledge.retro_eq retro) surface).
-  destruct (TemplateLNConstantCheck.check_staged_correct wfΣ hInj hHeads hNorm hComparison
+  destruct (TemplateLNConstantCheck.check_staged_with_mode_correct wfΣ hInj hHeads hNorm hComparison
     decls translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_instanceb (global_ext_levels Σ) Σ)
-    (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface fuel kn rawc)
+    (direct_sortb_spec Σ) (direct_instanceb_spec _ _) _ guarded eq_surface complete use_cache fuel kn rawc)
     as [[checked|] [computed sound]].
   - exists (Some (Ast.Env.ConstantDecl checked)). split.
     + try rewrite (TemplateConversionEnvironment.template_summary_translated _ _ translated).
@@ -143,8 +153,8 @@ Proof.
     now apply direct_bind_none.
 Qed.
 
-Theorem check_declarations_correct raws :
-  exists result, check_declarations use_sprop guard check_ind fuel univs retro raws ↦ result /\
+Theorem check_declarations_with_mode_correct raws :
+  exists result, check_declarations_with_mode complete use_cache use_sprop guard check_ind fuel univs retro raws ↦ result /\
     match result with
     | None => True
     | Some checked => ∥ ∑ ds,
@@ -161,7 +171,7 @@ Proof.
   - destruct ih as [[decls|] [computed sound]].
     2: { exists None. split; [now apply direct_bind_none|exact I]. }
     destruct sound as [[ds [[[[wfds translated] adapted_tail] hretro] surface]]].
-    destruct (check_declaration_correct ds decls wfds translated hretro surface kn raw)
+    destruct (check_declaration_with_mode_correct ds decls wfds translated hretro surface kn raw)
       as [[checked|] [accepted sound]].
     + exists (Some ((kn, checked) :: decls)). split.
       * try rw (TemplateConversionFoundations.TemplateConversionEnvironment.template_summary_translated _ _ translated). eapply direct_bind_some; [exact computed|].
@@ -176,20 +186,28 @@ Proof.
       now apply direct_bind_none.
 Qed.
 End Correctness.
+Definition check_declaration_with_cache_correct {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind resources :=
+  @check_declaration_with_mode_correct cf gc pc pst gcc guard check_ind resources false.
+Definition check_declarations_with_cache_correct {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind resources :=
+  @check_declarations_with_mode_correct cf gc pc pst gcc guard check_ind resources false.
 
-Theorem check_environment_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind fuel
+Theorem check_environment_with_mode_correct {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind complete use_cache fuel
     (resources : direct_environment_resources guard check_ind) raw :
-  exists result, check_environment use_sprop guard check_ind fuel raw ↦ result /\
+  exists result, check_environment_with_mode complete use_cache use_sprop guard check_ind fuel raw ↦ result /\
     match result with
     | None => True
     | Some checked => ∥ ∑ Σ, wf Σ * (trans_global_env Σ = Some checked) *
         direct_environment_adaptation raw checked * retroknowledge_wellformed_env Σ ∥
     end.
 Proof.
-  unfold check_environment.
+  unfold check_environment_with_mode.
   destruct (on_global_univs_dec raw.(Ast.Env.universes)) as [univs|invalid].
   2: { exists None. split; [apply hasdef_ret|exact I]. }
-  destruct (check_declarations_correct guard check_ind resources fuel raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) univs raw.(Ast.Env.declarations))
+  destruct (check_declarations_with_mode_correct guard check_ind resources complete use_cache fuel raw.(Ast.Env.universes) raw.(Ast.Env.retroknowledge) univs raw.(Ast.Env.declarations))
     as [[ds|] [computed sound]].
   - eexists. split; [eapply direct_bind_some; [exact computed|apply hasdef_ret]|].
     destruct sound as [[decls [[[[wfdecls translated] adapted] hretro] _]]]. apply sq.
@@ -200,5 +218,20 @@ Proof.
     + unfold trans_global_env. cbn [declarations universes retroknowledge]. now rw translated.
   - exists None. split; [now apply direct_bind_none|exact I].
 Qed.
+
+Definition check_environment_with_cache_correct {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind :=
+  @check_environment_with_mode_correct cf gc pc pst gcc guard check_ind false.
+
+Definition check_environment_complete_correct {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind :=
+  @check_environment_with_mode_correct cf gc pc pst gcc guard check_ind true false 0.
+
+Definition check_environment_correct {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} guard check_ind fuel :=
+  @check_environment_with_cache_correct cf gc pc pst gcc guard check_ind false fuel.
 
 End TemplateLNEnvironment.

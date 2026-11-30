@@ -12,26 +12,32 @@ From MetaRocq.TemplatePCUIC Require Import PCUICToTemplate.
 From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.SafeChecker Require Import TemplateLNBinderInference TemplateDirectDeclarationCheck
   TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel
-  TemplateConversionTwoContexts TemplateLNCaseInference TemplateLNRecursiveInference.
+  TemplateConversionTwoContexts TemplateLNCaseInference TemplateLNRecursiveInference TemplateLNComplete
+  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness.
 From MetaRocq.SafeChecker Require TemplateNatStagedContext.
 From Stdlib Require Import List.
 Import ListNotations.
 
 Module TemplateLNConstantCheck.
 
-Definition probe declarations valid_sort valid_instance fuel relevance
+Definition probe_with_cache (use_cache : bool) declarations valid_sort valid_instance fuel relevance
     (raw_type raw_body : Ast.term) : option sort :=
-  match TemplateLNBinderInference.check_template declarations valid_sort valid_instance fuel [] raw_body raw_type with
+  let check := if use_cache then TemplateLNBinderInference.check_template_cached
+               else TemplateLNBinderInference.check_template in
+  match check declarations valid_sort valid_instance fuel [] raw_body raw_type with
   | Some s => if eq_relevance (relevance_of_sort s) relevance then Some s else None
   | None => None
   end.
 
-Definition with_fallback declarations valid_sort valid_instance fuel relevance
+Definition with_fallback_with_cache use_cache declarations valid_sort valid_instance fuel relevance
     raw_type raw_body (reference : unit -> partial (option sort)) : partial (option sort) :=
-  match probe declarations valid_sort valid_instance fuel relevance raw_type raw_body with
+  match probe_with_cache use_cache declarations valid_sort valid_instance fuel relevance raw_type raw_body with
   | Some s => p_ret (Some s)
   | None => reference tt
   end.
+
+Definition probe := probe_with_cache false.
+Definition with_fallback := with_fallback_with_cache false.
 
 Section Soundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -55,11 +61,16 @@ Inductive body_evidence relevance raw_type raw_body s : Prop :=
     trans A = raw_type -> trans body = raw_body ->
     body_evidence relevance raw_type raw_body s.
 
-Theorem probe_sound fuel relevance raw_type raw_body s :
-  probe declarations valid_sort valid_instance fuel relevance raw_type raw_body = Some s ->
+Theorem probe_with_cache_sound use_cache fuel relevance raw_type raw_body s :
+  probe_with_cache use_cache declarations valid_sort valid_instance fuel relevance raw_type raw_body = Some s ->
   body_evidence relevance raw_type raw_body s.
 Proof.
-  unfold probe.
+  assert (computed_eq :
+    probe_with_cache use_cache declarations valid_sort valid_instance fuel relevance raw_type raw_body =
+    probe declarations valid_sort valid_instance fuel relevance raw_type raw_body).
+  { destruct use_cache; [|reflexivity]. unfold probe, probe_with_cache.
+    now rewrite TemplateLNBinderInference.check_template_cached_spec. }
+  rewrite computed_eq. unfold probe, probe_with_cache.
   destruct (TemplateLNBinderInference.check_template declarations valid_sort valid_instance fuel [] raw_body raw_type)
     as [sorted|] eqn:checked; [|discriminate].
   destruct (eq_relevance (relevance_of_sort sorted) relevance) eqn:matched; [|discriminate].
@@ -74,20 +85,22 @@ Proof.
   exact (typed_body, (sorted; (typed_A, box (conj eq_refl relevant)))).
 Qed.
 
-Theorem with_fallback_sound fuel relevance raw_type raw_body reference s :
+Theorem with_fallback_with_cache_sound use_cache fuel relevance raw_type raw_body reference s :
   (reference tt ↦ Some s -> body_evidence relevance raw_type raw_body s) ->
-  with_fallback declarations valid_sort valid_instance fuel relevance raw_type raw_body
+  with_fallback_with_cache use_cache declarations valid_sort valid_instance fuel relevance raw_type raw_body
     reference ↦ Some s ->
   body_evidence relevance raw_type raw_body s.
 Proof.
   intros reference_sound.
-  unfold with_fallback.
-  destruct (probe declarations valid_sort valid_instance fuel relevance raw_type raw_body)
+  unfold with_fallback_with_cache.
+  destruct (probe_with_cache use_cache declarations valid_sort valid_instance fuel relevance raw_type raw_body)
     as [answer|] eqn:computed; [|exact reference_sound].
   intros [ready returned]. specialize (returned ready).
   cbn in returned. inversion returned; subst answer.
-  now apply (probe_sound fuel).
+  now apply (probe_with_cache_sound use_cache fuel).
 Qed.
+Definition probe_sound := probe_with_cache_sound false.
+Definition with_fallback_sound := with_fallback_with_cache_sound false.
 End Soundness.
 
 Definition check_body_attempt (attempt : unit -> partial (option sort))
@@ -155,7 +168,7 @@ Definition check_elimination_body declarations universes
 
 (** The constant entry uses the same cast view as the reference checker.
     Quotients and declarations without a body go directly to the reference. *)
-Definition check_constant declarations universes
+Definition check_constant_with_cache use_cache declarations universes
     {signatures : direct_signature_backend declarations}
     {backend : template_split_driver declarations universes}
     valid_sort valid_instance guard fuel retro kn (raw : Ast.Env.constant_body) :
@@ -166,11 +179,16 @@ Definition check_constant declarations universes
   | None, Some body =>
       let A := direct_cast_view declarations valid_instance raw.(Ast.Env.cst_type) in
       let t := direct_cast_view declarations valid_instance body in
-      with_fallback declarations valid_sort valid_instance fuel raw.(Ast.Env.cst_relevance)
+      with_fallback_with_cache use_cache declarations valid_sort valid_instance fuel raw.(Ast.Env.cst_relevance)
         A t (fun _ => check_elimination_body declarations universes valid_sort valid_instance guard fuel
           raw.(Ast.Env.cst_relevance) A t reference)
   | _, _ => reference tt
   end.
+
+Definition check_constant declarations universes
+    {signatures : direct_signature_backend declarations}
+    {backend : template_split_driver declarations universes} :=
+  @check_constant_with_cache false declarations universes signatures backend.
 
 Section ConstantSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -316,10 +334,10 @@ Proof.
       instances environment conversion guard guard_sound fuel [] _ raw_type local).
 Qed.
 
-Theorem check_constant_correct
+Theorem check_constant_with_cache_correct
     (eq_surface : quot_eq_surface Sigma.1 Sigma.1.(retroknowledge).(Retroknowledge.retro_eq))
-    fuel kn raw :
-  exists result, check_constant declarations (template_universes Sigma)
+    use_cache fuel kn raw :
+  exists result, check_constant_with_cache use_cache declarations (template_universes Sigma)
     valid_sort valid_instance guard fuel Sigma.1.(retroknowledge) kn raw ↦ result /\
   match result with
   | None => True
@@ -332,7 +350,7 @@ Proof.
     direct_constant_declaration_correct wfSigma hInj hNorm hComparison
       environment conversion valid_sort valid_instance sorts instances guard guard_sound
       eq_surface kn raw).
-  unfold check_constant.
+  unfold check_constant_with_cache.
   destruct raw as [raw_type [raw_body|] univs relevance [quot|] height abbrev];
     cbn [Ast.Env.cst_quot Ast.Env.cst_body Ast.Env.cst_type Ast.Env.cst_relevance] in *;
     try exact reference.
@@ -358,28 +376,47 @@ Proof.
       constructor; split; [exact I|exact rel].
     - unfold trans_constant_body, direct_constant_view.
       now cbn; rewrite erased_A, erased_body. }
-  unfold with_fallback.
-  destruct (probe declarations valid_sort valid_instance fuel relevance A_raw t_raw)
+  unfold with_fallback_with_cache.
+  destruct (probe_with_cache use_cache declarations valid_sort valid_instance fuel relevance A_raw t_raw)
     as [s|] eqn:computed.
   - exists (Some s). split; [apply hasdef_ret|].
     apply (accepted s).
-    exact (probe_sound wfSigma hInj hHeads hNorm hComparison translated
+    exact (probe_with_cache_sound wfSigma hInj hHeads hNorm hComparison translated
       valid_sort valid_instance (fun s => proj1 (sorts s))
-      (fun u inst => proj1 (instances u inst)) fuel relevance _ _ s computed).
+      (fun u inst => proj1 (instances u inst)) use_cache fuel relevance _ _ s computed).
   - now apply check_elimination_body_correct.
 Qed.
+Definition check_constant_correct eq_surface := check_constant_with_cache_correct eq_surface false.
 End ConstantSoundness.
 
 (** The staged variant has the same result interface as the current
     constant worker and can be used at its call site after universe checks. *)
-Definition check_staged declarations universes valid_sort valid_instance
+Definition check_staged_with_cache use_cache declarations universes valid_sort valid_instance
     guard fuel retro kn raw : partial (option Ast.Env.constant_body) :=
-  p_bind (check_constant declarations universes
+  p_bind (check_constant_with_cache use_cache declarations universes
     (backend := TemplateNatStagedContext.arithmetic_staged_context_driver
       declarations universes valid_sort valid_instance guard)
     valid_sort valid_instance guard fuel retro kn raw)
     (fun result => p_ret (option_map (fun _ =>
       direct_constant_view declarations valid_instance raw) result)).
+
+Definition check_staged_complete declarations universes valid_sort valid_instance guard retro kn raw :
+    partial (option Ast.Env.constant_body) :=
+  p_bind (TemplateLNComplete.constant declarations universes
+    (backend := TemplateNatStagedContext.arithmetic_staged_context_driver
+      declarations universes valid_sort valid_instance guard)
+    valid_sort valid_instance guard retro kn raw)
+    (fun result => match result with
+     | Some _ => p_ret (Some (direct_constant_view declarations valid_instance raw))
+     | None => p_ret None
+     end).
+
+Definition check_staged_with_mode (complete use_cache : bool) declarations universes valid_sort valid_instance
+    guard fuel retro kn raw :=
+  if complete then check_staged_complete declarations universes valid_sort valid_instance guard retro kn raw
+  else check_staged_with_cache use_cache declarations universes valid_sort valid_instance guard fuel retro kn raw.
+
+Definition check_staged := check_staged_with_cache false.
 
 Section StagedSoundness.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
@@ -399,10 +436,10 @@ Context declarations
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_sound : direct_recursive_guard_spec (Σ := Sigma) guard).
 
-Theorem check_staged_correct
+Theorem check_staged_with_cache_correct
     (eq_surface : quot_eq_surface Sigma.1 Sigma.1.(retroknowledge).(Retroknowledge.retro_eq))
-    fuel kn raw :
-  exists result, check_staged declarations (template_universes Sigma)
+    use_cache fuel kn raw :
+  exists result, check_staged_with_cache use_cache declarations (template_universes Sigma)
     valid_sort valid_instance guard fuel Sigma.1.(retroknowledge) kn raw ↦ result /\
   match result with
   | None => True
@@ -415,16 +452,66 @@ Proof.
   pose (model := TemplateNatStagedContext.arithmetic_direct_check_model wfSigma hInj hHeads
     hNorm hComparison declarations translated valid_sort valid_instance sorts instances
     guard guard_sound).
-  destruct (check_constant_correct wfSigma hInj hHeads hNorm hComparison
+  destruct (check_constant_with_cache_correct wfSigma hInj hHeads hNorm hComparison
     (direct_model_translation model) (direct_model_conversion model)
-    translated valid_sort valid_instance sorts instances guard guard_sound eq_surface fuel kn raw)
+    translated valid_sort valid_instance sorts instances guard guard_sound eq_surface use_cache fuel kn raw)
     as [[s|] [computed sound]].
   - exists (Some (direct_constant_view declarations valid_instance raw)).
     split; [|now split].
-    unfold check_staged. eapply hasdef_bind; [exact computed|apply hasdef_ret].
+    unfold check_staged_with_cache. eapply hasdef_bind; [exact computed|apply hasdef_ret].
   - exists None. split; [|exact I].
-    unfold check_staged. eapply hasdef_bind; [exact computed|apply hasdef_ret].
+    unfold check_staged_with_cache. eapply hasdef_bind; [exact computed|apply hasdef_ret].
 Qed.
+Theorem check_staged_with_mode_correct
+    (eq_surface : quot_eq_surface Sigma.1 Sigma.1.(retroknowledge).(Retroknowledge.retro_eq))
+    complete use_cache fuel kn raw :
+  exists result, check_staged_with_mode complete use_cache declarations (template_universes Sigma)
+    valid_sort valid_instance guard fuel Sigma.1.(retroknowledge) kn raw ↦ result /\
+  match result with
+  | None => True
+  | Some checked =>
+      (∥ { d : constant_body & on_constant_decl (lift_typing typing) Sigma kn d *
+          (trans_constant_body d = checked) } ∥) /\
+      checked = direct_constant_view declarations valid_instance raw
+  end.
+Proof.
+  destruct complete; [|apply check_staged_with_cache_correct; exact eq_surface].
+  pose (model := TemplateNatStagedContext.arithmetic_direct_check_model wfSigma hInj hHeads
+    hNorm hComparison declarations translated valid_sort valid_instance sorts instances guard guard_sound).
+  destruct (direct_constant_declaration_correct wfSigma hInj hNorm hComparison
+    (direct_model_translation model) (direct_model_conversion model)
+    valid_sort valid_instance sorts instances guard guard_sound eq_surface kn raw)
+    as [[s|] [computed sound]].
+  - exists (Some (direct_constant_view declarations valid_instance raw)).
+    split; [|now split].
+    unfold check_staged_with_mode, check_staged_complete.
+    rewrite TemplateLNComplete.constant_agrees.
+    eapply hasdef_bind; [exact computed|apply hasdef_ret].
+  - exists None. split; [|exact I].
+    unfold check_staged_with_mode, check_staged_complete.
+    rewrite TemplateLNComplete.constant_agrees.
+    eapply hasdef_bind; [exact computed|apply hasdef_ret].
+Qed.
+
+Definition check_staged_correct eq_surface := check_staged_with_cache_correct eq_surface false.
 End StagedSoundness.
+
+Theorem check_staged_complete_accepts {cf : checker_flags} {gc : GuardChecker}
+    {pc : PositivityCriterion} {pst : PositivityStable}
+    {gcc : PCUICGuardSpecification.GuardCheckerCorrect} {Σ : global_env_ext}
+    (settings : direct_complete_settings Σ)
+    (translated : trans_global_decls (PCUICEnvironment.declarations (fst_ctx Σ)) =
+      Some settings.(direct_complete_declarations))
+    (forward : direct_forward_translation settings) kn d
+    (typed : on_constant_decl (lift_typing typing) Σ kn d) :
+  check_staged_complete settings.(direct_complete_declarations) (template_universes Σ)
+    settings.(direct_complete_sort) settings.(direct_complete_instance) settings.(direct_complete_guard)
+    Σ.1.(retroknowledge) kn (trans_constant_body d) ↦ Some (trans_constant_body d).
+Proof.
+  destruct (TemplateNatStagedContext.direct_arithmetic_constant_check_complete
+    settings translated forward kn d typed) as [_ accepted].
+  unfold check_staged_complete. rewrite TemplateLNComplete.constant_agrees.
+  exact accepted.
+Qed.
 
 End TemplateLNConstantCheck.
