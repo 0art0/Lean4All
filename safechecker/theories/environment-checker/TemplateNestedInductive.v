@@ -588,14 +588,14 @@ Proof.
   destruct (injectivity Σ wfΣ) as [hInj], (normalization Σ wfΣ) as [hNorm], (comparison Σ wfΣ) as [hComparison].
   pose proof (prefix := staged_translation_completed _ _ translated).
   pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
-  destruct (guards_complete Σ _ wfΣ prefix) as [completePrefix].
+  pose proof (guards_complete Σ _ wfΣ prefix) as completePrefix.
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj (comparison_neutral_injectivity hComparison) hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guardPrefix completePrefix).
   pose proof (arity := direct_arities_complete settings translated kn md raw valid fresh ltac:(now rw rawown -own) signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
   pose proof (guarded _ _ wfAr pending) as guardPending.
-  destruct (guards_complete _ _ wfAr pending) as [completePending].
+  pose proof (guards_complete _ _ wfAr pending) as completePending.
   assert(missing:lookup_env Σ kn=None)by(now apply fresh_global_iff_lookup_global_None).
   assert(prefixCompleted:trans_global_decls Σ.1.(declarations)=
     Some(staged_completed_view(stage_arities decls kn(trans_mutual_signature md)))).

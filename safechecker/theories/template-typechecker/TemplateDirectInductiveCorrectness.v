@@ -478,7 +478,7 @@ End Bodies.
 
 Definition direct_inductive_guard_complete {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable} (guard : direct_staged_guard) : Prop :=
   forall (Σ : global_env_ext) ds, wf Σ -> staged_declarations_translation Σ.1.(declarations) ds ->
-    ∥ direct_recursive_guard_complete (Σ := Σ) (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds) ∥.
+    direct_recursive_guard_complete (Σ := Σ) (guard Σ.1.(universes) Σ.2 Σ.1.(retroknowledge) ds).
 
 Lemma direct_translated_bodies kn md raw (erased : trans_minductive_body kn md = Some raw) :
   All2 (fun body rawbody => Box (trans_one_ind_body kn #|md.(ind_bodies)| #|md.(ind_params)|
@@ -511,14 +511,14 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   pose proof (guarded Σ _ wfΣ prefix) as guardPrefix.
-  destruct (guards_complete Σ _ wfΣ prefix) as [completePrefix].
+  pose proof (guards_complete Σ _ wfΣ prefix) as completePrefix.
   pose (settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guardPrefix completePrefix).
   pose proof (arity := direct_arities_complete settings translated kn md raw valid fresh ltac:(now rw rawown -own) signature).
   pose proof (pending := stage_arities_translation Σ decls kn md translated).
   destruct (injectivity _ wfAr) as [hInjAr], (normalization _ wfAr) as [hNormAr], (comparison _ wfAr) as [hComparisonAr].
   pose proof (guarded _ _ wfAr pending) as guardPending.
-  destruct (guards_complete _ _ wfAr pending) as [completePending].
+  pose proof (guards_complete _ _ wfAr pending) as completePending.
   pose proof (hQuotAr := comparison_neutral_injectivity hComparisonAr).
   pose proof (bodies := direct_inductive_bodies_complete Σ kn md wfΣ wfAr own hInjAr hQuotAr hNormAr hComparisonAr _ pending
     (direct_sortb use_sprop (global_ext_levels (arities_env Σ kn md))) (direct_sortb_spec (arities_env Σ kn md))

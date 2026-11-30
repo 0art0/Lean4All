@@ -75,7 +75,7 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   pose proof (guardCorrect Σ _ wfΣ prefix) as guarded.
-  destruct (complete Σ _ wfΣ prefix) as [completeGuard].
+  pose proof (complete Σ _ wfΣ prefix) as completeGuard.
   pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   pose (settings := arithmetic_complete_settings baseline_settings translated).
@@ -279,7 +279,7 @@ Proof.
   pose proof (hHeads := comparison_neutral_injectivity hComparison).
   pose proof (prefix := staged_translation_completed _ _ translated).
   pose proof (guardCorrect Σ _ wfΣ prefix) as guarded.
-  destruct (complete Σ _ wfΣ prefix) as [completeGuard].
+  pose proof (complete Σ _ wfΣ prefix) as completeGuard.
   pose (baseline_settings := TemplateDirectCheckCompleteness.public_direct_settings wfΣ hInj hHeads hNorm hComparison translated
     (direct_sortb use_sprop (global_ext_levels Σ)) (direct_sortb_spec Σ) _ guarded completeGuard).
   pose (settings := arithmetic_complete_settings baseline_settings translated).
@@ -393,7 +393,7 @@ Theorem check_template_kernel_environment_criterion_complete {cf : checker_flags
 Proof.
   apply (proj1 (hasdef_equiv _ _ _)).
   exact (direct_kernel_environment_criterion_complete template_recursive_guard (template_guard_resources assumptions)
-    (fun Σ ds wfΣ translated => sq (template_guard_complete Σ ds translated wfΣ)) Σ raw valid ordinary certificates erased hretro).
+    (fun Σ ds wfΣ translated => template_guard_complete Σ ds translated wfΣ) Σ raw valid ordinary certificates erased hretro).
 Qed.
 
 Theorem check_template_kernel_environment_complete {cf : checker_flags} {gc : GuardChecker}

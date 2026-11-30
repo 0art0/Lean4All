@@ -1005,7 +1005,7 @@ Proof.
  eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
   (pst:=uniform_comparison_positivity_stable) template_recursive_guard
   (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
-  (fun Σ ds valid translated=>sq(template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid))
+  (fun Σ ds valid translated=>template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid)
   template_uniform_positivity_check (nested_uniform_condition nested_fixfree_condition)
   (nested_uniform_positivity_complete _ _ template_nested_positivity_complete) Σ raw _ valid erased hretro
   (nested_wf_uniform_condition Σ valid fixfree)).
@@ -1297,7 +1297,7 @@ Proof.
  eapply(nested_kernel_environment_execution_complete (pc:=uniform_comparison_positivity_criterion (convSpec0 typing))
   (pst:=uniform_comparison_positivity_stable) template_recursive_guard
   (template_guard_resources (pc:=uniform_comparison_positivity_criterion (convSpec0 typing)) (pst:=uniform_comparison_positivity_stable) (gcc:=gcc) (tgco:=uniform_guard_coincide tgco) (tgob:=uniform_guard_obligations tgob) (uniform_kernel_assumptions (gcc:=gcc) assumptions))
-  (fun Σ ds valid translated=>sq(template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid))
+  (fun Σ ds valid translated=>template_guard_complete (tgco:=uniform_guard_coincide tgco) Σ ds translated valid)
   template_uniform_positivity_check (nested_uniform_condition nested_ordinary_condition)
   (nested_uniform_positivity_complete _ _ template_nested_positivity_ordinary_complete) Σ raw _ valid erased hretro
   (nested_wf_uniform_condition Σ valid (nested_ordinary_decls_condition _ _ _ ordinary))).
@@ -1314,5 +1314,5 @@ Corollary run_template_nested_kernel_environment_ordinary_terminates {cf:checker
 Proof.
  apply(run_template_nested_kernel_environment_terminates assumptions).
  exact(nested_kernel_environment_ordinary_terminates template_recursive_guard (template_guard_resources assumptions)
-   (fun Σ ds valid translated=>sq(template_guard_complete Σ ds translated valid)) Σ raw valid ordinary erased hretro).
+   (fun Σ ds valid translated=>template_guard_complete Σ ds translated valid) Σ raw valid ordinary erased hretro).
 Qed.
