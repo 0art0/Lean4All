@@ -15682,3 +15682,54 @@ Decisions to review:
   theorems into definitions in its normal form (`xc_theorem := false`), and
   the Lean normal form has `xc_opaque = false` (new conjunct of `decl_ok`).
 - `r_constant` gains an `opaque` argument; `LOpaque` passes true.
+
+## 167. Sealed Lean verdict: opaque bodies are not kept after checking
+
+Decision (user, 2026-11-30): in the no-OUTPUT Lean incremental mode, a
+sealable constant (`sealable_constant`: `cst_opaque`, not a quotient constant,
+has a body) is checked with its body in the current prefix, then stored as an
+axiom (`cst_body := None`). Every later declaration, in the translator and in
+the kernel, sees the axiom. Motivation: theorem bodies were most of the
+per-declaration memory floor (3.2 Mw per 1k declarations with bodies, 2.2 Mw
+without, measured on a 100k-declaration CSLib prefix).
+
+- When: only once the Lean retroknowledge is complete (`sealing_enabled`:
+  `Quot`, `Quot.mk` and `Eq` registered). The Lean retroknowledge only grows
+  and has no other entries, so after sealing starts it never changes, and the
+  re-check from scratch on a retroknowledge change is only reachable while
+  raw declarations are still kept. If it were reached after sealing, the step
+  fails closed (`p_ret None`). Earlier theorems (205 on CSLib, before the
+  quotient package at line 26548 of the export) keep their bodies.
+- Where: the checked prefix (`TemplateIncrementalSealedKernel`), the prefix's
+  raw list (kept only while sealing is disabled; afterwards only a Prop
+  witness), and the translator state (`st_decls` new output and
+  `st_globals`, `seal_istate`). The parse tables still hold the Lean
+  expressions (a small share, measured).
+- Statements whose meaning changes:
+  - `Driver.incremental_verdict` runs `incremental_lean_sealed_verdict` for
+    Lean inputs.
+  - `Driver.incremental_verdict_reference` gains the hypothesis
+    `detect_dialect s <> Some DLean`; for Rocq and other inputs it is the same
+    iff as before.
+- New statements:
+  - `Driver.incremental_verdict_lean_sound` and
+    `incremental_lean_sealed_verdict_checked`: an accepted Lean verdict gives
+    `raw` and `stored` with `run_template_sealed_kernel_environment sprop raw
+    ↦ Some stored`, `kernel_checked stored`, and an environment
+    `checked_full` with the bodies, `kernel_checked checked_full`, same
+    universes, retroknowledge and declaration names as `stored`. Assumption:
+    `GuardBodyStable` (adding bodies to bodiless constants preserves the
+    guard), discharged for the structural guard by
+    `structural_guard_body_stable`
+    (`incremental_lean_sealed_verdict_structural`).
+  - `run_template_sealed_kernel_environment_sound`, `_full_sound` and
+    `_complete` (`TemplateSealedKernel`). Completeness is stated for
+    environments already in stored form (`sealed_env`), not for the
+    environment with bodies.
+- Unchanged: the OUTPUT path (`incremental_main`,
+  `incremental_lean_main_reference`, `incremental_lean_main_checked`), the
+  streamed path, Rocq, and every round-trip theorem.
+- Not proved: that `raw` is the translation of the Lean source (the previous
+  verdict corollary did not relate it either), and completeness against the
+  environment with bodies: a later declaration that needs a sealed body
+  unfolded is rejected (none on the measured CSLib prefixes).

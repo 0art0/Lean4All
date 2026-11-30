@@ -332,6 +332,8 @@ theories/environment-checker/TemplateKernelView.v
 theories/environment-checker/TemplateNestedInductive.v
 theories/environment-checker/TemplateNestedKernel.v
 theories/environment-checker/TemplateIncrementalKernel.v
+theories/environment-checker/TemplateSealedKernel.v
+theories/environment-checker/TemplateIncrementalSealedKernel.v
 theories/environment-checker/TemplateNestedKernelNonuniformTests.v
 theories/environment-checker/TemplateNestedKernelTests.v
 theories/environment-checker/TemplateNestedNonuniformCounterexample.v
@@ -351,6 +353,7 @@ theories/pipeline/TemplateNestedExportPipeline.v
 theories/pipeline/TemplateIncrementalRocq.v
 theories/pipeline/TemplateIncrementalVerdict.v
 theories/pipeline/TemplateIncrementalLean.v
+theories/pipeline/TemplateIncrementalLeanSealed.v
 theories/pipeline/TemplateQuoteTemplatePropTests.v
 theories/pipeline/TemplateQuoteTemplateTests.v
 theories/pipeline/TemplateRocqRoundtrip.v

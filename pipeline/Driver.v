@@ -19,11 +19,12 @@ From Partial Require Import Util Partial.
 From MetaRocq.Utils Require Import utils bytestring.
 From MetaRocq.Common Require Import config Kernames.
 From MetaRocq.Pipeline Require NatLitExtract DeclarationIndexExtract SyntaxSharingExtract.
-From MetaRocq.PCUIC Require Import PCUICGuard.
+From MetaRocq.PCUIC Require Import PCUICGuard PCUICBodyWeakeningEnv.
 From MetaRocq.Template Require Ast.
 From MetaRocq.SafeChecker Require Import TemplateGuardSpecification TemplateDirectKernelEnvironment
   TemplateExportPipeline TemplateNestedExportPipeline TemplateNestedKernel TemplateKernelViewErase
-  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateIncrementalVerdict.
+  TemplateRocqRoundtrip TemplateIncrementalLean TemplateIncrementalRocq TemplateIncrementalVerdict
+  TemplateSealedKernel TemplateIncrementalLeanSealed TemplateDirectInductiveCorrectness.
 From MetaRocq.SafeChecker.GuardChecker Require Import TemplateDirectUnguardedGuard.
 From MetaRocq.Export Require ExportJsonEnv LeanFormat LeanTranslate ImportUnified DialectSpec LeanStream LeanAdmissible.
 Import LeanTranslate(import_result(..)).
@@ -63,22 +64,48 @@ Definition incremental_main {tgc : TemplateGuardChecker} sprop s : partial check
  end.
 
 (** No-output incremental checking runs the same parser and kernel, retaining
-    all diagnostics. Its acceptance payload is empty rather than serialized. *)
+    all diagnostics. Its acceptance payload is empty rather than serialized.
+    For Lean it stores sealable constants (theorems and [opaque] declarations)
+    without their bodies once the retroknowledge is complete, see
+    [incremental_lean_sealed_verdict]; Rocq and other inputs run exactly the
+    output path's computation. *)
 Definition incremental_verdict {tgc : TemplateGuardChecker} sprop s : partial checker_outcome :=
  match detect_dialect s with
- | Some DLean => incremental_lean_verdict sprop s
+ | Some DLean => incremental_lean_sealed_verdict sprop s
  | Some DRocq => incremental_rocq_verdict sprop s
  | _ => discard_run (streamed_main sprop s)
  end.
+(** Outside Lean the verdict is the output path's outcome without its payload. *)
 Theorem incremental_verdict_reference {tgc : TemplateGuardChecker} sprop s result :
+ detect_dialect s <> Some DLean ->
  incremental_verdict sprop s ↦ result <-> exists full,
  incremental_main sprop s ↦ full /\ result = discard_checked_output full.
 Proof.
  unfold incremental_verdict,incremental_main.
- destruct (detect_dialect s) as [[]|].
+ destruct (detect_dialect s) as [[]|]; intros notlean.
  - apply incremental_rocq_verdict_reference.
- - apply incremental_lean_verdict_reference.
+ - now destruct notlean.
  - apply discard_run_reference.
+Qed.
+
+(** For Lean an accepted verdict means that the stored environment, in which
+    sealed constants have no body, is the output of the sealed kernel run and
+    is kernel checked, and so is the same environment with every sealed body
+    given back. *)
+Theorem incremental_verdict_lean_sound {gc : GuardChecker} {tgc : TemplateGuardChecker}
+ (gbs : forall cf, @GuardBodyStable cf gc) sprop
+ (certificate : direct_kernel_environment_certificate sprop) s payload :
+ detect_dialect s = Some DLean ->
+ incremental_verdict sprop s ↦ CheckAccepted payload ->
+ exists raw stored checked_full,
+   run_template_sealed_kernel_environment sprop raw ↦ Some stored /\
+   kernel_checked stored /\ kernel_checked checked_full /\
+   stored.(Ast.Env.universes) = checked_full.(Ast.Env.universes) /\
+   stored.(Ast.Env.retroknowledge) = checked_full.(Ast.Env.retroknowledge) /\
+   map fst stored.(Ast.Env.declarations) = map fst checked_full.(Ast.Env.declarations).
+Proof.
+ unfold incremental_verdict. intros ->.
+ exact (incremental_lean_sealed_verdict_checked gbs sprop certificate s payload).
 Qed.
 
 Theorem streamed_main_equiv {tgc : TemplateGuardChecker} sprop s :
