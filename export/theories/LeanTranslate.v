@@ -631,6 +631,53 @@ Definition expose_nat (t : term) : term :=
   | _ => t
   end.
 
+(** Lean's kernel computes [Nat.add], [Nat.sub], ... on two literals in
+    binary ([NatLit.nat_op_checked]).  Without it, the weak-head evaluation
+    runs their recursive definitions one successor at a time, and [2 ^ 32]
+    in the statement of [Char.toUpper._proof_1] does not finish. *)
+Definition nat_op_names : list (string * NatLit.nat_op) :=
+  [("add", NatLit.NatAdd); ("sub", NatLit.NatSub); ("mul", NatLit.NatMul);
+   ("pow", NatLit.NatPow); ("gcd", NatLit.NatGcd); ("mod", NatLit.NatMod);
+   ("div", NatLit.NatDiv); ("beq", NatLit.NatBeq); ("ble", NatLit.NatBle);
+   ("land", NatLit.NatLand); ("lor", NatLit.NatLor); ("xor", NatLit.NatXor);
+   ("shiftLeft", NatLit.NatShiftLeft); ("shiftRight", NatLit.NatShiftRight)]%bs.
+
+Definition nat_kn : kername := kn [NStr "Nat"] 0.
+Definition bool_kn : kername := kn [NStr "Bool"] 0.
+
+(** The operation and its two operands, for [Nat.op a b]. *)
+Definition nat_op_app (f : term) (args : list term) : option (kername * NatLit.nat_op * term * term) :=
+  match f, args with
+  | tConst k [], [a; b] =>
+    match find (fun '(s, _) => Kername.eqb k (kn [NStr "Nat"; NStr s] 0)) nat_op_names with
+    | Some (_, op) => Some (k, op, a, b)
+    | None => None
+    end
+  | _, _ => None
+  end.
+
+(** A weak-head normal natural number as a literal: a literal, [Nat.zero],
+    or [Nat.succ] of a literal. *)
+Definition nat_lit_view (t : term) : option (inductive * NatLit.natlit) :=
+  match t with
+  | tNat i v => Some (i, v)
+  | tConstruct i 0 [] => if Kername.eqb (inductive_mind i) nat_kn then Some (i, NatLit.of_N 0) else None
+  | tApp (tConstruct i 1 []) [tNat _ v] =>
+    if Kername.eqb (inductive_mind i) nat_kn then Some (i, NatLit.succ v) else None
+  | _ => None
+  end.
+
+Definition nat_op_result (op : NatLit.nat_op) (a b : term) : option term :=
+  match nat_lit_view a, nat_lit_view b with
+  | Some (i, x), Some (_, y) =>
+    match NatLit.nat_op_checked op x y with
+    | Some (NatLit.RNat r) => Some (tNat i r)
+    | Some (NatLit.RBool v) => Some (tConstruct (ind bool_kn) (if v then 1 else 0) [])
+    | None => None
+    end
+  | _, _ => None
+  end.
+
 Definition step_whnf (g : genv) (t : term) : M term :=
   match t with
   | tCast c _ _ => whnf g c
@@ -642,6 +689,34 @@ Definition step_whnf (g : genv) (t : term) : M term :=
     | _ => mret t
     end
   | tApp f args =>
+    match nat_op_app f args with
+    | Some (k, op, a, b) =>
+      (* on two literals, compute; otherwise unfold [k], as below *)
+      mlet a := whnf g a in
+      mlet b := whnf g b in
+      match nat_op_result op a b with
+      | Some r => mret r
+      | None =>
+        mlet d := mlift (lookup g k) in
+        match d with
+        | Env.ConstantDecl cb =>
+          match Env.cst_body cb with Some body => whnf g (app body args) | None => mret t end
+        | _ => mret t
+        end
+      end
+    | None =>
+    match f with
+    | tProj p c =>
+      (* project first and keep the arguments, so that a projected [Nat.add]
+         reaches the literal case above instead of being unfolded as a head *)
+      mlet c := whnf g c in
+      let '(h, cargs) := deapp c in
+      match h with
+      | tConstruct _ _ _ =>
+        mlet a := mlift (nth_i cargs (proj_npars p + proj_arg p)) in whnf g (app a args)
+      | _ => mret (app (tProj p c) args)
+      end
+    | _ =>
     mlet f := whnf g f in
     match f, args with
     | tLambda _ _ b, x :: xs => whnf g (app (subst0 [x] b) xs)
@@ -684,6 +759,8 @@ Definition step_whnf (g : genv) (t : term) : M term :=
       | _ => mret (app f args)
       end
     | _, _ => mret (app f args)
+    end
+    end
     end
   | tProj p c =>
     mlet c := whnf g c in
