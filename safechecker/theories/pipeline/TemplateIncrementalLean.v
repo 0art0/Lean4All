@@ -120,24 +120,28 @@ Fixpoint incremental_drain syms groups strings (state : istate)
       | IReject msg => p_ret (done_state [] (Some (ImportRejected msg)) prefix)
       | IOk next =>
         p_bind (incremental_commit false next prefix)
-          (fun prefix => incremental_drain syms groups strings next prefix rest final)
+          (fun prefix => match prefix with
+           (* the checker rejected: translating the rest cannot change the verdict *)
+           | None => p_ret (done_state [] None None)
+           | Some _ => incremental_drain syms groups strings next prefix rest final
+           end)
       end)
  end.
 
 Definition incremental_consume pending decl state : partial incremental_lean_state :=
- match pending,state.(incremental_failed) with
- | IOk (resolved,groups),None =>
+ match pending,state.(incremental_failed),state.(incremental_prefix) with
+ | IOk (resolved,groups),None,Some _ =>
    let ds := List.rev (firstn (incremental_record_count decl) resolved.(rs_decls)) in
    let syms := incremental_symbols_extend ds state.(incremental_symbols) in
    let strings := if state.(incremental_strings) then true else existsb declaration_has_string ds in
    incremental_drain syms groups strings state.(incremental_translated) state.(incremental_prefix)
      (state.(incremental_waiting) ++ ds) false
- | _,_ => p_ret state
+ | _,_,_ => p_ret state
  end.
 Definition incremental_finish groups state : partial incremental_lean_state :=
- match state.(incremental_failed) with
- | Some _ => p_ret state
- | None => incremental_drain state.(incremental_symbols) groups state.(incremental_strings)
+ match state.(incremental_failed),state.(incremental_prefix) with
+ | Some _,_ | None,None => p_ret state
+ | None,Some _ => incremental_drain state.(incremental_symbols) groups state.(incremental_strings)
      state.(incremental_translated) state.(incremental_prefix) state.(incremental_waiting) true
  end.
 Definition incremental_outcome source state : checker_outcome :=

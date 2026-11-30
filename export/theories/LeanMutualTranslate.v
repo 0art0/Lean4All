@@ -247,17 +247,13 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
   mlet auxiliary := order_nested_helpers (st_globals st)
     (filter (fun kd => negb (existsb (Kername.eqb (fst kd)) primary_keys)) group) in
   mlet inline := nested_inline_keys (st_globals st) auxiliary in
+  mlet auxiliary := mlift (nested_closure_order inline auxiliary) in
   (** Container majors belong to different inductive blocks. Close those
       helpers inside the primary mutual fixpoint, preserving the kernel's
       same-block restriction and leaving primary calls for simultaneous closure. *)
   mlet primary := mlift (imap (fun kd =>
     let '(k,d) := kd in
-    ilet body := fold_left (fun acc child =>
-      ilet body := acc in
-      if nested_occurs (fst child) body then
-        ilet helper := close_nested_rec (nested_closure_fuel (List.length auxiliary)) inline auxiliary child in
-        IOk (nested_replace (fst child) helper 0 body)
-      else IOk body) auxiliary (IOk (dbody d)) in
+    ilet body := nested_ordered_body (nested_closure_fuel (List.length auxiliary)) inline auxiliary (dbody d) in
     IOk (k, {| dname := dname d; dtype := dtype d; dbody := body; rarg := rarg d |})) primary) in
   let definitions := mutual_fix_defs primary in
   mlet (_, st) := smap (fun st entry =>
@@ -269,8 +265,8 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
       Env.cst_universes := uctx; Env.cst_relevance := relevance_of_sort s; Env.cst_quot := None; Env.cst_height := definition_height st (Some body); Env.cst_abbrev := false  |}))) st (combine (seq 0 (List.length primary)) primary) in
   mlet (_, st) := smap (fun st kd =>
     let '(k,d) := kd in
-    mlet body := mlift (close_nested_rec (nested_closure_fuel (List.length auxiliary)) inline
-      (pending_nested_helpers (st_globals st) auxiliary) kd) in
+    mlet body := mlift (close_ordered (nested_closure_fuel (List.length auxiliary)) inline
+      (nested_after k auxiliary) kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
@@ -278,9 +274,117 @@ Definition build_mutual_recursors (st : istate) (env : uenv) (uctx : universes_d
   let st := set_busy st (fold_left (fun b k => KernameSet.remove k b) keys (st_busy st)) in
   mret (set_done st (fold_left (fun b k => KernameSet.add k b) keys (st_done st))).
 
+(** Projections of shared mutual blocks. [step_project] and the projection
+    branch of [step_annotate] serve singleton blocks, whose projections the
+    run theorems of [LeanTranslateRun] cover. A shared block keeps its members
+    as bodies of the inductive named after its first member, so a projection
+    of a later member is at a nonzero body index and names a structure other
+    than the block's owner. [mutual_project] is [step_project] at any body
+    index (equal to it at index 0); [mutual_annotate_projection] is the
+    projection branch of [step_annotate], comparing the source structure name
+    with the scrutinee's member. Like the rest of this file, its output is
+    only trusted after the kernel check. *)
+Definition mutual_project (g : genv) (ctx : Env.context) (k : nat) (c : term) : M term :=
+  mlet ty := infer g ctx c in
+  mlet ty := whnf g ty in
+  let '(h, args) := deapp ty in
+  match h with
+  | tConst k _ => if is_quot_kn k then mreject "Quot has no source projection interface" else mreject "projection of a non-inductive"
+  | tInd i u =>
+    mlet (m, d) := mlift (idecl g i) in
+    match Env.ind_indices d with
+    | _ :: _ => mreject "projection of an indexed inductive"
+    | [] =>
+      match Env.ind_ctors d with
+      | [cd] =>
+        let fields := List.rev (Env.cstr_args cd) in
+        let nf := List.length fields in
+        if Nat.leb nf k then mreject "projection index out of range" else
+        mlet field := mlift (nth_i fields k) in
+        mlet _ := (if Sort.is_sprop (Env.ind_sort d) then
+          if relevance_eqb (binder_relevance (decl_name field)) Relevant then
+            mreject "data projection from a proposition"
+          else if existsb (fun '(j, fj) =>
+              Nat.ltb j k && relevance_eqb (binder_relevance (decl_name fj)) Relevant &&
+              existsb (fun '(l, dl) => Nat.ltb j l && occurs j l (decl_type dl))
+                (combine (seq 0 nf) fields))
+            (combine (seq 0 nf) fields)
+          then mreject "proof projection follows a dependent data field"
+          else mret tt
+          else mret tt) in
+        if Nat.ltb k (List.length (Env.ind_projs d)) then
+          mret (tProj {| proj_ind := i; proj_npars := Env.ind_npars m; proj_arg := k |} c)
+        else
+          (* Structures without primitive projections (proof structures
+             with a data field) use elimination instead. Only
+             earlier fields actually occurring in the result type need to be
+             projected. *)
+          mlet pars := mlift (take (Env.ind_npars m) args) in
+          let selfty := app (tInd i u) pars in
+          let selfname := with_relevance (binder []) (Env.ind_relevance d) in
+          let selfctx := Env.vass selfname selfty :: ctx in
+          let fieldtype := inst u (decl_type field) in
+          mlet earlier := mlist_init k (fun j =>
+            if occurs j k fieldtype then project g selfctx j (rel 0) else mret (tSort Sort.sSProp)) in
+          let preturn := subst0 (List.rev earlier ++ List.rev (map (lift0 1) pars))%list fieldtype in
+          let p := {| puinst := u; pparams := pars; pcontext := [selfname]; preturn := preturn;
+                      pinvert := Some [] |} in
+          let b := {| bcontext := map decl_name (Env.cstr_args cd); bbody := rel (nf - 1 - k) |} in
+          let ci := {| ci_ind := i; ci_npar := Env.ind_npars m;
+                       ci_relevance := binder_relevance (decl_name field) |} in
+          annotate g ctx (tCase ci p c [b])
+      | _ => mreject "projection of a non-structure"
+      end
+    end
+  | _ => mdecline "cannot expose projection type"
+  end.
+
 Section Translation.
 Variable syms : symbols.
 Variable groups : list (list xind).
+
+(** Whether the source structure [name] (rendered) is the member of a shared
+    block at the index of [i], whose owner is the block's first member. *)
+Definition mutual_projection_member (name : string) (i : inductive) : bool :=
+ existsb (fun members => match members with
+   | first :: _ =>
+     String.prefix (render_name (xi_name first) ^ "@") (snd (inductive_mind i)) &&
+     match nth_error members (inductive_ind i) with
+     | Some member => String.eqb (render_name (xi_name member)) name
+     | None => false
+     end
+   | [] => false
+   end) groups.
+
+Definition mutual_annotate_projection (g : genv) (ctx : Env.context) (encoded : string)
+    (c : term) (rest : list term) : M term :=
+ if negb (String.prefix projection_prefix encoded) then mdecline "unsupported free variable" else
+ match last_colon encoded 0 None with
+ | None => mdecline "String.rindex"
+ | Some split =>
+   if Nat.ltb split 11 then mdecline "String.sub" else
+   let name := String.substring 11 (split - 11) encoded in
+   match parse_decimal (String.substring (S split) (String.length encoded - split - 1) encoded) with
+   | None => mdecline "int_of_string"
+   | Some k =>
+     mlet c := annotate g ctx c in
+     mlet ty := infer g ctx c in
+     mlet ty := whnf g ty in
+     match fst (deapp ty) with
+     | tInd i _ =>
+       let actual := snd (inductive_mind i) in
+       if negb ((Nat.eqb (inductive_ind i) 0 && String.prefix (name ^ "@") actual) ||
+                mutual_projection_member name i)
+       then mreject "projection structure name mismatch"
+       else
+         (* right to left: the further arguments, then the projection *)
+         mlet rest := mmap (annotate g ctx) rest in
+         mlet p := project g ctx (N.to_nat k) c in
+         mret (app p rest)
+     | _ => mreject "projection scrutinee is not an inductive"
+     end
+   end
+ end.
 
 Definition mutual_reference st env n us : M (term * istate) :=
  mlet s := mlift (symbol_of syms n) in
@@ -335,6 +439,8 @@ Definition mutual_step (c : call) : orec call cret (cret c) :=
  match c as c return orec call cret (cret c) with
  | CEnsure st n mask => mutual_ensure st n mask
  | CTranslate st env (XConst n us) => mutual_reference st env n us
+ | CAnnotate g ctx (tApp (tVar s) (c :: rest)) => mutual_annotate_projection g ctx s c rest
+ | CProject g ctx k c => mutual_project g ctx k c
  | c => step_nested syms c
  end.
 End Translation.
