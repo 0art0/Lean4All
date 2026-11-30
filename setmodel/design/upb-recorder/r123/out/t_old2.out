@@ -1,7 +1,0 @@
-PREP ntab 10 (13s)
-R OLD fields_okb=0
-STR old 2 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 14.83 s 198904 KB
-RUN EXIT 2

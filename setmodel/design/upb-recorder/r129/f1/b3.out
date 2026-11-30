@@ -1,9 +1,0 @@
-     = Some
-         [true; true; true; true; true; true; true; true; true; true; true;
-          true; false]
-     : option (list bool)
-Finished transaction in 2103.117 secs (2100.964u,1.951s) (successful)
-	User time (seconds): 2104.57
-	Elapsed (wall clock) time (h:mm:ss or m:ss): 35:07.62
-	Maximum resident set size (kbytes): 2912680
-EXIT 0

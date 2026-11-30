@@ -1,6 +1,0 @@
-     = Some (true, [(0, 12, 24, 0, true); (0, 12, 24, 0, false)])
-     : option (bool × list ((((nat × nat) × nat) × nat) × bool))
-Finished transaction in 120.097 secs (120.u,0.086s) (successful)
-Chars 131342 - 131424 [Time~Eval~vm_compute~in~let~r~...] 120.098 secs (120.001u,0.086s)
-Chars 131425 - 131431 [End~P.] 0.004 secs (0.004u,0.s)
-exit=0

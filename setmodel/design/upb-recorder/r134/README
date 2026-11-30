@@ -1,8 +1,0 @@
-Run 134 Rocq vm probes of convSpec0 under A' (G1+G2 twins). Oracle: the CERTIFIED table orc_c := orcu uo419 (NEW419 from tests-long/TypingAcceptanceDefs3.v), not orc_f.
-vm_Probe134.v : the full probe (r133 ProbeIx4 head lines 1-180 with aflag uflag xflag cflag true and zflag false, the NEW419 data, P134 := @prep orc_c true tt, and Section F5 fin5 with 19 conjuncts). Output: vm_probe134.txt (642 s).
-  The 19 conjuncts in order: 0 allb_n3u, 1 ctorsb_n3x2, 2 keyb_bgb, 3 copy_capb_lb_l, 4 gul15b, 5 source_okb, 6 block_okb, 7 indexed_capb, 8 orig_orderb3, 9 copy_sorts_okb, 10 caps_closedb, 11 caps_okb, 12 deps_gokb, 13 born_oldkeyb, 14 cps0b, 15 keys_chkb2, 16 tyck_allb, 17 consb_t [] T, 18 keys_icontb.
-  Result: all true except 7 (mvp_indexed_capb), 8 (mvp_orig_orderb3) and 13 (mvp_born_oldkeyb).
-The other probes are vm_Probe134.v lines 1-609, followed by the matching *_tail.v file:
-  b : the conjuncts 0 2 3 4 15 16 18 on b' (the G2 share with bsh_mt := the old originals over the G2 copies). Output: vm_probe134b.txt, all 7 true (620 s).
-  c : mvp_indexed_capb per body. Output: vm_probe134c.txt (assumptions, retained, nil, per-ctor code 2 = first_occ, 1 = res_inst, 0 = fail). Only ctors 14 and 15 give 0 (247 s).
-  d : the res_inst parts per failing/sample ctor. Output: vm_probe134d.txt. The tuple is (#args, old g, ix g, lower_okb old, inst old, lower_okb ix, inst ix, #indices). conv_Fix and conv_CoFix fail the late-oracle instance check, under the old first occurrence and the ix one alike (247 s).

@@ -1,8 +1,0 @@
-     = Some (false, true, true, true, true, (false, true, true, true, true))
-     : option
-         (((((bool × bool) × bool) × bool) × bool)
-          × (((bool × bool) × bool) × bool) × bool)
-Finished transaction in 340.423 secs (339.861u,0.524s) (successful)
-Chars 131064 - 131146 [Time~Eval~vm_compute~in~let~r~...] 340.423 secs (339.862u,0.524s)
-Chars 131147 - 131153 [End~P.] 0.005 secs (0.005u,0.s)
-exit=0

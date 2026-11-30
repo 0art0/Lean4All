@@ -1,7 +1,0 @@
-PREP ntab 10 (9s)
-R ITG itargetb=1 origs=1 copies=10 origs_bad=[] copies_bad=[]
-STR itg 0 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 10.28 s 198792 KB
-RUN EXIT 2

@@ -1,6 +1,0 @@
-Finished transaction in 273.847 secs (273.468u,0.344s) (successful)
-cres =
-[true; true; true; true; true; true; false; true; true; true; true; true;
- true]
-     : list bool
-EXIT 0

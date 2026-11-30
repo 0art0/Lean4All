@@ -1,2 +1,0 @@
-T mk [(Level.level "Stdlib.MSets.MSetInterface.28", 0)] | mk [(Level.level "MetaRocq.Common.Universes.2303", 0)]
-T mk [(Level.level "MetaRocq.Common.Universes.2303", 0)] | mk [(Level.level "MetaRocq.Common.Universes.2081", 0)]

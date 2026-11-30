@@ -1,8 +1,0 @@
-     = Some
-         [(0, true); (1, true); (2, true); (3, true); (
-          4, true); (5, true); (6, false); (7, true); (
-          8, true); (9, false); (10, true); (11, true); (
-          12, true); (13, true)]
-     : option (list (nat × bool))
-Finished transaction in 423.129 secs (422.122u,0.958s) (successful)
-Probe144f.v rc=0 435.502941750

@@ -1,7 +1,0 @@
-essful)
-Finished transaction in 0.004 secs (0.004u,0.s) (successful)
-Finished transaction in 0. secs (0.u,0.s) (successful)
-     = Some [(39, false); (40, false)]
-     : option (list (nat × bool))
-Finished transaction in 9795.958 secs (9790.767u,3.986s) (successful)
-Probe144t.v rc=0 9808.028902589

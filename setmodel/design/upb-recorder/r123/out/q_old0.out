@@ -1,7 +1,0 @@
-PREP ntab 78 (53s)
-R OLD source_okb=1 block_okb=1 params_assum=1
-STR old 0 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 54.93 s 213168 KB
-RUN EXIT 2

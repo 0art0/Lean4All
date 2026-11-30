@@ -108,6 +108,47 @@ It is checked through both the arena regression runner below and the main
 quotation/export/import pipeline. Coinductive elimination remains a separate
 target-theory limitation; the cofixpoint tests check declarations themselves.
 
+## Replaying repository definitions
+
+After building the local `.vo` files, `pipeline/checker.exe`, and the arena
+plugin, run the definition replay from the repository root:
+
+```sh
+python3 tools/lean-arena-pipeline/replay_definitions.py MetaRocq.Utils \
+  --plugin-path /path/to/plugin/_build/install/default/lib \
+  --output /tmp/rocq4all-definition-replay
+```
+
+With no library argument the script inventories all registered Rocq libraries.
+Use `--jobs` to run multiple library replays concurrently.
+Use an exact library name and `--definition` with a qualified declaration
+name to isolate a constant or inductive and its dependencies. `--keep-exports`
+retains the input for direct replay. The JSONL report records the quotation
+outcome and the last checker event for each run, including timeouts and
+libraries without concrete declarations. Missing libraries, stale source
+artifacts, and inconsistent compiled dependencies have separate statuses.
+The `assumed_native_declarations` field lists primitive operations and symbols
+that quotation represents as assumptions.
+
+`--per-root` retries each declaration and concrete sort instance separately
+if the library closure fails. Each retry records its status in the library's
+`root-results.jsonl`. This lets the sweep reach definitions whose dependencies
+are independent of an earlier rejection.
+
+This command follows transparent bodies, keeps opaque declaration types, and
+omits their proofs by default. Add `--include-proof` to a focused
+`--definition` replay to check the selected opaque proof body. The exporter
+keeps other opaque proofs closed and reports an error if the selected proof
+has private polymorphic universe constraints. Quotation specializes sort-polymorphic declarations,
+exposes recursive annotations, and uses the kernel's arity context when
+an inductive arity ends in an alias. For template-polymorphic constructors,
+it exposes direct aliases to closed inductive field types and can infer the
+instance of a saturated constructor from a direct result type alias. The
+extracted checker validates universes.
+A failed dependency can stop the checker before it reaches the requested
+declaration. The Prop and SProp modes each require the entire quoted closure
+to use the corresponding propositional sort.
+
 ## Repository self-checking probes
 
 With local `.vo` files and a built plugin, run:

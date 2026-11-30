@@ -1,4 +1,0 @@
-     = ([true; true; true; true; true; false], 14)
-     : list bool × nat
-Finished transaction in 276.3 secs (275.867u,0.399s) (successful)
-EXIT 0

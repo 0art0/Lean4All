@@ -1,8 +1,0 @@
-PREP ntab 78 (52s)
-R OLD order_capb=0
-STR old 3 done (0.2s)
-ALLUN mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.644", 0); (Level.level "MetaRocq.Common.Universes.2081", 0)] | mk [(Level.level "Stdlib.Lists.List.400", 0)]
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 54.76 s 212724 KB
-RUN EXIT 2

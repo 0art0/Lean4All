@@ -1,5 +1,0 @@
-     = Some true
-     : option bool
-Finished transaction in 364.078 secs (363.423u,0.622s) (successful)
-Chars 130296 - 130390 [Time~Eval~vm_compute~in~~~let~...] 364.079 secs (363.423u,0.622s)
-Chars 130391 - 130397 [End~P.] 0.006 secs (0.004u,0.001s)

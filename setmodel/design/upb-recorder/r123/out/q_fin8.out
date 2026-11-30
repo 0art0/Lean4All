@@ -1,7 +1,0 @@
-PREP ntab 78 (59s)
-R FIN origs_validb=1
-STR fin 8 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 61.26 s 213248 KB
-RUN EXIT 2

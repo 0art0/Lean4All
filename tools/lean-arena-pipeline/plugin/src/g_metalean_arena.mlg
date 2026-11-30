@@ -7,3 +7,16 @@ open Stdarg
 VERNAC COMMAND EXTEND MetaLeanCheckLibrary CLASSIFIED AS QUERY
 | [ "MetaLean" "Check" "Library" ] -> { Metalean_arena.check_library () }
 END
+
+VERNAC COMMAND EXTEND MetaLeanQuoteDefinitions CLASSIFIED AS QUERY
+| [ "MetaLean" "Quote" "Definitions" string(library) "To" string(file) ] ->
+  { Metalean_arena.quote_definitions library file }
+| [ "MetaLean" "Quote" "Definitions" string(library) "Only" string(definition) "To" string(file) ] ->
+  { Metalean_arena.quote_definitions ~definition library file }
+| [ "MetaLean" "Quote" "Definitions" string(library) "Only" string(definition) "Including" "Proof" "To" string(file) ] ->
+  { Metalean_arena.quote_definitions ~definition ~include_proof:true library file }
+| [ "MetaLean" "Quote" "Definitions" string(library) "Root" natural(root_index) "To" string(file) ] ->
+  { Metalean_arena.quote_definitions ~root_index library file }
+| [ "MetaLean" "List" "Definitions" string(library) "To" string(file) ] ->
+  { Metalean_arena.list_definitions library file }
+END

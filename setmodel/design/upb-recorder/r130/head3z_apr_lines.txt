@@ -1,8 +1,0 @@
-19:Parameter aflag : bool.
-22:Definition apr_md (m : mutual_inductive_body) : mutual_inductive_body := NestedMvpNonUniform.mvp_np_md m.
-25:    | InductiveDecl m => if x.1.2 == "convSpec0" then (x.1, InductiveDecl (apr_md m)) else x
-27:Definition el_rest_a := if aflag then apr_env el_rest_b else el_rest_b.
-28:Definition md_t := mvp_elab_block (lookup_global el_rest_a) el_kn typing_block.
-35:Definition cs_t0 := mvp_k_conts ((el_kn, InductiveDecl md_t) :: el_rest_a).
-42:Definition topc0 := if cflag then findrepl0 el_rest_a else None.
-45:Definition rest0 := match topc0 with Some (_, _, l) => l | None => el_rest_a end.

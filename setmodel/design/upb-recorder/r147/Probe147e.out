@@ -1,5 +1,0 @@
-Finished transaction in 0.004 secs (0.004u,0.s) (successful)
-     = (959, [(365, "term")])
-     : nat × list (nat × string)
-Finished transaction in 79.354 secs (78.972u,0.379s) (successful)
-EXIT 0

@@ -8,9 +8,7 @@ module MC = Metalean_checker
    kernel terms at abstract universe levels and concrete sort qualities. Quoting only walks syntax, so
    applying [Prop] to all of them is enough to make the recursive quoter
    collect the whole environment they depend on, in dependency order. *)
-let library_roots env =
-  let here = Lib.current_mp () in
-  let in_library mp = ModPath.equal mp here in
+let roots_in env in_library =
   let instances = Sort_specialization.root_instances in
   let consts =
     Environ.fold_constants (fun c cb acc ->
@@ -23,6 +21,10 @@ let library_roots env =
         then List.fold_left (fun acc u -> Constr.mkIndU ((mi, 0), u) :: acc) acc (instances mib.Declarations.mind_universes)
         else acc) env [] in
   consts @ inds
+
+let library_roots env =
+  let here = Lib.current_mp () in
+  roots_in env (fun mp -> ModPath.equal mp here)
 
 type outcome = Accepted | Rejected
 
@@ -78,6 +80,90 @@ let rec ocaml_of_bytestring buf = function
 
 let kername_to_string (_, id) = ocaml_of_bytestring (Buffer.create 16) id
 
+let quote_roots ~bypass ~original_definitions ?opaque_proof env roots =
+  let sigma = Evd.from_env env in
+  let trm = Constr.mkApp (Constr.mkProp, Array.of_list roots) in
+  fst (Ast_quoter.AstQuoter.quote_term_rec ~bypass ~original_definitions ?opaque_proof
+    ~opaque_access:Library.indirect_accessor ~with_universes:true
+    ~with_restriction:true env sigma trm)
+
+let dump_environment file genv =
+  Out_channel.with_open_bin file (fun oc ->
+    output_string oc
+      (ocaml_of_bytestring (Buffer.create 65536) (MC.ExportJsonEnv.print_env genv)))
+
+(* Replay checks the types of opaque declarations, without forcing their
+   proofs. The roots include transparent definitions under nested modules
+   and inductive blocks as well as opaque statements. *)
+let replay_roots ?definition library env =
+  let parent = ModPath.MPfile (Libnames.dirpath_of_string library) in
+  match definition with
+  | None -> roots_in env (ModPath.subpath parent)
+  | Some name ->
+      let reference =
+        try Nametab.locate (Libnames.qualid_of_string name) with Not_found ->
+          CErrors.user_err Pp.(str "MetaLean: unknown declaration " ++ str name)
+      in
+      let mp, univs, mk_root =
+        match reference with
+        | GlobRef.ConstRef c ->
+            let decl = Environ.lookup_constant c env in
+            Constant.modpath c, decl.Declarations.const_universes,
+            (fun u -> Constr.mkConstU (c, u))
+        | GlobRef.IndRef ((mi, _) as ind) ->
+            let decl = Environ.lookup_mind mi env in
+            MutInd.modpath mi, decl.Declarations.mind_universes,
+            (fun u -> Constr.mkIndU (ind, u))
+        | _ -> CErrors.user_err Pp.(str "MetaLean: expected a constant or inductive")
+      in
+      if not (ModPath.subpath parent mp) then
+        CErrors.user_err Pp.(str "MetaLean: declaration is outside the selected library");
+      List.map mk_root (Sort_specialization.root_instances univs)
+
+let list_definitions library file =
+  let roots = replay_roots library (Global.env ()) in
+  Out_channel.with_open_text file (fun out ->
+      List.iter (fun root ->
+          let name, instance = match Constr.kind root with
+            | Constr.Const (c, u) -> Constant.to_string c, u
+            | Constr.Ind ((mi, _), u) -> MutInd.to_string mi, u
+            | _ -> assert false
+          in
+          let qualities = Sort_specialization.qualities instance in
+          let codes = String.concat "" (Array.to_list (Array.map Sort_specialization.code qualities)) in
+          Printf.fprintf out "%s\t%s\n" name codes) roots)
+
+let quote_definitions ?definition ?root_index ?(include_proof=false) library file =
+  let env = Global.env () in
+  let roots = replay_roots ?definition library env in
+  let roots = match root_index with
+    | None -> roots
+    | Some i ->
+        match List.nth_opt roots i with
+        | Some root -> [root]
+        | None -> CErrors.user_err Pp.(str "MetaLean: replay root index out of range")
+  in
+  let opaque_proof =
+    if include_proof then
+      match roots with
+      | root :: _ ->
+        (match Constr.kind root with
+         | Constr.Const (c, _) ->
+           (match (Environ.lookup_constant c env).Declarations.const_body with
+            | Declarations.OpaqueDef _ -> Some (Constant.canonical c)
+            | _ -> CErrors.user_err Pp.(str "MetaLean: the selected declaration has no opaque proof"))
+         | _ -> CErrors.user_err Pp.(str "MetaLean: expected an opaque constant"))
+      | [] -> CErrors.user_err Pp.(str "MetaLean: no specialization of the selected proof")
+    else None
+  in
+  let genv =
+    try quote_roots ~bypass:false ~original_definitions:true ?opaque_proof env roots
+    with CErrors.UserError msg ->
+      CErrors.user_err Pp.(str "MetaLean: declined: " ++ msg)
+  in
+  dump_environment file genv;
+  Feedback.msg_notice Pp.(str "MetaLean: replay roots: " ++ int (List.length roots))
+
 (* On a rejection, find the first declaration whose addition makes the
    environment fail: the declarations are listed newest first, so the
    environment of the [k] oldest ones is the list without its [n - k] first. *)
@@ -114,21 +200,14 @@ let environment_checker () =
   | Some c -> CErrors.user_err Pp.(str "MetaLean: unknown METALEAN_CHECKER " ++ str c)
 
 let check_roots env roots =
-  let sigma = Evd.from_env env in
-  let trm = Constr.mkApp (Constr.mkProp, Array.of_list roots) in
   let t0 = Unix.gettimeofday () in
   if Sys.getenv_opt "METALEAN_TRACE" <> None then
     Printf.eprintf "MetaLean: %d roots, quoting\n%!" (List.length roots);
-  let (genv, _) =
-    Ast_quoter.AstQuoter.quote_term_rec ~bypass:true ~opaque_access:Library.indirect_accessor
-      ~with_universes:true ~with_restriction:true env sigma trm in
+  let genv = quote_roots ~bypass:true ~original_definitions:false env roots in
   let t1 = Unix.gettimeofday () in
   (* [METALEAN_DUMP=<file>] writes the quoted environment as JSON lines *)
   (match Sys.getenv_opt "METALEAN_DUMP" with
-   | Some file ->
-     let oc = open_out file in
-     output_string oc (ocaml_of_bytestring (Buffer.create 65536) (MC.ExportJsonEnv.print_env genv));
-     close_out oc
+   | Some file -> dump_environment file genv
    | None -> ());
   let check = environment_checker () in
   if Sys.getenv_opt "METALEAN_TRACE" <> None then

@@ -1,4 +1,0 @@
-     = Some (14, true, false, true, true)
-     : option ((((nat × bool) × bool) × bool) × bool)
-Finished transaction in 272.77 secs (272.625u,0.111s) (successful)
-Probe142a.v rc=0 284.959576941

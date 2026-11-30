@@ -1,9 +1,0 @@
-after4 NestedMvpCtorTyping run1 27.48 user 28.34 real 1715932 KB
-after4 NestedMvpCtorTyping run2 27.64 user 28.50 real 1716040 KB
-after4 NestedMvpBornCtor run1 4.66 user 5.36 real 1415580 KB
-after4 NestedMvpBornCtor run2 4.70 user 5.36 real 1415612 KB
-after4 NestedMvpBornIdx run1 3.49 user 4.19 real 1414520 KB
-after4 NestedMvpBornIdx run2 3.55 user 4.19 real 1414468 KB
-after4 NestedMvpBetaMt run1 3.02 user 3.70 real 1405440 KB
-after4 NestedMvpBetaMt run2 3.01 user 3.66 real 1405676 KB
-DONE

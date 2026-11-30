@@ -1,7 +1,0 @@
-PREP ntab 10 (9s)
-R L3B keys=10 born_fields=4 lift_arm=0 neither=0
-STR l3b 0 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 10.24 s 199308 KB
-RUN EXIT 2

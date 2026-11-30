@@ -1,7 +1,0 @@
-after6 NestedMvpBornCtor run1 4.70 user 5.32 real 1415528 KB
-after6 NestedMvpBornCtor run2 4.70 user 5.31 real 1415464 KB
-after6 NestedMvpBornCtor run1 4.67 user 5.30 real 1415684 KB
-after6 NestedMvpBornCtor run2 4.78 user 5.38 real 1415640 KB
-after6 NestedMvpBornCtor run1 4.90 user 5.56 real 1415788 KB
-after6 NestedMvpBornCtor run2 5.01 user 5.65 real 1415512 KB
-DONE

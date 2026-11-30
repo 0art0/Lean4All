@@ -1,6 +1,0 @@
-     = Some
-         [(0, 2, 7, 1, 2); (0, 3, 8, 1, 2); (0, 4, 9, 1, 2); (0, 5, 9, 1, 2)]
-     : option (list ((((nat × nat) × nat) × nat) × nat))
-Finished transaction in 355.91 secs (355.377u,0.512s) (successful)
-Chars 134164 - 134258 [Time~Eval~vm_compute~in~~~let~...] 355.91 secs (355.377u,0.512s)
-Chars 134259 - 134265 [End~P.] 0.004 secs (0.004u,0.s)

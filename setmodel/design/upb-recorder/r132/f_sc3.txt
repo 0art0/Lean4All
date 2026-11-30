@@ -1,4 +1,0 @@
-PREP ntab 10 (9s)
-SC conv_Case q=24 Ind(Corelib.Init.Datatypes.prod,2)
-STR sc3 x done (0.0s) oracle calls so far 0 distinct 0
-TIME 10.45 s 200016 KB

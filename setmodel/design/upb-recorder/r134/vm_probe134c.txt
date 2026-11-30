@@ -1,9 +1,0 @@
-Finished transaction in 0. secs (0.u,0.s) (successful)
-     = Some
-         [(true, true, false,
-           [2; 2; 2; 2; 1; 1; 2; 2; 2; 2; 2; 2; 1; 1; 0; 0; 1; 2; 2; 2; 2; 2;
-            2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 2; 1; 1; 2; 2; 2;
-            1])]
-     : option (list (((bool × bool) × bool) × list nat))
-Finished transaction in 247.09 secs (246.724u,0.355s) (successful)
-EXIT 0

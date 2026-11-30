@@ -1,7 +1,0 @@
-PREP ntab 10 (9s)
-R OLD caps_okb=1
-STR old 5 done (0.2s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 10.46 s 198524 KB
-RUN EXIT 2

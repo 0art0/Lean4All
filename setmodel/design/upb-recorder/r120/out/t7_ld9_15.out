@@ -1,8 +1,0 @@
-PREP ntab 78 (47s)
-LD9 15 lead_xb(cvy8)=0 lead_xb(lic9)=0 container .mvp.mvp.mvp.mvp.mvp.target
-LD9 15 conv_iota_irrel g=26 nargs=29 concl: lower_okb false q=3 idx=Construct(MetaRocq.PCUIC.PCUICAst.term,0,12,[],[Rel(28),Rel(22),Rel(23),Rel(20)]) ; App(Ind(MetaRocq.PCUIC.PCUICAst.branch,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.210]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]),App(Ind(Corelib.Init.Datatypes.list,0,[[MetaRocq.Common.BasicAst.644]],[Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[])]),Prod(br,Ind(MetaRocq.PCUIC.PCUICAst.branch,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.210]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[])),App(Ind(Met
-STR ld9 15 done (0.1s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 48.67 s 212888 KB
-RUN EXIT 2

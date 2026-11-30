@@ -1,7 +1,0 @@
-PREP ntab 78 (73s)
-R OLD copy_sorts_okb=1
-STR old 4 done (0.2s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 75.82 s 212972 KB
-RUN EXIT 2

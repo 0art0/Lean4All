@@ -15,24 +15,25 @@ let quote s =
     | c when Char.code c < 32 -> Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
     | c -> Buffer.add_char b c) s;
   Buffer.add_char b '"'; Buffer.contents b
-let emit event name checked duration =
+let emit event label qualified_name checked duration =
   match Lazy.force channel with None -> () | Some out ->
     Printf.fprintf out
-      "{\"timestamp_unix_seconds\":%.6f,\"event\":%s,\"declaration\":%s,\"checked_prefix\":%d,\"completed_attempts\":%d,\"elapsed_seconds\":%.6f,\"declaration_seconds\":%.6f}\n%!"
-      (Unix.gettimeofday ()) (quote event) (quote name) checked !attempts (Unix.gettimeofday () -. started) duration
+      "{\"timestamp_unix_seconds\":%.6f,\"event\":%s,\"declaration\":%s,\"qualified_declaration\":%s,\"checked_prefix\":%d,\"completed_attempts\":%d,\"elapsed_seconds\":%.6f,\"declaration_seconds\":%.6f}\n%!"
+      (Unix.gettimeofday ()) (quote event) (quote label) (quote qualified_name) checked !attempts (Unix.gettimeofday () -. started) duration
 let watch_with completed name prefix run = match destination with
  | None -> run
  | Some _ -> {run with Partial.value = (fun proof ->
      let count = if prefix == !last_prefix then !last_count else Stdlib.List.length prefix in
      let label = Byte_string.to_string (snd name) in
+     let qualified_name = Byte_string.to_string (Kernames.string_of_kername name) in
      let begin_time = Unix.gettimeofday () in
-     emit "start" label count 0.;
+     emit "start" label qualified_name count 0.;
      let answer = run.Partial.value proof in
      incr attempts;
      (match completed answer with
       | Some checked -> last_prefix := checked; last_count := count + 1;
-        emit "checked" label !last_count (Unix.gettimeofday () -. begin_time)
-      | None -> emit "rejected" label count (Unix.gettimeofday () -. begin_time));
+        emit "checked" label qualified_name !last_count (Unix.gettimeofday () -. begin_time)
+      | None -> emit "rejected" label qualified_name count (Unix.gettimeofday () -. begin_time));
      answer)}
 
 let watch name prefix run = watch_with (fun answer -> answer) name prefix run

@@ -1,5 +1,0 @@
-Finished transaction in 0. secs (0.u,0.s) (successful)
-     = [true; true; true; true; true; true; true]
-     : list bool
-Finished transaction in 620.627 secs (619.29u,1.262s) (successful)
-EXIT 0

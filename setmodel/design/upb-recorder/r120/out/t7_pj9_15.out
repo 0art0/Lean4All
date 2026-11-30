@@ -1,8 +1,0 @@
-PREP ntab 78 (46s)
-PJ9 15 conv_quot_lift PROJ npars=1 arg=5 #args=1 args=[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.89]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))] s=Type([MetaRocq.PCUIC.PCUICAst.89]) c=Rel(20) nctors=1 nprojs=6 Tc=Ind(MetaRocq.PCUIC.PCUICAst.app_annot_,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.89]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]) npars_eq=1 nargs_eq=1 sort_eq=1 (proj_sort=Type([MetaRocq.PCUIC.PCUICAst.89])) Tc_eq=1 oki=1 tele=1 cv=1 isort=Type([0,MetaRocq.Common.BasicAst.191,MetaRocq.Common.Universes.2081,MetaRocq.PCUIC.PCUICAst.89]) pars=1 partypes=[Sort(Type([MetaRocq.PCUIC.PCUICAst.89]))] arginf=[Sort(Type([MetaRoc
-PJ9 15 conv_quot_ind PROJ npars=1 arg=5 #args=1 args=[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.89]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))] s=Type([MetaRocq.PCUIC.PCUICAst.89]) c=Rel(18) nctors=1 nprojs=6 Tc=Ind(MetaRocq.PCUIC.PCUICAst.app_annot_,0,[],[Up(Type([MetaRocq.Common.BasicAst.644]),Type([MetaRocq.PCUIC.PCUICAst.89]),Ind(MetaRocq.PCUIC.PCUICAst.term,0,[],[]))]) npars_eq=1 nargs_eq=1 sort_eq=1 (proj_sort=Type([MetaRocq.PCUIC.PCUICAst.89])) Tc_eq=1 oki=1 tele=1 cv=1 isort=Type([0,MetaRocq.Common.BasicAst.191,MetaRocq.Common.Universes.2081,MetaRocq.PCUIC.PCUICAst.89]) pars=1 partypes=[Sort(Type([MetaRocq.PCUIC.PCUICAst.89]))] arginf=[Sort(Type([MetaRocq
-STR pj9 15 done (0.0s)
-Fatal error: exception Invalid_argument("index out of bounds")
-Command exited with non-zero status 2
-TIME 48.27 s 212680 KB
-RUN EXIT 2

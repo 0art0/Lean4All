@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile and check sort specialization and quotation compatibility regressions."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -11,9 +12,84 @@ import tempfile
 from selfcheck import CASES
 
 
+def check_definition_replay(directory, env, switch, timeout, checker=None):
+    fixture = "DefinitionReplayFixture"
+    (directory / (fixture + ".v")).write_text(
+        "Monomorphic Universe replay_upper.\n"
+        "Polymorphic Definition bounded@{u | u < replay_upper} := Type@{u}.\n"
+        "Lemma opaque_proof : True. Proof. pose (P := False : Type). exact I. Qed.\n"
+        "Lemma opaque_dependency : True. Proof. exact I. Qed.\n"
+        "Lemma opaque_with_dependency : True. Proof. exact opaque_dependency. Qed.\n"
+        "Lemma transparent_proof : True. Proof. pose (P := False : Type). exact I. Defined.\n"
+        "From Stdlib Require Import FMapAVL OrderedTypeEx.\n"
+        "Module ReplayMap := FMapAVL.Make Nat_as_OT.\n"
+        "Definition tree_valid {A} (tree : ReplayMap.Raw.tree A) : Prop :=\n"
+        "  ReplayMap.Raw.bst tree.\n"
+        "Definition nat_relation := nat -> nat -> Prop.\n"
+        "Inductive aliased_arity : nat_relation := alias_refl n : aliased_arity n n.\n"
+        "From Corelib Require Import PrimFloat.\n"
+        "From Corelib Require Import PrimInt63 PrimString.\n"
+        "Definition uint63_max := 9223372036854775807%uint63.\n"
+        'Definition native_string := "abc"%pstring.\n'
+    )
+    roots = ("bounded", "opaque_proof", "transparent_proof", "tree_valid",
+             "aliased_arity", "ReplayMap.add", "uint63_max", "native_string")
+    (directory / "DefinitionReplay.v").write_text(
+        'Declare ML Module "metalean-arena.plugin".\n'
+        f"Require {fixture}.\n" +
+        "".join(f'MetaLean Quote Definitions "{fixture}" Only "{fixture}.{root}" '
+                f'To "{root}.ndjson".\n' for root in roots) +
+        "".join(f'MetaLean Quote Definitions "{fixture}" Only "{fixture}.{root}" '
+                f'Including Proof To "{root}_included.ndjson".\n'
+                for root in ("opaque_proof", "opaque_with_dependency")) +
+        'MetaLean Quote Definitions "Corelib.Floats.PrimFloat" Only '
+        '"Corelib.Floats.PrimFloat.zero" To "float_zero.ndjson".\n'
+    )
+    command = ["opam", "exec", "--switch=" + switch, "--", "rocq", "compile"]
+    for source in (fixture + ".v", "DefinitionReplay.v"):
+        subprocess.run(command + [source], cwd=directory, env=env, check=True, timeout=timeout)
+    exports = {root: [json.loads(row) for row in (directory / (root + ".ndjson"))
+                     .read_text().splitlines()] for root in (
+                         *roots, "float_zero", "opaque_proof_included",
+                         "opaque_with_dependency_included")}
+    bounded = exports["bounded"]
+    header = next(record["univs"] for record in bounded if "univs" in record)
+    constraints = bounded[-1]["rconst"]["univs"]["poly"]["cstrs"]
+    assert constraints and all(c["r"] in header["levels"] for c in constraints)
+    assert exports["opaque_proof"][-1]["rconst"]["body"] is None
+    assert isinstance(exports["opaque_proof_included"][-1]["rconst"]["body"], int)
+    proof_closure = [record["rconst"] for record in
+                     exports["opaque_with_dependency_included"] if "rconst" in record]
+    assert len(proof_closure) == 2
+    assert proof_closure[0]["body"] is None and isinstance(proof_closure[1]["body"], int)
+    assert isinstance(exports["transparent_proof"][-1]["rconst"]["body"], int)
+    zero = exports["float_zero"]
+    body = zero[-1]["rconst"]["body"]
+    assert next(r["floatLit"] for r in zero if r.get("ie") == body) == {"zero": False}
+    for root, tag, payload in (("uint63_max", "uint63Lit", 2**63 - 1),
+                               ("native_string", "primStringLit", [97, 98, 99])):
+        export = exports[root]
+        body = export[-1]["rconst"]["body"]
+        assert next(r[tag] for r in export if r.get("ie") == body) == payload
+    if checker is not None:
+        for root, expected in (("bounded", 0), ("opaque_proof", 0),
+                               ("opaque_proof_included", 1), ("opaque_with_dependency_included", 0),
+                               ("transparent_proof", 1), ("tree_valid", 0),
+                               ("aliased_arity", 0), ("ReplayMap.add", 0), ("float_zero", 0),
+                               ("uint63_max", 0), ("native_string", 0)):
+            result = subprocess.run(
+                [str(checker), "--rocq", "--incremental", "--prop", root + ".ndjson"],
+                cwd=directory, env=env, capture_output=True, text=True, timeout=timeout,
+            )
+            assert result.returncode == expected, (root, result.stdout, result.stderr)
+    print("DefinitionReplay: selected proofs, universe constraints, inductive annotations, and native scalars verified")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plugin-lib", type=Path, required=True)
+    parser.add_argument("--checker", type=lambda p: Path(p).resolve(),
+                        help="also check definition replay with this extracted checker")
     parser.add_argument("--switch", default="rocq-dev")
     parser.add_argument("--timeout", type=float, default=60)
     args = parser.parse_args()
@@ -36,6 +112,8 @@ def main():
         env["OCAMLPATH"] = os.pathsep.join(filter(None,
             [str(args.plugin_lib.resolve()), env.get("OCAMLPATH")]))
         env.update(METALEAN_CHECKER="nested", METALEAN_TRACE="1", METALEAN_BISECT="1")
+        check_definition_replay(Path(directory), dict(env, METALEAN_SORT_MODE="rocq"),
+                                args.switch, args.timeout, args.checker)
         for name, mode in cases:
             if name.startswith("MaxCase"):
                 imports, declaration = CASES["positive-max-case"]

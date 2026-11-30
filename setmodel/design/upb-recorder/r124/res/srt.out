@@ -1,4 +1,0 @@
-R SRT keys=78 okb_diff=78 okb_syn_true=0 okb_u_true=78
-R SRT fields=1680 rec=86 pi=0 fixed=1594 born=179
-R SRT n2<>syn=115 n2<>gen_u=29 n2<>gen_u_oracle=28 fixed_n2<>gen_u=29 fixed_nonborn_n2<>gen_u=11 fixed_nonborn_n2<>gen_u_oracle=11 nonfixed_n2<>gen_u=0
-RUN EXIT 2

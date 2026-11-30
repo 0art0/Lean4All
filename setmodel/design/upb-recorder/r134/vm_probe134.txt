@@ -1,5 +1,0 @@
-     = [true; true; true; true; true; true; true; false; false; true; true;
-        true; true; false; true; true; true; true; true]
-     : list bool
-Finished transaction in 642.159 secs (639.355u,2.718s) (successful)
-EXIT 0

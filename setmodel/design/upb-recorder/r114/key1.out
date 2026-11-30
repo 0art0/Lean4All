@@ -1,4 +1,0 @@
-PREP ntab 75 (0s)
-C 5 keyb_k: fails [15 35 115 125 135 145 153 163 183 194 334 434 474 484 694 704 714 724 734 744] queries 41 uncert 1 (1298.1s)
-UQ 5 mk [(Level.lzero, 0); (Level.level "MetaRocq.Common.BasicAst.191", 0); (Level.level "MetaRocq.Common.BasicAst.820", 0); (Level.level "MetaRocq.Common.BasicAst.821", 0)] | mk [(Level.level "Corelib.Init.Datatypes.197", 0)]
-TOTAL uncert distinct 1
