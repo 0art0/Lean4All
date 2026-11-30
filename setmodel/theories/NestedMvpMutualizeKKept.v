@@ -22,11 +22,14 @@ Set Default Goal Selector "!".
 (** The conversion oracle of the check: the gate's delta oracle, with the
     lifted-type fallback ([mvp_late_cve] at [ex := true] uses the same two),
     then the nested lifted-argument step [mvp_cv_upnd]
-    ([NestedMvpConvUpN.v], needed since [BasicAst.def] is template). *)
+    ([NestedMvpConvUpN.v], needed since [BasicAst.def] is template), then
+    (run 157) the lifted-type fallback after one unfolding of the inferred
+    type [mvp_cv_d2ul] (needed by [type_Nat], whose argument [Σ.1] has type
+    [global_env_ext]). *)
 Definition mvp_k_cv {orc : mvp_orc} (lk : kername -> option global_decl) (decls : global_declarations)
   : context -> Sort.t -> term -> term -> bool :=
   fun Γ s T B => mvp_cv_d2 lk mvp_poly_inst decls Γ s T B || mvp_cv_d2u lk mvp_poly_inst decls Γ s T B
-    || mvp_cv_upnd lk mvp_poly_inst Γ s T B.
+    || mvp_cv_upnd lk mvp_poly_inst Γ s T B || mvp_cv_d2ul lk mvp_poly_inst decls Γ s T B.
 
 Lemma mvp_k_cv_sound {orc : mvp_orc} {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion}
   {pst : PositivityStable} {gcc : GuardCheckerCorrect} (Σ : global_env_ext) (wfΣ : wf Σ) lk
@@ -38,7 +41,9 @@ Proof.
   - exact (mvp_cv_d2_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h1).
   - destruct (mvp_cv_d2u lk mvp_poly_inst decls Γ s T B) eqn:h2; cbn in h.
     + exact (mvp_cv_d2u_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h2).
-    + exact (mvp_cv_upnd_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) Γ s T B h).
+    + destruct (mvp_cv_upnd lk mvp_poly_inst Γ s T B) eqn:h3; cbn in h.
+      * exact (mvp_cv_upnd_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) Γ s T B h3).
+      * exact (mvp_cv_d2ul_sound lk mvp_poly_inst Σ wfΣ hlk (@mvp_poly_inst_sound _ Σ) (hup := hup) decls Γ s T B h).
 Qed.
 
 (** The check at its standard oracles over an environment [Σ0]. *)

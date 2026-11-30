@@ -213,6 +213,20 @@ Definition mvp_cv_d2u (decls : global_declarations) (Γ : context) (s : Sort.t) 
     (if isSome (mvp_infer_app lk oki Γ T) then mvp_cv_d2 decls Γ s (mvp_up_strip T) B else false)
   else false.
 
+(** Run 157: the same after one [mvp_dbn] unfolding of the inferred type,
+    for a constant whose body is a lifted type.  In the real block the
+    argument [Σ.1] of the 20th constructor ([type_Nat]) has inferred type
+    [global_env_ext], whose body is [tUp _ _ (prod@{w} global_env
+    universes_decl)], against the expected [prod@{u} (tUp _ _ global_env)
+    (tUp _ _ universes_decl)] at the template instance of [fst]: delta,
+    then [mvp_cv_d2u] (lowering, then [conv_up_Ind]).  [mvp_cv_d2u] is the
+    case without unfolding. *)
+Definition mvp_cv_d2ul (decls : global_declarations) (Γ : context) (s : Sort.t) (T B : term) : bool :=
+  match mvp_dbn Γ T with
+  | Some (T1, tSort _) => mvp_cv_d2u decls Γ s T1 B
+  | _ => false
+  end.
+
 (** ** Soundness *)
 Section Sound.
 Context {cf : checker_flags} {gc : GuardChecker} {pc : PositivityCriterion} {pst : PositivityStable}
@@ -565,6 +579,17 @@ Proof.
   pose proof (proj2 (andb_prop _ _ (typing_wf_universes wfΣ t0))) as hu0.
   have tT : Σ ;;; Γ |- T : S := mvp_infer_app_sound lk oki Σ hlk hoki (hup := hup) T Γ _ hT hw hu0.
   exact (mvp_cv_d2_sound decls Γ s _ B h hw t (mvp_up_lower Σ Γ t T _ tT t0) tB).
+Qed.
+
+Lemma mvp_cv_d2ul_sound decls : mvp_cv_sound Σ (mvp_cv_d2ul decls).
+Proof.
+  intros Γ s T B. rw /mvp_cv_d2ul.
+  destruct (mvp_dbn Γ T) as [[T1 Ty1]|] eqn:hd; [|discriminate].
+  destruct Ty1 as [| | |s0| | | | | | | | | | | | | | |]; try discriminate.
+  intros h hw t t0 tB.
+  pose proof (andb_prop _ _ (typing_wf_universes wfΣ t0)) as [_ hu0].
+  destruct (mvp_dbn_sound T Γ _ _ hd hw hu0) as [c1 t1].
+  exact (mvp_cv_d2u_sound decls Γ s T1 B h hw t (type_Conv _ _ _ _ _ _ t0 t1 c1) tB).
 Qed.
 
 End Sound.

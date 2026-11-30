@@ -307,7 +307,8 @@ Example el_typing_bodies :
    mvp_env_nobody el_rest_b == mvp_env_nobody el_rest,
    #|mvp_env_ups el_rest_b|, #|mvp_env_ups_b el_rest_b|, mvp_ups_trivial (mvp_env_ups_b el_rest_b),
    mvp_elab_env_b el_rest_b == el_rest_b)
-  = (true, false, 2785, 10364, 0, true).
+  = (true, false, 2785, 10363, 0, true).
+(* (true, false, 2785, 10364, 0, true) before the merge of fully-annotated-syntax in run 157 (upstream d8d48258a..235a4d13e changes constant bodies of the environment of [typing]: one lift fewer in the bodies, none in the types). *)
 (* (true, false, 2783, 10354, 0, true) before the merge of fully-annotated-syntax in run 152 (new constructor [type_Nat] of [typing], the [tNat] literal and their [Σ ⨾ Γ ⊢ t : T] premises). *)
 (* (true, false, 2698, 9141, 0, true) before run 117's eta step of the coercion ([mvp_elab_eta]), which also acts in the bodies of the constants. *)
 (* (true, false, 2933, 9611, 0, true) before [BasicAst.def] was declared template. *)
