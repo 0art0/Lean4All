@@ -23,7 +23,7 @@ From MetaRocq.SetModel Require Import SetTheory SetLogic NestedFixedPoint ModelS
 From MetaRocq.SetModel Require Import ModelSound ModelGlobal ModelInductive ModelCase ModelRel.
 From MetaRocq.SetModel Require Import NestedMutualDeclarations ModelNestedGenv ModelNestedContainerRealization.
 From MetaRocq.SetModel Require Import ModelTelescope NestedMvpCompile NestedMvpTarget NestedMvpXOracle.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualSyntax NestedMvpInfer NestedMvpIContainer NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import NestedMvpBornIx NestedMvpBornNu NestedMvpBornIxK NestedMvpBornBeta2.
 From MetaRocq.SetModel Require Import ModelNestedBlockRealization ModelNestedIndexedRealization ModelGenericBlockRealization.
 From MetaRocq.SetModel Require Import ModelNestedSourceTransfer ModelNestedNewInd ModelNestedTau ModelNestedTauCopy ModelNestedTauGenv ModelNestedTauCorr.
@@ -769,7 +769,7 @@ Definition born_kcopies (k : born_K) : list nat := mvp_bcopy_idx (born_key_of dk
 Definition born_key_okb (k : born_K) : bool :=
   match mvp_container Σ (born_key_of dk k) with
   | Some c =>
-    if mvp_icontainer c then if #|(born_key_of dk k).2| =? c.(ind_npars) then
+    if mvp_icontainer (mvp_npr_full c) then if #|(born_key_of dk k).2| =? c.(ind_npars) then
       tau_icopies_certb_l tg mt (born_key_of dk k).1.1 c xpredT (born_key_of dk k).1.2 (born_kcopies k)
         #|born_kcapTs dk k| (born_kkey dk k) (born_kcapTs dk k) (fun D X x A => xokf (born_key_of dk k) D X x A)
         (fun D t t' => nokf (born_key_of dk k) D t t')
@@ -806,9 +806,10 @@ Lemma born_kok_facts k : [/\ iblock_shape (born_kcmd k) xpredT, #|(born_key_of d
 Proof.
   have h := born_keys_okb_spec hokb k. move: h. rw /born_key_okb /born_kcopies /born_kcmd.
   destruct (mvp_container Σ (born_key_of dk k)) as [c|]; [|discriminate].
-  destruct (mvp_icontainer c) eqn:hc; [|discriminate].
+  destruct (mvp_icontainer (mvp_npr_full c)) eqn:hc; [|discriminate].
   destruct (Nat.eqb_spec #|(born_key_of dk k).2| c.(ind_npars)) as [e|]; [|discriminate].
-  intros h. split; [exact (mvp_icontainer_iblock_shape c xpredT hc)|exact e|exact h].
+  intros h. have [h1 h2 h3] := mvp_icontainer_iblock_shape (mvp_npr_full c) xpredT hc.
+  split; [exact (Build_iblock_shape c xpredT h1 h2 h3)|exact e|exact h].
 Qed.
 
 Theorem born_fam_realization_kb k cs b j Is :

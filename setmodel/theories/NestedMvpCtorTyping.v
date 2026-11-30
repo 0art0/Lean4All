@@ -18,6 +18,7 @@ From MetaRocq.PCUIC Require PCUICUnivSubst.
 From MetaRocq.PCUIC Require PCUICTelescopeWf.
 From MetaRocq.PCUIC Require PCUICSigmaCalculus PCUICInstConv.
 From MetaRocq.PCUIC Require PCUICConversionBoundary.
+From MetaRocq.SetModel Require Import NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualTyping
   NestedMutualChecking NestedStagedTyping NestedInductiveRenaming NestedInductiveRenamingTyping
   NestedInductiveRenamingPrefix FreshNameInvariance NestedMvpCompile NestedMvpConv NestedMvpConvD NestedMvpCvLead NestedMvpTarget NestedMvpArgsMt NestedMvpLamX NestedMvpTyping NestedMutualSyntax NestedMvpInferX
@@ -2166,8 +2167,10 @@ Qed.
 (** Run 61: the container fact of a key, packaged in a definition so that
     arithmetic tactics ([lia]) do not pick it up as a section hypothesis
     (which would add it to unrelated lemmas). *)
+(** Run 159 (C1): the container fact drops the uniformity conjunct
+    ([NestedMvpIContainerNpr]); the old fact implies it. *)
 Definition mvp_ico (cmd : mutual_inductive_body) (k : mvp_key) : Prop :=
-  mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|.
+  mvp_icontainer (mvp_npr_full cmd) /\ cmd.(ind_npars) = #|k.2|.
 
 Definition mvp_copy_field_g (kc : list nested_binder) (base : nat) (vc : nested_field_view -> nested_field_view)
   (C : kername) (cmd : mutual_inductive_body) (k : mvp_key) (q : nat) (tc : term) : nested_field_view :=
@@ -2405,7 +2408,7 @@ Proof.
   destruct (lookup_global (declarations Σ0) k.1.1) as [[]|]; congruence.
 Qed.
 
-Lemma copy_icontainer_g : mvp_icontainer cmd /\ cmd.(ind_npars) = #|k.2|.
+Lemma copy_icontainer_g : mvp_icontainer (mvp_npr_full cmd) /\ cmd.(ind_npars) = #|k.2|.
 Proof. exact hico. Qed.
 
 Lemma copy_onI : on_inductive (lift_typing typing) (Σ0, cmd.(ind_universes)) C cmd.
@@ -7124,6 +7127,9 @@ Proof.
   injection e as <-. exact h.
 Qed.
 
+Lemma copy_ico_full : mvp_ico cmd k.
+Proof. exact (conj (mvp_icontainer_npr_full _ (proj1 copy_icontainer)) (proj2 copy_icontainer)). Qed.
+
 Lemma copy_cpb_old b0 bc : nth_error cmd.(ind_bodies) b0 = Some bc ->
   ∑ bt, (nth_error mt.(ind_bodies) (#|md.(ind_bodies)| + (mvp_base D kn target md k + b0)) = Some bt) ×
     (bt.(ind_sort) = mvp_cap_sort caps ui cmd bc.(ind_sort)@[ui]) ×
@@ -7144,7 +7150,7 @@ Proof. exact (copy_arity_wf_g ue hue k cmd hcm hcons caps (mvp_compile D kn targ
 
 Lemma copy_body_ishape bc : In bc cmd.(ind_bodies) ->
   Sort.is_propositional bc.(ind_sort) = false /\ forall c, In c bc.(ind_ctors) -> forallb is_assumption c.(cstr_args).
-Proof. exact (copy_body_ishape_g k cmd copy_icontainer bc). Qed.
+Proof. exact (copy_body_ishape_g k cmd copy_ico_full bc). Qed.
 
 Lemma orig_occ_typed (wfΣt : wf Σt.1) (A : context) g Ξ1 d Ξ2 ind bc Ξc Ξr :
   mvp_fix_inv g Ξ1 Ξc ->
@@ -7178,7 +7184,7 @@ Theorem copy_ncc_typed_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_rec
     (nested_binders_context (mvp_params md)) (mvp_copy_constructor_r15 D kn target md C cmd k c).2.
 Proof.
   rw -mvp_copy_constructor_g_old.
-  exact (copy_ncc_typed_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
+  exact (copy_ncc_typed_r15_g ue hue k cmd copy_ico_full hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
            wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
 Qed.
@@ -7198,7 +7204,7 @@ Theorem copy_ncc_indices_r15 (wfΣt : wf Σt.1) (hrf : mvp_ctors_allb cmd (mvp_r
        (nested_body_indices (mvp_copy_body D kn target md C cmd k bc)))).
 Proof.
   rw -mvp_copy_constructor_g_old.
-  exact (copy_ncc_indices_r15_g ue hue k cmd copy_icontainer hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
+  exact (copy_ncc_indices_r15_g ue hue k cmd copy_ico_full hcm hcons caps (mvp_compile D kn target md) mvp_mt_old_body hargs (mvp_compile D kn target md) mvp_mt_old_body (mvp_base D kn target md k)
            (mvp_view_c D kn target md) (mvp_view_c_target_o D kn target md) copy_cpb_old
            wfΣt hrf hrs hro hlead hcix (mvp_beta_key_okb_wylx_g_of _ (mvp_lsc0 D) _ _ _ _ _ _ _ _ _ _ hbk) hs2k hassum b0 bc j c).
 Qed.

@@ -13,6 +13,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICTyping PCUICGuardSpecification.
+From MetaRocq.SetModel Require Import NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax NestedMutualTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer
   NestedMvpCtorTyping NestedMvpShare NestedMvpBorn NestedMvpBornChecks NestedMvpBornKey NestedMvpBornOld NestedMvpLateG NestedMvpBornLeadX
@@ -42,8 +43,8 @@ Lemma mvp_born_keyb_in D kn target md b k cmd : mvp_born_keyb D kn target md b -
     (Some []) #|mvp_bcaps b.(bsh_T) k| (mvp_cap_doms (mvp_bcaps b.(bsh_T) k)) k cmd.
 Proof.
   rw /mvp_born_keyb /mvp_bkey_ue /mvp_ico. move/forallb_forall => h hk hcm. move: (h k hk). rw hcm.
-  case: mvp_icontainer => //. case: Nat.eqb_spec => // hn. case: mvp_copy_orderb => //. case: mvp_s2_key_okb; [|done].
-  intros hb. split; [split; [reflexivity|exact hn]|]. split; [reflexivity|]. split; [reflexivity|exact hb].
+  case hic: mvp_icontainer => //. case: Nat.eqb_spec => // hn. case: mvp_copy_orderb => //. case: mvp_s2_key_okb; [|done].
+  intros hb. split; [split; [exact (mvp_icontainer_npr_full _ hic)|exact hn]|]. split; [reflexivity|]. split; [reflexivity|exact hb].
 Qed.
 
 Lemma mvp_bshare_pre D kn target md :

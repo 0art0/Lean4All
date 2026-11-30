@@ -23,7 +23,7 @@
 From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICInduction PCUICReflect PCUICLiftSubst PCUICClosed.
-From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMvpNorm NestedMvpCompile.
+From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMvpIContainer NestedMvpIContainerNpr NestedMvpNorm NestedMvpCompile.
 From Stdlib Require Import ssreflect ssrbool.
 
 Set Default Goal Selector "!".
@@ -164,7 +164,7 @@ Definition mvp_iocc_ix (Σ : global_declarations) (kn : kername) (t : term) : bo
     | Some (InductiveDecl cdecl) =>
       match nth_error cdecl.(ind_bodies) ind.(inductive_ind) with
       | Some idecl =>
-        mvp_icontainer cdecl &&
+        (if mvp_gsw then mvp_icontainer (mvp_npr_full cdecl) else mvp_icontainer cdecl) &&
         (#|args| =? cdecl.(ind_npars) + #|idecl.(ind_indices)|) &&
         mvp_key_args_ok_ix Σ kn (firstn cdecl.(ind_npars) args) &&
         forallb (no_ind_occ kn) (skipn cdecl.(ind_npars) args)
@@ -181,7 +181,8 @@ Proof.
   destruct (negb _); [|discriminate]. cbn [andb].
   destruct (lookup_global _ _) as [[|cdecl]|]; try discriminate.
   destruct (nth_error _ _) as [idecl|]; try discriminate.
-  move=> /andP [/andP [/andP [-> ->] /mvp_key_args_ok_ix_of ->] ->]. reflexivity.
+  move=> /andP [/andP [/andP [hic ->] /mvp_key_args_ok_ix_of ->] ->].
+  by case: mvp_gsw; rw ?(mvp_icontainer_npr_full _ hic) ?hic.
 Qed.
 
 Lemma mvp_iocc_ix_off Σ kn t : mvp_gsw = false -> mvp_iocc_ix Σ kn t = mvp_iocc Σ kn t.
@@ -190,7 +191,7 @@ Proof.
   destruct (negb _); [|reflexivity]. cbn [andb].
   destruct (lookup_global _ _) as [[|cdecl]|]; try reflexivity.
   destruct (nth_error _ _) as [idecl|]; try reflexivity.
-  by rw mvp_key_args_ok_ix_off.
+  by rw mvp_key_args_ok_ix_off hg.
 Qed.
 
 (** An indexed inner occurrence is an ordinary indexed occurrence (at

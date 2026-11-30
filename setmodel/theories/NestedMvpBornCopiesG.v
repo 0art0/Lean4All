@@ -15,6 +15,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
   PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
   NestedMutualTyping NestedMutualChecking NestedStagedTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
@@ -190,7 +191,7 @@ Proof.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] hbase0] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
+  have hic : mvp_icontainer (mvp_npr_full cmd) by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
   have [_ _ hrok hs2k _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
@@ -260,7 +261,7 @@ Lemma mvp_born_g_copy_body k cmd b0 bc (hk : In k (mvp_bkeys T)) (hcm : mvp_cont
 Proof.
   have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] _] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
+  have hic : mvp_icontainer (mvp_npr_full cmd) by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := mvp_bixk_g_key_consistent k cmd hk hcm.
   have [_ _ hrok _ _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.

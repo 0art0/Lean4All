@@ -363,6 +363,7 @@ theories/ModelNestedPolynomialSets.v
 theories/ModelNestedPolynomialSetsTests.v
 theories/SupportedNestedSpec.v
 theories/NestedMvpIContainer.v
+theories/NestedMvpIContainerNpr.v
 theories/NestedMvpRechain.v
 theories/NestedMvpRechainD.v
 theories/NestedMvpRechainTyping.v

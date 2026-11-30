@@ -1,3 +1,18 @@
+**RESUME HERE (run 159, 2026-11-30).** C1 layers 1–2 done (All2i accepted as a key container natively). STOPPED before C2: the R158 diagnosis of C2 was wrong (printer bug), and the real fixes are outside the approved route; see design/R159-C2.md.
+
+1. **Commits:**
+   - 2f3d71fc3: new NestedMvpIContainerNpr.v (`mvp_npr_full`, `mvp_icontainer_npr_full`). `mvp_ico`, `mvp_born_keys_icontb` and `born_key_okb` test `mvp_icontainer (mvp_npr_full c)`, which drops only the uniformity conjunct, never used in proofs. The old facts still give the new ones.
+   - a975c5f56: `mvp_iocc_ix` uses the npr test under `mvp_gsw`. `_off` is unchanged.
+2. **Native (r159 tool):** gate step 14 (key icontb) now passes, so All2i (key 16) is no longer refused as a container. The other gate fails {1,7,10,12,15,16,17,18,23,24,25} and the tau FAILs (b0c14f8, b10c0f11/20, b17c1f12, b18c1f8) are unchanged.
+3. **convSpec0 (type_Conv f8):** besides the NU Γ, ctors conv_Case, conv_iota_rel and conv_iota_irrel have let-in args, so it is not a container. This is a 3rd class and was not built.
+4. **C2:** the "placeholder lambdas" were the codomain printed in place of the lambda body. The key args are real lambdas over `typing`. The failures are copy fields whose β-reduct is not a direct target ref: `upA`-headed (ctx_inst key 17), or nested born occurrences inside copies, with zeta for All2i. Options and sizes are in design/R159-C2.md §4.
+5. **Checks:**
+   - real-all -q 0, coverage 0, PA_IDENTICAL.
+   - Timings (s, before→after): CtorTyping 32.20→31.97, BornDen 11.18→11.40 (+2%), BornAll 3.95→3.92, BodiesFinal 6.39→6.34, U2 5.99→6.00, CopiesG 6.01→6.01, IContainerIx 3.27→3.20, new Npr 2.37. Gate ModelNestedEnvTests 101.7 (was ~103.6).
+   - long-test-cs EXIT 0, wall 1913 s. TypingAcceptanceDefs.vo was stale (the Makefile misses the dep on NestedMvpIContainerIx); it was removed and rebuilt.
+   - origin/fully-annotated-syntax moved to 7b88c8baf (safechecker only). Not rebased.
+6. **Tools:** design/R159-diag/main.ml.txt (fixed printer; new commands `src i j`, `icn NAME`, `kargs R`). Use with the R158-diag pipeline.
+
 **RESUME HERE (run 158, 2026-11-30).** Typing-block inventory done (design/R158-typing-inventory.md). STOPPED at T2: every remaining failure needs a model-core change.
 
 1. **Stale universe table (fixed, commit 885a53f5c).** The upstream rebase of 11-30 renumbered the universe levels of `typing_environment`, so NEW421/orc421 certified nothing and `long-test-cs` was broken at 6cf8df87f (`mvp_np_checkb2` on convSpec0 is false). New table `P158`/`orc158` (281 pairs, recorded natively to a fixpoint, vm-certified: design/upb-recorder/r158/cert/). The ConvSpec parts were switched to it; the stale `P150_certb` was dropped from ConvSpecC3. `make -j8 long-test-cs` exits 0. tests-extracted now uses orc158.

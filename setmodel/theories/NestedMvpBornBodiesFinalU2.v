@@ -12,6 +12,7 @@ From MetaRocq.Utils Require Import utils.
 From MetaRocq.Common Require Import config BasicAst Universes Environment EnvironmentTyping.
 From MetaRocq.PCUIC Require Import PCUICAst PCUICAstUtils PCUICLiftSubst PCUICClosed PCUICTyping
   PCUICGuardSpecification PCUICWfUniverses PCUICWeakeningTyp PCUICPositivityDefault.
+From MetaRocq.SetModel Require Import NestedMvpIContainerNpr.
 From MetaRocq.SetModel Require Import SupportedNestedSpec NestedMutualDeclarations NestedMutualSyntax
   NestedMutualTyping NestedMutualChecking NestedStagedTyping
   NestedMvpCompile NestedMvpCvLead NestedMvpTarget NestedMvpInfer NestedMvpIContainer NestedMvpILead
@@ -67,7 +68,7 @@ Definition mvp_born_keys_chkb2 sb D target md (b : mvp_bshared) : bool :=
 (** The container-shape conjunct of the key check, kept apart (it is the
     part that fails on the non-uniform-parameter keys). *)
 Definition mvp_born_keys_icontb (D : global_declarations) (b : mvp_bshared) : bool :=
-  forallb (fun k => match mvp_container D k with Some cmd => mvp_icontainer cmd | None => true end)
+  forallb (fun k => match mvp_container D k with Some cmd => mvp_icontainer (mvp_npr_full cmd) | None => true end)
     (mvp_bkeys b.(bsh_T)).
 
 Lemma mvp_alli_impl (p q : nat -> context_decl -> bool) : forall l n, (forall i d, p i d -> q i d) -> alli p n l -> alli q n l.
@@ -97,7 +98,7 @@ Lemma mvp_born_keys_chkb2_of sb D target md b :
 Proof.
   rw /mvp_born_keys_chkb /mvp_born_keys_icontb /mvp_born_keys_chkb2 => h.
   apply/andP; split; apply forallb_forall; intros k hk; have := proj1 (forallb_forall _ _) h k hk;
-    destruct (mvp_container D k) as [cmd|]; try done; move=> /mvp_born_key_chkb2_of /andP [h1 h2]; done.
+    destruct (mvp_container D k) as [cmd|]; try done; move=> /mvp_born_key_chkb2_of /andP [h1 h2]; first [exact (mvp_icontainer_npr_full _ h1)|exact h2].
 Qed.
 End FinalChecksU2.
 
@@ -160,7 +161,7 @@ Proof.
   have hbI := nth_error_In _ _ hb. have hcI := nth_error_In _ _ hj.
   have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] hbase0] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
+  have hic : mvp_icontainer (mvp_npr_full cmd) by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := kcons k cmd hk hcm.
   have [_ _ hrok hs2k _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
@@ -244,7 +245,7 @@ Lemma mvp_born_final_copy_body_u2 k cmd b0 bc (hk : In k (mvp_bkeys T)) (hcm : m
 Proof.
   have hkc := proj1 (forallb_forall _ _) hkeys k hk. rw hcm in hkc.
   move: hkc => /andP [/andP [/andP [/Nat.eqb_eq hnp hord0] _] hctors].
-  have hic : mvp_icontainer cmd by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
+  have hic : mvp_icontainer (mvp_npr_full cmd) by (have := proj1 (forallb_forall _ _) hicb k hk; rw hcm).
   have hico : mvp_ico cmd k := conj hic hnp.
   have hcons := kcons k cmd hk hcm.
   have [_ _ hrok _ _] := mvp_born_okb_final_key sb D kn target md Lf b k cmd hok hk hcm.
