@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+cd /tmp/claude-1004/-home-rocq4lean/920c3ea4-028b-4634-897e-fde0276c3331/scratchpad/r158/ty/ext
+eval $(opam env --switch=rocq-dev --set-switch)
+cp /home/rocq4lean/wt-setmodel-m6/pipeline/byte_string.ml .
+cmp -s ../main.ml main.ml || cp ../main.ml .
+ulimit -s unlimited
+P=rocq-runtime.kernel,unix,zarith
+for f in $(ocamlfind ocamldep -sort *.mli *.ml); do
+  o=${f%.*}; if [ "${f##*.}" = mli ]; then t=$o.cmi; else t=$o.cmx; fi
+  if [ -e "$t" ] && [ "$t" -nt "$f" ]; then continue; fi
+  ocamlfind ocamlopt -w -a -package $P -c $f
+done
+ocamlfind ocamlopt -w -a -package $P -linkpkg $(ocamlfind ocamldep -sort *.ml | sed 's/\.ml/.cmx/g') -o ../ty.exe
+echo OCB_DONE

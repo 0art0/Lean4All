@@ -1,0 +1,6 @@
+     = (41,
+        [true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true; true; true; true; true; true; true; true; true;
+         true; true; true; true; true; true; true; true])
+     : nat × list bool

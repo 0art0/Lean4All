@@ -1,0 +1,118 @@
+(* run 158 typing diagnostics driver, oracle-parametric *)
+open Datatypes
+module L = Stdlib.List
+module S = Stdlib.String
+let rec ni = function O -> 0 | S n -> 1 + ni n
+let rec inn n = if n = 0 then O else S (inn (n-1))
+let bl l = S.concat "" (L.map (fun b -> if b then "1" else "0") l)
+let fails l = S.concat "," (L.concat (L.mapi (fun i b -> if b then [] else [string_of_int i]) l))
+let tm f = let t0 = Unix.gettimeofday () in let r = f () in (r, Unix.gettimeofday () -. t0)
+let kn_s ((_, id) : _ * Byte_string.t) = Byte_string.to_string id
+let lvl = function
+  | Universes.Level.Rocq_lzero -> "Level.lzero"
+  | Universes.Level.Rocq_level s -> "Level.level \"" ^ Byte_string.to_string s ^ "\""
+  | Universes.Level.Rocq_lvar n -> "Level.lvar " ^ string_of_int (ni n)
+let pr s = match TyExt.rocq_X_ty_srt s with
+  | (O, _) -> "sProp" | (S O, _) -> "sSProp"
+  | (_, l) -> "mk [" ^ S.concat "; " (L.map (fun (l, n) -> "(" ^ lvl l ^ ", " ^ string_of_int (ni n) ^ ")") l) ^ "]"
+open PCUICAst
+let rec tp (t : PCUICAst.term) = match t with
+  | Rocq_tRel n -> "#" ^ string_of_int (ni n)
+  | Rocq_tSort _ -> "Sort"
+  | Rocq_tProd (_, _, _, a, b) -> "(Π " ^ tp a ^ ". " ^ tp b ^ ")"
+  | Rocq_tLambda (_, _, _, a, b, _) -> "(λ " ^ tp a ^ ". " ^ tp b ^ ")"
+  | Rocq_tLetIn (_, _, v, a, b, _) -> "(let " ^ tp v ^ " : " ^ tp a ^ " in " ^ tp b ^ ")"
+  | Rocq_tApp (_, _, _, _, _, f, a) -> "(" ^ tp f ^ " @ " ^ tp a ^ ")"
+  | Rocq_tConst (k, _) -> kn_s k
+  | Rocq_tInd (i, _, l) -> "[" ^ kn_s i.Kernames.inductive_mind ^ "." ^ string_of_int (ni i.Kernames.inductive_ind) ^ S.concat "" (L.map (fun x -> " " ^ tp x) l) ^ "]"
+  | Rocq_tConstruct (i, n, _, l) -> "{" ^ kn_s i.Kernames.inductive_mind ^ "#" ^ string_of_int (ni n) ^ S.concat "" (L.map (fun x -> " " ^ tp x) l) ^ "}"
+  | Rocq_tUp (_, _, a) -> "(up " ^ tp a ^ ")"
+  | Rocq_tUpA (a, _, b) -> "(upA " ^ tp a ^ " " ^ tp b ^ ")"
+  | Rocq_tCase _ -> "CASE" | Rocq_tProj _ -> "PROJ" | Rocq_tFix _ -> "FIX" | Rocq_tCoFix _ -> "COFIX"
+  | Rocq_tPrim _ -> "PRIM" | Rocq_tNat _ -> "NAT" | Rocq_tVar _ -> "VAR" | Rocq_tEvar _ -> "EVAR"
+let seqb = TyExt.rocq_X_ty_seqb
+let mem tbl s s' = L.exists (fun (a, b) -> seqb a s && seqb b s') tbl
+let q = ref []
+let logging f = fun s s' -> (if not (mem !q s s') then q := (s, s') :: !q); f s s'
+let run uo pos r =
+  let at = match pos with "top" -> None | i -> Some (inn (int_of_string i)) in
+  let (s, t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_scope () | Some i -> TyExt.rocq_X_ty_run_scope_at i ()) in
+  Printf.printf "scope %b %.1fs\n%!" s t;
+  let (g, t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_gate uo r () | Some i -> TyExt.rocq_X_ty_run_gate_at uo r i ()) in
+  Printf.printf "gate r=%b [%s] fails={%s} %.1fs\n%!" r (bl g) (fails g) t;
+  let ((c, k), t) = tm (fun () -> match at with None -> TyExt.rocq_X_ty_run_cert uo r () | Some i -> TyExt.rocq_X_ty_run_cert_at uo r i ()) in
+  Printf.printf "cert r=%b [%s] fails={%s} nkeys=%d keyfails={%s} %.1fs\n%!" r (bl c) (fails c) (L.length k) (fails k) t
+let old421 = TyExt.rocq_X_ty_old421 ()
+let uold s s' = seqb s s' || mem old421 s s'
+let () =
+  match L.tl (Array.to_list Sys.argv) with
+  | ["olds"; o] ->
+    let uo = if o = "old" then uold else (fun _ _ -> true) in
+    let (l, t) = tm (fun () -> TyExt.rocq_X_ty_run_olds uo ()) in
+    let n0 = match l with ((n, _), _) :: _ -> ni n | [] -> 0 in
+    L.iter (fun ((n, k), b) -> Printf.printf "old pos=%d at=%d %s %b\n" (ni n) (n0 - ni n) (kn_s k) b) l;
+    Printf.printf "olds %.1fs\n%!" t
+  | ["old"; pos; r] -> run uold pos (bool_of_string r)
+  | ["rec"; pos; r; out] ->
+    let r = bool_of_string r in
+    print_endline "== pass alltrue (logging)";
+    run (logging (fun _ _ -> true)) pos r;
+    let cw = TyExt.rocq_X_ty_certw () in
+    let oc = open_out out in
+    let tested = ref [] and good = ref [] in
+    let rec loop it =
+      let qs = L.filter (fun (a, b) -> not (seqb a b) && not (mem !tested a b)) (L.rev !q) in
+      Printf.printf "iter %d: new non-refl pairs %d (in old421 %d)\n%!" it (L.length qs) (L.length (L.filter (fun (a, b) -> mem old421 a b) qs));
+      if qs <> [] then begin
+        L.iter (fun (a, b) ->
+          let (ok, t) = tm (fun () -> cw a b) in
+          tested := (a, b) :: !tested; if ok then good := (a, b) :: !good;
+          Printf.fprintf oc "%b %.1f %s | %s\n%!" ok t (pr a) (pr b)) qs;
+        Printf.printf "== pass certified %d / tested %d\n%!" (L.length !good) (L.length !tested);
+        let g = !good in
+        run (logging (fun s s' -> seqb s s' || mem g s s')) pos r;
+        loop (it + 1)
+      end in
+    loop 0;
+    close_out oc
+  | ["deep"; pos; r; o] ->
+    let uo = if o = "old" then uold else (fun _ _ -> true) in
+    let r = bool_of_string r in
+    let (((gk, nopi), tau), (ck, fl)) = (match pos with "top" -> TyExt.rocq_X_ty_run_deep uo r () | i -> TyExt.rocq_X_ty_run_deep_at uo r (inn (int_of_string i)) ()) in
+    let keys nm l = L.iteri (fun i ((k, na), b) -> Printf.printf "%s key %d %s nargs=%d icont+npars=[%s]\n" nm i (kn_s k) (ni na) (bl b)) l in
+    keys "gate(bo)" gk; keys "cert(T)" ck;
+    Printf.printf "tau_nopib %b\n" nopi;
+    L.iter (fun (((((i, j), nm), f), n), ok) -> if not ok then Printf.printf "tau FAIL body %d ctor %d %s firstfail=%d nargs=%d\n" (ni i) (ni j) (Byte_string.to_string nm) (ni f) (ni n)) tau;
+    L.iter (fun (((((i, j), nm), f), h), b) -> Printf.printf "fields FAIL body %d ctor %d %s field %d head=%s [%s]\n" (ni i) (ni j) (Byte_string.to_string nm) (ni f) (match h with Some k -> kn_s k | None -> "-") (bl b)) fl
+  | ["bfin"; r] ->
+    Printf.printf "bfin (b 0..7, bo 8..15) = [%s]\n" (bl (TyExt.rocq_X_ty_run_bfin (fun _ _ -> true) (bool_of_string r) ()))
+  | ["valid"; r] ->
+    let (c, l) = TyExt.rocq_X_ty_run_valid (fun _ _ -> true) (bool_of_string r) () in
+    Printf.printf "caps_okb_sh %b\n" c; L.iter (fun ((w, i), j) -> Printf.printf "invalid %s body %d ctor %d\n" (if ni w = 0 then "orig" else "copy") (ni i) (ni j)) l
+  | ["flds2"] ->
+    L.iter (fun (((i, j), f), (ns, bs)) -> Printf.printf "field body %d ctor %d field %d nums=[%s] icont,kargs,gsw,keysix,noocc..=[%s]\n" (ni i) (ni j) (ni f) (S.concat "," (L.map (fun n -> string_of_int (ni n)) ns)) (bl bs)) (TyExt.rocq_X_ty_run_flds2 ())
+  | ["ctor"; r; i; j] ->
+    let ((np, fs), ix) = TyExt.rocq_X_ty_mtctor (fun _ _ -> true) (bool_of_string r) (inn (int_of_string i)) (inn (int_of_string j)) () in
+    Printf.printf "npars %d\n" (ni np); L.iteri (fun k t -> Printf.printf "f%d: %s\n" k (tp t)) fs; L.iter (fun t -> Printf.printf "idx: %s\n" (tp t)) ix
+  | ["keysB"; r] ->
+    let (a, b) = TyExt.rocq_X_ty_keysB (fun _ _ -> true) (bool_of_string r) () in
+    let keys nm l = L.iteri (fun i ((k, na), b) -> Printf.printf "%s key %d %s nargs=%d icont+npars=[%s]\n" nm i (kn_s k) (ni na) (bl b)) l in
+    keys "n3B" a; keys "kkbx" b
+  | ["csrec"; out] ->
+    let go o = let (b, t) = tm (fun () -> TyExt.rocq_X_ty_cs_run o ()) in Printf.printf "cs_run %b %.1fs\n%!" b t in
+    print_endline "== old421"; go uold;
+    print_endline "== alltrue (logging)"; go (logging (fun _ _ -> true));
+    let cw = TyExt.rocq_X_ty_certw () in
+    let oc = open_out out in
+    let tested = ref [] and good = ref [] in
+    let rec loop it =
+      let qs = L.filter (fun (a, b) -> not (seqb a b) && not (mem !tested a b)) (L.rev !q) in
+      Printf.printf "iter %d: new non-refl pairs %d (in old421 %d)\n%!" it (L.length qs) (L.length (L.filter (fun (a, b) -> mem old421 a b) qs));
+      if qs <> [] then begin
+        L.iter (fun (a, b) -> let (ok, t) = tm (fun () -> cw a b) in
+          tested := (a, b) :: !tested; if ok then good := (a, b) :: !good;
+          Printf.fprintf oc "%b %.1f %s | %s\n%!" ok t (pr a) (pr b)) qs;
+        Printf.printf "== certified %d / tested %d\n%!" (L.length !good) (L.length !tested);
+        let g = !good in go (logging (fun s s' -> seqb s s' || mem g s s')); loop (it + 1) end in
+    loop 0; close_out oc
+  | _ -> prerr_endline "usage: olds old|all | old POS R | rec POS R OUT"; exit 2
