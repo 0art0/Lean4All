@@ -1,0 +1,109 @@
+{
+  "parent_revision": "7e607e253890548b8b1627fea9caca03f2ce6bc9",
+  "parent_receipt_sha256": "17d8748608d7c4ddfebd4b4ae7715470a06110d584e50b61a50ed1e3950b6a6e",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "4e29b98ae0366da40bb0b691047d0a1275efcc47dea5e9fe720084b06d4d56bd",
+      "object_sha256": "ff2e68e2f4a2d19a134e5bbb11bbd7c0c1b7b3c471cd79c40fa39ccc1296dc3a"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "9e48e662689136c581279eca7774b1fa376901a3cceb84f076e5dddb36dbe2a5"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "064f01f99a7c884d309c5863ae70f9681e919c0b523c85bb3ec2a9e187aaf25b",
+      "object_sha256": "2197a16bddd2fe9eb44042733397dc04d53b40ed3d773472e31428aee8002386"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "752f89059a7be52db8f26f0f93efb52930abc1cd82b689f25ae99c91b706556e",
+      "object_sha256": "bf0e965199ebb5add1332e8cd86321ce1d4b5c0fe2232afcfa3be8c3586346aa"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cc020d5fffeda5115568c918a6ff3fafd2b26869dc9a4e0fdbcbbdd0aa91d593",
+      "object_sha256": "62a844674d6cc5d70e2229d2ac9054c446356ddebbcac9934dca4601390f36d7"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "62a5ce9fbb8320396558b11bc80c6882d88ca30678181890440075d04446f7d1",
+      "object_sha256": "5fcc4f5842a47e3c5a075dfc7c17faf7832a2a95e1bd1cc809222436f8706c18"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 8.849391307681799,
+      "source_sha256": "d3622aa1e8594283a45b699e1b7cbabe4c6b344cfcccbb89c684e65436a60e07",
+      "object_sha256": "f39651e9493ed5d05da01db2822b104f85f0eae3a08af5414e5a51840fa07fa2"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 43.29212420620024,
+      "source_sha256": "4bfd5a9e3f44a4cc12a301f7e19e18329ce4507bcb986924d9e46a5b4ccf297b",
+      "object_sha256": "c34865b9c48f29e36097b593d2f3e8b9488105dd4788f488c613177f07745c9e"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 216,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelTyping.",
+      "Print Assumptions TemplateLNKernelTyping.infer_sound."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "native_environment_integration": false
+}

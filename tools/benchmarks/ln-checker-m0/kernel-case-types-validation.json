@@ -1,0 +1,73 @@
+{
+  "parent_revision": "fd9ba1f2ecd85d716b07d35aeb03a08d7d0a1d75",
+  "parent_receipt_sha256": "90c563bde8e179c8f76842a567f0df629da62aa8807378ed80c3e0ac5348c5bb",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "f6c0f1030ac50e99d6fd32c77ae2f946646394c6e84873991a0e20a30c03850b",
+      "object_sha256": "c1b25fe088f8ec2256ae0de5908803f41d49f8342ee5e5d2970df29d2ee32318"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "a7d9aa27113299d0f2683b2f46eb5a60beba196fd40d4c44d23b27abfbc637d4"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "46a3f1eba10e0a48b04e1b447dbce73d9944ef4334b23e6b5988db7a59d5f48d",
+      "object_sha256": "429923827b7dce8cf4303ebd986fccb92f90caa97934d77e9d25b6cea8055245"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "752f89059a7be52db8f26f0f93efb52930abc1cd82b689f25ae99c91b706556e",
+      "object_sha256": "1a8ab2a35d2159b7d1a2bda22847b978f902a6ba6562c6d8b3bc79ec6e2f2d40"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "62a5ce9fbb8320396558b11bc80c6882d88ca30678181890440075d04446f7d1",
+      "object_sha256": "b2e6aec60d3e3c806265a773e0a2f4883200914a4b0af84728985ae000c50067"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "94b9f5775c63241f103e10a46b125ca9f964b72bf4ed71e1e534b717899b6f9a",
+      "object_sha256": "bf2cc5f20aec021434525f9cfbf94b562fd7dbb4c4f26c02671806536faaefda"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 39.98629260621965,
+      "source_sha256": "97cbe19801608f48321c63e9f35e4f43075456589f562a2b7d45150dc0ee34b2",
+      "object_sha256": "89149735c7581233adaf0008ae419f9343ab6f4b9af18bf0bbd2077e10ba0d70"
+    }
+  ],
+  "ln_modules": 29,
+  "ln_examples": 201,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelSubstitution.",
+      "Print Assumptions TemplateLNKernelSubstitution.case_motive_application_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.case_branch_type_read."
+    ],
+    "printed_global_names": [
+      "PrimFloat.float",
+      "PrimInt63.int",
+      "PrimString.string"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "native_environment_integration": false
+}

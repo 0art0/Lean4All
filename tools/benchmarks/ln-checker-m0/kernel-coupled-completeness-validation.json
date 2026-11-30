@@ -1,0 +1,112 @@
+{
+  "parent_revision": "b5753b67aafea95cd4a78273e84f90ca1745c502",
+  "parent_receipt_sha256": "dd4dfcdb6fe1fcec9b3c0d754043761e156128560c06748e969e937dae0ead80",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cde1c8a1651750cbe89b41f04eff65cc57f838524c1414378ef76b48b5221621",
+      "object_sha256": "afacddc75b6b1755ddf30ebadf14572bed15f5b068a44561d5b41a18b8a168a0"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "efca2f5c4be096da6b44f7e0332b8b2e0d25d83ddf8ab61c070a35dd9e2cea19"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cec60fa0096363007f94875a1159f9798fcc59a1b19e67c1b09b2170fbd16ab5",
+      "object_sha256": "347104772acfad262d0da8f36d12f0950ba645d1b28d7c62d898156457334a3f"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 17.091941148974,
+      "source_sha256": "494b28a826d3e985951bf81d00862132571114a93967cd938c5d0929b085112f",
+      "object_sha256": "db3655f16739d898aebcc586185eee5dad721023da2efd3d15563b81bc4f3173"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 10.38346568774432,
+      "source_sha256": "c8bf9605997a84ebc3e7f7da333ab35b3c889b3787b350800fc097ed2312050b",
+      "object_sha256": "90008b5e55bc36aaaa0ac7a187d413918bb8f7929851679c0faffed3376f3107"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 5.358883956447244,
+      "source_sha256": "773c1bde1467a8f7ab6dca1071b75edc887a7a7961177977ac6b043ae93b1244",
+      "object_sha256": "a4d16037243d3231f219ab0f696e3842250489c8af713f97a21ad756d664b8aa"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 4.788176934234798,
+      "source_sha256": "3896bc008edfd73a6dd6f9cdf2b3b71bb09f52e3d6f342054dc0037512caac56",
+      "object_sha256": "aa6ad39b601553797d13154fe519dc8058f8bb2b514670a15dd1c3b645d61666"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 45.476820076815784,
+      "source_sha256": "aae6a09873629fcc091a8c75b6c8b833dae498793c006914753b732707ede0e4",
+      "object_sha256": "aa20b57184286e4fb7432149bc17b81c8c878662ca030f8c0155af480ff0c183"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 233,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelConversion.",
+      "Print Assumptions TemplateLNKernelConversion.expose_coupled_typed_defined.",
+      "Print Assumptions TemplateLNKernelConversion.expose_coupled_typed_replays.",
+      "Print Assumptions TemplateLNKernelConversion.expose_coupled_typed_whnf.",
+      "Print Assumptions TemplateLNKernelConversion.run_coupled_cumul_complete_from_chains."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "executable_changes": false
+}

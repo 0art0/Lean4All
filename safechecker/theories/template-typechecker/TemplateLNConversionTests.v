@@ -1,5 +1,6 @@
 (* Distributed under the terms of the MIT license. *)
 From Stdlib Require Import List BinPos BinNat.
+From Stdlib Require Import PrimInt63.
 From MetaRocq.Utils Require Import bytestring.
 From MetaRocq.Common Require Import BasicAst Kernames Universes.
 From MetaRocq.Template Require Ast TemplateBasicAst.
@@ -7,11 +8,15 @@ From MetaRocq.SafeChecker Require Import TemplateLNSyntax TemplateLNReadback Tem
   TemplateLNConversion TemplateLNInferenceComparison TemplateLNAtomicInference TemplateLNBinderInference TemplateConversion
   TemplateConversionPartial TemplateConversionTwoContexts TemplateConversionSplitInferred
   TemplateConversionTestFixtures TemplateLNConstantCheck TemplateLNEnvironment
-  TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateLNComplete TemplateLNKernelReadback.
+  TemplateDirectEnvCheck TemplateDirectDeclarationCheck TemplateLNComplete
+  TemplateLNKernelReadback TemplateLNKernelSubstitution TemplateLNKernelConversion
+  TemplateLNKernelTyping.
 From MetaRocq.Utils Require Import PartialFixpoint.
 From MetaRocq.SafeChecker Require Import TemplateConversionDirectTests.
+From MetaRocq.SafeChecker Require TemplateDirectQuotTests.
+From MetaRocq.SafeChecker Require TemplateDirectDeclarationTests.
 From Partial Require Import PFix.
-From Partial Require Import Partial.
+From Partial Require Import Util Partial.
 Import ListNotations.
 
 Module R := TemplateLNReadback.
@@ -810,21 +815,32 @@ Ltac ln_case_fixture :=
         unfold direct_check_let; ln_case_fixture
     | |- direct_check_lambda _ _ _ _ _ _ _ _ _ ↦ _ =>
         unfold direct_check_lambda; ln_case_fixture
-    | |- infer_template_backend_conversion _ _ _ _ _ ↦ _ => test_opaque_delta_step
+    | |- @infer_template_backend_conversion ?ds ?universes ?backend ?ctx ?left ?right ↦ ?result =>
+        change (@UntypedNativeBytes.native_opaque_conversion ds universes backend ctx left right ↦ result);
+        test_opaque_delta_step
     | |- direct_check_with _ _ _ _ _ _ _ ↦ _ => unfold direct_check_with; ln_case_fixture
     | |- direct_check _ _ _ _ _ ↦ _ => unfold direct_check; ln_case_fixture
     | |- direct_head _ _ _ _ ↦ _ =>
         unfold direct_head, template_backend_run; cbn [template_completed_backend template_reference_backend template_split_execute];
         ln_fixture_split
     | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
-        unfold direct_backend_cumul, template_cumul_policy_with;
-        refine (proj1 (computational_pfix_graph_iff _ _ _) _);
-        unfold graph; apply orec_returns_graph;
-        cbn [template_cumul_policy_step];
-        eapply orec_returns_bind;
+        unfold direct_backend_cumul;
+        lazymatch goal with
+        | |- (if ?equal then _ else _) ↦ _ =>
+          let decision := eval vm_compute in equal in
+          let equation := fresh "equal_types" in
+          assert (equation : equal = decision) by (vm_compute; reflexivity);
+          rewrite equation; clear equation
+        end;
+        unfold template_cumul_policy_with;
+        first [apply hasdef_ret
+        | refine (proj1 (computational_pfix_graph_iff _ _ _) _);
+          unfold graph; apply orec_returns_graph;
+          cbn [template_cumul_policy_step];
+          eapply orec_returns_bind;
           [ refine (TemplateConversionTwoContextsInferredTotal.o_lift_returns _ _ _ _);
-            unfold template_cumul_conv, direct_cumul_run; test_opaque_delta_step
-          | cbv beta iota; constructor ]
+            unfold template_cumul_conv, direct_cumul_run; ln_case_fixture
+          | cbv beta iota; constructor ]]
     | |- context [template_inductive ?ds ?ind] =>
         let found := eval vm_compute in (template_inductive ds ind) in
         progress change (template_inductive ds ind) with found; ln_case_fixture
@@ -1245,6 +1261,831 @@ Proof.
 Qed.
 
 Module KFull := TemplateLNKernelReadback.
+Module KSubst := TemplateLNKernelSubstitution.
+
+Example kernel_instantiation_preserves_bound_and_free_variables :
+  KSubst.instantiate [KFull.read 1 (Ast.tRel 0)]
+    (KFull.read_at 1 1 (Ast.tLambda label ty (Ast.tApp (Ast.tRel 1) [Ast.tRel 0]))) =
+  KFull.read 1 (Ast.tLambda label ty (Ast.tApp (Ast.tRel 1) [Ast.tRel 0])).
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_contracts_beta_and_zeta :
+  KSubst.compare_heads [] template_exact_universes (fun _ => false) (KFull.read_context [local_type]) 2 Relevant
+    (KFull.read 1 (Ast.tApp
+      (Ast.tLambda label ty (Ast.tLetIn label (Ast.tRel 0) ty (Ast.tRel 0)))
+      [Ast.tRel 0]))
+    (KFull.read 1 (Ast.tRel 0)) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_contraction_batches_beta_with_a_free_argument :
+  KSubst.contract_head Relevant
+    (KFull.read 1 (Ast.tApp (Ast.tLambda label ty (Ast.tLambda label ty (Ast.tRel 1)))
+      [Ast.tRel 0; direct_true])) =
+  Some (KFull.read 1 (Ast.tRel 0)).
+Proof. reflexivity. Qed.
+
+Example kernel_head_contraction_selects_the_original_projection_field :
+  KSubst.contract_head Relevant (KFull.read 1
+    (Ast.tProj direct_parameterized_projection
+      (direct_parameterized_box direct_B (Ast.tRel 0)))) =
+  Some (KFull.read 1 (Ast.tRel 0)).
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_exposes_one_compact_natural_constructor :
+  KSubst.compare_heads [] template_exact_universes (fun _ => false) [] 1 Relevant
+    (KFull.read 0 (Ast.tNat ln_test_nat (NatLit.of_N 100000%N)))
+    (KFull.read 0 (Ast.mkApps (Ast.tConstruct ln_test_nat 1 [])
+      [Ast.tNat ln_test_nat (NatLit.of_N 99999%N)])) = true.
+Proof. reflexivity. Qed.
+
+Local Definition kernel_stream_def : TemplateBasicAst.def Ast.term :=
+  {| TemplateBasicAst.dname := label;
+     TemplateBasicAst.dtype := direct_S;
+     TemplateBasicAst.dbody := Ast.mkApps (Ast.tConstruct direct_stream 0 []) [Ast.tRel 1; Ast.tRel 0];
+     TemplateBasicAst.rarg := 0 |}.
+
+Example kernel_head_comparison_unfolds_a_cofix_under_its_projection :
+  KSubst.compare_heads direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context [local_type]) 2 Relevant
+    (KFull.read 1 (Ast.tProj (mkProjection direct_stream 0 0) (Ast.tCoFix [kernel_stream_def] 0)))
+    (KFull.read 1 (Ast.tRel 0)) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_contraction_leaves_a_bare_cofix_suspended :
+  KSubst.contract_head Relevant (KFull.read 1 (Ast.tCoFix [kernel_stream_def] 0)) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_does_not_compare_irrelevant_operands :
+  KSubst.compare_heads [] template_exact_universes (fun _ => false) [] 2 Irrelevant
+    (KFull.read 0 (Ast.tApp identity [direct_true]))
+    (KFull.read 0 (Ast.tApp identity [direct_true])) = false.
+Proof. reflexivity. Qed.
+
+Example kernel_sorted_comparison_uses_sprop_irrelevance :
+  KSubst.compare_at_sort [] template_exact_universes (fun _ => false) [] 0 Sort.sSProp
+    (KFull.read 0 (Ast.tRel 0)) (KFull.read 0 (Ast.tRel 1)) = true.
+Proof. reflexivity. Qed.
+
+Local Definition kernel_encoded_context :=
+  [Ast.Env.vass label ty; Ast.Env.vdef label (Ast.tRel 0) ty; Ast.Env.vass label ty].
+
+Example kernel_local_contraction_returns_the_stored_free_name :
+  KSubst.contract_local (KFull.read_context kernel_encoded_context) Relevant
+    (KFull.read 3 (Ast.tRel 1)) = Some (KFull.read 3 (Ast.tRel 2)).
+Proof. reflexivity. Qed.
+
+Example kernel_local_contraction_declines_a_dangling_index :
+  KSubst.contract_local (KFull.read_context kernel_encoded_context) Relevant
+    (KFull.read 3 (Ast.tRel 3)) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_unfolds_delta_and_beta_on_encoded_arguments :
+  KSubst.compare_heads (global_identity Relevant) template_exact_universes (fun _ => true)
+    (KFull.read_context [local_type]) 2 Relevant
+    (KFull.read 1 call_identity) (KFull.read 1 (Ast.tRel 0)) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_exposes_a_local_function_under_an_application :
+  KSubst.compare_heads [] template_exact_universes (fun _ => false)
+    (KFull.read_context [local_identity; local_type]) 2 Relevant
+    (KFull.read 2 (Ast.tApp (Ast.tRel 0) [Ast.tRel 1]))
+    (KFull.read 2 (Ast.tRel 1)) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_exposes_a_local_projection_receiver :
+  let record := direct_parameterized_box direct_B direct_true in
+  let declaration := TemplateBasicAst.mkdecl label (Some record)
+    (direct_parameterized_type direct_B) in
+  KSubst.compare_heads [] template_exact_universes (fun _ => false) (KFull.read_context [declaration]) 2 Relevant
+    (KFull.read 1 (Ast.tProj direct_parameterized_projection (Ast.tRel 0)))
+    (KFull.read 1 direct_true) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_reduction_exposes_an_applied_projection :
+  let function_type := Ast.tProd label direct_B direct_B in
+  let record := direct_parameterized_box function_type (Ast.tLambda label direct_B (Ast.tRel 0)) in
+  let declaration := Ast.Env.vdef label record (direct_parameterized_type function_type) in
+  KSubst.reduce_head direct_parameterized_env template_exact_universes (fun _ => false)
+    (KFull.read_context [declaration]) Relevant
+    (KFull.read 1 (Ast.tApp (Ast.tProj direct_parameterized_projection (Ast.tRel 0)) [direct_true]))
+    ↦ KFull.read 1 direct_true.
+Proof.
+  cbv zeta. apply KSubst.reduce_head_execution.
+  do 3 (eapply KSubst.head_advance; [reflexivity|]).
+  apply KSubst.head_stable. reflexivity.
+Qed.
+
+Example kernel_global_contraction_checks_declaration_relevance :
+  KSubst.contract_global (global_identity Irrelevant) (fun _ => true) 1 Relevant
+    (KFull.read 1 call_identity) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_relevance_finds_a_free_proof_beneath_a_relevant_binder :
+  let proof := Ast.Env.vass irrelevant_label ty in
+  KSubst.term_relevance [] (KFull.read_context [proof])
+    (KFull.read 1 (Ast.tLambda label ty (Ast.tRel 1))) = Some Irrelevant.
+Proof. reflexivity. Qed.
+
+Example kernel_relevance_distinguishes_a_bound_variable_from_a_free_proof :
+  let proof := Ast.Env.vass irrelevant_label ty in
+  KSubst.term_relevance [] (KFull.read_context [proof])
+    (KFull.read 1 (Ast.tLambda label ty (Ast.tRel 0))) = Some Relevant.
+Proof. reflexivity. Qed.
+
+Local Definition kernel_block_def : TemplateBasicAst.def Ast.term :=
+  {| TemplateBasicAst.dname := label;
+     TemplateBasicAst.dtype := ty;
+     TemplateBasicAst.dbody := Ast.tApp (Ast.tRel 0) [Ast.tRel 1];
+     TemplateBasicAst.rarg := 0 |}.
+
+Example kernel_head_reduction_unfolds_a_fix_at_a_constructor :
+  KSubst.compare_heads direct_env template_exact_universes (fun _ => false) [] 2 Relevant
+    (KFull.read 0 (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [direct_true]))
+    (KFull.read 0 direct_true) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_reduction_exposes_the_selected_fix_argument :
+  let locals := KFull.read_context [TemplateBasicAst.mkdecl label (Some direct_true) direct_B] in
+  KSubst.compare_heads direct_env template_exact_universes (fun _ => false) locals 3 Relevant
+    (KFull.read 1 (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [Ast.tRel 0]))
+    (KFull.read 1 direct_true) = true.
+Proof. reflexivity. Qed.
+
+Module QuotFixture := TemplateDirectQuotTests.
+
+Local Definition kernel_quot_universes :=
+  template_environment_universes UnivConstraintSet.empty
+    QuotFixture.quot_test_retro (template_summary_of QuotFixture.quot_test_declarations).
+
+Example kernel_quot_contraction_uses_the_registered_constructor :
+  KSubst.contract_quot QuotFixture.quot_test_declarations kernel_quot_universes Relevant
+    (KFull.read 0 QuotFixture.quot_test_lift) =
+  Some (KFull.read 0 (Ast.mkApps QuotFixture.quot_test_f [QuotFixture.quot_test_true])).
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_reduces_registered_quotient_lift :
+  KSubst.compare_heads QuotFixture.quot_test_declarations kernel_quot_universes
+    (fun _ => false) [] 2 Relevant (KFull.read 0 QuotFixture.quot_test_lift)
+    (KFull.read 0 QuotFixture.quot_test_true) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_exposes_the_selected_quotient_argument :
+  let locals := KFull.read_context
+    [TemplateBasicAst.mkdecl label (Some QuotFixture.quot_test_mk)
+      (Ast.mkApps (Ast.tConst QuotFixture.quot_kn [QuotFixture.quot_test_set])
+        [QuotFixture.quot_test_bool; QuotFixture.quot_test_r])] in
+  let subject :=
+    match QuotFixture.quot_test_lift with
+    | Ast.tApp head args => Ast.tApp head (firstn 5 args ++ [Ast.tRel 0])
+    | raw => raw
+    end in
+  KSubst.compare_heads QuotFixture.quot_test_declarations kernel_quot_universes
+    (fun _ => false) locals 3 Relevant (KFull.read 1 subject)
+    (KFull.read 1 QuotFixture.quot_test_true) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_quot_contraction_declines_an_unregistered_eliminator :
+  KSubst.contract_quot QuotFixture.quot_test_declarations template_exact_universes Relevant
+    (KFull.read 0 QuotFixture.quot_test_lift) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_fix_contraction_requires_a_constructor_argument :
+  KSubst.contract_fix Relevant
+    (KFull.read 1 (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [Ast.tRel 0])) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_fix_contraction_declines_an_empty_constructor_application :
+  KSubst.contract_fix Relevant
+    (KFull.read 0 (Ast.tApp (Ast.tFix [ln_recursive_identity] 0)
+      [Ast.tApp direct_true []])) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_fix_contraction_declines_an_irrelevant_recursive_binder :
+  let fix_body := {| TemplateBasicAst.dname := label;
+    TemplateBasicAst.dtype := Ast.tProd irrelevant_label direct_B direct_B;
+    TemplateBasicAst.dbody := Ast.tLambda irrelevant_label direct_B (Ast.tRel 0);
+    TemplateBasicAst.rarg := 0 |} in
+  KSubst.contract_fix Relevant
+    (KFull.read 0 (Ast.tApp (Ast.tFix [fix_body] 0) [direct_true])) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_recursive_instantiation_keeps_the_outer_free_name :
+  KSubst.unfold_recursive false (KSubst.read_block 1 [kernel_block_def]) 0 =
+  Some (0, KFull.read 1 (Ast.tApp (Ast.tFix [kernel_block_def] 0) [Ast.tRel 0])).
+Proof. reflexivity. Qed.
+
+Example kernel_branch_instantiation_materializes_a_let_field :
+  KSubst.instantiate_branch 1
+    [Ast.Env.vdef label (Ast.tRel 0) ty; Ast.Env.vass label ty]
+    [KFull.read 1 (Ast.tRel 0)]
+    (KFull.read_at 1 2 (Ast.tApp (Ast.tRel 0) [Ast.tRel 1; Ast.tRel 2])) =
+  Some (KFull.read 1 (Ast.tApp (Ast.tRel 0) [Ast.tRel 0; Ast.tRel 0])).
+Proof. reflexivity. Qed.
+
+Local Definition kernel_parameterized_case receiver :=
+  Ast.tCase direct_parameterized_case_info
+    {| Ast.puinst := []; Ast.pparams := [Ast.tRel 1]; Ast.pcontext := [label];
+       Ast.preturn := Ast.tRel 2; Ast.pinvert := Some [] |}
+    receiver [direct_field_branch (Ast.tRel 0)].
+
+Local Definition kernel_parameterized_motive :=
+  Ast.tLambda label (direct_parameterized_variant_type (Ast.tRel 1)) (Ast.tRel 2).
+
+Example kernel_case_motive_application_preserves_an_open_parameter :
+  let ci := direct_parameterized_case_info in
+  match template_inductive direct_parameterized_case_env ci.(ci_ind),
+        KFull.syntax (KFull.read 2 (kernel_parameterized_case (Ast.tRel 0))) with
+  | Some (md, body), Ast.tCase _ p receiver _ =>
+      option_map KFull.encode (KSubst.case_motive_application 2 ci md body p [] receiver)
+  | _, _ => None
+  end = Some (KFull.read 2 (Ast.mkApps kernel_parameterized_motive [Ast.tRel 0])).
+Proof. reflexivity. Qed.
+
+Example kernel_case_branch_type_keeps_its_field_bound :
+  let ci := direct_parameterized_case_info in
+  match template_inductive direct_parameterized_case_env ci.(ci_ind),
+        KFull.syntax (KFull.read 2 (kernel_parameterized_case (Ast.tRel 0))) with
+  | Some (md, body), Ast.tCase _ p _ [br] =>
+      match nth_error body.(Ast.Env.ind_ctors) 0 with
+      | Some cd => option_map (fun pair => KFull.encode (snd pair))
+          (KSubst.case_branch_type 2 ci md body p cd 0 br.(Ast.bcontext))
+      | None => None
+      end
+  | _, _ => None
+  end = Some (KFull.read_at 2 1
+    (Ast.mkApps (Ast.tLambda label (direct_parameterized_variant_type (Ast.tRel 2)) (Ast.tRel 3))
+      [Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 []) [Ast.tRel 2; Ast.tRel 0]])).
+Proof. reflexivity. Qed.
+
+Example kernel_case_contraction_instantiates_an_open_parameter_and_field :
+  let constructor := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [Ast.tRel 1; Ast.tRel 0] in
+  KSubst.contract_case direct_parameterized_case_env template_exact_universes 2 Relevant
+    (KFull.read 2 (kernel_parameterized_case constructor)) = Some (KFull.read 2 (Ast.tRel 0)).
+Proof. reflexivity. Qed.
+
+Example kernel_case_contraction_declines_a_different_constructor_family :
+  KSubst.contract_case direct_parameterized_case_env template_exact_universes 2 Relevant
+    (KFull.read 2 (kernel_parameterized_case direct_true)) = None.
+Proof. reflexivity. Qed.
+
+Example kernel_head_comparison_exposes_a_case_receiver_before_iota :
+  let constructor := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [Ast.tRel 1; Ast.tRel 0] in
+  let stored := Ast.Env.vdef label constructor (direct_parameterized_variant_type (Ast.tRel 1)) in
+  let locals := KFull.read_context [stored; local_type; local_type] in
+  KSubst.compare_heads direct_parameterized_case_env template_exact_universes
+    (fun _ => false) locals 2 Relevant
+    (KFull.read 3 (kernel_parameterized_case (Ast.tRel 0)))
+    (KFull.read 3 (Ast.tRel 1)) = true.
+Proof. reflexivity. Qed.
+
+Example kernel_head_reduction_reaches_a_stable_case_result :
+  let constructor := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [Ast.tRel 1; Ast.tRel 0] in
+  let stored := Ast.Env.vdef label constructor (direct_parameterized_variant_type (Ast.tRel 1)) in
+  let locals := KFull.read_context [stored; local_type; local_type] in
+  KSubst.reduce_head direct_parameterized_case_env template_exact_universes
+    (fun _ => false) locals Relevant (KFull.read 3 (kernel_parameterized_case (Ast.tRel 0))) ↦
+    KFull.read 3 (Ast.tRel 1).
+Proof.
+  cbv zeta.
+  apply KSubst.reduce_head_execution.
+  eapply KSubst.head_advance; [reflexivity|].
+  eapply KSubst.head_advance; [reflexivity|].
+  apply KSubst.head_stable. reflexivity.
+Qed.
+
+Example kernel_head_residual_comparison_checks_a_reducible_case :
+  let constructor := Ast.mkApps (Ast.tConstruct direct_parameterized_variant 0 [])
+    [Ast.tRel 1; Ast.tRel 0] in
+  let stored := Ast.Env.vdef label constructor (direct_parameterized_variant_type (Ast.tRel 1)) in
+  let locals := KFull.read_context [stored; local_type; local_type] in
+  KSubst.compare_head_residuals direct_parameterized_case_env template_exact_universes
+    (fun _ => false) locals Sort.type0 (KFull.read 3 (kernel_parameterized_case (Ast.tRel 0)))
+    (KFull.read 3 (Ast.tRel 1)) ↦ true.
+Proof.
+  cbv zeta. unfold KSubst.compare_head_residuals. cbn [Sort.is_sprop].
+  assert (different : TemplateSyntaxEquality.eqb_template_term
+    (KFull.syntax (KFull.read 3 (kernel_parameterized_case (Ast.tRel 0))))
+    (KFull.syntax (KFull.read 3 (Ast.tRel 1))) = false) by reflexivity.
+  rewrite different.
+  eapply hasdef_bind.
+  - apply kernel_head_reduction_reaches_a_stable_case_result.
+  - eapply hasdef_bind.
+    + apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_head_residual_comparison_handles_sprop_before_head_reduction :
+  KSubst.compare_head_residuals [] template_exact_universes (fun _ => false) [] Sort.sSProp
+    (KFull.read 0 (Ast.tRel 0)) (KFull.read 0 (Ast.tRel 1)) ↦ true.
+Proof. apply hasdef_ret. Qed.
+
+Local Definition kernel_singleton_context :=
+  [Ast.Env.vass irrelevant_label (Ast.mkApps (Ast.tInd direct_proof []) [direct_true])].
+
+Local Definition kernel_singleton_case :=
+  let info := {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Relevant |} in
+  let predicate : Ast.predicate Ast.term :=
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [irrelevant_label; label];
+       Ast.preturn := direct_B; Ast.pinvert := Some [direct_true] |} in
+  Ast.tCase info predicate (Ast.tRel 0) [ln_case_branch direct_true].
+
+Example kernel_singleton_reduces_with_a_stuck_proof_receiver :
+  KSubst.contract_singleton direct_env (fun _ _ _ => p_ret (Some true))
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 kernel_singleton_case) ↦ Some (KFull.read 1 direct_true).
+Proof.
+  unfold KSubst.contract_singleton.
+  eapply hasdef_bind; apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_requires_a_positive_type_guard :
+  KSubst.contract_singleton direct_env (fun _ _ _ => p_ret (Some false))
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 kernel_singleton_case) ↦ None.
+Proof.
+  unfold KSubst.contract_singleton.
+  eapply hasdef_bind; apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_declines_without_inversion_indices :
+  let subject :=
+    match kernel_singleton_case with
+    | Ast.tCase info predicate receiver branches =>
+        Ast.tCase info
+          {| Ast.puinst := predicate.(Ast.puinst); Ast.pparams := predicate.(Ast.pparams);
+             Ast.pcontext := predicate.(Ast.pcontext); Ast.preturn := predicate.(Ast.preturn);
+             Ast.pinvert := None |} receiver branches
+    | term => term
+    end in
+  KSubst.contract_singleton direct_env (fun _ _ _ => p_ret (Some true))
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 subject) ↦ None.
+Proof. apply hasdef_ret. Qed.
+
+Module KTyping := TemplateLNKernelTyping.
+Module KConv := TemplateLNKernelConversion.
+
+Local Ltac kernel_comparison_graph :=
+  lazymatch goal with
+  | |- @orec_graph ?Q ?B ?step ?q ?tree ?result =>
+    let tree := eval hnf in tree in
+    change (@orec_graph Q B step q tree result);
+    lazymatch tree with
+    | o_ret ?value => exact (@ret_graph Q B step q value)
+    | o_grd (defined (KSubst.reduce_head ?ds ?un ?policy ?locals ?rel ?input)) _ =>
+        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
+        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let observed := fresh "observed" in
+        assert (observed : KSubst.reduce_head ds un policy locals rel input ↦ residual);
+        [ apply KSubst.reduce_head_execution;
+          first [apply KSubst.head_stable; reflexivity
+                | eapply KSubst.head_advance; [reflexivity|apply KSubst.head_stable; reflexivity]]
+        | let ready := fresh "ready" in
+          destruct observed as [ready observed];
+          refine (@grd_graph Q B step q _ _ result ready _);
+          rewrite (observed ready); clear observed ready; kernel_comparison_graph ]
+    | o_grd (defined (KConv.reduce_with_singleton ?ds ?un ?policy ?locals ?rel ?input)) _ =>
+        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
+        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let observed := fresh "observed" in
+        assert (observed : KConv.reduce_with_singleton ds un policy locals rel input ↦ residual);
+        [ eapply KConv.reduce_with_singleton_stop;
+          [ apply KSubst.reduce_head_execution;
+            first [apply KSubst.head_stable; reflexivity
+                  | eapply KSubst.head_advance; [reflexivity|apply KSubst.head_stable; reflexivity]]
+          | apply hasdef_ret ]
+        | let ready := fresh "ready" in
+          destruct observed as [ready observed];
+          refine (@grd_graph Q B step q _ _ result ready _);
+          rewrite (observed ready); clear observed ready; kernel_comparison_graph ]
+    | o_grd (defined (KConv.run_with_singleton ?ds ?un ?policy ?locals ?lhs ?rhs)) _ =>
+        let observed := fresh "observed" in
+        assert (observed : KConv.run_with_singleton ds un policy locals lhs rhs ↦ Some true);
+        [ unfold KConv.run_with_singleton, KConv.run_with_head;
+          lazymatch goal with
+          | |- (@computational_pfix ?CQ ?CB ?convert ?input) ↦ ?answer =>
+            apply (proj1 (@computational_pfix_graph_iff CQ CB convert input answer))
+          end;
+          unfold graph; kernel_comparison_graph
+        | let ready := fresh "ready" in
+          destruct observed as [ready observed];
+          refine (@grd_graph Q B step q _ _ result ready _);
+          rewrite (observed ready); clear observed ready; kernel_comparison_graph ]
+    | o_grd (defined (KConv.run ?ds ?un ?policy ?locals ?lhs ?rhs)) _ =>
+        let observed := fresh "observed" in
+        assert (observed : KConv.run ds un policy locals lhs rhs ↦ Some true);
+        [ unfold KConv.run;
+          unfold KConv.run_with_head;
+          lazymatch goal with
+          | |- (@computational_pfix ?CQ ?CB ?convert ?input) ↦ ?answer =>
+            apply (proj1 (@computational_pfix_graph_iff CQ CB convert input answer))
+          end;
+          unfold graph; kernel_comparison_graph
+        | let ready := fresh "ready" in
+          destruct observed as [ready observed];
+          refine (@grd_graph Q B step q _ _ result ready _);
+          rewrite (observed ready); clear observed ready; kernel_comparison_graph ]
+    | o_rec ?request ?next =>
+        refine (@rec_graph Q B step q request next (Some true) result _ _);
+        kernel_comparison_graph
+    end
+  end.
+
+Local Definition kernel_compare ctx lhs rhs :=
+  KConv.run direct_env template_exact_universes (fun _ => false) (KFull.read_context ctx)
+    (KFull.read (length ctx) lhs) (KFull.read (length ctx) rhs).
+
+Local Ltac kernel_compare_fixture :=
+  unfold kernel_compare, KConv.run;
+  unfold KConv.run_with_head;
+  lazymatch goal with
+  | |- (@computational_pfix ?Q ?B ?step ?q) ↦ ?result =>
+    apply (proj1 (@computational_pfix_graph_iff Q B step q result))
+  end;
+  unfold graph; kernel_comparison_graph.
+
+Example kernel_conversion_compares_products_under_an_opened_binder :
+  kernel_compare [] (Ast.tProd label ty (Ast.tRel 0))
+    (Ast.tProd label (Ast.tLetIn label ty ty (Ast.tRel 0)) (Ast.tRel 0)) ↦ Some true.
+Proof.
+  kernel_compare_fixture.
+Qed.
+
+Example kernel_conversion_checks_function_eta_with_a_free_function :
+  let function := Ast.Env.vass label (Ast.tProd label direct_B direct_B) in
+  kernel_compare [function] (Ast.tLambda label direct_B (Ast.tApp (Ast.tRel 1) [Ast.tRel 0]))
+    (Ast.tRel 0) ↦ Some true.
+Proof.
+  cbv zeta. kernel_compare_fixture.
+Qed.
+
+Example kernel_conversion_compares_arguments_of_matching_inductives :
+  let head := Ast.tInd direct_parameterized_variant [] in
+  kernel_compare [] (Ast.tApp head [direct_B])
+    (Ast.tApp head [Ast.tLetIn label direct_B ty (Ast.tRel 0)]) ↦ Some true.
+Proof.
+  cbv zeta. kernel_compare_fixture.
+Qed.
+
+Example kernel_conversion_compares_arguments_of_a_neutral_function :
+  let function := Ast.Env.vass label (Ast.tProd label direct_B direct_B) in
+  kernel_compare [function] (Ast.tApp (Ast.tRel 0) [direct_true])
+    (Ast.tApp (Ast.tRel 0) [Ast.tLetIn label direct_true direct_B (Ast.tRel 0)]) ↦ Some true.
+Proof. cbv zeta. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_compares_fixpoint_bodies_in_the_encoded_recursive_context :
+  let recursive_call := Ast.tApp (Ast.tRel 1) [Ast.tRel 0] in
+  let reduced_body := Ast.tLambda label direct_B recursive_call in
+  let wrapped_body := Ast.tLambda label direct_B
+    (Ast.tLetIn label (Ast.tRel 0) direct_B (Ast.tApp (Ast.tRel 2) [Ast.tRel 0])) in
+  let left := TemplateBasicAst.map_def id (fun _ => reduced_body) ln_recursive_identity in
+  let right := TemplateBasicAst.map_def id (fun _ => wrapped_body) ln_recursive_identity in
+  kernel_compare [] (Ast.tFix [left] 0) (Ast.tFix [right] 0) ↦ Some true.
+Proof. cbv zeta. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_compares_branches_of_a_stuck_case :
+  let locals := [Ast.Env.vass label direct_B] in
+  let left := Ast.tCase ln_case_info ln_case_predicate (Ast.tRel 0)
+    [ln_case_branch direct_false; ln_case_branch direct_true] in
+  let right := Ast.tCase ln_case_info ln_case_predicate (Ast.tRel 0)
+    [ln_case_branch direct_false;
+     ln_case_branch (Ast.tLetIn label direct_true direct_B (Ast.tRel 0))] in
+  kernel_compare locals left right ↦ Some true.
+Proof. cbv zeta. kernel_compare_fixture. Qed.
+
+Local Definition kernel_cumul ctx lhs rhs :=
+  KConv.run_cumul direct_env (template_constraint_universes UnivConstraintSet.empty)
+    (fun _ => false) (KFull.read_context ctx)
+    (KFull.read (length ctx) lhs) (KFull.read (length ctx) rhs).
+
+Local Ltac kernel_cumul_fixture :=
+  unfold kernel_cumul, KConv.run_cumul;
+  lazymatch goal with
+  | |- (@computational_pfix ?Q ?B ?step ?q) ↦ ?result =>
+    apply (proj1 (@computational_pfix_graph_iff Q B step q result))
+  end;
+  unfold graph; kernel_comparison_graph.
+
+Example kernel_cumulativity_raises_a_sort :
+  kernel_cumul [] ty (Ast.tSort Sort.type1) ↦ Some true.
+Proof. kernel_cumul_fixture. Qed.
+
+Example kernel_cumulativity_rejects_a_lower_sort :
+  kernel_cumul [] (Ast.tSort Sort.type1) ty ↦ Some false.
+Proof. kernel_cumul_fixture. Qed.
+
+Example kernel_cumulativity_raises_the_codomain_of_a_product :
+  kernel_cumul [] (Ast.tProd label direct_B ty)
+    (Ast.tProd label direct_B (Ast.tSort Sort.type1)) ↦ Some true.
+Proof. kernel_cumul_fixture. Qed.
+
+Example kernel_conversion_discriminates_compact_naturals_before_exposure :
+  kernel_compare [] (Ast.tNat ln_test_nat (NatLit.of_N 100000%N))
+    (Ast.tNat ln_test_nat (NatLit.of_N 99999%N)) ↦ Some false.
+Proof. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_discriminates_distinct_primitive_integers :
+  kernel_compare [] (Ast.tInt 0%uint63) (Ast.tInt 1%uint63) ↦ Some false.
+Proof. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_checks_record_eta_in_application_arguments :
+  KConv.run unit_eta_env template_exact_universes (fun _ => false)
+    (KFull.read_context (Ast.Env.vass label (Ast.tProd label unit_eta_type ty) :: unit_eta_context))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 1]))
+    (KFull.read 3 (Ast.mkApps (Ast.tRel 0) [Ast.tRel 2])) ↦ Some true.
+Proof. cbv zeta. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_compares_record_fields_from_a_right_local :
+  KConv.run direct_parameterized_env template_exact_universes (fun _ => false)
+    (KFull.read_context parameterized_eta_context)
+    (KFull.read 1 parameterized_eta_expansion) (KFull.read 1 (Ast.tRel 0)) ↦ Some true.
+Proof. kernel_compare_fixture. Qed.
+
+Example kernel_conversion_at_a_unit_record_accepts_distinct_locals :
+  KConv.run_at_carrier unit_eta_env template_exact_universes (fun _ => false)
+    (KFull.read_context unit_eta_context) Sort.type0 (KFull.read 2 unit_eta_type)
+    (KFull.read 2 (Ast.tRel 0)) (KFull.read 2 (Ast.tRel 1)) ↦ Some true.
+Proof. apply hasdef_ret. Qed.
+
+Example kernel_conversion_at_a_record_compares_its_encoded_fields :
+  KConv.run_at_carrier direct_parameterized_env template_exact_universes (fun _ => false)
+    (KFull.read_context parameterized_eta_context) Sort.type0 (KFull.read 1 parameterized_eta_type)
+    (KFull.read 1 (Ast.tRel 0)) (KFull.read 1 parameterized_eta_expansion) ↦ Some true.
+Proof.
+  unfold KConv.run_at_carrier, parameterized_eta_context, parameterized_eta_type,
+    parameterized_eta_expansion.
+  eapply hasdef_bind.
+  - kernel_compare_fixture.
+  - apply hasdef_ret.
+Qed.
+
+Example kernel_conversion_exposes_a_function_carrier_before_eta :
+  let carrier := Ast.tProd label direct_B direct_B in
+  let ctx := [Ast.Env.vass label carrier] in
+  KConv.run_at_type direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context ctx) Sort.type0
+    (KFull.read 1 (Ast.tLetIn label carrier ty (Ast.tRel 0)))
+    (KFull.read 1 (Ast.tRel 0))
+    (KFull.read 1 (Ast.tLambda label direct_B (Ast.tApp (Ast.tRel 1) [Ast.tRel 0])))
+    ↦ Some true.
+Proof.
+  cbv zeta. unfold KConv.run_at_type.
+  eapply hasdef_bind.
+  - apply KSubst.reduce_head_execution. eapply KSubst.head_advance.
+    + reflexivity.
+    + apply KSubst.head_stable. reflexivity.
+  - let application := constr:(Ast.tApp (Ast.tRel 1) [Ast.tRel 0]) in
+    change (kernel_compare [Ast.Env.vass label direct_B;
+      Ast.Env.vass label (Ast.tProd label direct_B direct_B)] application application ↦ Some true).
+    kernel_compare_fixture.
+Qed.
+
+Example kernel_singleton_head_reduction_restarts_after_a_guard_accepts :
+  KConv.reduce_with_singleton direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) Relevant (KFull.read 1 kernel_singleton_case)
+    ↦ KFull.read 1 direct_true.
+Proof.
+  eapply KConv.reduce_with_singleton_advance.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+  - unfold KConv.run_singleton, KSubst.contract_singleton_in_head, KSubst.contract_singleton.
+    eapply hasdef_bind; [kernel_compare_fixture|apply hasdef_ret].
+  - eapply KConv.reduce_with_singleton_stop.
+    + apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_head_reduction_descends_through_a_relevant_case :
+  let wrap receiver :=
+    Ast.tCase ln_case_info ln_case_predicate receiver
+      [ln_case_branch direct_false; ln_case_branch direct_true] in
+  KConv.reduce_with_singleton direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 (wrap kernel_singleton_case)) ↦ KFull.read 1 direct_true.
+Proof.
+  cbv zeta.
+  eapply KConv.reduce_with_singleton_advance.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+  - unfold KConv.run_singleton.
+    eapply hasdef_bind.
+    + unfold KSubst.contract_singleton.
+      eapply hasdef_bind; [kernel_compare_fixture|apply hasdef_ret].
+    + apply hasdef_ret.
+  - eapply KConv.reduce_with_singleton_stop.
+    + apply KSubst.reduce_head_execution.
+      eapply KSubst.head_advance; [reflexivity|].
+      apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_head_reduction_descends_through_a_projection :
+  let record := direct_parameterized_box direct_B direct_true in
+  let singleton :=
+    match kernel_singleton_case with
+    | Ast.tCase info predicate receiver _ =>
+      Ast.tCase info
+        {| Ast.puinst := predicate.(Ast.puinst); Ast.pparams := predicate.(Ast.pparams);
+           Ast.pcontext := predicate.(Ast.pcontext); Ast.preturn := direct_parameterized_type direct_B;
+           Ast.pinvert := predicate.(Ast.pinvert) |}
+        receiver [ln_case_branch record]
+    | term => term
+    end in
+  KConv.reduce_with_singleton direct_parameterized_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 (Ast.tProj direct_parameterized_projection singleton))
+    ↦ KFull.read 1 direct_true.
+Proof.
+  cbv zeta.
+  eapply KConv.reduce_with_singleton_advance.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+  - unfold KConv.run_singleton.
+    eapply hasdef_bind.
+    + unfold KSubst.contract_singleton.
+      eapply hasdef_bind; [kernel_compare_fixture|apply hasdef_ret].
+    + apply hasdef_ret.
+  - eapply KConv.reduce_with_singleton_stop.
+    + apply KSubst.reduce_head_execution.
+      eapply KSubst.head_advance; [reflexivity|].
+      apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_head_reduction_descends_through_an_application_head :
+  let identity := Ast.tLambda label direct_B (Ast.tRel 0) in
+  let singleton :=
+    match kernel_singleton_case with
+    | Ast.tCase info predicate receiver _ =>
+      Ast.tCase info
+        {| Ast.puinst := predicate.(Ast.puinst); Ast.pparams := predicate.(Ast.pparams);
+           Ast.pcontext := predicate.(Ast.pcontext); Ast.preturn := Ast.tProd label direct_B direct_B;
+           Ast.pinvert := predicate.(Ast.pinvert) |}
+        receiver [ln_case_branch identity]
+    | term => term
+    end in
+  KConv.reduce_with_singleton direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 (Ast.mkApps singleton [direct_true]))
+    ↦ KFull.read 1 direct_true.
+Proof.
+  cbv zeta.
+  eapply KConv.reduce_with_singleton_advance.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+  - unfold KConv.run_singleton.
+    eapply hasdef_bind.
+    + unfold KSubst.contract_singleton.
+      eapply hasdef_bind; [kernel_compare_fixture|apply hasdef_ret].
+    + apply hasdef_ret.
+  - eapply KConv.reduce_with_singleton_stop.
+    + apply KSubst.reduce_head_execution.
+      eapply KSubst.head_advance; [reflexivity|].
+      apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_head_reduction_descends_through_the_selected_fix_argument :
+  KConv.reduce_with_singleton direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) Relevant
+    (KFull.read 1 (Ast.tApp (Ast.tFix [ln_recursive_identity] 0) [kernel_singleton_case]))
+    ↦ KFull.read 1 direct_true.
+Proof.
+  eapply KConv.reduce_with_singleton_advance.
+  - apply KSubst.reduce_head_execution. apply KSubst.head_stable. reflexivity.
+  - unfold KConv.run_singleton.
+    eapply hasdef_bind.
+    + unfold KSubst.contract_singleton.
+      eapply hasdef_bind; [kernel_compare_fixture|apply hasdef_ret].
+    + apply hasdef_ret.
+  - eapply KConv.reduce_with_singleton_stop.
+    + apply KSubst.reduce_head_execution.
+      eapply KSubst.head_advance; [reflexivity|].
+      eapply KSubst.head_advance; [reflexivity|].
+      apply KSubst.head_stable. reflexivity.
+    + apply hasdef_ret.
+Qed.
+
+Example kernel_singleton_head_reduction_descends_through_the_selected_quotient_argument :
+  let declarations := List.app QuotFixture.quot_test_declarations direct_env in
+  let universes := template_environment_universes UnivConstraintSet.empty
+    QuotFixture.quot_test_retro (template_summary_of declarations) in
+  let quotient := Ast.mkApps
+    (Ast.tConst QuotFixture.quot_kn [QuotFixture.quot_test_set])
+    [QuotFixture.quot_test_bool; QuotFixture.quot_test_r] in
+  let singleton :=
+    match kernel_singleton_case with
+    | Ast.tCase ci p receiver _ =>
+        Ast.tCase ci {| Ast.puinst := Ast.puinst p; Ast.pparams := Ast.pparams p;
+          Ast.pcontext := Ast.pcontext p; Ast.preturn := quotient;
+          Ast.pinvert := Ast.pinvert p |} receiver [ln_case_branch QuotFixture.quot_test_mk]
+    | other => other
+    end in
+  let with_argument := fun replacement =>
+    match QuotFixture.quot_test_lift with
+    | Ast.tApp fn [a; r; b; h; respects; _] =>
+        Ast.tApp fn [a; r; b; h; respects; replacement]
+    | other => other
+    end in
+  KSubst.contract_singleton_in_head declarations universes (fun _ _ _ => p_ret (Some true))
+    (KFull.read_context kernel_singleton_context) Relevant (KFull.read 1 (with_argument singleton))
+    ↦ Some (KFull.read 1 (with_argument QuotFixture.quot_test_mk)).
+Proof.
+  cbv beta zeta iota.
+  unfold KSubst.contract_singleton_in_head.
+  eapply hasdef_bind.
+  - unfold KSubst.contract_singleton.
+    eapply hasdef_bind; apply hasdef_ret.
+  - apply hasdef_ret.
+Qed.
+
+Example kernel_conversion_observes_guarded_singleton_reduction :
+  KConv.run_with_singleton direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) (KFull.read 1 kernel_singleton_case)
+    (KFull.read 1 direct_true) ↦ Some true.
+Proof.
+  unfold KConv.run_with_singleton, KConv.run_with_head.
+  lazymatch goal with
+  | |- (@computational_pfix ?Q ?B ?step ?q) ↦ ?result =>
+    apply (proj1 (@computational_pfix_graph_iff Q B step q result))
+  end.
+  unfold graph.
+  lazymatch goal with
+  | |- @orec_graph ?Q ?B ?step ?q _ ?result =>
+    destruct kernel_singleton_head_reduction_restarts_after_a_guard_accepts as [ready observed];
+    refine (@grd_graph Q B step q _ _ result ready _);
+    rewrite (observed ready); clear ready observed;
+    kernel_comparison_graph
+  end.
+Qed.
+
+Local Ltac enter_coupled_graph :=
+  lazymatch goal with
+  | |- (@computational_pfix ?Q ?B ?step ?q) ↦ ?result =>
+    apply (proj1 (@computational_pfix_graph_iff Q B step q result))
+  end;
+  unfold graph.
+
+Local Ltac coupled_graph :=
+  lazymatch goal with
+  | |- @orec_graph ?Q ?B ?step ?q ?tree ?result =>
+    let tree := eval hnf in tree in
+    change (@orec_graph Q B step q tree result);
+    lazymatch tree with
+    | o_ret ?answer => exact (@ret_graph Q B step q answer)
+    | o_grd (defined (KSubst.reduce_head ?ds ?un ?policy ?locals ?rel ?input)) _ =>
+        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
+        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let observed := fresh "observed" in
+        assert (observed : KSubst.reduce_head ds un policy locals rel input ↦ residual);
+        [apply KSubst.reduce_head_execution;
+         first [apply KSubst.head_stable; reflexivity
+               |eapply KSubst.head_advance; [reflexivity|apply KSubst.head_stable; reflexivity]]
+        |let ready := fresh "ready" in
+         destruct observed as [ready observed];
+         refine (@grd_graph Q B step q _ _ result ready _);
+         rewrite (observed ready); clear observed ready; coupled_graph]
+    | o_grd (defined (KConv.expose_coupled ?ds ?un ?policy ?locals ?rel ?input)) _ =>
+        let next_step := eval hnf in (KSubst.head_step ds un policy locals rel input) in
+        let residual := lazymatch next_step with Some ?r => r | None => input end in
+        let observed := fresh "observed" in
+        assert (observed : KConv.expose_coupled ds un policy locals rel input ↦ residual);
+        [unfold KConv.expose_coupled;
+         enter_coupled_graph; coupled_graph
+        |let ready := fresh "ready" in
+         destruct observed as [ready observed];
+         refine (@grd_graph Q B step q _ _ result ready _);
+         rewrite (observed ready); clear observed ready; coupled_graph]
+    | o_grd (defined (KConv.run_coupled ?ds ?un ?policy ?locals ?lhs ?rhs)) _ =>
+        let observed := fresh "observed" in
+        assert (observed : KConv.run_coupled ds un policy locals lhs rhs ↦ Some true);
+        [unfold KConv.run_coupled;
+         enter_coupled_graph; coupled_graph
+        |let ready := fresh "ready" in
+         destruct observed as [ready observed];
+         refine (@grd_graph Q B step q _ _ result ready _);
+         rewrite (observed ready); clear observed ready; coupled_graph]
+    | o_rec ?request ?next =>
+        eapply (@rec_graph Q B step q request next); coupled_graph
+    end
+  end.
+
+Example kernel_coupled_comparison_observes_singleton_guard :
+  KConv.run_coupled direct_env template_exact_universes (fun _ => false)
+    (KFull.read_context kernel_singleton_context) (KFull.read 1 kernel_singleton_case)
+    (KFull.read 1 direct_true) ↦ Some true.
+Proof.
+  unfold KConv.run_coupled.
+  enter_coupled_graph; coupled_graph.
+Qed.
+
+Example kernel_head_step_does_not_reduce_an_irrelevant_case_receiver :
+  let info := {| ci_ind := direct_proof; ci_npar := 0; ci_relevance := Irrelevant |} in
+  let proof := Ast.tLetIn irrelevant_label (Ast.tConstruct direct_proof 0 [])
+    (Ast.mkApps (Ast.tInd direct_proof []) [direct_true]) (Ast.tRel 0) in
+  let subject := Ast.tCase info ln_case_predicate proof [ln_case_branch direct_true] in
+  KSubst.contract_step direct_env template_exact_universes (fun _ => false) [] 1 Relevant
+    (KFull.read 0 subject) = None.
+Proof. reflexivity. Qed.
 
 Example kernel_readback_distinguishes_a_bound_index_and_a_free_name :
   KFull.syntax (KFull.read 2 (Ast.tLambda label (Ast.tRel 0) (Ast.tRel 0))) =
@@ -1300,4 +2141,202 @@ Proof.
   unfold complete_infer, complete_identity, identity, ty.
   rewrite TemplateLNComplete.infer_agrees.
   Timeout 20 ln_case_fixture.
+Qed.
+
+Local Ltac observe_encoded_typing :=
+  first [ solve [apply hasdef_ret]
+        | solve [unfold KConv.expose_coupled, KConv.run_coupled_cumul;
+                 enter_coupled_graph; coupled_graph]
+        | eapply hasdef_bind;
+          [observe_encoded_typing | cbn beta iota zeta; observe_encoded_typing] ].
+
+Local Definition kernel_infer_fixture raw_context subject :=
+  KTyping.infer direct_env template_exact_universes (fun _ => false) (fun _ => true)
+    (fun _ _ => true) (fun _ _ _ => false)
+    (KFull.read_context raw_context) (KFull.read (length raw_context) subject).
+
+Example kernel_typing_reabstracts_a_dependent_identity_type :
+  kernel_infer_fixture []
+    (Ast.tLambda label (Ast.tSort Sort.type0)
+      (Ast.tLambda label (Ast.tRel 0) (Ast.tRel 0))) ↦
+    Some (KFull.read 0 (Ast.tProd label (Ast.tSort Sort.type0)
+      (Ast.tProd label (Ast.tRel 0) (Ast.tRel 1)))).
+Proof.
+  unfold kernel_infer_fixture, KTyping.infer.
+  cbn [length KFull.read_context KFull.syntax KFull.read KFull.read_at
+    KFull.map_free_shared TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  unfold KTyping.infer_lambda, KTyping.infer_sort, KTyping.bind_some.
+  observe_encoded_typing.
+Qed.
+
+Example kernel_typing_validates_a_constant_instance :
+  KTyping.infer (global_identity Relevant) template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => false) (fun _ _ _ => false) []
+    (KFull.read 0 (Ast.tConst global_key [])) ↦ None.
+Proof. apply hasdef_ret. Qed.
+
+Example kernel_typing_checks_the_declared_natural_family :
+  KTyping.infer tr_declarations template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false) []
+    (KFull.read 0 (Ast.tNat ln_test_nat (NatLit.of_N 42%N))) ↦
+  Some (KFull.read 0 (Ast.tInd ln_test_nat [])).
+Proof. apply hasdef_ret. Qed.
+
+Local Definition kernel_declaration_fixture relevance :=
+  KTyping.check_declaration direct_env template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false) [] relevance
+    (KFull.read 0 (Ast.tSort (Sort.super Sort.type0)))
+    (Some (KFull.read 0 (Ast.tSort Sort.type0))).
+
+Local Ltac observe_kernel_declaration :=
+  unfold kernel_declaration_fixture, KTyping.check_declaration, KTyping.sort_term,
+    KTyping.check_term, KTyping.infer, KTyping.infer_sort, KTyping.check, KTyping.bind_some;
+  cbn [length KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
+  observe_encoded_typing.
+
+Example kernel_typing_checks_a_declaration_body :
+  kernel_declaration_fixture Relevant ↦ Some (Sort.super (Sort.super Sort.type0)).
+Proof. observe_kernel_declaration. Qed.
+
+Example kernel_typing_rejects_a_declaration_relevance_mismatch :
+  kernel_declaration_fixture Irrelevant ↦ None.
+Proof. observe_kernel_declaration. Qed.
+
+Example kernel_typing_instantiates_an_encoded_projection :
+  let locals := [TemplateBasicAst.mkdecl label None (direct_parameterized_type direct_B)] in
+  KTyping.infer direct_parameterized_env template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false) (KFull.read_context locals)
+    (KFull.read 1 (Ast.tProj direct_parameterized_projection (Ast.tRel 0))) ↦
+  Some (KFull.read 1 direct_B).
+Proof.
+  cbv zeta.
+  unfold KTyping.infer.
+  cbn [length KFull.read_context KFull.read KFull.read_at KFull.syntax
+    KFull.map_free_shared TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step
+    KTyping.infer_at].
+  unfold KTyping.infer_projection, KTyping.bind_some.
+  observe_encoded_typing.
+Qed.
+
+Module EncodedPrimitiveFixture.
+Import MetaRocq.Common.Environment.Retroknowledge.
+Local Definition declared := global_identity Relevant.
+Local Definition registered :=
+  {| retro_int63 := Some global_key; retro_float64 := None; retro_string := None;
+     retro_array := Some global_key; retro_quot := None; retro_quot_mk := None;
+     retro_eq := None |}.
+Local Definition universes :=
+  template_environment_universes UnivConstraintSet.empty registered (template_summary_of declared).
+Local Definition infer := KTyping.infer declared universes
+  (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false) [].
+
+Example kernel_typing_reads_the_registered_scalar_type :
+  infer (KFull.read 0 (Ast.tInt 0%uint63)) ↦
+  Some (KFull.read 0 (Ast.tConst global_key [])).
+Proof. apply hasdef_ret. Qed.
+
+Example kernel_typing_checks_the_default_and_elements_of_an_array :
+  let u := Universe.succ (Universe.make LevelExpr.type1) in
+  infer (KFull.read 0
+    (Ast.tArray u [Ast.tSort Sort.type0] (Ast.tSort Sort.type0) (Ast.tSort Sort.type1))) ↦
+  Some (KFull.read 0 (Ast.tApp (Ast.tConst global_key [u]) [Ast.tSort Sort.type1])).
+Proof.
+  cbv zeta.
+  unfold infer, KTyping.infer.
+  cbn [length KFull.read KFull.read_at KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  unfold KTyping.infer_array, KTyping.check, KTyping.bind_some.
+  observe_encoded_typing.
+Qed.
+End EncodedPrimitiveFixture.
+
+Local Definition kernel_infer_record_fixture :=
+  KTyping.infer direct_parameterized_env template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) (fun _ _ _ => false) [].
+
+Local Ltac observe_kernel_global :=
+  unfold kernel_infer_record_fixture, direct_parameterized_box,
+    direct_parameterized_type, direct_B, direct_true, KTyping.infer;
+  cbn [length KFull.read KFull.read_at KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
+  unfold KTyping.infer_spine, KTyping.infer_inductive, KTyping.infer_constructor;
+  cbn beta iota zeta;
+  unfold KTyping.check, KTyping.bind_some;
+  observe_encoded_typing.
+
+Example kernel_typing_checks_a_saturated_inductive :
+  kernel_infer_record_fixture (KFull.read 0 (direct_parameterized_type direct_B)) ↦
+  Some (KFull.read 0 (Ast.tSort (subst_instance_sort [] Sort.type0))).
+Proof. observe_kernel_global. Qed.
+
+Example kernel_typing_instantiates_a_saturated_constructor_type :
+  kernel_infer_record_fixture (KFull.read 0 (direct_parameterized_box direct_B direct_true)) ↦
+  Some (KFull.read 0 (direct_parameterized_type direct_B)).
+Proof. observe_kernel_global. Qed.
+
+Local Definition kernel_fix_typing_fixture guard :=
+  KTyping.infer direct_env template_exact_universes
+    (fun _ => false) (fun _ => true) (fun _ _ => true) guard
+    (KFull.read_context [local_def]) (KFull.read 1 (Ast.tFix [complete_identity] 0)).
+
+Local Ltac observe_kernel_fix_typing :=
+  unfold kernel_fix_typing_fixture, complete_identity, identity, ty, KTyping.infer;
+  cbn [length KFull.read_context KFull.read KFull.read_at KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at];
+  unfold KTyping.infer_recursive, KTyping.infer_product, KTyping.infer_lambda,
+    KTyping.infer_sort, KTyping.check, KTyping.bind_some;
+  observe_encoded_typing.
+
+Example kernel_typing_checks_a_fixpoint_with_the_original_guard :
+  kernel_fix_typing_fixture (fun kind locals block =>
+    andb (negb kind)
+      (match locals, block with
+       | [decl], [definition] =>
+         andb (Nat.eqb (TemplateBasicAst.rarg definition) 0)
+           (match TemplateBasicAst.decl_body decl with Some _ => true | None => false end)
+       | _, _ => false
+       end)) ↦ Some (KFull.read 1 (Ast.tProd label ty ty)).
+Proof. observe_kernel_fix_typing. Qed.
+
+Example kernel_typing_rejects_a_recursive_guard_decline :
+  kernel_fix_typing_fixture (fun _ _ _ => false) ↦ None.
+Proof. observe_kernel_fix_typing. Qed.
+
+Local Definition kernel_bool_case_for_typing indices :=
+  Ast.tCase ln_case_info
+    {| Ast.puinst := []; Ast.pparams := []; Ast.pcontext := [label];
+      Ast.preturn := direct_B; Ast.pinvert := indices |}
+    direct_true [ln_case_branch direct_true; ln_case_branch direct_true].
+
+Example kernel_typing_checks_a_case_with_its_motive_and_branches :
+  kernel_infer_fixture [] (kernel_bool_case_for_typing (Some [])) ↦
+    Some (KFull.read 0
+      (Ast.mkApps (Ast.tLambda label direct_B direct_B) [direct_true])).
+Proof.
+  unfold kernel_infer_fixture, kernel_bool_case_for_typing, ln_case_branch, KTyping.infer.
+  cbn [length KFull.read_context KFull.read_at KFull.read KFull.syntax KFull.map_free_shared
+    TemplateSyntaxSharing.syntax_equal KFull.map_free KFull.map_free_step KTyping.infer_at].
+  unfold KTyping.infer_case, KTyping.check_case_branches,
+    KTyping.infer_sort, KTyping.check, KTyping.bind_some.
+  observe_encoded_typing.
+Qed.
+
+Example kernel_typing_declines_a_case_without_inversion_indices :
+  kernel_infer_fixture [] (kernel_bool_case_for_typing None) ↦ None.
+Proof. apply hasdef_ret. Qed.
+
+Example encoded_environment_declines_an_original_cast :
+  let open_prefix := MetaRocq.Common.Environment.Retroknowledge.empty in
+  let raw := Ast.Env.ConstantDecl (TemplateDirectDeclarationTests.declaration_test_constant
+    (Ast.tCast ty Cast (Ast.tSort Sort.sProp)) None) in
+  TemplateLNEnvironment.check_environment_encoded false
+    TemplateDirectDeclarationTests.declaration_test_guard direct_reject_inductive
+    (direct_prefix TemplateDirectDeclarationTests.declaration_test_univs open_prefix
+      [(TemplateDirectDeclarationTests.declaration_test_kn "cast"%bs, raw)]) ↦ None.
+Proof.
+  cbv zeta.
+  eapply direct_bind_none.
+  eapply direct_bind_some; [apply hasdef_ret|].
+  apply direct_bind_none. eapply direct_bind_none. apply hasdef_ret.
 Qed.

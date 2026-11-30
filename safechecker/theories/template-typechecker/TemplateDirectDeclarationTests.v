@@ -127,8 +127,10 @@ Ltac declaration_graph :=
   | |- infer_template_conversion_split _ _ _ _ _ ↦ _ =>
       unfold infer_template_conversion_split, infer_template_conversion_with; declaration_graph
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
-      unfold direct_backend_cumul, template_cumul_policy_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; declaration_graph
+      unfold direct_backend_cumul, template_cumul_policy_with;
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; declaration_graph]
   | |- direct_cumul_run _ _ (split_local _) ↦ _ => cbn [direct_cumul_run]; declaration_graph
   | |- direct_cumul_run _ _ (split_compare _ _ _ _ _ _ _ _) ↦ _ => cbn [direct_cumul_run]; declaration_graph
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>

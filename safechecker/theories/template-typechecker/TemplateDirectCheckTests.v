@@ -109,8 +109,9 @@ Ltac direct_test_exec :=
       unfold infer_template_conversion_split, infer_template_conversion_with; direct_test_exec
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold direct_backend_cumul, template_cumul_policy_with;
-      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; direct_test_exec
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; direct_test_exec]
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; direct_test_exec
@@ -728,8 +729,9 @@ Ltac heads_step :=
       unfold infer_template_conversion_split, infer_template_conversion_with; heads_step
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold direct_backend_cumul, template_cumul_policy_with;
-      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; heads_step
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; heads_step]
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; heads_step
@@ -1050,8 +1052,9 @@ Ltac cases_step :=
       unfold infer_template_conversion_split, infer_template_conversion_with; cases_step
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold direct_backend_cumul, template_cumul_policy_with;
-      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; cases_step
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; cases_step]
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; cases_step
@@ -1462,8 +1465,9 @@ Ltac hs :=
       unfold infer_template_conversion_split, infer_template_conversion_with; hs
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold direct_backend_cumul, template_cumul_policy_with;
-      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; hs
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; hs]
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; hs

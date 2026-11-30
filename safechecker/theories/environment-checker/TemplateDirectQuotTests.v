@@ -175,8 +175,9 @@ Ltac quot_step :=
   | |- direct_positivity _ _ _ _ _ ↦ _ => apply direct_positivity_graph_value; solve_partial_graph
   | |- direct_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold direct_backend_cumul, template_cumul_policy_with;
-      refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
-      unfold graph; apply orec_returns_graph; quot_step
+      first [apply hasdef_ret
+      | refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
+        unfold graph; apply orec_returns_graph; quot_step]
   | |- template_backend_cumul _ _ _ _ _ ↦ _ =>
       unfold template_backend_cumul, template_cumul_with; refine (proj1 (PartialFixpoint.computational_pfix_graph_iff _ _ _) _);
       unfold graph; apply orec_returns_graph; quot_step

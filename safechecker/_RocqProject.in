@@ -473,6 +473,9 @@ theories/template-typechecker/TemplateLNTyping.v
 theories/template-typechecker/TemplateLNReduction.v
 theories/template-typechecker/TemplateLNReadback.v
 theories/template-typechecker/TemplateLNKernelReadback.v
+theories/template-typechecker/TemplateLNKernelSubstitution.v
+theories/template-typechecker/TemplateLNKernelConversion.v
+theories/template-typechecker/TemplateLNKernelTyping.v
 theories/template-typechecker/TemplateLNReconstruction.v
 theories/template-typechecker/TemplateLNBinderStep.v
 theories/template-typechecker/TemplateLNAlpha.v

@@ -894,3 +894,776 @@ stayed within the reference audit.
 
 - [Validation receipt](../tools/benchmarks/ln-checker-m0/list-conversion-validation.json)
 - [Assumption audit](../tools/benchmarks/ln-checker-m0/list-conversion-assumptions.txt)
+
+## Return immediately for equal types in cumulativity
+
+When the two original Template types are structurally equal, the direct
+checker returns the conversion plan before constructing the cumulativity
+graph. It uses the existing syntax equality, which can use physical equality
+in the extracted checker. The soundness proof derives an annotated type chain
+from exact equality of the erasures. Completeness and totality use the immediate
+return on equal types and the existing certified policy otherwise. The
+production fixtures exercise both the immediate return and the graph for
+distinct beta-convertible types.
+
+The complete pilot ran with fuel zero and the cache disabled. All 141
+constant verdicts matched, and ten accepted environments produced identical
+checked output. Both workers declined the dangling-index fixture.
+The 160-module rebuild used normal universe checking. The assumptions audit
+stayed within the reference audit.
+
+On the same pinned Ring slice, complete checking of
+`CommRing.orzechProperty@0` went from 135.08 s to 117.56 s.
+`Lean.Grind.Ring.OfSemiring.mul_helper@0` took 65.28 s before and 65.15 s after.
+Both declarations matched the reference checked output. The updated complete
+and reference checkers took 8.28/8.25 ms on S1.r5, 46.70/50.59 s on Int32,
+and 19.70/21.03 s on DTreeMap. These are single-run timings.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/cumul-equality-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/cumul-equality-assumptions.txt)
+
+## Reduction on the full locally nameless encoding
+
+Local declarations store their types and definitions under stable free names.
+Reading a well-scoped term after context weakening produces the same encoded
+term. The lookup proof relates the stored type to the lifted type in the
+original context. Parallel substitution, recursive block unfolding, and
+constructor field instantiation commute with reading, including substitutions
+into let fields of a constructor telescope.
+
+The encoded reducer removes casts and lets, batches beta steps, unfolds
+relevant local definitions and permitted global constants, and selects record
+fields. It can reduce an application head or projection receiver while carrying
+the pending arguments in their encoded form. Rocq certifies reachability of
+every result. Positive residual comparisons certify conversion of values or an
+annotated chain between sorted types. The typed SProp entry uses proof
+irrelevance before inspecting either proof.
+
+These are bounded reduction and positive comparison rules. The complete
+checker still uses the existing local backend. A replacement needs an encoded
+decision procedure with definedness and completeness proofs over the
+deep-normalization domain, including elimination and comparison rules beyond
+the head fragment.
+
+The six-module rebuild and all 167 LN examples passed with ordinary universe
+checking. The six-query audit used only assumptions present in the reference
+audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-reduction-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-reduction-assumptions.txt)
+
+### Relevant case reduction on encoded terms
+
+Encoded relevance uses the original binder and declaration annotations. Its
+agreement theorem relates the result to Template relevance, and its typed
+theorem relates it to the sort of the original carrier.
+
+The head reducer can now expose a relevant case scrutinee and contract a
+constructor case directly on the full locally nameless encoding. It checks the
+original inductive family, masked universe instance, constructor and branch.
+It reconstructs the constructor's field telescope, including let fields, and
+substitutes the encoded field values into the encoded branch. The scrutinee
+descent requires a relevant inductive declaration. SProp comparison still uses
+the sorted carrier before inspecting either proof.
+
+The case step and descent preserve encoded syntax and have annotated
+reachability proofs. These rules extend the bounded encoded comparator. The
+complete environment pilot continues to use its existing local conversion
+backend while the standalone comparator is being developed.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-case-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-case-assumptions.txt)
+
+### Encoded head reduction without a caller budget
+
+The encoded head rules now expose one constructor of a compact natural and
+unfold a cofixpoint under a projection. They rebuild the projection over the
+unfolded body with its original arguments. Both steps have annotated
+reachability certificates.
+
+The head-reduction loop uses an executable partial fixpoint. Its graph
+characterizes a sequence of encoded steps ending at a term for which the
+implemented rules report no step. The reachability theorem certifies each
+returned residual. Definedness follows from accessibility of the encoded
+step relation. Connecting the relation to the deep-normalization certificate
+and covering the remaining head and comparison rules are required before
+the complete checker can use this loop for local conversion.
+
+The six-module rebuild and 177 LN examples passed with ordinary universe
+checking. The ten-query assumption audit used only globals in the reference
+audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-head-loop-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-head-loop-assumptions.txt)
+
+### Constructor-triggered fixpoint unfolding on encoded terms
+
+The head reducer unfolds an encoded fixpoint application when the selected
+recursive binder is relevant and its argument already has a constructor at
+the head. It substitutes the entire mutual block into the selected body and
+reapplies the original encoded arguments. The annotated reachability proof
+also covers applications whose erasure passes through arity lifts.
+
+The head loop now traverses projection and case receivers structurally. Its
+stability theorem identifies the returned residual as one on which the
+implemented step reports no reduction. Fixpoint argument exposure and a
+complete locally nameless comparison procedure are still in development.
+
+The six-module rebuild and 180 LN examples passed with ordinary universe
+checking. All globals in the twelve-query audit occur in the reference audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-fix-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-fix-assumptions.txt)
+
+### Recursive-argument exposure on encoded terms
+
+The head reducer now steps the selected recursive argument of an encoded
+fixpoint application. It checks the original binder's relevance before
+inspecting the argument and preserves the rest of the application spine.
+The reachability proof reconstructs the typed argument, lifts its
+conversion to the whole application, and preserves the encoded context.
+A regression exercises a constructor exposed through a local definition
+before fixpoint unfolding.
+
+The six-module rebuild and 181 LN examples passed with ordinary universe
+checking. All globals in the twelve-query audit occur in the reference
+audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-fix-argument-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-fix-argument-assumptions.txt)
+
+### Quotient contraction on encoded terms
+
+The encoded head reducer contracts a registered quotient lift when its
+selected binder is relevant and the argument already exposes a quotient
+constructor. It checks the original quotient metadata, applies the handler
+to the encoded payload, and preserves the remaining arguments. The typed
+certificate reuses the annotated quotient rule. The executable contraction
+runs on encoded terms.
+
+Three regressions cover contraction to the encoded handler application,
+head comparison after beta reduction, and decline without registration.
+All 184 LN examples passed with ordinary universe checking. All globals
+in the thirteen-query audit occur in the reference audit. The complete
+environment pilot still uses its existing local conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-quotient-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-quotient-assumptions.txt)
+
+### Quotient argument exposure on encoded terms
+
+The encoded head reducer steps the selected argument of a registered
+quotient eliminator when the original binder is relevant. The annotated
+proof identifies the argument in the typed constant spine and lifts its
+conversion through the unchanged arguments. The regression exposes a
+local definition holding a quotient constructor, then reduces the lift
+and its handler application.
+
+The six-module rebuild and 185 LN examples passed with ordinary universe
+checking. All globals in the thirteen-query audit occur in the reference
+audit. The complete environment pilot still uses its existing local
+conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-quotient-argument-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-quotient-argument-assumptions.txt)
+
+### Encoded head comparison without a caller budget
+
+The typed head comparison accepts at an SProp carrier before examining
+either operand. At other sorts, it checks exact encoded equality first.
+If the terms differ, it runs the encoded head loop on both sides and
+checks exact equality of the residuals. The annotated proof composes
+reachability of the two reducts with conversion of equal erasures.
+Definedness follows from accessibility of the head steps. A false result
+indicates that the residual comparison did not establish conversion.
+
+The six-module rebuild and 187 LN examples passed with ordinary universe
+checking. All globals in the fifteen-query audit occur in the reference
+audit. The complete environment pilot still uses its existing local
+conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-head-comparison-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-head-comparison-assumptions.txt)
+
+### Encoded descent through application heads
+
+The head loop steps the function of a canonical application in the
+locally nameless encoding, carrying the pending arguments through
+unchanged. The annotated proof lifts the function's reduction through
+the original application spine. A regression exposes a local record
+receiver, projects its function field, and applies that function to the
+pending argument.
+
+The six-module rebuild and 188 LN examples passed with ordinary universe
+checking. The audited globals are contained in the reference audit.
+The complete environment pilot uses its existing local conversion
+backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-application-head-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-application-head-assumptions.txt)
+
+### Definedness of encoded head reduction on typed inputs
+
+`reduce_head_typed_defined` proves that the encoded head loop terminates
+on well-typed erasures at a relevant carrier under the reference
+normalization and injectivity assumptions. Typed reference head totality
+supplies a counted execution in the proof. Every successful encoded step
+strictly decreases that count and preserves the reference result.
+The executable loop runs only the encoded steps. The same theorem
+establishes definedness of both reductions in
+`compare_head_residuals_typed_defined`.
+
+A malformed empty application around a constructor is rejected when
+testing the recursive argument of a fixpoint. This keeps the step in
+agreement with the canonical argument spine used in the termination proof.
+
+The six-module rebuild and 189 LN examples passed with ordinary universe
+checking. The seventeen-query audit uses only reference globals. The
+complete environment pilot continues to use its existing local
+conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-head-definedness-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-head-definedness-assumptions.txt)
+
+### Recursive comparison on encoded terms
+
+`TemplateLNKernelConversion.run` uses encoded requests for ordinary
+comparison and for neutral heads. It checks relevance before reduction
+and accepts SProp comparison without evaluating either proof. For
+relevant terms it checks exact encoded equality, discriminates distinct
+compact naturals, and exposes heads with the fuel-free encoded reducer.
+
+The comparator handles sorts, dependent products, lambdas and function
+eta, variables, constants, inductive and constructor spines, projections,
+ordinary applications, and arrays. Recursive comparison beneath a
+binder opens both bodies with a fresh name and keeps the encoded local
+context. `run_sound` certifies positive answers, and `run_sorted_sound`
+yields an annotated conversion chain for independently sorted types.
+The certificates reuse the reference typing rules in proofs.
+
+The seven-module rebuild and 194 LN examples passed under ordinary
+universe checking. The assumption audit is contained in the reference
+audit. The complete environment entry still uses its existing
+conversion backend. The new comparison has no recursive verdict
+completeness theorem yet.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-conversion-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-conversion-assumptions.txt)
+
+### Comparison of encoded recursive blocks
+
+The encoded neutral comparator checks the selected definition index, block
+length, recursive-argument indices, binder relevance, and signatures. It
+then opens the bodies over the left block's encoded recursive context and
+compares them using the same encoded request graph. Opening a telescope and
+building its recursive context agree with reading the corresponding original
+syntax, including signatures lifted through earlier definitions.
+
+The seven-module rebuild and 195 LN examples passed under ordinary universe
+checking. The fixpoint regression compares recursive calls whose bodies
+differ by a let redex. The complete environment entry still uses the
+existing local conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-recursive-comparison-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-recursive-comparison-assumptions.txt)
+
+### Comparison of encoded case expressions
+
+The encoded comparator checks the original case metadata and universe
+instances, then compares the parameters, inversion indices, and scrutinees.
+It builds the motive context and each constructor's field telescope from
+the original declarations, including let fields, and opens the paired
+bodies in the encoded context. The Rocq proof relates these executions to
+annotated case conversion.
+
+The seven-module rebuild and 196 LN examples passed under ordinary universe
+checking. The new regression compares two stuck cases whose branches differ
+by a let redex. The complete environment entry still uses the existing
+local conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-case-comparison-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-case-comparison-assumptions.txt)
+
+### Cumulativity on encoded types
+
+The encoded cumulative checker exposes both types using the fuel-free head
+reducer. It checks universe ordering for sorts and requires convertible
+domains for products. It opens the two codomains under the expected binder
+and checks them recursively. Other heads are compared by the encoded
+converter. A successful result proves an annotated `Raise` between the
+original types.
+
+Seven modules and 199 LN examples passed under ordinary universe checking.
+The new examples cover sort raising, rejection in the reverse direction,
+and raising a product codomain. The assumption audit uses only globals
+already present in the reference audit. The complete environment entry
+still uses the existing local conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-cumulativity-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-cumulativity-assumptions.txt)
+
+### Motive and branch types on encoded terms
+
+The encoded case rules build the motive application and constructor branch
+type from the original inductive metadata. They materialize parameter values,
+instantiate constructor indices, and retain bound field indices and free
+names when lifting parameters and the motive across the field telescope.
+The correspondence lemmas recover the original Template rule results.
+
+Seven modules and 201 LN examples passed under ordinary universe checking.
+The two new regressions exercise an open parameter in the motive and a
+bound constructor field in the branch type. The complete environment
+entry still uses the existing local conversion backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-case-types-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-case-types-assumptions.txt)
+
+### Guarded singleton contraction on encoded terms
+
+The singleton rule checks the original elimination metadata, requires
+inversion indices and proof-only fields, and compares the motive and
+branch types in the encoded field context. After a positive guard it
+constructs the field projections, materializes let fields, and
+instantiates the branch without evaluating the proof receiver.
+`run_singleton_sound` certifies the step when encoded conversion
+supplies the guard.
+
+Seven modules and 204 LN examples passed under ordinary universe
+checking. The new fixtures exercise a stuck proof receiver, a negative
+type guard, and missing inversion indices. The standalone singleton rule
+has yet to be connected to the encoded head loop or the complete
+environment entry.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-singleton-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-singleton-assumptions.txt)
+
+### Typing and declaration checks on encoded terms
+
+The encoded typing worker takes a locally nameless context and returns locally
+nameless types. Relative lookup reads stored types without lifting them.
+Products, lambdas, and lets extend that context directly. Abstraction closes the
+fresh binder in an inferred lambda type, and encoded substitution specializes
+let and application result types. The worker validates constant instances and
+checks compact natural literals against their original family metadata. Projection
+types are instantiated from original field metadata using the encoded
+receiver and its encoded parameters.
+
+Eight modules compiled with ordinary universe checking and all 210 focused
+examples passed.
+
+The declaration entry sorts the encoded signature, checks its declared
+relevance, and checks the optional body using encoded cumulativity. Positive
+results certify annotated typing and exact erasure of the original signature
+and body. The existing complete environment entry still needs the remaining
+typing rules and completeness proofs before it can switch to this worker.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-typing-validation.json)
+and [assumption audit](../tools/benchmarks/ln-checker-m0/kernel-typing-assumptions.txt).
+
+### Primitive literals on encoded terms
+
+The encoded typing worker resolves integer, float, and string literal types
+through the original primitive registrations and declaration metadata. For
+arrays, it validates the universe, checks the element type, and checks the
+default and each element with encoded cumulativity. The proof constructs the
+annotated primitive and recovers its exact erasure and encoded type.
+
+Eight modules and all 212 focused Rocq examples passed with ordinary universe
+checking. The inference audit used only globals in the reference audit.
+The complete environment entry still uses its existing local backend.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-primitives-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-primitives-assumptions.txt)
+
+## Saturated global typing on encoded terms
+
+The encoded worker checks saturated inductive and constructor applications against their declared telescopes. It validates the original universe instance, checks assumptions with encoded cumulativity, and instantiates let declarations without consuming an argument. Constructor results retain the original parameter prefix and recover the indices by substitution on encoded terms.
+
+Eight affected modules and 214 focused examples passed ordinary universe checking. The inference assumption audit stays within the reference audit. The complete environment entry still uses its existing checker.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-global-typing-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-global-typing-assumptions.txt)
+
+## Recursive block typing on encoded terms
+
+The encoded worker checks each fixpoint or cofixpoint signature and its declared relevance, then checks the bodies in the encoded mutual context against the weakened signatures. The configured guard receives the original context and block. The worker selects a signature only after the guard accepts. Its proof reconstructs the annotated block and uses the existing guard specification.
+
+Eight affected modules and 216 focused examples passed ordinary universe checking. The regressions check that the guard sees the original context and that a guard decline rejects the block. The inference assumption audit stays within the reference audit.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-recursive-typing-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-recursive-typing-assumptions.txt)
+
+## Case typing in encoded contexts
+
+The encoded worker checks a case against its original inductive metadata. It
+validates the universe instance, checks the parameters and inversion indices,
+sorts the motive under its predicate telescope, and checks the scrutinee and
+each branch. Its inferred type is the encoded application of the checked motive.
+Opening ambient binders preserves the binders of the predicate and its branches.
+
+Eight affected modules and 218 focused examples passed ordinary universe
+checking. The new examples exercise a Boolean case and rejection when inversion
+indices are required but missing. The inference audit uses globals from the
+reference audit. Switching the complete entry to the encoded checker requires
+a completeness proof for its local comparisons.
+
+- [Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-case-typing-validation.json)
+- [Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-case-typing-assumptions.txt)
+
+## Compare encoded values at a record carrier
+
+The carrier-aware comparison uses the original record metadata to construct
+projections of both encoded operands, then compares the projections recursively
+in the encoded context. The soundness proof relates those comparisons through
+the dependent constructor telescope and derives annotated record eta at the
+supplied carrier. At SProp the entry returns before inspecting either operand.
+Focused examples exercise distinct locals at a zero-field record, a parameterized
+record and its projection expansion, and unequal primitive integers.
+
+The typed head-reduction replay theorem preserves the reference result and its
+annotated normal witness, with a nonincreasing count of retained work. The
+reference execution supplies evidence for the proof. Runtime head reduction
+continues to execute the encoded steps. Establishing agreement of the encoded
+stopping cases and proving recursive conversion completeness remain prerequisites
+for switching the complete environment checker.
+
+Eight modules and 221 focused Rocq examples passed with ordinary universe
+checking. The four assumption queries used only globals in the reference audit.
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-typed-comparison-validation.json)
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-typed-comparison-assumptions.txt)
+
+### Function carriers and guarded singleton head exposure
+
+Carrier-aware comparison exposes the encoded carrier before dispatching to
+function or record eta. At a product it compares the eta bodies under an
+encoded assumption. Its soundness proof relates those bodies to the annotated
+eta expansions and transports the conversion to the original carrier.
+
+The encoded typing worker now tries guarded singleton contraction after
+ordinary encoded head exposure. A successful contraction restarts exposure
+on the encoded result. Relevance is checked before inspecting the subject,
+and the singleton rule constructs its result without evaluating the proof
+receiver. The reachability theorem composes the ordinary and singleton
+certificates along an observed run.
+
+Eight modules and 223 focused Rocq examples passed with universe checking.
+The three assumption queries stayed within the reference audit. The complete
+environment entry still uses its existing local conversion backend.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-function-singleton-validation.json) · [Assumptions](../tools/benchmarks/ln-checker-m0/kernel-function-singleton-assumptions.txt)
+
+### Singleton-aware encoded conversion and cumulativity
+
+Encoded comparison now accepts a certified head reducer. The singleton-aware
+entry uses guarded singleton exposure on either operand, and encoded
+cumulativity uses that entry for both product domains and other head shapes.
+The singleton guard calls the ordinary encoded comparator. Positive comparison
+and cumulativity results retain their annotated conversion and `Raise`
+certificates.
+
+Eight Rocq modules and 224 focused examples passed under normal universe
+checking, including an encoded comparison that reduces a singleton case on a
+stuck proof. The three-query assumption audit stayed within the reference
+audit. The complete environment entry still uses its existing local backend
+while completeness of encoded comparison is established.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-conversion-validation.json)
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-conversion-assumptions.txt)
+
+### Definedness and replay for guarded singleton exposure
+
+On typed relevant inputs, the encoded head loop with singleton elimination is
+defined when its encoded comparisons of same-sort guard types are defined.
+Every accepted singleton step preserves the retained head result while strictly
+decreasing its counted work. The replay theorem preserves that result through
+the entire encoded run, and the stopping theorem certifies that neither the
+ordinary encoded step nor the singleton step can continue at the residual.
+The counted reference execution is proof evidence.
+
+All eight affected modules and 224 focused examples passed under normal universe
+checking. The three-query assumption audit stayed within the reference globals.
+The complete environment entry continues to use its existing local backend.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-definedness-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-definedness-assumptions.txt)
+
+### Encoded checking of constant views
+
+Recursive encoded comparison can use the stored type of a local variable to
+identify a record carrier. It compares the corresponding projections in the
+encoded request graph, including when the local variable is the right
+operand. The certificate reconstructs dependent record eta from the original
+metadata and annotated field telescope. Exact encoded type equality also
+returns immediately in cumulativity.
+
+The native pilot's `--encoded-views` mode checks each ordinary constant's cast
+view with the encoded typing worker and uses the dedicated schema check for
+tagged quotients. The Rocq theorem `check_encoded_view_sound` certifies the
+returned view. The caller is responsible for validating casts in the original
+syntax. This mode exercises per-constant checking against canonical prefixes.
+The complete environment entry continues to use its existing local backend.
+
+Eight modules and 226 examples compiled with ordinary universe checking. The
+three-query audit used globals already present in the reference audit. Native
+extraction and linking passed. Across the 63 small import and crafted inputs,
+the pilot matched all 1,565 constant verdicts and the types and bodies of all
+1,561 accepted results. Four comparisons declined on both sides. Eighteen
+inputs stopped at parsing or import.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-encoded-view-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-encoded-view-assumptions.txt)
+
+### Encoded checking over an environment prefix
+
+The opt-in native mode `--encoded-environment` checks cast-free ordinary
+constants with encoded inference and conversion against its own checked
+prefix. Tagged quotient declarations use the quotient schema check.
+Inductives and registered primitive declarations use their dedicated checks.
+The worker declines ordinary constants with casts before constructing the
+checked view. The existing complete entry remains available for original
+Template input.
+
+The positive soundness theorem `check_environment_encoded_sound` certifies
+accepted environments and their checked views. The full environment fixture
+run accepted 42 inputs with identical checked output and declined the same
+three as the reference. Eighteen inputs stopped at parsing or import. Running
+the existing complete entry on the same fixtures produced the same outcomes.
+Eight modules and 227 examples passed under normal universe checking. The
+assumption audit stayed within the reference globals.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-encoded-environment-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-encoded-environment-assumptions.txt)
+
+### Completeness of encoded cumulativity from head and chain completeness
+
+`sorted_head_complete_from_stopping` links the observed encoded head of a
+sorted type to an annotated weak-head normal form. It assumes that the
+encoded singleton guard is defined on same-sort types and that an encoded
+stopping result agrees with the retained head execution. Counted execution
+and exact readback supply the proof of that link.
+
+`run_cumul_complete_from_heads_and_chains` then proves that the encoded
+cumulative checker accepts an annotated `Raise` when encoded head exposure
+supplies those typed normal forms and encoded conversion accepts type
+chains. It uses a deep-normal certificate for the expected type to justify
+recursion on a product codomain under the expected binder. Both results are
+conditional. The remaining proof obligations are stopping agreement and
+recursive comparison completeness, including the singleton guard.
+The opt-in encoded environment and the complete entry keep their existing
+behavior.
+
+Eight modules and 227 examples passed under normal universe checking.
+The two-query audit used globals already present in the reference audit.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-cumul-completeness-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-cumul-completeness-assumptions.txt)
+
+### Guarded singleton exposure inside relevant cases
+
+The encoded head loop can now contract a guarded singleton in a relevant
+case's scrutinee. It keeps the enclosing predicate and branches, checks the
+singleton guard in the encoded field context, and leaves the proof receiver
+unevaluated. The loop then continues ordinary encoded head reduction, which
+can select the enclosing case's branch.
+
+The proof derives typed relevance for the demanded scrutinee, lifts the
+encoded step through the original case, and replays the counted head
+execution at strictly smaller cost. The typed replay theorem still assumes
+defined encoded comparisons for the singleton guard.
+
+Eight modules and 228 examples passed under normal universe checking. The
+new regression checks that a guarded singleton under a Bool case exposes
+the constructor and selects the corresponding branch. The extracted
+encoded environment checker matched all 63 focused fixture outcomes,
+including 42 accepted environments with identical checked output and three
+shared kernel declines. The two-query assumption audit stayed within the
+reference globals.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-receiver-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-receiver-assumptions.txt)
+
+### Stopping agreement for encoded receiver frames
+
+For the supported shapes, a stopped encoded term has the same head as any
+successful counted reference execution. The proof follows demanded receivers
+through applications, projections, and relevant cases. It covers selected
+fixpoint and quotient arguments, and fixpoint and opaque constant applications
+that demand no argument. Projection frames carry the constructor-zero
+condition, and fixpoint frames require canonical constructor syntax for the
+selected argument.
+
+The proof uses the reference execution only as evidence. It leaves the general
+typed stopping theorem open, including the comparison-dependent singleton
+cases. Eight modules and all 228 focused examples passed with ordinary universe
+checking. The assumption audit is contained in the reference audit.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-head-stopping-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-head-stopping-assumptions.txt)
+
+### Guarded singleton exposure through projections
+
+Encoded head reduction now reaches a guarded singleton beneath a projection.
+The proof recovers a typed relevant receiver, carries its conversion through
+the original projection and annotated lifts, and replays the retained result at
+strictly smaller cost. The regression exposes a singleton whose branch returns
+a parameterized record, then selects the field from that record. The singleton
+guard compares the two encoded types and leaves the original proof unevaluated.
+
+All eight modules and 229 focused examples passed under ordinary universe
+checking. On 63 small native fixtures, both environment entries returned
+identical output for 42 accepted inputs and agreed on the remaining outcomes.
+The assumption audit stayed within the reference globals.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-projection-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-projection-assumptions.txt)
+
+### Guarded singleton exposure in function position
+
+Encoded head reduction can contract a guarded singleton in the function
+position of a nonempty application. It carries the original arguments through
+the step and restarts head reduction, so a branch that returns a lambda can
+then consume those arguments. The annotated certificate and counted replay
+cover the rebuilt spine. The original singleton proof remains unevaluated.
+
+All eight modules and 230 focused Rocq examples passed. The two environment
+entries agreed on all 63 small native fixture outcomes, with identical checked
+output for 42 accepted inputs. The assumption audit stayed within the
+reference globals.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-application-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-application-assumptions.txt)
+
+### Guarded singleton exposure in fixpoint arguments
+
+Encoded head reduction can contract a guarded singleton at the recursive
+argument selected by a fixpoint's original metadata. It checks the binder's
+relevance before inspecting that argument and preserves all other arguments.
+The typed certificate lifts the child step through the original spine, and
+counted replay proves strict progress. The focused regression exposes a
+Boolean constructor this way, then unfolds the fixpoint and reduces its body.
+
+All eight modules and 231 focused Rocq examples passed. The two environment
+entries agreed on the 63 small native fixture outcomes and produced identical
+checked output for 42 accepted inputs. The assumption audit stayed within the
+reference globals.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-fix-argument-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-fix-argument-assumptions.txt)
+
+### Stopping agreement for guarded singleton cases
+
+For a typed case on an irrelevant inductive, the stopping proof now covers
+both failed singleton planning and a planned guard that leaves the subject
+unchanged. When the original guard request accepts, its typed origin gives
+an annotated type chain. The proof uses completeness of the encoded
+same-sort comparison on that chain to match the guard decision. The
+singleton contraction and the stopping proof share this guard-verdict
+certificate.
+
+This theorem is conditional on encoded guard completeness. It uses counted
+retained execution as proof evidence, with no change to the executable
+checker. All eight modules and 231 focused Rocq examples passed.
+
+[Validation](../tools/benchmarks/ln-checker-m0/kernel-singleton-stopping-validation.json) ·
+[Assumptions](../tools/benchmarks/ln-checker-m0/kernel-singleton-stopping-assumptions.txt)
+
+### Guarded singleton exposure in quotient arguments
+
+The encoded head loop can expose a guarded singleton in the selected argument
+of a registered quotient eliminator. It checks the original tag and binder
+relevance, preserves the other arguments, and leaves the singleton's proof
+receiver unevaluated. The reachability proof certifies the rebuilt annotated
+spine. The replay proof preserves the retained result at strictly lower counted
+work.
+
+Eight modules compiled with normal universe checking and all 232 focused Rocq
+examples passed. All 63 small native fixture outcomes matched, with identical
+checked output for 42 accepted inputs. The assumption audit stayed within the
+reference checker’s globals.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-singleton-quot-argument-validation.json)
+and [assumption audit](../tools/benchmarks/ln-checker-m0/kernel-singleton-quot-argument-assumptions.txt).
+
+### Stopping agreement beneath receiver frames
+
+The stopping proof now propagates the absence of a singleton step through
+ordinary application heads, selected fixpoint and quotient arguments,
+projections, and relevant-case scrutinees. When a covered frame ends at a
+typed irrelevant case, the proof uses the encoded guard’s acceptance of
+related types to show that retained evaluation also stops at that case.
+The counted reference execution appears only in the proof.
+
+The theorem requires a covered receiver frame and completeness of the
+singleton guard on chain-related types. Eight modules compiled with normal
+universe checking, all 232 focused Rocq examples passed, and both audited
+theorems used globals already present in the reference audit.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-nested-stopping-validation.json)
+and [assumption audit](../tools/benchmarks/ln-checker-m0/kernel-nested-stopping-assumptions.txt).
+
+### Typed head stopping and exposure
+
+Annotated typing now supplies receiver-frame coverage for the stopping theorem.
+The proof derives canonical constructor spines and constructor zero for a
+projection of the matching family. It follows the original function or selected
+argument through applications, fixpoints and quotients.
+
+For all-transparent unfolding, the head-exposure theorem uses the counted
+reference execution to identify the encoded stopping point with the erasure of
+an annotated weak-head normal form. It covers both relevant values and sorted
+types. It still requires defined encoded singleton guards and acceptance of
+same-sort types related by an annotated chain.
+
+Eight modules compiled with normal universe checking and all 232 focused Rocq
+examples passed. All three audited theorems used globals from the reference audit.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-typed-stopping-validation.json)
+and [assumption audit](../tools/benchmarks/ln-checker-m0/kernel-typed-stopping-assumptions.txt).
+
+### Coupled comparison and head exposure
+
+The encoded checker now uses one request graph for comparison and head
+exposure. A comparison can request both heads, and a head request can
+compare a singleton guard in the same graph. Singleton preparation keeps
+the reconstruction suspended until the guard accepts. The finish step
+preserves the original receiver frame and leaves the proof receiver
+unevaluated.
+
+The graph proof certifies comparison replies and exact typed residuals.
+Encoded inference uses these operations for head exposure and cumulative
+checking. Cumulativity reuses its existing proof with the coupled head and
+conversion certificates. The regression observes a singleton guard
+comparison and the ensuing head reduction through the coupled graph.
+
+Eight modules compiled with normal universe checking and all 233 focused
+Rocq examples passed. The encoded environment matched all 63 focused
+native fixture outcomes, with identical checked output on 42 accepted
+inputs. The extracted encoded modules contain no calls to the reference
+converter. All four audited theorems use globals from the reference audit.
+General conversion completeness and validation of original casts remain
+open.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-coupled-validation.json)
+and [assumption audit](../tools/benchmarks/ln-checker-m0/kernel-coupled-assumptions.txt).
+
+### Typed head exposure and cumulativity for the coupled graph
+
+The coupled exposure proof reuses the counted replay induction. It
+preserves the retained weak-head result at no greater counted cost
+and establishes that both ordinary head steps and guarded singleton
+contraction stop at the encoded residual. Typed stopping agreement
+then identifies that residual with an annotated weak-head normal form.
+The retained execution appears in the proof.
+
+The coupled cumulativity theorem applies the existing deep-normal
+induction to the coupled callbacks. It accepts an annotated
+\`Raise\` witness given defined singleton guard comparisons and
+acceptance of annotated type chains by coupled conversion. General
+conversion progress and acceptance of those chains remain obligations.
+
+Eight modules compiled with normal universe checking, all 233 focused
+Rocq examples passed, and the four assumption queries stayed within the
+reference audit. This milestone changes proofs only.
+
+[Validation receipt](../tools/benchmarks/ln-checker-m0/kernel-coupled-completeness-validation.json)
+[Assumption audit](../tools/benchmarks/ln-checker-m0/kernel-coupled-completeness-assumptions.txt)

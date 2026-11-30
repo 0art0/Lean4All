@@ -1,0 +1,124 @@
+{
+  "parent_revision": "225bac4cfba810a992a50c080887499883bbef61",
+  "parent_receipt_sha256": "311eacf1d984e2335d0fafcabb61b9ce1b873f2ad929f225103b13741f0df4ff",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "f6c0f1030ac50e99d6fd32c77ae2f946646394c6e84873991a0e20a30c03850b",
+      "object_sha256": "c1b25fe088f8ec2256ae0de5908803f41d49f8342ee5e5d2970df29d2ee32318"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "a7d9aa27113299d0f2683b2f46eb5a60beba196fd40d4c44d23b27abfbc637d4"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "05816841112735599611066ee78cafd2030a35d49430164c98a175ba90a07655",
+      "object_sha256": "c0caa79700d822c9cae61cf24642f41dc395b8c307629c11e2c580a01e16c6d9"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "752f89059a7be52db8f26f0f93efb52930abc1cd82b689f25ae99c91b706556e",
+      "object_sha256": "1a8ab2a35d2159b7d1a2bda22847b978f902a6ba6562c6d8b3bc79ec6e2f2d40"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "62a5ce9fbb8320396558b11bc80c6882d88ca30678181890440075d04446f7d1",
+      "object_sha256": "b2e6aec60d3e3c806265a773e0a2f4883200914a4b0af84728985ae000c50067"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 14.83693472109735,
+      "source_sha256": "ff8d8a1fd0cfdea6039d3019fd588905cc3ffd1e09e90e0969fb4bbc4aa882b2",
+      "object_sha256": "0bfc409f16ba488da24b3aa0655a08178edafc14e85c33e981ef7abc8bd4287d"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 39.78784396033734,
+      "source_sha256": "64d045c808b423ebcc281fd520359a8b94fedfbfd2168bd632c63cef9df3a9c1",
+      "object_sha256": "a1c4e045df76412d6c05dcb78cc779395459439a18f66697e735fff0b28758c2"
+    }
+  ],
+  "ln_modules": 29,
+  "ln_examples": 195,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelReadback TemplateLNKernelSubstitution TemplateLNKernelConversion.",
+      "Print Assumptions TemplateLNKernelReadback.lookup_read_type.",
+      "Print Assumptions TemplateLNKernelSubstitution.instantiate_read_at.",
+      "Print Assumptions TemplateLNKernelSubstitution.unfold_recursive_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.instantiate_branch_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_at_sort_sound.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_sorted_types_sound.",
+      "Print Assumptions TemplateLNKernelSubstitution.term_relevance_typed.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_case_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_defined.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_fix_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_stable.",
+      "Print Assumptions TemplateLNKernelSubstitution.contract_quot_reaches.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_head_residuals_defined.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_head_residuals_sound.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_typed_defined.",
+      "Print Assumptions TemplateLNKernelSubstitution.compare_head_residuals_typed_defined.",
+      "Print Assumptions TemplateLNKernelReadback.open_binder_read.",
+      "Print Assumptions TemplateLNKernelSubstitution.reduce_head_typed_result.",
+      "Print Assumptions TemplateLNKernelConversion.run_sound.",
+      "Print Assumptions TemplateLNKernelConversion.run_sorted_sound.",
+      "Print Assumptions TemplateLNKernelReadback.open_binders_read.",
+      "Print Assumptions TemplateLNKernelReadback.recursive_context_read."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "native_environment_integration": false
+}

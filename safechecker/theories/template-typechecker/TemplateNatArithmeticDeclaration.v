@@ -112,7 +112,7 @@ Proof.
  - exact types.
  - exact (direct_cumul_complete wfΣ hInj hNorm declarations certified_backend heads types).
  - exact (direct_cumul_total wfΣ hInj hNorm declarations certified_backend heads types).
- - exact (direct_cumul_sound wfΣ hInj hNorm hComparison declarations certified_backend heads types).
+ - exact (direct_cumul_sound wfΣ hInj hHeads hNorm hComparison declarations certified_backend heads types).
  - intros Γ t u A s left right sorted.
    exact (infer_template_conversion_backend_total wfΣ hInj hHeads hNorm hComparison
      environment head_rule leaves arithmetic_backend_values left right sorted).

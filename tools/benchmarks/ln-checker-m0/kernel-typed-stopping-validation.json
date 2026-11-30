@@ -1,0 +1,111 @@
+{
+  "parent_revision": "3192b4f7bc6e0206c810cb2bd8e1ff6b48803de2",
+  "parent_receipt_sha256": "b57c75be85e36f2ec8ffee8816db3701cd5b10020f201bf768648de1856aec3d",
+  "normal_universe_checking": true,
+  "compiled_modules": [
+    {
+      "module": "TemplateLNKernelReadback",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "cde1c8a1651750cbe89b41f04eff65cc57f838524c1414378ef76b48b5221621",
+      "object_sha256": "afacddc75b6b1755ddf30ebadf14572bed15f5b068a44561d5b41a18b8a168a0"
+    },
+    {
+      "module": "TemplateLNComplete",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "87cab17681172ae85badea02597c9e8b2ff7c8af005efc087f34932e63b69e57",
+      "object_sha256": "efca2f5c4be096da6b44f7e0332b8b2e0d25d83ddf8ab61c070a35dd9e2cea19"
+    },
+    {
+      "module": "TemplateLNKernelSubstitution",
+      "exit": 0,
+      "seconds": 0,
+      "source_sha256": "3ca686ee886cb6735a3eb7cec0d5068e35d1ea4766555e2e3aac5c8958f59e73",
+      "object_sha256": "a754e6c87116ad5f6ffa50ff16a478287551ade139ceb7f39ecd125f574a5926"
+    },
+    {
+      "module": "TemplateLNKernelConversion",
+      "exit": 0,
+      "seconds": 16.206527933478355,
+      "source_sha256": "1b126b72e3b35707813cac2aaad17a6e21fd5dbf7d1ee8c7f2c45beb561c208a",
+      "object_sha256": "b6b1c42eb27f595d7020c3b3253b636e7bf14e21eb69b1068a40edfb9a6512c9"
+    },
+    {
+      "module": "TemplateLNKernelTyping",
+      "exit": 0,
+      "seconds": 10.367856387980282,
+      "source_sha256": "47e617eef1c0ba061a6131a54ebf31f285faec061ae606813a580c6907586f08",
+      "object_sha256": "cd3b2e02d08a7824e508e83462a696a90ae26db763831ff68c47264425275f3b"
+    },
+    {
+      "module": "TemplateLNConstantCheck",
+      "exit": 0,
+      "seconds": 5.3414568873122334,
+      "source_sha256": "773c1bde1467a8f7ab6dca1071b75edc887a7a7961177977ac6b043ae93b1244",
+      "object_sha256": "6673e7737ec24fc9590c98513e39681dfa248a433ee4e5c2804d070f40b1b7ec"
+    },
+    {
+      "module": "TemplateLNEnvironment",
+      "exit": 0,
+      "seconds": 4.546120551414788,
+      "source_sha256": "3896bc008edfd73a6dd6f9cdf2b3b71bb09f52e3d6f342054dc0037512caac56",
+      "object_sha256": "da2386ab21a6998f9d7940ec2620f35fa29034660dbf4fdbbfcaf30c32a73f8a"
+    },
+    {
+      "module": "TemplateLNConversionTests",
+      "exit": 0,
+      "seconds": 45.83664465136826,
+      "source_sha256": "8514089d16af1a4cdff347c61e486d6ffb8fb099b5d0f36ea59baa865e9fec47",
+      "object_sha256": "67452dd73d2525baad665c7f97fc0e04acb477b8425751a02af3e93b8d29a026"
+    }
+  ],
+  "ln_modules": 30,
+  "ln_examples": 232,
+  "assumption_audit": {
+    "queries": [
+      "From MetaRocq.SafeChecker Require Import TemplateLNKernelSubstitution TemplateLNKernelConversion.",
+      "Print Assumptions TemplateLNKernelSubstitution.typed_head_stopping_agrees.",
+      "Print Assumptions TemplateLNKernelConversion.value_head_complete_from_typed_stopping.",
+      "Print Assumptions TemplateLNKernelConversion.sorted_head_complete_from_typed_stopping."
+    ],
+    "printed_global_names": [
+      "FloatAxioms.SF2Prim_Prim2SF",
+      "PrimFloat.abs",
+      "PrimFloat.div",
+      "PrimFloat.eqb",
+      "PrimFloat.float",
+      "PrimFloat.frshiftexp",
+      "PrimFloat.ldshiftexp",
+      "PrimFloat.ltb",
+      "PrimFloat.normfr_mantissa",
+      "PrimFloat.of_uint63",
+      "PrimFloat.opp",
+      "PrimInt63.compare",
+      "PrimInt63.eqb",
+      "PrimInt63.int",
+      "PrimInt63.land",
+      "PrimInt63.lor",
+      "PrimInt63.lsl",
+      "PrimInt63.lsr",
+      "PrimInt63.ltb",
+      "PrimInt63.sub",
+      "PrimString.cat",
+      "PrimString.compare",
+      "PrimString.get",
+      "PrimString.length",
+      "PrimString.make",
+      "PrimString.string",
+      "PrimStringAxioms.compare_spec",
+      "PrimStringAxioms.of_to_list",
+      "Uint63Axioms.compare_def_spec",
+      "Uint63Axioms.eqb_correct",
+      "Uint63Axioms.eqb_refl",
+      "Uint63Axioms.ltb_spec",
+      "Uint63Axioms.of_to_Z"
+    ],
+    "reference_audit_sha256": "5b5e08f14c85bdc060a134845e91c57fc344f7db5facb0a4926e91423d99f036",
+    "exit": 0
+  },
+  "executable_changes": false
+}

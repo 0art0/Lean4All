@@ -13,7 +13,8 @@ From MetaRocq.SafeChecker Require Import TemplateConversion.
 From MetaRocq.SafeChecker Require Import TemplateLNBinderInference TemplateDirectDeclarationCheck
   TemplateDirectCheck TemplateDirectCheckEliminations TemplateDirectConversionModel
   TemplateConversionTwoContexts TemplateLNCaseInference TemplateLNRecursiveInference TemplateLNComplete
-  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness.
+  TemplateDirectCheckCompleteness TemplateDirectDeclarationCheckCompleteness
+  TemplateLNKernelTyping TemplateLNKernelReadback TemplateConversionLazyDeltaCorrectness.
 From MetaRocq.SafeChecker Require TemplateNatStagedContext.
 From Stdlib Require Import List.
 Import ListNotations.
@@ -411,6 +412,23 @@ Definition check_staged_complete declarations universes valid_sort valid_instanc
      | None => p_ret None
      end).
 
+(** Checks a constant's cast view on encoded terms. The caller must validate
+    any casts in the original syntax separately. *)
+Definition check_encoded_view declarations universes valid_sort valid_instance guard retro kn
+    (raw : Ast.Env.constant_body) : partial (option Ast.Env.constant_body) :=
+  let view := direct_constant_view declarations valid_instance raw in
+  let checked :=
+    match Ast.Env.cst_quot raw with
+    | Some kind =>
+      p_ret (direct_quot_declaration declarations valid_sort valid_instance retro kn kind raw)
+    | None =>
+      TemplateLNKernelTyping.check_declaration declarations universes (fun _ => true)
+        valid_sort valid_instance guard [] (Ast.Env.cst_relevance view)
+        (TemplateLNKernelReadback.read 0 (Ast.Env.cst_type view))
+        (option_map (TemplateLNKernelReadback.read 0) (Ast.Env.cst_body view))
+    end in
+  p_bind checked (fun result => p_ret (option_map (fun _ => view) result)).
+
 Definition check_staged_with_mode (complete use_cache : bool) declarations universes valid_sort valid_instance
     guard fuel retro kn raw :=
   if complete then check_staged_complete declarations universes valid_sort valid_instance guard retro kn raw
@@ -435,6 +453,44 @@ Context declarations
     valid_instance u instance = true <-> consistent_instance_ext Sigma u instance)
   (guard : bool -> Ast.Env.context -> TemplateBasicAst.mfixpoint Ast.term -> bool)
   (guard_sound : direct_recursive_guard_spec (Σ := Sigma) guard).
+
+Theorem check_encoded_view_sound
+    (eq_surface : quot_eq_surface Sigma.1 Sigma.1.(retroknowledge).(Retroknowledge.retro_eq))
+    kn raw checked :
+  check_encoded_view declarations (template_universes Sigma) valid_sort valid_instance
+    guard Sigma.1.(retroknowledge) kn raw ↦ Some checked ->
+  (∥ { d : constant_body & on_constant_decl (lift_typing typing) Sigma kn d *
+      (trans_constant_body d = checked) } ∥) /\
+  checked = direct_constant_view declarations valid_instance raw.
+Proof.
+  unfold check_encoded_view.
+  intros observed.
+  destruct (TemplateLazyDeltaCorrectness.hasdef_bind_inv _ _ _ observed)
+    as [result [computed returned]].
+  apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in returned.
+  destruct result as [s|]; cbn [option_map] in returned; [|discriminate].
+  injection returned as <-. split; [|reflexivity].
+  destruct raw.(Ast.Env.cst_quot) as [k|] eqn:kind.
+  - apply TemplateLazyDeltaCorrectness.hasdef_ret_inv in computed.
+    eapply (direct_quot_declaration_correct wfSigma); try eassumption.
+    exact (completed_direct_environment_contract wfSigma declarations translated).
+  - destruct (TemplateLNKernelTyping.check_declaration_sound
+      wfSigma hInj hHeads hNorm hComparison declarations translated (fun _ => true)
+      guard guard_sound valid_sort valid_instance
+      (fun u i => proj1 (instances u i)) (fun s => proj1 (sorts s))
+      [] _ _ _ s localenv_nil computed)
+      as [[A [b [typedA [typedb [rel [erasedA erasedb]]]]]]].
+    apply sq.
+    exists {| cst_type := A; cst_body := b; cst_universes := raw.(Ast.Env.cst_universes);
+      cst_relevance := raw.(Ast.Env.cst_relevance); cst_quot := None;
+      cst_height := raw.(Ast.Env.cst_height); cst_abbrev := raw.(Ast.Env.cst_abbrev) |}.
+    split.
+    + split; [|exact (box I)].
+      split; [destruct b; [exact typedb|exact tt]|]. exists s. split; [exact typedA|].
+      constructor; split; [exact I|exact rel].
+    + unfold trans_constant_body, direct_constant_view in *.
+      cbn in *. now rewrite erasedA, erasedb, kind.
+Qed.
 
 Theorem check_staged_with_cache_correct
     (eq_surface : quot_eq_surface Sigma.1 Sigma.1.(retroknowledge).(Retroknowledge.retro_eq))
