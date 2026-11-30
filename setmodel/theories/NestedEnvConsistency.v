@@ -26,11 +26,11 @@ Include ModelNestedEnv.ModelNestedEnv Z C.
 (** Plain environments pass the check. *)
 Lemma only_supported_mvp_env Σ : only_supported Σ -> mvp_env_okb Σ.(declarations).
 Proof.
-  rewrite /only_supported. induction (declarations Σ) as [|[kn [cb|md]] rest IH]; intros h; cbn;
+  rw /only_supported. induction (declarations Σ) as [|[kn [cb|md]] rest IH]; intros h; cbn;
     [reflexivity| |].
   - apply IH. exact (Forall_inv_tail h).
   - pose proof (Forall_inv h) as h0. cbn in h0.
-    rewrite (proj2 (plain_blockb_spec kn md) h0) /=. apply IH. exact (Forall_inv_tail h).
+    rw (proj2 (plain_blockb_spec kn md) h0) /=. apply IH. exact (Forall_inv_tail h).
 Qed.
 
 (** The nested set model is realized for checked environments. *)

@@ -959,7 +959,7 @@ Definition mrftree_block := mrtree_in mrfbox_name.
     The same shape with domain [Prop] stays rejected: the test, as
     [mvp_univ_free], accepts only [Type] sorts. *)
 Definition ue3_level : Level.t := Level.level "u".
-Definition ue3_s := sType (Universe.make' ue3_level).
+Definition ue3_s := sType (Universe.of_level ue3_level).
 Definition ue3_s1 := Sort.super ue3_s.
 Definition ue3_s2 := Sort.super ue3_s1.
 Definition ubox_name : kername := (MPfile [], "ubox").
@@ -2684,7 +2684,7 @@ Module ModelNestedEnvTests (Import Z : IZFU) (Import C : ChoiceOp Z).
       holds on the sorts over a declared level. *)
   Example k1_lift_sorts_pin :
     (mvp_ue_sortb None Sort.type0,
-     mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) (sType (Universe.make' (Level.lvar 0))),
+     mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) (sType (Universe.of_level (Level.lvar 0))),
      mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) Sort.type0,
      mvp_ue_sortb (Some (LevelSet.singleton Level.lzero)) Sort.type1)
     = (false, false, true, true).
