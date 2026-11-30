@@ -1585,40 +1585,113 @@ Fixpoint nested_occurs (k : kername) (t : term) : bool :=
   | _ => false
   end.
 
-(** Bekic-style closure: a helper is placed inside the calling fixpoint.
-    Every recursive call removes one available group member, except the
-    members of [inline]; [fuel] bounds the depth by the group size, it is not
-    reduction fuel. Only genuine self references introduce a fixpoint, so
-    record helpers remain projection functions.
+(** Ordered Bekic closure. The members of a nested recursor group are put in
+    one order ([nested_closure_order]) and every member is emitted in that
+    order as the closed term [close_ordered]: references to EARLIER members
+    stay constants, a self reference ties a fixpoint, and every LATER member
+    it reaches is inlined as its own ordered closure, computed in the same
+    order with the earlier inlined members substituted.
+
+    The inlined copy of a later member [l] thus has the same shape wherever it
+    appears: it is the constant [l] with its earlier members replaced by
+    convertible closed terms. This is what makes the recursor's computation
+    rule hold up to conversion with the auxiliary recursors as constants:
+    [rec_k (c fields)] unfolds to the minor applied to calls convertible with
+    [rec_l field] for the constant [rec_l], as [brecOn] and [below] require
+    (e.g. [Lean.Widget.MsgEmbed.brecOn.go]). A closure that depends on the
+    path (the previous one, which removed every closed member from the ones
+    available below it) nested [rec_1] inside [rec_4] on one path and [rec_4]
+    inside [rec_1] on another, and such open fixpoints are not convertible.
 
     The members of [inline] recurse on a major the kernel forbids as a
-    fixpoint argument (an eta record such as [Array], or a non-recursive
-    inductive such as [StrictOrLazy]). They stay available below themselves,
-    so a cycle through one of them is closed at a recursive member of the
-    cycle instead: closing [Array] from [StrictOrLazy] in [MsgEmbed] reaches
-    [List], then [TaggedText], then [Array] again, which is inlined once more
-    rather than tied as a fixpoint on [Array]. Every cycle of a nested group
-    passes through a recursive container, so each path removes a member after
-    at most [List.length inline] inlined ones. *)
+    fixpoint argument (an eta record such as [Array], or an inductive that is
+    not [Finite] such as [StrictOrLazy]). They never tie a fixpoint, so the
+    order puts each of them after every member that refers to it; a cycle
+    through one of them is then tied at a later recursive member. [fuel]
+    bounds the nesting depth by the group size; it is not reduction fuel. *)
 Definition nested_closure_fuel (n : nat) : nat := S n * S n.
 
-Fixpoint close_nested_rec (fuel : nat) (inline : list kername) (available : list (kername * def term))
-    (kd : kername * def term) : ires term :=
+Definition nested_subst_all (reps : list (kername * term)) (t : term) : term :=
+  fold_left (fun t kv => nested_replace (fst kv) (snd kv) 0 t) reps t.
+
+(** The members of [later] reachable from [t] through the bodies of members of
+    [later]. *)
+Definition nested_needed (later : list (kername * def term)) (t : term) : list kername :=
+  let step := fun (needed : list kername) =>
+    map fst (filter (fun kd => existsb (Kername.eqb (fst kd)) needed ||
+      nested_occurs (fst kd) t ||
+      existsb (fun kd' => existsb (Kername.eqb (fst kd')) needed && nested_occurs (fst kd) (dbody (snd kd'))) later)
+      later) in
+  fold_left (fun needed _ => step needed) later (step []).
+
+Definition nested_tie (inline : list kername) (kd : kername * def term) (body : term) : ires term :=
+  let '(k, d) := kd in
+  if nested_occurs k body then
+    if existsb (Kername.eqb k) inline
+    then IReject "nested recursor cycle through a helper that cannot be a fixpoint"
+    else IOk (tFix [{| dname := dname d; dtype := dtype d;
+      dbody := nested_replace k (rel 0) 0 (lift0 1 body); rarg := rarg d |}] 0)
+  else IOk body.
+
+(** [t] with every member of [later] it reaches replaced by its ordered
+    closure. *)
+Fixpoint nested_ordered_body (fuel : nat) (inline : list kername)
+    (later : list (kername * def term)) (t : term) {struct fuel} : ires term :=
   match fuel with
   | 0 => IReject "nested recursor closure exhausted its group"
   | S fuel =>
-    let '(k, d) := kd in
-    let rest := if existsb (Kername.eqb k) inline then available
-      else filter (fun kd => negb (Kername.eqb k (fst kd))) available in
-    ilet body := fold_left (fun acc child =>
-      ilet body := acc in
-      if nested_occurs (fst child) body then
-        ilet helper := close_nested_rec fuel inline rest child in
-        IOk (nested_replace (fst child) helper 0 body)
-      else IOk body) rest (IOk (dbody d)) in
-    if nested_occurs k body then IOk (tFix [{| dname := dname d; dtype := dtype d;
-      dbody := nested_replace k (rel 0) 0 (lift0 1 body); rarg := rarg d |}] 0)
-    else IOk body
+    let needed := nested_needed later t in
+    let fix reps (todo : list (kername * def term)) (acc : list (kername * term)) :=
+      match todo with
+      | [] => IOk acc
+      | kd :: rest =>
+        if existsb (Kername.eqb (fst kd)) needed then
+          ilet body := nested_ordered_body fuel inline rest (dbody (snd kd)) in
+          ilet rep := nested_tie inline kd body in
+          reps rest (acc ++ [(fst kd, nested_subst_all acc rep)])%list
+        else reps rest acc
+      end in
+    ilet rs := reps later [] in
+    IOk (nested_subst_all rs t)
+  end.
+
+Definition close_ordered (fuel : nat) (inline : list kername) (later : list (kername * def term))
+    (kd : kername * def term) : ires term :=
+  ilet body := nested_ordered_body fuel inline later (dbody (snd kd)) in
+  nested_tie inline kd body.
+
+(** The members of [group] in their given order, except that a member of
+    [inline] waits until every member of [group] that refers to it is placed.
+    [before] are the members already placed (they precede the whole group). *)
+Fixpoint nested_order_go (fuel : nat) (inline : list kername)
+    (group placed : list (kername * def term)) : ires (list (kername * def term)) :=
+  match group with
+  | [] => IOk placed
+  | _ =>
+    match fuel with
+    | 0 => IReject "nested recursor helpers have no closure order"
+    | S fuel =>
+      let ready := fun kd => negb (existsb (Kername.eqb (fst kd)) inline) ||
+        negb (existsb (fun kd' => negb (Kername.eqb (fst kd) (fst kd')) &&
+                                  nested_occurs (fst kd) (dbody (snd kd'))) group) in
+      match filter ready group with
+      | [] => IReject "nested recursor helpers have no closure order"
+      | kd :: _ =>
+        nested_order_go fuel inline
+          (filter (fun kd' => negb (Kername.eqb (fst kd) (fst kd'))) group) (placed ++ [kd])%list
+      end
+    end
+  end.
+
+Definition nested_closure_order (inline : list kername) (group : list (kername * def term))
+    : ires (list (kername * def term)) :=
+  nested_order_go (S (List.length group)) inline group [].
+
+(** The members of [order] after [k]. *)
+Fixpoint nested_after (k : kername) (order : list (kername * def term)) : list (kername * def term) :=
+  match order with
+  | [] => []
+  | kd :: rest => if Kername.eqb k (fst kd) then rest else nested_after k rest
   end.
 
 Definition nonrecursive_inductive (i : xind) : xind :=
@@ -1702,13 +1775,6 @@ Definition order_nested_helpers (g : genv) (group : list (kername * def term))
   mret (map snd (filter (fun kd => negb (fst kd)) tagged) ++
         map snd (filter fst tagged))%list.
 
-Definition pending_nested_helpers (g : genv) (group : list (kername * def term)) :=
-  filter (fun kd =>
-    match KernameMap.find (fst kd) g with
-    | Some (Env.ConstantDecl cb) => match Env.cst_body cb with Some _ => false | None => true end
-    | _ => true
-    end) group.
-
 Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_decl)
     (mask : N) (i : xind) : M istate :=
   let main := kn_rec (nested_rec_name (xi_name i) 0) mask in
@@ -1725,13 +1791,13 @@ Definition build_nested_recursors (st : istate) (env : uenv) (uctx : universes_d
   let group := combine rec_keys bodies in
   mlet auxiliaries := order_nested_helpers (st_globals st)
     (filter (fun kd => negb (Kername.eqb (fst kd) main)) group) in
-  let group := (filter (fun kd => Kername.eqb (fst kd) main) group ++ auxiliaries)%list in
   mlet inline := nested_inline_keys (st_globals st) auxiliaries in
+  mlet auxiliaries := mlift (nested_closure_order inline auxiliaries) in
+  let group := (filter (fun kd => Kername.eqb (fst kd) main) group ++ auxiliaries)%list in
   mlet (_, st) := smap (fun st kd =>
+    mlet body := mlift (close_ordered (nested_closure_fuel (List.length rs)) inline
+      (nested_after (fst kd) group) kd) in
     let '(k, d) := kd in
-    let available := if Kername.eqb k main then group
-      else pending_nested_helpers (st_globals st) auxiliaries in
-    mlet body := mlift (close_nested_rec (nested_closure_fuel (List.length rs)) inline available kd) in
     mlet body := annotate (st_globals st) [] body in
     mlet s := sort_of (st_globals st) [] (dtype d) in
     mret (tt, push st k (Env.ConstantDecl {| Env.cst_type := dtype d; Env.cst_body := Some body;
