@@ -33,6 +33,42 @@ EXTERNAL = {
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
     "tools/lean-arena-pipeline/tests/SortPolyConstraints.v":
         "tools/lean-arena-pipeline/test-sort-specialization.py (external plugin tests)",
+    "setmodel/tests-long/ConvSpec.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecA.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecB.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecC1.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecC2.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecC3.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecDefs.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/ConvSpecT.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptance.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceDefs.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceDefs3.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceOne.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceP0.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceP1.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceP2.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptanceP3.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-long/TypingAcceptancePar.v":
+        "setmodel/Makefile long-test, long-test-par, long-test-cs (opt-in, hours)",
+    "setmodel/tests-extracted/CsList.v":
+        "setmodel/tests-extracted/run.sh via make check-cs-extracted (opt-in)",
 }
 IGNORED_DIRS = {".git", "_build", "_opam", "extracted"}
 
