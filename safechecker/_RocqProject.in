@@ -134,6 +134,7 @@ theories/template-typechecker/GuardChecker/PCUICFixShapeSkeletonCheck.v
 theories/template-typechecker/GuardChecker/PCUICFixShapeSubst.v
 theories/template-typechecker/GuardChecker/PCUICFixShapeUnivSubst.v
 theories/template-typechecker/GuardChecker/PCUICGuardCorrectProofs.v
+theories/template-typechecker/GuardChecker/PCUICStructuralGuardBodyStable.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuard.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuardCorrect.v
 theories/template-typechecker/GuardChecker/PCUICStructuralGuardTests.v
